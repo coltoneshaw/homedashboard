@@ -2,7 +2,7 @@ import { Box, Group, Progress, Stack } from '@mantine/core';
 import { weekdayName } from '@/lib/dates';
 import type { ChoresBoard } from '@/lib/wire';
 import type { TileSize } from '@/shared/ds';
-import { PersonAvatar, personColours, Text, Tile, Title } from '@/shared/ds';
+import { FitList, PersonAvatar, personColours, Text, Tile, Title } from '@/shared/ds';
 import { MoreForParentsLine, useFamily } from '@/shared/board';
 import { QueryState } from '@/shared/ui/QueryState';
 import { useChoresBoard } from '../api/useChoresBoard';
@@ -16,6 +16,13 @@ function changeOnLast(row: RaceRow): string | undefined {
   const change = row.stars - row.last;
   if (change === 0) return 'Same as last week';
   return `${change > 0 ? '+' : '-'}${Math.abs(change)} on last week`;
+}
+
+/**
+What a row draws that its key does not say, so the fit is worked out again when it changes.
+*/
+function signatureOf(rows: readonly RaceRow[]): string {
+  return rows.map((row) => `${row.id}:${row.stars}:${row.place ?? ''}:${row.last ?? ''}`).join(',');
 }
 
 function width(row: RaceRow, rows: readonly RaceRow[]): number {
@@ -68,9 +75,16 @@ function Smallest({ rows }: { rows: readonly RaceRow[] }) {
           <Title order={3}>★</Title>
         </Group>
       ) : null}
-      <Stack gap="xs" mt="auto">
-        {rest.map((row) => (
-          <Group key={row.id} wrap="nowrap" gap="sm">
+      <FitList
+        label="The rest of the race"
+        noun="people"
+        items={rest}
+        keyOf={(row) => String(row.id)}
+        signature={signatureOf(rest)}
+        isTight
+      >
+        {(row) => (
+          <Group wrap="nowrap" gap="sm">
             <Text w="1.2em">{row.place ?? ''}</Text>
             <PersonAvatar name={row.name} color={row.color} size="sm" />
             <Text flex={1} miw={0} truncate>
@@ -78,19 +92,25 @@ function Smallest({ rows }: { rows: readonly RaceRow[] }) {
             </Text>
             <Text kind="strong">{`${row.stars} ★`}</Text>
           </Group>
-        ))}
-      </Stack>
+        )}
+      </FitList>
     </Stack>
   );
 }
 
 function Wide({ rows, isWider }: { rows: readonly RaceRow[]; isWider: boolean }) {
   return (
-    <Stack gap="sm" flex={1} justify="space-around">
-      {rows.map((row) => {
+    <FitList
+      label="Places"
+      noun="people"
+      items={rows}
+      keyOf={(row) => String(row.id)}
+      signature={`${signatureOf(rows)}#${String(isWider)}`}
+    >
+      {(row) => {
         const change = changeOnLast(row);
         return (
-          <Group key={row.id} wrap="nowrap" gap="md">
+          <Group wrap="nowrap" gap="md">
             <Place row={row} />
             <PersonAvatar name={row.name} color={row.color} size="md" />
             <Text kind="strong" w="4.5em" miw={0} truncate>
@@ -110,8 +130,8 @@ function Wide({ rows, isWider }: { rows: readonly RaceRow[]; isWider: boolean })
             <Text kind="strong" miw="3em" ta="right">{`${row.stars} ★`}</Text>
           </Group>
         );
-      })}
-    </Stack>
+      }}
+    </FitList>
   );
 }
 

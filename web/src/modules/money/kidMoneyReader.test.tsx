@@ -1,4 +1,4 @@
-import { screen, waitFor } from '@testing-library/react';
+import { screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import { renderModule } from '@/test/renderModule';
 import { refuse } from '@/test/stubApi';
@@ -81,10 +81,8 @@ describe("a kid's Money tile, by who reads it", () => {
     // The tile draws what the server sent: the figures, or its refusal and no figure.
     if (isShown) expect(await screen.findByText('A little behind')).toBeVisible();
     else {
-      await waitFor(() => {
-        expect(asked.length).toBeGreaterThan(0);
-      });
-      await new Promise((resolve) => setTimeout(resolve, 200));
+      // The refusal is drawn as the tile's own answer, so the read has settled.
+      expect(await screen.findByText('Not shown here')).toBeVisible();
       expect(screen.queryByText('A little behind')).not.toBeInTheDocument();
       expect(screen.queryByText('Done around Jul')).not.toBeInTheDocument();
     }

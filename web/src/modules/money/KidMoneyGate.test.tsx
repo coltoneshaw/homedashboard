@@ -1,8 +1,10 @@
-import { screen } from '@testing-library/react';
+import { act, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import { refuse } from '@/test/stubApi';
 import { renderModule } from '@/test/renderModule';
+import type { Session } from '@/lib/wire';
+import { qk } from '@/lib/queryKeys';
 import { moneyKid, session } from '@/test/wireFixtures';
 import { moneyModule } from './module';
 
@@ -92,17 +94,115 @@ describe('KidMoneyGate', () => {
     ).toBeVisible();
   });
 
-  it('does not ask a kid signed in as themselves on their phone', async () => {
+  // Everyone signed in as a person goes straight to the tiles, which name Fi;
+  // the server answers each as it does (internal/money/kid.go).
+  it.each([
+    {
+      reader: 'a parent by PIN at the wall',
+      who: { kind: 'pin', canAdmin: true, personId: 1, role: 'parent' },
+      isShown: true,
+    },
+    {
+      reader: 'a parent by the household sign-in',
+      who: { kind: 'sso', canAdmin: true, personId: 2, role: 'parent' },
+      isShown: true,
+    },
+    {
+      reader: 'Fi herself, on her phone',
+      who: { kind: 'sso', canAdmin: false, personId: 3, role: 'kid' },
+      isShown: true,
+    },
+    {
+      reader: 'Wren, another kid',
+      who: { kind: 'pin', canAdmin: false, personId: 4, role: 'kid' },
+      isShown: false,
+    },
+  ] as const)("$reader is not asked for Fi's PIN", async ({ who, isShown }) => {
+    const asked: (string | null)[] = [];
     renderModule(moneyModule, {
       at: '/money?kid=3',
       who: 'wall',
       api: {
-        'GET /session': () => session({ kind: 'sso', canAdmin: false, personId: 3, role: 'kid' }),
+        'GET /session': () => session(who),
         'GET /boards/{key}': () => refuse(404, 'none'),
-        'GET /money/kid': () => moneyKid(),
+        'GET /money/kid': ({ query }) => {
+          const named = query.get('personId');
+          asked.push(named);
+          if (named !== null && who.role === 'kid' && named !== String(who.personId))
+            return refuse(403, 'You cannot see or change this.');
+          if (named === null && who.role === 'parent') return refuse(422, 'Which kid?');
+          return moneyKid();
+        },
       },
     });
-    expect(await screen.findByRole('heading', { name: /money/i })).toBeVisible();
+    expect(await screen.findByRole('heading', { name: "Fi's money" })).toBeVisible();
+    await waitFor(() => {
+      expect(asked.length).toBeGreaterThan(0);
+    });
     expect(screen.queryByText(/Tap your PIN/)).toBeNull();
+    expect(new Set(asked)).toEqual(new Set(['3']));
+    if (isShown) {
+      expect(await screen.findByText('A little behind')).toBeVisible();
+    } else {
+      const refused = await screen.findAllByText('Not shown here');
+      expect(refused.length).toBeGreaterThan(0);
+      expect(screen.queryByText('A little behind')).toBeNull();
+      expect(screen.queryByText('This did not load')).toBeNull();
+    }
+  });
+
+  // The reader changes on Fi's page: what the last one was sent is never drawn for the next.
+  const sessions = {
+    parent: { kind: 'pin', canAdmin: true, personId: 1, role: 'parent' },
+    fi: { kind: 'pin', canAdmin: false, personId: 3, role: 'kid' },
+    wren: { kind: 'pin', canAdmin: false, personId: 4, role: 'kid' },
+    wall: { kind: 'device', canAdmin: false },
+  } as const;
+  it.each([
+    { change: 'a parent idles out to the bare wall', from: 'parent', to: 'wall' },
+    { change: 'Fi, then Wren signs in over her', from: 'fi', to: 'wren' },
+    { change: 'a parent, then Wren signs in over them', from: 'parent', to: 'wren' },
+  ] as const)('$change', async ({ from, to }) => {
+    let here: Partial<Session> = sessions[from];
+    const view = renderModule(moneyModule, {
+      at: '/money?kid=3',
+      who: 'wall',
+      api: {
+        'GET /session': () => session(here),
+        'DELETE /session/pin': () => {
+          here = sessions.wall;
+        },
+        'GET /boards/{key}': () => refuse(404, 'none'),
+        'GET /money/kid': ({ query }) => {
+          if (here.personId === undefined) return refuse(403, 'You cannot see or change this.');
+          const named = query.get('personId');
+          return named !== null && here.role === 'kid' && named !== String(here.personId)
+            ? refuse(403, 'You cannot see or change this.')
+            : moneyKid();
+        },
+      },
+    });
+    expect(await screen.findByText('A little behind')).toBeVisible();
+    // The session changes as signing in or the PIN running out sets it.
+    here = sessions[to];
+    // Watched from the change on, so a figure of Fi's drawn for one paint is caught.
+    let isFiDrawn = false;
+    const watch = new MutationObserver(() => {
+      if (screen.queryByText('A little behind')) isFiDrawn = true;
+    });
+    watch.observe(document.body, { childList: true, subtree: true, characterData: true });
+    await act(async () => {
+      view.client.setQueryData(qk.session.all(), session(here));
+      await Promise.resolve();
+    });
+    if (to === 'wall') {
+      expect(await screen.findByText(/Tap your PIN to open your money/)).toBeVisible();
+    } else {
+      const refused = await screen.findAllByText('Not shown here');
+      expect(refused.length).toBeGreaterThan(0);
+    }
+    watch.disconnect();
+    expect(isFiDrawn).toBe(false);
+    expect(screen.queryByText('A little behind')).toBeNull();
   });
 });

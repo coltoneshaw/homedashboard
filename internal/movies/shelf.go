@@ -170,7 +170,7 @@ func (s *Service) pull(ctx context.Context, conn *outside.Conn) (home.SyncReport
 	read := 0
 	var lastErr error
 	for _, id := range stale {
-		if _, err := s.fetchFilm(ctx, id); err != nil {
+		if err := s.readOnce(ctx, id, now.Add(-detailEvery)); err != nil {
 			// One film Seerr cannot detail stays unrated, so it is for
 			// grown-ups, and does not hold up the rest.
 			kit.Log(ctx, s.deps.Log).Warn("movies: could not read a shelf film from seerr", "film", id, "error", err)

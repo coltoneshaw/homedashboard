@@ -5,8 +5,21 @@ import { PageBar, Text } from '@/shared/ds';
 import { refuse, renderUi, stubApi } from '@/test/renderUi';
 import { person, session } from '@/test/wireFixtures';
 import type { Notice, NoticeList, Session } from '@/lib/wire';
-import { KidGate } from './KidGate';
+import { PinAsk } from './PinAsk';
 import { Screen } from './Screen';
+import { useStartPin } from './useSession';
+
+/**
+Fi's PIN pad beside the parent's page, as any screen that asks her draws it.
+*/
+function FiPad() {
+  const start = useStartPin();
+  return (
+    <section aria-label="Fi's PIN">
+      <PinAsk start={start} who={{ personId: 3 }} />
+    </section>
+  );
+}
 
 const parentsOnly: Notice = {
   id: 7,
@@ -103,7 +116,7 @@ const ways: { name: string; leave: (wall: Wall) => Promise<void> }[] = [
   {
     name: 'a kid signs in over them',
     leave: async () => {
-      const pad = within(screen.getByRole('dialog', { name: "Fi's PIN" }));
+      const pad = within(screen.getByRole('region', { name: "Fi's PIN" }));
       for (const digit of '2580') await userEvent.click(pad.getByRole('button', { name: digit }));
     },
   },
@@ -125,9 +138,8 @@ describe('what a parent was sent, once they are gone', () => {
       const wall = wallServer(afterwards);
       renderUi(
         <Screen active="/today" header={<PageBar title="Today" />}>
-          <KidGate personId={3} onClose={() => undefined}>
-            <Text>Fi&apos;s page</Text>
-          </KidGate>
+          <Text>Alex&apos;s page</Text>
+          <FiPad />
         </Screen>,
         { route: '/today' },
       );

@@ -1,5 +1,6 @@
 import { screen } from '@testing-library/react';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { fitGap, fitLayout, fitLine, fitRow } from '@/test/fitLayout';
 import { choresStubs } from '@/test/choresHousehold';
 import { renderUi, stubApi } from '@/test/renderUi';
 import { refuse } from '@/test/stubApi';
@@ -18,7 +19,20 @@ const family = () =>
     ],
   });
 
+afterEach(() => {
+  vi.restoreAllMocks();
+});
+
 describe('WeekTile', () => {
+  it('keeps whole rows at 2x1 and says how many people it left out', async () => {
+    fitLayout(fitRow + fitGap + fitLine);
+    stubApi({ ...choresStubs(), 'GET /people': family });
+    renderUi(<WeekTile size="2x1" />);
+    const rows = await screen.findByRole('list', { name: "Each person's jobs" });
+    expect(rows.children).toHaveLength(1);
+    expect(screen.getByRole('button', { name: 'Show all 3 people' })).toBeVisible();
+  });
+
   it.each([
     ['1x1' as const, '7 of 9', ['Most left: Alex, 2']],
     ['2x1' as const, '3 of 3', []],
