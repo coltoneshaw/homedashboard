@@ -2,7 +2,12 @@
   padding: var(--mantine-spacing-lg) var(--mantine-spacing-xl);
 }
 
+/* A done row is grayed and lighter, as well as struck through. */
+.row[data-checked] {
+  background: var(--wall-done-surface);
+}
+
 .row[data-checked] .label {
-  color: var(--mantine-color-dimmed);
+  color: var(--wall-done-text);
   text-decoration: line-through;
 }
