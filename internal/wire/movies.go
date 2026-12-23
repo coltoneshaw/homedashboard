@@ -36,8 +36,9 @@ type Film struct {
 	// the film's state is the same for everyone. Left out for a film with no
 	// request.
 	SeerrStatus *string `json:"seerrStatus,omitempty" enum:"pendingApproval,approved,declined,failed" tstype:"'pendingApproval' | 'approved' | 'declined' | 'failed'"`
-	// AskedBy is the person who asked for the film. Not sent yet: nothing maps
-	// a Seerr user to a person.
+	// AskedBy is the person who asked for the film at the wall, from the
+	// session that asked. Left out for a film asked for in Seerr, and for an
+	// ask from a bare wall with nobody signed in.
 	AskedBy *int64 `json:"askedBy,omitempty"`
 	// AskedByName is the Seerr user's name for a request filed in Seerr, plain
 	// text and never an email address; left out for a film nobody asked for.

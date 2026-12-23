@@ -453,6 +453,23 @@ func (s *Service) pullMirror(ctx context.Context, conn *outside.Conn, root strin
 	if err != nil {
 		return home.SyncReport{}, fmt.Errorf("movies: read failed requests: %w", err)
 	}
+	waitingBefore, err := waitingIDs(ctx, s.deps.DB)
+	if err != nil {
+		return home.SyncReport{}, fmt.Errorf("movies: read waiting requests: %w", err)
+	}
+	waitingNow := map[int64]bool{}
+	for _, m := range sets {
+		if m.State == stateWaiting {
+			waitingNow[m.ID] = true
+		}
+	}
+	for _, id := range waitingBefore {
+		if !waitingNow[id] {
+			if err := kit.Clear(ctx, s.deps, noticeWaiting, strconv.FormatInt(id, 10)); err != nil {
+				return home.SyncReport{}, fmt.Errorf("movies: clear a waiting notice: %w", err)
+			}
+		}
+	}
 	failedNow := map[int64]string{}
 	for _, m := range sets {
 		if m.Seerr == seerrFailed {
@@ -530,7 +547,7 @@ func (s *Service) stated(ctx context.Context, films []Film) ([]Film, error) {
 	for i := range films {
 		switch row, ok := rows[films[i].ID]; {
 		case ok:
-			films[i].State, films[i].AskedByName = row.State, row.Name
+			films[i].State, films[i].AskedByName, films[i].AskedBy = row.State, row.Name, row.AskedBy
 			// The detail of a failed request is for parents: anyone else is
 			// told it was approved, which it was, and the state stays.
 			switch {

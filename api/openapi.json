@@ -15713,6 +15713,70 @@
         "x-module": "movies"
       }
     },
+    "/movies/films/{id}/ask": {
+      "post": {
+        "description": "Needs an enrolled device, a signed-in person or a service token. A service token needs the write scope.\n\nAsks Seerr for the film, as the Seerr user a parent picked in Admin: the kids' user for a kid or a bare wall (else the grown-ups' user), the grown-ups' user for a parent. The ask waits for approval in Seerr: the answer is the film with state `waiting` and `seerrStatus` `pendingApproval`, and the Sync reads Seerr's yes or no back within five minutes. Anyone at an enrolled screen may ask, a bare wall included; a service token may not (403). Who asked is from the session (`askedBy`, absent for a bare wall), never the body. A film the reader may not see is 404, as for any film. Asking again for a film already waiting, coming or at home changes nothing and answers the film as it is, with no call to Seerr. Each person may ask for 5 films an hour and the house for 15 (429). 409 with a sentence when asking is not set up or Seerr is not connected or would not take it; 502 when it did not answer. Nothing is kept on our side when Seerr did not take the ask.",
+        "operationId": "ask-for-movie-film",
+        "parameters": [
+          {
+            "description": "TMDB's id for the film.",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "description": "TMDB's id for the film.",
+              "format": "int64",
+              "maximum": 2147483647,
+              "minimum": 1,
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FilmDetail"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "device": []
+          },
+          {
+            "sso": []
+          },
+          {
+            "serviceToken": []
+          }
+        ],
+        "summary": "Ask for a film",
+        "tags": [
+          "Movies"
+        ],
+        "x-event": "movies.asked",
+        "x-module": "movies",
+        "x-topics": [
+          "movies",
+          "notices"
+        ]
+      }
+    },
     "/movies/films/{id}/poster": {
       "get": {
         "description": "Needs an enrolled device, a signed-in person or a service token.\n\nThe poster as a JPEG, kept from Seerr's image proxy (asked again after 30 days). Carries an ETag and answers a conditional request with 304. Any query is ignored. 404 for a film that is unknown or not for the reader, one with no poster, and one whose poster could not be fetched (not asked again for 10 minutes).",

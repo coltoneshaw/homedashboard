@@ -3098,8 +3098,9 @@ export interface Film {
    */
   seerrStatus?: 'pendingApproval' | 'approved' | 'declined' | 'failed';
   /**
-   * AskedBy is the person who asked for the film. Not sent yet: nothing maps
-   * a Seerr user to a person.
+   * AskedBy is the person who asked for the film at the wall, from the
+   * session that asked. Left out for a film asked for in Seerr, and for an
+   * ask from a bare wall with nobody signed in.
    */
   askedBy?: number /* int64 */;
   /**

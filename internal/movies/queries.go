@@ -32,6 +32,9 @@ type Film struct {
 	State       string
 	AskedByName *string
 	SeerrStatus string
+	// AskedBy is the person who asked at the wall, 0 for a film asked for
+	// elsewhere or by a bare wall.
+	AskedBy int64
 }
 
 const filmColumns = `tmdb_key, title, release_date, runtime_min, certification, age, adult, overview, poster_path, fetched_at, detail_fetched_at, is_sample, media_status`
@@ -287,10 +290,11 @@ func mirrorShelf(ctx context.Context, q store.Querier, state string) (films []Fi
 }
 
 type mirrorRow struct {
-	ID     int64
-	State  string
-	Status string
-	Name   *string
+	ID      int64
+	State   string
+	Status  string
+	Name    *string
+	AskedBy int64
 }
 
 // mirrorStates reads what Seerr last said of these films, and whether it
@@ -298,9 +302,17 @@ type mirrorRow struct {
 func mirrorStates(ctx context.Context, q store.Querier, ids []int64) (rows map[int64]mirrorRow, read bool, err error) {
 	list, err := store.QueryAll(ctx, q, "get mirrored movie states", func(row store.Row) (mirrorRow, error) {
 		var m mirrorRow
-		err := row.Scan(&m.ID, &m.State, &m.Status, &m.Name)
+		var by *int64
+		err := row.Scan(&m.ID, &m.State, &m.Status, &m.Name, &by)
+		if by != nil {
+			m.AskedBy = *by
+		}
 		return m, err
-	}, `SELECT tmdb_key, state, seerr_status, asked_by_name FROM movie_seerr_films WHERE tmdb_key = ANY($1::bigint[])`, ids)
+	}, `
+SELECT m.tmdb_key, m.state, m.seerr_status,
+       CASE WHEN a.tmdb_key IS NULL THEN m.asked_by_name END, a.asked_by
+FROM movie_seerr_films m LEFT JOIN movie_asks a ON a.tmdb_key = m.tmdb_key
+WHERE m.tmdb_key = ANY($1::bigint[])`, ids)
 	if err != nil {
 		return nil, false, err
 	}

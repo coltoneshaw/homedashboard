@@ -34,6 +34,8 @@ type Service struct {
 
 	// search is what search remembers: its allowance and its answers.
 	search searchState
+	// asks is the allowance for asking for films.
+	asks askState
 }
 
 // New builds the service.

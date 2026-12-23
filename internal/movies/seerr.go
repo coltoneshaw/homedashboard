@@ -68,9 +68,17 @@ func (s *Service) Integrations() []home.Integration {
 			Name: "API_KEY", Label: "API key", Help: "Seerr's API key, from Settings, General.",
 		}},
 		StandIn: &StandIn,
-		Fields:  []home.Field{field},
-		Check:   check,
-		Sync:    &home.Sync{Every: mirrorEvery, Run: s.pull},
+		Fields: []home.Field{field, {
+			Key: fieldRequestUser, Label: "Seerr user for grown-ups' asks",
+			Help:    "Asks from grown-ups are filed as this Seerr user. Pick a plain user, so each ask waits for approval in Seerr.",
+			Choices: s.userChoices, Valid: s.validUser,
+		}, {
+			Key: fieldKidsRequestUser, Label: "Seerr user for kids' asks",
+			Help:    "Asks from kids, and from a wall nobody is signed in at, are filed as this Seerr user, so Seerr can send them where you set. Without one they use the grown-ups' user.",
+			Choices: s.userChoices, Valid: s.validUser,
+		}},
+		Check: check,
+		Sync:  &home.Sync{Every: mirrorEvery, Run: s.pull},
 	}}
 }
 

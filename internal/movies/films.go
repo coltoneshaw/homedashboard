@@ -69,6 +69,7 @@ func (s *Service) Routes(api huma.API) {
 	poster.Errors = []int{http.StatusNotFound, http.StatusUnprocessableEntity}
 	huma.Register(api, poster, s.poster)
 	registerShelf(s, api)
+	registerAsk(s, api)
 }
 
 type filmInput struct {
@@ -375,6 +376,10 @@ func toFilm(f Film) wire.Film {
 	out := wire.Film{
 		ID: f.ID, Title: f.Title, RuntimeMin: f.RuntimeMin, Age: string(f.Age), Certification: f.Certification,
 		State: f.State, AskedByName: f.AskedByName,
+	}
+	if f.AskedBy != 0 {
+		by := f.AskedBy
+		out.AskedBy = &by
 	}
 	if f.SeerrStatus != "" {
 		st := f.SeerrStatus
