@@ -174,8 +174,6 @@ func parseLine(text string) (line, bool) {
 // frac is an exact amount, so a third is not rounded until it is stored.
 type frac struct{ r *big.Rat }
 
-func (f frac) cmp(o frac) int { return f.r.Cmp(o.r) }
-
 // milli is the amount in thousandths, rounded to the nearest, halves up.
 func (f frac) milli() int64 {
 	x := new(big.Rat).Mul(f.r, big.NewRat(quantity.Scale, 1))
