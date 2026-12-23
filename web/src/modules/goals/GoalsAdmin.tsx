@@ -248,7 +248,6 @@ export function GoalsAdmin() {
               kind: 'people',
               key: 'supporters',
               label: 'Helping',
-              description: 'Who cheers it on.',
               people: people.map((person) => ({
                 id: Number(person.id),
                 name: person.name,

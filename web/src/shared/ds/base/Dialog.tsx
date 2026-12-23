@@ -16,7 +16,20 @@ whole screen over the wall use a sheet (`defineSheet`); for a yes or no use
 `ConfirmDialog`.
 */
 export function Dialog(properties: DialogProperties) {
-  return <Modal {...properties} />;
+  return (
+    <Modal
+      centered
+      {...properties}
+      styles={{
+        content: {
+          display: 'flex',
+          flexDirection: 'column',
+          maxHeight: 'calc(100dvh - var(--mantine-spacing-xl))',
+        },
+        body: { flex: 1, minHeight: 0, overflowY: 'auto', paddingBottom: 0 },
+      }}
+    />
+  );
 }
 
 interface ConfirmDialogProperties {

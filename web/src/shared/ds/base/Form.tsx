@@ -359,7 +359,7 @@ function FieldInput<Values>({ field, draft, error, onChange }: FieldInputPropert
           label={field.label}
           description={field.description}
           required={field.isRequired === true}
-          valueFormat="ddd D MMM YYYY"
+          valueFormat="ddd, MMM D, YYYY"
           clearable={field.isRequired !== true}
           popoverProps={{ withinPortal: true }}
           value={words === '' ? null : words}
@@ -421,7 +421,7 @@ function FieldInput<Values>({ field, draft, error, onChange }: FieldInputPropert
         : [];
       return (
         <Input.Wrapper label={field.label} description={field.description}>
-          <Stack gap="xs" mt="xs" role="group" aria-label={field.label}>
+          <Group gap="xs" mt="xs" role="group" aria-label={field.label}>
             {field.people.map((person) => {
               const isPicked = picked.includes(person.id);
               return (
@@ -430,7 +430,8 @@ function FieldInput<Values>({ field, draft, error, onChange }: FieldInputPropert
                   component="button"
                   type="button"
                   kind={isPicked ? 'accent' : 'outlined'}
-                  p="xs"
+                  px="xs"
+                  py="xs"
                   aria-pressed={isPicked}
                   aria-label={person.name}
                   onClick={() => {
@@ -439,17 +440,15 @@ function FieldInput<Values>({ field, draft, error, onChange }: FieldInputPropert
                     );
                   }}
                 >
-                  <Group gap="sm" wrap="nowrap">
+                  <Group gap="xs" wrap="nowrap">
                     <PersonAvatar name={person.name} color={person.color} />
-                    <Text kind={isPicked ? 'strong' : 'body'} flex={1} ta="start">
-                      {person.name}
-                    </Text>
+                    <Text kind={isPicked ? 'strong' : 'body'}>{person.name}</Text>
                     {isPicked ? <Icon of={IconCheck} /> : null}
                   </Group>
                 </Panel>
               );
             })}
-          </Stack>
+          </Group>
         </Input.Wrapper>
       );
     }
@@ -562,7 +561,13 @@ export function Form<Values>({
             {error}
           </Callout>
         ) : null}
-        <Group justify="flex-end">
+        <Group
+          justify="flex-end"
+          pos="sticky"
+          bottom={0}
+          py="xs"
+          style={{ background: 'var(--mantine-color-body)' }}
+        >
           {onCancel ? (
             <Button kind="quiet" onClick={onCancel}>
               Cancel
