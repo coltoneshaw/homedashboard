@@ -6,6 +6,10 @@ cares about as overrides, so a test names only what it asserts on.
 Every call builds new objects and lists: a test may change what it gets.
 */
 import type {
+  MealPlan,
+  MealPlanDay,
+  MealPlanPrep,
+  MealToBuy,
   Task,
   TaskList,
   Board,
@@ -68,6 +72,8 @@ import type {
   IntegrationChoiceList,
   IntegrationField,
   IntegrationHeld,
+  IntegrationSecret,
+  IntegrationSecretInput,
   IntegrationHeldList,
   IntegrationInput,
   ConnectionState,
@@ -243,6 +249,18 @@ export function integration(overrides: Partial<Integration> = {}): Integration {
     holds: [],
     canOpenHolds: false,
     accounts: [],
+    secrets: [],
+    ...overrides,
+  };
+}
+
+export function integrationSecret(overrides: Partial<IntegrationSecret> = {}): IntegrationSecret {
+  return {
+    name: 'API_KEY',
+    label: 'API key',
+    isSet: false,
+    source: 'none',
+    canType: true,
     ...overrides,
   };
 }
@@ -422,6 +440,12 @@ export function integrationField(overrides: Partial<IntegrationField> = {}): Int
   };
 }
 
+export function integrationSecretInput(
+  overrides: Partial<IntegrationSecretInput> = {},
+): IntegrationSecretInput {
+  return { value: 'typed-key', ...overrides };
+}
+
 export function integrationInput(overrides: Partial<IntegrationInput> = {}): IntegrationInput {
   return { settings: { url: 'http://ha.local:8123' }, ...overrides };
 }
@@ -448,6 +472,7 @@ export function plannedIntegration(overrides: Partial<Integration> = {}): Integr
     holds: [],
     canOpenHolds: false,
     accounts: [],
+    secrets: [],
     ...overrides,
   };
 }
@@ -1656,4 +1681,53 @@ export function sounds(overrides: Partial<Sounds> = {}): Sounds {
     ],
     ...overrides,
   };
+}
+
+/**
+What a planned day still needs from the store: nothing.
+*/
+export function mealToBuy(overrides: Partial<MealToBuy> = {}): MealToBuy {
+  return { count: 0, ...overrides };
+}
+
+/**
+One thing to do ahead of a dinner.
+*/
+export function mealPlanPrep(overrides: Partial<MealPlanPrep> = {}): MealPlanPrep {
+  return { id: 1, text: 'Start', doOn: '2026-12-14', ...overrides };
+}
+
+/**
+One day of the plan, a dinner from a recipe on Monday 14 December: Jo cooks it
+at 6:30 PM, 45 minutes of work, nothing to buy. Pass `planned: false` for a
+day with none.
+*/
+export function mealPlanDay(overrides: Partial<MealPlanDay> = {}): MealPlanDay {
+  return {
+    date: '2026-12-14',
+    planned: true,
+    title: 'Pasta bake',
+    recipeId: 1,
+    cookPersonId: 2,
+    serveTime: '18:30',
+    servings: 4,
+    totalMin: 45,
+    toBuy: mealToBuy(),
+    prep: [],
+    ...overrides,
+  };
+}
+
+/**
+A day nobody has planned: only the date, what to buy and the prep, as the server sends it.
+*/
+export function mealUnplannedDay(date: string): MealPlanDay {
+  return { date, planned: false, toBuy: mealToBuy(), prep: [] };
+}
+
+/**
+The plan: one day, or the days given.
+*/
+export function mealPlan(overrides: Partial<MealPlan> = {}): MealPlan {
+  return { days: [mealPlanDay()], ...overrides };
 }

@@ -68,3 +68,98 @@ type MealRecipe struct {
 	Steps        []MealStep       `json:"steps"`
 	Prep         []MealPrepStep   `json:"prep"`
 }
+
+// MealToBuy is what a planned day still needs from the store. Count is 0 for
+// nothing; FirstName is the first item's name, left out when there is none.
+type MealToBuy struct {
+	Count     int    `json:"count" minimum:"0"`
+	FirstName string `json:"firstName,omitempty"`
+}
+
+// MealPlanPrep is one thing to do ahead of a planned dinner. ID is the to-do's
+// id. DoOn is the day to do it.
+type MealPlanPrep struct {
+	ID       int64  `json:"id"`
+	Text     string `json:"text"`
+	DoOn     string `json:"doOn" format:"date"`
+	AtTime   string `json:"atTime,omitempty" pattern:"^([01][0-9]|2[0-3]):[0-5][0-9]$"`
+	PersonID *int64 `json:"personId,omitempty"`
+	DoneAt   string `json:"doneAt,omitempty" format:"date-time"`
+}
+
+// MealPlanDay is one day's dinner. Planned is false for a day with none, and
+// then only Date, ToBuy and Prep are set. Title is the day's own: for a day
+// with a recipe it is the recipe's title as it was when the day was planned
+// (and as a later rename updated it), so it reads right when the recipe is
+// archived, and RecipeID is then left out. CookPersonID is the day's cook, else
+// the recipe's usual cook. ServeTime is HH:MM: the day's, else the household's
+// dinner time. Servings is the day's, else the recipe's.
+type MealPlanDay struct {
+	Date         string `json:"date" format:"date"`
+	Planned      bool   `json:"planned"`
+	Title        string `json:"title,omitempty"`
+	RecipeID     *int64 `json:"recipeId,omitempty"`
+	CookPersonID *int64 `json:"cookPersonId,omitempty"`
+	ServeTime    string `json:"serveTime,omitempty" pattern:"^([01][0-9]|2[0-3]):[0-5][0-9]$"`
+	Servings     *int   `json:"servings,omitempty"`
+	// TotalMin is the recipe's prep and cook minutes together; left out for a
+	// day with no recipe, one whose recipe is gone, or a sum of 0.
+	TotalMin *int           `json:"totalMin,omitempty" minimum:"1"`
+	Note     string         `json:"note,omitempty"`
+	ToBuy    MealToBuy      `json:"toBuy"`
+	Prep     []MealPlanPrep `json:"prep"`
+}
+
+// MealPlan is the answer from GET /api/v1/meals/plan: one entry for every date
+// in the range, in order.
+type MealPlan struct {
+	Days []MealPlanDay `json:"days"`
+}
+
+// SetMealPlanDay is the body of PUT /api/v1/meals/plan/{date}. Exactly one of
+// RecipeID and Title is given.
+type SetMealPlanDay struct {
+	RecipeID     *int64  `json:"recipeId,omitempty" minimum:"1"`
+	Title        *string `json:"title,omitempty" minLength:"1" maxLength:"120"`
+	CookPersonID *int64  `json:"cookPersonId,omitempty" minimum:"1"`
+	ServeTime    *string `json:"serveTime,omitempty" pattern:"^([01][0-9]|2[0-3]):[0-5][0-9]$"`
+	Servings     *int    `json:"servings,omitempty" minimum:"1" maximum:"200"`
+	Note         *string `json:"note,omitempty" maxLength:"500"`
+}
+
+// MealGroceryItem is one thing on the grocery list. Quantity is a decimal as
+// text ("1.5"), left out when there is none. IsGot is true once it is ticked,
+// and TickedBy is who ticked it, when a person did. AddedBy is who put it on
+// the list; neither is set at a bare wall.
+type MealGroceryItem struct {
+	ID       int64   `json:"id"`
+	Name     string  `json:"name"`
+	Quantity *string `json:"quantity,omitempty"`
+	Unit     string  `json:"unit"`
+	Store    string  `json:"store"`
+	Note     string  `json:"note"`
+	ForDate  *string `json:"forDate,omitempty" format:"date"`
+	RecipeID *int64  `json:"recipeId,omitempty"`
+	IsGot    bool    `json:"isGot"`
+	TickedBy *int64  `json:"tickedBy,omitempty"`
+	AddedBy  *int64  `json:"addedBy,omitempty"`
+	// CanRemove is whether the reader may take the item off: a parent, or the
+	// signed-in person who added it while it is open.
+	CanRemove bool `json:"canRemove"`
+}
+
+// MealGroceryList is the answer from GET /api/v1/meals/groceries: the open
+// items in the order they were added, then the ticked ones, newest first.
+type MealGroceryList struct {
+	Items []MealGroceryItem `json:"items"`
+}
+
+// AddMealGrocery is the body of POST /api/v1/meals/groceries.
+type AddMealGrocery struct {
+	Name     string  `json:"name" minLength:"1" maxLength:"80"`
+	Quantity *string `json:"quantity,omitempty" maxLength:"20" doc:"A decimal with at most three places, above 0."`
+	Unit     string  `json:"unit,omitempty" maxLength:"20"`
+	Store    string  `json:"store,omitempty" maxLength:"40"`
+	Note     string  `json:"note,omitempty" maxLength:"200"`
+	ForDate  *string `json:"forDate,omitempty" format:"date"`
+}

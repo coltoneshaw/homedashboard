@@ -27,3 +27,26 @@ func init() {
 			SELECT id, 'Thaw the stock', 1, '09:00' FROM meal_recipes WHERE title = 'Round trip stew'`)
 	})
 }
+
+func init() {
+	registerRoundTrip("63_meal_plan", func(ctx context.Context, t *testing.T, db *store.DB) {
+		t.Helper()
+		foundationExec(ctx, t, db, `
+			INSERT INTO meal_plan (on_date, recipe_id, title, cook_person_id, serve_time, servings, note, set_by_id, created_at, updated_at)
+			SELECT '2026-12-20', r.id, r.title, p.id, '18:30', 4, 'Early', p.id, $1, $1
+			FROM meal_recipes r, people p WHERE r.title = 'Round trip stew' AND p.name = 'Round Trip Kid'`, foundationAt)
+		foundationExec(ctx, t, db, `
+			INSERT INTO meal_plan (on_date, title, created_at, updated_at) VALUES ('2026-12-21', 'Pizza night', $1, $1)`, foundationAt)
+	})
+}
+
+func init() {
+	registerRoundTrip("65_meal_groceries", func(ctx context.Context, t *testing.T, db *store.DB) {
+		t.Helper()
+		foundationExec(ctx, t, db, `
+			INSERT INTO grocery_items (name, quantity_milli, unit, store, note, recipe_id, for_date, added_by_id, ticked_at, ticked_by_id, created_at)
+			SELECT 'Carrots', 1500, 'lb', 'Costco', 'bagged', r.id, '2026-12-20', p.id, $1, p.id, $1
+			FROM meal_recipes r, people p WHERE r.title = 'Round trip stew' AND p.name = 'Round Trip Kid'`, foundationAt)
+		foundationExec(ctx, t, db, `INSERT INTO grocery_items (name, created_at) VALUES ('Salt', $1)`, foundationAt)
+	})
+}

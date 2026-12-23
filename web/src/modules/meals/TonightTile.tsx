@@ -1,29 +1,43 @@
-import { useNow, useOpenSheet } from '@/shared/board';
+import { useFamily, useNow, useOpenSheet } from '@/shared/board';
 import { DinnerBlock } from '@/shared/ds';
-import { useHave } from './haveStore';
+import { QueryState } from '@/shared/ui/QueryState';
 import { DINNER_SHEET } from './mealsBoard';
-import { sheetMeal, toBuyCount } from './sheetMeal';
+import { dinnerOf, minutesWords } from './planDays';
+import { usePlan } from './usePlan';
 
 /**
-Tonight's dinner on a board. Recipe opens the dinner full screen.
+Tonight's dinner on a board. A dinner with a recipe opens full screen.
 */
 export function TonightTile() {
-  const { have } = useHave();
   const { open } = useOpenSheet();
   const { today } = useNow();
-  const meal = sheetMeal(today, today, have);
-  if (!meal) return <DinnerBlock />;
+  const { people } = useFamily();
+  const plan = usePlan(today);
   return (
-    <DinnerBlock
-      title={meal.title}
-      {...(meal.photo ? { photo: { src: meal.photo, alt: meal.title } } : {})}
-      {...(meal.sides ? { sides: meal.sides } : {})}
-      facts={meal.facts.slice(0, 2)}
-      {...(meal.cook ? { cook: meal.cook } : {})}
-      toBuy={toBuyCount(today, today, have)}
-      onRecipe={() => {
-        open(DINNER_SHEET, today);
+    <QueryState query={plan} errorTitle="Could not load tonight's dinner">
+      {(days) => {
+        const tonight = days.find((day) => day.date === today);
+        if (!tonight?.planned) return <DinnerBlock />;
+        const dinner = dinnerOf(tonight, people);
+        const minutes = minutesWords(tonight.totalMin);
+        return (
+          <DinnerBlock
+            title={dinner.title}
+            {...(minutes ? { facts: [minutes] } : {})}
+            {...(dinner.cook ? { cook: dinner.cook } : {})}
+            {...(dinner.serveTime ? { serveTime: dinner.serveTime } : {})}
+            prep={dinner.prep}
+            {...(dinner.toBuy ? { toBuy: dinner.toBuy } : {})}
+            {...(tonight.recipeId === undefined
+              ? {}
+              : {
+                  onRecipe: () => {
+                    open(DINNER_SHEET, today);
+                  },
+                })}
+          />
+        );
       }}
-    />
+    </QueryState>
   );
 }

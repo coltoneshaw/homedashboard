@@ -4,7 +4,9 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"time"
 
+	"github.com/coltoneshaw/homedashboard/internal/dates"
 	"github.com/coltoneshaw/homedashboard/internal/seed"
 	"github.com/coltoneshaw/homedashboard/internal/store"
 )
@@ -54,6 +56,109 @@ func (s *Service) Seed(ctx context.Context, env *seed.Env) error {
 			if err := insertPrep(ctx, env.DB, id, j, pr); err != nil {
 				return fmt.Errorf("meals: seed: %w", err)
 			}
+		}
+	}
+	if err := seedPlan(ctx, env, ids); err != nil {
+		return err
+	}
+	return seedGroceries(ctx, env, ids)
+}
+
+// seedPlan plans the coming seven days from the sample dinners: two days left
+// open, one with a title and no recipe, cooks among Alex and Jo. A day that is
+// planned already is left as it is, so a second seed changes nothing.
+func seedPlan(ctx context.Context, env *seed.Env, people map[string]int64) error {
+	type day struct {
+		dinner int // index into dinners, -1 for none
+		title  string
+		cook   string
+	}
+	week := []day{
+		{dinner: 0},
+		{dinner: 1},
+		{dinner: -1},
+		{dinner: -1, title: "Pizza night", cook: "Alex"},
+		{dinner: 3, cook: "Jo"},
+		{dinner: -1},
+		{dinner: 5},
+	}
+	for i, d := range week {
+		if d.dinner < 0 && d.title == "" {
+			continue
+		}
+		on := env.Today.AddDays(i)
+		if _, err := plannedOn(ctx, env.DB, on); err == nil {
+			continue
+		} else if !errors.Is(err, store.ErrNotFound) {
+			return fmt.Errorf("meals: seed plan: %w", err)
+		}
+		w := planWrite{On: on, Title: d.title}
+		if d.dinner >= 0 {
+			r, err := recipeBySource(ctx, env.DB, DinnerID(d.dinner))
+			if err != nil {
+				return fmt.Errorf("meals: seed plan: %w", err)
+			}
+			w.RecipeID, w.Title = &r.ID, r.Title
+		}
+		if d.cook != "" {
+			id, ok := people[d.cook]
+			if !ok {
+				return fmt.Errorf("meals: seed plan: no person named %s", d.cook)
+			}
+			w.CookPersonID = &id
+		}
+		if err := savePlanned(ctx, env.DB, &w, env.Clock.Now()); err != nil {
+			return fmt.Errorf("meals: seed plan: %w", err)
+		}
+	}
+	return nil
+}
+
+// seedGroceries puts a short list on the wall: five items, two with a store,
+// one ticked, two for sample plan days so a card shows what to buy. Nothing is
+// added when the list has items already, so a second seed changes nothing.
+func seedGroceries(ctx context.Context, env *seed.Env, people map[string]int64) error {
+	n, err := store.QueryOne(ctx, env.DB, "count groceries", store.Value[int], `SELECT count(*) FROM grocery_items`)
+	if err != nil {
+		return fmt.Errorf("meals: seed groceries: %w", err)
+	}
+	if n > 0 {
+		return nil
+	}
+	day := func(offset int) *dates.Date { d := env.Today.AddDays(offset); return &d }
+	items := []struct {
+		name, unit, store string
+		milli             int64
+		forDate           *dates.Date
+		by                string
+		ticked            bool
+	}{
+		{name: "Milk", unit: "gallon", store: "Costco", milli: 1000, by: "Jo"},
+		{name: "Carrots", unit: "lb", milli: 1500, forDate: day(0)},
+		{name: "Beef", unit: "lb", store: "Butcher", milli: 2000, forDate: day(1), by: "Alex"},
+		{name: "Paper towels"},
+		{name: "Bananas", milli: 6, ticked: true, by: "Jo"},
+	}
+	for i := range items {
+		it := &items[i]
+		at := env.Clock.Now().Add(time.Duration(i) * time.Minute)
+		var by *int64
+		if id, ok := people[it.by]; ok {
+			by = &id
+		}
+		var milli *int64
+		if it.milli > 0 {
+			milli = &it.milli
+		}
+		var ticked *time.Time
+		if it.ticked {
+			ticked = &at
+		}
+		if err := store.Exec(ctx, env.DB, "seed grocery", `
+			INSERT INTO grocery_items (name, quantity_milli, unit, store, for_date, added_by_id, ticked_at, ticked_by_id, created_at)
+			VALUES ($1, $2, $3, $4, $5, $6, $7, CASE WHEN $7::timestamptz IS NULL THEN NULL ELSE $6::bigint END, $8)`,
+			it.name, milli, it.unit, it.store, it.forDate, by, ticked, at); err != nil {
+			return fmt.Errorf("meals: seed groceries: %w", err)
 		}
 	}
 	return nil

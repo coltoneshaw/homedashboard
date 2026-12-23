@@ -39,7 +39,7 @@ export function ParentGate({ purpose, isOpen, onClose, onUnlocked }: ParentGateP
       centered
       size="lg"
     >
-      <Stack gap="lg" align="center">
+      <Stack gap="lg" align="center" pt="md">
         <Text kind="strong">Tap your PIN</Text>
         <PinAsk
           start={start}

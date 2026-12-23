@@ -19,10 +19,12 @@ type Integration struct {
 	Name string
 	// Detail says what it brings to the wall, in a sentence.
 	Detail string
-	// Secrets are the names of the secrets it needs. Each is read from the
-	// environment as INTEGRATION_<KEY>_<NAME> and from nowhere else:
-	// "TOKEN" for home_assistant is INTEGRATION_HOME_ASSISTANT_TOKEN.
-	Secrets []string
+	// Secrets are the secrets it needs. Each is read from the environment as
+	// INTEGRATION_<KEY>_<NAME> ("TOKEN" for home_assistant is
+	// INTEGRATION_HOME_ASSISTANT_TOKEN) or, when the environment does not
+	// have it, from what a parent typed in Admin, which the platform keeps
+	// sealed. A module only ever reads it through its Conn.
+	Secrets []Secret
 	// Fields are what a parent sets for it in Admin and what is kept in the
 	// database: an address, the name of a calendar. Never a secret.
 	Fields []Field
@@ -182,6 +184,28 @@ func Removed(what, name, in string) Change {
 	return Change{Did: DidRemoved, What: what, Name: name, In: in}
 }
 
+// Secret is one secret an integration needs.
+type Secret struct {
+	// Name is how the environment and Conn.Secret know it: upper-case
+	// words joined by underscores, "API_KEY".
+	Name string
+	// Label is what Admin calls it: "API key".
+	Label string
+	// Help says where to get it or what it needs, in one plain line, when
+	// there is something to say: "Permissions to tick: album.read,
+	// asset.read, asset.view."
+	Help string
+}
+
+// SecretNames is the names of an integration's secrets, in order.
+func (i *Integration) SecretNames() []string {
+	names := make([]string, 0, len(i.Secrets))
+	for _, s := range i.Secrets {
+		names = append(names, s.Name)
+	}
+	return names
+}
+
 // Field is one thing a parent sets for an integration.
 type Field struct {
 	// Key names it in what is kept and in Conn.Setting.
@@ -194,6 +218,11 @@ type Field struct {
 	Default string
 	// Required means the integration is not set up until it has a value.
 	Required bool
+	// Address marks the field that says where its secrets are sent. When a
+	// parent changes it, the platform forgets the secrets typed in Admin, so
+	// a key never follows a changed address to another server. A field
+	// keyed "address" counts as one even when it is not marked.
+	Address bool
 	// Choices makes it a choice from a list the system itself gives: which
 	// budget, which calendar. Admin asks for the list when a parent opens
 	// the settings, so it needs the integration connected first. Nil for a

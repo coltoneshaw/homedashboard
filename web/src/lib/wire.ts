@@ -2273,6 +2273,113 @@ export interface MealRecipe extends MealRecipeSummary {
   steps: MealStep[];
   prep: MealPrepStep[];
 }
+/**
+ * MealToBuy is what a planned day still needs from the store. Count is 0 for
+ * nothing; FirstName is the first item's name, left out when there is none.
+ */
+export interface MealToBuy {
+  count: number /* int */;
+  firstName?: string;
+}
+/**
+ * MealPlanPrep is one thing to do ahead of a planned dinner. ID is the to-do's
+ * id. DoOn is the day to do it.
+ */
+export interface MealPlanPrep {
+  id: number /* int64 */;
+  text: string;
+  doOn: string;
+  atTime?: string;
+  personId?: number /* int64 */;
+  doneAt?: string;
+}
+/**
+ * MealPlanDay is one day's dinner. Planned is false for a day with none, and
+ * then only Date, ToBuy and Prep are set. Title is the day's own: for a day
+ * with a recipe it is the recipe's title as it was when the day was planned
+ * (and as a later rename updated it), so it reads right when the recipe is
+ * archived, and RecipeID is then left out. CookPersonID is the day's cook, else
+ * the recipe's usual cook. ServeTime is HH:MM: the day's, else the household's
+ * dinner time. Servings is the day's, else the recipe's.
+ */
+export interface MealPlanDay {
+  date: string;
+  planned: boolean;
+  title?: string;
+  recipeId?: number /* int64 */;
+  cookPersonId?: number /* int64 */;
+  serveTime?: string;
+  servings?: number /* int */;
+  /**
+   * TotalMin is the recipe's prep and cook minutes together; left out for a
+   * day with no recipe, one whose recipe is gone, or a sum of 0.
+   */
+  totalMin?: number /* int */;
+  note?: string;
+  toBuy: MealToBuy;
+  prep: MealPlanPrep[];
+}
+/**
+ * MealPlan is the answer from GET /api/v1/meals/plan: one entry for every date
+ * in the range, in order.
+ */
+export interface MealPlan {
+  days: MealPlanDay[];
+}
+/**
+ * SetMealPlanDay is the body of PUT /api/v1/meals/plan/{date}. Exactly one of
+ * RecipeID and Title is given.
+ */
+export interface SetMealPlanDay {
+  recipeId?: number /* int64 */;
+  title?: string;
+  cookPersonId?: number /* int64 */;
+  serveTime?: string;
+  servings?: number /* int */;
+  note?: string;
+}
+/**
+ * MealGroceryItem is one thing on the grocery list. Quantity is a decimal as
+ * text ("1.5"), left out when there is none. IsGot is true once it is ticked,
+ * and TickedBy is who ticked it, when a person did. AddedBy is who put it on
+ * the list; neither is set at a bare wall.
+ */
+export interface MealGroceryItem {
+  id: number /* int64 */;
+  name: string;
+  quantity?: string;
+  unit: string;
+  store: string;
+  note: string;
+  forDate?: string;
+  recipeId?: number /* int64 */;
+  isGot: boolean;
+  tickedBy?: number /* int64 */;
+  addedBy?: number /* int64 */;
+  /**
+   * CanRemove is whether the reader may take the item off: a parent, or the
+   * signed-in person who added it while it is open.
+   */
+  canRemove: boolean;
+}
+/**
+ * MealGroceryList is the answer from GET /api/v1/meals/groceries: the open
+ * items in the order they were added, then the ticked ones, newest first.
+ */
+export interface MealGroceryList {
+  items: MealGroceryItem[];
+}
+/**
+ * AddMealGrocery is the body of POST /api/v1/meals/groceries.
+ */
+export interface AddMealGrocery {
+  name: string;
+  quantity?: string;
+  unit?: string;
+  store?: string;
+  note?: string;
+  forDate?: string;
+}
 
 //////////
 // source: modules.go
@@ -3459,6 +3566,19 @@ export interface SetupInput {
    */
   name?: string;
   /**
+   * Color is the new parent's color, a lower-case hex such as "#9ec9ff", the
+   * same as a person's color elsewhere. Left out, the parent gets the next
+   * default. Sent when firstParent is new; ignored otherwise. A color
+   * someone else already has is refused.
+   */
+  color?: string;
+  /**
+   * Timezone is the household's IANA zone, such as "America/Chicago". Sent
+   * when firstParent is new, it is set with the first parent; left out, the
+   * default stays. Ignored when a parent already exists.
+   */
+  timezone?: string;
+  /**
    * PIN is the new parent's PIN when firstParent is new, or an existing
    * parent's PIN when it is existing.
    */
@@ -3744,6 +3864,72 @@ export interface Integration {
    * Accounts are the people who have connected it, when it is per person.
    */
   accounts: IntegrationAccount[];
+  /**
+   * Secrets are the secrets it needs and where each stands. Never a value.
+   */
+  secrets: IntegrationSecret[];
+  /**
+   * SecretsCleared names the keys typed in Admin that a change of its
+   * address just forgot, so a parent can be asked to type them again. Only
+   * the answer to that change carries it.
+   */
+  secretsCleared?: string[];
+}
+/**
+ * IntegrationSecret is one secret an outside system needs, as Admin shows
+ * it. No route ever returns the value itself.
+ */
+export interface IntegrationSecret {
+  /**
+   * Name is how the environment knows it: "API_KEY", read from
+   * INTEGRATION_<KEY>_API_KEY. A typed one is set at
+   * PUT /integrations/{key}/secrets/{name}.
+   */
+  name: string;
+  /**
+   * Label is what a person calls it: "API key".
+   */
+  label: string;
+  /**
+   * Help says where to get it or what it needs, in one line, when the
+   * integration says.
+   */
+  help?: string;
+  /**
+   * IsSet is whether a call can use it now.
+   */
+  isSet: boolean;
+  /**
+   * Source is where it comes from: the environment (which wins), typed in
+   * Admin and kept sealed, or none.
+   */
+  source: 'environment' | 'typed' | 'none';
+  /**
+   * SetAt and SetBy are when and by whom a typed one was given.
+   */
+  setAt?: string /* RFC3339 */;
+  setBy?: number /* int64 */;
+  /**
+   * CanType is whether a parent may type it here now.
+   */
+  canType: boolean;
+  /**
+   * CannotTypeBecause says why not, only when CanType is false: the
+   * environment holds it, or the server has no seal key.
+   */
+  cannotTypeBecause?: 'environment' | 'noSealKey';
+  /**
+   * Failure is set when a typed one no longer opens (the seal key
+   * changed): it has to be typed again.
+   */
+  failure?: string;
+}
+/**
+ * IntegrationSecretInput is a secret a parent types for an outside system.
+ * It is sealed and kept, and never sent back.
+ */
+export interface IntegrationSecretInput {
+  value: string;
 }
 /**
  * IntegrationAccount is one person's own connection to an outside system.

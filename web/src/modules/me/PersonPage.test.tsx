@@ -8,6 +8,13 @@ import { renderUi, stubApi } from '@/test/renderUi';
 import { personList, todo, todoList } from '@/test/wireFixtures';
 import { PersonPage } from './PersonPage';
 
+// The server leaves Admin out of the dock, so these tests are about the button on the page.
+const noAdminTab = {
+  'GET /modules': () => ({
+    modules: [{ id: 'admin', name: 'Admin', about: '', isEnabled: true, isCore: true, pages: [] }],
+  }),
+};
+
 const page = (
   <Routes>
     <Route path="/me/:personId" element={<PersonPage />} />
@@ -16,7 +23,7 @@ const page = (
 
 describe('PersonPage', () => {
   it('gives a kid the next thing in big type and their list, and switches to someone else', async () => {
-    stubApi({ ...choresStubs(), 'GET /todos': () => todoList({ items: [] }) });
+    stubApi({ ...noAdminTab, ...choresStubs(), 'GET /todos': () => todoList({ items: [] }) });
     renderUi(page, { route: '/me/3' });
     expect(screen.getByRole('heading', { name: "Fi's day" })).toBeVisible();
     expect(screen.getByText("What's next")).toBeVisible();
@@ -40,6 +47,7 @@ describe('PersonPage', () => {
 
   it('gives a grown-up their own list from the server, and no Add while nobody is signed in', async () => {
     stubApi({
+      ...noAdminTab,
       'GET /people': () =>
         personList({
           people: personList().people.map((each) => ({

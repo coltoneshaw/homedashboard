@@ -1,25 +1,40 @@
-import { useNow } from '@/shared/board';
+import { useFamily, useNow } from '@/shared/board';
 import type { SheetProperties } from '@/shared/board';
 import { MealSheet } from '@/shared/ds';
-import { useHave } from './haveStore';
-import { sheetMeal } from './sheetMeal';
+import { dinnerOf, minutesWords, whenWords } from './planDays';
+import { usePlan } from './usePlan';
 
 /**
-One day's dinner, full screen: the recipe and what it needs. Its subject is the date.
+One day's dinner, full screen. Its subject is the date. It shows what the day
+has: the name, who cooks, the time and the minutes. Ingredients and steps
+come with the recipe read; until then there are none, never another dinner's.
 */
 export function DinnerSheet({ subject, onClose }: SheetProperties) {
-  const { have, tick } = useHave();
   const { today } = useNow();
-  const meal = sheetMeal(today, subject, have);
+  const { people } = useFamily();
+  const plan = usePlan(today);
+  const day = plan.data?.find((candidate) => candidate.date === subject);
+  const dinner = day?.planned ? dinnerOf(day, people) : undefined;
+  const minutes = minutesWords(day?.totalMin);
   return (
     <MealSheet
-      {...(meal ? { meal } : {})}
+      {...(day && dinner
+        ? {
+            meal: {
+              title: dinner.title,
+              when: whenWords(day.date, today),
+              ...(dinner.cook && { cook: dinner.cook }),
+              facts: [
+                ...(minutes ? [minutes] : []),
+                ...(day.servings ? [`Serves ${String(day.servings)}`] : []),
+              ],
+              ingredients: [],
+              steps: [],
+            },
+          }
+        : {})}
       onClose={onClose}
-      onHave={tick}
-      onAheadToggle={(isDone) => {
-        if (subject !== undefined) tick(`ahead-${subject}`, isDone);
-      }}
-      onSend={() => undefined}
+      onHave={() => undefined}
     />
   );
 }

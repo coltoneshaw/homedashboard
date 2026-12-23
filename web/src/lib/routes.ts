@@ -6,6 +6,7 @@
 // route here is wrong, fix the Go and regenerate; a test fails when they disagree.
 
 import type {
+  AddMealGrocery,
   ApiTokenCreated,
   ApiTokenInput,
   ApiTokenList,
@@ -64,12 +65,17 @@ import type {
   IntegrationHeldList,
   IntegrationInput,
   IntegrationList,
+  IntegrationSecretInput,
   LeaveTimes,
   LogList,
   MadeBoard,
   MadeBoardInput,
   MadeBoardList,
   MadeBoardRename,
+  MealGroceryItem,
+  MealGroceryList,
+  MealPlan,
+  MealPlanDay,
   MealRecipe,
   MealRecipeList,
   ModuleInput,
@@ -101,6 +107,7 @@ import type {
   Rewards,
   ScreenLock,
   Session,
+  SetMealPlanDay,
   SetPin,
   Settings,
   SettingsInput,
@@ -201,12 +208,23 @@ export interface Routes {
   'POST /integrations/{key}/check': { path: { key: string }; response: Integration };
   'GET /integrations/{key}/fields/{field}/choices': { path: { field: string; key: string }; response: IntegrationChoiceList };
   'GET /integrations/{key}/holds/{id}': { path: { id: string; key: string }; response: IntegrationHeldList };
+  'DELETE /integrations/{key}/secrets/{name}': { path: { key: string; name: string }; response: void };
+  'PUT /integrations/{key}/secrets/{name}': { path: { key: string; name: string }; body: IntegrationSecretInput; response: void };
   'POST /integrations/{key}/sync': { path: { key: string }; response: Integration };
   'GET /logs': { query?: { code?: string; kind?: string; level?: string; limit?: number; module?: string; q?: string; source?: 'api' | 'sync' | 'service'; subject?: string }; response: LogList };
   'GET /made-boards': { response: MadeBoardList };
   'POST /made-boards': { body: MadeBoardInput; response: MadeBoard };
   'DELETE /made-boards/{key}': { path: { key: string }; response: void };
   'PUT /made-boards/{key}': { path: { key: string }; body: MadeBoardRename; response: MadeBoard };
+  'GET /meals/groceries': { response: MealGroceryList };
+  'POST /meals/groceries': { body: AddMealGrocery; response: MealGroceryItem };
+  'DELETE /meals/groceries/done': { response: void };
+  'DELETE /meals/groceries/{id}': { path: { id: number }; response: void };
+  'DELETE /meals/groceries/{id}/done': { path: { id: number }; response: void };
+  'PUT /meals/groceries/{id}/done': { path: { id: number }; response: void };
+  'GET /meals/plan': { query: { from: string; to: string }; response: MealPlan };
+  'DELETE /meals/plan/{date}': { path: { date: string }; response: void };
+  'PUT /meals/plan/{date}': { path: { date: string }; body: SetMealPlanDay; response: MealPlanDay };
   'GET /meals/recipes': { response: MealRecipeList };
   'GET /meals/recipes/{id}': { path: { id: number }; query?: { servings?: number }; response: MealRecipe };
   'GET /modules': { response: ModuleList };
@@ -326,10 +344,19 @@ export const routeTopics: { readonly [R in keyof Routes]?: readonly string[] } =
   'PUT /integrations/{key}': ['integrations'],
   'DELETE /integrations/{key}/accounts/{personId}': ['integrations'],
   'POST /integrations/{key}/check': ['integrations'],
+  'DELETE /integrations/{key}/secrets/{name}': ['integrations'],
+  'PUT /integrations/{key}/secrets/{name}': ['integrations'],
   'POST /integrations/{key}/sync': ['integrations'],
   'POST /made-boards': ['dashboard', 'visibility', 'modules'],
   'DELETE /made-boards/{key}': ['dashboard', 'visibility', 'modules'],
   'PUT /made-boards/{key}': ['dashboard', 'visibility'],
+  'POST /meals/groceries': ['meals', 'today'],
+  'DELETE /meals/groceries/done': ['meals', 'today'],
+  'DELETE /meals/groceries/{id}': ['meals', 'today'],
+  'DELETE /meals/groceries/{id}/done': ['meals', 'today'],
+  'PUT /meals/groceries/{id}/done': ['meals', 'today'],
+  'DELETE /meals/plan/{date}': ['meals', 'today'],
+  'PUT /meals/plan/{date}': ['meals', 'today'],
   'PUT /modules/{id}': ['modules', 'todos', 'people'],
   'PUT /modules/{id}/settings': ['modules'],
   'PUT /money/categories/{ref}/kind': ['money'],
@@ -366,6 +393,6 @@ export const routeTopics: { readonly [R in keyof Routes]?: readonly string[] } =
   'PUT /todos/{source}/{id}/done': ['todos', 'stars', 'chores', 'goals', 'people'],
   'POST /tokens': ['tokens'],
   'DELETE /tokens/{id}': ['tokens'],
-  'DELETE /visibility/{thing}': ['visibility', 'modules', 'todos', 'people', 'calendar', 'chores', 'goals', 'money', 'me', 'idle'],
-  'PUT /visibility/{thing}': ['visibility', 'modules', 'todos', 'people', 'calendar', 'chores', 'goals', 'money', 'me', 'idle'],
+  'DELETE /visibility/{thing}': ['visibility', 'modules', 'todos', 'people', 'calendar', 'chores', 'goals', 'movies', 'money', 'me', 'idle'],
+  'PUT /visibility/{thing}': ['visibility', 'modules', 'todos', 'people', 'calendar', 'chores', 'goals', 'movies', 'money', 'me', 'idle'],
 };

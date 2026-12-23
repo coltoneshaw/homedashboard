@@ -56,7 +56,7 @@ func (App) Integration() home.Integration {
 		Key:     Key,
 		Name:    "YNAB",
 		Detail:  "The budget from YNAB: a year of months, the accounts and what is scheduled. Never an amount on a screen.",
-		Secrets: []string{"CLIENT_ID", "CLIENT_SECRET"},
+		Secrets: []home.Secret{{Name: "CLIENT_ID", Label: "Client ID"}, {Name: "CLIENT_SECRET", Label: "Client secret"}},
 		StandIn: &StandIn,
 		OAuth: &outside.OAuth{
 			AuthURL:  web + "/oauth/authorize",

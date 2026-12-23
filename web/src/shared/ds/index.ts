@@ -112,9 +112,9 @@ export { StarRow } from './progress/StarRow';
 
 // Meals.
 export { DinnerBlock } from './meals/DinnerBlock';
+export { prepWords } from './meals/clockWords';
 export { StockList } from './meals/StockList';
 export { GroceryList } from './meals/GroceryList';
-export { DinnerPicker } from './meals/DinnerPicker';
 export { MealCard } from './meals/MealCard';
 export { MealSheet } from './meals/MealSheet';
 export { MealWeek } from './meals/MealWeek';

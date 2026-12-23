@@ -1,0 +1,54 @@
+import type { Day } from '@/lib/dates';
+import { weekdayName, weekdayShortDay } from '@/lib/dates';
+import type { FamilyPerson } from '@/shared/board';
+import type { MealPlanDay } from '@/lib/wire';
+
+/**
+"45 minutes", "1 hour 30 minutes". Nothing for a day with no time.
+*/
+export function minutesWords(minutes: number | undefined): string | undefined {
+  if (minutes === undefined || minutes <= 0) return;
+  if (minutes < 60) return `${minutes} minute${minutes === 1 ? '' : 's'}`;
+  const hours = Math.floor(minutes / 60);
+  const rest = minutes % 60;
+  const hourWords = `${hours} hour${hours === 1 ? '' : 's'}`;
+  return rest === 0 ? hourWords : `${hourWords} ${rest} minutes`;
+}
+
+/**
+A planned day as the dinner marks and cards take it. Nothing is made up: a day
+with no cook or time has no such mark, and prep and what to buy come as the
+server sent them.
+*/
+export function dinnerOf(day: MealPlanDay, people: readonly FamilyPerson[]) {
+  const cook = people.find((person) => person.id === day.cookPersonId);
+  const minutes = minutesWords(day.totalMin);
+  const note = day.note ?? minutes;
+  const { count, firstName } = day.toBuy;
+  return {
+    title: day.title ?? '',
+    ...(note && { note }),
+    ...(cook && { cook: { name: cook.name, color: cook.color } }),
+    ...(day.serveTime && { serveTime: day.serveTime }),
+    prep: day.prep.map((step) => ({
+      note: step.text,
+      ...(step.atTime && { atTime: step.atTime }),
+      isDone: step.doneAt !== undefined,
+    })),
+    ...(count > 0 && { toBuy: { count, ...(firstName && { firstName }) } }),
+  };
+}
+
+/**
+"Tue", or "Tonight" for today.
+*/
+export function dayWords(date: Day, today: Day): string {
+  return date === today ? 'Tonight' : (weekdayShortDay(date).split(',', 1)[0] ?? '');
+}
+
+/**
+"Tuesday", spoken for the sheet's corner.
+*/
+export function whenWords(date: Day, today: Day): string {
+  return date === today ? 'Tonight' : weekdayName(date);
+}

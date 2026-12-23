@@ -1,92 +1,53 @@
 import { useLocation, useNavigate } from 'react-router';
-import { OffBoard, useNow, useOpenSheet } from '@/shared/board';
-import { DinnerPicker, DayCards, GroceryList, MealCard, StockList, Tile } from '@/shared/ds';
+import { useFamily, useNow, useOpenSheet } from '@/shared/board';
+import { weekdayShortDay } from '@/lib/dates';
+import { QueryState } from '@/shared/ui/QueryState';
+import { DayCards, GroceryList, MealCard, StockList, Tile } from '@/shared/ds';
 import { useHave } from './haveStore';
 import { DINNER_SHEET } from './mealsBoard';
-import { dinnerOptions, mealWeekFor } from './mealsFixtures';
-import { groceryItems, toBuyCount } from './sheetMeal';
+import { dinnerOf } from './planDays';
+import { groceryItems } from './sheetMeal';
+import { usePlan } from './usePlan';
 import { useStock } from './stockStore';
-import { useDinnerPlan } from './useDinnerPlan';
 
 /**
-The week's dinners as a row of cards: each opens full screen with its
-recipe and what it needs, and a day with nothing planned asks for a pick.
+The week's dinners as a row of cards: a dinner with a recipe opens full screen,
+and a day with nothing planned says so.
 */
 export function DinnerCardsTile() {
-  const { have: done, tick: toggle } = useHave();
   const { open } = useOpenSheet();
-  const plan = useDinnerPlan();
   const { today } = useNow();
-  const week = mealWeekFor(today);
+  const { people } = useFamily();
+  const plan = usePlan(today);
   return (
-    <>
-      <Tile tone="group" name="The week's dinners" isGrowing>
-        <DayCards>
-          {week.map((slot) => {
-            if (!('meal' in slot)) {
-              const picked = plan.planned[slot.date];
-              const change = () => {
-                plan.open(slot.date);
-              };
-              return picked === undefined ? (
-                <MealCard key={slot.date} day={slot.day} onPick={change} />
-              ) : (
+    <Tile tone="group" name="The week's dinners" isGrowing>
+      <QueryState query={plan} errorTitle="Could not load the week's dinners">
+        {(days) => (
+          <DayCards>
+            {days.map((day) => {
+              const words = weekdayShortDay(day.date);
+              if (!day.planned) return <MealCard key={day.date} day={words} />;
+              const meal = dinnerOf(day, people);
+              return (
                 <MealCard
-                  key={slot.date}
-                  day={slot.day}
-                  meal={{
-                    title: picked.title,
-                    ...(picked.isFromStock && { note: 'From what we have' }),
-                  }}
-                  onChange={change}
+                  key={day.date}
+                  day={words}
+                  isToday={day.date === today}
+                  meal={meal}
+                  {...(day.recipeId === undefined
+                    ? {}
+                    : {
+                        onOpen: () => {
+                          open(DINNER_SHEET, day.date);
+                        },
+                      })}
                 />
               );
-            }
-            const { meal } = slot;
-            const aheadId = `ahead-${slot.date}`;
-            return (
-              <MealCard
-                key={slot.date}
-                day={slot.day}
-                isToday={slot.isToday}
-                meal={{
-                  title: meal.title,
-                  note: meal.note,
-                  toBuy: toBuyCount(today, slot.date, done),
-                  ...('photo' in meal && { photo: meal.photo }),
-                  ...('sides' in meal && { sides: meal.sides }),
-                  ...('cook' in meal && { cook: meal.cook }),
-                  ...('ahead' in meal && {
-                    ahead: { note: meal.ahead, isDone: done[aheadId] ?? false },
-                  }),
-                }}
-                onOpen={() => {
-                  open(DINNER_SHEET, slot.date);
-                }}
-                onAheadToggle={(isDone) => {
-                  toggle(aheadId, isDone);
-                }}
-              />
-            );
-          })}
-        </DayCards>
-      </Tile>
-      <OffBoard>
-        <DinnerPicker
-          {...(plan.planning === undefined
-            ? {}
-            : {
-                day: week.find((slot) => slot.date === plan.planning)?.day ?? 'that day',
-              })}
-          options={dinnerOptions}
-          stock={plan.stock}
-          onAddStock={plan.addStock}
-          {...(plan.current === undefined ? {} : { current: plan.current, onClear: plan.clear })}
-          onPick={plan.pick}
-          onClose={plan.close}
-        />
-      </OffBoard>
-    </>
+            })}
+          </DayCards>
+        )}
+      </QueryState>
+    </Tile>
   );
 }
 
@@ -116,13 +77,12 @@ export function GroceriesTile() {
 Meals ready to heat. It opens everything in the house.
 */
 export function StockTile() {
-  const plan = useDinnerPlan();
-  const { take, add } = useStock();
+  const { stock, take, add } = useStock();
   const navigate = useNavigate();
   const isHere = useLocation().pathname === '/meals';
   return (
     <StockList
-      items={plan.stock}
+      items={stock.filter((item) => item.isMeal)}
       isScrolling={isHere}
       hint="Ready to heat"
       onUse={take}
