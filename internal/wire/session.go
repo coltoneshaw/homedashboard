@@ -131,6 +131,15 @@ type SetupInput struct {
 	// Name is the first parent's name. Sent when firstParent is new; ignored
 	// otherwise.
 	Name string `json:"name,omitempty" minLength:"1" maxLength:"60"`
+	// Color is the new parent's color, a lower-case hex such as "#9ec9ff", the
+	// same as a person's color elsewhere. Left out, the parent gets the next
+	// default. Sent when firstParent is new; ignored otherwise. A color
+	// someone else already has is refused.
+	Color string `json:"color,omitempty" pattern:"^#[0-9a-f]{6}$"`
+	// Timezone is the household's IANA zone, such as "America/Chicago". Sent
+	// when firstParent is new, it is set with the first parent; left out, the
+	// default stays. Ignored when a parent already exists.
+	Timezone string `json:"timezone,omitempty" maxLength:"64"`
 	// PIN is the new parent's PIN when firstParent is new, or an existing
 	// parent's PIN when it is existing.
 	PIN string `json:"pin" pattern:"^[0-9]{4,8}$"`

@@ -3524,6 +3524,19 @@ export interface SetupInput {
    */
   name?: string;
   /**
+   * Color is the new parent's color, a lower-case hex such as "#9ec9ff", the
+   * same as a person's color elsewhere. Left out, the parent gets the next
+   * default. Sent when firstParent is new; ignored otherwise. A color
+   * someone else already has is refused.
+   */
+  color?: string;
+  /**
+   * Timezone is the household's IANA zone, such as "America/Chicago". Sent
+   * when firstParent is new, it is set with the first parent; left out, the
+   * default stays. Ignored when a parent already exists.
+   */
+  timezone?: string;
+  /**
    * PIN is the new parent's PIN when firstParent is new, or an existing
    * parent's PIN when it is existing.
    */

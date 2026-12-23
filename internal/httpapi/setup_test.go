@@ -2,6 +2,7 @@ package httpapi
 
 import (
 	"bytes"
+	"cmp"
 	"context"
 	"fmt"
 	"log/slog"
@@ -679,5 +680,133 @@ func TestHoldsPINAsValue(t *testing.T) {
 				t.Errorf("holdsPIN = %v, want %v", got, tc.want)
 			}
 		})
+	}
+}
+
+func TestSetupFirstParentColor(t *testing.T) {
+	t.Parallel()
+	for _, tc := range []struct {
+		name  string
+		color string
+		// before runs on the new world; it may add people.
+		before func(t *testing.T, w *setupWorld)
+		want   int
+		// wantColor is the first parent's color after a good setup.
+		wantColor string
+	}{
+		{"absent takes the default", "", nil, http.StatusCreated, "#9ec9ff"},
+		{"a color the parent picked", "#cbb8ff", nil, http.StatusCreated, "#cbb8ff"},
+		{"not a hex color", "lilac", nil, http.StatusUnprocessableEntity, ""},
+		{"upper case hex", "#CBB8FF", nil, http.StatusUnprocessableEntity, ""},
+		{"a color someone already has", "#ffb3d4", func(t *testing.T, w *setupWorld) {
+			if _, err := w.DB.PersonCreate(t.Context(), store.PersonParams{
+				Name: "Jo", Initial: "J", Color: "#ffb3d4", Role: "kid", Active: true,
+			}); err != nil {
+				t.Fatal(err)
+			}
+		}, http.StatusConflict, ""},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			w := newSetupWorld(t)
+			if tc.before != nil {
+				tc.before(t, w)
+			}
+			in := firstParentInput(w.mustPrint(t))
+			in.Color = tc.color
+			apitest.WantStatus(t, finishSetup(t, browser(w.testServer, "203.0.113.7"), in), tc.want)
+			people, _ := w.DB.PeopleList(t.Context(), false)
+			if tc.want != http.StatusCreated {
+				for _, p := range people {
+					if p.Name == "Alex" {
+						t.Fatalf("a refused setup made a parent: %+v", p)
+					}
+				}
+				return
+			}
+			for _, p := range people {
+				if p.Name == "Alex" && p.Color != tc.wantColor {
+					t.Fatalf("color %q, want %q", p.Color, tc.wantColor)
+				}
+			}
+		})
+	}
+}
+
+// TestSetupColorIgnoredForAnExistingParent: with a parent who has a PIN, the
+// setup signs that parent in and a color changes nothing, as a name does not.
+func TestSetupColorIgnoredForAnExistingParent(t *testing.T) {
+	t.Parallel()
+	w := newSetupWorld(t)
+	jo, err := w.Auth.ParentAdd(t.Context(), "Jo", "1357")
+	if err != nil {
+		t.Fatal(err)
+	}
+	in := wire.SetupInput{SetupCode: w.mustPrint(t), PIN: "1357", Color: "#cbb8ff", DeviceName: "Hall", Kind: "wall"}
+	apitest.WantStatus(t, finishSetup(t, browser(w.testServer, "203.0.113.7"), in), http.StatusCreated)
+	got, err := w.DB.PersonGet(t.Context(), jo.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.Color != jo.Color {
+		t.Fatalf("color changed from %q to %q", jo.Color, got.Color)
+	}
+}
+
+func TestSetupFirstParentTimezone(t *testing.T) {
+	t.Parallel()
+	for _, tc := range []struct {
+		name     string
+		zone     string
+		want     int
+		wantZone string // the household's zone afterward
+	}{
+		{"absent keeps the default", "", http.StatusCreated, ""},
+		{"a zone", "America/Chicago", http.StatusCreated, "America/Chicago"},
+		{"a zone that is not one", "Mars/Olympus", http.StatusUnprocessableEntity, ""},
+		{"Local is refused", "Local", http.StatusUnprocessableEntity, ""},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			w := newSetupWorld(t)
+			before, err := w.DB.SettingsGet(t.Context())
+			if err != nil {
+				t.Fatal(err)
+			}
+			in := firstParentInput(w.mustPrint(t))
+			in.Timezone = tc.zone
+			resp := finishSetup(t, browser(w.testServer, "203.0.113.7"), in)
+			apitest.WantStatus(t, resp, tc.want)
+			after, err := w.DB.SettingsGet(t.Context())
+			if err != nil {
+				t.Fatal(err)
+			}
+			want := cmp.Or(tc.wantZone, before.Timezone)
+			if after.Timezone != want {
+				t.Fatalf("timezone %q, want %q", after.Timezone, want)
+			}
+			if tc.want != http.StatusCreated {
+				if people, _ := w.DB.PeopleList(t.Context(), false); len(people) != 0 {
+					t.Fatalf("a refused setup made a parent")
+				}
+			}
+		})
+	}
+}
+
+// TestSetupTimezoneIgnoredForAnExistingParent: the zone is the first parent's
+// to set; a later setup with a parent already there leaves it alone.
+func TestSetupTimezoneIgnoredForAnExistingParent(t *testing.T) {
+	t.Parallel()
+	w := newSetupWorld(t)
+	if _, err := w.Auth.ParentAdd(t.Context(), "Jo", "1357"); err != nil {
+		t.Fatal(err)
+	}
+	before, _ := w.DB.SettingsGet(t.Context())
+	in := wire.SetupInput{SetupCode: w.mustPrint(t), PIN: "1357", Timezone: "Asia/Tokyo", DeviceName: "Hall", Kind: "wall"}
+	apitest.WantStatus(t, finishSetup(t, browser(w.testServer, "203.0.113.7"), in), http.StatusCreated)
+	after, _ := w.DB.SettingsGet(t.Context())
+	if after.Timezone != before.Timezone {
+		t.Fatalf("timezone changed from %q to %q", before.Timezone, after.Timezone)
 	}
 }

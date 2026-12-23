@@ -3,7 +3,6 @@ package httpapi
 import (
 	"context"
 	"net/http"
-	"time"
 
 	"github.com/coltoneshaw/homedashboard/internal/kit"
 
@@ -56,11 +55,8 @@ type updateSettingsInput struct {
 }
 
 func (s *Server) updateSettings(ctx context.Context, in *updateSettingsInput) (*settingsOutput, error) {
-	// "Local" loads, and means whatever zone the server's host is in: not a
-	// household setting. Everything else must be in the zone database.
-	if _, err := time.LoadLocation(in.Body.Timezone); err != nil || in.Body.Timezone == "Local" {
-		return nil, huma.Error422UnprocessableEntity(
-			"timezone must be an IANA zone name, such as America/Chicago")
+	if !dates.ValidZone(in.Body.Timezone) {
+		return nil, huma.Error422UnprocessableEntity(dates.ZoneSentence)
 	}
 	if (in.Body.Latitude == nil) != (in.Body.Longitude == nil) {
 		return nil, huma.Error422UnprocessableEntity("latitude and longitude are both given or both left empty")
