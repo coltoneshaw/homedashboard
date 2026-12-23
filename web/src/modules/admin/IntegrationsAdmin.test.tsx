@@ -407,7 +407,7 @@ describe('IntegrationsAdmin', () => {
 
   it.each([
     [{ state: 'connected' }, 'Answered.'],
-    [{ state: 'notSetUp' }, 'Not set up yet. Set the address and keys first.'],
+    [{ state: 'not_set_up' }, 'Not set up yet. Set the address and keys first.'],
   ] as const)('tests the connection and says what came back: %j', async (answer, words) => {
     stubApi({
       'GET /modules': () => ({ modules: [] }),
@@ -420,9 +420,9 @@ describe('IntegrationsAdmin', () => {
   });
 
   it.each([
-    ['wrongKey', '', 'The key was refused. Type it again under Keys, or connect again.'],
+    ['wrong_key', '', 'The key was refused. Type it again under Keys, or connect again.'],
     [
-      'missingPermission',
+      'missing_permission',
       'items.read',
       'The key works but is not allowed to do this. Give it items.read.',
     ],
@@ -467,9 +467,9 @@ describe('IntegrationsAdmin', () => {
   });
 
   it.each([
-    ['wrongKey', '', 'The key was refused. Type it again under Keys, or connect again.'],
+    ['wrong_key', '', 'The key was refused. Type it again under Keys, or connect again.'],
     [
-      'missingPermission',
+      'missing_permission',
       'items.read',
       'The key works but is not allowed to do this. Give it items.read.',
     ],
