@@ -12,6 +12,7 @@ import {
   isEndAfterStart,
   inputOf,
   keepFeed,
+  moved,
   newDraft,
   repeatOptions,
   startingFeed,
@@ -38,8 +39,16 @@ function fieldsFor(
   const isTimed = (draft: EventDraft) => !draft.isAllDay;
   return [
     { kind: 'text', key: 'title', label: 'Title', isRequired: true },
-    { kind: 'date', key: 'day', label: 'Day', isRequired: true },
-    { kind: 'time', key: 'start', label: 'Start', isRequired: true, isShown: isTimed },
+    { kind: 'date', key: 'day', label: 'Day', isRequired: true, isPaired: true },
+    { kind: 'date', key: 'endDay', label: 'End day', isRequired: true },
+    {
+      kind: 'time',
+      key: 'start',
+      label: 'Start',
+      isRequired: true,
+      isShown: isTimed,
+      isPaired: true,
+    },
     { kind: 'time', key: 'end', label: 'End', isRequired: true, isShown: isTimed },
     { kind: 'switch', key: 'isAllDay', label: 'All day' },
     // The calendar says whose it is; a change keeps the calendar it is on.
@@ -97,7 +106,9 @@ function Drafting({
       <Form
         fields={fieldsFor(isNew, choices)}
         value={draft}
-        onChange={setDraft}
+        onChange={(next) => {
+          setDraft(moved(draft, next));
+        }}
         onCancel={onClose}
         error={refusal}
         isBusy={add.isPending || change.isPending}

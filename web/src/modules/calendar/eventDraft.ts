@@ -1,4 +1,4 @@
-import { dayOf, instantOf, minutesOf } from '@/lib/dates';
+import { addDays, dayOf, daysBetween, instantOf, minutesOf } from '@/lib/dates';
 import type { Day } from '@/lib/dates';
 import type { CalendarEvent, CalendarEventInput, CalendarFeed } from '@/lib/wire';
 
@@ -13,6 +13,11 @@ An event as the form holds it: a day and times on the household's clock.
 export interface EventDraft {
   title: string;
   day: Day;
+  /**
+  The day it ends on, its last day for an all-day event: the same day for
+  most, the next for one that runs past midnight.
+  */
+  endDay: Day;
   /**
   `HH:MM`, 24 hour.
   */
@@ -78,6 +83,7 @@ export function newDraft(day: Day, minutes: number, feedId: string): EventDraft 
   return {
     title: '',
     day,
+    endDay: day,
     start: clockOf(start),
     end: clockOf(start + 60),
     isAllDay: false,
@@ -101,36 +107,51 @@ export function draftOf(event: CalendarEvent, timeZone: string): EventDraft {
   return {
     title: event.title,
     day: dayOf(event.start, timeZone),
+    endDay: event.isAllDay ? addDays(dayOf(event.end, timeZone), -1) : dayOf(event.end, timeZone),
     start: event.isAllDay ? '09:00' : clockOf(minutesOf(event.start, timeZone)),
     end: event.isAllDay ? '10:00' : clockOf(minutesOf(event.end, timeZone)),
     isAllDay: event.isAllDay,
-    feedId: String(event.sources[0]?.feedId ?? ''),
+    // An edit keeps the calendar it is on: no calendar is sent for it.
+    feedId: '',
     repeats: 'never',
   };
 }
 
 /**
-What the server is sent for a draft. An all-day event is its one day, from
-midnight; the server writes it to Google as days. An edit sends no repeat:
-the form only sets one on a new event.
+What the server is sent for a draft. An all-day event is its days, from
+midnight on the first to midnight on the last; the server writes it to
+Google as days. An edit sends no calendar, so the event stays on its own,
+and no repeat: the form only sets those on a new event.
 */
 export function inputOf(draft: EventDraft, timeZone: string, isNew: boolean): CalendarEventInput {
-  const midnight = instantOf(draft.day, '00:00', timeZone);
   return {
-    feedId: Number(draft.feedId),
+    ...(isNew && { feedId: Number(draft.feedId) }),
     title: draft.title.trim(),
-    start: draft.isAllDay ? midnight : instantOf(draft.day, draft.start, timeZone),
-    end: draft.isAllDay ? midnight : instantOf(draft.day, draft.end, timeZone),
+    start: instantOf(draft.day, draft.isAllDay ? '00:00' : draft.start, timeZone),
+    end: instantOf(draft.endDay, draft.isAllDay ? '00:00' : draft.end, timeZone),
     isAllDay: draft.isAllDay,
     ...(isNew && draft.repeats !== 'never' && { repeats: draft.repeats }),
   };
 }
 
 /**
-Whether the end is after the start. An all-day event has no times to check.
+Whether it ends after it starts: a later day, or the same day at a later
+time. An all-day event may end on the day it starts.
 */
 export function isEndAfterStart(draft: EventDraft): boolean {
-  return draft.isAllDay || draft.end > draft.start;
+  return draft.endDay === draft.day
+    ? draft.isAllDay || draft.end > draft.start
+    : draft.endDay > draft.day;
+}
+
+/**
+The draft after a change. Moving the first day moves the end day with it, so
+the event keeps its length.
+*/
+export function moved(before: EventDraft, after: EventDraft): EventDraft {
+  return after.day === before.day || before.day === '' || after.day === ''
+    ? after
+    : { ...after, endDay: addDays(after.endDay, daysBetween(before.day, after.day)) };
 }
 
 const LAST_FEED = 'calendar.lastFeed';

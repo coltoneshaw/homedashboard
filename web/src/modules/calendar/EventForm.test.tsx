@@ -5,6 +5,7 @@ import type { CalendarEvent, CalendarEventInput, CalendarFeed } from '@/lib/wire
 import { renderModule } from '@/test/renderModule';
 import { refuse } from '@/test/stubApi';
 import { calendarEvent, calendarEventDetail, calendarFeed } from '@/test/wireFixtures';
+import { repeatOptions } from './eventDraft';
 import { calendarModule } from './module';
 
 // Today is Monday, Dec 14, 10:05 in Chicago in the tests.
@@ -114,6 +115,64 @@ describe('Add event', () => {
     });
   });
 
+  it.each(repeatOptions.filter((option) => option.value !== 'never'))(
+    'sends Repeat $label as $value',
+    async ({ label, value }) => {
+      const sent = open();
+      const add = await form();
+      await userEvent.type(add.getByRole('textbox', { name: 'Title' }), 'Piano');
+      await userEvent.selectOptions(add.getByRole('combobox', { name: 'Repeat' }), label);
+      await userEvent.click(add.getByRole('button', { name: 'Save' }));
+      await waitFor(() => {
+        expect(sent[0]?.body?.repeats).toBe(value);
+      });
+    },
+  );
+
+  it('sends no repeat for Never', async () => {
+    const sent = open();
+    const add = await form();
+    await userEvent.type(add.getByRole('textbox', { name: 'Title' }), 'Piano');
+    await userEvent.click(add.getByRole('button', { name: 'Save' }));
+    await waitFor(() => {
+      expect(sent).toHaveLength(1);
+    });
+    expect(sent[0]?.body).not.toHaveProperty('repeats');
+  });
+
+  it.each([
+    { what: 'an end day before the day', endDay: '2026-12-13', isSent: false },
+    { what: 'the next day, across midnight', endDay: '2026-12-15', isSent: true },
+  ])('with $what sends: $isSent', async ({ endDay, isSent }) => {
+    const sent = open();
+    const add = await form();
+    await userEvent.type(add.getByRole('textbox', { name: 'Title' }), 'Night drive');
+    const end = add.getByRole('textbox', { name: /End day/ });
+    await userEvent.clear(end);
+    await userEvent.type(end, endDay);
+    await userEvent.tab();
+    await userEvent.click(add.getByRole('button', { name: 'Save' }));
+    if (isSent) {
+      await waitFor(() => {
+        expect(sent[0]?.body).toMatchObject({
+          start: '2026-12-14T17:00:00Z',
+          end: '2026-12-15T18:00:00Z',
+        });
+      });
+    } else {
+      expect(await add.findByText('It cannot end before it starts.')).toBeVisible();
+      expect(sent).toEqual([]);
+    }
+  });
+
+  it("shows the server's 422 sentence in the form", async () => {
+    open({ answer: () => refuse(422, 'It cannot end before it starts.') });
+    const add = await form();
+    await userEvent.type(add.getByRole('textbox', { name: 'Title' }), 'Dentist');
+    await userEvent.click(add.getByRole('button', { name: 'Save' }));
+    expect(await add.findByText('It cannot end before it starts.')).toBeVisible();
+  });
+
   it('opens on the day tapped in the month, at 9', async () => {
     const sent = open();
     await userEvent.click(await screen.findByRole('button', { name: 'Add event on Dec 20' }));
@@ -172,11 +231,73 @@ describe('an event a parent can change', () => {
     expect(sheet.queryByRole('button', { name: 'Delete' }) !== null).toBe(isDrawn);
   });
 
+  const merged = calendarEvent({
+    entryId: 7,
+    isEditable: true,
+    sources: [
+      { feedId: 1, feedName: 'Family' },
+      { feedId: 2, feedName: 'jo@home', personId: 2 },
+    ],
+  });
+  const soccer = {
+    title: 'Soccer game',
+    start: '2026-12-14T23:00:00Z',
+    end: '2026-12-15T00:00:00Z',
+    isAllDay: false,
+  };
   it.each([
-    { event: editable, pick: null, series: null },
-    { event: repeating, pick: 'This one', series: null },
-    { event: repeating, pick: 'Every one', series: 'true' },
-  ])('saves an edit, asking which: $pick', async ({ event, pick, series }) => {
+    { what: 'one event', event: editable, pick: null, series: null, body: soccer },
+    {
+      what: 'this one of a series',
+      event: repeating,
+      pick: 'This one',
+      series: null,
+      body: soccer,
+    },
+    { what: 'every one', event: repeating, pick: 'Every one', series: 'true', body: soccer },
+    {
+      what: 'a merged event, on its own calendar',
+      event: merged,
+      pick: null,
+      series: null,
+      body: soccer,
+    },
+    {
+      what: 'a three-day all-day event, still three days',
+      event: calendarEvent({
+        entryId: 7,
+        isEditable: true,
+        isAllDay: true,
+        start: '2026-12-14T06:00:00Z',
+        end: '2026-12-17T06:00:00Z',
+      }),
+      pick: null,
+      series: null,
+      body: {
+        title: 'Soccer game',
+        start: '2026-12-14T06:00:00Z',
+        end: '2026-12-16T06:00:00Z',
+        isAllDay: true,
+      },
+    },
+    {
+      what: 'an event from 11 pm to 1 am',
+      event: calendarEvent({
+        entryId: 7,
+        isEditable: true,
+        start: '2026-12-15T05:00:00Z',
+        end: '2026-12-15T07:00:00Z',
+      }),
+      pick: null,
+      series: null,
+      body: {
+        title: 'Soccer game',
+        start: '2026-12-15T05:00:00Z',
+        end: '2026-12-15T07:00:00Z',
+        isAllDay: false,
+      },
+    },
+  ])('saves an edit of $what, with no calendar sent', async ({ event, pick, series, body }) => {
     const sent = open({ events: [event] });
     const sheet = await details();
     await userEvent.click(await sheet.findByRole('button', { name: 'Edit' }));
@@ -187,19 +308,7 @@ describe('an event a parent can change', () => {
     await userEvent.click(edit.getByRole('button', { name: 'Save' }));
     if (pick) await userEvent.click(await screen.findByRole('button', { name: pick }));
     await waitFor(() => {
-      expect(sent).toEqual([
-        {
-          route: 'PUT 7',
-          series,
-          body: {
-            feedId: 1,
-            title: 'Soccer game',
-            start: '2026-12-14T23:00:00Z',
-            end: '2026-12-15T00:00:00Z',
-            isAllDay: false,
-          },
-        },
-      ]);
+      expect(sent).toEqual([{ route: 'PUT 7', series, body }]);
     });
   });
 
@@ -218,6 +327,17 @@ describe('an event a parent can change', () => {
     await waitFor(() => {
       expect(sent).toEqual([{ route: 'DELETE 7', series }]);
     });
+  });
+
+  it('sends one delete for a double tap on Every one', async () => {
+    const sent = open({ events: [repeating] });
+    const sheet = await details();
+    await userEvent.click(await sheet.findByRole('button', { name: 'Delete' }));
+    await userEvent.dblClick(await screen.findByRole('button', { name: 'Every one' }));
+    await waitFor(() => {
+      expect(sent).toHaveLength(1);
+    });
+    expect(sent).toEqual([{ route: 'DELETE 7', series: 'true' }]);
   });
 
   it("shows the server's sentence when a delete is refused", async () => {

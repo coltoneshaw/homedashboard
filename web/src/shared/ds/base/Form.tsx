@@ -10,11 +10,13 @@ import {
   Switch,
   Textarea,
   TextInput,
+  SimpleGrid,
 } from '@mantine/core';
+import type { DataAttributes } from '@mantine/core';
 import { DateInput, TimePicker } from '@mantine/dates';
 import { IconCheck } from '@tabler/icons-react';
 import { useId, useRef, useState } from 'react';
-import type { ReactNode, SyntheticEvent } from 'react';
+import type { ComponentProps, ReactNode, SyntheticEvent } from 'react';
 import { PersonAvatar } from '../people/PersonAvatar';
 import { Icon } from './Icon';
 import { Button } from './Button';
@@ -63,6 +65,11 @@ interface MomentField<Values> extends Shown<Values> {
   label: string;
   description?: string;
   isRequired?: boolean;
+  /**
+  Sits beside the field after it when there is room, as a start beside its
+  end; on a phone they stack.
+  */
+  isPaired?: boolean;
 }
 
 interface ChoiceField<Values> extends Shown<Values> {
@@ -407,8 +414,9 @@ function FieldInput<Values>({ field, draft, error, onChange }: FieldInputPropert
           required={field.isRequired === true}
           clearable={field.isRequired !== true}
           withDropdown
-          // The household reads the clock as 1:00 PM; the value stays 24 hour.
+          // The household reads the clock as 9:00 AM, with no leading zero; the value stays 24 hour.
           format="12h"
+          hoursInputProps={hoursUnpadded}
           value={words}
           error={error}
           onChange={write}
@@ -515,6 +523,18 @@ function FieldInput<Values>({ field, draft, error, onChange }: FieldInputPropert
       );
     }
   }
+}
+
+// Mantine's hour box takes how to write its number, though its props are typed as an input's.
+const hoursUnpadded: ComponentProps<'input'> &
+  DataAttributes & {
+    padValue: (hour: number) => string;
+  } = {
+  padValue: String,
+};
+
+function isPaired<Values>(field: FormField<Values>): boolean {
+  return (field.kind === 'date' || field.kind === 'time') && field.isPaired === true;
 }
 
 interface FormProperties<Values> {
@@ -632,15 +652,35 @@ export function Form<Values>({
   ) : null;
   const body = (
     <Stack gap="md">
-      {asked.map((field, index) => (
-        <FieldInput
-          key={field.key}
-          field={field}
-          draft={value}
-          error={hasTried ? problems[index] : undefined}
-          onChange={onChange}
-        />
-      ))}
+      {asked.map((field, index) => {
+        const before = asked[index - 1];
+        // The second of a pair is drawn beside the first.
+        if (before && isPaired(before)) return null;
+        const next = asked[index + 1];
+        const first = (
+          <FieldInput
+            key={field.key}
+            field={field}
+            draft={value}
+            error={hasTried ? problems[index] : undefined}
+            onChange={onChange}
+          />
+        );
+        return next && isPaired(field) ? (
+          <SimpleGrid key={field.key} cols={{ base: 1, xs: 2 }} spacing="md">
+            {first}
+            <FieldInput
+              key={next.key}
+              field={next}
+              draft={value}
+              error={hasTried ? problems[index + 1] : undefined}
+              onChange={onChange}
+            />
+          </SimpleGrid>
+        ) : (
+          first
+        );
+      })}
       {children}
       {isInDialog ? null : refusal}
     </Stack>

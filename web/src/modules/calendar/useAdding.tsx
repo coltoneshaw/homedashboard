@@ -32,7 +32,7 @@ export function useAdding() {
     adding: (
       <OffBoard>
         <EventForm
-          opening={opening}
+          opening={isParent ? opening : undefined}
           onClose={() => {
             setOpening(undefined);
           }}
