@@ -42,3 +42,19 @@ has, so on a phone, where the grid is one column, every tile is one cell wide.
 .inert {
   display: contents;
 }
+
+/* The whole tile is one target: a button under the content, with the tile's own buttons and links above it. */
+.pressable {
+  position: relative;
+}
+
+.press {
+  position: absolute;
+  inset: 0;
+  cursor: pointer;
+}
+
+.pressable :is(button, a, input, select, textarea):not(.press) {
+  position: relative;
+  z-index: 1;
+}
