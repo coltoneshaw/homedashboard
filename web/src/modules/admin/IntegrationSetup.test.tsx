@@ -13,7 +13,7 @@ import { AdminPage } from './AdminPage';
 const TYPED = 'made-up-key-value';
 const ENV_LINE = 'Set on the server. It cannot be changed here.';
 const OFF_LINE = 'Keys cannot be typed on this server yet.';
-const noSeal = { canType: false, cannotTypeBecause: 'noSealKey' as const };
+const noSeal = { canType: false, cannotTypeBecause: 'no_seal_key' as const };
 const held = {
   isSet: true,
   source: 'environment' as const,
@@ -33,15 +33,16 @@ function show(overrides: Parameters<typeof integration>[0], writes: unknown[] = 
       ],
     }),
     'PUT /integrations/{key}': ({ body }) => {
-      writes.push(['settings', body.settings]);
+      writes.push(
+        body.secrets === undefined
+          ? ['settings', body.settings]
+          : ['write', body.settings, body.secrets],
+      );
       kept = {
         ...kept,
         fields: kept.fields.map((f) => ({ ...f, value: body.settings[f.key] ?? f.value })),
       };
       return kept;
-    },
-    'PUT /integrations/{key}/secrets/{name}': ({ path, body }) => {
-      writes.push(['secret', path['name'], body.value]);
     },
     'DELETE /integrations/{key}/secrets/{name}': ({ path }) => {
       writes.push(['clear', path['name']]);
@@ -244,6 +245,7 @@ describe('the one dialog', () => {
       show({
         state: 'needs_setup',
         missingEnv: ['INTEGRATION_HOME_ASSISTANT_TOKEN'],
+        canTypeSecrets: !off || env,
         secrets: secrets.map((each) => integrationSecret(each)),
       });
       await userEvent.click(await screen.findByRole('button', { name: 'Set up' }));
@@ -257,7 +259,7 @@ describe('the one dialog', () => {
     },
   );
 
-  it('saves the settings, then the typed key, and leaves the key nowhere', async () => {
+  it('saves the settings and the typed key in one write, and leaves the key nowhere', async () => {
     const writes: unknown[] = [];
     show(
       {
@@ -275,10 +277,7 @@ describe('the one dialog', () => {
     await userEvent.type(key, TYPED);
     await userEvent.click(dialog.getByRole('button', { name: 'Save' }));
     await waitFor(() => {
-      expect(writes).toEqual([
-        ['settings', { url: 'https://ha.test' }],
-        ['secret', 'API_KEY', TYPED],
-      ]);
+      expect(writes).toEqual([['write', { url: 'https://ha.test' }, { API_KEY: TYPED }]]);
     });
     await waitFor(() => {
       expect(screen.queryByRole('dialog')).toBeNull();
@@ -286,7 +285,7 @@ describe('the one dialog', () => {
     expect(document.body.textContent).not.toContain(TYPED);
   });
 
-  it('says exactly what was saved when the key is refused after the settings', async () => {
+  it('says the server sentence when the one write is refused, and nothing is half saved', async () => {
     stubApi({
       'GET /modules': () => ({ modules: [] }),
       'GET /integrations': () => ({
@@ -298,10 +297,7 @@ describe('the one dialog', () => {
           }),
         ],
       }),
-      'PUT /integrations/{key}': ({ body }) =>
-        integration({ fields: [integrationField({ value: body.settings['url'] ?? '' })] }),
-      'PUT /integrations/{key}/secrets/{name}': () =>
-        refuse(422, 'That key has a character it cannot have.'),
+      'PUT /integrations/{key}': () => refuse(422, 'That key has a character it cannot have.'),
     });
     renderUi(<AdminPage />, { route: '/integrations', surface: 'admin' });
     await userEvent.click(await screen.findByRole('button', { name: 'Set up' }));
@@ -309,12 +305,23 @@ describe('the one dialog', () => {
     await userEvent.type(dialog.getByRole('textbox', { name: /Address/ }), 'https://ha.test');
     await userEvent.type(dialog.getByLabelText(/API key/), TYPED);
     await userEvent.click(dialog.getByRole('button', { name: 'Save' }));
-    expect(
-      await dialog.findByText(
-        'The settings were saved. The rest was not saved. That key has a character it cannot have.',
-      ),
-    ).toBeVisible();
+    expect(await dialog.findByText('That key has a character it cannot have.')).toBeVisible();
     expect(document.body.textContent).not.toContain(TYPED);
+  });
+
+  it('says before Save that a typed key must be typed again when the address changes', async () => {
+    show({ secrets: [integrationSecret({ label: 'API key', isSet: true, source: 'typed' })] });
+    await userEvent.click(await screen.findByRole('button', { name: 'Edit' }));
+    const dialog = within(await screen.findByRole('dialog'));
+    expect(dialog.queryByText(/The address changed/)).toBeNull();
+    const address = dialog.getByRole('textbox', { name: /Address/ });
+    await userEvent.clear(address);
+    await userEvent.type(address, 'https://elsewhere.test');
+    expect(
+      await dialog.findByText('The address changed, so type the API key again.'),
+    ).toBeVisible();
+    await userEvent.type(dialog.getByLabelText(/API key/), TYPED);
+    expect(dialog.queryByText(/The address changed/)).toBeNull();
   });
 
   it('asks before clearing a typed key, and clears it only on yes', async () => {

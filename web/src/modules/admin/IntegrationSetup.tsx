@@ -3,13 +3,8 @@ import { useState } from 'react';
 import type { Integration, IntegrationField, IntegrationSecret } from '@/lib/wire';
 import { Button, ConfirmDialog, Dialog, Form, Text } from '@/shared/ds';
 import type { FormField } from '@/shared/ds';
-import { ALBUM, environmentWords, isSealKeyMissing, noTypingWords } from './integrationWords';
-import {
-  useAllIntegrationChoices,
-  useClearSecret,
-  useSetIntegration,
-  useTypeSecret,
-} from './useIntegrations';
+import { ALBUM, environmentWords, noTypingWords } from './integrationWords';
+import { useAllIntegrationChoices, useClearSecret, useSetIntegration } from './useIntegrations';
 
 // The longest a key may be: what the server takes.
 const KEY_LIMIT = 4096;
@@ -21,7 +16,7 @@ const LINK_FIELD = 'publicUrl';
 
 // Fields a pick step on the card owns. The dialog does not draw them, and a
 // pick is refused in the same save as an address or a key.
-const PICKED_ON_THE_CARD: readonly string[] = [ALBUM];
+const PICKED_ON_THE_CARD = new Set([ALBUM]);
 
 // A secret's field in the draft is named so it cannot meet a setting's key.
 const secretKey = (name: string) => `secret:${name}`;
@@ -63,15 +58,12 @@ export function IntegrationSetup({
   const [isLinkAsked, setIsLinkAsked] = useState(false);
   const [saidSoFar, setSaidSoFar] = useState<string>();
   const set = useSetIntegration();
-  const type = useTypeSecret();
   const clear = useClearSecret();
   const [clearing, setClearing] = useState<IntegrationSecret>();
   const choiceKeys = integration.fields
     .filter(
       (f) =>
-        f.kind === 'choice' &&
-        f.key !== integration.needs?.field &&
-        !PICKED_ON_THE_CARD.includes(f.key),
+        f.kind === 'choice' && f.key !== integration.needs?.field && !PICKED_ON_THE_CARD.has(f.key),
     )
     .map((f) => f.key);
   const lists = useAllIntegrationChoices(integration.key, choiceKeys, isOpen);
@@ -82,12 +74,15 @@ export function IntegrationSetup({
   const isLinkShown =
     isLinkAsked ||
     (link !== undefined && link.value !== '' && link.value !== (address?.value ?? ''));
-  const canType = integration.secrets.some((secret) => secret.canType);
-  const isOff = integration.secrets.some((secret) => isSealKeyMissing(secret));
+  // Typing keys is off for the whole integration: said once, no inputs.
+  const isOff = integration.secrets.length > 0 && !integration.canTypeSecrets;
 
+  const isAddressChanged = integration.fields.some(
+    (f) => f.kind === 'text' && f.key !== LINK_FIELD && (draft[f.key] ?? f.value) !== f.value,
+  );
   const fields: FormField<Draft>[] = [];
   const dialogFields = integration.fields.filter(
-    (field) => field.key !== integration.needs?.field && !PICKED_ON_THE_CARD.includes(field.key),
+    (field) => field.key !== integration.needs?.field && !PICKED_ON_THE_CARD.has(field.key),
   );
   for (const field of dialogFields) {
     if (field.kind === 'choice') {
@@ -128,7 +123,6 @@ export function IntegrationSetup({
     setDraft(undefined);
     setSaidSoFar(undefined);
     set.reset();
-    type.reset();
   };
 
   const save = async (value: Draft) => {
@@ -139,27 +133,25 @@ export function IntegrationSetup({
     const typed = integration.secrets.filter(
       (secret) => secret.canType && (value[secretKey(secret.name)] ?? '') !== '',
     );
-    let saved = '';
+    const secrets = Object.fromEntries(
+      typed.map((secret) => [secret.name, value[secretKey(secret.name)] ?? '']),
+    );
     try {
-      const answer = await set.mutateAsync({ key: integration.key, settings });
-      saved = 'The settings were saved.';
+      // One write: the settings and the keys together, all or nothing.
+      const answer = await set.mutateAsync({
+        key: integration.key,
+        settings,
+        ...(typed.length > 0 && { secrets }),
+      });
       const gone = answer.secretsCleared ?? [];
       onCleared(
         answer.secrets.filter((secret) => gone.includes(secret.name)).map((secret) => secret.label),
       );
-      for (const secret of typed) {
-        await type.mutateAsync({
-          key: integration.key,
-          name: secret.name,
-          value: value[secretKey(secret.name)] ?? '',
-        });
-        saved += ` ${secret.label} was saved.`;
-        type.reset();
-      }
       close();
     } catch (error) {
-      const why = error instanceof Error ? error.message : 'It did not work.';
-      setSaidSoFar(saved === '' ? why : `${saved} The rest was not saved. ${why}`);
+      setSaidSoFar(error instanceof Error ? error.message : 'It did not work.');
+    } finally {
+      set.reset();
     }
   };
 
@@ -184,7 +176,7 @@ export function IntegrationSetup({
           onChange={setDraft}
           onCancel={close}
           error={saidSoFar}
-          isBusy={set.isPending || type.isPending}
+          isBusy={set.isPending}
           onSubmit={save}
         >
           <Stack gap="xs">
@@ -196,6 +188,14 @@ export function IntegrationSetup({
                 </Text>
               ) : null;
             })}
+            {integration.secrets
+              .filter((secret) => secret.source === 'typed' && secret.isSet)
+              .filter((secret) => isAddressChanged && (draft[secretKey(secret.name)] ?? '') === '')
+              .map((secret) => (
+                <Text key={secret.name} size="sm" tone="attention" role="status">
+                  The address changed, so type the {secret.label} again.
+                </Text>
+              ))}
             {link === undefined || isLinkShown ? null : (
               <Button
                 kind="quiet"
@@ -207,7 +207,7 @@ export function IntegrationSetup({
                 Use a different link address
               </Button>
             )}
-            {isOff && !canType ? (
+            {isOff ? (
               <Text size="sm" tone="quiet">
                 {noTypingWords}
               </Text>

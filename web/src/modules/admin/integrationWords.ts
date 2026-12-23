@@ -85,15 +85,6 @@ key. The server sends no sentence for this, so these are the words.
 export const noTypingWords = 'Keys cannot be typed on this server yet.';
 
 /**
-True for a key that cannot be typed because the server has no seal key. The
-one place that compares the server's reason, so a change of its spelling is
-one line.
-*/
-export function isSealKeyMissing(secret: { cannotTypeBecause?: string | undefined }): boolean {
-  return secret.cannotTypeBecause === 'no_seal_key';
-}
-
-/**
 The words for what is still missing, once, in the server's labels: the
 required settings with nothing in them and the keys that are not set.
 */
