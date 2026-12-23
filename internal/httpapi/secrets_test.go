@@ -364,11 +364,13 @@ func TestAKeyIsRefused(t *testing.T) {
 		{"a name that is not a name", nil, http.MethodPut, "/api/v1/integrations/seerr/secrets/api_key", http.StatusUnprocessableEntity, ""},
 		{"no seal key", []apitest.Option{apitest.WithSealKey("")}, http.MethodPut, seerrSecret, http.StatusConflict, kit.CannotTypeNoSealKey},
 		{
-			"set in the environment", []apitest.Option{apitest.WithSecrets(map[string]map[string]string{"seerr": {"API_KEY": "env-key"}})},
+			"set in the environment",
+			[]apitest.Option{apitest.WithSecrets(map[string]map[string]string{"seerr": {"API_KEY": "env-key"}})},
 			http.MethodPut, seerrSecret, http.StatusConflict, kit.CannotTypeEnvironment,
 		},
 		{
-			"cleared while in the environment", []apitest.Option{apitest.WithSecrets(map[string]map[string]string{"seerr": {"API_KEY": "env-key"}})},
+			"cleared while in the environment",
+			[]apitest.Option{apitest.WithSecrets(map[string]map[string]string{"seerr": {"API_KEY": "env-key"}})},
 			http.MethodDelete, seerrSecret, http.StatusConflict, kit.CannotTypeEnvironment,
 		},
 	}
