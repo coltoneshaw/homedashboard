@@ -24,7 +24,7 @@ export function PlanPicker({
   const clear = useClearDinner();
   const day = plan.data?.find((candidate) => candidate.date === date);
   const done = { onSuccess: onClose };
-  const failure = set.error ?? clear.error;
+  const failure = set.error;
   const close = () => {
     set.reset();
     clear.reset();
@@ -34,15 +34,20 @@ export function PlanPicker({
     <DinnerPicker
       key={date ?? 'closed'}
       {...(date === undefined ? {} : { day: date === today ? 'tonight' : weekdayName(date) })}
-      recipes={(recipes.data ?? []).map((recipe) => {
-        const note = minutesWords(recipe.prepMin + recipe.cookMin);
-        return { id: recipe.id, title: recipe.title, ...(note && { note }) };
+      {...(recipes.data && {
+        recipes: recipes.data.map((recipe) => {
+          const note = minutesWords(recipe.prepMin + recipe.cookMin);
+          return { id: recipe.id, title: recipe.title, ...(note && { note }) };
+        }),
       })}
+      {...(recipes.isError && { recipesError: recipes.error.message })}
       {...(day?.planned && day.title
         ? {
             current: day.title,
-            onClear: () => {
-              if (date !== undefined) clear.mutate(date, done);
+            onClear: async () => {
+              if (date === undefined) return;
+              await clear.mutateAsync(date);
+              onClose();
             },
           }
         : {})}

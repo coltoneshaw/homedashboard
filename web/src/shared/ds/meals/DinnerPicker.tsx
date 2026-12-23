@@ -1,8 +1,9 @@
-import { Group, SimpleGrid, Stack, TextInput, UnstyledButton } from '@mantine/core';
+import { Group, Loader, SimpleGrid, Stack, TextInput, UnstyledButton } from '@mantine/core';
 import { useState } from 'react';
+import type { ReactNode } from 'react';
 import { Button } from '../base/Button';
 import { Callout } from '../base/Callout';
-import { Dialog } from '../base/Dialog';
+import { ConfirmDialog, Dialog } from '../base/Dialog';
 import { Panel } from '../base/Panel';
 import { Text } from '../base/Text';
 
@@ -21,9 +22,13 @@ interface DinnerPickerProperties {
   */
   day?: string;
   /**
-  The family's recipes.
+  The family's recipes. Left out while they load.
   */
-  recipes: readonly DinnerOption[];
+  recipes?: readonly DinnerOption[];
+  /**
+  Why the recipes could not be read, in a sentence.
+  */
+  recipesError?: string;
   /**
   What is planned for the day now, when changing a day that already has a dinner.
   */
@@ -34,9 +39,10 @@ interface DinnerPickerProperties {
   */
   onPickTitle: (title: string) => void;
   /**
-  Takes the current dinner off the plan.
+  Takes the current dinner off the plan, after asking. Return the request's
+  promise so the question waits for it and says why if it is refused.
   */
-  onClear?: () => void;
+  onClear?: () => unknown;
   /**
   Why the last change did not go through, in a sentence.
   */
@@ -56,6 +62,7 @@ dinner it also offers to take it off the plan.
 export function DinnerPicker({
   day,
   recipes,
+  recipesError,
   current,
   onPickRecipe,
   onPickTitle,
@@ -65,11 +72,24 @@ export function DinnerPicker({
   onClose,
 }: DinnerPickerProperties) {
   const [title, setTitle] = useState('');
+  const [isAsking, setAsking] = useState(false);
   const own = title.trim();
   const pickOwn = () => {
     if (own === '' || isBusy) return;
     onPickTitle(own);
   };
+  let recipesNote: ReactNode = null;
+  if (recipesError) {
+    recipesNote = (
+      <Callout kind="error" title="Could not load our dinners">
+        {recipesError}
+      </Callout>
+    );
+  } else if (recipes === undefined) {
+    recipesNote = <Loader size="sm" aria-label="Loading" />;
+  } else if (recipes.length === 0) {
+    recipesNote = <Text tone="quiet">No dinners saved yet.</Text>;
+  }
   return (
     <Dialog
       opened={day !== undefined}
@@ -90,7 +110,14 @@ export function DinnerPicker({
               <Text>
                 Planned now: <b>{current}</b>
               </Text>
-              <Button kind="quiet" size="sm" disabled={isBusy} onClick={onClear}>
+              <Button
+                kind="quiet"
+                size="sm"
+                disabled={isBusy}
+                onClick={() => {
+                  setAsking(true);
+                }}
+              >
                 Take it off the plan
               </Button>
             </Group>
@@ -119,9 +146,9 @@ export function DinnerPicker({
         </Stack>
         <Stack gap="xs">
           <Text kind="label">Our dinners</Text>
-          {recipes.length === 0 ? <Text tone="quiet">No dinners saved yet.</Text> : null}
+          {recipesNote}
           <SimpleGrid cols={{ base: 1, sm: 2, lg: 3 }} spacing="xs">
-            {recipes.map((recipe) => (
+            {(recipes ?? []).map((recipe) => (
               <UnstyledButton
                 key={recipe.id}
                 disabled={isBusy}
@@ -144,6 +171,22 @@ export function DinnerPicker({
           </SimpleGrid>
         </Stack>
       </Stack>
+      {current && onClear ? (
+        <ConfirmDialog
+          opened={isAsking}
+          title={`Take ${day ?? 'that day'}'s dinner off the plan?`}
+          confirmLabel="Take it off"
+          onConfirm={async () => {
+            await onClear();
+            setAsking(false);
+          }}
+          onClose={() => {
+            setAsking(false);
+          }}
+        >
+          {current} goes off the plan.
+        </ConfirmDialog>
+      ) : null}
     </Dialog>
   );
 }
