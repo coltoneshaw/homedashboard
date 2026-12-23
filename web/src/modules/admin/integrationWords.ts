@@ -35,7 +35,10 @@ export const connectWords = {
 /**
 What a failed try needs done, by what sort of failure it was.
 */
-export function toDoAfter(kind: 'wrong_key' | 'missing_permission' | 'unreachable', missing: string) {
+export function toDoAfter(
+  kind: 'wrong_key' | 'missing_permission' | 'unreachable',
+  missing: string,
+) {
   if (kind === 'wrong_key')
     return 'The key was refused. Type it again under Keys, or connect again.';
   if (kind === 'missing_permission') {
@@ -50,7 +53,13 @@ export function toDoAfter(kind: 'wrong_key' | 'missing_permission' | 'unreachabl
 What one test of the connection found.
 */
 export function testWords(
-  state: 'connected' | 'not_set_up' | 'wrong_key' | 'missing_permission' | 'unreachable' | 'needs_choice',
+  state:
+    | 'connected'
+    | 'not_set_up'
+    | 'wrong_key'
+    | 'missing_permission'
+    | 'unreachable'
+    | 'needs_choice',
   missing = '',
 ) {
   const words = {
