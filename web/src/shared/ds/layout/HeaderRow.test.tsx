@@ -57,6 +57,15 @@ describe('HeaderRow', () => {
     expect(more).toHaveFocus();
   });
 
+  it('closes More once a control in it is used', async () => {
+    widths(320);
+    draw();
+    const more = screen.getByRole('button', { name: 'More' });
+    await userEvent.click(more);
+    await userEvent.click(screen.getByRole('button', { name: 'Arrange' }));
+    expect(more).toHaveAttribute('aria-expanded', 'false');
+  });
+
   it.each([
     // name, row width, Add goal in the row, Arrange in the row
     ['wide: everything in the row', 1400, true, true],

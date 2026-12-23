@@ -117,8 +117,13 @@ export function Screen({ children, people, ...frame }: Frame) {
           <>
             <UpdateButton />
             <NumbersEye />
-            <SoundChip />
             <SchemeToggle />
+          </>
+        }
+        // What the screen is right now never folds away: sound, a parent's PIN, the lock.
+        status={
+          <>
+            <SoundChip />
             <ParentButton />
             <LockButton />
           </>

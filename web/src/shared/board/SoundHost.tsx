@@ -37,6 +37,7 @@ export function SoundChip() {
       <Badge
         tone="plain"
         size="lg"
+        role="status"
         aria-label="Muted"
         leftSection={<Icon of={IconBellOff} size="xs" />}
       >
@@ -65,6 +66,7 @@ export function SoundChip() {
     <Badge
       tone="good"
       size="lg"
+      role="status"
       aria-label="Sound on"
       leftSection={<Icon of={IconVolume} size="xs" />}
     >

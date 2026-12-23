@@ -1,7 +1,10 @@
 import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { lockAudio } from '@/shared/sounds';
+import { PageBar } from '@/shared/ds';
 import { renderUi, stubApi } from '@/test/renderUi';
+import { sounds } from '@/test/wireFixtures';
 import type { Notice } from '@/lib/wire';
 import { Screen } from './Screen';
 
@@ -138,4 +141,38 @@ describe('Screen and the notices', () => {
     expect(screen.getByRole('button', { name: 'Ada' })).toBeVisible();
     expect(screen.queryByRole('button', { name: 'Alex' })).not.toBeInTheDocument();
   });
+});
+
+describe('Screen and its header', () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  // jsdom lays nothing out: every control is 120px wide, the header 320.
+  it.each([
+    { muted: false, pill: 'Tap anywhere to turn on sound' },
+    { muted: true, pill: 'Muted' },
+  ])(
+    'on a phone the sound pill stays in the row, never under More: $pill',
+    async ({ muted, pill }) => {
+      lockAudio();
+      vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(320);
+      vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockReturnValue(120);
+      stubApi({
+        'GET /modules': () => ({ modules: [] }),
+        'GET /notices': () => ({ notices: [] }),
+        'GET /calendar/sounds': () => sounds({ muted }),
+      });
+      renderUi(
+        <Screen active="/goals" header={<PageBar title="Goals" />}>
+          <p>The page</p>
+        </Screen>,
+        { route: '/goals' },
+      );
+      const status = await screen.findByRole('status', { name: pill });
+      const more = screen.getByRole('button', { name: 'More' });
+      await userEvent.click(more);
+      expect(screen.getByRole('group', { name: 'More' })).not.toContainElement(status);
+    },
+  );
 });

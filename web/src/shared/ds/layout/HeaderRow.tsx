@@ -215,6 +215,16 @@ export function HeaderRow({ lead, room, status, actions, tools }: HeaderRowPrope
         className={pick(classes, 'tools')}
         mod={{ open: isShown }}
         {...(isFolded && { role: 'group', 'aria-label': 'More' })}
+        onClick={(event) => {
+          // A control used from More has done its job: the panel goes away.
+          if (
+            isShown &&
+            event.target instanceof Element &&
+            event.target.closest('button, a, input')
+          ) {
+            setIsOpen(false);
+          }
+        }}
       >
         {fold === 'all' ? doing : null}
         {tools}
