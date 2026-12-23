@@ -104,6 +104,7 @@ import type {
   ChoreTrips,
   Reward,
   RewardShop,
+  ShopReward,
   StarAdjust,
   StarEntry,
   StarLedger,
@@ -713,6 +714,20 @@ export function device(overrides: Partial<Device> = {}): Device {
   };
 }
 
+/**
+A screen that took too many wrong PINs: no PIN sign-in on it until
+pinLockedUntil, a day after the first of them, unless a parent unlocks it.
+*/
+export function pinLockedDevice(overrides: Partial<Device> = {}): Device {
+  return device({
+    id: 3,
+    name: 'Kitchen tablet',
+    kind: 'browser',
+    pinLockedUntil: '2026-12-15T16:05:00Z',
+    ...overrides,
+  });
+}
+
 export function deviceList(overrides: Partial<DeviceList> = {}): DeviceList {
   return {
     devices: [
@@ -925,8 +940,12 @@ export function reward(overrides: Partial<Reward> = {}): Reward {
   return { id: 1, title: 'Pick the film', cost: 10, isOnWheel: false, sortOrder: 1, ...overrides };
 }
 
+export function shopReward(overrides: Partial<ShopReward> = {}): ShopReward {
+  return { ...reward(), starsToGo: 0, ...overrides };
+}
+
 export function rewardShop(overrides: Partial<RewardShop> = {}): RewardShop {
-  return { balance: 12, spinCost: 20, rewards: [reward()], ...overrides };
+  return { balance: 12, spinCost: 20, starsToSpin: 8, rewards: [shopReward()], ...overrides };
 }
 
 export function choreWeek(overrides: Partial<ChoreWeek> = {}): ChoreWeek {
@@ -1095,7 +1114,7 @@ export function goalRunning(overrides: Partial<GoalRunning> = {}): GoalRunning {
 }
 
 export function goalStreak(overrides: Partial<GoalStreak> = {}): GoalStreak {
-  return { count: 5, best: 8, label: '5 wk', ...overrides };
+  return { count: 5, best: 8, label: '5 week streak', ...overrides };
 }
 
 export function goalMark(overrides: Partial<GoalMark> = {}): GoalMark {

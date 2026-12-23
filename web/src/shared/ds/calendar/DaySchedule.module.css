@@ -52,3 +52,8 @@
 .more {
   min-height: var(--mantine-line-height-sm);
 }
+
+/* An event that is over is drawn at half strength, under the hours still to come. */
+.person :global(.mantine-DayView-event)[data-past] {
+  opacity: 0.5;
+}

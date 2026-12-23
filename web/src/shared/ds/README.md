@@ -66,17 +66,19 @@ Every color on a screen is one of these, and each says one thing. A screen
 never names one: it says `kind`, `tone` or whose something is, and the theme
 answers.
 
-| Color                | It says                                       | Where it comes from                      | Reached with                                           |
-| -------------------- | --------------------------------------------- | ---------------------------------------- | ------------------------------------------------------ |
-| Primary (dark)       | the one most important thing; the main button | the theme's `primary`                    | `Button kind="primary"`, `Badge tone="strong"`         |
-| Family (yellow)      | all of us                                     | the theme's `accent`                     | `Button kind="family"`, `Badge tone="family"`          |
-| Active               | on, picked, the one being used                | the theme's `active`; Admin's own accent | `Icon tone="active"`, `IconButton isActive`, hover     |
-| Attention (coral)    | someone should look at this                   | tokens                                   | `tone="attention"`                                     |
-| Urgent, danger (red) | it failed; it removes something               | Mantine                                  | `tone="urgent"`, `kind="danger"`, `kind="soft-danger"` |
-| Good (green)         | done, on, working                             | Mantine                                  | `Badge tone="good"`                                    |
-| Quiet (gray)         | there, and not in use                         | the theme's dimmed text                  | `tone="quiet"`, a soft `IconButton` at rest            |
-| Done (gray, lighter) | finished                                      | tokens, `surfaces.*.done`                | a done `TickRow`                                       |
-| A person's           | theirs                                        | `personColours`, picked in Admin, People | `personColor`, `PersonAvatar`                          |
+| Color                | It says                                       | Where it comes from                          | Reached with                                           |
+| -------------------- | --------------------------------------------- | -------------------------------------------- | ------------------------------------------------------ |
+| Primary (dark)       | the one most important thing; the main button | the theme's `primary`                        | `Button kind="primary"`, `Badge tone="strong"`         |
+| Family (yellow)      | all of us                                     | the theme's `accent`                         | `Button kind="family"`, `Badge tone="family"`          |
+| Date (pale yellow)   | a date that matters: a birthday, a holiday    | the theme's `accent`, palest (`--wall-date`) | the calendar's `EventLine` with a `kind`               |
+| Now (dark)           | the time now on a day                         | the color of the words (`--wall-text`)       | the day view's now line and its pill                   |
+| Active               | on, picked, the one being used                | the theme's `active`; Admin's own accent     | `Icon tone="active"`, `IconButton isActive`, hover     |
+| Attention (coral)    | someone should look at this                   | tokens                                       | `tone="attention"`                                     |
+| Urgent, danger (red) | it failed; it removes something               | Mantine                                      | `tone="urgent"`, `kind="danger"`, `kind="soft-danger"` |
+| Good (green)         | done, on, working                             | Mantine                                      | `Badge tone="good"`                                    |
+| Quiet (gray)         | there, and not in use                         | the theme's dimmed text                      | `tone="quiet"`, a soft `IconButton` at rest            |
+| Done (gray, lighter) | finished                                      | tokens, `surfaces.*.done`                    | a done `TickRow`                                       |
+| A person's           | theirs                                        | `personColours`, picked in Admin, People     | `personColor`, `PersonAvatar`                          |
 
 - **A person's color is one of a list, and theirs alone.** `personColours`
   in `theme/tokens.ts` is every color a person can be. They are pale, and
@@ -233,5 +235,7 @@ A wall screen is `WallScreen` (theme, header, content, dock) with `Tile`s inside
 A tile's `size` is cells across by cells down: `"1x1"`, `"2x1"`, `"2x2"`, `"6x1"` for a whole row of the wall. In a `TileGrid rows="fixed"` every row is one unit tall, so the size alone decides how big a tile is and what is inside scales to fit; `rows="fit"` shares the height of the screen instead. A tile never takes more columns than the grid has, so the same sizes stack on a phone. A board's grid takes `most` in place of `columns`: it counts its own columns from its own width, one more for every 15em cell that fits, up to that many, so a slightly narrower window loses a column and nothing else. On a window wider than tall (`FIT_QUERY`), a board fits between the header and the dock: its rows share the room down to `--wall-row-least`. Below that, the room shows a whole number of rows and scrolls a row at a time, and it rests only where no tile is cut by the room's top or bottom edge (`rowsFor` in `layout/boardFit.ts`). It shows fewer rows to get that, down to its tallest tile; failing that, more rows, with the floor giving way by up to a fifth. A tile on a board keeps what is in it inside its box; `isGrowing` is the rare exception (`docs/widgets.md`). On a window taller than wide the tiles stack and the page scrolls.
 
 The top line of every wall screen is one `HeaderRow`, one row at every width. The lead (the clock, or the way back and the title) keeps its `room`, and its whole width while anything can still fold. `status` stays in the row always: the sound pill, a parent's PIN, the lock. A page's `actions` (Add goal) stay until the lead would get less than `room`, then fold. Everything in `tools` (Arrange, a page's note, the screen's switches, and Admin for a reader with `canAdmin`) folds together under one More button as soon as the lead would be cut. A lead with less room than it needs is cut at its own box, never drawn under the status. A board's mark on a tile (`TileFrame.mark`, such as Sample) sits in the tile's label row and takes no height.
+
+A tile that opens one thing, a sheet say, with no URL change takes `onPress` and `pressLabel`: the whole tile is the target, and buttons and links inside keep their own action. Say what it does in `pressLabel` ("Open the recipe for Tacos"); the fallback, "Open <name>", is vague, so give one. Use a `TextLink` when the URL changes. Do not use `onPress` on a tile whose content scrolls: the target sits above a scroll area that is not positioned and would take its wheel and touch. It is not drawn while a board is being arranged.
 
 A board the family can arrange is not built from `Tile` directly: see `@/shared/board` and `docs/modules.md`.

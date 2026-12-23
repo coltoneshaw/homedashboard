@@ -161,6 +161,7 @@ export interface Routes {
   'POST /devices/claims/check': { body: DeviceClaimCheckInput; response: DeviceClaimPreview };
   'DELETE /devices/{id}': { path: { id: number }; response: void };
   'PUT /devices/{id}': { path: { id: number }; body: DeviceInput; response: Device };
+  'POST /devices/{id}/pin-unlock': { path: { id: number }; response: Device };
   'POST /devices/{id}/rotate': { path: { id: number }; response: DeviceCreated };
   'GET /goal-containers': { query?: { state?: 'live' | 'put_away' | 'all' }; response: GoalContainerList };
   'POST /goal-containers': { body: GoalContainerInput; response: GoalContainer };
@@ -227,6 +228,7 @@ export interface Routes {
   'POST /rewards': { body: RewardInput; response: Reward };
   'PUT /rewards/order': { body: RewardOrder; response: Rewards };
   'GET /rewards/redemptions': { query?: { limit?: number }; response: Redemptions };
+  'DELETE /rewards/redemptions/{id}': { path: { id: number }; response: Redemption };
   'POST /rewards/redemptions/{id}/refund': { path: { id: number }; response: Redemption };
   'POST /rewards/spin': { body: RewardChoice; response: RedemptionResult };
   'DELETE /rewards/{id}': { path: { id: number }; response: void };
@@ -296,6 +298,7 @@ export const routeTopics: { readonly [R in keyof Routes]?: readonly string[] } =
   'POST /devices/claims': ['devices'],
   'DELETE /devices/{id}': ['devices', 'session'],
   'PUT /devices/{id}': ['devices', 'session'],
+  'POST /devices/{id}/pin-unlock': ['devices'],
   'POST /devices/{id}/rotate': ['devices'],
   'POST /goal-containers': ['goals', 'todos'],
   'PATCH /goal-containers/{id}': ['goals', 'todos'],
@@ -328,6 +331,7 @@ export const routeTopics: { readonly [R in keyof Routes]?: readonly string[] } =
   'PUT /people/{id}/pin': ['people'],
   'POST /rewards': ['chores'],
   'PUT /rewards/order': ['chores'],
+  'DELETE /rewards/redemptions/{id}': ['chores', 'stars'],
   'POST /rewards/redemptions/{id}/refund': ['chores', 'stars'],
   'POST /rewards/spin': ['chores', 'stars'],
   'DELETE /rewards/{id}': ['chores'],

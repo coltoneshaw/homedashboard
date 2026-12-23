@@ -5,21 +5,82 @@ import (
 	"errors"
 	"fmt"
 	"math"
+	"slices"
 	"sync"
 	"time"
 
+	"github.com/coltoneshaw/homedashboard/internal/dates"
 	"github.com/coltoneshaw/homedashboard/internal/store"
 )
 
 const (
-	// pinTries is how many wrong PINs in a row a device takes before it
-	// locks.
+	// pinTries is how many "that PIN is taken" answers in a row an asker
+	// takes before setting a PIN locks them out (countProbe).
 	pinTries = 5
-	// pinLockBase is the first lock; each further wrong PIN doubles it.
+	// pinLockBase is the probe's first lock; each further try doubles it.
 	pinLockBase = 5 * time.Minute
-	// pinLockMax is as long as a lock gets.
+	// pinLockMax is as long as a probe lock gets.
 	pinLockMax = 60 * time.Minute
 )
+
+// The windows a device's wrong PINs are counted in. A device takes a PIN
+// only while both have room. Only time empties them: a parent's right PIN
+// also empties the short one, and a parent's unlock or a PIN being set
+// empties both. A kid's right PIN empties nothing, so knowing one PIN buys
+// no guesses at another.
+const (
+	// PinShortTries wrong PINs inside PinShortWindow lock the device until
+	// the oldest of them is that old: the lock for typos.
+	PinShortTries  = 5
+	PinShortWindow = 15 * time.Minute
+	// PinDayTries wrong PINs inside PinDayWindow lock it until the oldest of
+	// them is a day old: the cap on slow guessing.
+	PinDayTries  = 20
+	PinDayWindow = 24 * time.Hour
+)
+
+// pinRoom is what a device's misses leave room for at one moment.
+type pinRoom struct {
+	// left is how many more wrong PINs fit in both windows.
+	left int
+	// opens is when a full device next has room; zero when left > 0.
+	opens time.Time
+	// day is true when the long window is full.
+	day bool
+	// today is how many misses are in the long window.
+	today int
+}
+
+// roomAt works out the room at now from a device's misses and the last miss
+// before a parent's right PIN. A miss at m counts in a window w while now is
+// before m+w, which is when it stops counting.
+func roomAt(now time.Time, misses []store.PinMiss, clearedThrough *int64) pinRoom {
+	daySince := now.Add(-PinDayWindow)
+	shortSince := now.Add(-PinShortWindow)
+	var day, short []time.Time
+	for _, m := range misses {
+		if !m.At.After(daySince) {
+			continue
+		}
+		day = append(day, m.At)
+		if m.At.After(shortSince) && (clearedThrough == nil || m.ID > *clearedThrough) {
+			short = append(short, m.At)
+		}
+	}
+	slices.SortFunc(day, time.Time.Compare)
+	slices.SortFunc(short, time.Time.Compare)
+	r := pinRoom{left: max(min(PinShortTries-len(short), PinDayTries-len(day)), 0), today: len(day)}
+	if len(day) >= PinDayTries {
+		r.day = true
+		r.opens = day[len(day)-PinDayTries].Add(PinDayWindow)
+	}
+	if len(short) >= PinShortTries {
+		if o := short[len(short)-PinShortTries].Add(PinShortWindow); o.After(r.opens) {
+			r.opens = o
+		}
+	}
+	return r
+}
 
 // PinError is a refused PIN: one that is nobody's, or a locked-out device. Message is the sentence for the screen.
 type PinError struct {
@@ -33,14 +94,33 @@ type PinError struct {
 	// Refused is true when the request found the pair already locked, which
 	// is a 429; a wrong PIN, even the one that causes the lock, is a 401.
 	Refused bool
+	// Until is when a locked device takes a PIN again, in the household's
+	// zone, and Today is the household's date now. Both are zero for a lock
+	// that is not a device's (setting a PIN).
+	Until time.Time
+	Today dates.Date
+	// Day is true when the long window is what is full: then a parent can
+	// unlock the screen from another device.
+	Day bool
 }
 
 // Error is the sentence for the screen.
 func (e *PinError) Error() string { return e.Message() }
 
-// Message is the sentence for the screen: "Wrong PIN. 3 tries left." or "Too
-// many tries. Try again in 5 minutes."
+// Message is the sentence for the screen: "Wrong PIN. 3 tries left.", "Too
+// many wrong PINs. Try again after 6:40 PM." or, for a lock with no clock
+// time, "Too many tries. Try again in 5 minutes."
 func (e *PinError) Message() string {
+	if e.Locked && !e.Until.IsZero() {
+		when := dates.ClockTime(e.Until)
+		if day := dates.Of(e.Until); day != e.Today {
+			when += " on " + day.Sentence(e.Today)
+		}
+		if e.Day {
+			return "Too many wrong PINs on this screen. Try again after " + when + ", or unlock it from Admin on another device."
+		}
+		return "Too many wrong PINs. Try again after " + when + "."
+	}
 	if e.Locked {
 		minutes := int(math.Ceil(e.RetryAfter.Minutes()))
 		if minutes <= 1 {
@@ -54,8 +134,29 @@ func (e *PinError) Message() string {
 	return fmt.Sprintf("Wrong PIN. %d tries left.", e.TriesLeft)
 }
 
-// lockFor is how long the pair is locked after its failures-th wrong PIN in a
-// row: 5 minutes at the fifth, doubling with each one after, up to an hour.
+// lockedError is the answer for a device with no room at now: refused when
+// the PIN was not looked at, else the wrong PIN that filled a window. The
+// time it opens is read in the household's zone and rounded up to the
+// minute, so "after 6:40 PM" is never early.
+func (s *Service) lockedError(ctx context.Context, now time.Time, r pinRoom, refused bool) (*PinError, error) {
+	settings, err := s.db.SettingsGet(ctx)
+	if err != nil {
+		return nil, err
+	}
+	loc := settings.Location()
+	until := r.opens.In(loc)
+	if rounded := until.Truncate(time.Minute); !rounded.Equal(until) {
+		until = rounded.Add(time.Minute)
+	}
+	return &PinError{
+		Locked: true, Refused: refused, RetryAfter: r.opens.Sub(now),
+		Until: until, Today: dates.In(now, loc), Day: r.day,
+	}, nil
+}
+
+// lockFor is how long an asker is locked after its failures-th "that PIN is
+// taken" in a row: 5 minutes at the fifth, doubling with each one after, up
+// to an hour.
 func lockFor(failures int) time.Duration {
 	if failures < pinTries {
 		return 0
@@ -101,15 +202,44 @@ func (s *Service) whose(ctx context.Context, pin string) (*store.Person, error) 
 
 // StartPIN finds whose PIN was tapped on a device and opens a PIN session
 // for them, returning its token. Nobody says who they are first: the PIN
-// does. A PIN that is nobody's counts against the device; five in a row lock
-// it for every PIN. A guess takes a place before it is hashed, and places
-// plus counted wrong guesses never pass the limit, so parallel guesses cannot
-// slip under it; the hash itself runs with no row locked.
+// does. A PIN that is nobody's counts against the device, and the device
+// takes no PIN at all while PinShortTries of them fall in PinShortWindow or
+// PinDayTries in PinDayWindow. A guess takes a place before it is hashed, and
+// places plus counted wrong guesses never pass the room left, so parallel
+// guesses cannot slip under it; the hash itself runs with no row locked.
 //
 // With parentOnly a PIN that is right but not a parent's opens nothing and
 // is ErrNotParent. A wrong PIN or a lock is a *PinError.
 func (s *Service) StartPIN(ctx context.Context, deviceID int64, pin string, parentOnly bool) (string, store.PinSession, error) {
 	return s.startPIN(ctx, deviceID, pin, parentOnly, 0)
+}
+
+// ErrNoDevice is returned by ActAsParent for an identity with no enrolled
+// device under it: a PIN only counts against a device.
+var ErrNoDevice = errors.New("auth: a PIN needs an enrolled device")
+
+// ActAsParent checks a parent's PIN tapped on a device for one request, and
+// returns the identity that request runs as: the parent, signed in by PIN on
+// that device, with no session. It takes exactly the steps StartPIN takes
+// with parentOnly (the place, the count, the lock, the match and the role
+// read again under the row lock), so a wrong PIN here and a wrong PIN at
+// sign-in are one count, but it opens no session and ends none: the
+// device's own session, a kid's or nobody's, is there for the next request.
+//
+// A wrong PIN or a lock is a *PinError, a right PIN that is not a parent's
+// is ErrNotParent, and an identity with no device is ErrNoDevice.
+func (s *Service) ActAsParent(ctx context.Context, id Identity, pin string) (Identity, error) {
+	if id.Device == nil {
+		return Identity{}, fmt.Errorf("auth: act as parent: %w", ErrNoDevice)
+	}
+	person, err := s.matchPIN(ctx, id.Device.ID, pin, true, 0, nil)
+	if err != nil {
+		return Identity{}, err
+	}
+	return Identity{
+		Principal: Principal{Kind: KindPIN, DeviceID: id.Device.ID, PersonID: person.ID, Role: person.Role},
+		Device:    id.Device,
+	}, nil
 }
 
 // ErrNoPIN is returned by StartPINFor when the named person has no PIN set.
@@ -156,31 +286,35 @@ func (g *pinGate) done(deviceID int64) {
 }
 
 // admit takes a place for one guess on the device. It returns the lock
-// refusal when the device is locked, and a nil release with nil error when
-// the device has no tries to spare right now: the caller waits for wait and
-// asks again. Confirmed wrong guesses plus guesses in flight never pass
-// pinTries, so parallel guesses cannot get past the limit.
+// refusal when the device has no room, and a nil release with nil error when
+// its room is all taken by guesses in flight: the caller waits for wait and
+// asks again. Counted wrong guesses plus guesses in flight never pass the
+// room in either window, so parallel guesses cannot get past the limit.
 func (s *Service) admit(ctx context.Context, deviceID int64) (release func(), wait <-chan struct{}, pinErr *PinError, err error) {
 	g := s.gate
 	g.mu.Lock()
 	defer g.mu.Unlock()
+	var (
+		full bool
+		room pinRoom
+		now  time.Time
+	)
 	// The gate is held across this short transaction, so a guess finishing
 	// (it commits first, then calls done) is seen either as pending or as
 	// counted, never as neither.
 	err = s.db.InTx(ctx, func(tx store.Tx) error {
-		th, err := s.db.PinThrottleLockTx(ctx, tx, deviceID)
+		now = s.clk.Now()
+		th, err := s.db.PinThrottleLockTx(ctx, tx, deviceID, now.Add(-PinDayWindow))
 		if err != nil {
 			return err
 		}
-		now := s.clk.Now()
-		if th.LockedUntil != nil && th.LockedUntil.After(now) {
-			// Locked: the PIN is not looked at and the count does not move.
-			pinErr = &PinError{Locked: true, Refused: true, RetryAfter: th.LockedUntil.Sub(now)}
+		room = roomAt(now, th.Misses, th.ClearedThrough)
+		if room.left == 0 {
+			// Locked: the PIN is not looked at and nothing moves.
+			full = true
 			return nil
 		}
-		// After a lock runs out the count stays at the limit, so the next
-		// wrong PIN locks again at once: guesses then go one at a time.
-		if g.pending[deviceID] > 0 && th.Failures+g.pending[deviceID] >= pinTries {
+		if g.pending[deviceID] >= room.left {
 			wait = g.changed
 			return nil
 		}
@@ -188,24 +322,53 @@ func (s *Service) admit(ctx context.Context, deviceID int64) (release func(), wa
 		release = func() { g.done(deviceID) }
 		return nil
 	})
+	if err == nil && full {
+		pinErr, err = s.lockedError(ctx, now, room, true)
+	}
 	return release, wait, pinErr, err
 }
 
-// startPIN is StartPIN and StartPINFor; forPerson is 0 when the PIN says who.
+// startPIN is StartPIN and StartPINFor: matchPIN, then a session for whoever
+// matched, opened in the same transaction that records the right PIN.
+func (s *Service) startPIN(ctx context.Context, deviceID int64, pin string, parentOnly bool, forPerson int64) (string, store.PinSession, error) {
+	var (
+		token string
+		sess  store.PinSession
+	)
+	_, err := s.matchPIN(ctx, deviceID, pin, parentOnly, forPerson, func(tx store.Tx, person store.Person) error {
+		var err error
+		token, sess, err = s.openPinSessionTx(ctx, tx, deviceID, person.ID)
+		return err
+	})
+	if err != nil {
+		return "", store.PinSession{}, err
+	}
+	return token, sess, nil
+}
+
+// matchPIN is every step of checking a PIN tapped on a device, for sign-in
+// and for a parent's PIN on one request alike; forPerson is 0 when the PIN
+// says who. It returns the person whose PIN it is, as read under the row
+// lock when parentOnly is set. then, when not nil, runs in the transaction
+// that records the right PIN, after the role check, and its error undoes
+// that record as ErrNotParent does.
 //
 // The throttle row is locked only for the two short steps around the hash:
 // one to take a place (admit) and one to record the result. The hash, which
 // is one argon2 run per person, runs between them with nothing locked, so
 // sign-ins on one device do not queue behind each other's hashing.
-func (s *Service) startPIN(ctx context.Context, deviceID int64, pin string, parentOnly bool, forPerson int64) (string, store.PinSession, error) {
+func (s *Service) matchPIN(
+	ctx context.Context, deviceID int64, pin string, parentOnly bool, forPerson int64,
+	then func(tx store.Tx, person store.Person) error,
+) (store.Person, error) {
 	var release func()
 	for {
 		rel, wait, pinErr, err := s.admit(ctx, deviceID)
 		if err != nil {
-			return "", store.PinSession{}, fmt.Errorf("auth: start pin session: %w", err)
+			return store.Person{}, fmt.Errorf("auth: check pin: %w", err)
 		}
 		if pinErr != nil {
-			return "", store.PinSession{}, pinErr
+			return store.Person{}, pinErr
 		}
 		if rel != nil {
 			release = rel
@@ -214,7 +377,7 @@ func (s *Service) startPIN(ctx context.Context, deviceID int64, pin string, pare
 		select {
 		case <-wait:
 		case <-ctx.Done():
-			return "", store.PinSession{}, fmt.Errorf("auth: start pin session: %w", ctx.Err())
+			return store.Person{}, fmt.Errorf("auth: check pin: %w", ctx.Err())
 		}
 	}
 	defer release()
@@ -222,13 +385,13 @@ func (s *Service) startPIN(ctx context.Context, deviceID int64, pin string, pare
 	if forPerson != 0 {
 		named, err := s.db.PersonGet(ctx, forPerson)
 		if err != nil {
-			return "", store.PinSession{}, fmt.Errorf("auth: start pin session: %w", err)
+			return store.Person{}, fmt.Errorf("auth: check pin: %w", err)
 		}
 		if !named.Active {
-			return "", store.PinSession{}, fmt.Errorf("auth: start pin session: %w", store.ErrNotFound)
+			return store.Person{}, fmt.Errorf("auth: check pin: %w", store.ErrNotFound)
 		}
 		if named.PinHash == nil {
-			return "", store.PinSession{}, fmt.Errorf("auth: start pin session: %w", ErrNoPIN)
+			return store.Person{}, fmt.Errorf("auth: check pin: %w", ErrNoPIN)
 		}
 	}
 
@@ -237,61 +400,109 @@ func (s *Service) startPIN(ctx context.Context, deviceID int64, pin string, pare
 	}
 	person, err := s.whose(ctx, pin)
 	if err != nil {
-		return "", store.PinSession{}, fmt.Errorf("auth: start pin session: %w", err)
+		return store.Person{}, fmt.Errorf("auth: check pin: %w", err)
 	}
 	if forPerson != 0 && person != nil && person.ID != forPerson {
 		// Right, but not theirs: a guess like any other.
 		person = nil
 	}
+	if s.afterHash != nil {
+		s.afterHash(deviceID)
+	}
 
 	var (
-		token  string
-		sess   store.PinSession
-		pinErr *PinError
+		matched store.Person
+		pinErr  *PinError
+		locked  bool
+		room    pinRoom
+		now     time.Time
+		tell    bool
 	)
 	err = s.db.InTx(ctx, func(tx store.Tx) error {
-		now := s.clk.Now()
-		th, err := s.db.PinThrottleLockTx(ctx, tx, deviceID)
+		now = s.clk.Now()
+		// The person is read again with their row held, before the throttle
+		// row (the order a PIN change takes them in), so a change committed
+		// since the PIN was matched is seen. Someone made inactive, or whose
+		// PIN changed, in between is a wrong PIN like any other: the same
+		// answer and the same count, so the race tells nothing and is no
+		// free try.
+		who := person
+		if who != nil {
+			held, err := s.db.PersonGetForUpdateTx(ctx, tx, who.ID)
+			switch {
+			case errors.Is(err, store.ErrNotFound):
+				held = store.Person{}
+			case err != nil:
+				return err
+			}
+			if !held.Active || held.PinHash == nil || who.PinHash == nil || *held.PinHash != *who.PinHash {
+				who = nil
+			} else {
+				who = &held
+			}
+		}
+		th, err := s.db.PinThrottleLockTx(ctx, tx, deviceID, now.Add(-PinDayWindow))
 		if err != nil {
 			return err
 		}
-		if person == nil {
-			th.Failures++
-			th.LockedUntil = nil
-			pinErr = &PinError{TriesLeft: pinTries - th.Failures}
-			if lock := lockFor(th.Failures); lock > 0 {
-				until := now.Add(lock)
-				th.LockedUntil = &until
-				pinErr = &PinError{Locked: true, RetryAfter: lock}
-			}
-			return s.db.PinThrottleSaveTx(ctx, tx, th)
-		}
-
-		th.Failures, th.LockedUntil = 0, nil
-		if err := s.db.PinThrottleSaveTx(ctx, tx, th); err != nil {
-			return err
-		}
-		if parentOnly {
-			// The role is read again with the row held, so a role change
-			// committed since the PIN was matched is seen.
-			locked, err := s.db.PersonGetForUpdateTx(ctx, tx, person.ID)
+		if who == nil {
+			miss, err := s.db.PinMissAddTx(ctx, tx, deviceID, now, now.Add(-PinDayWindow))
 			if err != nil {
 				return err
 			}
-			if locked.Role != RoleParent {
-				return ErrNotParent
+			room = roomAt(now, append(th.Misses, miss), th.ClearedThrough)
+			if room.left > 0 {
+				pinErr = &PinError{TriesLeft: room.left}
+				return nil
 			}
+			locked = true
+			if !room.day || (th.DayToldAt != nil && th.DayToldAt.After(now.Add(-PinDayWindow))) {
+				return nil
+			}
+			// This wrong PIN filled the long window, and the parents have
+			// not been told inside it: tell them once.
+			tell = true
+			th.DayToldAt = &now
+			return s.db.PinThrottleSaveTx(ctx, tx, th)
 		}
-		token, sess, err = s.openPinSessionTx(ctx, tx, deviceID, person.ID)
-		return err
+
+		matched = *who
+		if parentOnly && matched.Role != RoleParent {
+			return ErrNotParent
+		}
+		// A parent's right PIN empties the short window, so a parent's own
+		// typos do not hold them up. Anyone else's leaves every miss where
+		// it is: knowing one PIN buys no guesses at another. The row is
+		// written either way, so how long this takes does not say which.
+		if matched.Role == RoleParent && len(th.Misses) > 0 {
+			last := th.Misses[len(th.Misses)-1].ID
+			th.ClearedThrough = &last
+		}
+		if err := s.db.PinThrottleSaveTx(ctx, tx, th); err != nil {
+			return err
+		}
+		if then == nil {
+			return nil
+		}
+		return then(tx, matched)
 	})
 	if err != nil {
-		return "", store.PinSession{}, fmt.Errorf("auth: start pin session: %w", err)
+		return store.Person{}, fmt.Errorf("auth: check pin: %w", err)
+	}
+	if locked {
+		if tell && s.onDayFull != nil {
+			s.onDayFull(ctx, deviceID, room.today)
+		}
+		lockErr, err := s.lockedError(ctx, now, room, false)
+		if err != nil {
+			return store.Person{}, fmt.Errorf("auth: check pin: %w", err)
+		}
+		return store.Person{}, lockErr
 	}
 	if pinErr != nil {
-		return "", store.PinSession{}, pinErr
+		return store.Person{}, pinErr
 	}
-	return token, sess, nil
+	return matched, nil
 }
 
 // OpenPinSession opens a PIN session for a person on a device without asking
@@ -404,6 +615,60 @@ func (s *Service) openPinSessionTx(ctx context.Context, tx store.Tx, deviceID, p
 		return "", store.PinSession{}, err
 	}
 	return token, sess, nil
+}
+
+// OnPinDayFull sets what is called, after the commit, when a wrong PIN fills
+// a device's long window and the parents have not been told inside it: once
+// per device per window, with how many wrong PINs the window holds. It is
+// never told the PIN or whose it might have been. Set it before serving.
+func (s *Service) OnPinDayFull(fn func(ctx context.Context, deviceID int64, misses int)) {
+	s.onDayFull = fn
+}
+
+// UnlockPIN forgets every wrong PIN on a device, in both windows, so it
+// takes a PIN again at once, and forgets that the parents were told, so the
+// next time it fills they are told again. Only a parent may ask; the route
+// sees to that. A device that is not there is store.ErrNotFound.
+func (s *Service) UnlockPIN(ctx context.Context, deviceID int64) (store.Device, error) {
+	device, err := s.db.DeviceGet(ctx, deviceID)
+	if err != nil {
+		return store.Device{}, fmt.Errorf("auth: unlock pin: %w", err)
+	}
+	err = s.db.InTx(ctx, func(tx store.Tx) error {
+		if _, err := s.db.PinThrottleLockTx(ctx, tx, deviceID, s.clk.Now()); err != nil {
+			return err
+		}
+		return s.db.PinMissesClearDeviceTx(ctx, tx, deviceID)
+	})
+	if err != nil {
+		return store.Device{}, fmt.Errorf("auth: unlock pin: %w", err)
+	}
+	return device, nil
+}
+
+// PinLocks returns, for each device that takes no PIN right now, when it
+// will again.
+func (s *Service) PinLocks(ctx context.Context) (map[int64]time.Time, error) {
+	now := s.clk.Now()
+	misses, cleared, err := s.db.PinMissesSince(ctx, now.Add(-PinDayWindow))
+	if err != nil {
+		return nil, fmt.Errorf("auth: pin locks: %w", err)
+	}
+	byDevice := map[int64][]store.PinMiss{}
+	for _, m := range misses {
+		byDevice[m.DeviceID] = append(byDevice[m.DeviceID], m)
+	}
+	out := map[int64]time.Time{}
+	for id, list := range byDevice {
+		var through *int64
+		if c, ok := cleared[id]; ok {
+			through = &c
+		}
+		if r := roomAt(now, list, through); r.left == 0 {
+			out[id] = r.opens
+		}
+	}
+	return out, nil
 }
 
 // EndPinSession ends a PIN session, whoever asks.

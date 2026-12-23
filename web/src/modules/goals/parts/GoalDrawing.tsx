@@ -1,5 +1,5 @@
 import { Box } from '@mantine/core';
-import type { Goal, GoalTrack } from '@/lib/wire';
+import type { Goal, GoalStep, GoalTrack } from '@/lib/wire';
 import {
   BigNumber,
   Countdown,
@@ -14,6 +14,7 @@ import {
 import type { TrendPoint } from '@/shared/ds';
 import classes from './GoalDrawing.module.css';
 import { GroupList } from './GroupList';
+import { StepLines } from './StepLines';
 
 /**
 The most boxes a count is drawn as before it is better as a bar.
@@ -48,6 +49,10 @@ interface GoalDrawingProperties {
   The goals under an overarching goal, for the list drawing.
   */
   parts?: readonly { id: string; title: string; track: GoalTrack }[];
+  /**
+  A checklist's steps, for the list drawing. Left out, a checklist is drawn as how far it is.
+  */
+  steps?: readonly GoalStep[];
 }
 
 /**
@@ -92,6 +97,7 @@ function Drawn({
   size = 'md',
   display,
   parts = [],
+  steps = [],
 }: Omit<GoalDrawingProperties, 'isFilling'>) {
   const tint = color ? { color } : {};
   const allowed = drawingsOf(goal);
@@ -178,6 +184,11 @@ function Drawn({
       );
     }
     case 'list': {
+      if (steps.length > 0) return <StepLines steps={steps} most={steps.length} />;
+      // A checklist the reader's list did not bring the steps of: how far it is, from the same server number.
+      if (goal.shape === 'steps') {
+        return <PaceBar value={percent} {...pace} label={label} size={size} {...tint} />;
+      }
       return <GroupList parts={parts} />;
     }
     case 'countdown': {

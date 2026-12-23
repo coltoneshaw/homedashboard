@@ -58,6 +58,15 @@ func (s spread) day(k int64) dates.Date {
 	return s.to
 }
 
+// notBeforeToday is day, or the day asked about when day is already past: an
+// item that is late is asked for now, never "by" a day gone.
+func (in inputs) notBeforeToday(day dates.Date) dates.Date {
+	if day.Before(in.asOf) {
+		return in.asOf
+	}
+	return day
+}
+
 // amountItems is a total or a level paced by each one: the amount is so many
 // steps of the unit, spread evenly over the window.
 func amountItems(in inputs, f *Facts) {
@@ -80,7 +89,7 @@ func amountItems(in inputs, f *Facts) {
 		isPush:     due-doneItems >= 1,
 	})
 	if doneItems < sp.n {
-		f.Ask = &Ask{Amount: step, By: sp.day(doneItems + 1)}
+		f.Ask = &Ask{Amount: step, By: in.notBeforeToday(sp.day(doneItems + 1))}
 	}
 }
 
@@ -103,7 +112,7 @@ func stepItems(in inputs, f *Facts) {
 		sp := in.spreadOver(window{from: in.start, to: in.def.DueOn}, n)
 		due = sp.due(in.asOf)
 		if f.Ask != nil {
-			f.Ask.By = sp.day(int64(list.done) + 1)
+			f.Ask.By = in.notBeforeToday(sp.day(int64(list.done) + 1))
 		}
 	}
 	short := due - int64(list.done)

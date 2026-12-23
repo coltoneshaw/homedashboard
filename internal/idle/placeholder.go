@@ -89,14 +89,32 @@ func placeholderPhoto(n int) Photo {
 // photo. It is what the idle wall shows until a photo service is connected.
 type Placeholders struct {
 	photos []Photo
+}
 
-	mu    sync.Mutex
-	cache map[string][]byte
+// drawn holds every picture drawn so far, by picture and size. A picture is
+// the same bytes on every server and every run, so the cache is the
+// process's, not a source's, and each is drawn once however many ask.
+var drawn sync.Map // string -> *drawing
+
+// drawing is one picture being drawn, or drawn: the first ask draws it and
+// every other waits for the same result.
+type drawing struct {
+	once  sync.Once
+	bytes []byte
+	err   error
+}
+
+// drawnOnce returns the n-th picture at a size, drawing it on the first ask.
+func drawnOnce(n int, size Size) ([]byte, error) {
+	d, _ := drawn.LoadOrStore(fmt.Sprintf("%d/%s", n, size), &drawing{})
+	e := d.(*drawing) //nolint:forcetypeassert // only drawnOnce stores here
+	e.once.Do(func() { e.bytes, e.err = draw(n, size) })
+	return e.bytes, e.err
 }
 
 // NewPlaceholders builds the sample set. Nothing is drawn until it is asked for.
 func NewPlaceholders() *Placeholders {
-	p := &Placeholders{photos: make([]Photo, placeholderCount), cache: map[string][]byte{}}
+	p := &Placeholders{photos: make([]Photo, placeholderCount)}
 	for n := range p.photos {
 		p.photos[n] = placeholderPhoto(n)
 	}
@@ -120,24 +138,9 @@ func (p *Placeholders) Image(ctx context.Context, id string, size Size) (Image, 
 	if err := ctx.Err(); err != nil {
 		return Image{}, fmt.Errorf("idle: draw %s: %w", id, err)
 	}
-	key := id + "/" + string(size)
-	p.mu.Lock()
-	b, ok := p.cache[key]
-	p.mu.Unlock()
-	if !ok {
-		// Drawn outside the lock, so cache hits and other pictures do not wait.
-		// Two asks for the same one may both draw; the picture is the same.
-		var err error
-		if b, err = draw(n, size); err != nil {
-			return Image{}, err
-		}
-		p.mu.Lock()
-		if kept, ok := p.cache[key]; ok {
-			b = kept
-		} else {
-			p.cache[key] = b
-		}
-		p.mu.Unlock()
+	b, err := drawnOnce(n, size)
+	if err != nil {
+		return Image{}, err
 	}
 	return Image{Bytes: b, ContentType: "image/jpeg"}, nil
 }
@@ -291,4 +294,4 @@ const SampleCount = placeholderCount
 func Sample(n int) Photo { return placeholderPhoto(n) }
 
 // SampleImage draws the n-th sample picture at a size, as a JPEG.
-func SampleImage(n int, size Size) ([]byte, error) { return draw(n, size) }
+func SampleImage(n int, size Size) ([]byte, error) { return drawnOnce(n, size) }

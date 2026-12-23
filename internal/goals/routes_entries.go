@@ -121,8 +121,9 @@ func (s *Service) logEntry(ctx context.Context, goalID int64, in wire.GoalEntryL
 }
 
 // entryPerson is whose an entry on a track is: the track's person; nobody on
-// a household goal; on a shared number, the person named, or the one
-// signed in, who must be among those who may log it.
+// a household goal, whoever is named; on a shared number, the person named,
+// or the one person who may log it, or the one signed in, who must be among
+// those who may log it.
 func entryPerson(g *scoredGoal, track trackRow, named *int64, ids []int64, actor int64) (*int64, error) {
 	switch {
 	case track.PersonID != nil:
@@ -131,14 +132,14 @@ func entryPerson(g *scoredGoal, track trackRow, named *int64, ids []int64, actor
 		}
 		return track.PersonID, nil
 	case g.row.Audience == audienceHousehold:
-		if named != nil {
-			return nil, kit.Invalid("A goal for the household credits nobody in particular.")
-		}
 		return nil, nil
 	}
 	who := actor
-	if named != nil {
+	switch {
+	case named != nil:
 		who = *named
+	case len(ids) == 1:
+		who = ids[0]
 	}
 	if !slices.Contains(ids, who) {
 		return nil, kit.Invalid("That person is not one this goal is for.")
@@ -159,7 +160,7 @@ func entryValue(g *scoredGoal, in wire.GoalEntryLog, who auth.Principal) error {
 		case in.ValueMilli != tickMilli:
 			return kit.Invalid("A step is done or not: its value is one.")
 		case g.steps[i].IsGate && !canManage(who):
-			return home.ErrForbidden
+			return kit.NeedsParent()
 		}
 		return nil
 	}
@@ -217,7 +218,7 @@ func (s *Service) void(ctx context.Context, id int64) (wire.GoalEntry, error) {
 	}
 	if e.StepID != nil && !canManage(v.who) &&
 		slices.ContainsFunc(g.steps, func(st stepRow) bool { return st.ID == *e.StepID && st.IsGate }) {
-		return wire.GoalEntry{}, home.ErrForbidden
+		return wire.GoalEntry{}, kit.NeedsParent()
 	}
 	if e.PersonID != nil {
 		if err := kit.ActFor(ctx, *e.PersonID); err != nil {

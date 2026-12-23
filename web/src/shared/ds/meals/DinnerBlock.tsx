@@ -74,7 +74,15 @@ export function DinnerBlock({
     ) : null,
   ].filter((extra) => extra !== null);
   return (
-    <Tile tone="dark" isRaised label="Dinner tonight" count={title ? toBuy : 0} countLabel="to buy">
+    <Tile
+      tone="dark"
+      isRaised
+      label="Dinner tonight"
+      count={title ? toBuy : 0}
+      countLabel="to buy"
+      {...(title && onRecipe && { onPress: onRecipe, pressLabel: `Open the recipe for ${title}` })}
+      {...(!title && onPlan && { onPress: onPlan, pressLabel: 'Pick a dinner for tonight' })}
+    >
       <Group gap="lg" wrap="nowrap" align="stretch" flex={1} mih={0}>
         {title ? (
           <Box className={pick(classes, 'photo')}>

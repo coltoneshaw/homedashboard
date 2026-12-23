@@ -15,6 +15,7 @@ package home
 import (
 	"context"
 	"errors"
+	"fmt"
 	"log/slog"
 	"time"
 
@@ -342,3 +343,9 @@ type YearSource interface {
 	// there is no current plan.
 	Current(ctx context.Context) (year int, word string, ok bool, err error)
 }
+
+// ErrNeedsParent is ErrForbidden for something a parent could do: the
+// reader is refused only for not being one. Fail answers 403 with the
+// problem type kit.ParentNeeded, so the app can ask for a parent's PIN and
+// send the change again. It is never returned to a parent.
+var ErrNeedsParent = fmt.Errorf("%w: needs a parent", ErrForbidden)

@@ -430,7 +430,7 @@ func (s *Service) changeGoal(ctx context.Context, id int64, in wire.GoalChange) 
 		return wire.GoalDetail{}, err
 	}
 	if !canManage(v.who) {
-		return wire.GoalDetail{}, home.ErrForbidden
+		return wire.GoalDetail{}, kit.NeedsParent()
 	}
 	tracks, err := changeTargets(g, in)
 	if err != nil {
@@ -496,7 +496,7 @@ func (s *Service) deleteGoal(ctx context.Context, id int64) error {
 		return err
 	}
 	if !canManage(v.who) {
-		return home.ErrForbidden
+		return kit.NeedsParent()
 	}
 	if slices.ContainsFunc(v.links, func(l goalLink) bool { return l.ContinuesGoalID != nil && *l.ContinuesGoalID == id }) {
 		return kit.Refuse("Another goal continues this one.")

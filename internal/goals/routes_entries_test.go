@@ -224,3 +224,64 @@ func TestVoidTakesAnEntryOutOfTheCount(t *testing.T) {
 		t.Errorf("published %q, want %q", published(), want)
 	}
 }
+
+// TestLogEntryCreditsTheRightPerson holds whose an entry is when the
+// reader sends a person, or none: a household entry credits nobody whoever
+// is named, a shared number only one person may log is that person's, and a
+// person who is not on the goal or on someone else's own number is refused.
+func TestLogEntryCreditsTheRightPerson(t *testing.T) {
+	t.Parallel()
+	w := newWorld(t, march10)
+	household := goals.AHabit(t, w.db)
+	soleShared := goals.AHabit(t, w.db, goals.SharedBy(w.finn))
+	own := goals.AHabit(t, w.db, goals.ForEach(w.finn, w.wren))
+	path := func(g goals.MadeGoal) string { return fmt.Sprintf("/api/v1/goals/%d/entries", g.Goal.ID) }
+	named := func(g goals.MadeGoal, id int64) wire.GoalEntryLog {
+		b := logBody(g.Tracks[0].ID)
+		b.PersonID = &id
+		return b
+	}
+	for _, tc := range []struct {
+		name   string
+		client func() *apitest.Client
+		goal   goals.MadeGoal
+		body   wire.GoalEntryLog
+		status int
+		credit *int64 // who the entry is for, when taken
+		by     int64  // who logged it, when taken
+	}{
+		{"household, a parent names a kid", func() *apitest.Client { return w.parent(t) }, household, named(household, w.finn.ID), http.StatusOK, nil, w.alex.ID},
+		{"household, a kid names themselves", func() *apitest.Client { return w.env.AsPerson(t, w.finn.ID) }, household, named(household, w.finn.ID), http.StatusOK, nil, w.finn.ID},
+		{"household, nobody named", func() *apitest.Client { return w.parent(t) }, household, logBody(household.Tracks[0].ID), http.StatusOK, nil, w.alex.ID},
+		{"a shared number of one, a parent not on it names none", func() *apitest.Client { return w.parent(t) }, soleShared, logBody(soleShared.Tracks[0].ID), http.StatusOK, &w.finn.ID, w.alex.ID},
+		{"a shared number of one, the person themselves", func() *apitest.Client { return w.env.AsPerson(t, w.finn.ID) }, soleShared, logBody(soleShared.Tracks[0].ID), http.StatusOK, &w.finn.ID, w.finn.ID},
+		{"a shared number of one, a kid who is not on it names none", func() *apitest.Client { return w.env.AsPerson(t, w.wren.ID) }, soleShared, logBody(soleShared.Tracks[0].ID), http.StatusForbidden, nil, w.wren.ID},
+		{"a shared number of one, a kid names a sibling", func() *apitest.Client { return w.env.AsPerson(t, w.wren.ID) }, soleShared, named(soleShared, w.finn.ID), http.StatusForbidden, nil, w.wren.ID},
+		{"a shared number of one, a person who is not on it", func() *apitest.Client { return w.parent(t) }, soleShared, named(soleShared, w.wren.ID), http.StatusUnprocessableEntity, nil, w.alex.ID},
+		{"someone's own number, another named", func() *apitest.Client { return w.parent(t) }, own, named(own, w.wren.ID), http.StatusUnprocessableEntity, nil, w.alex.ID},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			resp := send(t, tc.client(), http.MethodPost, path(tc.goal), tc.body)
+			if resp.StatusCode != tc.status {
+				apitest.WantStatus(t, resp, tc.status)
+				return
+			}
+			if tc.status != http.StatusOK {
+				return
+			}
+			got := apitest.Decode[wire.GoalEntry](t, resp).PersonID
+			switch {
+			case tc.credit == nil && got != nil, tc.credit != nil && (got == nil || *got != *tc.credit):
+				t.Errorf("the entry is for %v, want %v", got, tc.credit)
+			}
+			entries, err := goals.LiveEntries(t.Context(), w.db, []int64{tc.goal.Tracks[0].ID})
+			if err != nil {
+				t.Fatal(err)
+			}
+			// Rows share a goal, so the one just taken is the newest.
+			if len(entries) == 0 || entries[len(entries)-1].RecordedByID == nil || *entries[len(entries)-1].RecordedByID != tc.by {
+				t.Errorf("entries = %+v, want the last recorded by %d", entries, tc.by)
+			}
+		})
+	}
+}

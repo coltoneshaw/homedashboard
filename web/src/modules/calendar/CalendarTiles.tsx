@@ -89,7 +89,6 @@ export function DayView({
     <>
       <WidgetTile
         label={label}
-        owner="family"
         query={events}
         {...(isOpenable && {
           onOpen: () => {
@@ -188,11 +187,12 @@ function CalendarMonth() {
   const { onPick, details } = usePicked(events.data?.events ?? []);
   return (
     <>
-      <WidgetTile label="This month" owner="family" query={events} isGrowing>
+      <WidgetTile label="This month" query={events} isGrowing>
         {(list) => (
           <MonthGrid
             month={now.today}
-            events={monthOf(list.events, family.people, now.timezone)}
+            today={now.today}
+            lines={monthOf(list.events, family.people, now.timezone)}
             onPick={onPick}
           />
         )}
@@ -217,7 +217,6 @@ function RollingMonth() {
     <>
       <WidgetTile
         label="Rolling month"
-        owner="family"
         query={events}
         status={<Text size="sm" kind="strong">{`${shortDay(from)} to ${shortDay(to)}`}</Text>}
       >
@@ -264,7 +263,7 @@ function RollingMonth() {
             </Group>
             <RollingGrid
               weeks={weeks}
-              events={monthOf(list.events, family.people, now.timezone)}
+              lines={monthOf(list.events, family.people, now.timezone)}
               onPick={onPick}
             />
           </Stack>
@@ -284,7 +283,7 @@ Everyone's day with a made-up family's day in it, for the gallery.
 */
 export function DayPreview() {
   return (
-    <WidgetTile label="Everyone's day" owner="family">
+    <WidgetTile label="Everyone's day">
       <DaySchedule
         date={SAMPLE_DAY}
         people={sampleTimeline}
@@ -308,8 +307,8 @@ The month with a made-up month in it, for the gallery.
 */
 export function MonthPreview() {
   return (
-    <WidgetTile label="This month" owner="family">
-      <MonthGrid month={SAMPLE_DAY} events={sampleMonthEvents} />
+    <WidgetTile label="This month">
+      <MonthGrid month={SAMPLE_DAY} today={SAMPLE_DAY} lines={sampleMonthEvents} />
     </WidgetTile>
   );
 }

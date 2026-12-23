@@ -1422,6 +1422,10 @@
           },
           "name": {
             "type": "string"
+          },
+          "pinLockedUntil": {
+            "format": "date-time",
+            "type": "string"
           }
         },
         "required": [
@@ -6332,7 +6336,7 @@
           },
           "rewards": {
             "items": {
-              "$ref": "#/components/schemas/Reward"
+              "$ref": "#/components/schemas/ShopReward"
             },
             "type": [
               "array",
@@ -6345,11 +6349,16 @@
           },
           "spinLastGot": {
             "$ref": "#/components/schemas/RewardGot"
+          },
+          "starsToSpin": {
+            "format": "int64",
+            "type": "integer"
           }
         },
         "required": [
           "balance",
           "spinCost",
+          "starsToSpin",
           "rewards"
         ],
         "type": "object"
@@ -6703,6 +6712,53 @@
           "pin",
           "deviceName",
           "kind"
+        ],
+        "type": "object"
+      },
+      "ShopReward": {
+        "additionalProperties": false,
+        "properties": {
+          "cost": {
+            "format": "int64",
+            "maximum": 500,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "detail": {
+            "maxLength": 80,
+            "type": "string"
+          },
+          "id": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "isOnWheel": {
+            "type": "boolean"
+          },
+          "lastGot": {
+            "$ref": "#/components/schemas/RewardGot"
+          },
+          "sortOrder": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "starsToGo": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "title": {
+            "maxLength": 40,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "starsToGo",
+          "id",
+          "sortOrder",
+          "title",
+          "cost",
+          "isOnWheel"
         ],
         "type": "object"
       },
@@ -7694,6 +7750,12 @@
         "description": "The device token of an enrolled screen, with the hd_pin cookie beside it once someone has entered a PIN.",
         "in": "cookie",
         "name": "hd_device",
+        "type": "apiKey"
+      },
+      "parentPin": {
+        "description": "A parent's PIN, sent with one write from an enrolled screen beside its device token. That request alone runs as the parent, with no session opened or ended; a wrong PIN counts toward the screen's lock as at sign-in. Refused with 400 on a read and on operations open to anyone or that work while locked. Never logged.",
+        "in": "header",
+        "name": "X-Parent-Pin",
         "type": "apiKey"
       },
       "serviceToken": {
@@ -9646,6 +9708,67 @@
         "x-topics": [
           "devices",
           "session"
+        ]
+      }
+    },
+    "/devices/{id}/pin-unlock": {
+      "post": {
+        "description": "Needs a parent: a parent's PIN, a parent signed in through the proxy, or a service token with the admin scope.\n\nForgets the screen's wrong PINs, in the last 15 minutes and the last day, so PIN sign-in works on it at once. A screen locked this way cannot unlock itself by PIN: a parent does it from another device. 404 for a screen that is not there.",
+        "operationId": "unlock-device-pin",
+        "parameters": [
+          {
+            "description": "The id of the thing.",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "description": "The id of the thing.",
+              "format": "int64",
+              "minimum": 1,
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Device"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "device": []
+          },
+          {
+            "sso": []
+          },
+          {
+            "serviceToken": []
+          }
+        ],
+        "summary": "Let a screen take PINs again",
+        "tags": [
+          "Devices"
+        ],
+        "x-event": "device.updated",
+        "x-topics": [
+          "devices"
         ]
       }
     },
@@ -14097,6 +14220,69 @@
         "x-module": "chores"
       }
     },
+    "/rewards/redemptions/{id}": {
+      "delete": {
+        "description": "Needs an enrolled device, a signed-in person or a service token. A service token needs the write scope.\n\nPuts the stars back in the bank and answers the choice as given back. Whoever chose may do it within 5 minutes (at the bare wall when nobody was named); a parent any time. Buys only. Answers 409 with a sentence when it is a spin, someone else's, later than that or already given back.",
+        "operationId": "undo-reward-choice",
+        "parameters": [
+          {
+            "description": "The id of the thing.",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "description": "The id of the thing.",
+              "format": "int64",
+              "minimum": 1,
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Redemption"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "device": []
+          },
+          {
+            "sso": []
+          },
+          {
+            "serviceToken": []
+          }
+        ],
+        "summary": "Take back a choice",
+        "tags": [
+          "Rewards"
+        ],
+        "x-event": "chores.refunded",
+        "x-module": "chores",
+        "x-topics": [
+          "chores",
+          "stars"
+        ]
+      }
+    },
     "/rewards/redemptions/{id}/refund": {
       "post": {
         "description": "Needs a parent: a parent's PIN, a parent signed in through the proxy, or a service token with the admin scope.\n\nPuts the stars back in the bank. Answers 409 when it was already given back.",
@@ -14812,7 +14998,7 @@
         ]
       },
       "post": {
-        "description": "Needs an enrolled device, a signed-in person or a service token. A service token needs the write scope.\n\nNobody says who they are first: no two people share a PIN, so the PIN says it. Only on an enrolled device: a PIN never works without a device token. Sets the `hd_pin` cookie. With `personId`, only that person's PIN opens it: anyone else's is wrong, and 409 says that person has no PIN. Answers 401 for a PIN that is nobody's, 403 for a right one that is not a parent's when `parentOnly` is set, and 429, with Retry-After, while the device is locked out after five wrong in a row.",
+        "description": "Needs an enrolled device, a signed-in person or a service token. A service token needs the write scope.\n\nNobody says who they are first: no two people share a PIN, so the PIN says it. Only on an enrolled device: a PIN never works without a device token. Sets the `hd_pin` cookie. With `personId`, only that person's PIN opens it: anyone else's is wrong, and 409 says that person has no PIN. Answers 401 for a PIN that is nobody's, 403 for a right one that is not a parent's when `parentOnly` is set, and 429, with Retry-After, while the device is locked out: 5 wrong in 15 minutes or 20 in a day.",
         "operationId": "start-pin-session",
         "requestBody": {
           "content": {

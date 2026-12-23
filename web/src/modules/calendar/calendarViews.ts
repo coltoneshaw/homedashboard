@@ -2,6 +2,7 @@ import { addDays, dayOf, minutesOf, weekdayName, weekOf } from '@/lib/dates';
 import type { Day } from '@/lib/dates';
 import type { CalendarEvent } from '@/lib/wire';
 import type { FamilyPerson } from '@/shared/board';
+import type { DateKind } from '@/shared/ds';
 
 const DAY_MINUTES = 24 * 60;
 
@@ -23,6 +24,27 @@ function isOn(event: CalendarEvent, day: Day, timeZone: string): boolean {
 
 function colorsOf(event: CalendarEvent, people: readonly FamilyPerson[]): readonly string[] {
   return people.filter((person) => event.personIds.includes(person.id)).map((each) => each.color);
+}
+
+/**
+The dots a line gets: one per person, or none (one yellow dot) for the whole family.
+*/
+function dotsOf(event: CalendarEvent, people: readonly FamilyPerson[]): readonly string[] {
+  return event.isFamily ? [] : colorsOf(event, people);
+}
+
+/**
+What kind of date that matters an all-day event is, which picks its icon.
+Nothing for an event at a time.
+*/
+function kindOf(event: CalendarEvent): DateKind | undefined {
+  if (!event.isAllDay) return undefined;
+  if (event.kind === 'special_date') return 'special';
+  return event.kind === 'travel' ? 'travel' : 'allDay';
+}
+
+function withKind(kind: DateKind | undefined) {
+  return kind === undefined ? {} : { kind };
 }
 
 /**
@@ -48,16 +70,6 @@ calendars and is for more than one person.
 function namesOf(event: CalendarEvent, people: readonly FamilyPerson[]): string | undefined {
   const who = whoOf(event, people);
   return who.length > 1 ? who.map((person) => person.name).join(' + ') : undefined;
-}
-
-/**
-"A J", for the month's light tag.
-*/
-function tagOf(event: CalendarEvent, people: readonly FamilyPerson[]): string | undefined {
-  const who = whoOf(event, people);
-  return who.length > 1
-    ? who.map((person) => person.name.trim().slice(0, 1).toUpperCase()).join(' ')
-    : undefined;
 }
 
 function withNames(names: string | undefined) {
@@ -128,7 +140,8 @@ export function aheadOf(
           text: event.isAllDay
             ? event.title
             : `${event.title} ${event.timeLabel.split(' ', 1)[0] ?? ''}`,
-          colors: colorsOf(event, people),
+          colors: dotsOf(event, people),
+          ...withKind(kindOf(event)),
           ...withNames(namesOf(event, people)),
         })),
     };
@@ -163,7 +176,8 @@ export function spansOf(
 }
 
 /**
-Every event on each day it is on, for the month's grid.
+Every event on each day it is on, for the month's grid: a line with a dot
+for each person, or a date that matters.
 */
 export function monthOf(
   events: readonly CalendarEvent[],
@@ -172,17 +186,14 @@ export function monthOf(
 ) {
   return events.flatMap((event) => {
     const { first, last } = daysOf(event, timeZone);
-    const colors = colorsOf(event, people);
-    const [color] = colors;
-    const tag = tagOf(event, people);
     const days: Day[] = [];
     for (let day = first; day <= last && days.length < 62; day = addDays(day, 1)) days.push(day);
     return days.map((day) => ({
       id: `${event.id}-${day}`,
-      title: event.title,
-      date: day,
-      ...(color !== undefined && { color }),
-      ...(tag !== undefined && { colors, tag }),
+      text: event.title,
+      on: day,
+      colors: dotsOf(event, people),
+      ...withKind(kindOf(event)),
     }));
   });
 }

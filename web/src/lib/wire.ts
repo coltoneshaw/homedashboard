@@ -848,6 +848,12 @@ export interface Device {
   colorScheme: 'auto' | 'light' | 'dark';
   lastSeenAt?: string /* RFC3339 */;
   createdAt: string /* RFC3339 */;
+  /**
+   * PinLockedUntil is when the screen takes a PIN again, absent while it
+   * does: too many wrong PINs in 15 minutes or in a day. A parent can open
+   * it early with POST /devices/{id}/pin-unlock.
+   */
+  pinLockedUntil?: string /* RFC3339 */;
 }
 /**
  * DeviceList is the answer from GET /api/v1/devices.
@@ -1087,7 +1093,7 @@ export interface GoalStreak {
   count: number /* int */;
   best: number /* int */;
   /**
-   * Label is the count in the goal's window: "5 wk", "12 days".
+   * Label is the count in the goal's window: "5 week streak", "1 day streak".
    */
   label: string;
 }
@@ -2988,6 +2994,17 @@ export interface Reward extends RewardInput {
   lastGot?: RewardGot;
 }
 /**
+ * ShopReward is a reward as the shop shows it, with how far the bank is from
+ * it. Only the shop sends it: Admin's list has no bank in reach.
+ */
+export interface ShopReward extends Reward {
+  /**
+   * StarsToGo is how many more stars the bank needs for it, zero when the
+   * bank covers it.
+   */
+  starsToGo: number /* int */;
+}
+/**
  * RewardGot is the last time a reward was chosen.
  */
 export interface RewardGot {
@@ -3004,7 +3021,12 @@ export interface RewardGot {
 export interface RewardShop {
   balance: number /* int */;
   spinCost: number /* int */;
-  rewards: Reward[];
+  /**
+   * StarsToSpin is how many more stars a spin needs, zero when the bank
+   * covers it.
+   */
+  starsToSpin: number /* int */;
+  rewards: ShopReward[];
   /**
    * LastRedemption is the newest choice, given back or not.
    */

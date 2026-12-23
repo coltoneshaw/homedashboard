@@ -21,6 +21,10 @@ const (
 	KindService Kind = "service"
 )
 
+// ParentPINHeader carries a parent's PIN on one write from an enrolled
+// screen, which then runs as that parent without a session (ActAsParent).
+const ParentPINHeader = "X-Parent-Pin"
+
 // The roles a person can have, and the scopes a service token can.
 const (
 	RoleParent = "parent"
@@ -93,6 +97,11 @@ func (p Principal) Parent() bool {
 		return false
 	}
 }
+
+// CanStepUp reports whether a parent could take this reader's place at the
+// screen with their PIN: an enrolled screen or a kid signed in on one. A
+// token or a proxy sign-in has no screen to step in at.
+func (p Principal) CanStepUp() bool { return p.Kind == KindDevice || p.Kind == KindPIN }
 
 // Kid reports whether the principal is a child signed in as themselves, by
 // PIN at the wall or through the proxy on their own phone. A wall device with

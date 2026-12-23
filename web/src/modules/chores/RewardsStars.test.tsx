@@ -6,7 +6,7 @@ import { refuse, renderAdmin } from '@/test/renderUi';
 import {
   redemption,
   redemptionList,
-  reward,
+  shopReward,
   rewardShop,
   starBank,
   starEntry,
@@ -35,7 +35,7 @@ function serverWith(refusals: Refusals = {}) {
   const adjusts: StarAdjust[] = [];
   const refunds: string[] = [];
   const api = {
-    'GET /rewards': () => rewardShop({ rewards: [reward({ id: 1, title: 'Pick the movie' })] }),
+    'GET /rewards': () => rewardShop({ rewards: [shopReward({ id: 1, title: 'Pick the movie' })] }),
     'GET /stars': () => starBank({ balance }),
     'GET /stars/rules': () => rules,
     'PUT /stars/rules': ({ body }: { body: StarRules }) => {

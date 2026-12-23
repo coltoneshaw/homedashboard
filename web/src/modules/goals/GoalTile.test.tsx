@@ -25,16 +25,16 @@ describe('GoalTile', () => {
   );
 
   it.each([
-    { name: 'a streak of five', count: 5, shown: '5 wk streak' },
+    { name: 'a streak of five', count: 5, shown: '5 week streak' },
     { name: 'a streak of zero', count: 0, shown: undefined },
   ])('draws $name under a 1x1 tile', async ({ count, shown }) => {
-    const streak = goalStreak({ count, best: 5, label: `${String(count)} wk` });
+    const streak = goalStreak({ count, best: 5, label: `${String(count)} week streak` });
     const detail = goalDetail({ tracks: [goalTrack({ streak })] });
     stubApi({ ...goalsStubs(), 'GET /goal-series/{id}': () => detail });
     renderUi(<GoalTile settings={{ seriesId: 1 }} size="1x1" />);
     await screen.findByRole('heading', { name: 'Read twelve books' });
     if (shown) expect(await screen.findByText(shown)).toBeVisible();
-    else expect(screen.queryByText(/wk/)).toBeNull();
+    else expect(screen.queryByText(/streak/)).toBeNull();
   });
 
   it('says so when the goal cannot be read', async () => {

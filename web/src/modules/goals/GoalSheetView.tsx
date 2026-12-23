@@ -1,10 +1,10 @@
 import { useState } from 'react';
 import type { SheetProperties } from '@/shared/board';
-import { useFamily } from '@/shared/board';
+import { useFamily, useNow } from '@/shared/board';
 import { Callout, Notice } from '@/shared/ds';
 import { QueryState } from '@/shared/ui/QueryState';
 import type { GoalDetail, GoalEntry, GoalType } from '@/lib/wire';
-import { shortDay } from '@/lib/dates';
+import { addDays, shortDay } from '@/lib/dates';
 import { useChangeGoal } from './api/useChangeGoal';
 import { useGoalEntries } from './api/useGoalEntries';
 import { useGoalSeries } from './api/useGoalSeries';
@@ -15,6 +15,18 @@ import { GoalSheet, GoalSheetBody } from './parts/GoalSheet';
 import { LogButton } from './parts/LogButton';
 import { trackOrBare } from './parts/trackOf';
 import { counted, inUnits } from './oneGoal/goalFacts';
+
+/**
+The most days of entries the server answers for at once.
+*/
+const MOST_DAYS = 399;
+
+/**
+The later of a day that may be missing and another.
+*/
+function laterOf(first: string | undefined, second: string): string {
+  return first !== undefined && first > second ? first : second;
+}
 
 /**
 What was logged, as a line: the note when there is one, else the amount. Money
@@ -48,7 +60,11 @@ export function GoalSheetView({ subject, onClose }: SheetProperties) {
   const id = asked !== undefined && Number.isSafeInteger(asked) ? asked : undefined;
   const series = useGoalSeries(id);
   const types = useGoalTypes();
-  const entries = useGoalEntries(series.data?.id);
+  const { today } = useNow();
+  // Everything since the goal began (the server takes at most 400 days), not just today.
+  const from = laterOf(series.data?.startOn, addDays(today, -MOST_DAYS));
+  // A goal that has not begun has nothing before its start; the server refuses a range that ends before it starts.
+  const entries = useGoalEntries(series.data?.id, { from, to: laterOf(today, from) });
   const { people } = useFamily();
   const shown = series.data;
   const reopen = useChangeGoal();
@@ -92,7 +108,7 @@ export function GoalSheetView({ subject, onClose }: SheetProperties) {
                               },
                             }
                           : {
-                              label: 'Close goal',
+                              label: 'End goal',
                               run: () => {
                                 setOpen('end');
                               },
@@ -102,6 +118,7 @@ export function GoalSheetView({ subject, onClose }: SheetProperties) {
                     goal={{
                       goal,
                       track,
+                      ...(goal.steps.length > 0 && { steps: goal.steps }),
                       owners: people.filter((person) => goal.ownerIds.includes(person.id)),
                       helpers: people.filter((person) => goal.supportIds.includes(person.id)),
                       ...(goal.why && { why: goal.why }),
