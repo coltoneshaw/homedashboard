@@ -37,7 +37,7 @@ export const dayParts: readonly { value: DayPart; label: string }[] = [
   { value: 'anytime', label: 'Any time' },
   { value: 'evening', label: 'Evening' },
 ];
-export const weekdays = [
+const weekdays = [
   { value: '', label: 'Any day' },
   { value: '1', label: 'Monday' },
   { value: '2', label: 'Tuesday' },
