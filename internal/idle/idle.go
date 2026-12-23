@@ -152,6 +152,9 @@ func (s *Service) Routes(api huma.API) {
 		"200": {Description: "The image", Content: map[string]*huma.MediaType{"image/jpeg": {Schema: &huma.Schema{Type: "string", Format: "binary"}}}},
 		"304": {Description: "The screen's copy is current"},
 	}
+	// Naming the errors keeps them in the document: with its own Responses the
+	// operation would otherwise lose the 404 and the 422.
+	image.Errors = []int{http.StatusNotFound, http.StatusUnprocessableEntity}
 	huma.Register(api, image, s.image)
 	huma.Register(api, kit.Op("get-idle-settings", http.MethodGet, "/idle/settings", "The idle wall's settings",
 		"Idle", auth.CapWall), s.getSettings)
@@ -302,6 +305,9 @@ type putSettingsInput struct {
 }
 
 func (s *Service) putSettings(ctx context.Context, in *putSettingsInput) (*settingsOutput, error) {
+	if strings.TrimSpace(in.Body.Album) == "" {
+		return nil, kit.Fail(ctx, s.deps.Log, kit.Invalid("Give the album a name."))
+	}
 	set := valid(in.Body)
 	before, err := s.settings(ctx)
 	if err != nil {

@@ -266,6 +266,12 @@ func wellWorded(t Type) error {
 		name string
 		line Line
 	}{{"standing", w.Standing}, {"running", w.Running}, {"share", w.Share}, {"ask", w.Ask}, {"last", w.Last}}
+	if t.Shape == score.ShapeLevel {
+		lines = append(lines, struct {
+			name string
+			line Line
+		}{"heading", w.Heading})
+	}
 	for _, l := range lines {
 		for _, form := range []string{l.line.Amount, l.line.InWords, l.line.Short} {
 			if form == "" {

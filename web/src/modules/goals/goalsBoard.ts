@@ -17,7 +17,7 @@ The shapes a goal's tile can take.
 export const goalSizes = ['1x1', '2x1', '2x2'] as const satisfies readonly TileSize[];
 
 const sizeOfShape: Record<WireGoal['shape'], TileSize> = {
-  steps: '2x2',
+  steps: '2x1',
   date: '2x1',
   total: '1x1',
   level: '1x1',

@@ -3,11 +3,12 @@ import type { SheetProperties } from '@/shared/board';
 import { useFamily } from '@/shared/board';
 import { Callout, Notice } from '@/shared/ds';
 import { QueryState } from '@/shared/ui/QueryState';
-import type { GoalDetail, GoalEntry } from '@/lib/wire';
+import type { GoalDetail, GoalEntry, GoalType } from '@/lib/wire';
 import { shortDay } from '@/lib/dates';
 import { useChangeGoal } from './api/useChangeGoal';
 import { useGoalEntries } from './api/useGoalEntries';
 import { useGoalSeries } from './api/useGoalSeries';
+import { useGoalTypes } from './api/useGoalTypes';
 import { EndGoalDialog } from './forms/EndGoalDialog';
 import { GoalFormDialog } from './forms/GoalFormDialog';
 import { GoalSheet, GoalSheetBody } from './parts/GoalSheet';
@@ -30,6 +31,14 @@ function entryText(entry: GoalEntry, goal: GoalDetail): string {
 }
 
 /**
+The plain words for a kind of goal, from the same list the add form names the kinds from.
+*/
+function blurbOf(types: readonly GoalType[] | undefined, key: string): string | undefined {
+  const words = types?.find((type) => type.key === key)?.blurb;
+  return words === '' ? undefined : words;
+}
+
+/**
 One goal full screen, opened from its tile on any board: where it stands, how
 it moved and what was logged, all from the server. The subject is the goal's
 series id. Edit and close show only where the server says the reader may manage the goal; it still decides, and its refusal shows in the form.
@@ -38,6 +47,7 @@ export function GoalSheetView({ subject, onClose }: SheetProperties) {
   const asked = subject === undefined || subject === '' ? undefined : Number(subject);
   const id = asked !== undefined && Number.isSafeInteger(asked) ? asked : undefined;
   const series = useGoalSeries(id);
+  const types = useGoalTypes();
   const entries = useGoalEntries(series.data?.id);
   const { people } = useFamily();
   const shown = series.data;
@@ -61,8 +71,10 @@ export function GoalSheetView({ subject, onClose }: SheetProperties) {
             <QueryState query={entries} errorTitle="Could not load what was logged">
               {(list) => {
                 const track = trackOrBare(goal, undefined);
+                const kind = blurbOf(types.data?.types, goal.typeKey);
                 return (
                   <GoalSheetBody
+                    {...(kind && { about: kind })}
                     {...(goal.can.canManage && {
                       ...(goal.state !== 'closed' && {
                         onEdit: () => {

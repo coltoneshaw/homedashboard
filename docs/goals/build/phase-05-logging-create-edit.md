@@ -720,7 +720,7 @@ The count in the 422 is a count of entries, never a value, a title or a name.
 | `form/GoalSettings.test.tsx` | As Alex every action is offered; as Finn and as the bare wall none is; a target change posts `reason` and `effectiveOn`; a rename posts neither; a shape change is not offered as an edit; close posts the outcome and the sheet reads as put away; "Bring back" out of a put-away container sends `containerId` |
 | `form/SkipWindow.test.tsx` | "Skip this week" posts today (`useNow()`) as `on` and no range; "last week" posts a day of last week; a monthly goal's control reads "Skip this month"; the skip is listed with its window and "Undo" deletes it; a 409 is shown as its sentence; a goal with no window has no control; as Finn there is none |
 | `form/TimeAway.test.tsx` | As Alex on Finn's Goals page: the form posts Finn's id and the two days; "Everyone" posts no `personId`; the stretch is listed as "Away 12 to 19 July" and "Undo" deletes it; a 409 for an overlap is shown; as Finn, and on the wall with nobody signed in, the action is not there |
-| `form/ChangeGoal.test.tsx` | A move answered 409 shows the server's question; confirming resends with the flag; cancelling sends nothing |
+| `form/ChangeGoal.test.tsx` | A move answered 409 shows the server's question; confirming resends with the flag; canceling sends nothing |
 
 **Done.**
 

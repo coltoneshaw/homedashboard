@@ -104,7 +104,7 @@ Round 11 overrides everything before it, and is itself overridden by round 12 (s
 | Q27 | Every tile shows the baseline (how far, status, streak, last time, this week or month so far). Each goal tile gets widget settings, through main's `fieldSettings`, to switch streak, last time and this-week on or off. | | 05 |
 | Q28 | A household goal shows on the main wall. A person may add its tile to their own page. | | 05 |
 | Q41 | All goals are treated the same. No rule by type decides who sees a goal, money included. The new-goal form's "Who sees it" merely starts on "Parents only" for a budget-linked goal: a prefill the module's offer supplies (`Audience`), not a rule. Confirmed by the owner. | "Treat all goals the same and let the people hide it from spaces if they want. It's up to the person making the goal." **Narrowed by R12.6:** a goal that reads real budget amounts is parents only by rule (`AudienceLocked`), not by prefill. | 06, 04 section 8 |
-| Q45 | Weekly and monthly spending are both worked out from transactions, so they always agree. A week that straddles two months is labelled as such. Known risk: section 6, item 4. | | 09 |
+| Q45 | Weekly and monthly spending are both worked out from transactions, so they always agree. A week that straddles two months is labeled as such. Known risk: section 6, item 4. | | 09 |
 | Q48 | A goal or container that is put away leaves the boards, and a "Put away" list keeps every one findable. | | 02, 05 |
 | Q50 | No fixed three starter containers. First run starts empty with a way to add the first container. | | 02, 05 |
 | Q51 | Looking back stands. Nothing is built around the owner's yearly planning model. | "that's just MY model" | 02, 05 |
@@ -383,7 +383,7 @@ Each row is something an earlier version designed that a later round removed. If
 | Three fixed starter containers offered on first run and written by the seed (P3) | Q50 | First run is empty. |
 | A table of the family's word, statement and question for a year (U2) | V3 | The note on a container, as plain text. |
 | Parent goals and child goals, the Group type, a `rollup` shape (T10) | V3 | A container with a goal for each. Four shapes. |
-| Labelled tracks ("by account") and a second person on a track | T10 | One track per person per goal. |
+| Labeled tracks ("by account") and a second person on a track | T10 | One track per person per goal. |
 | A `not_started` state; a goal refused entries before its year (N1) | M4 | Live from the day it is set up. |
 | "Start fresh" as one action and one endpoint (U2) | V3 | Put a container away; make new ones with the ordinary create. |
 | An entry can be undone the same day only | Q59 | Any hand entry, at any time, with every edit recorded. |

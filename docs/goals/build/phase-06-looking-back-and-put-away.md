@@ -129,9 +129,9 @@ web      P6.6 LookBackPage        (after P6.1) -------+
 
    **No line counts misses and none uses "missed", "failed" or "behind" as its headline** ([03](../architecture/03-scoring.md) section 15). The count that is said is the hits. A goal closed as `missed` reads "Ended in December · 9 of 12": the `result` field carries the outcome for the page's tone, and the sentence says what was done. A window that straddles `from` is counted once, in the range its last day falls in; that is `Within`'s rule and is not re-implemented here.
 8. `ranges` (`[]GoalLookbackRange`: `label`, `from`, `to`, `containerId?`), the quick picks, worked out on each read and never stored:
-   - each calendar year in which a goal the reader may see was live, newest first, the running one labelled "This year";
+   - each calendar year in which a goal the reader may see was live, newest first, the running one labeled "This year";
    - "Since we last put something away", from the newest `put_away_on` the reader may see to today, when there is one;
-   - each visible container that has both dates, labelled with its name.
+   - each visible container that has both dates, labeled with its name.
 9. `isMoreForParents` from `sight.Kept()` (D4): one bit.
 10. Queries appended to `queries.go`: every goal overlapping a range (if phase 3's overlap query takes a `state`, reuse it and add nothing); every `container_id` revision of a set of goals; put-away containers with a stamp on or after a day. Each is one unexported function taking `(ctx, q store.Querier, ..., at time.Time)` with named columns.
 
