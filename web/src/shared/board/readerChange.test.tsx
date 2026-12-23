@@ -77,7 +77,12 @@ describe('what a parent was sent, once they are gone', () => {
   ])('a parents-only notice is gone when $name, without a reload', async ({ leave }) => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     const wall = wallServer();
-    renderUi(<Screen active="/today" header={<PageBar title="Today" />} />, { route: '/today' });
+    renderUi(
+      <Screen active="/today" header={<PageBar title="Today" />}>
+        {null}
+      </Screen>,
+      { route: '/today' },
+    );
     expect(await screen.findByText('Kitchen: 20 wrong PINs today')).toBeVisible();
     const readsBefore = wall.noticeReads;
     await leave(wall);
