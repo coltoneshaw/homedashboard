@@ -200,7 +200,7 @@ There is no rule by type ([06-people-and-visibility.md](06-people-and-visibility
 - Readings with no name in them. A state sentence carries counts only.
 - Nothing printed: `Read` logs no value, and a run is recorded by Goals as counts.
 
-A parent who widens "Who sees it" has chosen to show that goal's amounts to whoever sees the goal. That is a separate thing from the budget itself, which stays closed until a parent opens it in Admin, Visibility: showing Finn a savings goal shows him that goal and none of the budget's categories. Money's own tiles on the same board keep Money's rules: a budget tile shows its reader only the categories the server sends them (none, to begin with, for anyone but the parents), and the tiles that are still sample content are `isParentsOnly` (`web/src/modules/money/widgets.ts`).
+A parent who widens "Who sees it" has chosen to show that goal's amounts to whoever sees the goal. That is a separate thing from the budget itself, which stays closed until a parent opens it in Admin, Visibility: showing Fi a savings goal shows him that goal and none of the budget's categories. Money's own tiles on the same board keep Money's rules: a budget tile shows its reader only the categories the server sends them (none, to begin with, for anyone but the parents), and the tiles that are still sample content are `isParentsOnly` (`web/src/modules/money/widgets.ts`).
 
 ### 1.7 The screen half: icons and templates
 

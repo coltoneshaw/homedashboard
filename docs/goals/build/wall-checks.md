@@ -11,7 +11,7 @@ Some things only a person standing at the real wall can judge: whether a tile ca
 - A step that has something only the wall can judge **appends a row** to its phase's section: what to do, and what to look for. Then it goes on. Rows are appended, never rewritten by another step; a merge keeps both sides.
 - The exit step of a phase with a screen completes that phase's section and says how to bring the phase up for the wall.
 - **Seen on the wall** is the owner's column, in the owner's words. An agent writes there only what the owner told it, and never from anything it saw in a browser.
-- Examples use the made-up family: Alex and Jo (parents, with PINs), Finn and Wren (kids). The wall is tried against a freshly seeded database of the phase's own checkout, never the main checkout's.
+- Examples use the made-up family: Alex and Jo (parents, with PINs), Fi and Wren (kids). The wall is tried against a freshly seeded database of the phase's own checkout, never the main checkout's.
 
 ## Bringing a phase up for the wall
 
@@ -26,7 +26,7 @@ make dev
 
 Never `make db-down` or `make db-reset`, and never point the wall at the main checkout's database. How the wall device reaches the checkout (its address, enrolling the screen) is the owner's to do; the exit step writes down anything particular to its phase.
 
-The readers to try, where a row says "as each reader": nobody (the wall as it starts), Finn by tapping his face, Alex by PIN (the key at the top, or Alex's face), and Alex acting for Finn (Alex here, then Finn's face).
+The readers to try, where a row says "as each reader": nobody (the wall as it starts), Fi by tapping his face, Alex by PIN (the key at the top, or Alex's face), and Alex acting for Fi (Alex here, then Fi's face).
 
 ## Phase 1: the shared parts, on `/design/widgets`
 
@@ -40,7 +40,7 @@ From a checkout of `goals/phase-01`, with the commands under "Bringing a phase u
 - It starts from the board `design.thing.template`. Nothing is stored there at first; "Use this layout for every trip" while arranging stores it.
 - "Open The camping trip full screen" on the thing's tile opens the same board in a sheet.
 - To start again, "Back to the starting layout" while arranging, or delete the two boards' rows from that checkout's own database.
-- The readers: nobody (the wall as it starts); Finn by tapping his face; Alex by the key at the top or Alex's face and PIN; Alex for Finn (Alex here, then Finn's face). The seed's family has other names; use whichever parent and kid it has.
+- The readers: nobody (the wall as it starts); Fi by tapping his face; Alex by the key at the top or Alex's face and PIN; Alex for Fi (Alex here, then Fi's face). The seed's family has other names; use whichever parent and kid it has.
 
 | # | What to do | What to look for | Assumed until tried | Step | Seen on the wall |
 |---|---|---|---|---|---|
@@ -50,12 +50,12 @@ From a checkout of `goals/phase-01`, with the commands under "Bringing a phase u
 | 1.4 | Not arranging: drag a finger up and down inside the `2x3` list of forty rows, to its end and past it. Do it again on a board tall enough to scroll | The list moves and the board behind it does not, at the list's end as well; a fade shows while there is more below | Yes | P1.8 | Not yet tried |
 | 1.5 | Arrange. Pick the list tile up | The tile moves; the list inside it does not scroll | Yes | P1.8 | Not yet tried |
 | 1.6 | As Alex, not arranging, look at the end of the board | The dashed "Add a widget" square is noticed and can be reached and pressed; on a full grid there is none and no gap | Yes | P1.4 | Not yet tried |
-| 1.7 | As nobody, then as Finn on the playground board, then as Finn on his own page | No square for nobody; none for Finn on the playground (it is the family's board); a square and Arrange on Finn's own page | Yes | P1.4 | Not yet tried |
+| 1.7 | As nobody, then as Fi on the playground board, then as Fi on his own page | No square for nobody; none for Fi on the playground (it is the family's board); a square and Arrange on Fi's own page | Yes | P1.4 | Not yet tried |
 | 1.8 | Tap the eye. Tap it again. Press and hold it. Tap normally a few times, slowly | A tap hides and shows every figure; a hold keeps them hidden; a slow ordinary tap never holds. Is the hold discoverable at all? | A 600 ms press; yes | P1.10 | Not yet tried |
 | 1.9 | Open "The camping trip" from its tile (a board in a sheet). Arrange in it, open the gallery, open a tile's settings, drag a tile | The gallery and the settings open above the sheet and take the finger; closing them leaves the sheet open; the grid fills the sheet, not the screen behind it; a dragged tile stays under the finger after the sheet has scrolled | Yes; untested on main | P1.5 | Not yet tried |
-| 1.10 | As nobody: tap Finn's face, then Done. Tap Alex's face and type Alex's PIN. Then tap Finn's face | Finn is here at one tap and the dock says so; Alex's pad is titled with Alex's name; "Alex for Finn" reads clearly; Pages, My page and Done are found without being told | Yes | P1.14 | Not yet tried |
-| 1.11 | As Finn by face, leave the wall alone for the idle time set in Admin, Screens | Finn is no longer here; nothing else on the screen changed | Yes | P1.15 | Not yet tried |
-| 1.12 | With Finn here by face, tap the key at the top and type Alex's PIN; tap the key again | The screen is Alex's, then nobody's. Is it clear that Finn is no longer here? | Yes | P1.14 | Not yet tried |
+| 1.10 | As nobody: tap Fi's face, then Done. Tap Alex's face and type Alex's PIN. Then tap Fi's face | Fi is here at one tap and the dock says so; Alex's pad is titled with Alex's name; "Alex for Fi" reads clearly; Pages, My page and Done are found without being told | Yes | P1.14 | Not yet tried |
+| 1.11 | As Fi by face, leave the wall alone for the idle time set in Admin, Screens | Fi is no longer here; nothing else on the screen changed | Yes | P1.15 | Not yet tried |
+| 1.12 | With Fi here by face, tap the key at the top and type Alex's PIN; tap the key again | The screen is Alex's, then nobody's. Is it clear that Fi is no longer here? | Yes | P1.14 | Not yet tried |
 | 1.13 | Not arranging, with the list at its top, drag a finger down inside it (as if to scroll further up); then flick hard at the bottom | The board stays still at either end of the list; nothing bounces or pulls the page | Yes | P1.8 | Not yet tried |
 | 1.14 | Look at the bottom edge of the list while there is more below, then scroll to its end | The fade reads as "there is more", and is gone at the end; it is not mistaken for a drawing fault or a dimmed row | Yes | P1.8 | Not yet tried |
 | 1.15 | Tap the eye and look at "Packing", "Books" and the countdown from across the room | Each hidden figure's mark reads as "a number is hidden here", not as a broken tile; the sentence around it still reads; a drawing (the ring) keeps its shape | Yes | P1.10 | Not yet tried |
@@ -66,8 +66,8 @@ From a checkout of `goals/phase-01`, with the commands under "Bringing a phase u
 | 1.20 | As Alex, arrange and find "Use this layout for every trip" and "Back to the starting layout"; press each and read the question | The two icons are told apart and understood without the label; the confirm wording ("Use this layout for every trip?", "Back to the starting layout?" and "Start again") says what will happen | Yes | P1.3 | Not yet tried |
 | 1.21 | As Alex, set the grid to "No grid" (rows that share the screen), then six by three, eight by four, and open the playground on a phone; then add tiles until they overflow the grid | The dashed "Add a widget" square sits in the free cell and is the size of a cell in each; with no grid it does not stretch oddly; on a phone it is one cell of the column; when tiles overflow the grid it is gone and leaves no gap | Yes | P1.4 | Not yet tried |
 | 1.22 | Open "The camping trip" sheet. Look at its board, scroll the sheet and drag a tile, open the gallery and a tile's settings over it, then close the sheet | The board fills the sheet; a tile dragged after scrolling stays under the finger; dialogs sit over the sheet and take the finger; while the sheet fades out it is empty (its board goes the moment it closes). Is the empty fade noticed? | Yes; the fade is not noticed | P1.5 | Not yet tried |
-| 1.23 | As each reader, look at the dock: the faces, Pages, My page and Done. Tap Pages and pick a page with a finger. As Alex, tap Finn's face | The faces look like buttons and not links; the dashed mark on Finn's face while Alex acts for him is noticed; the dock still fits on one screen or wraps tidily with the three more buttons; the Pages list is easy to hit by finger; "Alex for Finn" is read from across the room | Yes | P1.14 | Not yet tried |
-| 1.24 | As Finn by face, talk in front of the wall without touching it for 90 seconds; later, once a page sets `stay="long"` (none in phase 1 does), read it with the family for several minutes | 90 seconds is not too short in a real conversation; on a long-stay page nobody is signed out mid-read (and see open question 35 in [../architecture/10-decisions.md](../architecture/10-decisions.md): the server may still end the session after 5 minutes) | 90 seconds; long stay holds | P1.15 | Not yet tried |
+| 1.23 | As each reader, look at the dock: the faces, Pages, My page and Done. Tap Pages and pick a page with a finger. As Alex, tap Fi's face | The faces look like buttons and not links; the dashed mark on Fi's face while Alex acts for him is noticed; the dock still fits on one screen or wraps tidily with the three more buttons; the Pages list is easy to hit by finger; "Alex for Fi" is read from across the room | Yes | P1.14 | Not yet tried |
+| 1.24 | As Fi by face, talk in front of the wall without touching it for 90 seconds; later, once a page sets `stay="long"` (none in phase 1 does), read it with the family for several minutes | 90 seconds is not too short in a real conversation; on a long-stay page nobody is signed out mid-read (and see open question 35 in [../architecture/10-decisions.md](../architecture/10-decisions.md): the server may still end the session after 5 minutes) | 90 seconds; long stay holds | P1.15 | Not yet tried |
 
 ## Phase 4: Goals widgets and boards, read-only
 
@@ -91,13 +91,13 @@ Written before the phase is built. The exit step (P5.10) completes this section.
 | # | What to do | What to look for | Assumed until tried | Seen on the wall |
 |---|---|---|---|---|
 | 5.1 | On an empty wall, as Alex, add the first container with a goal for each kid | No preset names; both goals appear on the board at once | Yes | Not yet tried |
-| 5.2 | With nobody here, tap Finn's goal tile | "Who is it?" appears; after tapping Finn the tick lands under his face | Yes | Not yet tried |
-| 5.3 | With Finn here, try Wren's row | It says whose it is and does not log | Yes | Not yet tried |
+| 5.2 | With nobody here, tap Fi's goal tile | "Who is it?" appears; after tapping Fi the tick lands under his face | Yes | Not yet tried |
+| 5.3 | With Fi here, try Wren's row | It says whose it is and does not log | Yes | Not yet tried |
 | 5.4 | Log on the household goal as a kid | The entry shows no person | Yes | Not yet tried |
 | 5.5 | As Alex, edit an entry, then undo a log from the tile | The entry reads as edited; the history shows both values and both names | Yes | Not yet tried |
 | 5.6 | Change a goal's target "from" a day, with a reason | Earlier weeks keep their marks | Yes | Not yet tried |
 | 5.7 | On a goal with a missed week, "Skip this week" for that week, then "Undo" | The mark reads "Skipped" and is told apart from a miss from across the room; the streak runs through it; undo brings the miss back | Yes | Not yet tried |
-| 5.8 | On Finn's Goals page, "Time away" for a week; then for everyone | Every goal of Finn's skips that week and Wren's do not; a goal they share skips only when both are away; the household's skips only for everyone | Yes | Not yet tried |
+| 5.8 | On Fi's Goals page, "Time away" for a week; then for everyone | Every goal of Fi's skips that week and Wren's do not; a goal they share skips only when both are away; the household's skips only for everyone | Yes | Not yet tried |
 | 5.9 | As a kid, look for "Skip this week" and "Time away" | Neither is offered | Yes | Not yet tried |
 | 5.10 | Admin, Goals: the "Time away" list and a goal's skips | Each stretch shows who set it; "Undo" works from there | Yes | Not yet tried |
 

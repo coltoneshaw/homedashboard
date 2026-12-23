@@ -35,7 +35,7 @@ func TestChangingAMeasuresTargetKeepsItsWay(t *testing.T) {
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
-			g := goals.AMeasure(t, w.db, goals.ForEach(w.finn),
+			g := goals.AMeasure(t, w.db, goals.ForEach(w.fi),
 				goals.StartsAt(*goals.Whole(tc.start)), goals.Target(*goals.Whole(tc.target)))
 			path := fmt.Sprintf("/api/v1/goals/%d", g.Goal.ID)
 			to := tc.to * 1000
@@ -69,7 +69,7 @@ func TestChangingACountsTargetIsNotTurnedAround(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
-			g := goals.ACount(t, w.db, goals.ForEach(w.finn))
+			g := goals.ACount(t, w.db, goals.ForEach(w.fi))
 			to := tc.to * 1000
 			resp := send(t, w.parent(t), http.MethodPatch, fmt.Sprintf("/api/v1/goals/%d", g.Goal.ID), wire.GoalChange{TargetMilli: &to})
 			apitest.WantStatus(t, resp, http.StatusOK)
@@ -116,7 +116,7 @@ func TestAMeasureReadsOneWay(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
 			w := newWorld(t, march10)
-			g := goals.AMeasure(t, w.db, goals.ForEach(w.finn), goals.With(tc.row),
+			g := goals.AMeasure(t, w.db, goals.ForEach(w.fi), goals.With(tc.row),
 				goals.StartsAt(*goals.Whole(tc.start)), goals.Target(*goals.Whole(tc.target)))
 			for i, r := range tc.readings {
 				goals.Logged(t, w.db, g.Tracks[0], dates.New(2027, 3, 1+i), *goals.Whole(r))
@@ -155,7 +155,7 @@ func measureLine(tr wire.GoalTrack) string {
 func TestAMeasureWithNoStartReadsFromItsTarget(t *testing.T) {
 	t.Parallel()
 	w := newWorld(t, march10)
-	g := goals.AMeasure(t, w.db, goals.ForEach(w.finn), goals.With(func(g *goals.GoalRow) {
+	g := goals.AMeasure(t, w.db, goals.ForEach(w.fi), goals.With(func(g *goals.GoalRow) {
 		g.Title, g.UnitLabel, g.Decimals, g.StepMilli = "Do 5 pull-ups", "pull-ups", 0, 1000
 	}), goals.WithoutStart(), goals.Target(*goals.Whole(5)))
 	goals.Logged(t, w.db, g.Tracks[0], dates.New(2027, 3, 1), *goals.Whole(4))

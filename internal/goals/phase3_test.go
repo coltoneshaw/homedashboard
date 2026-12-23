@@ -133,7 +133,7 @@ func TestAGoalIsSeenByWhoItIsFor(t *testing.T) {
 		t.Fatal("the seed no longer holds the goals and the container this test reads")
 	}
 
-	w.putRule(t, goals.GoalThing(piano.SeriesID), wire.VisibilityInput{Audience: "people", PersonIDs: []int64{w.finn.ID}})
+	w.putRule(t, goals.GoalThing(piano.SeriesID), wire.VisibilityInput{Audience: "people", PersonIDs: []int64{w.fi.ID}})
 	w.putRule(t, goals.ContainerThing(outside.ID), wire.VisibilityInput{Audience: "parents"})
 	w.putRule(t, goals.GoalThing(swim.SeriesID), wire.VisibilityInput{Audience: "everyone"})
 
@@ -148,7 +148,7 @@ func TestAGoalIsSeenByWhoItIsFor(t *testing.T) {
 		seesPiano, isParent bool
 	}{
 		{reader{"Alex", alex}, true, true},
-		{reader{"Finn", w.env.AsPerson(t, w.finn.ID)}, true, false},
+		{reader{"Fi", w.env.AsPerson(t, w.fi.ID)}, true, false},
 		{reader{"Wren", w.env.AsPerson(t, w.wren.ID)}, false, false},
 		{reader{"the wall", w.wall(t)}, false, false},
 		{reader{"a read token", w.env.AsService(t, "read")}, false, false},
@@ -310,7 +310,7 @@ func TestNoAmountInALogOrAnEvent(t *testing.T) {
 	log := slog.New(slog.NewJSONHandler(&logged, &slog.HandlerOptions{Level: slog.LevelDebug, ReplaceAttr: noTime}))
 	env := moduletest.New(t, apitest.WithLog(log))
 	w := &world{env: env, db: env.DB}
-	w.alex, w.jo, w.finn, w.wren = goals.TheFamily(t, env.DB)
+	w.alex, w.jo, w.fi, w.wren = goals.TheFamily(t, env.DB)
 	w.setToday(march10)
 	published := env.Published(t)
 
@@ -323,7 +323,7 @@ func TestNoAmountInALogOrAnEvent(t *testing.T) {
 	bigGoal := read[wire.Goal](t, w.parent(t), fmt.Sprintf("/api/v1/goals/%d", big.Goal.ID))
 
 	readers := []*apitest.Client{
-		w.parent(t), w.env.AsPerson(t, w.finn.ID), w.env.AsPerson(t, w.wren.ID), w.wall(t),
+		w.parent(t), w.env.AsPerson(t, w.fi.ID), w.env.AsPerson(t, w.wren.ID), w.wall(t),
 		w.env.AsService(t, "read"), w.env.AsService(t, "write"), w.env.AsService(t, "admin"),
 	}
 	for _, c := range readers {

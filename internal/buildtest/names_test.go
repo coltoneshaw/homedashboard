@@ -26,8 +26,12 @@ func TestTrackedFilesCarryNoRealNames(t *testing.T) {
 		word    string
 		slug    string
 		allowed []string
+		skip    []string // path prefixes not yet swept
 	}{
-		{"the owner's first name", owner, slug, []string{"CHANGELOG.md"}},
+		{"the owner's first name", owner, slug, []string{"CHANGELOG.md"}, nil},
+		// The old sample kid, now Fi. The web/ scope follows once the
+		// frontend rename rename has merged.
+		{"the old sample kid's name", "fi" + "nn", "", nil, []string{"web/"}},
 	}
 
 	cmd := exec.Command("git", "ls-files", "-z")
@@ -46,7 +50,7 @@ func TestTrackedFilesCarryNoRealNames(t *testing.T) {
 		}
 		text := strings.ToLower(string(body))
 		for _, row := range rows {
-			if contains(row.allowed, rel) {
+			if contains(row.allowed, rel) || hasPrefix(row.skip, rel) {
 				continue
 			}
 			if strings.Contains(strings.ReplaceAll(text, row.slug, ""), row.word) {
@@ -54,6 +58,15 @@ func TestTrackedFilesCarryNoRealNames(t *testing.T) {
 			}
 		}
 	}
+}
+
+func hasPrefix(prefixes []string, s string) bool {
+	for _, p := range prefixes {
+		if strings.HasPrefix(s, p) {
+			return true
+		}
+	}
+	return false
 }
 
 func contains(list []string, s string) bool {

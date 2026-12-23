@@ -41,7 +41,7 @@ func TestEveryKindInEveryLife(t *testing.T) {
 	mon, tue := dates.New(2027, 3, 8), dates.New(2027, 3, 9)
 	kinds := map[string]func(t *testing.T, w *world, box goals.ContainerRow) goals.MadeGoal{
 		"count": func(t *testing.T, w *world, box goals.ContainerRow) goals.MadeGoal {
-			g := goals.ACount(t, w.db, goals.PlacedIn(box), goals.ForEach(w.finn), goals.Target(*goals.Whole(10)),
+			g := goals.ACount(t, w.db, goals.PlacedIn(box), goals.ForEach(w.fi), goals.Target(*goals.Whole(10)),
 				goals.With(func(g *goals.GoalRow) {
 					g.Title, g.Frame, g.Period, g.Rhythm, g.UnitLabel = "Run 10 miles a week", "repeating", "week", "week", "miles"
 					g.StartOn, g.DueOn = mon, dates.Date{}
@@ -51,18 +51,18 @@ func TestEveryKindInEveryLife(t *testing.T) {
 			return g
 		},
 		"habit": func(t *testing.T, w *world, box goals.ContainerRow) goals.MadeGoal {
-			g := goals.AHabit(t, w.db, goals.PlacedIn(box), goals.ForEach(w.finn), goals.With(func(g *goals.GoalRow) { g.StartOn = mon }))
+			g := goals.AHabit(t, w.db, goals.PlacedIn(box), goals.ForEach(w.fi), goals.With(func(g *goals.GoalRow) { g.StartOn = mon }))
 			goals.Logged(t, w.db, g.Tracks[0], mon, 1000)
 			goals.Logged(t, w.db, g.Tracks[0], tue, 1000)
 			return g
 		},
 		"measure": func(t *testing.T, w *world, box goals.ContainerRow) goals.MadeGoal {
-			g := goals.AMeasure(t, w.db, goals.PlacedIn(box), goals.ForEach(w.finn))
+			g := goals.AMeasure(t, w.db, goals.PlacedIn(box), goals.ForEach(w.fi))
 			goals.Logged(t, w.db, g.Tracks[0], dates.New(2027, 3, 1), 78000)
 			return g
 		},
 		"checklist": func(t *testing.T, w *world, box goals.ContainerRow) goals.MadeGoal {
-			return goals.AChecklist(t, w.db, goals.PlacedIn(box), goals.ForEach(w.finn))
+			return goals.AChecklist(t, w.db, goals.PlacedIn(box), goals.ForEach(w.fi))
 		},
 		"countdown": func(t *testing.T, w *world, box goals.ContainerRow) goals.MadeGoal {
 			return goals.ACountdown(t, w.db, goals.PlacedIn(box))

@@ -54,13 +54,13 @@ func TestCreateRulesRefuse(t *testing.T) {
 		}
 		return g
 	}
-	shared := countFor(fam.finn.ID, fam.wren.ID)
+	shared := countFor(fam.fi.ID, fam.wren.ID)
 	shared.Goal.Tracking, shared.Tracks = "shared", []newTrack{{Target: whole(12)}, {Target: whole(12)}}
 
-	ownerWithNoTrack := countFor(fam.finn.ID, fam.wren.ID)
+	ownerWithNoTrack := countFor(fam.fi.ID, fam.wren.ID)
 	ownerWithNoTrack.Tracks = ownerWithNoTrack.Tracks[:1]
 
-	supporterTrack := countFor(fam.finn.ID)
+	supporterTrack := countFor(fam.fi.ID)
 	supporterTrack.People = append(supporterTrack.People, newGoalPerson{PersonID: fam.jo.ID, Role: "support"})
 	supporterTrack.Tracks = append(supporterTrack.Tracks, newTrack{PersonID: &fam.jo.ID, Target: whole(12)})
 
@@ -68,7 +68,7 @@ func TestCreateRulesRefuse(t *testing.T) {
 	householdOwner.Goal.Audience, householdOwner.Goal.Tracking = "household", "shared"
 	householdOwner.Tracks = []newTrack{{Target: whole(12)}}
 
-	stepsOnACount := countFor(fam.finn.ID)
+	stepsOnACount := countFor(fam.fi.ID)
 	stepsOnACount.Steps = []newStep{{Title: "Chapter one"}}
 
 	trackOnACountdown := newGoal{Goal: goalRow{
@@ -111,10 +111,10 @@ func TestCreateRulesRefuse(t *testing.T) {
 
 	// The same goals made right are taken, so each refusal above was for the
 	// one thing it broke.
-	deep := countFor(fam.finn.ID)
+	deep := countFor(fam.fi.ID)
 	deep.Goal.ContainerID = fourth.ID
 	for name, good := range map[string]newGoal{
-		"one each":                countFor(fam.finn.ID, fam.wren.ID),
+		"one each":                countFor(fam.fi.ID, fam.wren.ID),
 		"a goal four levels down": deep,
 		"a countdown alone":       {Goal: trackOnACountdown.Goal},
 	} {

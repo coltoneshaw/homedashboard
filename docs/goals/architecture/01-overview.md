@@ -18,7 +18,7 @@ Read this first. The other architecture documents are:
 
 The order of building is in [../build/README.md](../build/README.md).
 
-Everything marked **new** does not exist on the working tree (`main` at `2a4d11b`). Examples use a made-up family: Alex and Jo are the parents and each has a PIN; Finn and Wren are the kids and have none.
+Everything marked **new** does not exist on the working tree (`main` at `2a4d11b`). Examples use a made-up family: Alex and Jo are the parents and each has a PIN; Fi and Wren are the kids and have none.
 
 ## 1. What Goals is
 

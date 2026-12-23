@@ -267,7 +267,7 @@ func TestTheSeedNamesNoOne(t *testing.T) {
 	// The platform's sample family, and the made-up one the design documents
 	// and the fixtures use.
 	names := make([]string, 0, 4+len(people))
-	names = append(names, "Alex", "Jo", "Finn", "Wren")
+	names = append(names, "Alex", "Jo", "Fi", "Wren")
 	for _, p := range people {
 		names = append(names, p.Name)
 	}

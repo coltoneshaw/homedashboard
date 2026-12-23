@@ -76,7 +76,7 @@ House rules that trip every step here (`CLAUDE.md`):
 - Every test and every subtest starts with `t.Parallel()`. No test in `quantity`, `score` or `types` reads the clock, sets an environment variable or opens a database.
 - Imports are grouped stdlib, third party, this module (goimports).
 - `exhaustive` is on (`.golangci.yml`, `default-signifies-exhaustive`): a switch over `Shape`, `Rhythm`, `Health` and the other string enums names every case or has a `default` that says why. No linter is switched off; a `//nolint` names its linter and its reason on that line.
-- No real name and no real amount. Tests use Alex, Jo, Finn and Wren, and made-up numbers.
+- No real name and no real amount. Tests use Alex, Jo, Fi and Wren, and made-up numbers.
 
 ---
 
@@ -1055,7 +1055,7 @@ Habit: total, at least, counting days. Repeating by the week, rhythm week, targe
 | `two_ticks_on_one_day_count_once` | 2.3 | Wed 01-06 | two on 01-05, one on 01-06 | running 2 of 3 |
 | `two_short_weeks_in_a_row` | 2.3 | Mon 01-25 | weeks: 3, 2, 1 | `push` |
 
-Finn's class: the same habit with `Weekdays` Monday and Wednesday and rhythm `each`. The target is read as 2 whatever the track holds. Week 1 (01-04) has both days ticked unless the row says otherwise.
+Fi's class: the same habit with `Weekdays` Monday and Wednesday and rhythm `each`. The target is read as 2 whatever the track holds. Week 1 (01-04) has both days ticked unless the row says otherwise.
 
 | Case | Step | Day | Ticks in the week of 01-11 | Expected |
 |---|---|---|---|---|
@@ -1246,7 +1246,7 @@ All Step 2.3. Group B's goal (ten miles a week from Monday 2027-01-04) with `Cat
 | `the_switch_turned_on_later_reads_from_its_day` | Mon 01-25 | 10, 9, 11; `CatchUp` on from Mon 01-25 (a `FieldCatchUp` revision, old value false); then the same with it on from Mon 01-18 | record hit, missed, hit: the switch was off through week 3, the week that would have caught up. On from 01-18: record hit, caught up, hit |
 | `a_cap_is_never_caught_up` | 2027-03-01 | group F's cap not paced, started 2027-01-01; 340 in January, 250 in February | record missed, hit; `Facts.CatchUp` nil in February |
 | `a_session_count_is_never_caught_up` | Mon 01-25 | group C's habit (counting days), ticks on 3, 2, then 4 days | record hit, missed, hit; `Facts.CatchUp` nil on Mon 01-18 |
-| `a_fixed_day_habit_is_never_caught_up` | Mon 01-25 | Finn's class; week 2 Wednesday only; week 3 Monday, Tuesday, Wednesday | record hit, missed, hit |
+| `a_fixed_day_habit_is_never_caught_up` | Mon 01-25 | Fi's class; week 2 Wednesday only; week 3 Monday, Tuesday, Wednesday | record hit, missed, hit |
 | `a_goal_that_adds_up_ignores_the_switch` | group A's rows | | every expected value of group A unchanged |
 | `the_slide_is_an_input` | Mon 01-25 | 10, 9, 7; `CatchUp` off; `Slide{PushAfter: 3, BehindAfter: 5}` | `on_track`, where group B's `two_misses_in_a_row` reads `push`; with a week of 0 more, `push`; `Slide{}` reads as group B; `Slide{PushAfter: 3, BehindAfter: 3}` passes `Validate` and `Score` reads it with 2 and 3 (`push`, as group B) |
 

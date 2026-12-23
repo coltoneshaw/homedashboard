@@ -4,7 +4,7 @@ What a goal is made of, what may change about it, and every table that holds it.
 
 Read [01-overview.md](01-overview.md) first for the objectives and the vocabulary. How a track is scored is [03-scoring.md](03-scoring.md). How a module offers a thing that becomes a goal is [04-plugin-seam.md](04-plugin-seam.md). Who sees a goal is [06-people-and-visibility.md](06-people-and-visibility.md). Endpoints and wire types are [07-backend-and-api.md](07-backend-and-api.md).
 
-Examples use a made-up family: Alex and Jo are the parents and have PINs; Finn and Wren are the kids.
+Examples use a made-up family: Alex and Jo are the parents and have PINs; Fi and Wren are the kids.
 
 ## 1. The model on one page
 
@@ -163,7 +163,7 @@ A **track** is one scored number. Targets, start values and floors live only on 
 
 - **One track per person per goal.** A unique key makes a second impossible, and a goal has at most one track with no person.
 - **Owners are equal.** There is no first owner and no helper among owners. `goal_people` has no order column and no "primary" flag. Every owner of a shared goal may log it, an ask for it is one to-do that shows every owner, and any of them completes it.
-- **Support** is a separate role: a person who backs a goal without owning it ("Jo keeps Finn company on runs"). A supporter has no track and is not asked.
+- **Support** is a separate role: a person who backs a goal without owning it ("Jo keeps Fi company on runs"). A supporter has no track and is not asked.
 - **A household goal is nobody's in particular.** It is not an individual ask. Whoever is here may log it, and the entry credits the household: `goal_entries.person_id` is empty on every entry of a household goal. `recorded_by_id` still says who entered it, for the audit trail only. No star, streak or credit ever reads `recorded_by_id`.
 - A person may put a household goal's tile on their own page; that is a board placement and changes nothing here.
 - A one-person goal already has a per-person track, so adding a second person later adds a track and changes nothing else.

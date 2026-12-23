@@ -7,7 +7,7 @@ How to read it:
 - **Id.** The owner's decisions carry a letter for the round they came in (O, N, M, P, T, U, V, W, X). Round 12 uses `R12.<n>` for the owner's answers and `K<n>` for calls made while applying them. Round 11 uses `A1` to `A6` for the governing idea, `Q<n>` for the answer to question n of the old list of assumptions, `D<n>` for its standing constraints and `C<n>` for calls made while writing this doc set. `MAIN<n>` is a change main made and `REV<n>` a decision from a review. Part ids such as B1, D3, P5, S2 and R1 after "08" are the platform parts of that doc, and P1.11 or P8.1 after "build" are build steps.
 - **Who decided.** "Owner" means the owner said it. "Assistant's call" means the owner gave a direction or did not know, the assistant chose, and the owner has not objected. "Explained, not objected to" means the owner did not follow the question, had it explained in plain words and raised nothing.
 - **Held in.** The doc of this set that states the decision today. `01` is [01-overview.md](01-overview.md), `02` [02-model.md](02-model.md), `03` [03-scoring.md](03-scoring.md), `04` [04-plugin-seam.md](04-plugin-seam.md), `05` [05-widgets-and-boards.md](05-widgets-and-boards.md), `06` [06-people-and-visibility.md](06-people-and-visibility.md), `07` [07-backend-and-api.md](07-backend-and-api.md), `08` [08-shared-platform.md](08-shared-platform.md), `09` [09-plugins.md](09-plugins.md), and `build` is [../build/README.md](../build/README.md). Where a decision was later reversed the column says so and section 5 has the detail.
-- **Examples** use a made-up family: Alex and Jo (parents, each with a PIN), Finn and Wren (kids, no PIN). Where the owner's words named a real person the name is replaced in square brackets.
+- **Examples** use a made-up family: Alex and Jo (parents, each with a PIN), Fi and Wren (kids, no PIN). Where the owner's words named a real person the name is replaced in square brackets.
 
 Contents:
 
@@ -191,7 +191,7 @@ Forty-three questions were answered "OK as written". Six more had been answered 
 |---|---|
 | D1 | The docs are written before anything is built. Writers change nothing outside `docs/goals/` and no git state. Round 12 (R12.5) lets builders commit on `goals/` branches, push and open pull requests; only the owner merges into main. |
 | D2 | The dev database holds a real family budget. No amount, account, payee or category name is copied into any file: counts and signs only. `.env` is never printed or copied. |
-| D3 | No real names. Examples use Alex, Jo, Finn and Wren. The private yearly plan and its workbooks are not quoted; examples are generic (run 10 miles a week, save for a trip, read 12 books). |
+| D3 | No real names. Examples use Alex, Jo, Fi and Wren. The private yearly plan and its workbooks are not quoted; examples are generic (run 10 miles a week, save for a trip, read 12 books). |
 | D4 | Migrations on main end at `00026`; goal migrations start at `00027`. Superseded: main ends at `00028` and Goals starts at `00029` (MAIN4a). |
 | D5 | The repo's `CLAUDE.md` governs every rule about the code these docs describe. |
 
@@ -266,7 +266,7 @@ All six rounds were given on 15 December 2026. The source numbers the rounds fro
 | U2 | The goal is the focus, not the year. No year is kept. Looking back is two dates over the tree. What is finished with is put away, keeping its history. | "let's not focus so much on the year itself. it's more the goal that's the focus" | 01, 02 |
 | U3 | Every goal value is whole thousandths. | (confirmed) | 02, 08 S1 |
 | U4 | On track is judged in the goal's own rhythm: for a goal that adds up, a rhythm's worth short needs a push. The details were replaced by V1, V2 and W1. | "if it's save 100 by march, 20/mo needed. if i'm off by a month we need to push." | 03 |
-| U5 | Tapping a face says who is here; whatever is ticked or logged is recorded as done by them; a parent can log as themselves or for a kid. One rule covers a person's own, a shared and a household number: whoever is here logs what is theirs. | "[Finn] clicks his face to register it as him, then if he ticks it off it shows as him. if i click my face, requires the pin, and i can tick it off as me or i can just switch to [Finn] and tick it off." | 06 |
+| U5 | Tapping a face says who is here; whatever is ticked or logged is recorded as done by them; a parent can log as themselves or for a kid. One rule covers a person's own, a shared and a household number: whoever is here logs what is theirs. | "[Fi] clicks his face to register it as him, then if he ticks it off it shows as him. if i click my face, requires the pin, and i can tick it off as me or i can just switch to [Fi] and tick it off." | 06 |
 
 ### Round 6 (T)
 

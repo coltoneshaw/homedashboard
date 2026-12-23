@@ -11,7 +11,7 @@ Both are the platform's mechanisms. Goals adds no session, no principal, no visi
 
 Related documents: the model and its columns are [02-model.md](02-model.md); the plug-in seam is [04-plugin-seam.md](04-plugin-seam.md); widgets and boards are [05-widgets-and-boards.md](05-widgets-and-boards.md); routes, wire fields and events are [07-backend-and-api.md](07-backend-and-api.md); decisions and open questions are [10-decisions.md](10-decisions.md).
 
-Examples use a made-up family: Alex and Jo are parents and have PINs; Finn and Wren are kids and have none.
+Examples use a made-up family: Alex and Jo are parents and have PINs; Fi and Wren are kids and have none.
 
 ## 1. What main has
 
@@ -70,7 +70,7 @@ Notes on the table:
 - **The PIN says who it is.** `start-pin-session` takes no person. A pad titled "Alex" that is given Jo's PIN signs Jo in, and the mark goes on Jo's face. The shell reads who is here from the session answer, never from which face opened the pad.
 - **A kid with no PIN who taps another such kid's face becomes that kid.** No PIN exists to stop it. Kid lock, or giving the kids PINs in Admin, is what stops it. This is already main's rule for the wall (`kit.ActFor`).
 - **A parent always needs a PIN.** There is no one-tap way to be a parent, on any device, whether or not that parent has been given a PIN yet. A parent with no PIN cannot be here; setting one in Admin is the way forward.
-- **Has a PIN is the one fact a face reads.** It is `hasPin` on each person from `GET /people`. Goals adds no flag, column or setting for it. When a parent gives Finn a PIN, Finn's face asks for it from the next read, and his open face session ends in the same write.
+- **Has a PIN is the one fact a face reads.** It is `hasPin` on each person from `GET /people`. Goals adds no flag, column or setting for it. When a parent gives Fi a PIN, Fi's face asks for it from the next read, and his open face session ends in the same write.
 
 ### 2.3 The face session (P1)
 
@@ -86,18 +86,18 @@ It is refused, each with a sentence:
 | A device whose kind is not `wall` (P5) | "On this screen you need a PIN." (409) |
 | No enrolled device: a browser that is not enrolled, a proxy sign-in, a service token | "A face only works on an enrolled screen." (403), as `start-pin-session` answers its own |
 
-**What a face session proves, and what it is trusted with.** A tap proves nothing about who tapped, and is not meant to: the wall is the family's shared screen. A face session is therefore trusted with exactly what the bare wall was already trusted with, narrowed to one person: reading what is for everyone and what names that kid, and logging that kid's own things. It is never offered to a person who has a PIN, never to a parent, and nothing that needs a parent accepts it. A visitor at an unlocked wall who taps Finn's face sees what a parent has shown to Finn, values included, and can tick Finn's things as Finn. They cannot see what is the parents', open Admin or arrange a board. "Shown to one kid" is tidiness, not secrecy, until that kid has a PIN. The day a parent sets one, the same rule becomes a real one with no other change.
+**What a face session proves, and what it is trusted with.** A tap proves nothing about who tapped, and is not meant to: the wall is the family's shared screen. A face session is therefore trusted with exactly what the bare wall was already trusted with, narrowed to one person: reading what is for everyone and what names that kid, and logging that kid's own things. It is never offered to a person who has a PIN, never to a parent, and nothing that needs a parent accepts it. A visitor at an unlocked wall who taps Fi's face sees what a parent has shown to Fi, values included, and can tick Fi's things as Fi. They cannot see what is the parents', open Admin or arrange a board. "Shown to one kid" is tidiness, not secrecy, until that kid has a PIN. The day a parent sets one, the same rule becomes a real one with no other change.
 
 ### 2.4 A parent acting for a kid
 
 A parent who is here taps a kid's face and acts for that kid, with no further PIN, until Done, the idle time, or a tap on the parent's own face.
 
 - The server session stays the parent's. One device holds one session; starting the kid's would end the parent's and ask for the PIN again on the way back. Acting is the screen's own state (`useHere().actingFor`, **new**, P3), sent as the person on each write.
-- The dock says so plainly: the kid's face is ringed, the parent's face keeps a small mark, and the dock reads "Alex for Finn".
+- The dock says so plainly: the kid's face is ringed, the parent's face keeps a small mark, and the dock reads "Alex for Fi".
 - What the screen is sent meanwhile is what a parent is sent, which is everything.
 - What is logged meanwhile is the kid's, entered by the parent (section 3).
 - "My page" opens the kid's page.
-- **A limit.** Inside the idle time, a kid who walks up after the parent has walked off and taps his own face is shown as "Alex for Finn", not as himself. What he ticks is still his, marked as entered by Alex, and what is the parents' alone is still on the screen. Done is how a parent leaves the wall.
+- **A limit.** Inside the idle time, a kid who walks up after the parent has walked off and taps his own face is shown as "Alex for Fi", not as himself. What he ticks is still his, marked as entered by Alex, and what is the parents' alone is still on the screen. Done is how a parent leaves the wall.
 
 ### 2.5 A parent is never the other parent
 
@@ -340,7 +340,7 @@ Where it appears and where it does not:
 
 `docs/visibility.md` says a reader "learns nothing about what they were not shown". This sends one bit, so that doc is amended in the change that adds `Kept`. The owner confirmed the hint.
 
-**Open.** The bit cannot tell "the parents' alone" from "shown to another kid". At the bare wall, a goal shown only to Finn also raises "More for parents · PIN", although Finn's face would reveal it. The words are still true, since a parent's PIN shows everything. Recommendation: accept it; a second bit would say something about whom a hidden thing names.
+**Open.** The bit cannot tell "the parents' alone" from "shown to another kid". At the bare wall, a goal shown only to Fi also raises "More for parents · PIN", although Fi's face would reveal it. The words are still true, since a parent's PIN shows everything. Recommendation: accept it; a second bit would say something about whom a hidden thing names.
 
 ## 7. Who can do what
 
@@ -412,11 +412,11 @@ Platform tests for P1 to P5, D3, D4 and S3 are listed with each part in [08-shar
 
 | Test | Holds |
 |---|---|
-| `TestAGoalIsSeenByWhoItIsFor` (**new**, the test `docs/visibility.md` prescribes) | A goal is shown to Finn alone; a container is the parents' alone with one goal inside shown to everyone; a goal that reads the budget is made on "Parents only", and widening it, at create or later, is refused (R12.6). Every read, both seams (to-dos, dates), the published events and the published numbers are read as the bare wall, as Finn by a face tap, as Wren, as a parent, and as a token at each scope. Finn and the parents get his goal and nobody else does. The goal inside the hidden container is listed at the top with no path. A hidden thing asked for by id is 404. No count and no name of what was left out is in any answer; the flag is true exactly where something was left out. A parent who sees the budget goal gets its amounts whole |
+| `TestAGoalIsSeenByWhoItIsFor` (**new**, the test `docs/visibility.md` prescribes) | A goal is shown to Fi alone; a container is the parents' alone with one goal inside shown to everyone; a goal that reads the budget is made on "Parents only", and widening it, at create or later, is refused (R12.6). Every read, both seams (to-dos, dates), the published events and the published numbers are read as the bare wall, as Fi by a face tap, as Wren, as a parent, and as a token at each scope. Fi and the parents get his goal and nobody else does. The goal inside the hidden container is listed at the top with no path. A hidden thing asked for by id is 404. No count and no name of what was left out is in any answer; the flag is true exactly where something was left out. A parent who sees the budget goal gets its amounts whole |
 | `TestWhoMayLogAGoal` (**new**) | Log, edit and remove as the bare wall (refused with "Tap your face first." whoever is named), as a kid by face tap, a kid by PIN, a parent as themselves, a parent naming a kid, a parent naming the other parent, a proxy parent with no linked person, and a token at each scope; against the kid's own track, a sibling's, a shared track the kid owns and one they do not, a household track, a goal the kid may not see (404) and a goal whose offer forbids hand entries. Only the allowed ones write. Each entry has the right person it is for and the signed-in person as who entered it; a household entry is for nobody. Giving a kid a PIN refuses their face session. The same calls on a kid-locked device answer 423 for everyone but a parent |
 | `TestMovingToAWiderPlaceWarns` (**new**) | A move that would show the bare wall more answers 409 without the flag and succeeds with it; a move that hides, or changes nothing, asks nothing |
 | `TestNoAmountInALogOrAnEvent` (**new**) | Sentinel values in targets, entries and notes never appear in the server log, `GET /logs`, a published event or a notice, across every write, a refused write and each job |
-| Web, `renderModule` | Each log control runs at once for whoever is here, asks "Who is it?" when nobody is, and names the owner when it is someone else's; a parent acting for Finn sends Finn; every widget has a hidden-numbers form; the hint is absent for a parent and when the flag is false |
+| Web, `renderModule` | Each log control runs at once for whoever is here, asks "Who is it?" when nobody is, and names the owner when it is someone else's; a parent acting for Fi sends Fi; every widget has a hidden-numbers form; the hint is absent for a parent and when the flag is false |
 
 `TestEveryOperationHasACapability` and `TestEveryOperationEnforcesItsCapability` (`internal/httpapi/auth_test.go`) pass unchanged.
 

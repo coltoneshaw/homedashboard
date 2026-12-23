@@ -68,7 +68,7 @@ what a person at the wall must check, and what you did not verify.
 ## 4. Standing rules
 
 - **Git.** Commit on `goals/` branches, push them, and open PRs. **Never merge into `main`**; the owner does that. This covers the Goals build only; other work needs its own go-ahead.
-- **Privacy.** The dev database holds a real family budget. Never copy an amount, account, payee or category name into a file, test or page; counts and signs only. Examples and tests use only the made-up family: Alex and Jo (parents), Finn and Wren (kids). Never print or copy `.env`. The two "Individual Interview" workbooks in the 2027 plan are private.
+- **Privacy.** The dev database holds a real family budget. Never copy an amount, account, payee or category name into a file, test or page; counts and signs only. Examples and tests use only the made-up family: Alex and Jo (parents), Fi and Wren (kids). Never print or copy `.env`. The two "Individual Interview" workbooks in the 2027 plan are private.
 - **Leave alone.** The `integrations`, `cleanup`, `updates` and `widgets` worktrees.
 - **Owner's style.** Make design calls and keep going rather than stopping with option menus. Record each call in `10-decisions.md` so the owner can overrule it. Stop only where the owner is genuinely needed.
 

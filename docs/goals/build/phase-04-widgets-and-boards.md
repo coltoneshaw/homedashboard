@@ -536,7 +536,7 @@ Who may arrange each board, and who sees its square, is `layout.canArrange`, the
 | `goalsBoard.test.ts`: "a goal's outline holds only widgets that draw for its shape" | Over `everyShape()`. |
 | `goalsBoard.test.ts`: "no outline branches on a type key" | Two goals of the same shape and different `typeKey` give the same outline. |
 | `boards.test.tsx`: "with nothing stored the main board shows its outline on six by three and does not scroll" | `renderModule` at `/goals`, `beside: [basicsModule]`: each outline tile is present by its label. |
-| `boards.test.tsx`: "whoever may arrange sees Add a widget and what is suggested first; a kid and the bare wall see no square and no Arrange" | Three readers, each with the `canArrange` the server would answer (true for Alex, false for Finn and the wall); the gallery's first group is "Suggested for this page". |
+| `boards.test.tsx`: "whoever may arrange sees Add a widget and what is suggested first; a kid and the bare wall see no square and no Arrange" | Three readers, each with the `canArrange` the server would answer (true for Alex, false for Fi and the wall); the gallery's first group is "Suggested for this page". |
 | `boards.test.tsx`: "a reader the server lists no Goals page for has no Goals in the dock, and its addresses are not pages" | `GET /modules` answers goals on with `pages: []`: no dock entry, `/goals` draws "Page not found"; with `pages` listing only `/goals/:personId?`, the container page's address is not a page. Nothing in the module made that decision. |
 | `boards.test.tsx`: "arranging each of the four boards survives a reload" | For each board: arrange, move one tile, assert the `PUT /boards/{key}` body, remount with that body as the stored answer, assert the order. |
 | `boards.test.tsx`: "a board nobody arranged writes nothing" | No `PUT` and no `DELETE` on `/boards/{key}` after mounting each board. |
@@ -636,15 +636,15 @@ make dev
 
 Never `make db-down` or `make db-reset`, and never point `DEV_DB` at the main checkout's database ([README.md](README.md), section 6.2).
 
-**The walk.** `exit.test.tsx`, one `renderModule` test over the seeded scene of `testing/scenes.ts`, at one clock, as three readers in turn through `asReader`: the bare wall; Finn, here by his face; Alex, by PIN. (Alex, Jo, Finn and Wren are this doc set's names for the seed family's two parents and two kids.) Each row below is asserted as far as a rendered screen can show it. What a row asks that only eyes or a finger at the wall can judge ("read from across the room", "no scrollbar", "scrolls without moving the board") is not asserted and not waited for: P4.9 writes it as a row of [wall-checks.md](wall-checks.md), with what to do and what to look for, and the owner tries it whenever they choose. No browser test is added (`CLAUDE.md`, "Browser tests"), and no agent stands in for the wall with a browser.
+**The walk.** `exit.test.tsx`, one `renderModule` test over the seeded scene of `testing/scenes.ts`, at one clock, as three readers in turn through `asReader`: the bare wall; Fi, here by his face; Alex, by PIN. (Alex, Jo, Fi and Wren are this doc set's names for the seed family's two parents and two kids.) Each row below is asserted as far as a rendered screen can show it. What a row asks that only eyes or a finger at the wall can judge ("read from across the room", "no scrollbar", "scrolls without moving the board") is not asserted and not waited for: P4.9 writes it as a row of [wall-checks.md](wall-checks.md), with what to do and what to look for, and the owner tries it whenever they choose. No browser test is added (`CLAUDE.md`, "Browser tests"), and no agent stands in for the wall with a browser.
 
 | Look at | As | Expect |
 |---|---|---|
 | `/goals` | Wall | The outline of [05](../architecture/05-widgets-and-boards.md), section 7.3, on six by three, no scrollbar. Every tile's title and status read from across the room. No "Add a widget" square. |
 | `/goals` | Wall | "More for parents · PIN" on the summary tile, because the seed holds one goal for the parents alone. No count, no name, no blur. |
-| `/goals` | Finn | The same board; anything shown to Finn alone is now there; still no square. The hint still shows. |
+| `/goals` | Fi | The same board; anything shown to Fi alone is now there; still no square. The hint still shows. |
 | `/goals` | Alex | The parents' goal is listed. No hint anywhere. The board's answer says Alex may arrange it, so the square is in the first free cell and opens the gallery with "Suggested for this page" first. |
-| `/goals/<Finn's id>` from "Pages" | Wall, then Finn | Finn's list tile and his first goals. The list cannot be taken off (as Alex, arranging). |
+| `/goals/<Fi's id>` from "Pages" | Wall, then Fi | Fi's list tile and his first goals. The list cannot be taken off (as Alex, arranging). |
 | `/goals/in/<id>` for "2027", then a container inside it | Each | The trail and the way back walk up the tree. The list holds every goal at any depth and scrolls inside its tile without moving the board. |
 | A goal of each shape, opened from a tile | Each | The sheet is a board; the goal's own tile is kept; the one-goal tiles suit the shape; the history line and the record read sensibly for eight seeded weeks with one missed. |
 | The open-ended habit | Any | A flame and a streak; no on-track word. |

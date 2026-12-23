@@ -101,5 +101,5 @@ The interactive mockup and the review page are kept outside the repo; ask the ow
 - **Stable ids.** Platform part ids (B1, D3, P2, S1, R1) and step ids (P3.1) are referred to from many documents. Do not renumber them; retire an id and add a new one.
 - **When building finds a document wrong**, the step fixes the document in the same change and adds a line under "Build corrections" in 10-decisions ([build/README.md](build/README.md) has the full rule).
 - **When something is built**, update its status in the phase document and in this page's status line, and move anything the repo's own schemes should now carry (`docs/widgets.md`, `docs/api.md` and the others) into those docs in the same change.
-- **Privacy.** Examples use the made-up family only: Alex and Jo (parents), Finn and Wren (kids). No real name, amount, account, payee or category from the family's budget appears in any document; counts and signs only. Nothing is quoted from private planning material.
+- **Privacy.** Examples use the made-up family only: Alex and Jo (parents), Fi and Wren (kids). No real name, amount, account, payee or category from the family's budget appears in any document; counts and signs only. Nothing is quoted from private planning material.
 - **Form.** Plain markdown, complete sentences, tables where they carry facts, ASCII diagrams, no Mermaid.
