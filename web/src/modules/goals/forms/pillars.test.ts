@@ -2,7 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { goalContainer, goalContainerReference } from '@/test/wireFixtures';
 import { INDENT, pillarNames, pillarOptions } from './pillars';
 
-const year = goalContainer({ id: 1, parentId: undefined, depth: 1, name: 'Our year', path: [] });
+const year = goalContainer({ id: 1, depth: 1, name: 'Our year', path: [] });
+delete year.parentId;
 const outside = goalContainer({
   id: 2,
   parentId: 1,
