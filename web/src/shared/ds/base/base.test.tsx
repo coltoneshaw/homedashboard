@@ -1,5 +1,5 @@
 import { rem } from '@mantine/core';
-import { act, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { IconLock } from '@tabler/icons-react';
 import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
@@ -663,6 +663,30 @@ describe('the bases', () => {
     expect(mark).toBeEmptyDOMElement();
     // As wide as the three characters it stands for.
     expect(mark.style.getPropertyValue('--figure-width')).toBe('3ch');
+  });
+});
+
+describe('Form submit', () => {
+  const fields: FormField<{ name: string }>[] = [{ kind: 'text', key: 'name', label: 'Name' }];
+
+  it.each([
+    { name: 'a request that is still out', answer: () => new Promise<void>(() => undefined) },
+    { name: 'a handler that sends nothing back', answer: () => undefined },
+  ])('sends once for two fast presses of Save with $name', async ({ answer }) => {
+    const onSubmit = vi.fn(answer);
+    renderUi(<Form fields={fields} value={{ name: 'x' }} onChange={vi.fn()} onSubmit={onSubmit} />);
+    const save = screen.getByRole('button', { name: 'Save' });
+    fireEvent.click(save);
+    fireEvent.click(save);
+    expect(onSubmit).toHaveBeenCalledTimes(1);
+  });
+
+  it('lets Save send again once the first request has settled', async () => {
+    const onSubmit = vi.fn(() => Promise.resolve());
+    renderUi(<Form fields={fields} value={{ name: 'x' }} onChange={vi.fn()} onSubmit={onSubmit} />);
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+    expect(onSubmit).toHaveBeenCalledTimes(2);
   });
 });
 

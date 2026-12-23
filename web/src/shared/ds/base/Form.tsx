@@ -13,7 +13,7 @@ import {
 } from '@mantine/core';
 import { DateInput, TimePicker } from '@mantine/dates';
 import { IconCheck } from '@tabler/icons-react';
-import { useId, useState } from 'react';
+import { useId, useRef, useState } from 'react';
 import type { ReactNode, SyntheticEvent } from 'react';
 import { PersonAvatar } from '../people/PersonAvatar';
 import { Icon } from './Icon';
@@ -530,9 +530,11 @@ interface FormProperties<Values> {
   /**
   Called with the draft once every field is right. A wrong field shows its
   problem instead, and only after the first try, so nobody is told off for
-  a form they have not finished.
+  a form they have not finished. A second submit while the first is being
+  sent is ignored: return the request's promise to hold it until it settles,
+  or set `isBusy`.
   */
-  onSubmit: (value: Values) => void;
+  onSubmit: (value: Values) => unknown;
   /**
   The words on the button that submits. "Save" when left out.
   */
@@ -587,13 +589,22 @@ export function Form<Values>({
   const isInDialog = useIsInDialog();
   const asked = fields.filter((field) => field.isShown?.(value) ?? true);
   const problems = asked.map((field) => problemWith(field, value[field.key], value));
+  // Set at once, not on the next draw, so two submits in the same breath send once.
+  const isSending = useRef(false);
   const submit = (event: SyntheticEvent) => {
     event.preventDefault();
+    if (isSending.current || isBusy) return;
     if (problems.some((problem) => problem !== undefined)) {
       setHasTried(true);
       return;
     }
-    onSubmit(value);
+    isSending.current = true;
+    const sent: unknown = onSubmit(value);
+    const release = () => {
+      isSending.current = false;
+    };
+    if (sent instanceof Promise) sent.then(release, release);
+    else setTimeout(release, 0);
   };
   const foot = (
     <Group justify="flex-end" pt="md" {...(isInDialog && { style: { flex: 'none' } })}>

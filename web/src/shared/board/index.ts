@@ -36,6 +36,7 @@ export { resetNumbersHidden } from './useNumbersHidden';
 export { useFollowed } from './useFollowed';
 export type { FamilyPerson } from './useFamily';
 export { useClearNotice, useNoticeList, useRaiseNotice } from './useNotices';
+export { SheetHost } from './SheetHost';
 export { useOpenSheet } from './useOpenSheet';
 export { useNow } from './useNow';
 export { ParentOnly } from './ParentOnly';
