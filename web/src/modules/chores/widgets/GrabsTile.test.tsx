@@ -65,6 +65,17 @@ function takes(bodies: unknown[]): Api {
 }
 
 describe('Up for grabs', () => {
+  it.each<{ who: Who; personId?: number }>([
+    { who: 'parent' },
+    { who: 'wall' },
+    { who: 'kid', personId: 3 },
+  ])('says its name with no "Anyone" beside it, for a $who', async ({ who, personId }) => {
+    show({ who, ...(personId !== undefined && { personId }) });
+    expect(await screen.findByRole('checkbox', { name: /Return the library books/ })).toBeVisible();
+    expect(screen.getByText('Up for grabs')).toBeVisible();
+    expect(screen.queryByText('Anyone')).toBeNull();
+  });
+
   it("shows a grab with its stars and the server's due day", async () => {
     show();
     expect(await screen.findByRole('checkbox', { name: /Return the library books/ })).toBeVisible();
