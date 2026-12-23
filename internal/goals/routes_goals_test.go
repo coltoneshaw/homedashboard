@@ -389,8 +389,10 @@ func TestDeleteGoal(t *testing.T) {
 		sentence string
 		stays    bool
 	}{
-		{"a parent deletes an empty goal", func(t *testing.T) goals.MadeGoal { return goals.AHabit(t, w.db, goals.PlacedIn(box)) },
-			func(t *testing.T) *apitest.Client { return w.parent(t) }, http.StatusNoContent, "", false},
+		{
+			"a parent deletes an empty goal", func(t *testing.T) goals.MadeGoal { return goals.AHabit(t, w.db, goals.PlacedIn(box)) },
+			func(t *testing.T) *apitest.Client { return w.parent(t) }, http.StatusNoContent, "", false,
+		},
 		{"a goal with an entry is refused and stays", func(t *testing.T) goals.MadeGoal {
 			g := goals.AHabit(t, w.db, goals.PlacedIn(box))
 			entryOn(t, g)
@@ -401,12 +403,18 @@ func TestDeleteGoal(t *testing.T) {
 			entryOn(t, g, goals.VoidedAt)
 			return g
 		}, func(t *testing.T) *apitest.Client { return w.parent(t) }, http.StatusConflict, "This goal has entries. Close it instead.", true},
-		{"a kid is refused", func(t *testing.T) goals.MadeGoal { return goals.AHabit(t, w.db, goals.PlacedIn(box)) },
-			func(t *testing.T) *apitest.Client { return w.env.AsPerson(t, w.finn.ID) }, http.StatusForbidden, "", true},
-		{"the bare wall is refused", func(t *testing.T) goals.MadeGoal { return goals.AHabit(t, w.db, goals.PlacedIn(box)) },
-			func(t *testing.T) *apitest.Client { return w.wall(t) }, http.StatusForbidden, "", true},
-		{"a locked screen is refused", func(t *testing.T) goals.MadeGoal { return goals.AHabit(t, w.db, goals.PlacedIn(box)) },
-			lockedWall, http.StatusLocked, "", true},
+		{
+			"a kid is refused", func(t *testing.T) goals.MadeGoal { return goals.AHabit(t, w.db, goals.PlacedIn(box)) },
+			func(t *testing.T) *apitest.Client { return w.env.AsPerson(t, w.finn.ID) }, http.StatusForbidden, "", true,
+		},
+		{
+			"the bare wall is refused", func(t *testing.T) goals.MadeGoal { return goals.AHabit(t, w.db, goals.PlacedIn(box)) },
+			func(t *testing.T) *apitest.Client { return w.wall(t) }, http.StatusForbidden, "", true,
+		},
+		{
+			"a locked screen is refused", func(t *testing.T) goals.MadeGoal { return goals.AHabit(t, w.db, goals.PlacedIn(box)) },
+			lockedWall, http.StatusLocked, "", true,
+		},
 		{"a goal kept for the parents is not there for a kid", func(t *testing.T) goals.MadeGoal {
 			g := goals.AHabit(t, w.db, goals.PlacedIn(box))
 			w.forParents(t, goals.GoalThing(g.Goal.ID))
