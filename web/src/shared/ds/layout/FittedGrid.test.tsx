@@ -20,7 +20,7 @@ beforeEach(() => {
   const real = getComputedStyle.bind(globalThis);
   vi.spyOn(globalThis, 'getComputedStyle').mockImplementation((element) => {
     const style = real(element);
-    if (!(element instanceof HTMLElement) || element.dataset.fill === undefined) return style;
+    if (!(element instanceof HTMLElement) || element.dataset['fill'] === undefined) return style;
     return new Proxy(style, {
       get(target, key) {
         if (key === 'getPropertyValue') {
@@ -36,7 +36,7 @@ beforeEach(() => {
   vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockImplementation(function (
     this: HTMLElement,
   ) {
-    return this.dataset.board === undefined ? 0 : room.space;
+    return this.dataset['board'] === undefined ? 0 : room.space;
   });
   vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockImplementation(function (
     this: HTMLElement,
@@ -114,6 +114,6 @@ describe('a board that fits its window', () => {
 
   it('takes more, narrower columns when a wide tile would leave a hole beside a tall one', () => {
     const { container } = renderUi(<Board sizes={['1x2', '4x1', '1x1']} />);
-    expect(container.querySelector<HTMLElement>('[data-fitted]')?.dataset.cols).toBe('5');
+    expect(container.querySelector<HTMLElement>('[data-fitted]')?.dataset['cols']).toBe('5');
   });
 });
