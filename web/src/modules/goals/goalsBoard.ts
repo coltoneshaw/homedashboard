@@ -88,6 +88,23 @@ export function goalTilesMade(
 }
 
 /**
+Whether a tile is a goal's whose series is not among those given: the goal was closed or is gone.
+*/
+export function goalTileGone(goals: readonly WireGoal[]): (placement: Placement) => boolean {
+  const series = new Set(goals.map((goal) => goal.seriesId));
+  return (placement) => {
+    if (placement.widget !== GOAL_TILE) return false;
+    const id =
+      typeof placement.settings === 'object' &&
+      placement.settings !== null &&
+      'seriesId' in placement.settings
+        ? placement.settings.seriesId
+        : undefined;
+    return typeof id === 'number' && !series.has(id);
+  };
+}
+
+/**
 The main goals page's layout. Any screen can ask for it, to put a goal on that page or take it off.
 A board nobody has arranged shows `defaults`: every goal the reader may see. One that has been
 arranged also shows a tile for each goal made since it was last saved (`added`).
@@ -95,8 +112,9 @@ arranged also shows a tile for each goal made since it was last saved (`added`).
 export function useGoalsHome(
   defaults: readonly Placement[] = [],
   added: readonly { placement: Placement; madeAt: string }[] = [],
+  isGone?: (placement: Placement) => boolean,
 ) {
-  return useBoardLayout('goals', { defaults, added });
+  return useBoardLayout('goals', { defaults, added, ...(isGone && { isGone }) });
 }
 
 /**

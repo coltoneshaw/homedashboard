@@ -107,6 +107,11 @@ interface LayoutOptions {
   */
   added?: readonly { placement: Placement; madeAt: string }[];
   /**
+  Says a tile's thing is gone (a goal deleted or closed): such a tile is not drawn and the
+  next save leaves it out. Left out, every tile is drawn.
+  */
+  isGone?: (placement: Placement) => boolean;
+  /**
   Tiles the board always carries: nobody can take one off it. A kept tile
   missing from the arrangement in force is put first, in this order; one
   that is there keeps the place, shape and settings it was given. Ignored
@@ -261,6 +266,7 @@ export function useBoardLayout(
     defaults,
     follows,
     added = [],
+    isGone,
     keeps = [],
     startsFrom,
     rewrite,
@@ -292,7 +298,10 @@ export function useBoardLayout(
     started ?? { items: defaults, ...(startingGrid && { grid: startingGrid }) };
   // Nothing is saved for a kept tile put back: the next change saves it with the rest.
   const arranged = follows ? following(inForce.items, follows) : keeping(inForce.items, keeps);
-  const items = there ? withNewer(arranged, added, saved.data?.savedAt) : arranged;
+  // While a change of this screen's is held, it is the whole board as drawn: nothing is added to it.
+  const current = isGone ? arranged.filter((placement) => !isGone(placement)) : arranged;
+  const items =
+    there && here === undefined ? withNewer(current, added, saved.data?.savedAt) : current;
   const isKept = (id: string) => !follows && keeps.some((placement) => placement.id === id);
   const { grid, schedule } = inForce;
   const failed = save.error ?? saveAs.error ?? reset.error;
