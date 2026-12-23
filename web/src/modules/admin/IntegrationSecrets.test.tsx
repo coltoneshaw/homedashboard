@@ -65,7 +65,7 @@ describe('the keys of an integration', () => {
     },
     {
       case: 'on a server with no seal key',
-      secret: { canType: false, cannotTypeBecause: 'noSealKey' as const },
+      secret: { canType: false, cannotTypeBecause: 'no_seal_key' as const },
       says: 'Typing keys is off on this server',
       isOff: true,
       canClear: false,

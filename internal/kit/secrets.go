@@ -4,9 +4,11 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 	"time"
 	"unicode"
+	"unicode/utf8"
 
 	"github.com/coltoneshaw/homedashboard/internal/auth"
 	"github.com/coltoneshaw/homedashboard/internal/home"
@@ -30,7 +32,7 @@ const (
 	CannotTypeEnvironment = "environment"
 	// CannotTypeNoSealKey means the server has no INTEGRATIONS_SEAL_KEY, so
 	// nothing typed can be kept.
-	CannotTypeNoSealKey = "noSealKey"
+	CannotTypeNoSealKey = "no_seal_key"
 )
 
 // SecretState is where one secret an integration needs stands. It never
@@ -136,6 +138,82 @@ func SecretOf(i *home.Integration, name string) (home.Secret, error) {
 // format one such as a zero-width space or a right-to-left override.
 func hiddenRune(r rune) bool { return unicode.IsControl(r) || unicode.Is(unicode.Cf, r) }
 
+// SecretMaxLength is the most characters a typed secret may have.
+const SecretMaxLength = 4096
+
+// ErrSecretSize means the value is empty or longer than SecretMaxLength.
+var ErrSecretSize = errors.New("kit: the secret is empty or too long")
+
+// sealTyped checks and seals one typed secret for an integration. It is the
+// one place that decides whether a value may be kept, for a key typed on its
+// own and for keys sent with the settings. The value is never in an error.
+func sealTyped(d home.Deps, i *home.Integration, name string, value outside.Secret) (string, error) {
+	if _, err := SecretOf(i, name); err != nil {
+		return "", err
+	}
+	if _, ok := d.Secrets.Get(i.Key, name); ok {
+		return "", fmt.Errorf("kit: set secret %s of %s: %w", name, i.Key, ErrSecretInEnvironment)
+	}
+	if n := utf8.RuneCountInString(value.Reveal()); n < 1 || n > SecretMaxLength {
+		return "", fmt.Errorf("kit: set secret %s of %s: %w", name, i.Key, ErrSecretSize)
+	}
+	if strings.ContainsFunc(value.Reveal(), hiddenRune) {
+		// Never the value in the error: only that there is such a character.
+		return "", fmt.Errorf("kit: set secret %s of %s: %w", name, i.Key, ErrSecretInvalid)
+	}
+	if !d.Outside.CanSeal() {
+		return "", fmt.Errorf("kit: set secret %s of %s: %w", name, i.Key, ErrNoSealKey)
+	}
+	sealed, err := d.Outside.Seal(typedWhose(i.Key, name), value)
+	if err != nil {
+		return "", fmt.Errorf("kit: set secret %s of %s: %w", name, i.Key, err)
+	}
+	return sealed, nil
+}
+
+// SealSecrets checks and seals the secrets sent with an integration's
+// settings, by name in order, so nothing is kept unless every one may be:
+// the first that may not be kept is the error, as SetSecret would give it.
+// Nothing is written.
+func SealSecrets(d home.Deps, i *home.Integration, values map[string]outside.Secret) ([]store.SealedSecret, error) {
+	names := make([]string, 0, len(values))
+	for name := range values {
+		names = append(names, name)
+	}
+	slices.Sort(names)
+	out := make([]store.SealedSecret, 0, len(names))
+	for _, name := range names {
+		sealed, err := sealTyped(d, i, name, values[name])
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, store.SealedSecret{Name: name, Sealed: sealed})
+	}
+	return out, nil
+}
+
+// SecretsSet records that secrets were typed together with an integration's
+// settings, by whom and how they signed in, and does what any typed secret
+// does: the notice of its failing is cleared and the access tokens held for
+// it are dropped. Never a value, nor how long it is.
+func SecretsSet(ctx context.Context, d home.Deps, i *home.Integration, names []string) error {
+	if len(names) == 0 {
+		return nil
+	}
+	if err := Clear(ctx, d, integrationNotice, i.Key); err != nil {
+		return err
+	}
+	dropHeld(ctx, d, i)
+	facts := []Fact{{Label: "integration", Value: i.Name}, {Label: "signed in", Value: signedInAs(ctx)}}
+	for _, name := range names {
+		facts = append(facts, Fact{Label: "key", Value: name})
+	}
+	return Record(ctx, d, Entry{
+		Module: platformModule, Kind: "integration_secret", Subject: i.Key, Source: SourceAPI,
+		Title: "Set keys", Started: d.Clock.Now(), Facts: facts,
+	})
+}
+
 // SetSecret seals and keeps a secret a parent typed for an integration, in
 // place of one typed before. ErrSecretInEnvironment when the environment
 // holds it, ErrNoSealKey when nothing can be sealed, store.ErrNotFound for a
@@ -143,22 +221,9 @@ func hiddenRune(r rune) bool { return unicode.IsControl(r) || unicode.Is(unicode
 // forgotten, as after a change of its settings, and any access token held
 // for it is dropped. The value goes nowhere but the database, sealed.
 func SetSecret(ctx context.Context, d home.Deps, i *home.Integration, name string, value outside.Secret) error {
-	if _, err := SecretOf(i, name); err != nil {
-		return err
-	}
-	if _, ok := d.Secrets.Get(i.Key, name); ok {
-		return fmt.Errorf("kit: set secret %s of %s: %w", name, i.Key, ErrSecretInEnvironment)
-	}
-	if strings.ContainsFunc(value.Reveal(), hiddenRune) {
-		// Never the value in the error: only that there is such a character.
-		return fmt.Errorf("kit: set secret %s of %s: %w", name, i.Key, ErrSecretInvalid)
-	}
-	if !d.Outside.CanSeal() {
-		return fmt.Errorf("kit: set secret %s of %s: %w", name, i.Key, ErrNoSealKey)
-	}
-	sealed, err := d.Outside.Seal(typedWhose(i.Key, name), value)
+	sealed, err := sealTyped(d, i, name, value)
 	if err != nil {
-		return fmt.Errorf("kit: set secret %s of %s: %w", name, i.Key, err)
+		return err
 	}
 	var by *int64
 	if who, ok := Actor(ctx); ok {

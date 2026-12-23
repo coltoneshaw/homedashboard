@@ -4020,6 +4020,17 @@ export interface Integration {
    */
   oauth?: IntegrationOAuth;
   /**
+   * CanTypeSecrets is whether a parent may type its keys here at all: it
+   * declares some and the server can seal them. Each key's own canType says
+   * whether that one may be typed now (the environment may hold it).
+   */
+  canTypeSecrets: boolean;
+  /**
+   * CannotTypeSecretsBecause says why not when it declares keys and the
+   * server has no seal key.
+   */
+  cannotTypeSecretsBecause?: 'no_seal_key';
+  /**
    * SecretsCleared names the keys typed in Admin that a change of its
    * address just forgot, so a parent can be asked to type them again. Only
    * the answer to that change carries it.
@@ -4058,11 +4069,11 @@ export interface IntegrationOAuth {
   canConnect: boolean;
   /**
    * CannotConnectBecause is the first thing in the way when it cannot:
-   * noSealKey (the server has no INTEGRATIONS_SEAL_KEY), noPublicUrl,
-   * publicUrlNotHttps (the system takes only https), or missingClient
+   * no_seal_key (the server has no INTEGRATIONS_SEAL_KEY), no_public_url,
+   * public_url_not_https (the system takes only https), or missing_client
    * (the client id or secret is neither in the environment nor typed).
    */
-  cannotConnectBecause?: 'noSealKey' | 'noPublicUrl' | 'publicUrlNotHttps' | 'missingClient';
+  cannotConnectBecause?: 'no_seal_key' | 'no_public_url' | 'public_url_not_https' | 'missing_client';
 }
 /**
  * IntegrationTest is the answer to one test of the connection.
@@ -4130,7 +4141,7 @@ export interface IntegrationSecret {
    * CannotTypeBecause says why not, only when CanType is false: the
    * environment holds it, or the server has no seal key.
    */
-  cannotTypeBecause?: 'environment' | 'noSealKey';
+  cannotTypeBecause?: 'environment' | 'no_seal_key';
   /**
    * Failure is set when a typed one no longer opens (the seal key
    * changed): it has to be typed again.
@@ -4254,6 +4265,13 @@ export interface IntegrationField {
  */
 export interface IntegrationInput {
   settings: { [key: string]: string};
+  /**
+   * Secrets are keys typed with the settings, by the secret's name
+   * (API_KEY), kept sealed and never sent back. A name left out is
+   * untouched. Each value is 1 to 4096 characters without control or
+   * hidden ones; the handler checks it and never echoes it.
+   */
+  secrets?: { [key: string]: string};
 }
 /**
  * ConnectionState is one outside system's key, name and state, and nothing else: no

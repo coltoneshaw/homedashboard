@@ -55,7 +55,7 @@ function SecretRow({
   const [isClearing, setIsClearing] = useState(false);
   const isOff = !secret.canType;
   const reason =
-    secret.cannotTypeBecause === 'noSealKey' ? 'Typing keys is off on this server' : undefined;
+    secret.cannotTypeBecause === 'no_seal_key' ? 'Typing keys is off on this server' : undefined;
   const fields: readonly FormField<KeyDraft>[] = [
     {
       kind: 'secret',
