@@ -4,14 +4,18 @@ import { StayContext, useIdle } from '../useIdle';
 import { useSession } from '../useSession';
 import { useIsPhone } from '../useIsPhone';
 import { IdleScreen } from './IdleScreen';
+import { motion } from './motion';
 import { useIdleAlbum } from './useIdleAlbum';
+import { useWakeLock } from './useWakeLock';
 
 /**
 The wall when nobody is using it. Mounted once by `Screen`. After the
 screen's idle seconds (the same wait that forgets who is here) it draws the
 photo collage over everything. The first touch or key only wakes it: the
 screen underneath is the one the wall was on, and the touch is not also
-given to whatever was under it. A phone never shows it.
+given to whatever was under it: the collage lifts away over a fifth of a
+second while the wall under it already takes touches. A phone never shows
+it.
 */
 export function IdleHost() {
   const session = useSession().data;
@@ -30,6 +34,23 @@ export function IdleHost() {
 
   const isShown = isIdle && waits > 0;
   const album = useIdleAlbum(isShown);
+  // The collage that is lifting away after a wake, drawn for its last moment.
+  const [isLeaving, setIsLeaving] = useState(false);
+  const [wasShown, setWasShown] = useState(isShown);
+  if (wasShown !== isShown) {
+    setWasShown(isShown);
+    setIsLeaving(!isShown);
+  }
+  useEffect(() => {
+    if (!isLeaving) return;
+    const timer = setTimeout(() => {
+      setIsLeaving(false);
+    }, motion.wakeMs);
+    return () => {
+      clearTimeout(timer);
+    };
+  }, [isLeaving]);
+  useWakeLock(isShown);
   useEffect(() => {
     if (!isShown) return;
     const wake = (event: KeyboardEvent) => {
@@ -50,10 +71,11 @@ export function IdleHost() {
     };
   }, [isShown]);
 
-  if (!isShown) return null;
+  if (!isShown && !isLeaving) return null;
   return (
     <IdleScreen
       album={album}
+      isLeaving={!isShown}
       canConnect={session?.canAdmin === true}
       onWake={() => {
         setIsIdle(false);

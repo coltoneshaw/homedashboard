@@ -1,33 +1,41 @@
 import { useEffect, useState } from 'react';
-import { advance, deal, skip } from './collage';
+import { deal, randomFor, skip } from './collage';
 import type { Pace, Photo } from './collage';
+import { start, step } from './motion';
 
 /**
-The eight slots of the idle wall and what is in them. One slot changes every
-`slotSeconds`, the big one every `bigSlotMinutes`, and a photo is not shown
-again until the others of its shape have been. A new album (a different set
-of photos) is dealt again from the start. `fail` is for a picture that did
-not load: the slot moves on to the next photo.
+The eight slots of the idle wall, what is in them and how each last changed.
+One slot changes every `slotSeconds`, the big one every `bigSlotMinutes`, a
+photo is not shown again until the others of its shape have been, and every
+so often a wave turns a few over at once. A new album (a different set of
+photos) is dealt again from the start. `fail` is for a picture that did not
+load: the slot moves on to the next photo. Nothing changes while `isRunning`
+is off (the wall is waking).
 */
-export function useCollage(photos: readonly Photo[], pace: Pace) {
+export function useCollage(
+  photos: readonly Photo[],
+  pace: Pace,
+  { isCalm, isRunning }: { isCalm: boolean; isRunning: boolean },
+) {
   const key = photos.map((photo) => photo.id).join(',');
-  const [collage, setCollage] = useState(() => deal(photos, pace.shuffle ? Math.random : () => 0));
+  const dealt = () => start(deal(photos, randomFor(pace)));
+  const [show, setShow] = useState(dealt);
   const [dealtFor, setDealtFor] = useState(key);
   if (dealtFor !== key) {
     setDealtFor(key);
-    setCollage(deal(photos, pace.shuffle ? Math.random : () => 0));
+    setShow(dealt());
   }
   useEffect(() => {
-    if (photos.length === 0) return;
+    if (!isRunning || photos.length === 0) return;
     const timer = setInterval(() => {
-      setCollage((held) => advance(held, photos, pace));
+      setShow((held) => step(held, photos, pace, { isCalm, random: Math.random }));
     }, pace.slotSeconds * 1000);
     return () => {
       clearInterval(timer);
     };
-  }, [photos, pace]);
+  }, [photos, pace, isCalm, isRunning]);
   const fail = (id: string) => {
-    setCollage((held) => skip(held, photos, id));
+    setShow((held) => ({ ...held, collage: skip(held.collage, photos, id) }));
   };
-  return { collage, fail };
+  return { collage: show.collage, moves: show.moves, fail };
 }

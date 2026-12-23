@@ -78,9 +78,44 @@ function bigSource() {
 
 const idle = () => screen.queryByRole('region', { name: 'Idle wall' });
 
+async function wait(ms: number) {
+  await act(async () => {
+    await vi.advanceTimersByTimeAsync(ms);
+  });
+}
+
+/**
+Media queries that answer yes: the rest answer no.
+*/
+function prefer(...yes: string[]) {
+  vi.stubGlobal('matchMedia', (query: string) => ({
+    matches: yes.includes(query),
+    media: query,
+    addEventListener: vi.fn(),
+    removeEventListener: vi.fn(),
+    addListener: vi.fn(),
+    removeListener: vi.fn(),
+  }));
+}
+
+function slotOf(id: string) {
+  const slot = document.querySelector<HTMLElement>(`[data-slot="${CSS.escape(id)}"]`);
+  if (!slot) throw new Error(`no slot ${id}`);
+  return slot;
+}
+
+/**
+The slot that changed between two lists of sources.
+*/
+function changedSlot(before: (string | null | undefined)[]) {
+  const after = sources();
+  const index = after.findIndex((source, at) => source !== before[at]);
+  return [...document.querySelectorAll<HTMLElement>('[data-slot]')][index];
+}
+
 beforeEach(() => {
   vi.useFakeTimers({ shouldAdvanceTime: true });
-  album.current = { kind: 'photos', photos: photos(), pace: everyPace };
+  album.current = { kind: 'photos', photos: photos(), pace: everyPace, dimPercent: 100 };
 });
 afterEach(() => {
   vi.useRealTimers();
@@ -283,6 +318,10 @@ describe('a picture that fails to load', () => {
     const before = first?.getAttribute('src');
     expect(first).not.toBeNull();
     if (first) fireEvent.error(first);
+    // The next photo is decoded before it is drawn.
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(0);
+    });
     const after = [...(big?.querySelectorAll('img') ?? [])].at(-1)?.getAttribute('src');
     expect(after).not.toBe(before);
     expect(after).toContain('/idle/photos/wide');
@@ -298,6 +337,9 @@ describe('when every picture fails', () => {
       const images = [...document.querySelectorAll('img')];
       if (images.length === 0) break;
       for (const image of images) fireEvent.error(image);
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(0);
+      });
     }
     expect(document.querySelectorAll('img')).toHaveLength(0);
     expect(document.querySelectorAll('[data-slot]')).toHaveLength(8);
@@ -340,5 +382,197 @@ describe('with no photos to show', () => {
     renderUi(<Wall />);
     await goIdle();
     expect(screen.getByText(/Add photos to the “Dashboard” album/)).toBeInTheDocument();
+  });
+});
+
+describe('a change of photo', () => {
+  it('waits for the next picture to be decoded before it plays', async () => {
+    const pending: (() => void)[] = [];
+    const decode = vi.fn(
+      () =>
+        new Promise<void>((resolve) => {
+          pending.push(resolve);
+        }),
+    );
+    Object.defineProperty(HTMLImageElement.prototype, 'decode', {
+      configurable: true,
+      value: decode,
+    });
+    try {
+      serve();
+      renderUi(<Wall />);
+      await goIdle();
+      const before = sources();
+      await wait(10 * SECOND);
+      expect(decode).toHaveBeenCalledTimes(1);
+      expect(sources()).toEqual(before);
+      expect(document.querySelector('[data-move]')).toBeNull();
+      await act(async () => {
+        for (const resolve of pending) resolve();
+        await Promise.resolve();
+      });
+      const slot = changedSlot(before);
+      expect(slot?.dataset['move']).toMatch(/^(flip|slide)$/);
+      expect(slot?.querySelectorAll('[data-layer]')).toHaveLength(2);
+      // When the change is done only the new photo is left.
+      await wait(1500);
+      expect(slot?.querySelectorAll('[data-layer]')).toHaveLength(1);
+    } finally {
+      Reflect.deleteProperty(HTMLImageElement.prototype, 'decode');
+    }
+  });
+
+  it('moves on when the next picture cannot be decoded', async () => {
+    Object.defineProperty(HTMLImageElement.prototype, 'decode', {
+      configurable: true,
+      value: () => Promise.reject(new Error('broken')),
+    });
+    try {
+      serve();
+      renderUi(<Wall />);
+      await goIdle();
+      const before = sources();
+      await wait(10 * SECOND);
+      // The broken one is passed over; the slot keeps its photo and plays on.
+      expect(sources()).toEqual(before);
+      await wait(10 * SECOND);
+      expect(sources()).toEqual(before);
+    } finally {
+      Reflect.deleteProperty(HTMLImageElement.prototype, 'decode');
+    }
+  });
+
+  it.each([
+    ['plays a flip, a slide or a zoom, and drifts', [], /^(flip|slide|zoom)$/, true],
+    [
+      'only fades, and holds still, on a screen that asks for less motion',
+      ['(prefers-reduced-motion: reduce)'],
+      /^fade$/,
+      false,
+    ],
+  ])('%s', async (_name, yes, kind, drifts) => {
+    prefer(...yes);
+    serve();
+    renderUi(<Wall />);
+    await goIdle();
+    for (let turn = 0; turn < 3; turn += 1) {
+      const before = sources();
+      await wait(10 * SECOND);
+      expect(changedSlot(before)?.dataset['move']).toMatch(kind);
+    }
+    const image = slotOf('big').querySelector('img');
+    expect(image?.style.getPropertyValue('--drift-ms') !== '').toBe(drifts);
+  });
+
+  it('turns a wave of cards every two minutes, one after another', async () => {
+    serve();
+    renderUi(<Wall />);
+    await goIdle();
+    await wait(110 * SECOND);
+    const before = sources();
+    await wait(10 * SECOND);
+    const after = sources();
+    const cards = [...document.querySelectorAll<HTMLElement>('[data-slot]')].filter(
+      (_, index) => after[index] !== before[index],
+    );
+    expect(cards.length).toBeGreaterThanOrEqual(3);
+    const delays = cards
+      .map(
+        (card) =>
+          card
+            .querySelector<HTMLElement>('[data-layer="in"]')
+            ?.style.getPropertyValue('--move-delay') ?? '',
+      )
+      .map((delay) => Number(delay.replace('ms', '')))
+      .toSorted((a, b) => a - b);
+    expect(delays.slice(0, 3)).toEqual([0, 150, 300]);
+    for (const card of cards) expect(card.dataset['move']).toBe('flip');
+  });
+});
+
+describe('dimming', () => {
+  it.each([
+    [100, null],
+    [40, '0.6'],
+    [10, '0.9'],
+  ])('at %i percent the layer over the photos is %s dark', async (dimPercent, dark) => {
+    album.current = { kind: 'photos', photos: photos(), pace: everyPace, dimPercent };
+    serve();
+    renderUi(<Wall />);
+    await goIdle();
+    const layer = idle()?.querySelector<HTMLElement>('[data-dim]');
+    expect(layer?.style.opacity ?? null).toBe(dark);
+  });
+
+  it('keeps a notice above the dark layer, at full brightness', async () => {
+    album.current = { kind: 'photos', photos: photos(), pace: everyPace, dimPercent: 20 };
+    serve({}, [
+      {
+        id: 5,
+        type: 'house.doorbell',
+        module: 'house',
+        subject: '',
+        kind: 'event',
+        level: 'attention',
+        title: 'Someone is at the door',
+        detail: '',
+        count: 1,
+        createdAt: '2026-12-14T16:05:00Z',
+      },
+    ]);
+    renderUi(<Wall />);
+    await goIdle();
+    const alert = screen.getByRole('region', { name: 'Alerts' });
+    const layer = idle()?.querySelector('[data-dim]');
+    expect(layer).not.toBeNull();
+    expect(layer?.contains(alert)).toBe(false);
+    expect(layer?.compareDocumentPosition(alert)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+  });
+});
+
+describe('the wake', () => {
+  it('lifts the collage away in a fifth of a second while the wall already works', async () => {
+    serve();
+    renderUi(<Wall />);
+    await goIdle();
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+    await user.click(screen.getByRole('button', { name: 'Open the wall' }));
+    expect(idle()).toBeNull();
+    expect(document.querySelector('section[aria-hidden="true"]')).not.toBeNull();
+    await user.click(screen.getByRole('button', { name: 'Under the idle screen' }));
+    expect(screen.getByText('Pressed 1')).toBeInTheDocument();
+    await wait(250);
+    expect(document.querySelector('[data-slot]')).toBeNull();
+  });
+
+  it('holds the screen awake while the collage shows, and lets go on a touch', async () => {
+    const release = vi.fn(() => Promise.resolve());
+    const request = vi.fn(() => Promise.resolve({ release }));
+    Object.defineProperty(navigator, 'wakeLock', { configurable: true, value: { request } });
+    try {
+      serve();
+      renderUi(<Wall />);
+      await goIdle();
+      expect(request).toHaveBeenCalledWith('screen');
+      fireEvent.keyDown(document.body, { key: 'a' });
+      await wait(0);
+      expect(release).toHaveBeenCalledTimes(1);
+    } finally {
+      Reflect.deleteProperty(navigator, 'wakeLock');
+    }
+  });
+
+  it('shows the collage still when the browser refuses a wake lock', async () => {
+    const request = vi.fn(() => Promise.reject(new Error('not allowed')));
+    Object.defineProperty(navigator, 'wakeLock', { configurable: true, value: { request } });
+    try {
+      serve();
+      renderUi(<Wall />);
+      await goIdle();
+      expect(request).toHaveBeenCalled();
+      expect(document.querySelectorAll('[data-slot]')).toHaveLength(8);
+    } finally {
+      Reflect.deleteProperty(navigator, 'wakeLock');
+    }
   });
 });

@@ -1,12 +1,13 @@
 import { screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
-import type { SettingsInput } from '@/lib/wire';
+import type { IdleSettings, SettingsInput } from '@/lib/wire';
 import { renderUi, stubApi } from '@/test/renderUi';
-import { settings } from '@/test/wireFixtures';
+import { idleSettings, settings } from '@/test/wireFixtures';
 import { ScreensAdmin } from './ScreensAdmin';
 
 const LABEL = 'Seconds before a screen forgets who is here';
+const DIM = 'Dim photos to (percent)';
 
 /**
 The household's settings as the server keeps them, and every change sent.
@@ -18,8 +19,16 @@ function householdServer() {
     dinnerTime: '17:30',
     idleSeconds: 90,
   });
+  let idle = idleSettings({ dimPercent: 40 });
   const sent: SettingsInput[] = [];
+  const sentIdle: IdleSettings[] = [];
   stubApi({
+    'GET /idle/settings': () => idle,
+    'PUT /idle/settings': ({ body }) => {
+      sentIdle.push(body);
+      idle = body;
+      return idle;
+    },
     'GET /settings': () => held,
     'PUT /settings': ({ body }) => {
       sent.push(body);
@@ -27,7 +36,7 @@ function householdServer() {
       return held;
     },
   });
-  return { sent };
+  return { sent, sentIdle };
 }
 
 describe('ScreensAdmin', () => {
@@ -43,16 +52,35 @@ describe('ScreensAdmin', () => {
     expect(server.sent).toEqual([
       { timezone: 'Europe/Dublin', resetWeekday: 1, dinnerTime: '17:30', idleSeconds: 45 },
     ]);
+    expect(server.sentIdle).toEqual([]);
   });
 
-  it('refuses a number outside 15 to 3600', async () => {
+  it('dims the idle photos and keeps the other idle settings', async () => {
     const server = householdServer();
     renderUi(<ScreensAdmin />, { surface: 'admin', route: '/admin/screens' });
-    const field = await screen.findByRole('textbox', { name: LABEL });
+    const field = await screen.findByRole('textbox', { name: DIM });
+    expect(field).toHaveValue('40');
     await userEvent.clear(field);
-    await userEvent.type(field, '5');
+    await userEvent.type(field, '25');
     await userEvent.click(screen.getByRole('button', { name: 'Save' }));
-    expect(await screen.findByText('A whole number from 15 to 3600')).toBeVisible();
+    expect(await screen.findByText('Saved')).toBeVisible();
+    expect(server.sentIdle).toEqual([idleSettings({ dimPercent: 25 })]);
     expect(server.sent).toEqual([]);
+  });
+
+  it.each([
+    [LABEL, '5', 'A whole number from 15 to 3600'],
+    [DIM, '9', 'A whole number from 10 to 100'],
+    [DIM, '101', 'A whole number from 10 to 100'],
+  ])('%s refuses %s', async (label, typed, message) => {
+    const server = householdServer();
+    renderUi(<ScreensAdmin />, { surface: 'admin', route: '/admin/screens' });
+    const field = await screen.findByRole('textbox', { name: label });
+    await userEvent.clear(field);
+    await userEvent.type(field, typed);
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+    expect(await screen.findByText(message)).toBeVisible();
+    expect(server.sent).toEqual([]);
+    expect(server.sentIdle).toEqual([]);
   });
 });

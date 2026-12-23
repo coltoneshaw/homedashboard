@@ -62,9 +62,35 @@
   overflow: hidden;
   border-radius: var(--mantine-radius-lg);
   background: var(--wall-surface);
+  perspective: 1800px;
 }
 
-.before,
+/* Motion is transform and opacity only: nothing here lays anything out again. */
+
+/* The slots deal in one after another when the wall goes idle. */
+.dealing {
+  will-change: transform, opacity;
+  animation: deal var(--deal-ms) cubic-bezier(0.2, 0.9, 0.3, 1.05) var(--deal-delay) both;
+}
+
+@keyframes deal {
+  from {
+    opacity: 0;
+    transform: translateY(6%) scale(0.92) rotate(-1.5deg);
+  }
+
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.layer {
+  position: absolute;
+  inset: 0;
+  backface-visibility: hidden;
+}
+
 .photo {
   position: absolute;
   inset: 0;
@@ -73,27 +99,326 @@
   object-fit: cover;
 }
 
-/* A new photo is clear until it has loaded, then fades in. */
+/* A picture that arrives late is clear until it has loaded, then fades in. A change waits for its picture, so it is ready already. */
 .photo {
   opacity: 0;
-  transition: opacity var(--idle-fade, 2s) ease-in-out;
+  transition: opacity var(--load-fade, 600ms) ease-in-out;
 
   &[data-ready='yes'] {
     opacity: 1;
   }
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .photo {
-    transition: none;
+/* A still photo is never frozen: it grows and moves a few percent over the time it shows. */
+.drift {
+  animation: drift var(--drift-ms) linear both;
+}
+
+@keyframes drift {
+  from {
+    transform: none;
+  }
+
+  to {
+    transform: translate(var(--drift-x), var(--drift-y)) scale(var(--drift-scale));
   }
 }
 
+.moving {
+  will-change: transform, opacity;
+  animation-duration: var(--move-ms);
+  animation-delay: var(--move-delay);
+  animation-timing-function: var(--move-ease);
+  animation-fill-mode: both;
+}
+
+/* A card flip: the old photo turns away and the new one is on its back. */
+.in-flip.to-left {
+  animation-name: flip-in-left;
+}
+
+.out-flip.to-left {
+  animation-name: flip-out-left;
+}
+
+.in-flip.to-right {
+  animation-name: flip-in-right;
+}
+
+.out-flip.to-right {
+  animation-name: flip-out-right;
+}
+
+.in-flip.to-up {
+  animation-name: flip-in-up;
+}
+
+.out-flip.to-up {
+  animation-name: flip-out-up;
+}
+
+.in-flip.to-down {
+  animation-name: flip-in-down;
+}
+
+.out-flip.to-down {
+  animation-name: flip-out-down;
+}
+
+@keyframes flip-in-left {
+  from {
+    transform: rotateY(-180deg);
+  }
+
+  to {
+    transform: rotateY(0);
+  }
+}
+
+@keyframes flip-out-left {
+  from {
+    transform: rotateY(0);
+  }
+
+  to {
+    transform: rotateY(180deg);
+  }
+}
+
+@keyframes flip-in-right {
+  from {
+    transform: rotateY(180deg);
+  }
+
+  to {
+    transform: rotateY(0);
+  }
+}
+
+@keyframes flip-out-right {
+  from {
+    transform: rotateY(0);
+  }
+
+  to {
+    transform: rotateY(-180deg);
+  }
+}
+
+@keyframes flip-in-up {
+  from {
+    transform: rotateX(180deg);
+  }
+
+  to {
+    transform: rotateX(0);
+  }
+}
+
+@keyframes flip-out-up {
+  from {
+    transform: rotateX(0);
+  }
+
+  to {
+    transform: rotateX(-180deg);
+  }
+}
+
+@keyframes flip-in-down {
+  from {
+    transform: rotateX(-180deg);
+  }
+
+  to {
+    transform: rotateX(0);
+  }
+}
+
+@keyframes flip-out-down {
+  from {
+    transform: rotateX(0);
+  }
+
+  to {
+    transform: rotateX(180deg);
+  }
+}
+
+/* A slide: the new photo pushes the old one out toward a side. */
+.in-slide.to-left {
+  animation-name: slide-in-left;
+}
+
+.out-slide.to-left {
+  animation-name: slide-out-left;
+}
+
+.in-slide.to-right {
+  animation-name: slide-in-right;
+}
+
+.out-slide.to-right {
+  animation-name: slide-out-right;
+}
+
+.in-slide.to-up {
+  animation-name: slide-in-up;
+}
+
+.out-slide.to-up {
+  animation-name: slide-out-up;
+}
+
+.in-slide.to-down {
+  animation-name: slide-in-down;
+}
+
+.out-slide.to-down {
+  animation-name: slide-out-down;
+}
+
+@keyframes slide-in-left {
+  from {
+    transform: translateX(100%);
+  }
+
+  to {
+    transform: none;
+  }
+}
+
+@keyframes slide-out-left {
+  from {
+    transform: none;
+  }
+
+  to {
+    transform: translateX(-100%);
+  }
+}
+
+@keyframes slide-in-right {
+  from {
+    transform: translateX(-100%);
+  }
+
+  to {
+    transform: none;
+  }
+}
+
+@keyframes slide-out-right {
+  from {
+    transform: none;
+  }
+
+  to {
+    transform: translateX(100%);
+  }
+}
+
+@keyframes slide-in-up {
+  from {
+    transform: translateY(100%);
+  }
+
+  to {
+    transform: none;
+  }
+}
+
+@keyframes slide-out-up {
+  from {
+    transform: none;
+  }
+
+  to {
+    transform: translateY(-100%);
+  }
+}
+
+@keyframes slide-in-down {
+  from {
+    transform: translateY(-100%);
+  }
+
+  to {
+    transform: none;
+  }
+}
+
+@keyframes slide-out-down {
+  from {
+    transform: none;
+  }
+
+  to {
+    transform: translateY(100%);
+  }
+}
+
+/* A soft zoom through: the old photo comes forward and fades as the new one settles. */
+.in-zoom {
+  animation-name: zoom-in;
+}
+
+.out-zoom {
+  animation-name: zoom-out;
+}
+
+@keyframes zoom-in {
+  from {
+    opacity: 0;
+    transform: scale(0.94);
+  }
+
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes zoom-out {
+  from {
+    opacity: 1;
+    transform: none;
+  }
+
+  to {
+    opacity: 0;
+    transform: scale(1.08);
+  }
+}
+
+/* The plain fade, for a screen that asks for less motion: the old photo stays under the new one. */
+.in-fade {
+  animation-name: fade-in;
+}
+
+.out-fade {
+  animation-name: none;
+}
+
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
+
+  to {
+    opacity: 1;
+  }
+}
+
+/* The clock sits top left and glides to its corner on the hour. */
 .clock {
   position: absolute;
   z-index: 1;
+  left: calc(var(--idle-gap) * 3);
+  top: calc(var(--idle-gap) * 3);
   padding: var(--mantine-spacing-md) var(--mantine-spacing-xl);
   line-height: 1;
+  transition: transform var(--clock-glide, 2400ms) cubic-bezier(0.65, 0, 0.35, 1);
 }
 
 .time.time {
@@ -107,19 +432,69 @@
   font-weight: 400;
 }
 
-.corner-bottom-left {
-  left: calc(var(--idle-gap) * 3);
-  bottom: calc(var(--idle-gap) * 3);
-}
-
 .corner-top-left {
-  left: calc(var(--idle-gap) * 3);
-  top: calc(var(--idle-gap) * 3);
+  transform: none;
 }
 
 .corner-top-right {
-  right: calc(var(--idle-gap) * 3);
-  top: calc(var(--idle-gap) * 3);
+  transform: translateX(calc(100vw - 100% - var(--idle-gap) * 6));
+}
+
+.corner-bottom-left {
+  transform: translateY(calc(100vh - 100% - var(--idle-gap) * 6));
+}
+
+/* The photos and the clock play at the brightness a parent set; a notice is drawn above, at full brightness. */
+.dim {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  background: var(--mantine-color-black);
+}
+
+/* A touch lifts the collage away fast; the wall under it takes touches at once. */
+.leaving,
+.leaving > .wake {
+  pointer-events: none;
+}
+
+.leaving {
+  will-change: transform, opacity;
+  animation: lift var(--wake-ms) ease-in both;
+}
+
+@keyframes lift {
+  from {
+    opacity: 1;
+    transform: none;
+  }
+
+  to {
+    opacity: 0;
+    transform: translateY(-2%) scale(1.02);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .photo,
+  .clock {
+    transition: none;
+  }
+
+  .drift,
+  .dealing {
+    animation: none;
+  }
+
+  .leaving {
+    animation-name: fade-out;
+  }
+}
+
+@keyframes fade-out {
+  to {
+    opacity: 0;
+  }
 }
 
 .hint {

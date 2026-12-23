@@ -22,6 +22,7 @@ function albumOf(answer: IdlePhotos): IdleAlbum {
       fadeSeconds: answer.settings.fadeSeconds,
       shuffle: answer.settings.shuffle,
     },
+    dimPercent: answer.settings.dimPercent,
   };
 }
 
