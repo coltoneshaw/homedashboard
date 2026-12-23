@@ -30,7 +30,8 @@ type TodoList struct {
 	Date  string `json:"date" format:"date"`
 	Items []Todo `json:"items"`
 	// List is the person's list: what their face counts and what is coming
-	// up. Present only when personId is asked for.
+	// up. Present only when personId is asked for and the date is the
+	// household's today.
 	List *PersonTodoList `json:"list,omitempty"`
 }
 

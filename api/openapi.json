@@ -18374,7 +18374,7 @@
     },
     "/todos": {
       "get": {
-        "description": "Needs an enrolled device, a signed-in person or a service token.\n\nEvery source's todos for the date, in the order the wall shows them.",
+        "description": "Needs an enrolled device, a signed-in person or a service token.\n\nEvery source's todos for the date, in the order the wall shows them. With personId and the household's today, the response also has that person's list (what is left, overdue, today, coming up, notices): the same number as their face. For any other date the list is left out, because the face is always today's.",
         "operationId": "list-todos",
         "parameters": [
           {

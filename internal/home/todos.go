@@ -5,6 +5,7 @@ import (
 	"context"
 	"fmt"
 	"slices"
+	"strings"
 
 	"github.com/coltoneshaw/homedashboard/internal/auth"
 	"github.com/coltoneshaw/homedashboard/internal/dates"
@@ -93,12 +94,17 @@ func liveSources(ctx context.Context, d Deps) ([]TodoSource, error) {
 	}
 	out := make([]TodoSource, 0, len(all))
 	for _, src := range all {
-		on, switched := switches[d.Src.TodoModule[src.Key()]]
-		if !switched || on {
+		if moduleOn(switches, d.Src.TodoModule[src.Key()]) {
 			out = append(out, src)
 		}
 	}
 	return out, nil
+}
+
+// moduleOn is whether a module is on: one a parent never switched is on.
+func moduleOn(switches map[string]bool, module string) bool {
+	on, switched := switches[module]
+	return !switched || on
 }
 
 // SetTodoDone ticks or un-ticks one todo through the source that owns it. An
@@ -145,9 +151,27 @@ func TodoListsFor(ctx context.Context, d Deps, today dates.Date, viewer auth.Pri
 	if err != nil {
 		return nil, err
 	}
+	return TodoListsFrom(ctx, d, todos, today)
+}
+
+// TodoListsFrom is TodoListsFor for todos already read for today with no
+// person or source filter, so a caller that also needs the todos reads the
+// sources once. Notices of a module a parent has switched off do not count,
+// as the screen shows none of them.
+func TodoListsFrom(ctx context.Context, d Deps, todos []Todo, today dates.Date) (map[int64]*TodoLists, error) {
 	notices, err := d.DB.NoticeList(ctx, false)
 	if err != nil {
 		return nil, fmt.Errorf("home: list notices for todos: %w", err)
+	}
+	if len(notices) > 0 {
+		switches, err := d.DB.ModuleSwitches(ctx)
+		if err != nil {
+			return nil, fmt.Errorf("home: read module switches: %w", err)
+		}
+		notices = slices.DeleteFunc(notices, func(n store.Notice) bool {
+			module, _, _ := strings.Cut(n.Type, ".")
+			return !moduleOn(switches, module)
+		})
 	}
 	return GroupTodos(todos, notices, today), nil
 }
