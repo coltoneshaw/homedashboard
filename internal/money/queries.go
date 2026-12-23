@@ -430,12 +430,6 @@ func listSpent(ctx context.Context, q store.Querier, from, until dates.Date) ([]
 		ORDER BY happened_on, id`, from, until)
 }
 
-// listLines returns the lines of one transaction.
-func listLines(ctx context.Context, q store.Querier, parent string) ([]transaction, error) {
-	return store.QueryAll(ctx, q, "list money transaction lines", scanTransaction, `
-		SELECT `+transactionColumns+` FROM money_transactions WHERE parent_ref = $1 ORDER BY id`, parent)
-}
-
 const transactionColumns = `outside_ref, parent_ref, account_ref, happened_on, amount_milli, payee_ref, payee_name,
 	category_ref, category_name, memo, cleared, approved, transfer_account_ref`
 

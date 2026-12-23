@@ -1,6 +1,7 @@
 package goals
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"maps"
@@ -600,4 +601,12 @@ func TestEveryQueryReadsBackWhatWasWritten(t *testing.T) {
 	if _, err := getGoal(ctx, db, 999999); !errors.Is(err, store.ErrNotFound) {
 		t.Errorf("a goal that does not exist: %v", err)
 	}
+}
+
+// deleteContainer removes a container, for the test of what the schema
+// refuses: store.ErrReferenced while it holds a container or a goal,
+// store.ErrNotFound when there is no such container.
+func deleteContainer(ctx context.Context, q store.Querier, id int64) error {
+	return store.ExecOne(ctx, q, fmt.Sprintf("delete goal container %d", id),
+		`DELETE FROM goal_containers WHERE id = $1`, id)
 }

@@ -519,22 +519,18 @@ func TestClaimFromAnotherNetwork(t *testing.T) {
 	t.Parallel()
 	for _, tc := range []struct {
 		name    string
-		refuse  bool
 		askedAt string
 		parent  string
 		same    bool
-		status  int
 	}{
-		{"same address", false, "203.0.113.9", "203.0.113.9", true, http.StatusCreated},
-		{"another network, allowed", false, "203.0.113.9", "198.51.100.4", false, http.StatusCreated},
-		{"another network, refused", true, "203.0.113.9", "198.51.100.4", false, http.StatusForbidden},
-		{"same network, refused", true, "203.0.113.9", "203.0.113.9", true, http.StatusCreated},
-		{"same /64", true, "2001:db8:1:2::1", "2001:db8:1:2:ffff::9", true, http.StatusCreated},
-		{"another /64", false, "2001:db8:1:2::1", "2001:db8:1:3::1", false, http.StatusCreated},
+		{"same address", "203.0.113.9", "203.0.113.9", true},
+		{"another network", "203.0.113.9", "198.51.100.4", false},
+		{"same /64", "2001:db8:1:2::1", "2001:db8:1:2:ffff::9", true},
+		{"another /64", "2001:db8:1:2::1", "2001:db8:1:3::1", false},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
-			ts := claimServer(t, func(c *auth.Config) { c.ClaimRefuseOtherNetwork = tc.refuse })
+			ts := claimServer(t)
 			alex := parent(t, ts, "Alex", tc.parent)
 			got := mustAsk(t, browser(ts, tc.askedAt))
 			resp := check(t, alex, got.Code)
@@ -542,11 +538,7 @@ func TestClaimFromAnotherNetwork(t *testing.T) {
 			if p := apitest.Decode[wire.DeviceClaimPreview](t, resp); p.SameNetwork != tc.same {
 				t.Fatalf("sameNetwork %v, want %v", p.SameNetwork, tc.same)
 			}
-			apitest.WantStatus(t, claim(t, alex, got.Code, "Hall"), tc.status)
-			if tc.status == http.StatusForbidden {
-				// Refusing spends nothing and makes no device.
-				apitest.WantStatus(t, check(t, alex, got.Code), http.StatusOK)
-			}
+			apitest.WantStatus(t, claim(t, alex, got.Code, "Hall"), http.StatusCreated)
 		})
 	}
 }

@@ -161,7 +161,7 @@ func kidGoal(c *category, history []*category, this dates.Date) *wire.MoneyKidGo
 	}
 	g.Pace = percent
 	if first != nil {
-		months := (this.Year-first.Month.Year)*12 + int(this.Month) - int(first.Month.Month)
+		months := dates.MonthsBetween(first.Month, this)
 		if months > 0 {
 			gained := percent - min(first.TargetPercent, 100)
 			if c.TargetMilli > 0 && c.BudgetedMilli > 0 {

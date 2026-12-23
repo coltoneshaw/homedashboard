@@ -3,6 +3,7 @@ package chores
 import (
 	"github.com/coltoneshaw/homedashboard/internal/dates"
 	"github.com/coltoneshaw/homedashboard/internal/home"
+	"github.com/coltoneshaw/homedashboard/internal/kit"
 	"github.com/coltoneshaw/homedashboard/internal/wire"
 )
 
@@ -105,10 +106,10 @@ func itemFor(j *job, date dates.Date, ticks []tick) wire.ChoreItem {
 	}
 	item := wire.ChoreItem{
 		ID: j.ID, Title: j.Title, Note: j.Note, Cadence: j.Cadence, Stars: j.Stars, DayPart: part,
-		SortOrder: j.SortOrder, Due: state, DueOn: dayPtr(on), IsDone: t != nil,
+		SortOrder: j.SortOrder, Due: state, DueOn: kit.DatePtr(on), IsDone: t != nil,
 	}
 	if t != nil {
-		item.DoneOn = dayPtr(&t.TickedOn)
+		item.DoneOn = kit.DatePtr(&t.TickedOn)
 		item.TickID = &t.ID
 		item.CreditID = &t.PersonID
 	}
@@ -120,14 +121,6 @@ func itemFor(j *job, date dates.Date, ticks []tick) wire.ChoreItem {
 		}
 	}
 	return item
-}
-
-func dayPtr(d *dates.Date) *string {
-	if d == nil {
-		return nil
-	}
-	s := d.String()
-	return &s
 }
 
 // window is the days of ticks a screen for date needs: its week and its

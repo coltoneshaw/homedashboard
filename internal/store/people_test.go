@@ -238,27 +238,6 @@ func TestPillars(t *testing.T) {
 	if len(pillars) != 3 || pillars[0].Key != "financial" || pillars[1].Key != "physical" || pillars[2].Key != "relational" {
 		t.Fatalf("pillars: %+v", pillars)
 	}
-
-	updated, err := db.PillarUpdate(ctx, pillars[1].ID, store.PillarParams{
-		Name: "Body", LongName: "Body and rest", Description: "Move and sleep.",
-	})
-	if err != nil {
-		t.Fatal(err)
-	}
-	got, err := db.PillarGet(ctx, pillars[1].ID)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if got != updated || got.Name != "Body" || got.Key != "physical" || got.SortOrder != pillars[1].SortOrder {
-		t.Fatalf("after update: %+v", got)
-	}
-
-	if _, err := db.PillarGet(ctx, 999_999); !errors.Is(err, store.ErrNotFound) {
-		t.Errorf("PillarGet: %v", err)
-	}
-	if _, err := db.PillarUpdate(ctx, 999_999, store.PillarParams{Name: "X", LongName: "X"}); !errors.Is(err, store.ErrNotFound) {
-		t.Errorf("PillarUpdate: %v", err)
-	}
 }
 
 func TestWorkerState(t *testing.T) {

@@ -322,7 +322,6 @@ func rolesOf(v *view) map[int64]string {
 
 // The values of list-goal-containers' state.
 const (
-	containersLive    = "live"
 	containersPutAway = "put_away"
 	containersAll     = "all"
 )

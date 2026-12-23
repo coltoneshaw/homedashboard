@@ -24,9 +24,10 @@ func ListTransactions(ctx context.Context, q store.Querier) ([]Transaction, erro
 	return listTransactions(ctx, q, 100)
 }
 
-// ListLines is listLines, for the tests.
+// ListLines returns the lines of one transaction, for the tests.
 func ListLines(ctx context.Context, q store.Querier, parent string) ([]Transaction, error) {
-	return listLines(ctx, q, parent)
+	return store.QueryAll(ctx, q, "list money transaction lines", scanTransaction, `
+		SELECT `+transactionColumns+` FROM money_transactions WHERE parent_ref = $1 ORDER BY id`, parent)
 }
 
 // SaveCategory is saveCategory at the store's own time, for the tests.

@@ -1,6 +1,7 @@
 package auth_test
 
 import (
+	"context"
 	"errors"
 	"net/http"
 	"net/netip"
@@ -116,13 +117,13 @@ func TestResolveEachCredential(t *testing.T) {
 	f := newFixture(t, start, withSSO)
 	ctx := t.Context()
 	subject := "alex@example.test"
-	if _, err := f.db.PersonUpdate(ctx, f.alex.ID, store.PersonParams{
+	if _, err := personUpdate(ctx, f.db, f.alex.ID, store.PersonParams{
 		Name: "Alex", Initial: "A", Color: "#9ec9ff", Role: auth.RoleParent, SSOSubject: &subject, SortOrder: 1, Active: true,
 	}); err != nil {
 		t.Fatal(err)
 	}
 	kidSubject := "fi@example.test"
-	if _, err := f.db.PersonUpdate(ctx, f.fi.ID, store.PersonParams{
+	if _, err := personUpdate(ctx, f.db, f.fi.ID, store.PersonParams{
 		Name: "Fi", Initial: "F", Color: "#9be7b8", Role: auth.RoleKid, SSOSubject: &kidSubject, SortOrder: 2, Active: true,
 	}); err != nil {
 		t.Fatal(err)
@@ -265,7 +266,7 @@ func TestSSOHeadersAreIgnoredUnlessTheProxyProvesItself(t *testing.T) {
 	f := newFixture(t, start, withSSO)
 	ctx := t.Context()
 	subject := "alex@example.test"
-	if _, err := f.db.PersonUpdate(ctx, f.alex.ID, store.PersonParams{
+	if _, err := personUpdate(ctx, f.db, f.alex.ID, store.PersonParams{
 		Name: "Alex", Initial: "A", Color: "#9ec9ff", Role: auth.RoleParent, SSOSubject: &subject, SortOrder: 1, Active: true,
 	}); err != nil {
 		t.Fatal(err)
@@ -483,7 +484,7 @@ func TestStartPINRefusals(t *testing.T) {
 		t.Fatalf("nobody's PIN: %v", err)
 	}
 	// Someone inactive, even with the right PIN.
-	if _, err := f.db.PersonUpdate(ctx, f.alex.ID, store.PersonParams{
+	if _, err := personUpdate(ctx, f.db, f.alex.ID, store.PersonParams{
 		Name: "Alex", Initial: "A", Color: "#9ec9ff", Role: auth.RoleParent, SortOrder: 1, Active: false,
 	}); err != nil {
 		t.Fatal(err)
@@ -659,7 +660,7 @@ func TestSessionsEndWhenTheCredentialsBehindThemChange(t *testing.T) {
 	}
 
 	// Going inactive ends it without anyone ending it.
-	if _, err := f.db.PersonUpdate(ctx, f.alex.ID, store.PersonParams{
+	if _, err := personUpdate(ctx, f.db, f.alex.ID, store.PersonParams{
 		Name: "Alex", Initial: "A", Color: "#9ec9ff", Role: auth.RoleParent, SortOrder: 1, Active: false,
 	}); err != nil {
 		t.Fatal(err)
@@ -667,7 +668,7 @@ func TestSessionsEndWhenTheCredentialsBehindThemChange(t *testing.T) {
 	if got := f.resolve(t, req(token)).Principal; got.Kind != auth.KindDevice {
 		t.Fatalf("an inactive person's session: %+v", got)
 	}
-	if _, err := f.db.PersonUpdate(ctx, f.alex.ID, store.PersonParams{
+	if _, err := personUpdate(ctx, f.db, f.alex.ID, store.PersonParams{
 		Name: "Alex", Initial: "A", Color: "#9ec9ff", Role: auth.RoleParent, SortOrder: 1, Active: true,
 	}); err != nil {
 		t.Fatal(err)
@@ -1283,4 +1284,15 @@ func TestAFaceSeesARoleChangeCommittedBeforeTheSessionOpens(t *testing.T) {
 	if err := <-errs; !errors.Is(err, auth.ErrFaceParent) {
 		t.Fatalf("a face after the kid became a parent: %v, want %v", err, auth.ErrFaceParent)
 	}
+}
+
+// personUpdate replaces a person's details in a transaction of its own.
+func personUpdate(ctx context.Context, db *store.DB, id int64, p store.PersonParams) (store.Person, error) {
+	var out store.Person
+	err := db.InTx(ctx, func(tx store.Tx) error {
+		var err error
+		out, err = db.PersonUpdateTx(ctx, tx, id, p)
+		return err
+	})
+	return out, err
 }

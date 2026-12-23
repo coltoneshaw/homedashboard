@@ -48,11 +48,6 @@ const ClaimCookiePath = "/api/v1/session/claim"
 var (
 	// ErrClaimNotFound is a code that does not work.
 	ErrClaimNotFound = errors.New("auth: that claim code does not work")
-	// ErrClaimOtherNetwork is a screen that asked from another network, when
-	// that is refused (Config.ClaimRefuseOtherNetwork).
-	ErrClaimOtherNetwork = errors.New("auth: that screen asked from another network")
-	// ErrClaimNeedsPerson is a claim with no parent to name as who did it.
-	ErrClaimNeedsPerson = errors.New("auth: a claim needs a parent who is a person")
 )
 
 // ClaimLimitError is a refusal that says when to try again: too many codes asked
@@ -256,9 +251,6 @@ func (s *Service) ClaimDevice(ctx context.Context, parentID int64, from netip.Ad
 	err = s.claimAttempt(ctx, parentID, code, true, func(tx store.Tx, c store.DeviceClaim) error {
 		preview = ClaimPreview{
 			Browser: c.AskedWith, AskedAt: c.CreatedAt, ExpiresAt: c.ExpiresAt, SameNetwork: SameNetwork(c.AskedFrom, from),
-		}
-		if s.cfg.ClaimRefuseOtherNetwork && !preview.SameNetwork {
-			return ErrClaimOtherNetwork
 		}
 		var err error
 		device, err = s.db.DeviceCreateTx(ctx, tx, p)

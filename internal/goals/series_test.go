@@ -9,6 +9,9 @@ import (
 	"github.com/coltoneshaw/homedashboard/internal/storetest"
 )
 
+// kindReplacement is the continues_kind of a goal that replaces another.
+const kindReplacement = "replacement"
+
 // continuing makes a goal continue another, by "do again" or by replacing it.
 func continuing(prev madeGoal, kind string) goalOpt {
 	return with(func(g *goalRow) { g.ContinuesGoalID, g.ContinuesKind = &prev.Goal.ID, kind })

@@ -38,3 +38,30 @@ func (db *DB) RowsForTest(ctx context.Context, sql string, args ...any) ([][]str
 	}
 	return out, rows.Err()
 }
+
+// PersonUpdate is PersonUpdateTx in its own transaction, for the tests.
+func (db *DB) PersonUpdate(ctx context.Context, id int64, p PersonParams) (Person, error) {
+	var out Person
+	err := db.InTx(ctx, func(tx Tx) error {
+		var err error
+		out, err = db.PersonUpdateTx(ctx, tx, id, p)
+		return err
+	})
+	return out, err
+}
+
+// PersonSetPinHash is PersonSetPinHashTx in its own transaction, for the tests.
+func (db *DB) PersonSetPinHash(ctx context.Context, id int64, hash *string) error {
+	return db.InTx(ctx, func(tx Tx) error { return db.PersonSetPinHashTx(ctx, tx, id, hash) })
+}
+
+// PinSessionEndForPerson is PinSessionEndForPersonTx in its own transaction,
+// for the tests.
+func (db *DB) PinSessionEndForPerson(ctx context.Context, personID int64) error {
+	return db.InTx(ctx, func(tx Tx) error { return db.PinSessionEndForPersonTx(ctx, tx, personID) })
+}
+
+// PinThrottleClear is PinThrottleClearTx in its own transaction, for the tests.
+func (db *DB) PinThrottleClear(ctx context.Context) error {
+	return db.InTx(ctx, func(tx Tx) error { return db.PinThrottleClearTx(ctx, tx) })
+}
