@@ -194,7 +194,7 @@ const family = [
   }),
 ];
 
-/** Says whether the family is still the sample one, whose names match ours. */
+// Says whether the family is still the sample one, whose names match ours.
 function FamilySource() {
   const family = useFamily();
   return <Text>{family.isSample ? 'Sample family' : 'Family from the server'}</Text>;

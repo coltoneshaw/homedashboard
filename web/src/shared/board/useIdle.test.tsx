@@ -83,7 +83,7 @@ function wallServer(start: { personId?: number } = {}) {
 Says who a write would name, and asks the server who this screen is again,
 as the event stream does when a setting changes.
 */
-/** Says whether the family is still the sample one, whose names match ours. */
+// Says whether the family is still the sample one, whose names match ours.
 function FamilySource() {
   const family = useFamily();
   return <Text>{family.isSample ? 'Sample family' : 'Family from the server'}</Text>;
