@@ -47,6 +47,13 @@ export function isLockHeld(): boolean {
 }
 
 /**
+Whether a shell holds a way to ask for the lock's PIN now. For tests.
+*/
+export function isLockAskHeld(): boolean {
+  return lock.ask !== undefined;
+}
+
+/**
 Waits for a turn to be over, however it ended: the next in line still gets theirs.
 */
 async function over(turn: Promise<unknown>): Promise<void> {
@@ -79,7 +86,15 @@ the change was not made.
 */
 export function throughLock<Value>(run: () => Promise<Value>): Promise<Passed<Value>> {
   const ask = lock.ask;
-  if (!ask) return Promise.resolve({ isOpen: false });
+  if (!ask) {
+    // A locked screen refused it, and no shell holds the PIN pad: a bug.
+    if (import.meta.env.DEV) {
+      console.error(
+        "A change on a locked screen needs a parent's PIN and no shell holds the PIN pad.",
+      );
+    }
+    return Promise.resolve({ isOpen: false });
+  }
   const turn = takeTurn(lock.turn, ask, run);
   lock.turn = over(turn);
   return turn;

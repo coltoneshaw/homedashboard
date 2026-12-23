@@ -46,6 +46,13 @@ export function holdParentAsk(ask?: AskParent): void {
   parent.ask = ask;
 }
 
+/**
+Whether a shell holds the pad now. For tests.
+*/
+export function isParentAskHeld(): boolean {
+  return parent.ask !== undefined;
+}
+
 async function over(turn: Promise<unknown>): Promise<void> {
   try {
     await turn;
@@ -80,7 +87,14 @@ typed, until one is done, the screen stops taking PINs or the pad is
 closed. With nobody to ask it sends nothing.
 */
 export function throughParent(tryPin: TryPin): Promise<void> {
-  if (!parent.ask) return Promise.resolve();
+  if (!parent.ask) {
+    // Every shell mounts the pad (`Screen`, or `ShellRules` beside it): a
+    // shell without one is a bug, never a quiet "This needs a parent."
+    if (import.meta.env.DEV) {
+      console.error("A write needs a parent's PIN and no shell holds the PIN pad.");
+    }
+    return Promise.resolve();
+  }
   const turn = takeTurn(parent.turn, tryPin);
   parent.turn = over(turn);
   return turn;
