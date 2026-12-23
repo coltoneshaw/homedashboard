@@ -13,7 +13,8 @@
 //   --pin   LAYOUT_PIN     a parent's PIN, default 1234 (the seed's Alex)
 //   --out   LAYOUT_OUT     the folder for report.json and report.txt
 //   --widths 2560,1920      override the widths
-//   --heights 600,1080      override the heights of the wide windows
+//   --heights 600,1080      override the heights of the 16:9 windows
+//   --sizes 1440x900,390x844  override the other whole windows
 //   --pages /today,/money   override the pages (skips the GET /modules walk)
 //   --strict               exit 1 if any fault is found
 //
@@ -36,8 +37,9 @@
 //     fully inside the window. Checked at every width and again at two short
 //     heights, 600 and 700.
 //
-// Then, on windows wider than tall (16:9 at each of --heights), where a
-// board fits its window between the header and the dock:
+// Then every check above (but the two short heights) runs again on whole
+// windows: 16:9 at each of --heights and each of --sizes (width x height).
+// On those wider than tall, where a board fits between the header and the dock:
 //  7. sliced: at the top and at every place the board comes to rest as it
 //     scrolls, a tile is partly under the dock, the window's bottom or the
 //     edge of the board's room, cut inside one of its rows. A tile of two or
@@ -46,6 +48,8 @@
 //  8. unreachable: scrolled toward it as far as everything holding it goes,
 //     a tile still starts below what shows.
 //  9. header: the screen's header is taller than a fifth of the window.
+// 10. a note, not a fault: a growing tile (isGrowing) makes its row taller
+//     than the others and pushes the board past its window.
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { chromium } from '@playwright/test';
@@ -75,11 +79,23 @@ const widths = opt(
   '2560,1920,1600,1440,1280,1100,1024,900,768,600,480,390',
 )
   .split(',')
+  .filter(Boolean)
   .map(Number);
 const heights = opt('heights', 'LAYOUT_HEIGHTS', '600,700,800,900,1080,1440')
   .split(',')
   .filter(Boolean)
   .map(Number);
+// Whole windows, width by height: the laptops, tablets and phones a board is looked at on.
+const sizes = opt(
+  'sizes',
+  'LAYOUT_SIZES',
+  '2560x1440,1920x1080,1680x1050,1440x900,1280x800,1200x900,1138x900,1024x768,1024x600,900x900,768x1024,600x900,480x900,390x844,320x700',
+)
+  .split(',')
+  .filter(Boolean)
+  .map((size) => size.split('x').map(Number));
+const windows = [...heights.map((height) => [Math.round((height * 16) / 9), height]), ...sizes];
+const fitsWindow = (width, height) => width > height && width >= 900 && height >= 560;
 const heightFor = (width) => (width >= 1920 ? 1080 : width >= 1024 ? 800 : 844);
 if (!base || !code) {
   console.error('usage: layoutReport.mjs --url <app url> --code <enroll code> [--strict]');
@@ -435,10 +451,26 @@ async function measureFold() {
   }
   free.remove();
   scroller.scrollTo(0, 0);
-  return { faults, tiles: tiles.length };
+
+  // 10. a note, not a fault: a growing tile (data-grows) whose row is taller
+  // than the board's others, so the board no longer fits its window.
+  const notes = [];
+  const grid = room?.querySelector('[data-fitted]');
+  if (grid && room.scrollHeight > room.clientHeight + 1) {
+    const fit = Number.parseFloat(grid.style.getPropertyValue('--row-fit')) || 0;
+    const gap = Number.parseFloat(getComputedStyle(grid).rowGap) || 0;
+    for (const tile of grid.querySelectorAll(':scope > [data-grows]')) {
+      const rows = Math.max(1, Number(getComputedStyle(tile).getPropertyValue('--tile-rows')) || 1);
+      if (fit > 0 && box(tile).height > fit * rows + gap * (rows - 1) + 2) {
+        notes.push({ tile: nameOf(tile), note: `grows its row to ${px(box(tile).height)}px` });
+      }
+    }
+  }
+  return { faults, notes, tiles: tiles.length };
 }
 
 const rows = [];
+const notes = [];
 const pagesSeen = [];
 const errors = [];
 
@@ -550,20 +582,32 @@ try {
     }
   }
 
-  // The wide windows: a board fits between the header and the dock.
-  for (const height of heights) {
-    const width = Math.round((height * 16) / 9);
-    const context = await browser.newContext({ storageState: state, viewport: { width, height } });
+  // Whole windows: the 16:9 ones at each height, then each of --sizes. Every
+  // check runs; the fold checks only where a board fits its window.
+  for (const [width, height] of windows) {
+    const context = await browser.newContext({
+      storageState: state,
+      viewport: { width, height },
+      ...(width <= 600 ? { hasTouch: true } : {}),
+    });
     const page = await context.newPage();
     for (const path of pages) {
       try {
         await page.goto(`${base}${path}`, { waitUntil: 'networkidle', timeout: 20000 });
-        await page.waitForTimeout(400);
+        await page.waitForTimeout(1000);
         // Two frames more, so what is measured is what was laid out after the last change.
         await page.evaluate(
           () => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))),
         );
-        const found = await page.evaluate(measureFold);
+        // A tile's own content cut by its edge at rest is a fault here too.
+        const found = await page.evaluate(measure);
+        for (const f of await page.evaluate(measureDock)) found.faults.push(f);
+        if (fitsWindow(width, height)) {
+          const fold = await page.evaluate(measureFold);
+          for (const f of fold.faults) found.faults.push(f);
+          for (const n of fold.notes ?? [])
+            notes.push({ page: path, width: `${width}x${height}`, ...n });
+        }
         for (const f of found.faults) rows.push({ page: path, width: `${width}x${height}`, ...f });
       } catch (error) {
         errors.push({
@@ -611,11 +655,13 @@ const report = {
   base,
   widths,
   heights,
+  sizes: sizes.map(([w, h]) => `${w}x${h}`),
   pages: pagesSeen,
   total: unique.length,
   byKind,
   byWidth,
   errors,
+  notes,
   rows: unique,
 };
 mkdirSync(outDir, { recursive: true });
@@ -631,11 +677,16 @@ const lines = [
       .join(', ') || 'none'
   }`,
   `by width: ${widths.map((w) => `${w}:${byWidth[w] ?? 0}`).join(' ')}`,
-  `wide windows: ${heights
-    .map((h) => `${Math.round((h * 16) / 9)}x${h}`)
+  `whole windows: ${[...new Set(windows.map(([w, h]) => `${w}x${h}`))]
     .map((w) => `${w}:${byWidth[w] ?? 0}`)
     .join(' ')}`,
   ...(errors.length ? [`pages that did not load: ${errors.length}`] : []),
+  ...(notes.length
+    ? [
+        `notes (not faults): ${notes.length}`,
+        ...notes.map((n) => `  ${n.page} ${n.width} ${n.tile}: ${n.note}`),
+      ]
+    : []),
   '',
   `${cell('page', 22)} ${cell('width', 5)} ${cell('tile', 34)} fault`,
   ...unique.map(

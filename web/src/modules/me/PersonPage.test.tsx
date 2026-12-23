@@ -37,9 +37,9 @@ describe('PersonPage', () => {
     expect(screen.getByText('1st this week')).toBeVisible();
   });
 
-  it('gives a grown-up quick to-dos to tick and add to, and the way into Admin', async () => {
+  it("gives a grown-up quick to-dos to tick and add to; Admin is the header's, not the page's", async () => {
     renderUi(page, { route: '/me/1' });
-    expect(screen.getByRole('link', { name: 'Admin' })).toHaveAttribute('href', '/admin');
+    expect(screen.queryByRole('link', { name: 'Admin' })).not.toBeInTheDocument();
     expect(screen.queryByText("What's next")).not.toBeInTheDocument();
     expect(screen.getByText('2 to go')).toBeVisible();
 

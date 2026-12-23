@@ -1,5 +1,6 @@
 import type { ComponentProps, ReactNode } from 'react';
 import { NumbersHiddenContext, SchemeToggle, WallScreen } from '@/shared/ds';
+import { AdminButton } from './AdminButton';
 import { AlertHost } from './AlertHost';
 import { HereHost } from './HereHost';
 import { IdleHost } from './idle/IdleHost';
@@ -131,6 +132,7 @@ export function Screen({ children, people, ...frame }: Frame) {
         status={<SoundChip />}
         tools={
           <>
+            <AdminButton />
             <UpdateButton />
             <NumbersEye />
             <SchemeToggle />

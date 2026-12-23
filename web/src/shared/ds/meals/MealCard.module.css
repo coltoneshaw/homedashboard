@@ -94,3 +94,59 @@ It is one set of parts moved about, so the same things show at every size.
     aspect-ratio: 1 / 1;
   }
 }
+
+/*
+On a board fitted to its window the card is as tall as its share of the
+week's row, and the picture takes what the words leave, keeping its shape.
+*/
+:where([data-fitted]) .card {
+  height: 100%;
+  min-height: 0;
+}
+
+@container week (min-width: 47.5em) {
+  :where([data-fitted]) .card {
+    grid-template-rows: auto minmax(0, 1fr) auto auto;
+  }
+}
+
+:where([data-fitted]) .empty {
+  grid-template-rows: auto 1fr auto;
+}
+
+:where([data-fitted]) .picture {
+  display: flex;
+  justify-content: center;
+  min-height: 0;
+}
+
+:where([data-fitted]) .card .picture > * {
+  width: auto;
+  max-width: 100%;
+  height: 100%;
+}
+
+/*
+A fitted week too narrow for seven cards with pictures in one short row:
+the cards keep their words and leave the picture to the opened meal, and a
+line under the name stays one line.
+*/
+@container week (min-width: 47.5em) and (max-width: 72em) and (max-height: 22em) {
+  :where([data-fitted]) .card:not(.empty) {
+    grid-template-areas:
+      'day'
+      'words'
+      'meta';
+    grid-template-rows: auto 1fr auto;
+  }
+
+  :where([data-fitted]) .picture {
+    display: none;
+  }
+
+  :where([data-fitted]) .words p {
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+}

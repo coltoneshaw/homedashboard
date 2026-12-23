@@ -157,12 +157,28 @@ its cells up to a bit over one unit. The page scrolls.
 }
 
 /* One unit tall and one cell wide, never seen: what the grid reads them from. */
-.unit {
+.unit,
+.least {
   position: absolute;
   visibility: hidden;
   pointer-events: none;
   width: var(--tile-cell);
   height: var(--tile-unit);
+}
+
+/* The top of one row: where a scrolling board rests. It takes no cell. */
+.line {
+  position: absolute;
+  inset: 0;
+  grid-row: var(--line);
+  grid-column: 1;
+  pointer-events: none;
+}
+
+/* As tall as the shortest row may be, never seen. */
+.least {
+  width: var(--wall-border-width);
+  height: var(--wall-row-least);
 }
 
 /*
@@ -188,17 +204,30 @@ it is room for a tile's count, which sits over its corner.
     scrollbar-width: thin;
   }
 
-  .grid[data-fill] > * {
+  .grid[data-fill] > .line {
     scroll-snap-align: start;
+  }
+
+  /* A board that scrolls fades out at its foot, above the dock: more is below. */
+  .room[data-board][data-scrolls] {
+    mask-image: linear-gradient(to bottom, black calc(100% - var(--room-edge)), transparent);
   }
 
   .grid[data-fill][data-fitted] {
     grid-auto-rows: var(--row-fit);
   }
 
-  /* A tile as tall as its content still gets its height: that row grows, and the board scrolls if it must. */
+  /*
+  A tile whose content cannot shrink (data-grows) makes its own row as tall
+  as it needs. Every other tile is the size its cell gives it and asks
+  nothing of its row, so only that row grows.
+  */
   .grid[data-fill][data-fitted]:has(> [data-grows]) {
     grid-auto-rows: minmax(var(--row-fit), min-content);
+  }
+
+  .grid[data-fill][data-fitted] > :not([data-grows], .unit, .least, .line) {
+    contain: size;
   }
 }
 

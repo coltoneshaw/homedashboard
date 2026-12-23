@@ -188,7 +188,7 @@ function CalendarMonth() {
   const { onPick, details } = usePicked(events.data?.events ?? []);
   return (
     <>
-      <WidgetTile label="This month" owner="family" query={events}>
+      <WidgetTile label="This month" owner="family" query={events} isGrowing>
         {(list) => (
           <MonthGrid
             month={now.today}

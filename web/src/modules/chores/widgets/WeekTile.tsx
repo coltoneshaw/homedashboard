@@ -184,7 +184,7 @@ function WeekView({ board, size }: { board: ChoresBoard; size: TileSize }) {
   const span = daySpan(board.weekStart, board.weekEnd);
   const done = `${family.doneSoFar} of ${family.dueSoFar}`;
   return (
-    <Tile label="Jobs this week" {...(size === '1x1' ? {} : { hint: span })}>
+    <Tile label="Jobs this week" isGrowing {...(size === '1x1' ? {} : { hint: span })}>
       {size === '1x1' ? (
         <Stack gap="sm">
           <Title order={1}>{done}</Title>

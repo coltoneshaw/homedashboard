@@ -46,6 +46,11 @@ interface Frame {
   */
   label: string;
   /**
+  What is in the tile cannot shrink, so its row grows to hold it (Tile's
+  isGrowing). Rare: docs/widgets.md says when.
+  */
+  isGrowing?: boolean;
+  /**
   What the tile is called in its controls ("Move Read 20 books earlier"). Left out, the label.
   */
   title?: string;
@@ -362,12 +367,14 @@ export function WidgetTile<Data = never>({
   actions = [],
   settings,
   notConnected,
+  isGrowing = false,
   ...content
 }: WidgetTileProperties<Data>) {
   const isArranging = useFrame()?.isArranging === true;
   return (
     <Tile
       label={label}
+      isGrowing={isGrowing}
       name={title}
       {...tone(owner, emphasis)}
       {...(hint ? { hint } : {})}

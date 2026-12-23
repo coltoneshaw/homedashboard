@@ -72,18 +72,7 @@ interface RowRoom {
   The tallest a row may grow, so a board of few tiles does not stretch them.
   */
   most: number;
-  /**
-  How many rows the tallest tile takes. A board that scrolls shows that many
-  at once when its rows can be a little under `least` for it, so the tile is
-  never cut at rest.
-  */
-  tallest?: number;
 }
-
-/**
-How far under the shortest a row may go so the tallest tile shows whole.
-*/
-const SQUEEZE = 0.8;
 
 /**
 How tall a board's rows are in the room it has. Every row fits when each
@@ -91,7 +80,7 @@ can be at least `least`: they share the room, up to `most` each. When they
 cannot, the board scrolls, and its rows are as tall as lets a whole number
 of them fill the room exactly, so wherever it comes to rest no row is cut.
 */
-export function fitRows({ space, rows, gap, least, most, tallest = 1 }: RowRoom): {
+export function fitRows({ space, rows, gap, least, most }: RowRoom): {
   height: number;
   scrolls: boolean;
 } {
@@ -100,10 +89,7 @@ export function fitRows({ space, rows, gap, least, most, tallest = 1 }: RowRoom)
   if (share >= least) {
     return { height: Math.floor(Math.min(share, Math.max(most, least))), scrolls: false };
   }
-  let shown = Math.max(1, Math.floor((space + gap) / (least + gap)));
-  if (shown < tallest && (space - (tallest - 1) * gap) / tallest >= least * SQUEEZE) {
-    shown = tallest;
-  }
+  const shown = Math.max(1, Math.floor((space + gap) / (least + gap)));
   return { height: Math.floor((space - (shown - 1) * gap) / shown), scrolls: true };
 }
 
@@ -115,11 +101,6 @@ export function px(value: string): number {
 }
 
 /**
-The shortest a fitted row may be, in units: below it a tile cannot show
-what it is for, and the board scrolls instead.
-*/
-const LEAST_ROW = 0.6;
-/**
 The tallest a fitted row may grow, in units, and never taller than a cell is wide.
 */
 const MOST_ROW = 1.5;
@@ -130,13 +111,19 @@ export interface Room {
   gap: number;
   unit: number;
   cell: number;
+  /**
+  The shortest a row may be (the theme's --wall-row-least): every tile's
+  smallest size draws whole at it.
+  */
+  least: number;
 }
 
 /**
 The height of a fitted board's rows: they share the room when each can be at
-least the shortest a row may be, and otherwise a whole number of them fills it.
-A board of `fixed` rows keeps them one unit tall unless the room needs them a
-little taller to end on a whole row.
+least the shortest a row may be, and otherwise a whole number of them fills it
+and the board scrolls a row at a time. A row is never squeezed under the
+shortest. A board of `fixed` rows keeps them one unit tall unless the room
+needs them a little taller to end on a whole row.
 */
 export function rowsFor(
   room: Room,
@@ -148,9 +135,8 @@ export function rowsFor(
     space: room.space,
     rows: packRows(sizes, room.columns),
     gap: room.gap,
-    least: isUnit ? room.unit : room.unit * LEAST_ROW,
+    least: isUnit ? Math.max(room.unit, room.least) : room.least,
     most: isUnit ? room.unit : Math.min(room.unit * MOST_ROW, Math.max(room.cell, room.unit)),
-    tallest: Math.max(1, ...sizes.map((size) => tileSpan(size).rows)),
   });
 }
 

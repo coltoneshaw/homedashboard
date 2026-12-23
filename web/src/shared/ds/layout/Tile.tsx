@@ -85,8 +85,8 @@ interface TileProperties extends Pick<PaperProps, 'h'> {
   */
   actions?: ReactNode;
   /**
-  The tile is as tall as what is in it, and a board's row grows to hold it, for
-  a tile whose content folds with its width (the week's day cards).
+  The tile is as tall as what is in it, and a board's row grows to hold it:
+  only for a tile whose content cannot shrink to its box (docs/widgets.md).
   */
   isGrowing?: boolean;
   children: ReactNode;

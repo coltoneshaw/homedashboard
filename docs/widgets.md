@@ -165,6 +165,12 @@ On a grid, a cell is the biggest square that lets that many across and down show
 
 What that means for a widget: it is scaled, not rearranged. A tile that should show more when it is given more cells still has to draw for its `size`.
 
+### A board that fits its window
+
+On a window wider than tall, a board with no grid fits between the header and the dock. Its rows share that height, and never go under `--wall-row-least` (12rem). When they would, the board shows as many whole rows as fit and scrolls a row at a time. A tile draws into the box it gets: a list shows fewer rows and says "And N more", a picture shrinks.
+
+`isGrowing` on a `Tile` or `WidgetTile` is the exception, for a tile whose content cannot shrink to its box (a month grid, a week of rows that must all show). Its row grows to hold it and the other rows stay as they are. Keep it rare: a tile that can draw to its box does, and `isGrowing` is not the way out of a tile that clips. The layout report (`web/scripts/layoutReport.mjs`) notes a growing row that pushes a board past its window.
+
 ## Rules that still hold
 
 - A widget's id starts with its module's id, and a module never imports another: a board names a widget by its id string.

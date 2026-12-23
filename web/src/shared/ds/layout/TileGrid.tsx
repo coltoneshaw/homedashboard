@@ -4,7 +4,7 @@ import { useElementSize } from '@mantine/hooks';
 import { useLayoutEffect, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import { pick } from '../internal/pick';
-import { FIT_QUERY, hasFreeCell, px, rowsFor } from './boardFit';
+import { FIT_QUERY, hasFreeCell, packRows, px, rowsFor } from './boardFit';
 import type { Room } from './boardFit';
 import classes from './TileGrid.module.css';
 import type { TileSize } from './tileSize';
@@ -65,12 +65,14 @@ function useRoom() {
   const room = useRef<HTMLDivElement>(null);
   const grid = useRef<HTMLDivElement>(null);
   const probe = useRef<HTMLDivElement>(null);
+  const floor = useRef<HTMLDivElement>(null);
   const [measured, setMeasured] = useState<Room>();
   useLayoutEffect(() => {
     const box = room.current;
     const inner = grid.current;
     const unit = probe.current;
-    if (!box || !inner || !unit) return undefined;
+    const least = floor.current;
+    if (!box || !inner || !unit || !least) return undefined;
     const media = matchMedia(FIT_QUERY);
     const read = () => {
       if (!media.matches) {
@@ -86,13 +88,15 @@ function useRoom() {
         gap: px(tiles.rowGap),
         unit: unit.offsetHeight,
         cell: unit.offsetWidth,
+        least: least.offsetHeight,
       };
       setMeasured((before) =>
         before?.space === next.space &&
         before.columns === next.columns &&
         before.gap === next.gap &&
         before.unit === next.unit &&
-        before.cell === next.cell
+        before.cell === next.cell &&
+        before.least === next.least
           ? before
           : next,
       );
@@ -101,13 +105,14 @@ function useRoom() {
     const observer = new ResizeObserver(read);
     observer.observe(box);
     observer.observe(unit);
+    observer.observe(least);
     media.addEventListener('change', read);
     return () => {
       observer.disconnect();
       media.removeEventListener('change', read);
     };
   }, []);
-  return { room, grid, probe, measured };
+  return { room, grid, probe, floor, measured };
 }
 
 /**
@@ -128,9 +133,12 @@ function FittedGrid({
   spare?: ReactNode;
   children: ReactNode;
 }) {
-  const { room, grid, probe, measured } = useRoom();
+  const { room, grid, probe, floor, measured } = useRoom();
   const fitted = measured ? rowsFor(measured, sizes, rows) : undefined;
   const isSpareShown = !measured || hasFreeCell(sizes, measured.columns);
+  // Where a scrolling board comes to rest: the top of each row, not of each
+  // tile, so a tile taller than the room cannot leave it resting mid-row.
+  const lines = measured && fitted?.scrolls ? packRows(sizes, measured.columns) : 0;
   return (
     <Box
       ref={room}
@@ -144,6 +152,15 @@ function FittedGrid({
         {...(fitted && { __vars: { '--row-fit': `${fitted.height}px` } })}
       >
         <Box ref={probe} className={pick(classes, 'unit')} aria-hidden />
+        <Box ref={floor} className={pick(classes, 'least')} aria-hidden />
+        {Array.from({ length: lines }, (_, line) => (
+          <Box
+            key={line}
+            className={pick(classes, 'line')}
+            __vars={{ '--line': String(line + 1) }}
+            aria-hidden
+          />
+        ))}
         {children}
         {isSpareShown ? spare : null}
       </Box>

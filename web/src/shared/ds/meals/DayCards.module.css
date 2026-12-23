@@ -53,3 +53,36 @@ short last row's cards share its width, so there is no gap at the end.
     grid-column: span 1;
   }
 }
+
+/*
+On a board fitted to its window (TileGrid's data-fitted) the week's row is
+one height. The cards share that height, a row of cards each, and their
+pictures shrink to the room left under the words, so a row of cards is
+whole wherever the board rests.
+*/
+:where([data-fitted]) .week {
+  container: week / size;
+  flex: 1 1 0;
+  min-height: 0;
+}
+
+:where([data-fitted]) .days {
+  height: 100%;
+  grid-auto-rows: minmax(0, 1fr);
+}
+
+:where([data-fitted]) .days > * {
+  min-height: 0;
+}
+
+/* A fitted week too short for two rows of cards puts all seven in one row. */
+@container week (min-width: 47.5em) and (max-height: 22em) {
+  :where([data-fitted]) .days {
+    grid-template-columns: repeat(7, minmax(0, 1fr));
+  }
+
+  :where([data-fitted]) .days > *,
+  :where([data-fitted]) .days:has(> :nth-child(7):last-child) > :nth-child(n + 5) {
+    grid-column: span 1;
+  }
+}

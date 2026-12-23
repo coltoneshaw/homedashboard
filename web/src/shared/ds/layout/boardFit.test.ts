@@ -38,29 +38,20 @@ describe('hasFreeCell', () => {
 
 describe('fitRows', () => {
   it.each([
-    // name, space, rows, gap, least, most, tallest, height, scrolls
-    ['three rows share the room', 1000, 3, 20, 100, 400, 1, 320, false],
-    ['one row stops at the most', 1000, 1, 20, 100, 400, 1, 400, false],
-    ['rows exactly at the least still fit', 336, 3, 12, 104, 400, 1, 104, false],
-    ['too many rows scroll a whole row at a time', 500, 7, 12, 113, 282, 1, 116, true],
-    [
-      'the tallest tile shows whole when a row can give a little',
-      330,
-      7,
-      12,
-      113,
-      282,
-      3,
-      102,
-      true,
-    ],
-    ['but not past what a row can give', 250, 7, 12, 113, 282, 3, 119, true],
-    ['a room for not even one row still shows one', 80, 4, 12, 113, 282, 1, 80, true],
-    ['no rows', 800, 0, 12, 113, 282, 1, 113, false],
-  ])('%s', (_name, space, rows, gap, least, most, tallest, height, scrolls) => {
-    const fit = fitRows({ space, rows, gap, least, most, tallest });
+    // name, space, rows, gap, least, most, height, scrolls
+    ['three rows share the room', 1000, 3, 20, 100, 400, 320, false],
+    ['one row stops at the most', 1000, 1, 20, 100, 400, 400, false],
+    ['rows exactly at the least still fit', 336, 3, 12, 104, 400, 104, false],
+    ['too many rows scroll a whole row at a time', 500, 7, 12, 192, 282, 244, true],
+    ['a row is never squeezed under the least', 330, 7, 12, 192, 282, 330, true],
+    ['a room for not even one row still shows one', 80, 4, 12, 192, 282, 80, true],
+    ['no rows', 800, 0, 12, 192, 282, 192, false],
+  ])('%s', (_name, space, rows, gap, least, most, height, scrolls) => {
+    const fit = fitRows({ space, rows, gap, least, most });
     expect(fit).toEqual({ height, scrolls });
     if (!fit.scrolls) return;
+    // A row that scrolls is never under the least unless the room is.
+    expect(fit.height).toBeGreaterThanOrEqual(Math.min(least, space));
     // Wherever it comes to rest, whole rows fill the room to within a row's rounding.
     const shown = Math.round((space + gap) / (fit.height + gap));
     const used = shown * fit.height + (shown - 1) * gap;
@@ -71,11 +62,12 @@ describe('fitRows', () => {
 
 describe('rowsFor, by window', () => {
   // What a board's room measures at each window: the height between the
-  // header and the dock, the columns, the gap, the unit and a cell's width.
+  // header and the dock, the columns, the gap, the unit, a cell's width and
+  // the shortest row (12rem at that window's root size).
   it.each([
     [
       'Today, 2560x1440',
-      { space: 1076, columns: 6, gap: 17, unit: 271, cell: 400 },
+      { space: 1076, columns: 6, gap: 17, unit: 271, cell: 400, least: 276 },
       today,
       'fit',
       347,
@@ -83,47 +75,47 @@ describe('rowsFor, by window', () => {
     ],
     [
       'Today, 1920x1080',
-      { space: 800, columns: 6, gap: 13, unit: 203, cell: 300 },
+      { space: 800, columns: 6, gap: 13, unit: 203, cell: 300, least: 207 },
       today,
       'fit',
       258,
       false,
     ],
     [
-      'Today, 1440x900',
-      { space: 640, columns: 5, gap: 12, unit: 188, cell: 270 },
+      'Today, 1440x900: four rows would be short, three show whole',
+      { space: 692, columns: 5, gap: 12, unit: 188, cell: 270, least: 192 },
       today,
       'fit',
-      151,
-      false,
-    ],
-    [
-      'Today, 1024x600',
-      { space: 376, columns: 3, gap: 12, unit: 188, cell: 320 },
-      today,
-      'fit',
-      117,
+      222,
       true,
     ],
     [
-      'Meals, 2560x1440',
-      { space: 1150, columns: 6, gap: 17, unit: 271, cell: 400 },
+      'Today, 1024x600: one row at a time',
+      { space: 376, columns: 3, gap: 12, unit: 188, cell: 320, least: 192 },
+      today,
+      'fit',
+      376,
+      true,
+    ],
+    [
+      'Meals, 1280x800: the week and groceries, three rows',
+      { space: 640, columns: 4, gap: 12, unit: 188, cell: 300, least: 192 },
       meals,
       'fit',
-      274,
-      false,
+      205,
+      true,
     ],
     [
       'a board of unit rows that fits',
-      { space: 900, columns: 6, gap: 12, unit: 188, cell: 300 },
+      { space: 900, columns: 6, gap: 12, unit: 188, cell: 300, least: 192 },
       meals,
       'fixed',
-      188,
+      192,
       false,
     ],
     [
       'a board of unit rows that scrolls',
-      { space: 640, columns: 4, gap: 12, unit: 188, cell: 300 },
+      { space: 640, columns: 4, gap: 12, unit: 188, cell: 300, least: 192 },
       [...today, ...today],
       'fixed',
       205,

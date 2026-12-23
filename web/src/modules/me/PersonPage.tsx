@@ -69,13 +69,6 @@ function PersonBoard({
                 </UnstyledButton>
               ))}
           </Group>
-          {person.isKid ? null : (
-            <>
-              <Button component={Link} to="/admin" kind="quiet">
-                Admin
-              </Button>
-            </>
-          )}
           <Button component={Link} to="/today">
             Back to Today
           </Button>
@@ -89,8 +82,8 @@ function PersonBoard({
 /**
 One person's own dashboard, reached by tapping their face in the dock: a
 board of their day, their jobs and stars, and their goals. A kid gets the
-very next thing in huge type; a grown-up gets a quick to-do list, the way
-into Admin and can arrange the board. What is on it comes from the other
+very next thing in huge type; a grown-up gets a quick to-do list and can
+arrange the board. What is on it comes from the other
 modules as widgets that show whoever the board is for.
 */
 export function PersonPage() {
