@@ -32,12 +32,17 @@ describe('DinnerBlock as one target', () => {
     },
   );
 
-  it('is reached from the keyboard', async () => {
+  it('is reached from the keyboard: the tile first, then Recipe', async () => {
     const act = vi.fn();
     renderUi(<DinnerBlock title="Chicken fajitas" onRecipe={act} />);
-    screen.getByRole('button', { name: 'Open the recipe for Chicken fajitas' }).focus();
+    await userEvent.tab();
+    expect(
+      screen.getByRole('button', { name: 'Open the recipe for Chicken fajitas' }),
+    ).toHaveFocus();
     await userEvent.keyboard('{Enter}');
     expect(act).toHaveBeenCalledTimes(1);
+    await userEvent.tab();
+    expect(screen.getByRole('button', { name: 'Recipe' })).toHaveFocus();
   });
 
   it('is not a target when it has nothing to do', () => {
