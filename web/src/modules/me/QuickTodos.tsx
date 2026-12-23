@@ -31,7 +31,10 @@ under them.
 */
 export function QuickTodos({ todos, left, onToggle, onEdit, onMore, add }: QuickTodosProperties) {
   return (
-    <Tile label="Quick to-dos" hint={left === 0 ? 'All done' : `${left} to go`}>
+    <Tile
+      label="Quick to-dos"
+      hint={left === 0 ? 'All done' : `${String(left)} of ${String(todos.length)} to go`}
+    >
       {todos.length === 0 ? <Text tone="quiet">Nothing to do today</Text> : null}
       <FitList
         label="Quick to-dos"

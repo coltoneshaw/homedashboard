@@ -68,7 +68,9 @@ export function PersonCard({
         <Title order={3} className={pick(scale, 'name')}>
           {name}
         </Title>
-        <Text size="sm">{left === 0 ? 'All done' : `${left} left`}</Text>
+        <Text size="sm">
+          {left === 0 ? 'All done' : `${String(left)} of ${String(todos.length)} left`}
+        </Text>
       </Stack>
     </Group>
   );
