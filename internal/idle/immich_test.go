@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"image/jpeg"
 	"io"
+	"log/slog"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -230,6 +231,72 @@ func TestImmichRefusesAnAddressThatIsNotHTTP(t *testing.T) {
 			got := immichPost(t, env, "check", http.StatusConflict)
 			if got.State == "connected" || strings.Contains(got.Failure, address) {
 				t.Fatalf("an address of %q: %+v", address, got)
+			}
+		})
+	}
+}
+
+// An Immich, or a proxy in front of it, can answer with a message that
+// quotes the key it was sent. Whichever call fails, the key must not reach a
+// log line, the call log, a notice or any response.
+func TestImmichKeyIsInNoLogNoticeOrResponseWhenACallFails(t *testing.T) {
+	t.Parallel()
+	for _, failing := range []string{"/api/albums", "/api/albums/", "/api/assets/"} {
+		t.Run(failing, func(t *testing.T) {
+			t.Parallel()
+			var fail atomic.Bool
+			real := immich.New(nil)
+			standIn := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				path := r.URL.Path
+				hit := path == failing || (strings.HasSuffix(failing, "/") && strings.HasPrefix(path, failing) && path != "/api/albums")
+				if fail.Load() && hit {
+					w.Header().Set("Content-Type", "application/json")
+					w.WriteHeader(http.StatusUnauthorized)
+					_, _ = io.WriteString(w, `{"message":"bad key `+r.Header.Get("X-Api-Key")+`"}`)
+					return
+				}
+				real.ServeHTTP(w, r)
+			}))
+			t.Cleanup(standIn.Close)
+
+			var logged bytes.Buffer
+			log := slog.New(slog.NewTextHandler(&logged, &slog.HandlerOptions{Level: slog.LevelDebug}))
+			env := moduletest.New(t, apitest.WithLog(log),
+				apitest.WithSecrets(map[string]map[string]string{idle.ImmichKey: {"API_KEY": immich.APIKey}}))
+			set := apitest.Do(t, env.AsParent(t), http.MethodPut, "/api/v1/integrations/"+idle.ImmichKey,
+				wire.IntegrationInput{Settings: map[string]string{"url": standIn.URL}})
+			apitest.WantStatus(t, set, http.StatusOK)
+			immichPost(t, env, "sync", http.StatusOK)
+			photos := photosAs(t, env.AsDevice(t))
+			if len(photos.Photos) == 0 {
+				t.Fatal("no photos to fetch")
+			}
+
+			fail.Store(true)
+			var said []byte
+			read := func(resp *http.Response) {
+				b, _ := io.ReadAll(resp.Body)
+				_ = resp.Body.Close()
+				said = append(said, b...)
+				for _, v := range resp.Header {
+					said = append(said, []byte(strings.Join(v, " "))...)
+				}
+			}
+			for _, what := range []string{"check", "sync"} {
+				read(apitest.Do(t, env.AsParent(t), http.MethodPost, "/api/v1/integrations/"+idle.ImmichKey+"/"+what, nil))
+			}
+			read(apitest.Do(t, env.AsDevice(t), http.MethodGet, photos.Photos[0].URL, nil))
+			for _, c := range []*apitest.Client{env.AsParent(t), env.AsDevice(t)} {
+				for _, p := range []string{"/api/v1/integrations", "/api/v1/integrations/states", "/api/v1/idle/photos", "/api/v1/notices", "/api/v1/logs"} {
+					read(apitest.Do(t, c, http.MethodGet, p, nil))
+				}
+			}
+			if logged.Len() == 0 {
+				t.Fatal("nothing was logged, so the test proves nothing")
+			}
+			said = append(said, logged.Bytes()...)
+			if bytes.Contains(said, []byte(immich.APIKey)) {
+				t.Errorf("the key reached a log line, notice or response")
 			}
 		})
 	}

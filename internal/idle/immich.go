@@ -86,6 +86,7 @@ func call(conn *outside.Conn, root, path string) outside.Call {
 	return outside.Call{
 		URL:      root + "/api" + path,
 		Header:   http.Header{"X-Api-Key": {conn.Secret("API_KEY").Reveal()}},
+		Redact:   []outside.Secret{conn.Secret("API_KEY")},
 		SameHost: true,
 	}
 }
