@@ -98,6 +98,11 @@ func (p Principal) Parent() bool {
 	}
 }
 
+// CanStepUp reports whether a parent could take this reader's place at the
+// screen with their PIN: an enrolled screen or a kid signed in on one. A
+// token or a proxy sign-in has no screen to step in at.
+func (p Principal) CanStepUp() bool { return p.Kind == KindDevice || p.Kind == KindPIN }
+
 // Kid reports whether the principal is a child signed in as themselves, by
 // PIN at the wall or through the proxy on their own phone. A wall device with
 // nobody signed in is not a kid, and neither is a parent.

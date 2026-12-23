@@ -159,7 +159,7 @@ func entryValue(g *scoredGoal, in wire.GoalEntryLog, who auth.Principal) error {
 		case in.ValueMilli != tickMilli:
 			return kit.Invalid("A step is done or not: its value is one.")
 		case g.steps[i].IsGate && !canManage(who):
-			return home.ErrForbidden
+			return kit.NeedsParent()
 		}
 		return nil
 	}
@@ -217,7 +217,7 @@ func (s *Service) void(ctx context.Context, id int64) (wire.GoalEntry, error) {
 	}
 	if e.StepID != nil && !canManage(v.who) &&
 		slices.ContainsFunc(g.steps, func(st stepRow) bool { return st.ID == *e.StepID && st.IsGate }) {
-		return wire.GoalEntry{}, home.ErrForbidden
+		return wire.GoalEntry{}, kit.NeedsParent()
 	}
 	if e.PersonID != nil {
 		if err := kit.ActFor(ctx, *e.PersonID); err != nil {
