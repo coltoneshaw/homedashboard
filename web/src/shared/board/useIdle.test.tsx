@@ -219,12 +219,12 @@ describe('the shell forgets who is here', () => {
     await screen.findByText('Family from the server');
     await user.click(dock().getByRole('button', { name: 'Fi' }));
     await waitFor(() => {
-      expect(dock().getByRole('button', { name: 'Fi' })).toHaveAttribute('aria-pressed', 'true');
+      expect(dock().getByRole('button', { name: 'Signed in: Fi' })).toBeVisible();
     });
     // Well past the screen's 90 seconds: still here.
     await wait(299);
     expect(server.log).toEqual([`face ${String(FI)}`]);
-    expect(dock().getByRole('button', { name: 'Fi' })).toHaveAttribute('aria-pressed', 'true');
+    expect(dock().getByRole('button', { name: 'Signed in: Fi' })).toBeVisible();
     // The PIN session's 300 seconds.
     await wait(1);
     await waitFor(() => {
@@ -238,7 +238,7 @@ describe('the shell forgets who is here', () => {
     await screen.findByText('Family from the server');
     await user.click(dock().getByRole('button', { name: 'Fi' }));
     await waitFor(() => {
-      expect(dock().getByRole('button', { name: 'Fi' })).toHaveAttribute('aria-pressed', 'true');
+      expect(dock().getByRole('button', { name: 'Signed in: Fi' })).toBeVisible();
     });
     await wait(90);
     await waitFor(() => {
@@ -258,7 +258,7 @@ describe('the shell forgets who is here', () => {
       await user.click(within(pad).getByRole('button', { name: digit }));
     }
     await waitFor(() => {
-      expect(dock().getByRole('button', { name: 'Alex' })).toHaveAttribute('aria-pressed', 'true');
+      expect(dock().getByRole('button', { name: 'Signed in: Alex' })).toBeVisible();
     });
     await user.click(dock().getByRole('button', { name: 'Fi' }));
     expect(await screen.findByText('Alex for Fi')).toBeInTheDocument();

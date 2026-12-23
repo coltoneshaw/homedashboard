@@ -1,6 +1,7 @@
 import { act, fireEvent, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
+import { Route, Routes } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Notice } from '@/lib/wire';
 import { Button } from '@/shared/ds';
@@ -10,6 +11,7 @@ import { AlertHost } from '../AlertHost';
 import { IdleHost } from './IdleHost';
 import type { IdleAlbum } from './IdleScreen';
 import { everyPace } from './collage';
+import { motion } from './motion';
 import type { Photo, Shape } from './collage';
 
 const album = vi.hoisted((): { current: IdleAlbum } => ({ current: { kind: 'loading' } }));
@@ -259,7 +261,56 @@ describe('the timers', () => {
   });
 });
 
+function Today() {
+  const [pressed, setPressed] = useState(0);
+  return (
+    <>
+      <Button
+        onClick={() => {
+          setPressed((n) => n + 1);
+        }}
+      >
+        On Today
+      </Button>
+      <p>Today pressed {pressed}</p>
+    </>
+  );
+}
+
+function Pages() {
+  return (
+    <>
+      <Routes>
+        <Route path="/" element={<Today />} />
+        <Route path="/elsewhere" element={<p>Elsewhere</p>} />
+      </Routes>
+      <Wall />
+    </>
+  );
+}
+
 describe('waking', () => {
+  it.each([
+    { kind: 'wall' as const, by: 'touch', page: 'Today pressed 0' },
+    { kind: 'wall' as const, by: 'key', page: 'Today pressed 0' },
+    { kind: 'browser' as const, by: 'touch', page: 'Elsewhere' },
+    { kind: 'browser' as const, by: 'key', page: 'Elsewhere' },
+  ])('a $kind woken by a $by shows "$page"', async ({ kind, by, page }) => {
+    serve({ deviceKind: kind });
+    renderUi(<Pages />, { route: '/elsewhere' });
+    await goIdle();
+    if (by === 'touch') {
+      const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+      await user.click(screen.getByRole('button', { name: 'Open the wall' }));
+    } else {
+      fireEvent.keyDown(document.body, { key: 'Enter' });
+      fireEvent.keyUp(document.body, { key: 'Enter' });
+    }
+    await wait(motion.wakeMs + 50);
+    expect(idle()).toBeNull();
+    expect(screen.getByText(page)).toBeInTheDocument();
+  });
+
   it('swallows the key coming up too, so Enter does not press what is under the wall', async () => {
     serve();
     renderUi(<Wall />);

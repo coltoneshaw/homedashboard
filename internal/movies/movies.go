@@ -6,7 +6,12 @@
 // The tables, the routes and the sync come in later changes.
 package movies
 
-import "github.com/coltoneshaw/homedashboard/internal/home"
+import (
+	"sync"
+	"time"
+
+	"github.com/coltoneshaw/homedashboard/internal/home"
+)
 
 // ID is the module's key and its topic.
 const ID = "movies"
@@ -14,7 +19,21 @@ const ID = "movies"
 // Service is the movies module.
 type Service struct {
 	deps home.Deps
+
+	mu sync.Mutex
+	// loading are the detail reads in flight, by film id, so that two first
+	// reads of one film ask Seerr once.
+	loading map[int64]chan struct{}
+	// failed is when a call to Seerr last failed, by what was asked for. It
+	// is memory only: a restart forgets it, which at worst asks again.
+	failed map[ask]time.Time
+	// budget is the unknown-id lookups left, a token bucket refilled at
+	// unknownPerMinute; spentAt is when it was last topped up.
+	budget  float64
+	spentAt time.Time
 }
 
 // New builds the service.
-func New(deps home.Deps) *Service { return &Service{deps: deps} }
+func New(deps home.Deps) *Service {
+	return &Service{deps: deps, loading: map[int64]chan struct{}{}, failed: map[ask]time.Time{}, budget: unknownPerMinute}
+}

@@ -20,7 +20,7 @@ export function renderUi(
   }: { route?: string; surface?: 'wall' | 'admin'; modules?: readonly Module[] } = {},
 ) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  return render(
+  const result = render(
     <QueryClientProvider client={client}>
       <ThemedMantine surface={surface === 'wall' ? everyday : 'admin'}>
         <RegistryProvider modules={registered}>
@@ -29,6 +29,7 @@ export function renderUi(
       </ThemedMantine>
     </QueryClientProvider>,
   );
+  return Object.assign(result, { client });
 }
 
 export { renderAdmin, renderModule } from './renderModule';

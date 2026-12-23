@@ -12,6 +12,7 @@ import { useTodoToggle } from './api/useTodoToggle';
 import { useCanChangeTasks } from './api/useCanChangeTasks';
 import { AddTask } from './tasks/AddTask';
 import { TaskDialog } from './tasks/TaskDialog';
+import { WholeList } from './tasks/WholeList';
 
 /**
 The person a board is for and their day, or nothing on a board that is nobody's.
@@ -55,17 +56,22 @@ function TodoList({
   person,
 }: {
   items: readonly Todo[];
-  person: { id: number; left: number };
+  person: { id: number; name: string; left: number };
 }) {
   const { toggle, dialogs } = useTodoToggle(items, person.id);
   const canChange = useCanChangeTasks(person.id);
   const [editing, setEditing] = useState<number>();
+  const [isOpen, setIsOpen] = useState(false);
+  const todos = todoRows(items);
   return (
     <>
       <QuickTodos
-        todos={todoRows(items)}
+        todos={todos}
         left={person.left}
         onToggle={toggle}
+        onMore={() => {
+          setIsOpen(true);
+        }}
         {...(canChange && {
           onEdit: setEditing,
           add: <AddTask personId={person.id} />,
@@ -73,6 +79,16 @@ function TodoList({
       />
       {dialogs}
       <OffBoard>
+        <WholeList
+          person={person}
+          todos={todos}
+          opened={isOpen}
+          onClose={() => {
+            setIsOpen(false);
+          }}
+          onToggle={toggle}
+          onEdit={canChange ? setEditing : undefined}
+        />
         <TaskDialog
           personId={person.id}
           // Whoever opened it left: it closes with them.

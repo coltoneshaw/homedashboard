@@ -345,3 +345,24 @@ One dinner a day. `GET /meals/plan?from=YYYY-MM-DD&to=YYYY-MM-DD` (both required
 - **Which value is the day's own and which is a fallback.** `cookPersonId` is the day's cook if one was set, else the recipe's usual cook. `serveTime` (HH:MM, household zone) is the day's if set, else the household's dinner time setting. `servings` is the day's, else the recipe's (left out for a free-title day). `totalMin` is the recipe's prep plus cook minutes, left out for a day with no recipe, a recipe that is gone or a sum of 0.
 - **`toBuy` and `prep` are placeholders for now.** `toBuy` is `{count, firstName?}` and `prep` is a list of `{id, text, doOn, atTime?, personId?, doneAt?}`. The grocery list and the ahead steps are later jobs, so today every day answers `toBuy.count` 0 and `prep` `[]`. The shape is fixed so the wire does not change then. A later job adds stock to the day.
 - **Writes are a parent's.** `PUT /meals/plan/{date}` takes `{recipeId | title (exactly one), cookPersonId?, serveTime?, servings?, note?}`, sets or replaces the whole day (what the body leaves out is cleared) and answers the day. 422 for both or neither of `recipeId` and `title`, a recipe that is archived or unknown, a cook who is not a person, a date more than a year ahead or more than 60 days back. `DELETE /meals/plan/{date}` answers 204 whether or not the day was planned. Both tell `meals` and `today`, record who did it, and at a bare wall answer 403 `parent_needed`; `X-Parent-Pin` on the one write is accepted and the day is credited to that parent.
+
+## 12. Movies
+
+Films come from Seerr and are kept as a cache, never the family's own data (the purge clears anything older than 150 days). Any enrolled screen reads.
+
+### One film
+
+`GET /movies/films/{id}` answers a `FilmDetail`: `{id, title, releaseDate?, runtimeMin?, age, certification?, posterVersion?, state, askedBy?, askedByName?, isFriday, overview?}`. `id` is TMDB's id, 1 to 2147483647 (else 422). The server sends no sentence; the screen draws the age and state words.
+
+- **Where it comes from.** The kept row when its details are under 7 days old, else Seerr's `/movie/{id}`, which is stored. `certification` and `age` come from `AgeOf` (the US rating; G is `everyone`, PG is `sevenUp`, anything else, no rating and any adult film is `grownUps`). Two first reads of one film ask Seerr once and make one row.
+- **`state` is only what Seerr's media status says, for now.** Media status 5 is `home`; 2 (pending) and 3 (processing) are `coming`; anything else, a film with no `mediaInfo` and a number nobody knows included, is `available`. `waiting`, `declined`, `askedBy` and `askedByName` come with the requests job, and `isFriday` is `false` until the Friday job. The status is kept on `movie_films.media_status` and is changed only by a detail read, never by a list.
+- **Who sees it.** The reader's sight on the film's age (`movies.films`, `.sevenup`, `.grownups`). A film the reader may not see answers 404, with the same body as an id nobody knows. A parent sees every film.
+- **When Seerr cannot answer.** With a kept row, the row is answered however old it is. With none, 404, and nothing is stored. An id Seerr does not know is 404 and is not stored. After a failed ask for a film, Seerr is not asked again about it for 10 minutes (memory only).
+
+### A poster
+
+`GET /movies/films/{id}/poster` answers the poster as `image/jpeg`. 404 when the film is not kept yet (a poster is never fetched for an id nobody read the film of), not for the reader, has no poster, or the poster could not be fetched. Any query string is ignored: `?v=` (the film's `posterVersion`) only keeps a browser's copy right.
+
+- **Where the bytes come from.** `{Seerr address}/imageproxy/tmdb/t/p/w500{poster path}` through the connection, with no key sent (the proxy needs none). The path is only the film's own row, which holds only paths of the shape `/name.jpg`. At most 2 MiB, and only if the bytes begin as a JPEG (Seerr says `image/jpg`); stored as `image/jpeg`. Fetched on the first ask and again after 30 days; if Seerr is down then, the old copy is served.
+- **Headers.** `Content-Type: image/jpeg`, `ETag` from the poster path and the time it was fetched, `Cache-Control: private, max-age=86400`, `X-Content-Type-Options: nosniff`. `If-None-Match` with the ETag answers 304.
+- **A failed fetch** (Seerr down, not a JPEG, too big) answers 404 and is not tried again for 10 minutes, so a broken Seerr is not hit by every tile.

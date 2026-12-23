@@ -1,4 +1,4 @@
-import { use, useEffect, useState } from 'react';
+import { use, useEffect, useEffectEvent, useState } from 'react';
 import { useNavigate } from 'react-router';
 import { StayContext, useIdle } from '../useIdle';
 import { useSession } from '../useSession';
@@ -11,9 +11,9 @@ import { useWakeLock } from './useWakeLock';
 /**
 The wall when nobody is using it. Mounted once by `Screen`. After the
 screen's idle seconds (the same wait that forgets who is here) it draws the
-photo collage over everything. The first touch or key only wakes it: the
-screen underneath is the one the wall was on, and the touch is not also
-given to whatever was under it: the collage lifts away over a fifth of a
+photo collage over everything. The first touch or key only wakes it: a
+screen enrolled as a wall opens Today, a browser the screen it was on, and
+the touch is not also given to whatever is under it: the collage lifts away over a fifth of a
 second while the wall under it already takes touches. A phone never shows
 it.
 */
@@ -31,6 +31,12 @@ export function IdleHost() {
     setIsIdle(true);
   });
   const navigate = useNavigate();
+  // A wall wakes on Today, whatever it was on; a browser goes back to where it
+  // was. The touch or key that wakes it does nothing else.
+  const wake = () => {
+    setIsIdle(false);
+    if (session?.deviceKind === 'wall') void navigate('/');
+  };
 
   const isShown = isIdle && waits > 0;
   const album = useIdleAlbum(isShown);
@@ -51,23 +57,24 @@ export function IdleHost() {
     };
   }, [isLeaving]);
   useWakeLock(isShown);
+  const wakeOnKey = useEffectEvent(wake);
   useEffect(() => {
     if (!isShown) return;
-    const wake = (event: KeyboardEvent) => {
+    const onKey = (event: KeyboardEvent) => {
       event.preventDefault();
       event.stopPropagation();
       // Space and Enter press their button when the key comes up: that is
       // the wake's too, and does not reach what is under the wall.
       document.addEventListener('keyup', swallow, { capture: true, once: true });
-      setIsIdle(false);
+      wakeOnKey();
     };
     const swallow = (event: KeyboardEvent) => {
       event.preventDefault();
       event.stopPropagation();
     };
-    document.addEventListener('keydown', wake, { capture: true });
+    document.addEventListener('keydown', onKey, { capture: true });
     return () => {
-      document.removeEventListener('keydown', wake, { capture: true });
+      document.removeEventListener('keydown', onKey, { capture: true });
     };
   }, [isShown]);
 
@@ -77,9 +84,7 @@ export function IdleHost() {
       album={album}
       isLeaving={!isShown}
       canConnect={session?.canAdmin === true}
-      onWake={() => {
-        setIsIdle(false);
-      }}
+      onWake={wake}
       onConnect={() => {
         void navigate('/admin/integrations');
       }}

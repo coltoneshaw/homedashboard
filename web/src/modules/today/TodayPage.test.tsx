@@ -82,7 +82,7 @@ describe('TodayPage', () => {
     expect(screen.getByText('Dinners this week')).toBeVisible();
     expect(screen.queryByText('Start by 9 am')).not.toBeInTheDocument();
     expect(screen.getByText("Everyone's day")).toBeVisible();
-    expect(await screen.findAllByText('2 left')).not.toHaveLength(0);
+    expect(await screen.findAllByText(/^2 of \d+ left$/)).not.toHaveLength(0);
   });
 
   it('asks who it is for an up-for-grabs job and takes it as them', async () => {
@@ -121,12 +121,11 @@ describe('TodayPage', () => {
     expect(within(sheet).queryByText('Start the rice.')).toBeNull();
   });
 
-  it('says how many more a person has, and opens the whole list from the name', async () => {
+  it('says how many a person has left, and opens the whole list from the name', async () => {
     stubApi({ 'GET /people': peopleToday, 'GET /todos': todosToday });
     renderUi(<TodayPage />, { route: '/today' });
-    const left = await screen.findAllByText('4 left · 2 more inside');
+    const left = await screen.findAllByText(/^4 of \d+ left$/);
     expect(left.length).toBeGreaterThan(0);
-    expect(screen.queryByText('Pack my school bag')).not.toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: "Open Wren's list" }));
     const dialog = await screen.findByRole('dialog', { name: 'Everything for Wren today' });
     expect(within(dialog).getByRole('checkbox', { name: 'Pack my school bag' })).toBeVisible();
