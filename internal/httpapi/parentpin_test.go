@@ -525,7 +525,7 @@ func TestParentPINIsNeverLogged(t *testing.T) {
 	withPIN(wall, alexPIN).Sign(req)
 	gone := make(chan error, 1)
 	go func() {
-		resp, err := http.DefaultClient.Do(req) //nolint:bodyclose // canceled: there is no body to close
+		resp, err := http.DefaultClient.Do(req)
 		if resp != nil {
 			_ = resp.Body.Close()
 		}
