@@ -215,7 +215,8 @@ const GIVE = 0.8;
 
 /**
 How many rows a scrolling board shows at once, and the rows it rests on, so
-that at rest no tile is cut by its top or bottom edge. As many as fit at the
+that at rest no tile is cut by its top or bottom edge. Every row when they
+fit a fifth under the shortest (nothing scrolls); else as many as fit at the
 shortest row if that works; otherwise fewer, but never fewer than its tallest
 tile takes; otherwise more, with rows down to a fifth under the shortest (the
 floor gives way rather than a tile being cut). Past that, it rests on the top
@@ -234,6 +235,8 @@ function showRows({
   gap: number;
   least: number;
 }): { count: number; rests: readonly number[]; end: number } {
+  // The whole board in view beats any scroll: the floor gives way for it first.
+  if ((space - (rows - 1) * gap) / rows >= least * GIVE) return { count: rows, rests: [], end: rows };
   const atFloor = Math.max(1, Math.floor((space + gap) / (least + gap)));
   const tallest = Math.max(1, ...places.map((place) => place.rows));
   for (let count = Math.min(atFloor, rows); count >= tallest; count--) {

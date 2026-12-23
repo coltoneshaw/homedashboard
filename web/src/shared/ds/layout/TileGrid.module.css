@@ -212,6 +212,22 @@ it is room for a tile's count, which sits over its corner.
     scroll-snap-align: start;
   }
 
+  /*
+  A board that fits its window keeps the columns it was arranged on, only
+  narrower, from 59em across: on a laptop the tiles beside each other at the
+  wall stay beside each other, and no wide tile drops under a tall one and
+  leaves the room beside it empty.
+  */
+  @container board (min-width: 59em) {
+    .grid[data-fill][data-most='5'] {
+      --sg-cols: 5;
+    }
+
+    .grid[data-fill][data-most='6'] {
+      --sg-cols: 6;
+    }
+  }
+
   /* A board that scrolls fades out at its foot, above the dock: more is below. */
   .room[data-board][data-scrolls] {
     mask-image: linear-gradient(to bottom, black calc(100% - var(--room-edge)), transparent);

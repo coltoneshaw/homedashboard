@@ -91,12 +91,20 @@ describe('rowsFor, by window', () => {
       false,
     ],
     [
-      'Today, 1440x900: four rows would be short, three show whole',
+      'Today, 1440x900: four rows a little short of the floor all show, nothing scrolls',
       { space: 692, columns: 5, gap: 12, unit: 188, cell: 270, least: 200 },
       today,
       'fit',
-      222,
-      true,
+      164,
+      false,
+    ],
+    [
+      'Chores at the wall, 2560x1440: four rows 1px short of the floor all show',
+      { space: 1199, columns: 6, gap: 16, unit: 270, cell: 400, least: 288 },
+      ['2x1', '2x1', '2x1', '2x1', '2x1', '2x1', '1x1', '1x1', '2x2'] as const,
+      'fit',
+      287,
+      false,
     ],
     [
       'Today, 1024x600: one row at a time',
@@ -190,13 +198,13 @@ describe('restRows', () => {
     expect(fit).toEqual({ height: 200, scrolls: true, rests: [0, 1], end: 4 });
   });
 
-  it('Today at 1440x900 rests on whole rows only', () => {
+  it('Today in a short room rests on whole rows only', () => {
     const fit = rowsFor(
-      { space: 692, columns: 5, gap: 12, unit: 188, cell: 270, least: 200 },
+      { space: 600, columns: 5, gap: 12, unit: 188, cell: 270, least: 200 },
       today,
       'fit',
     );
-    expect(fit).toEqual({ height: 222, scrolls: true, rests: [0, 3], end: 6 });
+    expect(fit).toEqual({ height: 192, scrolls: true, rests: [0, 3], end: 6 });
   });
 });
 
