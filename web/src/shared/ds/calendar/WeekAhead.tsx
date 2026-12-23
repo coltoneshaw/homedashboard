@@ -6,6 +6,7 @@ import {
   IconSnowflake,
   IconSun,
 } from '@tabler/icons-react';
+import type { ReactNode } from 'react';
 import { Icon } from '../base/Icon';
 import { Panel } from '../base/Panel';
 import { Text } from '../base/Text';
@@ -82,6 +83,10 @@ interface WeekAheadProperties {
   Called with a line's or a bar's id when it is pressed.
   */
   onPick?: (id: string) => void;
+  /**
+  Small controls at the end of the label row: adding an event.
+  */
+  actions?: ReactNode;
 }
 
 const skies = {
@@ -149,6 +154,7 @@ export function WeekAhead({
   maxLines,
   onOpen,
   onPick,
+  actions,
 }: WeekAheadProperties) {
   const NowIcon = now ? skies[now.sky] : undefined;
   const columns = { '--week-days': String(days.length) };
@@ -160,7 +166,12 @@ export function WeekAhead({
     })
     .filter((bar) => bar.isInWeek && bar.length > 0);
   return (
-    <Tile label="This week" isGrowing={onOpen === undefined} {...(onOpen ? { onOpen } : {})}>
+    <Tile
+      label="This week"
+      isGrowing={onOpen === undefined}
+      {...(onOpen ? { onOpen } : {})}
+      {...(actions === undefined ? {} : { actions })}
+    >
       <Group gap="lg" wrap="nowrap" align="stretch" flex={1} mih={0}>
         {now && NowIcon ? (
           <>

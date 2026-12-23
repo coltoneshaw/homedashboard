@@ -55,6 +55,11 @@ interface DayScheduleProperties {
   Called with an event's id when it is pressed.
   */
   onPick?: (id: string) => void;
+  /**
+  Called with the minutes after midnight an empty hour starts at when it is
+  tapped: adding an event then. Left out, the hours do nothing.
+  */
+  onAdd?: (minutes: number) => void;
 }
 
 const two = (value: number) => String(value).padStart(2, '0');
@@ -228,6 +233,7 @@ export function DaySchedule({
   toHour,
   now,
   onPick,
+  onAdd,
 }: DayScheduleProperties) {
   const signature = `${date}|${people
     .map((person) =>
@@ -393,11 +399,19 @@ export function DaySchedule({
                 getTimeSlotProps: ({ end }: { end: string }) =>
                   end <= `${date} ${clock(now)}` ? { 'data-past': true } : {},
               })}
-              {...(onPick && {
+              {...((onPick ?? onAdd) && {
                 // A still picture unless something can be pressed.
                 mode: 'default' as const,
+              })}
+              {...(onPick && {
                 onEventClick: (event) => {
                   onPick(String(event.id));
+                },
+              })}
+              {...(onAdd && {
+                onTimeSlotClick: ({ slotStart }) => {
+                  const [hour = 0, minute = 0] = slotStart.slice(11, 16).split(':', 2).map(Number);
+                  onAdd(hour * 60 + minute);
                 },
               })}
               {...(now === undefined ? {} : { getCurrentTime: () => `${date} ${clock(now)}` })}

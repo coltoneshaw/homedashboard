@@ -6,6 +6,8 @@ import type { SheetProperties } from '@/shared/board';
 import { Sheet, StepNav, WeekAgenda } from '@/shared/ds';
 import { QueryState } from '@/shared/ui/QueryState';
 import { agendaOf, datesOf, monthAround, monthFrom } from './calendarViews';
+import { AddButtons } from './AddButtons';
+import { useAdding } from './useAdding';
 import { usePicked } from './usePicked';
 import { useCalendarEvents } from './useCalendar';
 
@@ -29,6 +31,7 @@ export function WeekSheet({ subject, onClose }: SheetProperties) {
     ...(week.data?.events ?? []),
     ...(monthEvents.data?.events ?? []),
   ]);
+  const { add, actions, adding } = useAdding();
   const step = (by: -1 | 1) => {
     setWeeks(weeks + by);
     setMonths(0);
@@ -51,6 +54,7 @@ export function WeekSheet({ subject, onClose }: SheetProperties) {
       onClose={onClose}
       title={weeks === 0 ? 'This week' : 'Week'}
       aside={`${weekdayShortDay(from)} to ${weekdayShortDay(to)}`}
+      {...(actions && { actions: <AddButtons actions={actions} /> })}
     >
       <QueryState query={week}>
         {(list) => {
@@ -81,11 +85,17 @@ export function WeekSheet({ subject, onClose }: SheetProperties) {
                 />
               }
               onPick={onPick}
+              {...(add && {
+                onAdd: (day: string) => {
+                  add(day);
+                },
+              })}
             />
           );
         }}
       </QueryState>
       {details}
+      {adding}
     </Sheet>
   );
 }

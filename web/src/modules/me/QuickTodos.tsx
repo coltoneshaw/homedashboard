@@ -1,22 +1,23 @@
-import { Box, Group, Stack, TextInput } from '@mantine/core';
-import { useState } from 'react';
-import { Button, Text, TickRow, Tile } from '@/shared/ds';
+import { Stack } from '@mantine/core';
+import { Text, TickRow, Tile } from '@/shared/ds';
+import type { TodoRow } from './api/todoRows';
 
 interface QuickTodosProperties {
-  todos: readonly { id: string; title: string; isDone: boolean }[];
+  todos: readonly TodoRow[];
+  /**
+  How many are left today: the server's number for this person.
+  */
+  left: number;
   onToggle: (id: string, isDone: boolean) => void;
-  onAdd: (title: string) => void;
 }
 
 /**
-A grown-up's own short list: tick things off, and type a new one to add it.
+A grown-up's own list for today: tick things off.
 */
-export function QuickTodos({ todos, onToggle, onAdd }: QuickTodosProperties) {
-  const [draft, setDraft] = useState('');
-  const left = todos.filter((todo) => !todo.isDone).length;
+export function QuickTodos({ todos, left, onToggle }: QuickTodosProperties) {
   return (
     <Tile label="Quick to-dos" hint={left === 0 ? 'All done' : `${left} to go`}>
-      {todos.length === 0 ? <Text tone="quiet">Nothing on the list.</Text> : null}
+      {todos.length === 0 ? <Text tone="quiet">Nothing to do today</Text> : null}
       <Stack gap="xs">
         {todos.map((todo) => (
           <TickRow
@@ -29,33 +30,6 @@ export function QuickTodos({ todos, onToggle, onAdd }: QuickTodosProperties) {
           />
         ))}
       </Stack>
-      <Box
-        component="form"
-        mt="auto"
-        onSubmit={(event) => {
-          event.preventDefault();
-          const title = draft.trim();
-          if (title === '') return;
-          onAdd(title);
-          setDraft('');
-        }}
-      >
-        <Group gap="sm" wrap="nowrap">
-          <TextInput
-            flex={1}
-            size="md"
-            aria-label="New to-do"
-            placeholder="Add a to-do"
-            value={draft}
-            onChange={(event) => {
-              setDraft(event.currentTarget.value);
-            }}
-          />
-          <Button type="submit" size="md" kind="family">
-            Add
-          </Button>
-        </Group>
-      </Box>
     </Tile>
   );
 }

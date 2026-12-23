@@ -1,6 +1,5 @@
 import { defineModule } from '@/shared/board';
 import { PersonPage } from './PersonPage';
-import { useTodosLeft } from './todosStore';
 import { myDayWidget, personWidget, quickTodosWidget, whatsNextWidget } from './widgets';
 import { TasksAdmin } from './TasksAdmin';
 
@@ -13,7 +12,6 @@ export const meModule = defineModule({
   name: 'People',
   routes: [{ path: '/me/:personId', Component: PersonPage }],
   widgets: [personWidget, myDayWidget, whatsNextWidget, quickTodosWidget],
-  useAttention: useTodosLeft,
   admin: [
     {
       path: 'tasks',

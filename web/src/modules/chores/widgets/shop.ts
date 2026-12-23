@@ -25,34 +25,12 @@ export function agoWords(instant: string, today: Day, timezone: string): string 
 }
 
 /**
-How long after a choice the person who made it may still take it back. The
-server decides; this only says when to stop offering.
+Whether to offer Undo on a choice: when the server says this reader, on this
+screen, may take it back, and until the time it gave, by the server's clock.
+The server is still the judge; a late tap is refused in its words.
 */
-export const UNDO_MS = 5 * 60 * 1000;
-
-/**
-Who is here, as Undo needs it: nobody (a bare wall), or the signed-in person
-and whether they are a parent.
-*/
-export interface Undoer {
-  personId?: number;
-  isParent: boolean;
-}
-
-/**
-Whether to offer Undo on a choice, as far as the screen can tell what the
-server allows: only a buy not given back; a parent any time; a signed-in
-person on their own buy, for five minutes by the server's clock; never at a
-bare wall for now. The server decides; a refusal is shown in its words.
-*/
-export function isUndoable(last: Redemption, at: number, here: Undoer): boolean {
-  if (last.kind !== 'buy' || last.isRefunded) return false;
-  if (here.isParent) return true;
-  return (
-    here.personId !== undefined &&
-    last.personId === here.personId &&
-    at - Date.parse(last.at) < UNDO_MS
-  );
+export function isUndoable(last: Redemption, at: number): boolean {
+  return last.canUndo && (!last.undoUntil || at < Date.parse(last.undoUntil));
 }
 
 /**

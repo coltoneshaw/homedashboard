@@ -8,7 +8,7 @@ import { QueryState } from '@/shared/ui/QueryState';
 import { useRewardShop } from '../api/useRewardShop';
 import { BoughtLine } from './BoughtLine';
 import { WHEEL } from './ids';
-import { agoWords, UNDO_MS } from './shop';
+import { agoWords, isUndoable } from './shop';
 import { useRewardChoice } from './useRewardChoice';
 import classes from './RewardsTile.module.css';
 
@@ -121,7 +121,7 @@ function ShopView(properties: ShopViewProperties) {
   const last = shop.lastRedemption;
   if (rows < 2) {
     // Short of room, the last choice shows only while it can still be taken back.
-    const isRecent = last !== undefined && at - Date.parse(last.at) < UNDO_MS;
+    const isRecent = last !== undefined && isUndoable(last, at);
     return (
       <Box className={pick(classes, 'root')}>
         <Box className={pick(classes, 'scroll')}>

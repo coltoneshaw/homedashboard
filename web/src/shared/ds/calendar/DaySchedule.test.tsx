@@ -156,3 +156,27 @@ describe('the time now', () => {
     else expect(block).not.toHaveAttribute('data-past');
   });
 });
+
+describe('an empty hour', () => {
+  it.each([
+    { slot: 0, minutes: 7 * 60 },
+    { slot: 1, minutes: 8 * 60 },
+    { slot: 6, minutes: 13 * 60 },
+  ])('slot $slot adds at $minutes minutes', async ({ slot, minutes }) => {
+    const onAdd = vi.fn();
+    renderUi(
+      <DaySchedule
+        date="2026-12-14"
+        fromHour={7}
+        toHour={21}
+        onAdd={onAdd}
+        people={[{ id: 1, name: 'Alex', color: 'blue', events: [] }]}
+      />,
+    );
+    const slots = document.querySelectorAll<HTMLElement>('.mantine-DayView-dayViewSlot');
+    const target = slots[slot];
+    if (!target) throw new Error(`no slot ${String(slot)}`);
+    await userEvent.click(target);
+    expect(onAdd).toHaveBeenCalledWith(minutes);
+  });
+});

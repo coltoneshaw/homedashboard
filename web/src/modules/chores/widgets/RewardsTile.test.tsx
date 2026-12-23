@@ -7,7 +7,7 @@ import type { TileSize } from '@/shared/ds';
 import { choresHousehold, choresStubs } from '@/test/choresHousehold';
 import { refuse, renderModule } from '@/test/renderUi';
 import type { Stubs } from '@/test/stubApi';
-import { redemption, redemptionResult, rewardShop, shopReward } from '@/test/wireFixtures';
+import { redemption, redemptionResult, rewardShop, session, shopReward } from '@/test/wireFixtures';
 import { choresModule } from '../module';
 
 // The seed family: Alex (1) and Jo (2) are parents, Fi (3) and Wren (4) kids.
@@ -20,6 +20,9 @@ const AGO = {
   60: '2026-12-14T15:05:00Z',
   day: '2026-12-13T16:05:00Z',
 } as const;
+const IN_FOUR_MINUTES = '2026-12-14T16:09:00Z';
+// What the server says of a buy this reader may still take back from this screen.
+const undoable = { canUndo: true, undoUntil: IN_FOUR_MINUTES };
 
 function show(size: TileSize, api: Stubs = {}, who: 'parent' | 'kid' | 'wall' = 'parent') {
   function Harness() {
@@ -183,7 +186,16 @@ describe('RewardsTile', () => {
           ...shop,
           balance: isBought ? 2 : 12,
           lastRedemption: redemption(
-            isBought ? { id: 9, title: 'Pick the film', personId: 1, at: NOW } : { at: AGO.day },
+            isBought
+              ? {
+                  id: 9,
+                  title: 'Pick the film',
+                  personId: 1,
+                  at: NOW,
+                  canUndo: true,
+                  undoUntil: null,
+                }
+              : { at: AGO.day },
           ),
         }),
       'POST /rewards/{id}/buy': () => {
@@ -202,8 +214,9 @@ describe('RewardsTile', () => {
     expect(screen.getByRole('button', { name: 'Undo' })).toBeVisible();
   });
 
-  it('shows a buy made at the bare wall with no Undo there', async () => {
+  it('takes back a buy made at the bare wall, on that screen, when the server says it may', async () => {
     let isBought = false;
+    const undone: unknown[] = [];
     show(
       '2x1',
       {
@@ -211,72 +224,74 @@ describe('RewardsTile', () => {
           rewardShop({
             ...shop,
             ...(isBought && {
-              lastRedemption: redemption({ id: 9, title: 'Pick the film', personId: 2, at: NOW }),
+              lastRedemption: redemption({
+                id: 9,
+                title: 'Pick the film',
+                personId: 3,
+                at: NOW,
+                ...undoable,
+              }),
             }),
           }),
         'POST /rewards/{id}/buy': () => {
           isBought = true;
           return redemptionResult();
         },
+        'DELETE /rewards/redemptions/{id}': ({ path }) => {
+          undone.push(path['id']);
+          return redemption({ id: 9, isRefunded: true });
+        },
       },
       'wall',
     );
     await userEvent.click(await screen.findByRole('button', { name: 'Get it: Pick the film' }));
     const faces = await screen.findByRole('dialog', { name: 'Who is it?' });
-    await userEvent.click(within(faces).getByRole('button', { name: /Jo/ }));
+    await userEvent.click(within(faces).getByRole('button', { name: /Fi/ }));
     const ask = await screen.findByRole('dialog', { name: /Spend/ });
     await userEvent.click(within(ask).getByRole('button', { name: 'Get it' }));
-    expect(await screen.findByText('Pick the film, by Jo')).toBeVisible();
-    expect(screen.queryByRole('button', { name: 'Undo' })).toBeNull();
+    expect(await screen.findByText('Pick the film, by Fi')).toBeVisible();
+    await userEvent.click(screen.getByRole('button', { name: 'Undo' }));
+    await waitFor(() => {
+      expect(undone).toEqual(['9']);
+    });
   });
 
+  // The screen draws Undo from the server's canUndo alone: who is here does not decide it.
   it.each([
     {
-      name: 'a kid just after buying',
+      name: 'the chooser, while the server allows it',
       who: 'kid' as const,
-      last: redemption({ personId: 3, at: AGO[2] }),
+      last: redemption({ personId: 3, at: AGO[1], ...undoable }),
       undo: true,
     },
     {
-      name: 'a kid after the five minutes',
-      who: 'kid' as const,
-      last: redemption({ personId: 3, at: AGO[6] }),
-      undo: false,
-    },
-    {
-      name: 'a parent after the five minutes',
+      name: 'a parent, with no end time',
       who: 'parent' as const,
-      last: redemption({ personId: 3, at: AGO[60] }),
+      last: redemption({ personId: 3, at: AGO.day, canUndo: true, undoUntil: null }),
       undo: true,
     },
     {
-      name: 'a kid on a sibling buy, just after',
-      who: 'kid' as const,
-      last: redemption({ personId: 4, at: AGO[1] }),
-      undo: false,
-    },
-    {
-      name: 'a parent on a buy nobody was named for',
-      who: 'parent' as const,
-      last: redemption({ at: AGO[60] }),
-      undo: true,
-    },
-    {
-      name: 'the bare wall on a named buy, just after',
+      name: 'the bare wall on its own buy',
       who: 'wall' as const,
-      last: redemption({ personId: 3, at: AGO[1] }),
+      last: redemption({ at: AGO[1], ...undoable }),
+      undo: true,
+    },
+    {
+      name: 'a kid named in a wall buy, signed in elsewhere',
+      who: 'kid' as const,
+      last: redemption({ personId: 3, at: AGO[1], canUndo: false, undoUntil: null }),
       undo: false,
     },
     {
-      name: 'the bare wall on a buy nobody was named for, just after',
-      who: 'wall' as const,
-      last: redemption({ at: AGO[1] }),
+      name: 'once the time the server gave has passed',
+      who: 'kid' as const,
+      last: redemption({ personId: 3, at: AGO[6], canUndo: true, undoUntil: AGO[1] }),
       undo: false,
     },
     {
-      name: 'a spin, even just after',
+      name: 'a spin, never',
       who: 'parent' as const,
-      last: redemption({ kind: 'spin', personId: 3, at: AGO[1] }),
+      last: redemption({ kind: 'spin', personId: 3, at: AGO[1], canUndo: false, undoUntil: null }),
       undo: false,
     },
   ])('offers Undo or not: $name', async ({ who, last, undo }) => {
@@ -300,7 +315,7 @@ describe('RewardsTile', () => {
       words: undefined,
     },
     {
-      name: 'shows the server refusal',
+      name: 'shows the server refusal of a late tap',
       answer: () => refuse(409, 'Only a parent can give this back now.'),
       words: 'Only a parent can give this back now.',
     },
@@ -309,7 +324,9 @@ describe('RewardsTile', () => {
     show(
       '2x2',
       {
-        'GET /rewards': shopOf({ lastRedemption: redemption({ id: 7, personId: 3, at: AGO[1] }) }),
+        'GET /rewards': shopOf({
+          lastRedemption: redemption({ id: 7, personId: 3, at: AGO[1], ...undoable }),
+        }),
         'DELETE /rewards/redemptions/{id}': ({ path }) => {
           sent.push(path['id']);
           return answer();
@@ -322,6 +339,85 @@ describe('RewardsTile', () => {
       expect(sent).toEqual(['7']);
     });
     if (words) expect(await screen.findByText(words)).toBeVisible();
+  });
+
+  it('stops offering Undo when the parent signs out and the shop is read again', async () => {
+    let isParentHere = true;
+    show(
+      '2x2',
+      {
+        'GET /session': () =>
+          session(
+            isParentHere
+              ? { kind: 'pin', canAdmin: true, personId: 1, role: 'parent' }
+              : { kind: 'device', canAdmin: false },
+          ),
+        'DELETE /session/pin': () => {
+          isParentHere = false;
+          return new Response(null, { status: 204 });
+        },
+        'GET /rewards': () =>
+          shopOf({
+            lastRedemption: redemption({
+              id: 7,
+              personId: 3,
+              at: AGO[60],
+              canUndo: isParentHere,
+              undoUntil: null,
+            }),
+          })(),
+      },
+      'parent',
+    );
+    expect(await screen.findByRole('button', { name: 'Undo' })).toBeVisible();
+    await userEvent.click(screen.getByRole('button', { name: 'A parent is signed in. Sign out' }));
+    await waitFor(() => {
+      expect(screen.queryByRole('button', { name: 'Undo' })).toBeNull();
+    });
+    expect(screen.getByText('Pick the film, by Fi')).toBeVisible();
+  });
+
+  it("takes a buy back on a locked screen once a parent's PIN is given", async () => {
+    let isParentHere = false;
+    let isBack = false;
+    const sent: string[] = [];
+    show(
+      '2x2',
+      {
+        'GET /session': () =>
+          session({
+            isLocked: true,
+            ...(isParentHere && { kind: 'pin', canAdmin: true, personId: 1, role: 'parent' }),
+          }),
+        'POST /session/pin': () => {
+          isParentHere = true;
+          return session({
+            isLocked: true,
+            kind: 'pin',
+            canAdmin: true,
+            personId: 1,
+            role: 'parent',
+          });
+        },
+        'GET /rewards': () =>
+          shopOf({
+            lastRedemption: redemption({ id: 7, at: AGO[1], isRefunded: isBack, ...undoable }),
+          })(),
+        'DELETE /rewards/redemptions/{id}': ({ path }) => {
+          sent.push(path['id'] ?? '');
+          if (!isParentHere) return refuse(423, "This screen is locked. It needs a parent's PIN.");
+          isBack = true;
+          return redemption({ id: 7, isRefunded: true });
+        },
+      },
+      'wall',
+    );
+    await userEvent.click(await screen.findByRole('button', { name: 'Undo' }));
+    const pad = within(await screen.findByRole('dialog'));
+    for (const digit of '1234')
+      await userEvent.click(await pad.findByRole('button', { name: digit }));
+    expect(await screen.findByText('Given back: Pick the film')).toBeVisible();
+    expect(sent).toEqual(['7', '7']);
   });
 });
 

@@ -56,3 +56,9 @@
 .label {
   white-space: nowrap;
 }
+
+/* The space under a day's events, which adds one on that day. */
+.add {
+  flex: 1 1 auto;
+  min-height: calc(var(--mantine-spacing-xl) * 2);
+}
