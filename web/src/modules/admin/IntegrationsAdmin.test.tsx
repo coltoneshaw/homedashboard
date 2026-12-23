@@ -285,7 +285,15 @@ describe('IntegrationsAdmin', () => {
     stubApi({
       'GET /modules': () => ({ modules: [] }),
       'GET /integrations': () => ({
-        integrations: [integration({ key: 'budget', name: 'Budget', fields: [] })],
+        integrations: [
+          integration({
+            key: 'budget',
+            name: 'Budget',
+            fields: [],
+            state: 'connected',
+            accounts: [integrationAccount()],
+          }),
+        ],
       }),
     });
     renderUi(<AdminPage />, {
@@ -296,11 +304,37 @@ describe('IntegrationsAdmin', () => {
     expect(await row.findByText(sentence)).toBeVisible();
   });
 
+  it.each([
+    ['not connected', { state: 'needs_connecting' as const, accounts: [] }],
+    ['connected with no account', { state: 'connected' as const, accounts: [] }],
+    ['an account but failing', { state: 'failing' as const, accounts: [integrationAccount()] }],
+  ])('shows no Connected. from a crafted link when the server says %s', async (_name, server) => {
+    stubApi({
+      'GET /modules': () => ({ modules: [] }),
+      'GET /integrations': () => ({
+        integrations: [integration({ key: 'budget', name: 'Budget', fields: [], ...server })],
+      }),
+    });
+    renderUi(<AdminPage />, {
+      route: '/integrations?connect=done&integration=budget',
+      surface: 'admin',
+    });
+    expect(await screen.findByRole('listitem', { name: 'Budget' })).toBeVisible();
+    expect(screen.queryByText('Connected.')).toBeNull();
+  });
+
   it('cleans the landing words from the address once they are read', async () => {
     stubApi({
       'GET /modules': () => ({ modules: [] }),
       'GET /integrations': () => ({
-        integrations: [integration({ key: 'budget', name: 'Budget', fields: [] })],
+        integrations: [
+          integration({
+            key: 'budget',
+            name: 'Budget',
+            fields: [],
+            accounts: [integrationAccount()],
+          }),
+        ],
       }),
     });
     renderUi(
