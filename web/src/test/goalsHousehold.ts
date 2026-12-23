@@ -15,6 +15,7 @@ import {
   goalTrack,
   goalTypeList,
 } from './wireFixtures';
+import { eachSeries } from './goalSeries';
 
 /**
 One household's goals as the server sends them, built from `wireFixtures`:
@@ -171,7 +172,7 @@ export function goalsStubs(): Stubs {
       return goalList({ goals: inside });
     },
     'GET /goals/{id}': ({ path }) => goalDetail(byId(path['id'])),
-    'GET /goal-series/{id}': ({ path }) => goalDetail(byId(path['id'])),
+    ...eachSeries(({ path }) => goalDetail(byId(path['id']))),
     'GET /goals/{id}/entries': ({ path }) =>
       goalEntryList({ entries: entriesOf(byId(path['id']).id) }),
     'GET /goal-entries': ({ query }) => {

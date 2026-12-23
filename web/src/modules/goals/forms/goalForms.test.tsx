@@ -12,6 +12,7 @@ import {
   goalUnit,
   personList,
 } from '@/test/wireFixtures';
+import { eachSeries } from '@/test/goalSeries';
 import { GoalSheetView } from '../GoalSheetView';
 import { goalsModule } from '../module';
 
@@ -339,7 +340,7 @@ function sheetServer(can: { canManage: boolean }, state: 'active' | 'closed' = '
     api: {
       ...goalsStubs(),
       'GET /people': () => personList(),
-      'GET /goal-series/{id}': () => detail,
+      ...eachSeries(() => detail),
       ...api,
     },
   };
@@ -616,10 +617,11 @@ describe('who owns and who supports', () => {
       ...server,
       api: {
         ...server.api,
-        'GET /goal-series/{id}': () =>
+        ...eachSeries(() =>
           goalDetail({
             ...goal({ id: 1, seriesId: 1, audience: 'household', ownerIds: [], supportIds: [] }),
           }),
+        ),
       },
     });
     expect(within(dialog).queryByRole('group', { name: 'Whose' })).not.toBeInTheDocument();
