@@ -17,7 +17,7 @@ import (
 type world struct {
 	env                 *apitest.Env
 	published           func() []string
-	alex, fi, wren      int64
+	alex, jo, fi, wren  int64
 	parent, kidFi, kidW *apitest.Client
 }
 
@@ -25,7 +25,7 @@ func newWorld(t *testing.T) *world {
 	t.Helper()
 	env := moduletest.New(t)
 	w := &world{env: env, published: env.Published(t)}
-	w.alex, w.fi, w.wren = env.Person(t, "Alex").ID, env.Person(t, "Fi").ID, env.Person(t, "Wren").ID
+	w.alex, w.jo, w.fi, w.wren = env.Person(t, "Alex").ID, env.Person(t, "Jo").ID, env.Person(t, "Fi").ID, env.Person(t, "Wren").ID
 	w.parent, w.kidFi, w.kidW = env.AsParent(t), env.AsPerson(t, w.fi), env.AsPerson(t, w.wren)
 	return w
 }

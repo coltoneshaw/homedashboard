@@ -22,7 +22,7 @@ func seedJobs(env *seed.Env) []job {
 	vacuum := own("Fi", "Vacuum the stairs", "weekly", 2, home.DayPartAnytime)
 	vacuum.DueWeekday = &thursday
 	friday := env.Day(4)
-	once := grab("Take the old desk to the tip", "", "once", 4)
+	once := grab("Take the old desk to the dump", "", "once", 4)
 	once.DueOn = &friday
 	return []job{
 		own("Alex", "Take out the bins", "weekly", 2, home.DayPartEvening),
