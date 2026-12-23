@@ -25,7 +25,7 @@ const (
 )
 
 // The errors a caller may test for with errors.Is. Every store method returns
-// its errors through pgErr, so these four are the whole vocabulary: no pgx
+// its errors through pgErr, so these are the whole vocabulary: no pgx
 // error and no Postgres code escapes this package.
 var (
 	// ErrNotFound is returned when a lookup, update or delete matches no row.
@@ -39,13 +39,27 @@ var (
 	// ErrInsufficientStars is returned when a ledger entry would take the star
 	// bank below zero. The CHECK on star_bank is what refuses it.
 	ErrInsufficientStars = errors.New("store: not enough stars")
+	// ErrInvalid is returned when a CHECK in the schema refuses a value the
+	// service should have caught first. A NOT NULL is not one: reaching it
+	// means the server left a column out, so it is an opaque error.
+	ErrInvalid = errors.New("store: invalid value")
+	// ErrColorTaken is returned when a person is given a color another person
+	// has. It is also an ErrConflict.
+	ErrColorTaken = errors.New("store: color taken")
 )
 
 // starBankCheck is the name Postgres gives the CHECK on star_bank.balance.
 const starBankCheck = "star_bank_balance_check"
 
+// peopleColorKey is the name Postgres gives the UNIQUE on people.color.
+const peopleColorKey = "people_color_key"
+
 // pgErr maps pgx.ErrNoRows and the Postgres constraint codes to the errors
-// above, and passes anything else through. Callers wrap the result:
+// above. Any other Postgres error, a NOT NULL included, becomes an opaque one
+// that carries its SQLSTATE, constraint, table, column and the server's
+// message (never bound values or the SQL), so a bad query is findable in the
+// log and no driver type leaves the package. Errors that are not
+// Postgres's (a canceled context) pass through. Callers wrap the result:
 //
 //	return fmt.Errorf("store: create person: %w", pgErr(err))
 func pgErr(err error) error {
@@ -58,6 +72,9 @@ func pgErr(err error) error {
 	if pg, ok := errors.AsType[*pgconn.PgError](err); ok {
 		switch pg.Code {
 		case "23505": // unique_violation
+			if pg.ConstraintName == peopleColorKey {
+				return fmt.Errorf("%w: %w (%s)", ErrColorTaken, ErrConflict, pg.ConstraintName)
+			}
 			return fmt.Errorf("%w (%s)", ErrConflict, pg.ConstraintName)
 		case "23P01": // exclusion_violation: two rows that may not overlap
 			return fmt.Errorf("%w (%s)", ErrConflict, pg.ConstraintName)
@@ -67,7 +84,11 @@ func pgErr(err error) error {
 			if pg.ConstraintName == starBankCheck {
 				return ErrInsufficientStars
 			}
+			return fmt.Errorf("%w (%s)", ErrInvalid, pg.ConstraintName)
 		}
+		// Includes 23502, not_null_violation: a missing column is our bug.
+		return fmt.Errorf("store: database error (SQLSTATE %s, constraint %q, table %q, column %q): %s",
+			pg.Code, pg.ConstraintName, pg.TableName, pg.ColumnName, pg.Message)
 	}
 	return err
 }

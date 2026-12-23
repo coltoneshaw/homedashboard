@@ -71,6 +71,8 @@ func CodeOf(err error) string {
 		return CodeNotFound
 	case errors.Is(err, home.ErrForbidden):
 		return CodeForbidden
+	case errors.Is(err, store.ErrInvalid):
+		return CodeInvalid
 	case errors.As(err, &refused), errors.Is(err, store.ErrConflict), errors.Is(err, store.ErrReferenced):
 		return CodeConflict
 	default:
