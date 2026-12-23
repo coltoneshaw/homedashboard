@@ -123,3 +123,25 @@ describe('the shelves in a short tile', () => {
     expect(within(sheet).getAllByRole('button')).toHaveLength(7);
   });
 });
+
+describe('a poster with a long title', () => {
+  it.each([
+    { shelf: 'Ready to watch at home', title: 'Captain Biscuit and the Moon Boat' },
+    { shelf: 'New releases', title: 'Last Train to Winter Hollow' },
+  ])('opens $title from $shelf with the whole title', async ({ shelf, title }) => {
+    renderModule(moviesModule, { at: '/movies' });
+    const list = screen.getByRole('list', { name: shelf });
+    await userEvent.click(within(list).getByRole('button', { name: new RegExp(title) }));
+    const sheet = await screen.findByRole('dialog', { name: new RegExp(title) });
+    expect(within(sheet).getByRole('heading', { name: title })).toBeVisible();
+  });
+
+  it('shows the whole title on a poster in the Friday picker, where a press picks the film', async () => {
+    renderModule(moviesModule, { at: '/movies' });
+    await userEvent.click(screen.getByRole('button', { name: 'Change the film' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Pick a film for Friday' });
+    const heading = within(dialog).getByRole('heading', { name: /Captain Biscuit/ });
+    expect(heading).toHaveTextContent('Captain Biscuit and the Moon Boat');
+    expect(heading).not.toHaveAttribute('data-whole-on-tap');
+  });
+});

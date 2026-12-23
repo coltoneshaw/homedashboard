@@ -52,13 +52,23 @@ interface PosterProperties {
   Leaves the title and the corner word off, for where the title is written beside it.
   */
   isPictureOnly?: boolean;
+  /**
+  The title wraps whole instead of clamping, for where pressing the poster does not show the film.
+  */
+  isTitleWhole?: boolean;
 }
 
 /**
 A film as a drawn poster block: a simple drawing, the title and who it is
 for, on one of the wall's tones. No studio artwork is ever shown.
 */
-export function Poster({ film, word, onPress, isPictureOnly = false }: PosterProperties) {
+export function Poster({
+  film,
+  word,
+  onPress,
+  isPictureOnly = false,
+  isTitleWhole = false,
+}: PosterProperties) {
   const Picture = pictures[film.picture];
   const block = (
     <Panel
@@ -82,7 +92,9 @@ export function Poster({ film, word, onPress, isPictureOnly = false }: PosterPro
         </Center>
         {isPictureOnly ? null : (
           <Stack gap={0}>
-            <Title order={4}>{film.title}</Title>
+            <Title order={4} {...(isTitleWhole ? {} : { lineClamp: 2, isWholeOnTap: true })}>
+              {film.title}
+            </Title>
             <Text size="sm" tone="quiet">
               {film.rating}
             </Text>
