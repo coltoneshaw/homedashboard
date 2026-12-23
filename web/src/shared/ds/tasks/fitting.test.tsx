@@ -101,3 +101,28 @@ describe('a person card with a goal', () => {
     },
   );
 });
+
+describe('a person card whose job names wrap to two lines', () => {
+  // Rows are 80 tall here. The list box is `room` tall (a tile 200, 250, 300 or 400
+  // square, or a 2x1 shape, less its head and foot). A row is drawn whole or not at
+  // all, and "+N more" counts what is left, under the last row shown.
+  it.each([
+    { tile: '2x1', room: 110, shown: ['Bins'], more: '+3 more' },
+    { tile: '200 square', room: 100, shown: ['Bins'], more: '+3 more' },
+    { tile: '250 square', room: 170, shown: ['Bins'], more: '+3 more' },
+    { tile: '300 square', room: 260, shown: ['Bins', 'Dishes'], more: '+2 more' },
+    { tile: '400 square', room: 340, shown: names, more: null },
+  ])('in a $tile tile ($room left) shows $shown and $more', ({ room, shown, more }) => {
+    vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockReturnValue(room);
+    vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (
+      this: HTMLElement,
+    ) {
+      const place = this.parentElement ? [...this.parentElement.children].indexOf(this) : -1;
+      const isLine = this.dataset['more'] !== undefined;
+      const height = isLine ? line : 80;
+      return { top: 0, bottom: place < 0 ? room : place * 80 + height, height } as DOMRect;
+    });
+    renderUi(<PersonCard name="Fi" color="green" todos={todos} onToggle={vi.fn()} />);
+    expectRows(shown, more);
+  });
+});

@@ -176,7 +176,9 @@ export function Tile({
       kind={surface}
       // On a board the surface is the tile's box: what does not fit is cut at its edge
       // and never drawn over the next tile or the note under it.
-      {...(frame && { className: pick(classes, 'placed') })}
+      className={
+        frame ? `${pick(classes, 'surface')} ${pick(classes, 'placed')}` : pick(classes, 'surface')
+      }
       {...(color && !isOff ? { bg: color } : {})}
       {...(isRaised && tone !== 'dark' && tone !== 'night' ? { shadow: 'md' } : {})}
     >

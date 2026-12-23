@@ -1,0 +1,56 @@
+/*
+Type that follows the tile's own width (the tile is the container "tile",
+see Tile.module.css). Widths are in em of the wall's root size, so a tile that
+takes the same share of the wall steps down at the same point on every screen.
+A small tile steps its words down one size, a tiny one once more. The floor is
+the smallest text size (xs), which the wall's type scale never goes under.
+The doubled class beats Mantine's own one-class font-size rule in any load order.
+*/
+
+/* A list row's name: two lines at most, the whole name stays in the page. */
+.rowName.rowName {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+}
+
+/* A person's name or a heading steps down two heading sizes. */
+.name.name {
+  font-size: var(--mantine-h3-font-size);
+}
+
+/* The biggest name in a tile, such as tonight's dinner steps down two heading sizes. */
+.headline.headline {
+  font-size: var(--mantine-h2-font-size);
+}
+
+@container tile (max-width: 17em) {
+  .rowName.rowName {
+    font-size: var(--mantine-font-size-sm);
+  }
+
+  .name.name {
+    font-size: var(--mantine-h4-font-size);
+  }
+
+  .headline.headline {
+    font-size: var(--mantine-h3-font-size);
+  }
+}
+
+@container tile (max-width: 13em) {
+  .rowName.rowName {
+    font-size: var(--mantine-font-size-xs);
+  }
+
+  .name.name {
+    font-size: var(--mantine-h5-font-size);
+  }
+
+  .headline.headline {
+    font-size: var(--mantine-h4-font-size);
+  }
+}
