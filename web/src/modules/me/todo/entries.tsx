@@ -1,4 +1,4 @@
-import { Group } from '@mantine/core';
+import { Box, Group } from '@mantine/core';
 import type { PersonTodoList, Todo, TodoNotice } from '@/lib/wire';
 import { weekdayShortDay } from '@/lib/dates';
 import type { FamilyPerson } from '@/shared/board';
@@ -63,7 +63,11 @@ function rowOf(
     ...(todo.source === 'task' && { taskId: Number(todo.id) }),
     aside: (
       <Group gap="xs" wrap="nowrap">
-        {giver ? <PersonAvatar name={giver.name} color={giver.color} size="sm" /> : null}
+        {giver ? (
+          <Box role="img" aria-label={`from ${giver.name}`}>
+            <PersonAvatar name={giver.name} color={giver.color} size="sm" />
+          </Box>
+        ) : null}
         <Icon of={source.icon} size="sm" tone="quiet" />
       </Group>
     ),

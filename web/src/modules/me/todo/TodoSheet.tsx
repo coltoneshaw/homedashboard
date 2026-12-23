@@ -33,6 +33,7 @@ function Whole({
   const entries = entriesOf(list, items, people, { isFull: true, withComingUp: true });
   return (
     <Stack gap="lg" maw="calc(var(--mantine-spacing-xl) * 25)" mx="auto" w="100%">
+      {canChange ? <AddTask personId={personId} /> : null}
       {list.left === 0 ? <Text tone="quiet">Nothing left today.</Text> : null}
       {ORDER.map((section) => {
         const inSection = entries.filter((entry) => entry.group === section);
@@ -56,7 +57,6 @@ function Whole({
           </Stack>
         );
       })}
-      {canChange ? <AddTask personId={personId} /> : null}
       {dialogs}
       <TaskDialog
         personId={personId}

@@ -175,6 +175,13 @@ describe('what is done today', () => {
   });
 });
 
+describe('who gave it', () => {
+  it('names the face on a given row', async () => {
+    show({});
+    expect(await screen.findByRole('img', { name: 'from Jo' })).toBeVisible();
+  });
+});
+
 describe('the list sheet', () => {
   it('opens from the tile and holds the groups whole, then coming up, not counted', async () => {
     show({});
@@ -187,6 +194,14 @@ describe('the list sheet', () => {
     expect(within(sheet).getByText('Not counted in what is left')).toBeVisible();
     expect(within(sheet).getByText('Pack for camp')).toBeVisible();
     expect(within(sheet).getByText(/from Jo/)).toBeVisible();
+  });
+
+  it('puts Add at the top, above the groups', async () => {
+    show({ at: OPEN });
+    const sheet = await screen.findByRole('dialog');
+    const add = await within(sheet).findByRole('textbox', { name: 'New to-do' });
+    const first = within(sheet).getByRole('heading', { name: 'Overdue' });
+    expect(add.compareDocumentPosition(first) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
   it('asks the server only once it is open, and ticks', async () => {
