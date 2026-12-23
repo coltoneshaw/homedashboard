@@ -4,22 +4,34 @@ import { useFrame, useSession } from '@/shared/board';
 import { moneyKeys } from './useBudget';
 
 /**
+The cache key of a kid's Money answer, by who it is about (0: nobody named).
+*/
+export function kidMoneyKey(reads: number) {
+  return moneyKeys.sub('kid', { reads });
+}
+
+/**
 What the server sends for a kid's Money tiles: their own goal, their own
 spending money and the family's goals, as shares, counts and words. Every kid
 tile reads this one answer, so it is fetched once. What the server sent is
 drawn as it came: the screen never hides or filters any of it.
 
-A kid signed in is read as themselves. A parent names whose board this is,
-so a parent on a kid's page reads that kid; the server says who may.
+Anyone signed in names whose board this is, so a parent on a kid's page
+reads that kid, and a kid on another kid's page is refused by the server
+(403) and is never shown their own figures there. With no board owner, a kid
+is read as themselves. The server says who may.
 */
 export function useKidMoney() {
   const owner = useFrame()?.personId;
   const session = useSession();
-  const personId = session.data?.role === 'parent' ? owner : undefined;
+  const signedIn = session.data?.personId;
+  const personId = signedIn === undefined ? undefined : owner;
+  // Who the answer is about: the page's owner when one is named, else whoever is signed in.
+  const reads = personId ?? signedIn ?? 0;
   return useQuery({
-    // Who reads decides what is asked: nothing is asked while the session is on its way. A session that failed is no parent.
+    // Who reads decides what is asked: nothing is asked while the session is on its way. A session that failed names nobody.
     enabled: !session.isPending,
-    queryKey: moneyKeys.sub('kid', personId === undefined ? {} : { personId }),
+    queryKey: kidMoneyKey(reads),
     queryFn: () => api('GET /money/kid', personId === undefined ? {} : { query: { personId } }),
     staleTime: 30_000,
   });
