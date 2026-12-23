@@ -51,7 +51,8 @@ export function TickRow({
       onChange={onChange}
       data-size={size}
     >
-      <Group wrap="nowrap" gap={size === 'lg' ? 'lg' : 'sm'}>
+      {/* The tick sits on the label's first line, however many lines it wraps to. */}
+      <Group wrap="nowrap" align="flex-start" gap={size === 'lg' ? 'lg' : 'sm'}>
         <Checkbox.Indicator size={size} {...(color ? { color } : {})} />
         <Stack gap={0} flex={1}>
           <Text

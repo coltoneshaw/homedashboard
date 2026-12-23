@@ -1,35 +1,32 @@
 import { useState } from 'react';
-import { Stack } from '@mantine/core';
 import { OffBoard, useFamily } from '@/shared/board';
 import { QueryState } from '@/shared/ui/QueryState';
 import type { Todo } from '@/lib/wire';
 import type { WidgetProperties } from '@/shared/board';
-import { Dialog, PersonCard, personColours, Segments, Text } from '@/shared/ds';
+import { PersonCard, personColours, Segments, tileSpan } from '@/shared/ds';
 import { sampleCards } from './cardFixtures';
 import { todoRows } from './api/todoRows';
 import { useTodoList } from './api/useTodoList';
 import { useTodoToggle } from './api/useTodoToggle';
 import { useCanChangeTasks } from './api/useCanChangeTasks';
-import { AddTask } from './tasks/AddTask';
 import { TaskDialog } from './tasks/TaskDialog';
-import { TodoRows } from './tasks/TodoRows';
+import { WholeList } from './tasks/WholeList';
 
 function noop() {
   // The gallery's card is not for ticking.
 }
 
-/**
-How many tasks a person's card lists; the rest are behind their name.
-*/
-const cardLimit = 3;
-
 interface CardProperties {
   person: { id: number; name: string; color: string; left: number };
   card: (typeof sampleCards)[number];
   items: readonly Todo[];
+  /**
+  A card one square tall is the list alone; a taller one adds the goal under it.
+  */
+  hasGoal: boolean;
 }
 
-function Card({ person, card, items }: CardProperties) {
+function Card({ person, card, items, hasGoal }: CardProperties) {
   const { toggle, dialogs } = useTodoToggle(items, person.id);
   const [isOpen, setIsOpen] = useState(false);
   const canChange = useCanChangeTasks(person.id);
@@ -43,39 +40,34 @@ function Card({ person, card, items }: CardProperties) {
         color={person.color}
         todos={mine}
         onToggle={toggle}
-        limit={cardLimit}
         left={person.left}
         empty="Nothing to do today"
         onOpen={() => {
           setIsOpen(true);
         }}
-        goal={card.goal.text}
-        goalDrawing={
-          <Segments
-            total={card.goal.total}
-            filled={card.goal.filled}
-            label={card.goal.text}
-            size="sm"
-          />
-        }
+        {...(hasGoal && {
+          goal: card.goal.text,
+          goalDrawing: (
+            <Segments
+              total={card.goal.total}
+              filled={card.goal.filled}
+              label={card.goal.text}
+              size="sm"
+            />
+          ),
+        })}
       />
       <OffBoard>
-        <Dialog
+        <WholeList
+          person={person}
+          todos={mine}
           opened={isOpen}
           onClose={() => {
             setIsOpen(false);
           }}
-          title={`Everything for ${person.name} today`}
-          size="lg"
-          centered
-        >
-          <Stack gap="md">
-            <Text tone="quiet">{person.left === 0 ? 'All done' : `${person.left} left`}</Text>
-            {mine.length === 0 ? <Text tone="quiet">Nothing to do today</Text> : null}
-            <TodoRows todos={mine} onToggle={toggle} onEdit={canChange ? setEditing : undefined} />
-            {canChange ? <AddTask personId={person.id} /> : null}
-          </Stack>
-        </Dialog>
+          onToggle={toggle}
+          onEdit={canChange ? setEditing : undefined}
+        />
         <TaskDialog
           personId={person.id}
           // Whoever opened it left: it closes with them.
@@ -95,14 +87,16 @@ and one goal. Their name opens the whole list. The list is the server's; the
 goal line is still sample content. Whoever may add to their list (they, or
 a parent) adds from the whole list, and opens a task there to change it.
 */
-export function PersonTile({ settings }: WidgetProperties<{ personId: number }>) {
+export function PersonTile({ settings, size }: WidgetProperties<{ personId: number }>) {
   const list = useTodoList(settings.personId);
   const person = useFamily().people.find((candidate) => candidate.id === settings.personId);
   const card = sampleCards.find((candidate) => candidate.id === settings.personId);
   if (!person || !card) return null;
   return (
     <QueryState query={list} errorTitle="Could not load to-dos">
-      {({ items }) => <Card person={person} card={card} items={items} />}
+      {({ items }) => (
+        <Card person={person} card={card} items={items} hasGoal={tileSpan(size).rows > 1} />
+      )}
     </QueryState>
   );
 }
