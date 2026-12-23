@@ -65,7 +65,8 @@ func presentGoal(v *view, g *scoredGoal, o presentOpts) wire.Goal {
 	out := wire.Goal{
 		ID: r.ID, SeriesID: g.place.SeriesID, ContainerID: r.ContainerID,
 		ContainerPath: v.pathTo(r.ContainerID), ContinuesGoalID: r.ContinuesGoalID, ContinuesKind: r.ContinuesKind,
-		Title: r.Title, ShortTitle: r.ShortTitle, TypeKey: r.TypeKey,
+		CreatedAt: r.CreatedAt.UTC().Format(time.RFC3339),
+		Title:     r.Title, ShortTitle: r.ShortTitle, TypeKey: r.TypeKey,
 		Shape: r.Shape, Frame: r.Frame, Rhythm: r.Rhythm, Period: r.Period, Weekdays: r.Weekdays, Aggregate: r.Aggregate,
 		IsStepsOrdered: r.StepsOrdered,
 		Unit:           wire.GoalUnit{Kind: r.UnitKind, Label: r.UnitLabel, Decimals: r.Decimals, StepMilli: r.StepMilli.Reveal()},

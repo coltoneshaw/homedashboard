@@ -96,6 +96,11 @@ export interface Board {
    * A screen offers arranging only when it is true.
    */
   canArrange: boolean;
+  /**
+   * SavedAt is when the arrangement was last saved, in UTC. Left out for a
+   * board nobody has arranged.
+   */
+  savedAt?: string;
 }
 /**
  * BoardInput is the request body for PUT /api/v1/boards/{key}: the whole
@@ -1331,6 +1336,10 @@ export interface Goal {
   continuesGoalId?: number /* int64 */;
   continuesKind?: 'repeat' | 'replacement';
   continuedByGoalId?: number /* int64 */;
+  /**
+   * CreatedAt is when the goal was added, in UTC.
+   */
+  createdAt: string;
   title: string;
   shortTitle: string;
   /**

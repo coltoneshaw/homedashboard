@@ -46,6 +46,7 @@ function made(id: number, title: string, ownerIds: number[], over: Partial<Goal>
     id,
     seriesId: id,
     containerId: 1,
+    createdAt: '2027-01-01T00:00:00Z',
     containerPath: [{ id: 1, name: 'Our year' }],
     title,
     shortTitle: title,

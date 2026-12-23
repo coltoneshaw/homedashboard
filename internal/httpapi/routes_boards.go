@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/danielgtaylor/huma/v2"
 
@@ -46,7 +47,10 @@ type boardOutput struct {
 }
 
 func toWireBoard(b store.Board, canArrange bool) wire.Board {
-	out := wire.Board{Key: b.Key, IsArranged: true, CanArrange: canArrange, Items: make([]wire.BoardItem, 0, len(b.Items))}
+	out := wire.Board{
+		Key: b.Key, IsArranged: true, CanArrange: canArrange, Items: make([]wire.BoardItem, 0, len(b.Items)),
+		SavedAt: b.UpdatedAt.UTC().Format(time.RFC3339),
+	}
 	if b.Grid != nil {
 		out.Grid = &wire.BoardGrid{Across: b.Grid.Across, Down: b.Grid.Down}
 	}

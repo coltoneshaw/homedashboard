@@ -25,6 +25,7 @@ function goal(overrides: Partial<Goal> & Pick<Goal, 'id' | 'title'>): Goal {
   return {
     seriesId: overrides.id,
     containerId: 0,
+    createdAt: '2027-01-01T00:00:00Z',
     containerPath: [],
     shortTitle: overrides.title,
     typeKey: 'count',
