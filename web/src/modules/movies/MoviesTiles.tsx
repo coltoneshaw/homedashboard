@@ -1,3 +1,4 @@
+import { useMediaQuery } from '@mantine/hooks';
 import { Box, Flex, Group, SimpleGrid, Stack, TextInput } from '@mantine/core';
 import { IconSearch } from '@tabler/icons-react';
 import { useState } from 'react';
@@ -199,13 +200,6 @@ export function SearchTile() {
   );
 }
 
-/*
-The list's cards are as wide as 14 of the box's own letters at least, so a
-smaller letter on a phone puts two posters across. Words inside are sized by
-the theme and do not change.
-*/
-const tileFill = { display: 'flex', flexDirection: 'column', flex: 1, minHeight: 0 } as const;
-
 type ShelfKey = 'home' | 'new';
 
 const shelfNames = { home: 'Ready to watch at home', new: 'New releases' } as const;
@@ -233,25 +227,25 @@ function PosterFor({ film }: { film: Film }) {
 function Shelf({ shelf }: { shelf: ShelfKey }) {
   const { search, found, stateOf } = useMovies();
   const { open } = useOpenSheet();
+  const isPhone = useMediaQuery('(max-width: 36em)');
   const films = found.filter((film) => film.shelf === shelf);
   return films.length === 0 ? (
     <Text tone="quiet">{`Nothing here called "${search.trim()}".`}</Text>
   ) : (
-    <Box fz={{ base: 'calc(var(--mantine-font-size-xs) * 0.75)', xs: 'inherit' }} style={tileFill}>
-      <FitList
-        label={shelfNames[shelf]}
-        noun="films"
-        items={films}
-        keyOf={(film) => film.id}
-        isCards
-        signature={films.map((film) => `${film.id}:${stateWord(stateOf(film))}`).join(',')}
-        onMore={() => {
-          open(SHELF, shelf);
-        }}
-      >
-        {(film) => <PosterFor film={film} />}
-      </FitList>
-    </Box>
+    <FitList
+      label={shelfNames[shelf]}
+      noun="films"
+      items={films}
+      keyOf={(film) => film.id}
+      isCards
+      cardWidth={isPhone ? 'narrow' : 'wide'}
+      signature={films.map((film) => `${film.id}:${stateWord(stateOf(film))}`).join(',')}
+      onMore={() => {
+        open(SHELF, shelf);
+      }}
+    >
+      {(film) => <PosterFor film={film} />}
+    </FitList>
   );
 }
 
