@@ -71,7 +71,7 @@ export function IntegrationSetup({
 }: {
   integration: Integration;
   onCleared: (labels: string[]) => void;
-  onSaved: (isCheckNeeded: boolean) => void;
+  onSaved: () => void;
   onOpened: () => void;
 }) {
   const { timezone } = useNow();
@@ -204,7 +204,7 @@ export function IntegrationSetup({
       });
       set.reset();
       isFirstKept = true;
-      onSaved(typed.length > 0 || isAddressChanged);
+      onSaved();
       const gone = answer.secretsCleared ?? [];
       onCleared(
         answer.secrets.filter((secret) => gone.includes(secret.name)).map((secret) => secret.label),

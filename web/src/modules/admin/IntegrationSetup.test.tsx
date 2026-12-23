@@ -801,14 +801,26 @@ describe('a key that is set', () => {
   });
 });
 
+function failedOr(state: 'ready' | 'failing') {
+  return state === 'failing'
+    ? {
+        state,
+        failures: 1,
+        failure: 'The service said no.',
+        failureKind: 'wrong_key' as const,
+        secrets: [integrationSecret({ label: 'API key', isSet: true, source: 'typed' as const })],
+      }
+    : { state, secrets: [integrationSecret({ label: 'API key' })] };
+}
+
 describe('after a save', () => {
   const keptKey = integrationSecret({ label: 'API key', isSet: true, source: 'typed' });
 
   it.each([
-    { case: 'a new key', change: 'key', checked: true },
-    { case: 'a new address', change: 'address', checked: true },
-    { case: 'a setting that is neither', change: 'choice', checked: false },
-  ])('runs the test by itself for $case: $checked', async ({ change, checked }) => {
+    { case: 'a new key', change: 'key' },
+    { case: 'a new address', change: 'address' },
+    { case: 'a setting that is neither', change: 'choice' },
+  ])('asks for no test of its own after $case: the server checks', async ({ change }) => {
     show({
       state: 'ready',
       fields: [
@@ -837,36 +849,41 @@ describe('after a save', () => {
     await waitFor(() => {
       expect(screen.queryByRole('dialog')).toBeNull();
     });
-    await waitFor(() => {
-      expect(tried).toEqual(checked ? ['home_assistant'] : []);
-    });
+    expect(tried).toEqual([]);
   });
 
-  it('says Checking... while the test runs, then the answer, and never Not tried yet after', async () => {
-    let state: 'ready' | 'connected' = 'ready';
+  it('says Checking... while the save runs, takes one press, then draws the answer it sends', async () => {
+    let state: 'ready' | 'failing' = 'ready';
+    const sent: string[] = [];
     stubApi({
       'GET /modules': () => ({ modules: [] }),
       'GET /integrations': () => ({
-        integrations: [integration({ state, secrets: [integrationSecret({ label: 'API key' })] })],
+        integrations: [integration(failedOr(state))],
       }),
-      'PUT /integrations/{key}': () => integration({ state, secrets: [integrationSecret()] }),
-      'POST /integrations/{key}/test': async () => {
-        // The check takes a moment, so the card has to say so meanwhile.
+      'PUT /integrations/{key}': async () => {
+        sent.push('put');
+        // The server checks before it answers, so the save takes a moment.
         await new Promise((resolve) => setTimeout(resolve, 300));
-        state = 'connected';
-        return integrationTest();
+        state = 'failing';
+        return integration(failedOr(state));
       },
     });
     renderUi(<AdminPage />, { route: '/integrations', surface: 'admin' });
     await userEvent.click(await screen.findByRole('button', { name: 'Edit' }));
     const dialog = within(await screen.findByRole('dialog', { name: 'Edit Home Assistant' }));
     await userEvent.type(dialog.getByLabelText(/^(New )?API key/), TYPED);
-    await userEvent.click(dialog.getByRole('button', { name: 'Save' }));
+    const save = dialog.getByRole('button', { name: 'Save' });
+    await userEvent.click(save);
+    await userEvent.click(save);
+    expect(await dialog.findByText('Checking...')).toBeVisible();
     const card = within(await screen.findByRole('listitem', { name: 'Home Assistant' }));
-    expect(await card.findAllByText('Checking...')).not.toHaveLength(0);
+    expect(await card.findByText('Not answering')).toBeVisible();
     expect(card.queryByText('Not tried yet')).toBeNull();
-    expect(await card.findByText('Connected')).toBeVisible();
-    expect(card.queryByText('Checking...')).toBeNull();
+    expect(
+      await card.findByText('The key was refused. Type it again in Edit, or connect again.'),
+    ).toBeVisible();
+    expect(sent).toEqual(['put']);
+    expect(tried).toEqual([]);
   });
 
   it('says Saved. once when the state did not change, and not before a save', async () => {
@@ -888,27 +905,6 @@ describe('after a save', () => {
     await waitFor(() => {
       expect(card.queryByText('Saved.')).toBeNull();
     });
-  });
-
-  it('draws the server sentence when the check is refused for coming too soon', async () => {
-    show({ state: 'ready', secrets: [integrationSecret({ label: 'API key' })] });
-    stubApi({
-      'GET /modules': () => ({ modules: [] }),
-      'GET /integrations': () => ({
-        integrations: [
-          integration({ state: 'ready', secrets: [integrationSecret({ label: 'API key' })] }),
-        ],
-      }),
-      'PUT /integrations/{key}': () => integration({ state: 'ready' }),
-      'POST /integrations/{key}/test': () => refuse(429, 'Tested a moment ago. Try again soon.'),
-    });
-    await userEvent.click(await screen.findByRole('button', { name: 'Edit' }));
-    const dialog = within(await screen.findByRole('dialog'));
-    await userEvent.type(dialog.getByLabelText(/^(New )?API key/), TYPED);
-    await userEvent.click(dialog.getByRole('button', { name: 'Save' }));
-    expect(await screen.findByRole('alert')).toHaveTextContent(
-      'Tested a moment ago. Try again soon.',
-    );
   });
 
   it('draws the setup hint on a connected card', async () => {
