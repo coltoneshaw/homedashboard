@@ -2,6 +2,8 @@
   flex: 1 1 0;
   min-height: 0;
   overflow: hidden auto;
+  /* A swipe that reaches the end of the hours stops there, not on the board behind. */
+  overscroll-behavior: contain;
 }
 
 /* At the hours' floor they scroll, and fade at the foot while there is more below. */
@@ -64,7 +66,7 @@
   border-inline: 0;
 }
 
-/* An event's words wrap between words only; a word too wide sends the event to the "+N". */
+/* An event's words wrap between words only; a word too wide sends the event to fewer words. */
 .words {
   overflow-wrap: normal;
 }
@@ -75,10 +77,16 @@
   min-height: calc(var(--mantine-spacing-xl) * 1.5);
 }
 
-/* A finger's worth to press, however narrow the column. */
+/* A finger's worth to press, however narrow the column; "2 more" wraps between its words. */
 .moreButton {
+  height: auto;
   min-height: calc(var(--mantine-spacing-xl) * 1.5);
   padding-inline: 0;
+}
+
+.moreButton :global(.mantine-Button-label) {
+  white-space: normal;
+  text-align: center;
 }
 
 /* An event that is over is drawn at half strength, under the hours still to come. */

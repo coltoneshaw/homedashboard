@@ -1,4 +1,4 @@
-import { screen, within } from '@testing-library/react';
+import { fireEvent, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import { renderUi } from '@/test/renderUi';
@@ -60,7 +60,7 @@ describe("an overlap in someone's day", () => {
     );
     const dialog = await screen.findByRole('dialog', { name: "Alex's day" });
     for (const title of hidden) expect(within(dialog).getByText(title)).toBeVisible();
-    expect(within(dialog).getByText('9:30 to 10:30')).toBeVisible();
+    expect(within(dialog).getByText('9:30 AM to 10:30 AM')).toBeVisible();
   });
 
   it('opens an event left out from its list', async () => {
@@ -121,8 +121,8 @@ describe('three events at one hour', () => {
 
 describe("an event's name", () => {
   it.each([
-    { events: [standup], name: 'Team stand-up, Alex, 9:00 to 10:00' },
-    { events: [lunch], name: 'Lunch, Alex, 12:00 to 1:00' },
+    { events: [standup], name: 'Team stand-up, Alex, 9:00 AM to 10:00 AM' },
+    { events: [lunch], name: 'Lunch, Alex, 12:00 PM to 1:00 PM' },
   ])('is $name, whatever its block shows', ({ events, name }) => {
     day(events);
     expect(screen.getByRole('button', { name })).toBeVisible();
@@ -208,23 +208,72 @@ describe('an empty hour', () => {
 
 describe('the hours', () => {
   it.each([
-    { room: 140, hour: '20px', why: 'the floor' },
-    { room: 700, hour: '50px', why: 'the room shared out' },
-    { room: 2000, hour: '72px', why: 'the ceiling' },
-  ])('in a box $room high are $hour each: $why', ({ room, hour }) => {
+    { root: 16, room: 140, hour: '20px', why: 'the floor, 1.25 rem' },
+    { root: 16, room: 700, hour: '50px', why: 'the room shared out' },
+    { root: 16, room: 2000, hour: '72px', why: 'the ceiling, 4.5 rem' },
+    { root: 23, room: 140, hour: '28.75px', why: 'the wall at 2560: the floor' },
+    { root: 23, room: 700, hour: '50px', why: 'the wall at 2560: in px, not scaled again' },
+    { root: 23, room: 2000, hour: '103.5px', why: 'the wall at 2560: the ceiling' },
+  ])('at a $root px root, in a box $room high, are $hour: $why', ({ root, room, hour }) => {
+    document.documentElement.style.fontSize = `${String(root)}px`;
     vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockReturnValue(room);
     day([standup]);
     const view = document.querySelector<HTMLElement>('.mantine-DayView-dayView');
     expect(view?.style.getPropertyValue('--day-view-slot-height')).toBe(hour);
+    vi.restoreAllMocks();
+    document.documentElement.style.fontSize = '';
+  });
+});
+
+const box = () => document.querySelector<HTMLElement>('[data-person]')?.parentElement;
+
+describe('at the floor the hours scroll', () => {
+  it.each([
+    { now: 10 * 60, top: 40, why: 'an hour before 10 AM' },
+    { now: 7 * 60 + 30, top: 0, why: 'the top, the day has just begun' },
+    { now: undefined, top: 0, why: 'the top, on another day' },
+  ])('starting at $top: $why', ({ now, top }) => {
+    vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockReturnValue(100);
+    vi.spyOn(HTMLElement.prototype, 'scrollHeight', 'get').mockReturnValue(600);
+    renderUi(
+      <DaySchedule
+        date="2026-12-14"
+        fromHour={7}
+        toHour={21}
+        {...(now !== undefined && { now })}
+        people={[{ id: 1, name: 'Alex', color: 'blue', events: [standup] }]}
+      />,
+    );
+    const root = box();
+    expect(root?.scrollTop).toBe(top);
+    // More below: the foot fades, and the names stay above the hours.
+    expect(root).toHaveAttribute('data-more');
+    expect(screen.getByRole('heading', { name: 'Alex' })).toBeVisible();
+    vi.restoreAllMocks();
+  });
+
+  it.each([
+    { scrolled: 200, isMore: true },
+    { scrolled: 500, isMore: false },
+  ])('scrolled to $scrolled, the foot fades: $isMore', ({ scrolled, isMore }) => {
+    vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockReturnValue(100);
+    vi.spyOn(HTMLElement.prototype, 'scrollHeight', 'get').mockReturnValue(600);
+    day([standup]);
+    const root = box();
+    if (!root) throw new Error('no schedule');
+    root.scrollTop = scrolled;
+    fireEvent.scroll(root);
+    if (isMore) expect(root).toHaveAttribute('data-more');
+    else expect(root).not.toHaveAttribute('data-more');
     vi.restoreAllMocks();
   });
 });
 
 describe('a word too wide for its column', () => {
   it.each([
-    { wide: 0, more: null },
-    { wide: 40, more: '1 more for Alex' },
-  ])('$wide px over goes to the count: $more', ({ wide, more }) => {
+    { wide: 0, words: 'Team stand-up', isBare: false },
+    { wide: 40, words: null, isBare: true },
+  ])('$wide px over: words $words, a plain block $isBare', ({ wide, words, isBare }) => {
     vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(100);
     vi.spyOn(HTMLElement.prototype, 'scrollWidth', 'get').mockImplementation(function scrolled(
       this: HTMLElement,
@@ -232,8 +281,13 @@ describe('a word too wide for its column', () => {
       return this.dataset['words'] === undefined ? 100 : 100 + wide;
     });
     day([standup]);
-    if (more) expect(screen.getByRole('button', { name: more })).toBeVisible();
-    else expect(screen.getByText('Team stand-up')).toBeVisible();
+    // The block stays at its time, named whole, and nothing is counted.
+    const block = screen.getByRole('button', { name: 'Team stand-up, Alex, 9:00 AM to 10:00 AM' });
+    expect(block).toBeVisible();
+    expect(screen.queryByRole('button', { name: /more for/ })).toBeNull();
+    if (words) expect(within(block).getByText(words)).toBeVisible();
+    if (isBare) expect(block).toHaveAttribute('data-bare');
+    else expect(block).not.toHaveAttribute('data-bare');
     vi.restoreAllMocks();
   });
 });

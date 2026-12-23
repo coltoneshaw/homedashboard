@@ -76,6 +76,20 @@ function reads(minutes: number): string {
 }
 
 /**
+"5:00 PM" from minutes after midnight: where the time is read on its own.
+*/
+function readsWhole(minutes: number): string {
+  return `${reads(minutes)} ${minutes % (24 * 60) < 12 * 60 ? 'AM' : 'PM'}`;
+}
+
+/**
+"9:30 AM to 10:30 AM".
+*/
+function span(event: PersonEvent): string {
+  return `${readsWhole(event.start)} to ${readsWhole(event.end)}`;
+}
+
+/**
 The clock down the side and in the "now" pill: "7" on the hour, "2:40" between.
 */
 function hourLabel(value: string): string {
@@ -130,28 +144,46 @@ function isTooWide(part: Element | null): boolean {
 
 const NONE: Record<string, number> = {};
 
-/*
-The most ways down any event has (see formsOf).
+/**
+A way to write an event in its block: a number is the title's first words, that many.
 */
-const lastWay = 4;
-
-type Form = 'full' | 'two' | 'line' | 'title';
+type Form = 'full' | 'two' | 'line' | 'title' | number | 'bare';
 
 /**
-The ways to write an event, roomiest first, down to its title alone. An event
-that does not read whole in its block is written the next way down, and past
-the last it is left out and counted in the "+N" under its person's name.
+The ways to write an event, roomiest first: the title and its time, the title
+alone, then fewer and fewer of its first words, and last a plain block in the
+person's color. An event whose words do not read whole in its block is
+written the next way down. Its block is always drawn, at its time.
 */
 function formsOf(event: PersonEvent): readonly Form[] {
-  if (event.joined?.place === 'start') return ['full', 'two', 'line', 'title'];
-  return event.end - event.start < roomyMinutes ? ['line', 'title'] : ['two', 'line', 'title'];
+  const isShort = event.end - event.start < roomyMinutes;
+  const roomy: Form[] = isShort ? ['line', 'title'] : ['two', 'line', 'title'];
+  const first: Form[] = event.joined?.place === 'start' ? ['full', 'two', 'line', 'title'] : roomy;
+  const count = event.title.split(' ').length;
+  const fewer = Array.from({ length: count - 1 }, (_, index) => count - 1 - index);
+  return [...first, ...fewer, 'bare'];
+}
+
+/**
+The way an event is written now, from how far down it has gone.
+*/
+function formOf(event: PersonEvent, way: number): Form {
+  const forms = formsOf(event);
+  return forms[Math.min(way, forms.length - 1)] ?? 'bare';
 }
 
 /**
 What an event says in its block, in whole words: nothing is cut with dots or split inside a word.
 */
 function EventWords({ event, form }: { event: PersonEvent; form: Form }) {
-  const when = `${reads(event.start)} to ${reads(event.end)}`;
+  if (form === 'bare') return null;
+  if (typeof form === 'number') {
+    return (
+      <Text size="xs" kind="strong" lh="xs" className={pick(classes, 'words')} data-words>
+        {event.title.split(' ').slice(0, form).join(' ')}
+      </Text>
+    );
+  }
   if (form === 'title') {
     return (
       <Text size="xs" kind="strong" lh="xs" className={pick(classes, 'words')} data-words>
@@ -166,6 +198,7 @@ function EventWords({ event, form }: { event: PersonEvent; form: Form }) {
       </Text>
     );
   }
+  const when = `${reads(event.start)} to ${reads(event.end)}`;
   return (
     <Stack gap={0}>
       <Text size="sm" kind="strong" lh="xs" className={pick(classes, 'words')} data-words>
@@ -200,7 +233,7 @@ function roomOf(box: HTMLElement): number {
 /**
 Overlapping events sit side by side while each still reads, `room` at once
 at most. Past that, an event that would squeeze in is left out and counted
-in the "+N more" under the name.
+in the "2 more" under the name.
 */
 function foldOf(
   events: readonly PersonEvent[],
@@ -225,7 +258,7 @@ function foldOf(
 }
 
 /**
-What a "+N more" stands for: the events a column could not draw, in time order.
+What a "2 more" stands for: the events a column could not draw, in time order.
 */
 function hiddenOf(person: SchedulePerson, shown: readonly PersonEvent[]): PersonEvent[] {
   return person.events
@@ -258,7 +291,7 @@ function MoreDialog({
                 {event.title}
               </Text>
               <Text size="sm" tone="quiet">
-                {`${reads(event.start)} to ${reads(event.end)}`}
+                {span(event)}
               </Text>
             </Stack>
           );
@@ -286,9 +319,10 @@ Everyone's day, a column each, with the clock running down the side. Each
 column is Mantine's DayView, so a chip is exactly as tall as the event is
 long. The hours take the room the tile has, between a floor and a ceiling;
 at the floor the hours scroll under the names, starting at now, and fade at
-the foot while there is more below. Every chip reads whole: one that does
-not fit its block is written shorter, and one that still does not is
-counted in the "+N" under the name, which lists them.
+the foot while there is more below. Every event keeps its block at its time:
+words that do not fit whole are written shorter, down to a plain block, and
+the block is named whole. Only overlaps a column cannot hold side by side
+are counted under the name ("2 more"), which lists them.
 */
 export function DaySchedule({
   date,
@@ -370,7 +404,7 @@ export function DaySchedule({
     box.scrollTop =
       isScrolling && now !== undefined ? Math.max(0, ((now - fromHour * 60) / 60 - 1) * hour) : 0;
     readBelow();
-    // Again whenever the box, the day or what sits over the hours (the "+N") may have changed.
+    // Again whenever the box, the day or what sits over the hours (the count) may have changed.
   }, [hours, hour, signature, now, fromHour, ways, room]);
   useLayoutEffect(() => {
     const box = root.current;
@@ -379,6 +413,8 @@ export function DaySchedule({
     let isChanged = false;
     for (const column of box.querySelectorAll<HTMLElement>('[data-person]')) {
       for (const chip of column.querySelectorAll<HTMLElement>('[data-event-id]')) {
+        // A plain block is the last way, and stays.
+        if (chip.dataset['bare'] !== undefined) continue;
         // The block's words are cut by the block or by the frame inside it.
         const frame = chip.firstElementChild;
         const isCut = isClipped(chip) || isClipped(frame) || isTooWide(frame);
@@ -388,8 +424,6 @@ export function DaySchedule({
           (frame?.getBoundingClientRect().height ?? Infinity) + 1;
         if (!isCut && !isTall) continue;
         const key = `${column.dataset['person']}:${chip.dataset['eventId']}`;
-        // Every way has been tried: an event with nowhere to be counted stays as it is.
-        if ((next[key] ?? 0) >= lastWay) continue;
         next[key] = (next[key] ?? 0) + 1;
         isChanged = true;
       }
@@ -397,11 +431,8 @@ export function DaySchedule({
     if (isChanged) setState({ signature, ways: next });
   }, [ways, signature, hour]);
   const columns = people.map((person) => {
-    const { kept, left } = foldOf(person.events, room);
-    const shown = kept.filter(
-      (event) => (ways[`${person.id}:${event.id}`] ?? 0) < formsOf(event).length,
-    );
-    return { person, shown, left: left + kept.length - shown.length };
+    const { kept: shown, left } = foldOf(person.events, room);
+    return { person, shown, left };
   });
   const open = columns.find((column) => column.person.id === opened);
 
@@ -451,7 +482,7 @@ export function DaySchedule({
                         setOpened(person.id);
                       }}
                     >
-                      {`+${String(left)}`}
+                      {`${String(left)} more`}
                     </Button>
                   ) : null}
                 </div>
@@ -494,15 +525,19 @@ export function DaySchedule({
                 const place = (event.payload as { place?: string } | undefined)?.place;
                 const source = shown.find((candidate) => candidate.id === event.id);
                 const isPast = now !== undefined && source !== undefined && source.end <= now;
+                const isBare =
+                  source !== undefined &&
+                  formOf(source, ways[`${person.id}:${source.id}`] ?? 0) === 'bare';
                 // The whole of it, whatever the block has room to show.
                 const name = source
-                  ? `${source.title}, ${person.name}, ${reads(source.start)} to ${reads(source.end)}`
+                  ? `${source.title}, ${person.name}, ${span(source)}`
                   : event.title;
                 return (
                   <UnstyledButton
                     {...properties}
                     aria-label={name}
                     {...(isPast && { 'data-past': true })}
+                    {...(isBare && { 'data-bare': true })}
                     {...(place && { 'data-joined': place })}
                   />
                 );
@@ -510,10 +545,12 @@ export function DaySchedule({
               renderEventBody={(event) => {
                 const source = shown.find((candidate) => candidate.id === event.id);
                 if (!source) return event.title;
-                const forms = formsOf(source);
-                const form =
-                  forms[Math.min(ways[`${person.id}:${source.id}`] ?? 0, forms.length - 1)];
-                return form ? <EventWords event={source} form={form} /> : null;
+                return (
+                  <EventWords
+                    event={source}
+                    form={formOf(source, ways[`${person.id}:${source.id}`] ?? 0)}
+                  />
+                );
               }}
             />
           </Stack>
