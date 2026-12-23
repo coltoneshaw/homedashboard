@@ -906,6 +906,9 @@ func presentEntry(e entryRow, g goalRow, roles map[int64]string, withGoal bool) 
 		roles[*e.PersonID] == auth.RoleParent && roles[*e.RecordedByID] == auth.RoleParent {
 		out.EnteredByID = kit.Ptr(*e.RecordedByID)
 	}
+	if e.VoidedAt != nil {
+		out.VoidedByID = e.VoidedByID
+	}
 	if withGoal {
 		out.GoalID, out.GoalTitle = kit.Ptr(g.ID), g.Title
 	}

@@ -22,6 +22,9 @@ type GoalEntry struct {
 	// IsVoided is true for an entry that was removed. It is listed, and not
 	// counted.
 	IsVoided bool `json:"isVoided"`
+	// VoidedByID is who took it back; left out unless the entry is voided
+	// and a person did it (an older entry, a token or the wall has none).
+	VoidedByID *int64 `json:"voidedById,omitempty"`
 	// EnteredAt is when it was logged. On is the day it counts for; this is
 	// the moment it was typed in.
 	EnteredAt string `json:"enteredAt" format:"date-time"`

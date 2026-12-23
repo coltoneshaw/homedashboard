@@ -322,6 +322,17 @@ func TestSharedGoalTodos(t *testing.T) {
 			}
 		}
 	})
+	t.Run("two owners: an untick records who took it back", func(t *testing.T) {
+		list := goals.AChecklist(t, w.db, goals.SharedBy(w.finn, w.wren))
+		id := fmt.Sprintf("%d-%d", list.Tracks[0].ID, list.Steps[0].ID)
+		apitest.WantStatus(t, send(t, finn, http.MethodPut, todoPath(id), nil), http.StatusOK)
+		ticked := live(list.Tracks[0].ID)
+		apitest.WantStatus(t, send(t, wren, http.MethodDelete, todoPath(id), nil), http.StatusOK)
+		kept, err := goals.GetEntry(t.Context(), w.db, ticked[0].ID)
+		if err != nil || kept.VoidedByID == nil || *kept.VoidedByID != w.wren.ID {
+			t.Errorf("voided by %v (%v), want the kid who unticked, %d", kept.VoidedByID, err, w.wren.ID)
+		}
+	})
 	t.Run("two owners: a kid cannot tick as the other", func(t *testing.T) {
 		apitest.WantStatus(t, send(t, finn, http.MethodPut, todoPath(twoStep), named(w.wren.ID)), http.StatusForbidden)
 	})

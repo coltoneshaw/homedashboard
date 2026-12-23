@@ -418,17 +418,18 @@ type entryRow struct {
 	Note         string
 	Detail       json.RawMessage // a JSON object: reps, minutes
 	VoidedAt     *time.Time
+	VoidedByID   *int64 // who took it back; nil when not voided, or no person did
 	CreatedAt    time.Time
 	UpdatedAt    time.Time
 }
 
 const entryColumns = `id, goal_id, track_id, step_id, on_date, value_milli, person_id, recorded_by_id, origin, note,
-	detail, voided_at, created_at, updated_at`
+	detail, voided_at, voided_by_id, created_at, updated_at`
 
 func scanEntry(row store.Row) (entryRow, error) {
 	var e entryRow
 	err := row.Scan(&e.ID, &e.GoalID, &e.TrackID, &e.StepID, &e.OnDate, &e.ValueMilli, &e.PersonID,
-		&e.RecordedByID, &e.Origin, &e.Note, &e.Detail, &e.VoidedAt, &e.CreatedAt, &e.UpdatedAt)
+		&e.RecordedByID, &e.Origin, &e.Note, &e.Detail, &e.VoidedAt, &e.VoidedByID, &e.CreatedAt, &e.UpdatedAt)
 	return e, err
 }
 
@@ -459,12 +460,13 @@ func getEntry(ctx context.Context, q store.Querier, id int64) (entryRow, error) 
 }
 
 // voidEntry marks an entry removed at a time. An entry already voided is not
-// found, and keeps the time it was voided at.
-func voidEntry(ctx context.Context, q store.Querier, id int64, at time.Time) (entryRow, error) {
+// found, and keeps the time and the person it was voided at and by. By is nil
+// when no person did it.
+func voidEntry(ctx context.Context, q store.Querier, id int64, at time.Time, by *int64) (entryRow, error) {
 	return store.QueryOne(ctx, q, fmt.Sprintf("void goal entry %d", id), scanEntry, `
-		UPDATE goal_entries SET voided_at = $2, updated_at = $2
+		UPDATE goal_entries SET voided_at = $2, voided_by_id = $3, updated_at = $2
 		WHERE id = $1 AND voided_at IS NULL
-		RETURNING `+entryColumns, id, at)
+		RETURNING `+entryColumns, id, at, by)
 }
 
 // listLiveEntries reads what scoring reads: every entry on the tracks named

@@ -189,13 +189,16 @@ func (s *Service) voidGoalEntry(ctx context.Context, in *voidEntryInput) (*entry
 }
 
 func (s *Service) void(ctx context.Context, id int64) (wire.GoalEntry, error) {
-	return s.voidAs(ctx, id, false)
+	return s.voidAs(ctx, id, false, false)
 }
 
 // voidAs voids an entry. With owners set, the to-do list is un-ticking a shared
 // number: any owner may take back another's tick of it, since the tick is the
-// number's, not the person's.
-func (s *Service) voidAs(ctx context.Context, id int64, owners bool) (wire.GoalEntry, error) {
+// number's, not the person's. The person who did it is recorded as who voided
+// it, from the request; with dropped set (a later tick keepFirstTick takes
+// back) it is the person who made that tick, and a token or the bare wall
+// records nobody.
+func (s *Service) voidAs(ctx context.Context, id int64, owners, dropped bool) (wire.GoalEntry, error) {
 	v, err := s.open(ctx)
 	if err != nil {
 		return wire.GoalEntry{}, err
@@ -234,7 +237,14 @@ func (s *Service) voidAs(ctx context.Context, id int64, owners bool) (wire.GoalE
 		}
 	}
 	if e.VoidedAt == nil {
-		e, err = voidEntry(ctx, s.deps.DB, id, s.deps.Clock.Now())
+		by := e.RecordedByID
+		if !dropped {
+			by = nil
+			if actor, ok := kit.Actor(ctx); ok {
+				by = kit.Ptr(actor)
+			}
+		}
+		e, err = voidEntry(ctx, s.deps.DB, id, s.deps.Clock.Now(), by)
 		if err != nil && !errors.Is(err, store.ErrNotFound) {
 			return wire.GoalEntry{}, fmt.Errorf("goals: void entry %d: %w", id, err)
 		}
