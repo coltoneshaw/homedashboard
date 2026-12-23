@@ -50,7 +50,7 @@ func TestTheBareWallIsSentTheSamplePhotos(t *testing.T) {
 	if counts["wide"] != 9 || counts["tall"] != 6 || counts["square"] != 9 {
 		t.Fatalf("shapes: %v", counts)
 	}
-	want := wire.IdleSettings{Album: "Dashboard", SlotSeconds: 10, BigSlotMinutes: 5, FadeSeconds: 2, Shuffle: true}
+	want := wire.IdleSettings{Album: "Dashboard", SlotSeconds: 10, BigSlotMinutes: 5, FadeSeconds: 2, Shuffle: true, DimPercent: 40}
 	if got.Settings != want {
 		t.Fatalf("settings: %+v", got.Settings)
 	}
@@ -261,8 +261,12 @@ func TestTheSettings(t *testing.T) {
 	events := env.Published(t)
 	wall := env.AsDevice(t)
 	kid := env.AsPerson(t, env.Person(t, "Fi").ID)
-	good := wire.IdleSettings{Album: "Family", SlotSeconds: 20, BigSlotMinutes: 10, FadeSeconds: 0, Shuffle: false}
+	good := wire.IdleSettings{Album: "Family", SlotSeconds: 20, BigSlotMinutes: 10, FadeSeconds: 0, Shuffle: false, DimPercent: 55}
 
+	// Nothing saved yet reads as the defaults, photos dimmed to 40 percent.
+	if got := photosAs(t, wall).Settings; got.DimPercent != 40 {
+		t.Fatalf("default dim: %+v", got)
+	}
 	// Only a parent changes them.
 	for _, c := range []*apitest.Client{wall, kid} {
 		apitest.WantStatus(t, apitest.Do(t, c, http.MethodPut, "/api/v1/idle/settings", good), http.StatusForbidden)
@@ -280,6 +284,8 @@ func TestTheSettings(t *testing.T) {
 		{"a big slot over an hour", func(s *wire.IdleSettings) { s.BigSlotMinutes = 61 }},
 		{"a fade under 0", func(s *wire.IdleSettings) { s.FadeSeconds = -1 }},
 		{"a fade over 10", func(s *wire.IdleSettings) { s.FadeSeconds = 11 }},
+		{"a dim under 10 percent", func(s *wire.IdleSettings) { s.DimPercent = 9 }},
+		{"a dim over 100 percent", func(s *wire.IdleSettings) { s.DimPercent = 101 }},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			bad := good
