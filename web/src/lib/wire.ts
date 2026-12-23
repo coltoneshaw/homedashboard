@@ -4199,7 +4199,7 @@ export interface ConnectionState {
   state: 'planned' | 'needs_setup' | 'needs_connecting' | 'ready' | 'connected' | 'failing';
   /**
    * Sample is set while the connection is off and its module holds seeded
-   * sample rows: the wall shows them and says they are sample.
+   * rows: the module shows them until its service is connected.
    */
   sample: boolean;
 }
