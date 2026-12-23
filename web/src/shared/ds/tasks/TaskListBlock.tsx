@@ -49,7 +49,11 @@ interface TaskListBlockProperties {
   error?: string | undefined;
 }
 
-const copy = {
+// Up for grabs has no hint: "Anyone" beside it read as a filter or a person.
+const copy: Record<
+  'get-ahead' | 'grabs',
+  { label: string; hint?: string; empty: string; noun: string }
+> = {
   'get-ahead': {
     label: 'Get ahead',
     hint: 'For the days ahead',
@@ -58,11 +62,10 @@ const copy = {
   },
   grabs: {
     label: 'Up for grabs',
-    hint: 'Anyone',
     empty: 'Nothing up for grabs',
     noun: 'jobs up for grabs',
   },
-} as const;
+};
 
 /**
 The second line of a row: who did it or what it is for, otherwise when it is due.
@@ -91,7 +94,7 @@ export function TaskListBlock({
   return (
     <Tile
       label={label}
-      hint={hint}
+      {...(hint === undefined ? {} : { hint })}
       tone={kind === 'get-ahead' ? 'sun' : 'plain'}
       {...(onOpen ? { onOpen } : {})}
       {...(actions ? { actions } : {})}

@@ -80,6 +80,10 @@ type Config struct {
 	// is. Set, the Mealie address defaults to one the app reroutes there and
 	// the API token is a made-up one, never the environment's.
 	MockMealieURL string
+	// MockSeerrURL is MOCK_SEERR_URL: where the stand-in Seerr (cmd/mock) is.
+	// Set, the Seerr address defaults to one the app reroutes there and the API key is a
+	// made-up one, never the environment's.
+	MockSeerrURL string
 	// MockPublicURL is MOCK_PUBLIC_URL: the address a browser reaches the
 	// stand-ins at, when it is not the one the app calls (the app reaches
 	// them on a container network, the browser through a published port or
@@ -207,6 +211,9 @@ func FromEnv() (Config, error) {
 		return Config{}, err
 	}
 	if cfg.MockMealieURL, err = parseMockURL("MOCK_MEALIE_URL"); err != nil {
+		return Config{}, err
+	}
+	if cfg.MockSeerrURL, err = parseMockURL("MOCK_SEERR_URL"); err != nil {
 		return Config{}, err
 	}
 	if cfg.MockPublicURL, err = parseMockURL("MOCK_PUBLIC_URL"); err != nil {
@@ -401,6 +408,8 @@ func (c Config) MockURL(variable string) string {
 		return c.MockImmichURL
 	case "MOCK_MEALIE_URL":
 		return c.MockMealieURL
+	case "MOCK_SEERR_URL":
+		return c.MockSeerrURL
 	}
 	return ""
 }

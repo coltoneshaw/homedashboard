@@ -254,8 +254,8 @@ func PlannedIntegrations() []Planned {
 			Detail: "Runs and workouts that tick goal steps by themselves. Phase 8: fitness.",
 		},
 		{
-			Key: "plex_seerr", Name: "Plex and Seerr",
-			Detail: "The review queue, search and requests. Phase 4: movies.",
+			Key: "plex", Name: "Plex",
+			Detail: "Which films are in the library, and which are for the kids. Phase 4: movies.",
 		},
 		{
 			Key: "voice", Name: "Voice",

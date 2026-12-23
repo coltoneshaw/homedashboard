@@ -314,6 +314,8 @@ For a real connection, add its client id and secret to `app.env` as `INTEGRATION
 | YNAB | `INTEGRATION_YNAB_CLIENT_ID`, `INTEGRATION_YNAB_CLIENT_SECRET` | `https://dashboard.example.com/api/v1/integrations/ynab/authorize/callback` |
 | Google Calendar | `INTEGRATION_GOOGLE_CALENDAR_CLIENT_ID`, `INTEGRATION_GOOGLE_CALENDAR_CLIENT_SECRET` | `https://dashboard.example.com/api/v1/integrations/google_calendar/authorize/callback` |
 
+Seerr (Movies) needs no redirect. Add `INTEGRATION_SEERR_API_KEY` to `app.env`: it is Seerr's one administrator key (Seerr, Settings, General), so treat it as the strongest secret in the file. Then type Seerr's address in Admin, Integrations, Seerr. Posters come through Seerr's image proxy, which needs no sign-in; turning on Enable Image Caching in Seerr (Settings, General) only makes Seerr keep them.
+
 `app.env` is optional: without a client id and secret the app starts and the connection shows "Needs setting up". Put it elsewhere with `APP_ENV_FILE` (relative to the compose file). `deploy/app.env.example` lists the names. Both files are git-ignored in a checkout and hold secrets: never commit them.
 
 ### 2. Start
