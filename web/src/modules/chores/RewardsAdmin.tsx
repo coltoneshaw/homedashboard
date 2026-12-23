@@ -1,3 +1,4 @@
+import { useRef } from 'react';
 import { IconArrowDown, IconArrowUp } from '@tabler/icons-react';
 import { CrudAdmin } from '@/shared/admin';
 import { Badge, Callout, IconButton } from '@/shared/ds';
@@ -54,11 +55,20 @@ export function RewardsAdmin() {
   const isBusy = add.isPending || change.isPending || remove.isPending || order.isPending;
   const refusal = add.error ?? change.error ?? remove.error ?? order.error;
 
-  const reset = () => {
+  // Set at once, not on the next draw, so a second press in the same breath sends nothing.
+  const inFlight = useRef(false);
+  const send = (go: (settled: { onSettled: () => void }) => void) => {
+    if (inFlight.current) return;
+    inFlight.current = true;
     add.reset();
     change.reset();
     remove.reset();
     order.reset();
+    go({
+      onSettled: () => {
+        inFlight.current = false;
+      },
+    });
   };
 
   return (
@@ -66,7 +76,6 @@ export function RewardsAdmin() {
       {({ rewards }) => {
         const rows = rewards.map((reward) => rowOf(reward));
         const move = (id: string, by: -1 | 1) => {
-          if (isBusy) return;
           const ids = rows.map((row) => Number(row.id));
           const from = ids.indexOf(Number(id));
           const to = from + by;
@@ -75,8 +84,9 @@ export function RewardsAdmin() {
           if (moved === undefined || other === undefined) return;
           ids[from] = other;
           ids[to] = moved;
-          reset();
-          order.mutate(ids);
+          send((settled) => {
+            order.mutate(ids, settled);
+          });
         };
         return (
           <CrudAdmin
@@ -135,19 +145,19 @@ export function RewardsAdmin() {
               </>
             )}
             onAdd={(row) => {
-              if (isBusy) return;
-              reset();
-              add.mutate(inputOf(row));
+              send((settled) => {
+                add.mutate(inputOf(row), settled);
+              });
             }}
             onSave={(row) => {
-              if (isBusy) return;
-              reset();
-              change.mutate({ id: Number(row.id), input: inputOf(row) });
+              send((settled) => {
+                change.mutate({ id: Number(row.id), input: inputOf(row) }, settled);
+              });
             }}
             onRemove={(id) => {
-              if (isBusy) return;
-              reset();
-              remove.mutate(Number(id));
+              send((settled) => {
+                remove.mutate(Number(id), settled);
+              });
             }}
           >
             {refusal ? (
