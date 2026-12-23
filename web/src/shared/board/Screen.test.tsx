@@ -1,4 +1,4 @@
-import { screen, within } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 import { renderUi, stubApi } from '@/test/renderUi';
@@ -104,26 +104,32 @@ describe('Screen and the notices', () => {
     expect(screen.queryByRole('region', { name: 'Alerts' })).not.toBeInTheDocument();
   });
 
-  it('shows the family the server keeps, each with what they have left', async () => {
+  it.each([
+    { name: 'a face with a notice in its number', left: 7, notice: true, shows: '7' },
+    { name: 'a face with no notice', left: 5, notice: false, shows: '5' },
+  ])('shows the server number once on $name', async ({ left, notice: hasNotice, shows }) => {
     const person = { initial: 'A', role: 'kid', sortOrder: 1, hasPin: false } as const;
     stubApi({
       'GET /modules': () => ({ modules: [] }),
       'GET /notices': () => ({
-        notices: [
-          {
-            ...notice,
-            id: 5,
-            type: 'chores.left',
-            module: 'chores',
-            title: 'Jobs',
-            personId: 12,
-          },
-        ],
+        notices: hasNotice
+          ? [
+              {
+                ...notice,
+                id: 5,
+                type: 'meals.toBuy',
+                module: 'meals',
+                title: '2 to buy',
+                count: 2,
+                personId: 12,
+              },
+            ]
+          : [],
       }),
       'GET /people': () => ({
         people: [
           { ...person, id: 11, name: 'Ada', color: '#9ec9ff', role: 'parent', leftCount: 0 },
-          { ...person, id: 12, name: 'Bo', color: '#9be7b8', leftCount: 2 },
+          { ...person, id: 12, name: 'Bo', color: '#9be7b8', leftCount: left },
         ],
       }),
     });
@@ -133,8 +139,12 @@ describe('Screen and the notices', () => {
       </Screen>,
       { route: '/today' },
     );
-    // What Bo has left today, and the one notice that is Bo's.
-    expect(await screen.findByRole('button', { name: 'Bo' })).toHaveTextContent('3');
+    // leftCount already holds the person's notices: the face adds nothing.
+    const face = await screen.findByRole('button', { name: 'Bo' });
+    await waitFor(() => {
+      expect(face).toHaveTextContent(shows);
+    });
+    expect(face).not.toHaveTextContent(String(left + 2));
     expect(screen.getByRole('button', { name: 'Ada' })).toBeVisible();
     expect(screen.queryByRole('button', { name: 'Alex' })).not.toBeInTheDocument();
   });
