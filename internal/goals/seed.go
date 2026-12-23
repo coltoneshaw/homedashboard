@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"strconv"
 	"time"
 
 	"github.com/coltoneshaw/homedashboard/internal/auth"
@@ -112,9 +111,10 @@ func (w *seedWriter) write(ctx context.Context) (parentsOnly containerRow, surpr
 	year := today.Year
 	day := env.Day
 
-	// The year: a top container named for it, with its dates and a note.
+	// The year: a top container for what the family wants out of it, with its
+	// dates and a note. A pillar is named for what it is about, never a year.
 	theYear := w.container(ctx, newContainer{
-		Name: strconv.Itoa(year), Note: "More weekends outside, and a chapter before bed.",
+		Name: "Family life", Note: "More weekends outside, and a chapter before bed.",
 		StartOn: dates.New(year, time.January, 1), EndOn: dates.New(year, time.December, 31), SortOrder: 1,
 	})
 	outside := w.container(ctx, newContainer{ParentID: &theYear.ID, Name: "Getting outside", SortOrder: 1})
@@ -387,12 +387,12 @@ func (w *seedWriter) gettingOutside(ctx context.Context, in containerRow) {
 		in: in, owners: []int64{f.alex}, start: w.whole(34), target: w.whole(28),
 		row: goalRow{
 			Title: "Run 5 km in 28 minutes", ShortTitle: "5 km time", TypeKey: "measure", Shape: "level",
-			Aggregate: "latest", UnitKind: "duration", UnitLabel: "min", Decimals: 1, StepMilli: quantity.Scale / 10,
+			Aggregate: "latest", UnitKind: "duration", UnitLabel: "min",
 			Frame: "by_date", StartOn: day(-21), DueOn: dates.New(today.Year+2, today.Month, today.Day), Rhythm: "quarter",
 		},
 	})
-	w.log(ctx, fiveK, 0, day(-20), quantity.Whole(33)+quantity.Scale/2, &f.alex, f.alex)
-	w.log(ctx, fiveK, 0, day(-6), quantity.Whole(33), &f.alex, f.alex)
+	w.log(ctx, fiveK, 0, day(-20), quantity.Whole(34), &f.alex, f.alex)
+	w.log(ctx, fiveK, 0, day(-6), quantity.Whole(32), &f.alex, f.alex)
 }
 
 // timeWithTheKids fills the third level: one habit for each kid, one kept up
