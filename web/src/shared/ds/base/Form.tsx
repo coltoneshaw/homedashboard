@@ -439,7 +439,7 @@ function FieldInput<Values>({ field, draft, error, onChange }: FieldInputPropert
                     }
                     color={hex}
                     size="var(--mantine-spacing-xl)"
-                    className={classes.swatch}
+                    className={classes['swatch']}
                     onClick={() => {
                       write(hex);
                     }}
