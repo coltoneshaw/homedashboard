@@ -341,6 +341,42 @@ describe('RewardsTile', () => {
     if (words) expect(await screen.findByText(words)).toBeVisible();
   });
 
+  it('stops offering Undo when the parent signs out and the shop is read again', async () => {
+    let isParentHere = true;
+    show(
+      '2x2',
+      {
+        'GET /session': () =>
+          session(
+            isParentHere
+              ? { kind: 'pin', canAdmin: true, personId: 1, role: 'parent' }
+              : { kind: 'device', canAdmin: false },
+          ),
+        'DELETE /session/pin': () => {
+          isParentHere = false;
+          return new Response(null, { status: 204 });
+        },
+        'GET /rewards': () =>
+          shopOf({
+            lastRedemption: redemption({
+              id: 7,
+              personId: 3,
+              at: AGO[60],
+              canUndo: isParentHere,
+              undoUntil: null,
+            }),
+          })(),
+      },
+      'parent',
+    );
+    expect(await screen.findByRole('button', { name: 'Undo' })).toBeVisible();
+    await userEvent.click(screen.getByRole('button', { name: 'A parent is signed in. Sign out' }));
+    await waitFor(() => {
+      expect(screen.queryByRole('button', { name: 'Undo' })).toBeNull();
+    });
+    expect(screen.getByText('Pick the film, by Fi')).toBeVisible();
+  });
+
   it("takes a buy back on a locked screen once a parent's PIN is given", async () => {
     let isParentHere = false;
     let isBack = false;
