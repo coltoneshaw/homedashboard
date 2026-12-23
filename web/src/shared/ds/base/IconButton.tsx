@@ -42,7 +42,7 @@ interface IconButtonProperties extends Omit<ActionIconProperties, 'c' | 'color' 
   */
   isActive?: boolean;
   /**
-  The hit area is a touch target (44px, 64 on the wall) and the picture stays small inside it.
+  The hit area is the wall's touch size, and the picture stays small inside it.
   */
   isTouchSized?: boolean;
 }
