@@ -597,3 +597,15 @@
 .screen.waiting > .wake {
   pointer-events: none;
 }
+
+/* Why a touch did not wake the wall: one line at the top, over the photos. */
+.notice {
+  position: absolute;
+  z-index: 2;
+  top: calc(var(--idle-gap) * 3);
+  left: 50%;
+  transform: translateX(-50%);
+  padding: var(--mantine-spacing-xs) var(--mantine-spacing-lg);
+  border-radius: var(--mantine-radius-xl);
+  font-size: 1.3vw;
+}

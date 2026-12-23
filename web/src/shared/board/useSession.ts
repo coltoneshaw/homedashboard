@@ -4,7 +4,7 @@ import type { QueryClient } from '@tanstack/react-query';
 import { api, ApiError } from '@/lib/api';
 import { qk } from '@/lib/queryKeys';
 import type { Session, StartFaceSession, StartPinSession } from '@/lib/wire';
-import { asLeft, useIsLeaving } from './leaving';
+import { asLeft, endLeaving, useIsLeaving } from './leaving';
 
 /**
 Who this screen is, as the server sees it: an enrolled wall, a parent who
@@ -76,6 +76,8 @@ export function useStartPin() {
   return useMutation({
     mutationFn: (input: StartPinSession) => api('POST /session/pin', { body: input }),
     onSuccess: (session) => {
+      // A new sign-in: no sign-out is on its way any more.
+      endLeaving(client);
       client.setQueryData(qk.session.all(), session);
       void client.invalidateQueries();
     },
@@ -91,6 +93,8 @@ export function useStartFace() {
   return useMutation({
     mutationFn: (input: StartFaceSession) => api('POST /session/face', { body: input }),
     onSuccess: (session) => {
+      // A new sign-in: no sign-out is on its way any more.
+      endLeaving(client);
       client.setQueryData(qk.session.all(), session);
       void client.invalidateQueries();
     },

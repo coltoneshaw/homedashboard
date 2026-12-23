@@ -54,6 +54,10 @@ interface IdleScreenProperties {
   not confirmed yet is behind it.
   */
   isHeld?: boolean;
+  /**
+  One short line over the photos: why a touch did not wake the wall.
+  */
+  notice?: string;
   onWake: () => void;
   onConnect: () => void;
 }
@@ -255,6 +259,7 @@ export function IdleScreen({
   isLeaving = false,
   onReveal,
   isHeld = false,
+  notice,
   onWake,
   onConnect,
 }: IdleScreenProperties) {
@@ -313,6 +318,11 @@ export function IdleScreen({
       ) : (
         <NoPhotos album={album} canConnect={canConnect} onConnect={onConnect} />
       )}
+      {notice ? (
+        <Panel kind="glass" className={pick(classes, 'notice')} role="status">
+          {notice}
+        </Panel>
+      ) : null}
       <button
         type="button"
         className={pick(classes, 'wake')}

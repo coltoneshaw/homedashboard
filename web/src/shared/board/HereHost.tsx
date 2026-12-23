@@ -6,6 +6,7 @@ import { PersonGate } from './PersonGate';
 import { useFamily } from './useFamily';
 import { changeHere, readHere, useHereState } from './useHere';
 import { useIdle, useIdleSeconds } from './useIdle';
+import { endLeaving } from './leaving';
 import { useLeaveForSure } from './useScreenLock';
 import { useSession, useStartFace } from './useSession';
 
@@ -78,6 +79,9 @@ export function HereHost() {
         return;
       }
       const session = event.action.data as Session | undefined;
+      // The server's own answer, before the screen reads it as nobody: with
+      // no PIN session in it, a sign-out on its way is over.
+      if (session && session.kind !== 'pin') endLeaving(client);
       const was = seen;
       seen = { personId: session?.personId, isParent: session?.role === 'parent' };
       if (was.personId === seen.personId) return;

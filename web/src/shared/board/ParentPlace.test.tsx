@@ -6,12 +6,13 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Button, Form, Text } from '@/shared/ds';
 import { renderModule } from '@/test/renderModule';
 import { refuse } from '@/test/stubApi';
-import { idlePhotos, session } from '@/test/wireFixtures';
+import { idlePhotos, personList, session } from '@/test/wireFixtures';
 import { defineModule } from './module';
+import { HereHost } from './HereHost';
 import { IdleHost } from './idle/IdleHost';
 import { ParentPlace } from './ParentPlace';
 import { unsavedLimitSeconds } from './useIdle';
-import { leaveAgainMs } from './useScreenLock';
+import { leaveAgainMs, touchLeaveMs } from './leaving';
 
 // A test about time: fake timers, moved by hand.
 const SECOND = 1000;
@@ -44,7 +45,7 @@ function Console() {
 }
 
 /**
-Today as the wall draws it: its shell brings its own idle host.
+Today as the wall draws it: its shell brings its own hosts.
 */
 const mounts = { today: 0 };
 
@@ -56,6 +57,7 @@ function Today() {
     <>
       <Text>Today</Text>
       <IdleHost />
+      <HereHost />
     </>
   );
 }
@@ -75,8 +77,20 @@ const consoleModule = defineModule({
 A screen with a parent signed in by PIN, a server that can end it, and an
 empty album so the idle wall shows at once.
 */
-function open(deviceKind: 'wall' | 'browser', { failedSignOuts = 0 } = {}) {
-  const server: { personId: number | undefined; log: string[] } = { personId: ALEX, log: [] };
+/**
+Never answers: a server the screen cannot reach.
+*/
+const away = () => new Promise<never>(() => undefined);
+
+function open(deviceKind: 'wall' | 'browser', { failedSignOuts = 0, failing = 'refuses' } = {}) {
+  const server: {
+    personId: number | undefined;
+    log: string[];
+    peopleReads: number;
+    // How the server answers a sign-out: it goes through, it refuses (it
+    // answers but keeps the session), or it cannot be reached at all.
+    answer: 'through' | 'refuses' | 'away';
+  } = { personId: ALEX, log: [], peopleReads: 0, answer: 'through' };
   let failures = failedSignOuts;
   const who = () =>
     session({
@@ -89,12 +103,18 @@ function open(deviceKind: 'wall' | 'browser', { failedSignOuts = 0 } = {}) {
   renderModule(consoleModule, {
     at: '/admin',
     api: {
-      'GET /session': () => who(),
+      'GET /session': () => (server.answer === 'away' ? away() : who()),
+      'GET /people': () => {
+        server.peopleReads += 1;
+        return personList();
+      },
       'DELETE /session/pin': () => {
-        if (failures > 0) {
+        if (failures > 0 || server.answer !== 'through') {
           failures -= 1;
           server.log.push('failed');
-          return refuse(503, 'The server is busy.');
+          return failing === 'away' || server.answer === 'away'
+            ? away()
+            : refuse(503, 'The server is busy.');
         }
         server.log.push('left');
         server.personId = undefined;
@@ -145,37 +165,97 @@ describe('a parent in Admin, nobody touching it', () => {
   });
 });
 
-describe('a sign-out the server did not get', () => {
-  it('is asked again until it goes through', async () => {
-    const server = open('wall', { failedSignOuts: 2 });
-    expect(await screen.findByText('The console')).toBeVisible();
-    await wait(PIN_IDLE + 1);
-    expect(server.log).toEqual(['failed']);
-    await wait(leaveAgainMs / SECOND);
-    expect(server.log).toEqual(['failed', 'failed']);
-    await wait(leaveAgainMs / SECOND);
-    expect(server.log).toEqual(['failed', 'failed', 'left']);
-    expect(server.personId).toBeUndefined();
-  });
-});
+const [first = 0] = leaveAgainMs;
 
-describe('a touch while a sign-out is still on its way', () => {
-  it('leaves the photos up, and the wall wakes as nobody once it is through', async () => {
-    const server = open('wall', { failedSignOuts: 1 });
-    expect(await screen.findByText('The console')).toBeVisible();
-    await wait(PIN_IDLE + 1);
+/**
+Opens a wall in Admin and waits for its idle sign-out.
+*/
+async function idleOut(options: Parameters<typeof open>[1] = {}) {
+  const server = open('wall', options);
+  expect(await screen.findByText('The console')).toBeVisible();
+  await wait(PIN_IDLE + 1);
+  return server;
+}
+
+const touch = () => {
+  fireEvent.click(screen.getByRole('button', { name: 'Open the wall' }));
+};
+
+describe('a sign-out the server did not get', () => {
+  it('ends when the server confirms it', async () => {
+    const server = await idleOut({ failedSignOuts: 1 });
     expect(server.log).toEqual(['failed']);
-    // The server still has Alex; the screen does not act on it.
-    expect(server.personId).toBe(ALEX);
-    fireEvent.click(screen.getByRole('button', { name: 'Open the wall' }));
-    expect(idle()).not.toBeNull();
-    expect(screen.queryByText('The console')).toBeNull();
-    await wait(leaveAgainMs / SECOND);
+    await wait(first / SECOND);
     expect(server.log).toEqual(['failed', 'left']);
-    fireEvent.click(screen.getByRole('button', { name: 'Open the wall' }));
+    touch();
     await wait(1);
     expect(idle()).toBeNull();
     expect(screen.getByText('Today')).toBeVisible();
+  });
+
+  it('ends when the server says nobody is signed in', async () => {
+    const server = await idleOut({ failedSignOuts: 1000 });
+    // The server's own PIN idle time ends the session; the next answer says so.
+    server.personId = undefined;
+    await wait(16);
+    touch();
+    await wait(1);
+    expect(idle()).toBeNull();
+    expect(screen.getByText('Today')).toBeVisible();
+  });
+
+  it('is asked again past any count', async () => {
+    const server = await idleOut({ failedSignOuts: 1000 });
+    for (let step = 0; step < 60; step += 1) await wait(30);
+    expect(server.log.length).toBeGreaterThan(50);
+    expect(idle()).not.toBeNull();
+  });
+
+  it('asks for nothing the parent may see while it is on its way', async () => {
+    const server = await idleOut({ failedSignOuts: 1000 });
+    const reads = server.peopleReads;
+    for (let step = 0; step < 10; step += 1) await wait(30);
+    expect(server.peopleReads).toBe(reads);
+    server.personId = undefined;
+    await wait(16);
+    // Over: the screen reads again, as itself.
+    expect(server.peopleReads).toBeGreaterThan(reads);
+  });
+});
+
+describe('a touch while a sign-out is on its way', () => {
+  it('asks for it again at once, and keeps the photos up while the server refuses', async () => {
+    const server = await idleOut({ failedSignOuts: 1000 });
+    const asked = server.log.length;
+    const reads = server.peopleReads;
+    touch();
+    await wait(0);
+    expect(server.log.length).toBe(asked + 1);
+    expect(idle()).not.toBeNull();
+    expect(screen.getByRole('status')).toHaveTextContent('Signing out. One moment.');
+    expect(server.peopleReads).toBe(reads);
+  });
+
+  it('wakes the wall once the sign-out goes through on the touch', async () => {
+    const server = await idleOut({ failedSignOuts: 1 });
+    expect(server.log).toEqual(['failed']);
+    touch();
+    await wait(1);
+    expect(server.log).toEqual(['failed', 'left']);
+    expect(idle()).toBeNull();
+    expect(screen.getByText('Today')).toBeVisible();
+  });
+
+  it('wakes the wall from the photos when the server cannot be reached', async () => {
+    const server = await idleOut({ failedSignOuts: 1, failing: 'away' });
+    server.answer = 'away';
+    const reads = server.peopleReads;
+    touch();
+    await wait(touchLeaveMs / SECOND + 1);
+    expect(idle()).toBeNull();
+    expect(screen.getByText('Today')).toBeVisible();
+    // Nothing can be read: the people were never asked for again.
+    expect(server.peopleReads).toBe(reads);
   });
 });
 

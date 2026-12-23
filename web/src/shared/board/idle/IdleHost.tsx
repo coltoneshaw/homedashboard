@@ -1,9 +1,10 @@
+import { useQueryClient } from '@tanstack/react-query';
 import { useEffect, useEffectEvent, useState } from 'react';
 import { useNavigate } from 'react-router';
 import { useIdle, useIdleSeconds } from '../useIdle';
 import { useSession } from '../useSession';
 import { useIsPhone } from '../useIsPhone';
-import { useIsLeaving } from '../leaving';
+import { leaveOnTouch, useIsLeaving } from '../leaving';
 import { IdleScreen } from './IdleScreen';
 import { setIdle, useIsIdle } from './idleState';
 import { motion } from './motion';
@@ -37,18 +38,37 @@ export function IdleHost() {
     setIdle(true);
   });
   const navigate = useNavigate();
-  // A wall wakes on Today, whatever it was on; a browser goes back to where it
-  // was. The touch or key that wakes it does nothing else.
+  const client = useQueryClient();
   // A sign-out the server has not confirmed: on a wall the photos come up at
-  // once and stay, so the wall never wakes as the parent who was here.
+  // once, and a touch asks for the sign-out again before the wall wakes.
   const isHeld = useIsLeaving() && session?.deviceKind === 'wall';
-  const wake = () => {
-    if (isHeld) return;
+  // The server answered a touch and still has the parent signed in: the photos
+  // stay, and say why.
+  const [isSigningOut, setIsSigningOut] = useState(false);
+  const wakeNow = () => {
+    setIsSigningOut(false);
     setIdle(false);
     if (session?.deviceKind === 'wall') void navigate('/');
   };
+  // A wall wakes on Today, whatever it was on; a browser goes back to where it
+  // was. The touch or key that wakes it does nothing else. While a sign-out
+  // is on its way the touch tries it first: through (or nobody signed in),
+  // the wall wakes; the server away, it wakes to a wall that can read nothing;
+  // the server still holding the parent, the photos stay.
+  const wake = () => {
+    if (!isHeld) {
+      wakeNow();
+      return;
+    }
+    void (async () => {
+      const outcome = await leaveOnTouch(client);
+      if (outcome === 'refused') setIsSigningOut(true);
+      else wakeNow();
+    })();
+  };
 
   const isShown = isIdle && waits > 0;
+  if (!isShown && isSigningOut) setIsSigningOut(false);
   const album = useIdleAlbum(isShown);
   // Whether the idle screen has come on yet, or still waits unseen for its
   // pictures.
@@ -113,6 +133,7 @@ export function IdleHost() {
       album={album}
       isLeaving={!isShown}
       isHeld={isHeld}
+      {...(isSigningOut && { notice: 'Signing out. One moment.' })}
       onReveal={() => {
         // Nothing else moves here: a wall in Admin goes to Today when its
         // parent is signed out (ParentPlace), and any wall wakes on Today.

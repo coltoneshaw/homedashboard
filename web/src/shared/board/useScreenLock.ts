@@ -4,7 +4,7 @@ import { api } from '@/lib/api';
 import { holdLock } from '@/lib/lock';
 import { qk } from '@/lib/queryKeys';
 import type { Finish } from '@/lib/lock';
-import { setLeaving } from './leaving';
+import { startLeaving } from './leaving';
 import { forgetWhatAParentWasSent, useSession } from './useSession';
 
 /**
@@ -22,60 +22,13 @@ export function useLeave() {
 }
 
 /**
-How often a sign-out that did not get through is tried again, and how many
-times: about ten minutes, past which the server's own limits have ended it.
-*/
-export const leaveAgainMs = 15_000;
-const leaveTries = 40;
-
-/**
-Who the screen is, as the server says now; nothing when it cannot be asked.
-*/
-async function sessionNow() {
-  try {
-    return await api('GET /session');
-  } catch {
-    return undefined;
-  }
-}
-
-/**
-Signs whoever is on the screen out and keeps at it: a sign-out the server did
-not get (a wall on poor Wi-Fi) is asked again every `leaveAgainMs`, until it
-goes through or the server says nobody is signed in any more. It does not
-stop when the page that asked goes away, so a wall that idles out of Admin
-still ends the parent's session behind its photos.
+Signs whoever is on the screen out, for sure (`startLeaving`): the screen
+is a bare wall at once, and the sign-out is asked again until the server
+confirms it or says nobody is signed in.
 */
 export function useLeaveForSure() {
   const client = useQueryClient();
-  const leave = useLeave();
-  return async () => {
-    for (let tries = 0; tries < leaveTries; tries += 1) {
-      try {
-        await leave();
-        setLeaving(false);
-        return;
-      } catch {
-        // Not through: until it is, the screen is nobody's. What the parent
-        // was sent goes at once, and a wall keeps its photos up.
-        setLeaving(true);
-        await forgetWhatAParentWasSent(client);
-        // Who the screen is now, if the server can say: a session already
-        // ended needs no sign-out.
-        const now = await sessionNow();
-        if (now) {
-          client.setQueryData(qk.session.all(), now);
-          if (now.kind !== 'pin') {
-            setLeaving(false);
-            return;
-          }
-        }
-      }
-      await new Promise((resolve) => setTimeout(resolve, leaveAgainMs));
-    }
-    // Still not through after all of that: the screen stays nobody's until the
-    // server's own limits end the session.
-  };
+  return () => startLeaving(client);
 }
 
 /**
