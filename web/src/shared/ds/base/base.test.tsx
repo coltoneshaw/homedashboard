@@ -469,6 +469,11 @@ describe('the bases', () => {
     if (!hours || !minutes) throw new Error('The time has no hour and minute boxes');
     await userEvent.type(hours, '09');
     await userEvent.type(minutes, '30');
+    // The clock reads 12 hour: the morning is picked, and the value is still 24 hour.
+    const period = document.querySelector<HTMLInputElement>('[data-am-pm]');
+    if (!period) throw new Error('The time has no morning or evening box');
+    await userEvent.click(period);
+    await userEvent.keyboard('[KeyA]');
     await userEvent.click(screen.getByRole('button', { name: 'Save' }));
     expect(onSubmit).toHaveBeenCalledWith({ day: '2026-12-24', starts: '09:30' });
   });

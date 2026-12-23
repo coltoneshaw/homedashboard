@@ -55,6 +55,10 @@ interface WeekAgendaProperties {
   */
   nav?: ReactNode;
   onPick?: (id: string) => void;
+  /**
+  Called with a day when the empty space under its events is tapped.
+  */
+  onAdd?: (day: string) => void;
 }
 
 /**
@@ -108,7 +112,7 @@ The week opened full screen: a small month and the dates that matter
 across the top, then the seven days as columns, each with its dates in
 their pale band and its events in time order.
 */
-export function WeekAgenda({ month, dates, days, nav, onPick }: WeekAgendaProperties) {
+export function WeekAgenda({ month, dates, days, nav, onPick, onAdd }: WeekAgendaProperties) {
   return (
     <Stack gap="md" flex={1} mih={0}>
       <Box className={pick(classes, 'top')}>
@@ -147,7 +151,7 @@ export function WeekAgenda({ month, dates, days, nav, onPick }: WeekAgendaProper
         <div className={pick(classes, 'days')}>
           {days.map((day) => (
             <Tile key={day.date}>
-              <Stack gap="xs" data-today={day.isToday || undefined}>
+              <Stack gap="xs" flex={1} data-today={day.isToday || undefined}>
                 <Group
                   gap="xs"
                   wrap="nowrap"
@@ -170,6 +174,17 @@ export function WeekAgenda({ month, dates, days, nav, onPick }: WeekAgendaProper
                     <EventLine key={line.id} line={line} size="sm" {...(onPick && { onPick })} />
                   ),
                 )}
+                {onAdd ? (
+                  // The day's empty space. Out of the tab order: the + on the head is the way by keyboard.
+                  <UnstyledButton
+                    className={pick(classes, 'add')}
+                    tabIndex={-1}
+                    aria-label={`Add event on ${day.label}`}
+                    onClick={() => {
+                      onAdd(day.date);
+                    }}
+                  />
+                ) : null}
               </Stack>
             </Tile>
           ))}

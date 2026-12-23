@@ -24,6 +24,7 @@
 }
 
 .day {
+  position: relative;
   display: flex;
   flex-direction: column;
   gap: calc(var(--mantine-spacing-xs) / 2);
@@ -84,4 +85,23 @@
     flex-flow: row wrap;
     align-content: flex-start;
   }
+}
+
+/* A day that adds: its empty space is a button behind its number and lines, which stay pressable above it. */
+.add {
+  position: absolute;
+  inset: 0;
+}
+
+.day[data-adds] .head,
+.day[data-adds] .lines > * {
+  position: relative;
+}
+
+.day[data-adds] .lines {
+  pointer-events: none;
+}
+
+.day[data-adds] .lines > * {
+  pointer-events: auto;
 }

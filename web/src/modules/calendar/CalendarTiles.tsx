@@ -33,6 +33,8 @@ import {
   scheduleOf,
   spansOf,
 } from './calendarViews';
+import { AddButtons } from './AddButtons';
+import { useAdding } from './useAdding';
 import { usePicked } from './usePicked';
 import { useCalendarEvents } from './useCalendar';
 
@@ -55,6 +57,7 @@ export function DayView({
   const family = useFamily();
   const events = useCalendarEvents(now.today, now.today);
   const { onPick, details } = usePicked(events.data?.events ?? []);
+  const { add, actions, adding } = useAdding();
   const picked = family.people.filter((person) => only.includes(person.id));
   // Someone picked who has since left the family leaves everyone showing, not nobody.
   const shown = picked.length > 0 ? picked : family.people;
@@ -67,6 +70,7 @@ export function DayView({
       <WidgetTile
         label={label}
         query={events}
+        {...(actions && { actions })}
         {...(isOpenable && {
           onOpen: () => {
             open(FULL);
@@ -81,10 +85,16 @@ export function DayView({
             toHour={21}
             now={now.minutes}
             onPick={onPick}
+            {...(add && {
+              onAdd: (minutes: number) => {
+                add(now.today, minutes);
+              },
+            })}
           />
         )}
       </WidgetTile>
       {details}
+      {adding}
     </>
   );
 }
@@ -100,12 +110,14 @@ export function WeekView({ isOpenable, maxLines }: { isOpenable: boolean; maxLin
   const events = useCalendarEvents(now.today, addDays(now.today, 6));
   const list = events.data?.events ?? [];
   const { onPick, details } = usePicked(list);
+  const { actions, adding } = useAdding();
   return (
     <>
       <WeekAhead
         days={aheadOf(list, family.people, now.today, now.timezone)}
         spans={spansOf(list, family.people, now.timezone)}
         onPick={onPick}
+        {...(actions && { actions: <AddButtons actions={actions} /> })}
         {...(maxLines !== undefined && { maxLines })}
         {...(isOpenable && {
           onOpen: () => {
@@ -114,6 +126,7 @@ export function WeekView({ isOpenable, maxLines }: { isOpenable: boolean; maxLin
         })}
       />
       {details}
+      {adding}
     </>
   );
 }
@@ -163,9 +176,10 @@ function CalendarMonth() {
   const { from, to } = monthAround(month);
   const events = useCalendarEvents(from, to);
   const { onPick, details } = usePicked(events.data?.events ?? []);
+  const { add, actions, adding } = useAdding();
   return (
     <>
-      <WidgetTile label="This month" query={events}>
+      <WidgetTile label="This month" query={events} {...(actions && { actions })}>
         {(list) => (
           <Stack gap="xs" flex={1} mih={0}>
             <Group justify="space-between" wrap="nowrap">
@@ -187,11 +201,17 @@ function CalendarMonth() {
               today={now.today}
               lines={monthOf(list.events, family.people, now.timezone)}
               onPick={onPick}
+              {...(add && {
+                onAdd: (day: string) => {
+                  add(day);
+                },
+              })}
             />
           </Stack>
         )}
       </WidgetTile>
       {details}
+      {adding}
     </>
   );
 }
@@ -207,11 +227,13 @@ function RollingMonth() {
   const { from, to, weeks } = rollingOf(now.today, back);
   const events = useCalendarEvents(from, to);
   const { onPick, details } = usePicked(events.data?.events ?? []);
+  const { add, actions, adding } = useAdding();
   return (
     <>
       <WidgetTile
         label="Rolling month"
         query={events}
+        {...(actions && { actions })}
         status={<Text size="sm" kind="strong">{`${shortDay(from)} to ${shortDay(to)}`}</Text>}
       >
         {(list) => (
@@ -259,11 +281,17 @@ function RollingMonth() {
               weeks={weeks}
               lines={monthOf(list.events, family.people, now.timezone)}
               onPick={onPick}
+              {...(add && {
+                onAdd: (day: string) => {
+                  add(day);
+                },
+              })}
             />
           </Stack>
         )}
       </WidgetTile>
       {details}
+      {adding}
     </>
   );
 }

@@ -7,6 +7,7 @@ import {
   isoWeekOf,
   monthName,
   monthYear,
+  instantOf,
   daySpan,
   longDay,
   minutesIn,
@@ -95,5 +96,17 @@ describe('a zone the browser does not know', () => {
     expect(clockIn(moment, zone).period).toBe('pm');
     expect(() => whenWords('2026-12-14T16:05:00Z', zone)).not.toThrow();
     expect(() => stampWords('2026-12-14T16:05:00Z', zone)).not.toThrow();
+  });
+});
+
+describe('instantOf', () => {
+  it.each([
+    { day: '2026-12-29', time: '13:00', zone: 'America/Chicago', instant: '2026-12-29T19:00:00Z' },
+    { day: '2026-07-04', time: '09:30', zone: 'America/Chicago', instant: '2026-07-04T14:30:00Z' },
+    { day: '2026-12-31', time: '23:00', zone: 'America/Chicago', instant: '2027-01-01T05:00:00Z' },
+    { day: '2026-12-29', time: '00:00', zone: 'Europe/London', instant: '2026-12-29T00:00:00Z' },
+    { day: '2026-03-08', time: '12:00', zone: 'America/Chicago', instant: '2026-03-08T17:00:00Z' },
+  ])('$time on $day in $zone is $instant', ({ day, time, zone, instant }) => {
+    expect(instantOf(day, time, zone)).toBe(instant);
   });
 });

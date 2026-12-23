@@ -407,6 +407,8 @@ function FieldInput<Values>({ field, draft, error, onChange }: FieldInputPropert
           required={field.isRequired === true}
           clearable={field.isRequired !== true}
           withDropdown
+          // The household reads the clock as 1:00 PM; the value stays 24 hour.
+          format="12h"
           value={words}
           error={error}
           onChange={write}
