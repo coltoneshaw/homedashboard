@@ -34,6 +34,7 @@ function startServer() {
       DATABASE_URL: process.env['E2E_DATABASE_URL'] ?? '',
       LISTEN_ADDR: `${host}:${appPort}`,
       PUBLIC_URL: proxyURL,
+      APP_ENV: 'test',
       CLOCK_FIXED: MORNING,
       DRAIN_DELAY: '0',
     },
