@@ -416,7 +416,7 @@ function FieldInput<Values>({ field, draft, error, onChange }: FieldInputPropert
           withDropdown
           // The household reads the clock as 9:00 AM, with no leading zero; the value stays 24 hour.
           format="12h"
-          hoursInputProps={hoursUnpadded}
+          hoursInputProps={hourBox(words)}
           value={words}
           error={error}
           onChange={write}
@@ -525,13 +525,19 @@ function FieldInput<Values>({ field, draft, error, onChange }: FieldInputPropert
   }
 }
 
-// Mantine's hour box takes how to write its number, though its props are typed as an input's.
-const hoursUnpadded: ComponentProps<'input'> &
+/**
+The hour box as the household reads it: "9", not "09", and only as wide as
+the hour, so "9:00 PM" has no gap before the colon. Mantine's box takes how
+to write its number, though its props are typed as an input's.
+*/
+function hourBox(time: string): ComponentProps<'input'> &
   DataAttributes & {
     padValue: (hour: number) => string;
-  } = {
-  padValue: String,
-};
+  } {
+  const hour = Number(time.slice(0, 2));
+  const digits = time === '' ? 2 : String(((hour + 11) % 12) + 1).length;
+  return { padValue: String, style: { width: `calc(${String(digits)}ch + 0.3em)` } };
+}
 
 function isPaired<Values>(field: FormField<Values>): boolean {
   return (field.kind === 'date' || field.kind === 'time') && field.isPaired === true;
