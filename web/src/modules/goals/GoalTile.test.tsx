@@ -1,5 +1,6 @@
 import { screen } from '@testing-library/react';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { fitGap, fitLayout, fitLine, fitRow } from '@/test/fitLayout';
 import { goalsStubs } from '@/test/goalsHousehold';
 import { renderUi, stubApi } from '@/test/renderUi';
 import { refuse } from '@/test/stubApi';
@@ -15,6 +16,10 @@ const step = (id: number, title: string, isDone: boolean) => ({
 });
 
 describe('GoalTile', () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
   it.each([['1x1' as const], ['2x1' as const], ['2x2' as const]])(
     'draws the goal of its series at %s',
     async (size) => {
@@ -45,38 +50,31 @@ describe('GoalTile', () => {
 
   it.each([
     {
-      name: 'one row on a 1x1: the next step, no more line',
-      size: '1x1' as const,
+      name: 'every step when there is room',
+      room: 400,
       steps: 3,
-      visible: ['Step 1'],
-      hidden: ['Step 2', 'Step 3'],
-      more: null,
-    },
-    {
-      name: 'two steps fit a 2x1 with no more line',
-      size: '2x1' as const,
-      steps: 2,
-      visible: ['Step 1', 'Step 2'],
+      visible: ['Step 1', 'Step 2', 'Step 3'],
       hidden: [],
       more: null,
     },
     {
-      name: 'three steps on a 2x1 give a row to the more line',
-      size: '2x1' as const,
+      name: 'the steps that fit whole, then how many more',
+      room: fitRow + fitGap + fitLine,
       steps: 3,
       visible: ['Step 1'],
       hidden: ['Step 2', 'Step 3'],
       more: '+2 more',
     },
     {
-      name: 'ten steps on a 2x2 show seven and the more line',
-      size: '2x2' as const,
-      steps: 10,
-      visible: ['Step 1', 'Step 7'],
-      hidden: ['Step 8', 'Step 10'],
-      more: '+3 more',
+      name: 'only how many when no step fits',
+      room: 0,
+      steps: 3,
+      visible: [],
+      hidden: ['Step 1'],
+      more: '3 steps',
     },
-  ])('draws a checklist: $name', async ({ size, steps, visible, hidden, more }) => {
+  ])('draws a checklist: $name', async ({ room, steps, visible, hidden, more }) => {
+    fitLayout(room);
     const items = Array.from({ length: steps }, (_, index) =>
       step(index + 1, `Step ${String(index + 1)}`, false),
     );
@@ -88,11 +86,11 @@ describe('GoalTile', () => {
           steps: items,
         }),
     });
-    renderUi(<GoalTile settings={{ seriesId: 7 }} size={size} />);
+    renderUi(<GoalTile settings={{ seriesId: 7 }} size="2x1" />);
     expect(await screen.findByRole('heading', { name: 'Get ready to camp' })).toBeVisible();
     for (const title of visible) expect(screen.getByText(title)).toBeVisible();
     for (const title of hidden) expect(screen.queryByText(title)).not.toBeInTheDocument();
     if (more) expect(screen.getByText(more)).toBeVisible();
-    else expect(screen.queryByText(/^\+\d+ more$/)).not.toBeInTheDocument();
+    else expect(screen.queryByText(/^\+\d+ more$|^\d+ steps$/)).not.toBeInTheDocument();
   });
 });

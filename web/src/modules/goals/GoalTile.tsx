@@ -106,7 +106,7 @@ function GoalTileView({
               <GoalCardContent title={goal.title} owners={owners} {...(onOpen ? { onOpen } : {})}>
                 {picture(level >= 1)}
               </GoalCardContent>
-              {level >= 2 && streak && streak.count > 0 ? (
+              {streak && level >= 2 && streak.count > 0 ? (
                 <Text size="sm" tone="quiet">
                   {streak.label}
                 </Text>

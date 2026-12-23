@@ -93,3 +93,10 @@ more") ends whole before this and shows no fade.
 .body[data-over] {
   mask-image: linear-gradient(to bottom, black calc(100% - 2.5em), transparent);
 }
+
+/* A tile's label keeps its longest word whole: it wraps between words, never inside one. */
+.label {
+  min-width: min-content;
+  overflow-wrap: normal;
+  word-break: normal;
+}

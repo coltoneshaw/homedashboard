@@ -84,10 +84,6 @@ interface TileProperties extends Pick<PaperProps, 'h'> {
   */
   size?: TileSize;
   /**
-  Lets a long label wrap to a second line instead of ending in dots: for a narrow tile whose label is a name, such as a goal's pillar.
-  */
-  isLabelWrapping?: boolean;
-  /**
   What the marks and shades on the tile mean. Shows an info button in the
   label row that opens it; the tile itself carries no key.
   */
@@ -145,8 +141,8 @@ function useOverflow(isPlaced: boolean) {
 }
 
 /**
-Whether the label has all its words with the hint beside it. When it does
-not, the hint is the first thing to go: a title is never cut.
+Whether the label has all its words on one line with the hint beside it.
+When it does not, the hint is the first thing to go: then the label wraps.
 */
 function useHintRoom(hint: string | undefined) {
   const header = useRef<HTMLDivElement>(null);
@@ -175,7 +171,18 @@ function useHintRoom(hint: string | undefined) {
     const box = header.current;
     const label = box?.firstElementChild;
     if (!hint || isDropped || !(label instanceof HTMLElement)) return;
-    if (label.scrollWidth > label.clientWidth) setState({ hint, isDropped: true });
+    // Measured on one line: a label that has to wrap has no room for the hint,
+    // and nor has a head whose controls went under the label, or a hint cut short.
+    label.style.setProperty('white-space', 'nowrap');
+    const isCramped = label.scrollWidth > label.clientWidth;
+    label.style.removeProperty('white-space');
+    const controls = label.nextElementSibling;
+    const words = controls?.firstElementChild;
+    const isWrapped =
+      controls instanceof HTMLElement &&
+      controls.offsetTop > label.offsetTop + label.offsetHeight / 2;
+    const isHintCut = words instanceof HTMLElement && words.scrollWidth > words.clientWidth;
+    if (isCramped || isWrapped || isHintCut) setState({ hint, isDropped: true });
   }, [state, hint, isDropped]);
   return { header, hint: isDropped ? undefined : hint };
 }
@@ -200,7 +207,6 @@ export function Tile({
   actions,
   h = '100%',
   isGrowing = false,
-  isLabelWrapping = false,
   onPress,
   pressLabel,
   children,
@@ -253,17 +259,20 @@ export function Tile({
           mod={{ over: isOver }}
         >
           {label ? (
-            <Group justify="space-between" wrap="nowrap" miw={0} ref={header}>
+            // In a narrow tile the hint goes first, then the label wraps to a second
+            // line. It is never cut inside a word: with less room than its longest
+            // word, the controls move under it and keep their size.
+            <Group justify="space-between" wrap="wrap" miw={0} ref={header}>
               <Text
                 kind="label"
                 phone="itemName"
-                miw={0}
                 flex="1 1 0"
-                {...(isLabelWrapping ? { lineClamp: 2 } : { truncate: 'end' })}
+                lineClamp={2}
+                className={pick(classes, 'label')}
               >
                 {label}
               </Text>
-              <Group gap="sm" wrap="nowrap" flex="0 1 auto" miw={0}>
+              <Group gap="sm" wrap="nowrap" flex="0 1 auto" miw={0} ml="auto">
                 {roomyHint ? (
                   <Text size="sm" tone="quiet" truncate="end">
                     {roomyHint}

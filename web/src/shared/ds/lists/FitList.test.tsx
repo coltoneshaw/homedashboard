@@ -1,56 +1,18 @@
 import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import {
+  fitLayout as layout,
+  fitRow as row,
+  fitLine as line,
+  fitGap as gap,
+} from '@/test/fitLayout';
 import { renderUi } from '@/test/renderUi';
 import { Text } from '../base/Text';
 import { Tile } from '../layout/Tile';
 import { TileFrameContext } from '../layout/tileFrame';
 import { TaskListBlock } from '../tasks/TaskListBlock';
 import { FitList } from './FitList';
-
-/*
-jsdom has no layout, so this draws one. A list is `room` tall. Its rows box
-takes all of it, less the "+N more" line and a gap when the line is drawn
-after it. A row is 40 tall, one under another, or two across when the rows
-are cards (a line of cards is as tall as its tallest, 40 here). The line is
-24 tall and sits under the rows box.
-*/
-const row = 40;
-const line = 24;
-const gap = 8;
-
-function isRows(element: Element) {
-  return element.getAttribute('role') === 'list';
-}
-
-function hasLine(rows: Element) {
-  return rows.nextElementSibling?.hasAttribute('data-more') === true;
-}
-
-function layout(room: number, across = 1) {
-  const rowsRoom = (rows: Element) => Math.max(0, room - (hasLine(rows) ? line + gap : 0));
-  vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockImplementation(function (
-    this: HTMLElement,
-  ) {
-    return isRows(this) ? rowsRoom(this) : room;
-  });
-  vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (
-    this: HTMLElement,
-  ) {
-    const parent = this.parentElement;
-    if (parent && this.dataset['more'] !== undefined) {
-      const rows = this.previousElementSibling;
-      const top = rows ? rowsRoom(rows) + gap : 0;
-      return { top, bottom: top + line, height: line } as DOMRect;
-    }
-    if (parent && this.getAttribute('role') === 'listitem') {
-      const place = Math.floor([...parent.children].indexOf(this) / across);
-      return { top: place * row, bottom: place * row + row, height: row } as DOMRect;
-    }
-    const height = isRows(this) ? rowsRoom(this) : room;
-    return { top: 0, bottom: height, height } as DOMRect;
-  });
-}
 
 afterEach(() => {
   vi.restoreAllMocks();

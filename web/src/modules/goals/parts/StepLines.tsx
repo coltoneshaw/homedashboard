@@ -7,13 +7,7 @@ import { FitList, Icon, Text } from '@/shared/ds';
 A checklist's steps, what is still to do first and done ones ticked: as many
 as the room has whole (FitList), then "+N more", which opens the goal.
 */
-export function StepLines({
-  steps,
-  onMore,
-}: {
-  steps: readonly GoalStep[];
-  onMore?: () => void;
-}) {
+export function StepLines({ steps, onMore }: { steps: readonly GoalStep[]; onMore?: () => void }) {
   // What is still to do comes first; the standing line says how many are done.
   const ordered = steps.toSorted((a, b) => Number(a.isDone) - Number(b.isDone));
   return (

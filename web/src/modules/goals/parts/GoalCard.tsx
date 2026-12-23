@@ -94,7 +94,6 @@ export function GoalCard({ goal, track, size, ...content }: GoalCardProperties) 
     <Tile
       label={goal.containerPath.at(-1)?.name ?? ''}
       tone={content.owners.length === 0 ? 'sun' : 'plain'}
-      isLabelWrapping
       {...(size ? { size } : {})}
       actions={<GoalStatus track={track} />}
     >
