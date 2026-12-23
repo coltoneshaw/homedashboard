@@ -19,7 +19,7 @@ export function NoticesAdmin() {
   const raise = useRaiseNotice();
   const test = (level: 'attention' | 'urgent') => {
     raise.mutate({
-      type: 'admin.test',
+      type: 'today.test',
       subject: level,
       kind: 'event',
       level,

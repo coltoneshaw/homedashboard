@@ -13620,7 +13620,7 @@
         ]
       },
       "post": {
-        "description": "Needs an enrolled device, a signed-in person or a service token. A service token needs the write scope.\n\nA notice is named by its type, its subject and whose it is. Raising one that is already up changes it in place, so a source can send the same thing again without keeping an id. It is always for everyone, and never changes or shows one for parents with the same name. A new notice is also sent to webhooks as `notice.raised`, which is how it reaches a phone.",
+        "description": "Needs an enrolled device, a signed-in person or a service token. A service token needs the write scope.\n\nA notice is named by its type, its subject and whose it is. Raising one that is already up changes it in place, so a source can send the same thing again without keeping an id. Only a parent or a service token with the write scope may raise one: a kid or a screen with nobody signed in is told it needs a parent. A type that belongs to Admin is the platform's own and is refused for everyone. It is always for everyone, and never changes or shows one for parents with the same name. A new notice is also sent to webhooks as `notice.raised`, which is how it reaches a phone.",
         "operationId": "raise-notice",
         "requestBody": {
           "content": {
