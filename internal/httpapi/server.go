@@ -343,10 +343,10 @@ func (s *Server) authenticate(api huma.API) func(ctx huma.Context, next func(hum
 			_ = huma.WriteErr(api, ctx, http.StatusForbidden, detail)
 			return
 		}
-		// A write marked kit.NeedsPIN takes a parent's PIN on the request
-		// itself at an enrolled screen, even from a parent signed in there.
-		// A parent the household's sign-in named on this very request has
-		// no screen and passes. docs/api.md, "A parent's PIN on one write".
+		// A write marked kit.NeedsPIN needs a typed PIN behind it
+		// (kit.PINSuffices): a parent signed in here by PIN, a parent's PIN
+		// on this request, or the household's sign-in naming a parent.
+		// docs/api.md, "A write a typed PIN stands behind".
 		p := id.Principal
 		fresh := write && carried && id.Device != nil && p.Kind == auth.KindPIN && p.Parent()
 		if fresh {
@@ -354,9 +354,9 @@ func (s *Server) authenticate(api huma.API) func(ctx huma.Context, next func(hum
 			// that needs the PIN for only part of a write asks kit.RequirePIN.
 			ctx = huma.WithContext(ctx, kit.WithFreshPIN(ctx.Context()))
 		}
-		if write && kit.TakesPIN(ctx.Operation()) {
+		if ask, marked := kit.TakesPIN(ctx.Operation()); write && marked {
 			switch {
-			case kit.PINSuffices(fresh, p):
+			case kit.PINSuffices(ask, fresh, p):
 			case p.CanStepUp():
 				_ = kit.WriteParentNeeded(api, ctx)
 				return

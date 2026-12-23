@@ -33,7 +33,7 @@ func (f *fixture) try(t *testing.T, g guess) error {
 		_, _, err := f.svc.StartPINFor(ctx, f.device.ID, f.fi.ID, g.pin)
 		return err
 	case "header":
-		_, err := f.svc.ActAsParent(ctx, f.resolve(t, auth.Request{DeviceToken: f.deviceToken}), g.pin)
+		_, _, err := f.svc.ActAsParent(ctx, f.resolve(t, auth.Request{DeviceToken: f.deviceToken}), g.pin)
 		return err
 	default:
 		_, _, err := f.svc.StartPIN(ctx, f.device.ID, g.pin, false)
