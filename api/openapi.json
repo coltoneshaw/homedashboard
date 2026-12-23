@@ -7696,6 +7696,12 @@
         "name": "hd_device",
         "type": "apiKey"
       },
+      "parentPin": {
+        "description": "A parent's PIN, sent with one write from an enrolled screen beside its device token. That request alone runs as the parent, with no session opened or ended; a wrong PIN counts toward the screen's lock as at sign-in. Refused with 400 on a read and on operations open to anyone or that work while locked. Never logged.",
+        "in": "header",
+        "name": "X-Parent-Pin",
+        "type": "apiKey"
+      },
       "serviceToken": {
         "description": "A service token made in Admin, Devices.",
         "scheme": "bearer",
