@@ -229,9 +229,24 @@ export function StarBankPreview() {
           shop={{
             balance: 41,
             spinCost: 20,
+            starsToSpin: 0,
             rewards: [
-              { id: 1, title: 'Pick the film', cost: 45, isOnWheel: false, sortOrder: 1 },
-              { id: 2, title: 'Stay up late', cost: 10, isOnWheel: true, sortOrder: 2 },
+              {
+                id: 1,
+                title: 'Pick the film',
+                cost: 45,
+                isOnWheel: false,
+                sortOrder: 1,
+                starsToGo: 4,
+              },
+              {
+                id: 2,
+                title: 'Stay up late',
+                cost: 10,
+                isOnWheel: true,
+                sortOrder: 2,
+                starsToGo: 0,
+              },
             ],
           }}
           board={{

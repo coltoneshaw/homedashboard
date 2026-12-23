@@ -23,6 +23,15 @@ type Reward struct {
 	LastGot *RewardGot `json:"lastGot,omitempty"`
 }
 
+// ShopReward is a reward as the shop shows it, with how far the bank is from
+// it. Only the shop sends it: Admin's list has no bank in reach.
+type ShopReward struct {
+	Reward `tstype:",extends"`
+	// StarsToGo is how many more stars the bank needs for it, zero when the
+	// bank covers it.
+	StarsToGo int `json:"starsToGo"`
+}
+
 // RewardGot is the last time a reward was chosen.
 type RewardGot struct {
 	At time.Time `json:"at"`
@@ -33,9 +42,12 @@ type RewardGot struct {
 // RewardShop is the answer to opening the shop: what the family can spend,
 // what is on offer and what a spin costs.
 type RewardShop struct {
-	Balance  int      `json:"balance"`
-	SpinCost int      `json:"spinCost"`
-	Rewards  []Reward `json:"rewards"`
+	Balance  int `json:"balance"`
+	SpinCost int `json:"spinCost"`
+	// StarsToSpin is how many more stars a spin needs, zero when the bank
+	// covers it.
+	StarsToSpin int          `json:"starsToSpin"`
+	Rewards     []ShopReward `json:"rewards"`
 	// LastRedemption is the newest choice, given back or not.
 	LastRedemption *Redemption `json:"lastRedemption,omitempty"`
 	// SpinLastGot is when the wheel was last spun and who chose, absent when

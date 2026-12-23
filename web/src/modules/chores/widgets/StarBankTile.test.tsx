@@ -1,7 +1,7 @@
 import { screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import { choresHousehold, choresStubs } from '@/test/choresHousehold';
-import { personList, redemption, rewardShop, reward, starBank } from '@/test/wireFixtures';
+import { personList, redemption, rewardShop, shopReward, starBank } from '@/test/wireFixtures';
 import { refuse } from '@/test/stubApi';
 import { renderUi, stubApi } from '@/test/renderUi';
 import type { Stubs } from '@/test/stubApi';
@@ -60,23 +60,23 @@ describe('StarBankTile', () => {
       name: 'the cheapest reward out of reach is the next one',
       balance: 7,
       rewards: [
-        reward({ id: 1, title: 'Pick the film', cost: 10 }),
-        reward({ id: 2, title: 'Stay up late', cost: 8 }),
+        shopReward({ id: 1, title: 'Pick the film', cost: 10 }),
+        shopReward({ id: 2, title: 'Stay up late', cost: 8 }),
       ],
       seen: '1 more for Stay up late',
     },
     {
       name: 'enough for all says so and shows no next reward',
       balance: 50,
-      rewards: [reward({ id: 1, title: 'Pick the film', cost: 10 })],
+      rewards: [shopReward({ id: 1, title: 'Pick the film', cost: 10 })],
       seen: 'Enough for all 1 rewards now',
     },
     {
       name: 'enough for some',
       balance: 9,
       rewards: [
-        reward({ id: 1, title: 'Pick the film', cost: 10 }),
-        reward({ id: 2, title: 'Stay up late', cost: 8 }),
+        shopReward({ id: 1, title: 'Pick the film', cost: 10 }),
+        shopReward({ id: 2, title: 'Stay up late', cost: 8 }),
       ],
       seen: 'Enough for 1 of 2 rewards now',
     },

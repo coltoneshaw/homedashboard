@@ -104,6 +104,7 @@ import type {
   ChoreTrips,
   Reward,
   RewardShop,
+  ShopReward,
   StarAdjust,
   StarEntry,
   StarLedger,
@@ -925,8 +926,12 @@ export function reward(overrides: Partial<Reward> = {}): Reward {
   return { id: 1, title: 'Pick the film', cost: 10, isOnWheel: false, sortOrder: 1, ...overrides };
 }
 
+export function shopReward(overrides: Partial<ShopReward> = {}): ShopReward {
+  return { ...reward(), starsToGo: 0, ...overrides };
+}
+
 export function rewardShop(overrides: Partial<RewardShop> = {}): RewardShop {
-  return { balance: 12, spinCost: 20, rewards: [reward()], ...overrides };
+  return { balance: 12, spinCost: 20, starsToSpin: 8, rewards: [shopReward()], ...overrides };
 }
 
 export function choreWeek(overrides: Partial<ChoreWeek> = {}): ChoreWeek {

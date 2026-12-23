@@ -2988,6 +2988,17 @@ export interface Reward extends RewardInput {
   lastGot?: RewardGot;
 }
 /**
+ * ShopReward is a reward as the shop shows it, with how far the bank is from
+ * it. Only the shop sends it: Admin's list has no bank in reach.
+ */
+export interface ShopReward extends Reward {
+  /**
+   * StarsToGo is how many more stars the bank needs for it, zero when the
+   * bank covers it.
+   */
+  starsToGo: number /* int */;
+}
+/**
  * RewardGot is the last time a reward was chosen.
  */
 export interface RewardGot {
@@ -3004,7 +3015,12 @@ export interface RewardGot {
 export interface RewardShop {
   balance: number /* int */;
   spinCost: number /* int */;
-  rewards: Reward[];
+  /**
+   * StarsToSpin is how many more stars a spin needs, zero when the bank
+   * covers it.
+   */
+  starsToSpin: number /* int */;
+  rewards: ShopReward[];
   /**
    * LastRedemption is the newest choice, given back or not.
    */
