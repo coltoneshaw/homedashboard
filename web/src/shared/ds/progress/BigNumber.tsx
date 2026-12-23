@@ -11,7 +11,7 @@ interface BigNumberProperties {
   */
   big: string;
   /**
-  What it is a number of: "of 20 books", "of the way".
+  What it is a number of: "of 20 books", "of the way". Empty draws nothing beside the number.
   */
   small: string;
   /**
@@ -45,9 +45,11 @@ export function BigNumber({ big, small, stacked }: BigNumberProperties) {
       <Title order={1} phone="bigNumber" className={pick(classes, 'count')}>
         <Figure value={big} />
       </Title>
-      <Stack gap={0}>
-        <Text kind="strong">{small}</Text>
-      </Stack>
+      {small === '' ? null : (
+        <Stack gap={0}>
+          <Text kind="strong">{small}</Text>
+        </Stack>
+      )}
     </Group>
   );
 }
