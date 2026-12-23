@@ -122,7 +122,7 @@ export function GoalSheetBody({ goal, log, onEdit, onEnd }: GoalSheetBodyPropert
         </Tile>
 
         <Stack gap="md">
-          <SimpleGrid cols={{ base: 2, xs: 3 }} spacing="md">
+          <SimpleGrid cols={{ base: 1, '24em': 2, xs: 3 }} spacing="md">
             <Tile label="How far" tone="quiet">
               <Title order={2}>{percent === undefined ? 'Counting down' : `${percent}%`}</Title>
             </Tile>

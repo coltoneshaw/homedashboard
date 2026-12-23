@@ -1,0 +1,14 @@
+/* Seven day columns on the narrowest phone leave each head too little room: the first letter alone fits. */
+.short {
+  display: none;
+}
+
+@media (max-width: 24em) {
+  .full {
+    display: none;
+  }
+
+  .short {
+    display: inline;
+  }
+}

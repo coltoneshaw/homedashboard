@@ -2,13 +2,14 @@ import { Box, Group, Progress, Stack } from '@mantine/core';
 import { use } from 'react';
 import { useElementSize } from '@mantine/hooks';
 import type { TileSize } from '@/shared/ds';
-import { Badge, Panel, PersonAvatar, Text, Tile, TileFrameContext, Title } from '@/shared/ds';
+import { Badge, Panel, PersonAvatar, pick, Text, Tile, TileFrameContext, Title } from '@/shared/ds';
 import { daySpan, weekdayName } from '@/lib/dates';
 import type { ChoreItem, ChoresBoard, ChorePerson } from '@/lib/wire';
 import { useFamily } from '@/shared/board';
 import type { WidgetProperties } from '@/shared/board';
 import { QueryState } from '@/shared/ui/QueryState';
 import { useChoresBoard } from '../api/useChoresBoard';
+import classes from './WeekTile.module.css';
 
 interface Row {
   id: number;
@@ -68,7 +69,10 @@ function Grid({ board, rows }: { board: ChoresBoard; rows: readonly Row[] }) {
             ta="center"
             td={day.date === board.date ? 'underline' : undefined}
           >
-            {weekdayName(day.date).slice(0, 3)}
+            <span className={pick(classes, 'full')}>{weekdayName(day.date).slice(0, 3)}</span>
+            <span className={pick(classes, 'short')} aria-hidden>
+              {weekdayName(day.date).slice(0, 1)}
+            </span>
           </Text>
         ))}
         <Text role="columnheader" size="sm" ta="center">
@@ -163,7 +167,10 @@ function WeekView({ board, size }: { board: ChoresBoard; size: TileSize }) {
   const { ref, height } = useElementSize();
   const room = roomFor(isEmbedded ? undefined : height);
   const rows: Row[] = board.people
-    .map((chores) => ({ chores, person: people.find((one) => one.id === chores.personId) }))
+    .map((chores) => ({
+      chores,
+      person: people.find((one) => one.id === chores.personId),
+    }))
     .filter((found) => found.person !== undefined)
     .map(({ chores, person }) => ({
       id: chores.personId,
