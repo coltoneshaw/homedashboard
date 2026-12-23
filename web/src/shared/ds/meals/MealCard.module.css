@@ -115,6 +115,7 @@ week's row, and the picture takes what the words leave, keeping its shape.
 }
 
 :where([data-fitted]) .picture {
+  container: picture / size;
   display: flex;
   justify-content: center;
   min-height: 0;
@@ -124,6 +125,13 @@ week's row, and the picture takes what the words leave, keeping its shape.
   width: auto;
   max-width: 100%;
   height: 100%;
+}
+
+/* Art too small to read is not drawn: a picture is a real size or none, never a dot. */
+@container picture (max-height: 3em) {
+  :where([data-fitted]) .card .picture > * {
+    display: none;
+  }
 }
 
 /*
@@ -144,9 +152,24 @@ line under the name stays one line.
     display: none;
   }
 
+  /* A line under the name wraps to two lines before it is cut. */
   :where([data-fitted]) .words p {
+    display: -webkit-box;
     overflow: hidden;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+  }
+
+  /* The way to pick a dinner and the cook-ahead pill keep their words on one line. */
+  :where([data-fitted]) .meta :is(button, a) {
+    padding-inline: var(--mantine-spacing-xs);
+  }
+
+  :where([data-fitted]) .meta {
+    --badge-padding-x: var(--mantine-spacing-xs);
+  }
+
+  :where([data-fitted]) .meta :is(button, a, span) {
     white-space: nowrap;
-    text-overflow: ellipsis;
   }
 }

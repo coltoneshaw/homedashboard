@@ -30,6 +30,7 @@
 //  3. truncated: a button, link or title with text-overflow ellipsis, a line
 //     clamp, or hidden overflow whose scrollWidth or scrollHeight is beyond
 //     its client size.
+//  3b. small image: a picture or meal art drawn under 24px either way.
 //  4. sideways: the document is wider than the window.
 //  5. dock: scrolled to the end, the dock's box intersects the lowest tile.
 //  6. dock out of the window: at the top, the middle and the end of the page
@@ -164,6 +165,18 @@ function measure() {
   for (const tile of tiles) {
     const name = nameOf(tile);
     const t = box(tile);
+    // 3b. a picture drawn too small to read: under 24px either way
+    for (const el of tile.querySelectorAll('img, [class*="_picture_"]')) {
+      const r = box(el);
+      if (r.width < 1 || r.height < 1 || style(el).visibility === 'hidden') continue;
+      // A slot whose art is not drawn (nothing inside shows) is not a picture.
+      const isEmpty =
+        el.children.length > 0 && ![...el.children].some((child) => box(child).width > 0);
+      if (isEmpty) continue;
+      if (r.width < 24 || r.height < 24) {
+        add(name, `image under 24px: ${Math.round(r.width)}x${Math.round(r.height)}`);
+      }
+    }
     // 2. content that ends outside the tile
     const spills = [];
     for (const el of tile.querySelectorAll('*')) {
@@ -640,17 +653,19 @@ const kindOf = (fault) =>
       ? 'cut or spill'
       : fault.startsWith('truncated')
         ? 'truncated'
-        : fault.startsWith('scrolls sideways')
-          ? 'sideways'
-          : fault.startsWith('sliced at rest')
-            ? 'sliced'
-            : fault.startsWith('runs past the fold')
-              ? 'runs past on a row line'
-              : fault.startsWith('unreachable')
-                ? 'unreachable'
-                : fault.startsWith('header')
-                  ? 'header'
-                  : 'dock';
+        : fault.startsWith('image under')
+          ? 'small image'
+          : fault.startsWith('scrolls sideways')
+            ? 'sideways'
+            : fault.startsWith('sliced at rest')
+              ? 'sliced'
+              : fault.startsWith('runs past the fold')
+                ? 'runs past on a row line'
+                : fault.startsWith('unreachable')
+                  ? 'unreachable'
+                  : fault.startsWith('header')
+                    ? 'header'
+                    : 'dock';
 const byKind = {};
 const byWidth = {};
 for (const r of unique) {

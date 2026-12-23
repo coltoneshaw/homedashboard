@@ -41,12 +41,28 @@ function rowWidth(box: HTMLElement, gap: number): number {
 }
 
 /**
+How wide the lead is with nothing cut: the title wins, so the controls fold
+before it is shortened. Read by laying it out at its own width for a moment.
+*/
+function wholeWidth(lead: HTMLElement | null): number {
+  if (!lead) return 0;
+  const { flex, width } = lead.style;
+  lead.style.flex = 'none';
+  lead.style.width = 'max-content';
+  const whole = lead.offsetWidth;
+  lead.style.flex = flex;
+  lead.style.width = width;
+  return whole;
+}
+
+/**
 The top line of a screen, one row at every width: the lead, then the status,
 then the controls. Controls that do not fit fold under one More button, the
 way the dock folds its pages under Pages, and are never wrapped onto a second line.
 */
 export function HeaderRow({ lead, room, status, tools }: HeaderRowProperties) {
   const row = useRef<HTMLDivElement>(null);
+  const leading = useRef<HTMLDivElement>(null);
   const kept = useRef<HTMLDivElement>(null);
   const folding = useRef<HTMLDivElement>(null);
   const more = useRef<HTMLButtonElement>(null);
@@ -64,7 +80,7 @@ export function HeaderRow({ lead, room, status, tools }: HeaderRowProperties) {
       const toolsGap = px(getComputedStyle(box).columnGap);
       const isFitting = canToolsFit({
         row: line.clientWidth,
-        room: room * rem,
+        room: Math.max(room * rem, wholeWidth(leading.current)),
         status: kept.current?.offsetWidth ?? 0,
         tools: rowWidth(box, toolsGap),
         gap,
@@ -103,7 +119,9 @@ export function HeaderRow({ lead, room, status, tools }: HeaderRowProperties) {
 
   return (
     <Box ref={row} className={pick(classes, 'row')} mod={{ folded: isFolded }}>
-      <Box className={pick(classes, 'lead')}>{lead}</Box>
+      <Box ref={leading} className={pick(classes, 'lead')}>
+        {lead}
+      </Box>
       {status ? (
         <Box ref={kept} className={pick(classes, 'status')}>
           {status}
