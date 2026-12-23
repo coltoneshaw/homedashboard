@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest';
 import { choresStubs } from '@/test/choresHousehold';
 import { goalsStubs } from '@/test/goalsHousehold';
 import { renderUi, stubApi } from '@/test/renderUi';
-import { personList, todo, todoList } from '@/test/wireFixtures';
+import { personList, personTodoList, todo, todoList } from '@/test/wireFixtures';
 import { PersonPage } from './PersonPage';
 
 // The server leaves Admin out of the dock, so these tests are about the button on the page.
@@ -23,14 +23,18 @@ const page = (
 
 describe('PersonPage', () => {
   it('gives a kid the next thing in big type and their list, and switches to someone else', async () => {
-    stubApi({ ...noAdminTab, ...choresStubs(), 'GET /todos': () => todoList({ items: [] }) });
+    stubApi({
+      ...noAdminTab,
+      ...choresStubs(),
+      'GET /todos': () => todoList({ items: [], list: personTodoList() }),
+    });
     renderUi(page, { route: '/me/3' });
     expect(screen.getByRole('heading', { name: "Fi's day" })).toBeVisible();
     expect(screen.getByText("What's next")).toBeVisible();
     expect(screen.getByRole('heading', { name: 'BJJ' })).toBeVisible();
     expect(screen.getByRole('heading', { name: 'at 5:00' })).toBeVisible();
     expect(await screen.findByText("Fi's stars this week")).toBeVisible();
-    expect(await screen.findByText('Quick to-dos')).toBeVisible();
+    expect(await screen.findByText('To do')).toBeVisible();
     expect(screen.queryByRole('link', { name: 'Admin' })).not.toBeInTheDocument();
 
     await userEvent.click(screen.getByRole('link', { name: 'Switch to Jo' }));
@@ -56,14 +60,19 @@ describe('PersonPage', () => {
           })),
         }),
       'GET /todos': () =>
-        todoList({ items: [todo({ id: '5', title: 'Book the dentist', personId: 1 })] }),
+        todoList({
+          items: [todo({ id: '5', title: 'Book the dentist', personId: 1 })],
+          list: personTodoList({
+            left: 1,
+            today: [todo({ id: '5', title: 'Book the dentist', personId: 1 })],
+          }),
+        }),
     });
     renderUi(page, { route: '/me/1' });
     // Admin is in the dock, not on the page.
     expect(screen.queryByRole('link', { name: 'Admin' })).not.toBeInTheDocument();
     expect(screen.queryByText("What's next")).not.toBeInTheDocument();
     expect(await screen.findByRole('checkbox', { name: /Book the dentist/ })).toBeVisible();
-    expect(screen.getByText('1 of 1 to go')).toBeVisible();
     expect(screen.queryByRole('textbox', { name: 'New to-do' })).not.toBeInTheDocument();
   });
 

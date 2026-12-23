@@ -1187,7 +1187,7 @@
         },
         {
           "id": "me.todos",
-          "name": "Quick to-dos",
+          "name": "To do",
           "sizes": [
             "2x1",
             "2x2",
@@ -1202,7 +1202,9 @@
           "notices": []
         }
       ],
-      "sheets": [],
+      "sheets": [
+        "me.todo"
+      ],
       "goalOffers": [],
       "goalTemplates": [],
       "hasMetrics": false,

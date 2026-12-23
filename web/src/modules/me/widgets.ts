@@ -1,5 +1,6 @@
 import { defineWidget, noSettings, useFamily } from '@/shared/board';
-import { MyDayTile, QuickTodosPreview, QuickTodosTile, WhatsNextTile } from './MineTiles';
+import { MyDayTile, WhatsNextTile } from './MineTiles';
+import { TodoPreview, TodoTile } from './todo/TodoTile';
 import { PersonPreview, PersonTile } from './PersonTile';
 
 const PERSON_TILE = 'me.person';
@@ -7,7 +8,13 @@ const PERSON_TILE = 'me.person';
 /**
 What the server sends when there is nothing to do.
 */
-const noTodos = { 'GET /todos': () => ({ date: '2026-12-14', items: [] }) };
+const noTodos = {
+  'GET /todos': () => ({
+    date: '2026-12-14',
+    items: [],
+    list: { left: 0, overdue: [], today: [], notices: [], comingUp: [] },
+  }),
+};
 
 /**
 One card for each person in the family, as the server lists them.
@@ -63,13 +70,17 @@ export const whatsNextWidget = defineWidget({
   Component: WhatsNextTile,
 });
 
-export const quickTodosWidget = defineWidget({
+/**
+What is left for the person whose board this is: the number on their face,
+explained. Its sheet is the whole list.
+*/
+export const todoWidget = defineWidget({
   id: 'me.todos',
-  name: 'Quick to-dos',
+  name: 'To do',
   sizes: ['2x1', '2x2', '1x2', '1x1'],
   isPersonal: true,
   parse: noSettings,
-  Component: QuickTodosTile,
-  Preview: QuickTodosPreview,
+  Component: TodoTile,
+  Preview: TodoPreview,
   emptyState: noTodos,
 });
