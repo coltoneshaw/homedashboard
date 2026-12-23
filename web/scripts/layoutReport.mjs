@@ -826,6 +826,28 @@ const browser = await chromium.launch();
     process.exit(2);
   }
 }
+// And a fitted board that cannot scroll a tile's foot out from under the
+// dock says so (7c); a tile wholly above the dock does not.
+{
+  const page = await browser.newPage({ viewport: { width: 1000, height: 700 } });
+  await page.setContent(
+    `<body style="margin:0;overflow:hidden"><div data-fitted data-board style="height:700px">` +
+      `<div class="t_tile_1" style="position:absolute;top:0;height:300px;width:400px"><div><p>above</p></div></div>` +
+      `<div class="t_tile_1" style="position:absolute;top:400px;height:280px;width:400px"><div><p>under</p></div></div>` +
+      `</div><nav aria-label="Screens" style="position:fixed;left:0;right:0;bottom:0;height:100px"></nav></body>`,
+  );
+  const { faults } = await page.evaluate(measureFold);
+  await page.close();
+  const has = (id) =>
+    faults.some((f) => f.tile.includes(id) && f.fault.startsWith('foot under the dock'));
+  if (!has('under') || has('above')) {
+    console.error(
+      `the report's own check of the dock failed: "under" should${has('under') ? '' : ' (it does not)'} and "above" should not${has('above') ? ' (it does)' : ''} count as a foot under the dock`,
+    );
+    await browser.close();
+    process.exit(2);
+  }
+}
 try {
   const seedContext = await browser.newContext();
   const enrolled = await seedContext.request.post(`${base}/api/v1/session/device`, {
