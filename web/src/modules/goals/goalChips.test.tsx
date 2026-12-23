@@ -123,7 +123,8 @@ describe('the chip on a goal, from what the server sends', () => {
     async ({ track, chip = '', look }) => {
       serve(track);
       renderUi(<GoalTile settings={{ seriesId: 1 }} size="2x1" />);
-      const badge = (await screen.findByText(chip)).closest('.mantine-Badge-root');
+      const found = await screen.findByText(chip);
+      const badge = found.closest('.mantine-Badge-root');
       expect(badge).not.toBeNull();
       const style = badge?.getAttribute('style') ?? '';
       if (look === 'default') expect(style).not.toMatch(/red|coral|green/);
@@ -132,23 +133,23 @@ describe('the chip on a goal, from what the server sends', () => {
   );
 });
 
+const closed = (track: GoalTrack) =>
+  goal({
+    id: 31,
+    seriesId: 31,
+    title: 'Camp out',
+    state: 'closed',
+    outcome: 'reached',
+    ownerIds: [1],
+    tracks: [track],
+  });
+
 /**
 The other places a goal's chip is drawn, through the module as it is mounted.
 A closed goal on each of them: the chip in the server's words, or none.
 */
 describe('a closed goal on the other screens', () => {
   const stopped = states.filter((each) => each.track.pace === undefined);
-  const closed = (track: GoalTrack) =>
-    goal({
-      id: 31,
-      seriesId: 31,
-      title: 'Camp out',
-      state: 'closed',
-      outcome: 'reached',
-      ownerIds: [1],
-      tracks: [track],
-    });
-
   it.each(stopped)('Sunday reset for a goal $name', async ({ track, chip }) => {
     renderModule(goalsModule, {
       at: '/goals/reset',
