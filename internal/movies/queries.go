@@ -329,10 +329,15 @@ WHERE m.tmdb_key = ANY($1::bigint[])`, ids)
 // reader sees the old sets or the new ones, never none. The films must be
 // kept. homeRead says the films at home were read now, not carried over. It
 // reports whether anything changed. No call outside the database belongs
-// inside it.
-func swapMirror(ctx context.Context, db *store.DB, films []mirrored, unread []unreadFilm, homeRead bool, at time.Time) (changed bool, err error) {
+// inside it. answered are the films a parent answered after the read the
+// films come from began: their rows are kept as they are now, not replaced
+// by that older read.
+func swapMirror(ctx context.Context, db *store.DB, films []mirrored, unread []unreadFilm, homeRead bool, at time.Time, answered []int64) (changed bool, err error) {
 	err = db.InTx(ctx, func(tx store.Tx) error {
 		var err error
+		if films, err = keepAnswered(ctx, tx, films, answered); err != nil {
+			return err
+		}
 		if changed, err = replaceMirror(ctx, tx, films, unread, homeRead, at); err != nil {
 			return err
 		}
@@ -342,6 +347,38 @@ func swapMirror(ctx context.Context, db *store.DB, films []mirrored, unread []un
 		return nil
 	})
 	return changed, err
+}
+
+// keepAnswered puts the rows of films answered since the read in place of
+// the read's: what the row says now, or no entry when the answer dropped it.
+func keepAnswered(ctx context.Context, q store.Querier, films []mirrored, answered []int64) ([]mirrored, error) {
+	if len(answered) == 0 {
+		return films, nil
+	}
+	now, err := store.QueryAll(ctx, q, "read answered movie rows", func(row store.Row) (mirrored, error) {
+		var m mirrored
+		err := row.Scan(&m.ID, &m.State, &m.Seerr, &m.RequestID)
+		return m, err
+	}, `SELECT tmdb_key, state, seerr_status, coalesce(seerr_request, 0) FROM movie_seerr_films WHERE tmdb_key = ANY($1::bigint[])`, answered)
+	if err != nil {
+		return nil, fmt.Errorf("movies: read answered films: %w", err)
+	}
+	current := make(map[int64]mirrored, len(now))
+	for _, m := range now {
+		current[m.ID] = m
+	}
+	out := make([]mirrored, 0, len(films))
+	for _, f := range films {
+		if !slices.Contains(answered, f.ID) {
+			out = append(out, f)
+			continue
+		}
+		if c, ok := current[f.ID]; ok {
+			f.State, f.Seerr, f.RequestID = c.State, c.Seerr, c.RequestID
+			out = append(out, f)
+		}
+	}
+	return out, nil
 }
 
 // replaceMirror is swapMirror's writes. Run it in a transaction.

@@ -70,6 +70,7 @@ func (s *Service) Routes(api huma.API) {
 	huma.Register(api, poster, s.poster)
 	registerShelf(s, api)
 	registerAsk(s, api)
+	registerAnswer(s, api)
 }
 
 type filmInput struct {
