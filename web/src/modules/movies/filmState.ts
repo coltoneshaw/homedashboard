@@ -33,10 +33,3 @@ export function stateWord(state: FilmState): string | undefined {
     }
   }
 }
-
-/**
-Whether a film's title has what was typed in the search box.
-*/
-export function isSearchMatch(film: Film, search: string): boolean {
-  return film.title.toLowerCase().includes(search.trim().toLowerCase());
-}

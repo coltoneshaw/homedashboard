@@ -34,13 +34,6 @@ describe('MoviesPage', () => {
     expect(screen.getByText('Wren asked · a parent said yes')).toBeVisible();
   });
 
-  it('filters the films by what is typed in the search box', async () => {
-    renderModule(moviesModule, { at: '/movies' });
-    await userEvent.type(screen.getByRole('textbox', { name: 'Search for a film' }), 'nemo');
-    expect(screen.getByRole('button', { name: /Finding Nemo/ })).toBeVisible();
-    expect(screen.queryByRole('button', { name: /Jurassic Park/ })).toBeNull();
-  });
-
   it('changes the film for Friday from what is ready at home', async () => {
     renderModule(moviesModule, { at: '/movies' });
     await userEvent.click(screen.getByRole('button', { name: 'Change the film' }));
