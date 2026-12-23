@@ -106,7 +106,7 @@ function again(client: QueryClient) {
 Tries the sign-out now (once at a time), and if it did not go through, again
 later.
 */
-export function leaveNow(client: QueryClient): Promise<Leave> {
+function leaveNow(client: QueryClient): Promise<Leave> {
   if (run.trying) return run.trying;
   clearTimeout(run.timer);
   run.trying = (async () => {
