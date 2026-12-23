@@ -76,32 +76,35 @@ export function PersonCard({
   );
   return (
     <Tile color={color} name={name}>
-      {onOpen ? (
-        <UnstyledButton aria-label={`Open ${name}'s list`} onClick={onOpen}>
-          {who}
-        </UnstyledButton>
-      ) : (
-        who
-      )}
-      {empty && todos.length === 0 ? <Text tone="quiet">{empty}</Text> : null}
-      <FitList
-        label={`${name}'s list`}
-        noun="to-dos"
-        items={todos}
-        keyOf={(todo) => todo.id}
-        signature={todos.map((todo) => (todo.isDone ? 'd' : '')).join(',')}
-        {...(onOpen ? { onMore: onOpen } : {})}
-      >
-        {(todo) => (
-          <TickRow
-            label={todo.title}
-            isDone={todo.isDone}
-            onChange={(isDone) => {
-              onToggle(todo.id, isDone);
-            }}
-          />
+      {/* The name line sits close over the list: the list's room is the card's to give. */}
+      <Stack gap="xs" flex={1} mih={0}>
+        {onOpen ? (
+          <UnstyledButton aria-label={`Open ${name}'s list`} onClick={onOpen}>
+            {who}
+          </UnstyledButton>
+        ) : (
+          who
         )}
-      </FitList>
+        {empty && todos.length === 0 ? <Text tone="quiet">{empty}</Text> : null}
+        <FitList
+          label={`${name}'s list`}
+          noun="to-dos"
+          items={todos}
+          keyOf={(todo) => todo.id}
+          signature={todos.map((todo) => (todo.isDone ? 'd' : '')).join(',')}
+          {...(onOpen ? { onMore: onOpen } : {})}
+        >
+          {(todo) => (
+            <TickRow
+              label={todo.title}
+              isDone={todo.isDone}
+              onChange={(isDone) => {
+                onToggle(todo.id, isDone);
+              }}
+            />
+          )}
+        </FitList>
+      </Stack>
       {goal ? (
         <Stack gap="xs">
           <Text size="sm">{goal}</Text>
