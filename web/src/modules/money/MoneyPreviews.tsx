@@ -132,7 +132,7 @@ function Sampled({ children }: { children: ReactNode }) {
     });
     own.setQueryData(moneyKeys.sub('budget'), sampleBudget);
     // The gallery reads with nobody signed in and no board owner.
-    own.setQueryData(kidMoneyKey(0), sampleKid);
+    own.setQueryData(kidMoneyKey(0, 0), sampleKid);
     own.setQueryData(qk.people.list(), { people: [] });
     own.setQueryData(qk.session.all(), {
       authenticated: false,

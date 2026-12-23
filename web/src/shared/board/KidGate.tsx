@@ -37,11 +37,12 @@ interface KidGateProperties {
 const NO_PIN_SET = 409;
 
 /**
-Holds a kid's own page shut at the wall until that kid taps their own PIN.
-Nothing inside is drawn or fetched before it is right. A kid signed in as
-themselves (their phone, or this wall after their PIN) is not asked, and a
-parent signed in through the proxy is let through: the server decides what
-each of them is sent. When the kid's PIN ends, or the page is left, what was
+Holds a kid's own page shut at a wall nobody is signed in to, until that kid
+taps their own PIN. Nothing inside is drawn or fetched before it is right.
+Anyone signed in as a person (a parent by PIN or the household sign-in, a kid
+on their phone or after their PIN) is not asked: the server decides what each
+of them is sent, a parent any kid's and a kid only their own, and what it
+refuses is drawn in its words. When the kid's PIN ends, or the page is left, what was
 fetched for them is dropped and the PIN session is ended, so the next person
 at the wall is not shown it.
 */
@@ -62,7 +63,8 @@ export function KidGate({
   const who = session.data;
   const isTheKid = who?.role === 'kid' && who.personId === personId;
   const isParentOnPhone = who?.kind === 'sso' && who.canAdmin;
-  const isOpen = isTheKid || isParentOnPhone;
+  // Who may read what is the server's; the gate asks only a wall that is nobody.
+  const isOpen = who?.personId !== undefined || isParentOnPhone;
 
   // Only a PIN tapped here is ended here: a kid on their own phone stays in.
   const tappedHere = useRef(false);
