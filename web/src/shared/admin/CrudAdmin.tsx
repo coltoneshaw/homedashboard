@@ -104,6 +104,7 @@ export function CrudAdmin<Row extends { id: string }>({
         rows={rows}
         rowKey={(row) => row.id}
         minWidth={520}
+        isStacking
         empty="Nothing here yet."
         isHoverable
         actions={(row) => (

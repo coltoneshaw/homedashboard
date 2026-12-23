@@ -1,41 +1,204 @@
-import { screen, within } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
-import { renderUi } from '@/test/renderUi';
-import { ChoresAdmin } from './ChoresAdmin';
+import type { ChoreJobInput, ChoreJobOrder } from '@/lib/wire';
+import { holdWrites } from '@/test/holdWrites';
+import { refuse, renderAdmin } from '@/test/renderUi';
+import type { Stubs } from '@/test/stubApi';
+import {
+  choreJob,
+  choreJobs,
+  choreTick,
+  choreTickResult,
+  choreTicks,
+  starRules,
+} from '@/test/wireFixtures';
+import { choresModule } from './module';
+
+interface Sent {
+  added: ChoreJobInput[];
+  changed: { id: string; job: ChoreJobInput }[];
+  ordered: ChoreJobOrder[];
+  removed: string[];
+  undone: string[];
+}
+
+function serverWith(extra: Stubs = {}) {
+  const sent: Sent = { added: [], changed: [], ordered: [], removed: [], undone: [] };
+  const api: Stubs = {
+    'GET /chores/jobs': () =>
+      choreJobs({
+        jobs: [
+          choreJob({ id: 10, title: 'Feed the cat', cadence: 'daily', personId: 2, sortOrder: 1 }),
+          choreJob({
+            id: 11,
+            title: 'Take out the bins',
+            cadence: 'weekly',
+            stars: 2,
+            dueWeekday: 2,
+            dayPart: 'evening',
+            sortOrder: 2,
+          }),
+        ],
+      }),
+    'GET /chores/ticks': () =>
+      choreTicks({ ticks: [choreTick({ id: 5, title: 'Feed the cat', personId: 2, stars: 1 })] }),
+    'GET /stars/rules': () => starRules({ starsPerWeeklyJob: 3 }),
+    'POST /chores/jobs': ({ body }) => {
+      sent.added.push(body);
+      return choreJob({ id: 12 });
+    },
+    'PUT /chores/jobs/order': ({ body }) => {
+      sent.ordered.push(body);
+      return choreJobs();
+    },
+    'PUT /chores/jobs/{id}': ({ path, body }) => {
+      sent.changed.push({ id: path['id'] ?? '', job: body });
+      return choreJob();
+    },
+    'DELETE /chores/jobs/{id}': ({ path }) => {
+      sent.removed.push(path['id'] ?? '');
+    },
+    'DELETE /chores/ticks/{id}': ({ path }) => {
+      sent.undone.push(path['id'] ?? '');
+      return choreTickResult({ starsAdded: -1 });
+    },
+    ...extra,
+  };
+  return { api, sent };
+}
+
+async function openRow(title: string) {
+  await userEvent.click(await screen.findByRole('button', { name: `Edit ${title}` }));
+  return screen.findByRole('dialog', { name: `Edit ${title}` });
+}
 
 describe('ChoresAdmin', () => {
-  it('adds a monthly job for one person with its stars', async () => {
-    renderUi(<ChoresAdmin />, { surface: 'admin' });
-    expect(screen.getByRole('row', { name: /Feed the dogs.*Fi.*Weekly.*1/ })).toBeVisible();
-    await userEvent.click(screen.getByRole('button', { name: 'Add a job' }));
-    const dialog = await screen.findByRole('dialog', { name: 'Add a job' });
+  it('lists the jobs as the server keeps them, and what was done', async () => {
+    renderAdmin(choresModule, 'chores', { api: serverWith().api });
+    expect(
+      await screen.findByRole('row', { name: /Feed the cat.*Every day.*Morning.*1/ }),
+    ).toBeVisible();
+    expect(
+      screen.getByRole('row', { name: /Take out the bins.*Up for grabs.*Every week.*Evening.*2/ }),
+    ).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Undo Feed the cat' })).toBeVisible();
+  });
+
+  it('says so when the jobs cannot be loaded', async () => {
+    const { api } = serverWith({ 'GET /chores/jobs': () => refuse(500, 'The jobs are down.') });
+    renderAdmin(choresModule, 'chores', { api });
+    expect(await screen.findByText('Could not load the jobs')).toBeVisible();
+  });
+
+  it('adds a job, starting at the weekly stars from the rules', async () => {
+    const { api, sent } = serverWith();
+    renderAdmin(choresModule, 'chores', { api });
+    await userEvent.click(await screen.findByRole('button', { name: 'Add job' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Add job' });
+    expect(within(dialog).getByRole('textbox', { name: 'Stars' })).toHaveValue('3');
     await userEvent.type(within(dialog).getByRole('textbox', { name: 'Job' }), 'Wash the car');
     await userEvent.selectOptions(within(dialog).getByRole('combobox', { name: 'Who' }), 'Jo');
     await userEvent.selectOptions(
-      within(dialog).getByRole('combobox', { name: 'How often' }),
-      'Monthly',
+      within(dialog).getByRole('combobox', { name: 'When' }),
+      'Evening',
     );
-    const stars = within(dialog).getByRole('textbox', { name: 'Stars' });
-    await userEvent.clear(stars);
     await userEvent.click(within(dialog).getByRole('button', { name: 'Save' }));
-    expect(within(dialog).getByText('A whole number from 1 to 5')).toBeVisible();
-    await userEvent.type(stars, '3');
-    await userEvent.click(within(dialog).getByRole('button', { name: 'Save' }));
-    expect(screen.getByRole('row', { name: /Wash the car.*Jo.*Monthly.*3/ })).toBeVisible();
+    await waitFor(() => {
+      expect(sent.added).toEqual([
+        { title: 'Wash the car', cadence: 'weekly', stars: 3, dayPart: 'evening', personId: 2 },
+      ]);
+    });
   });
 
-  it('edits and removes a job', async () => {
-    renderUi(<ChoresAdmin />, { surface: 'admin' });
-    await userEvent.click(screen.getByRole('button', { name: 'Edit Set the table' }));
-    const dialog = await screen.findByRole('dialog', { name: 'Edit Set the table' });
+  it('changes a job and sends it whole', async () => {
+    const { api, sent } = serverWith();
+    renderAdmin(choresModule, 'chores', { api });
+    const dialog = await openRow('Take out the bins');
     await userEvent.selectOptions(within(dialog).getByRole('combobox', { name: 'Who' }), 'Fi');
+    await userEvent.selectOptions(
+      within(dialog).getByRole('combobox', { name: 'Due on' }),
+      'Friday',
+    );
     await userEvent.click(within(dialog).getByRole('button', { name: 'Save' }));
-    expect(screen.getByRole('row', { name: /Set the table.*Fi/ })).toBeVisible();
+    await waitFor(() => {
+      expect(sent.changed).toEqual([
+        {
+          id: '11',
+          job: {
+            title: 'Take out the bins',
+            cadence: 'weekly',
+            stars: 2,
+            dayPart: 'evening',
+            personId: 3,
+            dueWeekday: 5,
+          },
+        },
+      ]);
+    });
+  });
 
-    await userEvent.click(screen.getByRole('button', { name: 'Remove Set the table' }));
-    const confirm = await screen.findByRole('dialog', { name: 'Remove Set the table?' });
+  it.each([
+    { move: 'Move Feed the cat down', ids: [11, 10] },
+    { move: 'Move Take out the bins up', ids: [11, 10] },
+  ])('puts the jobs in order: $move', async ({ move, ids }) => {
+    const { api, sent } = serverWith();
+    renderAdmin(choresModule, 'chores', { api });
+    await userEvent.click(await screen.findByRole('button', { name: move }));
+    await waitFor(() => {
+      expect(sent.ordered).toEqual([{ ids }]);
+    });
+  });
+
+  it('cannot move the first job up or the last one down', async () => {
+    renderAdmin(choresModule, 'chores', { api: serverWith().api });
+    expect(await screen.findByRole('button', { name: 'Move Feed the cat up' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Move Take out the bins down' })).toBeDisabled();
+  });
+
+  it('removes a job after asking', async () => {
+    const { api, sent } = serverWith();
+    renderAdmin(choresModule, 'chores', { api });
+    await userEvent.click(await screen.findByRole('button', { name: 'Remove Feed the cat' }));
+    const confirm = await screen.findByRole('dialog', { name: 'Remove Feed the cat?' });
     await userEvent.click(within(confirm).getByRole('button', { name: 'Remove' }));
-    expect(screen.queryByRole('row', { name: /Set the table/ })).not.toBeInTheDocument();
+    await waitFor(() => {
+      expect(sent.removed).toEqual(['10']);
+    });
+  });
+
+  it('undoes a done job once, however many times it is tapped', async () => {
+    const { api, sent } = serverWith();
+    renderAdmin(choresModule, 'chores', { api });
+    const undo = await screen.findByRole('button', { name: 'Undo Feed the cat' });
+    const held = holdWrites();
+    await userEvent.dblClick(undo);
+    held.release();
+    await waitFor(() => {
+      expect(sent.undone).toEqual(['5']);
+    });
+  });
+
+  it.each([
+    {
+      route: 'POST /chores/jobs' as const,
+      start: async () => {
+        await userEvent.click(await screen.findByRole('button', { name: 'Add job' }));
+        const dialog = await screen.findByRole('dialog', { name: 'Add job' });
+        await userEvent.type(within(dialog).getByRole('textbox', { name: 'Job' }), 'Wash the car');
+        await userEvent.click(within(dialog).getByRole('button', { name: 'Save' }));
+      },
+    },
+    {
+      route: 'DELETE /chores/ticks/{id}' as const,
+      start: async () => {
+        await userEvent.click(await screen.findByRole('button', { name: 'Undo Feed the cat' }));
+      },
+    },
+  ])('says what the server refused for $route', async ({ route, start }) => {
+    const { api } = serverWith({ [route]: () => refuse(403, 'Only a parent can do that.') });
+    renderAdmin(choresModule, 'chores', { api });
+    await start();
+    expect(await screen.findByText('Only a parent can do that.')).toBeVisible();
   });
 });
