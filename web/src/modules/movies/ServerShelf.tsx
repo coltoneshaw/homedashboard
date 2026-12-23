@@ -108,7 +108,7 @@ function queueLine(film: Film, askedBy: string | undefined): string {
   else if (film.seerrStatus === 'failed') stands = 'Could not get this one.';
   else if (film.state === 'coming') stands = 'a parent said yes';
   else stands = ageWords[film.age];
-  return who ? `${who} · ${stands}` : stands;
+  return who ? `${who} · ${stands}` : stands.charAt(0).toUpperCase() + stands.slice(1);
 }
 
 /**
@@ -239,12 +239,12 @@ function QueuePreview({ label, line }: { label: string; line: string }) {
 The gallery's drawing of Waiting for a parent.
 */
 export function WaitingPreview() {
-  return <QueuePreview label="Waiting for a parent" line="Asked by someone · 7 and up" />;
+  return <QueuePreview label="Waiting for a parent" line="Fi asked · 7 and up" />;
 }
 
 /**
 The gallery's drawing of On its way.
 */
 export function ComingPreview() {
-  return <QueuePreview label="On its way" line="a parent said yes" />;
+  return <QueuePreview label="On its way" line="Wren asked · a parent said yes" />;
 }

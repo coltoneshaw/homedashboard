@@ -134,7 +134,7 @@ describe('MoviesPage', () => {
       name: 'a film nobody is named for still has its line',
       shelf: 'coming',
       film: { state: 'coming' },
-      words: 'a parent said yes',
+      words: 'A parent said yes',
     },
   ] as const)('$name', async ({ shelf: which, film, words }) => {
     renderModule(moviesModule, {
