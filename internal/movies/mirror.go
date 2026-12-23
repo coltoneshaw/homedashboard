@@ -375,7 +375,8 @@ func (s *Service) pullMirror(ctx context.Context, conn *outside.Conn, root strin
 				if t.TriedAt != nil && now.Sub(*t.TriedAt) < parkedRetry {
 					continue
 				}
-			case t.Attempts > 0:
+			case t.Attempts > 0 || t.TriedAt != nil:
+				// Failed before, counted or not: it waits behind the untried.
 				c = 1
 			}
 			if c == class {
@@ -464,10 +465,15 @@ func (s *Service) pullMirror(ctx context.Context, conn *outside.Conn, root strin
 		case !u.Kept && byID[id].State != stateHome:
 			continue
 		}
-		if failedRead[id] && countsAgainst {
-			u.Attempts++
+		if failedRead[id] {
+			// Always when it was tried, so a film that failed in a partial outage
+			// goes behind the untried ones next run; counted only in a run that
+			// is not one.
+			if countsAgainst {
+				u.Attempts++
+			}
 			u.TriedAt = &now
-			if u.Attempts == 1 {
+			if countsAgainst && u.Attempts == 1 {
 				fresh++
 			}
 		}
