@@ -4,7 +4,7 @@ import { FacePicker } from './FacePicker';
 interface WhoDialogProperties {
   opened: boolean;
   /**
-  The question: "Who did it?", "Who is asking?".
+  The question: "Who is it?", "Who is asking?".
   */
   title: string;
   people: readonly { id: number; name: string; color: string }[];
