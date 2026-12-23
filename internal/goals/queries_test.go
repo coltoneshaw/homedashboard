@@ -97,11 +97,11 @@ func TestGoalSchemaRefusesBadRows(t *testing.T) {
 	second := aContainer(t, db, named("Second"), inside(top))
 	third := aContainer(t, db, named("Third"), inside(second))
 	fourth := aContainer(t, db, named("Fourth"), inside(third))
-	count := aCount(t, db, placedIn(top), forEach(fam.finn))
+	count := aCount(t, db, placedIn(top), forEach(fam.fi))
 	household := aHabit(t, db, placedIn(top))
 	list := aChecklist(t, db, placedIn(top), forEach(fam.wren))
 	otherList := aChecklist(t, db, placedIn(top), forEach(fam.wren))
-	aCount(t, db, placedIn(top), forEach(fam.finn), with(func(g *goalRow) {
+	aCount(t, db, placedIn(top), forEach(fam.fi), with(func(g *goalRow) {
 		g.ContinuesGoalID, g.ContinuesKind = &count.Goal.ID, "repeat"
 	}))
 	tick := logged(t, db, list.Tracks[0], fixtureDay, quantity.Scale, ticking(list.Steps[0]))
@@ -241,7 +241,7 @@ func TestGoalSchemaRefusesBadRows(t *testing.T) {
 			 VALUES (%d, %d, 'support', repeat('a', 121), $1, $1)`, count.Goal.ID, fam.jo.ID), nil},
 		{"a person on a goal twice", "goal_people_pkey", fmt.Sprintf(
 			`INSERT INTO goal_people (goal_id, person_id, role, created_at, updated_at) VALUES (%d, %d, 'support', $1, $1)`,
-			count.Goal.ID, fam.finn.ID), nil},
+			count.Goal.ID, fam.fi.ID), nil},
 		{"a person who does not exist", "goal_people_person_id_fkey", fmt.Sprintf(
 			`INSERT INTO goal_people (goal_id, person_id, role, created_at, updated_at) VALUES (%d, 999999, 'owner', $1, $1)`,
 			count.Goal.ID), nil},
@@ -252,7 +252,7 @@ func TestGoalSchemaRefusesBadRows(t *testing.T) {
 			count.Goal.ID, fam.wren.ID), nil},
 		{"a second track for one person", "goal_tracks_goal_person_key", fmt.Sprintf(
 			`INSERT INTO goal_tracks (goal_id, person_id, created_at, updated_at) VALUES (%d, %d, $1, $1)`,
-			count.Goal.ID, fam.finn.ID), nil},
+			count.Goal.ID, fam.fi.ID), nil},
 		{"a second track with no person", "goal_tracks_goal_person_key", fmt.Sprintf(
 			`INSERT INTO goal_tracks (goal_id, created_at, updated_at) VALUES (%d, $1, $1)`, household.Goal.ID), nil},
 		{"a track whose start equals its target", "goal_tracks_start_target_check", fmt.Sprintf(
@@ -455,7 +455,7 @@ func TestValuesAreWholeThousandths(t *testing.T) {
 		g.Title, g.UnitKind, g.UnitLabel, g.Decimals, g.StepMilli = "Run every week", "distance", "mi", 1, quantity.Scale/10
 		g.Frame, g.DueOn, g.Period, g.Rhythm = "repeating", dates.Date{}, "week", "week"
 	}))
-	habit := aHabit(t, db, forEach(fam.finn))
+	habit := aHabit(t, db, forEach(fam.fi))
 	logged(t, db, habit.Tracks[0], fixtureDay, quantity.Scale)
 
 	tracks, err := listTracks(ctx, db, []int64{run.Goal.ID})
@@ -500,8 +500,8 @@ func TestEveryQueryReadsBackWhatWasWritten(t *testing.T) {
 	ctx := t.Context()
 	fam := aFamily(t, db)
 
-	first := aCount(t, db, forEach(fam.finn, fam.wren), supportedBy(fam.jo), closedOn(dates.New(2027, 12, 31), "reached"))
-	again := aCount(t, db, forEach(fam.finn, fam.wren), with(func(g *goalRow) {
+	first := aCount(t, db, forEach(fam.fi, fam.wren), supportedBy(fam.jo), closedOn(dates.New(2027, 12, 31), "reached"))
+	again := aCount(t, db, forEach(fam.fi, fam.wren), with(func(g *goalRow) {
 		g.StartOn, g.DueOn = dates.New(2028, 1, 1), dates.New(2028, 12, 31)
 		g.ContinuesGoalID, g.ContinuesKind = &first.Goal.ID, "repeat"
 	}))
@@ -520,7 +520,7 @@ func TestEveryQueryReadsBackWhatWasWritten(t *testing.T) {
 	for _, p := range people {
 		roles[p.PersonID] = p.Role
 	}
-	if want := map[int64]string{fam.finn.ID: "owner", fam.wren.ID: "owner", fam.jo.ID: "support"}; !reflect.DeepEqual(roles, want) {
+	if want := map[int64]string{fam.fi.ID: "owner", fam.wren.ID: "owner", fam.jo.ID: "support"}; !reflect.DeepEqual(roles, want) {
 		t.Errorf("people: %v, want %v", roles, want)
 	}
 
@@ -528,7 +528,7 @@ func TestEveryQueryReadsBackWhatWasWritten(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(tracks) != 3 || *tracks[0].PersonID != fam.finn.ID || *tracks[1].PersonID != fam.wren.ID || tracks[2].PersonID != nil {
+	if len(tracks) != 3 || *tracks[0].PersonID != fam.fi.ID || *tracks[1].PersonID != fam.wren.ID || tracks[2].PersonID != nil {
 		t.Errorf("tracks: one each for the count, in order, then the list's shared one: %+v", tracks)
 	}
 

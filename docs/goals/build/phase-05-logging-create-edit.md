@@ -100,7 +100,7 @@ Conventions for every server step, so they are not repeated below:
 - No sentence, log line or error carries a value, a title or a name. `quantity.Quantity` cannot be printed; do not call `quantity.Reveal` outside `present.go`.
 - Each step registers its operations from one function in its own file and adds one line to `Routes` in `service.go`.
 - After a route or wire change: `make types`, `make openapi`, commit `web/src/lib/wire.ts`, `web/src/lib/routes.ts` and `api/openapi.json` in the same change.
-- Go tests start with `t.Parallel()`, run through HTTP on `moduletest.New(t)`, and use the made-up family from the platform seed, called here Alex and Jo (parents, with PINs) and Finn and Wren (kids, no PINs).
+- Go tests start with `t.Parallel()`, run through HTTP on `moduletest.New(t)`, and use the made-up family from the platform seed, called here Alex and Jo (parents, with PINs) and Fi and Wren (kids, no PINs).
 
 Sentences the phase's refusals use. The words are fixed here so server tests and screen tests agree; a step that needs another adds it to this table in the same change.
 
@@ -264,7 +264,7 @@ This is platform part S3. It names no goal.
 
 | Test | Proves |
 |---|---|
-| `TestShowWritesTheRuleWithTheThing` (`internal/kit`, `storetest.Open`) | Inside one `InTx`, `Show(thing, parents)` then commit: `kit.SeesAs` for a device principal answers `Can(true, thing) == false`, and for a parent true. With `people` naming Finn: true for Finn's principal, false for Wren's and for the device |
+| `TestShowWritesTheRuleWithTheThing` (`internal/kit`, `storetest.Open`) | Inside one `InTx`, `Show(thing, parents)` then commit: `kit.SeesAs` for a device principal answers `Can(true, thing) == false`, and for a parent true. With `people` naming Fi: true for Fi's principal, false for Wren's and for the device |
 | `TestAFailedCreateLeavesNoRule` | An `InTx` that calls `Show` and then returns an error leaves `VisibilityList` without the rule |
 | `TestShowRefusesWhatIsNotAnAudience` | An unknown audience and `people` with nobody are 422-shaped errors; an unknown person is `store.ErrReferenced` |
 | `internal/store/visibility_test.go`, existing cases | `VisibilityPut` behaves as before |
@@ -363,12 +363,12 @@ The end-to-end form of 08's first test (a parents-only thing absent from a devic
 
 | Test | Proves |
 |---|---|
-| `TestWhoMayLogAGoal` | The table of [07](../architecture/07-backend-and-api.md), section 16.2, for the three entry writes. Minimum rows: Finn here by a face session logs his own track; Finn on Wren's track is 403; Alex by PIN naming Wren writes `person_id` Wren and `recorded_by_id` Alex; Alex naming Finn (acting for him) the same; Alex naming Jo on a shared and on a household track is 409 "They log this one themselves."; Alex naming Jo on Jo's own track writes for Jo with Alex as entered-by, and the read sends `enteredById`; a bare device naming nobody, Finn, Alex and a person who does not exist is 409 "Tap your face first." each time; a proxy parent with no linked person is 409; a token at each scope never writes; a gate step takes a parent; a goal Finn may not see is 404 for Finn. Then Finn is given a PIN: his face session is refused and by PIN the same rows hold. On a kid-locked device every caller but a parent gets 423 |
-| `TestAHouseholdEntryCreditsTheHousehold` | Finn and then Alex log the household goal: both entries have no `person_id`, each keeps its `recorded_by_id`, and no read sends who entered them |
+| `TestWhoMayLogAGoal` | The table of [07](../architecture/07-backend-and-api.md), section 16.2, for the three entry writes. Minimum rows: Fi here by a face session logs his own track; Fi on Wren's track is 403; Alex by PIN naming Wren writes `person_id` Wren and `recorded_by_id` Alex; Alex naming Fi (acting for him) the same; Alex naming Jo on a shared and on a household track is 409 "They log this one themselves."; Alex naming Jo on Jo's own track writes for Jo with Alex as entered-by, and the read sends `enteredById`; a bare device naming nobody, Fi, Alex and a person who does not exist is 409 "Tap your face first." each time; a proxy parent with no linked person is 409; a token at each scope never writes; a gate step takes a parent; a goal Fi may not see is 404 for Fi. Then Fi is given a PIN: his face session is refused and by PIN the same rows hold. On a kid-locked device every caller but a parent gets 423 |
+| `TestAHouseholdEntryCreditsTheHousehold` | Fi and then Alex log the household goal: both entries have no `person_id`, each keeps its `recorded_by_id`, and no read sends who entered them |
 | `TestTheSameTickTwiceIsOneEntry` | A tick posted twice on one day, and a step ticked twice, each leave one live entry and answer the same id |
 | `TestAnEntryTakesWhatTheGoalShows` | A value with one decimal too many is 422; a day before the start and a day after today are 422; a closed goal is 409; an entry on a date goal is 422. Each answer has its sentence and none is a 500 |
 | `TestAnEntryIsChangedWithItsRecord` | With the clock moved a week on: the person it is for changes it; whoever entered it changes it; a parent changes it; Wren, who is neither, gets 403. Each change is exactly one `goal_entry_edits` row of action `edit` with the day, value, note and detail before and after, the changer and the time. A change to `detail` alone writes one such row. A body that changes nothing writes none. Changing the track is 422 |
-| `TestRemovingAnEntryKeepsItsRow` | Delete voids the entry, writes one row of action `remove` with no old or new column, and the score drops; a second delete is 204 with no new row; `list-goal-entry-edits` as a parent lists both, the change as kind `changed` and the removal as kind `removed`, and as Finn is 403 by capability |
+| `TestRemovingAnEntryKeepsItsRow` | Delete voids the entry, writes one row of action `remove` with no old or new column, and the score drops; a second delete is 204 with no new row; `list-goal-entry-edits` as a parent lists both, the change as kind `changed` and the removal as kind `removed`, and as Fi is 403 by capability |
 | `TestGoalEventsCarryNoValue` | `env.Published` after each entry write holds `goal.logged` on `goals` and `todos`; its data is `{goalId, trackId, on}` for a goal the bare wall sees, and absent for a parents-only goal |
 | `TestEveryOperationEnforcesItsCapability` (platform) | Passes unchanged |
 
@@ -439,13 +439,13 @@ The end-to-end form of 08's first test (a parents-only thing absent from a devic
 | Test | Proves |
 |---|---|
 | `TestMakingAContainer` | A first container on an empty database; a second lands after it; a child has depth 2; under a put-away one is 409; a fifth level is 409; a name of 61 characters is 422 |
-| `TestAHeadingWithOneGoalForEach` | Alex posts a container with a habit for Finn and one for Wren: one request, both goals read back inside it, `env.Published` shows one `goal.changed`. With one invalid goal the answer is 422 and neither the container nor the other goal exists |
+| `TestAHeadingWithOneGoalForEach` | Alex posts a container with a habit for Fi and one for Wren: one request, both goals read back inside it, `env.Published` shows one `goal.changed`. With one invalid goal the answer is 422 and neither the container nor the other goal exists |
 | `TestMovingAContainer` | A move renumbers every depth beneath; into itself and under its own child are 409; a move that would make a fifth level is 409; a put-away container refuses every change |
 | `TestDeletingAContainerThatWasNeverUsed` | An empty one is deleted and its arranged board with it; one never arranged deletes cleanly; one that holds a goal, held one once (a revision names it), or holds a container is 409 with the sentence |
 | `TestPuttingAwayAnEmptyContainer` | Put away with no open goal inside, read back as put away, restored; with an open goal inside it is 422; twice is 409 |
 | `TestMakingAGoal` | One row per line of the ownership table reads back with the right tracks; each broken rule of `rules.go` is 422 or 409 with a sentence and never a 500; an offered-looking key (`example.waterings`) is 409 |
 | `TestCatchUpIsOffUnlessAskedAndAllowed` | A count made without the field reads `isCatchUp: false`; a weekly count accepts true; a habit, a count by a date, a measure and a checklist refuse true with the sentence |
-| `TestANewThingIsNeverSeenByTheWrongReader` | A goal made with `seenBy: parents` is absent from `list-goals`, `get-goal` (404) and its container's roll-up as a device, in the first read after the 201 with nothing between. The same for a container. With `people: [Finn]`, Finn's face session reads it and Wren's does not. A create that fails validation after the rule would have been written leaves no rule (the next create with the same title, no `seenBy`, is seen by the device) |
+| `TestANewThingIsNeverSeenByTheWrongReader` | A goal made with `seenBy: parents` is absent from `list-goals`, `get-goal` (404) and its container's roll-up as a device, in the first read after the 201 with nothing between. The same for a container. With `people: [Fi]`, Fi's face session reads it and Wren's does not. A create that fails validation after the rule would have been written leaves no rule (the next create with the same title, no `seenBy`, is seen by the device) |
 | `TestWhoSeesItHasNoRuleByType` | The same `seenBy` choices on a count, a habit and a measure whose unit is money give the same readers; a money-unit goal with no `seenBy` in an open container is read by the device |
 | `TestGoalPaceReadsNoDatabase` | The table of [05](../architecture/05-widgets-and-boards.md), section 11.4: "N a week" is not asked; "12 a year" is asked with Month chosen and its sentence; `canCatchUp` is true only for a weekly or monthly summed count |
 
@@ -476,7 +476,7 @@ The end-to-end form of 08's first test (a parents-only thing absent from a devic
    | At once, no history | `title`, `shortTitle`, `why`, supporters, a step's title or order | The row |
    | Dated | A track's target, start value or floor; `startOn`, `dueOn`; `period`, `weekdays`; `frame`; `rhythm`; `isCatchUp`; `containerId` | The row, and one `goal_revisions` row per changed field with the old and new value, `effective_on` and `reason`. Needs `reason` and `effectiveOn`, or 422. `isCatchUp` writes one `is_catch_up` revision with `old_text` and `new_text` of `on` or `off`, and turning it on is still refused (422) where the goal cannot use it |
    | History only | `typeKey` to a type `types.CanBecome` accepts; `tracking` shared to each or back, on a `total` or `steps` goal | The row, and one revision as history. Needs `reason`. A tracking change also moves entries, which is step P5.5b; until P5.5b merges, `update-goal` refuses a changed `tracking` with 409 through one call, `s.changeTracking(ctx, tx, ...)`, that P5.5 leaves as a stub in `tracking.go` |
-   | A replacement | Shape; unit kind; direction; aggregate; counting (tick against amount); tracking on a `level` goal | Nothing. 422 with the sentence that points to "Change what kind of goal this is". The handler compares the goal's own stored unit kind itself: `types.CanBecome` sees only the types, and from `measure` (whose unit kind is editable) it cannot tell that Finn's goal is in pages |
+   | A replacement | Shape; unit kind; direction; aggregate; counting (tick against amount); tracking on a `level` goal | Nothing. 422 with the sentence that points to "Change what kind of goal this is". The handler compares the goal's own stored unit kind itself: `types.CanBecome` sees only the types, and from `measure` (whose unit kind is editable) it cannot tell that Fi's goal is in pages |
 
    - **A day before the change scores as it did.** The handler never rewrites an entry or an earlier revision; the kernel unwinds revisions ([03](../architecture/03-scoring.md), section 11). `effectiveOn` may not be before the goal's `start_on` nor before the latest revision of the same field.
    - **Owners.** Taking a person off sets `goal_people.left_on` and ends their track; putting them back clears both and reopens the same track. Nothing is deleted. Adding an owner to an `each` goal adds a track with its own target.
@@ -511,14 +511,14 @@ The end-to-end form of 08's first test (a parents-only thing absent from a devic
 
 | Test | Proves |
 |---|---|
-| `TestAChangeKeepsEarlierDaysAsTheyWere` | Finn's habit, 3 a week from Monday 4 January 2027, kept every week of January. On 1 February Alex changes it to 4 a week from that day with a reason. `get-goal` with the clock on 31 January and on 14 February: January's four marks are hits in both; the week of 1 February is judged against 4. The revision row has old 3000, new 4000, Alex and the reason |
+| `TestAChangeKeepsEarlierDaysAsTheyWere` | Fi's habit, 3 a week from Monday 4 January 2027, kept every week of January. On 1 February Alex changes it to 4 a week from that day with a reason. `get-goal` with the clock on 31 January and on 14 February: January's four marks are hits in both; the week of 1 February is judged against 4. The revision row has old 3000, new 4000, Alex and the reason |
 | `TestWhatIsAnEditAndWhatIsAReplacement` | One row per line of the table in item 1: the at-once fields write no revision; `isCatchUp` turned on from a day writes one `is_catch_up` revision (`off` to `on`) and a week before that day still reads as missed, not caught up; each dated field without `reason` or `effectiveOn` is 422; a shape, direction, aggregate, counting or unit kind change is 422 with the pointing sentence; count to habit is refused by `types.CanBecome` |
 | `TestChangingWhatKindOfGoalThisIs` | The old goal reads closed as `replaced`, the new one names it in `before`, the thing id and so the visibility rule are the same, no entry moved; a second replacement is 409; deleting the new one reopens the old |
 | `TestDeletingAGoal` | A goal with no entry is deleted; one with a single voided entry is 409; one that another continues is 409 |
 | `TestClosingAndReopeningAGoal` | Close with each outcome; closed twice is 409; a closed goal refuses `update-goal`, an entry and a skip; reopen restores them; reopen out of a put-away container needs `containerId` and writes the move as a revision |
 | `TestArchivingAGoal` | An archived goal is in no list without `state=archived`, keeps its entries, and comes back with `restore-goal` |
 | `TestSkippingAWindow` | A weekly count: hit, missed, hit gives streak 1. Three weeks later Alex skips the missed week by posting any day inside it: the stored row is that Monday to Sunday, the record reads hit, skipped, hit and the streak is 2, with nothing else written. Deleting the skip puts the miss back. The same week again is 409; a kid's session and the bare wall are refused by capability; a skip for one owner of an `each` goal leaves the other's record alone; a week to come can be skipped; a monthly cap skips its calendar month; a date goal is 422; a closed goal is 409 |
-| `TestTimeAway` | Alex sets Finn away Wednesday 14 to Tuesday 20 July 2027. Finn's weekly habit and his track of an `each` goal read `skipped` for both weeks touched and neither streak breaks; Wren's track of the same goal is untouched; a goal Finn and Wren share on one number is untouched until Wren is away for the same days, and then skips; the household's goal is untouched by either and skips when Alex sets the household away (no `personId`). A monthly goal of Finn's has July's target cut down and is not skipped. Undo (`delete-goal-away`) puts every miss back. An overlapping range for Finn is 409; 367 days is 422; an inactive person is 422; Finn's own session is refused; `list-goal-away` answers the wall |
+| `TestTimeAway` | Alex sets Fi away Wednesday 14 to Tuesday 20 July 2027. Fi's weekly habit and his track of an `each` goal read `skipped` for both weeks touched and neither streak breaks; Wren's track of the same goal is untouched; a goal Fi and Wren share on one number is untouched until Wren is away for the same days, and then skips; the household's goal is untouched by either and skips when Alex sets the household away (no `personId`). A monthly goal of Fi's has July's target cut down and is not skipped. Undo (`delete-goal-away`) puts every miss back. An overlapping range for Fi is 409; 367 days is 422; an inactive person is 422; Fi's own session is refused; `list-goal-away` answers the wall |
 | `TestStartingTheStreakAgain` | `isStreakKept: false` on a change sets the streak to count from the effective day while the record still reads back; `true` clears it |
 | `TestMovingToAWiderPlaceWarns` (named in [06](../architecture/06-people-and-visibility.md), section 9) | A goal with no rule of its own moved out of a parents-only container into an open one is 409 without the flag and succeeds with it; a goal with its own parents rule moves without a question; a move that hides, or changes nothing, asks nothing. The same for a container move |
 
@@ -560,7 +560,7 @@ The count in the 422 is a count of entries, never a value, a title or a name.
 
 | Test | Proves |
 |---|---|
-| `TestSharedToOneEachAndBack` | A shared count owned by Finn and Wren with entries for each: changed to one each, every entry is on its person's track and each track scores its own. An entry with nobody named, and one for a person taken off the goal, make the change 422 with their count and leave every row as it was; with `leave` they stay on the ended shared track and count for nobody; with `give` naming Wren they are on Wren's track with their `person_id` unchanged; `give` naming a person who is not an owner is 422. Changed back to shared: all live entries are on the reopened shared track and the target is the sum. A habit where both ticked the same day: one tick is counted on the shared track and the other is kept on its ended track. One `tracking` revision per change and no `goal_entry_edits` row. A `level` goal is 422 pointing to the replacement; a household goal is 422; `unownedEntries` on a request that changes no tracking is 422 |
+| `TestSharedToOneEachAndBack` | A shared count owned by Fi and Wren with entries for each: changed to one each, every entry is on its person's track and each track scores its own. An entry with nobody named, and one for a person taken off the goal, make the change 422 with their count and leave every row as it was; with `leave` they stay on the ended shared track and count for nobody; with `give` naming Wren they are on Wren's track with their `person_id` unchanged; `give` naming a person who is not an owner is 422. Changed back to shared: all live entries are on the reopened shared track and the target is the sum. A habit where both ticked the same day: one tick is counted on the shared track and the other is kept on its ended track. One `tracking` revision per change and no `goal_entry_edits` row. A `level` goal is 422 pointing to the replacement; a household goal is 422; `unownedEntries` on a request that changes no tracking is 422 |
 
 **Done.**
 
@@ -589,13 +589,13 @@ The count in the 422 is a count of entries, never a value, a title or a name.
    | Who is here | The track | A tap |
    |---|---|---|
    | Nobody | Any | `useAskWho('log this', { personIds: track.can.logPersonIds, isParentNeeded })` asks "Who is it?"; the face tapped is then here, and the log goes through once |
-   | Finn | Finn's own, a shared track he owns, a household track | Logs at once with Finn as `personId` |
-   | Finn | Wren's | Says "This one is Wren's" and offers the same faces. Nothing is sent |
+   | Fi | Fi's own, a shared track he owns, a household track | Logs at once with Fi as `personId` |
+   | Fi | Wren's | Says "This one is Wren's" and offers the same faces. Nothing is sent |
    | Alex, as himself | A kid's own track | Logs for that kid; the control shows the kid's face as who it is for |
    | Alex, as himself | A shared or household track he may hold | Logs as Alex |
    | Alex, as himself | A shared track he does not own | Asks "Who did it?" among the kids who own it |
    | Alex, as himself | Jo's own track | Says "This one is Jo's"; tapping Jo's face asks for Jo's PIN. A tile never records for the other parent |
-   | Alex for Finn | Anything Finn may hold | Logs with Finn as `personId`; the session is still Alex's |
+   | Alex for Fi | Anything Fi may hold | Logs with Fi as `personId`; the session is still Alex's |
    | Anyone but a parent | A gate step | Says "A parent ticks this one" and offers the parents' faces |
 
    - `isParentNeeded` is the step's `isGate`, or a track whose `logPersonIds` is empty.
@@ -617,13 +617,13 @@ The count in the 422 is a count of entries, never a value, a title or a name.
 
 5. **Edit, remove and the record.** `EntryDialog` is a design-system `Dialog` holding a `Form` (value, day, note); it sends `useLogEntry` for "Record for" and `useChangeEntry` for an edit. Remove is a `ConfirmDialog`. An entry with `isEdited` shows "Edited". For a reader whose `goal.can.canManage` is true, "Edited" opens `EntryRecord`: the rows of `list-goal-entry-edits`, each with what it was, what it became, who and when, through `QueryState`. An entry with `enteredById` shows "entered by" and that parent's name; no other entry says who entered it.
 
-**Tests.** `renderModule(module, { at, api })` over `stubApi`, with who is here set the way `docs/testing.md` says after P1.14, in four states: nobody, Finn, Alex, Alex for Finn. Assertions are roles, labels and text, and the body `stubApi` received.
+**Tests.** `renderModule(module, { at, api })` over `stubApi`, with who is here set the way `docs/testing.md` says after P1.14, in four states: nobody, Fi, Alex, Alex for Fi. Assertions are roles, labels and text, and the body `stubApi` received.
 
 | Test file | Proves |
 |---|---|
-| `log/useLogControl.test.tsx` | Each row of the table in item 2: what is asked, what is said, and the `personId` posted. Alex for Finn posts Finn. Alex on Jo's row posts nothing |
-| `GoalTile.test.tsx`, `DueTile.test.tsx`, `StepsTile.test.tsx`, `PeopleTile.test.tsx` | Each control logs for whoever is here; with nobody here "Who is it?" lists `logPersonIds` then the parents, and one tap on Finn logs once; Undo removes; the control is absent when `canLogByHand` is false; the hidden-numbers form draws no digit |
-| `ActivityTile.test.tsx` | Edit and Remove appear only where `canChange`; an edit sends the changed fields; a parent opens the record and reads both values and both names; Finn sees "Edited" and no record; "Record for" naming Jo posts Jo and the row then reads "entered by Alex" |
+| `log/useLogControl.test.tsx` | Each row of the table in item 2: what is asked, what is said, and the `personId` posted. Alex for Fi posts Fi. Alex on Jo's row posts nothing |
+| `GoalTile.test.tsx`, `DueTile.test.tsx`, `StepsTile.test.tsx`, `PeopleTile.test.tsx` | Each control logs for whoever is here; with nobody here "Who is it?" lists `logPersonIds` then the parents, and one tap on Fi logs once; Undo removes; the control is absent when `canLogByHand` is false; the hidden-numbers form draws no digit |
+| `ActivityTile.test.tsx` | Edit and Remove appear only where `canChange`; an edit sends the changed fields; a parent opens the record and reads both values and both names; Fi sees "Edited" and no record; "Record for" naming Jo posts Jo and the row then reads "entered by Alex" |
 | `log/kidLock.test.tsx` | A 423 from the stub is answered by the platform's parent PIN prompt and the same body is sent again; no Goals file handles the status |
 | A refusal | `refuse(409, 'Tap your face first.')` from the stub is shown as the server's sentence |
 
@@ -676,8 +676,8 @@ The count in the 422 is a count of entries, never a value, a title or a name.
 |---|---|
 | `GoalsPage.test.tsx` | An empty tree shows "Add your first container" and no preset name; as the bare wall the control asks for a parent; after a create the board draws |
 | `form/ContainerForm.test.tsx` | A create posts name, note, dates, place and `seenBy`; "The same as" sends no `seenBy`; an edit sends the whole input |
-| `form/GoalForm.test.tsx` | The kinds listed are exactly what `GET /goal-types` answered (a sixth type in the stub appears with no code change); "3 a week" asks no pace; "12 a year" shows the server's options with its `chosen` picked and its sentence; the catch-up switch is absent when `canCatchUp` is false and off when true; "Parents only" posts `seenBy: { audience: 'parents' }`; picking Finn posts `people` with his id; the tick adds one tile to the board `goals` and without it no board is written; a 422 sentence is shown |
-| `form/HeadingForm.test.tsx` | One request with a container and a goal for Finn and for Wren |
+| `form/GoalForm.test.tsx` | The kinds listed are exactly what `GET /goal-types` answered (a sixth type in the stub appears with no code change); "3 a week" asks no pace; "12 a year" shows the server's options with its `chosen` picked and its sentence; the catch-up switch is absent when `canCatchUp` is false and off when true; "Parents only" posts `seenBy: { audience: 'parents' }`; picking Fi posts `people` with his id; the tick adds one tile to the board `goals` and without it no board is written; a 422 sentence is shown |
+| `form/HeadingForm.test.tsx` | One request with a container and a goal for Fi and for Wren |
 
 **Done.**
 
@@ -717,9 +717,9 @@ The count in the 422 is a count of entries, never a value, a title or a name.
 
 | Test file | Proves |
 |---|---|
-| `form/GoalSettings.test.tsx` | As Alex every action is offered; as Finn and as the bare wall none is; a target change posts `reason` and `effectiveOn`; a rename posts neither; a shape change is not offered as an edit; close posts the outcome and the sheet reads as put away; "Bring back" out of a put-away container sends `containerId` |
-| `form/SkipWindow.test.tsx` | "Skip this week" posts today (`useNow()`) as `on` and no range; "last week" posts a day of last week; a monthly goal's control reads "Skip this month"; the skip is listed with its window and "Undo" deletes it; a 409 is shown as its sentence; a goal with no window has no control; as Finn there is none |
-| `form/TimeAway.test.tsx` | As Alex on Finn's Goals page: the form posts Finn's id and the two days; "Everyone" posts no `personId`; the stretch is listed as "Away 12 to 19 July" and "Undo" deletes it; a 409 for an overlap is shown; as Finn, and on the wall with nobody signed in, the action is not there |
+| `form/GoalSettings.test.tsx` | As Alex every action is offered; as Fi and as the bare wall none is; a target change posts `reason` and `effectiveOn`; a rename posts neither; a shape change is not offered as an edit; close posts the outcome and the sheet reads as put away; "Bring back" out of a put-away container sends `containerId` |
+| `form/SkipWindow.test.tsx` | "Skip this week" posts today (`useNow()`) as `on` and no range; "last week" posts a day of last week; a monthly goal's control reads "Skip this month"; the skip is listed with its window and "Undo" deletes it; a 409 is shown as its sentence; a goal with no window has no control; as Fi there is none |
+| `form/TimeAway.test.tsx` | As Alex on Fi's Goals page: the form posts Fi's id and the two days; "Everyone" posts no `personId`; the stretch is listed as "Away 12 to 19 July" and "Undo" deletes it; a 409 for an overlap is shown; as Fi, and on the wall with nobody signed in, the action is not there |
 | `form/ChangeGoal.test.tsx` | A move answered 409 shows the server's question; confirming resends with the flag; canceling sends nothing |
 
 **Done.**
@@ -777,23 +777,23 @@ The whole Admin page is inside `ParentOnly`; a section adds no gate.
 
    | # | Who | Does | Asserted |
    |---|---|---|---|
-   | 1 | Alex (`env.AsParent`) | `create-goal-container` "Reading" with a habit for Finn and one for Wren, 3 a week, in one request | 201; both goals inside; one `goal.changed` on `goals`, `todos`, `calendar` in `env.Published` |
-   | 2 | Finn, by `start-face-session` on the wall device | Ticks his habit | `person_id` Finn, `recorded_by_id` Finn; `goal.logged` on `goals`, `todos`; the event's data has no value |
+   | 1 | Alex (`env.AsParent`) | `create-goal-container` "Reading" with a habit for Fi and one for Wren, 3 a week, in one request | 201; both goals inside; one `goal.changed` on `goals`, `todos`, `calendar` in `env.Published` |
+   | 2 | Fi, by `start-face-session` on the wall device | Ticks his habit | `person_id` Fi, `recorded_by_id` Fi; `goal.logged` on `goals`, `todos`; the event's data has no value |
    | 3 | The bare device | Posts a tick on Wren's track naming Wren | 409 "Tap your face first." |
-   | 4 | Finn | Posts on Wren's track | 403 |
-   | 5 | Alex | Changes Finn's entry (moves it to the day before, adds a note) | The entry reads edited; `list-goal-entry-edits` has one row of kind `changed` with both days, both notes, Alex and the time |
+   | 4 | Fi | Posts on Wren's track | 403 |
+   | 5 | Alex | Changes Fi's entry (moves it to the day before, adds a note) | The entry reads edited; `list-goal-entry-edits` has one row of kind `changed` with both days, both notes, Alex and the time |
    | 6 | Alex | Makes a weekly count for himself, 10 a week, logs 10, then 10.5 | The second is 422: a count shows no decimal places |
-   | 7 | The clock | Advances through January with Finn ticking 3 a week | Four hits |
-   | 8 | Alex, on 1 February | Changes Finn's habit to 4 a week from that day, with a reason | January's marks are still four hits; the revision is listed |
+   | 7 | The clock | Advances through January with Fi ticking 3 a week | Four hits |
+   | 8 | Alex, on 1 February | Changes Fi's habit to 4 a week from that day, with a reason | January's marks are still four hits; the revision is listed |
    | 9 | The clock | A week passes with 0 ticks, then two more with 4; Alex then skips the missed week | The record reads skipped for it and the streak runs through it; undoing the skip brings the miss back, and skipping again restores it |
-| 9a | Alex | Sets Wren away for the following week, then undoes it | While it stands, that week reads skipped on every goal of Wren's and on none of Finn's |
+| 9a | Alex | Sets Wren away for the following week, then undoes it | While it stands, that week reads skipped on every goal of Wren's and on none of Fi's |
    | 10 | Alex | Makes a goal with `seenBy: parents`; in the very next request the device lists goals and reads the container | The goal is in neither answer, the roll-up does not count it, `isMoreForParents` is true, `get-goal` is 404 for the device |
-   | 11 | Alex | Logs on the household goal he then makes; Finn logs on it too | Both entries have no person |
+   | 11 | Alex | Logs on the household goal he then makes; Fi logs on it too | Both entries have no person |
    | 12 | A parent | `GET /logs` | One entry for each write above, each with its operation, who and status, and none with a body |
 
 2. **`TestNoAmountInALogOrAnEvent`**: goals with the sentinel values 7777.77 and 3141.59 in targets, entries and notes; every write of this phase is made; a 409 and a 422 are provoked on each; the test fails if a sentinel appears in the captured server log (`apitest.WithLog`), in `GET /logs`, in `env.Published` or in a notice.
 
-3. **`journey.test.tsx`** (`renderModule` at the main Goals page): an empty wall offers the first container; as Alex the heading form makes it with a goal for each kid; with nobody here a tap on Finn's tile asks "Who is it?", Finn is tapped and the tick is posted with his id; Wren's row with Finn here says whose it is; Alex acting for Finn posts Finn; Alex edits the entry and the record shows both values and both names; the goal's settings change the target with a reason; "Skip this week" posts a skip and the record draws the skipped mark; "Time away" for Finn posts a stretch; with numbers hidden the page draws no digit.
+3. **`journey.test.tsx`** (`renderModule` at the main Goals page): an empty wall offers the first container; as Alex the heading form makes it with a goal for each kid; with nobody here a tap on Fi's tile asks "Who is it?", Fi is tapped and the tick is posted with his id; Wren's row with Fi here says whose it is; Alex acting for Fi posts Fi; Alex edits the entry and the record shows both values and both names; the goal's settings change the target with a reason; "Skip this week" posts a skip and the record draws the skipped mark; "Time away" for Fi posts a stretch; with numbers hidden the page draws no digit.
 
 4. **The list for the wall.** The agent appends phase 5's section to [wall-checks.md](wall-checks.md): what the owner should try on the wall device with a freshly seeded database of the phase branch (never the main checkout's), and what to look for: make a container and a goal, tap a face and log, log as nobody, edit and undo, skip a week, set time away. **The step does not wait for the owner and nobody stands in for them** (round 12): the phase closes on its tests, and phase 6 starts. What the owner later asks to change becomes a follow-up step on the phase that is open then, or a line in [phase-09-later.md](phase-09-later.md).
 
@@ -863,7 +863,7 @@ The phase is merged whole or not at all ([README.md](README.md), section 8), by 
 |---|---|
 | [02-model.md](../architecture/02-model.md), section 13.4 | All three rows in P5.1 follow 02, section 13.4. |
 | Phase 4's file names | `log/` controls, the tile files and `api/` hooks are named as 05, section 12 names them. Whether phase 4 creates the log controls (drawn but inert) or leaves them to P5.6 is not known; P5.6 owns them either way |
-| How a test says who is here | `renderModule`'s `who` on main is `parent`, `wall` or `nobody`. P1.14 extends it; this document says "Finn", "Alex", "Alex for Finn" and defers the syntax to `docs/testing.md` after P1.14 |
+| How a test says who is here | `renderModule`'s `who` on main is `parent`, `wall` or `nobody`. P1.14 extends it; this document says "Fi", "Alex", "Alex for Fi" and defers the syntax to `docs/testing.md` after P1.14 |
 | How a Go test locks a device or starts a face session | `moduletest` on main has `AsDevice`, `AsPerson`, `AsParent`, `AsService`, `Anonymous`. P1.12 is assumed to leave a way to call `start-face-session` as a device and to switch kid lock on |
 | How `store.Tx` gets the clock's time | Not read. P5.2 settles it |
 | Whether a refusal can carry a machine-readable reason | `kit.Refuse` on main carries one sentence. The move warning is therefore recognized by the screen as "a 409 on a request that moved something without the flag" (P5.8). If the platform gains a reason code, use it |

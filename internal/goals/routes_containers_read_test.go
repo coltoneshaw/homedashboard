@@ -142,9 +142,9 @@ func TestARollupCountsEveryDepth(t *testing.T) {
 	top := goals.AContainer(t, w.db, goals.Named("Outdoors"))
 	mid := goals.AContainer(t, w.db, goals.Named("Trails"), goals.Inside(top))
 	deep := goals.AContainer(t, w.db, goals.Named("Long ones"), goals.Inside(mid))
-	goals.AHabit(t, w.db, goals.PlacedIn(deep), goals.ForEach(w.finn, w.wren)) // two tracks
-	goals.ACount(t, w.db, goals.PlacedIn(mid))                                 // one track
-	goals.ACountdown(t, w.db, goals.PlacedIn(top))                             // none
+	goals.AHabit(t, w.db, goals.PlacedIn(deep), goals.ForEach(w.fi, w.wren)) // two tracks
+	goals.ACount(t, w.db, goals.PlacedIn(mid))                               // one track
+	goals.ACountdown(t, w.db, goals.PlacedIn(top))                           // none
 	goals.AHabit(t, w.db, goals.PlacedIn(mid), goals.ClosedOn(dates.New(2027, 3, 1), "reached"))
 
 	byName, _, _ := containers(t, w.parent(t), "")

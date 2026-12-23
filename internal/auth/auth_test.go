@@ -1042,7 +1042,7 @@ func TestStartPINForNamesWhoMustHaveThePIN(t *testing.T) {
 func (f *fixture) kidWithNoPIN(t *testing.T) store.Person {
 	t.Helper()
 	kid, err := f.db.PersonCreate(t.Context(), store.PersonParams{
-		Name: "Finn", Initial: "F", Color: "#ffd59e", Role: auth.RoleKid, SortOrder: 3, Active: true,
+		Name: "Wren", Initial: "W", Color: "#ffd59e", Role: auth.RoleKid, SortOrder: 3, Active: true,
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -1100,7 +1100,7 @@ func TestAFaceIsRefused(t *testing.T) {
 		t.Fatal(err)
 	}
 	gone, err := f.db.PersonCreate(ctx, store.PersonParams{
-		Name: "Wren", Initial: "W", Color: "#c5b3ff", Role: auth.RoleKid, SortOrder: 4, Active: false,
+		Name: "Pat", Initial: "P", Color: "#c5b3ff", Role: auth.RoleKid, SortOrder: 4, Active: false,
 	})
 	if err != nil {
 		t.Fatal(err)

@@ -14,13 +14,13 @@ import (
 	"github.com/coltoneshaw/homedashboard/internal/wire"
 )
 
-// aNewHabit is a body that makes a habit for Finn and Wren, a number each.
+// aNewHabit is a body that makes a habit for Fi and Wren, a number each.
 func aNewHabit(w *world, containerID int64) wire.GoalNew {
 	target := int64(3000)
 	return wire.GoalNew{
 		ContainerID: containerID, Title: "Get outside", TypeKey: "habit", Frame: "repeating", Period: "week",
 		Rhythm: "week", TargetMilli: &target, StartOn: "2027-03-08", Audience: "people", Tracking: "each",
-		OwnerIDs: []int64{w.finn.ID, w.wren.ID},
+		OwnerIDs: []int64{w.fi.ID, w.wren.ID},
 	}
 }
 
@@ -45,7 +45,7 @@ func TestMakeGoalRefusals(t *testing.T) {
 		{"a parent", func() *apitest.Client { return w.parent(t) }, func(*wire.GoalNew) {}, http.StatusOK},
 		{"a parent with no person, an admin token", func() *apitest.Client { return w.env.AsService(t, "admin") }, func(*wire.GoalNew) {}, http.StatusOK},
 		{"a write token", func() *apitest.Client { return w.env.AsService(t, "write") }, func(*wire.GoalNew) {}, http.StatusForbidden},
-		{"a kid", func() *apitest.Client { return w.env.AsPerson(t, w.finn.ID) }, func(*wire.GoalNew) {}, http.StatusForbidden},
+		{"a kid", func() *apitest.Client { return w.env.AsPerson(t, w.fi.ID) }, func(*wire.GoalNew) {}, http.StatusForbidden},
 		{"the wall with nobody signed in", func() *apitest.Client { return w.wall(t) }, func(*wire.GoalNew) {}, http.StatusForbidden},
 		{"a type that is not there", func() *apitest.Client { return w.parent(t) }, func(b *wire.GoalNew) { b.TypeKey = "nope" }, http.StatusUnprocessableEntity},
 		{"a container that is not there", func() *apitest.Client { return w.parent(t) }, func(b *wire.GoalNew) { b.ContainerID = 9999 }, http.StatusUnprocessableEntity},
@@ -57,7 +57,7 @@ func TestMakeGoalRefusals(t *testing.T) {
 		{"no target", func() *apitest.Client { return w.parent(t) }, func(b *wire.GoalNew) { b.TargetMilli = nil }, http.StatusUnprocessableEntity},
 		{"weekdays off a weekly goal", func() *apitest.Client { return w.parent(t) }, func(b *wire.GoalNew) { b.Period, b.Rhythm, b.Weekdays = "month", "month", 5 }, http.StatusUnprocessableEntity},
 		{"an owner who is not there", func() *apitest.Client { return w.parent(t) }, func(b *wire.GoalNew) { b.OwnerIDs = []int64{9999} }, http.StatusUnprocessableEntity},
-		{"an owner who is also a supporter", func() *apitest.Client { return w.parent(t) }, func(b *wire.GoalNew) { b.SupportIDs = []int64{w.finn.ID} }, http.StatusUnprocessableEntity},
+		{"an owner who is also a supporter", func() *apitest.Client { return w.parent(t) }, func(b *wire.GoalNew) { b.SupportIDs = []int64{w.fi.ID} }, http.StatusUnprocessableEntity},
 		{"people with no owner", func() *apitest.Client { return w.parent(t) }, func(b *wire.GoalNew) { b.OwnerIDs = []int64{} }, http.StatusUnprocessableEntity},
 		{"a household goal with an owner", func() *apitest.Client { return w.parent(t) }, func(b *wire.GoalNew) { b.Audience, b.Tracking = "household", "shared" }, http.StatusUnprocessableEntity},
 		{"steps on a habit", func() *apitest.Client { return w.parent(t) }, func(b *wire.GoalNew) { b.Steps = steps }, http.StatusUnprocessableEntity},
@@ -129,11 +129,11 @@ func TestMakeGoalOfEachType(t *testing.T) {
 			wire.GoalNew{
 				ContainerID: box.ID, Title: "Ride faster", TypeKey: "measure", Frame: "by_date", Rhythm: "month",
 				StartMilli: &start, TargetMilli: &target, UnitKind: "duration", UnitLabel: "min", StartOn: "2027-01-04",
-				DueOn: "2027-06-30", Audience: "people", Tracking: "shared", OwnerIDs: []int64{w.finn.ID},
+				DueOn: "2027-06-30", Audience: "people", Tracking: "shared", OwnerIDs: []int64{w.fi.ID},
 				SupportIDs: []int64{w.jo.ID},
 			},
 			func(t *testing.T, g wire.GoalDetail) {
-				if g.Unit.Kind != "duration" || g.Shape != "level" || !slices.Equal(g.OwnerIDs, []int64{w.finn.ID}) ||
+				if g.Unit.Kind != "duration" || g.Shape != "level" || !slices.Equal(g.OwnerIDs, []int64{w.fi.ID}) ||
 					!slices.Equal(g.SupportIDs, []int64{w.jo.ID}) {
 					t.Errorf("made %+v", g)
 				}
@@ -215,7 +215,7 @@ func TestChangeGoal(t *testing.T) {
 				}
 			},
 		},
-		{"a kid", func() *apitest.Client { return w.env.AsPerson(t, w.finn.ID) }, wire.GoalChange{Title: s("Mine")}, http.StatusForbidden, nil},
+		{"a kid", func() *apitest.Client { return w.env.AsPerson(t, w.fi.ID) }, wire.GoalChange{Title: s("Mine")}, http.StatusForbidden, nil},
 		{"the wall", func() *apitest.Client { return w.wall(t) }, wire.GoalChange{Title: s("Mine")}, http.StatusForbidden, nil},
 		{"a container that is not there", func() *apitest.Client { return w.parent(t) }, wire.GoalChange{ContainerID: n(9999)}, http.StatusUnprocessableEntity, nil},
 		{"a pace longer than the period", func() *apitest.Client { return w.parent(t) }, wire.GoalChange{Rhythm: s("year")}, http.StatusUnprocessableEntity, nil},
@@ -237,7 +237,7 @@ func TestChangeGoal(t *testing.T) {
 		},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			habit := goals.AHabit(t, w.db, goals.ForEach(w.finn, w.wren))
+			habit := goals.AHabit(t, w.db, goals.ForEach(w.fi, w.wren))
 			resp := send(t, tc.client(), http.MethodPatch, fmt.Sprintf("/api/v1/goals/%d", habit.Goal.ID), tc.change)
 			apitest.WantStatus(t, resp, tc.status)
 			if tc.check != nil {
@@ -247,7 +247,7 @@ func TestChangeGoal(t *testing.T) {
 	}
 
 	t.Run("a closed goal is held, and opens again", func(t *testing.T) {
-		habit := goals.AHabit(t, w.db, goals.ForEach(w.finn), goals.ClosedOn(march10, "missed"))
+		habit := goals.AHabit(t, w.db, goals.ForEach(w.fi), goals.ClosedOn(march10, "missed"))
 		path := fmt.Sprintf("/api/v1/goals/%d", habit.Goal.ID)
 		apitest.WantStatus(t, send(t, w.parent(t), http.MethodPatch, path, wire.GoalChange{Title: s("Again")}), http.StatusConflict)
 		resp := send(t, w.parent(t), http.MethodPatch, path, wire.GoalChange{State: s("active")})
@@ -266,7 +266,7 @@ func TestChangeGoal(t *testing.T) {
 			{"opened with an outcome", wire.GoalChange{State: s("active"), Outcome: s("reached")}, http.StatusUnprocessableEntity},
 		} {
 			t.Run(tc.name, func(t *testing.T) {
-				habit := goals.AHabit(t, w.db, goals.ForEach(w.finn), goals.ClosedOn(march10, "missed"))
+				habit := goals.AHabit(t, w.db, goals.ForEach(w.fi), goals.ClosedOn(march10, "missed"))
 				path := fmt.Sprintf("/api/v1/goals/%d", habit.Goal.ID)
 				apitest.WantStatus(t, send(t, w.parent(t), http.MethodPatch, path, tc.change), tc.status)
 				if got := read[wire.GoalDetail](t, w.parent(t), path); got.State != "closed" || got.Outcome != "missed" {
@@ -299,8 +299,8 @@ func TestTickAStep(t *testing.T) {
 		{"ticking again changes nothing", func() *apitest.Client { return w.parent(t) }, step(0), true, http.StatusOK, true},
 		{"a parent puts it back", func() *apitest.Client { return w.parent(t) }, step(0), false, http.StatusOK, false},
 		{"putting back one not ticked", func() *apitest.Client { return w.parent(t) }, step(0), false, http.StatusOK, false},
-		{"a kid ticks", func() *apitest.Client { return w.env.AsPerson(t, w.finn.ID) }, step(0), true, http.StatusOK, true},
-		{"a kid ticks a gate", func() *apitest.Client { return w.env.AsPerson(t, w.finn.ID) }, step(1), true, http.StatusForbidden, false},
+		{"a kid ticks", func() *apitest.Client { return w.env.AsPerson(t, w.fi.ID) }, step(0), true, http.StatusOK, true},
+		{"a kid ticks a gate", func() *apitest.Client { return w.env.AsPerson(t, w.fi.ID) }, step(1), true, http.StatusForbidden, false},
 		{"a parent ticks a gate", func() *apitest.Client { return w.parent(t) }, step(1), true, http.StatusOK, true},
 		{"the wall ticks nothing", func() *apitest.Client { return w.wall(t) }, step(0), true, http.StatusForbidden, false},
 		{"a step that is not there", func() *apitest.Client { return w.parent(t) }, fmt.Sprintf("/api/v1/goals/%d/steps/99999", list.Goal.ID), true, http.StatusNotFound, false},
@@ -328,8 +328,8 @@ func TestTickAStep(t *testing.T) {
 func TestEntriesOnAGoalThatTakesNone(t *testing.T) {
 	t.Parallel()
 	w := newWorld(t, march10)
-	closed := goals.AHabit(t, w.db, goals.ForEach(w.finn), goals.ClosedOn(march10, "missed"))
-	finn := func() *apitest.Client { return w.env.AsPerson(t, w.finn.ID) }
+	closed := goals.AHabit(t, w.db, goals.ForEach(w.fi), goals.ClosedOn(march10, "missed"))
+	fi := func() *apitest.Client { return w.env.AsPerson(t, w.fi.ID) }
 
 	// Logging is refused on a closed goal, for a parent too.
 	for _, tc := range []struct {
@@ -350,7 +350,7 @@ func TestEntriesOnAGoalThatTakesNone(t *testing.T) {
 	// Voiding on a closed goal: the kid whose entry it is is refused, a parent may.
 	t.Run("a kid voids on a closed goal", func(t *testing.T) {
 		e := goals.Logged(t, w.db, closed.Tracks[0], march10, *goals.Whole(1))
-		apitest.WantStatus(t, send(t, finn(), http.MethodDelete, fmt.Sprintf("/api/v1/goal-entries/%d", e.ID), nil), http.StatusConflict)
+		apitest.WantStatus(t, send(t, fi(), http.MethodDelete, fmt.Sprintf("/api/v1/goal-entries/%d", e.ID), nil), http.StatusConflict)
 	})
 	t.Run("a parent voids on a closed goal", func(t *testing.T) {
 		e := goals.Logged(t, w.db, closed.Tracks[0], march10, *goals.Whole(1))
@@ -462,13 +462,13 @@ func TestAStoppedGoalShowsItsOwnTarget(t *testing.T) {
 			return g
 		}, "dropped", []string{"1 of 10 miles"}, "", "none", 0.1},
 		{"a habit, reached", func(t *testing.T, w *world, box goals.ContainerRow) goals.MadeGoal {
-			g := goals.AHabit(t, w.db, goals.PlacedIn(box), thisWeek, goals.SharedBy(w.finn))
+			g := goals.AHabit(t, w.db, goals.PlacedIn(box), thisWeek, goals.SharedBy(w.fi))
 			goals.Logged(t, w.db, g.Tracks[0], mon, 1000)
 			goals.Logged(t, w.db, g.Tracks[0], tue, 1000)
 			return g
 		}, "reached", []string{"2 of 3 times"}, "Reached", "on_track", 0.667},
 		{"a count for each of two, each keeping its own number", func(t *testing.T, w *world, box goals.ContainerRow) goals.MadeGoal {
-			g := goals.ACount(t, w.db, goals.PlacedIn(box), weekly("week"), goals.Target(*goals.Whole(10)), goals.ForEach(w.finn, w.wren))
+			g := goals.ACount(t, w.db, goals.PlacedIn(box), weekly("week"), goals.Target(*goals.Whole(10)), goals.ForEach(w.fi, w.wren))
 			goals.Logged(t, w.db, g.Tracks[0], mon, 3000)
 			goals.Logged(t, w.db, g.Tracks[1], tue, 1000)
 			return g
@@ -648,7 +648,7 @@ func TestDeleteGoal(t *testing.T) {
 		}, func(t *testing.T) *apitest.Client { return w.parent(t) }, http.StatusConflict, "This goal has entries. Close it instead.", true},
 		{
 			"a kid is refused", func(t *testing.T) goals.MadeGoal { return goals.AHabit(t, w.db, goals.PlacedIn(box)) },
-			func(t *testing.T) *apitest.Client { return w.env.AsPerson(t, w.finn.ID) }, http.StatusForbidden, "", true,
+			func(t *testing.T) *apitest.Client { return w.env.AsPerson(t, w.fi.ID) }, http.StatusForbidden, "", true,
 		},
 		{
 			"the bare wall is refused", func(t *testing.T) goals.MadeGoal { return goals.AHabit(t, w.db, goals.PlacedIn(box)) },
@@ -662,18 +662,18 @@ func TestDeleteGoal(t *testing.T) {
 			g := goals.AHabit(t, w.db, goals.PlacedIn(box))
 			w.forParents(t, goals.GoalThing(g.Goal.ID))
 			return g
-		}, func(t *testing.T) *apitest.Client { return w.env.AsPerson(t, w.finn.ID) }, http.StatusNotFound, "", true},
+		}, func(t *testing.T) *apitest.Client { return w.env.AsPerson(t, w.fi.ID) }, http.StatusNotFound, "", true},
 		{
 			"a kid who owns the goal is refused", func(t *testing.T) goals.MadeGoal {
-				return goals.AHabit(t, w.db, goals.PlacedIn(box), goals.ForEach(w.finn))
+				return goals.AHabit(t, w.db, goals.PlacedIn(box), goals.ForEach(w.fi))
 			},
-			func(t *testing.T) *apitest.Client { return w.env.AsPerson(t, w.finn.ID) }, http.StatusForbidden, "", true,
+			func(t *testing.T) *apitest.Client { return w.env.AsPerson(t, w.fi.ID) }, http.StatusForbidden, "", true,
 		},
 		{
 			"a supporter is refused", func(t *testing.T) goals.MadeGoal {
-				return goals.AHabit(t, w.db, goals.PlacedIn(box), goals.ForEach(w.wren), goals.SupportedBy(w.finn))
+				return goals.AHabit(t, w.db, goals.PlacedIn(box), goals.ForEach(w.wren), goals.SupportedBy(w.fi))
 			},
-			func(t *testing.T) *apitest.Client { return w.env.AsPerson(t, w.finn.ID) }, http.StatusForbidden, "", true,
+			func(t *testing.T) *apitest.Client { return w.env.AsPerson(t, w.fi.ID) }, http.StatusForbidden, "", true,
 		},
 		{
 			"a write token is refused", func(t *testing.T) goals.MadeGoal { return goals.AHabit(t, w.db, goals.PlacedIn(box)) },
@@ -688,7 +688,7 @@ func TestDeleteGoal(t *testing.T) {
 			entryOn(t, g)
 			w.forParents(t, goals.GoalThing(g.Goal.ID))
 			return g
-		}, func(t *testing.T) *apitest.Client { return w.env.AsPerson(t, w.finn.ID) }, http.StatusNotFound, "", true},
+		}, func(t *testing.T) *apitest.Client { return w.env.AsPerson(t, w.fi.ID) }, http.StatusNotFound, "", true},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			g := tc.make(t)
@@ -719,7 +719,7 @@ func TestDeleteGoal(t *testing.T) {
 	t.Run("an unknown goal and a hidden one answer the same", func(t *testing.T) {
 		hidden := goals.AHabit(t, w.db, goals.PlacedIn(box))
 		w.forParents(t, goals.GoalThing(hidden.Goal.ID))
-		kid := w.env.AsPerson(t, w.finn.ID)
+		kid := w.env.AsPerson(t, w.fi.ID)
 		unknown := apitest.Decode[apitest.Problem](t, send(t, kid, http.MethodDelete, path(999999), nil))
 		seen := apitest.Decode[apitest.Problem](t, send(t, kid, http.MethodDelete, path(hidden.Goal.ID), nil))
 		if unknown.Status != http.StatusNotFound || !reflect.DeepEqual(unknown, seen) {

@@ -433,7 +433,7 @@ A week with Friday to Sunday not time (a run of days that covers part of a week:
 
 ## 8. A habit on fixed days
 
-A habit may name fixed weekdays (Finn's class is Monday and Wednesday). Its period is the week, its rhythm is `each`, and its target is the number of weekdays in force, whatever the track holds; it is not stored twice.
+A habit may name fixed weekdays (Fi's class is Monday and Wednesday). Its period is the week, its rhythm is `each`, and its target is the number of weekdays in force, whatever the track holds; it is not stored twice.
 
 - **The items** are the scheduled days of the whole week that are not skipped, in a week clipped by the start or stop too. Only the days of the clipped week come due, each at the end of its own day.
 - **Done** is the number of scheduled days that have a tick dated on that day. **There is no make-up day:** a tick on a day that is not scheduled counts for nothing in scoring, and a scheduled day that ended without its tick is missed for good. (A tick entered later and dated on the scheduled day is that day's tick.)

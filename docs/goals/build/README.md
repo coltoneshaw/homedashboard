@@ -191,7 +191,7 @@ Every other file has one owning step per phase. The files below are the ones mos
 - Build beyond its step. An idea that is not in the step is written under "Parked" in the pull request and left unbuilt.
 - Put a platform part in Goals, or a goal word in a platform part. The only goal words outside Goals are the seam's own names in `internal/home` and `web/src/shared/board` ([04](../architecture/04-plugin-seam.md)).
 - Import one module from another, on the server or the web. Goals names no other module's id, table, offer key or outside system; a plug-in names no `goal_*` table and never imports `internal/goals`.
-- Use a real name or a real amount. Seeds, fixtures, tests, specimens and examples use the made-up family: Alex and Jo (parents, with PINs), Finn and Wren (kids). Targets and amounts are made up.
+- Use a real name or a real amount. Seeds, fixtures, tests, specimens and examples use the made-up family: Alex and Jo (parents, with PINs), Fi and Wren (kids). Targets and amounts are made up.
 - Keep an old shape working beside a new one. Replace it and delete it.
 - Build a click-through harness to verify a screen. A manual check is one read-only pass; browser tests (`make ui-e2e`) are not in the gate and none is added for what a `renderModule` test can show.
 - Wait for the wall, or stand in for it. What a test cannot judge (how something reads from across the room, how it feels under a finger) is written as a row in [wall-checks.md](wall-checks.md), with what to do and what to look for, and the step goes on.

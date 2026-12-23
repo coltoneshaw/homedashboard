@@ -10,7 +10,7 @@ The design of every part is in [../architecture/08-shared-platform.md](../archit
 
 Build every platform-agnostic part that later phases need on the web and in the session layer, before any of that later work starts, so it can rely on them.
 
-**The rule of the phase: no step adds a goal word to any file.** No identifier, prop, route, test name or specimen says goal, container, track or entry. Specimens and tests use a made-up thing, `design.thing`, and the made-up family: Alex and Jo (parents, with PINs), Finn and Wren (kids, no PINs). The one place this phase edits a file of the draft Goals module is a deletion (P1.6).
+**The rule of the phase: no step adds a goal word to any file.** No identifier, prop, route, test name or specimen says goal, container, track or entry. Specimens and tests use a made-up thing, `design.thing`, and the made-up family: Alex and Jo (parents, with PINs), Fi and Wren (kids, no PINs). The one place this phase edits a file of the draft Goals module is a deletion (P1.6).
 
 When the phase ends, main has:
 
@@ -505,7 +505,7 @@ interface ScrollListProperties {
 - While the tile is being arranged (`TileFrameContext`'s `arranging` is set) the contents are `inert`, so a finger on the list moves nothing and the tile is dragged only by its grip.
 - The scrolling region is focusable and has `role="region"` with the label, so a keyboard can scroll it; every row's control is reachable by Tab.
 - It takes tones and people, never a color. A group with no rows is not drawn.
-- Specimen on `/design`: forty rows under five headings in a box the size of a `2x3` tile, with Alex, Jo, Finn and Wren as the faces.
+- Specimen on `/design`: forty rows under five headings in a box the size of a `2x3` tile, with Alex, Jo, Fi and Wren as the faces.
 
 **Tests** (`ScrollList.test.tsx`, `renderUi`)
 
@@ -869,7 +869,7 @@ Add a paragraph to the comment block at the top of `who.go`: when a write is som
    `ask` runs at once with `forId` when someone is here, and that id is in `personIds` (or no list was given), and a parent is here if one is needed. Otherwise it opens `WhoDialog` titled "Who is it?" with the listed people, once; a face tapped there is `say(id)`, and `run` is called once that person is here. Dismissing the dialog or the PIN pad runs nothing. A tile that uses it draws `dialog` in `OffBoard`.
 7. The dock (`Dock.tsx`, presentational; `WallScreen` passes the new props through; `Screen` fills them from `useHere`):
    - Faces are buttons, not links. Each is named by the person's name; the one who is here is `aria-pressed` and ringed.
-   - The words beside the faces: "Tap your face" with nobody here, the person's name with one, "Alex for Finn" while a parent acts for a kid.
+   - The words beside the faces: "Tap your face" with nobody here, the person's name with one, "Alex for Fi" while a parent acts for a kid.
    - **Pages**: always shown. It opens a list with one link per person, which changes nobody. The links come from `DockFaces.href` and `label` (main's default: `/me/{id}`, "`{name}`'s day").
    - **My page**: shown only while someone is here; a link to `href(forId)`.
    - **Done**: shown only while someone is here; calls `done()`.
@@ -884,19 +884,19 @@ Add a paragraph to the comment block at the top of `who.go`: when a write is som
 | `makes no face a link` (replaces `links each face to that person`) | `Dock.test.tsx` | Faces are buttons; tapping one calls the handler with the id |
 | `lists everyone's page under Pages and signs nobody in` | `Dock.test.tsx` | Four links; no handler called |
 | `shows My page and Done only while someone is here` | `Dock.test.tsx` | |
-| `reads both names while a parent acts for a kid` | `Dock.test.tsx` | "Alex for Finn" |
-| `signs a kid in by their face on the wall` | `here.test.tsx` | Tapping Finn posts `POST /session/face` with his id; his face is pressed; Done and My page appear; the address has not changed |
+| `reads both names while a parent acts for a kid` | `Dock.test.tsx` | "Alex for Fi" |
+| `signs a kid in by their face on the wall` | `here.test.tsx` | Tapping Fi posts `POST /session/face` with his id; his face is pressed; Done and My page appear; the address has not changed |
 | `a pad opened from one face opens only for that person` | `here.test.tsx` | Tapping Alex opens a pad titled "Alex's PIN" and the request is `{ pin, personId }`; the pad signs that person in with their own PIN, and Jo's PIN typed on Alex's pad is a wrong guess |
-| `lets a parent act for a kid without posting anything` | `here.test.tsx` | Alex is here, Finn is tapped: no request; the dock reads "Alex for Finn"; `useHere().forId` is Finn's; the session is still Alex's |
+| `lets a parent act for a kid without posting anything` | `here.test.tsx` | Alex is here, Fi is tapped: no request; the dock reads "Alex for Fi"; `useHere().forId` is Fi's; the session is still Alex's |
 | `ends acting when the parent taps their own face` | `here.test.tsx` | |
 | `asks the other parent for their PIN` | `here.test.tsx` | Alex is here, Jo is tapped: a pad titled "Jo's PIN" |
-| `asks for a PIN for every face off the wall` | `here.test.tsx` | `deviceKind: 'browser'`: tapping Finn posts nothing and explains |
+| `asks for a PIN for every face off the wall` | `here.test.tsx` | `deviceKind: 'browser'`: tapping Fi posts nothing and explains |
 | `signs out on Done` | `here.test.tsx` | `DELETE /session/pin` is sent and nobody is here |
-| `puts the kid back after kid lock borrowed the screen` | `here.test.tsx` | Finn by face, a locked screen, a change, a parent's PIN: after the parent is signed out, `POST /session/face` for Finn is sent again |
-| `does not put the kid back after a parent took the screen with the key` | `here.test.tsx` | Finn by face on a screen that is not locked; the key at the top and Alex's PIN; the key again: nobody is here and no `POST /session/face` is sent |
-| `treats a parent who came in by the key as here` | `here.test.tsx` | After the key and Alex's PIN: Alex's face is pressed, Done is shown, and tapping Finn's face reads "Alex for Finn" |
-| `shows a kid Arrange on their own page at the wall` | `here.test.tsx` | Finn by face; `GET /boards/{key}` for his page then answers `canArrange: true` and the Arrange button is there. The shell decides nothing: the board is read again because signing in refetches everything |
-| `runs at once for whoever is here` | `here.test.tsx` | `useAskWho` with Finn here and Finn in the list |
+| `puts the kid back after kid lock borrowed the screen` | `here.test.tsx` | Fi by face, a locked screen, a change, a parent's PIN: after the parent is signed out, `POST /session/face` for Fi is sent again |
+| `does not put the kid back after a parent took the screen with the key` | `here.test.tsx` | Fi by face on a screen that is not locked; the key at the top and Alex's PIN; the key again: nobody is here and no `POST /session/face` is sent |
+| `treats a parent who came in by the key as here` | `here.test.tsx` | After the key and Alex's PIN: Alex's face is pressed, Done is shown, and tapping Fi's face reads "Alex for Fi" |
+| `shows a kid Arrange on their own page at the wall` | `here.test.tsx` | Fi by face; `GET /boards/{key}` for his page then answers `canArrange: true` and the Arrange button is there. The shell decides nothing: the board is read again because signing in refetches everything |
+| `runs at once for whoever is here` | `here.test.tsx` | `useAskWho` with Fi here and Fi in the list |
 | `asks once when nobody is here, and runs for the face tapped` | `here.test.tsx` | |
 | `runs nothing when the question is dismissed` | `here.test.tsx` | |
 | Existing | `Screen.test.tsx`, `kidLock.test.tsx`, `ParentButton.test.tsx`, `AdminPage.test.tsx`, `Board.test.tsx` | Pass; `kidLock.test.tsx` and `ParentButton.test.tsx` with no edit |
@@ -962,7 +962,7 @@ Add a paragraph to the comment block at the top of `who.go`: when a write is som
 
 **Builds**
 
-1. On `/design/widgets`, with made-up data only (Alex, Jo, Finn, Wren; a thing called "The camping trip"):
+1. On `/design/widgets`, with made-up data only (Alex, Jo, Fi, Wren; a thing called "The camping trip"):
    - the playground board gets a subject, `{ kind: 'design.thing', id: '1' }`, under the key `design.thing.1`;
    - a made-up widget `design.about` with `subject: 'design.thing'`, kept on the board with `keeps`;
    - a `suggests` list of three tiles, one of them already on the board;
@@ -975,7 +975,7 @@ Add a paragraph to the comment block at the top of `who.go`: when a write is som
 
    These are specimens in the design module. None is a draft of a later widget, and none says goal.
 2. `PlaygroundPage.test.tsx` gains one walk that touches every part in one render (the table below).
-3. The list for the wall. The agent completes phase 1's section of [wall-checks.md](wall-checks.md): for each thing a test cannot judge, what to do at the wall and what to look for, on a six by three grid and on an eight by four grid, as four readers (nobody, Finn by face, Alex by PIN, Alex for Finn); plus anything a step's pull request marked "for the wall" (P1.5's check, the eye's long press). It also says how to bring the playground up for the wall from a checkout of the phase branch with its own seeded `DEV_DB`, never the main checkout's database. Then the step goes on: **nothing in this phase, and no later phase, waits for the owner to make the pass.**
+3. The list for the wall. The agent completes phase 1's section of [wall-checks.md](wall-checks.md): for each thing a test cannot judge, what to do at the wall and what to look for, on a six by three grid and on an eight by four grid, as four readers (nobody, Fi by face, Alex by PIN, Alex for Fi); plus anything a step's pull request marked "for the wall" (P1.5's check, the eye's long press). It also says how to bring the playground up for the wall from a checkout of the phase branch with its own seeded `DEV_DB`, never the main checkout's database. Then the step goes on: **nothing in this phase, and no later phase, waits for the owner to make the pass.**
 4. When the owner has tried the list, what they saw goes in the right-hand column of [README.md](README.md) section 9 and of [wall-checks.md](wall-checks.md), in the owner's words. If it changes an assumption (the starting grid, whether `1x1` is readable, whether the list scrolls well under a finger), the fix is a follow-up step on whichever phase is open then: it corrects [05](../architecture/05-widgets-and-boards.md) and adds a "Build corrections" line. It is not part of P1.16.
 5. `make catalogue`.
 
@@ -1078,7 +1078,7 @@ The phase is done when P1.16 has merged and a reviewer who built none of it has 
 | 7 | Every part marked "first" in 08, except S1 and S2, exists with its tests | The table of section 1 against the code |
 | 8 | Repo docs say what was built | 08 section 7's table, row by row, for the parts of this phase |
 | 9 | The list for the wall is written | [wall-checks.md](wall-checks.md) has phase 1's section, every row with what to do and what to look for; section 7 below has the four answers of P1.5's check, each marked tested, read or for the wall |
-| 10 | The written walk | The P1.16 pull request says what its tests showed, as which reader (nobody, Finn by face, Alex by PIN, Alex for Finn), and lists what was not verified |
+| 10 | The written walk | The P1.16 pull request says what its tests showed, as which reader (nobody, Fi by face, Alex by PIN, Alex for Fi), and lists what was not verified |
 
 All ten are the reviewer's. The look at `/design/widgets` on the real wall is the owner's, whenever they choose, from [wall-checks.md](wall-checks.md); it does not hold this phase or any later one (round 12). What the owner then asks to change becomes a follow-up step on the phase that is open, or a line in phase 9. The phase's pull request into `main` is opened when the exit check passes; the owner merges it, and nobody else ever does.
 

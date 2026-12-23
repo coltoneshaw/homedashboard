@@ -289,7 +289,7 @@ Each part ends with **When**: `first` (before any Goals work that uses it), `alo
 - **What.** The web side of who is here.
   - A face says who you are and nothing else. The dock's faces stop being links.
   - Beside the faces: **Pages** (always; one link per person, changes nobody), **My page** (only while someone is here), **Done** (ends being here).
-  - A parent who is here taps a kid's face and **acts for** that kid with no further PIN until Done, the idle time, or a tap on their own face. The session stays the parent's; acting is the screen's state, sent as the person with each write. The dock reads "Alex for Finn".
+  - A parent who is here taps a kid's face and **acts for** that kid with no further PIN until Done, the idle time, or a tap on their own face. The session stays the parent's; acting is the screen's state, sent as the person with each write. The dock reads "Alex for Fi".
   - A parent is never another parent without that parent's PIN.
   - A kid with no PIN who taps another such kid's face becomes that kid; no PIN exists to stop it. Kid lock or giving kids PINs is what stops it.
   - With nobody here, a control that needs a person asks "Who is it?" with `WhoDialog`; tapping a face there is the same act as in the dock.
@@ -492,7 +492,7 @@ A shared part is not done until the scheme it changes says so, in the same chang
 
 - A shared part is its own change. It never rides inside a Goals change.
 - It names no goal: no goal word in an identifier, a comment example may use one. The one exception is the seam's own names (S2: `home.GoalOffer...` in `internal/home`, `goalOffers` and `goalTemplates` in `web/src/shared/board`), which exist to say what a module offers to Goals.
-- It is tried on `/design` or `/design/widgets` with made-up data (Alex, Jo, Finn, Wren) before a Goals widget uses it.
+- It is tried on `/design` or `/design/widgets` with made-up data (Alex, Jo, Fi, Wren) before a Goals widget uses it.
 - It keeps the layering: `shared/ds` imports nothing from `shared/board`; `shared/board` imports no module; nothing in `internal/kit` or `internal/home` imports a module.
 - No part here adds a migration. If one turns out to need one, it takes the next free number in the one sequence, and the Goals migrations, which start at `00029` (main ends at `00028`), move up; say so in the change.
 - No part here decides who may arrange a board or who may open a page. Both are the server's answers on main (`canArrange` on `GET /boards/{key}`; `pages` on `GET /modules`), and a part draws them.

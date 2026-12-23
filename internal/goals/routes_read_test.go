@@ -20,11 +20,11 @@ import (
 )
 
 // world is one test's server with the made-up family on it: Alex and Jo,
-// the parents, Finn and Wren, the kids.
+// the parents, Fi and Wren, the kids.
 type world struct {
-	env                  *apitest.Env
-	db                   *store.DB
-	alex, jo, finn, wren store.Person
+	env                *apitest.Env
+	db                 *store.DB
+	alex, jo, fi, wren store.Person
 }
 
 // newWorld starts a server whose household day is today.
@@ -32,7 +32,7 @@ func newWorld(t *testing.T, today dates.Date, opts ...apitest.Option) *world {
 	t.Helper()
 	env := moduletest.New(t, opts...)
 	w := &world{env: env, db: env.DB}
-	w.alex, w.jo, w.finn, w.wren = goals.TheFamily(t, env.DB)
+	w.alex, w.jo, w.fi, w.wren = goals.TheFamily(t, env.DB)
 	w.setToday(today)
 	return w
 }
@@ -187,7 +187,7 @@ func TestListGoalsNarrows(t *testing.T) {
 	deep := goals.AContainer(t, w.db, goals.Named("Long ones"), goals.Inside(mid))
 	other := goals.AContainer(t, w.db, goals.Named("Indoors"))
 
-	goals.AHabit(t, w.db, goals.PlacedIn(deep), titled("Deep down"), goals.ForEach(w.finn), goals.SupportedBy(w.wren))
+	goals.AHabit(t, w.db, goals.PlacedIn(deep), titled("Deep down"), goals.ForEach(w.fi), goals.SupportedBy(w.wren))
 	goals.AHabit(t, w.db, goals.PlacedIn(other), titled("Elsewhere"), goals.ForEach(w.wren))
 	done := goals.ACount(t, w.db, goals.PlacedIn(other), titled("Done already"), goals.Target(quantity.Whole(1)))
 	goals.Logged(t, w.db, done.Tracks[0], dates.New(2027, 2, 1), quantity.Whole(1))
@@ -200,7 +200,7 @@ func TestListGoalsNarrows(t *testing.T) {
 		want []string
 	}{
 		{fmt.Sprintf("/api/v1/goals?containerId=%d", top.ID), []string{"Deep down"}},
-		{fmt.Sprintf("/api/v1/goals?personId=%d", w.finn.ID), []string{"Deep down"}},
+		{fmt.Sprintf("/api/v1/goals?personId=%d", w.fi.ID), []string{"Deep down"}},
 		// Wren supports "Deep down" and owns "Elsewhere": only what she owns.
 		{fmt.Sprintf("/api/v1/goals?personId=%d", w.wren.ID), []string{"Elsewhere"}},
 		{"/api/v1/goals?state=active", []string{"Deep down", "Elsewhere"}},
@@ -321,13 +321,13 @@ func TestAGoalInAHiddenContainerHasNoPath(t *testing.T) {
 func TestEntriesInARange(t *testing.T) {
 	t.Parallel()
 	w := newWorld(t, march10)
-	each := goals.AHabit(t, w.db, goals.ForEach(w.alex, w.finn))
-	alexs, finns := each.Tracks[0], each.Tracks[1]
+	each := goals.AHabit(t, w.db, goals.ForEach(w.alex, w.fi))
+	alexs, fis := each.Tracks[0], each.Tracks[1]
 	byJo := goals.Logged(t, w.db, alexs, dates.New(2027, 3, 1), quantity.Whole(1), goals.EnteredBy(w.jo))
 	own := goals.Logged(t, w.db, alexs, dates.New(2027, 3, 2), quantity.Whole(1))
-	forFinn := goals.Logged(t, w.db, finns, dates.New(2027, 3, 3), quantity.Whole(1), goals.EnteredBy(w.alex))
-	voided := goals.Logged(t, w.db, finns, dates.New(2027, 3, 4), quantity.Whole(1), goals.VoidedAt)
-	goals.Logged(t, w.db, finns, dates.New(2027, 2, 1), quantity.Whole(1)) // before the range
+	forFi := goals.Logged(t, w.db, fis, dates.New(2027, 3, 3), quantity.Whole(1), goals.EnteredBy(w.alex))
+	voided := goals.Logged(t, w.db, fis, dates.New(2027, 3, 4), quantity.Whole(1), goals.VoidedAt)
+	goals.Logged(t, w.db, fis, dates.New(2027, 2, 1), quantity.Whole(1)) // before the range
 	household := goals.AHabit(t, w.db)
 	shared := goals.Logged(t, w.db, household.Tracks[0], dates.New(2027, 3, 5), quantity.Whole(1), goals.EnteredBy(w.jo))
 	parent := w.parent(t)
@@ -338,7 +338,7 @@ func TestEntriesInARange(t *testing.T) {
 	for _, e := range got.Entries {
 		ids = append(ids, e.ID)
 	}
-	if want := []int64{voided.ID, forFinn.ID, own.ID, byJo.ID}; !slices.Equal(ids, want) {
+	if want := []int64{voided.ID, forFi.ID, own.ID, byJo.ID}; !slices.Equal(ids, want) {
 		t.Fatalf("entries %v, want %v, newest first", ids, want)
 	}
 	if !got.Entries[0].IsVoided || got.Entries[1].IsVoided {
@@ -351,7 +351,7 @@ func TestEntriesInARange(t *testing.T) {
 	if e := enteredBy[byJo.ID]; e == nil || *e != w.jo.ID {
 		t.Errorf("Alex's entry typed by Jo says it was entered by %v, want Jo", e)
 	}
-	if enteredBy[own.ID] != nil || enteredBy[forFinn.ID] != nil {
+	if enteredBy[own.ID] != nil || enteredBy[forFi.ID] != nil {
 		t.Error("who entered it is sent for an entry that is not one parent's entered by the other")
 	}
 	if got.IsMoreForParents {
@@ -378,7 +378,7 @@ func TestEntriesAcrossEveryGoal(t *testing.T) {
 	w := newWorld(t, march10)
 	outdoors := goals.AContainer(t, w.db, goals.Named("Outdoors"))
 	indoors := goals.AContainer(t, w.db, goals.Named("Indoors"))
-	walk := goals.AHabit(t, w.db, goals.PlacedIn(outdoors), titled("Walk"), goals.ForEach(w.finn))
+	walk := goals.AHabit(t, w.db, goals.PlacedIn(outdoors), titled("Walk"), goals.ForEach(w.fi))
 	read5 := goals.ACount(t, w.db, goals.PlacedIn(indoors), titled("Read"), goals.ForEach(w.wren))
 	secret := goals.AHabit(t, w.db, goals.PlacedIn(indoors), titled("A surprise"), goals.ForEach(w.wren))
 	w.forParents(t, goals.GoalThing(secret.Goal.ID))
@@ -402,9 +402,9 @@ func TestEntriesAcrossEveryGoal(t *testing.T) {
 	if len(all.Entries) != 3 || all.IsMoreForParents {
 		t.Errorf("a parent reads %d entries and the hint %v, want 3 and false", len(all.Entries), all.IsMoreForParents)
 	}
-	finns := read[wire.GoalEntryList](t, w.parent(t), fmt.Sprintf("%s&personId=%d", path, w.finn.ID))
-	if len(finns.Entries) != 1 || finns.Entries[0].ID != first.ID {
-		t.Errorf("personId gave %+v, want Finn's one entry", finns.Entries)
+	fis := read[wire.GoalEntryList](t, w.parent(t), fmt.Sprintf("%s&personId=%d", path, w.fi.ID))
+	if len(fis.Entries) != 1 || fis.Entries[0].ID != first.ID {
+		t.Errorf("personId gave %+v, want Fi's one entry", fis.Entries)
 	}
 	refused(t, w.parent(t), "/api/v1/goal-entries?from=2026-01-01&to=2027-03-10", http.StatusUnprocessableEntity)
 }
@@ -735,14 +735,14 @@ func TestMoreForParentsDoesNotFollowTheReadersFilters(t *testing.T) {
 	t.Parallel()
 	w := newWorld(t, march10)
 	open, hidden := goals.AContainer(t, w.db), goals.AContainer(t, w.db)
-	goals.AHabit(t, w.db, goals.PlacedIn(open), titled("Out loud"), goals.ForEach(w.finn))
+	goals.AHabit(t, w.db, goals.PlacedIn(open), titled("Out loud"), goals.ForEach(w.fi))
 	goals.AHabit(t, w.db, goals.PlacedIn(hidden), titled("In private"), goals.ForEach(w.alex))
 	w.forParents(t, goals.ContainerThing(hidden.ID))
 	wall, parent := w.wall(t), w.parent(t)
 
 	for _, q := range []string{
 		"",
-		fmt.Sprintf("?personId=%d", w.finn.ID),
+		fmt.Sprintf("?personId=%d", w.fi.ID),
 		fmt.Sprintf("?personId=%d", w.wren.ID),
 		"?state=closed",
 		"?state=done",
@@ -763,7 +763,7 @@ func TestEntryListsMoreForParentsDoesNotFollowTheReadersFilters(t *testing.T) {
 	w := newWorld(t, march10)
 	open := goals.AContainer(t, w.db)
 	hidden := goals.AContainer(t, w.db, goals.Inside(open)) // a hidden container inside the one the container route reads
-	outLoud := goals.AHabit(t, w.db, goals.PlacedIn(open), titled("Out loud"), goals.ForEach(w.finn), goals.Target(quantity.Whole(1)))
+	outLoud := goals.AHabit(t, w.db, goals.PlacedIn(open), titled("Out loud"), goals.ForEach(w.fi), goals.Target(quantity.Whole(1)))
 	private := goals.AHabit(t, w.db, goals.PlacedIn(hidden), titled("In private"), goals.ForEach(w.alex), goals.Target(quantity.Whole(1)))
 	goals.Logged(t, w.db, outLoud.Tracks[0], march10, quantity.Whole(1))
 	goals.Logged(t, w.db, private.Tracks[0], march10.AddDays(-30), quantity.Whole(1))
@@ -773,7 +773,7 @@ func TestEntryListsMoreForParentsDoesNotFollowTheReadersFilters(t *testing.T) {
 	routes := []string{"/api/v1/goal-entries", fmt.Sprintf("/api/v1/goal-containers/%d/entries", open.ID)}
 	for _, route := range routes {
 		for _, r := range []string{"", "from=2026-03-01&to=2026-03-10", "from=2026-02-01&to=2026-02-20", "from=2025-01-01&to=2025-02-01"} {
-			for _, who := range []int64{0, w.finn.ID, w.wren.ID, w.alex.ID} {
+			for _, who := range []int64{0, w.fi.ID, w.wren.ID, w.alex.ID} {
 				if who != 0 && route != routes[0] {
 					continue // the container route takes no personId
 				}
@@ -804,7 +804,7 @@ func TestAHiddenArchivedGoalAloneDoesNotSetMoreForParentsOnTheEntryRoutes(t *tes
 	w := newWorld(t, march10)
 	open := goals.AContainer(t, w.db)
 	hidden := goals.AContainer(t, w.db, goals.Inside(open)) // inside the one the container route reads
-	goals.AHabit(t, w.db, goals.PlacedIn(open), titled("Out loud"), goals.ForEach(w.finn), goals.Target(quantity.Whole(1)))
+	goals.AHabit(t, w.db, goals.PlacedIn(open), titled("Out loud"), goals.ForEach(w.fi), goals.Target(quantity.Whole(1)))
 	goals.AHabit(t, w.db, goals.PlacedIn(hidden), titled("Gone"), goals.ForEach(w.alex), goals.Target(quantity.Whole(1)), goals.With(archived))
 	w.forParents(t, goals.ContainerThing(hidden.ID))
 	wall := w.wall(t)

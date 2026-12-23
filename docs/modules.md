@@ -197,7 +197,7 @@ The dock's faces belong to the shell. A face is a button that says "this is me" 
 | A parent | Their own face | Acting ends | The same |
 | A parent | The other parent | That parent's pad, always | The same |
 
-- **Beside the faces.** The words say who is here: "Tap your face", a name, or "Alex for Finn" while a parent acts for a kid. **Pages** is always there and lists one link per person (`faces.href`, `faces.label`; each person's day unless the page says otherwise); it changes nobody. **My page** (the page of whoever a write would name) and **Done** are there only while someone is here.
+- **Beside the faces.** The words say who is here: "Tap your face", a name, or "Alex for Fi" while a parent acts for a kid. **Pages** is always there and lists one link per person (`faces.href`, `faces.label`; each person's day unless the page says otherwise); it changes nobody. **My page** (the page of whoever a write would name) and **Done** are there only while someone is here.
 - **Acting for a kid** is the screen's own state. The session stays the parent's; the kid is sent as the person on each write (the `personId` a module puts in its body, which `kit.DoneBy` reads).
 - **The key at the top** (`ParentButton`) is a second way for a parent to be here, unchanged. A parent who came in by it is here exactly as one who tapped their face; the key again and Done both sign them out.
 - **Done** ends acting and signs out a PIN session (`useLeave`). When the session's person becomes nobody for any reason, acting ends too.

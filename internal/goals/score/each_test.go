@@ -5,7 +5,7 @@ import (
 	"testing"
 )
 
-// mondayAndWednesday is Finn's class: a habit on Monday and Wednesday from
+// mondayAndWednesday is Fi's class: a habit on Monday and Wednesday from
 // Monday 4 January 2027. Its target is its two days, whatever the track holds.
 func mondayAndWednesday() Definition {
 	return Definition{
@@ -38,7 +38,7 @@ func TestThreeTimesAWeekAndFixedDays(t *testing.T) {
 	runCases(t, fixedDayEdges())
 }
 
-// groupC is group C's cases: the first table, then Finn's class.
+// groupC is group C's cases: the first table, then Fi's class.
 func groupC() []scoreCase {
 	weekOneThree := ticksOn("2027-01-05", "2027-01-06", "2027-01-08")
 	weekTwoTwo := append(slices.Clone(weekOneThree), ticksOn("2027-01-12", "2027-01-14")...)

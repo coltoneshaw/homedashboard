@@ -31,7 +31,7 @@ func TestAShortFirstWeekReadsItsOwnTarget(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
 			w := newWorld(t, tc.today)
-			g := goals.AHabit(t, w.db, goals.PlacedIn(goals.AContainer(t, w.db)), goals.ForEach(w.finn),
+			g := goals.AHabit(t, w.db, goals.PlacedIn(goals.AContainer(t, w.db)), goals.ForEach(w.fi),
 				goals.With(func(g *goals.GoalRow) { g.StartOn = tue }))
 			for _, d := range tc.ticks {
 				goals.Logged(t, w.db, g.Tracks[0], d, 1000)

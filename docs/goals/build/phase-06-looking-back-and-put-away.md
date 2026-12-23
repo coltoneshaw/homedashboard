@@ -2,7 +2,7 @@
 
 Status: a plan. Nothing here is built. The rules every step follows are in [README.md](README.md); the design is in [../architecture/](../architecture/). Where this document and an architecture doc disagree, section 7.2 says which one a step follows and which doc it corrects.
 
-Examples use the made-up family: Alex and Jo (parents, with PINs), Finn and Wren (kids, no PINs).
+Examples use the made-up family: Alex and Jo (parents, with PINs), Fi and Wren (kids, no PINs).
 
 This plan was corrected for main at `2a4d11b` and for round 12 ([../architecture/10-decisions.md](../architecture/10-decisions.md)). What that changed here: a new Goals route has a `Page` in `internal/modules/modules.go` (P6.6, P6.7); no Goals screen draws a gate for seeing, and who may arrange is the server's `canArrange`; a skipped window is in neither count of a look-back (P6.1); and the exit step waits for nobody at the wall (P6.9).
 
@@ -151,7 +151,7 @@ web      P6.6 LookBackPage        (after P6.1) -------+
 | `TestLookBackListsAPutAwayContainerAsItStood` | A put-away container comes after the live ones with `putAwayOn`, its old name and note, its goals scored as of that day; the goal kept going has two lines, the old one with `keptIn`. |
 | `TestLookBackIsTheSameReadLater` | For a range wholly in the past, `containers` and `lines` are byte-equal before and after `env.Clock.Advance` of 31 days with nothing written. |
 | `TestLookBackHasNoDayLimit` | A range of three years answers 200. |
-| `TestLookBackShowsOnlyWhatTheReaderMaySee` | As the wall, Finn, Wren, a parent and a read-scope token: a goal given to Finn alone has a line only for Finn and a parent; a parents-only container is in nobody else's tree; a visible goal inside it has no `containerId`; `keptIn` is empty when its container is hidden; `isMoreForParents` is true exactly when something was left out; no count of what was left out appears. |
+| `TestLookBackShowsOnlyWhatTheReaderMaySee` | As the wall, Fi, Wren, a parent and a read-scope token: a goal given to Fi alone has a line only for Fi and a parent; a parents-only container is in nobody else's tree; a visible goal inside it has no `containerId`; `keptIn` is empty when its container is hidden; `isMoreForParents` is true exactly when something was left out; no count of what was left out appears. |
 | `TestLookBackRanges` | The default range with and without a dated top container; `containerId` alone on a live and on a put-away container; `from` after `to` and a lone `from` are 422 with a sentence; an unknown `containerId` is 404. |
 | `TestAGoalIsSeenByWhoItIsFor` (extended) | The existing test reads `get-goal-lookback` as every reader. |
 
@@ -234,7 +234,7 @@ web      P6.6 LookBackPage        (after P6.1) -------+
 | `TestDoAgainStartsAtZeroAndKeepsTheSeries` | A year-long count repeated: the new goal has the same `seriesId`, zero done, `start_on` the day after the old end, an end one year on; "last time" is the old goal's last entry; a second repeat is 409; a goal with no end date is 409. |
 | `TestDoAgainHandsTheStreakOn` | A year-long weekly habit with a streak of 5 repeated unchanged shows 5 plus the new goal's first full week; with `isStreakKept: false` it shows 1; with a changed target and the field left out it shows 1; the per-person tracks of an `each` goal carry their own streaks. |
 | `TestDoAgainFromAPutAwayContainer` | Without `containerId` it is 422; with a live one the repeat is made there. |
-| `TestADoneAgainGoalIsSeenByWhoSawItBefore` | A goal given to Finn alone, repeated: Finn and the parents see the repeat, Wren and the wall do not, and no visibility rule was written. |
+| `TestADoneAgainGoalIsSeenByWhoSawItBefore` | A goal given to Fi alone, repeated: Fi and the parents see the repeat, Wren and the wall do not, and no visibility rule was written. |
 | `TestAGoalIsSeenByWhoItIsFor`, `TestNoAmountInALogOrAnEvent` (extended) | Both cover `list-goal-put-away` and the three writes, 409 and 422 answers included. |
 
 **Done.**
@@ -293,7 +293,7 @@ This step changes platform files and names no goal. It is reviewed by itself.
 | Test | Where | Proves |
 |---|---|---|
 | `TestATodoThatNeedsAPersonIsRefusedFromABareScreen` | `internal/httpapi/todos_test.go` | A fake to-do with `NeedsPerson`, whose `SetDone` calls `kit.DoneBy`, ticked as `env.AsDevice` with and without `personId`: refused with "Tap your face first." |
-| `TestAParentTicksForANamedKid` | same | As a parent with `personId` Finn's: the source receives Finn's id; the answer's to-do is done. |
+| `TestAParentTicksForANamedKid` | same | As a parent with `personId` Fi's: the source receives Fi's id; the answer's to-do is done. |
 | `TestATodoWithoutTheFlagTicksAsBefore` | same | A fake chore ticks from a bare screen with nobody named. |
 | `TestATodoOfEqualOwners` | `internal/home/home_test.go` | A to-do with `OwnerIDs` Alex and Jo is in the list asked for either; `CountLeft` counts it for both; it appears once in the list asked for everyone. |
 | `TestEveryOperationEnforcesItsCapability`, `TestEveryWriteSaysWhatItTells`, `TestOpenAPIDocumentIsCommitted`, `TestNewConnectsWhatTheServicesOffer` | on main | Unchanged and green. |
@@ -348,15 +348,15 @@ This step changes platform files and names no goal. It is reviewed by itself.
 
 | Test | Proves |
 |---|---|
-| `TestAPersonsAskIsTheirTodo` | Finn's weekly habit is one to-do with `personId` Finn and `isPersonNeeded`; it is gone from the list once the week's ask is met. |
+| `TestAPersonsAskIsTheirTodo` | Fi's weekly habit is one to-do with `personId` Fi and `isPersonNeeded`; it is gone from the list once the week's ask is met. |
 | `TestASharedAskIsOneTodoForEveryOwner` | "Read 12 books", shared by Alex and Jo, is one to-do with `ownerIds` both; either completes it and the entry's `person_id` is whoever did; `GET /todos?personId=` for either lists it. |
 | `TestAHouseholdGoalSendsNoTodo` | The household goal has no to-do on any day. |
 | `TestAMonthlyAskStaysAllMonth` | The to-do's id is the first day of its month; it is listed on the 2nd, the 15th and the last day with `due` `month`; on the 1st of the next month the id has changed. |
-| `TestATodoTickIsTheEntryATileTapWrites` | Ticked through `PUT /todos/goal/{id}/done` by Finn's face session: one entry, `origin` `todo`, `person_id` and `recorded_by_id` Finn; the same tick again adds none; `env.Published` shows `goal.logged: goals,todos`. |
-| `TestAGoalTodoNeedsSomebody` | From a bare screen, with or without `personId`: refused with "Tap your face first."; as Alex with `personId` Finn's: Finn's entry entered by Alex; as Wren on Finn's ask: 403; on a kid-locked device a kid's tick answers 423. |
+| `TestATodoTickIsTheEntryATileTapWrites` | Ticked through `PUT /todos/goal/{id}/done` by Fi's face session: one entry, `origin` `todo`, `person_id` and `recorded_by_id` Fi; the same tick again adds none; `env.Published` shows `goal.logged: goals,todos`. |
+| `TestAGoalTodoNeedsSomebody` | From a bare screen, with or without `personId`: refused with "Tap your face first."; as Alex with `personId` Fi's: Fi's entry entered by Alex; as Wren on Fi's ask: 403; on a kid-locked device a kid's tick answers 423. |
 | `TestUntickingAGoalTodoVoidsItsEntry` | `DELETE` voids that entry under `mayChangeEntry` and writes one edit row. |
 | `TestAGoalDateIsOnTheCalendar` | A goal's due date and a countdown's day are in `GET /calendar/events` with kind `goal`, not editable, not repeating. |
-| `TestAsksAndDatesFollowWhoSeesTheGoal` | An ask and a date of a goal given to Finn alone are in neither list for the wall or for Wren, and are in both for Finn and a parent. |
+| `TestAsksAndDatesFollowWhoSeesTheGoal` | An ask and a date of a goal given to Fi alone are in neither list for the wall or for Wren, and are in both for Fi and a parent. |
 | `TestWithGoalsOffTheAsksAreGone` | With the module switched off, `GET /todos?source=goal` is empty and a tick is 404. |
 | `TestWhoMayLogAGoal`, `TestAGoalIsSeenByWhoItIsFor`, `TestNoAmountInALogOrAnEvent` (extended) | Each covers the to-do tick, both seams and the event `SetDone` publishes. |
 
@@ -443,7 +443,7 @@ This step changes platform files and names no goal. It is reviewed by itself.
 | `TestResetNotesSurviveAReload` | A parent saves a note on two goals; `get-goal-reset` answers them; a second save of one changes only that one; `goal_checkin_tracks` holds what each track showed at the first save and is unchanged by the second. |
 | `TestResetIsAPlainRead` | `get-goal-reset` for a week with nothing saved answers rows and writes no `goal_resets` row. |
 | `TestABareScreenCannotSaveAReset` | `put-goal-reset` as `env.AsDevice` and as a token is refused with the sentence; a path that is not a Monday is 422. |
-| `TestResetShowsWhatItsReaderMaySee` | Read by a parent it has every open goal; read by Finn's face session it has no parents-only goal; a note Finn sends for a goal he may not see changes nothing and answers 200. |
+| `TestResetShowsWhatItsReaderMaySee` | Read by a parent it has every open goal; read by Fi's face session it has no parents-only goal; a note Fi sends for a goal he may not see changes nothing and answers 200. |
 | `TestATickAtTheResetIsEnteredByTheParent` | `create-goal-entry` with `via: reset` as Alex naming Wren: `person_id` Wren, `recorded_by_id` Alex, `origin` `reset`. |
 | `TestTheResetJobRaisesAndClearsItsNotice` | With `env.Clock` moved to the reset weekday the job raises `goals.reset` once however often it runs; `GET /logs` shows one entry of kind `reset` with no goal's title in it; finishing the reset clears the notice; left unfinished, the first run after local midnight clears it and records once; on another weekday a run is silent. |
 | `TestWithGoalsOffTheResetRests` | With the module off the job raises nothing and both routes answer 404. |
@@ -639,10 +639,10 @@ Part two: the tools.
 | `list-goal-put-away` | The old container and the closed goal are both in it |
 | `restore-goal-container` | The container and the goals still open in it are in `list-goal-containers` and `list-goals` again, so their tiles draw; the stored board is unchanged throughout |
 | `create-goal-repeat` on a goal that had an end date | The repeat has the same `seriesId` and zero done; the old streak is carried |
-| Finn's face session ticks a goal ask through `PUT /todos/goal/{id}/done` | One entry, Finn's, `origin` `todo` |
-| `GET /calendar/events` as Finn, as Wren, as the wall | A due date is there for who may see the goal and for nobody else |
+| Fi's face session ticks a goal ask through `PUT /todos/goal/{id}/done` | One entry, Fi's, `origin` `todo` |
+| `GET /calendar/events` as Fi, as Wren, as the wall | A due date is there for who may see the goal and for nobody else |
 
-**The walk on screens.** `newyear.test.tsx` shows, as the wall, as Finn and as Alex, at the clocks the server test uses: the main board on 2 January untouched; the "Put away" sheet; the board after put-away (tiles gone, nothing rearranged); the put-away container's page (fixed, no log control); the "Put away" list; `/goals/back` for the old year; "Bring back" restoring the tiles where they sat; "Do this again" showing zero where the old tile sat with the streak carried; the reset page with a note saved. Each is asserted by what a user sees (`docs/testing.md`); no click-through harness and no browser test is added, and no agent stands in for the wall with a browser.
+**The walk on screens.** `newyear.test.tsx` shows, as the wall, as Fi and as Alex, at the clocks the server test uses: the main board on 2 January untouched; the "Put away" sheet; the board after put-away (tiles gone, nothing rearranged); the put-away container's page (fixed, no log control); the "Put away" list; `/goals/back` for the old year; "Bring back" restoring the tiles where they sat; "Do this again" showing zero where the old tile sat with the streak carried; the reset page with a note saved. Each is asserted by what a user sees (`docs/testing.md`); no click-through harness and no browser test is added, and no agent stands in for the wall with a browser.
 
 **The written walk.** In the pull request: for each line above, which test showed it and as which reader. What only eyes or a finger at the wall can judge is not asserted and not waited for; P6.9 appends it to phase 6's section of [wall-checks.md](wall-checks.md), each row with what to do and what to look for: whether a whole year's look-back reads and scrolls well in its `ScrollList`; how long a three-year look-back takes to appear on the wall device; whether the "Put away" sheet's rows and choices can be worked by finger; whether a put-away container's page reads as put away from across the room; whether the reset page can be read by a family around the wall, and stays up while they talk.
 

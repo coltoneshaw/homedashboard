@@ -665,7 +665,7 @@ Likely trips: a widget names an owner and an emphasis, never a color; a list tha
    | 8 | Switch the example off, run the jobs | The catalogue no longer lists the offer; the goal reads paused with its history; a hand entry is refused; a create from the offer is refused |
    | 9 | Advance two days, switch it back on, run the jobs | The gap is read; `paused_on` is cleared; no streak was broken; with the example's `Since` inside the gap, one `paused` skip covers the rest |
    | 10 | Remove the plant, run the jobs | The source reads `missing` with the offer's sentence; its entries are still there |
-   | 11 | Read as Finn, who may not see the goal | The goal is 404; nothing about its source is in any list he is answered |
+   | 11 | Read as Fi, who may not see the goal | The goal is 404; nothing about its source is in any list he is answered |
 
    The test reads entries, the source and the skip through HTTP only. It names no `goal_*` table.
 3. **`TestTheExampleKnowsNoGoals`** in `internal/example/example_test.go`: no Go file of the package, test files included, imports anything under `internal/goals` or `internal/year`; the non-test source holds no string that names a `goal_` table, and publishes nothing on the `goals` topic.

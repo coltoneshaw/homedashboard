@@ -69,11 +69,11 @@ var (
 const EverythingThing = everythingThing
 
 // TheFamily makes the four people the fixtures put on goals: Alex and Jo,
-// the parents, then Finn and Wren, the kids.
-func TheFamily(t *testing.T, db *store.DB) (alex, jo, finn, wren store.Person) {
+// the parents, then Fi and Wren, the kids.
+func TheFamily(t *testing.T, db *store.DB) (alex, jo, fi, wren store.Person) {
 	t.Helper()
 	f := aFamily(t, db)
-	return f.alex, f.jo, f.finn, f.wren
+	return f.alex, f.jo, f.fi, f.wren
 }
 
 // FixtureDay is the Monday the fixtures' goals start from, for the tests.

@@ -23,11 +23,11 @@ func todoPath(id string) string { return "/api/v1/todos/goal/" + id + "/done" }
 func TestGoalTodosListWhatPeopleTick(t *testing.T) {
 	t.Parallel()
 	w := newWorld(t, march10)
-	habit := goals.AHabit(t, w.db, goals.ForEach(w.finn, w.wren))
-	goals.AHabit(t, w.db)                          // a household number: nobody's to tick
-	goals.AMeasure(t, w.db, goals.ForEach(w.finn)) // not a tick
-	steps := goals.AChecklist(t, w.db, goals.ForEach(w.finn))
-	goals.AHabit(t, w.db, goals.ForEach(w.finn), goals.ClosedOn(march10, "reached")) // closed: none
+	habit := goals.AHabit(t, w.db, goals.ForEach(w.fi, w.wren))
+	goals.AHabit(t, w.db)                        // a household number: nobody's to tick
+	goals.AMeasure(t, w.db, goals.ForEach(w.fi)) // not a tick
+	steps := goals.AChecklist(t, w.db, goals.ForEach(w.fi))
+	goals.AHabit(t, w.db, goals.ForEach(w.fi), goals.ClosedOn(march10, "reached")) // closed: none
 	goals.Logged(t, w.db, habit.Tracks[1], march10, *goals.Whole(1))
 
 	got := goalTodos(t, w.parent(t), "2027-03-10")
@@ -41,8 +41,8 @@ func TestGoalTodosListWhatPeopleTick(t *testing.T) {
 		rows = append(rows, row{td.ID, td.PersonID, td.Done})
 	}
 	want := []row{
-		{fmt.Sprint(habit.Tracks[0].ID), w.finn.ID, false},
-		{fmt.Sprintf("%d-%d", steps.Tracks[0].ID, steps.Steps[0].ID), w.finn.ID, false},
+		{fmt.Sprint(habit.Tracks[0].ID), w.fi.ID, false},
+		{fmt.Sprintf("%d-%d", steps.Tracks[0].ID, steps.Steps[0].ID), w.fi.ID, false},
 		{fmt.Sprint(habit.Tracks[1].ID), w.wren.ID, true},
 	}
 	order := func(r row) int { return slices.IndexFunc(want, func(w row) bool { return w.id == r.id }) }
@@ -60,25 +60,25 @@ func TestGoalTodosListWhatPeopleTick(t *testing.T) {
 func TestTickingAGoalTodoLogsAndUnTickingVoids(t *testing.T) {
 	t.Parallel()
 	w := newWorld(t, march10)
-	habit := goals.AHabit(t, w.db, goals.ForEach(w.finn, w.wren))
-	steps := goals.AChecklist(t, w.db, goals.ForEach(w.finn))
+	habit := goals.AHabit(t, w.db, goals.ForEach(w.fi, w.wren))
+	steps := goals.AChecklist(t, w.db, goals.ForEach(w.fi))
 	published := w.env.Published(t)
-	finn := w.env.AsPerson(t, w.finn.ID)
+	fi := w.env.AsPerson(t, w.fi.ID)
 	id := fmt.Sprint(habit.Tracks[0].ID)
 
-	apitest.WantStatus(t, send(t, finn, http.MethodPut, todoPath(id), nil), http.StatusOK)
-	apitest.WantStatus(t, send(t, finn, http.MethodPut, todoPath(id), nil), http.StatusOK) // nothing more
-	entries := read[wire.GoalEntryList](t, finn, fmt.Sprintf("/api/v1/goals/%d/entries", habit.Goal.ID)).Entries
+	apitest.WantStatus(t, send(t, fi, http.MethodPut, todoPath(id), nil), http.StatusOK)
+	apitest.WantStatus(t, send(t, fi, http.MethodPut, todoPath(id), nil), http.StatusOK) // nothing more
+	entries := read[wire.GoalEntryList](t, fi, fmt.Sprintf("/api/v1/goals/%d/entries", habit.Goal.ID)).Entries
 	if len(entries) != 1 || entries[0].Origin != "todo" || entries[0].On != "2027-03-10" || entries[0].IsVoided {
 		t.Fatalf("after ticking twice the goal holds %+v, want one entry from the list", entries)
 	}
-	if got := goalTodos(t, finn, "2027-03-10"); !slices.ContainsFunc(got, func(td wire.Todo) bool { return td.ID == id && td.Done }) {
+	if got := goalTodos(t, fi, "2027-03-10"); !slices.ContainsFunc(got, func(td wire.Todo) bool { return td.ID == id && td.Done }) {
 		t.Errorf("after ticking, the list holds %+v", got)
 	}
 
-	apitest.WantStatus(t, send(t, finn, http.MethodDelete, todoPath(id), nil), http.StatusOK)
-	apitest.WantStatus(t, send(t, finn, http.MethodDelete, todoPath(id), nil), http.StatusOK) // nothing more
-	entries = read[wire.GoalEntryList](t, finn, fmt.Sprintf("/api/v1/goals/%d/entries", habit.Goal.ID)).Entries
+	apitest.WantStatus(t, send(t, fi, http.MethodDelete, todoPath(id), nil), http.StatusOK)
+	apitest.WantStatus(t, send(t, fi, http.MethodDelete, todoPath(id), nil), http.StatusOK) // nothing more
+	entries = read[wire.GoalEntryList](t, fi, fmt.Sprintf("/api/v1/goals/%d/entries", habit.Goal.ID)).Entries
 	if len(entries) != 1 || !entries[0].IsVoided {
 		t.Errorf("after un-ticking the goal holds %+v, want the entry voided", entries)
 	}
@@ -98,8 +98,8 @@ func TestTickingAGoalTodoLogsAndUnTickingVoids(t *testing.T) {
 func TestGoalTodoRefusals(t *testing.T) {
 	t.Parallel()
 	w := newWorld(t, march10)
-	habit := goals.AHabit(t, w.db, goals.ForEach(w.finn, w.wren))
-	steps := goals.AChecklist(t, w.db, goals.ForEach(w.finn))
+	habit := goals.AHabit(t, w.db, goals.ForEach(w.fi, w.wren))
+	steps := goals.AChecklist(t, w.db, goals.ForEach(w.fi))
 	gate := fmt.Sprintf("%d-%d", steps.Tracks[0].ID, steps.Steps[1].ID)
 	first := fmt.Sprintf("%d-%d", steps.Tracks[0].ID, steps.Steps[0].ID)
 	for _, tc := range []struct {
@@ -108,10 +108,10 @@ func TestGoalTodoRefusals(t *testing.T) {
 		id     string
 		status int
 	}{
-		{"a kid ticks another's", func() *apitest.Client { return w.env.AsPerson(t, w.finn.ID) }, fmt.Sprint(habit.Tracks[1].ID), http.StatusForbidden},
+		{"a kid ticks another's", func() *apitest.Client { return w.env.AsPerson(t, w.fi.ID) }, fmt.Sprint(habit.Tracks[1].ID), http.StatusForbidden},
 		{"the wall with nobody signed in", func() *apitest.Client { return w.wall(t) }, fmt.Sprint(habit.Tracks[0].ID), http.StatusForbidden},
 		{"a parent ticks a kid's", func() *apitest.Client { return w.parent(t) }, fmt.Sprint(habit.Tracks[0].ID), http.StatusOK},
-		{"a kid ticks their step", func() *apitest.Client { return w.env.AsPerson(t, w.finn.ID) }, first, http.StatusOK},
+		{"a kid ticks their step", func() *apitest.Client { return w.env.AsPerson(t, w.fi.ID) }, first, http.StatusOK},
 		{"a gate is never on the list", func() *apitest.Client { return w.parent(t) }, gate, http.StatusNotFound},
 		{"a number that is not there", func() *apitest.Client { return w.parent(t) }, "99999", http.StatusNotFound},
 	} {
@@ -124,11 +124,11 @@ func TestGoalTodoRefusals(t *testing.T) {
 func TestGoalTodoListLeavesOutWhatIsNotAskedOrSeen(t *testing.T) {
 	t.Parallel()
 	w := newWorld(t, march10)
-	finn := w.env.AsPerson(t, w.finn.ID)
-	asked := goals.AHabit(t, w.db, goals.ForEach(w.finn))
-	skipped := goals.AHabit(t, w.db, goals.ForEach(w.finn), goals.With(func(g *goals.GoalRow) { g.Weekdays, g.Rhythm = 1, "each" })) // Mondays; the 10th is a Wednesday
-	later := goals.AHabit(t, w.db, goals.ForEach(w.finn), goals.StartingOn(dates.New(2027, 3, 11)))
-	private := goals.AHabit(t, w.db, goals.ForEach(w.finn))
+	fi := w.env.AsPerson(t, w.fi.ID)
+	asked := goals.AHabit(t, w.db, goals.ForEach(w.fi))
+	skipped := goals.AHabit(t, w.db, goals.ForEach(w.fi), goals.With(func(g *goals.GoalRow) { g.Weekdays, g.Rhythm = 1, "each" })) // Mondays; the 10th is a Wednesday
+	later := goals.AHabit(t, w.db, goals.ForEach(w.fi), goals.StartingOn(dates.New(2027, 3, 11)))
+	private := goals.AHabit(t, w.db, goals.ForEach(w.fi))
 	w.forParents(t, goals.GoalThing(private.Goal.ID))
 
 	listed := func(c *apitest.Client, g goals.MadeGoal) bool {
@@ -140,10 +140,10 @@ func TestGoalTodoListLeavesOutWhatIsNotAskedOrSeen(t *testing.T) {
 		goal   goals.MadeGoal
 		want   bool
 	}{
-		{"a goal asked today", func() *apitest.Client { return finn }, asked, true},
-		{"a weekday the goal skips", func() *apitest.Client { return finn }, skipped, false},
-		{"a day before the goal began", func() *apitest.Client { return finn }, later, false},
-		{"a private goal, for a reader who may not see it", func() *apitest.Client { return finn }, private, false},
+		{"a goal asked today", func() *apitest.Client { return fi }, asked, true},
+		{"a weekday the goal skips", func() *apitest.Client { return fi }, skipped, false},
+		{"a day before the goal began", func() *apitest.Client { return fi }, later, false},
+		{"a private goal, for a reader who may not see it", func() *apitest.Client { return fi }, private, false},
 		{"a private goal, for a parent", func() *apitest.Client { return w.parent(t) }, private, true},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -161,10 +161,10 @@ func TestGoalTodoListLeavesOutWhatIsNotAskedOrSeen(t *testing.T) {
 func TestTickingAGoalTodoForSomeone(t *testing.T) {
 	t.Parallel()
 	w := newWorld(t, march10)
-	habit := goals.AHabit(t, w.db, goals.ForEach(w.finn, w.wren))
-	steps := goals.AChecklist(t, w.db, goals.ForEach(w.finn))
-	finnDay := fmt.Sprint(habit.Tracks[0].ID)
-	finnStep := fmt.Sprintf("%d-%d", steps.Tracks[0].ID, steps.Steps[0].ID)
+	habit := goals.AHabit(t, w.db, goals.ForEach(w.fi, w.wren))
+	steps := goals.AChecklist(t, w.db, goals.ForEach(w.fi))
+	fiDay := fmt.Sprint(habit.Tracks[0].ID)
+	fiStep := fmt.Sprintf("%d-%d", steps.Tracks[0].ID, steps.Steps[0].ID)
 	named := func(id int64) *wire.TodoTickInput { return &wire.TodoTickInput{PersonID: &id} }
 	tests := []struct {
 		name   string
@@ -176,14 +176,14 @@ func TestTickingAGoalTodoForSomeone(t *testing.T) {
 		credit, tapped int64
 		track          int64
 	}{
-		{"a parent ticks a day for the person", w.parent, finnDay, named(w.finn.ID), http.StatusOK, w.finn.ID, w.alex.ID, habit.Tracks[0].ID},
-		{"a parent ticks a step for the person", w.parent, finnStep, named(w.finn.ID), http.StatusOK, w.finn.ID, w.alex.ID, steps.Tracks[0].ID},
-		{"a parent names nobody", w.parent, finnDay, nil, http.StatusOK, w.finn.ID, w.alex.ID, habit.Tracks[0].ID},
-		{"a parent names someone not on the number", w.parent, finnDay, named(w.wren.ID), http.StatusUnprocessableEntity, 0, 0, 0},
-		{"a parent names someone who is not there", w.parent, finnDay, named(9999), http.StatusUnprocessableEntity, 0, 0, 0},
-		{"a kid names themselves", func(t *testing.T) *apitest.Client { return w.env.AsPerson(t, w.finn.ID) }, finnDay, named(w.finn.ID), http.StatusOK, w.finn.ID, w.finn.ID, habit.Tracks[0].ID},
-		{"a kid names a sibling", func(t *testing.T) *apitest.Client { return w.env.AsPerson(t, w.finn.ID) }, finnDay, named(w.wren.ID), http.StatusForbidden, 0, 0, 0},
-		{"the wall names someone", w.wall, finnDay, named(w.finn.ID), http.StatusForbidden, 0, 0, 0},
+		{"a parent ticks a day for the person", w.parent, fiDay, named(w.fi.ID), http.StatusOK, w.fi.ID, w.alex.ID, habit.Tracks[0].ID},
+		{"a parent ticks a step for the person", w.parent, fiStep, named(w.fi.ID), http.StatusOK, w.fi.ID, w.alex.ID, steps.Tracks[0].ID},
+		{"a parent names nobody", w.parent, fiDay, nil, http.StatusOK, w.fi.ID, w.alex.ID, habit.Tracks[0].ID},
+		{"a parent names someone not on the number", w.parent, fiDay, named(w.wren.ID), http.StatusUnprocessableEntity, 0, 0, 0},
+		{"a parent names someone who is not there", w.parent, fiDay, named(9999), http.StatusUnprocessableEntity, 0, 0, 0},
+		{"a kid names themselves", func(t *testing.T) *apitest.Client { return w.env.AsPerson(t, w.fi.ID) }, fiDay, named(w.fi.ID), http.StatusOK, w.fi.ID, w.fi.ID, habit.Tracks[0].ID},
+		{"a kid names a sibling", func(t *testing.T) *apitest.Client { return w.env.AsPerson(t, w.fi.ID) }, fiDay, named(w.wren.ID), http.StatusForbidden, 0, 0, 0},
+		{"the wall names someone", w.wall, fiDay, named(w.fi.ID), http.StatusForbidden, 0, 0, 0},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -225,7 +225,7 @@ func TestHouseholdGoalTodosAreOnNoList(t *testing.T) {
 	if got := goalTodos(t, w.parent(t), "2027-03-10"); len(got) != 0 {
 		t.Fatalf("the list holds %+v, want nothing", got)
 	}
-	for _, c := range []*apitest.Client{w.parent(t), w.env.AsPerson(t, w.finn.ID)} {
+	for _, c := range []*apitest.Client{w.parent(t), w.env.AsPerson(t, w.fi.ID)} {
 		apitest.WantStatus(t, send(t, c, http.MethodPut, todoPath(fmt.Sprint(track)), nil), http.StatusNotFound)
 	}
 	if entries, _ := goals.LiveEntries(t.Context(), w.db, []int64{track}); len(entries) != 0 {
@@ -238,12 +238,12 @@ func TestHouseholdGoalTodosAreOnNoList(t *testing.T) {
 func TestSharedGoalTodos(t *testing.T) {
 	t.Parallel()
 	w := newWorld(t, march10)
-	one := goals.AChecklist(t, w.db, goals.SharedBy(w.finn))
-	two := goals.AChecklist(t, w.db, goals.SharedBy(w.finn, w.wren))
-	days := goals.AHabit(t, w.db, goals.SharedBy(w.finn, w.wren))
+	one := goals.AChecklist(t, w.db, goals.SharedBy(w.fi))
+	two := goals.AChecklist(t, w.db, goals.SharedBy(w.fi, w.wren))
+	days := goals.AHabit(t, w.db, goals.SharedBy(w.fi, w.wren))
 	oneStep := fmt.Sprintf("%d-%d", one.Tracks[0].ID, one.Steps[0].ID)
 	twoStep := fmt.Sprintf("%d-%d", two.Tracks[0].ID, two.Steps[0].ID)
-	finn, wren := w.env.AsPerson(t, w.finn.ID), w.env.AsPerson(t, w.wren.ID)
+	fi, wren := w.env.AsPerson(t, w.fi.ID), w.env.AsPerson(t, w.wren.ID)
 	named := func(id int64) any { return wire.TodoTickInput{PersonID: &id} }
 	lists := func(c *apitest.Client, person int64, id string) (listed, done bool) {
 		for _, td := range read[wire.TodoList](t, c, fmt.Sprintf("/api/v1/todos?source=goal&date=2027-03-10&personId=%d", person)).Items {
@@ -268,24 +268,24 @@ func TestSharedGoalTodos(t *testing.T) {
 	}
 
 	t.Run("one owner: the owner ticks", func(t *testing.T) {
-		apitest.WantStatus(t, send(t, finn, http.MethodPut, todoPath(oneStep), nil), http.StatusOK)
-		wantEntry(live(one.Tracks[0].ID), w.finn.ID, w.finn.ID)
-		if l, d := lists(finn, w.finn.ID, oneStep); !l || !d {
+		apitest.WantStatus(t, send(t, fi, http.MethodPut, todoPath(oneStep), nil), http.StatusOK)
+		wantEntry(live(one.Tracks[0].ID), w.fi.ID, w.fi.ID)
+		if l, d := lists(fi, w.fi.ID, oneStep); !l || !d {
 			t.Errorf("owner's list: listed %v done %v", l, d)
 		}
-		apitest.WantStatus(t, send(t, finn, http.MethodDelete, todoPath(oneStep), nil), http.StatusOK)
+		apitest.WantStatus(t, send(t, fi, http.MethodDelete, todoPath(oneStep), nil), http.StatusOK)
 		if len(live(one.Tracks[0].ID)) != 0 {
 			t.Error("untick left an entry")
 		}
 	})
 	t.Run("one owner: a parent names the owner", func(t *testing.T) {
-		apitest.WantStatus(t, send(t, w.parent(t), http.MethodPut, todoPath(oneStep), named(w.finn.ID)), http.StatusOK)
-		wantEntry(live(one.Tracks[0].ID), w.finn.ID, w.alex.ID)
+		apitest.WantStatus(t, send(t, w.parent(t), http.MethodPut, todoPath(oneStep), named(w.fi.ID)), http.StatusOK)
+		wantEntry(live(one.Tracks[0].ID), w.fi.ID, w.alex.ID)
 		apitest.WantStatus(t, send(t, w.parent(t), http.MethodDelete, todoPath(oneStep), nil), http.StatusOK)
 	})
 	t.Run("one owner: a parent names nobody", func(t *testing.T) {
 		apitest.WantStatus(t, send(t, w.parent(t), http.MethodPut, todoPath(oneStep), nil), http.StatusOK)
-		wantEntry(live(one.Tracks[0].ID), w.finn.ID, w.alex.ID)
+		wantEntry(live(one.Tracks[0].ID), w.fi.ID, w.alex.ID)
 		apitest.WantStatus(t, send(t, w.parent(t), http.MethodDelete, todoPath(oneStep), nil), http.StatusOK)
 	})
 	t.Run("a kid who is not an owner", func(t *testing.T) {
@@ -299,15 +299,15 @@ func TestSharedGoalTodos(t *testing.T) {
 		}
 	})
 	t.Run("two owners: one ticks, both lists close, the other unticks", func(t *testing.T) {
-		for _, p := range []int64{w.finn.ID, w.wren.ID} {
+		for _, p := range []int64{w.fi.ID, w.wren.ID} {
 			if l, d := lists(w.parent(t), p, twoStep); !l || d {
 				t.Fatalf("before: person %d listed %v done %v", p, l, d)
 			}
 		}
-		apitest.WantStatus(t, send(t, finn, http.MethodPut, todoPath(twoStep), nil), http.StatusOK)
+		apitest.WantStatus(t, send(t, fi, http.MethodPut, todoPath(twoStep), nil), http.StatusOK)
 		apitest.WantStatus(t, send(t, wren, http.MethodPut, todoPath(twoStep), nil), http.StatusOK) // already done
-		wantEntry(live(two.Tracks[0].ID), w.finn.ID, w.finn.ID)
-		for _, p := range []int64{w.finn.ID, w.wren.ID} {
+		wantEntry(live(two.Tracks[0].ID), w.fi.ID, w.fi.ID)
+		for _, p := range []int64{w.fi.ID, w.wren.ID} {
 			if l, d := lists(w.parent(t), p, twoStep); !l || !d {
 				t.Errorf("after: person %d listed %v done %v", p, l, d)
 			}
@@ -316,16 +316,16 @@ func TestSharedGoalTodos(t *testing.T) {
 		if len(live(two.Tracks[0].ID)) != 0 {
 			t.Error("the untick left an entry")
 		}
-		for _, p := range []int64{w.finn.ID, w.wren.ID} {
+		for _, p := range []int64{w.fi.ID, w.wren.ID} {
 			if l, d := lists(w.parent(t), p, twoStep); !l || d {
 				t.Errorf("reopened: person %d listed %v done %v", p, l, d)
 			}
 		}
 	})
 	t.Run("two owners: an untick records who took it back", func(t *testing.T) {
-		list := goals.AChecklist(t, w.db, goals.SharedBy(w.finn, w.wren))
+		list := goals.AChecklist(t, w.db, goals.SharedBy(w.fi, w.wren))
 		id := fmt.Sprintf("%d-%d", list.Tracks[0].ID, list.Steps[0].ID)
-		apitest.WantStatus(t, send(t, finn, http.MethodPut, todoPath(id), nil), http.StatusOK)
+		apitest.WantStatus(t, send(t, fi, http.MethodPut, todoPath(id), nil), http.StatusOK)
 		ticked := live(list.Tracks[0].ID)
 		apitest.WantStatus(t, send(t, wren, http.MethodDelete, todoPath(id), nil), http.StatusOK)
 		kept, err := goals.GetEntry(t.Context(), w.db, ticked[0].ID)
@@ -334,26 +334,26 @@ func TestSharedGoalTodos(t *testing.T) {
 		}
 	})
 	t.Run("two owners: a kid cannot tick as the other", func(t *testing.T) {
-		apitest.WantStatus(t, send(t, finn, http.MethodPut, todoPath(twoStep), named(w.wren.ID)), http.StatusForbidden)
+		apitest.WantStatus(t, send(t, fi, http.MethodPut, todoPath(twoStep), named(w.wren.ID)), http.StatusForbidden)
 	})
 	t.Run("two owners: days are one entry", func(t *testing.T) {
 		id := fmt.Sprint(days.Tracks[0].ID)
 		apitest.WantStatus(t, send(t, wren, http.MethodPut, todoPath(id), nil), http.StatusOK)
-		apitest.WantStatus(t, send(t, finn, http.MethodPut, todoPath(id), nil), http.StatusOK)
+		apitest.WantStatus(t, send(t, fi, http.MethodPut, todoPath(id), nil), http.StatusOK)
 		wantEntry(live(days.Tracks[0].ID), w.wren.ID, w.wren.ID)
-		if l, d := lists(finn, w.finn.ID, id); !l || !d {
+		if l, d := lists(fi, w.fi.ID, id); !l || !d {
 			t.Errorf("listed %v done %v", l, d)
 		}
 	})
 	t.Run("tracking each is independent", func(t *testing.T) {
-		each := goals.AHabit(t, w.db, goals.ForEach(w.finn, w.wren))
-		apitest.WantStatus(t, send(t, finn, http.MethodPut, todoPath(fmt.Sprint(each.Tracks[0].ID)), nil), http.StatusOK)
+		each := goals.AHabit(t, w.db, goals.ForEach(w.fi, w.wren))
+		apitest.WantStatus(t, send(t, fi, http.MethodPut, todoPath(fmt.Sprint(each.Tracks[0].ID)), nil), http.StatusOK)
 		if _, d := lists(wren, w.wren.ID, fmt.Sprint(each.Tracks[1].ID)); d {
 			t.Error("closed the other's number")
 		}
 	})
 	t.Run("a kid reads a sibling's list", func(t *testing.T) {
-		hidden := goals.AChecklist(t, w.db, goals.SharedBy(w.finn))
+		hidden := goals.AChecklist(t, w.db, goals.SharedBy(w.fi))
 		w.forParents(t, goals.GoalThing(hidden.Goal.ID))
 		hiddenStep := fmt.Sprintf("%d-%d", hidden.Tracks[0].ID, hidden.Steps[0].ID)
 		for _, tc := range []struct {
@@ -364,24 +364,24 @@ func TestSharedGoalTodos(t *testing.T) {
 		}{
 			{"a goal they may see", wren, oneStep, true},
 			{"a goal they may not see", wren, hiddenStep, false},
-			{"a hidden goal, to its owner", finn, hiddenStep, false},
+			{"a hidden goal, to its owner", fi, hiddenStep, false},
 			{"a hidden goal, to a parent it is not hidden from", w.parent(t), hiddenStep, true},
 		} {
-			if l, _ := lists(tc.reader, w.finn.ID, tc.id); l != tc.listed {
+			if l, _ := lists(tc.reader, w.fi.ID, tc.id); l != tc.listed {
 				t.Errorf("%s: listed %v, want %v", tc.name, l, tc.listed)
 			}
 		}
-		for _, td := range read[wire.TodoList](t, wren, "/api/v1/todos?source=goal&date=2027-03-10&personId="+fmt.Sprint(w.finn.ID)).Items {
+		for _, td := range read[wire.TodoList](t, wren, "/api/v1/todos?source=goal&date=2027-03-10&personId="+fmt.Sprint(w.fi.ID)).Items {
 			if td.ID == hiddenStep {
 				t.Error("a hidden number is counted")
 			}
 		}
 	})
 	t.Run("two owners tick one step at once", func(t *testing.T) {
-		race := goals.AChecklist(t, w.db, goals.SharedBy(w.finn, w.wren))
+		race := goals.AChecklist(t, w.db, goals.SharedBy(w.fi, w.wren))
 		id := fmt.Sprintf("%d-%d", race.Tracks[0].ID, race.Steps[0].ID)
 		got := make(chan int, 2)
-		for _, c := range []*apitest.Client{finn, wren} {
+		for _, c := range []*apitest.Client{fi, wren} {
 			go func() { got <- send(t, c, http.MethodPut, todoPath(id), nil).StatusCode }()
 		}
 		for range 2 {
@@ -400,8 +400,8 @@ func TestSharedGoalTodos(t *testing.T) {
 			owner *apitest.Client
 			by    int64
 		}{
-			{"a personal number", goals.AHabit(t, w.db, goals.ForEach(w.finn)), finn, w.finn.ID},
-			{"a shared number", goals.AHabit(t, w.db, goals.SharedBy(w.finn, w.wren)), wren, w.wren.ID},
+			{"a personal number", goals.AHabit(t, w.db, goals.ForEach(w.fi)), fi, w.fi.ID},
+			{"a shared number", goals.AHabit(t, w.db, goals.SharedBy(w.fi, w.wren)), wren, w.wren.ID},
 		} {
 			track := tc.goal.Tracks[0]
 			by := tc.by
@@ -417,8 +417,8 @@ func TestSharedGoalTodos(t *testing.T) {
 		}
 	})
 	t.Run("closed and put away goals are not listed", func(t *testing.T) {
-		closed := goals.AChecklist(t, w.db, goals.SharedBy(w.finn), goals.ClosedOn(march10, "reached"))
-		if l, _ := lists(w.parent(t), w.finn.ID, fmt.Sprintf("%d-%d", closed.Tracks[0].ID, closed.Steps[0].ID)); l {
+		closed := goals.AChecklist(t, w.db, goals.SharedBy(w.fi), goals.ClosedOn(march10, "reached"))
+		if l, _ := lists(w.parent(t), w.fi.ID, fmt.Sprintf("%d-%d", closed.Tracks[0].ID, closed.Steps[0].ID)); l {
 			t.Error("a closed goal is listed")
 		}
 	})

@@ -18,9 +18,9 @@ func TestKeepFirstTickVoidsTheLaterTickAsItsOwnPerson(t *testing.T) {
 	t.Parallel()
 	db := storetest.Open(t)
 	f := aFamily(t, db)
-	g := aHabit(t, db, sharedBy(f.finn, f.wren))
+	g := aHabit(t, db, sharedBy(f.fi, f.wren))
 	track := g.Tracks[0]
-	first := logged(t, db, track, fixtureDay, quantity.Whole(1), doneBy(f.finn), enteredBy(f.finn), withOrigin(originTodo))
+	first := logged(t, db, track, fixtureDay, quantity.Whole(1), doneBy(f.fi), enteredBy(f.fi), withOrigin(originTodo))
 	later := logged(t, db, track, fixtureDay, quantity.Whole(1), doneBy(f.wren), enteredBy(f.wren), withOrigin(originTodo))
 
 	s := &Service{deps: home.Deps{DB: db, Clock: clock.Fixed(time.Date(2027, time.March, 10, 18, 0, 0, 0, time.UTC))}, types: registry(t)}

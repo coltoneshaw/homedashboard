@@ -54,7 +54,7 @@ func TestGoalWritesSayParentNeededOnlyWhereAParentCouldStepIn(t *testing.T) {
 		}
 	}
 	callers := []caller{
-		{"a kid by PIN", func() *apitest.Client { return w.env.AsPerson(t, w.finn.ID) }, w.finn},
+		{"a kid by PIN", func() *apitest.Client { return w.env.AsPerson(t, w.fi.ID) }, w.fi},
 		{"a kid by face on an enrolled wall", face(w.wren), w.wren},
 		{"the bare wall", func() *apitest.Client { return w.wall(t) }, store.Person{}},
 		{"a kid on their own phone", func() *apitest.Client {
@@ -88,7 +88,7 @@ func TestGoalWritesSayParentNeededOnlyWhereAParentCouldStepIn(t *testing.T) {
 	signedIn := func(c caller) bool { return c.name != "the bare wall" }
 	sites := []site{
 		{"change a goal", func(t *testing.T, c *apitest.Client, kid store.Person, hidden bool) *http.Response {
-			g := goals.AHabit(t, w.db, goals.PlacedIn(box), goals.ForEach(w.finn, w.wren, pip))
+			g := goals.AHabit(t, w.db, goals.PlacedIn(box), goals.ForEach(w.fi, w.wren, pip))
 			if hidden {
 				hide(t, g)
 			}
@@ -96,14 +96,14 @@ func TestGoalWritesSayParentNeededOnlyWhereAParentCouldStepIn(t *testing.T) {
 			return send(t, c, http.MethodPatch, fmt.Sprintf("/api/v1/goals/%d", g.Goal.ID), wire.GoalChange{Title: &title})
 		}, anyone, http.StatusOK},
 		{"delete a goal", func(t *testing.T, c *apitest.Client, kid store.Person, hidden bool) *http.Response {
-			g := goals.AHabit(t, w.db, goals.PlacedIn(box), goals.ForEach(w.finn, w.wren, pip))
+			g := goals.AHabit(t, w.db, goals.PlacedIn(box), goals.ForEach(w.fi, w.wren, pip))
 			if hidden {
 				hide(t, g)
 			}
 			return send(t, c, http.MethodDelete, fmt.Sprintf("/api/v1/goals/%d", g.Goal.ID), nil)
 		}, anyone, http.StatusNoContent},
 		{"log a gate step", func(t *testing.T, c *apitest.Client, kid store.Person, hidden bool) *http.Response {
-			g := goals.AChecklist(t, w.db, goals.PlacedIn(box), goals.ForEach(w.finn, w.wren, pip))
+			g := goals.AChecklist(t, w.db, goals.PlacedIn(box), goals.ForEach(w.fi, w.wren, pip))
 			if hidden {
 				hide(t, g)
 			}
@@ -116,7 +116,7 @@ func TestGoalWritesSayParentNeededOnlyWhereAParentCouldStepIn(t *testing.T) {
 			return send(t, c, http.MethodPost, fmt.Sprintf("/api/v1/goals/%d/entries", g.Goal.ID), body)
 		}, signedIn, http.StatusOK},
 		{"void a gate step", func(t *testing.T, c *apitest.Client, kid store.Person, hidden bool) *http.Response {
-			g := goals.AChecklist(t, w.db, goals.PlacedIn(box), goals.ForEach(w.finn, w.wren, pip))
+			g := goals.AChecklist(t, w.db, goals.PlacedIn(box), goals.ForEach(w.fi, w.wren, pip))
 			track := g.Tracks[0]
 			for _, tr := range g.Tracks {
 				if tr.PersonID != nil && *tr.PersonID == kid.ID {
@@ -157,7 +157,7 @@ func TestGoalWritesSayParentNeededOnlyWhereAParentCouldStepIn(t *testing.T) {
 			})
 		}
 		t.Run(s.name+", a kid who cannot see the goal", func(t *testing.T) {
-			status, typ := problemOf(t, s.call(t, w.env.AsPerson(t, w.finn.ID), w.finn, true))
+			status, typ := problemOf(t, s.call(t, w.env.AsPerson(t, w.fi.ID), w.fi, true))
 			if status != http.StatusNotFound || typ != "" {
 				t.Errorf("status %d type %q, want 404 with none", status, typ)
 			}

@@ -64,7 +64,7 @@ func TestMakingAContainer(t *testing.T) {
 		{"an end before the start", w.parent(t), wire.GoalContainerInput{Name: "Backwards", StartOn: str("2027-02-01"), EndOn: str("2027-01-01")}, http.StatusUnprocessableEntity, nil},
 		{"no name", w.parent(t), wire.GoalContainerInput{}, http.StatusUnprocessableEntity, nil},
 		{"a question too long", w.parent(t), wire.GoalContainerInput{Name: "Long", Question: string(make([]byte, 201))}, http.StatusUnprocessableEntity, nil},
-		{"a kid", w.env.AsPerson(t, w.finn.ID), wire.GoalContainerInput{Name: "Mine"}, http.StatusForbidden, nil},
+		{"a kid", w.env.AsPerson(t, w.fi.ID), wire.GoalContainerInput{Name: "Mine"}, http.StatusForbidden, nil},
 		{"the wall", w.wall(t), wire.GoalContainerInput{Name: "Wall"}, http.StatusForbidden, nil},
 	}
 	for _, tc := range cases {
@@ -134,7 +134,7 @@ func TestChangingAContainer(t *testing.T) {
 		{"an end before the start", w.parent(t), c.ID, wire.GoalContainerPatch{StartOn: str("2027-02-01"), EndOn: str("2027-01-01")}, http.StatusUnprocessableEntity, nil},
 		{"one put away", w.parent(t), away.ID, wire.GoalContainerPatch{Name: str("New")}, http.StatusConflict, nil},
 		{"one that is not there", w.parent(t), 9999, wire.GoalContainerPatch{Name: str("New")}, http.StatusNotFound, nil},
-		{"a kid", w.env.AsPerson(t, w.finn.ID), c.ID, wire.GoalContainerPatch{Name: str("Mine")}, http.StatusForbidden, nil},
+		{"a kid", w.env.AsPerson(t, w.fi.ID), c.ID, wire.GoalContainerPatch{Name: str("Mine")}, http.StatusForbidden, nil},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -165,7 +165,7 @@ func TestPuttingAContainerAwayAndBack(t *testing.T) {
 	apitest.WantStatus(t, put(inner.ID, http.MethodPut), http.StatusConflict)
 	apitest.WantStatus(t, put(live.ID, http.MethodDelete), http.StatusConflict)
 	apitest.WantStatus(t, put(inner.ID, http.MethodDelete), http.StatusConflict)
-	apitest.WantStatus(t, apitest.Do(t, w.env.AsPerson(t, w.finn.ID), http.MethodPut, containersPath+"/"+strconv.FormatInt(live.ID, 10)+"/put-away", nil), http.StatusForbidden)
+	apitest.WantStatus(t, apitest.Do(t, w.env.AsPerson(t, w.fi.ID), http.MethodPut, containersPath+"/"+strconv.FormatInt(live.ID, 10)+"/put-away", nil), http.StatusForbidden)
 
 	resp := put(live.ID, http.MethodPut)
 	apitest.WantStatus(t, resp, http.StatusOK)
