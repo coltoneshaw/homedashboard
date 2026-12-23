@@ -165,6 +165,39 @@ export function useSay(): (id: number, after?: AfterFace) => void {
 }
 
 /**
+What a tap on a face in the dock does: the one place that decides it. A face
+opens that person's page; who has to say who they are first is `useSay`'s
+table, with one difference: a parent here opens the other parent's page
+without that parent's PIN, and never acts as them.
+
+| Who is here | Face tapped                | What happens                        |
+| Nobody      | Anyone                     | as `useSay`, then their page        |
+| A kid       | Their own                  | their page                          |
+| A kid       | Anyone else                | as `useSay`, then their page        |
+| A parent    | Their own                  | acting ends, their page             |
+| A parent    | A kid                      | acts for that kid, the kid's page   |
+| A parent    | The other parent           | that parent's page, no PIN, acting ends |
+
+Nothing opens when the pad is dismissed or the server says no.
+*/
+function useFaceTap(): (id: number, go?: () => void) => void {
+  const { family, person } = usePerson();
+  const say = useSay();
+  return (id, go) => {
+    const tapped = family.people.find((each) => each.id === id);
+    if (tapped?.isKid === false && person?.isKid === false && tapped.id !== person.id) {
+      // Acting for a kid ends: nothing on the other parent's page is the kid's.
+      changeHere({ actingForId: undefined });
+      go?.();
+      return;
+    }
+    say(id, (arrived) => {
+      if (arrived) go?.();
+    });
+  };
+}
+
+/**
 Who is here on this screen, and what a face tap does. A module asks this,
 or asks `useAskWho`; it never starts or ends a session itself.
 */
@@ -186,9 +219,10 @@ export function useHere(): {
   */
   isMe: (id: number) => boolean;
   /**
-  A face was tapped.
+  A face in the dock was tapped: see `useFaceTap`. `go` opens that person's
+  page once they may see it.
   */
-  say: (id: number) => void;
+  say: (id: number, go?: () => void) => void;
   /**
   Ends being here.
   */
@@ -196,7 +230,7 @@ export function useHere(): {
 } {
   const { session, family, person } = usePerson();
   const here = useHereState();
-  const say = useSay();
+  const tap = useFaceTap();
   const leave = useLeave();
   const actingFor =
     person && !person.isKid && here.actingForId !== undefined
@@ -208,8 +242,8 @@ export function useHere(): {
     ...(actingFor && { actingFor }),
     ...(forId !== undefined && { forId }),
     isMe: (id) => id === forId,
-    say: (id) => {
-      say(id);
+    say: (id, go) => {
+      tap(id, go);
     },
     done: async () => {
       changeHere({ actingForId: undefined, faceKidId: undefined, openedForId: undefined });

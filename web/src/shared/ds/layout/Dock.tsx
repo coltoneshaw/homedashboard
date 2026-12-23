@@ -8,10 +8,10 @@ import {
   UnstyledButton,
   VisuallyHidden,
 } from '@mantine/core';
-import { IconMicrophone, IconUser, IconUsers, IconVolume } from '@tabler/icons-react';
+import { IconDots, IconMicrophone, IconUser, IconVolume } from '@tabler/icons-react';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
-import { Link } from 'react-router';
+import { Link, useNavigate } from 'react-router';
 import { Icon } from '../base/Icon';
 import type { IconPicture } from '../base/Icon';
 import { Button } from '../base/Button';
@@ -44,17 +44,12 @@ interface DockPerson {
 }
 
 /**
-Where each person's page is on a screen, for Pages and My page, and whose
-page is being shown.
+Where a face leads on a screen, and whose page is being shown.
 */
 export interface DockFaces {
   href: (id: number) => string;
   /**
-  What a link to someone's page is called: "Fi's goals".
-  */
-  label: (name: string) => string;
-  /**
-  Whose page this screen is showing, marked in Pages.
+  Whose page this screen is showing: their face is marked.
   */
   activeId?: number;
 }
@@ -65,18 +60,20 @@ fills it from the session; the dock only draws it.
 */
 export interface DockHere {
   /**
-  Who is signed in on this screen. Their face is ringed.
+  Who is signed in on this screen. Their face sits apart, in a pill with
+  their name beside Done.
   */
   personId?: number;
   /**
-  The kid a parent who is here is acting for: their face is ringed, the
-  parent's keeps a small mark, and the dock reads "Alex for Fi".
+  The kid a parent who is here is acting for: their face is ringed in the
+  row, and the pill reads "Alex for Fi".
   */
   actingForId?: number;
   /**
-  A face was tapped: "this is me".
+  A face was tapped. The shell decides what that does; `go` opens that
+  person's page, once they may see it.
   */
-  onFace: (id: number) => void;
+  onFace: (id: number, go: () => void) => void;
   /**
   Done was tapped: being here ends.
   */
@@ -85,7 +82,6 @@ export interface DockHere {
 
 const meDefault: DockFaces = {
   href: (id) => `/me/${String(id)}`,
-  label: (name) => `${name}'s day`,
 };
 
 interface DockProperties {
@@ -102,7 +98,7 @@ interface DockProperties {
   onToggleReading: () => void;
   onTalk: () => void;
   /**
-  Where Pages and My page lead on this screen. Left out, each person's own
+  Where a face leads on this screen. Left out, each person's own
   dashboard. A screen that can show itself for one person (Goals) points
   them at that instead.
   */
@@ -168,14 +164,14 @@ function gapOf(element: Element): number {
 The bar along the bottom of every wall screen: where to go, the two voice
 buttons and the faces. It sits low so the kids can reach it [DEV-11].
 
-A face is a button that says "this is me" and never goes anywhere. Pages
-lists everyone's page and changes nobody; My page and Done are there only
-while someone is here.
+A face opens that person's page, once the shell says they may see it.
+Whoever is signed in sits apart from the row, in a pill with their name
+beside Done; tapping it opens their own page.
 
 It is one row at every width and is never wider than the box it is in. It
-measures itself: the page links that do not fit go under Pages, and the
+measures itself: the page links that do not fit go under More, and the
 controls fold in the order `DOCK_STEPS` gives, so every screen stays one tap
-or two away.
+or two away. More is there only while something is in it.
 */
 export function Dock({
   active,
@@ -187,6 +183,7 @@ export function Dock({
   faces = meDefault,
   here,
 }: DockProperties) {
+  const navigate = useNavigate();
   const nameOf = (id: number | undefined) => people.find((person) => person.id === id)?.name;
   const hereName = nameOf(here?.personId);
   const forName = nameOf(here?.actingForId);
@@ -194,6 +191,14 @@ export function Dock({
   let words = 'Tap your face';
   if (hereName !== undefined)
     words = forName === undefined ? hereName : `${hereName} for ${forName}`;
+  const me =
+    here && hereName !== undefined ? people.find((p) => p.id === here.personId) : undefined;
+  const row = me ? people.filter((person) => person.id !== me.id) : people;
+  const tap = (id: number) => {
+    here?.onFace(id, () => {
+      void navigate(faces.href(id));
+    });
+  };
 
   const panelReference = useRef<HTMLDivElement>(null);
   const rowReference = useRef<HTMLDivElement>(null);
@@ -244,9 +249,9 @@ export function Dock({
     const room = widthOf(row) - widthOf(controlsReference.current) - gapOf(row);
     const needs = widths[Math.max(activeIndex, 0)] ?? 0;
     const next = fitLinks(widths, room, gapOf(measure), activeIndex);
-    // While page links are under Pages, the controls give up their words first;
+    // While page links are under More, the controls give up their words first;
     // they shrink past that only when not even this page's link fits.
-    const isCrowded = next.length < items.length && step < DOCK_STEPS.quietPages;
+    const isCrowded = next.length < items.length && step < DOCK_STEPS.quietMore;
     // Faces that touch are as crowded as links that do not fit: the dock folds on until they clear each other, or are under Who.
     const faceBoxes = [...(facesReference.current?.querySelectorAll('button[data-size]') ?? [])]
       .map((face) => boxOf(face))
@@ -268,30 +273,26 @@ export function Dock({
   const tuckedCount = tucked.reduce((total, item) => total + (item.count ?? 0), 0);
   const tuckedWords = tuckedCount > 0 ? `, ${String(tuckedCount)} to look at` : '';
   const faceSize: 'lg' | 'md' = hasFolded(DOCK_STEPS.smallerFaces) ? 'md' : 'lg';
-  // Past the last room for four faces and their counts: whoever is here stays, the rest are under Who.
+  // Past the last room for the faces and their counts: the row is under Who; the pill stays.
   const areFacesFolded = hasFolded(DOCK_STEPS.facesInWho);
   let facesGap: 'xs' | 'sm' | 'md' | 'lg' | 'xl' = 'xl';
   if (hasFolded(DOCK_STEPS.smallerFaces)) facesGap = 'lg';
   if (areFacesFolded) facesGap = 'md';
-  const othersLeft = people.reduce(
-    (total, person) => total + (person.id === forId ? 0 : person.left),
-    0,
-  );
+  const othersLeft = row.reduce((total, person) => total + person.left, 0);
+  const isShowing = (id: number) => faces.activeId === id || faces.href(id) === active;
 
   const faceButton = (person: DockPerson, size: 'lg' | 'md') => {
     const isFor = person.id === forId;
-    const isBehind = forName !== undefined && person.id === here?.personId;
     return (
       <UnstyledButton
         key={person.id}
         aria-label={person.name}
         aria-pressed={isFor}
-        data-behind={isBehind || undefined}
+        aria-current={isShowing(person.id) ? 'page' : undefined}
         data-size={size}
-        data-folded={areFacesFolded || undefined}
         className={pick(classes, 'face')}
         onClick={() => {
-          here?.onFace(person.id);
+          tap(person.id);
         }}
       >
         <PersonAvatar name={person.name} color={person.color} size={size} left={person.left} />
@@ -332,15 +333,35 @@ export function Dock({
       Read to me
     </Button>
   );
-  const pagesButton = hasFolded(DOCK_STEPS.quietPages) ? (
-    <IconButton size="input-lg" kind="quiet" label={`Pages${tuckedWords}`} icon={IconUsers} />
+  const moreButton = hasFolded(DOCK_STEPS.quietMore) ? (
+    <IconButton size="input-lg" kind="quiet" label={`More${tuckedWords}`} icon={IconDots} />
   ) : (
-    <Button size="lg" kind="quiet" leftSection={<Icon of={IconUsers} />}>
-      Pages
+    <Button size="lg" kind="quiet" leftSection={<Icon of={IconDots} />}>
+      More
       {tuckedCount > 0 ? <VisuallyHidden>{tuckedWords}</VisuallyHidden> : null}
     </Button>
   );
-  const myPage = forId === undefined || here === undefined ? null : faces.href(forId);
+  const isPillQuiet = hasFolded(DOCK_STEPS.smallerFaces);
+  const pill = me ? (
+    <UnstyledButton
+      aria-label={`Signed in: ${words}`}
+      aria-current={isShowing(me.id) ? 'page' : undefined}
+      data-quiet={isPillQuiet || undefined}
+      className={pick(classes, 'pill')}
+      onClick={() => {
+        tap(me.id);
+      }}
+    >
+      <Group gap="xs" wrap="nowrap">
+        <PersonAvatar name={me.name} color={me.color} size={faceSize} left={me.left} />
+        {isPillQuiet ? null : (
+          <Text size="sm" kind="strong" className={pick(classes, 'words')}>
+            {words}
+          </Text>
+        )}
+      </Group>
+    </UnstyledButton>
+  ) : null;
 
   const menu: ReactNode[] = [];
   if (tucked.length > 0)
@@ -369,7 +390,7 @@ export function Dock({
         ))}
       </Stack>,
     );
-  if (hasFolded(DOCK_STEPS.voiceInPages))
+  if (hasFolded(DOCK_STEPS.voiceInMore))
     menu.push(
       <Stack gap="xs" key="voice">
         <Button
@@ -429,13 +450,13 @@ export function Dock({
           ))}
         </Group>
         <Group ref={controlsReference} gap="sm" wrap="nowrap" className={pick(classes, 'controls')}>
-          {hasFolded(DOCK_STEPS.voiceInPages) ? null : (
+          {hasFolded(DOCK_STEPS.voiceInMore) ? null : (
             <>
               {talk}
               {read}
             </>
           )}
-          {hasFolded(DOCK_STEPS.quietVoice) ? null : (
+          {me || hasFolded(DOCK_STEPS.quietVoice) ? null : (
             <Text size="sm" kind="strong" className={pick(classes, 'words')}>
               {words}
             </Text>
@@ -446,10 +467,8 @@ export function Dock({
             wrap="nowrap"
             className={pick(classes, 'faces')}
           >
-            {(areFacesFolded ? people.filter((person) => person.id === forId) : people).map(
-              (person) => faceButton(person, faceSize),
-            )}
-            {areFacesFolded ? (
+            {areFacesFolded ? null : row.map((person) => faceButton(person, faceSize))}
+            {areFacesFolded && row.length > 0 ? (
               <Popover position="top-end" shadow="md" withinPortal>
                 <Popover.Target>
                   <Indicator color="coral" size="lg" label={othersLeft} disabled={othersLeft <= 0}>
@@ -463,57 +482,37 @@ export function Dock({
                 </Popover.Target>
                 <Popover.Dropdown>
                   <Group gap="md" wrap="nowrap" className={pick(classes, 'faces')}>
-                    {people.map((person) => faceButton(person, 'lg'))}
+                    {row.map((person) => faceButton(person, 'lg'))}
                   </Group>
                 </Popover.Dropdown>
               </Popover>
             ) : null}
           </Group>
-          <Popover position="top-end" shadow="md" withinPortal>
-            <Popover.Target>
-              <Indicator color="coral" size="lg" label={tuckedCount} disabled={tuckedCount <= 0}>
-                {pagesButton}
-              </Indicator>
-            </Popover.Target>
-            <Popover.Dropdown>
-              <Stack gap="xs">
-                {menu.flatMap((part, index) => [
-                  part,
-                  <Divider key={`divider-${String(index)}`} />,
-                ])}
-                {myPage === null || !hasFolded(DOCK_STEPS.myPageInPages) ? null : (
-                  <Button kind="soft" size="md" justify="start" component={Link} to={myPage}>
-                    My page
-                  </Button>
-                )}
-                {people.map((person) => (
-                  <Button
-                    key={person.id}
-                    kind="bare"
-                    size="md"
-                    justify="start"
-                    component={Link}
-                    to={faces.href(person.id)}
-                    aria-current={faces.activeId === person.id ? 'page' : undefined}
-                  >
-                    {faces.label(person.name)}
-                  </Button>
-                ))}
-              </Stack>
-            </Popover.Dropdown>
-          </Popover>
-          {myPage === null || here === undefined ? null : (
+          {menu.length === 0 ? null : (
+            <Popover position="top-end" shadow="md" withinPortal>
+              <Popover.Target>
+                <Indicator color="coral" size="lg" label={tuckedCount} disabled={tuckedCount <= 0}>
+                  {moreButton}
+                </Indicator>
+              </Popover.Target>
+              <Popover.Dropdown>
+                <Stack gap="xs">
+                  {menu.flatMap((part, index) =>
+                    index === 0 ? [part] : [<Divider key={`divider-${String(index)}`} />, part],
+                  )}
+                </Stack>
+              </Popover.Dropdown>
+            </Popover>
+          )}
+          {here && pill ? (
             <>
-              {hasFolded(DOCK_STEPS.myPageInPages) ? null : (
-                <Button size="lg" kind="soft" component={Link} to={myPage}>
-                  My page
-                </Button>
-              )}
+              <Divider orientation="vertical" />
+              {pill}
               <Button size="lg" kind="primary" onClick={here.onDone}>
                 Done
               </Button>
             </>
-          )}
+          ) : null}
         </Group>
       </Group>
       {/* Every link as it would be drawn, never seen: what the links' widths are read from. */}

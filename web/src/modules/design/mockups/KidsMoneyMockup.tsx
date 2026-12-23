@@ -373,7 +373,6 @@ export function KidsMoneyMockup() {
       people={family}
       faces={{
         href: (id) => `/design/mockups/money-kids?kid=${id}`,
-        label: (name) => `${name}'s money`,
         activeId: kid.id,
       }}
       header={

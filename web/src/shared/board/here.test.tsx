@@ -48,6 +48,8 @@ interface Wall {
   personId?: number | undefined;
   isLocked: boolean;
   deviceKind: 'wall' | 'browser';
+  // The server says no to a face sign-in, as it may for a reason of its own.
+  isFaceRefused?: boolean;
 }
 
 /**
@@ -108,6 +110,7 @@ function wallServer(start: Partial<Wall> = {}) {
     'POST /session/face': ({ body }) => {
       log.push(`face ${String(body.personId)}`);
       if (wall.deviceKind !== 'wall') return refuse(409, 'On this screen you need a PIN.');
+      if (wall.isFaceRefused === true) return refuse(403, 'Not now.');
       wall.personId = body.personId;
       return who();
     },
@@ -211,95 +214,219 @@ async function typePin(pin: string, title?: string) {
   }
 }
 
-describe('who is here', () => {
-  it('signs a kid in by their face on the wall', async () => {
-    const server = wallServer();
+// Whoever is signed in shows in the pill beside Done.
+const pill = (words: string) => dock().findByRole('button', { name: `Signed in: ${words}` });
+
+describe('a face in the dock', () => {
+  // Every row of useFaceTap's table: who is here, the face tapped, the PIN typed (if a pad opens), and what follows.
+  const rows = [
+    {
+      who: 'nobody',
+      face: 'Fi',
+      note: 'a kid with no PIN, on the wall: signed in by the face',
+      start: {},
+      pin: null,
+      at: `/me/${String(FI)}`,
+      forId: FI,
+      pillWords: 'Fi',
+      log: [`face ${String(FI)}`],
+    },
+    {
+      who: 'nobody',
+      face: 'Fi',
+      note: 'the server refuses the face sign-in: nobody signs in, nothing opens',
+      start: { isFaceRefused: true },
+      pin: null,
+      at: '/today',
+      forId: undefined,
+      pillWords: null,
+      log: [`face ${String(FI)}`],
+    },
+    {
+      who: 'nobody',
+      face: 'Alex',
+      note: 'the right PIN',
+      start: {},
+      pin: '1111',
+      at: `/me/${String(ALEX)}`,
+      forId: ALEX,
+      pillWords: 'Alex',
+      log: [`pin 1111 for ${String(ALEX)}`],
+    },
+    {
+      who: 'nobody',
+      face: 'Alex',
+      note: "another person's PIN: nobody signs in, nothing opens",
+      start: {},
+      pin: '2222',
+      at: '/today',
+      forId: undefined,
+      pillWords: null,
+      log: [`pin 2222 for ${String(ALEX)}`],
+    },
+    {
+      who: 'nobody',
+      face: 'Alex',
+      note: 'the pad closed',
+      start: {},
+      pin: 'close',
+      at: '/today',
+      forId: undefined,
+      pillWords: null,
+      log: [],
+    },
+    {
+      who: 'a kid',
+      face: 'Signed in: Fi',
+      note: 'their own pill',
+      start: { personId: FI },
+      pin: null,
+      at: `/me/${String(FI)}`,
+      forId: FI,
+      pillWords: 'Fi',
+      log: [],
+    },
+    {
+      who: 'a kid',
+      face: 'Wren',
+      note: 'another kid with no PIN: signed in by the face, as before',
+      start: { personId: FI },
+      pin: null,
+      at: `/me/${String(WREN)}`,
+      forId: WREN,
+      pillWords: 'Wren',
+      log: [`face ${String(WREN)}`],
+    },
+    {
+      who: 'a kid',
+      face: 'Alex',
+      note: "a parent's face: that parent's pad",
+      start: { personId: FI },
+      pin: '1111',
+      at: `/me/${String(ALEX)}`,
+      forId: ALEX,
+      pillWords: 'Alex',
+      log: [`pin 1111 for ${String(ALEX)}`],
+    },
+    {
+      who: 'a kid',
+      face: 'Alex',
+      note: "a parent's face, the pad closed: still the kid, nothing opens",
+      start: { personId: FI },
+      pin: 'close',
+      at: '/today',
+      forId: FI,
+      pillWords: 'Fi',
+      log: [],
+    },
+    {
+      who: 'a parent',
+      face: 'Fi',
+      note: 'a kid: acts for them, posts nothing',
+      start: { personId: ALEX },
+      pin: null,
+      at: `/me/${String(FI)}`,
+      forId: FI,
+      pillWords: 'Alex for Fi',
+      log: [],
+    },
+    {
+      who: 'a parent',
+      face: 'Jo',
+      note: 'the other parent: their page, no PIN, never acting as them',
+      start: { personId: ALEX },
+      pin: null,
+      at: `/me/${String(JO)}`,
+      forId: ALEX,
+      pillWords: 'Alex',
+      log: [],
+    },
+    {
+      who: 'a parent acting for a kid',
+      first: 'Fi',
+      face: 'Jo',
+      note: "the other parent: acting ends, so nothing there is the kid's",
+      start: { personId: ALEX },
+      pin: null,
+      at: `/me/${String(JO)}`,
+      forId: ALEX,
+      pillWords: 'Alex',
+      log: [],
+    },
+    {
+      who: 'a parent',
+      face: 'Signed in: Alex',
+      note: 'their own pill',
+      start: { personId: ALEX },
+      pin: null,
+      at: `/me/${String(ALEX)}`,
+      forId: ALEX,
+      pillWords: 'Alex',
+      log: [],
+    },
+  ] as const;
+
+  it.each(rows)('$who taps $face ($note)', async (row) => {
+    const { start, face, pin, at, forId, pillWords, log } = row;
+    const server = wallServer(start);
+    const startId = 'personId' in start ? start.personId : undefined;
     renderScreen();
-    await tap('Fi');
+    await screen.findByText('Family from the server');
+    if (startId !== undefined) await screen.findByText(`For ${String(startId)}`);
+    // A tap before the one the row is about: a parent starts acting for a kid.
+    if ('first' in row) {
+      await tap(row.first);
+      await pill(`Alex for ${row.first}`);
+    }
+    await tap(face);
+    if (pin === 'close') {
+      const pad = await screen.findByRole('dialog', { name: "Alex's PIN" });
+      await userEvent.keyboard('{Escape}');
+      await waitFor(() => {
+        expect(pad).not.toBeInTheDocument();
+      });
+    } else if (pin !== null) {
+      const pad = await screen.findByRole('dialog', { name: "Alex's PIN" });
+      await typePin(pin);
+      if (pin === '2222')
+        expect(await within(pad).findByText('Wrong PIN. 4 tries left.')).toBeVisible();
+    }
+    // What the server was sent, then a moment for its answer to land: a page must not open after a refusal.
     await waitFor(() => {
-      expect(dock().getByRole('button', { name: 'Fi' })).toHaveAttribute('aria-pressed', 'true');
+      expect(server.log).toEqual(log);
     });
-    expect(server.log).toEqual([`face ${String(FI)}`]);
-    expect(dock().getByRole('button', { name: 'Done' })).toBeVisible();
-    expect(dock().getByRole('link', { name: 'My page' })).toHaveAttribute(
-      'href',
-      `/me/${String(FI)}`,
-    );
-    // A face says who you are and goes nowhere.
-    expect(screen.getByText('At /today')).toBeVisible();
-    expect(screen.getByText(`For ${String(FI)}`)).toBeVisible();
+    await new Promise((resolve) => setTimeout(resolve, 150));
+    expect(await screen.findByText(`At ${at}`)).toBeVisible();
+    expect(
+      await screen.findByText(`For ${forId === undefined ? 'nobody' : String(forId)}`),
+    ).toBeVisible();
+    if (pillWords === null) {
+      expect(dock().queryByRole('button', { name: /^Signed in/ })).not.toBeInTheDocument();
+      expect(dock().queryByRole('button', { name: 'Done' })).not.toBeInTheDocument();
+    } else {
+      expect(await pill(pillWords)).toBeVisible();
+      expect(dock().getByRole('button', { name: 'Done' })).toBeVisible();
+    }
+    expect(server.log).toEqual(log);
+    // A parent stays themselves: acting for a kid, or on the other parent's page.
+    if (startId === ALEX) expect(server.wall.personId).toBe(ALEX);
   });
 
-  it('a pad opened from one face opens only for that person', async () => {
-    const server = wallServer();
-    renderScreen();
-    await tap('Alex');
-    const pad = await screen.findByRole('dialog', { name: "Alex's PIN" });
-    expect(pad).toBeVisible();
-    // Jo's PIN is right for Jo and wrong for this pad: nobody is signed in.
-    await typePin('2222');
-    expect(await within(pad).findByText('Wrong PIN. 4 tries left.')).toBeVisible();
-    expect(server.log).toEqual([`pin 2222 for ${String(ALEX)}`]);
-    expect(server.wall.personId).toBeUndefined();
-    expect(dock().getByRole('button', { name: 'Alex' })).toHaveAttribute('aria-pressed', 'false');
-    expect(dock().getByRole('button', { name: 'Jo' })).toHaveAttribute('aria-pressed', 'false');
-  });
-
-  it('a pad opened from one face signs that person in with their own PIN', async () => {
-    const server = wallServer();
-    renderScreen();
-    await tap('Alex');
-    expect(await screen.findByRole('dialog', { name: "Alex's PIN" })).toBeVisible();
-    await typePin('1111');
-    await waitFor(() => {
-      expect(dock().getByRole('button', { name: 'Alex' })).toHaveAttribute('aria-pressed', 'true');
-    });
-    expect(server.log).toEqual([`pin 1111 for ${String(ALEX)}`]);
-  });
-
-  it('lets a parent act for a kid without posting anything', async () => {
+  it('ends acting with one press on the pill', async () => {
     const server = wallServer({ personId: ALEX });
     renderScreen();
-    await waitFor(() => {
-      expect(dock().getByRole('button', { name: 'Alex' })).toHaveAttribute('aria-pressed', 'true');
-    });
     await tap('Fi');
-    expect(await screen.findByText('Alex for Fi')).toBeInTheDocument();
-    expect(screen.getByText(`For ${String(FI)}`)).toBeVisible();
-    expect(server.log).toEqual([]);
-    // The session is still the parent's.
-    expect(server.wall.personId).toBe(ALEX);
-    expect(dock().getByRole('link', { name: 'My page' })).toHaveAttribute(
-      'href',
-      `/me/${String(FI)}`,
-    );
-  });
-
-  it('ends acting when the parent taps their own face', async () => {
-    const server = wallServer({ personId: ALEX });
-    renderScreen();
-    await tap('Fi');
-    expect(await screen.findByText('Alex for Fi')).toBeInTheDocument();
-    await tap('Alex');
+    await userEvent.click(await pill('Alex for Fi'));
+    expect(await pill('Alex')).toBeVisible();
     expect(screen.queryByText('Alex for Fi')).not.toBeInTheDocument();
     expect(screen.getByText(`For ${String(ALEX)}`)).toBeVisible();
-    expect(dock().getByRole('button', { name: 'Alex' })).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByText(`At /me/${String(ALEX)}`)).toBeVisible();
+    // Fi is back in the row, not ringed.
+    expect(dock().getByRole('button', { name: 'Fi' })).toHaveAttribute('aria-pressed', 'false');
     expect(server.log).toEqual([]);
   });
 
-  it('asks the other parent for their PIN', async () => {
-    const server = wallServer({ personId: ALEX });
-    renderScreen();
-    await waitFor(() => {
-      expect(dock().getByRole('button', { name: 'Alex' })).toHaveAttribute('aria-pressed', 'true');
-    });
-    await tap('Jo');
-    expect(await screen.findByRole('dialog', { name: "Jo's PIN" })).toBeVisible();
-    expect(screen.getByText(`For ${String(ALEX)}`)).toBeVisible();
-    expect(server.log).toEqual([]);
-  });
-
-  it('asks for a PIN for every face off the wall', async () => {
+  it('asks for a PIN for every face off the wall, and opens nothing', async () => {
     const server = wallServer({ deviceKind: 'browser' });
     renderScreen();
     await tap('Fi');
@@ -310,9 +437,12 @@ describe('who is here', () => {
       ),
     ).toBeVisible();
     expect(within(pad).queryByRole('button', { name: '1' })).not.toBeInTheDocument();
+    expect(screen.getByText('At /today')).toBeVisible();
     expect(server.log).toEqual([]);
   });
+});
 
+describe('who is here', () => {
   it('signs out on Done', async () => {
     const server = wallServer();
     renderScreen();
@@ -330,9 +460,7 @@ describe('who is here', () => {
     const server = wallServer({ isLocked: true });
     renderScreen();
     await tap('Fi');
-    await waitFor(() => {
-      expect(dock().getByRole('button', { name: 'Fi' })).toHaveAttribute('aria-pressed', 'true');
-    });
+    expect(await pill('Fi')).toBeVisible();
     await userEvent.click(screen.getByRole('button', { name: 'Say it was watered' }));
     await typePin('1111', "A parent's PIN, to change this on a locked screen");
     await waitFor(() => {
@@ -345,18 +473,14 @@ describe('who is here', () => {
         `face ${String(FI)}`,
       ]);
     });
-    await waitFor(() => {
-      expect(dock().getByRole('button', { name: 'Fi' })).toHaveAttribute('aria-pressed', 'true');
-    });
+    expect(await pill('Fi')).toBeVisible();
   });
 
   it('does not put the kid back after a parent took the screen with the key', async () => {
     const server = wallServer();
     renderScreen();
     await tap('Fi');
-    await waitFor(() => {
-      expect(dock().getByRole('button', { name: 'Fi' })).toHaveAttribute('aria-pressed', 'true');
-    });
+    expect(await pill('Fi')).toBeVisible();
     await userEvent.click(screen.getByRole('button', { name: "A parent's PIN" }));
     await typePin('1111');
     await userEvent.click(
@@ -374,9 +498,7 @@ describe('who is here', () => {
     renderScreen();
     await userEvent.click(await screen.findByRole('button', { name: "A parent's PIN" }));
     await typePin('1111');
-    await waitFor(() => {
-      expect(dock().getByRole('button', { name: 'Alex' })).toHaveAttribute('aria-pressed', 'true');
-    });
+    expect(await pill('Alex')).toBeVisible();
     expect(dock().getByRole('button', { name: 'Done' })).toBeVisible();
     await tap('Fi');
     expect(await screen.findByText('Alex for Fi')).toBeInTheDocument();

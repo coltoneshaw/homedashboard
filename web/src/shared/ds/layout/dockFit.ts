@@ -1,34 +1,33 @@
 /**
 How far the dock has folded to fit its own width. Each step keeps the ones
 before it, so the order a narrower dock gives things up in is always the same.
-The first three are taken as soon as a page link would go under Pages; the
-rest only when not even the page being shown fits.
+The first two are taken as soon as a page link would go under More; the rest
+only when not even the page being shown fits.
 
 1. Talk to me and Read to me lose their words, and "Tap your face" goes.
-2. My page moves under Pages.
-3. Pages loses its word.
-4. The faces get smaller.
-5. Only whoever is here stays in the row; everyone else is under Who.
-6. Talk to me and Read to me move under Pages.
-7. The page links lose their words.
+2. More loses its word.
+3. The faces get smaller, and the pill of whoever is signed in keeps only
+   their face (its name is still read out).
+4. The other faces go under Who; the pill stays.
+5. Talk to me and Read to me move under More.
+6. The page links lose their words.
 
 The voice buttons rank above the faces: they stay in the row as icons until
 the faces are already under Who and there is still no room.
 
-The page links that still do not fit move under Pages at every step.
+The page links that still do not fit move under More at every step.
 */
 export const DOCK_STEPS = {
   quietVoice: 1,
-  myPageInPages: 2,
-  quietPages: 3,
-  smallerFaces: 4,
-  facesInWho: 5,
-  voiceInPages: 6,
-  quietLinks: 7,
+  quietMore: 2,
+  smallerFaces: 3,
+  facesInWho: 4,
+  voiceInMore: 5,
+  quietLinks: 6,
 } as const;
 
 /**
-The last step: past it, whatever does not fit is under Pages.
+The last step: past it, whatever does not fit is under More.
 */
 export const DOCK_LAST_STEP = DOCK_STEPS.quietLinks;
 
