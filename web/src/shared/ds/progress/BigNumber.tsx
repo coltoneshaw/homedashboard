@@ -41,7 +41,7 @@ export function BigNumber({ big, small, stacked }: BigNumberProperties) {
     );
   }
   return (
-    <Group gap="xs" columnGap="md" align="center" wrap="wrap" data-layout="inline">
+    <Group gap="md" style={{ rowGap: 0 }} align="center" wrap="wrap" data-layout="inline">
       <Title order={1} phone="bigNumber" className={pick(classes, 'count')}>
         <Figure value={big} />
       </Title>
