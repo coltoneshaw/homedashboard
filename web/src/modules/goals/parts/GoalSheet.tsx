@@ -158,7 +158,8 @@ export function GoalSheetBody({
           </SimpleGrid>
           {hasHistory && goal.history ? (
             <Tile label="Over time" hint="How far, month by month">
-              <Box flex={1} mih="16em">
+              {/* A definite height: the chart fills 100% of it, which a flex box with only a minimum does not give. */}
+              <Box h="16em">
                 <Trend
                   points={goal.history}
                   label={`${goal.goal.title} over time`}

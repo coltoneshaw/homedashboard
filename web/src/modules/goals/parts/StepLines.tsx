@@ -1,11 +1,13 @@
 import { Group } from '@mantine/core';
-import { IconCircle, IconCircleCheck } from '@tabler/icons-react';
+import { IconCircle, IconCircleCheck, IconLock } from '@tabler/icons-react';
 import type { GoalStep } from '@/lib/wire';
 import { FitList, Icon, Text } from '@/shared/ds';
 
 /**
 A checklist's steps, what is still to do first and done ones ticked: as many
-as the room has whole (FitList), then "+N more", which opens the goal.
+as the room has whole (FitList), then "+N more", which opens the goal. A gate
+step, which only a parent ticks and the server leaves out of "N of M steps",
+carries a small lock so the listed steps and the count read right together.
 */
 export function StepLines({ steps, onMore }: { steps: readonly GoalStep[]; onMore?: () => void }) {
   // What is still to do comes first; the standing line says how many are done.
@@ -29,6 +31,9 @@ export function StepLines({ steps, onMore }: { steps: readonly GoalStep[]; onMor
           <Text miw={0} flex="1 1 0">
             {step.title}
           </Text>
+          {step.isGate ? (
+            <Icon of={IconLock} tone="quiet" label="Only a parent ticks this" />
+          ) : null}
         </Group>
       )}
     </FitList>
