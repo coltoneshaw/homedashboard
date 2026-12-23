@@ -38,7 +38,8 @@ describe('IntegrationsAdmin', () => {
     expect(list.getAllByRole('listitem')).toHaveLength(1);
     const home = within(list.getByRole('listitem', { name: 'Home Assistant' }));
     expect(home.getByText('Needs setting up')).toBeVisible();
-    expect(home.getByText('INTEGRATION_HOME_ASSISTANT_TOKEN')).toBeVisible();
+    expect(home.queryByText(/INTEGRATION_/)).toBeNull();
+    expect(home.queryByText('The server needs starting with')).toBeNull();
     expect(home.getByRole('button', { name: 'Check now' })).toBeDisabled();
     expect(home.queryByRole('textbox')).toBeNull();
 

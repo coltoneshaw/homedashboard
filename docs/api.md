@@ -142,6 +142,8 @@ The person is a field of the write that needs it (`personId`); no header says wh
 - Validation is tags on the wire struct (`minLength`, `maxLength`, `minimum`, `maximum`, `pattern`, `maxItems`, `enum`). An `enum` tag carries a matching `tstype` union; a test fails when the two disagree. The same rule is also a constraint in the schema: the tag gives a good answer, the constraint makes it true.
 - A new wire type is added to the list in `internal/wire/wire_test.go`, which builds its schema so a bad tag fails there and not at start-up.
 
+- **A list in a query is comma separated** (`?ids=3,4,5`, huma's default for a slice; the typed route calls it a `string`). Bound it on the wire struct: `minItems`, `maxItems`, `uniqueItems`, and `minimum` for each item. `GET /goal-series` is the one so far.
+
 Spellings that are the same everywhere:
 
 | Thing | Spelling |
@@ -407,3 +409,14 @@ Films come from Seerr and are kept as a cache, never the family's own data (the 
 - **Where the bytes come from.** `{Seerr address}/imageproxy/tmdb/t/p/w500{poster path}` through the connection, with no key sent (the proxy needs none). The path is only the film's own row, which holds only paths of the shape `/name.jpg`. At most 2 MiB, and only if the bytes begin as a JPEG (Seerr says `image/jpg`); stored as `image/jpeg`. Fetched on the first ask and again after 30 days; if Seerr is down then, the old copy is served.
 - **Headers.** `Content-Type: image/jpeg`, `ETag` from the poster path and the time it was fetched, `Cache-Control: private, max-age=86400`, `X-Content-Type-Options: nosniff`. `If-None-Match` with the ETag answers 304.
 - **A failed fetch** (Seerr down, not a JPEG, too big) answers 404 and is not tried again for 10 minutes, so a broken Seerr is not hit by every tile.
+
+## 13. Goals
+
+### Several series in one read
+
+`GET /goal-series?ids=3,4,5&span=period` (`list-goal-series`) answers `{goals: GoalDetail[], isMoreForParents}`: for each series asked for, what `GET /goal-series/{id}` answers for this reader, field for field, in the order asked. A test holds the two equal for every seeded series and reader.
+
+- **ids** is 1 to 50 distinct positive ids; anything else is a 422. **span** is the single route's enum, with the same default (`period`).
+- **A series that does not exist and one the reader may not see are both left out**, alike: the answer holds no count of what was asked and no error for a hidden id, so a reader cannot tell the two apart.
+- **isMoreForParents is the bit `GET /goals` has**, from the same code: true when any goal in Goals was left out for this reader. It reveals only that something in Goals is hidden from them, never which series or how many, and it does not change with the ids asked, so it cannot tell a hidden id from a missing one.
+- **The cost is a fixed number of statements** however many ids are asked: the links and goals are read once, the goals asked for with `id = ANY($1)`, and everything else through the same batch reads a list of goals uses. `store.DB.Statements()` counts them in a test.

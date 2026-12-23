@@ -54,6 +54,7 @@ export function FilmPoster({ id, title, version }: FilmPosterProperties) {
           w="100%"
           h="100%"
           fit="cover"
+          loading="lazy"
           radius="md"
           onError={() => {
             setFailed(source);

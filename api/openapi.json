@@ -3611,6 +3611,28 @@
         ],
         "type": "object"
       },
+      "GoalSeriesList": {
+        "additionalProperties": false,
+        "properties": {
+          "goals": {
+            "items": {
+              "$ref": "#/components/schemas/GoalDetail"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "isMoreForParents": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "goals",
+          "isMoreForParents"
+        ],
+        "type": "object"
+      },
       "GoalStep": {
         "additionalProperties": false,
         "properties": {
@@ -11820,6 +11842,89 @@
           "todos",
           "people"
         ]
+      }
+    },
+    "/goal-series": {
+      "get": {
+        "description": "Needs an enrolled device, a signed-in person or a service token.\n\nWhat get-goal-series answers for each series asked for, in one read, in the order asked. A series that does not exist and one the reader may not see are both left out, alike. isMoreForParents is the bit list-goals has: something in Goals was left out for this reader, whatever was asked for.",
+        "operationId": "list-goal-series",
+        "parameters": [
+          {
+            "description": "The series' ids (each its first goal's), comma separated: 1 to 50, none twice.",
+            "explode": false,
+            "in": "query",
+            "name": "ids",
+            "required": true,
+            "schema": {
+              "description": "The series' ids (each its first goal's), comma separated: 1 to 50, none twice.",
+              "items": {
+                "format": "int64",
+                "minimum": 1,
+                "type": "integer"
+              },
+              "maxItems": 50,
+              "minItems": 1,
+              "type": [
+                "array",
+                "null"
+              ],
+              "uniqueItems": true
+            }
+          },
+          {
+            "description": "How far each track's history reaches. Left out, the running period.",
+            "explode": false,
+            "in": "query",
+            "name": "span",
+            "schema": {
+              "description": "How far each track's history reaches. Left out, the running period.",
+              "enum": [
+                "period",
+                "year",
+                "all"
+              ],
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GoalSeriesList"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "device": []
+          },
+          {
+            "sso": []
+          },
+          {
+            "serviceToken": []
+          }
+        ],
+        "summary": "The newest goal of each of several series",
+        "tags": [
+          "Goals"
+        ],
+        "x-module": "goals"
       }
     },
     "/goal-series/{id}": {

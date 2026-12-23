@@ -38,9 +38,10 @@ nowhere deeper (lint-enforced), and every part is shown with its usage at
   shows alone, and the layout report counts that as an `empty` fault. A list
   never clips itself with overflow hidden or scrolls inside a tile on a
   board. A tile whose content still runs past its foot fades there.
-  Cards (`isCards`) are wide by default, for a card of words. A poster or a
-  picture with a title is `cardWidth="narrow"`, two across on a phone. Never
-  set a font size around a list to fit more cards.
+  Cards (`isCards`) are wide by default, for a card of words. A picture
+  with a title is `cardWidth="narrow"`, two across on a phone. A poster, a
+  picture of a fixed shape, is `cardWidth="poster"`: 9 to 12em wide, packed from
+  the left, never stretched across the row. Never set a font size around a list to fit more cards.
 - **Words are whole, or one press from whole.** A name or title wraps; it is
   not cut. The one exception is a clamp inside something pressable that opens
   the thing (a poster, a card): clamp it with `lineClamp` and say

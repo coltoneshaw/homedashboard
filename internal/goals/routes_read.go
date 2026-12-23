@@ -51,6 +51,13 @@ func (s *Service) registerReads(api huma.API) {
 		kit.Describe("The newest goal of the series that the reader may see, closed or archived ones included: "+
 			"what a tile keyed by the series reads. span says how far each track's history reaches.")),
 		s.getGoalSeries)
+	huma.Register(api, kit.Op("list-goal-series", http.MethodGet, "/goal-series",
+		"The newest goal of each of several series", tag, auth.CapWall,
+		kit.Describe("What get-goal-series answers for each series asked for, in one read, in the order asked. "+
+			"A series that does not exist and one the reader may not see are both left out, alike. "+
+			"isMoreForParents is the bit list-goals has: something in Goals was left out for this reader, "+
+			"whatever was asked for.")),
+		s.listGoalSeries)
 }
 
 type goalTypesOutput struct {
@@ -150,24 +157,82 @@ func (s *Service) getGoalSeries(ctx context.Context, in *goalSeriesInput) (*goal
 	if err != nil {
 		return nil, kit.Fail(ctx, s.deps.Log, err)
 	}
-	if _, err := s.series(ctx, v); err != nil {
-		return nil, kit.Fail(ctx, s.deps.Log, err)
-	}
-	id, ok := newestSeen(v, in.ID)
-	if !ok {
-		return nil, kit.Fail(ctx, s.deps.Log, fmt.Errorf("goals: series %d: %w", in.ID, store.ErrNotFound))
-	}
-	g, err := s.one(ctx, v, id)
+	found, err := s.newestOf(ctx, v, []int64{in.ID}, in.Span)
 	if err != nil {
 		return nil, kit.Fail(ctx, s.deps.Log, err)
 	}
-	o := presentOpts{marks: marksOnAGoal, span: in.Span}
-	if o.span == spanAll {
-		if o.earlier, err = s.earlier(ctx, v, []*scoredGoal{g}); err != nil {
-			return nil, kit.Fail(ctx, s.deps.Log, err)
+	if len(found) == 0 {
+		return nil, kit.Fail(ctx, s.deps.Log, fmt.Errorf("goals: series %d: %w", in.ID, store.ErrNotFound))
+	}
+	return &goalDetailOutput{Body: found[0]}, nil
+}
+
+// newestOf is the newest goal of each series asked for that the reader may
+// see, as get-goal-series answers it, in the order asked. A series that does
+// not exist and one the reader may not see are alike: both are left out.
+// The statements it sends do not depend on how many series are asked for.
+func (s *Service) newestOf(ctx context.Context, v *view, seriesIDs []int64, span string) ([]wire.GoalDetail, error) {
+	if _, err := s.series(ctx, v); err != nil {
+		return nil, err
+	}
+	var picked []int64
+	for _, id := range seriesIDs {
+		if newest, ok := newestSeen(v, id); ok {
+			picked = append(picked, newest)
 		}
 	}
-	return &goalDetailOutput{Body: presentDetail(v, g, o)}, nil
+	rows, err := listGoalsByIDs(ctx, s.deps.DB, picked)
+	if err != nil {
+		return nil, fmt.Errorf("goals: series: %w", err)
+	}
+	loaded, err := s.load(ctx, v, rows, v.today)
+	if err != nil {
+		return nil, err
+	}
+	byID := make(map[int64]*scoredGoal, len(loaded))
+	for _, g := range loaded {
+		byID[g.row.ID] = g
+	}
+	o := presentOpts{marks: marksOnAGoal, span: span}
+	if o.span == spanAll {
+		if o.earlier, err = s.earlier(ctx, v, loaded); err != nil {
+			return nil, err
+		}
+	}
+	out := make([]wire.GoalDetail, 0, len(picked))
+	for _, id := range picked {
+		// A goal deleted since the links were read is left out like any other.
+		if g, ok := byID[id]; ok {
+			out = append(out, presentDetail(v, g, o))
+		}
+	}
+	return out, nil
+}
+
+type goalSeriesListInput struct {
+	IDs  []int64 `query:"ids" required:"true" minItems:"1" maxItems:"50" uniqueItems:"true" minimum:"1" doc:"The series' ids (each its first goal's), comma separated: 1 to 50, none twice."`
+	Span string  `query:"span" enum:"period,year,all" doc:"How far each track's history reaches. Left out, the running period."`
+}
+
+type goalSeriesListOutput struct {
+	Body wire.GoalSeriesList
+}
+
+func (s *Service) listGoalSeries(ctx context.Context, in *goalSeriesListInput) (*goalSeriesListOutput, error) {
+	v, err := s.open(ctx)
+	if err != nil {
+		return nil, kit.Fail(ctx, s.deps.Log, err)
+	}
+	// Sight is asked about every goal first, as list-goals does, so the bit
+	// below is the same one and never depends on which series were asked for.
+	if err := s.askSight(ctx, v); err != nil {
+		return nil, kit.Fail(ctx, s.deps.Log, err)
+	}
+	found, err := s.newestOf(ctx, v, in.IDs, in.Span)
+	if err != nil {
+		return nil, kit.Fail(ctx, s.deps.Log, err)
+	}
+	return &goalSeriesListOutput{Body: wire.GoalSeriesList{Goals: found, IsMoreForParents: v.sight.Kept()}}, nil
 }
 
 type goalEntriesInput struct {
