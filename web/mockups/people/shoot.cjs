@@ -12,7 +12,12 @@ const BEFORE = OUT + 'before/';
 const WALK = OUT + 'walk/';
 fs.mkdirSync(FR, { recursive: true });
 
-const SIZES = [[1440, 900], [2560, 1440], [1024, 768], [390, 844]];
+const SIZES = [
+  [1440, 900],
+  [2560, 1440],
+  [1024, 768],
+  [390, 844],
+];
 
 const Q = {
   dock: {
@@ -24,16 +29,25 @@ const Q = {
     pick: 'a',
     why: 'Pick A: faces never move, it has the fewest parts, and the kids already know their face.',
     frames: (o) => [
-      { label: 'Alex is here, on Fi\'s page', q: `q=dock&opt=${o}&who=alex&page=fi` },
+      { label: "Alex is here, on Fi's page", q: `q=dock&opt=${o}&who=alex&page=fi` },
       { label: 'Dock: nobody here', q: `q=dock&opt=${o}&who=none&page=chores`, crop: 'dock' },
       { label: 'Dock: Alex here', q: `q=dock&opt=${o}&who=alex&page=chores`, crop: 'dock' },
       { label: 'Dock: Wren here', q: `q=dock&opt=${o}&who=wren&page=chores`, crop: 'dock' },
-      { label: 'Wren taps Jo: Jo\'s PIN', q: `q=dock&opt=${o}&who=wren&page=chores&pin=Jo` },
+      { label: "Wren taps Jo: Jo's PIN", q: `q=dock&opt=${o}&who=wren&page=chores&pin=Jo` },
     ],
     before: (s) => [
-      { label: 'Now: Alex here (Pages, My page, Done)', file: s === '1440x900' ? WALK + '02-today-alex.png' : BEFORE + `chores-alex-${s}.png` },
-      { label: 'Now: Pages lists each person\'s page and the links that do not fit', file: s === '1440x900' ? WALK + '03-pages-open.png' : BEFORE + `pages-alex-${s}.png` },
-      { label: 'Now: Alex taps Fi: acting for Fi, stays on Today, dashed ring', file: s === '1440x900' ? WALK + '04-tap-fi-face-as-alex.png' : null },
+      {
+        label: 'Now: Alex here (Pages, My page, Done)',
+        file: s === '1440x900' ? WALK + '02-today-alex.png' : BEFORE + `chores-alex-${s}.png`,
+      },
+      {
+        label: "Now: Pages lists each person's page and the links that do not fit",
+        file: s === '1440x900' ? WALK + '03-pages-open.png' : BEFORE + `pages-alex-${s}.png`,
+      },
+      {
+        label: 'Now: Alex taps Fi: acting for Fi, stays on Today, dashed ring',
+        file: s === '1440x900' ? WALK + '04-tap-fi-face-as-alex.png' : null,
+      },
       { label: 'Now: nobody here', file: BEFORE + `nobody-${s}.png` },
     ],
   },
@@ -49,17 +63,27 @@ const Q = {
       { label: 'Alex is here', q: `q=add&opt=${o}&who=alex&page=chores&nodock=` },
       o === 'a'
         ? { label: 'Tap + on Fi', q: `q=add&opt=a&who=alex&page=chores&dialog=add:Fi` }
-        : { label: 'Tap Fi\'s name', q: `q=add&opt=b&who=alex&page=chores&dialog=sheet:Fi` },
-      { label: 'Tap + on Up for grabs', q: `q=add&opt=${o}&who=alex&page=chores&dialog=add:Anyone` },
+        : { label: "Tap Fi's name", q: `q=add&opt=b&who=alex&page=chores&dialog=sheet:Fi` },
+      {
+        label: 'Tap + on Up for grabs',
+        q: `q=add&opt=${o}&who=alex&page=chores&dialog=add:Anyone`,
+      },
       { label: 'Wren is here: no +', q: `q=add&opt=${o}&who=wren&page=chores` },
     ],
     before: (s) => [
-      { label: 'Now: no add on the main screen; tapping a name does nothing', file: s === '1440x900' ? WALK + '06-tap-fi-name-on-tile.png' : BEFORE + `chores-alex-${s}.png` },
-      { label: 'Now: Up for grabs opened full', file: s === '1440x900' ? WALK + '07-grabs-expand.png' : null },
+      {
+        label: 'Now: no add on the main screen; tapping a name does nothing',
+        file:
+          s === '1440x900' ? WALK + '06-tap-fi-name-on-tile.png' : BEFORE + `chores-alex-${s}.png`,
+      },
+      {
+        label: 'Now: Up for grabs opened full',
+        file: s === '1440x900' ? WALK + '07-grabs-expand.png' : null,
+      },
     ],
   },
   dinner: {
-    title: 'W6. The dinner card\'s marks: who cooks, time, Start by 9 am, Buy buns',
+    title: "W6. The dinner card's marks: who cooks, time, Start by 9 am, Buy buns",
     caps: {
       a: 'A. One chip size: face and name, time, then coral to-dos, all 28px.',
       b: 'B. Words, not chips: icons and text one size on one baseline; to-dos in coral.',
@@ -68,20 +92,42 @@ const Q = {
     why: 'Pick B: quietest, wraps like text where the card is tight, and nothing is louder than the dish.',
     frames: (o) => [
       { label: 'Meals', q: `q=dinner&opt=${o}&page=meals&who=alex&rules=0` },
-      { label: 'Cards at full size', q: `q=dinner&opt=${o}&page=meals&who=alex&rules=0`, crop: 'week' },
-      { label: 'Dinner tonight at full size', q: `q=dinner&opt=${o}&page=meals&who=alex&rules=0`, crop: 'tonight' },
-      { label: 'Tight: cards on a 1200 wide screen', q: `q=dinner&opt=${o}&page=meals&who=alex&rules=0`, crop: 'week', vw: 1200, vh: 900 },
+      {
+        label: 'Cards at full size',
+        q: `q=dinner&opt=${o}&page=meals&who=alex&rules=0`,
+        crop: 'week',
+      },
+      {
+        label: 'Dinner tonight at full size',
+        q: `q=dinner&opt=${o}&page=meals&who=alex&rules=0`,
+        crop: 'tonight',
+      },
+      {
+        label: 'Tight: cards on a 1200 wide screen',
+        q: `q=dinner&opt=${o}&page=meals&who=alex&rules=0`,
+        crop: 'week',
+        vw: 1200,
+        vh: 900,
+      },
     ],
     before: (s) => [
-      { label: 'Now: Meals', file: s === '1440x900' ? WALK + '11-meals-tap-start-by.png' : BEFORE + `meals-alex-${s}.png` },
+      {
+        label: 'Now: Meals',
+        file:
+          s === '1440x900' ? WALK + '11-meals-tap-start-by.png' : BEFORE + `meals-alex-${s}.png`,
+      },
       { label: 'Now: tight, 1024 wide', file: BEFORE + 'meals-alex-1024x768.png' },
-      { label: 'Now: Dinner tonight', file: s === '1440x900' ? WALK + '02-today-alex.png' : BEFORE + `today-alex-${s}.png` },
+      {
+        label: 'Now: Dinner tonight',
+        file: s === '1440x900' ? WALK + '02-today-alex.png' : BEFORE + `today-alex-${s}.png`,
+      },
     ],
   },
 };
 
 async function frame(page, f, w0, h0, name) {
-  const w = f.vw ?? w0, h = f.vh ?? h0;
+  const w = f.vw ?? w0,
+    h = f.vh ?? h0;
   await page.setViewportSize({ width: w, height: h });
   await page.goto(ROOT + f.q);
   await page.waitForTimeout(250);
@@ -91,13 +137,19 @@ async function frame(page, f, w0, h0, name) {
   } else {
     const sel = { dock: '.dock', week: '.week', tonight: '.tile.dark' }[f.crop];
     const box = await page.locator(sel).first().boundingBox();
-    let clip = { x: box.x - 4, y: box.y - (f.crop === 'dock' ? (w < 700 ? 50 : 34) : 6), width: box.width + 8, height: box.height + (f.crop === 'dock' ? (w < 700 ? 56 : 40) : 12) };
+    let clip = {
+      x: box.x - 4,
+      y: box.y - (f.crop === 'dock' ? (w < 700 ? 50 : 34) : 6),
+      width: box.width + 8,
+      height: box.height + (f.crop === 'dock' ? (w < 700 ? 56 : 40) : 12),
+    };
     if (f.crop === 'dock' && w > 700) {
       // the right part of the dock, where the faces are
       const keep = Math.min(box.width, w >= 1920 ? 1150 : 760);
       clip = { ...clip, x: box.x + box.width - keep - 4, width: keep + 8 };
     }
-    if (f.crop === 'week' && w > 700 && !f.vw) clip = { ...clip, width: Math.min(clip.width, w >= 1920 ? 1300 : 900) };
+    if (f.crop === 'week' && w > 700 && !f.vw)
+      clip = { ...clip, width: Math.min(clip.width, w >= 1920 ? 1300 : 900) };
     clip.y = Math.max(0, clip.y);
     await page.screenshot({ path: file, clip });
   }
@@ -107,8 +159,18 @@ async function frame(page, f, w0, h0, name) {
 const esc = (s) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;');
 function sheetHtml(q, s, beforeList, cols, theme) {
   const isPhone = s.startsWith('390');
-  const col = (title, items, rec) => `<div class="col ${rec ? 'rec' : ''}"><h2>${esc(title)}${rec ? ' <span class="pickmark">Recommended</span>' : ''}</h2>
-    <div class="grid ${isPhone ? 'phone' : ''}">${items.filter((x) => x.file && fs.existsSync(x.file)).map((x) => `<figure class="${x.crop ? 'crop' : ''}"><figcaption>${esc(x.label)}</figcaption><img src="file://${x.file}"></figure>`).join('')}</div></div>`;
+  const col = (
+    title,
+    items,
+    rec,
+  ) => `<div class="col ${rec ? 'rec' : ''}"><h2>${esc(title)}${rec ? ' <span class="pickmark">Recommended</span>' : ''}</h2>
+    <div class="grid ${isPhone ? 'phone' : ''}">${items
+      .filter((x) => x.file && fs.existsSync(x.file))
+      .map(
+        (x) =>
+          `<figure class="${x.crop ? 'crop' : ''}"><figcaption>${esc(x.label)}</figcaption><img src="file://${x.file}"></figure>`,
+      )
+      .join('')}</div></div>`;
   return `<!doctype html><html><head><meta charset="utf-8"><style>
     @font-face { font-family: Nunito; src: url('file://${path.resolve(__dirname, '../../node_modules/@fontsource-variable/nunito/files/nunito-latin-wght-normal.woff2')}'); font-weight: 200 1000; }
     body { margin: 0; padding: 28px; background: #fff; font-family: Nunito, sans-serif; color: #1d1d27; width: max-content; }
@@ -151,7 +213,13 @@ function sheetHtml(q, s, beforeList, cols, theme) {
       }
       cols.push({ cap: q.caps[o], items, rec: q.pick === o });
     }
-    const html = sheetHtml(q, s, theme ? null : q.before(s), theme ? cols.filter((c) => c.rec) : cols, theme);
+    const html = sheetHtml(
+      q,
+      s,
+      theme ? null : q.before(s),
+      theme ? cols.filter((c) => c.rec) : cols,
+      theme,
+    );
     const htmlFile = FR + `sheet-${key}-${s}${theme ? '-xmas' : ''}.html`;
     fs.writeFileSync(htmlFile, html);
     await page.setViewportSize({ width: 1200, height: 800 });
