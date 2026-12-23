@@ -1,8 +1,11 @@
-.swatch {
+.pick {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   cursor: pointer;
 }
 
-.swatch[aria-checked='true'] {
+.pick[aria-checked='true'] .dot {
   outline: var(--wall-border-width) solid var(--wall-active);
   outline-offset: var(--wall-border-width);
 }

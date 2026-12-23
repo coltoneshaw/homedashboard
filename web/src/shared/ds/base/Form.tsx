@@ -13,13 +13,14 @@ import {
   Textarea,
   TextInput,
   SimpleGrid,
+  UnstyledButton,
 } from '@mantine/core';
 import type { DataAttributes } from '@mantine/core';
 import { DateInput, TimePicker } from '@mantine/dates';
 import { IconCheck } from '@tabler/icons-react';
 import { useId, useRef, useState } from 'react';
 import type { ComponentProps, ReactNode, SyntheticEvent } from 'react';
-import { personColours } from '../theme/tokens';
+import { personColours, touchPx } from '../theme/tokens';
 import { PersonAvatar } from '../people/PersonAvatar';
 import classes from './Swatch.module.css';
 import { Icon } from './Icon';
@@ -160,6 +161,9 @@ interface ChoiceOption {
   label: string;
   group?: string;
 }
+
+// A swatch is a touch-sized target; the circle leaves room around it for its ring.
+const SWATCH_GAP = 8;
 
 /**
 One input of a form: what it asks, which value it fills in, and what makes
@@ -424,26 +428,30 @@ function FieldInput<Values>({ field, draft, error, onChange }: FieldInputPropert
             required={field.isRequired === true}
             error={error}
           >
-            <Group gap="sm" mt="xs" role="radiogroup" aria-label={field.label}>
+            <Group gap={0} mt="xs" role="radiogroup" aria-label={field.label}>
               {offered.map((hex) => {
                 const isPicked = hex === words;
                 return (
-                  <ColorSwatch
+                  <UnstyledButton
                     key={hex}
-                    component="button"
                     type="button"
                     role="radio"
                     aria-checked={isPicked}
                     aria-label={
                       personColours.find((colour) => colour.value === hex)?.name ?? 'Color'
                     }
-                    color={hex}
-                    size="var(--mantine-spacing-xl)"
-                    className={classes['swatch']}
+                    className={classes['pick']}
+                    style={{ width: touchPx, height: touchPx }}
                     onClick={() => {
                       write(hex);
                     }}
-                  />
+                  >
+                    <ColorSwatch
+                      color={hex}
+                      size={touchPx - SWATCH_GAP}
+                      className={classes['dot']}
+                    />
+                  </UnstyledButton>
                 );
               })}
             </Group>
