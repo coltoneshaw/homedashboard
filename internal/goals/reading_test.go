@@ -25,7 +25,7 @@ func TestOnlyTheReadingReadsTheKernel(t *testing.T) {
 		if strings.HasSuffix(path, "_test.go") || path == "reading.go" {
 			continue
 		}
-		src, err := os.ReadFile(path) //nolint:gosec // G304: a file of this package, by glob
+		src, err := os.ReadFile(path)
 		if err != nil {
 			t.Fatal(err)
 		}

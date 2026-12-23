@@ -307,8 +307,8 @@ func stateOf(g *scoredGoal, reads []reading) string {
 	case len(reads) == 0:
 		return stateActive
 	}
-	for _, r := range reads {
-		if !r.facts.ReachedTarget {
+	for i := range reads {
+		if !reads[i].facts.ReachedTarget {
 			return stateActive
 		}
 	}
