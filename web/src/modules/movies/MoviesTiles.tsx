@@ -88,6 +88,7 @@ export function FridayTile() {
                 <Poster
                   key={film.id}
                   film={film}
+                  isTitleWhole
                   {...(film.id === movies.fridayId ? { word: 'Friday' } : {})}
                   onPress={() => {
                     movies.setFriday(film.id);
