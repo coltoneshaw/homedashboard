@@ -1,5 +1,63 @@
 # Changelog
 
+## [0.7.0](https://github.com/coltoneshaw/homedashboard/compare/v0.6.0...v0.7.0) (2026-12-23)
+
+
+### Features
+
+* a choice a parent made for a kid reads 'for Fi, by Alex' wherever it is listed ([#528](https://github.com/coltoneshaw/homedashboard/issues/528)) ([920aae0](https://github.com/coltoneshaw/homedashboard/commit/920aae0afc4cee9001cff45571eef880e3168407))
+* a parent acting for a kid chooses a reward as the kid; a parent reads a kid's Money tiles on the kid's page ([#520](https://github.com/coltoneshaw/homedashboard/issues/520)) ([86ecf65](https://github.com/coltoneshaw/homedashboard/commit/86ecf65620ff82de33ea0e94354516a4c7365329))
+* a parent picks the Immich album from a list in Admin and sees a preview ([#544](https://github.com/coltoneshaw/homedashboard/issues/544)) ([5eb6f32](https://github.com/coltoneshaw/homedashboard/commit/5eb6f3298c457a909a94eb443ec36d14637bb023))
+* a parent picks the Immich album from a list in Admin and sees its photos first ([#558](https://github.com/coltoneshaw/homedashboard/issues/558)) ([71f1af4](https://github.com/coltoneshaw/homedashboard/commit/71f1af45f4d4f4fd963fe20824944f32f8271668))
+* a person's list is the number on their face, grouped ([#542](https://github.com/coltoneshaw/homedashboard/issues/542)) ([e61b90e](https://github.com/coltoneshaw/homedashboard/commit/e61b90e86d42f4cf8754f7dac399aef4d2bcb242))
+* Admin drops the box of variable names; two short lines say where a key comes from ([#553](https://github.com/coltoneshaw/homedashboard/issues/553)) ([22376cb](https://github.com/coltoneshaw/homedashboard/commit/22376cb5ebfc7968708c6ab869c4a9eee4fdfe65))
+* Admin Integrations shows the redirect address, tests a connection and says how connecting ended ([#529](https://github.com/coltoneshaw/homedashboard/issues/529)) ([7993551](https://github.com/coltoneshaw/homedashboard/commit/7993551642c3c54f69d428f154636c5dea3e3912))
+* Admin says what to do to set an integration up: OAuth help, test connection, where the browser lands, PIN on an address change ([#513](https://github.com/coltoneshaw/homedashboard/issues/513)) ([68697f6](https://github.com/coltoneshaw/homedashboard/commit/68697f681e06b40d23be229199db2c0048b3340c))
+* Admin shows a pick the server waits for, with the server's sentence and a list to choose from ([#549](https://github.com/coltoneshaw/homedashboard/issues/549)) ([f994b1e](https://github.com/coltoneshaw/homedashboard/commit/f994b1e6152f726c6797359a969b924ff07f12a3))
+* Goals parent buttons show at a bare wall, the save asks for a PIN ([#517](https://github.com/coltoneshaw/homedashboard/issues/517)) ([566394f](https://github.com/coltoneshaw/homedashboard/commit/566394fea1987aa808a0768eaacef8fc9c5ba633))
+* Movies mirrors Seerr's requests: what is at home, on its way, waiting and declined ([#545](https://github.com/coltoneshaw/homedashboard/issues/545)) ([35ea298](https://github.com/coltoneshaw/homedashboard/commit/35ea29853a414343f11c066de15f81e6af4ddfb8))
+* Movies New releases reads the server shelf with real posters ([#533](https://github.com/coltoneshaw/homedashboard/issues/533)) ([e4fb76f](https://github.com/coltoneshaw/homedashboard/commit/e4fb76f7217e9d43c440eb12ce6584e8d4ae9ca6))
+* Movies New releases shelf, filled from Seerr ([#518](https://github.com/coltoneshaw/homedashboard/issues/518)) ([144f011](https://github.com/coltoneshaw/homedashboard/commit/144f011591cbaa4904db1b8c310b01d0faf14fb1))
+* Movies search through Seerr, cut to what the reader may see ([#525](https://github.com/coltoneshaw/homedashboard/issues/525)) ([2ed9607](https://github.com/coltoneshaw/homedashboard/commit/2ed96078548f1ba71dbf7ac356f9ff28aa8e1d35))
+* one read for many goal series ([#555](https://github.com/coltoneshaw/homedashboard/issues/555)) ([8464920](https://github.com/coltoneshaw/homedashboard/commit/8464920ccaa0a47ad24975a5942319c8d6450118))
+* reads just after a tap or key count as activity for a PIN session ([#548](https://github.com/coltoneshaw/homedashboard/issues/548)) ([fcd375e](https://github.com/coltoneshaw/homedashboard/commit/fcd375ea3da811e3458fac8877a2f80880fc54ab))
+* recipe pictures from Mealie, kept and served by us ([#538](https://github.com/coltoneshaw/homedashboard/issues/538)) ([e7f5822](https://github.com/coltoneshaw/homedashboard/commit/e7f5822fed156558066ab157048a3a980fdd49b6))
+* the film sheet and its poster read the server ([#514](https://github.com/coltoneshaw/homedashboard/issues/514)) ([75ea628](https://github.com/coltoneshaw/homedashboard/commit/75ea628c7d7e8a5b4a7edde8ce0fc504d73e11c8))
+* the first parent picks a color and a time zone when setting up ([#511](https://github.com/coltoneshaw/homedashboard/issues/511)) ([e6379cf](https://github.com/coltoneshaw/homedashboard/commit/e6379cfe7881f07c659e4c33f5dab781570aee65))
+* the Groceries tile reads the server ([#539](https://github.com/coltoneshaw/homedashboard/issues/539)) ([fc6a57e](https://github.com/coltoneshaw/homedashboard/commit/fc6a57e7b8a6a60bb367ced67da041fa930d3223))
+* the layout report counts a line cut under a fade, a cut scroll box and a tile foot under the dock; Star race and Jobs this week through FitList ([#519](https://github.com/coltoneshaw/homedashboard/issues/519)) ([91dddc8](https://github.com/coltoneshaw/homedashboard/commit/91dddc8b5fe1375fc61756e0add787c1062a79ee))
+
+
+### Fixes
+
+* a connected YNAB with several budgets waits for a pick instead of failing; integration enums are snake_case ([#543](https://github.com/coltoneshaw/homedashboard/issues/543)) ([79f896f](https://github.com/coltoneshaw/homedashboard/commit/79f896f682580db8580236cfd49457ea08be9746))
+* a day card's dinner name has room for three lines ([#530](https://github.com/coltoneshaw/homedashboard/issues/530)) ([aa28fc1](https://github.com/coltoneshaw/homedashboard/commit/aa28fc12df8a6b7e8ef8e8ddb5c4cb0b9a0614ae))
+* a film's detail is read from Seerr once however its readers meet ([#532](https://github.com/coltoneshaw/homedashboard/issues/532)) ([fecfaa5](https://github.com/coltoneshaw/homedashboard/commit/fecfaa51d00f65d0e33bfebdb56097e0f2fdf17b))
+* a FitList's line sits under its last row ([#562](https://github.com/coltoneshaw/homedashboard/issues/562)) ([447ca01](https://github.com/coltoneshaw/homedashboard/commit/447ca014476dc70c621e74a24c0077d2c298e9cc))
+* a gate step has a lock mark, the Over time chart has a height ([#522](https://github.com/coltoneshaw/homedashboard/issues/522)) ([e665697](https://github.com/coltoneshaw/homedashboard/commit/e6656975f49c9919f6aab36235dea3a3673d4650))
+* a goal's sheet card is as tall as its content, the steps keep one row height ([#546](https://github.com/coltoneshaw/homedashboard/issues/546)) ([24a095b](https://github.com/coltoneshaw/homedashboard/commit/24a095b9f92a7cee2cc9c80d455c45406b4899e8))
+* a goal's sheet lists every step, the lock sits after the step ([#527](https://github.com/coltoneshaw/homedashboard/issues/527)) ([a0fcffc](https://github.com/coltoneshaw/homedashboard/commit/a0fcffcfc73cae64bc271d5d8ad52235e49f9ec5))
+* a kid refused another kid's Money sees one line, not a notice in every tile ([#547](https://github.com/coltoneshaw/homedashboard/issues/547)) ([75718ea](https://github.com/coltoneshaw/homedashboard/commit/75718ea538fd31079fc18816dc27c0be9568c3b0))
+* a parent in Admin gets the PIN pad for a write that needs one ([#552](https://github.com/coltoneshaw/homedashboard/issues/552)) ([e357bcb](https://github.com/coltoneshaw/homedashboard/commit/e357bcbe770b91643acec233bbeed72eba5bc16c))
+* a parent signed in goes straight to a kid's Money; the server answers who may read it ([#534](https://github.com/coltoneshaw/homedashboard/issues/534)) ([95ff78c](https://github.com/coltoneshaw/homedashboard/commit/95ff78c8052d5e091994612734544ec206328475))
+* Connected. shows only when the server agrees the integration is connected ([#536](https://github.com/coltoneshaw/homedashboard/issues/536)) ([d211672](https://github.com/coltoneshaw/homedashboard/commit/d211672f3a1b6c91efa789eb22f28026d61f24a9))
+* every page of a wall idles, Admin included ([#523](https://github.com/coltoneshaw/homedashboard/issues/523)) ([afa5a31](https://github.com/coltoneshaw/homedashboard/commit/afa5a31bf9ec5ea737e38eb08c3fb5a5c3afa666))
+* kid Money tiles can be arranged: their widget ids fit the board scheme ([#531](https://github.com/coltoneshaw/homedashboard/issues/531)) ([720a3c0](https://github.com/coltoneshaw/homedashboard/commit/720a3c0e416d314d5096c58753eb9ddc88dfdb91))
+* the browser test's evening server no longer sits on the next worker's port ([#537](https://github.com/coltoneshaw/homedashboard/issues/537)) ([8378c5d](https://github.com/coltoneshaw/homedashboard/commit/8378c5db9444892c5b03cf80717df741f25ee51d))
+* the design gallery no longer says its content is sample ([#535](https://github.com/coltoneshaw/homedashboard/issues/535)) ([9055b65](https://github.com/coltoneshaw/homedashboard/commit/9055b65cbe79de29cd4e04dafeb5c092bd97af21))
+* the idle wall waits for its first pictures and never shows an empty slot ([#516](https://github.com/coltoneshaw/homedashboard/issues/516)) ([2cba851](https://github.com/coltoneshaw/homedashboard/commit/2cba851ce0ac9122939fc8b2743b0e8c2f6e21ae))
+* the Meals seed plans the whole week around today ([#524](https://github.com/coltoneshaw/homedashboard/issues/524)) ([f95ecea](https://github.com/coltoneshaw/homedashboard/commit/f95ecea8ea31abec99fff11539833268a5c88eea))
+
+
+### Performance
+
+* a page mounts only the open sheet, so closed sheets fetch nothing ([#550](https://github.com/coltoneshaw/homedashboard/issues/550)) ([2a71498](https://github.com/coltoneshaw/homedashboard/commit/2a714985ef315394784af6c6a4ecb596f8a74005))
+
+
+### Docs
+
+* ConnectionState.sample says what it means now ([#540](https://github.com/coltoneshaw/homedashboard/issues/540)) ([22d416e](https://github.com/coltoneshaw/homedashboard/commit/22d416e56fc8b14f8dea69285672c43286cae8e8))
+
 ## [0.6.0](https://github.com/coltoneshaw/homedashboard/compare/v0.5.0...v0.6.0) (2026-12-23)
 
 
