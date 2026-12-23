@@ -651,9 +651,42 @@ func TestSetupCodeIsNeverLogged(t *testing.T) {
 	if w.logs.Len() == 0 {
 		t.Fatal("the handler saw no lines, so this test proves nothing")
 	}
-	for _, pin := range []string{"4821"} {
-		if strings.Contains(w.logs.String(), pin) || strings.Contains(logged(t, w.testServer), pin) {
-			t.Errorf("a PIN is in a log")
-		}
+	pin := firstParentInput(code).PIN
+	if holdsPIN(w.logs.String(), pin) || holdsPIN(logged(t, w.testServer), pin) {
+		t.Errorf("a PIN is in a log")
+	}
+}
+
+// holdsPIN reports whether text has pin standing on its own. A log line is
+// full of digits and hex (a timestamp's nanoseconds, a duration, a request
+// id), and four digits turn up in them by chance, as in a line stamped
+// 03:51:08.844821243Z. A PIN that leaks is a value of its own, so
+// one that runs into more digits or hex is not it.
+func holdsPIN(text, pin string) bool {
+	return regexp.MustCompile(`(^|[^0-9a-fA-F])` + regexp.QuoteMeta(pin) + `([^0-9a-fA-F]|$)`).MatchString(text)
+}
+
+func TestHoldsPIN(t *testing.T) {
+	t.Parallel()
+	for _, tc := range []struct {
+		text string
+		want bool
+	}{
+		{`{"time":"2026-12-23T03:51:08.844821243Z"}`, false},
+		{`{"request_id":"9f4821ab03cd"}`, false},
+		{`{"duration":48210000}`, false},
+		{`{"pin":"4821"}`, true},
+		{`body: pin=4821&name=Alex`, true},
+		{`{"port":4821}`, true}, // strict on purpose: a bare number equal to the PIN is a hit, and the test server logs none
+		{`{"duration_ms":4821}`, true},
+		{`PIN 4821.`, true},
+		{`4821`, true},
+	} {
+		t.Run(tc.text, func(t *testing.T) {
+			t.Parallel()
+			if got := holdsPIN(tc.text, "4821"); got != tc.want {
+				t.Errorf("holdsPIN = %v, want %v", got, tc.want)
+			}
+		})
 	}
 }

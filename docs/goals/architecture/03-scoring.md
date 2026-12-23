@@ -203,12 +203,12 @@ A window never starts before the goal's `StartOn` or runs past its `DueOn` or `S
 
 | Case | Rule |
 |---|---|
-| A repeating goal starts partway through its period | The first window is clipped to start on `StartOn`. Its target is cut down: `Target * clipped days / unit days`, rounded down to the unit's step. The window is **left out** of the record: it is neither a hit nor a miss, and it neither extends nor breaks a streak. |
-| A repeating goal ends partway through its period (end date, closed, a change of period) | The same, for the last window. |
+| A repeating goal starts partway through its period | The first window is clipped to start on `StartOn`. Its target stays the goal's own target: every number and percent says the target the family typed. The ask, the pace and any "next by" are at the goal's ordinary rate, what a whole period asks for the days it has (`Target * clipped days / unit days`, rounded down to the step), never the whole target squeezed into the days left. A short window can only help: meeting its ordinary share is on track, only the own target is done, and it is never behind (push at most, a habit on fixed days too). It gives no push on the day the goal is made, nor when its ordinary share, rounded down to the goal's own step, is less than one whole unit: then it reads on track. A cap keeps its own cap. The window is **left out** of the record: it is neither a hit nor a miss, and it neither extends nor breaks a streak. |
+| A repeating goal ends partway through its period (end date, closed, a change of period) | The same, for the last window: the own target shown, the ordinary rate asked, never behind. |
 | A goal by a date starts partway through a rhythm | The first slice weighs its part, so a part share comes due at its end. A goal made on 15 December for the following year has 17 of December's 31 days come due on 1 January, which is less than one share. |
-| A paced repeating period is clipped | The period's target is cut down as above and the shares are spread over what remains. |
+| A paced repeating period is clipped | The period shows its own target and is paced at its ordinary rate over what remains, as above. Nothing carries into the first full period. |
 
-Example (recomputed): ten miles a week, step 0.1, started on a Wednesday. The first window is Wednesday to Sunday, five days of seven: `10 * 5 / 7 = 7.142`, rounded down to 7.1. The tile reads "0 of 7.1 mi this week" and that window is a dash in the record.
+Example (recomputed): ten miles a week, step 0.1, started on a Wednesday. The first window is Wednesday to Sunday, five days of seven. The tile reads "0 of 10 mi this week"; the ask is what a full week asks of five days, `10 * 5 / 7 = 7.142`, rounded down to 7.1 ("Add 7.1 miles by" that Sunday); and that window is a dash in the record.
 
 ## 5. Which rule a goal follows
 
@@ -254,7 +254,7 @@ Entries are sorted on a copy inside `Score`; the order they are handed in never 
 ### 6.1 The window and its amount
 
 - By a date, or a year: `S` is the stretch's first day, `E` is `DueOn`. The amount to cover, `A`, is `Target` for a total and `distance` for a level.
-- A repeating period paced by a smaller rhythm: the running period, clipped to the stretch and the goal's life. `A` is the period's target, cut down when the period is clipped (section 4.1).
+- A repeating period paced by a smaller rhythm: the running period, clipped to the stretch and the goal's life. `A` is the period's target at its ordinary rate: the target for a whole period, its share of the days for a clipped one (section 4.1). The target shown is the own target either way.
 
 ### 6.2 What has come due
 
@@ -349,7 +349,7 @@ Every number below was recomputed for this document with a script that follows s
 | 15 August | 7 | 7 | On track | 0 of 1 |
 | 31 December | 11 | 11 | On track: the last one is due today | 0 of 1 |
 
-The same goal set up on 15 June 2027: the year is cut to 200 days of 365 and the target to 6 (`12 * 200 / 365 = 6.57`, rounded down). June weighs 16 of 30 days, so `W` is 6,533,333. On 1 July 0.489 has come due and it reads "Not started"; on 1 August 1.408 has come due, the share is 0.918, and with nothing done it reads `push`. That year's mark is left out of the record.
+The same goal set up on 15 June 2027: the year is cut to 200 days of 365. It shows its own 12 and is paced at its ordinary rate, `12 * 200 / 365 = 6.57`, rounded down to 6. June weighs 16 of 30 days, so `W` is 6,533,333. On 1 July 0.489 has come due and it reads "Not started"; on 1 August 1.408 has come due, the share is 0.918, and with nothing done it reads `push`. That year's mark is left out of the record.
 
 **A cap of 300 a month, paced by the week,** in June 2026, which has 30 days and begins on a Monday: four whole weeks and two days, `W` 4,285,714, share 70.
 
@@ -376,7 +376,7 @@ The calendar units of the period from the stretch's first day to `asOfEff`, each
 From the term in force on the window's last day (on `asOfEff` for the running one):
 
 1. `T = Target`.
-2. Clipped shorter than its unit: `T = (T * clipped days / unit days).FloorTo(Step)`, and the window is **cut down**.
+2. Clipped shorter than its unit: `T` stays the goal's own target, the running window asks at the ordinary rate (`T * clipped days / unit days`, rounded down to the step), and the window is **cut down** (left out of the record).
 3. A target to reach, with `x` skipped days: `T = (T * (days - x) / days).FloorTo(Step)`. Skips do not change a cap.
 
 ### 7.3 A finished window's outcome
@@ -435,7 +435,7 @@ A week with Friday to Sunday not time (a run of days that covers part of a week:
 
 A habit may name fixed weekdays (Finn's class is Monday and Wednesday). Its period is the week, its rhythm is `each`, and its target is the number of weekdays in force, whatever the track holds; it is not stored twice.
 
-- **The items** are the scheduled days of the clipped week that are not skipped. Each is due at the end of its own day.
+- **The items** are the scheduled days of the whole week that are not skipped, in a week clipped by the start or stop too. Only the days of the clipped week come due, each at the end of its own day.
 - **Done** is the number of scheduled days that have a tick dated on that day. **There is no make-up day:** a tick on a day that is not scheduled counts for nothing in scoring, and a scheduled day that ended without its tick is missed for good. (A tick entered later and dated on the scheduled day is that day's tick.)
 - **Inside the week** it follows rule 1 by items: one scheduled day missed reads `push` from the next morning, two or more read `behind`, and nothing clears either before the week ends. The ask is the next scheduled day still open.
 - **The week** then ends as a window for the record and the streak: a hit when every scheduled, unskipped day was ticked on its day; otherwise missed. A week with no scheduled day left because skips took them all is `skipped`. The next Monday starts clean: nothing is due and it reads `on_track`.
@@ -575,7 +575,7 @@ Skips and time away can be made for any window or range, past, running or to com
 | Where | Effect |
 |---|---|
 | Rule 1 | No share is spread over a skipped day: a slice's weight leaves them out. A rhythm wholly skipped has nothing come due. |
-| Rule 2, part of a window | A target to reach is cut down to the share of its days that are left, rounded down to the step. A cap is not changed. |
+| Rule 2, part of a window | A target to reach is cut down to the share of its days that are not skipped, rounded down to the step. A cap is not changed. |
 | Rule 2, a whole window | `skipped`: it neither breaks nor extends a streak, and it neither breaks nor adds to a run of misses. A miss, a skipped week and a miss are two misses in a row. Its mark in the record is its own, told apart from hit, missed, caught up and left out (a window cut short); the word for it is "Skipped". |
 | A habit on fixed days | A skipped scheduled day is not an item. |
 | Catch-up | A skipped window between a miss and the next judged window ends the chance. |

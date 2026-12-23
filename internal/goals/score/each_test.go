@@ -118,15 +118,17 @@ func fixedDayEdges() []scoreCase {
 			// A tick on a day that is not scheduled does not start it.
 			{on: "2027-01-11", entries: ticksOn("2027-01-05"), want: []check{due("0"), health(NoHealth, ReasonNotStarted)}},
 		}},
-		// Started on a Wednesday: the first week holds one scheduled day.
+		// Started on a Wednesday: the first week still asks for both its
+		// scheduled days, and only Wednesday can come due.
 		{
 			name: "a week clipped by the start", def: with(mondayAndWednesday(), func(d *Definition) { d.StartOn = day("2027-01-06") }), trk: target("2"),
-			moments: at("2027-01-07", nil, of("1"), due("1"), health(Push, ReasonNone), runningIn("2027-01-06", "2027-01-10"), noAsk),
+			moments: at("2027-01-07", nil, of("2"), due("1"), health(Push, ReasonNone), runningIn("2027-01-06", "2027-01-10"), noAsk),
 		},
-		// Ends on a Monday: past it there is no running week and no ask.
+		// Ends on a Monday: past it there is no running week and no ask. The
+		// last week still asks for both its scheduled days.
 		{name: "past its end date", def: with(mondayAndWednesday(), func(d *Definition) { d.DueOn = day("2027-01-11") }), trk: target("2"), moments: []moment{
-			{on: "2027-01-11", entries: weekOne(), want: []check{of("1"), running("0", "1"), ask("1", "2027-01-11")}},
-			{on: "2027-01-20", entries: weekOne(), want: []check{of("1"), due("1"), health(Push, ReasonNone), noRunning, noAsk}},
+			{on: "2027-01-11", entries: weekOne(), want: []check{of("2"), running("0", "2"), ask("1", "2027-01-11")}},
+			{on: "2027-01-20", entries: weekOne(), want: []check{of("2"), due("1"), health(Push, ReasonNone), noRunning, noAsk}},
 		}},
 		{
 			name: "a week with every scheduled day skipped", def: mondayAndWednesday(), trk: target("2"),

@@ -134,10 +134,9 @@ func groupB() []scoreCase {
 			record(Hit, Missed))},
 		{name: "a_late_entry_turns_a_miss_into_a_hit", moments: at("2027-01-18", append(weeks("10", "9"), add("2027-01-17", "1")),
 			record(Hit, Hit), streak(2, 2), missedLast(false))},
-		// The first window is Wednesday to Sunday: 10 x 5 / 7 = 7.142, down
-		// to 7.1.
+		// The first window is Wednesday to Sunday, and it still asks for 10.
 		{name: "a_goal_started_on_a_wednesday", def: fromWednesday, moments: []moment{
-			{on: "2027-01-08", entries: []Entry{add("2027-01-07", "7.1")}, want: []check{runningIn("2027-01-06", "2027-01-10"), running("7.1", "7.1"), met(true)}},
+			{on: "2027-01-08", entries: []Entry{add("2027-01-07", "7.1")}, want: []check{runningIn("2027-01-06", "2027-01-10"), running("7.1", "10"), met(false)}},
 			{on: "2027-01-11", entries: []Entry{add("2027-01-07", "7.1")}, want: []check{
 				record(LeftOut), markIs(0, "2027-01-06", "2027-01-10", LeftOut), streak(0, 0), health(OnTrack, ReasonNone), running("0", "10"),
 			}},
@@ -147,11 +146,11 @@ func groupB() []scoreCase {
 			{on: "2027-01-14", entries: weeks("10"), want: []check{running("0", "5.7")}},
 			{on: "2027-01-18", entries: weeks("10", "6"), want: []check{record(Hit, Hit), streak(2, 2)}},
 		}},
-		// The last window is Monday to Wednesday: 10 x 3 / 7 = 4.285, down to 4.2.
+		// The last window is Monday to Wednesday, and it still asks for 10.
 		{name: "a_goal_that_ends_mid_week", def: endsWednesday, moments: []moment{
-			{on: "2027-03-09", entries: []Entry{add("2027-03-08", "4.2")}, want: []check{runningIn("2027-03-08", "2027-03-10"), running("4.2", "4.2")}},
+			{on: "2027-03-09", entries: []Entry{add("2027-03-08", "4.2")}, want: []check{runningIn("2027-03-08", "2027-03-10"), running("4.2", "10")}},
 			{on: "2027-03-11", entries: []Entry{add("2027-03-08", "4.2")}, want: []check{
-				markIs(9, "2027-03-08", "2027-03-10", LeftOut), noRunning, noAsk, done("4.2"), of("4.2"), missedLast(false),
+				markIs(9, "2027-03-08", "2027-03-10", LeftOut), noRunning, noAsk, done("4.2"), of("10"), missedLast(false),
 			}},
 		}},
 	}
