@@ -169,7 +169,7 @@ func (s *Service) find(ctx context.Context, in *shelfInput) (*shelfOutput, error
 		case ctx.Err() != nil:
 			return nil, kit.Fail(ctx, s.deps.Log, fmt.Errorf("movies: search: %w", ctx.Err()))
 		default:
-			kit.Log(ctx, s.deps.Log).Warn("movies: search could not ask seerr", "error", err)
+			kit.Log(ctx, s.deps.Log).Warn("movies: search could not ask seerr", "error", why(err))
 		}
 	}
 
@@ -236,7 +236,7 @@ func (s *Service) askSeerr(ctx context.Context, q string, now time.Time) ([]int6
 	}
 
 	// Only films never detailed: a read film is not asked about again.
-	unread, err := staleDetailIDs(ctx, s.deps.DB, ids, time.Time{}, searchMax)
+	unread, err := staleDetailIDs(ctx, s.deps.DB, ids, time.Time{}, searchMax, nil)
 	if err != nil {
 		return nil, fmt.Errorf("movies: pick films to read: %w", err)
 	}
@@ -249,7 +249,7 @@ func (s *Service) askSeerr(ctx context.Context, q string, now time.Time) ([]int6
 			defer func() { <-gate; wg.Done() }()
 			if _, err := s.fetchFilm(ctx, id); err != nil {
 				// It stays for grown-ups, and does not hold up the rest.
-				kit.Log(ctx, s.deps.Log).Warn("movies: could not read a found film from seerr", "film", id, "error", err)
+				kit.Log(ctx, s.deps.Log).Warn("movies: could not read a found film from seerr", "film", id, "error", why(err))
 			}
 		}()
 	}

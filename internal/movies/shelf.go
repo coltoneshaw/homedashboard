@@ -208,7 +208,7 @@ func (s *Service) pullShelf(ctx context.Context, conn *outside.Conn, root string
 	}
 
 	// Lists carry no certification: read the details of films not yet known.
-	stale, err := staleDetailIDs(ctx, s.deps.DB, ids, now.Add(-detailEvery), detailsPerRun)
+	stale, err := staleDetailIDs(ctx, s.deps.DB, ids, now.Add(-detailEvery), detailsPerRun, nil)
 	if err != nil {
 		return home.SyncReport{}, fmt.Errorf("movies: pick films to read: %w", err)
 	}
@@ -218,7 +218,7 @@ func (s *Service) pullShelf(ctx context.Context, conn *outside.Conn, root string
 		if err := s.readOnce(ctx, id, now.Add(-detailEvery)); err != nil {
 			// One film Seerr cannot detail stays unrated, so it is for
 			// grown-ups, and does not hold up the rest.
-			kit.Log(ctx, s.deps.Log).Warn("movies: could not read a shelf film from seerr", "film", id, "error", err)
+			kit.Log(ctx, s.deps.Log).Warn("movies: could not read a shelf film from seerr", "film", id, "error", why(err))
 			lastErr = err
 			continue
 		}
