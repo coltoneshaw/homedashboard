@@ -615,3 +615,42 @@ func TestParentPINValueNeverPrints(t *testing.T) {
 		}
 	}
 }
+
+// Where a refusal says parent_needed, the same write with a right parent's
+// PIN runs as the parent and is not refused: the capability check, and a
+// module's own check for a parent (arranging a board).
+func TestParentPINAnswersParentNeeded(t *testing.T) {
+	t.Parallel()
+	ts := newTestServer(t)
+	_, _, fi := pinPeople(t, ts)
+	wall := ts.AsDevice(t)
+	kid := ts.AsPerson(t, fi.ID)
+	board := wire.BoardInput{Items: []wire.BoardItem{{ID: "chores.mine", Widget: "chores.mine", Size: "2x2"}}}
+	lock := wire.ScreenLock{IsLocked: false}
+
+	for _, tc := range []struct {
+		name   string
+		client *apitest.Client
+		was    int64
+		method string
+		path   string
+		body   any
+	}{
+		{"the bare wall, a parent-only route", wall, 0, http.MethodPut, "/api/v1/session/lock", lock},
+		{"a kid, a parent-only route", kid, fi.ID, http.MethodPut, "/api/v1/session/lock", lock},
+		{"a kid arranging the main board", kid, fi.ID, http.MethodPut, "/api/v1/boards/today", board},
+	} {
+		resp := apitest.Do(t, tc.client, tc.method, tc.path, tc.body)
+		apitest.WantStatus(t, resp, http.StatusForbidden)
+		problem := apitest.Decode[struct {
+			Type string `json:"type"`
+		}](t, resp)
+		if problem.Type != kit.ParentNeeded {
+			t.Fatalf("%s without a PIN: type %q, want %q", tc.name, problem.Type, kit.ParentNeeded)
+		}
+		resp = apitest.Do(t, withPIN(tc.client, alexPIN), tc.method, tc.path, tc.body)
+		apitest.WantStatus(t, resp, http.StatusOK)
+		wantNoCookie(t, tc.name, resp)
+		wantStill(t, tc.client, tc.was)
+	}
+}
