@@ -511,11 +511,12 @@ func TestGoalsSwitchedOff(t *testing.T) {
 	}
 }
 
+// point is a number with a decimal place in it.
+var point = regexp.MustCompile(`\d\.\d`)
+
 // TestTheSeedIsGeneric holds the seed to what any family can keep: no
 // container is named for a year, and no sentence shows a decimal point
 // where the goal's unit has no decimals.
-var point = regexp.MustCompile(`\d\.\d`)
-
 func TestTheSeedIsGeneric(t *testing.T) {
 	t.Parallel()
 	w := seededWorld(t)
@@ -529,15 +530,18 @@ func TestTheSeedIsGeneric(t *testing.T) {
 	t.Run("amounts show the goal's own decimals", func(t *testing.T) {
 		for _, g := range w.seededGoals(t) {
 			for _, tr := range g.Tracks {
-				sentences := []string{tr.Standing}
+				sentences := []string{tr.Standing, tr.StandingInWords, tr.LastLabel}
 				if tr.Running != nil {
-					sentences = append(sentences, tr.Running.Label)
+					sentences = append(sentences, tr.Running.Label, tr.Running.LabelInWords)
 				}
 				if tr.Pace != nil {
-					sentences = append(sentences, tr.Pace.Text)
+					sentences = append(sentences, tr.Pace.Text, tr.Pace.TextInWords, tr.Pace.Short)
 				}
 				if tr.Ask != nil {
-					sentences = append(sentences, tr.Ask.Text)
+					sentences = append(sentences, tr.Ask.Text, tr.Ask.TextInWords, tr.Ask.Short)
+				}
+				if tr.Streak != nil {
+					sentences = append(sentences, tr.Streak.Label)
 				}
 				for _, s := range sentences {
 					if g.Unit.Decimals == 0 && point.MatchString(s) {
