@@ -76,6 +76,10 @@ type Config struct {
 	// is. Set, the Immich address defaults to one the app reroutes there and
 	// the API key is a made-up one, never the environment's.
 	MockImmichURL string
+	// MockMealieURL is MOCK_MEALIE_URL: where the stand-in Mealie (cmd/mock)
+	// is. Set, the Mealie address defaults to one the app reroutes there and
+	// the API token is a made-up one, never the environment's.
+	MockMealieURL string
 	// MockPublicURL is MOCK_PUBLIC_URL: the address a browser reaches the
 	// stand-ins at, when it is not the one the app calls (the app reaches
 	// them on a container network, the browser through a published port or
@@ -200,6 +204,9 @@ func FromEnv() (Config, error) {
 		return Config{}, err
 	}
 	if cfg.MockImmichURL, err = parseMockURL("MOCK_IMMICH_URL"); err != nil {
+		return Config{}, err
+	}
+	if cfg.MockMealieURL, err = parseMockURL("MOCK_MEALIE_URL"); err != nil {
 		return Config{}, err
 	}
 	if cfg.MockPublicURL, err = parseMockURL("MOCK_PUBLIC_URL"); err != nil {
@@ -392,6 +399,8 @@ func (c Config) MockURL(variable string) string {
 		return c.MockGoogleURL
 	case "MOCK_IMMICH_URL":
 		return c.MockImmichURL
+	case "MOCK_MEALIE_URL":
+		return c.MockMealieURL
 	}
 	return ""
 }

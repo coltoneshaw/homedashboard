@@ -2,7 +2,9 @@ package meals
 
 import (
 	"context"
+	"fmt"
 	"net/http"
+	"net/url"
 	"strings"
 
 	"github.com/danielgtaylor/huma/v2"
@@ -27,11 +29,49 @@ func (s *Service) Routes(api huma.API) {
 		s.get)
 }
 
-func toSummary(r *recipe) wire.MealRecipeSummary {
+func toSummary(r *recipe, editBase string) wire.MealRecipeSummary {
 	return wire.MealRecipeSummary{
 		ID: r.ID, Title: r.Title, CookPersonID: r.CookPersonID, PrepMin: r.PrepMin, CookMin: r.CookMin,
-		Servings: r.Servings, Note: r.Note, Description: r.Description,
+		Servings: r.Servings, Note: r.Note, Description: r.Description, EditURL: editURL(editBase, r.SourceSlug),
 	}
+}
+
+// editBase is the address a parent's browser uses for Mealie, or "" for a
+// reader who is not a parent and when a parent has not set it.
+func (s *Service) editBase(ctx context.Context) (string, error) {
+	if !auth.From(ctx).Parent() {
+		return "", nil
+	}
+	in, ok := kit.IntegrationOf(s.deps, MealieKey)
+	if !ok {
+		return "", nil
+	}
+	kept, err := s.deps.DB.Integration(ctx, MealieKey)
+	if err != nil {
+		return "", fmt.Errorf("meals: public address: %w", err)
+	}
+	return publicBase(kit.IntegrationSettings(&in, kept.Settings)["publicUrl"]), nil
+}
+
+// publicBase is a public address made safe to link to: http or https, a host,
+// nothing after the path. "" for anything else.
+func publicBase(raw string) string {
+	raw = strings.TrimRight(strings.TrimSpace(raw), "/")
+	u, err := url.Parse(raw)
+	if err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" ||
+		u.User != nil || u.RawQuery != "" || u.Fragment != "" {
+		return ""
+	}
+	return raw
+}
+
+// editURL is the link to a recipe in Mealie: its page under the address and
+// the recipe's slug. "" when either is missing.
+func editURL(base, slug string) string {
+	if base == "" || slug == "" {
+		return ""
+	}
+	return base + "/g/home/r/" + url.PathEscape(slug)
 }
 
 type listOutput struct{ Body wire.MealRecipeList }
@@ -41,9 +81,13 @@ func (s *Service) list(ctx context.Context, _ *struct{}) (*listOutput, error) {
 	if err != nil {
 		return nil, kit.Fail(ctx, s.deps.Log, err)
 	}
+	base, err := s.editBase(ctx)
+	if err != nil {
+		return nil, kit.Fail(ctx, s.deps.Log, err)
+	}
 	out := &listOutput{Body: wire.MealRecipeList{Recipes: make([]wire.MealRecipeSummary, 0, len(rows))}}
 	for i := range rows {
-		out.Body.Recipes = append(out.Body.Recipes, toSummary(&rows[i]))
+		out.Body.Recipes = append(out.Body.Recipes, toSummary(&rows[i], base))
 	}
 	return out, nil
 }
@@ -81,11 +125,15 @@ func (s *Service) read(ctx context.Context, q store.Querier, id int64, servings 
 	if err != nil {
 		return wire.MealRecipe{}, err
 	}
+	base, err := s.editBase(ctx)
+	if err != nil {
+		return wire.MealRecipe{}, err
+	}
 	if servings == 0 {
 		servings = r.Servings
 	}
 	out := wire.MealRecipe{
-		MealRecipeSummary: toSummary(&r), SourceURL: r.SourceURL,
+		MealRecipeSummary: toSummary(&r, base), SourceURL: r.SourceURL,
 		Ingredients: make([]wire.MealIngredient, 0, len(ings)),
 		Steps:       make([]wire.MealStep, 0, len(steps)),
 		Prep:        make([]wire.MealPrepStep, 0, len(prep)),
