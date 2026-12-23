@@ -25,7 +25,7 @@ import { AddJobButton } from '../parts/AddJobButton';
 import { JobRow } from '../parts/JobRow';
 import { PlaceBadge } from '../parts/PlaceBadge';
 import { ordinal } from '../parts/ordinal';
-import { useHere } from './useHere';
+import { useReader } from '../parts/useReader';
 
 interface PersonJobsProperties {
   name: string;
@@ -233,7 +233,7 @@ function Ticking(properties: Omit<PersonJobsProperties, 'onTick' | 'error'>) {
   const ticking = useTickChore();
   const unticking = useUntickChore();
   const error = ticking.error ?? unticking.error;
-  const here = useHere();
+  const here = useReader();
   const id = properties.person.personId;
   // A parent opens anyone's page; anyone else only their own.
   const href = here.isParent || here.personId === id ? `/me/${String(id)}` : undefined;

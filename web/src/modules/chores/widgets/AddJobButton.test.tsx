@@ -46,47 +46,72 @@ describe('the + job button', () => {
   ])('is drawn for $who: $sees', async ({ who, personId, sees }) => {
     show([person(3), grabs], who, choresStubs(), personId);
     expect(await screen.findByRole('heading', { name: 'Fi' })).toBeVisible();
-    expect(screen.queryAllByRole('button', { name: /^Add job for/ })).toHaveLength(sees ? 2 : 0);
+    expect(screen.queryAllByRole('button', { name: /^Add a job / })).toHaveLength(sees ? 2 : 0);
   });
 
   it('opens the form for that person, and for anyone on Up for grabs', async () => {
     show([person(3), grabs], 'parent');
-    await userEvent.click(await screen.findByRole('button', { name: 'Add job for Fi' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Add a job for Fi' }));
     let dialog = await screen.findByRole('dialog', { name: 'Add job' });
     expect(within(dialog).getByLabelText('Who')).toHaveDisplayValue('Fi');
     await userEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }));
-    await userEvent.click(screen.getByRole('button', { name: 'Add job for anyone' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Add a job anyone can do' }));
     dialog = await screen.findByRole('dialog', { name: 'Add job' });
     expect(within(dialog).getByLabelText('Who')).toHaveDisplayValue('Anyone');
   });
 
-  it('adds the job for that person through the server and closes', async () => {
-    const post = vi.fn((_request: { body: unknown }) =>
-      choreJob({ id: 99, title: 'Wash the car' }),
-    );
-    show([person(3)], 'parent', { ...choresStubs(), 'POST /chores/jobs': post });
-    await userEvent.click(await screen.findByRole('button', { name: 'Add job for Fi' }));
-    const dialog = await screen.findByRole('dialog', { name: 'Add job' });
-    await userEvent.type(within(dialog).getByRole('textbox', { name: /Job/ }), 'Wash the car');
-    await userEvent.click(within(dialog).getByRole('button', { name: 'Save' }));
-    expect(post).toHaveBeenCalledOnce();
-    expect(post.mock.calls[0]?.[0]).toMatchObject({
-      body: { title: 'Wash the car', personId: 3 },
-    });
-    expect(screen.queryByRole('dialog', { name: 'Add job' })).toBeNull();
-  });
+  it.each<{ from: string; tiles: Placement[]; open: string; body: object; hasPerson: boolean }>([
+    {
+      from: "Fi's tile",
+      tiles: [person(3)],
+      open: 'Add a job for Fi',
+      body: { personId: 3 },
+      hasPerson: true,
+    },
+    {
+      from: 'Up for grabs',
+      tiles: [grabs],
+      open: 'Add a job anyone can do',
+      body: {},
+      hasPerson: false,
+    },
+  ])(
+    'adds the job from $from through the server and closes',
+    async ({ tiles, open, body, hasPerson }) => {
+      const post = vi.fn((_request: { body: unknown }) =>
+        choreJob({ id: 99, title: 'Wash the car' }),
+      );
+      show(tiles, 'parent', { ...choresStubs(), 'POST /chores/jobs': post });
+      await userEvent.click(await screen.findByRole('button', { name: open }));
+      const dialog = await screen.findByRole('dialog', { name: 'Add job' });
+      await userEvent.type(within(dialog).getByRole('textbox', { name: /Job/ }), 'Wash the car');
+      await userEvent.click(within(dialog).getByRole('button', { name: 'Save' }));
+      expect(post).toHaveBeenCalledOnce();
+      const sent = post.mock.calls[0]?.[0].body;
+      expect(sent).toMatchObject({ title: 'Wash the car', ...body });
+      if (!hasPerson) expect(sent).not.toHaveProperty('personId');
+      expect(screen.queryByRole('dialog', { name: 'Add job' })).toBeNull();
+    },
+  );
 
-  it("shows the server's sentence and keeps the form when it refuses", async () => {
-    show([person(3)], 'parent', {
-      ...choresStubs(),
-      'POST /chores/jobs': () => refuse(422, 'That job is already on the list.'),
-    });
-    await userEvent.click(await screen.findByRole('button', { name: 'Add job for Fi' }));
-    const dialog = await screen.findByRole('dialog', { name: 'Add job' });
-    await userEvent.type(within(dialog).getByRole('textbox', { name: /Job/ }), 'Feed the cat');
-    await userEvent.click(within(dialog).getByRole('button', { name: 'Save' }));
-    expect(await within(dialog).findByText('That job is already on the list.')).toBeVisible();
-  });
+  it.each([
+    { status: 422, sentence: 'That job is already on the list.', more: {} },
+    { status: 403, sentence: 'Only a parent can add a job.', more: { code: 'parent_needed' } },
+  ])(
+    'shows the sentence and keeps the title when the server says $status',
+    async ({ status, sentence, more }) => {
+      show([person(3)], 'parent', {
+        ...choresStubs(),
+        'POST /chores/jobs': () => refuse(status, sentence, more),
+      });
+      await userEvent.click(await screen.findByRole('button', { name: 'Add a job for Fi' }));
+      const dialog = await screen.findByRole('dialog', { name: 'Add job' });
+      await userEvent.type(within(dialog).getByRole('textbox', { name: /Job/ }), 'Feed the cat');
+      await userEvent.click(within(dialog).getByRole('button', { name: 'Save' }));
+      expect(await within(dialog).findByText(sentence)).toBeVisible();
+      expect(within(dialog).getByRole('textbox', { name: /Job/ })).toHaveValue('Feed the cat');
+    },
+  );
 });
 
 describe('a name on a person tile', () => {
