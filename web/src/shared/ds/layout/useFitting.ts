@@ -104,5 +104,21 @@ export function useFitting<Element extends HTMLElement>(
         : { signature, level, shown: shown - 1 },
     );
   }, [level, shown, isChecked, signature]);
+  // Once settled, a row that changes height on its own (a font arriving, a name
+  // wrapping) without the box changing measures everything again.
+  useLayoutEffect(() => {
+    const box = reference.current;
+    if (!box || !isChecked) return undefined;
+    const rows = [...box.children].filter((element) => element instanceof HTMLElement);
+    const heights = () => rows.map((element) => element.offsetHeight).join(',');
+    const settled = heights();
+    const observer = new ResizeObserver(() => {
+      if (heights() !== settled) setFit({ signature, level: 0, shown: null });
+    });
+    for (const row of rows) observer.observe(row);
+    return () => {
+      observer.disconnect();
+    };
+  }, [level, shown, isChecked, signature]);
   return { ref: reference, level, shown };
 }
