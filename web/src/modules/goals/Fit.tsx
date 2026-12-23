@@ -33,8 +33,12 @@ export function Fit({ max, children }: FitProperties) {
 
   useLayoutEffect(() => {
     const element = root.current;
-    // No slack: a pixel over is a cut line. It only steps down, so it cannot flip.
-    if (element && level > 0 && element.scrollHeight > element.clientHeight) {
+    // No slack: a pixel over is a cut line. A list left with no row at all
+    // (only its "+N more") is too little room as well. It only steps down,
+    // so it cannot flip.
+    const isOver = element !== null && element.scrollHeight > element.clientHeight;
+    const isListEmpty = element?.querySelector('[role="list"]:empty') !== null;
+    if (element && level > 0 && (isOver || isListEmpty)) {
       setLevel(level - 1);
     }
   }, [level, children, pass]);
@@ -51,8 +55,14 @@ export function Fit({ max, children }: FitProperties) {
       setPass((count) => count + 1);
     });
     watch.observe(element);
+    // A list inside settles after this draws: look again when it changes.
+    const parts = new MutationObserver(() => {
+      setPass((count) => count + 1);
+    });
+    parts.observe(element, { childList: true, subtree: true });
     return () => {
       watch.disconnect();
+      parts.disconnect();
     };
   }, [max]);
 

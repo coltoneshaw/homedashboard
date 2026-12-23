@@ -119,11 +119,14 @@ function GoalTileView({
       ) : (
         // A bigger tile gives way from the bottom: the history first, then the
         // lines under the drawing, then the standing line, so its drawing keeps
-        // its room. A checklist is its steps alone: they show as many as fit
-        // and count the rest, so nothing else takes their room.
-        <Fit max={steps ? 0 : biggest}>
+        // its room. A checklist is its standing and its steps: the steps show
+        // as many as fit and count the rest, and the standing goes only when
+        // not one step would fit beside it.
+        <Fit max={steps ? 1 : biggest}>
           {(level) => (
-            <Stack gap="md" flex="1 0 auto" miw={0}>
+            // Steps fit themselves, so a checklist's box is the tile's room;
+            // anything else never shrinks below what it draws, so Fit sees it.
+            <Stack gap="md" flex={steps ? '1 1 0' : '1 0 auto'} mih={0} miw={0}>
               <GoalCardContent
                 title={goal.title}
                 owners={owners}

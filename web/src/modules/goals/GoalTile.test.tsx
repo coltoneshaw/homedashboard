@@ -1,10 +1,13 @@
 import { screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { useSearchParams } from 'react-router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { fitGap, fitLayout, fitLine, fitRow } from '@/test/fitLayout';
 import { goalsStubs } from '@/test/goalsHousehold';
 import { renderUi, stubApi } from '@/test/renderUi';
 import { refuse } from '@/test/stubApi';
 import { goal, goalDetail, goalStreak, goalTrack } from '@/test/wireFixtures';
+import { GOAL_SHEET } from './goalsBoard';
 import { GoalTile } from './GoalTile';
 
 const step = (id: number, title: string, isDone: boolean) => ({
@@ -14,6 +17,12 @@ const step = (id: number, title: string, isDone: boolean) => ({
   isGate: false,
   isDone,
 });
+
+// Which sheet the address opens, and for what.
+function OpenSheet() {
+  const [address] = useSearchParams();
+  return <p>{`${address.get('sheet') ?? 'none'} ${address.get('subject') ?? ''}`}</p>;
+}
 
 describe('GoalTile', () => {
   afterEach(() => {
@@ -42,14 +51,49 @@ describe('GoalTile', () => {
     else expect(screen.queryByText(/streak/)).toBeNull();
   });
 
-  it('in a 1x1 with no room for its drawing still says the goal and its number', async () => {
-    // Every box is a pixel too short, so the tile gives way to its least.
-    vi.spyOn(HTMLElement.prototype, 'scrollHeight', 'get').mockReturnValue(1);
-    const detail = goalDetail({ tracks: [goalTrack({ standing: '4 of 12 books' })] });
+  // A 1x1 gives way a part at a time: the streak first, then the drawing,
+  // whose place the goal's number takes. `over` is what does not fit.
+  it.each([
+    { name: 'all of it fits', over: 'nothing', hasStreak: true, hasDrawing: true },
+    { name: 'the streak does not', over: 'streak', hasStreak: false, hasDrawing: true },
+    { name: 'the drawing does not either', over: 'all', hasStreak: false, hasDrawing: false },
+  ])('a 1x1 where $name', async ({ over, hasStreak, hasDrawing }) => {
+    vi.spyOn(HTMLElement.prototype, 'scrollHeight', 'get').mockImplementation(function (
+      this: HTMLElement,
+    ) {
+      if (over === 'all') return 1;
+      return over === 'streak' && this.textContent.includes('week streak') ? 1 : 0;
+    });
+    const streak = goalStreak({ count: 5, best: 5, label: '5 week streak' });
+    const detail = goalDetail({ tracks: [goalTrack({ streak, standing: '4 of 12 books' })] });
     stubApi({ ...goalsStubs(), 'GET /goal-series/{id}': () => detail });
     renderUi(<GoalTile settings={{ seriesId: 1 }} size="1x1" />);
     expect(await screen.findByRole('heading', { name: detail.title })).toBeVisible();
-    expect(screen.getByText('4 of 12 books')).toBeVisible();
+    expect(screen.queryByText('5 week streak') !== null).toBe(hasStreak);
+    expect(screen.queryByRole('progressbar') !== null).toBe(hasDrawing);
+    // Drawn or not, the tile says how far the goal is.
+    if (!hasDrawing) expect(screen.getByText('4 of 12 books')).toBeVisible();
+  });
+
+  it('opens the goal from the line that counts its steps', async () => {
+    fitLayout(0);
+    const items = [1, 2, 3].map((id) => step(id, `Step ${String(id)}`, false));
+    stubApi({
+      ...goalsStubs(),
+      'GET /goal-series/{id}': () =>
+        goalDetail({
+          ...goal({ id: 7, seriesId: 7, title: 'Get ready to camp', shape: 'steps' }),
+          steps: items,
+        }),
+    });
+    renderUi(
+      <>
+        <GoalTile settings={{ seriesId: 7 }} size="2x1" />
+        <OpenSheet />
+      </>,
+    );
+    await userEvent.click(await screen.findByRole('button', { name: 'Show all 3 steps' }));
+    expect(screen.getByText(`${GOAL_SHEET} 7`)).toBeInTheDocument();
   });
 
   it('says so when the goal cannot be read', async () => {
@@ -85,8 +129,9 @@ describe('GoalTile', () => {
     },
   ])('draws a checklist: $name', async ({ room, steps, visible, hidden, more }) => {
     fitLayout(room);
+    // The last step is done, so it stays last: what is still to do comes first.
     const items = Array.from({ length: steps }, (_, index) =>
-      step(index + 1, `Step ${String(index + 1)}`, false),
+      step(index + 1, `Step ${String(index + 1)}`, index === steps - 1),
     );
     stubApi({
       ...goalsStubs(),
