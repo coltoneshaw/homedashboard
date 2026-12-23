@@ -225,9 +225,6 @@ func (s *Service) pull(ctx context.Context, conn *outside.Conn) (home.SyncReport
 	if err != nil {
 		return home.SyncReport{}, fmt.Errorf("meals: read mealie user: %w", err)
 	}
-	if err := s.deps.DB.WorkerStateSet(ctx, groupState, s.deps.DB.Now(), groupData{GroupSlug: group}); err != nil {
-		return home.SyncReport{}, fmt.Errorf("meals: keep group slug: %w", err)
-	}
 	list, err := s.readList(ctx, conn, root)
 	if err != nil {
 		return home.SyncReport{}, err
@@ -296,6 +293,11 @@ func (s *Service) pull(ctx context.Context, conn *outside.Conn) (home.SyncReport
 		}
 	}
 	s.recordRead(ctx, len(list), added, changed, archived, skipped)
+	// Kept only once the run has read Mealie through: its row is what says a
+	// sync has succeeded (see hint).
+	if err := s.deps.DB.WorkerStateSet(ctx, groupState, s.deps.DB.Now(), groupData{GroupSlug: group}); err != nil {
+		return home.SyncReport{}, fmt.Errorf("meals: keep group slug: %w", err)
+	}
 	report.Summary = strconv.Itoa(len(list)) + " recipes in Mealie."
 	if skipped > 0 {
 		report.Summary = strings.TrimSuffix(report.Summary, ".") + ", " + strconv.Itoa(skipped) + " skipped."
@@ -318,10 +320,14 @@ func (s *Service) recordRead(ctx context.Context, listed, added, changed, archiv
 }
 
 // hint tells a parent what a connected Mealie that gave no recipe means. It
-// reads only what is kept: a run has gone well and no recipe has ever come
-// from Mealie.
+// reads only what is kept: a sync has gone through (its groupState row is
+// written only then, so a Check alone leaves none) and no recipe has ever
+// come from Mealie.
 func (s *Service) hint(ctx context.Context, _ map[string]string, state string) string {
 	if state != kit.IntegrationConnected {
+		return ""
+	}
+	if _, err := s.deps.DB.WorkerStateGet(ctx, groupState); err != nil {
 		return ""
 	}
 	n, err := store.QueryOne(ctx, s.deps.DB, "count read recipes", store.Value[int],

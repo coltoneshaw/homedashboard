@@ -442,21 +442,54 @@ func TestASyncSaysWhatItReadAlsoWhenItIsNothing(t *testing.T) {
 
 func TestTheHintComesOnlyWhenAConnectedMealieHasNeverGivenARecipe(t *testing.T) {
 	t.Parallel()
-	w := newWorld(t, mealie.Token, "")
-	w.mock.Empty()
-	w.sync(t)
-	if h := w.state(t).SetupHint; h != "Connected. Mealie shows this key no recipes." {
-		t.Errorf("hint %q with nothing read", h)
+	const hint = "Connected. Mealie shows this key no recipes."
+	tests := []struct {
+		name string
+		run  func(t *testing.T, w *world)
+		want string
+	}{
+		{
+			name: "connected by a Check only gives no hint",
+			run: func(t *testing.T, w *world) {
+				w.mock.Empty()
+				apitest.WantStatus(t, apitest.Do(t, w.env.AsParent(t), http.MethodPost, integrationPath+"/check", nil), http.StatusOK)
+			},
+			want: "",
+		},
+		{
+			name: "one good sync with zero recipes gives the hint",
+			run: func(t *testing.T, w *world) {
+				w.mock.Empty()
+				w.sync(t)
+			},
+			want: hint,
+		},
+		{
+			name: "a sync that read recipes gives none",
+			run: func(t *testing.T, w *world) {
+				w.sync(t)
+			},
+			want: "",
+		},
+		{
+			name: "recipes read once and then none still give none",
+			run: func(t *testing.T, w *world) {
+				w.sync(t)
+				w.mock.Empty()
+				w.sync(t)
+			},
+			want: "",
+		},
 	}
-	w.mock.Restore()
-	w.sync(t)
-	if h := w.state(t).SetupHint; h != "" {
-		t.Errorf("hint %q after recipes came", h)
-	}
-	w.mock.Empty()
-	w.sync(t)
-	if h := w.state(t).SetupHint; h != "" {
-		t.Errorf("hint %q after recipes were read once", h)
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			w := newWorld(t, mealie.Token, "")
+			tt.run(t, w)
+			if h := w.state(t).SetupHint; h != tt.want {
+				t.Errorf("hint %q, want %q", h, tt.want)
+			}
+		})
 	}
 }
 
