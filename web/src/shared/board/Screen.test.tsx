@@ -1,12 +1,12 @@
 import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { IconHome } from '@tabler/icons-react';
 import { lockAudio } from '@/shared/sounds';
 import { PageBar } from '@/shared/ds';
 import { renderUi, stubApi } from '@/test/renderUi';
 import { sounds } from '@/test/wireFixtures';
 import type { Notice } from '@/lib/wire';
-import { IconHome } from '@tabler/icons-react';
 import { defineModule } from './module';
 import { Screen } from './Screen';
 
