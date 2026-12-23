@@ -21,6 +21,7 @@ import { modules } from './modules';
 
 const PIN = '1234';
 const TODAY = '2026-12-14';
+const FOR_PARENTS = 'Only for parents';
 const SENTENCE = 'That PIN is not right.';
 
 type Who = 'bare' | 'parent' | 'kid';
@@ -45,6 +46,7 @@ routes always ask.
 function serve(start: { who: Who; isLocked?: boolean }) {
   const server = { who: start.who, isLocked: start.isLocked ?? false };
   const plan = new Map<string, MealPlanDay>();
+  const reads = { plan: 0 };
   const sent: { route: string; pin: string | null; body: string }[] = [];
   stubApi({
     'GET /session': () => asWho(server.who, server.isLocked),
@@ -60,7 +62,26 @@ function serve(start: { who: Who; isLocked?: boolean }) {
     }),
     'GET /people': () => personList(),
     'GET /themes': () => ({ active: 'everyday', shown: '', themes: [] }),
-    'GET /notices': () => ({ notices: [] }),
+    // What only a signed-in parent is sent, on a topic the write does not tell.
+    'GET /notices': () => ({
+      notices:
+        server.who === 'parent'
+          ? [
+              {
+                id: 1,
+                type: 'test',
+                module: 'meals',
+                subject: '1',
+                kind: 'event',
+                level: 'attention',
+                title: FOR_PARENTS,
+                detail: '',
+                count: 1,
+                createdAt: '2026-12-14T16:00:00Z',
+              },
+            ]
+          : [],
+    }),
     'GET /idle/photos': () => idlePhotos({ state: 'notFound', photos: [] }),
     // Kid lock's own pad: a parent is signed in for the change, then out again.
     'POST /session/pin': () => {
@@ -71,13 +92,15 @@ function serve(start: { who: Who; isLocked?: boolean }) {
       server.who = 'bare';
       return new Response(null, { status: 204 });
     },
-    'GET /meals/plan': ({ query }) =>
-      mealPlan({
+    'GET /meals/plan': ({ query }) => {
+      reads.plan += 1;
+      return mealPlan({
         days: Array.from({ length: 7 }, (_, offset) => {
           const date = addDays(query.get('from') ?? TODAY, offset);
           return plan.get(date) ?? mealUnplannedDay(date);
         }),
-      }),
+      });
+    },
     'GET /meals/recipes': () =>
       mealRecipeList({ recipes: [mealRecipeSummary({ id: 2, title: 'Chicken fajitas' })] }),
     'PUT /meals/plan/{date}': ({ path, headers, body }) => {
@@ -123,7 +146,7 @@ function serve(start: { who: Who; isLocked?: boolean }) {
     },
   });
   renderUi(<App />, { route: '/meals' });
-  return { sent, server };
+  return { sent, server, reads };
 }
 
 async function planDinner() {
@@ -150,10 +173,15 @@ describe("a parent's PIN on the pad", () => {
   it('signs a parent in at a bare wall, and the next write needs no pad', async () => {
     const { sent } = serve({ who: 'bare' });
     await planDinner();
+    expect(screen.queryByText(FOR_PARENTS)).not.toBeInTheDocument();
     await tap(PIN);
     await padIsGone();
-    // The dock shows the parent and Done with no reload.
+    // The dock shows the parent's face and Done with no reload, and what the
+    // server sends a parent is drawn: the bare wall's answers were fetched again.
     expect(await screen.findByRole('button', { name: 'Done' })).toBeVisible();
+    const dock = within(screen.getByRole('navigation', { name: 'Screens' }));
+    expect(dock.getByRole('button', { name: 'Signed in: Alex' })).toBeVisible();
+    expect(await screen.findByText(FOR_PARENTS)).toBeVisible();
     await planDinner();
     await waitFor(() => {
       expect(sent.map((each) => each.pin)).toEqual([null, PIN, null]);
@@ -162,8 +190,12 @@ describe("a parent's PIN on the pad", () => {
   });
 
   it('covers one write with a kid signed in, and the kid stays; the next write asks again', async () => {
-    const { sent, server } = serve({ who: 'kid' });
+    const { sent, server, reads } = serve({ who: 'kid' });
     await screen.findByRole('button', { name: 'Done' });
+    await waitFor(() => {
+      expect(reads.plan).toBeGreaterThan(0);
+    });
+    const planReads = reads.plan;
     for (const pins of [
       [null, PIN],
       [null, PIN, null, PIN],
@@ -176,8 +208,11 @@ describe("a parent's PIN on the pad", () => {
       await done;
       expect(sent.map((each) => each.pin)).toEqual(pins);
     }
-    // Nobody was signed in by the pad: the kid is still the reader.
+    // Nobody was signed in by the pad: the kid is still the reader, still
+    // here, and what the screen holds was not fetched again.
     expect(server.who).toBe('kid');
+    expect(screen.getByRole('button', { name: 'Done' })).toBeVisible();
+    expect(reads.plan).toBe(planReads);
   });
 
   it('on a kid-locked screen covers one write, and the next asks again', async () => {

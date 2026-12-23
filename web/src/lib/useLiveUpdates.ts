@@ -50,7 +50,8 @@ session's kind and person, from the shell), reopens the stream once when it
 changes: a parent who signs in starts hearing what is for parents, and the
 screen stops hearing it when they sign out or their PIN runs out. Unknown
 (the session not yet answered) keeps whatever stream is open. A parent's PIN
-sent with one write changes no session, so it never reopens the stream.
+sent with one write changes no session and never reopens the stream, except at a
+bare screen, where the pad signs that parent in and the stream reopens for them.
 */
 export function useLiveUpdates(isEnrolled = true, reader?: string) {
   const client = useQueryClient();
