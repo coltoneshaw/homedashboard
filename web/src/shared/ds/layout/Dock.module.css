@@ -1,6 +1,6 @@
 /*
 One row at every width, never wider than its box. The dock folds itself to
-fit (Dock.tsx, dockFit.ts): what is not here is under Pages.
+fit (Dock.tsx, dockFit.ts): what is not here is under More.
 */
 /*
 A floating bar, not a boxed tile: a thinner line and a small, softer shadow than a
@@ -40,7 +40,7 @@ tile's, small enough to sit well inside the band's room below it.
   flex: none;
 }
 
-/* Room for the ring around whoever is here, so it never touches the name or Pages. */
+/* Room for the ring around the face acted for, so it never touches the words or More. */
 .faces {
   padding-inline: var(--mantine-spacing-xs);
 }
@@ -93,22 +93,41 @@ tile's, small enough to sit well inside the band's room below it.
     outline-offset: var(--mantine-spacing-xs);
   }
 
-  /* Folded to one face beside Who: a single thin ring, close to the face, clear of the next button. */
-  &[data-folded][aria-pressed='true'] {
-    outline-width: var(--wall-border-width);
-    outline-offset: calc(var(--mantine-spacing-xs) / 4);
+  /* Whose page this screen is showing: a dot under their face. */
+  &[aria-current='page'] {
+    position: relative;
   }
 
-  /* The parent who is here while they act for a kid: a small mark. */
-  &[data-behind] {
-    outline: var(--wall-border-width) dashed var(--mantine-color-text);
-    outline-offset: var(--mantine-spacing-xs);
+  &[aria-current='page']::after {
+    content: '';
+    position: absolute;
+    left: 50%;
+    bottom: calc(var(--mantine-spacing-xs) * -1.25);
+    width: calc(var(--mantine-spacing-xs) * 0.75);
+    height: calc(var(--mantine-spacing-xs) * 0.75);
+    border-radius: 50%;
+    background: var(--mantine-color-text);
+    transform: translateX(-50%);
+  }
+}
+
+/* Whoever is signed in, apart from the row: their face and name, beside Done. */
+.pill {
+  flex: none;
+  padding: calc(var(--mantine-spacing-xs) / 2);
+  padding-inline-end: var(--mantine-spacing-md);
+  border-radius: var(--mantine-radius-xl);
+  background: var(--mantine-primary-color-light);
+  color: var(--mantine-color-text);
+
+  &[data-quiet] {
+    padding-inline-end: calc(var(--mantine-spacing-xs) / 2);
   }
 }
 
 /*
 Past the last step (`data-last`), narrower than any phone the family uses: the faces scroll
-inside their own row so Pages and Done are never pushed off the screen.
+inside their own row so More, the pill and Done are never pushed off the screen.
 */
 .bar[data-last] .controls {
   flex: 0 1 auto;

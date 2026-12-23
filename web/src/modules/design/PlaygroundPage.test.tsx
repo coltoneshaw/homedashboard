@@ -385,7 +385,7 @@ describe('PlaygroundPage, every part together', () => {
     expect(await screen.findByText('Fi watered the plants')).toBeVisible();
     expect(sent.faces).toEqual([FI]);
     await waitFor(() => {
-      expect(dock.getByRole('button', { name: 'Fi' })).toHaveAttribute('aria-pressed', 'true');
+      expect(dock.getByRole('button', { name: 'Signed in: Fi' })).toBeVisible();
     });
     expect(dock.getByRole('button', { name: 'Done' })).toBeVisible();
   });
