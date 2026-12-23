@@ -130,6 +130,35 @@ describe('first time setup', () => {
     expect(sent).toMatchObject({ timezone: 'America/Chicago', color: '#9ec9ff' });
   });
 
+  it('offers the person colors as 44px swatches by name, no code, and sends the one tapped', async () => {
+    let sent: unknown;
+    stubApi({
+      'POST /session/setup/check': () => ({ firstParent: 'new' }),
+      'POST /session/setup': ({ body }) => {
+        sent = body;
+        return session({ kind: 'pin', canAdmin: true });
+      },
+    });
+    open();
+    await typeCode();
+    const sky = await screen.findByRole('radio', { name: 'Sky' });
+    expect(sky).toBeChecked();
+    expect(sky).toHaveStyle({ width: '44px', height: '44px' });
+    expect(screen.getAllByRole('radio')).toHaveLength(8);
+    expect(screen.getByRole('button', { name: 'Set up' }).closest('form')).not.toHaveTextContent(
+      '#',
+    );
+    await userEvent.click(screen.getByRole('radio', { name: 'Pink' }));
+    expect(screen.getByRole('radio', { name: 'Pink' })).toBeChecked();
+    expect(sky).not.toBeChecked();
+    await userEvent.type(screen.getByLabelText(/Your name/), 'Alex');
+    await userEvent.type(screen.getByLabelText(/Your PIN/), '4821');
+    await userEvent.type(screen.getByLabelText(/Screen name/), 'Hall');
+    await userEvent.click(screen.getByRole('button', { name: 'Set up' }));
+    expect(await screen.findByText('Hall is set up')).toBeVisible();
+    expect(sent).toMatchObject({ color: '#ffb3d4' });
+  });
+
   it("shows the server's sentence when the color is taken, and keeps the form", async () => {
     stubApi({
       'POST /session/setup/check': () => ({ firstParent: 'new' }),
