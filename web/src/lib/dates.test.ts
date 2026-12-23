@@ -6,6 +6,7 @@ import {
   fullDay,
   isoWeekOf,
   monthName,
+  monthYear,
   daySpan,
   longDay,
   minutesIn,
@@ -78,6 +79,7 @@ describe('dates', () => {
 
   it('names a month and a full day', () => {
     expect(monthName('2026-06-09')).toBe('June');
+    expect(monthYear('2026-12-22')).toBe('December 2026');
     expect(fullDay('2026-01-05')).toBe('Jan 5, 2026');
   });
 });
