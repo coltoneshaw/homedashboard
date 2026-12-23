@@ -50,13 +50,15 @@
 /* The narrow week: the day's name, then what is on. */
 .agendaRow {
   display: grid;
-  grid-template-columns: 7em minmax(0, 1fr);
+  grid-template-columns: 8em minmax(0, 1fr);
   gap: var(--mantine-spacing-sm);
-  align-items: baseline;
+  align-items: start;
 }
 
+/* The day's name keeps to its own width, the accent marking today. */
 .agendaDay {
   min-width: 0;
+  justify-self: start;
 }
 
 /* Every row shares the same seven columns, so a bar lines up with the days it covers. */

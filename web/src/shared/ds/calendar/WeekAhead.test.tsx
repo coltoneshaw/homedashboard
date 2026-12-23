@@ -75,7 +75,7 @@ function expectShown(shown: readonly string[], more: string | null) {
     else expect(screen.queryByText(name)).toBeNull();
   }
   if (more) expect(screen.getByText(more)).toBeVisible();
-  else expect(screen.queryByText(/more$|events$/)).toBeNull();
+  else expect(screen.queryByText(/more$|events( on .*)?$/)).toBeNull();
 }
 
 describe('the week on a tile that cannot grow', () => {
@@ -84,10 +84,10 @@ describe('the week on a tile that cannot grow', () => {
     { width: 0, room: 400, shown: all, more: null },
     { width: 0, room: 112, shown: ['Soccer', 'Piano', 'Dentist'], more: '+2 more' },
     { width: 0, room: 72, shown: ['Soccer', 'Dentist'], more: '+3 more' },
-    { width: 0, room: 48, shown: ['Dentist'], more: '4 events' },
+    { width: 0, room: 48, shown: ['Dentist'], more: '4 events on Mon 14' },
     { width: 390, room: 400, shown: all, more: null },
     { width: 390, room: 112, shown: ['Soccer', 'Piano'], more: '+3 more' },
-    { width: 390, room: 0, shown: [], more: '5 events' },
+    { width: 390, room: 0, shown: [], more: '5 entries this week' },
   ])(
     '$width wide with $room for each list shows $shown and $more',
     ({ width, room, shown, more }) => {
@@ -103,7 +103,8 @@ describe('the week on a tile that cannot grow', () => {
       layout(72, width);
       const onOpen = vi.fn();
       renderUi(<WeekAhead days={days} onOpen={onOpen} />);
-      await userEvent.click(screen.getByRole('button', { name: /^Show all \d+ events$/ }));
+      const [line] = screen.getAllByRole('button', { name: /^Show all \d+ / });
+      if (line) await userEvent.click(line);
       expect(onOpen).toHaveBeenCalled();
     },
   );
@@ -128,7 +129,7 @@ describe('the week on a tile that cannot grow', () => {
       order: ['Away', 'Soccer', 'Piano', 'Swim', 'Book club', 'Dentist'],
     },
   ])(
-    'narrow, a span from $from sits at the top of the first day it covers',
+    'narrow, a span from $from to $to sits at the top of each day it covers',
     ({ from, to, order }) => {
       layout(400, 390);
       renderUi(
@@ -146,6 +147,27 @@ describe('the week on a tile that cannot grow', () => {
       ).toEqual(order);
     },
   );
+
+  it("names each day's list and its line by the day when wide", () => {
+    layout(48);
+    renderUi(<WeekAhead days={days} onOpen={vi.fn()} />);
+    expect(screen.getByRole('list', { name: 'Events on Mon 14' })).toBeVisible();
+    expect(screen.getByRole('list', { name: 'Events on Tue 15' })).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Show all 4 events on Mon 14' })).toBeVisible();
+  });
+
+  it('shows a day with nothing on when narrow', () => {
+    layout(400, 390);
+    renderUi(
+      <WeekAhead
+        days={[...days, { date: '2026-12-16', weekday: 'Wed', day: 16, lines: [] }]}
+        onOpen={vi.fn()}
+      />,
+    );
+    const list = screen.getByRole('list', { name: 'This week' });
+    expect(within(list).getByText('Wed')).toBeVisible();
+    expect(within(list).getByText('Nothing on')).toBeVisible();
+  });
 
   it('puts back and next under the label when narrow, beside it when wide', () => {
     layout(400, 390);

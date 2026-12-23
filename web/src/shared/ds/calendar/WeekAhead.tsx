@@ -89,8 +89,8 @@ interface WeekAheadProperties {
   */
   actions?: ReactNode;
   /**
-  Back, next and Today. In the label row beside the actions; under it on a
-  narrow tile, so the label keeps its room.
+  Back, next and Today. In the label row beside the actions; under it on the
+  narrowest tile (a phone), so the label keeps its room.
   */
   nav?: ReactNode;
 }
@@ -117,11 +117,16 @@ calendar to open) every line shows, up to `maxLines`, and the rest are
 counted.
 */
 function DayLines({
+  name,
   lines,
   maxLines,
   onPick,
   onOpen,
 }: {
+  /**
+  The day, for a screen reader: "Wed 23".
+  */
+  name: string;
   lines: AheadDay['lines'];
   maxLines: number | undefined;
   onPick?: (id: string) => void;
@@ -131,8 +136,8 @@ function DayLines({
     return (
       <Box className={pick(classes, 'day')}>
         <FitList
-          label="Events"
-          noun="events"
+          label={`Events on ${name}`}
+          noun={`events on ${name}`}
           items={lines}
           keyOf={(line) => line.id}
           onMore={onOpen}
@@ -160,24 +165,25 @@ interface AgendaRow {
   The day's name, on its first row only.
   */
   day?: AheadDay;
-  line: DayLine;
+  /**
+  What is on. Left out, the day has nothing on.
+  */
+  line?: DayLine;
 }
 
 /**
-The week as one list, for a tile too narrow for seven columns: each day's
-things in order, the day named on its first row. What lasts whole days is on
-the first day of the week it covers, at the top. Days with nothing on are
-left out.
+The week as one list, for a tile too narrow for seven columns: every day in
+order, named on its first row, with what lasts whole days at the top of each
+day it covers, then the day's things. A day with nothing on says so.
 */
 function agendaOf(days: readonly AheadDay[], spans: readonly AheadSpan[]): AgendaRow[] {
-  // The first day of the week each span covers.
-  const firstOf = (span: AheadSpan) =>
-    days.find((day) => day.date >= span.from && day.date <= span.to)?.date;
-  return days.flatMap((day) => {
-    const starting = spans
-      .filter((span) => firstOf(span) === day.date)
+  return days.flatMap((day): AgendaRow | AgendaRow[] => {
+    const covering = spans
+      .filter((span) => span.from <= day.date && span.to >= day.date)
       .map((span) => ({ id: span.id, text: span.title, colors: [span.color] }));
-    return [...starting, ...datesFirst(day.lines)].map((line, at) => ({
+    const lines = [...covering, ...datesFirst(day.lines)];
+    if (lines.length === 0) return { id: day.date, day };
+    return lines.map((line, at) => ({
       id: `${day.date}:${line.id}`,
       line,
       ...(at === 0 && { day }),
@@ -188,18 +194,20 @@ function agendaOf(days: readonly AheadDay[], spans: readonly AheadSpan[]): Agend
 function DayName({ day }: { day: AheadDay }) {
   const SkyIcon = day.weather ? skies[day.weather.sky] : undefined;
   return (
-    <Group gap="xs" wrap="nowrap" align="baseline">
-      <Title order={5}>{day.weekday}</Title>
-      <Text size="sm">{day.day}</Text>
-      {SkyIcon && day.weather ? (
-        <Group gap="xs" wrap="nowrap" align="center">
-          <Icon of={SkyIcon} className={pick(classes, 'sky')} label={day.weather.sky} />
-          <Text size="sm" kind="strong">
-            {day.weather.high}°
-          </Text>
-        </Group>
-      ) : null}
-    </Group>
+    <Panel kind={day.isToday ? 'accent' : 'lane'} radius="sm" px="xs">
+      <Group gap="xs" wrap="nowrap" align="baseline">
+        <Title order={5}>{day.weekday}</Title>
+        <Text size="sm">{day.day}</Text>
+        {SkyIcon && day.weather ? (
+          <Group gap="xs" wrap="nowrap" align="center">
+            <Icon of={SkyIcon} className={pick(classes, 'sky')} label={day.weather.sky} />
+            <Text size="sm" kind="strong">
+              {day.weather.high}°
+            </Text>
+          </Group>
+        ) : null}
+      </Group>
+    </Panel>
   );
 }
 
@@ -211,9 +219,15 @@ function AgendaLine({
   onPick?: ((id: string) => void) | undefined;
 }) {
   return (
-    <Box className={pick(classes, 'agendaRow')} mod={{ first: row.day !== undefined }}>
+    <Box className={pick(classes, 'agendaRow')}>
       <Box className={pick(classes, 'agendaDay')}>{row.day ? <DayName day={row.day} /> : null}</Box>
-      <EventLine line={row.line} size="sm" {...(onPick && { onPick })} />
+      {row.line ? (
+        <EventLine line={row.line} size="sm" {...(onPick && { onPick })} />
+      ) : (
+        <Text size="sm" tone="quiet">
+          Nothing on
+        </Text>
+      )}
     </Box>
   );
 }
@@ -234,7 +248,6 @@ function Agenda({
   onOpen?: (() => void) | undefined;
 }) {
   const rows = agendaOf(days, spans);
-  if (rows.length === 0) return <Text tone="quiet">Nothing on this week</Text>;
   if (!onOpen) {
     return (
       <Stack gap="xs">
@@ -245,7 +258,13 @@ function Agenda({
     );
   }
   return (
-    <FitList label="This week" noun="events" items={rows} keyOf={(row) => row.id} onMore={onOpen}>
+    <FitList
+      label="This week"
+      noun="entries this week"
+      items={rows}
+      keyOf={(row) => row.id}
+      onMore={onOpen}
+    >
       {(row) => <AgendaLine row={row} onPick={onPick} />}
     </FitList>
   );
@@ -255,6 +274,11 @@ function Agenda({
 The narrowest a tile draws seven columns at: a day needs room for its words.
 */
 const weekWidth = spacingPx.xl * 40;
+
+/**
+The narrowest a tile keeps back and next beside its label and actions.
+*/
+const navWidth = spacingPx.xl * 28;
 
 /**
 The weather and the week together: what it is like now, then seven days
@@ -274,6 +298,7 @@ export function WeekAhead({
 }: WeekAheadProperties) {
   const { reference, width } = useWidth<HTMLDivElement>();
   const isNarrow = width > 0 && width < weekWidth;
+  const isNavBelow = width > 0 && width < navWidth;
   const NowIcon = now ? skies[now.sky] : undefined;
   const columns = { '--week-days': String(days.length) };
   const bars = spans
@@ -283,9 +308,9 @@ export function WeekAhead({
       return { ...span, start: first + 1, length: last - first + 1, isInWeek: first !== -1 };
     })
     .filter((bar) => bar.isInWeek && bar.length > 0);
-  // Narrow, back and next go under the label, so the label keeps its room.
+  // On the narrowest tile back and next go under the label, so the label keeps its room.
   const tools =
-    nav === undefined || isNarrow ? (
+    nav === undefined || isNavBelow ? (
       actions
     ) : (
       <Group gap="xs" wrap="nowrap">
@@ -378,6 +403,7 @@ export function WeekAhead({
         {days.map((day) => (
           <DayLines
             key={day.date}
+            name={`${day.weekday} ${String(day.day)}`}
             lines={datesFirst(day.lines)}
             maxLines={maxLines}
             onOpen={onOpen}
@@ -394,7 +420,7 @@ export function WeekAhead({
       {...(onOpen ? { onOpen } : {})}
       {...(tools === undefined ? {} : { actions: tools })}
     >
-      {isNarrow && nav !== undefined ? <Group justify="flex-end">{nav}</Group> : null}
+      {isNavBelow && nav !== undefined ? <Group justify="flex-end">{nav}</Group> : null}
       <Group ref={reference} gap="lg" wrap="nowrap" align="stretch" flex={1} mih={0} miw={0}>
         {now && NowIcon && !isNarrow ? (
           <>
