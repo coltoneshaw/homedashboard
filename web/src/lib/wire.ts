@@ -3710,6 +3710,16 @@ export interface Todo {
    */
   stars: number /* int */;
   note: string;
+  /**
+   * DueOn is the day it is due, YYYY-MM-DD. Absent when the source has no
+   * day for it.
+   */
+  dueOn?: string;
+  /**
+   * GivenBy is who gave it to this person. Absent when nobody did or the
+   * source does not record it.
+   */
+  givenBy?: number /* int64 */;
 }
 /**
  * TodoList is the answer from GET /api/v1/todos.
@@ -3720,6 +3730,36 @@ export interface TodoList {
    */
   date: string;
   items: Todo[];
+  /**
+   * List is the person's list: what their face counts and what is coming
+   * up. Present only when personId is asked for and the date is the
+   * household's today.
+   */
+  list?: PersonTodoList;
+}
+/**
+ * PersonTodoList is one person's list. Left is the number on their face and
+ * is always len(Overdue) + len(Today) + the Count of each notice; ComingUp is
+ * outside it.
+ */
+export interface PersonTodoList {
+  left: number /* int */;
+  overdue: Todo[];
+  today: Todo[];
+  notices: TodoNotice[];
+  comingUp: Todo[];
+}
+/**
+ * TodoNotice is a notice for the person that counts in their number.
+ */
+export interface TodoNotice {
+  id: number /* int64 */;
+  type: string;
+  title: string;
+  /**
+   * Count is how much of the number it is.
+   */
+  count: number /* int */;
 }
 /**
  * TodoResult is the answer from ticking or un-ticking a todo.

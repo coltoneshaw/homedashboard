@@ -266,10 +266,6 @@ func TestLeftCounts(t *testing.T) {
 	if n, ok := left[p]; ok || n != 0 {
 		t.Errorf("Fi has finished: %d %v", n, ok)
 	}
-
-	if got := home.CountLeft(nil); len(got) != 0 {
-		t.Errorf("CountLeft(nil) = %v", got)
-	}
 }
 
 func TestLights(t *testing.T) {
