@@ -1,10 +1,12 @@
 package meals_test
 
 import (
+	"encoding/json"
 	"net/http"
 	"slices"
 	"strconv"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -464,5 +466,104 @@ func TestAnArchivedRecipeLeavesTheItem(t *testing.T) {
 		if step.name == "deleted" && items[0].RecipeID != nil {
 			t.Errorf("recipeId = %v after the recipe went, want none", *items[0].RecipeID)
 		}
+	}
+}
+
+// raceAdds posts the bodies at once, held at a gate until every request is
+// ready, and returns the answers' statuses and problem sentences.
+func raceAdds(t *testing.T, c *apitest.Client, bodies []wire.AddMealGrocery) (statuses []int, sentences []string) {
+	t.Helper()
+	gate := make(chan struct{})
+	var wg, ready sync.WaitGroup
+	var mu sync.Mutex
+	for _, b := range bodies {
+		wg.Add(1)
+		ready.Add(1)
+		go func() {
+			defer wg.Done()
+			ready.Done()
+			<-gate
+			resp := addGrocery(t, c, b)
+			defer resp.Body.Close()
+			var problem struct {
+				Detail string `json:"detail"`
+			}
+			if resp.StatusCode >= 400 {
+				_ = json.NewDecoder(resp.Body).Decode(&problem)
+			}
+			mu.Lock()
+			statuses = append(statuses, resp.StatusCode)
+			sentences = append(sentences, problem.Detail)
+			mu.Unlock()
+		}()
+	}
+	ready.Wait()
+	close(gate)
+	wg.Wait()
+	return statuses, sentences
+}
+
+func TestParallelAddsOfOneThingAreOneItemWithTheSum(t *testing.T) {
+	t.Parallel()
+	env := moduletest.New(t)
+	wall := env.AsDevice(t)
+	const n = 12
+	one := "1"
+	bodies := make([]wire.AddMealGrocery, n)
+	for i := range bodies {
+		bodies[i] = wire.AddMealGrocery{Name: "Milk", Unit: "l", Quantity: &one}
+	}
+	statuses, _ := raceAdds(t, wall, bodies)
+	created := 0
+	for _, s := range statuses {
+		switch s {
+		case http.StatusCreated:
+			created++
+		case http.StatusOK:
+		default:
+			t.Errorf("status = %d, want 200 or 201", s)
+		}
+	}
+	if created != 1 {
+		t.Errorf("%d adds created the item, want 1", created)
+	}
+	items := groceryList(t, wall)
+	if len(items) != 1 || items[0].Quantity == nil || *items[0].Quantity != "12" {
+		t.Errorf("list = %+v, want one Milk of 12", items)
+	}
+}
+
+func TestParallelAddsPastTheCapStopAtTwoHundred(t *testing.T) {
+	t.Parallel()
+	env := moduletest.New(t)
+	wall := env.AsDevice(t)
+	if err := store.Exec(t.Context(), env.DB, "fill", `
+		INSERT INTO grocery_items (name, created_at) SELECT 'Item ' || n, now() FROM generate_series(1, 199) n`); err != nil {
+		t.Fatal(err)
+	}
+	const n = 10
+	bodies := make([]wire.AddMealGrocery, n)
+	for i := range bodies {
+		bodies[i] = wire.AddMealGrocery{Name: "New " + strconv.Itoa(i)}
+	}
+	statuses, sentences := raceAdds(t, wall, bodies)
+	created := 0
+	for i, s := range statuses {
+		switch s {
+		case http.StatusCreated:
+			created++
+		case http.StatusConflict:
+			if sentences[i] != "The list is full." {
+				t.Errorf("sentence = %q", sentences[i])
+			}
+		default:
+			t.Errorf("status = %d, want 201 or 409", s)
+		}
+	}
+	if created != 1 {
+		t.Errorf("%d adds got in, want 1", created)
+	}
+	if got := len(groceryList(t, wall)); got != 200 {
+		t.Errorf("list holds %d, want 200", got)
 	}
 }

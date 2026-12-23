@@ -123,6 +123,15 @@ func mergeGrocery(ctx context.Context, q store.Querier, name, unit string, milli
 		RETURNING `+groceryColumns, name, unit, milli)
 }
 
+// groceryLockKey names the advisory lock every add to the list takes.
+const groceryLockKey = "meals.groceries"
+
+// lockGroceries holds the list's lock until the transaction ends, so adds are
+// one at a time: the cap and the merge cannot race.
+func lockGroceries(ctx context.Context, tx store.Tx) error {
+	return store.Exec(ctx, tx, "lock groceries", `SELECT pg_advisory_xact_lock(hashtext($1))`, groceryLockKey)
+}
+
 // insertGrocery adds an item unless the list is full. ErrNotFound when it is.
 func insertGrocery(ctx context.Context, q store.Querier, g *grocery, at time.Time) (grocery, error) {
 	return store.QueryOne(ctx, q, "insert grocery", scanGrocery, `
@@ -177,27 +186,57 @@ func (s *Service) addGrocery(ctx context.Context, in *addGroceryInput) (*grocery
 		g.AddedBy = &actor
 	}
 	now := s.deps.Clock.Now()
-	// Anything ticked and past its keeping time goes with the next add.
-	if err = store.Exec(ctx, s.deps.DB, "drop old ticked groceries",
-		`DELETE FROM grocery_items WHERE ticked_at IS NOT NULL AND ticked_at <= $1`, now.Add(-tickedKeep)); err != nil {
-		return nil, kit.Fail(ctx, s.deps.Log, err)
-	}
-	merged, err := mergeGrocery(ctx, s.deps.DB, g.Name, g.Unit, milli)
-	if err == nil {
-		return &groceryOutput{Status: http.StatusOK, Body: toGroceryWire(ctx, &merged)}, nil
-	}
-	if !errors.Is(err, store.ErrNotFound) {
-		return nil, kit.Fail(ctx, s.deps.Log, err)
-	}
-	made, err := insertGrocery(ctx, s.deps.DB, &g, now)
-	if errors.Is(err, store.ErrNotFound) {
-		err = kit.Refuse("The list is full.")
+	// Two adds of one thing can race; the lock inside addOnce orders them, and
+	// a conflict that still gets through is a merge, tried once more.
+	var out *groceryOutput
+	for attempt := range 2 {
+		out, err = s.addOnce(ctx, &g, milli, now)
+		if !errors.Is(err, store.ErrConflict) || attempt == 1 {
+			break
+		}
 	}
 	err = kit.When(err, store.ErrConflict, "That is already on the list.")
 	if err != nil {
 		return nil, kit.Fail(ctx, s.deps.Log, err)
 	}
-	return &groceryOutput{Status: http.StatusCreated, Body: toGroceryWire(ctx, &made)}, nil
+	return out, nil
+}
+
+// addOnce is one add in one transaction. The list's lock comes first, so the
+// merge, the count of open items and the insert see the same list.
+func (s *Service) addOnce(ctx context.Context, g *grocery, milli *int64, now time.Time) (*groceryOutput, error) {
+	var out *groceryOutput
+	err := s.deps.DB.InTx(ctx, func(tx store.Tx) error {
+		if err := lockGroceries(ctx, tx); err != nil {
+			return err
+		}
+		// Anything ticked and past its keeping time goes with the next add.
+		if err := store.Exec(ctx, tx, "drop old ticked groceries",
+			`DELETE FROM grocery_items WHERE ticked_at IS NOT NULL AND ticked_at <= $1`, now.Add(-tickedKeep)); err != nil {
+			return err
+		}
+		merged, err := mergeGrocery(ctx, tx, g.Name, g.Unit, milli)
+		if err == nil {
+			out = &groceryOutput{Status: http.StatusOK, Body: toGroceryWire(ctx, &merged)}
+			return nil
+		}
+		if !errors.Is(err, store.ErrNotFound) {
+			return err
+		}
+		made, err := insertGrocery(ctx, tx, g, now)
+		if errors.Is(err, store.ErrNotFound) {
+			return kit.Refuse("The list is full.")
+		}
+		if err != nil {
+			return err
+		}
+		out = &groceryOutput{Status: http.StatusCreated, Body: toGroceryWire(ctx, &made)}
+		return nil
+	})
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
 }
 
 // checkedGrocery reads a body into an item and its amount in thousandths.

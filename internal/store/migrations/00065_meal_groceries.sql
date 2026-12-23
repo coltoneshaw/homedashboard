@@ -13,9 +13,9 @@ CREATE TABLE grocery_items (
     note           TEXT        NOT NULL DEFAULT '' CHECK (char_length(note) <= 200),
     recipe_id      BIGINT      NULL REFERENCES meal_recipes (id) ON DELETE SET NULL,
     for_date       DATE        NULL,
-    added_by_id       BIGINT      NULL REFERENCES people (id) ON DELETE SET NULL,
+    added_by_id    BIGINT      NULL REFERENCES people (id) ON DELETE SET NULL,
     ticked_at      TIMESTAMPTZ NULL,
-    ticked_by_id      BIGINT      NULL REFERENCES people (id) ON DELETE SET NULL,
+    ticked_by_id   BIGINT      NULL REFERENCES people (id) ON DELETE SET NULL,
     created_at     TIMESTAMPTZ NOT NULL
 );
 CREATE UNIQUE INDEX grocery_items_open_key ON grocery_items (lower(btrim(name)), lower(btrim(unit))) WHERE ticked_at IS NULL;
