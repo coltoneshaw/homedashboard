@@ -1,25 +1,18 @@
 import type { FormField } from '@/shared/ds';
 import type { GoalChange, GoalContainer, GoalDetail, GoalNew, GoalType } from '@/lib/wire';
+import { blankNewGoal, newGoalBody, newGoalFields, settle } from './newGoal';
+import type { NewGoalDraft } from './newGoal';
 
 /**
 What the goal form holds while it is being filled in. Numbers are typed as
 words and read when it is sent.
 */
-export interface GoalDraft {
+export interface GoalDraft extends NewGoalDraft {
   title: string;
-  /**
-  A goal type's key. Chosen when the goal is made; a goal's kind never changes.
-  */
-  kind: string;
   /**
   The pillar's container id, as the select holds it.
   */
   container: string;
-  /**
-  What it adds up to, for a count or a level.
-  */
-  target: string;
-  due: string;
   why: string;
   owners: readonly number[];
   supporters: readonly number[];
@@ -38,28 +31,12 @@ export interface Offered {
   color: string;
 }
 
-type Frame = GoalNew['frame'];
-
 /**
 The pillar a goal sits in, by the way down to it: "Keep moving", "Home / Read more".
 */
 function containerWay(container: GoalContainer): string {
   const names = container.path.slice(1).map((part) => part.name);
   return names.length === 0 ? container.name : names.join(' / ');
-}
-
-/**
-A goal type that is a number to reach: it needs a target.
-*/
-function isNumberGoal(type: GoalType | undefined): boolean {
-  return type?.shape === 'total' || type?.shape === 'level';
-}
-
-/**
-The goal types this form can make: a list needs steps, which it has no field for.
-*/
-function makeableTypes(types: readonly GoalType[]): GoalType[] {
-  return types.filter((type) => type.shape !== 'steps');
 }
 
 /**
@@ -70,19 +47,21 @@ export function blankDraft(
   containers: readonly GoalContainer[],
   owners: readonly number[],
 ): GoalDraft {
-  return {
-    title: '',
-    kind: makeableTypes(types)[0]?.key ?? '',
-    container: String(
-      (containers.find((each) => each.parentId !== undefined) ?? containers[0])?.id ?? '',
-    ),
-    target: '',
-    due: '',
-    why: '',
-    owners,
-    supporters: [],
-    tracking: 'shared',
-  };
+  return settle(
+    {
+      ...blankNewGoal,
+      title: '',
+      kind: types[0]?.key ?? '',
+      container: String(
+        (containers.find((each) => each.parentId !== undefined) ?? containers[0])?.id ?? '',
+      ),
+      why: '',
+      owners,
+      supporters: [],
+      tracking: 'shared',
+    },
+    types,
+  );
 }
 
 /**
@@ -90,10 +69,11 @@ A draft for a goal that is there: what the form may change, as it stands.
 */
 export function draftOf(goal: GoalDetail): GoalDraft {
   return {
+    ...blankNewGoal,
+    isNew: false,
     title: goal.title,
     kind: goal.typeKey,
     container: String(goal.containerId),
-    target: '',
     due: goal.dueOn ?? '',
     why: goal.why,
     owners: goal.ownerIds,
@@ -118,7 +98,6 @@ for; changing one asks only what the server lets change.
 */
 export function goalFields({ goal, types, containers, people }: FieldsFor): FormField<GoalDraft>[] {
   const isNew = goal === undefined;
-  const typeOf = (draft: GoalDraft) => types.find((each) => each.key === draft.kind);
   const isForPeople = () => isNew || goal.audience === 'people';
   return [
     {
@@ -133,19 +112,10 @@ export function goalFields({ goal, types, containers, people }: FieldsFor): Form
       kind: 'select',
       key: 'kind',
       label: 'Kind',
-      options: makeableTypes(types).map((type) => ({ value: type.key, label: type.label })),
+      options: types.map((type) => ({ value: type.key, label: type.label })),
       isShown: () => isNew,
     },
-    {
-      kind: 'text',
-      key: 'target',
-      label: 'Target',
-      description: 'A number, like 12',
-      isRequired: true,
-      pattern: /^\d+(\.\d+)?$/,
-      patternError: 'Write a number, like 12',
-      isShown: (draft) => isNew && isNumberGoal(typeOf(draft)),
-    },
+    ...newGoalFields<GoalDraft>(types),
     {
       kind: 'select',
       key: 'container',
@@ -158,6 +128,7 @@ export function goalFields({ goal, types, containers, people }: FieldsFor): Form
       label: 'By when',
       // A change cannot clear a date, so a goal that has one keeps one.
       isRequired: goal?.dueOn !== undefined,
+      isShown: () => !isNew,
     },
     {
       kind: 'people',
@@ -198,35 +169,21 @@ export function goalFields({ goal, types, containers, people }: FieldsFor): Form
 }
 
 /**
-The frame a new goal takes: a date when it has one and the type allows it,
-else the year, else the first the type offers.
-*/
-function frameFor(type: GoalType | undefined, hasDue: boolean): Frame {
-  const frames = type?.frames ?? [];
-  const order: Frame[] = [hasDue ? 'by_date' : 'year', 'year', 'repeating', 'open', 'by_date'];
-  return order.find((each) => frames.includes(each)) ?? 'open';
-}
-
-/**
 What making a goal says.
 */
 export function newGoalOf(draft: GoalDraft, types: readonly GoalType[], today: string): GoalNew {
-  const type = types.find((each) => each.key === draft.kind);
-  const due = draft.due.trim();
   const why = draft.why.trim();
   const isForPeople = draft.owners.length > 0;
   return {
     containerId: Number(draft.container),
     title: draft.title.trim(),
     typeKey: draft.kind,
-    frame: frameFor(type, due !== ''),
     startOn: today,
     audience: isForPeople ? 'people' : 'household',
     tracking: isForPeople && draft.owners.length > 1 ? draft.tracking : 'shared',
     ownerIds: [...draft.owners],
     supportIds: [...draft.supporters],
-    ...(isNumberGoal(type) && { targetMilli: Math.round(Number(draft.target) * 1000) }),
-    ...(due !== '' && { dueOn: due }),
+    ...newGoalBody(draft, types),
     ...(why !== '' && { why }),
   };
 }
