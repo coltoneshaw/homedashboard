@@ -567,3 +567,10 @@ func lockContainerWrite(ctx context.Context, q store.Querier, id int64) (contain
 	return store.QueryOne(ctx, q, fmt.Sprintf("lock goal container %d", id), scanContainer,
 		`SELECT `+containerColumns+` FROM goal_containers WHERE id = $1 FOR UPDATE`, id)
 }
+
+// deleteGoal removes a goal and, with it, its tracks, steps and people.
+// store.ErrReferenced when an entry or a goal that continues it holds on to
+// it, store.ErrNotFound when there is none.
+func deleteGoal(ctx context.Context, q store.Querier, id int64) error {
+	return store.ExecOne(ctx, q, fmt.Sprintf("delete goal %d", id), `DELETE FROM goals WHERE id = $1`, id)
+}

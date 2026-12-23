@@ -32,6 +32,12 @@ func (s *Service) registerGoalWrites(api huma.API) {
 			"whole list for that role. State closed with an outcome closes the goal "+
 			"today; state active opens a closed one again. Only a parent changes a goal."),
 		kit.Tells("goals.goal.changed", moduleID, "todos")), s.changeGoalRoute)
+	huma.Register(api, kit.Op("delete-goal", http.MethodDelete, "/goals/{id}",
+		"Delete a goal made by mistake", tag, auth.CapWall, kit.Status(http.StatusNoContent),
+		kit.Describe("Removes a goal with its numbers, steps and people. A goal with any entry, voided or not, "+
+			"cannot be deleted (409): close it instead. Who may is the same as for changing a goal, and a goal "+
+			"the reader may not see is a 404."),
+		kit.Tells("goals.goal.deleted", moduleID, "todos")), s.deleteGoalRoute)
 	huma.Register(api, kit.Op("set-goal-step", http.MethodPut, "/goals/{id}/steps/{stepId}",
 		"Tick a step or put it back", tag, auth.CapWall,
 		kit.Describe("Ticking logs the step for today; putting it back voids the tick. Who may is the same as "+
@@ -68,6 +74,13 @@ func (s *Service) changeGoalRoute(ctx context.Context, in *changeGoalInput) (*go
 		return nil, kit.Fail(ctx, s.deps.Log, err)
 	}
 	return &goalDetailOutput{Body: out}, nil
+}
+
+func (s *Service) deleteGoalRoute(ctx context.Context, in *kit.IDPath) (*struct{}, error) {
+	if err := s.deleteGoal(ctx, in.ID); err != nil {
+		return nil, kit.Fail(ctx, s.deps.Log, err)
+	}
+	return nil, nil
 }
 
 func (s *Service) setGoalStepRoute(ctx context.Context, in *setStepInput) (*goalDetailOutput, error) {
@@ -454,6 +467,41 @@ func (s *Service) changeGoal(ctx context.Context, id int64, in wire.GoalChange) 
 		return wire.GoalDetail{}, fmt.Errorf("goals: change goal %d: %w", id, err)
 	}
 	return s.detailOf(ctx, id)
+}
+
+// deleteGoal removes a goal that has no entry and that no other goal
+// continues, and says so in the log.
+func (s *Service) deleteGoal(ctx context.Context, id int64) error {
+	v, err := s.open(ctx)
+	if err != nil {
+		return err
+	}
+	g, err := s.one(ctx, v, id)
+	if err != nil {
+		return err
+	}
+	if !canManage(v.who) {
+		return home.ErrForbidden
+	}
+	if slices.ContainsFunc(v.links, func(l goalLink) bool { return l.ContinuesGoalID != nil && *l.ContinuesGoalID == id }) {
+		return kit.Refuse("Another goal continues this one.")
+	}
+	err = s.deps.DB.InTx(ctx, func(tx store.Tx) error {
+		if _, err := lockGoal(ctx, tx, id); err != nil {
+			return err
+		}
+		return deleteGoal(ctx, tx, id)
+	})
+	if err != nil {
+		err = kit.When(err, store.ErrReferenced, "This goal has entries. Close it instead.")
+		return fmt.Errorf("goals: delete goal %d: %w", id, err)
+	}
+	if err := kit.Record(ctx, s.deps, kit.Entry{
+		Module: moduleID, Kind: "delete", Subject: g.row.Title, Title: fmt.Sprintf("Deleted the goal %q", g.row.Title),
+	}); err != nil {
+		kit.Log(ctx, s.deps.Log).Warn("goals: record delete", "goal", id, "err", err)
+	}
+	return nil
 }
 
 // changeWords takes the words sent.

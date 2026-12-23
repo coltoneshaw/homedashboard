@@ -3,10 +3,12 @@ package goals_test
 import (
 	"fmt"
 	"net/http"
+	"reflect"
 	"slices"
 	"testing"
 
 	"github.com/coltoneshaw/homedashboard/internal/apitest"
+	"github.com/coltoneshaw/homedashboard/internal/auth"
 	"github.com/coltoneshaw/homedashboard/internal/goals"
 	"github.com/coltoneshaw/homedashboard/internal/wire"
 )
@@ -410,4 +412,150 @@ func TestSmallestValidBodyPerKind(t *testing.T) {
 			}
 		})
 	}
+}
+
+func TestDeleteGoal(t *testing.T) {
+	t.Parallel()
+	w := newWorld(t, march10)
+	box := goals.AContainer(t, w.db)
+	path := func(id int64) string { return fmt.Sprintf("/api/v1/goals/%d", id) }
+	// theWall is a wall a parent has locked.
+	lockedWall := func(t *testing.T) *apitest.Client {
+		t.Helper()
+		if err := w.env.Auth.SetPIN(t.Context(), w.alex.ID, "2468"); err != nil {
+			t.Fatal(err)
+		}
+		wall := w.env.AsDevice(t)
+		token, _, err := w.env.Auth.OpenPinSession(t.Context(), wall.DeviceID, w.alex.ID)
+		if err != nil {
+			t.Fatal(err)
+		}
+		parent := wall.With("X-Signed-In", "yes")
+		parent.SetCookie(auth.PinCookieName, token)
+		apitest.WantStatus(t, apitest.Do(t, parent, http.MethodPut, "/api/v1/session/lock", wire.ScreenLock{IsLocked: true}), http.StatusOK)
+		return wall
+	}
+	entryOn := func(t *testing.T, g goals.MadeGoal, opts ...goals.EntryOpt) {
+		t.Helper()
+		goals.Logged(t, w.db, g.Tracks[0], march10, 1000, opts...)
+	}
+	for _, tc := range []struct {
+		name     string
+		make     func(t *testing.T) goals.MadeGoal
+		client   func(t *testing.T) *apitest.Client
+		status   int
+		sentence string
+		stays    bool
+	}{
+		{
+			"a parent deletes an empty goal", func(t *testing.T) goals.MadeGoal { return goals.AHabit(t, w.db, goals.PlacedIn(box)) },
+			func(t *testing.T) *apitest.Client { return w.parent(t) }, http.StatusNoContent, "", false,
+		},
+		{"a goal with an entry is refused and stays", func(t *testing.T) goals.MadeGoal {
+			g := goals.AHabit(t, w.db, goals.PlacedIn(box))
+			entryOn(t, g)
+			return g
+		}, func(t *testing.T) *apitest.Client { return w.parent(t) }, http.StatusConflict, "This goal has entries. Close it instead.", true},
+		{"a goal with only a voided entry is refused and stays", func(t *testing.T) goals.MadeGoal {
+			g := goals.AHabit(t, w.db, goals.PlacedIn(box))
+			entryOn(t, g, goals.VoidedAt)
+			return g
+		}, func(t *testing.T) *apitest.Client { return w.parent(t) }, http.StatusConflict, "This goal has entries. Close it instead.", true},
+		{
+			"a kid is refused", func(t *testing.T) goals.MadeGoal { return goals.AHabit(t, w.db, goals.PlacedIn(box)) },
+			func(t *testing.T) *apitest.Client { return w.env.AsPerson(t, w.finn.ID) }, http.StatusForbidden, "", true,
+		},
+		{
+			"the bare wall is refused", func(t *testing.T) goals.MadeGoal { return goals.AHabit(t, w.db, goals.PlacedIn(box)) },
+			func(t *testing.T) *apitest.Client { return w.wall(t) }, http.StatusForbidden, "", true,
+		},
+		{
+			"a locked screen is refused", func(t *testing.T) goals.MadeGoal { return goals.AHabit(t, w.db, goals.PlacedIn(box)) },
+			lockedWall, http.StatusLocked, "", true,
+		},
+		{"a goal kept for the parents is not there for a kid", func(t *testing.T) goals.MadeGoal {
+			g := goals.AHabit(t, w.db, goals.PlacedIn(box))
+			w.forParents(t, goals.GoalThing(g.Goal.ID))
+			return g
+		}, func(t *testing.T) *apitest.Client { return w.env.AsPerson(t, w.finn.ID) }, http.StatusNotFound, "", true},
+		{
+			"a kid who owns the goal is refused", func(t *testing.T) goals.MadeGoal {
+				return goals.AHabit(t, w.db, goals.PlacedIn(box), goals.ForEach(w.finn))
+			},
+			func(t *testing.T) *apitest.Client { return w.env.AsPerson(t, w.finn.ID) }, http.StatusForbidden, "", true,
+		},
+		{
+			"a supporter is refused", func(t *testing.T) goals.MadeGoal {
+				return goals.AHabit(t, w.db, goals.PlacedIn(box), goals.ForEach(w.wren), goals.SupportedBy(w.finn))
+			},
+			func(t *testing.T) *apitest.Client { return w.env.AsPerson(t, w.finn.ID) }, http.StatusForbidden, "", true,
+		},
+		{
+			"a write token is refused", func(t *testing.T) goals.MadeGoal { return goals.AHabit(t, w.db, goals.PlacedIn(box)) },
+			func(t *testing.T) *apitest.Client { return w.env.AsService(t, "write") }, http.StatusForbidden, "", true,
+		},
+		{
+			"an admin token deletes an empty goal", func(t *testing.T) goals.MadeGoal { return goals.AHabit(t, w.db, goals.PlacedIn(box)) },
+			func(t *testing.T) *apitest.Client { return w.env.AsService(t, "admin") }, http.StatusNoContent, "", false,
+		},
+		{"a hidden goal with an entry is 404, not 409", func(t *testing.T) goals.MadeGoal {
+			g := goals.AHabit(t, w.db, goals.PlacedIn(box))
+			entryOn(t, g)
+			w.forParents(t, goals.GoalThing(g.Goal.ID))
+			return g
+		}, func(t *testing.T) *apitest.Client { return w.env.AsPerson(t, w.finn.ID) }, http.StatusNotFound, "", true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			g := tc.make(t)
+			c := tc.client(t)
+			published := w.env.Published(t)
+			resp := send(t, c, http.MethodDelete, path(g.Goal.ID), nil)
+			if tc.sentence != "" {
+				if got := apitest.WantProblem(t, resp, tc.status); got != tc.sentence {
+					t.Errorf("the refusal says %q, want %q", got, tc.sentence)
+				}
+			} else {
+				apitest.WantStatus(t, resp, tc.status)
+			}
+			_, err := goals.GetGoal(t.Context(), w.db, g.Goal.ID)
+			if stays := err == nil; stays != tc.stays {
+				t.Errorf("the goal is there: %v, want %v (%v)", stays, tc.stays, err)
+			}
+			told := published()
+			if tc.status == http.StatusNoContent {
+				if !slices.Equal(told, []string{"log.recorded: logs", "goals.goal.deleted: goals,todos"}) {
+					t.Errorf("published %q", told)
+				}
+			} else if len(told) != 0 {
+				t.Errorf("a refusal told %q", told)
+			}
+		})
+	}
+	t.Run("an unknown goal and a hidden one answer the same", func(t *testing.T) {
+		hidden := goals.AHabit(t, w.db, goals.PlacedIn(box))
+		w.forParents(t, goals.GoalThing(hidden.Goal.ID))
+		kid := w.env.AsPerson(t, w.finn.ID)
+		unknown := apitest.Decode[apitest.Problem](t, send(t, kid, http.MethodDelete, path(999999), nil))
+		seen := apitest.Decode[apitest.Problem](t, send(t, kid, http.MethodDelete, path(hidden.Goal.ID), nil))
+		if unknown.Status != http.StatusNotFound || !reflect.DeepEqual(unknown, seen) {
+			t.Errorf("unknown answers %+v, hidden answers %+v", unknown, seen)
+		}
+	})
+	t.Run("the container is left alone", func(t *testing.T) {
+		g := goals.AHabit(t, w.db, goals.PlacedIn(box))
+		apitest.WantStatus(t, send(t, w.parent(t), http.MethodDelete, path(g.Goal.ID), nil), http.StatusNoContent)
+		if got := read[wire.GoalContainer](t, w.parent(t), fmt.Sprintf("/api/v1/goal-containers/%d", box.ID)); got.ID != box.ID {
+			t.Errorf("the container is %+v", got)
+		}
+	})
+	t.Run("a goal another continues is refused", func(t *testing.T) {
+		first := goals.AHabit(t, w.db, goals.PlacedIn(box))
+		_ = goals.AHabit(t, w.db, goals.PlacedIn(box), goals.With(func(r *goals.GoalRow) {
+			r.ContinuesGoalID, r.ContinuesKind = &first.Goal.ID, "repeat"
+		}))
+		resp := send(t, w.parent(t), http.MethodDelete, path(first.Goal.ID), nil)
+		if got := apitest.WantProblem(t, resp, http.StatusConflict); got != "Another goal continues this one." {
+			t.Errorf("the refusal says %q", got)
+		}
+	})
 }

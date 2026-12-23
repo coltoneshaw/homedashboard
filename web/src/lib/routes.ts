@@ -174,6 +174,7 @@ export interface Routes {
   'GET /goal-types': { response: GoalTypeList };
   'GET /goals': { query?: { containerId?: number; from?: string; personId?: number; state?: 'active' | 'done' | 'closed' | 'archived'; to?: string }; response: GoalList };
   'POST /goals': { body: GoalNew; response: GoalDetail };
+  'DELETE /goals/{id}': { path: { id: number }; response: void };
   'GET /goals/{id}': { path: { id: number }; response: GoalDetail };
   'PATCH /goals/{id}': { path: { id: number }; body: GoalChange; response: GoalDetail };
   'GET /goals/{id}/entries': { path: { id: number }; query?: { from?: string; to?: string; trackId?: number }; response: GoalEntryList };
@@ -301,6 +302,7 @@ export const routeTopics: { readonly [R in keyof Routes]?: readonly string[] } =
   'PUT /goal-containers/{id}/put-away': ['goals', 'todos'],
   'DELETE /goal-entries/{id}': ['goals', 'todos'],
   'POST /goals': ['goals', 'todos'],
+  'DELETE /goals/{id}': ['goals', 'todos'],
   'PATCH /goals/{id}': ['goals', 'todos'],
   'POST /goals/{id}/entries': ['goals', 'todos'],
   'PUT /goals/{id}/steps/{stepId}': ['goals', 'todos'],
