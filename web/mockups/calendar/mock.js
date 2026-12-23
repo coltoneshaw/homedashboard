@@ -11,7 +11,8 @@ const phone = innerWidth <= 600;
 if (P.get('scheme') === 'dark') document.body.classList.add('dark');
 if (P.get('theme') === 'christmas') document.body.classList.add('christmas');
 
-const icon = (name, cls = '') => `<svg class="i ${cls}" viewBox="0 0 24 24">${window.ICONS[name] || ''}</svg>`;
+const icon = (name, cls = '') =>
+  `<svg class="i ${cls}" viewBox="0 0 24 24">${window.ICONS[name] || ''}</svg>`;
 
 const people = [
   { id: 'A', name: 'Alex', c: '#9ec9ff' },
@@ -20,7 +21,10 @@ const people = [
   { id: 'W', name: 'Wren', c: '#cbb8ff' },
 ];
 const color = (id) => people.find((p) => p.id === id).c;
-const dots = (who) => who.length === 4 ? '<span class="dots"><span class="dot" style="background:var(--sun)"></span></span>' : `<span class="dots">${who.map((w) => `<span class="dot" style="background:${color(w)}"></span>`).join('')}</span>`;
+const dots = (who) =>
+  who.length === 4
+    ? '<span class="dots"><span class="dot" style="background:var(--sun)"></span></span>'
+    : `<span class="dots">${who.map((w) => `<span class="dot" style="background:${color(w)}"></span>`).join('')}</span>`;
 const av = (p) => `<span class="av" style="background:${p.c}">${p.id}</span>`;
 const ALL = ['A', 'J', 'F', 'W'];
 
@@ -81,7 +85,14 @@ const hm = (m) => `${((Math.floor(m / 60) + 11) % 12) + 1}:${String(m % 60).padS
 
 // ---------- Board ----------
 const isParent = q === 'add' || view === 'form';
-const tileBg = q === 'tone' ? (opt === 'b' ? 'var(--surface)' : 'var(--family-quiet)') : P.get('tilebg') === 'old' ? 'var(--sun)' : 'var(--family-quiet)';
+const tileBg =
+  q === 'tone'
+    ? opt === 'b'
+      ? 'var(--surface)'
+      : 'var(--family-quiet)'
+    : P.get('tilebg') === 'old'
+      ? 'var(--sun)'
+      : 'var(--family-quiet)';
 document.body.style.setProperty('--tile-bg', tileBg);
 const famMark = q === 'tone' && opt === 'b' ? '<span class="fam"></span>' : '';
 
@@ -91,7 +102,8 @@ function head(label, { expand = true } = {}) {
 }
 
 function dayTile() {
-  const H0 = 7, H1 = 20; // 7 am to 8 pm
+  const H0 = 7,
+    H1 = 20; // 7 am to 8 pm
   const span = (H1 - H0) * 60;
   const pct = (m) => ((m - H0 * 60) / span) * 100;
   const shown = phone ? people.slice(0, 4) : people;
@@ -99,18 +111,25 @@ function dayTile() {
   const today = on(TODAY).filter((e) => !e.sig);
   const showNow = q !== 'none';
   const pastWash = showNow ? `<div class="past" style="height:${pct(NOW)}%"></div>` : '';
-  const lanes = shown.map((p, idx) => {
-    const evs = today.filter((e) => e.who.includes(p.id)).map((e) => {
-      const done = showNow && e.e <= NOW ? ' was' : '';
-      return `<div class="ev${done}" style="top:${pct(e.s)}%;height:calc(${pct(e.e) - pct(e.s)}% - 3px);background:${p.c}"><b>${e.t}</b><small>${hm(e.s)} to ${hm(e.e)}</small></div>`;
-    }).join('');
-    let extra = '';
-    if (q === 'add' && opt === 'a' && p.id === 'F') extra = `<div class="tap" style="top:${pct(at(13))}%;height:calc(${100 / 13}% - 3px)">${icon('plus', 'xs')} 1:00</div>`;
-    if (q === 'add' && opt === 'b') extra = `<span class="cplus">${icon('plus', 'xs')}</span>`;
-    return `<div class="lanecol">${pastWash}${evs}${extra}</div>`;
-  }).join('');
+  const lanes = shown
+    .map((p, idx) => {
+      const evs = today
+        .filter((e) => e.who.includes(p.id))
+        .map((e) => {
+          const done = showNow && e.e <= NOW ? ' was' : '';
+          return `<div class="ev${done}" style="top:${pct(e.s)}%;height:calc(${pct(e.e) - pct(e.s)}% - 3px);background:${p.c}"><b>${e.t}</b><small>${hm(e.s)} to ${hm(e.e)}</small></div>`;
+        })
+        .join('');
+      let extra = '';
+      if (q === 'add' && opt === 'a' && p.id === 'F')
+        extra = `<div class="tap" style="top:${pct(at(13))}%;height:calc(${100 / 13}% - 3px)">${icon('plus', 'xs')} 1:00</div>`;
+      if (q === 'add' && opt === 'b') extra = `<span class="cplus">${icon('plus', 'xs')}</span>`;
+      return `<div class="lanecol">${pastWash}${evs}${extra}</div>`;
+    })
+    .join('');
   const hours = [];
-  for (let h = H0; h <= H1; h++) hours.push(`<span style="top:${pct(h * 60)}%">${((h + 11) % 12) + 1}</span>`);
+  for (let h = H0; h <= H1; h++)
+    hours.push(`<span style="top:${pct(h * 60)}%">${((h + 11) % 12) + 1}</span>`);
   let now = '';
   if (showNow) {
     const red = q === 'now' && opt === 'a' ? ' red' : '';
@@ -161,16 +180,29 @@ function monthTile() {
       const list = on(d);
       let body;
       if (phone) {
-        body = `<div class="dotsonly">${list.slice(0, 3).map((e) => `<span class="bar" style="background:${e.sig ? 'var(--sun-1)' : color(e.who[0])}"></span>`).join('')}</div>`;
+        body = `<div class="dotsonly">${list
+          .slice(0, 3)
+          .map(
+            (e) =>
+              `<span class="bar" style="background:${e.sig ? 'var(--sun-1)' : color(e.who[0])}"></span>`,
+          )
+          .join('')}</div>`;
       } else {
-        body = list.map((e) => {
-          const k = style === 'b' ? 'mline' : 'chip';
-          const lead = e.sig ? icon(e.sig, 'xs') : dots(e.who);
-          return `<div class="${k}${e.sig ? ' sig2' : ''}">${lead}<span>${e.t}</span></div>`;
-        }).join('');
+        body = list
+          .map((e) => {
+            const k = style === 'b' ? 'mline' : 'chip';
+            const lead = e.sig ? icon(e.sig, 'xs') : dots(e.who);
+            return `<div class="${k}${e.sig ? ' sig2' : ''}">${lead}<span>${e.t}</span></div>`;
+          })
+          .join('');
       }
-      const plus = q === 'add' && opt === 'b' && d >= TODAY && d <= 34 ? `<span class="cplus">${icon('plus', 'xs')}</span>` : '';
-      cells.push(`<div class="${cls.join(' ')}" data-fit="${phone ? '' : '1'}"><div class="nr"><span class="n">${numOf(d)}</span></div>${body}${plus}</div>`);
+      const plus =
+        q === 'add' && opt === 'b' && d >= TODAY && d <= 34
+          ? `<span class="cplus">${icon('plus', 'xs')}</span>`
+          : '';
+      cells.push(
+        `<div class="${cls.join(' ')}" data-fit="${phone ? '' : '1'}"><div class="nr"><span class="n">${numOf(d)}</span></div>${body}${plus}</div>`,
+      );
     }
     rows.push(`<div class="mrow">${cells.join('')}</div>`);
   }
@@ -191,7 +223,9 @@ function fitMonth() {
     while (keep > 0 && bottom(items[keep - 1]) > limit) keep--;
     const hidden = items.length - keep;
     items.slice(keep).forEach((el) => el.remove());
-    cell.querySelector('.nr').insertAdjacentHTML('beforeend', `<span class="mmore">+${hidden} more</span>`);
+    cell
+      .querySelector('.nr')
+      .insertAdjacentHTML('beforeend', `<span class="mmore">+${hidden} more</span>`);
   });
 }
 
@@ -203,7 +237,16 @@ function topBar() {
 }
 
 function dock() {
-  const nav = [['sun', 'Today'], ['calendar', 'Calendar', 1], ['checkbox', 'Chores'], ['tools-kitchen-2', 'Meals'], ['target', 'Goals'], ['home', 'House'], ['movie', 'Movies'], ['wallet', 'Money']];
+  const nav = [
+    ['sun', 'Today'],
+    ['calendar', 'Calendar', 1],
+    ['checkbox', 'Chores'],
+    ['tools-kitchen-2', 'Meals'],
+    ['target', 'Goals'],
+    ['home', 'House'],
+    ['movie', 'Movies'],
+    ['wallet', 'Money'],
+  ];
   return `<nav class="dock">${nav.map(([i, l, o]) => `<span class="nav${o ? ' on' : ''}">${icon(i)}${phone ? '' : l}</span>`).join('')}
     <span class="sp"></span><span class="ib hide">${icon('microphone')}</span><span class="ib hide">${icon('volume')}</span>
     ${people.map((p) => `<span class="face${p.id === 'A' ? '' : ' hide'}">${av(p)}</span>`).join('')}<span class="done">Done</span></nav>`;
@@ -222,8 +265,8 @@ function miniMonth() {
     if (d < TODAY && d >= 1) cls.push('past');
     if (d >= TODAY && d < TODAY + 7) {
       cls.push('wk');
-      if (d === TODAY || (d % 7) === 0) cls.push('first');
-      if (d === TODAY + 6 || (d % 7) === 6) cls.push('last');
+      if (d === TODAY || d % 7 === 0) cls.push('first');
+      if (d === TODAY + 6 || d % 7 === 6) cls.push('last');
     }
     if (d === TODAY) cls.push('today');
     if (on(d).some((e) => e.sig)) cls.push('mark');
@@ -241,7 +284,10 @@ function agendaDays() {
     const list = on(d);
     const sig = list.filter((e) => e.sig);
     const rest = list.filter((e) => !e.sig);
-    const label = d === TODAY ? `<b>${wdOf(d)}</b><span>${dateOf(d)}</span><br><span class="today">Today</span>` : `<b>${wdOf(d)}</b><span>${dateOf(d)}</span>`;
+    const label =
+      d === TODAY
+        ? `<b>${wdOf(d)}</b><span>${dateOf(d)}</span><br><span class="today">Today</span>`
+        : `<b>${wdOf(d)}</b><span>${dateOf(d)}</span>`;
     out.push(`<div class="aday${d === TODAY ? ' isToday' : ''}"><div class="dl">${label}</div><div>
       ${sig.map((e) => `<div class="asig">${icon(e.sig, 'sm')}<span>${e.t}</span><span class="sp"></span>${e.who.length ? dots(e.who) : ''}<small>All day</small></div>`).join('')}
       ${rest.map((e) => `<div class="arow${d === TODAY && e.e <= NOW ? ' past' : ''}"><span class="t">${hm(e.s)}</span>${dots(e.who)}<span class="ti">${e.t}${e.place ? `<small>${e.place}</small>` : ''}</span></div>`).join('')}
@@ -255,8 +301,17 @@ function agendaCols() {
   for (let d = TODAY; d < TODAY + 7; d++) {
     const list = on(d);
     out.push(`<div class="col${d === TODAY ? ' isToday' : ''}"><div class="ch">${wdOf(d)} <span>${dateOf(d)}</span></div>
-      ${list.filter((e) => e.sig).map((e) => sigLine(e, 'a')).join('')}
-      ${list.filter((e) => !e.sig).map((e) => `<div class="ce"><span class="t">${dots(e.who)} ${hm(e.s)}</span><b>${e.t}</b></div>`).join('')}</div>`);
+      ${list
+        .filter((e) => e.sig)
+        .map((e) => sigLine(e, 'a'))
+        .join('')}
+      ${list
+        .filter((e) => !e.sig)
+        .map(
+          (e) =>
+            `<div class="ce"><span class="t">${dots(e.who)} ${hm(e.s)}</span><b>${e.t}</b></div>`,
+        )
+        .join('')}</div>`);
   }
   return out.join('');
 }
@@ -296,7 +351,9 @@ function form() {
   }
   const ro = v === 'readonly';
   const dis = ro ? ' dis' : '';
-  const roLine = ro ? `<div class="ro">${icon('lock', 'sm')}<span>Google lets the wall read only.</span><span class="sp"></span><span class="btn soft">Reconnect</span></div>` : '';
+  const roLine = ro
+    ? `<div class="ro">${icon('lock', 'sm')}<span>Google lets the wall read only.</span><span class="sp"></span><span class="btn soft">Reconnect</span></div>`
+    : '';
   return `<div class="scrim"><div class="dialog"><div class="dh"><h2>Add event</h2>${close}</div><div class="db">${roLine}
     <div class="fl${dis}"><label>Title</label><div class="in${ro ? '' : ' focus'}">Dentist</div></div>
     <div class="fl${dis}"><label>Day</label><div class="in">Tue, Dec 29<span class="sp"></span>${icon('calendar')}</div></div>
@@ -311,4 +368,7 @@ let html = board();
 if (view === 'agenda') html = agenda();
 if (view === 'form') html = board() + form();
 document.getElementById('app').innerHTML = html;
-requestAnimationFrame(() => { fitMonth(); document.body.dataset.ready = '1'; });
+requestAnimationFrame(() => {
+  fitMonth();
+  document.body.dataset.ready = '1';
+});

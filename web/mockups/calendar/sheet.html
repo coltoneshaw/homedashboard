@@ -1,21 +1,78 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><title>Calendar design sheet</title>
-<style>
-@font-face { font-family: Nunito; src: url('../../node_modules/@fontsource-variable/nunito/files/nunito-latin-wght-normal.woff2') format('woff2'); font-weight: 200 1000; }
-body { margin: 0; padding: 28px 32px 36px; font-family: Nunito, sans-serif; color: #1d1d27; background: #ffffff; display: inline-block; }
-h1 { font-size: 30px; margin: 0 0 4px; } .sub { font-size: 19px; color: #4a4a5a; margin-bottom: 20px; font-weight: 600; }
-.row { display: flex; gap: 28px; align-items: flex-start; }
-figure { margin: 0; }
-figcaption { font-size: 20px; font-weight: 800; margin-bottom: 10px; max-width: var(--w); }
-figcaption span { font-weight: 600; color: #4a4a5a; }
-figure.before figcaption { color: #8a8799; }
-img { width: var(--w); display: block; border: 2px solid #d9d6e6; border-radius: 10px; }
-.pick { margin-top: 22px; font-size: 21px; font-weight: 700; background: #fff6cc; border-radius: 12px; padding: 12px 16px; display: inline-block; }
-</style></head>
-<body><div id="s"></div>
-<script>
-const c = JSON.parse(decodeURIComponent(location.hash.slice(1)));
-document.getElementById('s').innerHTML = `<h1>${c.title}</h1><div class="sub">${c.sub}</div>
-<div class="row" style="--w:${c.w}px">${c.panels.map(p => `<figure class="${p.before ? 'before' : ''}"><figcaption>${p.cap}</figcaption><img src="${p.src}"></figure>`).join('')}</div>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Calendar design sheet</title>
+    <style>
+      @font-face {
+        font-family: Nunito;
+        src: url('../../node_modules/@fontsource-variable/nunito/files/nunito-latin-wght-normal.woff2')
+          format('woff2');
+        font-weight: 200 1000;
+      }
+      body {
+        margin: 0;
+        padding: 28px 32px 36px;
+        font-family: Nunito, sans-serif;
+        color: #1d1d27;
+        background: #ffffff;
+        display: inline-block;
+      }
+      h1 {
+        font-size: 30px;
+        margin: 0 0 4px;
+      }
+      .sub {
+        font-size: 19px;
+        color: #4a4a5a;
+        margin-bottom: 20px;
+        font-weight: 600;
+      }
+      .row {
+        display: flex;
+        gap: 28px;
+        align-items: flex-start;
+      }
+      figure {
+        margin: 0;
+      }
+      figcaption {
+        font-size: 20px;
+        font-weight: 800;
+        margin-bottom: 10px;
+        max-width: var(--w);
+      }
+      figcaption span {
+        font-weight: 600;
+        color: #4a4a5a;
+      }
+      figure.before figcaption {
+        color: #8a8799;
+      }
+      img {
+        width: var(--w);
+        display: block;
+        border: 2px solid #d9d6e6;
+        border-radius: 10px;
+      }
+      .pick {
+        margin-top: 22px;
+        font-size: 21px;
+        font-weight: 700;
+        background: #fff6cc;
+        border-radius: 12px;
+        padding: 12px 16px;
+        display: inline-block;
+      }
+    </style>
+  </head>
+  <body>
+    <div id="s"></div>
+    <script>
+      const c = JSON.parse(decodeURIComponent(location.hash.slice(1)));
+      document.getElementById('s').innerHTML = `<h1>${c.title}</h1><div class="sub">${c.sub}</div>
+<div class="row" style="--w:${c.w}px">${c.panels.map((p) => `<figure class="${p.before ? 'before' : ''}"><figcaption>${p.cap}</figcaption><img src="${p.src}"></figure>`).join('')}</div>
 ${c.pick ? `<div class="pick">${c.pick}</div>` : ''}`;
-</script></body></html>
+    </script>
+  </body>
+</html>
