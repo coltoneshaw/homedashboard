@@ -186,17 +186,8 @@ function Drawn({
     default: {
       if (isShareOnly(goal)) return <BigNumber big={`${percent}%`} small="of the way" />;
       const current = Math.round((track.amounts?.currentMilli ?? 0) / 1000);
-      const target = track.amounts?.targetMilli;
-      return (
-        <BigNumber
-          big={String(current)}
-          small={
-            target === undefined
-              ? goal.unit.label
-              : `of ${Math.round(target / 1000)} ${goal.unit.label}`
-          }
-        />
-      );
+      // The words beside the number are the server's; with none, nothing is drawn beside it.
+      return <BigNumber big={String(current)} small={track.amounts?.beside ?? ''} />;
     }
   }
 }

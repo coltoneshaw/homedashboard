@@ -58,7 +58,7 @@ interface CrudAdminProperties<Row extends { id: string }> {
   /**
   Left out, a row cannot be removed here: a goal is closed, not deleted.
   */
-  onRemove?: (id: string) => void;
+  onRemove?: (id: string) => unknown;
   /**
   The word for taking a row away, "Remove" when left out.
   */
@@ -115,7 +115,6 @@ export function CrudAdmin<Row extends { id: string }>({
   const editing = rows.find((row) => row.id === draft?.id);
 
   const submit = async (row: Row) => {
-    if (isSending) return;
     const sent: unknown = isNew ? onAdd(row) : onSave(row);
     if (!(sent instanceof Promise)) {
       close();
@@ -202,9 +201,7 @@ export function CrudAdmin<Row extends { id: string }>({
             }}
             isBusy={isSending}
             error={refusal}
-            onSubmit={(row) => {
-              void submit(row);
-            }}
+            onSubmit={submit}
             onCancel={close}
           />
         )}
@@ -218,7 +215,7 @@ export function CrudAdmin<Row extends { id: string }>({
         title={removing ? `${removeWord} ${nameOf(removing)}?` : removeWord}
         confirmLabel={removeWord}
         onConfirm={() => {
-          if (removing) onRemove?.(removing.id);
+          return removing ? onRemove?.(removing.id) : undefined;
         }}
       >
         This cannot be undone.

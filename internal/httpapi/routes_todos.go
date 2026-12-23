@@ -21,7 +21,7 @@ func (s *Server) registerTodos(api huma.API) {
 		auth.CapWall, kit.Describe("Every source's todos for the date, in the order the wall shows them.")),
 		s.listTodos)
 	huma.Register(api, kit.Op("complete-todo", http.MethodPut, "/todos/{source}/{id}/done", "Tick a todo", "Todos",
-		auth.CapWall, kit.Describe("For today, unless a parent asks for an earlier day (422 otherwise)."), kit.Touches("todos", "stars", "chores", "goals")),
+		auth.CapWall, kit.Describe("For today, unless a parent asks for an earlier day (422 otherwise). A parent may send personId to tick for that person on their page: they get the stars or the goal entry and the parent is kept as who tapped. Anyone else may only name themselves."), kit.Touches("todos", "stars", "chores", "goals")),
 		s.completeTodo)
 	huma.Register(api, kit.Op("reopen-todo", http.MethodDelete, "/todos/{source}/{id}/done", "Un-tick a todo", "Todos",
 		auth.CapWall, kit.Describe("Answers 409 when the source refuses, such as stars that are already spent."), kit.Touches("todos", "stars", "chores", "goals")),
@@ -103,11 +103,18 @@ type todoDoneInput struct {
 	Date   string `query:"date" format:"date" doc:"The local date to tick for. Today unless a parent asks otherwise."`
 }
 
+type todoTickInput struct {
+	Source string              `path:"source" enum:"chore,task,mealPrep,goal" doc:"Which feature the todo comes from."`
+	ID     string              `path:"id" pattern:"^[0-9]+(-[0-9]+)*$" doc:"The source's own id for the todo."`
+	Date   string              `query:"date" format:"date" doc:"The local date to tick for. Today unless a parent asks otherwise."`
+	Body   *wire.TodoTickInput `required:"false"`
+}
+
 type todoResultOutput struct {
 	Body wire.TodoResult
 }
 
-func (s *Server) setTodoDone(ctx context.Context, in *todoDoneInput, done bool) (*todoResultOutput, error) {
+func (s *Server) setTodoDone(ctx context.Context, in *todoDoneInput, done bool, forID int64) (*todoResultOutput, error) {
 	local, err := home.LocalNow(ctx, s.home)
 	if err != nil {
 		return nil, kit.Fail(ctx, s.log, err)
@@ -117,7 +124,7 @@ func (s *Server) setTodoDone(ctx context.Context, in *todoDoneInput, done bool) 
 	if err != nil {
 		return nil, err
 	}
-	change, err := home.SetTodoDone(ctx, s.home, in.Source, in.ID, date, done, by)
+	change, err := home.SetTodoDone(ctx, s.home, in.Source, in.ID, date, done, by, forID)
 	if err != nil {
 		return nil, kit.Fail(ctx, s.log, err)
 	}
@@ -130,12 +137,24 @@ func (s *Server) setTodoDone(ctx context.Context, in *todoDoneInput, done bool) 
 	}}, nil
 }
 
-func (s *Server) completeTodo(ctx context.Context, in *todoDoneInput) (*todoResultOutput, error) {
-	return s.setTodoDone(ctx, in, true)
+func (s *Server) completeTodo(ctx context.Context, in *todoTickInput) (*todoResultOutput, error) {
+	var forID int64
+	if in.Body != nil && in.Body.PersonID != nil {
+		forID = *in.Body.PersonID
+		// Only a parent names someone else; a signed-in person may name
+		// themselves. The bare wall names no one.
+		if _, signedIn := kit.Actor(ctx); !signedIn {
+			return nil, kit.Fail(ctx, s.log, home.ErrForbidden)
+		}
+		if err := kit.ActFor(ctx, forID); err != nil {
+			return nil, kit.Fail(ctx, s.log, err)
+		}
+	}
+	return s.setTodoDone(ctx, &todoDoneInput{Source: in.Source, ID: in.ID, Date: in.Date}, true, forID)
 }
 
 func (s *Server) reopenTodo(ctx context.Context, in *todoDoneInput) (*todoResultOutput, error) {
-	return s.setTodoDone(ctx, in, false)
+	return s.setTodoDone(ctx, in, false, 0)
 }
 
 type starBankOutput struct {

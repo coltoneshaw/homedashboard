@@ -7,7 +7,9 @@ import {
   goal,
   goalContainer,
   goalContainerList,
+  goalContainerReference,
   goalDetail,
+  goalEntryList,
   goalList,
   goalType,
   goalTypeList,
@@ -79,6 +81,55 @@ const pick = (dialog: HTMLElement, group: string, name: string) =>
     within(within(dialog).getByRole('group', { name: group })).getByRole('button', { name }),
   );
 
+describe('GoalsAdmin goal name', () => {
+  it('opens the goal sheet, for a closed goal too', async () => {
+    renderAdmin(goalsModule, 'goals', {
+      api: {
+        ...serverWith().api,
+        'GET /goal-series/{id}': () => goalDetail({ title: 'Learn to swim', state: 'closed' }),
+        'GET /goals/{id}/entries': () => goalEntryList(),
+      },
+    });
+    await userEvent.click(await screen.findByRole('button', { name: 'Learn to swim' }));
+    expect(await screen.findByText('What has happened')).toBeVisible();
+  });
+});
+
+describe('GoalsAdmin pillar', () => {
+  it('shows a child pillar by its own name with its parent as a quiet second line', async () => {
+    const server = serverWith();
+    renderAdmin(goalsModule, 'goals', {
+      api: {
+        ...server.api,
+        'GET /goal-containers': () =>
+          goalContainerList({
+            containers: [
+              goalContainer({
+                id: 5,
+                parentId: 3,
+                depth: 3,
+                name: 'Time with the kids',
+                path: [
+                  goalContainerReference(),
+                  goalContainerReference({ id: 3, name: 'Keep moving' }),
+                  goalContainerReference({ id: 5, name: 'Time with the kids' }),
+                ],
+              }),
+              goalContainer({ id: 3, name: 'Keep moving' }),
+              ...goalContainerList().containers,
+            ],
+          }),
+        'GET /goals': () =>
+          goalList({ goals: [goal({ containerId: 5, title: 'Camp out', ownerIds: [] })] }),
+      },
+    });
+    const row = await screen.findByRole('row', { name: /Camp out/ });
+    expect(row).toHaveTextContent('Time with the kids');
+    expect(row).toHaveTextContent('Keep moving');
+    expect(row).not.toHaveTextContent('Keep moving / Time with the kids');
+  });
+});
+
 describe('GoalsAdmin delete', () => {
   it('asks first, then deletes once', async () => {
     const server = serverWith();
@@ -99,8 +150,10 @@ describe('GoalsAdmin delete', () => {
     await userEvent.click(await screen.findByRole('button', { name: 'Delete Read twelve books' }));
     const ask = await screen.findByRole('dialog', { name: 'Delete Read twelve books?' });
     await userEvent.click(within(ask).getByRole('button', { name: 'Delete' }));
-    expect(await screen.findByText(sentence)).toBeVisible();
-    expect(screen.getByRole('row', { name: /Read twelve books/ })).toBeVisible();
+    // The question stays open and says why, in view.
+    expect(await within(ask).findByText(sentence)).toBeVisible();
+    await userEvent.click(within(ask).getByRole('button', { name: 'Keep it' }));
+    expect(await screen.findByRole('row', { name: /Read twelve books/ })).toBeVisible();
   });
 
   it('does nothing when the question is answered with Keep it', async () => {

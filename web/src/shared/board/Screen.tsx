@@ -16,26 +16,11 @@ import { useFamily } from './useFamily';
 import { useHere } from './useHere';
 import { useNotices } from './useNotices';
 import { useNumbersHidden } from './useNumbersHidden';
-import { useOpenSheet } from './useOpenSheet';
+import { SheetHost } from './SheetHost';
 import { useWallPreset } from './useThemes';
 
 type Counts = Readonly<Record<number, number>>;
 type Asking = Module & { useAttention: NonNullable<Module['useAttention']> };
-
-/**
-Every sheet the modules offer, kept mounted. The one the address names is given its subject.
-*/
-function SheetHost() {
-  const { sheets } = useRegistry();
-  const { openId, subject, close } = useOpenSheet();
-  return sheets.map((sheet) => (
-    <sheet.Component
-      key={sheet.id}
-      subject={sheet.id === openId ? subject : undefined}
-      onClose={close}
-    />
-  ));
-}
 
 interface RollUpProperties {
   modules: readonly Asking[];

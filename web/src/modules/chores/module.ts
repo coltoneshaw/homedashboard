@@ -3,6 +3,7 @@ import { defineModule } from '@/shared/board';
 import { ChoresPage } from './ChoresPage';
 import { grabsSheet, grabsWidget } from './widgets/grabs';
 import { myJobsWidget } from './widgets/mine';
+import { raceWidget } from './widgets/race';
 import { personJobsWidget } from './widgets/person';
 import { rewardsWidget } from './widgets/rewards';
 import { starBankWidget } from './widgets/bank';
@@ -21,6 +22,7 @@ export const choresModule = defineModule({
   nav: { to: '/chores', label: 'Chores', icon: IconCircleCheck },
   routes: [{ path: '/chores', Component: ChoresPage }],
   widgets: [
+    raceWidget,
     personJobsWidget,
     starBankWidget,
     grabsWidget,

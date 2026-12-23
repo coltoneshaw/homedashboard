@@ -157,6 +157,10 @@ export const surfaces = {
     text: '#1d1d27',
     dimmed: '#4a4a5a',
     border: '#1d1d27',
+    /**
+    A finished thing: a gray surface and its text, lighter than an open one and still readable.
+    */
+    done: { surface: '#e6e5ee', text: '#55556a' },
   },
   dark: {
     ground: '#15141b',
@@ -167,6 +171,7 @@ export const surfaces = {
     border: '#0b0b10',
     contrast: '#0b0b10',
     shadow: '#0b0b10',
+    done: { surface: '#3b3a48', text: '#c8c5d8' },
   },
   /**
   Text on a person color, yellow or coral is ink in both schemes.

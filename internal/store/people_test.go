@@ -12,9 +12,9 @@ import (
 	"github.com/coltoneshaw/homedashboard/internal/storetest"
 )
 
-// colourOf is a color of a test person's own, from their name: no two
+// colorOf is a color of a test person's own, from their name: no two
 // people share a color.
-func colourOf(name string) string {
+func colorOf(name string) string {
 	h := fnv.New32a()
 	_, _ = h.Write([]byte(name))
 	return fmt.Sprintf("#%06x", h.Sum32()&0xffffff)
@@ -23,7 +23,7 @@ func colourOf(name string) string {
 func foundationPerson(t *testing.T, db *store.DB, name, role string, order int) store.Person {
 	t.Helper()
 	p, err := db.PersonCreate(t.Context(), store.PersonParams{
-		Name: name, Initial: name[:1], Color: colourOf(name), Role: role, SortOrder: order, Active: true,
+		Name: name, Initial: name[:1], Color: colorOf(name), Role: role, SortOrder: order, Active: true,
 	})
 	if err != nil {
 		t.Fatal(err)

@@ -176,6 +176,20 @@
       ],
       "widgets": [
         {
+          "id": "chores.race",
+          "name": "Star race",
+          "sizes": [
+            "2x1",
+            "1x1",
+            "4x1"
+          ],
+          "isRepeatable": false,
+          "settings": [],
+          "isPersonal": false,
+          "isParentsOnly": false,
+          "notices": []
+        },
+        {
           "id": "chores.person",
           "name": "A person's jobs",
           "sizes": [

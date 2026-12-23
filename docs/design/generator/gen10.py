@@ -1,10 +1,10 @@
-# Themes as presets (banner + colour scheme + decoration), admin Themes tab, parents earn stars.
+# Themes as presets (banner + color scheme + decoration), admin Themes tab, parents earn stars.
 import json
 D='./'
 s9=open(D+'gen9.py').read()
 i=s9.rindex("today(); today('V2Themes.dc.html','Theme overlay'); goals(); year(); goalplan(); newgoal(); reset(); admin()")
 exec(s9[:i])
-PATCH.setdefault('V2Rewards.dc.html',[]).append(('Tick a job and a star lights up in your colour.','Everyone\'s jobs count, parents too. Each one lights a star in your colour.'))
+PATCH.setdefault('V2Rewards.dc.html',[]).append(('Tick a job and a star lights up in your color.','Everyone\'s jobs count, parents too. Each one lights a star in your color.'))
 SPATCH.setdefault('V2Rewards.dc.html',[]).append(("['j2', 'Set the table', 'Fi', 'p']","['j2', 'Take out the bins', 'Alex', 'c']"))
 # name: ground, shadow, accent, dark, banner bg, banner text, greeting, runs
 TH10=[('none','Everyday','#f2f0fa','#1d1d27','#ffe37a','#1d1d27','','#1d1d27','Movie night · 5 of 7 jobs done','All year'),
@@ -55,13 +55,13 @@ def adminthemes():
     right=('<div style="width:600px;flex-shrink:0;display:flex;flex-direction:column;gap:24px;min-height:0"><div style="@BLK@padding:24px;background:#fff;flex:1;min-height:0;display:flex;flex-direction:column;gap:8px"><div style="@LABEL@">{{ selName }} swaps these</div>'
       '<div style="{{ selBanner }}">{{ selGreet }}</div>'
       +row('Banner','<span style="display:flex;gap:8px">'+val('{{ selBannerText }}')+'</span>')
-      +row('Colour scheme','<span style="display:flex;gap:8px;align-items:center">'+big%'d1'+big%'d2'+big%'d3'+big%'d4'+'</span>')
+      +row('Color scheme','<span style="display:flex;gap:8px;align-items:center">'+big%'d1'+big%'d2'+big%'d3'+big%'d4'+'</span>')
       +row('Top decoration',val('{{ selDeco }}'))
       +row('Runs',val('{{ selRuns }}'))
       +row('Right now','<span style="display:flex;gap:8px"><button onClick="{{ force }}" style="{{ forceStyle }}">{{ forceLabel }}</button></span>')
-      +'<div style="margin-top:auto;display:flex;align-items:center;justify-content:space-between;gap:12px"><span style="font-size:16px;font-weight:700;color:@MUTE@;line-height:1.3">Layout and each person\'s colour never change.</span><a href="V2Themes.dc.html" style="display:inline-flex;align-items:center;height:48px;border-radius:999px;background:@INK@;color:#fff;padding:0 22px;font-size:18px;font-weight:800;white-space:nowrap">See it on the wall</a></div></div></div>')
+      +'<div style="margin-top:auto;display:flex;align-items:center;justify-content:space-between;gap:12px"><span style="font-size:16px;font-weight:700;color:@MUTE@;line-height:1.3">Layout and each person\'s color never change.</span><a href="V2Themes.dc.html" style="display:inline-flex;align-items:center;height:48px;border-radius:999px;background:@INK@;color:#fff;padding:0 22px;font-size:18px;font-weight:800;white-space:nowrap">See it on the wall</a></div></div></div>')
     body=('<div style="display:flex;align-items:center;justify-content:space-between;height:64px;flex-shrink:0">'+h1('Admin',48)+'<div style="display:flex;gap:8px">'+tabs+'</div></div><div style="flex:1;min-height:0;display:flex;gap:24px">'+left+right+'</div>')
-    deco={'none':'None','xmas':'String of lights','val':'Hearts','easter':'Eggs','hall':'Orange and black bunting','bday':'Bunting in family colours'}
+    deco={'none':'None','xmas':'String of lights','val':'Hearts','easter':'Eggs','hall':'Orange and black bunting','bday':'Bunting in family colors'}
     T=[[n.replace("\\\\'","'").replace("\\'","'"),g,sh,ac,dk,bb,bf,gr.replace("\\'","'"),runs,deco[k]] for k,n,g,sh,ac,dk,bb,bf,gr,runs in TH10]
     js='''class Component extends DCLogic {
 state = { sel: 1, on: [true, true, true, true, true, true], forced: -1 };
@@ -76,7 +76,7 @@ style: 'display:flex;align-items:center;gap:16px;height:72px;flex-shrink:0;box-s
 tog: (e) => { if (e && e.stopPropagation) e.stopPropagation(); if (i > 0) set({ on: s.on.map((v, k) => (k === i ? !v : v)) }); },
 togLabel: i === 0 ? 'Default' : s.on[i] ? 'On' : 'Off',
 togStyle: 'width:104px;height:44px;border-radius:999px;border:2px solid @INK@;font-size:17px;font-weight:800;' + (s.on[i] ? 'background:@INK@;color:#fff' : 'background:#fff;color:@MUTE@') })),
-selName: t[0], selGreet: t[7], selBannerText: t[5] ? 'Coloured banner with greeting' : 'Plain header', selDeco: t[9], selRuns: t[8],
+selName: t[0], selGreet: t[7], selBannerText: t[5] ? 'Colored banner with greeting' : 'Plain header', selDeco: t[9], selRuns: t[8],
 selBanner: 'height:84px;flex-shrink:0;display:flex;align-items:center;justify-content:center;border:3px solid @INK@;border-radius:20px;font-family:Fredoka,sans-serif;font-size:30px;font-weight:700;margin:6px 0 8px;background:' + (t[5] || t[1]) + ';color:' + t[6] + ';box-shadow:6px 6px 0 ' + t[2],
 d1: t[1], d2: t[3], d3: t[4], d4: t[2],
 force: () => set({ forced: s.forced === s.sel ? -1 : s.sel }),
@@ -95,5 +95,5 @@ READ=True
 kid(); rewards()
 cj=json.load(open(OUT+'canvas.json'))
 cj['boards']['V2AdminThemes.dc.html']={"title":"Admin (laptop): themes","page":"wall27","is_interactive":True,"x":1520,"y":4680,"w":1440,"h":900}
-cj['boards']['V2Themes.dc.html']['title']='Themes: banner, colours, decoration (tap one)'
+cj['boards']['V2Themes.dc.html']['title']='Themes: banner, colors, decoration (tap one)'
 json.dump(cj,open(OUT+'canvas.json','w'))

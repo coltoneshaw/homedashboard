@@ -1,7 +1,14 @@
 import { screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import { goalsHousehold, goalsStubs } from '@/test/goalsHousehold';
-import { goal, goalDetail, goalEntry, goalEntryList, goalUnit } from '@/test/wireFixtures';
+import {
+  goal,
+  goalDetail,
+  goalEntry,
+  goalEntryList,
+  goalType,
+  goalUnit,
+} from '@/test/wireFixtures';
 import { refuse } from '@/test/stubApi';
 import { renderUi, stubApi } from '@/test/renderUi';
 import { GoalSheetView } from './GoalSheetView';
@@ -82,4 +89,35 @@ describe('GoalSheetView', () => {
     renderUi(sheet('1'));
     expect(await screen.findByText(said)).toBeVisible();
   });
+
+  it.each([
+    {
+      typeKey: 'count',
+      shape: 'total' as const,
+      words: 'Add up things as you do them, like books read.',
+    },
+    { typeKey: 'habit', shape: 'total' as const, words: 'Do it as often as you set, each week.' },
+    { typeKey: 'checklist', shape: 'steps' as const, words: 'Tick off a list of steps.' },
+    { typeKey: 'countdown', shape: 'date' as const, words: 'Count the days to something.' },
+  ])(
+    'says what a $typeKey goal is in the words the add form uses',
+    async ({ typeKey, shape, words }) => {
+      stubApi({
+        ...goalsStubs(),
+        'GET /goal-types': () => ({
+          types: [
+            goalType({ key: 'count', blurb: 'Add up things as you do them, like books read.' }),
+            goalType({ key: 'habit', blurb: 'Do it as often as you set, each week.' }),
+            goalType({ key: 'checklist', blurb: 'Tick off a list of steps.' }),
+            goalType({ key: 'countdown', blurb: 'Count the days to something.' }),
+          ],
+        }),
+        'GET /goal-series/{id}': () =>
+          goalDetail({ ...goal({ id: 1, seriesId: 1, typeKey, shape }) }),
+      });
+      renderUi(sheet('1'));
+      expect(await screen.findByText(words)).toBeVisible();
+      expect(screen.queryByText('Reach a number')).not.toBeInTheDocument();
+    },
+  );
 });

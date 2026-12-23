@@ -382,7 +382,7 @@ Consequences in other modules, by id only: `web/src/modules/money/MoneyPage.tsx`
 | Test | Proves |
 |---|---|
 | `AllTile.test.tsx`: "lists everything with no subject, a container's goals at any depth on its page, and a person's goals on theirs" | The three scopes, at `/goals`, `/goals/in/<id>`, `/goals/<personId>`; the request's query is asserted. |
-| `AllTile.test.tsx`: "forty goals scroll inside the tile" | `fortyGoals()`: every row is in the document and reachable by keyboard, the region is labelled and says forty, and the board has no second scrolling region. |
+| `AllTile.test.tsx`: "forty goals scroll inside the tile" | `fortyGoals()`: every row is in the document and reachable by keyboard, the region is labeled and says forty, and the board has no second scrolling region. |
 | `AllTile.test.tsx`: "a heading leads to its container's page and a row opens its goal" | Links and the sheet address. |
 | `AllTile.test.tsx`: "shows More for parents to the wall and to a kid when something was left out, and not to a parent" | `asReader`; the hidden goal's name is nowhere in the document; no digit is in the line. |
 | `AllTile.test.tsx`: "Whose and Show done change what is listed" | Both fields, set through the panel. |

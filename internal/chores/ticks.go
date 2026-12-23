@@ -264,14 +264,17 @@ func (s *Service) untickJobRoute(ctx context.Context, in *untickInput) (*tickOut
 // SetDone ticks or un-ticks a chore for the to-do list: the same tick as the
 // route's, so Today and the person pages share it. A parent doing a grab here
 // is the one who did it.
-func (s *Service) SetDone(ctx context.Context, id string, on dates.Date, done bool, _ auth.Principal) (home.TodoChange, error) {
+func (s *Service) SetDone(ctx context.Context, id string, on dates.Date, done bool, _ auth.Principal, forID int64) (home.TodoChange, error) {
 	jobID, err := strconv.ParseInt(id, 10, 64)
 	if err != nil || jobID < 1 {
 		return home.TodoChange{}, fmt.Errorf("chores: todo %q: %w", id, store.ErrNotFound)
 	}
 	var c change
 	if done {
-		c, err = s.tickJob(ctx, jobID, on, 0)
+		if err := s.refuseOtherThanOwner(ctx, jobID, on, forID); err != nil {
+			return home.TodoChange{}, err
+		}
+		c, err = s.tickJob(ctx, jobID, on, forID)
 	} else {
 		c, err = s.untickJob(ctx, jobID, on)
 	}
@@ -294,6 +297,30 @@ func (s *Service) SetDone(ctx context.Context, id string, on dates.Date, done bo
 	}
 	s.deps.Bus.Publish(ctx, events.Event{Type: event, Topics: []string{ID, "todos", "stars"}})
 	return home.TodoChange{Todo: toTodo(&j, &c.item, d.who), StarsAdded: c.added}, nil
+}
+
+// refuseOtherThanOwner refuses a person named for a job that belongs to one
+// person when it is not the one who has it that day. A grab takes anyone:
+// tickJob asks kit.DoneBy who they are.
+func (s *Service) refuseOtherThanOwner(ctx context.Context, jobID int64, on dates.Date, forID int64) error {
+	if forID == 0 {
+		return nil
+	}
+	j, err := getJob(ctx, s.deps.DB, jobID)
+	if err != nil {
+		return fmt.Errorf("chores: %w", err)
+	}
+	if j.PersonID == nil {
+		return nil
+	}
+	d, err := s.dutyOn(ctx, &j, on)
+	if err != nil {
+		return err
+	}
+	if d.who != forID {
+		return kit.Invalid("That job is not theirs.")
+	}
+	return nil
 }
 
 // toTodo is a job as the to-do list shows it.

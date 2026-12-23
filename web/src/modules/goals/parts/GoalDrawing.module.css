@@ -5,9 +5,10 @@ and each drawing reads these to grow or shrink with it.
 .fill {
   --drawing-height: 100cqh;
   --drawing-mark: 100cqh;
+  /* From the width, so every tile of a size has the same number whatever else is on it. */
   --drawing-number: clamp(
     var(--mantine-h3-font-size),
-    60cqh,
+    14cqw,
     calc(var(--mantine-h1-font-size) * 3)
   );
 

@@ -1,4 +1,5 @@
 import { Route, Routes } from 'react-router';
+import { SheetHost } from '@/shared/board';
 import type { Module } from '@/shared/board';
 import { renderUi } from './renderUi';
 import { refuse, stubApi } from './stubApi';
@@ -132,9 +133,15 @@ export function renderAdmin(
   const found = module.admin?.find((each) => each.path === section);
   if (!found) throw new Error(`${module.id} has no Admin section "${section}"`);
   stubApi({ ...quietServer(who, personId), ...api });
-  return renderUi(<found.Component />, {
-    route: `/admin/${section}`,
-    surface: 'admin',
-    modules: [module],
-  });
+  return renderUi(
+    <>
+      <found.Component />
+      <SheetHost />
+    </>,
+    {
+      route: `/admin/${section}`,
+      surface: 'admin',
+      modules: [module],
+    },
+  );
 }

@@ -159,6 +159,11 @@ type GoalAmounts struct {
 	// RemainingMilli is the target less what is done, never below zero; for
 	// a cap, what may still be taken. Left out with no target.
 	RemainingMilli *int64 `json:"remainingMilli,omitempty"`
+	// Beside is the words a big number of CurrentMilli is drawn with, the
+	// same reading as the standing line: "of 5 pull-ups", "heading to 10
+	// miles" for a measure heading down, or the unit alone with no target.
+	// Left out only when there are no words.
+	Beside string `json:"beside,omitempty"`
 }
 
 // GoalTrackCan is what may be done with one track.
@@ -301,8 +306,8 @@ type GoalPerson struct {
 	LeftOn *string `json:"leftOn,omitempty" format:"date"`
 }
 
-// GoalNeighbour is the goal just before or just after one in its series.
-type GoalNeighbour struct {
+// GoalNeighbor is the goal just before or just after one in its series.
+type GoalNeighbor struct {
 	ID    int64  `json:"id"`
 	Title string `json:"title"`
 	// Kind is how the later of the two continues the earlier.
@@ -318,10 +323,10 @@ type GoalDetail struct {
 	People []GoalPerson `json:"people"`
 	// Before is the goal this one repeats or replaced; left out for the
 	// first of a series.
-	Before *GoalNeighbour `json:"before,omitempty"`
+	Before *GoalNeighbor `json:"before,omitempty"`
 	// After is the goal that repeats or replaced this one; left out for the
 	// newest.
-	After *GoalNeighbour `json:"after,omitempty"`
+	After *GoalNeighbor `json:"after,omitempty"`
 }
 
 // GoalList is the answer of GET /goals.

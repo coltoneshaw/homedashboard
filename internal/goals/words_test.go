@@ -80,12 +80,12 @@ func TestSentencesAtZeroOneAndTwo(t *testing.T) {
 		{"count open", 0, "0 of 2 pull-ups", "Under way", "0 pull-ups each stretch", "0 a stretch", "0 of 2 pull-ups this stretch", "", ""},
 		{"count open", 1, "1 of 2 pull-ups", "Under way", "1 pull-up each stretch", "1 a stretch", "1 of 2 pull-ups this stretch", "Add 1 pull-up by Tue, Jan 5", "+1"},
 		{"count open", 2, "2 of 2 pull-ups", "Under way", "2 pull-ups each stretch", "2 a stretch", "2 of 2 pull-ups this stretch", "Add 2 pull-ups by Tue, Jan 5", "+2"},
-		{"measure monthly", 0, "0 pounds of 2 so far", "Moving along", "0 pounds each month", "0 a month", "0 pounds this month", "", ""},
-		{"measure monthly", 1, "1 pound of 2 so far", "Moving along", "1 pound each month", "1 a month", "1 pound this month", "1 pound to go by Tue, Jan 5", "1 to go"},
-		{"measure monthly", 2, "2 pounds of 2 so far", "Moving along", "2 pounds each month", "2 a month", "2 pounds this month", "2 pounds to go by Tue, Jan 5", "2 to go"},
-		{"measure open", 0, "0 pounds of 2 so far", "Moving along", "0 pounds each stretch", "0 a stretch", "0 pounds this stretch", "", ""},
-		{"measure open", 1, "1 pound of 2 so far", "Moving along", "1 pound each stretch", "1 a stretch", "1 pound this stretch", "1 pound to go by Tue, Jan 5", "1 to go"},
-		{"measure open", 2, "2 pounds of 2 so far", "Moving along", "2 pounds each stretch", "2 a stretch", "2 pounds this stretch", "2 pounds to go by Tue, Jan 5", "2 to go"},
+		{"measure monthly", 0, "0 of 2 pounds", "Moving along", "0 pounds closer each month", "0 a month", "0 pounds closer this month", "", ""},
+		{"measure monthly", 1, "1 of 2 pounds", "Moving along", "1 pound closer each month", "1 a month", "1 pound closer this month", "Get 1 pound closer by Tue, Jan 5", "1 closer"},
+		{"measure monthly", 2, "2 of 2 pounds", "Moving along", "2 pounds closer each month", "2 a month", "2 pounds closer this month", "Get 2 pounds closer by Tue, Jan 5", "2 closer"},
+		{"measure open", 0, "0 of 2 pounds", "Moving along", "0 pounds closer each stretch", "0 a stretch", "0 pounds closer this stretch", "", ""},
+		{"measure open", 1, "1 of 2 pounds", "Moving along", "1 pound closer each stretch", "1 a stretch", "1 pound closer this stretch", "Get 1 pound closer by Tue, Jan 5", "1 closer"},
+		{"measure open", 2, "2 of 2 pounds", "Moving along", "2 pounds closer each stretch", "2 a stretch", "2 pounds closer this stretch", "Get 2 pounds closer by Tue, Jan 5", "2 closer"},
 		{"checklist one-off", 0, "0 of 2 steps", "Some steps done", "0 steps each time", "0 a time", "0 of 2 steps this time", "", ""},
 		{"checklist one-off", 1, "1 of 2 steps", "Some steps done", "1 step each time", "1 a time", "1 of 2 steps this time", "Next step by Tue, Jan 5", "Next"},
 		{"checklist one-off", 2, "2 of 2 steps", "Some steps done", "2 steps each time", "2 a time", "2 of 2 steps this time", "Next step by Tue, Jan 5", "Next"},
@@ -96,8 +96,8 @@ func TestSentencesAtZeroOneAndTwo(t *testing.T) {
 		w := wording{words: typ.Words, unit: g.unit, def: g.def, shape: g.def.Shape, today: dates.New(2027, time.January, 4)}
 		for n := int64(0); n <= 2; n++ {
 			q, two := quantity.Whole(n), quantity.Whole(2)
-			facts := score.Facts{HasTarget: true, Done: q, Of: two, Share: q, Running: &score.Running{Done: q, Of: two}}
-			standing, standingWords := w.standing(facts)
+			facts := score.Facts{HasTarget: true, Done: q, Of: two, Current: q, Share: q, Running: &score.Running{Done: q, Of: two}}
+			standing, standingWords := w.standing(facts, score.Track{HasTarget: true, Target: two})
 			pace := w.pace(facts)
 			running := w.running(facts)
 			got := sentenceRow{

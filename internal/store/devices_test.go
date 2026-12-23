@@ -326,26 +326,26 @@ func init() {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if err := db.DeviceEnrolCodeAdd(ctx, d.ID, "hash-round-trip-code", foundationAt.Add(time.Hour)); err != nil {
+		if err := db.DeviceEnrollCodeAdd(ctx, d.ID, "hash-round-trip-code", foundationAt.Add(time.Hour)); err != nil {
 			t.Fatal(err)
 		}
 	})
 }
 
-func TestEnrolCodeRedeem(t *testing.T) {
+func TestEnrollCodeRedeem(t *testing.T) {
 	t.Parallel()
 	clk := clock.Fixed(foundationAt)
 	db := storetest.OpenAt(t, clk)
 	ctx := t.Context()
 	d := foundationDevice(t, db, "Hall", "hash-hidden")
-	if err := db.DeviceEnrolCodeAdd(ctx, d.ID, "code-1", clk.Now().Add(time.Hour)); err != nil {
+	if err := db.DeviceEnrollCodeAdd(ctx, d.ID, "code-1", clk.Now().Add(time.Hour)); err != nil {
 		t.Fatal(err)
 	}
 	// Until it is redeemed the device's token still stands.
 	if _, err := db.DeviceByTokenHash(ctx, "hash-hidden"); err != nil {
 		t.Fatalf("the token before a redeem: %v", err)
 	}
-	if _, err := db.DeviceEnrolRedeem(ctx, "code-1", "hash-new", false); err != nil {
+	if _, err := db.DeviceEnrollRedeem(ctx, "code-1", "hash-new", false); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := db.DeviceByTokenHash(ctx, "hash-hidden"); !errors.Is(err, store.ErrNotFound) {
@@ -354,17 +354,17 @@ func TestEnrolCodeRedeem(t *testing.T) {
 	if _, err := db.DeviceByTokenHash(ctx, "hash-new"); err != nil {
 		t.Fatalf("the new token: %v", err)
 	}
-	if _, err := db.DeviceEnrolRedeem(ctx, "code-1", "hash-other", false); !errors.Is(err, store.ErrNotFound) {
+	if _, err := db.DeviceEnrollRedeem(ctx, "code-1", "hash-other", false); !errors.Is(err, store.ErrNotFound) {
 		t.Fatalf("a second redeem: %v", err)
 	}
 	// A newer code retires the one before it.
-	_ = db.DeviceEnrolCodeAdd(ctx, d.ID, "code-2", clk.Now().Add(time.Hour))
-	_ = db.DeviceEnrolCodeAdd(ctx, d.ID, "code-3", clk.Now().Add(time.Hour))
-	if _, err := db.DeviceEnrolRedeem(ctx, "code-2", "hash-x", false); !errors.Is(err, store.ErrNotFound) {
+	_ = db.DeviceEnrollCodeAdd(ctx, d.ID, "code-2", clk.Now().Add(time.Hour))
+	_ = db.DeviceEnrollCodeAdd(ctx, d.ID, "code-3", clk.Now().Add(time.Hour))
+	if _, err := db.DeviceEnrollRedeem(ctx, "code-2", "hash-x", false); !errors.Is(err, store.ErrNotFound) {
 		t.Fatalf("a superseded code: %v", err)
 	}
 	clk.Advance(time.Hour)
-	if _, err := db.DeviceEnrolRedeem(ctx, "code-3", "hash-x", false); !errors.Is(err, store.ErrNotFound) {
+	if _, err := db.DeviceEnrollRedeem(ctx, "code-3", "hash-x", false); !errors.Is(err, store.ErrNotFound) {
 		t.Fatalf("an expired code: %v", err)
 	}
 }

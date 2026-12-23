@@ -54,7 +54,7 @@ func TestSessionForNobody(t *testing.T) {
 	}
 }
 
-func TestEnrolFlowSetsTheCookie(t *testing.T) {
+func TestEnrollFlowSetsTheCookie(t *testing.T) {
 	t.Parallel()
 	ts := newTestServer(t)
 	idle := 45
@@ -416,7 +416,7 @@ func asBrowser(t *testing.T, ts *testServer, name string) *apitest.Client {
 	if err != nil {
 		t.Fatal(err)
 	}
-	device, token, err := ts.Auth.EnrolDevice(t.Context(), code, false)
+	device, token, err := ts.Auth.EnrollDevice(t.Context(), code, false)
 	if err != nil {
 		t.Fatal(err)
 	}

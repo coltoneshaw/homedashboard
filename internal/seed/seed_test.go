@@ -163,11 +163,11 @@ func TestSeedRunsTwiceSafely(t *testing.T) {
 		t.Error("a reset kept the old device token")
 	}
 	oldCode := strings.TrimPrefix(first.EnrollURL, "http://wall.test/enroll#")
-	if _, _, err := f.auth.EnrolDevice(t.Context(), oldCode, false); !errors.Is(err, store.ErrNotFound) {
+	if _, _, err := f.auth.EnrollDevice(t.Context(), oldCode, false); !errors.Is(err, store.ErrNotFound) {
 		t.Errorf("the old enroll link still works after a reset: %v", err)
 	}
 	newCode := strings.TrimPrefix(second.EnrollURL, "http://wall.test/enroll#")
-	if _, token, err := f.auth.EnrolDevice(t.Context(), newCode, false); err != nil || token == newCode {
+	if _, token, err := f.auth.EnrollDevice(t.Context(), newCode, false); err != nil || token == newCode {
 		t.Errorf("the printed link does not enroll the wall: %v", err)
 	}
 

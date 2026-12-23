@@ -121,6 +121,7 @@ import type {
   Themes,
   TodoList,
   TodoResult,
+  TodoTickInput,
   TomorrowPlan,
   Visibility,
   VisibilityInput,
@@ -260,7 +261,7 @@ export interface Routes {
   'GET /today/tomorrow': { response: TomorrowPlan };
   'GET /todos': { query?: { date?: string; personId?: number; source?: 'chore' | 'task' | 'mealPrep' | 'goal' }; response: TodoList };
   'DELETE /todos/{source}/{id}/done': { path: { id: string; source: 'chore' | 'task' | 'mealPrep' | 'goal' }; query?: { date?: string }; response: TodoResult };
-  'PUT /todos/{source}/{id}/done': { path: { id: string; source: 'chore' | 'task' | 'mealPrep' | 'goal' }; query?: { date?: string }; response: TodoResult };
+  'PUT /todos/{source}/{id}/done': { path: { id: string; source: 'chore' | 'task' | 'mealPrep' | 'goal' }; query?: { date?: string }; body: TodoTickInput; response: TodoResult };
   'GET /tokens': { response: ApiTokenList };
   'POST /tokens': { body: ApiTokenInput; response: ApiTokenCreated };
   'DELETE /tokens/{id}': { path: { id: number }; response: void };

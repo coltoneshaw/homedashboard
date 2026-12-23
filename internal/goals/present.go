@@ -176,9 +176,9 @@ func presentDetail(v *view, g *scoredGoal, o presentOpts) wire.GoalDetail {
 	for _, l := range v.links {
 		switch {
 		case g.place.Before != 0 && l.ID == g.place.Before:
-			out.Before = &wire.GoalNeighbour{ID: l.ID, Title: l.Title, Kind: g.row.ContinuesKind}
+			out.Before = &wire.GoalNeighbor{ID: l.ID, Title: l.Title, Kind: g.row.ContinuesKind}
 		case g.place.After != 0 && l.ID == g.place.After:
-			out.After = &wire.GoalNeighbour{ID: l.ID, Title: l.Title, Kind: l.ContinuesKind}
+			out.After = &wire.GoalNeighbor{ID: l.ID, Title: l.Title, Kind: l.ContinuesKind}
 		}
 	}
 	return out
@@ -209,7 +209,7 @@ func presentTrack(v *view, g *scoredGoal, t *scoredTrack, r reading, o presentOp
 	if g.row.Audience == audienceHousehold {
 		out.PersonID = nil
 	}
-	out.Standing, out.StandingInWords = w.standing(f)
+	out.Standing, out.StandingInWords = w.standing(f, t.trk)
 	if f.HasTarget {
 		out.Fraction = fraction(f.PerMille)
 	}
@@ -232,7 +232,7 @@ func presentTrack(v *view, g *scoredGoal, t *scoredTrack, r reading, o presentOp
 	if out.Ask != nil {
 		out.Ask.TodoID = todoIDOfAsk(v, g, t, out.Ask)
 	}
-	out.Amounts = amountsOf(g, t, f)
+	out.Amounts = amountsOf(g, t, f, w)
 	return out
 }
 
@@ -403,19 +403,44 @@ func (w wording) line(l types.Line, values map[string]string, nums map[string]qu
 	return one(l.Amount), one(l.InWords), one(l.Short)
 }
 
-// standing is where a track stands, in a sentence and in words.
-func (w wording) standing(f score.Facts) (amount, inWords string) {
+// standing is where a track stands, in a sentence and in words. A level
+// states its reading and its target, never the distance it has covered of
+// the distance asked: "4 of 5 pull-ups", or "20 miles, heading to 10" when
+// its target is below its start.
+func (w wording) standing(f score.Facts, trk score.Track) (amount, inWords string) {
 	l := w.words.Standing
-	done := f.Done
-	if w.shape == score.ShapeLevel && !f.HasTarget {
-		done = f.Current
+	done, of := f.Done, f.Of
+	if w.shape == score.ShapeLevel {
+		done, of = f.Current, trk.Target
+		if isHeadingDown(trk) {
+			l = w.words.Heading
+		}
 	}
 	if !f.HasTarget && w.shape != score.ShapeSteps {
 		l.Amount = withoutOf(l.Amount)
 	}
-	amount, inWords, _ = w.line(l, map[string]string{"{done}": w.amount(done), "{of}": w.amount(f.Of)},
-		map[string]quantity.Quantity{"{done}": done, "{of}": f.Of})
+	amount, inWords, _ = w.line(l, map[string]string{"{done}": w.amount(done), "{of}": w.amount(of)},
+		map[string]quantity.Quantity{"{done}": done, "{of}": of})
 	return amount, inWords
+}
+
+// isHeadingDown reports whether a level's target is below its start.
+func isHeadingDown(trk score.Track) bool { return trk.HasTarget && trk.Target < trk.Start }
+
+// beside is the words a big number of a track's reading is drawn with, the
+// same reading as its standing line: "of 5 pull-ups", "heading to 10 miles",
+// or the unit alone with no target.
+func (w wording) beside(current, of quantity.Quantity, hasTarget, headingDown bool) string {
+	template := "of {of} {unit}"
+	switch {
+	case !hasTarget:
+		template = "{done} {unit}"
+	case headingDown:
+		template = "heading to {of} {unit}"
+	}
+	nums := map[string]quantity.Quantity{"{done}": current, "{of}": of}
+	text := fill(unitBeside(template, w.unit, nums), map[string]string{"{done}": "", "{of}": w.amount(of)})
+	return strings.TrimSpace(text)
 }
 
 // withoutOf takes "of {of}" out of a template, for a track with no target.
@@ -423,7 +448,8 @@ func withoutOf(template string) string {
 	return strings.Replace(template, " of {of}", "", 1)
 }
 
-// pace is what each rhythm should hold, for a goal that adds up. A goal that
+// pace is what each rhythm should hold, for a goal that adds up, rounded up
+// to the goal's step. A goal that
 // repeats and is paced item by item (three times a week) is worded by its
 // period and what the period holds: "3 times a week", not "1 time a time".
 func (w wording) pace(f score.Facts) *wire.GoalPace {
@@ -434,6 +460,8 @@ func (w wording) pace(f score.Facts) *wire.GoalPace {
 			share = f.Running.Of
 		}
 	}
+	// A share is rounded up to the goal's step, so a pace is never "0".
+	share = share.CeilTo(w.def.Step)
 	text, inWords, short := w.line(w.words.Share, map[string]string{
 		"{of}": w.amount(share), "{rhythm}": rhythm,
 	}, map[string]quantity.Quantity{"{of}": share})
@@ -664,17 +692,20 @@ func runningDays(g *scoredGoal, f score.Facts) (from, to dates.Date, ok bool) {
 }
 
 // amountsOf is a track's numbers as they stand; nil for a list and a date.
-func amountsOf(g *scoredGoal, t *scoredTrack, f score.Facts) *wire.GoalAmounts {
+func amountsOf(g *scoredGoal, t *scoredTrack, f score.Facts, w wording) *wire.GoalAmounts {
 	switch g.def.Shape {
 	case score.ShapeTotal:
-		out := &wire.GoalAmounts{CurrentMilli: f.Done.Reveal()}
+		out := &wire.GoalAmounts{CurrentMilli: f.Done.Reveal(), Beside: w.beside(f.Done, f.Of, f.HasTarget, false)}
 		if f.HasTarget {
 			out.TargetMilli = kit.Ptr(f.Of.Reveal())
 			out.RemainingMilli = kit.Ptr(max(f.Of-f.Done, 0).Reveal())
 		}
 		return out
 	case score.ShapeLevel:
-		out := &wire.GoalAmounts{CurrentMilli: f.Current.Reveal()}
+		out := &wire.GoalAmounts{
+			CurrentMilli: f.Current.Reveal(),
+			Beside:       w.beside(f.Current, t.trk.Target, f.HasTarget, isHeadingDown(t.trk)),
+		}
 		if t.row.StartMilli != nil {
 			out.StartMilli = kit.Ptr(t.row.StartMilli.Reveal())
 		}

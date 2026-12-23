@@ -172,7 +172,7 @@ func TestFoundationTypesHaveSchemas(t *testing.T) {
 		wire.Goal{},
 		wire.GoalStep{},
 		wire.GoalPerson{},
-		wire.GoalNeighbour{},
+		wire.GoalNeighbor{},
 		wire.GoalDetail{},
 		wire.GoalList{},
 		wire.GoalType{},

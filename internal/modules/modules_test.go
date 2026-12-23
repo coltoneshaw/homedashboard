@@ -228,7 +228,7 @@ func (pets) Key() string { return "pet" }
 
 func (pets) Todos(context.Context, home.TodoQuery) ([]home.Todo, error) { return nil, nil }
 
-func (pets) SetDone(context.Context, string, dates.Date, bool, auth.Principal) (home.TodoChange, error) {
+func (pets) SetDone(context.Context, string, dates.Date, bool, auth.Principal, int64) (home.TodoChange, error) {
 	return home.TodoChange{}, nil
 }
 

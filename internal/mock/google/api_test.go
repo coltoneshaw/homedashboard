@@ -162,7 +162,7 @@ func TestEventsReadWithPagingAndSyncTokens(t *testing.T) {
 	}
 	// A token that was never given is no good.
 	c.call(http.MethodGet, family+"?singleEvents=true&syncToken=mock-sync-99999", "", http.StatusGone, nil)
-	// The changes since a moment ago are the same, with cancelled ones shown on asking.
+	// The changes since a moment ago are the same, with canceled ones shown on asking.
 	var recent events
 	c.call(http.MethodGet, family+"?"+window+"&showDeleted=true&updatedMin="+apitest.Now.Add(-time.Minute).Format(time.RFC3339), "", http.StatusOK, &recent)
 	if len(recent.Items) != len(all.Items)+1 {
@@ -187,7 +187,7 @@ func TestRepeatingEventsAreWrittenOut(t *testing.T) {
 	if len(dinners) < 6 {
 		t.Fatalf("occurrences of the family dinner: %v", dinners)
 	}
-	// One is cancelled on its own, one is renamed; the rest stay.
+	// One is canceled on its own, one is renamed; the rest stay.
 	c.call(http.MethodDelete, family+"/"+dinners[1], "", http.StatusNoContent, nil)
 	c.call(http.MethodPatch, family+"/"+dinners[2], `{"summary":"Birthday dinner"}`, http.StatusOK, nil)
 	c.call(http.MethodDelete, family+"/"+dinners[1], "", http.StatusGone, nil)

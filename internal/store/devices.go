@@ -174,9 +174,9 @@ func (db *DB) DeviceTouch(ctx context.Context, id int64) error {
 		`UPDATE devices SET last_seen_at = $2 WHERE id = $1`, id, db.Now())
 }
 
-// DeviceEnrolCodeAdd stores the hash of a new enroll code for a live device.
+// DeviceEnrollCodeAdd stores the hash of a new enroll code for a live device.
 // Codes it had before stop working: the newest link is the only one.
-func (db *DB) DeviceEnrolCodeAdd(ctx context.Context, deviceID int64, codeHash string, expiresAt time.Time) error {
+func (db *DB) DeviceEnrollCodeAdd(ctx context.Context, deviceID int64, codeHash string, expiresAt time.Time) error {
 	return db.InTx(ctx, func(tx Tx) error {
 		now := db.Now()
 		if err := ExecOne(ctx, tx, fmt.Sprintf("find device %d", deviceID),
@@ -184,22 +184,22 @@ func (db *DB) DeviceEnrolCodeAdd(ctx context.Context, deviceID int64, codeHash s
 			return err
 		}
 		if err := Exec(ctx, tx, "retire old enroll codes",
-			`UPDATE device_enrol_codes SET used_at = $2 WHERE device_id = $1 AND used_at IS NULL`, deviceID, now); err != nil {
+			`UPDATE device_enroll_codes SET used_at = $2 WHERE device_id = $1 AND used_at IS NULL`, deviceID, now); err != nil {
 			return err
 		}
 		return Exec(ctx, tx, "add enroll code",
-			`INSERT INTO device_enrol_codes (device_id, code_hash, expires_at, created_at) VALUES ($1, $2, $3, $4)`,
+			`INSERT INTO device_enroll_codes (device_id, code_hash, expires_at, created_at) VALUES ($1, $2, $3, $4)`,
 			deviceID, codeHash, expiresAt, now)
 	})
 }
 
-// DeviceEnrolRedeem uses up an enroll code and gives its device a new token,
+// DeviceEnrollRedeem uses up an enroll code and gives its device a new token,
 // ending any PIN session on it, all in one transaction. With carryLock the
 // device ends up locked, keeping when it was first locked: a locked screen
 // that redeems a link for another device does not shed its lock. ErrNotFound when the
 // code is unknown, used, expired or its device is revoked: the caller cannot
 // tell which. Of two redeems of one code at once, exactly one succeeds.
-func (db *DB) DeviceEnrolRedeem(ctx context.Context, codeHash, newTokenHash string, carryLock bool) (Device, error) {
+func (db *DB) DeviceEnrollRedeem(ctx context.Context, codeHash, newTokenHash string, carryLock bool) (Device, error) {
 	var d Device
 	err := db.InTx(ctx, func(tx Tx) error {
 		now := db.Now()
@@ -208,7 +208,7 @@ func (db *DB) DeviceEnrolRedeem(ctx context.Context, codeHash, newTokenHash stri
 			err := r.Scan(&id)
 			return id, err
 		}, `
-			UPDATE device_enrol_codes c SET used_at = $2
+			UPDATE device_enroll_codes c SET used_at = $2
 			FROM devices d
 			WHERE c.code_hash = $1 AND c.used_at IS NULL AND c.expires_at > $2
 			  AND d.id = c.device_id AND d.revoked_at IS NULL

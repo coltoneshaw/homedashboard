@@ -277,6 +277,7 @@ func TestTheSettings(t *testing.T) {
 		edit func(*wire.IdleSettings)
 	}{
 		{"no album", func(s *wire.IdleSettings) { s.Album = "" }},
+		{"an album name of only spaces", func(s *wire.IdleSettings) { s.Album = "   " }},
 		{"an album name that is too long", func(s *wire.IdleSettings) { s.Album = strings.Repeat("a", 81) }},
 		{"a slot faster than 5 seconds", func(s *wire.IdleSettings) { s.SlotSeconds = 4 }},
 		{"a slot slower than 300 seconds", func(s *wire.IdleSettings) { s.SlotSeconds = 301 }},

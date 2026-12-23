@@ -753,6 +753,16 @@ export interface ChoreTrip extends ChoreTripInput {
 export interface ChoreTrips {
   trips: ChoreTrip[];
 }
+/**
+ * TodoTickInput is the request body for ticking a to-do.
+ */
+export interface TodoTickInput {
+  /**
+   * PersonID is who the tick is for, when a parent ticks on another
+   * person's page. A signed-in person may name only themselves.
+   */
+  personId?: number /* int64 */;
+}
 
 //////////
 // source: claims.go
@@ -1230,6 +1240,13 @@ export interface GoalAmounts {
    * a cap, what may still be taken. Left out with no target.
    */
   remainingMilli?: number /* int64 */;
+  /**
+   * Beside is the words a big number of CurrentMilli is drawn with, the
+   * same reading as the standing line: "of 5 pull-ups", "heading to 10
+   * miles" for a measure heading down, or the unit alone with no target.
+   * Left out only when there are no words.
+   */
+  beside?: string;
 }
 /**
  * GoalTrackCan is what may be done with one track.
@@ -1431,9 +1448,9 @@ export interface GoalPerson {
   leftOn?: string;
 }
 /**
- * GoalNeighbour is the goal just before or just after one in its series.
+ * GoalNeighbor is the goal just before or just after one in its series.
  */
-export interface GoalNeighbour {
+export interface GoalNeighbor {
   id: number /* int64 */;
   title: string;
   /**
@@ -1453,12 +1470,12 @@ export interface GoalDetail extends Goal {
    * Before is the goal this one repeats or replaced; left out for the
    * first of a series.
    */
-  before?: GoalNeighbour;
+  before?: GoalNeighbor;
   /**
    * After is the goal that repeats or replaced this one; left out for the
    * newest.
    */
-  after?: GoalNeighbour;
+  after?: GoalNeighbor;
 }
 /**
  * GoalList is the answer of GET /goals.

@@ -594,7 +594,8 @@ func changeLife(row *goalRow, in wire.GoalChange, today dates.Date) error {
 }
 
 // changeTargets answers the goal's live numbers with the new target and
-// floor, or nothing when none was sent.
+// floor, or nothing when none was sent. A measure's way is its start against
+// its target, so a new target may not cross the start.
 func changeTargets(g *scoredGoal, in wire.GoalChange) ([]trackRow, error) {
 	if in.TargetMilli == nil && in.FloorMilli == nil {
 		return nil, nil
@@ -606,6 +607,9 @@ func changeTargets(g *scoredGoal, in wire.GoalChange) ([]trackRow, error) {
 	for _, t := range g.tracks {
 		tr := t.row
 		if in.TargetMilli != nil {
+			if g.row.Shape == "level" && turnsAround(tr, *in.TargetMilli) {
+				return nil, kit.Invalid("That would turn the goal around. Close it and add a new one.")
+			}
 			tr.TargetMilli = milli(in.TargetMilli)
 		}
 		if in.FloorMilli != nil {
@@ -617,6 +621,20 @@ func changeTargets(g *scoredGoal, in wire.GoalChange) ([]trackRow, error) {
 		out = append(out, tr)
 	}
 	return out, nil
+}
+
+// turnsAround reports whether a new target is on the other side of a
+// level's start from its target now. A level with no target yet has no way.
+func turnsAround(tr trackRow, to int64) bool {
+	if tr.TargetMilli == nil {
+		return false
+	}
+	var start quantity.Quantity
+	if tr.StartMilli != nil {
+		start = *tr.StartMilli
+	}
+	isRising := *tr.TargetMilli >= start
+	return quantity.Quantity(to) != start && (quantity.Quantity(to) > start) != isRising
 }
 
 func (s *Service) setStep(ctx context.Context, goalID, stepID int64, done bool) (wire.GoalDetail, error) {

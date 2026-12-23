@@ -13,7 +13,7 @@ import (
 func init() {
 	registerRoundTrip("25_visibility", func(ctx context.Context, t *testing.T, db *store.DB) {
 		t.Helper()
-		kid, err := db.PersonCreate(ctx, store.PersonParams{Name: "Seen", Initial: "S", Color: colourOf("Seen"), Role: "kid"})
+		kid, err := db.PersonCreate(ctx, store.PersonParams{Name: "Seen", Initial: "S", Color: colorOf("Seen"), Role: "kid"})
 		if err != nil {
 			t.Errorf("create person: %v", err)
 			return

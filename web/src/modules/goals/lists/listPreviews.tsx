@@ -28,7 +28,7 @@ function track(id: number, over: Partial<GoalTrack> = {}): GoalTrack {
     hasReachedTarget: false,
     cells: [],
     series: [],
-    amounts: { currentMilli: 2000, targetMilli: 3000 },
+    amounts: { currentMilli: 2000, targetMilli: 3000, beside: 'of 3 books' },
     can: { canLog: false, logPersonIds: [] },
     ask: {
       text: '1 more by Sunday',

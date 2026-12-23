@@ -9,6 +9,7 @@ import { useChangeReward } from './api/useChangeReward';
 import { useOrderRewards } from './api/useOrderRewards';
 import { useRemoveReward } from './api/useRemoveReward';
 import { useRewardShop } from './api/useRewardShop';
+import { AdjustBank, Choices, Ledger, SpinCost } from './RewardsStars';
 
 interface RewardRow {
   id: string;
@@ -53,7 +54,7 @@ export function RewardsAdmin() {
   const remove = useRemoveReward();
   const order = useOrderRewards();
   const isBusy = add.isPending || change.isPending || remove.isPending || order.isPending;
-  const refusal = remove.error ?? order.error;
+  const refusal = order.error;
 
   // Set at once, not on the next draw, so a second press in the same breath sends nothing.
   const inFlight = useRef(false);
@@ -146,17 +147,17 @@ export function RewardsAdmin() {
             )}
             onAdd={(row) => add.mutateAsync(inputOf(row))}
             onSave={(row) => change.mutateAsync({ id: Number(row.id), input: inputOf(row) })}
-            onRemove={(id) => {
-              send((settled) => {
-                remove.mutate(Number(id), settled);
-              });
-            }}
+            onRemove={(id) => remove.mutateAsync(Number(id))}
           >
             {refusal ? (
               <Callout kind="error" title="That did not save">
                 {refusal.message}
               </Callout>
             ) : null}
+            <SpinCost />
+            <AdjustBank />
+            <Choices />
+            <Ledger />
           </CrudAdmin>
         );
       }}
