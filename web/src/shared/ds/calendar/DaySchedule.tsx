@@ -1,4 +1,4 @@
-import { Group, Stack, UnstyledButton } from '@mantine/core';
+import { Group, Popover, Stack, UnstyledButton } from '@mantine/core';
 import { useLayoutEffect, useRef, useState } from 'react';
 import { DayView } from '@mantine/schedule';
 import type { ScheduleEventData } from '@mantine/schedule';
@@ -55,10 +55,6 @@ interface DayScheduleProperties {
   Called with an event's id when it is pressed.
   */
   onPick?: (id: string) => void;
-  /**
-  Opens the calendar, where what the day could not show is: the "+N more" under a name leads there.
-  */
-  onOpen?: () => void;
 }
 
 const two = (value: number) => String(value).padStart(2, '0');
@@ -70,6 +66,15 @@ const clock = (minutes: number) => `${two(Math.floor(minutes / 60))}:${two(minut
 function reads(minutes: number): string {
   const hour = Math.floor(minutes / 60) % 12;
   return `${hour === 0 ? 12 : hour}:${two(minutes % 60)}`;
+}
+
+/**
+The clock down the side and in the "now" pill: "7" on the hour, "2:40" between.
+*/
+function hourLabel(value: string): string {
+  const [hours = '0', minutes = '0'] = value.slice(11, 16).split(':', 2);
+  const at = Number(hours) * 60 + Number(minutes);
+  return at % 60 === 0 ? String(Math.floor(at / 60) % 12 || 12) : reads(at);
 }
 
 /**
@@ -99,24 +104,34 @@ const NONE: Record<string, number> = {};
 /*
 The most ways down any event has (see formsOf).
 */
-const lastWay = 4;
+const lastWay = 5;
 
-type Form = 'full' | 'two' | 'line' | 'title';
+type Form = 'full' | 'two' | 'line' | 'title' | 'cut';
 
 /**
-The ways to write an event, roomiest first. An event that does not read in
-its block is written the next way down, and past the last it is left out
+The ways to write an event, roomiest first, down to its title on one line cut with dots.
+An event that does not read in its block is written the next way down, and past the last it is left out
 and counted in the "+N more" under its person's name.
 */
 function formsOf(event: PersonEvent): readonly Form[] {
-  if (event.joined?.place === 'start') return ['full', 'two', 'line', 'title'];
-  return event.end - event.start < roomyMinutes ? ['line', 'title'] : ['two', 'line', 'title'];
+  if (event.joined?.place === 'start') return ['full', 'two', 'line', 'title', 'cut'];
+  return event.end - event.start < roomyMinutes
+    ? ['line', 'title', 'cut']
+    : ['two', 'line', 'title', 'cut'];
 }
 
 /**
 What an event says in its block, in whole words: nothing is cut with dots.
 */
 function EventWords({ event, form }: { event: PersonEvent; form: Form }) {
+  // The last way: the title on one line, cut with dots; the block opens the event to read it whole.
+  if (form === 'cut') {
+    return (
+      <Text size="xs" kind="strong" lh="xs" className={pick(classes, 'cut')} data-cut>
+        {event.title}
+      </Text>
+    );
+  }
   const when = `${reads(event.start)} to ${reads(event.end)}`;
   if (form === 'title') {
     return (
@@ -150,23 +165,54 @@ function EventWords({ event, form }: { event: PersonEvent; form: Form }) {
 }
 
 /**
-Overlapping events would sit side by side, each too narrow to read, so only
-the first of each stretch is drawn and the rest are left out.
+How wide an event must be to read, in rem: side by side, overlapping events
+each keep at least this much of their column.
 */
-function aloneOf(events: readonly PersonEvent[]): { kept: PersonEvent[]; left: number } {
+const readableRem = 6;
+
+/**
+How many events side by side the narrowest column holds, each still readable.
+*/
+function roomOf(box: HTMLElement): number {
+  const lane = box.querySelector(':scope [data-person]:last-child > :last-child');
+  const rem = Number(getComputedStyle(document.documentElement).fontSize.replace('px', '')) || 16;
+  return Math.max(1, Math.floor((lane?.clientWidth ?? 0) / (rem * readableRem)));
+}
+
+/**
+Overlapping events sit side by side while each still reads, `room` at once
+at most. Past that, an event that would squeeze in is left out and counted
+in the "+N more" under the name.
+*/
+function foldOf(
+  events: readonly PersonEvent[],
+  room: number,
+): { kept: PersonEvent[]; left: number } {
   const kept: PersonEvent[] = [];
-  let until = -1;
+  let ends: number[] = [];
   let left = 0;
   const sorted = events.toSorted((a, b) => a.start - b.start || b.end - a.end);
   for (const event of sorted) {
-    if (event.isBackdrop) kept.push(event);
-    else if (event.start < until) left += 1;
-    else {
+    if (event.isBackdrop) {
       kept.push(event);
-      until = event.end;
+      continue;
     }
+    ends = ends.filter((end) => end > event.start);
+    if (ends.length < room) {
+      kept.push(event);
+      ends.push(event.end);
+    } else left += 1;
   }
   return { kept, left };
+}
+
+/**
+What a "+N more" stands for: the events a column could not draw, in time order.
+*/
+function hiddenOf(person: SchedulePerson, shown: readonly PersonEvent[]): PersonEvent[] {
+  return person.events
+    .filter((event) => !event.isBackdrop && !shown.includes(event))
+    .toSorted((a, b) => a.start - b.start);
 }
 
 /**
@@ -182,7 +228,6 @@ export function DaySchedule({
   toHour,
   now,
   onPick,
-  onOpen,
 }: DayScheduleProperties) {
   const signature = `${date}|${people
     .map((person) =>
@@ -200,15 +245,19 @@ export function DaySchedule({
   const ways = state.signature === signature ? state.ways : NONE;
   // The height of an hour: the day takes the room its tile has, never more.
   const [hour, setHour] = useState<number>();
+  // How many overlapping events a column holds side by side and still reads.
+  const [room, setRoom] = useState(1);
   const size = useRef('');
   useLayoutEffect(() => {
     const box = root.current;
     if (!box) return undefined;
+    setRoom(roomOf(box));
     const observer = new ResizeObserver(() => {
       const now = `${box.clientWidth}x${box.clientHeight}`;
       if (now === size.current) return;
       size.current = now;
       const day = box.querySelector(':scope [data-person] > :last-child');
+      setRoom(roomOf(box));
       if (day && box.clientHeight > 0) {
         const above = day.getBoundingClientRect().top - box.getBoundingClientRect().top;
         setHour(
@@ -235,6 +284,8 @@ export function DaySchedule({
       for (const chip of column.querySelectorAll<HTMLElement>('[data-event-id]')) {
         // The block's words are cut by the block or by the frame inside it.
         const frame = chip.firstElementChild;
+        // A title already cut with dots is the last way, and stays.
+        if (chip.querySelector('[data-cut]')) continue;
         const isCut = isClipped(chip) || isClipped(frame);
         const words = frame?.firstElementChild;
         const isTall =
@@ -250,16 +301,14 @@ export function DaySchedule({
     }
     if (isChanged) setState({ signature, ways: next });
   }, [ways, signature]);
-  // Without a calendar to lead to, nothing is left out: overlaps sit side by side and every event stays.
-  const canFold = onOpen !== undefined;
   const columns = people.map((person) => {
-    if (!canFold) return { person, shown: person.events, left: 0 };
-    const { kept, left } = aloneOf(person.events);
+    const { kept, left } = foldOf(person.events, room);
     const shown = kept.filter(
       (event) => (ways[`${person.id}:${event.id}`] ?? 0) < formsOf(event).length,
     );
     return { person, shown, left: left + kept.length - shown.length };
   });
+
   const isCounting = columns.some((column) => column.left > 0);
   return (
     <Group gap="xs" wrap="nowrap" align="flex-start" className={pick(classes, 'root')} ref={root}>
@@ -288,11 +337,42 @@ export function DaySchedule({
               {isCounting ? (
                 <Text size="sm" tone="quiet" className={pick(classes, 'more')}>
                   {left > 0 ? (
-                    onOpen ? (
-                      <UnstyledButton onClick={onOpen}>{`+${left} more`}</UnstyledButton>
-                    ) : (
-                      `+${left} more`
-                    )
+                    <Popover position="bottom" withArrow shadow="md" withinPortal>
+                      <Popover.Target>
+                        <UnstyledButton aria-label={`+${left} more`}>
+                          {`+${left}`}
+                          <span className={pick(classes, 'moreWord')}> more</span>
+                        </UnstyledButton>
+                      </Popover.Target>
+                      <Popover.Dropdown>
+                        <Stack gap="xs">
+                          {hiddenOf(person, shown).map((event) => {
+                            const words = (
+                              <Stack gap={0}>
+                                <Text size="sm" kind="strong">
+                                  {event.title}
+                                </Text>
+                                <Text size="sm" tone="quiet">
+                                  {`${reads(event.start)} to ${reads(event.end)}`}
+                                </Text>
+                              </Stack>
+                            );
+                            return onPick ? (
+                              <UnstyledButton
+                                key={event.id}
+                                onClick={() => {
+                                  onPick(event.id);
+                                }}
+                              >
+                                {words}
+                              </UnstyledButton>
+                            ) : (
+                              <div key={event.id}>{words}</div>
+                            );
+                          })}
+                        </Stack>
+                      </Popover.Dropdown>
+                    </Popover>
                   ) : (
                     BLANK
                   )}
@@ -304,9 +384,15 @@ export function DaySchedule({
               events={events}
               startTime={clock(fromHour * 60)}
               endTime={clock(toHour * 60)}
-              slotLabelFormat="h"
+              slotLabelFormat={hourLabel}
               {...(hour !== undefined && { slotHeight: hour })}
               withCurrentTimeIndicator={now !== undefined}
+              // The time is written once, by the hours; the other columns carry the line on.
+              withCurrentTimeBubble={index === 0}
+              {...(now !== undefined && {
+                getTimeSlotProps: ({ end }: { end: string }) =>
+                  end <= `${date} ${clock(now)}` ? { 'data-past': true } : {},
+              })}
               {...(onPick && {
                 // A still picture unless something can be pressed.
                 mode: 'default' as const,
@@ -317,10 +403,18 @@ export function DaySchedule({
               {...(now === undefined ? {} : { getCurrentTime: () => `${date} ${clock(now)}` })}
               renderEvent={(event, properties) => {
                 const place = (event.payload as { place?: string } | undefined)?.place;
+                const source = shown.find((candidate) => candidate.id === event.id);
+                const isPast = now !== undefined && source !== undefined && source.end <= now;
+                // The whole of it, whatever the block has room to show.
+                const name = source
+                  ? `${source.title}, ${person.name}, ${reads(source.start)} to ${reads(source.end)}`
+                  : event.title;
                 return (
                   <UnstyledButton
                     {...properties}
-                    {...(place && { 'aria-label': event.title, 'data-joined': place })}
+                    aria-label={name}
+                    {...(isPast && { 'data-past': true })}
+                    {...(place && { 'data-joined': place })}
                   />
                 );
               }}

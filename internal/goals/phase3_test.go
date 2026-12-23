@@ -358,7 +358,7 @@ func TestNoAmountInALogOrAnEvent(t *testing.T) {
 		for _, sentinel := range []string{
 			"8614307", "8,614,307", "8614307000", "5291743", "5,291,743", "5291743000", noteSentinel,
 		} {
-			if strings.Contains(where.text, sentinel) {
+			if apitest.HoldsValue(where.text, sentinel) {
 				t.Errorf("%s holds %q", where.name, sentinel)
 			}
 		}

@@ -714,6 +714,20 @@ export function device(overrides: Partial<Device> = {}): Device {
   };
 }
 
+/**
+A screen that took too many wrong PINs: no PIN sign-in on it until
+pinLockedUntil, a day after the first of them, unless a parent unlocks it.
+*/
+export function pinLockedDevice(overrides: Partial<Device> = {}): Device {
+  return device({
+    id: 3,
+    name: 'Kitchen tablet',
+    kind: 'browser',
+    pinLockedUntil: '2026-12-15T16:05:00Z',
+    ...overrides,
+  });
+}
+
 export function deviceList(overrides: Partial<DeviceList> = {}): DeviceList {
   return {
     devices: [
@@ -1030,6 +1044,8 @@ export function redemption(overrides: Partial<Redemption> = {}): Redemption {
     cost: 10,
     at: '2026-12-13T10:00:00Z',
     isRefunded: false,
+    canUndo: false,
+    undoUntil: null,
     ...overrides,
   };
 }

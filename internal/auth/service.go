@@ -80,6 +80,11 @@ type Service struct {
 	// just before it hashes a guess. Nil in the product; only export_test.go
 	// sets it.
 	beforeHash func(deviceID int64)
+	// afterHash is the seam on the other side: called with the device once
+	// the PIN has been matched, before the result is recorded. Tests only.
+	afterHash func(deviceID int64)
+	// onDayFull is told when a device fills its long window (OnPinDayFull).
+	onDayFull func(ctx context.Context, deviceID int64, misses int)
 }
 
 // New builds a Service. Zero values in cfg get the defaults.
@@ -281,6 +286,36 @@ func (s *Service) trustedAddr(addr netip.Addr) bool {
 		}
 	}
 	return false
+}
+
+// Standing is who an open connection is now. A token or a proxy sign-in is
+// who it was when the connection opened. A screen is whoever is signed in on
+// it at this moment, so a parent who signs out, idles out or is replaced by a
+// kid stops being a parent here, and one who signs in starts. It reads and
+// never touches a session, so asking keeps nobody signed in.
+func (s *Service) Standing(ctx context.Context, opened Identity) (Principal, error) {
+	if opened.Device == nil {
+		return opened.Principal, nil
+	}
+	device, err := s.db.DeviceGet(ctx, opened.Device.ID)
+	if errors.Is(err, store.ErrNotFound) {
+		return Principal{Kind: KindNone}, nil
+	}
+	if err != nil {
+		return Principal{}, fmt.Errorf("auth: standing device: %w", err)
+	}
+	now := Principal{Kind: KindDevice, DeviceID: device.ID}
+	sess, err := s.db.PinSessionLatestForDevice(ctx, device.ID)
+	if errors.Is(err, store.ErrNotFound) {
+		return now, nil
+	}
+	if err != nil {
+		return Principal{}, fmt.Errorf("auth: standing pin session: %w", err)
+	}
+	if !s.pinSessionGood(sess, device.ID, s.clk.Now()) {
+		return now, nil
+	}
+	return Principal{Kind: KindPIN, DeviceID: device.ID, PersonID: sess.PersonID, Role: sess.PersonRole}, nil
 }
 
 func (s *Service) resolveDevice(ctx context.Context, r Request) (Identity, error) {

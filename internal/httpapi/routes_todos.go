@@ -21,10 +21,10 @@ func (s *Server) registerTodos(api huma.API) {
 		auth.CapWall, kit.Describe("Every source's todos for the date, in the order the wall shows them.")),
 		s.listTodos)
 	huma.Register(api, kit.Op("complete-todo", http.MethodPut, "/todos/{source}/{id}/done", "Tick a todo", "Todos",
-		auth.CapWall, kit.Describe("For today, unless a parent asks for an earlier day (422 otherwise). A parent may send personId to tick for that person on their page: they get the stars or the goal entry and the parent is kept as who tapped. Anyone else may only name themselves."), kit.Touches("todos", "stars", "chores", "goals")),
+		auth.CapWall, kit.Describe("For today, unless a parent asks for an earlier day (422 otherwise). A parent may send personId to tick for that person on their page: they get the stars or the goal entry and the parent is kept as who tapped. Anyone else may only name themselves."), kit.Touches("todos", "stars", "chores", "goals", "people")),
 		s.completeTodo)
 	huma.Register(api, kit.Op("reopen-todo", http.MethodDelete, "/todos/{source}/{id}/done", "Un-tick a todo", "Todos",
-		auth.CapWall, kit.Describe("Answers 409 when the source refuses, such as stars that are already spent."), kit.Touches("todos", "stars", "chores", "goals")),
+		auth.CapWall, kit.Describe("Answers 409 when the source refuses, such as stars that are already spent."), kit.Touches("todos", "stars", "chores", "goals", "people")),
 		s.reopenTodo)
 
 	huma.Register(api, kit.Op("get-star-bank", http.MethodGet, "/stars", "The family's star bank", "Stars",

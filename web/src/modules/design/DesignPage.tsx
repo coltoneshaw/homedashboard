@@ -486,9 +486,9 @@ export function DesignPage() {
           </Specimen>
           <Specimen
             name="MonthGrid"
-            use="The month view on Calendar: every day the same size, each event in its person's color, yellow for the whole family."
+            use="The month view on Calendar: every day the same size, events as plain lines with a dot for each person (one yellow dot for the whole family), dates that matter in a pale band at the top of the day."
           >
-            <MonthGrid month="2026-12-14" events={sampleMonthEvents} />
+            <MonthGrid month="2026-12-14" today="2026-12-14" lines={sampleMonthEvents} />
           </Specimen>
           <Specimen
             name="SpendCalendar"
@@ -796,14 +796,15 @@ export function DesignPage() {
                     title="Pick the movie"
                     detail="Friday night, you choose"
                     cost={6}
-                    balance={sampleStars.length}
+                    starsToGo={0}
+                    lastGot="Last got Friday, Jo chose"
                     onRedeem={() => undefined}
                   />
                   <RewardTile
                     title="Ice cream trip"
                     detail="Everyone goes"
                     cost={15}
-                    balance={sampleStars.length}
+                    starsToGo={7}
                     onRedeem={() => undefined}
                   />
                 </SimpleGrid>

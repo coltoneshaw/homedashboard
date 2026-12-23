@@ -1422,6 +1422,10 @@
           },
           "name": {
             "type": "string"
+          },
+          "pinLockedUntil": {
+            "format": "date-time",
+            "type": "string"
           }
         },
         "required": [
@@ -6123,6 +6127,9 @@
             "format": "date-time",
             "type": "string"
           },
+          "canUndo": {
+            "type": "boolean"
+          },
           "cost": {
             "format": "int64",
             "type": "integer"
@@ -6151,6 +6158,13 @@
           },
           "title": {
             "type": "string"
+          },
+          "undoUntil": {
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
           }
         },
         "required": [
@@ -6160,7 +6174,9 @@
           "title",
           "cost",
           "at",
-          "isRefunded"
+          "isRefunded",
+          "canUndo",
+          "undoUntil"
         ],
         "type": "object"
       },
@@ -8651,7 +8667,8 @@
         "x-module": "chores",
         "x-topics": [
           "chores",
-          "todos"
+          "todos",
+          "people"
         ]
       }
     },
@@ -8766,7 +8783,8 @@
         "x-module": "chores",
         "x-topics": [
           "chores",
-          "todos"
+          "todos",
+          "people"
         ]
       },
       "put": {
@@ -8837,7 +8855,8 @@
         "x-module": "chores",
         "x-topics": [
           "chores",
-          "todos"
+          "todos",
+          "people"
         ]
       }
     },
@@ -8912,7 +8931,8 @@
         "x-topics": [
           "chores",
           "todos",
-          "stars"
+          "stars",
+          "people"
         ]
       },
       "put": {
@@ -8994,7 +9014,8 @@
         "x-topics": [
           "chores",
           "todos",
-          "stars"
+          "stars",
+          "people"
         ]
       }
     },
@@ -9126,7 +9147,8 @@
         "x-topics": [
           "chores",
           "todos",
-          "stars"
+          "stars",
+          "people"
         ]
       }
     },
@@ -9241,7 +9263,8 @@
         "x-topics": [
           "chores",
           "todos",
-          "calendar"
+          "calendar",
+          "people"
         ]
       }
     },
@@ -9298,7 +9321,8 @@
         "x-topics": [
           "chores",
           "todos",
-          "calendar"
+          "calendar",
+          "people"
         ]
       },
       "put": {
@@ -9370,7 +9394,8 @@
         "x-topics": [
           "chores",
           "todos",
-          "calendar"
+          "calendar",
+          "people"
         ]
       }
     },
@@ -9707,6 +9732,67 @@
         ]
       }
     },
+    "/devices/{id}/pin-unlock": {
+      "post": {
+        "description": "Needs a parent: a parent's PIN, a parent signed in through the proxy, or a service token with the admin scope.\n\nForgets the screen's wrong PINs, in the last 15 minutes and the last day, so PIN sign-in works on it at once. A screen locked this way cannot unlock itself by PIN: a parent does it from another device. 404 for a screen that is not there.",
+        "operationId": "unlock-device-pin",
+        "parameters": [
+          {
+            "description": "The id of the thing.",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "description": "The id of the thing.",
+              "format": "int64",
+              "minimum": 1,
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Device"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "device": []
+          },
+          {
+            "sso": []
+          },
+          {
+            "serviceToken": []
+          }
+        ],
+        "summary": "Let a screen take PINs again",
+        "tags": [
+          "Devices"
+        ],
+        "x-event": "device.updated",
+        "x-topics": [
+          "devices"
+        ]
+      }
+    },
     "/devices/{id}/rotate": {
       "post": {
         "description": "Needs a parent: a parent's PIN, a parent signed in through the proxy, or a service token with the admin scope.\n\nThe old token stops working at once. The new one is shown once.",
@@ -10030,7 +10116,8 @@
         "x-module": "goals",
         "x-topics": [
           "goals",
-          "todos"
+          "todos",
+          "people"
         ]
       }
     },
@@ -10159,7 +10246,8 @@
         "x-module": "goals",
         "x-topics": [
           "goals",
-          "todos"
+          "todos",
+          "people"
         ]
       }
     },
@@ -10306,7 +10394,8 @@
         "x-module": "goals",
         "x-topics": [
           "goals",
-          "todos"
+          "todos",
+          "people"
         ]
       },
       "put": {
@@ -10367,7 +10456,8 @@
         "x-module": "goals",
         "x-topics": [
           "goals",
-          "todos"
+          "todos",
+          "people"
         ]
       }
     },
@@ -10514,7 +10604,8 @@
         "x-module": "goals",
         "x-topics": [
           "goals",
-          "todos"
+          "todos",
+          "people"
         ]
       }
     },
@@ -10800,7 +10891,8 @@
         "x-module": "goals",
         "x-topics": [
           "goals",
-          "todos"
+          "todos",
+          "people"
         ]
       }
     },
@@ -10856,7 +10948,8 @@
         "x-module": "goals",
         "x-topics": [
           "goals",
-          "todos"
+          "todos",
+          "people"
         ]
       },
       "get": {
@@ -10983,7 +11076,8 @@
         "x-module": "goals",
         "x-topics": [
           "goals",
-          "todos"
+          "todos",
+          "people"
         ]
       }
     },
@@ -11150,7 +11244,8 @@
         "x-module": "goals",
         "x-topics": [
           "goals",
-          "todos"
+          "todos",
+          "people"
         ]
       }
     },
@@ -11235,7 +11330,8 @@
         "x-module": "goals",
         "x-topics": [
           "goals",
-          "todos"
+          "todos",
+          "people"
         ]
       }
     },
@@ -12817,7 +12913,8 @@
         "x-event": "module.updated",
         "x-topics": [
           "modules",
-          "todos"
+          "todos",
+          "people"
         ]
       }
     },
@@ -13309,7 +13406,7 @@
     },
     "/notices": {
       "delete": {
-        "description": "Needs an enrolled device, a signed-in person or a service token. A service token needs the write scope.\n\nFor a source that raised a notice and did not keep its id. Nothing up is not an error.",
+        "description": "Needs an enrolled device, a signed-in person or a service token. A service token needs the write scope.\n\nFor a source that raised a notice and did not keep its id. Nothing up is not an error. A reader who is not a parent takes down only what is for everyone, and the answer is the same either way.",
         "operationId": "clear-notices",
         "parameters": [
           {
@@ -13367,7 +13464,7 @@
         ]
       },
       "get": {
-        "description": "Needs an enrolled device, a signed-in person or a service token.\n\nEverything that is up: not cleared and not expired. Urgent first.",
+        "description": "Needs an enrolled device, a signed-in person or a service token.\n\nEverything that is up for this reader: not cleared and not expired. Notices only parents are told are in the list for a parent and nobody else. Urgent first.",
         "operationId": "list-notices",
         "responses": {
           "200": {
@@ -13408,7 +13505,7 @@
         ]
       },
       "post": {
-        "description": "Needs an enrolled device, a signed-in person or a service token. A service token needs the write scope.\n\nA notice is named by its type, its subject and whose it is. Raising one that is already up changes it in place, so a source can send the same thing again without keeping an id. A new notice is also sent to webhooks as `notice.raised`, which is how it reaches a phone.",
+        "description": "Needs an enrolled device, a signed-in person or a service token. A service token needs the write scope.\n\nA notice is named by its type, its subject and whose it is. Raising one that is already up changes it in place, so a source can send the same thing again without keeping an id. It is always for everyone, and never changes or shows one for parents with the same name. A new notice is also sent to webhooks as `notice.raised`, which is how it reaches a phone.",
         "operationId": "raise-notice",
         "requestBody": {
           "content": {
@@ -13464,7 +13561,7 @@
     },
     "/notices/{id}": {
       "delete": {
-        "description": "Needs an enrolled device, a signed-in person or a service token. A service token needs the write scope.",
+        "description": "Needs an enrolled device, a signed-in person or a service token. A service token needs the write scope.\n\nA notice only parents are told is not found for anyone else, the same as an id that is not there.",
         "operationId": "clear-notice",
         "parameters": [
           {
@@ -13508,7 +13605,6 @@
         "tags": [
           "Notices"
         ],
-        "x-event": "notice.cleared",
         "x-topics": [
           "notices"
         ]
@@ -14157,7 +14253,7 @@
     },
     "/rewards/redemptions/{id}": {
       "delete": {
-        "description": "Needs an enrolled device, a signed-in person or a service token. A service token needs the write scope.\n\nPuts the stars back in the bank and answers the choice as given back. Whoever chose may do it within 5 minutes (at the bare wall when nobody was named); a parent any time. Buys only. Answers 409 with a sentence when it is a spin, someone else's, later than that or already given back.",
+        "description": "Needs an enrolled device, a signed-in person or a service token. A service token needs the write scope.\n\nPuts the stars back in the bank and answers the choice as given back. The person who chose may do it within 5 minutes, and so may the bare wall that made the buy; a parent any time. Buys only. Answers 409 with a sentence when it is a spin, someone else's, later than that or already given back.",
         "operationId": "undo-reward-choice",
         "parameters": [
           {
@@ -14933,7 +15029,7 @@
         ]
       },
       "post": {
-        "description": "Needs an enrolled device, a signed-in person or a service token. A service token needs the write scope.\n\nNobody says who they are first: no two people share a PIN, so the PIN says it. Only on an enrolled device: a PIN never works without a device token. Sets the `hd_pin` cookie. With `personId`, only that person's PIN opens it: anyone else's is wrong, and 409 says that person has no PIN. Answers 401 for a PIN that is nobody's, 403 for a right one that is not a parent's when `parentOnly` is set, and 429, with Retry-After, while the device is locked out after five wrong in a row.",
+        "description": "Needs an enrolled device, a signed-in person or a service token. A service token needs the write scope.\n\nNobody says who they are first: no two people share a PIN, so the PIN says it. Only on an enrolled device: a PIN never works without a device token. Sets the `hd_pin` cookie. With `personId`, only that person's PIN opens it: anyone else's is wrong, and 409 says that person has no PIN. Answers 401 for a PIN that is nobody's, 403 for a right one that is not a parent's when `parentOnly` is set, and 429, with Retry-After, while the device is locked out: 5 wrong in 15 minutes or 20 in a day.",
         "operationId": "start-pin-session",
         "requestBody": {
           "content": {
@@ -16079,7 +16175,8 @@
           "todos",
           "stars",
           "chores",
-          "goals"
+          "goals",
+          "people"
         ]
       },
       "put": {
@@ -16175,7 +16272,8 @@
           "todos",
           "stars",
           "chores",
-          "goals"
+          "goals",
+          "people"
         ]
       }
     },

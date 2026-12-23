@@ -38,10 +38,10 @@ func (s *Service) registerTickRoutes(api huma.API) {
 	huma.Register(api, kit.Op("tick-chore", http.MethodPut, "/chores/jobs/{id}/done", "Tick a job", "Chores", auth.CapWall,
 		kit.Describe("Somebody has to be signed in. A kid ticks their own jobs and grabs for themselves; a parent may tick any "+
 			"job and name who did a grab. Ticking a job that is done answers it as it is."),
-		kit.Tells(eventTicked, ID, "todos", "stars")), s.tickJobRoute)
+		kit.Tells(eventTicked, ID, "todos", "stars", "people")), s.tickJobRoute)
 	huma.Register(api, kit.Op("untick-chore", http.MethodDelete, "/chores/jobs/{id}/done", "Un-tick a job", "Chores", auth.CapWall,
 		kit.Describe("The same day, by the person who got the stars or a parent. Answers 409 when the stars are spent."),
-		kit.Tells(eventUnticked, ID, "todos", "stars")), s.untickJobRoute)
+		kit.Tells(eventUnticked, ID, "todos", "stars", "people")), s.untickJobRoute)
 }
 
 // change is what a tick or an un-tick did.
@@ -295,7 +295,7 @@ func (s *Service) SetDone(ctx context.Context, id string, on dates.Date, done bo
 	if !done {
 		event = eventUnticked
 	}
-	s.deps.Bus.Publish(ctx, events.Event{Type: event, Topics: []string{ID, "todos", "stars"}})
+	s.deps.Bus.Publish(ctx, events.Event{Type: event, Topics: []string{ID, "todos", "stars", "people"}})
 	return home.TodoChange{Todo: toTodo(&j, &c.item, d.who), StarsAdded: c.added}, nil
 }
 

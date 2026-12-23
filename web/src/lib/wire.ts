@@ -848,6 +848,12 @@ export interface Device {
   colorScheme: 'auto' | 'light' | 'dark';
   lastSeenAt?: string /* RFC3339 */;
   createdAt: string /* RFC3339 */;
+  /**
+   * PinLockedUntil is when the screen takes a PIN again, absent while it
+   * does: too many wrong PINs in 15 minutes or in a day. A parent can open
+   * it early with POST /devices/{id}/pin-unlock.
+   */
+  pinLockedUntil?: string /* RFC3339 */;
 }
 /**
  * DeviceList is the answer from GET /api/v1/devices.
@@ -3057,6 +3063,16 @@ export interface Redemption {
   personId?: number /* int64 */;
   at: string /* RFC3339 */;
   isRefunded: boolean;
+  /**
+   * CanUndo is whether this reader, on this screen, could take it back
+   * now. The server is still the judge when they try.
+   */
+  canUndo: boolean;
+  /**
+   * UndoUntil is when CanUndo ends. Null when it is false or not
+   * time-limited (a parent).
+   */
+  undoUntil?: string | null;
 }
 /**
  * RedemptionResult is the answer to buying or spinning: what was chosen

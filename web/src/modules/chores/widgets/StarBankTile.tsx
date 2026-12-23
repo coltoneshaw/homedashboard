@@ -28,11 +28,12 @@ interface BankViewProperties {
 }
 
 /**
-The cheapest reward the bank cannot yet buy, and how many the bank can.
+The cheapest reward the bank cannot yet buy, and how many the bank can, as
+the server counts them.
 */
-function rewardsFor(shop: RewardShop, balance: number) {
+function rewardsFor(shop: RewardShop) {
   const unaffordable = shop.rewards
-    .filter((each) => each.cost > balance)
+    .filter((each) => each.starsToGo > 0)
     .toSorted((a, b) => a.cost - b.cost);
   return {
     next: unaffordable[0],
@@ -84,7 +85,7 @@ stars this week, what was spent last and how many rewards the bank can buy.
 */
 function StarBankView({ bank, shop, board, people, timezone, size }: BankViewProperties) {
   const isWide = tileSpan(size).cols >= 2;
-  const { next, affordable, total } = rewardsFor(shop, bank.balance);
+  const { next, affordable, total } = rewardsFor(shop);
   const adders = board.people
     .map((person) => ({
       face: people.find((each) => each.id === person.personId),
@@ -104,7 +105,7 @@ function StarBankView({ bank, shop, board, people, timezone, size }: BankViewPro
           value={Math.min(100, Math.round((bank.balance / next.cost) * 100))}
           label={`Toward ${next.title}`}
         />
-        <Text kind="strong">{`${String(next.cost - bank.balance)} more for ${next.title}`}</Text>
+        <Text kind="strong">{`${String(next.starsToGo)} more for ${next.title}`}</Text>
       </Stack>
     ) : null,
     total > 0 ? (

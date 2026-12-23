@@ -4,16 +4,29 @@
   overflow: hidden auto;
 }
 
-/* Every column is the same width; only the first shows the hours. */
+/* Every lane is the same width; only the first column shows the hours, and is wider by them. */
 .person {
-  flex: 1;
+  flex: 1 1 0;
   min-width: calc(var(--mantine-spacing-xl) * 2.5);
 }
 
-/* On a phone a column wide enough to read a title and a time; the people scroll sideways. */
+.person[data-first] {
+  flex-basis: calc(var(--mantine-spacing-xl) * 1.25);
+}
+
+/* On a phone every person fits across: the columns narrow and the hours label tightens. */
 @media (max-width: 48em) {
   .person {
-    min-width: calc(var(--mantine-spacing-xl) * 6);
+    min-width: 0;
+  }
+
+  .person[data-first] .who {
+    padding-left: var(--mantine-spacing-lg);
+  }
+
+  /* "+3", not "+3 more": the count stays on one line in a narrow column. */
+  .moreWord {
+    display: none;
   }
 }
 
@@ -43,12 +56,29 @@
   border-inline: 0;
 }
 
-/* An event's words wrap inside its block; they are never cut with dots. */
+/* An event's words wrap inside its block; only the last way cuts them with dots. */
 .words {
   overflow-wrap: anywhere;
+}
+
+/* The last way: one line, cut with dots, and the block tall enough to hold it. */
+.cut {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.person [data-event-id]:has([data-cut]) {
+  min-height: calc(var(--mantine-spacing-xs) * 2);
 }
 
 /* The line under a name for what the day could not show: held in every column so the hours line up. */
 .more {
   min-height: var(--mantine-line-height-sm);
+  white-space: nowrap;
+}
+
+/* An event that is over is drawn at half strength, under the hours still to come. */
+.person :global(.mantine-DayView-event)[data-past] {
+  opacity: 0.5;
 }

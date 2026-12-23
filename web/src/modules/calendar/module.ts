@@ -7,6 +7,7 @@ import {
   monthWidget,
   timerWidget,
   weatherWidget,
+  weekSheet,
   weekWidget,
 } from './widgets';
 import { CalendarAdmin } from './CalendarAdmin';
@@ -21,7 +22,7 @@ export const calendarModule = defineModule({
   nav: { to: '/calendar', label: 'Calendar', icon: IconCalendar },
   routes: [{ path: '/calendar', Component: CalendarPage }],
   widgets: [dayWidget, weekWidget, monthWidget, weatherWidget, timerWidget],
-  sheets: [calendarSheet],
+  sheets: [calendarSheet, weekSheet],
   admin: [
     {
       path: 'calendar',

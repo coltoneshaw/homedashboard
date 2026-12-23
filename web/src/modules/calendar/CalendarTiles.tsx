@@ -1,8 +1,7 @@
 import { Group, Stack } from '@mantine/core';
 import { useState } from 'react';
-import { addDays, shortDay } from '@/lib/dates';
-import type { CalendarEvent } from '@/lib/wire';
-import { OffBoard, useFamily, useNow, useOpenSheet, WidgetTile } from '@/shared/board';
+import { addDays, monthYear, shortDay } from '@/lib/dates';
+import { useFamily, useNow, useOpenSheet, WidgetTile } from '@/shared/board';
 import type { SheetProperties, WidgetProperties } from '@/shared/board';
 import {
   Badge,
@@ -11,6 +10,7 @@ import {
   MonthGrid,
   RollingGrid,
   Sheet,
+  StepNav,
   Text,
   WeekAhead,
 } from '@/shared/ds';
@@ -22,42 +22,19 @@ import {
   sampleTimeline,
 } from '@/shared/sample/sampleWeek';
 import { CalendarBoard } from './CalendarBoard';
-import { FULL } from './calendarBoardIds';
+import { FULL, WEEK_FULL } from './calendarBoardIds';
 import { useCalendarSettings } from './calendarSettings';
 import {
   aheadOf,
-  entryOf,
   monthAround,
+  monthFrom,
   monthOf,
   rollingOf,
   scheduleOf,
   spansOf,
 } from './calendarViews';
-import { EventDetails } from './EventDetails';
+import { usePicked } from './usePicked';
 import { useCalendarEvents } from './useCalendar';
-
-/**
-Which event is being looked at, and the dialog that shows it. Pressing an
-event in any view shows what its calendar says about it.
-*/
-function usePicked(events: readonly CalendarEvent[]) {
-  const [picked, setPicked] = useState<number>();
-  return {
-    onPick: (id: string) => {
-      setPicked(entryOf(events, id));
-    },
-    details: (
-      <OffBoard>
-        <EventDetails
-          id={picked}
-          onClose={() => {
-            setPicked(undefined);
-          }}
-        />
-      </OffBoard>
-    ),
-  };
-}
 
 /**
 Everyone's day side by side on a board. It opens the calendar full screen
@@ -89,7 +66,6 @@ export function DayView({
     <>
       <WidgetTile
         label={label}
-        owner="family"
         query={events}
         {...(isOpenable && {
           onOpen: () => {
@@ -105,11 +81,6 @@ export function DayView({
             toHour={21}
             now={now.minutes}
             onPick={onPick}
-            {...(isOpenable && {
-              onOpen: () => {
-                open(FULL);
-              },
-            })}
           />
         )}
       </WidgetTile>
@@ -138,7 +109,7 @@ export function WeekView({ isOpenable, maxLines }: { isOpenable: boolean; maxLin
         {...(maxLines !== undefined && { maxLines })}
         {...(isOpenable && {
           onOpen: () => {
-            open(FULL);
+            open(WEEK_FULL);
           },
         })}
       />
@@ -180,21 +151,44 @@ export function MonthTile() {
   return monthView === 'rolling' ? <RollingMonth /> : <CalendarMonth />;
 }
 
+/**
+The calendar month, today's to start. Back and next step a month at a time
+and Today comes home.
+*/
 function CalendarMonth() {
   const now = useNow();
   const family = useFamily();
-  const { from, to } = monthAround(now.today);
+  const [months, setMonths] = useState(0);
+  const month = months === 0 ? now.today : monthFrom(now.today, months);
+  const { from, to } = monthAround(month);
   const events = useCalendarEvents(from, to);
   const { onPick, details } = usePicked(events.data?.events ?? []);
   return (
     <>
-      <WidgetTile label="This month" owner="family" query={events}>
+      <WidgetTile label="This month" query={events}>
         {(list) => (
-          <MonthGrid
-            month={now.today}
-            events={monthOf(list.events, family.people, now.timezone)}
-            onPick={onPick}
-          />
+          <Stack gap="xs" flex={1} mih={0}>
+            <Group justify="space-between" wrap="nowrap">
+              <Text kind="strong">{monthYear(month)}</Text>
+              <StepNav
+                unit="month"
+                onStep={(by) => {
+                  setMonths(months + by);
+                }}
+                {...(months !== 0 && {
+                  onToday: () => {
+                    setMonths(0);
+                  },
+                })}
+              />
+            </Group>
+            <MonthGrid
+              month={month}
+              today={now.today}
+              lines={monthOf(list.events, family.people, now.timezone)}
+              onPick={onPick}
+            />
+          </Stack>
         )}
       </WidgetTile>
       {details}
@@ -217,7 +211,6 @@ function RollingMonth() {
     <>
       <WidgetTile
         label="Rolling month"
-        owner="family"
         query={events}
         status={<Text size="sm" kind="strong">{`${shortDay(from)} to ${shortDay(to)}`}</Text>}
       >
@@ -264,7 +257,7 @@ function RollingMonth() {
             </Group>
             <RollingGrid
               weeks={weeks}
-              events={monthOf(list.events, family.people, now.timezone)}
+              lines={monthOf(list.events, family.people, now.timezone)}
               onPick={onPick}
             />
           </Stack>
@@ -284,7 +277,7 @@ Everyone's day with a made-up family's day in it, for the gallery.
 */
 export function DayPreview() {
   return (
-    <WidgetTile label="Everyone's day" owner="family">
+    <WidgetTile label="Everyone's day">
       <DaySchedule
         date={SAMPLE_DAY}
         people={sampleTimeline}
@@ -308,8 +301,8 @@ The month with a made-up month in it, for the gallery.
 */
 export function MonthPreview() {
   return (
-    <WidgetTile label="This month" owner="family">
-      <MonthGrid month={SAMPLE_DAY} events={sampleMonthEvents} />
+    <WidgetTile label="This month">
+      <MonthGrid month={SAMPLE_DAY} today={SAMPLE_DAY} lines={sampleMonthEvents} />
     </WidgetTile>
   );
 }

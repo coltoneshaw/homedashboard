@@ -179,6 +179,13 @@ export function monthName(day: Day): string {
 }
 
 /**
+"December 2026".
+*/
+export function monthYear(day: Day): string {
+  return write(day, { month: 'long', year: 'numeric' });
+}
+
+/**
 "Jan 5, 2026".
 */
 export function fullDay(day: Day): string {

@@ -21,6 +21,7 @@ import {
   todayMarkThickPx,
   touchPx,
 } from './tokens';
+import { dateBandOf } from './presets';
 
 /**
 The few variables Mantine has no slot for, plus the Mantine ones the wall
@@ -43,6 +44,7 @@ export const wallVariables: CSSVariablesResolver = (theme) => {
     };
   }
   const { light, dark } = surfaces;
+  const dateBand = dateBandOf(preset);
   return {
     variables: {
       '--wall-root-font-size': rootFontSize,
@@ -94,6 +96,7 @@ export const wallVariables: CSSVariablesResolver = (theme) => {
       '--wall-active': preset.active[ACTIVE_SHADE.light],
       '--wall-daylight-night': daylightNight.light,
       '--wall-daylight-day': preset.primary[FILL_SHADE],
+      '--wall-date': dateBand.light,
     },
     dark: {
       '--mantine-color-body': dark.ground,
@@ -121,6 +124,7 @@ export const wallVariables: CSSVariablesResolver = (theme) => {
       '--wall-active': preset.active[ACTIVE_SHADE.dark],
       '--wall-daylight-night': daylightNight.dark,
       '--wall-daylight-day': chalk[FILL_SHADE],
+      '--wall-date': dateBand.dark,
     },
   };
 };

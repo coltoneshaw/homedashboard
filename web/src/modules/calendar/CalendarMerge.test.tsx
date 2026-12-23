@@ -35,13 +35,12 @@ const settings = (monthView?: string) => ({
 });
 
 describe('an event on two calendars', () => {
-  it('is one item in the month with a light initials tag', async () => {
+  it('is one line in the month', async () => {
     renderModule(calendarModule, {
       at: '/calendar',
       api: { 'GET /calendar/events': () => ({ events: [together] }) },
     });
-    expect(await screen.findByText('A J')).toBeVisible();
-    expect(screen.getAllByText('A J')).toHaveLength(1);
+    expect(await screen.findByRole('button', { name: 'Dec 14: 1 on the calendar' })).toBeVisible();
   });
 
   it('shows the names as plain text in the week', async () => {
@@ -267,13 +266,15 @@ describe('the rolling month', () => {
     });
   });
 
-  it('shows an event on two calendars once, with its tag', async () => {
+  it('shows an event on two calendars once', async () => {
     renderModule(calendarModule, {
       at: '/calendar',
       api: { ...settings('rolling'), 'GET /calendar/events': () => ({ events: [together] }) },
     });
     await screen.findByRole('button', { name: /Earlier weeks/ }, { timeout: 5000 });
-    expect(await screen.findByText('A J', {}, { timeout: 5000 })).toBeVisible();
+    expect(
+      await screen.findByRole('button', { name: 'Dec 14: 1 on the calendar' }, { timeout: 5000 }),
+    ).toBeVisible();
   });
 
   it('is chosen in Admin, Calendar and saved with the module settings', async () => {

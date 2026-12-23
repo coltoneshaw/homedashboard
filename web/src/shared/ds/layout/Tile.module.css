@@ -42,3 +42,45 @@ has, so on a phone, where the grid is one column, every tile is one cell wide.
 .inert {
   display: contents;
 }
+
+/* The whole tile is one target: a button under the content, with the tile's own buttons and links above it. */
+.pressable {
+  position: relative;
+}
+
+.press {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  cursor: pointer;
+}
+
+/* The button takes the tile's corners, so its ring follows them. */
+.pressable > * {
+  border-radius: inherit;
+}
+
+/* The ring is drawn inward: a board cuts a tile off at its edge, and an outward ring would never show. */
+.press:focus-visible {
+  outline: var(--wall-focus-ring) solid var(--wall-active);
+  outline-offset: calc(-1 * var(--wall-focus-ring));
+}
+
+/* A touch screen has no pointer: pressing the tile draws it slightly smaller, and a pointer over it draws the ring faintly. */
+.press:hover {
+  outline: var(--wall-focus-ring) solid color-mix(in srgb, var(--wall-active) 40%, transparent);
+  outline-offset: calc(-1 * var(--wall-focus-ring));
+}
+
+.pressable {
+  transition: transform 80ms ease-out;
+}
+
+.pressable:has(.press:active) {
+  transform: scale(0.985);
+}
+
+.pressable :is(button, a, input, select, textarea):not(.press) {
+  position: relative;
+  z-index: 1;
+}

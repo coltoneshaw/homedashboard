@@ -44,8 +44,11 @@ func foundationSeedCore(ctx context.Context, t *testing.T, db *store.DB) {
 		FROM devices d, people p
 		WHERE d.token_hash = 'hash-live' AND p.name = 'Round Trip Parent'`, at, at.Add(15*time.Minute))
 	foundationExec(ctx, t, db, `
-		INSERT INTO pin_throttle (device_id, failures, locked_until, updated_at)
-		SELECT d.id, 5, $2, $1 FROM devices d WHERE d.token_hash = 'hash-live'`, at, at.Add(time.Minute))
+		INSERT INTO pin_throttle (device_id, cleared_through, day_told_at, updated_at)
+		SELECT d.id, 1, $2, $1 FROM devices d WHERE d.token_hash = 'hash-live'`, at, at.Add(time.Minute))
+	foundationExec(ctx, t, db, `
+		INSERT INTO pin_misses (device_id, missed_at)
+		SELECT d.id, $1 FROM devices d WHERE d.token_hash = 'hash-live'`, at)
 	foundationExec(ctx, t, db, `
 		INSERT INTO pin_probe (asker, failures, locked_until, updated_at) VALUES ('device:1', 5, $2, $1)`, at, at.Add(time.Minute))
 	foundationExec(ctx, t, db, `
@@ -133,6 +136,9 @@ func TestFoundationSchemaRefusesBadRows(t *testing.T) {
 			"a second throttle row for one device",
 			`INSERT INTO pin_throttle (device_id) SELECT device_id FROM pin_throttle`, nil,
 		},
+		{"a PIN clear through no miss", `UPDATE pin_throttle SET cleared_through = 0`, nil},
+		{"a PIN miss with no time", `INSERT INTO pin_misses (device_id) SELECT device_id FROM pin_throttle`, nil},
+		{"a PIN miss on no device", `INSERT INTO pin_misses (device_id, missed_at) VALUES (999999, now())`, nil},
 		{
 			"an unknown token scope",
 			`INSERT INTO api_tokens (name, token_hash, scope) VALUES ('Root', 'token-root', 'root')`, nil,

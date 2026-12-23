@@ -8,6 +8,7 @@ import {
   deviceCreated,
   deviceInput,
   deviceList,
+  pinLockedDevice,
   enrollDevice,
   goalUnit,
   goalPace,
@@ -365,5 +366,12 @@ describe('wire fixtures', () => {
     expect(result.todo.done).toBe(true);
     expect(result.starsAdded).toBe(result.todo.stars);
     expect(result.starBalance).toBe(bank.balance + result.starsAdded);
+  });
+
+  it('builds a screen locked from PINs, a day after the sample now', () => {
+    const locked = pinLockedDevice();
+    expect(locked.pinLockedUntil).toBe('2026-12-15T16:05:00Z');
+    expect(deviceList().devices.map((d) => d.id)).not.toContain(locked.id);
+    expect(device().pinLockedUntil).toBeUndefined();
   });
 });

@@ -109,7 +109,7 @@ func New(d Deps) *Server {
 	if log == nil {
 		log = slog.New(slog.DiscardHandler)
 	}
-	return &Server{
+	s := &Server{
 		home:       d.Home,
 		db:         d.Home.DB,
 		clock:      d.Home.Clock,
@@ -122,6 +122,10 @@ func New(d Deps) *Server {
 		ui:         d.UI,
 		streamsEnd: make(chan struct{}),
 	}
+	if d.Auth != nil {
+		d.Auth.OnPinDayFull(s.pinDayFull)
+	}
+	return s
 }
 
 // newAPI builds the typed API on a mux: the document's settings, then who

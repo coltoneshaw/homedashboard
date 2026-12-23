@@ -63,7 +63,7 @@ func TestNotices(t *testing.T) {
 		t.Fatalf("raise an event: new=%v err=%v", isNew, err)
 	}
 
-	list, err := db.NoticeList(ctx)
+	list, err := db.NoticeList(ctx, false)
 	if err != nil || len(list) != 3 || list[0].Type != "house.garage" {
 		t.Fatalf("list, urgent first: %+v err=%v", list, err)
 	}
@@ -87,7 +87,7 @@ func TestNotices(t *testing.T) {
 		past.Add(-time.Hour), past); err != nil {
 		t.Fatal(err)
 	}
-	if list, err = db.NoticeList(ctx); err != nil || len(list) != 2 {
+	if list, err = db.NoticeList(ctx, false); err != nil || len(list) != 2 {
 		t.Fatalf("after one expired: %+v err=%v", list, err)
 	}
 	if rung, isNew, err := db.NoticeRaise(ctx, bell); err != nil || !isNew || rung.ExpiresAt != nil {
@@ -95,19 +95,19 @@ func TestNotices(t *testing.T) {
 	}
 
 	// Clearing, by id and by what it is about.
-	if err := db.NoticeClear(ctx, mine.ID); err != nil {
+	if _, err := db.NoticeClear(ctx, mine.ID, false); err != nil {
 		t.Fatal(err)
 	}
-	if err := db.NoticeClear(ctx, mine.ID); !errors.Is(err, store.ErrNotFound) {
+	if _, err := db.NoticeClear(ctx, mine.ID, false); !errors.Is(err, store.ErrNotFound) {
 		t.Fatalf("clearing twice: %v, want ErrNotFound", err)
 	}
-	if n, err := db.NoticeClearSubject(ctx, "house.garage", ""); err != nil || n != 1 {
+	if n, err := db.NoticeClearSubject(ctx, "house.garage", "", false); err != nil || n.Everyone != 1 {
 		t.Fatalf("clear by subject: %d, %v", n, err)
 	}
-	if n, err := db.NoticeClearSubject(ctx, "house.garage", ""); err != nil || n != 0 {
+	if n, err := db.NoticeClearSubject(ctx, "house.garage", "", false); err != nil || n.Everyone != 0 {
 		t.Fatalf("clear by subject again: %d, %v", n, err)
 	}
-	if list, err = db.NoticeList(ctx); err != nil || len(list) != 1 || list[0].Type != "house.doorbell" {
+	if list, err = db.NoticeList(ctx, false); err != nil || len(list) != 1 || list[0].Type != "house.doorbell" {
 		t.Fatalf("at the end: %+v err=%v", list, err)
 	}
 	// Up again after being cleared is a new notice.

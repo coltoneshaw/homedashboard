@@ -1,0 +1,112 @@
+import { UnstyledButton } from '@mantine/core';
+import { IconCalendarEvent, IconPlane, IconStar } from '@tabler/icons-react';
+import { Icon } from '../base/Icon';
+import { Text } from '../base/Text';
+import { pick } from '../internal/pick';
+import { PersonDots } from '../people/PersonDots';
+import classes from './EventLine.module.css';
+
+/**
+What kind of date that matters a line is, which picks its icon: a special
+date (a birthday, a holiday), someone traveling, or any other all-day event.
+*/
+export type DateKind = 'special' | 'travel' | 'allDay';
+
+const pictures = { special: IconStar, travel: IconPlane, allDay: IconCalendarEvent } as const;
+
+/**
+One thing on a calendar day, as the week and the month write it.
+*/
+export interface DayLine {
+  id: string;
+  text: string;
+  /**
+  One color per person it is for. Empty for the whole family: one yellow dot.
+  */
+  colors: readonly string[];
+  /**
+  A date that matters: drawn in the pale band at the top of its day, with its icon.
+  */
+  kind?: DateKind;
+  /**
+  Who it is for when it is on two calendars: "Alex + Jo", in plain text after the title.
+  */
+  names?: string;
+}
+
+interface EventLineProperties {
+  line: DayLine;
+  /**
+  md in a list, sm in the week, xs in a month's narrow day.
+  */
+  size: 'xs' | 'sm' | 'md';
+  /**
+  A date that matters without its band: its icon and name alone, in a list of dates.
+  */
+  isBare?: boolean;
+  /**
+  Keeps the words to one line, cut with dots (the month's narrow day). Left
+  out, they wrap.
+  */
+  isOneLine?: boolean;
+  onPick?: (id: string) => void;
+}
+
+/**
+A plain line: a dot for each person and the words, no box around it. A date
+that matters is a pale band with its icon and the words in bold.
+*/
+export function EventLine({
+  line,
+  size,
+  isOneLine = false,
+  isBare = false,
+  onPick,
+}: EventLineProperties) {
+  const words = (
+    <span className={pick(classes, 'words')}>
+      <Text
+        size={size}
+        kind={line.kind ? 'strong' : 'body'}
+        lh="xs"
+        className={pick(classes, isOneLine ? 'oneLine' : 'wrap')}
+      >
+        {line.text}
+      </Text>
+      {line.names === undefined ? null : (
+        <Text size="xs" tone="quiet" lh="xs" className={pick(classes, 'wrap')}>
+          {line.names}
+        </Text>
+      )}
+    </span>
+  );
+  const body = (
+    <>
+      {line.kind ? (
+        <Icon of={pictures[line.kind]} size="sm" className={pick(classes, 'mark')} />
+      ) : (
+        <span className={pick(classes, 'mark')}>
+          <PersonDots colors={line.colors} />
+        </span>
+      )}
+      {words}
+    </>
+  );
+  const look = {
+    className: pick(classes, 'line'),
+    'data-date': isBare || line.kind === undefined ? undefined : true,
+    'data-size': size,
+  };
+  return onPick ? (
+    <UnstyledButton
+      {...look}
+      onClick={() => {
+        onPick(line.id);
+      }}
+    >
+      {body}
+    </UnstyledButton>
+  ) : (
+    <div {...look}>{body}</div>
+  );
+}
