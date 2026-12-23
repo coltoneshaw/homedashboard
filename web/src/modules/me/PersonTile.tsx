@@ -3,8 +3,7 @@ import { OffBoard, useFamily } from '@/shared/board';
 import { QueryState } from '@/shared/ui/QueryState';
 import type { Todo } from '@/lib/wire';
 import type { WidgetProperties } from '@/shared/board';
-import { PersonCard, personColours, Segments, tileSpan } from '@/shared/ds';
-import { sampleCards } from './cardFixtures';
+import { PersonCard, personColours } from '@/shared/ds';
 import { todoRows } from './api/todoRows';
 import { useTodoList } from './api/useTodoList';
 import { useTodoToggle } from './api/useTodoToggle';
@@ -18,15 +17,10 @@ function noop() {
 
 interface CardProperties {
   person: { id: number; name: string; color: string; left: number };
-  card: (typeof sampleCards)[number];
   items: readonly Todo[];
-  /**
-  A card one square tall is the list alone; a taller one adds the goal under it.
-  */
-  hasGoal: boolean;
 }
 
-function Card({ person, card, items, hasGoal }: CardProperties) {
+function Card({ person, items }: CardProperties) {
   const { toggle, dialogs } = useTodoToggle(items, person.id);
   const [isOpen, setIsOpen] = useState(false);
   const canChange = useCanChangeTasks(person.id);
@@ -45,17 +39,6 @@ function Card({ person, card, items, hasGoal }: CardProperties) {
         onOpen={() => {
           setIsOpen(true);
         }}
-        {...(hasGoal && {
-          goal: card.goal.text,
-          goalDrawing: (
-            <Segments
-              total={card.goal.total}
-              filled={card.goal.filled}
-              label={card.goal.text}
-              size="sm"
-            />
-          ),
-        })}
       />
       <OffBoard>
         <WholeList
@@ -82,21 +65,22 @@ function Card({ person, card, items, hasGoal }: CardProperties) {
 }
 
 /**
-One person's card on a board, in their color: what is left for them today
-and one goal. Their name opens the whole list. The list is the server's; the
-goal line is still sample content. Whoever may add to their list (they, or
+One person's card on a board, in their color: what is left for them today,
+as the server sends it (chores, goal steps, tasks). Their name opens the whole
+list. Whoever may add to their list (they, or
 a parent) adds from the whole list, and opens a task there to change it.
 */
-export function PersonTile({ settings, size }: WidgetProperties<{ personId: number }>) {
+export function PersonTile({ settings }: WidgetProperties<{ personId: number }>) {
   const list = useTodoList(settings.personId);
-  const person = useFamily().people.find((candidate) => candidate.id === settings.personId);
-  const card = sampleCards.find((candidate) => candidate.id === settings.personId);
-  if (!person || !card) return null;
+  const family = useFamily();
+  // Until the server has named the family, there is nobody to draw.
+  const person = family.isSample
+    ? undefined
+    : family.people.find((candidate) => candidate.id === settings.personId);
+  if (!person) return null;
   return (
     <QueryState query={list} errorTitle="Could not load to-dos">
-      {({ items }) => (
-        <Card person={person} card={card} items={items} hasGoal={tileSpan(size).rows > 1} />
-      )}
+      {({ items }) => <Card person={person} items={items} />}
     </QueryState>
   );
 }
