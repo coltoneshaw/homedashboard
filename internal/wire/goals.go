@@ -339,6 +339,18 @@ type GoalList struct {
 	IsMoreForParents bool `json:"isMoreForParents"`
 }
 
+// GoalSeriesList is the answer of GET /goal-series: the newest goal of each
+// series asked for that the reader may see, as GET /goal-series/{id} gives
+// it, in the order asked. A series that does not exist and one the reader may
+// not see are both left out.
+type GoalSeriesList struct {
+	Goals []GoalDetail `json:"goals"`
+	// IsMoreForParents is the bit GoalList has: true when any goal in Goals
+	// was left out for this reader, whatever was asked for. One bit: no
+	// count and no name, and it does not change with the ids.
+	IsMoreForParents bool `json:"isMoreForParents"`
+}
+
 // GoalType is one type of goal the new-goal form offers.
 type GoalType struct {
 	Key   string `json:"key"`

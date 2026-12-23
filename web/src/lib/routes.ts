@@ -55,6 +55,7 @@ import type {
   GoalEntryLog,
   GoalList,
   GoalNew,
+  GoalSeriesList,
   GoalStepSet,
   GoalTypeList,
   Health,
@@ -188,6 +189,7 @@ export interface Routes {
   'PUT /goal-containers/{id}/put-away': { path: { id: number }; response: GoalContainer };
   'GET /goal-entries': { query?: { from?: string; personId?: number; to?: string }; response: GoalEntryList };
   'DELETE /goal-entries/{id}': { path: { id: number }; response: GoalEntry };
+  'GET /goal-series': { query: { ids: string; span?: 'period' | 'year' | 'all' }; response: GoalSeriesList };
   'GET /goal-series/{id}': { path: { id: number }; query?: { span?: 'period' | 'year' | 'all' }; response: GoalDetail };
   'GET /goal-types': { response: GoalTypeList };
   'GET /goals': { query?: { containerId?: number; from?: string; personId?: number; state?: 'active' | 'done' | 'closed' | 'archived'; to?: string }; response: GoalList };

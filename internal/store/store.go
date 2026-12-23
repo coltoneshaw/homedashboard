@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"log/slog"
 	"strings"
+	"sync/atomic"
 	"time"
 
 	"github.com/jackc/pgx/v5"
@@ -104,6 +105,7 @@ func pgErr(err error) error {
 type DB struct {
 	pool *pgxpool.Pool
 	clk  clock.Clock
+	sent *statementCount
 }
 
 // timeOr is t, or the store clock's now when t is zero. Insert params carry
@@ -160,6 +162,8 @@ func Open(ctx context.Context, dsn string, log *slog.Logger, clk clock.Clock) (*
 	if cfg.ConnConfig.ConnectTimeout == 0 {
 		cfg.ConnConfig.ConnectTimeout = 2 * connectBackoff
 	}
+	sent := &statementCount{}
+	cfg.ConnConfig.Tracer = sent
 	pool, err := pgxpool.NewWithConfig(ctx, cfg)
 	if err != nil {
 		return nil, fmt.Errorf("store: create pool: %w", err)
@@ -182,7 +186,7 @@ func Open(ctx context.Context, dsn string, log *slog.Logger, clk clock.Clock) (*
 		case <-time.After(connectBackoff):
 		}
 	}
-	return &DB{pool: pool, clk: clk}, nil
+	return &DB{pool: pool, clk: clk, sent: sent}, nil
 }
 
 // Close releases every connection.
@@ -195,3 +199,21 @@ func (db *DB) Ping(ctx context.Context) error {
 	}
 	return nil
 }
+
+// statementCount counts the statements sent through a pool, as pgx's query
+// tracer.
+type statementCount struct{ n atomic.Int64 }
+
+// TraceQueryStart counts one statement.
+func (c *statementCount) TraceQueryStart(ctx context.Context, _ *pgx.Conn, _ pgx.TraceQueryStartData) context.Context {
+	c.n.Add(1)
+	return ctx
+}
+
+// TraceQueryEnd does nothing.
+func (c *statementCount) TraceQueryEnd(context.Context, *pgx.Conn, pgx.TraceQueryEndData) {}
+
+// Statements is how many statements this handle has sent so far. A test
+// reads it before and after a request to hold the cost of a read to a number
+// that does not grow with what it is asked about.
+func (db *DB) Statements() int64 { return db.sent.n.Load() }
