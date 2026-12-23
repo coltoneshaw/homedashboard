@@ -377,8 +377,9 @@ Films come from Seerr and are kept as a cache, never the family's own data (the 
 
 ### One film
 
-`GET /movies/films/{id}` answers a `FilmDetail`: `{id, title, releaseDate?, runtimeMin?, age, certification?, posterVersion?, state, askedBy?, askedByName?, isFriday, overview?}`. `id` is TMDB's id, 1 to 2147483647 (else 422). The server sends no sentence; the screen draws the age and state words.
+`GET /movies/films/{id}` answers a `FilmDetail`: `{id, title, releaseDate?, runtimeMin?, age, certification?, posterVersion?, state, canAnswer, askedBy?, askedByName?, isFriday, overview?}`. `id` is TMDB's id, 1 to 2147483647 (else 422). The server sends no sentence; the screen draws the age and state words.
 
+- **`canAnswer` is always sent.** True when the film is `waiting` and the reader may be offered Yes and Not this one (`kit.OffersParent`): a parent, or a bare enrolled screen where a parent taps a PIN. False for a kid, a token and any film that is not waiting.
 - **Where it comes from.** The kept row when its details are under 7 days old, else Seerr's `/movie/{id}`, which is stored. `certification` and `age` come from `AgeOf` (the US rating; G is `everyone`, PG is `sevenUp`, anything else, no rating and any adult film is `grownUps`). Two first reads of one film ask Seerr once and make one row.
 - **`state` is only what Seerr's media status says, for now.** Media status 5 is `home`; 2 (pending) and 3 (processing) are `coming`; anything else, a film with no `mediaInfo` and a number nobody knows included, is `available`. `waiting`, `declined`, `askedBy` and `askedByName` come with the requests job, and `isFriday` is `false` until the Friday job. The status is kept on `movie_films.media_status` and is changed only by a detail read, never by a list.
 - **Who sees it.** The reader's sight on the film's age (`movies.films`, `.sevenup`, `.grownups`). A film the reader may not see answers 404, with the same body as an id nobody knows. A parent sees every film.
