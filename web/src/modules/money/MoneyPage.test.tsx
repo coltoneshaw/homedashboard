@@ -110,7 +110,7 @@ describe('MoneyPage', () => {
   });
 
   it('says it is loading while the year of its limit is on the way', () => {
-    stubApi({ 'GET /money/budget': () => new Promise<never>(() => undefined) as never });
+    stubApi({ 'GET /money/budget': () => new Promise<never>(() => undefined) });
     renderUi(<YearSoFarTile size="2x1" settings={{ follow: 'money.category.c-eating' }} />, {
       route: '/money',
     });

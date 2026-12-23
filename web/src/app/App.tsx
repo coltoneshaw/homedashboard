@@ -75,7 +75,12 @@ function ModuleRoutes() {
 export function App() {
   const session = useSession();
   const { pathname } = useLocation();
-  useLiveUpdates(session.data?.kind !== 'none');
+  // Who the screen is: a new reader gets a stream that carries what they may know of.
+  const who = session.data;
+  useLiveUpdates(
+    who?.kind !== 'none',
+    who && `${who.kind}:${String(who.personId ?? '')}:${String(who.canAdmin)}`,
+  );
   useReloadOnNewVersion(pathname);
   return (
     <RegistryProvider modules={modules}>
