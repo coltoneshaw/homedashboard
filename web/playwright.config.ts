@@ -22,6 +22,9 @@ export default defineConfig({
   testDir: './e2e',
   timeout: 30_000,
   retries: 0,
+  // A stray test.only would narrow the run, and the shard check's listing,
+  // to the focused tests and still pass: refuse it everywhere.
+  forbidOnly: true,
   // One server and one database: the tests share them, so they take turns.
   workers: 1,
   reporter: [['list']],

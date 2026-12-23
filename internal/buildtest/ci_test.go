@@ -178,6 +178,8 @@ func TestE2EShardIsChecked(t *testing.T) {
 		{"2", false},
 		{"1//3", false},
 		{"01/3", false},
+		{"0/3", false},
+		{"1/0", false},
 		{"1/3 x", false},
 		{"1/3;true", false},
 		{"a/3", false},
@@ -320,5 +322,26 @@ func TestGoGroupsCheckFailsOnABadGroupA(t *testing.T) {
 				t.Errorf("output lacks %q:\n%s", tc.want, out)
 			}
 		})
+	}
+}
+
+// ui-e2e-shards-check runs for real against a stand-in for yarn: a shard that
+// lists no tests must fail it, because playwright passes an empty shard.
+func TestE2EShardsCheckFailsOnAnEmptyShard(t *testing.T) {
+	t.Parallel()
+	fake := filepath.Join(t.TempDir(), "yarn")
+	script := "#!/usr/bin/env bash\ncase \"$*\" in\n" +
+		"  *--shard=2/2*) echo 'Total: 0 tests in 0 files' ;;\n" +
+		"  *) echo '  [wall] › a.spec.ts:1:1 › one'; echo 'Total: 1 test in 1 file' ;;\nesac\n"
+	if err := os.WriteFile(fake, []byte(script), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	out, err := runMakeReal(t, "ui-e2e-shards-check", "E2E_SHARDS=2", "YARN="+fake)
+	if err == nil || !strings.Contains(out, "shard 2/2 lists no tests") {
+		t.Errorf("an empty shard must fail the check: %v\n%s", err, out)
+	}
+	out, err = runMakeReal(t, "ui-e2e-shards-check", "E2E_SHARDS=1", "YARN="+fake)
+	if err != nil {
+		t.Errorf("one shard with every test must pass: %v\n%s", err, out)
 	}
 }

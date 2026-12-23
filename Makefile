@@ -481,11 +481,15 @@ ui-e2e-browser: ## Download the chromium the browser test drives (the system lib
 	@cd $(WEB_DIR) && $(YARN) playwright install chromium
 
 # Listing starts no server and no browser, so this runs in web-static.
-ui-e2e-shards-check: ## Fail unless the E2E_SHARDS browser test shards together run every test once
-	@cd $(WEB_DIR) && all=$$($(YARN) playwright test --list | grep ' › ' | sort); \
-	  test -n "$$all" || { echo "!! playwright lists no tests"; exit 1; }; \
+ui-e2e-shards-check: ## Fail unless the E2E_SHARDS browser test shards together run every test once, none empty
+	@set -o pipefail; cd $(WEB_DIR) && all=$$($(YARN) playwright test --list | grep ' › ' | sort) \
+	    || { echo "!! playwright --list failed or listed no tests (a test.only is refused by forbidOnly)"; exit 1; }; \
 	  dup=$$(echo "$$all" | uniq -d); test -z "$$dup" || { echo "!! two tests list the same:"; echo "$$dup"; exit 1; }; \
-	  got=$$(for i in $$(seq 1 $(E2E_SHARDS)); do $(YARN) playwright test --list --shard=$$i/$(E2E_SHARDS) | grep ' › '; done | sort); \
+	  got=$$(for i in $$(seq 1 $(E2E_SHARDS)); do \
+	    one=$$($(YARN) playwright test --list --shard=$$i/$(E2E_SHARDS) | grep ' › ') \
+	      || { echo "!! browser test shard $$i/$(E2E_SHARDS) lists no tests, and playwright would pass it" >&2; exit 1; }; \
+	    echo "$$one"; \
+	  done | sort) || exit 1; \
 	  test "$$got" = "$$all" || { echo "!! the $(E2E_SHARDS) browser test shards do not run each test exactly once:"; diff <(echo "$$all") <(echo "$$got"); exit 1; }; \
 	  echo "==> $(E2E_SHARDS) browser test shards cover $$(echo "$$all" | wc -l) tests"
 
