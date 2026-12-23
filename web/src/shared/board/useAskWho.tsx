@@ -21,12 +21,12 @@ draws it in `OffBoard`.
 export function useAskWho(
   purpose: string,
   options: { personIds?: readonly number[]; isParentNeeded?: boolean } = {},
-): { ask: (run: (personId: number) => void) => void; dialog: ReactNode } {
+): { ask: (run: (personId: number, arrived: Arrived) => void) => void; dialog: ReactNode } {
   const { personIds, isParentNeeded = false } = options;
   const here = useHere();
   const say = useSay();
   const family = useFamily();
-  const [waiting, setWaiting] = useState<{ run: (personId: number) => void }>();
+  const [waiting, setWaiting] = useState<{ run: (personId: number, arrived: Arrived) => void }>();
 
   const canRun = (arrived: Arrived | undefined): arrived is Arrived =>
     arrived !== undefined &&
@@ -49,7 +49,7 @@ export function useAskWho(
         here.forId === undefined
           ? undefined
           : { forId: here.forId, isParent: here.person?.isKid === false };
-      if (canRun(now)) run(now.forId);
+      if (canRun(now)) run(now.forId, now);
       else setWaiting({ run });
     },
     dialog: (
@@ -60,7 +60,7 @@ export function useAskWho(
         onPick={(personId) => {
           const run = waiting?.run;
           say(personId, (arrived) => {
-            if (run && canRun(arrived)) run(arrived.forId);
+            if (run && canRun(arrived)) run(arrived.forId, arrived);
           });
         }}
         onClose={() => {
