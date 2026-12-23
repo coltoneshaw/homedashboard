@@ -6,7 +6,7 @@ CREATE TABLE movie_seerr_people (
     seerr_user BIGINT PRIMARY KEY CHECK (seerr_user > 0),
     person_id  BIGINT NOT NULL REFERENCES people (id) ON DELETE CASCADE
 );
-CREATE INDEX movie_seerr_people_person ON movie_seerr_people (person_id);
+CREATE INDEX movie_seerr_people_person_id_idx ON movie_seerr_people (person_id);
 
 -- The Seerr user a mirrored request was filed by, read with the request, so
 -- the mapping is applied when the film is read and a change shows at once.

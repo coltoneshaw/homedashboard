@@ -3098,7 +3098,8 @@ export interface MoneyKidFamilyGoal {
  * down is declined and any other film is available. Before Seerr's requests
  * are first read, it comes from the film's media status alone (5 is home, 2
  * and 3 are coming). askedByName is the Seerr user's name for a request made
- * in Seerr, and askedBy the person a parent mapped that Seerr user to; isFriday is false until the Friday pick exists.
+ * in Seerr, and askedBy the person a parent mapped that Seerr user to;
+ * isFriday is false until the Friday pick exists.
  */
 export interface Film {
   id: number /* int64 */;

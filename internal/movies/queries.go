@@ -322,7 +322,8 @@ SELECT m.tmdb_key, m.state, m.seerr_status,
        CASE WHEN a.tmdb_key IS NULL THEN m.asked_by_name END,
        CASE WHEN a.tmdb_key IS NULL THEN sp.person_id ELSE a.person_id END
 FROM movie_seerr_films m LEFT JOIN movie_asks a ON a.tmdb_key = m.tmdb_key
-LEFT JOIN movie_seerr_people sp ON sp.seerr_user = m.asked_seerr_user
+LEFT JOIN (SELECT sp.seerr_user, sp.person_id FROM movie_seerr_people sp
+           JOIN people p ON p.id = sp.person_id AND p.active) sp ON sp.seerr_user = m.asked_seerr_user
 WHERE m.tmdb_key = ANY($1::bigint[])`, ids)
 	if err != nil {
 		return nil, false, err

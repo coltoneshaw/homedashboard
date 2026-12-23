@@ -228,3 +228,27 @@ func TestMappingNeedsAConnectedSeerr(t *testing.T) {
 	apitest.WantStatus(t, apitest.Do(t, parent, http.MethodGet, usersPath, nil), http.StatusConflict)
 	apitest.WantStatus(t, mapTo(t, parent, 2, &jo), http.StatusConflict)
 }
+
+func TestAnInactivePersonShowsNoFaceOnTheirRequests(t *testing.T) {
+	t.Parallel()
+	seer := newStand(t)
+	env := seerrEnv(t, seer.URL, seerr.APIKey)
+	parent := env.AsParent(t)
+	asRequestedBy(seer, 1008, 2)
+	syncSeerr(t, env)
+	wren := env.Person(t, "Wren").ID
+	apitest.WantStatus(t, mapTo(t, parent, 2, &wren), http.StatusOK)
+	if got := readFilm(t, parent, 1008).AskedBy; got == nil || *got != wren {
+		t.Fatalf("no face before the person goes inactive: %v", got)
+	}
+	if err := store.Exec(t.Context(), env.DB, "make a person inactive", `UPDATE people SET active = false WHERE id = $1`, wren); err != nil {
+		t.Fatal(err)
+	}
+	film := readFilm(t, parent, 1008)
+	if film.AskedBy != nil {
+		t.Fatalf("an inactive person still shows: %d", *film.AskedBy)
+	}
+	if film.AskedByName == nil || *film.AskedByName != "tern" {
+		t.Errorf("the name is the fallback: %v", film.AskedByName)
+	}
+}

@@ -42,3 +42,12 @@ func init() {
 			VALUES (3, 'waiting', 'pendingApproval', NULL, 1, 7)`)
 	})
 }
+
+func init() {
+	registerRoundTrip("76_movie_seerr_people", func(ctx context.Context, t *testing.T, db *store.DB) {
+		t.Helper()
+		foundationExec(ctx, t, db, `
+			INSERT INTO movie_seerr_people (seerr_user, person_id)
+			VALUES (5, (SELECT id FROM people ORDER BY id LIMIT 1))`)
+	})
+}
