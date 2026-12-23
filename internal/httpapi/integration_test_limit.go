@@ -49,3 +49,12 @@ func (l *testLimit) end(key string) {
 	defer l.mu.Unlock()
 	delete(l.running, key)
 }
+
+// skip says the test of key that began asked nothing of the outside system
+// (it was not set up), so it does not hold back the next one. A test that
+// began must call end as well.
+func (l *testLimit) skip(key string) {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	delete(l.last, key)
+}

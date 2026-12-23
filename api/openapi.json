@@ -13534,7 +13534,7 @@
     },
     "/integrations/{key}": {
       "put": {
-        "description": "Needs a parent: a parent's PIN, a parent signed in through the proxy, or a service token with the admin scope.\n\nA value for each of its fields, and optionally secrets: {NAME: value} for keys typed with them. Settings and keys are kept together in one transaction or not at all; a key left out is untouched, a key sent with an address change is kept for the new address, and a typed key not sent while the address changes is forgotten. A key the environment holds is refused 409, as at /integrations/{key}/secrets/{name}, and so is any key when the server has no seal key; 422 for a value that is empty, over 4096 characters or has a control or hidden character, and for a name the integration does not declare. Values are never logged or returned. Keys can also be set one at a time at /integrations/{key}/secrets/{name} or in the environment as INTEGRATION_<KEY>_<NAME>. A request that carries any key or changes a field that says where the secrets are sent needs a parent's PIN once (see below). When a field that says where the secrets are sent changes, the keys typed for it are forgotten and secretsCleared names them. A change to such a field, or any key, needs a parent's PIN at an enrolled screen, as typing a key does (403 parent_needed without it; a parent signed in through the household's sign-in needs none); a change to any other field alone needs none.",
+        "description": "Needs a parent: a parent's PIN, a parent signed in through the proxy, or a service token with the admin scope.\n\nA value for each of its fields, and optionally secrets: {NAME: value} for keys typed with them. Settings and keys are kept together in one transaction or not at all; a key left out is untouched, a key sent with an address change is kept for the new address, and a typed key not sent while the address changes is forgotten. A key the environment holds is refused 409, as at /integrations/{key}/secrets/{name}, and so is any key when the server has no seal key; 422 for a value that is empty, over 4096 characters or has a control or hidden character, and for a name the integration does not declare. Values are never logged or returned. Keys can also be set one at a time at /integrations/{key}/secrets/{name} or in the environment as INTEGRATION_<KEY>_<NAME>. A request that carries any key or changes a field that says where the secrets are sent needs a parent's PIN once (see below). When a field that says where the secrets are sent changes, the keys typed for it are forgotten and secretsCleared names them. A change to such a field, or any key, needs a parent's PIN at an enrolled screen, as typing a key does (403 parent_needed without it; a parent signed in through the household's sign-in needs none); a change to any other field alone needs none. A save that changes a key or the address runs the check once it is kept, and the answer carries what it found; a failed check is not a failed save.",
         "operationId": "set-integration",
         "parameters": [
           {
@@ -14030,7 +14030,7 @@
     },
     "/integrations/{key}/secrets/{name}": {
       "delete": {
-        "description": "Needs a parent: a parent's PIN, a parent signed in through the proxy, or a service token with the admin scope.\n\nForgets a key typed in Admin. The PIN rule is the same as for typing one. 404 for a secret the integration does not declare. It works while the environment holds the secret, so a typed one can be removed once the environment has it. Clearing one that was not typed is not an error.",
+        "description": "Needs a parent: a parent's PIN, a parent signed in through the proxy, or a service token with the admin scope.\n\nForgets a key typed in Admin. The PIN rule is the same as for typing one. 404 for a secret the integration does not declare. It works while the environment holds the secret, so a typed one can be removed once the environment has it. Clearing one that was not typed is not an error. The 200 answer is the integration as the list shows it, checked again once the key is cleared.",
         "operationId": "clear-integration-secret",
         "parameters": [
           {
@@ -14057,8 +14057,15 @@
           }
         ],
         "responses": {
-          "204": {
-            "description": "No Content"
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Integration"
+                }
+              }
+            },
+            "description": "OK"
           },
           "default": {
             "content": {
@@ -14092,7 +14099,7 @@
         ]
       },
       "put": {
-        "description": "Needs a parent: a parent's PIN, a parent signed in through the proxy, or a service token with the admin scope.\n\nKeeps an API key or a token a parent typed, sealed with the server's seal key, in place of one typed before. It is never sent back, logged or echoed in an error. At an enrolled screen the write needs a parent's PIN in X-Parent-Pin even from a parent signed in; without it the answer is 403 parent_needed. A parent signed in through the household's sign-in needs none. 404 for a secret the integration does not declare; 409 when the environment holds it, or the server has no seal key; 422 when the value has a control, zero-width or other hidden character (never echoed). The check starts over, as after a change of settings.",
+        "description": "Needs a parent: a parent's PIN, a parent signed in through the proxy, or a service token with the admin scope.\n\nKeeps an API key or a token a parent typed, sealed with the server's seal key, in place of one typed before. It is never sent back, logged or echoed in an error. At an enrolled screen the write needs a parent's PIN in X-Parent-Pin even from a parent signed in; without it the answer is 403 parent_needed. A parent signed in through the household's sign-in needs none. 404 for a secret the integration does not declare; 409 when the environment holds it, or the server has no seal key; 422 when the value has a control, zero-width or other hidden character (never echoed). The check starts over, as after a change of settings: it runs once the key is kept, and the 200 answer is the integration as the list shows it, with what the check found. A failed check is not a failed save.",
         "operationId": "set-integration-secret",
         "parameters": [
           {
@@ -14129,8 +14136,15 @@
           "required": true
         },
         "responses": {
-          "204": {
-            "description": "No Content"
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Integration"
+                }
+              }
+            },
+            "description": "OK"
           },
           "default": {
             "content": {

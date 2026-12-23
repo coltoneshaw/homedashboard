@@ -187,12 +187,12 @@ func TestATypedKeyIsSealedSentAndNeverShown(t *testing.T) {
 		t.Fatalf("a value too long: %d", status)
 	}
 
-	if status, body := w.do(t, alexPinned, http.MethodPut, seerrSecret, wire.IntegrationSecretInput{Value: typedKey}); status != http.StatusNoContent {
+	if status, body := w.do(t, alexPinned, http.MethodPut, seerrSecret, wire.IntegrationSecretInput{Value: typedKey}); status != http.StatusOK {
 		t.Fatalf("type the key: %d %s", status, body)
 	}
 	i, s := w.secret(t, "seerr", "API_KEY")
 	if s.Source != kit.SecretTyped || !s.IsSet || s.SetBy == nil || *s.SetBy != alex.ID || s.SetAt == nil ||
-		!s.CanType || s.Failure != "" || i.State != kit.IntegrationReady {
+		!s.CanType || s.Failure != "" || i.State != kit.IntegrationConnected {
 		t.Fatalf("typed: %s %+v", i.State, s)
 	}
 	// The module's call carries it.
@@ -205,17 +205,19 @@ func TestATypedKeyIsSealedSentAndNeverShown(t *testing.T) {
 	if i, _ := w.secret(t, "seerr", "API_KEY"); i.State != kit.IntegrationConnected {
 		t.Fatalf("after the check: %s", i.State)
 	}
-	// Typing it again starts the check over.
-	if status, _ := w.do(t, alexPinned, http.MethodPut, seerrSecret, wire.IntegrationSecretInput{Value: typedKey}); status != http.StatusNoContent {
+	// Typing it again checks it again, and the answer says so (once the gap
+	// since the last test has passed).
+	w.Clock.Advance(2 * testGap)
+	if status, _ := w.do(t, alexPinned, http.MethodPut, seerrSecret, wire.IntegrationSecretInput{Value: typedKey}); status != http.StatusOK {
 		t.Fatalf("type it again: %d", status)
 	}
-	if i, _ := w.secret(t, "seerr", "API_KEY"); i.State != kit.IntegrationReady {
+	if i, _ := w.secret(t, "seerr", "API_KEY"); i.State != kit.IntegrationConnected {
 		t.Fatalf("after typing again: %s", i.State)
 	}
 
 	// Clear, and clear again.
 	for range 2 {
-		if status, body := w.do(t, alexPinned, http.MethodDelete, seerrSecret, nil); status != http.StatusNoContent {
+		if status, body := w.do(t, alexPinned, http.MethodDelete, seerrSecret, nil); status != http.StatusOK {
 			t.Fatalf("clear: %d %s", status, body)
 		}
 	}
@@ -224,7 +226,7 @@ func TestATypedKeyIsSealedSentAndNeverShown(t *testing.T) {
 	}
 
 	// Settings that keep the address keep the key; a new address clears it.
-	if status, _ := w.do(t, alexPinned, http.MethodPut, seerrSecret, wire.IntegrationSecretInput{Value: typedKey}); status != http.StatusNoContent {
+	if status, _ := w.do(t, alexPinned, http.MethodPut, seerrSecret, wire.IntegrationSecretInput{Value: typedKey}); status != http.StatusOK {
 		t.Fatalf("type it once more: %d", status)
 	}
 	moves := []struct {
@@ -289,13 +291,13 @@ func TestWhoMayTypeAKey(t *testing.T) {
 	}{
 		{"a kid at a screen", w.AsPerson(t, kid.ID), http.StatusForbidden, true},
 		{"a bare screen without a PIN", bare, http.StatusForbidden, true},
-		{"a bare screen with a parent's PIN", withPIN(bare, alexPIN), http.StatusNoContent, false},
+		{"a bare screen with a parent's PIN", withPIN(bare, alexPIN), http.StatusOK, false},
 		// A parent signed in by PIN: their session is the PIN behind it.
-		{"an enrolled screen parent without the PIN", w.alex, http.StatusNoContent, false},
-		{"an enrolled screen parent with the PIN", withPIN(w.alex, alexPIN), http.StatusNoContent, false},
+		{"an enrolled screen parent without the PIN", w.alex, http.StatusOK, false},
+		{"an enrolled screen parent with the PIN", withPIN(w.alex, alexPIN), http.StatusOK, false},
 		{"an enrolled screen parent with a wrong PIN", withPIN(w.alex, wrongPIN), http.StatusUnauthorized, false},
 		{"an enrolled screen parent with a kid's PIN", withPIN(w.alex, fiPIN), http.StatusForbidden, false},
-		{"a parent signed in through the household sign-in, with no screen", w.householdParent, http.StatusNoContent, false},
+		{"a parent signed in through the household sign-in, with no screen", w.householdParent, http.StatusOK, false},
 		{"a kid signed in through the household sign-in", w.Anonymous().With("X-HD-Proxy-Secret", proxySecret).
 			With("X-authentik-username", "nobody-linked").With("X-authentik-groups", "family"), http.StatusForbidden, false},
 		{"an admin token", w.AsService(t, auth.ScopeAdmin), http.StatusForbidden, false},
@@ -498,7 +500,7 @@ func TestTypedOAuthClientKeysConnect(t *testing.T) {
 	for name, value := range map[string]string{"CLIENT_ID": clientID, "CLIENT_SECRET": clientSecret} {
 		status, body := w.do(t, w.householdParent, http.MethodPut, "/api/v1/integrations/ynab/secrets/"+name,
 			wire.IntegrationSecretInput{Value: value})
-		if status != http.StatusNoContent {
+		if status != http.StatusOK {
 			t.Fatalf("type %s: %d %s", name, status, body)
 		}
 	}
