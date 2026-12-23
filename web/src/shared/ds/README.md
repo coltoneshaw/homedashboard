@@ -11,7 +11,7 @@ nowhere deeper (lint-enforced), and every part is shown with its usage at
 | `layout/`   | `WallScreen`, `Tile`, `TileGrid`, `Sheet`, `WallHeader`, `PageBar`, `Dock`, `SchemeToggle`, `Notice`, `ScrollList`                                                                                                         |
 | `people/`   | `PersonAvatar`, `PersonCard`, `FacePicker`, `PinPad`, `MoreForParents` (says one bit: there is more; a module passes it the flag its list answer carried)                                                                  |
 | `tasks/`    | `TickRow`, `TaskListBlock`                                                                                                                                                                                                 |
-| `lists/`    | `ListRow`, `RowList`, `CategoryBars`, `rowsForSize`, `countOf`                                                                                                                                                             |
+| `lists/`    | `FitList` (every list in a tile), `ListRow`, `RowList`, `CategoryBars`, `rowsForSize`, `countOf`                                                                                                                           |
 | `calendar/` | `DaySchedule`, `WeekAhead`, `ComingUp`, `WeekStrip`, `MonthGrid`, `SpendCalendar`                                                                                                                                          |
 | `progress/` | `Segments`, `CountStrip`, `PaceBar`, `MarkRow` (done, missed, caught up, skipped, left out), `Ladder` (a `window` of steps), `Trend` (percentages, or real `values` with a `due` line), `StepList`, `Countdown`, `StarRow` |
 | `rewards/`  | `StarBank`, `RewardTile`, `SpinWheel`                                                                                                                                                                                      |
@@ -28,6 +28,11 @@ nowhere deeper (lint-enforced), and every part is shown with its usage at
   kind or tone is the meaning; the color and variant follow from it, so a
   change of look is made once, in `base/`. Each is Mantine underneath and
   takes its other props (`size`, `leftSection`, `component={Link}`).
+- **A list in a tile is a `FitList`.** It takes the room the tile has left,
+  draws only the rows that fit whole and ends with "+N more" (to the tile's
+  sheet or full list, with `onMore`); with room for no row the line shows
+  alone. A list never clips itself with overflow hidden or scrolls inside a
+  tile on a board. A tile whose content still runs past its foot fades there.
 - **Then compose.** A part is a base or a Mantine component styled by the
   theme, or a composition of them. Layout and inputs are plain Mantine:
   `<Group>`, `<Stack>`, `<SimpleGrid>`, `<TextInput>`.

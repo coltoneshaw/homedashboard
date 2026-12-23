@@ -44,6 +44,12 @@ const sizes = [
   { box: 40, shown: ['Bins'], more: '+3 more' },
 ];
 
+// Up for grabs goes through FitList, which never cuts a row: with room for
+// the line and no row, the line shows alone.
+const listSizes = sizes.map((size) =>
+  size.box === 40 ? { box: 40, shown: [], more: '+4 more' } : size,
+);
+
 function expectRows(shown: string[], more: string | null) {
   for (const name of names) {
     const label = screen.queryByText(name);
@@ -55,7 +61,7 @@ function expectRows(shown: string[], more: string | null) {
 }
 
 describe('lists on Today that fit their tile', () => {
-  it.each(sizes)('Up for grabs in $box shows $shown and $more', ({ box, shown, more }) => {
+  it.each(listSizes)('Up for grabs in $box shows $shown and $more', ({ box, shown, more }) => {
     layout(box);
     renderUi(
       <TaskListBlock

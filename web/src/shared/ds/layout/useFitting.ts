@@ -27,11 +27,16 @@ out. `signature` changes when what is drawn does, so the fit is worked out again
 `hasMore` says whether the caller draws a "+N more" line (MoreLine): if so one
 place is held back for it and at least one thing is kept. If not, nothing is
 held back and none may fit, so nothing is ever cut.
+
+`least` is the fewest things kept with a "+N more" line: 1 by default. A list
+that must never cut a row (FitList) passes 0, so in a box with room for none
+the line shows alone.
 */
 export function useFitting<Element extends HTMLElement>(
   levels: number,
   signature: string,
   hasMore = true,
+  least = 1,
 ) {
   const reference = useRef<Element>(null);
   const [state, setFit] = useState<Fit>({ signature, level: 0, shown: null });
@@ -77,10 +82,10 @@ export function useFitting<Element extends HTMLElement>(
       setFit({
         signature,
         level: fit.level,
-        shown: hasMore ? Math.max(1, fitting) : fitting,
+        shown: hasMore ? Math.max(least, fitting) : fitting,
         isChecked: !hasMore,
       });
-  }, [fit.level, fit.shown, fit.signature, hasMore, levels, signature]);
+  }, [fit.level, fit.shown, fit.signature, hasMore, least, levels, signature]);
   // The line that says how many are left out takes room too: where it does not
   // fit under the rows shown, one row gives way to it, and not before.
   const { level, shown, isChecked } = fit;
@@ -99,11 +104,11 @@ export function useFitting<Element extends HTMLElement>(
     const isRoomy =
       isLastWhole && (!line || room === 0 || line.getBoundingClientRect().bottom - top <= room + 1);
     setFit(
-      isRoomy || shown <= 1
+      isRoomy || shown <= least
         ? { signature, level, shown, isChecked: true }
         : { signature, level, shown: shown - 1 },
     );
-  }, [level, shown, isChecked, signature]);
+  }, [level, shown, isChecked, least, signature]);
   // Once settled, a row that changes height on its own (a font arriving, a name
   // wrapping) without the box changing measures everything again.
   useLayoutEffect(() => {

@@ -84,3 +84,12 @@ has, so on a phone, where the grid is one column, every tile is one cell wide.
   position: relative;
   z-index: 1;
 }
+
+/*
+What does not fit a tile on a board fades out at its foot rather than end on
+a line cut through the middle. A list that counts what it left out ("+3
+more") ends whole before this and shows no fade.
+*/
+.body[data-over] {
+  mask-image: linear-gradient(to bottom, black calc(100% - 2.5em), transparent);
+}

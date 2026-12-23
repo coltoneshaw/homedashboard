@@ -113,6 +113,38 @@ interface TileProperties extends Pick<PaperProps, 'h'> {
 }
 
 /**
+Whether what is in a tile is taller than its box, measured again when the
+box or any part in it changes size: a tile on a board then fades out at its
+foot, so a list never ends on a line cut through the middle.
+*/
+function useOverflow(isPlaced: boolean) {
+  const body = useRef<HTMLDivElement>(null);
+  const [isOver, setIsOver] = useState(false);
+  useLayoutEffect(() => {
+    const box = body.current;
+    if (!box || !isPlaced) return undefined;
+    const read = () => {
+      setIsOver(box.scrollHeight > box.clientHeight + 1);
+    };
+    const sizes = new ResizeObserver(read);
+    const watch = () => {
+      sizes.disconnect();
+      sizes.observe(box);
+      for (const part of box.children) sizes.observe(part);
+    };
+    watch();
+    read();
+    const parts = new MutationObserver(watch);
+    parts.observe(box, { childList: true });
+    return () => {
+      sizes.disconnect();
+      parts.disconnect();
+    };
+  }, [isPlaced]);
+  return { body, isOver: isPlaced && isOver };
+}
+
+/**
 Whether the label has all its words with the hint beside it. When it does
 not, the hint is the first thing to go: a title is never cut.
 */
@@ -174,6 +206,7 @@ export function Tile({
   children,
 }: TileProperties) {
   const frame = use(TileFrameContext);
+  const { body, isOver } = useOverflow(frame !== undefined);
   const { header, hint: roomyHint } = useHintRoom(hint);
   if (frame?.isEmbedded) {
     return (
@@ -211,7 +244,14 @@ export function Tile({
     >
       {/* What is inside a tile is not in the board's place; only the tile is. */}
       <TileFrameContext value={undefined}>
-        <Stack gap="md" h="100%" miw={0}>
+        <Stack
+          ref={body}
+          gap="md"
+          h="100%"
+          miw={0}
+          className={pick(classes, 'body')}
+          mod={{ over: isOver }}
+        >
           {label ? (
             <Group justify="space-between" wrap="nowrap" miw={0} ref={header}>
               <Text

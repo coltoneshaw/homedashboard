@@ -1,13 +1,9 @@
-import { Stack } from '@mantine/core';
 import type { ReactNode } from 'react';
 import { Badge } from '../base/Badge';
 import { Callout } from '../base/Callout';
 import { Text } from '../base/Text';
-import { pick } from '../internal/pick';
-import { MoreLine } from '../layout/MoreLine';
+import { FitList } from '../lists/FitList';
 import { Tile } from '../layout/Tile';
-import { useFitting } from '../layout/useFitting';
-import fit from '../layout/fit.module.css';
 import { TickRow } from './TickRow';
 
 interface ListTask {
@@ -86,11 +82,6 @@ export function TaskListBlock({
   error,
 }: TaskListBlockProperties) {
   const { label, hint, empty } = copy[kind];
-  const { ref, shown } = useFitting<HTMLDivElement>(
-    1,
-    tasks.map((task) => `${task.id}:${task.detail ?? task.due ?? ''}`).join('|'),
-  );
-  const count = shown ?? tasks.length;
   return (
     <Tile
       label={label}
@@ -105,10 +96,15 @@ export function TaskListBlock({
         </Callout>
       ) : null}
       {tasks.length === 0 ? <Text tone="quiet">{empty}</Text> : null}
-      <Stack gap="xs" ref={ref} className={pick(fit, 'room')}>
-        {tasks.slice(0, count).map((task) => (
+      <FitList
+        label={label}
+        items={tasks}
+        keyOf={(task) => task.id}
+        signature={tasks.map((task) => task.detail ?? task.due ?? '').join('|')}
+        {...(onOpen ? { onMore: onOpen } : {})}
+      >
+        {(task) => (
           <TickRow
-            key={task.id}
             label={task.title}
             isDone={task.isDone}
             onChange={(isDone) => {
@@ -121,11 +117,8 @@ export function TaskListBlock({
                 }
               : {})}
           />
-        ))}
-        {count < tasks.length ? (
-          <MoreLine count={tasks.length - count} {...(onOpen ? { onOpen } : {})} />
-        ) : null}
-      </Stack>
+        )}
+      </FitList>
     </Tile>
   );
 }
