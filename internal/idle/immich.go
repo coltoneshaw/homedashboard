@@ -52,12 +52,13 @@ const (
 	// maxAlbumPhotos is the most of an album that is kept: more than a wall
 	// shows in a year of ten-second slots.
 	maxAlbumPhotos = 3000
-	// searchPage is the most Immich's search answers with, and searchPages
+	// searchPage is the most Immich's search answers with (small, since the
+	// client reads at most 4 MiB and each item carries exif), and searchPages
 	// the most pages read of one album: past them the rest is left. An album
 	// of more than maxAlbumPhotos pictures keeps its newest maxAlbumPhotos
 	// (by the date taken, as Immich orders them), and is not an error.
-	searchPage  = 1000
-	searchPages = 10
+	searchPage  = 250
+	searchPages = 12
 )
 
 // StandIn is how the platform reroutes Immich to its stand-in. Immich has no

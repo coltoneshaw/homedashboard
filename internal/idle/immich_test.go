@@ -238,7 +238,7 @@ func TestAnImmichKeyWithoutAssetReadCannotSyncTheAlbum(t *testing.T) {
 	}
 }
 
-// A big album is read through the search a page of 1000 at a time with the
+// A big album is read through the search a page of 250 at a time with the
 // cursor Immich gave, and what is kept stops at 3000: the first 3000 in the
 // order Immich sent, no error.
 func TestAnImmichAlbumIsReadAPageAtATimeAndCapped(t *testing.T) {
@@ -248,10 +248,13 @@ func TestAnImmichAlbumIsReadAPageAtATimeAndCapped(t *testing.T) {
 		assets       int
 		wantPhotos   int
 		wantRequests int
+		sameCursor   bool
 	}{
-		{"under a page", 40, 40, 1},
-		{"three pages", 2500, 2500, 3},
-		{"over the cap", 3500, 3000, 3},
+		{"under a page", 40, 40, 1, false},
+		{"three pages", 600, 600, 3, false},
+		{"a full page near the body bound", 250, 250, 1, false},
+		{"over the cap", 3500, 3000, 12, false},
+		{"a cursor that never moves", 3500, 250, 2, true},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
@@ -275,24 +278,29 @@ func TestAnImmichAlbumIsReadAPageAtATimeAndCapped(t *testing.T) {
 						Size   int    `json:"size"`
 						Cursor string `json:"cursor"`
 					}
-					if err := json.NewDecoder(r.Body).Decode(&in); err != nil || in.Size != 1000 ||
+					if err := json.NewDecoder(r.Body).Decode(&in); err != nil || in.Size != 250 ||
 						len(in.Filter.AlbumIDs.Any) != 1 || in.Filter.AlbumIDs.Any[0] != "album-1" {
 						t.Errorf("a search: %+v, %v", in, err)
 						w.WriteHeader(http.StatusBadRequest)
 						return
 					}
 					from := 0
-					if in.Cursor != "" {
+					if in.Cursor != "" && in.Cursor != "stuck" {
 						from, _ = strconv.Atoi(strings.TrimPrefix(in.Cursor, "from-"))
 					}
 					to := min(from+in.Size, tc.assets)
 					items := make([]map[string]any, 0, to-from)
 					for i := from; i < to; i++ {
-						items = append(items, map[string]any{"id": fmt.Sprintf("asset-%05d", i), "type": "IMAGE", "checksum": "c", "width": 400, "height": 300})
+						// An item as Immich sends it: exif of a few KB.
+						items = append(items, map[string]any{"id": fmt.Sprintf("asset-%05d", i), "type": "IMAGE", "checksum": "c", "width": 400, "height": 300,
+							"exifInfo": map[string]any{"make": "Camera", "description": strings.Repeat("d", 3000)}})
 					}
 					var next any
 					if to < tc.assets {
 						next = "from-" + strconv.Itoa(to)
+					}
+					if tc.sameCursor {
+						next = "stuck"
 					}
 					w.Header().Set("Content-Type", "application/json")
 					_ = json.NewEncoder(w).Encode(map[string]any{"assets": map[string]any{"items": items, "nextCursor": next}})
