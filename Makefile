@@ -534,7 +534,7 @@ ports: ## This checkout's dev database, ports and test server
 	@echo "DEV_DB       $(DEV_DB)"
 	@echo "LISTEN_ADDR  $(LISTEN_ADDR)"
 	@echo "VITE_PORT    $(VITE_PORT)   (open http://localhost:$(VITE_PORT) under make dev)"
-	@echo "E2E          $(E2E_DB) on $(E2E_ADDR)"
+	@echo "E2E          $(E2E_DB) on $(E2E_ADDR)$(if $(E2E_ADDR),  (evening server on +100))"
 	@echo "MOCK_ADDR    $(MOCK_ADDR)   (make mock)"
 	@echo "TEST_DB      project $(TEST_DB_PROJECT) on 127.0.0.1:$(TEST_DB_PORT), cluster_name $(TEST_DB_CLUSTER)$(if $(WORKER),, (shared))"
 
