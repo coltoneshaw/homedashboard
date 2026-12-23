@@ -1187,6 +1187,43 @@ export function goalTrack(overrides: Partial<GoalTrack> = {}): GoalTrack {
   };
 }
 
+/**
+A number of a goal that is no longer running, as the server reads it: the
+chip it gives and no pace, running line or ask.
+*/
+function goalTrackStopped(
+  chip: Pick<GoalTrack, 'health' | 'healthLabel' | 'tone'>,
+  overrides: Partial<GoalTrack>,
+): GoalTrack {
+  const track = goalTrack({ ...chip, ...overrides });
+  delete track.pace;
+  delete track.running;
+  delete track.ask;
+  return track;
+}
+
+export function goalTrackReached(overrides: Partial<GoalTrack> = {}): GoalTrack {
+  return goalTrackStopped(
+    { health: 'on_track', healthLabel: 'Reached', tone: 'good' },
+    { hasReachedTarget: true, ...overrides },
+  );
+}
+
+export function goalTrackNotReached(overrides: Partial<GoalTrack> = {}): GoalTrack {
+  return goalTrackStopped({ health: 'none', healthLabel: 'Not reached', tone: 'quiet' }, overrides);
+}
+
+export function goalTrackPutAway(overrides: Partial<GoalTrack> = {}): GoalTrack {
+  return goalTrackStopped({ health: 'none', healthLabel: 'Put away', tone: 'quiet' }, overrides);
+}
+
+/**
+A goal dropped or replaced: no chip at all.
+*/
+export function goalTrackDropped(overrides: Partial<GoalTrack> = {}): GoalTrack {
+  return goalTrackStopped({ health: 'none', healthLabel: '', tone: 'quiet' }, overrides);
+}
+
 export function goalCan(overrides: Partial<GoalCan> = {}): GoalCan {
   return { canManage: true, canLogByHand: true, ...overrides };
 }

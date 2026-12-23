@@ -7,6 +7,7 @@ import { countOf, Icon, ListRow, MoreLine, RowList, Text, useFitting } from '@/s
 import type { TileSize } from '@/shared/ds';
 import { useGoalList } from '../api/useGoalList';
 import { GoalStatus } from '../parts/GoalStatus';
+import { toneOfChip } from '../parts/chipTone';
 import { cost, fitting, room } from './fit';
 import { ownersOf, standingOf, trackOf } from './goalLines';
 import type { Who } from './goalLines';
@@ -17,14 +18,15 @@ A goal as a small dot: coral when it needs a look, the active color once reached
 */
 function Dot({ goal }: { goal: Goal }) {
   const track = trackOf(goal);
-  const health = track?.health;
-  const isUrgent = health === 'push' || health === 'behind' || health === 'over';
-  const isDone = track?.hasReachedTarget === true;
-  const calm = isDone ? 'active' : 'quiet';
-  const tone = isUrgent ? 'attention' : calm;
   const said = track?.healthLabel ?? '';
-  const fallback = isDone ? 'Done' : 'Going';
-  return <Icon of={IconPointFilled} tone={tone} label={said === '' ? fallback : said} />;
+  const chip = toneOfChip(track?.tone ?? 'quiet');
+  const dots = {
+    good: 'active',
+    attention: 'attention',
+    urgent: 'attention',
+    plain: 'quiet',
+  } as const;
+  return <Icon of={IconPointFilled} tone={dots[chip]} label={said === '' ? goal.title : said} />;
 }
 
 /**

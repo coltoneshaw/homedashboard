@@ -1,24 +1,15 @@
 import { Group, Stack } from '@mantine/core';
-import { Badge, pick, Text } from '@/shared/ds';
-import type { GoalStatusName } from './goalProgress';
+import type { GoalTrack } from '@/lib/wire';
+import { pick, Text } from '@/shared/ds';
+import { GoalStatus } from './GoalStatus';
 import classes from './GroupList.module.css';
 
-/**
-Short words for how each goal is going, so a row fits in a narrow tile.
-*/
-const marks = {
-  'on-track': { label: 'Good', badge: { variant: 'default' } },
-  push: { label: 'Push', badge: { color: 'sun' } },
-  behind: { label: 'Behind', badge: { color: 'coral' } },
-  done: { label: 'Done', badge: {} },
-} as const satisfies Record<GoalStatusName, unknown>;
-
 interface GroupListProperties {
-  parts: readonly { id: string; title: string; status: GoalStatusName }[];
+  parts: readonly { id: string; title: string; track: GoalTrack }[];
 }
 
 /**
-The goals under an overarching goal, each with how it is going.
+The goals under an overarching goal, each with the chip the server gave it.
 */
 export function GroupList({ parts }: GroupListProperties) {
   return (
@@ -29,9 +20,7 @@ export function GroupList({ parts }: GroupListProperties) {
           <Text kind="strong" lineClamp={1}>
             {part.title}
           </Text>
-          <Badge size="sm" {...marks[part.status].badge}>
-            {marks[part.status].label}
-          </Badge>
+          <GoalStatus track={part.track} size="sm" />
         </Group>
       ))}
     </Stack>
