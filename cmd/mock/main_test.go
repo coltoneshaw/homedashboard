@@ -23,6 +23,7 @@ func TestAllServesBothStandIns(t *testing.T) {
 		{"Google's token", http.MethodPost, "/token", http.StatusUnauthorized},
 		{"Google's calendars", http.MethodGet, "/calendar/v3/users/me/calendarList", http.StatusUnauthorized},
 		{"Immich's albums", http.MethodGet, "/api/albums", http.StatusUnauthorized},
+		{"Mealie's recipes", http.MethodGet, "/api/recipes", http.StatusUnauthorized},
 		{"Seerr's status", http.MethodGet, "/api/v1/auth/me", http.StatusUnauthorized},
 		{"Seerr's posters", http.MethodGet, "/imageproxy/tmdb/t/p/w500/nothing.jpg", http.StatusInternalServerError},
 		{"neither's", http.MethodGet, "/elsewhere", http.StatusNotFound},
