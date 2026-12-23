@@ -129,19 +129,18 @@ describe('Add goal', () => {
     }),
   };
 
+  const kindKeys = new Set([
+    'frame',
+    'rhythm',
+    'period',
+    'targetMilli',
+    'startMilli',
+    'unitLabel',
+    'dueOn',
+    'steps',
+  ]);
   const kindPart = (body: GoalNew) =>
-    Object.fromEntries(
-      [
-        'frame',
-        'rhythm',
-        'period',
-        'targetMilli',
-        'startMilli',
-        'unitLabel',
-        'dueOn',
-        'steps',
-      ].flatMap((key) => (key in body ? [[key, body[key as keyof GoalNew]]] : [])),
-    );
+    Object.fromEntries(Object.entries(body).filter(([key]) => kindKeys.has(key)));
 
   it.each([
     {
@@ -253,8 +252,9 @@ describe('Add goal', () => {
     await waitFor(() => {
       expect(made).toHaveLength(1);
     });
-    expect(made[0]?.typeKey).toBe(kind.toLowerCase());
-    expect(kindPart(made[0] as GoalNew)).toEqual(sent);
+    const [body] = made;
+    expect(body?.typeKey).toBe(kind.toLowerCase());
+    expect(body ? kindPart(body) : undefined).toEqual(sent);
   });
 
   it('keeps the form open with its values when the server refuses', async () => {
@@ -294,10 +294,10 @@ describe('Add goal', () => {
     for (const label of shows) expect(within(dialog).getByLabelText(label)).toBeInTheDocument();
     for (const label of hides)
       expect(within(dialog).queryByLabelText(label)).not.toBeInTheDocument();
-    if (paces.length > 0) {
-      const options = within(within(dialog).getByLabelText('Check pace')).getAllByRole('option');
-      expect(options.map((each) => each.textContent)).toEqual(paces);
-    }
+    const checked = within(dialog).queryByLabelText('Check pace');
+    if (!checked) return;
+    const options = within(checked).getAllByRole('option');
+    expect(options.map((each) => each.textContent)).toEqual(paces);
   });
 
   it.each([

@@ -31,10 +31,24 @@ function show(onAdd: (row: Row) => unknown, onSave: (row: Row) => unknown = vi.f
   );
 }
 
-async function openAdd(name: string) {
+/**
+A promise that stays pending until `open` is called.
+*/
+function held() {
+  const gate: { open: () => void; promise: Promise<void> } = {
+    open: () => undefined,
+    promise: Promise.resolve(),
+  };
+  gate.promise = new Promise<void>((resolve) => {
+    gate.open = resolve;
+  });
+  return gate;
+}
+
+async function openAdd() {
   await userEvent.click(screen.getByRole('button', { name: 'Add a thing' }));
   const dialog = await screen.findByRole('dialog', { name: 'Add a thing' });
-  await userEvent.type(within(dialog).getByRole('textbox', { name: /Name/ }), name);
+  await userEvent.type(within(dialog).getByRole('textbox', { name: /Name/ }), 'Cy');
   return dialog;
 }
 
@@ -44,7 +58,7 @@ describe('CrudAdmin submit', () => {
     { name: 'a promise that resolves', answer: () => Promise.resolve() },
   ])('closes the dialog when the add is $name', async ({ answer }) => {
     show(answer);
-    const dialog = await openAdd('Cy');
+    const dialog = await openAdd();
     await userEvent.click(within(dialog).getByRole('button', { name: 'Save' }));
     await waitFor(() => {
       expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
@@ -53,7 +67,7 @@ describe('CrudAdmin submit', () => {
 
   it('keeps the dialog and the values when the add is refused', async () => {
     show(() => Promise.reject(new Error('Names are taken.')));
-    const dialog = await openAdd('Cy');
+    const dialog = await openAdd();
     await userEvent.click(within(dialog).getByRole('button', { name: 'Save' }));
     expect(await within(dialog).findByText('Names are taken.')).toBeVisible();
     expect(within(dialog).getByRole('textbox', { name: /Name/ })).toHaveValue('Cy');
@@ -76,19 +90,14 @@ describe('CrudAdmin submit', () => {
   });
 
   it('sends once when Save is pressed twice while it is sending', async () => {
-    let release: () => void = () => undefined;
-    const onAdd = vi.fn(
-      () =>
-        new Promise<void>((resolve) => {
-          release = resolve;
-        }),
-    );
+    const gate = held();
+    const onAdd = vi.fn(() => gate.promise);
     show(onAdd);
-    const dialog = await openAdd('Cy');
+    const dialog = await openAdd();
     const save = within(dialog).getByRole('button', { name: 'Save' });
     await userEvent.dblClick(save);
     expect(onAdd).toHaveBeenCalledTimes(1);
-    release();
+    gate.open();
     await waitFor(() => {
       expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     });

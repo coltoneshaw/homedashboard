@@ -70,8 +70,6 @@ const paceLabels: Record<string, string> = {
   whole: 'All at once',
 };
 
-const calendarOrder = ['day', 'week', 'month', 'quarter', 'year'];
-
 /**
 A goal type that is a number to reach: it needs a target.
 */
@@ -95,8 +93,8 @@ by how often it repeats, so the parent is asked once. An open goal is paced
 all at once. Any other is checked each week or each month.
 */
 function pacesFor(type: GoalType | undefined, frame: string, period: string): string[] {
-  const offered = type?.rhythms ?? [];
   if (frame === 'repeating') return [period];
+  const offered = type?.rhythms ?? [];
   if (frame === 'open') return offered.filter((rhythm) => rhythm === 'whole' || rhythm === 'each');
   const checks = offered.filter((rhythm) => rhythm === 'week' || rhythm === 'month');
   return checks.length > 0 ? checks : offered;
