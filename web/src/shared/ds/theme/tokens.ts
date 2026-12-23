@@ -289,7 +289,7 @@ How much a dark glass card blurs the photo behind it.
 export const glassBlurPx = 14;
 /**
 The heavy weight of a progress bar, for a screen where the bar is the picture, like
-a kid's spending pace (Colton, December 22). A part asks for it with `weight="thick"`;
+a kid's spending pace (the owner, December 22). A part asks for it with `weight="thick"`;
 the 6px cap stays the default.
 */
 export const barThickPx = 14;

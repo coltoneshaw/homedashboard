@@ -84,7 +84,7 @@ describe('first time setup', () => {
     });
     open();
     await typeCode();
-    await userEvent.type(await screen.findByLabelText(/Your name/), 'Colton');
+    await userEvent.type(await screen.findByLabelText(/Your name/), 'Alex');
     await userEvent.type(screen.getByLabelText(/Your PIN/), '4821');
     await userEvent.type(screen.getByLabelText(/Screen name/), 'Kitchen wall');
     await userEvent.click(screen.getByRole('button', { name: 'Set up' }));
@@ -93,7 +93,7 @@ describe('first time setup', () => {
     expect(screen.getByRole('button', { name: 'Open the wall' })).toBeVisible();
     expect(sent).toEqual({
       setupCode: CODE,
-      name: 'Colton',
+      name: 'Alex',
       pin: '4821',
       deviceName: 'Kitchen wall',
       kind: 'wall',

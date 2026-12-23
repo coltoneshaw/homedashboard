@@ -1,6 +1,6 @@
 # Design drafts
 
-Designs for the wall and phone screens, drawn before the feature code. The first table is the index: what each design is, whether Colton approved it and whether it is built. Later sections cover the first drafts (the V2 boards).
+Designs for the wall and phone screens, drawn before the feature code. The first table is the index: what each design is, whether the owner approved it and whether it is built. Later sections cover the first drafts (the V2 boards).
 
 - Live, clickable version: https://claude.ai/artifact/SxarPwm3kwjKsPArxunsjr (page "27-inch wall")
 - What each screen is for and how the family uses it: [`../how-we-use-it.md`](../how-we-use-it.md)
@@ -10,11 +10,11 @@ Designs for the wall and phone screens, drawn before the feature code. The first
 
 Wall images are 2560 x 1440, phone images 390 x 844 at 2x. A folder holds only what shows the four sample people (Alex, Jo, Fi, Wren); images that showed real names were held back (see "Held back" below).
 
-| Design | Folder | Approved by Colton | Built |
+| Design | Folder | Approved by the owner | Built |
 |---|---|---|---|
 | Money wall v7, parents' view (COL-9) | not here, held back | Yes | Yes, #109 |
 | Calendar editing v1 (COL-9) | not here, held back | Yes | No |
-| What the kids see on Money (COL-266) | [`kid-money/`](kid-money): wall for Fi and Wren, PIN, phone | Yes, approved by Colton (COL-266) | Yes, #164 |
+| What the kids see on Money (COL-266) | [`kid-money/`](kid-money): wall for Fi and Wren, PIN, phone | Yes, approved by the owner (COL-266) | Yes, #164 |
 | Goals: opened goal, new goal steps, person page, look-back (COL-78) | not here, held back | Yes | No |
 | Chores travel entry, Calendar page, event sheet, parent dashboard (COL-79) | [`chores-calendar-my-page/`](chores-calendar-my-page): travel entry, locked page | Yes | No |
 | Goals year grid v5 (COL-100) | [`goals-year/`](goals-year): one goal, wall and phone | Yes | No |
@@ -32,9 +32,9 @@ Wall images are 2560 x 1440, phone images 390 x 844 at 2x. A folder holds only w
 
 ### Size sheets
 
-Every widget of a module at each size, wall and phone. Colton has answered all six (status below). The mockup code is on each branch and is not copied here.
+Every widget of a module at each size, wall and phone. The owner has answered all six (status below). The mockup code is on each branch and is not copied here.
 
-| Module | Folder | Branch and commit | Colton | Built |
+| Module | Folder | Branch and commit | Owner | Built |
 |---|---|---|---|---|
 | Money (COL-227) | [`size-sheets/money/`](size-sheets/money) | `COL-227-size-sheet-money`, `81102bf` | Liked, not final: no dark defaults, charts need more work | Open, #207 (server #198) |
 | Goals (COL-228) | [`size-sheets/goals/`](size-sheets/goals) | `COL-228-size-sheet-goals`, `b12b07a` | Approved | No |
@@ -72,8 +72,8 @@ Wall screens are drawn at 2560 x 1440, which is the 27-inch 4K panel at 1.5x sca
 | Idle photo collage | `idle/` | | Drawn, see the index |
 | PIN pad, voice capture | | | Not drawn |
 | Admin: people, chores, integrations, devices | | | Not drawn (tabs only) |
-| Tile states and gallery preview | `web/src/modules/design/mockups/TileStatesMockup.tsx` | `screenshots/tiles/tile-states.png` | Approved by Colton (COL-164), built, see [`tile-states.md`](tile-states.md) |
-| Phone (Today with three modules' tiles) | `web/src/modules/design/mockups/PhoneMockup.tsx` | `screenshots/tiles/tile-phone.png` | Approved by Colton (COL-164), built |
+| Tile states and gallery preview | `web/src/modules/design/mockups/TileStatesMockup.tsx` | `screenshots/tiles/tile-states.png` | Approved by the owner (COL-164), built, see [`tile-states.md`](tile-states.md) |
+| Phone (Today with three modules' tiles) | `web/src/modules/design/mockups/PhoneMockup.tsx` | `screenshots/tiles/tile-phone.png` | Approved by the owner (COL-164), built |
 
 ## Style ("Blocks")
 
