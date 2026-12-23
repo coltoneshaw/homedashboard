@@ -341,6 +341,70 @@ func TestSharedGoalTodos(t *testing.T) {
 			t.Error("closed the other's number")
 		}
 	})
+	t.Run("a kid reads a sibling's list", func(t *testing.T) {
+		hidden := goals.AChecklist(t, w.db, goals.SharedBy(w.finn))
+		w.forParents(t, goals.GoalThing(hidden.Goal.ID))
+		hiddenStep := fmt.Sprintf("%d-%d", hidden.Tracks[0].ID, hidden.Steps[0].ID)
+		for _, tc := range []struct {
+			name   string
+			reader *apitest.Client
+			id     string
+			listed bool
+		}{
+			{"a goal they may see", wren, oneStep, true},
+			{"a goal they may not see", wren, hiddenStep, false},
+			{"a hidden goal, to its owner", finn, hiddenStep, false},
+			{"a hidden goal, to a parent it is not hidden from", w.parent(t), hiddenStep, true},
+		} {
+			if l, _ := lists(tc.reader, w.finn.ID, tc.id); l != tc.listed {
+				t.Errorf("%s: listed %v, want %v", tc.name, l, tc.listed)
+			}
+		}
+		for _, td := range read[wire.TodoList](t, wren, "/api/v1/todos?source=goal&date=2027-03-10&personId="+fmt.Sprint(w.finn.ID)).Items {
+			if td.ID == hiddenStep {
+				t.Error("a hidden number is counted")
+			}
+		}
+	})
+	t.Run("two owners tick one step at once", func(t *testing.T) {
+		race := goals.AChecklist(t, w.db, goals.SharedBy(w.finn, w.wren))
+		id := fmt.Sprintf("%d-%d", race.Tracks[0].ID, race.Steps[0].ID)
+		got := make(chan int, 2)
+		for _, c := range []*apitest.Client{finn, wren} {
+			go func() { got <- send(t, c, http.MethodPut, todoPath(id), nil).StatusCode }()
+		}
+		for range 2 {
+			if code := <-got; code != http.StatusOK && code != http.StatusConflict {
+				t.Errorf("a racing tick answered %d, want 200 or 409", code)
+			}
+		}
+		if n := len(live(race.Tracks[0].ID)); n != 1 {
+			t.Errorf("%d live entries, want one", n)
+		}
+	})
+	t.Run("an untick leaves what was logged by hand", func(t *testing.T) {
+		for _, tc := range []struct {
+			name  string
+			goal  goals.MadeGoal
+			owner *apitest.Client
+			by    int64
+		}{
+			{"a personal number", goals.AHabit(t, w.db, goals.ForEach(w.finn)), finn, w.finn.ID},
+			{"a shared number", goals.AHabit(t, w.db, goals.SharedBy(w.finn, w.wren)), wren, w.wren.ID},
+		} {
+			track := tc.goal.Tracks[0]
+			by := tc.by
+			goals.Logged(t, w.db, track, march10, 1000, goals.EntryOpt(func(e *goals.EntryRow) { e.PersonID, e.RecordedByID = &by, &by }))
+			id := fmt.Sprint(track.ID)
+			apitest.WantStatus(t, send(t, tc.owner, http.MethodDelete, todoPath(id), nil), http.StatusConflict)
+			if n := len(live(track.ID)); n != 1 {
+				t.Errorf("%s: an untick left %d live entries, want the one logged by hand", tc.name, n)
+			}
+			if _, d := lists(tc.owner, tc.by, id); !d {
+				t.Errorf("%s: no longer done", tc.name)
+			}
+		}
+	})
 	t.Run("closed and put away goals are not listed", func(t *testing.T) {
 		closed := goals.AChecklist(t, w.db, goals.SharedBy(w.finn), goals.ClosedOn(march10, "reached"))
 		if l, _ := lists(w.parent(t), w.finn.ID, fmt.Sprintf("%d-%d", closed.Tracks[0].ID, closed.Steps[0].ID)); l {

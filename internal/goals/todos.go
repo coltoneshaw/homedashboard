@@ -29,7 +29,8 @@ type todoItem struct {
 	goal     *scoredGoal
 	track    *scoredTrack
 	stepID   int64   // zero for a day
-	entryIDs []int64 // the live entries that ticked it; none when it is not ticked
+	entryIDs []int64 // the live entries the tick made (origin todo); none when it is not ticked
+	byHand   bool    // a live entry logged on the goal by hand counts it done
 }
 
 // Key names the to-do source.
@@ -121,20 +122,29 @@ func (s *Service) todoItems(ctx context.Context, v *view, day dates.Date) ([]tod
 // todosOf is one track's to-dos on one person's list for a day: one for a day that counts days; for
 // a list, each step ticked that day and, today, the step it asks for next.
 func (g *scoredGoal) todosOf(t *scoredTrack, r reading, person int64, day dates.Date, today bool, order int) []todoItem {
-	item := func(title string, stepID int64, entryIDs []int64, n int) todoItem {
+	item := func(title string, stepID int64, entries []*entryRow, n int) todoItem {
+		var ticks []int64
+		byHand := false
+		for _, e := range entries {
+			if e.Origin == originTodo {
+				ticks = append(ticks, e.ID)
+			} else {
+				byHand = true
+			}
+		}
 		return todoItem{
 			todo: home.Todo{
 				Source: "goal", ID: todoID(t.row.ID, stepID), Title: title, PersonID: person,
-				Done: len(entryIDs) > 0, Due: home.DueToday, DayPart: home.DayPartAnytime, Order: order + n,
+				Done: len(entries) > 0, Due: home.DueToday, DayPart: home.DayPartAnytime, Order: order + n,
 			},
-			goal: g, track: t, stepID: stepID, entryIDs: entryIDs,
+			goal: g, track: t, stepID: stepID, entryIDs: ticks, byHand: byHand,
 		}
 	}
 	if g.def.Shape != score.ShapeSteps {
-		var ticks []int64
+		var ticks []*entryRow
 		for i := range t.entries {
 			if t.entries[i].OnDate == day {
-				ticks = append(ticks, t.entries[i].ID)
+				ticks = append(ticks, &t.entries[i])
 			}
 		}
 		return []todoItem{item(g.row.Title, 0, ticks, 0)}
@@ -145,7 +155,7 @@ func (g *scoredGoal) todosOf(t *scoredTrack, r reading, person int64, day dates.
 		e := &t.entries[i]
 		if e.StepID != nil && e.OnDate == day {
 			ticked[*e.StepID] = true
-			out = append(out, item(g.stepTitle(*e.StepID), *e.StepID, []int64{e.ID}, len(out)))
+			out = append(out, item(g.stepTitle(*e.StepID), *e.StepID, []*entryRow{e}, len(out)))
 		}
 	}
 	if a := r.facts.Ask; today && a != nil && a.StepID != 0 && !ticked[a.StepID] {
@@ -184,7 +194,8 @@ func (s *Service) Todos(ctx context.Context, q home.TodoQuery) ([]home.Todo, err
 }
 
 // keepFirstTick leaves one live entry for a day of a shared number: two owners
-// ticking at once each wrote one, so the later ones are taken back. Steps cannot
+// ticking at once each wrote one, so the later ticks are taken back. Only
+// entries a tick made are ever taken back. Steps cannot
 // double, the schema holds one live entry for a step.
 func (s *Service) keepFirstTick(ctx context.Context, trackID int64, day dates.Date) error {
 	live, err := listLiveEntries(ctx, s.deps.DB, []int64{trackID})
@@ -193,7 +204,7 @@ func (s *Service) keepFirstTick(ctx context.Context, trackID int64, day dates.Da
 	}
 	var ids []int64
 	for i := range live {
-		if live[i].OnDate == day && live[i].StepID == nil {
+		if live[i].OnDate == day && live[i].StepID == nil && live[i].Origin == originTodo {
 			ids = append(ids, live[i].ID)
 		}
 	}
@@ -250,8 +261,11 @@ func (s *Service) SetDone(ctx context.Context, id string, on dates.Date, done bo
 				err = s.keepFirstTick(ctx, trackID, on)
 			}
 		default:
-			// Every live entry of the day, so two ticks made at once
-			// are both taken back.
+			if len(it.entryIDs) == 0 {
+				return home.TodoChange{}, kit.Refuse("That was logged on the goal. Take it back there.")
+			}
+			// Every entry a tick made that day, so two ticks made at once
+			// are both taken back. One logged by hand stays.
 			for _, entryID := range it.entryIDs {
 				if _, err = s.voidAs(ctx, entryID, true); err != nil {
 					break
@@ -267,6 +281,6 @@ func (s *Service) SetDone(ctx context.Context, id string, on dates.Date, done bo
 		}
 		s.deps.Bus.Publish(ctx, events.Event{Type: topic, Topics: []string{moduleID, "todos"}})
 	}
-	it.todo.Done = done
+	it.todo.Done = done || it.byHand
 	return home.TodoChange{Todo: it.todo}, nil
 }
