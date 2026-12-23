@@ -7192,6 +7192,10 @@
       "SetupInput": {
         "additionalProperties": false,
         "properties": {
+          "color": {
+            "pattern": "^#[0-9a-f]{6}$",
+            "type": "string"
+          },
           "deviceName": {
             "maxLength": 60,
             "minLength": 1,
@@ -7216,6 +7220,10 @@
           "setupCode": {
             "maxLength": 16,
             "minLength": 12,
+            "type": "string"
+          },
+          "timezone": {
+            "maxLength": 64,
             "type": "string"
           }
         },
