@@ -17,7 +17,11 @@ export function AlertHost() {
   const shown = notices.filter((notice) => notice.kind === 'event' || notice.level === 'urgent');
   if (shown.length === 0) return null;
   return (
-    <Affix position={{ top: 0, left: 0, right: 0 }} className={pick(classes, 'host')}>
+    <Affix
+      position={{ top: 0, left: 0, right: 0 }}
+      zIndex="var(--mantine-z-index-overlay)"
+      className={pick(classes, 'host')}
+    >
       <Stack gap="sm" align="center" p="md" role="region" aria-label="Alerts">
         {shown.map((notice) => {
           const isUrgent = notice.level === 'urgent';

@@ -14,6 +14,7 @@ import {
   ink,
   rootFontSize,
   focusRingPx,
+  glassBlurPx,
   phoneTypePx,
   surfaces,
   todayMarkMaxPx,
@@ -48,6 +49,7 @@ export const wallVariables: CSSVariablesResolver = (theme) => {
       '--wall-border-width': rem(borderPx),
       // Real px, not rem: the wall raises the root font size and a bar must not grow with it.
       '--wall-bar-line': `${barLinePx}px`,
+      '--wall-glass-blur': `${glassBlurPx}px`,
       '--wall-bar-sm': `${controlPx.progress.sm}px`,
       '--wall-bar-max': `${barMaxPx}px`,
       '--wall-today-max': `${todayMarkMaxPx}px`,

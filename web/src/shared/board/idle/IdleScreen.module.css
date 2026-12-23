@@ -1,0 +1,188 @@
+/* Drawn over the whole window, above the dock and every sheet; the alerts sit one layer above it. */
+.screen {
+  position: fixed;
+  inset: 0;
+  z-index: var(--mantine-z-index-overlay);
+  background: var(--wall-night);
+  color: var(--wall-on-night);
+  --idle-gap: var(--mantine-spacing-sm);
+
+  display: flex;
+  flex-direction: column;
+  gap: var(--idle-gap);
+  padding: var(--idle-gap);
+  overflow: hidden;
+  cursor: none;
+  user-select: none;
+}
+
+/* Everything drawn lets the touch through to the one button that covers the screen, so a touch anywhere wakes the wall. */
+.screen > * {
+  pointer-events: none;
+}
+
+.screen > .wake {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  pointer-events: auto;
+  background: transparent;
+  border: 0;
+  padding: 0;
+  cursor: none;
+}
+
+.connect {
+  position: relative;
+  z-index: 3;
+  pointer-events: auto;
+}
+
+/* Two rows, eight fixed boxes. Nothing in them changes the boxes. */
+.row {
+  display: grid;
+  gap: var(--idle-gap);
+  min-height: 0;
+}
+
+.top {
+  flex: 2 1 0;
+  grid-template-columns: 2.03fr 1fr 1fr;
+}
+
+.bottom {
+  flex: 1 1 0;
+  grid-template-columns: 2fr 3fr 2fr 3fr 2fr;
+}
+
+.slot {
+  position: relative;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+  border-radius: var(--mantine-radius-lg);
+  background: var(--wall-surface);
+}
+
+.before,
+.photo {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+/* A new photo is clear until it has loaded, then fades in. */
+.photo {
+  opacity: 0;
+  transition: opacity var(--idle-fade, 2s) ease-in-out;
+
+  &[data-ready='yes'] {
+    opacity: 1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .photo {
+    transition: none;
+  }
+}
+
+.clock {
+  position: absolute;
+  z-index: 1;
+  padding: var(--mantine-spacing-md) var(--mantine-spacing-xl);
+  line-height: 1;
+}
+
+.time.time {
+  font-size: 4.6vw;
+  font-weight: 800;
+  line-height: 1;
+}
+
+.date.date {
+  font-size: 1.6vw;
+  font-weight: 400;
+}
+
+.corner-bottom-left {
+  left: calc(var(--idle-gap) * 3);
+  bottom: calc(var(--idle-gap) * 3);
+}
+
+.corner-top-left {
+  left: calc(var(--idle-gap) * 3);
+  top: calc(var(--idle-gap) * 3);
+}
+
+.corner-top-right {
+  right: calc(var(--idle-gap) * 3);
+  top: calc(var(--idle-gap) * 3);
+}
+
+.hint {
+  position: absolute;
+  z-index: 1;
+  right: calc(var(--idle-gap) * 3);
+  bottom: calc(var(--idle-gap) * 3);
+  padding: var(--mantine-spacing-xs) var(--mantine-spacing-lg);
+  border-radius: var(--mantine-radius-xl);
+  font-size: 1.3vw;
+}
+
+/* No photos to show: the clock big, and a card beside it. */
+.plain {
+  background: var(--mantine-color-body);
+  color: var(--mantine-color-text);
+  align-items: center;
+  justify-content: center;
+  flex-direction: row;
+  gap: 6vw;
+  padding: 4vw;
+  flex-wrap: wrap;
+}
+
+.bigClock {
+  line-height: 1;
+}
+
+.bigTime.bigTime {
+  font-size: 13vw;
+  font-weight: 800;
+  line-height: 1;
+}
+
+.bigDate.bigDate {
+  font-size: 2.6vw;
+  font-weight: 400;
+}
+
+.card.card {
+  width: min(100%, 39vw);
+  flex: 0 1 39vw;
+  padding: 2.3vw;
+  border: var(--wall-border-width) solid var(--mantine-color-text);
+  border-radius: 1.6vw;
+  background: var(--wall-surface);
+}
+
+.cardTitle.cardTitle {
+  font-size: 2.8vw;
+  line-height: 1.15;
+  margin-block: 1.2vw 1vw;
+}
+
+.cardText.cardText {
+  font-size: 1.65vw;
+  font-weight: 400;
+  line-height: 1.3;
+}
+
+.connect.connect {
+  margin-top: 1.4vw;
+  height: 3.1vw;
+  padding-inline: 1.4vw;
+  font-size: 1.15vw;
+}
