@@ -27,6 +27,11 @@ type Film struct {
 	// MediaStatus is Seerr's media status at the last detail read; nil when
 	// Seerr sent no mediaInfo.
 	MediaStatus *int
+	// State and AskedByName are what Seerr's requests say of the film, filled
+	// in for a reader by stated; empty when nothing was read.
+	State       string
+	AskedByName *string
+	SeerrStatus string
 }
 
 const filmColumns = `tmdb_key, title, release_date, runtime_min, certification, age, adult, overview, poster_path, fetched_at, detail_fetched_at, is_sample, media_status`
@@ -217,5 +222,152 @@ func staleDetailIDs(ctx context.Context, q store.Querier, ids []int64, cutoff ti
 func deleteOffShelfSamples(ctx context.Context, q store.Querier) (int, error) {
 	return store.ExecCount(ctx, q, "delete off-shelf sample movie films", `
 DELETE FROM movie_films
-WHERE is_sample AND NOT EXISTS (SELECT 1 FROM movie_shelf_films s WHERE s.tmdb_key = movie_films.tmdb_key)`)
+WHERE is_sample
+  AND NOT EXISTS (SELECT 1 FROM movie_shelf_films s WHERE s.tmdb_key = movie_films.tmdb_key)
+  AND NOT EXISTS (SELECT 1 FROM movie_seerr_films m WHERE m.tmdb_key = movie_films.tmdb_key)`)
+}
+
+// shelfTime is when a shelf or a set was last read, nil when never.
+func shelfTime(ctx context.Context, q store.Querier, shelf string) (*time.Time, error) {
+	t, err := store.QueryOne(ctx, q, "get movie shelf time", store.Value[time.Time],
+		`SELECT synced_at FROM movie_shelves WHERE shelf_key = $1`, shelf)
+	switch {
+	case errors.Is(err, store.ErrNotFound):
+		return nil, nil
+	case err != nil:
+		return nil, err
+	}
+	return &t, nil
+}
+
+// mirrorIDs are the films in one state of what Seerr last said, in order.
+func mirrorIDs(ctx context.Context, q store.Querier, state string) ([]int64, error) {
+	return store.QueryAll(ctx, q, "list mirrored movie films", store.Value[int64],
+		`SELECT tmdb_key FROM movie_seerr_films WHERE state = $1 ORDER BY position`, state)
+}
+
+// failedIDs are the films whose request Seerr last said failed.
+func failedIDs(ctx context.Context, q store.Querier) ([]int64, error) {
+	return store.QueryAll(ctx, q, "list failed movie requests", store.Value[int64],
+		`SELECT tmdb_key FROM movie_seerr_films WHERE seerr_status = 'failed' ORDER BY tmdb_key`)
+}
+
+// mirrorShelf reads the films in one state, in order. at is nil when that was
+// never read.
+func mirrorShelf(ctx context.Context, q store.Querier, state string) (films []Film, at *time.Time, err error) {
+	ids, err := mirrorIDs(ctx, q, state)
+	if err != nil {
+		return nil, nil, err
+	}
+	if films, err = getFilms(ctx, q, ids); err != nil {
+		return nil, nil, err
+	}
+	if at, err = shelfTime(ctx, q, state); err != nil {
+		return nil, nil, err
+	}
+	return films, at, nil
+}
+
+type mirrorRow struct {
+	ID     int64
+	State  string
+	Status string
+	Name   *string
+}
+
+// mirrorStates reads what Seerr last said of these films, and whether it
+// was ever read.
+func mirrorStates(ctx context.Context, q store.Querier, ids []int64) (rows map[int64]mirrorRow, read bool, err error) {
+	list, err := store.QueryAll(ctx, q, "get mirrored movie states", func(row store.Row) (mirrorRow, error) {
+		var m mirrorRow
+		err := row.Scan(&m.ID, &m.State, &m.Status, &m.Name)
+		return m, err
+	}, `SELECT tmdb_key, state, seerr_status, asked_by_name FROM movie_seerr_films WHERE tmdb_key = ANY($1::bigint[])`, ids)
+	if err != nil {
+		return nil, false, err
+	}
+	rows = make(map[int64]mirrorRow, len(list))
+	for _, m := range list {
+		rows[m.ID] = m
+	}
+	at, err := shelfTime(ctx, q, stateComing)
+	return rows, at != nil, err
+}
+
+// swapMirror makes the sets exactly these films in this order, and removes
+// the seeded films that are on no shelf and in no set, in one transaction: a
+// reader sees the old sets or the new ones, never none. The films must be
+// kept. homeRead says the films at home were read now, not carried over. It
+// reports whether anything changed. No call outside the database belongs
+// inside it.
+func swapMirror(ctx context.Context, db *store.DB, films []mirrored, homeRead bool, at time.Time) (changed bool, err error) {
+	err = db.InTx(ctx, func(tx store.Tx) error {
+		var err error
+		if changed, err = replaceMirror(ctx, tx, films, homeRead, at); err != nil {
+			return err
+		}
+		if _, err = deleteOffShelfSamples(ctx, tx); err != nil {
+			return fmt.Errorf("movies: clear seeded films: %w", err)
+		}
+		return nil
+	})
+	return changed, err
+}
+
+// replaceMirror is swapMirror's writes. Run it in a transaction.
+func replaceMirror(ctx context.Context, q store.Querier, films []mirrored, homeRead bool, at time.Time) (bool, error) {
+	read := func() ([]string, error) {
+		return store.QueryAll(ctx, q, "list mirrored movie rows", store.Value[string],
+			`SELECT tmdb_key::text || ':' || state || ':' || seerr_status || ':' || coalesce(asked_by_name, '') FROM movie_seerr_films ORDER BY position`)
+	}
+	before, err := read()
+	if err != nil {
+		return false, err
+	}
+	n := len(films)
+	ids, states, statuses, names, positions := make([]int64, n), make([]string, n), make([]string, n), make([]string, n), make([]int32, n)
+	for i, f := range films {
+		ids[i], states[i], statuses[i], positions[i] = f.ID, f.State, f.Seerr, int32(i)
+		if f.Name != nil {
+			names[i] = *f.Name
+		}
+	}
+	if _, err := store.ExecCount(ctx, q, "clear mirrored movie films", `DELETE FROM movie_seerr_films`); err != nil {
+		return false, err
+	}
+	if err := store.Exec(ctx, q, "fill mirrored movie films", `
+INSERT INTO movie_seerr_films (tmdb_key, state, seerr_status, asked_by_name, position)
+SELECT id, state, status, NULLIF(name, ''), position
+FROM unnest($1::bigint[], $2::text[], $3::text[], $4::text[], $5::int[]) AS want(id, state, status, name, position)`,
+		ids, states, statuses, names, positions); err != nil {
+		return false, err
+	}
+	shelves := []string{stateWaiting, stateComing}
+	if homeRead {
+		shelves = append(shelves, stateHome)
+	}
+	for _, shelf := range shelves {
+		if err := store.Exec(ctx, q, "set movie set time", `
+INSERT INTO movie_shelves (shelf_key, synced_at) VALUES ($1, $2)
+ON CONFLICT (shelf_key) DO UPDATE SET synced_at = EXCLUDED.synced_at`, shelf, at); err != nil {
+			return false, err
+		}
+	}
+	after, err := read()
+	if err != nil {
+		return false, err
+	}
+	return !slices.Equal(before, after), nil
+}
+
+// seededOn says a shelf (new) or the mirror's sets (any other key) hold a
+// film a seed wrote, which a real read replaces whatever its age.
+func seededOn(ctx context.Context, q store.Querier, shelf string) (bool, error) {
+	if shelf == shelfNew {
+		return store.QueryOne(ctx, q, "check seeded shelf", store.Value[bool], `
+SELECT EXISTS (SELECT 1 FROM movie_shelf_films s JOIN movie_films f ON f.tmdb_key = s.tmdb_key
+               WHERE s.shelf_key = 'new' AND f.is_sample)`)
+	}
+	return store.QueryOne(ctx, q, "check seeded sets", store.Value[bool], `
+SELECT EXISTS (SELECT 1 FROM movie_seerr_films m JOIN movie_films f ON f.tmdb_key = m.tmdb_key WHERE f.is_sample)`)
 }

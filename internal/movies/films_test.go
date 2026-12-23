@@ -44,8 +44,10 @@ type stand struct {
 	posterBody  []byte
 	movieEdit   func(map[string]any)
 	// listEdit changes what a discover list answers; path is the list's.
-	listEdit  func(path string, page int, m map[string]any)
-	imageKeys atomic.Int32 // image calls that carried a key
+	listEdit func(path string, page int, m map[string]any)
+	// mirrorEdit changes what the request and media lists answer.
+	mirrorEdit func(path string, m map[string]any)
+	imageKeys  atomic.Int32 // image calls that carried a key
 }
 
 func newStand(t *testing.T) *stand {
@@ -59,6 +61,10 @@ func newStand(t *testing.T) *stand {
 			kind = "movie"
 		case strings.HasPrefix(r.URL.Path, "/api/v1/discover/"):
 			kind = "list"
+		case r.URL.Path == "/api/v1/request" && r.Method == http.MethodGet:
+			kind = "request"
+		case r.URL.Path == "/api/v1/media":
+			kind = "media"
 		case r.URL.Path == "/api/v1/search":
 			kind = "search"
 		case strings.HasPrefix(r.URL.Path, "/imageproxy/"):
@@ -71,7 +77,7 @@ func newStand(t *testing.T) *stand {
 		if kind != "" {
 			s.calls[kind]++
 		}
-		down, detailsDown, body, edit, listEdit := s.down, s.detailsDown, s.posterBody, s.movieEdit, s.listEdit
+		down, detailsDown, body, edit, listEdit, mirrorEdit := s.down, s.detailsDown, s.posterBody, s.movieEdit, s.listEdit, s.mirrorEdit
 		s.mu.Unlock()
 		switch {
 		case kind == "movie" && detailsDown:
@@ -93,6 +99,17 @@ func newStand(t *testing.T) *stand {
 			}
 			page, _ := strconv.Atoi(r.URL.Query().Get("page"))
 			listEdit(r.URL.Path, page, m)
+			w.Header().Set("Content-Type", "application/json")
+			_ = json.NewEncoder(w).Encode(m)
+		case (kind == "request" || kind == "media") && mirrorEdit != nil:
+			rec := httptest.NewRecorder()
+			inner.ServeHTTP(rec, r)
+			var m map[string]any
+			if rec.Code != http.StatusOK || json.Unmarshal(rec.Body.Bytes(), &m) != nil {
+				inner.ServeHTTP(w, r)
+				return
+			}
+			mirrorEdit(r.URL.Path, m)
 			w.Header().Set("Content-Type", "application/json")
 			_ = json.NewEncoder(w).Encode(m)
 		case kind == "movie" && strings.HasPrefix(strings.TrimPrefix(r.URL.Path, "/api/v1/movie/"), "7"):
