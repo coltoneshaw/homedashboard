@@ -235,6 +235,23 @@ describe('useLiveUpdates after the server goes away', () => {
   });
 });
 
+/**
+The hook as the shell runs it, told who the screen is.
+*/
+function follow(first: string | undefined) {
+  const client = new QueryClient();
+  vi.spyOn(client, 'invalidateQueries').mockResolvedValue();
+  const wrapper = ({ children }: { children: ReactNode }) => (
+    <QueryClientProvider client={client}>{children}</QueryClientProvider>
+  );
+  return renderHook(
+    ({ reader }: { reader: string | undefined }) => {
+      useLiveUpdates(true, reader);
+    },
+    { wrapper, initialProps: { reader: first } },
+  );
+}
+
 describe('useLiveUpdates when who the screen is changes', () => {
   beforeEach(() => {
     vi.useFakeTimers();
@@ -248,20 +265,6 @@ describe('useLiveUpdates when who the screen is changes', () => {
     vi.restoreAllMocks();
     FakeStream.last = undefined;
   });
-
-  function follow(first: string | undefined) {
-    const client = new QueryClient();
-    vi.spyOn(client, 'invalidateQueries').mockResolvedValue();
-    const wrapper = ({ children }: { children: ReactNode }) => (
-      <QueryClientProvider client={client}>{children}</QueryClientProvider>
-    );
-    return renderHook(
-      ({ reader }: { reader: string | undefined }) => {
-        useLiveUpdates(true, reader);
-      },
-      { wrapper, initialProps: { reader: first } },
-    );
-  }
 
   const wall = 'device::false';
   const alex = 'pin:1:true';
