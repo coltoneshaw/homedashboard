@@ -16,10 +16,10 @@ export const stateWords = {
 Why connecting cannot work yet, and what to set first.
 */
 export const cannotConnectWords = {
-  noSealKey: 'Set INTEGRATIONS_SEAL_KEY on the server, then restart it.',
-  noPublicUrl: 'Set PUBLIC_URL on the server to the address this site opens at.',
-  publicUrlNotHttps: 'This service takes only https. Set PUBLIC_URL to an https address.',
-  missingClient: 'Type the client id and client secret under Keys.',
+  no_seal_key: 'Set INTEGRATIONS_SEAL_KEY on the server, then restart it.',
+  no_public_url: 'Set PUBLIC_URL on the server to the address this site opens at.',
+  public_url_not_https: 'This service takes only https. Set PUBLIC_URL to an https address.',
+  missing_client: 'Type the client id and client secret under Keys.',
 } as const;
 
 /**
@@ -90,5 +90,5 @@ one place that compares the server's reason, so a change of its spelling is
 one line.
 */
 export function isSealKeyMissing(secret: { cannotTypeBecause?: string | undefined }): boolean {
-  return secret.cannotTypeBecause === 'noSealKey';
+  return secret.cannotTypeBecause === 'no_seal_key';
 }

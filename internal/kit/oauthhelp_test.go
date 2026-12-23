@@ -32,10 +32,10 @@ func TestOAuthHelpNamesTheFirstThingInTheWay(t *testing.T) {
 		because  string
 	}{
 		{"ready", plain, "http://wall.test", sealing, client, "http://wall.test/api/v1/integrations/x/authorize/callback", true, ""},
-		{"no client secret", plain, "http://wall.test", sealing, idOnly, "http://wall.test/api/v1/integrations/x/authorize/callback", false, "missingClient"},
-		{"no seal key", plain, "http://wall.test", without, client, "http://wall.test/api/v1/integrations/x/authorize/callback", false, "noSealKey"},
-		{"no public address", plain, "", sealing, client, "", false, "noPublicUrl"},
-		{"http where https is needed", strict, "http://wall.test", sealing, client, "http://wall.test/api/v1/integrations/x/authorize/callback", false, "publicUrlNotHttps"},
+		{"no client secret", plain, "http://wall.test", sealing, idOnly, "http://wall.test/api/v1/integrations/x/authorize/callback", false, "missing_client"},
+		{"no seal key", plain, "http://wall.test", without, client, "http://wall.test/api/v1/integrations/x/authorize/callback", false, "no_seal_key"},
+		{"no public address", plain, "", sealing, client, "", false, "no_public_url"},
+		{"http where https is needed", strict, "http://wall.test", sealing, client, "http://wall.test/api/v1/integrations/x/authorize/callback", false, "public_url_not_https"},
 		{"https where https is needed", strict, "https://wall.test", sealing, client, "https://wall.test/api/v1/integrations/x/authorize/callback", true, ""},
 		{"this machine where https is needed", strict, "http://localhost:8080", sealing, client, "http://localhost:8080/api/v1/integrations/x/authorize/callback", true, ""},
 	}

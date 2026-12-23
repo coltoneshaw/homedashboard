@@ -281,3 +281,57 @@ func immichEnvWithoutAddress(t *testing.T) *apitest.Env {
 	t.Helper()
 	return moduletest.New(t, apitest.WithSecrets(map[string]map[string]string{"immich": {"API_KEY": immich.APIKey}}))
 }
+
+// An album is checked with the address and key kept now, so it cannot be
+// saved in one request with a new address or a new key: refused alike, with
+// the same sentence, and nothing in the request is stored.
+func TestAnAlbumIsNotSavedInTheSameWriteAsAnAddressOrAKey(t *testing.T) {
+	t.Parallel()
+	const sentence = "Save the address first, then choose album."
+	cases := []struct {
+		name     string
+		settings func(address string) map[string]string
+		secrets  map[string]string
+	}{
+		{"with a new address", func(string) map[string]string {
+			return map[string]string{"url": "http://elsewhere.example", "album": weekendAlbum}
+		}, nil},
+		{"with a key", func(address string) map[string]string {
+			return map[string]string{"url": address, "album": weekendAlbum}
+		}, map[string]string{"API_KEY": immich.APIKey}},
+		{"with a new address and a key", func(string) map[string]string {
+			return map[string]string{"url": "http://elsewhere.example", "album": weekendAlbum}
+		}, map[string]string{"API_KEY": "another-key-value"}},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			standIn := quickStandIn(t)
+			// The key is typed, not in the environment, so a key can be sent.
+			env := moduletest.New(t, apitest.WithSealKey(apitest.SealKey))
+			pinned := env.AsParentWithPIN(t)
+			first := apitest.Do(t, pinned, http.MethodPut, "/api/v1/integrations/immich", wire.IntegrationInput{
+				Settings: map[string]string{"url": standIn.URL}, Secrets: map[string]string{"API_KEY": immich.APIKey},
+			})
+			apitest.WantStatus(t, first, http.StatusOK)
+			put := apitest.Do(t, pinned, http.MethodPut, "/api/v1/integrations/immich", wire.IntegrationInput{
+				Settings: tc.settings(standIn.URL), Secrets: tc.secrets,
+			})
+			apitest.WantStatus(t, put, http.StatusUnprocessableEntity)
+			raw, _ := io.ReadAll(put.Body)
+			_ = put.Body.Close()
+			if !strings.Contains(string(raw), sentence) {
+				t.Fatalf("answer: %s", raw)
+			}
+			got := immichState(t, env)
+			for _, f := range got.Fields {
+				if f.Key == "url" && f.Value != standIn.URL || f.Key == "album" && f.Value != "" {
+					t.Errorf("a field changed: %+v", f)
+				}
+			}
+			if strings.Contains(string(raw), "another-key-value") {
+				t.Error("the key is in the answer")
+			}
+		})
+	}
+}
