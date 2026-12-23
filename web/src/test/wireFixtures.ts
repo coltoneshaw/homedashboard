@@ -1917,6 +1917,7 @@ function film(overrides: Partial<Film> = {}): Film {
     certification: 'G',
     posterVersion: 'a1b2c3',
     state: 'home',
+    canAnswer: false,
     isFriday: false,
     ...overrides,
   };

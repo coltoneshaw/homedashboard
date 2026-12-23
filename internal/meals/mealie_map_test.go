@@ -177,8 +177,8 @@ func TestEditURL(t *testing.T) {
 		{"", "home", "soup", ""},
 		{"https://mealie.example.com", "home", "", ""},
 		{"https://mealie.example.com", "", "soup", ""},
-		{"https://mealie.example.com", "home", "soup", "https://mealie.example.com/g/home/r/soup"},
-		{"http://m:9000", "the shaws", "a b", "http://m:9000/g/the%20shaws/r/a%20b"},
+		{"https://mealie.example.com", "home", "soup", "https://mealie.example.com/g/home/r/soup/"},
+		{"http://m:9000", "the shaws", "a b", "http://m:9000/g/the%20shaws/r/a%20b/"},
 	} {
 		if got := editURL(tc.base, tc.group, tc.slug); got != tc.want {
 			t.Errorf("editURL(%q, %q, %q) = %q, want %q", tc.base, tc.group, tc.slug, got, tc.want)

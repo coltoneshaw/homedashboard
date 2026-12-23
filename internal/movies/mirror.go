@@ -555,7 +555,9 @@ func (s *Service) stated(ctx context.Context, films []Film) ([]Film, error) {
 	if err != nil {
 		return nil, fmt.Errorf("movies: read what seerr says of the films: %w", err)
 	}
-	parent := auth.From(ctx).Parent()
+	reader := auth.From(ctx)
+	parent := reader.Parent()
+	offered := kit.OffersParent(reader)
 	for i := range films {
 		switch row, ok := rows[films[i].ID]; {
 		case ok:
@@ -572,6 +574,7 @@ func (s *Service) stated(ctx context.Context, films []Film) ([]Film, error) {
 		case read:
 			films[i].State = "available"
 		}
+		films[i].CanAnswer = offered && films[i].State == stateWaiting
 	}
 	return films, nil
 }

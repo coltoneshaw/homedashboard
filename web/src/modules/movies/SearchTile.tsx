@@ -5,6 +5,7 @@ import { useOpenSheet } from '@/shared/board';
 import { Callout, FitList, Icon, IconButton, Text, Tile } from '@/shared/ds';
 import type { Film } from '@/lib/wire';
 import { QueryState } from '@/shared/ui/QueryState';
+import { AskButton } from './AskButton';
 import { FilmPoster } from './FilmPoster';
 import { stateWord } from './filmState';
 import { MOST_LETTERS, useFilmSearch } from './useFilmSearch';
@@ -19,29 +20,32 @@ function SearchRow({ film }: { film: Film }) {
   const year = film.releaseDate?.slice(0, 4);
   const line = [year, stateWord(film.state)].filter(Boolean).join(' · ');
   return (
-    <UnstyledButton
-      w="100%"
-      aria-label={film.title}
-      onClick={() => {
-        open('movies.film', String(film.id));
-      }}
-    >
-      <Group gap="md" wrap="nowrap">
-        <Box w="2.5em" style={{ flex: 'none' }}>
-          <FilmPoster id={film.id} title={film.title} version={film.posterVersion} isThumb />
-        </Box>
-        <Stack gap={0} style={{ minWidth: 0 }}>
-          <Text kind="strong" lineClamp={2}>
-            {film.title}
-          </Text>
-          {line ? (
-            <Text size="sm" tone="quiet">
-              {line}
+    <Stack gap="xs">
+      <UnstyledButton
+        w="100%"
+        aria-label={film.title}
+        onClick={() => {
+          open('movies.film', String(film.id));
+        }}
+      >
+        <Group gap="md" wrap="nowrap">
+          <Box w="2.5em" style={{ flex: 'none' }}>
+            <FilmPoster id={film.id} title={film.title} version={film.posterVersion} isThumb />
+          </Box>
+          <Stack gap={0} style={{ minWidth: 0 }}>
+            <Text kind="strong" lineClamp={2}>
+              {film.title}
             </Text>
-          ) : null}
-        </Stack>
-      </Group>
-    </UnstyledButton>
+            {line ? (
+              <Text size="sm" tone="quiet">
+                {line}
+              </Text>
+            ) : null}
+          </Stack>
+        </Group>
+      </UnstyledButton>
+      <AskButton film={film} size="sm" />
+    </Stack>
   );
 }
 

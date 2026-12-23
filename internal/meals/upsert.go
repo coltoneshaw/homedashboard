@@ -149,7 +149,16 @@ func checkRoom(ctx context.Context, tx store.Tx) error {
 // ArchiveSource archives the recipe the source no longer has. Its plan days
 // keep their title. ErrNotFound when it is not there or already archived.
 func ArchiveSource(ctx context.Context, db *store.DB, sourceID string) error {
-	if err := archiveBySource(ctx, db, sourceID, db.Now()); err != nil {
+	at := db.Now()
+	err := db.InTx(ctx, func(tx store.Tx) error {
+		if err := archiveBySource(ctx, tx, sourceID, at); err != nil {
+			return err
+		}
+		// Its pictures go with it: an archived recipe is never shown, and
+		// a revived one fetches them again.
+		return dropImagesBySource(ctx, tx, sourceID)
+	})
+	if err != nil {
 		return fmt.Errorf("meals: archive: %w", err)
 	}
 	return nil
