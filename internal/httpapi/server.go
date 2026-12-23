@@ -285,7 +285,14 @@ func (s *Server) authenticate(api huma.API) func(ctx huma.Context, next func(hum
 			return
 		}
 		if err != nil {
-			s.log.Error("could not resolve the principal", "error", err)
+			if audit := kit.AuditOf(ctx.Context()); audit != nil {
+				audit.Err = err
+			}
+			if kit.ClientLeft(ctx.Context(), err) {
+				s.log.Debug("principal lookup canceled by its client", "error", err)
+			} else {
+				s.log.Error("could not resolve the principal", "error", err)
+			}
 			_ = huma.WriteErr(api, ctx, http.StatusInternalServerError, "internal error")
 			return
 		}
@@ -327,6 +334,7 @@ func (s *Server) authenticate(api huma.API) func(ctx huma.Context, next func(hum
 func (s *Server) audit(ctx huma.Context, next func(huma.Context)) {
 	started := s.home.Clock.Now()
 	with, note := kit.WithAudit(ctx.Context())
+	note.Read = ctx.Method() == http.MethodGet || ctx.Method() == http.MethodHead || ctx.Method() == http.MethodOptions
 	// Any call a handler makes to an outside system is kept with its line.
 	with, calls := kit.Traced(with)
 	// It is written as the status is set, before the answer goes out: by
@@ -348,7 +356,7 @@ func (s *Server) recordRequest(
 	// A reader who left (a tab that moved on, a dropped connection) cancels
 	// the request, and whatever the server was reading then fails with it.
 	// Nothing broke and nobody hears the answer, so it is not an error.
-	if read && !changes && errors.Is(ctx.Err(), context.Canceled) {
+	if read && !changes && kit.ClientLeft(ctx, note.Err) {
 		return
 	}
 	module, _ := kit.ModuleOf(op)

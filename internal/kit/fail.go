@@ -83,6 +83,11 @@ func Fail(ctx context.Context, log *slog.Logger, err error) error {
 	case errors.Is(err, outside.ErrUnreachable):
 		return huma.Error502BadGateway("The outside service did not answer. Try again in a moment.")
 	}
+	if ClientLeft(ctx, err) {
+		// The reader went away mid-read: nothing broke.
+		Log(ctx, log).Debug("request canceled by its client", "error", err)
+		return huma.Error500InternalServerError("internal error")
+	}
 	Log(ctx, log).Error("request failed", "error", err)
 	return huma.Error500InternalServerError("internal error")
 }

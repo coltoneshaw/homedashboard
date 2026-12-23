@@ -242,7 +242,11 @@ func (c *Client) send(ctx context.Context, call Call) (answer, error) {
 	res, err := c.client(call.Large).Do(req)
 	if err != nil {
 		// The transport's error can quote the URL, and a URL can carry a
-		// key in its query. Say where and no more.
+		// key in its query. Say where and no more. A caller that gave up is
+		// the one thing worth keeping: it is a sentinel and quotes nothing.
+		if errors.Is(err, context.Canceled) {
+			return got, fmt.Errorf("outside: %s %s did not answer: %w: %w", got.method, got.host, ErrUnreachable, context.Canceled)
+		}
 		return got, fmt.Errorf("outside: %s %s did not answer: %w", got.method, got.host, ErrUnreachable)
 	}
 	defer func() { _ = res.Body.Close() }()
