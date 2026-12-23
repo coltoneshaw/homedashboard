@@ -35,6 +35,7 @@ export function ParentGate({ purpose, isOpen, onClose, onUnlocked }: ParentGateP
         start.reset();
         onClose();
       }}
+      isAbove
       title={`A parent's PIN, to ${purpose}`}
       centered
       size="lg"
