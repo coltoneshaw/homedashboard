@@ -1,3 +1,4 @@
+import { act } from 'react';
 import { screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { renderUi } from '@/test/renderUi';
@@ -124,5 +125,44 @@ describe('a person card whose job names wrap to two lines', () => {
     });
     renderUi(<PersonCard name="Fi" color="green" todos={todos} onToggle={vi.fn()} />);
     expectRows(shown, more);
+  });
+});
+
+describe('a person card whose rows grow after it settled', () => {
+  it('measures again and leaves out the row that no longer fits', () => {
+    // The box keeps its size; a font arrives and every row is twice as tall.
+    let rowHeight = 40;
+    const callbacks: (() => void)[] = [];
+    vi.stubGlobal(
+      'ResizeObserver',
+      class {
+        observe = vi.fn();
+        unobserve = vi.fn();
+        disconnect = vi.fn();
+        constructor(callback: () => void) {
+          callbacks.push(callback);
+        }
+      },
+    );
+    vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockReturnValue(170);
+    vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockImplementation(() => rowHeight);
+    vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (
+      this: HTMLElement,
+    ) {
+      const place = this.parentElement ? [...this.parentElement.children].indexOf(this) : -1;
+      const height = this.dataset['more'] === undefined ? rowHeight : line;
+      return { top: 0, bottom: place < 0 ? 170 : place * rowHeight + height, height } as DOMRect;
+    });
+    renderUi(<PersonCard name="Fi" color="green" todos={todos} onToggle={vi.fn()} />);
+    // The box reports its size once on being watched; that is not a change.
+    act(() => {
+      for (const callback of callbacks) callback();
+    });
+    expectRows(names, null);
+    rowHeight = 80;
+    act(() => {
+      for (const callback of callbacks) callback();
+    });
+    expectRows(['Bins'], '+3 more');
   });
 });
