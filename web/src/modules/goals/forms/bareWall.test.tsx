@@ -184,10 +184,39 @@ async function fillAndAdd() {
 describe('Add goal, by reader', () => {
   it.each([
     { name: 'a parent', who: 'parent', pad: false, typed: undefined, pins: [null], closed: true },
-    { name: 'a wall, PIN right', who: 'wall', pad: true, typed: '4821', pins: [null, '4821'], closed: true },
-    { name: 'a wall, PIN wrong', who: 'wall', pad: true, typed: '1111', pins: [null, '1111'], closed: false },
-    { name: 'a wall, pad closed', who: 'wall', pad: true, typed: undefined, pins: [null], closed: false },
-    { name: 'a kid', who: 'kid', pad: false, typed: undefined, pins: [], closed: false, button: false },
+    {
+      name: 'a wall, PIN right',
+      who: 'wall',
+      pad: true,
+      typed: '4821',
+      pins: [null, '4821'],
+      closed: true,
+    },
+    {
+      name: 'a wall, PIN wrong',
+      who: 'wall',
+      pad: true,
+      typed: '1111',
+      pins: [null, '1111'],
+      closed: false,
+    },
+    {
+      name: 'a wall, pad closed',
+      who: 'wall',
+      pad: true,
+      typed: undefined,
+      pins: [null],
+      closed: false,
+    },
+    {
+      name: 'a kid',
+      who: 'kid',
+      pad: false,
+      typed: undefined,
+      pins: [],
+      closed: false,
+      button: false,
+    },
   ] as const)('$name', async ({ who, pad, typed, pins, closed, ...rest }) => {
     const at = server(who);
     renderModule(goalsModule, { at: '/goals', who, api: at.api });
