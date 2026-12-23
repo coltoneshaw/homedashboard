@@ -45,6 +45,10 @@ interface CrudAdminProperties<Row extends { id: string }> {
   section draws its own way to add.
   */
   onStartAdd?: () => void;
+  /**
+  On a narrow screen each row becomes a card with its buttons along the bottom, so they never scroll out of reach.
+  */
+  isStacking?: boolean;
   onAdd: (row: Row) => void;
   onSave: (row: Row) => void;
   /**
@@ -73,6 +77,7 @@ export function CrudAdmin<Row extends { id: string }>({
   nameOf,
   rowActions,
   onStartAdd,
+  isStacking = false,
   onAdd,
   onSave,
   onRemove,
