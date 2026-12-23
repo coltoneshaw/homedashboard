@@ -1,21 +1,6 @@
-/* A label and its answer: "When", "Where", "On calendars". */
+/* A label and its answer: "When", "Where". */
 .row {
   display: grid;
   grid-template-columns: 7em minmax(0, 1fr);
-  gap: var(--mantine-spacing-sm);
-}
-
-/* Why it is shown once: a dashed note, as the approved sheet has it. */
-.note {
-  padding: var(--mantine-spacing-sm);
-  border: var(--wall-border-width) dashed var(--wall-border);
-  border-radius: var(--mantine-radius-md);
-  background: var(--mantine-color-sun-light);
-}
-
-/* A near miss: its title and time, then why it is separate. */
-.miss {
-  display: grid;
-  grid-template-columns: max-content minmax(0, 1fr);
   gap: var(--mantine-spacing-sm);
 }
