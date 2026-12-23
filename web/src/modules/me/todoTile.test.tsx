@@ -26,6 +26,7 @@ const goal = todo({
   personId: PAGE,
   due: 'today',
 });
+const done = todo({ id: '9', title: 'Make my bed', personId: PAGE, done: true });
 const later = todo({
   id: '3',
   title: 'Pack for camp',
@@ -45,26 +46,32 @@ const full = personTodoList({
 });
 
 function show(options: {
-  list?: ReturnType<typeof personTodoList> | undefined;
+  list?: ReturnType<typeof personTodoList> | null;
   who?: 'parent' | 'kid' | 'wall';
   at?: string;
   more?: Parameters<typeof renderModule>[1]['api'];
 }) {
   const { list = full, who = 'parent', at = `/me/${String(PAGE)}`, more = {} } = options;
   const ticks: string[] = [];
+  const unticks: string[] = [];
   renderModule(meModule, {
     at,
     who,
     api: {
-      'GET /todos': () => todoList({ items: [overdue, today, goal, later], list }),
+      'GET /todos': () =>
+        todoList({ items: [overdue, today, goal, later, done], ...(list && { list }) }),
       'PUT /todos/{source}/{id}/done': ({ path }) => {
         ticks.push(`${path['source'] ?? ''}:${path['id'] ?? ''}`);
+        return todoResult();
+      },
+      'DELETE /todos/{source}/{id}/done': ({ path }) => {
+        unticks.push(`${path['source'] ?? ''}:${path['id'] ?? ''}`);
         return todoResult();
       },
       ...more,
     },
   });
-  return ticks;
+  return { ticks, unticks };
 }
 
 const OPEN = `/me/${String(PAGE)}?sheet=me.todo&subject=${String(PAGE)}`;
@@ -92,11 +99,17 @@ describe('the To do tile', () => {
     expect(within(row).getByText(where)).toBeVisible();
   });
 
-  it('lists overdue, then today, then notices, and leaves coming up out', async () => {
+  it('lists overdue, then today, then notices, then done, and leaves coming up out', async () => {
     show({});
     await screen.findByText('Feed the dogs');
     const rows = within(screen.getByRole('list', { name: 'To do' })).getAllByRole('listitem');
-    const titles = ['Return library books', 'Feed the dogs', 'Read 20 pages', '2 to buy'];
+    const titles = [
+      'Return library books',
+      'Feed the dogs',
+      'Read 20 pages',
+      '2 to buy',
+      'Make my bed',
+    ];
     expect(rows.map((row) => titles.find((title) => row.textContent.startsWith(title)))).toEqual(
       titles,
     );
@@ -104,7 +117,7 @@ describe('the To do tile', () => {
   });
 
   it('ticks through the same write as every other list', async () => {
-    const ticks = show({});
+    const { ticks } = show({});
     await userEvent.click(await screen.findByRole('checkbox', { name: /Feed the dogs/ }));
     await waitFor(() => {
       expect(ticks).toEqual(['chore:2']);
@@ -124,10 +137,41 @@ describe('the To do tile', () => {
     expect(await screen.findByText('Ask a parent.')).toBeVisible();
   });
 
+  it('draws its tile, with no rows, when the server sends no list', async () => {
+    show({ list: null });
+    expect(await screen.findByText('To do')).toBeVisible();
+    expect(screen.queryByRole('checkbox')).toBeNull();
+    expect(screen.queryByText('Nothing left today.')).toBeNull();
+  });
+
   it('draws nothing private the server did not send at the bare wall', async () => {
     show({ who: 'wall', list: personTodoList({ left: 1, today: [today] }) });
     expect(await screen.findByText('Feed the dogs')).toBeVisible();
     expect(screen.queryByText('2 to buy')).toBeNull();
+  });
+});
+
+describe('what is done today', () => {
+  it('is under Done in the sheet, outside the count, and unticks', async () => {
+    const { unticks } = show({ at: OPEN });
+    const sheet = await screen.findByRole('dialog');
+    const group = await within(sheet).findByRole('region', { name: 'Done' });
+    const box = within(group).getByRole('checkbox', { name: /Make my bed/ });
+    expect(box).toBeChecked();
+    await userEvent.click(box);
+    await waitFor(() => {
+      expect(unticks).toEqual(['chore:9']);
+    });
+  });
+
+  it('stays out of the number on the tile, and a list with only done things is still empty', async () => {
+    show({ list: personTodoList({ left: 0 }) });
+    expect(await screen.findByText('Nothing left today.')).toBeVisible();
+    const heading = await screen.findByText('To do');
+    const tile = heading.closest('[data-tile]');
+    if (!(tile instanceof HTMLElement)) throw new TypeError('no tile');
+    expect(within(tile).getByRole('checkbox', { name: /Make my bed/ })).toBeChecked();
+    expect(within(tile).queryByText('1')).toBeNull();
   });
 });
 
@@ -146,7 +190,7 @@ describe('the list sheet', () => {
   });
 
   it('asks the server only once it is open, and ticks', async () => {
-    const ticks = show({ at: OPEN });
+    const { ticks } = show({ at: OPEN });
     const sheet = await screen.findByRole('dialog');
     const box = await within(sheet).findByRole('checkbox', { name: /Pack for camp/ });
     await userEvent.click(box);

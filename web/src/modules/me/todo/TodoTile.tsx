@@ -1,7 +1,7 @@
 import { useFamily, useFrame, useOpenSheet } from '@/shared/board';
 import { FitList, Text, Tile } from '@/shared/ds';
 import { QueryState } from '@/shared/ui/QueryState';
-import type { PersonTodoList } from '@/lib/wire';
+import type { PersonTodoList, Todo } from '@/lib/wire';
 import { useTodoList } from '../api/useTodoList';
 import { useTodoToggle } from '../api/useTodoToggle';
 import { TodoLine } from '../tasks/TodoRows';
@@ -9,11 +9,19 @@ import { entriesOf, todosOf } from './entries';
 import { NoticeLine } from './NoticeLine';
 import { TODO_SHEET } from './ids';
 
-function Body({ list, personId }: { list: PersonTodoList; personId: number }) {
+function Body({
+  list,
+  items,
+  personId,
+}: {
+  list: PersonTodoList;
+  items: readonly Todo[];
+  personId: number;
+}) {
   const people = useFamily().people;
-  const { toggle, dialogs } = useTodoToggle(todosOf(list), personId);
+  const { toggle, dialogs } = useTodoToggle(todosOf(list, items), personId);
   const { open } = useOpenSheet();
-  const entries = entriesOf(list, people, { isFull: false, withComingUp: false });
+  const entries = entriesOf(list, items, people, { isFull: false, withComingUp: false });
   return (
     <Tile
       label="To do"
@@ -23,7 +31,7 @@ function Body({ list, personId }: { list: PersonTodoList; personId: number }) {
         open(TODO_SHEET, String(personId));
       }}
     >
-      {entries.length === 0 ? <Text tone="quiet">Nothing left today.</Text> : null}
+      {list.left === 0 ? <Text tone="quiet">Nothing left today.</Text> : null}
       <FitList
         label="To do"
         noun="to-dos"
@@ -57,7 +65,13 @@ export function TodoTile() {
   if (personId === undefined) return null;
   return (
     <QueryState query={query} errorTitle="Could not load to-dos">
-      {({ list }) => (list ? <Body list={list} personId={personId} /> : null)}
+      {({ list, items }) =>
+        list ? (
+          <Body list={list} items={items} personId={personId} />
+        ) : (
+          <Tile label="To do">{null}</Tile>
+        )
+      }
     </QueryState>
   );
 }

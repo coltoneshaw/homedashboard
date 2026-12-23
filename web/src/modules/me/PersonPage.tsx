@@ -10,10 +10,10 @@ list, their jobs and stars, and their goals. The tiles that belong to other
 modules are named here only by id.
 */
 const grownUp: readonly Placement[] = [
+  { id: 'me.todos', widget: 'me.todos', size: '2x2' },
   { id: 'me.day', widget: 'me.day', size: '2x2' },
   { id: 'chores.mine', widget: 'chores.mine', size: '2x2' },
   { id: 'goals.mine', widget: 'goals.mine', size: '2x2' },
-  { id: 'me.todos', widget: 'me.todos', size: '2x1' },
   { id: 'chores.stars', widget: 'chores.stars', size: '2x1' },
 ];
 
@@ -23,11 +23,11 @@ list, where they add their own to-dos.
 */
 const kid: readonly Placement[] = [
   { id: 'me.next', widget: 'me.next', size: '2x1' },
+  { id: 'me.todos', widget: 'me.todos', size: '2x2' },
   { id: 'chores.mine', widget: 'chores.mine', size: '2x2' },
   { id: 'goals.mine', widget: 'goals.mine', size: '2x2' },
   { id: 'me.day', widget: 'me.day', size: '2x2' },
   { id: 'chores.stars', widget: 'chores.stars', size: '2x1' },
-  { id: 'me.todos', widget: 'me.todos', size: '2x1' },
 ];
 
 /**

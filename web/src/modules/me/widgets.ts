@@ -8,7 +8,13 @@ const PERSON_TILE = 'me.person';
 /**
 What the server sends when there is nothing to do.
 */
-const noTodos = { 'GET /todos': () => ({ date: '2026-12-14', items: [] }) };
+const noTodos = {
+  'GET /todos': () => ({
+    date: '2026-12-14',
+    items: [],
+    list: { left: 0, overdue: [], today: [], notices: [], comingUp: [] },
+  }),
+};
 
 /**
 One card for each person in the family, as the server lists them.

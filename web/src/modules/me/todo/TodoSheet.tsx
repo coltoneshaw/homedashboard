@@ -4,7 +4,7 @@ import type { SheetProperties } from '@/shared/board';
 import { useFamily } from '@/shared/board';
 import { PersonAvatar, Sheet, Text, Title } from '@/shared/ds';
 import { QueryState } from '@/shared/ui/QueryState';
-import type { PersonTodoList } from '@/lib/wire';
+import type { PersonTodoList, Todo } from '@/lib/wire';
 import { useCanChangeTasks } from '../api/useCanChangeTasks';
 import { useTodoList } from '../api/useTodoList';
 import { useTodoToggle } from '../api/useTodoToggle';
@@ -15,14 +15,22 @@ import { groupWord, entriesOf, todosOf } from './entries';
 import type { Section } from './entries';
 import { NoticeLine } from './NoticeLine';
 
-const ORDER: readonly Section[] = ['overdue', 'today', 'notices', 'comingUp'];
+const ORDER: readonly Section[] = ['overdue', 'today', 'notices', 'comingUp', 'done'];
 
-function Whole({ list, personId }: { list: PersonTodoList; personId: number }) {
+function Whole({
+  list,
+  items,
+  personId,
+}: {
+  list: PersonTodoList;
+  items: readonly Todo[];
+  personId: number;
+}) {
   const people = useFamily().people;
-  const { toggle, dialogs } = useTodoToggle(todosOf(list), personId);
+  const { toggle, dialogs } = useTodoToggle(todosOf(list, items), personId);
   const canChange = useCanChangeTasks(personId);
   const [editing, setEditing] = useState<number>();
-  const entries = entriesOf(list, people, { isFull: true, withComingUp: true });
+  const entries = entriesOf(list, items, people, { isFull: true, withComingUp: true });
   return (
     <Stack gap="lg" maw="calc(var(--mantine-spacing-xl) * 25)" mx="auto" w="100%">
       {list.left === 0 ? <Text tone="quiet">Nothing left today.</Text> : null}
@@ -69,7 +77,7 @@ function Loaded({ personId }: { personId: number }) {
   const query = useTodoList(personId);
   return (
     <QueryState query={query} errorTitle="Could not load to-dos">
-      {({ list }) => (list ? <Whole list={list} personId={personId} /> : null)}
+      {({ list, items }) => (list ? <Whole list={list} items={items} personId={personId} /> : null)}
     </QueryState>
   );
 }

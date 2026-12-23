@@ -11,7 +11,7 @@ import { sourceOf } from './sources';
 The groups of a person's list, in the order they are drawn. Coming up is not
 counted in the number.
 */
-export type Section = 'overdue' | 'today' | 'notices' | 'comingUp';
+export type Section = 'overdue' | 'today' | 'notices' | 'comingUp' | 'done';
 
 /**
 One line of the list: a to-do the server sent, or a notice.
@@ -25,6 +25,7 @@ const WORDS: Record<Section, string> = {
   today: 'Today',
   notices: 'Notices',
   comingUp: 'Coming up',
+  done: 'Done',
 };
 
 /**
@@ -38,6 +39,7 @@ function whenOf(todo: Todo, group: Section): string {
   if (group === 'overdue')
     return todo.dueOn ? `Overdue since ${weekdayShortDay(todo.dueOn)}` : 'Overdue';
   if (group === 'today') return 'Today';
+  if (group === 'done') return 'Done';
   if (todo.dueOn) return weekdayShortDay(todo.dueOn);
   return todo.due === 'month' ? 'This month' : 'This week';
 }
@@ -70,11 +72,13 @@ function rowOf(
 
 /**
 The lines of a person's list, as the server grouped them: overdue, today,
-then notices, then (when asked for) what is coming up. Nothing is counted
+then notices, then (when asked for) what is coming up, then what is done today
+(from `items`, outside the number). Nothing is counted
 here: how many are left is `list.left`.
 */
 export function entriesOf(
   list: PersonTodoList,
+  items: readonly Todo[],
   people: readonly FamilyPerson[],
   options: { isFull: boolean; withComingUp: boolean },
 ): Entry[] {
@@ -95,12 +99,16 @@ export function entriesOf(
       notice,
     })),
     ...(options.withComingUp ? todos(list.comingUp, 'comingUp') : []),
+    ...todos(
+      items.filter((todo) => todo.done),
+      'done',
+    ),
   ];
 }
 
 /**
 Every to-do a list holds, for ticking.
 */
-export function todosOf(list: PersonTodoList): readonly Todo[] {
-  return [...list.overdue, ...list.today, ...list.comingUp];
+export function todosOf(list: PersonTodoList, items: readonly Todo[]): readonly Todo[] {
+  return [...list.overdue, ...list.today, ...list.comingUp, ...items.filter((todo) => todo.done)];
 }
