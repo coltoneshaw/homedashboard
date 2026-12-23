@@ -1761,6 +1761,69 @@
         },
         "type": "object"
       },
+      "Film": {
+        "additionalProperties": false,
+        "properties": {
+          "age": {
+            "enum": [
+              "everyone",
+              "sevenUp",
+              "grownUps"
+            ],
+            "type": "string"
+          },
+          "askedBy": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "askedByName": {
+            "type": "string"
+          },
+          "certification": {
+            "type": "string"
+          },
+          "id": {
+            "description": "TMDB's id for the film.",
+            "format": "int64",
+            "minimum": 1,
+            "type": "integer"
+          },
+          "isFriday": {
+            "type": "boolean"
+          },
+          "posterVersion": {
+            "type": "string"
+          },
+          "releaseDate": {
+            "type": "string"
+          },
+          "runtimeMin": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "state": {
+            "enum": [
+              "home",
+              "available",
+              "waiting",
+              "coming",
+              "declined"
+            ],
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "age",
+          "state",
+          "isFriday"
+        ],
+        "type": "object"
+      },
       "FilmDetail": {
         "additionalProperties": false,
         "properties": {
@@ -1824,6 +1887,32 @@
           "age",
           "state",
           "isFriday"
+        ],
+        "type": "object"
+      },
+      "FilmList": {
+        "additionalProperties": false,
+        "properties": {
+          "films": {
+            "items": {
+              "$ref": "#/components/schemas/Film"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "kept": {
+            "type": "boolean"
+          },
+          "syncedAt": {
+            "format": "date-time",
+            "type": "string"
+          }
+        },
+        "required": [
+          "films",
+          "kept"
         ],
         "type": "object"
       },
@@ -14895,6 +14984,79 @@
           "Money"
         ],
         "x-module": "money"
+      }
+    },
+    "/movies/films": {
+      "get": {
+        "description": "Needs an enrolled device, a signed-in person or a service token.\n\nThe New releases shelf as Seerr last listed it (read every 6 hours): films just out by popularity, then films coming soon, in that order. Only films the reader may see are sent, and `kept` says some were left out. `syncedAt` is when it was read, and is left out with an empty list when Seerr is not set up or was never read. When Seerr cannot be reached the last shelf is still answered.",
+        "operationId": "list-movie-films",
+        "parameters": [
+          {
+            "description": "Which shelf. Only new, the films just out and coming soon, for now.",
+            "explode": false,
+            "in": "query",
+            "name": "shelf",
+            "schema": {
+              "description": "Which shelf. Only new, the films just out and coming soon, for now.",
+              "enum": [
+                "new"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "description": "How many films, at most, after the ones the reader may not see are left out.",
+            "explode": false,
+            "in": "query",
+            "name": "limit",
+            "schema": {
+              "default": 20,
+              "description": "How many films, at most, after the ones the reader may not see are left out.",
+              "format": "int64",
+              "maximum": 40,
+              "minimum": 1,
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FilmList"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "device": []
+          },
+          {
+            "sso": []
+          },
+          {
+            "serviceToken": []
+          }
+        ],
+        "summary": "A shelf of films",
+        "tags": [
+          "Movies"
+        ],
+        "x-module": "movies"
       }
     },
     "/movies/films/{id}": {

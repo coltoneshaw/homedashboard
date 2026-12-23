@@ -225,12 +225,12 @@ func TestDiscoverUpcomingAndDates(t *testing.T) {
 	s := newStand(t)
 	var all results
 	s.get("/discover/movies", &all)
-	if all.TotalResults != 19 || len(all.Results) != 19 || all.TotalPages != 1 {
+	if all.TotalResults != 26 || len(all.Results) != 20 || all.TotalPages != 2 {
 		t.Fatalf("discover: %d films on %d pages", all.TotalResults, all.TotalPages)
 	}
 	var up results
 	s.get("/discover/movies/upcoming", &up)
-	if len(up.Results) != 3 {
+	if len(up.Results) != 6 {
 		t.Fatalf("upcoming: %+v", up.Results)
 	}
 	last := ""
@@ -240,11 +240,11 @@ func TestDiscoverUpcomingAndDates(t *testing.T) {
 		}
 		last = r.ReleaseDate
 	}
-	// The window of the last six weeks: only the two invented films just out.
+	// The window of the last six weeks: the six films just out.
 	from, to := today.AddDate(0, 0, -42).Format(time.DateOnly), today.Format(time.DateOnly)
 	var window results
 	s.get("/discover/movies?primaryReleaseDateGte="+from+"&primaryReleaseDateLte="+to+"&sortBy=primary_release_date.desc", &window)
-	if len(window.Results) != 2 || window.Results[0].Title != "Moonlit Orchard" || window.Results[1].Title != "The Quiet Lighthouse" {
+	if len(window.Results) != 6 || window.Results[0].Title != "Moana 2" || window.Results[5].Title != "Wicked" {
 		t.Fatalf("the window: %+v", window.Results)
 	}
 }
