@@ -3,6 +3,6 @@
 }
 
 .swatch[aria-checked='true'] {
-  outline: 3px solid var(--mantine-color-text);
-  outline-offset: 2px;
+  outline: var(--wall-border-width) solid var(--wall-active);
+  outline-offset: var(--wall-border-width);
 }
