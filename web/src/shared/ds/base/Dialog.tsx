@@ -4,6 +4,7 @@ import type { ModalProps as ModalProperties } from '@mantine/core';
 import type { ReactNode } from 'react';
 import { Button } from './Button';
 import { Callout } from './Callout';
+import { useIsAboveDialogOpen, useAnnounceAbove } from './aboveDialogs';
 import { InDialogProvider } from './inDialog';
 import { Text } from './Text';
 
@@ -32,10 +33,13 @@ whole screen over the wall use a sheet (`defineSheet`); for a yes or no use
 `ConfirmDialog`.
 */
 export function Dialog({ isAbove = false, ...properties }: DialogProperties) {
+  useAnnounceAbove(isAbove && properties.opened);
+  const isCovered = useIsAboveDialogOpen() && !isAbove;
   return (
     <Modal
       {...properties}
       {...(isAbove && { zIndex: ABOVE_DIALOGS })}
+      closeOnEscape={!isCovered}
       styles={{
         content: {
           display: 'flex',
