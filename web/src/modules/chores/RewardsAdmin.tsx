@@ -53,7 +53,7 @@ export function RewardsAdmin() {
   const remove = useRemoveReward();
   const order = useOrderRewards();
   const isBusy = add.isPending || change.isPending || remove.isPending || order.isPending;
-  const refusal = add.error ?? change.error ?? remove.error ?? order.error;
+  const refusal = remove.error ?? order.error;
 
   // Set at once, not on the next draw, so a second press in the same breath sends nothing.
   const inFlight = useRef(false);
@@ -144,16 +144,8 @@ export function RewardsAdmin() {
                 />
               </>
             )}
-            onAdd={(row) => {
-              send((settled) => {
-                add.mutate(inputOf(row), settled);
-              });
-            }}
-            onSave={(row) => {
-              send((settled) => {
-                change.mutate({ id: Number(row.id), input: inputOf(row) }, settled);
-              });
-            }}
+            onAdd={(row) => add.mutateAsync(inputOf(row))}
+            onSave={(row) => change.mutateAsync({ id: Number(row.id), input: inputOf(row) })}
             onRemove={(id) => {
               send((settled) => {
                 remove.mutate(Number(id), settled);

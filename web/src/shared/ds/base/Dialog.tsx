@@ -26,10 +26,23 @@ export function Dialog(properties: DialogProperties) {
           flexDirection: 'column',
           maxHeight: 'calc(100dvh - var(--mantine-spacing-xl))',
         },
-        body: { flex: 1, minHeight: 0, overflowY: 'auto' },
+        // The body holds still; what is in it scrolls, so a pinned foot has a place of its own.
+        body: { flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column' },
       }}
     >
-      <InDialogProvider value>{properties.children}</InDialogProvider>
+      <InDialogProvider value>
+        <div
+          style={{
+            flex: 1,
+            minHeight: 0,
+            display: 'flex',
+            flexDirection: 'column',
+            overflowY: 'auto',
+          }}
+        >
+          {properties.children}
+        </div>
+      </InDialogProvider>
     </Modal>
   );
 }

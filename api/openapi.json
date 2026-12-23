@@ -10733,6 +10733,60 @@
       }
     },
     "/goals/{id}": {
+      "delete": {
+        "description": "Needs an enrolled device, a signed-in person or a service token. A service token needs the write scope.\n\nRemoves a goal with its numbers, steps and people. A goal with any entry, voided or not, cannot be deleted (409): close it instead. Who may is the same as for changing a goal, and a goal the reader may not see is a 404.",
+        "operationId": "delete-goal",
+        "parameters": [
+          {
+            "description": "The id of the thing.",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "description": "The id of the thing.",
+              "format": "int64",
+              "minimum": 1,
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "device": []
+          },
+          {
+            "sso": []
+          },
+          {
+            "serviceToken": []
+          }
+        ],
+        "summary": "Delete a goal made by mistake",
+        "tags": [
+          "Goals"
+        ],
+        "x-event": "goals.goal.deleted",
+        "x-module": "goals",
+        "x-topics": [
+          "goals",
+          "todos"
+        ]
+      },
       "get": {
         "description": "Needs an enrolled device, a signed-in person or a service token.\n\nOne goal with its tracks, steps and people, scored for today. A goal the reader may not see is not found.",
         "operationId": "get-goal",

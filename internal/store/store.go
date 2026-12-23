@@ -81,7 +81,7 @@ func pgErr(err error) error {
 			return fmt.Errorf("%w (%s)", ErrConflict, pg.ConstraintName)
 		case "23P01": // exclusion_violation: two rows that may not overlap
 			return fmt.Errorf("%w (%s)", ErrConflict, pg.ConstraintName)
-		case "23503": // foreign_key_violation
+		case "23503", "23001": // foreign_key_violation, restrict_violation
 			return fmt.Errorf("%w (%s)", ErrReferenced, pg.ConstraintName)
 		case "23514": // check_violation
 			if pg.ConstraintName == starBankCheck {
