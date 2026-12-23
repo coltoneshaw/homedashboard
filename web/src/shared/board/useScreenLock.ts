@@ -5,7 +5,7 @@ import { holdLock } from '@/lib/lock';
 import { qk } from '@/lib/queryKeys';
 import type { Finish } from '@/lib/lock';
 import { startLeaving } from './leaving';
-import { forgetWhatAParentWasSent, useSession } from './useSession';
+import { forgetWhatTheyWereSent, useSession } from './useSession';
 
 /**
 Signs whoever tapped their PIN out again, and fetches everything again as
@@ -17,7 +17,7 @@ export function useLeave() {
     await api('DELETE /session/pin');
     // Who the screen is now comes first: what may be done on it hangs on that.
     client.setQueryData(qk.session.all(), await api('GET /session'));
-    await forgetWhatAParentWasSent(client);
+    await forgetWhatTheyWereSent(client);
   };
 }
 

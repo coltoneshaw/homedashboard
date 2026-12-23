@@ -37,6 +37,5 @@ export function useKidMoney(about?: number) {
     enabled: !session.isPending,
     queryKey: kidMoneyKey(reads, signedIn ?? 0),
     queryFn: () => api('GET /money/kid', personId === undefined ? {} : { query: { personId } }),
-    staleTime: 30_000,
   });
 }

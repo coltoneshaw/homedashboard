@@ -59,8 +59,9 @@ func TestWritesTellEveryModuleThatReadsWhatTheyChange(t *testing.T) {
 		method, path string
 		want         []string
 	}{
-		{"a visibility rule is set", http.MethodPut, "/visibility/{thing}", append([]string{"visibility", "modules", "todos", "people"}, visible...)},
-		{"a visibility rule is cleared", http.MethodDelete, "/visibility/{thing}", append([]string{"visibility", "modules", "todos", "people"}, visible...)},
+		{"a visibility rule is set", http.MethodPut, "/visibility/{thing}", append([]string{"visibility", "modules", "todos", "people", "dashboard"}, visible...)},
+		{"a visibility rule is cleared", http.MethodDelete, "/visibility/{thing}", append([]string{"visibility", "modules", "todos", "people", "dashboard"}, visible...)},
+		{"a person changes, and with them who may arrange", http.MethodPut, "/people/{id}", []string{"people", "dashboard"}},
 		{"the settings change", http.MethodPut, "/settings", append([]string{"settings", "session", "basics"}, src.DayTopics...)},
 	} {
 		t.Run(tc.name, func(t *testing.T) {

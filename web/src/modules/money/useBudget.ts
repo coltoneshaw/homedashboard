@@ -12,6 +12,5 @@ export function useBudget() {
   return useQuery({
     queryKey: moneyKeys.sub('budget'),
     queryFn: () => api('GET /money/budget'),
-    staleTime: 30_000,
   });
 }
