@@ -100,13 +100,13 @@ function GoalTileView({
     >
       {size === '1x1' ? (
         // A small tile drops its streak when there is no room for it; the
-        // drawing fills what is left and shrinks with it, and is left out
-        // only when even its least would be cut.
+        // drawing fills what is left and shrinks with it. When even its least
+        // would be cut, the goal's number says where it stands in one line.
         <Fit max={2}>
           {(level) => (
             <Stack gap="sm" flex="1 0 auto" miw={0}>
               <GoalCardContent title={goal.title} owners={owners} {...(onOpen ? { onOpen } : {})}>
-                {level >= 1 ? picture(true) : null}
+                {level >= 1 ? picture(true) : <Text kind="strong">{track.standing}</Text>}
               </GoalCardContent>
               {streak && level >= 2 && streak.count > 0 ? (
                 <Text size="sm" tone="quiet">

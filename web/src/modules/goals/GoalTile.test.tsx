@@ -42,6 +42,16 @@ describe('GoalTile', () => {
     else expect(screen.queryByText(/streak/)).toBeNull();
   });
 
+  it('in a 1x1 with no room for its drawing still says the goal and its number', async () => {
+    // Every box is a pixel too short, so the tile gives way to its least.
+    vi.spyOn(HTMLElement.prototype, 'scrollHeight', 'get').mockReturnValue(1);
+    const detail = goalDetail({ tracks: [goalTrack({ standing: '4 of 12 books' })] });
+    stubApi({ ...goalsStubs(), 'GET /goal-series/{id}': () => detail });
+    renderUi(<GoalTile settings={{ seriesId: 1 }} size="1x1" />);
+    expect(await screen.findByRole('heading', { name: detail.title })).toBeVisible();
+    expect(screen.getByText('4 of 12 books')).toBeVisible();
+  });
+
   it('says so when the goal cannot be read', async () => {
     stubApi({ ...goalsStubs(), 'GET /goal-series/{id}': () => refuse(500, 'Down') });
     renderUi(<GoalTile settings={{ seriesId: 1 }} size="1x1" />);
