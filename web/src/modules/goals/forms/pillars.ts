@@ -10,27 +10,27 @@ export const INDENT = NO_BREAK_SPACE.repeat(3);
 /**
 The pillars as a choice, each child under its parent and indented by its own
 name, so "Time with the kids" under "Getting outside" is not read as one pillar.
-The top container, the year, is not a choice's heading: its children sit flush.
+The top container, the year, and its children sit flush. A container whose
+parent is not in the list starts a branch of its own: flush, its children one
+step in, each in order beneath it.
 */
 export function pillarOptions(
   containers: readonly GoalContainer[],
 ): { value: string; label: string }[] {
-  const childrenOf = (id: number | undefined) => containers.filter((each) => each.parentId === id);
-  const ordered: GoalContainer[] = [];
-  const walk = (parent: number | undefined) => {
-    for (const each of childrenOf(parent)) {
-      ordered.push(each);
-      walk(each.id);
-    }
+  const ids = new Set(containers.map((each) => each.id));
+  const options: { value: string; label: string }[] = [];
+  const walk = (each: GoalContainer, steps: number) => {
+    options.push({
+      value: String(each.id),
+      label: `${INDENT.repeat(Math.max(0, steps))}${each.name}`,
+    });
+    // Under the year the pillars are flush; under any other the steps count.
+    const next = each.parentId === undefined ? steps : steps + 1;
+    for (const child of containers.filter((other) => other.parentId === each.id)) walk(child, next);
   };
-  walk(undefined);
-  // Anything the walk did not reach (a parent that is not in the list) still shows.
-  for (const each of containers) if (!ordered.includes(each)) ordered.push(each);
-  const rootDepth = containers.find((each) => each.parentId === undefined)?.depth ?? 1;
-  return ordered.map((each) => ({
-    value: String(each.id),
-    label: `${INDENT.repeat(Math.max(0, each.depth - rootDepth - 1))}${each.name}`,
-  }));
+  const roots = containers.filter((each) => each.parentId === undefined || !ids.has(each.parentId));
+  for (const root of roots) walk(root, 0);
+  return options;
 }
 
 /**

@@ -1,5 +1,5 @@
 import { Group, Modal, Stack } from '@mantine/core';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import type { ModalProps as ModalProperties } from '@mantine/core';
 import type { ReactNode } from 'react';
 import { Button } from './Button';
@@ -94,27 +94,34 @@ export function ConfirmDialog({
   onClose,
 }: ConfirmDialogProperties) {
   const [refusal, setRefusal] = useState<string>();
-  const [isSending, setSending] = useState(false);
+  // Set at once, so a second tap in the same breath sends nothing.
+  const isSending = useRef(false);
+  // A question put away while its request is out is not shown that request's refusal later.
+  const asked = useRef(0);
   const close = () => {
+    asked.current += 1;
     setRefusal(undefined);
     onClose();
   };
   const confirm = async () => {
-    if (isSending) return;
+    if (isSending.current) return;
     const sent: unknown = onConfirm();
     if (!(sent instanceof Promise)) {
       close();
       return;
     }
     setRefusal(undefined);
-    setSending(true);
+    isSending.current = true;
+    const turn = asked.current;
     try {
       await sent;
-      close();
+      if (turn === asked.current) close();
     } catch (error: unknown) {
-      setRefusal(error instanceof Error ? error.message : 'That did not work.');
+      if (turn === asked.current) {
+        setRefusal(error instanceof Error ? error.message : 'That did not work.');
+      }
     } finally {
-      setSending(false);
+      isSending.current = false;
     }
   };
   return (
@@ -132,7 +139,6 @@ export function ConfirmDialog({
           </Button>
           <Button
             kind={kind}
-            disabled={isSending}
             onClick={() => {
               void confirm();
             }}

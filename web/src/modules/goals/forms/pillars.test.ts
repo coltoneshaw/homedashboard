@@ -24,7 +24,20 @@ const kids = goalContainer({
 });
 const home = goalContainer({ id: 4, parentId: 1, depth: 2, name: 'Home', path: [] });
 
+const lost = goalContainer({ id: 8, parentId: 99, depth: 3, name: 'Lost child', path: [] });
+const grand = goalContainer({ id: 9, parentId: 8, depth: 4, name: 'Grandchild', path: [] });
+
 describe('pillars', () => {
+  it('starts a branch for a container whose parent is missing, its own children beneath it', () => {
+    const options = pillarOptions([year, home, grand, lost]);
+    expect(options.map((each) => each.label)).toEqual([
+      'Our year',
+      'Home',
+      'Lost child',
+      `${INDENT}Grandchild`,
+    ]);
+  });
+
   it('lists a child under its parent, indented, by its own name', () => {
     const options = pillarOptions([year, outside, home, kids]);
     expect(options.map((each) => each.label)).toEqual([

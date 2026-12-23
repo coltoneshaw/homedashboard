@@ -52,7 +52,7 @@ export function useServerRows<Data, Row extends { id: string }>({
 }: ServerRows<Data, Row>) {
   const client = useQueryClient();
   const rows = useQuery({ queryKey: keys.list(), queryFn: list, select: rowsOf });
-  // Adds and saves answer to the form that sent them, so their refusal shows there.
+  // Adds, saves and removes answer to the form or question that sent them, so their refusal shows there.
   const send = useMutation({
     mutationFn: async (run: () => Promise<unknown>) => {
       await run();
@@ -68,8 +68,9 @@ export function useServerRows<Data, Row extends { id: string }>({
   return {
     rows,
     /**
-    Why the last remove or button did not happen, in the server's words. An
-    add or save that is refused is shown in its own form.
+    Why the last button beside a row did not happen, in the server's words.
+    An add or save that is refused is shown in its own form, and a remove
+    that is refused in its own question.
     */
     error: change.error,
     isSaving: change.isPending || send.isPending,
