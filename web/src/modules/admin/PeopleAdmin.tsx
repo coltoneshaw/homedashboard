@@ -68,7 +68,7 @@ function inputOf(profile: Profile): PersonInput {
 }
 
 // The colors a person can still be: the list, less what the others have.
-function freeColours(people: readonly Profile[], id?: string): string[] {
+function freeColors(people: readonly Profile[], id?: string): string[] {
   const taken = new Set(people.filter((person) => person.id !== id).map((person) => person.color));
   return personColours.map((color) => color.value).filter((color) => !taken.has(color));
 }
@@ -106,7 +106,7 @@ export function PeopleAdmin() {
           about="Everyone with a face on the wall. A PIN says who is there and a color says whose something is, so no two people share either."
           addLabel="Add a person"
           rows={rows}
-          blank={{ ...blank, place: rows.length, color: freeColours(rows)[0] ?? blank.color }}
+          blank={{ ...blank, place: rows.length, color: freeColors(rows)[0] ?? blank.color }}
           nameOf={(person) => person.name}
           columns={[
             { header: 'Name', cell: (person) => <PersonCell person={person} nobody="" /> },
@@ -130,7 +130,7 @@ export function PeopleAdmin() {
               label: 'Color',
               isRequired: true,
               // A color is one person's: only the ones nobody else has are offered.
-              swatches: (draft) => freeColours(rows, draft.id),
+              swatches: (draft) => freeColors(rows, draft.id),
               pattern: /^#[\da-f]{6}$/i,
               patternError: 'Pick a color',
             },

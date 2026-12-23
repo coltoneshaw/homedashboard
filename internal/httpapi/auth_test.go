@@ -317,8 +317,8 @@ func TestOriginCheck(t *testing.T) {
 		t.Fatalf("a foreign write from nobody: status %d, want 403", resp.StatusCode)
 	}
 	// Public writes are checked too: enrolling sets a cookie.
-	enrol := map[string]any{"token": strings.Repeat("x", 30)}
-	if resp := apitest.Do(t, ts.Anonymous().With("Origin", "https://evil.example"), http.MethodPost, "/api/v1/session/device", enrol); resp.StatusCode != http.StatusForbidden {
+	enroll := map[string]any{"token": strings.Repeat("x", 30)}
+	if resp := apitest.Do(t, ts.Anonymous().With("Origin", "https://evil.example"), http.MethodPost, "/api/v1/session/device", enroll); resp.StatusCode != http.StatusForbidden {
 		t.Fatalf("a foreign enroll: status %d, want 403", resp.StatusCode)
 	}
 }

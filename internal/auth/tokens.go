@@ -13,7 +13,7 @@ import (
 const (
 	devicePrefix  = "hdd_"
 	servicePrefix = "hds_"
-	enrolPrefix   = "hde_"
+	enrollPrefix  = "hde_"
 )
 
 // NewDeviceToken returns a new device token: "hdd_" and 32 random bytes.
