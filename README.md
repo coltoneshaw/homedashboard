@@ -139,7 +139,7 @@ Environment only, read in `internal/config`:
 | `MIGRATE_ON_START` | `false` (`true` in `deploy/compose.yml`) | Apply pending migrations before serving |
 | `WAIT_FOR_MIGRATIONS` | `false` (`true` under `make dev`) | Wait for pending migrations to be applied instead of refusing to start |
 | `PIN_IDLE_TIMEOUT` | `5m` | A PIN session nobody has touched ends after this |
-| `PIN_MAX_AGE` | `30m` | A PIN session ends after this whatever happens |
+| `PIN_MAX_AGE` | `30m` | A kid's PIN session ends after this whatever happens; a parent's lasts 2 hours (`auth.ParentPinMaxAge`) |
 | `DRAIN_DELAY` | `0` | How long readiness answers 503 after SIGTERM before the listener closes, from `0` to `1m`. Behind an orchestrator or load balancer, set it long enough for the probe to fail and traffic to move (the Kubernetes manifests set `5s`) |
 | `SHUTDOWN_TIMEOUT` | `15s` | How long requests in flight get to finish after SIGTERM, from `1s` to `5m`. Readiness answers 503 for `DRAIN_DELAY` first, so keep the stop grace period (`stop_grace_period`, `terminationGracePeriodSeconds`) above both |
 | `APP_ENV` | `production` | `production`, `dev` or `test`. Only `dev` and `test` accept `CLOCK_FIXED` |

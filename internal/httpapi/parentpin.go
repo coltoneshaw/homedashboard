@@ -12,13 +12,15 @@ import (
 	"github.com/danielgtaylor/huma/v2"
 
 	"github.com/coltoneshaw/homedashboard/internal/auth"
+	"github.com/coltoneshaw/homedashboard/internal/events"
 	"github.com/coltoneshaw/homedashboard/internal/kit"
 )
 
 // A parent's PIN sent with one write, in the X-Parent-Pin header, makes that
-// one request the parent's on an enrolled screen: no session opens or ends,
-// and no cookie is set or cleared. docs/api.md, "A parent's PIN on one
-// write", is the rule; this file is all of it but the check itself, which is
+// request the parent's on an enrolled screen. At a bare unlocked screen it
+// also signs them in there; with someone signed in, or on a locked screen,
+// no session opens or ends. docs/api.md, "A parent's PIN on the pad", is the
+// rule; this file is all of it but the check itself, which is
 // auth.Service.ActAsParent.
 
 // parentPIN is the header's value, taken off the request before anything
@@ -122,19 +124,31 @@ func pinRefusalError(err error) error {
 	return refusal
 }
 
+// SignedInEvent is what the pad tells when it signs a parent in at a bare
+// screen: only "read the session again", on the session topic, with no
+// body, so it names nobody to the screens that hear it.
+const SignedInEvent = "session.signed_in"
+
 // asParent checks a parent's PIN sent with a write and returns the identity
 // the request runs as. A screen that is not enrolled has no device to count
-// a guess against, so there the header is as if it were not sent. ok is
-// false when the answer has been written.
+// a guess against, so there the header is as if it were not sent. At a bare
+// unlocked screen a right PIN signs the parent in (auth.ActAsParent): the
+// answer carries the session's cookie, whatever the write then answers, and
+// SignedInEvent goes out at once, since the session is made. ok is false
+// when the answer has been written.
 func (s *Server) asParent(api huma.API, ctx huma.Context, id auth.Identity) (auth.Identity, bool) {
 	pin, carried := parentPINFrom(ctx.Context())
 	if !carried || id.Device == nil {
 		return id, true
 	}
-	parent, err := s.auth.ActAsParent(ctx.Context(), id, pin.pin)
+	parent, token, err := s.auth.ActAsParent(ctx.Context(), id, pin.pin)
 	if err == nil {
 		if audit := kit.AuditOf(ctx.Context()); audit != nil {
 			audit.ParentPIN = true
+		}
+		if token != "" {
+			ctx.AppendHeader("Set-Cookie", s.auth.PinCookie(token).String())
+			s.bus.Publish(ctx.Context(), events.Event{Type: SignedInEvent, Topics: []string{"session"}})
 		}
 		return parent, true
 	}

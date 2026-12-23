@@ -13,6 +13,9 @@
 # not here: they run on every pull request. internal/buildtest is in
 # go-static, so the test that reads every tracked file runs every time.
 #
+# On a pull request, make ci-changes runs the copy of this file in the base
+# commit, not the pull request's, so a change here takes effect once merged.
+#
 # internal/buildtest/changes_test.go holds the table of cases, and fails when
 # a test starts reading a path from the other side that this list does not
 # send to both.

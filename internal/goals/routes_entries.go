@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"net/http"
 	"slices"
+	"strconv"
 
 	"github.com/danielgtaylor/huma/v2"
 
@@ -116,6 +117,9 @@ func (s *Service) logEntry(ctx context.Context, goalID int64, in wire.GoalEntryL
 	if err != nil {
 		err = kit.When(err, store.ErrConflict, "That step is already ticked.")
 		return wire.GoalEntry{}, fmt.Errorf("goals: log entry on goal %d: %w", g.row.ID, err)
+	}
+	if person != nil {
+		kit.Logs(ctx, checkinLine(g.row.ID, g.place.SeriesID, g.row.Title, *person))
 	}
 	return presentEntry(made, g.row, rolesOf(v), false), nil
 }
@@ -256,4 +260,18 @@ func (s *Service) voidAs(ctx context.Context, id int64, owners, dropped bool) (w
 		}
 	}
 	return presentEntry(e, g.row, rolesOf(v), false), nil
+}
+
+// checkinLine is what a check-in on a goal says in the person's log. It is
+// about the goal's thing, so a reader who may not see the goal, or a
+// container it is in, is not sent the entry, and its title, which names the
+// goal, goes nowhere the goal does not. seriesID 0 is the goal's own.
+func checkinLine(goalID, seriesID int64, title string, personID int64) kit.LogLine {
+	if seriesID == 0 {
+		seriesID = goalID
+	}
+	return kit.LogLine{
+		PersonID: personID, Kind: "checkin", Title: "Checked in: " + title, Thing: goalThing(seriesID),
+		Link: &kit.LogLink{Module: moduleID, Key: strconv.FormatInt(goalID, 10)},
+	}
 }

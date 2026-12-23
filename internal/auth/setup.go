@@ -527,7 +527,7 @@ func (s *Service) SetupFinish(ctx context.Context, addr netip.Addr, in SetupInpu
 		if err != nil {
 			return err
 		}
-		out.PinToken, out.Session, err = s.openPinSessionTx(ctx, tx, out.Device.ID, person.ID)
+		out.PinToken, out.Session, err = s.openPinSessionTx(ctx, tx, out.Device.ID, person.ID, person.Role)
 		return err
 	})
 	if gone {

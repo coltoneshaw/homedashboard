@@ -272,8 +272,9 @@ func TestATypedKeyIsSealedSentAndNeverShown(t *testing.T) {
 	w.leaks(t, typedKey)
 }
 
-// Who may type a key: a parent at an enrolled screen with the PIN on the
-// write, or a parent the household sign-in names. Everyone else is refused.
+// Who may type a key: a parent signed in by PIN at a screen, a parent's PIN
+// on the write, or a parent the household sign-in names. Everyone else,
+// a token of any scope included, is refused.
 func TestWhoMayTypeAKey(t *testing.T) {
 	t.Parallel()
 	w := newSecretsWorld(t)
@@ -289,7 +290,8 @@ func TestWhoMayTypeAKey(t *testing.T) {
 		{"a kid at a screen", w.AsPerson(t, kid.ID), http.StatusForbidden, true},
 		{"a bare screen without a PIN", bare, http.StatusForbidden, true},
 		{"a bare screen with a parent's PIN", withPIN(bare, alexPIN), http.StatusNoContent, false},
-		{"an enrolled screen parent without the PIN", w.alex, http.StatusForbidden, true},
+		// A parent signed in by PIN: their session is the PIN behind it.
+		{"an enrolled screen parent without the PIN", w.alex, http.StatusNoContent, false},
 		{"an enrolled screen parent with the PIN", withPIN(w.alex, alexPIN), http.StatusNoContent, false},
 		{"an enrolled screen parent with a wrong PIN", withPIN(w.alex, wrongPIN), http.StatusUnauthorized, false},
 		{"an enrolled screen parent with a kid's PIN", withPIN(w.alex, fiPIN), http.StatusForbidden, false},

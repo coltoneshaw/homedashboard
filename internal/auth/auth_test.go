@@ -448,25 +448,43 @@ func TestStartPINRefusals(t *testing.T) {
 
 func TestPinSessionAbsoluteExpiry(t *testing.T) {
 	t.Parallel()
-	f := newFixture(t, start)
-	pinToken := f.signIn(t)
-	active := auth.Request{DeviceToken: f.deviceToken, PinToken: pinToken, Active: true}
+	for _, tc := range []struct {
+		name  string
+		pin   string
+		limit time.Duration
+	}{
+		{"a parent", "1234", auth.ParentPinMaxAge},
+		{"a kid", "2468", 30 * time.Minute},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			f := newFixture(t, start)
+			if err := f.svc.SetPIN(t.Context(), f.fi.ID, "2468"); err != nil {
+				t.Fatal(err)
+			}
+			pinToken, _, err := f.svc.StartPIN(t.Context(), f.device.ID, tc.pin, false)
+			if err != nil {
+				t.Fatal(err)
+			}
+			active := auth.Request{DeviceToken: f.deviceToken, PinToken: pinToken, Active: true}
 
-	// Someone is there the whole time, tapping every two minutes. The idle
-	// rule never fires; the absolute limit does, at 30 minutes.
-	for f.clk.Now().Before(start.Add(28 * time.Minute)) {
-		f.clk.Advance(2 * time.Minute)
-		if got := f.resolve(t, active).Principal; got.Kind != auth.KindPIN {
-			t.Fatalf("at %v the session should be alive: %+v", f.clk.Now().Sub(start), got)
-		}
-	}
-	f.clk.Set(start.Add(30*time.Minute - time.Second))
-	if got := f.resolve(t, active).Principal; got.Kind != auth.KindPIN {
-		t.Fatalf("a second before the limit: %+v", got)
-	}
-	f.clk.Set(start.Add(30 * time.Minute))
-	if got := f.resolve(t, active).Principal; got.Kind != auth.KindDevice {
-		t.Fatalf("at the limit the session should be over, leaving the device: %+v", got)
+			// Someone is there the whole time, tapping every two minutes. The
+			// idle rule never fires; the absolute limit does.
+			for f.clk.Now().Before(start.Add(tc.limit - 2*time.Minute)) {
+				f.clk.Advance(2 * time.Minute)
+				if got := f.resolve(t, active).Principal; got.Kind != auth.KindPIN {
+					t.Fatalf("at %v the session should be alive: %+v", f.clk.Now().Sub(start), got)
+				}
+			}
+			f.clk.Set(start.Add(tc.limit - time.Second))
+			if got := f.resolve(t, active).Principal; got.Kind != auth.KindPIN {
+				t.Fatalf("a second before the limit: %+v", got)
+			}
+			f.clk.Set(start.Add(tc.limit))
+			if got := f.resolve(t, active).Principal; got.Kind != auth.KindDevice {
+				t.Fatalf("at the limit the session should be over, leaving the device: %+v", got)
+			}
+		})
 	}
 }
 
@@ -528,7 +546,7 @@ func TestPinLoginWorksAYearInThePast(t *testing.T) {
 	if err != nil {
 		t.Fatalf("StartPIN a year ago: %v", err)
 	}
-	if !sess.CreatedAt.Equal(lastYear) || !sess.LastSeenAt.Equal(lastYear) || !sess.ExpiresAt.Equal(lastYear.Add(30*time.Minute)) {
+	if !sess.CreatedAt.Equal(lastYear) || !sess.LastSeenAt.Equal(lastYear) || !sess.ExpiresAt.Equal(lastYear.Add(auth.ParentPinMaxAge)) {
 		t.Fatalf("the session is not dated from the fixed clock: %+v", sess)
 	}
 	got := f.resolve(t, auth.Request{DeviceToken: f.deviceToken, PinToken: token, Active: true}).Principal

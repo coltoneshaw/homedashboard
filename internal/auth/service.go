@@ -24,6 +24,11 @@ const (
 	PinCookieName = "hd_pin"
 )
 
+// ParentPinMaxAge is how long a parent's PIN session lasts at most, however
+// busy they are; anyone else's takes Config.PinMaxAge. Idle, the same for
+// everyone (Config.PinIdleTimeout), is what ends a session left alone.
+const ParentPinMaxAge = 2 * time.Hour
+
 const (
 	// deviceCookieAge is how long an enrolled browser stays enrolled without
 	// being opened. Browsers cap a cookie's life at 400 days; GET /session
@@ -57,7 +62,8 @@ type Config struct {
 
 	// PinIdleTimeout ends a PIN session nobody has touched.
 	PinIdleTimeout time.Duration
-	// PinMaxAge ends a PIN session whatever happens.
+	// PinMaxAge ends a kid's PIN session whatever happens. A parent's is
+	// ParentPinMaxAge.
 	PinMaxAge time.Duration
 
 	// Params are the argon2id settings for new PINs. Tests use tiny ones.
@@ -106,6 +112,15 @@ func New(db *store.DB, clk clock.Clock, log *slog.Logger, cfg Config) *Service {
 
 // PinIdleTimeout is how long a PIN session lasts without input.
 func (s *Service) PinIdleTimeout() time.Duration { return s.cfg.PinIdleTimeout }
+
+// MaxAgeFor is how long a PIN session of someone with that role lasts at
+// most: ParentPinMaxAge for a parent, the configured time for anyone else.
+func (s *Service) MaxAgeFor(role string) time.Duration {
+	if role == RoleParent {
+		return ParentPinMaxAge
+	}
+	return s.cfg.PinMaxAge
+}
 
 // PublicURL is the address people reach the app at, without a trailing slash.
 func (s *Service) PublicURL() string { return strings.TrimRight(s.cfg.PublicURL, "/") }

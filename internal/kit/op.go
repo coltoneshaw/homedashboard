@@ -160,10 +160,11 @@ func SecuritySchemes() map[string]*huma.SecurityScheme {
 		},
 		schemeParentPIN: {
 			Type: "apiKey", In: "header", Name: auth.ParentPINHeader,
-			Description: "A parent's PIN, sent with one write from an enrolled screen beside its device token. That " +
-				"request alone runs as the parent, with no session opened or ended; a wrong PIN counts toward the " +
-				"screen's lock as at sign-in. Refused with 400 on a read and on operations open to anyone or that " +
-				"work while locked. Never logged.",
+			Description: "A parent's PIN, sent with one write from an enrolled screen beside its device token. The " +
+				"request runs as the parent. At a screen nobody is signed in on that is not kid locked it also signs " +
+				"the parent in there, with the hd_pin cookie on that answer; with someone signed in, or on a locked " +
+				"screen, no session opens or ends. A wrong PIN counts toward the screen's lock as at sign-in. Refused " +
+				"with 400 on a read and on operations open to anyone or that work while locked. Never logged.",
 		},
 	}
 }
@@ -171,25 +172,25 @@ func SecuritySchemes() map[string]*huma.SecurityScheme {
 // pinKey marks an operation that takes a parent's PIN on the write itself.
 const pinKey = "needsPIN"
 
-// NeedsPIN marks a write that a parent's session alone is not enough for:
-// at an enrolled screen the request must carry a parent's PIN in
-// X-Parent-Pin, which is checked as on any write (a wrong one counts toward
-// the screen's lock), even when a parent is already signed in there. Without
-// it the answer is the parent_needed 403, which the app answers by asking
-// for a PIN and sending the write again. A parent signed in through the
-// household's own sign-in (the proxy, which names the person on every
-// request and leaves no screen to count guesses on) may make it without a
-// PIN. A service token never may. Use it with auth.CapParent, for what must
-// not be done by whoever finds a screen a parent left signed in: setting a
-// key for an outside system.
-func NeedsPIN() func(*huma.Operation) {
-	return func(o *huma.Operation) { o.Metadata[pinKey] = true }
+// NeedsPIN marks a write that a typed PIN must stand behind, not a service
+// token (PINSuffices): a parent signed in on the screen by their PIN, a
+// parent's PIN on the request itself (X-Parent-Pin, checked as on any write:
+// a wrong one counts toward the screen's lock), or a parent the household's
+// own sign-in names (the proxy, which leaves no screen to count guesses on).
+// A bare screen or a kid without it gets the parent_needed 403, which the app
+// answers by asking for a PIN and sending the write again. A service token
+// never may, whatever its scope. With EveryTime the PIN goes on the write
+// itself, even from a parent signed in. Use it with auth.CapParent, for what
+// a script holding a token must not do: setting a key for an outside system.
+func NeedsPIN(ask ...PINAsk) func(*huma.Operation) {
+	a := askOf(ask)
+	return func(o *huma.Operation) { o.Metadata[pinKey] = a }
 }
 
-// TakesPIN reports whether an operation was marked NeedsPIN.
-func TakesPIN(o *huma.Operation) bool {
-	marked, _ := o.Metadata[pinKey].(bool)
-	return marked
+// TakesPIN reports whether an operation was marked NeedsPIN, and how.
+func TakesPIN(o *huma.Operation) (PINAsk, bool) {
+	ask, marked := o.Metadata[pinKey].(PINAsk)
+	return ask, marked
 }
 
 type freshPINKey struct{}

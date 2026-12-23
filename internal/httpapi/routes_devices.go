@@ -39,7 +39,7 @@ func (s *Server) registerDevices(api huma.API) {
 	huma.Register(api, kit.Op("list-api-tokens", http.MethodGet, "/tokens", "The service tokens", "Devices",
 		auth.CapParent), s.listAPITokens)
 	huma.Register(api, kit.Op("create-api-token", http.MethodPost, "/tokens", "Make a service token", "Devices",
-		auth.CapParent, kit.Status(http.StatusCreated), kit.Describe("The secret is shown once."), kit.Tells("token.created", "tokens")), s.createAPIToken)
+		auth.CapParent, kit.NeedsPIN(kit.EveryTime), kit.Status(http.StatusCreated), kit.Describe("The secret is shown once."), kit.Tells("token.created", "tokens")), s.createAPIToken)
 	huma.Register(api, kit.Op("revoke-api-token", http.MethodDelete, "/tokens/{id}", "Revoke a service token", "Devices",
 		auth.CapParent, kit.Tells("token.revoked", "tokens")), s.revokeAPIToken)
 }
