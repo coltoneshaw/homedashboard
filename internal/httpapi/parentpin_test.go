@@ -592,7 +592,7 @@ func TestParentPINIsNeverLogged(t *testing.T) {
 		{"the notices", string(noticeText)},
 	} {
 		for _, pin := range []string{alexPIN, wrongPIN} {
-			if holdsPIN(where.text, pin) {
+			if apitest.HoldsValue(where.text, pin) {
 				t.Errorf("%s holds a PIN from the header", where.name)
 			}
 		}

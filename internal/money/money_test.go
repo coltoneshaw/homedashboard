@@ -552,9 +552,11 @@ func TestTheBudgetIsReadFromYNAB(t *testing.T) {
 
 	// Nothing in the log is an amount of money: not in what changed, not
 	// in a call's address.
-	for _, amount := range []string{"93210", "80000", "13210", "4500", "2500000", "15990", "412340"} {
-		if all := fmt.Sprintf("%+v", runs); strings.Contains(all, amount) {
-			t.Fatalf("the log carries the amount %s", amount)
+	// An amount counts only standing on its own: 4500 inside a timestamp's
+	// nanoseconds is not one.
+	for _, amount := range []int64{93210, 80000, 13210, 4500, 2500000, 15990, 412340} {
+		if all := fmt.Sprintf("%+v", runs); apitest.HoldsAmount(all, amount) {
+			t.Fatalf("the log carries the amount %d", amount)
 		}
 	}
 
