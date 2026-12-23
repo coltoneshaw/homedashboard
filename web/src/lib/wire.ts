@@ -4223,7 +4223,7 @@ export interface IntegrationInput {
 export interface ConnectionState {
   key: string;
   name: string;
-  state: 'planned' | 'needs_setup' | 'needs_connecting' | 'ready' | 'connected' | 'failing';
+  state: 'planned' | 'needs_setup' | 'needs_connecting' | 'ready' | 'connected' | 'failing' | 'needs_choice';
   /**
    * Sample is set while the connection is off and its module holds seeded
    * sample rows: the wall shows them and says they are sample.

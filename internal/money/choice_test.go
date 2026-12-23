@@ -77,12 +77,12 @@ func TestSeveralBudgetsAndNonePickedIsAStateNotAFailure(t *testing.T) {
 			// A real failure still fails loudly.
 			fake.set(func(f *fakeYNAB) { f.status = http.StatusBadGateway })
 			env.Clock.Advance(2 * time.Hour)
-			apitest.WantStatus(t, apitest.Do(t, parent, http.MethodPost, "/api/v1/integrations/ynab/sync", nil), http.StatusBadGateway)
+			apitest.WantStatus(t, apitest.Do(t, env.AsParent(t), http.MethodPost, "/api/v1/integrations/ynab/sync", nil), http.StatusBadGateway)
 			failed := ynabIntegration(t, env)
 			if failed.State != "failing" || failed.Failures != 1 || failed.FailureKind != "unreachable" || failed.Needs != nil {
 				t.Fatalf("a real failure: %+v", failed)
 			}
-			if n := len(apitest.Decode[wire.NoticeList](t, apitest.Do(t, parent, http.MethodGet, "/api/v1/notices", nil)).Notices); n != 1 {
+			if n := len(apitest.Decode[wire.NoticeList](t, apitest.Do(t, env.AsParent(t), http.MethodGet, "/api/v1/notices", nil)).Notices); n != 1 {
 				t.Fatalf("notices after a real failure: %d", n)
 			}
 			if n := len(errorLines(t, env)); n == 0 {

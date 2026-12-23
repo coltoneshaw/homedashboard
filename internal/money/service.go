@@ -13,6 +13,7 @@ package money
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"slices"
 	"strconv"
@@ -67,8 +68,12 @@ func (s *Service) Integrations() []home.Integration {
 			if err := app.Check(ctx, conn); err != nil {
 				return err
 			}
-			_, err := budgetID(ctx, app, conn)
-			return err
+			// Only a choice to make is the check's to say; a budget list
+			// that cannot be read is the sync's to fail on.
+			if _, err := budgetID(ctx, app, conn); errors.As(err, new(home.NeedsChoice)) {
+				return err
+			}
+			return nil
 		}
 		i.Sample = s.holdsSample
 		i.Holds = &home.Holdings{Label: "Budget", List: s.holds, Open: s.held}

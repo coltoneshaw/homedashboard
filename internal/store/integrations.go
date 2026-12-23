@@ -143,8 +143,8 @@ func (db *DB) IntegrationNeeds(ctx context.Context, key, field, message string) 
 	}
 	now := db.Now()
 	err = Exec(ctx, db, "record choice needed by integration "+key, `
-		INSERT INTO integrations (integration_key, settings, checked_at, ok_at, needs_field, needs_message, updated_at)
-		VALUES ($1, '{}', $2, $2, $3, $4, $2)
+		INSERT INTO integrations (integration_key, settings, checked_at, ok_at, failure, needs_field, needs_message, updated_at)
+		VALUES ($1, '{}', $2, $2, '', $3, $4, $2)
 		ON CONFLICT (integration_key) DO UPDATE
 		SET checked_at = EXCLUDED.checked_at, ok_at = EXCLUDED.ok_at,
 		    failure = '', failures = 0, failure_kind = '', failure_missing = '',

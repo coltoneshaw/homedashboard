@@ -266,7 +266,7 @@ type IntegrationInput struct {
 type ConnectionState struct {
 	Key   string `json:"key"`
 	Name  string `json:"name"`
-	State string `json:"state" enum:"planned,needs_setup,needs_connecting,ready,connected,failing,needs_choice" tstype:"'planned' | 'needs_setup' | 'needs_connecting' | 'ready' | 'connected' | 'failing'"`
+	State string `json:"state" enum:"planned,needs_setup,needs_connecting,ready,connected,failing,needs_choice" tstype:"'planned' | 'needs_setup' | 'needs_connecting' | 'ready' | 'connected' | 'failing' | 'needs_choice'"`
 	// Sample is set while the connection is off and its module holds seeded
 	// sample rows: the wall shows them and says they are sample.
 	Sample bool `json:"sample"`
