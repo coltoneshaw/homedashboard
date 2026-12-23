@@ -58,6 +58,12 @@ type stand struct {
 	// usersPlain makes the list of users say every user holds only the right
 	// to request, as if their rights were given later.
 	usersPlain bool
+	// answerStatus, when set, is what approving or declining a request
+	// answers; requestGone makes reading one request a 404; answerDelay holds
+	// each answer for a moment, so that two can meet.
+	answerStatus int
+	requestGone  bool
+	answerDelay  time.Duration
 }
 
 func (s *stand) usersPlainNow() bool {
@@ -75,6 +81,10 @@ func newStand(t *testing.T) *stand {
 		switch {
 		case strings.HasPrefix(r.URL.Path, "/api/v1/movie/"):
 			kind = "movie"
+		case strings.HasPrefix(r.URL.Path, "/api/v1/request/") && r.Method == http.MethodPost:
+			kind = "answer"
+		case strings.HasPrefix(r.URL.Path, "/api/v1/request/") && r.Method == http.MethodGet:
+			kind = "one"
 		case strings.HasPrefix(r.URL.Path, "/api/v1/discover/"):
 			kind = "list"
 		case r.URL.Path == "/api/v1/request" && r.Method == http.MethodGet:
@@ -108,7 +118,11 @@ func newStand(t *testing.T) *stand {
 			gone = s.missing[id]
 		}
 		down, detailsDown, body, edit, listEdit, mirrorEdit, fileStatus := s.down, s.detailsDown, s.posterBody, s.movieEdit, s.listEdit, s.mirrorEdit, s.fileStatus
+		answerStatus, requestGone, answerDelay := s.answerStatus, s.requestGone, s.answerDelay
 		s.mu.Unlock()
+		if kind == "answer" && answerDelay > 0 {
+			time.Sleep(answerDelay)
+		}
 		plainUsers := r.URL.Path == "/api/v1/user" && s.usersPlainNow()
 		switch {
 		case plainUsers:
@@ -128,6 +142,10 @@ func newStand(t *testing.T) *stand {
 			w.Header().Set("Content-Type", "application/json")
 			_ = json.NewEncoder(w).Encode(m)
 		case gone:
+			w.WriteHeader(http.StatusNotFound)
+		case kind == "answer" && answerStatus != 0:
+			w.WriteHeader(answerStatus)
+		case kind == "one" && requestGone:
 			w.WriteHeader(http.StatusNotFound)
 		case kind == "file" && fileStatus != 0:
 			w.WriteHeader(fileStatus)
