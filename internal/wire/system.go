@@ -81,6 +81,45 @@ type Integration struct {
 	CanOpenHolds bool              `json:"canOpenHolds"`
 	// Accounts are the people who have connected it, when it is per person.
 	Accounts []IntegrationAccount `json:"accounts"`
+	// Secrets are the secrets it needs and where each stands. Never a value.
+	Secrets []IntegrationSecret `json:"secrets"`
+	// SecretsCleared names the keys typed in Admin that a change of its
+	// address just forgot, so a parent can be asked to type them again. Only
+	// the answer to that change carries it.
+	SecretsCleared []string `json:"secretsCleared,omitempty"`
+}
+
+// IntegrationSecret is one secret an outside system needs, as Admin shows
+// it. No route ever returns the value itself.
+type IntegrationSecret struct {
+	// Name is how the environment knows it: "API_KEY", read from
+	// INTEGRATION_<KEY>_API_KEY. A typed one is set at
+	// PUT /integrations/{key}/secrets/{name}.
+	Name string `json:"name"`
+	// Label is what a person calls it: "API key".
+	Label string `json:"label"`
+	// IsSet is whether a call can use it now.
+	IsSet bool `json:"isSet"`
+	// Source is where it comes from: the environment (which wins), typed in
+	// Admin and kept sealed, or none.
+	Source string `json:"source" enum:"environment,typed,none" tstype:"'environment' | 'typed' | 'none'"`
+	// SetAt and SetBy are when and by whom a typed one was given.
+	SetAt *time.Time `json:"setAt,omitempty"`
+	SetBy *int64     `json:"setBy,omitempty"`
+	// CanType is whether a parent may type it here now.
+	CanType bool `json:"canType"`
+	// CannotTypeBecause says why not, only when CanType is false: the
+	// environment holds it, or the server has no seal key.
+	CannotTypeBecause string `json:"cannotTypeBecause,omitempty" enum:"environment,noSealKey" tstype:"'environment' | 'noSealKey'"`
+	// Failure is set when a typed one no longer opens (the seal key
+	// changed): it has to be typed again.
+	Failure string `json:"failure,omitempty"`
+}
+
+// IntegrationSecretInput is a secret a parent types for an outside system.
+// It is sealed and kept, and never sent back.
+type IntegrationSecretInput struct {
+	Value string `json:"value" minLength:"1" maxLength:"4096" doc:"The key or token. Never logged or returned."`
 }
 
 // IntegrationAccount is one person's own connection to an outside system.

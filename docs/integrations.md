@@ -6,12 +6,32 @@ How the dashboard talks to anything that is not it: Home Assistant, a calendar, 
 
 | What | Where | Why |
 |---|---|---|
-| Secrets: tokens, passwords, client ids and client secrets | the server's environment, `INTEGRATION_<KEY>_<NAME>` | a secret never reaches the database, a backup, a log line or a screen. Under Compose it is in the env file; the reference manifests make it a Kubernetes secret |
-| The permission a parent gives with OAuth (a refresh token) | `integration_accounts`, sealed with a key that is only in the environment (`INTEGRATIONS_SEAL_KEY`) | it is the one secret the server has to write while it runs. Without the key it is noise (section 6) |
+| Secrets: tokens, API keys, client ids and client secrets | the server's environment, `INTEGRATION_<KEY>_<NAME>`, or typed by a parent in Admin and kept in `integration_secrets`, sealed with `INTEGRATIONS_SEAL_KEY` | the environment wins when it has one. A typed one is sealed by the kit before it is kept, and no route, log line, error or notice ever carries it. Under Compose the environment is the env file; the reference manifests make it a Kubernetes secret |
+| The permission a parent gives with OAuth (a refresh token) | `integration_accounts`, sealed with a key that is only in the environment (`INTEGRATIONS_SEAL_KEY`) | the server has to write it while it runs. Without the key it is noise (section 6) |
 | Settings that are not secret: an address, which calendar, how often | the `integrations` table, set by a parent in Admin | a parent can change them without a redeploy |
 | What the system is and what it needs | the module's code, as a `home.Integration` | Admin, the checks and `kit.Connect` all read the one declaration |
 
 `INTEGRATION_HOME_ASSISTANT_TOKEN` is the secret `TOKEN` of the integration `home_assistant`. The server reads every `INTEGRATION_` variable once at start (`internal/config`) and nothing else ever reads the environment for one.
+
+### Keys typed in Admin
+
+A parent may type a secret in Admin instead of putting it in the environment. The kit owns all of it; a module changes nothing and reads the secret through its `Conn` as before.
+
+- **Which wins.** For each secret `kit.Connect` takes the environment's value when it is set and not empty, else the typed one, else the integration is not set up. A stand-in's made-up secret counts as the environment's.
+- **How it is kept.** `integration_secrets` holds one row per integration and name: the value sealed with AES-256-GCM under `INTEGRATIONS_SEAL_KEY` and bound to `typed:<key>:<NAME>`, so a value copied to another integration or another name does not open. Who typed it and when are kept beside it.
+- **Who may type one.** A parent, with the PIN on that write (`kit.NeedsPIN`, `docs/api.md`): everyone at an enrolled screen gives a parent's PIN with the request, even a parent already signed in there. A parent signed in through the household sign-in, with no enrolled screen, may set a key without the PIN: the proxy names the person on every request. A service token never may.
+- **When it cannot be typed.** While the environment has it (409, "It is set in the environment"), and while the server has no seal key (409). Admin shows `canType: false` with `cannotTypeBecause` saying which.
+- **When it opens no more.** The seal key changed, or is gone: the secret reads as not set, the integration needs setting up, and Admin says to type it again. Never a 500, and nothing about the value is logged.
+- **When the address changes.** A field marked `Address` (or keyed `address`) says where the secrets are sent. Changing it clears the integration's typed secrets in the same transaction, records it, and the answer carries `secretsCleared`. A key never follows a changed address to another server.
+- **After a set or a clear.** What was known about reaching the system is forgotten, as after a change of settings (the state reads `ready` until the next check or sync), its failure notice is cleared, and any access token held in memory for it is dropped.
+- **What is logged.** Who set or cleared which secret of which integration, and how they signed in (an enrolled screen with the PIN, or the household sign-in). Never the value or its length. A request that fails validation is answered without the value it refused, for every route.
+
+### For whoever runs the server
+
+- Set `INTEGRATIONS_SEAL_KEY` and keep it. Without it nothing can be typed.
+- A database backup now holds sealed keys. Keep the seal key apart from the backups: the two together give every typed key to whoever holds both.
+- Changing the seal key means every typed key is typed again (and every OAuth connection made again).
+- The environment still wins: a variable set later takes over from what was typed, and removing it brings the typed one back.
 
 A parent's own choices about a module (the store groceries are bought at) are still module settings (`kit.Settings`, `docs/api.md`). The `integrations` table is for what is needed to reach an outside system.
 
@@ -25,9 +45,9 @@ func (s *Service) Integrations() []home.Integration {
 		Key:     "home_assistant",
 		Name:    "Home Assistant",
 		Detail:  "Weather, sensors and controls.",
-		Secrets: []string{"TOKEN"},
+		Secrets: []home.Secret{{Name: "TOKEN", Label: "Token"}},
 		Fields: []home.Field{
-			{Key: "url", Label: "Address", Help: "Where it answers, such as http://ha.local:8123.", Required: true},
+			{Key: "url", Label: "Address", Help: "Where it answers, such as http://ha.local:8123.", Required: true, Address: true},
 		},
 		Check: s.ping,
 	}}
@@ -35,8 +55,8 @@ func (s *Service) Integrations() []home.Integration {
 ```
 
 - `Key` is lower-case words joined by underscores. It names the integration in the environment, the database and the URL.
-- `Secrets` are names, never values. Each must be in the environment before the integration counts as set up.
-- `Fields` are what Admin asks a parent for. Every field is text; `Default` is what it is until someone sets it, and `Required` means there is no default worth having.
+- `Secrets` are names and labels, never values. Each must be in the environment or typed in Admin before the integration counts as set up. The label is what Admin calls it ("API key").
+- `Fields` are what Admin asks a parent for. Every field is text; `Default` is what it is until someone sets it, and `Required` means there is no default worth having. Mark the field the secrets are sent to `Address`: changing it clears the keys typed in Admin.
 - A field with `Choices` is a choice from a list the system itself gives (which budget). Admin asks for the list when a parent opens the settings, so nothing is typed from an address bar.
 - `Check` asks the system something cheap. Admin's "Check now" runs it. Leave it nil for a system that cannot be asked.
 - `Sync` is the work that reads it on a timer, and how often (section 4). Leave it nil for a system that is only reached when someone asks.
@@ -104,7 +124,7 @@ A module whose seed writes rows for an outside system sets `Sample` on its integ
 | State | Means |
 |---|---|
 | `planned` | the plan names it and no module has built it |
-| `needs_setup` | a secret is missing from the environment (`missingEnv` names the variables) or a required field is empty |
+| `needs_setup` | a secret is neither in the environment nor typed (`missingEnv` names the variables) or a required field is empty |
 | `needs_connecting` | it is set up and takes OAuth, and no parent has connected yet |
 | `ready` | set up, not tried yet |
 | `connected` | it answered the last time it was tried |
@@ -112,7 +132,9 @@ A module whose seed writes rows for an outside system sets `Sample` on its integ
 
 | Endpoint | Does |
 |---|---|
-| `PUT /integrations/{key}` | sets its fields |
+| `PUT /integrations/{key}` | sets its fields; when the address changed, `secretsCleared` names the typed keys it forgot |
+| `PUT /integrations/{key}/secrets/{name}` | keeps a key a parent typed, sealed (204). A parent's PIN on the write at an enrolled screen (section 1) |
+| `DELETE /integrations/{key}/secrets/{name}` | forgets a typed key (204), with the same PIN rule |
 | `POST /integrations/{key}/check` | runs its `Check` now and answers with the integration as it is afterwards |
 | `POST /integrations/{key}/sync` | runs its `Sync` now, the same |
 | `GET /integrations/{key}/fields/{field}/choices` | what a choice field can be set to, asked of the system |
@@ -123,7 +145,7 @@ A module whose seed writes rows for an outside system sets `Sample` on its integ
 
 A widget names the integration keys it needs (`needs` in `defineWidget`). Money names `ynab` and `actual`, and shows when either is on.
 
-There is no endpoint that takes or returns a secret.
+No endpoint returns a secret. Each integration's `secrets` says where each one stands: `{name, label, isSet, source: environment|typed|none, setAt?, setBy?, canType, cannotTypeBecause?: environment|noSealKey, failure?}`.
 
 **A module that is switched off uses nothing.** Its integrations leave the list, every endpoint above answers 404 for them, the job rests without asking the system anything, and a failure notice that was up comes down. What was read, the settings and the connections are kept, so switching it back on picks up where it was. All of that is the platform's (`declared` in `routes_integrations.go`, `whileOn` in the registry): a module never checks its own switch.
 

@@ -20,8 +20,9 @@ import (
 
 // registerIntegrations wires Admin's view of the outside systems: what each
 // module declared, what a parent has set for it, and whether it answers.
-// Secrets are not here: they are given to the server in its environment,
-// and the most these endpoints say is which variable is missing.
+// No endpoint returns a secret: the most they say is where each stands. A
+// parent may type one (secrets/{name}), which the kit seals; the environment
+// wins over it.
 func (s *Server) registerIntegrations(api huma.API) {
 	huma.Register(api, kit.Op("list-integrations", http.MethodGet, "/integrations",
 		"Outside systems and whether each is connected", "Integrations", auth.CapParent), s.listIntegrations)
@@ -32,9 +33,25 @@ func (s *Server) registerIntegrations(api huma.API) {
 			"widgets of a system that is planned, needs_setup or needs_connecting.")), s.listConnectionStates)
 	huma.Register(api, kit.Op("set-integration", http.MethodPut, "/integrations/{key}", "Set an outside system up",
 		"Integrations", auth.CapParent,
-		kit.Describe("A value for each of its fields. Its secrets are not set here: they are environment variables "+
-			"named INTEGRATION_<KEY>_<NAME>, and the list says which are missing."),
+		kit.Describe("A value for each of its fields. Its secrets are set at /integrations/{key}/secrets/{name} or "+
+			"in the environment as INTEGRATION_<KEY>_<NAME>. When a field that says where the secrets are sent "+
+			"changes, the keys typed for it are forgotten and secretsCleared names them."),
 		kit.Tells("integration.changed", "integrations")), s.setIntegration)
+	huma.Register(api, kit.Op("set-integration-secret", http.MethodPut, "/integrations/{key}/secrets/{name}",
+		"Type a key for an outside system", "Integrations", auth.CapParent, kit.NeedsPIN(),
+		kit.Describe("Keeps an API key or a token a parent typed, sealed with the server's seal key, in place of one "+
+			"typed before. It is never sent back, logged or echoed in an error. At an enrolled screen the write "+
+			"needs a parent's PIN in X-Parent-Pin even from a parent signed in; without it the answer is 403 "+
+			"parent_needed. A parent signed in through the household's sign-in needs none. 404 for a secret the "+
+			"integration does not declare; 409 when the environment holds it, or the server has no seal key. "+
+			"The check starts over, as after a change of settings."),
+		kit.Status(http.StatusNoContent), kit.Tells("integration.changed", "integrations")), s.setIntegrationSecret)
+	huma.Register(api, kit.Op("clear-integration-secret", http.MethodDelete, "/integrations/{key}/secrets/{name}",
+		"Clear a key typed for an outside system", "Integrations", auth.CapParent, kit.NeedsPIN(),
+		kit.Describe("Forgets a key typed in Admin. The PIN rule is the same as for typing one. 404 for a secret the "+
+			"integration does not declare; 409 when the environment holds it. Clearing one that was not typed "+
+			"is not an error."),
+		kit.Status(http.StatusNoContent), kit.Tells("integration.changed", "integrations")), s.clearIntegrationSecret)
 	huma.Register(api, kit.Op("check-integration", http.MethodPost, "/integrations/{key}/check",
 		"Ask an outside system whether it is answering", "Integrations", auth.CapParent,
 		kit.Describe("Answers with the integration as it is afterwards: connected, or failing with why. "+
@@ -90,15 +107,17 @@ type setIntegrationInput struct {
 // toWireIntegration is one declared integration with what is kept for it.
 func (s *Server) toWireIntegration(
 	ctx context.Context, i *home.Integration, kept *store.Integration, accounts []store.IntegrationAccount,
+	typed []store.IntegrationSecret,
 ) wire.Integration {
 	settings := kit.IntegrationSettings(i, kept.Settings)
-	env, _ := kit.IntegrationMissing(s.home, i, settings)
+	secrets, states := kit.ResolvedSecrets(s.home, i, typed)
+	env, _ := kit.IntegrationMissing(s.home, i, secrets, settings)
 	out := wire.Integration{
 		Key: i.Key, Name: i.Name, Detail: i.Detail, Module: i.Module,
 		MissingEnv: env, Fields: make([]wire.IntegrationField, 0, len(i.Fields)),
 		CanCheck: i.Check != nil, CheckedAt: kept.CheckedAt, OKAt: kept.OKAt, Failure: kept.Failure,
 		Failures: kept.Failures, CanSync: i.Sync != nil, IsPerPerson: i.OAuth != nil,
-		Accounts: []wire.IntegrationAccount{}, Holds: s.holds(ctx, i),
+		Accounts: []wire.IntegrationAccount{}, Holds: s.holds(ctx, i), Secrets: toWireSecrets(states),
 	}
 	if i.Holds != nil {
 		out.HoldsLabel, out.CanOpenHolds = i.Holds.Label, i.Holds.Open != nil
@@ -122,13 +141,29 @@ func (s *Server) toWireIntegration(
 			out.Accounts = append(out.Accounts, toWireAccount(i, &accounts[n]))
 		}
 	}
-	out.State = kit.IntegrationState(s.home, i, kept, len(out.Accounts))
+	out.State = kit.IntegrationState(s.home, i, secrets, kept, len(out.Accounts))
 	if i.Sync != nil && out.State != kit.IntegrationNeedsSetup && out.State != kit.IntegrationNeedsConnecting {
 		next := s.home.Clock.Now()
 		if kept.CheckedAt != nil {
 			next = kept.CheckedAt.Add(kit.SyncEvery(s.home, i))
 		}
 		out.NextSyncAt = &next
+	}
+	return out
+}
+
+// toWireSecrets is where each secret stands. A value is never among it.
+func toWireSecrets(states []kit.SecretState) []wire.IntegrationSecret {
+	out := make([]wire.IntegrationSecret, 0, len(states))
+	for _, st := range states {
+		secret := wire.IntegrationSecret{
+			Name: st.Name, Label: st.Label, IsSet: st.IsSet, Source: st.Source, SetAt: st.SetAt, SetBy: st.SetBy,
+			CanType: st.CannotType == "", CannotTypeBecause: st.CannotType,
+		}
+		if st.Unreadable {
+			secret.Failure = "It no longer opens with this server's seal key. Type it again."
+		}
+		out = append(out, secret)
 	}
 	return out
 }
@@ -267,6 +302,10 @@ func (s *Server) integrationList(ctx context.Context) (wire.IntegrationList, err
 	if err != nil {
 		return wire.IntegrationList{}, kit.Fail(ctx, s.log, err)
 	}
+	typed, err := s.db.IntegrationSecrets(ctx, "")
+	if err != nil {
+		return wire.IntegrationList{}, kit.Fail(ctx, s.log, err)
+	}
 	declared := s.home.Src.Integrations
 	out := wire.IntegrationList{Integrations: make([]wire.Integration, 0, len(declared))}
 	built := map[string]bool{}
@@ -284,7 +323,7 @@ func (s *Server) integrationList(ctx context.Context) (wire.IntegrationList, err
 		if !ok {
 			row = store.Integration{Key: declared[i].Key}
 		}
-		out.Integrations = append(out.Integrations, s.toWireIntegration(ctx, &declared[i], &row, accounts))
+		out.Integrations = append(out.Integrations, s.toWireIntegration(ctx, &declared[i], &row, accounts, typed))
 	}
 	for _, p := range home.PlannedIntegrations() {
 		if built[p.Key] {
@@ -293,7 +332,7 @@ func (s *Server) integrationList(ctx context.Context) (wire.IntegrationList, err
 		out.Integrations = append(out.Integrations, wire.Integration{
 			Key: p.Key, Name: p.Name, Detail: p.Detail, State: kit.IntegrationPlanned,
 			MissingEnv: []string{}, Fields: []wire.IntegrationField{}, Accounts: []wire.IntegrationAccount{},
-			Holds: []wire.IntegrationHeld{},
+			Holds: []wire.IntegrationHeld{}, Secrets: []wire.IntegrationSecret{},
 		})
 	}
 	return out, nil
@@ -332,7 +371,11 @@ func (s *Server) integration(ctx context.Context, key string) (*integrationOutpu
 	if err != nil {
 		return nil, kit.Fail(ctx, s.log, err)
 	}
-	return &integrationOutput{Body: s.toWireIntegration(ctx, &declared, &kept, accounts)}, nil
+	typed, err := s.db.IntegrationSecrets(ctx, key)
+	if err != nil {
+		return nil, kit.Fail(ctx, s.log, err)
+	}
+	return &integrationOutput{Body: s.toWireIntegration(ctx, &declared, &kept, accounts, typed)}, nil
 }
 
 func (s *Server) setIntegration(ctx context.Context, in *setIntegrationInput) (*integrationOutput, error) {
@@ -357,14 +400,41 @@ func (s *Server) setIntegration(ctx context.Context, in *setIntegrationInput) (*
 			}
 		}
 	}
-	if err := s.db.IntegrationSet(ctx, in.Key, settings); err != nil {
+	kept, err := s.db.Integration(ctx, in.Key)
+	if err != nil {
+		return nil, kit.Fail(ctx, s.log, err)
+	}
+	// A key typed for one server never follows a changed address to another.
+	moved := addressMoved(&declared, kit.IntegrationSettings(&declared, kept.Settings),
+		kit.IntegrationSettings(&declared, settings))
+	cleared, err := s.db.IntegrationSetClearing(ctx, in.Key, settings, moved)
+	if err != nil {
+		return nil, kit.Fail(ctx, s.log, err)
+	}
+	if err := kit.SecretsCleared(ctx, s.home, &declared, cleared); err != nil {
 		return nil, kit.Fail(ctx, s.log, err)
 	}
 	// What was known about reaching it was learned with the old settings.
 	if err := kit.Clear(ctx, s.home, "admin.integration", in.Key); err != nil {
 		return nil, kit.Fail(ctx, s.log, err)
 	}
-	return s.integration(ctx, in.Key)
+	out, err := s.integration(ctx, in.Key)
+	if err != nil {
+		return nil, err
+	}
+	out.Body.SecretsCleared = cleared
+	return out, nil
+}
+
+// addressMoved reports whether a field that says where the secrets are sent
+// (marked Address, or keyed "address") has a different value now.
+func addressMoved(i *home.Integration, before, after map[string]string) bool {
+	for _, field := range i.Fields {
+		if (field.Address || field.Key == "address") && before[field.Key] != after[field.Key] {
+			return true
+		}
+	}
+	return false
 }
 
 func hasField(i *home.Integration, key string) bool {
@@ -564,4 +634,53 @@ func (s *Server) disconnectIntegration(ctx context.Context, in *disconnectInput)
 		return nil, kit.Fail(ctx, s.log, err)
 	}
 	return s.integration(ctx, in.Key)
+}
+
+type integrationSecretInput struct {
+	Key  string `path:"key" pattern:"^[a-z][a-z0-9_]{0,39}$" doc:"The integration's key."`
+	Name string `path:"name" pattern:"^[A-Z][A-Z0-9_]{0,39}$" doc:"The secret's name, such as API_KEY."`
+}
+
+type setIntegrationSecretInput struct {
+	Key  string `path:"key" pattern:"^[a-z][a-z0-9_]{0,39}$" doc:"The integration's key."`
+	Name string `path:"name" pattern:"^[A-Z][A-Z0-9_]{0,39}$" doc:"The secret's name, such as API_KEY."`
+	Body wire.IntegrationSecretInput
+}
+
+// setIntegrationSecret keeps a key a parent typed. The value goes from the
+// body into a Secret, which never prints, and from there only to the seal.
+func (s *Server) setIntegrationSecret(ctx context.Context, in *setIntegrationSecretInput) (*struct{}, error) {
+	declared, err := s.declared(ctx, in.Key)
+	if err != nil {
+		return nil, kit.Fail(ctx, s.log, err)
+	}
+	value := outside.NewSecret(in.Body.Value)
+	in.Body.Value = ""
+	if err := kit.SetSecret(ctx, s.home, &declared, in.Name, value); err != nil {
+		return nil, kit.Fail(ctx, s.log, secretRefusal(err))
+	}
+	return nil, nil
+}
+
+func (s *Server) clearIntegrationSecret(ctx context.Context, in *integrationSecretInput) (*struct{}, error) {
+	declared, err := s.declared(ctx, in.Key)
+	if err != nil {
+		return nil, kit.Fail(ctx, s.log, err)
+	}
+	if err := kit.ClearSecret(ctx, s.home, &declared, in.Name); err != nil {
+		return nil, kit.Fail(ctx, s.log, secretRefusal(err))
+	}
+	return nil, nil
+}
+
+// secretRefusal says in a sentence why a typed key cannot be kept or cleared.
+func secretRefusal(err error) error {
+	switch {
+	case errors.Is(err, kit.ErrSecretInEnvironment):
+		return kit.Refuse("It is set in the environment, which wins. Change it there.")
+	case errors.Is(err, kit.ErrNoSealKey):
+		return kit.Refuse("Keys cannot be kept here until the server has a seal key (" + outside.SealKeyEnv + ").")
+	default:
+		return err
+	}
 }

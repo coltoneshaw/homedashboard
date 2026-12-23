@@ -63,10 +63,13 @@ func IntegrationSettings(i *home.Integration, kept map[string]string) map[string
 }
 
 // IntegrationMissing is what an integration still needs before it can be
-// tried: the environment variables that were not given, then the labels of
-// the required fields a parent has not filled in.
-func IntegrationMissing(d home.Deps, i *home.Integration, settings map[string]string) (env, fields []string) {
-	env = d.Secrets.Missing(i.Key, i.Secrets)
+// tried: the environment variables of the secrets that were neither given
+// nor typed (secrets is ResolvedSecrets' answer), then the labels of the
+// required fields a parent has not filled in.
+func IntegrationMissing(
+	d home.Deps, i *home.Integration, secrets outside.Secrets, settings map[string]string,
+) (env, fields []string) {
+	env = secrets.Missing(i.Key, i.SecretNames())
 	if i.OAuth != nil && !d.Outside.CanSeal() {
 		// A permission cannot be kept without the key it is sealed with.
 		env = append(env, outside.SealKeyEnv)
@@ -80,8 +83,11 @@ func IntegrationMissing(d home.Deps, i *home.Integration, settings map[string]st
 }
 
 // IntegrationState is where an integration stands, as Admin names it.
-func IntegrationState(d home.Deps, i *home.Integration, kept *store.Integration, accounts int) string {
-	env, fields := IntegrationMissing(d, i, IntegrationSettings(i, kept.Settings))
+// secrets is ResolvedSecrets' answer.
+func IntegrationState(
+	d home.Deps, i *home.Integration, secrets outside.Secrets, kept *store.Integration, accounts int,
+) string {
+	env, fields := IntegrationMissing(d, i, secrets, IntegrationSettings(i, kept.Settings))
 	switch {
 	case len(env)+len(fields) > 0:
 		return IntegrationNeedsSetup
@@ -167,11 +173,15 @@ func connections(ctx context.Context, d home.Deps, key string) ([]*outside.Conn,
 		return nil, fmt.Errorf("kit: connect %s: %w", key, err)
 	}
 	settings := IntegrationSettings(&integration, kept.Settings)
-	if env, fields := IntegrationMissing(d, &integration, settings); len(env)+len(fields) > 0 {
+	secrets, _, err := resolvedSecrets(ctx, d, &integration)
+	if err != nil {
+		return nil, err
+	}
+	if env, fields := IntegrationMissing(d, &integration, secrets, settings); len(env)+len(fields) > 0 {
 		return nil, fmt.Errorf("kit: connect %s: needs %s: %w", key, strings.Join(append(env, fields...), ", "),
 			outside.ErrNotConfigured)
 	}
-	base := outside.NewConn(key, settings, d.Secrets, d.Outside.Client())
+	base := outside.NewConn(key, settings, secrets, d.Outside.Client())
 	if integration.OAuth == nil {
 		return []*outside.Conn{base}, nil
 	}

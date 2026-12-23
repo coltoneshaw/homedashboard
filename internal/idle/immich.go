@@ -60,7 +60,7 @@ var StandIn = home.StandIn{
 // Integrations is the outside system the module reads.
 func (s *Service) Integrations() []home.Integration {
 	field := home.Field{
-		Key: "url", Label: "Immich address", Required: true,
+		Key: "url", Label: "Immich address", Required: true, Address: true,
 		Help: "Where your Immich answers, such as http://immich.local:2283. Only you can set it: the server will call it.",
 	}
 	if s.deps.Outside.Rerouted(StandInAddress) {
@@ -70,7 +70,7 @@ func (s *Service) Integrations() []home.Integration {
 		Key:     ImmichKey,
 		Name:    "Immich",
 		Detail:  "The photos of one album, on the wall when nobody is touching it.",
-		Secrets: []string{"API_KEY"},
+		Secrets: []home.Secret{{Name: "API_KEY", Label: "API key"}},
 		StandIn: &StandIn,
 		Fields:  []home.Field{field},
 		Check: func(ctx context.Context, conn *outside.Conn) error {

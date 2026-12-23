@@ -173,9 +173,12 @@ func (s *Service) Integrations() []home.Integration {
 		Key:     Almanac,
 		Name:    "Almanac",
 		Detail:  "A tip for the season, shown over the plants.",
-		Secrets: []string{"TOKEN"},
+		Secrets: []home.Secret{{Name: "TOKEN", Label: "Token"}},
 		Fields: []home.Field{
-			{Key: "url", Label: "Address", Help: "Where the almanac answers, such as https://almanac.example.", Required: true},
+			{
+				Key: "url", Label: "Address", Help: "Where the almanac answers, such as https://almanac.example.", Required: true,
+				Address: true,
+			},
 		},
 		Check: func(ctx context.Context, conn *outside.Conn) error {
 			_, err := s.readAlmanac(ctx, conn)

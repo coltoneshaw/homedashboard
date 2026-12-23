@@ -58,7 +58,11 @@ func Authorize(ctx context.Context, d home.Deps, key string, personID int64) (ad
 	if err != nil {
 		return "", "", fmt.Errorf("kit: authorize %s: %w", key, err)
 	}
-	if env, fields := IntegrationMissing(d, &integration, IntegrationSettings(&integration, kept.Settings)); len(env)+len(fields) > 0 {
+	secrets, _, err := resolvedSecrets(ctx, d, &integration)
+	if err != nil {
+		return "", "", err
+	}
+	if env, fields := IntegrationMissing(d, &integration, secrets, IntegrationSettings(&integration, kept.Settings)); len(env)+len(fields) > 0 {
 		return "", "", fmt.Errorf("kit: authorize %s: it is not set up: %w", key, outside.ErrNotConfigured)
 	}
 	state, err := randomValue()
@@ -72,7 +76,7 @@ func Authorize(ctx context.Context, d home.Deps, key string, personID int64) (ad
 	if err := d.DB.IntegrationAuthorizationBegin(ctx, key, personID, stateHash(state), stateHash(browser), d.Clock.Now().Add(authorizeFor)); err != nil {
 		return "", "", fmt.Errorf("kit: authorize %s: %w", key, err)
 	}
-	clientID, _ := d.Secrets.Get(key, "CLIENT_ID")
+	clientID, _ := secrets.Get(key, "CLIENT_ID")
 	return d.Outside.Routed(integration.OAuth.AuthorizeURL(clientID, AuthorizeCallback(d, key), state)), browser, nil
 }
 
@@ -108,8 +112,12 @@ func Authorized(ctx context.Context, d home.Deps, key, state, browser, code stri
 	if err != nil {
 		return fmt.Errorf("kit: authorized %s: %w", key, err)
 	}
-	clientID, _ := d.Secrets.Get(key, "CLIENT_ID")
-	clientSecret, _ := d.Secrets.Get(key, "CLIENT_SECRET")
+	secrets, _, err := resolvedSecrets(ctx, d, &integration)
+	if err != nil {
+		return err
+	}
+	clientID, _ := secrets.Get(key, "CLIENT_ID")
+	clientSecret, _ := secrets.Get(key, "CLIENT_SECRET")
 	token, err := d.Outside.Client().Exchange(ctx, integration.OAuth, clientID, clientSecret, AuthorizeCallback(d, key), code)
 	if err != nil {
 		return fmt.Errorf("kit: authorized %s: %w", key, err)
