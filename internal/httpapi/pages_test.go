@@ -104,8 +104,8 @@ func TestPagesAreSentToWhoMaySeeThem(t *testing.T) {
 	rule("today.page", wire.VisibilityInput{Audience: "parents"})
 	rule("admin.page", wire.VisibilityInput{Audience: "parents"})
 	want("the wall", wall, "today", "/today")
-	// Admin's page is the parents' alone and no rule opens it.
-	want("the wall", wall, "admin")
+	// Admin's page is for a parent and the bare wall, and no rule changes it.
+	want("the wall", wall, "admin", "/admin/*")
 	want("a parent", parent, "admin", "/admin/*")
 
 	// A module that is switched off has no pages for anyone.
@@ -113,10 +113,11 @@ func TestPagesAreSentToWhoMaySeeThem(t *testing.T) {
 	want("a parent, with Money off", parent, "money")
 }
 
-// Admin's page is a core module's page, and the only one marked parents
-// only: GET /modules sends it to a parent and to nobody else. Every other
+// Admin's page is a core module's page, and the only one marked
+// ParentsOrWallOnly: GET /modules sends it to a parent and the bare wall, not
+// to a signed-in kid or a token that only reads. Every other
 // core page is still everyone's.
-func TestAdminPageIsSentToParentsOnly(t *testing.T) {
+func TestAdminPageIsSentToParentsAndTheBareWall(t *testing.T) {
 	t.Parallel()
 	ts := newTestServer(t)
 	_, _, fi := pinPeople(t, ts)
@@ -129,10 +130,11 @@ func TestAdminPageIsSentToParentsOnly(t *testing.T) {
 		{"a parent signed in", ts.AsParent(t), true},
 		{"a token with the admin scope", ts.AsService(t, "admin"), true},
 		{"a kid signed in", ts.AsPerson(t, fi.ID), false},
-		{"the wall with nobody signed in", device, false},
+		{"a kid signed in at the wall", signedInOn(t, ts, device, fi.ID), false},
+		{"the wall with nobody signed in", device, true},
 		{"a token that only reads", ts.AsService(t, "read"), false},
 		// A read refuses the header, so it makes nobody a parent.
-		{"the wall with a parent's PIN in the header", withPIN(device, alexPIN), false},
+		{"the wall with a parent's PIN in the header", withPIN(device, alexPIN), true},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

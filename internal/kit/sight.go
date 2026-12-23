@@ -33,6 +33,8 @@ import (
 type Sight struct {
 	all      bool
 	personID int64
+	// wall is an enrolled screen with nobody signed in.
+	wall bool
 	rules    map[string]store.VisibilityRule
 	// kept is set once any Can answers no. It is a pointer so that every
 	// copy of the Sight (it is passed by value) records into the same one,
@@ -60,6 +62,7 @@ func SeesAs(ctx context.Context, db *store.DB, viewer auth.Principal) (Sight, er
 	if (viewer.Kind == auth.KindPIN || viewer.Kind == auth.KindSSO) && viewer.Role == auth.RoleKid {
 		s.personID = viewer.PersonID
 	}
+	s.wall = viewer.Kind == auth.KindDevice
 	for _, r := range rules {
 		s.rules[r.Thing] = r
 	}
@@ -71,6 +74,10 @@ func SeesAs(ctx context.Context, db *store.DB, viewer auth.Principal) (Sight, er
 // not. It is the one reader test, auth.Principal.Parent, for what is not a
 // thing a parent can open to others.
 func (s Sight) Parent() bool { return s.all }
+
+// Wall reports whether the viewer is an enrolled screen with nobody signed
+// in. A parent is not the wall, and neither is a kid or a token.
+func (s Sight) Wall() bool { return s.wall }
 
 // Child reports whether the viewer is a child signed in as themselves.
 func (s Sight) Child() bool { return s.personID != 0 }

@@ -522,13 +522,13 @@ func TestStandInsAreTheOnesIntegrationsCarry(t *testing.T) {
 	}
 }
 
-// PagesFor sends a page marked ParentsOnly to a parent alone, on a core
+// PagesFor sends a page marked ParentsOrWallOnly to a parent and the bare wall, on a core
 // module as on any other, and every other page as it always did.
-func TestPagesForParentsOnly(t *testing.T) {
+func TestPagesForParentsOrWallOnly(t *testing.T) {
 	t.Parallel()
 	db := storetest.Open(t)
-	m := modules.Module{ID: "x", Name: "X", Core: true, Pages: []modules.Page{{Path: "/x"}, {Path: "/x/admin/*", ParentsOnly: true}}}
-	open := modules.Module{ID: "y", Name: "Y", Pages: []modules.Page{{Path: "/y", ParentsOnly: true}, {Path: "/y/more"}}}
+	m := modules.Module{ID: "x", Name: "X", Core: true, Pages: []modules.Page{{Path: "/x"}, {Path: "/x/admin/*", ParentsOrWallOnly: true}}}
+	open := modules.Module{ID: "y", Name: "Y", Pages: []modules.Page{{Path: "/y", ParentsOrWallOnly: true}, {Path: "/y/more"}}}
 	tests := []struct {
 		name   string
 		module modules.Module
@@ -538,9 +538,11 @@ func TestPagesForParentsOnly(t *testing.T) {
 		{"a parent, core", m, auth.Principal{Kind: auth.KindPIN, Role: auth.RoleParent}, []string{"/x", "/x/admin/*"}},
 		{"an admin token, core", m, auth.Principal{Kind: auth.KindService, Scope: auth.ScopeAdmin}, []string{"/x", "/x/admin/*"}},
 		{"a kid, core", m, auth.Principal{Kind: auth.KindPIN, PersonID: 1, Role: auth.RoleKid}, []string{"/x"}},
-		{"the wall, core", m, auth.Principal{Kind: auth.KindDevice, DeviceID: 1}, []string{"/x"}},
+		{"the wall, core", m, auth.Principal{Kind: auth.KindDevice, DeviceID: 1}, []string{"/x", "/x/admin/*"}},
+		{"a read token, core", m, auth.Principal{Kind: auth.KindService, Scope: auth.ScopeRead}, []string{"/x"}},
 		{"a parent, switchable", open, auth.Principal{Kind: auth.KindSSO, Role: auth.RoleParent}, []string{"/y", "/y/more"}},
-		{"the wall, switchable", open, auth.Principal{Kind: auth.KindDevice, DeviceID: 1}, []string{"/y/more"}},
+		{"the wall, switchable", open, auth.Principal{Kind: auth.KindDevice, DeviceID: 1}, []string{"/y", "/y/more"}},
+		{"a kid, switchable", open, auth.Principal{Kind: auth.KindPIN, PersonID: 1, Role: auth.RoleKid}, []string{"/y/more"}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
