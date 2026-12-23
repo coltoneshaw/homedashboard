@@ -80,6 +80,30 @@ describe('useGrowing', () => {
     expect(getByTestId('grows').style.getPropertyValue('--grow-rows')).toBe('3');
   });
 
+  // The month turns, the list empties: what is in it got shorter, so it gives
+  // the rows back without the window changing.
+  it('gives rows back when what is in a growing tile gets shorter', async () => {
+    content.need = 300;
+    vi.spyOn(HTMLElement.prototype, 'scrollHeight', 'get').mockImplementation(() => content.need);
+    const seen: Grown[] = [];
+    const { getByTestId } = render(
+      <Grid
+        onGrown={(grown) => {
+          seen.push(grown);
+        }}
+      />,
+    );
+    expect(seen.at(-1)).toEqual({ 1: 3 });
+    content.need = 50;
+    act(() => {
+      getByTestId('body').textContent = 'nothing left';
+    });
+    await waitFor(() => {
+      expect(seen.at(-1)).toEqual({});
+    });
+    expect(getByTestId('grows').style.getPropertyValue('--grow-rows')).toBe('');
+  });
+
   // Meals at 1280x800, 1200x900, 1138x900 and 1024x768 crashed with React's
   // maximum update depth: the week grew to two rows, the board then showed
   // fewer and taller rows, at that height the week fit in one, so it shrank,

@@ -103,6 +103,18 @@ describe('Board', () => {
     expect(screen.queryByText('Feed nobody')).not.toBeInTheDocument();
   });
 
+  // A held tile scrolls the board a few pixels at a time; snapping to rows
+  // (TileGrid.module.css, on a fitted board) would pull each step back.
+  it.each([
+    { arranging: false, snaps: true },
+    { arranging: true, snaps: false },
+  ])('arranging $arranging: the room snaps to rows: $snaps', async ({ arranging, snaps }) => {
+    const { container } = renderUi(<SampleBoard />);
+    if (arranging) await userEvent.click(await screen.findByRole('button', { name: 'Arrange' }));
+    const room = container.querySelector('[data-board]');
+    expect(room?.hasAttribute('data-arranging')).toBe(!snaps);
+  });
+
   it('shows no arranging controls until a parent arranges', () => {
     renderUi(<SampleBoard />);
     expect(screen.queryByRole('button', { name: 'Move Rex earlier' })).not.toBeInTheDocument();

@@ -4,6 +4,7 @@ import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import {
   FIT_QUERY,
+  hasHoles,
   fitRows,
   foldFor,
   growRows,
@@ -91,12 +92,12 @@ describe('rowsFor, by window', () => {
       false,
     ],
     [
-      'Today, 1440x900: four rows a little short of the floor all show, nothing scrolls',
+      'Today, 1440x900: four rows would be a fifth short, three show whole',
       { space: 692, columns: 5, gap: 12, unit: 188, cell: 270, least: 200 },
       today,
       'fit',
-      164,
-      false,
+      222,
+      true,
     ],
     [
       'Chores at the wall, 2560x1440: four rows 1px short of the floor all show',
@@ -205,6 +206,24 @@ describe('restRows', () => {
       'fit',
     );
     expect(fit).toEqual({ height: 192, scrolls: true, rests: [0, 3], end: 6 });
+  });
+});
+
+describe('hasHoles', () => {
+  it.each([
+    // name, sizes, columns, holes
+    ['Calendar on five: the week drops under the day', ['2x3', '4x1', '4x2'], 5, true],
+    [
+      'Calendar on six: the week beside the day, the month under it',
+      ['2x3', '4x1', '4x2'],
+      6,
+      false,
+    ],
+    ['a short last row is not a hole', ['2x1', '2x1', '1x1'], 4, false],
+    ['small tiles fill a row', ['1x1', '1x1', '1x1', '1x1', '1x1'], 4, false],
+    ['one column never has holes', ['2x3', '4x1'], 1, false],
+  ] as const)('%s', (_name, sizes, columns, holes) => {
+    expect(hasHoles(sizes, columns)).toBe(holes);
   });
 });
 

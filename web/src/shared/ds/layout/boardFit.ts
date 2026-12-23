@@ -86,6 +86,25 @@ export function restRows(
 }
 
 /**
+Whether packing these tiles this many across leaves a cell empty above the
+row the last tile starts on: a wide tile dropped under a tall one, with the
+room beside the tall one left empty.
+*/
+export function hasHoles(sizes: readonly Shape[], columns: number): boolean {
+  const across = Math.max(1, Math.floor(columns));
+  const places = packPlaces(sizes, across);
+  const last = Math.max(0, ...places.map((place) => place.row));
+  const taken = places.reduce(
+    (sum, place, at) =>
+      sum +
+      Math.min(spanOf(sizes[at] ?? '1x1').cols, across) *
+        Math.max(0, Math.min(place.rows, last - place.row)),
+    0,
+  );
+  return taken < last * across;
+}
+
+/**
 Whether one more cell fits in the rows these tiles already take.
 */
 export function hasFreeCell(sizes: readonly Shape[], columns: number): boolean {
@@ -214,9 +233,15 @@ How far under the shortest a row may go so that no tile is cut at rest.
 const GIVE = 0.8;
 
 /**
+How far under the shortest a row may go so that the whole board shows and
+nothing scrolls: a few pixels on the wall, never enough to cut a tile.
+*/
+const WHOLE_GIVE = 0.95;
+
+/**
 How many rows a scrolling board shows at once, and the rows it rests on, so
 that at rest no tile is cut by its top or bottom edge. Every row when they
-fit a fifth under the shortest (nothing scrolls); else as many as fit at the
+fit a twentieth under the shortest (nothing scrolls); else as many as fit at the
 shortest row if that works; otherwise fewer, but never fewer than its tallest
 tile takes; otherwise more, with rows down to a fifth under the shortest (the
 floor gives way rather than a tile being cut). Past that, it rests on the top
@@ -235,9 +260,10 @@ function showRows({
   gap: number;
   least: number;
 }): { count: number; rests: readonly number[]; end: number } {
-  // The whole board in view beats any scroll: the floor gives way for it first.
-  if ((space - (rows - 1) * gap) / rows >= least * GIVE)
+  // The whole board in view beats any scroll: the floor gives way a little for it first.
+  if ((space - (rows - 1) * gap) / rows >= least * WHOLE_GIVE) {
     return { count: rows, rests: [], end: rows };
+  }
   const atFloor = Math.max(1, Math.floor((space + gap) / (least + gap)));
   const tallest = Math.max(1, ...places.map((place) => place.rows));
   for (let count = Math.min(atFloor, rows); count >= tallest; count--) {

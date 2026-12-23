@@ -1,5 +1,6 @@
 import { screen } from '@testing-library/react';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import userEvent from '@testing-library/user-event';
 import { choresStubs } from '@/test/choresHousehold';
 import { refuse, renderModule } from '@/test/renderUi';
 import type { ChorePerson } from '@/lib/wire';
@@ -46,6 +47,10 @@ const start = (personId: number): ChorePerson => ({
   jobs: [],
 });
 
+afterEach(() => {
+  vi.restoreAllMocks();
+});
+
 describe('RaceTile', () => {
   it.each([
     ['1x1' as const, 'Jo and Fi tie', 'This week'],
@@ -56,6 +61,29 @@ describe('RaceTile', () => {
     expect(await screen.findByText('Star race')).toBeVisible();
     expect(await screen.findAllByText(words)).not.toHaveLength(0);
     expect(screen.getByText(hint)).toBeVisible();
+  });
+
+  // jsdom lays nothing out: every row is 40 px and the race has `room` for
+  // the two people the seed sends.
+  // Short of room it goes compact first, then folds the last places.
+  it.each([
+    { room: 200, more: undefined },
+    { room: 60, more: '+1 more' },
+  ])('in $room px shows the race with $more', async ({ room, more }) => {
+    vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockReturnValue(40);
+    vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockReturnValue(room);
+    show('2x1', choresStubs());
+    expect(await screen.findAllByLabelText(/: \d+ stars$/u)).not.toHaveLength(0);
+    if (more === undefined) {
+      expect(screen.queryByText(/more$/u)).toBeNull();
+      expect(screen.getAllByLabelText(/: \d+ stars$/u)).toHaveLength(2);
+      return;
+    }
+    expect(screen.getAllByLabelText(/: \d+ stars$/u)).toHaveLength(1);
+    await userEvent.click(screen.getByText(more));
+    const dialog = await screen.findByRole('dialog', { name: 'Star race' });
+    expect(dialog).toHaveTextContent('Jo');
+    expect(dialog).toHaveTextContent('Fi');
   });
 
   it('draws only the people the server sent stars for', async () => {

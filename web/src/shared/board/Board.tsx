@@ -288,6 +288,7 @@ export function Board({
       {isAllWaiting ? <NothingConnected names={hidden} /> : null}
       {isArranging && bars.length > 0 ? <DayStrip bars={bars} now={now.minutes} /> : null}
       <TileGrid
+        isArranging={isArranging}
         {...(layout.grid
           ? { squares: layout.grid, columns: { base: 1, sm: 2 } }
           : {

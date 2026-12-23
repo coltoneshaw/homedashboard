@@ -212,18 +212,22 @@ it is room for a tile's count, which sits over its corner.
     scroll-snap-align: start;
   }
 
+  /* A held tile scrolls the board a little at a time: snapping would pull it back. */
+  .room[data-board][data-arranging] {
+    scroll-snap-type: none;
+  }
+
   /*
-  A board that fits its window keeps the columns it was arranged on, only
-  narrower, from 59em across: on a laptop the tiles beside each other at the
-  wall stay beside each other, and no wide tile drops under a tall one and
-  leaves the room beside it empty.
+  From 59em across, a board that would drop a wide tile under a tall one and
+  leave the room beside it empty takes all its columns, only narrower
+  (data-all-cols, set by TileGrid from boardFit.ts hasHoles).
   */
   @container board (min-width: 59em) {
-    .grid[data-fill][data-most='5'] {
+    .grid[data-fill][data-all-cols][data-most='5'] {
       --sg-cols: 5;
     }
 
-    .grid[data-fill][data-most='6'] {
+    .grid[data-fill][data-all-cols][data-most='6'] {
       --sg-cols: 6;
     }
   }

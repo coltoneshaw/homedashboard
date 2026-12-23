@@ -4,7 +4,7 @@ import { useElementSize } from '@mantine/hooks';
 import { useLayoutEffect, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import { pick } from '../internal/pick';
-import { FIT_QUERY, hasFreeCell, px, rowsFor } from './boardFit';
+import { FIT_QUERY, hasFreeCell, hasHoles, px, rowsFor } from './boardFit';
 import type { Room, Shape } from './boardFit';
 import classes from './TileGrid.module.css';
 import { useGrowing } from './useGrowing';
@@ -19,6 +19,10 @@ A cell of another width shows its tile that much bigger or smaller.
 const DRAWN_CELL = 300;
 
 interface TileGridProperties {
+  /**
+  The board is being arranged: a held tile scrolls it, so it does not snap to rows.
+  */
+  isArranging?: boolean;
   /**
   How many cells across, by screen width. The wall default is four.
   */
@@ -69,13 +73,15 @@ function useRoom() {
   const grid = useRef<HTMLDivElement>(null);
   const probe = useRef<HTMLDivElement>(null);
   const floor = useRef<HTMLDivElement>(null);
-  const [measured, setMeasured] = useState<Room>();
+  const counter = useRef<HTMLDivElement>(null);
+  const [measured, setMeasured] = useState<Room & { natural: number }>();
   useLayoutEffect(() => {
     const box = room.current;
     const inner = grid.current;
     const unit = probe.current;
     const least = floor.current;
-    if (!box || !inner || !unit || !least) return undefined;
+    const count = counter.current;
+    if (!box || !inner || !unit || !least || !count) return undefined;
     const media = matchMedia(FIT_QUERY);
     const read = () => {
       if (!media.matches) {
@@ -85,7 +91,9 @@ function useRoom() {
       const frame = getComputedStyle(box);
       const tiles = getComputedStyle(inner);
       const across = Number(tiles.getPropertyValue('--sg-cols')) || 1;
-      const next: Room = {
+      const natural = Number(getComputedStyle(count).getPropertyValue('--sg-cols')) || 1;
+      const next = {
+        natural: Math.max(1, Math.trunc(natural)),
         space: box.clientHeight - px(frame.paddingTop) - px(frame.paddingBottom),
         columns: Math.max(1, Math.trunc(across)),
         gap: px(tiles.rowGap),
@@ -94,7 +102,8 @@ function useRoom() {
         least: least.offsetHeight,
       };
       setMeasured((before) =>
-        before?.space === next.space &&
+        before?.natural === next.natural &&
+        before.space === next.space &&
         before.columns === next.columns &&
         before.gap === next.gap &&
         before.unit === next.unit &&
@@ -115,7 +124,7 @@ function useRoom() {
       media.removeEventListener('change', read);
     };
   }, []);
-  return { room, grid, probe, floor, measured };
+  return { room, grid, probe, floor, counter, measured };
 }
 
 /**
@@ -124,19 +133,29 @@ window wider than tall its rows fill the room between the header and the
 dock, or scroll a whole row at a time; elsewhere the tiles stack and the page scrolls.
 */
 function FittedGrid({
+  isArranging,
   rows,
   most,
   sizes = [],
   spare,
   children,
 }: {
+  isArranging: boolean;
   rows: 'content' | 'fixed' | 'fit';
   most: NonNullable<TileGridProperties['most']>;
   sizes?: readonly TileSize[] | undefined;
   spare?: ReactNode;
   children: ReactNode;
 }) {
-  const { room, grid, probe, floor, measured } = useRoom();
+  const { room, grid, probe, floor, counter, measured } = useRoom();
+  // All the columns, only narrower, when as many as the width counts would drop
+  // a wide tile under a tall one and leave the room beside it empty. Read from
+  // the tiles' own sizes, so what grows never changes the columns.
+  const isAllColumns =
+    measured !== undefined &&
+    measured.natural < most &&
+    hasHoles(sizes, measured.natural) &&
+    !hasHoles(sizes, most);
   // Rows given to growing tiles past their size, by their place among the tiles.
   const [grown, setGrownState] = useState<Grown>({});
   const setGrown = (next: Grown) => {
@@ -159,12 +178,20 @@ function FittedGrid({
     <Box
       ref={room}
       className={pick(classes, 'room')}
-      mod={{ rows, board: true, scrolls: fitted?.scrolls === true }}
+      mod={{ rows, board: true, scrolls: fitted?.scrolls === true, arranging: isArranging }}
     >
+      {/* Never seen: how many columns the width alone gives. */}
+      <Box ref={counter} className={pick(classes, 'grid')} mod={{ most, fill: true }} hidden />
       <Box
         ref={grid}
         className={pick(classes, 'grid')}
-        mod={{ rows, most, fill: true, fitted: fitted !== undefined }}
+        mod={{
+          rows,
+          most,
+          fill: true,
+          fitted: fitted !== undefined,
+          'all-cols': isAllColumns,
+        }}
         {...(fitted && {
           __vars: { '--row-fit': `${fitted.height}px`, '--rows-end': String(fitted.end) },
         })}
@@ -191,6 +218,7 @@ Lays tiles out on one even grid. Each Tile says its own shape with `size`,
 and the grid packs them, so a screen is a list of tiles and not a layout.
 */
 export function TileGrid({
+  isArranging = false,
   columns = { base: 1, md: 4 },
   rows = 'content',
   most,
@@ -204,7 +232,7 @@ export function TileGrid({
   const { ref: probe, width: cellWidth } = useElementSize();
   if (most !== undefined) {
     return (
-      <FittedGrid rows={rows} most={most} sizes={sizes} spare={spare}>
+      <FittedGrid isArranging={isArranging} rows={rows} most={most} sizes={sizes} spare={spare}>
         {children}
       </FittedGrid>
     );

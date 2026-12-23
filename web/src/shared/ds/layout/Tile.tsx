@@ -141,9 +141,9 @@ function useHintRoom(hint: string | undefined) {
     if (!hint || isDropped || !(label instanceof HTMLElement)) return;
     // Measured on one line: a label that has to wrap has no room for the hint,
     // and nor has a head whose controls went under the label, or a hint cut short.
-    label.style.whiteSpace = 'nowrap';
+    label.style.setProperty('white-space', 'nowrap');
     const isCramped = label.scrollWidth > label.clientWidth;
-    label.style.whiteSpace = '';
+    label.style.removeProperty('white-space');
     const controls = label.nextElementSibling;
     const words = controls?.firstElementChild;
     const isWrapped =

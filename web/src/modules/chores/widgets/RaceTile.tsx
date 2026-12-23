@@ -1,9 +1,10 @@
 import { Box, Group, Progress, Stack } from '@mantine/core';
+import { useLayoutEffect, useRef, useState } from 'react';
 import { weekdayName } from '@/lib/dates';
 import type { ChoresBoard } from '@/lib/wire';
 import type { TileSize } from '@/shared/ds';
-import { PersonAvatar, personColours, Text, Tile, Title } from '@/shared/ds';
-import { MoreForParentsLine, useFamily } from '@/shared/board';
+import { Dialog, MoreLine, PersonAvatar, personColours, Text, Tile, Title } from '@/shared/ds';
+import { MoreForParentsLine, OffBoard, useFamily } from '@/shared/board';
 import { QueryState } from '@/shared/ui/QueryState';
 import { useChoresBoard } from '../api/useChoresBoard';
 import { ordinal } from '../parts/ordinal';
@@ -23,9 +24,14 @@ function width(row: RaceRow, rows: readonly RaceRow[]): number {
   return top === 0 ? 0 : (row.stars / top) * 100;
 }
 
-function Place({ row }: { row: RaceRow }) {
-  return (
-    <Title order={3} w="1.5em" ta="center" aria-label={row.place ? ordinal(row.place) : undefined}>
+function Place({ row, isCompact }: { row: RaceRow; isCompact: boolean }) {
+  const label = row.place ? ordinal(row.place) : undefined;
+  return isCompact ? (
+    <Text kind="strong" w="1.5em" ta="center" aria-label={label}>
+      {row.place ?? ''}
+    </Text>
+  ) : (
+    <Title order={3} w="1.5em" ta="center" aria-label={label}>
       {row.place ?? ''}
     </Title>
   );
@@ -84,34 +90,128 @@ function Smallest({ rows }: { rows: readonly RaceRow[] }) {
   );
 }
 
+/**
+How the race fits its box: first its roomy rows, then compact ones (smaller
+faces, less space between), and only when even those do not fit, the first
+places and "+N more" for the rest. Measured again when the box changes size.
+*/
+function useRaceFit(count: number) {
+  const box = useRef<HTMLDivElement>(null);
+  const [fit, setFit] = useState({ count, isCompact: false, shown: count });
+  const step = fit.count === count ? fit : { count, isCompact: false, shown: count };
+  useLayoutEffect(() => {
+    const element = box.current;
+    if (!element) return undefined;
+    let width = element.clientWidth;
+    let height = element.clientHeight;
+    const observer = new ResizeObserver(() => {
+      if (element.clientWidth === width && element.clientHeight === height) return;
+      width = element.clientWidth;
+      height = element.clientHeight;
+      setFit({ count, isCompact: false, shown: count });
+    });
+    observer.observe(element);
+    return () => {
+      observer.disconnect();
+    };
+  }, [count]);
+  useLayoutEffect(() => {
+    const element = box.current;
+    if (!element || element.clientHeight === 0) return;
+    const now = fit.count === count ? fit : { count, isCompact: false, shown: count };
+    const parts = [...element.children].filter(
+      (child): child is HTMLElement => child instanceof HTMLElement,
+    );
+    const gap = Number(getComputedStyle(element).rowGap.replace(/px$/, '')) || 0;
+    const need = parts.reduce((sum, part) => sum + part.offsetHeight, 0) + gap * (parts.length - 1);
+    const isOver = need > element.clientHeight + 1;
+    // Compact first; then one place fewer at a time, never none.
+    const canStep = !now.isCompact || now.shown > 1;
+    if (isOver && canStep) {
+      setFit({ count, isCompact: true, shown: now.isCompact ? now.shown - 1 : count });
+    }
+  }, [fit, count]);
+  return { box, ...step };
+}
+
+function RaceRows({
+  rows,
+  all,
+  isWider,
+  isCompact,
+}: {
+  rows: readonly RaceRow[];
+  all: readonly RaceRow[];
+  isWider: boolean;
+  isCompact: boolean;
+}) {
+  return rows.map((row) => {
+    const change = changeOnLast(row);
+    return (
+      <Group key={row.id} wrap="nowrap" gap={isCompact ? 'sm' : 'md'}>
+        <Place row={row} isCompact={isCompact} />
+        <PersonAvatar name={row.name} color={row.color} size={isCompact ? 'sm' : 'md'} />
+        <Text kind="strong" w="4.5em" miw={0} truncate {...(isCompact && { size: 'sm' })}>
+          {row.name}
+        </Text>
+        <Progress
+          flex={1}
+          size="sm"
+          value={width(row, all)}
+          color={row.color}
+          aria-label={`${row.name}: ${row.stars} stars`}
+        />
+        {isWider && change ? <Text size="sm">{change}</Text> : null}
+        {isWider && row.left > 0 ? (
+          <Text size="sm">{`${row.left} left, up to ${row.leftStars} ★`}</Text>
+        ) : null}
+        <Text kind="strong" miw="3em" ta="right">{`${row.stars} ★`}</Text>
+      </Group>
+    );
+  });
+}
+
 function Wide({ rows, isWider }: { rows: readonly RaceRow[]; isWider: boolean }) {
+  const { box, isCompact, shown } = useRaceFit(rows.length);
+  const [isOpen, setIsOpen] = useState(false);
+  // The server's order is the race's: the first places stay, the rest fold.
+  const first = rows.slice(0, shown);
   return (
-    <Stack gap="sm" flex={1} justify="space-around">
-      {rows.map((row) => {
-        const change = changeOnLast(row);
-        return (
-          <Group key={row.id} wrap="nowrap" gap="md">
-            <Place row={row} />
-            <PersonAvatar name={row.name} color={row.color} size="md" />
-            <Text kind="strong" w="4.5em" miw={0} truncate>
-              {row.name}
-            </Text>
-            <Progress
-              flex={1}
-              size="sm"
-              value={width(row, rows)}
-              color={row.color}
-              aria-label={`${row.name}: ${row.stars} stars`}
-            />
-            {isWider && change ? <Text size="sm">{change}</Text> : null}
-            {isWider && row.left > 0 ? (
-              <Text size="sm">{`${row.left} left, up to ${row.leftStars} ★`}</Text>
-            ) : null}
-            <Text kind="strong" miw="3em" ta="right">{`${row.stars} ★`}</Text>
-          </Group>
-        );
-      })}
-    </Stack>
+    <>
+      <Stack
+        ref={box}
+        gap={isCompact ? 'xs' : 'sm'}
+        flex={1}
+        mih={0}
+        justify="space-around"
+        style={{ overflow: 'hidden' }}
+      >
+        <RaceRows rows={first} all={rows} isWider={isWider} isCompact={isCompact} />
+        {shown < rows.length ? (
+          <MoreLine
+            count={rows.length - shown}
+            onOpen={() => {
+              setIsOpen(true);
+            }}
+          />
+        ) : null}
+      </Stack>
+      <OffBoard>
+        <Dialog
+          opened={isOpen}
+          onClose={() => {
+            setIsOpen(false);
+          }}
+          title="Star race"
+          size="lg"
+          centered
+        >
+          <Stack gap="sm">
+            <RaceRows rows={rows} all={rows} isWider={isWider} isCompact={false} />
+          </Stack>
+        </Dialog>
+      </OffBoard>
+    </>
   );
 }
 

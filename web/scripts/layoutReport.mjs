@@ -52,6 +52,14 @@
 //  9. header: the screen's header is taller than a fifth of the window.
 // 10. a note, not a fault: a growing tile (isGrowing) takes more rows than
 //     its size and pushes the board past its window.
+//
+// Not measured, so a clean report does not mean a page reads well:
+//  - anything inside a part meant to scroll (overflow auto or scroll), such
+//    as Sunday reset's columns, even where it is clipped at its foot;
+//  - text overlapping other text inside one tile;
+//  - a tile that is mostly empty, or a board that leaves the room half empty;
+//  - contrast, and whether a word is cut short by a wrap rather than an ellipsis.
+//  Look at the contact sheets for those.
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { chromium } from '@playwright/test';
@@ -565,7 +573,9 @@ try {
     await probe.close();
   }
   pagesSeen.push(...pages);
-  console.error(`${pages.length} pages x ${widths.length} widths`);
+  console.error(
+    `${pages.length} pages x ${widths.length} widths and ${windows.length} whole windows`,
+  );
 
   for (const width of widths) {
     const context = await browser.newContext({
@@ -713,13 +723,17 @@ writeFileSync(join(outDir, 'report.json'), `${JSON.stringify(report, null, 2)}\n
 // The readable table, worst first: pages with the most faults, narrow widths first.
 const cell = (s, n) => (s.length > n ? `${s.slice(0, n - 1)}~` : s.padEnd(n));
 const lines = [
-  `${unique.length} faults on ${pagesSeen.length} pages at ${widths.length} widths`,
+  `${unique.length} faults on ${pagesSeen.length} pages at ${widths.length} widths and ${
+    new Set(windows.map(([w, h]) => `${w}x${h}`)).size
+  } whole windows`,
   `by kind: ${
     Object.entries(byKind)
       .map(([k, v]) => `${k} ${v}`)
       .join(', ') || 'none'
   }`,
-  `by width: ${widths.map((w) => `${w}:${byWidth[w] ?? 0}`).join(' ')}`,
+  ...(widths.length > 0
+    ? [`by width: ${widths.map((w) => `${w}:${byWidth[w] ?? 0}`).join(' ')}`]
+    : []),
   `whole windows: ${[...new Set(windows.map(([w, h]) => `${w}x${h}`))]
     .map((w) => `${w}:${byWidth[w] ?? 0}`)
     .join(' ')}`,
