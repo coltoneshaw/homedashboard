@@ -1,3 +1,4 @@
+import { useDocumentVisibility } from '@mantine/hooks';
 import { useEffect, useState } from 'react';
 import { deal, randomFor, skip } from './collage';
 import type { Pace, Photo } from './collage';
@@ -10,7 +11,7 @@ photo is not shown again until the others of its shape have been, and every
 so often a wave turns a few over at once. A new album (a different set of
 photos) is dealt again from the start. `fail` is for a picture that did not
 load: the slot moves on to the next photo. Nothing changes while `isRunning`
-is off (the wall is waking).
+is off (the wall is waking) or while the tab is hidden.
 */
 export function useCollage(
   photos: readonly Photo[],
@@ -25,15 +26,16 @@ export function useCollage(
     setDealtFor(key);
     setShow(dealt());
   }
+  const isShown = useDocumentVisibility() === 'visible';
   useEffect(() => {
-    if (!isRunning || photos.length === 0) return;
+    if (!isRunning || !isShown || photos.length === 0) return;
     const timer = setInterval(() => {
       setShow((held) => step(held, photos, pace, { isCalm, random: Math.random }));
     }, pace.slotSeconds * 1000);
     return () => {
       clearInterval(timer);
     };
-  }, [photos, pace, isCalm, isRunning]);
+  }, [photos, pace, isCalm, isRunning, isShown]);
   const fail = (id: string) => {
     setShow((held) => ({ ...held, collage: skip(held.collage, photos, id) }));
   };

@@ -78,6 +78,26 @@ function bigSource() {
 
 const idle = () => screen.queryByRole('region', { name: 'Idle wall' });
 
+/**
+Hides or shows the tab, as the browser says it.
+*/
+function setShown(isShown: boolean) {
+  Object.defineProperty(document, 'visibilityState', {
+    configurable: true,
+    get: () => (isShown ? 'visible' : 'hidden'),
+  });
+  act(() => {
+    document.dispatchEvent(new Event('visibilitychange'));
+  });
+}
+
+/**
+How high an element is drawn, from the compiled CSS.
+*/
+function depth(element: Element) {
+  return Number(getComputedStyle(element).zIndex);
+}
+
 async function wait(ms: number) {
   await act(async () => {
     await vi.advanceTimersByTimeAsync(ms);
@@ -386,6 +406,23 @@ describe('with no photos to show', () => {
 });
 
 describe('a change of photo', () => {
+  it('does not come while the tab is hidden, and comes again when it is shown', async () => {
+    serve();
+    renderUi(<Wall />);
+    await goIdle();
+    const before = sources();
+    try {
+      setShown(false);
+      await wait(60 * SECOND);
+      expect(sources()).toEqual(before);
+    } finally {
+      setShown(true);
+      Reflect.deleteProperty(document, 'visibilityState');
+    }
+    await wait(10 * SECOND);
+    expect(sources().filter((source, index) => source !== before[index])).toHaveLength(1);
+  });
+
   it('waits for the next picture to be decoded before it plays', async () => {
     const pending: (() => void)[] = [];
     const decode = vi.fn(
@@ -527,9 +564,12 @@ describe('dimming', () => {
     await goIdle();
     const alert = screen.getByRole('region', { name: 'Alerts' });
     const layer = idle()?.querySelector('[data-dim]');
-    expect(layer).not.toBeNull();
-    expect(layer?.contains(alert)).toBe(false);
-    expect(layer?.compareDocumentPosition(alert)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+    if (!layer) throw new Error('no dark layer');
+    // The wake hint is drawn above the dark layer too, at full brightness.
+    const hint = screen.getByText('Touch anywhere to open the wall');
+    expect(depth(hint)).toBeGreaterThan(depth(layer));
+    expect(layer.contains(alert)).toBe(false);
+    expect(layer.compareDocumentPosition(alert)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
   });
 });
 
@@ -557,11 +597,21 @@ describe('the wake', () => {
       renderUi(<Wall />);
       await goIdle();
       expect(request).toHaveBeenCalledWith('screen');
+      // The browser lets go when the tab is hidden: it is asked for again when shown.
+      setShown(false);
+      setShown(true);
+      await wait(0);
+      expect(request).toHaveBeenCalledTimes(2);
       fireEvent.keyDown(document.body, { key: 'a' });
       await wait(0);
-      expect(release).toHaveBeenCalledTimes(1);
+      expect(release).toHaveBeenCalled();
+      setShown(false);
+      setShown(true);
+      await wait(0);
+      expect(request).toHaveBeenCalledTimes(2);
     } finally {
       Reflect.deleteProperty(navigator, 'wakeLock');
+      Reflect.deleteProperty(document, 'visibilityState');
     }
   });
 

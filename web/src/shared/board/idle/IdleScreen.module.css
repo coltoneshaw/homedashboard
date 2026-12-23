@@ -24,7 +24,7 @@
 .screen > .wake {
   position: absolute;
   inset: 0;
-  z-index: 2;
+  z-index: 3;
   pointer-events: auto;
   background: transparent;
   border: 0;
@@ -34,7 +34,7 @@
 
 .connect {
   position: relative;
-  z-index: 3;
+  z-index: 4;
   pointer-events: auto;
 }
 
@@ -502,9 +502,10 @@
   }
 }
 
+/* Above the dark layer, at full brightness; below the wake button. */
 .hint {
   position: absolute;
-  z-index: 1;
+  z-index: 2;
   right: calc(var(--idle-gap) * 3);
   bottom: calc(var(--idle-gap) * 3);
   padding: var(--mantine-spacing-xs) var(--mantine-spacing-lg);
