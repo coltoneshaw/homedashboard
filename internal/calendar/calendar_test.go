@@ -515,7 +515,7 @@ func TestTheCalendarIsReadFromGoogle(t *testing.T) {
 	}
 
 	// While a screen is asking, it is read every minute, and only what
-	// changed: a practice is cancelled and a recital appears.
+	// changed: a practice is canceled and a recital appears.
 	fake.set(func(f *fakeGoogle) {
 		f.changes["family@group.example.test"] = `{"id":"e-soccer","status":"cancelled"},` + recital
 		f.asked = nil

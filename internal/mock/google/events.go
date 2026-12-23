@@ -171,7 +171,7 @@ func (e *event) occurrences(horizon time.Time) []event {
 
 // singles is a calendar's events as a reader that asks for singleEvents sees
 // them: a repeating event is its occurrences, each as it was changed, and
-// cancelled when the whole is.
+// canceled when the whole is.
 func (c *calendar) singles(horizon time.Time) []event {
 	var out []event
 	for _, e := range c.events {
@@ -191,7 +191,7 @@ func (c *calendar) singles(horizon time.Time) []event {
 }
 
 // occurrence is one occurrence of a repeating event as it stands: the
-// exception made to it, if there is one, and cancelled if the event is.
+// exception made to it, if there is one, and canceled if the event is.
 func (c *calendar) occurrence(master *event, generated event) event {
 	if master.Status == "cancelled" {
 		generated.Status = "cancelled"

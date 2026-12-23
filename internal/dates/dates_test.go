@@ -192,7 +192,7 @@ func TestDateIsAStringInJSON(t *testing.T) {
 		t.Fatal(err)
 	}
 	if string(b) != `{"on":"2026-12-25"}` {
-		t.Fatalf("marshalled as %s", b)
+		t.Fatalf("marshaled as %s", b)
 	}
 	var back payload
 	if err := json.Unmarshal(b, &back); err != nil || back.On != MustParse("2026-12-25") {
