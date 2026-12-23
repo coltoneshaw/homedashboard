@@ -22,7 +22,7 @@ describe('PersonCard', () => {
         goal="Read 20 books · 12 done"
       />,
     );
-    expect(screen.getByText('1 left')).toBeVisible();
+    expect(screen.getByText('1 of 2 left')).toBeVisible();
     expect(screen.getByText('Read 20 books · 12 done')).toBeVisible();
     await userEvent.click(screen.getByRole('checkbox', { name: 'Feed the dogs' }));
     expect(onToggle).toHaveBeenCalledWith('dogs', true);

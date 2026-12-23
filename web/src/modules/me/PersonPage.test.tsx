@@ -62,7 +62,7 @@ describe('PersonPage', () => {
     expect(screen.getByRole('link', { name: 'Admin' })).toHaveAttribute('href', '/admin');
     expect(screen.queryByText("What's next")).not.toBeInTheDocument();
     expect(await screen.findByRole('checkbox', { name: /Book the dentist/ })).toBeVisible();
-    expect(screen.getByText('1 to go')).toBeVisible();
+    expect(screen.getByText('1 of 1 to go')).toBeVisible();
     expect(screen.queryByRole('textbox', { name: 'New to-do' })).not.toBeInTheDocument();
   });
 

@@ -1,8 +1,7 @@
-import { ScrollArea } from '@mantine/core';
 import type { ReactNode } from 'react';
-import { Text, Tile } from '@/shared/ds';
+import { FitList, Text, Tile } from '@/shared/ds';
 import type { TodoRow } from './api/todoRows';
-import { TodoRows } from './tasks/TodoRows';
+import { TodoLine } from './tasks/TodoRows';
 
 interface QuickTodosProperties {
   todos: readonly TodoRow[];
@@ -16,6 +15,10 @@ interface QuickTodosProperties {
   */
   onEdit?: (taskId: number) => void;
   /**
+  Opens every row. "+N more" is a button with it.
+  */
+  onMore?: () => void;
+  /**
   The Add field under the list, when whoever is here may add.
   */
   add?: ReactNode;
@@ -23,16 +26,25 @@ interface QuickTodosProperties {
 
 /**
 A person's own list for today: tick things off, open a task to change it, and
-add one.
+add one. The rows that fit whole, then "+N more"; the Add field always shows
+under them.
 */
-export function QuickTodos({ todos, left, onToggle, onEdit, add }: QuickTodosProperties) {
+export function QuickTodos({ todos, left, onToggle, onEdit, onMore, add }: QuickTodosProperties) {
   return (
-    <Tile label="Quick to-dos" hint={left === 0 ? 'All done' : `${left} to go`}>
+    <Tile
+      label="Quick to-dos"
+      hint={left === 0 ? 'All done' : `${String(left)} of ${String(todos.length)} to go`}
+    >
       {todos.length === 0 ? <Text tone="quiet">Nothing to do today</Text> : null}
-      {/* The rows scroll inside a tile with no room left; the Add field stays in view under them. */}
-      <ScrollArea flex={1} mih={0} type="auto" offsetScrollbars>
-        <TodoRows todos={todos} onToggle={onToggle} onEdit={onEdit} />
-      </ScrollArea>
+      <FitList
+        label="Quick to-dos"
+        noun="to-dos"
+        items={todos}
+        keyOf={(todo) => todo.id}
+        {...(onMore ? { onMore } : {})}
+      >
+        {(todo) => <TodoLine todo={todo} onToggle={onToggle} onEdit={onEdit} />}
+      </FitList>
       {add}
     </Tile>
   );

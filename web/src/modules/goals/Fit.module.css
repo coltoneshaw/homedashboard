@@ -6,3 +6,18 @@
   min-height: 0;
   overflow: hidden;
 }
+
+/* What is in it may shrink to the room as well. */
+.fit > * {
+  min-height: 0;
+}
+
+/* Where the tile grows with what is in it, nothing is held back: the tile grows to hold the most, and a list keeps its floor of rows. */
+.fit[data-grows],
+.fit[data-grows] > * {
+  min-height: min-content;
+}
+
+.fit[data-grows] {
+  overflow: visible;
+}

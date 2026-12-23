@@ -290,10 +290,10 @@ describe("a card's number is the dock's", () => {
         },
       },
     });
-    expect(await screen.findByText('2 left')).toBeVisible();
+    expect(await screen.findByText(/^2 of \d+ left$/)).toBeVisible();
     const before = reads;
     await userEvent.click(await screen.findByRole('checkbox', { name: /Feed the dogs/ }));
-    expect(await screen.findByText('1 left')).toBeVisible();
+    expect(await screen.findByText(/^1 of \d+ left$/)).toBeVisible();
     expect(reads).toBeGreaterThan(before);
   });
 
@@ -314,7 +314,7 @@ describe("a card's number is the dock's", () => {
           }),
       },
     });
-    expect(await screen.findByText('2 left')).toBeVisible();
+    expect(await screen.findByText(/^2 of \d+ left$/)).toBeVisible();
     expect(screen.getByRole('checkbox', { name: /Due Friday/ })).toBeVisible();
   });
 });

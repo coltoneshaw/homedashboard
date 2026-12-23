@@ -156,26 +156,22 @@ export function WeekView({
         days={aheadOf(list, family.people, from, now.timezone, now.today)}
         spans={spansOf(list, family.people, now.timezone)}
         onPick={onPick}
-        {...((hasSteps || actions) && {
-          actions: (
-            <Group gap="xs" wrap="nowrap">
-              {hasSteps && (
-                <StepNav
-                  unit="week"
-                  onStep={(by) => {
-                    setWeeks(weeks + by);
-                  }}
-                  {...(weeks !== 0 && {
-                    onToday: () => {
-                      setWeeks(0);
-                    },
-                  })}
-                />
-              )}
-              {actions && <AddButtons actions={actions} />}
-            </Group>
+        {...(hasSteps && {
+          nav: (
+            <StepNav
+              unit="week"
+              onStep={(by) => {
+                setWeeks(weeks + by);
+              }}
+              {...(weeks !== 0 && {
+                onToday: () => {
+                  setWeeks(0);
+                },
+              })}
+            />
           ),
         })}
+        {...(actions && { actions: <AddButtons actions={actions} /> })}
         {...(maxLines !== undefined && { maxLines })}
         {...(isOpenable && {
           onOpen: () => {
