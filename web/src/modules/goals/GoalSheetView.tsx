@@ -119,7 +119,12 @@ export function GoalSheetView({ subject, onClose }: SheetProperties) {
       ) : null}
       {shown ? (
         <>
-          <GoalFormDialog goal={shown} isOpen={open === 'edit'} onClose={stop} />
+          <GoalFormDialog
+            goal={shown}
+            isOpen={open === 'edit'}
+            onClose={stop}
+            onDeleted={onClose}
+          />
           <EndGoalDialog goal={shown} isOpen={open === 'end'} onClose={stop} />
         </>
       ) : null}

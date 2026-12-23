@@ -550,6 +550,11 @@ interface FormProperties<Values> {
   */
   isBusy?: boolean;
   /**
+  Something at the start of the foot, apart from Cancel and the submit: a
+  Delete beside them.
+  */
+  footStart?: ReactNode;
+  /**
   Anything between the fields and the buttons that is not a field.
   */
   children?: ReactNode;
@@ -575,6 +580,7 @@ export function Form<Values>({
   onCancel,
   error,
   isBusy = false,
+  footStart,
   children,
 }: FormProperties<Values>) {
   const [hasTried, setHasTried] = useState(false);
@@ -591,6 +597,7 @@ export function Form<Values>({
   };
   const foot = (
     <Group justify="flex-end" pt="md" {...(isInDialog && { style: { flex: 'none' } })}>
+      {footStart ? <div style={{ marginRight: 'auto' }}>{footStart}</div> : null}
       {onCancel ? (
         <Button kind="quiet" onClick={onCancel} {...(isInDialog && { h: 44 })}>
           Cancel

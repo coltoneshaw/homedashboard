@@ -60,6 +60,10 @@ interface CrudAdminProperties<Row extends { id: string }> {
   */
   onRemove?: (id: string) => void;
   /**
+  The word for taking a row away, "Remove" when left out.
+  */
+  removeWord?: string;
+  /**
   Brings a row's answers back into line after each change in the form, when
   one answer limits another.
   */
@@ -89,6 +93,7 @@ export function CrudAdmin<Row extends { id: string }>({
   onAdd,
   onSave,
   onRemove,
+  removeWord = 'Remove',
   settle,
   isStacking = false,
   children,
@@ -168,7 +173,7 @@ export function CrudAdmin<Row extends { id: string }>({
             {onRemove && (
               <IconButton
                 kind="soft-danger"
-                label={`Remove ${nameOf(row)}`}
+                label={`${removeWord} ${nameOf(row)}`}
                 onClick={() => {
                   setRemoving(row);
                 }}
@@ -210,8 +215,8 @@ export function CrudAdmin<Row extends { id: string }>({
         onClose={() => {
           setRemoving(undefined);
         }}
-        title={removing ? `Remove ${nameOf(removing)}?` : 'Remove'}
-        confirmLabel="Remove"
+        title={removing ? `${removeWord} ${nameOf(removing)}?` : removeWord}
+        confirmLabel={removeWord}
         onConfirm={() => {
           if (removing) onRemove?.(removing.id);
         }}
