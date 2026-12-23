@@ -3,6 +3,7 @@ package buildtest
 import (
 	"fmt"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"regexp"
 	"strings"
@@ -78,6 +79,7 @@ func TestCISummaryJobsGateEveryShard(t *testing.T) {
 			t.Errorf("ci.yml has no job %q, which branch protection requires", name)
 		}
 	}
+	needed := map[string]bool{}
 	for _, tc := range []struct {
 		summary string
 		shards  []string
@@ -101,6 +103,9 @@ func TestCISummaryJobsGateEveryShard(t *testing.T) {
 		if !strings.Contains(body, "!= ") && !strings.Contains(body, `= success`) {
 			t.Errorf("%s does not check results", tc.summary)
 		}
+		for _, n := range got {
+			needed[n] = true
+		}
 		for _, shard := range tc.shards {
 			if jobs[shard] == "" {
 				t.Errorf("%s needs %s, which is not a job", tc.summary, shard)
@@ -113,7 +118,7 @@ func TestCISummaryJobsGateEveryShard(t *testing.T) {
 		case "go", "web", "e2e", "compose", "image":
 			continue
 		}
-		if !strings.Contains(jobs["go"], name) && !strings.Contains(jobs["web"], name) {
+		if !needed[name] {
 			t.Errorf("job %s is in neither summary, so a failure in it would not fail the gate", name)
 		}
 	}
@@ -207,6 +212,55 @@ func TestCIGoTestHalvesKeepTheDatabaseGuards(t *testing.T) {
 			}
 			if !strings.Contains(out, "-p homedashboard-test ") {
 				t.Errorf("without WORKER want the shared test database:\n%s", out)
+			}
+		})
+	}
+}
+
+// runMakeReal runs make for real (no -n) in the repository root. Only for
+// targets that touch no database and no port.
+func runMakeReal(t *testing.T, args ...string) (string, error) {
+	t.Helper()
+	// PKGS is named on the command line: a quick check's slot puts a narrower
+	// one in the environment, and the groups are measured against all packages.
+	cmd := exec.Command("make", append([]string{"--no-print-directory", "PKGS=./cmd/... ./internal/..."}, args...)...)
+	cmd.Dir = repoRoot(t)
+	out, err := cmd.CombinedOutput()
+	return string(out), err
+}
+
+// go-groups-check is what keeps the two Go test halves exactly every package.
+// It runs for real here: a group A naming a package that does not exist, or
+// naming one twice, must fail the gate, and the real group A must pass.
+func TestGoGroupsCheckFailsOnABadGroupA(t *testing.T) {
+	t.Parallel()
+	tests := []struct {
+		name    string
+		groupA  string
+		wantErr bool
+		want    string
+	}{
+		{"the real group", "", false, "==> go test groups:"},
+		{"a package that does not exist", "./internal/httpapi ./internal/nosuchpackage", true, "matches no package"},
+		// go list names a package once however often it is listed, so a doubled
+		// entry cannot put a package in both halves: B still leaves it out.
+		{"a package twice", "./internal/httpapi ./internal/httpapi", false, "52 in B, 53 in all"},
+		{"a pattern over a package already listed", "./internal/money/... ./internal/money", false, "==> go test groups:"},
+		{"no group A at all", " ", true, "matches no package"},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			args := []string{"go-groups-check"}
+			if tc.groupA != "" {
+				args = append(args, "GO_TEST_A="+tc.groupA)
+			}
+			out, err := runMakeReal(t, args...)
+			if (err != nil) != tc.wantErr {
+				t.Fatalf("error = %v, want error %v:\n%s", err, tc.wantErr, out)
+			}
+			if !strings.Contains(out, tc.want) {
+				t.Errorf("output lacks %q:\n%s", tc.want, out)
 			}
 		})
 	}
