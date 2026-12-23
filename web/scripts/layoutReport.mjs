@@ -51,6 +51,9 @@
 //     or scroll to say so.
 //  2e. empty: a list that fits its rows to the room (FitList) shows no row
 //     while it has some: only its "+N more" line ("6 jobs") is drawn.
+//  2f. over: on a board that fits its window (data-board), a tile's body runs
+//     past its foot. There no fade excuses 2c, 2d or 2f: a tile ends on a
+//     whole row or "+N more", and a sentence fits or is left out whole.
 //  3b. small image: a picture or meal art drawn under 24px either way.
 //  4. sideways: the document is wider than the window.
 //  5. dock: scrolled to the end, the dock's box intersects the lowest tile.
@@ -226,6 +229,8 @@ function measure() {
     return false;
   };
 
+  // A board that fits its window: what it promises is stricter (2f, and no fade excuses).
+  const fitted = document.querySelector('[data-board]') !== null;
   for (const tile of tiles) {
     const name = nameOf(tile);
     const t = box(tile);
@@ -293,12 +298,18 @@ function measure() {
         r.right <= c.right + 1
       );
     };
+    // On a board that fits its window (data-board) a fade excuses nothing: a
+    // tile there ends on a whole row or "+N more".
+    const isFaded = (n) =>
+      !fitted &&
+      (style(n).maskImage !== 'none' ||
+        Boolean(style(n).webkitMaskImage && style(n).webkitMaskImage !== 'none'));
     const cued = (n) =>
-      style(n).maskImage !== 'none' ||
-      (style(n).webkitMaskImage && style(n).webkitMaskImage !== 'none') ||
+      isFaded(n) ||
       [...n.querySelectorAll('[data-more]')].some((more) => shown(more) && isWholeIn(more, n));
     // A fade on anything from the line up to the part says the part holds more.
     const isMasked = (el, n) => {
+      if (fitted) return false;
       for (let m = el; m && m !== n.parentElement; m = m.parentElement) {
         const ms = style(m);
         if (ms.maskImage !== 'none' || (ms.webkitMaskImage && ms.webkitMaskImage !== 'none')) {
@@ -403,6 +414,14 @@ function measure() {
         name,
         `hidden: ${inner.scrollHeight - inner.clientHeight}px below the tile's foot, no "+N more" or fade`,
       );
+    } else if (fitted) {
+      // 2f. over: on a board that fits its window, the tile's body runs past
+      // its foot (data-over, which the tile sets itself), so its last row is
+      // cut there, whatever is drawn over it.
+      const over = tile.querySelector('[data-over]');
+      if (over && shown(over)) {
+        add(name, `over: ${over.scrollHeight - over.clientHeight}px past the tile's foot on a fitted board`);
+      }
     }
     for (const el of [tile, tile.firstElementChild]) {
       if (!el) continue;

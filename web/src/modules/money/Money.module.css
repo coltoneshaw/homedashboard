@@ -6,6 +6,8 @@ The Money tiles at each size. Lengths come from the theme spacing.
 .bar {
   position: relative;
   height: calc(var(--mantine-spacing-xs) * 1.5);
+  /* Room for the marks, which stand out above and below it, so a tile counts them in its height. */
+  margin-block: calc(var(--mantine-spacing-xs) * 0.75);
   border-radius: var(--mantine-spacing-xs);
   background: color-mix(in srgb, currentColor 16%, transparent);
 }
@@ -77,7 +79,8 @@ The Money tiles at each size. Lengths come from the theme spacing.
   font-family: var(--mantine-font-family-headings);
   font-weight: var(--mantine-heading-font-weight);
   font-size: var(--mantine-h1-font-size);
-  line-height: 1;
+  /* Tall enough for the heading face's glyphs, so the number never runs past its own line. */
+  line-height: 1.2;
 }
 
 .big[data-phone] {

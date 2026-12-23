@@ -251,24 +251,6 @@ it is room for a tile's count, which sits over its corner.
   }
 
   /*
-  A board that scrolls keeps a strip at its foot, under the rows it shows:
-  wherever it rests, the top of the next row shows there and fades out above
-  the dock, so there is always a sign of more below. The strip is taken from
-  the room before its rows are worked out, so a row is never cut by it.
-  */
-  .room[data-board][data-scrolls] {
-    --room-peek: calc(var(--mantine-spacing-xl) * 1.5);
-
-    padding-bottom: calc(var(--room-edge) + var(--room-peek));
-    scroll-padding-block-end: calc(var(--room-edge) + var(--room-peek));
-    mask-image: linear-gradient(
-      to bottom,
-      black calc(100% - var(--room-edge) - var(--room-peek)),
-      transparent
-    );
-  }
-
-  /*
   Tall enough to scroll to the last place it rests (--rows-end rows), which
   may leave room below the last row rather than cut a tile at the top.
   */

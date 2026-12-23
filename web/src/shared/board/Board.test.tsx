@@ -70,7 +70,7 @@ const defaults: readonly Placement[] = [
   { id: 'other.thing', widget: 'other.thing', size: '1x1' },
 ];
 
-function SampleBoard({ follows, fits = true }: { follows?: readonly Placement[]; fits?: boolean }) {
+function SampleBoard({ follows, fits = false }: { follows?: readonly Placement[]; fits?: boolean }) {
   const [isArranging, setIsArranging] = useState(false);
   const layout = useBoardLayout('sample', {
     defaults,
@@ -109,11 +109,24 @@ describe('Board', () => {
     { arranging: false, snaps: true },
     { arranging: true, snaps: false },
   ])('arranging $arranging: the room snaps to rows: $snaps', async ({ arranging, snaps }) => {
-    const { container } = renderUi(<SampleBoard />);
+    const { container } = renderUi(<SampleBoard fits />);
     if (arranging) await userEvent.click(await screen.findByRole('button', { name: 'Arrange' }));
     const room = container.querySelector('[data-board]');
     expect(room?.hasAttribute('data-arranging')).toBe(!snaps);
   });
+
+  // Every page but a fitted one keeps the Add square after its tiles while arranging.
+  it.each([{ fits: false }, { fits: true }])(
+    'fits $fits: arranging shows the Add square after the tiles',
+    async ({ fits }) => {
+      const { container } = renderUi(<SampleBoard fits={fits} />);
+      await userEvent.click(await screen.findByRole('button', { name: 'Arrange' }));
+      expect(container.querySelector('[data-board]') !== null).toBe(fits);
+      const add = screen.getByRole('button', { name: 'Add a widget' });
+      const grid = add.closest('[data-fill]');
+      expect(grid?.lastElementChild?.contains(add)).toBe(true);
+    },
+  );
 
   // Only a page that fits its window marks its board; every other page is as it was.
   it.each([

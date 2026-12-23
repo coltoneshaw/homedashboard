@@ -167,7 +167,7 @@ What that means for a widget: it is scaled, not rearranged. A tile that should s
 
 ### A board that fits its window
 
-A page turns this on with `fits` on `BoardPage`. On a window wider than tall its board fits between the header and the dock: the rows share that height down to `--wall-row-least` (12.5rem). Below that, the board shows a whole number of rows and scrolls a row at a time, resting only where no tile is cut at the top or bottom, with the top of the next row showing under a fade. A tile draws into the box it gets: a list shows fewer rows and says "+N more", a picture shrinks. On a window taller than wide the tiles stack and the page scrolls, as on any other page.
+A page turns this on with `fits` on `BoardPage`. On a window wider than tall its board fits between the header and the dock: the rows share that height down to `--wall-row-least` (12.5rem). Below that, the board shows a whole number of rows and scrolls a row at a time, resting only where no tile is cut at the top or bottom. No part of the next row shows: the scroll brings it up whole. A tile draws into the box it gets: a list shows as many whole rows as fit and says "+N more", a picture shrinks, a sentence fits or is left out whole. A tile there never ends under a fade. On a window taller than wide the tiles stack and the page scrolls, as on any other page.
 
 A page turns `fits` on only when the layout report (`web/scripts/layoutReport.mjs`) gives it no more faults than without, at every size, on one seeded snapshot. Money is the first. When every board page fits, `fits` stops being a choice and the old way goes.
 

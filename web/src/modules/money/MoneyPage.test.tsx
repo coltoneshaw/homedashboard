@@ -1,9 +1,11 @@
 import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { MoneyBudget } from '@/lib/wire';
-import { refuse, renderUi, stubApi } from '@/test/renderUi';
+import { fitGap, fitLayout, fitLine, fitRow } from '@/test/fitLayout';
+import { refuse, renderModule, renderUi, stubApi } from '@/test/renderUi';
 import { moneyBudget, moneyCategory, moneyGroup, session } from '@/test/wireFixtures';
+import { moneyModule } from './module';
 import { MoneyPage } from './MoneyPage';
 import { moneyDefaults as defaults } from './moneyDefaults';
 import { YearSoFarTile } from './MoneyTiles';
@@ -30,6 +32,10 @@ function open(budget: MoneyBudget = moneyBudget()) {
   renderUi(<MoneyPage />, { route: '/money' });
 }
 
+afterEach(() => {
+  vi.restoreAllMocks();
+});
+
 describe('MoneyPage', () => {
   it('starts with all six tiles at their declared sizes', () => {
     expect(defaults.map((d) => `${d.widget}:${d.size}`)).toEqual([
@@ -48,15 +54,39 @@ describe('MoneyPage', () => {
     const rows = within(
       await screen.findByRole('list', { name: 'Budget by category' }, { timeout: 5000 }),
     ).getAllByRole('listitem');
-    // The first line counts them; the pot is not a limit, so it is not a bar here.
-    expect(rows).toHaveLength(4);
-    expect(rows[0]).toHaveTextContent('1 over · 0 close · 2 on track');
-    expect(rows[1]).toHaveTextContent('Eating out');
-    expect(rows[1]).toHaveTextContent('132%');
-    expect(rows[1]).toHaveTextContent('Over the limit');
-    expect(rows[2]).toHaveTextContent('Kids activities');
-    expect(rows[2]).toHaveTextContent('72%');
-    expect(rows[3]).toHaveTextContent('Groceries');
+    // A line over the list counts them; the pot is not a limit, so it is not a bar here.
+    expect(screen.getByText('1 over · 0 close · 2 on track')).toBeVisible();
+    expect(rows).toHaveLength(3);
+    expect(rows[0]).toHaveTextContent('Eating out');
+    expect(rows[0]).toHaveTextContent('132%');
+    expect(rows[0]).toHaveTextContent('Over the limit');
+    expect(rows[1]).toHaveTextContent('Kids activities');
+    expect(rows[1]).toHaveTextContent('72%');
+    expect(rows[2]).toHaveTextContent('Groceries');
+  });
+
+  // On a board that fits its window the tile gets a fixed box: it shows the
+  // rows that fit whole, and "+N more" opens every limit.
+  it('shows the limits that fit whole and opens the rest from "+N more"', async () => {
+    fitLayout(fitRow + fitGap + fitLine);
+    renderModule(moneyModule, {
+      at: '/money',
+      api: {
+        'GET /session': () => session({ kind: 'pin', canAdmin: true, personId: 1, role: 'parent' }),
+        'GET /boards/{key}': () => refuse(404, 'none'),
+        'GET /money/budget': () => moneyBudget(),
+      },
+    });
+    const rows = await screen.findByRole('list', { name: 'Budget by category' });
+    expect(within(rows).getAllByRole('listitem')).toHaveLength(1);
+    expect(within(rows).getByText('Eating out')).toBeVisible();
+    await userEvent.click(screen.getByRole('button', { name: 'Show all 3 limits' }));
+    const sheet = await screen.findByRole('list', { name: 'Every limit' });
+    expect(
+      within(sheet)
+        .getAllByRole('listitem')
+        .map((row) => within(row).getByText(/^(Eating out|Kids activities|Groceries)$/).textContent),
+    ).toEqual(['Eating out', 'Kids activities', 'Groceries']);
   });
 
   it('does not label the budget as sample content', async () => {
@@ -76,10 +106,10 @@ describe('MoneyPage', () => {
     const rows = within(
       await screen.findByRole('list', { name: 'Budget by category' }),
     ).getAllByRole('listitem');
-    expect(rows).toHaveLength(2);
-    expect(rows[0]).toHaveTextContent('0 over · 0 close · 1 on track');
-    expect(rows[1]).toHaveTextContent("Fi's pocket money");
-    expect(rows[1]).toHaveTextContent('25%');
+    expect(screen.getByText('0 over · 0 close · 1 on track')).toBeVisible();
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toHaveTextContent("Fi's pocket money");
+    expect(rows[0]).toHaveTextContent('25%');
     expect(
       within(screen.getByRole('list', { name: 'Budget by category' })).queryByText('Groceries'),
     ).toBeNull();

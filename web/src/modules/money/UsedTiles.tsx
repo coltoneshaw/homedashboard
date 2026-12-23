@@ -13,6 +13,7 @@ import {
   Text,
   tileSpan,
   Title,
+  useFitting,
   useIsNumbersHidden,
 } from '@/shared/ds';
 import { addDays, monthDay } from '@/lib/dates';
@@ -33,38 +34,49 @@ function totalWords(used: number, gone: number): string {
   return used > gone ? 'Ahead of the month' : 'Behind the month';
 }
 
-function headline(data: MoneyBudget, isBadged = true) {
+function Headline({ data, isBadged = true }: { data: MoneyBudget; isBadged?: boolean }) {
   const used = data.total?.percent ?? 0;
   const money = totalCents(data);
   const isAhead = used > data.gone;
+  const parts = [
+    <Big key="big" value={`${used}%`} small="used" />,
+    <Stack key="bar" gap="xs">
+      <Flex justify="space-between" wrap="wrap" columnGap="sm">
+        <Text size="sm" style={{ whiteSpace: 'nowrap' }}>
+          {money ? (
+            <Figure value={`${formatCents(money.spent)} of ${formatCents(money.limit)}`} />
+          ) : (
+            'Today'
+          )}
+        </Text>
+        {money ? <Text size="sm">Today</Text> : null}
+      </Flex>
+      <ThinBar
+        value={used}
+        color={limitFill(used)}
+        marks={[{ at: data.gone, color: 'currentColor' }]}
+        label={`Budget ${used} percent used, ${data.gone} percent of the month gone`}
+      />
+    </Stack>,
+    ...(isBadged
+      ? [
+          <Box key="badge">
+            <Badge size="md" tone={isAhead ? 'attention' : 'plain'}>
+              {totalWords(used, data.gone)}
+            </Badge>
+          </Box>,
+        ]
+      : []),
+  ];
+  // A short tile keeps the number and drops the rest whole, the word first.
+  const { ref, shown } = useFitting<HTMLDivElement>(
+    1,
+    `${String(used)} ${String(data.gone)} ${String(isBadged)}`,
+    false,
+  );
   return (
-    <Stack gap="sm" justify="space-between" h="100%">
-      <Big value={`${used}%`} small="used" />
-      <Stack gap="xs">
-        <Flex justify="space-between" wrap="wrap" columnGap="sm">
-          <Text size="sm" style={{ whiteSpace: 'nowrap' }}>
-            {money ? (
-              <Figure value={`${formatCents(money.spent)} of ${formatCents(money.limit)}`} />
-            ) : (
-              'Today'
-            )}
-          </Text>
-          {money ? <Text size="sm">Today</Text> : null}
-        </Flex>
-        <ThinBar
-          value={used}
-          color={limitFill(used)}
-          marks={[{ at: data.gone, color: 'currentColor' }]}
-          label={`Budget ${used} percent used, ${data.gone} percent of the month gone`}
-        />
-      </Stack>
-      {isBadged ? (
-        <Box>
-          <Badge size="md" tone={isAhead ? 'attention' : 'plain'}>
-            {totalWords(used, data.gone)}
-          </Badge>
-        </Box>
-      ) : null}
+    <Stack ref={ref} gap="sm" justify="space-between" h="100%" mih={0} style={{ overflow: 'hidden' }}>
+      {parts.slice(0, shown ?? parts.length)}
     </Stack>
   );
 }
@@ -225,14 +237,14 @@ export function BudgetUsedTile({ size }: WidgetProperties<unknown>) {
       info="The dark mark on the bar is today. The line is the month so far; the faint line is an even pace."
     >
       {(data) => {
-        if (cols === 1) return headline(data);
+        if (cols === 1) return <Headline data={data} />;
         const projected = projectedPercent(data.total?.percent ?? 0, data.gone);
         const money = totalCents(data);
         if (rows === 1) {
           return (
             <Box ref={ref} className={pick(classes, 'usedWide')}>
               <Box className={pick(classes, 'usedCols')}>
-                <Box miw={0}>{headline(data, isNarrow)}</Box>
+                <Box miw={0}>{<Headline data={data} isBadged={isNarrow} />}</Box>
                 <Box miw={0}>{stats(data, 'sm', 'column')}</Box>
                 <Box className={pick(classes, 'usedChart')}>
                   <MonthLine data={data} isCompact />
@@ -244,7 +256,7 @@ export function BudgetUsedTile({ size }: WidgetProperties<unknown>) {
         return (
           <Stack flex={1} gap="lg" mih={0}>
             <Flex gap="xl" align="stretch">
-              <Box flex={1}>{headline(data)}</Box>
+              <Box flex={1}><Headline data={data} /></Box>
               <Box flex={1} style={{ display: 'flex' }}>
                 {remaining(data)}
               </Box>

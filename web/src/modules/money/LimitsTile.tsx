@@ -1,16 +1,18 @@
 import { Box, Stack } from '@mantine/core';
-import { WidgetTile } from '@/shared/board';
-import type { WidgetProperties } from '@/shared/board';
+import { useOpenSheet, WidgetTile } from '@/shared/board';
+import type { SheetProperties, WidgetProperties } from '@/shared/board';
 import {
   Figure,
+  FitList,
   limitFill,
   limitMark,
   ListRow,
   RowList,
-  rowsForSize,
+  Sheet,
   Text,
   tileSpan,
 } from '@/shared/ds';
+import { QueryState } from '@/shared/ui/QueryState';
 import type { MoneyBudget, MoneyCategory } from '@/lib/wire';
 import { amountWords } from './amounts';
 import { categoryWords, limitCounts } from './budgetFacts';
@@ -19,6 +21,11 @@ import { Big, ThinBar } from './parts';
 import { useBudget } from './useBudget';
 
 const SCALE = 120;
+
+/**
+The sheet that holds every limit, opened from the tile's "+N more".
+*/
+export const BUDGET_SHEET = 'money.budget';
 
 function CategoryRow({
   category,
@@ -85,6 +92,7 @@ lists them all with what each means in words.
 */
 export function BudgetTile({ size }: WidgetProperties<unknown>) {
   const budget = useBudget();
+  const { open } = useOpenSheet();
   const { cols, rows } = tileSpan(size);
   return (
     <WidgetTile
@@ -99,46 +107,54 @@ export function BudgetTile({ size }: WidgetProperties<unknown>) {
         const categories = byAttention(data.categories);
         const worst = categories[0];
         if (cols === 1 && worst) return <Worst data={data} worst={worst} />;
-        const shown = categories.slice(0, rowsForSize(size, [3, 5]));
         const { over, close, onTrack } = limitCounts(data.categories);
-        if (rows === 1) {
-          return (
-            <RowList label="Budget by category" total={categories.length} isSpread>
-              {shown.map((category) => (
-                <CategoryRow
-                  key={category.id}
-                  category={category}
-                  gone={data.gone}
-                  withWords={false}
-                />
-              ))}
-            </RowList>
-          );
-        }
-        // The summary line and the rows are one list so they space out evenly.
-        return (
-          <Stack
-            flex={1}
-            gap="xs"
-            justify="space-between"
-            role="list"
-            aria-label="Budget by category"
+        // As many whole rows as the tile has room for, packed from the top,
+        // and "+N more" opens them all.
+        const list = (
+          <FitList
+            label="Budget by category"
+            items={categories}
+            keyOf={(category) => category.id}
+            noun="limits"
+            signature={`${String(data.gone)} ${String(rows)}`}
+            onMore={() => {
+              open(BUDGET_SHEET);
+            }}
           >
-            <Box role="listitem">
-              <Text
-                size="md"
-                kind="strong"
-              >{`${over} over · ${close} close · ${onTrack} on track`}</Text>
-            </Box>
-            {shown.map((category) => (
-              <CategoryRow key={category.id} category={category} gone={data.gone} withWords />
-            ))}
-            {categories.length > shown.length ? (
-              <Text size="sm" tone="quiet">{`And ${categories.length - shown.length} more`}</Text>
-            ) : null}
+            {(category) => (
+              <CategoryRow category={category} gone={data.gone} withWords={rows > 1} />
+            )}
+          </FitList>
+        );
+        if (rows === 1) return list;
+        return (
+          <Stack flex={1} gap="xs" mih={0}>
+            <Text size="md" kind="strong">{`${over} over · ${close} close · ${onTrack} on track`}</Text>
+            {list}
           </Stack>
         );
       }}
     </WidgetTile>
+  );
+}
+
+/**
+Every limit, most urgent first, with what each means in words: what the
+tile's "+N more" opens.
+*/
+export function BudgetSheet({ subject, onClose }: SheetProperties) {
+  const budget = useBudget();
+  return (
+    <Sheet isOpen={subject !== undefined} onClose={onClose} title="Against the limits">
+      <QueryState query={budget} errorTitle="Could not load the budget">
+        {(data) => (
+          <RowList label="Every limit">
+            {byAttention(data.categories).map((category) => (
+              <CategoryRow key={category.id} category={category} gone={data.gone} withWords />
+            ))}
+          </RowList>
+        )}
+      </QueryState>
+    </Sheet>
   );
 }
