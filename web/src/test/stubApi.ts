@@ -37,6 +37,15 @@ function matcher(template: string): RegExp {
 }
 
 /**
+A stub's answer, held back or not, as the response fetch gives.
+*/
+async function asResponse(pending: unknown): Promise<Response> {
+  const answer: unknown = await pending;
+  if (answer instanceof Response) return answer;
+  return answer === undefined ? new Response(null, { status: 204 }) : Response.json(answer);
+}
+
+/**
 Stands in for the server. The keys are the generated route table's, so a
 stub for a route that does not exist, or an answer of the wrong shape, does
 not compile. A request no stub answers fails the test by name, so a screen
@@ -68,12 +77,7 @@ export function stubApi(stubs: Stubs) {
       }
       const body: unknown = typeof init?.body === 'string' ? JSON.parse(init.body) : undefined;
       const headers = new Headers(init?.headers);
-      return Promise.resolve(route.handler({ path, query: url.searchParams, headers, body })).then(
-        (answer) => {
-          if (answer instanceof Response) return answer;
-          return answer === undefined ? new Response(null, { status: 204 }) : Response.json(answer);
-        },
-      );
+      return asResponse(route.handler({ path, query: url.searchParams, headers, body }));
     }
     throw new Error(`unexpected request: ${method} ${url.pathname}`);
   };

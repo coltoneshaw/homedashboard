@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { PageBar, Text } from '@/shared/ds';
 import { refuse, renderUi, stubApi } from '@/test/renderUi';
 import { person, session } from '@/test/wireFixtures';
-import type { Notice, NoticeList } from '@/lib/wire';
+import type { Notice, NoticeList, Session } from '@/lib/wire';
 import { KidGate } from './KidGate';
 import { Screen } from './Screen';
 
@@ -21,8 +21,6 @@ const parentsOnly: Notice = {
   createdAt: '2026-12-14T08:00:00Z',
 };
 
-type Who = 'parent' | 'kid' | 'wall';
-
 /**
 How the server answers notices once the parent is gone: held back (the
 refetch still running) or refused (the refetch failed). Either way the
@@ -36,15 +34,14 @@ A server that answers notices by reader, as #434 has it: a parent is sent
 the parents-only notice; anyone else is answered as `afterwards` says.
 */
 function wallServer(afterwards: Afterwards) {
+  type Who = 'parent' | 'kid' | 'wall';
   const wall = { who: 'parent' as Who, noticeReads: 0 };
-  const sessionNow = () =>
-    session(
-      wall.who === 'parent'
-        ? { kind: 'pin', canAdmin: true, personId: 1, role: 'parent' }
-        : wall.who === 'kid'
-          ? { kind: 'pin', canAdmin: false, personId: 3, role: 'kid' }
-          : {},
-    );
+  const sessions: Record<Who, Partial<Session>> = {
+    parent: { kind: 'pin', canAdmin: true, personId: 1, role: 'parent' },
+    kid: { kind: 'pin', canAdmin: false, personId: 3, role: 'kid' },
+    wall: {},
+  };
+  const sessionNow = () => session(sessions[wall.who]);
   stubApi({
     'GET /session': () => sessionNow(),
     'GET /themes': () => ({ active: 'everyday', shown: '', themes: [] }),
