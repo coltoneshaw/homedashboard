@@ -45,10 +45,10 @@ import type {
   FilmList,
   GoalChange,
   GoalContainer,
+  GoalContainerChange,
   GoalContainerDetail,
   GoalContainerInput,
   GoalContainerList,
-  GoalContainerPatch,
   GoalDetail,
   GoalEntry,
   GoalEntryList,
@@ -189,7 +189,7 @@ export interface Routes {
   'GET /goal-containers': { query?: { state?: 'live' | 'put_away' | 'all' }; response: GoalContainerList };
   'POST /goal-containers': { body: GoalContainerInput; response: GoalContainer };
   'GET /goal-containers/{id}': { path: { id: number }; response: GoalContainerDetail };
-  'PATCH /goal-containers/{id}': { path: { id: number }; body: GoalContainerPatch; response: GoalContainer };
+  'PUT /goal-containers/{id}': { path: { id: number }; body: GoalContainerChange; response: GoalContainer };
   'GET /goal-containers/{id}/entries': { path: { id: number }; query?: { from?: string; to?: string }; response: GoalEntryList };
   'DELETE /goal-containers/{id}/put-away': { path: { id: number }; response: GoalContainer };
   'PUT /goal-containers/{id}/put-away': { path: { id: number }; response: GoalContainer };
@@ -353,7 +353,7 @@ export const routeTopics: { readonly [R in keyof Routes]?: readonly string[] } =
   'POST /devices/{id}/pin-unlock': ['devices'],
   'POST /devices/{id}/rotate': ['devices'],
   'POST /goal-containers': ['goals', 'todos', 'people'],
-  'PATCH /goal-containers/{id}': ['goals', 'todos', 'people'],
+  'PUT /goal-containers/{id}': ['goals', 'todos', 'people'],
   'DELETE /goal-containers/{id}/put-away': ['goals', 'todos', 'people'],
   'PUT /goal-containers/{id}/put-away': ['goals', 'todos', 'people'],
   'DELETE /goal-entries/{id}': ['goals', 'todos', 'people'],

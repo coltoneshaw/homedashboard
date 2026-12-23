@@ -1712,16 +1712,23 @@ export interface GoalContainerInput {
   sortOrder?: number /* int */;
 }
 /**
- * GoalContainerPatch is what changing a container takes: what is sent
- * changes, what is left out stays.
+ * GoalContainerChange is what changing a container takes: all of it, so
+ * what is left out is cleared (a date) or empty (a note, a question). A
+ * container does not move, so it has no parent here.
  */
-export interface GoalContainerPatch {
-  name?: string;
+export interface GoalContainerChange {
+  name: string;
   note?: string;
   question?: string;
+  /**
+   * StartOn and EndOn are left out for no date.
+   */
   startOn?: string;
   endOn?: string;
-  sortOrder?: number /* int */;
+  /**
+   * SortOrder is its place among those beside it.
+   */
+  sortOrder: number /* int */;
 }
 
 //////////
