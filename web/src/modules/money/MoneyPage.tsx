@@ -40,7 +40,8 @@ function OwnMoneyPage() {
     <BoardPage
       board="money"
       defaults={moneyDefaults}
-      title={`Money · ${monthName(today)}`}
+      title="Money"
+      detail={monthName(today)}
       isParentsBoard
     />
   );

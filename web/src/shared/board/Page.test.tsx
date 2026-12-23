@@ -56,7 +56,7 @@ describe('Page', () => {
       </Page>,
       { route: '/goals/reset' },
     );
-    expect(withControls.container.querySelectorAll('[class*="stacked"]')).toHaveLength(2);
+    expect(withControls.container.querySelectorAll('[class*="stacked"]')).toHaveLength(1);
     withControls.unmount();
     const plain = renderUi(<Page title="Goals">Body</Page>, { route: '/goals/reset' });
     expect(plain.container.querySelectorAll('[class*="stacked"]')).toHaveLength(0);

@@ -1,8 +1,13 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { IconHome } from '@tabler/icons-react';
+import { lockAudio } from '@/shared/sounds';
+import { PageBar } from '@/shared/ds';
 import { renderUi, stubApi } from '@/test/renderUi';
+import { sounds } from '@/test/wireFixtures';
 import type { Notice } from '@/lib/wire';
+import { defineModule } from './module';
 import { Screen } from './Screen';
 
 const notice = {
@@ -147,5 +152,94 @@ describe('Screen and the notices', () => {
     expect(face).not.toHaveTextContent(String(left + 2));
     expect(screen.getByRole('button', { name: 'Ada' })).toBeVisible();
     expect(screen.queryByRole('button', { name: 'Alex' })).not.toBeInTheDocument();
+  });
+});
+
+describe('Screen and its header', () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  // jsdom lays nothing out: every control is 120px wide, the header 320.
+  it.each([
+    { muted: false, pill: 'Tap anywhere to turn on sound' },
+    { muted: true, pill: 'Muted' },
+  ])(
+    'on a phone the sound pill stays in the row, never under More: $pill',
+    async ({ muted, pill }) => {
+      lockAudio();
+      vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(320);
+      vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockReturnValue(120);
+      stubApi({
+        'GET /modules': () => ({ modules: [] }),
+        'GET /notices': () => ({ notices: [] }),
+        'GET /calendar/sounds': () => sounds({ muted }),
+      });
+      renderUi(
+        <Screen active="/goals" header={<PageBar title="Goals" />}>
+          <p>The page</p>
+        </Screen>,
+        { route: '/goals' },
+      );
+      const status = await screen.findByRole('status', { name: pill });
+      const more = screen.getByRole('button', { name: 'More controls' });
+      await userEvent.click(more);
+      expect(screen.getByRole('group', { name: 'More controls' })).not.toContainElement(status);
+    },
+  );
+
+  it('on a phone no two buttons in the header and the dock share a name', async () => {
+    vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(320);
+    vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockReturnValue(120);
+    // The dock measures with getBoundingClientRect (Dock.test.tsx stubWidths):
+    // a 320 row, each page link 100 wide, the controls beside them 300.
+    vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (
+      this: Element,
+    ) {
+      const parent = this.parentElement;
+      let width = 0;
+      if ('step' in (this as HTMLElement).dataset) width = 320;
+      else if (parent !== null && 'step' in parent.dataset && this === parent.lastElementChild)
+        width = 300;
+      else if (parent?.getAttribute('aria-hidden') === 'true') width = 100;
+      return DOMRect.fromRect({ width, height: 40 });
+    });
+    // Eight pages: more than a phone's dock holds, so some go under its More.
+    const pages = ['Today', 'Calendar', 'Chores', 'Meals', 'Goals', 'House', 'Movies', 'Money'];
+    const manifests = pages.map((label) => {
+      const to = `/${label.toLowerCase()}`;
+      return defineModule({
+        id: label.toLowerCase(),
+        name: label,
+        nav: { to, label, icon: IconHome },
+        routes: [{ path: to, Component: () => null }],
+      });
+    });
+    stubApi({
+      'GET /modules': () => ({
+        modules: manifests.map((each) => ({
+          id: each.id,
+          name: each.name,
+          about: '',
+          isEnabled: true,
+          isCore: false,
+          pages: [each.nav?.to ?? ''],
+        })),
+      }),
+      'GET /notices': () => ({ notices: [] }),
+      'GET /calendar/sounds': () => sounds(),
+    });
+    renderUi(
+      <Screen active="/goals" header={<PageBar title="Goals" />}>
+        <p>The page</p>
+      </Screen>,
+      { route: '/goals', modules: manifests },
+    );
+    await screen.findByRole('button', { name: 'More controls' });
+    expect(await screen.findByRole('button', { name: /^More pages/ })).toBeInTheDocument();
+    const names = screen
+      .getAllByRole('button')
+      .map((button) => button.getAttribute('aria-label') ?? button.textContent);
+    expect(names.length).toBe(new Set(names).size);
   });
 });

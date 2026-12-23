@@ -31,7 +31,7 @@ export function ChoresPage() {
   // Until the answer comes the page is only its frame, with the loading or the error in it.
   if (!board.data) {
     return (
-      <Page title="Chores · this week">
+      <Page title="Chores" detail="this week">
         <QueryState query={board} errorTitle="Could not load the chores">
           {() => null}
         </QueryState>
@@ -43,7 +43,8 @@ export function ChoresPage() {
     <BoardPage
       board="chores"
       defaults={defaultsFor(people.map((person) => person.personId))}
-      title="Chores · this week"
+      title="Chores"
+      detail="this week"
       people={family.flatMap((who) => {
         const person = people.find((candidate) => candidate.personId === who.id);
         return person

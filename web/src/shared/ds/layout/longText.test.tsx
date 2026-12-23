@@ -44,9 +44,12 @@ describe('a very long name', () => {
     expect(isCut(screen.getByRole('heading', { name: long }))).toBe(true);
   });
 
-  it('is cut in a WallHeader date', () => {
-    renderUi(<WallHeader time="10:05" date={long} pills={[]} />);
-    expect(isCut(screen.getByRole('heading', { name: long }))).toBe(true);
+  // A date is never cut: on a short row it gives way to its short form instead.
+  it('is whole in a WallHeader date, beside its short form', () => {
+    renderUi(<WallHeader time="10:05" date={long} shortDate="Mon, Dec 14" pills={[]} />);
+    const date = screen.getByRole('heading', { name: long });
+    expect(isCut(date)).toBe(false);
+    expect(date).toHaveTextContent('Mon, Dec 14');
   });
 
   it('keeps every dock screen as a link in the one row', () => {

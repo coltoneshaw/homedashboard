@@ -59,7 +59,10 @@ for (const size of sizes) {
     await expect(page.getByText('Tap your PIN to open your money')).toBeVisible();
     // The page's frame is behind the ask, dimmed, with none of Fi's money on it.
     await expect(page.getByRole('heading', { name: "Fi's money" })).toBeAttached();
-    await expect(page.getByRole('link', { name: 'Back to everyone' })).toBeAttached();
+    // On a phone the header folds its controls under More, so the link is there but hidden.
+    await expect(
+      page.getByRole('link', { name: 'Back to everyone', includeHidden: true }),
+    ).toBeAttached();
     await page.screenshot({
       path: info.outputPath(`kid-ask-${size.name}.png`),
     });
