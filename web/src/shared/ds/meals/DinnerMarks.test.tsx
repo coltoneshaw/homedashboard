@@ -67,7 +67,10 @@ describe('DinnerMarks', () => {
       />,
     );
     expect(screen.getByText('Thaw')).toHaveAttribute('style', expect.stringContaining('dimmed'));
-    expect(screen.getByText('Marinate')).toHaveAttribute('style', expect.stringContaining('attention'));
+    expect(screen.getByText('Marinate')).toHaveAttribute(
+      'style',
+      expect.stringContaining('attention'),
+    );
   });
 
   it('long to-dos wrap whole: every word is there, nothing is cut', () => {
