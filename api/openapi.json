@@ -2101,6 +2101,7 @@
               "format": "int64",
               "type": "integer"
             },
+            "maxItems": 20,
             "type": [
               "array",
               "null"
@@ -2135,6 +2136,7 @@
               "format": "int64",
               "type": "integer"
             },
+            "maxItems": 20,
             "type": [
               "array",
               "null"
@@ -2992,6 +2994,7 @@
               "format": "int64",
               "type": "integer"
             },
+            "maxItems": 20,
             "type": "array"
           },
           "period": {
@@ -3031,6 +3034,7 @@
             "items": {
               "$ref": "#/components/schemas/GoalStepNew"
             },
+            "maxItems": 100,
             "type": [
               "array",
               "null"
@@ -3041,10 +3045,12 @@
               "format": "int64",
               "type": "integer"
             },
+            "maxItems": 20,
             "type": [
               "array",
               "null"
-            ]
+            ],
+            "uniqueItems": true
           },
           "targetMilli": {
             "format": "int64",
@@ -3725,7 +3731,7 @@
         "properties": {
           "decimals": {
             "format": "int64",
-            "maximum": 3,
+            "maximum": 2,
             "minimum": 0,
             "type": "integer"
           },
@@ -4628,7 +4634,8 @@
             "type": "boolean"
           },
           "name": {
-            "maxLength": 200,
+            "maxLength": 40,
+            "minLength": 1,
             "type": "string"
           }
         },
@@ -4660,7 +4667,8 @@
         "additionalProperties": false,
         "properties": {
           "name": {
-            "maxLength": 200,
+            "maxLength": 40,
+            "minLength": 1,
             "type": "string"
           }
         },
@@ -6355,15 +6363,22 @@
               "format": "int64",
               "type": "integer"
             },
+            "maxItems": 7,
+            "minItems": 7,
             "type": [
               "array",
               "null"
             ]
           },
           "replaceWith": {
+            "maxLength": 120,
             "type": "string"
           },
           "whileOff": {
+            "enum": [
+              "closeUp",
+              "replace"
+            ],
             "type": "string"
           }
         },
@@ -6739,9 +6754,11 @@
             "type": "integer"
           },
           "minutesBefore": {
+            "enum": [
+              5,
+              10
+            ],
             "format": "int64",
-            "maximum": 10,
-            "minimum": 5,
             "type": "integer"
           }
         },
@@ -6759,6 +6776,7 @@
             "items": {
               "$ref": "#/components/schemas/SoundsFeedInput"
             },
+            "maxItems": 50,
             "type": "array"
           },
           "muted": {

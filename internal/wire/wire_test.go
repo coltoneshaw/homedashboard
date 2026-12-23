@@ -17,7 +17,8 @@ import (
 	"github.com/coltoneshaw/homedashboard/internal/wire"
 )
 
-var quotedWord = regexp.MustCompile(`'([^']*)'`)
+// quotedWord matches a member of a string union ('a') or of a number union (5).
+var quotedWord = regexp.MustCompile(`'([^']*)'|\b(\d+)\b`)
 
 // TestEnumTagsAgree reads every struct field in this package and checks that
 // an `enum` tag (what huma validates and documents) and its `tstype` tag (the
@@ -70,6 +71,8 @@ func TestEnumTagsAgree(t *testing.T) {
 					for _, m := range quotedWord.FindAllStringSubmatch(union, -1) {
 						if m[1] != "" {
 							got = append(got, m[1])
+						} else if m[2] != "" {
+							got = append(got, m[2])
 						}
 					}
 					slices.Sort(want)

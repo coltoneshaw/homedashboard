@@ -1,6 +1,6 @@
 import { defineWidget, noSettings } from '@/shared/board';
 import { MoneyGoalsTile } from '../MoneyGoalsTile';
-import { noBudget } from './noBudget';
+import { noGoals } from './noGoals';
 
 export const moneyGoalsWidget = defineWidget({
   id: 'goals.money',
@@ -9,6 +9,6 @@ export const moneyGoalsWidget = defineWidget({
   // The money goals are the parents': offered only on a board behind the PIN.
   isParentsOnly: true,
   parse: noSettings,
-  emptyState: noBudget,
+  emptyState: noGoals,
   Component: MoneyGoalsTile,
 });

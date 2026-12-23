@@ -1,37 +1,53 @@
 import { Group, Stack } from '@mantine/core';
-import { Notice, Text, Tile } from '@/shared/ds';
-import { useGoals } from './goalsStore';
+import { MoreForParentsLine, WidgetTile } from '@/shared/board';
+import { Text } from '@/shared/ds';
+import { useGoalList } from './api/useGoalList';
 import { GoalDrawing } from './parts/GoalDrawing';
-import { goalStanding } from './parts/goalProgress';
-import { wireOf } from './sampleWire';
+import { trackOf } from './parts/trackOf';
 
 /**
-The family's money goals as shares, never amounts.
+The family's money goals as shares, never amounts: the words the server gives
+for a number with no amount in it.
 */
 export function MoneyGoalsTile() {
-  const { goals } = useGoals();
-  const moneyGoals = goals.filter(
-    (goal) => goal.pillar === 'Financial' && goal.progress.kind !== 'group',
-  );
+  const query = useGoalList({ state: 'active' });
   return (
-    <Tile label="Money goals" hint="How far, never how much">
-      {moneyGoals.length === 0 ? (
-        <Notice kind="empty" title="No money goals yet" />
-      ) : (
-        <Stack gap="sm" flex={1} justify="space-between">
-          {moneyGoals.map((goal) => (
-            <Stack key={goal.id} gap={0}>
-              <Group justify="space-between" wrap="nowrap">
-                <Text kind="strong">{goal.title}</Text>
-                <Text size="sm" tone="quiet">
-                  {goalStanding(goal.progress)}
-                </Text>
-              </Group>
-              <GoalDrawing {...wireOf(goal)} size="lg" />
+    <WidgetTile
+      label="Money goals"
+      hint="How far, never how much"
+      query={query}
+      isEmpty={(list) =>
+        list.goals.every((goal) => goal.unit.kind !== 'money') && !list.isMoreForParents
+      }
+      emptyTitle="No money goals yet"
+    >
+      {(list) => {
+        const moneyGoals = list.goals.filter((goal) => goal.unit.kind === 'money');
+        return (
+          <>
+            <Stack gap="sm" flex={1} justify="space-between">
+              {moneyGoals.map((goal) => {
+                const track = trackOf(goal, undefined);
+                const standing = track?.standingInWords ?? '';
+                return (
+                  <Stack key={goal.id} gap={0}>
+                    <Group justify="space-between" wrap="nowrap">
+                      <Text kind="strong">{goal.title}</Text>
+                      {standing === '' ? null : (
+                        <Text size="sm" tone="quiet">
+                          {standing}
+                        </Text>
+                      )}
+                    </Group>
+                    {track ? <GoalDrawing goal={goal} track={track} size="lg" /> : null}
+                  </Stack>
+                );
+              })}
             </Stack>
-          ))}
-        </Stack>
-      )}
-    </Tile>
+            <MoreForParentsLine isMore={list.isMoreForParents} />
+          </>
+        );
+      }}
+    </WidgetTile>
   );
 }

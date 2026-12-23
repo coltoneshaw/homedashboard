@@ -14,7 +14,7 @@ type GoalUnit struct {
 	// Label is what follows a number: "mi", "books". Empty for none.
 	Label string `json:"label"`
 	// Decimals is how many places a value is shown with.
-	Decimals int `json:"decimals" minimum:"0" maximum:"3"`
+	Decimals int `json:"decimals" minimum:"0" maximum:"2"`
 	// StepMilli is the smallest change a value takes.
 	StepMilli int64 `json:"stepMilli" minimum:"1"`
 }

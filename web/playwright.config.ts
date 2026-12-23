@@ -69,6 +69,7 @@ export default defineConfig({
           LISTEN_ADDR: addr,
           PUBLIC_URL: at,
           MIGRATE_ON_START: 'true',
+          APP_ENV: 'test',
           CLOCK_FIXED: now,
         },
       })),

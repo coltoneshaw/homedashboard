@@ -66,6 +66,10 @@ func TestMakeGoalRefusals(t *testing.T) {
 			b.TypeKey, b.Frame, b.Period, b.Rhythm, b.StartOn, b.DueOn = "count", "year", "", "month", "2027-01-01", "2029-12-31"
 			b.Audience, b.Tracking, b.OwnerIDs = "household", "shared", []int64{}
 		}, http.StatusUnprocessableEntity},
+		{"a supporter listed twice", func() *apitest.Client { return w.parent(t) }, func(b *wire.GoalNew) { b.SupportIDs = []int64{w.wren.ID, w.wren.ID} }, http.StatusUnprocessableEntity},
+		{"more owners than a household has", func() *apitest.Client { return w.parent(t) }, func(b *wire.GoalNew) { b.OwnerIDs = make([]int64, 21) }, http.StatusUnprocessableEntity},
+		{"more supporters than a household has", func() *apitest.Client { return w.parent(t) }, func(b *wire.GoalNew) { b.SupportIDs = make([]int64, 21) }, http.StatusUnprocessableEntity},
+		{"more steps than a list holds", func() *apitest.Client { return w.parent(t) }, func(b *wire.GoalNew) { b.Steps = make([]wire.GoalStepNew, 101) }, http.StatusUnprocessableEntity},
 		{"a zero target is a target", func() *apitest.Client { return w.parent(t) }, func(b *wire.GoalNew) { b.TargetMilli = &none }, http.StatusOK},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -214,6 +218,8 @@ func TestChangeGoal(t *testing.T) {
 		{"a pace longer than the period", func() *apitest.Client { return w.parent(t) }, wire.GoalChange{Rhythm: s("year")}, http.StatusUnprocessableEntity, nil},
 		{"an end day on a goal with none", func() *apitest.Client { return w.parent(t) }, wire.GoalChange{DueOn: s("2027-12-31")}, http.StatusUnprocessableEntity, nil},
 		{"an outcome without a state", func() *apitest.Client { return w.parent(t) }, wire.GoalChange{Outcome: s("missed")}, http.StatusUnprocessableEntity, nil},
+		{"more owners than a household has", func() *apitest.Client { return w.parent(t) }, wire.GoalChange{OwnerIDs: make([]int64, 21)}, http.StatusUnprocessableEntity, nil},
+		{"more supporters than a household has", func() *apitest.Client { return w.parent(t) }, wire.GoalChange{SupportIDs: make([]int64, 21)}, http.StatusUnprocessableEntity, nil},
 		{"closing with no outcome", func() *apitest.Client { return w.parent(t) }, wire.GoalChange{State: s("closed")}, http.StatusUnprocessableEntity, nil},
 		{"opening one that is open", func() *apitest.Client { return w.parent(t) }, wire.GoalChange{State: s("active")}, http.StatusConflict, nil},
 		{
