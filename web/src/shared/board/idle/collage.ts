@@ -69,7 +69,10 @@ export const everyPace: Pace = {
   shuffle: true,
 };
 
-function bigEvery(pace: Pace) {
+/**
+How many turns between the big slot's changes.
+*/
+export function bigEvery(pace: Pace) {
   return Math.max(1, Math.round((pace.bigSlotMinutes * 60) / pace.slotSeconds));
 }
 
@@ -100,7 +103,10 @@ export function wallIds(collage: Collage): string[] {
   return ids;
 }
 
-function randomFor(pace: Pace): Random {
+/**
+The photo order for a pace: shuffled, or the album's own.
+*/
+export function randomFor(pace: Pace): Random {
   return pace.shuffle ? Math.random : () => 0;
 }
 
@@ -212,4 +218,17 @@ export function skip(
   const next = { ...collage, failed: [...collage.failed, id] };
   const slot = slots.find((each) => collage.shown[each.id]?.id === id);
   return slot ? put(next, photos, slot, random) : next;
+}
+
+/**
+One slot gets its next photo outside the turns, as a wave's extra cards do:
+the turn count, and so the big slot's rhythm, stays as it was.
+*/
+export function refill(
+  collage: Collage,
+  photos: readonly Photo[],
+  slot: Slot,
+  pace: Pace = everyPace,
+): Collage {
+  return put(collage, photos, slot, randomFor(pace));
 }

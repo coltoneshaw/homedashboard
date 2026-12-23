@@ -1,17 +1,19 @@
 import { Stack } from '@mantine/core';
 import { useState } from 'react';
-import type { Settings } from '@/lib/wire';
+import type { IdleSettings, Settings } from '@/lib/wire';
 import { Callout, Form, Text, Title } from '@/shared/ds';
 import type { FormField } from '@/shared/ds';
 import { QueryState } from '@/shared/ui/QueryState';
 import { useHousehold, useSaveIdleSeconds } from './useHousehold';
+import { useIdleSettings, useSaveDimPercent } from './useIdleSettings';
 
 interface Draft {
   idleSeconds: number;
+  dimPercent: number;
 }
 
 /**
-The bounds the server and the schema hold the idle seconds to.
+The bounds the server and the schema hold each to.
 */
 const fields: readonly FormField<Draft>[] = [
   {
@@ -21,23 +23,41 @@ const fields: readonly FormField<Draft>[] = [
     min: 15,
     max: 3600,
   },
+  {
+    kind: 'number',
+    key: 'dimPercent',
+    label: 'Dim photos to (percent)',
+    min: 10,
+    max: 100,
+  },
 ];
 
-function IdleForm({ held }: { held: Settings }) {
+function IdleForm({ held, idle }: { held: Settings; idle: IdleSettings }) {
   const save = useSaveIdleSeconds();
-  const [draft, setDraft] = useState<Draft>({ idleSeconds: held.idleSeconds });
+  const dim = useSaveDimPercent();
+  const [draft, setDraft] = useState<Draft>({
+    idleSeconds: held.idleSeconds,
+    dimPercent: idle.dimPercent,
+  });
+  const writes = [save, dim];
+  const isSent = writes.some((write) => write.isSuccess || write.isError);
   return (
     <Form
       fields={fields}
       value={draft}
       onChange={setDraft}
-      error={save.error?.message}
-      isBusy={save.isPending}
+      error={save.error?.message ?? dim.error?.message}
+      isBusy={writes.some((write) => write.isPending)}
       onSubmit={(done) => {
-        save.mutate({ held, idleSeconds: done.idleSeconds });
+        if (done.idleSeconds !== held.idleSeconds) {
+          save.mutate({ held, idleSeconds: done.idleSeconds });
+        }
+        if (done.dimPercent !== idle.dimPercent) {
+          dim.mutate({ held: idle, dimPercent: done.dimPercent });
+        }
       }}
     >
-      {save.isSuccess ? (
+      {isSent && writes.every((write) => !write.isError && !write.isPending) ? (
         <Callout kind="success" title="Saved">
           Every screen in the house follows it now.
         </Callout>
@@ -47,12 +67,14 @@ function IdleForm({ held }: { held: Settings }) {
 }
 
 /**
-Admin, Screens: how the screens in the house behave. For now, how long one
-waits with nobody touching it before it forgets who is here. A screen
-enrolled with its own idle time keeps that instead.
+Admin, Screens: how the screens in the house behave. How long one waits
+with nobody touching it before it forgets who is here (a screen enrolled
+with its own idle time keeps that instead), and how bright the photos are
+when nobody is using it.
 */
 export function ScreensAdmin() {
   const household = useHousehold();
+  const idle = useIdleSettings();
   return (
     <Stack gap="md">
       <Stack gap={0}>
@@ -64,7 +86,11 @@ export function ScreensAdmin() {
         </Text>
       </Stack>
       <QueryState query={household} errorTitle="Could not load the settings">
-        {(held) => <IdleForm held={held} />}
+        {(held) => (
+          <QueryState query={idle} errorTitle="Could not load the idle photo settings">
+            {(idleHeld) => <IdleForm held={held} idle={idleHeld} />}
+          </QueryState>
+        )}
       </QueryState>
     </Stack>
   );
