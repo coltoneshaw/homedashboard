@@ -9,6 +9,7 @@ import { useChangeReward } from './api/useChangeReward';
 import { useOrderRewards } from './api/useOrderRewards';
 import { useRemoveReward } from './api/useRemoveReward';
 import { useRewardShop } from './api/useRewardShop';
+import { AdjustBank, Choices, Ledger, SpinCost } from './RewardsStars';
 
 interface RewardRow {
   id: string;
@@ -153,6 +154,10 @@ export function RewardsAdmin() {
                 {refusal.message}
               </Callout>
             ) : null}
+            <SpinCost />
+            <AdjustBank />
+            <Choices />
+            <Ledger />
           </CrudAdmin>
         );
       }}
