@@ -5365,6 +5365,9 @@
           "note": {
             "type": "string"
           },
+          "photoUrl": {
+            "type": "string"
+          },
           "planned": {
             "type": "boolean"
           },
@@ -5505,6 +5508,12 @@
           "note": {
             "type": "string"
           },
+          "photoFullUrl": {
+            "type": "string"
+          },
+          "photoUrl": {
+            "type": "string"
+          },
           "prep": {
             "items": {
               "$ref": "#/components/schemas/MealPrepStep"
@@ -5593,6 +5602,9 @@
             "type": "integer"
           },
           "note": {
+            "type": "string"
+          },
+          "photoUrl": {
             "type": "string"
           },
           "prepMin": {
@@ -15122,6 +15134,112 @@
           }
         ],
         "summary": "One recipe",
+        "tags": [
+          "Meals"
+        ],
+        "x-module": "meals"
+      }
+    },
+    "/meals/recipes/{id}/image": {
+      "get": {
+        "description": "Needs an enrolled device, a signed-in person or a service token.\n\nThe recipe's picture, a JPEG or a WebP, kept from Mealie on the first ask. Whoever may read the recipe may read it. 404 for a recipe that is unknown, archived or has no picture, the same answer for each. size is card or full. No other query is read: ?v= (the recipe's photoUrl carries it) is only so a new picture is a new address. A picture that Mealie cannot be asked for is answered from the copy kept.",
+        "operationId": "get-meal-recipe-image",
+        "parameters": [
+          {
+            "description": "The recipe's id.",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "description": "The recipe's id.",
+              "format": "int64",
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          {
+            "description": "card is the smaller picture, full the larger.",
+            "explode": false,
+            "in": "query",
+            "name": "size",
+            "schema": {
+              "default": "card",
+              "description": "card is the smaller picture, full the larger.",
+              "enum": [
+                "card",
+                "full"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "description": "The ETag the screen already has.",
+            "in": "header",
+            "name": "If-None-Match",
+            "schema": {
+              "description": "The ETag the screen already has.",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "image/jpeg": {
+                "schema": {
+                  "contentMediaType": "application/octet-stream",
+                  "format": "binary",
+                  "type": "string"
+                }
+              },
+              "image/webp": {
+                "schema": {
+                  "contentMediaType": "application/octet-stream",
+                  "format": "binary",
+                  "type": "string"
+                }
+              }
+            },
+            "description": "The picture",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Content-Type": {
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "ETag": {
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "X-Content-Type-Options": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "304": {
+            "description": "The screen's copy is current"
+          }
+        },
+        "security": [
+          {
+            "device": []
+          },
+          {
+            "sso": []
+          },
+          {
+            "serviceToken": []
+          }
+        ],
+        "summary": "A recipe's picture",
         "tags": [
           "Meals"
         ],

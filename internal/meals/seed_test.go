@@ -95,3 +95,26 @@ func TestSeedPlansTheWeekAroundToday(t *testing.T) {
 		})
 	}
 }
+
+// Quantities are thousandths: a seeded one under a tenth is a slip (6 for six
+// bananas reads as 0.006). None is meant to be.
+func TestNoSeededQuantityIsUnderATenth(t *testing.T) {
+	t.Parallel()
+	env := moduletest.New(t)
+	env.People(t)
+	today := dates.Of(apitest.Now.In(time.UTC))
+	senv := &seed.Env{DB: env.DB, Clock: env.Clock, Loc: time.UTC, Today: today, W: today.Monday()}
+	if err := new(meals.Service).Seed(t.Context(), senv); err != nil {
+		t.Fatal(err)
+	}
+	for _, table := range []string{"meal_recipe_ingredients", "grocery_items"} {
+		t.Run(table, func(t *testing.T) {
+			if n := count(t, env, table+" WHERE quantity_milli < 100"); n != 0 {
+				t.Errorf("%d seeded quantities are under 0.1", n)
+			}
+			if n := count(t, env, table+" WHERE quantity_milli IS NOT NULL"); n == 0 {
+				t.Error("no seeded quantities to check")
+			}
+		})
+	}
+}
