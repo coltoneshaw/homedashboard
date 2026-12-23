@@ -34,7 +34,7 @@ func (s *Server) registerSession(api huma.API) {
 			"enrolled device: a PIN never works without a device token. Sets the `hd_pin` cookie. With `personId`, "+
 			"only that person's PIN opens it: anyone else's is wrong, and 409 says that person has no PIN. Answers 401 for "+
 			"a PIN that is nobody's, 403 for a right one that is not a parent's when `parentOnly` is set, and "+
-			"429, with Retry-After, while the device is locked out after five wrong in a row."), kit.Quiet("who a screen is changes nothing another screen shows")),
+			"429, with Retry-After, while the device is locked out: 5 wrong in 15 minutes or 20 in a day."), kit.Quiet("who a screen is changes nothing another screen shows")),
 		s.startPinSession)
 
 	huma.Register(api, kit.Op("start-face-session", http.MethodPost, "/session/face", "Sign in the person whose face was tapped",

@@ -335,15 +335,15 @@ func TestParentPINCountsWithSignIn(t *testing.T) {
 		{"a kid's PIN on a write", func() *http.Response { return write(fiPIN) }, 403, "That is not a parent's PIN."},
 		{"a kid's PIN at sign-in", func() *http.Response { return pinSignIn(t, wall, fiPIN) }, 403, "That is not a parent's PIN."},
 		{"a wrong PIN on a write after them", func() *http.Response { return write(wrongPIN) }, 401, "Wrong PIN. 1 try left."},
-		{"the fifth, at sign-in", func() *http.Response { return pinSignIn(t, wall, wrongPIN) }, 401, "Too many tries. Try again in 5 minutes."},
-		{"the right PIN on a write", func() *http.Response { return write(alexPIN) }, 429, "Too many tries. Try again in 5 minutes."},
-		{"the right PIN at sign-in", func() *http.Response { return pinSignIn(t, wall, alexPIN) }, 429, "Too many tries. Try again in 5 minutes."},
+		{"the fifth, at sign-in", func() *http.Response { return pinSignIn(t, wall, wrongPIN) }, 401, "Too many wrong PINs. Try again after 10:20 AM."},
+		{"the right PIN on a write", func() *http.Response { return write(alexPIN) }, 429, "Too many wrong PINs. Try again after 10:20 AM."},
+		{"the right PIN at sign-in", func() *http.Response { return pinSignIn(t, wall, alexPIN) }, 429, "Too many wrong PINs. Try again after 10:20 AM."},
 	} {
 		resp := step.try()
 		if got := apitest.WantProblem(t, resp, step.status); got != step.detail {
 			t.Errorf("%s: %q, want %q", step.name, got, step.detail)
 		}
-		if step.status == http.StatusTooManyRequests && resp.Header.Get("Retry-After") != "300" {
+		if step.status == http.StatusTooManyRequests && resp.Header.Get("Retry-After") != "900" {
 			t.Errorf("%s: Retry-After %q", step.name, resp.Header.Get("Retry-After"))
 		}
 	}
@@ -353,7 +353,7 @@ func TestParentPINCountsWithSignIn(t *testing.T) {
 
 	// When the lock runs out, the right PIN works again, and only once a
 	// wrong one is tried does it lock again.
-	ts.Clock.Advance(5 * time.Minute)
+	ts.Clock.Advance(auth.PinShortWindow)
 	apitest.WantStatus(t, write(alexPIN), http.StatusNoContent)
 	if id, _ := p.ran(); id.Principal.PersonID != alex.ID {
 		t.Errorf("after the lock: ran as %+v", id.Principal)
