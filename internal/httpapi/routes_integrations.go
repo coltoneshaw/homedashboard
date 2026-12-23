@@ -76,7 +76,7 @@ func (s *Server) registerIntegrations(api huma.API) {
 		kit.Describe("Runs its check once and answers connected, not_set_up (a key or setting is missing: nothing was "+
 			"sent), wrong_key, missing_permission (with the permission's name in missing when the system gave "+
 			"it) or unreachable. The state and its time are kept and shown on the integration. No PIN: it changes "+
-			"nothing a person sees. 409 when the system cannot be asked."),
+			"nothing a person sees. 409 when the system cannot be asked; 429 when one is running or the last began under 5 seconds ago."),
 		kit.Touches("integrations")), s.testIntegration)
 	huma.Register(api, kit.Op("sync-integration", http.MethodPost, "/integrations/{key}/sync",
 		"Read from an outside system now", "Integrations", auth.CapParent,
@@ -165,7 +165,7 @@ func (s *Server) toWireIntegration(
 		}
 		out.Fields = append(out.Fields, wire.IntegrationField{
 			Key: field.Key, Label: field.Label, Help: field.Help, Value: settings[field.Key], IsRequired: field.Required,
-			Kind: kind,
+			IsLink: field.Link, IsAddress: isAddress(&field), IsPickedAlone: isPickedAlone(&field), Kind: kind,
 		})
 		if field.Named != nil {
 			if name, count, ok := field.Named(ctx, settings[field.Key]); ok {
@@ -525,7 +525,7 @@ func (s *Server) setIntegration(ctx context.Context, in *setIntegrationInput) (*
 func (s *Server) validFields(ctx context.Context, i *home.Integration, kept, settings map[string]string, keysSent bool) error {
 	for _, field := range i.Fields {
 		value := settings[field.Key]
-		if field.Valid == nil || value == "" || value == strings.TrimSpace(kept[field.Key]) {
+		if !isPickedAlone(&field) || value == "" || value == strings.TrimSpace(kept[field.Key]) {
 			continue
 		}
 		if keysSent || addressMoved(i, kit.IntegrationSettings(i, kept), kit.IntegrationSettings(i, settings)) {
@@ -561,11 +561,21 @@ func resyncs(i *home.Integration, before, after map[string]string) bool {
 	return false
 }
 
+// isAddress reports whether the platform treats a field as the one that says
+// where the secrets are sent: marked Address, or keyed "address". Changing it
+// clears the typed keys and asks for the PIN, and the wire says it as
+// isAddress, from this one function.
+func isAddress(field *home.Field) bool { return field.Address || field.Key == "address" }
+
+// isPickedAlone reports whether a field checks its value (Field.Valid) and so
+// is refused in the same save as a new address or a key (validFields).
+func isPickedAlone(field *home.Field) bool { return field.Valid != nil }
+
 // addressMoved reports whether a field that says where the secrets are sent
 // (marked Address, or keyed "address") has a different value now.
 func addressMoved(i *home.Integration, before, after map[string]string) bool {
 	for _, field := range i.Fields {
-		if (field.Address || field.Key == "address") && before[field.Key] != after[field.Key] {
+		if isAddress(&field) && before[field.Key] != after[field.Key] {
 			return true
 		}
 	}
@@ -607,6 +617,10 @@ func (s *Server) testIntegration(ctx context.Context, in *integrationKey) (*inte
 	if declared.Check == nil {
 		return nil, kit.Fail(ctx, s.log, kit.Refuse(declared.Name+" cannot be asked; it shows as connected once it has synced."))
 	}
+	if sentence := s.tests.begin(in.Key, s.home.Clock.Now()); sentence != "" {
+		return nil, kit.Fail(ctx, s.log, kit.TryLater(sentence))
+	}
+	defer s.tests.end(in.Key)
 	out := wire.IntegrationTest{State: "connected", At: s.home.Clock.Now()}
 	switch err := kit.Check(ctx, s.home, in.Key); {
 	case err == nil:
