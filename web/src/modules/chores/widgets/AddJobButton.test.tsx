@@ -61,7 +61,9 @@ describe('the + job button', () => {
   });
 
   it('adds the job for that person through the server and closes', async () => {
-    const post = vi.fn(() => choreJob({ id: 99, title: 'Wash the car' }));
+    const post = vi.fn((_request: { body: unknown }) =>
+      choreJob({ id: 99, title: 'Wash the car' }),
+    );
     show([person(3)], 'parent', { ...choresStubs(), 'POST /chores/jobs': post });
     await userEvent.click(await screen.findByRole('button', { name: 'Add job for Fi' }));
     const dialog = await screen.findByRole('dialog', { name: 'Add job' });
