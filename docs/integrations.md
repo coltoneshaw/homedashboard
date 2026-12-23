@@ -13,6 +13,18 @@ How the dashboard talks to anything that is not it: Home Assistant, a calendar, 
 
 `INTEGRATION_HOME_ASSISTANT_TOKEN` is the secret `TOKEN` of the integration `home_assistant`. The server reads every `INTEGRATION_` variable once at start (`internal/config`) and nothing else ever reads the environment for one.
 
+The variables a deployment can set, by integration. Admin no longer lists them; this is where they are.
+
+| Integration | Variables |
+|---|---|
+| Mealie | `INTEGRATION_MEALIE_API_TOKEN` |
+| Seerr | `INTEGRATION_SEERR_API_KEY` |
+| Immich | `INTEGRATION_IMMICH_API_KEY` |
+| YNAB | `INTEGRATION_YNAB_CLIENT_ID`, `INTEGRATION_YNAB_CLIENT_SECRET` |
+| Google Calendar | `INTEGRATION_GOOGLE_CALENDAR_CLIENT_ID`, `INTEGRATION_GOOGLE_CALENDAR_CLIENT_SECRET` |
+
+Typing keys in Admin also needs `INTEGRATIONS_SEAL_KEY`. Without it Admin says keys cannot be typed on the server.
+
 ### Keys typed in Admin
 
 A parent may type a secret in Admin instead of putting it in the environment. The kit owns all of it; a module changes nothing and reads the secret through its `Conn` as before.
