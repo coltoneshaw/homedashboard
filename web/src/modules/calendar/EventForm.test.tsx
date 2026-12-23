@@ -6,6 +6,7 @@ import { renderModule } from '@/test/renderModule';
 import { refuse } from '@/test/stubApi';
 import { calendarEvent, calendarEventDetail, calendarFeed } from '@/test/wireFixtures';
 import { repeatOptions } from './eventDraft';
+import type { WriteBlock } from './eventDraft';
 import { calendarModule } from './module';
 
 // Today is Monday, Dec 14, 10:05 in Chicago in the tests.
@@ -52,6 +53,12 @@ function open({
     },
   });
   return sent;
+}
+
+// A calendar Add does not work on, and why, as the server says.
+function blocked(writeBlock: WriteBlock | 'fromANewerServer') {
+  // A newer server may send a reason this screen does not know yet.
+  return Object.assign(calendarFeed({ id: 9, canWrite: false }), { writeBlock });
 }
 
 async function form() {
@@ -194,17 +201,97 @@ describe('Add event', () => {
   });
 
   it.each([
-    { what: 'none can be written', feeds: [calendarFeed({ canWrite: false })] },
-    { what: 'none shows everything', feeds: [calendarFeed({ shows: 'busy' })] },
-  ])('says there is no calendar to add to when $what', async ({ feeds }) => {
-    open({ feeds });
+    {
+      block: 'readOnlyGrant' as const,
+      sentence: 'Google lets the wall read only.',
+      link: { name: 'Reconnect', href: '/admin/integrations' },
+      hint: 'Connect again and check the box that lets it change events.',
+    },
+    {
+      block: 'readOnlyCalendar' as const,
+      sentence: 'Google lets the wall read these calendars only.',
+      link: undefined,
+      hint: undefined,
+    },
+    {
+      block: 'notShown' as const,
+      sentence: 'These calendars are hidden on the wall.',
+      link: { name: 'Admin, Calendar', href: '/admin/calendar' },
+      hint: undefined,
+    },
+    {
+      block: 'private' as const,
+      sentence: 'These calendars are kept private on the wall.',
+      link: { name: 'Admin, Calendar', href: '/admin/calendar' },
+      hint: undefined,
+    },
+    {
+      block: 'notConnected' as const,
+      sentence: 'Google is not connected.',
+      link: { name: 'Connect', href: '/admin/integrations' },
+      hint: undefined,
+    },
+    {
+      block: 'fromANewerServer' as const,
+      sentence: 'Google or the wall does not allow adding here.',
+      link: { name: 'Admin, Calendar', href: '/admin/calendar' },
+      hint: undefined,
+    },
+  ])('says why there is no calendar to add to: $block', async ({ block, sentence, link, hint }) => {
+    open({ feeds: [blocked(block)] });
     const add = await form();
     expect(await add.findByText('No calendar to add to.')).toBeVisible();
-    expect(add.getByRole('link', { name: 'Admin, Calendar' })).toHaveAttribute(
-      'href',
-      '/admin/calendar',
-    );
+    expect(add.getByText(sentence)).toBeVisible();
+    if (hint) expect(add.getByText(hint)).toBeVisible();
+    else expect(add.queryByText(/check the box/)).toBeNull();
+    if (link) {
+      expect(add.getByRole('link', { name: link.name })).toHaveAttribute('href', link.href);
+    } else {
+      expect(add.queryByRole('link')).toBeNull();
+    }
     expect(add.queryByRole('button', { name: 'Save' })).toBeNull();
+  });
+
+  it('says each reason once, Google first, and one link to a place', async () => {
+    open({
+      feeds: [
+        blocked('private'),
+        blocked('notShown'),
+        blocked('readOnlyGrant'),
+        blocked('private'),
+      ],
+    });
+    const add = await form();
+    await add.findByText('No calendar to add to.');
+    expect(add.getAllByText(/^(Google|These)/).map((each) => each.textContent)).toEqual([
+      'Google lets the wall read only.',
+      'These calendars are hidden on the wall.',
+      'These calendars are kept private on the wall.',
+    ]);
+    expect(add.getAllByRole('link').map((each) => each.textContent)).toEqual([
+      'Reconnect',
+      'Admin, Calendar',
+    ]);
+  });
+
+  it('says a reason it does not know last, beside the ones it does', async () => {
+    open({ feeds: [blocked('fromANewerServer'), blocked('readOnlyCalendar')] });
+    const add = await form();
+    await add.findByText('No calendar to add to.');
+    expect(add.getAllByText(/^Google/).map((each) => each.textContent)).toEqual([
+      'Google lets the wall read these calendars only.',
+      'Google or the wall does not allow adding here.',
+    ]);
+  });
+
+  it('offers only the calendars Add works on', async () => {
+    const sent = open({ feeds: [blocked('readOnlyCalendar'), calendarFeed({ id: 4 })] });
+    const add = await form();
+    await userEvent.type(add.getByRole('textbox', { name: 'Title' }), 'Dentist');
+    await userEvent.click(add.getByRole('button', { name: 'Save' }));
+    await waitFor(() => {
+      expect(sent[0]?.body?.feedId).toBe(4);
+    });
   });
 });
 
