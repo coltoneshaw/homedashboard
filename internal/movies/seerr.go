@@ -1,0 +1,125 @@
+package movies
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"net/http"
+	"net/url"
+	"strings"
+
+	"github.com/coltoneshaw/homedashboard/internal/home"
+	"github.com/coltoneshaw/homedashboard/internal/outside"
+)
+
+// Seerr is the family's own request manager. Its API key is Seerr's one
+// administrator key, so it is the strongest secret the server holds: it is
+// read from INTEGRATION_SEERR_API_KEY and nowhere else, sent only in the
+// X-Api-Key header to the address a parent typed, and never logged.
+//
+// What is asked of it, from Seerr's own OpenAPI file (seerr-api.yml), all
+// under {address}/api/v1:
+//
+//	GET /auth/me                 the user the key acts as; 401 without a good key
+//	GET /status                  public; proves nothing about the key
+//	GET /search                  movies, shows and people mixed
+//	GET /discover/movies         with date filters; /discover/movies/upcoming
+//	GET /movie/{id}              with releases, TMDB's release_dates
+//	GET /request, POST /request  who asked for what, and asking
+//	GET /media, GET /user
+//
+// and, outside /api/v1, the image proxy /imageproxy/tmdb/t/p/w500/<file>.jpg.
+const (
+	// SeerrKey names the integration in the environment, the database and
+	// the log: INTEGRATION_SEERR_API_KEY is its key.
+	SeerrKey = "seerr"
+	// StandInAddress is the address the Seerr field defaults to when the
+	// server was started with MOCK_SEERR_URL: the app reroutes it there.
+	StandInAddress = "http://seerr.stand-in"
+	// StandInAPIKey is the made-up key the stand-in Seerr
+	// (internal/mock/seerr) accepts, used in place of the real one.
+	StandInAPIKey = "mock-seerr-key" //nolint:gosec // G101: made up, and the only one the stand-in takes
+)
+
+// StandIn is how the platform reroutes Seerr to its stand-in. Seerr has no
+// fixed address: a parent types their own. The stand-in is the address the
+// field defaults to, and the key is made up, so the real one is never sent to
+// it.
+var StandIn = home.StandIn{
+	Key: SeerrKey, Name: "Seerr", Made: "films", Variable: "MOCK_SEERR_URL",
+	Secrets: map[string]string{"API_KEY": StandInAPIKey},
+	Routes:  []home.StandInRoute{{From: StandInAddress}},
+}
+
+// Integrations is the outside system the module reads.
+func (s *Service) Integrations() []home.Integration {
+	field := home.Field{
+		Key: "address", Label: "Seerr address", Required: true,
+		Help: "Where your Seerr answers, such as http://seerr.local:5055. Only you can set it: the server will call it.",
+	}
+	if s.deps.Outside.Rerouted(StandInAddress) {
+		field.Default = StandInAddress
+	}
+	return []home.Integration{{
+		Key:     SeerrKey,
+		Name:    "Seerr",
+		Detail:  "New releases, search, requests and what is already at home.",
+		Secrets: []string{"API_KEY"},
+		StandIn: &StandIn,
+		Fields:  []home.Field{field},
+		Check:   check,
+	}}
+}
+
+// base is the address a parent gave, made safe to call: an http or https
+// address with a host and nothing that could change where a call goes (no
+// sign-in in it, no query, no fragment). The error is for the log.
+func base(conn *outside.Conn) (string, error) {
+	raw := strings.TrimRight(strings.TrimSpace(conn.Setting("address")), "/")
+	u, err := url.Parse(raw)
+	if err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" ||
+		u.User != nil || u.RawQuery != "" || u.Fragment != "" {
+		return "", fmt.Errorf("movies: the seerr address is not an http or https address: %w", outside.ErrNotConfigured)
+	}
+	return raw, nil
+}
+
+// call is a GET to Seerr's API with the key. Redirects stay on the host the
+// parent typed, since the key is sent in a header that a redirect carries.
+func call(conn *outside.Conn, root, path string) outside.Call {
+	return outside.Call{
+		URL:      root + "/api/v1" + path,
+		Header:   http.Header{"X-Api-Key": {conn.Secret("API_KEY").Reveal()}},
+		Redact:   []outside.Secret{conn.Secret("API_KEY")},
+		SameHost: true,
+	}
+}
+
+// refused says a key Seerr turned away, in the words Admin has for a
+// connection that has to be made again.
+func refused(err error) error {
+	if errors.Is(err, outside.ErrRefused) {
+		return fmt.Errorf("%w: %w", err, outside.ErrRevoked)
+	}
+	return err
+}
+
+// check proves the address and the key. /status is public, so it would pass
+// with a wrong key; /auth/me needs the key, and what it answers must be a
+// user, which a web page that is not Seerr will not be.
+func check(ctx context.Context, conn *outside.Conn) error {
+	root, err := base(conn)
+	if err != nil {
+		return err
+	}
+	var me struct {
+		ID int64 `json:"id"`
+	}
+	if err := conn.JSON(ctx, call(conn, root, "/auth/me"), &me); err != nil {
+		return fmt.Errorf("movies: ask seerr who the key is: %w", refused(err))
+	}
+	if me.ID <= 0 {
+		return fmt.Errorf("movies: seerr did not name a user: %w", outside.ErrUnreachable)
+	}
+	return nil
+}
