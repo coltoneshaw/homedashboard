@@ -1,5 +1,5 @@
 import { useQueryClient } from '@tanstack/react-query';
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
 import { API_PREFIX } from './api';
 import { askServerVersion, noteServerVersion } from './newVersion';
 import type { LiveChange, LiveHello } from './wire';
@@ -42,9 +42,26 @@ silent past three pings is opened again too. Waking also asks
 the server's version, for a screen that slept through the stream's word.
 It is not opened for a browser nobody has enrolled, and is opened when that
 browser is, after a claim finishes.
+
+The server sends each connection only the events its reader may know of
+(a parents-only notice goes to a parent's connection alone), and decides
+the reader when the stream opens. So `reader`, who the screen is (its
+session's kind and person, from the shell), reopens the stream once when it
+changes: a parent who signs in starts hearing what is for parents, and the
+screen stops hearing it when they sign out or their PIN runs out. Unknown
+(the session not yet answered) keeps whatever stream is open. A parent's PIN
+sent with one write changes no session, so it never reopens the stream.
 */
-export function useLiveUpdates(isEnrolled = true) {
+export function useLiveUpdates(isEnrolled = true, reader?: string) {
   const client = useQueryClient();
+  const reopen = useRef<() => void>(undefined);
+  const lastReader = useRef(reader);
+  useEffect(() => {
+    if (reader === undefined) return;
+    const was = lastReader.current;
+    lastReader.current = reader;
+    if (was !== undefined && was !== reader) reopen.current?.();
+  }, [reader]);
   useEffect(() => {
     if (!isEnrolled || typeof EventSource === 'undefined') return;
     let stream: EventSource | undefined;
@@ -110,6 +127,11 @@ export function useLiveUpdates(isEnrolled = true) {
       wait = RETRY_FIRST;
       open();
     };
+    // A new reader gets a stream of its own, at once. One already waiting to
+    // be opened again will be opened as the new reader, so it keeps its wait.
+    reopen.current = () => {
+      if (retry === undefined) open();
+    };
     open();
     const watch = setInterval(() => {
       if (retry === undefined && isSilent()) open();
@@ -124,6 +146,7 @@ export function useLiveUpdates(isEnrolled = true) {
       clearInterval(watch);
       clearTimeout(retry);
       shut();
+      reopen.current = undefined;
     };
   }, [client, isEnrolled]);
 }
