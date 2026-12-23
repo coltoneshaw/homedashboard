@@ -17,10 +17,12 @@ interface Asked<R extends Route> {
 /**
 One handler per route the test's server answers, keyed like `api()`:
 "GET /people", "DELETE /people/{id}". A handler returns what the route
-answers, typed from the server, or a `Response` when it says no (`refuse`).
+answers, typed from the server, or a `Response` when it says no (`refuse`),
+or a promise of either for an answer the test holds back.
 */
+type Answer<R extends Route> = Routes[R]['response'] | Response;
 export type Stubs = {
-  [R in Route]?: (asked: Asked<R>) => Routes[R]['response'] | Response;
+  [R in Route]?: (asked: Asked<R>) => Answer<R> | Promise<Answer<R>>;
 };
 
 const PREFIX = '/api/v1';
@@ -66,10 +68,11 @@ export function stubApi(stubs: Stubs) {
       }
       const body: unknown = typeof init?.body === 'string' ? JSON.parse(init.body) : undefined;
       const headers = new Headers(init?.headers);
-      const answer = route.handler({ path, query: url.searchParams, headers, body });
-      if (answer instanceof Response) return Promise.resolve(answer);
-      return Promise.resolve(
-        answer === undefined ? new Response(null, { status: 204 }) : Response.json(answer),
+      return Promise.resolve(route.handler({ path, query: url.searchParams, headers, body })).then(
+        (answer) => {
+          if (answer instanceof Response) return answer;
+          return answer === undefined ? new Response(null, { status: 204 }) : Response.json(answer);
+        },
       );
     }
     throw new Error(`unexpected request: ${method} ${url.pathname}`);

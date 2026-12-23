@@ -317,6 +317,41 @@ describe('useLiveUpdates when who the screen is changes', () => {
     expect(everything).toHaveBeenCalledOnce();
   });
 
+  it.each([
+    {
+      name: 'refused',
+      fail: (stream: FakeStream) => {
+        stream.refuse();
+        wait(1000);
+      },
+    },
+    {
+      name: 'dropped',
+      fail: (stream: FakeStream) => {
+        stream.drop();
+      },
+    },
+  ])("fetches everything when a new reader's stream fails before its hello: $name", ({ fail }) => {
+    const client = new QueryClient();
+    const everything = vi.spyOn(client, 'invalidateQueries').mockResolvedValue();
+    const wrapper = ({ children }: { children: ReactNode }) => (
+      <QueryClientProvider client={client}>{children}</QueryClientProvider>
+    );
+    const view = renderHook(
+      ({ reader }: { reader: string }) => {
+        useLiveUpdates(true, reader);
+      },
+      { wrapper, initialProps: { reader: wall } },
+    );
+    FakeStream.last?.say('hello', '{}');
+    view.rerender({ reader: alex });
+    const opened = FakeStream.last;
+    if (!opened) throw new Error('no stream');
+    fail(opened);
+    FakeStream.last?.say('hello', '{}');
+    expect(everything).toHaveBeenCalledOnce();
+  });
+
   it('keeps the wait of a stream that is down, and opens it as the new reader', () => {
     const view = follow(alex);
     FakeStream.last?.refuse();

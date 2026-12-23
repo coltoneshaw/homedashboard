@@ -68,6 +68,9 @@ export function useLiveUpdates(isEnrolled = true, reader?: string) {
     let retry: ReturnType<typeof setTimeout> | undefined;
     let wait = RETRY_FIRST;
     let hasConnected = false;
+    // A stream opened for a new reader: its first hello needs no refetch,
+    // because signing in or out has just fetched everything as that reader.
+    let isNewReader = false;
     let heardAt = Date.now();
     const heard = () => {
       heardAt = Date.now();
@@ -83,8 +86,9 @@ export function useLiveUpdates(isEnrolled = true, reader?: string) {
           // A hello without a version says nothing about one.
         }
       }
-      if (hasConnected) void client.invalidateQueries();
+      if (hasConnected && !isNewReader) void client.invalidateQueries();
       hasConnected = true;
+      isNewReader = false;
     };
     const onChange = (event: MessageEvent) => {
       heard();
@@ -93,6 +97,8 @@ export function useLiveUpdates(isEnrolled = true, reader?: string) {
       }
     };
     const onError = () => {
+      // A new reader's stream that fails before its hello has missed things.
+      isNewReader = false;
       if (retry !== undefined || stream?.readyState !== CLOSED) return;
       // Between half the wait and all of it, so screens that lost the same
       // server do not all come back in the same instant.
@@ -129,11 +135,9 @@ export function useLiveUpdates(isEnrolled = true, reader?: string) {
     };
     // A new reader gets a stream of its own, at once. One already waiting to
     // be opened again will be opened as the new reader, so it keeps its wait.
-    // Signing in or out has already fetched everything again as the new
-    // reader, so this stream's hello does not do it a second time.
     reopen.current = () => {
       if (retry !== undefined) return;
-      hasConnected = false;
+      isNewReader = true;
       open();
     };
     open();
