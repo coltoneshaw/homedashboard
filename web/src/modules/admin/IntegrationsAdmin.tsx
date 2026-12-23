@@ -523,7 +523,13 @@ function IntegrationRow({
   const family = useFamily();
   const [isAsking, setIsAsking] = useState(false);
   const canConnect = integration.oauth?.canConnect ?? true;
-  const back = cameBack === undefined ? undefined : connectWords[cameBack];
+  // The address can be typed by anyone: Connected. shows only when the server
+  // says so too. The failures may stay from the address.
+  const serverAgrees = integration.state === 'connected' && integration.accounts.length > 0;
+  const back =
+    cameBack === undefined || (cameBack === 'done' && !serverAgrees)
+      ? undefined
+      : connectWords[cameBack];
   const connect = (personId: number) => {
     if (authorize.isPending) return;
     authorize.mutate(
