@@ -8,6 +8,7 @@ import { refuse, renderUi, stubApi } from '@/test/renderUi';
 import { person, session } from '@/test/wireFixtures';
 import { BoardPage } from './BoardPage';
 import { Screen } from './Screen';
+import { useFamily } from './useFamily';
 import { useRaiseNotice } from './useNotices';
 import { useAskWho, useHere } from './index';
 
@@ -15,14 +16,14 @@ import { useAskWho, useHere } from './index';
 // kids without.
 const ALEX = 11;
 const JO = 12;
-const FINN = 13;
+const FI = 13;
 const WREN = 14;
 const pins: Readonly<Record<string, number>> = { '1111': ALEX, '2222': JO };
 const family = [
   person({ id: ALEX, name: 'Alex', initial: 'A', color: '#9ec9ff', role: 'parent', leftCount: 0 }),
   person({ id: JO, name: 'Jo', initial: 'J', color: '#ffb3d4', role: 'parent', leftCount: 0 }),
   person({
-    id: FINN,
+    id: FI,
     name: 'Fi',
     initial: 'F',
     color: '#9be7b8',
@@ -142,6 +143,12 @@ function wallServer(start: Partial<Wall> = {}) {
 A screen that says who a write would name, where it is, and has one thing
 that needs a person and one change that goes to the server.
 */
+/** Says whether the family is still the sample one, whose names match ours. */
+function FamilySource() {
+  const family = useFamily();
+  return <Text>{family.isSample ? 'Sample family' : 'Family from the server'}</Text>;
+}
+
 function Probe({ personIds }: { personIds?: readonly number[] }) {
   const here = useHere();
   const { pathname } = useLocation();
@@ -151,6 +158,7 @@ function Probe({ personIds }: { personIds?: readonly number[] }) {
   return (
     <>
       <Text>{`For ${here.forId === undefined ? 'nobody' : String(here.forId)}`}</Text>
+      <FamilySource />
       <Text>{`At ${pathname}`}</Text>
       <Text>{`Ran for ${ran.length === 0 ? 'nobody' : ran.join(', ')}`}</Text>
       <Button
@@ -191,8 +199,8 @@ function renderScreen(probe: { personIds?: readonly number[] } = {}) {
 const dock = () => within(screen.getByRole('navigation', { name: 'Screens' }));
 
 async function tap(name: string) {
-  // The sample family has Alex too, so wait for the people the server sent.
-  await dock().findByRole('button', { name: 'Fi' });
+  // The sample family has the same names, so wait for the people the server sent.
+  await screen.findByText('Family from the server');
   await userEvent.click(await dock().findByRole('button', { name }));
 }
 
@@ -211,15 +219,15 @@ describe('who is here', () => {
     await waitFor(() => {
       expect(dock().getByRole('button', { name: 'Fi' })).toHaveAttribute('aria-pressed', 'true');
     });
-    expect(server.log).toEqual([`face ${String(FINN)}`]);
+    expect(server.log).toEqual([`face ${String(FI)}`]);
     expect(dock().getByRole('button', { name: 'Done' })).toBeVisible();
     expect(dock().getByRole('link', { name: 'My page' })).toHaveAttribute(
       'href',
-      `/me/${String(FINN)}`,
+      `/me/${String(FI)}`,
     );
     // A face says who you are and goes nowhere.
     expect(screen.getByText('At /today')).toBeVisible();
-    expect(screen.getByText(`For ${String(FINN)}`)).toBeVisible();
+    expect(screen.getByText(`For ${String(FI)}`)).toBeVisible();
   });
 
   it('a pad opened from one face opens only for that person', async () => {
@@ -257,13 +265,13 @@ describe('who is here', () => {
     });
     await tap('Fi');
     expect(await screen.findByText('Alex for Fi')).toBeInTheDocument();
-    expect(screen.getByText(`For ${String(FINN)}`)).toBeVisible();
+    expect(screen.getByText(`For ${String(FI)}`)).toBeVisible();
     expect(server.log).toEqual([]);
     // The session is still the parent's.
     expect(server.wall.personId).toBe(ALEX);
     expect(dock().getByRole('link', { name: 'My page' })).toHaveAttribute(
       'href',
-      `/me/${String(FINN)}`,
+      `/me/${String(FI)}`,
     );
   });
 
@@ -313,7 +321,7 @@ describe('who is here', () => {
     await waitFor(() => {
       expect(dock().queryByRole('button', { name: 'Done' })).not.toBeInTheDocument();
     });
-    expect(server.log).toEqual([`face ${String(FINN)}`, 'left']);
+    expect(server.log).toEqual([`face ${String(FI)}`, 'left']);
     expect(screen.getByText('Tap your face')).toBeInTheDocument();
     expect(screen.getByText('For nobody')).toBeVisible();
   });
@@ -329,12 +337,12 @@ describe('who is here', () => {
     await typePin('1111', "A parent's PIN, to change this on a locked screen");
     await waitFor(() => {
       expect(server.log).toEqual([
-        `face ${String(FINN)}`,
+        `face ${String(FI)}`,
         'refused',
         'pin 1111',
         'raised',
         'left',
-        `face ${String(FINN)}`,
+        `face ${String(FI)}`,
       ]);
     });
     await waitFor(() => {
@@ -358,7 +366,7 @@ describe('who is here', () => {
     await waitFor(() => {
       expect(screen.getByText('For nobody')).toBeVisible();
     });
-    expect(server.log).toEqual([`face ${String(FINN)}`, 'pin 1111', 'left']);
+    expect(server.log).toEqual([`face ${String(FI)}`, 'pin 1111', 'left']);
   });
 
   it('treats a parent who came in by the key as here', async () => {
@@ -376,9 +384,15 @@ describe('who is here', () => {
 
   it('shows a kid Arrange on their own page at the wall', async () => {
     wallServer();
-    renderUi(<BoardPage board={`me.${String(FINN)}`} defaults={[]} title="Fi's day" />, {
-      route: `/me/${String(FINN)}`,
-    });
+    renderUi(
+      <>
+        <BoardPage board={`me.${String(FI)}`} defaults={[]} title="Fi's day" />
+        <FamilySource />
+      </>,
+      {
+        route: `/me/${String(FI)}`,
+      },
+    );
     await screen.findByRole('heading', { name: "Fi's day" });
     expect(screen.queryByRole('button', { name: 'Arrange' })).not.toBeInTheDocument();
     await tap('Fi');
@@ -390,18 +404,18 @@ describe('who is here', () => {
 describe('useAskWho', () => {
   it('runs at once for whoever is here', async () => {
     const server = wallServer();
-    renderScreen({ personIds: [FINN, WREN] });
+    renderScreen({ personIds: [FI, WREN] });
     await tap('Fi');
-    await screen.findByText(`For ${String(FINN)}`);
+    await screen.findByText(`For ${String(FI)}`);
     await userEvent.click(screen.getByRole('button', { name: 'Water the plants' }));
-    expect(screen.getByText(`Ran for ${String(FINN)}`)).toBeVisible();
+    expect(screen.getByText(`Ran for ${String(FI)}`)).toBeVisible();
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
-    expect(server.log).toEqual([`face ${String(FINN)}`]);
+    expect(server.log).toEqual([`face ${String(FI)}`]);
   });
 
   it('asks once when nobody is here, and runs for the face tapped', async () => {
     const server = wallServer();
-    renderScreen({ personIds: [FINN, WREN] });
+    renderScreen({ personIds: [FI, WREN] });
     await dock().findByRole('button', { name: 'Wren' });
     await userEvent.click(screen.getByRole('button', { name: 'Water the plants' }));
     const question = await screen.findByRole('dialog', { name: 'Who is it?' });
@@ -422,7 +436,7 @@ describe('useAskWho', () => {
 
   it('runs nothing when the question is dismissed', async () => {
     const server = wallServer();
-    renderScreen({ personIds: [FINN, WREN] });
+    renderScreen({ personIds: [FI, WREN] });
     await dock().findByRole('button', { name: 'Alex' });
     await userEvent.click(screen.getByRole('button', { name: 'Water the plants' }));
     await screen.findByRole('dialog', { name: 'Who is it?' });
