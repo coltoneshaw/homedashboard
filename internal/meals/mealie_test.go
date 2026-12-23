@@ -107,8 +107,10 @@ func TestFirstSyncFillsAndTheOverCapOneIsSkippedAndRecorded(t *testing.T) {
 	w := newWorld(t, mealie.Token, "")
 	apitest.WantStatus(t, apitest.Do(t, w.env.AsParent(t), http.MethodPost, integrationPath+"/sync", nil), http.StatusOK)
 	got := w.recipes(t)
-	for _, title := range []string{"Sheet pan chicken and peppers", "Spaghetti and meatballs", "Black bean tacos", "Vegetable fried rice",
-		"Slow cooker chili", "Baked salmon with broccoli", "Garden soup", "Weekend pancakes", "Soon gone"} {
+	for _, title := range []string{
+		"Sheet pan chicken and peppers", "Spaghetti and meatballs", "Black bean tacos", "Vegetable fried rice",
+		"Slow cooker chili", "Baked salmon with broccoli", "Garden soup", "Weekend pancakes", "Soon gone",
+	} {
 		if _, ok := got[title]; !ok {
 			t.Errorf("%q did not land: %v", title, got)
 		}

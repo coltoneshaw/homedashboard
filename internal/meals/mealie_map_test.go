@@ -85,8 +85,13 @@ func TestServingsOf(t *testing.T) {
 		in   *float64
 		want int
 	}{
-		{"absent", nil, 1}, {"zero", f(0), 1}, {"one", f(1), 1}, {"four", f(4), 4},
-		{"rounded up", f(2.1), 3}, {"half", f(0.5), 1}, {"six and a bit", f(6.0000000001), 6},
+		{"absent", nil, 1},
+		{"zero", f(0), 1},
+		{"one", f(1), 1},
+		{"four", f(4), 4},
+		{"rounded up", f(2.1), 3},
+		{"half", f(0.5), 1},
+		{"six and a bit", f(6.0000000001), 6},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
@@ -131,7 +136,7 @@ func TestToSourceMapsWhatAStepUses(t *testing.T) {
 		name, text, unit, note string
 		milli                  int64
 	}
-	var ings []ing
+	ings := make([]ing, 0, len(got.Ingredients))
 	for _, g := range got.Ingredients {
 		row := ing{name: g.Name, text: g.Text, unit: g.Unit, note: g.Note}
 		if g.Quantity != nil {
@@ -148,7 +153,7 @@ func TestToSourceMapsWhatAStepUses(t *testing.T) {
 	if !slices.Equal(ings, want) {
 		t.Errorf("ingredients = %+v, want %+v", ings, want)
 	}
-	uses := [][]int{}
+	uses := make([][]int, 0, len(got.Steps))
 	for _, st := range got.Steps {
 		uses = append(uses, st.Uses)
 	}

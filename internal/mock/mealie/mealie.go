@@ -89,10 +89,11 @@ func NewMock() *Mock {
 func (m *Mock) ServeHTTP(w http.ResponseWriter, r *http.Request) { m.mux.ServeHTTP(w, r) }
 
 func (m *Mock) add(body map[string]any) {
-	m.recipes = append(m.recipes, recipe{
-		id: body["id"].(string), slug: body["slug"].(string), name: body["name"].(string),
-		updated: body["updatedAt"].(string), body: body,
-	})
+	text := func(key string) string {
+		v, _ := body[key].(string)
+		return v
+	}
+	m.recipes = append(m.recipes, recipe{id: text("id"), slug: text("slug"), name: text("name"), updated: text("updatedAt"), body: body})
 }
 
 // Drop takes a recipe away, as deleting it in Mealie does.
@@ -113,15 +114,16 @@ func (m *Mock) Edit(id, at string, change func(body map[string]any)) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	for i := range m.recipes {
-		if m.recipes[i].id == id {
-			change(m.recipes[i].body)
-			m.recipes[i].body["updatedAt"] = at
-			m.recipes[i].updated = at
-			if name, ok := m.recipes[i].body["name"].(string); ok {
-				m.recipes[i].name = name
-			}
-			return
+		if m.recipes[i].id != id {
+			continue
 		}
+		change(m.recipes[i].body)
+		m.recipes[i].body["updatedAt"] = at
+		m.recipes[i].updated = at
+		if name, ok := m.recipes[i].body["name"].(string); ok {
+			m.recipes[i].name = name
+		}
+		return
 	}
 }
 
