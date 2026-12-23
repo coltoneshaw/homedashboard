@@ -257,6 +257,7 @@ POST /api/v1/notices
   - Every entry is one record, the same on the screen and in the export: `time`, `level`, `message`, `code`, `error`, `source` (`api`, `sync`, `service`), `module`, `kind` and the two as `caller` (`calendar.sync`, `platform.update-settings`), `actor` (`system`, `person`, `device`, `token` or `anonymous`, with the person and the screen), `ip`, `requestId`, `durationMs`, `fields` and `calls`.
   - `debug` is something that worked and changed nothing, `info` something that worked, `warn` something that was refused, `error` something that failed. A `warn` or an `error` always has a `code`, and nothing else has one.
   - The codes are fixed, in `internal/kit/codes.go`: `invalid`, `unauthenticated`, `forbidden`, `not_found`, `conflict`, `locked`, `rate_limited`, `not_configured`, `upstream_refused`, `upstream_revoked`, `upstream_unreachable`, `timed_out`, `internal`. Filter on these, never on the words of a message. A new kind of failure gets a new code there, not a string in a module.
+  - A module sends `rate_limited` with `kit.TryLater`, a 429 with a sentence for the person at the screen.
   - Nothing a request carried is kept (no body, query or header), and a query is cut from an error's message. An error built from a secret would still be kept, so never build one.
 - A module's own service raises one with `kit.Raise` and takes it down with `kit.Clear`; the endpoint is the same function behind a handler.
 - **Audience.** A notice is for everyone or for parents only. A service raises a parents-only one with `kit.Raise(ctx, deps, params, kit.ForParents())`; `POST /notices` always raises one for everyone, and has no audience field. The audience is part of a notice's name: the same type, subject and person for everyone and for parents are two notices, and a raise through the endpoint can never change, replace or answer with a parents-only one. A reader is a parent when `auth.Principal.Parent()` says so (a parent by PIN or proxy, or a token with the admin scope), the same test `kit.Sees` uses.
@@ -370,6 +371,18 @@ Films come from Seerr and are kept as a cache, never the family's own data (the 
 - **Who sees it.** Only films the reader's sight allows (as One film); a parent sees all.
 - **Not set up.** Seerr not set up, or never read: `films` is empty and `syncedAt` is left out, never an error. Posters are fetched on first ask through the poster route, never by the Sync.
 - **Seeded builds.** `make seed` writes seven sample films, their drawn posters and the shelf the same way the Sync does. The first successful Sync replaces the shelf and deletes sample films that are not on it.
+
+### Search
+
+`GET /movies/films?q=&limit=` is the same route as the shelf: with `q` it searches Seerr by title instead of reading the shelf (`shelf` may be left off). It answers the same `{films, kept, syncedAt?}`. The shelf is a list kept from the last Sync and search is live: the web waits 400 ms after typing and sends nothing under two characters, though the server takes one.
+
+- **The text.** `q` trimmed is 1 to 80 characters with no control character, else 422. `limit` is as for the shelf but a search answers 10 films at most.
+- **What it reads.** One page of Seerr's `/search`, movies only (shows and people are dropped), the first 10 films. Each is written as the Sync writes a list row (`upsertFilm`), so a film with no age yet is for grown-ups and a known age is never taken away. The films among them never read in detail are read from `/movie/{id}`, at most 10 a search, 4 at a time. They do not spend the budget for ids no row is kept for. One Seerr cannot detail stays for grown-ups.
+- **Who sees it.** The cut is the reader's sight on each film's age, then `limit`, so no count or title of a hidden film is sent, only `kept`. A kid, a bare wall and a visitor never get a grown-ups film, or one whose age is unknown, by its exact title. Closing Films hides every result. A parent sees all.
+- **The answer.** Seerr's order. `syncedAt` is when Seerr answered.
+- **The allowance.** The house has 20 searches a minute (a bucket refilled steadily on the platform clock) and one reader waits a second between searches. Past either the answer is 429 with `rate_limited` and "Too many searches. Try again in a moment." A refused search calls nothing. A search made again inside 60 seconds, by anyone, is answered from our rows with no call and no spend, cut for its reader, with its first `syncedAt`.
+- **Seerr down or not set up.** The answer is the kept films whose title contains `q` (any case), cut for the reader, `syncedAt` left out, never an error.
+- **Purge.** Films a search made are `movie_films` rows like any, fetched now, so the daily purge removes them 150 days after they were last written unless a later table holds them.
 
 ### A poster
 
