@@ -369,6 +369,8 @@ func edgeRecipes() []map[string]any {
 		[]map[string]any{
 			unparsed(NotesID+"-i0", "a good handful of parsley"),
 			unparsed(NotesID+"-i1", "whatever vegetables are left"),
+			unparsed(NotesID+"-i2", "2 cups chopped carrots, peeled"),
+			unparsed(NotesID+"-i3", "1 (14 oz) can tomatoes"),
 		},
 		[]map[string]any{step("Chop everything and simmer until soft.")})
 	// Mealie 3.33 writes times with six decimals and a Z.
