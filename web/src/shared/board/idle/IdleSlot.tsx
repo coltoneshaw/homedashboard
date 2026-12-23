@@ -6,6 +6,8 @@ import { cropFor } from './collage';
 import type { Pace, Photo, Slot } from './collage';
 import { driftFor, motion, moveMs } from './motion';
 import type { Move } from './motion';
+import { sourceOf } from './pictures';
+import type { Pictures } from './pictures';
 
 interface Layers {
   now: Photo | undefined;
@@ -17,35 +19,20 @@ interface Layers {
 }
 
 /**
-The size of the picture a slot asks the server for: the big one is large,
-the small squares and talls are small, the wide ones in between.
+A ready picture another slot has, drawn in a slot whose own is not ready yet.
 */
-function sizeFor(slot: Slot) {
-  if (slot.isBig) return 'large';
-  return slot.shape === 'wide' ? 'medium' : 'small';
-}
-
-function sourceOf(photo: Photo, slot: Slot) {
-  return `${photo.url}?size=${sizeFor(slot)}`;
-}
-
-/**
-Resolves once the picture is decoded and ready to draw, so a change never
-turns over to a blank back. A browser that cannot say resolves at once.
-*/
-async function decoded(source: string) {
-  const image = new Image();
-  image.src = source;
-  if (typeof image.decode !== 'function') return;
-  await image.decode();
+export interface StandIn {
+  photo: Photo;
+  source: string;
 }
 
 const fade: Move = { kind: 'fade', direction: 'left', delayMs: 0 };
 
 /**
 One place on the idle wall. Its box is fixed, so a photo that is slow to
-arrive moves nothing; the photo's own color fills it until the picture is in.
-A new photo is decoded first, then plays its change (a flip, a slide, a soft
+arrive moves nothing. A slot only ever draws a picture that is loaded and
+decoded: until its first one is, it draws another slot's ready picture
+(`standIn`). A new photo is made ready off screen first, then plays its change (a flip, a slide, a soft
 zoom or a fade) over the one it replaces. While it shows it drifts slowly,
 unless the screen asks for less motion.
 */
@@ -56,6 +43,8 @@ export function IdleSlot({
   pace,
   isCalm,
   deal,
+  pictures,
+  standIn,
   onFail,
 }: {
   slot: Slot;
@@ -67,9 +56,15 @@ export function IdleSlot({
   Its place in the deal when the wall goes idle; none once dealt.
   */
   deal: number | undefined;
+  pictures: Pictures;
+  standIn: StandIn | undefined;
   onFail: (id: string) => void;
 }) {
-  const [layers, setLayers] = useState<Layers>({ now: photo, before: undefined, move: undefined });
+  const [layers, setLayers] = useState<Layers>(() => ({
+    now: photo && pictures.stateOf(sourceOf(photo, slot)) === 'ready' ? photo : undefined,
+    before: undefined,
+    move: undefined,
+  }));
   const [broken, setBroken] = useState<string>();
   // A slot whose photo goes away (the album changed under it) drops the old
   // picture at once, so nothing the album no longer has stays on the wall.
@@ -80,13 +75,12 @@ export function IdleSlot({
     if (!photo || photo.id === nowId) return;
     let isCurrent = true;
     const play = async () => {
-      try {
-        await decoded(sourceOf(photo, slot));
-      } catch {
-        if (isCurrent) onFail(photo.id);
+      const isReady = await pictures.load(sourceOf(photo, slot));
+      if (!isCurrent) return;
+      if (!isReady) {
+        onFail(photo.id);
         return;
       }
-      if (!isCurrent) return;
       setLayers((held) => ({
         now: photo,
         before: held.now,
@@ -97,7 +91,7 @@ export function IdleSlot({
     return () => {
       isCurrent = false;
     };
-  }, [photo, nowId, slot, move, isCalm, onFail]);
+  }, [photo, nowId, slot, move, isCalm, pictures, onFail]);
 
   const playing = layers.before === undefined ? undefined : layers.move;
   useEffect(() => {
@@ -114,11 +108,15 @@ export function IdleSlot({
   }, [playing, pace]);
 
   const isBroken = layers.now !== undefined && broken === layers.now.id;
+  const stood = layers.now === undefined ? standIn : undefined;
   const shown = [
     layers.before && layers.before.id !== nowId
-      ? { photo: layers.before, role: 'out' as const }
+      ? { photo: layers.before, role: 'out' as const, source: sourceOf(layers.before, slot) }
       : undefined,
-    layers.now ? { photo: layers.now, role: 'in' as const } : undefined,
+    layers.now
+      ? { photo: layers.now, role: 'in' as const, source: sourceOf(layers.now, slot) }
+      : undefined,
+    stood ? { photo: stood.photo, role: 'in' as const, source: stood.source } : undefined,
   ].filter((each) => each !== undefined);
 
   const layerClass = (role: 'in' | 'out') => {
@@ -157,6 +155,7 @@ export function IdleSlot({
       }
       data-slot={slot.id}
       data-shape={slot.shape}
+      data-stand-in={stood ? 'yes' : undefined}
       data-move={playing?.kind}
       style={{
         // While a change plays the slot's backdrop is the wall's dark, never
@@ -167,7 +166,7 @@ export function IdleSlot({
     >
       {isBroken
         ? null
-        : shown.map(({ photo: each, role }) => {
+        : shown.map(({ photo: each, role, source }) => {
             const drift = driftFor(each.id, slot.isBig === true, pace);
             return (
               <div key={each.id} className={layerClass(role)} data-layer={role} style={moveStyle}>
@@ -177,7 +176,7 @@ export function IdleSlot({
                       ? pick(classes, 'photo')
                       : `${pick(classes, 'photo')} ${pick(classes, 'drift')}`
                   }
-                  src={sourceOf(each, slot)}
+                  src={source}
                   alt=""
                   data-ready={layers.move ? 'yes' : undefined}
                   style={

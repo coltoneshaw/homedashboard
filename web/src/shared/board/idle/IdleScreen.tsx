@@ -1,15 +1,18 @@
 import { IconPhotoOff, IconPlugConnected } from '@tabler/icons-react';
 import { useReducedMotion } from '@mantine/hooks';
-import { useEffect, useState } from 'react';
+import { useEffect, useEffectEvent, useState, useSyncExternalStore } from 'react';
 import type { CSSProperties } from 'react';
 import { Button, Icon, Panel, pick, Text, Title } from '@/shared/ds';
 import { useNow } from '../useNow';
 import classes from './IdleScreen.module.css';
 import { IdleSlot } from './IdleSlot';
+import type { StandIn } from './IdleSlot';
 import { slots } from './collage';
 import type { Pace, Photo } from './collage';
 import { cornerAt } from './corner';
 import { dimOpacity, motion } from './motion';
+import { createPictures, sourceOf } from './pictures';
+import type { Pictures } from './pictures';
 import { useCollage } from './useCollage';
 
 /**
@@ -41,6 +44,11 @@ interface IdleScreenProperties {
   The wall is waking: the collage lifts away and nothing in it takes a touch.
   */
   isLeaving?: boolean;
+  /**
+  Told once, when the screen first shows: its first pictures are ready, or
+  the wait for them ran out.
+  */
+  onReveal?: () => void;
   onWake: () => void;
   onConnect: () => void;
 }
@@ -48,23 +56,25 @@ interface IdleScreenProperties {
 const hint = 'Touch anywhere to open the wall';
 
 /**
-True for the first second the collage shows, while the slots deal in.
+True for the first second the collage shows, while the slots deal in: from
+the moment it is revealed, not while it waits unseen.
 */
-function useIsDealing(isCalm: boolean) {
-  const [isDealing, setIsDealing] = useState(!isCalm);
+function useIsDealing(isCalm: boolean, isRevealed: boolean) {
+  const [phase, setPhase] = useState<'waiting' | 'dealing' | 'dealt'>(isCalm ? 'dealt' : 'waiting');
+  if (phase === 'waiting' && isRevealed) setPhase('dealing');
   useEffect(() => {
-    if (!isDealing) return;
+    if (phase !== 'dealing') return;
     const timer = setTimeout(
       () => {
-        setIsDealing(false);
+        setPhase('dealt');
       },
       slots.length * motion.dealStaggerMs + motion.dealMs,
     );
     return () => {
       clearTimeout(timer);
     };
-  }, [isDealing]);
-  return isDealing;
+  }, [phase]);
+  return phase === 'dealing';
 }
 
 function Collage({
@@ -72,17 +82,49 @@ function Collage({
   pace,
   dimPercent,
   isRunning,
+  isRevealed,
+  pictures,
+  onReady,
 }: {
   photos: readonly Photo[];
   pace: Pace;
   dimPercent: number;
   isRunning: boolean;
+  isRevealed: boolean;
+  pictures: Pictures;
+  onReady: () => void;
 }) {
   const isCalm = useReducedMotion();
-  const { collage, moves, fail } = useCollage(photos, pace, { isCalm, isRunning });
-  const isDealing = useIsDealing(isCalm);
+  const { collage, moves, fail } = useCollage(photos, pace, {
+    isCalm,
+    isRunning: isRunning && isRevealed,
+  });
+  const isDealing = useIsDealing(isCalm, isRevealed);
   const now = useNow();
   const { layout } = collage;
+  useSyncExternalStore(pictures.subscribe, pictures.version);
+  // Each slot's own picture, and whether it is ready to draw.
+  const wanted = layout.slots.map((slot) => {
+    const photo = collage.shown[slot.id];
+    const source = photo ? sourceOf(photo, slot) : undefined;
+    return {
+      slot,
+      photo,
+      source,
+      isReady: source !== undefined && pictures.stateOf(source) === 'ready',
+    };
+  });
+  const isReady = wanted.every((each) => each.photo === undefined || each.isReady);
+  useEffect(() => {
+    if (isReady) onReady();
+  }, [isReady, onReady]);
+  // A slot with nothing ready borrows a ready picture from another slot.
+  const ready = wanted.filter((each) => each.isReady);
+  const standInFor = (index: number): StandIn | undefined => {
+    const others = ready.filter((each) => each.slot.id !== layout.slots[index]?.id);
+    const lent = others[index % Math.max(others.length, 1)];
+    return lent?.photo && lent.source ? { photo: lent.photo, source: lent.source } : undefined;
+  };
   const row = (from: number, to: number) =>
     layout.slots
       .slice(from, to)
@@ -95,6 +137,8 @@ function Collage({
           pace={pace}
           isCalm={isCalm}
           deal={isDealing ? from + index : undefined}
+          pictures={pictures}
+          standIn={standInFor(from + index)}
           onFail={fail}
         />
       ));
@@ -194,11 +238,37 @@ export function IdleScreen({
   album,
   canConnect,
   isLeaving = false,
+  onReveal,
   onWake,
   onConnect,
 }: IdleScreenProperties) {
+  const [pictures] = useState(createPictures);
+  const [isCollageReady, setIsCollageReady] = useState(false);
+  const [isOver, setIsOver] = useState(false);
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      setIsOver(true);
+    }, motion.readyLimitMs);
+    return () => {
+      clearTimeout(timer);
+    };
+  }, []);
+  // The screen stays unseen, and lets every touch through to the wall, until
+  // what it shows is ready: the album's list, and the first picture of
+  // every slot. Past the limit it shows what it has.
+  const isReady = album.kind === 'photos' ? isCollageReady : album.kind !== 'loading';
+  const [isRevealed, setIsRevealed] = useState(false);
+  if (!isRevealed && (isReady || isOver)) setIsRevealed(true);
+  const reveal = useEffectEvent(() => onReveal?.());
+  useEffect(() => {
+    if (isRevealed) reveal();
+  }, [isRevealed]);
+  const markReady = () => {
+    setIsCollageReady(true);
+  };
   const names = [pick(classes, 'screen')];
   if (album.kind !== 'photos') names.push(pick(classes, 'plain'));
+  if (!isRevealed) names.push(pick(classes, 'waiting'));
   if (isLeaving) names.push(pick(classes, 'leaving'));
   const style = {
     '--wake-ms': `${String(motion.wakeMs)}ms`,
@@ -207,7 +277,7 @@ export function IdleScreen({
   return (
     <section
       aria-label="Idle wall"
-      aria-hidden={isLeaving || undefined}
+      aria-hidden={isLeaving || !isRevealed || undefined}
       className={names.join(' ')}
       style={style}
     >
@@ -217,6 +287,9 @@ export function IdleScreen({
           pace={album.pace}
           dimPercent={album.dimPercent}
           isRunning={!isLeaving}
+          isRevealed={isRevealed}
+          pictures={pictures}
+          onReady={markReady}
         />
       ) : (
         <NoPhotos album={album} canConnect={canConnect} onConnect={onConnect} />
@@ -225,7 +298,7 @@ export function IdleScreen({
         type="button"
         className={pick(classes, 'wake')}
         aria-label="Open the wall"
-        tabIndex={isLeaving ? -1 : undefined}
+        tabIndex={isLeaving || !isRevealed ? -1 : undefined}
         onClick={onWake}
       />
     </section>

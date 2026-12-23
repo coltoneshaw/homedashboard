@@ -49,6 +49,16 @@ function Wall({ first, next }: { first: IdleAlbum; next: IdleAlbum }) {
   );
 }
 
+/**
+Lets the pictures (ready at once here: the test browser decodes nothing)
+settle, so the screen comes on.
+*/
+async function settle() {
+  await act(async () => {
+    await new Promise((resolve) => setTimeout(resolve, 0));
+  });
+}
+
 function drawn() {
   // A slot that gets a new photo plays its change over the old one: what it
   // shows is the layer coming in.
@@ -74,6 +84,7 @@ describe('a new answer from the server', () => {
   ])('leaves nothing from before on the wall: $name', async ({ next, gone = 'sample' }) => {
     stubApi({ 'GET /session': () => session() });
     renderUi(<Wall first={samples} next={next} />);
+    await settle();
     expect(drawn().some((source) => source.includes('sample-square'))).toBe(true);
     await act(async () => {
       fireEvent.click(screen.getByRole('button', { name: 'Next answer' }));
@@ -109,9 +120,10 @@ describe('an album of photos', () => {
     { name: 'three photos', photos: make('album', 'wide', 3), places: 3, distinct: 3 },
     { name: 'two photos', photos: make('album', 'tall', 2), places: 2, distinct: 2 },
     { name: 'one photo', photos: make('album', 'tall', 1), places: 1, distinct: 1 },
-  ])('fills every place: $name', ({ photos, places, distinct }) => {
+  ])('fills every place: $name', async ({ photos, places, distinct }) => {
     stubApi({ 'GET /session': () => session() });
     renderUi(<Shown album={photosOf(photos)} />);
+    await settle();
     const slots = [...document.querySelectorAll('[data-slot]')];
     expect(slots).toHaveLength(places);
     for (const slot of slots) expect(slot.querySelector('img')).not.toBeNull();
@@ -121,9 +133,10 @@ describe('an album of photos', () => {
     );
   });
 
-  it('keeps the upper middle of a tall photo in a wide slot', () => {
+  it('keeps the upper middle of a tall photo in a wide slot', async () => {
     stubApi({ 'GET /session': () => session() });
     renderUi(<Shown album={photosOf(make('album', 'tall', 20))} />);
+    await settle();
     const big = document.querySelector<HTMLImageElement>('[data-slot="big"] img');
     const tall = document.querySelector<HTMLImageElement>('[data-slot="tall-1"] img');
     expect(big?.style.objectPosition).toBe('50% 30%');
