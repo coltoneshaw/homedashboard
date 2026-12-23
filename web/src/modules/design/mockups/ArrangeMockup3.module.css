@@ -1,0 +1,481 @@
+/*
+Arrange mode, round 3. What is drawn is small and light; what can be hit is
+generous. A control is drawn at --dot and hits at --hit, both in em so they
+grow with the wall's root size: 30 and 44 pixels at 1440 and below, 43 and 63
+at 2560. Neighbors sit --hit minus --dot apart, so their hit
+areas touch and never overlap.
+*/
+.root,
+.headDone {
+  --dot: 1.875em;
+  --hit: 2.75em;
+  --apart: calc(var(--hit) - var(--dot));
+  --inset: 0.5em;
+  --glass: color-mix(in srgb, var(--mantine-color-body) 74%, transparent);
+  --hairline: color-mix(in srgb, var(--mantine-color-text) 12%, transparent);
+  --soft-lift:
+    0 0.125em 0.375em color-mix(in srgb, var(--mantine-color-black) 8%, transparent),
+    0 0.875em 2.125em -0.625em color-mix(in srgb, var(--mantine-color-black) 28%, transparent);
+  --soft-high:
+    0 0.375em 0.875em color-mix(in srgb, var(--mantine-color-black) 12%, transparent),
+    0 1.75em 3.75em -1em color-mix(in srgb, var(--mantine-color-black) 38%, transparent);
+}
+
+.board {
+  --row: clamp(9.5em, calc((100dvh - 19em) / 3), 26em);
+
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  grid-auto-rows: var(--row);
+  grid-auto-flow: dense;
+  gap: calc(var(--mantine-spacing-md) * 1.25);
+  border-radius: var(--mantine-radius-xl);
+
+  /* Arranging: a faint dot grid under the tiles, the only sign of the mode. */
+  background-image: radial-gradient(
+    circle,
+    color-mix(in srgb, var(--mantine-color-text) 14%, transparent) 0.0625em,
+    transparent 0.0938em
+  );
+  background-size: 1.375em 1.375em;
+}
+
+@media (max-width: 74.99em) {
+  .board {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 47.99em) {
+  .board {
+    grid-template-columns: minmax(0, 1fr);
+    grid-auto-rows: minmax(10.5em, auto);
+  }
+
+  .slot,
+  .drop,
+  .addTile {
+    grid-column: auto !important; /* a phone is one column whatever the span */
+    grid-row: auto !important;
+  }
+}
+
+/* A tile while arranging: nothing extra until it is picked. */
+.slot {
+  position: relative;
+  border-radius: var(--mantine-radius-xl);
+  cursor: pointer;
+  transition:
+    opacity 160ms,
+    transform 160ms,
+    box-shadow 160ms;
+}
+
+/* With one picked, the rest step back a little. */
+.slot[data-rest] > :first-child {
+  opacity: 0.82;
+  filter: saturate(0.85);
+}
+
+/* The picked tile: a thin ring in the active color and a soft lift. The whole tile drags. */
+.slot[data-picked] {
+  z-index: 2;
+  transform: translateY(-0.125em);
+  outline: 0.125em solid var(--wall-active);
+  outline-offset: 0.1875em;
+  box-shadow: var(--soft-lift);
+  cursor: grab;
+}
+
+/* The small translucent icon button. The hit area is invisible padding around it. */
+.quiet {
+  position: relative;
+  display: inline-grid;
+  place-items: center;
+  width: var(--dot);
+  height: var(--dot);
+  padding: 0;
+  border: 0.0625em solid var(--hairline);
+  border-radius: 62.4375em;
+  color: var(--mantine-color-text);
+  background: var(--glass);
+  backdrop-filter: blur(0.625em) saturate(1.4);
+  box-shadow: 0 0.0625em 0.1875em color-mix(in srgb, var(--mantine-color-black) 10%, transparent);
+  cursor: pointer;
+}
+
+.quiet svg {
+  width: calc(var(--dot) * 0.52);
+  height: calc(var(--dot) * 0.52);
+}
+
+.quiet::before {
+  position: absolute;
+  inset: calc((var(--hit) - var(--dot)) / -2);
+  border-radius: 62.4375em;
+  content: '';
+}
+
+.quiet:hover {
+  background: color-mix(in srgb, var(--mantine-color-body) 92%, transparent);
+}
+
+.quiet[data-danger] {
+  color: var(--mantine-color-red-7);
+}
+
+.hint {
+  position: absolute;
+  bottom: calc(100% + 0.625em);
+  left: 50%;
+  padding: 0.25em 0.625em;
+  border-radius: var(--mantine-radius-sm);
+  color: var(--mantine-color-body);
+  font-size: var(--mantine-font-size-xs);
+  white-space: nowrap;
+  background: color-mix(in srgb, var(--mantine-color-text) 88%, transparent);
+  transform: translateX(-50%);
+  pointer-events: none;
+}
+
+.topRight {
+  position: absolute;
+  top: var(--inset);
+  right: var(--inset);
+  z-index: 3;
+  display: flex;
+  gap: var(--apart);
+}
+
+/* The size steps as a small stepper in the bottom left corner. */
+.stepper {
+  position: absolute;
+  bottom: var(--inset);
+  left: var(--inset);
+  z-index: 3;
+  display: flex;
+  align-items: center;
+  gap: calc(var(--apart) / 2);
+  padding-inline: 0;
+}
+
+.stepSize {
+  min-width: 3.2em;
+  text-align: center;
+  white-space: nowrap;
+}
+
+.stepper .stepSize {
+  padding: 0.125em 0.5em;
+  border-radius: 62.4375em;
+  background: var(--glass);
+  backdrop-filter: blur(0.625em);
+}
+
+/* The resize corner: three short lines drawn small, a big hit corner. */
+.grip {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  z-index: 3;
+  width: var(--hit);
+  height: var(--hit);
+  padding: 0;
+  border: 0;
+  border-radius: 0 0 var(--mantine-radius-xl) 0;
+  background: transparent;
+  cursor: nwse-resize;
+}
+
+.gripLines {
+  position: absolute;
+  right: calc(var(--inset) + 0.125em);
+  bottom: calc(var(--inset) + 0.125em);
+  width: calc(var(--dot) * 0.5);
+  height: calc(var(--dot) * 0.5);
+  fill: none;
+  stroke: color-mix(in srgb, var(--mantine-color-text) 55%, transparent);
+  stroke-width: 1.4;
+  stroke-linecap: round;
+}
+
+/* The tile's settings, opened. */
+.popover,
+.menu {
+  position: absolute;
+  z-index: 5;
+  min-width: 15em;
+  padding: 0.375em;
+  border: 0.0625em solid var(--hairline);
+  border-radius: var(--mantine-radius-md);
+  background: color-mix(in srgb, var(--mantine-color-body) 94%, transparent);
+  backdrop-filter: blur(0.875em);
+  box-shadow: var(--soft-lift);
+}
+
+.popover {
+  top: calc(var(--inset) + var(--dot) + 0.5em);
+  right: var(--inset);
+}
+
+.popover > :first-child {
+  padding: 0.25em 0.25em 0.25em 0.625em;
+}
+
+.popStepper {
+  display: flex;
+  align-items: center;
+  gap: calc(var(--apart) / 2);
+}
+
+.popRule {
+  height: 0.0625em;
+  margin: 0.25em 0;
+  background: var(--hairline);
+}
+
+.popItem {
+  display: flex;
+  align-items: center;
+  gap: 0.625em;
+  width: 100%;
+  min-height: var(--hit);
+  padding: 0 0.625em;
+  border: 0;
+  border-radius: var(--mantine-radius-sm);
+  color: inherit;
+  text-align: start;
+  background: transparent;
+  cursor: pointer;
+}
+
+.popItem:hover {
+  background: color-mix(in srgb, var(--mantine-color-text) 6%, transparent);
+}
+
+/* Mid-drag: the drop place is a light tinted slot, and the tile lifts above it. */
+.drop {
+  position: relative;
+  grid-column: span 2;
+  border-radius: var(--mantine-radius-xl);
+  background: color-mix(in srgb, var(--wall-active) 12%, transparent);
+}
+
+.lifted {
+  position: absolute;
+  inset: 0;
+  z-index: 4;
+  border-radius: var(--mantine-radius-xl);
+  transform: translate(-7%, 26%) rotate(-1.2deg) scale(1.03);
+  box-shadow: var(--soft-high);
+  cursor: grabbing;
+}
+
+/* Option D: the quiet "+" tile at the end of the board. */
+.addTile {
+  display: flex;
+  flex-direction: column;
+  gap: 0.375em;
+  align-items: center;
+  justify-content: center;
+  grid-column: span 2;
+  min-height: 8em;
+  border: 0;
+  border-radius: var(--mantine-radius-xl);
+  background: color-mix(in srgb, var(--mantine-color-text) 5%, transparent);
+  cursor: pointer;
+}
+
+.addTile:hover {
+  background: color-mix(in srgb, var(--wall-active) 10%, transparent);
+}
+
+.headDone {
+  gap: var(--apart);
+  margin-inline-end: var(--mantine-spacing-xs);
+}
+
+/* Option C: the compact pill above the dock. */
+.pill {
+  position: fixed;
+  right: var(--mantine-spacing-md);
+  z-index: calc(var(--mantine-z-index-app) + 1);
+  display: flex;
+  gap: 0.25em;
+  align-items: center;
+  padding: 0.25em;
+  border: 0.0625em solid var(--hairline);
+  border-radius: 62.4375em;
+  background: var(--glass);
+  backdrop-filter: blur(0.875em) saturate(1.4);
+  box-shadow: var(--soft-lift);
+  white-space: nowrap;
+}
+
+@media (min-width: 48em) {
+  .pill {
+    right: var(--mantine-spacing-xl);
+  }
+}
+
+.pill :global(.mantine-Button-root) {
+  box-shadow: none;
+}
+
+.pill .labeled :global(.mantine-Button-root) {
+  border: 0;
+}
+
+.labeled,
+.iconsOnly {
+  display: flex;
+  align-items: center;
+}
+
+.labeled {
+  gap: 0.125em;
+}
+
+.iconsOnly {
+  display: none;
+  gap: var(--apart);
+  padding-inline: calc(var(--apart) / 2);
+}
+
+.iconsOnly .quiet {
+  border-color: transparent;
+  background: transparent;
+  box-shadow: none;
+  backdrop-filter: none;
+}
+
+.done {
+  border-width: 0.0625em;
+}
+
+.pill[data-icons] .labeled {
+  display: none;
+}
+
+.pill[data-icons] .iconsOnly {
+  display: flex;
+}
+
+@media (max-width: 47.99em) {
+  .labeled {
+    display: none;
+  }
+
+  .iconsOnly {
+    display: flex;
+  }
+}
+
+.menu {
+  right: 0;
+  bottom: calc(100% + 0.5em);
+}
+
+.menuLabel {
+  padding: 0.375em 0.625em;
+}
+
+.pillRoom {
+  height: calc(var(--hit) + 2 * var(--mantine-spacing-md));
+}
+
+/* The annotated close-up: every hit area as a faint fill, with notes. */
+.notes {
+  display: none;
+}
+
+.root[data-hits] .notes {
+  display: block;
+}
+
+.root[data-hits] .quiet::before,
+.root[data-hits] .grip {
+  outline: 0.0625em dotted color-mix(in srgb, var(--mantine-color-red-6) 70%, transparent);
+  background: color-mix(in srgb, var(--mantine-color-red-5) 16%, transparent);
+}
+
+.root[data-hits] .quiet svg {
+  width: calc(var(--dot) * 0.52);
+  height: calc(var(--dot) * 0.52);
+}
+
+.quiet::before {
+  z-index: -1;
+}
+
+.root[data-hits] .slot[data-picked] > :first-child::after {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: repeating-linear-gradient(
+    135deg,
+    color-mix(in srgb, var(--wall-active) 7%, transparent) 0 0.5em,
+    transparent 0.5em 1em
+  );
+  content: '';
+  pointer-events: none;
+}
+
+.note {
+  position: absolute;
+  z-index: 6;
+  padding: 0.1875em 0.5em;
+  border-radius: 0.375em;
+  color: var(--mantine-color-white);
+  font-size: var(--mantine-font-size-sm);
+  line-height: 1.3;
+  white-space: nowrap;
+  background: var(--mantine-color-red-8);
+}
+
+.note b[data-drawn]::after {
+  content: '30 px';
+}
+
+.note b[data-hit]::after {
+  content: '44 px';
+}
+
+@media (min-width: 120em) {
+  .note b[data-drawn]::after {
+    content: '43 px';
+  }
+
+  .note b[data-hit]::after {
+    content: '63 px';
+  }
+}
+
+.note b {
+  font-size: 0;
+}
+
+.note b::after {
+  font-size: var(--mantine-font-size-sm);
+}
+
+.note[data-at='topRight'] {
+  top: calc(-1 * var(--hit) + 0.25em);
+  right: 0;
+}
+
+.note[data-at='bottomLeft'] {
+  bottom: calc(-1 * var(--hit) + 0.5em);
+  left: 0;
+}
+
+.note[data-at='bottomRight'] {
+  right: 0;
+  bottom: calc(-1 * var(--hit) + 0.5em);
+}
+
+.note[data-at='body'] {
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+}
