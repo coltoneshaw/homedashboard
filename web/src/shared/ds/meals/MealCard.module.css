@@ -115,7 +115,8 @@ week's row, and the picture takes what the words leave, keeping its shape.
 }
 
 :where([data-fitted]) .picture {
-  container: picture / size;
+  /* Sized by the row, never by the art in it. */
+  contain: size;
   display: flex;
   justify-content: center;
   min-height: 0;
@@ -127,11 +128,12 @@ week's row, and the picture takes what the words leave, keeping its shape.
   height: 100%;
 }
 
-/* Art too small to read is not drawn: a picture is a real size or none, never a dot. */
-@container picture (max-height: 3em) {
-  :where([data-fitted]) .card .picture > * {
-    display: none;
-  }
+/*
+Art too small to read is not drawn: a picture is a real size or none, never
+a dot. The week decides for all its cards at once (DayCards, data-art).
+*/
+:where([data-fitted]) :where([data-art='none']) .card .picture > * {
+  display: none;
 }
 
 /*

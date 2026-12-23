@@ -1,4 +1,3 @@
-import { Box, Group } from '@mantine/core';
 import type { ComponentProps, ReactNode } from 'react';
 import { matchPath, useLocation, useNavigate } from 'react-router';
 import { PageBar } from '@/shared/ds';
@@ -30,9 +29,14 @@ type Frame = ComponentProps<typeof Screen>;
 interface PageProperties extends Pick<Frame, 'people' | 'faces'> {
   /**
   What the page is called, when that depends on what it shows ("Winnie's
-  day", "Meals · December 14 to 20"). Left out, the title its route declares.
+  day"). Left out, the title its route declares.
   */
   title?: string;
+  /**
+  What the page shows now, after the title ("December 14 to 20"). Dropped
+  first when the header is short; the title is never cut for it.
+  */
+  detail?: string;
   /**
   The page this one is under, when that depends on what it shows: one
   person's goals are under everyone's. Left out, the parent its route declares.
@@ -85,6 +89,7 @@ names its own place in the dock or adds the shell's controls itself.
 */
 export function Page({
   title,
+  detail,
   parent: givenParent,
   lead,
   status,
@@ -114,6 +119,8 @@ export function Page({
   const bar = (
     <PageBar
       title={title ?? (here ? nameOf(here) : '')}
+      {...(lead ? { face: lead } : {})}
+      {...(detail ? { detail } : {})}
       crumbs={above.map((crumb) => ({
         label: crumb.label,
         onOpen: () => {
@@ -145,23 +152,7 @@ export function Page({
 
   return (
     <StayContext value={stay}>
-      <Screen
-        active={here?.module.nav?.to ?? ''}
-        header={
-          header ??
-          (lead ? (
-            <Group gap="md" wrap="nowrap" align="center">
-              {lead}
-              <Box flex={1} miw={0}>
-                {bar}
-              </Box>
-            </Group>
-          ) : (
-            bar
-          ))
-        }
-        {...frame}
-      >
+      <Screen active={here?.module.nav?.to ?? ''} header={header ?? bar} {...frame}>
         {children}
       </Screen>
     </StayContext>

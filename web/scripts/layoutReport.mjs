@@ -1,6 +1,7 @@
 // A report of overlapping and cut tiles: every page a parent can open, at
 // every width, measured in a real browser. It is a report first. It exits 0
 // however many faults it finds; pass --strict to exit 1 when there are any.
+// It always exits 1 when a page shows its error screen or does not load.
 //
 //   node scripts/layoutReport.mjs --url http://localhost:5407 --code hde_xxx
 //
@@ -74,6 +75,16 @@ const code = opt('code', 'ENROLL_CODE', '');
 const pin = opt('pin', 'LAYOUT_PIN', '1234');
 const outDir = opt('out', 'LAYOUT_OUT', 'layout-report');
 const strict = flags.get('strict') === 'true';
+
+/**
+Throws when the page shows the app's error screen (ErrorBoundary) instead of
+itself, so the page is listed as not drawn rather than counted as clean.
+*/
+async function mustRender(page) {
+  if ((await page.locator('[role="alert"] h1', { hasText: 'This did not load' }).count()) > 0) {
+    throw new Error('the page shows its error screen: This did not load');
+  }
+}
 const widths = opt(
   'widths',
   'LAYOUT_WIDTHS',
@@ -567,6 +578,7 @@ try {
       try {
         await page.goto(`${base}${path}`, { waitUntil: 'networkidle', timeout: 20000 });
         await page.waitForTimeout(1000);
+        await mustRender(page);
         // Two frames more, so what is measured is what was laid out after the last change.
         await page.evaluate(
           () => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))),
@@ -596,6 +608,7 @@ try {
         try {
           await shortPage.goto(`${base}${path}`, { waitUntil: 'networkidle', timeout: 20000 });
           await shortPage.waitForTimeout(300);
+          await mustRender(shortPage);
           for (const f of await shortPage.evaluate(measureDock)) {
             rows.push({ page: path, width, ...f, fault: `${f.fault} (height ${height})` });
           }
@@ -620,6 +633,7 @@ try {
       try {
         await page.goto(`${base}${path}`, { waitUntil: 'networkidle', timeout: 20000 });
         await page.waitForTimeout(1000);
+        await mustRender(page);
         // Two frames more, so what is measured is what was laid out after the last change.
         await page.evaluate(
           () => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))),
@@ -725,4 +739,10 @@ const lines = [
 writeFileSync(join(outDir, 'report.txt'), `${lines.join('\n')}\n`);
 console.log(lines.slice(0, 5 + (errors.length ? 1 : 0)).join('\n'));
 console.log(`report: ${join(outDir, 'report.json')} and report.txt`);
+if (errors.length > 0) {
+  // A page that did not draw has no faults to count: never report it as clean.
+  console.error(`\nFAILED: ${errors.length} page loads did not draw the page:`);
+  for (const e of errors) console.error(`  ${e.page} ${e.width}: ${e.error}`);
+  process.exit(1);
+}
 if (strict && unique.length > 0) process.exit(1);

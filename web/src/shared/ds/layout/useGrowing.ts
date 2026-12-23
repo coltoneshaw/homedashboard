@@ -1,4 +1,4 @@
-import { useLayoutEffect } from 'react';
+import { useLayoutEffect, useRef } from 'react';
 import type { RefObject } from 'react';
 import { growRows } from './boardFit';
 import { tileSpan } from './tileSize';
@@ -13,13 +13,17 @@ export type Grown = Readonly<Record<number, number>>;
 Measures each growing tile (data-grows) at its own size and gives it the
 rows that hold what is in it, as --grow-rows (TileGrid.module.css). It runs
 when the rows change, when what is in a growing tile changes (a query that
-answers late, an event added) and once the fonts have loaded.
+answers late, an event added) and once the fonts have loaded. A tile keeps
+at least the rows it was given before (`least`): growing changes the rows'
+height, and at the new height it might fit in fewer and shrink back, then
+grow again, forever.
 */
 function measureGrowing(
   inner: HTMLElement,
   sizes: readonly TileSize[],
   height: number,
   gap: number,
+  least: Grown,
 ): Grown {
   const tiles = [...inner.children].filter(
     (child): child is HTMLElement =>
@@ -32,7 +36,7 @@ function measureGrowing(
     if (size === undefined || height <= 0 || tile.dataset['grows'] === undefined) continue;
     const base = tileSpan(size).rows;
     const need = tile.firstElementChild?.scrollHeight ?? 0;
-    const tall = growRows({ base, need, height, gap });
+    const tall = Math.max(growRows({ base, need, height, gap }), least[at] ?? 0);
     if (tall > base) next[at] = tall;
   }
   for (const [at, tall] of Object.entries(next)) {
@@ -48,23 +52,34 @@ shrink takes more rows instead of a taller one (measureGrowing).
 export function useGrowing({
   grid,
   sizes,
+  room,
   height,
   gap,
   setGrown,
 }: {
   grid: RefObject<HTMLDivElement | null>;
   sizes: readonly TileSize[];
+  /**
+  The room's size, as a key: while it stays the same a growing tile only
+  grows, so the rows settle; when the window changes it is measured afresh.
+  */
+  room: string;
   height: number;
   gap: number;
   setGrown: (next: Grown) => void;
 }) {
   const shape = sizes.join(' ');
+  const kept = useRef<{ key: string; grown: Grown }>({ key: '', grown: {} });
   useLayoutEffect(() => {
     const inner = grid.current;
     if (!inner) return undefined;
     const kinds = shape.split(' ').filter(Boolean) as TileSize[];
+    const key = `${shape}|${room}`;
     const pass = () => {
-      setGrown(measureGrowing(inner, kinds, height, gap));
+      const least = kept.current.key === key ? kept.current.grown : {};
+      const grown = measureGrowing(inner, kinds, height, gap, least);
+      kept.current = { key, grown };
+      setGrown(grown);
     };
     pass();
     let frame = 0;
@@ -89,5 +104,5 @@ export function useGrowing({
       cancelAnimationFrame(frame);
       watch.disconnect();
     };
-  }, [grid, shape, height, gap, setGrown]);
+  }, [grid, shape, room, height, gap, setGrown]);
 }

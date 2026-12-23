@@ -153,7 +153,8 @@ function FittedGrid({
   const rests = fitted?.rests ?? [];
   const height = fitted?.height ?? 0;
   const gap = measured?.gap ?? 0;
-  useGrowing({ grid, sizes, height, gap, setGrown });
+  const roomKey = measured ? `${measured.space} ${measured.columns} ${measured.cell}` : '';
+  useGrowing({ grid, sizes, room: roomKey, height, gap, setGrown });
   return (
     <Box
       ref={room}

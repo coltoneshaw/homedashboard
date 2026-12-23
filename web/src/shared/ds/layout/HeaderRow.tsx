@@ -49,18 +49,25 @@ function rowWidth(box: HTMLElement | null, gap: number): number {
 }
 
 /**
-How wide the lead is with nothing cut: the title wins, so the controls fold
-before it is shortened. Read by laying it out at its own width for a moment.
+How wide the lead is at its own width, read by laying it out so for a
+moment, with its details shown (the row's cramped mark lifted) except those
+matching `hide`.
 */
-function wholeWidth(lead: HTMLElement | null): number {
+function naturalWidth(row: HTMLElement, lead: HTMLElement | null, hide?: string): number {
   if (!lead) return 0;
+  const cramped = row.dataset['cramped'];
+  delete row.dataset['cramped'];
+  const hidden = hide === undefined ? [] : [...lead.querySelectorAll<HTMLElement>(hide)];
+  for (const detail of hidden) detail.style.display = 'none';
   const { flex, width } = lead.style;
   lead.style.flex = 'none';
   lead.style.width = 'max-content';
-  const whole = lead.offsetWidth;
+  const natural = lead.offsetWidth;
   lead.style.flex = flex;
   lead.style.width = width;
-  return whole;
+  for (const detail of hidden) detail.style.removeProperty('display');
+  if (cramped !== undefined) row.dataset['cramped'] = cramped;
+  return natural;
 }
 
 /**
@@ -78,6 +85,7 @@ export function HeaderRow({ lead, room, status, actions, tools }: HeaderRowPrope
   const folding = useRef<HTMLDivElement>(null);
   const more = useRef<HTMLButtonElement>(null);
   const [fold, setFold] = useState<'none' | 'tools' | 'all'>('none');
+  const [isCramped, setIsCramped] = useState(false);
   const [isOpen, setIsOpen] = useState(false);
   const panelId = useId();
   const isFolded = fold !== 'none';
@@ -91,19 +99,32 @@ export function HeaderRow({ lead, room, status, actions, tools }: HeaderRowPrope
       const gap = px(getComputedStyle(line).columnGap);
       const rem = px(getComputedStyle(document.documentElement).fontSize) || 16;
       const inner = px(getComputedStyle(folding.current ?? line).columnGap);
-      setFold(
-        foldFor({
-          row: line.clientWidth,
-          gap,
-          room: room * rem,
-          whole: wholeWidth(leading.current),
-          status: kept.current?.offsetWidth ?? 0,
-          actions: rowWidth(acting.current, inner),
-          tools: rowWidth(folding.current, inner),
-          // The More button before it is drawn: a md icon button.
-          more: more.current?.offsetWidth ?? rem * 2.75,
-        }),
-      );
+      const parts = {
+        row: line.clientWidth,
+        gap,
+        room: room * rem,
+        // A title's range (data-detail) goes before anything folds; one
+        // marked data-detail="last" (Today's date) only after the controls.
+        whole: naturalWidth(line, leading.current, '[data-detail]:not([data-detail="last"])'),
+        status: kept.current?.offsetWidth ?? 0,
+        actions: rowWidth(acting.current, inner),
+        tools: rowWidth(folding.current, inner),
+        // The More button before it is drawn: a md icon button.
+        more: more.current?.offsetWidth ?? rem * 2.75,
+      };
+      const next = foldFor(parts);
+      setFold(next);
+      // What the lead gets once that has folded: its details show only if they fit whole.
+      const beside = [
+        parts.status,
+        next === 'all' ? 0 : parts.actions,
+        next === 'none' ? parts.tools : parts.more,
+      ].filter((width) => width > 0);
+      const left =
+        parts.row - beside.reduce((total, width) => total + width, 0) - gap * beside.length;
+      const hasDetail =
+        leading.current?.querySelector('[data-detail]') !== null && leading.current !== null;
+      setIsCramped(hasDetail && parts.row > 0 && naturalWidth(line, leading.current) > left + 1);
     };
     read();
     const sizes = new ResizeObserver(read);
@@ -154,7 +175,7 @@ export function HeaderRow({ lead, room, status, actions, tools }: HeaderRowPrope
     </Box>
   ) : null;
   return (
-    <Box ref={row} className={pick(classes, 'row')} mod={{ folded: isFolded }}>
+    <Box ref={row} className={pick(classes, 'row')} mod={{ folded: isFolded, cramped: isCramped }}>
       <Box ref={leading} className={pick(classes, 'lead')}>
         {lead}
       </Box>

@@ -11,17 +11,26 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-function Grid({ onGrown }: { onGrown: (grown: Grown) => void }) {
+function Grid({
+  onGrown,
+  heights = [100, 100],
+}: {
+  onGrown: (grown: Grown) => void;
+  // The rows' height with nothing grown, then with the tile grown: as on a board, growing changes it.
+  heights?: readonly [number, number];
+}) {
   const grid = useRef<HTMLDivElement>(null);
-  const [, setShown] = useState<Grown>({});
+  const [shown, setShown] = useState<Grown>({});
   useGrowing({
     grid,
     sizes: ['2x1', '2x1'],
-    height: 100,
+    room: 'one room',
+    height: Object.keys(shown).length > 0 ? heights[1] : heights[0],
     gap: 10,
     setGrown: (next) => {
       onGrown(next);
-      setShown(next);
+      // As FittedGrid does: an equal answer keeps the state it had.
+      setShown((before) => (JSON.stringify(before) === JSON.stringify(next) ? before : next));
     },
   });
   return (
@@ -69,5 +78,30 @@ describe('useGrowing', () => {
       expect(seen.at(-1)).toEqual({ 1: 3 });
     });
     expect(getByTestId('grows').style.getPropertyValue('--grow-rows')).toBe('3');
+  });
+
+  // Meals at 1280x800, 1200x900, 1138x900 and 1024x768 crashed with React's
+  // maximum update depth: the week grew to two rows, the board then showed
+  // fewer and taller rows, at that height the week fit in one, so it shrank,
+  // the rows went back, and it grew again.
+  it.each([
+    ['short rows, then tall rows once it grows', 140, [100, 150]],
+    ['a row that only just holds it once grown', 160, [120, 170]],
+    ['grown, the rows get taller than all of it', 150, [90, 300]],
+  ] as const)('settles when growing makes it fit in fewer rows: %s', (_name, grown, heights) => {
+    content.need = grown;
+    vi.spyOn(HTMLElement.prototype, 'scrollHeight', 'get').mockImplementation(() => content.need);
+    const seen: Grown[] = [];
+    const { getByTestId } = render(
+      <Grid
+        heights={heights}
+        onGrown={(next) => {
+          seen.push(next);
+        }}
+      />,
+    );
+    expect(seen.length).toBeLessThan(5);
+    expect(seen.at(-1)).toEqual({ 1: 2 });
+    expect(getByTestId('grows').style.getPropertyValue('--grow-rows')).toBe('2');
   });
 });

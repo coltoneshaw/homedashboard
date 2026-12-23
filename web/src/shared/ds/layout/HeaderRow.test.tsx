@@ -83,4 +83,26 @@ describe('HeaderRow', () => {
     expect(screen.queryByRole('button', { name: 'Add goal' }) !== null).toBe(isActionShown);
     expect(screen.queryByRole('button', { name: 'Arrange' }) !== null).toBe(isArrangeShown);
   });
+
+  it.each([
+    ['a wide row shows the range beside the title', 1400, true],
+    ['a short one drops the range whole and keeps the title', 200, false],
+  ])('%s', (_name, row, isRangeShown) => {
+    widths(row);
+    renderUi(
+      <HeaderRow
+        room={5}
+        lead={
+          <h1>
+            <span>Meals</span>
+            <span data-detail> · December 14 to 20</span>
+          </h1>
+        }
+        status={<Button>Lock</Button>}
+      />,
+    );
+    expect(screen.getByText('Meals')).toBeVisible();
+    if (isRangeShown) expect(screen.getByText('· December 14 to 20')).toBeVisible();
+    else expect(screen.getByText('· December 14 to 20')).not.toBeVisible();
+  });
 });

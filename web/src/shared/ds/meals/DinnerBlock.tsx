@@ -85,9 +85,9 @@ export function DinnerBlock({
             />
           </Box>
         ) : null}
-        <Stack gap="sm" flex={1} mih={0} miw={0}>
+        <Stack gap="sm" flex={1} mih={0} miw={0} className={pick(classes, 'words')}>
           <Group gap="sm" wrap="nowrap" justify="space-between" align="flex-start">
-            <Title order={2} className={pick(scale, 'headline')}>
+            <Title order={2} className={`${pick(scale, 'headline')} ${pick(classes, 'headline')}`}>
               {title ?? 'Not planned yet'}
             </Title>
             {cook ? <PersonAvatar name={cook.name} color={cook.color} size="md" /> : null}

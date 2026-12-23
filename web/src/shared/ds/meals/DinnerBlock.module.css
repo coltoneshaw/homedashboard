@@ -17,3 +17,24 @@ a short block crops the picture and never grows past its tile.
   height: 100%;
   aspect-ratio: auto;
 }
+
+/*
+On a board fitted to its window the words are as tall as the row lets them
+be: a short row steps the name down a size and keeps it to two lines, so the
+Recipe button stays inside the tile. Only there: elsewhere the tile is as
+tall as what is in it, and a size container would have no height.
+*/
+:where([data-fitted]) .words {
+  container: dinner / size;
+}
+
+@container dinner (max-height: 9em) {
+  .headline.headline.headline {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
+    overflow: hidden;
+    font-size: var(--mantine-h3-font-size);
+  }
+}

@@ -67,12 +67,19 @@ export function WallHeader({ time, period, date, pills, aside, actions }: WallHe
               {time}
               {period ? ' ' : null}
               {period ? (
-                <Text span size="md" tone="quiet" ml="xs" style={{ verticalAlign: 'baseline' }}>
+                <Text
+                  span
+                  size="md"
+                  tone="quiet"
+                  ml="xs"
+                  style={{ verticalAlign: 'baseline' }}
+                  data-detail
+                >
                   {period}
                 </Text>
               ) : null}
             </Title>
-            <Stack gap="xs" align="flex-start" miw={0}>
+            <Stack gap="xs" align="flex-start" miw={0} data-detail="last">
               <Title order={3} phone="itemName" lineClamp={1} maw="100%">
                 {date}
               </Title>

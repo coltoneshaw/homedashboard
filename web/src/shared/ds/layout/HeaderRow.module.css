@@ -67,3 +67,8 @@ and unfold them when the window grows.
 .row[data-folded] .tools[data-open] {
   visibility: visible;
 }
+
+/* A lead too narrow for its details drops them whole (the date, a page's range); it never cuts them. */
+.row[data-cramped] [data-detail] {
+  display: none;
+}

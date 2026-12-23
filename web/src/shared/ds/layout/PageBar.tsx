@@ -1,4 +1,4 @@
-import { Breadcrumbs, Group, Stack, UnstyledButton } from '@mantine/core';
+import { Box, Breadcrumbs, Group, Stack, UnstyledButton } from '@mantine/core';
 import { IconArrowLeft } from '@tabler/icons-react';
 import type { ReactNode } from 'react';
 import { IconButton } from '../base/IconButton';
@@ -11,6 +11,16 @@ import classes from './PageBar.module.css';
 
 interface PageBarProperties {
   title: string;
+  /**
+  What the page shows now, after the title ("December 14 to 20"). It goes
+  first when the row is short: the title is never cut to keep it.
+  */
+  detail?: string;
+  /**
+  Whose page it is, before the title: a face. On a phone too narrow for the
+  face and the title it goes, after the controls have folded.
+  */
+  face?: ReactNode;
   /**
   Shown as a back arrow when given.
   */
@@ -42,6 +52,8 @@ The top of an inner screen: where you are, the way back, and what you can do her
 */
 export function PageBar({
   title,
+  detail,
+  face,
   onBack,
   crumbs = [],
   controls,
@@ -59,6 +71,11 @@ export function PageBar({
           miw={0}
           className={controls ? pick(classes, 'stacked') : undefined}
         >
+          {face ? (
+            <Box data-detail="last" className={pick(classes, 'face')}>
+              {face}
+            </Box>
+          ) : null}
           {onBack ? (
             <IconButton kind="quiet" size="lg" label="Back" onClick={onBack} icon={IconArrowLeft} />
           ) : null}
@@ -74,9 +91,20 @@ export function PageBar({
                 ))}
               </Breadcrumbs>
             ) : null}
-            <Title order={2} phone="pageTitle" lineClamp={1}>
-              {title}
-            </Title>
+            {detail ? (
+              <Title order={2} phone="pageTitle">
+                <span className={pick(classes, 'named')}>
+                  <span className={pick(classes, 'name')}>{title}</span>
+                  <span className={pick(classes, 'detail')} data-detail>
+                    {` · ${detail}`}
+                  </span>
+                </span>
+              </Title>
+            ) : (
+              <Title order={2} phone="pageTitle" lineClamp={1}>
+                {title}
+              </Title>
+            )}
           </Stack>
           {controls ? <div className={pick(classes, 'controls')}>{controls}</div> : null}
         </Group>
