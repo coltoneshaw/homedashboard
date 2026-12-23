@@ -2,9 +2,9 @@ import { screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 import { renderModule } from '@/test/renderModule';
-import { goalsHousehold, goalsStubs } from '@/test/goalsHousehold';
+import { goalsStubs } from '@/test/goalsHousehold';
 import { refuse } from '@/test/stubApi';
-import { board, goal, goalDetail, goalList } from '@/test/wireFixtures';
+import { goal, goalDetail, goalList } from '@/test/wireFixtures';
 import { goalsModule } from './module';
 
 // No wait between steps: each click is one tick, not a timer.
@@ -130,27 +130,5 @@ describe('GoalsPage', () => {
       await screen.findByRole('button', { name: `Move ${before[1] ?? ''} earlier` }),
     );
     expect(titles().slice(0, 2)).toEqual([before[1], before[0]]);
-  });
-
-  it('gives a new goal a tile though the board was arranged before it was added', async () => {
-    const [first = goal(), second = goal({ id: 9, seriesId: 9, title: 'Another' })] =
-      goalsHousehold().goals;
-    renderModule(goalsModule, {
-      at: '/goals',
-      api: {
-        ...goalsStubs(),
-        'GET /boards/{key}': () =>
-          board({
-            key: 'goals',
-            isArranged: true,
-            items: [
-              { id: `goals.goal:${String(first.seriesId)}`, widget: 'goals.goal', size: '1x1' },
-            ],
-          }),
-        'GET /goals': () => goalList({ goals: [first, second] }),
-      },
-    });
-    expect(await screen.findByRole('button', { name: `Open ${first.title}` })).toBeVisible();
-    expect(await screen.findByRole('button', { name: `Open ${second.title}` })).toBeVisible();
   });
 });

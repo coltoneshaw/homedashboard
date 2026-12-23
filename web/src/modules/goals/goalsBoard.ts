@@ -66,11 +66,11 @@ export function goalPlacements(
 }
 
 /**
-The main goals page's layout: it follows the goals, so a goal added or closed shows or goes
-without a parent arranging. The stored layout only keeps the order and shapes the family gave.
+The main goals page's layout. Any screen can ask for it, to put a goal on that page or take it off.
+A board nobody has arranged shows `defaults`: every goal the reader may see.
 */
-export function useGoalsHome(follows: readonly Placement[]) {
-  return useBoardLayout('goals', { defaults: [], follows });
+export function useGoalsHome(defaults: readonly Placement[] = []) {
+  return useBoardLayout('goals', { defaults });
 }
 
 /**
