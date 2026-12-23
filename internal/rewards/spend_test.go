@@ -67,7 +67,7 @@ func TestBuyingAReward(t *testing.T) {
 		person *int64
 	}{
 		{"a kid signed in is who chose", env.AsPerson(t, fi.ID), movie.ID, wire.RewardChoice{}, http.StatusOK, ptr(fi.ID)},
-		{"a kid cannot name a sibling", env.AsPerson(t, fi.ID), movie.ID, wire.RewardChoice{PersonID: ptr(wren.ID)}, http.StatusOK, ptr(fi.ID)},
+		{"a kid cannot name a sibling", env.AsPerson(t, fi.ID), movie.ID, wire.RewardChoice{PersonID: ptr(wren.ID)}, http.StatusForbidden, nil},
 		{"a parent signed in is who chose", env.AsPerson(t, alex.ID), movie.ID, wire.RewardChoice{}, http.StatusOK, ptr(alex.ID)},
 		{"the bare wall with a face", env.AsDevice(t), movie.ID, wire.RewardChoice{PersonID: ptr(wren.ID)}, http.StatusOK, ptr(wren.ID)},
 		{"the bare wall and Skip", env.AsDevice(t), movie.ID, wire.RewardChoice{}, http.StatusOK, nil},
@@ -112,8 +112,8 @@ func TestBuyingAReward(t *testing.T) {
 			}
 		}
 	}
-	if spends != 5 {
-		t.Fatalf("%d spend entries, want 5", spends)
+	if spends != 4 {
+		t.Fatalf("%d spend entries, want 4", spends)
 	}
 	n := 0
 	for _, e := range published() {
@@ -121,8 +121,8 @@ func TestBuyingAReward(t *testing.T) {
 			n++
 		}
 	}
-	if n != 5 {
-		t.Fatalf("published %d chores.reward_chosen, want 5", n)
+	if n != 4 {
+		t.Fatalf("published %d chores.reward_chosen, want 4", n)
 	}
 }
 

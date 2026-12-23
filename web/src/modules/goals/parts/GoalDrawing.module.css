@@ -6,10 +6,10 @@ and each drawing reads these to grow or shrink with it.
   --drawing-height: 100cqh;
   --drawing-mark: 100cqh;
   /* From the width, so every tile of a size has the same number whatever else is on it. */
-  --drawing-number: clamp(
-    var(--mantine-h3-font-size),
-    14cqw,
-    calc(var(--mantine-h1-font-size) * 3)
+  /* Never taller than the room: a short tile draws a smaller number, not a cut one. */
+  --drawing-number: min(
+    clamp(var(--mantine-h3-font-size), 14cqw, calc(var(--mantine-h1-font-size) * 3)),
+    75cqh
   );
 
   flex: 1;

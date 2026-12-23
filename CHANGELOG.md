@@ -1,5 +1,32 @@
 # Changelog
 
+## [0.5.0](https://github.com/coltoneshaw/homedashboard/compare/v0.4.0...v0.5.0) (2026-12-23)
+
+
+### Features
+
+* a parent types an integration's key in Admin, kept sealed ([#495](https://github.com/coltoneshaw/homedashboard/issues/495)) ([fc1b93d](https://github.com/coltoneshaw/homedashboard/commit/fc1b93df6779a04750118c24b00b484ae1203ff4))
+* a wall wakes from idle on Today ([#508](https://github.com/coltoneshaw/homedashboard/issues/508)) ([683f806](https://github.com/coltoneshaw/homedashboard/commit/683f806fb61faaf7413ac6e4483dd51f470ea331))
+* Admin has a place in the dock ([#505](https://github.com/coltoneshaw/homedashboard/issues/505)) ([4fa3673](https://github.com/coltoneshaw/homedashboard/commit/4fa3673d56c05764f8862fc8d363b0a9d8f5fc64))
+* Admin, Integrations shows each service's address and keys, and a parent types a key ([#504](https://github.com/coltoneshaw/homedashboard/issues/504)) ([ced0e36](https://github.com/coltoneshaw/homedashboard/commit/ced0e3650e5fd917952da6a5cb88e740c60e5185))
+* dinner marks as words in one row, plain outline for days not planned yet ([#477](https://github.com/coltoneshaw/homedashboard/issues/477)) ([174d710](https://github.com/coltoneshaw/homedashboard/commit/174d710153e66cdfe9551becc67fd3f107730a29))
+* Meals dinners, Dinner tonight and the week read the server plan ([#501](https://github.com/coltoneshaw/homedashboard/issues/501)) ([5c65ca4](https://github.com/coltoneshaw/homedashboard/commit/5c65ca453fbfdab71b1ac0cc1ba52c454768c1e5))
+* Meals keeps a grocery list, and each planned day shows what is left to buy ([#498](https://github.com/coltoneshaw/homedashboard/issues/498)) ([dff1c41](https://github.com/coltoneshaw/homedashboard/commit/dff1c415a79b42d000399f64091af43c173a0500))
+* Meals plans one dinner a day, with the dinner source behind it ([#492](https://github.com/coltoneshaw/homedashboard/issues/492)) ([cda703f](https://github.com/coltoneshaw/homedashboard/commit/cda703f1ee4e37b9de0fb62c293df31a450454d1))
+* Movies answers one film and its poster, kept from Seerr ([#499](https://github.com/coltoneshaw/homedashboard/issues/499)) ([6770220](https://github.com/coltoneshaw/homedashboard/commit/6770220bdfc8e5bfc4e116065c067e3143228b25))
+* Movies keeps films, the age rule, who sees which age and a 150 day purge ([#488](https://github.com/coltoneshaw/homedashboard/issues/488)) ([3d62f8b](https://github.com/coltoneshaw/homedashboard/commit/3d62f8b1d76f579862a2c8d1c3c409f5cae42ebc))
+* the idle wall fills every slot from one deck of the whole album ([#503](https://github.com/coltoneshaw/homedashboard/issues/503)) ([5dd115a](https://github.com/coltoneshaw/homedashboard/commit/5dd115ac69b309f827bcd43df475d67fe6591979))
+
+
+### Fixes
+
+* Admin's page is sent to a parent only ([#489](https://github.com/coltoneshaw/homedashboard/issues/489)) ([f3242a5](https://github.com/coltoneshaw/homedashboard/commit/f3242a552b243cebff69a087db3a34ad3fc9c081))
+* an idle slot whose photo goes away drops the old picture at once ([#497](https://github.com/coltoneshaw/homedashboard/issues/497)) ([3622d0c](https://github.com/coltoneshaw/homedashboard/commit/3622d0cd99a617a6b95918557662da1499708976))
+* claim and setup keep the setup step across a reload, default to Browser on a phone, shorter words ([#494](https://github.com/coltoneshaw/homedashboard/issues/494)) ([bb6566c](https://github.com/coltoneshaw/homedashboard/commit/bb6566cc6b1186976da6a23bbe796567dbd79e7d))
+* Everyone's day fits the hours to its tile, labels wrap whole or count in a named +N ([#493](https://github.com/coltoneshaw/homedashboard/issues/493)) ([67fc137](https://github.com/coltoneshaw/homedashboard/commit/67fc1378129de86d960835a5221576fd832c0b64))
+* FitList keeps a floor of whole rows, and the layout report counts a list that shows no row ([#490](https://github.com/coltoneshaw/homedashboard/issues/490)) ([a207d12](https://github.com/coltoneshaw/homedashboard/commit/a207d12659ac8adf77edbfdb44690c74937bf9b5))
+* six claim codes per address, quiet codes free their slot and come back, setup takes a color and a timezone ([#500](https://github.com/coltoneshaw/homedashboard/issues/500)) ([920983a](https://github.com/coltoneshaw/homedashboard/commit/920983a7d65fd4f8e056e6cdc00ed2c090cfbec8))
+
 ## [0.4.0](https://github.com/coltoneshaw/homedashboard/compare/v0.3.0...v0.4.0) (2026-12-23)
 
 

@@ -51,7 +51,6 @@ export function GoalsPage() {
       {...(person ? { parent: '/goals' } : {})}
       faces={{
         href: (id) => (person?.id === id ? '/goals' : `/goals/${id}`),
-        label: (name) => `${name}'s goals`,
         ...(person && { activeId: person.id }),
       }}
       actions={

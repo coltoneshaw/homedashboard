@@ -1166,7 +1166,7 @@ export function DesignPage() {
 
         <Specimen
           name="Dock"
-          use="Along the bottom of every wall screen: where to go, the two voice buttons, and the faces. A face says who is here and goes nowhere; Pages lists everyone's page; My page and Done are there while someone is here. Drawn here for nobody, for Fi, and for Alex acting for Fi."
+          use="Along the bottom of every wall screen: where to go, the two voice buttons, and the faces. A face opens that person's page; whoever is signed in sits apart in a pill beside Done; More holds what does not fit. Drawn here for nobody, for Fi, and for Alex acting for Fi."
         >
           <Stack gap="md">
             {dockHere.map((here) => (
