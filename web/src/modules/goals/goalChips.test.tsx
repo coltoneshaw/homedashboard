@@ -17,6 +17,7 @@ import {
   goalTrackPutAway,
   goalTrackReached,
 } from '@/test/wireFixtures';
+import { eachSeries } from '@/test/goalSeries';
 import { AllGoalsTile } from './lists/AllGoalsTile';
 import { GoalSheetView } from './GoalSheetView';
 import { GoalTile } from './GoalTile';
@@ -74,7 +75,7 @@ const chipWords = /Reached|Not reached|Put away|Behind|On track|Needs a push|Spe
 function serve(track: GoalTrack) {
   stubApi({
     ...goalsStubs(),
-    'GET /goal-series/{id}': () => goalDetail({ ...goal(), tracks: [track] }),
+    ...eachSeries(() => goalDetail({ ...goal(), tracks: [track] })),
   });
 }
 

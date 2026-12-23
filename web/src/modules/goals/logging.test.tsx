@@ -15,6 +15,7 @@ import {
   goalUnit,
   session,
 } from '@/test/wireFixtures';
+import { eachSeries } from '@/test/goalSeries';
 import { goalsModule } from './module';
 
 const user = userEvent.setup({ delay: null });
@@ -34,7 +35,7 @@ function api(overrides: Parameters<typeof goal>[0] = {}) {
   return {
     ...goalsStubs(),
     'GET /goals': () => goalList({ goals: [mine] }),
-    'GET /goal-series/{id}': () => goalDetail(mine),
+    ...eachSeries(() => goalDetail(mine)),
     'POST /goals/{id}/entries': ({ body }: { body: unknown }) => {
       logged.push(body);
       return goalEntry({ id: 77 });

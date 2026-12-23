@@ -14,6 +14,7 @@ import {
   goalType,
   goalTypeList,
 } from '@/test/wireFixtures';
+import { eachSeries } from '@/test/goalSeries';
 import { goalsModule } from './module';
 
 function serverWith(
@@ -86,7 +87,7 @@ describe('GoalsAdmin goal name', () => {
     renderAdmin(goalsModule, 'goals', {
       api: {
         ...serverWith().api,
-        'GET /goal-series/{id}': () => goalDetail({ title: 'Learn to swim', state: 'closed' }),
+        ...eachSeries(() => goalDetail({ title: 'Learn to swim', state: 'closed' })),
         'GET /goals/{id}/entries': () => goalEntryList(),
       },
     });
