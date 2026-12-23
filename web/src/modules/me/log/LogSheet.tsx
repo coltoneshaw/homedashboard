@@ -33,8 +33,8 @@ function Row({
   const by = entry.byId === undefined ? undefined : people.find((each) => each.id === entry.byId);
   const sheet = sheetFor(entry.link, entry.personId);
   const body = (
-    <Group gap="sm" wrap="nowrap" align="flex-start" w="100%">
-      <Box w="var(--mantine-spacing-md)" pt="xs" flex="none">
+    <Group gap="sm" wrap="nowrap" align="center" w="100%" mih="var(--mantine-spacing-xl)">
+      <Box w="var(--mantine-spacing-md)" flex="none" display="flex">
         {isNew ? (
           <span role="img" aria-label="New">
             <Icon of={IconCircleFilled} size="xs" tone="active" />
