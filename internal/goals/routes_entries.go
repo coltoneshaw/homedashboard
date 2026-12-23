@@ -189,6 +189,13 @@ func (s *Service) voidGoalEntry(ctx context.Context, in *voidEntryInput) (*entry
 }
 
 func (s *Service) void(ctx context.Context, id int64) (wire.GoalEntry, error) {
+	return s.voidAs(ctx, id, false)
+}
+
+// voidAs voids an entry. With owners set, the to-do list is un-ticking a shared
+// number: any owner may take back another's tick of it, since the tick is the
+// number's, not the person's.
+func (s *Service) voidAs(ctx context.Context, id int64, owners bool) (wire.GoalEntry, error) {
 	v, err := s.open(ctx)
 	if err != nil {
 		return wire.GoalEntry{}, err
@@ -220,7 +227,8 @@ func (s *Service) void(ctx context.Context, id int64) (wire.GoalEntry, error) {
 		slices.ContainsFunc(g.steps, func(st stepRow) bool { return st.ID == *e.StepID && st.IsGate }) {
 		return wire.GoalEntry{}, kit.NeedsParent()
 	}
-	if e.PersonID != nil {
+	shared := owners && slices.ContainsFunc(g.tracks, func(t *scoredTrack) bool { return t.row.ID == e.TrackID && t.row.PersonID == nil })
+	if e.PersonID != nil && !shared {
 		if err := kit.ActFor(ctx, *e.PersonID); err != nil {
 			return wire.GoalEntry{}, err
 		}
