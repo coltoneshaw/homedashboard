@@ -157,7 +157,7 @@ func toWireSecrets(states []kit.SecretState) []wire.IntegrationSecret {
 	out := make([]wire.IntegrationSecret, 0, len(states))
 	for _, st := range states {
 		secret := wire.IntegrationSecret{
-			Name: st.Name, Label: st.Label, IsSet: st.IsSet, Source: st.Source, SetAt: st.SetAt, SetBy: st.SetBy,
+			Name: st.Name, Label: st.Label, Help: st.Help, IsSet: st.IsSet, Source: st.Source, SetAt: st.SetAt, SetBy: st.SetBy,
 			CanType: st.CannotType == "", CannotTypeBecause: st.CannotType,
 		}
 		if st.Unreadable {

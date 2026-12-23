@@ -3771,6 +3771,11 @@ export interface IntegrationSecret {
    */
   label: string;
   /**
+   * Help says where to get it or what it needs, in one line, when the
+   * integration says.
+   */
+  help?: string;
+  /**
    * IsSet is whether a call can use it now.
    */
   isSet: boolean;

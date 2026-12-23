@@ -64,10 +64,13 @@ func (s *Service) Integrations() []home.Integration {
 		address.Default = StandInAddress
 	}
 	return []home.Integration{{
-		Key:     MealieKey,
-		Name:    "Mealie",
-		Detail:  "The family's recipes, read from Mealie every 15 minutes.",
-		Secrets: []home.Secret{{Name: "API_TOKEN", Label: "API token"}},
+		Key:    MealieKey,
+		Name:   "Mealie",
+		Detail: "The family's recipes, read from Mealie every 15 minutes.",
+		Secrets: []home.Secret{{
+			Name: "API_TOKEN", Label: "API token",
+			Help: "An API token of a Mealie user who can only read.",
+		}},
 		StandIn: &StandIn,
 		Fields: []home.Field{
 			address,

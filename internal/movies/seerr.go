@@ -61,10 +61,12 @@ func (s *Service) Integrations() []home.Integration {
 		field.Default = StandInAddress
 	}
 	return []home.Integration{{
-		Key:     SeerrKey,
-		Name:    "Seerr",
-		Detail:  "New releases, search, requests and what is already at home.",
-		Secrets: []home.Secret{{Name: "API_KEY", Label: "API key"}},
+		Key:    SeerrKey,
+		Name:   "Seerr",
+		Detail: "New releases, search, requests and what is already at home.",
+		Secrets: []home.Secret{{
+			Name: "API_KEY", Label: "API key", Help: "Seerr's API key, from Settings, General.",
+		}},
 		StandIn: &StandIn,
 		Fields:  []home.Field{field},
 		Check:   check,

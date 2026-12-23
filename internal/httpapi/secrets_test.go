@@ -483,3 +483,61 @@ func TestASealedKeyOpensOnlyWhereItWasKept(t *testing.T) {
 		})
 	}
 }
+
+// Every declared secret can be typed, OAuth client ids and client secrets
+// included, and takes effect at once with no restart: the authorize address
+// carries the typed client id, and the code is traded with the typed client
+// secret.
+func TestTypedOAuthClientKeysConnect(t *testing.T) {
+	t.Parallel()
+	const (
+		clientID     = "typed-client-id-8a1f"
+		clientSecret = "typed-client-secret-3e9b7c"
+	)
+	var (
+		mu         sync.Mutex
+		tradedWith string
+	)
+	ynab := httptest.NewServer(http.HandlerFunc(func(rw http.ResponseWriter, r *http.Request) {
+		if err := r.ParseForm(); err != nil {
+			rw.WriteHeader(http.StatusBadRequest)
+			return
+		}
+		mu.Lock()
+		tradedWith = r.PostForm.Get("client_id") + " " + r.PostForm.Get("client_secret")
+		mu.Unlock()
+		rw.Header().Set("Content-Type", "application/json")
+		_, _ = io.WriteString(rw, `{"access_token":"a","refresh_token":"r","expires_in":7200,"token_type":"Bearer"}`)
+	}))
+	t.Cleanup(ynab.Close)
+	w := newSecretsWorld(t, apitest.WithOutside("https://app.ynab.com", ynab.URL))
+
+	if i, _ := w.secret(t, "ynab", "CLIENT_ID"); i.State != kit.IntegrationNeedsSetup {
+		t.Fatalf("before: %s", i.State)
+	}
+	for name, value := range map[string]string{"CLIENT_ID": clientID, "CLIENT_SECRET": clientSecret} {
+		status, body := w.do(t, w.householdParent, http.MethodPut, "/api/v1/integrations/ynab/secrets/"+name,
+			wire.IntegrationSecretInput{Value: value})
+		if status != http.StatusNoContent {
+			t.Fatalf("type %s: %d %s", name, status, body)
+		}
+	}
+	if i, _ := w.secret(t, "ynab", "CLIENT_SECRET"); i.State != kit.IntegrationNeedsConnecting {
+		t.Fatalf("typed: %s", i.State)
+	}
+	status, body := w.do(t, w.alex, http.MethodPost, "/api/v1/integrations/ynab/authorize", struct{}{})
+	if status != http.StatusOK || !strings.Contains(body, "client_id="+clientID) {
+		t.Fatalf("authorize: %d %s", status, body)
+	}
+	if back := apitest.Authorize(t, w.alex, "ynab", "the-code"); !strings.Contains(back, "connected=ynab") {
+		t.Fatalf("callback went to %s", back)
+	}
+	mu.Lock()
+	defer mu.Unlock()
+	if tradedWith != clientID+" "+clientSecret {
+		t.Fatalf("the code was traded with %q", tradedWith)
+	}
+	// A client secret is never in an answer, a log line or a record. The
+	// client id is public: it is in the authorize address by design.
+	w.leaks(t, clientSecret)
+}

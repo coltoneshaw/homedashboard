@@ -191,6 +191,10 @@ type Secret struct {
 	Name string
 	// Label is what Admin calls it: "API key".
 	Label string
+	// Help says where to get it or what it needs, in one plain line, when
+	// there is something to say: "Permissions to tick: album.read,
+	// asset.read, asset.view."
+	Help string
 }
 
 // SecretNames is the names of an integration's secrets, in order.

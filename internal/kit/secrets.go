@@ -34,7 +34,7 @@ const (
 // SecretState is where one secret an integration needs stands. It never
 // carries the value.
 type SecretState struct {
-	Name, Label string
+	Name, Label, Help string
 	// Source is SecretFromEnvironment, SecretTyped or SecretNone.
 	Source string
 	// IsSet is whether there is a value a call can use. A typed one that
@@ -63,7 +63,7 @@ func ResolvedSecrets(d home.Deps, i *home.Integration, rows []store.IntegrationS
 	typed := map[string]string{}
 	states := make([]SecretState, 0, len(i.Secrets))
 	for _, declared := range i.Secrets {
-		state := SecretState{Name: declared.Name, Label: declared.Label, Source: SecretNone}
+		state := SecretState{Name: declared.Name, Label: declared.Label, Help: declared.Help, Source: SecretNone}
 		if _, ok := d.Secrets.Get(i.Key, declared.Name); ok {
 			state.Source, state.IsSet, state.CannotType = SecretFromEnvironment, true, CannotTypeEnvironment
 			states = append(states, state)

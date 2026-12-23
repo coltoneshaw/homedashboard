@@ -4326,6 +4326,9 @@
           "failure": {
             "type": "string"
           },
+          "help": {
+            "type": "string"
+          },
           "isSet": {
             "type": "boolean"
           },

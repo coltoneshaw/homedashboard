@@ -81,10 +81,13 @@ func (s *Service) Integrations() []home.Integration {
 		field.Default = StandInAddress
 	}
 	return []home.Integration{{
-		Key:     ImmichKey,
-		Name:    "Immich",
-		Detail:  "The photos of one album, on the wall when nobody is touching it.",
-		Secrets: []home.Secret{{Name: "API_KEY", Label: "API key"}},
+		Key:    ImmichKey,
+		Name:   "Immich",
+		Detail: "The photos of one album, on the wall when nobody is touching it.",
+		Secrets: []home.Secret{{
+			Name: "API_KEY", Label: "API key",
+			Help: "Permissions to tick: album.read, asset.read, asset.view. No more.",
+		}},
 		StandIn: &StandIn,
 		Fields:  []home.Field{field},
 		Check: func(ctx context.Context, conn *outside.Conn) error {

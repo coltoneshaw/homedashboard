@@ -98,6 +98,9 @@ type IntegrationSecret struct {
 	Name string `json:"name"`
 	// Label is what a person calls it: "API key".
 	Label string `json:"label"`
+	// Help says where to get it or what it needs, in one line, when the
+	// integration says.
+	Help string `json:"help,omitempty"`
 	// IsSet is whether a call can use it now.
 	IsSet bool `json:"isSet"`
 	// Source is where it comes from: the environment (which wins), typed in
