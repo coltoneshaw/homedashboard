@@ -6,7 +6,11 @@ cares about as overrides, so a test names only what it asserts on.
 Every call builds new objects and lists: a test may change what it gets.
 */
 import type {
+  Film,
+  FilmDetail,
   MealPlan,
+  MealRecipeList,
+  MealRecipeSummary,
   MealPlanDay,
   MealPlanPrep,
   MealToBuy,
@@ -69,6 +73,8 @@ import type {
   IntegrationAuthorize,
   IntegrationAuthorizeInput,
   IntegrationChoice,
+  IntegrationOAuth,
+  IntegrationTest,
   IntegrationChoiceList,
   IntegrationField,
   IntegrationHeld,
@@ -241,6 +247,7 @@ export function integration(overrides: Partial<Integration> = {}): Integration {
     checkedAt: NOW,
     okAt: NOW,
     failure: '',
+    failureMissing: '',
     failures: 0,
     canSync: false,
     isPerPerson: false,
@@ -294,6 +301,18 @@ export function integrationAuthorizeInput(
   overrides: Partial<IntegrationAuthorizeInput> = {},
 ): IntegrationAuthorizeInput {
   return { personId: 1, ...overrides };
+}
+
+export function integrationOAuth(overrides: Partial<IntegrationOAuth> = {}): IntegrationOAuth {
+  return {
+    redirectUrl: 'http://wall.test/api/v1/integrations/ynab/authorize/callback',
+    canConnect: true,
+    ...overrides,
+  };
+}
+
+export function integrationTest(overrides: Partial<IntegrationTest> = {}): IntegrationTest {
+  return { state: 'connected', at: NOW, ...overrides };
 }
 
 export function integrationChoice(overrides: Partial<IntegrationChoice> = {}): IntegrationChoice {
@@ -464,6 +483,7 @@ export function plannedIntegration(overrides: Partial<Integration> = {}): Integr
     fields: [],
     canCheck: false,
     failure: '',
+    failureMissing: '',
     failures: 0,
     canSync: false,
     isPerPerson: false,
@@ -1730,4 +1750,59 @@ The plan: one day, or the days given.
 */
 export function mealPlan(overrides: Partial<MealPlan> = {}): MealPlan {
   return { days: [mealPlanDay()], ...overrides };
+}
+
+/**
+A recipe as the list and the picker read it.
+*/
+export function mealRecipeSummary(overrides: Partial<MealRecipeSummary> = {}): MealRecipeSummary {
+  return {
+    id: 1,
+    title: 'Pasta bake',
+    cookPersonId: 2,
+    prepMin: 15,
+    cookMin: 30,
+    servings: 4,
+    note: '',
+    description: '',
+    ...overrides,
+  };
+}
+
+/**
+The recipes that are not archived.
+*/
+export function mealRecipeList(overrides: Partial<MealRecipeList> = {}): MealRecipeList {
+  return { recipes: [mealRecipeSummary()], ...overrides };
+}
+
+// ── Movies ──────────────────────────────────────────
+
+/**
+A film for everyone with a poster, at home.
+*/
+function film(overrides: Partial<Film> = {}): Film {
+  return {
+    id: 101,
+    title: 'The Night Kite',
+    releaseDate: '2019-06-14',
+    runtimeMin: 92,
+    age: 'everyone',
+    certification: 'G',
+    posterVersion: 'a1b2c3',
+    state: 'home',
+    isFriday: false,
+    ...overrides,
+  };
+}
+
+/**
+A film with its few plain lines.
+*/
+export function filmDetail(overrides: Partial<FilmDetail> = {}): FilmDetail {
+  return {
+    ...film(),
+    overview: 'A girl and her kite chase the weather over the hills.',
+    ...overrides,
+  };
 }

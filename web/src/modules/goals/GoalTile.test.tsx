@@ -1,9 +1,13 @@
 import { screen } from '@testing-library/react';
-import { describe, expect, it } from 'vitest';
+import userEvent from '@testing-library/user-event';
+import { useSearchParams } from 'react-router';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { fitGap, fitLayout, fitLine, fitRow } from '@/test/fitLayout';
 import { goalsStubs } from '@/test/goalsHousehold';
 import { renderUi, stubApi } from '@/test/renderUi';
 import { refuse } from '@/test/stubApi';
 import { goal, goalDetail, goalStreak, goalTrack } from '@/test/wireFixtures';
+import { GOAL_SHEET } from './goalsBoard';
 import { GoalTile } from './GoalTile';
 
 const step = (id: number, title: string, isDone: boolean) => ({
@@ -14,7 +18,17 @@ const step = (id: number, title: string, isDone: boolean) => ({
   isDone,
 });
 
+// Which sheet the address opens, and for what.
+function OpenSheet() {
+  const [address] = useSearchParams();
+  return <p>{`${address.get('sheet') ?? 'none'} ${address.get('subject') ?? ''}`}</p>;
+}
+
 describe('GoalTile', () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
   it.each([['1x1' as const], ['2x1' as const], ['2x2' as const]])(
     'draws the goal of its series at %s',
     async (size) => {
@@ -37,6 +51,112 @@ describe('GoalTile', () => {
     else expect(screen.queryByText(/streak/)).toBeNull();
   });
 
+  // A 1x1 gives way a part at a time: the streak first, then the drawing,
+  // whose place the goal's number takes. `over` is what does not fit.
+  it.each([
+    { name: 'all of it fits', over: 'nothing', hasStreak: true, hasDrawing: true, isShort: false },
+    {
+      name: 'the streak does not',
+      over: 'streak',
+      hasStreak: false,
+      hasDrawing: true,
+      isShort: false,
+    },
+    {
+      name: 'the drawing does not either',
+      over: 'drawing',
+      hasStreak: false,
+      hasDrawing: false,
+      isShort: false,
+    },
+    {
+      name: 'the whole title does not either',
+      over: 'all',
+      hasStreak: false,
+      hasDrawing: false,
+      isShort: true,
+    },
+  ])('a 1x1 where $name', async ({ over, hasStreak, hasDrawing, isShort }) => {
+    const order = ['nothing', 'streak', 'drawing', 'all'];
+    vi.spyOn(HTMLElement.prototype, 'scrollHeight', 'get').mockImplementation(function (
+      this: HTMLElement,
+    ) {
+      const reach = order.indexOf(over);
+      const hasLong = this.querySelector('[data-whole-on-tap]') === null;
+      const isOver =
+        (reach >= 1 && this.textContent.includes('week streak')) ||
+        (reach >= 2 && this.querySelector('[role="progressbar"]') !== null) ||
+        (reach >= 3 && hasLong && this.textContent.includes('4 of 12 books'));
+      return isOver ? 1 : 0;
+    });
+    const streak = goalStreak({ count: 5, best: 5, label: '5 week streak' });
+    const detail = goalDetail({ tracks: [goalTrack({ streak, standing: '4 of 12 books' })] });
+    stubApi({ ...goalsStubs(), 'GET /goal-series/{id}': () => detail });
+    renderUi(<GoalTile settings={{ seriesId: 1 }} size="1x1" />);
+    expect(await screen.findByRole('heading', { name: detail.title })).toBeVisible();
+    expect(screen.queryByText('5 week streak') !== null).toBe(hasStreak);
+    expect(screen.queryByRole('progressbar') !== null).toBe(hasDrawing);
+    // Drawn or not, the tile says how far the goal is.
+    if (!hasDrawing) expect(screen.getByText('4 of 12 books')).toBeVisible();
+    // Last, the title holds to one line, whole a press away.
+    const heading = screen.getByRole('heading', { name: detail.title });
+    expect(heading.dataset['wholeOnTap'] !== undefined).toBe(isShort);
+  });
+
+  it('opens the goal from the line that counts its steps', async () => {
+    fitLayout(0);
+    const items = [1, 2, 3].map((id) => step(id, `Step ${String(id)}`, false));
+    stubApi({
+      ...goalsStubs(),
+      'GET /goal-series/{id}': () =>
+        goalDetail({
+          ...goal({ id: 7, seriesId: 7, title: 'Get ready to camp', shape: 'steps' }),
+          steps: items,
+        }),
+    });
+    renderUi(
+      <>
+        <GoalTile settings={{ seriesId: 7 }} size="2x1" />
+        <OpenSheet />
+      </>,
+    );
+    await userEvent.click(await screen.findByRole('button', { name: 'Show all 3 steps' }));
+    expect(screen.getByText(`${GOAL_SHEET} 7`)).toBeInTheDocument();
+  });
+
+  it.each([
+    { name: 'a gate step', isGate: true, hasLock: true },
+    { name: 'an ordinary step', isGate: false, hasLock: false },
+  ])('marks $name: lock $hasLock', async ({ isGate, hasLock }) => {
+    fitLayout(400);
+    stubApi({
+      ...goalsStubs(),
+      'GET /goal-series/{id}': () =>
+        goalDetail({
+          ...goal({ id: 7, seriesId: 7, title: 'Get ready to camp', shape: 'steps' }),
+          steps: [
+            { ...step(1, 'Parent signs off', false), isGate },
+            step(2, 'Pack the tent', false),
+          ],
+        }),
+    });
+    renderUi(<GoalTile settings={{ seriesId: 7 }} size="2x2" />);
+    await screen.findByText('Pack the tent');
+    expect(screen.queryAllByLabelText('Only a parent ticks this')).toHaveLength(hasLock ? 1 : 0);
+  });
+
+  it('draws the words beside the big number as the server sent them', async () => {
+    const detail = goalDetail({
+      ...goal({ drawings: ['number'] }),
+      tracks: [
+        goalTrack({ amounts: { currentMilli: 4000, targetMilli: 5000, beside: 'of 5 pull-ups' } }),
+      ],
+    });
+    stubApi({ ...goalsStubs(), 'GET /goal-series/{id}': () => detail });
+    renderUi(<GoalTile settings={{ seriesId: 1 }} size="2x2" />);
+    expect(await screen.findByText('of 5 pull-ups')).toBeVisible();
+  });
+
   it('says so when the goal cannot be read', async () => {
     stubApi({ ...goalsStubs(), 'GET /goal-series/{id}': () => refuse(500, 'Down') });
     renderUi(<GoalTile settings={{ seriesId: 1 }} size="1x1" />);
@@ -45,40 +165,34 @@ describe('GoalTile', () => {
 
   it.each([
     {
-      name: 'one row on a 1x1: the next step, no more line',
-      size: '1x1' as const,
+      name: 'every step when there is room',
+      room: 400,
       steps: 3,
-      visible: ['Step 1'],
-      hidden: ['Step 2', 'Step 3'],
-      more: null,
-    },
-    {
-      name: 'two steps fit a 2x1 with no more line',
-      size: '2x1' as const,
-      steps: 2,
-      visible: ['Step 1', 'Step 2'],
+      visible: ['Step 1', 'Step 2', 'Step 3'],
       hidden: [],
       more: null,
     },
     {
-      name: 'three steps on a 2x1 give a row to the more line',
-      size: '2x1' as const,
+      name: 'the steps that fit whole, then how many more',
+      room: fitRow + fitGap + fitLine,
       steps: 3,
       visible: ['Step 1'],
       hidden: ['Step 2', 'Step 3'],
       more: '+2 more',
     },
     {
-      name: 'ten steps on a 2x2 show seven and the more line',
-      size: '2x2' as const,
-      steps: 10,
-      visible: ['Step 1', 'Step 7'],
-      hidden: ['Step 8', 'Step 10'],
-      more: '+3 more',
+      name: 'only how many when no step fits',
+      room: 0,
+      steps: 3,
+      visible: [],
+      hidden: ['Step 1'],
+      more: '3 steps',
     },
-  ])('draws a checklist: $name', async ({ size, steps, visible, hidden, more }) => {
+  ])('draws a checklist: $name', async ({ room, steps, visible, hidden, more }) => {
+    fitLayout(room);
+    // The last step is done, so it stays last: what is still to do comes first.
     const items = Array.from({ length: steps }, (_, index) =>
-      step(index + 1, `Step ${String(index + 1)}`, false),
+      step(index + 1, `Step ${String(index + 1)}`, index === steps - 1),
     );
     stubApi({
       ...goalsStubs(),
@@ -88,11 +202,11 @@ describe('GoalTile', () => {
           steps: items,
         }),
     });
-    renderUi(<GoalTile settings={{ seriesId: 7 }} size={size} />);
+    renderUi(<GoalTile settings={{ seriesId: 7 }} size="2x1" />);
     expect(await screen.findByRole('heading', { name: 'Get ready to camp' })).toBeVisible();
     for (const title of visible) expect(screen.getByText(title)).toBeVisible();
     for (const title of hidden) expect(screen.queryByText(title)).not.toBeInTheDocument();
     if (more) expect(screen.getByText(more)).toBeVisible();
-    else expect(screen.queryByText(/^\+\d+ more$/)).not.toBeInTheDocument();
+    else expect(screen.queryByText(/^\+\d+ more$|^\d+ steps$/)).not.toBeInTheDocument();
   });
 });

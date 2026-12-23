@@ -4,13 +4,27 @@ import type { ModalProps as ModalProperties } from '@mantine/core';
 import type { ReactNode } from 'react';
 import { Button } from './Button';
 import { Callout } from './Callout';
+import { useIsAboveDialogOpen, useAnnounceAbove } from './aboveDialogs';
 import { InDialogProvider } from './inDialog';
 import { Text } from './Text';
+
+/**
+The layer a dialog that the platform opens by itself sits on: a PIN pad over
+whatever asked for it. Above every other dialog and sheet, below notifications.
+*/
+const ABOVE_DIALOGS = 350;
 
 type DialogProperties = Pick<
   ModalProperties,
   'opened' | 'onClose' | 'title' | 'size' | 'centered' | 'children'
->;
+> & {
+  /**
+  Stacks above every other dialog and sheet. Only for what the platform opens
+  on its own over another dialog, such as a parent's PIN pad; the dialog
+  beneath keeps its place and comes back when this closes.
+  */
+  isAbove?: boolean;
+};
 
 /**
 A question or a small form over the page. It has a title that says what it
@@ -18,10 +32,14 @@ is asking, and closes on Escape, on the cross and on a press outside. For a
 whole screen over the wall use a sheet (`defineSheet`); for a yes or no use
 `ConfirmDialog`.
 */
-export function Dialog(properties: DialogProperties) {
+export function Dialog({ isAbove = false, ...properties }: DialogProperties) {
+  useAnnounceAbove(isAbove && properties.opened);
+  const isCovered = useIsAboveDialogOpen() && !isAbove;
   return (
     <Modal
       {...properties}
+      {...(isAbove && { zIndex: ABOVE_DIALOGS })}
+      closeOnEscape={!isCovered}
       styles={{
         content: {
           display: 'flex',

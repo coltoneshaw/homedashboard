@@ -120,9 +120,9 @@ function prefer(...yes: string[]) {
   }));
 }
 
-function slotOf(id: string) {
-  const slot = document.querySelector<HTMLElement>(`[data-slot="${CSS.escape(id)}"]`);
-  if (!slot) throw new Error(`no slot ${id}`);
+function bigSlot() {
+  const slot = document.querySelector<HTMLElement>('[data-slot="big"]');
+  if (!slot) throw new Error('no big slot');
   return slot;
 }
 
@@ -141,7 +141,48 @@ beforeEach(() => {
 });
 afterEach(() => {
   vi.useRealTimers();
+  Reflect.deleteProperty(HTMLImageElement.prototype, 'decode');
 });
+
+/**
+How a picture comes in: ready at once, slow (ready after three seconds),
+never, or failing.
+*/
+type Arrival = 'ready' | 'slow' | 'never' | 'fails';
+const SLOW = 3 * SECOND;
+
+/**
+Stands in for the browser's decoding: `rule` says how each picture arrives,
+by its address and the order it was first asked for (0 is the first). Fake
+timers drive the slow ones. Returns the addresses asked for.
+*/
+function stubPictures(rule: (source: string, nth: number) => Arrival) {
+  const asked: string[] = [];
+  const counts = new Map<string, number>();
+  Object.defineProperty(HTMLImageElement.prototype, 'decode', {
+    configurable: true,
+    value(this: HTMLImageElement) {
+      const source = this.getAttribute('src') ?? '';
+      if (!asked.includes(source)) asked.push(source);
+      counts.set(source, (counts.get(source) ?? 0) + 1);
+      const arrival = rule(source, asked.indexOf(source));
+      if (arrival === 'ready') return Promise.resolve();
+      if (arrival === 'fails') return Promise.reject(new Error('broken'));
+      return new Promise<void>((resolve) => {
+        if (arrival === 'slow') setTimeout(resolve, SLOW);
+      });
+    },
+  });
+  return counts;
+}
+
+/**
+Whether the slot draws a picture of its own, a stand-in, or nothing.
+*/
+function filling(slot: HTMLElement) {
+  if (slot.querySelector('img') === null) return 'nothing';
+  return slot.dataset['standIn'] === 'yes' ? 'stand-in' : 'own';
+}
 
 describe('the idle wall', () => {
   it('comes after the idle seconds and says how to open the wall', async () => {
@@ -474,65 +515,6 @@ describe('a change of photo', () => {
     expect(sources().filter((source, index) => source !== before[index])).toHaveLength(1);
   });
 
-  it('waits for the next picture to be decoded before it plays', async () => {
-    const pending: (() => void)[] = [];
-    const decode = vi.fn(
-      () =>
-        new Promise<void>((resolve) => {
-          pending.push(resolve);
-        }),
-    );
-    Object.defineProperty(HTMLImageElement.prototype, 'decode', {
-      configurable: true,
-      value: decode,
-    });
-    try {
-      serve();
-      renderUi(<Wall />);
-      await goIdle();
-      const before = sources();
-      await wait(10 * SECOND);
-      expect(decode).toHaveBeenCalledTimes(1);
-      expect(sources()).toEqual(before);
-      expect(document.querySelector('[data-move]')).toBeNull();
-      await act(async () => {
-        for (const resolve of pending) resolve();
-        await Promise.resolve();
-      });
-      const slot = changedSlot(before);
-      expect(slot?.dataset['move']).toMatch(/^(flip|slide)$/);
-      expect(slot?.querySelectorAll('[data-layer]')).toHaveLength(2);
-      // Behind a change the backdrop is the wall's dark, not a photo's color.
-      expect(slot?.style.background).toBe('');
-      // When the change is done only the new photo is left.
-      await wait(1500);
-      expect(slot?.querySelectorAll('[data-layer]')).toHaveLength(1);
-      expect(slot?.style.background).not.toBe('');
-    } finally {
-      Reflect.deleteProperty(HTMLImageElement.prototype, 'decode');
-    }
-  });
-
-  it('moves on when the next picture cannot be decoded', async () => {
-    Object.defineProperty(HTMLImageElement.prototype, 'decode', {
-      configurable: true,
-      value: () => Promise.reject(new Error('broken')),
-    });
-    try {
-      serve();
-      renderUi(<Wall />);
-      await goIdle();
-      const before = sources();
-      await wait(10 * SECOND);
-      // The broken one is passed over; the slot keeps its photo and plays on.
-      expect(sources()).toEqual(before);
-      await wait(10 * SECOND);
-      expect(sources()).toEqual(before);
-    } finally {
-      Reflect.deleteProperty(HTMLImageElement.prototype, 'decode');
-    }
-  });
-
   it.each([
     ['plays a flip, a slide or a zoom, and drifts', [], /^(flip|slide|zoom)$/, true],
     [
@@ -551,7 +533,7 @@ describe('a change of photo', () => {
       await wait(10 * SECOND);
       expect(changedSlot(before)?.dataset['move']).toMatch(kind);
     }
-    const image = slotOf('big').querySelector('img');
+    const image = bigSlot().querySelector('img');
     expect(image?.style.getPropertyValue('--drift-ms') !== '').toBe(drifts);
   });
 
@@ -578,6 +560,158 @@ describe('a change of photo', () => {
       .toSorted((a, b) => a - b);
     expect(delays.slice(0, 3)).toEqual([0, 150, 300]);
     for (const card of cards) expect(card.dataset['move']).toBe('flip');
+  });
+});
+
+describe('the first pictures', () => {
+  it.each<{ name: string; arrival: Arrival; hidden: number; shows: number }>([
+    { name: 'ready at once', arrival: 'ready', hidden: 0, shows: 0 },
+    { name: 'slow', arrival: 'slow', hidden: SLOW - 100, shows: SLOW },
+    {
+      name: 'never ready',
+      arrival: 'never',
+      hidden: motion.readyLimitMs - 100,
+      shows: motion.readyLimitMs,
+    },
+  ])('come before the collage shows: $name', async ({ arrival, hidden, shows }) => {
+    stubPictures(() => arrival);
+    serve();
+    renderUi(<Wall />);
+    await goIdle();
+    if (hidden > 0) {
+      await wait(hidden);
+      expect(idle()).toBeNull();
+    }
+    await wait(shows - hidden);
+    expect(idle()).not.toBeNull();
+  });
+
+  it('let a touch through to the wall while they load, and the collage does not come', async () => {
+    stubPictures(() => 'slow');
+    serve();
+    renderUi(<Wall />);
+    await goIdle();
+    fireEvent.pointerDown(document.body);
+    fireEvent.click(screen.getByRole('button', { name: 'Under the idle screen' }));
+    expect(screen.getByText('Pressed 1')).toBeInTheDocument();
+    await wait(SLOW);
+    expect(idle()).toBeNull();
+  });
+
+  it.each<{
+    name: string;
+    rule: (source: string, nth: number) => Arrival;
+    own: number;
+    standIns: number;
+  }>([
+    { name: 'all ready', rule: () => 'ready', own: 8, standIns: 0 },
+    {
+      name: 'the big one never ready',
+      rule: (source) => (source.endsWith('size=large') ? 'never' : 'ready'),
+      own: 7,
+      standIns: 1,
+    },
+    {
+      name: 'only the big one ready',
+      rule: (source) => (source.endsWith('size=large') ? 'ready' : 'never'),
+      own: 1,
+      standIns: 7,
+    },
+    {
+      name: 'every first one failing',
+      rule: (_, nth) => (nth < 8 ? 'fails' : 'ready'),
+      own: 8,
+      standIns: 0,
+    },
+  ])('leave no slot empty: $name', async ({ rule, own, standIns }) => {
+    stubPictures(rule);
+    serve();
+    renderUi(<Wall />);
+    await goIdle();
+    await wait(motion.readyLimitMs);
+    const slots = [...document.querySelectorAll<HTMLElement>('[data-slot]')].map((slot) =>
+      filling(slot),
+    );
+    expect(slots.filter((each) => each === 'own')).toHaveLength(own);
+    expect(slots.filter((each) => each === 'stand-in')).toHaveLength(standIns);
+    expect(slots).not.toContain('nothing');
+  });
+
+  it('fill a stand-in slot with its own picture when it comes', async () => {
+    let isLate = true;
+    stubPictures((source) => {
+      if (!source.endsWith('size=large')) return 'ready';
+      return isLate ? 'never' : 'ready';
+    });
+    serve();
+    renderUi(<Wall />);
+    await goIdle();
+    await wait(motion.readyLimitMs);
+    expect(filling(bigSlot())).toBe('stand-in');
+    isLate = false;
+    // The big slot's next photo comes ready, and takes its place.
+    await wait(everyPace.bigSlotMinutes * 60 * SECOND);
+    expect(filling(bigSlot())).toBe('own');
+  });
+});
+
+describe('the limit', () => {
+  it.each([
+    { name: 'stops when the screen shows', arrival: 'ready' as const, end: 'nothing' },
+    { name: 'stops on a touch while it waits', arrival: 'never' as const, end: 'touch' },
+    { name: 'stops when the wall goes away', arrival: 'never' as const, end: 'unmount' },
+  ])('$name', async ({ arrival, end }) => {
+    stubPictures(() => arrival);
+    const set = vi.spyOn(globalThis, 'setTimeout');
+    const clear = vi.spyOn(globalThis, 'clearTimeout');
+    serve();
+    const { unmount } = renderUi(<Wall />);
+    await goIdle();
+    const call = set.mock.calls.findIndex(([, ms]) => ms === motion.readyLimitMs);
+    const limit = set.mock.results[call]?.value as unknown;
+    expect(limit).toBeDefined();
+    if (end === 'touch') fireEvent.pointerDown(document.body);
+    else if (end === 'unmount') unmount();
+    await wait(0);
+    expect(clear).toHaveBeenCalledWith(limit);
+    set.mockRestore();
+    clear.mockRestore();
+  });
+});
+
+describe('a photo that comes round again', () => {
+  it('is decoded afresh, not drawn from an old decode', async () => {
+    const counts = stubPictures(() => 'ready');
+    serve();
+    renderUi(<Wall />);
+    await goIdle();
+    // A turn at a time, so each change is drawn and its picture asked for.
+    for (let turn = 0; turn < 60; turn += 1) await wait(everyPace.slotSeconds * SECOND);
+    expect(Math.max(...counts.values())).toBeGreaterThan(1);
+  });
+});
+
+describe('the next picture', () => {
+  it.each<{ name: string; arrival: Arrival; changes: boolean }>([
+    { name: 'ready', arrival: 'ready', changes: true },
+    { name: 'slow: the old one stays until it is ready', arrival: 'slow', changes: true },
+    { name: 'never ready: the old one stays', arrival: 'never', changes: false },
+    { name: 'failing: it is skipped and the old one stays', arrival: 'fails', changes: false },
+  ])('$name', async ({ arrival, changes }) => {
+    stubPictures((_, nth) => (nth < 8 ? 'ready' : arrival));
+    serve();
+    renderUi(<Wall />);
+    await goIdle();
+    const before = sources();
+    await wait(everyPace.slotSeconds * SECOND);
+    if (arrival === 'slow') {
+      expect(sources()).toEqual(before);
+      expect(document.querySelector('[data-move]')).toBeNull();
+      await wait(SLOW);
+    }
+    const changed = sources().filter((source, index) => source !== before[index]);
+    expect(changed).toHaveLength(changes ? 1 : 0);
+    expect(document.querySelectorAll('[data-slot] img').length).toBeGreaterThanOrEqual(8);
   });
 });
 

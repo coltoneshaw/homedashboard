@@ -1,18 +1,20 @@
 import { useState } from 'react';
 import type { SheetProperties } from '@/shared/board';
-import { useFamily, useNow } from '@/shared/board';
+import { useFamily, useNow, useShouldShowParentButtons } from '@/shared/board';
 import { Callout, Notice } from '@/shared/ds';
 import { QueryState } from '@/shared/ui/QueryState';
-import type { GoalDetail, GoalEntry, GoalType } from '@/lib/wire';
+import type { GoalDetail, GoalEntry, GoalStep, GoalType } from '@/lib/wire';
 import { addDays, shortDay } from '@/lib/dates';
 import { useChangeGoal } from './api/useChangeGoal';
 import { useGoalEntries } from './api/useGoalEntries';
 import { useGoalSeries } from './api/useGoalSeries';
 import { useGoalTypes } from './api/useGoalTypes';
+import { useTickGoalStep } from './api/useTickGoalStep';
 import { EndGoalDialog } from './forms/EndGoalDialog';
 import { GoalFormDialog } from './forms/GoalFormDialog';
 import { GoalSheet, GoalSheetBody } from './parts/GoalSheet';
 import { LogButton } from './parts/LogButton';
+import { shouldShowGoalEdits } from './parts/goalEdits';
 import { trackOrBare } from './parts/trackOf';
 import { counted, inUnits } from './oneGoal/goalFacts';
 
@@ -68,6 +70,8 @@ export function GoalSheetView({ subject, onClose }: SheetProperties) {
   const { people } = useFamily();
   const shown = series.data;
   const reopen = useChangeGoal();
+  const tickStep = useTickGoalStep();
+  const isShowingParentButtons = useShouldShowParentButtons();
   const [open, setOpen] = useState<'edit' | 'end' | undefined>(undefined);
   const stop = () => {
     setOpen(undefined);
@@ -91,7 +95,15 @@ export function GoalSheetView({ subject, onClose }: SheetProperties) {
                 return (
                   <GoalSheetBody
                     {...(kind && { about: kind })}
-                    {...(goal.can.canManage && {
+                    {...(goal.state !== 'closed' &&
+                      track.can.canLog && {
+                        onTick: (step: GoalStep) => {
+                          if (tickStep.isPending) return;
+                          tickStep.mutate({ id: goal.id, stepId: step.id, isDone: true });
+                        },
+                        isGateTickable: shouldShowGoalEdits(goal.can, isShowingParentButtons),
+                      })}
+                    {...(shouldShowGoalEdits(goal.can, isShowingParentButtons) && {
                       ...(goal.state !== 'closed' && {
                         onEdit: () => {
                           setOpen('edit');

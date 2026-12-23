@@ -24,6 +24,8 @@ import { sampleFilms } from './moviesFixtures';
 import type { Film } from './moviesFixtures';
 import { useMovies } from './moviesStore';
 import { Poster } from './Poster';
+import { serverFilmId } from './filmWords';
+import { ServerFilmSheet } from './ServerFilmSheet';
 
 /**
 The id a film's sheet goes by. Its subject is the film's id.
@@ -255,7 +257,7 @@ What is ready to watch at home.
 */
 export function HomeShelfTile() {
   return (
-    <Tile label="Ready to watch at home" hint="Tap a film" isLabelWrapping>
+    <Tile label="Ready to watch at home" hint="Tap a film">
       <Shelf shelf="home" />
     </Tile>
   );
@@ -266,7 +268,7 @@ New releases the children can ask for.
 */
 export function NewShelfTile() {
   return (
-    <Tile label="New releases" hint="Tap one to ask for it" isLabelWrapping>
+    <Tile label="New releases" hint="Tap one to ask for it">
       <Shelf shelf="new" />
     </Tile>
   );
@@ -295,6 +297,19 @@ One film full screen: what it is and what can be done with it. Asking for
 one first asks who is asking.
 */
 export function FilmSheet({ subject, onClose }: SheetProperties) {
+  const serverId = serverFilmId(subject);
+  return serverId === undefined ? (
+    <SampleFilmSheet subject={subject} onClose={onClose} />
+  ) : (
+    <ServerFilmSheet id={serverId} onClose={onClose} />
+  );
+}
+
+/**
+A sample film has no server row, so its sheet stays on the sample store. Goes
+with the sample fixtures in WB1 part 2.
+*/
+function SampleFilmSheet({ subject, onClose }: SheetProperties) {
   const { people: family } = useFamily();
   const movies = useMovies();
   const [askingId, setAskingId] = useState<string>();

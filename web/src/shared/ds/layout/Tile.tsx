@@ -10,7 +10,7 @@ import {
 import { IconArrowsMaximize, IconClock, IconClockOff, IconInfoCircle } from '@tabler/icons-react';
 import type { PaperProps } from '@mantine/core';
 import { use, useLayoutEffect, useRef, useState } from 'react';
-import type { ReactNode } from 'react';
+import type { ReactNode, RefObject } from 'react';
 import { Badge } from '../base/Badge';
 import { Icon } from '../base/Icon';
 import { Text } from '../base/Text';
@@ -84,10 +84,6 @@ interface TileProperties extends Pick<PaperProps, 'h'> {
   */
   size?: TileSize;
   /**
-  Lets a long label wrap to a second line instead of ending in dots: for a narrow tile whose label is a name, such as a goal's pillar.
-  */
-  isLabelWrapping?: boolean;
-  /**
   What the marks and shades on the tile mean. Shows an info button in the
   label row that opens it; the tile itself carries no key.
   */
@@ -136,17 +132,76 @@ function useOverflow(isPlaced: boolean) {
     read();
     const parts = new MutationObserver(watch);
     parts.observe(box, { childList: true });
+    // A floor or a grow mark set deep inside can end an overflow without
+    // changing the size of anything watched above: read again.
+    const marks = new MutationObserver(read);
+    marks.observe(box, {
+      subtree: true,
+      attributes: true,
+      attributeFilter: ['style', 'data-grows'],
+    });
     return () => {
       sizes.disconnect();
       parts.disconnect();
+      marks.disconnect();
     };
   }, [isPlaced]);
   return { body, isOver: isPlaced && isOver };
 }
 
 /**
-Whether the label has all its words with the hint beside it. When it does
-not, the hint is the first thing to go: a title is never cut.
+How many lines `label` takes at `width`, its words whole: drawn hidden,
+unclamped, beside one line of a single letter for the height of a line.
+*/
+function linesAt(label: HTMLElement, width: number): number {
+  const draw = (words: string | null) => {
+    const copy = label.cloneNode(false);
+    if (!(copy instanceof HTMLElement)) return 0;
+    copy.textContent = words;
+    copy.style.cssText = `position:absolute;visibility:hidden;display:block;width:${String(width)}px;-webkit-line-clamp:none;`;
+    label.after(copy);
+    const height = copy.scrollHeight;
+    copy.remove();
+    return height;
+  };
+  const line = draw('M');
+  return line > 0 ? Math.round(draw(label.textContent) / line) : 1;
+}
+
+/**
+Whether the label needs more than its two lines beside the controls. Then it
+has the row to itself and the controls go under it: a title is never cut.
+Measured at the width it would have beside them, so moving them does not
+change the answer.
+*/
+function useIsLabelAlone(header: RefObject<HTMLDivElement | null>) {
+  const [isAlone, setIsAlone] = useState(false);
+  useLayoutEffect(() => {
+    const box = header.current;
+    if (!box) return undefined;
+    const read = () => {
+      const label = box.firstElementChild;
+      const controls = label?.nextElementSibling;
+      if (!(label instanceof HTMLElement) || !(controls instanceof HTMLElement)) return;
+      const gap = Number(getComputedStyle(box).columnGap.replace('px', '')) || 0;
+      const beside = box.clientWidth - controls.offsetWidth - gap;
+      setIsAlone(controls.offsetWidth > 0 && linesAt(label, beside) > 2);
+    };
+    const observer = new ResizeObserver(read);
+    observer.observe(box);
+    read();
+    const stop = afterFonts(read);
+    return () => {
+      observer.disconnect();
+      stop();
+    };
+  }, [header]);
+  return isAlone;
+}
+
+/**
+Whether the label has all its words on one line with the hint beside it.
+When it does not, the hint is the first thing to go: then the label wraps.
 */
 function useHintRoom(hint: string | undefined) {
   const header = useRef<HTMLDivElement>(null);
@@ -175,7 +230,18 @@ function useHintRoom(hint: string | undefined) {
     const box = header.current;
     const label = box?.firstElementChild;
     if (!hint || isDropped || !(label instanceof HTMLElement)) return;
-    if (label.scrollWidth > label.clientWidth) setState({ hint, isDropped: true });
+    // Measured on one line: a label that has to wrap has no room for the hint,
+    // and nor has a head whose controls went under the label, or a hint cut short.
+    label.style.setProperty('white-space', 'nowrap');
+    const isCramped = label.scrollWidth > label.clientWidth;
+    label.style.removeProperty('white-space');
+    const controls = label.nextElementSibling;
+    const words = controls?.firstElementChild;
+    const isWrapped =
+      controls instanceof HTMLElement &&
+      controls.offsetTop > label.offsetTop + label.offsetHeight / 2;
+    const isHintCut = words instanceof HTMLElement && words.scrollWidth > words.clientWidth;
+    if (isCramped || isWrapped || isHintCut) setState({ hint, isDropped: true });
   }, [state, hint, isDropped]);
   return { header, hint: isDropped ? undefined : hint };
 }
@@ -200,7 +266,6 @@ export function Tile({
   actions,
   h = '100%',
   isGrowing = false,
-  isLabelWrapping = false,
   onPress,
   pressLabel,
   children,
@@ -208,6 +273,7 @@ export function Tile({
   const frame = use(TileFrameContext);
   const { body, isOver } = useOverflow(frame !== undefined);
   const { header, hint: roomyHint } = useHintRoom(hint);
+  const isLabelAlone = useIsLabelAlone(header);
   if (frame?.isEmbedded) {
     return (
       <TileFrameContext value={undefined}>
@@ -253,17 +319,21 @@ export function Tile({
           mod={{ over: isOver }}
         >
           {label ? (
-            <Group justify="space-between" wrap="nowrap" miw={0} ref={header}>
+            // In a narrow tile the hint goes first, then the label wraps to a second
+            // line. It is never cut inside a word: with less room than its longest
+            // word, or than two lines need, the controls move under it and keep
+            // their size.
+            <Group justify="space-between" wrap="wrap" miw={0} ref={header}>
               <Text
                 kind="label"
                 phone="itemName"
-                miw={0}
-                flex="1 1 0"
-                {...(isLabelWrapping ? { lineClamp: 2 } : { truncate: 'end' })}
+                flex={isLabelAlone ? '1 1 100%' : '1 1 0'}
+                lineClamp={2}
+                className={pick(classes, 'label')}
               >
                 {label}
               </Text>
-              <Group gap="sm" wrap="nowrap" flex="0 1 auto" miw={0}>
+              <Group gap="sm" wrap="nowrap" flex="0 1 auto" miw={0} ml="auto">
                 {roomyHint ? (
                   <Text size="sm" tone="quiet" truncate="end">
                     {roomyHint}

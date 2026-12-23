@@ -1,11 +1,20 @@
 import { useLocation, useNavigate } from 'react-router';
-import { useFamily, useNow, useOpenSheet } from '@/shared/board';
+import { useState } from 'react';
+import {
+  OffBoard,
+  useFamily,
+  useNow,
+  useOpenSheet,
+  useShouldShowParentButtons,
+} from '@/shared/board';
+import type { Day } from '@/lib/dates';
 import { weekdayShortDay } from '@/lib/dates';
 import { QueryState } from '@/shared/ui/QueryState';
 import { DayCards, GroceryList, MealCard, StockList, Tile } from '@/shared/ds';
 import { useHave } from './haveStore';
 import { DINNER_SHEET } from './mealsBoard';
 import { dinnerOf } from './planDays';
+import { PlanPicker } from './PlanPicker';
 import { groceryItems } from './sheetMeal';
 import { usePlan } from './usePlan';
 import { useStock } from './stockStore';
@@ -19,35 +28,61 @@ export function DinnerCardsTile() {
   const { today } = useNow();
   const { people } = useFamily();
   const plan = usePlan(today);
+  const canPlan = useShouldShowParentButtons();
+  const [planning, setPlanning] = useState<Day>();
+  // The buttons are for the days still to come; the server judges who may.
+  const change = (date: Day) =>
+    canPlan && date >= today
+      ? () => {
+          setPlanning(date);
+        }
+      : undefined;
   return (
-    <Tile tone="group" name="The week's dinners" isGrowing>
-      <QueryState query={plan} errorTitle="Could not load the week's dinners">
-        {(days) => (
-          <DayCards>
-            {days.map((day) => {
-              const words = weekdayShortDay(day.date);
-              if (!day.planned) return <MealCard key={day.date} day={words} />;
-              const meal = dinnerOf(day, people);
-              return (
-                <MealCard
-                  key={day.date}
-                  day={words}
-                  isToday={day.date === today}
-                  meal={meal}
-                  {...(day.recipeId === undefined
-                    ? {}
-                    : {
-                        onOpen: () => {
-                          open(DINNER_SHEET, day.date);
-                        },
-                      })}
-                />
-              );
-            })}
-          </DayCards>
-        )}
-      </QueryState>
-    </Tile>
+    <>
+      <Tile tone="group" name="The week's dinners" isGrowing>
+        <QueryState query={plan} errorTitle="Could not load the week's dinners">
+          {(days) => (
+            <DayCards>
+              {days.map((day) => {
+                const words = weekdayShortDay(day.date);
+                const onChange = change(day.date);
+                if (!day.planned) {
+                  return (
+                    <MealCard key={day.date} day={words} {...(onChange && { onPick: onChange })} />
+                  );
+                }
+                const meal = dinnerOf(day, people);
+                return (
+                  <MealCard
+                    key={day.date}
+                    day={words}
+                    isToday={day.date === today}
+                    meal={meal}
+                    {...(onChange && { onChange })}
+                    {...(day.recipeId === undefined
+                      ? {}
+                      : {
+                          onOpen: () => {
+                            open(DINNER_SHEET, day.date);
+                          },
+                        })}
+                  />
+                );
+              })}
+            </DayCards>
+          )}
+        </QueryState>
+      </Tile>
+      <OffBoard>
+        <PlanPicker
+          date={planning}
+          today={today}
+          onClose={() => {
+            setPlanning(undefined);
+          }}
+        />
+      </OffBoard>
+    </>
   );
 }
 

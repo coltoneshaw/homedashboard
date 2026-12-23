@@ -256,7 +256,7 @@ func TestIntegrationsListsWhatIsPlanned(t *testing.T) {
 			continue
 		}
 		if i.Key == "seerr" {
-			if i.State != "needs_setup" || i.Module != "movies" || i.CanSync || len(i.MissingEnv) != 1 {
+			if i.State != "needs_setup" || i.Module != "movies" || !i.CanSync || len(i.MissingEnv) != 1 {
 				t.Errorf("seerr is built: %+v", i)
 			}
 			continue

@@ -48,6 +48,15 @@ var films = []film{
 	{id: 1103, title: "Moonlit Orchard", days: -10, runtime: 101, usEntry: false, poster: true, overview: "A family inherits an orchard that only wakes at night."},
 	{id: 1104, title: "Midnight Ledger", days: 10, runtime: 118, us: "NC-17", usEntry: true, adult: true, poster: true, overview: "An accountant finds a second set of books, for grown-ups only."},
 	{id: 1105, title: "Lantern Parade", days: 20, runtime: 79, us: "G", usEntry: true, poster: false, overview: "A village makes lanterns for one bright night, and one will not light."},
+	// Real titles, dated from today so New releases is never empty: four just
+	// out and three coming. Their ids are made up, and so are their dates.
+	{id: 1201, title: "Moana 2", days: -3, runtime: 100, us: "PG", usEntry: true, poster: true, overview: "A voyager answers a call from the far seas and sails with a crew of strangers."},
+	{id: 1202, title: "Inside Out 2", days: -14, runtime: 96, us: "PG", usEntry: true, poster: true, overview: "A girl turns thirteen and new feelings arrive without knocking."},
+	{id: 1203, title: "The Wild Robot", days: -25, runtime: 102, us: "PG", usEntry: true, poster: true, overview: "A robot washed up on an island learns to look after a gosling."},
+	{id: 1204, title: "Wicked", days: -38, runtime: 160, us: "PG", usEntry: true, poster: true, overview: "Two young witches meet at school and take very different roads."},
+	{id: 1205, title: "Zootopia 2", days: 7, runtime: 108, us: "PG", usEntry: true, poster: true, overview: "A rabbit and a fox track a case through every district of the city."},
+	{id: 1206, title: "Dune: Part Two", days: 21, runtime: 166, us: "PG-13", usEntry: true, poster: true, overview: "A young leader joins the desert people and a war begins."},
+	{id: 1207, title: "A Minecraft Movie", days: 35, runtime: 101, us: "PG", usEntry: true, poster: true, overview: "Four misfits are pulled into a blocky world and have to build their way out."},
 }
 
 // show and person are in the mixed results of a search, with ids of their

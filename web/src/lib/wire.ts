@@ -3065,6 +3065,24 @@ export interface FilmDetail extends Film {
    */
   overview?: string;
 }
+/**
+ * FilmList is a shelf of films, the answer from GET /api/v1/movies/films.
+ */
+export interface FilmList {
+  /**
+   * Films are the films the reader may see, in the order Seerr gave them.
+   */
+  films: Film[];
+  /**
+   * Kept says some films were left out because the reader may not see them.
+   */
+  kept: boolean;
+  /**
+   * SyncedAt is when the shelf was last read from Seerr; left out when it
+   * never was, or when Seerr is not set up.
+   */
+  syncedAt?: string /* RFC3339 */;
+}
 
 //////////
 // source: notices.go
@@ -3326,8 +3344,10 @@ export interface RewardShop {
 }
 /**
  * RewardChoice is the request body for buying a reward or spinning the
- * wheel. Signed in, the signed-in person is who chose and this is ignored.
- * At the bare wall it names a face, or nobody.
+ * wheel. A kid signed in chooses as themselves and may name only themselves.
+ * A parent signed in who names someone chooses for them, and the parent is
+ * written down as who did it; with nobody named a parent chooses as
+ * themselves. At the bare wall it names a face, or nobody.
  */
 export interface RewardChoice {
   personId?: number /* int64 */;
@@ -3347,7 +3367,15 @@ export interface Redemption {
    * Cost is what was paid then.
    */
   cost: number /* int */;
+  /**
+   * PersonID is who it is for.
+   */
   personId?: number /* int64 */;
+  /**
+   * DoneByID is the parent who chose it for them at their page. Absent
+   * when the person chose for themselves.
+   */
+  doneById?: number /* int64 */;
   at: string /* RFC3339 */;
   isRefunded: boolean;
   /**
@@ -3932,11 +3960,66 @@ export interface Integration {
    */
   secrets: IntegrationSecret[];
   /**
+   * FailureKind is what sort of failure the last try ended in while it
+   * is failing: wrongKey (the key was not accepted, or it has to be
+   * connected again), missingPermission (the key works and may not do
+   * this; FailureMissing names the permission when the system said) or
+   * unreachable. "" while it is not failing.
+   */
+  failureKind?: 'wrongKey' | 'missingPermission' | 'unreachable';
+  failureMissing: string;
+  /**
+   * OAuth is what a parent needs to connect an account, for a system
+   * each parent connects for themselves. Left out for any other.
+   */
+  oauth?: IntegrationOAuth;
+  /**
    * SecretsCleared names the keys typed in Admin that a change of its
    * address just forgot, so a parent can be asked to type them again. Only
    * the answer to that change carries it.
    */
   secretsCleared?: string[];
+}
+/**
+ * IntegrationOAuth is what Admin shows to help connect an account.
+ */
+export interface IntegrationOAuth {
+  /**
+   * RedirectURL is the address to register at the other system as the
+   * place it sends a person back to: exactly what the connecting link
+   * sends. Left out only when the server has no PUBLIC_URL to build it
+   * from.
+   */
+  redirectUrl?: string;
+  /**
+   * CanConnect is whether connecting can work now.
+   */
+  canConnect: boolean;
+  /**
+   * CannotConnectBecause is the first thing in the way when it cannot:
+   * noSealKey (the server has no INTEGRATIONS_SEAL_KEY), noPublicUrl,
+   * publicUrlNotHttps (the system takes only https), or missingClient
+   * (the client id or secret is neither in the environment nor typed).
+   */
+  cannotConnectBecause?: 'noSealKey' | 'noPublicUrl' | 'publicUrlNotHttps' | 'missingClient';
+}
+/**
+ * IntegrationTest is the answer to one test of the connection.
+ */
+export interface IntegrationTest {
+  /**
+   * State is connected, notSetUp (a key or setting is still missing:
+   * nothing was sent), wrongKey, missingPermission or unreachable.
+   */
+  state: 'connected' | 'notSetUp' | 'wrongKey' | 'missingPermission' | 'unreachable';
+  /**
+   * Missing names the permission that is lacking, when the system said.
+   */
+  missing?: string;
+  /**
+   * At is when it was tried.
+   */
+  at: string /* RFC3339 */;
 }
 /**
  * IntegrationSecret is one secret an outside system needs, as Admin shows

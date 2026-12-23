@@ -10,6 +10,7 @@ import { QueryState } from '@/shared/ui/QueryState';
 import { useChoresBoard } from '../api/useChoresBoard';
 import { useRewardShop } from '../api/useRewardShop';
 import { useStarBank } from '../api/useStarBank';
+import { byWords } from './shop';
 import classes from './StarBankTile.module.css';
 
 interface Face {
@@ -66,8 +67,7 @@ function LastSpent({
   people: readonly Face[];
   timezone: string;
 }) {
-  const who = people.find((each) => each.id === last.personId)?.name;
-  const by = who ? `, by ${who}` : '';
+  const by = byWords(last, people);
   const what = last.kind === 'spin' ? 'Spin the wheel' : last.title;
   return (
     <Stack gap={0}>

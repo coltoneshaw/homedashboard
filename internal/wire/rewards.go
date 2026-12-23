@@ -56,10 +56,12 @@ type RewardShop struct {
 }
 
 // RewardChoice is the request body for buying a reward or spinning the
-// wheel. Signed in, the signed-in person is who chose and this is ignored.
-// At the bare wall it names a face, or nobody.
+// wheel. A kid signed in chooses as themselves and may name only themselves.
+// A parent signed in who names someone chooses for them, and the parent is
+// written down as who did it; with nobody named a parent chooses as
+// themselves. At the bare wall it names a face, or nobody.
 type RewardChoice struct {
-	PersonID *int64 `json:"personId,omitempty" minimum:"1" doc:"Who chose, from the faces. Leave out to skip."`
+	PersonID *int64 `json:"personId,omitempty" minimum:"1" doc:"Who it is for, from the faces. Leave out to skip, or to choose as yourself when signed in."`
 }
 
 // Redemption is one reward chosen with stars, by buying it or by the spin.
@@ -70,8 +72,12 @@ type Redemption struct {
 	// Title is the reward's, as it is now.
 	Title string `json:"title"`
 	// Cost is what was paid then.
-	Cost       int       `json:"cost"`
-	PersonID   *int64    `json:"personId,omitempty"`
+	Cost int `json:"cost"`
+	// PersonID is who it is for.
+	PersonID *int64 `json:"personId,omitempty"`
+	// DoneByID is the parent who chose it for them at their page. Absent
+	// when the person chose for themselves.
+	DoneByID   *int64    `json:"doneById,omitempty"`
 	At         time.Time `json:"at"`
 	IsRefunded bool      `json:"isRefunded"`
 	// CanUndo is whether this reader, on this screen, could take it back

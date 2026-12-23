@@ -8,6 +8,7 @@ import (
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
+	"strconv"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -35,23 +36,31 @@ const (
 // misbehave.
 type stand struct {
 	*httptest.Server
-	mu         sync.Mutex
-	calls      map[string]int
-	down       bool
-	posterBody []byte
-	movieEdit  func(map[string]any)
-	imageKeys  atomic.Int32 // image calls that carried a key
+	mu    sync.Mutex
+	calls map[string]int
+	down  bool
+	// detailsDown makes only film details fail.
+	detailsDown bool
+	posterBody  []byte
+	movieEdit   func(map[string]any)
+	// listEdit changes what a discover list answers; path is the list's.
+	listEdit  func(path string, page int, m map[string]any)
+	imageKeys atomic.Int32 // image calls that carried a key
 }
 
 func newStand(t *testing.T) *stand {
 	t.Helper()
-	inner := seerr.New(nil)
+	inner := seerr.New(func() time.Time { return apitest.Now })
 	s := &stand{calls: map[string]int{}}
 	s.Server = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		kind := ""
 		switch {
 		case strings.HasPrefix(r.URL.Path, "/api/v1/movie/"):
 			kind = "movie"
+		case strings.HasPrefix(r.URL.Path, "/api/v1/discover/"):
+			kind = "list"
+		case r.URL.Path == "/api/v1/search":
+			kind = "search"
 		case strings.HasPrefix(r.URL.Path, "/imageproxy/"):
 			kind = "poster"
 			if r.Header.Get("X-Api-Key") != "" {
@@ -62,9 +71,11 @@ func newStand(t *testing.T) *stand {
 		if kind != "" {
 			s.calls[kind]++
 		}
-		down, body, edit := s.down, s.posterBody, s.movieEdit
+		down, detailsDown, body, edit, listEdit := s.down, s.detailsDown, s.posterBody, s.movieEdit, s.listEdit
 		s.mu.Unlock()
 		switch {
+		case kind == "movie" && detailsDown:
+			w.WriteHeader(http.StatusInternalServerError)
 		case kind != "" && down:
 			// A proxy that quotes the key it was sent.
 			w.WriteHeader(http.StatusInternalServerError)
@@ -72,6 +83,28 @@ func newStand(t *testing.T) *stand {
 		case kind == "poster" && body != nil:
 			w.Header().Set("Content-Type", "image/jpg")
 			_, _ = w.Write(body)
+		case kind == "list" && listEdit != nil:
+			rec := httptest.NewRecorder()
+			inner.ServeHTTP(rec, r)
+			var m map[string]any
+			if rec.Code != http.StatusOK || json.Unmarshal(rec.Body.Bytes(), &m) != nil {
+				inner.ServeHTTP(w, r)
+				return
+			}
+			page, _ := strconv.Atoi(r.URL.Query().Get("page"))
+			listEdit(r.URL.Path, page, m)
+			w.Header().Set("Content-Type", "application/json")
+			_ = json.NewEncoder(w).Encode(m)
+		case kind == "movie" && strings.HasPrefix(strings.TrimPrefix(r.URL.Path, "/api/v1/movie/"), "7"):
+			// Made-up films the test added to a list: one plain G film each.
+			id, _ := strconv.Atoi(strings.TrimPrefix(r.URL.Path, "/api/v1/movie/"))
+			w.Header().Set("Content-Type", "application/json")
+			_ = json.NewEncoder(w).Encode(map[string]any{
+				"id": id, "title": "Made up " + strconv.Itoa(id), "releaseDate": "2026-12-01", "runtime": 90, "adult": false,
+				"releases": map[string]any{"results": []any{map[string]any{"iso_3166_1": "US", "release_dates": []any{
+					map[string]any{"certification": "G", "type": 3, "release_date": "2026-12-01T00:00:00.000Z"},
+				}}}},
+			})
 		case kind == "movie" && edit != nil:
 			rec := httptest.NewRecorder()
 			inner.ServeHTTP(rec, r)

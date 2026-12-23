@@ -53,14 +53,15 @@ describe('MealCard', () => {
     expect(screen.getByRole('img', { name: picture })).toBeVisible();
   });
 
-  it('clamps a long name to two lines and keeps the full name for assistive tech', () => {
+  it('clamps a long name to three lines and keeps the full name for assistive tech', () => {
     const title =
       'Slow-roasted pulled pork shoulder with coleslaw, pickles and soft rolls for everyone';
     renderUi(<MealCard day="Wed 23" meal={{ title }} />);
     const heading = screen.getByRole('heading', { name: title });
     expect(heading).toHaveTextContent(title);
     expect(heading).toHaveAttribute('data-line-clamp', 'true');
-    expect(heading.getAttribute('style')).toContain('--title-line-clamp: 2');
+    expect(heading).toHaveAttribute('data-whole-on-tap', 'true');
+    expect(heading.getAttribute('style')).toContain('--title-line-clamp: 3');
   });
 
   it('opens the meal from its name', async () => {

@@ -14,8 +14,10 @@ screen's idle seconds (the same wait that forgets who is here) it draws the
 photo collage over everything. The first touch or key only wakes it: a
 screen enrolled as a wall opens Today, a browser the screen it was on, and
 the touch is not also given to whatever is under it: the collage lifts away over a fifth of a
-second while the wall under it already takes touches. A phone never shows
-it.
+second while the wall under it already takes touches. It comes on only once
+its first pictures are ready (or the wait for them runs out): until then it
+is unseen and a touch or key is the wall's as usual, and ends the idle. A
+phone never shows it.
 */
 export function IdleHost() {
   const session = useSession().data;
@@ -40,12 +42,17 @@ export function IdleHost() {
 
   const isShown = isIdle && waits > 0;
   const album = useIdleAlbum(isShown);
+  // Whether the idle screen has come on yet, or still waits unseen for its
+  // pictures.
+  const [isRevealed, setIsRevealed] = useState(false);
+  if (!isShown && isRevealed) setIsRevealed(false);
   // The collage that is lifting away after a wake, drawn for its last moment.
   const [isLeaving, setIsLeaving] = useState(false);
   const [wasShown, setWasShown] = useState(isShown);
   if (wasShown !== isShown) {
     setWasShown(isShown);
-    setIsLeaving(!isShown);
+    // Nothing lifts away when nothing was seen.
+    setIsLeaving(!isShown && isRevealed);
   }
   useEffect(() => {
     if (!isLeaving) return;
@@ -57,9 +64,23 @@ export function IdleHost() {
     };
   }, [isLeaving]);
   useWakeLock(isShown);
+  // Waiting unseen: a touch or key does what it always does on the wall, and
+  // the wall is no longer idle.
+  useEffect(() => {
+    if (!isShown || isRevealed) return;
+    const stop = () => {
+      setIsIdle(false);
+    };
+    document.addEventListener('pointerdown', stop, { capture: true, passive: true });
+    document.addEventListener('keydown', stop, { capture: true, passive: true });
+    return () => {
+      document.removeEventListener('pointerdown', stop, { capture: true });
+      document.removeEventListener('keydown', stop, { capture: true });
+    };
+  }, [isShown, isRevealed]);
   const wakeOnKey = useEffectEvent(wake);
   useEffect(() => {
-    if (!isShown) return;
+    if (!isShown || !isRevealed) return;
     const onKey = (event: KeyboardEvent) => {
       event.preventDefault();
       event.stopPropagation();
@@ -76,13 +97,16 @@ export function IdleHost() {
     return () => {
       document.removeEventListener('keydown', onKey, { capture: true });
     };
-  }, [isShown]);
+  }, [isShown, isRevealed]);
 
   if (!isShown && !isLeaving) return null;
   return (
     <IdleScreen
       album={album}
       isLeaving={!isShown}
+      onReveal={() => {
+        setIsRevealed(true);
+      }}
       canConnect={session?.canAdmin === true}
       onWake={wake}
       onConnect={() => {

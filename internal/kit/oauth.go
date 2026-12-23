@@ -7,7 +7,9 @@ import (
 	"encoding/base64"
 	"encoding/hex"
 	"fmt"
+	"net/url"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/coltoneshaw/homedashboard/internal/events"
@@ -26,7 +28,8 @@ const (
 
 // AuthorizeCallback is the address an outside system sends a person back to
 // once they have answered. It is what is registered with the system as the
-// redirect address.
+// redirect address, what Authorize sends and what Admin shows a parent to
+// register: one function for all three.
 func AuthorizeCallback(d home.Deps, key string) string {
 	return d.PublicURL + "/api/v1/integrations/" + key + "/authorize/callback"
 }
@@ -292,4 +295,65 @@ func saveRotated(ctx context.Context, d home.Deps, accountID int64, replaces, se
 		}
 	}
 	return false, err
+}
+
+// Why a parent cannot connect an account yet, as Admin says it.
+const (
+	// CannotConnectNoSealKey means the server has no INTEGRATIONS_SEAL_KEY,
+	// so the permission could not be kept.
+	CannotConnectNoSealKey = "noSealKey"
+	// CannotConnectNoPublicURL means PUBLIC_URL is not set, so there is no
+	// address for the system to send the person back to.
+	CannotConnectNoPublicURL = "noPublicUrl"
+	// CannotConnectNotHTTPS means the system takes only an https redirect
+	// address and PUBLIC_URL is not one.
+	CannotConnectNotHTTPS = "publicUrlNotHttps"
+	// CannotConnectMissingClient means the client id or the client secret is
+	// neither in the environment nor typed.
+	CannotConnectMissingClient = "missingClient"
+)
+
+// OAuthHelp is what a parent needs to connect an account of an OAuth
+// integration: the redirect address to register at the other system (empty
+// when PUBLIC_URL is not set, so none can be built), whether connecting can
+// work now, and if not the first reason, one of the CannotConnect values.
+// secrets is ResolvedSecrets' answer. The redirect address is given even
+// when connecting cannot work, so it can be registered first.
+func OAuthHelp(d home.Deps, i *home.Integration, secrets outside.Secrets) (redirect string, can bool, because string) {
+	if i.OAuth == nil {
+		return "", false, ""
+	}
+	if d.PublicURL != "" {
+		redirect = AuthorizeCallback(d, i.Key)
+	}
+	_, hasID := secrets.Get(i.Key, "CLIENT_ID")
+	_, hasSecret := secrets.Get(i.Key, "CLIENT_SECRET")
+	switch {
+	case !d.Outside.CanSeal():
+		because = CannotConnectNoSealKey
+	case d.PublicURL == "":
+		because = CannotConnectNoPublicURL
+	case i.OAuth.NeedsHTTPS && !httpsOrLocal(d.PublicURL):
+		because = CannotConnectNotHTTPS
+	case !hasID || !hasSecret:
+		because = CannotConnectMissingClient
+	}
+	return redirect, because == "", because
+}
+
+// httpsOrLocal is whether an address is https, or is this machine, which
+// the systems that ask for https let through.
+func httpsOrLocal(address string) bool {
+	if strings.HasPrefix(address, "https://") {
+		return true
+	}
+	u, err := url.Parse(address)
+	if err != nil {
+		return false
+	}
+	switch u.Hostname() {
+	case "localhost", "127.0.0.1", "::1":
+		return true
+	}
+	return false
 }

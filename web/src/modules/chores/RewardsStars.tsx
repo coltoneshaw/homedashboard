@@ -1,4 +1,4 @@
-import { Stack } from '@mantine/core';
+import { Group, Stack } from '@mantine/core';
 import { useRef, useState } from 'react';
 import { PersonCell } from '@/shared/admin';
 import { useFamily, useSession } from '@/shared/board';
@@ -277,12 +277,22 @@ export function Choices() {
               },
               {
                 header: 'Who',
-                cell: (each) => (
-                  <PersonCell
-                    person={people.find((person) => person.id === String(each.personId))}
-                    nobody="Nobody"
-                  />
-                ),
+                cell: (each) => {
+                  // A parent who chose it for a kid: "Fi, by Alex". A kid's own names her twice.
+                  const doer =
+                    each.doneById === each.personId
+                      ? undefined
+                      : people.find((person) => person.id === String(each.doneById));
+                  return (
+                    <Group gap="xs" wrap="nowrap">
+                      <PersonCell
+                        person={people.find((person) => person.id === String(each.personId))}
+                        nobody="Nobody"
+                      />
+                      {doer === undefined ? null : <Text size="sm">{`by ${doer.name}`}</Text>}
+                    </Group>
+                  );
+                },
               },
               { header: 'When', cell: (each) => whenWords(each.at, timezone) },
               { header: 'Stars', cell: (each) => each.cost },

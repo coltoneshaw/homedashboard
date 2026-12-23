@@ -100,3 +100,8 @@ func Fail(ctx context.Context, log *slog.Logger, err error) error {
 	Log(ctx, log).Error("request failed", "error", err)
 	return huma.Error500InternalServerError("internal error")
 }
+
+// TryLater is a "not now": the reader asked too often and a moment's wait
+// will do, with a sentence for the person at the screen. Fail answers 429
+// with it.
+func TryLater(sentence string) error { return huma.Error429TooManyRequests(sentence) }

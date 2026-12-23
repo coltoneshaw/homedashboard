@@ -1,0 +1,65 @@
+import { Box, Image } from '@mantine/core';
+import { IconMovie } from '@tabler/icons-react';
+import { useState } from 'react';
+import { apiUrl } from '@/lib/apiUrl';
+import { Icon, Panel, Text } from '@/shared/ds';
+
+interface FilmPosterProperties {
+  /**
+  The film's id on the server.
+  */
+  id: number;
+  title: string;
+  /**
+  The poster's version from the server; left out when the film has no poster.
+  */
+  version?: string | undefined;
+}
+
+/**
+A film's poster from our own poster route, at a fixed 2 to 3 shape so nothing
+moves when it loads. A drawn block with the title stands in when the film has
+no poster or the image does not load.
+*/
+export function FilmPoster({ id, title, version }: FilmPosterProperties) {
+  const [failed, setFailed] = useState<string>();
+  const source = version
+    ? apiUrl(`/movies/films/${id}/poster?v=${encodeURIComponent(version)}`)
+    : undefined;
+  const isDrawn = source === undefined || failed === source;
+  return (
+    <Box w="100%" style={{ aspectRatio: '2 / 3' }}>
+      {isDrawn ? (
+        <Panel kind="surface" radius="md" p="sm" h="100%">
+          <Box
+            h="100%"
+            style={{
+              display: 'flex',
+              flexDirection: 'column',
+              alignItems: 'center',
+              justifyContent: 'center',
+              gap: 'var(--mantine-spacing-sm)',
+            }}
+          >
+            <Icon of={IconMovie} size="xl" />
+            <Text kind="strong" ta="center">
+              {title}
+            </Text>
+          </Box>
+        </Panel>
+      ) : (
+        <Image
+          src={source}
+          alt={`Poster of ${title}`}
+          w="100%"
+          h="100%"
+          fit="cover"
+          radius="md"
+          onError={() => {
+            setFailed(source);
+          }}
+        />
+      )}
+    </Box>
+  );
+}

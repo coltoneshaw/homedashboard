@@ -31,6 +31,9 @@ type Service struct {
 	// unknownPerMinute; spentAt is when it was last topped up.
 	budget  float64
 	spentAt time.Time
+
+	// search is what search remembers: its allowance and its answers.
+	search searchState
 }
 
 // New builds the service.

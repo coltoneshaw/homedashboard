@@ -93,6 +93,7 @@ export function KidGate({
     <ThemedMantine surface={everyday}>
       {backdrop}
       <Dialog
+        isAbove
         opened
         onClose={() => {
           start.reset();

@@ -45,7 +45,7 @@ func newWorld(t *testing.T, token, public string) *world {
 	if public != "" {
 		settings["publicUrl"] = public
 	}
-	set := apitest.Do(t, env.AsParent(t), http.MethodPut, integrationPath, wire.IntegrationInput{Settings: settings})
+	set := apitest.Do(t, env.AsParentWithPIN(t), http.MethodPut, integrationPath, wire.IntegrationInput{Settings: settings})
 	apitest.WantStatus(t, set, http.StatusOK)
 	return &world{env: env, mock: mock, url: srv.URL}
 }
@@ -273,7 +273,7 @@ func TestAWrongTokenSaysItNeedsConnectingAgain(t *testing.T) {
 		t.Error("a run with a wrong token answered ok")
 	}
 	s := w.state(t)
-	if s.State != "failing" || s.Failure != "It needs connecting again." {
+	if s.State != "failing" || s.Failure != "The key was not accepted. Check it, or type it again." {
 		t.Errorf("state = %s %q", s.State, s.Failure)
 	}
 	if len(w.recipes(t)) != 0 {

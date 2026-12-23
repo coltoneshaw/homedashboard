@@ -114,8 +114,10 @@ The Admin log for such a write says how the writer signed in: "enrolled screen w
 
 | Endpoint | Body | Answers |
 |---|---|---|
-| `PUT /integrations/{key}/secrets/{name}` | `{"value": "..."}`, 1 to 4096 characters | 204. 404 for an integration or a name it does not declare, 409 while the environment holds it ("It is set in the environment, which wins. Change it there.") or the server has no seal key ("Keys cannot be kept here until the server has a seal key (INTEGRATIONS_SEAL_KEY).") |
-| `DELETE /integrations/{key}/secrets/{name}` | none | 204, also when nothing was typed. 404 and the environment's 409 as above |
+| `PUT /integrations/{key}/secrets/{name}` | `{"value": "..."}`, 1 to 4096 characters | 204. 404 for an integration or a name it does not declare, 409 while the environment holds it ("It is set in the environment, which wins. Change it there.") or the server has no seal key ("Keys cannot be kept here until the server has a seal key (INTEGRATIONS_SEAL_KEY)."), 422 for a value with a control, zero-width or other hidden character (not echoed) |
+| `DELETE /integrations/{key}/secrets/{name}` | none | 204, also when nothing was typed and also while the environment holds the secret (the typed row is removed). 404 as above |
+
+`PUT /integrations/{key}` takes the PIN the same way, but only when it changes a field marked `Address`: the handler asks `kit.RequirePIN(ctx)` where the change is decided (the middleware marks any write whose PIN opened as a parent's, so the handler can ask). A change to any other field needs none.
 
 Both tell `integration.changed` on `integrations`. The value is never returned, logged, put in a notice or echoed in an error: a request that fails validation is answered with where and why and never the value refused, on every route (`internal/kit/novalues.go`). `docs/integrations.md` section 1 is the rest of it.
 
@@ -125,6 +127,7 @@ The capability settles whether the caller may use the endpoint. Two questions in
 
 - `kit.ActFor(ctx, personID)`: may this request change something that is this person's? A parent, the wall with nobody signed in and a token may; a signed-in kid only for themselves.
 - `kit.DoneBy(ctx, people, personID)`: for a write that is somebody's act (a logged run, a tick that earns stars), who to write down as having done it, and who entered it. Stricter than `ActFor`: a signed-in kid is themselves whoever is named; a signed-in parent is themselves for `0` and may name anyone else, staying as who entered it (an inactive person is a 409, nobody's id a 404). The wall with nobody signed in is a 409 "Tap your face first.", a proxy sign-in linked to no person a 409 "Link this sign-in to a person in Admin to log.", and a service token a 403. The sentences are the kit's; a module does not word them again.
+- A parent who signed in through the household sign-in (the proxy) and is linked to no person has no one to write down, so a write that needs a doer answers 409 with the sentence "Link this sign-in to a person in Admin to log." The web shows that sentence as it comes. A parent linked to a person is never refused this way.
 
 The person is a field of the write that needs it (`personId`); no header says who is here. On a locked screen a kid's write comes back as the parent's with the kid named, so it is written down as the kid's, entered by the parent.
 
@@ -254,6 +257,7 @@ POST /api/v1/notices
   - Every entry is one record, the same on the screen and in the export: `time`, `level`, `message`, `code`, `error`, `source` (`api`, `sync`, `service`), `module`, `kind` and the two as `caller` (`calendar.sync`, `platform.update-settings`), `actor` (`system`, `person`, `device`, `token` or `anonymous`, with the person and the screen), `ip`, `requestId`, `durationMs`, `fields` and `calls`.
   - `debug` is something that worked and changed nothing, `info` something that worked, `warn` something that was refused, `error` something that failed. A `warn` or an `error` always has a `code`, and nothing else has one.
   - The codes are fixed, in `internal/kit/codes.go`: `invalid`, `unauthenticated`, `forbidden`, `not_found`, `conflict`, `locked`, `rate_limited`, `not_configured`, `upstream_refused`, `upstream_revoked`, `upstream_unreachable`, `timed_out`, `internal`. Filter on these, never on the words of a message. A new kind of failure gets a new code there, not a string in a module.
+  - A module sends `rate_limited` with `kit.TryLater`, a 429 with a sentence for the person at the screen.
   - Nothing a request carried is kept (no body, query or header), and a query is cut from an error's message. An error built from a secret would still be kept, so never build one.
 - A module's own service raises one with `kit.Raise` and takes it down with `kit.Clear`; the endpoint is the same function behind a handler.
 - **Audience.** A notice is for everyone or for parents only. A service raises a parents-only one with `kit.Raise(ctx, deps, params, kit.ForParents())`; `POST /notices` always raises one for everyone, and has no audience field. The audience is part of a notice's name: the same type, subject and person for everyone and for parents are two notices, and a raise through the endpoint can never change, replace or answer with a parents-only one. A reader is a parent when `auth.Principal.Parent()` says so (a parent by PIN or proxy, or a token with the admin scope), the same test `kit.Sees` uses.
@@ -356,6 +360,29 @@ Films come from Seerr and are kept as a cache, never the family's own data (the 
 - **`state` is only what Seerr's media status says, for now.** Media status 5 is `home`; 2 (pending) and 3 (processing) are `coming`; anything else, a film with no `mediaInfo` and a number nobody knows included, is `available`. `waiting`, `declined`, `askedBy` and `askedByName` come with the requests job, and `isFriday` is `false` until the Friday job. The status is kept on `movie_films.media_status` and is changed only by a detail read, never by a list.
 - **Who sees it.** The reader's sight on the film's age (`movies.films`, `.sevenup`, `.grownups`). A film the reader may not see answers 404, with the same body as an id nobody knows. A parent sees every film.
 - **When Seerr cannot answer.** With a kept row, the row is answered however old it is. With none, 404, and nothing is stored. An id Seerr does not know is 404 and is not stored. After a failed ask for a film, Seerr is not asked again about it for 10 minutes (memory only).
+
+### A shelf: New releases
+
+`GET /movies/films?shelf=new&limit=` answers `{films, kept, syncedAt?}`: `films` are `Film`s (as in One film, without `overview`), `kept` says some were left out for this reader, `syncedAt` is when the shelf was last read from Seerr. `shelf` is `new` (the only one yet); `limit` is 1 to 40, default 20 (else 422), and counts films the reader may see.
+
+- **What is on it.** Up to 40 films: the films released in the last 42 days by popularity (`/discover/movies` with a release window, `sortBy=popularity.desc`), then the coming ones soonest first (`/discover/movies/upcoming`). Two pages of each list at most, so a run makes at most 4 list calls. A film in both is listed once.
+- **When it is read.** The Seerr `Sync`, every 6 hours, or at once from Admin. Each film is kept with the title, date, poster path and media status the list gives. A film with no details yet, or details older than 30 days, is read from `/movie/{id}` for its certification, at most 20 a run (never-read first). Until it is read a film has no age and is for grown-ups. A film Seerr will not detail does not hold up the run; when no detail can be read at all the run fails.
+- **The order.** `movie_shelf_films` (`shelf_key`, `position`, `tmdb_key`) holds it, with `movie_shelves.synced_at`. A run replaces the whole shelf at its end, so a film that left Seerr's lists leaves the shelf and its `movie_films` row stays for the purge. A failed run leaves the last shelf and its `syncedAt`.
+- **Who sees it.** Only films the reader's sight allows (as One film); a parent sees all.
+- **Not set up.** Seerr not set up, or never read: `films` is empty and `syncedAt` is left out, never an error. Posters are fetched on first ask through the poster route, never by the Sync.
+- **Seeded builds.** `make seed` writes seven sample films, their drawn posters and the shelf the same way the Sync does. The first successful Sync replaces the shelf and deletes sample films that are not on it.
+
+### Search
+
+`GET /movies/films?q=&limit=` is the same route as the shelf: with `q` it searches Seerr by title instead of reading the shelf (`shelf` may be left off). It answers the same `{films, kept, syncedAt?}`. The shelf is a list kept from the last Sync and search is live: the web waits 400 ms after typing and sends nothing under two characters, though the server takes one.
+
+- **The text.** `q` trimmed is 1 to 80 characters with no control character, else 422. `limit` is as for the shelf but a search answers 10 films at most.
+- **What it reads.** One page of Seerr's `/search`, movies only (shows and people are dropped), the first 10 films. Each is written as the Sync writes a list row (`upsertFilm`), so a film with no age yet is for grown-ups and a known age is never taken away. The films among them never read in detail are read from `/movie/{id}`, at most 10 a search, 4 at a time. They do not spend the budget for ids no row is kept for. One Seerr cannot detail stays for grown-ups.
+- **Who sees it.** The cut is the reader's sight on each film's age, then `limit`, so no count or title of a hidden film is sent, only `kept`. A kid, a bare wall and a visitor never get a grown-ups film, or one whose age is unknown, by its exact title. Closing Films hides every result. A parent sees all.
+- **The answer.** Seerr's order. `syncedAt` is when Seerr answered.
+- **The allowance.** The house has 20 searches a minute (a bucket refilled steadily on the platform clock) and one reader waits a second between searches. Past either the answer is 429 with `rate_limited` and "Too many searches. Try again in a moment." A refused search calls nothing. A search made again inside 60 seconds, by anyone, is answered from our rows with no call and no spend, cut for its reader, with its first `syncedAt`.
+- **Seerr down or not set up.** The answer is the kept films whose title contains `q` (any case), cut for the reader, `syncedAt` left out, never an error.
+- **Purge.** Films a search made are `movie_films` rows like any, fetched now, so the daily purge removes them 150 days after they were last written unless a later table holds them.
 
 ### A poster
 
