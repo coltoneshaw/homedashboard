@@ -162,7 +162,7 @@ func TestConnectSyncWriteAndRefreshAgainstTheStandIn(t *testing.T) {
 		t.Fatalf("token calls after a refresh: %d", tokens.Load())
 	}
 	for range 2 {
-		resp, err := http.PostForm(server.URL+"/token", url.Values{
+		resp, err := server.Client().PostForm(server.URL+"/token", url.Values{
 			"grant_type": {"refresh_token"}, "refresh_token": {google.RefreshFor("alex")},
 			"client_id": {google.ClientID}, "client_secret": {google.ClientSecret},
 		})
