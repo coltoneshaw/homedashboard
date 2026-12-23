@@ -7,10 +7,6 @@ export interface TodoRow {
   id: string;
   title: string;
   isDone: boolean;
-  /**
-  False for a row due later: listed, but not counted as left.
-  */
-  isDue: boolean;
 }
 
 /**
@@ -21,20 +17,8 @@ export function todoKey(todo: Pick<Todo, 'source' | 'id' | 'personId'>): string 
 }
 
 /**
-Whether a to-do is for today: due today or overdue. The server counts what is left the same way, for a card and for the face in the dock, so a card lists only these and the two numbers are one.
-*/
-export function isForToday(todo: Pick<Todo, 'due'>): boolean {
-  return todo.due === 'today' || todo.due === 'late';
-}
-
-/**
-The lines a card draws, in the order the server sent them. A row due later is listed, and left out of what is counted as left, as the server counts it.
+The lines a card draws, in the order the server sent them. How many are left is the server's number (`person.left`), not counted here.
 */
 export function todoRows(items: readonly Todo[]): readonly TodoRow[] {
-  return items.map((todo) => ({
-    id: todoKey(todo),
-    title: todo.title,
-    isDone: todo.done,
-    isDue: isForToday(todo),
-  }));
+  return items.map((todo) => ({ id: todoKey(todo), title: todo.title, isDone: todo.done }));
 }

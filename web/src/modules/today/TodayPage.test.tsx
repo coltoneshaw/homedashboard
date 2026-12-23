@@ -32,6 +32,16 @@ function todosToday({ query }: { query: unknown }) {
   });
 }
 
+/**
+The family with what the server says each has left today: two for Jo, four for Wren.
+*/
+function peopleToday() {
+  const left: Record<number, number> = { 2: 2, 4: 4 };
+  return personList({
+    people: personList().people.map((each) => ({ ...each, leftCount: left[each.id] ?? 0 })),
+  });
+}
+
 describe('TodayPage', () => {
   it('shows the day, dinner, each person and the days ahead', async () => {
     // The calendar's tiles are real: the rest of Today is still a draft.
@@ -49,7 +59,7 @@ describe('TodayPage', () => {
           }),
         ],
       }),
-      'GET /people': () => personList(),
+      'GET /people': peopleToday,
       'GET /todos': todosToday,
     });
     renderUi(<TodayPage />, { route: '/today' });
@@ -80,7 +90,7 @@ describe('TodayPage', () => {
   });
 
   it('says how many more a person has, and opens the whole list from the name', async () => {
-    stubApi({ 'GET /people': () => personList(), 'GET /todos': todosToday });
+    stubApi({ 'GET /people': peopleToday, 'GET /todos': todosToday });
     renderUi(<TodayPage />, { route: '/today' });
     const left = await screen.findAllByText('4 left · 2 more inside');
     expect(left.length).toBeGreaterThan(0);

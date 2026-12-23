@@ -4,14 +4,17 @@ import type { TodoRow } from './api/todoRows';
 
 interface QuickTodosProperties {
   todos: readonly TodoRow[];
+  /**
+  How many are left today: the server's number for this person.
+  */
+  left: number;
   onToggle: (id: string, isDone: boolean) => void;
 }
 
 /**
 A grown-up's own list for today: tick things off.
 */
-export function QuickTodos({ todos, onToggle }: QuickTodosProperties) {
-  const left = todos.filter((todo) => !todo.isDone && todo.isDue).length;
+export function QuickTodos({ todos, left, onToggle }: QuickTodosProperties) {
   return (
     <Tile label="Quick to-dos" hint={left === 0 ? 'All done' : `${left} to go`}>
       {todos.length === 0 ? <Text tone="quiet">Nothing to do today</Text> : null}

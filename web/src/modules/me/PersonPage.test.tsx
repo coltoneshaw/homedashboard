@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest';
 import { choresStubs } from '@/test/choresHousehold';
 import { goalsStubs } from '@/test/goalsHousehold';
 import { renderUi, stubApi } from '@/test/renderUi';
-import { todo, todoList } from '@/test/wireFixtures';
+import { personList, todo, todoList } from '@/test/wireFixtures';
 import { PersonPage } from './PersonPage';
 
 const page = (
@@ -40,6 +40,13 @@ describe('PersonPage', () => {
 
   it('gives a grown-up their own list from the server, and no way to add yet', async () => {
     stubApi({
+      'GET /people': () =>
+        personList({
+          people: personList().people.map((each) => ({
+            ...each,
+            leftCount: each.id === 1 ? 1 : 0,
+          })),
+        }),
       'GET /todos': () =>
         todoList({ items: [todo({ id: '5', title: 'Book the dentist', personId: 1 })] }),
     });

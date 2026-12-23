@@ -19,7 +19,7 @@ How many tasks a person's card lists; the rest are behind their name.
 const cardLimit = 3;
 
 interface CardProperties {
-  person: { id: number; name: string; color: string };
+  person: { id: number; name: string; color: string; left: number };
   card: (typeof sampleCards)[number];
   items: readonly Todo[];
 }
@@ -37,6 +37,7 @@ function Card({ person, card, items }: CardProperties) {
         todos={mine}
         onToggle={toggle}
         limit={cardLimit}
+        left={person.left}
         empty="Nothing to do today"
         onOpen={() => {
           setIsOpen(true);
@@ -66,6 +67,7 @@ function Card({ person, card, items }: CardProperties) {
             color={person.color}
             todos={mine}
             onToggle={toggle}
+            left={person.left}
             empty="Nothing to do today"
           />
         </Dialog>

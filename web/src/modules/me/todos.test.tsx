@@ -1,14 +1,11 @@
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { renderHook, screen, waitFor, within } from '@testing-library/react';
-import type { ReactNode } from 'react';
+import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
-import { renderModule, stubApi } from '@/test/renderUi';
+import { renderModule } from '@/test/renderUi';
 import { refuse } from '@/test/stubApi';
-import { session, todo, todoList, todoResult } from '@/test/wireFixtures';
+import { personList, session, todo, todoList, todoResult } from '@/test/wireFixtures';
 import { BoardPage, defineModule } from '@/shared/board';
 import { meModule } from './module';
-import { useTodosLeft } from './todosLeft';
 
 // The seed family is Alex 1, Jo 2, Fi 3 and Wren 4. The page is Fi's card.
 const PAGE = 3;
@@ -49,11 +46,6 @@ const host = defineModule({
   name: 'Host',
   routes: [{ path: '/host', Component: Harness }],
 });
-
-function wrapper({ children }: { children: ReactNode }) {
-  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  return <QueryClientProvider client={client}>{children}</QueryClientProvider>;
-}
 
 const shared = (personId: number) =>
   todo({ source: 'goal', id: '7', title: 'Plan the surprise', personId, due: 'today' });
@@ -278,39 +270,24 @@ describe("a person's to-dos from the server", () => {
 });
 
 describe("a card's number is the dock's", () => {
-  it('counts only what is due today or overdue, and still lists the rest', async () => {
+  it("shows the server's number for the person, and lists every row", async () => {
     serve({
       who: 'parent',
       list: [
         todo({ id: '1', title: 'Due today', personId: PAGE, due: 'today' }),
         todo({ id: '2', title: 'Overdue', personId: PAGE, due: 'late' }),
         todo({ id: '3', title: 'Due Friday', personId: PAGE, due: 'later' }),
-        todo({ id: '4', title: 'Due this month', personId: PAGE, due: 'month' }),
       ],
+      more: {
+        'GET /people': () =>
+          personList({
+            people: personList().people.map((each) =>
+              each.id === PAGE ? { ...each, leftCount: 2 } : each,
+            ),
+          }),
+      },
     });
     expect(await screen.findByText('2 left')).toBeVisible();
-    // Listed, but not counted.
     expect(screen.getByRole('checkbox', { name: /Due Friday/ })).toBeVisible();
-  });
-});
-
-describe('what is left, from the rows as sent', () => {
-  it('counts a shared item once for each owner and never merges rows by id', () => {
-    stubApi({
-      'GET /todos': () =>
-        todoList({
-          items: [
-            todo({ source: 'goal', id: '7', personId: 1 }),
-            todo({ source: 'goal', id: '7', personId: 2 }),
-            todo({ source: 'goal', id: '8', personId: 2, done: true }),
-            todo({ id: '11', personId: 2 }),
-            todo({ id: '12', personId: 2, due: 'later' }),
-          ],
-        }),
-    });
-    const view = renderHook(() => useTodosLeft(), { wrapper });
-    return waitFor(() => {
-      expect(view.result.current).toEqual({ 1: 1, 2: 2 });
-    });
   });
 });

@@ -46,11 +46,17 @@ export function WhatsNextTile() {
   return mine ? <WhatsNext events={mine.day.events} now={mine.now.minutes} /> : null;
 }
 
-function TodoList({ items, personId }: { items: readonly Todo[]; personId: number }) {
-  const { toggle, dialogs } = useTodoToggle(items, personId);
+function TodoList({
+  items,
+  person,
+}: {
+  items: readonly Todo[];
+  person: { id: number; left: number };
+}) {
+  const { toggle, dialogs } = useTodoToggle(items, person.id);
   return (
     <>
-      <QuickTodos todos={todoRows(items)} onToggle={toggle} />
+      <QuickTodos todos={todoRows(items)} left={person.left} onToggle={toggle} />
       {dialogs}
     </>
   );
@@ -65,7 +71,7 @@ export function QuickTodosTile() {
   if (!mine) return null;
   return (
     <QueryState query={list} errorTitle="Could not load to-dos">
-      {({ items }) => <TodoList items={items} personId={mine.person.id} />}
+      {({ items }) => <TodoList items={items} person={mine.person} />}
     </QueryState>
   );
 }
@@ -77,9 +83,10 @@ export function QuickTodosPreview() {
   return (
     <QuickTodos
       todos={[
-        { id: 'a', title: 'Call the dentist', isDone: false, isDue: true },
-        { id: 'b', title: 'Sign the school forms', isDone: true, isDue: true },
+        { id: 'a', title: 'Call the dentist', isDone: false },
+        { id: 'b', title: 'Sign the school forms', isDone: true },
       ]}
+      left={1}
       onToggle={() => {
         // The gallery's list is not for ticking.
       }}
