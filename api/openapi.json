@@ -14988,7 +14988,7 @@
     },
     "/movies/films": {
       "get": {
-        "description": "Needs an enrolled device, a signed-in person or a service token.\n\nThe New releases shelf as Seerr last listed it (read every 6 hours): films just out by popularity, then films coming soon, in that order. Only films the reader may see are sent, and `kept` says some were left out. `syncedAt` is when it was read, and is left out with an empty list when Seerr is not set up or was never read. When Seerr cannot be reached the last shelf is still answered.",
+        "description": "Needs an enrolled device, a signed-in person or a service token.\n\nThe New releases shelf as Seerr last listed it (read every 6 hours): films just out by popularity, then films coming soon, in that order. Only films the reader may see are sent, and `kept` says some were left out. `syncedAt` is when it was read, and is left out with an empty list when Seerr is not set up or was never read. When Seerr cannot be reached the last shelf is still answered. With `q` it is a search of Seerr's films by title instead: at most 10 films, in Seerr's order, only those the reader may see, `syncedAt` is when Seerr answered, and when it cannot be asked the films already kept whose title contains `q` are answered. Search has its own allowance, shared by the house, and a short wait between one reader's searches: past it the answer is 429.",
         "operationId": "list-movie-films",
         "parameters": [
           {
@@ -15005,17 +15005,27 @@
             }
           },
           {
-            "description": "How many films, at most, after the ones the reader may not see are left out.",
+            "description": "How many films, at most, after the ones the reader may not see are left out. A search answers 10 at most.",
             "explode": false,
             "in": "query",
             "name": "limit",
             "schema": {
               "default": 20,
-              "description": "How many films, at most, after the ones the reader may not see are left out.",
+              "description": "How many films, at most, after the ones the reader may not see are left out. A search answers 10 at most.",
               "format": "int64",
               "maximum": 40,
               "minimum": 1,
               "type": "integer"
+            }
+          },
+          {
+            "description": "Search Seerr for films by title instead of reading the shelf: 1 to 80 characters once trimmed, no control characters.",
+            "explode": false,
+            "in": "query",
+            "name": "q",
+            "schema": {
+              "description": "Search Seerr for films by title instead of reading the shelf: 1 to 80 characters once trimmed, no control characters.",
+              "type": "string"
             }
           }
         ],

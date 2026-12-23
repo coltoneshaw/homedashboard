@@ -369,6 +369,18 @@ Films come from Seerr and are kept as a cache, never the family's own data (the 
 - **Not set up.** Seerr not set up, or never read: `films` is empty and `syncedAt` is left out, never an error. Posters are fetched on first ask through the poster route, never by the Sync.
 - **Seeded builds.** `make seed` writes seven sample films, their drawn posters and the shelf the same way the Sync does. The first successful Sync replaces the shelf and deletes sample films that are not on it.
 
+### Search
+
+`GET /movies/films?q=&limit=` is the same route as the shelf: with `q` it searches Seerr by title instead of reading the shelf (`shelf` may be left off). It answers the same `{films, kept, syncedAt?}`. The shelf is a list kept from the last Sync and search is live: the web waits 400 ms after typing and sends nothing under two characters, though the server takes one.
+
+- **The text.** `q` trimmed is 1 to 80 characters with no control character, else 422. `limit` is as for the shelf but a search answers 10 films at most.
+- **What it reads.** One page of Seerr's `/search`, movies only (shows and people are dropped), the first 10 films. Each is written as the Sync writes a list row (`upsertFilm`), so a film with no age yet is for grown-ups and a known age is never taken away. The films among them never read in detail are read from `/movie/{id}`, at most 10 a search, 4 at a time. They do not spend the budget for ids no row is kept for. One Seerr cannot detail stays for grown-ups.
+- **Who sees it.** The cut is the reader's sight on each film's age, then `limit`, so no count or title of a hidden film is sent, only `kept`. A kid, a bare wall and a visitor never get a grown-ups film, or one whose age is unknown, by its exact title. Closing Films hides every result. A parent sees all.
+- **The answer.** Seerr's order. `syncedAt` is when Seerr answered.
+- **The allowance.** The house has 20 searches a minute (a bucket refilled steadily on the platform clock) and one reader waits a second between searches. Past either the answer is 429 with `rate_limited` and "Too many searches. Try again in a moment." A refused search calls nothing. A search made again inside 60 seconds, by anyone, is answered from our rows with no call and no spend, cut for its reader, with its first `syncedAt`.
+- **Seerr down or not set up.** The answer is the kept films whose title contains `q` (any case), cut for the reader, `syncedAt` left out, never an error.
+- **Purge.** Films a search made are `movie_films` rows like any, fetched now, so the daily purge removes them 150 days after they were last written unless a later table holds them.
+
 ### A poster
 
 `GET /movies/films/{id}/poster` answers the poster as `image/jpeg`. 404 when the film is not kept yet (a poster is never fetched for an id nobody read the film of), not for the reader, has no poster, or the poster could not be fetched. Any query string is ignored: `?v=` (the film's `posterVersion`) only keeps a browser's copy right.
