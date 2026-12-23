@@ -8,6 +8,39 @@ import (
 // addsUp is rule 1: what is done is judged against what had come due at the
 // end of the last finished rhythm. What is short carries and can be made up.
 func addsUp(in inputs) Facts {
+	f := judge(in)
+	if !in.isPaced() || in.def.Weekdays != 0 || in.def.Direction == AtMost {
+		return f
+	}
+	// A period cut short by the goal's start or stop asks for the goal's own
+	// target over the days it has, and is never judged more harshly than
+	// the share of its days would be.
+	in.soft = true
+	g := judge(in)
+	if g.Reason == ReasonDone || g.Reason == ReasonReached {
+		// The share is met, the goal's own target is not.
+		g.Health, g.Reason = OnTrack, ReasonNone
+	}
+	if severity(g.Health) < severity(f.Health) {
+		f.Health, f.Reason, f.ShortPerMille = g.Health, g.Reason, g.ShortPerMille
+	}
+	return f
+}
+
+// severity orders the statuses a pace can give, gentlest first.
+func severity(h Health) int {
+	switch h {
+	case Behind:
+		return 2
+	case Push:
+		return 1
+	default:
+		return 0
+	}
+}
+
+// judge is rule 1 as the inputs have it.
+func judge(in inputs) Facts {
 	f := in.facts(FamilyAddsUp)
 	f.HasDue = true
 	switch {
@@ -33,7 +66,9 @@ type window struct {
 // runs from the stretch's first day to the end date, and the amount is the
 // target, or for a level the distance. For a repeating total it is the
 // running period clipped to the stretch and the goal's life, and the amount
-// is the period's target, cut down when the period is clipped.
+// is the goal's own target, in a clipped period too: the days left share it.
+// Only for softening the chip (inputs.soft) is a clipped period's amount the
+// share of its days that are left, rounded down to the unit's step.
 func (in inputs) windowOf(tm term) window {
 	if !in.isPaced() {
 		amount := tm.Trk.Target
@@ -44,7 +79,14 @@ func (in inputs) windowOf(tm term) window {
 	}
 	u, from, _ := in.period()
 	to := lifeEnd(tm.Def, u.To)
-	return window{from: from, to: to, amount: cutDown(tm.Trk.Target, u, from, to, tm.Def.Step)}
+	if to.Before(from) { // stopped before it began: nothing to cover
+		return window{from: from, to: to}
+	}
+	amount := tm.Trk.Target
+	if days := to.Sub(from) + 1; in.soft && days < u.days() {
+		amount = quantity.MulDiv(amount, int64(days), int64(u.days())).FloorTo(tm.Def.Step)
+	}
+	return window{from: from, to: to, amount: amount}
 }
 
 // held is what the track holds in a window on the day asked about: a total

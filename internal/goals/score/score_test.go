@@ -385,9 +385,10 @@ func TestEditsStartsEndsAndTheCalendar(t *testing.T) {
 		for _, want := range []check{health(Push, ReasonNone), done("0"), due("1")} {
 			want(t, f)
 		}
-		// The week the change fell in is clipped to begin on the Tuesday.
+		// The week the change fell in is clipped to begin on the Tuesday,
+		// and still asks for its own 7 over the six days left.
 		f = Score(daily, target("7"), nil, old, change, nil, day("2027-06-03"))
-		for _, want := range []check{runningIn("2027-06-03", "2027-06-03"), of("6"), due("2")} {
+		for _, want := range []check{runningIn("2027-06-03", "2027-06-03"), of("7"), due("2.333")} {
 			want(t, f)
 		}
 
@@ -422,10 +423,13 @@ func TestEditsStartsEndsAndTheCalendar(t *testing.T) {
 		if !reflect.DeepEqual(then, later) {
 			t.Errorf("a closed goal reads %+v in September, and read %+v on the day it closed", later, then)
 		}
-		// The year is cut to the day it closed: 130 days of 365, 4.273 down to
-		// 4, over four months and ten days of May (W 4,322,580). Four months
-		// had come due: 4 x 4,000,000 / 4,322,580 = 3.701.
-		for _, want := range []check{done("2"), of("4"), due("3.701"), health(Push, ReasonNone), lastOn("2027-03-02")} {
+		// The year is cut to the day it closed and still asks for its own 12,
+		// over four months and ten days of May (W 4,322,580). Four months
+		// had come due: 12 x 4,000,000 / 4,322,580 = 11.104. The chip is
+		// judged no harder than the share of the year it had (130 days of
+		// 365: 4), which is push. The service words a closed goal by its
+		// outcome, never by this health.
+		for _, want := range []check{done("2"), of("12"), due("11.104"), health(Push, ReasonNone), lastOn("2027-03-02")} {
 			want(t, later)
 		}
 		open := Score(twelveAYear(), target("12"), nil, logged, nil, nil, day("2027-09-01"))

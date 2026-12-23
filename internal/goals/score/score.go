@@ -18,6 +18,9 @@ type inputs struct {
 	skips   []Skip
 	asOf    dates.Date // the day asked about, or the day the goal stopped being scored
 	start   dates.Date // the stretch's first day
+	// soft is that a repeating period cut short is judged by the share of
+	// its days left, to soften the chip; never for a number shown.
+	soft bool
 }
 
 // Score scores one track as it stood on asOf. It never fails: a definition
