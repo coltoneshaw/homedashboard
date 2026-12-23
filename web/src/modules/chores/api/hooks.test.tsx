@@ -23,6 +23,7 @@ import { useChoreTick, useTickChore } from './useTickChore';
 import { useChoreUntick, useUntickChore } from './useUntickChore';
 import { useRedemptions } from './useRedemptions';
 import { useSpin } from './useSpin';
+import { useUndoRedemption } from './useUndoRedemption';
 import { useStarBank } from './useStarBank';
 import { useStarLedger } from './useStarLedger';
 import { useStarRules } from './useStarRules';
@@ -96,6 +97,7 @@ describe('the chores write hooks', () => {
     ['useChoreUntick', () => useChoreUntick(), { jobId: 10 }, 'starBalance', 11],
     ['useBuyReward', () => useBuyReward(), { rewardId: 1, personId: 2 }, 'starBalance', 2],
     ['useSpin', () => useSpin(), 3, 'redemption.kind', 'spin'],
+    ['useUndoRedemption', () => useUndoRedemption(), 1, 'isRefunded', true],
   ];
 
   it.each(rows)(

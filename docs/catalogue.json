@@ -234,10 +234,9 @@
           "id": "chores.rewards",
           "name": "What stars can buy",
           "sizes": [
-            "2x2",
+            "1x1",
             "2x1",
-            "1x2",
-            "3x1"
+            "2x2"
           ],
           "isRepeatable": false,
           "settings": [],

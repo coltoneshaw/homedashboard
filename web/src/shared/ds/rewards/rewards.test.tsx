@@ -12,13 +12,13 @@ import { StarBank } from './StarBank';
 describe('RewardTile', () => {
   it('can be bought with enough stars', async () => {
     const onRedeem = vi.fn();
-    renderUi(<RewardTile title="Movie night" cost={8} balance={8} onRedeem={onRedeem} />);
+    renderUi(<RewardTile title="Movie night" cost={8} starsToGo={0} onRedeem={onRedeem} />);
     await userEvent.click(screen.getByRole('button', { name: 'Get it' }));
     expect(onRedeem).toHaveBeenCalled();
   });
 
   it('says how many more stars are needed', () => {
-    renderUi(<RewardTile title="Movie night" cost={8} balance={5} onRedeem={vi.fn()} />);
+    renderUi(<RewardTile title="Movie night" cost={8} starsToGo={3} onRedeem={vi.fn()} />);
     expect(screen.getByText('3 more stars to go')).toBeVisible();
     expect(screen.queryByRole('button')).toBeNull();
   });
