@@ -41,7 +41,7 @@ describe('the + job button', () => {
   it.each<{ who: Who; personId?: number; sees: boolean }>([
     { who: 'parent', sees: true },
     { who: 'kid', personId: 3, sees: false },
-    { who: 'wall', sees: false },
+    { who: 'wall', sees: true },
     { who: 'nobody', sees: false },
   ])('is drawn for $who: $sees', async ({ who, personId, sees }) => {
     show([person(3), grabs], who, choresStubs(), personId);
@@ -114,8 +114,9 @@ describe('the + job button', () => {
   );
 });
 
-// The parent's sign-in ran out while the form was open: Alex's PIN is 4821.
-function lapsed() {
+// The server wants a parent's PIN for the save: at a bare wall, or when the
+// parent's sign-in ran out while the form was open. Alex's PIN is 4821.
+function lapsed(who: Who = 'parent') {
   const sent: (string | null)[] = [];
   const post = ({ headers }: { headers: Headers }) => {
     const pin = headers.get('X-Parent-Pin');
@@ -130,7 +131,7 @@ function lapsed() {
     }
     return refuse(401, 'Wrong PIN. 3 tries left.');
   };
-  show([person(3)], 'parent', { ...choresStubs(), 'POST /chores/jobs': post });
+  show([person(3)], who, { ...choresStubs(), 'POST /chores/jobs': post });
   return sent;
 }
 
@@ -148,14 +149,21 @@ async function tap(pad: HTMLElement, pin: string) {
   }
 }
 
+const asking: { at: string; who: Who }[] = [
+  { at: 'a bare wall', who: 'wall' },
+  { at: "a parent's lapsed sign-in", who: 'parent' },
+];
+
 describe("the + job button, when the server wants a parent's PIN", () => {
-  it.each([
-    { typed: ['4821'], sent: [null, '4821'] },
-    { typed: ['1111', '4821'], sent: [null, '1111', '4821'] },
-  ])(
-    'asks for it, sends the job once more with it, and closes: $typed',
-    async ({ typed, sent }) => {
-      const requests = lapsed();
+  it.each(
+    asking.flatMap((place) => [
+      { ...place, typed: ['4821'], sent: [null, '4821'] },
+      { ...place, typed: ['1111', '4821'], sent: [null, '1111', '4821'] },
+    ]),
+  )(
+    'at $at: asks for it, sends the job once more with it, and closes: $typed',
+    async ({ who, typed, sent }) => {
+      const requests = lapsed(who);
       const { pad } = await save();
       for (const pin of typed) {
         await tap(pad, pin);
@@ -170,30 +178,61 @@ describe("the + job button, when the server wants a parent's PIN", () => {
     },
   );
 
-  it.each([
-    { name: 'closed', typed: '', sentence: undefined },
-    { name: 'locked out', typed: '9999', sentence: 'Too many wrong PINs. Try again in 5 minutes.' },
-  ])('$name: the form says the first refusal and keeps the title', async ({ typed, sentence }) => {
-    const requests = lapsed();
-    const { form, pad } = await save();
-    if (sentence !== undefined) {
-      await tap(pad, typed);
-      expect(await within(pad).findByText(sentence)).toBeVisible();
-      expect(within(pad).queryByRole('button', { name: '4' })).toBeNull();
-    }
-    if (sentence === undefined) {
-      // The pad's cross: Mantine draws it with no name of its own.
+  it.each(
+    asking.flatMap((place) => [
+      { ...place, name: 'closed', typed: '', sentence: undefined },
+      {
+        ...place,
+        name: 'locked out',
+        typed: '9999',
+        sentence: 'Too many wrong PINs. Try again in 5 minutes.',
+      },
+    ]),
+  )(
+    'at $at, $name: the form says the first refusal and keeps the title',
+    async ({ who, typed, sentence }) => {
+      const requests = lapsed(who);
+      const { form, pad } = await save();
+      if (sentence !== undefined) {
+        await tap(pad, typed);
+        expect(await within(pad).findByText(sentence)).toBeVisible();
+        expect(within(pad).queryByRole('button', { name: '4' })).toBeNull();
+      }
+      if (sentence === undefined) {
+        // The pad's cross: Mantine draws it with no name of its own.
+        const cross = pad.querySelector<HTMLButtonElement>('.mantine-Modal-close');
+        if (!cross) throw new Error('the pad has no cross');
+        await userEvent.click(cross);
+      } else await userEvent.click(within(pad).getByRole('button', { name: 'Close' }));
+      await waitFor(() => {
+        expect(screen.queryByRole('dialog', { name: "Parent's PIN" })).toBeNull();
+      });
+      expect(await within(form).findByText('This needs a parent.')).toBeVisible();
+      expect(within(form).getByRole('textbox', { name: /Job/ })).toHaveValue('Feed the cat');
+      expect(requests).toEqual(typed === '' ? [null] : [null, typed]);
+    },
+  );
+});
+
+describe('a wrong PIN, then Cancel', () => {
+  it.each(asking)(
+    "at $at: says the server's words, saves nothing and keeps the title",
+    async ({ who }) => {
+      const requests = lapsed(who);
+      const { form, pad } = await save();
+      await tap(pad, '1111');
+      expect(await within(pad).findByText('Wrong PIN. 3 tries left.')).toBeVisible();
       const cross = pad.querySelector<HTMLButtonElement>('.mantine-Modal-close');
       if (!cross) throw new Error('the pad has no cross');
       await userEvent.click(cross);
-    } else await userEvent.click(within(pad).getByRole('button', { name: 'Close' }));
-    await waitFor(() => {
-      expect(screen.queryByRole('dialog', { name: "Parent's PIN" })).toBeNull();
-    });
-    expect(await within(form).findByText('This needs a parent.')).toBeVisible();
-    expect(within(form).getByRole('textbox', { name: /Job/ })).toHaveValue('Feed the cat');
-    expect(requests).toEqual(typed === '' ? [null] : [null, typed]);
-  });
+      await waitFor(() => {
+        expect(screen.queryByRole('dialog', { name: "Parent's PIN" })).toBeNull();
+      });
+      expect(within(form).getByRole('textbox', { name: /Job/ })).toHaveValue('Feed the cat');
+      // Two tries, neither saved: no right PIN was ever sent.
+      expect(requests).toEqual([null, '1111']);
+    },
+  );
 });
 
 describe('a name on a person tile', () => {

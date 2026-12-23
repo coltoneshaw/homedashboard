@@ -41,6 +41,7 @@ export { useOpenSheet } from './useOpenSheet';
 export { useNow } from './useNow';
 export { ParentOnly } from './ParentOnly';
 export { useAdoptSession, useEnrollDevice, useFinishClaim, useSession } from './useSession';
+export { useShouldShowParentButtons } from './useShouldShowParentButtons';
 export { KidGate } from './KidGate';
 export { useThemes } from './useThemes';
 export { defineWidget, noSettings } from './widget';

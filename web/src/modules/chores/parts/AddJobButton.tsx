@@ -1,17 +1,18 @@
 import { IconPlus } from '@tabler/icons-react';
 import { useState } from 'react';
-import { OffBoard } from '@/shared/board';
+import { OffBoard, useShouldShowParentButtons } from '@/shared/board';
 import { IconButton } from '@/shared/ds';
-import { useReader } from './useReader';
 import { AddJobDialog } from './AddJobDialog';
 
 /**
-A small + that opens the Add job form, for a parent only: a kid or a bare wall gets nothing. `name` is whose tile it is on; left out, it is Up for grabs.
+A small + that opens the Add job form, where the parent buttons show: for a
+parent, and at a bare wall, where the save asks for a parent's PIN (lib/api).
+A signed-in kid gets nothing. `name` is whose tile it is on; left out, it is Up for grabs.
 */
 export function AddJobButton({ personId, name }: { personId?: number; name?: string }) {
-  const { isParent } = useReader();
+  const isShown = useShouldShowParentButtons();
   const [isOpen, setOpen] = useState(false);
-  if (!isParent) return null;
+  if (!isShown) return null;
   return (
     <>
       <IconButton
