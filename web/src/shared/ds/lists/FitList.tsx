@@ -32,6 +32,12 @@ interface FitListProperties<Item> {
   */
   isCards?: boolean;
   /**
+  How narrow a card may get before one fewer goes across. Wide (the default)
+  suits a card of words; narrow suits a picture with a title, such as a
+  poster, and puts two across on a phone.
+  */
+  cardWidth?: 'wide' | 'narrow';
+  /**
   Rows with no gap between them: one line of words each.
   */
   isTight?: boolean;
@@ -60,6 +66,7 @@ export function FitList<Item>({
   onMore,
   noun,
   isCards = false,
+  cardWidth = 'wide',
   isTight = false,
   signature = '',
 }: FitListProperties<Item>) {
@@ -73,7 +80,7 @@ export function FitList<Item>({
         role="list"
         aria-label={label}
         className={`${pick(fit, 'room')} ${pick(classes, isCards ? 'cards' : 'rows')}`}
-        mod={{ tight: isTight }}
+        mod={{ tight: isTight, narrow: isCards && cardWidth === 'narrow' }}
       >
         {items.slice(0, count).map((item) => (
           <Box key={keyOf(item)} role="listitem" miw={0}>

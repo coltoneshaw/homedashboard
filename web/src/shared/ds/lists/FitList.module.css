@@ -31,3 +31,8 @@
   grid-template-columns: repeat(auto-fill, minmax(min(100%, 14em), 1fr));
   gap: var(--mantine-spacing-sm);
 }
+
+/* Narrow cards, a picture with a title: two across on a phone. */
+.cards[data-narrow] {
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 9em), 1fr));
+}
