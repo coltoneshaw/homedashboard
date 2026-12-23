@@ -1,3 +1,4 @@
+import { clockWords } from '@/shared/ds';
 import {
   mealWeekFor,
   recipesFor,
@@ -9,11 +10,35 @@ import {
 type Have = Readonly<Record<string, boolean>>;
 
 /**
-How many of a dinner's ingredients are not in the house.
+What still has to be bought for a dinner, as the marks row shows it: how many,
+and the name when it is one thing. Nothing when everything is in the house.
 */
-export function toBuyCount(today: string, date: string, have: Have): number {
-  const recipe = recipesFor(today)[date];
-  return recipe ? recipe.ingredients.filter((item) => have[item.id] !== true).length : 0;
+export function toBuyFor(today: string, date: string, have: Have) {
+  const missing = (recipesFor(today)[date]?.ingredients ?? []).filter(
+    (item) => have[item.id] !== true,
+  );
+  const [first] = missing;
+  if (!first) return;
+  return {
+    count: missing.length,
+    ...(missing.length === 1 && { firstName: first.name.toLowerCase() }),
+  };
+}
+
+/**
+A prep step's words: "Start by 9:00 AM".
+*/
+export function prepWords(step: { note: string; atTime?: string }): string {
+  return step.atTime ? `${step.note} by ${clockWords(step.atTime)}` : step.note;
+}
+
+/**
+The prep steps of a dinner, each with whether it is ticked off.
+*/
+export function prepFor(date: string, meal: object, have: Have) {
+  const steps: readonly { note: string; atTime?: string }[] =
+    'prep' in meal ? (meal.prep as never) : [];
+  return steps.map((step) => ({ ...step, isDone: have[`ahead-${date}`] ?? false }));
 }
 
 /**
@@ -34,9 +59,15 @@ export function sheetMeal(today: string, date: string | undefined, have: Have) {
     ...('photo' in meal && { photo: meal.photo }),
     ...('sides' in meal && { sides: meal.sides }),
     ...('cook' in meal && { cook: meal.cook }),
-    ...('ahead' in meal && {
-      ahead: { note: meal.ahead, isDone: have[`ahead-${slot.date}`] ?? false },
+    prep: prepFor(slot.date, meal, have),
+    ...('prep' in meal && {
+      ahead: {
+        note: meal.prep.map((step) => prepWords(step)).join(', '),
+        isDone: have[`ahead-${slot.date}`] ?? false,
+      },
     }),
+    ...('serveTime' in meal && { serveTime: meal.serveTime }),
+    ...(toBuyFor(today, slot.date, have) && { toBuy: toBuyFor(today, slot.date, have) }),
   };
 }
 

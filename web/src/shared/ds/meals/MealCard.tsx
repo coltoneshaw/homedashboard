@@ -3,9 +3,8 @@ import { Button } from '../base/Button';
 import { Text } from '../base/Text';
 import { Title } from '../base/Title';
 import { Tile } from '../layout/Tile';
-import { PersonAvatar } from '../people/PersonAvatar';
 import { pick } from '../internal/pick';
-import { AheadPill } from './AheadPill';
+import { DinnerMarks } from './DinnerMarks';
 import classes from './MealCard.module.css';
 import { MealPicture } from './MealPicture';
 
@@ -25,13 +24,17 @@ interface PlannedMeal {
   */
   note?: string;
   /**
-  Something to do ahead: "Start by 9 am".
+  When dinner is served, HH:MM. Leave out when no time is set.
   */
-  ahead?: { note: string; isDone: boolean };
+  serveTime?: string;
   /**
-  How many things for it still have to be bought: the count on the tile's corner.
+  Things to do before dinner: "Start" at 09:00 reads "Start by 9:00 AM".
   */
-  toBuy?: number;
+  prep?: readonly { note: string; atTime?: string; isDone: boolean }[];
+  /**
+  What is still to buy: the count on the tile's corner, and "Buy buns" or "Buy 3" in the row.
+  */
+  toBuy?: { count: number; firstName?: string };
 }
 
 interface MealCardProperties {
@@ -53,14 +56,14 @@ interface MealCardProperties {
   Changes the dinner or takes it off the plan. Shows a Change button.
   */
   onChange?: () => void;
-  onAheadToggle?: (isDone: boolean) => void;
+  onPrepToggle?: (index: number, isDone: boolean) => void;
 }
 
 /**
 One day's dinner on the Meals screen, as a glance: the picture, the name,
 how long it takes and who cooks. The count on its corner is what still has
 to be bought. Tapping it opens the meal full screen (MealSheet). An empty
-day is a dashed tile that offers to pick, with no picture.
+day is a plain outlined tile that offers to pick, with no picture.
 
 Every planned card keeps its picture. It is drawn at the size its box (a
 DayCards) gives it: roomy with the picture on top, medium with a square
@@ -73,11 +76,11 @@ export function MealCard({
   onOpen,
   onPick,
   onChange,
-  onAheadToggle,
+  onPrepToggle,
 }: MealCardProperties) {
   if (!meal) {
     return (
-      <Tile tone="empty">
+      <Tile tone="plain">
         <Box className={`${pick(classes, 'card')} ${pick(classes, 'empty')}`}>
           <Title order={5} className={pick(classes, 'day')}>
             {day}
@@ -115,7 +118,7 @@ export function MealCard({
     <Tile
       tone={isToday ? 'sun' : 'plain'}
 
-      count={meal.toBuy ?? 0}
+      count={meal.toBuy?.count ?? 0}
       countLabel={`to buy for ${meal.title}`}
     >
       <Box className={pick(classes, 'card')}>
@@ -139,16 +142,13 @@ export function MealCard({
           )}
         </Box>
         <Group gap="xs" className={pick(classes, 'meta')}>
-          {meal.cook ? (
-            <PersonAvatar name={meal.cook.name} color={meal.cook.color} size="sm" />
-          ) : null}
-          {meal.ahead ? (
-            <AheadPill
-              note={meal.ahead.note}
-              isDone={meal.ahead.isDone}
-              {...(onAheadToggle ? { onToggle: onAheadToggle } : {})}
-            />
-          ) : null}
+          <DinnerMarks
+            {...(meal.cook ? { cook: meal.cook } : {})}
+            {...(meal.serveTime ? { serveTime: meal.serveTime } : {})}
+            {...(meal.prep ? { prep: meal.prep } : {})}
+            {...(meal.toBuy ? { toBuy: meal.toBuy } : {})}
+            {...(onPrepToggle ? { onPrepToggle } : {})}
+          />
           {onChange ? (
             <Button kind="quiet" size="xs" ml="auto" onClick={onChange}>
               Change
