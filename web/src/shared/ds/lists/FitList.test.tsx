@@ -82,6 +82,63 @@ describe('a list in a tile shows whole rows and says what it left out', () => {
     expectList(shown, words);
   });
 
+  // Narrow cards, three across: only whole rows show. With room for one row and
+  // part of the next, the part row is given up for the line.
+  it.each([
+    { room: 3 * row, shown: lists.jobs, words: null },
+    { room: 2 * row - 4, shown: lists.jobs.slice(0, 3), words: '+2 more' },
+    { room: row + gap + line, shown: lists.jobs.slice(0, 3), words: '+2 more' },
+    { room: line, shown: [], words: '5 jobs' },
+  ])(
+    'narrow cards three across in $room show $shown.length and "$words"',
+    ({ room, shown, words }) => {
+      layout(room, 3);
+      renderUi(
+        <FitList
+          label="The list"
+          noun="jobs"
+          items={lists.jobs}
+          keyOf={(item) => item}
+          isCards
+          cardWidth="narrow"
+        >
+          {(item) => <Text>{item}</Text>}
+        </FitList>,
+      );
+      expectList(shown, words);
+      const list = screen.getByRole('list', { name: 'The list' });
+      expect(list).toHaveAttribute('data-narrow');
+      // The line is drawn after the clipped box, never inside it.
+      if (words) expect(within(list).queryByText(words)).toBeNull();
+    },
+  );
+
+  it.each([
+    { cardWidth: 'wide' as const, isCards: true, isNarrow: false },
+    { cardWidth: 'narrow' as const, isCards: true, isNarrow: true },
+    { cardWidth: 'narrow' as const, isCards: false, isNarrow: false },
+  ])(
+    'cards $cardWidth (cards: $isCards) are narrow: $isNarrow',
+    ({ cardWidth, isCards, isNarrow }) => {
+      layout(400);
+      renderUi(
+        <FitList
+          label="The list"
+          noun="jobs"
+          items={lists.jobs}
+          keyOf={(item) => item}
+          isCards={isCards}
+          cardWidth={cardWidth}
+        >
+          {(item) => <Text>{item}</Text>}
+        </FitList>,
+      );
+      expect(screen.getByRole('list', { name: 'The list' }).dataset['narrow'] !== undefined).toBe(
+        isNarrow,
+      );
+    },
+  );
+
   it('opens what holds every row from the line, which says what it opens', async () => {
     layout(row + gap + line);
     const onMore = vi.fn();
