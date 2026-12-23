@@ -1802,6 +1802,15 @@
             "format": "int64",
             "type": "integer"
           },
+          "seerrStatus": {
+            "enum": [
+              "pendingApproval",
+              "approved",
+              "declined",
+              "failed"
+            ],
+            "type": "string"
+          },
           "state": {
             "enum": [
               "home",
@@ -1867,6 +1876,15 @@
           "runtimeMin": {
             "format": "int64",
             "type": "integer"
+          },
+          "seerrStatus": {
+            "enum": [
+              "pendingApproval",
+              "approved",
+              "declined",
+              "failed"
+            ],
+            "type": "string"
           },
           "state": {
             "enum": [
@@ -15225,18 +15243,21 @@
     },
     "/movies/films": {
       "get": {
-        "description": "Needs an enrolled device, a signed-in person or a service token.\n\nThe New releases shelf as Seerr last listed it (read every 6 hours): films just out by popularity, then films coming soon, in that order. Only films the reader may see are sent, and `kept` says some were left out. `syncedAt` is when it was read, and is left out with an empty list when Seerr is not set up or was never read. When Seerr cannot be reached the last shelf is still answered. With `q` it is a search of Seerr's films by title instead: at most 10 films, in Seerr's order, only those the reader may see, `syncedAt` is when Seerr answered, and when it cannot be asked the films already kept whose title contains `q` are answered. Search has its own allowance, shared by the house, and a short wait between one reader's searches: past it the answer is 429.",
+        "description": "Needs an enrolled device, a signed-in person or a service token.\n\nA shelf as Seerr last said it. `new` (the default) is New releases, read every 6 hours: films just out by popularity, then films coming soon. `home` is what is ready to watch (by title, read every hour), `coming` what is approved or being fetched, and `waiting` what is asked for and waits for a yes in Seerr; those two are read every 5 minutes, newest change first. A film's `state` says which. Only films the reader may see are sent, cut before the limit, and `kept` says some were left out. `syncedAt` is when it was read, and is left out with an empty list when Seerr is not set up or was never read. When Seerr cannot be reached the last shelf is still answered. With `q` it is a search of Seerr's films by title instead: at most 10 films, in Seerr's order, only those the reader may see, `syncedAt` is when Seerr answered, and when it cannot be asked the films already kept whose title contains `q` are answered. Search has its own allowance, shared by the house, and a short wait between one reader's searches: past it the answer is 429.",
         "operationId": "list-movie-films",
         "parameters": [
           {
-            "description": "Which shelf. Only new, the films just out and coming soon, for now.",
+            "description": "Which shelf: new (films just out and coming soon), home (ready to watch), coming (on their way) or waiting (asked for, waiting for a yes in Seerr).",
             "explode": false,
             "in": "query",
             "name": "shelf",
             "schema": {
-              "description": "Which shelf. Only new, the films just out and coming soon, for now.",
+              "description": "Which shelf: new (films just out and coming soon), home (ready to watch), coming (on their way) or waiting (asked for, waiting for a yes in Seerr).",
               "enum": [
-                "new"
+                "new",
+                "home",
+                "coming",
+                "waiting"
               ],
               "type": "string"
             }
@@ -15250,7 +15271,7 @@
               "default": 20,
               "description": "How many films, at most, after the ones the reader may not see are left out. A search answers 10 at most.",
               "format": "int64",
-              "maximum": 40,
+              "maximum": 100,
               "minimum": 1,
               "type": "integer"
             }
@@ -15308,7 +15329,7 @@
     },
     "/movies/films/{id}": {
       "get": {
-        "description": "Needs an enrolled device, a signed-in person or a service token.\n\nThe film with its description, from what Seerr last said (asked again after 7 days). A film the reader may not see answers 404, the same as an id nobody knows, and so does one Seerr cannot be asked about when nothing is kept. `state` comes from Seerr's media status alone for now.",
+        "description": "Needs an enrolled device, a signed-in person or a service token.\n\nThe film with its description, from what Seerr last said (asked again after 7 days). A film the reader may not see answers 404, the same as an id nobody knows, and so does one Seerr cannot be asked about when nothing is kept. `state` is what Seerr's requests say once they have been read, else its media status.",
         "operationId": "get-movie-film",
         "parameters": [
           {
