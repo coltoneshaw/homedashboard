@@ -217,3 +217,123 @@ describe('clearing what is ticked', () => {
     expect(screen.queryByRole('button', { name: 'Clear ticked' })).toBeNull();
   });
 });
+
+async function closePad() {
+  const pad = await screen.findByRole('dialog', { name: /PIN/ });
+  // The pad's cross: Mantine draws it with no name of its own.
+  const cross = pad.querySelector<HTMLButtonElement>('.mantine-Modal-close');
+  if (!cross) throw new Error('the pad has no cross');
+  await userEvent.click(cross);
+  await waitFor(() => {
+    expect(screen.queryByRole('dialog', { name: /PIN/ })).toBeNull();
+  });
+}
+
+describe('when the server says no', () => {
+  it.each([
+    {
+      name: 'a tick that is refused',
+      route: 'PUT /meals/groceries/{id}/done' as const,
+      answer: () => refuse(409, 'That already changed.'),
+      item: /Milk/,
+      isTicked: false,
+      words: 'That already changed.',
+      hasPad: false,
+    },
+    {
+      name: 'an untick that is refused',
+      route: 'DELETE /meals/groceries/{id}/done' as const,
+      answer: () => refuse(409, 'That already changed.'),
+      item: /Eggs/,
+      isTicked: true,
+      words: 'That already changed.',
+      hasPad: false,
+    },
+    {
+      name: 'a tick on a locked screen, the pad put away',
+      route: 'PUT /meals/groceries/{id}/done' as const,
+      answer: () => refuse(423, "This screen is locked. It needs a parent's PIN."),
+      item: /Milk/,
+      isTicked: false,
+      words: "This screen is locked. It needs a parent's PIN.",
+      hasPad: true,
+    },
+  ])("$name shows the server's words and leaves the row as it was", async (row) => {
+    const { api } = groceryServer();
+    show({ ...api, [row.route]: row.answer }, row.hasPad ? 'wall' : 'kid');
+    await userEvent.click(await screen.findByRole('checkbox', { name: row.item }));
+    if (row.hasPad) await closePad();
+    expect(await screen.findByText(row.words)).toBeVisible();
+    const box = screen.getByRole('checkbox', { name: row.item });
+    if (row.isTicked) expect(box).toBeChecked();
+    else expect(box).not.toBeChecked();
+  });
+
+  it('refuses a name the server will not take, with the form kept open', async () => {
+    const { api } = groceryServer();
+    show({ ...api, 'POST /meals/groceries': () => refuse(422, 'Give it a name.') }, 'kid');
+    await openAdd();
+    const form = await screen.findByRole('dialog', { name: 'Add something' });
+    await userEvent.type(within(form).getByRole('textbox', { name: /Name/ }), 'Bread');
+    await userEvent.click(within(form).getByRole('button', { name: 'Add something' }));
+    expect(await within(form).findByText('Give it a name.')).toBeVisible();
+    expect(screen.queryByRole('checkbox', { name: /Bread/ })).toBeNull();
+  });
+
+  it('holds back a zero and a long name before anything is sent', async () => {
+    const server = groceryServer();
+    show(server.api, 'kid');
+    await openAdd();
+    const form = await screen.findByRole('dialog', { name: 'Add something' });
+    await userEvent.type(within(form).getByRole('textbox', { name: /Name/ }), 'x'.repeat(90));
+    expect(within(form).getByRole('textbox', { name: /Name/ })).toHaveValue('x'.repeat(80));
+    await userEvent.type(within(form).getByRole('textbox', { name: /How many/ }), '0');
+    await userEvent.click(within(form).getByRole('button', { name: 'Add something' }));
+    expect(await within(form).findByText('Use a number above 0, like 2 or 1.5.')).toBeVisible();
+    expect(server.writes).toEqual([]);
+  });
+
+  it('clears nothing on a wrong PIN, shows why, and forgets it when the question is asked again', async () => {
+    const server = groceryServer({ needsPin: true });
+    show(server.api, 'wall');
+    await userEvent.click(await screen.findByRole('button', { name: 'Clear ticked' }));
+    const ask = await screen.findByRole('dialog', { name: 'Clear everything that is ticked?' });
+    await userEvent.click(within(ask).getByRole('button', { name: 'Clear ticked' }));
+    const pad = await screen.findByRole('dialog', { name: "Parent's PIN" });
+    for (const digit of '1111')
+      await userEvent.click(within(pad).getByRole('button', { name: digit }));
+    expect(await within(pad).findByText('Wrong PIN. 3 tries left.')).toBeVisible();
+    await closePad();
+    expect(await within(ask).findByText('This needs a parent.')).toBeVisible();
+    expect(server.writes).toEqual([]);
+    expect(screen.getByRole('checkbox', { name: /Eggs/ })).toBeVisible();
+    await userEvent.click(within(ask).getByRole('button', { name: 'Keep them' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Clear ticked' }));
+    const again = await screen.findByRole('dialog', { name: 'Clear everything that is ticked?' });
+    expect(within(again).queryByText('This needs a parent.')).toBeNull();
+  });
+
+  it('shows only the latest failure: a tap that works takes the old words away', async () => {
+    const { api } = groceryServer();
+    let isFirst = true;
+    show(
+      {
+        ...api,
+        'PUT /meals/groceries/{id}/done': ({ path }) => {
+          if (isFirst) {
+            isFirst = false;
+            return refuse(409, 'That already changed.');
+          }
+          return api['PUT /meals/groceries/{id}/done']?.({ path } as never) ?? undefined;
+        },
+      },
+      'kid',
+    );
+    await userEvent.click(await screen.findByRole('checkbox', { name: /Milk/ }));
+    expect(await screen.findByText('That already changed.')).toBeVisible();
+    await userEvent.click(screen.getByRole('checkbox', { name: /Milk/ }));
+    await waitFor(() => {
+      expect(screen.queryByText('That already changed.')).toBeNull();
+    });
+  });
+});

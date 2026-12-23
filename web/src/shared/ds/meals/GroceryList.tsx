@@ -1,6 +1,6 @@
 import { Group, SimpleGrid } from '@mantine/core';
 import { Fragment } from 'react';
-import { IconPlus, IconSend, IconX } from '@tabler/icons-react';
+import { IconPlus, IconX } from '@tabler/icons-react';
 import { Badge } from '../base/Badge';
 import { IconButton } from '../base/IconButton';
 import { Button } from '../base/Button';
@@ -46,10 +46,6 @@ interface GroceryListProperties {
   */
   onClear?: () => void;
   /**
-  Sends the list to a phone.
-  */
-  onSend?: () => void;
-  /**
   Where the rest of the list is, for a list that does not fit: the "+N more" line leads there.
   */
   onOpen?: () => void;
@@ -69,7 +65,6 @@ export function GroceryList({
   onAdd,
   onRemove,
   onClear,
-  onSend,
   onOpen,
   isScrolling = false,
 }: GroceryListProperties) {
@@ -131,20 +126,6 @@ export function GroceryList({
           Clear ticked
         </Button>
       ) : null}
-      {onSend ? (
-        <>
-          <Button kind="quiet" size="xs" visibleFrom="sm" onClick={onSend}>
-            Send to my phone
-          </Button>
-          <IconButton
-            kind="quiet"
-            hiddenFrom="sm"
-            label="Send to my phone"
-            icon={IconSend}
-            onClick={onSend}
-          />
-        </>
-      ) : null}
     </Group>
   );
   const list = () => {
@@ -181,7 +162,7 @@ export function GroceryList({
       hint={left === 0 ? 'All got' : `${left} to get`}
       count={left}
       countLabel="groceries to get"
-      {...(onAdd || onSend || onClear ? { actions } : {})}
+      {...(onAdd || onClear ? { actions } : {})}
     >
       {list()}
     </Tile>

@@ -64,7 +64,7 @@ interface WordsField<Values> extends Shown<Values> {
   */
   isKey?: boolean;
   /**
-  For a key: the most it can hold, so a longer one is never typed or sent.
+  For a key or a one-line text: the most it can hold, so a longer one is never typed or sent.
   */
   maxLength?: number;
   /**
@@ -363,6 +363,7 @@ function FieldInput<Values>({ field, draft, error, onChange }: FieldInputPropert
           required={field.isRequired === true}
           value={words}
           error={error}
+          {...(field.maxLength !== undefined && { maxLength: field.maxLength })}
           onChange={(event) => {
             write(event.currentTarget.value);
           }}

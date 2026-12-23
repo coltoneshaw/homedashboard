@@ -17,7 +17,6 @@ import {
   GroceryList,
   MealCard,
   StockList,
-  Text,
   Tile,
 } from '@/shared/ds';
 import { GroceryAdder } from './GroceryAdder';
@@ -120,6 +119,13 @@ export function GroceriesTile() {
   const [isClearing, setClearing] = useState(false);
   // On the Meals screen the list scrolls in its tile; elsewhere it leads there.
   const isHere = useLocation().pathname === '/meals';
+  // Only the latest tap's failure shows: starting one clears the others'.
+  const change = (mutation: typeof tick | typeof untick | typeof remove, id: string) => {
+    tick.reset();
+    untick.reset();
+    remove.reset();
+    mutation.mutate(Number(id));
+  };
   const failure = tick.error ?? untick.error ?? remove.error;
   return (
     <>
@@ -139,10 +145,10 @@ export function GroceriesTile() {
               void navigate('/meals#groceries');
             }}
             onToggle={(id, isGot) => {
-              (isGot ? tick : untick).mutate(Number(id));
+              change(isGot ? tick : untick, id);
             }}
             onRemove={(id) => {
-              remove.mutate(Number(id));
+              change(remove, id);
             }}
             onAdd={() => {
               setAdding(true);
@@ -152,7 +158,6 @@ export function GroceriesTile() {
                 setClearing(true);
               },
             })}
-            onSend={() => undefined}
           />
         )}
       </QueryState>
@@ -172,15 +177,9 @@ export function GroceriesTile() {
           title="Clear everything that is ticked?"
           confirmLabel="Clear ticked"
           cancelLabel="Keep them"
-          onConfirm={() => {
-            clear.mutate(undefined, {
-              onSuccess: () => {
-                setClearing(false);
-              },
-            });
-          }}
+          onConfirm={() => clear.mutateAsync()}
         >
-          {clear.error ? <Text>{clear.error.message}</Text> : null}
+          <>The ticked items come off the list.</>
         </ConfirmDialog>
       </OffBoard>
     </>

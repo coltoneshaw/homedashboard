@@ -13,16 +13,17 @@ interface Draft {
 const fresh: Draft = { name: '', quantity: '', unit: '', store: '' };
 
 const fields: readonly FormField<Draft>[] = [
-  { kind: 'text', key: 'name', label: 'Name', isRequired: true },
+  { kind: 'text', key: 'name', label: 'Name', isRequired: true, maxLength: 80 },
   {
     kind: 'text',
     key: 'quantity',
     label: 'How many',
-    pattern: /^\d+(\.\d{1,3})?$/,
-    patternError: 'Use a number, like 2 or 1.5.',
+    maxLength: 20,
+    pattern: /^(?!0+(\.0+)?$)\d+(\.\d{1,3})?$/,
+    patternError: 'Use a number above 0, like 2 or 1.5.',
   },
-  { kind: 'text', key: 'unit', label: 'Unit' },
-  { kind: 'text', key: 'store', label: 'Store' },
+  { kind: 'text', key: 'unit', label: 'Unit', maxLength: 20 },
+  { kind: 'text', key: 'store', label: 'Store', maxLength: 40 },
 ];
 
 /**
