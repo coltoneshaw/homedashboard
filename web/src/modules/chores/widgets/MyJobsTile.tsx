@@ -214,7 +214,7 @@ function Body({
   color?: string | undefined;
   size: TileSize;
 }) {
-  const ticker = useTickChore();
+  const ticker = useTickChore(undefined, personId);
   const unticker = useUntickChore();
   const person = board.people.find((candidate) => candidate.personId === personId);
   if (!person) return null;
