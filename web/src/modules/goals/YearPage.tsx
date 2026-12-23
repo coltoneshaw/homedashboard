@@ -1,9 +1,10 @@
-import { SimpleGrid, Group, Stack } from '@mantine/core';
+import { Box, SimpleGrid, Group, Stack } from '@mantine/core';
 import { Badge, ListRow, RowList, Text, Tile, Title } from '@/shared/ds';
-import { Page } from '@/shared/board';
+import { Page, useOpenSheet } from '@/shared/board';
 import { QueryState } from '@/shared/ui/QueryState';
 import { daySpan } from '@/lib/dates';
 import type { Goal } from '@/lib/wire';
+import { GOAL_SHEET } from './goalsBoard';
 import { useGoalContainers } from './api/useGoalContainers';
 import { useGoalList } from './api/useGoalList';
 import { standingOf, trackOf } from './lists/goalLines';
@@ -20,11 +21,13 @@ export function YearPage() {
   return (
     <Page
       status={
-        <Badge tone="plain" size="lg" visibleFrom="md">
-          {containers.data === undefined
-            ? 'Our year'
-            : (yearOf(containers.data).year?.name ?? 'Our year')}
-        </Badge>
+        <Box visibleFrom="md">
+          <Text kind="strong">
+            {containers.data === undefined
+              ? 'Our year'
+              : (yearOf(containers.data).year?.name ?? 'Our year')}
+          </Text>
+        </Box>
       }
     >
       <SimpleGrid cols={{ base: 1, md: 2 }} spacing="lg" style={{ alignItems: 'start' }}>
@@ -83,6 +86,7 @@ export function YearPage() {
 The goals in one part of the year, a line each: its title and where it stands.
 */
 function GoalLines({ goals }: { goals: readonly Goal[] }) {
+  const { open } = useOpenSheet();
   if (goals.length === 0) return null;
   return (
     <RowList label="Goals" isRuled>
@@ -92,6 +96,9 @@ function GoalLines({ goals }: { goals: readonly Goal[] }) {
           <ListRow
             key={goal.id}
             name={goal.title}
+            onOpen={() => {
+              open(GOAL_SHEET, String(goal.seriesId));
+            }}
             {...(track && { value: standingOf(goal, track) })}
           />
         );

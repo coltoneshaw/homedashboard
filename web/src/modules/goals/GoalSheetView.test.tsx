@@ -6,6 +6,7 @@ import {
   goalDetail,
   goalEntry,
   goalEntryList,
+  goalStep,
   goalType,
   goalUnit,
 } from '@/test/wireFixtures';
@@ -69,6 +70,61 @@ describe('GoalSheetView', () => {
     renderUi(sheet('1'));
     expect(await screen.findByText('Helping')).toBeVisible();
     expect(screen.getByText('Fi')).toBeVisible();
+  });
+
+  it('does not ask for a range that ends before it starts, for a goal not begun', async () => {
+    const asked: string[] = [];
+    const books = goalsHousehold().goals[0] ?? goal();
+    stubApi({
+      ...goalsStubs(),
+      'GET /goal-series/{id}': () => goalDetail({ ...books, startOn: '2099-01-01' }),
+      'GET /goals/{id}/entries': ({ query }) => {
+        asked.push(String(query));
+        return goalEntryList({ entries: [] });
+      },
+    });
+    renderUi(sheet('1'));
+    expect(await screen.findByText('Nothing logged yet')).toBeVisible();
+    const range = new URLSearchParams(asked.at(-1));
+    const from = range.get('from') ?? '';
+    const to = range.get('to') ?? '';
+    expect(from).toBe('2099-01-01');
+    expect(to >= from).toBe(true);
+  });
+
+  it("asks for what was logged since the goal began, not only today's", async () => {
+    const asked: unknown[] = [];
+    stubApi({
+      ...goalsStubs(),
+      'GET /goals/{id}/entries': ({ query }) => {
+        asked.push(String(query));
+        return goalEntryList({ entries: [] });
+      },
+    });
+    renderUi(sheet('1'));
+    await screen.findByText('What has happened');
+    expect(asked.at(-1)).toMatch(/from=\d{4}-\d\d-\d\d&to=/);
+  });
+
+  it("lists a checklist's steps in the sheet, as the tile does", async () => {
+    const books = goalsHousehold().goals[0] ?? goal();
+    stubApi({
+      ...goalsStubs(),
+      'GET /goal-series/{id}': () =>
+        goalDetail({
+          ...books,
+          shape: 'steps',
+          drawings: ['list'],
+          steps: [
+            goalStep({ id: 1, title: 'Book the ferry', isDone: true }),
+            goalStep({ id: 2, title: 'Pack' }),
+          ],
+        }),
+    });
+    renderUi(sheet('1'));
+    expect(await screen.findByText('Book the ferry')).toBeVisible();
+    expect(screen.getByText('Pack')).toBeVisible();
+    expect(screen.queryByText('Nothing under it yet')).not.toBeInTheDocument();
   });
 
   it.each([

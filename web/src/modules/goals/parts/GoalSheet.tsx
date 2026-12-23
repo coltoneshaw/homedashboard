@@ -1,7 +1,7 @@
 import { Box, Group, SimpleGrid, Stack } from '@mantine/core';
 import { useMediaQuery } from '@mantine/hooks';
 import type { ReactNode } from 'react';
-import type { Goal, GoalTrack } from '@/lib/wire';
+import type { Goal, GoalStep, GoalTrack } from '@/lib/wire';
 import { Button, Notice, PersonAvatar, pick, Sheet, Text, Tile, Title, Trend } from '@/shared/ds';
 import type { TrendPoint } from '@/shared/ds';
 import { GoalDrawing } from './GoalDrawing';
@@ -24,6 +24,10 @@ interface SheetGoal {
   The number to show: one of the goal's tracks.
   */
   track: GoalTrack;
+  /**
+  A checklist's steps.
+  */
+  steps?: readonly GoalStep[];
   owners: readonly { name: string; color: string }[];
   /**
   The people who help, beside the owners.
@@ -91,7 +95,7 @@ interface GoalSheetBodyProperties {
   */
   onEdit?: () => void;
   /**
-  Closes the goal, or opens it again: its words ("Close goal", "Open again"). Leave out to hide it.
+  Closes the goal, or opens it again: its words ("End goal", "Open again"). Leave out to hide it.
   */
   onEnd?: { label: string; run: () => void; isBusy?: boolean };
 }
@@ -131,6 +135,7 @@ export function GoalSheetBody({
             <GoalDrawing
               goal={goal.goal}
               track={goal.track}
+              {...(goal.steps ? { steps: goal.steps } : {})}
               size="lg"
               isFilling={isThreeColumns}
               {...(color ? { color } : {})}
