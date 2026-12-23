@@ -54,20 +54,34 @@ function whose(names: readonly string[]): string {
 
 /**
 Whose calendars a merged event is on, from its sources: "Alex's and Jo's
-calendars". A calendar that is nobody's is the family's.
+calendars". A calendar with no person is the family's. One whose person is
+gone from the family is left out; with nobody left to name, there is no line.
 */
 function calendarsOf(
   event: CalendarEvent,
   people: readonly { id: number; name: string }[],
-): string {
+): string | undefined {
   const names = [
     ...new Set(
-      event.sources.map(
-        (source) => people.find((person) => person.id === source.personId)?.name ?? 'the family',
-      ),
+      event.sources
+        .map((source) =>
+          source.personId === undefined
+            ? 'the family'
+            : people.find((each) => each.id === source.personId)?.name,
+        )
+        .filter((name) => name !== undefined),
     ),
   ];
+  if (names.length === 0) return undefined;
   return `${whose(names)} ${names.length === 1 ? 'calendar' : 'calendars'}`;
+}
+
+/**
+The one line beside a merged event's faces: "On Alex's and Jo's calendars".
+*/
+function OnCalendars({ event }: { event: CalendarEvent }) {
+  const on = calendarsOf(event, useFamily().people);
+  return on === undefined ? null : <Text>{`On ${on}`}</Text>;
 }
 
 /**
@@ -88,7 +102,8 @@ function NotMerged({ event }: { event: CalendarEvent }) {
         const names = family.people
           .filter((person) => miss.personIds.includes(person.id))
           .map((person) => person.name);
-        const where = names.length === 0 ? '' : ` on ${whose(names)} calendar`;
+        const calendars = names.length === 1 ? 'calendar' : 'calendars';
+        const where = names.length === 0 ? '' : ` on ${whose(names)} ${calendars}`;
         return (
           <Text key={miss.id} size="sm" tone="quiet">
             {`${miss.title} ${miss.timeLabel}${where} is a separate event.`}
@@ -214,7 +229,7 @@ export function EventDetails({ id, onClose }: EventDetailsProperties) {
                   .map((person) => (
                     <PersonAvatar key={person.id} name={person.name} color={person.color} />
                   ))}
-                <Text>{`On ${calendarsOf(detail.event, family.people)}`}</Text>
+                <OnCalendars event={detail.event} />
               </Group>
             ) : null}
             <Row label="When">
