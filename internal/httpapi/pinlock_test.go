@@ -179,3 +179,104 @@ func TestTheHeaderAttackStopsAtTheDayCap(t *testing.T) {
 		t.Fatalf("%d wrong PINs counted and %d refused, want 20 and 780", wrong, refused)
 	}
 }
+
+// The single answers about a screen carry the same lock the list does: an
+// update and a rotation of a locked screen say when it opens, and an unlock
+// says nothing, because it is open.
+func TestEveryAnswerAboutAScreenCarriesItsPinLock(t *testing.T) {
+	t.Parallel()
+	ts := newTestServer(t)
+	pinPeople(t, ts)
+	registerProbe(ts)
+	wall := ts.AsDevice(t)
+	fillDay(t, ts, wall, func(c *apitest.Client) *http.Response {
+		return apitest.Do(t, withPIN(c, wrongPIN), http.MethodPost, "/api/v1/pin-probe", nil)
+	})
+	parent := ts.AsParent(t)
+	path := "/api/v1/devices/" + itoa(wall.DeviceID)
+	input := wire.DeviceInput{Name: "Kitchen", Kind: "wall", LayoutMode: "auto", ColorScheme: "auto"}
+
+	for name, get := range map[string]func() *wire.Device{
+		"list": func() *wire.Device {
+			for _, d := range apitest.Decode[wire.DeviceList](t, apitest.Do(t, parent, http.MethodGet, "/api/v1/devices", nil)).Devices {
+				if d.ID == wall.DeviceID {
+					return &d
+				}
+			}
+			return nil
+		},
+		"update": func() *wire.Device {
+			d := apitest.Decode[wire.Device](t, apitest.Do(t, parent, http.MethodPut, path, input))
+			return &d
+		},
+		"rotate": func() *wire.Device {
+			d := apitest.Decode[wire.DeviceCreated](t, apitest.Do(t, parent, http.MethodPost, path+"/rotate", nil)).Device
+			return &d
+		},
+	} {
+		d := get()
+		if d == nil || d.PinLockedUntil == nil || !d.PinLockedUntil.After(ts.Clock.Now()) {
+			t.Errorf("%s of a locked screen: %+v", name, d)
+		}
+	}
+
+	d := apitest.Decode[wire.Device](t, apitest.Do(t, parent, http.MethodPost, path+"/pin-unlock", nil))
+	if d.PinLockedUntil != nil {
+		t.Errorf("unlock answered a lock: %+v", d)
+	}
+	d = apitest.Decode[wire.Device](t, apitest.Do(t, parent, http.MethodPut, path, input))
+	if d.PinLockedUntil != nil {
+		t.Errorf("update of an unlocked screen: %+v", d)
+	}
+}
+
+// The day slides: twenty wrong PINs lock a screen until the first is a day
+// old, one second before that it is still locked, and at that moment one
+// try opens and only one.
+func TestTheDayWindowSlidesPastADay(t *testing.T) {
+	t.Parallel()
+	ts := newTestServer(t)
+	pinPeople(t, ts)
+	registerProbe(ts)
+	wall := ts.AsDevice(t)
+	first := ts.Clock.Now()
+	try := func() int {
+		resp := apitest.Do(t, withPIN(wall, wrongPIN), http.MethodPost, "/api/v1/pin-probe", nil)
+		_ = resp.Body.Close()
+		return resp.StatusCode
+	}
+	// One wrong PIN every four minutes never fills the 15 minutes, and
+	// twenty of them fill the day.
+	for range 20 {
+		if got := try(); got != http.StatusUnauthorized {
+			t.Fatalf("a wrong PIN: %d", got)
+		}
+		ts.Clock.Advance(4 * time.Minute)
+	}
+	if got := try(); got != http.StatusTooManyRequests {
+		t.Fatalf("the twenty-first try: %d, want 429", got)
+	}
+	ts.Clock.Set(first.Add(24*time.Hour - time.Second))
+	if got := try(); got != http.StatusTooManyRequests {
+		t.Fatalf("a second before the day is out: %d, want 429", got)
+	}
+	ts.Clock.Set(first.Add(24 * time.Hour))
+	for i, want := range []int{http.StatusUnauthorized, http.StatusTooManyRequests} {
+		if got := try(); got != want {
+			t.Fatalf("try %d when the first miss is a day old: %d, want %d", i, got, want)
+		}
+	}
+}
+
+// Unlocking a removed screen is a 404 and says nothing in the log.
+func TestUnlockingARemovedScreenIsNotLogged(t *testing.T) {
+	t.Parallel()
+	ts := newTestServer(t)
+	wall := ts.AsDevice(t)
+	parent := ts.AsParent(t)
+	apitest.WantStatus(t, apitest.Do(t, parent, http.MethodDelete, "/api/v1/devices/"+itoa(wall.DeviceID), nil), http.StatusNoContent)
+	apitest.WantStatus(t, apitest.Do(t, parent, http.MethodPost, "/api/v1/devices/"+itoa(wall.DeviceID)+"/pin-unlock", nil), http.StatusNotFound)
+	if got := logOf(t, ts, "pin_unlocked"); len(got) != 0 {
+		t.Fatalf("a removed screen's unlock was recorded: %+v", got)
+	}
+}

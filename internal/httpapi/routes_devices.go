@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"net/http"
 	"strconv"
+	"time"
 
 	"github.com/coltoneshaw/homedashboard/internal/kit"
 
@@ -75,13 +76,27 @@ func (s *Server) listDevices(ctx context.Context, _ *struct{}) (*devicesOutput, 
 	}
 	out := &devicesOutput{Body: wire.DeviceList{Devices: make([]wire.Device, 0, len(devices))}}
 	for _, d := range devices {
-		w := toWireDevice(d)
-		if until, ok := locks[d.ID]; ok {
-			w.PinLockedUntil = &until
-		}
-		out.Body.Devices = append(out.Body.Devices, w)
+		out.Body.Devices = append(out.Body.Devices, withPinLock(toWireDevice(d), locks))
 	}
 	return out, nil
+}
+
+// withPinLock says on a wire device when its screen takes PINs again, if it
+// does not now. The list and every answer that carries one device use it.
+func withPinLock(w wire.Device, locks map[int64]time.Time) wire.Device {
+	if until, ok := locks[w.ID]; ok {
+		w.PinLockedUntil = &until
+	}
+	return w
+}
+
+// wireDevice is one device as the wire has it, with its PIN lock filled in.
+func (s *Server) wireDevice(ctx context.Context, d store.Device) (wire.Device, error) {
+	locks, err := s.auth.PinLocks(ctx)
+	if err != nil {
+		return wire.Device{}, err
+	}
+	return withPinLock(toWireDevice(d), locks), nil
 }
 
 func (s *Server) unlockDevicePIN(ctx context.Context, in *kit.IDPath) (*deviceOutput, error) {
@@ -106,7 +121,11 @@ func (s *Server) unlockDevicePIN(ctx context.Context, in *kit.IDPath) (*deviceOu
 	if err := kit.Clear(ctx, s.home, pinDayFullNotice, strconv.FormatInt(device.ID, 10)); err != nil {
 		return nil, kit.Fail(ctx, s.log, err)
 	}
-	return &deviceOutput{Body: toWireDevice(device)}, nil
+	w, err := s.wireDevice(ctx, device)
+	if err != nil {
+		return nil, kit.Fail(ctx, s.log, err)
+	}
+	return &deviceOutput{Body: w}, nil
 }
 
 // pinDayFullNotice is the parents' notice that a screen took a day of wrong
@@ -160,10 +179,12 @@ type deviceCreatedOutput struct {
 	Body wire.DeviceCreated
 }
 
-func (s *Server) deviceCreated(d store.Device, code string) *deviceCreatedOutput {
-	return &deviceCreatedOutput{Body: wire.DeviceCreated{
-		Device: toWireDevice(d), EnrollURL: s.auth.EnrollURL(code),
-	}}
+func (s *Server) deviceCreated(ctx context.Context, d store.Device, code string) (*deviceCreatedOutput, error) {
+	w, err := s.wireDevice(ctx, d)
+	if err != nil {
+		return nil, kit.Fail(ctx, s.log, err)
+	}
+	return &deviceCreatedOutput{Body: wire.DeviceCreated{Device: w, EnrollURL: s.auth.EnrollURL(code)}}, nil
 }
 
 func (s *Server) createDevice(ctx context.Context, in *deviceInput) (*deviceCreatedOutput, error) {
@@ -175,7 +196,7 @@ func (s *Server) createDevice(ctx context.Context, in *deviceInput) (*deviceCrea
 	if err != nil {
 		return nil, kit.Fail(ctx, s.log, err)
 	}
-	return s.deviceCreated(device, code), nil
+	return s.deviceCreated(ctx, device, code)
 }
 
 type updateDeviceInput struct {
@@ -198,7 +219,11 @@ func (s *Server) updateDevice(ctx context.Context, in *updateDeviceInput) (*devi
 	}
 	// "session" too: the device's own idle time, layout and scheme ride in it.
 
-	return &deviceOutput{Body: toWireDevice(device)}, nil
+	w, err := s.wireDevice(ctx, device)
+	if err != nil {
+		return nil, kit.Fail(ctx, s.log, err)
+	}
+	return &deviceOutput{Body: w}, nil
 }
 
 func (s *Server) rotateDeviceToken(ctx context.Context, in *kit.IDPath) (*deviceCreatedOutput, error) {
@@ -206,7 +231,7 @@ func (s *Server) rotateDeviceToken(ctx context.Context, in *kit.IDPath) (*device
 	if err != nil {
 		return nil, kit.Fail(ctx, s.log, err)
 	}
-	return s.deviceCreated(device, code), nil
+	return s.deviceCreated(ctx, device, code)
 }
 
 func (s *Server) revokeDevice(ctx context.Context, in *kit.IDPath) (*struct{}, error) {

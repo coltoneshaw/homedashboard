@@ -141,6 +141,19 @@ func (db *DB) DeviceSetTokenHash(ctx context.Context, id int64, tokenHash string
 	return d, err
 }
 
+// DeviceLiveHoldTx holds a device's row until the transaction ends and says
+// it is there: store.ErrNotFound when the id is unknown or the device is
+// revoked, so a caller can refuse before it writes anything about it. The
+// lock is FOR NO KEY UPDATE, not FOR UPDATE: it still waits for a revoke
+// (an UPDATE), but it does not conflict with the FOR KEY SHARE that a write
+// to pin_misses or pin_sessions takes through its foreign key. With FOR
+// UPDATE, an unlock holding the row and waiting for the throttle row could
+// deadlock with a wrong PIN holding the throttle row and waiting on the row.
+func (db *DB) DeviceLiveHoldTx(ctx context.Context, tx Tx, id int64) error {
+	return ExecOne(ctx, tx, fmt.Sprintf("hold device %d", id),
+		`SELECT 1 FROM devices WHERE id = $1 AND revoked_at IS NULL FOR NO KEY UPDATE`, id)
+}
+
 // DeviceRevoke retires a device and ends any PIN session on it. Its name is
 // free for a new device at once.
 func (db *DB) DeviceRevoke(ctx context.Context, id int64) error {
