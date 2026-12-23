@@ -61,7 +61,7 @@ const previewGoals: readonly Goal[] = [
         healthLabel: 'Behind',
         tone: 'attention',
         standing: '6 weeks without one',
-        streak: { count: 5, best: 8, label: '5 months' },
+        streak: { count: 5, best: 8, label: '5 month streak' },
       }),
     ],
   }),
@@ -76,7 +76,7 @@ const previewGoals: readonly Goal[] = [
     tracks: [
       track({
         trackId: 2,
-        streak: { count: 4, best: 9, label: '4 weeks' },
+        streak: { count: 4, best: 9, label: '4 week streak' },
         ask: {
           text: '1 more run by Sunday',
           textInWords: '',
@@ -111,7 +111,7 @@ const previewGoals: readonly Goal[] = [
     ownerIds: [3],
     dueOn: '2026-12-31',
     daysLeft: 9,
-    tracks: [track({ trackId: 4, streak: { count: 12, best: 12, label: '12 days' } })],
+    tracks: [track({ trackId: 4, streak: { count: 12, best: 12, label: '12 day streak' } })],
   }),
 ];
 

@@ -54,6 +54,32 @@ func TestChangingAMeasuresTargetKeepsItsWay(t *testing.T) {
 	}
 }
 
+// TestChangingACountsTargetIsNotTurnedAround holds that the crossing refusal
+// is for a measure alone: a count's target moves either way.
+func TestChangingACountsTargetIsNotTurnedAround(t *testing.T) {
+	t.Parallel()
+	w := newWorld(t, march10)
+	for _, tc := range []struct {
+		name string
+		to   int64
+	}{
+		{"raised", 20},
+		{"lowered", 4},
+		{"lowered to one", 1},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			g := goals.ACount(t, w.db, goals.ForEach(w.finn))
+			to := tc.to * 1000
+			resp := send(t, w.parent(t), http.MethodPatch, fmt.Sprintf("/api/v1/goals/%d", g.Goal.ID), wire.GoalChange{TargetMilli: &to})
+			apitest.WantStatus(t, resp, http.StatusOK)
+			if got := apitest.Decode[wire.GoalDetail](t, resp).Tracks[0].Amounts.TargetMilli; got == nil || *got != to {
+				t.Errorf("the target is %v, want %d", got, to)
+			}
+		})
+	}
+}
+
 // TestAMeasureReadsOneWay holds that every line the server sends of a
 // measure states its reading and where it is heading, the same on the tile
 // and the sheet: "4 of 5 pull-ups" heading up, "20 miles, heading to 10"
@@ -76,9 +102,11 @@ func TestAMeasureReadsOneWay(t *testing.T) {
 		want          string
 	}{
 		{"heading up, started", pullUps, 3, 5, []int64{4}, "On track | 4 of 5 pull-ups | Moving along | big 4 of 5 pull-ups | 0.50 | pace 1 pull-up closer each month | 1 pull-up closer this month"},
-		{"heading up, nothing read yet", pullUps, 3, 5, nil, "Needs a push | 3 of 5 pull-ups | Moving along | big 3 of 5 pull-ups | 0.00 | pace 1 pull-up closer each month | 0 pull-ups closer this month | Get 1 pull-up closer by Wed, Mar 31 (1 closer)"},
+		{"heading up, nothing read yet", pullUps, 3, 5, nil, "Needs a push | 3 of 5 pull-ups | Moving along | big 3 of 5 pull-ups | 0.00 | pace 1 pull-up closer each month | No closer yet this month | Get 1 pull-up closer by Wed, Mar 31 (1 closer)"},
 		{"heading up, reached", pullUps, 3, 5, []int64{5}, "Reached | 5 of 5 pull-ups | Moving along | big 5 of 5 pull-ups | 1.00 | pace 1 pull-up closer each month | 2 pull-ups closer this month"},
-		{"heading down, nothing read yet", miles, 20, 10, nil, "Needs a push | 20 miles, heading to 10 | Moving along | big 20 heading to 10 miles | 0.00 | pace 2 miles closer each month | 0 miles closer this month | Get 3 miles closer by Wed, Mar 31 (3 closer)"},
+		{"heading down, nothing read yet", miles, 20, 10, nil, "Needs a push | 20 miles, heading to 10 | Moving along | big 20 heading to 10 miles | 0.00 | pace 2 miles closer each month | No closer yet this month | Get 3 miles closer by Wed, Mar 31 (3 closer)"},
+		{"heading up, the wrong way", pullUps, 3, 5, []int64{1}, "Behind | 1 of 5 pull-ups | Moving along | big 1 of 5 pull-ups | 0.00 | pace 1 pull-up closer each month | No closer yet this month | Get 1 pull-up closer by Wed, Mar 31 (1 closer)"},
+		{"heading down, the wrong way", miles, 20, 10, []int64{25}, "Behind | 25 miles, heading to 10 | Moving along | big 25 heading to 10 miles | 0.00 | pace 2 miles closer each month | No closer yet this month | Get 3 miles closer by Wed, Mar 31 (3 closer)"},
 		{"heading down, part way", miles, 20, 10, []int64{14}, "On track | 14 miles, heading to 10 | Moving along | big 14 heading to 10 miles | 0.60 | pace 2 miles closer each month | 6 miles closer this month"},
 		{"heading down, reached", miles, 20, 10, []int64{10}, "Reached | 10 miles, heading to 10 | Moving along | big 10 heading to 10 miles | 1.00 | pace 2 miles closer each month | 10 miles closer this month"},
 		{"heading down, open", func(g *goals.GoalRow) { miles(g); open(g) }, 20, 10, []int64{14}, " | 14 miles, heading to 10 | Moving along | big 14 heading to 10 miles | 0.60"},
@@ -120,4 +148,19 @@ func measureLine(tr wire.GoalTrack) string {
 		s += " | " + tr.Ask.Text + " (" + tr.Ask.Short + ")"
 	}
 	return s
+}
+
+// TestAMeasureWithNoStartReadsFromItsTarget holds that a level with a target
+// and no start set still reads as a sentence, not as a gap.
+func TestAMeasureWithNoStartReadsFromItsTarget(t *testing.T) {
+	t.Parallel()
+	w := newWorld(t, march10)
+	g := goals.AMeasure(t, w.db, goals.ForEach(w.finn), goals.With(func(g *goals.GoalRow) {
+		g.Title, g.UnitLabel, g.Decimals, g.StepMilli = "Do 5 pull-ups", "pull-ups", 0, 1000
+	}), goals.WithoutStart(), goals.Target(*goals.Whole(5)))
+	goals.Logged(t, w.db, g.Tracks[0], dates.New(2027, 3, 1), *goals.Whole(4))
+	detail := read[wire.GoalDetail](t, w.parent(t), fmt.Sprintf("/api/v1/goals/%d", g.Goal.ID))
+	if got, want := measureLine(detail.Tracks[0]), "On track | 4 of 5 pull-ups | Moving along | big 4 of 5 pull-ups | 0.80 | pace 1 pull-up closer each month | 4 pull-ups closer this month"; got != want {
+		t.Errorf("\n got %s\nwant %s", got, want)
+	}
 }

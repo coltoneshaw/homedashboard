@@ -70,7 +70,7 @@ describe('MyGoalsView', () => {
     const streaked = {
       ...books,
       tracks: books.tracks.map((track) =>
-        track.personId === 1 ? { ...track, streak: { count: 5, best: 5, label: '5 wk' } } : track,
+        track.personId === 1 ? { ...track, streak: { count: 5, best: 5, label: '5 week streak' } } : track,
       ),
     };
     renderUi(
@@ -79,10 +79,10 @@ describe('MyGoalsView', () => {
       </NumbersHiddenContext>,
     );
     if (hidden) {
-      expect(screen.queryByText('5 wk')).toBeNull();
+      expect(screen.queryByText('5 week streak')).toBeNull();
       expect(screen.getAllByRole('img', { name: 'Hidden' }).length).toBeGreaterThan(0);
     } else {
-      expect(screen.getByText('5 wk')).toBeVisible();
+      expect(screen.getByText('5 week streak')).toBeVisible();
     }
   });
 

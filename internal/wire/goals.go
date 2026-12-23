@@ -62,7 +62,7 @@ type GoalRunning struct {
 type GoalStreak struct {
 	Count int `json:"count" minimum:"0"`
 	Best  int `json:"best" minimum:"0"`
-	// Label is the count in the goal's window: "5 wk", "12 days".
+	// Label is the count in the goal's window: "5 week streak", "1 day streak".
 	Label string `json:"label"`
 }
 

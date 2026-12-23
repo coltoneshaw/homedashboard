@@ -331,22 +331,26 @@ func rhythmWord(r score.Rhythm) string {
 	}
 }
 
-// streakLabel is a streak in the goal's own window: "5 wk", "12 days".
+// streakLabel is a streak in the goal's own window, the whole phrase: "5 week
+// streak", "1 day streak". The unit stays singular before "streak". It reads
+// "0 week streak" at zero, which the screens never draw.
 func streakLabel(n int, d score.Definition) string {
 	window := score.RhythmWeek
 	if d.Frame == score.FrameRepeating {
 		window = score.Rhythm(d.Period)
 	}
+	var unit string
 	switch window {
 	case score.RhythmDay:
-		return dates.Count(n, "day", "days")
+		unit = "day"
 	case score.RhythmMonth:
-		return strconv.Itoa(n) + " mo"
+		unit = "month"
 	case score.RhythmYear:
-		return strconv.Itoa(n) + " yr"
+		unit = "year"
 	default:
-		return strconv.Itoa(n) + " wk"
+		unit = "week"
 	}
+	return strconv.Itoa(n) + " " + unit + " streak"
 }
 
 // hasStreak reports whether a track has a streak to show (03 section 10): a
@@ -485,6 +489,11 @@ func (w wording) running(f score.Facts) *wire.GoalRunning {
 	label, inWords, _ := w.line(l, map[string]string{
 		"{done}": w.amount(r.Done), "{of}": w.amount(r.Of), "{rhythm}": word,
 	}, map[string]quantity.Quantity{"{done}": r.Done, "{of}": r.Of})
+	if w.shape == score.ShapeLevel && r.Done <= 0 {
+		// A reading that has not moved, or moved the wrong way, is not
+		// "0 miles closer".
+		label, inWords = "No closer yet this "+word, "Not moving yet this "+word
+	}
 	label, inWords = thisDay(label, w.past), thisDay(inWords, w.past)
 	out := &wire.GoalRunning{
 		From: kit.Date(r.From), To: kit.Date(r.To), DoneMilli: r.Done.Reveal(), IsMet: r.Met,
