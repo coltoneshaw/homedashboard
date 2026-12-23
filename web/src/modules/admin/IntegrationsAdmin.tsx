@@ -25,7 +25,7 @@ import { QueryState } from '@/shared/ui/QueryState';
 import { useCopy } from '@/shared/ui/useCopy';
 import { AlbumPick } from './AlbumPick';
 import { IntegrationSetup } from './IntegrationSetup';
-import { ClearedKeys } from './IntegrationSecrets';
+import { ClearedKeys } from './ClearedKeys';
 import { NeedsChoice } from './NeedsChoice';
 import {
   cannotConnectWords,
@@ -455,6 +455,13 @@ function IntegrationRow({
                 {missingWords(integration)}
               </Text>
             ) : null}
+            {integration.secrets
+              .filter((secret) => secret.failure)
+              .map((secret) => (
+                <Text key={secret.name} size="sm" tone="attention">
+                  {secret.label}: {secret.failure}
+                </Text>
+              ))}
             {integration.setupHint ? (
               <Text size="sm" tone="attention">
                 {integration.setupHint}

@@ -36,7 +36,7 @@ function immich({
 describe('the Immich album pick', () => {
   it.each([
     ['not_set_up', 'Not set up yet. Set the address and keys first.'],
-    ['wrong_key', 'The key was refused. Type it again under Keys, or connect again.'],
+    ['wrong_key', 'The key was refused. Type it again in Edit, or connect again.'],
     ['missing_permission', 'The key works but is not allowed to do this. Give it album.read.'],
     ['unreachable', 'It did not answer. Check the address and that the service is running.'],
   ] as const)('says what Immich answered when it is %s, with no list', async (state, words) => {

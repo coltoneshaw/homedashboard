@@ -37,13 +37,17 @@ export function useIntegrationChoices(key: string, field: string | undefined) {
 What each choice field of one system can be set to, asked while its settings
 are open: one list per field, each with its own way to fail.
 */
-export function useAllIntegrationChoices(key: string, fields: readonly string[], isOpen: boolean) {
+export function useAllIntegrationChoices(
+  key: string,
+  fields: readonly { field: string; isAsked: boolean }[],
+  isOpen: boolean,
+) {
   return useQueries({
-    queries: fields.map((field) => ({
+    queries: fields.map(({ field, isAsked }) => ({
       queryKey: qk.integrations.sub('choices', { key, field }),
       queryFn: () =>
         api('GET /integrations/{key}/fields/{field}/choices', { path: { key, field } }),
-      enabled: isOpen,
+      enabled: isOpen && isAsked,
       retry: false,
     })),
   });

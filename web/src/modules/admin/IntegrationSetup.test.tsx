@@ -11,7 +11,7 @@ import {
 import { AdminPage } from './AdminPage';
 
 const TYPED = 'made-up-key-value';
-const ENV_LINE = 'Set on the server. It cannot be changed here.';
+const ENV_LINE = 'Set on the server.';
 const OFF_LINE = 'Keys cannot be typed on this server yet.';
 const noSeal = { canType: false, cannotTypeBecause: 'no_seal_key' as const };
 const held = {
@@ -176,13 +176,16 @@ describe('the one dialog', () => {
     renderUi(<AdminPage />, { route: '/integrations', surface: 'admin' });
     await userEvent.click(await screen.findByRole('button', { name: 'Edit' }));
     const dialog = within(await screen.findByRole('dialog'));
-    expect(await dialog.findByText('First pick: The service did not answer.')).toBeVisible();
+    // On its own field, not on the other.
+    expect(await dialog.findByText('The service did not answer.')).toBeVisible();
     expect(await dialog.findByRole('option', { name: 'Only b' })).toBeVisible();
-    expect(dialog.queryByText(/Second pick:/)).toBeNull();
+    expect(dialog.queryAllByText('The service did not answer.')).toHaveLength(1);
   });
 
   it('leaves a pick that the card owns out of the dialog, and a field a need points at', async () => {
     show({
+      key: 'immich',
+      name: 'Immich',
       state: 'needs_choice',
       fields: [
         integrationField({ key: 'url', label: 'Address', value: 'https://a.test' }),
@@ -203,6 +206,19 @@ describe('the one dialog', () => {
     expect(await dialog.findByRole('combobox', { name: 'Other pick' })).toBeVisible();
     expect(dialog.queryByRole('combobox', { name: 'Album' })).toBeNull();
     expect(dialog.queryByRole('combobox', { name: 'Budget' })).toBeNull();
+  });
+
+  it('never hides a field named album on an integration that draws no album pick', async () => {
+    show({
+      state: 'connected',
+      fields: [
+        integrationField({ key: 'url', label: 'Address', value: 'https://a.test' }),
+        integrationField({ key: 'album', label: 'Album name', value: 'Family' }),
+      ],
+    });
+    await userEvent.click(await screen.findByRole('button', { name: 'Edit' }));
+    const dialog = within(await screen.findByRole('dialog'));
+    expect(await dialog.findByRole('textbox', { name: /Album name/ })).toHaveValue('Family');
   });
 
   it('keeps the link address behind a button until it differs from the address', async () => {
@@ -275,19 +291,24 @@ describe('the one dialog', () => {
 
   it('saves the settings and the typed key in one write, and leaves the key nowhere', async () => {
     const writes: unknown[] = [];
-    show(
+    const { client } = show(
       {
         state: 'needs_setup',
         fields: [integrationField({ value: '' })],
-        secrets: [integrationSecret()],
+        secrets: [integrationSecret({ help: 'Find it under Profile.' })],
       },
       writes,
     );
     await userEvent.click(await screen.findByRole('button', { name: 'Set up' }));
     const dialog = within(await screen.findByRole('dialog'));
     await userEvent.type(dialog.getByRole('textbox', { name: /Address/ }), 'https://ha.test');
+    expect(dialog.getByText('Find it under Profile.')).toBeVisible();
     const key = dialog.getByLabelText(/API key/);
     expect(key).toHaveAttribute('type', 'password');
+    expect(key).toHaveAttribute('autocomplete', 'off');
+    expect(key).toHaveAttribute('maxlength', '4096');
+    expect(key).toHaveAttribute('data-1p-ignore');
+    expect(dialog.queryByRole('button', { name: /show|hide|visib/i })).toBeNull();
     await userEvent.type(key, TYPED);
     await userEvent.click(dialog.getByRole('button', { name: 'Save' }));
     await waitFor(() => {
@@ -297,6 +318,17 @@ describe('the one dialog', () => {
       expect(screen.queryByRole('dialog')).toBeNull();
     });
     expect(document.body.textContent).not.toContain(TYPED);
+    // Nowhere in the page: no input holds it, and the finished write left the cache.
+    const inputs = [...document.querySelectorAll('input')];
+    expect(inputs.map((input) => input.value)).not.toContain(TYPED);
+    expect(
+      JSON.stringify(
+        client
+          .getMutationCache()
+          .getAll()
+          .map((m) => m.state.variables),
+      ),
+    ).not.toContain(TYPED);
   });
 
   it('says the server sentence when the one write is refused, and nothing is half saved', async () => {
@@ -385,5 +417,273 @@ describe('the one dialog', () => {
     await userEvent.type(address, 'https://elsewhere.test');
     await userEvent.click(dialog.getByRole('button', { name: 'Save' }));
     expect(await screen.findByText('Type the key again')).toBeVisible();
+  });
+});
+
+describe('what the dialog keeps and sends', () => {
+  it('sends every setting in one write, the hidden link address and a choice as they were', async () => {
+    const writes: unknown[] = [];
+    show(
+      {
+        state: 'connected',
+        fields: [
+          integrationField({ key: 'address', label: 'Address', value: 'https://a.test' }),
+          integrationField({ key: 'publicUrl', label: 'Link address', value: '' }),
+          integrationField({
+            key: 'pick',
+            label: 'A pick',
+            kind: 'choice',
+            value: 'pick-2',
+            valueName: 'Two of pick',
+            isRequired: false,
+          }),
+        ],
+        secrets: [],
+      },
+      writes,
+    );
+    await userEvent.click(await screen.findByRole('button', { name: 'Edit' }));
+    const dialog = within(await screen.findByRole('dialog'));
+    await dialog.findByRole('option', { name: 'One of pick' });
+    const address = dialog.getByRole('textbox', { name: /Address/ });
+    await userEvent.clear(address);
+    await userEvent.type(address, 'https://b.test');
+    await userEvent.click(dialog.getByRole('button', { name: 'Save' }));
+    await waitFor(() => {
+      expect(writes).toEqual([
+        ['settings', { address: 'https://b.test', publicUrl: '', pick: 'pick-2' }],
+      ]);
+    });
+  });
+
+  it.each([
+    {
+      case: 'a typed key that no longer opens',
+      secret: {
+        source: 'typed' as const,
+        isSet: true,
+        failure: 'It can no longer be read. Type it again.',
+      },
+      says: 'API key: It can no longer be read. Type it again.',
+    },
+    {
+      case: 'a key set by Alex on a day',
+      secret: { source: 'typed' as const, isSet: true, setAt: '2026-12-23T16:05:00Z', setBy: 1 },
+      says: 'API key: Set Dec 23 by Alex',
+    },
+    { case: 'a key the environment holds', secret: held, says: 'API key: Set on the server.' },
+  ])('says where $case stands, on the card and in the dialog', async ({ secret, says }) => {
+    show({ state: 'connected', secrets: [integrationSecret({ label: 'API key', ...secret })] });
+    await userEvent.click(await screen.findByRole('button', { name: 'Edit' }));
+    const dialog = within(await screen.findByRole('dialog'));
+    expect(await dialog.findByText(new RegExp(says))).toBeVisible();
+  });
+
+  it('shows a key that no longer opens on the card too', async () => {
+    show({
+      state: 'needs_setup',
+      secrets: [
+        integrationSecret({
+          label: 'API key',
+          source: 'typed',
+          failure: 'It can no longer be read. Type it again.',
+        }),
+      ],
+    });
+    const row = within(await screen.findByRole('listitem', { name: 'Home Assistant' }));
+    expect(await row.findByText('API key: It can no longer be read. Type it again.')).toBeVisible();
+  });
+
+  it('asks for the PIN once and, when the pad is closed, leaves the dialog and the typed key where they are', async () => {
+    const writes: unknown[] = [];
+    stubApi({
+      'GET /modules': () => ({ modules: [] }),
+      'GET /integrations': () => ({
+        integrations: [
+          integration({
+            state: 'needs_setup',
+            fields: [integrationField({ value: '' })],
+            secrets: [integrationSecret({ label: 'API key' })],
+          }),
+        ],
+      }),
+      'PUT /integrations/{key}': ({ headers }) => {
+        writes.push(headers.has('X-Parent-Pin') ? 'a pin' : 'no pin');
+        return refuse(403, 'This needs a parent.', { type: 'parent_needed' });
+      },
+    });
+    renderUi(<AdminPage />, { route: '/integrations', surface: 'admin' });
+    await userEvent.click(await screen.findByRole('button', { name: 'Set up' }));
+    const dialog = within(await screen.findByRole('dialog', { name: 'Set up Home Assistant' }));
+    await userEvent.type(dialog.getByRole('textbox', { name: /Address/ }), 'https://ha.test');
+    await userEvent.type(dialog.getByLabelText(/API key/), TYPED);
+    await userEvent.click(dialog.getByRole('button', { name: 'Save' }));
+    const pad = await screen.findByRole('dialog', { name: "Parent's PIN" });
+    const cross = pad.querySelector<HTMLButtonElement>('.mantine-Modal-close');
+    expect(cross).not.toBeNull();
+    if (cross) await userEvent.click(cross);
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog', { name: "Parent's PIN" })).toBeNull();
+    });
+    // One write was tried, with no PIN; the dialog is still open with the key in its box.
+    expect(writes).toEqual(['no pin']);
+    expect(screen.getByRole('dialog', { name: 'Set up Home Assistant' })).toBeVisible();
+    expect(screen.getByLabelText(/API key/)).toHaveValue(TYPED);
+  });
+});
+
+async function open() {
+  await userEvent.click(await screen.findByRole('button', { name: 'Edit' }));
+  return within(await screen.findByRole('dialog', { name: 'Edit Seerr' }));
+}
+
+describe('a pick the server wants saved alone', () => {
+  const asks = [
+    integrationField({ key: 'address', label: 'Seerr address', value: 'https://a.test' }),
+    integrationField({
+      key: 'request_user_id',
+      label: 'Who files asks',
+      kind: 'choice',
+      value: '',
+      isRequired: false,
+    }),
+  ];
+
+  function seerr(
+    state: 'connected' | 'needs_setup',
+    refuseAt: 'none' | 'first' | 'second' = 'none',
+  ) {
+    const writes: { settings: Record<string, string>; secrets: unknown }[] = [];
+    const choiceRequests: string[] = [];
+    stubApi({
+      'GET /modules': () => ({ modules: [] }),
+      'GET /integrations': () => ({
+        integrations: [
+          integration({
+            key: 'seerr',
+            name: 'Seerr',
+            state,
+            fields: asks,
+            secrets: [integrationSecret({ label: 'API key', isSet: true, source: 'typed' })],
+          }),
+        ],
+      }),
+      'GET /integrations/{key}/fields/{field}/choices': ({ path }) => {
+        choiceRequests.push(path['field'] ?? '');
+        return { choices: [integrationChoice({ value: 'u-2', label: 'Jo' })] };
+      },
+      'PUT /integrations/{key}': ({ body }) => {
+        writes.push({ settings: body.settings, secrets: body.secrets });
+        if (refuseAt === 'first' && writes.length === 1) {
+          return refuse(422, 'That key has a character it cannot have.');
+        }
+        if (refuseAt === 'second' && writes.length === 2) {
+          return refuse(422, 'That user cannot file asks.');
+        }
+        return integration({ key: 'seerr', name: 'Seerr', state: 'connected', fields: asks });
+      },
+    });
+    renderUi(<AdminPage />, { route: '/integrations', surface: 'admin' });
+    return { writes, choiceRequests };
+  }
+
+  it('is drawn but off until the connection is made, and asks for no list yet', async () => {
+    const { choiceRequests } = seerr('needs_setup');
+    await userEvent.click(await screen.findByRole('button', { name: 'Set up' }));
+    const dialog = within(await screen.findByRole('dialog', { name: 'Set up Seerr' }));
+    expect(dialog.getByRole('combobox', { name: 'Who files asks' })).toBeDisabled();
+    expect(dialog.getByText('Save the address and key first.')).toBeVisible();
+    expect(choiceRequests).toEqual([]);
+  });
+
+  it('is one write when only the pick changed', async () => {
+    const { writes } = seerr('connected');
+    const dialog = await open();
+    await dialog.findByRole('option', { name: 'Jo' });
+    await userEvent.selectOptions(dialog.getByRole('combobox', { name: 'Who files asks' }), 'Jo');
+    await userEvent.click(dialog.getByRole('button', { name: 'Save' }));
+    await waitFor(() => {
+      expect(writes).toEqual([
+        { settings: { address: 'https://a.test', request_user_id: 'u-2' }, secrets: undefined },
+      ]);
+    });
+  });
+
+  it('is two writes, in order, when a key is typed beside the pick: the second has no keys', async () => {
+    const { writes } = seerr('connected');
+    const dialog = await open();
+    await dialog.findByRole('option', { name: 'Jo' });
+    await userEvent.selectOptions(dialog.getByRole('combobox', { name: 'Who files asks' }), 'Jo');
+    await userEvent.type(dialog.getByLabelText(/API key/), TYPED);
+    await userEvent.click(dialog.getByRole('button', { name: 'Save' }));
+    await waitFor(() => {
+      expect(writes).toHaveLength(2);
+    });
+    // The keys go first, with the pick as it was; the pick alone goes second.
+    expect(writes[0]).toEqual({
+      settings: { address: 'https://a.test', request_user_id: '' },
+      secrets: { API_KEY: TYPED },
+    });
+    expect(writes[1]).toEqual({
+      settings: { address: 'https://a.test', request_user_id: 'u-2' },
+      secrets: undefined,
+    });
+  });
+
+  it('is two writes when the address changes beside the pick', async () => {
+    const { writes } = seerr('connected');
+    const dialog = await open();
+    await dialog.findByRole('option', { name: 'Jo' });
+    await userEvent.selectOptions(dialog.getByRole('combobox', { name: 'Who files asks' }), 'Jo');
+    const address = dialog.getByRole('textbox', { name: /Seerr address/ });
+    await userEvent.clear(address);
+    await userEvent.type(address, 'https://b.test');
+    await userEvent.click(dialog.getByRole('button', { name: 'Save' }));
+    await waitFor(() => {
+      expect(writes).toHaveLength(2);
+    });
+    expect(writes[0]?.settings).toEqual({ address: 'https://b.test', request_user_id: '' });
+    expect(writes[1]?.settings).toEqual({ address: 'https://b.test', request_user_id: 'u-2' });
+  });
+
+  it('tries no second write when the first is refused', async () => {
+    const { writes } = seerr('connected', 'first');
+    const dialog = await open();
+    await dialog.findByRole('option', { name: 'Jo' });
+    await userEvent.selectOptions(dialog.getByRole('combobox', { name: 'Who files asks' }), 'Jo');
+    await userEvent.type(dialog.getByLabelText(/API key/), TYPED);
+    await userEvent.click(dialog.getByRole('button', { name: 'Save' }));
+    expect(await dialog.findByText('That key has a character it cannot have.')).toBeVisible();
+    expect(writes).toHaveLength(1);
+  });
+
+  it('keeps the first save and says the pick was not saved when the second is refused', async () => {
+    const { writes } = seerr('connected', 'second');
+    const dialog = await open();
+    await dialog.findByRole('option', { name: 'Jo' });
+    await userEvent.selectOptions(dialog.getByRole('combobox', { name: 'Who files asks' }), 'Jo');
+    await userEvent.type(dialog.getByLabelText(/API key/), TYPED);
+    await userEvent.click(dialog.getByRole('button', { name: 'Save' }));
+    expect(await dialog.findByText('Saved. The pick was not.')).toBeVisible();
+    // The server's sentence sits on the pick's own field, and the dialog stays open.
+    expect(dialog.getByText('That user cannot file asks.')).toBeVisible();
+    expect(writes).toHaveLength(2);
+    // The key was saved: its box does not still hold it.
+    expect(dialog.getByLabelText(/API key/)).toHaveValue('');
+  });
+});
+
+describe('Test', () => {
+  it('draws the server sentence when a test is refused for coming too soon', async () => {
+    stubApi({
+      'GET /modules': () => ({ modules: [] }),
+      'GET /integrations': () => ({ integrations: [integration()] }),
+      'POST /integrations/{key}/test': () => refuse(429, 'Tested a moment ago. Try again soon.'),
+    });
+    renderUi(<AdminPage />, { route: '/integrations', surface: 'admin' });
+    await userEvent.click(await screen.findByRole('button', { name: 'Test' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Tested a moment ago. Try again soon.',
+    );
   });
 });

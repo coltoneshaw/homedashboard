@@ -19,7 +19,7 @@ export const cannotConnectWords = {
   no_seal_key: 'Set INTEGRATIONS_SEAL_KEY on the server, then restart it.',
   no_public_url: 'Set PUBLIC_URL on the server to the address this site opens at.',
   public_url_not_https: 'This service takes only https. Set PUBLIC_URL to an https address.',
-  missing_client: 'Type the client id and client secret under Keys.',
+  missing_client: 'Type the client ID and client secret in Set up.',
 } as const;
 
 /**
@@ -39,8 +39,7 @@ export function toDoAfter(
   kind: 'wrong_key' | 'missing_permission' | 'unreachable',
   missing: string,
 ) {
-  if (kind === 'wrong_key')
-    return 'The key was refused. Type it again under Keys, or connect again.';
+  if (kind === 'wrong_key') return 'The key was refused. Type it again in Edit, or connect again.';
   if (kind === 'missing_permission') {
     return missing === ''
       ? 'The key works but is not allowed to do this. Give it more permission.'
@@ -76,7 +75,7 @@ export function testWords(
 /**
 What a key held by the server's environment says, with no variable name.
 */
-export const environmentWords = 'Set on the server. It cannot be changed here.';
+export const environmentWords = 'Set on the server.';
 
 /**
 Said once on a card when keys cannot be typed because the server has no seal
