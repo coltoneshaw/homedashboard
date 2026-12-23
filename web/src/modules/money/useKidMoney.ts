@@ -4,10 +4,12 @@ import { useFrame, useSession } from '@/shared/board';
 import { moneyKeys } from './useBudget';
 
 /**
-The cache key of a kid's Money answer, by who it is about (0: nobody named).
+The cache key of a kid's Money answer, by who it is about and who asked (0:
+nobody). One reader's answer is never drawn for the next: a kid who signs in
+over another, or over a parent, starts at Loading, not at what they were sent.
 */
-export function kidMoneyKey(reads: number) {
-  return moneyKeys.sub('kid', { reads });
+export function kidMoneyKey(reads: number, by: number) {
+  return moneyKeys.sub('kid', { reads, by });
 }
 
 /**
@@ -31,7 +33,7 @@ export function useKidMoney() {
   return useQuery({
     // Who reads decides what is asked: nothing is asked while the session is on its way. A session that failed names nobody.
     enabled: !session.isPending,
-    queryKey: kidMoneyKey(reads),
+    queryKey: kidMoneyKey(reads, signedIn ?? 0),
     queryFn: () => api('GET /money/kid', personId === undefined ? {} : { query: { personId } }),
     staleTime: 30_000,
   });
