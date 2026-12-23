@@ -12,25 +12,56 @@ import (
 // goal's ordinary rate: what a whole period asks for the days it has, so the
 // pace, the ask and the chip are what they would be in a full period. Every
 // number shown is still the goal's own target. A short period can only help:
-// meeting its ordinary share is on track, only the own target is done, and
-// it is never behind.
+// meeting its ordinary share is on track, only the own target is done, it is
+// never behind, and it gives no push on the day the goal is made or when its
+// ordinary share is less than one whole unit.
 func addsUp(in inputs) Facts {
 	f := judge(in)
-	if !in.isPaced() || in.def.Weekdays != 0 || !in.isCutShort() {
+	if !in.isPaced() || !in.isCutShort() {
 		return f
 	}
-	own := in.trk.Target
-	f.Of = own
-	f.PerMille, f.DuePerMille = perMille(f.Done, own), perMille(f.Due, own)
+	if in.def.Weekdays == 0 { // a habit on fixed days counts its own items
+		own := in.trk.Target
+		f.Of = own
+		f.PerMille, f.DuePerMille = perMille(f.Done, own), perMille(f.Due, own)
+		switch {
+		case f.Reason == ReasonDone && f.Done < own:
+			f.Health, f.Reason = OnTrack, ReasonNone
+		case f.Reason == ReasonCapPassed && f.Done <= own:
+			f.Health, f.Reason = OnTrack, ReasonNone
+		case f.Health == Behind:
+			f.Health = Push
+		}
+	}
+	// No nudge on the day the goal is made, nor for a short period whose
+	// ordinary share is less than one whole unit.
 	switch {
-	case f.Reason == ReasonDone && f.Done < own:
+	case f.Health != Push:
+	case in.ordinaryShare() < quantity.Scale:
 		f.Health, f.Reason = OnTrack, ReasonNone
-	case f.Reason == ReasonCapPassed && f.Done <= own:
+	case in.asOf == in.start && !in.hasEntry():
+		f.Health, f.Reason = NoHealth, ReasonNotStarted
+	case in.asOf == in.start:
 		f.Health, f.Reason = OnTrack, ReasonNone
-	case f.Health == Behind:
-		f.Health = Push
 	}
 	return f
+}
+
+// ordinaryShare is what the running period, cut short, asks at the goal's
+// ordinary rate, rounded down to the goal's own step: for a habit on fixed
+// days, its scheduled days inside the cut week that are not skipped.
+func (in inputs) ordinaryShare() quantity.Quantity {
+	u, from, to := in.period()
+	if in.def.Weekdays == 0 {
+		return atOrdinaryRate(in.trk.Target, u, from, to, in.def.Step)
+	}
+	var n int64
+	for day := from; !day.After(to); day = day.AddDays(1) {
+		if in.def.Weekdays.Has(day.Weekday()) && !isSkipped(day, in.skips) {
+			n++
+		}
+	}
+	return quantity.Whole(n)
 }
 
 // isCutShort reports whether the running period of a repeating goal is

@@ -181,10 +181,12 @@ func fixedDays(in inputs, f *Facts) {
 	f.Due = ticks(due)
 	f.Share = ticks(1)
 	itemFacts(f, int64(short))
+	isCut := from != u.From || to != u.To
 	switch {
-	case short >= 2:
+	case short >= 2 && !isCut:
 		f.Health = Behind
 	case short >= 1:
+		// A week cut short by the start or a stop is never behind.
 		f.Health = Push
 	case items > 0 && done == items:
 		f.Health, f.Reason = OnTrack, ReasonDone

@@ -44,6 +44,11 @@ func TestAShortPeriodKeepsItsTarget(t *testing.T) {
 		Frame: FrameByDate, Rhythm: RhythmWeek,
 		StartOn: day("2027-01-05"), DueOn: day("2027-03-31"),
 	}
+	twoMiles, milesTrack2 := weekly(CountSum, "2", RhythmDay)
+	fiveMiles, milesTrack5 := weekly(CountSum, "5", RhythmDay)
+	fromSaturday := func(d Definition) Definition {
+		return with(d, func(d *Definition) { d.StartOn = day("2027-01-09") })
+	}
 	stopped := func(d Definition) Definition {
 		return with(d, func(d *Definition) { d.ScoreUntil = day("2027-01-13") })
 	}
@@ -72,12 +77,16 @@ func TestAShortPeriodKeepsItsTarget(t *testing.T) {
 		{"habit item by item, mid first week", habitEach, habitTrack, ticked, "2027-01-07", "on_track/ done 1.0 of 3.0 (333) due 0.0 share 1.0 short 0 ask 1.0 by Jan 10 streak 0/0"},
 		{"habit item by item, last day of first week", habitEach, habitTrack, ticked, "2027-01-10", "on_track/ done 1.0 of 3.0 (333) due 1.0 share 1.0 short 0 ask 1.0 by Jan 10 streak 0/0"},
 		{"habit item by item, a full week", habitEach, habitTrack, ticked, "2027-01-14", "on_track/ done 2.0 of 3.0 (666) due 1.0 share 1.0 short 0 ask 1.0 by Jan 17 streak 0/0 [Jan 5..Jan 10 left_out]"},
+		{"habit item by item, made on Saturday, Sunday", fromSaturday(habitEach), habitTrack, nil, "2027-01-10", "on_track/ done 0.0 of 3.0 (0) due 0.0 share 1.0 short 0 streak 0/0"},
+		{"habit item by item, made on Saturday, one done, Sunday", fromSaturday(habitEach), habitTrack, ticksOn("2027-01-09"), "2027-01-10", "on_track/ done 1.0 of 3.0 (333) due 0.0 share 1.0 short 0 streak 0/0"},
 		// Ten miles a week, paced by the day (rule 1).
 		{"miles by the day, first day", milesDay, milesTrack, miles, "2027-01-05", "none/not_started done 0.0 of 10.0 (0) due 0.0 share 1.4 short 0 running Jan 5..Jan 5 0.0 of 1.5 left 0.0 ask 1.5 by Jan 5 streak 0/0"},
 		{"miles by the day, mid first week", milesDay, milesTrack, miles, "2027-01-07", "on_track/ done 4.0 of 10.0 (400) due 2.8 share 1.4 short 0 running Jan 7..Jan 7 0.0 of 1.2 left 0.0 ask 1.2 by Jan 7 streak 0/0"},
 		{"miles by the day, last day of first week", milesDay, milesTrack, miles, "2027-01-10", "push/ done 4.0 of 10.0 (400) due 7.1 share 1.4 short 2176 running Jan 10..Jan 10 0.0 of 4.5 left 0.0 ask 4.5 by Jan 10 streak 0/0"},
 		{"miles by the day, a full week", milesDay, milesTrack, miles, "2027-01-14", "on_track/ done 5.0 of 10.0 (500) due 4.3 share 1.4 short 0 running Jan 14..Jan 14 0.0 of 1.3 left 0.0 ask 1.3 by Jan 14 streak 0/0 [Jan 5..Jan 10 left_out]"},
 		{"miles by the day, stopped mid-week", stopped(milesDay), milesTrack, miles, "2027-01-14", "on_track/ done 5.0 of 10.0 (500) due 2.8 share 1.4 short 0 running Jan 13..Jan 13 2.0 of 1.2 left 0.0 met ask 0.0 by Jan 13 streak 0/0 [Jan 5..Jan 10 left_out]"},
+		{"two miles by the day, made on Saturday, Sunday", fromSaturday(twoMiles), milesTrack2, miles, "2027-01-10", "on_track/ done 0.0 of 2.0 (0) due 0.3 share 0.3 short 1000 running Jan 10..Jan 10 0.0 of 0.5 left 0.0 ask 0.5 by Jan 10 streak 0/0"},
+		{"five miles by the day, made on Saturday, Sunday", fromSaturday(fiveMiles), milesTrack5, nil, "2027-01-10", "push/ done 0.0 of 5.0 (0) due 0.7 share 0.7 short 1000 running Jan 10..Jan 10 0.0 of 1.4 left 0.0 ask 1.4 by Jan 10 streak 0/0"},
 		// Ten miles a week, judged by the week (rule 2).
 		{"miles by the week, first day", milesWeek, milesTrack, miles, "2027-01-05", "none/not_started done 0.0 of 10.0 (0) due 0.0 share 10.0 short 0 running Jan 5..Jan 10 0.0 of 10.0 left 0.0 ask 8.5 by Jan 10 streak 0/0"},
 		{"miles by the week, last day of first week", milesWeek, milesTrack, miles, "2027-01-10", "on_track/ done 4.0 of 10.0 (400) due 0.0 share 10.0 short 0 running Jan 5..Jan 10 4.0 of 10.0 left 0.0 ask 4.5 by Jan 10 streak 0/0"},
@@ -85,6 +94,8 @@ func TestAShortPeriodKeepsItsTarget(t *testing.T) {
 		// A habit on Monday, Wednesday and Friday.
 		{"fixed days, first day", fixed, habitTrack, ticked, "2027-01-05", "none/not_started done 0.0 of 3.0 (0) due 0.0 share 1.0 short 0 running Jan 5..Jan 10 0.0 of 3.0 left 0.0 ask 1.0 by Jan 6 streak 0/0"},
 		{"fixed days, last day of first week", fixed, habitTrack, ticked, "2027-01-10", "push/ done 1.0 of 3.0 (333) due 2.0 share 1.0 short 1000 running Jan 5..Jan 10 1.0 of 3.0 left 0.0 streak 0/0"},
+		{"fixed days, nothing ticked, last day of first week", fixed, habitTrack, nil, "2027-01-10", "push/ done 0.0 of 3.0 (0) due 2.0 share 1.0 short 2000 running Jan 5..Jan 10 0.0 of 3.0 left 0.0 streak 0/0"},
+		{"fixed days, nothing ticked, stopped mid-week", stopped(fixed), habitTrack, ticksOn("2027-01-06"), "2027-01-14", "push/ done 0.0 of 3.0 (0) due 1.0 share 1.0 short 1000 running Jan 11..Jan 13 0.0 of 3.0 left 0.0 ask 1.0 by Jan 13 streak 0/0 [Jan 5..Jan 10 left_out]"},
 		{"fixed days, a full week", fixed, habitTrack, ticked, "2027-01-14", "on_track/ done 2.0 of 3.0 (666) due 2.0 share 1.0 short 0 running Jan 11..Jan 17 2.0 of 3.0 left 0.0 ask 1.0 by Jan 15 streak 0/0 [Jan 5..Jan 10 left_out]"},
 		// Thirty a month paced by the week (rule 1), from the 20th.
 		{"books by the month, first day", booksMonth, booksTrack, books, "2027-01-20", "none/not_started done 0.0 of 30.0 (0) due 0.0 share 6.4 short 0 running Jan 20..Jan 24 0.0 of 5.0 left 0.0 ask 5.0 by Jan 24 streak 0/0"},
