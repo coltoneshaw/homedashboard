@@ -363,7 +363,7 @@ func TestATypedKeyCanBeClearedOnceTheEnvironmentHasIt(t *testing.T) {
 	if err := w.DB.IntegrationSecretSet(t.Context(), "seerr", "API_KEY", sealed, nil); err != nil {
 		t.Fatal(err)
 	}
-	if status, body := w.do(t, withPIN(w.alex, alexPIN), http.MethodDelete, seerrSecret, nil); status != http.StatusNoContent {
+	if status, body := w.do(t, withPIN(w.alex, alexPIN), http.MethodDelete, seerrSecret, nil); status != http.StatusOK {
 		t.Fatalf("clear: %d %s", status, body)
 	}
 	if rows, err := w.DB.IntegrationSecrets(t.Context(), ""); err != nil || len(rows) != 0 {

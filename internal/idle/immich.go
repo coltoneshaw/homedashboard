@@ -114,6 +114,7 @@ func (s *Service) Integrations() []home.Integration {
 			_, err := s.albums(ctx, conn)
 			return err
 		},
+		Hint: s.hint,
 		Sync: &home.Sync{Every: immichSyncEvery, Run: s.pull},
 	}}
 }
@@ -561,4 +562,26 @@ func fetchPreview(ctx context.Context, conn *outside.Conn, id string) (Image, er
 		return Image{}, fmt.Errorf("idle: immich image was not a picture: %w", outside.ErrUnreachable)
 	}
 	return Image{Bytes: raw, ContentType: kind}, nil
+}
+
+// noPhotosHint is what Admin says beside an Immich whose album holds none.
+const noPhotosHint = "Connected. That album has no photos."
+
+// hint tells a parent that a connected Immich gave no photo. It reads only
+// what is kept: a sync has found the album (the row says so only then, and a
+// Check alone writes none) and kept no photo from it.
+func (s *Service) hint(ctx context.Context, _ map[string]string, state string) string {
+	if state != kit.IntegrationConnected {
+		return ""
+	}
+	album, err := getKeptAlbum(ctx, s.deps.DB)
+	if err != nil || !album.Found {
+		return ""
+	}
+	n, err := store.QueryOne(ctx, s.deps.DB, "count kept immich photos", store.Value[int],
+		`SELECT count(*) FROM idle_immich_photos`)
+	if err != nil || n > 0 {
+		return ""
+	}
+	return noPhotosHint
 }

@@ -51,6 +51,7 @@ function show(overrides: Parameters<typeof integration>[0], writes: unknown[] = 
     },
     'DELETE /integrations/{key}/secrets/{name}': ({ path }) => {
       writes.push(['clear', path['name']]);
+      return kept;
     },
     'POST /integrations/{key}/test': ({ path }) => {
       tried.push(path['key'] ?? '');
