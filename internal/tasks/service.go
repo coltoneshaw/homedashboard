@@ -229,3 +229,4 @@ func (s *Service) visible(ctx context.Context, id int64, viewer auth.Principal) 
 	}
 	return t, nil
 }
+// throwaway: mixed
