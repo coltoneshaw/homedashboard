@@ -10,29 +10,33 @@ import (
 // so the singular is made from it by a small rule, used only beside exactly
 // one: "1 pull-up", never "1 pull-ups".
 //
-// The rule works on the first word group before " of ", so "glasses of
-// water" becomes "glass of water". On the last word of that group:
-//   - a word that does not end in s is left alone ("feet", "km");
-//   - "ss", "us", "is" and "ies" endings are left as typed: "bonus" and
-//     "glass" are already singular, and "ies" cannot be told apart
-//     ("berries" is "berry", "cookies" is "cookie");
-//   - "sses", "xes", "ches" and "shes" lose "es" ("glasses", "boxes",
-//     "lunches", "dishes");
-//   - any other word ending in s loses the s ("books", "pull-ups", "lbs").
-//
-// Words of two letters or fewer are left alone.
+// The rule is narrow on purpose: a wrong word is worse than a plural beside
+// one, so a unit it is unsure of stays exactly as typed. It works on the
+// word before " of " if there is one, else the last word, and keeps its
+// capitals:
+//   - a word of two letters or fewer, an all-capital word ("KM"), "lbs",
+//     and a word that does not end in s are left as typed;
+//   - "ies", "oes", "ves", "ches", "ss", "us" and "is" endings are left as
+//     typed ("berries", "potatoes", "loaves", "headaches", "bonus");
+//   - "sses", "xes" and "shes" lose "es" ("glasses", "boxes", "dishes");
+//   - other "ses" and "zes" endings are left as typed, since "buses" and
+//     "quizzes" cannot be told from "cases" and "sizes" by ending alone;
+//   - any other "es" loses only the s ("miles", "pages", "times");
+//   - any other word ending in s loses the s ("pull-ups", "laps").
 func singularUnit(unit string) string {
 	head, tail, hasOf := strings.Cut(unit, " of ")
 	i := strings.LastIndexByte(head, ' ')
 	word := head[i+1:]
 	lower := strings.ToLower(word)
 	switch {
-	case len(word) <= 2 || !strings.HasSuffix(lower, "s"):
+	case len(word) <= 2 || word == strings.ToUpper(word) || lower == "lbs" || !strings.HasSuffix(lower, "s"):
 		return unit
-	case hasSuffixAny(lower, "ss", "us", "is", "ies"):
+	case hasSuffixAny(lower, "ies", "oes", "ves", "ches", "ss", "us", "is"):
 		return unit
-	case hasSuffixAny(lower, "sses", "xes", "ches", "shes"):
+	case hasSuffixAny(lower, "sses", "xes", "shes"):
 		word = word[:len(word)-2]
+	case hasSuffixAny(lower, "ses", "zes"):
+		return unit
 	default:
 		word = word[:len(word)-1]
 	}

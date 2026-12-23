@@ -194,7 +194,8 @@ func optDate(d dates.Date) *string {
 func presentTrack(v *view, g *scoredGoal, t *scoredTrack, o presentOpts) wire.GoalTrack {
 	f := t.facts
 	w := wordsFor(g)
-	label, tone := chip(f, g.def)
+	w.past = g.asOf != v.today
+	label, tone := chip(f, g.def, w.past)
 	ids := logPersonIDs(g.row, t.row, g.people, v.people, g.asOf)
 	out := wire.GoalTrack{
 		TrackID: t.row.ID, PersonID: t.row.PersonID,
@@ -245,14 +246,14 @@ func fraction(perMille int) *float64 {
 // sections 15.1 and 15.2). A goal that stands alone, and a habit on fixed
 // days, lead with the streak: push and behind share the tone attention and
 // invite rather than warn. A goal with no status has no chip.
-func chip(f score.Facts, d score.Definition) (label, tone string) {
+func chip(f score.Facts, d score.Definition, past bool) (label, tone string) {
 	window := windowWord(d)
 	gentle := isGentle(f, d)
 	switch f.Health {
 	case score.OnTrack:
 		switch {
 		case f.Reason == score.ReasonDone:
-			return thisDay("Done this " + window), toneCalm
+			return thisDay("Done this "+window, past), toneCalm
 		case f.Reason == score.ReasonReached && !gentle:
 			return "Reached", toneGood
 		default:
@@ -276,7 +277,7 @@ func chip(f score.Facts, d score.Definition) (label, tone string) {
 		}
 	case score.Over:
 		if f.Reason == score.ReasonCapPassed {
-			return thisDay("Over this " + window), toneAttention
+			return thisDay("Over this "+window, past), toneAttention
 		}
 		return "Over", toneAttention
 	case score.NoHealth:
@@ -371,6 +372,8 @@ type wording struct {
 	def      score.Definition
 	shape    score.Shape
 	isTick   bool
+	// past is that the goal is shown as of a day before today.
+	past bool
 }
 
 // wordsFor is the wording of a goal: its type's templates with its own unit.
@@ -452,7 +455,7 @@ func (w wording) running(f score.Facts) *wire.GoalRunning {
 	label, inWords, _ := w.line(l, map[string]string{
 		"{done}": w.amount(r.Done), "{of}": w.amount(r.Of), "{rhythm}": word,
 	}, map[string]quantity.Quantity{"{done}": r.Done, "{of}": r.Of})
-	label, inWords = thisDay(label), thisDay(inWords)
+	label, inWords = thisDay(label, w.past), thisDay(inWords, w.past)
 	out := &wire.GoalRunning{
 		From: kit.Date(r.From), To: kit.Date(r.To), DoneMilli: r.Done.Reveal(), IsMet: r.Met,
 		Label: label, LabelInWords: inWords,
@@ -468,8 +471,14 @@ func (w wording) running(f score.Facts) *wire.GoalRunning {
 }
 
 // thisDay says "today" for a daily window: "1 of 2 times today", not "this
-// day".
-func thisDay(s string) string { return strings.ReplaceAll(s, " this day", " today") }
+// day". For a goal shown as of a past day it says "that day", which is
+// right for any day.
+func thisDay(s string, past bool) string {
+	if past {
+		return strings.ReplaceAll(s, " this day", " that day")
+	}
+	return strings.ReplaceAll(s, " this day", " today")
+}
 
 // perMille is done over of in parts per thousand, held at 1000.
 func perMille(done, of quantity.Quantity) int {

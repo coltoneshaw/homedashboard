@@ -60,7 +60,7 @@ func TestToneFollowsTheRule(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
-			label, tone := chip(tc.facts, tc.def)
+			label, tone := chip(tc.facts, tc.def, false)
 			if label != tc.label || tone != tc.tone {
 				t.Errorf("chip is %q in %s, want %q in %s", label, tone, tc.label, tc.tone)
 			}
@@ -78,7 +78,7 @@ func TestWordsNeverScold(t *testing.T) {
 	for _, def := range []score.Definition{weeklyHabit, onFixedDays} {
 		for _, h := range healths {
 			for _, r := range reasons {
-				label, tone := chip(score.Facts{Family: score.FamilyStandsAlone, Health: h, Reason: r}, def)
+				label, tone := chip(score.Facts{Family: score.FamilyStandsAlone, Health: h, Reason: r}, def, false)
 				lower := strings.ToLower(label)
 				for _, word := range []string{"failed", "missed", "behind", "!"} {
 					if strings.Contains(lower, word) {

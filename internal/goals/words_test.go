@@ -154,29 +154,43 @@ func TestPaceOfAHabit(t *testing.T) {
 // types, including the words it leaves alone.
 func TestSingularUnit(t *testing.T) {
 	t.Parallel()
-	for in, want := range map[string]string{
-		"pull-ups":         "pull-up",
-		"pages":            "page",
-		"times":            "time",
-		"books":            "book",
-		"lbs":              "lb",
-		"glasses":          "glass",
-		"boxes":            "box",
-		"lunches":          "lunch",
-		"dishes":           "dish",
-		"glasses of water": "glass of water",
-		"Pull-Ups":         "Pull-Up",
-		"minutes":          "minute",
-		"feet":             "feet",
-		"km":               "km",
-		"bonus":            "bonus",
-		"glass":            "glass",
-		"berries":          "berries",
-		"dollars":          "dollar",
-		"":                 "",
+	for _, tc := range []struct{ in, want string }{
+		{"pull-ups", "pull-up"},
+		{"push-ups", "push-up"},
+		{"minutes", "minute"},
+		{"pages", "page"},
+		{"glasses", "glass"},
+		{"glasses of water", "glass of water"},
+		{"laps", "lap"},
+		{"miles", "mile"},
+		{"books", "book"},
+		{"dollars", "dollar"},
+		{"classes", "class"},
+		{"berries", "berries"},
+		{"feet", "feet"},
+		{"km", "km"},
+		{"KM", "KM"},
+		{"sheep", "sheep"},
+		{"times", "time"},
+		{"headaches", "headaches"},
+		{"potatoes", "potatoes"},
+		{"loaves", "loaves"},
+		{"buses", "buses"},
+		{"quizzes", "quizzes"},
+		{"boxes", "box"},
+		{"dishes", "dish"},
+		{"lunches", "lunches"},
+		{"lbs", "lbs"},
+		{"mins", "min"},
+		{"Pages", "Page"},
+		{"Pull-Ups", "Pull-Up"},
+		{"bonus", "bonus"},
+		{"glass", "glass"},
+		{"", ""},
+		{"page", "page"},
 	} {
-		if got := singularUnit(in); got != want {
-			t.Errorf("singularUnit(%q) = %q, want %q", in, got, want)
+		if got := singularUnit(tc.in); got != tc.want {
+			t.Errorf("singularUnit(%q) = %q, want %q", tc.in, got, tc.want)
 		}
 	}
 }
@@ -210,13 +224,32 @@ func TestChipOfADailyGoal(t *testing.T) {
 	for _, tc := range []struct {
 		name  string
 		facts score.Facts
+		past  bool
 		want  string
 	}{
-		{"done", score.Facts{Family: score.FamilyAddsUp, Health: score.OnTrack, Reason: score.ReasonDone}, "Done today"},
-		{"over", score.Facts{Family: score.FamilyAddsUp, Health: score.Over, Reason: score.ReasonCapPassed}, "Over today"},
+		{"done", score.Facts{Family: score.FamilyAddsUp, Health: score.OnTrack, Reason: score.ReasonDone}, false, "Done today"},
+		{"over", score.Facts{Family: score.FamilyAddsUp, Health: score.Over, Reason: score.ReasonCapPassed}, false, "Over today"},
+		{"done, a past day", score.Facts{Family: score.FamilyAddsUp, Health: score.OnTrack, Reason: score.ReasonDone}, true, "Done that day"},
+		{"over, a past day", score.Facts{Family: score.FamilyAddsUp, Health: score.Over, Reason: score.ReasonCapPassed}, true, "Over that day"},
 	} {
-		if got, _ := chip(tc.facts, daily); got != tc.want {
+		if got, _ := chip(tc.facts, daily, tc.past); got != tc.want {
 			t.Errorf("%s: chip = %q, want %q", tc.name, got, tc.want)
+		}
+	}
+}
+
+// TestThisDayOfAPastDay is that "this day" reads "today" only for today.
+func TestThisDayOfAPastDay(t *testing.T) {
+	t.Parallel()
+	for _, tc := range []struct {
+		past bool
+		want string
+	}{
+		{false, "1 of 2 times today"},
+		{true, "1 of 2 times that day"},
+	} {
+		if got := thisDay("1 of 2 times this day", tc.past); got != tc.want {
+			t.Errorf("thisDay(past=%v) = %q, want %q", tc.past, got, tc.want)
 		}
 	}
 }
