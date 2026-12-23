@@ -135,11 +135,12 @@ func groupE() []scoreCase {
 			due("0"), done("0"), of("12"), health(OnTrack, ReasonNone), running("0", "1"),
 			runningIn("2028-01-01", "2028-01-31"), reached(false),
 			record(Missed), missedLast(true), streak(0, 0))},
-		// The year is cut to 200 days of 365 and the target to 6 (6.575 down).
+		// The year is cut to 200 days of 365. It shows its own 12 and is
+		// paced at its ordinary rate: 12 x 200 / 365 = 6.57, down to 6.
 		// June weighs 16 of 30 days, so W is 6,533,333.
 		{name: "set_up_in_june", def: june, moments: []moment{
-			{on: "2027-07-01", want: []check{of("6"), due("0.489"), health(NoHealth, ReasonNotStarted), running("0", "1")}},
-			{on: "2027-08-01", want: []check{of("6"), due("1.408"), share("0.918"), health(Push, ReasonNone), running("0", "2")}},
+			{on: "2027-07-01", want: []check{of("12"), due("0.489"), health(NoHealth, ReasonNotStarted), running("0", "1")}},
+			{on: "2027-08-01", want: []check{of("12"), due("1.408"), share("0.918"), health(Push, ReasonNone), running("0", "2")}},
 			// That year was cut down, so its mark is left out: neither a hit
 			// nor a miss.
 			{on: "2028-01-01", want: []check{record(LeftOut), missedLast(false), streak(0, 0)}},
@@ -296,12 +297,15 @@ func TestRuleOneAtTheEdges(t *testing.T) {
 		}},
 		{name: "before it starts", def: d, trk: trk, moments: at("2026-10-15", nil,
 			due("0"), health(NoHealth, ReasonNotStarted), running("0", "20"), runningIn("2026-11-01", "2026-11-30"))},
-		// 181 days of 365: 5.950 down to 5. Past the end date a repeating
-		// goal has no running rhythm, and it is not overdue: it is behind.
+		// The year ends on 30 June. It shows its own 12 and is paced at its
+		// ordinary rate: 181 days of 365, 5.950 down to 5. Past the end date
+		// a repeating goal has no running rhythm and is not overdue; cut
+		// short, it is never behind, only push.
 		{name: "a paced year past its end date", def: ended, trk: target("12"), moments: []moment{
-			{on: "2027-07-15", entries: oneEachMonth(2), want: []check{of("5"), due("5"), done("2"), health(Behind, ReasonNone), noRunning, noAsk, daysLeft(-15)}},
-			{on: "2027-07-15", entries: oneEachMonth(5), want: []check{health(OnTrack, ReasonDone), reached(false), noRunning}},
-			{on: "2027-06-30", entries: oneEachMonth(5), want: []check{health(OnTrack, ReasonDone), running("0", "0"), met(true)}},
+			{on: "2027-07-15", entries: oneEachMonth(2), want: []check{of("12"), due("5"), done("2"), health(Push, ReasonNone), noRunning, noAsk, daysLeft(-15)}},
+			{on: "2027-07-15", entries: oneEachMonth(5), want: []check{of("12"), health(OnTrack, ReasonNone), reached(false), noRunning}},
+			{on: "2027-07-15", entries: []Entry{add("2027-06-10", "12")}, want: []check{health(OnTrack, ReasonDone), reached(false), noRunning}},
+			{on: "2027-06-30", entries: oneEachMonth(5), want: []check{health(OnTrack, ReasonNone), running("0", "0"), met(true)}},
 		}},
 		// Raised to 150 from 16 January. Of January's share 15 of 31 days
 		// had come due: 100 x 2,483,870 / 5,000,000 = 49.677. The other

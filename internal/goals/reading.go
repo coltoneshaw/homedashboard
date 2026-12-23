@@ -69,9 +69,8 @@ func scoreTracks(g *scoredGoal, asOf dates.Date) {
 // reading is what one track says, decided by its goal's life first.
 type reading struct {
 	life life
-	// facts are the numbers and lines a screen shows. Open, the kernel's.
-	// Stopped, a repeating goal's own target and what was really done, and
-	// for every kind no pace, running period, ask or catch-up.
+	// facts are the numbers and lines a screen shows: the kernel's, and
+	// stopped, with no pace, running period, ask or catch-up.
 	facts score.Facts
 	// health is the chip's status, and what a roll-up counts.
 	health score.Health
@@ -94,7 +93,7 @@ func readTrack(g *scoredGoal, t *scoredTrack, past bool) reading {
 		r.label, r.tone = chip(t.kernel, g.def, past)
 		return r
 	}
-	r.facts = stoppedFacts(g, t, t.kernel)
+	r.facts = stoppedFacts(g, t.kernel)
 	switch {
 	case g.row.Outcome == "reached":
 		r.health, r.label, r.tone = score.OnTrack, "Reached", toneGood
@@ -119,27 +118,19 @@ func readTracks(g *scoredGoal, past bool) []reading {
 	return out
 }
 
-// stoppedFacts is the facts of a goal that has stopped. The kernel cuts a
-// period's target down to the days the goal lived, which is right for
-// judging a goal that ended on a date and wrong for one stopped part way
-// through a period: a repeating goal shows the target it asked for and what
-// was really done. No stopped goal has a pace to keep, a running period, a
-// next thing to do or a catch-up.
-func stoppedFacts(g *scoredGoal, t *scoredTrack, f score.Facts) score.Facts {
+// stoppedFacts is the facts of a goal that has stopped: the kernel's
+// numbers, which keep a repeating goal's own target in the period it
+// stopped in, with no pace to keep, running period, next thing to do or
+// catch-up. A repeating goal never reaches its target by itself, so a
+// stopped one says whether the period it stopped in did.
+func stoppedFacts(g *scoredGoal, f score.Facts) score.Facts {
 	f.HasDue, f.DuePerMille, f.ShortPerMille = false, 0, 0
 	f.Running = nil
 	f.Ask = nil
 	f.CatchUp = nil
 	f.MissedLast = false
-	if g.row.Frame != string(score.FrameRepeating) || t.row.TargetMilli == nil || !f.HasTarget {
-		return f
+	if g.def.Frame == score.FrameRepeating && f.HasTarget {
+		f.ReachedTarget = g.def.Direction == score.AtLeast && f.Done >= f.Of
 	}
-	target := *t.row.TargetMilli
-	f.Of = target
-	f.PerMille = 0
-	if target > 0 {
-		f.PerMille = int(min(max(int64(f.Done)*1000/int64(target), 0), 1000))
-	}
-	f.ReachedTarget = g.def.Direction == score.AtLeast && f.Done >= target
 	return f
 }
