@@ -533,10 +533,11 @@ func TestEveryPINWriteIsOnADeclaredSide(t *testing.T) {
 		}
 	}
 
-	root := filepath.Join("..", "..")
+	// The walk starts at internal/, one up from this package: every
+	// kit.RequirePIN is in a module or the platform under it.
 	call := regexp.MustCompile(`kit\.RequirePIN\(([^()]*)\)`)
 	found := map[string]int{}
-	err := filepath.WalkDir(filepath.Join(root, "internal"), func(path string, d os.DirEntry, err error) error {
+	err := filepath.WalkDir("..", func(path string, d os.DirEntry, err error) error {
 		if err != nil || d.IsDir() || !strings.HasSuffix(path, ".go") || strings.HasSuffix(path, "_test.go") {
 			return err
 		}
@@ -544,16 +545,17 @@ func TestEveryPINWriteIsOnADeclaredSide(t *testing.T) {
 		if err != nil {
 			return err
 		}
-		rel, err := filepath.Rel(root, path)
+		rel, err := filepath.Rel("..", path)
 		if err != nil {
 			return err
 		}
+		file := "internal/" + filepath.ToSlash(rel)
 		for _, m := range call.FindAllStringSubmatch(string(src), -1) {
-			found[filepath.ToSlash(rel)]++
-			want, ok := requirePINs[filepath.ToSlash(rel)]
+			found[file]++
+			want, ok := requirePINs[file]
 			every := strings.Contains(m[1], "kit.EveryTime")
 			if ok && every != (want.ask == kit.EveryTime) {
-				t.Errorf("%s: kit.RequirePIN(%s) is not on its declared side", rel, m[1])
+				t.Errorf("%s: kit.RequirePIN(%s) is not on its declared side", file, m[1])
 			}
 		}
 		return nil
