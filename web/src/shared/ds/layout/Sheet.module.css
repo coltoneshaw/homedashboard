@@ -21,3 +21,16 @@ to the window behind it.
   display: flex;
   flex-direction: column;
 }
+
+/* On a phone the title takes what the close button leaves and the close button stays whole. */
+@media (max-width: 48em) {
+  .header {
+    gap: var(--mantine-spacing-sm);
+    align-items: flex-start;
+  }
+
+  .header :global(.mantine-Modal-title) {
+    flex: 1;
+    min-width: 0;
+  }
+}

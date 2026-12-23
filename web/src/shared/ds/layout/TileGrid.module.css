@@ -160,3 +160,15 @@ height is left inside that range. A board taller than the screen scrolls.
     flex-direction: column;
   }
 }
+
+/*
+On a phone the grid is one column and the page scrolls, so a row is as tall
+as what is in its tile: a tile never cuts its drawing off to keep to a unit.
+*/
+@media (max-width: 48em) {
+  .grid[data-rows='fixed'],
+  .grid[data-rows='fit'],
+  .grid[data-fill][data-rows='fit'] {
+    grid-auto-rows: minmax(var(--tile-unit, calc(var(--mantine-spacing-xl) * 9.4)), min-content);
+  }
+}

@@ -88,7 +88,9 @@ export function Sheet({ isOpen, onClose, title, lead, aside, actions, children }
           <Modal.Title>
             <Group gap="md" align="center">
               {lead}
-              <Title order={1}>{title}</Title>
+              <Title order={1} phone="pageTitle" lineClamp={2}>
+                {title}
+              </Title>
               {aside ? (
                 <Text size="xl" tone="quiet">
                   {aside}
