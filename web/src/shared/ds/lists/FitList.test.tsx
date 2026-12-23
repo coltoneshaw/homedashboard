@@ -13,7 +13,9 @@ jsdom has no layout, so this draws one. A list is `room` tall. Its rows box
 takes all of it, less the "+N more" line and a gap when the line is drawn
 after it. A row is 40 tall, one under another, or two across when the rows
 are cards (a line of cards is as tall as its tallest, 40 here). The line is
-24 tall and sits under the rows box.
+24 tall and sits under the rows box. `heights` gives each row its own
+height instead (one under another). With `canGrow` the box holding the list
+grows to whatever height the list asks for, as a tile on a phone does.
 */
 const row = 40;
 const line = 24;
@@ -27,7 +29,13 @@ function hasLine(rows: Element) {
   return rows.nextElementSibling?.hasAttribute('data-more') === true;
 }
 
-function layout(room: number, across = 1) {
+interface Layout {
+  readonly across?: number;
+  readonly heights?: readonly number[] | undefined;
+  readonly canGrow?: boolean;
+}
+
+function layout(room: number, { across = 1, heights, canGrow = false }: Layout = {}) {
   const rowsRoom = (rows: Element) => Math.max(0, room - (hasLine(rows) ? line + gap : 0));
   vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockImplementation(function (
     this: HTMLElement,
@@ -44,8 +52,23 @@ function layout(room: number, across = 1) {
       return { top, bottom: top + line, height: line } as DOMRect;
     }
     if (parent && this.getAttribute('role') === 'listitem') {
-      const place = Math.floor([...parent.children].indexOf(this) / across);
+      const index = [...parent.children].indexOf(this);
+      if (heights) {
+        const top = heights.slice(0, index).reduce((sum, height) => sum + height, 0);
+        const height = heights[index] ?? row;
+        return { top, bottom: top + height, height } as DOMRect;
+      }
+      const place = Math.floor(index / across);
       return { top: place * row, bottom: place * row + row, height: row } as DOMRect;
+    }
+    // The line's height, a finger: drawn to be measured.
+    if (this.style.height === 'var(--wall-touch)') {
+      return { top: 0, bottom: line, height: line } as DOMRect;
+    }
+    const asked = this.querySelector<HTMLElement>('[style*="min-height"]');
+    if (canGrow && asked && !isRows(this)) {
+      const height = Math.max(room, Number(asked.style.minHeight.replace('px', '')));
+      return { top: 0, bottom: height, height } as DOMRect;
     }
     const height = isRows(this) ? rowsRoom(this) : room;
     return { top: 0, bottom: height, height } as DOMRect;
@@ -111,7 +134,7 @@ describe('a list in a tile shows whole rows and says what it left out', () => {
     { room: row + gap + line, shown: lists.jobs.slice(0, 2), words: '+3 more' },
     { room: 3 * row, shown: lists.jobs, words: null },
   ])('cards two across in $room show $shown.length and "$words"', ({ room, shown, words }) => {
-    layout(room, 2);
+    layout(room, { across: 2 });
     renderUi(
       <FitList label="The list" noun="jobs" items={lists.jobs} keyOf={(item) => item} isCards>
         {(item) => <Text>{item}</Text>}
@@ -130,7 +153,7 @@ describe('a list in a tile shows whole rows and says what it left out', () => {
   ])(
     'narrow cards three across in $room show $shown.length and "$words"',
     ({ room, shown, words }) => {
-      layout(room, 3);
+      layout(room, { across: 3 });
       renderUi(
         <FitList
           label="The list"
@@ -231,5 +254,78 @@ describe('a tile on a board fades out at its foot when what is in it is taller',
     const body = screen.getByText('Pick the movie').closest('[data-over]');
     if (isOver) expect(body).not.toBeNull();
     else expect(body).toBeNull();
+  });
+});
+
+// The floor: a list keeps the height of its first rows, three where its tile
+// grows with what is in it and one where something fixes the tile's height,
+// with a finger of room for the line when the floor cannot hold every row.
+// Where the room cannot hold a row and its line, there is no floor: the list
+// shows no row, and the layout report counts it as empty.
+describe('a list keeps a floor of whole rows', () => {
+  it.each([
+    {
+      name: 'a tile that grows',
+      room: 0,
+      canGrow: true,
+      grid: false,
+      items: lists.jobs,
+      heights: undefined,
+      floor: 3 * row,
+      list: 3 * row + line,
+    },
+    {
+      name: 'rows of unequal height',
+      room: 0,
+      canGrow: true,
+      grid: false,
+      items: lists.jobs,
+      heights: [40, 80, 40, 40, 40],
+      floor: 160,
+      list: 160 + line,
+    },
+    {
+      name: 'a tile that grows, two rows',
+      room: 0,
+      canGrow: true,
+      grid: false,
+      items: lists.jobs.slice(0, 2),
+      heights: undefined,
+      floor: 2 * row,
+      list: 2 * row,
+    },
+    {
+      name: 'a fixed tile in a grid of auto rows',
+      room: 100,
+      canGrow: false,
+      grid: true,
+      items: lists.jobs,
+      heights: undefined,
+      floor: row,
+      list: row + line,
+    },
+    {
+      name: 'a fixed tile shorter than a row and its line',
+      room: 50,
+      canGrow: false,
+      grid: false,
+      items: lists.jobs,
+      heights: undefined,
+      floor: 0,
+      list: 0,
+    },
+  ])('$name keeps $floor px', ({ room, canGrow, grid, items, heights, floor, list }) => {
+    layout(room, { canGrow, heights });
+    const fitList = (
+      <FitList label="The list" noun="jobs" items={items} keyOf={(item) => item}>
+        {(item) => <Text>{item}</Text>}
+      </FitList>
+    );
+    renderUi(
+      grid ? <div style={{ display: 'grid', gridAutoRows: 'auto' }}>{fitList}</div> : fitList,
+    );
+    const box = screen.getByRole('list', { name: 'The list' });
+    expect(box.style.minHeight).toBe(floor > 0 ? `${String(floor)}px` : '');
+    expect(box.parentElement?.style.minHeight).toBe(list > 0 ? `${String(list)}px` : '');
   });
 });

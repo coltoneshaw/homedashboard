@@ -50,6 +50,19 @@ interface WordsField<Values> extends Shown<Values> {
   pattern?: RegExp;
   patternError?: string;
   /**
+  The field is shown and cannot be typed in: the screen says why beside it.
+  */
+  isDisabled?: boolean;
+  /**
+  A secret that is a key or token rather than a PIN: the plain keyboard, no
+  show button, and nothing the browser may remember.
+  */
+  isKey?: boolean;
+  /**
+  For a key: the most it can hold, so a longer one is never typed or sent.
+  */
+  maxLength?: number;
+  /**
   For a color: the only ones that can be picked, which may depend on what
   is being filled in (the ones nobody else has). Left out, any color can be.
   */
@@ -353,6 +366,30 @@ function FieldInput<Values>({ field, draft, error, onChange }: FieldInputPropert
       );
     }
     case 'secret': {
+      if (field.isKey) {
+        return (
+          <TextInput
+            type="password"
+            label={field.label}
+            description={field.description}
+            required={field.isRequired === true}
+            disabled={field.isDisabled === true}
+            autoComplete="off"
+            spellCheck={false}
+            {...(field.maxLength !== undefined && { maxLength: field.maxLength })}
+            // Keeps a password manager from offering to save a key as a password.
+            data-1p-ignore
+            data-lpignore="true"
+            data-bwignore
+            data-form-type="other"
+            value={words}
+            error={error}
+            onChange={(event) => {
+              write(event.currentTarget.value);
+            }}
+          />
+        );
+      }
       return (
         <PasswordInput
           label={field.label}
@@ -580,6 +617,10 @@ interface FormProperties<Values> {
   */
   isBusy?: boolean;
   /**
+  The form cannot be sent now, and its submit button says so.
+  */
+  isDisabled?: boolean;
+  /**
   Something at the start of the foot, apart from Cancel and the submit: a
   Delete beside them.
   */
@@ -610,6 +651,7 @@ export function Form<Values>({
   onCancel,
   error,
   isBusy = false,
+  isDisabled = false,
   footStart,
   children,
 }: FormProperties<Values>) {
@@ -627,7 +669,7 @@ export function Form<Values>({
   const inFlight = useRef(false);
   const send = async (event: SyntheticEvent) => {
     event.preventDefault();
-    if (isBusy || inFlight.current) return;
+    if (isBusy || isDisabled || inFlight.current) return;
     if (problems.some((problem) => problem !== undefined)) {
       setHasTried(true);
       return;
@@ -652,7 +694,7 @@ export function Form<Values>({
           Cancel
         </Button>
       ) : null}
-      <Button type="submit" disabled={isBusy} {...(isInDialog && { h: 44 })}>
+      <Button type="submit" disabled={isBusy || isDisabled} {...(isInDialog && { h: 44 })}>
         {submitLabel}
       </Button>
     </Group>

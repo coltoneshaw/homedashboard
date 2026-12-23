@@ -14,10 +14,9 @@ const defaults: readonly Placement[] = [
 ];
 
 /**
-The Meals screen, a board drafted on sample data: the week's dinners as
-cards that open full screen with the recipe and what each needs, then the
-grocery list and the freezer. Ticks last while the app is open until the
-Meals endpoints exist.
+The Meals screen: the week's dinners, Monday to Sunday, as cards, then the grocery
+list and the freezer. The dinners come from the server; the list and the
+freezer are still sample until their endpoints exist.
 */
 export function MealsPage() {
   const week = weekOf(useNow().today);

@@ -1,4 +1,4 @@
-import { advance, bigEvery, refill, slotForTurn, slots } from './collage';
+import { advance, bigEvery, full, isTurning, refill, slotForTurn, slots } from './collage';
 import type { Collage, Pace, Photo } from './collage';
 
 /**
@@ -99,16 +99,7 @@ const directions: readonly Direction[] = ['left', 'right', 'up', 'down'];
 /**
 The slots that touch each one, side by side or one above the other.
 */
-export const neighbors: Readonly<Record<string, readonly string[]>> = {
-  big: ['tall-1', 'square-1', 'wide-1', 'square-2'],
-  'tall-1': ['big', 'tall-2', 'square-2', 'wide-2'],
-  'tall-2': ['tall-1', 'wide-2', 'square-3'],
-  'square-1': ['big', 'wide-1'],
-  'wide-1': ['big', 'square-1', 'square-2'],
-  'square-2': ['big', 'tall-1', 'wide-1', 'wide-2'],
-  'wide-2': ['tall-1', 'tall-2', 'square-2', 'square-3'],
-  'square-3': ['tall-2', 'wide-2'],
-};
+export const neighbors = full.neighbors;
 
 function pickOne<T>(items: readonly T[], random: Random): T | undefined {
   return items[Math.floor(random() * items.length)];
@@ -161,6 +152,7 @@ export function step(
   pace: Pace,
   { isCalm, random }: { isCalm: boolean; random: Random },
 ): Show {
+  if (!isTurning(show.collage)) return show;
   const turn = show.collage.turn + 1;
   const slot = slotForTurn(turn, bigEvery(pace));
   let collage = advance(show.collage, photos, pace);

@@ -21,14 +21,17 @@ type Film struct {
 	FetchedAt       time.Time
 	DetailFetchedAt *time.Time
 	IsSample        bool
+	// MediaStatus is Seerr's media status at the last detail read; nil when
+	// Seerr sent no mediaInfo.
+	MediaStatus *int
 }
 
-const filmColumns = `tmdb_key, title, release_date, runtime_min, certification, age, adult, overview, poster_path, fetched_at, detail_fetched_at, is_sample`
+const filmColumns = `tmdb_key, title, release_date, runtime_min, certification, age, adult, overview, poster_path, fetched_at, detail_fetched_at, is_sample, media_status`
 
 func scanFilm(row store.Row) (Film, error) {
 	var f Film
 	err := row.Scan(&f.ID, &f.Title, &f.ReleaseDate, &f.RuntimeMin, &f.Certification, &f.Age, &f.Adult,
-		&f.Overview, &f.PosterPath, &f.FetchedAt, &f.DetailFetchedAt, &f.IsSample)
+		&f.Overview, &f.PosterPath, &f.FetchedAt, &f.DetailFetchedAt, &f.IsSample, &f.MediaStatus)
 	return f, err
 }
 
@@ -43,7 +46,7 @@ func upsertFilm(ctx context.Context, q store.Querier, f Film) error {
 	}
 	return store.Exec(ctx, q, "upsert movie film", `
 INSERT INTO movie_films (`+filmColumns+`)
-VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)
 ON CONFLICT (tmdb_key) DO UPDATE SET
     title = EXCLUDED.title,
     release_date = EXCLUDED.release_date,
@@ -56,9 +59,10 @@ ON CONFLICT (tmdb_key) DO UPDATE SET
     poster_path = EXCLUDED.poster_path,
     fetched_at = EXCLUDED.fetched_at,
     detail_fetched_at = COALESCE(EXCLUDED.detail_fetched_at, movie_films.detail_fetched_at),
-    is_sample = EXCLUDED.is_sample`,
+    is_sample = EXCLUDED.is_sample,
+    media_status = CASE WHEN EXCLUDED.detail_fetched_at IS NULL THEN movie_films.media_status ELSE EXCLUDED.media_status END`,
 		f.ID, f.Title, f.ReleaseDate, f.RuntimeMin, f.Certification, f.Age, f.Adult,
-		f.Overview, f.PosterPath, f.FetchedAt, f.DetailFetchedAt, f.IsSample)
+		f.Overview, f.PosterPath, f.FetchedAt, f.DetailFetchedAt, f.IsSample, f.MediaStatus)
 }
 
 // getFilm reads one film. store.ErrNotFound when it is not kept.
@@ -93,4 +97,35 @@ func oldFilmIDs(ctx context.Context, q store.Querier, cutoff time.Time) ([]int64
 // when a later table points at it, which is how that table keeps it.
 func deleteFilm(ctx context.Context, q store.Querier, id int64) error {
 	return store.ExecOne(ctx, q, "delete movie film", `DELETE FROM movie_films WHERE tmdb_key = $1`, id)
+}
+
+// Poster is the bytes kept for one film's poster.
+type Poster struct {
+	ID        int64
+	Path      string
+	Bytes     []byte
+	FetchedAt time.Time
+}
+
+func scanPoster(row store.Row) (Poster, error) {
+	var p Poster
+	err := row.Scan(&p.ID, &p.Path, &p.Bytes, &p.FetchedAt)
+	return p, err
+}
+
+// getPoster reads a film's kept poster. store.ErrNotFound when none is kept.
+func getPoster(ctx context.Context, q store.Querier, id int64) (Poster, error) {
+	return store.QueryOne(ctx, q, "get movie poster", scanPoster,
+		`SELECT tmdb_key, poster_path, bytes, fetched_at FROM movie_posters WHERE tmdb_key = $1`, id)
+}
+
+// putPoster keeps a poster, replacing the one before it. The film must be
+// kept. The content type is always image/jpeg: only a JPEG is accepted.
+func putPoster(ctx context.Context, q store.Querier, p Poster) error {
+	return store.Exec(ctx, q, "put movie poster", `
+INSERT INTO movie_posters (tmdb_key, poster_path, content_type, bytes, fetched_at)
+VALUES ($1, $2, 'image/jpeg', $3, $4)
+ON CONFLICT (tmdb_key) DO UPDATE SET
+    poster_path = EXCLUDED.poster_path, bytes = EXCLUDED.bytes, fetched_at = EXCLUDED.fetched_at`,
+		p.ID, p.Path, p.Bytes, p.FetchedAt)
 }
