@@ -129,111 +129,133 @@ describe('Add goal', () => {
     }),
   };
 
+  const kindPart = (body: GoalNew) =>
+    Object.fromEntries(
+      [
+        'frame',
+        'rhythm',
+        'period',
+        'targetMilli',
+        'startMilli',
+        'unitLabel',
+        'dueOn',
+        'steps',
+      ].flatMap((key) => (key in body ? [[key, body[key as keyof GoalNew]]] : [])),
+    );
+
   it.each([
     {
+      name: 'a Count for the year',
       kind: 'Count',
       fill: { Target: '10' },
-      sent: { typeKey: 'count', frame: 'year', rhythm: 'month', targetMilli: 10_000 },
-      absent: ['period', 'steps', 'dueOn'],
+      sent: { frame: 'year', rhythm: 'month', targetMilli: 10_000 },
     },
     {
+      name: 'a Count that repeats, asked once how often',
       kind: 'Count',
-      pick: { 'Time frame': 'Repeats' },
+      pick: { 'Time frame': 'Repeats', 'How often': 'Each month' },
       fill: { Target: '3', Unit: 'books' },
       sent: {
-        typeKey: 'count',
         frame: 'repeating',
-        period: 'week',
-        rhythm: 'week',
+        period: 'month',
+        rhythm: 'month',
         targetMilli: 3000,
         unitLabel: 'books',
       },
-      absent: ['dueOn'],
     },
     {
+      name: 'a Habit',
       kind: 'Habit',
       fill: { Target: '4' },
-      sent: {
-        typeKey: 'habit',
-        frame: 'repeating',
-        period: 'week',
-        rhythm: 'week',
-        targetMilli: 4000,
-      },
-      absent: ['unitLabel', 'dueOn'],
+      sent: { frame: 'repeating', period: 'week', rhythm: 'week', targetMilli: 4000 },
     },
     {
+      name: 'a Measure with no end',
       kind: 'Measure',
       pick: { 'Time frame': 'No end' },
       fill: { Target: '165', 'Starts at': '180', Unit: 'lb' },
       sent: {
-        typeKey: 'measure',
         frame: 'open',
         rhythm: 'whole',
         targetMilli: 165_000,
         startMilli: 180_000,
         unitLabel: 'lb',
       },
-      absent: ['period', 'steps'],
     },
     {
+      name: 'a Checklist',
       kind: 'Checklist',
       fill: { Steps: 'Book the tent\n\n Pack the car ' },
       sent: {
-        typeKey: 'checklist',
         frame: 'year',
         steps: [
           { title: 'Book the tent', isGate: false },
           { title: 'Pack the car', isGate: false },
         ],
       },
-      absent: ['rhythm', 'period', 'targetMilli'],
     },
     {
+      name: 'a Countdown',
       kind: 'Countdown',
       fill: { 'By when': '2027-07-12' },
-      sent: { typeKey: 'countdown', frame: 'by_date', dueOn: '2027-07-12' },
-      absent: ['rhythm', 'period', 'targetMilli', 'steps'],
+      sent: { frame: 'by_date', dueOn: '2027-07-12' },
+    },
+    {
+      name: 'a Checklist after a Count was started',
+      kind: 'Checklist',
+      first: { kind: 'Count', fill: { Target: '9', Unit: 'books' } },
+      fill: { Steps: 'One' },
+      sent: { frame: 'year', steps: [{ title: 'One', isGate: false }] },
+    },
+    {
+      name: 'a Countdown after a Count was started',
+      kind: 'Countdown',
+      first: { kind: 'Count', fill: { Target: '9', Unit: 'books' } },
+      fill: { 'By when': '2027-07-12' },
+      sent: { frame: 'by_date', dueOn: '2027-07-12' },
     },
   ] as {
+    name: string;
     kind: string;
+    first?: { kind: string; fill: Record<string, string> };
     pick?: Record<string, string>;
     fill: Record<string, string>;
     sent: Partial<GoalNew>;
-    absent: string[];
-  }[])(
-    'saves a $kind with only what the server takes',
-    async ({ kind, pick = {}, fill, sent, absent }) => {
-      const { made, api } = writes();
-      renderModule(goalsModule, {
-        at: '/goals',
-        api: {
-          ...goalsStubs(),
-          ...api,
-          'GET /goal-types': () => goalTypeList({ types: Object.values(kinds) }),
-        },
-      });
-      await user.click(await screen.findByRole('button', { name: 'Add goal' }));
-      const dialog = await screen.findByRole('dialog', { name: 'Add goal' });
-      await user.type(within(dialog).getByRole('textbox', { name: /Goal/ }), 'Something');
-      await user.selectOptions(within(dialog).getByLabelText('Kind'), kind);
-      for (const [label, option] of Object.entries(pick)) {
-        await user.selectOptions(within(dialog).getByLabelText(label), option);
+  }[])('saves $name with exactly what the server takes', async (row) => {
+    const { kind, first, pick = {}, fill, sent } = row;
+    const { made, api } = writes();
+    renderModule(goalsModule, {
+      at: '/goals',
+      api: {
+        ...goalsStubs(),
+        ...api,
+        'GET /goal-types': () => goalTypeList({ types: Object.values(kinds) }),
+      },
+    });
+    await user.click(await screen.findByRole('button', { name: 'Add goal' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Add goal' });
+    const typeInto = async (values: Record<string, string>) => {
+      for (const [label, text] of Object.entries(values)) {
+        await user.type(within(dialog).getByLabelText(new RegExp(`^${label}`)), text);
       }
-      for (const [label, text] of Object.entries(fill)) {
-        const field = within(dialog).getByLabelText(new RegExp(`^${label}`));
-        await user.type(field, text);
-      }
-      await user.click(within(dialog).getByRole('button', { name: 'Add goal' }));
-      await waitFor(() => {
-        expect(made).toHaveLength(1);
-      });
-      expect(made[0]).toMatchObject(sent);
-      for (const key of absent) {
-        expect(made[0]).not.toHaveProperty(key);
-      }
-    },
-  );
+    };
+    await user.type(within(dialog).getByRole('textbox', { name: /Goal/ }), 'Something');
+    if (first) {
+      await user.selectOptions(within(dialog).getByLabelText('Kind'), first.kind);
+      await typeInto(first.fill);
+    }
+    await user.selectOptions(within(dialog).getByLabelText('Kind'), kind);
+    for (const [label, option] of Object.entries(pick)) {
+      await user.selectOptions(within(dialog).getByLabelText(label), option);
+    }
+    await typeInto(fill);
+    await user.click(within(dialog).getByRole('button', { name: 'Add goal' }));
+    await waitFor(() => {
+      expect(made).toHaveLength(1);
+    });
+    expect(made[0]?.typeKey).toBe(kind.toLowerCase());
+    expect(kindPart(made[0] as GoalNew)).toEqual(sent);
+  });
 
   it('keeps the form open with its values when the server refuses', async () => {
     renderModule(goalsModule, {
@@ -249,7 +271,16 @@ describe('Add goal', () => {
     expect(within(dialog).getByRole('textbox', { name: /Goal/ })).toHaveValue('Swim');
   });
 
-  it('offers only the pace a repeating goal can keep', async () => {
+  it.each([
+    {
+      frame: 'This year',
+      shows: ['Check pace'],
+      hides: ['How often'],
+      paces: ['Each week', 'Each month'],
+    },
+    { frame: 'Repeats', shows: ['How often'], hides: ['Check pace'], paces: [] },
+    { frame: 'No end', shows: [], hides: ['How often', 'Check pace'], paces: [] },
+  ])('asks $shows for $frame and not $hides', async ({ frame, shows, hides, paces }) => {
     renderModule(goalsModule, {
       at: '/goals',
       api: {
@@ -259,12 +290,14 @@ describe('Add goal', () => {
     });
     await user.click(await screen.findByRole('button', { name: 'Add goal' }));
     const dialog = await screen.findByRole('dialog', { name: 'Add goal' });
-    await user.selectOptions(within(dialog).getByLabelText('Time frame'), 'Repeats');
-    await user.selectOptions(within(dialog).getByLabelText('Repeats'), 'Each week');
-    const pace = within(dialog).getByLabelText('Keep pace');
-    expect(within(pace).getByRole('option', { name: 'Each week' })).toBeInTheDocument();
-    expect(within(pace).queryByRole('option', { name: 'Each month' })).not.toBeInTheDocument();
-    expect(within(pace).queryByRole('option', { name: 'All at once' })).not.toBeInTheDocument();
+    await user.selectOptions(within(dialog).getByLabelText('Time frame'), frame);
+    for (const label of shows) expect(within(dialog).getByLabelText(label)).toBeInTheDocument();
+    for (const label of hides)
+      expect(within(dialog).queryByLabelText(label)).not.toBeInTheDocument();
+    if (paces.length > 0) {
+      const options = within(within(dialog).getByLabelText('Check pace')).getAllByRole('option');
+      expect(options.map((each) => each.textContent)).toEqual(paces);
+    }
   });
 
   it.each([

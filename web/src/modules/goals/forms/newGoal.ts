@@ -81,33 +81,30 @@ function isNumberGoal(type: GoalType | undefined): boolean {
 
 /**
 A target or a reading typed in the form's words, 10 miles, as the server
-keeps it, 10000. The one place the two meet.
+keeps it, 10000. The one place the two meet, and one direction only: the form
+never shows milli-units and the edit form has no target. A number with more
+places than a thousandth is rounded to the nearest thousandth, silently.
 */
-function milliOf(typed: string): number {
+export function milliOf(typed: string): number {
   return Math.round(Number(typed) * 1000);
 }
 
 /**
-The paces a goal may keep, by the server's rule: an open goal by each or all
-at once; a repeating one by each or nothing longer than its period; any other
-by any.
+The paces a goal is held to, by the server's rule. A repeating goal is paced
+by how often it repeats, so the parent is asked once. An open goal is paced
+all at once. Any other is checked each week or each month.
 */
 function pacesFor(type: GoalType | undefined, frame: string, period: string): string[] {
   const offered = type?.rhythms ?? [];
-  return offered.filter((rhythm) => {
-    if (frame === 'open') return rhythm === 'each' || rhythm === 'whole';
-    if (frame === 'repeating') {
-      if (rhythm === 'each') return true;
-      const at = calendarOrder.indexOf(rhythm);
-      return at !== -1 && at <= calendarOrder.indexOf(period);
-    }
-    return true;
-  });
+  if (frame === 'repeating') return [period];
+  if (frame === 'open') return offered.filter((rhythm) => rhythm === 'whole' || rhythm === 'each');
+  const checks = offered.filter((rhythm) => rhythm === 'week' || rhythm === 'month');
+  return checks.length > 0 ? checks : offered;
 }
 
-function defaultPace(allowed: readonly string[], frame: string, period: string): string {
-  const byFrame: Record<string, string> = { repeating: period, open: 'whole' };
-  const wanted = byFrame[frame] ?? 'month';
+function defaultPace(allowed: readonly string[], frame: string): string {
+  if (frame === 'repeating') return allowed[0] ?? '';
+  const wanted = frame === 'open' ? 'whole' : 'month';
   return allowed.find((each) => each === wanted) ?? allowed[0] ?? '';
 }
 
@@ -132,7 +129,7 @@ export function settle<Draft extends NewGoalDraft>(
     : (type.frames.find((each) => each === 'year') ?? type.frames[0] ?? '');
   const period = frame === 'repeating' ? periodFor(type, draft.period) : '';
   const allowed = pacesFor(type, frame, period);
-  const pace = allowed.includes(draft.pace) ? draft.pace : defaultPace(allowed, frame, period);
+  const pace = allowed.includes(draft.pace) ? draft.pace : defaultPace(allowed, frame);
   const isSame = frame === draft.frame && period === draft.period && pace === draft.pace;
   return isSame ? draft : { ...draft, frame, period, pace };
 }
@@ -163,7 +160,7 @@ function fieldsOf(types: readonly GoalType[]): FormField<NewGoalDraft>[] {
     {
       kind: 'select',
       key: 'period',
-      label: 'Repeats',
+      label: 'How often',
       options: (draft) => choicesOf(periodLabels, typeOf(draft)?.periods),
       isShown: (draft) => draft.isNew && draft.frame === 'repeating',
     },
@@ -177,18 +174,17 @@ function fieldsOf(types: readonly GoalType[]): FormField<NewGoalDraft>[] {
     {
       kind: 'select',
       key: 'pace',
-      label: 'Keep pace',
+      label: 'Check pace',
       options: (draft) => {
         const type = typeOf(draft);
         return choicesOf(paceLabels, pacesFor(type, draft.frame, draft.period));
       },
-      isShown: isPaced,
+      isShown: (draft) => isPaced(draft) && (draft.frame === 'by_date' || draft.frame === 'year'),
     },
     {
       kind: 'text',
       key: 'target',
       label: 'Target',
-      description: 'A number, like 12',
       isRequired: true,
       pattern: /^\d+(\.\d+)?$/,
       patternError: 'Write a number, like 12',
@@ -207,14 +203,12 @@ function fieldsOf(types: readonly GoalType[]): FormField<NewGoalDraft>[] {
       kind: 'text',
       key: 'unit',
       label: 'Unit',
-      description: 'Like miles or books',
       isShown: (draft) => isPaced(draft) && typeOf(draft)?.unit.label === '',
     },
     {
       kind: 'textarea',
       key: 'steps',
       label: 'Steps',
-      description: 'One on each line',
       isRequired: true,
       isShown: (draft) => draft.isNew && typeOf(draft)?.shape === 'steps',
     },
