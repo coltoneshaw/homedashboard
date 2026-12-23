@@ -22,7 +22,8 @@ const (
 )
 
 // ParentPINHeader carries a parent's PIN on one write from an enrolled
-// screen, which then runs as that parent without a session (ActAsParent).
+// screen, which then runs as that parent, and at a bare unlocked screen
+// signs them in there (ActAsParent).
 const ParentPINHeader = "X-Parent-Pin"
 
 // The roles a person can have, and the scopes a service token can.

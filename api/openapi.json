@@ -1425,6 +1425,92 @@
         ],
         "type": "object"
       },
+      "DayItem": {
+        "additionalProperties": false,
+        "properties": {
+          "cookPersonId": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "endsAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "feedName": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "isAllDay": {
+            "type": "boolean"
+          },
+          "isCook": {
+            "type": "boolean"
+          },
+          "isFamily": {
+            "type": "boolean"
+          },
+          "kind": {
+            "enum": [
+              "event",
+              "dinner"
+            ],
+            "type": "string"
+          },
+          "link": {
+            "$ref": "#/components/schemas/DayLink"
+          },
+          "personIds": {
+            "items": {
+              "format": "int64",
+              "type": "integer"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "startsAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "id",
+          "title",
+          "startsAt",
+          "isAllDay",
+          "isFamily",
+          "personIds",
+          "isCook"
+        ],
+        "type": "object"
+      },
+      "DayLink": {
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "module": {
+            "enum": [
+              "calendar",
+              "meals"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "module",
+          "id"
+        ],
+        "type": "object"
+      },
       "Device": {
         "additionalProperties": false,
         "properties": {
@@ -6906,6 +6992,38 @@
         ],
         "type": "object"
       },
+      "PersonDay": {
+        "additionalProperties": false,
+        "properties": {
+          "date": {
+            "format": "date",
+            "type": "string"
+          },
+          "isMoreForParents": {
+            "type": "boolean"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/DayItem"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "now": {
+            "format": "date-time",
+            "type": "string"
+          }
+        },
+        "required": [
+          "date",
+          "now",
+          "items",
+          "isMoreForParents"
+        ],
+        "type": "object"
+      },
       "PersonDetail": {
         "additionalProperties": false,
         "properties": {
@@ -7051,6 +7169,130 @@
         },
         "required": [
           "people"
+        ],
+        "type": "object"
+      },
+      "PersonLog": {
+        "additionalProperties": false,
+        "properties": {
+          "entries": {
+            "items": {
+              "$ref": "#/components/schemas/PersonLogEntry"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "hasNew": {
+            "type": "boolean"
+          },
+          "more": {
+            "type": "boolean"
+          },
+          "seenAt": {
+            "format": "date-time",
+            "type": "string"
+          }
+        },
+        "required": [
+          "entries",
+          "more",
+          "hasNew"
+        ],
+        "type": "object"
+      },
+      "PersonLogEntry": {
+        "additionalProperties": false,
+        "properties": {
+          "at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "byId": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "id": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "isParents": {
+            "type": "boolean"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "link": {
+            "$ref": "#/components/schemas/PersonLogLink"
+          },
+          "module": {
+            "type": "string"
+          },
+          "personId": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "title": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "personId",
+          "at",
+          "module",
+          "kind",
+          "title",
+          "isParents"
+        ],
+        "type": "object"
+      },
+      "PersonLogLink": {
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "module": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "module",
+          "id"
+        ],
+        "type": "object"
+      },
+      "PersonLogSeen": {
+        "additionalProperties": false,
+        "properties": {
+          "seenAt": {
+            "format": "date-time",
+            "type": "string"
+          }
+        },
+        "required": [
+          "seenAt"
+        ],
+        "type": "object"
+      },
+      "PersonLogSeenInput": {
+        "additionalProperties": false,
+        "properties": {
+          "personId": {
+            "format": "int64",
+            "minimum": 1,
+            "type": "integer"
+          },
+          "upTo": {
+            "format": "date-time",
+            "type": "string"
+          }
+        },
+        "required": [
+          "personId",
+          "upTo"
         ],
         "type": "object"
       },
@@ -9029,7 +9271,7 @@
         "type": "apiKey"
       },
       "parentPin": {
-        "description": "A parent's PIN, sent with one write from an enrolled screen beside its device token. That request alone runs as the parent, with no session opened or ended; a wrong PIN counts toward the screen's lock as at sign-in. Refused with 400 on a read and on operations open to anyone or that work while locked. Never logged.",
+        "description": "A parent's PIN, sent with one write from an enrolled screen beside its device token. The request runs as the parent. At a screen nobody is signed in on that is not kid locked it also signs the parent in there, with the hd_pin cookie on that answer; with someone signed in, or on a locked screen, no session opens or ends. A wrong PIN counts toward the screen's lock as at sign-in. Refused with 400 on a read and on operations open to anyone or that work while locked. Never logged.",
         "in": "header",
         "name": "X-Parent-Pin",
         "type": "apiKey"
@@ -9721,7 +9963,7 @@
         "x-module": "calendar"
       },
       "put": {
-        "description": "Needs a parent: a parent's PIN, a parent signed in through the proxy, or a service token with the admin scope.\n\nReplaces the settings. A feed id that is not a calendar is dropped; a calendar left out does not chime.",
+        "description": "Needs a parent: a parent's PIN, a parent signed in through the proxy, or a service token with the admin scope.\n\nReplaces the settings. Parents only. A feed id that is not a calendar is dropped; a calendar left out does not chime.",
         "operationId": "set-calendar-sounds",
         "requestBody": {
           "content": {
@@ -14040,6 +14282,146 @@
         ]
       }
     },
+    "/log": {
+      "get": {
+        "description": "Needs an enrolled device, a signed-in person or a service token.\n\nNewest first, kept 30 days. Anyone who may read the person's page may read their log, and is sent only the entries about what they may see: an entry about a thing they may not see is left out, as the thing is, and one for parents goes to a parent only. hasNew and seenAt are for the person themselves.",
+        "operationId": "get-person-log",
+        "parameters": [
+          {
+            "description": "Whose log.",
+            "explode": false,
+            "in": "query",
+            "name": "personId",
+            "required": true,
+            "schema": {
+              "description": "Whose log.",
+              "format": "int64",
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Only entries older than this one: the last id of the page before.",
+            "explode": false,
+            "in": "query",
+            "name": "before",
+            "schema": {
+              "description": "Only entries older than this one: the last id of the page before.",
+              "format": "int64",
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          {
+            "description": "The most entries to send. 50 when left out.",
+            "explode": false,
+            "in": "query",
+            "name": "limit",
+            "schema": {
+              "description": "The most entries to send. 50 when left out.",
+              "format": "int64",
+              "maximum": 100,
+              "minimum": 1,
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PersonLog"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "device": []
+          },
+          {
+            "sso": []
+          },
+          {
+            "serviceToken": []
+          }
+        ],
+        "summary": "What happened for a person",
+        "tags": [
+          "Log"
+        ]
+      }
+    },
+    "/log/seen": {
+      "put": {
+        "description": "Needs an enrolled device, a signed-in person or a service token. A service token needs the write scope.\n\nOnly the person, signed in as themselves: a parent reading someone else's log does not move it, with a PIN or without. 403 for anyone else.",
+        "operationId": "see-person-log",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PersonLogSeenInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PersonLogSeen"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "device": []
+          },
+          {
+            "sso": []
+          },
+          {
+            "serviceToken": []
+          }
+        ],
+        "summary": "Say a person has read their log",
+        "tags": [
+          "Log"
+        ],
+        "x-event": "log.seen",
+        "x-topics": [
+          "log"
+        ]
+      }
+    },
     "/logs": {
       "get": {
         "description": "Needs a parent: a parent's PIN, a parent signed in through the proxy, or a service token with the admin scope.\n\nNewest first. Each entry has a level, a code when it did not work, the module and the caller inside it, who did it and from where, the error, and the calls it made. Debug entries (it worked and nothing came of it) are left out unless level names debug. Two weeks are kept.",
@@ -15522,7 +15904,7 @@
     },
     "/money/budget": {
       "get": {
-        "description": "Needs an enrolled device, a signed-in person or a service token.\n\nEach category as how much of its limit is used, or how far along its target is, with the same for each month of the year that is kept. Amounts, in whole cents, only to a parent. A reader is sent only the categories a parent has said they may see (Admin, Visibility): the parents all of them, a child theirs, and a screen with nobody signed in only what is for everyone.",
+        "description": "Needs an enrolled device, a signed-in person or a service token.\n\nEach category as how much of its limit is used, or how far along its target is, with the same for each month of the year that is kept. Amounts, in whole cents, only to a parent. A reader is sent only the categories a parent has said they may see (Admin, Visibility): the parents all of them, a child what is for everyone and what names them, and a screen with nobody signed in only what is for everyone.",
         "operationId": "get-money-budget",
         "responses": {
           "200": {
@@ -19109,6 +19491,65 @@
         ]
       }
     },
+    "/today/day": {
+      "get": {
+        "description": "Needs an enrolled device, a signed-in person or a service token.\n\nToday's events on that person's calendars and on the family's, and tonight's dinner when one is planned, with times in the household's zone. All-day events come first, then by start. Each event is as Calendar shows it to this reader: a calendar a parent has not shown them is left out, and isMoreForParents says something was. The server sends now and times only; the screen decides what is on now and what is next. 404 for a person who is not active.",
+        "operationId": "get-person-day",
+        "parameters": [
+          {
+            "description": "Whose day.",
+            "explode": false,
+            "in": "query",
+            "name": "personId",
+            "required": true,
+            "schema": {
+              "description": "Whose day.",
+              "format": "int64",
+              "minimum": 1,
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PersonDay"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "device": []
+          },
+          {
+            "sso": []
+          },
+          {
+            "serviceToken": []
+          }
+        ],
+        "summary": "One person's day",
+        "tags": [
+          "Today"
+        ],
+        "x-module": "today"
+      }
+    },
     "/today/leave-times": {
       "get": {
         "description": "Needs an enrolled device, a signed-in person or a service token.\n\nFor each person, the first event today that involves them and starts before 10:00 in the household's timezone. People with no such event are left out. All-day events never count; an event on everyone's calendar involves every active person. Titles are as the calendar shows them to this viewer.",
@@ -19717,6 +20158,7 @@
           "todos",
           "people",
           "dashboard",
+          "log",
           "calendar",
           "chores",
           "goals",
@@ -19796,6 +20238,7 @@
           "todos",
           "people",
           "dashboard",
+          "log",
           "calendar",
           "chores",
           "goals",

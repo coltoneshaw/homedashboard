@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 
+	"github.com/coltoneshaw/homedashboard/internal/kit"
 	"github.com/coltoneshaw/homedashboard/internal/seed"
 	"github.com/coltoneshaw/homedashboard/internal/store"
 )
@@ -74,6 +75,8 @@ func (s *Service) Seed(ctx context.Context, env *seed.Env) error {
 		if err != nil {
 			return fmt.Errorf("tasks: seed: %w", err)
 		}
+		// Given over the last few days, in the evening.
+		env.Log(kit.SeedEntry(ID, env.At(env.Today.AddDays(-1-i%3), 18, 5*i), *t.CreatedBy, givenLine(&made)))
 		if row.doneBy != "" {
 			by, ok := ids[row.doneBy]
 			if !ok {
@@ -82,6 +85,7 @@ func (s *Service) Seed(ctx context.Context, env *seed.Env) error {
 			if _, err := tickTask(ctx, env.DB, made.ID, env.Today, by, at); err != nil {
 				return fmt.Errorf("tasks: seed: %w", err)
 			}
+			env.Log(kit.SeedEntry(ID, env.At(env.Today, 7, 40), by, tickLine(&made, true)))
 		}
 	}
 	return nil

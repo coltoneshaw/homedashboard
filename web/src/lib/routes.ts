@@ -97,10 +97,14 @@ import type {
   Notice,
   NoticeInput,
   NoticeList,
+  PersonDay,
   PersonDetail,
   PersonDetailList,
   PersonInput,
   PersonList,
+  PersonLog,
+  PersonLogSeen,
+  PersonLogSeenInput,
   PillarList,
   Redemption,
   RedemptionResult,
@@ -221,6 +225,8 @@ export interface Routes {
   'PUT /integrations/{key}/secrets/{name}': { path: { key: string; name: string }; body: IntegrationSecretInput; response: void };
   'POST /integrations/{key}/sync': { path: { key: string }; response: Integration };
   'POST /integrations/{key}/test': { path: { key: string }; response: IntegrationTest };
+  'GET /log': { query: { before?: number; limit?: number; personId: number }; response: PersonLog };
+  'PUT /log/seen': { body: PersonLogSeenInput; response: PersonLogSeen };
   'GET /logs': { query?: { code?: string; kind?: string; level?: string; limit?: number; module?: string; q?: string; source?: 'api' | 'sync' | 'service'; subject?: string }; response: LogList };
   'GET /made-boards': { response: MadeBoardList };
   'POST /made-boards': { body: MadeBoardInput; response: MadeBoard };
@@ -304,6 +310,7 @@ export interface Routes {
   'PUT /themes/shown': { body: ThemeShownInput; response: Themes };
   'DELETE /themes/{key}/run': { path: { key: string }; response: void };
   'PUT /themes/{key}/run': { path: { key: string }; body: ThemeRun; response: Themes };
+  'GET /today/day': { query: { personId: number }; response: PersonDay };
   'GET /today/leave-times': { response: LeaveTimes };
   'GET /today/tomorrow': { response: TomorrowPlan };
   'GET /todos': { query?: { date?: string; personId?: number; source?: 'chore' | 'task' | 'mealPrep' | 'goal' }; response: TodoList };
@@ -363,6 +370,7 @@ export const routeTopics: { readonly [R in keyof Routes]?: readonly string[] } =
   'PUT /integrations/{key}/secrets/{name}': ['integrations'],
   'POST /integrations/{key}/sync': ['integrations'],
   'POST /integrations/{key}/test': ['integrations'],
+  'PUT /log/seen': ['log'],
   'POST /made-boards': ['dashboard', 'visibility', 'modules'],
   'DELETE /made-boards/{key}': ['dashboard', 'visibility', 'modules'],
   'PUT /made-boards/{key}': ['dashboard', 'visibility'],
@@ -412,6 +420,6 @@ export const routeTopics: { readonly [R in keyof Routes]?: readonly string[] } =
   'PUT /todos/{source}/{id}/done': ['todos', 'stars', 'chores', 'goals', 'people'],
   'POST /tokens': ['tokens'],
   'DELETE /tokens/{id}': ['tokens'],
-  'DELETE /visibility/{thing}': ['visibility', 'modules', 'todos', 'people', 'dashboard', 'calendar', 'chores', 'goals', 'movies', 'money', 'me', 'idle'],
-  'PUT /visibility/{thing}': ['visibility', 'modules', 'todos', 'people', 'dashboard', 'calendar', 'chores', 'goals', 'movies', 'money', 'me', 'idle'],
+  'DELETE /visibility/{thing}': ['visibility', 'modules', 'todos', 'people', 'dashboard', 'log', 'calendar', 'chores', 'goals', 'movies', 'money', 'me', 'idle'],
+  'PUT /visibility/{thing}': ['visibility', 'modules', 'todos', 'people', 'dashboard', 'log', 'calendar', 'chores', 'goals', 'movies', 'money', 'me', 'idle'],
 };

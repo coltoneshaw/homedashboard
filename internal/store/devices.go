@@ -168,17 +168,27 @@ func (db *DB) DeviceRevoke(ctx context.Context, id int64) error {
 }
 
 // DeviceSetLocked locks a screen or unlocks it, and returns it as it now is.
-// Locking one that is locked keeps when it was first locked.
+// Locking one that is locked keeps when it was first locked. Locking it ends
+// any PIN session on it: whoever locks a screen leaves it to the kids.
 func (db *DB) DeviceSetLocked(ctx context.Context, id int64, locked bool) (Device, error) {
 	var at *time.Time
 	if locked {
 		now := db.Now()
 		at = &now
 	}
-	return QueryOne(ctx, db, fmt.Sprintf("lock device %d", id), scanDevice, `
-		UPDATE devices SET locked_at = CASE WHEN $2::timestamptz IS NULL THEN NULL ELSE COALESCE(locked_at, $2) END
-		WHERE id = $1 AND revoked_at IS NULL
-		RETURNING `+deviceColumns, id, at)
+	var d Device
+	err := db.InTx(ctx, func(tx Tx) error {
+		var err error
+		d, err = QueryOne(ctx, tx, fmt.Sprintf("lock device %d", id), scanDevice, `
+			UPDATE devices SET locked_at = CASE WHEN $2::timestamptz IS NULL THEN NULL ELSE COALESCE(locked_at, $2) END
+			WHERE id = $1 AND revoked_at IS NULL
+			RETURNING `+deviceColumns, id, at)
+		if err != nil || !locked {
+			return err
+		}
+		return db.PinSessionEndForDeviceTx(ctx, tx, id)
+	})
+	return d, err
 }
 
 // DeviceTouch records that a device was just seen.

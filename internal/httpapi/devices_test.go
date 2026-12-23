@@ -180,10 +180,13 @@ func TestRevokingTheDeviceYouAreOn(t *testing.T) {
 func TestAPITokenLifecycle(t *testing.T) {
 	t.Parallel()
 	ts := newTestServer(t)
+	// Making a token asks for a parent's PIN on the write itself. Setting
+	// that PIN signs Alex out elsewhere, so it comes first.
+	typing := ts.AsParentWithPIN(t)
 	parent := ts.AsParent(t)
 	events := ts.Published(t)
 
-	resp := apitest.Do(t, parent, http.MethodPost, "/api/v1/tokens", wire.ApiTokenInput{Name: " Home Assistant ", Scope: "write"})
+	resp := apitest.Do(t, typing, http.MethodPost, "/api/v1/tokens", wire.ApiTokenInput{Name: " Home Assistant ", Scope: "write"})
 	apitest.WantStatus(t, resp, http.StatusCreated)
 	created := apitest.Decode[wire.ApiTokenCreated](t, resp)
 	if created.Token.ID == 0 || created.Token.Name != "Home Assistant" || created.Token.Scope != "write" ||
@@ -216,7 +219,7 @@ func TestAPITokenLifecycle(t *testing.T) {
 	}
 
 	// The name is taken while the token lives.
-	resp = apitest.Do(t, parent, http.MethodPost, "/api/v1/tokens", wire.ApiTokenInput{Name: "Home Assistant", Scope: "read"})
+	resp = apitest.Do(t, typing, http.MethodPost, "/api/v1/tokens", wire.ApiTokenInput{Name: "Home Assistant", Scope: "read"})
 	apitest.WantStatus(t, resp, http.StatusConflict)
 
 	// Validation.
@@ -227,7 +230,7 @@ func TestAPITokenLifecycle(t *testing.T) {
 		"an unknown scope": {Name: "Other", Scope: "root"},
 		"no scope":         {Name: "Other"},
 	} {
-		if resp := apitest.Do(t, parent, http.MethodPost, "/api/v1/tokens", in); resp.StatusCode != http.StatusUnprocessableEntity {
+		if resp := apitest.Do(t, typing, http.MethodPost, "/api/v1/tokens", in); resp.StatusCode != http.StatusUnprocessableEntity {
 			t.Errorf("create with %s: status %d, want 422", name, resp.StatusCode)
 		}
 	}
@@ -245,7 +248,7 @@ func TestAPITokenLifecycle(t *testing.T) {
 	}
 	apitest.WantStatus(t, apitest.Do(t, parent, http.MethodDelete, "/api/v1/tokens/"+id, nil), http.StatusNotFound)
 	apitest.WantStatus(t, apitest.Do(t, parent, http.MethodDelete, "/api/v1/tokens/999999", nil), http.StatusNotFound)
-	apitest.WantStatus(t, apitest.Do(t, parent, http.MethodPost, "/api/v1/tokens", wire.ApiTokenInput{Name: "Home Assistant", Scope: "read"}), http.StatusCreated)
+	apitest.WantStatus(t, apitest.Do(t, typing, http.MethodPost, "/api/v1/tokens", wire.ApiTokenInput{Name: "Home Assistant", Scope: "read"}), http.StatusCreated)
 }
 
 // An admin token can do what a parent can, apart from being a person.

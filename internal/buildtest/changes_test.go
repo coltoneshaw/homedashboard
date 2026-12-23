@@ -295,3 +295,181 @@ func TestCIChangesCoversWhatTestsRead(t *testing.T) {
 		}
 	}
 }
+
+// gitIn runs git in dir as a made-up author and returns its trimmed output.
+func gitIn(t *testing.T, dir string, args ...string) string {
+	t.Helper()
+	cmd := exec.Command("git", append([]string{"-c", "commit.gpgsign=false", "-c", "init.defaultBranch=main"}, args...)...)
+	cmd.Dir = dir
+	cmd.Env = append(os.Environ(), "GIT_AUTHOR_NAME=Alex", "GIT_AUTHOR_EMAIL=alex@example.com",
+		"GIT_COMMITTER_NAME=Alex", "GIT_COMMITTER_EMAIL=alex@example.com", "GIT_CONFIG_GLOBAL=/dev/null", "GIT_CONFIG_SYSTEM=/dev/null")
+	out, err := cmd.CombinedOutput()
+	if err != nil {
+		t.Fatalf("git %v: %v\n%s", args, err, out)
+	}
+	return strings.TrimSpace(string(out))
+}
+
+// commitFiles writes (or, for an empty body, deletes) files in dir and commits.
+func commitFiles(t *testing.T, dir string, files map[string]string) string {
+	t.Helper()
+	for name, body := range files {
+		p := filepath.Join(dir, name)
+		if body == "" {
+			if err := os.Remove(p); err != nil {
+				t.Fatal(err)
+			}
+			continue
+		}
+		if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(p, []byte(body), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	gitIn(t, dir, "add", "-A")
+	gitIn(t, dir, "commit", "-q", "--allow-empty", "-m", "change")
+	return gitIn(t, dir, "rev-parse", "HEAD")
+}
+
+// make ci-changes in a scratch repository: the pull request's own files
+// decide, read by the base's copy of the script, however stale the head.
+func TestCIChangesReadsThePullRequestsOwnFiles(t *testing.T) {
+	t.Parallel()
+	script, err := os.ReadFile(filepath.Join(repoRoot(t), ".github", "ci-changes.sh"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	const all = "go_test web_test e2e image"
+	lies := "#!/usr/bin/env bash\nprintf 'go_test=false\\nweb_test=false\\ne2e=false\\nimage=false\\nreason=lie\\n'\n"
+	start := map[string]string{
+		".github/ci-changes.sh": string(script),
+		"web/src/app/A.tsx":     "a\n",
+		"internal/a/a.go":       "package a\n",
+		"docs/x.md":             "x\n",
+	}
+	tests := []struct {
+		name string
+		root map[string]string // the first commit, which both sides share
+		head []map[string]string
+		main []map[string]string // commits on main after the head branched
+		bad  bool                // no merge base: the head is a root of its own
+		want string              // "" means make must fail
+	}{
+		{
+			"a stale head is judged on its own files", start,
+			[]map[string]string{{"web/src/app/A.tsx": "b\n"}},
+			[]map[string]string{{"internal/a/a.go": "package a // newer\n"}, {"Makefile": "x:\n", "docs/y.md": "y\n"}},
+			false, "web_test e2e image",
+		},
+		{
+			"a head from before the script, judged by the base's",
+			map[string]string{"web/src/app/A.tsx": "a\n"},
+			[]map[string]string{{"docs/x.md": "x\n"}},
+			[]map[string]string{{".github/ci-changes.sh": string(script)}},
+			false, "none",
+		},
+		{
+			"a head that deletes the script runs everything", start,
+			[]map[string]string{{".github/ci-changes.sh": ""}},
+			nil, false, all,
+		},
+		{
+			"a head that makes the script lie runs everything", start,
+			[]map[string]string{{".github/ci-changes.sh": lies, "docs/x.md": "y\n"}},
+			nil, false, all,
+		},
+		{"a head with no changes runs everything", start, []map[string]string{{}}, nil, false, all},
+		{
+			"a base without the script fails",
+			map[string]string{"web/src/app/A.tsx": "a\n"},
+			[]map[string]string{{"web/src/app/A.tsx": "b\n"}},
+			nil, false, "",
+		},
+		{"no merge base fails", start, []map[string]string{{"web/src/app/A.tsx": "b\n"}}, nil, true, ""},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			dir := t.TempDir()
+			gitIn(t, dir, "init", "-q")
+			commitFiles(t, dir, tc.root)
+			if tc.bad {
+				gitIn(t, dir, "checkout", "-q", "--orphan", "head")
+				gitIn(t, dir, "rm", "-rq", "--cached", ".")
+			} else {
+				gitIn(t, dir, "checkout", "-q", "-b", "head")
+			}
+			var head string
+			for _, c := range tc.head {
+				head = commitFiles(t, dir, c)
+			}
+			gitIn(t, dir, "checkout", "-q", "-f", "main")
+			base := gitIn(t, dir, "rev-parse", "HEAD")
+			for _, c := range tc.main {
+				base = commitFiles(t, dir, c)
+			}
+			// CI's checkout is the merge commit: the pull request on top of main.
+			if !tc.bad {
+				gitIn(t, dir, "merge", "-q", "--no-edit", "head")
+			}
+			cmd := exec.Command("make", "-s", "--no-print-directory", "-f", filepath.Join(repoRoot(t), "Makefile"),
+				"ci-changes", "CHANGES_BASE="+base, "CHANGES_HEAD="+head)
+			cmd.Dir = dir
+			var stderr strings.Builder
+			cmd.Stderr = &stderr
+			out, err := cmd.Output()
+			if tc.want == "" {
+				if err == nil {
+					t.Errorf("want make to fail, got:\n%s", out)
+				}
+				return
+			}
+			if err != nil {
+				t.Fatalf("make ci-changes: %v\n%s%s", err, out, stderr.String())
+			}
+			got := map[string]string{}
+			for _, line := range strings.Split(strings.TrimSpace(string(out)), "\n") {
+				k, v, _ := strings.Cut(line, "=")
+				got[k] = v
+			}
+			if g := jobsOn(got); g != tc.want {
+				t.Errorf("got %s, want %s (%s)", g, tc.want, got["reason"])
+			}
+		})
+	}
+	t.Run("not a pull request without the script fails", func(t *testing.T) {
+		t.Parallel()
+		cmd := exec.Command("make", "-s", "--no-print-directory", "-f", filepath.Join(repoRoot(t), "Makefile"), "ci-changes")
+		cmd.Dir = t.TempDir()
+		if out, err := cmd.CombinedOutput(); err == nil {
+			t.Errorf("want make to fail with no script, got:\n%s", out)
+		}
+	})
+}
+
+// ci-changes takes only full shas, and a head whenever it has a base.
+func TestCIChangesRefusesBadShas(t *testing.T) {
+	t.Parallel()
+	sha := strings.Repeat("a", 40)
+	for _, tc := range []struct {
+		name string
+		args []string
+		want string
+	}{
+		{"a base without a head", []string{"CHANGES_BASE=" + sha}, "CHANGES_HEAD must be a full commit sha"},
+		{"a short base", []string{"CHANGES_BASE=abc", "CHANGES_HEAD=" + sha}, "CHANGES_BASE must be a full commit sha"},
+		{"a short head", []string{"CHANGES_BASE=" + sha, "CHANGES_HEAD=abc"}, "CHANGES_HEAD must be a full commit sha"},
+		{"a head with a space", []string{"CHANGES_BASE=" + sha, "CHANGES_HEAD=" + sha + " x"}, "CHANGES_HEAD must be a full commit sha"},
+		{"HEAD by name", []string{"CHANGES_BASE=" + sha, "CHANGES_HEAD=HEAD"}, "CHANGES_HEAD must be a full commit sha"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			out, err := runMake(t, nil, append([]string{"ci-changes"}, tc.args...)...)
+			if err == nil || !strings.Contains(out, tc.want) {
+				t.Errorf("want refused with %q, got %v:\n%s", tc.want, err, out)
+			}
+		})
+	}
+}

@@ -181,7 +181,7 @@ func TestParentPINOnTheWallsRoutes(t *testing.T) {
 			{"a right parent's PIN works as that parent", func(t *testing.T, wall *apitest.Client, goalID int64, body any) {
 				resp := apitest.Do(t, withPIN(wall, alexPIN), r.method, r.path(goalID), body)
 				apitest.WantStatus(t, resp, r.status)
-				wantNoCookie(t, r.name, resp)
+				wantPadSignIn(t, r.name, resp)
 				wantStill(t, wall, 0)
 				if !r.written(t, ts, goalID) {
 					t.Error("the write is not there")
@@ -274,11 +274,11 @@ func TestParentPINDeleteGoalFromTheBareWall(t *testing.T) {
 		t.Fatal("the goal went without a PIN")
 	}
 
-	// A right parent's PIN deletes an empty goal, with no cookie, and the
-	// screen is still the bare wall.
+	// A right parent's PIN deletes an empty goal and signs the parent in;
+	// without that cookie the screen is still the bare wall.
 	resp = apitest.Do(t, withPIN(wall, alexPIN), http.MethodDelete, path, nil)
 	apitest.WantStatus(t, resp, http.StatusNoContent)
-	wantNoCookie(t, "delete a goal", resp)
+	wantPadSignIn(t, "delete a goal", resp)
 	wantStill(t, wall, 0)
 	if countWhere(t, ts, `SELECT count(*)::int FROM goals WHERE id = $1`, made.ID) != 0 {
 		t.Error("the goal is still there")

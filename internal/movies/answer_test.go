@@ -102,6 +102,8 @@ func TestAYesOrNoAnswersTheRequestInSeerrAtOnce(t *testing.T) {
 	}
 }
 
+// Who may say yes or no: a parent signed in by PIN or with the PIN on the
+// write. A kid, a bare wall and a token of any scope may not.
 func TestWhoMayAnswer(t *testing.T) {
 	t.Parallel()
 	for _, tc := range []struct {
@@ -110,7 +112,8 @@ func TestWhoMayAnswer(t *testing.T) {
 		status int
 	}{
 		{"a parent with the PIN", func(e *apitest.Env) *apitest.Client { return e.AsParentWithPIN(t) }, http.StatusOK},
-		{"a parent signed in without the PIN", func(e *apitest.Env) *apitest.Client { return e.AsParent(t) }, http.StatusForbidden},
+		// Their PIN session is the PIN behind it (kit.PINSuffices).
+		{"a parent signed in without the PIN", func(e *apitest.Env) *apitest.Client { return e.AsParent(t) }, http.StatusOK},
 		{"a kid", func(e *apitest.Env) *apitest.Client { return e.AsPerson(t, e.Person(t, "Fi").ID) }, http.StatusForbidden},
 		{"a bare wall", func(e *apitest.Env) *apitest.Client { return e.AsDevice(t) }, http.StatusForbidden},
 		{"a service token that writes", func(e *apitest.Env) *apitest.Client { return e.AsService(t, "write") }, http.StatusForbidden},
@@ -135,10 +138,10 @@ func TestWhoMayAnswer(t *testing.T) {
 			})
 		}
 	}
-	t.Run("a parent without the PIN is asked for it", func(t *testing.T) {
+	t.Run("a bare wall without the PIN is asked for it", func(t *testing.T) {
 		t.Parallel()
 		env, _ := waitingAsk(t)
-		resp := answer(t, env.AsParent(t), askable, "yes")
+		resp := answer(t, env.AsDevice(t), askable, "yes")
 		apitest.WantStatus(t, resp, http.StatusForbidden)
 		if p := apitest.Decode[map[string]any](t, resp); p["type"] != "parent_needed" {
 			t.Errorf("answer: %v", p)

@@ -2286,10 +2286,12 @@ export interface MealRecipeList {
 export interface MealIngredient {
   id: number /* int64 */;
   /**
-   * Name is the ingredient alone ("onion"). For a line Mealie never parsed
-   * (no food, only words) it is the whole line, as long as the line is at
-   * most 80 characters, and empty past that; Text is the line in either case.
-   * Quantity and Unit are then left out and empty.
+   * Name is the ingredient alone ("onion"). A line Mealie never parsed (no
+   * food, only words) is read by the server into quantity, unit, name and
+   * note when it is sure ("2 cups flour, sifted"). When it is not, Name is
+   * the whole line, as long as the line is at most 80 characters, and empty
+   * past that, and Quantity and Unit are left out and empty. Text is the
+   * line as written in either case.
    */
   name: string;
   /**
@@ -3366,6 +3368,96 @@ export interface Pillar {
  */
 export interface PillarList {
   pillars: Pillar[];
+}
+
+//////////
+// source: personlog.go
+
+/**
+ * PersonLogEntry is one thing that happened for a person, in their log.
+ */
+export interface PersonLogEntry {
+  id: number /* int64 */;
+  /**
+   * PersonID is whose log it is in: who it happened for.
+   */
+  personId: number /* int64 */;
+  at: string /* RFC3339 */;
+  /**
+   * Module is the module it came from.
+   */
+  module: string;
+  /**
+   * Kind is what happened, in the module's own word: done, given, spent.
+   */
+  kind: string;
+  /**
+   * Title is the sentence to show, made on the server.
+   */
+  title: string;
+  /**
+   * ByID is who did it, when that was somebody other than the person. Left
+   * out for the person themselves, the wall with nobody signed in and the
+   * server.
+   */
+  byId?: number /* int64 */;
+  /**
+   * Link is what the entry opens. Left out when it opens nothing.
+   */
+  link?: PersonLogLink;
+  /**
+   * IsParents marks an entry only a parent is sent.
+   */
+  isParents: boolean;
+}
+/**
+ * PersonLogLink names the thing an entry opens: its module and its id there.
+ */
+export interface PersonLogLink {
+  module: string;
+  id: string;
+}
+/**
+ * PersonLog is the response of GET /api/v1/log: a page of a person's log.
+ */
+export interface PersonLog {
+  /**
+   * Entries are newest first, at most the limit asked for, and only what
+   * the reader may see.
+   */
+  entries: PersonLogEntry[];
+  /**
+   * More says there is an older entry this reader may see: ask again with
+   * before set to the last entry's id.
+   */
+  more: boolean;
+  /**
+   * HasNew says something happened since the person last looked. Only ever
+   * true for the person themselves.
+   */
+  hasNew: boolean;
+  /**
+   * SeenAt is when the person last looked at their log. Sent to the person
+   * themselves only, and left out until they first do.
+   */
+  seenAt?: string /* RFC3339 */;
+}
+/**
+ * PersonLogSeenInput is the request body for PUT /api/v1/log/seen.
+ */
+export interface PersonLogSeenInput {
+  personId: number /* int64 */;
+  /**
+   * UpTo is the time of the newest entry the screen showed. The mark never
+   * moves back, nor past now.
+   */
+  upTo: string /* RFC3339 */;
+}
+/**
+ * PersonLogSeen is the response of PUT /api/v1/log/seen.
+ */
+export interface PersonLogSeen {
+  seenAt: string /* RFC3339 */;
 }
 
 //////////
@@ -4624,6 +4716,101 @@ export interface TomorrowPlan {
    * More is how many further events there are beyond the 6 shown.
    */
   more: number /* int */;
+}
+/**
+ * DayLink says where an item of a person's day opens.
+ */
+export interface DayLink {
+  /**
+   * Module is the module that owns the thing: calendar or meals.
+   */
+  module: 'calendar' | 'meals';
+  /**
+   * ID is the thing in that module: the entry id of an event, the date of a
+   * dinner.
+   */
+  id: string;
+}
+/**
+ * DayItem is one thing in a person's day: an event of theirs or the family's,
+ * or tonight's dinner.
+ */
+export interface DayItem {
+  /**
+   * Kind is event or dinner.
+   */
+  kind: 'event' | 'dinner';
+  /**
+   * ID names the item among the ones in the answer.
+   */
+  id: string;
+  /**
+   * Title is as Calendar shows it to this reader ("Busy", "Appointment"),
+   * or the dinner's name.
+   */
+  title: string;
+  /**
+   * StartsAt is when it starts, in the household's timezone. An event that
+   * began yesterday keeps its real start, so the screen can clip it.
+   */
+  startsAt: string /* RFC3339 */;
+  /**
+   * EndsAt is when it ends; left out for a dinner with no length.
+   */
+  endsAt?: string /* RFC3339 */;
+  /**
+   * IsAllDay is true for an event that has no time.
+   */
+  isAllDay: boolean;
+  /**
+   * IsFamily is true for an event that is everyone's.
+   */
+  isFamily: boolean;
+  /**
+   * PersonIDs are whose calendar an event is on; empty for everyone's and
+   * for a dinner.
+   */
+  personIds: number /* int64 */[];
+  /**
+   * FeedName is the calendar's name as this reader may see it; empty for a
+   * dinner.
+   */
+  feedName?: string;
+  /**
+   * CookPersonID is who cooks a dinner, left out when nobody is named.
+   */
+  cookPersonId?: number /* int64 */;
+  /**
+   * IsCook is true for a dinner this person cooks.
+   */
+  isCook: boolean;
+  /**
+   * Link is where it opens; left out for an item with nowhere to open.
+   */
+  link?: DayLink;
+}
+/**
+ * PersonDay is the answer from GET /api/v1/today/day: one person's day.
+ */
+export interface PersonDay {
+  /**
+   * Date is today, YYYY-MM-DD, where the household lives.
+   */
+  date: string;
+  /**
+   * Now is the server's clock in the household's timezone. The screen
+   * marks what is on now and what is next from it.
+   */
+  now: string /* RFC3339 */;
+  /**
+   * Items are all-day events first, then by start; the dinner is at its
+   * serve time.
+   */
+  items: DayItem[];
+  /**
+   * IsMoreForParents is true when a calendar was left out for this reader.
+   */
+  isMoreForParents: boolean;
 }
 
 //////////
