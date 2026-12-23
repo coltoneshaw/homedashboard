@@ -53,6 +53,7 @@ export function ParentPinHost() {
         if (pad.step === 'asking' && pad.isBusy) return;
         close();
       }}
+      isAbove
       title="Parent's PIN"
       centered
       size="lg"
