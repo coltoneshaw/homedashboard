@@ -5,6 +5,7 @@ import type { Integration, IntegrationSecret } from '@/lib/wire';
 import { useFamily, useNow } from '@/shared/board';
 import { Button, Callout, ConfirmDialog, Form, Text } from '@/shared/ds';
 import type { FormField } from '@/shared/ds';
+import { environmentWords, isSealKeyMissing, noTypingWords } from './integrationWords';
 import { useClearSecret, useTypeSecret } from './useIntegrations';
 
 // What the server takes for one key.
@@ -24,7 +25,7 @@ function stateOf(
   nameOf: (personId: number) => string | undefined,
 ): string {
   if (secret.failure) return secret.failure;
-  if (secret.source === 'environment') return 'Set in the environment';
+  if (secret.source === 'environment') return environmentWords;
   if (secret.source === 'typed' && secret.isSet) {
     const when = secret.setAt === undefined ? '' : ` ${shortDay(dayOf(secret.setAt, timezone))}`;
     const who = secret.setBy === undefined ? undefined : nameOf(secret.setBy);
@@ -54,8 +55,6 @@ function SecretRow({
   const [refusal, setRefusal] = useState<string>();
   const [isClearing, setIsClearing] = useState(false);
   const isOff = !secret.canType;
-  const reason =
-    secret.cannotTypeBecause === 'noSealKey' ? 'Typing keys is off on this server' : undefined;
   const fields: readonly FormField<KeyDraft>[] = [
     {
       kind: 'secret',
@@ -65,7 +64,6 @@ function SecretRow({
       maxLength: KEY_LIMIT,
       isRequired: true,
       isDisabled: isOff,
-      ...(reason !== undefined && { description: reason }),
     },
   ];
   const state = stateOf(
@@ -143,6 +141,11 @@ export function IntegrationSecrets({ integration }: { integration: Integration }
   return (
     <Stack gap="sm" role="group" aria-label={`Keys for ${integration.name}`}>
       <Text kind="label">Keys</Text>
+      {integration.secrets.some((secret) => isSealKeyMissing(secret)) ? (
+        <Text size="sm" tone="quiet">
+          {noTypingWords}
+        </Text>
+      ) : null}
       {integration.secrets.map((secret) => (
         <SecretRow key={secret.name} integration={integration} secret={secret} />
       ))}
