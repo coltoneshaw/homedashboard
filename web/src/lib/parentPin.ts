@@ -54,8 +54,12 @@ async function over(turn: Promise<unknown>): Promise<void> {
   }
 }
 
-async function takeTurn(before: Promise<unknown>, ask: AskParent, tryPin: TryPin): Promise<void> {
+async function takeTurn(before: Promise<unknown>, tryPin: TryPin): Promise<void> {
   await before;
+  // Who asks is read once it is this write's turn: a pad that went away while
+  // it waited cannot be asked, and the write gets its first refusal.
+  const ask = parent.ask;
+  if (!ask) return;
   // Once a try is done or stopped, no more go out, whatever the pad does.
   let last: Tried | undefined;
   let sending: Promise<unknown> = Promise.resolve();
@@ -76,9 +80,8 @@ typed, until one is done, the screen stops taking PINs or the pad is
 closed. With nobody to ask it sends nothing.
 */
 export function throughParent(tryPin: TryPin): Promise<void> {
-  const ask = parent.ask;
-  if (!ask) return Promise.resolve();
-  const turn = takeTurn(parent.turn, ask, tryPin);
+  if (!parent.ask) return Promise.resolve();
+  const turn = takeTurn(parent.turn, tryPin);
   parent.turn = over(turn);
   return turn;
 }

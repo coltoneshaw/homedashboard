@@ -5,6 +5,8 @@ import (
 	"slices"
 	"testing"
 
+	"github.com/danielgtaylor/huma/v2"
+
 	"github.com/coltoneshaw/homedashboard/internal/kit"
 )
 
@@ -67,6 +69,60 @@ func TestWritesTellEveryModuleThatReadsWhatTheyChange(t *testing.T) {
 				if !slices.Contains(got, topic) {
 					t.Errorf("tells %v, missing %q", got, topic)
 				}
+			}
+		})
+	}
+}
+
+// TestWritesThatChangeALeftCountTellPeople holds every write that can change
+// a person's left count (the dock faces and each card's N left) to the
+// people topic. Reordering jobs, rewards and the tasks and meals stubs do not
+// change a count and are left out on purpose.
+func TestWritesThatChangeALeftCountTellPeople(t *testing.T) {
+	t.Parallel()
+	ts := newTestServer(t)
+	paths := ts.Server.api.OpenAPI().Paths
+	for _, tc := range []struct {
+		method, path string
+	}{
+		{http.MethodPut, "/todos/{source}/{id}/done"},
+		{http.MethodDelete, "/todos/{source}/{id}/done"},
+		{http.MethodPut, "/chores/jobs/{id}/done"},
+		{http.MethodDelete, "/chores/jobs/{id}/done"},
+		{http.MethodDelete, "/chores/ticks/{id}"},
+		{http.MethodPost, "/chores/jobs"},
+		{http.MethodPut, "/chores/jobs/{id}"},
+		{http.MethodDelete, "/chores/jobs/{id}"},
+		{http.MethodPost, "/chores/trips"},
+		{http.MethodPut, "/chores/trips/{id}"},
+		{http.MethodDelete, "/chores/trips/{id}"},
+		{http.MethodPost, "/goals/{id}/entries"},
+		{http.MethodDelete, "/goal-entries/{id}"},
+		{http.MethodPut, "/goals/{id}/steps/{stepId}"},
+		{http.MethodPost, "/goals"},
+		{http.MethodPatch, "/goals/{id}"},
+		{http.MethodDelete, "/goals/{id}"},
+		{http.MethodPost, "/goal-containers"},
+		{http.MethodPatch, "/goal-containers/{id}"},
+		{http.MethodPut, "/goal-containers/{id}/put-away"},
+		{http.MethodDelete, "/goal-containers/{id}/put-away"},
+		{http.MethodPut, "/modules/{id}"},
+	} {
+		t.Run(tc.method+" "+tc.path, func(t *testing.T) {
+			item := paths[tc.path]
+			if item == nil {
+				t.Fatalf("no path %s", tc.path)
+			}
+			op := map[string]*huma.Operation{
+				http.MethodGet: item.Get, http.MethodPut: item.Put, http.MethodPost: item.Post,
+				http.MethodDelete: item.Delete, http.MethodPatch: item.Patch,
+			}[tc.method]
+			if op == nil {
+				t.Fatalf("no %s %s", tc.method, tc.path)
+			}
+			tell, ok := kit.ToldBy(op)
+			if !ok || !slices.Contains(tell.Topics, "people") {
+				t.Fatalf("tells %v, want it to include people", tell.Topics)
 			}
 		})
 	}

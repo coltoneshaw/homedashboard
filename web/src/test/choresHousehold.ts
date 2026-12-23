@@ -148,7 +148,14 @@ export function choresHousehold() {
       sortOrder: 3,
       lastGot: { at: '2026-12-13T10:00:00Z', personId: 3 },
     }),
-    shopReward({ id: 4, title: 'A new book', cost: 15, isOnWheel: true, sortOrder: 4 }),
+    shopReward({
+      id: 4,
+      title: 'A new book',
+      cost: 15,
+      isOnWheel: true,
+      sortOrder: 4,
+      starsToGo: 3,
+    }),
   ];
   const shop = rewardShop({ rewards, lastRedemption: spin });
   const jobs = choreJobs({
@@ -196,5 +203,6 @@ export function choresStubs(): Stubs {
     'GET /rewards/redemptions': () => redemptionList({ redemptions: [spin, redemption()] }),
     'POST /rewards/{id}/buy': () => redemptionResult(),
     'POST /rewards/spin': () => redemptionResult({ redemption: spin, starBalance: 0 }),
+    'DELETE /rewards/redemptions/{id}': () => redemption({ isRefunded: true }),
   };
 }

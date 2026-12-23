@@ -6127,6 +6127,9 @@
             "format": "date-time",
             "type": "string"
           },
+          "canUndo": {
+            "type": "boolean"
+          },
           "cost": {
             "format": "int64",
             "type": "integer"
@@ -6155,6 +6158,13 @@
           },
           "title": {
             "type": "string"
+          },
+          "undoUntil": {
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
           }
         },
         "required": [
@@ -6164,7 +6174,9 @@
           "title",
           "cost",
           "at",
-          "isRefunded"
+          "isRefunded",
+          "canUndo",
+          "undoUntil"
         ],
         "type": "object"
       },
@@ -8655,7 +8667,8 @@
         "x-module": "chores",
         "x-topics": [
           "chores",
-          "todos"
+          "todos",
+          "people"
         ]
       }
     },
@@ -8770,7 +8783,8 @@
         "x-module": "chores",
         "x-topics": [
           "chores",
-          "todos"
+          "todos",
+          "people"
         ]
       },
       "put": {
@@ -8841,7 +8855,8 @@
         "x-module": "chores",
         "x-topics": [
           "chores",
-          "todos"
+          "todos",
+          "people"
         ]
       }
     },
@@ -8916,7 +8931,8 @@
         "x-topics": [
           "chores",
           "todos",
-          "stars"
+          "stars",
+          "people"
         ]
       },
       "put": {
@@ -8998,7 +9014,8 @@
         "x-topics": [
           "chores",
           "todos",
-          "stars"
+          "stars",
+          "people"
         ]
       }
     },
@@ -9130,7 +9147,8 @@
         "x-topics": [
           "chores",
           "todos",
-          "stars"
+          "stars",
+          "people"
         ]
       }
     },
@@ -9245,7 +9263,8 @@
         "x-topics": [
           "chores",
           "todos",
-          "calendar"
+          "calendar",
+          "people"
         ]
       }
     },
@@ -9302,7 +9321,8 @@
         "x-topics": [
           "chores",
           "todos",
-          "calendar"
+          "calendar",
+          "people"
         ]
       },
       "put": {
@@ -9374,7 +9394,8 @@
         "x-topics": [
           "chores",
           "todos",
-          "calendar"
+          "calendar",
+          "people"
         ]
       }
     },
@@ -10095,7 +10116,8 @@
         "x-module": "goals",
         "x-topics": [
           "goals",
-          "todos"
+          "todos",
+          "people"
         ]
       }
     },
@@ -10224,7 +10246,8 @@
         "x-module": "goals",
         "x-topics": [
           "goals",
-          "todos"
+          "todos",
+          "people"
         ]
       }
     },
@@ -10371,7 +10394,8 @@
         "x-module": "goals",
         "x-topics": [
           "goals",
-          "todos"
+          "todos",
+          "people"
         ]
       },
       "put": {
@@ -10432,7 +10456,8 @@
         "x-module": "goals",
         "x-topics": [
           "goals",
-          "todos"
+          "todos",
+          "people"
         ]
       }
     },
@@ -10579,7 +10604,8 @@
         "x-module": "goals",
         "x-topics": [
           "goals",
-          "todos"
+          "todos",
+          "people"
         ]
       }
     },
@@ -10865,7 +10891,8 @@
         "x-module": "goals",
         "x-topics": [
           "goals",
-          "todos"
+          "todos",
+          "people"
         ]
       }
     },
@@ -10921,7 +10948,8 @@
         "x-module": "goals",
         "x-topics": [
           "goals",
-          "todos"
+          "todos",
+          "people"
         ]
       },
       "get": {
@@ -11048,7 +11076,8 @@
         "x-module": "goals",
         "x-topics": [
           "goals",
-          "todos"
+          "todos",
+          "people"
         ]
       }
     },
@@ -11215,7 +11244,8 @@
         "x-module": "goals",
         "x-topics": [
           "goals",
-          "todos"
+          "todos",
+          "people"
         ]
       }
     },
@@ -11300,7 +11330,8 @@
         "x-module": "goals",
         "x-topics": [
           "goals",
-          "todos"
+          "todos",
+          "people"
         ]
       }
     },
@@ -12882,7 +12913,8 @@
         "x-event": "module.updated",
         "x-topics": [
           "modules",
-          "todos"
+          "todos",
+          "people"
         ]
       }
     },
@@ -13374,7 +13406,7 @@
     },
     "/notices": {
       "delete": {
-        "description": "Needs an enrolled device, a signed-in person or a service token. A service token needs the write scope.\n\nFor a source that raised a notice and did not keep its id. Nothing up is not an error.",
+        "description": "Needs an enrolled device, a signed-in person or a service token. A service token needs the write scope.\n\nFor a source that raised a notice and did not keep its id. Nothing up is not an error. A reader who is not a parent takes down only what is for everyone, and the answer is the same either way.",
         "operationId": "clear-notices",
         "parameters": [
           {
@@ -13432,7 +13464,7 @@
         ]
       },
       "get": {
-        "description": "Needs an enrolled device, a signed-in person or a service token.\n\nEverything that is up: not cleared and not expired. Urgent first.",
+        "description": "Needs an enrolled device, a signed-in person or a service token.\n\nEverything that is up for this reader: not cleared and not expired. Notices only parents are told are in the list for a parent and nobody else. Urgent first.",
         "operationId": "list-notices",
         "responses": {
           "200": {
@@ -13473,7 +13505,7 @@
         ]
       },
       "post": {
-        "description": "Needs an enrolled device, a signed-in person or a service token. A service token needs the write scope.\n\nA notice is named by its type, its subject and whose it is. Raising one that is already up changes it in place, so a source can send the same thing again without keeping an id. A new notice is also sent to webhooks as `notice.raised`, which is how it reaches a phone.",
+        "description": "Needs an enrolled device, a signed-in person or a service token. A service token needs the write scope.\n\nA notice is named by its type, its subject and whose it is. Raising one that is already up changes it in place, so a source can send the same thing again without keeping an id. It is always for everyone, and never changes or shows one for parents with the same name. A new notice is also sent to webhooks as `notice.raised`, which is how it reaches a phone.",
         "operationId": "raise-notice",
         "requestBody": {
           "content": {
@@ -13529,7 +13561,7 @@
     },
     "/notices/{id}": {
       "delete": {
-        "description": "Needs an enrolled device, a signed-in person or a service token. A service token needs the write scope.",
+        "description": "Needs an enrolled device, a signed-in person or a service token. A service token needs the write scope.\n\nA notice only parents are told is not found for anyone else, the same as an id that is not there.",
         "operationId": "clear-notice",
         "parameters": [
           {
@@ -13573,7 +13605,6 @@
         "tags": [
           "Notices"
         ],
-        "x-event": "notice.cleared",
         "x-topics": [
           "notices"
         ]
@@ -14222,7 +14253,7 @@
     },
     "/rewards/redemptions/{id}": {
       "delete": {
-        "description": "Needs an enrolled device, a signed-in person or a service token. A service token needs the write scope.\n\nPuts the stars back in the bank and answers the choice as given back. Whoever chose may do it within 5 minutes (at the bare wall when nobody was named); a parent any time. Buys only. Answers 409 with a sentence when it is a spin, someone else's, later than that or already given back.",
+        "description": "Needs an enrolled device, a signed-in person or a service token. A service token needs the write scope.\n\nPuts the stars back in the bank and answers the choice as given back. The person who chose may do it within 5 minutes, and so may the bare wall that made the buy; a parent any time. Buys only. Answers 409 with a sentence when it is a spin, someone else's, later than that or already given back.",
         "operationId": "undo-reward-choice",
         "parameters": [
           {
@@ -16144,7 +16175,8 @@
           "todos",
           "stars",
           "chores",
-          "goals"
+          "goals",
+          "people"
         ]
       },
       "put": {
@@ -16240,7 +16272,8 @@
           "todos",
           "stars",
           "chores",
-          "goals"
+          "goals",
+          "people"
         ]
       }
     },

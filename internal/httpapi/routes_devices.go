@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"net/http"
+	"strconv"
 
 	"github.com/coltoneshaw/homedashboard/internal/kit"
 
@@ -101,8 +102,16 @@ func (s *Server) unlockDevicePIN(ctx context.Context, in *kit.IDPath) (*deviceOu
 	if err != nil {
 		kit.Log(ctx, s.log).Error("could not write a PIN unlock into the log", "error", err)
 	}
+	// The screen takes PINs again, so what told the parents it did not is stale.
+	if err := kit.Clear(ctx, s.home, pinDayFullNotice, strconv.FormatInt(device.ID, 10)); err != nil {
+		return nil, kit.Fail(ctx, s.log, err)
+	}
 	return &deviceOutput{Body: toWireDevice(device)}, nil
 }
+
+// pinDayFullNotice is the parents' notice that a screen took a day of wrong
+// PINs. Its subject is the device id.
+const pinDayFullNotice = "admin.pinDayFull"
 
 // pinDayFull writes into Admin's log that a screen took a day's worth of
 // wrong PINs: which screen and how many, never a PIN or whose it might have
@@ -124,6 +133,22 @@ func (s *Server) pinDayFull(ctx context.Context, deviceID int64, misses int) {
 	})
 	if err != nil {
 		kit.Log(ctx, s.log).Error("could not write a PIN lock into the log", "error", err)
+	}
+	// The notice is for parents only and never names a PIN or a person. It
+	// goes when the window opens again; an unlock or removing the screen
+	// takes it down sooner.
+	notice := store.NoticeParams{
+		Type: pinDayFullNotice, Subject: strconv.FormatInt(deviceID, 10),
+		Title:  fmt.Sprintf("%s: %d wrong PINs today", name, misses),
+		Detail: "PIN sign-in is locked on this screen. Unlock it in Admin, Devices.",
+	}
+	if locks, err := s.auth.PinLocks(ctx); err == nil {
+		if until, ok := locks[deviceID]; ok {
+			notice.ExpiresAt = &until
+		}
+	}
+	if _, err := kit.Raise(ctx, s.home, notice, kit.ForParents()); err != nil {
+		kit.Log(ctx, s.log).Error("could not raise a PIN lock notice", "error", err)
 	}
 }
 
@@ -186,6 +211,9 @@ func (s *Server) rotateDeviceToken(ctx context.Context, in *kit.IDPath) (*device
 
 func (s *Server) revokeDevice(ctx context.Context, in *kit.IDPath) (*struct{}, error) {
 	if err := s.db.DeviceRevoke(ctx, in.ID); err != nil {
+		return nil, kit.Fail(ctx, s.log, err)
+	}
+	if err := kit.Clear(ctx, s.home, pinDayFullNotice, strconv.FormatInt(in.ID, 10)); err != nil {
 		return nil, kit.Fail(ctx, s.log, err)
 	}
 	return nil, nil

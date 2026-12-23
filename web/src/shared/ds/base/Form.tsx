@@ -10,11 +10,13 @@ import {
   Switch,
   Textarea,
   TextInput,
+  SimpleGrid,
 } from '@mantine/core';
+import type { DataAttributes } from '@mantine/core';
 import { DateInput, TimePicker } from '@mantine/dates';
 import { IconCheck } from '@tabler/icons-react';
 import { useId, useRef, useState } from 'react';
-import type { ReactNode, SyntheticEvent } from 'react';
+import type { ComponentProps, ReactNode, SyntheticEvent } from 'react';
 import { PersonAvatar } from '../people/PersonAvatar';
 import { Icon } from './Icon';
 import { Button } from './Button';
@@ -63,6 +65,11 @@ interface MomentField<Values> extends Shown<Values> {
   label: string;
   description?: string;
   isRequired?: boolean;
+  /**
+  Sits beside the field after it when there is room, as a start beside its
+  end; on a phone they stack.
+  */
+  isPaired?: boolean;
 }
 
 interface ChoiceField<Values> extends Shown<Values> {
@@ -407,6 +414,9 @@ function FieldInput<Values>({ field, draft, error, onChange }: FieldInputPropert
           required={field.isRequired === true}
           clearable={field.isRequired !== true}
           withDropdown
+          // The household reads the clock as 9:00 AM, with no leading zero; the value stays 24 hour.
+          format="12h"
+          hoursInputProps={hourBox(words)}
           value={words}
           error={error}
           onChange={write}
@@ -515,6 +525,24 @@ function FieldInput<Values>({ field, draft, error, onChange }: FieldInputPropert
   }
 }
 
+/**
+The hour box as the household reads it: "9", not "09", and only as wide as
+the hour, so "9:00 PM" has no gap before the colon. Mantine's box takes how
+to write its number, though its props are typed as an input's.
+*/
+function hourBox(time: string): ComponentProps<'input'> &
+  DataAttributes & {
+    padValue: (hour: number) => string;
+  } {
+  const hour = Number(time.slice(0, 2));
+  const digits = time === '' ? 2 : String(((hour + 11) % 12) + 1).length;
+  return { padValue: String, style: { width: `calc(${String(digits)}ch + 0.3em)` } };
+}
+
+function isPaired<Values>(field: FormField<Values>): boolean {
+  return (field.kind === 'date' || field.kind === 'time') && field.isPaired === true;
+}
+
 interface FormProperties<Values> {
   /**
   What to ask, in order. A form is described, not laid out: every form on
@@ -589,6 +617,12 @@ export function Form<Values>({
   const isInDialog = useIsInDialog();
   const asked = fields.filter((field) => field.isShown?.(value) ?? true);
   const problems = asked.map((field) => problemWith(field, value[field.key], value));
+  // Which fields are drawn beside the one before: a paired field opens a pair
+  // unless it is itself the second of one.
+  const seconds = new Set<number>();
+  for (const [index, field] of asked.entries()) {
+    if (!seconds.has(index) && isPaired(field) && index + 1 < asked.length) seconds.add(index + 1);
+  }
   // Set at once, not on the next draw, so two submits in the same breath send once.
   const inFlight = useRef(false);
   const send = async (event: SyntheticEvent) => {
@@ -630,15 +664,34 @@ export function Form<Values>({
   ) : null;
   const body = (
     <Stack gap="md">
-      {asked.map((field, index) => (
-        <FieldInput
-          key={field.key}
-          field={field}
-          draft={value}
-          error={hasTried ? problems[index] : undefined}
-          onChange={onChange}
-        />
-      ))}
+      {asked.map((field, index) => {
+        // The second of a pair is drawn beside the first, by the first.
+        if (seconds.has(index)) return null;
+        const next = asked[index + 1];
+        const first = (
+          <FieldInput
+            key={field.key}
+            field={field}
+            draft={value}
+            error={hasTried ? problems[index] : undefined}
+            onChange={onChange}
+          />
+        );
+        return next && isPaired(field) ? (
+          <SimpleGrid key={field.key} cols={{ base: 1, xs: 2 }} spacing="md">
+            {first}
+            <FieldInput
+              key={next.key}
+              field={next}
+              draft={value}
+              error={hasTried ? problems[index + 1] : undefined}
+              onChange={onChange}
+            />
+          </SimpleGrid>
+        ) : (
+          first
+        );
+      })}
       {children}
       {isInDialog ? null : refusal}
     </Stack>

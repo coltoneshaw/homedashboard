@@ -19,6 +19,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/url"
+	"regexp"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -499,4 +500,34 @@ func (ts *Env) Seeded(t *testing.T) {
 		t.Fatal(err)
 	}
 	ts.family = family
+}
+
+// HoldsValue reports whether text has value standing on its own. A log is
+// full of digits and hex (a timestamp's nanoseconds, a duration, a request
+// id), and a short needle such as 4500 turns up in them by chance. A value
+// that leaks is a value of its own, so a match that runs into more digits or
+// hex on either side is not it. Use it for any test that looks for a PIN, a
+// code or an amount in a log or a dump.
+func HoldsValue(text, value string) bool {
+	return regexp.MustCompile(`(^|[^0-9a-fA-F])` + regexp.QuoteMeta(value) + `([^0-9a-fA-F]|$)`).MatchString(text)
+}
+
+// HoldsAmount reports whether text has an amount of money, given in
+// milliunits, standing on its own in any form a log could carry it: the
+// milliunits (93210), the decimal (93.21 and 93.2).
+func HoldsAmount(text string, milliunits int64) bool {
+	forms := []string{
+		fmt.Sprintf("%d", milliunits),
+		fmt.Sprintf("%d.%02d", milliunits/1000, milliunits%1000/10),
+		strings.TrimRight(fmt.Sprintf("%d.%03d", milliunits/1000, milliunits%1000), "0"),
+	}
+	for _, f := range forms {
+		if strings.HasSuffix(f, ".") {
+			continue
+		}
+		if HoldsValue(text, f) {
+			return true
+		}
+	}
+	return false
 }

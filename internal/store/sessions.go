@@ -81,6 +81,17 @@ func (db *DB) PinSessionByTokenHash(ctx context.Context, tokenHash string) (PinS
 		WHERE s.token_hash = $1`, tokenHash)
 }
 
+// PinSessionLatestForDevice returns the newest PIN session on a device,
+// ended or not. ErrNotFound when nobody has ever signed in on it. It touches
+// nothing: whether the session is still good is the caller's rule.
+func (db *DB) PinSessionLatestForDevice(ctx context.Context, deviceID int64) (PinSession, error) {
+	return QueryOne(ctx, db, "get latest pin session of a device", scanPinSession, `
+		SELECT `+pinSessionColumns+`
+		FROM pin_sessions s JOIN people p ON p.id = s.person_id
+		WHERE s.device_id = $1
+		ORDER BY s.id DESC LIMIT 1`, deviceID)
+}
+
 // PinSessionCreateTx opens a PIN session.
 func (db *DB) PinSessionCreateTx(ctx context.Context, tx Tx, p PinSessionParams) (PinSession, error) {
 	at := db.timeOr(p.CreatedAt)

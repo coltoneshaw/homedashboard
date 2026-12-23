@@ -3,7 +3,7 @@ import { api } from '@/lib/api';
 import type { Day } from '@/lib/dates';
 import { keysFor } from '@/lib/queryKeys';
 import { useChange } from '@/lib/useChange';
-import type { CalendarFeedInput } from '@/lib/wire';
+import type { CalendarEventInput, CalendarFeedInput } from '@/lib/wire';
 
 const keys = keysFor('calendar');
 
@@ -54,5 +54,40 @@ export function useSetCalendarFeed() {
   return useChange(
     'PUT /calendar/feeds/{id}',
     ({ id, ...body }: CalendarFeedInput & { id: number }) => ({ path: { id }, body }),
+  );
+}
+
+/**
+Adds an event to one of the family's calendars. A parent's write; the
+server refuses anyone else and says why.
+*/
+export function useAddEvent() {
+  return useChange('POST /calendar/events', (body: CalendarEventInput) => ({ body }));
+}
+
+/**
+Changes an event, or every one of a repeating event with `series`.
+*/
+export function useChangeEvent() {
+  return useChange(
+    'PUT /calendar/events/{id}',
+    ({ id, series, body }: { id: number; series: boolean; body: CalendarEventInput }) => ({
+      path: { id },
+      ...(series && { query: { series } }),
+      body,
+    }),
+  );
+}
+
+/**
+Removes an event, or every one of a repeating event with `series`.
+*/
+export function useRemoveEvent() {
+  return useChange(
+    'DELETE /calendar/events/{id}',
+    ({ id, series }: { id: number; series: boolean }) => ({
+      path: { id },
+      ...(series && { query: { series } }),
+    }),
   );
 }

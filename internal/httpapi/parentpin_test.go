@@ -562,7 +562,7 @@ func TestParentPINIsNeverLogged(t *testing.T) {
 	apitest.WantStatus(t, locked, http.StatusTooManyRequests)
 	record(locked)
 
-	notices, err := w.DB.NoticeList(t.Context())
+	notices, err := w.DB.NoticeList(t.Context(), true)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -592,7 +592,7 @@ func TestParentPINIsNeverLogged(t *testing.T) {
 		{"the notices", string(noticeText)},
 	} {
 		for _, pin := range []string{alexPIN, wrongPIN} {
-			if holdsPIN(where.text, pin) {
+			if apitest.HoldsValue(where.text, pin) {
 				t.Errorf("%s holds a PIN from the header", where.name)
 			}
 		}

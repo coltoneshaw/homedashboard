@@ -45,5 +45,3 @@ export const sampleCards = [
     goal: { text: 'Ride a bike without help · step 2 of 4', total: 4, filled: 1 },
   },
 ] as const;
-
-export const sampleDone: Readonly<Record<string, boolean>> = { 'p-bed': true, 'w-bed': true };

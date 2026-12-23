@@ -276,9 +276,9 @@ This document reads the brief's "needs from the seam first" as "decided first". 
 
 **What it is.** The screen half of platform part S4 ([08](../architecture/08-shared-platform.md)). A to-do flagged `isPersonNeeded` (**new (phase 6)**), ticked from a screen where nobody is here, asks "which of you?" through `useAskWho` (**new (phase 1)**) and sends `personId` on the to-do route.
 
-**Why it is later.** Me and Today draw to-dos from a sample store (`web/src/modules/me/todosStore.ts`, read by `MineTiles.tsx` and `PersonTile.tsx`). The server half lands in P6.3 and Goals logs from its own tiles without the screen half.
+**Why it is later.** Me and Today used to draw to-dos from a sample store (`todosStore.ts`, now deleted: they read `GET /todos`). The server half lands in P6.3 and Goals logs from its own tiles without the screen half.
 
-**Trigger.** Me and Today read `GET /todos`. That replacement is the platform's own work, not this plan's; when it lands, the sample store is deleted outright, not kept beside it.
+**Trigger.** Me and Today read `GET /todos` (done); the sample store is deleted.
 
 **Would touch.** `web/src/modules/me` and `web/src/modules/today` (a named hook over `useChange('PUT /todos/{source}/{id}/done', ...)`), and nothing on the server. **Must not touch.** `web/src/modules/goals`; `invalidateQueries` after the write (the route's `kit.Tells` names what refetches); a module-drawn overlay (the ask is the shell's).
 

@@ -1,8 +1,7 @@
 import { Group, Stack } from '@mantine/core';
 import { useState } from 'react';
-import { addDays, shortDay } from '@/lib/dates';
-import type { CalendarEvent } from '@/lib/wire';
-import { OffBoard, useFamily, useNow, useOpenSheet, WidgetTile } from '@/shared/board';
+import { addDays, monthYear, shortDay } from '@/lib/dates';
+import { useFamily, useNow, useOpenSheet, WidgetTile } from '@/shared/board';
 import type { SheetProperties, WidgetProperties } from '@/shared/board';
 import {
   Badge,
@@ -11,6 +10,7 @@ import {
   MonthGrid,
   RollingGrid,
   Sheet,
+  StepNav,
   Text,
   WeekAhead,
 } from '@/shared/ds';
@@ -22,42 +22,21 @@ import {
   sampleTimeline,
 } from '@/shared/sample/sampleWeek';
 import { CalendarBoard } from './CalendarBoard';
-import { FULL } from './calendarBoardIds';
+import { FULL, WEEK_FULL } from './calendarBoardIds';
 import { useCalendarSettings } from './calendarSettings';
 import {
   aheadOf,
-  entryOf,
   monthAround,
+  monthFrom,
   monthOf,
   rollingOf,
   scheduleOf,
   spansOf,
 } from './calendarViews';
-import { EventDetails } from './EventDetails';
+import { AddButtons } from './AddButtons';
+import { useAdding } from './useAdding';
+import { usePicked } from './usePicked';
 import { useCalendarEvents } from './useCalendar';
-
-/**
-Which event is being looked at, and the dialog that shows it. Pressing an
-event in any view shows what its calendar says about it.
-*/
-function usePicked(events: readonly CalendarEvent[]) {
-  const [picked, setPicked] = useState<number>();
-  return {
-    onPick: (id: string) => {
-      setPicked(entryOf(events, id));
-    },
-    details: (
-      <OffBoard>
-        <EventDetails
-          id={picked}
-          onClose={() => {
-            setPicked(undefined);
-          }}
-        />
-      </OffBoard>
-    ),
-  };
-}
 
 /**
 Everyone's day side by side on a board. It opens the calendar full screen
@@ -78,6 +57,7 @@ export function DayView({
   const family = useFamily();
   const events = useCalendarEvents(now.today, now.today);
   const { onPick, details } = usePicked(events.data?.events ?? []);
+  const { add, actions, adding } = useAdding();
   const picked = family.people.filter((person) => only.includes(person.id));
   // Someone picked who has since left the family leaves everyone showing, not nobody.
   const shown = picked.length > 0 ? picked : family.people;
@@ -90,6 +70,7 @@ export function DayView({
       <WidgetTile
         label={label}
         query={events}
+        {...(actions && { actions })}
         {...(isOpenable && {
           onOpen: () => {
             open(FULL);
@@ -104,15 +85,16 @@ export function DayView({
             toHour={21}
             now={now.minutes}
             onPick={onPick}
-            {...(isOpenable && {
-              onOpen: () => {
-                open(FULL);
+            {...(add && {
+              onAdd: (minutes: number) => {
+                add(now.today, minutes);
               },
             })}
           />
         )}
       </WidgetTile>
       {details}
+      {adding}
     </>
   );
 }
@@ -128,20 +110,23 @@ export function WeekView({ isOpenable, maxLines }: { isOpenable: boolean; maxLin
   const events = useCalendarEvents(now.today, addDays(now.today, 6));
   const list = events.data?.events ?? [];
   const { onPick, details } = usePicked(list);
+  const { actions, adding } = useAdding();
   return (
     <>
       <WeekAhead
         days={aheadOf(list, family.people, now.today, now.timezone)}
         spans={spansOf(list, family.people, now.timezone)}
         onPick={onPick}
+        {...(actions && { actions: <AddButtons actions={actions} /> })}
         {...(maxLines !== undefined && { maxLines })}
         {...(isOpenable && {
           onOpen: () => {
-            open(FULL);
+            open(WEEK_FULL);
           },
         })}
       />
       {details}
+      {adding}
     </>
   );
 }
@@ -179,25 +164,54 @@ export function MonthTile() {
   return monthView === 'rolling' ? <RollingMonth /> : <CalendarMonth />;
 }
 
+/**
+The calendar month, today's to start. Back and next step a month at a time
+and Today comes home.
+*/
 function CalendarMonth() {
   const now = useNow();
   const family = useFamily();
-  const { from, to } = monthAround(now.today);
+  const [months, setMonths] = useState(0);
+  const month = months === 0 ? now.today : monthFrom(now.today, months);
+  const { from, to } = monthAround(month);
   const events = useCalendarEvents(from, to);
   const { onPick, details } = usePicked(events.data?.events ?? []);
+  const { add, actions, adding } = useAdding();
   return (
     <>
-      <WidgetTile label="This month" query={events} isGrowing>
+      <WidgetTile label="This month" query={events} isGrowing {...(actions && { actions })}>
         {(list) => (
-          <MonthGrid
-            month={now.today}
-            today={now.today}
-            lines={monthOf(list.events, family.people, now.timezone)}
-            onPick={onPick}
-          />
+          <Stack gap="xs" flex={1} mih={0}>
+            <Group justify="space-between" wrap="nowrap">
+              <Text kind="strong">{monthYear(month)}</Text>
+              <StepNav
+                unit="month"
+                onStep={(by) => {
+                  setMonths(months + by);
+                }}
+                {...(months !== 0 && {
+                  onToday: () => {
+                    setMonths(0);
+                  },
+                })}
+              />
+            </Group>
+            <MonthGrid
+              month={month}
+              today={now.today}
+              lines={monthOf(list.events, family.people, now.timezone)}
+              onPick={onPick}
+              {...(add && {
+                onAdd: (day: string) => {
+                  add(day);
+                },
+              })}
+            />
+          </Stack>
         )}
       </WidgetTile>
       {details}
+      {adding}
     </>
   );
 }
@@ -213,11 +227,13 @@ function RollingMonth() {
   const { from, to, weeks } = rollingOf(now.today, back);
   const events = useCalendarEvents(from, to);
   const { onPick, details } = usePicked(events.data?.events ?? []);
+  const { add, actions, adding } = useAdding();
   return (
     <>
       <WidgetTile
         label="Rolling month"
         query={events}
+        {...(actions && { actions })}
         status={<Text size="sm" kind="strong">{`${shortDay(from)} to ${shortDay(to)}`}</Text>}
       >
         {(list) => (
@@ -265,11 +281,17 @@ function RollingMonth() {
               weeks={weeks}
               lines={monthOf(list.events, family.people, now.timezone)}
               onPick={onPick}
+              {...(add && {
+                onAdd: (day: string) => {
+                  add(day);
+                },
+              })}
             />
           </Stack>
         )}
       </WidgetTile>
       {details}
+      {adding}
     </>
   );
 }

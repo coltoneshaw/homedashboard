@@ -188,7 +188,7 @@ func TestMakeGoalOfEachType(t *testing.T) {
 			}
 		})
 	}
-	if got := published(); len(got) != 5 || got[0] != "goals.goal.created: goals,todos" {
+	if got := published(); len(got) != 5 || got[0] != "goals.goal.created: goals,todos,people" {
 		t.Errorf("published %q", got)
 	}
 }
@@ -320,7 +320,7 @@ func TestTickAStep(t *testing.T) {
 			}
 		})
 	}
-	if got := published(); len(got) == 0 || got[0] != "goals.step.set: goals,todos" {
+	if got := published(); len(got) == 0 || got[0] != "goals.step.set: goals,todos,people" {
 		t.Errorf("published %q", got)
 	}
 }
@@ -708,7 +708,7 @@ func TestDeleteGoal(t *testing.T) {
 			}
 			told := published()
 			if tc.status == http.StatusNoContent {
-				if !slices.Equal(told, []string{"log.recorded: logs", "goals.goal.deleted: goals,todos"}) {
+				if !slices.Equal(told, []string{"log.recorded: logs", "goals.goal.deleted: goals,todos,people"}) {
 					t.Errorf("published %q", told)
 				}
 			} else if len(told) != 0 {

@@ -1044,6 +1044,8 @@ export function redemption(overrides: Partial<Redemption> = {}): Redemption {
     cost: 10,
     at: '2026-12-13T10:00:00Z',
     isRefunded: false,
+    canUndo: false,
+    undoUntil: null,
     ...overrides,
   };
 }

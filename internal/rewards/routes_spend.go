@@ -55,15 +55,26 @@ func (s *Service) spendRoutes(api huma.API) {
 		kit.Tells(eventRefunded, ID, "stars")), s.refund)
 	huma.Register(api, kit.Op("undo-reward-choice", http.MethodDelete, "/rewards/redemptions/{id}", "Take back a choice",
 		"Rewards", auth.CapWall,
-		kit.Describe("Puts the stars back in the bank and answers the choice as given back. Whoever chose may do it within 5 minutes (at the bare wall when nobody was named); a parent any time. Buys only. Answers 409 with a sentence when it is a spin, someone else's, later than that or already given back."),
+		kit.Describe("Puts the stars back in the bank and answers the choice as given back. The person who chose may do it within 5 minutes, and so may the bare wall that made the buy; a parent any time. Buys only. Answers 409 with a sentence when it is a spin, someone else's, later than that or already given back."),
 		kit.Tells(eventRefunded, ID, "stars")), s.undo)
 }
 
-func toWireRedemption(d *redemption) wire.Redemption {
-	return wire.Redemption{
+// toWireRedemption is a redemption as this reader sees it: canUndo is what
+// the undo route would do for them now, by the same rule.
+func (s *Service) toWireRedemption(ctx context.Context, d *redemption) wire.Redemption {
+	out := wire.Redemption{
 		ID: d.ID, Kind: d.Kind, RewardID: d.RewardID, Title: d.Title, Cost: d.Cost,
 		PersonID: d.PersonID, At: d.CreatedAt, IsRefunded: d.RefundEntryID != nil,
 	}
+	if out.IsRefunded || s.mayUndo(ctx, d) != nil {
+		return out
+	}
+	out.CanUndo = true
+	if !auth.From(ctx).Parent() {
+		until := d.CreatedAt.Add(undoWindow)
+		out.UndoUntil = &until
+	}
+	return out
 }
 
 type shopOutput struct{ Body wire.RewardShop }
@@ -120,7 +131,7 @@ func (s *Service) readShop(ctx context.Context) (wire.RewardShop, error) {
 		out.SpinLastGot = &wire.RewardGot{At: spin.At, PersonID: spin.PersonID}
 	}
 	if len(latest) > 0 {
-		last := toWireRedemption(&latest[0])
+		last := s.toWireRedemption(ctx, &latest[0])
 		out.LastRedemption = &last
 	}
 	return out, nil
@@ -185,10 +196,16 @@ func (s *Service) redeem(ctx context.Context, tx store.Tx, kind string, r *rewar
 	if err != nil {
 		return redemption{}, err
 	}
-	return insertRedemption(ctx, tx, redemption{
+	d := redemption{
 		ID: id, Kind: kind, RewardID: r.ID, PersonID: who, Cost: cost,
 		StarEntryID: entry.ID, CreatedAt: s.deps.Clock.Now(),
-	})
+	}
+	// A buy made with nobody signed in remembers its screen, so only that
+	// screen may take it back.
+	if p := auth.From(ctx); kind == "buy" && p.Kind == auth.KindDevice && p.DeviceID != 0 {
+		d.BareDeviceID = &p.DeviceID
+	}
+	return insertRedemption(ctx, tx, d)
 }
 
 func (s *Service) answer(ctx context.Context, d *redemption) (*redemptionOutput, error) {
@@ -196,7 +213,7 @@ func (s *Service) answer(ctx context.Context, d *redemption) (*redemptionOutput,
 	if err != nil {
 		return nil, kit.Fail(ctx, s.deps.Log, fmt.Errorf("rewards: balance: %w", err))
 	}
-	return &redemptionOutput{Body: wire.RedemptionResult{Redemption: toWireRedemption(d), StarBalance: balance}}, nil
+	return &redemptionOutput{Body: wire.RedemptionResult{Redemption: s.toWireRedemption(ctx, d), StarBalance: balance}}, nil
 }
 
 func (s *Service) buy(ctx context.Context, in *buyInput) (*redemptionOutput, error) {
@@ -263,7 +280,7 @@ func (s *Service) redemptions(ctx context.Context, in *redemptionsInput) (*redem
 	}
 	out := wire.Redemptions{Redemptions: make([]wire.Redemption, 0, len(rows))}
 	for i := range rows {
-		out.Redemptions = append(out.Redemptions, toWireRedemption(&rows[i]))
+		out.Redemptions = append(out.Redemptions, s.toWireRedemption(ctx, &rows[i]))
 	}
 	return &redemptionsOutput{Body: out}, nil
 }
@@ -274,35 +291,40 @@ func (s *Service) refund(ctx context.Context, in *kit.IDPath) (*refundOutput, er
 	return s.giveBack(ctx, in.ID, nil)
 }
 
-// undo is the refund for whoever just chose. A parent may any time (a buy); the one
-// who chose, or the bare wall for a choice nobody was named on, within five
-// minutes of the choice by the server's clock. A spin stays: a prize won must
-// not become a free re-roll.
+// undo is the refund for whoever just chose. A parent may any time (a buy).
+// Within five minutes by the server's clock: the person who chose, signed
+// in, and the screen a buy was made on with nobody signed in. A spin stays:
+// a prize won must not become a free re-roll.
 func (s *Service) undo(ctx context.Context, in *kit.IDPath) (*refundOutput, error) {
-	return s.giveBack(ctx, in.ID, func(d *redemption) error {
-		if d.Kind != "buy" {
-			return kit.Refuse(spinsStay)
-		}
-		who := auth.From(ctx)
-		if who.Parent() {
-			return nil
-		}
-		if who.Kind == auth.KindService {
-			return home.ErrForbidden
-		}
-		actor, signedIn := kit.Actor(ctx)
-		bareWall := d.PersonID == nil && who.Kind == auth.KindDevice && !signedIn
-		if !bareWall && (d.PersonID == nil || !signedIn || actor != *d.PersonID) {
-			return kit.Refuse(notYours)
-		}
-		if d.RefundEntryID != nil {
-			return kit.Refuse(alreadyBack)
-		}
-		if s.deps.Clock.Now().Sub(d.CreatedAt) > undoWindow {
-			return kit.Refuse(laterSentence)
-		}
+	return s.giveBack(ctx, in.ID, func(d *redemption) error { return s.mayUndo(ctx, d) })
+}
+
+// mayUndo is the one rule for taking a choice back, for the route and for
+// canUndo on the wire. Nil when this caller may, else the refusal.
+func (s *Service) mayUndo(ctx context.Context, d *redemption) error {
+	if d.Kind != "buy" {
+		return kit.Refuse(spinsStay)
+	}
+	who := auth.From(ctx)
+	if who.Parent() {
 		return nil
-	})
+	}
+	if who.Kind == auth.KindService {
+		return home.ErrForbidden
+	}
+	actor, signedIn := kit.Actor(ctx)
+	mine := signedIn && d.PersonID != nil && actor == *d.PersonID
+	sameWall := !signedIn && who.Kind == auth.KindDevice && d.BareDeviceID != nil && who.DeviceID == *d.BareDeviceID
+	if !mine && !sameWall {
+		return kit.Refuse(notYours)
+	}
+	if d.RefundEntryID != nil {
+		return kit.Refuse(alreadyBack)
+	}
+	if s.deps.Clock.Now().Sub(d.CreatedAt) > undoWindow {
+		return kit.Refuse(laterSentence)
+	}
+	return nil
 }
 
 // giveBack puts a redemption's stars back as a refund line in the ledger, in
@@ -351,7 +373,7 @@ func (s *Service) giveBack(ctx context.Context, id int64, allow func(*redemption
 	}); err != nil {
 		kit.Log(ctx, s.deps.Log).Error("rewards: could not record a refund", "error", err)
 	}
-	out := toWireRedemption(&made)
+	out := s.toWireRedemption(ctx, &made)
 	return &refundOutput{Body: out}, nil
 }
 

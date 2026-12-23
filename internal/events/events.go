@@ -40,6 +40,9 @@ type Event struct {
 	Data any
 	// Private events never leave the process as a webhook.
 	Private bool
+	// Parents marks an event that is for a parent: the stream sends it only
+	// to a connection whose reader is one then. A webhook still gets it.
+	Parents bool
 }
 
 // Sink receives every event before subscribers do.

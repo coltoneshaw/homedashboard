@@ -21,14 +21,35 @@ interface SpinWheelProperties {
   */
   onSpin?: () => void;
   isSpinning?: boolean;
+  /**
+  Called when the wheel comes to rest after a turn.
+  */
+  onLanded?: () => void;
 }
 
 const fills = ['sun', 'coral', 'chalk'] as const;
 
 /**
+Whether a label on a spoke at this angle (clockwise from the top, where the
+wheel comes to rest) would read upside down. A label runs from the rim to the
+center, so on the right half it is turned round to read left to right, or
+bottom to top.
+*/
+function isUpsideDown(angle: number): boolean {
+  const resting = ((angle % 360) + 360) % 360;
+  return resting < 180;
+}
+
+/**
 The reward wheel. The pointer at the top marks the prize.
 */
-export function SpinWheel({ prizes, turn, onSpin, isSpinning = false }: SpinWheelProperties) {
+export function SpinWheel({
+  prizes,
+  turn,
+  onSpin,
+  isSpinning = false,
+  onLanded,
+}: SpinWheelProperties) {
   const slice = 360 / prizes.length;
   const stops = prizes
     .map((_, index) => {
@@ -45,18 +66,29 @@ export function SpinWheel({ prizes, turn, onSpin, isSpinning = false }: SpinWhee
           role="img"
           aria-label={`Reward wheel: ${prizes.join(', ')}`}
           __vars={{ '--wheel-stops': stops, '--wheel-turn': `${turn}deg` }}
+          onTransitionEnd={(event) => {
+            if (event.target === event.currentTarget) onLanded?.();
+          }}
         >
-          {prizes.map((prize, index) => (
-            <Box
-              key={prize}
-              className={pick(classes, 'spoke')}
-              __vars={{ '--spoke-angle': `${(index + 0.5) * slice}deg` }}
-            >
-              <Text className={pick(classes, 'prize')} size="sm" kind="strong">
-                {prize}
-              </Text>
-            </Box>
-          ))}
+          {prizes.map((prize, index) => {
+            const angle = (index + 0.5) * slice;
+            return (
+              <Box
+                key={prize}
+                className={pick(classes, 'spoke')}
+                __vars={{ '--spoke-angle': `${angle}deg` }}
+              >
+                <Text
+                  className={pick(classes, 'prize')}
+                  size="sm"
+                  kind="strong"
+                  data-flipped={isUpsideDown(angle + turn) || undefined}
+                >
+                  {prize}
+                </Text>
+              </Box>
+            );
+          })}
         </Box>
       </Box>
       {onSpin ? (
