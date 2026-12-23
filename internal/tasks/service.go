@@ -30,7 +30,7 @@ func (s *Service) Key() string { return "task" }
 func (s *Service) Todos(context.Context, home.TodoQuery) ([]home.Todo, error) { return nil, nil }
 
 // SetDone marks a task done or reopens it.
-func (s *Service) SetDone(_ context.Context, id string, _ dates.Date, _ bool, _ auth.Principal) (home.TodoChange, error) {
+func (s *Service) SetDone(_ context.Context, id string, _ dates.Date, _ bool, _ auth.Principal, _ int64) (home.TodoChange, error) {
 	return home.TodoChange{}, fmt.Errorf("tasks: todo %q: %w", id, store.ErrNotFound)
 }
 

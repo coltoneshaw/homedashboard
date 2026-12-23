@@ -104,7 +104,7 @@ func liveSources(ctx context.Context, d Deps) ([]TodoSource, error) {
 // SetTodoDone ticks or un-ticks one todo through the source that owns it. An
 // unknown source is store.ErrNotFound.
 func SetTodoDone(
-	ctx context.Context, d Deps, source, id string, on dates.Date, done bool, by auth.Principal,
+	ctx context.Context, d Deps, source, id string, on dates.Date, done bool, by auth.Principal, forID int64,
 ) (TodoChange, error) {
 	live, err := liveSources(ctx, d)
 	if err != nil {
@@ -112,7 +112,7 @@ func SetTodoDone(
 	}
 	for _, src := range live {
 		if src.Key() == source {
-			return src.SetDone(ctx, id, on, done, by)
+			return src.SetDone(ctx, id, on, done, by, forID)
 		}
 	}
 	return TodoChange{}, fmt.Errorf("home: todo source %q: %w", source, store.ErrNotFound)

@@ -172,7 +172,7 @@ func (s *Service) Todos(ctx context.Context, q home.TodoQuery) ([]home.Todo, err
 // SetDone ticks a to-do by logging its entry, or un-ticks it by voiding the
 // entry that ticked it. Who may is can.go's rule, as for any entry. Ticking
 // what is ticked, or un-ticking what is not, changes nothing.
-func (s *Service) SetDone(ctx context.Context, id string, on dates.Date, done bool, _ auth.Principal) (home.TodoChange, error) {
+func (s *Service) SetDone(ctx context.Context, id string, on dates.Date, done bool, _ auth.Principal, forID int64) (home.TodoChange, error) {
 	trackID, stepID, ok := parseTodoID(id)
 	if !ok {
 		return home.TodoChange{}, fmt.Errorf("goals: todo %q: %w", id, store.ErrNotFound)
@@ -201,6 +201,11 @@ func (s *Service) SetDone(ctx context.Context, id string, on dates.Date, done bo
 			in := wire.GoalEntryLog{TrackID: trackID, On: kit.Date(on), ValueMilli: tickMilli}
 			if stepID != 0 {
 				in.StepID = &stepID
+			}
+			if forID != 0 {
+				// A number is its person's: logEntry refuses anyone else,
+				// the way POST /goals/{id}/entries does.
+				in.PersonID = &forID
 			}
 			_, err = s.logEntry(ctx, it.goal.row.ID, in, originTodo)
 		default:

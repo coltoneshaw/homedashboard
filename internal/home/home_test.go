@@ -44,7 +44,7 @@ func (f *fakeSource) Todos(_ context.Context, q home.TodoQuery) ([]home.Todo, er
 	return f.todos, f.err
 }
 
-func (f *fakeSource) SetDone(_ context.Context, id string, on dates.Date, done bool, by auth.Principal) (home.TodoChange, error) {
+func (f *fakeSource) SetDone(_ context.Context, id string, on dates.Date, done bool, by auth.Principal, _ int64) (home.TodoChange, error) {
 	f.changes = append(f.changes, fakeChange{id, on, done, by})
 	for _, t := range f.todos {
 		if t.ID == id {
@@ -221,7 +221,7 @@ func TestSetTodoDoneGoesToItsSource(t *testing.T) {
 	by := auth.Principal{Kind: auth.KindPIN, PersonID: f.alex.ID, Role: "parent"}
 	on := dates.MustParse("2026-12-14")
 
-	change, err := home.SetTodoDone(t.Context(), f.deps, "chore", "4-1", on, true, by)
+	change, err := home.SetTodoDone(t.Context(), f.deps, "chore", "4-1", on, true, by, 0)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -232,10 +232,10 @@ func TestSetTodoDoneGoesToItsSource(t *testing.T) {
 		t.Fatalf("chores got %+v, tasks got %+v", chores.changes, tasks.changes)
 	}
 
-	if _, err := home.SetTodoDone(t.Context(), f.deps, "chore", "nope", on, true, by); !errors.Is(err, store.ErrNotFound) {
+	if _, err := home.SetTodoDone(t.Context(), f.deps, "chore", "nope", on, true, by, 0); !errors.Is(err, store.ErrNotFound) {
 		t.Fatalf("an unknown id: %v", err)
 	}
-	if _, err := home.SetTodoDone(t.Context(), f.deps, "pets", "1", on, true, by); !errors.Is(err, store.ErrNotFound) {
+	if _, err := home.SetTodoDone(t.Context(), f.deps, "pets", "1", on, true, by, 0); !errors.Is(err, store.ErrNotFound) {
 		t.Fatalf("an unknown source: %v", err)
 	}
 }
@@ -549,7 +549,7 @@ func TestSwitchedOffModulesHaveNoTodos(t *testing.T) {
 	if err != nil || left[f.alex.ID] != 1 {
 		t.Fatalf("left with chores off: %v, %v", left, err)
 	}
-	if _, err := home.SetTodoDone(ctx, f.deps, "chore", "4-1", on, true, by); !errors.Is(err, store.ErrNotFound) {
+	if _, err := home.SetTodoDone(ctx, f.deps, "chore", "4-1", on, true, by, 0); !errors.Is(err, store.ErrNotFound) {
 		t.Fatalf("ticking a switched-off module's todo: %v, want ErrNotFound", err)
 	}
 
