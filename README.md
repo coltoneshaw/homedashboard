@@ -106,7 +106,7 @@ This is what CI runs and what has to pass before a push. It runs, in order: Go f
 | Build the image | `make docker-build` |
 | Run the deployable stack | `make docker-run` (app + Postgres from `deploy/compose.yml`), `make docker-down` to remove it |
 | Browser test | `make ui-e2e` (`E2E_VERBOSE=1` shows the server's log) |
-| Screenshots at a fixed moment | run the server with `CLOCK_FIXED=2026-12-14T10:05:00-06:00` |
+| Screenshots at a fixed moment | run the server with `APP_ENV=dev CLOCK_FIXED=2026-12-14T10:05:00-06:00` |
 
 ## Commands
 
@@ -142,7 +142,8 @@ Environment only, read in `internal/config`:
 | `PIN_MAX_AGE` | `30m` | A PIN session ends after this whatever happens |
 | `DRAIN_DELAY` | `0` | How long readiness answers 503 after SIGTERM before the listener closes, from `0` to `1m`. Behind an orchestrator or load balancer, set it long enough for the probe to fail and traffic to move (the Kubernetes manifests set `5s`) |
 | `SHUTDOWN_TIMEOUT` | `15s` | How long requests in flight get to finish after SIGTERM, from `1s` to `5m`. Readiness answers 503 for `DRAIN_DELAY` first, so keep the stop grace period (`stop_grace_period`, `terminationGracePeriodSeconds`) above both |
-| `CLOCK_FIXED` | (unset) | An RFC 3339 instant the server's clock is stopped at. Development and screenshots only |
+| `APP_ENV` | `production` | `production`, `dev` or `test`. Only `dev` and `test` accept `CLOCK_FIXED` |
+| `CLOCK_FIXED` | (unset) | An RFC 3339 instant the server's clock is stopped at. Development and screenshots only; refused when `APP_ENV` is `production` |
 | `AUTH_SSO_ENABLED` | `false` | Honor the sign-in proxy's headers (see below) |
 | `AUTH_TRUSTED_PROXIES` | (unset) | Comma-separated addresses or CIDRs a reverse proxy connects from. Only a connection from one of them has its `X-Forwarded-For` read; with it unset the app always sees the proxy's address as the client. `0.0.0.0/0` and `::/0` are refused. Needed for SSO and for any proxy (see "Behind a reverse proxy") |
 | `AUTH_SSO_PROXY_SECRET` | (unset) | The secret the proxy adds on the signed-in route; at least 32 characters |

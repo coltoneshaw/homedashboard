@@ -54,7 +54,7 @@ export interface Schedule {
    * WhileOff is "closeUp" (the other tiles fill the space) or "replace".
    * Left out on a board's schedule, which has only hours.
    */
-  whileOff?: string;
+  whileOff?: 'closeUp' | 'replace';
   /**
    * ReplaceWith is the id of another tile on the same board. Required when
    * WhileOff is "replace", and left out otherwise.

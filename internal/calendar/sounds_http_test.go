@@ -97,8 +97,16 @@ func TestSoundsSettings(t *testing.T) {
 	bad := in
 	bad.QuietHours.Start = "9pm"
 	apitest.WantStatus(t, apitest.Do(t, env.AsParent(t), http.MethodPut, path, bad), http.StatusUnprocessableEntity)
+	for _, minutes := range []int{4, 6, 7, 9, 11} {
+		bad = in
+		bad.Calendars = []wire.SoundsFeedInput{{FeedID: family, Chime: true, MinutesBefore: minutes}}
+		apitest.WantStatus(t, apitest.Do(t, env.AsParent(t), http.MethodPut, path, bad), http.StatusUnprocessableEntity)
+	}
 	bad = in
-	bad.Calendars = []wire.SoundsFeedInput{{FeedID: family, Chime: true, MinutesBefore: 7}}
+	bad.Calendars = make([]wire.SoundsFeedInput, 51)
+	for i := range bad.Calendars {
+		bad.Calendars[i] = wire.SoundsFeedInput{FeedID: family, MinutesBefore: 5}
+	}
 	apitest.WantStatus(t, apitest.Do(t, env.AsParent(t), http.MethodPut, path, bad), http.StatusUnprocessableEntity)
 }
 
