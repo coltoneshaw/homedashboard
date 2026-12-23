@@ -62,35 +62,42 @@ var (
 func drawDish(n int, full bool) ([]byte, error) {
 	w, h := dishW, dishH
 	if full {
-		w, h = dishW*2, dishH*2
+		w, h = dishW*3/2, dishH*3/2
 	}
 	scale := float64(w) / dishW
 	hue := math.Mod(float64(n)*0.17+0.05, 1)
-	table, plate := hsv(hue, 0.35, 0.55), color.RGBA{R: 244, G: 241, B: 236, A: 255}
+	table, shade := hsv(hue, 0.35, 0.55), hsv(hue, 0.4, 0.3)
+	plate := color.RGBA{R: 244, G: 241, B: 236, A: 255}
+	rim := mixRGBA(plate, table, 0.25)
+	edge := mixRGBA(table, color.RGBA{A: 255}, 0.35)
 	food := hsv(math.Mod(hue+0.45, 1), 0.65, 0.85)
 	green := color.RGBA{R: 84, G: 140, B: 70, A: 255}
 	img := image.NewRGBA(image.Rect(0, 0, w, h))
 	cx, cy := float64(w)/2, float64(h)/2
+	r118, r128, r150, r158 := 118*scale, 128*scale, 150*scale, 158*scale
 	for y := range h {
+		row := mixRGBA(table, shade, float64(y)/float64(h))
+		dy := float64(y) - cy
 		for x := range w {
-			dx, dy := float64(x)-cx, float64(y)-cy
-			d := math.Hypot(dx, dy) / scale
-			c := mixRGBA(table, hsv(hue, 0.4, 0.3), float64(y)/float64(h))
+			dx := float64(x) - cx
+			d2 := dx*dx + dy*dy
+			c := row
 			switch {
-			case d < 118:
+			case d2 < r118*r118:
 				c = food
 				// A few dabs of green around the food.
-				if a := math.Atan2(dy, dx)*3 + float64(n); d > 30 && math.Sin(a*2) > 0.8 && math.Mod(d, 28) < 9 {
+				if d := math.Sqrt(d2) / scale; d > 30 && math.Mod(d, 28) < 9 && math.Sin((math.Atan2(dy, dx)*3+float64(n))*2) > 0.8 {
 					c = green
 				}
-			case d < 128:
-				c = mixRGBA(plate, table, 0.25)
-			case d < 150:
+			case d2 < r128*r128:
+				c = rim
+			case d2 < r150*r150:
 				c = plate
-			case d < 158:
-				c = mixRGBA(table, color.RGBA{A: 255}, 0.35)
+			case d2 < r158*r158:
+				c = edge
 			}
-			img.Set(x, y, c)
+			i := img.PixOffset(x, y)
+			img.Pix[i], img.Pix[i+1], img.Pix[i+2], img.Pix[i+3] = c.R, c.G, c.B, 255
 		}
 	}
 	var out bytes.Buffer
