@@ -374,7 +374,7 @@ func TestUnknownIdsAreBudgetedAcrossReaders(t *testing.T) {
 func TestWhenSeerrIsDown(t *testing.T) {
 	t.Parallel()
 	seer := newStand(t)
-	var logged bytes.Buffer
+	var logged apitest.LogBuffer
 	log := slog.New(slog.NewTextHandler(&logged, &slog.HandlerOptions{Level: slog.LevelDebug}))
 	env := seerrEnv(t, seer.URL, seerr.APIKey, apitest.WithLog(log))
 	parent := env.AsParent(t)

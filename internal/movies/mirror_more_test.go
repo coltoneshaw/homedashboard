@@ -277,7 +277,7 @@ func TestFilmsSeerrWillNotGiveAreParkedAndNeverStarveTheFill(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
 			seer := newStand(t)
-			var logbuf strings.Builder
+			var logbuf apitest.LogBuffer
 			log := slog.New(slog.NewTextHandler(&logbuf, &slog.HandlerOptions{Level: slog.LevelDebug}))
 			env := seerrEnv(t, seer.URL, seerr.APIKey, apitest.WithLog(log))
 			seer.set(func(s *stand) {

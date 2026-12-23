@@ -3,7 +3,6 @@ package httpapi
 import (
 	"bytes"
 	"cmp"
-	"context"
 	"fmt"
 	"log/slog"
 	"net/http"
@@ -29,12 +28,12 @@ var setupLine = regexp.MustCompile(
 // is, trusting the loopback proxy so a test names the address of a browser.
 type setupWorld struct {
 	*testServer
-	logs *bytes.Buffer
+	logs *apitest.LogBuffer
 }
 
 func newSetupWorld(t *testing.T) *setupWorld {
 	t.Helper()
-	logs := &bytes.Buffer{}
+	logs := &apitest.LogBuffer{}
 	ts := &testServer{}
 	ts.Env = apitest.Start(t, func(p apitest.Parts) http.Handler {
 		ts.Server = New(Deps{
@@ -46,32 +45,8 @@ func newSetupWorld(t *testing.T) *setupWorld {
 	}, apitest.WithAuth(func(c *auth.Config) {
 		c.TrustedProxies = []netip.Prefix{netip.MustParsePrefix("127.0.0.0/8")}
 		c.CookieSecure = true
-	}), apitest.WithLog(slog.New(&lockedHandler{mu: &sync.Mutex{}, inner: slog.NewJSONHandler(logs, &slog.HandlerOptions{Level: slog.LevelDebug})})))
+	}), apitest.WithLog(slog.New(slog.NewJSONHandler(logs, &slog.HandlerOptions{Level: slog.LevelDebug}))))
 	return &setupWorld{testServer: ts, logs: logs}
-}
-
-// lockedHandler makes a buffer safe to write from a server's goroutines.
-type lockedHandler struct {
-	mu    *sync.Mutex
-	inner slog.Handler
-}
-
-func (h *lockedHandler) Enabled(ctx context.Context, l slog.Level) bool {
-	return h.inner.Enabled(ctx, l)
-}
-
-func (h *lockedHandler) Handle(ctx context.Context, r slog.Record) error {
-	h.mu.Lock()
-	defer h.mu.Unlock()
-	return h.inner.Handle(ctx, r)
-}
-
-func (h *lockedHandler) WithAttrs(a []slog.Attr) slog.Handler {
-	return &lockedHandler{mu: h.mu, inner: h.inner.WithAttrs(a)}
-}
-
-func (h *lockedHandler) WithGroup(n string) slog.Handler {
-	return &lockedHandler{mu: h.mu, inner: h.inner.WithGroup(n)}
 }
 
 // print runs the setup check as the job does and returns what it wrote: the

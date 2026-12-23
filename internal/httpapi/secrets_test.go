@@ -1,7 +1,6 @@
 package httpapi
 
 import (
-	"bytes"
 	"io"
 	"log/slog"
 	"net/http"
@@ -32,29 +31,9 @@ const (
 	seerrSecret = "/api/v1/integrations/seerr/secrets/API_KEY"
 )
 
-// lockedBuffer is a log destination the server's goroutines can share.
-type lockedBuffer struct {
-	mu  sync.Mutex
-	buf bytes.Buffer
-}
-
-func (b *lockedBuffer) Write(p []byte) (int, error) {
-	b.mu.Lock()
-	defer b.mu.Unlock()
-	return b.buf.Write(p)
-}
-
-func (b *lockedBuffer) String() string {
-	b.mu.Lock()
-	defer b.mu.Unlock()
-	return b.buf.String()
-}
-
-// secretsWorld is a server with the household sign-in on, every log line
-// kept, and every answer the test reads kept beside them to search.
 type secretsWorld struct {
 	*testServer
-	logs    *lockedBuffer
+	logs    *apitest.LogBuffer
 	answers []string
 	// alex is a parent signed in at an enrolled screen; householdParent is
 	// a parent the household sign-in names.
@@ -63,7 +42,7 @@ type secretsWorld struct {
 
 func newSecretsWorld(t *testing.T, opts ...apitest.Option) *secretsWorld {
 	t.Helper()
-	w := &secretsWorld{logs: &lockedBuffer{}, testServer: &testServer{}}
+	w := &secretsWorld{logs: &apitest.LogBuffer{}, testServer: &testServer{}}
 	log := slog.New(slog.NewTextHandler(w.logs, &slog.HandlerOptions{Level: slog.LevelDebug}))
 	opts = append(opts, apitest.WithLog(log), apitest.WithAuth(func(cfg *auth.Config) {
 		cfg.SSOEnabled = true
