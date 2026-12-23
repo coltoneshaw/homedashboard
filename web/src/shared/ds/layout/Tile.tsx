@@ -76,6 +76,10 @@ interface TileProperties extends Pick<PaperProps, 'h'> {
   */
   size?: TileSize;
   /**
+  Lets a long label wrap to a second line instead of ending in dots: for a narrow tile whose label is a name, such as a goal's pillar.
+  */
+  isLabelWrapping?: boolean;
+  /**
   What the marks and shades on the tile mean. Shows an info button in the
   label row that opens it; the tile itself carries no key.
   */
@@ -148,6 +152,7 @@ export function Tile({
   actions,
   h = '100%',
   isGrowing = false,
+  isLabelWrapping = false,
   children,
 }: TileProperties) {
   const frame = use(TileFrameContext);
@@ -187,7 +192,13 @@ export function Tile({
         <Stack gap="md" h="100%" miw={0}>
           {label ? (
             <Group justify="space-between" wrap="nowrap" miw={0} ref={header}>
-              <Text kind="label" phone="itemName" truncate="end" miw={0} flex="1 1 0">
+              <Text
+                kind="label"
+                phone="itemName"
+                miw={0}
+                flex="1 1 0"
+                {...(isLabelWrapping ? { lineClamp: 2 } : { truncate: 'end' })}
+              >
                 {label}
               </Text>
               <Group gap="sm" wrap="nowrap" flex="0 1 auto" miw={0}>

@@ -1,13 +1,15 @@
 import { useRef, useState } from 'react';
 import { useFamily, useNow } from '@/shared/board';
-import { Dialog, Form } from '@/shared/ds';
+import { Button, ConfirmDialog, Dialog, Form } from '@/shared/ds';
 import type { GoalDetail } from '@/lib/wire';
 import { useChangeGoal } from '../api/useChangeGoal';
+import { useDeleteGoal } from '../api/useDeleteGoal';
 import { useGoalContainers } from '../api/useGoalContainers';
 import { useGoalTypes } from '../api/useGoalTypes';
 import { useMakeGoal } from '../api/useMakeGoal';
 import { blankDraft, changeOf, draftOf, goalFields, newGoalOf } from './goalDraft';
 import type { GoalDraft } from './goalDraft';
+import { settle } from './newGoal';
 
 interface GoalFormDialogProperties {
   isOpen: boolean;
@@ -20,6 +22,10 @@ interface GoalFormDialogProperties {
   Who a new goal starts out as for: the person whose page it is.
   */
   owners?: readonly number[];
+  /**
+  Called after the goal is deleted, so the screen that showed it can leave.
+  */
+  onDeleted?: () => void;
 }
 
 /**
@@ -40,13 +46,15 @@ export function GoalFormDialog(properties: GoalFormDialogProperties) {
   );
 }
 
-function GoalFormBody({ goal, owners = [], onClose }: GoalFormDialogProperties) {
+function GoalFormBody({ goal, owners = [], onClose, onDeleted }: GoalFormDialogProperties) {
   const { people } = useFamily();
   const now = useNow();
   const types = useGoalTypes();
   const containers = useGoalContainers();
   const make = useMakeGoal();
   const change = useChangeGoal();
+  const remove = useDeleteGoal();
+  const [isAsking, setAsking] = useState(false);
   const typeList = types.data?.types ?? [];
   const containerList = containers.data?.containers ?? [];
   const [draft, setDraft] = useState<GoalDraft | undefined>(undefined);
@@ -70,11 +78,47 @@ function GoalFormBody({ goal, owners = [], onClose }: GoalFormDialogProperties) 
     <Form
       fields={fields}
       value={shown}
-      onChange={setDraft}
+      onChange={(next) => {
+        setDraft(settle(next, typeList));
+      }}
       isBusy={attempt.isPending}
-      error={attempt.error?.message}
+      error={(remove.error ?? attempt.error)?.message}
       onCancel={onClose}
       submitLabel={goal ? 'Save' : 'Add goal'}
+      footStart={
+        goal ? (
+          <>
+            <Button
+              kind="soft-danger"
+              disabled={remove.isPending}
+              onClick={() => {
+                setAsking(true);
+              }}
+            >
+              Delete
+            </Button>
+            <ConfirmDialog
+              opened={isAsking}
+              onClose={() => {
+                setAsking(false);
+              }}
+              title={`Delete ${goal.title}?`}
+              confirmLabel="Delete"
+              onConfirm={() => {
+                if (remove.isPending) return;
+                remove.mutate(goal.id, {
+                  onSuccess: () => {
+                    onDeleted?.();
+                    onClose();
+                  },
+                });
+              }}
+            >
+              This cannot be undone.
+            </ConfirmDialog>
+          </>
+        ) : undefined
+      }
       onSubmit={(value) => {
         if (sending.current) return;
         sending.current = true;

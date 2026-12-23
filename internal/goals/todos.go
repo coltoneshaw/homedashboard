@@ -60,7 +60,7 @@ func parseTodoID(id string) (trackID, stepID int64, ok bool) {
 // a day: a person's own number, on a goal still open that takes entries by
 // hand, that has begun and has not ended, on a day it asks for.
 func ticksOnList(g *scoredGoal, t *scoredTrack, day dates.Date) bool {
-	if t.row.PersonID == nil || !canLogByHand(g.row, g.typ) || day.Before(g.row.StartOn) ||
+	if t.row.PersonID == nil || !givesTodosOn(g, day) || !canLogByHand(g.row, g.typ) || day.Before(g.row.StartOn) ||
 		(!g.row.DueOn.IsZero() && day.After(g.row.DueOn)) {
 		return false
 	}
@@ -97,7 +97,7 @@ func (s *Service) todoItems(ctx context.Context, v *view, day dates.Date) ([]tod
 		}
 		for _, t := range g.tracks {
 			if ticksOnList(g, t, day) {
-				out = append(out, g.todosOf(t, day, day == v.today, len(out))...)
+				out = append(out, g.todosOf(t, readTrack(g, t, false), day, day == v.today, len(out))...)
 			}
 		}
 	}
@@ -106,7 +106,7 @@ func (s *Service) todoItems(ctx context.Context, v *view, day dates.Date) ([]tod
 
 // todosOf is one track's to-dos for a day: one for a day that counts days; for
 // a list, each step ticked that day and, today, the step it asks for next.
-func (g *scoredGoal) todosOf(t *scoredTrack, day dates.Date, today bool, order int) []todoItem {
+func (g *scoredGoal) todosOf(t *scoredTrack, r reading, day dates.Date, today bool, order int) []todoItem {
 	item := func(title string, stepID int64, entryIDs []int64, n int) todoItem {
 		return todoItem{
 			todo: home.Todo{
@@ -134,7 +134,7 @@ func (g *scoredGoal) todosOf(t *scoredTrack, day dates.Date, today bool, order i
 			out = append(out, item(g.stepTitle(*e.StepID), *e.StepID, []int64{e.ID}, len(out)))
 		}
 	}
-	if a := t.facts.Ask; today && a != nil && a.StepID != 0 && !ticked[a.StepID] {
+	if a := r.facts.Ask; today && a != nil && a.StepID != 0 && !ticked[a.StepID] {
 		out = append(out, item(g.stepTitle(a.StepID), a.StepID, nil, len(out)))
 	}
 	return out

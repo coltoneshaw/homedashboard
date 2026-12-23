@@ -63,6 +63,9 @@ type Board struct {
 	// any board, and a person their own page unless a parent has locked it.
 	// A screen offers arranging only when it is true.
 	CanArrange bool `json:"canArrange"`
+	// SavedAt is when the arrangement was last saved, in UTC. Left out for a
+	// board nobody has arranged.
+	SavedAt string `json:"savedAt,omitempty" format:"date-time"`
 }
 
 // BoardInput is the request body for PUT /api/v1/boards/{key}: the whole

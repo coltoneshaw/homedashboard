@@ -1,10 +1,11 @@
 import { Box, Group, SimpleGrid, Stack } from '@mantine/core';
 import type { ReactNode } from 'react';
 import type { Goal, GoalTrack } from '@/lib/wire';
-import { Button, Notice, PersonAvatar, Sheet, Text, Tile, Title, Trend } from '@/shared/ds';
+import { Button, Notice, PersonAvatar, pick, Sheet, Text, Tile, Title, Trend } from '@/shared/ds';
 import type { TrendPoint } from '@/shared/ds';
 import { GoalDrawing } from './GoalDrawing';
 import { GoalStatus } from './GoalStatus';
+import classes from './GoalSheet.module.css';
 
 /**
 What each shape of goal is, in a line.
@@ -23,6 +24,10 @@ interface SheetGoal {
   */
   track: GoalTrack;
   owners: readonly { name: string; color: string }[];
+  /**
+  The people who help, beside the owners.
+  */
+  helpers?: readonly { name: string; color: string }[];
   /**
   Why it matters, in the owner's words.
   */
@@ -103,13 +108,13 @@ export function GoalSheetBody({ goal, log, onEdit, onEnd }: GoalSheetBodyPropert
   const hasHistory = goal.history !== undefined && goal.history.length > 1;
   return (
     <>
-      <SimpleGrid cols={{ base: 1, lg: 3 }} spacing="md" mih="82vh">
+      <SimpleGrid cols={{ base: 1, lg: 3 }} spacing="md" style={{ alignItems: 'start' }}>
         <Tile label="Where it stands" isRaised>
           <Group justify="space-between" align="flex-start" wrap="nowrap">
             <Title order={2}>{goal.track.standing}</Title>
             <GoalStatus track={goal.track} />
           </Group>
-          <Stack flex={1} mih="14em">
+          <Stack mih="10em">
             <GoalDrawing
               goal={goal.goal}
               track={goal.track}
@@ -121,7 +126,7 @@ export function GoalSheetBody({ goal, log, onEdit, onEnd }: GoalSheetBodyPropert
           {log ? <Group mt="auto">{log}</Group> : null}
         </Tile>
 
-        <Stack gap="md">
+        <Stack gap="md" className={pick(classes, 'later')}>
           <SimpleGrid cols={{ base: 1, '24em': 2, xs: 3 }} spacing="md">
             <Tile label="How far" tone="quiet">
               <Title order={2}>{percent === undefined ? 'Counting down' : `${percent}%`}</Title>
@@ -171,14 +176,17 @@ export function GoalSheetBody({ goal, log, onEdit, onEnd }: GoalSheetBodyPropert
                 {goal.owners.length === 0 ? (
                   <Text kind="strong">The whole family</Text>
                 ) : (
-                  goal.owners.map((owner) => (
-                    <Group key={owner.name} gap="xs" wrap="nowrap">
-                      <PersonAvatar name={owner.name} color={owner.color} size="sm" />
-                      <Text kind="strong">{owner.name}</Text>
-                    </Group>
-                  ))
+                  goal.owners.map((owner) => <Who key={owner.name} person={owner} />)
                 )}
               </Group>
+              {goal.helpers && goal.helpers.length > 0 ? (
+                <Group gap="sm">
+                  <Text tone="quiet">Helping</Text>
+                  {goal.helpers.map((helper) => (
+                    <Who key={helper.name} person={helper} />
+                  ))}
+                </Group>
+              ) : null}
               <Text>{about}</Text>
               {goal.why ? <Text tone="quiet">{goal.why}</Text> : null}
             </Stack>
@@ -200,5 +208,14 @@ export function GoalSheetBody({ goal, log, onEdit, onEnd }: GoalSheetBodyPropert
         </Stack>
       </SimpleGrid>
     </>
+  );
+}
+
+function Who({ person }: { person: { name: string; color: string } }) {
+  return (
+    <Group gap="xs" wrap="nowrap">
+      <PersonAvatar name={person.name} color={person.color} size="sm" />
+      <Text kind="strong">{person.name}</Text>
+    </Group>
   );
 }

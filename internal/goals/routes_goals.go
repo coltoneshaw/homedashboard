@@ -32,6 +32,12 @@ func (s *Service) registerGoalWrites(api huma.API) {
 			"whole list for that role. State closed with an outcome closes the goal "+
 			"today; state active opens a closed one again. Only a parent changes a goal."),
 		kit.Tells("goals.goal.changed", moduleID, "todos")), s.changeGoalRoute)
+	huma.Register(api, kit.Op("delete-goal", http.MethodDelete, "/goals/{id}",
+		"Delete a goal made by mistake", tag, auth.CapWall, kit.Status(http.StatusNoContent),
+		kit.Describe("Removes a goal with its numbers, steps and people. A goal with any entry, voided or not, "+
+			"cannot be deleted (409): close it instead. Who may is the same as for changing a goal, and a goal "+
+			"the reader may not see is a 404."),
+		kit.Tells("goals.goal.deleted", moduleID, "todos")), s.deleteGoalRoute)
 	huma.Register(api, kit.Op("set-goal-step", http.MethodPut, "/goals/{id}/steps/{stepId}",
 		"Tick a step or put it back", tag, auth.CapWall,
 		kit.Describe("Ticking logs the step for today; putting it back voids the tick. Who may is the same as "+
@@ -70,6 +76,13 @@ func (s *Service) changeGoalRoute(ctx context.Context, in *changeGoalInput) (*go
 	return &goalDetailOutput{Body: out}, nil
 }
 
+func (s *Service) deleteGoalRoute(ctx context.Context, in *kit.IDPath) (*struct{}, error) {
+	if err := s.deleteGoal(ctx, in.ID); err != nil {
+		return nil, kit.Fail(ctx, s.deps.Log, err)
+	}
+	return nil, nil
+}
+
 func (s *Service) setGoalStepRoute(ctx context.Context, in *setStepInput) (*goalDetailOutput, error) {
 	out, err := s.setStep(ctx, in.ID, in.StepID, in.Body.IsDone)
 	if err != nil {
@@ -105,18 +118,8 @@ func (s *Service) createGoal(ctx context.Context, in wire.GoalNew) (wire.GoalDet
 	}
 	var row madeGoal
 	err = s.deps.DB.InTx(ctx, func(tx store.Tx) error {
-		// Held against a put away of the container or any above it.
-		path := v.tree.Path(made.Goal.ContainerID)
-		ids := make([]int64, len(path))
-		for i := range path {
-			ids[i] = path[i].ID
-		}
-		away, err := lockContainerRead(ctx, tx, ids)
-		if err != nil {
+		if err := s.refuseAway(ctx, tx, v, made.Goal.ContainerID); err != nil {
 			return err
-		}
-		if away {
-			return kit.Refuse("That container is put away. Bring it back first.")
 		}
 		row, err = createGoal(ctx, tx, made, s.deps.Clock.Now())
 		return err
@@ -399,6 +402,24 @@ func fitSteps(out *newGoal, in wire.GoalNew) error {
 	return nil
 }
 
+// refuseAway holds the container and every one above it against a put away,
+// and refuses when any is put away now.
+func (s *Service) refuseAway(ctx context.Context, tx store.Tx, v *view, containerID int64) error {
+	path := v.tree.Path(containerID)
+	ids := make([]int64, len(path))
+	for i := range path {
+		ids[i] = path[i].ID
+	}
+	away, err := lockContainerRead(ctx, tx, ids)
+	if err != nil {
+		return err
+	}
+	if away {
+		return kit.Refuse("That container is put away. Bring it back first.")
+	}
+	return nil
+}
+
 func (s *Service) changeGoal(ctx context.Context, id int64, in wire.GoalChange) (wire.GoalDetail, error) {
 	v, err := s.open(ctx)
 	if err != nil {
@@ -436,6 +457,13 @@ func (s *Service) changeGoal(ctx context.Context, id int64, in wire.GoalChange) 
 		if err := changeLife(&row, in, v.today); err != nil {
 			return err
 		}
+		// A goal is not moved into a put away container, and an open one is
+		// not brought back inside one.
+		if in.ContainerID != nil || (in.State != nil && row.Outcome == "") {
+			if err := s.refuseAway(ctx, tx, v, row.ContainerID); err != nil {
+				return err
+			}
+		}
 		now := s.deps.Clock.Now()
 		if _, err := updateGoal(ctx, tx, row, now); err != nil {
 			return err
@@ -454,6 +482,41 @@ func (s *Service) changeGoal(ctx context.Context, id int64, in wire.GoalChange) 
 		return wire.GoalDetail{}, fmt.Errorf("goals: change goal %d: %w", id, err)
 	}
 	return s.detailOf(ctx, id)
+}
+
+// deleteGoal removes a goal that has no entry and that no other goal
+// continues, and says so in the log.
+func (s *Service) deleteGoal(ctx context.Context, id int64) error {
+	v, err := s.open(ctx)
+	if err != nil {
+		return err
+	}
+	g, err := s.one(ctx, v, id)
+	if err != nil {
+		return err
+	}
+	if !canManage(v.who) {
+		return home.ErrForbidden
+	}
+	if slices.ContainsFunc(v.links, func(l goalLink) bool { return l.ContinuesGoalID != nil && *l.ContinuesGoalID == id }) {
+		return kit.Refuse("Another goal continues this one.")
+	}
+	err = s.deps.DB.InTx(ctx, func(tx store.Tx) error {
+		if _, err := lockGoal(ctx, tx, id); err != nil {
+			return err
+		}
+		return deleteGoal(ctx, tx, id)
+	})
+	if err != nil {
+		err = kit.When(err, store.ErrReferenced, "This goal has entries. Close it instead.")
+		return fmt.Errorf("goals: delete goal %d: %w", id, err)
+	}
+	if err := kit.Record(ctx, s.deps, kit.Entry{
+		Module: moduleID, Kind: "delete", Subject: g.row.Title, Title: fmt.Sprintf("Deleted the goal %q", g.row.Title),
+	}); err != nil {
+		kit.Log(ctx, s.deps.Log).Warn("goals: record delete", "goal", id, "err", err)
+	}
+	return nil
 }
 
 // changeWords takes the words sent.

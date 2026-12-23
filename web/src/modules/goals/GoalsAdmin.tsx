@@ -6,13 +6,16 @@ import { QueryState } from '@/shared/ui/QueryState';
 import { shortDay } from '@/lib/dates';
 import type { Goal, GoalChange, GoalContainer, GoalNew, GoalType } from '@/lib/wire';
 import { useChangeGoal } from './api/useChangeGoal';
+import { useDeleteGoal } from './api/useDeleteGoal';
 import { useEveryGoal } from './api/useEveryGoal';
 import { useGoalContainers } from './api/useGoalContainers';
 import { useGoalTypes } from './api/useGoalTypes';
 import { useMakeGoal } from './api/useMakeGoal';
 import { isSameList } from './forms/goalDraft';
+import { blankNewGoal, newGoalBody, newGoalFields, settle } from './forms/newGoal';
+import type { NewGoalDraft } from './forms/newGoal';
 
-interface GoalRow {
+interface GoalRow extends NewGoalDraft {
   id: string;
   title: string;
   /**
@@ -31,22 +34,10 @@ interface GoalRow {
   `household` goals have no owners to change.
   */
   audience: Goal['audience'];
-  /**
-  The goal type's key. Chosen when the goal is made.
-  */
-  kind: string;
-  /**
-  What it adds up to, as typed. Asked when the goal is made, for a count or a level.
-  */
-  target: string;
   status: 'open' | 'closed';
   outcome: 'reached' | 'missed' | 'dropped';
-  due: string;
   why: string;
 }
-
-type Frame = GoalNew['frame'];
-const frames: readonly Frame[] = ['by_date', 'year', 'repeating', 'open'];
 
 const statuses = [
   { value: 'open', label: 'Open' },
@@ -64,6 +55,8 @@ function outcomeOf(goal: Goal): GoalRow['outcome'] {
 
 function rowOf(goal: Goal): GoalRow {
   return {
+    ...blankNewGoal,
+    isNew: false,
     id: String(goal.id),
     title: goal.title,
     container: String(goal.containerId),
@@ -71,7 +64,6 @@ function rowOf(goal: Goal): GoalRow {
     supporters: goal.supportIds,
     audience: goal.audience,
     kind: goal.typeKey,
-    target: '',
     status: goal.state === 'closed' ? 'closed' : 'open',
     outcome: outcomeOf(goal),
     due: goal.dueOn ?? '',
@@ -79,31 +71,18 @@ function rowOf(goal: Goal): GoalRow {
   };
 }
 
-function isNumber(type: GoalType | undefined) {
-  return type?.shape === 'total' || type?.shape === 'level';
-}
-
 function newGoalOf(row: GoalRow, types: readonly GoalType[], today: string): GoalNew {
-  const type = types.find((each) => each.key === row.kind);
-  const due = row.due.trim();
-  const frame =
-    frames.find((each) => each === 'by_date' && due !== '' && type?.frames.includes(each)) ??
-    frames.find((each) => each === 'year' && type?.frames.includes(each)) ??
-    frames.find((each) => type?.frames.includes(each)) ??
-    'open';
   const why = row.why.trim();
   return {
     containerId: Number(row.container),
     title: row.title.trim(),
     typeKey: row.kind,
-    frame,
     startOn: today,
     audience: row.owners.length === 0 ? 'household' : 'people',
     tracking: 'shared',
     ownerIds: [...row.owners],
     supportIds: [...row.supporters],
-    ...(isNumber(type) && { targetMilli: Math.round(Number(row.target) * 1000) }),
-    ...(due !== '' && { dueOn: due }),
+    ...newGoalBody(row, types),
     ...(why !== '' && { why }),
   };
 }
@@ -149,14 +128,13 @@ export function GoalsAdmin() {
   const now = useNow();
   const make = useMakeGoal();
   const change = useChangeGoal();
+  const remove = useDeleteGoal();
 
   const typeList = types.data?.types ?? [];
   const choices = (containers.data?.containers ?? []).map((each) => ({
     value: String(each.id),
     label: wayOf(each),
   }));
-  const refusal = make.error?.message ?? change.error?.message;
-  const typeAt = (row: GoalRow) => typeList.find((each) => each.key === row.kind);
   const containerName = (row: GoalRow) =>
     choices.find((each) => each.value === row.container)?.label ?? '';
 
@@ -165,23 +143,26 @@ export function GoalsAdmin() {
       {() => (
         <CrudAdmin
           title="Goals"
-          about="Every goal you can open. A goal made here is a count, a level or a date; the Goals page has the rest."
+          about="Every goal you can open."
           addLabel="Add goal"
           rows={goals.map((goal) => rowOf(goal))}
-          blank={{
-            id: '',
-            title: '',
-            container: choices[0]?.value ?? '',
-            owners: [],
-            supporters: [],
-            audience: 'people' as const,
-            kind: typeList[0]?.key ?? '',
-            target: '',
-            status: 'open',
-            outcome: 'reached',
-            due: '',
-            why: '',
-          }}
+          blank={settle(
+            {
+              ...blankNewGoal,
+              id: '',
+              title: '',
+              container: choices[0]?.value ?? '',
+              owners: [],
+              supporters: [],
+              audience: 'people' as const,
+              kind: typeList[0]?.key ?? '',
+              status: 'open' as const,
+              outcome: 'reached' as const,
+              why: '',
+            },
+            typeList,
+          )}
+          settle={(row) => settle(row, typeList)}
           nameOf={(row) => row.title}
           columns={[
             { header: 'Goal', cell: (row) => row.title },
@@ -219,16 +200,7 @@ export function GoalsAdmin() {
               options: typeList.map((type) => ({ value: type.key, label: type.label })),
               isShown: (draft) => draft.id === '',
             },
-            {
-              kind: 'text',
-              key: 'target',
-              label: 'Target',
-              description: 'A number, like 12',
-              isRequired: true,
-              pattern: /^\d+(\.\d+)?$/,
-              patternError: 'Write a number, like 12',
-              isShown: (draft) => draft.id === '' && isNumber(typeAt(draft)),
-            },
+            ...newGoalFields<GoalRow>(typeList),
             { kind: 'select', key: 'container', label: 'Pillar', options: choices },
             {
               kind: 'people',
@@ -256,7 +228,7 @@ export function GoalsAdmin() {
               })),
               isShown: (draft) => draft.id === '' || draft.audience === 'people',
             },
-            { kind: 'date', key: 'due', label: 'By when' },
+            { kind: 'date', key: 'due', label: 'By when', isShown: (draft) => draft.id !== '' },
             { kind: 'textarea', key: 'why', label: 'Why it matters' },
             {
               kind: 'select',
@@ -273,20 +245,22 @@ export function GoalsAdmin() {
               isShown: (draft) => draft.id !== '' && draft.status === 'closed',
             },
           ]}
-          onAdd={(row) => {
-            change.reset();
-            make.mutate(newGoalOf(row, typeList, now.today));
-          }}
+          onAdd={(row) => make.mutateAsync(newGoalOf(row, typeList, now.today))}
           onSave={(row) => {
             const goal = goals.find((each) => String(each.id) === row.id);
-            make.reset();
-            if (!goal) return;
-            change.mutate({ id: goal.id, change: changeOf(row, goal) });
+            return goal
+              ? change.mutateAsync({ id: goal.id, change: changeOf(row, goal) })
+              : undefined;
+          }}
+          removeWord="Delete"
+          onRemove={(id) => {
+            if (remove.isPending) return;
+            remove.mutate(Number(id));
           }}
         >
-          {refusal ? (
-            <Callout kind="error" title="That did not save">
-              {refusal}
+          {remove.error ? (
+            <Callout kind="error" title="That did not delete">
+              {remove.error.message}
             </Callout>
           ) : null}
         </CrudAdmin>

@@ -3,6 +3,7 @@ package idle_test
 import (
 	"bytes"
 	"encoding/json"
+	"image"
 	"image/jpeg"
 	"io"
 	"log/slog"
@@ -59,12 +60,37 @@ func setAlbum(t *testing.T, env *apitest.Env, name string) {
 	apitest.WantStatus(t, apitest.Do(t, env.AsParent(t), http.MethodPut, "/api/v1/idle/settings", set), http.StatusOK)
 }
 
+// quickStandIn is the stand-in Immich with its pictures swapped for a tiny
+// JPEG, drawn once here. The stand-in paints a real landscape when a picture
+// is asked for, and under -race on a loaded box that can outlast the one
+// outside call's ten seconds. A few pixels prove proxying, type, cap and
+// etag as well as a landscape does. Albums and the key check are the
+// stand-in's own.
+func quickStandIn(t *testing.T) *httptest.Server {
+	t.Helper()
+	var tiny bytes.Buffer
+	if err := jpeg.Encode(&tiny, image.NewRGBA(image.Rect(0, 0, 4, 4)), nil); err != nil {
+		t.Fatal(err)
+	}
+	stub := immich.New(nil)
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method == http.MethodGet && strings.HasPrefix(r.URL.Path, "/api/assets/") && strings.HasSuffix(r.URL.Path, "/thumbnail") &&
+			r.Header.Get("X-Api-Key") == immich.APIKey {
+			w.Header().Set("Content-Type", "image/jpeg")
+			_, _ = w.Write(tiny.Bytes())
+			return
+		}
+		stub.ServeHTTP(w, r)
+	}))
+	t.Cleanup(server.Close)
+	return server
+}
+
 // Connect, sync, list, bytes, an album that is empty, one that is not there:
 // the whole of Immich as the wall meets it, against the stand-in.
 func TestTheWallReadsAnImmichAlbumFromTheStandIn(t *testing.T) {
 	t.Parallel()
-	standIn := httptest.NewServer(immich.New(nil))
-	t.Cleanup(standIn.Close)
+	standIn := quickStandIn(t)
 	env := immichEnv(t, standIn.URL, immich.APIKey)
 	wall := env.AsDevice(t)
 

@@ -62,16 +62,18 @@ type presentOpts struct {
 // presentGoal is one scored goal on the wire.
 func presentGoal(v *view, g *scoredGoal, o presentOpts) wire.Goal {
 	r := g.row
+	reads := readTracks(g, g.asOf != v.today)
 	out := wire.Goal{
 		ID: r.ID, SeriesID: g.place.SeriesID, ContainerID: r.ContainerID,
 		ContainerPath: v.pathTo(r.ContainerID), ContinuesGoalID: r.ContinuesGoalID, ContinuesKind: r.ContinuesKind,
-		Title: r.Title, ShortTitle: r.ShortTitle, TypeKey: r.TypeKey,
+		CreatedAt: r.CreatedAt.UTC().Format(time.RFC3339),
+		Title:     r.Title, ShortTitle: r.ShortTitle, TypeKey: r.TypeKey,
 		Shape: r.Shape, Frame: r.Frame, Rhythm: r.Rhythm, Period: r.Period, Weekdays: r.Weekdays, Aggregate: r.Aggregate,
 		IsStepsOrdered: r.StepsOrdered,
 		Unit:           wire.GoalUnit{Kind: r.UnitKind, Label: r.UnitLabel, Decimals: r.Decimals, StepMilli: r.StepMilli.Reveal()},
 		Audience:       r.Audience, Tracking: r.Tracking,
 		OwnerIDs: []int64{}, SupportIDs: []int64{},
-		State: stateOf(g), Outcome: r.Outcome, StartOn: kit.Date(r.StartOn), IsCatchUp: r.IsCatchUp,
+		State: stateOf(g, reads), Outcome: r.Outcome, StartOn: kit.Date(r.StartOn), IsCatchUp: r.IsCatchUp,
 		Tracks:   make([]wire.GoalTrack, 0, len(g.tracks)),
 		Drawings: drawingsOf(g),
 		Can:      wire.GoalCan{CanManage: canManage(v.who), CanLogByHand: canLogByHand(r, g.typ)},
@@ -88,8 +90,8 @@ func presentGoal(v *view, g *scoredGoal, o presentOpts) wire.Goal {
 		out.DueOn = kit.Ptr(kit.Date(r.DueOn))
 		out.DaysLeft = kit.Ptr(score.DaysLeft(r.DueOn, g.asOf))
 	}
-	for _, t := range g.tracks {
-		out.Tracks = append(out.Tracks, presentTrack(v, g, t, o))
+	for i, t := range g.tracks {
+		out.Tracks = append(out.Tracks, presentTrack(v, g, t, reads[i], o))
 	}
 	return out
 }
@@ -191,18 +193,17 @@ func optDate(d dates.Date) *string {
 }
 
 // presentTrack is one scored track on the wire.
-func presentTrack(v *view, g *scoredGoal, t *scoredTrack, o presentOpts) wire.GoalTrack {
-	f := t.facts
+func presentTrack(v *view, g *scoredGoal, t *scoredTrack, r reading, o presentOpts) wire.GoalTrack {
+	f := r.facts
 	w := wordsFor(g)
 	w.past = g.asOf != v.today
-	label, tone := chip(f, g.def, w.past)
 	ids := logPersonIDs(g.row, t.row, g.people, v.people, g.asOf)
 	out := wire.GoalTrack{
 		TrackID: t.row.ID, PersonID: t.row.PersonID,
-		Health: string(f.Health), HealthLabel: label, Tone: tone,
+		Health: string(r.health), HealthLabel: r.label, Tone: r.tone,
 		HasReachedTarget: f.ReachedTarget,
-		Cells:            cellsOf(g, t),
-		Series:           seriesOfTrack(g, t, o),
+		Cells:            cellsOf(g, t, f),
+		Series:           seriesOfTrack(g, t, f, o),
 		Can:              wire.GoalTrackCan{CanLog: canLogByHand(g.row, g.typ) && canLog(v.who, ids), LogPersonIDs: ids},
 	}
 	if g.row.Audience == audienceHousehold {
@@ -222,18 +223,16 @@ func presentTrack(v *view, g *scoredGoal, t *scoredTrack, o presentOpts) wire.Go
 	if hasStreak(g, f) {
 		out.Streak = &wire.GoalStreak{Count: f.Streak.Count, Best: f.Streak.Best, Label: streakLabel(f.Streak.Count, g.def)}
 	}
-	out.Record = recordOf(g, t, o.marks)
+	out.Record = recordOf(g, t, f, o.marks)
 	if !f.LastOn.IsZero() {
 		out.LastOn = kit.Ptr(kit.Date(f.LastOn))
 		out.LastLabel = fill(g.typ.Words.Last.InWords, map[string]string{"{ago}": agoWords(f.LastOn, g.asOf)})
 	}
-	if g.row.Outcome == "" {
-		out.Ask = w.ask(f)
-		if out.Ask != nil {
-			out.Ask.TodoID = todoIDOfAsk(v, g, t, out.Ask)
-		}
+	out.Ask = w.ask(f)
+	if out.Ask != nil {
+		out.Ask.TodoID = todoIDOfAsk(v, g, t, out.Ask)
 	}
-	out.Amounts = amountsOf(g, t)
+	out.Amounts = amountsOf(g, t, f)
 	return out
 }
 
@@ -536,8 +535,7 @@ func agoWords(day, today dates.Date) string {
 // recordOf is a track's finished windows, oldest first: the newest twelve
 // on a list (the kernel's record), the newest 53 on one goal (from Within).
 // The twelve are the last twelve of the 53. Nil when there are none.
-func recordOf(g *scoredGoal, t *scoredTrack, n int) *wire.GoalRecord {
-	f := t.facts
+func recordOf(g *scoredGoal, t *scoredTrack, f score.Facts, n int) *wire.GoalRecord {
 	marks := f.Record
 	if n > marksOnAList {
 		marks = longRecord(g, t, n)
@@ -596,7 +594,7 @@ func markLabel(m score.Mark) string {
 
 // cellsOf is what a tile can tick: a day of the running window for a goal
 // that counts days, a step for a list, and nothing for anything else.
-func cellsOf(g *scoredGoal, t *scoredTrack) []wire.GoalCell {
+func cellsOf(g *scoredGoal, t *scoredTrack, f score.Facts) []wire.GoalCell {
 	cells := []wire.GoalCell{}
 	switch {
 	case g.def.Shape == score.ShapeSteps:
@@ -616,7 +614,7 @@ func cellsOf(g *scoredGoal, t *scoredTrack) []wire.GoalCell {
 			cells = append(cells, c)
 		}
 	case g.def.Shape == score.ShapeTotal && g.def.Counting == score.CountDays:
-		from, to, ok := runningDays(g, t.facts)
+		from, to, ok := runningDays(g, f)
 		if !ok {
 			return cells
 		}
@@ -666,8 +664,7 @@ func runningDays(g *scoredGoal, f score.Facts) (from, to dates.Date, ok bool) {
 }
 
 // amountsOf is a track's numbers as they stand; nil for a list and a date.
-func amountsOf(g *scoredGoal, t *scoredTrack) *wire.GoalAmounts {
-	f := t.facts
+func amountsOf(g *scoredGoal, t *scoredTrack, f score.Facts) *wire.GoalAmounts {
 	switch g.def.Shape {
 	case score.ShapeTotal:
 		out := &wire.GoalAmounts{CurrentMilli: f.Done.Reveal()}
@@ -697,7 +694,7 @@ func amountsOf(g *scoredGoal, t *scoredTrack) *wire.GoalAmounts {
 // seriesOfTrack is a track's history as far as the read asks: the running
 // period (a goal's whole life so far when it does not repeat), the 366 days
 // up to today, or back through every goal it repeats.
-func seriesOfTrack(g *scoredGoal, t *scoredTrack, o presentOpts) []wire.GoalPoint {
+func seriesOfTrack(g *scoredGoal, t *scoredTrack, f score.Facts, o presentOpts) []wire.GoalPoint {
 	if g.def.Shape != score.ShapeTotal && g.def.Shape != score.ShapeLevel {
 		return []wire.GoalPoint{}
 	}
@@ -714,7 +711,7 @@ func seriesOfTrack(g *scoredGoal, t *scoredTrack, o presentOpts) []wire.GoalPoin
 			}
 		}
 	}
-	withDue := t.facts.HasDue
+	withDue := f.HasDue
 	var out []wire.GoalPoint
 	if o.span == spanAll {
 		for _, prev := range repeatChain(g, o.earlier) {
@@ -875,38 +872,23 @@ func presentEntry(e entryRow, g goalRow, roles map[int64]string, withGoal bool) 
 	return out
 }
 
-// rolled is one track as a roll-up counts it: its facts, and whether it is
-// worded as a goal that stands alone.
-type rolled struct {
-	facts  score.Facts
-	gentle bool
-}
-
-// rolledOf is every track of the goals, for a roll-up.
-func rolledOf(goals []*scoredGoal) []rolled {
-	var out []rolled
-	for _, g := range goals {
-		for _, t := range g.tracks {
-			out = append(out, rolled{facts: t.facts, gentle: isGentle(t.facts, g.def)})
-		}
-	}
-	return out
-}
-
 // presentRollup is how tracks stand, in counts and the chip's words (03
 // section 15.4): "4 on track · 2 to pick up · 1 behind". To pick up is every
 // push, and every behind of a goal that stands alone; behind is only a goal
 // that adds up. Nothing is averaged and no amount is added.
-func presentRollup(tracks []rolled, goalsOpen, goalsDone int) wire.GoalRollup {
-	facts := make([]score.Facts, len(tracks))
+func presentRollup(tracks []reading, goalsOpen, goalsDone int) wire.GoalRollup {
+	facts := make([]score.Facts, 0, len(tracks))
 	pickUp, behind := 0, 0
 	for i := range tracks {
 		r := &tracks[i]
-		facts[i] = r.facts
+		if !r.counted {
+			continue
+		}
+		facts = append(facts, score.Facts{Health: r.health})
 		switch {
-		case r.facts.Health == score.Push, r.facts.Health == score.Behind && r.gentle:
+		case r.health == score.Push, r.health == score.Behind && r.gentle:
 			pickUp++
-		case r.facts.Health == score.Behind:
+		case r.health == score.Behind:
 			behind++
 		}
 	}

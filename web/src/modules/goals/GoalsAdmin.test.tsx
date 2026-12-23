@@ -1,4 +1,4 @@
-import { screen, within } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 import type { GoalChange, GoalNew } from '@/lib/wire';
@@ -14,7 +14,10 @@ import {
 } from '@/test/wireFixtures';
 import { goalsModule } from './module';
 
-function serverWith(options: { onMake?: () => Response; onChange?: () => Response } = {}) {
+function serverWith(
+  options: { onMake?: () => Response; onChange?: () => Response; onDelete?: () => Response } = {},
+) {
+  const deleted: string[] = [];
   const made: GoalNew[] = [];
   const changed: { id: string; change: GoalChange }[] = [];
   const closed = goal({ id: 22, title: 'Learn to swim', state: 'closed', outcome: 'missed' });
@@ -49,6 +52,10 @@ function serverWith(options: { onMake?: () => Response; onChange?: () => Respons
           goalContainer({ id: 3, name: 'Keep moving' }),
         ],
       }),
+    'DELETE /goals/{id}': ({ path }: { path: Record<string, string> }) => {
+      deleted.push(path['id'] ?? '');
+      return options.onDelete?.();
+    },
     'POST /goals': ({ body }: { body: GoalNew }) => {
       made.push(body);
       return options.onMake?.() ?? goalDetail();
@@ -59,7 +66,7 @@ function serverWith(options: { onMake?: () => Response; onChange?: () => Respons
       return options.onChange?.() ?? goalDetail();
     },
   };
-  return { api, made, changed };
+  return { api, made, changed, deleted };
 }
 
 async function openRow(title: string) {
@@ -72,6 +79,40 @@ const pick = (dialog: HTMLElement, group: string, name: string) =>
     within(within(dialog).getByRole('group', { name: group })).getByRole('button', { name }),
   );
 
+describe('GoalsAdmin delete', () => {
+  it('asks first, then deletes once', async () => {
+    const server = serverWith();
+    renderAdmin(goalsModule, 'goals', { api: server.api });
+    await userEvent.click(await screen.findByRole('button', { name: 'Delete Read twelve books' }));
+    const ask = await screen.findByRole('dialog', { name: 'Delete Read twelve books?' });
+    expect(server.deleted).toEqual([]);
+    await userEvent.dblClick(within(ask).getByRole('button', { name: 'Delete' }));
+    await waitFor(() => {
+      expect(server.deleted).toEqual(['21']);
+    });
+  });
+
+  it('keeps nothing from a goal it may not delete: says why in the server words', async () => {
+    const sentence = 'This goal has entries. Close it instead.';
+    const server = serverWith({ onDelete: () => refuse(409, sentence) });
+    renderAdmin(goalsModule, 'goals', { api: server.api });
+    await userEvent.click(await screen.findByRole('button', { name: 'Delete Read twelve books' }));
+    const ask = await screen.findByRole('dialog', { name: 'Delete Read twelve books?' });
+    await userEvent.click(within(ask).getByRole('button', { name: 'Delete' }));
+    expect(await screen.findByText(sentence)).toBeVisible();
+    expect(screen.getByRole('row', { name: /Read twelve books/ })).toBeVisible();
+  });
+
+  it('does nothing when the question is answered with Keep it', async () => {
+    const server = serverWith();
+    renderAdmin(goalsModule, 'goals', { api: server.api });
+    await userEvent.click(await screen.findByRole('button', { name: 'Delete Read twelve books' }));
+    const ask = await screen.findByRole('dialog', { name: 'Delete Read twelve books?' });
+    await userEvent.click(within(ask).getByRole('button', { name: 'Keep it' }));
+    expect(server.deleted).toEqual([]);
+  });
+});
+
 describe('GoalsAdmin', () => {
   it('lists the goals, the closed ones too, and whose they are', async () => {
     renderAdmin(goalsModule, 'goals', { api: serverWith().api });
@@ -79,7 +120,6 @@ describe('GoalsAdmin', () => {
       'Whole family',
     );
     expect(screen.getByRole('row', { name: /Learn to swim/ })).toHaveTextContent('Closed');
-    expect(screen.queryByRole('button', { name: /^Remove/ })).not.toBeInTheDocument();
   });
 
   it.each([
@@ -93,7 +133,10 @@ describe('GoalsAdmin', () => {
     await userEvent.type(within(dialog).getByRole('textbox', { name: 'Goal' }), 'Camp out');
     await userEvent.selectOptions(within(dialog).getByRole('combobox', { name: 'Kind' }), kind);
     await userEvent.type(within(dialog).getByRole('textbox', { name: /Target/ }), '12');
-    if (due !== '') await userEvent.type(within(dialog).getByLabelText('By when'), due);
+    if (due !== '') {
+      await userEvent.selectOptions(within(dialog).getByLabelText('Time frame'), 'By a day');
+    }
+    if (due !== '') await userEvent.type(within(dialog).getByLabelText(/By when/), due);
     await userEvent.click(within(dialog).getByRole('button', { name: 'Save' }));
     await screen.findByRole('row', { name: /Read twelve books/ });
     expect(server.made).toHaveLength(1);
@@ -101,6 +144,7 @@ describe('GoalsAdmin', () => {
       title: 'Camp out',
       typeKey: 'count',
       frame,
+      rhythm: 'month',
       targetMilli: 12_000,
       audience: 'household',
       ownerIds: [],
@@ -171,8 +215,9 @@ describe('GoalsAdmin', () => {
       await userEvent.type(within(dialog).getByRole('textbox', { name: /Target/ }), '4');
     }
     await userEvent.click(within(dialog).getByRole('button', { name: 'Save' }));
-    expect(await screen.findByText('That did not save')).toBeVisible();
-    expect(screen.getByText(sentence)).toBeVisible();
+    // The dialog stays open with what was typed, and says why.
+    expect(await within(dialog).findByText(sentence)).toBeVisible();
+    expect(within(dialog).getByRole('textbox', { name: 'Goal' })).toHaveValue('Camp out');
   });
 
   it.each([

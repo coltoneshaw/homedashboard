@@ -38,6 +38,7 @@ export const previewGoal: GoalDetail = {
   id: 0,
   seriesId: 0,
   containerId: 0,
+  createdAt: '2027-01-01T00:00:00Z',
   containerPath: [
     { id: 0, name: 'Our year' },
     { id: 1, name: 'Physical' },

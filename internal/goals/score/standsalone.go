@@ -23,7 +23,8 @@ const (
 type span struct {
 	From, To   dates.Date
 	unit       unit              // the whole calendar unit
-	target     quantity.Quantity // what it is to hold, cut down when clipped
+	target     quantity.Quantity // what it is to hold: the own target, less skipped days
+	ordinary   quantity.Quantity // what it asks at the goal's ordinary rate: the target, or a cut window's share
 	done       quantity.Quantity // what it holds on the day asked about
 	isCut      bool              // clipped shorter than its unit
 	isRunning  bool              // it holds the day asked about
@@ -79,7 +80,8 @@ func standsAlone(in inputs) Facts {
 		case in.def.Shape == ShapeSteps:
 			f.Ask = in.planAsk(*run)
 		default:
-			f.Ask = &Ask{Amount: max(run.target-run.done, 0), By: run.To}
+			// A window cut short asks at the goal's ordinary rate.
+			f.Ask = &Ask{Amount: max(run.ordinary-run.done, 0), By: run.To}
 		}
 	}
 	if in.def.Shape == ShapeSteps {
@@ -122,7 +124,11 @@ func (in inputs) ruleTwo(end dates.Date) []span {
 		tm := in.termOn(earlier(s.To, in.asOf))
 		days := s.To.Sub(s.From) + 1
 		skipped := skippedDays(s.From, s.To, in.skips)
-		s.target = ruleTwoTarget(tm, *s, days, skipped, isCap)
+		s.target = ruleTwoTarget(tm, *s, skipped, isCap)
+		s.ordinary = s.target
+		if !isCap {
+			s.ordinary = min(s.target, atOrdinaryRate(tm.Trk.Target, s.unit, s.From, s.To, tm.Def.Step))
+		}
 		s.done = sumIn(in.entriesIn(s.From, s.To), in.def.Counting, s.From, s.To)
 		s.canCatchUp = tm.Def.CatchUp && canCatchUp(in.def)
 		isHit := s.done >= s.target
@@ -135,16 +141,15 @@ func (in inputs) ruleTwo(end dates.Date) []span {
 	return out
 }
 
-// ruleTwoTarget is a window's target from its term: cut down by the share of
-// its unit it was clipped to, and for a target to reach by its skipped days
-// too, rounded down to the unit's step. Skips do not change a cap.
-func ruleTwoTarget(tm term, s span, days, skipped int, isCap bool) quantity.Quantity {
-	if !isCap {
-		days -= skipped
-	}
-	if days >= s.unit.days() {
+// ruleTwoTarget is a window's target from its term: the goal's own target,
+// in a window cut short by the goal's start or stop too, less for a target
+// to reach the share of its unit that was skipped, rounded down to the
+// unit's step. Skips do not change a cap.
+func ruleTwoTarget(tm term, s span, skipped int, isCap bool) quantity.Quantity {
+	if isCap || skipped == 0 {
 		return tm.Trk.Target
 	}
+	days := s.unit.days() - skipped
 	return quantity.MulDiv(tm.Trk.Target, int64(max(days, 0)), int64(s.unit.days())).FloorTo(tm.Def.Step)
 }
 
@@ -231,7 +236,7 @@ func (in inputs) periods(end dates.Date) []span {
 			continue
 		}
 		tm := in.termOn(earlier(s.To, in.asOf))
-		s.target = cutDown(tm.Trk.Target, s.unit, s.From, s.To, tm.Def.Step)
+		s.target = tm.Trk.Target
 		s.done = sumIn(in.entriesIn(s.From, s.To), in.def.Counting, s.From, s.To)
 		isHit := s.done >= s.target
 		if isCap {
@@ -244,7 +249,8 @@ func (in inputs) periods(end dates.Date) []span {
 }
 
 // fixedWeek judges one week of a habit on fixed days: a hit when every
-// scheduled day that is not skipped was ticked on that day. A week whose
+// scheduled day of the whole week that is not skipped was ticked on that
+// day, so a week cut short is never a hit. A week whose
 // scheduled days were all taken by skips is skipped.
 func (in inputs) fixedWeek(s *span) {
 	ticked := map[dates.Date]bool{}
@@ -265,11 +271,24 @@ func (in inputs) fixedWeek(s *span) {
 			done++
 		}
 	}
-	s.target, s.done = ticks(items), ticks(done)
-	isHit := items > 0 && done == items
+	whole := in.fixedItems(s.unit)
+	s.target, s.done = ticks(whole), ticks(done)
+	isHit := whole > 0 && done == whole
 	s.isMet = s.isRunning && isHit
 	isSkippedWhole := skippedDays(s.From, s.To, in.skips) == s.To.Sub(s.From)+1
 	s.settle(isHit, isSkippedWhole || (scheduled > 0 && items == 0))
+}
+
+// fixedItems is how many scheduled days of a whole week are not skipped:
+// a habit on fixed days's own target for that week.
+func (in inputs) fixedItems(u unit) int {
+	n := 0
+	for day := u.From; !day.After(u.To); day = day.AddDays(1) {
+		if in.def.Weekdays.Has(day.Weekday()) && !isSkipped(day, in.skips) {
+			n++
+		}
+	}
+	return n
 }
 
 // spansOf lays the calendar units of r over the stretch, oldest first, from

@@ -69,7 +69,13 @@ interface ChoiceField<Values> extends Shown<Values> {
   kind: 'select';
   key: KeysOf<Values, string>;
   label: string;
-  options: readonly (string | { value: string; label: string })[];
+  /**
+  What can be picked. A function gives the options for the draft as it
+  stands: a choice that depends on an earlier answer.
+  */
+  options:
+    | readonly (string | { value: string; label: string })[]
+    | ((draft: Values) => readonly (string | { value: string; label: string })[]);
 }
 
 interface NumberField<Values> extends Shown<Values> {
@@ -411,7 +417,7 @@ function FieldInput<Values>({ field, draft, error, onChange }: FieldInputPropert
       return (
         <NativeSelect
           label={field.label}
-          data={[...field.options]}
+          data={[...(typeof field.options === 'function' ? field.options(draft) : field.options)]}
           value={words}
           onChange={(event) => {
             write(event.currentTarget.value);
@@ -544,6 +550,11 @@ interface FormProperties<Values> {
   */
   isBusy?: boolean;
   /**
+  Something at the start of the foot, apart from Cancel and the submit: a
+  Delete beside them.
+  */
+  footStart?: ReactNode;
+  /**
   Anything between the fields and the buttons that is not a field.
   */
   children?: ReactNode;
@@ -569,6 +580,7 @@ export function Form<Values>({
   onCancel,
   error,
   isBusy = false,
+  footStart,
   children,
 }: FormProperties<Values>) {
   const [hasTried, setHasTried] = useState(false);
@@ -583,37 +595,53 @@ export function Form<Values>({
     }
     onSubmit(value);
   };
-  return (
+  const foot = (
+    <Group justify="flex-end" pt="md" {...(isInDialog && { style: { flex: 'none' } })}>
+      {footStart ? <div style={{ marginRight: 'auto' }}>{footStart}</div> : null}
+      {onCancel ? (
+        <Button kind="quiet" onClick={onCancel} {...(isInDialog && { h: 44 })}>
+          Cancel
+        </Button>
+      ) : null}
+      <Button type="submit" disabled={isBusy} {...(isInDialog && { h: 44 })}>
+        {submitLabel}
+      </Button>
+    </Group>
+  );
+  const body = (
+    <Stack gap="md">
+      {asked.map((field, index) => (
+        <FieldInput
+          key={field.key}
+          field={field}
+          draft={value}
+          error={hasTried ? problems[index] : undefined}
+          onChange={onChange}
+        />
+      ))}
+      {children}
+      {error ? (
+        <Callout kind="error" title="That did not work">
+          {error}
+        </Callout>
+      ) : null}
+    </Stack>
+  );
+  // In a dialog the fields scroll and the foot stays below them, never over them.
+  return isInDialog ? (
+    <form
+      noValidate
+      onSubmit={submit}
+      style={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column' }}
+    >
+      <div style={{ flex: 1, minHeight: 0, overflowY: 'auto', padding: 4, margin: -4 }}>{body}</div>
+      {foot}
+    </form>
+  ) : (
     <form noValidate onSubmit={submit}>
       <Stack gap="md">
-        {asked.map((field, index) => (
-          <FieldInput
-            key={field.key}
-            field={field}
-            draft={value}
-            error={hasTried ? problems[index] : undefined}
-            onChange={onChange}
-          />
-        ))}
-        {children}
-        {error ? (
-          <Callout kind="error" title="That did not work">
-            {error}
-          </Callout>
-        ) : null}
-        <Group
-          justify="flex-end"
-          {...(isInDialog && { pos: 'sticky', bottom: 0, pb: 'md', bg: 'var(--wall-surface)' })}
-        >
-          {onCancel ? (
-            <Button kind="quiet" onClick={onCancel}>
-              Cancel
-            </Button>
-          ) : null}
-          <Button type="submit" disabled={isBusy}>
-            {submitLabel}
-          </Button>
-        </Group>
+        {body}
+        {foot}
       </Stack>
     </form>
   );

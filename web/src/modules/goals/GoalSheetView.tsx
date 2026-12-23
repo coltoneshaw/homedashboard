@@ -12,6 +12,8 @@ import { EndGoalDialog } from './forms/EndGoalDialog';
 import { GoalFormDialog } from './forms/GoalFormDialog';
 import { GoalSheet, GoalSheetBody } from './parts/GoalSheet';
 import { LogButton } from './parts/LogButton';
+import { trackOrBare } from './parts/trackOf';
+import { counted, inUnits } from './oneGoal/goalFacts';
 
 /**
 What was logged, as a line: the note when there is one, else the amount. Money
@@ -21,8 +23,10 @@ function entryText(entry: GoalEntry, goal: GoalDetail): string {
   if (entry.note) return entry.note;
   if (entry.stepId !== undefined) return 'Ticked a step';
   if (goal.unit.kind === 'money') return 'Logged';
-  const amount = entry.valueMilli / 1000;
-  return goal.unit.label ? `${goal.unit.label}: ${amount}` : `Logged ${amount}`;
+  const amount = inUnits(entry.valueMilli, goal.unit.decimals);
+  return goal.unit.label
+    ? `Logged ${counted(Number(amount), goal.unit.label)}`
+    : `Logged ${amount}`;
 }
 
 /**
@@ -56,9 +60,7 @@ export function GoalSheetView({ subject, onClose }: SheetProperties) {
           {(goal) => (
             <QueryState query={entries} errorTitle="Could not load what was logged">
               {(list) => {
-                const [track] = goal.tracks;
-                if (!track)
-                  return <Notice kind="empty" title="Nothing to show for this goal yet" />;
+                const track = trackOrBare(goal, undefined);
                 return (
                   <GoalSheetBody
                     {...(goal.can.canManage && {
@@ -89,6 +91,7 @@ export function GoalSheetView({ subject, onClose }: SheetProperties) {
                       goal,
                       track,
                       owners: people.filter((person) => goal.ownerIds.includes(person.id)),
+                      helpers: people.filter((person) => goal.supportIds.includes(person.id)),
                       ...(goal.why && { why: goal.why }),
                       ...(goal.dueOn && { due: shortDay(goal.dueOn) }),
                       history: track.series
@@ -119,7 +122,12 @@ export function GoalSheetView({ subject, onClose }: SheetProperties) {
       ) : null}
       {shown ? (
         <>
-          <GoalFormDialog goal={shown} isOpen={open === 'edit'} onClose={stop} />
+          <GoalFormDialog
+            goal={shown}
+            isOpen={open === 'edit'}
+            onClose={stop}
+            onDeleted={onClose}
+          />
           <EndGoalDialog goal={shown} isOpen={open === 'end'} onClose={stop} />
         </>
       ) : null}

@@ -234,8 +234,10 @@ type Goal struct {
 	ContinuesGoalID   *int64             `json:"continuesGoalId,omitempty"`
 	ContinuesKind     string             `json:"continuesKind,omitempty" enum:"repeat,replacement" tstype:"'repeat' | 'replacement'"`
 	ContinuedByGoalID *int64             `json:"continuedByGoalId,omitempty"`
-	Title             string             `json:"title"`
-	ShortTitle        string             `json:"shortTitle"`
+	// CreatedAt is when the goal was added, in UTC.
+	CreatedAt  string `json:"createdAt" format:"date-time"`
+	Title      string `json:"title"`
+	ShortTitle string `json:"shortTitle"`
 	// TypeKey is the goal's type: a built-in such as "count", or a module's
 	// offer.
 	TypeKey string `json:"typeKey"`

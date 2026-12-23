@@ -5,7 +5,6 @@ import { weekdayName } from '@/lib/dates';
 import { useFamily, WidgetTile } from '@/shared/board';
 import type { FamilyPerson, WidgetProperties } from '@/shared/board';
 import {
-  Badge,
   BigNumber,
   Icon,
   PersonAvatar,
@@ -16,6 +15,7 @@ import {
   seriesColour,
 } from '@/shared/ds';
 import type { TileSize } from '@/shared/ds';
+import { GoalStatus } from '../parts/GoalStatus';
 import { inUnits, nounFor } from './goalFacts';
 import { FitList } from './FitList';
 import { OneGoal } from './OneGoal';
@@ -34,13 +34,6 @@ const isBehind = (track: GoalTrack) => track.health === 'behind' || track.health
 function dotColor(track: GoalTrack): string {
   if (track.hasReachedTarget || track.running?.isMet === true) return seriesColour.saved;
   return isBehind(track) ? limitMark : 'var(--mantine-color-text)';
-}
-
-function statusOf(track: GoalTrack): { tone: 'good' | 'attention' | 'plain'; words: string } {
-  if (track.hasReachedTarget || track.running?.isMet === true)
-    return { tone: 'good', words: 'Met' };
-  if (isBehind(track)) return { tone: 'attention', words: 'Behind' };
-  return { tone: 'plain', words: track.healthLabel || 'On track' };
 }
 
 interface PeopleViewProperties {
@@ -81,9 +74,11 @@ export function PeopleView({ goal, rows, size }: PeopleViewProperties) {
           <BigNumber big={String(on)} small={`of ${String(rows.length)} on track`} />
           {behind ? (
             <Stack gap={0}>
-              <Text size="sm" tone="quiet">
-                Behind
-              </Text>
+              {behind.track.healthLabel === '' ? null : (
+                <Text size="sm" tone="quiet">
+                  {behind.track.healthLabel}
+                </Text>
+              )}
               <Text kind="strong">
                 {left === undefined || behind.track.running === undefined
                   ? behind.person.name
@@ -100,7 +95,6 @@ export function PeopleView({ goal, rows, size }: PeopleViewProperties) {
       ) : (
         <FitList label="People">
           {rows.slice(0, rowsForSize(size, [3, 6])).map(({ person, track }) => {
-            const status = statusOf(track);
             const running = track.running;
             return (
               <li key={person.id}>
@@ -113,7 +107,7 @@ export function PeopleView({ goal, rows, size }: PeopleViewProperties) {
                 {running?.ofMilli === undefined ? null : (
                   <Text>{`${inUnits(running.doneMilli, 0)} of ${inUnits(running.ofMilli, 0)}`}</Text>
                 )}
-                <Badge tone={status.tone}>{status.words}</Badge>
+                <GoalStatus track={track} />
                 {track.streak ? (
                   <Group gap="xs" wrap="nowrap">
                     <Icon of={IconFlame} tone={track.streak.count > 0 ? 'active' : 'quiet'} />

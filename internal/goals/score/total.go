@@ -52,19 +52,6 @@ func lifeEnd(d Definition, day dates.Date) dates.Date {
 	return day
 }
 
-// cutDown is a period's target when the period is clipped to from..to: the
-// share of its days that are left, rounded down to the unit's step.
-func cutDown(target quantity.Quantity, u unit, from, to dates.Date, step quantity.Quantity) quantity.Quantity {
-	days := to.Sub(from) + 1
-	switch {
-	case days >= u.days():
-		return target
-	case days <= 0:
-		return 0
-	}
-	return quantity.MulDiv(target, int64(days), int64(u.days())).FloorTo(step)
-}
-
 // totalFigures fills what a total with no status still shows: the sum since
 // its start against its target when it has one, or for a repeating total
 // with no target this period's count.

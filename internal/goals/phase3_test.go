@@ -14,6 +14,7 @@ import (
 	"strings"
 	"sync"
 	"testing"
+	"time"
 
 	"github.com/coltoneshaw/homedashboard/internal/apitest"
 	"github.com/coltoneshaw/homedashboard/internal/dates"
@@ -551,4 +552,22 @@ func TestTheSeedIsGeneric(t *testing.T) {
 			}
 		}
 	})
+}
+
+func TestAGoalSaysWhenItWasAdded(t *testing.T) {
+	t.Parallel()
+	w := seededWorld(t)
+	swim := w.seededGoals(t)["Swim once a week"]
+	parent := w.parent(t)
+
+	one := read[wire.Goal](t, parent, fmt.Sprintf("/api/v1/goals/%d", swim.ID))
+	at, err := time.Parse(time.RFC3339, one.CreatedAt)
+	if err != nil || !strings.HasSuffix(one.CreatedAt, "Z") || at.IsZero() {
+		t.Fatalf("createdAt %q is not an instant in UTC (%v)", one.CreatedAt, err)
+	}
+	for _, g := range read[wire.GoalList](t, parent, "/api/v1/goals").Goals {
+		if g.ID == swim.ID && g.CreatedAt != one.CreatedAt {
+			t.Errorf("the list says %q, the one-goal read %q", g.CreatedAt, one.CreatedAt)
+		}
+	}
 }
