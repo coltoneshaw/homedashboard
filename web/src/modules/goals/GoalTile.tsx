@@ -9,20 +9,13 @@ import type { TileSize } from '@/shared/ds';
 import { useGoalEntries } from './api/useGoalEntries';
 import { useGoalSeries } from './api/useGoalSeries';
 import { GOAL_SHEET } from './goalsBoard';
+import { Fit } from './Fit';
 import { GoalCardContent } from './parts/GoalCard';
 import { GoalDrawing } from './parts/GoalDrawing';
 import { GoalStatus } from './parts/GoalStatus';
 import { StepLines } from './parts/StepLines';
 import { trackOrBare } from './parts/trackOf';
 import { useGoalLog } from './parts/useGoalLog';
-
-/**
-How many rows of steps a tile has room for, the "+N more" line among them.
-*/
-function stepRows(size: TileSize): number {
-  if (size === '1x1') return 1;
-  return size === '2x2' ? 8 : 2;
-}
 
 /**
 The tile's drawing for its size: the usual picture of the goal when small, the days of the window when there is room.
@@ -82,6 +75,19 @@ function GoalTileView({
   const display = displayFor(goal, size);
   const streak = track.streak;
   const marks = track.record?.marks ?? [];
+  // The steps of a checklist, or the goal's drawing, filling what is left of a small tile.
+  const picture = (isFilling: boolean) =>
+    steps ? (
+      <StepLines steps={steps} {...(onOpen ? { onMore: onOpen } : {})} />
+    ) : (
+      <GoalDrawing
+        goal={goal}
+        track={track}
+        isFilling={isFilling}
+        {...(display ? { display } : {})}
+        {...(only && owners.length === 1 ? { color: only.color } : {})}
+      />
+    );
   return (
     <WidgetTile
       label={goal.containerPath.at(-1)?.name ?? ''}
@@ -91,64 +97,76 @@ function GoalTileView({
       status={<GoalStatus track={track} />}
       {...(log?.action ? { actions: [log.action] } : {})}
     >
-      <GoalCardContent
-        title={goal.title}
-        owners={owners}
-        {...(size === '1x1' || display ? {} : { standing: track.standing })}
-        {...(onOpen ? { onOpen } : {})}
-      >
-        {steps ? (
-          <StepLines steps={steps} most={stepRows(size)} />
-        ) : (
-          <GoalDrawing
-            goal={goal}
-            track={track}
-            isFilling={size === '1x1'}
-            {...(display ? { display } : {})}
-            {...(only && owners.length === 1 ? { color: only.color } : {})}
-          />
-        )}
-      </GoalCardContent>
-      {size === '1x1' && streak && streak.count > 0 ? (
-        <Text size="sm" tone="quiet">
-          {streak.label}
-        </Text>
-      ) : null}
-      {size === '1x1' ? null : (
-        <Stack gap="xs">
-          {display ? <Text size="sm">{track.standing}</Text> : null}
-          {track.ask ? (
-            <Text size="sm" tone="quiet">
-              {track.ask.short}
-            </Text>
-          ) : null}
-          {streak && streak.count > 0 ? (
-            <Text size="sm" tone="quiet">
-              {`${streak.label}, best ${String(streak.best)}`}
-            </Text>
-          ) : null}
-        </Stack>
+      {size === '1x1' ? (
+        // A small tile gives way a part at a time, never cutting one: the streak
+        // goes first, then the drawing stops filling and takes its own size.
+        <Fit max={2}>
+          {(level) => (
+            <>
+              <GoalCardContent title={goal.title} owners={owners} {...(onOpen ? { onOpen } : {})}>
+                {picture(level >= 1)}
+              </GoalCardContent>
+              {level >= 2 && streak && streak.count > 0 ? (
+                <Text size="sm" tone="quiet">
+                  {streak.label}
+                </Text>
+              ) : null}
+            </>
+          )}
+        </Fit>
+      ) : (
+        // A bigger tile gives way from the bottom: the history first, then the
+        // lines under the drawing, so its steps or drawing keep their room.
+        <Fit max={size === '2x2' ? 2 : 1}>
+          {(level) => (
+            <>
+              <GoalCardContent
+                title={goal.title}
+                owners={owners}
+                {...(display ? {} : { standing: track.standing })}
+                {...(onOpen ? { onOpen } : {})}
+              >
+                {picture(false)}
+              </GoalCardContent>
+              {level >= 1 ? (
+                <Stack gap="xs">
+                  {display ? <Text size="sm">{track.standing}</Text> : null}
+                  {track.ask ? (
+                    <Text size="sm" tone="quiet">
+                      {track.ask.short}
+                    </Text>
+                  ) : null}
+                  {streak && streak.count > 0 ? (
+                    <Text size="sm" tone="quiet">
+                      {`${streak.label}, best ${String(streak.best)}`}
+                    </Text>
+                  ) : null}
+                </Stack>
+              ) : null}
+              {level >= 2 ? (
+                <Stack gap="sm">
+                  {marks.length > 0 ? (
+                    <MarkRow
+                      label="Recent windows"
+                      marks={marks.map((mark) => ({
+                        label: '',
+                        state: outcomeStates[mark.outcome],
+                      }))}
+                      variant="pills"
+                    />
+                  ) : null}
+                  {entries.slice(0, 5).map((entry) => (
+                    <Text key={entry.id} size="sm">
+                      {[entry.note, shortDay(entry.on)].filter((part) => part !== '').join(', ')}
+                    </Text>
+                  ))}
+                </Stack>
+              ) : null}
+            </>
+          )}
+        </Fit>
       )}
       {log?.aside}
-      {size === '2x2' ? (
-        <Stack gap="sm">
-          {marks.length > 0 ? (
-            <MarkRow
-              label="Recent windows"
-              marks={marks.map((mark) => ({
-                label: '',
-                state: outcomeStates[mark.outcome],
-              }))}
-              variant="pills"
-            />
-          ) : null}
-          {entries.slice(0, 5).map((entry) => (
-            <Text key={entry.id} size="sm">
-              {[entry.note, shortDay(entry.on)].filter((part) => part !== '').join(', ')}
-            </Text>
-          ))}
-        </Stack>
-      ) : null}
     </WidgetTile>
   );
 }

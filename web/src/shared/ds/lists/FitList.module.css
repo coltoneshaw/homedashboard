@@ -8,6 +8,20 @@
   gap: var(--mantine-spacing-xs);
 }
 
+/* A list showing its line is never shorter than the line: it never lies over what follows. */
+.list:has(> [data-more]) {
+  min-height: min-content;
+}
+
+/*
+The rows take what they need, up to the room the list has left: the line then
+sits right under the last row, not at the tile's foot.
+*/
+.list > .rows,
+.list > .cards {
+  flex: 0 1 auto;
+}
+
 /* A row sizes itself by the room the list has (a container), not by the screen. */
 .rows,
 .cards {
