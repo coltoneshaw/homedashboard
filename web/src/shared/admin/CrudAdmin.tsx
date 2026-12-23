@@ -58,7 +58,7 @@ interface CrudAdminProperties<Row extends { id: string }> {
   /**
   Left out, a row cannot be removed here: a goal is closed, not deleted.
   */
-  onRemove?: (id: string) => void;
+  onRemove?: (id: string) => unknown;
   /**
   The word for taking a row away, "Remove" when left out.
   */
@@ -218,7 +218,7 @@ export function CrudAdmin<Row extends { id: string }>({
         title={removing ? `${removeWord} ${nameOf(removing)}?` : removeWord}
         confirmLabel={removeWord}
         onConfirm={() => {
-          if (removing) onRemove?.(removing.id);
+          return removing ? onRemove?.(removing.id) : undefined;
         }}
       >
         This cannot be undone.

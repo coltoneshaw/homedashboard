@@ -608,6 +608,11 @@ export function Form<Values>({
       </Button>
     </Group>
   );
+  const refusal = error ? (
+    <Callout kind="error" title="That did not work">
+      {error}
+    </Callout>
+  ) : null;
   const body = (
     <Stack gap="md">
       {asked.map((field, index) => (
@@ -620,11 +625,7 @@ export function Form<Values>({
         />
       ))}
       {children}
-      {error ? (
-        <Callout kind="error" title="That did not work">
-          {error}
-        </Callout>
-      ) : null}
+      {isInDialog ? null : refusal}
     </Stack>
   );
   // In a dialog the fields scroll and the foot stays below them, never over them.
@@ -635,6 +636,8 @@ export function Form<Values>({
       style={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column' }}
     >
       <div style={{ flex: 1, minHeight: 0, overflowY: 'auto', padding: 4, margin: -4 }}>{body}</div>
+      {/* Beside the pinned buttons, so a refusal is in view however far the form is scrolled. */}
+      {refusal ? <div style={{ flex: 'none', paddingTop: 12 }}>{refusal}</div> : null}
       {foot}
     </form>
   ) : (
