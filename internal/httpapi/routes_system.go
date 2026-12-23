@@ -66,10 +66,27 @@ func (s *Server) getHealth(ctx context.Context, _ *struct{}) (*healthOutput, err
 	return out, nil
 }
 
+// parentNow says whether the reader of an open stream is a parent at this
+// moment, for an event only a parent is told. It is decided per event, by
+// whoever is signed in on the screen now and not by who opened the stream, so
+// a parent who signs out or idles out, or a kid who signs in over them, gets
+// no more of them on a connection the web has not reopened yet. A token keeps
+// its scope. It costs one lookup per such event per connection, and nothing
+// is touched. When the lookup fails the answer is no.
+func (s *Server) parentNow(ctx context.Context, opened auth.Identity) bool {
+	p, err := s.auth.Standing(ctx, opened)
+	if err != nil {
+		s.log.Warn("stream: could not tell who is reading", "error", err)
+		return false
+	}
+	return p.Parent()
+}
+
 // streamEvents holds one browser's event stream open. It says nothing about
 // what changed beyond the topics, so nothing private crosses the stream: each
 // client refetches with its own permissions.
 func (s *Server) streamEvents(ctx context.Context, _ *struct{}, send sse.Sender) {
+	opened := auth.IdentityFrom(ctx)
 	changes, cancel := s.bus.Subscribe()
 	defer cancel()
 
@@ -89,6 +106,9 @@ func (s *Server) streamEvents(ctx context.Context, _ *struct{}, send sse.Sender)
 				// The bus dropped this stream for falling behind. Ending the
 				// response makes the browser reconnect and refetch everything.
 				return
+			}
+			if e.Parents && !s.parentNow(ctx, opened) {
+				continue
 			}
 			topics := e.Topics
 			if topics == nil {

@@ -562,7 +562,7 @@ func TestParentPINIsNeverLogged(t *testing.T) {
 	apitest.WantStatus(t, locked, http.StatusTooManyRequests)
 	record(locked)
 
-	notices, err := w.DB.NoticeList(t.Context())
+	notices, err := w.DB.NoticeList(t.Context(), true)
 	if err != nil {
 		t.Fatal(err)
 	}
