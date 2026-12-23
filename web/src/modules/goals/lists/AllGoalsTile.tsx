@@ -17,14 +17,10 @@ A goal as a small dot: coral when it needs a look, the active color once reached
 */
 function Dot({ goal }: { goal: Goal }) {
   const track = trackOf(goal);
-  const health = track?.health;
-  const isUrgent = health === 'push' || health === 'behind' || health === 'over';
-  const isDone = track?.hasReachedTarget === true;
-  const calm = isDone ? 'active' : 'quiet';
-  const tone = isUrgent ? 'attention' : calm;
+  const dots = { alert: 'attention', attention: 'attention', good: 'active' } as const;
+  const tone = dots[track?.tone as keyof typeof dots] ?? 'quiet';
   const said = track?.healthLabel ?? '';
-  const fallback = isDone ? 'Done' : 'Going';
-  return <Icon of={IconPointFilled} tone={tone} label={said === '' ? fallback : said} />;
+  return <Icon of={IconPointFilled} tone={tone} label={said === '' ? 'No status' : said} />;
 }
 
 /**
