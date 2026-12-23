@@ -278,7 +278,7 @@ function DaysLeftTile({ color }: { color: string | undefined }) {
           label={`${daysLeft} days left this month`}
           {...(color ? { color } : {})}
         />
-        <Text size="md">Spending money starts again on 1 January</Text>
+        <Text size="md">Spending money starts again on January 1</Text>
       </Stack>
     </Tile>
   );
@@ -320,7 +320,7 @@ function LastTile({ money }: { money: KidMoney }) {
     <Tile label="Make it last" size="1x1">
       <Stack gap="sm" flex={1} justify="space-between">
         <BigNumber big={`${perDay}%`} small="a day" />
-        <Text size="md">{`Use about ${perDay}% of your spending money each day and it lasts to 1 January`}</Text>
+        <Text size="md">{`Use about ${perDay}% of your spending money each day and it lasts to January 1`}</Text>
       </Stack>
     </Tile>
   );

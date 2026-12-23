@@ -3,7 +3,7 @@ import { IconPointFilled } from '@tabler/icons-react';
 import { useFamily, WidgetTile } from '@/shared/board';
 import type { WidgetProperties } from '@/shared/board';
 import type { Goal } from '@/lib/wire';
-import { countOf, Icon, ListRow, RowList, Text } from '@/shared/ds';
+import { countOf, Icon, ListRow, MoreLine, RowList, Text, useFitting } from '@/shared/ds';
 import type { TileSize } from '@/shared/ds';
 import { useGoalList } from '../api/useGoalList';
 import { GoalStatus } from '../parts/GoalStatus';
@@ -72,29 +72,38 @@ interface ViewProperties {
 }
 
 function Columns({ goals, people }: { goals: readonly Goal[]; people: readonly Who[] }) {
-  const perColumn = fitting(goals, room['2x1'], cost.row).length;
-  const rows = byNeed(goals).slice(0, perColumn * 2);
+  const ordered = byNeed(goals);
+  const { ref, shown } = useFitting<HTMLDivElement>(
+    1,
+    ordered.map((goal) => `${goal.id}:${goal.title}`).join('|'),
+  );
+  const count = shown ?? ordered.length;
   return (
     <SimpleGrid
+      ref={ref}
       cols={{ base: 1, sm: 2 }}
       spacing="lg"
-      verticalSpacing={0}
+      verticalSpacing="xs"
       role="list"
       aria-label="Goals"
+      flex={1}
+      mih={0}
+      style={{ overflow: 'hidden', alignContent: 'start' }}
     >
-      {rows.map((goal) => (
-        <Box key={goal.id} role="listitem" miw={0}>
-          <ListRow
-            name={goal.title}
-            value={
-              <>
-                <WhoMark owners={ownersOf(goal, people)} />
-                <Dot goal={goal} />
-              </>
-            }
-          />
-        </Box>
+      {ordered.slice(0, count).map((goal) => (
+        <Group key={goal.id} role="listitem" gap="sm" wrap="nowrap" miw={0}>
+          <Text kind="strong" lineClamp={2} flex="1 1 0" miw={0}>
+            {goal.title}
+          </Text>
+          <WhoMark owners={ownersOf(goal, people)} />
+          <Dot goal={goal} />
+        </Group>
       ))}
+      {count < ordered.length ? (
+        <Box style={{ gridColumn: '1 / -1' }} data-more>
+          <MoreLine count={ordered.length - count} />
+        </Box>
+      ) : null}
     </SimpleGrid>
   );
 }

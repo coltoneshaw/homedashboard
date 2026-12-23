@@ -187,7 +187,7 @@ export function Tile({
         <Stack gap="md" h="100%" miw={0}>
           {label ? (
             <Group justify="space-between" wrap="nowrap" miw={0} ref={header}>
-              <Text kind="label" phone="itemName" truncate="end" miw={0} flex="1 1 0">
+              <Text kind="label" phone="itemName" lineClamp={2} miw={0} flex="1 1 0">
                 {label}
               </Text>
               <Group gap="sm" wrap="nowrap" flex="0 1 auto" miw={0}>

@@ -68,9 +68,11 @@ describe('MyGoalsView', () => {
     }
   });
 
-  it('says how many more when the tile is full', () => {
-    renderUi(<MyGoalsView goals={[...goals, ...goals]} rollup={rollup} personId={1} size="2x1" />);
-    expect(screen.getByText('5 more')).toBeVisible();
+  it('lists every goal when the tile has no height of its own to fit them in', () => {
+    // The fitting itself is a measure of the box, which a test has none of.
+    renderUi(<MyGoalsView goals={goals} rollup={rollup} personId={1} size="2x1" />);
+    expect(screen.queryByText(/more$/)).not.toBeInTheDocument();
+    for (const goal of goals) expect(screen.getByText(goal.title)).toBeVisible();
   });
 });
 

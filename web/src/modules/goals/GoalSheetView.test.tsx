@@ -1,6 +1,7 @@
 import { screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
-import { goalsStubs } from '@/test/goalsHousehold';
+import { goalsHousehold, goalsStubs } from '@/test/goalsHousehold';
+import { goal, goalDetail, goalEntry, goalEntryList, goalUnit } from '@/test/wireFixtures';
 import { refuse } from '@/test/stubApi';
 import { renderUi, stubApi } from '@/test/renderUi';
 import { GoalSheetView } from './GoalSheetView';
@@ -50,5 +51,35 @@ describe('GoalSheetView', () => {
     stubApi(goalsStubs());
     renderUi(sheet(undefined));
     expect(screen.queryByText('About this goal')).not.toBeInTheDocument();
+  });
+
+  it('names the helpers beside the owners', async () => {
+    const books = goalsHousehold().goals[0] ?? goal();
+    stubApi({
+      ...goalsStubs(),
+      'GET /goal-series/{id}': () => goalDetail({ ...books, ownerIds: [1], supportIds: [3] }),
+    });
+    renderUi(sheet('1'));
+    expect(await screen.findByText('Helping')).toBeVisible();
+    expect(screen.getByText('Fi')).toBeVisible();
+  });
+
+  it.each([
+    { name: 'a sentence for one', value: 1000, said: 'Logged 1 mile' },
+    { name: 'a sentence for several', value: 4000, said: 'Logged 4 miles' },
+  ])('writes what was logged as $name', async ({ value, said }) => {
+    const books = goalsHousehold().goals[0] ?? goal();
+    stubApi({
+      ...goalsStubs(),
+      'GET /goal-series/{id}': () =>
+        goalDetail({
+          ...books,
+          unit: goalUnit({ kind: 'distance', label: 'miles', decimals: 0 }),
+        }),
+      'GET /goals/{id}/entries': () =>
+        goalEntryList({ entries: [goalEntry({ note: '', valueMilli: value })] }),
+    });
+    renderUi(sheet('1'));
+    expect(await screen.findByText(said)).toBeVisible();
   });
 });

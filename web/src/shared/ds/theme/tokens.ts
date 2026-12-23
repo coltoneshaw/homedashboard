@@ -203,7 +203,7 @@ export const headingPx = { h1: 56, h2: 36, h3: 26, h4: 20, h5: 16, h6: 14 } as c
 /**
 Type sizes in px for a phone 390 wide, by role (itemName: a widget's title or a list row's name). Below the phone breakpoint the shared
 text parts draw these instead of the sizes above. Moving a role is one edit, here.
-The owner, 22 December: phone text was too big.
+The owner, December 22: phone text was too big.
 */
 export const phoneTypePx = {
   pageTitle: 24,
@@ -269,7 +269,7 @@ The root font size on the wall surface: 16px on a phone, 23px at 2560 wide, capp
 /**
 The thickest a progress bar, its track or a segment is drawn, and the tallest a
 "today" mark is. Real px, not rem: the wall raises the root font size, so a rem cap
-would grow there. Alex, 22 December: the bars were far too heavy.
+would grow there. Alex, December 22: the bars were far too heavy.
 */
 export const barMaxPx = 6;
 export const todayMarkMaxPx = 12;
@@ -284,7 +284,7 @@ How much a dark glass card blurs the photo behind it.
 export const glassBlurPx = 14;
 /**
 The heavy weight of a progress bar, for a screen where the bar is the picture, like
-a kid's spending pace (Colton, 22 December). A part asks for it with `weight="thick"`;
+a kid's spending pace (Colton, December 22). A part asks for it with `weight="thick"`;
 the 6px cap stays the default.
 */
 export const barThickPx = 14;

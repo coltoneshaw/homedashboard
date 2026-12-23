@@ -24,13 +24,20 @@ const sizeOfShape: Record<WireGoal['shape'], TileSize> = {
 };
 
 /**
+The size a goal's tile starts at, from what the goal is.
+*/
+export function sizeOfGoal(goal: Pick<WireGoal, 'shape'>): TileSize {
+  return sizeOfShape[goal.shape];
+}
+
+/**
 A real goal's tile on a board: keyed by its series, so a repeat keeps its place.
 */
 function goalTilePlacement(goal: Pick<WireGoal, 'seriesId' | 'shape'>): Placement {
   return {
     id: `${GOAL_TILE}:${goal.seriesId}`,
     widget: GOAL_TILE,
-    size: sizeOfShape[goal.shape],
+    size: sizeOfGoal(goal),
     settings: { seriesId: goal.seriesId },
   };
 }
@@ -59,11 +66,11 @@ export function goalPlacements(
 }
 
 /**
-The main goals page's layout. Any screen can ask for it, to put a goal on that page or take it off.
-A board nobody has arranged shows `defaults`: every goal the reader may see.
+The main goals page's layout: it follows the goals, so a goal added or closed shows or goes
+without a parent arranging. The stored layout only keeps the order and shapes the family gave.
 */
-export function useGoalsHome(defaults: readonly Placement[] = []) {
-  return useBoardLayout('goals', { defaults });
+export function useGoalsHome(follows: readonly Placement[]) {
+  return useBoardLayout('goals', { defaults: [], follows });
 }
 
 /**

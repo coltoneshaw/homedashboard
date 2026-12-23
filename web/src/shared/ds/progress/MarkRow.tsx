@@ -54,7 +54,11 @@ export function MarkRow({ marks, label, color, variant = 'boxes' }: MarkRowPrope
       className={pick(classes, 'root')}
       role="img"
       aria-label={said}
-      __vars={color ? { '--mark-fill': color } : {}}
+      __vars={{
+        ...(color && { '--mark-fill': color }),
+        '--marks': String(Math.max(1, marks.length)),
+        '--chars': String(Math.max(1, ...marks.map((mark) => mark.label.length))),
+      }}
     >
       {marks.map((mark, index) =>
         variant === 'pills' ? (

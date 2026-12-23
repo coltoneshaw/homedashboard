@@ -12,6 +12,7 @@ import { EndGoalDialog } from './forms/EndGoalDialog';
 import { GoalFormDialog } from './forms/GoalFormDialog';
 import { GoalSheet, GoalSheetBody } from './parts/GoalSheet';
 import { LogButton } from './parts/LogButton';
+import { counted, inUnits } from './oneGoal/goalFacts';
 
 /**
 What was logged, as a line: the note when there is one, else the amount. Money
@@ -21,8 +22,10 @@ function entryText(entry: GoalEntry, goal: GoalDetail): string {
   if (entry.note) return entry.note;
   if (entry.stepId !== undefined) return 'Ticked a step';
   if (goal.unit.kind === 'money') return 'Logged';
-  const amount = entry.valueMilli / 1000;
-  return goal.unit.label ? `${goal.unit.label}: ${amount}` : `Logged ${amount}`;
+  const amount = inUnits(entry.valueMilli, goal.unit.decimals);
+  return goal.unit.label
+    ? `Logged ${counted(Number(amount), goal.unit.label)}`
+    : `Logged ${amount}`;
 }
 
 /**
@@ -89,6 +92,7 @@ export function GoalSheetView({ subject, onClose }: SheetProperties) {
                       goal,
                       track,
                       owners: people.filter((person) => goal.ownerIds.includes(person.id)),
+                      helpers: people.filter((person) => goal.supportIds.includes(person.id)),
                       ...(goal.why && { why: goal.why }),
                       ...(goal.dueOn && { due: shortDay(goal.dueOn) }),
                       history: track.series

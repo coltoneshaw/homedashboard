@@ -1,4 +1,4 @@
-import { Group, Menu, Popover } from '@mantine/core';
+import { Group, Menu, Popover, Stack } from '@mantine/core';
 import { IconAdjustmentsHorizontal, IconDots } from '@tabler/icons-react';
 import type { UseQueryResult } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
@@ -275,8 +275,11 @@ function body<Data>(
     );
   }
   if (isEmpty?.(query.data)) {
+    // Nothing to list: the notice sits in the middle of the tile, not at the top of a tall one.
     return (
-      <Notice kind="empty" title={emptyTitle} {...(emptyDetail ? { detail: emptyDetail } : {})} />
+      <Stack flex={1} justify="center">
+        <Notice kind="empty" title={emptyTitle} {...(emptyDetail ? { detail: emptyDetail } : {})} />
+      </Stack>
     );
   }
   return children(query.data);

@@ -42,7 +42,7 @@ const dateNight = goal({
     goalTrack({
       trackId: 21,
       standing: '8 weeks since the last one',
-      ask: goalAsk({ text: 'Have one by Sat 2 Jan', by: '2027-01-02' }),
+      ask: goalAsk({ text: 'Have one by Fri 18 Dec', by: '2026-12-18' }),
       can: goalTrackCan({ canLog: false, logPersonIds: [] }),
     }),
   ],
@@ -63,7 +63,39 @@ describe('ResetPage', () => {
     expect(await screen.findAllByText('Read twelve books')).not.toHaveLength(0);
     expect(screen.getByText('4 of 12 books')).toBeVisible();
     expect(screen.getByText('8 weeks since the last one')).toBeVisible();
-    expect(screen.getByText('Due Sat, Jan 2')).toBeVisible();
+    expect(screen.getByText('Due Fri, Dec 18')).toBeVisible();
+  });
+
+  it.each([
+    {
+      name: 'a past date goes under Overdue, not as upcoming',
+      by: '2026-12-11',
+      words: 'Was due Fri, Dec 11',
+      overdue: true,
+    },
+    {
+      name: 'a date beyond the coming week is left out',
+      by: '2027-02-01',
+      words: undefined,
+      overdue: false,
+    },
+  ])('$name', async ({ by, words, overdue }) => {
+    const late = goal({
+      ...dateNight,
+      tracks: [
+        goalTrack({
+          trackId: 21,
+          ask: goalAsk({ by }),
+          can: goalTrackCan({ canLog: false, logPersonIds: [] }),
+        }),
+      ],
+    });
+    reset({ 'GET /goals': () => goalList({ goals: [late] }) });
+    await screen.findByRole('heading', { name: 'Sunday reset' });
+    if (words) expect(await screen.findByText(words)).toBeVisible();
+    else expect(await screen.findByText('Nothing is asked this week')).toBeVisible();
+    expect(screen.queryByText('Overdue') !== null).toBe(overdue);
+    expect(screen.queryByText(/^Due /)).not.toBeInTheDocument();
   });
 
   it('logs a goal for real, once for a double tap', async () => {
@@ -99,14 +131,13 @@ describe('ResetPage', () => {
     expect(screen.queryByRole('button', { name: 'Log' })).not.toBeInTheDocument();
   });
 
-  it.each([['no goals', () => goalList({ goals: [] }), 'No goals yet', 'Nothing is asked yet']])(
-    'says so with %s',
-    async (_name, answer, first, second) => {
-      reset({ 'GET /goals': answer });
-      expect(await screen.findByText(first)).toBeVisible();
-      expect(screen.getByText(second)).toBeVisible();
-    },
-  );
+  it.each([
+    ['no goals', () => goalList({ goals: [] }), 'No goals yet', 'Nothing is asked this week'],
+  ])('says so with %s', async (_name, answer, first, second) => {
+    reset({ 'GET /goals': answer });
+    expect(await screen.findByText(first)).toBeVisible();
+    expect(screen.getByText(second)).toBeVisible();
+  });
 
   it('says so when the goals cannot be read', async () => {
     reset({ 'GET /goals': () => refuse(500, 'Down') });
