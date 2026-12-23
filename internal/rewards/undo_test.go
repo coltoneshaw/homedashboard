@@ -15,30 +15,45 @@ import (
 
 func TestUndoingAChoice(t *testing.T) {
 	t.Parallel()
+	const (
+		mine   = "Only the person who chose this can give it back."
+		later  = "Only a parent can give this back now."
+		spin   = "A spin cannot be taken back. Ask a parent."
+		five   = 5 * time.Minute
+		inTime = time.Minute
+	)
+	// chose: "fi" signed in; "wall" a bare wall naming nobody; "wallFi" a bare
+	// wall naming Fi. by: "wall" is the screen that bought, "wall2" another.
 	tests := []struct {
 		name     string
-		kind     string // "buy" or "spin"
-		chose    string // "fi", "wall" (nobody named), "wallFi" (the wall names Fi)
-		by       string // "fi", "wren", "wall", "parent"
+		kind     string
+		chose    string
+		by       string
 		wait     time.Duration
 		status   int
 		sentence string
-		back     bool
 	}{
-		{"the chooser within 5 minutes", "buy", "fi", "fi", 5 * time.Minute, http.StatusOK, "", true},
-		{"a different kid", "buy", "fi", "wren", time.Minute, http.StatusConflict, "Only the person who chose this can give it back.", false},
-		{"the bare wall on a named choice", "buy", "fi", "wall", time.Minute, http.StatusConflict, "Only the person who chose this can give it back.", false},
-		{"the bare wall on a choice named at the wall", "buy", "wallFi", "wall", time.Minute, http.StatusConflict, "Only the person who chose this can give it back.", false},
-		{"a parent", "buy", "fi", "parent", time.Minute, http.StatusOK, "", true},
-		{"a parent after 5 minutes", "buy", "fi", "parent", time.Hour, http.StatusOK, "", true},
-		{"the bare wall on a choice nobody was named on", "buy", "wall", "wall", 5 * time.Minute, http.StatusOK, "", true},
-		{"a kid on a choice nobody was named on", "buy", "wall", "fi", time.Minute, http.StatusConflict, "Only the person who chose this can give it back.", false},
-		{"the chooser after 5 minutes", "buy", "fi", "fi", 5*time.Minute + time.Second, http.StatusConflict, "Only a parent can give this back now.", false},
-		{"the bare wall after 5 minutes", "buy", "wall", "wall", 6 * time.Minute, http.StatusConflict, "Only a parent can give this back now.", false},
-		{"just under 5 minutes", "buy", "fi", "fi", 5*time.Minute - time.Second, http.StatusOK, "", true},
-		{"a service token on a choice nobody was named on", "buy", "wall", "service", time.Minute, http.StatusForbidden, "", false},
-		{"a spin by a parent", "spin", "fi", "parent", time.Minute, http.StatusConflict, "A spin cannot be taken back. Ask a parent.", false},
-		{"a spin by the chooser", "spin", "fi", "fi", time.Minute, http.StatusConflict, "A spin cannot be taken back. Ask a parent.", false},
+		{"the chooser within 5 minutes", "buy", "fi", "fi", five, http.StatusOK, ""},
+		{"just under 5 minutes", "buy", "fi", "fi", five - time.Second, http.StatusOK, ""},
+		{"the chooser after 5 minutes", "buy", "fi", "fi", five + time.Second, http.StatusConflict, later},
+		{"a different kid on a signed-in buy", "buy", "fi", "wren", inTime, http.StatusConflict, mine},
+		{"the bare wall on a signed-in buy", "buy", "fi", "wall", inTime, http.StatusConflict, mine},
+		{"a parent on a signed-in buy", "buy", "fi", "parent", inTime, http.StatusOK, ""},
+		{"a parent after 5 minutes", "buy", "fi", "parent", time.Hour, http.StatusOK, ""},
+		{"the same wall on a buy naming Fi", "buy", "wallFi", "wall", inTime, http.StatusOK, ""},
+		{"the same wall on a buy naming nobody", "buy", "wall", "wall", five, http.StatusOK, ""},
+		{"the same wall after 5 minutes", "buy", "wallFi", "wall", five + time.Second, http.StatusConflict, later},
+		{"another wall on a bare-wall buy", "buy", "wallFi", "wall2", inTime, http.StatusConflict, mine},
+		{"Fi signed in on a bare-wall buy naming Fi", "buy", "wallFi", "fi", inTime, http.StatusOK, ""},
+		{"Fi signed in on a bare-wall buy naming Fi after 5 minutes", "buy", "wallFi", "fi", five + time.Second, http.StatusConflict, later},
+		{"Wren signed in on a bare-wall buy naming Fi", "buy", "wallFi", "wren", inTime, http.StatusConflict, mine},
+		{"Fi signed in on a bare-wall buy naming nobody", "buy", "wall", "fi", inTime, http.StatusConflict, mine},
+		{"a parent on a bare-wall buy after 5 minutes", "buy", "wallFi", "parent", time.Hour, http.StatusOK, ""},
+		{"a write token", "buy", "wall", "service", inTime, http.StatusForbidden, ""},
+		{"a read token", "buy", "wall", "reader", inTime, http.StatusForbidden, ""},
+		{"a spin by a parent", "spin", "fi", "parent", inTime, http.StatusConflict, spin},
+		{"a spin by the chooser", "spin", "fi", "fi", inTime, http.StatusConflict, spin},
+		{"a spin by the bare wall", "spin", "wallFi", "wall", inTime, http.StatusConflict, spin},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -51,8 +66,10 @@ func TestUndoingAChoice(t *testing.T) {
 			wall := env.AsDevice(t)
 			clients := map[string]*apitest.Client{}
 			sign := func() {
-				clients["fi"], clients["wren"], clients["wall"], clients["parent"], clients["service"] =
-					env.AsPerson(t, fi.ID), env.AsPerson(t, wren.ID), env.AsDevice(t), env.AsParent(t), env.AsService(t, "write")
+				clients["fi"], clients["wren"], clients["wall2"], clients["parent"] =
+					env.AsPerson(t, fi.ID), env.AsPerson(t, wren.ID), env.AsDevice(t), env.AsParent(t)
+				clients["service"], clients["reader"] = env.AsService(t, "write"), env.AsService(t, "read")
+				clients["wall"] = wall
 			}
 			sign()
 			c, body := clients[tt.chose], wire.RewardChoice{}
@@ -72,7 +89,25 @@ func TestUndoingAChoice(t *testing.T) {
 
 			env.Clock.Advance(tt.wait)
 			sign()
+			// What the reader is told must be what the route then does. The
+			// shop's latest choice is the only one a non-parent can read.
+			shop := apitest.Do(t, clients[tt.by], http.MethodGet, "/api/v1/rewards", nil)
+			canUndo, until := false, (*time.Time)(nil)
+			if shop.StatusCode == http.StatusOK {
+				last := apitest.Decode[wire.RewardShop](t, shop).LastRedemption
+				canUndo, until = last.CanUndo, last.UndoUntil
+			}
 			resp := apitest.Do(t, clients[tt.by], http.MethodDelete, "/api/v1/rewards/redemptions/"+itoa(made.ID), nil)
+			ok := tt.status == http.StatusOK
+			if canUndo != ok {
+				t.Fatalf("canUndo = %v, but the undo answered %d", canUndo, resp.StatusCode)
+			}
+			if wantUntil := canUndo && tt.by != "parent"; (until != nil) != wantUntil {
+				t.Fatalf("undoUntil = %v, want set %v", until, wantUntil)
+			}
+			if until != nil && !until.Equal(made.At.Add(five)) {
+				t.Fatalf("undoUntil = %v, want %v", until, made.At.Add(five))
+			}
 			if tt.sentence != "" {
 				if got := apitest.WantProblem(t, resp, tt.status); got != tt.sentence {
 					t.Fatalf("sentence = %q, want %q", got, tt.sentence)
@@ -81,9 +116,10 @@ func TestUndoingAChoice(t *testing.T) {
 				apitest.WantStatus(t, resp, tt.status)
 			}
 			want := spent
-			if tt.back {
+			if ok {
 				want = 40
-				if d := apitest.Decode[wire.Redemption](t, resp); !d.IsRefunded || d.ID != made.ID {
+				d := apitest.Decode[wire.Redemption](t, resp)
+				if !d.IsRefunded || d.ID != made.ID || d.CanUndo || d.UndoUntil != nil {
 					t.Fatalf("redemption = %+v", d)
 				}
 				if n := countOf(published(), "chores.refunded: chores,stars"); n != 1 {
@@ -103,10 +139,31 @@ func TestUndoingAChoice(t *testing.T) {
 					}
 				}
 			}
-			if wantRefunds := map[bool]int{true: 1, false: 0}[tt.back]; refunds != wantRefunds {
+			if wantRefunds := map[bool]int{true: 1, false: 0}[ok]; refunds != wantRefunds {
 				t.Fatalf("%d refund lines, want %d", refunds, wantRefunds)
 			}
 		})
+	}
+}
+
+func TestTheBuyAnswerTellsTheBuyerWhetherTheyCanUndo(t *testing.T) {
+	t.Parallel()
+	env := moduletest.New(t)
+	parent := env.AsParent(t)
+	fund(t, parent, 40)
+	r := addReward(t, parent, "Ice cream", 25, false)
+	wall := env.AsDevice(t)
+	made := apitest.Decode[wire.RedemptionResult](t, apitest.Do(t, wall, http.MethodPost, "/api/v1/rewards/"+itoa(r.ID)+"/buy", wire.RewardChoice{})).Redemption
+	if !made.CanUndo || made.UndoUntil == nil || !made.UndoUntil.Equal(made.At.Add(5*time.Minute)) {
+		t.Fatalf("made = %+v", made)
+	}
+	list := apitest.Decode[wire.Redemptions](t, apitest.Do(t, parent, http.MethodGet, "/api/v1/rewards/redemptions", nil)).Redemptions
+	if len(list) != 1 || !list[0].CanUndo || list[0].UndoUntil != nil {
+		t.Fatalf("a parent's list = %+v", list)
+	}
+	back := apitest.Decode[wire.Redemption](t, apitest.Do(t, parent, http.MethodPost, "/api/v1/rewards/redemptions/"+itoa(made.ID)+"/refund", nil))
+	if back.CanUndo || back.UndoUntil != nil {
+		t.Fatalf("refunded = %+v", back)
 	}
 }
 
@@ -166,11 +223,12 @@ func TestTwoUndosAtOnceReturnTheStarsOnce(t *testing.T) {
 	parent := env.AsParent(t)
 	fund(t, parent, 40)
 	r := addReward(t, parent, "Ice cream", 25, false)
-	made := apitest.Decode[wire.RedemptionResult](t, apitest.Do(t, env.AsDevice(t), http.MethodPost, "/api/v1/rewards/"+itoa(r.ID)+"/buy", wire.RewardChoice{})).Redemption
+	wall := env.AsDevice(t)
+	made := apitest.Decode[wire.RedemptionResult](t, apitest.Do(t, wall, http.MethodPost, "/api/v1/rewards/"+itoa(r.ID)+"/buy", wire.RewardChoice{})).Redemption
 	const racers = 6
 	clients := make([]*apitest.Client, racers)
 	for i := range clients {
-		clients[i] = env.AsDevice(t)
+		clients[i] = wall.With("X-Racer", itoa(int64(i)))
 	}
 	statuses := make([]int, racers)
 	errs := make([]error, racers)
