@@ -1,5 +1,4 @@
 import { Group } from '@mantine/core';
-import { useState } from 'react';
 import { CrudAdmin, PersonCell, useAdminPeople } from '@/shared/admin';
 import { useNow } from '@/shared/board';
 import { Badge, Callout } from '@/shared/ds';
@@ -11,7 +10,7 @@ import { useEveryGoal } from './api/useEveryGoal';
 import { useGoalContainers } from './api/useGoalContainers';
 import { useGoalTypes } from './api/useGoalTypes';
 import { useMakeGoal } from './api/useMakeGoal';
-import { isSameList, whoProblem } from './forms/goalDraft';
+import { isSameList } from './forms/goalDraft';
 
 interface GoalRow {
   id: string;
@@ -156,8 +155,7 @@ export function GoalsAdmin() {
     value: String(each.id),
     label: wayOf(each),
   }));
-  const [problem, setProblem] = useState<string | undefined>(undefined);
-  const refusal = problem ?? make.error?.message ?? change.error?.message;
+  const refusal = make.error?.message ?? change.error?.message;
   const typeAt = (row: GoalRow) => typeList.find((each) => each.key === row.kind);
   const containerName = (row: GoalRow) =>
     choices.find((each) => each.value === row.container)?.label ?? '';
@@ -237,6 +235,8 @@ export function GoalsAdmin() {
               key: 'owners',
               label: 'Whose',
               description: 'Leave empty for the whole family.',
+              isRequired: (draft) => draft.id !== '',
+              takesFrom: 'supporters',
               people: people.map((person) => ({
                 id: Number(person.id),
                 name: person.name,
@@ -248,6 +248,7 @@ export function GoalsAdmin() {
               kind: 'people',
               key: 'supporters',
               label: 'Helping',
+              takesFrom: 'owners',
               people: people.map((person) => ({
                 id: Number(person.id),
                 name: person.name,
@@ -280,12 +281,6 @@ export function GoalsAdmin() {
             const goal = goals.find((each) => String(each.id) === row.id);
             make.reset();
             if (!goal) return;
-            const refused = whoProblem(row.owners, row.supporters, goal.audience === 'people');
-            if (refused) {
-              setProblem(refused);
-              return;
-            }
-            setProblem(undefined);
             change.mutate({ id: goal.id, change: changeOf(row, goal) });
           }}
         >

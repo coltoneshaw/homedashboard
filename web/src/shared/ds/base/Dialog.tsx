@@ -2,6 +2,7 @@ import { Group, Modal, Stack } from '@mantine/core';
 import type { ModalProps as ModalProperties } from '@mantine/core';
 import type { ReactNode } from 'react';
 import { Button } from './Button';
+import { InDialogProvider } from './inDialog';
 import { Text } from './Text';
 
 type DialogProperties = Pick<
@@ -18,7 +19,6 @@ whole screen over the wall use a sheet (`defineSheet`); for a yes or no use
 export function Dialog(properties: DialogProperties) {
   return (
     <Modal
-      centered
       {...properties}
       styles={{
         content: {
@@ -26,9 +26,11 @@ export function Dialog(properties: DialogProperties) {
           flexDirection: 'column',
           maxHeight: 'calc(100dvh - var(--mantine-spacing-xl))',
         },
-        body: { flex: 1, minHeight: 0, overflowY: 'auto', paddingBottom: 0 },
+        body: { flex: 1, minHeight: 0, overflowY: 'auto' },
       }}
-    />
+    >
+      <InDialogProvider value>{properties.children}</InDialogProvider>
+    </Modal>
   );
 }
 

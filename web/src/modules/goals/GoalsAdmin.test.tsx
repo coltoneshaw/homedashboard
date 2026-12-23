@@ -188,20 +188,34 @@ describe('GoalsAdmin', () => {
     expect(server.changed).toEqual([{ id: '23', change: sent }]);
   });
 
-  it.each([
-    { name: 'the last owner is taken off', who: 'Alex', says: 'A goal for people needs an owner.' },
-    {
-      name: 'a supporter is also an owner',
-      who: 'Jo',
-      says: 'Someone cannot own a goal and help with it.',
-    },
-  ])('sends nothing when $name', async ({ who, says }) => {
+  it('moves a supporter to owner', async () => {
     const server = serverWith();
     renderAdmin(goalsModule, 'goals', { api: server.api });
     const dialog = await openRow('Swim a mile');
-    await pick(dialog, 'Whose', who);
+    await pick(dialog, 'Whose', 'Jo');
+    expect(
+      within(within(dialog).getByRole('group', { name: 'Helping' })).getByRole('button', {
+        name: 'Jo',
+      }),
+    ).toHaveAttribute('aria-pressed', 'false');
     await userEvent.click(within(dialog).getByRole('button', { name: 'Save' }));
-    expect(await screen.findByText(says)).toBeVisible();
+    await screen.findByRole('row', { name: /Swim a mile/ });
+    expect(server.changed).toEqual([{ id: '23', change: { ownerIds: [1, 2], supportIds: [] } }]);
+  });
+
+  it('keeps the dialog open with the picks when the last owner is taken off', async () => {
+    const server = serverWith();
+    renderAdmin(goalsModule, 'goals', { api: server.api });
+    const dialog = await openRow('Swim a mile');
+    await pick(dialog, 'Whose', 'Alex');
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Save' }));
+    expect(await within(dialog).findByText('Whose is needed')).toBeVisible();
+    expect(dialog).toBeVisible();
+    expect(
+      within(within(dialog).getByRole('group', { name: 'Helping' })).getByRole('button', {
+        name: 'Jo',
+      }),
+    ).toHaveAttribute('aria-pressed', 'true');
     expect(server.changed).toHaveLength(0);
   });
 

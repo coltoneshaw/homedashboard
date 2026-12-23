@@ -163,6 +163,8 @@ export function goalFields({ goal, types, containers, people }: FieldsFor): Form
       kind: 'people',
       key: 'owners',
       label: 'Whose',
+      isRequired: () => !isNew,
+      takesFrom: 'supporters',
       ...(isNew && { description: 'Leave empty for the whole family.' }),
       people,
       isShown: isForPeople,
@@ -171,6 +173,7 @@ export function goalFields({ goal, types, containers, people }: FieldsFor): Form
       kind: 'people',
       key: 'supporters',
       label: 'Helping',
+      takesFrom: 'owners',
       people,
       isShown: isForPeople,
     },
@@ -226,23 +229,6 @@ export function newGoalOf(draft: GoalDraft, types: readonly GoalType[], today: s
     ...(due !== '' && { dueOn: due }),
     ...(why !== '' && { why }),
   };
-}
-
-/**
-The reason a change of owners and supporters cannot be sent, or nothing when it can:
-a goal for people keeps an owner, and nobody is both owner and supporter.
-*/
-export function whoProblem(
-  owners: readonly number[],
-  supporters: readonly number[],
-  isForPeople: boolean,
-): string | undefined {
-  if (!isForPeople) return undefined;
-  if (owners.length === 0) return 'A goal for people needs an owner.';
-  if (owners.some((id) => supporters.includes(id))) {
-    return 'Someone cannot own a goal and help with it.';
-  }
-  return undefined;
 }
 
 export function isSameList(left: readonly number[], right: readonly number[]): boolean {

@@ -6,7 +6,7 @@ import { useChangeGoal } from '../api/useChangeGoal';
 import { useGoalContainers } from '../api/useGoalContainers';
 import { useGoalTypes } from '../api/useGoalTypes';
 import { useMakeGoal } from '../api/useMakeGoal';
-import { blankDraft, changeOf, draftOf, goalFields, newGoalOf, whoProblem } from './goalDraft';
+import { blankDraft, changeOf, draftOf, goalFields, newGoalOf } from './goalDraft';
 import type { GoalDraft } from './goalDraft';
 
 interface GoalFormDialogProperties {
@@ -50,7 +50,6 @@ function GoalFormBody({ goal, owners = [], onClose }: GoalFormDialogProperties) 
   const typeList = types.data?.types ?? [];
   const containerList = containers.data?.containers ?? [];
   const [draft, setDraft] = useState<GoalDraft | undefined>(undefined);
-  const [problem, setProblem] = useState<string | undefined>(undefined);
   const shown = draft ?? (goal ? draftOf(goal) : blankDraft(typeList, containerList, owners));
   const fields = goalFields({
     ...(goal && { goal }),
@@ -71,26 +70,17 @@ function GoalFormBody({ goal, owners = [], onClose }: GoalFormDialogProperties) 
     <Form
       fields={fields}
       value={shown}
-      onChange={(next) => {
-        setProblem(undefined);
-        setDraft(next);
-      }}
+      onChange={setDraft}
       isBusy={attempt.isPending}
-      error={problem ?? attempt.error?.message}
+      error={attempt.error?.message}
       onCancel={onClose}
       submitLabel={goal ? 'Save' : 'Add goal'}
       onSubmit={(value) => {
         if (sending.current) return;
+        sending.current = true;
         if (goal) {
-          const refused = whoProblem(value.owners, value.supporters, goal.audience === 'people');
-          if (refused) {
-            setProblem(refused);
-            return;
-          }
-          sending.current = true;
           change.mutate({ id: goal.id, change: changeOf(value, goal) }, done);
         } else {
-          sending.current = true;
           make.mutate(newGoalOf(value, typeList, now.today), done);
         }
       }}

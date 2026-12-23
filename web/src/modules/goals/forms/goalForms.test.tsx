@@ -279,22 +279,14 @@ describe('who owns and who supports', () => {
       name: 'moves a supporter to owner',
       role: 'Whose',
       tap: ['Jo'],
-      alsoOff: 'Jo',
       sent: { ownerIds: [1, 2], supportIds: [] },
     },
-  ])('$name', async ({ role, tap, alsoOff, sent }) => {
+  ])('$name', async ({ role, tap, sent }) => {
     const server = sheetServer({ canManage: true });
     const dialog = await openEdit(server);
     for (const name of tap) {
       await user.click(
         within(within(dialog).getByRole('group', { name: role })).getByRole('button', { name }),
-      );
-    }
-    if (alsoOff) {
-      await user.click(
-        within(within(dialog).getByRole('group', { name: 'Helping' })).getByRole('button', {
-          name: alsoOff,
-        }),
       );
     }
     await user.click(within(dialog).getByRole('button', { name: 'Save' }));
@@ -303,27 +295,26 @@ describe('who owns and who supports', () => {
     });
   });
 
-  it.each([
-    {
-      name: 'the last owner is taken off',
-      tap: [['Whose', 'Alex']],
-      says: 'A goal for people needs an owner.',
-    },
-    {
-      name: 'someone is owner and supporter',
-      tap: [['Whose', 'Jo']],
-      says: 'Someone cannot own a goal and help with it.',
-    },
-  ])('sends nothing when $name', async ({ tap, says }) => {
+  it('takes a person out of Helping when they are picked in Whose', async () => {
     const server = sheetServer({ canManage: true });
     const dialog = await openEdit(server);
-    for (const [role = '', name = ''] of tap) {
-      await user.click(
-        within(within(dialog).getByRole('group', { name: role })).getByRole('button', { name }),
-      );
-    }
+    const helping = within(within(dialog).getByRole('group', { name: 'Helping' }));
+    expect(helping.getByRole('button', { name: 'Jo' })).toHaveAttribute('aria-pressed', 'true');
+    await user.click(
+      within(within(dialog).getByRole('group', { name: 'Whose' })).getByRole('button', {
+        name: 'Jo',
+      }),
+    );
+    expect(helping.getByRole('button', { name: 'Jo' })).toHaveAttribute('aria-pressed', 'false');
+  });
+
+  it('keeps the form open and sends nothing when the last owner is taken off', async () => {
+    const server = sheetServer({ canManage: true });
+    const dialog = await openEdit(server);
+    const whose = within(dialog).getByRole('group', { name: 'Whose' });
+    await user.click(within(whose).getByRole('button', { name: 'Alex' }));
     await user.click(within(dialog).getByRole('button', { name: 'Save' }));
-    expect(await within(dialog).findByText(says)).toBeVisible();
+    expect(await within(dialog).findByText('Whose is needed')).toBeVisible();
     expect(server.changed).toHaveLength(0);
   });
 
