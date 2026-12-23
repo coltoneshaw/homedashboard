@@ -1,8 +1,8 @@
-import { Box, Group, ScrollArea, Stack } from '@mantine/core';
-import { IconPencil } from '@tabler/icons-react';
+import { ScrollArea } from '@mantine/core';
 import type { ReactNode } from 'react';
-import { IconButton, Text, TickRow, Tile } from '@/shared/ds';
+import { Text, Tile } from '@/shared/ds';
 import type { TodoRow } from './api/todoRows';
+import { TodoRows } from './tasks/TodoRows';
 
 interface QuickTodosProperties {
   todos: readonly TodoRow[];
@@ -31,37 +31,7 @@ export function QuickTodos({ todos, left, onToggle, onEdit, add }: QuickTodosPro
       {todos.length === 0 ? <Text tone="quiet">Nothing to do today</Text> : null}
       {/* The rows scroll inside a tile with no room left; the Add field stays in view under them. */}
       <ScrollArea flex={1} mih={0} type="auto" offsetScrollbars>
-        <Stack gap="xs">
-          {todos.map((todo) => {
-            const row = (
-              <TickRow
-                label={todo.title}
-                isDone={todo.isDone}
-                onChange={(isDone) => {
-                  onToggle(todo.id, isDone);
-                }}
-              />
-            );
-            const { taskId } = todo;
-            if (!onEdit || taskId === undefined) return <Box key={todo.id}>{row}</Box>;
-            return (
-              <Group key={todo.id} gap="xs" wrap="nowrap">
-                <Box flex={1} miw={0}>
-                  {row}
-                </Box>
-                <IconButton
-                  label={`Edit ${todo.title}`}
-                  icon={IconPencil}
-                  kind="soft"
-                  isTouchSized
-                  onClick={() => {
-                    onEdit(taskId);
-                  }}
-                />
-              </Group>
-            );
-          })}
-        </Stack>
+        <TodoRows todos={todos} onToggle={onToggle} onEdit={onEdit} />
       </ScrollArea>
       {add}
     </Tile>

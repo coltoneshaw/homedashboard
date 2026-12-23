@@ -311,3 +311,31 @@ describe('changing and removing a task', () => {
     expect(sent(got)).toEqual([null, '4821']);
   });
 });
+
+describe("a person's whole list", () => {
+  it.each([
+    { name: 'a parent', who: 'parent', me: 1, canEdit: true },
+    { name: 'the kid it is for', who: 'kid', me: FI, canEdit: true },
+    { name: 'a sibling', who: 'kid', me: 4, canEdit: false },
+    { name: 'the bare wall', who: 'wall', me: undefined, canEdit: false },
+  ] as const)(
+    'shows every row to $name, and the task pencil only to who may change it',
+    async ({ who, me, canEdit }) => {
+      const sent = serve({ who, ...(me !== undefined && { me }), at: '/cards' });
+      await userEvent.click(await screen.findByRole('button', { name: "Open Fi's list" }));
+      const dialog = await screen.findByRole('dialog', { name: 'Everything for Fi today' });
+      for (const title of [/Feed the dogs/, /Pack the library books/]) {
+        expect(within(dialog).getByRole('checkbox', { name: title })).toBeVisible();
+      }
+      const pencil = within(dialog).queryByRole('button', { name: 'Edit Pack the library books' });
+      if (!canEdit) {
+        expect(pencil).not.toBeInTheDocument();
+        return;
+      }
+      if (!pencil) throw new Error('no pencil');
+      await userEvent.click(pencil);
+      expect(await screen.findByRole('dialog', { name: 'Edit to-do' })).toBeVisible();
+      expect(sent.taskReads).toEqual(['personId=3']);
+    },
+  );
+});
