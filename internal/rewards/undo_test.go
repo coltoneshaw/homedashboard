@@ -1,6 +1,9 @@
 package rewards_test
 
 import (
+	"bytes"
+	"io"
+	"log/slog"
 	"net/http"
 	"net/netip"
 	"sync"
@@ -217,9 +220,28 @@ func TestUndoingAnUnknownChoice(t *testing.T) {
 	apitest.WantStatus(t, apitest.Do(t, env.AsDevice(t), http.MethodDelete, "/api/v1/rewards/redemptions/9999", nil), http.StatusNotFound)
 }
 
+// lockedBuffer is a log sink the server and the test both touch.
+type lockedBuffer struct {
+	mu  sync.Mutex
+	buf bytes.Buffer
+}
+
+func (b *lockedBuffer) Write(p []byte) (int, error) {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	return b.buf.Write(p)
+}
+
+func (b *lockedBuffer) String() string {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	return b.buf.String()
+}
+
 func TestTwoUndosAtOnceReturnTheStarsOnce(t *testing.T) {
 	t.Parallel()
-	env := moduletest.New(t)
+	var serverLog lockedBuffer
+	env := moduletest.New(t, apitest.WithLog(slog.New(slog.NewTextHandler(&serverLog, nil))))
 	parent := env.AsParent(t)
 	fund(t, parent, 40)
 	r := addReward(t, parent, "Ice cream", 25, false)
@@ -231,6 +253,7 @@ func TestTwoUndosAtOnceReturnTheStarsOnce(t *testing.T) {
 		clients[i] = wall.With("X-Racer", itoa(int64(i)))
 	}
 	statuses := make([]int, racers)
+	bodies := make([][]byte, racers)
 	errs := make([]error, racers)
 	start := make(chan struct{})
 	hc := &http.Client{Transport: &http.Transport{}}
@@ -252,6 +275,7 @@ func TestTwoUndosAtOnceReturnTheStarsOnce(t *testing.T) {
 				return
 			}
 			statuses[i] = resp.StatusCode
+			bodies[i], _ = io.ReadAll(resp.Body)
 			errs[i] = resp.Body.Close()
 		})
 	}
@@ -267,11 +291,11 @@ func TestTwoUndosAtOnceReturnTheStarsOnce(t *testing.T) {
 			ok++
 		case http.StatusConflict:
 		default:
-			t.Fatalf("statuses = %v", statuses)
+			t.Fatalf("statuses = %v, want one 200 and the rest 409\nbody of %d: %s\nserver log:\n%s", statuses, s, bodies[i], serverLog.String())
 		}
 	}
 	if ok != 1 {
-		t.Fatalf("%d undos took, want 1: %v", ok, statuses)
+		t.Fatalf("%d undos took, want 1: %v\nserver log:\n%s", ok, statuses, serverLog.String())
 	}
 	if got := balance(t, parent); got != 40 {
 		t.Fatalf("balance = %d, want 40", got)
