@@ -19,14 +19,15 @@ func TestTrackedFilesCarryNoRealNames(t *testing.T) {
 	t.Parallel()
 	root := repoRoot(t)
 	// Written in pieces so this file does not trip its own test.
-	slug := "colton" + "eshaw"
+	owner := "colt" + "on"
+	slug := owner + "eshaw"
 	rows := []struct {
 		what    string
 		word    string
 		slug    string
 		allowed []string
 	}{
-		{"the owner's first name", "colton", slug, []string{"CHANGELOG.md"}},
+		{"the owner's first name", owner, slug, []string{"CHANGELOG.md"}},
 	}
 
 	cmd := exec.Command("git", "ls-files", "-z")
