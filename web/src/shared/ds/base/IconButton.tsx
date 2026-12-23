@@ -41,10 +41,17 @@ interface IconButtonProperties extends Omit<ActionIconProperties, 'c' | 'color' 
   It is on: the filter it stands for is applied, the panel it opens is open.
   */
   isActive?: boolean;
+  /**
+  The hit area is the wall's touch size, and the picture stays small inside it.
+  */
+  isTouchSized?: boolean;
 }
 
 // How much of the button its icon fills, so there is always room around it.
 const ICON_FILLS = '60%';
+
+// In a touch-sized button the picture is small: the room around it is the hit area.
+const ICON_FILLS_TOUCH = '45%';
 
 // A soft button's color at rest. Mantine gives a button its colors as variables
 // on the element itself, so that is where this goes; its other states are in the CSS.
@@ -55,6 +62,7 @@ function KindOfIconButton({
   label,
   icon: Picture,
   isActive = false,
+  isTouchSized = false,
   className,
   children,
   ...rest
@@ -63,6 +71,7 @@ function KindOfIconButton({
     <ActionIcon
       {...looks[kind]}
       aria-label={label}
+      {...(isTouchSized && { size: 'var(--wall-touch)' })}
       {...(kind === 'soft' && { vars: softColours })}
       {...(isActive && { 'data-active': true, 'aria-pressed': true })}
       className={[kind === 'soft' ? pick(classes, 'soft') : undefined, className]
@@ -70,7 +79,15 @@ function KindOfIconButton({
         .join(' ')}
       {...rest}
     >
-      {Picture ? <Picture size={ICON_FILLS} stroke={ICON_STROKE} aria-hidden /> : children}
+      {Picture ? (
+        <Picture
+          size={isTouchSized ? ICON_FILLS_TOUCH : ICON_FILLS}
+          stroke={ICON_STROKE}
+          aria-hidden
+        />
+      ) : (
+        children
+      )}
     </ActionIcon>
   );
 }
