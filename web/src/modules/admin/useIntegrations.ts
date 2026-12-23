@@ -66,6 +66,14 @@ export function useCheckIntegration() {
 }
 
 /**
+Tries one with its key, now, and says what came back: answering, not set up,
+the key refused, a permission missing, or not reachable.
+*/
+export function useTestIntegration() {
+  return useChange('POST /integrations/{key}/test', (key: string) => ({ path: { key } }));
+}
+
+/**
 Reads from one now, without waiting for its timer.
 */
 export function useSyncIntegration() {

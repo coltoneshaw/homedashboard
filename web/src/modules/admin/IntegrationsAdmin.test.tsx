@@ -1,18 +1,25 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { useLocation } from 'react-router';
 import { describe, expect, it } from 'vitest';
-import { renderUi, stubApi } from '@/test/renderUi';
+import { refuse, renderUi, stubApi } from '@/test/renderUi';
 import {
   integration,
   integrationAccount,
   integrationField,
   integrationHeld,
+  integrationOAuth,
+  integrationTest,
   personList,
   plannedIntegration,
   session,
 } from '@/test/wireFixtures';
 import { holdWrites } from '@/test/holdWrites';
 import { AdminPage } from './AdminPage';
+
+function Where() {
+  return <output aria-label="where">{useLocation().search}</output>;
+}
 
 describe('IntegrationsAdmin', () => {
   it('says what each needs, never asks for a secret, and lists the planned ones apart', async () => {
@@ -270,10 +277,10 @@ describe('IntegrationsAdmin', () => {
   });
 
   it.each([
-    ['done', 'Budget is connected.'],
-    ['denied', 'Not connected. It was declined at Budget.'],
-    ['expired', 'That took too long. Connect again.'],
-    ['failed', 'Could not connect. Try again.'],
+    ['done', 'Connected.'],
+    ['denied', 'Sign-in was refused.'],
+    ['expired', 'That took too long. Try again.'],
+    ['failed', 'Could not connect.'],
   ])('says how connecting ended when a parent comes back: %s', async (outcome, sentence) => {
     stubApi({
       'GET /modules': () => ({ modules: [] }),
@@ -285,7 +292,170 @@ describe('IntegrationsAdmin', () => {
       route: `/integrations?connect=${outcome}&integration=budget`,
       surface: 'admin',
     });
-    expect(await screen.findByText(sentence)).toBeVisible();
+    const row = within(await screen.findByRole('listitem', { name: 'Budget' }));
+    expect(await row.findByText(sentence)).toBeVisible();
+  });
+
+  it('cleans the landing words from the address once they are read', async () => {
+    stubApi({
+      'GET /modules': () => ({ modules: [] }),
+      'GET /integrations': () => ({
+        integrations: [integration({ key: 'budget', name: 'Budget', fields: [] })],
+      }),
+    });
+    renderUi(
+      <>
+        <AdminPage />
+        <Where />
+      </>,
+      { route: '/integrations?connect=done&integration=budget', surface: 'admin' },
+    );
+    expect(await screen.findByText('Connected.')).toBeVisible();
+    await waitFor(() => {
+      expect(screen.getByLabelText('where')).toHaveTextContent('');
+    });
+  });
+
+  it.each([
+    ['noSealKey', 'Set INTEGRATIONS_SEAL_KEY on the server, then restart it.'],
+    ['noPublicUrl', 'Set PUBLIC_URL on the server to the address this site opens at.'],
+    ['publicUrlNotHttps', 'This service takes only https. Set PUBLIC_URL to an https address.'],
+    ['missingClient', 'Type the client id and client secret under Keys.'],
+  ] as const)('shows the redirect address and offers no Connect when %s', async (why, sentence) => {
+    stubApi({
+      'GET /modules': () => ({ modules: [] }),
+      'GET /people': () => personList(),
+      'GET /session': () => session({ personId: 1, kind: 'pin', role: 'parent', canAdmin: true }),
+      'GET /integrations': () => ({
+        integrations: [
+          integration({
+            key: 'ynab',
+            name: 'YNAB',
+            fields: [],
+            state: 'needs_connecting',
+            isPerPerson: true,
+            oauth: integrationOAuth({ canConnect: false, cannotConnectBecause: why }),
+          }),
+        ],
+      }),
+    });
+    renderUi(<AdminPage />, { route: '/integrations', surface: 'admin' });
+    const row = within(await screen.findByRole('listitem', { name: 'YNAB' }));
+    expect(
+      row.getByText('http://wall.test/api/v1/integrations/ynab/authorize/callback'),
+    ).toBeVisible();
+    expect(row.getByText(sentence)).toBeVisible();
+    expect(row.queryByRole('button', { name: /Connect/ })).toBeNull();
+    expect(row.getByRole('button', { name: 'Copy the YNAB redirect address' })).toBeVisible();
+  });
+
+  it('offers Connect when it can connect', async () => {
+    stubApi({
+      'GET /modules': () => ({ modules: [] }),
+      'GET /people': () => personList(),
+      'GET /session': () => session({ personId: 1, kind: 'pin', role: 'parent', canAdmin: true }),
+      'GET /integrations': () => ({
+        integrations: [
+          integration({
+            key: 'ynab',
+            name: 'YNAB',
+            fields: [],
+            state: 'needs_connecting',
+            isPerPerson: true,
+            oauth: integrationOAuth(),
+          }),
+        ],
+      }),
+    });
+    renderUi(<AdminPage />, { route: '/integrations', surface: 'admin' });
+    expect(await screen.findByRole('button', { name: 'Connect an account' })).toBeEnabled();
+  });
+
+  it.each([
+    [{ state: 'connected' }, 'Answered.'],
+    [{ state: 'notSetUp' }, 'Not set up yet. Set the address and keys first.'],
+  ] as const)('tests the connection and says what came back: %j', async (answer, words) => {
+    stubApi({
+      'GET /modules': () => ({ modules: [] }),
+      'GET /integrations': () => ({ integrations: [integration()] }),
+      'POST /integrations/{key}/test': () => integrationTest({ ...answer }),
+    });
+    renderUi(<AdminPage />, { route: '/integrations', surface: 'admin' });
+    await userEvent.click(await screen.findByRole('button', { name: 'Test' }));
+    expect(await screen.findByText(words)).toBeVisible();
+  });
+
+  it.each([
+    ['wrongKey', '', 'The key was refused. Type it again under Keys, or connect again.'],
+    [
+      'missingPermission',
+      'items.read',
+      'The key works but is not allowed to do this. Give it items.read.',
+    ],
+    ['unreachable', '', 'It did not answer. Check the address and that the service is running.'],
+  ] as const)(
+    'a failed test says what to do once, in the failure box: %s',
+    async (kind, missing, words) => {
+      let kept = integration();
+      stubApi({
+        'GET /modules': () => ({ modules: [] }),
+        'GET /integrations': () => ({ integrations: [kept] }),
+        'POST /integrations/{key}/test': () => {
+          kept = integration({
+            state: 'failing',
+            failure: 'It did not work.',
+            failureKind: kind,
+            failureMissing: missing,
+          });
+          return integrationTest({ state: kind, missing });
+        },
+      });
+      renderUi(<AdminPage />, { route: '/integrations', surface: 'admin' });
+      await userEvent.click(await screen.findByRole('button', { name: 'Test' }));
+      expect(await screen.findByText('The last try failed')).toBeVisible();
+      expect(screen.getAllByText(words)).toHaveLength(1);
+      expect(screen.queryByText('It did not work.')).toBeNull();
+    },
+  );
+
+  it.each([
+    [422, 'That address is not valid.'],
+    [403, 'This needs a parent.'],
+  ])('shows the server sentence when a test is refused with %i', async (status, sentence) => {
+    stubApi({
+      'GET /modules': () => ({ modules: [] }),
+      'GET /integrations': () => ({ integrations: [integration()] }),
+      'POST /integrations/{key}/test': () => refuse(status, sentence),
+    });
+    renderUi(<AdminPage />, { route: '/integrations', surface: 'admin' });
+    await userEvent.click(await screen.findByRole('button', { name: 'Test' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent(sentence);
+  });
+
+  it.each([
+    ['wrongKey', '', 'The key was refused. Type it again under Keys, or connect again.'],
+    [
+      'missingPermission',
+      'items.read',
+      'The key works but is not allowed to do this. Give it items.read.',
+    ],
+    ['unreachable', '', 'It did not answer. Check the address and that the service is running.'],
+  ] as const)('says what to do about a stored failure, once: %s', async (kind, missing, words) => {
+    stubApi({
+      'GET /modules': () => ({ modules: [] }),
+      'GET /integrations': () => ({
+        integrations: [
+          integration({
+            state: 'failing',
+            failure: 'It did not work.',
+            failureKind: kind,
+            failureMissing: missing,
+          }),
+        ],
+      }),
+    });
+    renderUi(<AdminPage />, { route: '/integrations', surface: 'admin' });
+    expect(await screen.findAllByText(words)).toHaveLength(1);
   });
 
   it.each([
