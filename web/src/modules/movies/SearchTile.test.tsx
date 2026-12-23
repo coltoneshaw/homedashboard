@@ -238,6 +238,33 @@ describe('a found film is a row', () => {
   });
 });
 
+describe('asking from a found film', () => {
+  it('asks from the row and the row then says it waits', async () => {
+    let state: Film['state'] = 'available';
+    renderModule(moviesModule, {
+      at: '/movies',
+      api: {
+        'GET /movies/films': ({ query }) =>
+          query.has('q')
+            ? live(found(1).map((film) => ({ ...film, state })))
+            : { films: [], kept: false },
+        'POST /movies/films/{id}/ask': () => {
+          state = 'waiting';
+          return filmDetail({ id: 300, state: 'waiting' });
+        },
+      },
+    });
+    const user = typer();
+    await user.type(box(), 'found');
+    await pass(400);
+    await user.click(await screen.findByRole('button', { name: 'Ask for Found film 1' }));
+    await pass(100);
+    const row = await screen.findByRole('button', { name: 'Found film 1' });
+    expect(within(row).getByText(/Waiting/)).toBeVisible();
+    expect(screen.queryByRole('button', { name: 'Ask for Found film 1' })).toBeNull();
+  });
+});
+
 describe('more results than the tile holds', () => {
   it('opens a sheet with every result, and a result there opens the film', async () => {
     layout(2 * 40 + 8 + 24);
