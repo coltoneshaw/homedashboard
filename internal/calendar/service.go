@@ -208,7 +208,7 @@ func (s *Service) listEvents(ctx context.Context, in *listEventsInput) (*eventsO
 		e := &events[i]
 		out.Body.Events = append(out.Body.Events, toWireEvent(e))
 	}
-	if out.Body.NotConnected, err = s.notConnected(ctx); err != nil {
+	if out.Body.NotConnected, err = s.notConnected(ctx, auth.From(ctx).Parent()); err != nil {
 		return nil, kit.Fail(ctx, s.deps.Log, err)
 	}
 	return out, nil
@@ -216,8 +216,9 @@ func (s *Service) listEvents(ctx context.Context, in *listEventsInput) (*eventsO
 
 // notConnected is the active parents whose Google calendar is not being
 // read: no connection (never), one that has failed on its last try (lost), or
-// one that was not allowed to write events (readOnly).
-func (s *Service) notConnected(ctx context.Context) ([]wire.CalendarNotConnected, error) {
+// one that was not allowed to write events (readOnly). Only a parent reader
+// is told readOnly: to anyone else that parent is connected, as it always was.
+func (s *Service) notConnected(ctx context.Context, toParent bool) ([]wire.CalendarNotConnected, error) {
 	people, err := s.deps.DB.PeopleList(ctx, true)
 	if err != nil {
 		return nil, fmt.Errorf("calendar: not connected: %w", err)
@@ -242,7 +243,7 @@ func (s *Service) notConnected(ctx context.Context) ([]wire.CalendarNotConnected
 			out = append(out, wire.CalendarNotConnected{PersonID: p.ID, Reason: "never"})
 		case st.lost:
 			out = append(out, wire.CalendarNotConnected{PersonID: p.ID, Reason: "lost"})
-		case st.readOnly:
+		case st.readOnly && toParent:
 			out = append(out, wire.CalendarNotConnected{PersonID: p.ID, Reason: "readOnly"})
 		}
 	}

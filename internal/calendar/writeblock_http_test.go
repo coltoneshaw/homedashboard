@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"github.com/coltoneshaw/homedashboard/internal/apitest"
+	"github.com/coltoneshaw/homedashboard/internal/auth"
 	"github.com/coltoneshaw/homedashboard/internal/calendar"
 	"github.com/coltoneshaw/homedashboard/internal/moduletest"
 	"github.com/coltoneshaw/homedashboard/internal/wire"
@@ -38,6 +39,19 @@ func TestWhatCanBeWrittenAgrees(t *testing.T) {
 		},
 		{
 			name: "a grant without events", scope: listOnly, role: "writer", shows: "everything", block: "readOnlyGrant",
+			refusal:   "Google Calendar was connected to read only. Connect it again under Admin, Integrations, and allow changes to events.",
+			notReason: "readOnly",
+		},
+		{name: "the broader calendar scope", scope: "https://www.googleapis.com/auth/calendar", role: "writer", shows: "everything"},
+		{
+			name: "calendar readonly", scope: "https://www.googleapis.com/auth/calendar.readonly", role: "writer", shows: "everything",
+			block:     "readOnlyGrant",
+			refusal:   "Google Calendar was connected to read only. Connect it again under Admin, Integrations, and allow changes to events.",
+			notReason: "readOnly",
+		},
+		{
+			name: "events readonly", scope: "https://www.googleapis.com/auth/calendar.events.readonly", role: "writer", shows: "everything",
+			block:     "readOnlyGrant",
 			refusal:   "Google Calendar was connected to read only. Connect it again under Admin, Integrations, and allow changes to events.",
 			notReason: "readOnly",
 		},
@@ -136,6 +150,28 @@ func TestWhatCanBeWrittenAgrees(t *testing.T) {
 			}
 			if reason != tt.notReason {
 				t.Fatalf("the not-connected list says %q about Alex, want %q", reason, tt.notReason)
+			}
+			// Only a parent is told readOnly. A kid by PIN, a kid by face and the
+			// bare wall are sent what they were before: that parent is not listed.
+			var kid int64
+			for _, p := range env.People(t) {
+				if p.Role == auth.RoleKid {
+					kid = p.ID
+					break
+				}
+			}
+			face := env.AsDevice(t)
+			apitest.WantStatus(t, apitest.Do(t, face, http.MethodPost, "/api/v1/session/face",
+				wire.StartFaceSession{PersonID: kid}), http.StatusOK)
+			readers := map[string]*apitest.Client{"kid by PIN": env.AsPerson(t, kid), "kid by face": face, "bare wall": env.AsDevice(t)}
+			for who, c := range readers {
+				list := apitest.Decode[wire.CalendarEventList](t, apitest.Do(t, c, http.MethodGet,
+					"/api/v1/calendar/events?from=2026-12-14&to=2026-12-27", nil))
+				for _, n := range list.NotConnected {
+					if n.PersonID == alex && (n.Reason == "readOnly" || tt.notReason == "readOnly") {
+						t.Fatalf("%s is told %q about Alex", who, n.Reason)
+					}
+				}
 			}
 		})
 	}

@@ -123,8 +123,9 @@ type CalendarEventInput struct {
 type CalendarEventList struct {
 	Events []CalendarEvent `json:"events"`
 	// NotConnected is each parent whose Google calendar is not giving
-	// events: never connected, or lost. Left out when every parent is
-	// connected. It names no account and carries no error text.
+	// events: never connected, or lost, or (to a parent reader only) readOnly.
+	// Left out when every parent is connected. It names no account and
+	// carries no error text.
 	NotConnected []CalendarNotConnected `json:"notConnected,omitempty"`
 }
 
@@ -135,7 +136,8 @@ type CalendarNotConnected struct {
 	// Reason is never (they have not connected), lost (they did, and the
 	// permission was taken back or reading has been failing) or readOnly
 	// (they are connected, but did not allow the wall to write events;
-	// connecting again fixes it).
+	// connecting again fixes it). readOnly is sent to parents only; to anyone
+	// else that parent is not listed.
 	Reason string `json:"reason" enum:"never,lost,readOnly" tstype:"'never' | 'lost' | 'readOnly'"`
 }
 

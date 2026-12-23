@@ -68,9 +68,14 @@ type grant struct {
 
 // grantedEvents reads the scopes saved with a connection. A row from before
 // scopes were kept has none: it is taken to have what the integration asks
-// for, as the platform does when Google names no scopes.
+// for, as the platform does when Google names no scopes. The broader calendar
+// scope allows event writes at Google, so it counts; the readonly ones do not.
 func grantedEvents(scopes string) bool {
-	return scopes == "" || slices.Contains(strings.Fields(scopes), scopeEvents)
+	if scopes == "" {
+		return true
+	}
+	have := strings.Fields(scopes)
+	return slices.Contains(have, scopeEvents) || slices.Contains(have, scopeAll)
 }
 
 // grants is each connection by account.

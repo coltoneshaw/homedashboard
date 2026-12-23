@@ -352,8 +352,9 @@ export interface CalendarEventList {
   events: CalendarEvent[];
   /**
    * NotConnected is each parent whose Google calendar is not giving
-   * events: never connected, or lost. Left out when every parent is
-   * connected. It names no account and carries no error text.
+   * events: never connected, or lost, or (to a parent reader only) readOnly.
+   * Left out when every parent is connected. It names no account and
+   * carries no error text.
    */
   notConnected?: CalendarNotConnected[];
 }
@@ -367,7 +368,8 @@ export interface CalendarNotConnected {
    * Reason is never (they have not connected), lost (they did, and the
    * permission was taken back or reading has been failing) or readOnly
    * (they are connected, but did not allow the wall to write events;
-   * connecting again fixes it).
+   * connecting again fixes it). readOnly is sent to parents only; to anyone
+   * else that parent is not listed.
    */
   reason: 'never' | 'lost' | 'readOnly';
 }
