@@ -16,6 +16,12 @@ type MealRecipeSummary struct {
 	// EditURL is where the recipe is edited, in Mealie. Only a parent is sent
 	// it, and only once the address is set in Admin.
 	EditURL string `json:"editUrl,omitempty"`
+	// PhotoURL is where the recipe's picture is: a path under /api/v1 that an
+	// enrolled screen may ask for, with ?size=card and ?v= (the picture's
+	// version, so a new picture is a new address and this one may be cached for
+	// good). Change size=card to size=full for the larger one. Left out when
+	// the recipe has no picture.
+	PhotoURL string `json:"photoUrl,omitempty"`
 }
 
 // MealRecipeList is the answer from GET /api/v1/meals/recipes: the recipes
@@ -27,8 +33,10 @@ type MealRecipeList struct {
 // MealIngredient is one ingredient of a recipe, scaled to the servings asked.
 type MealIngredient struct {
 	ID int64 `json:"id"`
-	// Name is the ingredient alone ("onion"); empty when the recipe gave only a
-	// line, which is in Text.
+	// Name is the ingredient alone ("onion"). For a line Mealie never parsed
+	// (no food, only words) it is the whole line, as long as the line is at
+	// most 80 characters, and empty past that; Text is the line in either case.
+	// Quantity and Unit are then left out and empty.
 	Name string `json:"name"`
 	// Text is the line as the recipe wrote it, when it gave one.
 	Text string `json:"text"`
@@ -62,7 +70,11 @@ type MealRecipe struct {
 	// BaseServings is how many the recipe itself makes. Servings, from the
 	// summary, is how many the quantities are for: the servings asked, or the
 	// same as BaseServings.
-	BaseServings int              `json:"baseServings"`
+	BaseServings int `json:"baseServings"`
+	// PhotoFullURL is the larger picture: PhotoURL's route with size=full and
+	// the same v. A screen uses both addresses as sent. Left out with no
+	// picture. When the recipe's original is not usable it answers the card.
+	PhotoFullURL string           `json:"photoFullUrl,omitempty"`
 	SourceURL    string           `json:"sourceUrl,omitempty"`
 	Ingredients  []MealIngredient `json:"ingredients"`
 	Steps        []MealStep       `json:"steps"`
@@ -104,8 +116,11 @@ type MealPlanDay struct {
 	Servings     *int   `json:"servings,omitempty"`
 	// TotalMin is the recipe's prep and cook minutes together; left out for a
 	// day with no recipe, one whose recipe is gone, or a sum of 0.
-	TotalMin *int           `json:"totalMin,omitempty" minimum:"1"`
-	Note     string         `json:"note,omitempty"`
+	TotalMin *int   `json:"totalMin,omitempty" minimum:"1"`
+	Note     string `json:"note,omitempty"`
+	// PhotoURL is the day's recipe's, as on MealRecipeSummary; left out for a
+	// day with no recipe or a recipe with no picture.
+	PhotoURL string         `json:"photoUrl,omitempty"`
 	ToBuy    MealToBuy      `json:"toBuy"`
 	Prep     []MealPlanPrep `json:"prep"`
 }

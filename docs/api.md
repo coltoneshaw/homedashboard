@@ -142,6 +142,8 @@ The person is a field of the write that needs it (`personId`); no header says wh
 - Validation is tags on the wire struct (`minLength`, `maxLength`, `minimum`, `maximum`, `pattern`, `maxItems`, `enum`). An `enum` tag carries a matching `tstype` union; a test fails when the two disagree. The same rule is also a constraint in the schema: the tag gives a good answer, the constraint makes it true.
 - A new wire type is added to the list in `internal/wire/wire_test.go`, which builds its schema so a bad tag fails there and not at start-up.
 
+- **A list in a query is comma separated** (`?ids=3,4,5`, huma's default for a slice; the typed route calls it a `string`). Bound it on the wire struct: `minItems`, `maxItems`, `uniqueItems`, and `minimum` for each item. `GET /goal-series` is the one so far.
+
 Spellings that are the same everywhere:
 
 | Thing | Spelling |
@@ -345,6 +347,19 @@ Recipes come from Mealie and are read-only here: `GET /meals/recipes` lists them
 - **Quantities are text and an absent one means the line does not scale.** An ingredient with no quantity has the field absent, never an empty string, and its words are in `name` and `text`. A client never does arithmetic on the quantity text: to scale, it asks the server with `?servings=N`, which scales only the ingredients that have a quantity. `servings` in the answer is the N asked and `baseServings` is the recipe's own; without the query they are equal. A scaled quantity is exact in thousandths and rounded toward zero to three decimals: a third of a cup, 0.333, halved is 0.166.
 - **Caps.** The sync refuses a recipe, whole, with more than 60 ingredients or 40 steps, and a new one past 500 recipes. A prep step is a parent's own, at most 10 per recipe.
 
+### A recipe's picture
+
+`photoUrl` is on every recipe (the list and the one), and on a plan day that has a recipe with a picture, and left out otherwise. It is a same-origin path under `/api/v1`: `/api/v1/meals/recipes/{id}/image?size=card&v={token}`. The recipe itself (`GET /meals/recipes/{id}`) also has `photoFullUrl`, the same route with `size=full` and the same `v`. A screen uses the addresses as sent and never edits one; list rows and plan days carry `photoUrl` only. The token is in it, so a new picture is a new address and a copy may be kept for good.
+
+`GET /meals/recipes/{id}/image` answers the picture as `image/jpeg` or `image/webp`. Any enrolled screen may ask, the same readers as the recipe. 404, with the same body, for a recipe that is unknown, archived or has no picture, and when the picture could not be fetched and none is kept. `size` is `card` (the default) or `full`; anything else is 422. No other query is read: `v` only makes the address.
+
+- **The token.** Mealie's `image` field, a short token that Mealie changes when the picture is replaced, read by the sync (the list row's, and the recipe's own, which is what is stored). A recipe whose token changed is read again even if its `updatedAt` did not. Mealie's "none", "null" and "unknown" and any token that is not letters, digits, `_` or `-` of at most 64 characters count as no picture.
+- **Sizes.** Mealie makes three files for a recipe: `original.webp`, `min-original.webp` (about 600 pixels wide) and `tiny-original.webp`. `card` is `min-original` and `full` is `original`; `tiny` is not used. Nothing is resized here. Each size is its own fetch and its own kept row, each under the cap. `full` is the best size we hold, not a promise of the original: when Mealie's original is over the cap, missing or not a JPEG or WebP by its first bytes, `full` answers the card's bytes (its `Content-Type` and `ETag` are the card's), so the swap always gets a picture. Only a recipe with no usable picture at all is 404. Such an answer is cached for a minute, not for good, so a later good original is seen.
+- **Where the bytes come from.** `{Mealie address}/api/media/recipes/{source id}/images/{file}` through the connection, with the token as a bearer. The id is our own stored value and only one shaped like a UUID is put in the path. Fetched on the first ask of a size, never by the sync, and again only when the recipe's token no longer matches the kept copy. Mealie sends WebP; a JPEG is taken too. What the bytes are is decided by their first bytes only (`FF D8 FF`, or `RIFF`, four bytes, `WEBP`), never by what Mealie says; at most 2 MiB; anything else is refused and nothing is kept.
+- **Mealie down.** A kept copy under the current token is served without asking. A kept copy under an older token is served until a fetch works (a replaced picture is kept until then; one taken off is deleted by the sync). With none, 404. A failed fetch is not tried again for ten minutes (by recipe, token and size, in memory), and two asks at once make one call.
+- **Headers.** `Content-Type` from the bytes, `ETag` from the recipe, size and token, `X-Content-Type-Options: nosniff`. `Cache-Control` is `private, max-age=31536000, immutable` for a copy under the current token and `private, max-age=60` for an older one served while Mealie is out of reach. `If-None-Match` with the ETag answers 304.
+- **Seeded builds.** `make seed` keeps a drawn picture, both sizes, for five of the six sample dinners under the token the stand-in Mealie gives them, so they travel this route with Mealie not running.
+
 ### The plan
 
 One dinner a day. `GET /meals/plan?from=YYYY-MM-DD&to=YYYY-MM-DD` (both required, `to` not before `from`, at most 42 days, else 422; any enrolled screen) answers `{days: [...]}` with one entry for every date in the range, in order. A day with no dinner is `{date, planned: false, toBuy: {count: 0}, prep: []}`.
@@ -407,3 +422,14 @@ Films come from Seerr and are kept as a cache, never the family's own data (the 
 - **Where the bytes come from.** `{Seerr address}/imageproxy/tmdb/t/p/w500{poster path}` through the connection, with no key sent (the proxy needs none). The path is only the film's own row, which holds only paths of the shape `/name.jpg`. At most 2 MiB, and only if the bytes begin as a JPEG (Seerr says `image/jpg`); stored as `image/jpeg`. Fetched on the first ask and again after 30 days; if Seerr is down then, the old copy is served.
 - **Headers.** `Content-Type: image/jpeg`, `ETag` from the poster path and the time it was fetched, `Cache-Control: private, max-age=86400`, `X-Content-Type-Options: nosniff`. `If-None-Match` with the ETag answers 304.
 - **A failed fetch** (Seerr down, not a JPEG, too big) answers 404 and is not tried again for 10 minutes, so a broken Seerr is not hit by every tile.
+
+## 13. Goals
+
+### Several series in one read
+
+`GET /goal-series?ids=3,4,5&span=period` (`list-goal-series`) answers `{goals: GoalDetail[], isMoreForParents}`: for each series asked for, what `GET /goal-series/{id}` answers for this reader, field for field, in the order asked. A test holds the two equal for every seeded series and reader.
+
+- **ids** is 1 to 50 distinct positive ids; anything else is a 422. **span** is the single route's enum, with the same default (`period`).
+- **A series that does not exist and one the reader may not see are both left out**, alike: the answer holds no count of what was asked and no error for a hidden id, so a reader cannot tell the two apart.
+- **isMoreForParents is the bit `GET /goals` has**, from the same code: true when any goal in Goals was left out for this reader. It reveals only that something in Goals is hidden from them, never which series or how many, and it does not change with the ids asked, so it cannot tell a hidden id from a missing one.
+- **The cost is a fixed number of statements** however many ids are asked: the links and goals are read once, the goals asked for with `id = ANY($1)`, and everything else through the same batch reads a list of goals uses. `store.DB.Statements()` counts them in a test.

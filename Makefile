@@ -16,6 +16,18 @@ IMAGE   ?= $(APP):$(VERSION)
 # dependency must not be able to break the Go build.
 PKGS := ./cmd/... ./internal/...
 
+# CI runs the Go tests as two jobs. Group A is listed here; group B is every
+# package in PKGS that is not in A, computed, so a new package is tested
+# without anyone adding it. go-groups-check fails the gate if the two are not
+# exactly PKGS or overlap.
+GO_TEST_A := ./internal/httpapi ./internal/idle ./internal/movies ./internal/auth ./internal/money/... ./internal/calendar ./internal/tasks
+# Shell text that prints group B's import paths, one per line.
+go-group-b = comm -23 <(go list $(PKGS) | sort) <(go list $(GO_TEST_A) | sort)
+
+# CI runs the frontend tests as this many shards (vitest --shard=i/N). The
+# matrix in ci.yml lists the same count and a buildtest holds the two equal.
+WEB_SHARDS := 4
+
 WEB_DIR   := web
 # Where Vite writes and //go:embed reads. Untracked apart from .keep.
 WEBUI_DIR := internal/httpapi/webui
@@ -238,7 +250,7 @@ DB_ADMIN := docker compose exec -T db
 port-free = if (exec 3<>/dev/tcp/127.0.0.1/$(1)) 2>/dev/null; then \
 	echo "!! port $(1) is taken: another checkout or a server left running. Stop it, or export $(2)=... (see make ports)"; exit 1; fi
 
-.PHONY: help check ci-go ci-web tools print-tool-versions \
+.PHONY: help check ci-go ci-go-static ci-web ci-web-static test-a test-b go-groups-check ui-shards-check tools print-tool-versions \
         k8s-check fmt fmt-check lint lint-fix vet test cover vuln types types-check openapi catalogue migrations-lock test-db-up test-db-down \
         ui-install ui-fmt ui-fmt-check ui-lint ui-typecheck ui-test ui-test-changed ui-deadcode ui-build ui-bundle ui-e2e ui-layout-report webui-check ui-check \
         build build-linux run dev dev-backend dev-frontend \
@@ -254,14 +266,21 @@ help: ## List targets
 check: ci-go ci-web ## The full gate (Go + frontend); what CI runs
 	@echo "==> all checks passed"
 
-ci-go: fmt-check vet lint types-check k8s-check test ## Go half of the gate
+ci-go: ci-go-static test ## Go half of the gate
+
+# What CI's go-static job runs: no database. vuln is its own target and step.
+ci-go-static: fmt-check vet lint types-check k8s-check go-groups-check ## Go checks that need no database
 
 # ui-build is in the gate because typecheck does not read index.html: an entry
 # script pointing at a moved file passes lint, typecheck and every test. It
 # runs vite alone (ui-bundle): ui-check has already type-checked everything
 # `tsc -b` would, so the gate and CI do not do it twice. `make build`, `yarn
 # build` and the image keep the full ui-build.
-ci-web: ui-check ui-bundle ## Frontend half of the gate
+ci-web: ui-check ui-shards-check ui-bundle ## Frontend half of the gate
+
+# What CI's web-static job runs: everything but the unit tests, which run as
+# shards (ui-test SHARD=i/N).
+ci-web-static: ui-fmt-check ui-lint ui-typecheck ui-deadcode ui-shards-check ui-bundle ## Frontend checks that are not unit tests
 
 # ── Tools ───────────────────────────────────────────
 $(GOLANGCI_LINT):
@@ -336,6 +355,23 @@ vet: ## go vet
 test: $(GOTESTSUM) test-db-up ## Go tests, race + cover, on this checkout's test Postgres (make ports)
 	@$(GOTESTSUM) --format pkgname --format-hide-empty-pkg -- -race -cover -count=1 $(PKGS)
 
+# The same test target on one half of the packages, each on its own runner in CI.
+test-a: ## Go tests for group A (GO_TEST_A)
+	@$(MAKE) --no-print-directory test PKGS='$(GO_TEST_A)'
+
+test-b: ## Go tests for every package not in group A
+	@$(MAKE) --no-print-directory test PKGS="$$($(go-group-b) | tr '\n' ' ')"
+
+go-groups-check: ## Fail unless groups A and B are exactly every package, each once
+	@all=$$(go list $(PKGS) | sort); a=$$(go list $(GO_TEST_A) | sort); b=$$($(go-group-b)); \
+	  test -n "$$a" || { echo "!! GO_TEST_A matches no package"; exit 1; }; \
+	  for p in $(GO_TEST_A); do test -n "$$(go list $$p 2>/dev/null)" || { echo "!! GO_TEST_A names $$p, which matches no package"; exit 1; }; done; \
+	  both=$$(comm -12 <(echo "$$a") <(echo "$$b")); \
+	  test -z "$$both" || { echo "!! in both groups: $$both"; exit 1; }; \
+	  union=$$(printf '%s\n%s\n' "$$a" "$$b" | grep -v '^$$' | sort); \
+	  test "$$union" = "$$all" || { echo "!! groups A and B are not exactly the packages:"; diff <(echo "$$all") <(echo "$$union"); exit 1; }; \
+	  echo "==> go test groups: $$(echo "$$a" | wc -l) in A, $$(echo "$$b" | wc -l) in B, $$(echo "$$all" | wc -l) in all"
+
 cover: test-db-up ## Go coverage summary
 	@go test -race -coverprofile=coverage.out $(PKGS) >/dev/null && go tool cover -func=coverage.out | tail -1
 
@@ -390,8 +426,17 @@ ui-lint: ## ESLint, zero warnings
 ui-typecheck: ## tsc
 	@cd $(WEB_DIR) && $(YARN) typecheck
 
-ui-test: ## vitest
-	@cd $(WEB_DIR) && $(YARN) test
+ui-test: ## vitest (SHARD=i/N runs one shard of the files, as CI does)
+	@cd $(WEB_DIR) && $(YARN) test $(if $(SHARD),--shard=$(SHARD))
+
+ui-shards-check: ## Fail unless the WEB_SHARDS shards together run every test file once
+	@cd $(WEB_DIR) && all=$$($(YARN) vitest list --filesOnly | sort); \
+	  test -n "$$all" || { echo "!! vitest lists no test files"; exit 1; }; \
+	  on_disk=$$(find src -name '*.test.ts' -o -name '*.test.tsx' | sort); \
+	  test "$$all" = "$$on_disk" || { echo "!! vitest does not run every *.test.ts(x) file:"; diff <(echo "$$on_disk") <(echo "$$all"); exit 1; }; \
+	  got=$$(for i in $$(seq 1 $(WEB_SHARDS)); do $(YARN) vitest list --filesOnly --shard=$$i/$(WEB_SHARDS); done | sort); \
+	  test "$$got" = "$$all" || { echo "!! the $(WEB_SHARDS) shards do not run each test file exactly once:"; diff <(echo "$$all") <(echo "$$got"); exit 1; }; \
+	  echo "==> $(WEB_SHARDS) shards cover $$(echo "$$all" | wc -l) test files"
 
 # Work in progress only: the tests that import what this branch changed. The
 # gate and CI run the whole suite (ui-test), so this never replaces it.

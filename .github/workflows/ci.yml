@@ -17,7 +17,16 @@ concurrency:
   cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
 jobs:
-  go:
+
+  # The gate is split into jobs that run in parallel. Each runs make targets,
+  # so `make check` on a laptop runs the same things in one go. Branch
+  # protection requires `go`, `web`, `image` and `e2e` by name: `go` and `web`
+  # are the summaries below, and fail unless every job they depend on
+  # succeeded.
+
+  # No database: formatting, vet, lint, generated types, manifests, that the
+  # two test groups are exactly every package, and known vulnerabilities.
+  go-static:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
@@ -32,14 +41,51 @@ jobs:
           path: .tools
           key: tools-${{ runner.os }}-${{ hashFiles('Makefile', 'go.mod') }}
 
-      # fmt-check, vet, lint, types-check, and test (race). make test starts
-      # the same in-memory test Postgres it starts on a laptop (compose.yaml,
-      # test-db), including for the migration round trip with rows in the tables.
-      - run: make ci-go
+      - run: make ci-go-static
 
       - run: make vuln
 
-  web:
+  # The Go tests, in two halves. Each starts its own in-memory test Postgres
+  # (compose.yaml, test-db) on its own runner, including for the migration
+  # round trip with rows in the tables. Group A is GO_TEST_A in the Makefile;
+  # group B is every other package.
+  go-test-a:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7
+        with:
+          go-version-file: go.mod
+          cache: true
+
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+        with:
+          path: .tools
+          key: tools-${{ runner.os }}-${{ hashFiles('Makefile', 'go.mod') }}
+
+      - run: make test-a
+
+  go-test-b:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7
+        with:
+          go-version-file: go.mod
+          cache: true
+
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+        with:
+          path: .tools
+          key: tools-${{ runner.os }}-${{ hashFiles('Makefile', 'go.mod') }}
+
+      - run: make test-b
+
+  # Format, lint (zero warnings), typecheck, dead code, that the shards run
+  # every test file, and the build. The unit tests are web-test.
+  web-static:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
@@ -58,8 +104,63 @@ jobs:
 
       - run: make ui-install
 
-      # format, lint (zero warnings), typecheck, unit tests, dead code, build.
-      - run: make ci-web
+      - run: make ci-web-static
+
+  # The unit tests, WEB_SHARDS shards (Makefile). The matrix is the same count.
+  web-test:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with:
+          node-version: 26
+
+      # Node 26 no longer bundles corepack; install the pinned version.
+      - run: npm install -g corepack@0.37.0 && corepack enable
+
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+        with:
+          path: web/.yarn/cache
+          key: yarn-${{ runner.os }}-${{ hashFiles('web/yarn.lock') }}
+
+      - run: make ui-install
+
+      - run: make ui-test SHARD=${{ matrix.shard }}/4
+
+  # The required checks. always() so a failed, cancelled or skipped job turns
+  # this red instead of leaving it skipped, which a required check would
+  # count as passing.
+  go:
+    needs: [go-static, go-test-a, go-test-b]
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - env:
+          RESULTS: ${{ join(needs.*.result, ' ') }}
+        run: |
+          echo "results: $RESULTS"
+          for r in $RESULTS; do
+            [ "$r" = success ] || { echo "::error::a Go job did not succeed ($r)"; exit 1; }
+          done
+          [ "$(echo $RESULTS | wc -w)" = 3 ] || { echo "::error::expected 3 Go jobs"; exit 1; }
+
+  web:
+    needs: [web-static, web-test]
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - env:
+          STATIC: ${{ needs.web-static.result }}
+          TEST: ${{ needs.web-test.result }}
+        run: |
+          echo "web-static: $STATIC, web-test: $TEST"
+          [ "$STATIC" = success ] || { echo "::error::web-static did not succeed"; exit 1; }
+          [ "$TEST" = success ] || { echo "::error::a web-test shard did not succeed"; exit 1; }
 
   # The browser test at wall, laptop and phone size (web/playwright.config.ts).
   # It needs the real binary and a Postgres, so it is its own job. The

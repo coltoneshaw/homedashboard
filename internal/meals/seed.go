@@ -40,6 +40,9 @@ func (s *Service) Seed(ctx context.Context, env *seed.Env) error {
 		if err != nil {
 			return fmt.Errorf("meals: seed: %w", err)
 		}
+		if err := seedImage(ctx, env, id, n); err != nil {
+			return err
+		}
 		if !fresh {
 			continue
 		}
@@ -143,7 +146,7 @@ func seedGroceries(ctx context.Context, env *seed.Env, people map[string]int64) 
 		{name: "Carrots", unit: "lb", milli: 1500, forDate: day(0)},
 		{name: "Beef", unit: "lb", store: "Butcher", milli: 2000, forDate: day(1), by: "Alex"},
 		{name: "Paper towels"},
-		{name: "Bananas", milli: 6, ticked: true, by: "Jo"},
+		{name: "Bananas", milli: 6000, ticked: true, by: "Jo"},
 	}
 	for i := range items {
 		it := &items[i]
@@ -165,6 +168,27 @@ func seedGroceries(ctx context.Context, env *seed.Env, people map[string]int64) 
 			VALUES ($1, $2, $3, $4, $5, $6, $7, CASE WHEN $7::timestamptz IS NULL THEN NULL ELSE $6::bigint END, $8)`,
 			it.name, milli, it.unit, it.store, it.forDate, by, ticked, at); err != nil {
 			return fmt.Errorf("meals: seed groceries: %w", err)
+		}
+	}
+	return nil
+}
+
+// seedImage keeps the drawn picture of a sample dinner as the sync would have
+// kept it after the first ask, under the token the recipe carries, so the
+// route serves it with Mealie not running. A second seed writes the same.
+func seedImage(ctx context.Context, env *seed.Env, id int64, n int) error {
+	token := SampleImageToken(n)
+	if token == "" {
+		return nil
+	}
+	for _, size := range []string{"card", "full"} {
+		raw, err := SampleImage(n, size == "full")
+		if err != nil {
+			return fmt.Errorf("meals: seed: %w", err)
+		}
+		k := keptImage{Token: token, ContentType: imageKind(raw), Bytes: raw, FetchedAt: env.Clock.Now()}
+		if err := putImage(ctx, env.DB, id, size, &k); err != nil {
+			return fmt.Errorf("meals: seed: %w", err)
 		}
 	}
 	return nil
