@@ -300,6 +300,8 @@ func New(deps home.Deps) *Registry {
 				{Path: "/design/mockups/money-kids", Key: "money-kids", Name: "Kids' Money mockup", Under: "/design"},
 				{Path: "/design/mockups/arrange-a", Key: "arrange-a", Name: "Arrange mockup, option A", Under: "/design"},
 				{Path: "/design/mockups/arrange-b", Key: "arrange-b", Name: "Arrange mockup, option B", Under: "/design"},
+				{Path: "/design/mockups/arrange-c", Key: "arrange-c", Name: "Arrange mockup, option C", Under: "/design"},
+				{Path: "/design/mockups/arrange-d", Key: "arrange-d", Name: "Arrange mockup, option D", Under: "/design"},
 				{Path: "/design/mockups/phone", Key: "phone", Name: "Phone mockup", Under: "/design"},
 			},
 		},

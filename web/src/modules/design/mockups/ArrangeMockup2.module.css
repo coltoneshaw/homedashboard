@@ -1,0 +1,271 @@
+/*
+Arrange mode, round 2. A handle is 3vw: 77 pixels on the wall at 2560,
+never above 5em and never below a finger's 2.75em. The pill's buttons are
+2.6vw: 67 pixels at 2560.
+*/
+.board {
+  --handle: clamp(2.75em, 3vw, 5em);
+  --row: clamp(9.5em, calc((100dvh - 19em) / 3), 26em);
+
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  grid-auto-rows: var(--row);
+  grid-auto-flow: dense;
+  gap: calc(var(--mantine-spacing-md) * 1.25);
+}
+
+@media (max-width: 74.99em) {
+  .board {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 47.99em) {
+  .board {
+    grid-template-columns: minmax(0, 1fr);
+    grid-auto-rows: minmax(10.5em, auto);
+  }
+
+  .slot,
+  .addSlot,
+  .emptyCell {
+    grid-column: auto !important; /* a phone is one column whatever the span */
+    grid-row: auto !important;
+  }
+}
+
+/* A tile while arranging: a light outline, nothing more, until it is picked. */
+.slot {
+  position: relative;
+  container-type: inline-size;
+  border-radius: var(--mantine-radius-xl);
+  outline: 0.125em dashed color-mix(in srgb, var(--wall-active) 55%, transparent);
+  outline-offset: 0.25em;
+  cursor: pointer;
+  transition: opacity 120ms;
+}
+
+.slot[data-picked] {
+  outline: 0.3em solid var(--wall-active);
+  outline-offset: 0.25em;
+  z-index: 2;
+  cursor: grab; /* the whole picked tile is the drag surface, not only the grip */
+}
+
+/* A plain square beside the handles, for the size crop only. */
+.ref {
+  position: absolute;
+  z-index: 4;
+  display: grid;
+  place-items: center;
+  border: 0.15em dashed var(--mantine-color-red-6);
+  color: var(--mantine-color-red-7);
+  font-weight: 700;
+}
+
+.slot[data-moving] {
+  box-shadow: var(--mantine-shadow-xl);
+  transform: scale(1.02);
+}
+
+.slot[data-dim] > :first-child {
+  opacity: 0.45;
+}
+
+/* Dragged away: its place stays as a dashed hole. */
+.slot[data-dragged] {
+  outline: 0.2em dashed var(--wall-active);
+  background: color-mix(in srgb, var(--wall-active) 8%, transparent);
+}
+
+/* The picked tile's handles sit on its corners, half over the edge, so the middle stays clear. */
+.topLeft,
+.topRight,
+.bottomLeft,
+.corner {
+  position: absolute;
+  z-index: 3;
+}
+
+.topLeft {
+  top: calc(var(--handle) * -0.5);
+  left: 50%;
+  transform: translateX(-50%);
+}
+
+.topRight {
+  top: calc(var(--handle) * -0.5);
+  right: calc(var(--handle) * -0.1);
+}
+
+.bottomLeft {
+  bottom: calc(var(--handle) * -0.5);
+  left: calc(var(--handle) * -0.1);
+}
+
+.topRight,
+.bottomLeft {
+  display: flex;
+  align-items: center;
+  gap: calc(var(--handle) * 0.22);
+  padding: calc(var(--handle) * 0.1);
+}
+
+.corner {
+  right: calc(var(--handle) * -0.1);
+  bottom: calc(var(--handle) * -0.35);
+  cursor: nwse-resize;
+  box-shadow: var(--mantine-shadow-md);
+}
+
+.handle,
+.corner {
+  --ai-size: var(--handle) !important; /* the handle size wins over Mantine's size steps */
+
+  width: var(--handle);
+  height: var(--handle);
+  min-width: var(--handle);
+  min-height: var(--handle);
+}
+
+.corner {
+  --ai-size: calc(var(--handle) * 1.15) !important;
+
+  width: calc(var(--handle) * 1.15);
+  height: calc(var(--handle) * 1.15);
+}
+
+.grip,
+.big {
+  --button-height: var(--handle) !important;
+  --button-padding-x: calc(var(--handle) * 0.35) !important;
+
+  height: var(--handle);
+  font-size: calc(var(--handle) * 0.36);
+  box-shadow: var(--mantine-shadow-md);
+}
+
+.grip :global(.mantine-Button-label) {
+  gap: calc(var(--handle) * 0.15);
+}
+
+.sizeText {
+  padding-inline: calc(var(--handle) * 0.12);
+  font-size: calc(var(--handle) * 0.36);
+  white-space: nowrap;
+}
+
+/* A word beside an icon shows only where the tile has room for it. */
+.word {
+  display: none;
+}
+
+@container (min-width: 22em) {
+  .word {
+    display: inline;
+  }
+}
+
+/* Tap-to-move: a big "Here" over each place the picked tile can go. */
+.target {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  display: grid;
+  place-items: center;
+  border-radius: var(--mantine-radius-xl);
+  outline: 0.2em dashed var(--wall-active);
+  outline-offset: 0.25em;
+}
+
+.targetButton {
+  --button-height: calc(var(--handle) * 1.25) !important;
+  --button-padding-x: calc(var(--handle) * 0.45) !important;
+
+  height: calc(var(--handle) * 1.25);
+  font-size: calc(var(--handle) * 0.4);
+  box-shadow: var(--mantine-shadow-lg);
+}
+
+.targetWord {
+  margin-inline-start: calc(var(--handle) * 0.15);
+}
+
+.emptyCell {
+  position: relative;
+  grid-column: span 2;
+}
+
+/* Option D: the dashed "Add a tile" cell after the last tile. */
+.addSlot {
+  position: relative;
+  grid-column: span 2;
+  min-height: 8em;
+  cursor: pointer;
+}
+
+/* Option D: Done and More in the header, at handle size. */
+.lead {
+  --handle: clamp(2.75em, 3vw, 5em);
+}
+
+/* Option C: the pill in the bottom right corner, above the dock. */
+.pill {
+  --handle: clamp(2.75em, 2.6vw, 4.5em);
+
+  position: fixed;
+  right: var(--mantine-spacing-md);
+  z-index: calc(var(--mantine-z-index-app) + 1);
+  display: flex;
+  align-items: center;
+  gap: calc(var(--handle) * 0.12);
+  margin-bottom: var(--mantine-spacing-sm);
+  padding: calc(var(--handle) * 0.12);
+  white-space: nowrap;
+}
+
+.pill :global(.mantine-Button-root) {
+  --button-height: var(--handle);
+
+  height: var(--handle);
+  font-size: calc(var(--handle) * 0.36);
+}
+
+@media (min-width: 48em) {
+  .pill {
+    right: var(--mantine-spacing-xl);
+  }
+}
+
+/* Room under the board so the pill never covers the last row. */
+.pillRoom {
+  height: calc(clamp(2.75em, 2.6vw, 4.5em) + 2 * var(--mantine-spacing-md));
+}
+
+/* Dragging: the tile under the finger, and the band where the board scrolls. */
+.ghost {
+  position: fixed;
+  left: 56%;
+  z-index: calc(var(--mantine-z-index-app) + 2);
+  width: 30vw;
+  height: 22vh;
+  transform: rotate(-1.5deg);
+  border-radius: var(--mantine-radius-xl);
+  outline: 0.3em solid var(--wall-active);
+  box-shadow: var(--mantine-shadow-xl);
+}
+
+.scrollEdge {
+  position: fixed;
+  inset-inline: 0;
+  z-index: calc(var(--mantine-z-index-app) + 1);
+  display: grid;
+  place-items: center;
+  height: 7vh;
+  color: var(--wall-active);
+  background: linear-gradient(
+    to top,
+    color-mix(in srgb, var(--wall-active) 22%, transparent),
+    transparent
+  );
+}
