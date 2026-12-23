@@ -245,7 +245,7 @@ func TestImmichKeyIsInNoLogNoticeOrResponseWhenACallFails(t *testing.T) {
 		t.Run(failing, func(t *testing.T) {
 			t.Parallel()
 			var fail atomic.Bool
-			real := immich.New(nil)
+			stub := immich.New(nil)
 			standIn := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 				path := r.URL.Path
 				hit := path == failing || (strings.HasSuffix(failing, "/") && strings.HasPrefix(path, failing) && path != "/api/albums")
@@ -255,7 +255,7 @@ func TestImmichKeyIsInNoLogNoticeOrResponseWhenACallFails(t *testing.T) {
 					_, _ = io.WriteString(w, `{"message":"bad key `+r.Header.Get("X-Api-Key")+`"}`)
 					return
 				}
-				real.ServeHTTP(w, r)
+				stub.ServeHTTP(w, r)
 			}))
 			t.Cleanup(standIn.Close)
 
