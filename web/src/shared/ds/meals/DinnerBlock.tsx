@@ -5,9 +5,9 @@ import { Title } from '../base/Title';
 import { pick } from '../internal/pick';
 import { useFitting } from '../layout/useFitting';
 import { Tile } from '../layout/Tile';
-import { PersonAvatar } from '../people/PersonAvatar';
 import fit from '../layout/fit.module.css';
 import scale from '../layout/tileType.module.css';
+import { DinnerMarks } from './DinnerMarks';
 import { MealPicture } from './MealPicture';
 import classes from './DinnerBlock.module.css';
 
@@ -25,17 +25,29 @@ interface DinnerBlockProperties {
   */
   sides?: readonly string[];
   /**
-  Short facts: "30 minutes", "Start at 5:30".
+  Short facts: "30 minutes", "Serves 4".
   */
   facts?: readonly string[];
   /**
-  Who is cooking, shown as their face. A face on something means that person owns it.
+  Who is cooking: their name and face, first in the marks row.
   */
   cook?: { name: string; color: string };
   /**
-  How many things for it still have to be bought. Shown in coral when above zero.
+  When dinner is served, HH:MM. Leave out when no time is set.
   */
-  toBuy?: number;
+  serveTime?: string;
+  /**
+  Things to do before dinner. `atTime` is HH:MM: "Start" at 09:00 reads "Start by 9:00 AM".
+  */
+  prep?: readonly { note: string; atTime?: string; isDone: boolean }[];
+  /**
+  What is still to buy: the count on the corner, and "Buy buns" or "Buy 3" in the row.
+  */
+  toBuy?: { count: number; firstName?: string };
+  /**
+  Ticks a prep step off, by its place in `prep`.
+  */
+  onPrepToggle?: (index: number, isDone: boolean) => void;
   onRecipe?: () => void;
   onPlan?: () => void;
 }
@@ -51,7 +63,10 @@ export function DinnerBlock({
   sides = [],
   facts = [],
   cook,
-  toBuy = 0,
+  serveTime,
+  prep,
+  toBuy,
+  onPrepToggle,
   onRecipe,
   onPlan,
 }: DinnerBlockProperties) {
@@ -78,7 +93,7 @@ export function DinnerBlock({
       tone="dark"
       isRaised
       label="Dinner tonight"
-      count={title ? toBuy : 0}
+      count={title ? (toBuy?.count ?? 0) : 0}
       countLabel="to buy"
       {...(title && onRecipe && { onPress: onRecipe, pressLabel: `Open the recipe for ${title}` })}
       {...(!title && onPlan && { onPress: onPlan, pressLabel: 'Pick a dinner for tonight' })}
@@ -98,11 +113,19 @@ export function DinnerBlock({
             <Title order={2} className={pick(scale, 'headline')}>
               {title ?? 'Not planned yet'}
             </Title>
-            {cook ? <PersonAvatar name={cook.name} color={cook.color} size="md" /> : null}
           </Group>
           <Stack gap="sm" ref={ref} className={pick(fit, 'room')}>
             {extras.slice(0, shown ?? extras.length)}
           </Stack>
+          {title ? (
+            <DinnerMarks
+              {...(cook ? { cook } : {})}
+              {...(serveTime ? { serveTime } : {})}
+              {...(prep ? { prep } : {})}
+              {...(toBuy ? { toBuy } : {})}
+              {...(onPrepToggle ? { onPrepToggle } : {})}
+            />
+          ) : null}
           <Group gap="sm" align="center">
             {title && onRecipe ? (
               <Button kind="family" onClick={onRecipe}>

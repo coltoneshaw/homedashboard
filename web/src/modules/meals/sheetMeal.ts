@@ -1,3 +1,4 @@
+import { prepWords } from '@/shared/ds';
 import {
   mealWeekFor,
   recipesFor,
@@ -9,11 +10,40 @@ import {
 type Have = Readonly<Record<string, boolean>>;
 
 /**
-How many of a dinner's ingredients are not in the house.
+What still has to be bought for a dinner, as the marks row shows it: how many,
+and the name when it is one thing. Nothing when everything is in the house.
 */
-export function toBuyCount(today: string, date: string, have: Have): number {
-  const recipe = recipesFor(today)[date];
-  return recipe ? recipe.ingredients.filter((item) => have[item.id] !== true).length : 0;
+export function toBuyFor(today: string, date: string, have: Have) {
+  const missing = (recipesFor(today)[date]?.ingredients ?? []).filter(
+    (item) => have[item.id] !== true,
+  );
+  const [first] = missing;
+  if (!first) return;
+  return {
+    count: missing.length,
+    ...(missing.length === 1 && { firstName: first.name.toLowerCase() }),
+  };
+}
+
+/**
+Whether a dinner's prep step is ticked off. Each step has its own mark.
+*/
+export function prepKey(date: string, index: number): string {
+  return `ahead-${date}-${index}`;
+}
+
+/**
+The prep steps of a dinner, each with whether it is ticked off.
+*/
+export function prepFor(
+  date: string,
+  steps: readonly { note: string; atTime?: string }[] | undefined,
+  have: Have,
+) {
+  return (steps ?? []).map((step, index) => ({
+    ...step,
+    isDone: have[prepKey(date, index)] ?? false,
+  }));
 }
 
 /**
@@ -25,6 +55,8 @@ export function sheetMeal(today: string, date: string | undefined, have: Have) {
   const recipe = date === undefined ? undefined : recipesFor(today)[date];
   if (!slot || !recipe || !('meal' in slot)) return;
   const { meal } = slot;
+  const prep = prepFor(slot.date, 'prep' in meal ? meal.prep : undefined, have);
+  const toBuy = toBuyFor(today, slot.date, have);
   return {
     title: meal.title,
     when: recipe.when,
@@ -34,9 +66,12 @@ export function sheetMeal(today: string, date: string | undefined, have: Have) {
     ...('photo' in meal && { photo: meal.photo }),
     ...('sides' in meal && { sides: meal.sides }),
     ...('cook' in meal && { cook: meal.cook }),
-    ...('ahead' in meal && {
-      ahead: { note: meal.ahead, isDone: have[`ahead-${slot.date}`] ?? false },
+    prep,
+    ...(prep[0] && {
+      ahead: { note: prepWords(prep[0]), isDone: prep[0].isDone },
     }),
+    ...('serveTime' in meal && { serveTime: meal.serveTime }),
+    ...(toBuy && { toBuy }),
   };
 }
 
