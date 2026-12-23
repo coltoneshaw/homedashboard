@@ -192,10 +192,13 @@ func optDate(d dates.Date) *string {
 
 // presentTrack is one scored track on the wire.
 func presentTrack(v *view, g *scoredGoal, t *scoredTrack, o presentOpts) wire.GoalTrack {
-	f := t.facts
+	f := withRealTarget(g, t, t.facts)
 	w := wordsFor(g)
 	w.past = g.asOf != v.today
 	label, tone := chip(f, g.def, w.past)
+	if g.row.Outcome == "reached" {
+		label, tone = "Reached", toneGood
+	}
 	ids := logPersonIDs(g.row, t.row, g.people, v.people, g.asOf)
 	out := wire.GoalTrack{
 		TrackID: t.row.ID, PersonID: t.row.PersonID,
@@ -235,6 +238,31 @@ func presentTrack(v *view, g *scoredGoal, t *scoredTrack, o presentOpts) wire.Go
 	}
 	out.Amounts = amountsOf(g, t)
 	return out
+}
+
+// withRealTarget is a closed goal's facts with its own target in them. The
+// kernel cuts a period's target down to the days the goal lived, which is
+// right for judging a goal that ended on a date and wrong for one a parent
+// closed: that one shows what it asked for and what was really done, and
+// has no pace left to keep.
+func withRealTarget(g *scoredGoal, t *scoredTrack, f score.Facts) score.Facts {
+	if g.row.Outcome == "" || g.row.Frame != string(score.FrameRepeating) || t.row.TargetMilli == nil || !f.HasTarget {
+		return f
+	}
+	target := *t.row.TargetMilli
+	f.Of = target
+	f.PerMille = 0
+	if target > 0 {
+		f.PerMille = int(min(max(int64(f.Done)*1000/int64(target), 0), 1000))
+	}
+	f.ReachedTarget = f.Done >= target
+	f.HasDue, f.DuePerMille, f.ShortPerMille = false, 0, 0
+	if f.Running != nil {
+		r := *f.Running
+		r.Of, r.Met = target, r.Done >= target
+		f.Running = &r
+	}
+	return f
 }
 
 // fraction is parts per thousand as a number from 0 to 1.
@@ -667,7 +695,7 @@ func runningDays(g *scoredGoal, f score.Facts) (from, to dates.Date, ok bool) {
 
 // amountsOf is a track's numbers as they stand; nil for a list and a date.
 func amountsOf(g *scoredGoal, t *scoredTrack) *wire.GoalAmounts {
-	f := t.facts
+	f := withRealTarget(g, t, t.facts)
 	switch g.def.Shape {
 	case score.ShapeTotal:
 		out := &wire.GoalAmounts{CurrentMilli: f.Done.Reveal()}

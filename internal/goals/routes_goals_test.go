@@ -354,3 +354,50 @@ func TestEntriesOnAGoalThatTakesNone(t *testing.T) {
 		apitest.WantStatus(t, send(t, w.parent(t), http.MethodDelete, fmt.Sprintf("/api/v1/goal-entries/%d", e.ID), nil), http.StatusOK)
 	})
 }
+
+// TestAClosedGoalShowsItsOwnTarget closes a weekly goal part way through the
+// week: it keeps the target it asked for, what was really done, and says so.
+func TestAClosedGoalShowsItsOwnTarget(t *testing.T) {
+	t.Parallel()
+	for _, tc := range []struct {
+		name, rhythm, outcome string
+		standing, chip        string
+		fraction              float64
+	}{
+		{"a weekly count paced by the week, reached", "week", "reached", "5 of 10 miles", "Reached", 0.5},
+		{"a weekly count paced by the day, reached", "day", "reached", "5 of 10 miles", "Reached", 0.5},
+		{"a weekly count, dropped", "week", "dropped", "5 of 10 miles", "", 0.5},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			w := newWorld(t, march10)
+			box := goals.AContainer(t, w.db)
+			ten := int64(10000)
+			made := apitest.Decode[wire.GoalDetail](t, send(t, w.parent(t), http.MethodPost, "/api/v1/goals", wire.GoalNew{
+				ContainerID: box.ID, Title: "Run 10 miles a week", TypeKey: "count", Frame: "repeating", Period: "week",
+				Rhythm: tc.rhythm, TargetMilli: &ten, UnitLabel: "miles", StartOn: "2027-03-08", Audience: "household",
+				Tracking: "shared", OwnerIDs: []int64{},
+			}))
+			for _, on := range []string{"2027-03-08", "2027-03-09"} {
+				apitest.WantStatus(t, send(t, w.parent(t), http.MethodPost, fmt.Sprintf("/api/v1/goals/%d/entries", made.ID),
+					wire.GoalEntryLog{TrackID: made.Tracks[0].TrackID, ValueMilli: 2500, On: on}), http.StatusOK)
+			}
+			state, outcome := "closed", tc.outcome
+			apitest.WantStatus(t, send(t, w.parent(t), http.MethodPatch, fmt.Sprintf("/api/v1/goals/%d", made.ID),
+				wire.GoalChange{State: &state, Outcome: &outcome}), http.StatusOK)
+			got := read[wire.GoalDetail](t, w.parent(t), fmt.Sprintf("/api/v1/goals/%d", made.ID)).Tracks[0]
+			if got.Standing != tc.standing || (tc.chip != "" && got.HealthLabel != tc.chip) || got.Fraction == nil || *got.Fraction != tc.fraction {
+				t.Errorf("standing %q chip %q fraction %v", got.Standing, got.HealthLabel, got.Fraction)
+			}
+			if a := got.Amounts; a == nil || a.CurrentMilli != 5000 || a.TargetMilli == nil || *a.TargetMilli != ten {
+				t.Errorf("amounts %+v", a)
+			}
+			if r := got.Running; r != nil && (r.OfMilli == nil || *r.OfMilli != ten) {
+				t.Errorf("running %+v", r)
+			}
+			if got.Pace != nil {
+				t.Errorf("a closed goal keeps no pace: %+v", got.Pace)
+			}
+		})
+	}
+}
