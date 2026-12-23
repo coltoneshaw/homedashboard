@@ -390,10 +390,12 @@ go-groups-check: ## Fail unless groups A, static and B are exactly every package
 # dots): the pull request's own changes, the files GitHub shows, however far
 # behind main the head is, with renames as a delete and an add so both sides
 # count. No merge base fails. The script that decides is read from the base
-# commit, never from the checkout, so a pull request cannot change the rules
-# its own run is judged by: a change to the script is a .github path, which
-# the base's script sends to everything. Empty CHANGES_BASE (a push, a
-# dispatch) turns everything on. Prints key=value lines.
+# commit, never from the checkout: a pull request that edits or deletes it is
+# a .github path, which the base's script sends to everything. This recipe and
+# ci.yml come from the merge commit, so a pull request can still change how
+# its own run decides through them: a change to either needs careful review.
+# Empty CHANGES_BASE (a push, a dispatch) turns everything on. Prints
+# key=value lines.
 ci-changes: ## Which heavy CI jobs this change needs (CHANGES_BASE=<sha> CHANGES_HEAD=<sha>; empty means all)
 	@$(if $(CHANGES_BASE),$(if $(call is-sha,$(CHANGES_BASE)),,$(error CHANGES_BASE must be a full commit sha, got '$(CHANGES_BASE)'))$(if $(call is-sha,$(CHANGES_HEAD)),,$(error CHANGES_HEAD must be a full commit sha when CHANGES_BASE is set, got '$(CHANGES_HEAD)')))if [ -z '$(CHANGES_BASE)' ]; then bash .github/ci-changes.sh --all "not a pull request"; exit $$?; fi; \
 	  tmp=$$(mktemp -d); trap 'rm -r "$$tmp"' EXIT; \
