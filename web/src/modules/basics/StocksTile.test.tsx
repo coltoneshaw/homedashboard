@@ -62,6 +62,13 @@ describe('StocksTile', () => {
     expect(screen.getByText('$438.15')).toBeVisible();
   });
 
+  it('lists the symbols with their changes at 1 across and 2 down', async () => {
+    stubApi(answer());
+    renderUi(<StocksTile settings={settings} size="1x2" />);
+    expect(await screen.findByText('AAPL')).toBeVisible();
+    expect(screen.getByText('+1.2%')).toBeVisible();
+  });
+
   it('leaves the price out when asked', async () => {
     stubApi(answer());
     renderUi(<StocksTile settings={{ ...settings, showPrice: false }} size="2x1" />);
