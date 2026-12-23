@@ -4046,6 +4046,24 @@
             "format": "date-time",
             "type": "string"
           },
+          "secrets": {
+            "items": {
+              "$ref": "#/components/schemas/IntegrationSecret"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "secretsCleared": {
+            "items": {
+              "type": "string"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
           "state": {
             "enum": [
               "planned",
@@ -4075,7 +4093,8 @@
           "holdsLabel",
           "holds",
           "canOpenHolds",
-          "accounts"
+          "accounts",
+          "secrets"
         ],
         "type": "object"
       },
@@ -4288,6 +4307,75 @@
         },
         "required": [
           "integrations"
+        ],
+        "type": "object"
+      },
+      "IntegrationSecret": {
+        "additionalProperties": false,
+        "properties": {
+          "canType": {
+            "type": "boolean"
+          },
+          "cannotTypeBecause": {
+            "enum": [
+              "environment",
+              "noSealKey"
+            ],
+            "type": "string"
+          },
+          "failure": {
+            "type": "string"
+          },
+          "help": {
+            "type": "string"
+          },
+          "isSet": {
+            "type": "boolean"
+          },
+          "label": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "setAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "setBy": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "source": {
+            "enum": [
+              "environment",
+              "typed",
+              "none"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "label",
+          "isSet",
+          "source",
+          "canType"
+        ],
+        "type": "object"
+      },
+      "IntegrationSecretInput": {
+        "additionalProperties": false,
+        "properties": {
+          "value": {
+            "description": "The key or token. Never logged or returned.",
+            "maxLength": 4096,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "value"
         ],
         "type": "object"
       },
@@ -12258,7 +12346,7 @@
     },
     "/integrations/{key}": {
       "put": {
-        "description": "Needs a parent: a parent's PIN, a parent signed in through the proxy, or a service token with the admin scope.\n\nA value for each of its fields. Its secrets are not set here: they are environment variables named INTEGRATION_<KEY>_<NAME>, and the list says which are missing.",
+        "description": "Needs a parent: a parent's PIN, a parent signed in through the proxy, or a service token with the admin scope.\n\nA value for each of its fields. Its secrets are set at /integrations/{key}/secrets/{name} or in the environment as INTEGRATION_<KEY>_<NAME>. When a field that says where the secrets are sent changes, the keys typed for it are forgotten and secretsCleared names them.",
         "operationId": "set-integration",
         "parameters": [
           {
@@ -12752,6 +12840,142 @@
         "summary": "What is inside one thing an integration has brought in",
         "tags": [
           "Integrations"
+        ]
+      }
+    },
+    "/integrations/{key}/secrets/{name}": {
+      "delete": {
+        "description": "Needs a parent: a parent's PIN, a parent signed in through the proxy, or a service token with the admin scope.\n\nForgets a key typed in Admin. The PIN rule is the same as for typing one. 404 for a secret the integration does not declare; 409 when the environment holds it. Clearing one that was not typed is not an error.",
+        "operationId": "clear-integration-secret",
+        "parameters": [
+          {
+            "description": "The integration's key.",
+            "in": "path",
+            "name": "key",
+            "required": true,
+            "schema": {
+              "description": "The integration's key.",
+              "pattern": "^[a-z][a-z0-9_]{0,39}$",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The secret's name, such as API_KEY.",
+            "in": "path",
+            "name": "name",
+            "required": true,
+            "schema": {
+              "description": "The secret's name, such as API_KEY.",
+              "pattern": "^[A-Z][A-Z0-9_]{0,39}$",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "device": []
+          },
+          {
+            "sso": []
+          },
+          {
+            "serviceToken": []
+          }
+        ],
+        "summary": "Clear a key typed for an outside system",
+        "tags": [
+          "Integrations"
+        ],
+        "x-event": "integration.changed",
+        "x-topics": [
+          "integrations"
+        ]
+      },
+      "put": {
+        "description": "Needs a parent: a parent's PIN, a parent signed in through the proxy, or a service token with the admin scope.\n\nKeeps an API key or a token a parent typed, sealed with the server's seal key, in place of one typed before. It is never sent back, logged or echoed in an error. At an enrolled screen the write needs a parent's PIN in X-Parent-Pin even from a parent signed in; without it the answer is 403 parent_needed. A parent signed in through the household's sign-in needs none. 404 for a secret the integration does not declare; 409 when the environment holds it, or the server has no seal key. The check starts over, as after a change of settings.",
+        "operationId": "set-integration-secret",
+        "parameters": [
+          {
+            "description": "The integration's key.",
+            "in": "path",
+            "name": "key",
+            "required": true,
+            "schema": {
+              "description": "The integration's key.",
+              "pattern": "^[a-z][a-z0-9_]{0,39}$",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The secret's name, such as API_KEY.",
+            "in": "path",
+            "name": "name",
+            "required": true,
+            "schema": {
+              "description": "The secret's name, such as API_KEY.",
+              "pattern": "^[A-Z][A-Z0-9_]{0,39}$",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/IntegrationSecretInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "device": []
+          },
+          {
+            "sso": []
+          },
+          {
+            "serviceToken": []
+          }
+        ],
+        "summary": "Type a key for an outside system",
+        "tags": [
+          "Integrations"
+        ],
+        "x-event": "integration.changed",
+        "x-topics": [
+          "integrations"
         ]
       }
     },

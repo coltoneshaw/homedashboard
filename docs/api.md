@@ -95,12 +95,29 @@ A screen can make one write a parent's without signing anyone in: it sends the p
 - A parent already signed in who sends it anyway is checked all the same, and the request runs as whoever the PIN is: a session never skips the check.
 - Refused, each with the sentence sign-in uses: a wrong PIN is 401 ("Wrong PIN. 3 tries left."), a locked-out screen is 429 with Retry-After and the sentence above, a right PIN that is not a parent's is 403 ("That is not a parent's PIN.") and is counted as sign-in counts it.
 - Answered 400 before the PIN is looked at, so not a guess: the header on a read (`GET`, `HEAD`, `OPTIONS`: "A parent PIN only goes with a change."), on an operation open to anyone or marked `kit.EvenLocked()` (setup, claiming a screen, enrolling, signing in and out: "This does not take a parent PIN.", so it cannot add to or step around their own counting; a parent-only write that takes a code of its own, such as `POST /devices/claims`, takes the header for who the parent is and still counts its code as before), more than one `X-Parent-Pin` line, and a value that is not 4 to 8 digits.
-- From a screen that is not enrolled, a proxy sign-in or a service token there is no screen to count a guess against, and the header is ignored: the answer is what it would be without it.
+- From a screen that is not enrolled, a proxy sign-in or a service token there is no screen to count a guess against, and the header is ignored: the answer is what it would be without it. An operation marked `kit.NeedsPIN` goes further and demands the header at an enrolled screen even from a parent signed in (below).
 - The header is taken off the request at the outermost layer (`takeParentPIN`, `internal/httpapi/parentpin.go`) before the request logger, the audit or a handler sees the request, and is never in a log, an error, a notice, the Admin log or an answer. It is read only from the request's own headers. A reverse proxy in front of the server must not log request headers either.
 - The OpenAPI document declares it as the `parentPin` security scheme, not as a parameter of each operation, so a generated client treats it as a credential and never puts it in a typed request or a query key.
 - The app's side is one place, `lib/api.ts`, with the pad in the shell (`ParentPinHost`, beside the kid lock's `LockHost`); no hook, tile or module handles it, and `useChange` callers change nothing. A write answered 403 with `type` `parent_needed` asks "Parent's PIN" and sends the same write once more with the header. A wrong PIN (401) or a kid's PIN (403) shows the server's sentence on the pad and takes another. A 429 shows its sentence with Close and takes no more PINs. Any other answer is the write's own and goes to the caller. Closing the pad gives the caller the first refusal unchanged. A plain 403 without the type is not asked about.
 - The app sends the header on that retry only: never on a read, never on the first try, never on signing in or out, setup, enrolling or claiming a screen (`/session/...` but `/session/lock`, and `/devices/claims`). Each request builds its own headers, so the PIN goes with that one request. It is kept in no store, state that outlives the pad, storage, log, error or query key. Two writes refused at once ask one after the other, and each PIN goes with its own write.
 - The kid lock's 423 still signs a parent in with `POST /session/pin` and out again after the change. The header could serve it too; moving the kid lock onto it is a separate change. A write that meets both is asked about once each, never in a loop.
+
+### A write that takes the PIN itself: `kit.NeedsPIN`
+
+A few writes are not enough with a parent's session alone, because whoever finds a screen a parent left signed in could make them. Such an operation is marked `kit.NeedsPIN()` beside `auth.CapParent`; `authenticate` (`internal/httpapi/server.go`) then decides, after the capability check:
+
+- **At an enrolled screen** the request must carry a parent's PIN in `X-Parent-Pin`, and the server must have opened it as a parent's (the rules above: a wrong PIN is 401 and counts toward the screen's lock, a kid's PIN is 403). This holds for a parent already signed in there too. Without it the answer is 403 with `type` `parent_needed`, which `lib/api.ts` already answers by asking for the PIN and sending the write once more with the header, so a signed-in parent is asked the same way a bare screen is.
+- **A parent signed in through the household sign-in, with no enrolled screen,** may make it without a PIN. That is a request on which the proxy itself named a person, with its secret, from a trusted address (`resolveSSO` in `internal/auth/service.go`). It is decided on every request from the proxy's headers; no cookie or session is minted from it. A household sign-in that is not a parent's is refused by the capability check.
+- **A service token** is refused with a plain 403, whatever its scope.
+
+The Admin log for such a write says how the writer signed in: "enrolled screen with the PIN" or "household sign-in". Today two operations take it, both under Integrations:
+
+| Endpoint | Body | Answers |
+|---|---|---|
+| `PUT /integrations/{key}/secrets/{name}` | `{"value": "..."}`, 1 to 4096 characters | 204. 404 for an integration or a name it does not declare, 409 while the environment holds it ("It is set in the environment, which wins. Change it there.") or the server has no seal key ("Keys cannot be kept here until the server has a seal key (INTEGRATIONS_SEAL_KEY).") |
+| `DELETE /integrations/{key}/secrets/{name}` | none | 204, also when nothing was typed. 404 and the environment's 409 as above |
+
+Both tell `integration.changed` on `integrations`. The value is never returned, logged, put in a notice or echoed in an error: a request that fails validation is answered with where and why and never the value refused, on every route (`internal/kit/novalues.go`). `docs/integrations.md` section 1 is the rest of it.
 
 ### Whose thing, and who did it
 
