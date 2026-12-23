@@ -6,6 +6,12 @@ cares about as overrides, so a test names only what it asserts on.
 Every call builds new objects and lists: a test may change what it gets.
 */
 import type {
+  MealPlan,
+  MealPlanDay,
+  MealPlanPrep,
+  MealToBuy,
+  MealRecipeList,
+  MealRecipeSummary,
   Task,
   TaskList,
   Board,
@@ -1656,4 +1662,77 @@ export function sounds(overrides: Partial<Sounds> = {}): Sounds {
     ],
     ...overrides,
   };
+}
+
+/**
+What a planned day still needs from the store: nothing.
+*/
+export function mealToBuy(overrides: Partial<MealToBuy> = {}): MealToBuy {
+  return { count: 0, ...overrides };
+}
+
+/**
+One thing to do ahead of a dinner.
+*/
+export function mealPlanPrep(overrides: Partial<MealPlanPrep> = {}): MealPlanPrep {
+  return { id: 1, text: 'Start', doOn: '2026-12-14', ...overrides };
+}
+
+/**
+One day of the plan, a dinner from a recipe on Monday 14 December: Jo cooks it
+at 6:30 PM, 45 minutes of work, nothing to buy. Pass `planned: false` for a
+day with none.
+*/
+export function mealPlanDay(overrides: Partial<MealPlanDay> = {}): MealPlanDay {
+  return {
+    date: '2026-12-14',
+    planned: true,
+    title: 'Pasta bake',
+    recipeId: 1,
+    cookPersonId: 2,
+    serveTime: '18:30',
+    servings: 4,
+    totalMin: 45,
+    toBuy: mealToBuy(),
+    prep: [],
+    ...overrides,
+  };
+}
+
+/**
+A day nobody has planned: only the date, what to buy and the prep, as the server sends it.
+*/
+export function mealUnplannedDay(date: string): MealPlanDay {
+  return { date, planned: false, toBuy: mealToBuy(), prep: [] };
+}
+
+/**
+The plan: one day, or the days given.
+*/
+export function mealPlan(overrides: Partial<MealPlan> = {}): MealPlan {
+  return { days: [mealPlanDay()], ...overrides };
+}
+
+/**
+A recipe as the list and the picker read it.
+*/
+export function mealRecipeSummary(overrides: Partial<MealRecipeSummary> = {}): MealRecipeSummary {
+  return {
+    id: 1,
+    title: 'Pasta bake',
+    cookPersonId: 2,
+    prepMin: 15,
+    cookMin: 30,
+    servings: 4,
+    note: '',
+    description: '',
+    ...overrides,
+  };
+}
+
+/**
+The recipes that are not archived.
+*/
+export function mealRecipeList(overrides: Partial<MealRecipeList> = {}): MealRecipeList {
+  return { recipes: [mealRecipeSummary()], ...overrides };
 }

@@ -1,10 +1,16 @@
 import { defineSheet, defineWidget, noSettings } from '@/shared/board';
 import { DinnerSheet } from './DinnerSheet';
 import { DINNER_SHEET, TONIGHT_TILE, WEEK_SHEET, WEEK_TILE } from './mealsBoard';
+import { DinnerCardsPreview, TonightPreview, WeekPreview } from './MealsPreviews';
 import { DinnerCardsTile, GroceriesTile, StockTile } from './PageTiles';
 import { TonightTile } from './TonightTile';
 import { WeekSheet } from './WeekSheet';
 import { WeekTile } from './WeekTile';
+
+/**
+What the server sends when nothing is planned.
+*/
+const nothingPlanned = { 'GET /meals/plan': () => ({ days: [] }) };
 
 export const tonightWidget = defineWidget({
   id: TONIGHT_TILE,
@@ -12,6 +18,8 @@ export const tonightWidget = defineWidget({
   sizes: ['2x1', '1x1', '2x2'],
   parse: noSettings,
   Component: TonightTile,
+  Preview: TonightPreview,
+  emptyState: nothingPlanned,
 });
 
 export const weekWidget = defineWidget({
@@ -20,6 +28,8 @@ export const weekWidget = defineWidget({
   sizes: ['1x1', '1x2', '2x1'],
   parse: noSettings,
   Component: WeekTile,
+  Preview: WeekPreview,
+  emptyState: nothingPlanned,
 });
 
 export const dinnerCardsWidget = defineWidget({
@@ -28,6 +38,8 @@ export const dinnerCardsWidget = defineWidget({
   sizes: ['6x1', '4x1', '4x2', '3x2'],
   parse: noSettings,
   Component: DinnerCardsTile,
+  Preview: DinnerCardsPreview,
+  emptyState: nothingPlanned,
 });
 
 export const groceriesWidget = defineWidget({
