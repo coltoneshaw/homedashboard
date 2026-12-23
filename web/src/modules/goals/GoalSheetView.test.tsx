@@ -85,9 +85,9 @@ describe('GoalSheetView', () => {
     });
     renderUi(sheet('1'));
     expect(await screen.findByText('Nothing logged yet')).toBeVisible();
-    const [from = '', to = ''] = (asked.at(-1) ?? '')
-      .split('&')
-      .map((part) => part.split('=')[1] ?? '');
+    const range = new URLSearchParams(asked.at(-1));
+    const from = range.get('from') ?? '';
+    const to = range.get('to') ?? '';
     expect(from).toBe('2099-01-01');
     expect(to >= from).toBe(true);
   });
