@@ -2,7 +2,6 @@ package tasks
 
 import (
 	"strconv"
-	"time"
 
 	"github.com/coltoneshaw/homedashboard/internal/kit"
 )
@@ -18,7 +17,7 @@ func givenLine(t *task) kit.LogLine {
 		kind, title = "added", "Added: "+t.Title
 	}
 	if t.DueOn != nil {
-		title += ", due " + t.DueOn.Start(time.UTC).Format("Mon, Jan 2")
+		title += ", due " + t.DueOn.WithWeekday()
 	}
 	return line(t, kind, title)
 }
