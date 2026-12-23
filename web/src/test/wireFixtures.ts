@@ -153,6 +153,7 @@ export function idleSettings(overrides: Partial<IdleSettings> = {}): IdleSetting
     bigSlotMinutes: 5,
     fadeSeconds: 2,
     shuffle: true,
+    dimPercent: 40,
     ...overrides,
   };
 }

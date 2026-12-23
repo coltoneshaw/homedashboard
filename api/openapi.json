@@ -3879,6 +3879,14 @@
             "minimum": 1,
             "type": "integer"
           },
+          "dimPercent": {
+            "default": 40,
+            "description": "Dim photos to this percent of full brightness. 100 is no dimming. Default 40.",
+            "format": "int64",
+            "maximum": 100,
+            "minimum": 10,
+            "type": "integer"
+          },
           "fadeSeconds": {
             "description": "Default 2.",
             "format": "int64",
@@ -3903,7 +3911,8 @@
           "slotSeconds",
           "bigSlotMinutes",
           "fadeSeconds",
-          "shuffle"
+          "shuffle",
+          "dimPercent"
         ],
         "type": "object"
       },

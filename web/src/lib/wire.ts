@@ -1923,6 +1923,10 @@ export interface IdleSettings {
    * Shuffle plays the photos in a random order, none twice until all were shown. Off plays them in the album's order.
    */
   shuffle: boolean;
+  /**
+   * DimPercent is how bright the photos play: 100 is full brightness, 10 the darkest.
+   */
+  dimPercent: number /* int */;
 }
 /**
  * IdlePhotos is the response of GET /api/v1/idle/photos: what the idle wall

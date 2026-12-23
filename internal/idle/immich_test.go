@@ -55,7 +55,7 @@ func immichPost(t *testing.T, env *apitest.Env, what string, want int) wire.Inte
 
 func setAlbum(t *testing.T, env *apitest.Env, name string) {
 	t.Helper()
-	set := wire.IdleSettings{Album: name, SlotSeconds: 10, BigSlotMinutes: 5, FadeSeconds: 2, Shuffle: true}
+	set := wire.IdleSettings{Album: name, SlotSeconds: 10, BigSlotMinutes: 5, FadeSeconds: 2, Shuffle: true, DimPercent: 40}
 	apitest.WantStatus(t, apitest.Do(t, env.AsParent(t), http.MethodPut, "/api/v1/idle/settings", set), http.StatusOK)
 }
 

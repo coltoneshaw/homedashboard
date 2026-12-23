@@ -52,7 +52,7 @@ func albumThing(id string) string { return ID + ".album." + id }
 type Settings = wire.IdleSettings
 
 func defaults() Settings {
-	return Settings{Album: "Dashboard", SlotSeconds: 10, BigSlotMinutes: 5, FadeSeconds: 2, Shuffle: true}
+	return Settings{Album: "Dashboard", SlotSeconds: 10, BigSlotMinutes: 5, FadeSeconds: 2, Shuffle: true, DimPercent: 40}
 }
 
 // valid puts anything out of range back to its default.
@@ -71,6 +71,9 @@ func valid(s Settings) Settings {
 	}
 	if s.FadeSeconds < 0 || s.FadeSeconds > 10 {
 		s.FadeSeconds = d.FadeSeconds
+	}
+	if s.DimPercent < 10 || s.DimPercent > 100 {
+		s.DimPercent = d.DimPercent
 	}
 	return s
 }
