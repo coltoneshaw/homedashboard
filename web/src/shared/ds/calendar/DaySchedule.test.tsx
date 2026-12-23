@@ -1,4 +1,4 @@
-import { screen } from '@testing-library/react';
+import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import { renderUi } from '@/test/renderUi';
@@ -33,14 +33,17 @@ describe("an overlap in someone's day", () => {
   it.each([
     { events: [standup], more: null },
     { events: [standup, lunch], more: null },
-    { events: [standup, dentist], more: '+1 more' },
-    { events: [standup, dentist, event('d', 'Call', 9 * 60 + 45, 10 * 60 + 15)], more: '+2 more' },
-    { events: [standup, dentist, lunch], more: '+1 more' },
+    { events: [standup, dentist], more: '1 more for Alex' },
+    {
+      events: [standup, dentist, event('d', 'Call', 9 * 60 + 45, 10 * 60 + 15)],
+      more: '2 more for Alex',
+    },
+    { events: [standup, dentist, lunch], more: '1 more for Alex' },
   ])('with $events.length events says $more and keeps the first', ({ events, more }) => {
     day(events);
     expect(screen.getByText(/Team stand-up/)).toBeVisible();
     if (more) expect(screen.getByRole('button', { name: more })).toBeVisible();
-    else expect(screen.queryByText(/more$/)).toBeNull();
+    else expect(screen.queryByRole('button', { name: /more for/ })).toBeNull();
     if (more && events.length > 1) expect(screen.queryByText(/Dentist/)).toBeNull();
   });
 
@@ -50,14 +53,34 @@ describe("an overlap in someone's day", () => {
       events: [standup, dentist, event('d', 'Call', 9 * 60 + 45, 10 * 60 + 15)],
       hidden: ['Dentist', 'Call'],
     },
-  ])('lists what it left out from the line: $hidden', async ({ events, hidden }) => {
+  ])('lists what it left out, whole with its times: $hidden', async ({ events, hidden }) => {
     day(events);
-    await userEvent.click(screen.getByRole('button', { name: `+${String(hidden.length)} more` }));
-    for (const title of hidden) expect(await screen.findByText(title)).toBeVisible();
+    await userEvent.click(
+      screen.getByRole('button', { name: `${String(hidden.length)} more for Alex` }),
+    );
+    const dialog = await screen.findByRole('dialog', { name: "Alex's day" });
+    for (const title of hidden) expect(within(dialog).getByText(title)).toBeVisible();
+    expect(within(dialog).getByText('9:30 to 10:30')).toBeVisible();
+  });
+
+  it('opens an event left out from its list', async () => {
+    const onPick = vi.fn();
+    renderUi(
+      <DaySchedule
+        date="2026-12-14"
+        fromHour={7}
+        toHour={21}
+        onPick={onPick}
+        people={[{ id: 1, name: 'Alex', color: 'blue', events: [standup, dentist] }]}
+      />,
+    );
+    await userEvent.click(screen.getByRole('button', { name: '1 more for Alex' }));
+    await userEvent.click(await screen.findByText('Dentist'));
+    expect(onPick).toHaveBeenCalledWith('b');
   });
 
   it.each([
-    { width: 90, shown: ['Team stand-up'], more: '+1 more' },
+    { width: 90, shown: ['Team stand-up'], more: '1 more for Alex' },
     { width: 200, shown: ['Team stand-up', 'Dentist'], more: null },
     { width: 400, shown: ['Team stand-up', 'Dentist'], more: null },
   ])('in a column $width wide keeps $shown side by side', ({ width, shown, more }) => {
@@ -65,7 +88,7 @@ describe("an overlap in someone's day", () => {
     day([standup, dentist]);
     for (const title of shown) expect(screen.getByText(new RegExp(title))).toBeVisible();
     if (more) expect(screen.getByRole('button', { name: more })).toBeVisible();
-    else expect(screen.queryByText(/more$/)).toBeNull();
+    else expect(screen.queryByRole('button', { name: /more for/ })).toBeNull();
     vi.restoreAllMocks();
   });
 });
@@ -85,9 +108,11 @@ describe('three events at one hour', () => {
       expect(screen.getByText(new RegExp(`^${title}`))).toBeVisible();
     }
     if (hidden.length === 0) {
-      expect(screen.queryByText(/more$/)).toBeNull();
+      expect(screen.queryByRole('button', { name: /more for/ })).toBeNull();
     } else {
-      await userEvent.click(screen.getByRole('button', { name: `+${String(hidden.length)} more` }));
+      await userEvent.click(
+        screen.getByRole('button', { name: `${String(hidden.length)} more for Alex` }),
+      );
       for (const title of hidden) expect(await screen.findByText(title)).toBeVisible();
     }
     vi.restoreAllMocks();
@@ -178,5 +203,37 @@ describe('an empty hour', () => {
     if (!target) throw new Error(`no slot ${String(slot)}`);
     await userEvent.click(target);
     expect(onAdd).toHaveBeenCalledWith(minutes);
+  });
+});
+
+describe('the hours', () => {
+  it.each([
+    { room: 140, hour: '20px', why: 'the floor' },
+    { room: 700, hour: '50px', why: 'the room shared out' },
+    { room: 2000, hour: '72px', why: 'the ceiling' },
+  ])('in a box $room high are $hour each: $why', ({ room, hour }) => {
+    vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockReturnValue(room);
+    day([standup]);
+    const view = document.querySelector<HTMLElement>('.mantine-DayView-dayView');
+    expect(view?.style.getPropertyValue('--day-view-slot-height')).toBe(hour);
+    vi.restoreAllMocks();
+  });
+});
+
+describe('a word too wide for its column', () => {
+  it.each([
+    { wide: 0, more: null },
+    { wide: 40, more: '1 more for Alex' },
+  ])('$wide px over goes to the count: $more', ({ wide, more }) => {
+    vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(100);
+    vi.spyOn(HTMLElement.prototype, 'scrollWidth', 'get').mockImplementation(function scrolled(
+      this: HTMLElement,
+    ) {
+      return this.dataset['words'] === undefined ? 100 : 100 + wide;
+    });
+    day([standup]);
+    if (more) expect(screen.getByRole('button', { name: more })).toBeVisible();
+    else expect(screen.getByText('Team stand-up')).toBeVisible();
+    vi.restoreAllMocks();
   });
 });

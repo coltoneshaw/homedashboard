@@ -1,7 +1,9 @@
-import { Group, Popover, Stack, UnstyledButton } from '@mantine/core';
+import { Group, Stack, UnstyledButton } from '@mantine/core';
 import { useLayoutEffect, useRef, useState } from 'react';
 import { DayView } from '@mantine/schedule';
 import type { ScheduleEventData } from '@mantine/schedule';
+import { Button } from '../base/Button';
+import { Dialog } from '../base/Dialog';
 import { Text } from '../base/Text';
 import { Title } from '../base/Title';
 import { pick } from '../internal/pick';
@@ -88,14 +90,27 @@ An hour or more has room for two lines; anything shorter gets one.
 const roomyMinutes = 60;
 
 /*
-Less than this an hour is not a block anyone can read.
+The height of an hour, in rem: less than the floor is not a block anyone can
+read, and past the ceiling a roomy tile only spreads the day thin. Between the
+two the day takes exactly the room its tile has; at the floor it scrolls.
 */
-const minHourPixels = 20;
+const floorRem = 1.25;
+const ceilingRem = 4.5;
 
-/*
-A space that holds a line open, so every column's hours start at the same height.
+/**
+How tall an hour is, in pixels, when the hours share `room`: the box less the
+names over them and what Mantine draws besides them.
 */
-const BLANK = '\u{A0}';
+function hourFor(room: number, hours: number, rem: number): number {
+  return Math.min(ceilingRem * rem, Math.max(floorRem * rem, Math.floor(room / hours)));
+}
+
+/**
+The root font size in pixels: the wall's rem grows with the screen.
+*/
+function remOf(): number {
+  return Number(getComputedStyle(document.documentElement).fontSize.replace('px', '')) || 16;
+}
 
 function isClipped(part: Element | null): boolean {
   return (
@@ -104,64 +119,63 @@ function isClipped(part: Element | null): boolean {
   );
 }
 
+/**
+A word wider than its line: words wrap whole, so one that is still too wide does not read.
+*/
+function isTooWide(part: Element | null): boolean {
+  return [...(part?.querySelectorAll('[data-words]') ?? [])].some(
+    (line) => line.scrollWidth > line.clientWidth + 1,
+  );
+}
+
 const NONE: Record<string, number> = {};
 
 /*
 The most ways down any event has (see formsOf).
 */
-const lastWay = 5;
+const lastWay = 4;
 
-type Form = 'full' | 'two' | 'line' | 'title' | 'cut';
+type Form = 'full' | 'two' | 'line' | 'title';
 
 /**
-The ways to write an event, roomiest first, down to its title on one line cut with dots.
-An event that does not read in its block is written the next way down, and past the last it is left out
-and counted in the "+N more" under its person's name.
+The ways to write an event, roomiest first, down to its title alone. An event
+that does not read whole in its block is written the next way down, and past
+the last it is left out and counted in the "+N" under its person's name.
 */
 function formsOf(event: PersonEvent): readonly Form[] {
-  if (event.joined?.place === 'start') return ['full', 'two', 'line', 'title', 'cut'];
-  return event.end - event.start < roomyMinutes
-    ? ['line', 'title', 'cut']
-    : ['two', 'line', 'title', 'cut'];
+  if (event.joined?.place === 'start') return ['full', 'two', 'line', 'title'];
+  return event.end - event.start < roomyMinutes ? ['line', 'title'] : ['two', 'line', 'title'];
 }
 
 /**
-What an event says in its block, in whole words: nothing is cut with dots.
+What an event says in its block, in whole words: nothing is cut with dots or split inside a word.
 */
 function EventWords({ event, form }: { event: PersonEvent; form: Form }) {
-  // The last way: the title on one line, cut with dots; the block opens the event to read it whole.
-  if (form === 'cut') {
-    return (
-      <Text size="xs" kind="strong" lh="xs" className={pick(classes, 'cut')} data-cut>
-        {event.title}
-      </Text>
-    );
-  }
   const when = `${reads(event.start)} to ${reads(event.end)}`;
   if (form === 'title') {
     return (
-      <Text size="xs" kind="strong" lh="xs" className={pick(classes, 'words')}>
+      <Text size="xs" kind="strong" lh="xs" className={pick(classes, 'words')} data-words>
         {event.title}
       </Text>
     );
   }
   if (form === 'line') {
     return (
-      <Text size="xs" kind="strong" lh="xs" className={pick(classes, 'words')}>
+      <Text size="xs" kind="strong" lh="xs" className={pick(classes, 'words')} data-words>
         {`${event.title} ${reads(event.start)}`}
       </Text>
     );
   }
   return (
     <Stack gap={0}>
-      <Text size="sm" kind="strong" lh="xs" className={pick(classes, 'words')}>
+      <Text size="sm" kind="strong" lh="xs" className={pick(classes, 'words')} data-words>
         {event.title}
       </Text>
-      <Text size="xs" lh="xs" className={pick(classes, 'words')}>
+      <Text size="xs" lh="xs" className={pick(classes, 'words')} data-words>
         {when}
       </Text>
       {form === 'full' && event.joined ? (
-        <Text size="xs" lh="xs" className={pick(classes, 'words')}>
+        <Text size="xs" lh="xs" className={pick(classes, 'words')} data-words>
           {event.joined.names}
         </Text>
       ) : null}
@@ -180,8 +194,7 @@ How many events side by side the narrowest column holds, each still readable.
 */
 function roomOf(box: HTMLElement): number {
   const lane = box.querySelector(':scope [data-person]:last-child > :last-child');
-  const rem = Number(getComputedStyle(document.documentElement).fontSize.replace('px', '')) || 16;
-  return Math.max(1, Math.floor((lane?.clientWidth ?? 0) / (rem * readableRem)));
+  return Math.max(1, Math.floor((lane?.clientWidth ?? 0) / (remOf() * readableRem)));
 }
 
 /**
@@ -221,10 +234,61 @@ function hiddenOf(person: SchedulePerson, shown: readonly PersonEvent[]): Person
 }
 
 /**
+The events a column could not draw, whole, in a dialog: each one opens as its
+own block would.
+*/
+function MoreDialog({
+  person,
+  hidden,
+  onPick,
+  onClose,
+}: {
+  person: SchedulePerson;
+  hidden: readonly PersonEvent[];
+  onPick: ((id: string) => void) | undefined;
+  onClose: () => void;
+}) {
+  return (
+    <Dialog opened onClose={onClose} title={`${person.name}'s day`} centered>
+      <Stack gap="sm">
+        {hidden.map((event) => {
+          const words = (
+            <Stack gap={0}>
+              <Text size="sm" kind="strong">
+                {event.title}
+              </Text>
+              <Text size="sm" tone="quiet">
+                {`${reads(event.start)} to ${reads(event.end)}`}
+              </Text>
+            </Stack>
+          );
+          return onPick ? (
+            <UnstyledButton
+              key={event.id}
+              onClick={() => {
+                onClose();
+                onPick(event.id);
+              }}
+            >
+              {words}
+            </UnstyledButton>
+          ) : (
+            <div key={event.id}>{words}</div>
+          );
+        })}
+      </Stack>
+    </Dialog>
+  );
+}
+
+/**
 Everyone's day, a column each, with the clock running down the side. Each
 column is Mantine's DayView, so a chip is exactly as tall as the event is
-long. Every chip reads whole: one that does not fit its block is written
-shorter, and one that still does not is counted under the name.
+long. The hours take the room the tile has, between a floor and a ceiling;
+at the floor the hours scroll under the names, starting at now, and fade at
+the foot while there is more below. Every chip reads whole: one that does
+not fit its block is written shorter, and one that still does not is
+counted in the "+N" under the name, which lists them.
 */
 export function DaySchedule({
   date,
@@ -249,27 +313,32 @@ export function DaySchedule({
     ways: {},
   });
   const ways = state.signature === signature ? state.ways : NONE;
-  // The height of an hour: the day takes the room its tile has, never more.
+  // The height of an hour in pixels: the day takes the room its tile has.
   const [hour, setHour] = useState<number>();
   // How many overlapping events a column holds side by side and still reads.
   const [room, setRoom] = useState(1);
+  // Whether the hours run past the box's foot from where they are scrolled to.
+  const [isMoreBelow, setIsMoreBelow] = useState(false);
+  // The person whose left-out events are open.
+  const [opened, setOpened] = useState<number>();
   const size = useRef('');
+  // The box and day the hours were last scrolled to now for.
+  const scrolled = useRef('');
+  const hours = toHour - fromHour;
+  const readBelow = () => {
+    const box = root.current;
+    if (!box) return;
+    setIsMoreBelow(box.scrollTop + box.clientHeight < box.scrollHeight - 1);
+  };
   useLayoutEffect(() => {
     const box = root.current;
     if (!box) return undefined;
     setRoom(roomOf(box));
     const observer = new ResizeObserver(() => {
-      const now = `${box.clientWidth}x${box.clientHeight}`;
-      if (now === size.current) return;
-      size.current = now;
-      const day = box.querySelector(':scope [data-person] > :last-child');
+      const next = `${box.clientWidth}x${box.clientHeight}`;
+      if (next === size.current) return;
+      size.current = next;
       setRoom(roomOf(box));
-      if (day && box.clientHeight > 0) {
-        const above = day.getBoundingClientRect().top - box.getBoundingClientRect().top;
-        setHour(
-          Math.max(minHourPixels, Math.floor((box.clientHeight - above) / (toHour - fromHour))),
-        );
-      }
       setState({ signature, ways: {} });
     });
     observer.observe(box);
@@ -280,7 +349,29 @@ export function DaySchedule({
       observer.disconnect();
       stop();
     };
-  }, [signature, fromHour, toHour]);
+  }, [signature]);
+  // The hours fit the room: what is drawn besides them is measured, and the rest is shared out.
+  useLayoutEffect(() => {
+    const box = root.current;
+    const day = box?.querySelector<HTMLElement>(':scope [data-person] > :last-child');
+    const slot = day?.querySelector('.mantine-DayView-dayViewSlot');
+    if (!box || !day || !slot || box.clientHeight === 0) return;
+    const above = day.getBoundingClientRect().top - box.getBoundingClientRect().top + box.scrollTop;
+    const drawn = slot.getBoundingClientRect().height;
+    const chrome = day.getBoundingClientRect().height - drawn * hours;
+    const next = hourFor(box.clientHeight - above - chrome, hours, remOf());
+    if (hour === undefined || Math.abs(next - hour) >= 1) setHour(next);
+    readBelow();
+    // At the floor the hours scroll: they start an hour before now, once for each box and day.
+    const key = `${signature}|${size.current}|${String(hour)}`;
+    if (hour === undefined || scrolled.current === key) return;
+    scrolled.current = key;
+    const isScrolling = box.scrollHeight > box.clientHeight + 1;
+    box.scrollTop =
+      isScrolling && now !== undefined ? Math.max(0, ((now - fromHour * 60) / 60 - 1) * hour) : 0;
+    readBelow();
+    // Again whenever the box, the day or what sits over the hours (the "+N") may have changed.
+  }, [hours, hour, signature, now, fromHour, ways, room]);
   useLayoutEffect(() => {
     const box = root.current;
     if (!box) return;
@@ -290,9 +381,7 @@ export function DaySchedule({
       for (const chip of column.querySelectorAll<HTMLElement>('[data-event-id]')) {
         // The block's words are cut by the block or by the frame inside it.
         const frame = chip.firstElementChild;
-        // A title already cut with dots is the last way, and stays.
-        if (chip.querySelector('[data-cut]')) continue;
-        const isCut = isClipped(chip) || isClipped(frame);
+        const isCut = isClipped(chip) || isClipped(frame) || isTooWide(frame);
         const words = frame?.firstElementChild;
         const isTall =
           (words?.getBoundingClientRect().height ?? 0) >
@@ -306,7 +395,7 @@ export function DaySchedule({
       }
     }
     if (isChanged) setState({ signature, ways: next });
-  }, [ways, signature]);
+  }, [ways, signature, hour]);
   const columns = people.map((person) => {
     const { kept, left } = foldOf(person.events, room);
     const shown = kept.filter(
@@ -314,10 +403,19 @@ export function DaySchedule({
     );
     return { person, shown, left: left + kept.length - shown.length };
   });
+  const open = columns.find((column) => column.person.id === opened);
 
   const isCounting = columns.some((column) => column.left > 0);
   return (
-    <Group gap="xs" wrap="nowrap" align="flex-start" className={pick(classes, 'root')} ref={root}>
+    <Group
+      gap="xs"
+      wrap="nowrap"
+      align="flex-start"
+      className={pick(classes, 'root')}
+      ref={root}
+      mod={{ more: isMoreBelow }}
+      onScroll={readBelow}
+    >
       {columns.map(({ person, shown, left }, index) => {
         const events: ScheduleEventData[] = shown.map((event) => ({
           id: event.id,
@@ -341,48 +439,22 @@ export function DaySchedule({
               <PersonAvatar name={person.name} color={person.color} size="lg" />
               <Title order={4}>{person.name}</Title>
               {isCounting ? (
-                <Text size="sm" tone="quiet" className={pick(classes, 'more')}>
+                <div className={pick(classes, 'more')}>
                   {left > 0 ? (
-                    <Popover position="bottom" withArrow shadow="md" withinPortal>
-                      <Popover.Target>
-                        <UnstyledButton aria-label={`+${left} more`}>
-                          {`+${left}`}
-                          <span className={pick(classes, 'moreWord')}> more</span>
-                        </UnstyledButton>
-                      </Popover.Target>
-                      <Popover.Dropdown>
-                        <Stack gap="xs">
-                          {hiddenOf(person, shown).map((event) => {
-                            const words = (
-                              <Stack gap={0}>
-                                <Text size="sm" kind="strong">
-                                  {event.title}
-                                </Text>
-                                <Text size="sm" tone="quiet">
-                                  {`${reads(event.start)} to ${reads(event.end)}`}
-                                </Text>
-                              </Stack>
-                            );
-                            return onPick ? (
-                              <UnstyledButton
-                                key={event.id}
-                                onClick={() => {
-                                  onPick(event.id);
-                                }}
-                              >
-                                {words}
-                              </UnstyledButton>
-                            ) : (
-                              <div key={event.id}>{words}</div>
-                            );
-                          })}
-                        </Stack>
-                      </Popover.Dropdown>
-                    </Popover>
-                  ) : (
-                    BLANK
-                  )}
-                </Text>
+                    <Button
+                      kind="soft"
+                      size="compact-sm"
+                      fullWidth
+                      className={pick(classes, 'moreButton')}
+                      aria-label={`${String(left)} more for ${person.name}`}
+                      onClick={() => {
+                        setOpened(person.id);
+                      }}
+                    >
+                      {`+${String(left)}`}
+                    </Button>
+                  ) : null}
+                </div>
               ) : null}
             </Stack>
             <DayView
@@ -391,7 +463,10 @@ export function DaySchedule({
               startTime={clock(fromHour * 60)}
               endTime={clock(toHour * 60)}
               slotLabelFormat={hourLabel}
-              {...(hour !== undefined && { slotHeight: hour })}
+              // In pixels as measured, not scaled again by the wall's size.
+              {...(hour !== undefined && {
+                vars: () => ({ dayView: { '--day-view-slot-height': `${String(hour)}px` } }),
+              })}
               withCurrentTimeIndicator={now !== undefined}
               // The time is written once, by the hours; the other columns carry the line on.
               withCurrentTimeBubble={index === 0}
@@ -444,6 +519,16 @@ export function DaySchedule({
           </Stack>
         );
       })}
+      {open ? (
+        <MoreDialog
+          person={open.person}
+          hidden={hiddenOf(open.person, open.shown)}
+          onPick={onPick}
+          onClose={() => {
+            setOpened(undefined);
+          }}
+        />
+      ) : null}
     </Group>
   );
 }
