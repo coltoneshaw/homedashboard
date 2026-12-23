@@ -379,19 +379,29 @@ func TestTheWritesThatAskEveryTime(t *testing.T) {
 		kind    string
 		signsIn bool
 	}{
-		{"a parent signed in, no PIN on the write", func(_ *testing.T, w *secretsWorld) *apitest.Client { return w.alex },
-			http.StatusForbidden, kit.ParentNeeded, false},
-		{"a parent signed in, their PIN on the write", func(_ *testing.T, w *secretsWorld) *apitest.Client { return withPIN(w.alex, alexPIN) },
-			0, "", false},
-		{"a bare screen, a parent's PIN", func(t *testing.T, w *secretsWorld) *apitest.Client { return withPIN(w.AsDevice(t), alexPIN) },
-			0, "", true},
+		{
+			"a parent signed in, no PIN on the write", func(_ *testing.T, w *secretsWorld) *apitest.Client { return w.alex },
+			http.StatusForbidden, kit.ParentNeeded, false,
+		},
+		{
+			"a parent signed in, their PIN on the write", func(_ *testing.T, w *secretsWorld) *apitest.Client { return withPIN(w.alex, alexPIN) },
+			0, "", false,
+		},
+		{
+			"a bare screen, a parent's PIN", func(t *testing.T, w *secretsWorld) *apitest.Client { return withPIN(w.AsDevice(t), alexPIN) },
+			0, "", true,
+		},
 		{"a kid signed in, a parent's PIN", func(t *testing.T, w *secretsWorld) *apitest.Client {
 			return withPIN(w.AsPerson(t, w.Person(t, "Wren").ID), alexPIN)
 		}, 0, "", false},
-		{"the household sign-in, a parent", func(_ *testing.T, w *secretsWorld) *apitest.Client { return w.householdParent },
-			0, "", false},
-		{"an admin token", func(t *testing.T, w *secretsWorld) *apitest.Client { return w.AsService(t, auth.ScopeAdmin) },
-			http.StatusForbidden, "", false},
+		{
+			"the household sign-in, a parent", func(_ *testing.T, w *secretsWorld) *apitest.Client { return w.householdParent },
+			0, "", false,
+		},
+		{
+			"an admin token", func(t *testing.T, w *secretsWorld) *apitest.Client { return w.AsService(t, auth.ScopeAdmin) },
+			http.StatusForbidden, "", false,
+		},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
@@ -530,7 +540,7 @@ func TestEveryPINWriteIsOnADeclaredSide(t *testing.T) {
 		if err != nil || d.IsDir() || !strings.HasSuffix(path, ".go") || strings.HasSuffix(path, "_test.go") {
 			return err
 		}
-		src, err := os.ReadFile(path) //nolint:gosec // G304: a file of this repository, walked by the test
+		src, err := os.ReadFile(path)
 		if err != nil {
 			return err
 		}
