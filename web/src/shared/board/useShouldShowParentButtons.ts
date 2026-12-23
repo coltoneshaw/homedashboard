@@ -15,7 +15,8 @@ parent_needed answer is the judge of every write.
 */
 export function shouldShowParentButtons(session: Session | undefined): boolean {
   if (session?.authenticated !== true) return false;
-  if (session.canAdmin) return true;
+  // A parent is a person: an admin service token has canAdmin too, and gets none.
+  if (session.canAdmin) return session.kind === 'pin' || session.kind === 'sso';
   return session.kind === 'device' && session.personId === undefined;
 }
 

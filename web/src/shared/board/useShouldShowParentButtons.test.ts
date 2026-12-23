@@ -46,7 +46,12 @@ describe('who sees the parent buttons', () => {
       shows: false,
     },
     { name: 'a service token', given: session({ kind: 'service', canAdmin: false }), shows: false },
-    { name: 'no answer yet', given: undefined, shows: false },
+    {
+      name: 'an admin service token',
+      given: session({ kind: 'service', canAdmin: true }),
+      shows: false,
+    },
+    { name: 'no answer yet, or the session failed', given: undefined, shows: false },
   ])('$name: $shows', ({ given, shows }) => {
     expect(shouldShowParentButtons(given)).toBe(shows);
   });

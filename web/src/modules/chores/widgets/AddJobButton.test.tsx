@@ -1,9 +1,9 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
-import { choresStubs } from '@/test/choresHousehold';
+import { choresHousehold, choresStubs } from '@/test/choresHousehold';
 import { refuse, renderModule } from '@/test/renderUi';
-import { choreJob } from '@/test/wireFixtures';
+import { choreItem, choreJob, session } from '@/test/wireFixtures';
 import { BoardPage, defineModule } from '@/shared/board';
 import type { Placement } from '@/shared/board';
 import { choresModule } from '../module';
@@ -47,6 +47,30 @@ describe('the + job button', () => {
     show([person(3), grabs], who, choresStubs(), personId);
     expect(await screen.findByRole('heading', { name: 'Fi' })).toBeVisible();
     expect(screen.queryAllByRole('button', { name: /^Add a job / })).toHaveLength(sees ? 2 : 0);
+  });
+
+  it("appears when a kid's PIN runs out on screen and the wall is bare again", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true, toFake: ['setTimeout', 'setInterval'] });
+    try {
+      let isSignedIn = true;
+      show([person(3)], 'kid', {
+        ...choresStubs(),
+        'GET /session': () =>
+          session(
+            isSignedIn
+              ? { kind: 'pin', canAdmin: false, personId: 3, role: 'kid' }
+              : { kind: 'device', canAdmin: false },
+          ),
+      });
+      expect(await screen.findByRole('heading', { name: 'Fi' })).toBeVisible();
+      expect(screen.queryByRole('button', { name: 'Add a job for Fi' })).toBeNull();
+      isSignedIn = false;
+      // The session is asked again every 15 seconds while a PIN is at the screen.
+      await vi.advanceTimersByTimeAsync(16_000);
+      expect(await screen.findByRole('button', { name: 'Add a job for Fi' })).toBeVisible();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('opens the form for that person, and for anyone on Up for grabs', async () => {
@@ -118,27 +142,43 @@ describe('the + job button', () => {
 // parent's sign-in ran out while the form was open. Alex's PIN is 4821.
 function lapsed(who: Who = 'parent') {
   const sent: (string | null)[] = [];
+  // Once a right PIN saves it, the board has the job on Fi's tile.
+  let isSaved = false;
+  const { board } = choresHousehold();
+  const withJob = () =>
+    isSaved
+      ? {
+          ...board,
+          people: board.people.map((each) =>
+            each.personId === 3
+              ? { ...each, jobs: [...each.jobs, choreItem({ id: 99, title: 'Brush the dog' })] }
+              : each,
+          ),
+        }
+      : board;
   const post = ({ headers }: { headers: Headers }) => {
     const pin = headers.get('X-Parent-Pin');
     sent.push(pin);
     if (pin === null) return refuse(403, 'This needs a parent.', { type: 'parent_needed' });
-    if (pin === '4821') return choreJob({ id: 99, title: 'Feed the cat' });
-    if (pin === '9999') {
-      return Response.json(
-        { status: 429, detail: 'Too many wrong PINs. Try again in 5 minutes.' },
-        { status: 429, headers: { 'Retry-After': '300' } },
-      );
+    if (pin === '4821') {
+      isSaved = true;
+      return choreJob({ id: 99, title: 'Brush the dog' });
     }
-    return refuse(401, 'Wrong PIN. 3 tries left.');
+    return pin === '9999'
+      ? Response.json(
+          { status: 429, detail: 'Too many wrong PINs. Try again in 5 minutes.' },
+          { status: 429, headers: { 'Retry-After': '300' } },
+        )
+      : refuse(401, 'Wrong PIN. 3 tries left.');
   };
-  show([person(3)], who, { ...choresStubs(), 'POST /chores/jobs': post });
+  show([person(3)], who, { ...choresStubs(), 'GET /chores': withJob, 'POST /chores/jobs': post });
   return sent;
 }
 
 async function save() {
   await userEvent.click(await screen.findByRole('button', { name: 'Add a job for Fi' }));
   const form = await screen.findByRole('dialog', { name: 'Add job' });
-  await userEvent.type(within(form).getByRole('textbox', { name: /Job/ }), 'Feed the cat');
+  await userEvent.type(within(form).getByRole('textbox', { name: /Job/ }), 'Brush the dog');
   await userEvent.click(within(form).getByRole('button', { name: 'Save' }));
   return { form, pad: await screen.findByRole('dialog', { name: "Parent's PIN" }) };
 }
@@ -175,6 +215,7 @@ describe("the + job button, when the server wants a parent's PIN", () => {
       });
       expect(screen.queryByRole('dialog', { name: "Parent's PIN" })).toBeNull();
       expect(requests).toEqual(sent);
+      expect(await screen.findByText('Brush the dog')).toBeVisible();
     },
   );
 
@@ -208,7 +249,7 @@ describe("the + job button, when the server wants a parent's PIN", () => {
         expect(screen.queryByRole('dialog', { name: "Parent's PIN" })).toBeNull();
       });
       expect(await within(form).findByText('This needs a parent.')).toBeVisible();
-      expect(within(form).getByRole('textbox', { name: /Job/ })).toHaveValue('Feed the cat');
+      expect(within(form).getByRole('textbox', { name: /Job/ })).toHaveValue('Brush the dog');
       expect(requests).toEqual(typed === '' ? [null] : [null, typed]);
     },
   );
@@ -228,9 +269,10 @@ describe('a wrong PIN, then Cancel', () => {
       await waitFor(() => {
         expect(screen.queryByRole('dialog', { name: "Parent's PIN" })).toBeNull();
       });
-      expect(within(form).getByRole('textbox', { name: /Job/ })).toHaveValue('Feed the cat');
+      expect(within(form).getByRole('textbox', { name: /Job/ })).toHaveValue('Brush the dog');
       // Two tries, neither saved: no right PIN was ever sent.
       expect(requests).toEqual([null, '1111']);
+      expect(screen.queryByText('Brush the dog')).toBeNull();
     },
   );
 });
