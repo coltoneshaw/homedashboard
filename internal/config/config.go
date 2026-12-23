@@ -85,8 +85,12 @@ type Config struct {
 	// CookieSecure marks the session cookies Secure. Set it when the app is
 	// served over HTTPS.
 	CookieSecure bool
+	// Env is APP_ENV: "production" (the default), "dev" or "test". Only dev
+	// and test may fix the clock.
+	Env string
 	// ClockFixed stops the clock at one instant, for development and
-	// screenshots only. Zero means the real clock.
+	// screenshots only, and is refused unless Env is dev or test: sessions,
+	// lockouts and codes would never expire. Zero means the real clock.
 	ClockFixed time.Time
 
 	// SSOEnabled honors the sign-in proxy's headers. It needs
@@ -156,6 +160,14 @@ func MigrateFromEnv() (Migrate, error) {
 	return m, nil
 }
 
+// The values of APP_ENV. Production is the default, so a deployment that
+// says nothing gets the strict rules.
+const (
+	EnvProduction = "production"
+	EnvDev        = "dev"
+	EnvTest       = "test"
+)
+
 // FromEnv reads and validates the configuration.
 func FromEnv() (Config, error) {
 	cfg := Config{
@@ -224,8 +236,17 @@ func FromEnv() (Config, error) {
 	if cfg.TrustedProxies, err = parsePrefixes("AUTH_TRUSTED_PROXIES"); err != nil {
 		return Config{}, err
 	}
+	cfg.Env = getenv("APP_ENV", EnvProduction)
+	switch cfg.Env {
+	case EnvProduction, EnvDev, EnvTest:
+	default:
+		return Config{}, fmt.Errorf("config: APP_ENV must be %s, %s or %s, got %q", EnvProduction, EnvDev, EnvTest, cfg.Env)
+	}
 	if cfg.ClockFixed, err = parseTime("CLOCK_FIXED"); err != nil {
 		return Config{}, err
+	}
+	if !cfg.ClockFixed.IsZero() && cfg.Env == EnvProduction {
+		return Config{}, fmt.Errorf("config: CLOCK_FIXED stops the clock, so sessions and lockouts never expire; it needs APP_ENV=%s or %s", EnvDev, EnvTest)
 	}
 	if cfg.PublicURL, err = parsePublicURL(cfg.ListenAddr); err != nil {
 		return Config{}, err
