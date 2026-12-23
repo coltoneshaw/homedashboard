@@ -6,6 +6,7 @@ import { FitList, Text, Tile } from '@/shared/ds';
 import { QueryState } from '@/shared/ui/QueryState';
 import { FilmPoster } from './FilmPoster';
 import { stateWord } from './filmState';
+import { ageWords } from './filmWords';
 import { useShelf } from './useShelf';
 
 const FILM = 'movies.film';
@@ -21,6 +22,7 @@ export function ShelfFilm({ film }: { film: Film }) {
   return (
     <UnstyledButton
       w="100%"
+      maw="12rem"
       aria-label={film.title}
       onClick={() => {
         open(FILM, String(film.id));
@@ -31,11 +33,9 @@ export function ShelfFilm({ film }: { film: Film }) {
         <Text kind="strong" lineClamp={2}>
           {film.title}
         </Text>
-        {word ? (
-          <Text size="sm" tone="quiet">
-            {word}
-          </Text>
-        ) : null}
+        <Text size="sm" tone="quiet">
+          {word ? `${ageWords[film.age]} · ${word}` : ageWords[film.age]}
+        </Text>
       </Stack>
     </UnstyledButton>
   );

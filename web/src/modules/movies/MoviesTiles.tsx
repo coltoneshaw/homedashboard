@@ -270,8 +270,15 @@ export function HomeShelfTile() {
 New releases the children can ask for.
 */
 export function NewShelfTile() {
+  const { open } = useOpenSheet();
   return (
-    <Tile label="New releases" hint="Tap one to ask for it">
+    <Tile
+      label="New releases"
+      hint="Tap one to ask for it"
+      onOpen={() => {
+        open(SHELF, 'new');
+      }}
+    >
       <NewShelf />
     </Tile>
   );
@@ -294,7 +301,7 @@ function NewShelfSheet({ onClose }: { onClose: () => void }) {
     <Sheet isOpen onClose={onClose} title="New releases">
       <QueryState query={query} errorTitle="Could not load new releases">
         {(films) => (
-          <SimpleGrid cols={{ base: 2, sm: 3, lg: 5 }} spacing="md">
+          <SimpleGrid cols={{ base: 3, sm: 5, md: 6, lg: 8 }} spacing="md">
             {films.map((film) => (
               <ShelfFilm key={film.id} film={film} />
             ))}

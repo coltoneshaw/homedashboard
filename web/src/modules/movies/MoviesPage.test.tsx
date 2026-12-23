@@ -63,6 +63,15 @@ describe('MoviesPage', () => {
     expect(await within(sheet).findByText('1 hr 32 min')).toBeVisible();
   });
 
+  it('opens the whole shelf from the New releases heading', async () => {
+    renderModule(moviesModule, { at: '/movies', api: shelf(newFilms()) });
+    await screen.findByRole('button', { name: 'Drawn film 1' });
+    await userEvent.click(screen.getByRole('button', { name: 'Open New releases full screen' }));
+    const sheet = await screen.findByRole('dialog', { name: 'New releases' });
+    expect(within(sheet).getAllByRole('button', { name: /Drawn film/ })).toHaveLength(3);
+    expect(within(sheet).getAllByText('For everyone')).toHaveLength(3);
+  });
+
   it('says so plainly when nothing is new', async () => {
     renderModule(moviesModule, { at: '/movies', api: shelf([]) });
     expect(await screen.findByText('Nothing new yet.')).toBeVisible();
