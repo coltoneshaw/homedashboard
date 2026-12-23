@@ -43,10 +43,8 @@ func TestSentenceFormats(t *testing.T) {
 // through the helpers in this package. A caller that needs another machine
 // layout adds it here by name, with a reason.
 var machineLayouts = map[string]bool{
-	"time.RFC3339":     true,
-	"time.RFC3339Nano": true,
-	"time.DateOnly":    true,
-	`"2006-01-02"`:     true,
+	"time.RFC3339":  true,
+	"time.DateOnly": true,
 	// Mock Google's updated stamp, and ids and file names.
 	`"2006-01-02T15:04:05.000Z"`: true,
 	`"20060102"`:                 true,
@@ -103,9 +101,12 @@ func TestBadLayouts(t *testing.T) {
 		bad       int
 	}{
 		{"rfc3339", `x.Format(time.RFC3339)`, 0},
-		{"rfc3339 nano", `x.Format(time.RFC3339Nano)`, 0},
+		{"rfc3339 nano, not allowed", `x.Format(time.RFC3339Nano)`, 1},
 		{"date only", `x.Format(time.DateOnly)`, 0},
-		{"iso literal", `x.Format("2006-01-02")`, 0},
+		{"iso literal, use DateOnly", `x.Format("2006-01-02")`, 1},
+		{"google stamp literal", `x.Format("2006-01-02T15:04:05.000Z")`, 0},
+		{"compact date literal", `x.Format("20060102")`, 0},
+		{"compact stamp literal", `x.Format("20060102T150405Z")`, 0},
 		{"file name literal", `x.Format("20060102-150405")`, 0},
 		{"append allowed", `x.AppendFormat(nil, time.RFC3339)`, 0},
 		{"day first literal", `x.Format("2 Jan")`, 1},
