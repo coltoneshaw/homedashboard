@@ -9,6 +9,11 @@ it never grows its tile, and what does not fit is left out, not cut.
   align-content: start;
 }
 
+/* A row keeps its own height, so what is measured is what is drawn. */
+.room > * {
+  flex-shrink: 0;
+}
+
 /*
 A list meant to scroll inside its tile: it keeps its place and shows every
 row, so nothing is left out (use it where the tile is the list's own screen).

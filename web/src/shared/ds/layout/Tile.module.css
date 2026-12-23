@@ -4,6 +4,11 @@
   min-width: 0;
 }
 
+/* What is inside reads the tile's width (see tileType.module.css). */
+.surface {
+  container: tile / inline-size;
+}
+
 /*
 Shapes inside a TileGrid. A tile never asks for more columns than the grid
 has, so on a phone, where the grid is one column, every tile is one cell wide.

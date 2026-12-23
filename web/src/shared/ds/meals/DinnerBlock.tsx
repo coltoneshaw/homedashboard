@@ -7,6 +7,7 @@ import { useFitting } from '../layout/useFitting';
 import { Tile } from '../layout/Tile';
 import { PersonAvatar } from '../people/PersonAvatar';
 import fit from '../layout/fit.module.css';
+import scale from '../layout/tileType.module.css';
 import { MealPicture } from './MealPicture';
 import classes from './DinnerBlock.module.css';
 
@@ -86,7 +87,9 @@ export function DinnerBlock({
         ) : null}
         <Stack gap="sm" flex={1} mih={0} miw={0}>
           <Group gap="sm" wrap="nowrap" justify="space-between" align="flex-start">
-            <Title order={2}>{title ?? 'Not planned yet'}</Title>
+            <Title order={2} className={pick(scale, 'headline')}>
+              {title ?? 'Not planned yet'}
+            </Title>
             {cook ? <PersonAvatar name={cook.name} color={cook.color} size="md" /> : null}
           </Group>
           <Stack gap="sm" ref={ref} className={pick(fit, 'room')}>

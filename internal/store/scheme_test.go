@@ -128,6 +128,10 @@ func schemeProblems(t *testing.T, db *store.DB) (int, []string) {
 			say("%s: words are TEXT with a CHECK on their length, never VARCHAR", name)
 		case "json":
 			say("%s: JSON is JSONB", name)
+		case "jsonb":
+			if !checked[name] {
+				say("%s: JSONB has a CHECK on its size and, for an object, on jsonb_typeof", name)
+			}
 		case "real", "double precision", "numeric", "money":
 			say("%s: an amount is whole units in an INT or BIGINT (cents, grams), never a fraction", name)
 		case "boolean":
