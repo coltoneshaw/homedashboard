@@ -55,6 +55,27 @@ func TestIntegrations(t *testing.T) {
 		t.Fatalf("failing after working: ok at %v, failure of %d, %v", strava.OKAt, len(strava.Failure), err)
 	}
 
+	// A choice to wait for is a state, not a failure: nothing counts as
+	// failed, a later answer or a change of settings forgets it.
+	changed, err = db.IntegrationNeeds(ctx, "strava", "club", "Pick which club to use.")
+	if err != nil || !changed {
+		t.Fatalf("a choice to make: changed %v, %v", changed, err)
+	}
+	if changed, err = db.IntegrationNeeds(ctx, "strava", "club", "Pick which club to use."); err != nil || changed {
+		t.Fatalf("the same choice again: changed %v, %v", changed, err)
+	}
+	strava, err = db.Integration(ctx, "strava")
+	if err != nil || strava.NeedsField != "club" || strava.NeedsMessage != "Pick which club to use." ||
+		strava.Failure != "" || strava.Failures != 0 || strava.FailureKind != "" || strava.OKAt == nil {
+		t.Fatalf("waiting for a choice: %+v, %v", strava, err)
+	}
+	if changed, err = db.IntegrationChecked(ctx, "strava", "", "", ""); err != nil || !changed {
+		t.Fatalf("answered after the choice: changed %v, %v", changed, err)
+	}
+	if strava, err = db.Integration(ctx, "strava"); err != nil || strava.NeedsField != "" {
+		t.Fatalf("the choice after an answer: %+v, %v", strava, err)
+	}
+
 	// Setting it up forgets what was learned with the old settings.
 	if err := db.IntegrationSet(ctx, "strava", map[string]string{"club": "family"}); err != nil {
 		t.Fatal(err)

@@ -49,6 +49,15 @@ interface IdleScreenProperties {
   the wait for them ran out.
   */
   onReveal?: () => void;
+  /**
+  Shows at once, ready or not, and takes no wake: a sign-out the server has
+  not confirmed yet is behind it.
+  */
+  isHeld?: boolean;
+  /**
+  One short line over the photos: why a touch did not wake the wall.
+  */
+  notice?: string;
   onWake: () => void;
   onConnect: () => void;
 }
@@ -249,6 +258,8 @@ export function IdleScreen({
   canConnect,
   isLeaving = false,
   onReveal,
+  isHeld = false,
+  notice,
   onWake,
   onConnect,
 }: IdleScreenProperties) {
@@ -271,7 +282,7 @@ export function IdleScreen({
   // what it shows is ready: the album's list, and the first picture of
   // every slot. Past the limit it shows what it has.
   const isReady = album.kind === 'photos' ? isCollageReady : album.kind !== 'loading';
-  if (!isRevealed && (isReady || isOver)) setIsRevealed(true);
+  if (!isRevealed && (isReady || isOver || isHeld)) setIsRevealed(true);
   const reveal = useEffectEvent(() => onReveal?.());
   useEffect(() => {
     if (isRevealed) reveal();
@@ -307,6 +318,11 @@ export function IdleScreen({
       ) : (
         <NoPhotos album={album} canConnect={canConnect} onConnect={onConnect} />
       )}
+      {notice ? (
+        <Panel kind="glass" className={pick(classes, 'notice')} role="status">
+          {notice}
+        </Panel>
+      ) : null}
       <button
         type="button"
         className={pick(classes, 'wake')}

@@ -9,6 +9,7 @@ export const stateWords = {
   ready: { words: 'Not tried yet', tone: 'plain' },
   connected: { words: 'Connected', tone: 'good' },
   failing: { words: 'Not answering', tone: 'urgent' },
+  needs_choice: { words: 'Needs a choice', tone: 'attention' },
 } as const;
 
 /**
@@ -34,10 +35,13 @@ export const connectWords = {
 /**
 What a failed try needs done, by what sort of failure it was.
 */
-export function toDoAfter(kind: 'wrongKey' | 'missingPermission' | 'unreachable', missing: string) {
-  if (kind === 'wrongKey')
+export function toDoAfter(
+  kind: 'wrong_key' | 'missing_permission' | 'unreachable',
+  missing: string,
+) {
+  if (kind === 'wrong_key')
     return 'The key was refused. Type it again under Keys, or connect again.';
-  if (kind === 'missingPermission') {
+  if (kind === 'missing_permission') {
     return missing === ''
       ? 'The key works but is not allowed to do this. Give it more permission.'
       : `The key works but is not allowed to do this. Give it ${missing}.`;
@@ -49,15 +53,22 @@ export function toDoAfter(kind: 'wrongKey' | 'missingPermission' | 'unreachable'
 What one test of the connection found.
 */
 export function testWords(
-  state: 'connected' | 'notSetUp' | 'wrongKey' | 'missingPermission' | 'unreachable',
+  state:
+    | 'connected'
+    | 'not_set_up'
+    | 'wrong_key'
+    | 'missing_permission'
+    | 'unreachable'
+    | 'needs_choice',
   missing = '',
 ) {
   const words = {
     connected: { tone: 'success', words: 'Answered.' },
-    notSetUp: { tone: 'attention', words: 'Not set up yet. Set the address and keys first.' },
-    wrongKey: { tone: 'error', words: toDoAfter('wrongKey', '') },
-    missingPermission: { tone: 'error', words: toDoAfter('missingPermission', missing) },
+    not_set_up: { tone: 'attention', words: 'Not set up yet. Set the address and keys first.' },
+    wrong_key: { tone: 'error', words: toDoAfter('wrong_key', '') },
+    missing_permission: { tone: 'error', words: toDoAfter('missing_permission', missing) },
     unreachable: { tone: 'error', words: toDoAfter('unreachable', '') },
+    needs_choice: { tone: 'attention', words: 'Connected. Pick one to finish.' },
   } as const;
   return words[state];
 }

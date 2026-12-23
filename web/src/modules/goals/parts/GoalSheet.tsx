@@ -1,5 +1,4 @@
 import { Box, Group, SimpleGrid, Stack } from '@mantine/core';
-import { useMediaQuery } from '@mantine/hooks';
 import type { ReactNode } from 'react';
 import type { Goal, GoalStep, GoalTrack } from '@/lib/wire';
 import { Button, Notice, PersonAvatar, pick, Sheet, Text, Tile, Title, Trend } from '@/shared/ds';
@@ -124,8 +123,6 @@ export function GoalSheetBody({
   onTick,
   isGateTickable = false,
 }: GoalSheetBodyProperties) {
-  // Alone in a column it fills the card; stacked under the others it takes what it needs.
-  const isThreeColumns = useMediaQuery('(min-width: 75em)');
   const color = goal.owners.length === 1 ? goal.owners[0]?.color : undefined;
   const percent =
     goal.track.fraction === undefined ? undefined : Math.round(goal.track.fraction * 100);
@@ -137,35 +134,39 @@ export function GoalSheetBody({
   return (
     <>
       <SimpleGrid cols={{ base: 1, lg: 3 }} spacing="md" style={{ alignItems: 'start' }}>
-        <Tile label="Where it stands" isRaised>
-          <Group justify="space-between" align="flex-start" wrap="nowrap">
-            <Title order={2}>{goal.track.standing}</Title>
-            <GoalStatus track={goal.track} />
-          </Group>
-          <Stack>
-            {goal.steps && goal.steps.length > 0 ? (
-              <SheetSteps
-                steps={goal.steps}
-                {...(onTick ? { onTick } : {})}
-                isGateTickable={isGateTickable}
-              />
-            ) : (
-              <GoalDrawing
-                goal={goal.goal}
-                track={goal.track}
-                size="lg"
-                isFilling={isThreeColumns}
-                {...(color ? { color } : {})}
-              />
-            )}
-          </Stack>
-          {log ? <Group mt="auto">{log}</Group> : null}
-        </Tile>
+        {/* The card is as tall as its content, not stretched to the log column beside it. */}
+        <Box style={{ alignSelf: 'start' }}>
+          <Tile label="Where it stands" isRaised>
+            <Group justify="space-between" align="flex-start" wrap="nowrap">
+              <Title order={2}>{goal.track.standing}</Title>
+              <GoalStatus track={goal.track} />
+            </Group>
+            <Stack>
+              {goal.steps && goal.steps.length > 0 ? (
+                <SheetSteps
+                  steps={goal.steps}
+                  {...(onTick ? { onTick } : {})}
+                  isGateTickable={isGateTickable}
+                />
+              ) : (
+                <GoalDrawing
+                  goal={goal.goal}
+                  track={goal.track}
+                  size="lg"
+                  {...(color ? { color } : {})}
+                />
+              )}
+            </Stack>
+            {log ? <Group>{log}</Group> : null}
+          </Tile>
+        </Box>
 
         <Stack gap="md" className={pick(classes, 'later')}>
           <SimpleGrid cols={{ base: 1, '24em': 2, xs: 3 }} spacing="md">
             <Tile label="How far" tone="quiet">
-              <Title order={2}>{percent === undefined ? 'Counting down' : `${percent}%`}</Title>
+              <Title order={percent === undefined ? 4 : 2}>
+                {percent === undefined ? 'Counting down' : `${percent}%`}
+              </Title>
             </Tile>
             <Tile label="Pace" tone="quiet">
               <Title order={4}>{pace ?? 'No pace set'}</Title>

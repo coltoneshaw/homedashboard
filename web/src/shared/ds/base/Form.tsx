@@ -18,8 +18,9 @@ import {
 import type { DataAttributes } from '@mantine/core';
 import { DateInput, TimePicker } from '@mantine/dates';
 import { IconCheck } from '@tabler/icons-react';
-import { useId, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import type { ComponentProps, ReactNode, SyntheticEvent } from 'react';
+import { holdUnsaved } from '@/lib/unsaved';
 import { personColours, touchPx } from '../theme/tokens';
 import { PersonAvatar } from '../people/PersonAvatar';
 import classes from './Swatch.module.css';
@@ -64,7 +65,7 @@ interface WordsField<Values> extends Shown<Values> {
   */
   isKey?: boolean;
   /**
-  For a key: the most it can hold, so a longer one is never typed or sent.
+  For a key or a one-line text: the most it can hold, so a longer one is never typed or sent.
   */
   maxLength?: number;
   /**
@@ -363,6 +364,7 @@ function FieldInput<Values>({ field, draft, error, onChange }: FieldInputPropert
           required={field.isRequired === true}
           value={words}
           error={error}
+          {...(field.maxLength !== undefined && { maxLength: field.maxLength })}
           onChange={(event) => {
             write(event.currentTarget.value);
           }}
@@ -748,6 +750,13 @@ export function Form<Values>({
   children,
 }: FormProperties<Values>) {
   const [hasTried, setHasTried] = useState(false);
+  // Typed into and not yet sent: the wall waits before it forgets who is here.
+  const [isEdited, setIsEdited] = useState(false);
+  useEffect(() => (isEdited ? holdUnsaved() : undefined), [isEdited]);
+  const edit = (next: Values) => {
+    setIsEdited(true);
+    onChange(next);
+  };
   const isInDialog = useIsInDialog();
   const asked = fields.filter((field) => field.isShown?.(value) ?? true);
   const problems = asked.map((field) => problemWith(field, value[field.key], value));
@@ -769,6 +778,7 @@ export function Form<Values>({
     inFlight.current = true;
     try {
       await onSubmit(value);
+      setIsEdited(false);
     } catch {
       // The caller shows its own refusal; the form only lets go.
     } finally {
@@ -808,7 +818,7 @@ export function Form<Values>({
             field={field}
             draft={value}
             error={fieldErrors?.[field.key] ?? (hasTried ? problems[index] : undefined)}
-            onChange={onChange}
+            onChange={edit}
           />
         );
         return next && isPaired(field) ? (
@@ -819,7 +829,7 @@ export function Form<Values>({
               field={next}
               draft={value}
               error={fieldErrors?.[next.key] ?? (hasTried ? problems[index + 1] : undefined)}
-              onChange={onChange}
+              onChange={edit}
             />
           </SimpleGrid>
         ) : (

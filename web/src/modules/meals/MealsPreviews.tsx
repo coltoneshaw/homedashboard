@@ -1,4 +1,4 @@
-import { DayCards, DinnerBlock, MealCard, MealWeek, Tile } from '@/shared/ds';
+import { DayCards, DinnerBlock, GroceryList, MealCard, MealWeek, Tile } from '@/shared/ds';
 
 /**
 What the gallery draws for Dinner tonight: made up, and it asks the server for nothing.
@@ -38,5 +38,21 @@ export function DinnerCardsPreview() {
         <MealCard day="Wed, Dec 16" />
       </DayCards>
     </Tile>
+  );
+}
+
+/**
+What the gallery draws for the grocery list.
+*/
+export function GroceriesPreview() {
+  return (
+    <GroceryList
+      items={[
+        { id: '1', name: 'Tortillas', detail: '2 packs', store: 'Costco', isGot: false },
+        { id: '2', name: 'Peppers', detail: '3', isGot: false },
+        { id: '3', name: 'Milk', detail: '1 gal', isGot: true },
+      ]}
+      onToggle={() => undefined}
+    />
   );
 }

@@ -415,14 +415,15 @@ func TestTheBudgetIsReadFromYNAB(t *testing.T) {
 	}) {
 		t.Fatalf("what the log says changed: %q", hows)
 	}
-	// With two budgets and none picked it reads neither, and says what to
-	// do; picked, it reads that one.
+	// With two budgets and none picked it reads neither and waits for a
+	// parent to choose (the next test is about that); with one it reads it.
 	fake.set(func(f *fakeYNAB) {
 		f.plans = `{"data":{"plans":[{"id":"family","name":"Family"},{"id":"work","name":"Work"}]}}`
 	})
-	if got := apitest.WantProblem(t, apitest.Do(t, env.AsParent(t), http.MethodPost, "/api/v1/integrations/ynab/sync", nil),
-		http.StatusConflict); got != "Pick which budget to read, under Admin, Integrations." {
-		t.Fatalf("two budgets and none picked: %q", got)
+	apitest.WantStatus(t, apitest.Do(t, env.AsParent(t), http.MethodPost, "/api/v1/integrations/ynab/sync", nil),
+		http.StatusOK)
+	if got := find(t, env); got.State != "needs_choice" || got.Needs == nil || got.Needs.Field != "budget" {
+		t.Fatalf("two budgets and none picked: %+v", got)
 	}
 	fake.set(func(f *fakeYNAB) { f.plans = "" })
 	apitest.WantStatus(t, apitest.Do(t, env.AsParent(t), http.MethodPost, "/api/v1/integrations/ynab/sync", nil),

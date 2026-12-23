@@ -52,7 +52,7 @@ func init() {
 }
 
 func init() {
-	registerRoundTrip("71_meal_recipe_images", func(ctx context.Context, t *testing.T, db *store.DB) {
+	registerRoundTrip("72_meal_recipe_images", func(ctx context.Context, t *testing.T, db *store.DB) {
 		t.Helper()
 		foundationExec(ctx, t, db, `UPDATE meal_recipes SET image_token = 'abcd' WHERE title = 'Round trip stew'`)
 		foundationExec(ctx, t, db, `

@@ -9,6 +9,8 @@ import type {
   Film,
   FilmDetail,
   MealPlan,
+  MealGroceryItem,
+  MealGroceryList,
   MealRecipeList,
   MealRecipeSummary,
   MealPlanDay,
@@ -73,6 +75,7 @@ import type {
   IntegrationAuthorize,
   IntegrationAuthorizeInput,
   IntegrationChoice,
+  IntegrationNeeds,
   IntegrationOAuth,
   IntegrationTest,
   IntegrationChoiceList,
@@ -309,6 +312,10 @@ export function integrationOAuth(overrides: Partial<IntegrationOAuth> = {}): Int
     canConnect: true,
     ...overrides,
   };
+}
+
+export function integrationNeeds(overrides: Partial<IntegrationNeeds> = {}): IntegrationNeeds {
+  return { field: 'budget', message: 'Pick which budget to use.', ...overrides };
 }
 
 export function integrationTest(overrides: Partial<IntegrationTest> = {}): IntegrationTest {
@@ -1774,6 +1781,31 @@ The recipes that are not archived.
 */
 export function mealRecipeList(overrides: Partial<MealRecipeList> = {}): MealRecipeList {
   return { recipes: [mealRecipeSummary()], ...overrides };
+}
+
+/**
+One thing on the grocery list, open, that the reader may not take off.
+*/
+export function mealGroceryItem(overrides: Partial<MealGroceryItem> = {}): MealGroceryItem {
+  return {
+    id: 1,
+    name: 'Milk',
+    unit: '',
+    store: '',
+    note: '',
+    isGot: false,
+    canRemove: false,
+    ...overrides,
+  };
+}
+
+/**
+The grocery list: one item, or the ones given.
+*/
+export function mealGroceryList(
+  items: readonly MealGroceryItem[] = [mealGroceryItem()],
+): MealGroceryList {
+  return { items: [...items] };
 }
 
 // ── Movies ──────────────────────────────────────────
