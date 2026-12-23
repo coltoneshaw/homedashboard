@@ -80,8 +80,8 @@ describe('IntegrationsAdmin', () => {
       },
     });
     renderUi(<AdminPage />, { route: '/integrations', surface: 'admin' });
-    await userEvent.click(await screen.findByRole('button', { name: 'Settings' }));
-    const dialog = within(await screen.findByRole('dialog', { name: 'Home Assistant settings' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Edit' }));
+    const dialog = within(await screen.findByRole('dialog', { name: 'Edit Home Assistant' }));
     const address = dialog.getByRole('textbox', { name: /Address/ });
     await userEvent.clear(address);
     await userEvent.type(address, 'https://ha.home:8123');
@@ -215,8 +215,8 @@ describe('IntegrationsAdmin', () => {
     });
     expect(screen.queryByRole('dialog')).toBeNull();
 
-    await userEvent.click(screen.getByRole('button', { name: 'Settings' }));
-    const dialog = within(await screen.findByRole('dialog', { name: 'Budget settings' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Edit' }));
+    const dialog = within(await screen.findByRole('dialog', { name: 'Edit Budget' }));
     await dialog.findByRole('option', { name: 'Family' });
     await userEvent.selectOptions(dialog.getByRole('combobox', { name: 'Budget' }), 'Family');
     await userEvent.click(dialog.getByRole('button', { name: 'Save' }));
@@ -367,7 +367,7 @@ describe('IntegrationsAdmin', () => {
     ['no_seal_key', 'Set INTEGRATIONS_SEAL_KEY on the server, then restart it.'],
     ['no_public_url', 'Set PUBLIC_URL on the server to the address this site opens at.'],
     ['public_url_not_https', 'This service takes only https. Set PUBLIC_URL to an https address.'],
-    ['missing_client', 'Type the client id and client secret under Keys.'],
+    ['missing_client', 'Type the client ID and client secret in Set up.'],
   ] as const)('shows the redirect address and offers no Connect when %s', async (why, sentence) => {
     stubApi({
       'GET /modules': () => ({ modules: [] }),
@@ -433,7 +433,7 @@ describe('IntegrationsAdmin', () => {
   });
 
   it.each([
-    ['wrong_key', '', 'The key was refused. Type it again under Keys, or connect again.'],
+    ['wrong_key', '', 'The key was refused. Type it again in Edit, or connect again.'],
     [
       'missing_permission',
       'items.read',
@@ -480,7 +480,7 @@ describe('IntegrationsAdmin', () => {
   });
 
   it.each([
-    ['wrong_key', '', 'The key was refused. Type it again under Keys, or connect again.'],
+    ['wrong_key', '', 'The key was refused. Type it again in Edit, or connect again.'],
     [
       'missing_permission',
       'items.read',
