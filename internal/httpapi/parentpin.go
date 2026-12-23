@@ -148,7 +148,11 @@ func (s *Server) asParent(api huma.API, ctx huma.Context, id auth.Identity) (aut
 	if audit := kit.AuditOf(ctx.Context()); audit != nil {
 		audit.Err = err
 	}
-	s.log.Error("could not check a parent PIN", "error", err)
+	if kit.ClientLeft(ctx.Context(), err) {
+		kit.Log(ctx.Context(), s.log).Debug("parent PIN check canceled by its client", "error", err)
+	} else {
+		kit.Log(ctx.Context(), s.log).Error("could not check a parent PIN", "error", err)
+	}
 	_ = huma.WriteErr(api, ctx, http.StatusInternalServerError, "internal error")
 	return auth.Identity{}, false
 }

@@ -417,11 +417,32 @@ func (s *Service) matchPIN(
 	)
 	err = s.db.InTx(ctx, func(tx store.Tx) error {
 		now = s.clk.Now()
+		// The person is read again with their row held, before the throttle
+		// row (the order a PIN change takes them in), so a change committed
+		// since the PIN was matched is seen. Someone made inactive, or whose
+		// PIN changed, in between is a wrong PIN like any other: the same
+		// answer and the same count, so the race tells nothing and is no
+		// free try.
+		who := person
+		if who != nil {
+			held, err := s.db.PersonGetForUpdateTx(ctx, tx, who.ID)
+			switch {
+			case errors.Is(err, store.ErrNotFound):
+				held = store.Person{}
+			case err != nil:
+				return err
+			}
+			if !held.Active || held.PinHash == nil || who.PinHash == nil || *held.PinHash != *who.PinHash {
+				who = nil
+			} else {
+				who = &held
+			}
+		}
 		th, err := s.db.PinThrottleLockTx(ctx, tx, deviceID, now.Add(-PinDayWindow))
 		if err != nil {
 			return err
 		}
-		if person == nil {
+		if who == nil {
 			miss, err := s.db.PinMissAddTx(ctx, tx, deviceID, now, now.Add(-PinDayWindow))
 			if err != nil {
 				return err
@@ -442,18 +463,9 @@ func (s *Service) matchPIN(
 			return s.db.PinThrottleSaveTx(ctx, tx, th)
 		}
 
-		matched = *person
-		if parentOnly {
-			// The role is read again with the row held, so a role change
-			// committed since the PIN was matched is seen.
-			held, err := s.db.PersonGetForUpdateTx(ctx, tx, person.ID)
-			if err != nil {
-				return err
-			}
-			if held.Role != RoleParent {
-				return ErrNotParent
-			}
-			matched = held
+		matched = *who
+		if parentOnly && matched.Role != RoleParent {
+			return ErrNotParent
 		}
 		// A parent's right PIN empties the short window, so a parent's own
 		// typos do not hold them up. Anyone else's leaves every miss where
