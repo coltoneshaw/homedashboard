@@ -85,8 +85,10 @@ function GoalFormBody({ goal, owners = [], onClose, onDeleted }: GoalFormDialogP
       error={(remove.error ?? attempt.error)?.message}
       onCancel={onClose}
       submitLabel={goal ? 'Save' : 'Add goal'}
+      // Delete is for a reader the server says manages the goal: at a bare wall
+      // the form opens for Edit (the save asks for a PIN) but has no Delete.
       footStart={
-        goal ? (
+        goal?.can.canManage ? (
           <>
             <Button
               kind="soft-danger"
