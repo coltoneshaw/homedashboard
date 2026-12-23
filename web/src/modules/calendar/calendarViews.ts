@@ -1,4 +1,12 @@
-import { addDays, dayOf, minutesOf, weekdayName, weekOf } from '@/lib/dates';
+import {
+  addDays,
+  dayOf,
+  minutesOf,
+  shortDay,
+  weekdayName,
+  weekdayShortDay,
+  weekOf,
+} from '@/lib/dates';
 import type { Day } from '@/lib/dates';
 import type { CalendarEvent } from '@/lib/wire';
 import type { FamilyPerson } from '@/shared/board';
@@ -149,6 +157,59 @@ export function aheadOf(
 }
 
 /**
+The time an event starts, as its label writes it: "9:30". Nothing for an all-day one.
+*/
+function startOf(event: CalendarEvent): string | undefined {
+  return event.isAllDay ? undefined : event.timeLabel.split(' ', 1)[0];
+}
+
+/**
+The seven days from a day for the opened week: each day's dates that
+matter and its events, the time written apart from the title.
+*/
+export function agendaOf(
+  events: readonly CalendarEvent[],
+  people: readonly FamilyPerson[],
+  from: Day,
+  today: Day,
+  timeZone: string,
+) {
+  return Array.from({ length: 7 }, (_, index) => {
+    const day = addDays(from, index);
+    return {
+      date: day,
+      weekday: weekdayName(day).slice(0, 3),
+      label: shortDay(day),
+      isToday: day === today,
+      lines: events
+        .filter((event) => isOn(event, day, timeZone))
+        .map((event) => {
+          const time = startOf(event);
+          return {
+            id: event.id,
+            text: event.title,
+            colors: dotsOf(event, people),
+            ...withKind(kindOf(event)),
+            ...(time !== undefined && { time }),
+            ...withNames(namesOf(event, people)),
+          };
+        }),
+    };
+  });
+}
+
+/**
+The dates that matter in a run of days, one row each day they are on, for
+the opened week's list: "Thu, Dec 24", a star, "Christmas Eve".
+*/
+export function datesOf(events: readonly CalendarEvent[], from: Day, to: Day, timeZone: string) {
+  return monthOf(events, [], timeZone)
+    .filter((line) => line.kind !== undefined && from <= line.on && line.on <= to)
+    .toSorted((a, b) => a.on.localeCompare(b.on))
+    .map((line) => ({ ...line, label: weekdayShortDay(line.on) }));
+}
+
+/**
 Whether an event is one person's and lasts more than a day: drawn as a bar
 across the week in their color.
 */
@@ -226,6 +287,14 @@ another feature contributes, which has no entry to open.
 export function entryOf(events: readonly CalendarEvent[], id: string): number | undefined {
   const event = events.find((each) => id === each.id || id.startsWith(`${each.id}-`));
   return event?.entryId === undefined || event.entryId === 0 ? undefined : event.entryId;
+}
+
+/**
+The first of the month a number of months from the one a day is in.
+*/
+export function monthFrom(day: Day, by: number): Day {
+  const months = Number(day.slice(0, 4)) * 12 + Number(day.slice(5, 7)) - 1 + by;
+  return `${String(Math.floor(months / 12))}-${String((months % 12) + 1).padStart(2, '0')}-01`;
 }
 
 /**

@@ -37,9 +37,13 @@ export interface DayLine {
 interface EventLineProperties {
   line: DayLine;
   /**
-  sm in the week, xs in a month's narrow day.
+  md in a list, sm in the week, xs in a month's narrow day.
   */
-  size: 'xs' | 'sm';
+  size: 'xs' | 'sm' | 'md';
+  /**
+  A date that matters without its band: its icon and name alone, in a list of dates.
+  */
+  isBare?: boolean;
   /**
   Keeps the words to one line, cut with dots (the month's narrow day). Left
   out, they wrap.
@@ -52,7 +56,13 @@ interface EventLineProperties {
 A plain line: a dot for each person and the words, no box around it. A date
 that matters is a pale band with its icon and the words in bold.
 */
-export function EventLine({ line, size, isOneLine = false, onPick }: EventLineProperties) {
+export function EventLine({
+  line,
+  size,
+  isOneLine = false,
+  isBare = false,
+  onPick,
+}: EventLineProperties) {
   const words = (
     <span className={pick(classes, 'words')}>
       <Text
@@ -84,7 +94,7 @@ export function EventLine({ line, size, isOneLine = false, onPick }: EventLinePr
   );
   const look = {
     className: pick(classes, 'line'),
-    'data-date': line.kind === undefined ? undefined : true,
+    'data-date': isBare || line.kind === undefined ? undefined : true,
     'data-size': size,
   };
   return onPick ? (

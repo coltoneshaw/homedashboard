@@ -15,7 +15,7 @@ const standup = event('a', 'Team stand-up', 9 * 60, 10 * 60);
 const dentist = event('b', 'Dentist', 9 * 60 + 30, 10 * 60 + 30);
 const lunch = event('c', 'Lunch', 12 * 60, 13 * 60);
 
-function day(alexEvents: ReturnType<typeof event>[], onOpen?: () => void) {
+function day(alexEvents: ReturnType<typeof event>[]) {
   renderUi(
     <DaySchedule
       date="2026-12-14"
@@ -25,7 +25,6 @@ function day(alexEvents: ReturnType<typeof event>[], onOpen?: () => void) {
         { id: 1, name: 'Alex', color: 'blue', events: alexEvents },
         { id: 2, name: 'Jo', color: 'pink', events: [] },
       ]}
-      {...(onOpen ? { onOpen } : {})}
     />,
   );
 }
@@ -38,7 +37,7 @@ describe("an overlap in someone's day", () => {
     { events: [standup, dentist, event('d', 'Call', 9 * 60 + 45, 10 * 60 + 15)], more: '+2 more' },
     { events: [standup, dentist, lunch], more: '+1 more' },
   ])('with $events.length events says $more and keeps the first', ({ events, more }) => {
-    day(events, vi.fn());
+    day(events);
     expect(screen.getByText(/Team stand-up/)).toBeVisible();
     if (more) expect(screen.getByRole('button', { name: more })).toBeVisible();
     else expect(screen.queryByText(/more$/)).toBeNull();
@@ -52,16 +51,22 @@ describe("an overlap in someone's day", () => {
       hidden: ['Dentist', 'Call'],
     },
   ])('lists what it left out from the line: $hidden', async ({ events, hidden }) => {
-    day(events, vi.fn());
+    day(events);
     await userEvent.click(screen.getByRole('button', { name: `+${String(hidden.length)} more` }));
     for (const title of hidden) expect(await screen.findByText(title)).toBeVisible();
   });
 
-  it('keeps both side by side where there is no calendar to open', () => {
+  it.each([
+    { width: 90, shown: ['Team stand-up'], more: '+1 more' },
+    { width: 200, shown: ['Team stand-up', 'Dentist'], more: null },
+    { width: 400, shown: ['Team stand-up', 'Dentist'], more: null },
+  ])('in a column $width wide keeps $shown side by side', ({ width, shown, more }) => {
+    vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(width);
     day([standup, dentist]);
-    expect(screen.getByText(/Team stand-up/)).toBeVisible();
-    expect(screen.getByText(/Dentist/)).toBeVisible();
-    expect(screen.queryByText(/more$/)).toBeNull();
+    for (const title of shown) expect(screen.getByText(new RegExp(title))).toBeVisible();
+    if (more) expect(screen.getByRole('button', { name: more })).toBeVisible();
+    else expect(screen.queryByText(/more$/)).toBeNull();
+    vi.restoreAllMocks();
   });
 });
 
