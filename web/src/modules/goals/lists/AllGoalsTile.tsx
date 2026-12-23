@@ -10,6 +10,7 @@ import { GoalStatus } from '../parts/GoalStatus';
 import { cost, fitting, room } from './fit';
 import { ownersOf, standingOf, trackOf } from './goalLines';
 import type { Who } from './goalLines';
+import { toneOfChip } from '../parts/chipTone';
 import { WhoMark } from './WhoMark';
 
 /**
@@ -17,11 +18,14 @@ A goal as a small dot: coral when it needs a look, the active color once reached
 */
 function Dot({ goal }: { goal: Goal }) {
   const track = trackOf(goal);
-  const dots = { alert: 'attention', attention: 'attention', good: 'active' } as const;
-  const tone =
-    (dots as Record<string, 'attention' | 'active' | undefined>)[track?.tone ?? 'quiet'] ?? 'quiet';
-  const said = track?.healthLabel ?? '';
-  return <Icon of={IconPointFilled} tone={tone} label={said === '' ? 'No status' : said} />;
+  const chip = toneOfChip(track?.tone ?? 'quiet');
+  const dots = {
+    good: 'active',
+    attention: 'attention',
+    urgent: 'attention',
+    plain: 'quiet',
+  } as const;
+  return <Icon of={IconPointFilled} tone={dots[chip]} label={track?.healthLabel || goal.title} />;
 }
 
 /**

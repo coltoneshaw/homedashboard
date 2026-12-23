@@ -14,7 +14,6 @@ import {
 import type { TrendPoint } from '@/shared/ds';
 import classes from './GoalDrawing.module.css';
 import { GroupList } from './GroupList';
-import type { GoalStatusName } from './goalProgress';
 
 /**
 The most boxes a count is drawn as before it is better as a bar.
@@ -48,7 +47,7 @@ interface GoalDrawingProperties {
   /**
   The goals under an overarching goal, for the list drawing.
   */
-  parts?: readonly { id: string; title: string; status: GoalStatusName }[];
+  parts?: readonly { id: string; title: string; track: GoalTrack }[];
 }
 
 /**
