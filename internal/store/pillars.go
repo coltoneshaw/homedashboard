@@ -2,7 +2,6 @@ package store
 
 import (
 	"context"
-	"fmt"
 )
 
 // Pillar is one of the areas of family life that goals hang from. The three
@@ -14,13 +13,6 @@ type Pillar struct {
 	LongName    string
 	Description string
 	SortOrder   int
-}
-
-// PillarParams is what a parent may change on a pillar.
-type PillarParams struct {
-	Name        string
-	LongName    string
-	Description string
 }
 
 const pillarColumns = `id, key, name, long_name, description, sort_order`
@@ -35,18 +27,4 @@ func scanPillar(row Row) (Pillar, error) {
 func (db *DB) PillarList(ctx context.Context) ([]Pillar, error) {
 	return QueryAll(ctx, db, "list pillars", scanPillar,
 		`SELECT `+pillarColumns+` FROM pillars ORDER BY sort_order, id`)
-}
-
-// PillarGet returns one pillar.
-func (db *DB) PillarGet(ctx context.Context, id int64) (Pillar, error) {
-	return QueryOne(ctx, db, fmt.Sprintf("get pillar %d", id), scanPillar,
-		`SELECT `+pillarColumns+` FROM pillars WHERE id = $1`, id)
-}
-
-// PillarUpdate rewords a pillar. Its key and order never change.
-func (db *DB) PillarUpdate(ctx context.Context, id int64, p PillarParams) (Pillar, error) {
-	return QueryOne(ctx, db, fmt.Sprintf("update pillar %d", id), scanPillar, `
-		UPDATE pillars SET name = $2, long_name = $3, description = $4
-		WHERE id = $1
-		RETURNING `+pillarColumns, id, p.Name, p.LongName, p.Description)
 }

@@ -110,13 +110,6 @@ func listContainers(ctx context.Context, q store.Querier) ([]containerRow, error
 		ORDER BY depth, parent_container_id NULLS FIRST, sort_order, id`)
 }
 
-// deleteContainer removes a container. store.ErrReferenced while it holds a
-// container or a goal; store.ErrNotFound when there is no such container.
-func deleteContainer(ctx context.Context, q store.Querier, id int64) error {
-	return store.ExecOne(ctx, q, fmt.Sprintf("delete goal container %d", id),
-		`DELETE FROM goal_containers WHERE id = $1`, id)
-}
-
 // goalRow is one goals row: the definition the kernel scores, the goal's
 // place, and its life.
 type goalRow struct {

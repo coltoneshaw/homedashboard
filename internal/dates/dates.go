@@ -89,6 +89,11 @@ func (d Date) AddDays(n int) Date { return New(d.Year, d.Month, d.Day+n) }
 // the first on purpose: "one month after January 31" has no honest answer.
 func (d Date) AddMonths(n int) Date { return New(d.Year, d.Month+time.Month(n), 1) }
 
+// MonthsBetween is how many months later b's month is than a's.
+func MonthsBetween(a, b Date) int {
+	return (b.Year-a.Year)*12 + int(b.Month) - int(a.Month)
+}
+
 // Weekday is the ISO weekday: 1 is Monday, 7 is Sunday.
 func (d Date) Weekday() int {
 	wd := int(d.utc().Weekday())

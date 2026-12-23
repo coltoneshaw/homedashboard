@@ -1,6 +1,8 @@
 package kit
 
 import (
+	"strings"
+
 	"github.com/danielgtaylor/huma/v2"
 
 	"github.com/coltoneshaw/homedashboard/internal/auth"
@@ -38,6 +40,16 @@ func DatePtr(d *dates.Date) *string {
 		return nil
 	}
 	return Ptr(d.String())
+}
+
+// Name is a name as the person typed it, trimmed, or a 422 when nothing is
+// left of it.
+func Name(s string) (string, error) {
+	name := strings.TrimSpace(s)
+	if name == "" {
+		return "", Invalid("name cannot be blank")
+	}
+	return name, nil
 }
 
 // maxRangeDays is the longest stretch a list answers for: a year and a

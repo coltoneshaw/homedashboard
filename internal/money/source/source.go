@@ -141,9 +141,6 @@ const (
 	TargetDebt TargetKind = "debt"
 )
 
-// TargetKinds is every kind a target can be, for the schema's check.
-var TargetKinds = []TargetKind{TargetNone, TargetSpend, TargetSetAside, TargetBalance, TargetBalanceBy, TargetDebt}
-
 // IsPot says whether a target builds something up rather than limits
 // spending.
 func (k TargetKind) IsPot() bool {

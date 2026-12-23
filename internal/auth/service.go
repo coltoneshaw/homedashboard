@@ -55,11 +55,6 @@ type Config struct {
 	SSOGroupsHeader string
 	SSOParentGroup  string
 
-	// ClaimRefuseOtherNetwork refuses a claim from a screen that asked from
-	// another network than the parent's. Off, it is allowed and the parent is
-	// shown a warning first: a grandparent's tablet can be set up by phone.
-	ClaimRefuseOtherNetwork bool
-
 	// PinIdleTimeout ends a PIN session nobody has touched.
 	PinIdleTimeout time.Duration
 	// PinMaxAge ends a PIN session whatever happens.

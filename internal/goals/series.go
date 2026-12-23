@@ -15,8 +15,7 @@ import (
 
 // The ways one goal continues another, as continues_kind stores them.
 const (
-	kindRepeat      = "repeat"
-	kindReplacement = "replacement"
+	kindRepeat = "repeat"
 )
 
 // seriesPlace is where one goal stands in its series.

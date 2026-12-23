@@ -3,7 +3,6 @@ package httpapi
 import (
 	"context"
 	"net/http"
-	"strings"
 
 	"github.com/coltoneshaw/homedashboard/internal/kit"
 
@@ -44,9 +43,9 @@ func toWireDevice(d store.Device) wire.Device {
 }
 
 func deviceParams(in wire.DeviceInput) (store.DeviceParams, error) {
-	name := strings.TrimSpace(in.Name)
-	if name == "" {
-		return store.DeviceParams{}, huma.Error422UnprocessableEntity("name cannot be blank")
+	name, err := kit.Name(in.Name)
+	if err != nil {
+		return store.DeviceParams{}, err
 	}
 	return store.DeviceParams{
 		Name: name, Kind: in.Kind, IdleSeconds: in.IdleSeconds, LayoutMode: in.LayoutMode, ColorScheme: in.ColorScheme,
@@ -162,9 +161,9 @@ type apiTokenCreatedOutput struct {
 }
 
 func (s *Server) createAPIToken(ctx context.Context, in *createAPITokenInput) (*apiTokenCreatedOutput, error) {
-	name := strings.TrimSpace(in.Body.Name)
-	if name == "" {
-		return nil, huma.Error422UnprocessableEntity("name cannot be blank")
+	name, err := kit.Name(in.Body.Name)
+	if err != nil {
+		return nil, err
 	}
 	token, secret, err := s.auth.APITokenAdd(ctx, name, in.Body.Scope)
 	if err != nil {

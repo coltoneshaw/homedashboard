@@ -7,7 +7,6 @@ import (
 	"net/http"
 	"net/netip"
 	"strconv"
-	"strings"
 	"time"
 
 	"github.com/danielgtaylor/huma/v2"
@@ -163,9 +162,6 @@ func claimFailed(err error) error {
 	if errors.Is(err, auth.ErrClaimNotFound) || errors.Is(err, store.ErrNotFound) {
 		return huma.Error404NotFound(wrongCodeSentence)
 	}
-	if errors.Is(err, auth.ErrClaimOtherNetwork) {
-		return huma.Error403Forbidden("That screen is on another network. Set it up from there.")
-	}
 	return nil
 }
 
@@ -211,9 +207,9 @@ func (s *Server) claimDevice(ctx context.Context, in *claimDeviceInput) (*claime
 	if err != nil {
 		return nil, err
 	}
-	name := strings.TrimSpace(in.Body.Name)
-	if name == "" {
-		return nil, huma.Error422UnprocessableEntity("name cannot be blank")
+	name, err := kit.Name(in.Body.Name)
+	if err != nil {
+		return nil, err
 	}
 	device, preview, err := s.auth.ClaimDevice(ctx, person, clientAddr(ctx), in.Body.Code,
 		store.DeviceParams{Name: name, Kind: in.Body.Kind})

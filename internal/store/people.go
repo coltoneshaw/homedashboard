@@ -36,7 +36,7 @@ type Person struct {
 func (p Person) HasPin() bool { return p.PinHash != nil }
 
 // PersonParams is what creating or updating a person takes. The PIN is set
-// on its own, with PersonSetPinHash.
+// on its own, with PersonSetPinHashTx.
 type PersonParams struct {
 	Name       string
 	Initial    string
@@ -138,12 +138,8 @@ func (db *DB) personCreate(ctx context.Context, q Querier, p PersonParams) (Pers
 		p.Name, p.Initial, p.Color, p.Role, p.Birthday, p.SSOSubject, p.SortOrder, p.Active, p.BoardLocked, at)
 }
 
-// PersonUpdate replaces a person's details, leaving the PIN alone.
-func (db *DB) PersonUpdate(ctx context.Context, id int64, p PersonParams) (Person, error) {
-	return db.personUpdate(ctx, db, id, p)
-}
-
-// PersonUpdateTx is PersonUpdate inside a transaction.
+// PersonUpdateTx replaces a person's details inside a transaction, leaving
+// the PIN alone.
 func (db *DB) PersonUpdateTx(ctx context.Context, tx Tx, id int64, p PersonParams) (Person, error) {
 	return db.personUpdate(ctx, tx, id, p)
 }
@@ -158,12 +154,8 @@ func (db *DB) personUpdate(ctx context.Context, q Querier, id int64, p PersonPar
 		id, p.Name, p.Initial, p.Color, p.Role, p.Birthday, p.SSOSubject, p.SortOrder, p.Active, p.BoardLocked, db.Now())
 }
 
-// PersonSetPinHash stores a new PIN hash, or clears the PIN when hash is nil.
-func (db *DB) PersonSetPinHash(ctx context.Context, id int64, hash *string) error {
-	return db.personSetPinHash(ctx, db, id, hash)
-}
-
-// PersonSetPinHashTx is PersonSetPinHash inside a transaction.
+// PersonSetPinHashTx stores a new PIN hash inside a transaction, or clears the
+// PIN when hash is nil.
 func (db *DB) PersonSetPinHashTx(ctx context.Context, tx Tx, id int64, hash *string) error {
 	return db.personSetPinHash(ctx, tx, id, hash)
 }

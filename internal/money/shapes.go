@@ -130,7 +130,7 @@ func savingsOverTime(rows []category, shown map[string]bool, this dates.Date, am
 		highest = max(highest, t.held)
 	}
 	out := make([]wire.MoneySavings, 0, len(months))
-	for _, m := range slices.SortedFunc(mapKeys(months), dates.Date.Compare) {
+	for _, m := range slices.SortedFunc(maps.Keys(months), dates.Date.Compare) {
 		t := months[m]
 		p := wire.MoneySavings{Month: kit.Date(m)}
 		if highest > 0 {
@@ -161,21 +161,11 @@ func neededBy(month dates.Date, held, target int64, start dates.Date, startHeld 
 	if due == nil || startHeld >= target {
 		return held
 	}
-	span := monthsBetween(start, *due)
+	span := dates.MonthsBetween(start, *due)
 	if span <= 0 || !month.Before(*due) {
 		return target
 	}
-	return startHeld + (target-startHeld)*int64(monthsBetween(start, month))/int64(span)
-}
-
-func mapKeys[V any](m map[dates.Date]V) func(yield func(dates.Date) bool) {
-	return func(yield func(dates.Date) bool) {
-		for k := range m {
-			if !yield(k) {
-				return
-			}
-		}
-	}
+	return startHeld + (target-startHeld)*int64(dates.MonthsBetween(start, month))/int64(span)
 }
 
 // wentShares is each limit the reader sees as a share of what those limits
@@ -250,11 +240,6 @@ func spendShares(rows []category, seen map[string]bool, month dates.Date) []shar
 	return out
 }
 
-// monthsBetween is how many months later b is than a, both first of the month.
-func monthsBetween(a, b dates.Date) int {
-	return (b.Year-a.Year)*12 + int(b.Month) - int(a.Month)
-}
-
 // maxForecast is the furthest ahead, in months, a goal is said to be done by.
 const maxForecast = 240
 
@@ -284,7 +269,7 @@ func savingGoals(rows []category, shown map[string]bool, this dates.Date, amount
 		held, target := max(c.BalanceMilli, 0), c.TargetMilli
 		g := wire.MoneyGoal{ID: categoryThing(c.Ref), Name: c.Name, Percent: min(c.TargetPercent, 100)}
 		var perMonth int64
-		if months := monthsBetween(first[c.Ref].Month, this); months > 0 {
+		if months := dates.MonthsBetween(first[c.Ref].Month, this); months > 0 {
 			perMonth = max((held-max(first[c.Ref].BalanceMilli, 0))/int64(months), 0)
 		}
 		g.AddsPercent = int(min((perMonth*100+target/2)/target, 100))
@@ -296,13 +281,13 @@ func savingGoals(rows []category, shown map[string]bool, this dates.Date, amount
 				at := this.AddMonths(int(n))
 				g.Forecast = kit.Ptr(kit.Date(at))
 				if c.TargetDue != nil {
-					g.LateMonths = kit.Ptr(max(min(monthsBetween(*c.TargetDue, at), maxForecast), -maxForecast))
+					g.LateMonths = kit.Ptr(max(min(dates.MonthsBetween(*c.TargetDue, at), maxForecast), -maxForecast))
 				}
 			}
 		}
 		var needs int64
 		if c.TargetDue != nil && held < target {
-			left := int64(max(monthsBetween(this, *c.TargetDue), 1))
+			left := int64(max(dates.MonthsBetween(this, *c.TargetDue), 1))
 			needs = (target - held + left - 1) / left
 			g.NeedsPercent = kit.Ptr(int(min((needs*100+target/2)/target, 100)))
 		}

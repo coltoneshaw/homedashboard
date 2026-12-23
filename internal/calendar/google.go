@@ -10,6 +10,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/coltoneshaw/homedashboard/internal/dates"
 	"github.com/coltoneshaw/homedashboard/internal/home"
 	"github.com/coltoneshaw/homedashboard/internal/outside"
 	"github.com/coltoneshaw/homedashboard/internal/store"
@@ -114,7 +115,7 @@ func (s *Service) holds(ctx context.Context) ([]home.Held, error) {
 			}
 			held := home.Held{ID: strconv.FormatInt(f.ID, 10), Name: f.Name, Detail: "Hidden", SyncedAt: f.PulledAt}
 			if wanted {
-				held.Detail = plural(counts[f.ID], "event")
+				held.Detail = dates.Count(counts[f.ID], "event", "events")
 			}
 			out = append(out, held)
 		}
@@ -155,14 +156,6 @@ func (s *Service) heldEvents(ctx context.Context, id string) ([]home.Held, error
 		out = append(out, home.Held{ID: e.ID, Name: e.Title, Detail: day + ", " + e.TimeLabel})
 	}
 	return out, nil
-}
-
-// plural is a count with its word: "1 event", "88 events".
-func plural(n int, word string) string {
-	if n == 1 {
-		return "1 " + word
-	}
-	return fmt.Sprintf("%d %ss", n, word)
 }
 
 // check asks Google for one calendar of the person's: the cheapest call
