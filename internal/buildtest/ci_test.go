@@ -244,7 +244,7 @@ func TestGoGroupsCheckFailsOnABadGroupA(t *testing.T) {
 		{"a package that does not exist", "./internal/httpapi ./internal/nosuchpackage", true, "matches no package"},
 		// go list names a package once however often it is listed, so a doubled
 		// entry cannot put a package in both halves: B still leaves it out.
-		{"a package twice", "./internal/httpapi ./internal/httpapi", false, "52 in B, 53 in all"},
+		{"a package twice", "./internal/httpapi ./internal/httpapi", false, "1 in A"},
 		{"a pattern over a package already listed", "./internal/money/... ./internal/money", false, "==> go test groups:"},
 		{"no group A at all", " ", true, "matches no package"},
 	}
