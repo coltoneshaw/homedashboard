@@ -18,34 +18,12 @@ import {
 } from '@/shared/ds';
 import { useCopy } from '@/shared/ui/useCopy';
 import { Frame } from './ClaimFrame';
+import { keepFirstTime, wasFirstTime } from './setupMemory';
 import { SetupFlow } from './SetupFlow';
 import { useClaimState, useStartClaim } from './useClaim';
 
-const FIRST_TIME_KEY = 'claim.firstTime';
 const MINUTE = 60_000;
 const SECOND = 1000;
-
-/**
-Whether the setup screen was open before a reload. Only that fact is kept: the
-setup code and a PIN are never written down. A browser that refuses storage
-simply starts on the code.
-*/
-function wasFirstTime(): boolean {
-  try {
-    return sessionStorage.getItem(FIRST_TIME_KEY) === '1';
-  } catch {
-    return false;
-  }
-}
-
-function keepFirstTime(isOn: boolean) {
-  try {
-    if (isOn) sessionStorage.setItem(FIRST_TIME_KEY, '1');
-    else sessionStorage.removeItem(FIRST_TIME_KEY);
-  } catch {
-    // Storage is off; the step is just not kept.
-  }
-}
 
 /**
 The claim code read from across a room: two groups of four, in the display

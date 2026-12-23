@@ -22,6 +22,7 @@ const claim = (over: Partial<DeviceClaim> = {}): DeviceClaim => ({
 
 afterEach(() => {
   vi.useRealTimers();
+  vi.restoreAllMocks();
 });
 
 describe('the screen of a browser that is not enrolled', () => {
@@ -144,6 +145,20 @@ describe('the screen of a browser that is not enrolled', () => {
     expect(await screen.findByRole('textbox', { name: /Setup code/ })).toBeVisible();
     await userEvent.click(screen.getByRole('link', { name: 'Back' }));
     expect(sessionStorage.getItem('claim.firstTime')).toBeNull();
+  });
+
+  it('still opens setup when storage throws', async () => {
+    vi.spyOn(Storage.prototype, 'getItem').mockImplementation(() => {
+      throw new Error('off');
+    });
+    vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+      throw new Error('off');
+    });
+    stubApi({ 'POST /session/claim': () => claim() });
+    renderUi(<ClaimScreen serverClock={clockAt(NOW)} />, { surface: 'admin' });
+    expect(await screen.findByText('Add this screen')).toBeVisible();
+    await userEvent.click(screen.getByRole('button', { name: 'First time?' }));
+    expect(screen.getByRole('textbox', { name: /Setup code/ })).toBeVisible();
   });
 
   it('says why there is no code when the server fails', async () => {

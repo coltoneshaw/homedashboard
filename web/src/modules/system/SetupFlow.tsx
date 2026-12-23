@@ -9,6 +9,7 @@ import { useAdoptSession } from '@/shared/board';
 import { Button, Form, Icon, Panel, Text, TextLink, Title } from '@/shared/ds';
 import type { FormField } from '@/shared/ds';
 import { Frame } from './ClaimFrame';
+import { keepFirstTime, keepStep, wasOnDetails } from './setupMemory';
 import { useCheckSetup, useFinishSetup } from './useSetup';
 
 const TOO_MANY = 429;
@@ -16,28 +17,6 @@ const PIN_TRIES = 5;
 const UNAUTHORIZED = 401;
 const NOT_FOUND = 404;
 const PHONE_SHORT_SIDE = 600;
-const STEP_KEY = 'claim.setupStep';
-
-/**
-Which step was showing before a reload. Only the word "details" is kept, never
-the setup code or a PIN, so a reload there can only fall back to the code step.
-*/
-function wasOnDetails(): boolean {
-  try {
-    return sessionStorage.getItem(STEP_KEY) === 'details';
-  } catch {
-    return false;
-  }
-}
-
-function keepStep(step: 'details' | undefined) {
-  try {
-    if (step) sessionStorage.setItem(STEP_KEY, step);
-    else sessionStorage.removeItem(STEP_KEY);
-  } catch {
-    // Storage is off; the step is just not kept.
-  }
-}
 
 interface CodeDraft {
   setupCode: string;
@@ -79,7 +58,7 @@ const newParentFields: readonly FormField<ParentDraft>[] = [
     description: '4 to 8 digits',
     isRequired: true,
     pattern: digits,
-    patternError: 'Too short. 4 to 8 digits.',
+    patternError: 'Not 4 to 8 digits.',
   },
   { kind: 'text', key: 'deviceName', label: 'Screen name', isRequired: true },
   { kind: 'select', key: 'kind', label: 'Kind', options: kinds },
@@ -92,7 +71,7 @@ const existingParentFields: readonly FormField<ParentDraft>[] = [
     label: 'Parent PIN',
     isRequired: true,
     pattern: digits,
-    patternError: 'Too short. 4 to 8 digits.',
+    patternError: 'Not 4 to 8 digits.',
   },
   { kind: 'text', key: 'deviceName', label: 'Screen name', isRequired: true },
   { kind: 'select', key: 'kind', label: 'Kind', options: kinds },
@@ -144,6 +123,7 @@ function Done({ session, name }: { session: Session; name: string }) {
   const [isGoing, setIsGoing] = useState(false);
   const go = (to: string) => {
     setIsGoing(true);
+    keepFirstTime(false);
     void adopt(session).then(() => navigate(to, { replace: true }));
   };
   return (
