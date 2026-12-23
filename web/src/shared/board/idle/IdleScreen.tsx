@@ -115,9 +115,19 @@ function Collage({
     };
   });
   const isReady = wanted.every((each) => each.photo === undefined || each.isReady);
+  const tellReady = useEffectEvent(onReady);
   useEffect(() => {
-    if (isReady) onReady();
-  }, [isReady, onReady]);
+    if (isReady) tellReady();
+  }, [isReady]);
+  // Only what the wall shows now is kept: a photo that comes round again is
+  // made ready afresh.
+  const sources = wanted
+    .map((each) => each.source)
+    .filter((source) => source !== undefined)
+    .join('\n');
+  useEffect(() => {
+    pictures.keep(sources.split('\n'));
+  }, [pictures, sources]);
   // A slot with nothing ready borrows a ready picture from another slot.
   const ready = wanted.filter((each) => each.isReady);
   const standInFor = (index: number): StandIn | undefined => {
@@ -245,19 +255,22 @@ export function IdleScreen({
   const [pictures] = useState(createPictures);
   const [isCollageReady, setIsCollageReady] = useState(false);
   const [isOver, setIsOver] = useState(false);
+  const [isRevealed, setIsRevealed] = useState(false);
+  // The limit runs from when the wall goes idle and the screen mounts, not
+  // from the album's answer; it stops once the screen shows.
   useEffect(() => {
+    if (isRevealed) return;
     const timer = setTimeout(() => {
       setIsOver(true);
     }, motion.readyLimitMs);
     return () => {
       clearTimeout(timer);
     };
-  }, []);
+  }, [isRevealed]);
   // The screen stays unseen, and lets every touch through to the wall, until
   // what it shows is ready: the album's list, and the first picture of
   // every slot. Past the limit it shows what it has.
   const isReady = album.kind === 'photos' ? isCollageReady : album.kind !== 'loading';
-  const [isRevealed, setIsRevealed] = useState(false);
   if (!isRevealed && (isReady || isOver)) setIsRevealed(true);
   const reveal = useEffectEvent(() => onReveal?.());
   useEffect(() => {

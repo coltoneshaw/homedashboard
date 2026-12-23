@@ -9,12 +9,21 @@ import type { Move } from './motion';
 import { sourceOf } from './pictures';
 import type { Pictures } from './pictures';
 
+/**
+A photo a slot draws, with the picture it was made ready at: the slot keeps
+drawing that one until another is ready, even when the slot's size changes.
+*/
+interface Layer {
+  photo: Photo;
+  source: string;
+}
+
 interface Layers {
-  now: Photo | undefined;
+  now: Layer | undefined;
   /**
   The photo going away while a change plays; gone when it is done.
   */
-  before: Photo | undefined;
+  before: Layer | undefined;
   move: Move | undefined;
 }
 
@@ -60,29 +69,34 @@ export function IdleSlot({
   standIn: StandIn | undefined;
   onFail: (id: string) => void;
 }) {
-  const [layers, setLayers] = useState<Layers>(() => ({
-    now: photo && pictures.stateOf(sourceOf(photo, slot)) === 'ready' ? photo : undefined,
-    before: undefined,
-    move: undefined,
-  }));
+  const [layers, setLayers] = useState<Layers>(() => {
+    const source = photo ? sourceOf(photo, slot) : undefined;
+    return {
+      now: photo && source && pictures.stateOf(source) === 'ready' ? { photo, source } : undefined,
+      before: undefined,
+      move: undefined,
+    };
+  });
   const [broken, setBroken] = useState<string>();
   // A slot whose photo goes away (the album changed under it) drops the old
   // picture at once, so nothing the album no longer has stays on the wall.
   if (!photo && layers.now) setLayers({ now: undefined, before: undefined, move: undefined });
-  const nowId = layers.now?.id;
+  const nowId = layers.now?.photo.id;
+  const nowSource = layers.now?.source;
+  const wanted = photo ? sourceOf(photo, slot) : undefined;
 
   useEffect(() => {
-    if (!photo || photo.id === nowId) return;
+    if (!photo || !wanted || wanted === nowSource) return;
     let isCurrent = true;
     const play = async () => {
-      const isReady = await pictures.load(sourceOf(photo, slot));
+      const isReady = await pictures.load(wanted);
       if (!isCurrent) return;
       if (!isReady) {
         onFail(photo.id);
         return;
       }
       setLayers((held) => ({
-        now: photo,
+        now: { photo, source: wanted },
         before: held.now,
         move: isCalm ? fade : (move ?? fade),
       }));
@@ -91,7 +105,7 @@ export function IdleSlot({
     return () => {
       isCurrent = false;
     };
-  }, [photo, nowId, slot, move, isCalm, pictures, onFail]);
+  }, [photo, wanted, nowSource, move, isCalm, pictures, onFail]);
 
   const playing = layers.before === undefined ? undefined : layers.move;
   useEffect(() => {
@@ -107,15 +121,13 @@ export function IdleSlot({
     };
   }, [playing, pace]);
 
-  const isBroken = layers.now !== undefined && broken === layers.now.id;
+  const isBroken = layers.now !== undefined && broken === layers.now.photo.id;
   const stood = layers.now === undefined ? standIn : undefined;
   const shown = [
-    layers.before && layers.before.id !== nowId
-      ? { photo: layers.before, role: 'out' as const, source: sourceOf(layers.before, slot) }
+    layers.before && layers.before.photo.id !== nowId
+      ? { ...layers.before, role: 'out' as const }
       : undefined,
-    layers.now
-      ? { photo: layers.now, role: 'in' as const, source: sourceOf(layers.now, slot) }
-      : undefined,
+    layers.now ? { ...layers.now, role: 'in' as const } : undefined,
     stood ? { photo: stood.photo, role: 'in' as const, source: stood.source } : undefined,
   ].filter((each) => each !== undefined);
 
@@ -160,7 +172,7 @@ export function IdleSlot({
       style={{
         // While a change plays the slot's backdrop is the wall's dark, never
         // the next photo's color, so nothing bright flashes behind it.
-        background: playing ? undefined : layers.now?.color,
+        background: playing ? undefined : layers.now?.photo.color,
         ...dealStyle,
       }}
     >

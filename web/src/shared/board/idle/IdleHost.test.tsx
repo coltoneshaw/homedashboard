@@ -158,11 +158,13 @@ timers drive the slow ones. Returns the addresses asked for.
 */
 function stubPictures(rule: (source: string, nth: number) => Arrival) {
   const asked: string[] = [];
+  const counts = new Map<string, number>();
   Object.defineProperty(HTMLImageElement.prototype, 'decode', {
     configurable: true,
     value(this: HTMLImageElement) {
       const source = this.getAttribute('src') ?? '';
       if (!asked.includes(source)) asked.push(source);
+      counts.set(source, (counts.get(source) ?? 0) + 1);
       const arrival = rule(source, asked.indexOf(source));
       if (arrival === 'ready') return Promise.resolve();
       if (arrival === 'fails') return Promise.reject(new Error('broken'));
@@ -171,7 +173,7 @@ function stubPictures(rule: (source: string, nth: number) => Arrival) {
       });
     },
   });
-  return asked;
+  return counts;
 }
 
 /**
@@ -650,6 +652,42 @@ describe('the first pictures', () => {
     // The big slot's next photo comes ready, and takes its place.
     await wait(everyPace.bigSlotMinutes * 60 * SECOND);
     expect(filling(bigSlot())).toBe('own');
+  });
+});
+
+describe('the limit', () => {
+  it.each([
+    { name: 'stops when the screen shows', arrival: 'ready' as const, end: 'nothing' },
+    { name: 'stops on a touch while it waits', arrival: 'never' as const, end: 'touch' },
+    { name: 'stops when the wall goes away', arrival: 'never' as const, end: 'unmount' },
+  ])('$name', async ({ arrival, end }) => {
+    stubPictures(() => arrival);
+    const set = vi.spyOn(globalThis, 'setTimeout');
+    const clear = vi.spyOn(globalThis, 'clearTimeout');
+    serve();
+    const { unmount } = renderUi(<Wall />);
+    await goIdle();
+    const call = set.mock.calls.findIndex(([, ms]) => ms === motion.readyLimitMs);
+    const limit = set.mock.results[call]?.value as unknown;
+    expect(limit).toBeDefined();
+    if (end === 'touch') fireEvent.pointerDown(document.body);
+    else if (end === 'unmount') unmount();
+    await wait(0);
+    expect(clear).toHaveBeenCalledWith(limit);
+    set.mockRestore();
+    clear.mockRestore();
+  });
+});
+
+describe('a photo that comes round again', () => {
+  it('is decoded afresh, not drawn from an old decode', async () => {
+    const counts = stubPictures(() => 'ready');
+    serve();
+    renderUi(<Wall />);
+    await goIdle();
+    // A turn at a time, so each change is drawn and its picture asked for.
+    for (let turn = 0; turn < 60; turn += 1) await wait(everyPace.slotSeconds * SECOND);
+    expect(Math.max(...counts.values())).toBeGreaterThan(1);
   });
 });
 

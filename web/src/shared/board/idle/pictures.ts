@@ -21,6 +21,12 @@ export interface Pictures {
   false when it failed.
   */
   load: (source: string) => Promise<boolean>;
+  /**
+  Forgets every picture but these: the ones the wall shows or wants now. A
+  photo that comes round again later is loaded and decoded afresh, since a
+  small wall may have let its decoded picture go.
+  */
+  keep: (sources: readonly string[]) => void;
   subscribe: (listener: () => void) => () => void;
   /**
   Counts up whenever a picture changes state, for `useSyncExternalStore`.
@@ -47,7 +53,11 @@ export function createPictures(): Pictures {
   const loads = new Map<string, Promise<boolean>>();
   const listeners = new Set<() => void>();
   let count = 0;
-  const settle = (source: string, state: PictureState) => {
+  // Which load of each picture counts: a picture forgotten while it loaded
+  // stays forgotten, and an old load never settles a newer one.
+  const tickets = new Map<string, symbol>();
+  const settle = (source: string, state: PictureState, ticket: symbol) => {
+    if (tickets.get(source) !== ticket) return;
     states.set(source, state);
     count += 1;
     for (const listener of listeners) listener();
@@ -58,18 +68,29 @@ export function createPictures(): Pictures {
       const held = loads.get(source);
       if (held) return held;
       states.set(source, 'loading');
+      const ticket = Symbol(source);
+      tickets.set(source, ticket);
       const loading = (async () => {
         try {
           await decoded(source);
         } catch {
-          settle(source, 'failed');
+          settle(source, 'failed', ticket);
           return false;
         }
-        settle(source, 'ready');
+        settle(source, 'ready', ticket);
         return true;
       })();
       loads.set(source, loading);
       return loading;
+    },
+    keep: (sources) => {
+      const kept = new Set(sources);
+      for (const source of loads.keys()) {
+        if (kept.has(source)) continue;
+        loads.delete(source);
+        states.delete(source);
+        tickets.delete(source);
+      }
     },
     subscribe: (listener) => {
       listeners.add(listener);
