@@ -21,8 +21,12 @@ PKGS := ./cmd/... ./internal/...
 # without anyone adding it. go-groups-check fails the gate if the two are not
 # exactly PKGS or overlap.
 GO_TEST_A := ./internal/httpapi ./internal/idle ./internal/movies ./internal/auth ./internal/money/... ./internal/calendar ./internal/tasks
+# The static group runs in CI's go-static job on every pull request, with no
+# database, because it reads files from both sides of the repo (buildtest
+# reads every tracked file). ci-changes.sh relies on it running every time.
+GO_TEST_STATIC := ./internal/buildtest
 # Shell text that prints group B's import paths, one per line.
-go-group-b = comm -23 <(go list $(PKGS) | sort) <(go list $(GO_TEST_A) | sort)
+go-group-b = comm -23 <(go list $(PKGS) | sort) <(go list $(GO_TEST_A) $(GO_TEST_STATIC) | sort)
 
 # CI runs the frontend tests as this many shards (vitest --shard=i/N). The
 # matrix in ci.yml lists the same count and a buildtest holds the two equal.
@@ -152,6 +156,7 @@ MOCK_PORT := $(lastword $(subst :, ,$(MOCK_ADDR)))
 #   is-port    1 to 5 digits, no leading zero (08080 would be 8080 to Go and Vite)
 #   is-ident   a lower-case identifier of at most 63 characters
 #   is-addr    host characters, a colon and a port, like 127.0.0.1:8402
+#   is-sha     a full commit sha: 40 lower-case hex digits
 override DIGITS := 0 1 2 3 4 5 6 7 8 9
 override LOWER  := a b c d e f g h i j k l m n o p q r s t u v w x y z
 override UPPER  := A B C D E F G H I J K L M N O P Q R S T U V W X Y Z
@@ -162,6 +167,8 @@ override is-port    = $(if $(and $(call exact,$(1)),$(if $(call drop-chars,$(1),
 override is-ident   = $(if $(and $(call exact,$(1)),$(if $(call drop-chars,$(1),$(LOWER) $(DIGITS) _),,yes),$(filter-out $(addsuffix %,$(DIGITS)),$(1))),$(if $(word 64,$(call spread,$(1),$(LOWER) $(DIGITS) _)),,yes))
 override is-addr    = $(if $(and $(call exact,$(1)),$(findstring :,$(1)),$(if $(call drop-chars,$(1),$(LOWER) $(UPPER) $(DIGITS) . : - [ ]),,yes)),$(call is-port,$(lastword $(subst :, ,$(1)))))
 override port-of    = $(lastword $(subst :, ,$(1)))
+override HEX := $(DIGITS) a b c d e f
+override is-sha     = $(if $(and $(call exact,$(1)),$(if $(call drop-chars,$(1),$(HEX)),,yes),$(word 40,$(call spread,$(1),$(HEX)))),$(if $(word 41,$(call spread,$(1),$(HEX))),,yes))
 
 # With WORKER set, DATABASE_URL is always the one built here from DEV_DB, so
 # worker-guard's check of DEV_DB covers it. One supplied from outside that
@@ -250,7 +257,7 @@ DB_ADMIN := docker compose exec -T db
 port-free = if (exec 3<>/dev/tcp/127.0.0.1/$(1)) 2>/dev/null; then \
 	echo "!! port $(1) is taken: another checkout or a server left running. Stop it, or export $(2)=... (see make ports)"; exit 1; fi
 
-.PHONY: help check ci-go ci-go-static ci-web ci-web-static test-a test-b go-groups-check ui-shards-check tools print-tool-versions \
+.PHONY: help check ci-go ci-go-static ci-web ci-web-static test-a test-b test-static go-groups-check ci-changes ui-shards-check tools print-tool-versions \
         k8s-check fmt fmt-check lint lint-fix vet test cover vuln types types-check openapi catalogue migrations-lock test-db-up test-db-down \
         ui-install ui-fmt ui-fmt-check ui-lint ui-typecheck ui-test ui-test-changed ui-deadcode ui-build ui-bundle ui-e2e ui-layout-report webui-check ui-check \
         build build-linux run dev dev-backend dev-frontend \
@@ -359,18 +366,34 @@ test: $(GOTESTSUM) test-db-up ## Go tests, race + cover, on this checkout's test
 test-a: ## Go tests for group A (GO_TEST_A)
 	@$(MAKE) --no-print-directory test PKGS='$(GO_TEST_A)'
 
-test-b: ## Go tests for every package not in group A
+test-b: ## Go tests for every package not in group A or the static group
 	@$(MAKE) --no-print-directory test PKGS="$$($(go-group-b) | tr '\n' ' ')"
 
-go-groups-check: ## Fail unless groups A and B are exactly every package, each once
-	@all=$$(go list $(PKGS) | sort); a=$$(go list $(GO_TEST_A) | sort); b=$$($(go-group-b)); \
+# No test-db-up: these packages open no database, and CI runs them in the
+# job that has none.
+test-static: $(GOTESTSUM) ## Go tests for the static group (GO_TEST_STATIC), no database
+	@$(GOTESTSUM) --format pkgname --format-hide-empty-pkg -- -race -cover -count=1 $(GO_TEST_STATIC)
+
+go-groups-check: ## Fail unless groups A, static and B are exactly every package, each once
+	@all=$$(go list $(PKGS) | sort); a=$$(go list $(GO_TEST_A) | sort); s=$$(go list $(GO_TEST_STATIC) | sort); b=$$($(go-group-b)); \
 	  test -n "$$a" || { echo "!! GO_TEST_A matches no package"; exit 1; }; \
-	  for p in $(GO_TEST_A); do test -n "$$(go list $$p 2>/dev/null)" || { echo "!! GO_TEST_A names $$p, which matches no package"; exit 1; }; done; \
-	  both=$$(comm -12 <(echo "$$a") <(echo "$$b")); \
-	  test -z "$$both" || { echo "!! in both groups: $$both"; exit 1; }; \
-	  union=$$(printf '%s\n%s\n' "$$a" "$$b" | grep -v '^$$' | sort); \
-	  test "$$union" = "$$all" || { echo "!! groups A and B are not exactly the packages:"; diff <(echo "$$all") <(echo "$$union"); exit 1; }; \
-	  echo "==> go test groups: $$(echo "$$a" | wc -l) in A, $$(echo "$$b" | wc -l) in B, $$(echo "$$all" | wc -l) in all"
+	  test -n "$$s" || { echo "!! GO_TEST_STATIC matches no package"; exit 1; }; \
+	  for p in $(GO_TEST_A) $(GO_TEST_STATIC); do test -n "$$(go list $$p 2>/dev/null)" || { echo "!! GO_TEST_A or GO_TEST_STATIC names $$p, which matches no package"; exit 1; }; done; \
+	  both=$$(printf '%s\n%s\n%s\n' "$$a" "$$s" "$$b" | grep -v '^$$' | sort | uniq -d); \
+	  test -z "$$both" || { echo "!! in two groups: $$both"; exit 1; }; \
+	  union=$$(printf '%s\n%s\n%s\n' "$$a" "$$s" "$$b" | grep -v '^$$' | sort); \
+	  test "$$union" = "$$all" || { echo "!! groups A, static and B are not exactly the packages:"; diff <(echo "$$all") <(echo "$$union"); exit 1; }; \
+	  echo "==> go test groups: $$(echo "$$a" | wc -l) in A, $$(echo "$$s" | wc -l) static, $$(echo "$$b" | wc -l) in B, $$(echo "$$all" | wc -l) in all"
+
+# CI's change detection. CHANGES_BASE is the pull request's base commit; the
+# diff is from its merge base with HEAD (three dots), the files GitHub shows,
+# renames as a delete and an add so both sides count. Empty CHANGES_BASE (a
+# push, a dispatch) turns everything on. Prints key=value lines.
+ci-changes: ## Which heavy CI jobs this change needs (CHANGES_BASE=<sha>; empty means all)
+	@$(if $(CHANGES_BASE),$(if $(call is-sha,$(CHANGES_BASE)),,$(error CHANGES_BASE must be a full commit sha, got '$(CHANGES_BASE)')))if [ -z '$(CHANGES_BASE)' ]; then bash .github/ci-changes.sh --all "not a pull request"; exit 0; fi; \
+	  files=$$(mktemp); trap 'rm -f "$$files"' EXIT; \
+	  git diff --no-renames --name-only -z '$(CHANGES_BASE)...HEAD' > "$$files" || { echo "!! git diff against $(CHANGES_BASE) failed" >&2; exit 1; }; \
+	  bash .github/ci-changes.sh < "$$files"
 
 cover: test-db-up ## Go coverage summary
 	@go test -race -coverprofile=coverage.out $(PKGS) >/dev/null && go tool cover -func=coverage.out | tail -1
