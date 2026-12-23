@@ -131,10 +131,10 @@ func TestClaimsSweep(t *testing.T) {
 	}
 	device := foundationDevice(t, db, "Hall", "hash-hall")
 	other := foundationDevice(t, db, "Den", "hash-den")
-	if err := db.DeviceEnrolCodeAdd(ctx, device.ID, "enrol-1", foundationAt.Add(-48*time.Hour)); err != nil {
+	if err := db.DeviceEnrollCodeAdd(ctx, device.ID, "enroll-1", foundationAt.Add(-48*time.Hour)); err != nil {
 		t.Fatal(err)
 	}
-	if err := db.DeviceEnrolCodeAdd(ctx, other.ID, "enrol-2", clk.Now().Add(time.Hour)); err != nil {
+	if err := db.DeviceEnrollCodeAdd(ctx, other.ID, "enroll-2", clk.Now().Add(time.Hour)); err != nil {
 		t.Fatal(err)
 	}
 
@@ -159,7 +159,7 @@ func TestClaimsSweep(t *testing.T) {
 		}
 		return rows[0][0]
 	}
-	for table, want := range map[string]string{"device_claims": "1", "device_enrol_codes": "1", "claim_throttle": "0"} {
+	for table, want := range map[string]string{"device_claims": "1", "device_enroll_codes": "1", "claim_throttle": "0"} {
 		if got := count(table); got != want {
 			t.Errorf("%s has %s rows left, want %s", table, got, want)
 		}

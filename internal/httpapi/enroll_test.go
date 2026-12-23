@@ -13,7 +13,7 @@ import (
 	"github.com/coltoneshaw/homedashboard/internal/wire"
 )
 
-func newEnrolCode(t *testing.T, ts *testServer, name string) (store.Device, string) {
+func newEnrollCode(t *testing.T, ts *testServer, name string) (store.Device, string) {
 	t.Helper()
 	d, code, err := ts.Auth.DeviceAdd(t.Context(), store.DeviceParams{Name: name, Kind: "wall"})
 	if err != nil {
@@ -22,22 +22,22 @@ func newEnrolCode(t *testing.T, ts *testServer, name string) (store.Device, stri
 	return d, code
 }
 
-func TestEnrolCodeRefusals(t *testing.T) {
+func TestEnrollCodeRefusals(t *testing.T) {
 	t.Parallel()
 	ts := newTestServer(t)
-	enrol := func(code string) *http.Response {
+	enroll := func(code string) *http.Response {
 		return apitest.Do(t, ts.Anonymous(), http.MethodPost, "/api/v1/session/device", wire.EnrollDevice{Token: code})
 	}
 
 	// Each refusal is the same 401 with the same sentence.
-	_, usedCode := newEnrolCode(t, ts, "Used")
-	apitest.WantStatus(t, enrol(usedCode), http.StatusNoContent)
-	_, expiredCode := newEnrolCode(t, ts, "Expired")
-	revoked, revokedCode := newEnrolCode(t, ts, "Revoked")
+	_, usedCode := newEnrollCode(t, ts, "Used")
+	apitest.WantStatus(t, enroll(usedCode), http.StatusNoContent)
+	_, expiredCode := newEnrollCode(t, ts, "Expired")
+	revoked, revokedCode := newEnrollCode(t, ts, "Revoked")
 	if err := ts.DB.DeviceRevoke(t.Context(), revoked.ID); err != nil {
 		t.Fatal(err)
 	}
-	ts.Clock.Advance(auth.EnrolCodeLife + time.Second)
+	ts.Clock.Advance(auth.EnrollCodeLife + time.Second)
 
 	details := make([]string, 0, 6)
 	for name, code := range map[string]string{
@@ -48,7 +48,7 @@ func TestEnrolCodeRefusals(t *testing.T) {
 		"trailing period": usedCode + ".",
 		"inner space":     usedCode[:10] + " " + usedCode[10:],
 	} {
-		resp := enrol(code)
+		resp := enroll(code)
 		details = append(details, apitest.WantProblem(t, resp, http.StatusUnauthorized))
 		if setCookie(resp, auth.DeviceCookieName) != nil {
 			t.Fatalf("%s: a refused code set a cookie", name)
@@ -61,11 +61,11 @@ func TestEnrolCodeRefusals(t *testing.T) {
 	}
 }
 
-func TestEnrolCodeWorksOnceForAnHour(t *testing.T) {
+func TestEnrollCodeWorksOnceForAnHour(t *testing.T) {
 	t.Parallel()
 	ts := newTestServer(t)
-	_, code := newEnrolCode(t, ts, "Hall")
-	ts.Clock.Advance(auth.EnrolCodeLife - time.Second)
+	_, code := newEnrollCode(t, ts, "Hall")
+	ts.Clock.Advance(auth.EnrollCodeLife - time.Second)
 	resp := apitest.Do(t, ts.Anonymous(), http.MethodPost, "/api/v1/session/device", wire.EnrollDevice{Token: code})
 	apitest.WantStatus(t, resp, http.StatusNoContent)
 	c := setCookie(resp, auth.DeviceCookieName)
@@ -98,7 +98,7 @@ func TestEnrolledTokenSurvivesUntilARedeem(t *testing.T) {
 func TestTwoRedeemsAtOnceGiveOneSuccess(t *testing.T) {
 	t.Parallel()
 	ts := newTestServer(t)
-	_, code := newEnrolCode(t, ts, "Race")
+	_, code := newEnrollCode(t, ts, "Race")
 	const n = 8
 	var wg sync.WaitGroup
 	statuses := make([]int, n)
@@ -129,7 +129,7 @@ func TestTwoRedeemsAtOnceGiveOneSuccess(t *testing.T) {
 // A browser that is already an enrolled screen opens a link for another
 // device. The link must work on a locked screen (nobody is there to give a
 // PIN), and the lock goes with the screen: a link never sheds it.
-func TestEnrolLinkCarriesTheLock(t *testing.T) {
+func TestEnrollLinkCarriesTheLock(t *testing.T) {
 	t.Parallel()
 	for _, tc := range []struct {
 		name   string
@@ -152,7 +152,7 @@ func TestEnrolLinkCarriesTheLock(t *testing.T) {
 					}
 				}
 			}
-			_, code := newEnrolCode(t, ts, "Replacement")
+			_, code := newEnrollCode(t, ts, "Replacement")
 			resp := apitest.Do(t, browser, http.MethodPost, "/api/v1/session/device", wire.EnrollDevice{Token: code})
 			apitest.WantStatus(t, resp, http.StatusNoContent)
 			c := setCookie(resp, auth.DeviceCookieName)

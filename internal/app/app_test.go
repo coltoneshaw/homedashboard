@@ -53,7 +53,7 @@ func cli(t *testing.T, a *App, stdin string, args ...string) (string, error) {
 	return out.String(), err
 }
 
-var enrolLink = regexp.MustCompile(`http://wall\.test/enroll#(\S+)`)
+var enrollLink = regexp.MustCompile(`http://wall\.test/enroll#(\S+)`)
 
 // browser is a cookie jar and a server, enough to walk the enroll flow.
 type browser struct {
@@ -121,7 +121,7 @@ func TestAnEmptyDatabaseReachesAdminWithTwoCommands(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	link := enrolLink.FindStringSubmatch(out)
+	link := enrollLink.FindStringSubmatch(out)
 	if link == nil || !strings.Contains(out, `Added the browser device "Hall tablet"`) {
 		t.Fatalf("device add printed %q", out)
 	}
@@ -254,7 +254,7 @@ func TestDeviceAdd(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !strings.Contains(out, `Added the wall device "Living room wall"`) || enrolLink.FindString(out) == "" {
+	if !strings.Contains(out, `Added the wall device "Living room wall"`) || enrollLink.FindString(out) == "" {
 		t.Fatalf("printed %q", out)
 	}
 	// The link is a line of its own with nothing before or after it, so it
@@ -265,7 +265,7 @@ func TestDeviceAdd(t *testing.T) {
 			own = append(own, line)
 		}
 	}
-	if len(own) != 1 || own[0] != strings.TrimSpace(own[0]) || !enrolLink.MatchString(own[0]) || enrolLink.FindString(own[0]) != own[0] {
+	if len(own) != 1 || own[0] != strings.TrimSpace(own[0]) || !enrollLink.MatchString(own[0]) || enrollLink.FindString(own[0]) != own[0] {
 		t.Fatalf("the link is not alone on its line: %q", own)
 	}
 	if !strings.Contains(out, "works once and lapses in an hour") {
@@ -327,7 +327,7 @@ func TestASeededKidOpensTheirMoneyPage(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	link := enrolLink.FindStringSubmatch(out)
+	link := enrollLink.FindStringSubmatch(out)
 	if link == nil {
 		t.Fatalf("seed printed %q", out)
 	}
@@ -479,7 +479,7 @@ func TestRunServesAndShutsDown(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	_, token, err := a.Auth.EnrolDevice(t.Context(), code, false)
+	_, token, err := a.Auth.EnrollDevice(t.Context(), code, false)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -661,7 +661,7 @@ func TestRunLetsARequestInFlightFinish(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	_, token, err := a.Auth.EnrolDevice(t.Context(), code, false)
+	_, token, err := a.Auth.EnrollDevice(t.Context(), code, false)
 	if err != nil {
 		t.Fatal(err)
 	}

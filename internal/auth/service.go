@@ -107,7 +107,7 @@ func (s *Service) PublicURL() string { return strings.TrimRight(s.cfg.PublicURL,
 
 // EnrollURL is the link that enrolls a browser as a device. The enroll code
 // rides in the fragment, which browsers never send to a server or write to its
-// logs. It works once, for an hour (EnrolCodeLife).
+// logs. It works once, for an hour (EnrollCodeLife).
 func (s *Service) EnrollURL(code string) string { return s.PublicURL() + "/enroll#" + code }
 
 // Identity is a principal and the rows it was resolved from.
