@@ -7,6 +7,7 @@ import { MoreLine } from '../layout/MoreLine';
 import { Tile } from '../layout/Tile';
 import { useFitting } from '../layout/useFitting';
 import fit from '../layout/fit.module.css';
+import scale from '../layout/tileType.module.css';
 import { TickRow } from '../tasks/TickRow';
 import { PersonAvatar } from './PersonAvatar';
 
@@ -71,7 +72,9 @@ export function PersonCard({
     <Group gap="sm" wrap="nowrap">
       <PersonAvatar name={name} color={color} />
       <Stack gap={0}>
-        <Title order={3}>{name}</Title>
+        <Title order={3} className={pick(scale, 'name')}>
+          {name}
+        </Title>
         <Text size="sm">
           {left === 0 ? 'All done' : `${left} left`}
           {hiddenLeft > 0 ? ` · ${hiddenLeft} more inside` : ''}

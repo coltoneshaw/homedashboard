@@ -90,12 +90,35 @@ export function useFitting<Element extends HTMLElement>(
     const line = box.querySelector<HTMLElement>(':scope > [data-more]');
     const room = box.clientHeight;
     const top = box.getBoundingClientRect().top;
-    const isRoomy = !line || room === 0 || line.getBoundingClientRect().bottom - top <= room + 1;
+    // The last row drawn and the line both end inside the box: a row is whole or not drawn.
+    const last = [...box.children].findLast(
+      (element) => element instanceof HTMLElement && element.dataset['more'] === undefined,
+    );
+    const isLastWhole =
+      !last || room === 0 || last.getBoundingClientRect().bottom - top <= room + 1;
+    const isRoomy =
+      isLastWhole && (!line || room === 0 || line.getBoundingClientRect().bottom - top <= room + 1);
     setFit(
       isRoomy || shown <= 1
         ? { signature, level, shown, isChecked: true }
         : { signature, level, shown: shown - 1 },
     );
+  }, [level, shown, isChecked, signature]);
+  // Once settled, a row that changes height on its own (a font arriving, a name
+  // wrapping) without the box changing measures everything again.
+  useLayoutEffect(() => {
+    const box = reference.current;
+    if (!box || !isChecked) return undefined;
+    const rows = [...box.children].filter((element) => element instanceof HTMLElement);
+    const heights = () => rows.map((element) => element.offsetHeight).join(',');
+    const settled = heights();
+    const observer = new ResizeObserver(() => {
+      if (heights() !== settled) setFit({ signature, level: 0, shown: null });
+    });
+    for (const row of rows) observer.observe(row);
+    return () => {
+      observer.disconnect();
+    };
   }, [level, shown, isChecked, signature]);
   return { ref: reference, level, shown };
 }
