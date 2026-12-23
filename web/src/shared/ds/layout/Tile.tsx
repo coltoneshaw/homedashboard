@@ -47,7 +47,7 @@ interface TileProperties extends Pick<PaperProps, 'h'> {
   */
   tone?: keyof typeof variants;
   /**
-  A person's colour as the background, for a tile that belongs to them. Wins over tone.
+  A person's color as the background, for a tile that belongs to them. Wins over tone.
   */
   color?: string;
   /**

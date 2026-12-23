@@ -66,7 +66,7 @@ function KindOfText({ kind = 'body', tone = 'plain', phone, className, ...rest }
 
 /**
 Words on a screen. A screen says how heavy with `kind`, how loud with `tone`
-and how big with `size`; it never picks a colour or a weight. A note under
+and how big with `size`; it never picks a color or a weight. A note under
 something is `size="sm" tone="quiet"`.
 */
 export const Text = createPolymorphicComponent<'p', TextProperties>(KindOfText);

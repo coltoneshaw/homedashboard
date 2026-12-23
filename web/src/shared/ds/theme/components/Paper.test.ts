@@ -11,12 +11,12 @@ const css = readFileSync(
 describe('a dashed panel (the Notice behind empty, loading and error)', () => {
   const block = /&\[data-variant='dashed'\]\s*\{([^}]*)\}/.exec(css)?.[1] ?? '';
 
-  it('keeps the colours of the tile it sits on, so it reads on a dark tile', () => {
+  it('keeps the colors of the tile it sits on, so it reads on a dark tile', () => {
     expect(block).toContain('--mantine-color-text: inherit');
     expect(block).toContain('--mantine-color-dimmed: inherit');
   });
 
-  it('draws its dashes in the text colour, not a fixed light-tile border', () => {
+  it('draws its dashes in the text color, not a fixed light-tile border', () => {
     expect(block).toMatch(/border-color:\s*color-mix\([^)]*currentcolor/);
   });
 });

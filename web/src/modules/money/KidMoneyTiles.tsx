@@ -41,7 +41,7 @@ const NO_SPENDING = {
 };
 
 /**
-The kid this board is for, by their colour; the family's own colour when it has none.
+The kid this board is for, by their color; the family's own color when it has none.
 */
 function useKidColor(): string | undefined {
   const personId = useFrame()?.personId;
@@ -102,7 +102,7 @@ export function KidGoalTile({ size }: WidgetProperties<unknown>) {
                   ['--drawing-height' as string]: '100%',
                 }}
               >
-                {/* The tile is already painted in the kid's colour; the arc stays dark so it shows on it. */}
+                {/* The tile is already painted in the kid's color; the arc stays dark so it shows on it. */}
                 <Ring value={goal.percent} label={goal.name} />
               </Box>
             </Box>

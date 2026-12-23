@@ -26,7 +26,7 @@ const amount = (value: number) => signed(value, dollars(Math.abs(value)));
 
 /**
 Today's line: a small drawing of the price through the day. It takes the
-colour of the text round it.
+color of the text round it.
 */
 function Line({
   points,

@@ -15,8 +15,8 @@ const SweepJobName = "auth.sweep"
 // SweepEvery is how often the sweep runs.
 const SweepEvery = 10 * time.Minute
 
-// SweepJob clears what claims and enrol links leave behind: claims that
-// lapsed more than an hour ago, enrol codes used or lapsed more than a day
+// SweepJob clears what claims and enroll links leave behind: claims that
+// lapsed more than an hour ago, enroll codes used or lapsed more than a day
 // ago, and wrong-code counts that ran out. A device claimed but never finished
 // stays, like an unopened link: Admin shows it "Never seen" with Remove.
 func SweepJob(db *store.DB) worker.Job {

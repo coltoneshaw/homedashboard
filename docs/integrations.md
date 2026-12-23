@@ -6,7 +6,7 @@ How the dashboard talks to anything that is not it: Home Assistant, a calendar, 
 
 | What | Where | Why |
 |---|---|---|
-| Secrets: tokens, passwords, client ids and client secrets | the server's environment, `INTEGRATION_<KEY>_<NAME>` | a secret never reaches the database, a backup, a log line or a screen. On the cluster it is a Kubernetes secret |
+| Secrets: tokens, passwords, client ids and client secrets | the server's environment, `INTEGRATION_<KEY>_<NAME>` | a secret never reaches the database, a backup, a log line or a screen. Under Compose it is in the env file; the reference manifests make it a Kubernetes secret |
 | The permission a parent gives with OAuth (a refresh token) | `integration_accounts`, sealed with a key that is only in the environment (`INTEGRATIONS_SEAL_KEY`) | it is the one secret the server has to write while it runs. Without the key it is noise (section 6) |
 | Settings that are not secret: an address, which calendar, how often | the `integrations` table, set by a parent in Admin | a parent can change them without a redeploy |
 | What the system is and what it needs | the module's code, as a `home.Integration` | Admin, the checks and `kit.Connect` all read the one declaration |

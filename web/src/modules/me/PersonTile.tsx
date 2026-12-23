@@ -11,7 +11,7 @@ How many tasks a person's card lists; the rest are behind their name.
 const cardLimit = 3;
 
 /**
-One person's card on a board, in their colour: what is left for them today
+One person's card on a board, in their color: what is left for them today
 and one goal. Their name opens the whole list.
 */
 export function PersonTile({ settings }: WidgetProperties<{ personId: number }>) {

@@ -9,14 +9,14 @@ What a panel is, inside a tile or a page.
 - plain: a surface, nothing more.
 - outlined: one thing in a list of things, on a page with no tiles (Admin).
 - surface: raised from its tile; the thing that is on or playing.
-- accent: the one that is on, in the family's colour.
+- accent: the one that is on, in the family's color.
 - contrast: dark, for a picture or a camera.
 - glass: dark and see-through, a card over a photo.
 - fill: tinted, to hold a group together.
 - lane: one column or row among several alike.
 - dashed: a place where something could go.
 - group: a quiet frame around related controls.
-- urgent: it needs someone now; the attention colour, filled.
+- urgent: it needs someone now; the attention color, filled.
 */
 type PanelKind =
   | 'plain'
@@ -38,7 +38,7 @@ interface PanelProperties extends Omit<
 > {
   kind?: PanelKind;
   /**
-  A person's colour, for a `fill` that is theirs: their bar across a week.
+  A person's color, for a `fill` that is theirs: their bar across a week.
   */
   personColor?: string;
 }
@@ -73,7 +73,7 @@ function KindOfPanel({ kind = 'plain', personColor, className, ...rest }: PanelP
 /**
 A box that holds something inside a tile or a page. A screen says what the
 box is with `kind` and how roomy with `p`; it never picks a border, a
-background or a colour. The outer box of anything on a board is a `Tile`,
+background or a color. The outer box of anything on a board is a `Tile`,
 not this.
 */
 export const Panel = createPolymorphicComponent<'div', PanelProperties>(KindOfPanel);

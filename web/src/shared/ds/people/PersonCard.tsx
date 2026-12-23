@@ -42,7 +42,7 @@ interface PersonCardProperties {
 }
 
 /**
-One person's corner of the Today screen, in their colour: what is left for
+One person's corner of the Today screen, in their color: what is left for
 them today, and one goal. When they have more to do than the card shows it says
 how many more, and tapping their name opens the whole list.
 */

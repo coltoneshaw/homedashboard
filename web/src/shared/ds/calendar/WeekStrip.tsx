@@ -9,7 +9,7 @@ interface WeekLine {
   id: string;
   text: string;
   /**
-  Colours of the people it is for; empty means everyone.
+  Colors of the people it is for; empty means everyone.
   */
   colors: readonly string[];
 }

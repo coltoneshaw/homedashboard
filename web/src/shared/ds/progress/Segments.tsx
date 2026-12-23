@@ -10,7 +10,7 @@ interface SegmentsProperties {
   */
   label: string;
   /**
-  Fill colour; the default is the primary colour.
+  Fill color; the default is the primary color.
   */
   color?: string;
   size?: 'sm' | 'md' | 'lg';

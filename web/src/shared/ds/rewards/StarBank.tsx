@@ -6,7 +6,7 @@ import { StarRow } from '../progress/StarRow';
 
 interface StarBankProperties {
   /**
-  The colour of each star in the bank, in the order earned.
+  The color of each star in the bank, in the order earned.
   */
   earned: readonly string[];
   /**

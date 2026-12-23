@@ -25,8 +25,8 @@ const looks: Record<BadgeTone, Pick<MantineBadgeProperties, 'color' | 'variant'>
 interface BadgeProperties extends Omit<MantineBadgeProperties, 'color' | 'variant'> {
   tone?: BadgeTone;
   /**
-  A person's colour, for a badge that is about that person. It wins over
-  the tone: a person's colour always means that person.
+  A person's color, for a badge that is about that person. It wins over
+  the tone: a person's color always means that person.
   */
   personColor?: string;
 }
@@ -38,7 +38,7 @@ function ToneOfBadge({ tone = 'strong', personColor, ...rest }: BadgeProperties)
 
 /**
 The one badge: a status or a count, never a button. A screen says what the
-badge means with `tone` and how big with `size`; it never picks a colour or
+badge means with `tone` and how big with `size`; it never picks a color or
 a variant.
 */
 export const Badge = createPolymorphicComponent<'div', BadgeProperties>(ToneOfBadge);

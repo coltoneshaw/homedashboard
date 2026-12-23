@@ -34,7 +34,7 @@ function KindOfButton({ kind = 'primary', ...rest }: ButtonProperties) {
 
 /**
 The one button. A screen says what the button is for with `kind` and how big
-with `size`; it never picks a colour or a variant. It is Mantine's button
+with `size`; it never picks a color or a variant. It is Mantine's button
 underneath, so `leftSection`, `loading`, `component={Link}` and the rest
 work as they do there.
 */

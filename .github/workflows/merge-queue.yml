@@ -1,7 +1,7 @@
 name: Merge queue
 
 # GitHub's own merge queue is not available to a private personal repository,
-# so this is the nearest thing. A pull request labelled `queue` is brought up
+# so this is the nearest thing. A pull request labeled `queue` is brought up
 # to date with main, put through the gate (go, web, image, e2e) on that exact head,
 # and squash-merged, one at a time, oldest label first. The queue never
 # decides readiness: the owner or steward adds the label once reviews are

@@ -360,7 +360,7 @@ func (s *Server) setIntegration(ctx context.Context, in *setIntegrationInput) (*
 	if err := s.db.IntegrationSet(ctx, in.Key, settings); err != nil {
 		return nil, kit.Fail(ctx, s.log, err)
 	}
-	// What was known about reaching it was learnt with the old settings.
+	// What was known about reaching it was learned with the old settings.
 	if err := kit.Clear(ctx, s.home, "admin.integration", in.Key); err != nil {
 		return nil, kit.Fail(ctx, s.log, err)
 	}

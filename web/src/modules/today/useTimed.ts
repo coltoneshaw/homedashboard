@@ -7,7 +7,7 @@ const todayKeys = keysFor('today');
 const MINUTE = 60_000;
 
 /**
-Today's leave times with the people they belong to. Names and colours come
+Today's leave times with the people they belong to. Names and colors come
 from the family the server keeps, never from a sample.
 */
 export function useLeaveTimes() {

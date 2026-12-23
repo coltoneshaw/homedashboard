@@ -28,7 +28,7 @@ of the board or the design system working among the rest, with the made-up
 family (Alex, Jo, Finn, Wren) and a made-up thing, "The camping trip".
 */
 
-// The made-up family's faces, in the sample colours.
+// The made-up family's faces, in the sample colors.
 const [first, second, third, fourth] = samplePeople;
 const faces = [
   { name: 'Alex', color: first.color },

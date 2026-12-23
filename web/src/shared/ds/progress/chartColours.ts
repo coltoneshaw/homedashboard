@@ -1,6 +1,6 @@
 /*
-The colours a chart or a bar is drawn in, named by what they say. A screen
-asks for the meaning and the design system answers; it never names a colour.
+The colors a chart or a bar is drawn in, named by what they say. A screen
+asks for the meaning and the design system answers; it never names a color.
 */
 
 const attention = 'var(--mantine-color-coral-6)';
@@ -8,7 +8,7 @@ const active = 'var(--wall-active, var(--mantine-primary-color-filled))';
 
 /**
 How full a limit is, as the fill of its bar: plain until it is close, then
-the attention colour, and at its strongest when it is over.
+the attention color, and at its strongest when it is over.
 */
 export function limitFill(percent: number): string {
   if (percent >= 100) return attention;

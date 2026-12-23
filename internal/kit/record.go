@@ -78,7 +78,7 @@ type Entry struct {
 // maxChanges is the most changes kept with one entry; the rest are counted.
 const maxChanges = 150
 
-// Fact is one labelled value of an entry: {"Fetched", "12"}.
+// Fact is one labeled value of an entry: {"Fetched", "12"}.
 type Fact struct {
 	Label, Value string
 }

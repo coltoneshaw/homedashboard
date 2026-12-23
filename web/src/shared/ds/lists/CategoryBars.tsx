@@ -31,14 +31,14 @@ interface CategoryBarsProperties {
   label: string;
   categories: readonly CategoryBar[];
   /**
-  The percent from which a bar turns to the warning colour. Default 85.
+  The percent from which a bar turns to the warning color. Default 85.
   */
   closeAt?: number;
 }
 
 /**
 A list of named bars, each showing how much of a limit is used: red at or over
-the limit, orange when close, the normal colour otherwise. Amounts show only
+the limit, orange when close, the normal color otherwise. Amounts show only
 for rows that have one.
 */
 export function CategoryBars({ label, categories, closeAt = 85 }: CategoryBarsProperties) {

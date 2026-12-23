@@ -2,7 +2,7 @@ import { ColorSwatch, Group } from '@mantine/core';
 
 interface PersonDotsProperties {
   /**
-  One colour per person involved. Leave empty for the whole family.
+  One color per person involved. Leave empty for the whole family.
   */
   colors: readonly string[];
 }

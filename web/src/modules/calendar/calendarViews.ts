@@ -137,7 +137,7 @@ export function aheadOf(
 
 /**
 Whether an event is one person's and lasts more than a day: drawn as a bar
-across the week in their colour.
+across the week in their color.
 */
 function isSpan(event: CalendarEvent, timeZone: string): boolean {
   const { first, last } = daysOf(event, timeZone);

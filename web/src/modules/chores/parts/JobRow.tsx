@@ -10,7 +10,7 @@ interface JobRowProperties {
   */
   onTick: (isDone: boolean) => void;
   /**
-  The colour of whoever the job is shown under.
+  The color of whoever the job is shown under.
   */
   color?: string;
   size?: 'md' | 'lg';

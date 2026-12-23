@@ -14,7 +14,7 @@ interface MealPictureProperties {
   */
   src?: string;
   /**
-  The tile colour when there is no picture.
+  The tile color when there is no picture.
   */
   color?: 'sun' | 'coral' | 'chalk';
 }

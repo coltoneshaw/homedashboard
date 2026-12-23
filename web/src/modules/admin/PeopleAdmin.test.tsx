@@ -95,7 +95,7 @@ function familyServer() {
 const row = (name: string) => within(screen.getByRole('row', { name: new RegExp(name) }));
 
 describe('PeopleAdmin', () => {
-  it('offers a new person only the colours nobody has', async () => {
+  it('offers a new person only the colors nobody has', async () => {
     familyServer();
     renderUi(<PeopleAdmin />, { surface: 'admin' });
     await userEvent.click(await screen.findByRole('button', { name: 'Add a person' }));

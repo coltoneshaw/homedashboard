@@ -22,7 +22,7 @@ interface TickRowProperties {
   */
   size?: 'md' | 'lg';
   /**
-  Fills the tick with a person's colour instead of the default.
+  Fills the tick with a person's color instead of the default.
   */
   color?: string;
   /**

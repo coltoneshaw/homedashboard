@@ -16,7 +16,7 @@ interface TitleProperties extends Omit<
 /**
 A heading. `order` is its place in the page's outline, and decides how it
 looks; `size="h4"` is for the rare heading that must sit at one level and
-look like another. A screen never picks its colour, weight or typeface.
+look like another. A screen never picks its color, weight or typeface.
 */
 export function Title({ phone, className, ...rest }: TitleProperties) {
   const own = phone ? phoneRoleClass(phone) : undefined;

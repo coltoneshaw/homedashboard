@@ -13,11 +13,11 @@ interface MonthEvent {
   */
   date: string;
   /**
-  The colour of the person it is for. Leave out for the whole family.
+  The color of the person it is for. Leave out for the whole family.
   */
   color?: string;
   /**
-  The colours of everyone it is for, when it is on two calendars: drawn side
+  The colors of everyone it is for, when it is on two calendars: drawn side
   by side. Leave out for one person's.
   */
   colors?: readonly string[];
@@ -46,8 +46,8 @@ interface Payload {
 
 /**
 A month at a glance, on Mantine's MonthView: every day the same size, weeks
-starting on Monday, today marked, and each event in its person's colour
-(yellow for the whole family). An event on two calendars is in both colours
+starting on Monday, today marked, and each event in its person's color
+(yellow for the whole family). An event on two calendars is in both colors
 with a light tag of initials.
 */
 export function MonthGrid({ month, events, onPick }: MonthGridProperties) {

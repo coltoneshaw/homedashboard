@@ -19,9 +19,9 @@ type IconSize = keyof typeof iconPx;
 /**
 What state the thing the icon stands for is in.
 
-- inherit: the colour of what it sits in: a button, a sentence.
+- inherit: the color of what it sits in: a button, a sentence.
 - quiet: there, and not in use: inactive.
-- active: on, picked, or the one being used; the theme's `active` colour.
+- active: on, picked, or the one being used; the theme's `active` color.
 - disabled: cannot be used now.
 - attention: someone should look at this.
 */
@@ -46,15 +46,15 @@ interface IconProperties {
   */
   label?: string;
   /**
-  Where it sits, for a part of the design system that places it: never a size or a colour.
+  Where it sits, for a part of the design system that places it: never a size or a color.
   */
   className?: string;
 }
 
 /**
 One icon, drawn the one way icons are drawn here: one of six sizes, one
-weight of line, and a colour that says what state it is in. A screen never
-gives an icon a number for its size or a colour of its own.
+weight of line, and a color that says what state it is in. A screen never
+gives an icon a number for its size or a color of its own.
 */
 export function Icon({
   of: Picture,

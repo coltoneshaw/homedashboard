@@ -67,14 +67,14 @@ function inputOf(profile: Profile): PersonInput {
   };
 }
 
-// The colours a person can still be: the list, less what the others have.
+// The colors a person can still be: the list, less what the others have.
 function freeColours(people: readonly Profile[], id?: string): string[] {
   const taken = new Set(people.filter((person) => person.id !== id).map((person) => person.color));
-  return personColours.map((colour) => colour.value).filter((colour) => !taken.has(colour));
+  return personColours.map((color) => color.value).filter((color) => !taken.has(color));
 }
 
 /**
-Admin, People: the family as the server keeps it. Profiles, colours, roles
+Admin, People: the family as the server keeps it. Profiles, colors, roles
 and PINs; what is changed here is what every screen shows.
 */
 export function PeopleAdmin() {
@@ -129,7 +129,7 @@ export function PeopleAdmin() {
               key: 'color',
               label: 'Color',
               isRequired: true,
-              // A colour is one person's: only the ones nobody else has are offered.
+              // A color is one person's: only the ones nobody else has are offered.
               swatches: (draft) => freeColours(rows, draft.id),
               pattern: /^#[\da-f]{6}$/i,
               patternError: 'Pick a color',

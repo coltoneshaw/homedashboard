@@ -55,7 +55,7 @@ func TestIntegrations(t *testing.T) {
 		t.Fatalf("failing after working: ok at %v, failure of %d, %v", strava.OKAt, len(strava.Failure), err)
 	}
 
-	// Setting it up forgets what was learnt with the old settings.
+	// Setting it up forgets what was learned with the old settings.
 	if err := db.IntegrationSet(ctx, "strava", map[string]string{"club": "family"}); err != nil {
 		t.Fatal(err)
 	}

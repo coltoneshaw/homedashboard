@@ -224,7 +224,7 @@ func (db *DB) ClaimThrottleSaveTx(ctx context.Context, tx Tx, th ClaimThrottle) 
 }
 
 // ClaimsSweep deletes what is no longer of use: claims that lapsed more than
-// an hour ago, enrol codes used or lapsed more than a day ago, and wrong-code
+// an hour ago, enroll codes used or lapsed more than a day ago, and wrong-code
 // counts whose window ended an hour ago. It returns how many rows went.
 func (db *DB) ClaimsSweep(ctx context.Context) (int, error) {
 	now := db.Now()
@@ -235,7 +235,7 @@ func (db *DB) ClaimsSweep(ctx context.Context) (int, error) {
 	}{
 		{"sweep device claims", `DELETE FROM device_claims WHERE expires_at < $1`, now.Add(-time.Hour)},
 		{
-			"sweep enrol codes",
+			"sweep enroll codes",
 			`DELETE FROM device_enrol_codes WHERE used_at < $1 OR expires_at < $1`, now.Add(-24 * time.Hour),
 		},
 		{"sweep claim throttle", `DELETE FROM claim_throttle WHERE started_at < $1`, now.Add(-2 * time.Hour)},

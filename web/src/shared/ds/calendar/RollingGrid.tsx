@@ -47,7 +47,7 @@ const weekdays = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 
 /**
 A run of whole weeks from a Monday, laid out like the month: every day the
-same size, today marked, each event in its person's colour. It is the
+same size, today marked, each event in its person's color. It is the
 month's other shape, for a wall that shows what is coming and not the
 weeks that are over.
 */

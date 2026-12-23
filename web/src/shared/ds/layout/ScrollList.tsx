@@ -20,7 +20,7 @@ One row: whose it is, what it is called, and what more there is to say.
 interface ScrollListRow {
   id: string;
   /**
-  Whose it is, as faces. Each person's colour is theirs, as stored.
+  Whose it is, as faces. Each person's color is theirs, as stored.
   */
   people?: readonly { name: string; color: string }[];
   name: string;

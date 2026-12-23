@@ -66,9 +66,9 @@ const outline = `${rem(borderPx)} solid var(--wall-border)`;
 const hardShadow = (px: number) => `${rem(px)} ${rem(px)} 0 var(--wall-shadow)`;
 
 /**
-The primary colour is dark in the light scheme and light in the dark one, so
+The primary color is dark in the light scheme and light in the dark one, so
 what is written on it has to flip too. Mantine cannot work that out for a
-virtual colour, so the text colour is a variable the scheme sets.
+virtual color, so the text color is a variable the scheme sets.
 */
 const variantColors: VariantColorsResolver = (input) => {
   const resolved = defaultVariantColorsResolver(input);
@@ -81,7 +81,7 @@ const variantColors: VariantColorsResolver = (input) => {
 /**
 The wall's Mantine theme for one preset. This is the only source of the wall's
 look: components are Mantine components configured here, and a preset changes
-colours by changing the tuples this function hands to the theme engine.
+colors by changing the tuples this function hands to the theme engine.
 */
 export function createWallTheme(preset: WallPreset): MantineThemeOverride {
   return createTheme({
@@ -240,7 +240,7 @@ export function createWallTheme(preset: WallPreset): MantineThemeOverride {
           mode: 'static',
           weekdayFormat: 'ddd',
           consistentWeeks: false,
-          // No weekend colour: red on the wall means something needs attention.
+          // No weekend color: red on the wall means something needs attention.
           weekendDays: [],
         },
         classNames: monthViewClasses,
