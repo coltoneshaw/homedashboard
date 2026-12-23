@@ -200,9 +200,14 @@ const blockOrder: readonly WriteBlock[] = [
 
 /**
 Each reason the calendars give for not taking an event, once, in the order
-they are said.
+they are said, and `other` last for any this screen does not know yet (a
+newer server's), said plainly rather than left out.
 */
-export function blocksOf(feeds: readonly CalendarFeed[]): WriteBlock[] {
-  const given = new Set(feeds.map((feed) => feed.writeBlock));
-  return blockOrder.filter((block) => given.has(block));
+export function blocksOf(feeds: readonly CalendarFeed[]): (WriteBlock | 'other')[] {
+  const given = new Set<string | undefined>(feeds.map((feed) => feed.writeBlock));
+  const known = blockOrder.filter((block) => given.has(block));
+  const isOther = [...given].some(
+    (block) => block !== undefined && blockOrder.every((each) => each !== block),
+  );
+  return isOther ? [...known, 'other'] : known;
 }

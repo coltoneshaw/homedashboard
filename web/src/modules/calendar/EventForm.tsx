@@ -144,7 +144,7 @@ function Drafting({
 What each reason says, and where a parent mends it.
 */
 const why: Record<
-  WriteBlock,
+  WriteBlock | 'other',
   { sentence: string; mend?: { to: string; label: string; hint?: string } }
 > = {
   readOnlyGrant: {
@@ -168,6 +168,11 @@ const why: Record<
   notConnected: {
     sentence: 'Google is not connected.',
     mend: { to: '/admin/integrations', label: 'Connect' },
+  },
+  // A reason from a newer server than this screen knows.
+  other: {
+    sentence: 'Google or the wall does not allow adding here.',
+    mend: { to: '/admin/calendar', label: 'Admin, Calendar' },
   },
 };
 

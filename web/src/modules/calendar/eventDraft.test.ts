@@ -91,13 +91,21 @@ describe('why no calendar takes an event', () => {
     },
     { what: 'nothing for writable calendars', blocks: [undefined, undefined] as const, said: [] },
     {
+      what: 'one it does not know last, once',
+      blocks: ['fromANewerServer', 'private', 'alsoNew'] as const,
+      said: ['private', 'other'],
+    },
+    {
       what: 'every reason',
       blocks: ['private', 'notShown', 'readOnlyCalendar', 'readOnlyGrant', 'notConnected'] as const,
       said: ['readOnlyGrant', 'readOnlyCalendar', 'notShown', 'private', 'notConnected'],
     },
   ])('says $what', ({ blocks, said }) => {
+    // A newer server may send a reason this screen does not know yet.
     const feeds = blocks.map((writeBlock, index) =>
-      calendarFeed({ id: index + 1, ...(writeBlock && { canWrite: false, writeBlock }) }),
+      Object.assign(calendarFeed({ id: index + 1, canWrite: writeBlock === undefined }), {
+        writeBlock,
+      }),
     );
     expect(blocksOf(feeds)).toEqual(said);
   });

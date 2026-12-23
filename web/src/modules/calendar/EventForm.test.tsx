@@ -56,8 +56,9 @@ function open({
 }
 
 // A calendar Add does not work on, and why, as the server says.
-function blocked(writeBlock: WriteBlock) {
-  return calendarFeed({ id: 9, canWrite: false, writeBlock });
+function blocked(writeBlock: WriteBlock | 'fromANewerServer') {
+  // A newer server may send a reason this screen does not know yet.
+  return Object.assign(calendarFeed({ id: 9, canWrite: false }), { writeBlock });
 }
 
 async function form() {
@@ -230,6 +231,12 @@ describe('Add event', () => {
       link: { name: 'Connect', href: '/admin/integrations' },
       hint: undefined,
     },
+    {
+      block: 'fromANewerServer' as const,
+      sentence: 'Google or the wall does not allow adding here.',
+      link: { name: 'Admin, Calendar', href: '/admin/calendar' },
+      hint: undefined,
+    },
   ])('says why there is no calendar to add to: $block', async ({ block, sentence, link, hint }) => {
     open({ feeds: [blocked(block)] });
     const add = await form();
@@ -264,6 +271,16 @@ describe('Add event', () => {
     expect(add.getAllByRole('link').map((each) => each.textContent)).toEqual([
       'Reconnect',
       'Admin, Calendar',
+    ]);
+  });
+
+  it('says a reason it does not know last, beside the ones it does', async () => {
+    open({ feeds: [blocked('fromANewerServer'), blocked('readOnlyCalendar')] });
+    const add = await form();
+    await add.findByText('No calendar to add to.');
+    expect(add.getAllByText(/^Google/).map((each) => each.textContent)).toEqual([
+      'Google lets the wall read these calendars only.',
+      'Google or the wall does not allow adding here.',
     ]);
   });
 
