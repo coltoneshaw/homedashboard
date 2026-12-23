@@ -105,7 +105,7 @@ func TestASlowSubscriberIsDroppedAndTheRestCarryOn(t *testing.T) {
 		t.Fatalf("slow subscriber read %d events before the close, want %d", n, subscriberBuffer)
 	}
 
-	// Cancelling a subscription the bus already dropped must not panic.
+	// Canceling a subscription the bus already dropped must not panic.
 	cancelSlow()
 	cancelSlow()
 
@@ -128,6 +128,6 @@ func TestCancelStopsDelivery(t *testing.T) {
 	cancel()
 	bus.Publish(t.Context(), Event{Type: "after"})
 	if _, open := <-ch; open {
-		t.Fatal("a cancelled subscription still received an event")
+		t.Fatal("a canceled subscription still received an event")
 	}
 }

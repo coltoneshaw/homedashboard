@@ -314,7 +314,7 @@ func openScratch(t *testing.T, clk clock.Clock, from string) (db *store.DB, addr
 	}
 
 	t.Cleanup(func() {
-		// t.Context() is already cancelled by the time cleanups run.
+		// t.Context() is already canceled by the time cleanups run.
 		ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 		defer cancel()
 		c, err := pgx.Connect(ctx, admin)

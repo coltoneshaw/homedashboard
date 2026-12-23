@@ -258,7 +258,7 @@ func (m *Mock) reach(w http.ResponseWriter, r *http.Request, account string, wri
 
 // list answers a read of one calendar's events as the reader asks for them:
 // every occurrence on its own (singleEvents), within timeMin and timeMax,
-// or only what changed since updatedMin or a sync token, cancelled ones
+// or only what changed since updatedMin or a sync token, canceled ones
 // included then. A page ends with nextPageToken, the last with
 // nextSyncToken.
 func (m *Mock) list(w http.ResponseWriter, r *http.Request, account string) {
@@ -412,7 +412,7 @@ func (m *Mock) remove(w http.ResponseWriter, r *http.Request, account string) {
 }
 
 // move takes an event to another calendar the account may write to, keeping
-// its id, and leaves a cancelled one behind for a reader of the first to see.
+// its id, and leaves a canceled one behind for a reader of the first to see.
 func (m *Mock) move(w http.ResponseWriter, r *http.Request, account string) {
 	from, ok := m.reach(w, r, account, true)
 	if !ok {

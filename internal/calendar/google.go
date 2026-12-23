@@ -436,7 +436,7 @@ func (s *Service) pullEvents(ctx context.Context, conn *outside.Conn, f *feed, l
 		"timeMax":      {local.Today.AddDays(daysAhead).Start(local.Loc).Format(time.RFC3339)},
 	}
 	if !whole {
-		// Google includes what was deleted since then, as cancelled.
+		// Google includes what was deleted since then, with the status "cancelled".
 		q.Set("updatedMin", f.PulledAt.Add(-overlap).UTC().Format(time.RFC3339))
 		q.Set("showDeleted", "true")
 	}
