@@ -274,7 +274,7 @@ export function NewShelfTile() {
   return (
     <Tile
       label="New releases"
-      hint="Tap one to ask for it"
+      hint="Tap a film"
       onOpen={() => {
         open(SHELF, 'new');
       }}

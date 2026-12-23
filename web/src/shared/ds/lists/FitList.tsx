@@ -127,7 +127,7 @@ interface FitListProperties<Item> {
   suits a card of words; narrow suits a picture with a title, such as a
   poster, and puts two across on a phone.
   */
-  cardWidth?: 'wide' | 'narrow';
+  cardWidth?: 'wide' | 'narrow' | 'poster';
   /**
   Rows with no gap between them: one line of words each.
   */
@@ -173,7 +173,11 @@ export function FitList<Item>({
         role="list"
         aria-label={label}
         className={`${pick(fit, 'room')} ${pick(classes, isCards ? 'cards' : 'rows')}`}
-        mod={{ tight: isTight, narrow: isCards && cardWidth === 'narrow' }}
+        mod={{
+          tight: isTight,
+          narrow: isCards && cardWidth === 'narrow',
+          poster: isCards && cardWidth === 'poster',
+        }}
       >
         {items.slice(0, count).map((item) => (
           <Box key={keyOf(item)} role="listitem" miw={0}>

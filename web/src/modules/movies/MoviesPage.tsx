@@ -9,9 +9,9 @@ const defaults: readonly Placement[] = [
   { id: 'movies.new', widget: 'movies.new', size: '4x2' },
   { id: 'movies.friday', widget: 'movies.friday', size: '2x2' },
   { id: 'movies.search', widget: 'movies.search', size: '2x1' },
-  { id: 'movies.home', widget: 'movies.home', size: '4x2' },
   { id: 'movies.waiting', widget: 'movies.waiting', size: '2x1' },
   { id: 'movies.coming', widget: 'movies.coming', size: '2x1' },
+  { id: 'movies.home', widget: 'movies.home', size: '4x2' },
 ];
 
 /**

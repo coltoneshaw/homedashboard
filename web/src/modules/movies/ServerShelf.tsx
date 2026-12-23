@@ -22,7 +22,6 @@ export function ShelfFilm({ film }: { film: Film }) {
   return (
     <UnstyledButton
       w="100%"
-      maw="12rem"
       aria-label={film.title}
       onClick={() => {
         open(FILM, String(film.id));
@@ -61,7 +60,7 @@ export function NewShelf() {
             items={films}
             keyOf={(film) => String(film.id)}
             isCards
-            cardWidth={isPhone ? 'narrow' : 'wide'}
+            cardWidth={isPhone ? 'narrow' : 'poster'}
             signature={films.map((film) => `${film.id}:${film.state}`).join(',')}
             onMore={() => {
               open(SHELF, 'new');
@@ -80,7 +79,7 @@ The gallery's drawing of New releases: three made-up films with no poster.
 */
 export function NewShelfPreview() {
   return (
-    <Tile label="New releases" hint="Tap one to ask for it">
+    <Tile label="New releases" hint="Tap a film">
       <SimpleGrid cols={3} spacing="sm">
         {['The Night Kite', 'Paper Boats', 'Lantern Parade'].map((title, place) => (
           <FilmPoster key={title} id={place + 1} title={title} />
