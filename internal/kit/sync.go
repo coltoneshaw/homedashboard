@@ -180,7 +180,7 @@ func attempt(
 	if _, err := Raise(ctx, d, store.NoticeParams{
 		Type: integrationNotice, Subject: key,
 		Title: integration.Name + " is not answering", Detail: failureSentence(first),
-	}); err != nil {
+	}, ForParents()); err != nil {
 		return err
 	}
 	return fmt.Errorf("kit: sync %s: %w", key, first)
