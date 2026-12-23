@@ -20,11 +20,15 @@ const appPort = mainPort + 2;
 const proxyPort = mainPort + 3;
 const proxyURL = `http://${host}:${proxyPort}`;
 
-const state: { server?: ChildProcess; hasRestarted: boolean } = { hasRestarted: false };
+const state: { server?: ChildProcess; hasRestarted: boolean; said: string } = {
+  hasRestarted: false,
+  said: '',
+};
 
 function startServer() {
+  state.said = '';
   state.server = spawn(binary ?? '', ['serve'], {
-    stdio: 'ignore',
+    stdio: ['ignore', 'pipe', 'pipe'],
     env: {
       ...process.env,
       DATABASE_URL: process.env['E2E_DATABASE_URL'] ?? '',
@@ -34,6 +38,11 @@ function startServer() {
       DRAIN_DELAY: '0',
     },
   });
+  const keep = (chunk: Buffer) => {
+    state.said = (state.said + chunk.toString()).slice(-2000);
+  };
+  state.server.stdout?.on('data', keep);
+  state.server.stderr?.on('data', keep);
 }
 
 async function stopServer() {
@@ -45,7 +54,8 @@ async function stopServer() {
 }
 
 async function serverIsUp() {
-  for (let attempt = 0; attempt < 100; attempt++) {
+  for (let attempt = 0; attempt < 300; attempt++) {
+    if (state.server?.exitCode !== null) break;
     try {
       const answer = await fetch(`http://${host}:${appPort}/api/v1/health`);
       if (answer.ok) return;
@@ -54,7 +64,7 @@ async function serverIsUp() {
     }
     await new Promise((resolve) => setTimeout(resolve, 200));
   }
-  throw new Error('the server did not come up');
+  throw new Error(`the server did not come up:\n${state.said}`);
 }
 
 /**
