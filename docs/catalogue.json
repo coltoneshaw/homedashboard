@@ -875,7 +875,8 @@
         }
       ],
       "sheets": [
-        "movies.film"
+        "movies.film",
+        "movies.shelf"
       ],
       "goalOffers": [],
       "goalTemplates": [],
