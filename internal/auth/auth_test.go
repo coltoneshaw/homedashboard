@@ -71,7 +71,7 @@ func newFixture(t *testing.T, at time.Time, opts ...func(*auth.Config)) *fixture
 	if err != nil {
 		t.Fatal(err)
 	}
-	f.device, f.deviceToken, err = f.svc.EnrolDevice(t.Context(), code, false)
+	f.device, f.deviceToken, err = f.svc.EnrollDevice(t.Context(), code, false)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -620,7 +620,7 @@ func TestOnePersonAtATimeOnADevice(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	_, phoneToken, err := f.svc.EnrolDevice(ctx, phoneCode, false)
+	_, phoneToken, err := f.svc.EnrollDevice(ctx, phoneCode, false)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -698,7 +698,7 @@ func TestSessionsEndWhenTheCredentialsBehindThemChange(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	_, newDeviceToken, err := f.svc.EnrolDevice(ctx, newCode, false)
+	_, newDeviceToken, err := f.svc.EnrollDevice(ctx, newCode, false)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -1165,7 +1165,7 @@ func TestAFaceIsRefused(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	phone, phoneToken, err := f.svc.EnrolDevice(ctx, phoneCode, false)
+	phone, phoneToken, err := f.svc.EnrollDevice(ctx, phoneCode, false)
 	if err != nil {
 		t.Fatal(err)
 	}

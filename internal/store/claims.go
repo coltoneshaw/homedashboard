@@ -236,7 +236,7 @@ func (db *DB) ClaimsSweep(ctx context.Context) (int, error) {
 		{"sweep device claims", `DELETE FROM device_claims WHERE expires_at < $1`, now.Add(-time.Hour)},
 		{
 			"sweep enroll codes",
-			`DELETE FROM device_enrol_codes WHERE used_at < $1 OR expires_at < $1`, now.Add(-24 * time.Hour),
+			`DELETE FROM device_enroll_codes WHERE used_at < $1 OR expires_at < $1`, now.Add(-24 * time.Hour),
 		},
 		{"sweep claim throttle", `DELETE FROM claim_throttle WHERE started_at < $1`, now.Add(-2 * time.Hour)},
 	} {
