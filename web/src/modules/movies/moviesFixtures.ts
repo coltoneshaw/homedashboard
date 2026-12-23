@@ -1,5 +1,6 @@
 /**
-Sample content for the draft Movies screen: invented films, not real ones.
+Sample content for the draft Movies screen: real, well-known family films: titles, years and running times only.
+No poster or studio art is kept here; each poster is a drawing.
 It is replaced by the movie library once that is connected.
 */
 
@@ -58,135 +59,130 @@ export interface FilmRequest {
 
 export const sampleFilms: readonly Film[] = [
   {
-    id: 'f-biscuit',
-    title: 'Captain Biscuit and the Moon Boat',
-    rating: 'For everyone',
-    length: '1 hr 28 min',
-    description:
-      'A small dog builds a boat out of a bathtub and sails it up to the moon to bring back the tide.',
-    shelf: 'home',
-    picture: 'boat',
-    tone: 'sun',
-  },
-  {
-    id: 'f-mice',
-    title: 'The Lighthouse Mice',
+    id: 'toy-story',
+    title: 'Toy Story',
     rating: 'For everyone',
     length: '1 hr 21 min',
     description:
-      'Three mice keep the lamp burning through the biggest storm of the year, with only cheese and string.',
+      "A boy's toys come alive when he leaves the room, and a new space ranger has to learn he is a toy.",
     shelf: 'home',
-    picture: 'paw',
-    tone: 'plain',
-  },
-  {
-    id: 'f-pedal',
-    title: 'Pedal Power Pals',
-    rating: '7 and up',
-    length: '1 hr 36 min',
-    description:
-      'Four friends fix up old bikes to win the town race and save the corner shop from closing.',
-    shelf: 'home',
-    picture: 'bike',
-    tone: 'dark',
-  },
-  {
-    id: 'f-tractor',
-    title: "Grandpa's Flying Tractor",
-    rating: 'For everyone',
-    length: '1 hr 30 min',
-    description:
-      'Grandpa swears the tractor can fly. One windy morning, with the grandkids on board, it does.',
-    shelf: 'home',
-    picture: 'tractor',
-    tone: 'quiet',
-  },
-  {
-    id: 'f-owl',
-    title: 'The Snowy Owl Express',
-    rating: 'For everyone',
-    length: '1 hr 25 min',
-    description:
-      'A night train run by owls carries one lost mitten all the way home before the snow melts.',
-    shelf: 'home',
-    picture: 'train',
+    picture: 'robot',
     tone: 'sun',
   },
   {
-    id: 'f-harbor',
-    title: 'The Quiet Harbor',
-    rating: 'Grown-ups',
-    length: '2 hr 4 min',
+    id: 'finding-nemo',
+    title: 'Finding Nemo',
+    rating: 'For everyone',
+    length: '1 hr 40 min',
     description:
-      'A detective comes back to the fishing town she grew up in and finds nobody wants the truth told.',
+      'A worried clownfish crosses the ocean to find his son, with help from a forgetful blue fish.',
     shelf: 'home',
     picture: 'anchor',
+    tone: 'plain',
+  },
+  {
+    id: 'lion-king',
+    title: 'The Lion King',
+    rating: 'For everyone',
+    length: '1 hr 28 min',
+    description:
+      'A young lion runs from home after a terrible day and has to decide whether to come back.',
+    shelf: 'home',
+    picture: 'paw',
+    tone: 'sun',
+  },
+  {
+    id: 'moana',
+    title: 'Moana',
+    rating: '7 and up',
+    length: '1 hr 47 min',
+    description:
+      "A chief's daughter sails past the reef to save her island, with a demigod who owes her a favor.",
+    shelf: 'home',
+    picture: 'boat',
+    tone: 'quiet',
+  },
+  {
+    id: 'incredibles',
+    title: 'The Incredibles',
+    rating: '7 and up',
+    length: '1 hr 55 min',
+    description:
+      'A family of retired heroes hides in plain sight until a secret message calls them back.',
+    shelf: 'home',
+    picture: 'shield',
     tone: 'dark',
   },
   {
-    id: 'f-dragon',
-    title: 'A Dragon in Apartment 4',
-    rating: 'For everyone',
-    length: '1 hr 33 min',
-    description:
-      'The new neighbor upstairs keeps setting off the smoke alarm. He is very sorry. He is also a dragon.',
-    shelf: 'new',
+    id: 'jurassic-park',
+    title: 'Jurassic Park',
+    rating: 'Grown-ups',
+    length: '2 hr 7 min',
+    description: 'A theme park of cloned dinosaurs loses power on its opening weekend.',
+    shelf: 'home',
     picture: 'flame',
     tone: 'dark',
   },
   {
-    id: 'f-otters',
-    title: 'Otters in Orbit',
+    id: 'monsters-inc',
+    title: 'Monsters, Inc.',
     rating: 'For everyone',
-    length: '1 hr 27 min',
-    description:
-      'Two otters stow away on a rocket and have to learn to float, share and steer before it lands.',
+    length: '1 hr 32 min',
+    description: "Monsters run on children's screams, until one small girl walks into their world.",
     shelf: 'new',
-    picture: 'rocket',
-    tone: 'sun',
+    picture: 'moon',
+    tone: 'dark',
   },
   {
-    id: 'f-pancake',
-    title: 'The Great Pancake Race',
+    id: 'totoro',
+    title: 'My Neighbor Totoro',
     rating: 'For everyone',
-    length: '1 hr 19 min',
+    length: '1 hr 26 min',
+    description: 'Two sisters move to the countryside and meet the gentle spirit of the forest.',
+    shelf: 'new',
+    picture: 'tractor',
+    tone: 'quiet',
+  },
+  {
+    id: 'paddington',
+    title: 'Paddington',
+    rating: '7 and up',
+    length: '1 hr 35 min',
     description:
-      'A whole village runs downhill flipping pancakes. Only one pancake can cross the line in one piece.',
+      'A bear from Peru arrives in London with a hat, a suitcase and a love of marmalade.',
     shelf: 'new',
     picture: 'pancake',
     tone: 'plain',
   },
   {
-    id: 'f-rhubarb',
-    title: 'Robot in the Rhubarb',
+    id: 'spirited-away',
+    title: 'Spirited Away',
     rating: '7 and up',
-    length: '1 hr 41 min',
-    description:
-      'A rusty robot wakes up in the vegetable patch and two sisters try to keep it secret from the whole street.',
+    length: '2 hr 5 min',
+    description: 'A girl wanders into a bathhouse for spirits and has to work to free her parents.',
     shelf: 'new',
-    picture: 'robot',
-    tone: 'quiet',
-  },
-  {
-    id: 'f-marmalade',
-    title: 'Marmalade the Brave',
-    rating: '7 and up',
-    length: '1 hr 44 min',
-    description:
-      'The smallest knight in the castle is sent to guard the kitchen, which is where the adventure starts.',
-    shelf: 'new',
-    picture: 'shield',
+    picture: 'train',
     tone: 'sun',
   },
   {
-    id: 'f-hollow',
-    title: 'Last Train to Winter Hollow',
+    id: 'top-gun-maverick',
+    title: 'Top Gun: Maverick',
     rating: 'Grown-ups',
-    length: '2 hr 11 min',
-    description:
-      'Six strangers are snowed in at a mountain station, and one of them is not who the ticket says.',
+    length: '2 hr 10 min',
+    description: 'A veteran pilot trains a team of young flyers for one impossible mission.',
     shelf: 'new',
-    picture: 'moon',
+    picture: 'rocket',
+    tone: 'dark',
+  },
+  {
+    id: 'dark-knight',
+    title: 'The Dark Knight',
+    rating: 'Grown-ups',
+    length: '2 hr 32 min',
+    description:
+      'Batman faces a villain who wants to show that the whole city can be made to break.',
+    shelf: 'new',
+    picture: 'bike',
     tone: 'dark',
   },
 ];
@@ -194,12 +190,12 @@ export const sampleFilms: readonly Film[] = [
 /**
 The film picked for this Friday when the screen opens.
 */
-export const sampleFridayPick = 'f-owl';
+export const sampleFridayPick = 'toy-story';
 
 /**
 Requests already made when the screen opens. Fi is waiting, Wren's is on its way.
 */
 export const sampleRequests: Readonly<Record<string, FilmRequest>> = {
-  'f-otters': { askedBy: 3, status: 'waiting' },
-  'f-pancake': { askedBy: 4, status: 'coming' },
+  'spirited-away': { askedBy: 3, status: 'waiting' },
+  paddington: { askedBy: 4, status: 'coming' },
 };

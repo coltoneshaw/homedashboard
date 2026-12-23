@@ -70,6 +70,8 @@ import type {
   MadeBoardInput,
   MadeBoardList,
   MadeBoardRename,
+  MealRecipe,
+  MealRecipeList,
   ModuleInput,
   ModuleList,
   ModuleSettings,
@@ -205,6 +207,8 @@ export interface Routes {
   'POST /made-boards': { body: MadeBoardInput; response: MadeBoard };
   'DELETE /made-boards/{key}': { path: { key: string }; response: void };
   'PUT /made-boards/{key}': { path: { key: string }; body: MadeBoardRename; response: MadeBoard };
+  'GET /meals/recipes': { response: MealRecipeList };
+  'GET /meals/recipes/{id}': { path: { id: number }; query?: { servings?: number }; response: MealRecipe };
   'GET /modules': { response: ModuleList };
   'PUT /modules/{id}': { path: { id: string }; body: ModuleInput; response: ModuleList };
   'GET /modules/{id}/settings': { path: { id: string }; response: ModuleSettings };

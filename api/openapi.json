@@ -4713,6 +4713,235 @@
         ],
         "type": "object"
       },
+      "MealIngredient": {
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "name": {
+            "type": "string"
+          },
+          "note": {
+            "type": "string"
+          },
+          "quantity": {
+            "type": "string"
+          },
+          "text": {
+            "type": "string"
+          },
+          "unit": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "text",
+          "unit",
+          "note"
+        ],
+        "type": "object"
+      },
+      "MealPrepStep": {
+        "additionalProperties": false,
+        "properties": {
+          "atTime": {
+            "type": "string"
+          },
+          "daysBefore": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "id": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "text": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "text",
+          "daysBefore"
+        ],
+        "type": "object"
+      },
+      "MealRecipe": {
+        "additionalProperties": false,
+        "properties": {
+          "baseServings": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "cookMin": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "cookPersonId": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "description": {
+            "type": "string"
+          },
+          "id": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "ingredients": {
+            "items": {
+              "$ref": "#/components/schemas/MealIngredient"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "note": {
+            "type": "string"
+          },
+          "prep": {
+            "items": {
+              "$ref": "#/components/schemas/MealPrepStep"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "prepMin": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "servings": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "sourceUrl": {
+            "type": "string"
+          },
+          "steps": {
+            "items": {
+              "$ref": "#/components/schemas/MealStep"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "title": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "baseServings",
+          "ingredients",
+          "steps",
+          "prep",
+          "id",
+          "title",
+          "prepMin",
+          "cookMin",
+          "servings",
+          "note",
+          "description"
+        ],
+        "type": "object"
+      },
+      "MealRecipeList": {
+        "additionalProperties": false,
+        "properties": {
+          "recipes": {
+            "items": {
+              "$ref": "#/components/schemas/MealRecipeSummary"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "recipes"
+        ],
+        "type": "object"
+      },
+      "MealRecipeSummary": {
+        "additionalProperties": false,
+        "properties": {
+          "cookMin": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "cookPersonId": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "description": {
+            "type": "string"
+          },
+          "id": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "note": {
+            "type": "string"
+          },
+          "prepMin": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "servings": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "title": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "prepMin",
+          "cookMin",
+          "servings",
+          "note",
+          "description"
+        ],
+        "type": "object"
+      },
+      "MealStep": {
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "text": {
+            "type": "string"
+          },
+          "uses": {
+            "items": {
+              "format": "int64",
+              "type": "integer"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "text",
+          "uses"
+        ],
+        "type": "object"
+      },
       "Module": {
         "additionalProperties": false,
         "properties": {
@@ -12931,6 +13160,119 @@
           "dashboard",
           "visibility"
         ]
+      }
+    },
+    "/meals/recipes": {
+      "get": {
+        "description": "Needs an enrolled device, a signed-in person or a service token.\n\nThe recipes that are not archived, by title.",
+        "operationId": "list-meal-recipes",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MealRecipeList"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "device": []
+          },
+          {
+            "sso": []
+          },
+          {
+            "serviceToken": []
+          }
+        ],
+        "summary": "The recipes",
+        "tags": [
+          "Meals"
+        ],
+        "x-module": "meals"
+      }
+    },
+    "/meals/recipes/{id}": {
+      "get": {
+        "description": "Needs an enrolled device, a signed-in person or a service token.\n\nWith its ingredients, steps and prep steps. servings scales every quantity; left out, it is the recipe's own. An archived recipe is not found.",
+        "operationId": "get-meal-recipe",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Scale the quantities to this many servings.",
+            "explode": false,
+            "in": "query",
+            "name": "servings",
+            "schema": {
+              "description": "Scale the quantities to this many servings.",
+              "format": "int64",
+              "maximum": 200,
+              "minimum": 1,
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MealRecipe"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "device": []
+          },
+          {
+            "sso": []
+          },
+          {
+            "serviceToken": []
+          }
+        ],
+        "summary": "One recipe",
+        "tags": [
+          "Meals"
+        ],
+        "x-module": "meals"
       }
     },
     "/modules": {

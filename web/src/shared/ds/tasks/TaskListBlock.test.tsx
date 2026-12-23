@@ -22,6 +22,16 @@ describe('TaskListBlock', () => {
     expect(onToggle).toHaveBeenCalledWith('bins', true);
   });
 
+  it.each([
+    { kind: 'grabs', label: 'Up for grabs', hint: undefined },
+    { kind: 'get-ahead', label: 'Get ahead', hint: 'For the days ahead' },
+  ] as const)('labels $kind with its hint: $hint', ({ kind, label, hint }) => {
+    renderUi(<TaskListBlock kind={kind} tasks={[]} onToggle={vi.fn()} />);
+    expect(screen.getByText(label)).toBeVisible();
+    if (hint !== undefined) expect(screen.getByText(hint)).toBeVisible();
+    expect(screen.queryByText('Anyone')).toBeNull();
+  });
+
   it('says when there is nothing', () => {
     renderUi(<TaskListBlock kind="get-ahead" tasks={[]} onToggle={vi.fn()} />);
     expect(screen.getByText('Nothing to get ahead on.')).toBeVisible();

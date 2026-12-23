@@ -3,15 +3,15 @@ import type { Placement } from '@/shared/board';
 
 /**
 How the Movies screen starts: Friday's film and the requests down the left,
-the search box over the two shelves on the right.
+the two shelves on the right, the search box under Friday's film.
 */
 const defaults: readonly Placement[] = [
   { id: 'movies.friday', widget: 'movies.friday', size: '2x2' },
-  { id: 'movies.search', widget: 'movies.search', size: '4x1' },
-  { id: 'movies.home', widget: 'movies.home', size: '4x2' },
   { id: 'movies.waiting', widget: 'movies.waiting', size: '2x1' },
+  { id: 'movies.coming', widget: 'movies.coming', size: '2x1' },
+  { id: 'movies.home', widget: 'movies.home', size: '4x2' },
+  { id: 'movies.search', widget: 'movies.search', size: '2x1' },
   { id: 'movies.new', widget: 'movies.new', size: '4x2' },
-  { id: 'movies.coming', widget: 'movies.coming', size: '1x1' },
 ];
 
 /**
