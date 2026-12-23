@@ -7,7 +7,7 @@ CREATE TABLE movie_asks (
     tmdb_key         BIGINT      PRIMARY KEY REFERENCES movie_films (tmdb_key) ON DELETE CASCADE,
     person_id        BIGINT      NULL REFERENCES people (id) ON DELETE CASCADE,
     asked_at         TIMESTAMPTZ NOT NULL,
-    seerr_request BIGINT      NULL CHECK (seerr_request > 0)
+    seerr_request    BIGINT      NULL CHECK (seerr_request > 0)
 );
 
 -- The Seerr request each set row comes from, so a later change can approve or

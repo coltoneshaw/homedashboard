@@ -46,18 +46,26 @@ const (
 	// noticeWaiting is raised, for parents, for a film asked for at the wall
 	// that waits for approval in Seerr.
 	noticeWaiting = ID + ".waiting"
+	// noticeSelfApproved is raised, for parents, when Seerr approved an ask
+	// that was expected to wait: the request user was given rights in Seerr
+	// after it was picked. It has one subject, so there is one open at a time.
+	noticeSelfApproved = ID + ".selfApproved"
 )
 
 // The sentences a screen shows.
 const (
-	sentenceNotSetUp    = "Asking is not set up. A parent sets it up in Admin."
-	sentenceNotConnect  = "Seerr is not connected. A parent connects it in Admin."
-	sentenceRefused     = "Seerr would not take the ask. A parent checks it in Admin."
-	sentencePerson      = "You can ask for 5 films an hour. Try again in a few minutes."
-	sentenceHouse       = "The house can ask for 15 films an hour. Try again in a few minutes."
-	sentenceUnknownUser = "That user is not in Seerr. Pick one from the list."
-	sentenceAdminUser   = "That user is an administrator, so its asks would not wait for approval. Pick another."
+	sentenceNotSetUp     = "Asking is not set up. A parent sets it up in Admin."
+	sentenceNotConnect   = "Seerr is not connected. A parent connects it in Admin."
+	sentenceRefused      = "Seerr would not take the ask. A parent checks it in Admin."
+	sentencePerson       = "You can ask for 5 films an hour. Try again in a few minutes."
+	sentenceHouse        = "The house can ask for 15 films an hour. Try again in a few minutes."
+	sentenceUnknownUser  = "That user is not in Seerr. Pick one from the list."
+	sentenceSelfApproved = "Seerr approved an ask on its own. Check who files asks in Admin."
+	sentenceApprovesOwn  = "That Seerr user approves its own requests. Pick one whose requests wait."
 )
+
+// errSelfApproved is what the log says of an ask Seerr approved at once.
+var errSelfApproved = errors.New("movies: seerr approved an ask that should wait")
 
 // bucket is a token bucket on the platform's clock.
 type bucket struct {
@@ -126,9 +134,22 @@ type seerrUser struct {
 	Permissions int64  `json:"permissions"`
 }
 
-// seerrAdmin is Seerr's administrator permission: a request filed as an
-// administrator is approved at once, so such a user cannot be picked.
-const seerrAdmin = 2
+// Seerr's permissions (server/lib/permissions.ts) that approve a plain movie
+// request at once: administrator, manage requests, auto approve and auto
+// approve movies. The 4K and TV approvals do not apply to a plain movie
+// request, which is all an ask files.
+const (
+	seerrAdmin           = 2
+	seerrManageRequests  = 16
+	seerrAutoApprove     = 128
+	seerrAutoApproveFilm = 256
+)
+
+// approvesOwn is whether a request filed as the user is approved without a
+// parent, so the user cannot be picked.
+func (u seerrUser) approvesOwn() bool {
+	return u.Permissions&(seerrAdmin|seerrManageRequests|seerrAutoApprove|seerrAutoApproveFilm) != 0
+}
 
 // label is what a parent reads for the user: the display name, else the user
 // name, as plain text and never an address; else the number.
@@ -173,7 +194,7 @@ func (s *Service) seerrUsers(ctx context.Context, conn *outside.Conn) ([]seerrUs
 }
 
 // userChoices is the list a parent picks a request user from: Seerr's plain
-// users by name. An administrator is left out.
+// users by name. One who approves its own requests is left out.
 func (s *Service) userChoices(ctx context.Context, conn *outside.Conn) ([]home.Choice, error) {
 	users, err := s.seerrUsers(ctx, conn)
 	if err != nil {
@@ -181,7 +202,7 @@ func (s *Service) userChoices(ctx context.Context, conn *outside.Conn) ([]home.C
 	}
 	var out []home.Choice
 	for _, u := range users {
-		if u.Permissions&seerrAdmin == 0 {
+		if !u.approvesOwn() {
 			out = append(out, home.Choice{Value: strconv.FormatInt(u.ID, 10), Label: u.label()})
 		}
 	}
@@ -194,8 +215,8 @@ func (s *Service) userChoices(ctx context.Context, conn *outside.Conn) ([]home.C
 	return out, nil
 }
 
-// validUser is what a parent may pick: one of Seerr's users, who is not an
-// administrator. Anything else is not stored.
+// validUser is what a parent may pick: one of Seerr's users, who does not
+// approve its own requests. Anything else is not stored.
 func (s *Service) validUser(ctx context.Context, conn *outside.Conn, value string) error {
 	id, err := strconv.ParseInt(value, 10, 64)
 	if err != nil || id <= 0 || strconv.FormatInt(id, 10) != value {
@@ -209,8 +230,8 @@ func (s *Service) validUser(ctx context.Context, conn *outside.Conn, value strin
 	switch {
 	case i < 0:
 		return home.Refused{Msg: sentenceUnknownUser}
-	case users[i].Permissions&seerrAdmin != 0:
-		return home.Refused{Msg: sentenceAdminUser}
+	case users[i].approvesOwn():
+		return home.Refused{Msg: sentenceApprovesOwn}
 	}
 	return nil
 }
@@ -355,6 +376,23 @@ func (s *Service) afterAsk(ctx context.Context, f Film, by int64, state string) 
 		log.Warn("movies: could not record an ask", "film", f.ID, "error", err)
 	}
 	if state != stateWaiting {
+		// The request user is plain as far as the picker knew, so an ask that is
+		// already approved means Seerr gave it rights since. The film keeps its
+		// true state; the parents are told, once.
+		err = kit.Record(ctx, s.deps, kit.Entry{
+			Module: ID, Kind: "ask", Subject: strconv.FormatInt(f.ID, 10), PersonID: by,
+			Title: "Seerr approved an ask on its own", Err: errSelfApproved, Refused: true,
+			Detail: "The request user holds rights that approve its own requests.",
+		})
+		if err != nil {
+			log.Warn("movies: could not record a self-approved ask", "film", f.ID, "error", err)
+		}
+		_, err = kit.Raise(ctx, s.deps, store.NoticeParams{
+			Type: noticeSelfApproved, Title: sentenceSelfApproved,
+		}, kit.ForParents())
+		if err != nil {
+			log.Warn("movies: could not raise the self-approved notice", "film", f.ID, "error", err)
+		}
 		return
 	}
 	_, err = kit.Raise(ctx, s.deps, store.NoticeParams{

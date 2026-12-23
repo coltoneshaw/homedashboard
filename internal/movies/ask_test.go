@@ -487,6 +487,9 @@ func TestAParentPicksTheRequestUsersFromSeerrsList(t *testing.T) {
 		{"a plain user", "2", http.StatusOK},
 		{"cleared", "", http.StatusOK},
 		{"the administrator", "1", http.StatusUnprocessableEntity},
+		{"one who manages requests", "4", http.StatusUnprocessableEntity},
+		{"one who auto approves", "5", http.StatusUnprocessableEntity},
+		{"one who auto approves movies", "6", http.StatusUnprocessableEntity},
 		{"nobody in Seerr", "99", http.StatusUnprocessableEntity},
 		{"not a number", "tern", http.StatusUnprocessableEntity},
 		{"a number with a sign", "+2", http.StatusUnprocessableEntity},
@@ -560,5 +563,47 @@ func TestTheRequestUserFieldsAreChoicesWithTheirNames(t *testing.T) {
 	pick(t, env, seer.URL, "", "")
 	if f := fields()["request_user_id"]; f.Value != "" || f.ValueName != "" {
 		t.Fatalf("cleared: %+v", f)
+	}
+}
+
+func TestAnAskSeerrApprovedOnItsOwnIsKeptTrueAndTheParentsToldOnce(t *testing.T) {
+	t.Parallel()
+	seer := newStand(t)
+	// Picked while plain, then given the right to approve in Seerr.
+	seer.set(func(s *stand) { s.usersPlain = true })
+	env := seerrEnv(t, seer.URL, seerr.APIKey)
+	pick(t, env, seer.URL, "4", "5")
+	seer.set(func(s *stand) { s.usersPlain = false })
+	parent := env.AsParent(t)
+
+	notices := func() []wire.Notice {
+		resp := apitest.Do(t, parent, http.MethodGet, "/api/v1/notices", nil)
+		apitest.WantStatus(t, resp, http.StatusOK)
+		var out []wire.Notice
+		for _, n := range apitest.Decode[wire.NoticeList](t, resp).Notices {
+			if n.Type == "movies.selfApproved" {
+				out = append(out, n)
+			}
+		}
+		return out
+	}
+	first := ask(t, parent, askable)
+	if first.State != "coming" || first.SeerrStatus == nil || *first.SeerrStatus != "approved" {
+		t.Fatalf("the true state is hidden: %+v", first.Film)
+	}
+	got := notices()
+	if len(got) != 1 || got[0].Title != "Seerr approved an ask on its own. Check who files asks in Admin." {
+		t.Fatalf("notices: %+v", got)
+	}
+	if n := apitest.Decode[wire.NoticeList](t, apitest.Do(t, env.AsPerson(t, env.Person(t, "Fi").ID), http.MethodGet, "/api/v1/notices", nil)).Notices; slices.ContainsFunc(n, func(n wire.Notice) bool { return n.Type == "movies.selfApproved" }) {
+		t.Fatalf("a kid sees %+v", n)
+	}
+	// A second ask changes nothing: still one notice.
+	ask(t, parent, 1201)
+	if got := notices(); len(got) != 1 {
+		t.Fatalf("raised again: %+v", got)
+	}
+	if n := len(waitingNotices(t, parent)); n != 0 {
+		t.Fatalf("a waiting notice for an approved ask: %d", n)
 	}
 }

@@ -55,6 +55,15 @@ type stand struct {
 	filedAs []string
 	// fileStatus, when set, is what filing a request answers.
 	fileStatus int
+	// usersPlain makes the list of users say every user holds only the right
+	// to request, as if their rights were given later.
+	usersPlain bool
+}
+
+func (s *stand) usersPlainNow() bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.usersPlain
 }
 
 func newStand(t *testing.T) *stand {
@@ -100,7 +109,24 @@ func newStand(t *testing.T) *stand {
 		}
 		down, detailsDown, body, edit, listEdit, mirrorEdit, fileStatus := s.down, s.detailsDown, s.posterBody, s.movieEdit, s.listEdit, s.mirrorEdit, s.fileStatus
 		s.mu.Unlock()
+		plainUsers := r.URL.Path == "/api/v1/user" && s.usersPlainNow()
 		switch {
+		case plainUsers:
+			rec := httptest.NewRecorder()
+			inner.ServeHTTP(rec, r)
+			var m map[string]any
+			if rec.Code != http.StatusOK || json.Unmarshal(rec.Body.Bytes(), &m) != nil {
+				inner.ServeHTTP(w, r)
+				return
+			}
+			rows, _ := m["results"].([]any)
+			for _, row := range rows {
+				if u, ok := row.(map[string]any); ok {
+					u["permissions"] = 32
+				}
+			}
+			w.Header().Set("Content-Type", "application/json")
+			_ = json.NewEncoder(w).Encode(m)
 		case gone:
 			w.WriteHeader(http.StatusNotFound)
 		case kind == "file" && fileStatus != 0:
