@@ -52,7 +52,7 @@ function WhoeverIsHere() {
     <>
       <Button
         onClick={() => {
-          setHere('finn');
+          setHere('fi');
         }}
       >
         Fi is here

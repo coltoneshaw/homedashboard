@@ -18,19 +18,19 @@ const probe = defineModule({
   routes: [
     { path: '/probe/today', Component: () => <Probe boardKey="today" /> },
     { path: '/probe/mine', Component: () => <Probe boardKey="me.1" /> },
-    { path: '/probe/finn', Component: () => <Probe boardKey="me.3" /> },
+    { path: '/probe/fi', Component: () => <Probe boardKey="me.3" /> },
   ],
 });
 
 describe('who can arrange, on the quiet test server', () => {
   it.each([
     { who: 'parent', at: '/probe/today', sees: 'Arrange on' },
-    { who: 'parent', at: '/probe/finn', sees: 'Arrange on' },
+    { who: 'parent', at: '/probe/fi', sees: 'Arrange on' },
     { who: 'kid', at: '/probe/today', sees: 'Arrange off' },
-    { who: 'kid', at: '/probe/finn', sees: 'Arrange on' },
+    { who: 'kid', at: '/probe/fi', sees: 'Arrange on' },
     { who: 'kid', at: '/probe/mine', sees: 'Arrange off' },
     { who: 'wall', at: '/probe/today', sees: 'Arrange off' },
-    { who: 'wall', at: '/probe/finn', sees: 'Arrange off' },
+    { who: 'wall', at: '/probe/fi', sees: 'Arrange off' },
     { who: 'nobody', at: '/probe/today', sees: 'Arrange off' },
   ] as const)('$who at $at sees $sees', async ({ who, at, sees }) => {
     renderModule(probe, { at, who });

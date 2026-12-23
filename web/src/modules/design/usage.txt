@@ -150,7 +150,7 @@
   isReading={isReading}
   onToggleReading={toggleReading}
   onTalk={talk}
-  here={{ personId: alex.id, actingForId: finn.id, onFace: say, onDone: done }}
+  here={{ personId: alex.id, actingForId: fi.id, onFace: say, onDone: done }}
 />
 
 ### StarBank
