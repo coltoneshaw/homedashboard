@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { modules } from './modules';
 
 describe('the module list', () => {
   afterEach(() => {
@@ -6,18 +7,15 @@ describe('the module list', () => {
     vi.resetModules();
   });
 
-  it.each([
-    ['a dev build', true, true],
-    ['a release build', false, false],
-  ])(
-    'in %s has the design gallery: %s',
-    async (_name, isDevelopment, has) => {
-      vi.stubEnv('DEV', isDevelopment);
-      vi.resetModules();
-      const { modules } = await import('./modules');
-      expect(modules.some((m) => m.id === 'design')).toBe(has);
-      // Every module is imported afresh, which is slow on a busy machine.
-    },
-    90_000,
-  );
+  it('has the design gallery in a dev build', () => {
+    expect(modules.some((m) => m.id === 'design')).toBe(true);
+  });
+
+  it('has no design gallery in a release build', async () => {
+    vi.stubEnv('DEV', false);
+    vi.resetModules();
+    const release = await import('./modules');
+    expect(release.modules.some((m) => m.id === 'design')).toBe(false);
+    // Every module is imported afresh, which is slow on a busy machine.
+  }, 60_000);
 });

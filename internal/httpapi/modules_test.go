@@ -175,7 +175,13 @@ func TestModulesDevOnly(t *testing.T) {
 				return New(Deps{Home: h, Modules: p.Modules, Auth: p.Auth}).Handler()
 			})
 			list := apitest.Decode[wire.ModuleList](t, apitest.Do(t, env.AsDevice(t), http.MethodGet, "/api/v1/modules", nil))
+			vis := apitest.Decode[wire.Visibility](t, apitest.Do(t, env.AsParent(t), http.MethodGet, "/api/v1/visibility", nil))
 			var listed bool
+			for _, th := range vis.Things {
+				if th.Module == "design" {
+					listed = true
+				}
+			}
 			for _, m := range list.Modules {
 				if m.ID == "design" || slices.ContainsFunc(m.Pages, func(p string) bool { return strings.HasPrefix(p, "/design") }) {
 					listed = true

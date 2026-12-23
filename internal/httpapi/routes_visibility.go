@@ -52,6 +52,9 @@ func (s *Server) visibility(ctx context.Context) (*visibilityOutput, error) {
 	out := wire.Visibility{Things: []wire.VisibleThing{}, Rules: make([]wire.VisibilityRule, 0, len(rules))}
 	// A module's pages come before what it keeps.
 	for _, m := range s.mods.All() {
+		if !s.listed(m) {
+			continue
+		}
 		on, err := s.mods.Enabled(ctx, m.ID)
 		if err != nil {
 			return nil, kit.Fail(ctx, s.log, err)
