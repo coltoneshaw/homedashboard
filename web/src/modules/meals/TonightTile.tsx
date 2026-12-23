@@ -55,6 +55,7 @@ export function TonightTile() {
           return (
             <DinnerBlock
               title={dinner.title}
+              {...(dinner.photo ? { photo: { src: dinner.photo, alt: '' } } : {})}
               {...(minutes ? { facts: [minutes] } : {})}
               {...(dinner.cook ? { cook: dinner.cook } : {})}
               {...(dinner.serveTime ? { serveTime: dinner.serveTime } : {})}

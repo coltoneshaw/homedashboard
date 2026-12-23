@@ -246,9 +246,9 @@ func TestTheOAuthHelpSaysWhatToDo(t *testing.T) {
 		// YNAB takes only https or this machine, and the test server's
 		// address is plain http: that is said first. The rows that need a
 		// ready system are in kit's OAuthHelp test, with https.
-		{"ynab on http, no client", "ynab", nil, false, "publicUrlNotHttps"},
-		{"ynab on http, ready otherwise", "ynab", []apitest.Option{ynabSecrets}, false, "publicUrlNotHttps"},
-		{"a system that wants https, on http", "google_calendar", []apitest.Option{google}, false, "publicUrlNotHttps"},
+		{"ynab on http, no client", "ynab", nil, false, "public_url_not_https"},
+		{"ynab on http, ready otherwise", "ynab", []apitest.Option{ynabSecrets}, false, "public_url_not_https"},
+		{"a system that wants https, on http", "google_calendar", []apitest.Option{google}, false, "public_url_not_https"},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {

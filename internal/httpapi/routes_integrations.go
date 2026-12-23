@@ -35,12 +35,20 @@ func (s *Server) registerIntegrations(api huma.API) {
 			"widgets of a system that is planned, needs_setup or needs_connecting.")), s.listConnectionStates)
 	huma.Register(api, kit.Op("set-integration", http.MethodPut, "/integrations/{key}", "Set an outside system up",
 		"Integrations", auth.CapParent,
-		kit.Describe("A value for each of its fields. Its secrets are set at /integrations/{key}/secrets/{name} or "+
-			"in the environment as INTEGRATION_<KEY>_<NAME>. When a field that says where the secrets are sent "+
+		kit.Describe("A value for each of its fields, and optionally secrets: {NAME: value} for keys typed with "+
+			"them. Settings and keys are kept together in one transaction or not at all; a key left out is untouched, "+
+			"a key sent with an address change is kept for the new address, and a typed key not sent while the "+
+			"address changes is forgotten. A key the environment holds is refused 409, as at "+
+			"/integrations/{key}/secrets/{name}, and so is any key when the server has no seal key; 422 for a "+
+			"value that is empty, over 4096 characters or has a control or hidden character, and for a name "+
+			"the integration does not declare. Values are never logged or returned. Keys can also be set one at a "+
+			"time at /integrations/{key}/secrets/{name} or in the environment as INTEGRATION_<KEY>_<NAME>. "+
+			"A request that carries any key or changes a field that says where the secrets are sent needs a "+
+			"parent's PIN once (see below). When a field that says where the secrets are sent "+
 			"changes, the keys typed for it are forgotten and secretsCleared names them. A change to such a "+
-			"field needs a parent's PIN at an enrolled screen, as typing a key does (403 parent_needed without "+
-			"it; a parent signed in through the household's sign-in needs none); a change to any other field "+
-			"needs none."),
+			"field, or any key, needs a parent's PIN at an enrolled screen, as typing a key does (403 parent_needed "+
+			"without it; a parent signed in through the household's sign-in needs none); a change to any other "+
+			"field alone needs none."),
 		kit.Tells("integration.changed", "integrations")), s.setIntegration)
 	huma.Register(api, kit.Op("set-integration-secret", http.MethodPut, "/integrations/{key}/secrets/{name}",
 		"Type a key for an outside system", "Integrations", auth.CapParent, kit.NeedsPIN(),
@@ -137,6 +145,12 @@ func (s *Server) toWireIntegration(
 		out.HoldsLabel, out.CanOpenHolds = i.Holds.Label, i.Holds.Open != nil
 	}
 	out.IsShared = i.OAuth != nil && i.OAuth.Shared
+	if len(i.Secrets) > 0 {
+		out.CanTypeSecrets = s.home.Outside.CanSeal()
+		if !out.CanTypeSecrets {
+			out.CannotTypeSecretsBecause = kit.CannotTypeNoSealKey
+		}
+	}
 	if i.OAuth != nil {
 		redirect, can, because := kit.OAuthHelp(s.home, i, secrets)
 		out.OAuth = &wire.IntegrationOAuth{RedirectURL: redirect, CanConnect: can, CannotConnectBecause: because}
@@ -168,6 +182,9 @@ func (s *Server) toWireIntegration(
 	out.State = kit.IntegrationState(s.home, i, secrets, kept, len(out.Accounts))
 	if out.State == kit.IntegrationNeedsChoice {
 		out.Needs = &wire.IntegrationNeeds{Field: kept.NeedsField, Message: kept.NeedsMessage}
+	}
+	if i.Hint != nil {
+		out.SetupHint = i.Hint(settings, out.State)
 	}
 	if i.Sync != nil && out.State != kit.IntegrationNeedsSetup && out.State != kit.IntegrationNeedsConnecting {
 		next := s.home.Clock.Now()
@@ -428,27 +445,56 @@ func (s *Server) setIntegration(ctx context.Context, in *setIntegrationInput) (*
 			}
 		}
 	}
+	values := make(map[string]outside.Secret, len(in.Body.Secrets))
+	for name, value := range in.Body.Secrets {
+		values[name] = outside.NewSecret(value)
+		in.Body.Secrets[name] = ""
+	}
+	sealed, err := kit.SealSecrets(s.home, &declared, values)
+	if err != nil {
+		if errors.Is(err, store.ErrNotFound) {
+			err = kit.Invalid("That integration has no such key.")
+		}
+		return nil, kit.Fail(ctx, s.log, secretRefusal(err))
+	}
+	var by *int64
+	if who, ok := kit.Actor(ctx); ok {
+		by = &who
+	}
 	before, err := s.db.Integration(ctx, in.Key)
 	if err != nil {
 		return nil, kit.Fail(ctx, s.log, err)
 	}
-	if err := s.validFields(ctx, &declared, before.Settings, settings); err != nil {
+	// A field that checks its value asks the system with the address and
+	// key kept now, so it cannot be saved in the same request as a new
+	// address or a new key: both are refused alike, and nothing is stored.
+	if err := s.validFields(ctx, &declared, before.Settings, settings, len(sealed) > 0); err != nil {
 		return nil, err
 	}
 	// What is kept is read under a lock on the row, in the same transaction
 	// that writes, so a key typed at the same instant waits for it. A change
-	// of an address field needs the PIN, decided there too, against what is
-	// really kept: it cannot be skipped by a request that raced another.
-	cleared, err := s.db.IntegrationSetClearing(ctx, in.Key, settings, func(kept map[string]string) (bool, error) {
-		if !addressMoved(&declared, kit.IntegrationSettings(&declared, kept), kit.IntegrationSettings(&declared, settings)) {
+	// of an address field, or any key sent, needs the PIN, asked once and
+	// decided there too, against what is really kept: it cannot be skipped
+	// by a request that raced another. Settings and keys are kept together
+	// or not at all.
+	cleared, err := s.db.IntegrationSetWith(ctx, in.Key, settings, sealed, by, func(kept map[string]string) (bool, error) {
+		moved := addressMoved(&declared, kit.IntegrationSettings(&declared, kept), kit.IntegrationSettings(&declared, settings))
+		if !moved && len(sealed) == 0 {
 			return false, nil
 		}
-		return true, kit.RequirePIN(ctx)
+		return moved, kit.RequirePIN(ctx)
 	})
 	if err != nil {
 		return nil, kit.Fail(ctx, s.log, err)
 	}
 	if err := kit.SecretsCleared(ctx, s.home, &declared, cleared); err != nil {
+		return nil, kit.Fail(ctx, s.log, err)
+	}
+	names := make([]string, 0, len(sealed))
+	for _, secret := range sealed {
+		names = append(names, secret.Name)
+	}
+	if err := kit.SecretsSet(ctx, s.home, &declared, names); err != nil {
 		return nil, kit.Fail(ctx, s.log, err)
 	}
 	// What was known about reaching it was learned with the old settings.
@@ -473,14 +519,16 @@ func (s *Server) setIntegration(ctx context.Context, in *setIntegrationInput) (*
 
 // validFields asks each field that checks its value (Field.Valid) about a
 // value that is new and not empty, before anything is stored. A value the
-// field refuses is a 422 with its sentence.
-func (s *Server) validFields(ctx context.Context, i *home.Integration, kept, settings map[string]string) error {
+// field refuses is a 422 with its sentence. A request that also moves the
+// address or sends keys is refused the same way (keysSent): the check would
+// be made with what is kept, not with what the request carries.
+func (s *Server) validFields(ctx context.Context, i *home.Integration, kept, settings map[string]string, keysSent bool) error {
 	for _, field := range i.Fields {
 		value := settings[field.Key]
 		if field.Valid == nil || value == "" || value == strings.TrimSpace(kept[field.Key]) {
 			continue
 		}
-		if addressMoved(i, kit.IntegrationSettings(i, kept), kit.IntegrationSettings(i, settings)) {
+		if keysSent || addressMoved(i, kit.IntegrationSettings(i, kept), kit.IntegrationSettings(i, settings)) {
 			return kit.Fail(ctx, s.log, kit.Invalid("Save the address first, then choose "+strings.ToLower(field.Label)+"."))
 		}
 		conn, err := kit.Connect(ctx, s.home, i.Key)
@@ -842,6 +890,8 @@ func secretRefusal(err error) error {
 	switch {
 	case errors.Is(err, kit.ErrSecretInEnvironment):
 		return kit.Refuse("It is set in the environment, which wins. Change it there.")
+	case errors.Is(err, kit.ErrSecretSize):
+		return kit.Invalid("A key is 1 to 4096 characters.")
 	case errors.Is(err, kit.ErrSecretInvalid):
 		return kit.Invalid("A key cannot have line breaks or other hidden characters. Type it again.")
 	case errors.Is(err, kit.ErrNoSealKey):

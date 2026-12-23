@@ -364,10 +364,10 @@ describe('IntegrationsAdmin', () => {
   });
 
   it.each([
-    ['noSealKey', 'Set INTEGRATIONS_SEAL_KEY on the server, then restart it.'],
-    ['noPublicUrl', 'Set PUBLIC_URL on the server to the address this site opens at.'],
-    ['publicUrlNotHttps', 'This service takes only https. Set PUBLIC_URL to an https address.'],
-    ['missingClient', 'Type the client id and client secret under Keys.'],
+    ['no_seal_key', 'Set INTEGRATIONS_SEAL_KEY on the server, then restart it.'],
+    ['no_public_url', 'Set PUBLIC_URL on the server to the address this site opens at.'],
+    ['public_url_not_https', 'This service takes only https. Set PUBLIC_URL to an https address.'],
+    ['missing_client', 'Type the client id and client secret under Keys.'],
   ] as const)('shows the redirect address and offers no Connect when %s', async (why, sentence) => {
     stubApi({
       'GET /modules': () => ({ modules: [] }),
@@ -737,6 +737,35 @@ describe('IntegrationsAdmin', () => {
     await userEvent.click(search);
     await userEvent.type(search, 'number 49 ');
     await userEvent.click(await screen.findByRole('option', { name: last, hidden: true }));
+    expect(row.getByRole('button', { name: 'Save' })).toBeEnabled();
+  });
+
+  it('keeps Save on for the budget that is shown, and says why the list failed', async () => {
+    stubApi({
+      'GET /modules': () => ({ modules: [] }),
+      'GET /integrations': () => ({
+        integrations: [
+          integration({
+            key: 'budget',
+            name: 'Budget',
+            state: 'needs_choice',
+            fields: [
+              integrationField({
+                key: 'budget',
+                label: 'Budget',
+                value: 'last-used',
+                kind: 'choice',
+              }),
+            ],
+            needs: { field: 'budget', message: 'Pick which budget to use.' },
+          }),
+        ],
+      }),
+      'GET /integrations/{key}/fields/{field}/choices': () => refuse(502, 'YNAB did not answer.'),
+    });
+    renderUi(<AdminPage />, { route: '/integrations', surface: 'admin' });
+    const row = within(await screen.findByRole('listitem', { name: 'Budget' }));
+    expect(await row.findByText('YNAB did not answer.')).toBeVisible();
     expect(row.getByRole('button', { name: 'Save' })).toBeEnabled();
   });
 

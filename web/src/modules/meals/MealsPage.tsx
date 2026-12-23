@@ -24,7 +24,8 @@ export function MealsPage() {
     <BoardPage
       board="meals"
       defaults={defaults}
-      title={`Meals · ${daySpan(week[0] ?? '', week[6] ?? '')}`}
+      title="Meals"
+      detail={daySpan(week[0] ?? '', week[6] ?? '')}
       actions={
         <>
           <Button kind="family">Plan next week</Button>

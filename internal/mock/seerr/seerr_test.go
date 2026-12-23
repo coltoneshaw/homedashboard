@@ -444,7 +444,7 @@ func TestRequestsCoverEveryStatusFromTwoUsers(t *testing.T) {
 		Results  []map[string]any `json:"results"`
 	}
 	s.get("/user?take=100&skip=0", &list)
-	if list.PageInfo.Results != 3 || len(list.Results) != 3 {
+	if list.PageInfo.Results != 6 || len(list.Results) != 6 {
 		t.Fatalf("users: %+v", list)
 	}
 	for _, u := range list.Results {
@@ -656,5 +656,51 @@ func TestPostersAreDrawnJPEGs(t *testing.T) {
 	_, two := s.do(http.MethodGet, "/imageproxy/tmdb/t/p/w500/mockposter1002.jpg", "", nil)
 	if bytes.Equal(one, two) {
 		t.Error("two films have the same poster")
+	}
+}
+
+// A user who holds one right that approves its own requests is approved at
+// once, as in Seerr; the list says so in its permissions.
+func TestARequestByAUserWithApprovingRightsIsApprovedAtOnce(t *testing.T) {
+	t.Parallel()
+	for _, tc := range []struct {
+		name        string
+		user        string
+		permissions int
+		film        int
+		status      int
+	}{
+		{"a plain user", "3", 32, 1005, 1},
+		{"manage requests", "4", 16, 1006, 2},
+		{"auto approve", "5", 128, 1005, 2},
+		{"auto approve movies", "6", 256, 1201, 2},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			s := newStand(t)
+			var list struct {
+				Results []struct {
+					ID          int `json:"id"`
+					Permissions int `json:"permissions"`
+				} `json:"results"`
+			}
+			s.get("/user?take=100&skip=0", &list)
+			found := false
+			for _, u := range list.Results {
+				if strconv.Itoa(u.ID) == tc.user {
+					found = u.Permissions&tc.permissions == tc.permissions
+				}
+			}
+			if !found {
+				t.Fatalf("user %s lacks %d", tc.user, tc.permissions)
+			}
+			status, raw := s.do(http.MethodPost, "/api/v1/request", seerr.APIKey,
+				map[string]any{"mediaType": "movie", "mediaId": tc.film}, "X-API-User", tc.user)
+			var made request
+			_ = json.Unmarshal(raw, &made)
+			if status != http.StatusCreated || made.Status != tc.status {
+				t.Fatalf("%d %s", status, raw)
+			}
+		})
 	}
 }

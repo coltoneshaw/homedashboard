@@ -45,8 +45,14 @@ interface WallScreenProperties {
   here?: DockHere;
   /**
   Controls for the far end of the header, whichever header the screen uses.
+  They fold under More when the header is narrow.
   */
   tools?: ReactNode;
+  /**
+  What the screen says about itself in the header row at every width: the
+  sound pill, a parent's PIN, the lock.
+  */
+  status?: ReactNode;
   /**
   The theme to draw with. Left out, Everyday.
   */
@@ -67,6 +73,7 @@ export function WallScreen({
   faces,
   here,
   tools,
+  status,
   preset = everyday,
   children,
 }: WallScreenProperties) {
@@ -81,7 +88,9 @@ export function WallScreen({
         gap="md"
         className={pick(classes, 'screen')}
       >
-        <HeaderTools value={tools}>{header}</HeaderTools>
+        <Box data-screen-header>
+          <HeaderTools value={{ status, tools }}>{header}</HeaderTools>
+        </Box>
         {children}
         <Box aria-hidden className={pick(classes, 'room')} h={bandHeight} />
         <Box ref={bandReference} className={pick(classes, 'band')}>

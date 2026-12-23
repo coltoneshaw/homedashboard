@@ -94,9 +94,19 @@ type Integration struct {
 	// Needs says what a parent must choose before it can be read, while
 	// State is needs_choice. Left out otherwise.
 	Needs *IntegrationNeeds `json:"needs,omitempty"`
+	// SetupHint is a fixed sentence from the module about what is not set
+	// yet, drawn as sent. Left out when there is nothing to say.
+	SetupHint string `json:"setupHint,omitempty"`
 	// OAuth is what a parent needs to connect an account, for a system
 	// each parent connects for themselves. Left out for any other.
 	OAuth *IntegrationOAuth `json:"oauth,omitempty"`
+	// CanTypeSecrets is whether a parent may type its keys here at all: it
+	// declares some and the server can seal them. Each key's own canType says
+	// whether that one may be typed now (the environment may hold it).
+	CanTypeSecrets bool `json:"canTypeSecrets"`
+	// CannotTypeSecretsBecause says why not when it declares keys and the
+	// server has no seal key.
+	CannotTypeSecretsBecause string `json:"cannotTypeSecretsBecause,omitempty" enum:"no_seal_key" tstype:"'no_seal_key'"`
 	// SecretsCleared names the keys typed in Admin that a change of its
 	// address just forgot, so a parent can be asked to type them again. Only
 	// the answer to that change carries it.
@@ -123,10 +133,10 @@ type IntegrationOAuth struct {
 	// CanConnect is whether connecting can work now.
 	CanConnect bool `json:"canConnect"`
 	// CannotConnectBecause is the first thing in the way when it cannot:
-	// noSealKey (the server has no INTEGRATIONS_SEAL_KEY), noPublicUrl,
-	// publicUrlNotHttps (the system takes only https), or missingClient
+	// no_seal_key (the server has no INTEGRATIONS_SEAL_KEY), no_public_url,
+	// public_url_not_https (the system takes only https), or missing_client
 	// (the client id or secret is neither in the environment nor typed).
-	CannotConnectBecause string `json:"cannotConnectBecause,omitempty" enum:"noSealKey,noPublicUrl,publicUrlNotHttps,missingClient" tstype:"'noSealKey' | 'noPublicUrl' | 'publicUrlNotHttps' | 'missingClient'"`
+	CannotConnectBecause string `json:"cannotConnectBecause,omitempty" enum:"no_seal_key,no_public_url,public_url_not_https,missing_client" tstype:"'no_seal_key' | 'no_public_url' | 'public_url_not_https' | 'missing_client'"`
 }
 
 // IntegrationTest is the answer to one test of the connection.
@@ -168,7 +178,7 @@ type IntegrationSecret struct {
 	CanType bool `json:"canType"`
 	// CannotTypeBecause says why not, only when CanType is false: the
 	// environment holds it, or the server has no seal key.
-	CannotTypeBecause string `json:"cannotTypeBecause,omitempty" enum:"environment,noSealKey" tstype:"'environment' | 'noSealKey'"`
+	CannotTypeBecause string `json:"cannotTypeBecause,omitempty" enum:"environment,no_seal_key" tstype:"'environment' | 'no_seal_key'"`
 	// Failure is set when a typed one no longer opens (the seal key
 	// changed): it has to be typed again.
 	Failure string `json:"failure,omitempty"`
@@ -263,6 +273,11 @@ type IntegrationField struct {
 // each field, by the field's key. A field left out goes back to its default.
 type IntegrationInput struct {
 	Settings map[string]string `json:"settings" maxProperties:"20"`
+	// Secrets are keys typed with the settings, by the secret's name
+	// (API_KEY), kept sealed and never sent back. A name left out is
+	// untouched. Each value is 1 to 4096 characters without control or
+	// hidden ones; the handler checks it and never echoes it.
+	Secrets map[string]string `json:"secrets,omitempty" maxProperties:"20" doc:"Keys typed with the settings, by name. Write-only: never logged or returned."`
 }
 
 // ConnectionState is one outside system's key, name and state, and nothing else: no

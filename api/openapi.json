@@ -4308,6 +4308,15 @@
           "canSync": {
             "type": "boolean"
           },
+          "canTypeSecrets": {
+            "type": "boolean"
+          },
+          "cannotTypeSecretsBecause": {
+            "enum": [
+              "no_seal_key"
+            ],
+            "type": "string"
+          },
           "checkedAt": {
             "format": "date-time",
             "type": "string"
@@ -4410,6 +4419,9 @@
               "null"
             ]
           },
+          "setupHint": {
+            "type": "string"
+          },
           "state": {
             "enum": [
               "planned",
@@ -4442,7 +4454,8 @@
           "canOpenHolds",
           "accounts",
           "secrets",
-          "failureMissing"
+          "failureMissing",
+          "canTypeSecrets"
         ],
         "type": "object"
       },
@@ -4634,6 +4647,14 @@
       "IntegrationInput": {
         "additionalProperties": false,
         "properties": {
+          "secrets": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "description": "Keys typed with the settings, by name. Write-only: never logged or returned.",
+            "maxProperties": 20,
+            "type": "object"
+          },
           "settings": {
             "additionalProperties": {
               "type": "string"
@@ -4689,10 +4710,10 @@
           },
           "cannotConnectBecause": {
             "enum": [
-              "noSealKey",
-              "noPublicUrl",
-              "publicUrlNotHttps",
-              "missingClient"
+              "no_seal_key",
+              "no_public_url",
+              "public_url_not_https",
+              "missing_client"
             ],
             "type": "string"
           },
@@ -4714,7 +4735,7 @@
           "cannotTypeBecause": {
             "enum": [
               "environment",
-              "noSealKey"
+              "no_seal_key"
             ],
             "type": "string"
           },
@@ -13257,7 +13278,7 @@
     },
     "/integrations/{key}": {
       "put": {
-        "description": "Needs a parent: a parent's PIN, a parent signed in through the proxy, or a service token with the admin scope.\n\nA value for each of its fields. Its secrets are set at /integrations/{key}/secrets/{name} or in the environment as INTEGRATION_<KEY>_<NAME>. When a field that says where the secrets are sent changes, the keys typed for it are forgotten and secretsCleared names them. A change to such a field needs a parent's PIN at an enrolled screen, as typing a key does (403 parent_needed without it; a parent signed in through the household's sign-in needs none); a change to any other field needs none.",
+        "description": "Needs a parent: a parent's PIN, a parent signed in through the proxy, or a service token with the admin scope.\n\nA value for each of its fields, and optionally secrets: {NAME: value} for keys typed with them. Settings and keys are kept together in one transaction or not at all; a key left out is untouched, a key sent with an address change is kept for the new address, and a typed key not sent while the address changes is forgotten. A key the environment holds is refused 409, as at /integrations/{key}/secrets/{name}, and so is any key when the server has no seal key; 422 for a value that is empty, over 4096 characters or has a control or hidden character, and for a name the integration does not declare. Values are never logged or returned. Keys can also be set one at a time at /integrations/{key}/secrets/{name} or in the environment as INTEGRATION_<KEY>_<NAME>. A request that carries any key or changes a field that says where the secrets are sent needs a parent's PIN once (see below). When a field that says where the secrets are sent changes, the keys typed for it are forgotten and secretsCleared names them. A change to such a field, or any key, needs a parent's PIN at an enrolled screen, as typing a key does (403 parent_needed without it; a parent signed in through the household's sign-in needs none); a change to any other field alone needs none.",
         "operationId": "set-integration",
         "parameters": [
           {
@@ -15934,6 +15955,70 @@
           "Movies"
         ],
         "x-module": "movies"
+      }
+    },
+    "/movies/films/{id}/ask": {
+      "post": {
+        "description": "Needs an enrolled device, a signed-in person or a service token. A service token needs the write scope.\n\nAsks Seerr for the film, as the Seerr user a parent picked in Admin: the kids' user for a kid or a bare wall (else the grown-ups' user), the grown-ups' user for a parent. The ask waits for approval in Seerr: the answer is the film with state `waiting` and `seerrStatus` `pendingApproval`, and the Sync reads Seerr's yes or no back within five minutes. Anyone at an enrolled screen may ask, a bare wall included; a service token may not (403). Who asked is from the session (`askedBy`, absent for a bare wall), never the body. A film the reader may not see is 404, as for any film. Asking again for a film already waiting, coming or at home changes nothing and answers the film as it is, with no call to Seerr. Each person may ask for 5 films an hour and the house for 15 (429). 409 with a sentence when asking is not set up or Seerr is not connected or would not take it; 502 when it did not answer. Nothing is kept on our side when Seerr did not take the ask.",
+        "operationId": "ask-for-movie-film",
+        "parameters": [
+          {
+            "description": "TMDB's id for the film.",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "description": "TMDB's id for the film.",
+              "format": "int64",
+              "maximum": 2147483647,
+              "minimum": 1,
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FilmDetail"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "device": []
+          },
+          {
+            "sso": []
+          },
+          {
+            "serviceToken": []
+          }
+        ],
+        "summary": "Ask for a film",
+        "tags": [
+          "Movies"
+        ],
+        "x-event": "movies.asked",
+        "x-module": "movies",
+        "x-topics": [
+          "movies",
+          "notices"
+        ]
       }
     },
     "/movies/films/{id}/poster": {

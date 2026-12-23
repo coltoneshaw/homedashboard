@@ -384,7 +384,7 @@ describe('Dock', () => {
           onTalk={() => undefined}
         />,
       );
-      expect(screen.getByRole('button', { name: 'More, 3 to look at' })).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: 'More pages, 3 to look at' })).toBeInTheDocument();
     } finally {
       spy.mockRestore();
     }

@@ -249,6 +249,7 @@ export interface Routes {
   'GET /money/review': { response: MoneyReview };
   'GET /movies/films': { query?: { limit?: number; q?: string; shelf?: 'new' | 'home' | 'coming' | 'waiting' }; response: FilmList };
   'GET /movies/films/{id}': { path: { id: number }; response: FilmDetail };
+  'POST /movies/films/{id}/ask': { path: { id: number }; response: FilmDetail };
   'GET /news/headlines': { query?: { count?: number; source?: string }; response: NewsHeadlines };
   'DELETE /notices': { query: { subject?: string; type: string }; response: void };
   'GET /notices': { response: NoticeList };
@@ -373,6 +374,7 @@ export const routeTopics: { readonly [R in keyof Routes]?: readonly string[] } =
   'PUT /modules/{id}': ['modules', 'todos', 'people'],
   'PUT /modules/{id}/settings': ['modules'],
   'PUT /money/categories/{ref}/kind': ['money'],
+  'POST /movies/films/{id}/ask': ['movies', 'notices'],
   'DELETE /notices': ['notices'],
   'POST /notices': ['notices'],
   'DELETE /notices/{id}': ['notices'],

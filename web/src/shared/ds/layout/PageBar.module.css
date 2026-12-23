@@ -1,4 +1,34 @@
 /*
+A title with a detail is one line: when both do not fit, the detail wraps
+to a second line that is never shown, and the title keeps the whole line.
+*/
+.named {
+  display: flex;
+  flex-wrap: wrap;
+  max-height: 1lh;
+  overflow: hidden;
+}
+
+.name {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.detail {
+  flex: none;
+  white-space: pre;
+}
+
+/* A face keeps its size: it shows whole or not at all. */
+.face {
+  display: flex;
+  flex: none;
+}
+
+/*
 The title bar. On a phone anything beside the title drops under it, each
 part on its own line: switcher, then the period, then the buttons.
 */

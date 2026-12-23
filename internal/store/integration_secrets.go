@@ -2,6 +2,7 @@ package store
 
 import (
 	"context"
+	"slices"
 	"time"
 )
 
@@ -92,6 +93,11 @@ func lockIntegration(ctx context.Context, tx Tx, now time.Time, key string) (Int
 		SELECT `+integrationColumns+` FROM integrations WHERE integration_key = $1 FOR UPDATE`, key)
 }
 
+// SealedSecret is a typed secret that is already sealed, ready to be kept.
+type SealedSecret struct {
+	Name, Sealed string
+}
+
 // IntegrationSetClearing is IntegrationSet that also forgets every typed
 // secret of the system, in the same transaction, when moved says its address
 // changed: a key must not follow it somewhere new. moved is given the
@@ -101,6 +107,19 @@ func lockIntegration(ctx context.Context, tx Tx, now time.Time, key string) (Int
 // the names of the secrets it cleared.
 func (db *DB) IntegrationSetClearing(
 	ctx context.Context, key string, settings map[string]string, moved func(kept map[string]string) (bool, error),
+) ([]string, error) {
+	return db.IntegrationSetWith(ctx, key, settings, nil, nil, moved)
+}
+
+// IntegrationSetWith is IntegrationSetClearing that also keeps sealed
+// secrets in the same transaction: all of it is written or none. The
+// secrets are written after any that moved cleared, so one sent with an
+// address change is kept for the new address and is not among the names
+// returned. moved is told what is kept, under the lock, and decides whether
+// the address moved; it is the one place that may refuse for want of a PIN.
+func (db *DB) IntegrationSetWith(
+	ctx context.Context, key string, settings map[string]string, secrets []SealedSecret, setBy *int64,
+	moved func(kept map[string]string) (bool, error),
 ) ([]string, error) {
 	var cleared []string
 	err := db.InTx(ctx, func(tx Tx) error {
@@ -115,17 +134,36 @@ func (db *DB) IntegrationSetClearing(
 		if err := integrationSet(ctx, tx, db.Now(), key, settings); err != nil {
 			return err
 		}
-		if !forget {
-			return nil
+		cleared = nil
+		if forget {
+			names, err := QueryAll(ctx, tx, "clear typed secrets of integration "+key, Value[string], `
+				DELETE FROM integration_secrets WHERE integration_key = $1 RETURNING secret_name`, key)
+			if err != nil {
+				return err
+			}
+			for _, name := range names {
+				if !slices.ContainsFunc(secrets, func(s SealedSecret) bool { return s.Name == name }) {
+					cleared = append(cleared, name)
+				}
+			}
 		}
-		names, err := QueryAll(ctx, tx, "clear typed secrets of integration "+key, Value[string], `
-			DELETE FROM integration_secrets WHERE integration_key = $1 RETURNING secret_name`, key)
-		cleared = names
-		return err
+		for _, secret := range secrets {
+			err := Exec(ctx, tx, "set typed secret "+secret.Name+" of integration "+key, `
+				INSERT INTO integration_secrets (integration_key, secret_name, sealed_value, set_by_id, set_at)
+				VALUES ($1, $2, $3, $4, $5)
+				ON CONFLICT (integration_key, secret_name) DO UPDATE
+				SET sealed_value = EXCLUDED.sealed_value, set_by_id = EXCLUDED.set_by_id, set_at = EXCLUDED.set_at`,
+				key, secret.Name, secret.Sealed, setBy, db.Now())
+			if err != nil {
+				return err
+			}
+		}
+		return nil
 	})
 	if err != nil {
 		return nil, err
 	}
+	slices.Sort(cleared)
 	return cleared, nil
 }
 

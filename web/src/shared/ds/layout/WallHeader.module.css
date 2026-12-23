@@ -1,0 +1,34 @@
+/* The greeting does not fit beside the clock on the narrowest phones: the lights still say it. */
+@media (max-width: 23em) {
+  .greeting {
+    display: none;
+  }
+}
+
+/*
+The date is never cut. Beside the clock it is the whole date; when that does
+not fit (HeaderRow marks the row data-cramped='all'), the date goes on its own
+line under the clock in its short form ("Mon, Dec 14").
+*/
+.long,
+.short {
+  white-space: nowrap;
+}
+
+.short {
+  display: none;
+}
+
+:where([data-cramped='all']) .when.when {
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0;
+}
+
+:where([data-cramped='all']) .long {
+  display: none;
+}
+
+:where([data-cramped='all']) .short {
+  display: inline;
+}

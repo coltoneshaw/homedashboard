@@ -34,6 +34,31 @@ export function useIntegrationChoices(key: string, field: string | undefined) {
 }
 
 /**
+The albums of Immich a parent can pick from, asked of Immich itself while the
+pick is open. The answer says how Immich answered.
+*/
+export function useImmichAlbums(isOpen: boolean) {
+  return useQuery({
+    queryKey: qk.integrations.sub('albums'),
+    queryFn: () => api('GET /integrations/immich/albums'),
+    enabled: isOpen,
+    retry: false,
+  });
+}
+
+/**
+Up to six photos of one album, to see it before choosing it.
+*/
+export function useImmichPreview(id: string | undefined) {
+  return useQuery({
+    queryKey: qk.integrations.sub('album-preview', { id: id ?? '' }),
+    queryFn: () => api('GET /integrations/immich/albums/{id}/preview', { path: { id: id ?? '' } }),
+    enabled: id !== undefined && id !== '',
+    retry: false,
+  });
+}
+
+/**
 What is inside one thing a system has brought in: a calendar's events.
 Asked for while it is open.
 */

@@ -51,6 +51,19 @@ type stand struct {
 	missing   map[int]bool
 	hits      map[int]int
 	imageKeys atomic.Int32 // image calls that carried a key
+	// filedAs is the X-API-User of each request filed, in order.
+	filedAs []string
+	// fileStatus, when set, is what filing a request answers.
+	fileStatus int
+	// usersPlain makes the list of users say every user holds only the right
+	// to request, as if their rights were given later.
+	usersPlain bool
+}
+
+func (s *stand) usersPlainNow() bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.usersPlain
 }
 
 func newStand(t *testing.T) *stand {
@@ -66,6 +79,8 @@ func newStand(t *testing.T) *stand {
 			kind = "list"
 		case r.URL.Path == "/api/v1/request" && r.Method == http.MethodGet:
 			kind = "request"
+		case r.URL.Path == "/api/v1/request" && r.Method == http.MethodPost:
+			kind = "file"
 		case r.URL.Path == "/api/v1/media":
 			kind = "media"
 		case r.URL.Path == "/api/v1/search":
@@ -80,6 +95,9 @@ func newStand(t *testing.T) *stand {
 		if kind != "" {
 			s.calls[kind]++
 		}
+		if kind == "file" {
+			s.filedAs = append(s.filedAs, r.Header.Get("X-API-User"))
+		}
 		gone := false
 		if kind == "movie" {
 			id, _ := strconv.Atoi(strings.TrimPrefix(r.URL.Path, "/api/v1/movie/"))
@@ -89,11 +107,30 @@ func newStand(t *testing.T) *stand {
 			s.hits[id]++
 			gone = s.missing[id]
 		}
-		down, detailsDown, body, edit, listEdit, mirrorEdit := s.down, s.detailsDown, s.posterBody, s.movieEdit, s.listEdit, s.mirrorEdit
+		down, detailsDown, body, edit, listEdit, mirrorEdit, fileStatus := s.down, s.detailsDown, s.posterBody, s.movieEdit, s.listEdit, s.mirrorEdit, s.fileStatus
 		s.mu.Unlock()
+		plainUsers := r.URL.Path == "/api/v1/user" && s.usersPlainNow()
 		switch {
+		case plainUsers:
+			rec := httptest.NewRecorder()
+			inner.ServeHTTP(rec, r)
+			var m map[string]any
+			if rec.Code != http.StatusOK || json.Unmarshal(rec.Body.Bytes(), &m) != nil {
+				inner.ServeHTTP(w, r)
+				return
+			}
+			rows, _ := m["results"].([]any)
+			for _, row := range rows {
+				if u, ok := row.(map[string]any); ok {
+					u["permissions"] = 32
+				}
+			}
+			w.Header().Set("Content-Type", "application/json")
+			_ = json.NewEncoder(w).Encode(m)
 		case gone:
 			w.WriteHeader(http.StatusNotFound)
+		case kind == "file" && fileStatus != 0:
+			w.WriteHeader(fileStatus)
 		case kind == "movie" && detailsDown:
 			w.WriteHeader(http.StatusInternalServerError)
 		case kind != "" && down:

@@ -10,6 +10,9 @@ import type {
   FilmDetail,
   MealPlan,
   MealGroceryItem,
+  MealIngredient,
+  MealRecipe,
+  MealStep,
   MealGroceryList,
   MealRecipeList,
   MealRecipeSummary,
@@ -65,7 +68,10 @@ import type {
   GoalEntryList,
   GoalEntryLog,
   Health,
+  IdleAlbum,
+  IdleAlbums,
   IdlePhoto,
+  IdlePreview,
   IdlePhotos,
   IdleSettings,
   CalendarEvent,
@@ -203,6 +209,31 @@ export function idlePhoto(overrides: Partial<IdlePhoto> = {}): IdlePhoto {
 }
 
 /**
+One album of a photo service, as its list gives it.
+*/
+export function idleAlbum(overrides: Partial<IdleAlbum> = {}): IdleAlbum {
+  return { id: 'a-1', name: 'Family', count: 120, ...overrides };
+}
+
+/**
+The albums of a photo service, answering.
+*/
+export function idleAlbums(overrides: Partial<IdleAlbums> = {}): IdleAlbums {
+  return { state: 'connected', albums: [idleAlbum()], more: false, ...overrides };
+}
+
+/**
+Up to six photos of one album, answering.
+*/
+export function idlePreview(overrides: Partial<IdlePreview> = {}): IdlePreview {
+  return {
+    state: 'connected',
+    photos: ['p-1', 'p-2', 'p-3'].map((id) => idlePhoto({ id })),
+    ...overrides,
+  };
+}
+
+/**
 The sample set as the server sends it before a photo service is connected:
 nine wide, six tall and nine square.
 */
@@ -258,6 +289,7 @@ export function integration(overrides: Partial<Integration> = {}): Integration {
     canSync: false,
     isPerPerson: false,
     isShared: false,
+    canTypeSecrets: true,
     holdsLabel: '',
     holds: [],
     canOpenHolds: false,
@@ -498,6 +530,7 @@ export function plannedIntegration(overrides: Partial<Integration> = {}): Integr
     canSync: false,
     isPerPerson: false,
     isShared: false,
+    canTypeSecrets: false,
     holdsLabel: '',
     holds: [],
     canOpenHolds: false,
@@ -1787,6 +1820,48 @@ export function mealRecipeSummary(overrides: Partial<MealRecipeSummary> = {}): M
     servings: 4,
     note: '',
     description: '',
+    ...overrides,
+  };
+}
+
+/**
+One ingredient the recipe parsed: a name, an amount and a unit.
+*/
+export function mealIngredient(overrides: Partial<MealIngredient> = {}): MealIngredient {
+  return { id: 1, name: 'penne', text: '', quantity: '2', unit: 'cups', note: '', ...overrides };
+}
+
+/**
+An ingredient Mealie never parsed: the line as written, no amount, an empty unit.
+*/
+export function mealUnparsedIngredient(overrides: Partial<MealIngredient> = {}): MealIngredient {
+  return {
+    id: 1,
+    name: '1 lb pizza dough',
+    text: '1 lb pizza dough',
+    unit: '',
+    note: '',
+    ...overrides,
+  };
+}
+
+/**
+One step of a recipe, using no ingredients.
+*/
+export function mealStep(overrides: Partial<MealStep> = {}): MealStep {
+  return { id: 1, text: 'Boil the pasta.', uses: [], ...overrides };
+}
+
+/**
+A recipe in full, as GET /meals/recipes/{id} sends it.
+*/
+export function mealRecipe(overrides: Partial<MealRecipe> = {}): MealRecipe {
+  return {
+    ...mealRecipeSummary(),
+    baseServings: 4,
+    ingredients: [mealIngredient()],
+    steps: [mealStep()],
+    prep: [],
     ...overrides,
   };
 }
