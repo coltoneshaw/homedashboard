@@ -15,7 +15,7 @@ type SoundsFeedInput struct {
 	FeedID int64 `json:"feedId" minimum:"1"`
 	Chime  bool  `json:"chime"`
 	// MinutesBefore is how long before an event the chime plays.
-	MinutesBefore int `json:"minutesBefore" minimum:"5" maximum:"10" tstype:"5 | 10"`
+	MinutesBefore int `json:"minutesBefore" enum:"5,10" tstype:"5 | 10"`
 }
 
 // SoundsInput is what a parent sets for the wall's sounds. A feed id that is
@@ -23,7 +23,7 @@ type SoundsFeedInput struct {
 type SoundsInput struct {
 	Muted      bool              `json:"muted"`
 	QuietHours SoundsQuietHours  `json:"quietHours"`
-	Calendars  []SoundsFeedInput `json:"calendars" nullable:"false"`
+	Calendars  []SoundsFeedInput `json:"calendars" nullable:"false" maxItems:"50"`
 }
 
 // SoundsFeed is one calendar on the wall with whether it chimes.

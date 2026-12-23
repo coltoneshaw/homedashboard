@@ -32,11 +32,11 @@ type GoalNew struct {
 	Audience string `json:"audience" enum:"people,household" tstype:"'people' | 'household'"`
 	Tracking string `json:"tracking" enum:"shared,each" tstype:"'shared' | 'each'"`
 	// OwnerIDs is whose goal it is; empty for the household.
-	OwnerIDs   []int64 `json:"ownerIds" nullable:"false"`
-	SupportIDs []int64 `json:"supportIds,omitempty"`
+	OwnerIDs   []int64 `json:"ownerIds" nullable:"false" maxItems:"20"`
+	SupportIDs []int64 `json:"supportIds,omitempty" maxItems:"20" uniqueItems:"true"`
 	Why        string  `json:"why,omitempty" maxLength:"300"`
 	// Steps are a list's steps, in order; given only for a list.
-	Steps []GoalStepNew `json:"steps,omitempty"`
+	Steps []GoalStepNew `json:"steps,omitempty" maxItems:"100"`
 }
 
 // GoalStepNew is one step of a new list.
@@ -65,8 +65,8 @@ type GoalChange struct {
 	// OwnerIDs and SupportIDs, when sent, are the whole list for that role:
 	// who is left off stays in the history, and their entries keep their name.
 	// A goal for people keeps at least one owner; a household goal has none.
-	OwnerIDs   []int64 `json:"ownerIds,omitempty" uniqueItems:"true"`
-	SupportIDs []int64 `json:"supportIds,omitempty" uniqueItems:"true"`
+	OwnerIDs   []int64 `json:"ownerIds,omitempty" maxItems:"20" uniqueItems:"true"`
+	SupportIDs []int64 `json:"supportIds,omitempty" maxItems:"20" uniqueItems:"true"`
 	// State closed needs an Outcome. State active opens a closed goal again.
 	State   *string `json:"state,omitempty" enum:"active,closed" tstype:"'active' | 'closed'"`
 	Outcome *string `json:"outcome,omitempty" enum:"reached,missed,dropped" tstype:"'reached' | 'missed' | 'dropped'"`

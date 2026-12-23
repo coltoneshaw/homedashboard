@@ -157,7 +157,6 @@ func TestBoardSchedule(t *testing.T) {
 		items []wire.BoardItem
 		say   string
 	}{
-		"six days":            {nil, []wire.BoardItem{tile("a", &wire.Schedule{Hours: []int{1, 1, 1, 1, 1, 1}, WhileOff: "closeUp"})}, "7 days"},
 		"a mask past 24 bits": {nil, []wire.BoardItem{tile("a", &wire.Schedule{Hours: week(1 << 24), WhileOff: "closeUp"})}, "24 bits"},
 		"no hours":            {nil, []wire.BoardItem{tile("a", &wire.Schedule{Hours: week(), WhileOff: "closeUp"})}, "no hours"},
 		"no hours on a board": {&wire.Schedule{Hours: week()}, nil, "no hours"},
@@ -170,6 +169,16 @@ func TestBoardSchedule(t *testing.T) {
 			tile("b", &wire.Schedule{Hours: week(1), WhileOff: "replace", ReplaceWith: "a"}),
 		}, "each other"},
 		"closeUp naming a tile": {nil, []wire.BoardItem{tile("a", &wire.Schedule{Hours: week(1), WhileOff: "closeUp", ReplaceWith: "b"}), tile("b", nil)}, "closes up"},
+	}
+	// What the schema refuses before the store sees it.
+	for name, s := range map[string]*wire.Schedule{
+		"six days":               {Hours: []int{1, 1, 1, 1, 1, 1}, WhileOff: "closeUp"},
+		"eight days":             {Hours: []int{1, 1, 1, 1, 1, 1, 1, 1}, WhileOff: "closeUp"},
+		"a whileOff of no kind":  {Hours: week(1), WhileOff: "hide"},
+		"a replaceWith too long": {Hours: week(1), WhileOff: "replace", ReplaceWith: strings.Repeat("a", 121)},
+	} {
+		apitest.WantStatus(t, put(nil, tile("a", s)), http.StatusUnprocessableEntity)
+		t.Log(name)
 	}
 	for name, c := range refusals {
 		if detail := apitest.WantProblem(t, put(c.board, c.items...), http.StatusBadRequest); !strings.Contains(detail, c.say) {
