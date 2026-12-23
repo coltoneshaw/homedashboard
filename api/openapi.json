@@ -6831,6 +6831,59 @@
         ],
         "type": "object"
       },
+      "PersonTodoList": {
+        "additionalProperties": false,
+        "properties": {
+          "comingUp": {
+            "items": {
+              "$ref": "#/components/schemas/Todo"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "left": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "notices": {
+            "items": {
+              "$ref": "#/components/schemas/TodoNotice"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "overdue": {
+            "items": {
+              "$ref": "#/components/schemas/Todo"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "today": {
+            "items": {
+              "$ref": "#/components/schemas/Todo"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "left",
+          "overdue",
+          "today",
+          "notices",
+          "comingUp"
+        ],
+        "type": "object"
+      },
       "Pillar": {
         "additionalProperties": false,
         "properties": {
@@ -8277,6 +8330,14 @@
             ],
             "type": "string"
           },
+          "dueOn": {
+            "format": "date",
+            "type": "string"
+          },
+          "givenBy": {
+            "format": "int64",
+            "type": "integer"
+          },
           "helperIds": {
             "items": {
               "format": "int64",
@@ -8342,11 +8403,40 @@
               "array",
               "null"
             ]
+          },
+          "list": {
+            "$ref": "#/components/schemas/PersonTodoList"
           }
         },
         "required": [
           "date",
           "items"
+        ],
+        "type": "object"
+      },
+      "TodoNotice": {
+        "additionalProperties": false,
+        "properties": {
+          "count": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "id": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "title": {
+            "type": "string"
+          },
+          "type": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "type",
+          "title",
+          "count"
         ],
         "type": "object"
       },

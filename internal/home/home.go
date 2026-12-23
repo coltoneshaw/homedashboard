@@ -150,6 +150,12 @@ type Todo struct {
 	// Stars is what ticking it earns.
 	Stars int
 	Note  string
+	// DueOn is the day it is due, where the source has one; nil when it has
+	// none (a monthly chore, a weekly chore with no weekday, a goal's tick).
+	DueOn *dates.Date
+	// GivenBy is the person who gave it to PersonID, where the source records
+	// one and it was not the person themselves; zero otherwise.
+	GivenBy int64
 	// DayPart is DayPartMorning, DayPartAnytime or DayPartEvening.
 	DayPart int
 	// Order is the source's own order within a person and day part.

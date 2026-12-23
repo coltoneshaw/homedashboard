@@ -44,6 +44,12 @@ func toWireTodo(t *home.Todo) wire.Todo {
 	if t.Cadence != "" {
 		out.Cadence = kit.Ptr(t.Cadence)
 	}
+	if t.DueOn != nil {
+		out.DueOn = kit.Ptr(t.DueOn.String())
+	}
+	if t.GivenBy != 0 {
+		out.GivenBy = kit.Ptr(t.GivenBy)
+	}
 	return out
 }
 
@@ -90,11 +96,68 @@ func (s *Server) listTodos(ctx context.Context, in *listTodosInput) (*todosOutpu
 	if err != nil {
 		return nil, kit.Fail(ctx, s.log, err)
 	}
+	// A giver is named only when GET /people names them to everyone: an
+	// inactive person is left out, so a list never tells a reader a new id.
+	people, err := s.db.PeopleList(ctx, true)
+	if err != nil {
+		return nil, kit.Fail(ctx, s.log, err)
+	}
+	known := make(map[int64]bool, len(people))
+	for i := range people {
+		known[people[i].ID] = true
+	}
+	dropUnknownGivers(todos, known)
 	out := &todosOutput{Body: wire.TodoList{Date: kit.Date(date), Items: make([]wire.Todo, 0, len(todos))}}
 	for i := range todos {
 		out.Body.Items = append(out.Body.Items, toWireTodo(&todos[i]))
 	}
+	if in.PersonID != 0 {
+		lists, err := home.TodoListsFor(ctx, s.home, date, auth.From(ctx))
+		if err != nil {
+			return nil, kit.Fail(ctx, s.log, err)
+		}
+		l := lists[in.PersonID]
+		if l != nil {
+			for _, group := range [][]home.Todo{l.Overdue, l.Today, l.ComingUp} {
+				dropUnknownGivers(group, known)
+			}
+		}
+		out.Body.List = toWirePersonTodoList(l)
+	}
 	return out, nil
+}
+
+// dropUnknownGivers clears GivenBy on any todo whose giver is not in known.
+func dropUnknownGivers(todos []home.Todo, known map[int64]bool) {
+	for i := range todos {
+		if todos[i].GivenBy != 0 && !known[todos[i].GivenBy] {
+			todos[i].GivenBy = 0
+		}
+	}
+}
+
+// toWirePersonTodoList converts one person's list; a person with nothing has
+// none, and gets empty groups.
+func toWirePersonTodoList(l *home.TodoLists) *wire.PersonTodoList {
+	if l == nil {
+		l = &home.TodoLists{}
+	}
+	conv := func(in []home.Todo) []wire.Todo {
+		out := make([]wire.Todo, 0, len(in))
+		for i := range in {
+			out = append(out, toWireTodo(&in[i]))
+		}
+		return out
+	}
+	out := &wire.PersonTodoList{
+		Left: l.Left, Overdue: conv(l.Overdue), Today: conv(l.Today), ComingUp: conv(l.ComingUp),
+		Notices: make([]wire.TodoNotice, 0, len(l.Notices)),
+	}
+	for i := range l.Notices {
+		n := &l.Notices[i]
+		out.Notices = append(out.Notices, wire.TodoNotice{ID: n.ID, Type: n.Type, Title: n.Title, Count: n.Count})
+	}
+	return out
 }
 
 type todoDoneInput struct {
