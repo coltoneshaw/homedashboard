@@ -300,13 +300,17 @@ function NewShelfSheet({ onClose }: { onClose: () => void }) {
   return (
     <Sheet isOpen onClose={onClose} title="New releases">
       <QueryState query={query} errorTitle="Could not load new releases">
-        {(films) => (
-          <SimpleGrid cols={{ base: 3, sm: 5, md: 6, lg: 8 }} spacing="md">
-            {films.map((film) => (
-              <ShelfFilm key={film.id} film={film} />
-            ))}
-          </SimpleGrid>
-        )}
+        {(films) =>
+          films.length === 0 ? (
+            <Text tone="quiet">Nothing new yet.</Text>
+          ) : (
+            <SimpleGrid cols={{ base: 3, sm: 5, md: 6, lg: 8 }} spacing="md">
+              {films.map((film) => (
+                <ShelfFilm key={film.id} film={film} />
+              ))}
+            </SimpleGrid>
+          )
+        }
       </QueryState>
     </Sheet>
   );

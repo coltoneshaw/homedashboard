@@ -54,7 +54,7 @@ export const homeShelfWidget = defineWidget({
 export const newShelfWidget = defineWidget({
   id: 'movies.new',
   name: 'New releases',
-  sizes: ['4x1', '4x2', '3x2', '6x1', '2x2'],
+  sizes: ['4x2', '3x2', '2x2', '6x2'],
   parse: noSettings,
   Component: NewShelfTile,
   Preview: NewShelfPreview,

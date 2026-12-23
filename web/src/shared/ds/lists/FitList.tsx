@@ -124,8 +124,11 @@ interface FitListProperties<Item> {
   isCards?: boolean;
   /**
   How narrow a card may get before one fewer goes across. Wide (the default)
-  suits a card of words; narrow suits a picture with a title, such as a
-  poster, and puts two across on a phone.
+  suits a card of words; narrow suits a picture with a title and puts two
+  across on a phone. Poster is for cards of a fixed picture shape, such as film
+  posters: each card is 9 to 12em wide, packed from the left and never
+  stretched across the row, so a few cards do not grow huge. Use it instead of
+  narrow when the card is a picture whose height follows its width.
   */
   cardWidth?: 'wide' | 'narrow' | 'poster';
   /**
