@@ -196,11 +196,12 @@ describe('My stars', () => {
   });
 
   it('never guesses a place for someone hidden from the race', async () => {
-    const { container } = show(STARS, '2x1', 4, {
+    show(STARS, '2x1', 4, {
       api: choresStubs(),
     });
     expect(await screen.findByText('job left this week')).toBeVisible();
-    expect(container).not.toHaveTextContent(/1st|2nd|3rd|4th|behind|last week/);
+    // What is on screen, not the style tags: a generated class name can read "1st".
+    expect(screen.queryByText(/1st|2nd|3rd|4th|behind|last week/)).not.toBeInTheDocument();
     expect(choresHousehold().board.people[2]?.starsThisWeek).toBeUndefined();
   });
 });
