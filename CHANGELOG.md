@@ -1,5 +1,28 @@
 # Changelog
 
+## [0.6.0](https://github.com/coltoneshaw/homedashboard/compare/v0.5.0...v0.6.0) (2026-12-23)
+
+
+### Features
+
+* dock faces open pages; whoever is signed in sits in a pill beside Done; Pages becomes More ([#507](https://github.com/coltoneshaw/homedashboard/issues/507)) ([e860391](https://github.com/coltoneshaw/homedashboard/commit/e860391c82ee05fe4f76a0b4278c7ec63f8d8bfd))
+* parents pick, change and clear a day's dinner ([#509](https://github.com/coltoneshaw/homedashboard/issues/509)) ([23fc94b](https://github.com/coltoneshaw/homedashboard/commit/23fc94ba6e7a55bcf4d9f36991ec240f01c0f3ff))
+
+
+### Fixes
+
+* a parent chooses rewards and reads Money for a kid at that kid's page ([#502](https://github.com/coltoneshaw/homedashboard/issues/502)) ([5183c99](https://github.com/coltoneshaw/homedashboard/commit/5183c99ed40507fadcfb973c4ef3110e462dfac4))
+* a person's card shows only what the server sends; built-in sample cards gone ([#515](https://github.com/coltoneshaw/homedashboard/issues/515)) ([762f83e](https://github.com/coltoneshaw/homedashboard/commit/762f83e60cde3906f86562e74593305b6a26a8da))
+* a PIN pad the platform opens sits above the dialog that asked for it ([#512](https://github.com/coltoneshaw/homedashboard/issues/512)) ([0cbc919](https://github.com/coltoneshaw/homedashboard/commit/0cbc919cc7fe4b13385d201ecc4d7ae44678fa44))
+* Goals fits at every size: tiles give way a part at a time, checklists through FitList, labels never cut ([#481](https://github.com/coltoneshaw/homedashboard/issues/481)) ([23aa307](https://github.com/coltoneshaw/homedashboard/commit/23aa3071ec11decf452e6331abf179a408139f35))
+* Quick to-dos and person cards through FitList, labels that wrap whole ([#482](https://github.com/coltoneshaw/homedashboard/issues/482)) ([9c9ed4d](https://github.com/coltoneshaw/homedashboard/commit/9c9ed4ddfc033e3ee948bee6781602989f2d8cf8))
+* This week through FitList, one list on a narrow tile ([#487](https://github.com/coltoneshaw/homedashboard/issues/487)) ([657415d](https://github.com/coltoneshaw/homedashboard/commit/657415d12a9cc35ed7cd3739336e19312bff4713))
+
+
+### Docs
+
+* docs/api.md says the sentence a proxy parent with no linked person gets on a write that needs a doer. ([5183c99](https://github.com/coltoneshaw/homedashboard/commit/5183c99ed40507fadcfb973c4ef3110e462dfac4))
+
 ## [0.5.0](https://github.com/coltoneshaw/homedashboard/compare/v0.4.0...v0.5.0) (2026-12-23)
 
 
