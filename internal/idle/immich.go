@@ -23,7 +23,7 @@ import (
 // What is asked of it, from its published OpenAPI document:
 //
 //	GET  {url}/api/albums                      albums the key can read: id, albumName
-//	POST {url}/api/search/metadata             the album's pictures, a page of up to 1000
+//	POST {url}/api/search/metadata             the album's pictures, a page of 250, read up to 12 times (searchPage, searchPages)
 //	GET  {url}/api/assets/{id}/thumbnail?size=preview   the picture, JPEG
 //
 // all with the key in the x-api-key header. The search is
@@ -45,6 +45,11 @@ const (
 	// StandInAPIKey is the made-up key the stand-in Immich
 	// (internal/mock/immich) accepts, used in place of the real one.
 	StandInAPIKey = "mock-immich-key" //nolint:gosec // G101: made up, and the only one the stand-in takes
+
+	// fieldAlbum is the integration's setting that keeps the chosen album's
+	// Immich id. Empty means the album is found by the name in the idle
+	// settings, which is how it was kept before an album could be picked.
+	fieldAlbum = "album"
 
 	immichSyncEvery = time.Hour
 	// neutral is the color of a photo whose own could not be worked out.
@@ -92,7 +97,11 @@ func (s *Service) Integrations() []home.Integration {
 		// Immich answers 403 for a key that lacks a permission, and 401 for
 		// one it does not know.
 		Refusals: map[int]string{http.StatusForbidden: home.MissingPermission},
-		Fields:   []home.Field{field},
+		Fields: []home.Field{field, {
+			Key: fieldAlbum, Label: "Album",
+			Help:  "The album the wall plays, picked from the list in Admin. Until one is picked, the album named in the idle settings is used.",
+			Named: s.pickedAlbum,
+		}},
 		Check: func(ctx context.Context, conn *outside.Conn) error {
 			_, err := s.albums(ctx, conn)
 			return err
@@ -135,9 +144,10 @@ func refused(err error) error {
 }
 
 type immichAlbum struct {
-	ID         string `json:"id"`
-	Name       string `json:"albumName"`
-	AssetCount int    `json:"assetCount"`
+	ID         string     `json:"id"`
+	Name       string     `json:"albumName"`
+	AssetCount int        `json:"assetCount"`
+	UpdatedAt  *time.Time `json:"updatedAt"`
 }
 
 // immichSearch is the search's answer: a page of an album's pictures and the
@@ -204,13 +214,24 @@ func (s *Service) pull(ctx context.Context, conn *outside.Conn) (home.SyncReport
 		return home.SyncReport{}, err
 	}
 	var found *immichAlbum
+	chosen := strings.TrimSpace(conn.Setting(fieldAlbum))
 	for i := range list {
+		if chosen != "" {
+			if list[i].ID == chosen {
+				found = &list[i]
+				break
+			}
+			continue
+		}
 		if list[i].Name == set.Album || (found == nil && strings.EqualFold(list[i].Name, set.Album)) {
 			found = &list[i]
 			if list[i].Name == set.Album {
 				break
 			}
 		}
+	}
+	if chosen != "" {
+		set.Album = chosen
 	}
 	kept := keptAlbum{Name: set.Album, SyncedAt: s.deps.Clock.Now()}
 	var photos []keptPhoto
@@ -267,22 +288,9 @@ func (s *Service) albumAssets(ctx context.Context, conn *outside.Conn, root, alb
 	var all []immichAsset
 	cursor := ""
 	for range searchPages {
-		c := call(conn, root, "/search/metadata")
-		c.Method = http.MethodPost
-		body := map[string]any{
-			"filter": map[string]any{
-				"albumIds": map[string]any{"any": []string{albumID}},
-				"type":     map[string]any{"eq": "IMAGE"},
-			},
-			"size": searchPage,
-		}
-		if cursor != "" {
-			body["cursor"] = cursor
-		}
-		c.Body = body
-		var page immichSearch
-		if err := conn.JSON(ctx, c, &page); err != nil {
-			return nil, fmt.Errorf("idle: read immich album: %w", refused(err))
+		page, err := searchAlbum(ctx, conn, root, albumID, searchPage, cursor)
+		if err != nil {
+			return nil, err
 		}
 		all = append(all, page.Assets.Items...)
 		next := page.Assets.NextCursor
@@ -292,6 +300,28 @@ func (s *Service) albumAssets(ctx context.Context, conn *outside.Conn, root, alb
 		cursor = next
 	}
 	return all, nil
+}
+
+// searchAlbum asks Immich for one page of an album's pictures.
+func searchAlbum(ctx context.Context, conn *outside.Conn, root, albumID string, size int, cursor string) (immichSearch, error) {
+	c := call(conn, root, "/search/metadata")
+	c.Method = http.MethodPost
+	body := map[string]any{
+		"filter": map[string]any{
+			"albumIds": map[string]any{"any": []string{albumID}},
+			"type":     map[string]any{"eq": "IMAGE"},
+		},
+		"size": size,
+	}
+	if cursor != "" {
+		body["cursor"] = cursor
+	}
+	c.Body = body
+	var page immichSearch
+	if err := conn.JSON(ctx, c, &page); err != nil {
+		return immichSearch{}, fmt.Errorf("idle: read immich album: %w", refused(err))
+	}
+	return page, nil
 }
 
 // keep turns an album's assets into what is kept: pictures only, in the
@@ -385,7 +415,12 @@ func (i immichSource) Album(ctx context.Context, name string) (Album, error) {
 	if err != nil {
 		return Album{}, fmt.Errorf("idle: kept album: %w", err)
 	}
-	if !kept.Found || !strings.EqualFold(kept.Name, name) {
+	chosen, err := i.s.chosenAlbum(ctx)
+	if err != nil {
+		return Album{}, err
+	}
+	// A picked album is matched by id, whatever name the idle settings hold.
+	if !kept.Found || (chosen != "" && kept.AlbumID != chosen) || (chosen == "" && !strings.EqualFold(kept.Name, name)) {
 		return Album{State: StateNotFound, Name: name}, nil
 	}
 	rows, err := listKeptPhotos(ctx, i.s.deps.DB)
@@ -412,6 +447,17 @@ func (i immichSource) Image(ctx context.Context, id string, _ Size) (Image, erro
 	conn, err := kit.Connect(ctx, i.s.deps, ImmichKey)
 	if err != nil {
 		return Image{}, fmt.Errorf("idle: immich image: %w", err)
+	}
+	return fetchPreview(ctx, conn, id)
+}
+
+// fetchPreview is the one place a photo's bytes are asked of Immich, for the
+// wall's route and for a parent's preview alike: only a valid id, the
+// preview size, at most 4 MiB, and a JPEG, PNG or WebP. Whether the photo
+// belongs to the album that is being shown is the caller's check.
+func fetchPreview(ctx context.Context, conn *outside.Conn, id string) (Image, error) {
+	if !validID(id) {
+		return Image{}, fmt.Errorf("idle: immich photo %q: %w", id, store.ErrNotFound)
 	}
 	root, err := base(conn)
 	if err != nil {

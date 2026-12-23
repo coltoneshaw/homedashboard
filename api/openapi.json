@@ -4014,6 +4014,70 @@
         ],
         "type": "object"
       },
+      "IdleAlbum": {
+        "additionalProperties": false,
+        "properties": {
+          "count": {
+            "description": "How many items it has, as the photo server counts.",
+            "format": "int64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "id": {
+            "description": "The photo server's id for the album.",
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "updatedAt": {
+            "format": "date-time",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "count"
+        ],
+        "type": "object"
+      },
+      "IdleAlbums": {
+        "additionalProperties": false,
+        "properties": {
+          "albums": {
+            "items": {
+              "$ref": "#/components/schemas/IdleAlbum"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "missing": {
+            "type": "string"
+          },
+          "more": {
+            "type": "boolean"
+          },
+          "state": {
+            "enum": [
+              "connected",
+              "notSetUp",
+              "wrongKey",
+              "missingPermission",
+              "unreachable"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "state",
+          "albums",
+          "more"
+        ],
+        "type": "object"
+      },
       "IdlePhoto": {
         "additionalProperties": false,
         "properties": {
@@ -4092,6 +4156,38 @@
           "photos",
           "settings",
           "version"
+        ],
+        "type": "object"
+      },
+      "IdlePreview": {
+        "additionalProperties": false,
+        "properties": {
+          "missing": {
+            "type": "string"
+          },
+          "photos": {
+            "items": {
+              "$ref": "#/components/schemas/IdlePhoto"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "state": {
+            "enum": [
+              "connected",
+              "notSetUp",
+              "wrongKey",
+              "missingPermission",
+              "unreachable"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "state",
+          "photos"
         ],
         "type": "object"
       },
@@ -4426,6 +4522,13 @@
             "type": "string"
           },
           "value": {
+            "type": "string"
+          },
+          "valueCount": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "valueName": {
             "type": "string"
           }
         },
@@ -12633,6 +12736,228 @@
         "tags": [
           "Integrations"
         ]
+      }
+    },
+    "/integrations/immich/albums": {
+      "get": {
+        "description": "Needs a parent: a parent's PIN, a parent signed in through the proxy, or a service token with the admin scope.\n\nAsks Immich through the stored address. Answers 200 with state connected and the albums, sorted by name (at most 200; more is true when there were more), or with the same states as a connection test: notSetUp, wrongKey, missingPermission (missing names it) or unreachable. Never Immich's own words.",
+        "operationId": "list-immich-albums",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IdleAlbums"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "device": []
+          },
+          {
+            "sso": []
+          },
+          {
+            "serviceToken": []
+          }
+        ],
+        "summary": "The albums Immich's key can see",
+        "tags": [
+          "Integrations"
+        ],
+        "x-module": "idle"
+      }
+    },
+    "/integrations/immich/albums/{id}/preview": {
+      "get": {
+        "description": "Needs a parent: a parent's PIN, a parent signed in through the proxy, or a service token with the admin scope.\n\nThe album's newest photos, so a parent can see what picking it would play, with urls under this route. Nothing is kept. 404 for an id that is not an album the key sees. The same states as the list otherwise.",
+        "operationId": "get-immich-album-preview",
+        "parameters": [
+          {
+            "description": "The album's Immich id.",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "description": "The album's Immich id.",
+              "maxLength": 64,
+              "minLength": 1,
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IdlePreview"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "device": []
+          },
+          {
+            "sso": []
+          },
+          {
+            "serviceToken": []
+          }
+        ],
+        "summary": "Up to six photos of an Immich album",
+        "tags": [
+          "Integrations"
+        ],
+        "x-module": "idle"
+      }
+    },
+    "/integrations/immich/albums/{id}/preview/photos/{photoId}/image": {
+      "get": {
+        "description": "Needs a parent: a parent's PIN, a parent signed in through the proxy, or a service token with the admin scope.\n\nOnly a photo among the preview's six; any other id is 404.",
+        "operationId": "get-immich-album-preview-image",
+        "parameters": [
+          {
+            "description": "The album's Immich id.",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "description": "The album's Immich id.",
+              "maxLength": 64,
+              "minLength": 1,
+              "type": "string"
+            }
+          },
+          {
+            "description": "The photo's id.",
+            "in": "path",
+            "name": "photoId",
+            "required": true,
+            "schema": {
+              "description": "The photo's id.",
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The ETag the screen already has.",
+            "in": "header",
+            "name": "If-None-Match",
+            "schema": {
+              "description": "The ETag the screen already has.",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "image/jpeg": {
+                "schema": {
+                  "contentMediaType": "application/octet-stream",
+                  "format": "binary",
+                  "type": "string"
+                }
+              }
+            },
+            "description": "The image",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Content-Type": {
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "ETag": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "304": {
+            "description": "The screen's copy is current"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "security": [
+          {
+            "device": []
+          },
+          {
+            "sso": []
+          },
+          {
+            "serviceToken": []
+          }
+        ],
+        "summary": "The bytes of one photo of a preview",
+        "tags": [
+          "Integrations"
+        ],
+        "x-module": "idle"
       }
     },
     "/integrations/states": {

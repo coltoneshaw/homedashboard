@@ -254,6 +254,8 @@ make run MOCK_YNAB=yes MOCK_GOOGLE=yes     # in another shell: the server, rerou
 
 `MOCK_YNAB=yes` and `MOCK_GOOGLE=yes` set `MOCK_YNAB_URL` and `MOCK_GOOGLE_URL` for the server (`dev` and `dev-backend` take them too). Each is off unless set, and either can be used alone: `make mock-ynab` and `make mock-google` serve one. Then sign in as a parent and connect under Admin, Integrations: the stand-in's own sign-in page sends the browser straight back, and for Google asks whether you are Alex or Jo. A server with a variable set uses fixed made-up client ids and secrets, never the environment's, and refuses to start over a database that holds a real connection to that system. A connection made against a stand-in is never sent to the real system. `docs/integrations.md` has the rest.
 
+The stand-in Immich (`MOCK_IMMICH_URL`) has three albums, so Admin's album picker has a list and a fit can be judged: Dashboard (nine pictures, evenly wide, tall and square), Nothing yet (none) and Weekend away (five, four of them portrait).
+
 The real accounts, with the real ids and secrets, live only on the deployed build. The staging build runs on these stand-ins and never holds a real account. A development database never holds one.
 
 ## Deploying

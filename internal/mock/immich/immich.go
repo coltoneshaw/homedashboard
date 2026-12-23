@@ -14,8 +14,9 @@
 // words. APIKey has every permission; KeyWithoutAssetRead has album.read and
 // asset.view only, which is what the first version of the reader asked for.
 //
-// Two albums: "Dashboard", with nine of the sample pictures (three wide,
-// three tall, three square, interleaved), and "Nothing yet", which has none.
+// Three albums: "Dashboard", with nine of the sample pictures (three wide,
+// three tall, three square, interleaved), "Nothing yet", which has none, and
+// "Weekend away", a lopsided one of five (four portrait, one wide).
 package immich
 
 import (
@@ -49,6 +50,7 @@ var keyPermissions = map[string][]string{
 const (
 	dashboardID = "5a1d3c0e-0000-4000-8000-00000000d0a1"
 	emptyID     = "5a1d3c0e-0000-4000-8000-00000000e0a2"
+	weekendID   = "5a1d3c0e-0000-4000-8000-00000000c0a3"
 	// photoCount of the sample set are in the Dashboard album.
 	photoCount = 9
 )
@@ -75,6 +77,37 @@ var album = func() []int {
 	}
 	return out
 }()
+
+// weekend is the lopsided album: five pictures, four of them portrait and one
+// wide, taken from the same sample pictures (an Immich picture can be in several albums), so a
+// parent can see how a fit copes with a set that is not balanced.
+var weekend = func() []int {
+	var tall, wide []int
+	for n := range idle.SampleCount {
+		p := idle.Sample(n)
+		switch {
+		case idle.ShapeOf(p.Width, p.Height) == idle.Tall:
+			tall = append(tall, n)
+		case idle.ShapeOf(p.Width, p.Height) == idle.Wide:
+			wide = append(wide, n)
+		}
+	}
+	out := append([]int{}, tall[:min(4, len(tall))]...)
+	return append(out, wide[len(wide)-min(1, len(wide)):]...)
+}()
+
+// contents is what each album holds, and whether there is such an album.
+func contents(id string) ([]int, bool) {
+	switch id {
+	case dashboardID:
+		return album, true
+	case weekendID:
+		return weekend, true
+	case emptyID:
+		return nil, true
+	}
+	return nil, false
+}
 
 type server struct {
 	mux *http.ServeMux
@@ -144,6 +177,7 @@ func (s *server) albums(w http.ResponseWriter, _ *http.Request) {
 	reply(w, []map[string]any{
 		{"id": dashboardID, "albumName": "Dashboard", "assetCount": photoCount},
 		{"id": emptyID, "albumName": "Nothing yet", "assetCount": 0},
+		{"id": weekendID, "albumName": "Weekend away", "assetCount": len(weekend), "updatedAt": "2026-11-02T18:30:00.000Z"},
 	})
 }
 
@@ -155,6 +189,8 @@ func (s *server) album(w http.ResponseWriter, r *http.Request) {
 		reply(w, map[string]any{"id": emptyID, "albumName": "Nothing yet", "assetCount": 0})
 	case dashboardID:
 		reply(w, map[string]any{"id": dashboardID, "albumName": "Dashboard", "assetCount": photoCount})
+	case weekendID:
+		reply(w, map[string]any{"id": weekendID, "albumName": "Weekend away", "assetCount": len(weekend)})
 	default:
 		failure(w, http.StatusBadRequest, "Not found or no album.read access")
 	}
@@ -198,12 +234,8 @@ func (s *server) search(w http.ResponseWriter, r *http.Request) {
 		}
 		offset = c.Offset
 	}
-	var inAlbum []int
-	switch in.Filter.AlbumIDs.Any[0] {
-	case dashboardID:
-		inAlbum = album
-	case emptyID:
-	default:
+	inAlbum, known := contents(in.Filter.AlbumIDs.Any[0])
+	if !known {
 		failure(w, http.StatusBadRequest, "Not found or no album.read access")
 		return
 	}
@@ -226,7 +258,7 @@ func (s *server) search(w http.ResponseWriter, r *http.Request) {
 
 func (s *server) thumbnail(w http.ResponseWriter, r *http.Request) {
 	id := r.PathValue("id")
-	for _, n := range album {
+	for _, n := range append(slices.Clone(album), weekend...) {
 		if assetID(n) != id {
 			continue
 		}

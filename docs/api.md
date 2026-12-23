@@ -119,6 +119,8 @@ The Admin log for such a write says how the writer signed in: "enrolled screen w
 
 `PUT /integrations/{key}` takes the PIN the same way, but only when it changes a field marked `Address`: the handler asks `kit.RequirePIN(ctx)` where the change is decided (the middleware marks any write whose PIN opened as a parent's, so the handler can ask). A change to any other field needs none.
 
+A module may add routes under `/integrations/<its key>/` in its own `Routes`, parent only, where they need its own words (Immich's album list and preview, `internal/idle/albums.go`).
+
 Both tell `integration.changed` on `integrations`. The value is never returned, logged, put in a notice or echoed in an error: a request that fails validation is answered with where and why and never the value refused, on every route (`internal/kit/novalues.go`). `docs/integrations.md` section 1 is the rest of it.
 
 ### Whose thing, and who did it

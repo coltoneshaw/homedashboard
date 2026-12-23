@@ -153,6 +153,12 @@ func (s *Server) toWireIntegration(
 			Key: field.Key, Label: field.Label, Help: field.Help, Value: settings[field.Key], IsRequired: field.Required,
 			Kind: kind,
 		})
+		if field.Named != nil {
+			if name, count, ok := field.Named(ctx, settings[field.Key]); ok {
+				last := &out.Fields[len(out.Fields)-1]
+				last.ValueName, last.ValueCount = name, &count
+			}
+		}
 	}
 	for n := range accounts {
 		if accounts[n].Key == i.Key {

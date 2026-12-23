@@ -241,6 +241,11 @@ type Field struct {
 	// the settings, so it needs the integration connected first. Nil for a
 	// field that is typed.
 	Choices func(ctx context.Context, conn *outside.Conn) ([]Choice, error)
+	// Named says what a value is when it is an id the system gave: its name
+	// and a count of what is in it, from what is kept (it asks nothing of
+	// the system). ok is false when nothing kept matches. It is given the
+	// value as set, which may be empty.
+	Named func(ctx context.Context, value string) (name string, count int, ok bool)
 }
 
 // Choice is one thing a Field can be set to.
