@@ -75,7 +75,14 @@ function Headline({ data, isBadged = true }: { data: MoneyBudget; isBadged?: boo
     false,
   );
   return (
-    <Stack ref={ref} gap="sm" justify="space-between" h="100%" mih={0} style={{ overflow: 'hidden' }}>
+    <Stack
+      ref={ref}
+      gap="sm"
+      justify="space-between"
+      h="100%"
+      mih={0}
+      style={{ overflow: 'hidden' }}
+    >
       {parts.slice(0, shown ?? parts.length)}
     </Stack>
   );
@@ -256,7 +263,9 @@ export function BudgetUsedTile({ size }: WidgetProperties<unknown>) {
         return (
           <Stack flex={1} gap="lg" mih={0}>
             <Flex gap="xl" align="stretch">
-              <Box flex={1}><Headline data={data} /></Box>
+              <Box flex={1}>
+                <Headline data={data} />
+              </Box>
               <Box flex={1} style={{ display: 'flex' }}>
                 {remaining(data)}
               </Box>

@@ -85,7 +85,9 @@ describe('MoneyPage', () => {
     expect(
       within(sheet)
         .getAllByRole('listitem')
-        .map((row) => within(row).getByText(/^(Eating out|Kids activities|Groceries)$/).textContent),
+        .map(
+          (row) => within(row).getByText(/^(Eating out|Kids activities|Groceries)$/).textContent,
+        ),
     ).toEqual(['Eating out', 'Kids activities', 'Groceries']);
   });
 

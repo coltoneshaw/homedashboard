@@ -129,7 +129,10 @@ export function BudgetTile({ size }: WidgetProperties<unknown>) {
         if (rows === 1) return list;
         return (
           <Stack flex={1} gap="xs" mih={0}>
-            <Text size="md" kind="strong">{`${over} over · ${close} close · ${onTrack} on track`}</Text>
+            <Text
+              size="md"
+              kind="strong"
+            >{`${over} over · ${close} close · ${onTrack} on track`}</Text>
             {list}
           </Stack>
         );

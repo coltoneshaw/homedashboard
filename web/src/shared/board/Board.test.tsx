@@ -70,7 +70,13 @@ const defaults: readonly Placement[] = [
   { id: 'other.thing', widget: 'other.thing', size: '1x1' },
 ];
 
-function SampleBoard({ follows, fits = false }: { follows?: readonly Placement[]; fits?: boolean }) {
+function SampleBoard({
+  follows,
+  fits = false,
+}: {
+  follows?: readonly Placement[];
+  fits?: boolean;
+}) {
   const [isArranging, setIsArranging] = useState(false);
   const layout = useBoardLayout('sample', {
     defaults,

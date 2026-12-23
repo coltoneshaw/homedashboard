@@ -420,7 +420,10 @@ function measure() {
       // cut there, whatever is drawn over it.
       const over = tile.querySelector('[data-over]');
       if (over && shown(over)) {
-        add(name, `over: ${over.scrollHeight - over.clientHeight}px past the tile's foot on a fitted board`);
+        add(
+          name,
+          `over: ${over.scrollHeight - over.clientHeight}px past the tile's foot on a fitted board`,
+        );
       }
     }
     for (const el of [tile, tile.firstElementChild]) {
