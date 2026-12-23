@@ -2,6 +2,7 @@ package rewards_test
 
 import (
 	"net/http"
+	"net/netip"
 	"sync"
 	"testing"
 	"time"
@@ -34,6 +35,9 @@ func TestUndoingAChoice(t *testing.T) {
 		{"a kid on a choice nobody was named on", "buy", "wall", "fi", time.Minute, http.StatusConflict, "Only the person who chose this can give it back.", false},
 		{"the chooser after 5 minutes", "buy", "fi", "fi", 5*time.Minute + time.Second, http.StatusConflict, "Only a parent can give this back now.", false},
 		{"the bare wall after 5 minutes", "buy", "wall", "wall", 6 * time.Minute, http.StatusConflict, "Only a parent can give this back now.", false},
+		{"just under 5 minutes", "buy", "fi", "fi", 5*time.Minute - time.Second, http.StatusOK, "", true},
+		{"a service token on a choice nobody was named on", "buy", "wall", "service", time.Minute, http.StatusForbidden, "", false},
+		{"a spin by a parent", "spin", "fi", "parent", time.Minute, http.StatusConflict, "A spin cannot be taken back. Ask a parent.", false},
 		{"a spin by the chooser", "spin", "fi", "fi", time.Minute, http.StatusConflict, "A spin cannot be taken back. Ask a parent.", false},
 	}
 	for _, tt := range tests {
@@ -47,8 +51,8 @@ func TestUndoingAChoice(t *testing.T) {
 			wall := env.AsDevice(t)
 			clients := map[string]*apitest.Client{}
 			sign := func() {
-				clients["fi"], clients["wren"], clients["wall"], clients["parent"] =
-					env.AsPerson(t, fi.ID), env.AsPerson(t, wren.ID), env.AsDevice(t), env.AsParent(t)
+				clients["fi"], clients["wren"], clients["wall"], clients["parent"], clients["service"] =
+					env.AsPerson(t, fi.ID), env.AsPerson(t, wren.ID), env.AsDevice(t), env.AsParent(t), env.AsService(t, "write")
 			}
 			sign()
 			c, body := clients[tt.chose], wire.RewardChoice{}
@@ -256,5 +260,128 @@ func TestTheShopSaysHowFarTheBankIs(t *testing.T) {
 				t.Fatalf("%s: %s starsToGo = %d, want %d", st.name, r.Title, r.StarsToGo, st.to[i])
 			}
 		}
+	}
+}
+
+func TestAProxySignInWithNoPersonCannotUndo(t *testing.T) {
+	t.Parallel()
+	const secret = "0123456789abcdef0123456789abcdef"
+	env := moduletest.New(t, apitest.WithAuth(func(cfg *auth.Config) {
+		cfg.SSOEnabled = true
+		cfg.TrustedProxies = []netip.Prefix{netip.MustParsePrefix("127.0.0.0/8")}
+		cfg.SSOProxySecret = secret
+		cfg.SSOSecretHeader = "X-HD-Proxy-Secret"
+		cfg.SSOUserHeader = "X-authentik-username"
+		cfg.SSOGroupsHeader = "X-authentik-groups"
+		cfg.SSOParentGroup = "dashboard-parents"
+	}))
+	parent := env.AsParent(t)
+	fund(t, parent, 40)
+	r := addReward(t, parent, "Ice cream", 25, false)
+	made := apitest.Decode[wire.RedemptionResult](t, apitest.Do(t, env.AsDevice(t), http.MethodPost, "/api/v1/rewards/"+itoa(r.ID)+"/buy", wire.RewardChoice{})).Redemption
+	spent := balance(t, parent)
+	proxy := env.Anonymous().With("X-HD-Proxy-Secret", secret).With("X-authentik-username", "nobody-linked").With("X-authentik-groups", "family")
+	resp := apitest.Do(t, proxy, http.MethodDelete, "/api/v1/rewards/redemptions/"+itoa(made.ID), nil)
+	if got := apitest.WantProblem(t, resp, http.StatusConflict); got != "Only the person who chose this can give it back." {
+		t.Fatalf("sentence = %q", got)
+	}
+	if got := balance(t, parent); got != spent {
+		t.Fatalf("balance = %d, want %d", got, spent)
+	}
+}
+
+func TestAGivenBackChoiceSaysSoToTheChooserAtAnyTime(t *testing.T) {
+	t.Parallel()
+	env := moduletest.New(t)
+	parent := env.AsParent(t)
+	fi := env.Person(t, "Fi")
+	fund(t, parent, 40)
+	r := addReward(t, parent, "Ice cream", 25, false)
+	kid := env.AsPerson(t, fi.ID)
+	made := apitest.Decode[wire.RedemptionResult](t, apitest.Do(t, kid, http.MethodPost, "/api/v1/rewards/"+itoa(r.ID)+"/buy", wire.RewardChoice{})).Redemption
+	path := "/api/v1/rewards/redemptions/" + itoa(made.ID)
+	apitest.WantStatus(t, apitest.Do(t, parent, http.MethodPost, path+"/refund", nil), http.StatusOK)
+	env.Clock.Advance(time.Hour)
+	resp := apitest.Do(t, env.AsPerson(t, fi.ID), http.MethodDelete, path, nil)
+	if got := apitest.WantProblem(t, resp, http.StatusConflict); got != "Those stars were already given back." {
+		t.Fatalf("sentence = %q", got)
+	}
+}
+
+func TestARefundAndAnUndoAtOnceReturnTheStarsOnce(t *testing.T) {
+	t.Parallel()
+	env := moduletest.New(t)
+	parent := env.AsParent(t)
+	fi := env.Person(t, "Fi")
+	fund(t, parent, 40)
+	r := addReward(t, parent, "Ice cream", 25, false)
+	kid := env.AsPerson(t, fi.ID)
+	made := apitest.Decode[wire.RedemptionResult](t, apitest.Do(t, kid, http.MethodPost, "/api/v1/rewards/"+itoa(r.ID)+"/buy", wire.RewardChoice{})).Redemption
+	path := "/api/v1/rewards/redemptions/" + itoa(made.ID)
+	calls := []struct {
+		c      *apitest.Client
+		method string
+		path   string
+	}{{kid, http.MethodDelete, path}, {env.AsParent(t), http.MethodPost, path + "/refund"}}
+	statuses := make([]int, len(calls))
+	errs := make([]error, len(calls))
+	start := make(chan struct{})
+	hc := &http.Client{Transport: &http.Transport{}}
+	t.Cleanup(hc.CloseIdleConnections)
+	var wg sync.WaitGroup
+	for i := range calls {
+		wg.Go(func() {
+			<-start
+			req, err := http.NewRequestWithContext(t.Context(), calls[i].method, env.URL+calls[i].path, nil)
+			if err != nil {
+				errs[i] = err
+				return
+			}
+			calls[i].c.Sign(req)
+			resp, err := hc.Do(req)
+			if err != nil {
+				errs[i] = err
+				return
+			}
+			statuses[i] = resp.StatusCode
+			errs[i] = resp.Body.Close()
+		})
+	}
+	close(start)
+	wg.Wait()
+	ok := 0
+	for i, st := range statuses {
+		if errs[i] != nil {
+			t.Fatal(errs[i])
+		}
+		switch st {
+		case http.StatusOK:
+			ok++
+		case http.StatusConflict:
+		default:
+			t.Fatalf("statuses = %v", statuses)
+		}
+	}
+	if ok != 1 {
+		t.Fatalf("%d took, want 1: %v", ok, statuses)
+	}
+	if got := balance(t, parent); got != 40 {
+		t.Fatalf("balance = %d, want 40", got)
+	}
+}
+
+func TestUndoingReturnsWhatWasSpentNotTheCostNow(t *testing.T) {
+	t.Parallel()
+	env := moduletest.New(t)
+	parent := env.AsParent(t)
+	fi := env.Person(t, "Fi")
+	fund(t, parent, 40)
+	r := addReward(t, parent, "Ice cream", 25, false)
+	kid := env.AsPerson(t, fi.ID)
+	made := apitest.Decode[wire.RedemptionResult](t, apitest.Do(t, kid, http.MethodPost, "/api/v1/rewards/"+itoa(r.ID)+"/buy", wire.RewardChoice{})).Redemption
+	apitest.WantStatus(t, apitest.Do(t, parent, http.MethodPut, "/api/v1/rewards/"+itoa(r.ID), wire.RewardInput{Title: "Ice cream", Cost: 10}), http.StatusOK)
+	apitest.WantStatus(t, apitest.Do(t, kid, http.MethodDelete, "/api/v1/rewards/redemptions/"+itoa(made.ID), nil), http.StatusOK)
+	if got := balance(t, parent); got != 40 {
+		t.Fatalf("balance = %d, want 40", got)
 	}
 }

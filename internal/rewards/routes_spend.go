@@ -274,23 +274,29 @@ func (s *Service) refund(ctx context.Context, in *kit.IDPath) (*refundOutput, er
 	return s.giveBack(ctx, in.ID, nil)
 }
 
-// undo is the refund for whoever just chose. A parent may any time; the one
+// undo is the refund for whoever just chose. A parent may any time (a buy); the one
 // who chose, or the bare wall for a choice nobody was named on, within five
 // minutes of the choice by the server's clock. A spin stays: a prize won must
 // not become a free re-roll.
 func (s *Service) undo(ctx context.Context, in *kit.IDPath) (*refundOutput, error) {
 	return s.giveBack(ctx, in.ID, func(d *redemption) error {
-		if auth.From(ctx).Parent() {
-			return nil
-		}
 		if d.Kind != "buy" {
 			return kit.Refuse(spinsStay)
 		}
+		who := auth.From(ctx)
+		if who.Parent() {
+			return nil
+		}
+		if who.Kind == auth.KindService {
+			return home.ErrForbidden
+		}
 		actor, signedIn := kit.Actor(ctx)
-		switch {
-		case d.PersonID == nil && !signedIn, d.PersonID != nil && signedIn && actor == *d.PersonID:
-		default:
+		bareWall := d.PersonID == nil && who.Kind == auth.KindDevice && !signedIn
+		if !bareWall && (d.PersonID == nil || !signedIn || actor != *d.PersonID) {
 			return kit.Refuse(notYours)
+		}
+		if d.RefundEntryID != nil {
+			return kit.Refuse(alreadyBack)
 		}
 		if s.deps.Clock.Now().Sub(d.CreatedAt) > undoWindow {
 			return kit.Refuse(laterSentence)
