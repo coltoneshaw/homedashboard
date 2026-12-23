@@ -238,7 +238,7 @@ export interface Routes {
   'GET /money/categories': { response: MoneyCategoryKinds };
   'PUT /money/categories/{ref}/kind': { path: { ref: string }; body: MoneyCategoryKindInput; response: MoneyCategoryKinds };
   'GET /money/coming': { response: MoneyComing };
-  'GET /money/kid': { response: MoneyKid };
+  'GET /money/kid': { query?: { personId?: number }; response: MoneyKid };
   'GET /money/review': { response: MoneyReview };
   'GET /movies/films/{id}': { path: { id: number }; response: FilmDetail };
   'GET /news/headlines': { query?: { count?: number; source?: string }; response: NewsHeadlines };
