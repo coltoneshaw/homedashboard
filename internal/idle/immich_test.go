@@ -409,7 +409,7 @@ func TestImmichKeyIsInNoLogNoticeOrResponseWhenACallFails(t *testing.T) {
 			}))
 			t.Cleanup(standIn.Close)
 
-			var logged bytes.Buffer
+			var logged apitest.LogBuffer
 			log := slog.New(slog.NewTextHandler(&logged, &slog.HandlerOptions{Level: slog.LevelDebug}))
 			env := moduletest.New(t, apitest.WithLog(log),
 				apitest.WithSecrets(map[string]map[string]string{idle.ImmichKey: {"API_KEY": immich.APIKey}}))
