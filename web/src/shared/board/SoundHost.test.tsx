@@ -66,7 +66,9 @@ describe('SoundHost', () => {
   it('before any touch says a tap turns sound on and shows the chime as a picture only', async () => {
     serve();
     ui();
-    expect(await screen.findByText('Tap anywhere to turn on sound')).toBeVisible();
+    expect(
+      await screen.findByRole('status', { name: 'Tap anywhere to turn on sound' }),
+    ).toBeVisible();
     expect(await screen.findByRole('status', { name: 'Coming up: Piano with Wren' })).toBeVisible();
     expect(screen.getByText(/Shown without a sound/)).toBeVisible();
     expect(screen.getByRole('status', { name: 'Tap anywhere to turn on sound' })).toBeVisible();
@@ -116,7 +118,7 @@ describe('SoundHost', () => {
     act(() => {
       document.body.dispatchEvent(new MouseEvent('pointerdown', { bubbles: true }));
     });
-    expect(screen.getByText('Tap anywhere to turn on sound')).toBeVisible();
+    expect(screen.getByRole('status', { name: 'Tap anywhere to turn on sound' })).toBeVisible();
     await userEvent.click(document.body);
     expect(await screen.findByText('Sound on')).toBeVisible();
   });
