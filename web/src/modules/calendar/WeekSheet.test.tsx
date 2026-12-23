@@ -140,7 +140,10 @@ describe('This month', () => {
   ])('after $steps shows $month', async ({ steps, month, asks }) => {
     const asked = open();
     for (const step of steps) {
-      await userEvent.click(await screen.findByRole('button', { name: step }));
+      // Every tile has its own Today; only the month's is on after a step.
+      const buttons = await screen.findAllByRole('button', { name: step });
+      const live = buttons.find((button) => !button.hasAttribute('disabled'));
+      await userEvent.click(live ?? screen.getByRole('main'));
     }
     expect(await screen.findByText(month)).toBeVisible();
     await waitFor(() => {

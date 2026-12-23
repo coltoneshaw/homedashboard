@@ -1,6 +1,6 @@
 import { Group, Stack } from '@mantine/core';
 import { useState } from 'react';
-import { addDays, monthYear, shortDay } from '@/lib/dates';
+import { addDays, monthYear, shortDay, weekdayShortDay } from '@/lib/dates';
 import { useFamily, useNow, useOpenSheet, WidgetTile } from '@/shared/board';
 import type { SheetProperties, WidgetProperties } from '@/shared/board';
 import {
@@ -35,6 +35,7 @@ import {
 } from './calendarViews';
 import { AddButtons } from './AddButtons';
 import { useAdding } from './useAdding';
+import { useHasSteps } from './useSteps';
 import { usePicked } from './usePicked';
 import { useCalendarEvents } from './useCalendar';
 
@@ -44,9 +45,14 @@ unless it is already there.
 */
 export function DayView({
   isOpenable,
+  hasSteps = false,
   only = [],
 }: {
   isOpenable: boolean;
+  /**
+  Back, next and Today: on the Calendar page and its sheet, not on the copies elsewhere.
+  */
+  hasSteps?: boolean;
   /**
   Show only these people's days, by id. Empty, everyone's.
   */
@@ -55,7 +61,9 @@ export function DayView({
   const { open } = useOpenSheet();
   const now = useNow();
   const family = useFamily();
-  const events = useCalendarEvents(now.today, now.today);
+  const [days, setDays] = useState(0);
+  const day = addDays(now.today, days);
+  const events = useCalendarEvents(day, day);
   const { onPick, details } = usePicked(events.data?.events ?? []);
   const { add, actions, adding } = useAdding();
   const picked = family.people.filter((person) => only.includes(person.id));
@@ -64,7 +72,7 @@ export function DayView({
   const label =
     picked.length === 0
       ? "Everyone's day"
-      : `${picked.map((person) => person.name).join(' and ')}: today`;
+      : `${picked.map((person) => person.name).join(' and ')}: ${days === 0 ? 'today' : shortDay(day)}`;
   return (
     <>
       <WidgetTile
@@ -78,19 +86,37 @@ export function DayView({
         })}
       >
         {(list) => (
-          <DaySchedule
-            date={now.today}
-            people={scheduleOf(list.events, shown, now.today, now.timezone)}
-            fromHour={7}
-            toHour={21}
-            now={now.minutes}
-            onPick={onPick}
-            {...(add && {
-              onAdd: (minutes: number) => {
-                add(now.today, minutes);
-              },
-            })}
-          />
+          <Stack gap="xs" flex={1} mih={0}>
+            {hasSteps && (
+              <Group justify="space-between" wrap="nowrap">
+                <Text kind="strong">{weekdayShortDay(day)}</Text>
+                <StepNav
+                  unit="day"
+                  onStep={(by) => {
+                    setDays(days + by);
+                  }}
+                  {...(days !== 0 && {
+                    onToday: () => {
+                      setDays(0);
+                    },
+                  })}
+                />
+              </Group>
+            )}
+            <DaySchedule
+              date={day}
+              people={scheduleOf(list.events, shown, day, now.timezone)}
+              fromHour={7}
+              toHour={21}
+              {...(days === 0 && { now: now.minutes })}
+              onPick={onPick}
+              {...(add && {
+                onAdd: (minutes: number) => {
+                  add(day, minutes);
+                },
+              })}
+            />
+          </Stack>
         )}
       </WidgetTile>
       {details}
@@ -103,21 +129,53 @@ export function DayView({
 The week ahead on a board. It opens the calendar full screen unless it is
 already there.
 */
-export function WeekView({ isOpenable, maxLines }: { isOpenable: boolean; maxLines?: number }) {
+export function WeekView({
+  isOpenable,
+  hasSteps = false,
+  maxLines,
+}: {
+  isOpenable: boolean;
+  /**
+  Back, next and Today: on the Calendar page and its sheet, not on the copies elsewhere.
+  */
+  hasSteps?: boolean;
+  maxLines?: number;
+}) {
   const { open } = useOpenSheet();
   const now = useNow();
   const family = useFamily();
-  const events = useCalendarEvents(now.today, addDays(now.today, 6));
+  const [weeks, setWeeks] = useState(0);
+  const from = addDays(now.today, weeks * 7);
+  const events = useCalendarEvents(from, addDays(from, 6));
   const list = events.data?.events ?? [];
   const { onPick, details } = usePicked(list);
   const { actions, adding } = useAdding();
   return (
     <>
       <WeekAhead
-        days={aheadOf(list, family.people, now.today, now.timezone)}
+        days={aheadOf(list, family.people, from, now.timezone, now.today)}
         spans={spansOf(list, family.people, now.timezone)}
         onPick={onPick}
-        {...(actions && { actions: <AddButtons actions={actions} /> })}
+        {...((hasSteps || actions) && {
+          actions: (
+            <Group gap="xs" wrap="nowrap">
+              {hasSteps && (
+                <StepNav
+                  unit="week"
+                  onStep={(by) => {
+                    setWeeks(weeks + by);
+                  }}
+                  {...(weeks !== 0 && {
+                    onToday: () => {
+                      setWeeks(0);
+                    },
+                  })}
+                />
+              )}
+              {actions && <AddButtons actions={actions} />}
+            </Group>
+          ),
+        })}
         {...(maxLines !== undefined && { maxLines })}
         {...(isOpenable && {
           onOpen: () => {
@@ -145,14 +203,16 @@ export interface DaySettings {
 Everyone's day as a tile on a board, or only the people a parent picked.
 */
 export function DayTile({ settings }: WidgetProperties<DaySettings>) {
-  return <DayView isOpenable only={settings.people} />;
+  const hasSteps = useHasSteps();
+  return <DayView isOpenable hasSteps={hasSteps} only={settings.people} />;
 }
 
 /**
 The week ahead as a tile on a board.
 */
 export function WeekTile() {
-  return <WeekView isOpenable />;
+  const hasSteps = useHasSteps();
+  return <WeekView isOpenable hasSteps={hasSteps} />;
 }
 
 /**
