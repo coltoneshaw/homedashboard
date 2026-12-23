@@ -1,6 +1,7 @@
 package outside_test
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -120,5 +121,19 @@ func TestTheClientTellsThreeFailuresApartAndNamesNoSecret(t *testing.T) {
 		if err := client.JSON(ctx, outside.Call{URL: address}, nil); !errors.Is(err, outside.ErrNotConfigured) {
 			t.Errorf("%q: %v, want ErrNotConfigured", address, err)
 		}
+	}
+}
+
+// A caller that gave up is still known as one through the failure, and the
+// failure still quotes no key.
+func TestACanceledCallKeepsItsCancel(t *testing.T) {
+	t.Parallel()
+	system := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { _, _ = w.Write([]byte("{}")) }))
+	t.Cleanup(system.Close)
+	ctx, cancel := context.WithCancel(t.Context())
+	cancel()
+	err := outside.NewClient("test").JSON(ctx, outside.Call{URL: system.URL + "/ok?key=sesame"}, nil)
+	if !errors.Is(err, outside.ErrUnreachable) || !errors.Is(err, context.Canceled) || strings.Contains(err.Error(), "sesame") {
+		t.Fatalf("a canceled call: %v", err)
 	}
 }
