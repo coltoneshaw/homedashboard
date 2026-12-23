@@ -61,7 +61,7 @@ type IdleAlbum struct {
 // IdleAlbums is the response of GET /api/v1/integrations/immich/albums.
 type IdleAlbums struct {
 	// State is what asking found: the same words as a connection test.
-	State string `json:"state" enum:"connected,notSetUp,wrongKey,missingPermission,unreachable" tstype:"'connected' | 'notSetUp' | 'wrongKey' | 'missingPermission' | 'unreachable'"`
+	State string `json:"state" enum:"connected,not_set_up,wrong_key,missing_permission,unreachable" tstype:"'connected' | 'not_set_up' | 'wrong_key' | 'missing_permission' | 'unreachable'"`
 	// Missing names the permission the key lacks, when the server said.
 	Missing string `json:"missing,omitempty"`
 	// Albums are sorted by name, at most 200.
@@ -72,7 +72,7 @@ type IdleAlbums struct {
 
 // IdlePreview is the response of GET /api/v1/integrations/immich/albums/{id}/preview.
 type IdlePreview struct {
-	State   string `json:"state" enum:"connected,notSetUp,wrongKey,missingPermission,unreachable" tstype:"'connected' | 'notSetUp' | 'wrongKey' | 'missingPermission' | 'unreachable'"`
+	State   string `json:"state" enum:"connected,not_set_up,wrong_key,missing_permission,unreachable" tstype:"'connected' | 'not_set_up' | 'wrong_key' | 'missing_permission' | 'unreachable'"`
 	Missing string `json:"missing,omitempty"`
 	// Photos are up to 6 of the album's newest, with urls through our own route.
 	Photos []IdlePhoto `json:"photos"`

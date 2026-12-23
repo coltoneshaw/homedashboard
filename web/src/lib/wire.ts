@@ -2022,7 +2022,7 @@ export interface IdleAlbums {
   /**
    * State is what asking found: the same words as a connection test.
    */
-  state: 'connected' | 'notSetUp' | 'wrongKey' | 'missingPermission' | 'unreachable';
+  state: 'connected' | 'not_set_up' | 'wrong_key' | 'missing_permission' | 'unreachable';
   /**
    * Missing names the permission the key lacks, when the server said.
    */
@@ -2040,7 +2040,7 @@ export interface IdleAlbums {
  * IdlePreview is the response of GET /api/v1/integrations/immich/albums/{id}/preview.
  */
 export interface IdlePreview {
-  state: 'connected' | 'notSetUp' | 'wrongKey' | 'missingPermission' | 'unreachable';
+  state: 'connected' | 'not_set_up' | 'wrong_key' | 'missing_permission' | 'unreachable';
   missing?: string;
   /**
    * Photos are up to 6 of the album's newest, with urls through our own route.

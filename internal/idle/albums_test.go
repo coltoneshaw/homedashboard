@@ -82,7 +82,7 @@ func TestTheAlbumListIsSortedAndSaysWhatIsWrong(t *testing.T) {
 	for _, tc := range []struct {
 		name, key, state, missing string
 	}{
-		{"a wrong key", "a-key-nobody-gave-this-server", "wrongKey", ""},
+		{"a wrong key", "a-key-nobody-gave-this-server", "wrong_key", ""},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			env := immichEnv(t, standIn.URL, tc.key)
@@ -102,7 +102,7 @@ func TestTheAlbumListIsSortedAndSaysWhatIsWrong(t *testing.T) {
 	// Not set up: no address given at all.
 	t.Run("not set up", func(t *testing.T) {
 		env := immichEnvWithoutAddress(t)
-		if got := albumsAs(t, env.AsParent(t)); got.State != "notSetUp" {
+		if got := albumsAs(t, env.AsParent(t)); got.State != "not_set_up" {
 			t.Fatalf("got %+v", got)
 		}
 	})
@@ -115,7 +115,7 @@ func TestAPreviewNamesAMissingPermission(t *testing.T) {
 	standIn := quickStandIn(t)
 	env := immichEnv(t, standIn.URL, immich.KeyWithoutAssetRead)
 	got := previewAs(t, env.AsParent(t), dashboardAlbum)
-	if got.State != "missingPermission" || got.Missing != "asset.read" || len(got.Photos) != 0 {
+	if got.State != "missing_permission" || got.Missing != "asset.read" || len(got.Photos) != 0 {
 		t.Fatalf("got %+v", got)
 	}
 }

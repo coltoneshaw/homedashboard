@@ -49,7 +49,7 @@ func (s *Service) albumRoutes(api huma.API) {
 		"The albums Immich's key can see", "Integrations", auth.CapParent,
 		kit.Describe("Asks Immich through the stored address. Answers 200 with state connected and the albums, sorted by "+
 			"name (at most 200; more is true when there were more), or with the same states as a connection test: "+
-			"notSetUp, wrongKey, missingPermission (missing names it) or unreachable. Never Immich's own words.")), s.listAlbums)
+			"not_set_up, wrong_key, missing_permission (missing names it) or unreachable. Never Immich's own words.")), s.listAlbums)
 	huma.Register(api, kit.Op("get-immich-album-preview", http.MethodGet, previewRoute,
 		"Up to six photos of an Immich album", "Integrations", auth.CapParent,
 		kit.Describe("The album's newest photos, so a parent can see what picking it would play, with urls under this "+
@@ -69,7 +69,7 @@ func (s *Service) albumRoutes(api huma.API) {
 // false for an error that is not about the connection (a cancelled request).
 func (s *Service) stateOf(ctx context.Context, err error) (state, missing string, ok bool) {
 	if errors.Is(err, outside.ErrNotConfigured) {
-		return "notSetUp", "", true
+		return "not_set_up", "", true
 	}
 	if errors.Is(err, store.ErrNotFound) || kit.ClientLeft(ctx, err) {
 		return "", "", false

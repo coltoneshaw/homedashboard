@@ -4066,9 +4066,9 @@
           "state": {
             "enum": [
               "connected",
-              "notSetUp",
-              "wrongKey",
-              "missingPermission",
+              "not_set_up",
+              "wrong_key",
+              "missing_permission",
               "unreachable"
             ],
             "type": "string"
@@ -4180,9 +4180,9 @@
           "state": {
             "enum": [
               "connected",
-              "notSetUp",
-              "wrongKey",
-              "missingPermission",
+              "not_set_up",
+              "wrong_key",
+              "missing_permission",
               "unreachable"
             ],
             "type": "string"
@@ -12767,7 +12767,7 @@
     },
     "/integrations/immich/albums": {
       "get": {
-        "description": "Needs a parent: a parent's PIN, a parent signed in through the proxy, or a service token with the admin scope.\n\nAsks Immich through the stored address. Answers 200 with state connected and the albums, sorted by name (at most 200; more is true when there were more), or with the same states as a connection test: notSetUp, wrongKey, missingPermission (missing names it) or unreachable. Never Immich's own words.",
+        "description": "Needs a parent: a parent's PIN, a parent signed in through the proxy, or a service token with the admin scope.\n\nAsks Immich through the stored address. Answers 200 with state connected and the albums, sorted by name (at most 200; more is true when there were more), or with the same states as a connection test: not_set_up, wrong_key, missing_permission (missing names it) or unreachable. Never Immich's own words.",
         "operationId": "list-immich-albums",
         "responses": {
           "200": {

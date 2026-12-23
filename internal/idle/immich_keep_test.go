@@ -357,10 +357,10 @@ func TestAnAlbumNameFromImmichIsCleanedAndCapped(t *testing.T) {
 	t.Parallel()
 	live := newLiveImmich(t)
 	long := strings.Repeat("a", 300)
-	albums := []listed{
-		{"id": "al-long", "albumName": long, "assetCount": 1},
-		{"id": "al-dirty", "albumName": "  Sum\u202emer\x00\n trip\u200b  ", "assetCount": 1},
-	}
+	albums := make([]listed, 0, 2602)
+	albums = append(albums,
+		listed{"id": "al-long", "albumName": long, "assetCount": 1},
+		listed{"id": "al-dirty", "albumName": "  Sum\u202emer\x00\n trip\u200b  ", "assetCount": 1})
 	for n := range 2600 {
 		albums = append(albums, listed{"id": "al-" + strings.Repeat("x", n%30) + string(rune('a'+n%26)), "albumName": "Zz filler"})
 	}
