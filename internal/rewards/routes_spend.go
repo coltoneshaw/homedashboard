@@ -64,7 +64,7 @@ func (s *Service) spendRoutes(api huma.API) {
 func (s *Service) toWireRedemption(ctx context.Context, d *redemption) wire.Redemption {
 	out := wire.Redemption{
 		ID: d.ID, Kind: d.Kind, RewardID: d.RewardID, Title: d.Title, Cost: d.Cost,
-		PersonID: d.PersonID, At: d.CreatedAt, IsRefunded: d.RefundEntryID != nil,
+		PersonID: d.PersonID, DoneByID: d.DoneByID, At: d.CreatedAt, IsRefunded: d.RefundEntryID != nil,
 	}
 	if out.IsRefunded || s.mayUndo(ctx, d) != nil {
 		return out
@@ -140,28 +140,42 @@ func (s *Service) readShop(ctx context.Context) (wire.RewardShop, error) {
 // starsToGo is how many more stars cost needs, never below zero.
 func starsToGo(cost, balance int) int { return max(0, cost-balance) }
 
-// chooser says who to write down as having chosen. A signed-in person is
-// recorded as themselves, whatever the body says. At the bare wall the
-// caller may name a face from the family, or nobody. Spending never needs a
-// face. A service token has no hand at the wall.
-func (s *Service) chooser(ctx context.Context, named *int64) (*int64, error) {
-	if auth.From(ctx).Kind == auth.KindService {
-		return nil, home.ErrForbidden
+// chooser says who a choice is for, and who made it for them. A signed-in
+// kid chooses as themselves and may name only themselves (anyone else is
+// 403, by kit.ActFor). A signed-in parent who names someone chooses for
+// that person: they are who it is for, and the parent is who did it; naming
+// nobody, or themselves, is the parent's own. At the bare wall the caller
+// may name a face from the family, or nobody. Spending never needs a face.
+// A service token has no hand at the wall. Stars are one family bank, so
+// who it is for changes whose name is on the choice, never what is taken.
+func (s *Service) chooser(ctx context.Context, named *int64) (who, doneBy *int64, err error) {
+	p := auth.From(ctx)
+	if p.Kind == auth.KindService {
+		return nil, nil, home.ErrForbidden
 	}
-	if id, ok := kit.Actor(ctx); ok {
-		return &id, nil
+	signedIn := p.Kind == auth.KindPIN || p.Kind == auth.KindSSO
+	if signedIn && p.Role == auth.RoleKid && named != nil {
+		if err := kit.ActFor(ctx, *named); err != nil {
+			return nil, nil, err
+		}
+	}
+	if id, ok := kit.Actor(ctx); ok && (named == nil || p.Role != auth.RoleParent || *named == id) {
+		return &id, nil, nil
 	}
 	if named == nil {
-		return nil, nil
+		return nil, nil, nil
 	}
 	person, err := s.deps.DB.PersonGet(ctx, *named)
 	if errors.Is(err, store.ErrNotFound) || err == nil && !person.Active {
-		return nil, kit.Invalid(personGone)
+		return nil, nil, kit.Invalid(personGone)
 	}
 	if err != nil {
-		return nil, fmt.Errorf("rewards: who chose: %w", err)
+		return nil, nil, fmt.Errorf("rewards: who chose: %w", err)
 	}
-	return &person.ID, nil
+	if parent, ok := kit.Actor(ctx); ok {
+		return &person.ID, &parent, nil
+	}
+	return &person.ID, nil, nil
 }
 
 // A body is optional: leaving it out is Skip.
@@ -180,7 +194,7 @@ type redemptionOutput struct{ Body wire.RedemptionResult }
 // the bank through the star bank, whose row lock makes two spends at once
 // take turns and whose CHECK refuses the one the bank cannot cover, then
 // the redemption is written. ErrInsufficientStars when the bank is short.
-func (s *Service) redeem(ctx context.Context, tx store.Tx, kind string, r *reward, cost int, who *int64) (redemption, error) {
+func (s *Service) redeem(ctx context.Context, tx store.Tx, kind string, r *reward, cost int, who, doneBy *int64) (redemption, error) {
 	id, err := nextRedemptionID(ctx, tx)
 	if err != nil {
 		return redemption{}, err
@@ -198,7 +212,7 @@ func (s *Service) redeem(ctx context.Context, tx store.Tx, kind string, r *rewar
 	}
 	d := redemption{
 		ID: id, Kind: kind, RewardID: r.ID, PersonID: who, Cost: cost,
-		StarEntryID: entry.ID, CreatedAt: s.deps.Clock.Now(),
+		StarEntryID: entry.ID, CreatedAt: s.deps.Clock.Now(), DoneByID: doneBy,
 	}
 	// A buy made with nobody signed in remembers its screen, so only that
 	// screen may take it back.
@@ -217,7 +231,7 @@ func (s *Service) answer(ctx context.Context, d *redemption) (*redemptionOutput,
 }
 
 func (s *Service) buy(ctx context.Context, in *buyInput) (*redemptionOutput, error) {
-	who, err := s.chooser(ctx, named(in.Body))
+	who, doneBy, err := s.chooser(ctx, named(in.Body))
 	if err != nil {
 		return nil, kit.Fail(ctx, s.deps.Log, err)
 	}
@@ -227,7 +241,7 @@ func (s *Service) buy(ctx context.Context, in *buyInput) (*redemptionOutput, err
 		if err != nil {
 			return err
 		}
-		made, err = s.redeem(ctx, tx, "buy", &r, r.Cost, who)
+		made, err = s.redeem(ctx, tx, "buy", &r, r.Cost, who, doneBy)
 		return err
 	})
 	if err != nil {
@@ -237,7 +251,7 @@ func (s *Service) buy(ctx context.Context, in *buyInput) (*redemptionOutput, err
 }
 
 func (s *Service) spin(ctx context.Context, in *choiceInput) (*redemptionOutput, error) {
-	who, err := s.chooser(ctx, named(in.Body))
+	who, doneBy, err := s.chooser(ctx, named(in.Body))
 	if err != nil {
 		return nil, kit.Fail(ctx, s.deps.Log, err)
 	}
@@ -258,7 +272,7 @@ func (s *Service) spin(ctx context.Context, in *choiceInput) (*redemptionOutput,
 		if i < 0 || i >= len(wheel) {
 			return fmt.Errorf("rewards: the wheel picked %d of %d", i, len(wheel))
 		}
-		made, err = s.redeem(ctx, tx, "spin", &wheel[i], rules.SpinCost, who)
+		made, err = s.redeem(ctx, tx, "spin", &wheel[i], rules.SpinCost, who, doneBy)
 		return err
 	})
 	if err != nil {
