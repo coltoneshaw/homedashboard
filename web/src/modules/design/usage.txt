@@ -282,11 +282,11 @@ const fields: readonly FormField<Plant>[] = [
 
 ### WhoDialog
 <OffBoard>
-  <WhoDialog opened={asking !== undefined} title="Who did it?" people={people} onPick={credit} onClose={close} />
+  <WhoDialog opened={asking !== undefined} title="Who is it?" people={people} onPick={credit} onClose={close} />
 </OffBoard>
 
 ### Dialog
-<Dialog opened={isOpen} onClose={close} title="Who did it?" centered>…</Dialog>
+<Dialog opened={isOpen} onClose={close} title="Who is it?" centered>…</Dialog>
 <ConfirmDialog opened={isAsking} onClose={close} title="Remove Winnie?" confirmLabel="Remove" onConfirm={remove}>
   This cannot be undone.
 </ConfirmDialog>

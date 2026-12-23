@@ -249,6 +249,12 @@ func TestIntegrationsListsWhatIsPlanned(t *testing.T) {
 			}
 			continue
 		}
+		if i.Key == "mealie" {
+			if i.State != "needs_setup" || i.Module != "meals" || !i.CanSync || len(i.MissingEnv) != 1 {
+				t.Errorf("mealie is built: %+v", i)
+			}
+			continue
+		}
 		if i.Key == "seerr" {
 			if i.State != "needs_setup" || i.Module != "movies" || i.CanSync || len(i.MissingEnv) != 1 {
 				t.Errorf("seerr is built: %+v", i)
@@ -269,7 +275,7 @@ func TestIntegrationsListsWhatIsPlanned(t *testing.T) {
 			t.Errorf("%s: state %q, module %q, detail %q", i.Key, i.State, i.Module, i.Detail)
 		}
 	}
-	want := []string{"google_calendar", "seerr", "ynab", "news_headlines", "stock_prices", "immich", "home_assistant", "gmail", "actual", "strava", "plex", "voice", "authentik"}
+	want := []string{"google_calendar", "mealie", "seerr", "ynab", "news_headlines", "stock_prices", "immich", "home_assistant", "gmail", "actual", "strava", "plex", "voice", "authentik"}
 	if !slices.Equal(keys, want) {
 		t.Fatalf("keys %v", keys)
 	}

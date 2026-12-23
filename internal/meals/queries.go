@@ -20,14 +20,15 @@ type recipe struct {
 	CookMin      int
 	Note         string
 	SourceURL    string
+	SourceSlug   string
 	CookPersonID *int64
 }
 
-const recipeColumns = `id, title, description, source_id, source_updated_at, servings, prep_min, cook_min, note, source_url, cook_person_id`
+const recipeColumns = `id, title, description, source_id, source_updated_at, servings, prep_min, cook_min, note, source_url, source_slug, cook_person_id`
 
 func scanRecipe(row store.Row) (recipe, error) {
 	var r recipe
-	err := row.Scan(&r.ID, &r.Title, &r.Description, &r.SourceID, &r.SourceAt, &r.Servings, &r.PrepMin, &r.CookMin, &r.Note, &r.SourceURL, &r.CookPersonID)
+	err := row.Scan(&r.ID, &r.Title, &r.Description, &r.SourceID, &r.SourceAt, &r.Servings, &r.PrepMin, &r.CookMin, &r.Note, &r.SourceURL, &r.SourceSlug, &r.CookPersonID)
 	return r, err
 }
 
@@ -87,21 +88,15 @@ func getRecipe(ctx context.Context, q store.Querier, id int64) (recipe, error) {
 		`SELECT `+recipeColumns+` FROM meal_recipes WHERE id = $1 AND archived_at IS NULL`, id)
 }
 
-// recipeByTitle returns a recipe that is not archived by its title.
-func recipeByTitle(ctx context.Context, q store.Querier, title string) (recipe, error) {
-	return store.QueryOne(ctx, q, "recipe by title", scanRecipe,
-		`SELECT `+recipeColumns+` FROM meal_recipes WHERE title = $1 AND archived_at IS NULL ORDER BY id LIMIT 1`, title)
-}
-
 // insertRecipe adds a recipe row. ErrReferenced when the cook is not a person;
 // ErrConflict when the source id is taken.
 func insertRecipe(ctx context.Context, q store.Querier, r *recipe, at time.Time) (int64, error) {
 	return store.QueryOne(ctx, q, "insert recipe", store.Value[int64], `
 		INSERT INTO meal_recipes (title, description, source_id, source_updated_at, servings, prep_min, cook_min,
-		                          note, source_url, cook_person_id, created_at, updated_at)
-		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $11)
+		                          note, source_url, source_slug, cook_person_id, created_at, updated_at)
+		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $12)
 		RETURNING id`,
-		r.Title, r.Description, r.SourceID, r.SourceAt, r.Servings, r.PrepMin, r.CookMin, r.Note, r.SourceURL, r.CookPersonID, at)
+		r.Title, r.Description, r.SourceID, r.SourceAt, r.Servings, r.PrepMin, r.CookMin, r.Note, r.SourceURL, r.SourceSlug, r.CookPersonID, at)
 }
 
 // updateSourced rewrites what the source owns of a recipe: not the cook. It
@@ -110,9 +105,9 @@ func updateSourced(ctx context.Context, q store.Querier, r *recipe, at time.Time
 	return store.ExecOne(ctx, q, fmt.Sprintf("update recipe %d", r.ID), `
 		UPDATE meal_recipes
 		SET title = $2, description = $3, source_updated_at = $4, servings = $5, prep_min = $6, cook_min = $7,
-		    note = $8, source_url = $9, archived_at = NULL, updated_at = $10
+		    note = $8, source_url = $9, source_slug = $10, archived_at = NULL, updated_at = $11
 		WHERE id = $1`,
-		r.ID, r.Title, r.Description, r.SourceAt, r.Servings, r.PrepMin, r.CookMin, r.Note, r.SourceURL, at)
+		r.ID, r.Title, r.Description, r.SourceAt, r.Servings, r.PrepMin, r.CookMin, r.Note, r.SourceURL, r.SourceSlug, at)
 }
 
 // recipeBySource finds a recipe by the source's id, archived or not.
@@ -228,4 +223,27 @@ func recipePrep(ctx context.Context, q store.Querier, recipeID int64) ([]prepSte
 	return store.QueryAll(ctx, q, "list prep steps", scanPrep, `
 		SELECT id, text, days_before, to_char(at_time, 'HH24:MI') FROM meal_prep_templates
 		WHERE recipe_id = $1 ORDER BY sort_order, id`, recipeID)
+}
+
+// known is what is kept of a recipe the source has: when the source last
+// changed it, and whether it is archived.
+type known struct {
+	SourceID string
+	Title    string
+	At       *time.Time
+	Archived bool
+}
+
+// knownSources lists every recipe that came from the source, archived or not.
+func knownSources(ctx context.Context, q store.Querier) ([]known, error) {
+	return store.QueryAll(ctx, q, "list sourced recipes", func(r store.Row) (known, error) {
+		var k known
+		err := r.Scan(&k.SourceID, &k.Title, &k.At, &k.Archived)
+		return k, err
+	}, `SELECT source_id, title, source_updated_at, archived_at IS NOT NULL FROM meal_recipes WHERE source_id IS NOT NULL`)
+}
+
+// setCook says who usually cooks a recipe.
+func setCook(ctx context.Context, q store.Querier, id, personID int64) error {
+	return store.ExecOne(ctx, q, "set cook", `UPDATE meal_recipes SET cook_person_id = $2 WHERE id = $1`, id, personID)
 }
