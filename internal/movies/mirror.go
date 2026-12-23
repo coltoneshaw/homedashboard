@@ -34,8 +34,10 @@ const (
 	requestPages   = 10
 	availablePages = 10
 	// unknownPerRun is the most films with no row yet that one run reads in
-	// full, the rest wait for the next run, so a large library fills over a
-	// few hours. Films already kept are read again on detailEvery.
+	// full. The library films still unread are kept between runs
+	// (movie_seerr_unread), so every five minute run reads the next 40 and a
+	// library fills at 40 films a run, 480 an hour: 400 films take about 10
+	// runs, under an hour. Films already kept are read again on detailEvery.
 	unknownPerRun = 40
 )
 
@@ -107,7 +109,8 @@ type seerrRequest struct {
 
 type seerrRequests struct {
 	PageInfo struct {
-		Pages int `json:"pages"`
+		Pages   int `json:"pages"`
+		Results int `json:"results"`
 	} `json:"pageInfo"`
 	Results []seerrRequest `json:"results"`
 }
@@ -120,9 +123,25 @@ type seerrMedia struct {
 
 type seerrMediaList struct {
 	PageInfo struct {
-		Pages int `json:"pages"`
+		Pages   int `json:"pages"`
+		Results int `json:"results"`
 	} `json:"pageInfo"`
 	Results []seerrMedia `json:"results"`
+}
+
+// listed says how much of one Seerr list a run read: rows read, rows Seerr
+// reported, and whether the page bound cut the list short.
+type listed struct {
+	Read, Total int
+	Cut         bool
+}
+
+// note is the sentence for Admin when the list was cut, else nothing.
+func (l listed) note(what string) string {
+	if !l.Cut {
+		return ""
+	}
+	return fmt.Sprintf(" Read %d of %d %s; the rest is cut.", l.Read, l.Total, what)
 }
 
 // stateOfRequest says what one request makes of its film, and whether it
@@ -151,10 +170,10 @@ func stateOfRequest(r seerrRequest) (state, status string, ok bool) {
 // readRequests reads Seerr's movie requests, latest changed first, up to
 // requestPages pages. A film asked for twice is one entry, the one furthest
 // along.
-func (s *Service) readRequests(ctx context.Context, conn *outside.Conn, root string) ([]mirrored, int, error) {
+func (s *Service) readRequests(ctx context.Context, conn *outside.Conn, root string) ([]mirrored, listed, error) {
 	var out []mirrored
 	at := map[int64]int{}
-	fetched := 0
+	var got listed
 	for page := 0; page < requestPages; page++ {
 		q := url.Values{
 			"take": {strconv.Itoa(pageSize)}, "skip": {strconv.Itoa(page * pageSize)},
@@ -162,9 +181,10 @@ func (s *Service) readRequests(ctx context.Context, conn *outside.Conn, root str
 		}
 		var p seerrRequests
 		if err := conn.JSON(ctx, call(conn, root, "/request?"+q.Encode()), &p); err != nil {
-			return nil, 0, fmt.Errorf("movies: read seerr's requests: %w", refused(err))
+			return nil, listed{}, fmt.Errorf("movies: read seerr's requests: %w", refused(err))
 		}
-		fetched += len(p.Results)
+		got.Read += len(p.Results)
+		got.Total = max(p.PageInfo.Results, got.Read)
 		for _, r := range p.Results {
 			id := r.Media.TmdbID
 			state, status, ok := stateOfRequest(r)
@@ -184,8 +204,9 @@ func (s *Service) readRequests(ctx context.Context, conn *outside.Conn, root str
 		if page+1 >= p.PageInfo.Pages {
 			break
 		}
+		got.Cut = page+1 == requestPages
 	}
-	return out, fetched, nil
+	return out, got, nil
 }
 
 // askedBy is the name Seerr has for who asked: the display name, else the
@@ -193,7 +214,7 @@ func (s *Service) readRequests(ctx context.Context, conn *outside.Conn, root str
 // none, or one Postgres would refuse or that looks like an address.
 func askedBy(r seerrRequest) *string {
 	for _, n := range []string{r.RequestedBy.DisplayName, r.RequestedBy.Username} {
-		n = strings.TrimSpace(outside.Clip(n, 100))
+		n = plainText(n, 100)
 		if n != "" && textOK(n) && !strings.Contains(n, "@") {
 			return &n
 		}
@@ -203,14 +224,17 @@ func askedBy(r seerrRequest) *string {
 
 // readAvailable reads the ids of the films Seerr has at home, up to
 // availablePages pages.
-func (s *Service) readAvailable(ctx context.Context, conn *outside.Conn, root string) ([]int64, error) {
+func (s *Service) readAvailable(ctx context.Context, conn *outside.Conn, root string) ([]int64, listed, error) {
 	var ids []int64
+	var got listed
 	for page := 0; page < availablePages; page++ {
 		q := url.Values{"take": {strconv.Itoa(pageSize)}, "skip": {strconv.Itoa(page * pageSize)}, "filter": {"available"}}
 		var p seerrMediaList
 		if err := conn.JSON(ctx, call(conn, root, "/media?"+q.Encode()), &p); err != nil {
-			return nil, fmt.Errorf("movies: read seerr's films at home: %w", refused(err))
+			return nil, listed{}, fmt.Errorf("movies: read seerr's films at home: %w", refused(err))
 		}
+		got.Read += len(p.Results)
+		got.Total = max(p.PageInfo.Results, got.Read)
 		for _, m := range p.Results {
 			if m.MediaType == "movie" && m.Status == statusAvailable && m.TmdbID > 0 && m.TmdbID <= 2147483647 {
 				ids = append(ids, m.TmdbID)
@@ -219,8 +243,9 @@ func (s *Service) readAvailable(ctx context.Context, conn *outside.Conn, root st
 		if page+1 >= p.PageInfo.Pages {
 			break
 		}
+		got.Cut = page+1 == availablePages
 	}
-	return ids, nil
+	return ids, got, nil
 }
 
 // pullMirror is the part of the Sync that keeps which films are at home, on
@@ -228,7 +253,7 @@ func (s *Service) readAvailable(ctx context.Context, conn *outside.Conn, root st
 // in full the films it has no row for, and only then swaps the sets in one
 // transaction: a run that fails anywhere leaves the last sets as they were.
 func (s *Service) pullMirror(ctx context.Context, conn *outside.Conn, root string, now time.Time) (home.SyncReport, error) {
-	reqs, fetched, err := s.readRequests(ctx, conn, root)
+	reqs, asked, err := s.readRequests(ctx, conn, root)
 	if err != nil {
 		return home.SyncReport{}, err
 	}
@@ -258,13 +283,22 @@ func (s *Service) pullMirror(ctx context.Context, conn *outside.Conn, root strin
 		add(m)
 	}
 	var homeIDs []int64
+	var library listed
 	if homeDue {
-		if homeIDs, err = s.readAvailable(ctx, conn, root); err != nil {
+		if homeIDs, library, err = s.readAvailable(ctx, conn, root); err != nil {
 			return home.SyncReport{}, err
 		}
-		fetched += len(homeIDs)
-	} else if homeIDs, err = mirrorIDs(ctx, s.deps.DB, stateHome); err != nil {
-		return home.SyncReport{}, fmt.Errorf("movies: read the films at home: %w", err)
+	} else {
+		// Between hourly reads: the films kept, then the ones the last run
+		// had no room to read.
+		if homeIDs, err = mirrorIDs(ctx, s.deps.DB, stateHome); err != nil {
+			return home.SyncReport{}, fmt.Errorf("movies: read the films at home: %w", err)
+		}
+		unread, err := unreadIDs(ctx, s.deps.DB)
+		if err != nil {
+			return home.SyncReport{}, fmt.Errorf("movies: read the films still to read: %w", err)
+		}
+		homeIDs = append(homeIDs, unread...)
 	}
 	for _, id := range homeIDs {
 		add(mirrored{ID: id, State: stateHome, Seerr: seerrAvailable})
@@ -288,15 +322,24 @@ func (s *Service) pullMirror(ctx context.Context, conn *outside.Conn, root strin
 		since time.Time
 	}
 	var reads []reading
+	queued := map[int64]bool{}
+	queue := func(id int64, since time.Time) {
+		if !queued[id] {
+			queued[id] = true
+			reads = append(reads, reading{id, since})
+		}
+	}
+	unknown := 0
 	for _, id := range order {
-		if !have[id] && len(reads) < unknownPerRun {
-			reads = append(reads, reading{id, now.Add(-detailEvery)})
+		if !have[id] && unknown < unknownPerRun {
+			unknown++
+			queue(id, now.Add(-detailEvery))
 		}
 	}
 	// A film a seed wrote is read again whatever its age: it is not Seerr's.
 	for i := range kept {
 		if kept[i].IsSample {
-			reads = append(reads, reading{kept[i].ID, now})
+			queue(kept[i].ID, now)
 		}
 	}
 	stale, err := staleDetailIDs(ctx, s.deps.DB, order, now.Add(-detailEvery), detailsPerRun)
@@ -306,7 +349,7 @@ func (s *Service) pullMirror(ctx context.Context, conn *outside.Conn, root strin
 	read, tried := 0, 0
 	var lastErr error
 	for _, id := range stale {
-		reads = append(reads, reading{id, now.Add(-detailEvery)})
+		queue(id, now.Add(-detailEvery))
 	}
 	for _, r := range reads {
 		id := r.id
@@ -328,6 +371,17 @@ func (s *Service) pullMirror(ctx context.Context, conn *outside.Conn, root strin
 		return home.SyncReport{}, fmt.Errorf("movies: read kept films: %w", err)
 	}
 	var sets []mirrored
+	have = map[int64]bool{}
+	for i := range rows {
+		have[rows[i].ID] = true
+	}
+	// The library films still to read, for the next run.
+	var unread []int64
+	for _, id := range order {
+		if !have[id] && byID[id].State == stateHome {
+			unread = append(unread, id)
+		}
+	}
 	for i := range rows {
 		m := byID[rows[i].ID]
 		m.Title = rows[i].Title
@@ -359,7 +413,7 @@ func (s *Service) pullMirror(ctx context.Context, conn *outside.Conn, root strin
 			}
 		}
 	}
-	changed, err := swapMirror(ctx, s.deps.DB, sets, homeDue, now)
+	changed, err := swapMirror(ctx, s.deps.DB, sets, unread, homeDue, now)
 	if err != nil {
 		return home.SyncReport{}, fmt.Errorf("movies: keep the mirror: %w", err)
 	}
@@ -377,11 +431,21 @@ func (s *Service) pullMirror(ctx context.Context, conn *outside.Conn, root strin
 	for _, m := range sets {
 		counts[m.State]++
 	}
-	report := home.SyncReport{
-		Fetched: fetched,
-		Summary: fmt.Sprintf("%d at home, %d on their way, %d waiting, %d declined.",
-			counts[stateHome], counts[stateComing], counts[stateWaiting], counts[stateDeclined]),
+	summary := fmt.Sprintf("%d at home, %d on their way, %d waiting, %d declined.",
+		counts[stateHome], counts[stateComing], counts[stateWaiting], counts[stateDeclined])
+	if len(unread) > 0 {
+		summary += fmt.Sprintf(" %d films at home still to read.", len(unread))
 	}
+	for _, c := range []struct {
+		l    listed
+		what string
+	}{{asked, "requests"}, {library, "films at home"}} {
+		if note := c.l.note(c.what); note != "" {
+			summary += note
+			kit.Log(ctx, s.deps.Log).Warn("movies: seerr has more than one run reads", "list", c.what, "read", c.l.Read, "total", c.l.Total)
+		}
+	}
+	report := home.SyncReport{Fetched: asked.Read + library.Read, Summary: summary}
 	if changed {
 		report.Changed = len(sets)
 	}

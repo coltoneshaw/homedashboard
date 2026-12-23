@@ -108,7 +108,7 @@ func (s *Service) seedMirror(ctx context.Context, env *seed.Env) error {
 		}
 		sets = append(sets, m)
 	}
-	_, err = replaceMirror(ctx, env.DB, sets, true, env.Clock.Now())
+	_, err = replaceMirror(ctx, env.DB, sets, nil, true, env.Clock.Now())
 	return err
 }
 

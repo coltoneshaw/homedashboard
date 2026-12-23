@@ -73,3 +73,13 @@ func failureSentence(i *home.Integration, err error) string {
 		return "The last attempt failed. The server's log says why."
 	}
 }
+
+// NeedsChoice is what a Sync or a Check returns when the system answered and
+// a parent has to choose something before it can be read: field is the
+// setting's key, message the sentence for the parent ("Pick which budget to
+// use."). The platform treats it as a state, not a failure: no error or
+// warning in the log, no failure counted, no notice, no failure kind. Admin
+// shows it, and the next run reads normally once the setting is saved.
+func NeedsChoice(field, message string) error {
+	return home.NeedsChoice{Field: field, Message: message}
+}

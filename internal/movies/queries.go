@@ -246,6 +246,13 @@ func mirrorIDs(ctx context.Context, q store.Querier, state string) ([]int64, err
 		`SELECT tmdb_key FROM movie_seerr_films WHERE state = $1 ORDER BY position`, state)
 }
 
+// unreadIDs are the library films the last runs had no room to read, in
+// order.
+func unreadIDs(ctx context.Context, q store.Querier) ([]int64, error) {
+	return store.QueryAll(ctx, q, "list unread movie films", store.Value[int64],
+		`SELECT tmdb_key FROM movie_seerr_unread ORDER BY position`)
+}
+
 // failedIDs are the films whose request Seerr last said failed.
 func failedIDs(ctx context.Context, q store.Querier) ([]int64, error) {
 	return store.QueryAll(ctx, q, "list failed movie requests", store.Value[int64],
@@ -300,10 +307,10 @@ func mirrorStates(ctx context.Context, q store.Querier, ids []int64) (rows map[i
 // kept. homeRead says the films at home were read now, not carried over. It
 // reports whether anything changed. No call outside the database belongs
 // inside it.
-func swapMirror(ctx context.Context, db *store.DB, films []mirrored, homeRead bool, at time.Time) (changed bool, err error) {
+func swapMirror(ctx context.Context, db *store.DB, films []mirrored, unread []int64, homeRead bool, at time.Time) (changed bool, err error) {
 	err = db.InTx(ctx, func(tx store.Tx) error {
 		var err error
-		if changed, err = replaceMirror(ctx, tx, films, homeRead, at); err != nil {
+		if changed, err = replaceMirror(ctx, tx, films, unread, homeRead, at); err != nil {
 			return err
 		}
 		if _, err = deleteOffShelfSamples(ctx, tx); err != nil {
@@ -315,7 +322,7 @@ func swapMirror(ctx context.Context, db *store.DB, films []mirrored, homeRead bo
 }
 
 // replaceMirror is swapMirror's writes. Run it in a transaction.
-func replaceMirror(ctx context.Context, q store.Querier, films []mirrored, homeRead bool, at time.Time) (bool, error) {
+func replaceMirror(ctx context.Context, q store.Querier, films []mirrored, unread []int64, homeRead bool, at time.Time) (bool, error) {
 	read := func() ([]string, error) {
 		return store.QueryAll(ctx, q, "list mirrored movie rows", store.Value[string],
 			`SELECT tmdb_key::text || ':' || state || ':' || seerr_status || ':' || coalesce(asked_by_name, '') FROM movie_seerr_films ORDER BY position`)
@@ -341,6 +348,20 @@ SELECT id, state, status, NULLIF(name, ''), position
 FROM unnest($1::bigint[], $2::text[], $3::text[], $4::text[], $5::int[]) AS want(id, state, status, name, position)`,
 		ids, states, statuses, names, positions); err != nil {
 		return false, err
+	}
+	if _, err := store.ExecCount(ctx, q, "clear unread movie films", `DELETE FROM movie_seerr_unread`); err != nil {
+		return false, err
+	}
+	if len(unread) > 0 {
+		positions := make([]int32, len(unread))
+		for i := range unread {
+			positions[i] = int32(i)
+		}
+		if err := store.Exec(ctx, q, "fill unread movie films", `
+INSERT INTO movie_seerr_unread (tmdb_key, position)
+SELECT id, position FROM unnest($1::bigint[], $2::int[]) AS want(id, position)`, unread, positions); err != nil {
+			return false, err
+		}
 	}
 	shelves := []string{stateWaiting, stateComing}
 	if homeRead {

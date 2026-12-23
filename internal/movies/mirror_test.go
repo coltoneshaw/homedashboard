@@ -143,10 +143,12 @@ func TestEachReaderSeesTheFilmsOfEachSetTheyMay(t *testing.T) {
 		env := seerrEnv(t, seer.URL, seerr.APIKey)
 		syncSeerr(t, env)
 		setRule(t, env, "movies.films", wire.VisibilityInput{Audience: "parents"})
-		wall := env.AsDevice(t)
-		for _, shelf := range []string{"home", "coming", "waiting"} {
-			if got := readSet(t, wall, shelf, ""); len(got.Films) != 0 || !got.Kept {
-				t.Errorf("%s: %+v", shelf, got)
+		fi := env.Person(t, "Fi").ID
+		for who, c := range map[string]*apitest.Client{"wall": env.AsDevice(t), "kid": env.AsPerson(t, fi)} {
+			for _, shelf := range []string{"new", "home", "coming", "waiting"} {
+				if got := readSet(t, c, shelf, ""); len(got.Films) != 0 || !got.Kept {
+					t.Errorf("%s %s: %+v", who, shelf, got)
+				}
 			}
 		}
 	})

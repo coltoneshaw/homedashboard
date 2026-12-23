@@ -21,11 +21,12 @@ func init() {
 }
 
 func init() {
-	registerRoundTrip("71_movie_seerr", func(ctx context.Context, t *testing.T, db *store.DB) {
+	registerRoundTrip("72_movie_seerr", func(ctx context.Context, t *testing.T, db *store.DB) {
 		t.Helper()
 		foundationExec(ctx, t, db, `INSERT INTO movie_shelves (shelf_key, synced_at) VALUES ('home', $1)`, foundationAt)
 		foundationExec(ctx, t, db, `
 			INSERT INTO movie_seerr_films (tmdb_key, state, seerr_status, asked_by_name, position)
 			VALUES (1, 'coming', 'approved', 'tern', 0)`)
+		foundationExec(ctx, t, db, `INSERT INTO movie_seerr_unread (tmdb_key, position) VALUES (2, 0)`)
 	})
 }

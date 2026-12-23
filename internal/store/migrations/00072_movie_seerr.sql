@@ -21,7 +21,16 @@ CREATE TABLE movie_seerr_films (
 );
 CREATE INDEX movie_seerr_films_state_idx ON movie_seerr_films (state, position);
 
+-- Library films the last runs have not read in full yet. Each run reads up
+-- to its bound of them, so a large library fills over five minute runs
+-- instead of waiting for the hourly library read. No film row, so no key.
+CREATE TABLE movie_seerr_unread (
+    tmdb_key BIGINT PRIMARY KEY CHECK (tmdb_key > 0),
+    position INT NOT NULL CHECK (position >= 0)
+);
+
 -- +goose Down
+DROP TABLE movie_seerr_unread;
 DROP TABLE movie_seerr_films;
 DELETE FROM movie_shelves WHERE shelf_key <> 'new';
 ALTER TABLE movie_shelves DROP CONSTRAINT movie_shelves_shelf_key_check;
