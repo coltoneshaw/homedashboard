@@ -1,16 +1,17 @@
 import { useDocumentVisibility } from '@mantine/hooks';
 import { useEffect, useState } from 'react';
-import { deal, randomFor, skip } from './collage';
+import { deal, isTurning, randomFor, skip } from './collage';
 import type { Pace, Photo } from './collage';
 import { start, step } from './motion';
 
 /**
-The eight slots of the idle wall, what is in them and how each last changed.
+The slots of the idle wall, what is in them and how each last changed.
 One slot changes every `slotSeconds`, the big one every `bigSlotMinutes`, a
-photo is not shown again until the others of its shape have been, and every
+photo is not shown again until every other photo has been, and every
 so often a wave turns a few over at once. A new album (a different set of
 photos) is dealt again from the start. `fail` is for a picture that did not
-load: the slot moves on to the next photo. Nothing changes while `isRunning`
+load: the slot moves on to the next photo. One to three photos each keep
+their place. Nothing changes while `isRunning`
 is off (the wall is waking) or while the tab is hidden.
 */
 export function useCollage(
@@ -27,15 +28,16 @@ export function useCollage(
     setShow(dealt());
   }
   const isShown = useDocumentVisibility() === 'visible';
+  const isChanging = isTurning(show.collage);
   useEffect(() => {
-    if (!isRunning || !isShown || photos.length === 0) return;
+    if (!isRunning || !isShown || !isChanging) return;
     const timer = setInterval(() => {
       setShow((held) => step(held, photos, pace, { isCalm, random: Math.random }));
     }, pace.slotSeconds * 1000);
     return () => {
       clearInterval(timer);
     };
-  }, [photos, pace, isCalm, isRunning, isShown]);
+  }, [photos, pace, isCalm, isRunning, isShown, isChanging]);
   const fail = (id: string) => {
     setShow((held) => ({ ...held, collage: skip(held.collage, photos, id) }));
   };
