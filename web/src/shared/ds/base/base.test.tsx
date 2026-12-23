@@ -681,6 +681,14 @@ describe('Form submit', () => {
     expect(onSubmit).toHaveBeenCalledTimes(1);
   });
 
+  it('lets Save send again after a request that was refused', async () => {
+    const onSubmit = vi.fn(() => Promise.reject(new Error('refused')));
+    renderUi(<Form fields={fields} value={{ name: 'x' }} onChange={vi.fn()} onSubmit={onSubmit} />);
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+    expect(onSubmit).toHaveBeenCalledTimes(2);
+  });
+
   it('lets Save send again once the first request has settled', async () => {
     const onSubmit = vi.fn(() => Promise.resolve());
     renderUi(<Form fields={fields} value={{ name: 'x' }} onChange={vi.fn()} onSubmit={onSubmit} />);
