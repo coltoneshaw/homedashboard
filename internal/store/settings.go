@@ -73,6 +73,12 @@ func (db *DB) SettingsUpdate(ctx context.Context, p SettingsParams) (Settings, e
 		p.Timezone, p.ResetWeekday, p.DinnerTime, p.IdleSeconds, toMicro(p.Latitude), toMicro(p.Longitude), db.Now())
 }
 
+// SettingsSetTimezoneTx sets the household's zone, in a transaction.
+func (db *DB) SettingsSetTimezoneTx(ctx context.Context, tx Tx, zone string) error {
+	return ExecOne(ctx, tx, "set timezone", `
+		UPDATE household_settings SET timezone = $1, updated_at = $2 WHERE id = 1`, zone, db.Now())
+}
+
 // The place is kept in millionths of a degree, because the schema holds no
 // fractions; everywhere else it is degrees.
 func toMicro(deg *float64) *int32 {
