@@ -4,9 +4,10 @@ import { useEffect, useState } from 'react';
 import type { ReactNode } from 'react';
 import { useNavigate } from 'react-router';
 import { ApiError } from '@/lib/api';
+import { isZone } from '@/lib/dates';
 import type { Session, SetupCheck } from '@/lib/wire';
 import { useAdoptSession } from '@/shared/board';
-import { Button, Form, Icon, Panel, Text, TextLink, Title } from '@/shared/ds';
+import { Button, Form, Icon, Panel, personColours, Text, TextLink, Title } from '@/shared/ds';
 import type { FormField } from '@/shared/ds';
 import { Frame } from './ClaimFrame';
 import { keepFirstTime, keepStep, wasOnDetails } from './setupMemory';
@@ -27,6 +28,8 @@ interface ParentDraft {
   pin: string;
   deviceName: string;
   kind: string;
+  color: string;
+  timezone: string;
 }
 
 /**
@@ -37,6 +40,23 @@ function firstKind(): 'wall' | 'browser' {
   const short = Math.min(screen.width, screen.height);
   return short > 0 && short < PHONE_SHORT_SIDE ? 'browser' : 'wall';
 }
+
+/**
+The household's zone as this browser has it, offered first; "UTC" when the
+browser says none.
+*/
+function firstZone(): string {
+  const zone = new Intl.DateTimeFormat().resolvedOptions().timeZone;
+  return isZone(zone) ? zone : 'UTC';
+}
+
+function zoneChoices(): string[] {
+  const zones = Intl.supportedValuesOf('timeZone');
+  const here = firstZone();
+  return zones.includes(here) ? zones : [here, ...zones];
+}
+
+const colours = personColours.map((colour) => colour.value);
 
 const kinds = [
   { value: 'wall', label: 'Wall' },
@@ -59,6 +79,21 @@ const newParentFields: readonly FormField<ParentDraft>[] = [
     isRequired: true,
     pattern: digits,
     patternError: 'Not 4 to 8 digits.',
+  },
+  {
+    kind: 'color',
+    key: 'color',
+    label: 'Your color',
+    isRequired: true,
+    swatches: colours,
+    pattern: /^#[\da-f]{6}$/,
+  },
+  {
+    kind: 'select',
+    key: 'timezone',
+    label: 'Time zone',
+    options: zoneChoices,
+    isSearchable: true,
   },
   { kind: 'text', key: 'deviceName', label: 'Screen name', isRequired: true },
   { kind: 'select', key: 'kind', label: 'Kind', options: kinds },
@@ -180,6 +215,8 @@ export function SetupFlow({ onBack }: { onBack: () => void }) {
     pin: '',
     deviceName: '',
     kind: firstKind(),
+    color: colours[0],
+    timezone: firstZone(),
   }));
   const [done, setDone] = useState<Session>();
   const [isResumed] = useState(wasOnDetails);
@@ -280,7 +317,11 @@ export function SetupFlow({ onBack }: { onBack: () => void }) {
             finish.mutate(
               {
                 setupCode: code.setupCode,
-                ...(next === 'new' && { name: draft.name }),
+                ...(next === 'new' && {
+                  name: draft.name,
+                  color: draft.color,
+                  timezone: draft.timezone,
+                }),
                 pin: draft.pin,
                 deviceName: draft.deviceName,
                 kind: draft.kind === 'browser' ? 'browser' : 'wall',

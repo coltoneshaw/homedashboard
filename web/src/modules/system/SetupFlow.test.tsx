@@ -95,13 +95,54 @@ describe('first time setup', () => {
     expect(await screen.findByText('Kitchen wall is set up')).toBeVisible();
     expect(screen.getByRole('button', { name: 'Add a device' })).toBeVisible();
     expect(screen.getByRole('button', { name: 'Open the wall' })).toBeVisible();
-    expect(sent).toEqual({
+    expect(sent).toMatchObject({
       setupCode: CODE,
       name: 'Alex',
       pin: '4821',
       deviceName: 'Kitchen wall',
       kind: 'wall',
+      color: '#9ec9ff',
     });
+  });
+
+  it("starts the time zone on the browser's own, and sends what is picked", async () => {
+    vi.spyOn(Intl.DateTimeFormat.prototype, 'resolvedOptions').mockReturnValue({
+      timeZone: 'America/Chicago',
+    } as Intl.ResolvedDateTimeFormatOptions);
+    let sent: unknown;
+    stubApi({
+      'POST /session/setup/check': () => ({ firstParent: 'new' }),
+      'POST /session/setup': ({ body }) => {
+        sent = body;
+        return session({ kind: 'pin', canAdmin: true });
+      },
+    });
+    open();
+    await typeCode();
+    expect(await screen.findByRole('combobox', { name: /Time zone/ })).toHaveValue(
+      'America/Chicago',
+    );
+    await userEvent.type(screen.getByLabelText(/Your name/), 'Alex');
+    await userEvent.type(screen.getByLabelText(/Your PIN/), '4821');
+    await userEvent.type(screen.getByLabelText(/Screen name/), 'Hall');
+    await userEvent.click(screen.getByRole('button', { name: 'Set up' }));
+    expect(await screen.findByText('Hall is set up')).toBeVisible();
+    expect(sent).toMatchObject({ timezone: 'America/Chicago', color: '#9ec9ff' });
+  });
+
+  it("shows the server's sentence when the color is taken, and keeps the form", async () => {
+    stubApi({
+      'POST /session/setup/check': () => ({ firstParent: 'new' }),
+      'POST /session/setup': () => refuse(409, 'Someone else is already that color.'),
+    });
+    open();
+    await typeCode();
+    await userEvent.type(await screen.findByLabelText(/Your name/), 'Alex');
+    await userEvent.type(screen.getByLabelText(/Your PIN/), '4821');
+    await userEvent.type(screen.getByLabelText(/Screen name/), 'Hall');
+    await userEvent.click(screen.getByRole('button', { name: 'Set up' }));
+    expect(await screen.findByText('Someone else is already that color.')).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Set up' })).toBeVisible();
   });
 
   it('sends no name for an existing parent, and says Wrong PIN', async () => {

@@ -6,6 +6,7 @@ import {
   NumberInput,
   PasswordInput,
   ScrollArea,
+  Select,
   Stack,
   Switch,
   Textarea,
@@ -89,6 +90,10 @@ interface ChoiceField<Values> extends Shown<Values> {
   kind: 'select';
   key: KeysOf<Values, string>;
   label: string;
+  /**
+  A long list: the person types to narrow it, and can pick only what is in it.
+  */
+  isSearchable?: boolean;
   /**
   What can be picked. A function gives the options for the draft as it
   stands: a choice that depends on an earlier answer.
@@ -461,6 +466,21 @@ function FieldInput<Values>({ field, draft, error, onChange }: FieldInputPropert
       );
     }
     case 'select': {
+      const offered = typeof field.options === 'function' ? field.options(draft) : field.options;
+      if (field.isSearchable) {
+        return (
+          <Select
+            label={field.label}
+            data={[...offered]}
+            value={words}
+            searchable
+            allowDeselect={false}
+            onChange={(next) => {
+              if (next !== null) write(next);
+            }}
+          />
+        );
+      }
       return (
         <NativeSelect
           label={field.label}
