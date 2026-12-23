@@ -43,16 +43,15 @@ export const repeatOptions: readonly { value: Repeats; label: string }[] = [
 ];
 
 /**
-The calendars an event can be added to: ones that can be written and show
-everything on the wall (the server refuses the rest). Each is named by whose
-it is, as its feed says, and by its own name too when one person has more
-than one.
+The calendars an event can be added to: those the server says Add will work
+on (`canWrite`). Each is named by whose it is, as its feed says, and by its
+own name too when one person has more than one.
 */
 export function writableOf(
   feeds: readonly CalendarFeed[],
   people: readonly { id: number; name: string }[],
 ): { value: string; label: string }[] {
-  const open = feeds.filter((feed) => feed.canWrite && feed.shows === 'everything');
+  const open = feeds.filter((feed) => feed.canWrite);
   const whose = (feed: CalendarFeed) =>
     people.find((person) => person.id === feed.personId)?.name ?? 'Family';
   return open.map((feed) => ({
@@ -180,4 +179,35 @@ export function keepFeed(feedId: string) {
   } catch {
     // A screen that cannot keep it starts at the first calendar next time.
   }
+}
+
+/**
+Why a calendar cannot be added to, as the server says on its feed.
+*/
+export type WriteBlock = NonNullable<CalendarFeed['writeBlock']>;
+
+/**
+The reasons in the order they are said: what a parent can mend at Google
+first, then what is set on the wall.
+*/
+const blockOrder: readonly WriteBlock[] = [
+  'readOnlyGrant',
+  'readOnlyCalendar',
+  'notShown',
+  'private',
+  'notConnected',
+];
+
+/**
+Each reason the calendars give for not taking an event, once, in the order
+they are said, and `other` last for any this screen does not know yet (a
+newer server's), said plainly rather than left out.
+*/
+export function blocksOf(feeds: readonly CalendarFeed[]): (WriteBlock | 'other')[] {
+  const given = new Set<string | undefined>(feeds.map((feed) => feed.writeBlock));
+  const known = blockOrder.filter((block) => given.has(block));
+  const isOther = [...given].some(
+    (block) => block !== undefined && blockOrder.every((each) => each !== block),
+  );
+  return isOther ? [...known, 'other'] : known;
 }
