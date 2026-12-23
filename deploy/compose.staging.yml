@@ -1,12 +1,12 @@
-# A staging build on the stand-ins: the deploy stack with YNAB and Google
-# Calendar replaced by made-up data, so it can be used with no account and no
+# A staging build on the stand-ins: the deploy stack with YNAB, Google
+# Calendar and Immich replaced by made-up data, so it can be used with no account and no
 # client id or secret.
 #
 #   POSTGRES_PASSWORD=... PUBLIC_URL=https://staging.example.com \
 #     docker compose -f deploy/compose.yml -f deploy/compose.staging.yml up -d --build
 #
-# The app reaches the stand-ins over the compose network (MOCK_YNAB_URL and
-# MOCK_GOOGLE_URL). A parent's browser is sent to the stand-in's own sign-in
+# The app reaches the stand-ins over the compose network (MOCK_YNAB_URL,
+# MOCK_GOOGLE_URL and MOCK_IMMICH_URL). A parent's browser is sent to the stand-in's own sign-in
 # page, so it needs an address of its own: MOCK_PUBLIC_URL, the published port
 # by default (http://localhost:8501). Behind a proxy, set it to the proxy's
 # address for the stand-in's port.
@@ -39,4 +39,5 @@ services:
     environment:
       MOCK_YNAB_URL: http://mock:8501
       MOCK_GOOGLE_URL: http://mock:8501
+      MOCK_IMMICH_URL: http://mock:8501
       MOCK_PUBLIC_URL: ${MOCK_PUBLIC_URL:-http://localhost:${MOCK_PORT:-8501}}

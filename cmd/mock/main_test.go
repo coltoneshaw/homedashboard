@@ -7,7 +7,7 @@ import (
 	"time"
 )
 
-// "all" serves both stand-ins on one address: each answers on the paths of
+// "all" serves every stand-in on one address: each answers on the paths of
 // its own system, and nothing else is there.
 func TestAllServesBothStandIns(t *testing.T) {
 	t.Parallel()
@@ -22,6 +22,7 @@ func TestAllServesBothStandIns(t *testing.T) {
 		{"Google's sign-in", http.MethodGet, "/o/oauth2/v2/auth", http.StatusBadRequest},
 		{"Google's token", http.MethodPost, "/token", http.StatusUnauthorized},
 		{"Google's calendars", http.MethodGet, "/calendar/v3/users/me/calendarList", http.StatusUnauthorized},
+		{"Immich's albums", http.MethodGet, "/api/albums", http.StatusUnauthorized},
 		{"neither's", http.MethodGet, "/elsewhere", http.StatusNotFound},
 	} {
 		t.Run(tc.name, func(t *testing.T) {

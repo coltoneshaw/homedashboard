@@ -24,7 +24,9 @@ import (
 	"github.com/coltoneshaw/homedashboard/internal/home"
 	"github.com/coltoneshaw/homedashboard/internal/httpapi"
 	"github.com/coltoneshaw/homedashboard/internal/httpserver"
+	"github.com/coltoneshaw/homedashboard/internal/idle"
 	mockgoogle "github.com/coltoneshaw/homedashboard/internal/mock/google"
+	mockimmich "github.com/coltoneshaw/homedashboard/internal/mock/immich"
 	"github.com/coltoneshaw/homedashboard/internal/mock/ynab"
 	"github.com/coltoneshaw/homedashboard/internal/modules"
 	"github.com/coltoneshaw/homedashboard/internal/outside"
@@ -162,6 +164,14 @@ func assemble(cfg config.Config, db *store.DB, clk clock.Clock, version string, 
 		}
 		cfg.Secrets = cfg.Secrets.With(googleKey, map[string]string{"CLIENT_ID": mockgoogle.ClientID, "CLIENT_SECRET": mockgoogle.ClientSecret})
 		log.Warn("Google Calendar is rerouted to a stand-in with made-up data: for development only", "to", cfg.MockGoogleURL)
+	}
+	if cfg.MockImmichURL != "" {
+		// Immich has no fixed address: a parent types their own. The stand-in
+		// is the address the field defaults to, and the key is made up, so
+		// the real one is never sent to it.
+		runtime.Reroute(idle.StandInAddress, cfg.MockImmichURL)
+		cfg.Secrets = cfg.Secrets.With(idle.ImmichKey, map[string]string{"API_KEY": mockimmich.APIKey})
+		log.Warn("Immich is rerouted to a stand-in with made-up photos: for development only", "to", cfg.MockImmichURL)
 	}
 	registry := modules.New(home.Deps{
 		DB:        db,
