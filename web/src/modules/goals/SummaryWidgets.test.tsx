@@ -72,7 +72,7 @@ const withGoals = { ...goalsStubs(), 'GET /goals': () => list };
 describe('goals.summary', () => {
   it.each([
     ['1x1' as const, ['of 2 on track', '1 need a look']],
-    ['2x1' as const, ['of 2 on track', 'Date night', 'Add 8 books by Thu 31 Dec']],
+    ['2x1' as const, ['of 2 on track', 'Date night', 'Add 8 books by Thu, Dec 31']],
     ['2x2' as const, ['of 2 on track', 'Date night', 'Next: pedal on the grass']],
   ])('at %s says how many are on track and what needs a look', async (size, words) => {
     stubApi(withGoals);

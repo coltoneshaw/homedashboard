@@ -1088,7 +1088,7 @@ export interface GoalMark {
    */
   outcome: 'hit' | 'missed' | 'caught_up' | 'left_out' | 'skipped';
   /**
-   * Label is the window in words: "28 Jun to 4 Jul". It holds no amount.
+   * Label is the window in words: "Jun 28 to Jul 4". It holds no amount.
    */
   label: string;
 }
@@ -1125,7 +1125,7 @@ export interface GoalRecord {
  */
 export interface GoalAsk {
   /**
-   * Text is "Add 10 books by Sun 20 Dec".
+   * Text is "Add 10 books by Sun, Dec 20".
    */
   text: string;
   /**

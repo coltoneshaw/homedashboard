@@ -20,7 +20,7 @@ interface Step {
   */
   state: 'done' | 'next' | 'open';
   /**
-  A small line under the label: "by Sat 20 Dec".
+  A small line under the label: "by Sat, Dec 20".
   */
   note?: string;
 }

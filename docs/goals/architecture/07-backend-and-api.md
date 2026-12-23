@@ -473,7 +473,7 @@ These are the contract P3.3 writes and every widget of phase 4 reads. All are **
 
 | Field | JSON type | Absent when | From |
 |---|---|---|---|
-| `marks` | array of `{from, to, outcome, label}`; `outcome` is `enum: hit,missed,caught_up,left_out,skipped` (`skipped`: every day of the window was skipped or time away; `left_out`: the window was cut short); `label` is the window in the server's words ("28 Jun to 4 Jul"); for a weekly window whose first and last day fall in different months it ends " · spans two months". It holds no amount. | Never | The newest twelve finished windows on `list-goals` and `get-goal-container` (`Facts.Record`); the newest 53 on `get-goal` and `get-goal-series` (from `score.Within`); oldest first |
+| `marks` | array of `{from, to, outcome, label}`; `outcome` is `enum: hit,missed,caught_up,left_out,skipped` (`skipped`: every day of the window was skipped or time away; `left_out`: the window was cut short); `label` is the window in the server's words ("Jun 28 to Jul 4"); for a weekly window whose first and last day fall in different months it ends " · spans two months". It holds no amount. | Never | The newest twelve finished windows on `list-goals` and `get-goal-container` (`Facts.Record`); the newest 53 on `get-goal` and `get-goal-series` (from `score.Within`); oldest first |
 | `newWindowLabel` | string | `Facts.MissedLast` is false and the newest mark is not `caught_up` | Worded: "A new week", "Caught up" ([03-scoring.md](03-scoring.md), section 15.2) |
 | `catchUp` | object `{shortMilli, needMilli, by}` | `Facts.CatchUp` is nil: the goal's catch-up switch is off, the type does not allow it, or nothing is open to catch up | `CatchUp.Short`, `CatchUp.Need`, `CatchUp.By` |
 

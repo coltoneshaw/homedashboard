@@ -278,7 +278,7 @@ const sampleTrendPercent = [
 
 const sampleSteps = [
   { id: 1, label: 'Pick a date with Jo', state: 'done' },
-  { id: 2, label: 'Ask Alex to book the hall', state: 'next', note: 'by Sat 20 Dec' },
+  { id: 2, label: 'Ask Alex to book the hall', state: 'next', note: 'by Sat, Dec 20' },
   { id: 3, label: 'Send the invites', state: 'open' },
   { id: 4, label: 'Order the cake', state: 'open' },
   { id: 5, label: 'Hang the banner', state: 'open' },

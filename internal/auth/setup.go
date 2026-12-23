@@ -15,6 +15,7 @@ import (
 	"unicode"
 	"unicode/utf8"
 
+	"github.com/coltoneshaw/homedashboard/internal/dates"
 	"github.com/coltoneshaw/homedashboard/internal/store"
 	"github.com/coltoneshaw/homedashboard/internal/worker"
 )
@@ -313,7 +314,7 @@ func (s *Service) SetupTick(ctx context.Context, out io.Writer) error {
 		where = "Open " + u
 	}
 	if _, err := fmt.Fprintf(out, "Setup code: %s. Works once, until %s. %s and choose \"First time?\".\n",
-		FormatSetupCode(code), until.In(loc).Format("15:04"), where); err != nil {
+		FormatSetupCode(code), dates.ClockTime(until.In(loc)), where); err != nil {
 		return fmt.Errorf("auth: print setup code: %w", err)
 	}
 	return nil

@@ -63,7 +63,7 @@ An empty database has no parent to sign in as and no screen to sign in on. There
 **The setup code.** While no screen is enrolled, the server prints one line to its own stderr, at start and again each hour as the old code lapses:
 
 ```
-Setup code: K7QM-3XPD-HR4T. Works once, until 19:05. Open https://dashboard.example and choose "First time?".
+Setup code: K7QM-3XPD-HR4T. Works once, until 7:05 PM. Open https://dashboard.example and choose "First time?".
 ```
 
 In a container that line is the boot log (`docker compose logs app`, or `kubectl logs` under Kubernetes); run as a binary it is the terminal. Open the address in a browser, choose "First time?" and type the code. On a fresh install you then name yourself and pick a PIN, which makes the first parent; if a parent with a PIN already exists, or every screen was removed later, you type that parent's PIN instead. The browser becomes a screen and you land signed in, ready to add the others in Admin.
