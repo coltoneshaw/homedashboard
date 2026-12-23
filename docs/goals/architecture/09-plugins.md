@@ -174,7 +174,7 @@ value         = - sum(amount_milli)          money out counts up; a refund count
 
 **A group follows its membership.** For a `group` pick, the picked categories are resolved on every read: a category counts for a transaction when the category's row for the transaction's month (`money_categories` on `month` and `outside_ref`) is in that group, by `group_ref`. A category added to the group in the budget joins by itself and one moved out leaves. Renaming a group changes nothing: it is kept by the budget app's id, so the goal and its rule go on. A group deleted in the budget reads `missing` and a parent picks again. A kept month whose rows still have no `group_ref` takes each category's membership from the nearest later month that has one.
 
-**Weekly and monthly agree.** The plug-in does nothing for this: it answers days, and Goals adds up a week and a month from the same entries. `spent_milli`, the budget's own monthly figure, is never read by this offer. A week that runs across a month end is labelled as such where the goal's windows are listed; that label is Goals' and is in [05-widgets-and-boards.md](05-widgets-and-boards.md) ([1.10](#110-open-points), point 5).
+**Weekly and monthly agree.** The plug-in does nothing for this: it answers days, and Goals adds up a week and a month from the same entries. `spent_milli`, the budget's own monthly figure, is never read by this offer. A week that runs across a month end is labeled as such where the goal's windows are listed; that label is Goals' and is in [05-widgets-and-boards.md](05-widgets-and-boards.md) ([1.10](#110-open-points), point 5).
 
 **`Since`.** As 1.4.
 

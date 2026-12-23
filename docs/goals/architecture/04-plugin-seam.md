@@ -42,7 +42,7 @@ Rules that hold everywhere in this document:
 3. Goals scores only its own rows. A reading is copied into `goal_entries` before it is ever scored ([03-scoring.md](03-scoring.md)).
 4. Goals holds no name of a module, an offer or an outside system in its code. Section 9 is the reviewer's checklist.
 
-## 2. What main already has, and what the seam is modelled on
+## 2. What main already has, and what the seam is modeled on
 
 | Existing on main | Where | What the seam copies from it |
 |---|---|---|

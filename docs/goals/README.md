@@ -10,7 +10,7 @@ The folder has two halves:
 
 | Half | Answers |
 |---|---|
-| [architecture/](architecture/) | What Goals is, how it is modelled, scored, drawn and served, and what the platform must gain first. States the current design only. |
+| [architecture/](architecture/) | What Goals is, how it is modeled, scored, drawn and served, and what the platform must gain first. States the current design only. |
 | [build/](build/) | In what order it is built, by which step, in which files, and how each step and phase is proved. |
 
 ## Reading order
