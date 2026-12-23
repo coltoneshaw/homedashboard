@@ -122,14 +122,22 @@ func (p *Placeholders) Image(ctx context.Context, id string, size Size) (Image, 
 	}
 	key := id + "/" + string(size)
 	p.mu.Lock()
-	defer p.mu.Unlock()
 	b, ok := p.cache[key]
+	p.mu.Unlock()
 	if !ok {
+		// Drawn outside the lock, so cache hits and other pictures do not wait.
+		// Two asks for the same one may both draw; the picture is the same.
 		var err error
 		if b, err = draw(n, size); err != nil {
 			return Image{}, err
 		}
-		p.cache[key] = b
+		p.mu.Lock()
+		if kept, ok := p.cache[key]; ok {
+			b = kept
+		} else {
+			p.cache[key] = b
+		}
+		p.mu.Unlock()
 	}
 	return Image{Bytes: b, ContentType: "image/jpeg"}, nil
 }
