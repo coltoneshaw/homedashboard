@@ -65,7 +65,7 @@ The sample content is written for one week, Monday the 14th. This moves a
 day of it into the week that holds `today`, so a draft page shows this week.
 */
 const WRITTEN_MONDAY = '2026-12-14';
-export function inWeekOf(date: Day, today: Day): Day {
+function inWeekOf(date: Day, today: Day): Day {
   const monday = weekOf(today)[0] ?? today;
   return addDays(date, daysBetween(WRITTEN_MONDAY, monday));
 }

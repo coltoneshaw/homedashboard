@@ -9,7 +9,7 @@ const keys = keysFor('meals');
 /**
 How many days the wall's week holds: tonight and the six after it.
 */
-export const WEEK_DAYS = 7;
+const WEEK_DAYS = 7;
 
 /**
 The week's dinners from `from` on, one entry for every day, planned or not.
