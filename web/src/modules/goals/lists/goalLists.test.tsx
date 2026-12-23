@@ -1,6 +1,6 @@
 import { screen } from '@testing-library/react';
-import { describe, expect, it } from 'vitest';
-import { goalsStubs } from '@/test/goalsHousehold';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { goalsHousehold, goalsStubs } from '@/test/goalsHousehold';
 import { renderUi, stubApi } from '@/test/renderUi';
 import { refuse } from '@/test/stubApi';
 import {
@@ -13,10 +13,27 @@ import {
   goalUnit,
 } from '@/test/wireFixtures';
 import { ActivityTile } from './ActivityTile';
-import { AllGoalsTile } from './AllGoalsTile';
+import { AllGoalsTile, AllGoalsView } from './AllGoalsTile';
 import { DueTile } from './DueTile';
 
 const none = {} as Record<string, never>;
+
+/*
+jsdom has no layout. This stands in for one: every box is `box` tall, and the nth child of a box is 40 tall and sits under the ones before it.
+*/
+function layout(box: number) {
+  vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockReturnValue(box);
+  vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (
+    this: HTMLElement,
+  ) {
+    const place = this.parentElement ? [...this.parentElement.children].indexOf(this) : -1;
+    return { top: 0, bottom: place < 0 ? box : (place + 1) * 40, height: 40 } as DOMRect;
+  });
+}
+
+afterEach(() => {
+  vi.restoreAllMocks();
+});
 
 const quiet = goalTrack();
 delete quiet.ask;
@@ -93,5 +110,20 @@ describe('the goal list tiles', () => {
     stubApi({ ...goalsStubs(), 'GET /goals': () => refuse(500, 'Down') });
     renderUi(<AllGoalsTile settings={none} size="2x1" />);
     expect(await screen.findByText('This did not load')).toBeVisible();
+  });
+});
+
+describe('AllGoalsView', () => {
+  const { goals } = goalsHousehold();
+  it.each([
+    { box: 400, shown: 4, more: null },
+    { box: 120, shown: 2, more: '+2 more' },
+    { box: 40, shown: 1, more: '+3 more' },
+  ])('in $box lists $shown goals and says $more', ({ box, shown, more }) => {
+    layout(box);
+    renderUi(<AllGoalsView goals={goals} size="2x1" people={[]} />);
+    expect(goals.filter((goal) => screen.queryByText(goal.title) !== null)).toHaveLength(shown);
+    if (more) expect(screen.getByText(more)).toBeVisible();
+    else expect(screen.queryByText(/more$/)).toBeNull();
   });
 });

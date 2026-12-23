@@ -2,6 +2,8 @@ import { Box } from '@mantine/core';
 import { pick } from '../internal/pick';
 import classes from './MarkRow.module.css';
 
+const MOST_LETTERED = 14;
+
 interface Mark {
   /**
   What is written in the box: a weekday or month initial.
@@ -44,6 +46,8 @@ export function MarkRow({ marks, label, color, variant = 'boxes' }: MarkRowPrope
   const done = marks.filter((mark) => mark.state === 'done' || mark.state === 'caughtUp').length;
   const skipped = marks.filter((mark) => mark.state === 'skipped').length;
   const leftOut = marks.filter((mark) => mark.state === 'leftOut').length;
+  // A row of many marks has boxes too small for a letter: it draws them bare.
+  const isDense = marks.length > MOST_LETTERED;
   const said = [
     `${label}: ${String(done)} of ${String(marks.length)}`,
     ...(skipped > 0 ? [`${String(skipped)} Skipped`] : []),
@@ -73,7 +77,7 @@ export function MarkRow({ marks, label, color, variant = 'boxes' }: MarkRowPrope
           </Box>
         ) : (
           <Box key={index} className={pick(classes, 'mark')} data-state={mark.state}>
-            {mark.label}
+            {isDense ? '' : mark.label}
           </Box>
         ),
       )}

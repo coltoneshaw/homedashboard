@@ -66,19 +66,19 @@ describe('ResetPage', () => {
     expect(screen.getByText('Due Fri, Dec 18')).toBeVisible();
   });
 
+  // Today is Mon, Dec 14: the week to come runs to Sun, Dec 20.
   it.each([
+    { name: 'yesterday', by: '2026-12-13', words: 'Was due Sun, Dec 13', overdue: true },
+    { name: 'a past date', by: '2026-12-11', words: 'Was due Fri, Dec 11', overdue: true },
+    { name: 'today', by: '2026-12-14', words: 'Due Mon, Dec 14', overdue: false },
     {
-      name: 'a past date goes under Overdue, not as upcoming',
-      by: '2026-12-11',
-      words: 'Was due Fri, Dec 11',
-      overdue: true,
-    },
-    {
-      name: 'a date beyond the coming week is left out',
-      by: '2027-02-01',
-      words: undefined,
+      name: 'the last day of the week',
+      by: '2026-12-20',
+      words: 'Due Sun, Dec 20',
       overdue: false,
     },
+    { name: 'the first day after the week', by: '2026-12-21', words: undefined, overdue: false },
+    { name: 'a date far on', by: '2027-02-01', words: undefined, overdue: false },
   ])('$name', async ({ by, words, overdue }) => {
     const late = goal({
       ...dateNight,
@@ -95,7 +95,6 @@ describe('ResetPage', () => {
     if (words) expect(await screen.findByText(words)).toBeVisible();
     else expect(await screen.findByText('Nothing is asked this week')).toBeVisible();
     expect(screen.queryByText('Overdue') !== null).toBe(overdue);
-    expect(screen.queryByText(/^Due /)).not.toBeInTheDocument();
   });
 
   it('logs a goal for real, once for a double tap', async () => {

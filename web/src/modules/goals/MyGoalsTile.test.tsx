@@ -1,6 +1,6 @@
 import { screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import type * as Board from '@/shared/board';
 import { NumbersHiddenContext } from '@/shared/ds';
 import { goalsHousehold, goalsStubs } from '@/test/goalsHousehold';
@@ -18,6 +18,24 @@ vi.mock('@/shared/board', async (importOriginal) => ({
 }));
 
 const { goals } = goalsHousehold();
+
+/*
+jsdom has no layout. This stands in for one: every box is `box` tall, and the nth child of a box is 40 tall and sits under the ones before it.
+*/
+function layout(box: number) {
+  vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockReturnValue(box);
+  vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (
+    this: HTMLElement,
+  ) {
+    const place = this.parentElement ? [...this.parentElement.children].indexOf(this) : -1;
+    return { top: 0, bottom: place < 0 ? box : (place + 1) * 40, height: 40 } as DOMRect;
+  });
+}
+
+afterEach(() => {
+  vi.restoreAllMocks();
+});
+
 const rollup = goalRollup({ label: 'All on track', tone: 'good' });
 
 describe('MyGoalsView', () => {
@@ -66,6 +84,18 @@ describe('MyGoalsView', () => {
     } else {
       expect(screen.getByText('5 wk')).toBeVisible();
     }
+  });
+
+  it.each([
+    { box: 400, shown: 4, more: null },
+    { box: 120, shown: 2, more: '+2 more' },
+    { box: 40, shown: 1, more: '+3 more' },
+  ])('in $box it lists $shown goals and says $more', ({ box, shown, more }) => {
+    layout(box);
+    renderUi(<MyGoalsView goals={goals} rollup={rollup} personId={1} size="2x1" />);
+    expect(goals.filter((goal) => screen.queryByText(goal.title) !== null)).toHaveLength(shown);
+    if (more) expect(screen.getByText(more)).toBeVisible();
+    else expect(screen.queryByText(/more$/)).toBeNull();
   });
 
   it('lists every goal when the tile has no height of its own to fit them in', () => {

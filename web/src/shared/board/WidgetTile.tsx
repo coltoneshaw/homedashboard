@@ -91,6 +91,14 @@ interface Frame {
   key arrives with no code change. It is not an error and not an empty list.
   */
   notConnected?: NotConnected;
+  /**
+  Lets a long label wrap to a second line instead of ending in dots.
+  */
+  isLabelWrapping?: boolean;
+  /**
+  Puts the empty notice in the middle of the tile, for a tall tile with nothing in it.
+  */
+  isEmptyCentered?: boolean;
 }
 
 /**
@@ -200,6 +208,7 @@ What a tile shows for its content: the data, or why there is none yet.
 */
 function body<Data>(
   content: Content<Data> | { query?: undefined; followed?: undefined; children?: ReactNode },
+  isEmptyCentered = false,
 ): ReactNode {
   if (content.followed) {
     const {
@@ -275,11 +284,15 @@ function body<Data>(
     );
   }
   if (isEmpty?.(query.data)) {
-    // Nothing to list: the notice sits in the middle of the tile, not at the top of a tall one.
-    return (
+    const notice = (
+      <Notice kind="empty" title={emptyTitle} {...(emptyDetail ? { detail: emptyDetail } : {})} />
+    );
+    return isEmptyCentered ? (
       <Stack flex={1} justify="center">
-        <Notice kind="empty" title={emptyTitle} {...(emptyDetail ? { detail: emptyDetail } : {})} />
+        {notice}
       </Stack>
+    ) : (
+      notice
     );
   }
   return children(query.data);
@@ -365,6 +378,8 @@ export function WidgetTile<Data = never>({
   actions = [],
   settings,
   notConnected,
+  isLabelWrapping = false,
+  isEmptyCentered = false,
   ...content
 }: WidgetTileProperties<Data>) {
   const isArranging = useFrame()?.isArranging === true;
@@ -373,6 +388,7 @@ export function WidgetTile<Data = never>({
       label={label}
       name={title}
       {...tone(owner, emphasis)}
+      {...(isLabelWrapping ? { isLabelWrapping } : {})}
       {...(hint ? { hint } : {})}
       {...(info ? { info } : {})}
       {...(count === undefined ? {} : { count })}
@@ -407,7 +423,7 @@ export function WidgetTile<Data = never>({
           {...(notConnected.action ? { action: notConnected.action } : {})}
         />
       ) : (
-        body(content)
+        body(content, isEmptyCentered)
       )}
     </Tile>
   );

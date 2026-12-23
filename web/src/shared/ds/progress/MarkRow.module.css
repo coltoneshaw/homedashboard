@@ -25,6 +25,7 @@
   background: var(--wall-mark-empty, var(--wall-surface));
   border: var(--wall-border-width) solid var(--wall-border);
   border-radius: var(--mantine-radius-sm);
+  overflow: hidden;
 
   &[data-state='done'] {
     color: var(--wall-on-fill);

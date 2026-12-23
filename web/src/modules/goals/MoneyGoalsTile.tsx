@@ -20,6 +20,7 @@ export function MoneyGoalsTile() {
         list.goals.every((goal) => goal.unit.kind !== 'money') && !list.isMoreForParents
       }
       emptyTitle="No money goals yet"
+      isEmptyCentered
     >
       {(list) => {
         const moneyGoals = list.goals.filter((goal) => goal.unit.kind === 'money');

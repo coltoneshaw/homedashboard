@@ -46,4 +46,18 @@ describe('YearPage', () => {
     });
     expect(await screen.findByText('Could not load the year')).toBeVisible();
   });
+
+  it('says so when the goals cannot load, not a year with none', async () => {
+    renderModule(goalsModule, {
+      at: '/goals/year',
+      api: { ...goalsStubs(), 'GET /goals': () => refuse(500, 'Nothing here') },
+    });
+    expect(await screen.findByText('Could not load the goals')).toBeVisible();
+  });
+
+  it('lists the goals of each part under it', async () => {
+    renderModule(goalsModule, { at: '/goals/year', api: goalsStubs() });
+    expect(await screen.findByText('Read more')).toBeVisible();
+    expect(await screen.findAllByText('Read twelve books')).not.toHaveLength(0);
+  });
 });

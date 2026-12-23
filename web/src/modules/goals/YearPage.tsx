@@ -15,9 +15,7 @@ and what keeps the plan alive through the year.
 */
 export function YearPage() {
   const containers = useGoalContainers();
-  const goals = useGoalList({ state: 'active' }).data?.goals ?? [];
-  const within = (id: number | undefined): Goal[] =>
-    goals.filter((goal) => goal.containerId === id);
+  const goalList = useGoalList({ state: 'active' });
 
   return (
     <Page
@@ -35,31 +33,44 @@ export function YearPage() {
             const { year } = yearOf(list);
             const parts = partsOf(list);
             return (
-              <>
-                <Tile tone="dark" label="Our year" isRaised h="auto">
-                  <Title order={1}>{year?.name ?? 'Our year'}</Title>
-                  {(year?.note ?? '') === '' ? null : <Text size="lg">{year?.note}</Text>}
-                  {year?.startOn === undefined || year.endOn === undefined ? null : (
-                    <Text tone="quiet">{daySpan(year.startOn, year.endOn)}</Text>
-                  )}
-                  <GoalLines goals={within(year?.id)} />
-                </Tile>
-                <Stack gap="lg">
-                  {parts.map((pillar) => (
-                    <Tile key={pillar.id} label={pillar.name} hint={pillar.rollup.label} h="auto">
-                      {pillar.note === '' ? null : <Text>{pillar.note}</Text>}
-                      <GoalLines goals={within(pillar.id)} />
-                      <Group gap="xs">
-                        {pillar.rollup.parts.map((part) => (
-                          <Badge key={part.label} size="lg" tone={rollupTones[part.tone]}>
-                            {part.label}
-                          </Badge>
+              <QueryState query={goalList} errorTitle="Could not load the goals">
+                {({ goals }) => {
+                  const within = (id: number | undefined): Goal[] =>
+                    goals.filter((goal) => goal.containerId === id);
+                  return (
+                    <>
+                      <Tile tone="dark" label="Our year" isRaised h="auto">
+                        <Title order={1}>{year?.name ?? 'Our year'}</Title>
+                        {(year?.note ?? '') === '' ? null : <Text size="lg">{year?.note}</Text>}
+                        {year?.startOn === undefined || year.endOn === undefined ? null : (
+                          <Text tone="quiet">{daySpan(year.startOn, year.endOn)}</Text>
+                        )}
+                        <GoalLines goals={within(year?.id)} />
+                      </Tile>
+                      <Stack gap="lg">
+                        {parts.map((pillar) => (
+                          <Tile
+                            key={pillar.id}
+                            label={pillar.name}
+                            hint={pillar.rollup.label}
+                            h="auto"
+                          >
+                            {pillar.note === '' ? null : <Text>{pillar.note}</Text>}
+                            <GoalLines goals={within(pillar.id)} />
+                            <Group gap="xs">
+                              {pillar.rollup.parts.map((part) => (
+                                <Badge key={part.label} size="lg" tone={rollupTones[part.tone]}>
+                                  {part.label}
+                                </Badge>
+                              ))}
+                            </Group>
+                          </Tile>
                         ))}
-                      </Group>
-                    </Tile>
-                  ))}
-                </Stack>
-              </>
+                      </Stack>
+                    </>
+                  );
+                }}
+              </QueryState>
             );
           }}
         </QueryState>
