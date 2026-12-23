@@ -39,9 +39,9 @@ export interface Film {
   length: string;
   description: string;
   /**
-  home: ready to watch now. new: just out, has to be asked for.
+  home: ready to watch now. asked: not at home, on a request tile only.
   */
-  shelf: 'home' | 'new';
+  shelf: 'home' | 'asked';
   picture: FilmPicture;
   tone: 'sun' | 'dark' | 'quiet' | 'plain';
 }
@@ -124,33 +124,13 @@ export const sampleFilms: readonly Film[] = [
     tone: 'dark',
   },
   {
-    id: 'monsters-inc',
-    title: 'Monsters, Inc.',
-    rating: 'For everyone',
-    length: '1 hr 32 min',
-    description: "Monsters run on children's screams, until one small girl walks into their world.",
-    shelf: 'new',
-    picture: 'moon',
-    tone: 'dark',
-  },
-  {
-    id: 'totoro',
-    title: 'My Neighbor Totoro',
-    rating: 'For everyone',
-    length: '1 hr 26 min',
-    description: 'Two sisters move to the countryside and meet the gentle spirit of the forest.',
-    shelf: 'new',
-    picture: 'tractor',
-    tone: 'quiet',
-  },
-  {
     id: 'paddington',
     title: 'Paddington',
     rating: '7 and up',
     length: '1 hr 35 min',
     description:
       'A bear from Peru arrives in London with a hat, a suitcase and a love of marmalade.',
-    shelf: 'new',
+    shelf: 'asked',
     picture: 'pancake',
     tone: 'plain',
   },
@@ -160,30 +140,9 @@ export const sampleFilms: readonly Film[] = [
     rating: '7 and up',
     length: '2 hr 5 min',
     description: 'A girl wanders into a bathhouse for spirits and has to work to free her parents.',
-    shelf: 'new',
+    shelf: 'asked',
     picture: 'train',
     tone: 'sun',
-  },
-  {
-    id: 'top-gun-maverick',
-    title: 'Top Gun: Maverick',
-    rating: 'Grown-ups',
-    length: '2 hr 10 min',
-    description: 'A veteran pilot trains a team of young flyers for one impossible mission.',
-    shelf: 'new',
-    picture: 'rocket',
-    tone: 'dark',
-  },
-  {
-    id: 'dark-knight',
-    title: 'The Dark Knight',
-    rating: 'Grown-ups',
-    length: '2 hr 32 min',
-    description:
-      'Batman faces a villain who wants to show that the whole city can be made to break.',
-    shelf: 'new',
-    picture: 'bike',
-    tone: 'dark',
   },
 ];
 

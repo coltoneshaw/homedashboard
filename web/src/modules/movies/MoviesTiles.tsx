@@ -18,12 +18,15 @@ import {
   WhoDialog,
   Icon,
 } from '@/shared/ds';
+import { QueryState } from '@/shared/ui/QueryState';
 import type { filmState } from './filmState';
 import { stateWord } from './filmState';
 import { sampleFilms } from './moviesFixtures';
 import type { Film } from './moviesFixtures';
 import { useMovies } from './moviesStore';
 import { Poster } from './Poster';
+import { NewShelf, ShelfFilm } from './ServerShelf';
+import { useShelf } from './useShelf';
 import { serverFilmId } from './filmWords';
 import { ServerFilmSheet } from './ServerFilmSheet';
 
@@ -203,9 +206,9 @@ export function SearchTile() {
   );
 }
 
-type ShelfKey = 'home' | 'new';
+type ShelfKey = 'home';
 
-const shelfNames = { home: 'Ready to watch at home', new: 'New releases' } as const;
+const shelfNames = { home: 'Ready to watch at home' } as const;
 
 /**
 The id a shelf's full list goes by. Its subject is the shelf, home or new.
@@ -269,7 +272,7 @@ New releases the children can ask for.
 export function NewShelfTile() {
   return (
     <Tile label="New releases" hint="Tap one to ask for it">
-      <Shelf shelf="new" />
+      <NewShelf />
     </Tile>
   );
 }
@@ -278,8 +281,33 @@ export function NewShelfTile() {
 Every film on a shelf, for when its tile has room for only some.
 */
 export function ShelfSheet({ subject, onClose }: SheetProperties) {
+  return subject === 'new' ? (
+    <NewShelfSheet onClose={onClose} />
+  ) : (
+    <HomeShelfSheet subject={subject} onClose={onClose} />
+  );
+}
+
+function NewShelfSheet({ onClose }: { onClose: () => void }) {
+  const query = useShelf('new');
+  return (
+    <Sheet isOpen onClose={onClose} title="New releases">
+      <QueryState query={query} errorTitle="Could not load new releases">
+        {(films) => (
+          <SimpleGrid cols={{ base: 2, sm: 3, lg: 5 }} spacing="md">
+            {films.map((film) => (
+              <ShelfFilm key={film.id} film={film} />
+            ))}
+          </SimpleGrid>
+        )}
+      </QueryState>
+    </Sheet>
+  );
+}
+
+function HomeShelfSheet({ subject, onClose }: SheetProperties) {
   const { found } = useMovies();
-  const shelf: ShelfKey | undefined = subject === 'home' || subject === 'new' ? subject : undefined;
+  const shelf: ShelfKey | undefined = subject === 'home' ? subject : undefined;
   const films = shelf ? found.filter((film) => film.shelf === shelf) : [];
   return (
     <Sheet isOpen={shelf !== undefined} onClose={onClose} title={shelf ? shelfNames[shelf] : ''}>
@@ -322,7 +350,7 @@ function SampleFilmSheet({ subject, onClose }: SheetProperties) {
         isOpen={open !== undefined}
         onClose={onClose}
         title={open?.title ?? ''}
-        {...(open ? { aside: open.shelf === 'home' ? 'At home' : 'New release' } : {})}
+        {...(open ? { aside: open.shelf === 'home' ? 'At home' : 'Asked for' } : {})}
       >
         {open && openState ? (
           <Flex direction={{ base: 'column', sm: 'row' }} gap="xl" h="100%">
