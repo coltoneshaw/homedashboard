@@ -20,7 +20,7 @@ const family = [
 const choices = [
   {
     what: 'a kid chose for herself',
-    last: { personId: 3 },
+    last: { personId: 3, doneById: 3 },
     by: ', by Fi',
     admin: { who: 'Fi', by: null },
   },
@@ -32,7 +32,7 @@ const choices = [
   },
   {
     what: 'a parent chose for themselves',
-    last: { personId: 2 },
+    last: { personId: 2, doneById: 2 },
     by: ', by Jo',
     admin: { who: 'Jo', by: null },
   },
@@ -65,6 +65,7 @@ describe('who a choice was for, and who made it', () => {
     ...choices.map(({ what, last, by }) => ({ what, last, by })),
     { what: 'nobody the family knows', last: { personId: 99 }, by: '' },
     { what: 'nobody named', last: {}, by: '' },
+    { what: 'a choice from before who made it was kept', last: { personId: 3 }, by: ', by Fi' },
   ])('$what', ({ last, by }) => {
     expect(byWords(last, family)).toBe(by);
   });

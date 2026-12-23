@@ -27,7 +27,8 @@ export function agoWords(instant: string, today: Day, timezone: string): string 
 /**
 Who a choice is for, in words after its name: ", by Fi" when Fi chose it,
 ", for Fi, by Alex" when a parent chose it for her, nothing when nobody the
-family knows is named.
+family knows is named. The server names whoever made the choice, so a kid's
+own choice names her twice and reads as hers.
 */
 export function byWords(
   last: Pick<Redemption, 'personId' | 'doneById'>,
@@ -36,7 +37,7 @@ export function byWords(
   const nameOf = (id: number | undefined) => people.find((person) => person.id === id)?.name;
   const chooser = nameOf(last.personId);
   if (chooser === undefined) return '';
-  const doer = nameOf(last.doneById);
+  const doer = last.doneById === last.personId ? undefined : nameOf(last.doneById);
   return doer === undefined ? `, by ${chooser}` : `, for ${chooser}, by ${doer}`;
 }
 

@@ -278,8 +278,11 @@ export function Choices() {
               {
                 header: 'Who',
                 cell: (each) => {
-                  // A parent who chose it for a kid: "Fi, by Alex".
-                  const doer = people.find((person) => person.id === String(each.doneById));
+                  // A parent who chose it for a kid: "Fi, by Alex". A kid's own names her twice.
+                  const doer =
+                    each.doneById === each.personId
+                      ? undefined
+                      : people.find((person) => person.id === String(each.doneById));
                   return (
                     <Group gap="xs" wrap="nowrap">
                       <PersonCell
