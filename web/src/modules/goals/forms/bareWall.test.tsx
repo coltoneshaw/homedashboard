@@ -6,6 +6,7 @@ import { Page, defineModule } from '@/shared/board';
 import { goalsStubs } from '@/test/goalsHousehold';
 import { refuse, renderModule } from '@/test/renderUi';
 import { goal, goalDetail, personList } from '@/test/wireFixtures';
+import { eachSeries } from '@/test/goalSeries';
 import { GoalSheetView } from '../GoalSheetView';
 import { goalsModule } from '../module';
 
@@ -32,7 +33,7 @@ function server(who: Who, state: 'active' | 'closed' = 'active') {
     api: {
       ...goalsStubs(),
       'GET /people': () => personList(),
-      'GET /goal-series/{id}': () => detail,
+      ...eachSeries(() => detail),
       'PATCH /goals/{id}': ({ headers, body }: { headers: Headers; body: GoalChange }) => {
         const pin = headers.get('X-Parent-Pin');
         sent.push({ pin, change: body });

@@ -1,0 +1,120 @@
+import { Box, Group, Stack, TextInput, UnstyledButton } from '@mantine/core';
+import { IconSearch, IconX } from '@tabler/icons-react';
+import { useRef, useState } from 'react';
+import { useOpenSheet } from '@/shared/board';
+import { Callout, FitList, Icon, IconButton, Text, Tile } from '@/shared/ds';
+import type { Film } from '@/lib/wire';
+import { QueryState } from '@/shared/ui/QueryState';
+import { FilmPoster } from './FilmPoster';
+import { stateWord } from './filmState';
+import { MOST_LETTERS, useFilmSearch } from './useFilmSearch';
+
+/**
+One found film as a row: a small poster, its name, and a quiet line with its
+year and, when it has been asked for, where it stands. The whole row opens the
+film sheet.
+*/
+function SearchRow({ film }: { film: Film }) {
+  const { open } = useOpenSheet();
+  const year = film.releaseDate?.slice(0, 4);
+  const line = [year, stateWord(film.state)].filter(Boolean).join(' · ');
+  return (
+    <UnstyledButton
+      w="100%"
+      aria-label={film.title}
+      onClick={() => {
+        open('movies.film', String(film.id));
+      }}
+    >
+      <Group gap="md" wrap="nowrap">
+        <Box w="2.5em" style={{ flex: 'none' }}>
+          <FilmPoster id={film.id} title={film.title} version={film.posterVersion} isThumb />
+        </Box>
+        <Stack gap={0} style={{ minWidth: 0 }}>
+          <Text kind="strong" lineClamp={2}>
+            {film.title}
+          </Text>
+          {line ? (
+            <Text size="sm" tone="quiet">
+              {line}
+            </Text>
+          ) : null}
+        </Stack>
+      </Group>
+    </UnstyledButton>
+  );
+}
+
+/**
+The search box, and under it the films the server finds for what is typed.
+*/
+export function SearchTile() {
+  const [typed, setTyped] = useState('');
+  const box = useRef<HTMLInputElement>(null);
+  const { query, isSearching, isLoading, searched, heldSentence } = useFilmSearch(typed);
+  const { open } = useOpenSheet();
+  const hasAnswer = query.data !== undefined || (query.isError && !heldSentence);
+  return (
+    <Tile tone="group" name="Search for a film">
+      <TextInput
+        ref={box}
+        size="lg"
+        aria-label="Search for a film"
+        placeholder="Search for a film"
+        maxLength={MOST_LETTERS}
+        leftSection={<Icon of={IconSearch} />}
+        rightSection={
+          typed === '' ? null : (
+            <IconButton
+              label="Clear search"
+              icon={IconX}
+              onClick={() => {
+                setTyped('');
+                box.current?.focus();
+              }}
+            />
+          )
+        }
+        value={typed}
+        onChange={(event) => {
+          setTyped(event.currentTarget.value);
+        }}
+      />
+      {heldSentence ? (
+        <Callout kind="attention" title="Search is resting">
+          {heldSentence}
+        </Callout>
+      ) : null}
+      {isLoading ? <Text tone="quiet">Searching...</Text> : null}
+      {isSearching && hasAnswer ? (
+        <QueryState query={query} errorTitle="Could not search">
+          {({ films, isLive }) => {
+            if (films.length === 0) {
+              return (
+                <Text tone="quiet">
+                  {isLive
+                    ? `Nothing found for "${searched}".`
+                    : 'Search cannot reach the movie service right now.'}
+                </Text>
+              );
+            }
+            return (
+              <FitList
+                label="Search results"
+                noun="films"
+                items={films}
+                keyOf={(film) => String(film.id)}
+                signature={films.map((film) => `${film.id}:${film.state}`).join(',')}
+                onMore={() => {
+                  open('movies.shelf', `q:${searched}`);
+                }}
+              >
+                {(film) => <SearchRow film={film} />}
+              </FitList>
+            );
+          }}
+        </QueryState>
+      ) : null}
+    </Tile>
+  );
+}

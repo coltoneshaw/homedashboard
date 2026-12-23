@@ -22,7 +22,6 @@ export function useThemes() {
       return themes;
     },
     retry: false,
-    staleTime: 30_000,
   });
 }
 

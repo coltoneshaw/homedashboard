@@ -15,6 +15,7 @@ import {
 } from '@/test/wireFixtures';
 import { refuse } from '@/test/stubApi';
 import { renderUi, stubApi } from '@/test/renderUi';
+import { eachSeries } from '@/test/goalSeries';
 import { GoalSheetView } from './GoalSheetView';
 
 const sheet = (subject: string | undefined) => (
@@ -33,8 +34,9 @@ function plan() {
   ];
   stubApi({
     ...goalsStubs(),
-    'GET /goal-series/{id}': () =>
+    ...eachSeries(() =>
       goalDetail({ ...goal({ id: 7, seriesId: 7, shape: 'steps' }), steps: items }),
+    ),
     'PUT /goals/{id}/steps/{stepId}': ({ path, body }) => {
       ticked.push({ stepId: Number(path['stepId']), isDone: body.isDone });
       return goalDetail();
@@ -69,7 +71,7 @@ describe('GoalSheetView', () => {
   });
 
   it('says so when the goal cannot be loaded', async () => {
-    stubApi({ ...goalsStubs(), 'GET /goal-series/{id}': () => refuse(500, 'Down') });
+    stubApi({ ...goalsStubs(), ...eachSeries(() => refuse(500, 'Down')) });
     renderUi(sheet('1'));
     expect(await screen.findByText('Could not load the goal')).toBeVisible();
   });
@@ -90,7 +92,7 @@ describe('GoalSheetView', () => {
     const books = goalsHousehold().goals[0] ?? goal();
     stubApi({
       ...goalsStubs(),
-      'GET /goal-series/{id}': () => goalDetail({ ...books, ownerIds: [1], supportIds: [3] }),
+      ...eachSeries(() => goalDetail({ ...books, ownerIds: [1], supportIds: [3] })),
     });
     renderUi(sheet('1'));
     expect(await screen.findByText('Helping')).toBeVisible();
@@ -102,7 +104,7 @@ describe('GoalSheetView', () => {
     const books = goalsHousehold().goals[0] ?? goal();
     stubApi({
       ...goalsStubs(),
-      'GET /goal-series/{id}': () => goalDetail({ ...books, startOn: '2099-01-01' }),
+      ...eachSeries(() => goalDetail({ ...books, startOn: '2099-01-01' })),
       'GET /goals/{id}/entries': ({ query }) => {
         asked.push(String(query));
         return goalEntryList({ entries: [] });
@@ -135,7 +137,7 @@ describe('GoalSheetView', () => {
     const books = goalsHousehold().goals[0] ?? goal();
     stubApi({
       ...goalsStubs(),
-      'GET /goal-series/{id}': () =>
+      ...eachSeries(() =>
         goalDetail({
           ...books,
           shape: 'steps',
@@ -145,6 +147,7 @@ describe('GoalSheetView', () => {
             goalStep({ id: 2, title: 'Pack' }),
           ],
         }),
+      ),
     });
     renderUi(sheet('1'));
     expect(await screen.findByText('Book the ferry')).toBeVisible();
@@ -159,11 +162,12 @@ describe('GoalSheetView', () => {
     const books = goalsHousehold().goals[0] ?? goal();
     stubApi({
       ...goalsStubs(),
-      'GET /goal-series/{id}': () =>
+      ...eachSeries(() =>
         goalDetail({
           ...books,
           unit: goalUnit({ kind: 'distance', label: 'miles', decimals: 0 }),
         }),
+      ),
       'GET /goals/{id}/entries': () =>
         goalEntryList({ entries: [goalEntry({ note: '', valueMilli: value })] }),
     });
@@ -193,8 +197,7 @@ describe('GoalSheetView', () => {
             goalType({ key: 'countdown', blurb: 'Count the days to something.' }),
           ],
         }),
-        'GET /goal-series/{id}': () =>
-          goalDetail({ ...goal({ id: 1, seriesId: 1, typeKey, shape }) }),
+        ...eachSeries(() => goalDetail({ ...goal({ id: 1, seriesId: 1, typeKey, shape }) })),
       });
       renderUi(sheet('1'));
       expect(await screen.findByText(words)).toBeVisible();
@@ -206,7 +209,7 @@ describe('GoalSheetView', () => {
     const logged: unknown[] = [];
     stubApi({
       ...goalsStubs(),
-      'GET /goal-series/{id}': () =>
+      ...eachSeries(() =>
         goalDetail({
           ...goal({
             id: 8,
@@ -216,6 +219,7 @@ describe('GoalSheetView', () => {
           }),
           tracks: [goalTrack({ trackId: 21, can: goalTrackCan({ logPersonIds: [1] }) })],
         }),
+      ),
       'POST /goals/{id}/entries': ({ body }) => {
         logged.push(body);
         return goalEntry({ id: 90 });

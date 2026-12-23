@@ -48,8 +48,9 @@ func New(deps home.Deps) *Service { return &Service{deps: deps} }
 func (s *Service) Key() string { return Source }
 
 // DayTopics are what an open screen reads again when the day changes
-// (home.DayBound).
-func (s *Service) DayTopics() []string { return []string{"todos"} }
+// (home.DayBound): the to-dos, and the tasks, which are read from a week
+// before today.
+func (s *Service) DayTopics() []string { return []string{"todos", ID} }
 
 // Things lists what a parent can show or hide (home.Visibles): everyone's
 // to-dos, and each person's under it.

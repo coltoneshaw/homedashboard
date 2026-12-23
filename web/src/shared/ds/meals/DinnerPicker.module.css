@@ -1,0 +1,5 @@
+/* A recipe's small picture beside its name in the picker. */
+.thumb {
+  flex: 0 0 auto;
+  width: calc(var(--mantine-spacing-xl) * 2);
+}

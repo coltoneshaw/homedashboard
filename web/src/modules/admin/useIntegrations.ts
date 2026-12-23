@@ -28,6 +28,8 @@ export function useIntegrationChoices(key: string, field: string | undefined) {
       }),
     enabled: field !== undefined,
     retry: false,
+    // Never fresh: asked of the outside system, which tells nobody when it changes.
+    staleTime: 0,
   });
 }
 
@@ -66,6 +68,8 @@ export function useIntegrationHeld(key: string, id: string | undefined) {
     queryFn: () => api('GET /integrations/{key}/holds/{id}', { path: { key, id: id ?? '' } }),
     enabled: id !== undefined,
     retry: false,
+    // Never fresh: asked of the outside system, which tells nobody when it changes.
+    staleTime: 0,
   });
 }
 

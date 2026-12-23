@@ -16936,7 +16936,8 @@
         ],
         "x-event": "person.updated",
         "x-topics": [
-          "people"
+          "people",
+          "dashboard"
         ]
       }
     },
@@ -18352,6 +18353,7 @@
           "meals",
           "goals",
           "todos",
+          "me",
           "themes"
         ]
       }
@@ -19836,6 +19838,7 @@
           "modules",
           "todos",
           "people",
+          "dashboard",
           "log",
           "calendar",
           "chores",
@@ -19915,6 +19918,7 @@
           "modules",
           "todos",
           "people",
+          "dashboard",
           "log",
           "calendar",
           "chores",

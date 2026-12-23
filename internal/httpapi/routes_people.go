@@ -28,7 +28,9 @@ func (s *Server) registerPeople(api huma.API) {
 	huma.Register(api, kit.Op("create-person", http.MethodPost, "/people", "Add a person", "People", auth.CapParent,
 		kit.Status(http.StatusCreated), kit.Tells("person.created", "people")), s.createPerson)
 	huma.Register(api, kit.Op("update-person", http.MethodPut, "/people/{id}", "Change a person", "People", auth.CapParent,
-		kit.Describe("Changing the role or the sign-in name of a parent who has a PIN is theirs alone to do (403)."), kit.Tells("person.updated", "people")),
+		kit.Describe("Changing the role or the sign-in name of a parent who has a PIN is theirs alone to do (403)."),
+		// dashboard: a role or a locked page changes who may arrange a board (canArrange).
+		kit.Tells("person.updated", "people", "dashboard")),
 		s.updatePerson)
 	huma.Register(api, kit.Op("delete-person", http.MethodDelete, "/people/{id}", "Remove a person", "People",
 		auth.CapParent, kit.Describe("Answers 409 when something still belongs to them; set them inactive instead."), kit.Tells("person.deleted", "people")),

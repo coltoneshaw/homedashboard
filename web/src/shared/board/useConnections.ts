@@ -37,7 +37,6 @@ function useConnectionStates() {
     },
     // A screen with no server behind it has every connection on, at once.
     retry: false,
-    staleTime: 30_000,
   });
 }
 

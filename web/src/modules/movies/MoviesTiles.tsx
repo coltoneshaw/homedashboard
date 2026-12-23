@@ -1,6 +1,5 @@
 import { useMediaQuery } from '@mantine/hooks';
-import { Box, Flex, Group, SimpleGrid, Stack, TextInput } from '@mantine/core';
-import { IconSearch } from '@tabler/icons-react';
+import { Box, Flex, Group, SimpleGrid, Stack } from '@mantine/core';
 import { useState } from 'react';
 import { OffBoard, useFamily, useOpenSheet } from '@/shared/board';
 import type { SheetProperties } from '@/shared/board';
@@ -16,7 +15,6 @@ import {
   Tile,
   Title,
   WhoDialog,
-  Icon,
 } from '@/shared/ds';
 import { QueryState } from '@/shared/ui/QueryState';
 import type { filmState } from './filmState';
@@ -26,6 +24,7 @@ import type { Film } from './moviesFixtures';
 import { useMovies } from './moviesStore';
 import { Poster } from './Poster';
 import { NewShelf, ShelfFilm } from './ServerShelf';
+import { MOST_LETTERS, useFilmSearch } from './useFilmSearch';
 import { useShelf } from './useShelf';
 import { serverFilmId } from './filmWords';
 import { ServerFilmSheet } from './ServerFilmSheet';
@@ -185,27 +184,6 @@ export function ComingTile() {
   );
 }
 
-/**
-The search box. What is typed narrows both shelves, wherever they are.
-*/
-export function SearchTile() {
-  const movies = useMovies();
-  return (
-    <Tile tone="group" name="Search for a film">
-      <TextInput
-        size="lg"
-        aria-label="Search for a film"
-        placeholder="Search for a film"
-        leftSection={<Icon of={IconSearch} />}
-        value={movies.search}
-        onChange={(event) => {
-          movies.setSearch(event.currentTarget.value);
-        }}
-      />
-    </Tile>
-  );
-}
-
 type ShelfKey = 'home';
 
 const shelfNames = { home: 'Ready to watch at home' } as const;
@@ -231,13 +209,11 @@ function PosterFor({ film }: { film: Film }) {
 }
 
 function Shelf({ shelf }: { shelf: ShelfKey }) {
-  const { search, found, stateOf } = useMovies();
+  const { found, stateOf } = useMovies();
   const { open } = useOpenSheet();
   const isPhone = useMediaQuery('(max-width: 36em)');
   const films = found.filter((film) => film.shelf === shelf);
-  return films.length === 0 ? (
-    <Text tone="quiet">{`Nothing here called "${search.trim()}".`}</Text>
-  ) : (
+  return (
     <FitList
       label={shelfNames[shelf]}
       noun="films"
@@ -288,10 +264,37 @@ export function NewShelfTile() {
 Every film on a shelf, for when its tile has room for only some.
 */
 export function ShelfSheet({ subject, onClose }: SheetProperties) {
-  return subject === 'new' ? (
-    <NewShelfSheet onClose={onClose} />
-  ) : (
-    <HomeShelfSheet subject={subject} onClose={onClose} />
+  if (subject === 'new') return <NewShelfSheet onClose={onClose} />;
+  if (subject?.startsWith('q:'))
+    return <SearchSheet text={subject.slice(2, 2 + MOST_LETTERS)} onClose={onClose} />;
+  return <HomeShelfSheet subject={subject} onClose={onClose} />;
+}
+
+/**
+Every film a search found, for when its tile has room for only some.
+*/
+function SearchSheet({ text, onClose }: { text: string; onClose: () => void }) {
+  const { query } = useFilmSearch(text);
+  return (
+    <Sheet isOpen onClose={onClose} title={`Search: ${text}`}>
+      <QueryState query={query} errorTitle="Could not search">
+        {({ films, isLive }) =>
+          films.length === 0 ? (
+            <Text tone="quiet">
+              {isLive
+                ? `Nothing found for "${text}".`
+                : 'Search cannot reach the movie service right now.'}
+            </Text>
+          ) : (
+            <SimpleGrid cols={{ base: 3, sm: 5, md: 6, lg: 8 }} spacing="md">
+              {films.map((film) => (
+                <ShelfFilm key={film.id} film={film} />
+              ))}
+            </SimpleGrid>
+          )
+        }
+      </QueryState>
+    </Sheet>
   );
 }
 
