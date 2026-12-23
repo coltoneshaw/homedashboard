@@ -1,4 +1,4 @@
-import { AppShell, Burger, Group, NavLink, SimpleGrid, Stack } from '@mantine/core';
+import { AppShell, Burger, Group, NavLink, ScrollArea, SimpleGrid, Stack } from '@mantine/core';
 import { useDisclosure } from '@mantine/hooks';
 import { Link, Route, Routes, useLocation } from 'react-router';
 import { ParentOnly, useRegistry } from '@/shared/board';
@@ -13,6 +13,7 @@ import { NoticesAdmin } from './NoticesAdmin';
 import { PeopleAdmin } from './PeopleAdmin';
 import { ScreensAdmin } from './ScreensAdmin';
 import { ThemesAdmin } from './ThemesAdmin';
+import { VersionLine } from './VersionLine';
 import { VisibilityAdmin } from './VisibilityAdmin';
 
 /**
@@ -161,7 +162,7 @@ export function AdminPage() {
           </Group>
         </AppShell.Header>
         <AppShell.Navbar p="xs" aria-label="Admin sections">
-          <AppShell.Section grow>
+          <AppShell.Section grow component={ScrollArea}>
             {adminSections.map((section) => (
               <NavLink
                 key={section.path}
@@ -172,6 +173,9 @@ export function AdminPage() {
                 onClick={menu.close}
               />
             ))}
+          </AppShell.Section>
+          <AppShell.Section>
+            <VersionLine />
           </AppShell.Section>
         </AppShell.Navbar>
         <AppShell.Main>

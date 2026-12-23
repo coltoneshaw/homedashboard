@@ -3,6 +3,7 @@ package httpapi
 import (
 	"bytes"
 	"embed"
+	"html"
 	"io/fs"
 	"net/http"
 	"path"
@@ -68,9 +69,27 @@ func (s *Server) handleUI(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, uiNotBuilt, http.StatusInternalServerError)
 		return
 	}
+	shell = stampVersion(shell, s.version)
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	// The shell is never cached: a cached shell keeps loading the previous
 	// build's bundles after a deploy.
 	w.Header().Set("Cache-Control", "no-cache")
 	http.ServeContent(w, r, "index.html", time.Time{}, bytes.NewReader(shell))
+}
+
+// stampVersion writes the build's version into the shell's head, so a page
+// knows which build it is from the moment it loads, before the events stream
+// says which one the server runs. A shell with no head is left as it is.
+func stampVersion(shell []byte, version string) []byte {
+	head := []byte("<head>")
+	at := bytes.Index(shell, head)
+	if at < 0 || version == "" {
+		return shell
+	}
+	meta := `<meta name="app-version" content="` + html.EscapeString(version) + `" />`
+	at += len(head)
+	out := make([]byte, 0, len(shell)+len(meta))
+	out = append(out, shell[:at]...)
+	out = append(out, meta...)
+	return append(out, shell[at:]...)
 }

@@ -1,13 +1,16 @@
-import { useEffect, useSyncExternalStore } from 'react';
+import { useEffect, useRef, useSyncExternalStore } from 'react';
+import { api } from './api';
 
 const TRIED_KEY = 'homedashboard.reloadedFor';
 const CHECK_EVERY = 5000;
 const QUIET_FOR = 30_000;
-const OVERDUE_AFTER = 5 * 60_000;
+const OVERDUE_AFTER = 60_000;
+const ASK_AT_MOST_EVERY = 10_000;
 
 interface State {
   /**
-  The version this page first heard of from the server.
+  The version this page is: the one the server wrote into the page it
+  served, or failing that the first one heard from the server.
   */
   loaded: string | undefined;
   /**
@@ -15,14 +18,31 @@ interface State {
   */
   seen: string | undefined;
   /**
-  True once a reload has waited longer than five minutes.
+  True once a reload has waited longer than a minute.
   */
   isOverdue: boolean;
 }
 
-const store: { state: State; waitingSince: number | undefined } = {
-  state: { loaded: undefined, seen: undefined, isOverdue: false },
+/**
+The version the server wrote into the page it served. Missing under the Vite
+dev server, which serves its own page.
+*/
+function stamped(): string | undefined {
+  if (typeof document === 'undefined') return undefined;
+  const content = document.querySelector('meta[name="app-version"]')?.getAttribute('content');
+  return content === null || content === '' ? undefined : content;
+}
+
+const store: {
+  state: State;
+  waitingSince: number | undefined;
+  lastInput: number;
+  askedAt: number | undefined;
+} = {
+  state: { loaded: stamped(), seen: undefined, isOverdue: false },
   waitingSince: undefined,
+  lastInput: Date.now(),
+  askedAt: undefined,
 };
 const listeners = new Set<() => void>();
 
@@ -52,12 +72,14 @@ Forgets everything. For tests.
 */
 export function resetNewVersion() {
   store.waitingSince = undefined;
-  set({ loaded: undefined, seen: undefined, isOverdue: false });
+  store.lastInput = Date.now();
+  store.askedAt = undefined;
+  set({ loaded: stamped(), seen: undefined, isOverdue: false });
 }
 
 /**
-Says which version the server runs. The first one heard is this page's own;
-a later one that differs means the server was updated under an open screen.
+Says which version the server runs. A version other than this page's means
+the server was updated under an open screen.
 */
 export function noteServerVersion(version: string) {
   if (version === '') return;
@@ -74,15 +96,37 @@ export function noteServerVersion(version: string) {
 }
 
 /**
+Asks the server which version it runs, for a screen that may have missed the
+stream's word: one that slept, sat in the background or lost the network.
+At most once in ten seconds; a failed ask says nothing.
+*/
+export async function askServerVersion() {
+  const now = Date.now();
+  if (store.askedAt !== undefined && now - store.askedAt < ASK_AT_MOST_EVERY) return;
+  store.askedAt = now;
+  try {
+    const health = await api('GET /health');
+    noteServerVersion(health.version);
+  } catch {
+    // The server is away; the stream says the version when it is back.
+  }
+}
+
+/**
 A version is waiting, and this page has not already reloaded for it.
 */
 function isPending(s: State): s is State & { seen: string } {
   return s.seen !== undefined && tried() !== s.seen;
 }
 
-function isSafe(lastInput: number, now: number): boolean {
+/**
+Nobody is in the middle of something: no dialog, no field in use, nothing
+being arranged, and no input for 30 seconds unless nobody can see the page.
+*/
+function isSafe(now: number): boolean {
+  const isHidden = document.visibilityState === 'hidden';
   if (
-    now - lastInput < QUIET_FOR ||
+    (!isHidden && now - store.lastInput < QUIET_FOR) ||
     document.querySelector('[aria-modal="true"], [role="dialog"], [data-own-drag]')
   )
     return false;
@@ -103,33 +147,50 @@ export function updateNow() {
   location.reload();
 }
 
+function touch() {
+  store.lastInput = Date.now();
+}
+
 /**
 The shell's: reloads the page by itself when the server runs a new version
-and nobody is in the middle of something. Reloads at most once per version.
+and nobody is in the middle of something, and at once when the reader moves
+to another page (`path`, the address it is on). Reloads at most once per version.
 */
-export function useReloadOnNewVersion() {
+export function useReloadOnNewVersion(path?: string) {
   const { seen } = useSyncExternalStore(subscribe, getState);
+  const lastPath = useRef(path);
   useEffect(() => {
-    let lastInput = Date.now();
-    const touch = () => {
-      lastInput = Date.now();
-    };
+    if (path === lastPath.current) return;
+    lastPath.current = path;
+    // The router has already moved to the new address, so a reload opens it.
+    if (isPending(store.state)) updateNow();
+  }, [path]);
+  useEffect(() => {
     const events = ['pointerdown', 'keydown', 'wheel', 'input'] as const;
     for (const name of events) document.addEventListener(name, touch, { capture: true });
-    const timer = setInterval(() => {
+    return () => {
+      for (const name of events) document.removeEventListener(name, touch, { capture: true });
+    };
+  }, []);
+  useEffect(() => {
+    if (seen === undefined) return;
+    const check = () => {
       if (!isPending(store.state)) return;
       const now = Date.now();
       store.waitingSince ??= now;
-      if (isSafe(lastInput, now)) {
+      if (isSafe(now)) {
         updateNow();
         return;
       }
       if (!store.state.isOverdue && now - store.waitingSince > OVERDUE_AFTER)
         set({ ...store.state, isOverdue: true });
-    }, CHECK_EVERY);
+    };
+    const timer = setInterval(check, CHECK_EVERY);
+    // A page put out of sight is a good moment, and a hidden tab's timers are slowed.
+    document.addEventListener('visibilitychange', check);
     return () => {
       clearInterval(timer);
-      for (const name of events) document.removeEventListener(name, touch, { capture: true });
+      document.removeEventListener('visibilitychange', check);
     };
   }, [seen]);
 }
@@ -146,9 +207,17 @@ function getState() {
 }
 
 /**
-Whether to offer the Update button: a reload has waited over five minutes.
+Whether to offer the Update button: a reload has waited over a minute.
 */
 export function useIsUpdateOverdue(): boolean {
   const s = useSyncExternalStore(subscribe, getState);
   return s.isOverdue && isPending(s);
+}
+
+/**
+The version this page is and the one the server last said it runs.
+*/
+export function useVersions(): { page: string | undefined; server: string | undefined } {
+  const s = useSyncExternalStore(subscribe, getState);
+  return { page: s.loaded, server: s.seen ?? s.loaded };
 }

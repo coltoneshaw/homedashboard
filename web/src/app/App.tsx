@@ -74,8 +74,9 @@ function ModuleRoutes() {
 
 export function App() {
   const session = useSession();
+  const { pathname } = useLocation();
   useLiveUpdates(session.data?.kind !== 'none');
-  useReloadOnNewVersion();
+  useReloadOnNewVersion(pathname);
   return (
     <RegistryProvider modules={modules}>
       <ModuleRoutes />

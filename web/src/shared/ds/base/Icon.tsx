@@ -64,8 +64,9 @@ export function Icon({
   className,
 }: IconProperties) {
   return (
+    // The size goes in style: an SVG's width and height attributes take no calc().
     <Picture
-      size={rem(iconPx[size])}
+      style={{ width: rem(iconPx[size]), height: rem(iconPx[size]) }}
       stroke={ICON_STROKE}
       className={[pick(classes, 'icon'), className].filter(Boolean).join(' ')}
       data-tone={tone}

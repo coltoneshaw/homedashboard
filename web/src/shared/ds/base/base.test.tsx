@@ -87,7 +87,10 @@ describe('the bases', () => {
 
   it('draws the hero icon at 150px', () => {
     renderUi(<Icon of={IconLock} size="hero" label="Weather" />);
-    expect(screen.getByRole('img', { name: 'Weather' }).getAttribute('width')).toBe(rem(150));
+    const icon = screen.getByRole('img', { name: 'Weather' });
+    // In style, not the width attribute, which takes no calc().
+    expect(icon.style.width).toBe(rem(150));
+    expect(icon.style.height).toBe(rem(150));
   });
 
   it('names an icon button by its label', () => {
