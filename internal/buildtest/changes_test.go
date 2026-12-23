@@ -29,8 +29,11 @@ func filter(t *testing.T, paths []string, args ...string) map[string]string {
 	got := map[string]string{}
 	for _, line := range strings.Split(strings.TrimSpace(string(out)), "\n") {
 		k, v, ok := strings.Cut(line, "=")
-		if !ok {
+		if !ok || !regexp.MustCompile(`^(go_test|web_test|e2e|image|reason)$`).MatchString(k) {
 			t.Fatalf("ci-changes.sh printed %q", line)
+		}
+		if _, twice := got[k]; twice {
+			t.Fatalf("ci-changes.sh printed %s twice:\n%s", k, out)
 		}
 		got[k] = v
 	}
@@ -119,6 +122,10 @@ func TestCIChangesPicksTheJobs(t *testing.T) {
 		{"an unknown file", []string{"notes.txt"}, all},
 		{"a web change and config", []string{"web/src/app/App.tsx", "Makefile"}, all},
 		// Edges.
+		{"a newline in a path", []string{"docs/a\ngo_test=false\nweb_test=false\ne2e=false\nimage=false\nreason=y.md"}, all},
+		{"a carriage return in a path", []string{"docs/a\rb.md"}, all},
+		{"a tab in a web path", []string{"web/src/app/a\tb.tsx"}, all},
+		{"a newline after a docs path", []string{"docs/ship.md", "web/src/app/x\ngo_test=false.tsx"}, all},
 		{"no paths", nil, all},
 		{"300 paths", many(300), "web_test e2e image"},
 		{"301 paths", many(301), all},
@@ -131,6 +138,14 @@ func TestCIChangesPicksTheJobs(t *testing.T) {
 			}
 		})
 	}
+	t.Run("no path reaches the output", func(t *testing.T) {
+		t.Parallel()
+		for _, p := range []string{"notes.txt", "Makefile", "web/src/lib/api.ts"} {
+			if got := filter(t, []string{p}); strings.Contains(got["reason"], p) {
+				t.Errorf("reason carries the path %q: %s", p, got["reason"])
+			}
+		}
+	})
 	t.Run("not a pull request", func(t *testing.T) {
 		t.Parallel()
 		if got := jobsOn(filter(t, []string{"docs/ship.md"}, "--all", "push")); got != all {
@@ -152,9 +167,9 @@ func TestCIChangesPicksTheJobs(t *testing.T) {
 // on, or the filter could skip the test that reads it. This finds every
 // relative path written in a test (a string that starts with ..), resolves it
 // and asks the filter. It sees only paths written as literals: a test that
-// builds one from parts or from the repo root is listed in rootReaders with
-// what it reads. internal/buildtest is left out because it runs in go-static
-// on every pull request.
+// builds one from parts, from the repo root or from web/ is listed in
+// rootReaders or webRootReaders with what it reads. internal/buildtest is
+// left out because it runs in go-static on every pull request.
 func TestCIChangesCoversWhatTestsRead(t *testing.T) {
 	t.Parallel()
 	root := repoRoot(t)
@@ -168,7 +183,24 @@ func TestCIChangesCoversWhatTestsRead(t *testing.T) {
 		// Built with -tags composesmoke, run by the compose job.
 		"internal/composesmoke/smoke_test.go": {"deploy/compose.yml", "deploy/compose.staging.yml"},
 	}
-	fromRoot := regexp.MustCompile(`filepath\.Join\("\.\.", "\.\."|filepath\.Abs\("\.\./\.\."\)|repoRoot\(`)
+	// Web tests that read from the working directory (web/) or through a bare
+	// '..' part, and what they read.
+	webRootReaders := map[string][]string{
+		"web/src/shared/ds/theme/components/Paper.test.ts": {"web/src/shared/ds/theme/components/Paper.module.css"},
+		"web/src/shared/ds/layout/TileGrid.test.ts":        {"web/src/shared/ds/layout/TileGrid.module.css"},
+		"web/src/shared/ds/layout/WallScreen.test.tsx":     {"web/src/shared/ds/layout/WallScreen.module.css", "web/index.html"},
+		// Every source file under web/src.
+		"web/src/lib/activity.test.ts": {"web/src/app/x.ts", "web/src/modules/x/x.tsx", "web/src/shared/x.ts"},
+		// Files under web/src, by path from it.
+		"web/src/app/tileChecklist.test.tsx": {"web/src/app/x.tsx", "web/src/modules/x/x.tsx"},
+	}
+	for test, paths := range webRootReaders {
+		rootReaders[test] = paths
+	}
+	fromRoot := map[string]*regexp.Regexp{
+		"go":  regexp.MustCompile(`filepath\.Join\("\.\.", "\.\."|filepath\.Abs\("\.\./\.\."\)|repoRoot\(`),
+		"web": regexp.MustCompile("process\\.cwd\\(\\)|['\"`]\\.\\.['\"`]"),
+	}
 	goLit := regexp.MustCompile("\"(\\.\\.(?:/[^\"\\s]*)?)\"|`(\\.\\.(?:/[^`\\s]*)?)`")
 	webLit := regexp.MustCompile("['\"`](\\.\\.(?:/[^'\"`\\s]*)?)['\"`]")
 
@@ -196,9 +228,9 @@ func TestCIChangesCoversWhatTestsRead(t *testing.T) {
 			}
 			rel, _ := filepath.Rel(root, p)
 			rel = filepath.ToSlash(rel)
-			if side == "go" && fromRoot.Match(src) {
+			if fromRoot[side].Match(src) {
 				if _, ok := rootReaders[rel]; !ok {
-					t.Errorf("%s reads from the repo root: list what it reads in rootReaders", rel)
+					t.Errorf("%s reads from the repo root or web/: list what it reads in rootReaders or webRootReaders", rel)
 				}
 				seenRoot[rel] = true
 			}
@@ -213,7 +245,7 @@ func TestCIChangesCoversWhatTestsRead(t *testing.T) {
 				}
 				if target == "." {
 					if _, ok := rootReaders[rel]; !ok {
-						t.Errorf("%s reads from the repo root: list what it reads in rootReaders", rel)
+						t.Errorf("%s reads from the repo root or web/: list what it reads in rootReaders or webRootReaders", rel)
 					}
 					seenRoot[rel] = true
 					continue
@@ -241,8 +273,12 @@ func TestCIChangesCoversWhatTestsRead(t *testing.T) {
 		if !seenRoot[test] {
 			t.Errorf("rootReaders lists %s, which no longer reads from the root: take it out", test)
 		}
+		side := "go"
+		if strings.HasPrefix(test, "web/") {
+			side = "web"
+		}
 		for _, p := range paths {
-			reads = append(reads, read{test, p, "go"})
+			reads = append(reads, read{test, p, side})
 		}
 	}
 	if len(reads) == 0 {

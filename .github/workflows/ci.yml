@@ -53,6 +53,12 @@ jobs:
           if [ -n "$HEAD_SHA" ]; then git checkout --quiet --detach "$HEAD_SHA"; fi
           out=$(make --no-print-directory -s ci-changes CHANGES_BASE="$BASE")
           echo "$out"
+          # Only the five known lines reach the output, each once.
+          if printf '%s\n' "$out" | grep -qvxE '(go_test|web_test|e2e|image)=(true|false)|reason=[A-Za-z0-9 ,:.-]*' \
+            || [ "$(printf '%s\n' "$out" | cut -d= -f1 | sort -u | wc -l)" != 5 ] \
+            || [ "$(printf '%s\n' "$out" | wc -l)" != 5 ]; then
+            echo "::error::ci-changes printed something other than its five lines"; exit 1
+          fi
           echo "$out" >> "$GITHUB_OUTPUT"
           { echo '```'; echo "$out"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
 
