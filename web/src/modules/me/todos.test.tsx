@@ -240,6 +240,23 @@ describe("a person's to-dos from the server", () => {
   });
 });
 
+describe("a card's number is the dock's", () => {
+  it('lists and counts only what is due today or overdue', async () => {
+    serve({
+      who: 'parent',
+      list: [
+        todo({ id: '1', title: 'Due today', personId: PAGE, due: 'today' }),
+        todo({ id: '2', title: 'Overdue', personId: PAGE, due: 'late' }),
+        todo({ id: '3', title: 'Due Friday', personId: PAGE, due: 'later' }),
+        todo({ id: '4', title: 'Due this month', personId: PAGE, due: 'month' }),
+      ],
+    });
+    expect(await screen.findByText('2 left')).toBeVisible();
+    expect(screen.queryByRole('checkbox', { name: /Due Friday/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole('checkbox', { name: /Due this month/ })).not.toBeInTheDocument();
+  });
+});
+
 describe('what is left, from the rows as sent', () => {
   it('counts a shared item once for each owner and never merges rows by id', () => {
     stubApi({
@@ -250,6 +267,7 @@ describe('what is left, from the rows as sent', () => {
             todo({ source: 'goal', id: '7', personId: 2 }),
             todo({ source: 'goal', id: '8', personId: 2, done: true }),
             todo({ id: '11', personId: 2 }),
+            todo({ id: '12', personId: 2, due: 'later' }),
           ],
         }),
     });

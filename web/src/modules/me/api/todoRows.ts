@@ -17,8 +17,17 @@ export function todoKey(todo: Pick<Todo, 'source' | 'id' | 'personId'>): string 
 }
 
 /**
-The lines a card draws, in the order the server sent them.
+Whether a to-do is for today: due today or overdue. The server counts what is left the same way, for a card and for the face in the dock, so a card lists only these and the two numbers are one.
+*/
+export function isForToday(todo: Pick<Todo, 'due'>): boolean {
+  return todo.due === 'today' || todo.due === 'late';
+}
+
+/**
+The lines a card draws, in the order the server sent them: what is for today.
 */
 export function todoRows(items: readonly Todo[]): readonly TodoRow[] {
-  return items.map((todo) => ({ id: todoKey(todo), title: todo.title, isDone: todo.done }));
+  return items
+    .filter(isForToday)
+    .map((todo) => ({ id: todoKey(todo), title: todo.title, isDone: todo.done }));
 }
