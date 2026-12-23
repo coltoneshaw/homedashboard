@@ -307,6 +307,10 @@ func (s *Server) authenticate(api huma.API) func(ctx huma.Context, next func(hum
 				_ = huma.WriteErr(api, ctx, http.StatusUnauthorized, "This screen is not set up.")
 				return
 			}
+			if need == auth.CapParent && p.CanStepUp() {
+				_ = kit.WriteParentNeeded(api, ctx)
+				return
+			}
 			detail := "This needs a parent."
 			if need == auth.CapWall {
 				detail = "This token can only read."

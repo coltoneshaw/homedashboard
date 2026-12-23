@@ -2,7 +2,9 @@ package httpapi
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
+	"io"
 	"net/http"
 	"net/netip"
 	"net/url"
@@ -13,6 +15,7 @@ import (
 	"github.com/coltoneshaw/homedashboard/internal/apitest"
 
 	"github.com/coltoneshaw/homedashboard/internal/kit"
+	"github.com/coltoneshaw/homedashboard/internal/store"
 
 	"github.com/danielgtaylor/huma/v2"
 
@@ -400,5 +403,95 @@ func TestEveryWriteSaysWhatItTells(t *testing.T) {
 			t.Errorf("%s %s (%s) changes something and does not say what it tells: add kit.Tells, kit.Touches or kit.Quiet",
 				o.method, o.path, o.op.OperationID)
 		}
+	}
+}
+
+// TestParentNeededIsSaidWhereAParentCouldStepIn walks every operation: a
+// parent-only route answers a bare wall and a kid 403 with the problem type
+// parent_needed, and nobody else gets it from the capability check: not a
+// parent, not a caller with no screen, not a token. A route that is not
+// parent-only never sends it to a parent, a token or nobody.
+func TestParentNeededIsSaidWhereAParentCouldStepIn(t *testing.T) {
+	t.Parallel()
+	const secret = "0123456789abcdef0123456789abcdef"
+	ts := newTestServer(t, func(cfg *auth.Config) {
+		cfg.SSOEnabled = true
+		cfg.TrustedProxies = []netip.Prefix{netip.MustParsePrefix("127.0.0.0/8")}
+		cfg.SSOProxySecret = secret
+		cfg.SSOSecretHeader = "X-HD-Proxy-Secret"
+		cfg.SSOUserHeader = "X-authentik-username"
+		cfg.SSOGroupsHeader = "X-authentik-groups"
+		cfg.SSOParentGroup = "dashboard-parents"
+	})
+	kid := ts.Person(t, "Fi")
+	proxyKid := "pip"
+	if _, err := ts.DB.PersonCreate(t.Context(), store.PersonParams{
+		Name: "Pip", Initial: "P", Color: "#0c8599", Role: "kid", SSOSubject: &proxyKid, SortOrder: 9, Active: true,
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if err := ts.DB.ModuleSettingsSet(t.Context(), feeds.Module, []byte(`{"sample":true}`)); err != nil {
+		t.Fatal(err)
+	}
+	callers := []struct {
+		name    string
+		client  func() *apitest.Client
+		stepsIn bool // a parent could take over at this caller's screen
+	}{
+		{"nobody", ts.Anonymous, false},
+		{"a device", func() *apitest.Client { return ts.AsDevice(t) }, true},
+		{"a kid by PIN", func() *apitest.Client { return ts.AsPerson(t, kid.ID) }, true},
+		{"a parent by PIN", func() *apitest.Client { return ts.AsParent(t) }, false},
+		{"a kid on their own phone", func() *apitest.Client {
+			return ts.Anonymous().With("X-HD-Proxy-Secret", secret).
+				With("X-authentik-username", proxyKid).With("X-authentik-groups", "family")
+		}, false},
+		{"a read token", func() *apitest.Client { return ts.AsService(t, auth.ScopeRead) }, false},
+		{"a write token", func() *apitest.Client { return ts.AsService(t, auth.ScopeWrite) }, false},
+	}
+	parentOnly := 0
+	for _, o := range operations(t, ts) {
+		if o.op.OperationID == "stream-events" {
+			continue
+		}
+		need, _ := kit.CapOf(o.op)
+		for _, c := range callers {
+			var body any
+			if o.method != http.MethodGet && o.method != http.MethodDelete {
+				body = map[string]any{}
+			}
+			resp := apitest.Do(t, c.client(), o.method, fill(o.path), body)
+			status := resp.StatusCode
+			// Any answer may be read: a good one has no type.
+			var problem struct {
+				Type string `json:"type"`
+			}
+			raw, err := io.ReadAll(resp.Body)
+			_ = resp.Body.Close()
+			if err != nil {
+				t.Fatal(err)
+			}
+			_ = json.Unmarshal(raw, &problem)
+			said := problem.Type == kit.ParentNeeded
+			label := fmt.Sprintf("%s (%s) as %s", o.op.OperationID, need, c.name)
+			switch {
+			case need == auth.CapParent && c.stepsIn:
+				parentOnly++
+				if status != http.StatusForbidden || !said {
+					t.Errorf("%s: status %d, type %q, want 403 parent_needed", label, status, problem.Type)
+				}
+			case said && (need != auth.CapParent && c.stepsIn):
+				// A module's own parent check, through kit.NeedsParent: a
+				// 403, and a kid or a screen is who gets it.
+				if status != http.StatusForbidden {
+					t.Errorf("%s: type parent_needed on status %d", label, status)
+				}
+			case said:
+				t.Errorf("%s: sent parent_needed (status %d), and a parent could not step in", label, status)
+			}
+		}
+	}
+	if parentOnly == 0 {
+		t.Error("the walk met no parent-only operation")
 	}
 }
