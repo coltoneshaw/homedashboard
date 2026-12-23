@@ -222,7 +222,7 @@ func TestPersonDayCutsByReader(t *testing.T) {
 				t.Fatalf("items %v more %v, want %v %v", titles(day.Items), day.IsMoreForParents, tc.want, tc.more)
 			}
 			for _, it := range day.Items {
-				if it.Title == "Busy" && (it.Link != nil || it.FeedName != "Busy" || it.ID == "" || len(it.ID) > 20 || it.ID[:7] != "hidden-") {
+				if it.Title == "Busy" && (it.Link != nil || it.FeedName != "Busy" || it.ID == "" || len(it.ID) > 20 || it.ID != "hidden-"+w.today.String()+"-1") {
 					t.Errorf("a busy item names its entry: %+v", it)
 				}
 				if it.Title == "School play" && it.Link == nil {

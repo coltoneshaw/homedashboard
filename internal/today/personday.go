@@ -2,8 +2,6 @@ package today
 
 import (
 	"context"
-	"crypto/sha256"
-	"encoding/hex"
 	"fmt"
 	"slices"
 	"strconv"
@@ -55,6 +53,7 @@ func (s *Service) buildPersonDay(ctx context.Context, personID int64) (wire.Pers
 	}
 	out := wire.PersonDay{Date: kit.Date(local.Today), Now: local.Now, Items: []wire.DayItem{}, IsMoreForParents: kept}
 	dayStart, dayEnd := local.Today.Start(local.Loc), local.Today.AddDays(1).Start(local.Loc)
+	hiddenN := 0
 	for i := range events {
 		e := &events[i]
 		if e.Kind != eventKind || !e.End.After(dayStart) && !e.Start.Equal(e.End) || !e.Start.Before(dayEnd) {
@@ -64,7 +63,10 @@ func (s *Service) buildPersonDay(ctx context.Context, personID int64) (wire.Pers
 		if !family && !slices.Contains(e.PersonIDs, personID) {
 			continue
 		}
-		out.Items = append(out.Items, eventItem(e, local.Today, family, local.Loc))
+		if e.Masked || e.Health {
+			hiddenN++
+		}
+		out.Items = append(out.Items, eventItem(e, local.Today, hiddenN, family, local.Loc))
 	}
 	if s.deps.Src.Dinners != nil {
 		if item, ok, err := s.dinnerItem(ctx, local, personID); err != nil {
@@ -85,15 +87,15 @@ func (s *Service) buildPersonDay(ctx context.Context, personID int64) (wire.Pers
 	return out, nil
 }
 
-func eventItem(e *home.Event, on dates.Date, family bool, loc *time.Location) wire.DayItem {
+func eventItem(e *home.Event, on dates.Date, n int, family bool, loc *time.Location) wire.DayItem {
 	end := e.End.In(loc)
 	id := e.ID
 	hidden := e.Masked || e.Health
 	if hidden {
-		// What a reader may not open is not named by the entry: the id is
-		// stable for the day and means nothing outside this answer.
-		sum := sha256.Sum256([]byte("person-day|" + on.String() + "|" + e.ID))
-		id = "hidden-" + hex.EncodeToString(sum[:6])
+		// What a reader may not open is not named by the entry, not even
+		// by a hash of it: the id is the item's place among the day's
+		// hidden ones, which holds while the day's events do not change.
+		id = "hidden-" + on.String() + "-" + strconv.Itoa(n)
 	}
 	item := wire.DayItem{
 		Kind: "event", ID: id, Title: e.Title, StartsAt: e.Start.In(loc), EndsAt: &end,
