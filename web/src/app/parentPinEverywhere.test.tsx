@@ -1,8 +1,8 @@
-import { screen, waitFor, within } from '@testing-library/react';
+import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
-import { isLockAskHeld } from '@/lib/lock';
-import { isParentAskHeld } from '@/lib/parentPin';
+import { lockAskHolders } from '@/lib/lock';
+import { parentAskHolders } from '@/lib/parentPin';
 import { refuse, renderUi, stubApi } from '@/test/renderUi';
 import {
   idlePhotos,
@@ -12,6 +12,7 @@ import {
   session,
 } from '@/test/wireFixtures';
 import { App } from './App';
+import { modules } from './modules';
 
 const PIN = '1234';
 const KEY = 'typed-key';
@@ -31,21 +32,46 @@ does. `refusal` is how it says no to a write with no PIN.
 function serve(refusal: () => Response = needed, route = '/admin/integrations') {
   const sent: { pin: string | null; name: string }[] = [];
   const settings: (string | null)[] = [];
+  // What the server did, in order.
+  const log: string[] = [];
+  const server = { isSignedIn: false };
   stubApi({
     'GET /session': () => parent(),
-    'GET /modules': () => ({ modules: [] }),
+    // Every page of every module, so each route draws its own shell.
+    'GET /modules': () => ({
+      modules: modules.map((module) => ({
+        id: module.id,
+        name: module.name,
+        about: '',
+        isEnabled: true,
+        isCore: true,
+        pages: (module.routes ?? []).map((each) => each.path),
+      })),
+    }),
     'GET /people': () => personList(),
     'GET /themes': () => ({ active: 'everyday', shown: '', themes: [] }),
     'GET /notices': () => ({ notices: [] }),
     'GET /idle/photos': () => idlePhotos({ state: 'notFound', photos: [] }),
     'GET /integrations': () => ({ integrations: [ready()] }),
-    'POST /session/pin': () => parent(),
-    'DELETE /session/pin': () => new Response(null, { status: 204 }),
+    'POST /session/pin': () => {
+      server.isSignedIn = true;
+      log.push('pin');
+      return parent();
+    },
+    'DELETE /session/pin': () => {
+      server.isSignedIn = false;
+      log.push('left');
+      return new Response(null, { status: 204 });
+    },
     'PUT /integrations/{key}/secrets/{name}': ({ path, headers }) => {
       const pin = headers.get('X-Parent-Pin');
       sent.push({ pin, name: path['name'] ?? '' });
-      if (pin === null) return refusal();
-      if (pin !== PIN) return refuse(403, 'That PIN is not right.');
+      if (pin === null && !server.isSignedIn) {
+        log.push('refused');
+        return refusal();
+      }
+      if (pin !== null && pin !== PIN) return refuse(403, 'That PIN is not right.');
+      log.push('saved');
       return new Response(null, { status: 204 });
     },
     'PUT /integrations/{key}': ({ headers }) => {
@@ -55,7 +81,7 @@ function serve(refusal: () => Response = needed, route = '/admin/integrations') 
     },
   });
   renderUi(<App />, { route });
-  return { sent, settings };
+  return { sent, settings, log };
 }
 
 async function saveKey() {
@@ -108,46 +134,59 @@ describe("a parent in Admin saves what needs a parent's PIN", () => {
     await waitFor(() => {
       expect(screen.queryByRole('dialog', { name: "Parent's PIN" })).not.toBeInTheDocument();
     });
-    expect(screen.getByRole('dialog', { name: 'Home Assistant settings' })).toBeVisible();
+    const dialog_ = within(screen.getByRole('dialog', { name: 'Home Assistant settings' }));
+    // The write failed cleanly: the refusal shows, and it was sent once.
+    expect(await dialog_.findByText('This needs a parent.')).toBeVisible();
     expect(settings).toEqual([null]);
   });
 
   it('asks the same way when a locked screen refuses the write', async () => {
-    const { sent } = serve(() => refuse(423, "This screen is locked. It needs a parent's PIN."));
+    const { log } = serve(() => refuse(423, "This screen is locked. It needs a parent's PIN."));
     await saveKey();
-    // The kid lock's pad: the change is made with a parent signed in for it.
-    const gate = within(await screen.findByRole('dialog'));
+    // The kid lock's pad: a parent is signed in for the change, then out again.
+    const gate = within(
+      await screen.findByRole('dialog', {
+        name: "A parent's PIN, to change this on a locked screen",
+      }),
+    );
     for (const digit of PIN)
       await userEvent.click(await gate.findByRole('button', { name: digit }));
     await waitFor(() => {
-      expect(sent.length).toBeGreaterThan(1);
+      expect(log).toEqual(['refused', 'pin', 'saved', 'left']);
     });
+    expect(screen.queryByText(/This screen is locked/)).not.toBeInTheDocument();
   });
 });
 
-describe('every shell holds the PIN pad, so a write always has someone to ask', () => {
-  it.each([
-    {
-      shell: "the wall's own screen",
-      route: '/today',
-      shows: { role: 'navigation', name: 'Screens' },
-    },
-    { shell: 'Admin', route: '/admin', shows: { role: 'heading', name: 'Home dashboard admin' } },
-    {
-      shell: 'the plain shell: status',
-      route: '/status',
-      shows: { role: 'heading', name: 'Home dashboard' },
-    },
-    {
-      shell: 'the plain shell: Page not found',
-      route: '/nowhere',
-      shows: { role: 'heading', name: 'Page not found' },
-    },
-  ] as const)('$shell', async ({ route, shows }) => {
-    serve(needed, route);
-    const shown = await screen.findAllByRole(shows.role, { name: shows.name });
-    expect(shown[0]).toBeVisible();
-    expect(isParentAskHeld()).toBe(true);
-    expect(isLockAskHeld()).toBe(true);
+/**
+An address for a route: a part like `:id` or `:id?` filled in, a trailing
+`/*` dropped.
+*/
+const addressOf = (path: string) => path.replaceAll(/:[a-zA-Z]+\??/g, '1').replace(/\/\*$/, '');
+
+/**
+Every page a reader can open, by the shell that draws it. The design pages
+are left out by name: a gallery with its own Mantine that makes no writes.
+*/
+const shells = [
+  ...modules
+    .filter((module) => module.id !== 'design')
+    .flatMap((module) => (module.routes ?? []).map((each) => addressOf(each.path))),
+  '/status',
+  '/enroll',
+  '/nowhere',
+];
+
+describe('every shell holds the PIN pad once, so a write always has someone to ask', () => {
+  it.each(shells)('%s', async (address) => {
+    serve(needed, address);
+    await waitFor(() => {
+      expect([parentAskHolders(), lockAskHolders()]).toEqual([1, 1]);
+    });
+    // Still one each once the page has settled.
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 50));
+    });
+    expect([parentAskHolders(), lockAskHolders()]).toEqual([1, 1]);
   });
 });

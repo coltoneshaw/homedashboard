@@ -34,6 +34,9 @@ type AskParent = (tryPin: TryPin) => Promise<void>;
 
 const parent = {
   ask: undefined as AskParent | undefined,
+  // How many shells hold the pad now: exactly one, or a second one's going
+  // away would clear the first one's question.
+  holders: 0,
   // One question at a time: a second write waits for the first to be over.
   turn: Promise.resolve() as Promise<unknown>,
 };
@@ -44,13 +47,14 @@ argument there is nobody to ask, and a refusal goes to the caller as it came.
 */
 export function holdParentAsk(ask?: AskParent): void {
   parent.ask = ask;
+  parent.holders = ask ? parent.holders + 1 : Math.max(0, parent.holders - 1);
 }
 
 /**
-Whether a shell holds the pad now. For tests.
+How many shells hold the pad now. For tests: it must be exactly one.
 */
-export function isParentAskHeld(): boolean {
-  return parent.ask !== undefined;
+export function parentAskHolders(): number {
+  return parent.holders;
 }
 
 async function over(turn: Promise<unknown>): Promise<void> {

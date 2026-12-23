@@ -26,6 +26,8 @@ type Passed<Value> = { isOpen: true; value: Value } | { isOpen: false };
 const lock = {
   isHeld: false,
   ask: undefined as AskForPin | undefined,
+  // How many shells hold the lock's question now: exactly one.
+  holders: 0,
   // One question at a time: a second change waits for the first to be over.
   turn: Promise.resolve() as Promise<unknown>,
 };
@@ -37,6 +39,7 @@ for a PIN. Called by the shell; with no arguments the lock is let go.
 export function holdLock(isHeld = false, ask?: AskForPin): void {
   lock.isHeld = isHeld;
   lock.ask = ask;
+  lock.holders = ask ? lock.holders + 1 : Math.max(0, lock.holders - 1);
 }
 
 /**
@@ -47,10 +50,11 @@ export function isLockHeld(): boolean {
 }
 
 /**
-Whether a shell holds a way to ask for the lock's PIN now. For tests.
+How many shells hold the lock's question now. For tests: it must be
+exactly one.
 */
-export function isLockAskHeld(): boolean {
-  return lock.ask !== undefined;
+export function lockAskHolders(): number {
+  return lock.holders;
 }
 
 /**
