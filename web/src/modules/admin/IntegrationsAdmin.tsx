@@ -455,6 +455,11 @@ function IntegrationRow({
                 {missingWords(integration)}
               </Text>
             ) : null}
+            {integration.setupHint ? (
+              <Text size="sm" tone="attention">
+                {integration.setupHint}
+              </Text>
+            ) : null}
           </Stack>
           <Actions
             integration={integration}

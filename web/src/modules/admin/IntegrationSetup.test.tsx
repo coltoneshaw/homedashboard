@@ -90,6 +90,20 @@ describe('the card says what is missing once and offers one button', () => {
   });
 });
 
+describe('the sentence the module sends about what is not set yet', () => {
+  it.each([
+    { case: 'drawn as sent', hint: 'Asking is not set up. Pick who files asks.', shows: true },
+    { case: 'left out when the server sends none', hint: undefined, shows: false },
+  ])('is $case', async ({ hint, shows }) => {
+    show({ state: 'connected', ...(hint !== undefined && { setupHint: hint }) });
+    const row = within(await screen.findByRole('listitem', { name: 'Home Assistant' }));
+    await row.findByRole('button', { name: 'Edit' });
+    expect(row.queryAllByText('Asking is not set up. Pick who files asks.')).toHaveLength(
+      shows ? 1 : 0,
+    );
+  });
+});
+
 describe('the one dialog', () => {
   it('draws every choice field with its own list, a None for an optional one, and a failed list on its own field', async () => {
     show({
