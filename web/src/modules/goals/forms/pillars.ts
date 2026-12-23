@@ -26,7 +26,8 @@ export function pillarOptions(
     });
     // Under the year the pillars are flush; under any other the steps count.
     const next = each.parentId === undefined ? steps : steps + 1;
-    for (const child of containers.filter((other) => other.parentId === each.id)) walk(child, next);
+    const children = containers.filter((other) => other.parentId === each.id);
+    for (const child of children) walk(child, next);
   };
   const roots = containers.filter((each) => each.parentId === undefined || !ids.has(each.parentId));
   for (const root of roots) walk(root, 0);

@@ -95,7 +95,7 @@ export function ConfirmDialog({
 }: ConfirmDialogProperties) {
   const [refusal, setRefusal] = useState<string>();
   // Set at once, so a second tap in the same breath sends nothing.
-  const isSending = useRef(false);
+  const inFlight = useRef(false);
   // A question put away while its request is out is not shown that request's refusal later.
   const asked = useRef(0);
   const close = () => {
@@ -104,14 +104,14 @@ export function ConfirmDialog({
     onClose();
   };
   const confirm = async () => {
-    if (isSending.current) return;
+    if (inFlight.current) return;
     const sent: unknown = onConfirm();
     if (!(sent instanceof Promise)) {
       close();
       return;
     }
     setRefusal(undefined);
-    isSending.current = true;
+    inFlight.current = true;
     const turn = asked.current;
     try {
       await sent;
@@ -121,7 +121,7 @@ export function ConfirmDialog({
         setRefusal(error instanceof Error ? error.message : 'That did not work.');
       }
     } finally {
-      isSending.current = false;
+      inFlight.current = false;
     }
   };
   return (
