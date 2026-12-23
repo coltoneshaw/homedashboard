@@ -22,7 +22,7 @@ import (
 
 // setupLine is the one line the server prints, with the code in it.
 var setupLine = regexp.MustCompile(
-	`^Setup code: ([2-9A-HJKMNP-TV-Z]{4}-[2-9A-HJKMNP-TV-Z]{4}-[2-9A-HJKMNP-TV-Z]{4})\. Works once, until (\d\d:\d\d)\. Open (\S+) and choose "First time\?"\.\n$`)
+	`^Setup code: ([2-9A-HJKMNP-TV-Z]{4}-[2-9A-HJKMNP-TV-Z]{4}-[2-9A-HJKMNP-TV-Z]{4})\. Works once, until (\d{1,2}:\d\d [AP]M)\. Open (\S+) and choose "First time\?"\.\n$`)
 
 // setupWorld is a server over an empty household, the way a fresh install
 // is, trusting the loopback proxy so a test names the address of a browser.

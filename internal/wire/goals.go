@@ -73,7 +73,7 @@ type GoalMark struct {
 	// Outcome is hit, missed, caught up (missed and made up in the window
 	// after), left out (cut short) or skipped (every day of it skipped).
 	Outcome string `json:"outcome" enum:"hit,missed,caught_up,left_out,skipped" tstype:"'hit' | 'missed' | 'caught_up' | 'left_out' | 'skipped'"`
-	// Label is the window in words: "28 Jun to 4 Jul". It holds no amount.
+	// Label is the window in words: "Jun 28 to Jul 4". It holds no amount.
 	Label string `json:"label"`
 }
 
@@ -99,7 +99,7 @@ type GoalRecord struct {
 
 // GoalAsk is the next thing to do on a track and the day it is due.
 type GoalAsk struct {
-	// Text is "Add 10 books by Sun 20 Dec".
+	// Text is "Add 10 books by Sun, Dec 20".
 	Text string `json:"text"`
 	// TextInWords is the same sentence with no amount in it; it may be
 	// empty.

@@ -57,13 +57,13 @@ type Unit struct {
 	IsKindEditable     bool // measure: the parent picks the kind
 }
 
-// Format is q with the unit's decimals, a space and its label; the number
+// Text is q with the unit's decimals, a space and its label; the number
 // alone when there is no label. It adds no currency sign.
-func (u Unit) Format(q quantity.Quantity) string {
+func (u Unit) Text(q quantity.Quantity) string {
 	if u.Label == "" {
-		return q.Format(u.Decimals)
+		return q.Text(u.Decimals)
 	}
-	return q.Format(u.Decimals) + " " + u.Label
+	return q.Text(u.Decimals) + " " + u.Label
 }
 
 // UnitKind is what a unit measures. It is for formatting only: nothing

@@ -1103,7 +1103,7 @@ export function goalMark(overrides: Partial<GoalMark> = {}): GoalMark {
     from: '2026-12-07',
     to: '2026-12-13',
     outcome: 'hit',
-    label: '7 Dec to 13 Dec',
+    label: 'Dec 7 to Dec 13',
     ...overrides,
   };
 }
@@ -1115,7 +1115,7 @@ export function goalCatchUp(overrides: Partial<GoalCatchUp> = {}): GoalCatchUp {
 export function goalRecord(overrides: Partial<GoalRecord> = {}): GoalRecord {
   return {
     marks: [
-      goalMark({ from: '2026-11-30', to: '2026-12-06', label: '30 Nov to 6 Dec' }),
+      goalMark({ from: '2026-11-30', to: '2026-12-06', label: 'Nov 30 to Dec 6' }),
       goalMark(),
     ],
     ...overrides,
@@ -1124,9 +1124,9 @@ export function goalRecord(overrides: Partial<GoalRecord> = {}): GoalRecord {
 
 export function goalAsk(overrides: Partial<GoalAsk> = {}): GoalAsk {
   return {
-    text: 'Add 8 books by Thu 31 Dec',
+    text: 'Add 8 books by Thu, Dec 31',
     textInWords: 'Keep reading to finish the year',
-    short: '8 more by 31 Dec',
+    short: '8 more by Thu, Dec 31',
     amountMilli: 8000,
     by: '2026-12-31',
     isTickable: false,

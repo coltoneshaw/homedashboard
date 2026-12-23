@@ -6,7 +6,7 @@ import { StepList } from './StepList';
 
 const steps = [
   { id: 1, label: 'Pick a date', state: 'done' as const },
-  { id: 2, label: 'Ask Jo to book the hall', state: 'next' as const, note: 'by Sat 20 Dec' },
+  { id: 2, label: 'Ask Jo to book the hall', state: 'next' as const, note: 'by Sat, Dec 20' },
   { id: 3, label: 'Send the invites', state: 'open' as const },
   { id: 4, label: 'Order the cake', state: 'open' as const },
   { id: 5, label: 'Hang the banner', state: 'open' as const },
@@ -21,7 +21,7 @@ describe('StepList', () => {
     expect(within(list).getAllByRole('img', { name: 'Done' })).toHaveLength(1);
     expect(within(list).getAllByRole('img', { name: 'Next' })).toHaveLength(1);
     expect(within(list).getAllByRole('img', { name: 'To do' })).toHaveLength(1);
-    expect(screen.getByText('by Sat 20 Dec')).toBeVisible();
+    expect(screen.getByText('by Sat, Dec 20')).toBeVisible();
     expect(screen.getByText('Send the invites')).toBeVisible();
     expect(screen.queryByText('Order the cake')).not.toBeInTheDocument();
     expect(

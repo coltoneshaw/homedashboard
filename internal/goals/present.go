@@ -372,14 +372,17 @@ type wording struct {
 	def      score.Definition
 	shape    score.Shape
 	isTick   bool
-	// past is that the goal is shown as of a day before today.
+	// today is the day the goal is shown as of; a sentence names a day
+	// against its year.
+	today dates.Date
+	// past is that the goal is shown as of a day before the real today.
 	past bool
 }
 
 // wordsFor is the wording of a goal: its type's templates with its own unit.
 func wordsFor(g *scoredGoal) wording {
 	w := wording{
-		words: g.typ.Words, unit: g.row.UnitLabel, decimals: g.row.Decimals, def: g.def, shape: g.def.Shape,
+		words: g.typ.Words, unit: g.row.UnitLabel, decimals: g.row.Decimals, def: g.def, shape: g.def.Shape, today: g.asOf,
 		isTick: g.def.Counting == score.CountDays || g.def.Shape == score.ShapeSteps,
 	}
 	if w.shape == score.ShapeSteps {
@@ -389,7 +392,7 @@ func wordsFor(g *scoredGoal) wording {
 }
 
 // amount is a value as a sentence shows it.
-func (w wording) amount(q quantity.Quantity) string { return q.Format(w.decimals) }
+func (w wording) amount(q quantity.Quantity) string { return q.Text(w.decimals) }
 
 // line fills each form of a line: with the amount, in words, short.
 // nums holds the numbers the values were made from, so the unit agrees with
@@ -496,7 +499,7 @@ func (w wording) ask(f score.Facts) *wire.GoalAsk {
 		return nil
 	}
 	text, inWords, short := w.line(w.words.Ask, map[string]string{
-		"{left}": w.amount(a.Amount), "{by}": dayWords(a.By),
+		"{left}": w.amount(a.Amount), "{by}": a.By.Sentence(w.today),
 	}, map[string]quantity.Quantity{"{left}": a.Amount})
 	out := &wire.GoalAsk{Text: text, TextInWords: inWords, Short: short, By: kit.Date(a.By), IsTickable: w.isTick}
 	if a.StepID != 0 {
@@ -515,11 +518,6 @@ func fill(template string, values map[string]string) string {
 		pairs = append(pairs, k, v)
 	}
 	return strings.Join(strings.Fields(strings.NewReplacer(pairs...).Replace(template)), " ")
-}
-
-// dayWords is a day as a sentence names it: "Sun 20 Dec".
-func dayWords(d dates.Date) string {
-	return d.WeekdayShort() + " " + strconv.Itoa(d.Day) + " " + d.MonthShort()
 }
 
 // agoWords is how long ago a day was: "earlier today", "yesterday", "3
@@ -582,10 +580,10 @@ func longRecord(g *scoredGoal, t *scoredTrack, n int) []score.Mark {
 	return marks
 }
 
-// markLabel is a window in words: "28 Jun to 4 Jul". A week whose first and
+// markLabel is a window in words: "Jun 28 to Jul 4". A week whose first and
 // last day fall in different months says so.
 func markLabel(m score.Mark) string {
-	day := func(d dates.Date) string { return strconv.Itoa(d.Day) + " " + d.MonthShort() }
+	day := dates.Date.Short
 	if m.From == m.To {
 		return day(m.From)
 	}

@@ -23,6 +23,25 @@ func (d Date) Long() string { return d.utc().Format("Monday, January 2") }
 // Short is the date as a chip says it: "Dec 23".
 func (d Date) Short() string { return d.utc().Format("Jan 2") }
 
+// WithWeekday is the date as a sentence names a day this year: "Wed, Dec 23".
+func (d Date) WithWeekday() string { return d.utc().Format("Mon, Jan 2") }
+
+// Full is the date with its year: "Dec 23, 2027".
+func (d Date) Full() string { return d.utc().Format("Jan 2, 2006") }
+
+// Sentence is the date as a sentence names it, as seen on day today: "Wed,
+// Dec 23" in today's year, "Dec 23, 2027" in any other.
+func (d Date) Sentence(today Date) string {
+	if d.Year == today.Year {
+		return d.WithWeekday()
+	}
+	return d.Full()
+}
+
+// ClockTime is the time t shows in its own location, as a sentence says it:
+// "3:30 PM".
+func ClockTime(t time.Time) string { return t.Format("3:04 PM") }
+
 // RangeLabel is a span of days as a chip says it: "Apr 24" for one day,
 // "Jul 8 to 12" inside a month, "Aug 28 to Sep 6" across two.
 func RangeLabel(from, to Date) string {
