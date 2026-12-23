@@ -11,10 +11,11 @@ import (
 
 // The repository is public and its made-up family is Alex, Jo, Fi and Wren.
 // A real name in a test, a fixture, a doc or a comment is a leak, so every
-// tracked text file is read and refused when it carries one. The GitHub owner
-// slug is the module path and every link, so it is taken out before the look.
-// A path in allowed legitimately carries the word: release-please writes the
-// release notes from the commit log, which names its author.
+// tracked text file in the whole repo, web included, is read and refused when
+// it carries one. The GitHub owner slug is the module path and every link, so
+// it is taken out before the look. A path in allowed legitimately carries the
+// word: release-please writes the release notes from the commit log, which
+// names its author.
 func TestTrackedFilesCarryNoRealNames(t *testing.T) {
 	t.Parallel()
 	root := repoRoot(t)
@@ -26,12 +27,10 @@ func TestTrackedFilesCarryNoRealNames(t *testing.T) {
 		word    string
 		slug    string
 		allowed []string
-		skip    []string // path prefixes not yet swept
 	}{
-		{"the owner's first name", owner, slug, []string{"CHANGELOG.md"}, nil},
-		// The old sample kid, now Fi. The web/ scope follows once the
-		// frontend rename rename has merged.
-		{"the old sample kid's name", "fi" + "nn", "", nil, []string{"web/"}},
+		{"the owner's first name", owner, slug, []string{"CHANGELOG.md"}},
+		// The old sample kid, now Fi.
+		{"the old sample kid's name", "fi" + "nn", "", nil},
 	}
 
 	cmd := exec.Command("git", "ls-files", "-z")
@@ -50,7 +49,7 @@ func TestTrackedFilesCarryNoRealNames(t *testing.T) {
 		}
 		text := strings.ToLower(string(body))
 		for _, row := range rows {
-			if contains(row.allowed, rel) || hasPrefix(row.skip, rel) {
+			if contains(row.allowed, rel) {
 				continue
 			}
 			if strings.Contains(strings.ReplaceAll(text, row.slug, ""), row.word) {
@@ -58,15 +57,6 @@ func TestTrackedFilesCarryNoRealNames(t *testing.T) {
 			}
 		}
 	}
-}
-
-func hasPrefix(prefixes []string, s string) bool {
-	for _, p := range prefixes {
-		if strings.HasPrefix(s, p) {
-			return true
-		}
-	}
-	return false
 }
 
 func contains(list []string, s string) bool {
