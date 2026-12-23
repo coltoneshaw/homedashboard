@@ -34,6 +34,11 @@ has, so on a phone, where the grid is one column, every tile is one cell wide.
     opacity 160ms ease;
 }
 
+/* A tile that is off right now, kept on the board while arranging: faded, never dashed. */
+.tile[data-off] > * {
+  opacity: 0.6;
+}
+
 /* With one tile picked, the rest step back a little. */
 .tile[data-resting] > * {
   opacity: 0.82;

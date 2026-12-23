@@ -20,6 +20,7 @@ import { Panel } from '../base/Panel';
 import { Text } from '../base/Text';
 import { pick } from '../internal/pick';
 import { PersonAvatar } from '../people/PersonAvatar';
+import { useIsArranging } from './arranging';
 import classes from './Dock.module.css';
 import { DOCK_LAST_STEP, DOCK_STEPS, areFacesTouching, fitLinks } from './dockFit';
 
@@ -187,6 +188,8 @@ export function Dock({
   faces = meDefault,
   here,
 }: DockProperties) {
+  // While a board is arranged the dock goes quiet: its page links stay, My page and Done go.
+  const isArranging = useIsArranging();
   const nameOf = (id: number | undefined) => people.find((person) => person.id === id)?.name;
   const hereName = nameOf(here?.personId);
   const forName = nameOf(here?.actingForId);
@@ -212,6 +215,7 @@ export function Dock({
     String(people.length),
     String(forId),
     words,
+    String(isArranging),
   ].join('/');
   const [seenShape, setSeenShape] = useState(shape);
   if (seenShape !== shape) {
@@ -483,7 +487,7 @@ export function Dock({
                   part,
                   <Divider key={`divider-${String(index)}`} />,
                 ])}
-                {myPage === null || !hasFolded(DOCK_STEPS.myPageInPages) ? null : (
+                {myPage === null || isArranging || !hasFolded(DOCK_STEPS.myPageInPages) ? null : (
                   <Button kind="soft" size="md" justify="start" component={Link} to={myPage}>
                     My page
                   </Button>
@@ -504,7 +508,7 @@ export function Dock({
               </Stack>
             </Popover.Dropdown>
           </Popover>
-          {myPage === null || here === undefined ? null : (
+          {myPage === null || here === undefined || isArranging ? null : (
             <>
               {hasFolded(DOCK_STEPS.myPageInPages) ? null : (
                 <Button size="lg" kind="soft" component={Link} to={myPage}>

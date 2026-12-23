@@ -1,11 +1,5 @@
 import { Box, UnstyledButton } from '@mantine/core';
-import {
-  IconAdjustmentsHorizontal,
-  IconClock,
-  IconMinus,
-  IconPlus,
-  IconTrash,
-} from '@tabler/icons-react';
+import { IconAdjustmentsHorizontal, IconMinus, IconPlus, IconTrash } from '@tabler/icons-react';
 import { useRef } from 'react';
 import type { KeyboardEvent, PointerEvent } from 'react';
 import { IconButton, Text, pick, tileSpan } from '@/shared/ds';
@@ -93,11 +87,11 @@ export function TileControls({
             {frame.onSchedule ? (
               <IconButton
                 kind="float"
-                label={`When ${name} shows`}
+                label={`Settings for ${name}`}
                 onClick={(event) => {
                   frame.onSchedule?.(boxOf(event.currentTarget));
                 }}
-                icon={IconClock}
+                icon={IconAdjustmentsHorizontal}
               />
             ) : null}
             {frame.onRemove ? (

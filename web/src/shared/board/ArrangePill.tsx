@@ -10,7 +10,7 @@ import {
   IconTemplate,
 } from '@tabler/icons-react';
 import { useEffect, useRef, useState } from 'react';
-import { Button, ConfirmDialog, Icon, Text, pick } from '@/shared/ds';
+import { Button, ConfirmDialog, Icon, Text, holdArranging, pick } from '@/shared/ds';
 import classes from './ArrangePill.module.css';
 import { isInOtherLayer } from './arrangeKeys';
 import type { BoardLayout } from './boardStore';
@@ -163,6 +163,9 @@ export function ArrangePill({
       document.removeEventListener('keydown', onKey);
     };
   }, []);
+
+  // The screen around the board knows it is being arranged: the dock goes quiet.
+  useEffect(() => holdArranging(), []);
 
   // The Arrange button pressed has gone: the keys start on the first tile.
   useEffect(() => {

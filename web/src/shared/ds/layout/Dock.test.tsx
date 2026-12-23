@@ -1,8 +1,9 @@
 import { IconSun, IconTarget } from '@tabler/icons-react';
-import { cleanup, screen, within } from '@testing-library/react';
+import { act, cleanup, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import { renderUi } from '@/test/renderUi';
+import { holdArranging } from './arranging';
 import { Dock } from './Dock';
 import type { DockHere } from './Dock';
 
@@ -102,6 +103,23 @@ describe('Dock', () => {
     expect(screen.getByRole('link', { name: 'My page' })).toHaveAttribute('href', '/me/13');
     await userEvent.click(screen.getByRole('button', { name: 'Done' }));
     expect(onDone).toHaveBeenCalledOnce();
+  });
+
+  it('goes quiet while a board is arranged: no My page and no Done, page links stay', () => {
+    renderDock({ here: { personId: 11 } });
+    expect(screen.getByRole('button', { name: 'Done' })).toBeVisible();
+    let release: (() => void) | undefined;
+    act(() => {
+      release = holdArranging();
+    });
+    expect(screen.queryByRole('button', { name: 'Done' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'My page' })).not.toBeInTheDocument();
+    expect(screen.getByRole('navigation', { name: 'Screens' })).toBeVisible();
+    act(() => {
+      release?.();
+    });
+    expect(screen.getByRole('button', { name: 'Done' })).toBeVisible();
+    expect(screen.getByRole('link', { name: 'My page' })).toBeVisible();
   });
 
   it('reads both names while a parent acts for a kid', () => {

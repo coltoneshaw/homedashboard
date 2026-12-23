@@ -164,10 +164,9 @@ export function Tile({
   const arranging = frame?.arranging;
   // The picked tile's own controls take its top right corner, so what is usually there steps aside.
   const isPicked = arranging?.drag['data-picked'] === true;
-  // A tile that is off right now stays on the page, dashed, whatever it is otherwise.
+  // A tile that is off right now stays on the page while arranging, faded, whatever it is otherwise.
   const isOff = frame?.when?.isOff === true;
-  const owned = color ? 'fill' : variants[tone];
-  const surface = isOff ? 'dashed' : owned;
+  const surface = color ? 'fill' : variants[tone];
   const count = ownCount + (frame?.noticed ?? 0);
   const size = frame?.size ?? ownSize;
   const panel = (
@@ -181,7 +180,7 @@ export function Tile({
       className={
         frame ? `${pick(classes, 'surface')} ${pick(classes, 'placed')}` : pick(classes, 'surface')
       }
-      {...(color && !isOff ? { bg: color } : {})}
+      {...(color ? { bg: color } : {})}
       {...(isRaised && tone !== 'dark' && tone !== 'night' ? { shadow: 'md' } : {})}
     >
       {/* What is inside a tile is not in the board's place; only the tile is. */}
@@ -265,7 +264,7 @@ export function Tile({
       disabled={count <= 0}
       className={pick(classes, 'tile')}
       h={h}
-      mod={{ sized: size !== undefined, grows: isGrowing }}
+      mod={{ sized: size !== undefined, grows: isGrowing, off: isOff }}
       {...(isGrowing ? { mih: 'min-content' } : {})}
       {...(size
         ? {

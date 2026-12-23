@@ -85,6 +85,7 @@ function KindOfIconButton({
     <ActionIcon
       {...looks[kind]}
       aria-label={label}
+      {...(own === 'float' && { title: label })}
       {...(kind === 'soft' && { vars: softColours })}
       {...(isActive && { 'data-active': true, 'aria-pressed': true })}
       className={[own ? pick(classes, own) : undefined, className].filter(Boolean).join(' ')}

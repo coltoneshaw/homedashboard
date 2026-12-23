@@ -21,7 +21,7 @@ export interface TileFrame {
   noticed?: number;
   /**
   The tile has a schedule: its times in words, and whether it is off right
-  now. Only drawn while arranging, where an off tile stays on the page dashed.
+  now. Only drawn while arranging, where an off tile stays on the page, faded.
   */
   when?: { words: string; isOff: boolean };
   /**
