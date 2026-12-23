@@ -1942,6 +1942,9 @@
       "GoalAmounts": {
         "additionalProperties": false,
         "properties": {
+          "beside": {
+            "type": "string"
+          },
           "currentMilli": {
             "format": "int64",
             "type": "integer"

@@ -83,7 +83,7 @@ func TestEveryKindInEveryLife(t *testing.T) {
 		current: 2000, target: 3000, todos: 1, inBox: true, counts: onTrack, open: 1,
 	}
 	measureOpen := lifeWant{
-		state: "active", chip: "On track", health: "on_track", standing: "2.0 min of 5.0 so far",
+		state: "active", chip: "On track", health: "on_track", standing: "78.0 min, heading to 75.0",
 		pace: true, running: true, current: 78000, target: 75000, inBox: true, counts: onTrack, open: 1,
 	}
 	listOpen := lifeWant{
@@ -138,19 +138,19 @@ func TestEveryKindInEveryLife(t *testing.T) {
 		{"measure", "open", measureOpen},
 		{"measure", "reached", lifeWant{
 			state: "closed", outcome: "reached", chip: "Reached", health: "on_track",
-			standing: "2.0 min of 5.0 so far", current: 78000, target: 75000, counts: onTrack,
+			standing: "78.0 min, heading to 75.0", current: 78000, target: 75000, counts: onTrack,
 		}},
 		{"measure", "missed", lifeWant{
 			state: "closed", outcome: "missed", chip: "Not reached", health: "none",
-			standing: "2.0 min of 5.0 so far", current: 78000, target: 75000, counts: noStatus,
+			standing: "78.0 min, heading to 75.0", current: 78000, target: 75000, counts: noStatus,
 		}},
 		{"measure", "dropped", lifeWant{
 			state: "closed", outcome: "dropped", health: "none",
-			standing: "2.0 min of 5.0 so far", current: 78000, target: 75000, counts: noStatus,
+			standing: "78.0 min, heading to 75.0", current: 78000, target: 75000, counts: noStatus,
 		}},
 		{"measure", "put away", lifeWant{
 			state: "active", chip: "Put away", health: "none",
-			standing: "2.0 min of 5.0 so far", current: 78000, target: 75000, inBox: true, counts: none,
+			standing: "78.0 min, heading to 75.0", current: 78000, target: 75000, inBox: true, counts: none,
 		}},
 		{"measure", "reopened", measureOpen},
 
