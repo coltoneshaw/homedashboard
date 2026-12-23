@@ -5,21 +5,23 @@ import { renderModule } from '@/test/renderUi';
 import { BoardPage, defineModule } from '@/shared/board';
 import { mealsModule } from './module';
 
+function Harness() {
+  return (
+    <BoardPage
+      board="tilehost"
+      title="Host"
+      defaults={[{ id: 'meals.tonight', widget: 'meals.tonight', size: '2x1' }]}
+    />
+  );
+}
+
+const host = defineModule({
+  id: 'tilehost',
+  name: 'Host',
+  routes: [{ path: '/host', Component: Harness }],
+});
+
 function show() {
-  function Harness() {
-    return (
-      <BoardPage
-        board="tilehost"
-        title="Host"
-        defaults={[{ id: 'meals.tonight', widget: 'meals.tonight', size: '2x1' }]}
-      />
-    );
-  }
-  const host = defineModule({
-    id: 'tilehost',
-    name: 'Host',
-    routes: [{ path: '/host', Component: Harness }],
-  });
   return renderModule(host, { at: '/host', beside: [mealsModule] });
 }
 
