@@ -341,6 +341,25 @@ func (s *Server) authenticate(api huma.API) func(ctx huma.Context, next func(hum
 			_ = huma.WriteErr(api, ctx, http.StatusForbidden, detail)
 			return
 		}
+		// A write marked kit.NeedsPIN takes a parent's PIN on the request
+		// itself at an enrolled screen, even from a parent signed in there.
+		// A parent the household's sign-in named on this very request has
+		// no screen and passes. docs/api.md, "A parent's PIN on one write".
+		if write && kit.TakesPIN(ctx.Operation()) {
+			p := id.Principal
+			switch {
+			case carried && id.Device != nil && p.Kind == auth.KindPIN && p.Parent():
+				// asParent opened this request's PIN as a parent's.
+				ctx = huma.WithContext(ctx, kit.WithFreshPIN(ctx.Context()))
+			case p.Kind == auth.KindSSO && p.Parent():
+			case p.CanStepUp():
+				_ = kit.WriteParentNeeded(api, ctx)
+				return
+			default:
+				_ = huma.WriteErr(api, ctx, http.StatusForbidden, "This needs a parent's PIN at a screen, or a parent signed in.")
+				return
+			}
+		}
 		// Kid lock: a locked screen shows everything and changes nothing
 		// until a parent taps their PIN. 423 is what the app listens for to
 		// ask for one.
