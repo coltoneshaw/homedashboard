@@ -70,6 +70,59 @@ describe('DinnerMarks', () => {
     expect(screen.getByText('Marinate')).toHaveAttribute('style', expect.stringContaining('coral'));
   });
 
+  it('long to-dos wrap whole: every word is there, nothing is cut', () => {
+    const prep = [
+      { note: 'Take the pulled pork out of the freezer and into the fridge', isDone: false },
+      {
+        note: 'Pick up the buns and the rolls from the bakery on Main Street',
+        atTime: '16:15',
+        isDone: false,
+      },
+      { note: 'Ask the neighbors if they want to join us for dinner', isDone: false },
+    ];
+    const { container } = renderUi(
+      <DinnerMarks
+        cook={{ name: 'Alexandria', color: 'sky' }}
+        serveTime="18:00"
+        prep={prep}
+        toBuy={{ count: 4 }}
+      />,
+    );
+    for (const words of [
+      'Alexandria cooks',
+      '6:00 PM',
+      'Take the pulled pork out of the freezer and into the fridge',
+      'Pick up the buns and the rolls from the bakery on Main Street by 4:15 PM',
+      'Ask the neighbors if they want to join us for dinner',
+      'Buy 4',
+    ]) {
+      expect(screen.getByText(words)).toBeVisible();
+    }
+    expect(container.textContent).not.toMatch(/…|\.\.\./);
+    for (const element of container.querySelectorAll<HTMLElement>('*')) {
+      expect(element).not.toHaveAttribute('data-line-clamp');
+      expect(element.style.textOverflow).toBe('');
+      expect(element.style.overflow).not.toBe('hidden');
+      expect(element.style.whiteSpace).not.toBe('nowrap');
+    }
+  });
+
+  it('ticking one step reports its place and leaves the other', async () => {
+    const onPrepToggle = vi.fn();
+    renderUi(
+      <DinnerMarks
+        prep={[
+          { note: 'Thaw', isDone: false },
+          { note: 'Marinate', isDone: false },
+        ]}
+        onPrepToggle={onPrepToggle}
+      />,
+    );
+    await userEvent.click(screen.getByRole('checkbox', { name: 'Marinate' }));
+    expect(onPrepToggle).toHaveBeenCalledTimes(1);
+    expect(onPrepToggle).toHaveBeenCalledWith(1, true);
+  });
+
   it('ticks a step off', async () => {
     const onPrepToggle = vi.fn();
     renderUi(<DinnerMarks prep={[{ note: 'Thaw', isDone: false }]} onPrepToggle={onPrepToggle} />);

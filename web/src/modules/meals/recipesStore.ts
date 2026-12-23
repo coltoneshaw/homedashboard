@@ -1,6 +1,6 @@
+import { prepWords } from '@/shared/ds';
 import { createSampleStore } from '@/lib/sampleStore';
 import { sampleMeals } from './mealsFixtures';
-import { prepWords } from './sheetMeal';
 
 /**
 A dinner the family makes.

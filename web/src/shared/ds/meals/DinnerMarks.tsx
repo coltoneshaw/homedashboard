@@ -2,7 +2,7 @@ import { Group, UnstyledButton } from '@mantine/core';
 import { Text } from '../base/Text';
 import { PersonAvatar } from '../people/PersonAvatar';
 import { pick } from '../internal/pick';
-import { clockWords } from './clockWords';
+import { clockWords, prepWords } from './clockWords';
 import classes from './DinnerMarks.module.css';
 
 /**
@@ -11,6 +11,9 @@ Something to do before dinner. `atTime` is HH:MM: "Start" at 09:00 reads
 */
 interface PrepStep {
   note: string;
+  /**
+  HH:MM, the time it has to be done by.
+  */
   atTime?: string;
   isDone: boolean;
 }
@@ -67,18 +70,18 @@ export function DinnerMarks({
         </Text>
       ) : null}
       {prep.map((step, index) => {
-        const words = step.atTime ? `${step.note} by ${clockWords(step.atTime)}` : step.note;
+        const words = prepWords(step);
         const tone = step.isDone ? 'quiet' : 'attention';
         if (!onPrepToggle) {
           return (
-            <Text key={words} size="sm" tone={tone}>
+            <Text key={index} size="sm" tone={tone}>
               {words}
             </Text>
           );
         }
         return (
           <UnstyledButton
-            key={words}
+            key={index}
             role="checkbox"
             aria-checked={step.isDone}
             className={pick(classes, 'step')}

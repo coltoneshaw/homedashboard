@@ -1,4 +1,4 @@
-import { clockWords } from '@/shared/ds';
+import { prepWords } from '@/shared/ds';
 import {
   mealWeekFor,
   recipesFor,
@@ -26,19 +26,24 @@ export function toBuyFor(today: string, date: string, have: Have) {
 }
 
 /**
-A prep step's words: "Start by 9:00 AM".
+Whether a dinner's prep step is ticked off. Each step has its own mark.
 */
-export function prepWords(step: { note: string; atTime?: string }): string {
-  return step.atTime ? `${step.note} by ${clockWords(step.atTime)}` : step.note;
+export function prepKey(date: string, index: number): string {
+  return `ahead-${date}-${index}`;
 }
 
 /**
 The prep steps of a dinner, each with whether it is ticked off.
 */
-export function prepFor(date: string, meal: object, have: Have) {
-  const steps: readonly { note: string; atTime?: string }[] =
-    'prep' in meal ? (meal.prep as never) : [];
-  return steps.map((step) => ({ ...step, isDone: have[`ahead-${date}`] ?? false }));
+export function prepFor(
+  date: string,
+  steps: readonly { note: string; atTime?: string }[] | undefined,
+  have: Have,
+) {
+  return (steps ?? []).map((step, index) => ({
+    ...step,
+    isDone: have[prepKey(date, index)] ?? false,
+  }));
 }
 
 /**
@@ -50,6 +55,8 @@ export function sheetMeal(today: string, date: string | undefined, have: Have) {
   const recipe = date === undefined ? undefined : recipesFor(today)[date];
   if (!slot || !recipe || !('meal' in slot)) return;
   const { meal } = slot;
+  const prep = prepFor(slot.date, 'prep' in meal ? meal.prep : undefined, have);
+  const toBuy = toBuyFor(today, slot.date, have);
   return {
     title: meal.title,
     when: recipe.when,
@@ -59,15 +66,12 @@ export function sheetMeal(today: string, date: string | undefined, have: Have) {
     ...('photo' in meal && { photo: meal.photo }),
     ...('sides' in meal && { sides: meal.sides }),
     ...('cook' in meal && { cook: meal.cook }),
-    prep: prepFor(slot.date, meal, have),
-    ...('prep' in meal && {
-      ahead: {
-        note: meal.prep.map((step) => prepWords(step)).join(', '),
-        isDone: have[`ahead-${slot.date}`] ?? false,
-      },
+    prep,
+    ...(prep[0] && {
+      ahead: { note: prepWords(prep[0]), isDone: prep[0].isDone },
     }),
     ...('serveTime' in meal && { serveTime: meal.serveTime }),
-    ...(toBuyFor(today, slot.date, have) && { toBuy: toBuyFor(today, slot.date, have) }),
+    ...(toBuy && { toBuy }),
   };
 }
 

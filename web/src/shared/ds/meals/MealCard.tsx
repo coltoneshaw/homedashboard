@@ -28,7 +28,7 @@ interface PlannedMeal {
   */
   serveTime?: string;
   /**
-  Things to do before dinner: "Start" at 09:00 reads "Start by 9:00 AM".
+  Things to do before dinner: "Start" at 09:00 reads "Start by 9:00 AM" (`atTime` is HH:MM).
   */
   prep?: readonly { note: string; atTime?: string; isDone: boolean }[];
   /**

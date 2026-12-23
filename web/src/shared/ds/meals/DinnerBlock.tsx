@@ -36,11 +36,17 @@ interface DinnerBlockProperties {
   When dinner is served, HH:MM. Leave out when no time is set.
   */
   serveTime?: string;
+  /**
+  Things to do before dinner. `atTime` is HH:MM: "Start" at 09:00 reads "Start by 9:00 AM".
+  */
   prep?: readonly { note: string; atTime?: string; isDone: boolean }[];
   /**
   What is still to buy: the count on the corner, and "Buy buns" or "Buy 3" in the row.
   */
   toBuy?: { count: number; firstName?: string };
+  /**
+  Ticks a prep step off, by its place in `prep`.
+  */
   onPrepToggle?: (index: number, isDone: boolean) => void;
   onRecipe?: () => void;
   onPlan?: () => void;

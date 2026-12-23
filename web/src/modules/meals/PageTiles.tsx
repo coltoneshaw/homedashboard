@@ -4,7 +4,7 @@ import { DinnerPicker, DayCards, GroceryList, MealCard, StockList, Tile } from '
 import { useHave } from './haveStore';
 import { DINNER_SHEET } from './mealsBoard';
 import { dinnerOptions, mealWeekFor } from './mealsFixtures';
-import { groceryItems, prepFor, toBuyFor } from './sheetMeal';
+import { groceryItems, prepFor, prepKey, toBuyFor } from './sheetMeal';
 import { useStock } from './stockStore';
 import { useDinnerPlan } from './useDinnerPlan';
 
@@ -43,7 +43,6 @@ export function DinnerCardsTile() {
               );
             }
             const { meal } = slot;
-            const aheadId = `ahead-${slot.date}`;
             const buy = toBuyFor(today, slot.date, done);
             return (
               <MealCard
@@ -57,14 +56,14 @@ export function DinnerCardsTile() {
                   ...('sides' in meal && { sides: meal.sides }),
                   ...('cook' in meal && { cook: meal.cook }),
                   ...('serveTime' in meal && { serveTime: meal.serveTime }),
-                  prep: prepFor(slot.date, meal, done),
+                  prep: prepFor(slot.date, 'prep' in meal ? meal.prep : undefined, done),
                   ...(buy && { toBuy: buy }),
                 }}
                 onOpen={() => {
                   open(DINNER_SHEET, slot.date);
                 }}
-                onPrepToggle={(_index, isDone) => {
-                  toggle(aheadId, isDone);
+                onPrepToggle={(index, isDone) => {
+                  toggle(prepKey(slot.date, index), isDone);
                 }}
               />
             );
