@@ -6,7 +6,7 @@ import { dayWords } from './planDays';
 import { usePlan } from './usePlan';
 
 /**
-Seven dinners from tonight on a board, tonight first. The tile and its
+The week's dinners, Monday to Sunday, on a board, tonight marked. The tile and its
 "+N more" open the whole week in a sheet.
 */
 export function WeekTile() {

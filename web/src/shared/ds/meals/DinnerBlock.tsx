@@ -6,10 +6,14 @@ import { pick } from '../internal/pick';
 import { useFitting } from '../layout/useFitting';
 import { Tile } from '../layout/Tile';
 import fit from '../layout/fit.module.css';
-import scale from '../layout/tileType.module.css';
 import { DinnerMarks } from './DinnerMarks';
 import { MealPicture } from './MealPicture';
 import classes from './DinnerBlock.module.css';
+
+/**
+A name longer than this steps down a size.
+*/
+const LONG_TITLE = 22;
 
 interface DinnerBlockProperties {
   /**
@@ -110,7 +114,11 @@ export function DinnerBlock({
         ) : null}
         <Stack gap="sm" flex={1} mih={0} miw={0}>
           <Group gap="sm" wrap="nowrap" justify="space-between" align="flex-start">
-            <Title order={2} className={pick(scale, 'headline')}>
+            <Title
+              order={2}
+              lineClamp={2}
+              className={`${pick(classes, 'title')} ${title && title.length > LONG_TITLE ? pick(classes, 'long') : ''}`}
+            >
               {title ?? 'Not planned yet'}
             </Title>
           </Group>

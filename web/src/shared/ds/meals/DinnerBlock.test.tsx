@@ -50,3 +50,13 @@ describe('DinnerBlock as one target', () => {
     expect(screen.queryByRole('button')).toBeNull();
   });
 });
+
+describe('DinnerBlock with a long name', () => {
+  it('keeps the whole name, the heading and the Recipe button', () => {
+    const title = 'Slow roasted sheet pan chicken with pepp';
+    renderUi(<DinnerBlock title={title} onRecipe={vi.fn()} />);
+    expect(screen.getByRole('heading', { name: title })).toBeVisible();
+    expect(screen.getByText('Dinner tonight')).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Recipe' })).toBeVisible();
+  });
+});

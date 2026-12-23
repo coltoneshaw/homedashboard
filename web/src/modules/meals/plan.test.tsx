@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { useState } from 'react';
 import { renderModule } from '@/test/renderUi';
 import { refuse } from '@/test/stubApi';
-import { mealToBuy, mealPlanPrep } from '@/test/wireFixtures';
+import { mealToBuy, mealPlanPrep, session } from '@/test/wireFixtures';
 import { ArrangeButton, Board, BoardPage, defineModule, useBoardLayout } from '@/shared/board';
 import { freeDay, planStub, recipeDay } from '@/test/mealsPlan';
 import { mealsModule } from './module';
@@ -164,7 +164,7 @@ describe('Dinners this week', () => {
     ['Sun', 'Not planned'],
   ];
 
-  it('lists seven days from tonight, tonight first', async () => {
+  it('lists Monday to Sunday', async () => {
     renderModule(weekHost, {
       at: '/week',
       beside: [mealsModule],
@@ -177,7 +177,23 @@ describe('Dinners this week', () => {
     expect(drawn).toEqual(rows);
   });
 
-  it('asks the server for the seven days from tonight', async () => {
+  it('marks tonight where it falls in the week', async () => {
+    renderModule(weekHost, {
+      at: '/week',
+      beside: [mealsModule],
+      api: {
+        'GET /session': () => session({ serverTime: '2026-12-16T19:00:00Z' }),
+        'GET /meals/plan': planStub(week),
+      },
+    });
+    await screen.findByText('Crock pot pulled pork');
+    const drawn = screen
+      .getAllByText(/^(Tonight|Mon|Tue|Wed|Thu|Fri|Sat|Sun)$/)
+      .map((day) => day.textContent);
+    expect(drawn).toEqual(['Mon', 'Tue', 'Tonight', 'Thu', 'Fri', 'Sat', 'Sun']);
+  });
+
+  it('asks the server for the household week, Monday to Sunday', async () => {
     const asked: string[] = [];
     const stub = planStub(week);
     renderModule(weekHost, {
@@ -233,7 +249,7 @@ describe('the Meals page dinner cards', () => {
     expect(screen.queryByText('Start the rice.')).toBeNull();
   });
 
-  it('titles the page with the seven days from tonight', async () => {
+  it('titles the page with the household week', async () => {
     renderModule(mealsModule, { at: '/meals', api: { 'GET /meals/plan': planStub({}) } });
     expect(await screen.findByRole('heading', { name: /Meals · December 14 to 20/ })).toBeVisible();
   });

@@ -8,7 +8,7 @@ import { DINNER_SHEET } from './mealsBoard';
 import { usePlan } from './usePlan';
 
 /**
-The seven dinners from tonight, full screen. A dinner with a recipe opens, as
+The week's seven dinners, Monday to Sunday, full screen. A dinner with a recipe opens, as
 Dinner tonight does.
 */
 export function WeekSheet({ subject, onClose }: SheetProperties) {
