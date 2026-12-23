@@ -29,7 +29,7 @@ export function YearPage() {
             const { year, pillars } = yearOf(list);
             return (
               <>
-                <Tile tone="dark" label="Our year" isRaised h="100%">
+                <Tile tone="dark" label="Our year" isRaised h={{ base: 'auto', md: '100%' }}>
                   <Title order={1}>{year?.name ?? 'Our year'}</Title>
                   {(year?.note ?? '') === '' ? null : <Text size="lg">{year?.note}</Text>}
                   {year?.startOn === undefined || year.endOn === undefined ? null : (
@@ -38,7 +38,12 @@ export function YearPage() {
                 </Tile>
                 <Stack gap="lg" flex={1}>
                   {pillars.map((pillar) => (
-                    <Tile key={pillar.id} label={pillar.name} hint={pillar.rollup.label} h="100%">
+                    <Tile
+                      key={pillar.id}
+                      label={pillar.name}
+                      hint={pillar.rollup.label}
+                      h={{ base: 'auto', md: '100%' }}
+                    >
                       {pillar.note === '' ? null : <Text>{pillar.note}</Text>}
                       <Group gap="xs" mt="auto">
                         {pillar.rollup.parts.map((part) => (

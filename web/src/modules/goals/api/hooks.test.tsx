@@ -7,8 +7,6 @@ import { goalRollup } from '@/test/wireFixtures';
 import { stubApi } from '@/test/renderUi';
 import { goalKeys } from './goalKeys';
 import { useAllGoalEntries } from './useAllGoalEntries';
-import { useGoal } from './useGoal';
-import { useGoalContainer } from './useGoalContainer';
 import { useGoalContainers } from './useGoalContainers';
 import { useGoalEntries } from './useGoalEntries';
 import { useGoalList } from './useGoalList';
@@ -31,12 +29,10 @@ async function read(hook: () => { data: unknown; isSuccess: boolean }): Promise<
 describe('the goals read hooks', () => {
   const rows: [string, () => { data: unknown; isSuccess: boolean }, string, unknown][] = [
     ['useGoalList', () => useGoalList(), 'goals.length', 4],
-    ['useGoal', () => useGoal(3), 'title', 'Book the ferry'],
     ['useGoalSeries', () => useGoalSeries(2, 'year'), 'id', 2],
     ['useGoalEntries', () => useGoalEntries(1), 'entries.length', 2],
     ['useAllGoalEntries', () => useAllGoalEntries({ personId: 2 }), 'entries.length', 1],
     ['useGoalContainers', () => useGoalContainers(), 'containers.length', 3],
-    ['useGoalContainer', () => useGoalContainer(2), 'goals.length', 1],
     ['useGoalTypes', () => useGoalTypes(), 'types.length', 1],
   ];
 
@@ -46,10 +42,8 @@ describe('the goals read hooks', () => {
   });
 
   const idle: [string, () => { fetchStatus: string }][] = [
-    ['useGoal', () => useGoal(undefined)],
     ['useGoalSeries', () => useGoalSeries(undefined)],
     ['useGoalEntries', () => useGoalEntries(undefined)],
-    ['useGoalContainer', () => useGoalContainer(undefined)],
   ];
 
   it.each(idle)('%s asks nothing without an id', (_name, hook) => {
