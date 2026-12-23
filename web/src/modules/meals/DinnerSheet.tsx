@@ -11,7 +11,8 @@ import { useRecipe } from './useRecipe';
 One day's dinner, full screen. Its subject is the date. It shows what the day
 has, and for a day with a recipe the recipe too: what it needs, the steps and
 how many it is cooked for. A day with only a name has none of those, and never
-another dinner's.
+another dinner's. A closed sheet is unmounted, so the step it was on and the
+servings asked are lost on close: right for a sheet used while cooking.
 */
 export function DinnerSheet({ subject, onClose }: SheetProperties) {
   const { today } = useNow();
@@ -39,7 +40,7 @@ export function DinnerSheet({ subject, onClose }: SheetProperties) {
               facts: minutes ? [minutes] : [],
               ...(full && {
                 servings: {
-                  value: full.servings,
+                  value: own ?? full.servings,
                   onChange: (servings: number) => {
                     setAsked({ date: subject, servings });
                   },

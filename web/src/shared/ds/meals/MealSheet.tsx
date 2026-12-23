@@ -16,6 +16,11 @@ import { AheadPill } from './AheadPill';
 import { MealPicture } from './MealPicture';
 import classes from './MealSheet.module.css';
 
+/**
+The most servings the control goes to.
+*/
+const MOST_SERVINGS = 99;
+
 interface Ingredient {
   id: string;
   /**
@@ -100,14 +105,14 @@ function IngredientRow({ item }: { item: Ingredient }) {
           ) : null}
         </Stack>
         {item.quantity ? (
-          <>
+          <Group gap={0} wrap="nowrap" align="baseline">
             <Text kind="strong" className={pick(classes, 'quantity')}>
               {item.quantity}
             </Text>
             <Text size="sm" tone="quiet" className={pick(classes, 'unit')}>
               {item.unit ?? ''}
             </Text>
-          </>
+          </Group>
         ) : null}
       </Group>
     </Panel>
@@ -153,7 +158,7 @@ export function MealSheet({ meal, onClose }: MealSheetProperties) {
           >
             <Grid.Col span={{ base: 12, lg: 3 }}>
               <Stack gap="md">
-                <MealPicture title={meal.title} {...(meal.photo ? { src: meal.photo } : {})} />
+                <MealPicture title="" {...(meal.photo ? { src: meal.photo } : {})} />
                 <Group gap="xs">
                   {(meal.facts ?? []).map((fact) => (
                     <Badge key={fact} size="lg" tone="plain">
@@ -180,6 +185,7 @@ export function MealSheet({ meal, onClose }: MealSheetProperties) {
                       kind="soft"
                       label="More servings"
                       icon={IconPlus}
+                      disabled={meal.servings.value >= MOST_SERVINGS}
                       onClick={() => {
                         meal.servings?.onChange(meal.servings.value + 1);
                       }}

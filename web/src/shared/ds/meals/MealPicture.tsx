@@ -7,7 +7,8 @@ import classes from './MealPicture.module.css';
 
 interface MealPictureProperties {
   /**
-  The meal's name, read out in place of the picture.
+  The meal's name, read out in place of the picture. Empty where the name is written beside the
+  picture: it is then left out for a screen reader, not said twice.
   */
   title: string;
   /**
@@ -44,8 +45,9 @@ export function MealPicture({ title, src, color = 'chalk' }: MealPictureProperti
   }
   return (
     <Center
-      role="img"
-      aria-label={`${title}, no picture yet`}
+      {...(title === ''
+        ? { 'aria-hidden': true }
+        : { role: 'img', 'aria-label': `${title}, no picture yet` })}
       bg={`var(--mantine-color-${color}-light)`}
       className={pick(classes, 'picture')}
     >

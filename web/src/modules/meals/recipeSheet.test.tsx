@@ -56,10 +56,12 @@ describe('the dinner sheet', () => {
       'href',
       'http://mealie.test/g/home/r/pasta-bake',
     );
-    expect(within(sheet).getByRole('img', { name: 'Pasta bake' })).toHaveAttribute(
+    // The name is the sheet's heading beside it, so the picture says nothing of its own.
+    expect(sheet.querySelector('img')).toHaveAttribute(
       'src',
       '/api/v1/meals/recipes/1/photo?size=full&v=1',
     );
+    expect(sheet.querySelector('img')).toHaveAttribute('alt', '');
   });
 
   it('asks for other servings and reads the recipe again', async () => {
@@ -173,6 +175,11 @@ describe('an ingredient row', () => {
       row: { lead: 'salt' },
     },
     {
+      name: 'a name that differs only in spaces is not shown twice',
+      item: mealUnparsedIngredient({ name: ' red   onion ', text: 'Red onion' }),
+      row: { lead: 'Red onion' },
+    },
+    {
       name: 'a long line has an empty name and shows the line',
       item: mealUnparsedIngredient({ name: '', text: 'a very long line' }),
       row: { lead: 'a very long line' },
@@ -191,5 +198,60 @@ describe('an ingredient row', () => {
     expect(ingredientRow(item)).toMatchObject({ id: String(item.id), ...row });
     if (!('quantity' in row)) expect(ingredientRow(item)).not.toHaveProperty('quantity');
     if (!('detail' in row)) expect(ingredientRow(item)).not.toHaveProperty('detail');
+  });
+});
+
+describe('servings and steps', () => {
+  it('keeps the recipe and the control while a new number loads', async () => {
+    let calls = 0;
+    open({
+      ...withPlan({ 0: recipeDay({ title: 'Pasta bake', recipeId: 1, servings: 4 }) }),
+      'GET /meals/recipes/{id}': async ({ query }) => {
+        calls += 1;
+        if (calls > 1) await new Promise((resolve) => setTimeout(resolve, 400));
+        return { ...recipe, servings: Number(query.get('servings')) };
+      },
+    });
+    await userEvent.click(await screen.findByRole('button', { name: 'Open Pasta bake' }));
+    const sheet = await screen.findByRole('dialog');
+    await userEvent.click(await within(sheet).findByRole('button', { name: 'More servings' }));
+    expect(within(sheet).getByRole('button', { name: 'More servings' })).toBeVisible();
+    expect(within(sheet).getByText('Serves 5')).toBeVisible();
+    expect(within(sheet).getByText('penne')).toBeVisible();
+    expect(within(sheet).queryByText('Loading the recipe')).toBeNull();
+    await userEvent.click(within(sheet).getByRole('button', { name: 'More servings' }));
+    expect(await within(sheet).findByText('Serves 6')).toBeVisible();
+  });
+
+  it.each([
+    { name: 'the floor', servings: 1, label: 'Fewer servings' },
+    { name: 'the cap', servings: 99, label: 'More servings' },
+  ])('stops at $name', async ({ servings, label }) => {
+    open({
+      ...withPlan({ 0: recipeDay({ title: 'Pasta bake', recipeId: 1, servings }) }),
+      'GET /meals/recipes/{id}': () => mealRecipe({ servings }),
+    });
+    await userEvent.click(await screen.findByRole('button', { name: 'Open Pasta bake' }));
+    const sheet = await screen.findByRole('dialog');
+    expect(await within(sheet).findByRole('button', { name: label })).toBeDisabled();
+  });
+
+  it('moves through the steps and keeps its place, then starts again when reopened', async () => {
+    open({
+      ...withPlan({ 0: recipeDay({ title: 'Pasta bake', recipeId: 1 }) }),
+      'GET /meals/recipes/{id}': () => recipe,
+    });
+    await userEvent.click(await screen.findByRole('button', { name: 'Open Pasta bake' }));
+    let sheet = await screen.findByRole('dialog');
+    expect(await within(sheet).findByText('Step 1 of 2')).toBeVisible();
+    await userEvent.click(within(sheet).getByRole('button', { name: 'Done, next step' }));
+    expect(within(sheet).getByText('Step 2 of 2')).toBeVisible();
+    await userEvent.click(within(sheet).getByRole('button', { name: 'Back a step' }));
+    expect(within(sheet).getByText('Step 1 of 2')).toBeVisible();
+    await userEvent.click(within(sheet).getByRole('button', { name: 'Done, next step' }));
+    await userEvent.click(within(sheet).getByRole('button', { name: 'Close' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Open Pasta bake' }));
+    sheet = await screen.findByRole('dialog');
+    expect(await within(sheet).findByText('Step 1 of 2')).toBeVisible();
   });
 });

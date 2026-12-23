@@ -17,5 +17,15 @@ export function useRecipe(recipeId: number | undefined, servings: number | undef
         ...(servings !== undefined && { query: { servings } }),
       }),
     enabled: recipeId !== undefined,
+    // A new servings number keeps the last answer on screen while it loads: only of the same recipe.
+    placeholderData: (previous, previousQuery) =>
+      isOfRecipe(previousQuery?.queryKey, recipeId) ? previous : undefined,
   });
+}
+
+function isOfRecipe(key: readonly unknown[] | undefined, recipeId: number | undefined) {
+  const part = key?.[2];
+  return (
+    typeof part === 'object' && part !== null && 'id' in part && part.id === String(recipeId ?? '')
+  );
 }
