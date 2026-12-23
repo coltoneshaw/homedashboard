@@ -44,9 +44,10 @@ services:
       POSTGRES_PASSWORD: homedashboard
       POSTGRES_DB: homedashboard
     # Each test opens a scratch database with a pool of its own, under -race;
-    # the default of 100 connections runs out.
+    # the default of 100 connections ran out. A pool is one connection a core,
+    # so a big box needs far more than 400.
     command: >-
-      postgres -c cluster_name=${TEST_DB_CLUSTER:-homedashboard-test} -c max_connections=400
+      postgres -c cluster_name=${TEST_DB_CLUSTER:-homedashboard-test} -c max_connections=1000
       -c fsync=off -c synchronous_commit=off -c full_page_writes=off
     tmpfs:
       - /var/lib/postgresql
