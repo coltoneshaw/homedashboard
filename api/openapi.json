@@ -1726,6 +1726,72 @@
         },
         "type": "object"
       },
+      "FilmDetail": {
+        "additionalProperties": false,
+        "properties": {
+          "age": {
+            "enum": [
+              "everyone",
+              "sevenUp",
+              "grownUps"
+            ],
+            "type": "string"
+          },
+          "askedBy": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "askedByName": {
+            "type": "string"
+          },
+          "certification": {
+            "type": "string"
+          },
+          "id": {
+            "description": "TMDB's id for the film.",
+            "format": "int64",
+            "minimum": 1,
+            "type": "integer"
+          },
+          "isFriday": {
+            "type": "boolean"
+          },
+          "overview": {
+            "type": "string"
+          },
+          "posterVersion": {
+            "type": "string"
+          },
+          "releaseDate": {
+            "type": "string"
+          },
+          "runtimeMin": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "state": {
+            "enum": [
+              "home",
+              "available",
+              "waiting",
+              "coming",
+              "declined"
+            ],
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "age",
+          "state",
+          "isFriday"
+        ],
+        "type": "object"
+      },
       "Goal": {
         "additionalProperties": false,
         "properties": {
@@ -14167,6 +14233,180 @@
           "Money"
         ],
         "x-module": "money"
+      }
+    },
+    "/movies/films/{id}": {
+      "get": {
+        "description": "Needs an enrolled device, a signed-in person or a service token.\n\nThe film with its description, from what Seerr last said (asked again after 7 days). A film the reader may not see answers 404, the same as an id nobody knows, and so does one Seerr cannot be asked about when nothing is kept. `state` comes from Seerr's media status alone for now.",
+        "operationId": "get-movie-film",
+        "parameters": [
+          {
+            "description": "TMDB's id for the film.",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "description": "TMDB's id for the film.",
+              "format": "int64",
+              "maximum": 2147483647,
+              "minimum": 1,
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FilmDetail"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "device": []
+          },
+          {
+            "sso": []
+          },
+          {
+            "serviceToken": []
+          }
+        ],
+        "summary": "One film",
+        "tags": [
+          "Movies"
+        ],
+        "x-module": "movies"
+      }
+    },
+    "/movies/films/{id}/poster": {
+      "get": {
+        "description": "Needs an enrolled device, a signed-in person or a service token.\n\nThe poster as a JPEG, kept from Seerr's image proxy (asked again after 30 days). Carries an ETag and answers a conditional request with 304. Any query is ignored. 404 for a film that is unknown or not for the reader, one with no poster, and one whose poster could not be fetched (not asked again for 10 minutes).",
+        "operationId": "get-movie-poster",
+        "parameters": [
+          {
+            "description": "TMDB's id for the film.",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "description": "TMDB's id for the film.",
+              "format": "int64",
+              "maximum": 2147483647,
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          {
+            "description": "The ETag the screen already has.",
+            "in": "header",
+            "name": "If-None-Match",
+            "schema": {
+              "description": "The ETag the screen already has.",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "image/jpeg": {
+                "schema": {
+                  "contentMediaType": "application/octet-stream",
+                  "format": "binary",
+                  "type": "string"
+                }
+              }
+            },
+            "description": "The poster",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Content-Type": {
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "ETag": {
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "X-Content-Type-Options": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "304": {
+            "description": "The screen's copy is current"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "security": [
+          {
+            "device": []
+          },
+          {
+            "sso": []
+          },
+          {
+            "serviceToken": []
+          }
+        ],
+        "summary": "A film's poster",
+        "tags": [
+          "Movies"
+        ],
+        "x-module": "movies"
       }
     },
     "/news/headlines": {
