@@ -28,7 +28,6 @@ export function NeedsChoice({ integration }: { integration: Integration }) {
             key: needs.field,
             label: needs.message,
             options,
-            isRequired: true,
             isSearchable: options.length > 8,
           },
         ]}
