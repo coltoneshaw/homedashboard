@@ -140,13 +140,13 @@ function useGrowing({
     if (!inner) return;
     const tiles = [...inner.children].filter(
       (child): child is HTMLElement =>
-        child instanceof HTMLElement && child.dataset.sized !== undefined,
+        child instanceof HTMLElement && child.dataset['sized'] !== undefined,
     );
     const next: Record<number, number> = {};
     for (const [at, tile] of tiles.entries()) {
       tile.style.removeProperty('--grow-rows');
       const size = sizes[at];
-      if (size === undefined || height <= 0 || tile.dataset.grows === undefined) continue;
+      if (size === undefined || height <= 0 || tile.dataset['grows'] === undefined) continue;
       const base = tileSpan(size).rows;
       const need = tile.firstElementChild?.scrollHeight ?? 0;
       const tall = growRows({ base, need, height, gap });
