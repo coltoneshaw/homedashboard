@@ -3,6 +3,7 @@ package httpapi
 import (
 	"net/http"
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/coltoneshaw/homedashboard/internal/apitest"
@@ -52,7 +53,7 @@ func TestPagesAreSentToWhoMaySeeThem(t *testing.T) {
 	if !has("money.page", "money", "", false) || !has("money.page.kid", "money", "money.page", true) || !has("goals.page", "goals", "", true) ||
 		!has("goals.page.year", "goals", "goals.page", true) || !has("meals.page.stock", "meals", "meals.page", true) ||
 		slices.ContainsFunc(listed, func(thing wire.VisibleThing) bool {
-			return thing.Module == "today" || thing.Module == "admin" || thing.Module == "me"
+			return thing.Module == "today" || thing.Module == "admin" || thing.Module == "me" && strings.Contains(thing.ID, ".page")
 		}) {
 		t.Fatalf("the pages as things: %+v", listed)
 	}
@@ -71,7 +72,7 @@ func TestPagesAreSentToWhoMaySeeThem(t *testing.T) {
 	// Given to one child, it is his and still nobody else's.
 	events := ts.Published(t)
 	rule("money.page", wire.VisibilityInput{Audience: "people", PersonIDs: []int64{fi}})
-	if got := events(); !slices.Equal(got, []string{"visibility.updated: visibility,modules,calendar,chores,goals,money,idle"}) {
+	if got := events(); !slices.Equal(got, []string{"visibility.updated: visibility,modules,todos,people,calendar,chores,goals,money,me,idle"}) {
 		t.Fatalf("a rule on a page told %v", got)
 	}
 	want("the child it was given to", ts.AsPerson(t, fi), "money", "/money")

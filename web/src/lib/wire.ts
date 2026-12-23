@@ -3782,6 +3782,66 @@ export interface IntegrationList {
 }
 
 //////////
+// source: tasks.go
+
+/**
+ * TaskInput is the request body for adding a task. The bounds mirror the
+ * CHECKs on tasks.
+ */
+export interface TaskInput {
+  title: string;
+  /**
+   * PersonID is who it is for.
+   */
+  personId: number /* int64 */;
+  /**
+   * Due is the day it is due. Left out, it stays on the list until done.
+   */
+  due?: string;
+  note?: string;
+}
+/**
+ * TaskChange is the request body for changing a task: only what is sent
+ * changes.
+ */
+export interface TaskChange {
+  title?: string;
+  /**
+   * PersonID moves it to someone else. Only a parent may.
+   */
+  personId?: number /* int64 */;
+  /**
+   * Due sets the day it is due; ClearDue takes the day away.
+   */
+  due?: string;
+  clearDue?: boolean;
+  note?: string;
+}
+/**
+ * Task is one task as the edit form reads it.
+ */
+export interface Task {
+  id: number /* int64 */;
+  title: string;
+  personId: number /* int64 */;
+  due?: string;
+  note: string;
+  createdById?: number /* int64 */;
+  /**
+   * DoneOn is the day it was ticked, DoneBy who tapped it.
+   */
+  doneOn?: string;
+  doneById?: number /* int64 */;
+}
+/**
+ * TaskList is the answer from GET /api/v1/tasks: the open tasks and the ones
+ * ticked in the last seven days.
+ */
+export interface TaskList {
+  items: Task[];
+}
+
+//////////
 // source: themes.go
 
 /**

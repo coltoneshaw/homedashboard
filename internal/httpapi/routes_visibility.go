@@ -152,10 +152,11 @@ func (s *Server) deleteVisibility(ctx context.Context, in *visibilityThing) (*st
 }
 
 // visibilityTopics are what a rule change tells: the rules and the modules'
-// pages, and every module that lists things (home.Visibles), because what
+// pages, the to-dos and the people (whose counts follow what a reader may see),
+// and every module that lists things (home.Visibles), because what
 // each reads for someone follows the rule. A module's topic is its id.
 func (s *Server) visibilityTopics() []string {
-	topics := []string{"visibility", "modules"}
+	topics := []string{"visibility", "modules", "todos", "people"}
 	for _, from := range s.mods.Deps().Src.Visibles {
 		if !slices.Contains(topics, from.Module) {
 			topics = append(topics, from.Module)
