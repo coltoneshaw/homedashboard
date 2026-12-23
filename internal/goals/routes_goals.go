@@ -262,8 +262,11 @@ func fitFrame(g *goalRow, in wire.GoalNew, d types.Description) error {
 	if !g.DueOn.IsZero() && g.DueOn.Before(g.StartOn) {
 		return kit.Invalid("It cannot be due before it starts.")
 	}
-	if (g.Frame == "repeating") != (g.Period != "") {
-		return kit.Invalid("Say what a repeating goal repeats over, and only then.")
+	if g.Frame == "repeating" && g.Period == "" {
+		return kit.Invalid("A repeating goal needs a period.")
+	}
+	if g.Frame != "repeating" && g.Period != "" {
+		return kit.Invalid("Only a repeating goal has a period.")
 	}
 	if g.Period != "" && !slices.Contains(d.Periods, g.Period) {
 		return kit.Invalid("That kind of goal does not repeat over that period.")
@@ -283,7 +286,7 @@ func fitRhythm(g *goalRow, typ types.Type) error {
 		g.Rhythm = string(typ.SuggestRhythm)
 	}
 	if g.Rhythm == "" {
-		return kit.Invalid("Say how it is paced.")
+		return kit.Invalid("Choose how often it counts.")
 	}
 	if !rhythmFits(g.Rhythm, g.Frame, g.Period) {
 		return kit.Invalid("That pace does not fit the goal's time frame.")
