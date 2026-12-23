@@ -144,7 +144,10 @@ describe('a list in a tile shows whole rows and says what it left out', () => {
         </FitList>,
       );
       expectList(shown, words);
-      expect(screen.getByRole('list', { name: 'The list' })).toHaveAttribute('data-narrow');
+      const list = screen.getByRole('list', { name: 'The list' });
+      expect(list).toHaveAttribute('data-narrow');
+      // The line is drawn after the clipped box, never inside it.
+      if (words) expect(within(list).queryByText(words)).toBeNull();
     },
   );
 
