@@ -33,6 +33,16 @@
     background: var(--wall-night);
   }
 
+  /* Dark glass: a card over a picture. The picture shows through, blurred, and the words stay legible on any of it. */
+  &[data-variant='glass'] {
+    --mantine-color-text: var(--wall-on-night);
+    --mantine-color-dimmed: var(--wall-on-night-dimmed);
+
+    background: color-mix(in srgb, var(--wall-night) 62%, transparent);
+    border-color: color-mix(in srgb, var(--wall-on-night) 28%, transparent);
+    backdrop-filter: blur(var(--wall-glass-blur)) saturate(1.2);
+  }
+
   &[data-variant='lane'] {
     background: var(--wall-lane);
     border-color: transparent;
