@@ -1,7 +1,7 @@
 import { Flex, Group, Stack } from '@mantine/core';
 import type { FilmDetail } from '@/lib/wire';
 import { useFamily } from '@/shared/board';
-import { Badge, PersonAvatar, Sheet, Text, Title } from '@/shared/ds';
+import { Badge, PersonAvatar, Sheet, Text } from '@/shared/ds';
 import { QueryState } from '@/shared/ui/QueryState';
 import { FilmPoster } from './FilmPoster';
 import { TmdbCredit } from './TmdbCredit';
@@ -49,16 +49,16 @@ function FilmBody({ film }: { film: FilmDetail }) {
   const askedBy = asker?.name ?? film.askedByName;
   const year = film.releaseDate?.slice(0, 4);
   return (
-    <Flex direction={{ base: 'column', sm: 'row' }} gap="xl" h="100%">
+    <Flex direction="row" gap={{ base: 'md', sm: 'xl' }} align="flex-start">
       <Stack
         gap="sm"
-        flex={{ base: 'none', sm: '0 0 30%' }}
+        flex={{ base: '0 0 40%', sm: '0 0 30%' }}
         maw="calc(var(--mantine-spacing-xl) * 12)"
       >
         <FilmPoster id={film.id} title={film.title} version={film.posterVersion} />
         {film.posterVersion ? <TmdbCredit /> : null}
       </Stack>
-      <Stack gap="xl" justify="center" flex={1} maw="calc(var(--mantine-spacing-xl) * 28)">
+      <Stack gap="lg" flex={1} miw={0} maw="calc(var(--mantine-spacing-xl) * 28)">
         <Group gap="sm">
           <Badge size="lg" tone="plain">
             {ageWords[film.age]}
@@ -74,7 +74,7 @@ function FilmBody({ film }: { film: FilmDetail }) {
             </Badge>
           ) : null}
         </Group>
-        {film.overview ? <Title order={2}>{film.overview}</Title> : null}
+        {film.overview ? <Text>{film.overview}</Text> : null}
         <Stack gap="sm" align="flex-start">
           <Text kind="strong">{standsWords[film.state]}</Text>
           {askedBy ? (

@@ -30,7 +30,7 @@ export function FilmPoster({ id, title, version }: FilmPosterProperties) {
   return (
     <Box w="100%" style={{ aspectRatio: '2 / 3' }}>
       {isDrawn ? (
-        <Panel kind="lane" radius="md" p="md" h="100%">
+        <Panel kind="surface" radius="md" p="sm" h="100%">
           <Box
             h="100%"
             style={{
