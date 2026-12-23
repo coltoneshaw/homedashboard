@@ -233,3 +233,46 @@ describe('a tile on a board fades out at its foot when what is in it is taller',
     else expect(body).toBeNull();
   });
 });
+
+// The floor: a list keeps the height of its first rows, three where its tile
+// grows with what is in it (no board, or a board whose rows are as tall as
+// their tiles) and one where the board fixes the tile's height. The line's
+// room is kept when the floor cannot hold every row.
+describe('a list keeps a floor of whole rows', () => {
+  it.each([
+    { board: 'none', rows: undefined, items: lists.jobs, floor: 3 * row, hasLine: true },
+    { board: 'content', rows: 'auto', items: lists.jobs, floor: 3 * row, hasLine: true },
+    {
+      board: 'growing',
+      rows: 'minmax(200px, min-content)',
+      items: lists.jobs,
+      floor: 3 * row,
+      hasLine: true,
+    },
+    { board: 'fixed', rows: '200px', items: lists.jobs, floor: row, hasLine: true },
+    {
+      board: 'none, two rows',
+      rows: undefined,
+      items: lists.jobs.slice(0, 2),
+      floor: 2 * row,
+      hasLine: false,
+    },
+  ])('on $board keeps $floor px', ({ rows, items, floor, hasLine }) => {
+    layout(0);
+    const list = (
+      <FitList label="The list" noun="jobs" items={items} keyOf={(item) => item}>
+        {(item) => <Text>{item}</Text>}
+      </FitList>
+    );
+    renderUi(
+      rows === undefined ? list : <div style={{ display: 'grid', gridAutoRows: rows }}>{list}</div>,
+    );
+    const box = screen.getByRole('list', { name: 'The list' });
+    expect(box.style.minHeight).toBe(`${String(floor)}px`);
+    expect(box.parentElement?.style.minHeight).toBe(
+      hasLine
+        ? `calc(${String(floor)}px + var(--mantine-spacing-xs) + var(--wall-touch))`
+        : `${String(floor)}px`,
+    );
+  });
+});

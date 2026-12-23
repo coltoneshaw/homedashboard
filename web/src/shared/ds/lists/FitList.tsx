@@ -37,21 +37,28 @@ to hold them. Set on the two boxes the list owns, after each draw.
 function useFloor(
   reference: RefObject<HTMLElement | null>,
   isAllDrawn: boolean,
-  hasLine: boolean,
   signature: string,
 ) {
-  const floor = useRef({ signature: '', rows: 0 });
+  const floor = useRef({ signature: '', rows: 0, hasMore: false });
   useLayoutEffect(() => {
     const box = reference.current;
     const list = box?.parentElement;
     if (!box || !list) return;
     if (isAllDrawn) {
       const least = isContentSized(box) ? LEAST_GROWING : LEAST_FIXED;
-      const last = [...box.children].slice(0, least).at(-1);
-      const rows = last ? last.getBoundingClientRect().bottom - box.getBoundingClientRect().top : 0;
-      floor.current = { signature, rows };
+      const drawn = [...box.children];
+      const last = drawn.slice(0, least).at(-1);
+      const top = box.getBoundingClientRect().top;
+      const rows = last ? last.getBoundingClientRect().bottom - top : 0;
+      // Cards side by side: a row of the floor can hold more than one.
+      const within = drawn.filter((row) => row.getBoundingClientRect().bottom - top <= rows + 1);
+      floor.current = { signature, rows, hasMore: within.length < drawn.length };
     }
-    const rows = floor.current.signature === signature ? floor.current.rows : 0;
+    const isCurrent = floor.current.signature === signature;
+    const rows = isCurrent ? floor.current.rows : 0;
+    // Room for the line is kept whenever the floor cannot hold every row, so
+    // the line never has to take a row back.
+    const hasLine = isCurrent && floor.current.hasMore;
     const height = `${String(rows)}px`;
     if (rows > 0) {
       box.style.setProperty('min-height', height);
@@ -64,7 +71,7 @@ function useFloor(
       box.style.removeProperty('min-height');
       list.style.removeProperty('min-height');
     }
-  }, [reference, isAllDrawn, hasLine, signature]);
+  }, [reference, isAllDrawn, signature]);
 }
 
 interface FitListProperties<Item> {
@@ -135,7 +142,7 @@ export function FitList<Item>({
   const { ref, shown } = useFitting<HTMLDivElement>(1, `${keys}#${signature}`, true, true);
   const count = shown ?? items.length;
   const hasLine = count < items.length;
-  useFloor(ref, shown === null, hasLine, `${keys}#${signature}`);
+  useFloor(ref, shown === null, `${keys}#${signature}`);
   return (
     <Box className={pick(classes, 'list')}>
       <Box
