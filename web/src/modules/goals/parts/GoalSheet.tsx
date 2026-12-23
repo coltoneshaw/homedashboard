@@ -136,29 +136,29 @@ export function GoalSheetBody({
       <SimpleGrid cols={{ base: 1, lg: 3 }} spacing="md" style={{ alignItems: 'start' }}>
         {/* The card is as tall as its content, not stretched to the log column beside it. */}
         <Box style={{ alignSelf: 'start' }}>
-        <Tile label="Where it stands" isRaised>
-          <Group justify="space-between" align="flex-start" wrap="nowrap">
-            <Title order={2}>{goal.track.standing}</Title>
-            <GoalStatus track={goal.track} />
-          </Group>
-          <Stack>
-            {goal.steps && goal.steps.length > 0 ? (
-              <SheetSteps
-                steps={goal.steps}
-                {...(onTick ? { onTick } : {})}
-                isGateTickable={isGateTickable}
-              />
-            ) : (
-              <GoalDrawing
-                goal={goal.goal}
-                track={goal.track}
-                size="lg"
-                {...(color ? { color } : {})}
-              />
-            )}
-          </Stack>
-          {log ? <Group>{log}</Group> : null}
-        </Tile>
+          <Tile label="Where it stands" isRaised>
+            <Group justify="space-between" align="flex-start" wrap="nowrap">
+              <Title order={2}>{goal.track.standing}</Title>
+              <GoalStatus track={goal.track} />
+            </Group>
+            <Stack>
+              {goal.steps && goal.steps.length > 0 ? (
+                <SheetSteps
+                  steps={goal.steps}
+                  {...(onTick ? { onTick } : {})}
+                  isGateTickable={isGateTickable}
+                />
+              ) : (
+                <GoalDrawing
+                  goal={goal.goal}
+                  track={goal.track}
+                  size="lg"
+                  {...(color ? { color } : {})}
+                />
+              )}
+            </Stack>
+            {log ? <Group>{log}</Group> : null}
+          </Tile>
         </Box>
 
         <Stack gap="md" className={pick(classes, 'later')}>
