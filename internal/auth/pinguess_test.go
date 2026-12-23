@@ -418,30 +418,46 @@ func TestPinLocksNamesLockedScreens(t *testing.T) {
 	}
 }
 
-// 50 guesses at once on one wall, half wrong and half a kid's right PIN:
-// exactly five wrong ones are counted.
+// 50 guesses at once on one wall, half wrong and half a kid's right PIN: a
+// wall with no misses counts exactly five wrong ones, and a wall with four
+// already counts one more and no more.
 func TestPinGuessesInParallelAreExact(t *testing.T) {
 	t.Parallel()
-	f := newFixture(t, start)
-	if err := f.svc.SetPIN(t.Context(), f.fi.ID, "2468"); err != nil {
-		t.Fatal(err)
-	}
-	errs := burst(50, func(i int) error {
-		pin := "2468"
-		if i%2 == 0 {
-			pin = "0000"
-		}
-		_, _, err := f.svc.StartPIN(t.Context(), f.device.ID, pin, false)
-		return err
-	})
-	n := 0
-	for _, err := range errs {
-		if counted(err) {
-			n++
-		}
-	}
-	if n != auth.PinShortTries {
-		t.Fatalf("%d wrong PINs counted, want exactly %d", n, auth.PinShortTries)
+	for _, tc := range []struct {
+		name        string
+		alreadyMiss int
+		want        int
+	}{
+		{"from no misses", 0, auth.PinShortTries},
+		{"from four misses", 4, 1},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			f := newFixture(t, start)
+			if err := f.svc.SetPIN(t.Context(), f.fi.ID, "2468"); err != nil {
+				t.Fatal(err)
+			}
+			for range tc.alreadyMiss {
+				f.wrong(t)
+			}
+			errs := burst(50, func(i int) error {
+				pin := "2468"
+				if i%2 == 0 {
+					pin = "0000"
+				}
+				_, _, err := f.svc.StartPIN(t.Context(), f.device.ID, pin, false)
+				return err
+			})
+			n := 0
+			for _, err := range errs {
+				if counted(err) {
+					n++
+				}
+			}
+			if n != tc.want {
+				t.Fatalf("%d wrong PINs counted, want exactly %d", n, tc.want)
+			}
+		})
 	}
 }
 

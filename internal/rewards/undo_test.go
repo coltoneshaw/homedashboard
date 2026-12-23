@@ -443,3 +443,68 @@ func TestUndoingReturnsWhatWasSpentNotTheCostNow(t *testing.T) {
 		t.Fatalf("balance = %d, want 40", got)
 	}
 }
+
+// What a bare wall may undo is what it bought bare. A buy a parent's PIN in
+// the header made, one a kid made signed in and then signed out of, and one
+// from a wall that has since been removed are not the bare wall's to undo.
+func TestAWallCannotUndoWhatWasNotBoughtBare(t *testing.T) {
+	t.Parallel()
+	const mine = "Only the person who chose this can give it back."
+	tests := []struct {
+		name string
+		// buy makes the purchase and returns the client that undoes it.
+		buy    func(t *testing.T, env *apitest.Env, wall *apitest.Client, path string) (id int64, undoer *apitest.Client)
+		status int
+		// sentence is checked when it is not empty.
+		sentence string
+	}{
+		{"a buy with a parent's PIN in the header, then a bare undo", func(t *testing.T, env *apitest.Env, wall *apitest.Client, path string) (int64, *apitest.Client) {
+			alex := env.Person(t, "Alex")
+			if err := env.Auth.SetPIN(t.Context(), alex.ID, "1357"); err != nil {
+				t.Fatal(err)
+			}
+			made := apitest.Decode[wire.RedemptionResult](t, apitest.Do(t, wall.With(auth.ParentPINHeader, "1357"), http.MethodPost, path, wire.RewardChoice{})).Redemption
+			return made.ID, wall
+		}, http.StatusConflict, mine},
+		{"a kid buys, signs out, and the same screen undoes", func(t *testing.T, env *apitest.Env, wall *apitest.Client, path string) (int64, *apitest.Client) {
+			fi := env.Person(t, "Fi")
+			token, _, err := env.Auth.OpenPinSession(t.Context(), wall.DeviceID, fi.ID)
+			if err != nil {
+				t.Fatal(err)
+			}
+			kid := wall.With("Accept", "application/json")
+			kid.SetCookie(auth.PinCookieName, token)
+			made := apitest.Decode[wire.RedemptionResult](t, apitest.Do(t, kid, http.MethodPost, path, wire.RewardChoice{})).Redemption
+			apitest.WantStatus(t, apitest.Do(t, kid, http.MethodDelete, "/api/v1/session/pin", nil), http.StatusNoContent)
+			return made.ID, wall
+		}, http.StatusConflict, mine},
+		{"the wall is removed, then the wall undoes", func(t *testing.T, env *apitest.Env, wall *apitest.Client, path string) (int64, *apitest.Client) {
+			made := apitest.Decode[wire.RedemptionResult](t, apitest.Do(t, wall, http.MethodPost, path, wire.RewardChoice{})).Redemption
+			apitest.WantStatus(t, apitest.Do(t, env.AsParent(t), http.MethodDelete, "/api/v1/devices/"+itoa(wall.DeviceID), nil), http.StatusNoContent)
+			return made.ID, wall
+		}, http.StatusUnauthorized, ""},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			env := moduletest.New(t)
+			parent := env.AsParent(t)
+			fund(t, parent, 40)
+			r := addReward(t, parent, "Ice cream", 25, false)
+			wall := env.AsDevice(t)
+			id, undoer := tt.buy(t, env, wall, "/api/v1/rewards/"+itoa(r.ID)+"/buy")
+			spent := balance(t, parent)
+			resp := apitest.Do(t, undoer, http.MethodDelete, "/api/v1/rewards/redemptions/"+itoa(id), nil)
+			if tt.sentence != "" {
+				if got := apitest.WantProblem(t, resp, tt.status); got != tt.sentence {
+					t.Fatalf("sentence = %q, want %q", got, tt.sentence)
+				}
+			} else {
+				apitest.WantStatus(t, resp, tt.status)
+			}
+			if got := balance(t, parent); got != spent {
+				t.Fatalf("balance = %d after a refused undo, want %d", got, spent)
+			}
+		})
+	}
+}
