@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Film, FilmList } from '@/lib/wire';
 import { fitLayout as layout } from '@/test/fitLayout';
 import { renderModule } from '@/test/renderModule';
+import { refuse } from '@/test/stubApi';
 import { board, filmDetail } from '@/test/wireFixtures';
 import { moviesModule } from './module';
 
@@ -235,6 +236,56 @@ describe('a found film is a row', () => {
     await pass(400);
     const row = await screen.findByRole('button', { name: 'Found film 1' });
     expect(within(row).getByText(line)).toBeVisible();
+  });
+});
+
+describe('asking from a found film', () => {
+  it('asks from the row and the row then says it waits', async () => {
+    let state: Film['state'] = 'available';
+    renderModule(moviesModule, {
+      at: '/movies',
+      api: {
+        'GET /movies/films': ({ query }) =>
+          query.has('q')
+            ? live(found(1).map((film) => ({ ...film, state })))
+            : { films: [], kept: false },
+        'POST /movies/films/{id}/ask': () => {
+          state = 'waiting';
+          return filmDetail({ id: 300, state: 'waiting' });
+        },
+      },
+    });
+    const user = typer();
+    await user.type(box(), 'found');
+    await pass(400);
+    await user.click(await screen.findByRole('button', { name: 'Ask for Found film 1' }));
+    await pass(100);
+    const row = await screen.findByRole('button', { name: 'Found film 1' });
+    expect(within(row).getByText(/Waiting/)).toBeVisible();
+    expect(screen.queryByRole('button', { name: 'Ask for Found film 1' })).toBeNull();
+  });
+});
+
+describe('asking from a found film is refused', () => {
+  it("draws the server's sentence under the row and keeps the button", async () => {
+    renderModule(moviesModule, {
+      at: '/movies',
+      api: {
+        'GET /movies/films': ({ query }) =>
+          query.has('q')
+            ? live(found(1).map((film) => ({ ...film, state: 'available' as const })))
+            : { films: [], kept: false },
+        'POST /movies/films/{id}/ask': () =>
+          refuse(429, 'You have asked for five films this hour.'),
+      },
+    });
+    const user = typer();
+    await user.type(box(), 'found');
+    await pass(400);
+    await user.click(await screen.findByRole('button', { name: 'Ask for Found film 1' }));
+    await pass(100);
+    expect(await screen.findByText('You have asked for five films this hour.')).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Ask for Found film 1' })).toBeVisible();
   });
 });
 
