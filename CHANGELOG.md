@@ -1,5 +1,29 @@
 # Changelog
 
+## [0.4.0](https://github.com/coltoneshaw/homedashboard/compare/v0.3.0...v0.4.0) (2026-12-23)
+
+
+### Features
+
+* FitList cardWidth, narrow cards for a picture with a title ([#468](https://github.com/coltoneshaw/homedashboard/issues/468)) ([2e2f487](https://github.com/coltoneshaw/homedashboard/commit/2e2f4874918d8da52a28551f93cb8a2643e9ebee))
+* isWholeOnTap marks a clamp whose words are one press from whole ([#463](https://github.com/coltoneshaw/homedashboard/issues/463)) ([190ac43](https://github.com/coltoneshaw/homedashboard/commit/190ac43ca2b12cf39b52701b8c689c8ac724218b))
+* Meals reads recipes from Mealie, with a stand-in Mealie ([#485](https://github.com/coltoneshaw/homedashboard/issues/485)) ([c8e541a](https://github.com/coltoneshaw/homedashboard/commit/c8e541a0d12d0ea2d6c0a00296928d6e28d745a4))
+* meals recipes: tables, read routes and the sync's upsert ([#474](https://github.com/coltoneshaw/homedashboard/issues/474)) ([13df414](https://github.com/coltoneshaw/homedashboard/commit/13df414d49356d9364a703c30b7c876fed1b8646))
+* Movies connects to Seerr, with a stand-in Seerr ([#478](https://github.com/coltoneshaw/homedashboard/issues/478)) ([ff54e94](https://github.com/coltoneshaw/homedashboard/commit/ff54e949ceec7162d0cbc13f38361a498fd200df))
+* Movies sample data uses real family films ([#480](https://github.com/coltoneshaw/homedashboard/issues/480)) ([1f908f1](https://github.com/coltoneshaw/homedashboard/commit/1f908f15f1dee43be25606e43735d96b65043860))
+* the + to add a job shows at a bare wall ([#469](https://github.com/coltoneshaw/homedashboard/issues/469)) ([ba7c8d9](https://github.com/coltoneshaw/homedashboard/commit/ba7c8d9f4cb26177e60d67aba058fd27668ae471))
+* Up for grabs full screen says its name once and adds a job; one 'Who is it?' ([#484](https://github.com/coltoneshaw/homedashboard/issues/484)) ([c9343da](https://github.com/coltoneshaw/homedashboard/commit/c9343da169a3ac4bf14e16d3b359f6d8e4982d9a))
+
+
+### Fixes
+
+* attention words are a deeper coral that reads on every surface ([#483](https://github.com/coltoneshaw/homedashboard/issues/483)) ([b9335a5](https://github.com/coltoneshaw/homedashboard/commit/b9335a5067cec99ebaefb0a195eb6cfd863de606))
+* Groceries through FitList, and a fade at the foot where it scrolls ([#470](https://github.com/coltoneshaw/homedashboard/issues/470)) ([8756751](https://github.com/coltoneshaw/homedashboard/commit/8756751a07ff01141382c17dc21c46c1ee655aad))
+* idle reads an Immich album through the search, as Immich 3.3.5 and 4.0.1 need ([#486](https://github.com/coltoneshaw/homedashboard/issues/486)) ([9c88a76](https://github.com/coltoneshaw/homedashboard/commit/9c88a76ee6729b9a5dffdc5a3977339851270366))
+* Movies shelves through FitList, whole poster titles, Friday tile fits at 320 ([#464](https://github.com/coltoneshaw/homedashboard/issues/464)) ([193b0c7](https://github.com/coltoneshaw/homedashboard/commit/193b0c7bb787e23b93bc91c349165e2108341b9d))
+* Movies two-line poster titles, narrow cards on phones, no gap above the home shelf ([#475](https://github.com/coltoneshaw/homedashboard/issues/475)) ([3bbf856](https://github.com/coltoneshaw/homedashboard/commit/3bbf856b67c4adc4383adaf643243d290c0d6fcb))
+* no 'Anyone' beside Up for grabs ([#479](https://github.com/coltoneshaw/homedashboard/issues/479)) ([68c3d93](https://github.com/coltoneshaw/homedashboard/commit/68c3d932e776d598b1202cefe6fba77d4813fe8e))
+
 ## [0.3.0](https://github.com/coltoneshaw/homedashboard/compare/v0.2.0...v0.3.0) (2026-12-23)
 
 
