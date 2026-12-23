@@ -98,37 +98,40 @@ function GoalTileView({
       {...(log?.action ? { actions: [log.action] } : {})}
     >
       {size === '1x1' ? (
-        // A small tile gives way a part at a time, never cutting one: the streak
-        // goes first, then the drawing stops filling and takes its own size.
+        // A small tile drops its streak when there is no room for it; the
+        // drawing fills what is left and shrinks with it, and is left out
+        // only when even its least would be cut.
         <Fit max={2}>
           {(level) => (
-            <>
+            <Stack gap="sm" flex="1 0 auto" miw={0}>
               <GoalCardContent title={goal.title} owners={owners} {...(onOpen ? { onOpen } : {})}>
-                {picture(level >= 1)}
+                {level >= 1 ? picture(true) : null}
               </GoalCardContent>
               {streak && level >= 2 && streak.count > 0 ? (
                 <Text size="sm" tone="quiet">
                   {streak.label}
                 </Text>
               ) : null}
-            </>
+            </Stack>
           )}
         </Fit>
       ) : (
         // A bigger tile gives way from the bottom: the history first, then the
-        // lines under the drawing, so its steps or drawing keep their room.
-        <Fit max={size === '2x2' ? 2 : 1}>
+        // lines under the drawing, then the standing line, so its drawing keeps
+        // its room. A checklist is its steps alone: they show as many as fit
+        // and count the rest, so nothing else takes their room.
+        <Fit max={steps ? 0 : (size === '2x2' ? 3 : 2)}>
           {(level) => (
-            <>
+            <Stack gap="md" flex="1 0 auto" miw={0}>
               <GoalCardContent
                 title={goal.title}
                 owners={owners}
-                {...(display ? {} : { standing: track.standing })}
+                {...(display || level < 1 ? {} : { standing: track.standing })}
                 {...(onOpen ? { onOpen } : {})}
               >
                 {picture(false)}
               </GoalCardContent>
-              {level >= 1 ? (
+              {level >= 2 ? (
                 <Stack gap="xs">
                   {display ? <Text size="sm">{track.standing}</Text> : null}
                   {track.ask ? (
@@ -143,7 +146,7 @@ function GoalTileView({
                   ) : null}
                 </Stack>
               ) : null}
-              {level >= 2 ? (
+              {level >= 3 ? (
                 <Stack gap="sm">
                   {marks.length > 0 ? (
                     <MarkRow
@@ -162,7 +165,7 @@ function GoalTileView({
                   ))}
                 </Stack>
               ) : null}
-            </>
+            </Stack>
           )}
         </Fit>
       )}

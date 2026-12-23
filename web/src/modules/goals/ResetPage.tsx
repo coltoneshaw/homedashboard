@@ -102,7 +102,8 @@ export function ResetPage() {
         </Badge>
       }
     >
-      <SimpleGrid cols={{ base: 1, md: 3 }} spacing="lg" flex={1} miw={0}>
+      {/* Three across share the screen's height; stacked, each takes all it needs and the page scrolls. */}
+      <SimpleGrid cols={{ base: 1, md: 3 }} spacing="lg" flex={{ base: '0 0 auto', md: 1 }} miw={0}>
         <Tile label="1 · How did last week go?" isRaised h="100%">
           <WidgetSlot widget="chores.week" isEmbedded />
         </Tile>

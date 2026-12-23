@@ -24,6 +24,8 @@ export function Fit({ max, children }: FitProperties) {
   const root = useRef<HTMLDivElement>(null);
   const [level, setLevel] = useState(max);
   const [seen, setSeen] = useState(max);
+  // A new size is checked again even when the level is already the most.
+  const [pass, setPass] = useState(0);
   if (seen !== max) {
     setSeen(max);
     setLevel(max);
@@ -31,10 +33,11 @@ export function Fit({ max, children }: FitProperties) {
 
   useLayoutEffect(() => {
     const element = root.current;
-    if (element && level > 0 && element.scrollHeight > element.clientHeight + 1) {
+    // No slack: a pixel over is a cut line. It only steps down, so it cannot flip.
+    if (element && level > 0 && element.scrollHeight > element.clientHeight) {
       setLevel(level - 1);
     }
-  }, [level, children]);
+  }, [level, children, pass]);
 
   useLayoutEffect(() => {
     const element = root.current;
@@ -45,6 +48,7 @@ export function Fit({ max, children }: FitProperties) {
       if (now === last) return;
       last = now;
       setLevel(max);
+      setPass((count) => count + 1);
     });
     watch.observe(element);
     return () => {
