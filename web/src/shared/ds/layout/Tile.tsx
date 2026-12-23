@@ -132,9 +132,18 @@ function useOverflow(isPlaced: boolean) {
     read();
     const parts = new MutationObserver(watch);
     parts.observe(box, { childList: true });
+    // A floor or a grow mark set deep inside can end an overflow without
+    // changing the size of anything watched above: read again.
+    const marks = new MutationObserver(read);
+    marks.observe(box, {
+      subtree: true,
+      attributes: true,
+      attributeFilter: ['style', 'data-grows'],
+    });
     return () => {
       sizes.disconnect();
       parts.disconnect();
+      marks.disconnect();
     };
   }, [isPlaced]);
   return { body, isOver: isPlaced && isOver };

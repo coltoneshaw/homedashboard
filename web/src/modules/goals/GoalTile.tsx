@@ -132,7 +132,7 @@ function GoalTileView({
           {(level) => (
             // Steps fit themselves, so a checklist's box is the tile's room;
             // anything else never shrinks below what it draws, so Fit sees it.
-            <Stack gap="md" flex={steps ? '1 1 0' : '1 0 auto'} mih={0} miw={0}>
+            <Stack gap="md" flex={steps ? '1 1 0' : '1 0 auto'} miw={0}>
               <GoalCardContent
                 title={goal.title}
                 owners={owners}
