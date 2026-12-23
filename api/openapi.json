@@ -9845,7 +9845,7 @@
         "x-module": "calendar"
       },
       "put": {
-        "description": "Needs a parent: a parent's PIN, a parent signed in through the proxy, or a service token with the admin scope.\n\nReplaces the settings. A feed id that is not a calendar is dropped; a calendar left out does not chime.",
+        "description": "Needs a parent: a parent's PIN, a parent signed in through the proxy, or a service token with the admin scope.\n\nReplaces the settings. Parents only. A feed id that is not a calendar is dropped; a calendar left out does not chime.",
         "operationId": "set-calendar-sounds",
         "requestBody": {
           "content": {

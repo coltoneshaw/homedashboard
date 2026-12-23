@@ -115,8 +115,9 @@ func (q quietHours) quietAt(t time.Time) bool {
 	return now >= start || now < end
 }
 
-// merge is the settings over the calendars on the wall: a calendar with no
-// entry does not chime. Feeds hidden from the wall are left out.
+// merge is the settings over the calendars it is given: a calendar with no
+// entry does not chime. Feeds hidden from the wall are left out. The caller
+// has already dropped the calendars its reader may not see.
 func (s sounds) merge(feeds []feed, now time.Time) wire.Sounds {
 	out := wire.Sounds{
 		Muted:      s.Muted,
@@ -144,7 +145,7 @@ func (s *Service) soundsRoutes(api huma.API) {
 			"quietNow says whether quiet hours are on and it is inside them, by the household's clock.")), s.getSounds)
 	huma.Register(api, kit.Op("set-calendar-sounds", http.MethodPut, "/calendar/sounds",
 		"Change the wall's sound settings", "Calendar", auth.CapParent,
-		kit.Describe("Replaces the settings. A feed id that is not a calendar is dropped; a calendar left out does not chime."),
+		kit.Describe("Replaces the settings. Parents only. A feed id that is not a calendar is dropped; a calendar left out does not chime."),
 		kit.Tells("calendar.sounds_changed", ID)), s.setSounds)
 }
 
@@ -169,6 +170,15 @@ func (s *Service) readSounds(ctx context.Context) (*soundsOutput, error) {
 	if err != nil {
 		return nil, fmt.Errorf("calendar: sounds: %w", err)
 	}
+	sight, err := kit.Sees(ctx, s.deps.DB)
+	if err != nil {
+		return nil, fmt.Errorf("calendar: sounds: %w", err)
+	}
+	// A calendar the reader was not shown is, to them, not there: the same
+	// test the events read makes.
+	feeds = slices.DeleteFunc(feeds, func(f feed) bool {
+		return !sight.Can(true, feedThing(f.ID), feedsThing)
+	})
 	return &soundsOutput{Body: parseSounds(raw).merge(feeds, local.Now)}, nil
 }
 
