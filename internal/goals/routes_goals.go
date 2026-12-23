@@ -25,24 +25,24 @@ func (s *Service) registerGoalWrites(api huma.API) {
 		"Make a goal", tag, auth.CapParent,
 		kit.Describe("Makes a goal of a type from GET /goal-types, with who it is for, its numbers and, for a "+
 			"list, its steps. Only a parent makes a goal."),
-		kit.Tells("goals.goal.created", moduleID, "todos")), s.createGoalRoute)
+		kit.Tells("goals.goal.created", moduleID, "todos", "people")), s.createGoalRoute)
 	huma.Register(api, kit.Op("change-goal", http.MethodPatch, "/goals/{id}",
 		"Change or close a goal", tag, auth.CapWall, // not CapParent: a goal the reader may not see is a 404 before a 403
 		kit.Describe("Changes what is sent and leaves the rest. ownerIds and supportIds, when sent, are the "+
 			"whole list for that role. State closed with an outcome closes the goal "+
 			"today; state active opens a closed one again. Only a parent changes a goal."),
-		kit.Tells("goals.goal.changed", moduleID, "todos")), s.changeGoalRoute)
+		kit.Tells("goals.goal.changed", moduleID, "todos", "people")), s.changeGoalRoute)
 	huma.Register(api, kit.Op("delete-goal", http.MethodDelete, "/goals/{id}",
 		"Delete a goal made by mistake", tag, auth.CapWall, kit.Status(http.StatusNoContent),
 		kit.Describe("Removes a goal with its numbers, steps and people. A goal with any entry, voided or not, "+
 			"cannot be deleted (409): close it instead. Who may is the same as for changing a goal, and a goal "+
 			"the reader may not see is a 404."),
-		kit.Tells("goals.goal.deleted", moduleID, "todos")), s.deleteGoalRoute)
+		kit.Tells("goals.goal.deleted", moduleID, "todos", "people")), s.deleteGoalRoute)
 	huma.Register(api, kit.Op("set-goal-step", http.MethodPut, "/goals/{id}/steps/{stepId}",
 		"Tick a step or put it back", tag, auth.CapWall,
 		kit.Describe("Ticking logs the step for today; putting it back voids the tick. Who may is the same as "+
 			"for logging an entry."),
-		kit.Tells("goals.step.set", moduleID, "todos")), s.setGoalStepRoute)
+		kit.Tells("goals.step.set", moduleID, "todos", "people")), s.setGoalStepRoute)
 }
 
 type createGoalInput struct {

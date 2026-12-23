@@ -127,7 +127,7 @@ func TestTickingEarnsTheJobsStars(t *testing.T) {
 	if got.Item.DoneOn == nil || *got.Item.DoneOn != monday || got.Item.TickID == nil {
 		t.Fatalf("item = %+v", got.Item)
 	}
-	if events := w.published(); countOf(events, "chores.ticked: chores,todos,stars") != 1 {
+	if events := w.published(); countOf(events, "chores.ticked: chores,todos,stars,people") != 1 {
 		t.Fatalf("published %v", events)
 	}
 	bank := apitest.Do(t, w.fi, http.MethodGet, "/api/v1/stars", nil)
@@ -179,7 +179,7 @@ func TestUnTickingTakesTheStarsBack(t *testing.T) {
 	if len(kinds) != 3 || kinds[0] != "earn" || kinds[1] != "undo" || kinds[2] != "earn" {
 		t.Fatalf("the ledger keeps the history, newest first: %v", kinds)
 	}
-	if events := w.published(); countOf(events, "chores.unticked: chores,todos,stars") != 2 {
+	if events := w.published(); countOf(events, "chores.unticked: chores,todos,stars,people") != 2 {
 		t.Fatalf("published %v", events)
 	}
 }
@@ -483,11 +483,11 @@ func TestTheTodoListTicksThroughTheSameRule(t *testing.T) {
 	if got := todos(); !got.Items[0].Done {
 		t.Fatalf("done: %+v", got.Items)
 	}
-	if want := "chores.ticked: chores,todos,stars"; countOf(w.published(), want) != 1 {
+	if want := "chores.ticked: chores,todos,stars,people"; countOf(w.published(), want) != 1 {
 		t.Fatalf("a tick from the to-do list tells %v, want %q once", w.published(), want)
 	}
 	apitest.WantStatus(t, apitest.Do(t, w.fi, http.MethodDelete, path, nil), http.StatusOK)
-	if want := "chores.unticked: chores,todos,stars"; countOf(w.published(), want) != 1 {
+	if want := "chores.unticked: chores,todos,stars,people"; countOf(w.published(), want) != 1 {
 		t.Fatalf("an un-tick from the to-do list tells %v, want %q once", w.published(), want)
 	}
 	apitest.WantStatus(t, apitest.Do(t, w.fi, http.MethodPut, "/api/v1/todos/chore/9999/done", nil), http.StatusNotFound)

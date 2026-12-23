@@ -105,7 +105,7 @@ func TestAParentUndoingADoneJobTakesTheStarsBack(t *testing.T) {
 		ledger[0].ReversesID == nil || *ledger[0].ReversesID != ledger[1].ID {
 		t.Fatalf("ledger = %+v", ledger)
 	}
-	if events := w.published(); countOf(events, "chores.unticked: chores,todos,stars") != 1 {
+	if events := w.published(); countOf(events, "chores.unticked: chores,todos,stars,people") != 1 {
 		t.Fatalf("published %v", events)
 	}
 

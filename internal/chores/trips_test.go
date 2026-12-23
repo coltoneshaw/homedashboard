@@ -195,7 +195,7 @@ func TestAnExcusedJobIsNotDueAndCannotBeTicked(t *testing.T) {
 	w.owned(t, w.wrenID, "daily", 1)
 	// Fi is away Monday to Wednesday; the weekly job is not named, so it stays.
 	w.trip(t, away(w.fiID, "2026-12-14", "2026-12-16", excuse(dogs)), http.StatusCreated)
-	if events := w.published(); countOf(events, "chores.changed: chores,todos,calendar") != 1 {
+	if events := w.published(); countOf(events, "chores.changed: chores,todos,calendar,people") != 1 {
 		t.Fatalf("published %v", events)
 	}
 
@@ -285,7 +285,7 @@ func TestAHandedJobEarnsInTheStandInsName(t *testing.T) {
 	if len(earned) != 1 || earned[0].PersonID == nil || *earned[0].PersonID != w.wrenID {
 		t.Fatalf("the stars are Wren's: %+v", earned)
 	}
-	if events := w.published(); countOf(events, "chores.ticked: chores,todos,stars") != 1 {
+	if events := w.published(); countOf(events, "chores.ticked: chores,todos,stars,people") != 1 {
 		t.Fatalf("published %v", events)
 	}
 
@@ -384,7 +384,7 @@ func TestATripIsOnTheCalendar(t *testing.T) {
 	w := newWorld(t)
 	w.trip(t, away(w.fiID, "2026-12-16", "2026-12-18"), http.StatusCreated)
 	w.trip(t, wire.ChoreTripInput{FirstDay: "2026-12-26", LastDay: "2026-12-26", Title: "Lake house"}, http.StatusCreated)
-	if events := w.published(); countOf(events, "chores.changed: chores,todos,calendar") != 2 {
+	if events := w.published(); countOf(events, "chores.changed: chores,todos,calendar,people") != 2 {
 		t.Fatalf("published %v", events)
 	}
 

@@ -25,7 +25,7 @@ func (s *Server) registerModules(api huma.API) {
 	huma.Register(api, kit.Op("update-module", http.MethodPut, "/modules/{id}", "Switch a module on or off",
 		"Modules", auth.CapParent,
 		kit.Describe("A module that is off leaves the dock, its pages do not open and its tiles are not drawn. "+
-			"Its data is kept. Today, People and Admin cannot be switched off."), kit.Tells("module.updated", "modules", "todos")), s.updateModule)
+			"Its data is kept. Today, People and Admin cannot be switched off."), kit.Tells("module.updated", "modules", "todos", "people")), s.updateModule)
 	huma.Register(api, kit.Op("get-module-settings", http.MethodGet, "/modules/{id}/settings",
 		"What a parent has set for a module", "Modules", auth.CapWall,
 		kit.Describe("One JSON object whose shape is the module's own. A module nothing has been set for answers `{}`.")),

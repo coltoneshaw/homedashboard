@@ -92,3 +92,31 @@ func TestTickingTheTodoForSomeone(t *testing.T) {
 		})
 	}
 }
+
+// TestTickingATodoLowersWhatThePeopleListSays holds the whole path: the tick
+// tells the people topic, and GET /people then shows one less left.
+func TestTickingATodoLowersWhatThePeopleListSays(t *testing.T) {
+	t.Parallel()
+	w := newWorld(t)
+	id := w.owned(t, w.fiID, "daily", 1)
+	left := func() int {
+		resp := apitest.Do(t, w.parent, http.MethodGet, "/api/v1/people", nil)
+		apitest.WantStatus(t, resp, http.StatusOK)
+		for _, p := range apitest.Decode[wire.PersonList](t, resp).People {
+			if p.ID == w.fiID {
+				return p.LeftCount
+			}
+		}
+		t.Fatal("Fi is not in the people list")
+		return 0
+	}
+	before := left()
+	w.published()
+	apitest.WantStatus(t, apitest.Do(t, w.fi, http.MethodPut, todoDonePath(id), nil), http.StatusOK)
+	if got := left(); got != before-1 {
+		t.Fatalf("left after the tick: %d, want %d", got, before-1)
+	}
+	if events := w.published(); countOf(events, "chores.ticked: chores,todos,stars,people") != 1 {
+		t.Fatalf("the tick told %v, want the people topic", events)
+	}
+}

@@ -183,12 +183,12 @@ func (s *Service) registerTripRoutes(api huma.API) {
 		"Chores", auth.CapParent, kit.Status(http.StatusCreated),
 		kit.Describe("Excuses or hands over the traveler's jobs for the days. 409 when they already have a trip in "+
 			"those days, 422 for a job that is not theirs or a stand-in who is the traveler."),
-		kit.Tells(eventChanged, ID, tripTodos, tripCalendar)), s.addTrip)
+		kit.Tells(eventChanged, ID, tripTodos, tripCalendar, "people")), s.addTrip)
 	huma.Register(api, kit.Op("change-chore-trip", http.MethodPut, "/chores/trips/{id}", "Change a trip",
-		"Chores", auth.CapParent, kit.Tells(eventChanged, ID, tripTodos, tripCalendar)), s.changeTrip)
+		"Chores", auth.CapParent, kit.Tells(eventChanged, ID, tripTodos, tripCalendar, "people")), s.changeTrip)
 	huma.Register(api, kit.Op("remove-chore-trip", http.MethodDelete, "/chores/trips/{id}", "Remove a trip",
 		"Chores", auth.CapParent, kit.Status(http.StatusNoContent),
-		kit.Tells(eventChanged, ID, tripTodos, tripCalendar)), s.removeTrip)
+		kit.Tells(eventChanged, ID, tripTodos, tripCalendar, "people")), s.removeTrip)
 }
 
 func toWireTrip(t *trip) wire.ChoreTrip {
