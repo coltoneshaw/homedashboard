@@ -16,6 +16,11 @@ type MealRecipeSummary struct {
 	// EditURL is where the recipe is edited, in Mealie. Only a parent is sent
 	// it, and only once the address is set in Admin.
 	EditURL string `json:"editUrl,omitempty"`
+	// ImageVersion names the recipe's picture and changes when the picture
+	// does; left out for a recipe with none. GET /meals/recipes/{id}/image
+	// serves it: ask with ?v= set to this so a screen keeps the old one until
+	// there is a new one.
+	ImageVersion string `json:"imageVersion,omitempty"`
 }
 
 // MealRecipeList is the answer from GET /api/v1/meals/recipes: the recipes
@@ -104,10 +109,13 @@ type MealPlanDay struct {
 	Servings     *int   `json:"servings,omitempty"`
 	// TotalMin is the recipe's prep and cook minutes together; left out for a
 	// day with no recipe, one whose recipe is gone, or a sum of 0.
-	TotalMin *int           `json:"totalMin,omitempty" minimum:"1"`
-	Note     string         `json:"note,omitempty"`
-	ToBuy    MealToBuy      `json:"toBuy"`
-	Prep     []MealPlanPrep `json:"prep"`
+	TotalMin *int   `json:"totalMin,omitempty" minimum:"1"`
+	Note     string `json:"note,omitempty"`
+	// ImageVersion is the day's recipe's, as on MealRecipeSummary; left out
+	// for a day with no recipe or a recipe with no picture.
+	ImageVersion string         `json:"imageVersion,omitempty"`
+	ToBuy        MealToBuy      `json:"toBuy"`
+	Prep         []MealPlanPrep `json:"prep"`
 }
 
 // MealPlan is the answer from GET /api/v1/meals/plan: one entry for every date

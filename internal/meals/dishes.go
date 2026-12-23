@@ -1,0 +1,98 @@
+package meals
+
+import (
+	"bytes"
+	"fmt"
+	"image"
+	"image/color"
+	"image/jpeg"
+	"math"
+)
+
+// A drawn dish is a plate seen from above on a table, in colors that follow
+// from the dinner's place in the list. The stand-in Mealie serves it as a
+// recipe's picture and the seed keeps it, so a wall on sample dinners shows
+// pictures. Nothing here is a photograph of anything.
+const (
+	dishW = 480
+	dishH = 320
+)
+
+// dishless is the sample dinner that has no picture, so the wall also shows a
+// recipe without one.
+const dishless = 5
+
+// SampleImageToken is the token Mealie names the n-th sample dinner's picture
+// by, "" for the one with none.
+func SampleImageToken(n int) string {
+	if n == dishless || n < 0 || n >= len(dinners) {
+		return ""
+	}
+	return fmt.Sprintf("dish%d", n)
+}
+
+// SampleImage draws the n-th sample dinner's picture as a JPEG of a few
+// kilobytes. It is the same bytes every time.
+func SampleImage(n int) ([]byte, error) {
+	hue := math.Mod(float64(n)*0.17+0.05, 1)
+	table, plate := hsv(hue, 0.35, 0.55), color.RGBA{R: 244, G: 241, B: 236, A: 255}
+	food := hsv(math.Mod(hue+0.45, 1), 0.65, 0.85)
+	green := color.RGBA{R: 84, G: 140, B: 70, A: 255}
+	img := image.NewRGBA(image.Rect(0, 0, dishW, dishH))
+	cx, cy := float64(dishW)/2, float64(dishH)/2
+	for y := range dishH {
+		for x := range dishW {
+			dx, dy := float64(x)-cx, float64(y)-cy
+			d := math.Hypot(dx, dy)
+			c := mixRGBA(table, hsv(hue, 0.4, 0.3), float64(y)/dishH)
+			switch {
+			case d < 118:
+				c = food
+				// A few dabs of green around the food.
+				if a := math.Atan2(dy, dx)*3 + float64(n); d > 30 && math.Sin(a*2) > 0.8 && math.Mod(d, 28) < 9 {
+					c = green
+				}
+			case d < 128:
+				c = mixRGBA(plate, table, 0.25)
+			case d < 150:
+				c = plate
+			case d < 158:
+				c = mixRGBA(table, color.RGBA{A: 255}, 0.35)
+			}
+			img.Set(x, y, c)
+		}
+	}
+	var out bytes.Buffer
+	if err := jpeg.Encode(&out, img, &jpeg.Options{Quality: 70}); err != nil {
+		return nil, fmt.Errorf("meals: draw dish %d: %w", n, err)
+	}
+	return out.Bytes(), nil
+}
+
+func mixRGBA(a, b color.RGBA, t float64) color.RGBA {
+	m := func(x, y uint8) uint8 { return uint8(float64(x)*(1-t) + float64(y)*t) }
+	return color.RGBA{R: m(a.R, b.R), G: m(a.G, b.G), B: m(a.B, b.B), A: 255}
+}
+
+// hsv is a color from hue, saturation and value, each 0 to 1.
+func hsv(h, s, v float64) color.RGBA {
+	i := int(h * 6)
+	f := h*6 - float64(i)
+	p, q, t := v*(1-s), v*(1-f*s), v*(1-(1-f)*s)
+	var r, g, b float64
+	switch i % 6 {
+	case 0:
+		r, g, b = v, t, p
+	case 1:
+		r, g, b = q, v, p
+	case 2:
+		r, g, b = p, v, t
+	case 3:
+		r, g, b = p, q, v
+	case 4:
+		r, g, b = t, p, v
+	default:
+		r, g, b = v, p, q
+	}
+	return color.RGBA{R: uint8(r * 255), G: uint8(g * 255), B: uint8(b * 255), A: 255}
+}

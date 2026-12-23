@@ -22,13 +22,15 @@ type recipe struct {
 	SourceURL    string
 	SourceSlug   string
 	CookPersonID *int64
+	// ImageToken is Mealie's name for the recipe's picture, "" for none.
+	ImageToken string
 }
 
-const recipeColumns = `id, title, description, source_id, source_updated_at, servings, prep_min, cook_min, note, source_url, source_slug, cook_person_id`
+const recipeColumns = `id, title, description, source_id, source_updated_at, servings, prep_min, cook_min, note, source_url, source_slug, cook_person_id, image_token`
 
 func scanRecipe(row store.Row) (recipe, error) {
 	var r recipe
-	err := row.Scan(&r.ID, &r.Title, &r.Description, &r.SourceID, &r.SourceAt, &r.Servings, &r.PrepMin, &r.CookMin, &r.Note, &r.SourceURL, &r.SourceSlug, &r.CookPersonID)
+	err := row.Scan(&r.ID, &r.Title, &r.Description, &r.SourceID, &r.SourceAt, &r.Servings, &r.PrepMin, &r.CookMin, &r.Note, &r.SourceURL, &r.SourceSlug, &r.CookPersonID, &r.ImageToken)
 	return r, err
 }
 
@@ -93,10 +95,10 @@ func getRecipe(ctx context.Context, q store.Querier, id int64) (recipe, error) {
 func insertRecipe(ctx context.Context, q store.Querier, r *recipe, at time.Time) (int64, error) {
 	return store.QueryOne(ctx, q, "insert recipe", store.Value[int64], `
 		INSERT INTO meal_recipes (title, description, source_id, source_updated_at, servings, prep_min, cook_min,
-		                          note, source_url, source_slug, cook_person_id, created_at, updated_at)
-		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $12)
+		                          note, source_url, source_slug, cook_person_id, image_token, created_at, updated_at)
+		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $13)
 		RETURNING id`,
-		r.Title, r.Description, r.SourceID, r.SourceAt, r.Servings, r.PrepMin, r.CookMin, r.Note, r.SourceURL, r.SourceSlug, r.CookPersonID, at)
+		r.Title, r.Description, r.SourceID, r.SourceAt, r.Servings, r.PrepMin, r.CookMin, r.Note, r.SourceURL, r.SourceSlug, r.CookPersonID, r.ImageToken, at)
 }
 
 // updateSourced rewrites what the source owns of a recipe: not the cook. It
@@ -105,9 +107,9 @@ func updateSourced(ctx context.Context, q store.Querier, r *recipe, at time.Time
 	return store.ExecOne(ctx, q, fmt.Sprintf("update recipe %d", r.ID), `
 		UPDATE meal_recipes
 		SET title = $2, description = $3, source_updated_at = $4, servings = $5, prep_min = $6, cook_min = $7,
-		    note = $8, source_url = $9, source_slug = $10, archived_at = NULL, updated_at = $11
+		    note = $8, source_url = $9, source_slug = $10, image_token = $11, archived_at = NULL, updated_at = $12
 		WHERE id = $1`,
-		r.ID, r.Title, r.Description, r.SourceAt, r.Servings, r.PrepMin, r.CookMin, r.Note, r.SourceURL, r.SourceSlug, at)
+		r.ID, r.Title, r.Description, r.SourceAt, r.Servings, r.PrepMin, r.CookMin, r.Note, r.SourceURL, r.SourceSlug, r.ImageToken, at)
 }
 
 // recipeBySource finds a recipe by the source's id, archived or not.
@@ -231,6 +233,7 @@ type known struct {
 	SourceID string
 	Title    string
 	At       *time.Time
+	Image    string
 	Archived bool
 }
 
@@ -238,9 +241,9 @@ type known struct {
 func knownSources(ctx context.Context, q store.Querier) ([]known, error) {
 	return store.QueryAll(ctx, q, "list sourced recipes", func(r store.Row) (known, error) {
 		var k known
-		err := r.Scan(&k.SourceID, &k.Title, &k.At, &k.Archived)
+		err := r.Scan(&k.SourceID, &k.Title, &k.At, &k.Image, &k.Archived)
 		return k, err
-	}, `SELECT source_id, title, source_updated_at, archived_at IS NOT NULL FROM meal_recipes WHERE source_id IS NOT NULL`)
+	}, `SELECT source_id, title, source_updated_at, image_token, archived_at IS NOT NULL FROM meal_recipes WHERE source_id IS NOT NULL`)
 }
 
 // setCook says who usually cooks a recipe.

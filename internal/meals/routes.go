@@ -27,6 +27,7 @@ func (s *Service) Routes(api huma.API) {
 	huma.Register(api, kit.Op("get-meal-recipe", http.MethodGet, "/meals/recipes/{id}", "One recipe", "Meals", auth.CapWall,
 		kit.Describe("With its ingredients, steps and prep steps. servings scales every quantity; left out, it is the recipe's own. An archived recipe is not found.")),
 		s.get)
+	s.registerImageRoute(api)
 	s.registerPlanRoutes(api)
 	s.registerGroceryRoutes(api)
 }
@@ -35,6 +36,7 @@ func toSummary(r *recipe, edit editBase) wire.MealRecipeSummary {
 	return wire.MealRecipeSummary{
 		ID: r.ID, Title: r.Title, CookPersonID: r.CookPersonID, PrepMin: r.PrepMin, CookMin: r.CookMin,
 		Servings: r.Servings, Note: r.Note, Description: r.Description, EditURL: editURL(edit.base, edit.group, r.SourceSlug),
+		ImageVersion: r.ImageToken,
 	}
 }
 

@@ -162,10 +162,11 @@ func (s *Service) groupSlug(ctx context.Context) (string, error) {
 
 // listed is one row of Mealie's recipe list.
 type listed struct {
-	ID        string `json:"id"`
-	Slug      string `json:"slug"`
-	Name      string `json:"name"`
-	UpdatedAt string `json:"updatedAt"`
+	ID        string  `json:"id"`
+	Slug      string  `json:"slug"`
+	Name      string  `json:"name"`
+	UpdatedAt string  `json:"updatedAt"`
+	Image     *string `json:"image"`
 }
 
 type listPageOut struct {
@@ -248,7 +249,7 @@ func (s *Service) pull(ctx context.Context, conn *outside.Conn) (home.SyncReport
 			continue
 		}
 		at := mealieTime(it.UpdatedAt)
-		if k, ok := kept[it.ID]; ok && !k.Archived && at != nil && k.At != nil && k.At.Equal(*at) {
+		if k, ok := kept[it.ID]; ok && !k.Archived && at != nil && k.At != nil && k.At.Equal(*at) && k.Image == imageTokenOf(it.Image) {
 			continue
 		}
 		var full mealieRecipe

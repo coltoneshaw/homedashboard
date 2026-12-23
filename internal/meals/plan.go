@@ -66,11 +66,12 @@ type planned struct {
 	Servings     *int
 	Note         string
 	RecipeMin    int
+	ImageToken   string
 }
 
 func scanPlanned(row store.Row) (planned, error) {
 	var p planned
-	err := row.Scan(&p.ID, &p.On, &p.Title, &p.RecipeID, &p.CookPersonID, &p.ServeTime, &p.Servings, &p.Note, &p.RecipeMin)
+	err := row.Scan(&p.ID, &p.On, &p.Title, &p.RecipeID, &p.CookPersonID, &p.ServeTime, &p.Servings, &p.Note, &p.RecipeMin, &p.ImageToken)
 	return p, err
 }
 
@@ -80,7 +81,7 @@ const planColumns = `
 	COALESCE(p.cook_person_id, r.cook_person_id),
 	to_char(p.serve_time, 'HH24:MI'),
 	COALESCE(p.servings, r.servings), p.note,
-	COALESCE(r.prep_min + r.cook_min, 0)`
+	COALESCE(r.prep_min + r.cook_min, 0), COALESCE(r.image_token, '')`
 
 // plannedBetween returns the planned days from one date to another, in order.
 func plannedBetween(ctx context.Context, q store.Querier, from, to dates.Date) ([]planned, error) {
@@ -158,7 +159,7 @@ func toDay(p *planned, dinnerTime dates.TimeOfDay, toBuy wire.MealToBuy) wire.Me
 	return wire.MealPlanDay{
 		TotalMin: total,
 		Date:     p.On.String(), Planned: true, Title: p.Title, RecipeID: p.RecipeID, CookPersonID: p.CookPersonID,
-		ServeTime: serve, Servings: p.Servings, Note: p.Note,
+		ServeTime: serve, Servings: p.Servings, Note: p.Note, ImageVersion: p.ImageToken,
 		ToBuy: toBuy, Prep: []wire.MealPlanPrep{},
 	}
 }

@@ -11,6 +11,8 @@ package meals
 import (
 	"context"
 	"fmt"
+	"sync"
+	"time"
 
 	"github.com/coltoneshaw/homedashboard/internal/auth"
 	"github.com/coltoneshaw/homedashboard/internal/dates"
@@ -25,10 +27,20 @@ const ID = "meals"
 // home.DinnerSource.
 type Service struct {
 	deps home.Deps
+
+	mu sync.Mutex
+	// loading are the picture reads in flight, by recipe id, so that two
+	// first asks for one picture call Mealie once.
+	loading map[int64]chan struct{}
+	// failed is when a picture last failed to be fetched. Memory only: a
+	// restart forgets it, which at worst asks again.
+	failed map[imageAsk]time.Time
 }
 
 // New builds the service.
-func New(deps home.Deps) *Service { return &Service{deps: deps} }
+func New(deps home.Deps) *Service {
+	return &Service{deps: deps, loading: map[int64]chan struct{}{}, failed: map[imageAsk]time.Time{}}
+}
 
 // Key names the to-do source.
 func (s *Service) Key() string { return "mealPrep" }

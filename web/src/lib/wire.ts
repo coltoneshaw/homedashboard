@@ -2205,6 +2205,13 @@ export interface MealRecipeSummary {
    * it, and only once the address is set in Admin.
    */
   editUrl?: string;
+  /**
+   * ImageVersion names the recipe's picture and changes when the picture
+   * does; left out for a recipe with none. GET /meals/recipes/{id}/image
+   * serves it: ask with ?v= set to this so a screen keeps the old one until
+   * there is a new one.
+   */
+  imageVersion?: string;
 }
 /**
  * MealRecipeList is the answer from GET /api/v1/meals/recipes: the recipes
@@ -2316,6 +2323,11 @@ export interface MealPlanDay {
    */
   totalMin?: number /* int */;
   note?: string;
+  /**
+   * ImageVersion is the day's recipe's, as on MealRecipeSummary; left out
+   * for a day with no recipe or a recipe with no picture.
+   */
+  imageVersion?: string;
   toBuy: MealToBuy;
   prep: MealPlanPrep[];
 }
