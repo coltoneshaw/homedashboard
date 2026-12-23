@@ -1,4 +1,12 @@
-import { Box, Group, Indicator, Popover, Stack, VisuallyHidden } from '@mantine/core';
+import {
+  Box,
+  Group,
+  Indicator,
+  Popover,
+  Stack,
+  UnstyledButton,
+  VisuallyHidden,
+} from '@mantine/core';
 import { IconArrowsMaximize, IconClock, IconClockOff, IconInfoCircle } from '@tabler/icons-react';
 import type { PaperProps } from '@mantine/core';
 import { use, useLayoutEffect, useRef, useState } from 'react';
@@ -93,6 +101,14 @@ interface TileProperties extends Pick<PaperProps, 'h'> {
   a tile whose content folds with its width (the week's day cards).
   */
   isGrowing?: boolean;
+  /**
+  Makes the whole tile one target: pressing anywhere on it does this. Buttons and links inside keep their own action. Say what it does in `pressLabel`.
+  */
+  onPress?: () => void;
+  /**
+  What the whole-tile target is called to a screen reader: "Open the recipe for Tacos".
+  */
+  pressLabel?: string;
   children: ReactNode;
 }
 
@@ -153,6 +169,8 @@ export function Tile({
   h = '100%',
   isGrowing = false,
   isLabelWrapping = false,
+  onPress,
+  pressLabel,
   children,
 }: TileProperties) {
   const frame = use(TileFrameContext);
@@ -181,9 +199,13 @@ export function Tile({
       kind={surface}
       // On a board the surface is the tile's box: what does not fit is cut at its edge
       // and never drawn over the next tile or the note under it.
-      className={
-        frame ? `${pick(classes, 'surface')} ${pick(classes, 'placed')}` : pick(classes, 'surface')
-      }
+      className={[
+        pick(classes, 'surface'),
+        frame ? pick(classes, 'placed') : undefined,
+        onPress ? pick(classes, 'pressable') : undefined,
+      ]
+        .filter(Boolean)
+        .join(' ')}
       {...(color && !isOff ? { bg: color } : {})}
       {...(isRaised && tone !== 'dark' && tone !== 'night' ? { shadow: 'md' } : {})}
     >
@@ -245,6 +267,13 @@ export function Tile({
                 ) : null}
               </Group>
             </Group>
+          ) : null}
+          {onPress && !arranging ? (
+            <UnstyledButton
+              className={pick(classes, 'press')}
+              aria-label={pressLabel ?? `Open ${name}`}
+              onClick={onPress}
+            />
           ) : null}
           {count > 0 ? <VisuallyHidden>{`${count} ${countLabel}`}</VisuallyHidden> : null}
           {arranging ? (
