@@ -3,6 +3,7 @@ package goals_test
 import (
 	"fmt"
 	"net/http"
+	"reflect"
 	"slices"
 	"testing"
 
@@ -477,6 +478,32 @@ func TestDeleteGoal(t *testing.T) {
 			w.forParents(t, goals.GoalThing(g.Goal.ID))
 			return g
 		}, func(t *testing.T) *apitest.Client { return w.env.AsPerson(t, w.finn.ID) }, http.StatusNotFound, "", true},
+		{
+			"a kid who owns the goal is refused", func(t *testing.T) goals.MadeGoal {
+				return goals.AHabit(t, w.db, goals.PlacedIn(box), goals.ForEach(w.finn))
+			},
+			func(t *testing.T) *apitest.Client { return w.env.AsPerson(t, w.finn.ID) }, http.StatusForbidden, "", true,
+		},
+		{
+			"a supporter is refused", func(t *testing.T) goals.MadeGoal {
+				return goals.AHabit(t, w.db, goals.PlacedIn(box), goals.ForEach(w.wren), goals.SupportedBy(w.finn))
+			},
+			func(t *testing.T) *apitest.Client { return w.env.AsPerson(t, w.finn.ID) }, http.StatusForbidden, "", true,
+		},
+		{
+			"a write token is refused", func(t *testing.T) goals.MadeGoal { return goals.AHabit(t, w.db, goals.PlacedIn(box)) },
+			func(t *testing.T) *apitest.Client { return w.env.AsService(t, "write") }, http.StatusForbidden, "", true,
+		},
+		{
+			"an admin token deletes an empty goal", func(t *testing.T) goals.MadeGoal { return goals.AHabit(t, w.db, goals.PlacedIn(box)) },
+			func(t *testing.T) *apitest.Client { return w.env.AsService(t, "admin") }, http.StatusNoContent, "", false,
+		},
+		{"a hidden goal with an entry is 404, not 409", func(t *testing.T) goals.MadeGoal {
+			g := goals.AHabit(t, w.db, goals.PlacedIn(box))
+			entryOn(t, g)
+			w.forParents(t, goals.GoalThing(g.Goal.ID))
+			return g
+		}, func(t *testing.T) *apitest.Client { return w.env.AsPerson(t, w.finn.ID) }, http.StatusNotFound, "", true},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			g := tc.make(t)
@@ -504,8 +531,15 @@ func TestDeleteGoal(t *testing.T) {
 			}
 		})
 	}
-	t.Run("an unknown goal is 404", func(t *testing.T) {
-		apitest.WantStatus(t, send(t, w.parent(t), http.MethodDelete, path(999999), nil), http.StatusNotFound)
+	t.Run("an unknown goal and a hidden one answer the same", func(t *testing.T) {
+		hidden := goals.AHabit(t, w.db, goals.PlacedIn(box))
+		w.forParents(t, goals.GoalThing(hidden.Goal.ID))
+		kid := w.env.AsPerson(t, w.finn.ID)
+		unknown := apitest.Decode[apitest.Problem](t, send(t, kid, http.MethodDelete, path(999999), nil))
+		seen := apitest.Decode[apitest.Problem](t, send(t, kid, http.MethodDelete, path(hidden.Goal.ID), nil))
+		if unknown.Status != http.StatusNotFound || !reflect.DeepEqual(unknown, seen) {
+			t.Errorf("unknown answers %+v, hidden answers %+v", unknown, seen)
+		}
 	})
 	t.Run("the container is left alone", func(t *testing.T) {
 		g := goals.AHabit(t, w.db, goals.PlacedIn(box))
