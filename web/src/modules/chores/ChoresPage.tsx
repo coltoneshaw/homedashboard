@@ -8,6 +8,7 @@ How the Chores screen starts: a 2x1 of jobs for each person the server sends, an
 */
 function defaultsFor(personIds: readonly number[]): readonly Placement[] {
   return [
+    { id: 'chores.race', widget: 'chores.race', size: '2x1' },
     ...personIds.map((personId): Placement => ({
       id: `chores.person:${personId}`,
       widget: 'chores.person',

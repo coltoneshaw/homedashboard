@@ -1,0 +1,173 @@
+import { Box, Group, Progress, Stack } from '@mantine/core';
+import type { ChoresBoard } from '@/lib/wire';
+import type { TileSize } from '@/shared/ds';
+import { PersonAvatar, personColours, Text, Tile, Title } from '@/shared/ds';
+import { MoreForParentsLine, useFamily } from '@/shared/board';
+import { QueryState } from '@/shared/ui/QueryState';
+import { useChoresBoard } from '../api/useChoresBoard';
+import { ordinal } from '../parts/ordinal';
+import type { RaceRow } from './raceRows';
+import { raceRows } from './raceRows';
+import { useTileSize } from './useMine';
+
+function changeOnLast(row: RaceRow): string | undefined {
+  if (row.last === undefined) return undefined;
+  const change = row.stars - row.last;
+  if (change === 0) return 'Same as last week';
+  return `${change > 0 ? '+' : '-'}${Math.abs(change)} on last week`;
+}
+
+function width(row: RaceRow, rows: readonly RaceRow[]): number {
+  const top = Math.max(...rows.map((one) => one.stars));
+  return top === 0 ? 0 : (row.stars / top) * 100;
+}
+
+function Place({ row }: { row: RaceRow }) {
+  return (
+    <Title order={3} w="1.5em" ta="center" aria-label={row.place ? ordinal(row.place) : undefined}>
+      {row.place ?? ''}
+    </Title>
+  );
+}
+
+/**
+Who leads and by how much, in words: "Fi leads by 1", "Alex and Jo tie", or nothing yet.
+*/
+function leadWords(rows: readonly RaceRow[]): string {
+  const leaders = rows.filter((row) => row.place === 1);
+  if (leaders.length === 0) return 'No stars yet';
+  if (leaders.length > 1) {
+    return `${leaders.map((row) => row.name).join(' and ')} tie`;
+  }
+  const [leader] = leaders;
+  if (!leader) return 'No stars yet';
+  const next = rows.find((row) => row.place !== 1);
+  return next ? `${leader.name} leads by ${leader.stars - next.stars}` : `${leader.name} leads`;
+}
+
+function Smallest({ rows }: { rows: readonly RaceRow[] }) {
+  const lead = rows.find((row) => row.place === 1);
+  const rest = rows.filter((row) => row !== lead);
+  const change = lead ? changeOnLast(lead) : undefined;
+  return (
+    <Stack gap="sm" flex={1}>
+      <Group wrap="nowrap" gap="sm">
+        {lead ? <PersonAvatar name={lead.name} color={lead.color} size="md" /> : null}
+        <Stack gap={0} miw={0}>
+          <Title order={3}>{leadWords(rows)}</Title>
+          {change ? <Text size="sm">{change}</Text> : null}
+        </Stack>
+      </Group>
+      {lead ? (
+        <Group gap="sm" align="baseline" wrap="nowrap">
+          <Title order={1}>{lead.stars}</Title>
+          <Title order={3}>★</Title>
+        </Group>
+      ) : null}
+      <Stack gap="xs" mt="auto">
+        {rest.map((row) => (
+          <Group key={row.id} wrap="nowrap" gap="sm">
+            <Text w="1.2em">{row.place ?? ''}</Text>
+            <PersonAvatar name={row.name} color={row.color} size="sm" />
+            <Text flex={1} miw={0} truncate>
+              {row.name}
+            </Text>
+            <Text kind="strong">{`${row.stars} ★`}</Text>
+          </Group>
+        ))}
+      </Stack>
+    </Stack>
+  );
+}
+
+function Wide({ rows, isWider }: { rows: readonly RaceRow[]; isWider: boolean }) {
+  return (
+    <Stack gap="sm" flex={1} justify="space-around">
+      {rows.map((row) => {
+        const change = changeOnLast(row);
+        return (
+          <Group key={row.id} wrap="nowrap" gap="md">
+            <Place row={row} />
+            <PersonAvatar name={row.name} color={row.color} size="md" />
+            <Text kind="strong" w="4.5em" miw={0} truncate>
+              {row.name}
+            </Text>
+            <Progress
+              flex={1}
+              size="sm"
+              value={width(row, rows)}
+              color={row.color}
+              aria-label={`${row.name}: ${row.stars} stars`}
+            />
+            {isWider && change ? <Text size="sm">{change}</Text> : null}
+            {isWider && row.left > 0 ? (
+              <Text size="sm">{`${row.left} left, up to ${row.leftStars} ★`}</Text>
+            ) : null}
+            <Text kind="strong" miw="3em" ta="right">{`${row.stars} ★`}</Text>
+          </Group>
+        );
+      })}
+    </Stack>
+  );
+}
+
+function Closing({ board }: { board: ChoresBoard }) {
+  const { people } = useFamily();
+  const winner = board.family.lastWeekWinner;
+  const who = people.find((one) => one.id === winner?.personId);
+  return (
+    <Text size="sm">
+      {winner && who ? `Last week ${who.name} won with ${winner.stars} ★. ` : ''}
+      Spending stars does not lower a place.
+    </Text>
+  );
+}
+
+function View({ board, size }: { board: ChoresBoard; size: TileSize }) {
+  const { people } = useFamily();
+  const rows = raceRows(board, people);
+  return (
+    <Tile label="Star race" hint={size === '1x1' ? 'This week' : 'Resets Monday'}>
+      {rows.every((row) => row.stars === 0) ? <Text tone="quiet">No stars yet</Text> : null}
+      {size === '1x1' && rows.some((row) => row.stars > 0) ? <Smallest rows={rows} /> : null}
+      {size !== '1x1' && rows.some((row) => row.stars > 0) ? (
+        <Wide rows={rows} isWider={size === '4x1'} />
+      ) : null}
+      {size === '4x1' && rows.some((row) => row.stars > 0) ? <Closing board={board} /> : null}
+      <Box>
+        <MoreForParentsLine isMore={board.isMoreForParents} />
+      </Box>
+    </Tile>
+  );
+}
+
+/**
+Who is ahead in the week's star race, as the server sends it: only the people it sent stars for are drawn, and a line says when there is more for the parents.
+*/
+export function RaceTile() {
+  const query = useChoresBoard();
+  const size = useTileSize();
+  return (
+    <QueryState query={query} errorTitle="Could not load the race">
+      {(board) => <View board={board} size={size} />}
+    </QueryState>
+  );
+}
+
+/**
+The tile with made-up people, for the gallery: nothing is asked of the server.
+*/
+export function RacePreview() {
+  const size = useTileSize();
+  const [a, b, c] = personColours;
+  const rows: RaceRow[] = [
+    { id: 2, name: 'Jo', color: b.value, stars: 9, place: 1, last: 7, left: 1, leftStars: 2 },
+    { id: 1, name: 'Alex', color: a.value, stars: 7, place: 2, last: 8, left: 2, leftStars: 3 },
+    { id: 3, name: 'Fi', color: c.value, stars: 5, place: 3, last: 5, left: 3, leftStars: 4 },
+  ];
+  return (
+    <Tile label="Star race" hint={size === '1x1' ? 'This week' : 'Resets Monday'}>
+      {size === '1x1' ? <Smallest rows={rows} /> : <Wide rows={rows} isWider={size === '4x1'} />}
+    </Tile>
+  );
+}
