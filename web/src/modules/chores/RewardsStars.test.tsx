@@ -1,6 +1,6 @@
-import { screen } from '@testing-library/react';
+import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import type { StarAdjust, StarRules } from '@/lib/wire';
 import { refuse, renderAdmin } from '@/test/renderUi';
 import {
@@ -15,11 +15,13 @@ import {
 } from '@/test/wireFixtures';
 import { choresModule } from './module';
 
-interface Options {
-  onWrite?: () => Response;
+interface Refusals {
+  rules?: Response;
+  adjust?: Response;
+  refund?: Response;
 }
 
-function serverWith(options: Options = {}) {
+function serverWith(refusals: Refusals = {}) {
   let balance = 12;
   let rules = starRules({ spinCost: 20 });
   let isGivenBack = false;
@@ -32,21 +34,15 @@ function serverWith(options: Options = {}) {
     'GET /stars/rules': () => rules,
     'PUT /stars/rules': ({ body }: { body: StarRules }) => {
       rulesSent.push(body);
-      const refused = options.onWrite?.();
-      if (refused) return refused;
+      if (refusals.rules) return refusals.rules;
       rules = body;
       return body;
     },
     'POST /stars/adjust': ({ body }: { body: StarAdjust }) => {
       adjusts.push(body);
-      const refused = options.onWrite?.();
-      if (refused) return refused;
+      if (refusals.adjust) return refusals.adjust;
       balance += body.amount;
-      return starEntry({
-        kind: 'adjust',
-        amount: body.amount,
-        note: body.note,
-      });
+      return starEntry({ kind: 'adjust', amount: body.amount, note: body.note });
     },
     'GET /stars/ledger': () =>
       starLedger({
@@ -55,17 +51,11 @@ function serverWith(options: Options = {}) {
             id: 3,
             kind: 'adjust',
             amount: -3,
-            source: '',
+            source: 'admin',
             note: 'Lost bet',
             at: '2026-12-14T09:00:00Z',
           },
-          starEntry({
-            id: 2,
-            kind: 'earn',
-            amount: 2,
-            personId: 1,
-            source: 'Feed the cat',
-          }),
+          starEntry({ id: 2, kind: 'earn', amount: 2, personId: 1, source: 'chore', note: '' }),
         ],
       }),
     'GET /rewards/redemptions': () =>
@@ -78,13 +68,7 @@ function serverWith(options: Options = {}) {
             personId: 1,
             isRefunded: isGivenBack,
           }),
-          redemption({
-            id: 8,
-            title: 'Extra screen time',
-            cost: 5,
-            personId: 2,
-            isRefunded: true,
-          }),
+          redemption({ id: 8, title: 'Extra screen time', cost: 5, personId: 2, isRefunded: true }),
         ],
       }),
     'POST /rewards/redemptions/{id}/refund': ({
@@ -93,8 +77,7 @@ function serverWith(options: Options = {}) {
       path: Record<string, string>;
     }) => {
       refunds.push(id);
-      const refused = options.onWrite?.();
-      if (refused) return refused;
+      if (refusals.refund) return refusals.refund;
       isGivenBack = true;
       return redemption({ id: Number(id), isRefunded: true });
     },
@@ -102,95 +85,256 @@ function serverWith(options: Options = {}) {
   return { api, rulesSent, adjusts, refunds };
 }
 
+/**
+Holds every write until the returned function is called, so a second press lands while the first is still out.
+*/
+function holdWrites() {
+  const real = fetch;
+  const gate: { open: () => void; wait: Promise<void> } = {
+    open: () => undefined,
+    wait: Promise.resolve(),
+  };
+  gate.wait = new Promise<void>((resolve) => {
+    gate.open = resolve;
+  });
+  vi.stubGlobal('fetch', async (input: RequestInfo | URL, init?: RequestInit) => {
+    if (init?.method && init.method !== 'GET') await gate.wait;
+    return real(input, init);
+  });
+  return gate.open;
+}
+
+async function fillAdjust(way: string, amount: string, note: string) {
+  await userEvent.selectOptions(await screen.findByRole('combobox', { name: /What to do/ }), way);
+  const stars = screen.getByRole('textbox', { name: /How many stars/ });
+  await userEvent.clear(stars);
+  await userEvent.type(stars, amount);
+  const noteBox = screen.getByRole('textbox', { name: /Note/ });
+  await userEvent.clear(noteBox);
+  if (note !== '') await userEvent.type(noteBox, note, { delay: null });
+}
+
+async function giveBack() {
+  await userEvent.click(await screen.findByRole('button', { name: 'Give back Pick the movie' }));
+  return screen.findByRole('dialog');
+}
+
 describe('Rewards Admin, stars', () => {
-  it('shows the bank, the ledger and the choices as sent', async () => {
+  it('shows the bank, the ledger and the choices as sent, with the note in For', async () => {
     renderAdmin(choresModule, 'rewards', { api: serverWith().api });
     expect(await screen.findByText('12 stars in the bank')).toBeVisible();
-    expect(
-      await screen.findByRole('row', {
-        name: /Adjusted.*Family.*Lost bet.*-3/,
-      }),
-    ).toBeVisible();
-    expect(screen.getByRole('row', { name: /Earned.*Alex.*Feed the cat.*\+2/ })).toBeVisible();
+    const adjusted = await screen.findByRole('row', { name: /Adjusted.*Family.*Lost bet.*-3/ });
+    expect(adjusted).not.toHaveTextContent(/admin/);
+    const earned = screen.getByRole('row', { name: /Earned.*Alex.*\+2/ });
+    expect(earned).not.toHaveTextContent(/chore/);
     expect(await screen.findByRole('button', { name: 'Give back Pick the movie' })).toBeVisible();
     expect(screen.queryByRole('button', { name: 'Give back Extra screen time' })).toBeNull();
   });
 
-  it('saves the spin cost with the other rules as the server held them', async () => {
+  it('offers a spin cost in steps of 5 from 5 to 200 and saves it with the other rules', async () => {
     const server = serverWith();
     renderAdmin(choresModule, 'rewards', { api: server.api });
-    const cost = await screen.findByRole('textbox', {
-      name: /Stars a spin costs/,
-    });
+    const cost = await screen.findByRole('combobox', { name: /Stars a spin costs/ });
+    const offered = within(cost)
+      .getAllByRole('option')
+      .map((option) => option.textContent);
+    expect(offered).toHaveLength(40);
+    expect(offered[0]).toBe('5');
+    expect(offered.at(-1)).toBe('200');
     expect(cost).toHaveValue('20');
-    await userEvent.clear(cost);
-    await userEvent.type(cost, '30');
+    await userEvent.selectOptions(cost, '35');
     await userEvent.click(screen.getByRole('button', { name: 'Save' }));
-    await screen.findByDisplayValue('30');
+    await screen.findByDisplayValue('35');
     expect(server.rulesSent).toEqual([
-      { starsPerWeeklyJob: 2, starsPerMonthlyJob: 4, spinCost: 30 },
+      { starsPerWeeklyJob: 2, starsPerMonthlyJob: 4, spinCost: 35 },
     ]);
   });
 
   it.each([
-    { name: 'adds', typed: '5', amount: 5, balance: '17 stars in the bank' },
+    {
+      name: 'adds',
+      way: 'Add',
+      typed: '5',
+      amount: 5,
+      button: 'Add 5 stars',
+      balance: '17 stars in the bank',
+    },
     {
       name: 'takes out',
-      typed: '-4',
+      way: 'Take out',
+      typed: '4',
       amount: -4,
+      button: 'Take out 4 stars',
       balance: '8 stars in the bank',
     },
-  ])('$name stars with a note and shows the bank the server answers with', async (row) => {
+    {
+      name: 'adds the most',
+      way: 'Add',
+      typed: '500',
+      amount: 500,
+      button: 'Add 500 stars',
+      balance: '512 stars in the bank',
+    },
+    {
+      name: 'takes out one',
+      way: 'Take out',
+      typed: '1',
+      amount: -1,
+      button: 'Take out 1 star',
+      balance: '11 stars in the bank',
+    },
+  ])('$name stars and shows the bank the server answers with', async (row) => {
     const server = serverWith();
     renderAdmin(choresModule, 'rewards', { api: server.api });
-    const amount = await screen.findByRole('textbox', {
-      name: /Stars to add or take out/,
-    });
-    await userEvent.clear(amount);
-    await userEvent.type(amount, row.typed);
-    await userEvent.type(screen.getByRole('textbox', { name: /Note/ }), '  Helped with the move ');
-    await userEvent.click(screen.getByRole('button', { name: 'Adjust' }));
+    await fillAdjust(row.way, row.typed, '  Helped with the move ');
+    await userEvent.click(screen.getByRole('button', { name: row.button }));
     expect(await screen.findByText(row.balance)).toBeVisible();
     expect(server.adjusts).toEqual([{ amount: row.amount, note: 'Helped with the move' }]);
   });
 
-  it('asks for a note before it sends', async () => {
+  it.each([
+    { name: 'amount 0', amount: '0', note: 'Oops', say: /How many stars/ },
+    { name: 'amount 501', amount: '501', note: 'Oops', say: /How many stars/ },
+    { name: 'a note of 201 letters', amount: '3', note: 'n'.repeat(201), say: /200 letters/ },
+    { name: 'no note', amount: '3', note: '', say: 'Note is needed' },
+  ])('refuses $name on the screen and sends nothing', async ({ amount, note, say }) => {
     const server = serverWith();
     renderAdmin(choresModule, 'rewards', { api: server.api });
-    await userEvent.click(await screen.findByRole('button', { name: 'Adjust' }));
-    expect(await screen.findByText('Note is needed')).toBeVisible();
+    await fillAdjust('Add', amount, note);
+    await userEvent.click(screen.getByRole('button', { name: /^Add \d+ stars?$/ }));
+    expect(await screen.findByText(say)).toBeVisible();
     expect(server.adjusts).toEqual([]);
   });
 
-  it('gives a choice back and shows it isGivenBack back', async () => {
+  it('sends a note of 200 letters', async () => {
     const server = serverWith();
     renderAdmin(choresModule, 'rewards', { api: server.api });
-    await userEvent.click(await screen.findByRole('button', { name: 'Give back Pick the movie' }));
+    await fillAdjust('Add', '3', 'n'.repeat(200));
+    await userEvent.click(screen.getByRole('button', { name: 'Add 3 stars' }));
+    await screen.findByText('15 stars in the bank');
+    expect(server.adjusts).toEqual([{ amount: 3, note: 'n'.repeat(200) }]);
+  });
+
+  it('asks who and how many before giving a choice back, and cancel sends nothing', async () => {
+    const server = serverWith();
+    renderAdmin(choresModule, 'rewards', { api: server.api });
+    const dialog = await giveBack();
+    expect(
+      within(dialog).getByText('Give 15 stars back to Alex for Pick the movie?'),
+    ).toBeVisible();
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }));
+    expect(server.refunds).toEqual([]);
+    expect(screen.getByRole('button', { name: 'Give back Pick the movie' })).toBeVisible();
+  });
+
+  it('gives a choice back once confirmed and shows it given back', async () => {
+    const server = serverWith();
+    renderAdmin(choresModule, 'rewards', { api: server.api });
+    const dialog = await giveBack();
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Give back' }));
     await screen.findByRole('row', { name: /Pick the movie.*Given back/ });
     expect(screen.queryByRole('button', { name: 'Give back Pick the movie' })).toBeNull();
     expect(server.refunds).toEqual(['7']);
   });
 
   it.each([
-    { name: 'spin cost', sentence: 'A spin costs a multiple of 5.' },
-    { name: 'adjust', sentence: 'The bank cannot go below zero.' },
-    { name: 'refund', sentence: 'That was already isGivenBack back.' },
-  ])("shows the server's sentence when the $name is refused", async ({ name, sentence }) => {
-    const server = serverWith({ onWrite: () => refuse(422, sentence) });
+    {
+      name: 'the spin cost',
+      send: async () => {
+        await userEvent.dblClick(await screen.findByRole('button', { name: 'Save' }));
+      },
+      count: (server: ReturnType<typeof serverWith>) => server.rulesSent.length,
+    },
+    {
+      name: 'the adjust',
+      send: async () => {
+        await fillAdjust('Add', '2', 'Twice');
+        await userEvent.dblClick(screen.getByRole('button', { name: 'Add 2 stars' }));
+      },
+      count: (server: ReturnType<typeof serverWith>) => server.adjusts.length,
+    },
+    {
+      name: 'the give back',
+      send: async () => {
+        const dialog = await giveBack();
+        await userEvent.dblClick(within(dialog).getByRole('button', { name: 'Give back' }));
+      },
+      count: (server: ReturnType<typeof serverWith>) => server.refunds.length,
+    },
+  ])('sends one write when $name is pressed twice', async ({ send, count }) => {
+    const server = serverWith();
     renderAdmin(choresModule, 'rewards', { api: server.api });
-    if (name === 'spin cost') {
-      await userEvent.click(await screen.findByRole('button', { name: 'Save' }));
-    } else if (name === 'adjust') {
-      await userEvent.type(await screen.findByRole('textbox', { name: /Note/ }), 'Oops');
-      await userEvent.click(screen.getByRole('button', { name: 'Adjust' }));
-    } else {
-      await userEvent.click(
-        await screen.findByRole('button', {
-          name: 'Give back Pick the movie',
-        }),
-      );
-    }
-    expect(await screen.findByText(sentence)).toBeVisible();
+    const release = holdWrites();
+    await send();
+    release();
+    await screen.findByText('Choices');
+    await vi.waitFor(() => {
+      expect(count(server)).toBe(1);
+    });
+  });
+
+  it.each([
+    {
+      name: 'the adjust, when the bank is short',
+      refusals: () => ({
+        adjust: refuse(409, 'The bank does not hold that many stars.'),
+      }),
+      act: async () => {
+        await fillAdjust('Take out', '40', 'Too many');
+        await userEvent.click(screen.getByRole('button', { name: 'Take out 40 stars' }));
+      },
+      sentence: 'The bank does not hold that many stars.',
+      kept: () => {
+        expect(screen.getByRole('combobox', { name: /What to do/ })).toHaveValue('take');
+        expect(screen.getByRole('textbox', { name: /How many stars/ })).toHaveValue('40');
+        expect(screen.getByRole('textbox', { name: /Note/ })).toHaveValue('Too many');
+      },
+    },
+    {
+      name: 'the adjust, for a kid or a locked screen',
+      refusals: () => ({ adjust: refuse(403, 'Only a parent can do that.') }),
+      act: async () => {
+        await fillAdjust('Add', '7', 'Reward');
+        await userEvent.click(screen.getByRole('button', { name: 'Add 7 stars' }));
+      },
+      sentence: 'Only a parent can do that.',
+      kept: () => {
+        expect(screen.getByRole('textbox', { name: /How many stars/ })).toHaveValue('7');
+        expect(screen.getByRole('textbox', { name: /Note/ })).toHaveValue('Reward');
+      },
+    },
+    {
+      name: 'the spin cost',
+      refusals: () => ({ rules: refuse(422, 'A spin costs a multiple of 5.') }),
+      act: async () => {
+        await userEvent.selectOptions(
+          await screen.findByRole('combobox', { name: /Stars a spin costs/ }),
+          '35',
+        );
+        await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+      },
+      sentence: 'A spin costs a multiple of 5.',
+      kept: () => {
+        expect(screen.getByRole('combobox', { name: /Stars a spin costs/ })).toHaveValue('35');
+      },
+    },
+    {
+      name: 'the give back, for a choice already given back',
+      refusals: () => ({ refund: refuse(409, 'That choice was already given back.') }),
+      act: async () => {
+        const dialog = await giveBack();
+        await userEvent.click(within(dialog).getByRole('button', { name: 'Give back' }));
+      },
+      sentence: 'That choice was already given back.',
+      kept: () => {
+        expect(screen.getByRole('button', { name: 'Give back Pick the movie' })).toBeVisible();
+      },
+    },
+  ])('shows the server sentence when $name is refused', async (row) => {
+    renderAdmin(choresModule, 'rewards', { api: serverWith(row.refusals()).api });
+    await row.act();
+    expect(await screen.findByText(row.sentence)).toBeVisible();
     expect(screen.getByText('12 stars in the bank')).toBeVisible();
+    row.kept();
   });
 });

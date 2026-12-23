@@ -2,7 +2,7 @@ import { Stack } from '@mantine/core';
 import { useRef, useState } from 'react';
 import { PersonCell } from '@/shared/admin';
 import { useFamily, useSession } from '@/shared/board';
-import { Badge, Button, Callout, DataTable, Form, Text, Title } from '@/shared/ds';
+import { Badge, Button, Callout, ConfirmDialog, DataTable, Form, Text, Title } from '@/shared/ds';
 import type { FormField } from '@/shared/ds';
 import { QueryState } from '@/shared/ui/QueryState';
 import { whenWords } from '@/lib/dates';
@@ -38,8 +38,32 @@ function signed(amount: number): string {
   return amount > 0 ? `+${String(amount)}` : String(amount);
 }
 
+/**
+One guard for a write: a second press before the first is answered sends nothing. The flag is set at once, because pending state reaches the screen a beat late.
+*/
+function useOnce() {
+  const sending = useRef(false);
+  return (send: (settled: { onSettled: () => void }) => void) => {
+    if (sending.current) return;
+    sending.current = true;
+    send({
+      onSettled: () => {
+        sending.current = false;
+      },
+    });
+  };
+}
+
+/**
+The costs a spin can have: the server takes steps of 5 from 5 to 200.
+*/
+const spinCosts = Array.from({ length: 40 }, (_, index) => {
+  const stars = String((index + 1) * 5);
+  return { value: stars, label: stars };
+});
+
 interface CostDraft {
-  spinCost: number;
+  spinCost: string;
 }
 
 /**
@@ -48,15 +72,10 @@ What a spin costs, kept in the star rules. The other two rules are sent back as 
 export function SpinCost() {
   const rules = useStarRules();
   const save = useSetStarRules();
+  const once = useOnce();
   const [draft, setDraft] = useState<CostDraft>();
   const fields: readonly FormField<CostDraft>[] = [
-    {
-      kind: 'number',
-      key: 'spinCost',
-      label: 'Stars a spin costs',
-      min: 5,
-      max: 200,
-    },
+    { kind: 'select', key: 'spinCost', label: 'Stars a spin costs', options: spinCosts },
   ];
   return (
     <Stack gap="xs">
@@ -65,21 +84,23 @@ export function SpinCost() {
         {(held: StarRules) => (
           <Form
             fields={fields}
-            value={draft ?? { spinCost: held.spinCost }}
+            value={draft ?? { spinCost: String(held.spinCost) }}
             onChange={setDraft}
             error={save.error?.message}
             isBusy={save.isPending}
             submitLabel="Save"
             onSubmit={(done) => {
-              if (save.isPending) return;
-              save.mutate(
-                { ...held, spinCost: done.spinCost },
-                {
-                  onSuccess: () => {
-                    setDraft(undefined);
+              once((settled) => {
+                save.mutate(
+                  { ...held, spinCost: Number(done.spinCost) },
+                  {
+                    ...settled,
+                    onSuccess: () => {
+                      setDraft(undefined);
+                    },
                   },
-                },
-              );
+                );
+              });
             }}
           />
         )}
@@ -89,19 +110,47 @@ export function SpinCost() {
 }
 
 interface AdjustDraft {
+  /**
+  "add" or "take out".
+  */
+  way: string;
+  /**
+  Stars, always positive; the way gives the sign the server gets.
+  */
   amount: number;
   note: string;
 }
 
+const freshAdjust: AdjustDraft = { way: 'add', amount: 1, note: '' };
+
+/**
+What the button will do, in the words of the form: "Add 5 stars", "Take out 1 star".
+*/
+function adjustWords(draft: AdjustDraft): string {
+  const verb = draft.way === 'take' ? 'Take out' : 'Add';
+  if (Number.isNaN(draft.amount)) return verb;
+  return `${verb} ${String(draft.amount)} ${draft.amount === 1 ? 'star' : 'stars'}`;
+}
+
 const adjustFields: readonly FormField<AdjustDraft>[] = [
   {
-    kind: 'number',
-    key: 'amount',
-    label: 'Stars to add or take out',
-    min: -500,
-    max: 500,
+    kind: 'select',
+    key: 'way',
+    label: 'What to do',
+    options: [
+      { value: 'add', label: 'Add' },
+      { value: 'take', label: 'Take out' },
+    ],
   },
-  { kind: 'text', key: 'note', label: 'Note', isRequired: true },
+  { kind: 'number', key: 'amount', label: 'How many stars', min: 1, max: 500 },
+  {
+    kind: 'text',
+    key: 'note',
+    label: 'Note',
+    isRequired: true,
+    pattern: /^[\s\S]{1,200}$/,
+    patternError: 'Note can be 200 letters at most',
+  },
 ];
 
 /**
@@ -110,7 +159,8 @@ The family's bank as the server has it, and a form to put stars in or take them 
 export function AdjustBank() {
   const bank = useStarBank();
   const adjust = useAdjustStars();
-  const [draft, setDraft] = useState<AdjustDraft>({ amount: 1, note: '' });
+  const once = useOnce();
+  const [draft, setDraft] = useState<AdjustDraft>(freshAdjust);
   return (
     <Stack gap="xs">
       <Title order={3}>Star bank</Title>
@@ -123,17 +173,19 @@ export function AdjustBank() {
         onChange={setDraft}
         error={adjust.error?.message}
         isBusy={adjust.isPending}
-        submitLabel="Adjust"
+        submitLabel={adjustWords(draft)}
         onSubmit={(done) => {
-          if (adjust.isPending) return;
-          adjust.mutate(
-            { amount: done.amount, note: done.note.trim() },
-            {
-              onSuccess: () => {
-                setDraft({ amount: 1, note: '' });
+          once((settled) => {
+            adjust.mutate(
+              { amount: done.way === 'take' ? -done.amount : done.amount, note: done.note.trim() },
+              {
+                ...settled,
+                onSuccess: () => {
+                  setDraft(freshAdjust);
+                },
               },
-            },
-          );
+            );
+          });
         }}
       />
     </Stack>
@@ -170,8 +222,7 @@ export function Ledger() {
               },
               {
                 header: 'For',
-                cell: (entry) =>
-                  [entry.source, entry.note].filter((part) => part !== '').join(', '),
+                cell: (entry) => entry.note,
               },
               { header: 'Stars', cell: (entry) => signed(entry.amount) },
             ]}
@@ -196,17 +247,16 @@ export function Choices() {
   const refund = useRefundRedemption();
   const people = useAdminPeople();
   const timezone = useSession().data?.timezone ?? 'UTC';
-  // A second tap before the first is answered is not sent: pending state reaches the screen a beat late.
-  const sending = useRef(false);
+  const once = useOnce();
+  const [giving, setGiving] = useState<Redemption>();
+  const who = people.find((person) => person.id === String(giving?.personId))?.name;
+  const stars = giving?.cost ?? 0;
   const give = (redemption: Redemption) => {
-    if (sending.current) return;
-    sending.current = true;
-    refund.reset();
-    refund.mutate(redemption.id, {
-      onSettled: () => {
-        sending.current = false;
-      },
+    once((settled) => {
+      refund.reset();
+      refund.mutate(redemption.id, settled);
     });
+    setGiving(undefined);
   };
   return (
     <Stack gap="xs">
@@ -254,7 +304,7 @@ export function Choices() {
                   aria-label={`Give back ${each.title}`}
                   disabled={refund.isPending}
                   onClick={() => {
-                    give(each);
+                    setGiving(each);
                   }}
                 >
                   Give back
@@ -264,6 +314,20 @@ export function Choices() {
           />
         )}
       </QueryState>
+      <ConfirmDialog
+        opened={giving !== undefined}
+        onClose={() => {
+          setGiving(undefined);
+        }}
+        title={`Give ${String(stars)} ${stars === 1 ? 'star' : 'stars'} back${who ? ` to ${who}` : ''} for ${giving?.title ?? ''}?`}
+        confirmLabel="Give back"
+        cancelLabel="Cancel"
+        onConfirm={() => {
+          if (giving) give(giving);
+        }}
+      >
+        <Text>The stars go back in the bank.</Text>
+      </ConfirmDialog>
     </Stack>
   );
 }
