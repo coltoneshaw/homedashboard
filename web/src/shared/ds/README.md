@@ -32,9 +32,10 @@ nowhere deeper (lint-enforced), and every part is shown with its usage at
   draws only the rows that fit whole and ends with "+N more" (to the tile's
   sheet or full list, with `onMore`); with room for no row the line shows
   alone. A list never clips itself with overflow hidden or scrolls inside a
-  tile on a board. A tile whose content still runs past its foot fades there. Cards
-  (`isCards`) are `cardWidth="narrow"` for a picture with a title, never a
-  font size set around the list.
+  tile on a board. A tile whose content still runs past its foot fades there.
+  Cards (`isCards`) are wide by default, for a card of words. A poster or a
+  picture with a title is `cardWidth="narrow"`, two across on a phone. Never
+  set a font size around a list to fit more cards.
 - **Then compose.** A part is a base or a Mantine component styled by the
   theme, or a composition of them. Layout and inputs are plain Mantine:
   `<Group>`, `<Stack>`, `<SimpleGrid>`, `<TextInput>`.

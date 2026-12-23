@@ -120,6 +120,34 @@ describe('a list in a tile shows whole rows and says what it left out', () => {
     expectList(shown, words);
   });
 
+  // Narrow cards, three across: only whole rows show. With room for one row and
+  // part of the next, the part row is given up for the line.
+  it.each([
+    { room: 3 * row, shown: lists.jobs, words: null },
+    { room: 2 * row - 4, shown: lists.jobs.slice(0, 3), words: '+2 more' },
+    { room: row + gap + line, shown: lists.jobs.slice(0, 3), words: '+2 more' },
+    { room: line, shown: [], words: '5 jobs' },
+  ])(
+    'narrow cards three across in $room show $shown.length and "$words"',
+    ({ room, shown, words }) => {
+      layout(room, 3);
+      renderUi(
+        <FitList
+          label="The list"
+          noun="jobs"
+          items={lists.jobs}
+          keyOf={(item) => item}
+          isCards
+          cardWidth="narrow"
+        >
+          {(item) => <Text>{item}</Text>}
+        </FitList>,
+      );
+      expectList(shown, words);
+      expect(screen.getByRole('list', { name: 'The list' })).toHaveAttribute('data-narrow');
+    },
+  );
+
   it.each([
     { cardWidth: 'wide' as const, isCards: true, isNarrow: false },
     { cardWidth: 'narrow' as const, isCards: true, isNarrow: true },
