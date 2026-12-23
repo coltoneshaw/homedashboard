@@ -93,7 +93,9 @@ import {
   setupInput,
   startPinSession,
   todo,
+  personTodoList,
   todoList,
+  todoNotice,
   todoResult,
 } from './wireFixtures';
 
@@ -192,7 +194,9 @@ const builders = {
   SetupInput: setupInput,
   StartPinSession: startPinSession,
   Todo: todo,
+  PersonTodoList: personTodoList,
   TodoList: todoList,
+  TodoNotice: todoNotice,
   TodoResult: todoResult,
 } satisfies Record<string, () => object>;
 

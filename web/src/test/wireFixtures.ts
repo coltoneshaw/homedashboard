@@ -146,8 +146,10 @@ import type {
   SetupInput,
   StartFaceSession,
   StartPinSession,
+  PersonTodoList,
   Todo,
   TodoList,
+  TodoNotice,
   TodoResult,
 } from '@/lib/wire';
 
@@ -917,6 +919,14 @@ export function todoList(overrides: Partial<TodoList> = {}): TodoList {
     ],
     ...overrides,
   };
+}
+
+export function todoNotice(overrides: Partial<TodoNotice> = {}): TodoNotice {
+  return { id: 1, type: 'meals.toBuy', title: '2 to buy', count: 2, ...overrides };
+}
+
+export function personTodoList(overrides: Partial<PersonTodoList> = {}): PersonTodoList {
+  return { left: 0, overdue: [], today: [], notices: [], comingUp: [], ...overrides };
 }
 
 export function todoResult(overrides: Partial<TodoResult> = {}): TodoResult {
