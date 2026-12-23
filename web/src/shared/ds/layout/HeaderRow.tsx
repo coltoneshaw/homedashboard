@@ -4,26 +4,32 @@ import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import { IconButton } from '../base/IconButton';
 import { pick } from '../internal/pick';
-import { canToolsFit, px } from './boardFit';
+import { foldFor, px } from './boardFit';
 import classes from './HeaderRow.module.css';
 
 interface HeaderRowProperties {
   /**
   Where you are: the clock and the date, or the way back and the title. It
-  shrinks first, down to `room`.
+  keeps at least `room`, and its whole width while the controls can fold.
   */
   lead: ReactNode;
   /**
-  The least room the lead needs beside the controls, in rem.
+  The least room the lead needs, in rem.
   */
   room: number;
   /**
-  What the screen says about itself and keeps in the row at every width: the sound pill.
+  What the screen says about itself, kept in the row at every width: the
+  sound pill, a parent's PIN, the lock.
   */
   status?: ReactNode;
   /**
-  The controls: Arrange, the page's buttons and the shell's. When they do not
-  fit beside the lead they fold under one More button.
+  What can be done here, the page's own (Add goal). It stays in the row
+  until the lead would get less than `room`, then folds into More too.
+  */
+  actions?: ReactNode;
+  /**
+  The controls: Arrange, a page's note, the screen's switches, Admin. They
+  fold under one More button first, as soon as the lead would be cut.
   */
   tools?: ReactNode;
 }
@@ -32,9 +38,11 @@ interface HeaderRowProperties {
 The width of a row of things laid out one after the other, measured off the
 things themselves, so it is the same whether they sit in a row or wrap in a menu.
 */
-function rowWidth(box: HTMLElement, gap: number): number {
+function rowWidth(box: HTMLElement | null, gap: number): number {
+  if (!box) return 0;
   const parts = [...box.children].filter(
-    (child): child is HTMLElement => child instanceof HTMLElement && child.offsetWidth > 0,
+    (child): child is HTMLElement =>
+      child instanceof HTMLElement && child.dataset['part'] === undefined && child.offsetWidth > 0,
   );
   const sum = parts.reduce((total, part) => total + part.offsetWidth, 0);
   return parts.length === 0 ? 0 : sum + gap * (parts.length - 1);
@@ -56,46 +64,69 @@ function wholeWidth(lead: HTMLElement | null): number {
 }
 
 /**
-The top line of a screen, one row at every width: the lead, then the status,
-then the controls. Controls that do not fit fold under one More button, the
-way the dock folds its pages under Pages, and are never wrapped onto a second line.
+The top line of a screen, one row at every width: the lead, the status, the
+page's actions, then the controls. The controls fold under one More button
+as soon as the lead would be cut; the actions join them only when the lead
+would get less than `room`; the status never folds. Nothing wraps onto a
+second line, and a lead with less room than it needs is cut at its own box.
 */
-export function HeaderRow({ lead, room, status, tools }: HeaderRowProperties) {
+export function HeaderRow({ lead, room, status, actions, tools }: HeaderRowProperties) {
   const row = useRef<HTMLDivElement>(null);
   const leading = useRef<HTMLDivElement>(null);
   const kept = useRef<HTMLDivElement>(null);
+  const acting = useRef<HTMLDivElement>(null);
   const folding = useRef<HTMLDivElement>(null);
   const more = useRef<HTMLButtonElement>(null);
-  const [isFolded, setIsFolded] = useState(false);
+  const [fold, setFold] = useState<'none' | 'tools' | 'all'>('none');
   const [isOpen, setIsOpen] = useState(false);
   const panelId = useId();
+  const isFolded = fold !== 'none';
 
+  // Measured on size and on what is in the row changing, not on every render:
+  // a wall's clock ticks.
   useLayoutEffect(() => {
     const line = row.current;
-    const box = folding.current;
-    if (!line || !box) return undefined;
+    if (!line) return undefined;
     const read = () => {
       const gap = px(getComputedStyle(line).columnGap);
       const rem = px(getComputedStyle(document.documentElement).fontSize) || 16;
-      const toolsGap = px(getComputedStyle(box).columnGap);
-      const isFitting = canToolsFit({
-        row: line.clientWidth,
-        room: Math.max(room * rem, wholeWidth(leading.current)),
-        status: kept.current?.offsetWidth ?? 0,
-        tools: rowWidth(box, toolsGap),
-        gap,
-      });
-      setIsFolded(!isFitting);
+      const inner = px(getComputedStyle(folding.current ?? line).columnGap);
+      setFold(
+        foldFor({
+          row: line.clientWidth,
+          gap,
+          room: room * rem,
+          whole: wholeWidth(leading.current),
+          status: kept.current?.offsetWidth ?? 0,
+          actions: rowWidth(acting.current, inner),
+          tools: rowWidth(folding.current, inner),
+          // The More button before it is drawn: a md icon button.
+          more: more.current?.offsetWidth ?? rem * 2.75,
+        }),
+      );
     };
     read();
-    const observer = new ResizeObserver(read);
-    observer.observe(line);
-    observer.observe(box);
-    for (const child of box.children) observer.observe(child);
-    return () => {
-      observer.disconnect();
+    const sizes = new ResizeObserver(read);
+    const watch = () => {
+      sizes.disconnect();
+      sizes.observe(line);
+      for (const box of [leading.current, kept.current, acting.current, folding.current]) {
+        if (!box) continue;
+        sizes.observe(box);
+        for (const child of box.children) sizes.observe(child);
+      }
     };
-  }, [room, tools]);
+    watch();
+    const changes = new MutationObserver(() => {
+      watch();
+      read();
+    });
+    changes.observe(line, { childList: true, subtree: true });
+    return () => {
+      sizes.disconnect();
+      changes.disconnect();
+    };
+  }, [room]);
 
   const isShown = isFolded && isOpen;
   useEffect(() => {
@@ -117,6 +148,11 @@ export function HeaderRow({ lead, room, status, tools }: HeaderRowProperties) {
     };
   }, [isShown]);
 
+  const doing = actions ? (
+    <Box ref={acting} className={pick(classes, 'actions')} data-part="actions">
+      {actions}
+    </Box>
+  ) : null;
   return (
     <Box ref={row} className={pick(classes, 'row')} mod={{ folded: isFolded }}>
       <Box ref={leading} className={pick(classes, 'lead')}>
@@ -127,6 +163,7 @@ export function HeaderRow({ lead, room, status, tools }: HeaderRowProperties) {
           {status}
         </Box>
       ) : null}
+      {fold === 'all' ? null : doing}
       {isFolded ? (
         <IconButton
           ref={more}
@@ -150,6 +187,7 @@ export function HeaderRow({ lead, room, status, tools }: HeaderRowProperties) {
         mod={{ open: isShown }}
         {...(isFolded && { role: 'group', 'aria-label': 'More' })}
       >
+        {fold === 'all' ? doing : null}
         {tools}
       </Box>
     </Box>

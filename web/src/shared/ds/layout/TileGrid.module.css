@@ -169,7 +169,9 @@ its cells up to a bit over one unit. The page scrolls.
 /* The top of one row: where a scrolling board rests. It takes no cell. */
 .line {
   position: absolute;
-  inset: 0;
+  /* No height: a mark on the row's top edge, with no bottom edge to rest on. */
+  inset: 0 0 auto;
+  height: 0;
   grid-row: var(--line);
   grid-column: 1;
   pointer-events: none;
@@ -200,6 +202,8 @@ it is room for a tile's count, which sits over its corner.
     overflow: hidden auto;
     overscroll-behavior: contain;
     scroll-snap-type: y mandatory;
+    /* The bar showing up must not narrow the cells: that would change the columns, then the rows. */
+    scrollbar-gutter: stable;
     scroll-padding-block: var(--room-edge);
     scrollbar-width: thin;
   }
@@ -213,9 +217,14 @@ it is room for a tile's count, which sits over its corner.
     mask-image: linear-gradient(to bottom, black calc(100% - var(--room-edge)), transparent);
   }
 
+  /*
+  Tall enough to scroll to the last place it rests (--rows-end rows), which
+  may leave room below the last row rather than cut a tile at the top.
+  */
   .grid[data-fill][data-fitted],
   .grid[data-fill][data-fitted]:has(> [data-grows]) {
     grid-auto-rows: var(--row-fit);
+    min-height: calc(var(--rows-end) * var(--row-fit) + (var(--rows-end) - 1) * var(--tile-gap));
   }
 
   /*

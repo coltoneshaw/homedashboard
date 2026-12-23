@@ -18,11 +18,12 @@ export type Shape = TileSize | { cols: number; rows: number };
 const spanOf = (shape: Shape) => (typeof shape === 'string' ? tileSpan(shape) : shape);
 
 /**
-How many rows a board's tiles take on a grid this many across, packed the way
-the grid packs them (row by row, each tile in the first place it fits, a gap
-filled by a later small tile). A tile wider than the grid takes the whole row.
+Where each tile lands, as the first row it is on and how many rows it takes,
+packed the way the grid packs them (row by row, each tile in the first place
+it fits, a gap filled by a later small tile). A tile wider than the grid
+takes the whole row.
 */
-export function packRows(sizes: readonly Shape[], columns: number): number {
+function packPlaces(sizes: readonly Shape[], columns: number): { row: number; rows: number }[] {
   const across = Math.max(1, Math.floor(columns));
   const taken: boolean[][] = [];
   const isFree = (row: number, col: number, wide: number, tall: number) => {
@@ -31,7 +32,7 @@ export function packRows(sizes: readonly Shape[], columns: number): number {
     }
     return true;
   };
-  let rows = 0;
+  const places: { row: number; rows: number }[] = [];
   for (const size of sizes) {
     const span = spanOf(size);
     const wide = Math.min(span.cols, across);
@@ -44,12 +45,44 @@ export function packRows(sizes: readonly Shape[], columns: number): number {
           const line = (taken[r] ??= []);
           for (let c = col; c < col + wide; c++) line[c] = true;
         }
-        rows = Math.max(rows, row + tall);
+        places.push({ row, rows: tall });
         isPlaced = true;
       }
     }
   }
-  return rows;
+  return places;
+}
+
+/**
+How many rows a board's tiles take on a grid this many across.
+*/
+export function packRows(sizes: readonly Shape[], columns: number): number {
+  return Math.max(0, ...packPlaces(sizes, columns).map((place) => place.row + place.rows));
+}
+
+/**
+The rows a board showing `shown` rows at once can rest on with no tile cut at
+its top or bottom edge, and how many rows it must scroll through to reach the
+last of them (past its own last row when that rest leaves room below). Nothing
+when it cannot start whole or some tile is never whole at any rest.
+*/
+export function restRows(
+  places: readonly { row: number; rows: number }[],
+  rows: number,
+  shown: number,
+): { rests: number[]; end: number } | undefined {
+  const isClean = (line: number) =>
+    places.every((place) => line <= place.row || line >= place.row + place.rows);
+  const rests: number[] = [];
+  for (let start = 0; start < Math.max(1, rows); start++) {
+    if (isClean(start) && (start + shown >= rows || isClean(start + shown))) rests.push(start);
+  }
+  const isEachWhole = places.every((place) =>
+    rests.some((start) => start <= place.row && place.row + place.rows <= start + shown),
+  );
+  return isEachWhole && rests[0] === 0
+    ? { rests, end: Math.max(rows, (rests.at(-1) ?? 0) + shown) }
+    : undefined;
 }
 
 /**
@@ -155,34 +188,115 @@ export function rowsFor(
   room: Room,
   sizes: readonly Shape[],
   rows: 'content' | 'fixed' | 'fit',
-): { height: number; scrolls: boolean } {
+): { height: number; scrolls: boolean; rests: readonly number[]; end: number } {
   const isUnit = rows === 'fixed';
-  return fitRows({
+  const places = packPlaces(sizes, room.columns);
+  const count = Math.max(0, ...places.map((place) => place.row + place.rows));
+  const least = isUnit ? Math.max(room.unit, room.least) : room.least;
+  const fit = fitRows({
     space: room.space,
-    rows: packRows(sizes, room.columns),
+    rows: count,
     gap: room.gap,
-    least: isUnit ? Math.max(room.unit, room.least) : room.least,
+    least,
     most: isUnit ? room.unit : Math.min(room.unit * MOST_ROW, Math.max(room.cell, room.unit)),
   });
+  if (!fit.scrolls) return { ...fit, rests: [], end: count };
+  const shown = showRows({ places, rows: count, space: room.space, gap: room.gap, least });
+  const height = Math.floor((room.space - (shown.count - 1) * room.gap) / shown.count);
+  return shown.count >= count
+    ? { height, scrolls: false, rests: [], end: count }
+    : { height, scrolls: true, rests: shown.rests, end: shown.end };
 }
 
 /**
-Whether controls this wide fit in a header row this wide beside a lead that
-needs `room` and a status this wide, each with a gap between.
+How far under the shortest a row may go so that no tile is cut at rest.
 */
-export function canToolsFit({
-  row,
-  room,
-  status,
-  tools,
+const GIVE = 0.8;
+
+/**
+How many rows a scrolling board shows at once, and the rows it rests on, so
+that at rest no tile is cut by its top or bottom edge. As many as fit at the
+shortest row if that works; otherwise fewer, but never fewer than its tallest
+tile takes; otherwise more, with rows down to a fifth under the shortest (the
+floor gives way rather than a tile being cut). Past that, it rests on the top
+of each tile; and a tile taller than the room can hold at all is read a row at a time.
+*/
+function showRows({
+  places,
+  rows,
+  space,
   gap,
+  least,
+}: {
+  places: readonly { row: number; rows: number }[];
+  rows: number;
+  space: number;
+  gap: number;
+  least: number;
+}): { count: number; rests: readonly number[]; end: number } {
+  const atFloor = Math.max(1, Math.floor((space + gap) / (least + gap)));
+  const tallest = Math.max(1, ...places.map((place) => place.rows));
+  for (let count = Math.min(atFloor, rows); count >= tallest; count--) {
+    const fit = restRows(places, rows, count);
+    if (fit) return { count, ...fit };
+  }
+  for (let count = Math.max(atFloor + 1, tallest); count <= rows; count++) {
+    if ((space - (count - 1) * gap) / count < least * GIVE) break;
+    const fit = count === rows ? { rests: [], end: rows } : restRows(places, rows, count);
+    if (fit) return { count, ...fit };
+  }
+  // Tall tiles side by side but out of step: no rest shows them all whole.
+  // It rests on each tile's top instead, so scrolling to a tile shows it whole.
+  // A tile taller than the room can hold even then is never whole: it rests
+  // on every row, so each part of it can be read.
+  const isTallestShown = (space - (tallest - 1) * gap) / tallest >= least * GIVE;
+  const count = isTallestShown
+    ? Math.max(tallest, Math.min(atFloor, rows))
+    : Math.min(atFloor, rows);
+  const last = Math.max(0, rows - count);
+  const tops = isTallestShown
+    ? places.map((place) => Math.min(place.row, last))
+    : Array.from({ length: last + 1 }, (_, start) => start);
+  const rests = [...new Set([0, ...tops])].toSorted((a, b) => a - b);
+  return { count, rests, end: Math.max(rows, (rests.at(-1) ?? 0) + count) };
+}
+
+/**
+Whether these widths fit in a row this wide, with a gap between each two.
+Nothing (0) takes no gap.
+*/
+function isFitting(row: number, gap: number, widths: readonly number[]): boolean {
+  const shown = widths.filter((width) => width > 0);
+  return shown.reduce((total, width) => total + width, 0) + gap * (shown.length - 1) <= row;
+}
+
+/**
+What a header row folds under More, from the widths of its parts: nothing
+while the lead fits whole; the controls once it would be cut; the page's
+actions too once the lead would get less than `room`. The status never folds.
+A row not laid out yet folds nothing.
+*/
+export function foldFor({
+  row,
+  gap,
+  room,
+  whole,
+  status,
+  actions,
+  tools,
+  more,
 }: {
   row: number;
-  room: number;
-  status: number;
-  tools: number;
   gap: number;
-}): boolean {
-  if (tools <= 0) return true;
-  return room + (status > 0 ? status + gap : 0) + gap + tools <= row;
+  room: number;
+  whole: number;
+  status: number;
+  actions: number;
+  tools: number;
+  more: number;
+}): 'none' | 'tools' | 'all' {
+  const lead = tools > 0 ? Math.max(room, whole) : room;
+  if (row <= 0 || isFitting(row, gap, [lead, status, actions, tools])) return 'none';
+  if (isFitting(row, gap, [room, status, actions, more])) return 'tools';
+  return 'all';
 }

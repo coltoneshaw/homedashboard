@@ -2,11 +2,13 @@ import { Box, SimpleGrid } from '@mantine/core';
 import type { SimpleGridProps } from '@mantine/core';
 import { useElementSize } from '@mantine/hooks';
 import { useLayoutEffect, useRef, useState } from 'react';
-import type { ReactNode, RefObject } from 'react';
+import type { ReactNode } from 'react';
 import { pick } from '../internal/pick';
-import { FIT_QUERY, growRows, hasFreeCell, packRows, px, rowsFor } from './boardFit';
+import { FIT_QUERY, hasFreeCell, px, rowsFor } from './boardFit';
 import type { Room, Shape } from './boardFit';
 import classes from './TileGrid.module.css';
+import { useGrowing } from './useGrowing';
+import type { Grown } from './useGrowing';
 import { tileSpan } from './tileSize';
 import type { TileSize } from './tileSize';
 
@@ -117,49 +119,6 @@ function useRoom() {
 }
 
 /**
-On a fitted board every row is one height, so a tile whose content cannot
-shrink (data-grows) takes more rows instead of a taller one. Each time the
-rows change, each such tile is measured at its own size and given the rows
-that hold it, as --grow-rows (TileGrid.module.css).
-*/
-function useGrowing({
-  grid,
-  sizes,
-  height,
-  gap,
-  setGrown,
-}: {
-  grid: RefObject<HTMLDivElement | null>;
-  sizes: readonly TileSize[];
-  height: number;
-  gap: number;
-  setGrown: (next: Readonly<Record<number, number>>) => void;
-}) {
-  useLayoutEffect(() => {
-    const inner = grid.current;
-    if (!inner) return;
-    const tiles = [...inner.children].filter(
-      (child): child is HTMLElement =>
-        child instanceof HTMLElement && child.dataset['sized'] !== undefined,
-    );
-    const next: Record<number, number> = {};
-    for (const [at, tile] of tiles.entries()) {
-      tile.style.removeProperty('--grow-rows');
-      const size = sizes[at];
-      if (size === undefined || height <= 0 || tile.dataset['grows'] === undefined) continue;
-      const base = tileSpan(size).rows;
-      const need = tile.firstElementChild?.scrollHeight ?? 0;
-      const tall = growRows({ base, need, height, gap });
-      if (tall > base) next[at] = tall;
-    }
-    for (const [at, tall] of Object.entries(next)) {
-      tiles[Number(at)]?.style.setProperty('--grow-rows', String(tall));
-    }
-    setGrown(next);
-  }, [grid, sizes, height, gap, setGrown]);
-}
-
-/**
 A grid that counts its own columns, fitted to the window it is on: on a
 window wider than tall its rows fill the room between the header and the
 dock, or scroll a whole row at a time; elsewhere the tiles stack and the page scrolls.
@@ -179,8 +138,8 @@ function FittedGrid({
 }) {
   const { room, grid, probe, floor, measured } = useRoom();
   // Rows given to growing tiles past their size, by their place among the tiles.
-  const [grown, setGrownState] = useState<Readonly<Record<number, number>>>({});
-  const setGrown = (next: Readonly<Record<number, number>>) => {
+  const [grown, setGrownState] = useState<Grown>({});
+  const setGrown = (next: Grown) => {
     setGrownState((before) => (JSON.stringify(before) === JSON.stringify(next) ? before : next));
   };
   const shapes: Shape[] = sizes.map((size, at) => {
@@ -189,9 +148,9 @@ function FittedGrid({
   });
   const fitted = measured ? rowsFor(measured, shapes, rows) : undefined;
   const isSpareShown = !measured || hasFreeCell(shapes, measured.columns);
-  // Where a scrolling board comes to rest: the top of each row, not of each
-  // tile, so a tile taller than the room cannot leave it resting mid-row.
-  const lines = measured && fitted?.scrolls ? packRows(shapes, measured.columns) : 0;
+  // Where a scrolling board comes to rest: rows where no tile is cut at the
+  // top or the bottom of the room, not the top of each tile.
+  const rests = fitted?.rests ?? [];
   const height = fitted?.height ?? 0;
   const gap = measured?.gap ?? 0;
   useGrowing({ grid, sizes, height, gap, setGrown });
@@ -205,11 +164,13 @@ function FittedGrid({
         ref={grid}
         className={pick(classes, 'grid')}
         mod={{ rows, most, fill: true, fitted: fitted !== undefined }}
-        {...(fitted && { __vars: { '--row-fit': `${fitted.height}px` } })}
+        {...(fitted && {
+          __vars: { '--row-fit': `${fitted.height}px`, '--rows-end': String(fitted.end) },
+        })}
       >
         <Box ref={probe} className={pick(classes, 'unit')} aria-hidden />
         <Box ref={floor} className={pick(classes, 'least')} aria-hidden />
-        {Array.from({ length: lines }, (_, line) => (
+        {rests.map((line) => (
           <Box
             key={line}
             className={pick(classes, 'line')}

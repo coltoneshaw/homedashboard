@@ -55,7 +55,7 @@ greeting and decoration here and nowhere else.
 export function WallHeader({ time, period, date, pills, aside, actions }: WallHeaderProperties) {
   const preset = useMantineTheme().other.preset;
   const shell = useHeaderTools();
-  const hasStatus = pills.length > 0 || shell.status !== undefined || actions !== undefined;
+  const hasStatus = pills.length > 0 || shell.status !== undefined;
   return (
     <Stack gap="xs">
       {preset?.decoration === 'lights' ? <Lights /> : null}
@@ -100,10 +100,10 @@ export function WallHeader({ time, period, date, pills, aside, actions }: WallHe
                 </Badge>
               ))}
               {shell.status}
-              {actions}
             </Group>
           ),
         })}
+        actions={actions}
         tools={
           <>
             {aside}

@@ -129,15 +129,20 @@ export function Screen({ children, people, ...frame }: Frame) {
       <WallScreen
         nav={dock}
         preset={preset}
-        status={<SoundChip />}
+        // The lock and a parent's PIN say what the screen is: they never fold away.
+        status={
+          <>
+            <SoundChip />
+            <ParentButton />
+            <LockButton />
+          </>
+        }
         tools={
           <>
             <AdminButton />
             <UpdateButton />
             <NumbersEye />
             <SchemeToggle />
-            <ParentButton />
-            <LockButton />
           </>
         }
         people={faces.map((face) => ({ ...face, left: face.left + (forPerson[face.id] ?? 0) }))}

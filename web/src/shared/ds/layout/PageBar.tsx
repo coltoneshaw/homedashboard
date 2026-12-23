@@ -81,14 +81,8 @@ export function PageBar({
           {controls ? <div className={pick(classes, 'controls')}>{controls}</div> : null}
         </Group>
       }
-      status={
-        actions || shell.status ? (
-          <>
-            {shell.status}
-            {actions}
-          </>
-        ) : undefined
-      }
+      status={shell.status}
+      actions={actions}
       tools={
         tools || shell.tools ? (
           <>

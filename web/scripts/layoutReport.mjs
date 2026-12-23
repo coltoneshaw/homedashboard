@@ -420,19 +420,25 @@ async function measureFold() {
     const { top, bottom } = shows();
     for (const tile of tiles) {
       const r = box(tile);
-      if (r.height > bottom - top + 2) continue;
       const isSeen = r.bottom > top + 2 && r.top < bottom - 2;
       const isWhole = r.top >= top - 2 && r.bottom <= bottom + 2;
       if (!isSeen || isWhole) continue;
       const seen = Math.min(r.bottom, bottom) - Math.max(r.top, top);
       const cut = r.bottom > bottom + 2 ? bottom : top;
-      if (isRowLine(tile, cut)) {
+      const by =
+        dock && cut === bottom && Math.abs(bottom - box(dock).top) < 3 ? ' by the dock' : '';
+      if (r.height > bottom - top + 2) {
         add(
           nameOf(tile),
-          `runs past the fold on a row line ${where}: ${px(seen)} of ${px(r.height)}px show`,
+          `taller than the room${by} ${where}: ${px(seen)} of ${px(r.height)}px show, never whole`,
+        );
+      } else if (isRowLine(tile, cut)) {
+        add(
+          nameOf(tile),
+          `runs past the fold on a row line${by} ${where}: ${px(seen)} of ${px(r.height)}px show`,
         );
       } else {
-        add(nameOf(tile), `sliced at rest ${where}: ${px(seen)} of ${px(r.height)}px show`);
+        add(nameOf(tile), `sliced at rest${by} ${where}: ${px(seen)} of ${px(r.height)}px show`);
       }
     }
   };
@@ -661,11 +667,13 @@ const kindOf = (fault) =>
               ? 'sliced'
               : fault.startsWith('runs past the fold')
                 ? 'runs past on a row line'
-                : fault.startsWith('unreachable')
-                  ? 'unreachable'
-                  : fault.startsWith('header')
-                    ? 'header'
-                    : 'dock';
+                : fault.startsWith('taller than the room')
+                  ? 'taller than the room'
+                  : fault.startsWith('unreachable')
+                    ? 'unreachable'
+                    : fault.startsWith('header')
+                      ? 'header'
+                      : 'dock';
 const byKind = {};
 const byWidth = {};
 for (const r of unique) {

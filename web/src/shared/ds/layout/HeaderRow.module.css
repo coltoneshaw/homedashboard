@@ -11,15 +11,20 @@
 .lead {
   flex: 1 1 auto;
   min-width: 0;
+  /* With less room than it needs, the lead is cut at its own box, never drawn under the status. */
+  overflow: clip;
+  overflow-clip-margin: var(--mantine-spacing-xs);
 }
 
 .status,
+.actions,
 .more {
   flex: none;
 }
 
-/* What stays in the row: the status and the page's own actions. */
-.status {
+/* The status stays in the row; the page's actions stay unless the lead would get less than its room. */
+.status,
+.actions {
   display: flex;
   align-items: center;
   gap: var(--mantine-spacing-sm);

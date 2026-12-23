@@ -49,7 +49,8 @@ interface WallScreenProperties {
   */
   tools?: ReactNode;
   /**
-  What the screen says about itself in the header row at every width: the sound pill.
+  What the screen says about itself in the header row at every width: the
+  sound pill, a parent's PIN, the lock.
   */
   status?: ReactNode;
   /**

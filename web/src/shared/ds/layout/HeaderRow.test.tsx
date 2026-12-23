@@ -56,4 +56,31 @@ describe('HeaderRow', () => {
     expect(more).toHaveAttribute('aria-expanded', 'false');
     expect(more).toHaveFocus();
   });
+
+  it.each([
+    // name, row width, Add goal in the row, Arrange in the row
+    ['wide: everything in the row', 1400, true, true],
+    ['the lead would be cut: the controls fold, the action stays', 500, true, false],
+    ['the lead would get less than its room: the action folds too', 400, false, false],
+  ])('%s; the lock and PIN never fold', (_name, row, isActionShown, isArrangeShown) => {
+    widths(row);
+    renderUi(
+      <HeaderRow
+        room={10}
+        lead={<h1>Goals</h1>}
+        status={
+          <>
+            <Button>Lock</Button>
+            <Button>PIN</Button>
+          </>
+        }
+        actions={<Button>Add goal</Button>}
+        tools={<Button>Arrange</Button>}
+      />,
+    );
+    expect(screen.getByRole('button', { name: 'Lock' })).toBeVisible();
+    expect(screen.getByRole('button', { name: 'PIN' })).toBeVisible();
+    expect(screen.queryByRole('button', { name: 'Add goal' }) !== null).toBe(isActionShown);
+    expect(screen.queryByRole('button', { name: 'Arrange' }) !== null).toBe(isArrangeShown);
+  });
 });

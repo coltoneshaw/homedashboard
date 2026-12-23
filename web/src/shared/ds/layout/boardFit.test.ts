@@ -4,11 +4,12 @@ import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import {
   FIT_QUERY,
-  canToolsFit,
   fitRows,
+  foldFor,
   growRows,
   hasFreeCell,
   packRows,
+  restRows,
   rowsFor,
 } from './boardFit';
 import type { TileSize } from './tileSize';
@@ -106,11 +107,11 @@ describe('rowsFor, by window', () => {
       true,
     ],
     [
-      'Meals, 1280x800: the week and groceries, three rows',
+      'Meals, 1280x800: two-row tiles, so two rows show whole, not three with one cut',
       { space: 640, columns: 4, gap: 12, unit: 188, cell: 300, least: 200 },
       meals,
       'fit',
-      205,
+      314,
       true,
     ],
     [
@@ -130,7 +131,72 @@ describe('rowsFor, by window', () => {
       true,
     ],
   ] as const)('%s', (_name, room, sizes, rows, height, scrolls) => {
-    expect(rowsFor(room, sizes, rows)).toEqual({ height, scrolls });
+    expect(rowsFor(room, sizes, rows)).toMatchObject({ height, scrolls });
+  });
+});
+
+describe('restRows', () => {
+  const tall = { row: 0, rows: 3 };
+  it.each([
+    // name, places, rows, shown, rests, end
+    [
+      'one-row tiles rest on every row',
+      [0, 1, 2, 3].map((row) => ({ row, rows: 1 })),
+      4,
+      2,
+      [0, 1, 2, 3],
+      5,
+    ],
+    [
+      'a three-row tile: rest above it and below it, room left at the end',
+      [tall, { row: 3, rows: 1 }],
+      4,
+      3,
+      [0, 3],
+      6,
+    ],
+    [
+      'two-row tiles rest every two rows',
+      [0, 2, 4].map((row) => ({ row, rows: 2 })),
+      6,
+      2,
+      [0, 2, 4],
+      6,
+    ],
+  ])('%s', (_name, places, rows, shown, rests, end) => {
+    expect(restRows(places, rows, shown)).toEqual({ rests, end });
+  });
+
+  it.each([
+    ['a tile taller than what shows is never whole', [tall], 3, 2],
+    [
+      'two-row tiles cannot rest whole three rows at a time',
+      [0, 2, 4].map((row) => ({ row, rows: 2 })),
+      6,
+      3,
+    ],
+  ])('%s', (_name, places, rows, shown) => {
+    expect(restRows(places, rows, shown)).toBeUndefined();
+  });
+
+  it('tall tiles out of step: it rests on the top of each, so each shows whole', () => {
+    // Calendar at 1280x800: This month grown to three rows, a small tile, and
+    // another three-row tile beside them a row lower.
+    const fit = rowsFor(
+      { space: 624, columns: 4, gap: 12, unit: 188, cell: 280, least: 200 },
+      [{ cols: 2, rows: 3 }, '2x1', { cols: 2, rows: 3 }],
+      'fit',
+    );
+    expect(fit).toEqual({ height: 200, scrolls: true, rests: [0, 1], end: 4 });
+  });
+
+  it('Today at 1440x900 rests on whole rows only', () => {
+    const fit = rowsFor(
+      { space: 692, columns: 5, gap: 12, unit: 188, cell: 270, least: 200 },
+      today,
+      'fit',
+    );
+    expect(fit).toEqual({ height: 222, scrolls: true, rests: [0, 3], end: 6 });
   });
 });
 
@@ -152,15 +218,21 @@ describe('growRows', () => {
   });
 });
 
-describe('canToolsFit', () => {
+describe('foldFor', () => {
+  // A lead of 192 room (12rem) whose whole title is 300, a status of 120
+  // (pill, PIN, lock), Add goal 100, the controls 400, More 44, gaps of 12.
+  const parts = { gap: 12, room: 192, whole: 300, status: 120, actions: 100, tools: 400, more: 44 };
   it.each([
-    ['plenty of room', 1400, 200, 160, 400, true],
-    ['just enough', 600, 200, 100, 276, true],
-    ['one pixel short', 600, 200, 100, 277, false],
-    ['a phone', 296, 192, 36, 300, false],
-    ['no controls', 100, 200, 0, 0, true],
-  ])('%s', (_name, row, room, status, tools, fits) => {
-    expect(canToolsFit({ row, room, status, tools, gap: 12 })).toBe(fits);
+    ['a wall: everything in the row', 1400, {}, 'none'],
+    ['just enough for the whole title', 956, {}, 'none'],
+    ['a pixel short: the controls fold first', 955, {}, 'tools'],
+    ['a phone: the action stays while the lead keeps its room', 492, {}, 'tools'],
+    ['under that the action folds too', 491, {}, 'all'],
+    ['nothing to fold: the title may shrink to its room', 448, { tools: 0 }, 'none'],
+    ['no action, a narrow phone: the controls fold', 400, { actions: 0 }, 'tools'],
+    ['not laid out yet', 0, {}, 'none'],
+  ] as const)('%s', (_name, row, over, fold) => {
+    expect(foldFor({ ...parts, ...over, row })).toBe(fold);
   });
 });
 

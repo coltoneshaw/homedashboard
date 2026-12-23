@@ -167,9 +167,9 @@ What that means for a widget: it is scaled, not rearranged. A tile that should s
 
 ### A board that fits its window
 
-On a window wider than tall, a board with no grid fits between the header and the dock. Its rows share that height, and never go under `--wall-row-least` (12.5rem). When they would, the board shows as many whole rows as fit and scrolls a row at a time. A tile draws into the box it gets: a list shows fewer rows and says "And N more", a picture shrinks.
+On a window wider than tall, a board with no grid fits between the header and the dock. Its rows share that height down to `--wall-row-least` (12.5rem). Below that, the board shows a whole number of rows and scrolls a row at a time, resting only where no tile is cut at the top or bottom. A tile draws into the box it gets: a list shows fewer rows and says "And N more", a picture shrinks.
 
-`isGrowing` on a `Tile` or `WidgetTile` is the exception, for a tile whose content cannot shrink to its box (a month grid, a week of rows that must all show). Its row grows to hold it and the other rows stay as they are. Keep it rare: a tile that can draw to its box does, and `isGrowing` is not the way out of a tile that clips. The layout report (`web/scripts/layoutReport.mjs`) notes a growing row that pushes a board past its window.
+`isGrowing` on a `Tile` or `WidgetTile` is the exception, for a tile whose content cannot shrink to its box (a month grid, a week of rows that must all show). Its row grows to hold it and the other rows stay as they are. It is on Calendar's "This month", Chores' "Jobs this week", Meals' "The week's dinners" (its seven cards need more than a row on windows narrower than about 1280) and `WeekAhead` when it has no sheet to open. Keep it rare: a tile that can draw to its box does, and `isGrowing` is not the way out of a tile that clips. The layout report (`web/scripts/layoutReport.mjs`) notes a growing row that pushes a board past its window.
 
 ## Rules that still hold
 

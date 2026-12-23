@@ -93,7 +93,7 @@ export const dinnerTonight = defineWidget({
 ## 6. Sizes and layout
 
 - A size is width by height in grid cells. A widget lists the shapes it supports.
-- The wall grid is six columns. Rows either divide the screen (`fit`, for a screen that never scrolls) or use a fixed unit and scroll (`unit`).
+- The wall grid is at most six columns. On a window wider than tall, a board's rows divide the room between the header and the dock; the page itself never scrolls. Elsewhere the tiles stack and the page scrolls.
 - Parents arrange once. Tiles keep their order; on a narrower screen the column count drops, spans clamp, and a phone is one column.
 - The approved Today layout maps onto six by three exactly: everyone's day 2x3, dinner 2x1, the week's dinners 1x1, up for grabs 1x1, four person cards 1x1 each, the week ahead 4x1.
 
@@ -271,7 +271,7 @@ Done, on `worktree-dashboard`:
 - From Step 5: notices. One table and one feed (`GET /api/v1/notices`); a source raises one by type, subject and person (`POST`), and raising it again changes it in place; it comes down by id, by type and subject, or by running out. `Screen` reads the feed once: a count on the module's dock icon, a count added to the person's face, and `AlertHost` drawing every moment and every urgent notice over whatever screen is showing until someone taps Got it. A new notice goes to webhooks as `notice.raised`, which is the road to a phone. Admin has a Notices page with what is up and a test of each level. A widget names the notice types that are its own (`notices: ['house.doorbell']`) and what is up of them is added to its tile's count; on one person's board only theirs and the family's. A module that is switched off says nothing.
 - Every wall screen is a board: Today, each person's page, Goals, Chores, Meals, Calendar, House, Movies and Money. Each module's screen state lives in its store, so its tiles can go on any board.
 - A widget can be `isParentsOnly`: it is offered only on a board that is itself behind the parent PIN. The money goals and what the family asked to buy are. Money's budget tiles are not: they show what the server sends their reader (`docs/visibility.md`), so they go on any board.
-- A fitted board fills the wall exactly: rows are as tall as what is in them and share what is left, and the page does not scroll at 1920 by 1080. On a laptop a board taller than the window still scrolls.
+- A fitted board fills the wall exactly at 1920 by 1080 and 2560 by 1440. On a laptop whose rows would go under `--wall-row-least`, the board's own room scrolls a whole row at a time and rests only where no tile is cut (`web/src/shared/ds/README.md`, Wall screens); the page does not scroll.
 - Screens keep each other current: `useLiveUpdates` listens to the event stream and refetches the areas a change names.
 - From Step 4: a switch per module. `internal/modules` lists them (a test holds it to the frontend's folders), `GET /api/v1/modules` and `PUT /api/v1/modules/{id}`, the registry drops what is off (dock, pages, tiles, Admin sections), and Admin has a Modules page. Today, People and Admin stay on.
 - From Step 4: `boards` and `board_items`, `GET`, `PUT` and `DELETE /api/v1/boards/{key}`, and `useBoardLayout` saving behind what the screen shows. A screen with no server, or without a parent, keeps the arrangement to itself and says so.

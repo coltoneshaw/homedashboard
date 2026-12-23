@@ -18,7 +18,7 @@ afterEach(() => {
 describe('PageBar', () => {
   it.each([
     ['a wide window', 1400, false],
-    ['a phone', 300, true],
+    ['a phone', 340, true],
   ])("%s keeps the page's own action in the row; Arrange folds", async (_name, row, isFolded) => {
     widths(row);
     renderUi(
