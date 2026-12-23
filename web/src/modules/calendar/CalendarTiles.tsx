@@ -89,7 +89,6 @@ export function DayView({
     <>
       <WidgetTile
         label={label}
-
         query={events}
         {...(isOpenable && {
           onOpen: () => {
@@ -218,7 +217,6 @@ function RollingMonth() {
     <>
       <WidgetTile
         label="Rolling month"
-
         query={events}
         status={<Text size="sm" kind="strong">{`${shortDay(from)} to ${shortDay(to)}`}</Text>}
       >
