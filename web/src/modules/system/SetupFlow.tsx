@@ -215,7 +215,7 @@ export function SetupFlow({ onBack }: { onBack: () => void }) {
     pin: '',
     deviceName: '',
     kind: firstKind(),
-    color: colours[0],
+    color: personColours[0].value,
     timezone: firstZone(),
   }));
   const [done, setDone] = useState<Session>();
