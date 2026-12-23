@@ -49,6 +49,11 @@ interface IdleScreenProperties {
   the wait for them ran out.
   */
   onReveal?: () => void;
+  /**
+  Shows at once, ready or not, and takes no wake: a sign-out the server has
+  not confirmed yet is behind it.
+  */
+  isHeld?: boolean;
   onWake: () => void;
   onConnect: () => void;
 }
@@ -249,6 +254,7 @@ export function IdleScreen({
   canConnect,
   isLeaving = false,
   onReveal,
+  isHeld = false,
   onWake,
   onConnect,
 }: IdleScreenProperties) {
@@ -271,7 +277,7 @@ export function IdleScreen({
   // what it shows is ready: the album's list, and the first picture of
   // every slot. Past the limit it shows what it has.
   const isReady = album.kind === 'photos' ? isCollageReady : album.kind !== 'loading';
-  if (!isRevealed && (isReady || isOver)) setIsRevealed(true);
+  if (!isRevealed && (isReady || isOver || isHeld)) setIsRevealed(true);
   const reveal = useEffectEvent(() => onReveal?.());
   useEffect(() => {
     if (isRevealed) reveal();

@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router';
 import { useIdle, useIdleSeconds } from '../useIdle';
 import { useSession } from '../useSession';
 import { useIsPhone } from '../useIsPhone';
+import { useIsLeaving } from '../leaving';
 import { IdleScreen } from './IdleScreen';
 import { setIdle, useIsIdle } from './idleState';
 import { motion } from './motion';
@@ -38,7 +39,11 @@ export function IdleHost() {
   const navigate = useNavigate();
   // A wall wakes on Today, whatever it was on; a browser goes back to where it
   // was. The touch or key that wakes it does nothing else.
+  // A sign-out the server has not confirmed: on a wall the photos come up at
+  // once and stay, so the wall never wakes as the parent who was here.
+  const isHeld = useIsLeaving() && session?.deviceKind === 'wall';
   const wake = () => {
+    if (isHeld) return;
     setIdle(false);
     if (session?.deviceKind === 'wall') void navigate('/');
   };
@@ -70,7 +75,7 @@ export function IdleHost() {
   // Waiting unseen: a touch or key does what it always does on the wall, and
   // the wall is no longer idle.
   useEffect(() => {
-    if (!isShown || isRevealed) return;
+    if (!isShown || isRevealed || isHeld) return;
     const stop = () => {
       setIdle(false);
     };
@@ -80,7 +85,7 @@ export function IdleHost() {
       document.removeEventListener('pointerdown', stop, { capture: true });
       document.removeEventListener('keydown', stop, { capture: true });
     };
-  }, [isShown, isRevealed]);
+  }, [isShown, isRevealed, isHeld]);
   const wakeOnKey = useEffectEvent(wake);
   useEffect(() => {
     if (!isShown || !isRevealed) return;
@@ -107,11 +112,11 @@ export function IdleHost() {
     <IdleScreen
       album={album}
       isLeaving={!isShown}
+      isHeld={isHeld}
       onReveal={() => {
+        // Nothing else moves here: a wall in Admin goes to Today when its
+        // parent is signed out (ParentPlace), and any wall wakes on Today.
         setIsRevealed(true);
-        // A wall leaves the page under the photos for Today at once: a form
-        // and whatever was typed in it go, not only on the wake.
-        if (session?.deviceKind === 'wall') void navigate('/');
       }}
       canConnect={session?.canAdmin === true}
       onWake={wake}

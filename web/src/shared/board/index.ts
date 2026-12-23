@@ -42,6 +42,7 @@ export { useNow } from './useNow';
 export { ParentOnly } from './ParentOnly';
 export { IdleRules, ParentPlace } from './ParentPlace';
 export { resetIdle } from './idle/idleState';
+export { resetLeaving } from './leaving';
 export { useAdoptSession, useEnrollDevice, useFinishClaim, useSession } from './useSession';
 export { useShouldShowParentButtons } from './useShouldShowParentButtons';
 export { KidGate } from './KidGate';

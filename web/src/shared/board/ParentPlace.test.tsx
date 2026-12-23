@@ -1,6 +1,7 @@
 import { act, fireEvent, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
+import { Navigate } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Button, Form, Text } from '@/shared/ds';
 import { renderModule } from '@/test/renderModule';
@@ -45,7 +46,12 @@ function Console() {
 /**
 Today as the wall draws it: its shell brings its own idle host.
 */
+const mounts = { today: 0 };
+
 function Today() {
+  useEffect(() => {
+    mounts.today += 1;
+  }, []);
   return (
     <>
       <Text>Today</Text>
@@ -60,7 +66,8 @@ const consoleModule = defineModule({
   routes: [
     { path: '/admin/*', Component: Console },
     { path: '/today', Component: Today },
-    { path: '/', Component: Today },
+    // As the app does: the start is Today.
+    { path: '/', Component: () => <Navigate to="/today" replace /> },
   ],
 });
 
@@ -109,6 +116,7 @@ const idle = () => screen.queryByRole('region', { name: 'Idle wall' });
 
 beforeEach(() => {
   vi.useFakeTimers({ shouldAdvanceTime: true });
+  mounts.today = 0;
 });
 afterEach(() => {
   vi.useRealTimers();
@@ -130,6 +138,10 @@ describe('a parent in Admin, nobody touching it', () => {
     // A wall left Admin for Today under its photos; a browser stays where it was.
     expect(screen.queryByText('The console') === null).toBe(leaves);
     expect(screen.queryByText('Today') !== null).toBe(leaves);
+    // Today is drawn once and stays: nothing moves the wall again under its photos.
+    await wait(30);
+    expect(mounts.today).toBe(leaves ? 1 : 0);
+    expect(idle() !== null).toBe(leaves);
   });
 });
 
@@ -144,6 +156,26 @@ describe('a sign-out the server did not get', () => {
     await wait(leaveAgainMs / SECOND);
     expect(server.log).toEqual(['failed', 'failed', 'left']);
     expect(server.personId).toBeUndefined();
+  });
+});
+
+describe('a touch while a sign-out is still on its way', () => {
+  it('leaves the photos up, and the wall wakes as nobody once it is through', async () => {
+    const server = open('wall', { failedSignOuts: 1 });
+    expect(await screen.findByText('The console')).toBeVisible();
+    await wait(PIN_IDLE + 1);
+    expect(server.log).toEqual(['failed']);
+    // The server still has Alex; the screen does not act on it.
+    expect(server.personId).toBe(ALEX);
+    fireEvent.click(screen.getByRole('button', { name: 'Open the wall' }));
+    expect(idle()).not.toBeNull();
+    expect(screen.queryByText('The console')).toBeNull();
+    await wait(leaveAgainMs / SECOND);
+    expect(server.log).toEqual(['failed', 'left']);
+    fireEvent.click(screen.getByRole('button', { name: 'Open the wall' }));
+    await wait(1);
+    expect(idle()).toBeNull();
+    expect(screen.getByText('Today')).toBeVisible();
   });
 });
 

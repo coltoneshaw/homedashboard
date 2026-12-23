@@ -4,6 +4,7 @@ import { api } from '@/lib/api';
 import { holdLock } from '@/lib/lock';
 import { qk } from '@/lib/queryKeys';
 import type { Finish } from '@/lib/lock';
+import { setLeaving } from './leaving';
 import { forgetWhatAParentWasSent, useSession } from './useSession';
 
 /**
@@ -52,21 +53,28 @@ export function useLeaveForSure() {
     for (let tries = 0; tries < leaveTries; tries += 1) {
       try {
         await leave();
+        setLeaving(false);
         return;
       } catch {
+        // Not through: until it is, the screen is nobody's. What the parent
+        // was sent goes at once, and a wall keeps its photos up.
+        setLeaving(true);
+        await forgetWhatAParentWasSent(client);
         // Who the screen is now, if the server can say: a session already
         // ended needs no sign-out.
         const now = await sessionNow();
         if (now) {
           client.setQueryData(qk.session.all(), now);
           if (now.kind !== 'pin') {
-            await forgetWhatAParentWasSent(client);
+            setLeaving(false);
             return;
           }
         }
       }
       await new Promise((resolve) => setTimeout(resolve, leaveAgainMs));
     }
+    // Still not through after all of that: the screen stays nobody's until the
+    // server's own limits end the session.
   };
 }
 
