@@ -6961,6 +6961,59 @@
         ],
         "type": "object"
       },
+      "PersonTodoList": {
+        "additionalProperties": false,
+        "properties": {
+          "comingUp": {
+            "items": {
+              "$ref": "#/components/schemas/Todo"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "left": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "notices": {
+            "items": {
+              "$ref": "#/components/schemas/TodoNotice"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "overdue": {
+            "items": {
+              "$ref": "#/components/schemas/Todo"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "today": {
+            "items": {
+              "$ref": "#/components/schemas/Todo"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "left",
+          "overdue",
+          "today",
+          "notices",
+          "comingUp"
+        ],
+        "type": "object"
+      },
       "Pillar": {
         "additionalProperties": false,
         "properties": {
@@ -8407,6 +8460,14 @@
             ],
             "type": "string"
           },
+          "dueOn": {
+            "format": "date",
+            "type": "string"
+          },
+          "givenBy": {
+            "format": "int64",
+            "type": "integer"
+          },
           "helperIds": {
             "items": {
               "format": "int64",
@@ -8472,11 +8533,40 @@
               "array",
               "null"
             ]
+          },
+          "list": {
+            "$ref": "#/components/schemas/PersonTodoList"
           }
         },
         "required": [
           "date",
           "items"
+        ],
+        "type": "object"
+      },
+      "TodoNotice": {
+        "additionalProperties": false,
+        "properties": {
+          "count": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "id": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "title": {
+            "type": "string"
+          },
+          "type": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "type",
+          "title",
+          "count"
         ],
         "type": "object"
       },
@@ -18636,7 +18726,7 @@
     },
     "/todos": {
       "get": {
-        "description": "Needs an enrolled device, a signed-in person or a service token.\n\nEvery source's todos for the date, in the order the wall shows them.",
+        "description": "Needs an enrolled device, a signed-in person or a service token.\n\nEvery source's todos for the date, in the order the wall shows them. With personId and the household's today, the response also has that person's list (what is left, overdue, today, coming up, notices): the same number as their face. For any other date the list is left out, because the face is always today's.",
         "operationId": "list-todos",
         "parameters": [
           {

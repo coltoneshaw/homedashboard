@@ -329,8 +329,16 @@ func toTodo(j *job, item *wire.ChoreItem, owner int64) home.Todo {
 	if who == 0 && item.CreditID != nil {
 		who = *item.CreditID
 	}
-	return home.Todo{
+	t := home.Todo{
 		Source: "chore", ID: strconv.FormatInt(j.ID, 10), Title: j.Title, PersonID: who, Done: item.IsDone,
 		Due: item.Due, Cadence: j.Cadence, Stars: j.Stars, Note: j.Note, DayPart: j.DayPart, Order: j.SortOrder,
 	}
+	// A job with no day (monthly, or weekly with no weekday) leaves DueOn out.
+	// A job records no one who gave it, so GivenBy stays empty.
+	if item.DueOn != nil {
+		if on, err := dates.Parse(*item.DueOn); err == nil {
+			t.DueOn = &on
+		}
+	}
+	return t
 }
