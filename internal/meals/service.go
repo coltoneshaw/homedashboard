@@ -29,9 +29,9 @@ type Service struct {
 	deps home.Deps
 
 	mu sync.Mutex
-	// loading are the picture reads in flight, by recipe id, so that two
+	// loading are the picture reads in flight, by picture, so that two
 	// first asks for one picture call Mealie once.
-	loading map[int64]chan struct{}
+	loading map[imageAsk]chan struct{}
 	// failed is when a picture last failed to be fetched. Memory only: a
 	// restart forgets it, which at worst asks again.
 	failed map[imageAsk]time.Time
@@ -39,7 +39,7 @@ type Service struct {
 
 // New builds the service.
 func New(deps home.Deps) *Service {
-	return &Service{deps: deps, loading: map[int64]chan struct{}{}, failed: map[imageAsk]time.Time{}}
+	return &Service{deps: deps, loading: map[imageAsk]chan struct{}{}, failed: map[imageAsk]time.Time{}}
 }
 
 // Key names the to-do source.

@@ -56,7 +56,7 @@ func init() {
 		t.Helper()
 		foundationExec(ctx, t, db, `UPDATE meal_recipes SET image_token = 'abcd' WHERE title = 'Round trip stew'`)
 		foundationExec(ctx, t, db, `
-			INSERT INTO meal_recipe_images (recipe_id, token, content_type, bytes, fetched_at)
-			SELECT id, 'abcd', 'image/jpeg', '\xffd8ff00'::bytea, $1 FROM meal_recipes WHERE title = 'Round trip stew'`, foundationAt)
+			INSERT INTO meal_recipe_images (recipe_id, size, token, content_type, bytes, fetched_at)
+			SELECT id, 'card', 'abcd', 'image/jpeg', '\xffd8ff00'::bytea, $1 FROM meal_recipes WHERE title = 'Round trip stew'`, foundationAt)
 	})
 }

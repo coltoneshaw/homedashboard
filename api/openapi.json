@@ -5192,10 +5192,10 @@
             "format": "date",
             "type": "string"
           },
-          "imageVersion": {
+          "note": {
             "type": "string"
           },
-          "note": {
+          "photoUrl": {
             "type": "string"
           },
           "planned": {
@@ -5326,9 +5326,6 @@
             "format": "int64",
             "type": "integer"
           },
-          "imageVersion": {
-            "type": "string"
-          },
           "ingredients": {
             "items": {
               "$ref": "#/components/schemas/MealIngredient"
@@ -5339,6 +5336,12 @@
             ]
           },
           "note": {
+            "type": "string"
+          },
+          "photoFullUrl": {
+            "type": "string"
+          },
+          "photoUrl": {
             "type": "string"
           },
           "prep": {
@@ -5428,10 +5431,10 @@
             "format": "int64",
             "type": "integer"
           },
-          "imageVersion": {
+          "note": {
             "type": "string"
           },
-          "note": {
+          "photoUrl": {
             "type": "string"
           },
           "prepMin": {
@@ -14574,7 +14577,7 @@
     },
     "/meals/recipes/{id}/image": {
       "get": {
-        "description": "Needs an enrolled device, a signed-in person or a service token.\n\nThe recipe's picture, a JPEG or a WebP, kept from Mealie on the first ask. Whoever may read the recipe may read it. 404 for a recipe that is unknown, archived or has no picture, the same answer for each. The query is not read: ?v= is the recipe's imageVersion, only so a new picture is a new address. A picture that Mealie cannot be asked for is answered from the copy kept.",
+        "description": "Needs an enrolled device, a signed-in person or a service token.\n\nThe recipe's picture, a JPEG or a WebP, kept from Mealie on the first ask. Whoever may read the recipe may read it. 404 for a recipe that is unknown, archived or has no picture, the same answer for each. size is card or full. No other query is read: ?v= (the recipe's photoUrl carries it) is only so a new picture is a new address. A picture that Mealie cannot be asked for is answered from the copy kept.",
         "operationId": "get-meal-recipe-image",
         "parameters": [
           {
@@ -14587,6 +14590,21 @@
               "format": "int64",
               "minimum": 1,
               "type": "integer"
+            }
+          },
+          {
+            "description": "card is the smaller picture, full the larger.",
+            "explode": false,
+            "in": "query",
+            "name": "size",
+            "schema": {
+              "default": "card",
+              "description": "card is the smaller picture, full the larger.",
+              "enum": [
+                "card",
+                "full"
+              ],
+              "type": "string"
             }
           },
           {

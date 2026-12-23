@@ -181,13 +181,15 @@ func seedImage(ctx context.Context, env *seed.Env, id int64, n int) error {
 	if token == "" {
 		return nil
 	}
-	raw, err := SampleImage(n)
-	if err != nil {
-		return fmt.Errorf("meals: seed: %w", err)
-	}
-	k := keptImage{Token: token, ContentType: imageKind(raw), Bytes: raw, FetchedAt: env.Clock.Now()}
-	if err := putImage(ctx, env.DB, id, &k); err != nil {
-		return fmt.Errorf("meals: seed: %w", err)
+	for _, size := range []string{"card", "full"} {
+		raw, err := SampleImage(n, size == "full")
+		if err != nil {
+			return fmt.Errorf("meals: seed: %w", err)
+		}
+		k := keptImage{Token: token, ContentType: imageKind(raw), Bytes: raw, FetchedAt: env.Clock.Now()}
+		if err := putImage(ctx, env.DB, id, size, &k); err != nil {
+			return fmt.Errorf("meals: seed: %w", err)
+		}
 	}
 	return nil
 }

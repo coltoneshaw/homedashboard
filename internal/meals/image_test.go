@@ -25,6 +25,11 @@ const (
 	laterStill   = "2026-12-12T09:00:00.000000"
 )
 
+// photo is the address a recipe's card picture is asked for at.
+func photo(id int64, token string) string {
+	return fmt.Sprintf("/api/v1/meals/recipes/%d/image?size=card&v=%s", id, token)
+}
+
 func imagePath(id int64) string { return recipePath(id) + "/image" }
 
 func mediaPath(n int) string {
@@ -33,7 +38,7 @@ func mediaPath(n int) string {
 
 func sampleImage(t *testing.T, n int) []byte {
 	t.Helper()
-	raw, err := meals.SampleImage(n)
+	raw, err := meals.SampleImage(n, false)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -78,7 +83,7 @@ func TestAPictureIsServedToEveryReaderWhoMayReadTheRecipe(t *testing.T) {
 		{"nobody enrolled", w.env.Anonymous(), http.StatusUnauthorized},
 	}
 	for _, c := range readers {
-		for _, query := range []string{"", "?v=dish0", "?v=other&w=1"} {
+		for _, query := range []string{"", "?size=card&v=dish0", "?v=other&w=1"} {
 			t.Run(c.name+query, func(t *testing.T) {
 				resp, got := picture(t, c.client, id, query)
 				if resp.StatusCode != c.status {
@@ -91,7 +96,7 @@ func TestAPictureIsServedToEveryReaderWhoMayReadTheRecipe(t *testing.T) {
 					t.Error("the bytes are not the picture")
 				}
 				for header, value := range map[string]string{
-					"Content-Type": "image/jpeg", "X-Content-Type-Options": "nosniff", "Cache-Control": "private, max-age=86400",
+					"Content-Type": "image/jpeg", "X-Content-Type-Options": "nosniff", "Cache-Control": "private, max-age=31536000, immutable",
 				} {
 					if resp.Header.Get(header) != value {
 						t.Errorf("%s is %q, want %q", header, resp.Header.Get(header), value)
@@ -183,20 +188,24 @@ func TestOnlyAJPEGOrAWebPOfAtMost2MiBIsKept(t *testing.T) {
 		{"a riff that is not a webp", append([]byte("RIFF\x24\x00\x00\x00WAVEfmt "), make([]byte, 40)...), "", false, ""},
 		{"nothing", nil, "", false, ""},
 	}
-	for _, c := range cases {
+	// One world for the table: each case is a new picture under a new token,
+	// so the cases are asked in order and not at once.
+	w := synced(t)
+	id := w.recipes(t)[chickenTitle].ID
+	for i, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
-			t.Parallel()
-			w := synced(t)
-			id := w.recipes(t)[chickenTitle].ID
-			w.mock.SetImage(meals.DinnerID(0), laterStill, "fresh", c.raw)
+			token := fmt.Sprintf("case%d", i)
+			at := fmt.Sprintf("2026-12-%02dT09:00:00.000000", 10+i)
+			w.mock.SetImage(meals.DinnerID(0), at, token, c.raw)
 			w.sync(t)
 			resp, got := picture(t, w.env.AsDevice(t), id, "")
 			if !c.kept {
-				if resp.StatusCode != http.StatusNotFound {
-					t.Fatalf("status %d, want 404", resp.StatusCode)
+				// Nothing of it is kept: what is served is the picture before, if any.
+				if n := count(t, w.env, "meal_recipe_images WHERE token = '"+token+"'"); n != 0 {
+					t.Errorf("%d pictures kept under the refused token, want none", n)
 				}
-				if n := count(t, w.env, "meal_recipe_images"); n != 0 {
-					t.Errorf("%d pictures kept, want none", n)
+				if resp.StatusCode == http.StatusOK && bytes.Equal(got, c.raw) {
+					t.Error("the refused bytes were served")
 				}
 				return
 			}
@@ -291,21 +300,21 @@ func TestTheVersionChangesWhenMealieChangesThePicture(t *testing.T) {
 	w := synced(t)
 	wall := w.env.AsDevice(t)
 	before := w.recipes(t)[chickenTitle]
-	if before.ImageVersion != meals.SampleImageToken(0) {
-		t.Fatalf("version %q, want %q", before.ImageVersion, meals.SampleImageToken(0))
+	if want := photo(before.ID, meals.SampleImageToken(0)); before.PhotoURL != want {
+		t.Fatalf("photoUrl %q, want %q", before.PhotoURL, want)
 	}
-	if v := w.recipes(t)[salmonTitle].ImageVersion; v != "" {
-		t.Errorf("a recipe with no picture has version %q", v)
+	if v := w.recipes(t)[salmonTitle].PhotoURL; v != "" {
+		t.Errorf("a recipe with no picture has photoUrl %q", v)
 	}
-	first, _ := picture(t, wall, before.ID, "?v="+before.ImageVersion)
+	first, _ := picture(t, wall, before.ID, "")
 
 	w.mock.SetImage(meals.DinnerID(0), laterStill, "replaced", sampleImage(t, 4))
 	w.sync(t)
 	after := w.recipes(t)[chickenTitle]
-	if after.ImageVersion != "replaced" {
-		t.Fatalf("version %q after an update, want replaced", after.ImageVersion)
+	if after.PhotoURL != photo(before.ID, "replaced") {
+		t.Fatalf("photoUrl %q after an update, want the one with v=replaced", after.PhotoURL)
 	}
-	resp, got := picture(t, wall.With("If-None-Match", first.Header.Get("ETag")), before.ID, "?v=replaced")
+	resp, got := picture(t, wall.With("If-None-Match", first.Header.Get("ETag")), before.ID, "?size=card&v=replaced")
 	if resp.StatusCode != http.StatusOK || !bytes.Equal(got, sampleImage(t, 4)) {
 		t.Errorf("the old ETag answered %d: the new picture was not sent", resp.StatusCode)
 	}
@@ -319,8 +328,8 @@ func TestTheVersionChangesWhenMealieChangesThePicture(t *testing.T) {
 	// Taken off in Mealie: no version, no picture, nothing kept.
 	w.mock.SetImage(meals.DinnerID(0), "2026-12-13T09:00:00.000000", "", nil)
 	w.sync(t)
-	if v := w.recipes(t)[chickenTitle].ImageVersion; v != "" {
-		t.Errorf("version %q after the picture was taken off", v)
+	if v := w.recipes(t)[chickenTitle].PhotoURL; v != "" {
+		t.Errorf("photoUrl %q after the picture was taken off", v)
 	}
 	if resp, _ := picture(t, wall, before.ID, ""); resp.StatusCode != http.StatusNotFound {
 		t.Errorf("status %d, want 404", resp.StatusCode)
@@ -345,9 +354,9 @@ func TestAPlanDayCarriesItsRecipesVersion(t *testing.T) {
 		t.Fatalf("planning a title answered %d", resp.StatusCode)
 	}
 	days := readDays(t, w.env.AsDevice(t), today, today.AddDays(3))
-	for i, want := range []string{meals.SampleImageToken(0), "", "", ""} {
-		if days[i].ImageVersion != want {
-			t.Errorf("day %d has version %q, want %q", i, days[i].ImageVersion, want)
+	for i, want := range []string{photo(all[chickenTitle].ID, meals.SampleImageToken(0)), "", "", ""} {
+		if days[i].PhotoURL != want {
+			t.Errorf("day %d has photoUrl %q, want %q", i, days[i].PhotoURL, want)
 		}
 	}
 }
@@ -399,8 +408,12 @@ func TestTheSeedKeepsPicturesThatTravelTheSameRoute(t *testing.T) {
 	for n, d := range meals.Dinners() {
 		r := got[d.Title]
 		resp, raw := picture(t, wall, r.ID, "")
-		if want := meals.SampleImageToken(n); r.ImageVersion != want {
-			t.Errorf("%s has version %q, want %q", d.Title, r.ImageVersion, want)
+		want := ""
+		if token := meals.SampleImageToken(n); token != "" {
+			want = photo(r.ID, token)
+		}
+		if r.PhotoURL != want {
+			t.Errorf("%s has photoUrl %q, want %q", d.Title, r.PhotoURL, want)
 		}
 		if meals.SampleImageToken(n) == "" {
 			if resp.StatusCode != http.StatusNotFound {
@@ -412,9 +425,12 @@ func TestTheSeedKeepsPicturesThatTravelTheSameRoute(t *testing.T) {
 		if resp.StatusCode != http.StatusOK || !bytes.Equal(raw, sampleImage(t, n)) {
 			t.Errorf("%s: status %d: not the drawn picture", d.Title, resp.StatusCode)
 		}
+		if resp, big := picture(t, wall, r.ID, "?size=full"); resp.StatusCode != http.StatusOK || len(big) <= len(raw) {
+			t.Errorf("%s: the full size answered %d with %d bytes against %d", d.Title, resp.StatusCode, len(big), len(raw))
+		}
 	}
-	if n := count(t, w.env, "meal_recipe_images"); n != kept {
-		t.Errorf("%d pictures kept after two seeds, want %d", n, kept)
+	if n := count(t, w.env, "meal_recipe_images"); n != kept*2 {
+		t.Errorf("%d pictures kept after two seeds, want %d: two sizes each", n, kept*2)
 	}
 	// A sync after the seed finds the pictures current and fetches none.
 	w.mock.FailMedia(0)
@@ -440,4 +456,94 @@ func TestThePictureTableHoldsOnlyWhatTheRouteServes(t *testing.T) {
 			}
 		})
 	}
+}
+
+func TestThePictureComesInTwoSizesFromMealiesOwn(t *testing.T) {
+	t.Parallel()
+	w := synced(t)
+	r := w.recipes(t)[chickenTitle]
+	wall := w.env.AsDevice(t)
+	full, err := meals.SampleImage(0, true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	cases := []struct {
+		query  string
+		status int
+		want   []byte
+	}{
+		{"", http.StatusOK, sampleImage(t, 0)},
+		{"?size=card", http.StatusOK, sampleImage(t, 0)},
+		{"?size=full", http.StatusOK, full},
+		{"?size=tiny", http.StatusUnprocessableEntity, nil},
+		{"?size=../x", http.StatusUnprocessableEntity, nil},
+	}
+	for _, c := range cases {
+		t.Run(c.query, func(t *testing.T) {
+			resp, got := picture(t, wall, r.ID, c.query)
+			if resp.StatusCode != c.status || (c.want != nil && !bytes.Equal(got, c.want)) {
+				t.Errorf("status %d, %d bytes; want %d, %d", resp.StatusCode, len(got), c.status, len(c.want))
+			}
+		})
+	}
+	if n, f := w.mock.Calls(mediaPath(0)), w.mock.Calls("/api/media/recipes/"+meals.DinnerID(0)+"/images/original.webp"); n != 1 || f != 1 {
+		t.Errorf("Mealie was asked %d and %d times, want once for each size", n, f)
+	}
+	if len(full) > 2<<20 {
+		t.Error("the drawn full picture is over the cap")
+	}
+	// The recipe itself carries the address, and the list the same.
+	one := read(t, w.env, r.ID, "")
+	if want := strings.Replace(r.PhotoURL, "size=card", "size=full", 1); one.PhotoFullURL != want {
+		t.Errorf("photoFullUrl is %q, want %q", one.PhotoFullURL, want)
+	}
+	if one.PhotoURL != r.PhotoURL || r.PhotoURL != photo(r.ID, meals.SampleImageToken(0)) {
+		t.Errorf("photoUrl is %q in the list and %q on the recipe", r.PhotoURL, one.PhotoURL)
+	}
+}
+
+func TestFullIsTheCardWhenMealiesOriginalIsNotUsable(t *testing.T) {
+	t.Parallel()
+	jpegHead := []byte{0xFF, 0xD8, 0xFF, 0xE0}
+	cases := []struct {
+		name string
+		// original is what Mealie's original.webp holds; nil for none.
+		original []byte
+	}{
+		{"over the cap", append(append([]byte{}, jpegHead...), make([]byte, 2<<20)...)},
+		{"missing", nil},
+		{"not an image", []byte("<html>no</html>")},
+	}
+	w := synced(t)
+	r := w.recipes(t)[chickenTitle]
+	for i, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			w.mock.SetImages(meals.DinnerID(0), fmt.Sprintf("2026-12-%02dT09:00:00.000000", 10+i), fmt.Sprintf("odd%d", i), sampleImage(t, 0), c.original)
+			w.sync(t)
+			wall := w.env.AsDevice(t)
+			resp, got := picture(t, wall, r.ID, "?size=full")
+			if resp.StatusCode != http.StatusOK || !bytes.Equal(got, sampleImage(t, 0)) {
+				t.Fatalf("full answered %d with %d bytes: not the card", resp.StatusCode, len(got))
+			}
+			card, _ := picture(t, wall, r.ID, "?size=card")
+			if resp.Header.Get("Content-Type") != card.Header.Get("Content-Type") || resp.Header.Get("X-Content-Type-Options") != "nosniff" {
+				t.Error("the headers are not the card's")
+			}
+			if resp.Header.Get("ETag") != card.Header.Get("ETag") {
+				t.Error("the card's bytes have another ETag under full")
+			}
+			// Asked again within ten minutes Mealie is not asked for the original again.
+			before := w.mock.Calls("/api/media/recipes/" + meals.DinnerID(0) + "/images/original.webp")
+			picture(t, wall, r.ID, "?size=full")
+			if n := w.mock.Calls("/api/media/recipes/" + meals.DinnerID(0) + "/images/original.webp"); n != before {
+				t.Errorf("the original was asked for again: %d, then %d", before, n)
+			}
+		})
+	}
+	t.Run("no picture at all", func(t *testing.T) {
+		r := w.recipes(t)[salmonTitle]
+		if resp, _ := picture(t, w.env.AsDevice(t), r.ID, "?size=full"); resp.StatusCode != http.StatusNotFound {
+			t.Errorf("status %d, want 404", resp.StatusCode)
+		}
+	})
 }

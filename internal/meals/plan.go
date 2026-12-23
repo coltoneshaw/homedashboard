@@ -159,7 +159,7 @@ func toDay(p *planned, dinnerTime dates.TimeOfDay, toBuy wire.MealToBuy) wire.Me
 	return wire.MealPlanDay{
 		TotalMin: total,
 		Date:     p.On.String(), Planned: true, Title: p.Title, RecipeID: p.RecipeID, CookPersonID: p.CookPersonID,
-		ServeTime: serve, Servings: p.Servings, Note: p.Note, ImageVersion: p.ImageToken,
+		ServeTime: serve, Servings: p.Servings, Note: p.Note, PhotoURL: photoURL(p.RecipeID, p.ImageToken),
 		ToBuy: toBuy, Prep: []wire.MealPlanPrep{},
 	}
 }

@@ -36,7 +36,7 @@ func toSummary(r *recipe, edit editBase) wire.MealRecipeSummary {
 	return wire.MealRecipeSummary{
 		ID: r.ID, Title: r.Title, CookPersonID: r.CookPersonID, PrepMin: r.PrepMin, CookMin: r.CookMin,
 		Servings: r.Servings, Note: r.Note, Description: r.Description, EditURL: editURL(edit.base, edit.group, r.SourceSlug),
-		ImageVersion: r.ImageToken,
+		PhotoURL: photoURL(&r.ID, r.ImageToken),
 	}
 }
 
@@ -168,6 +168,7 @@ func (s *Service) read(ctx context.Context, q store.Querier, id int64, servings 
 	for i := range prep {
 		out.Prep = append(out.Prep, wire.MealPrepStep{ID: prep[i].ID, Text: prep[i].Text, DaysBefore: prep[i].DaysBefore, AtTime: prep[i].AtTime})
 	}
+	out.PhotoFullURL = photoOf(&r.ID, r.ImageToken, "full")
 	out.Servings = servings
 	out.BaseServings = r.Servings
 	return out, nil

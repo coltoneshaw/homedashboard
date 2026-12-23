@@ -23,13 +23,15 @@ import (
 
 // A recipe's picture. Mealie names it by a short token that changes when the
 // picture is replaced; the sync keeps that token on the recipe and the screen
-// asks by it (imageVersion). The bytes are fetched on the first ask, from the
+// asks by it (photoUrl). The bytes are fetched on the first ask, from the
 // configured Mealie only, at a path built from our own stored source id, and
 // kept in meal_recipe_images. Mealie sends WebP (min-original.webp, about 600
 // pixels wide); a JPEG is taken as well. What the bytes are is decided by their
 // first bytes alone, never by what Mealie says they are or by the file name.
 const (
-	imageCache = "private, max-age=86400"
+	imageForever = "private, max-age=31536000, immutable"
+	// imageCache is for a copy that may be out of date.
+	imageCache = "private, max-age=60"
 	// maxImage is the most bytes of one picture that are kept.
 	maxImage = 2 << 20
 	// imageRetry is how long Mealie is left alone after a picture failed.
@@ -71,22 +73,27 @@ type keptImage struct {
 	FetchedAt   time.Time
 }
 
-func getImage(ctx context.Context, q store.Querier, recipeID int64) (keptImage, error) {
+// The two sizes a picture is kept in, each from one of Mealie's own: card is
+// min-original (about 600 pixels wide), full is original. Mealie also has
+// tiny-original, which is not used. Nothing is resized here.
+var imageFiles = map[string]string{"card": "min-original.webp", "full": "original.webp"}
+
+func getImage(ctx context.Context, q store.Querier, recipeID int64, size string) (keptImage, error) {
 	return store.QueryOne(ctx, q, "get recipe image", func(r store.Row) (keptImage, error) {
 		var k keptImage
 		err := r.Scan(&k.Token, &k.ContentType, &k.Bytes, &k.FetchedAt)
 		return k, err
-	}, `SELECT token, content_type, bytes, fetched_at FROM meal_recipe_images WHERE recipe_id = $1`, recipeID)
+	}, `SELECT token, content_type, bytes, fetched_at FROM meal_recipe_images WHERE recipe_id = $1 AND size = $2`, recipeID, size)
 }
 
 // putImage keeps a picture, replacing the one before it.
-func putImage(ctx context.Context, q store.Querier, recipeID int64, k *keptImage) error {
+func putImage(ctx context.Context, q store.Querier, recipeID int64, size string, k *keptImage) error {
 	return store.Exec(ctx, q, "put recipe image", `
-		INSERT INTO meal_recipe_images (recipe_id, token, content_type, bytes, fetched_at)
-		VALUES ($1, $2, $3, $4, $5)
-		ON CONFLICT (recipe_id) DO UPDATE
+		INSERT INTO meal_recipe_images (recipe_id, size, token, content_type, bytes, fetched_at)
+		VALUES ($1, $6, $2, $3, $4, $5)
+		ON CONFLICT (recipe_id, size) DO UPDATE
 		SET token = EXCLUDED.token, content_type = EXCLUDED.content_type, bytes = EXCLUDED.bytes, fetched_at = EXCLUDED.fetched_at`,
-		recipeID, k.Token, k.ContentType, k.Bytes, k.FetchedAt)
+		recipeID, k.Token, k.ContentType, k.Bytes, k.FetchedAt, size)
 }
 
 // dropOtherImage removes a recipe's kept picture when the recipe has none any
@@ -113,6 +120,7 @@ func imageKind(raw []byte) string {
 
 type imageInput struct {
 	ID          int64  `path:"id" minimum:"1" doc:"The recipe's id."`
+	Size        string `query:"size" enum:"card,full" default:"card" doc:"card is the smaller picture, full the larger."`
 	IfNoneMatch string `header:"If-None-Match" doc:"The ETag the screen already has."`
 }
 
@@ -128,8 +136,8 @@ type imageOutput struct {
 func (s *Service) registerImageRoute(api huma.API) {
 	op := kit.Op("get-meal-recipe-image", http.MethodGet, "/meals/recipes/{id}/image", "A recipe's picture", "Meals", auth.CapWall,
 		kit.Describe("The recipe's picture, a JPEG or a WebP, kept from Mealie on the first ask. Whoever may read the recipe may read it. "+
-			"404 for a recipe that is unknown, archived or has no picture, the same answer for each. The query is not read: "+
-			"?v= is the recipe's imageVersion, only so a new picture is a new address. A picture that Mealie cannot be asked for "+
+			"404 for a recipe that is unknown, archived or has no picture, the same answer for each. size is card or full. "+
+			"No other query is read: ?v= (the recipe's photoUrl carries it) is only so a new picture is a new address. A picture that Mealie cannot be asked for "+
 			"is answered from the copy kept."))
 	op.Responses = map[string]*huma.Response{
 		"200": {Description: "The picture", Content: map[string]*huma.MediaType{
@@ -155,65 +163,90 @@ func (s *Service) image(ctx context.Context, in *imageInput) (*imageOutput, erro
 	if r.ImageToken == "" || r.SourceID == nil {
 		return nil, kit.Fail(ctx, s.deps.Log, notFound)
 	}
-	kept, err := getImage(ctx, s.deps.DB, r.ID)
-	have := err == nil
-	if err != nil && !errors.Is(err, store.ErrNotFound) {
-		return nil, kit.Fail(ctx, s.deps.Log, fmt.Errorf("meals: recipe %d image: %w", in.ID, err))
+	kept, err := s.sizeImage(ctx, &r, in.Size)
+	served := in.Size
+	if errors.Is(err, store.ErrNotFound) && in.Size == "full" {
+		// Full is the best size held: when Mealie's original is too big, not
+		// a WebP or JPEG, or not there, it is the card.
+		served = "card"
+		kept, err = s.sizeImage(ctx, &r, served)
 	}
-	if !have || kept.Token != r.ImageToken {
-		got, err := s.loadImage(ctx, &r)
-		switch {
-		case err == nil:
-			kept = got
-		case ctx.Err() != nil:
-			return nil, kit.Fail(ctx, s.deps.Log, fmt.Errorf("meals: recipe %d image: %w", in.ID, ctx.Err()))
-		case !have:
-			return nil, kit.Fail(ctx, s.deps.Log, notFound)
-		}
-		// Otherwise Mealie could not be asked and the copy before it is served.
+	if err != nil {
+		return nil, kit.Fail(ctx, s.deps.Log, err)
 	}
-	etag := imageETag(in.ID, kept.Token)
+	// The address carries the token, so a copy under the current one may be
+	// kept for good; an older one, served while Mealie is out of reach, is not.
+	cache := imageCache
+	if kept.Token == r.ImageToken && served == in.Size {
+		cache = imageForever
+	}
+	etag := imageETag(in.ID, served, kept.Token)
 	if etagMatches(in.IfNoneMatch, etag) {
-		return &imageOutput{Status: http.StatusNotModified, ETag: etag, CacheControl: imageCache}, nil
+		return &imageOutput{Status: http.StatusNotModified, ETag: etag, CacheControl: cache}, nil
 	}
 	return &imageOutput{
-		Status: http.StatusOK, ContentType: kept.ContentType, ETag: etag, CacheControl: imageCache,
+		Status: http.StatusOK, ContentType: kept.ContentType, ETag: etag, CacheControl: cache,
 		NoSniff: "nosniff", Body: kept.Bytes,
 	}, nil
 }
 
+// sizeImage is the kept picture of one size for the recipe, fetched when none
+// is kept or the one kept is under an older token. When Mealie cannot be asked
+// the older copy is answered, and with none, store.ErrNotFound.
+func (s *Service) sizeImage(ctx context.Context, r *recipe, size string) (keptImage, error) {
+	notFound := fmt.Errorf("meals: recipe %d image: %w", r.ID, store.ErrNotFound)
+	kept, err := getImage(ctx, s.deps.DB, r.ID, size)
+	have := err == nil
+	if err != nil && !errors.Is(err, store.ErrNotFound) {
+		return keptImage{}, fmt.Errorf("meals: recipe %d image: %w", r.ID, err)
+	}
+	if have && kept.Token == r.ImageToken {
+		return kept, nil
+	}
+	got, err := s.loadImage(ctx, r, size)
+	switch {
+	case err == nil:
+		return got, nil
+	case ctx.Err() != nil:
+		return keptImage{}, fmt.Errorf("meals: recipe %d image: %w", r.ID, ctx.Err())
+	case !have:
+		return keptImage{}, notFound
+	}
+	return kept, nil
+}
+
 // loadImage fetches and keeps a recipe's picture. Two asks at once make one
 // call to Mealie, and one that failed is not tried again for ten minutes.
-func (s *Service) loadImage(ctx context.Context, r *recipe) (keptImage, error) {
-	key := imageAsk{r.ID, r.ImageToken}
+func (s *Service) loadImage(ctx context.Context, r *recipe, size string) (keptImage, error) {
+	key := imageAsk{r.ID, r.ImageToken, size}
 	for range 3 {
 		if s.imageFailedRecently(key) {
 			return keptImage{}, fmt.Errorf("meals: recipe %d image failed a moment ago: %w", r.ID, outside.ErrUnreachable)
 		}
 		s.mu.Lock()
-		if wait, busy := s.loading[r.ID]; busy {
+		if wait, busy := s.loading[key]; busy {
 			s.mu.Unlock()
 			select {
 			case <-wait:
 			case <-ctx.Done():
 				return keptImage{}, fmt.Errorf("meals: recipe %d image: %w", r.ID, ctx.Err())
 			}
-			if k, err := getImage(ctx, s.deps.DB, r.ID); err == nil && k.Token == r.ImageToken {
+			if k, err := getImage(ctx, s.deps.DB, r.ID, size); err == nil && k.Token == r.ImageToken {
 				return k, nil
 			}
 			continue
 		}
 		done := make(chan struct{})
-		s.loading[r.ID] = done
+		s.loading[key] = done
 		s.mu.Unlock()
 
 		// A read that finished while this one was on its way has kept it.
-		k, err := getImage(ctx, s.deps.DB, r.ID)
+		k, err := getImage(ctx, s.deps.DB, r.ID, size)
 		if err != nil || k.Token != r.ImageToken {
-			k, err = s.fetchImage(ctx, r)
+			k, err = s.fetchImage(ctx, r, size)
 		}
 		s.mu.Lock()
-		delete(s.loading, r.ID)
+		delete(s.loading, key)
 		s.mu.Unlock()
 		close(done)
 		if err != nil && ctx.Err() == nil {
@@ -225,7 +258,7 @@ func (s *Service) loadImage(ctx context.Context, r *recipe) (keptImage, error) {
 	return keptImage{}, fmt.Errorf("meals: recipe %d image: %w", r.ID, outside.ErrUnreachable)
 }
 
-func (s *Service) fetchImage(ctx context.Context, r *recipe) (keptImage, error) {
+func (s *Service) fetchImage(ctx context.Context, r *recipe, size string) (keptImage, error) {
 	conn, err := kit.Connect(ctx, s.deps, MealieKey)
 	if err != nil {
 		return keptImage{}, fmt.Errorf("meals: connect to mealie: %w", err)
@@ -239,7 +272,7 @@ func (s *Service) fetchImage(ctx context.Context, r *recipe) (keptImage, error) 
 	if !mealieID.MatchString(*r.SourceID) {
 		return keptImage{}, fmt.Errorf("meals: a source id that is not a mealie id: %w", outside.ErrUnreachable)
 	}
-	call := mealieCall(conn, root, "/media/recipes/"+url.PathEscape(*r.SourceID)+"/images/min-original.webp")
+	call := mealieCall(conn, root, "/media/recipes/"+url.PathEscape(*r.SourceID)+"/images/"+imageFiles[size])
 	call.Header = http.Header{"Accept": {"image/webp, image/jpeg"}}
 	raw, err := conn.Bytes(ctx, call)
 	if err != nil {
@@ -250,7 +283,7 @@ func (s *Service) fetchImage(ctx context.Context, r *recipe) (keptImage, error) 
 		return keptImage{}, fmt.Errorf("meals: mealie sent a picture that is not a JPEG or WebP of at most 2 MiB: %w", outside.ErrUnreachable)
 	}
 	k := keptImage{Token: r.ImageToken, ContentType: kind, Bytes: raw, FetchedAt: s.deps.Clock.Now()}
-	if err := putImage(ctx, s.deps.DB, r.ID, &k); err != nil {
+	if err := putImage(ctx, s.deps.DB, r.ID, size, &k); err != nil {
 		return keptImage{}, fmt.Errorf("meals: keep recipe image: %w", err)
 	}
 	return k, nil
@@ -261,6 +294,7 @@ func (s *Service) fetchImage(ctx context.Context, r *recipe) (keptImage, error) 
 type imageAsk struct {
 	recipe int64
 	token  string
+	size   string
 }
 
 func (s *Service) imageFailedRecently(a imageAsk) bool {
@@ -289,8 +323,8 @@ func (s *Service) imageFailed(a imageAsk) {
 }
 
 // imageETag names one kept picture: the recipe and the token it was fetched under.
-func imageETag(id int64, token string) string {
-	sum := sha256.Sum256([]byte(fmt.Sprintf("%d@%s", id, token)))
+func imageETag(id int64, size, token string) string {
+	sum := sha256.Sum256([]byte(fmt.Sprintf("%d/%s@%s", id, size, token)))
 	return `"` + hex.EncodeToString(sum[:])[:20] + `"`
 }
 
@@ -304,4 +338,16 @@ func etagMatches(header, etag string) bool {
 		}
 	}
 	return false
+}
+
+// photoURL is where a recipe's card picture is asked for, "" for a recipe with
+// none. The token is in it, so a new picture is a new address.
+func photoURL(recipeID *int64, token string) string { return photoOf(recipeID, token, "card") }
+
+// photoOf is photoURL for one size.
+func photoOf(recipeID *int64, token, size string) string {
+	if recipeID == nil || token == "" {
+		return ""
+	}
+	return fmt.Sprintf("/api/v1/meals/recipes/%d/image?size=%s&v=%s", *recipeID, size, token)
 }

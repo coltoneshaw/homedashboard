@@ -59,7 +59,7 @@ type Mock struct {
 	calls   map[string]int
 	// images are the pictures by recipe id; mediaFailing is how many asks
 	// for one are answered 500.
-	images       map[string][]byte
+	images       map[string][2][]byte
 	mediaFailing int
 }
 
@@ -69,7 +69,7 @@ func New(_ func() time.Time) http.Handler { return NewMock() }
 
 // NewMock builds the stand-in with its recipes.
 func NewMock() *Mock {
-	m := &Mock{mux: http.NewServeMux(), calls: map[string]int{}, images: map[string][]byte{}}
+	m := &Mock{mux: http.NewServeMux(), calls: map[string]int{}, images: map[string][2][]byte{}}
 	for n := range meals.Dinners() {
 		raw, err := meals.SampleJSON(n)
 		if err != nil {
@@ -81,11 +81,15 @@ func NewMock() *Mock {
 		}
 		m.add(body)
 		if meals.SampleImageToken(n) != "" {
-			pic, err := meals.SampleImage(n)
+			card, err := meals.SampleImage(n, false)
 			if err != nil {
 				panic(err)
 			}
-			m.images[meals.DinnerID(n)] = pic
+			full, err := meals.SampleImage(n, true)
+			if err != nil {
+				panic(err)
+			}
+			m.images[meals.DinnerID(n)] = [2][]byte{card, full}
 		}
 	}
 	for _, body := range edgeRecipes() {
@@ -183,7 +187,16 @@ func (m *Mock) SetImage(id, at, token string, raw []byte) {
 		delete(m.images, id)
 		return
 	}
-	m.images[id] = raw
+	m.images[id] = [2][]byte{raw, raw}
+}
+
+// SetImages is SetImage with a different picture for the card (min-original)
+// and for the full size (original); a nil original is one Mealie does not have.
+func (m *Mock) SetImages(id, at, token string, card, original []byte) {
+	m.SetImage(id, at, token, card)
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	m.images[id] = [2][]byte{card, original}
 }
 
 // FailMedia makes the next n asks for a picture answer 500.
@@ -203,8 +216,18 @@ func (m *Mock) media(w http.ResponseWriter, r *http.Request) {
 		reply(w, http.StatusInternalServerError, map[string]string{"detail": "Internal Server Error"})
 		return
 	}
-	raw, ok := m.images[r.PathValue("id")]
-	if !ok || (r.PathValue("file") != "min-original.webp" && r.PathValue("file") != "original.webp") {
+	both, ok := m.images[r.PathValue("id")]
+	var raw []byte
+	switch r.PathValue("file") {
+	case "min-original.webp":
+		raw = both[0]
+	case "original.webp":
+		raw = both[1]
+		ok = ok && raw != nil
+	default:
+		ok = false
+	}
+	if !ok {
 		reply(w, http.StatusNotFound, map[string]string{"detail": "Not Found"})
 		return
 	}

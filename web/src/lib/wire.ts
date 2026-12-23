@@ -2206,12 +2206,13 @@ export interface MealRecipeSummary {
    */
   editUrl?: string;
   /**
-   * ImageVersion names the recipe's picture and changes when the picture
-   * does; left out for a recipe with none. GET /meals/recipes/{id}/image
-   * serves it: ask with ?v= set to this so a screen keeps the old one until
-   * there is a new one.
+   * PhotoURL is where the recipe's picture is: a path under /api/v1 that an
+   * enrolled screen may ask for, with ?size=card and ?v= (the picture's
+   * version, so a new picture is a new address and this one may be cached for
+   * good). Change size=card to size=full for the larger one. Left out when
+   * the recipe has no picture.
    */
-  imageVersion?: string;
+  photoUrl?: string;
 }
 /**
  * MealRecipeList is the answer from GET /api/v1/meals/recipes: the recipes
@@ -2226,8 +2227,10 @@ export interface MealRecipeList {
 export interface MealIngredient {
   id: number /* int64 */;
   /**
-   * Name is the ingredient alone ("onion"); empty when the recipe gave only a
-   * line, which is in Text.
+   * Name is the ingredient alone ("onion"). For a line Mealie never parsed
+   * (no food, only words) it is the whole line, as long as the line is at
+   * most 80 characters, and empty past that; Text is the line in either case.
+   * Quantity and Unit are then left out and empty.
    */
   name: string;
   /**
@@ -2275,6 +2278,12 @@ export interface MealRecipe extends MealRecipeSummary {
    * same as BaseServings.
    */
   baseServings: number /* int */;
+  /**
+   * PhotoFullURL is the larger picture: PhotoURL's route with size=full and
+   * the same v. A screen uses both addresses as sent. Left out with no
+   * picture. When the recipe's original is not usable it answers the card.
+   */
+  photoFullUrl?: string;
   sourceUrl?: string;
   ingredients: MealIngredient[];
   steps: MealStep[];
@@ -2324,10 +2333,10 @@ export interface MealPlanDay {
   totalMin?: number /* int */;
   note?: string;
   /**
-   * ImageVersion is the day's recipe's, as on MealRecipeSummary; left out
-   * for a day with no recipe or a recipe with no picture.
+   * PhotoURL is the day's recipe's, as on MealRecipeSummary; left out for a
+   * day with no recipe or a recipe with no picture.
    */
-  imageVersion?: string;
+  photoUrl?: string;
   toBuy: MealToBuy;
   prep: MealPlanPrep[];
 }

@@ -7,6 +7,7 @@ import (
 	"image/color"
 	"image/jpeg"
 	"math"
+	"sync"
 )
 
 // A drawn dish is a plate seen from above on a table, in colors that follow
@@ -33,18 +34,48 @@ func SampleImageToken(n int) string {
 
 // SampleImage draws the n-th sample dinner's picture as a JPEG of a few
 // kilobytes. It is the same bytes every time.
-func SampleImage(n int) ([]byte, error) {
+func SampleImage(n int, full bool) ([]byte, error) {
+	key := [2]int{n, 0}
+	if full {
+		key[1] = 1
+	}
+	drawnMu.Lock()
+	defer drawnMu.Unlock()
+	if raw, ok := drawn[key]; ok {
+		return raw, nil
+	}
+	raw, err := drawDish(n, full)
+	if err != nil {
+		return nil, err
+	}
+	drawn[key] = raw
+	return raw, nil
+}
+
+// drawn keeps what was drawn: a picture is the same every time and a pixel
+// loop is slow under the race detector, which every stand-in would pay for.
+var (
+	drawnMu sync.Mutex
+	drawn   = map[[2]int][]byte{}
+)
+
+func drawDish(n int, full bool) ([]byte, error) {
+	w, h := dishW, dishH
+	if full {
+		w, h = dishW*2, dishH*2
+	}
+	scale := float64(w) / dishW
 	hue := math.Mod(float64(n)*0.17+0.05, 1)
 	table, plate := hsv(hue, 0.35, 0.55), color.RGBA{R: 244, G: 241, B: 236, A: 255}
 	food := hsv(math.Mod(hue+0.45, 1), 0.65, 0.85)
 	green := color.RGBA{R: 84, G: 140, B: 70, A: 255}
-	img := image.NewRGBA(image.Rect(0, 0, dishW, dishH))
-	cx, cy := float64(dishW)/2, float64(dishH)/2
-	for y := range dishH {
-		for x := range dishW {
+	img := image.NewRGBA(image.Rect(0, 0, w, h))
+	cx, cy := float64(w)/2, float64(h)/2
+	for y := range h {
+		for x := range w {
 			dx, dy := float64(x)-cx, float64(y)-cy
-			d := math.Hypot(dx, dy)
-			c := mixRGBA(table, hsv(hue, 0.4, 0.3), float64(y)/dishH)
+			d := math.Hypot(dx, dy) / scale
+			c := mixRGBA(table, hsv(hue, 0.4, 0.3), float64(y)/float64(h))
 			switch {
 			case d < 118:
 				c = food
