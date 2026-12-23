@@ -352,8 +352,9 @@ export interface CalendarEventList {
   events: CalendarEvent[];
   /**
    * NotConnected is each parent whose Google calendar is not giving
-   * events: never connected, or lost. Left out when every parent is
-   * connected. It names no account and carries no error text.
+   * events: never connected, or lost, or (to a parent reader only) readOnly.
+   * Left out when every parent is connected. It names no account and
+   * carries no error text.
    */
   notConnected?: CalendarNotConnected[];
 }
@@ -364,10 +365,13 @@ export interface CalendarEventList {
 export interface CalendarNotConnected {
   personId: number /* int64 */;
   /**
-   * Reason is never (they have not connected) or lost (they did, and the
-   * permission was taken back or reading has been failing).
+   * Reason is never (they have not connected), lost (they did, and the
+   * permission was taken back or reading has been failing) or readOnly
+   * (they are connected, but did not allow the wall to write events;
+   * connecting again fixes it). readOnly is sent to parents only; to anyone
+   * else that parent is not listed.
    */
-  reason: 'never' | 'lost';
+  reason: 'never' | 'lost' | 'readOnly';
 }
 /**
  * CalendarFeed is one calendar the wall can be fed from, as a parent
@@ -377,10 +381,20 @@ export interface CalendarFeed {
   id: number /* int64 */;
   name: string;
   /**
-   * CanWrite is true for a calendar events can be added to: one the
-   * connected parent may change.
+   * CanWrite is true when adding an event here will work, as far as the
+   * server can know: the connected parent may change it at Google, allowed
+   * the wall to write events, and the calendar shows everything and is not
+   * kept private.
    */
   canWrite: boolean;
+  /**
+   * WriteBlock is why CanWrite is false, left out when it is true:
+   * readOnlyCalendar (Google lets the parent only read it), readOnlyGrant
+   * (the parent did not allow the wall to write events; connecting again
+   * fixes it), notShown (it shows only times, or is hidden), private (kept
+   * private as health) or notConnected (nobody reads it).
+   */
+  writeBlock?: 'readOnlyCalendar' | 'readOnlyGrant' | 'notShown' | 'private' | 'notConnected';
   /**
    * PersonID is whose it is on the wall. Left out, everyone's.
    */

@@ -30,6 +30,9 @@ const google = "https://www.googleapis.com/calendar/v3"
 const (
 	scopeCalendars = "https://www.googleapis.com/auth/calendar.calendarlist.readonly"
 	scopeEvents    = "https://www.googleapis.com/auth/calendar.events"
+	// scopeAll is the broader grant a household may have given elsewhere and
+	// Google returns with include_granted_scopes. It allows event writes too.
+	scopeAll = "https://www.googleapis.com/auth/calendar"
 )
 
 const (

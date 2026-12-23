@@ -710,7 +710,7 @@ func TestEventsAreWrittenToGoogle(t *testing.T) {
 		apitest.Do(t, env.AsParent(t), http.MethodGet, "/api/v1/calendar/feeds", nil)).Feeds {
 		feeds[f.Name] = f
 	}
-	if !feeds["Family"].CanWrite || feeds["Holidays"].CanWrite {
+	if feeds["Family"].CanWrite || feeds["Family"].WriteBlock != "notShown" || feeds["Holidays"].WriteBlock != "readOnlyCalendar" {
 		t.Fatalf("which calendars can be written to: %+v", feeds)
 	}
 	show := func(name, shows string) {
