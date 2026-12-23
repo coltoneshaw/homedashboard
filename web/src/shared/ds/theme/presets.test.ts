@@ -135,6 +135,24 @@ describe('presets', () => {
   );
 });
 
+describe('finished things', () => {
+  it.each([
+    ['light', surfaces.light],
+    ['dark', surfaces.dark],
+  ] as const)(
+    'a done row keeps its text legible and sits apart from an open one in %s',
+    (_name, scheme) => {
+      expect(contrast(scheme.done.text, scheme.done.surface)).toBeGreaterThanOrEqual(READABLE);
+      expect(scheme.done.surface).not.toBe(scheme.surface);
+      expect(scheme.done.text).not.toBe(scheme.text);
+      // It steps back: its words are quieter than an open row's.
+      expect(contrast(scheme.done.text, scheme.done.surface)).toBeLessThan(
+        contrast(scheme.text, scheme.surface),
+      );
+    },
+  );
+});
+
 describe('daylight bar colors', () => {
   it.each(presets.map((preset) => [preset.name, preset] as const))(
     '%s resolves a night and a day color in both schemes',

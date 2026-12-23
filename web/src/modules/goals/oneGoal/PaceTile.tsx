@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import { Box, Stack } from '@mantine/core';
 import { IconPlus } from '@tabler/icons-react';
 import type { GoalDetail, GoalTrack } from '@/lib/wire';
@@ -6,7 +7,7 @@ import { useNow, WidgetTile } from '@/shared/board';
 import type { WidgetProperties } from '@/shared/board';
 import { BigNumber, Button, Icon, pick, Text } from '@/shared/ds';
 import type { TileSize } from '@/shared/ds';
-import { useLogGoalEntry } from '../api/useLogGoalEntry';
+import { useGoalLog } from '../parts/useGoalLog';
 import { inUnits, nounFor, windowNoun } from './goalFacts';
 import { Facts } from './Facts';
 import { readYear } from './historyFacts';
@@ -57,6 +58,10 @@ interface PaceViewProperties {
   */
   onLog?: () => void;
   /**
+  What goes with logging: Undo, who is it, the server's refusal.
+  */
+  aside?: ReactNode;
+  /**
   True while a log is on its way: the button waits.
   */
   isBusy?: boolean;
@@ -65,7 +70,15 @@ interface PaceViewProperties {
 /**
 What is still asked this window, how long is left, and the log button; with room, the year against what had come due, the windows hit and the last entry.
 */
-export function PaceView({ goal, track, size, today, onLog, isBusy = false }: PaceViewProperties) {
+export function PaceView({
+  goal,
+  track,
+  size,
+  today,
+  onLog,
+  aside,
+  isBusy = false,
+}: PaceViewProperties) {
   const { running, ask } = track;
   const left =
     running?.ofMilli === undefined
@@ -133,8 +146,34 @@ export function PaceView({ goal, track, size, today, onLog, isBusy = false }: Pa
             </Button>
           </Box>
         ) : null}
+        {aside}
       </Box>
     </WidgetTile>
+  );
+}
+
+/**
+The pace tile's body with its Log: the same hook as the goal's tile, so who it is for and a refusal are handled the same.
+*/
+function PaceLogged({
+  goal,
+  track,
+  size,
+  today,
+  isArranging,
+}: Omit<PaceViewProperties, 'onLog' | 'aside' | 'isBusy'> & { isArranging: boolean }) {
+  const log = useGoalLog(goal, track);
+  return (
+    <PaceView
+      goal={goal}
+      track={track}
+      size={size}
+      today={today}
+      aside={log.aside}
+      {...(!isArranging && log.action
+        ? { onLog: log.action.onRun, isBusy: log.action.isBusy }
+        : {})}
+    />
   );
 }
 
@@ -143,32 +182,17 @@ One goal's pace on a board.
 */
 export function PaceTile(properties: WidgetProperties<OneGoalSettings>) {
   const { today } = useNow();
-  const log = useLogGoalEntry();
   return (
     <OneGoal {...properties} span={properties.size === '2x1' ? 'year' : 'period'}>
-      {({ goal, track, isArranging }) => {
-        const amount = track.ask?.amountMilli ?? goal.unit.stepMilli;
-        return (
-          <PaceView
-            goal={goal}
-            track={track}
-            size={properties.size}
-            today={today}
-            isBusy={log.isPending}
-            {...(!isArranging && track.can.canLog && goal.can.canLogByHand
-              ? {
-                  onLog: () => {
-                    if (log.isPending) return;
-                    log.mutate({
-                      id: goal.id,
-                      entry: { trackId: track.trackId, valueMilli: amount > 0 ? amount : 1000 },
-                    });
-                  },
-                }
-              : {})}
-          />
-        );
-      }}
+      {({ goal, track, isArranging }) => (
+        <PaceLogged
+          goal={goal}
+          track={track}
+          size={properties.size}
+          today={today}
+          isArranging={isArranging}
+        />
+      )}
     </OneGoal>
   );
 }

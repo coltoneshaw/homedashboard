@@ -1,4 +1,5 @@
 import { Box, Group, Progress, Stack } from '@mantine/core';
+import { Link } from 'react-router';
 import type { ChorePerson } from '@/lib/wire';
 import { shortDay } from '@/lib/dates';
 import type { WidgetProperties } from '@/shared/board';
@@ -7,6 +8,7 @@ import {
   Callout,
   PersonAvatar,
   Text,
+  TextLink,
   Tile,
   Title,
   personColours,
@@ -19,9 +21,11 @@ import { QueryState } from '@/shared/ui/QueryState';
 import { useChoresBoard } from '../api/useChoresBoard';
 import { useTickChore } from '../api/useTickChore';
 import { useUntickChore } from '../api/useUntickChore';
+import { AddJobButton } from '../parts/AddJobButton';
 import { JobRow } from '../parts/JobRow';
 import { PlaceBadge } from '../parts/PlaceBadge';
 import { ordinal } from '../parts/ordinal';
+import { useReader } from '../parts/useReader';
 
 interface PersonJobsProperties {
   name: string;
@@ -36,16 +40,41 @@ interface PersonJobsProperties {
   What the server said when a tick was refused.
   */
   error?: string | undefined;
+  /**
+  The person's page when this reader may open it, so the name is a link.
+  */
+  href?: string | undefined;
+  /**
+  Draws the + for a parent. Off in the gallery.
+  */
+  isAddable?: boolean | undefined;
 }
 
-function Head({ name, color, person }: Pick<PersonJobsProperties, 'name' | 'color' | 'person'>) {
+function Head({
+  name,
+  color,
+  person,
+  href,
+  isAddable = false,
+}: Pick<PersonJobsProperties, 'name' | 'color' | 'person' | 'href' | 'isAddable'>) {
   return (
     <Group justify="space-between" wrap="nowrap" gap="sm" miw={0}>
       <Group gap="sm" wrap="nowrap" miw={0}>
         <PersonAvatar name={name} color={color} />
-        <Title order={3}>{name}</Title>
+        <Title order={3}>
+          {href === undefined ? (
+            name
+          ) : (
+            <TextLink kind="plain" component={Link} to={href}>
+              {name}
+            </TextLink>
+          )}
+        </Title>
       </Group>
-      <PlaceBadge place={person.place} stars={person.starsThisWeek} />
+      <Group gap="xs" wrap="nowrap">
+        <PlaceBadge place={person.place} stars={person.starsThisWeek} />
+        {isAddable ? <AddJobButton personId={person.personId} name={name} /> : null}
+      </Group>
     </Group>
   );
 }
@@ -167,12 +196,21 @@ function JobList({
   );
 }
 
-function PersonJobs({ name, color, person, size, onTick, error }: PersonJobsProperties) {
+function PersonJobs({
+  name,
+  color,
+  person,
+  size,
+  onTick,
+  error,
+  href,
+  isAddable,
+}: PersonJobsProperties) {
   const { cols, rows } = tileSpan(size);
   const isGlance = cols === 1;
   return (
     <Tile color={color} name={`${name}'s jobs`}>
-      <Head name={name} color={color} person={person} />
+      <Head name={name} color={color} person={person} href={href} isAddable={isAddable} />
       {error ? (
         <Callout kind="error" title="Could not tick it">
           {error}
@@ -195,10 +233,16 @@ function Ticking(properties: Omit<PersonJobsProperties, 'onTick' | 'error'>) {
   const ticking = useTickChore();
   const unticking = useUntickChore();
   const error = ticking.error ?? unticking.error;
+  const here = useReader();
+  const id = properties.person.personId;
+  // A parent opens anyone's page; anyone else only their own.
+  const href = here.isParent || here.personId === id ? `/me/${String(id)}` : undefined;
   return (
     <>
       <PersonJobs
         {...properties}
+        href={href}
+        isAddable
         error={error?.message}
         onTick={(jobId, isDone) => {
           (isDone ? ticking.tick : unticking.untick)({ jobId });

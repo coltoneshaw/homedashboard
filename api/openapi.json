@@ -7347,6 +7347,17 @@
         ],
         "type": "object"
       },
+      "TodoTickInput": {
+        "additionalProperties": false,
+        "properties": {
+          "personId": {
+            "format": "int64",
+            "minimum": 1,
+            "type": "integer"
+          }
+        },
+        "type": "object"
+      },
       "TomorrowPlan": {
         "additionalProperties": false,
         "properties": {
@@ -7683,6 +7694,12 @@
         "description": "The device token of an enrolled screen, with the hd_pin cookie beside it once someone has entered a PIN.",
         "in": "cookie",
         "name": "hd_device",
+        "type": "apiKey"
+      },
+      "parentPin": {
+        "description": "A parent's PIN, sent with one write from an enrolled screen beside its device token. That request alone runs as the parent, with no session opened or ended; a wrong PIN counts toward the screen's lock as at sign-in. Refused with 400 on a read and on operations open to anyone or that work while locked. Never logged.",
+        "in": "header",
+        "name": "X-Parent-Pin",
         "type": "apiKey"
       },
       "serviceToken": {
@@ -15951,7 +15968,7 @@
         ]
       },
       "put": {
-        "description": "Needs an enrolled device, a signed-in person or a service token. A service token needs the write scope.\n\nFor today, unless a parent asks for an earlier day (422 otherwise).",
+        "description": "Needs an enrolled device, a signed-in person or a service token. A service token needs the write scope.\n\nFor today, unless a parent asks for an earlier day (422 otherwise). A parent may send personId to tick for that person on their page: they get the stars or the goal entry and the parent is kept as who tapped. Anyone else may only name themselves.",
         "operationId": "complete-todo",
         "parameters": [
           {
@@ -15993,6 +16010,15 @@
             }
           }
         ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TodoTickInput"
+              }
+            }
+          }
+        },
         "responses": {
           "200": {
             "content": {

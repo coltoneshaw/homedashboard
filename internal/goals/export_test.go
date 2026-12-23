@@ -75,3 +75,7 @@ func TheFamily(t *testing.T, db *store.DB) (alex, jo, finn, wren store.Person) {
 
 // FixtureDay is the Monday the fixtures' goals start from, for the tests.
 var FixtureDay = fixtureDay
+
+// LiveEntries reads the live entries of tracks, for the tests that check who
+// an entry was recorded by.
+var LiveEntries = listLiveEntries

@@ -112,6 +112,34 @@ func (s *Service) StartPIN(ctx context.Context, deviceID int64, pin string, pare
 	return s.startPIN(ctx, deviceID, pin, parentOnly, 0)
 }
 
+// ErrNoDevice is returned by ActAsParent for an identity with no enrolled
+// device under it: a PIN only counts against a device.
+var ErrNoDevice = errors.New("auth: a PIN needs an enrolled device")
+
+// ActAsParent checks a parent's PIN tapped on a device for one request, and
+// returns the identity that request runs as: the parent, signed in by PIN on
+// that device, with no session. It takes exactly the steps StartPIN takes
+// with parentOnly (the place, the count, the lock, the match and the role
+// read again under the row lock), so a wrong PIN here and a wrong PIN at
+// sign-in are one count, but it opens no session and ends none: the
+// device's own session, a kid's or nobody's, is there for the next request.
+//
+// A wrong PIN or a lock is a *PinError, a right PIN that is not a parent's
+// is ErrNotParent, and an identity with no device is ErrNoDevice.
+func (s *Service) ActAsParent(ctx context.Context, id Identity, pin string) (Identity, error) {
+	if id.Device == nil {
+		return Identity{}, fmt.Errorf("auth: act as parent: %w", ErrNoDevice)
+	}
+	person, err := s.matchPIN(ctx, id.Device.ID, pin, true, 0, nil)
+	if err != nil {
+		return Identity{}, err
+	}
+	return Identity{
+		Principal: Principal{Kind: KindPIN, DeviceID: id.Device.ID, PersonID: person.ID, Role: person.Role},
+		Device:    id.Device,
+	}, nil
+}
+
 // ErrNoPIN is returned by StartPINFor when the named person has no PIN set.
 // Nothing was guessed, so it does not count toward the lock.
 var ErrNoPIN = errors.New("auth: that person has no PIN set")
@@ -191,21 +219,47 @@ func (s *Service) admit(ctx context.Context, deviceID int64) (release func(), wa
 	return release, wait, pinErr, err
 }
 
-// startPIN is StartPIN and StartPINFor; forPerson is 0 when the PIN says who.
+// startPIN is StartPIN and StartPINFor: matchPIN, then a session for whoever
+// matched, opened in the same transaction that records the right PIN.
+func (s *Service) startPIN(ctx context.Context, deviceID int64, pin string, parentOnly bool, forPerson int64) (string, store.PinSession, error) {
+	var (
+		token string
+		sess  store.PinSession
+	)
+	_, err := s.matchPIN(ctx, deviceID, pin, parentOnly, forPerson, func(tx store.Tx, person store.Person) error {
+		var err error
+		token, sess, err = s.openPinSessionTx(ctx, tx, deviceID, person.ID)
+		return err
+	})
+	if err != nil {
+		return "", store.PinSession{}, err
+	}
+	return token, sess, nil
+}
+
+// matchPIN is every step of checking a PIN tapped on a device, for sign-in
+// and for a parent's PIN on one request alike; forPerson is 0 when the PIN
+// says who. It returns the person whose PIN it is, as read under the row
+// lock when parentOnly is set. then, when not nil, runs in the transaction
+// that records the right PIN, after the role check, and its error undoes
+// that record as ErrNotParent does.
 //
 // The throttle row is locked only for the two short steps around the hash:
 // one to take a place (admit) and one to record the result. The hash, which
 // is one argon2 run per person, runs between them with nothing locked, so
 // sign-ins on one device do not queue behind each other's hashing.
-func (s *Service) startPIN(ctx context.Context, deviceID int64, pin string, parentOnly bool, forPerson int64) (string, store.PinSession, error) {
+func (s *Service) matchPIN(
+	ctx context.Context, deviceID int64, pin string, parentOnly bool, forPerson int64,
+	then func(tx store.Tx, person store.Person) error,
+) (store.Person, error) {
 	var release func()
 	for {
 		rel, wait, pinErr, err := s.admit(ctx, deviceID)
 		if err != nil {
-			return "", store.PinSession{}, fmt.Errorf("auth: start pin session: %w", err)
+			return store.Person{}, fmt.Errorf("auth: check pin: %w", err)
 		}
 		if pinErr != nil {
-			return "", store.PinSession{}, pinErr
+			return store.Person{}, pinErr
 		}
 		if rel != nil {
 			release = rel
@@ -214,7 +268,7 @@ func (s *Service) startPIN(ctx context.Context, deviceID int64, pin string, pare
 		select {
 		case <-wait:
 		case <-ctx.Done():
-			return "", store.PinSession{}, fmt.Errorf("auth: start pin session: %w", ctx.Err())
+			return store.Person{}, fmt.Errorf("auth: check pin: %w", ctx.Err())
 		}
 	}
 	defer release()
@@ -222,13 +276,13 @@ func (s *Service) startPIN(ctx context.Context, deviceID int64, pin string, pare
 	if forPerson != 0 {
 		named, err := s.db.PersonGet(ctx, forPerson)
 		if err != nil {
-			return "", store.PinSession{}, fmt.Errorf("auth: start pin session: %w", err)
+			return store.Person{}, fmt.Errorf("auth: check pin: %w", err)
 		}
 		if !named.Active {
-			return "", store.PinSession{}, fmt.Errorf("auth: start pin session: %w", store.ErrNotFound)
+			return store.Person{}, fmt.Errorf("auth: check pin: %w", store.ErrNotFound)
 		}
 		if named.PinHash == nil {
-			return "", store.PinSession{}, fmt.Errorf("auth: start pin session: %w", ErrNoPIN)
+			return store.Person{}, fmt.Errorf("auth: check pin: %w", ErrNoPIN)
 		}
 	}
 
@@ -237,7 +291,7 @@ func (s *Service) startPIN(ctx context.Context, deviceID int64, pin string, pare
 	}
 	person, err := s.whose(ctx, pin)
 	if err != nil {
-		return "", store.PinSession{}, fmt.Errorf("auth: start pin session: %w", err)
+		return store.Person{}, fmt.Errorf("auth: check pin: %w", err)
 	}
 	if forPerson != 0 && person != nil && person.ID != forPerson {
 		// Right, but not theirs: a guess like any other.
@@ -245,9 +299,8 @@ func (s *Service) startPIN(ctx context.Context, deviceID int64, pin string, pare
 	}
 
 	var (
-		token  string
-		sess   store.PinSession
-		pinErr *PinError
+		matched store.Person
+		pinErr  *PinError
 	)
 	err = s.db.InTx(ctx, func(tx store.Tx) error {
 		now := s.clk.Now()
@@ -271,27 +324,31 @@ func (s *Service) startPIN(ctx context.Context, deviceID int64, pin string, pare
 		if err := s.db.PinThrottleSaveTx(ctx, tx, th); err != nil {
 			return err
 		}
+		matched = *person
 		if parentOnly {
-			// The role is read again with the row held, so a role change
+			// Role and Active are read again with the row held, so a change
 			// committed since the PIN was matched is seen.
 			locked, err := s.db.PersonGetForUpdateTx(ctx, tx, person.ID)
 			if err != nil {
 				return err
 			}
-			if locked.Role != RoleParent {
+			if locked.Role != RoleParent || !locked.Active {
 				return ErrNotParent
 			}
+			matched = locked
 		}
-		token, sess, err = s.openPinSessionTx(ctx, tx, deviceID, person.ID)
-		return err
+		if then == nil {
+			return nil
+		}
+		return then(tx, matched)
 	})
 	if err != nil {
-		return "", store.PinSession{}, fmt.Errorf("auth: start pin session: %w", err)
+		return store.Person{}, fmt.Errorf("auth: check pin: %w", err)
 	}
 	if pinErr != nil {
-		return "", store.PinSession{}, pinErr
+		return store.Person{}, pinErr
 	}
-	return token, sess, nil
+	return matched, nil
 }
 
 // OpenPinSession opens a PIN session for a person on a device without asking

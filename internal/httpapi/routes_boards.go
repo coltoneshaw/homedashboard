@@ -12,7 +12,6 @@ import (
 	"github.com/danielgtaylor/huma/v2"
 
 	"github.com/coltoneshaw/homedashboard/internal/auth"
-	"github.com/coltoneshaw/homedashboard/internal/home"
 	"github.com/coltoneshaw/homedashboard/internal/kit"
 	"github.com/coltoneshaw/homedashboard/internal/store"
 	"github.com/coltoneshaw/homedashboard/internal/wire"
@@ -215,14 +214,16 @@ func (s *Server) canArrange(ctx context.Context, key string) (bool, error) {
 	return person.Active && !person.BoardLocked, nil
 }
 
-// mayArrange is canArrange for a write: nil, or home.ErrForbidden.
+// mayArrange is canArrange for a write: nil, or kit.NeedsParent(), because a
+// parent arranges any board. Fail sends the type only to a reader a parent
+// could step in for.
 func (s *Server) mayArrange(ctx context.Context, key string) error {
 	can, err := s.canArrange(ctx, key)
 	if err != nil {
 		return err
 	}
 	if !can {
-		return home.ErrForbidden
+		return kit.NeedsParent()
 	}
 	return nil
 }

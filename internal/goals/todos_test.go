@@ -157,3 +157,60 @@ func TestGoalTodoListLeavesOutWhatIsNotAskedOrSeen(t *testing.T) {
 		})
 	}
 }
+
+func TestTickingAGoalTodoForSomeone(t *testing.T) {
+	t.Parallel()
+	w := newWorld(t, march10)
+	habit := goals.AHabit(t, w.db, goals.ForEach(w.finn, w.wren))
+	steps := goals.AChecklist(t, w.db, goals.ForEach(w.finn))
+	finnDay := fmt.Sprint(habit.Tracks[0].ID)
+	finnStep := fmt.Sprintf("%d-%d", steps.Tracks[0].ID, steps.Steps[0].ID)
+	named := func(id int64) *wire.TodoTickInput { return &wire.TodoTickInput{PersonID: &id} }
+	tests := []struct {
+		name   string
+		client func(*testing.T) *apitest.Client
+		id     string
+		body   *wire.TodoTickInput
+		status int
+		// who the entry counts for and who tapped, when one is written.
+		credit, tapped int64
+		track          int64
+	}{
+		{"a parent ticks a day for the person", w.parent, finnDay, named(w.finn.ID), http.StatusOK, w.finn.ID, w.alex.ID, habit.Tracks[0].ID},
+		{"a parent ticks a step for the person", w.parent, finnStep, named(w.finn.ID), http.StatusOK, w.finn.ID, w.alex.ID, steps.Tracks[0].ID},
+		{"a parent names nobody", w.parent, finnDay, nil, http.StatusOK, w.finn.ID, w.alex.ID, habit.Tracks[0].ID},
+		{"a parent names someone not on the number", w.parent, finnDay, named(w.wren.ID), http.StatusUnprocessableEntity, 0, 0, 0},
+		{"a parent names someone who is not there", w.parent, finnDay, named(9999), http.StatusUnprocessableEntity, 0, 0, 0},
+		{"a kid names themselves", func(t *testing.T) *apitest.Client { return w.env.AsPerson(t, w.finn.ID) }, finnDay, named(w.finn.ID), http.StatusOK, w.finn.ID, w.finn.ID, habit.Tracks[0].ID},
+		{"a kid names a sibling", func(t *testing.T) *apitest.Client { return w.env.AsPerson(t, w.finn.ID) }, finnDay, named(w.wren.ID), http.StatusForbidden, 0, 0, 0},
+		{"the wall names someone", w.wall, finnDay, named(w.finn.ID), http.StatusForbidden, 0, 0, 0},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			var body any
+			if tt.body != nil {
+				body = *tt.body
+			}
+			apitest.WantStatus(t, send(t, tt.client(t), http.MethodPut, todoPath(tt.id), body), tt.status)
+			ids := []int64{habit.Tracks[0].ID, habit.Tracks[1].ID, steps.Tracks[0].ID}
+			entries, err := goals.LiveEntries(t.Context(), w.db, ids)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if tt.status != http.StatusOK {
+				if len(entries) != 0 {
+					t.Fatalf("a refused tick wrote %+v", entries)
+				}
+				return
+			}
+			if len(entries) != 1 || entries[0].TrackID != tt.track || entries[0].PersonID == nil || *entries[0].PersonID != tt.credit ||
+				entries[0].RecordedByID == nil || *entries[0].RecordedByID != tt.tapped {
+				t.Fatalf("entries = %+v, want one on track %d for %d tapped by %d", entries, tt.track, tt.credit, tt.tapped)
+			}
+			apitest.WantStatus(t, send(t, w.parent(t), http.MethodDelete, todoPath(tt.id), nil), http.StatusOK)
+			if entries, _ = goals.LiveEntries(t.Context(), w.db, ids); len(entries) != 0 {
+				t.Fatalf("un-ticking left %+v", entries)
+			}
+		})
+	}
+}

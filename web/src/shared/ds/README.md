@@ -77,6 +77,7 @@ answers.
 | Urgent, danger (red) | it failed; it removes something               | Mantine                                      | `tone="urgent"`, `kind="danger"`, `kind="soft-danger"` |
 | Good (green)         | done, on, working                             | Mantine                                      | `Badge tone="good"`                                    |
 | Quiet (gray)         | there, and not in use                         | the theme's dimmed text                      | `tone="quiet"`, a soft `IconButton` at rest            |
+| Done (gray, lighter) | finished                                      | tokens, `surfaces.*.done`                    | a done `TickRow`                                       |
 | A person's           | theirs                                        | `personColours`, picked in Admin, People     | `personColor`, `PersonAvatar`                          |
 
 - **A person's color is one of a list, and theirs alone.** `personColours`

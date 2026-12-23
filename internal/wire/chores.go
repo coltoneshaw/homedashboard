@@ -228,3 +228,10 @@ type ChoreTrip struct {
 type ChoreTrips struct {
 	Trips []ChoreTrip `json:"trips"`
 }
+
+// TodoTickInput is the request body for ticking a to-do.
+type TodoTickInput struct {
+	// PersonID is who the tick is for, when a parent ticks on another
+	// person's page. A signed-in person may name only themselves.
+	PersonID *int64 `json:"personId,omitempty" minimum:"1"`
+}

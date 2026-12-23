@@ -15,6 +15,7 @@ package home
 import (
 	"context"
 	"errors"
+	"fmt"
 	"log/slog"
 	"time"
 
@@ -170,8 +171,12 @@ type TodoSource interface {
 	Todos(ctx context.Context, q TodoQuery) ([]Todo, error)
 	// SetDone ticks or un-ticks one todo and publishes the source's own
 	// event. An unknown id is store.ErrNotFound; a rule that says no is a
-	// Refused.
-	SetDone(ctx context.Context, id string, on dates.Date, done bool, by auth.Principal) (TodoChange, error)
+	// Refused. forID is the person the tick is for when a parent ticks on
+	// another person's page, and zero when nobody is named: the source
+	// credits them (stars, goal entry) and records the signed-in person as
+	// who tapped. The route has already refused a forID the reader may not
+	// name; the source refuses one that is not on the todo.
+	SetDone(ctx context.Context, id string, on dates.Date, done bool, by auth.Principal, forID int64) (TodoChange, error)
 }
 
 // Event is one thing on the calendar, already expanded from any repeat.
@@ -338,3 +343,9 @@ type YearSource interface {
 	// there is no current plan.
 	Current(ctx context.Context) (year int, word string, ok bool, err error)
 }
+
+// ErrNeedsParent is ErrForbidden for something a parent could do: the
+// reader is refused only for not being one. Fail answers 403 with the
+// problem type kit.ParentNeeded, so the app can ask for a parent's PIN and
+// send the change again. It is never returned to a parent.
+var ErrNeedsParent = fmt.Errorf("%w: needs a parent", ErrForbidden)
