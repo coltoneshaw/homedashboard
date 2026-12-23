@@ -154,13 +154,11 @@ export function AlbumPick({ integration }: { integration: Integration }) {
                 isSearchable
                 current={field.value}
                 busyWords="Saving. Immich is being read."
-                onCancel={
-                  isPicked
-                    ? () => {
-                        setIsChanging(false);
-                      }
-                    : undefined
-                }
+                {...(isPicked && {
+                  onCancel: () => {
+                    setIsChanging(false);
+                  },
+                })}
               >
                 {(id) => (id === '' ? null : <Preview id={id} name={nameOf(id) || 'this album'} />)}
               </ChoiceSave>

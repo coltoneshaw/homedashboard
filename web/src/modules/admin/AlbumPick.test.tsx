@@ -11,7 +11,10 @@ import {
 } from '@/test/wireFixtures';
 import { AdminPage } from './AdminPage';
 
-function immich(album = '', extra: Partial<ReturnType<typeof integration>> = {}) {
+function immich({
+  album = '',
+  ...extra
+}: { album?: string } & Partial<ReturnType<typeof integration>> = {}) {
   return integration({
     key: 'immich',
     name: 'Immich',
@@ -56,7 +59,7 @@ describe('the Immich album pick', () => {
   it('is not offered before Immich is set up', async () => {
     stubApi({
       'GET /modules': () => ({ modules: [] }),
-      'GET /integrations': () => ({ integrations: [immich('', { state: 'needs_setup' })] }),
+      'GET /integrations': () => ({ integrations: [immich({ state: 'needs_setup' })] }),
     });
     renderUi(<AdminPage />, { route: '/integrations', surface: 'admin' });
     const row = within(await screen.findByRole('listitem', { name: 'Immich' }));
@@ -86,7 +89,7 @@ describe('the Immich album pick', () => {
       'PUT /integrations/{key}': async ({ body }) => {
         saved.push(body.settings);
         await new Promise((resolve) => setTimeout(resolve, 50));
-        kept = immich('a-2');
+        kept = immich({ album: 'a-2' });
         return kept;
       },
     });
@@ -102,7 +105,8 @@ describe('the Immich album pick', () => {
     const photos = within(await row.findByRole('list', { name: 'Photos from Trips' }));
     expect(photos.getAllByRole('listitem')).toHaveLength(3);
     expect(row.getByText('Photos from Trips')).toBeVisible();
-    for (const image of photos.getAllByRole('presentation', { hidden: true })) {
+    const images = photos.getAllByRole('presentation', { hidden: true });
+    for (const image of images) {
       expect(image).toHaveAttribute('alt', '');
     }
     await userEvent.click(row.getByRole('button', { name: 'Save' }));
@@ -119,7 +123,7 @@ describe('the Immich album pick', () => {
   it('opens the list again on Change, and Cancel closes it', async () => {
     stubApi({
       'GET /modules': () => ({ modules: [] }),
-      'GET /integrations': () => ({ integrations: [immich('a-1')] }),
+      'GET /integrations': () => ({ integrations: [immich({ album: 'a-1' })] }),
       'GET /integrations/immich/albums': () => idleAlbums(),
       'GET /integrations/immich/albums/{id}/preview': () => idlePreview(),
     });
