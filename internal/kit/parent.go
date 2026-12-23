@@ -103,7 +103,7 @@ func PINSuffices(ask PINAsk, fresh bool, p auth.Principal) bool {
 // and neither is a service token. It never says yes for a reader the gate
 // answers with a flat 403.
 func OffersParent(p auth.Principal) bool {
-	if PINSuffices(false, p) {
+	if PINSuffices(SessionOrPIN, false, p) {
 		return true
 	}
 	return p.CanStepUp() && !p.Kid()
