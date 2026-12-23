@@ -34,7 +34,7 @@ function plan() {
     'GET /goal-series/{id}': () =>
       goalDetail({ ...goal({ id: 7, seriesId: 7, shape: 'steps' }), steps: items }),
     'PUT /goals/{id}/steps/{stepId}': ({ path, body }) => {
-      ticked.push({ stepId: Number(path.stepId), isDone: body.isDone });
+      ticked.push({ stepId: Number(path['stepId']), isDone: body.isDone });
       return goalDetail();
     },
   });
