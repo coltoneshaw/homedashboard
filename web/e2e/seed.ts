@@ -18,6 +18,7 @@ export default async function seed() {
     env: {
       ...process.env,
       DATABASE_URL: process.env['E2E_DATABASE_URL'] ?? '',
+      APP_ENV: 'test',
       CLOCK_FIXED: MORNING,
     },
     encoding: 'utf8',

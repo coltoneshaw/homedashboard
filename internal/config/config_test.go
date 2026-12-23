@@ -13,7 +13,7 @@ func clearEnv(t *testing.T) {
 	t.Helper()
 	for _, key := range []string{
 		"DATABASE_URL", "LISTEN_ADDR", "LOG_FORMAT", "MIGRATE_ON_START", "PUBLIC_URL", "COOKIE_SECURE",
-		"CLOCK_FIXED", "AUTH_SSO_ENABLED", "AUTH_TRUSTED_PROXIES", "AUTH_SSO_PROXY_SECRET",
+		"CLOCK_FIXED", "APP_ENV", "AUTH_SSO_ENABLED", "AUTH_TRUSTED_PROXIES", "AUTH_SSO_PROXY_SECRET",
 		"AUTH_SSO_SECRET_HEADER", "AUTH_SSO_USER_HEADER", "AUTH_SSO_GROUPS_HEADER", "AUTH_SSO_PARENT_GROUP",
 		"PIN_IDLE_TIMEOUT", "PIN_MAX_AGE", "SHUTDOWN_TIMEOUT", "DRAIN_DELAY", "MOCK_YNAB_URL", "MOCK_GOOGLE_URL", "MOCK_PUBLIC_URL",
 	} {
@@ -130,6 +130,7 @@ func TestFromEnvReadsSSO(t *testing.T) {
 
 func TestFromEnvReadsTheClockAndTimeouts(t *testing.T) {
 	clearEnv(t)
+	t.Setenv("APP_ENV", "dev")
 	t.Setenv("CLOCK_FIXED", "2026-12-14T10:05:00-06:00")
 	t.Setenv("PIN_IDLE_TIMEOUT", "90s")
 	t.Setenv("PIN_MAX_AGE", "1h")
@@ -151,6 +152,7 @@ func TestFromEnvReadsTheClockAndTimeouts(t *testing.T) {
 	} {
 		t.Run(key, func(t *testing.T) {
 			clearEnv(t)
+			t.Setenv("APP_ENV", "dev")
 			t.Setenv(key, bad)
 			if _, err := FromEnv(); err == nil {
 				t.Fatalf("want an error for %s=%q", key, bad)
@@ -362,6 +364,33 @@ func TestFromEnvReadsTrustedProxies(t *testing.T) {
 			cfg, err := FromEnv()
 			if (err != nil) != tc.wantErr || len(cfg.TrustedProxies) != tc.want {
 				t.Fatalf("got %d ranges, err %v", len(cfg.TrustedProxies), err)
+			}
+		})
+	}
+}
+
+// TestFromEnvFixedClockNeedsDevOrTest holds that a stopped clock, under which
+// sessions and lockouts never expire, is refused outside dev and test.
+func TestFromEnvFixedClockNeedsDevOrTest(t *testing.T) {
+	for _, tc := range []struct {
+		name, env, clock string
+		ok               bool
+	}{
+		{"production by default", "", "2026-12-14T10:05:00-06:00", false},
+		{"production by name", "production", "2026-12-14T10:05:00-06:00", false},
+		{"dev", "dev", "2026-12-14T10:05:00-06:00", true},
+		{"test", "test", "2026-12-14T10:05:00-06:00", true},
+		{"an environment no one named", "staging", "2026-12-14T10:05:00-06:00", false},
+		{"production with the real clock", "production", "", true},
+		{"nothing set", "", "", true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			clearEnv(t)
+			t.Setenv("APP_ENV", tc.env)
+			t.Setenv("CLOCK_FIXED", tc.clock)
+			_, err := FromEnv()
+			if (err == nil) != tc.ok {
+				t.Fatalf("APP_ENV=%q CLOCK_FIXED=%q: err = %v, want ok = %v", tc.env, tc.clock, err, tc.ok)
 			}
 		})
 	}
