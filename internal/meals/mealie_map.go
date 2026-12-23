@@ -79,6 +79,9 @@ func (r *refID) UnmarshalJSON(raw []byte) error {
 //   - a step's text, and its uses only where Mealie links the ingredient by
 //     its reference id: an id that matches no ingredient is dropped, and
 //     nothing is guessed from the words;
+//   - a line Mealie never parsed (no food, no unit, no quantity) is read by
+//     parseLine into amount, unit, name and note, or kept as written when it
+//     is not sure; the text is kept either way;
 //   - section titles are not read.
 //
 // Words longer than the tables hold are cut: one long step does not lose the
@@ -113,6 +116,9 @@ func toSource(m *mealieRecipe, updated *time.Time) SourceRecipe {
 		}
 		ing.Text = outside.Clip(text, 300)
 		ing.Quantity = milliOf(g.Quantity)
+		if g.Food == nil && g.Unit == nil && ing.Quantity == nil {
+			readLine(&ing)
+		}
 		if ing.Name == "" && ing.Text == "" {
 			continue
 		}
@@ -233,4 +239,26 @@ func mealieTime(s string) *time.Time {
 		}
 	}
 	return nil
+}
+
+// readLine fills an ingredient Mealie never parsed from its own words. The
+// line is the original text, else the display, else the note; a line
+// parseLine is not sure of is left exactly as it came.
+func readLine(ing *SourceIngredient) {
+	text := ing.Text
+	if text == "" {
+		text = ing.Note
+	}
+	l, ok := parseLine(text)
+	if !ok {
+		return
+	}
+	q := l.Quantity
+	ing.Quantity = &q
+	ing.Unit = l.Unit
+	ing.Name = outside.Clip(l.Name, 80)
+	ing.Note = outside.Clip(l.Note, 120)
+	if ing.Text == "" {
+		ing.Text = outside.Clip(text, 300)
+	}
 }

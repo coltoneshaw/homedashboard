@@ -2286,10 +2286,12 @@ export interface MealRecipeList {
 export interface MealIngredient {
   id: number /* int64 */;
   /**
-   * Name is the ingredient alone ("onion"). For a line Mealie never parsed
-   * (no food, only words) it is the whole line, as long as the line is at
-   * most 80 characters, and empty past that; Text is the line in either case.
-   * Quantity and Unit are then left out and empty.
+   * Name is the ingredient alone ("onion"). A line Mealie never parsed (no
+   * food, only words) is read by the server into quantity, unit, name and
+   * note when it is sure ("2 cups flour, sifted"). When it is not, Name is
+   * the whole line, as long as the line is at most 80 characters, and empty
+   * past that, and Quantity and Unit are left out and empty. Text is the
+   * line as written in either case.
    */
   name: string;
   /**

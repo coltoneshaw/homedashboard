@@ -257,3 +257,27 @@ func knownSources(ctx context.Context, q store.Querier) ([]known, error) {
 func setCook(ctx context.Context, q store.Querier, id, personID int64) error {
 	return store.ExecOne(ctx, q, "set cook", `UPDATE meal_recipes SET cook_person_id = $2 WHERE id = $1`, id, personID)
 }
+
+// unreadLines lists, by the source's recipe id, the lines of kept recipes that
+// have no amount, no unit and nothing but the line itself: what Mealie never
+// parsed and parseLine did not read when the recipe was last written.
+func unreadLines(ctx context.Context, q store.Querier) (map[string][]string, error) {
+	type row struct{ source, text string }
+	rows, err := store.QueryAll(ctx, q, "list unread ingredient lines", func(r store.Row) (row, error) {
+		var o row
+		err := r.Scan(&o.source, &o.text)
+		return o, err
+	}, `SELECT r.source_id, i.original_text
+		FROM meal_recipe_ingredients i JOIN meal_recipes r ON r.id = i.recipe_id
+		WHERE r.source_id IS NOT NULL AND r.archived_at IS NULL
+		  AND i.quantity_milli IS NULL AND i.unit = '' AND i.note = ''
+		  AND i.original_text <> '' AND (i.name = '' OR i.name = i.original_text)`)
+	if err != nil {
+		return nil, err
+	}
+	out := map[string][]string{}
+	for _, o := range rows {
+		out[o.source] = append(out[o.source], o.text)
+	}
+	return out, nil
+}
