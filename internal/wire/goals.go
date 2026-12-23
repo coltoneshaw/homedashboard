@@ -159,6 +159,10 @@ type GoalAmounts struct {
 	// RemainingMilli is the target less what is done, never below zero; for
 	// a cap, what may still be taken. Left out with no target.
 	RemainingMilli *int64 `json:"remainingMilli,omitempty"`
+	// Beside is the words a big number of CurrentMilli is drawn with, the
+	// same reading as the standing line: "of 5 pull-ups", "heading to 10
+	// miles" for a measure heading down, or the unit alone with no target.
+	Beside string `json:"beside"`
 }
 
 // GoalTrackCan is what may be done with one track.

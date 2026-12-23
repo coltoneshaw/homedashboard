@@ -25,10 +25,11 @@ var measureType = Type{
 	Drawings:    []Drawing{DrawNumber, DrawTrend, DrawBar, DrawRing},
 	DefaultSize: Size1x1,
 	Words: Words{
-		Standing: Line{Amount: "{done} {unit} of {of} so far", InWords: "Moving along", Short: "{done}/{of}"},
-		Running:  Line{Amount: "{done} {unit} this {rhythm}", InWords: "Moving this {rhythm}", Short: "{done}"},
-		Share:    Line{Amount: "{of} {unit} each {rhythm}", InWords: "A step each {rhythm}", Short: "{of} a {rhythm}"},
-		Ask:      Line{Amount: "{left} {unit} to go by {by}", InWords: "A little further by {by}", Short: "{left} to go"},
+		Standing: Line{Amount: "{done} of {of} {unit}", InWords: "Moving along", Short: "{done}/{of}"},
+		Heading:  Line{Amount: "{done} {unit}, heading to {of}", InWords: "Moving along", Short: "{done} to {of}"},
+		Running:  Line{Amount: "{done} {unit} closer this {rhythm}", InWords: "Moving this {rhythm}", Short: "{done}"},
+		Share:    Line{Amount: "{of} {unit} closer each {rhythm}", InWords: "A step each {rhythm}", Short: "{of} a {rhythm}"},
+		Ask:      Line{Amount: "Get {left} {unit} closer by {by}", InWords: "A little further by {by}", Short: "{left} closer"},
 		Last:     Line{Amount: "Read {ago}", InWords: "Read {ago}", Short: "{ago}"},
 	},
 }
