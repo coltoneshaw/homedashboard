@@ -28,9 +28,9 @@ type world struct {
 }
 
 // newWorld starts a server whose household day is today.
-func newWorld(t *testing.T, today dates.Date) *world {
+func newWorld(t *testing.T, today dates.Date, opts ...apitest.Option) *world {
 	t.Helper()
-	env := moduletest.New(t)
+	env := moduletest.New(t, opts...)
 	w := &world{env: env, db: env.DB}
 	w.alex, w.jo, w.finn, w.wren = goals.TheFamily(t, env.DB)
 	w.setToday(today)
