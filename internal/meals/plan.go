@@ -378,6 +378,9 @@ func (s *Service) Dinners(ctx context.Context, from, to dates.Date) ([]home.Dinn
 		if p.RecipeID != nil {
 			din.RecipeID = *p.RecipeID
 		}
+		if p.CookPersonID != nil {
+			din.CookPersonID = *p.CookPersonID
+		}
 		out = append(out, din)
 	}
 	return out, nil

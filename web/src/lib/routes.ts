@@ -97,6 +97,7 @@ import type {
   Notice,
   NoticeInput,
   NoticeList,
+  PersonDay,
   PersonDetail,
   PersonDetailList,
   PersonInput,
@@ -304,6 +305,7 @@ export interface Routes {
   'PUT /themes/shown': { body: ThemeShownInput; response: Themes };
   'DELETE /themes/{key}/run': { path: { key: string }; response: void };
   'PUT /themes/{key}/run': { path: { key: string }; body: ThemeRun; response: Themes };
+  'GET /today/day': { query: { personId: number }; response: PersonDay };
   'GET /today/leave-times': { response: LeaveTimes };
   'GET /today/tomorrow': { response: TomorrowPlan };
   'GET /todos': { query?: { date?: string; personId?: number; source?: 'chore' | 'task' | 'mealPrep' | 'goal' }; response: TodoList };
