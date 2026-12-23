@@ -36,6 +36,19 @@ const parentsOnly: Notice = {
 };
 
 /**
+What the server sends Fi alone: a notice for her and nobody else.
+*/
+const fiOnly: Notice = {
+  ...parentsOnly,
+  id: 8,
+  type: 'goals.forFi',
+  module: 'goals',
+  subject: '3',
+  title: 'Fi: your reading goal is nearly done',
+  detail: '',
+};
+
+/**
 How the server answers notices once the parent is gone: held back (the
 refetch still running) or refused (the refetch failed). Either way the
 parent's notice must not be on screen: a screen that only marked it stale
@@ -45,14 +58,17 @@ type Afterwards = 'held' | 'fails' | 'none';
 
 /**
 A server that answers notices by reader, as #434 has it: a parent is sent
-the parents-only notice; anyone else is answered as `afterwards` says.
+the parents-only notice and Fi hers; anyone else is answered as
+`afterwards` says.
 */
-function wallServer(afterwards: Afterwards) {
-  type Who = 'parent' | 'kid' | 'wall';
-  const wall = { who: 'parent' as Who, noticeReads: 0 };
+type Who = 'parent' | 'fi' | 'wren' | 'wall';
+
+function wallServer(afterwards: Afterwards, from: Who = 'parent') {
+  const wall = { who: from, noticeReads: 0 };
   const sessions: Record<Who, Partial<Session>> = {
     parent: { kind: 'pin', canAdmin: true, personId: 1, role: 'parent' },
-    kid: { kind: 'pin', canAdmin: false, personId: 3, role: 'kid' },
+    fi: { kind: 'pin', canAdmin: false, personId: 3, role: 'kid' },
+    wren: { kind: 'pin', canAdmin: false, personId: 4, role: 'kid' },
     wall: {},
   };
   const sessionNow = () => session(sessions[wall.who]);
@@ -63,6 +79,7 @@ function wallServer(afterwards: Afterwards) {
     'GET /notices': () => {
       wall.noticeReads += 1;
       if (wall.who === 'parent') return { notices: [parentsOnly] };
+      if (wall.who === 'fi') return { notices: [fiOnly] };
       if (afterwards === 'none') return { notices: [] };
       return afterwards === 'held'
         ? new Promise<NoticeList>(() => undefined)
@@ -72,6 +89,7 @@ function wallServer(afterwards: Afterwards) {
       people: [
         person({ id: 1, name: 'Alex', color: '#9ec9ff', role: 'parent', leftCount: 0 }),
         person({ id: 3, name: 'Fi', color: '#9be7b8', role: 'kid', leftCount: 0 }),
+        person({ id: 4, name: 'Wren', color: '#ffd59e', role: 'kid', leftCount: 0 }),
       ],
     }),
     'DELETE /session/pin': () => {
@@ -80,7 +98,8 @@ function wallServer(afterwards: Afterwards) {
     },
     'PUT /session/lock': ({ body }) => session({ isLocked: body.isLocked }),
     'POST /session/pin': ({ body }) => {
-      if (body.personId === 3 && body.pin === '2580') wall.who = 'kid';
+      if (body.personId === 3 && body.pin === '2580') wall.who = 'fi';
+      else if (body.personId === 4 && body.pin === '1357') wall.who = 'wren';
       else if (body.personId === 1 && body.pin === '1234') wall.who = 'parent';
       else return refuse(401, 'Wrong PIN.');
       return sessionNow();
@@ -100,54 +119,89 @@ const times = [
   { times: "the app's times", client: () => ({ client: newQueryClient() }) },
 ];
 
-const ways: { name: string; leave: (wall: Wall) => Promise<void> }[] = [
+/**
+Every way the person signed in stops being the reader: `from` is who was
+signed in, `sent` what the server sent them alone.
+*/
+interface Way {
+  name: string;
+  from: Who;
+  leave: (wall: Wall) => Promise<void>;
+}
+
+const sentTo: Partial<Record<Who, string>> = {
+  parent: parentsOnly.title,
+  fi: fiOnly.title,
+};
+
+async function pinRunsOut(wall: Wall) {
+  // The server ends it on its clock; the screen hears at its next ask.
+  wall.who = 'wall';
+  await act(async () => {
+    await vi.advanceTimersByTimeAsync(16_000);
+  });
+}
+
+async function nobodyTouches() {
+  // A wall signs every PIN out after its idle seconds (90 in the fixture).
+  await act(async () => {
+    await vi.advanceTimersByTimeAsync(91_000);
+  });
+}
+
+async function tapPin(name: string, pin: string) {
+  const pad = within(screen.getByRole('region', { name: `${name}'s PIN` }));
+  for (const digit of pin) await userEvent.click(pad.getByRole('button', { name: digit }));
+}
+
+const ways: Way[] = [
   {
-    name: 'they sign out',
+    name: 'a parent signs out',
+    from: 'parent',
     leave: async () => {
       await userEvent.click(
         screen.getByRole('button', { name: 'A parent is signed in. Sign out' }),
       );
     },
   },
+  { name: "a parent's PIN runs out", from: 'parent', leave: pinRunsOut },
   {
-    name: 'their PIN runs out',
-    leave: async (wall) => {
-      // The server ends it on its clock; the screen hears at its next ask.
-      wall.who = 'wall';
-      await act(async () => {
-        await vi.advanceTimersByTimeAsync(16_000);
-      });
-    },
-  },
-  {
-    name: 'they lock the screen',
+    name: 'a parent locks the screen',
+    from: 'parent',
     leave: async () => {
       await userEvent.click(screen.getByRole('button', { name: 'Lock this screen' }));
     },
   },
+  { name: 'nobody touches the screen after a parent', from: 'parent', leave: nobodyTouches },
   {
-    name: 'nobody touches the screen',
+    name: 'a kid signs in over a parent',
+    from: 'parent',
     leave: async () => {
-      // A wall signs every PIN out after its idle seconds (90 in the fixture).
-      await act(async () => {
-        await vi.advanceTimersByTimeAsync(91_000);
-      });
+      await tapPin('Fi', '2580');
     },
   },
+  { name: "a kid's PIN runs out", from: 'fi', leave: pinRunsOut },
+  { name: 'nobody touches the screen after a kid', from: 'fi', leave: nobodyTouches },
   {
-    name: 'a kid signs in over them',
+    name: 'a kid signs in over another kid',
+    from: 'fi',
     leave: async () => {
-      const pad = within(screen.getByRole('region', { name: "Fi's PIN" }));
-      for (const digit of '2580') await userEvent.click(pad.getByRole('button', { name: digit }));
+      await tapPin('Wren', '1357');
     },
   },
 ];
+
+/**
+An answer nobody is drawing, sent to whoever was signed in: what a page they
+saw a while ago would draw again from the cache.
+*/
+const unseen = ['money', 'budget', {}] as const;
 
 afterEach(() => {
   vi.useRealTimers();
 });
 
-describe('what a parent was sent, once they are gone', () => {
+describe('what someone was sent, once they are gone', () => {
   it.each(
     ways.flatMap((way) =>
       (['held', 'fails'] as const).flatMap((afterwards) =>
@@ -155,29 +209,36 @@ describe('what a parent was sent, once they are gone', () => {
       ),
     ),
   )(
-    'a parents-only notice is gone when $name, the wall answer $afterwards, with $times',
-    async ({ leave, afterwards, client }) => {
+    'what was sent is gone when $name, the next answer $afterwards, with $times',
+    async ({ from, leave, afterwards, client }) => {
       vi.useFakeTimers({ shouldAdvanceTime: true });
-      const wall = wallServer(afterwards);
-      renderUi(
+      const wall = wallServer(afterwards, from);
+      const sent = sentTo[from] ?? '';
+      const rendered = renderUi(
         <Screen active="/today" header={<PageBar title="Today" />}>
           <Text>Alex&apos;s page</Text>
           <Pad name="Fi" personId={3} />
+          <Pad name="Wren" personId={4} />
         </Screen>,
         { route: '/today', ...client() },
       );
-      expect(await screen.findByText('Kitchen: 20 wrong PINs today')).toBeVisible();
+      expect(await screen.findByText(sent)).toBeVisible();
+      rendered.client.setQueryData(unseen, { for: from });
       const readsBefore = wall.noticeReads;
       await leave(wall);
       await waitFor(() => {
         expect(wall.noticeReads).toBeGreaterThan(readsBefore);
       });
-      expect(wall.who).not.toBe('parent');
-      // Gone while the wall's answer is held, or after it failed: dropped, not merely stale.
+      expect(wall.who).not.toBe(from);
+      // Gone while the next answer is held, or after it failed: dropped, not merely stale.
       await waitFor(() => {
-        expect(screen.queryByText('Kitchen: 20 wrong PINs today')).toBeNull();
+        expect(screen.queryByText(sent)).toBeNull();
       });
-      expect(screen.queryByRole('region', { name: 'Alerts' })).toBeNull();
+      if (sentTo[wall.who] === undefined) {
+        expect(screen.queryByRole('region', { name: 'Alerts' })).toBeNull();
+      }
+      // And gone from the cache, where nothing was drawing it.
+      expect(rendered.client.getQueryData(unseen)).toBeUndefined();
     },
   );
 });
