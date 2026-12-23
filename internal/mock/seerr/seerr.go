@@ -176,6 +176,7 @@ func New(now func() time.Time) http.Handler {
 	s.mux.HandleFunc("GET /api/v1/movie/{id}", s.keyed(s.movie))
 	s.mux.HandleFunc("GET /api/v1/request", s.keyed(s.listRequests))
 	s.mux.HandleFunc("POST /api/v1/request", s.keyed(s.postRequest))
+	s.mux.HandleFunc("GET /api/v1/request/{id}", s.keyed(s.oneRequest))
 	s.mux.HandleFunc("POST /api/v1/request/{id}/{answer}", s.keyed(s.answer))
 	s.mux.HandleFunc("GET /api/v1/media", s.keyed(s.listMedia))
 	s.mux.HandleFunc("GET /api/v1/user", s.keyed(s.listUsers))
@@ -570,8 +571,23 @@ func (s *server) postRequest(w http.ResponseWriter, r *http.Request, as user) {
 	reply(w, http.StatusCreated, s.request(k))
 }
 
+// oneRequest is one request with its media, or 404 when there is none.
+func (s *server) oneRequest(w http.ResponseWriter, r *http.Request, _ user) {
+	id, err := strconv.Atoi(r.PathValue("id"))
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	for _, k := range s.requests {
+		if err == nil && k.id == id {
+			reply(w, http.StatusOK, s.request(k))
+			return
+		}
+	}
+	notFound(w, "Request")
+}
+
 // answer approves or declines a request that is waiting. Only the
-// administrator may; a request that was already answered is a 409.
+// administrator may; a request that was already answered is a 409. A declined
+// film may be requested again: a new request is filed beside the declined one.
 func (s *server) answer(w http.ResponseWriter, r *http.Request, as user) {
 	verb := r.PathValue("answer")
 	id, err := strconv.Atoi(r.PathValue("id"))

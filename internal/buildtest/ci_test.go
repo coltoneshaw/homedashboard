@@ -68,9 +68,9 @@ func TestCIRunsMakeTargetsNotToolCommands(t *testing.T) {
 	}
 }
 
-// Branch protection requires go, web, image and e2e by name. go and web are
-// summaries: they depend on every shard, run even when one failed or was
-// skipped, and check each result.
+// Branch protection requires go, web, image and e2e by name. All four are
+// summaries: they depend on the change detection and every job under them,
+// run even when one failed or was skipped, and check each result.
 func TestCISummaryJobsGateEveryShard(t *testing.T) {
 	t.Parallel()
 	_, jobs := ciJobs(t)
@@ -84,8 +84,10 @@ func TestCISummaryJobsGateEveryShard(t *testing.T) {
 		summary string
 		shards  []string
 	}{
-		{"go", []string{"go-static", "go-test-a", "go-test-b"}},
-		{"web", []string{"web-static", "web-test"}},
+		{"go", []string{"changes", "go-static", "go-test-a", "go-test-b"}},
+		{"web", []string{"changes", "web-static", "web-test"}},
+		{"e2e", []string{"changes", "e2e-test"}},
+		{"image", []string{"changes", "image-build"}},
 	} {
 		body := jobs[tc.summary]
 		needs := regexp.MustCompile(`needs: \[(.*)\]`).FindStringSubmatch(body)
@@ -115,7 +117,7 @@ func TestCISummaryJobsGateEveryShard(t *testing.T) {
 	// Nothing is left outside the summaries: every check job is needed by one.
 	for name := range jobs {
 		switch name {
-		case "go", "web", "e2e", "compose", "image":
+		case "go", "web", "e2e", "image", "compose", "changes":
 			continue
 		}
 		if !needed[name] {
@@ -159,11 +161,13 @@ func TestCITargetsAreInTheLocalGate(t *testing.T) {
 		want   []string
 		reject []string
 	}{
-		{"check runs the group guard", []string{"check"}, []string{"go list ", "comm -12", "vitest list --filesOnly --shard="}, nil},
+		{"check runs the group guard", []string{"check"}, []string{"go list ", "uniq -d", "vitest list --filesOnly --shard="}, nil},
 		{"check runs every package once", []string{"ci-go"}, []string{"-race -cover -count=1 ./cmd/... ./internal/...", "go vet"}, nil},
-		{"go-static needs no database", []string{"ci-go-static"}, []string{"go vet", "comm -12"}, []string{"test-db", "gotestsum", "docker compose"}},
+		{"go-static needs no database", []string{"ci-go-static"}, []string{"go vet", "uniq -d"}, []string{"test-db", "gotestsum", "docker compose"}},
 		{"test-a is group A", []string{"test-a"}, []string{"PKGS='./internal/httpapi ./internal/idle", "./internal/money/..."}, nil},
 		{"test-b is everything minus group A", []string{"test-b"}, []string{"comm -23 <(go list ./cmd/... ./internal/... | sort) <(go list ./internal/httpapi "}, nil},
+		{"the static group needs no database", []string{"test-static"}, []string{"-race -cover -count=1 ./internal/buildtest"}, []string{"test-db", "docker compose"}},
+		{"test-b leaves the static group out", []string{"test-b"}, []string{"<(go list ./internal/httpapi ", " ./internal/buildtest | sort)"}, nil},
 		{"web-static has no unit tests", []string{"ci-web-static"}, []string{"vitest list --filesOnly", "vite build", "yarn deadcode"}, []string{"yarn test", "yarn vitest run"}},
 		{"a shard", []string{"ui-test", "SHARD=2/4"}, []string{"yarn test --shard=2/4"}, nil},
 		{"no shard", []string{"ui-test"}, []string{"yarn test"}, []string{"--shard"}},
