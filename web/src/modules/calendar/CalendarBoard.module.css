@@ -1,0 +1,35 @@
+/* Today down the left, the week over the month on the right, filling the sheet. */
+.board {
+  display: grid;
+  flex: 1 1 0;
+  min-height: 0;
+  grid-template-columns: 7fr 17fr;
+  gap: var(--mantine-spacing-md);
+}
+
+.right {
+  display: flex;
+  flex-direction: column;
+  gap: var(--mantine-spacing-md);
+  min-height: 0;
+}
+
+/* The month takes what the week leaves. */
+.month {
+  display: flex;
+  flex: 1 1 0;
+  flex-direction: column;
+  min-height: calc(var(--mantine-spacing-xl) * 16);
+}
+
+/* Narrow, the three stack and the sheet scrolls. */
+@media (max-width: 75em) {
+  .board {
+    flex: 0 0 auto;
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .day {
+    height: calc(var(--mantine-spacing-xl) * 30);
+  }
+}
