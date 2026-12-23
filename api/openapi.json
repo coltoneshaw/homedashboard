@@ -13374,7 +13374,7 @@
     },
     "/notices": {
       "delete": {
-        "description": "Needs an enrolled device, a signed-in person or a service token. A service token needs the write scope.\n\nFor a source that raised a notice and did not keep its id. Nothing up is not an error.",
+        "description": "Needs an enrolled device, a signed-in person or a service token. A service token needs the write scope.\n\nFor a source that raised a notice and did not keep its id. Nothing up is not an error. A reader who is not a parent takes down only what is for everyone, and the answer is the same either way.",
         "operationId": "clear-notices",
         "parameters": [
           {
@@ -13432,7 +13432,7 @@
         ]
       },
       "get": {
-        "description": "Needs an enrolled device, a signed-in person or a service token.\n\nEverything that is up: not cleared and not expired. Urgent first.",
+        "description": "Needs an enrolled device, a signed-in person or a service token.\n\nEverything that is up for this reader: not cleared and not expired. Notices only parents are told are in the list for a parent and nobody else. Urgent first.",
         "operationId": "list-notices",
         "responses": {
           "200": {
@@ -13473,7 +13473,7 @@
         ]
       },
       "post": {
-        "description": "Needs an enrolled device, a signed-in person or a service token. A service token needs the write scope.\n\nA notice is named by its type, its subject and whose it is. Raising one that is already up changes it in place, so a source can send the same thing again without keeping an id. A new notice is also sent to webhooks as `notice.raised`, which is how it reaches a phone.",
+        "description": "Needs an enrolled device, a signed-in person or a service token. A service token needs the write scope.\n\nA notice is named by its type, its subject and whose it is. Raising one that is already up changes it in place, so a source can send the same thing again without keeping an id. It is always for everyone, and never changes or shows one for parents with the same name. A new notice is also sent to webhooks as `notice.raised`, which is how it reaches a phone.",
         "operationId": "raise-notice",
         "requestBody": {
           "content": {
@@ -13529,7 +13529,7 @@
     },
     "/notices/{id}": {
       "delete": {
-        "description": "Needs an enrolled device, a signed-in person or a service token. A service token needs the write scope.",
+        "description": "Needs an enrolled device, a signed-in person or a service token. A service token needs the write scope.\n\nA notice only parents are told is not found for anyone else, the same as an id that is not there.",
         "operationId": "clear-notice",
         "parameters": [
           {
@@ -13573,7 +13573,6 @@
         "tags": [
           "Notices"
         ],
-        "x-event": "notice.cleared",
         "x-topics": [
           "notices"
         ]

@@ -21,18 +21,23 @@ import (
 // so they cannot disagree.
 func (s *Server) registerNotices(api huma.API) {
 	huma.Register(api, kit.Op("list-notices", http.MethodGet, "/notices", "What the dashboard is telling the family",
-		"Notices", auth.CapWall, kit.Describe("Everything that is up: not cleared and not expired. Urgent first.")),
+		"Notices", auth.CapWall, kit.Describe("Everything that is up for this reader: not cleared and not expired. "+
+			"Notices only parents are told are in the list for a parent and nobody else. Urgent first.")),
 		s.listNotices)
 	huma.Register(api, kit.Op("raise-notice", http.MethodPost, "/notices", "Put a notice up", "Notices", auth.CapWall,
 		kit.Describe("A notice is named by its type, its subject and whose it is. Raising one that is already up "+
 			"changes it in place, so a source can send the same thing again without keeping an id. "+
+			"It is always for everyone, and never changes or shows one for parents with the same name. "+
 			"A new notice is also sent to webhooks as `notice.raised`, which is how it reaches a phone."), kit.Touches("notices")),
 		s.raiseNotice)
 	huma.Register(api, kit.Op("clear-notice", http.MethodDelete, "/notices/{id}", "Take a notice down", "Notices",
-		auth.CapWall, kit.Status(http.StatusNoContent), kit.Tells("notice.cleared", "notices")), s.clearNotice)
+		auth.CapWall, kit.Status(http.StatusNoContent), kit.Touches("notices"),
+		kit.Describe("A notice only parents are told is not found for anyone else, the same as an id that is not there.")),
+		s.clearNotice)
 	huma.Register(api, kit.Op("clear-notices", http.MethodDelete, "/notices", "Take down what is up for a type and subject",
 		"Notices", auth.CapWall, kit.Status(http.StatusNoContent),
-		kit.Describe("For a source that raised a notice and did not keep its id. Nothing up is not an error."), kit.Touches("notices")),
+		kit.Describe("For a source that raised a notice and did not keep its id. Nothing up is not an error. "+
+			"A reader who is not a parent takes down only what is for everyone, and the answer is the same either way."), kit.Touches("notices")),
 		s.clearNotices)
 }
 
@@ -41,7 +46,7 @@ type noticeListOutput struct {
 }
 
 func (s *Server) listNotices(ctx context.Context, _ *struct{}) (*noticeListOutput, error) {
-	list, err := s.db.NoticeList(ctx)
+	list, err := s.db.NoticeList(ctx, auth.From(ctx).Parent())
 	if err != nil {
 		return nil, kit.Fail(ctx, s.log, err)
 	}
@@ -97,7 +102,7 @@ type noticeID struct {
 }
 
 func (s *Server) clearNotice(ctx context.Context, in *noticeID) (*struct{}, error) {
-	if err := s.db.NoticeClear(ctx, in.ID); err != nil {
+	if err := kit.ClearID(ctx, s.home, in.ID, auth.From(ctx).Parent()); err != nil {
 		return nil, kit.Fail(ctx, s.log, err)
 	}
 	return nil, nil
@@ -109,7 +114,7 @@ type clearNoticesInput struct {
 }
 
 func (s *Server) clearNotices(ctx context.Context, in *clearNoticesInput) (*struct{}, error) {
-	if err := kit.Clear(ctx, s.home, in.Type, in.Subject); err != nil {
+	if err := kit.ClearFor(ctx, s.home, in.Type, in.Subject, auth.From(ctx).Parent()); err != nil {
 		return nil, kit.Fail(ctx, s.log, err)
 	}
 	return nil, nil
