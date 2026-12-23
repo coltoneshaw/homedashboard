@@ -29,28 +29,39 @@ func (s *Service) Routes(api huma.API) {
 		s.get)
 }
 
-func toSummary(r *recipe, editBase string) wire.MealRecipeSummary {
+func toSummary(r *recipe, edit editBase) wire.MealRecipeSummary {
 	return wire.MealRecipeSummary{
 		ID: r.ID, Title: r.Title, CookPersonID: r.CookPersonID, PrepMin: r.PrepMin, CookMin: r.CookMin,
-		Servings: r.Servings, Note: r.Note, Description: r.Description, EditURL: editURL(editBase, r.SourceSlug),
+		Servings: r.Servings, Note: r.Note, Description: r.Description, EditURL: editURL(edit.base, edit.group, r.SourceSlug),
 	}
 }
 
-// editBase is the address a parent's browser uses for Mealie, or "" for a
-// reader who is not a parent and when a parent has not set it.
-func (s *Service) editBase(ctx context.Context) (string, error) {
+// editBase is what a link to Mealie is built from: the address a parent's
+// browser uses and the slug of the household's group there. Empty for a
+// reader who is not a parent and when either is not known.
+type editBase struct{ base, group string }
+
+func (s *Service) editBase(ctx context.Context) (editBase, error) {
 	if !auth.From(ctx).Parent() {
-		return "", nil
+		return editBase{}, nil
 	}
 	in, ok := kit.IntegrationOf(s.deps, MealieKey)
 	if !ok {
-		return "", nil
+		return editBase{}, nil
 	}
 	kept, err := s.deps.DB.Integration(ctx, MealieKey)
 	if err != nil {
-		return "", fmt.Errorf("meals: public address: %w", err)
+		return editBase{}, fmt.Errorf("meals: public address: %w", err)
 	}
-	return publicBase(kit.IntegrationSettings(&in, kept.Settings)["publicUrl"]), nil
+	base := publicBase(kit.IntegrationSettings(&in, kept.Settings)["publicUrl"])
+	if base == "" {
+		return editBase{}, nil
+	}
+	group, err := s.groupSlug(ctx)
+	if err != nil {
+		return editBase{}, err
+	}
+	return editBase{base: base, group: group}, nil
 }
 
 // publicBase is a public address made safe to link to: http or https, a host,
@@ -66,12 +77,12 @@ func publicBase(raw string) string {
 }
 
 // editURL is the link to a recipe in Mealie: its page under the address and
-// the recipe's slug. "" when either is missing.
-func editURL(base, slug string) string {
-	if base == "" || slug == "" {
+// the household's group slug and the recipe's slug. "" when any is missing.
+func editURL(base, group, slug string) string {
+	if base == "" || group == "" || slug == "" {
 		return ""
 	}
-	return base + "/g/home/r/" + url.PathEscape(slug)
+	return base + "/g/" + url.PathEscape(group) + "/r/" + url.PathEscape(slug)
 }
 
 type listOutput struct{ Body wire.MealRecipeList }

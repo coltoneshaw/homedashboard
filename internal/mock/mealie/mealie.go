@@ -38,6 +38,9 @@ const (
 	PancakeID = "6d1e0000-0000-4000-8000-000000000102"
 	FeastID   = "6d1e0000-0000-4000-8000-000000000103"
 	GoneID    = "6d1e0000-0000-4000-8000-000000000104"
+	// GroupSlug is the household's group in the stand-in: not "home", so a
+	// link that guessed the name is wrong.
+	GroupSlug = "family-kitchen"
 )
 
 type recipe struct {
@@ -52,6 +55,7 @@ type Mock struct {
 	mu      sync.Mutex
 	recipes []recipe
 	failing int
+	held    []recipe
 	calls   map[string]int
 }
 
@@ -105,6 +109,31 @@ func (m *Mock) Drop(id string) {
 			m.recipes = append(m.recipes[:i], m.recipes[i+1:]...)
 			return
 		}
+	}
+}
+
+// Empty makes the stand-in list no recipes, as a Mealie does for a user who
+// sees none. Restore brings them back.
+func (m *Mock) Empty() {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	m.held, m.recipes = m.recipes, nil
+}
+
+// Restore brings back what Empty held.
+func (m *Mock) Restore() {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	m.recipes, m.held = append(m.recipes, m.held...), nil
+}
+
+// Fill adds n plain recipes, as a Mealie with a great many has.
+func (m *Mock) Fill(n int) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	for i := range n {
+		id := fmt.Sprintf("6d1e0000-0000-4000-8000-%012d", 900000+i)
+		m.recipes = append(m.recipes, recipe{id: id, slug: "filler-" + strconv.Itoa(i), name: "Filler " + strconv.Itoa(i), updated: "2026-01-01T00:00:00.000000"})
 	}
 }
 
@@ -162,7 +191,7 @@ func reply(w http.ResponseWriter, status int, body any) {
 }
 
 func (m *Mock) self(w http.ResponseWriter, _ *http.Request) {
-	reply(w, http.StatusOK, map[string]any{"id": "6d1e0000-0000-4000-8000-0000000000aa", "username": "dashboard", "admin": false})
+	reply(w, http.StatusOK, map[string]any{"id": "6d1e0000-0000-4000-8000-0000000000aa", "username": "dashboard", "admin": false, "groupSlug": GroupSlug})
 }
 
 // list is Mealie's page envelope over the recipes, as Mealie shapes a row of

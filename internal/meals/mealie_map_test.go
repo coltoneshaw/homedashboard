@@ -173,14 +173,15 @@ func TestToSourceMapsWhatAStepUses(t *testing.T) {
 
 func TestEditURL(t *testing.T) {
 	t.Parallel()
-	for _, tc := range []struct{ base, slug, want string }{
-		{"", "soup", ""},
-		{"https://mealie.example.com", "", ""},
-		{"https://mealie.example.com", "soup", "https://mealie.example.com/g/home/r/soup"},
-		{"http://m:9000", "a b", "http://m:9000/g/home/r/a%20b"},
+	for _, tc := range []struct{ base, group, slug, want string }{
+		{"", "home", "soup", ""},
+		{"https://mealie.example.com", "home", "", ""},
+		{"https://mealie.example.com", "", "soup", ""},
+		{"https://mealie.example.com", "home", "soup", "https://mealie.example.com/g/home/r/soup"},
+		{"http://m:9000", "the shaws", "a b", "http://m:9000/g/the%20shaws/r/a%20b"},
 	} {
-		if got := editURL(tc.base, tc.slug); got != tc.want {
-			t.Errorf("editURL(%q, %q) = %q, want %q", tc.base, tc.slug, got, tc.want)
+		if got := editURL(tc.base, tc.group, tc.slug); got != tc.want {
+			t.Errorf("editURL(%q, %q, %q) = %q, want %q", tc.base, tc.group, tc.slug, got, tc.want)
 		}
 	}
 	for in, want := range map[string]string{

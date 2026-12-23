@@ -318,7 +318,7 @@ func TestOnlyAParentIsSentTheLinkToMealie(t *testing.T) {
 		reader func(*world, *testing.T) *apitest.Client
 		want   string
 	}{
-		{"a parent", "https://mealie.example.com/", func(w *world, t *testing.T) *apitest.Client { return w.env.AsParent(t) }, "https://mealie.example.com/g/home/r/garden-soup"},
+		{"a parent", "https://mealie.example.com/", func(w *world, t *testing.T) *apitest.Client { return w.env.AsParent(t) }, "https://mealie.example.com/g/" + mealie.GroupSlug + "/r/garden-soup"},
 		{"a kid", "https://mealie.example.com", func(w *world, t *testing.T) *apitest.Client { return w.env.AsPerson(t, w.env.Person(t, "Fi").ID) }, ""},
 		{"a bare wall", "https://mealie.example.com", func(w *world, t *testing.T) *apitest.Client { return w.env.AsDevice(t) }, ""},
 		{"a parent with no address set", "", func(w *world, t *testing.T) *apitest.Client { return w.env.AsParent(t) }, ""},
@@ -380,5 +380,44 @@ func TestASyncAfterTheSeedFindsTheSixDinnersCurrent(t *testing.T) {
 	}
 	if s := got["Sheet pan chicken and peppers"]; s.CookPersonID == nil {
 		t.Error("the seeded cook was lost")
+	}
+}
+
+func TestAnEmptyListArchivesEverythingAndTheReturnRevivesIt(t *testing.T) {
+	t.Parallel()
+	w := newWorld(t, mealie.Token, "")
+	w.sync(t)
+	before := len(w.recipes(t))
+	id := w.recipes(t)["Garden soup"].ID
+	w.mock.Empty()
+	if status := w.sync(t); status != http.StatusOK {
+		t.Fatalf("an honest empty list answered %d", status)
+	}
+	if n := len(w.recipes(t)); n != 0 {
+		t.Errorf("%d recipes left after an empty list, want 0", n)
+	}
+	w.mock.Restore()
+	w.sync(t)
+	if n := len(w.recipes(t)); n != before {
+		t.Errorf("%d recipes after they returned, want %d", n, before)
+	}
+	apitest.WantStatus(t, apitest.Do(t, w.env.AsDevice(t), http.MethodGet, recipePath(id), nil), http.StatusOK)
+}
+
+func TestMoreRecipesThanTheCapFailsWithAReasonAndArchivesNothing(t *testing.T) {
+	t.Parallel()
+	w := newWorld(t, mealie.Token, "")
+	w.sync(t)
+	before := len(w.recipes(t))
+	w.mock.Drop(mealie.GoneID)
+	w.mock.Fill(2000)
+	if status := w.sync(t); status == http.StatusOK {
+		t.Error("a list past the cap answered ok")
+	}
+	if n := len(w.recipes(t)); n != before {
+		t.Errorf("%d recipes after a run past the cap, want %d", n, before)
+	}
+	if got := w.logs(t); !strings.Contains(got, "Mealie has more recipes than Meals reads") {
+		t.Errorf("the log does not say why: %s", got)
 	}
 }

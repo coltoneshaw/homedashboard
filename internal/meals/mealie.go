@@ -2,6 +2,7 @@ package meals
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"net/http"
@@ -80,9 +81,8 @@ func (s *Service) Integrations() []home.Integration {
 			if err != nil {
 				return err
 			}
-			var self struct{}
-			if err := conn.JSON(ctx, mealieCall(conn, root, "/users/self"), &self); err != nil {
-				return fmt.Errorf("meals: check mealie: %w", refused(err))
+			if _, err := readSelf(ctx, conn, root); err != nil {
+				return fmt.Errorf("meals: check mealie: %w", err)
 			}
 			return nil
 		},
@@ -119,6 +119,42 @@ func refused(err error) error {
 		return fmt.Errorf("%w: %w", err, outside.ErrRevoked)
 	}
 	return err
+}
+
+// groupState is the worker_state row that keeps the household's group slug in
+// Mealie between runs: a recipe's page is under it.
+const groupState = "meals-mealie"
+
+type groupData struct {
+	GroupSlug string `json:"groupSlug"`
+}
+
+// readSelf asks Mealie who the token is, and answers the slug of the group
+// that user belongs to ("" if Mealie did not say).
+func readSelf(ctx context.Context, conn *outside.Conn, root string) (string, error) {
+	var self struct {
+		GroupSlug string `json:"groupSlug"`
+	}
+	if err := conn.JSON(ctx, mealieCall(conn, root, "/users/self"), &self); err != nil {
+		return "", refused(err)
+	}
+	return strings.TrimSpace(self.GroupSlug), nil
+}
+
+// groupSlug is the group slug the last run kept, or "" before one has.
+func (s *Service) groupSlug(ctx context.Context) (string, error) {
+	ws, err := s.deps.DB.WorkerStateGet(ctx, groupState)
+	if errors.Is(err, store.ErrNotFound) {
+		return "", nil
+	}
+	if err != nil {
+		return "", fmt.Errorf("meals: read group slug: %w", err)
+	}
+	var d groupData
+	if err := json.Unmarshal(ws.Data, &d); err != nil {
+		return "", nil //nolint:nilerr // unreadable: no link until the next run keeps it again
+	}
+	return d.GroupSlug, nil
 }
 
 // listed is one row of Mealie's recipe list.
@@ -161,6 +197,11 @@ func (s *Service) readList(ctx context.Context, conn *outside.Conn, root string)
 			return all, nil
 		}
 	}
+	_ = kit.Record(ctx, s.deps, kit.Entry{
+		Module: ID, Kind: "sync", Subject: MealieKey, Source: kit.SourceSync, Refused: true,
+		Title:  "Mealie has more recipes than Meals reads",
+		Detail: "Meals reads up to " + strconv.Itoa(maxPages*listPage) + " recipes. Nothing was changed.",
+	})
 	return nil, fmt.Errorf("meals: mealie list ran past %d pages: %w", maxPages, outside.ErrUnreachable)
 }
 
@@ -174,6 +215,13 @@ func (s *Service) pull(ctx context.Context, conn *outside.Conn) (home.SyncReport
 	root, err := mealieBase(conn)
 	if err != nil {
 		return home.SyncReport{}, err
+	}
+	group, err := readSelf(ctx, conn, root)
+	if err != nil {
+		return home.SyncReport{}, fmt.Errorf("meals: read mealie user: %w", err)
+	}
+	if err := s.deps.DB.WorkerStateSet(ctx, groupState, s.deps.DB.Now(), groupData{GroupSlug: group}); err != nil {
+		return home.SyncReport{}, fmt.Errorf("meals: keep group slug: %w", err)
 	}
 	list, err := s.readList(ctx, conn, root)
 	if err != nil {
