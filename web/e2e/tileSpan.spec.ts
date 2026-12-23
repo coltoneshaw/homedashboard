@@ -2,7 +2,7 @@ import { expect, type Page } from '@playwright/test';
 import { test } from './wall';
 
 // On a board of squares a tile may be as wide as the grid is across, not
-// only as wide as the phone-and-tablet column count. The House board is
+// only as wide as the phone-and-tablet column count. The Today board is
 // arranged here as such a board (six across), with one clock tile on it. The
 // tile is made 4 wide in the page and its drawn width is compared with the cell.
 const measure = `(() => {
@@ -23,7 +23,7 @@ test('a wide tile on a grid of squares spans its full width, and stacks on a pho
   asParent,
 }, info) => {
   expect(asParent).toBeUndefined();
-  const saved = await page.request.put('/api/v1/boards/house', {
+  const saved = await page.request.put('/api/v1/boards/today', {
     data: {
       items: [{ id: 'clock', widget: 'basics.clock', size: '2x1' }],
       grid: { across: 6, down: 3 },
@@ -33,20 +33,20 @@ test('a wide tile on a grid of squares spans its full width, and stacks on a pho
   try {
     await measureSpan(page, info.project.name);
   } finally {
-    await page.request.delete('/api/v1/boards/house');
+    await page.request.delete('/api/v1/boards/today');
   }
 });
 
 async function measureSpan(page: Page, project: string) {
-  await page.goto('/house');
+  await page.goto('/today');
   await page.waitForLoadState('networkidle');
-  await page.locator('[data-sized]').first().waitFor();
+  await page.locator('[data-sized]').first().waitFor({ timeout: 10_000 });
   const m = await page.evaluate<{
     cell: number;
     gap: number;
     columns: number;
   } | null>(measure);
-  if (!m) throw new Error('no sized tile on the House board');
+  if (!m) throw new Error('no sized tile on the Today board');
   if (project === 'phone') {
     expect(m.columns).toBe(1);
     return;
