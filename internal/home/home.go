@@ -95,6 +95,9 @@ type Sources struct {
 	DayTopics []string
 	// Events is the calendar.
 	Events EventSource
+	// Day is the calendar read for one day, with whether anything was kept
+	// back from the reader. Nil when no module offers it.
+	Day DaySource
 	// Contributors add dates to the calendar from other features, in this
 	// order: chores (travel), goals (plans and look-forward dates), year
 	// (protected dates).
@@ -229,6 +232,16 @@ type EventSource interface {
 	Events(ctx context.Context, from, to dates.Date, viewer auth.Principal) ([]Event, error)
 }
 
+// DaySource is the calendar for one day, for a screen that must say when
+// something was left out for the reader (kit.Sight's Kept).
+type DaySource interface {
+	// DayEvents is what Events gives for the one day, and kept is true when
+	// a calendar the reader may not see was left out of it. The events are
+	// the ones that overlap the day, so one that began yesterday or ends
+	// tomorrow is in.
+	DayEvents(ctx context.Context, on dates.Date, viewer auth.Principal) (events []Event, kept bool, err error)
+}
+
 // DateContributor is a feature that puts dates on the calendar without
 // storing calendar entries: a trip, a goal's planned night, a protected date.
 type DateContributor interface {
@@ -286,7 +299,9 @@ type Dinner struct {
 	ServeTime               dates.TimeOfDay
 	DurationMin             int
 	// RecipeID is zero when the dinner has no recipe.
-	RecipeID     int64
+	RecipeID int64
+	// CookPersonID is who cooks it, zero when nobody is named.
+	CookPersonID int64
 	TagText      string
 	TagAttention bool
 	Planned      bool

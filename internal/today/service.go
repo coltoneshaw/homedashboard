@@ -61,6 +61,12 @@ func (s *Service) Routes(api huma.API) {
 		"Tomorrow's plan", "Today", auth.CapWall,
 		kit.Describe("Tomorrow's events in start order (all-day first), at most 6, with the people involved. Titles are as the calendar shows them to this viewer.")),
 		s.tomorrow)
+	huma.Register(api, kit.Op("get-person-day", http.MethodGet, "/today/day",
+		"One person's day", "Today", auth.CapWall,
+		kit.Describe("Today's events on that person's calendars and on the family's, and tonight's dinner when one is planned, with times in the household's zone. "+
+			"All-day events come first, then by start. Each event is as Calendar shows it to this reader: a calendar a parent has not shown them is left out, and isMoreForParents says something was. "+
+			"The server sends now and times only; the screen decides what is on now and what is next. 404 for a person who is not active.")),
+		s.personDay)
 }
 
 // day is the events of one day, as the viewer may see them, and the family
