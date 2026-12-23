@@ -208,5 +208,58 @@ describe('logging on a goal', () => {
         expect(logged).toEqual([{ trackId: 11, valueMilli, personId: 3 }]);
       });
     });
+
+    it.each([
+      {
+        name: "a parent on a kid's one-owner number",
+        track: goalTrack({
+          trackId: 11,
+          personId: 3,
+          can: goalTrackCan({ canLog: false, logPersonIds: [3] }),
+        }),
+        question: false,
+        sent: { trackId: 11, valueMilli: 1000 },
+      },
+      {
+        name: 'a parent on a number only one kid may log',
+        track: (() => {
+          const track = goalTrack({
+            trackId: 11,
+            can: goalTrackCan({ canLog: false, logPersonIds: [3] }),
+          });
+          delete track.personId;
+          return track;
+        })(),
+        question: false,
+        sent: { trackId: 11, valueMilli: 1000, personId: 3 },
+      },
+    ])('logs for $name once the parent has given their PIN', async ({ track, sent }) => {
+      let here = session({ kind: 'device', canAdmin: false });
+      renderModule(goalsModule, {
+        at: '/goals',
+        who: 'wall',
+        api: {
+          ...api({
+            tracks: [track],
+            unit: goalUnit({ kind: 'count', label: 'books', stepMilli: 1000 }),
+          }),
+          'GET /session': () => here,
+          'POST /session/pin': () => {
+            here = session({ kind: 'pin', canAdmin: true, personId: 1, role: 'parent' });
+            return here;
+          },
+        },
+      });
+      await tap('Log');
+      const question = await screen.findByRole('dialog', { name: 'Who is it?' });
+      await user.click(within(question).getByText('Alex'));
+      const pad = await screen.findByRole('dialog', { name: "Alex's PIN" });
+      for (const digit of '1234') {
+        await user.click(within(pad).getByRole('button', { name: digit }));
+      }
+      await waitFor(() => {
+        expect(logged).toEqual([sent]);
+      });
+    });
   });
 });

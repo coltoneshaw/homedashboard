@@ -193,6 +193,24 @@ describe('the one-goal tiles', () => {
     });
   });
 
+  it('names the person a parent logs for on a number only one may log', async () => {
+    const posted: unknown[] = [];
+    const shared = goalTrack({ trackId: 11, running, can: goalTrackCan({ logPersonIds: [3] }) });
+    delete shared.personId;
+    serve(habit({ tracks: [shared] }), {
+      'GET /session': () => session({ kind: 'pin', canAdmin: true, personId: 1, role: 'parent' }),
+      'POST /goals/{id}/entries': ({ body }) => {
+        posted.push(body);
+        return goalEntry();
+      },
+    });
+    renderUi(<PaceTile settings={settings} size="1x1" />);
+    await userEvent.click(await screen.findByRole('button', { name: 'Log' }));
+    await waitFor(() => {
+      expect(posted).toEqual([{ trackId: 11, valueMilli: 1000, personId: 3 }]);
+    });
+  });
+
   it('has no log button for a goal that takes no hand entry', async () => {
     serve(
       habit({

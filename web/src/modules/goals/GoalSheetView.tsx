@@ -62,10 +62,9 @@ export function GoalSheetView({ subject, onClose }: SheetProperties) {
   const types = useGoalTypes();
   const { today } = useNow();
   // Everything since the goal began (the server takes at most 400 days), not just today.
-  const entries = useGoalEntries(series.data?.id, {
-    from: laterOf(series.data?.startOn, addDays(today, -MOST_DAYS)),
-    to: today,
-  });
+  const from = laterOf(series.data?.startOn, addDays(today, -MOST_DAYS));
+  // A goal that has not begun has nothing before its start; the server refuses a range that ends before it starts.
+  const entries = useGoalEntries(series.data?.id, { from, to: laterOf(today, from) });
   const { people } = useFamily();
   const shown = series.data;
   const reopen = useChangeGoal();

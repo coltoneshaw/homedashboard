@@ -60,7 +60,9 @@ export function useGoalLog(
   const isShared =
     track.personId === undefined && goal.audience === 'people' && logPersonIds.length > 0;
   const inFlight = useRef(false);
-  const who = useAskWho('log', { personIds: track.can.logPersonIds });
+  // A parent may log for anyone, so a parent signing in at the bare wall can run it too.
+  const parentIds = family.people.filter((person) => !person.isKid).map((person) => person.id);
+  const who = useAskWho('log', { personIds: [...logPersonIds, ...parentIds] });
 
   const send = (valueMilli: number, personId?: number) => {
     if (inFlight.current) return;
@@ -108,19 +110,22 @@ export function useGoalLog(
             setLastId(undefined);
             // The server already lets a parent log for any owner and credits the
             // owner: a number with one owner or a household sends nobody. Only a
-            // shared number says who, and asks when several may log it.
-            const [only] = logPersonIds;
-            if (isShared && track.can.canLog) {
-              if (only !== undefined && logPersonIds.length === 1) start(only);
+            // shared number says who: a kid is themselves, one logger is that
+            // logger, and a parent with several to choose from is asked.
+            const go = (signedId: number) => {
+              if (!isShared) {
+                start();
+                return;
+              }
+              const [only] = logPersonIds;
+              const isKid = family.people.find((person) => person.id === signedId)?.isKid === true;
+              if (isKid) start(signedId);
+              else if (only !== undefined && logPersonIds.length === 1) start(only);
               else setIsChoosing(true);
-            } else if (track.can.canLog) {
-              start();
-            } else {
-              // At the bare wall nobody is here: someone signs in first.
-              who.ask((personId) => {
-                start(isShared ? personId : undefined);
-              });
-            }
+            };
+            // At the bare wall nobody is here: someone signs in first.
+            if (track.can.canLog) go(here.forId ?? 0);
+            else who.ask(go);
           },
           isBusy: log.isPending,
         }

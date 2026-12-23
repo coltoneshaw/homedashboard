@@ -73,12 +73,20 @@ describe('who a log is for', () => {
       sent: { trackId: 11, valueMilli: 1000 },
     },
     {
-      name: 'a kid logs on a shared number: asks who, sends that person',
+      name: 'a kid logs on a shared number: sends their own id and asks nobody',
       who: 'kid' as const,
       audience: 'people' as const,
       track: trackFor(undefined, [2, 3]),
-      pick: 'Fi',
+      pick: undefined,
       sent: { trackId: 11, valueMilli: 1000, personId: 3 },
+    },
+    {
+      name: 'a kid logs on a household goal: nobody is named and nobody is asked',
+      who: 'kid' as const,
+      audience: 'household' as const,
+      track: trackFor(undefined, [1, 2, 3, 4]),
+      pick: undefined,
+      sent: { trackId: 11, valueMilli: 1000 },
     },
   ])('$name', async ({ who, audience, track, pick, sent }) => {
     const mine = goal({
@@ -112,5 +120,6 @@ describe('who a log is for', () => {
     await waitFor(() => {
       expect(logged).toEqual([sent]);
     });
+    expect(screen.queryByRole('dialog', { name: 'Who is it?' })).not.toBeInTheDocument();
   });
 });
