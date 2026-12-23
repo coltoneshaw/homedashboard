@@ -12,6 +12,7 @@ import { EndGoalDialog } from './forms/EndGoalDialog';
 import { GoalFormDialog } from './forms/GoalFormDialog';
 import { GoalSheet, GoalSheetBody } from './parts/GoalSheet';
 import { LogButton } from './parts/LogButton';
+import { trackOrBare } from './parts/trackOf';
 import { counted, inUnits } from './oneGoal/goalFacts';
 
 /**
@@ -59,9 +60,7 @@ export function GoalSheetView({ subject, onClose }: SheetProperties) {
           {(goal) => (
             <QueryState query={entries} errorTitle="Could not load what was logged">
               {(list) => {
-                const [track] = goal.tracks;
-                if (!track)
-                  return <Notice kind="empty" title="Nothing to show for this goal yet" />;
+                const track = trackOrBare(goal, undefined);
                 return (
                   <GoalSheetBody
                     {...(goal.can.canManage && {

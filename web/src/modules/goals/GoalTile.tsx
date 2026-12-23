@@ -12,7 +12,7 @@ import { GOAL_SHEET } from './goalsBoard';
 import { GoalCardContent } from './parts/GoalCard';
 import { GoalDrawing } from './parts/GoalDrawing';
 import { GoalStatus } from './parts/GoalStatus';
-import { trackOf } from './parts/trackOf';
+import { trackOrBare } from './parts/trackOf';
 import { useGoalLog } from './parts/useGoalLog';
 
 /**
@@ -129,8 +129,7 @@ function GoalTileView({ goal, track, size, entries = [], log, onOpen }: GoalTile
 }
 
 function Loaded({ goal, size }: { goal: GoalDetail; size: TileSize }) {
-  const track = trackOf(goal, undefined);
-  return track ? <Drawn goal={goal} track={track} size={size} /> : null;
+  return <Drawn goal={goal} track={trackOrBare(goal, undefined)} size={size} />;
 }
 
 function Drawn({ goal, track, size }: { goal: GoalDetail; track: GoalTrack; size: TileSize }) {
