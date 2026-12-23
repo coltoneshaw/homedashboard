@@ -34,6 +34,8 @@ type Service struct {
 
 	// search is what search remembers: its allowance and its answers.
 	search searchState
+	// answered holds the yes or no of a film while it is made.
+	answered answers
 	// asks is the allowance for asking for films.
 	asks askState
 	// names are Seerr's users as Admin last read them, for the picked ones.
