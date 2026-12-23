@@ -96,3 +96,15 @@ func TestFailLogsOnlyAReaderWhoLeftAtDebug(t *testing.T) {
 		})
 	}
 }
+
+func TestFailNeedsParentIsA403ThatSaysParentNeeded(t *testing.T) {
+	t.Parallel()
+	err := kit.Fail(t.Context(), slog.Default(), fmt.Errorf("goals: change: %w", kit.NeedsParent()))
+	var m *huma.ErrorModel
+	if !errors.As(err, &m) || m.Status != http.StatusForbidden || m.Type != kit.ParentNeeded || m.Detail != kit.NeedsParentSentence {
+		t.Fatalf("got %#v", err)
+	}
+	if kit.CodeOf(kit.NeedsParent()) != kit.CodeForbidden {
+		t.Error("the log still says forbidden")
+	}
+}

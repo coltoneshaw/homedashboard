@@ -60,6 +60,8 @@ func Fail(ctx context.Context, log *slog.Logger, err error) error {
 	case errors.As(err, &status):
 		// Already an HTTP answer, from a helper such as ParseDate.
 		return err
+	case errors.Is(err, home.ErrNeedsParent):
+		return ParentNeededError()
 	case errors.Is(err, home.ErrForbidden):
 		return huma.Error403Forbidden("You cannot see or change this.")
 	case errors.Is(err, store.ErrNotFound):
