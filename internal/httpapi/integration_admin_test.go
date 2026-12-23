@@ -90,10 +90,10 @@ func TestTestingAConnectionSaysWhatIsWrong(t *testing.T) {
 			missing string
 		}{
 			{"answering", 200, "", "connected", ""},
-			{"key unknown", 401, upstreamWords, "wrongKey", ""},
-			{"permission named", 403, forbidden, "missingPermission", "asset.read"},
-			{"permission not named", 403, upstreamWords, "missingPermission", ""},
-			{"something that is not a permission name", 403, `{"message":"Missing required permission: Asset.Read; ` + upstreamWords + `"}`, "missingPermission", ""},
+			{"key unknown", 401, upstreamWords, "wrong_key", ""},
+			{"permission named", 403, forbidden, "missing_permission", "asset.read"},
+			{"permission not named", 403, upstreamWords, "missing_permission", ""},
+			{"something that is not a permission name", 403, `{"message":"Missing required permission: Asset.Read; ` + upstreamWords + `"}`, "missing_permission", ""},
 			{"down", 500, upstreamWords, "unreachable", ""},
 		}},
 		{"Seerr", "seerr", "address", `{"id":1}`, map[string]string{"API_KEY": "k"}, []struct {
@@ -104,8 +104,8 @@ func TestTestingAConnectionSaysWhatIsWrong(t *testing.T) {
 			missing string
 		}{
 			{"answering", 200, "", "connected", ""},
-			{"no key", 401, upstreamWords, "wrongKey", ""},
-			{"wrong key", 403, forbidden, "wrongKey", ""},
+			{"no key", 401, upstreamWords, "wrong_key", ""},
+			{"wrong key", 403, forbidden, "wrong_key", ""},
 			{"down", 502, upstreamWords, "unreachable", ""},
 		}},
 		{"Mealie", "mealie", "address", `{"groupSlug":"home"}`, map[string]string{"API_TOKEN": "k"}, []struct {
@@ -116,7 +116,7 @@ func TestTestingAConnectionSaysWhatIsWrong(t *testing.T) {
 			missing string
 		}{
 			{"answering", 200, "", "connected", ""},
-			{"wrong token", 401, upstreamWords, "wrongKey", ""},
+			{"wrong token", 401, upstreamWords, "wrong_key", ""},
 			{"down", 500, upstreamWords, "unreachable", ""},
 		}},
 	}
@@ -132,7 +132,7 @@ func TestTestingAConnectionSaysWhatIsWrong(t *testing.T) {
 			// Not set up: nothing is sent.
 			status, body := w.do(t, w.alex, http.MethodPost, path+"/test", nil)
 			got := apitest.Decode[wire.IntegrationTest](t, &http.Response{Body: io.NopCloser(strings.NewReader(body))})
-			if status != http.StatusOK || got.State != "notSetUp" {
+			if status != http.StatusOK || got.State != "not_set_up" {
 				t.Fatalf("before the address: %d %s", status, body)
 			}
 			if status, body := w.do(t, withPIN(w.alex, alexPIN), http.MethodPut, path,
@@ -174,7 +174,7 @@ func TestTestingAnOAuthConnection(t *testing.T) {
 		failure string
 	}{
 		{"answering", 200, "connected", ""},
-		{"refused", 401, "wrongKey", "It needs connecting again."},
+		{"refused", 401, "wrong_key", "It needs connecting again."},
 		{"down", 503, "unreachable", "It did not answer."},
 	}
 	fake := &canned{ok: `{"data":{"user":{"id":"u"}}}`, status: 200}
@@ -186,7 +186,7 @@ func TestTestingAnOAuthConnection(t *testing.T) {
 
 	// Nobody has connected: nothing to ask.
 	status, body := w.do(t, w.alex, http.MethodPost, "/api/v1/integrations/ynab/test", nil)
-	if got := apitest.Decode[wire.IntegrationTest](t, &http.Response{Body: io.NopCloser(strings.NewReader(body))}); status != http.StatusOK || got.State != "notSetUp" {
+	if got := apitest.Decode[wire.IntegrationTest](t, &http.Response{Body: io.NopCloser(strings.NewReader(body))}); status != http.StatusOK || got.State != "not_set_up" {
 		t.Fatalf("before connecting: %d %s", status, body)
 	}
 	runtime, err := outside.NewRuntime("test", apitest.SealKey)

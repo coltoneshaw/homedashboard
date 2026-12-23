@@ -63,7 +63,13 @@ func (s *Service) Integrations() []home.Integration {
 			Help:    "Which budget to read. With only one, it is that one.",
 			Choices: app.Budgets,
 		})
-		i.Check = app.Check
+		i.Check = func(ctx context.Context, conn *outside.Conn) error {
+			if err := app.Check(ctx, conn); err != nil {
+				return err
+			}
+			_, err := budgetID(ctx, app, conn)
+			return err
+		}
 		i.Sample = s.holdsSample
 		i.Holds = &home.Holdings{Label: "Budget", List: s.holds, Open: s.held}
 		i.Sync = &home.Sync{Every: syncEvery, Run: func(ctx context.Context, conn *outside.Conn) (home.SyncReport, error) {
@@ -76,7 +82,7 @@ func (s *Service) Integrations() []home.Integration {
 
 // budgetID is the id of the budget to read: the one a parent picked in
 // Admin, or the only one the connection has. With several and none picked
-// it reads nothing, and says so.
+// it reads nothing and says a parent has to choose (kit.NeedsChoice).
 func budgetID(ctx context.Context, app source.App, conn *outside.Conn) (string, error) {
 	if picked := conn.Setting(budgetField); picked != "" {
 		return picked, nil
@@ -85,9 +91,12 @@ func budgetID(ctx context.Context, app source.App, conn *outside.Conn) (string, 
 	if err != nil {
 		return "", fmt.Errorf("money: which budget: %w", err)
 	}
+	if len(choices) == 0 {
+		return "", fmt.Errorf("money: no budgets: %w", kit.Refuse("This account has no budgets to read."))
+	}
 	if len(choices) != 1 {
-		return "", fmt.Errorf("money: %d budgets and none picked: %w", len(choices),
-			kit.Refuse("Pick which budget to read, under Admin, Integrations."))
+		// Not a failure: the connection works and a parent chooses next.
+		return "", kit.NeedsChoice(budgetField, "Pick which budget to use.")
 	}
 	return choices[0].Value, nil
 }

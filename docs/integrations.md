@@ -131,7 +131,14 @@ A module whose seed writes rows for an outside system sets `Sample` on its integ
 | `needs_connecting` | it is set up and takes OAuth, and no parent has connected yet |
 | `ready` | set up, not tried yet |
 | `connected` | it answered the last time it was tried |
-| `failing` | it did not; `failure` says why in a sentence, and `failures` how many times in a row |
+| `failing` | it did not; `failure` says why in a sentence, and `failures` how many times in a row. `failureKind` is `wrong_key`, `missing_permission` or `unreachable` |
+| `needs_choice` | it answered and waits for a parent to choose something (which budget): `needs` is `{field, message}`. Not a failure: no error in the log, no failure counted, no notice |
+
+Every integration enum is snake_case. A choice is saved with `PUT /integrations/{key}` like any setting, and its list is `GET /integrations/{key}/fields/{field}/choices`.
+
+### Needing a choice
+
+A `Sync` or `Check` that reached the system and cannot go on until a parent picks something returns `kit.NeedsChoice(field, "Pick which budget to use.")`. The platform keeps it as `needs_field` and `needs_message` on the `integrations` row and the log entry reads as a normal run with the sentence as its detail. Nothing is raised, no failure is counted, `failureKind` stays empty, and a caller of `kit.Sync` or `kit.Check` gets no error. `POST /integrations/{key}/test` answers `needs_choice` with the same `needs`. Saving the settings forgets it with the rest of what was known, and the next run reads normally. Money does this for a YNAB account with several budgets and none picked; with exactly one it reads that one.
 
 | Endpoint | Does |
 |---|---|
@@ -181,7 +188,7 @@ OAuth: &outside.OAuth{
 
 ### Telling what is wrong
 
-`POST /integrations/{key}/test` runs the integration's `Check` once through `kit.Check` and answers `{state, missing?, at}`: `connected`; `notSetUp` (a key or setting is missing: nothing was sent); `wrongKey`; `missingPermission` (with `missing` naming the permission when the system did); `unreachable`. The kind and its time are kept on the `integrations` row (`failure_kind`, `failure_missing`, `checked_at`) and sent on `GET /integrations` as `failureKind` and `failureMissing`; every sync records them too, so the failure sentence and the notice say which it was.
+`POST /integrations/{key}/test` runs the integration's `Check` once through `kit.Check` and answers `{state, missing?, at}`: `connected`; `not_set_up` (a key or setting is missing: nothing was sent); `wrong_key`; `missing_permission` (with `missing` naming the permission when the system did); `unreachable`; `needs_choice` (with `needs`, see above). The kind and its time are kept on the `integrations` row (`failure_kind`, `failure_missing`, `checked_at`) and sent on `GET /integrations` as `failureKind` and `failureMissing`; every sync records them too, so the failure sentence and the notice say which it was.
 
 - **Which refusal is which.** `outside` keeps the status of a 401 or 403 and, for a 403 only, the name of a missing permission: the one thing taken from the body, and only when it looks like `^[a-z]+\.[a-z]+$` after the word "permission" (Immich: `Missing required permission: asset.read`). Nothing else of an answer is kept. `home.Integration.Refusals` maps a status to `home.WrongKey` or `home.MissingPermission` for a system that uses them differently; a status it does not list is a wrong key. Immich says `{403: MissingPermission}`; Seerr (403 wrong key, 401 none) and Mealie (401) use the default. Anything else that is not an answer is `unreachable`.
 - **Sentences** (`kit/refusal.go`): wrong key "The key was not accepted. Check it, or type it again."; missing permission "The key works, but it is missing the permission asset.read." (or "...missing a permission."); a connection to be made again "It needs connecting again." (OAuth systems, whose key is not typed); no answer "It did not answer."
