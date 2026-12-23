@@ -45,8 +45,8 @@ export function useIntegrationHeld(key: string, id: string | undefined) {
 }
 
 /**
-Sets one up: a value for each of its fields. Its secrets are not set here;
-the server is started with them.
+Sets one up: a value for each of its fields. The answer says which typed keys
+the change forgot, when the address moved.
 */
 export function useSetIntegration() {
   return useChange(
@@ -93,5 +93,30 @@ export function useDisconnectIntegration() {
   return useChange(
     'DELETE /integrations/{key}/accounts/{personId}',
     ({ key, personId }: { key: string; personId: number }) => ({ path: { key, personId } }),
+  );
+}
+
+/**
+Types one key for a system. The server seals it and never sends it back. The
+value rides in the request only: the caller resets this change as soon as it
+settles, so the mutation does not keep it.
+*/
+export function useTypeSecret() {
+  return useChange(
+    'PUT /integrations/{key}/secrets/{name}',
+    ({ key, name, value }: { key: string; name: string; value: string }) => ({
+      path: { key, name },
+      body: { value },
+    }),
+  );
+}
+
+/**
+Forgets a key that was typed in Admin.
+*/
+export function useClearSecret() {
+  return useChange(
+    'DELETE /integrations/{key}/secrets/{name}',
+    ({ key, name }: { key: string; name: string }) => ({ path: { key, name } }),
   );
 }
