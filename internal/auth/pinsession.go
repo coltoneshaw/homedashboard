@@ -218,28 +218,46 @@ func (s *Service) StartPIN(ctx context.Context, deviceID int64, pin string, pare
 // device under it: a PIN only counts against a device.
 var ErrNoDevice = errors.New("auth: a PIN needs an enrolled device")
 
-// ActAsParent checks a parent's PIN tapped on a device for one request, and
-// returns the identity that request runs as: the parent, signed in by PIN on
-// that device, with no session. It takes exactly the steps StartPIN takes
-// with parentOnly (the place, the count, the lock, the match and the role
-// read again under the row lock), so a wrong PIN here and a wrong PIN at
-// sign-in are one count, but it opens no session and ends none: the
-// device's own session, a kid's or nobody's, is there for the next request.
+// ActAsParent checks a parent's PIN tapped on a device's pad with a write,
+// and returns the identity that write runs as. It takes exactly the steps
+// StartPIN takes with parentOnly (the place, the count, the lock, the match
+// and the role read again under the row lock), so a wrong PIN here and a
+// wrong PIN at sign-in are one count.
+//
+// At a screen nobody is signed in on, and that is not kid locked, it signs
+// the parent in there, as StartPIN does, in the transaction that records
+// the right PIN: the identity is their new session and token is its token,
+// for the answer's cookie. With a kid or another parent signed in, or on a
+// locked screen, it opens no session and ends none: the write runs as the
+// parent and the screen is who it was for the next request; token is "".
 //
 // A wrong PIN or a lock is a *PinError, a right PIN that is not a parent's
 // is ErrNotParent, and an identity with no device is ErrNoDevice.
-func (s *Service) ActAsParent(ctx context.Context, id Identity, pin string) (Identity, error) {
+func (s *Service) ActAsParent(ctx context.Context, id Identity, pin string) (parent Identity, token string, err error) {
 	if id.Device == nil {
-		return Identity{}, fmt.Errorf("auth: act as parent: %w", ErrNoDevice)
+		return Identity{}, "", fmt.Errorf("auth: act as parent: %w", ErrNoDevice)
 	}
-	person, err := s.matchPIN(ctx, id.Device.ID, pin, true, 0, nil)
+	signIn := id.Principal.Kind == KindDevice && id.Device.LockedAt == nil
+	var sess store.PinSession
+	person, err := s.matchPIN(ctx, id.Device.ID, pin, true, 0, func(tx store.Tx, person store.Person) error {
+		if !signIn {
+			return nil
+		}
+		var err error
+		token, sess, err = s.openPinSessionTx(ctx, tx, id.Device.ID, person.ID, person.Role)
+		return err
+	})
 	if err != nil {
-		return Identity{}, err
+		return Identity{}, "", err
 	}
-	return Identity{
+	parent = Identity{
 		Principal: Principal{Kind: KindPIN, DeviceID: id.Device.ID, PersonID: person.ID, Role: person.Role},
 		Device:    id.Device,
-	}, nil
+	}
+	if signIn {
+		parent.PinSession = &sess
+	}
+	return parent, token, nil
 }
 
 // ErrNoPIN is returned by StartPINFor when the named person has no PIN set.
@@ -337,7 +355,7 @@ func (s *Service) startPIN(ctx context.Context, deviceID int64, pin string, pare
 	)
 	_, err := s.matchPIN(ctx, deviceID, pin, parentOnly, forPerson, func(tx store.Tx, person store.Person) error {
 		var err error
-		token, sess, err = s.openPinSessionTx(ctx, tx, deviceID, person.ID)
+		token, sess, err = s.openPinSessionTx(ctx, tx, deviceID, person.ID, person.Role)
 		return err
 	})
 	if err != nil {
@@ -514,8 +532,11 @@ func (s *Service) OpenPinSession(ctx context.Context, deviceID, personID int64) 
 		sess  store.PinSession
 	)
 	err := s.db.InTx(ctx, func(tx store.Tx) error {
-		var err error
-		token, sess, err = s.openPinSessionTx(ctx, tx, deviceID, personID)
+		person, err := s.db.PersonGetForUpdateTx(ctx, tx, personID)
+		if err != nil {
+			return err
+		}
+		token, sess, err = s.openPinSessionTx(ctx, tx, deviceID, personID, person.Role)
 		return err
 	})
 	if err != nil {
@@ -559,7 +580,7 @@ func (s *Service) StartFace(ctx context.Context, deviceID, personID int64) (stri
 			return err
 		}
 		var err error
-		token, sess, err = s.openPinSessionTx(ctx, tx, deviceID, personID)
+		token, sess, err = s.openPinSessionTx(ctx, tx, deviceID, personID, RoleKid)
 		return err
 	})
 	if err != nil {
@@ -594,7 +615,9 @@ func (s *Service) faceMay(ctx context.Context, tx store.Tx, deviceID, personID i
 	return nil
 }
 
-func (s *Service) openPinSessionTx(ctx context.Context, tx store.Tx, deviceID, personID int64) (string, store.PinSession, error) {
+// openPinSessionTx opens a session for a person with that role, which sets
+// how long it may last at most (MaxAgeFor).
+func (s *Service) openPinSessionTx(ctx context.Context, tx store.Tx, deviceID, personID int64, role string) (string, store.PinSession, error) {
 	// One person at a time on a device.
 	if err := s.db.PinSessionEndForDeviceTx(ctx, tx, deviceID); err != nil {
 		return "", store.PinSession{}, err
@@ -609,7 +632,7 @@ func (s *Service) openPinSessionTx(ctx context.Context, tx store.Tx, deviceID, p
 		DeviceID:  deviceID,
 		PersonID:  personID,
 		CreatedAt: now,
-		ExpiresAt: now.Add(s.cfg.PinMaxAge),
+		ExpiresAt: now.Add(s.MaxAgeFor(role)),
 	})
 	if err != nil {
 		return "", store.PinSession{}, err

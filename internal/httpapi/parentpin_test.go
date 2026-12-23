@@ -201,7 +201,11 @@ func TestParentPINOnEveryParentWrite(t *testing.T) {
 			case got >= http.StatusInternalServerError:
 				t.Errorf("%s: status %d", label, got)
 			}
-			wantNoCookie(t, label, resp)
+			if caller.client == wall {
+				wantPadSignIn(t, label, resp)
+			} else {
+				wantNoCookie(t, label, resp)
+			}
 		}
 	}
 	if len(walked) < 20 {
@@ -235,8 +239,10 @@ func TestParentPINOnEveryParentWrite(t *testing.T) {
 	}
 }
 
-// A right PIN makes the one request the parent's in every way a module
-// asks, and the session the screen had is there for the next request.
+// A right PIN makes the request the parent's in every way a module asks.
+// At the bare wall it signs the parent in there (the answer carries the
+// session's cookie); with someone signed in, the session the screen had is
+// there for the next request.
 func TestParentPINRunsOneRequestAsTheParent(t *testing.T) {
 	t.Parallel()
 	ts := newTestServer(t)
@@ -261,18 +267,31 @@ func TestParentPINRunsOneRequestAsTheParent(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			// Not parallel: the cases take turns on one screen, as a wall does.
 			screen := tc.screen()
-			resp := apitest.Do(t, withPIN(screen, tc.pin), http.MethodPost, "/api/v1/pin-probe?for="+itoa(fi.ID), nil)
+			pinned := withPIN(screen, tc.pin)
+			resp := apitest.Do(t, pinned, http.MethodPost, "/api/v1/pin-probe?for="+itoa(fi.ID), nil)
 			apitest.WantStatus(t, resp, http.StatusNoContent)
-			wantNoCookie(t, tc.name, resp)
+			signsIn := tc.was == 0
+			cookie := setCookie(resp, auth.PinCookieName)
+			if !signsIn {
+				wantNoCookie(t, tc.name, resp)
+			} else if cookie == nil {
+				t.Fatalf("%s: the pad did not sign the parent in", tc.name)
+			}
 			id, actFor := p.ran()
 			if id.Principal != (auth.Principal{Kind: auth.KindPIN, DeviceID: wall.DeviceID, PersonID: tc.as, Role: auth.RoleParent}) {
 				t.Errorf("ran as %+v", id.Principal)
 			}
-			if id.PinSession != nil || id.Device == nil || id.Device.ID != wall.DeviceID {
+			if (id.PinSession != nil) != signsIn || id.Device == nil || id.Device.ID != wall.DeviceID {
 				t.Errorf("ran with session %v on device %v", id.PinSession, id.Device)
 			}
 			if actFor != nil {
 				t.Errorf("kit.ActFor for a kid: %v", actFor)
+			}
+			if signsIn {
+				// The cookie it set carries the parent from here.
+				signed := screen.With("X-Signed-In", "pad")
+				signed.SetCookie(auth.PinCookieName, cookie.Value)
+				wantStill(t, signed, tc.as)
 			}
 			wantStill(t, screen, tc.was)
 
@@ -648,7 +667,12 @@ func TestParentPINAnswersParentNeeded(t *testing.T) {
 		}
 		resp = apitest.Do(t, withPIN(tc.client, alexPIN), tc.method, tc.path, tc.body)
 		apitest.WantStatus(t, resp, http.StatusOK)
-		wantNoCookie(t, tc.name, resp)
+		// The bare wall's pad signs the parent in; a kid's covers the write.
+		if tc.was != 0 {
+			wantNoCookie(t, tc.name, resp)
+		} else if setCookie(resp, auth.PinCookieName) == nil {
+			t.Errorf("%s: the pad did not sign the parent in", tc.name)
+		}
 		wantStill(t, tc.client, tc.was)
 	}
 }

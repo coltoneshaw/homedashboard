@@ -178,7 +178,7 @@ func TestPinSessionThroughTheAPI(t *testing.T) {
 	s := apitest.Decode[wire.Session](t, resp)
 	if s.Kind != "pin" || !s.CanAdmin || s.PersonID == nil || *s.PersonID != alex.ID || *s.Role != "parent" ||
 		s.DeviceID == nil || *s.DeviceID != wall.DeviceID ||
-		s.PinExpiresAt == nil || !s.PinExpiresAt.Equal(testNow.Add(30*time.Minute)) {
+		s.PinExpiresAt == nil || !s.PinExpiresAt.Equal(testNow.Add(auth.ParentPinMaxAge)) {
 		t.Fatalf("session after the PIN: %+v", s)
 	}
 	// The cookie carries it from here.
@@ -338,17 +338,39 @@ func TestPinSessionIdlesOutUnlessSomeoneIsThere(t *testing.T) {
 	}
 }
 
+// A parent's PIN session ends at auth.ParentPinMaxAge however busy they
+// are, and a kid's at PIN_MAX_AGE (30 minutes).
 func TestPinSessionAbsoluteExpiryThroughTheAPI(t *testing.T) {
 	t.Parallel()
-	ts := newTestServer(t)
-	parent := ts.AsParent(t)
-	active := parent.With("X-HD-Active", "1")
-	for ts.Clock.Now().Before(testNow.Add(28 * time.Minute)) {
-		ts.Clock.Advance(4 * time.Minute)
-		apitest.WantStatus(t, apitest.Do(t, active, http.MethodGet, "/api/v1/people/details", nil), http.StatusOK)
+	for _, tc := range []struct {
+		name  string
+		who   string
+		limit time.Duration
+	}{
+		{"a parent", "Alex", auth.ParentPinMaxAge},
+		{"a kid", "Fi", 30 * time.Minute},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			ts := newTestServer(t)
+			active := ts.AsPerson(t, ts.Person(t, tc.who).ID).With("X-HD-Active", "1")
+			who := func() string { return getSession(t, active).Kind }
+			for ts.Clock.Now().Before(testNow.Add(tc.limit - 4*time.Minute)) {
+				ts.Clock.Advance(4 * time.Minute)
+				if got := who(); got != string(auth.KindPIN) {
+					t.Fatalf("at %v: %s", ts.Clock.Now().Sub(testNow), got)
+				}
+			}
+			ts.Clock.Set(testNow.Add(tc.limit - time.Second))
+			if got := who(); got != string(auth.KindPIN) {
+				t.Fatalf("a second before the limit: %s", got)
+			}
+			ts.Clock.Set(testNow.Add(tc.limit))
+			if got := who(); got != string(auth.KindDevice) {
+				t.Fatalf("at the limit: %s", got)
+			}
+		})
 	}
-	ts.Clock.Set(testNow.Add(30 * time.Minute))
-	apitest.WantStatus(t, apitest.Do(t, active, http.MethodGet, "/api/v1/people/details", nil), http.StatusForbidden)
 }
 
 func TestPinSessionForANamedKid(t *testing.T) {
