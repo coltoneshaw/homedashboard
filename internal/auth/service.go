@@ -80,6 +80,11 @@ type Service struct {
 	// just before it hashes a guess. Nil in the product; only export_test.go
 	// sets it.
 	beforeHash func(deviceID int64)
+	// afterHash is the seam on the other side: called with the device once
+	// the PIN has been matched, before the result is recorded. Tests only.
+	afterHash func(deviceID int64)
+	// onDayFull is told when a device fills its long window (OnPinDayFull).
+	onDayFull func(ctx context.Context, deviceID int64, misses int)
 }
 
 // New builds a Service. Zero values in cfg get the defaults.

@@ -1,6 +1,6 @@
 import { DEFAULT_THEME } from '@mantine/core';
 import type { MantineColorsTuple } from '@mantine/core';
-import { berry, ink, pine, spruce, sun } from './tokens';
+import { berry, ink, pine, spruce, sun, surfaces } from './tokens';
 
 /**
 A theme preset swaps the header banner, the color scheme and the top
@@ -67,4 +67,33 @@ the wall always has a theme.
 */
 export function presetOf(key: string | undefined): WallPreset {
   return presets.find((preset) => preset.key === key) ?? everyday;
+}
+
+function channel(hex: string, at: number): number {
+  return Number.parseInt(hex.slice(at, at + 2), 16);
+}
+
+/**
+One #rrggbb color laid over another at a strength from 0 to 1.
+*/
+function over(top: string, under: string, strength: number): string {
+  return `#${[1, 3, 5]
+    .map((at) =>
+      Math.round(channel(top, at) * strength + channel(under, at) * (1 - strength))
+        .toString(16)
+        .padStart(2, '0'),
+    )
+    .join('')}`;
+}
+
+/**
+The pale band a date that matters sits in (a birthday, a holiday, an
+all-day event): the palest of the family color on a light page, a faint
+tint of it on the dark surface.
+*/
+export function dateBandOf(preset: WallPreset): { light: string; dark: string } {
+  return {
+    light: preset.accent[0],
+    dark: over(preset.accent[6], surfaces.dark.surface, 0.2),
+  };
 }

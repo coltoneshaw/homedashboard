@@ -1,4 +1,4 @@
-import { Group, Stack, UnstyledButton } from '@mantine/core';
+import { Group, Popover, Stack, UnstyledButton } from '@mantine/core';
 import { useLayoutEffect, useRef, useState } from 'react';
 import { DayView } from '@mantine/schedule';
 import type { ScheduleEventData } from '@mantine/schedule';
@@ -56,7 +56,9 @@ interface DayScheduleProperties {
   */
   onPick?: (id: string) => void;
   /**
-  Opens the calendar, where what the day could not show is: the "+N more" under a name leads there.
+  Opens the calendar. A day that has one to open folds what it cannot draw
+  into the "+N more" under a name, which lists those events; without one,
+  overlaps sit side by side and every event stays.
   */
   onOpen?: () => void;
 }
@@ -70,6 +72,15 @@ const clock = (minutes: number) => `${two(Math.floor(minutes / 60))}:${two(minut
 function reads(minutes: number): string {
   const hour = Math.floor(minutes / 60) % 12;
   return `${hour === 0 ? 12 : hour}:${two(minutes % 60)}`;
+}
+
+/**
+The clock down the side and in the "now" pill: "7" on the hour, "2:40" between.
+*/
+function hourLabel(value: string): string {
+  const [hours = '0', minutes = '0'] = value.slice(11, 16).split(':', 2);
+  const at = Number(hours) * 60 + Number(minutes);
+  return at % 60 === 0 ? String(Math.floor(at / 60) % 12 || 12) : reads(at);
 }
 
 /**
@@ -170,6 +181,15 @@ function aloneOf(events: readonly PersonEvent[]): { kept: PersonEvent[]; left: n
 }
 
 /**
+What a "+N more" stands for: the events a column could not draw, in time order.
+*/
+function hiddenOf(person: SchedulePerson, shown: readonly PersonEvent[]): PersonEvent[] {
+  return person.events
+    .filter((event) => !event.isBackdrop && !shown.includes(event))
+    .toSorted((a, b) => a.start - b.start);
+}
+
+/**
 Everyone's day, a column each, with the clock running down the side. Each
 column is Mantine's DayView, so a chip is exactly as tall as the event is
 long. Every chip reads whole: one that does not fit its block is written
@@ -260,6 +280,7 @@ export function DaySchedule({
     );
     return { person, shown, left: left + kept.length - shown.length };
   });
+
   const isCounting = columns.some((column) => column.left > 0);
   return (
     <Group gap="xs" wrap="nowrap" align="flex-start" className={pick(classes, 'root')} ref={root}>
@@ -288,11 +309,39 @@ export function DaySchedule({
               {isCounting ? (
                 <Text size="sm" tone="quiet" className={pick(classes, 'more')}>
                   {left > 0 ? (
-                    onOpen ? (
-                      <UnstyledButton onClick={onOpen}>{`+${left} more`}</UnstyledButton>
-                    ) : (
-                      `+${left} more`
-                    )
+                    <Popover position="bottom" withArrow shadow="md" withinPortal>
+                      <Popover.Target>
+                        <UnstyledButton>{`+${left} more`}</UnstyledButton>
+                      </Popover.Target>
+                      <Popover.Dropdown>
+                        <Stack gap="xs">
+                          {hiddenOf(person, shown).map((event) => {
+                            const words = (
+                              <Stack gap={0}>
+                                <Text size="sm" kind="strong">
+                                  {event.title}
+                                </Text>
+                                <Text size="sm" tone="quiet">
+                                  {`${reads(event.start)} to ${reads(event.end)}`}
+                                </Text>
+                              </Stack>
+                            );
+                            return onPick ? (
+                              <UnstyledButton
+                                key={event.id}
+                                onClick={() => {
+                                  onPick(event.id);
+                                }}
+                              >
+                                {words}
+                              </UnstyledButton>
+                            ) : (
+                              <div key={event.id}>{words}</div>
+                            );
+                          })}
+                        </Stack>
+                      </Popover.Dropdown>
+                    </Popover>
                   ) : (
                     BLANK
                   )}
@@ -304,9 +353,15 @@ export function DaySchedule({
               events={events}
               startTime={clock(fromHour * 60)}
               endTime={clock(toHour * 60)}
-              slotLabelFormat="h"
+              slotLabelFormat={hourLabel}
               {...(hour !== undefined && { slotHeight: hour })}
               withCurrentTimeIndicator={now !== undefined}
+              // The time is written once, by the hours; the other columns carry the line on.
+              withCurrentTimeBubble={index === 0}
+              {...(now !== undefined && {
+                getTimeSlotProps: ({ end }: { end: string }) =>
+                  end <= `${date} ${clock(now)}` ? { 'data-past': true } : {},
+              })}
               {...(onPick && {
                 // A still picture unless something can be pressed.
                 mode: 'default' as const,
@@ -317,9 +372,12 @@ export function DaySchedule({
               {...(now === undefined ? {} : { getCurrentTime: () => `${date} ${clock(now)}` })}
               renderEvent={(event, properties) => {
                 const place = (event.payload as { place?: string } | undefined)?.place;
+                const source = shown.find((candidate) => candidate.id === event.id);
+                const isPast = now !== undefined && source !== undefined && source.end <= now;
                 return (
                   <UnstyledButton
                     {...properties}
+                    {...(isPast && { 'data-past': true })}
                     {...(place && { 'aria-label': event.title, 'data-joined': place })}
                   />
                 );

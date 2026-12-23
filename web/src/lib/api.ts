@@ -5,6 +5,7 @@ the status and the server's own explanation.
 */
 
 import { throughLock } from './lock';
+import { throughParent } from './parentPin';
 import type { Routes } from './routes';
 
 export const API_PREFIX = '/api/v1';
@@ -15,6 +16,31 @@ What the server answers a change with on a screen that is locked.
 const LOCKED = 423;
 
 const NO_CONTENT = 204;
+
+const UNAUTHORIZED = 401;
+const FORBIDDEN = 403;
+const TOO_MANY = 429;
+
+/**
+The header a parent's PIN rides in, on one write only (docs/api.md, "A
+parent's PIN on one write").
+*/
+const PARENT_PIN = 'X-Parent-Pin';
+
+/**
+The problem type of a 403 that a parent's PIN would undo.
+*/
+const PARENT_NEEDED = 'parent_needed';
+
+const READS = new Set(['GET', 'HEAD', 'OPTIONS']);
+
+/**
+Signing in and out, setup, enrolling and claiming a screen count their own
+credentials, so a parent's PIN never goes with them.
+*/
+const OWN_CREDENTIALS = /^\/(?:session|devices\/claims)(?:[/?]|$)/;
+
+const SCREEN_LOCK = /^\/session\/lock(?:\?|$)/;
 
 export class ApiError extends Error {
   readonly status: number;
@@ -36,6 +62,7 @@ export class ApiError extends Error {
 The RFC 9457 problem document huma answers errors with.
 */
 interface Problem {
+  type?: string;
   title?: string;
   detail?: string;
   errors?: { message?: string; location?: string }[];
@@ -71,19 +98,85 @@ function secondsToWait(header: string | null): number | undefined {
   return header === null || !/^\d+$/.test(header.trim()) ? undefined : Number(header);
 }
 
-async function send(method: string, path: string, body?: unknown): Promise<Response> {
-  const headers: Record<string, string> = { Accept: 'application/json' };
-  const init: RequestInit = { method, headers };
-  if (body !== undefined) {
-    headers['Content-Type'] = 'application/json';
-    init.body = JSON.stringify(body);
+/**
+True for a write a parent's PIN may go with: never a read, and never a
+request that carries credentials of its own. `/session/lock` is a parent's
+write like any other.
+*/
+function canCarryParentPin(method: string, path: string): boolean {
+  return !READS.has(method) && (SCREEN_LOCK.test(path) || !OWN_CREDENTIALS.test(path));
+}
+
+/**
+True for a 403 whose problem type says a parent would be let through.
+*/
+async function isParentNeeded(response: Response): Promise<boolean> {
+  if (response.status !== FORBIDDEN) return false;
+  try {
+    const body: unknown = await response.clone().json();
+    return isProblem(body) && body.type === PARENT_NEEDED;
+  } catch {
+    return false;
   }
-  const attempt = () => fetch(`${API_PREFIX}${path}`, init);
+}
+
+/**
+Asks for a parent's PIN and sends the write again with it, once per PIN
+typed. A wrong PIN, or one that is not a parent's, shows the server's
+sentence on the pad for another try; a screen that takes no PIN for a while
+shows its sentence and takes no more. The answer is the write's own once a
+PIN let it through, or the first refusal, unchanged, when nobody got
+through.
+*/
+async function asParent(
+  write: (pin: string) => Promise<Response>,
+  refused: Response,
+): Promise<Response> {
+  let answer: Response | undefined;
+  let failure: { error: unknown } | undefined;
+  await throughParent(async (pin) => {
+    let response: Response;
+    try {
+      response = await write(pin);
+    } catch (error: unknown) {
+      failure = { error };
+      return { outcome: 'done' };
+    }
+    if (response.status === UNAUTHORIZED || response.status === FORBIDDEN) {
+      return { outcome: 'again', sentence: await problemMessage(response) };
+    }
+    if (response.status === TOO_MANY) {
+      return { outcome: 'stop', sentence: await problemMessage(response) };
+    }
+    answer = response;
+    return { outcome: 'done' };
+  });
+  if (failure) throw failure.error;
+  return answer ?? refused;
+}
+
+async function send(method: string, path: string, body?: unknown): Promise<Response> {
+  // Each request gets headers of its own, so a PIN goes with one request only.
+  const request = (pin?: string) => {
+    const headers: Record<string, string> = { Accept: 'application/json' };
+    const init: RequestInit = { method, headers };
+    if (body !== undefined) {
+      headers['Content-Type'] = 'application/json';
+      init.body = JSON.stringify(body);
+    }
+    if (pin !== undefined) headers[PARENT_PIN] = pin;
+    return fetch(`${API_PREFIX}${path}`, init);
+  };
+  const attempt = () => request();
   let response = await attempt();
   if (response.status === LOCKED) {
     // Kid lock: ask for a parent's PIN and make the change again with it.
     const again = await throughLock(attempt);
     if (again.isOpen) response = again.value;
+  }
+  if (canCarryParentPin(method, path) && (await isParentNeeded(response))) {
+    // Only a parent may: ask for a parent's PIN and send this one write with it.
+    response = await asParent(request, response);
   }
   if (!response.ok) {
     throw new ApiError(

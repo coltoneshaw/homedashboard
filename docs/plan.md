@@ -105,7 +105,7 @@ n8n and scripts ──service token───────────────
 | Kids | Tap face | Their own dashboard |
 | n8n and scripts | Service token | Read, write or admin scope |
 
-- A PIN is a lightweight sign-in as that person [PRO-11]. It works only on an enrolled device, never as an Authentik password [PRO-10]. Five wrong tries lock that person on that device for five minutes, doubling up to an hour.
+- A PIN is a lightweight sign-in as that person [PRO-11]. It works only on an enrolled device, never as an Authentik password [PRO-10]. Wrong tries lock that device's pad: 5 in any 15 minutes, 20 in any day (`docs/api.md`, "Wrong PINs").
 - The unlocked state ends after 90 idle seconds on the wall's own screens, after five idle minutes in Admin or on a phone or laptop, after thirty minutes regardless, and whenever the screen returns to the family view [PRO-7]. Only taps and typing count as activity, so a screen left open in Admin locks itself.
 - Authentik headers are trusted only when the feature is switched on, the request comes from the configured proxy, and it carries a shared secret the proxy adds after sign-in. The wall and the phones come through the same proxy, so the address alone is not proof.
 - The server decides what the wall may see. Parents-only goals are sent only as a count. A private goal is sent only as "A private goal" [GOL-18]. Health calendar entries are sent as "Appointment". Money goals are sent as words, boxes and months, never amounts [FIN-2]; Money's budget carries amounts only when the reader is a parent [PRO-7].

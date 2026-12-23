@@ -25,7 +25,7 @@ Nothing in this section is rebuilt.
 | `POST /session/pin` takes a PIN and, from a face's pad, the tapped `personId`: only that person's PIN opens it, anyone else's is a wrong guess, and a person with no PIN is a 409. With no `personId` the PIN says who it is. No two people share a PIN. It needs an enrolled device and answers 403 to a proxy or token caller | `internal/httpapi/routes_session.go` (`start-pin-session`); `internal/auth/pinsession.go` (`StartPIN`, `whose`) |
 | One person at a time on a device: opening a session ends any other open there | `openPinSessionTx` in `internal/auth/pinsession.go` |
 | A PIN session ends after 5 minutes untouched or 30 minutes in all (`PIN_IDLE_TIMEOUT`, `PIN_MAX_AGE`). A write keeps it alive; a read does only with the header `X-HD-Active: 1`, which nothing in `web/src` sends | `internal/config/config.go`; `internal/auth/service.go` (`pinSessionGood`, `resolveDevice`); `internal/httpapi/server.go` |
-| Five wrong PINs in a row lock that device's pad for every PIN: 5 minutes, doubling to an hour. Setting or clearing any PIN clears the count | `internal/auth/pinsession.go` (`pinTries`, `lockFor`); `storePinHash` in `internal/auth/credentials.go` |
+| Wrong PINs on a device lock its pad for every PIN: 5 in any 15 minutes, 20 in any day. A kid's right PIN clears nothing, a parent's clears the 15 minutes; a parent's unlock or setting any PIN clears both | `internal/auth/pinsession.go` (`PinShortTries`, `PinDayTries`, `roomAt`); `storePinHash` in `internal/auth/credentials.go`; `docs/api.md`, "Wrong PINs" |
 | Setting or clearing a person's PIN ends that person's open sessions | `storePinHash` calls `PinSessionEndForPerson` |
 | Whether a person has a PIN is `people.pin_hash` being set, sent to every screen as `hasPin` | `internal/store/people.go` (`HasPin`); `internal/wire/people.go` |
 | Only a parent who already has a PIN may change their own PIN; any parent may set up a kid | `MayChangeCredentials` in `internal/auth/credentials.go` |
@@ -178,7 +178,7 @@ Kid lock is the platform's and runs in the middleware before any Goals rule. On 
 
 ### 2.11 Wrong PINs
 
-The platform's rule stands: five wrong PINs in a row lock that device's pad for everyone, parents included, for 5 minutes, doubling to an hour. The count is per device, not per person. A child guessing can lock the wall's pad. Setting or clearing any PIN in Admin clears it. Goals reads nothing about it.
+The platform's rule (`docs/api.md`, "Wrong PINs"): 5 wrong PINs in any 15 minutes, or 20 in any day, lock that device's pad for everyone, parents included. The count is per device, not per person. A child guessing can lock the wall's pad. A parent unlocks it from another device in Admin, or setting any PIN clears it. Goals reads nothing about it.
 
 ## 3. Whose name goes on an entry
 

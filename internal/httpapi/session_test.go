@@ -250,8 +250,9 @@ func TestPinLockoutThroughTheAPI(t *testing.T) {
 
 	for i, want := range []string{
 		"Wrong PIN. 4 tries left.", "Wrong PIN. 3 tries left.", "Wrong PIN. 2 tries left.", "Wrong PIN. 1 try left.",
-		// The fifth wrong PIN is still a 401, with the lockout sentence.
-		"Too many tries. Try again in 5 minutes.",
+		// The fifth wrong PIN is still a 401, with the lockout sentence: the
+		// first of the five ages out of the 15 minutes at 10:20 AM.
+		"Too many wrong PINs. Try again after 10:20 AM.",
 	} {
 		if got := apitest.WantProblem(t, try("0000"), http.StatusUnauthorized); got != want {
 			t.Fatalf("wrong PIN %d: %q, want %q", i+1, got, want)
@@ -261,18 +262,18 @@ func TestPinLockoutThroughTheAPI(t *testing.T) {
 	// Locked: 429 with Retry-After, and the right PIN is not looked at.
 	ts.Clock.Advance(90 * time.Second)
 	resp := try("1234")
-	if got := apitest.WantProblem(t, resp, http.StatusTooManyRequests); got != "Too many tries. Try again in 4 minutes." {
+	if got := apitest.WantProblem(t, resp, http.StatusTooManyRequests); got != "Too many wrong PINs. Try again after 10:20 AM." {
 		t.Fatalf("detail %q", got)
 	}
-	if got, _ := strconv.Atoi(resp.Header.Get("Retry-After")); got != 210 {
-		t.Fatalf("Retry-After = %q, want 210", resp.Header.Get("Retry-After"))
+	if got, _ := strconv.Atoi(resp.Header.Get("Retry-After")); got != 810 {
+		t.Fatalf("Retry-After = %q, want 810", resp.Header.Get("Retry-After"))
 	}
 	if setCookie(resp, auth.PinCookieName) != nil {
 		t.Fatal("a locked-out try set a cookie")
 	}
 
 	// The lock runs out on the clock, and the right PIN works again.
-	ts.Clock.Advance(210 * time.Second)
+	ts.Clock.Advance(810 * time.Second)
 	apitest.WantStatus(t, try("1234"), http.StatusOK)
 }
 
