@@ -32,7 +32,7 @@ function open(secrets: ReturnType<typeof integrationSecret>[], written: Written[
 describe('what Admin says about where keys come from', () => {
   const ENV_LINE = 'Set on the server. It cannot be changed here.';
   const OFF_LINE = 'Keys cannot be typed on this server yet.';
-  const noSeal = { canType: false, cannotTypeBecause: 'noSealKey' as const };
+  const noSeal = { canType: false, cannotTypeBecause: 'no_seal_key' as const };
   const held = {
     isSet: true,
     source: 'environment' as const,
@@ -118,7 +118,7 @@ describe('the keys of an integration', () => {
     },
     {
       case: 'on a server with no seal key',
-      secret: { canType: false, cannotTypeBecause: 'noSealKey' as const },
+      secret: { canType: false, cannotTypeBecause: 'no_seal_key' as const },
       says: 'Not set',
       isOff: true,
       canClear: false,

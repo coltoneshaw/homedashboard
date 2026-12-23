@@ -93,13 +93,9 @@ export function Screen({ children, people, ...frame }: Frame) {
   const here = useHere();
   const asking = modules.filter((module): module is Asking => module.useAttention !== undefined);
 
-  // What the feed says, by who it is for and by which module's screen it is about.
-  const forPerson: Record<number, number> = {};
+  // What the feed says, by which module's screen it is about. A person's own number is the server's (it already holds their notices).
   const forModule: Record<string, number> = {};
   for (const notice of notices) {
-    if (notice.personId !== undefined) {
-      forPerson[notice.personId] = (forPerson[notice.personId] ?? 0) + notice.count;
-    }
     forModule[notice.module] = (forModule[notice.module] ?? 0) + notice.count;
   }
   const dock = nav.map((item) => {
@@ -123,7 +119,7 @@ export function Screen({ children, people, ...frame }: Frame) {
             <LockButton />
           </>
         }
-        people={faces.map((face) => ({ ...face, left: face.left + (forPerson[face.id] ?? 0) }))}
+        people={faces}
         here={{
           ...(here.person && { personId: here.person.id }),
           ...(here.actingFor && { actingForId: here.actingFor.id }),

@@ -301,16 +301,16 @@ func saveRotated(ctx context.Context, d home.Deps, accountID int64, replaces, se
 const (
 	// CannotConnectNoSealKey means the server has no INTEGRATIONS_SEAL_KEY,
 	// so the permission could not be kept.
-	CannotConnectNoSealKey = "noSealKey"
+	CannotConnectNoSealKey = "no_seal_key"
 	// CannotConnectNoPublicURL means PUBLIC_URL is not set, so there is no
 	// address for the system to send the person back to.
-	CannotConnectNoPublicURL = "noPublicUrl"
+	CannotConnectNoPublicURL = "no_public_url"
 	// CannotConnectNotHTTPS means the system takes only an https redirect
 	// address and PUBLIC_URL is not one.
-	CannotConnectNotHTTPS = "publicUrlNotHttps"
+	CannotConnectNotHTTPS = "public_url_not_https"
 	// CannotConnectMissingClient means the client id or the client secret is
 	// neither in the environment nor typed.
-	CannotConnectMissingClient = "missingClient"
+	CannotConnectMissingClient = "missing_client"
 )
 
 // OAuthHelp is what a parent needs to connect an account of an OAuth
