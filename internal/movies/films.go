@@ -152,9 +152,14 @@ func (s *Service) film(ctx context.Context, id int64) (Film, error) {
 		s.loading[id] = done
 		s.mu.Unlock()
 
-		f, err := s.fetchFilm(ctx, id)
+		// A leader before us may have stored the row after our first read and
+		// left before we took the slot: look again, holding it, before asking.
+		f, asked, err := s.ledRead(ctx, id)
 		s.mu.Lock()
 		delete(s.loading, id)
+		if err == nil && !asked && !have {
+			s.budget++
+		}
 		s.mu.Unlock()
 		close(done)
 		switch {
@@ -172,6 +177,54 @@ func (s *Service) film(ctx context.Context, id int64) (Film, error) {
 		return kept, nil
 	}
 	return Film{}, fmt.Errorf("movies: film %d: %w", id, store.ErrNotFound)
+}
+
+// ledRead is the read of a reader that holds the film's slot: the row, when
+// it is current by now, and else what Seerr says. asked says Seerr was asked.
+func (s *Service) ledRead(ctx context.Context, id int64) (f Film, asked bool, err error) {
+	if kept, err := getFilm(ctx, s.deps.DB, id); err == nil && s.fresh(kept) {
+		return kept, false, nil
+	}
+	f, err = s.fetchFilm(ctx, id)
+	return f, true, err
+}
+
+// readOnce is fetchFilm for a caller that has no use for the answer: it waits
+// for a read of the film already in flight rather than asking a second time,
+// and does not ask for a film read after since.
+func (s *Service) readOnce(ctx context.Context, id int64, since time.Time) error {
+	for {
+		s.mu.Lock()
+		wait, busy := s.loading[id]
+		if !busy {
+			done := make(chan struct{})
+			s.loading[id] = done
+			s.mu.Unlock()
+			err := s.readLed(ctx, id, since)
+			s.mu.Lock()
+			delete(s.loading, id)
+			s.mu.Unlock()
+			close(done)
+			return err
+		}
+		s.mu.Unlock()
+		select {
+		case <-wait:
+			if kept, err := getFilm(ctx, s.deps.DB, id); err == nil && kept.DetailFetchedAt != nil && kept.DetailFetchedAt.After(since) {
+				return nil
+			}
+		case <-ctx.Done():
+			return fmt.Errorf("movies: film %d: %w", id, ctx.Err())
+		}
+	}
+}
+
+func (s *Service) readLed(ctx context.Context, id int64, since time.Time) error {
+	if kept, err := getFilm(ctx, s.deps.DB, id); err == nil && kept.DetailFetchedAt != nil && kept.DetailFetchedAt.After(since) {
+		return nil
+	}
+	_, err := s.fetchFilm(ctx, id)
+	return err
 }
 
 func (s *Service) recentlyFailed(a ask) bool {
