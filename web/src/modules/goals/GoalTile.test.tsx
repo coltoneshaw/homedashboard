@@ -124,6 +124,39 @@ describe('GoalTile', () => {
     expect(screen.getByText(`${GOAL_SHEET} 7`)).toBeInTheDocument();
   });
 
+  it.each([
+    { name: 'a gate step', isGate: true, hasLock: true },
+    { name: 'an ordinary step', isGate: false, hasLock: false },
+  ])('marks $name: lock $hasLock', async ({ isGate, hasLock }) => {
+    fitLayout(400);
+    stubApi({
+      ...goalsStubs(),
+      'GET /goal-series/{id}': () =>
+        goalDetail({
+          ...goal({ id: 7, seriesId: 7, title: 'Get ready to camp', shape: 'steps' }),
+          steps: [
+            { ...step(1, 'Parent signs off', false), isGate },
+            step(2, 'Pack the tent', false),
+          ],
+        }),
+    });
+    renderUi(<GoalTile settings={{ seriesId: 7 }} size="2x2" />);
+    await screen.findByText('Pack the tent');
+    expect(screen.queryAllByLabelText('Only a parent ticks this')).toHaveLength(hasLock ? 1 : 0);
+  });
+
+  it('draws the words beside the big number as the server sent them', async () => {
+    const detail = goalDetail({
+      ...goal({ drawings: ['number'] }),
+      tracks: [
+        goalTrack({ amounts: { currentMilli: 4000, targetMilli: 5000, beside: 'of 5 pull-ups' } }),
+      ],
+    });
+    stubApi({ ...goalsStubs(), 'GET /goal-series/{id}': () => detail });
+    renderUi(<GoalTile settings={{ seriesId: 1 }} size="2x2" />);
+    expect(await screen.findByText('of 5 pull-ups')).toBeVisible();
+  });
+
   it('says so when the goal cannot be read', async () => {
     stubApi({ ...goalsStubs(), 'GET /goal-series/{id}': () => refuse(500, 'Down') });
     renderUi(<GoalTile settings={{ seriesId: 1 }} size="1x1" />);
