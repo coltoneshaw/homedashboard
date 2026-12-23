@@ -2,8 +2,10 @@ import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 import { renderModule } from '@/test/renderModule';
-import { refuse } from '@/test/stubApi';
+import { renderUi } from '@/test/renderUi';
+import { refuse, stubApi } from '@/test/stubApi';
 import { calendarEvent, calendarEventDetail, session } from '@/test/wireFixtures';
+import { DayTile, WeekTile } from './CalendarTiles';
 import { calendarModule } from './module';
 
 describe('CalendarPage', () => {
@@ -168,8 +170,8 @@ describe('back, next and Today on the Calendar page', () => {
   it.each([
     {
       tile: 'day',
-      back: 'Yesterday',
-      next: 'Tomorrow',
+      back: 'Previous day',
+      next: 'Next day',
       asks: ['2026-12-13 to 2026-12-13', '2026-12-15 to 2026-12-15'],
     },
     {
@@ -202,5 +204,25 @@ describe('back, next and Today on the Calendar page', () => {
     expect(live).toHaveLength(1);
     await userEvent.click(live[0] ?? document.body);
     expect(todays().every((button) => button.hasAttribute('disabled'))).toBe(true);
+  });
+});
+
+describe('the day and week tiles off the Calendar page', () => {
+  it.each([
+    { page: 'Today', at: '/' },
+    { page: "a person's page", at: '/me/1' },
+  ])('on $page have no back, next or Today', async ({ at }) => {
+    stubApi({ 'GET /calendar/events': () => ({ events: [] }) });
+    renderUi(
+      <>
+        <DayTile settings={{ people: [] }} size="2x3" />
+        <WeekTile />
+      </>,
+      { route: at, modules: [calendarModule] },
+    );
+    await screen.findByText("Everyone's day");
+    for (const name of ['Previous day', 'Next day', 'Last week', 'Next week', 'Today']) {
+      expect(screen.queryByRole('button', { name })).toBeNull();
+    }
   });
 });

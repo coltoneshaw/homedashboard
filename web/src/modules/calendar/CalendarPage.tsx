@@ -1,5 +1,6 @@
 import { BoardPage } from '@/shared/board';
 import type { Placement } from '@/shared/board';
+import { StepsContext } from './useSteps';
 import { DAY, MONTH, WEEK } from './calendarBoardIds';
 
 /**
@@ -16,5 +17,9 @@ const defaults: readonly Placement[] = [
 The Calendar screen: today, this week and this month.
 */
 export function CalendarPage() {
-  return <BoardPage board="calendar" defaults={defaults} title="Calendar" />;
+  return (
+    <StepsContext value>
+      <BoardPage board="calendar" defaults={defaults} title="Calendar" />
+    </StepsContext>
+  );
 }

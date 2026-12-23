@@ -1,6 +1,5 @@
 import { Group, Stack } from '@mantine/core';
 import { useState } from 'react';
-import { useLocation } from 'react-router';
 import { addDays, monthYear, shortDay, weekdayShortDay } from '@/lib/dates';
 import { useFamily, useNow, useOpenSheet, WidgetTile } from '@/shared/board';
 import type { SheetProperties, WidgetProperties } from '@/shared/board';
@@ -36,6 +35,7 @@ import {
 } from './calendarViews';
 import { AddButtons } from './AddButtons';
 import { useAdding } from './useAdding';
+import { useHasSteps } from './useSteps';
 import { usePicked } from './usePicked';
 import { useCalendarEvents } from './useCalendar';
 
@@ -203,16 +203,16 @@ export interface DaySettings {
 Everyone's day as a tile on a board, or only the people a parent picked.
 */
 export function DayTile({ settings }: WidgetProperties<DaySettings>) {
-  const isHere = useLocation().pathname === '/calendar';
-  return <DayView isOpenable hasSteps={isHere} only={settings.people} />;
+  const hasSteps = useHasSteps();
+  return <DayView isOpenable hasSteps={hasSteps} only={settings.people} />;
 }
 
 /**
 The week ahead as a tile on a board.
 */
 export function WeekTile() {
-  const isHere = useLocation().pathname === '/calendar';
-  return <WeekView isOpenable hasSteps={isHere} />;
+  const hasSteps = useHasSteps();
+  return <WeekView isOpenable hasSteps={hasSteps} />;
 }
 
 /**

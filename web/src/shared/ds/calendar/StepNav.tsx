@@ -19,7 +19,7 @@ interface StepNavProperties {
 }
 
 const names = {
-  day: { back: 'Yesterday', next: 'Tomorrow' },
+  day: { back: 'Previous day', next: 'Next day' },
   week: { back: 'Last week', next: 'Next week' },
   month: { back: 'Last month', next: 'Next month' },
 } as const;
