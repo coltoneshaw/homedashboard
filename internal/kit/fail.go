@@ -68,6 +68,8 @@ func Fail(ctx context.Context, log *slog.Logger, err error) error {
 		return huma.Error409Conflict("That name is already taken")
 	case errors.Is(err, store.ErrReferenced):
 		return huma.Error409Conflict("Still in use")
+	case errors.Is(err, store.ErrInvalid):
+		return huma.Error422UnprocessableEntity("That value is not allowed.")
 	case errors.Is(err, store.ErrInsufficientStars):
 		return huma.Error409Conflict("Not enough stars yet")
 	case errors.Is(err, outside.ErrNotConfigured):

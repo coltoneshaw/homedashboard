@@ -233,10 +233,10 @@ func goSources(t *testing.T) map[string]string {
 func TestEveryQueryGoesThroughTheHelpers(t *testing.T) {
 	t.Parallel()
 	// The only places the driver may be named: the store's machinery, the
-	// tests' scratch databases, and the date type that scans itself.
+	// tests' scratch databases.
 	driver := map[string]bool{
 		"store/query.go": true, "store/store.go": true, "store/migrate.go": true,
-		"storetest/storetest.go": true, "dates/dates.go": true,
+		"storetest/storetest.go": true,
 	}
 	for name, src := range goSources(t) {
 		if usesTheDriver.MatchString(src) && !driver[name] {

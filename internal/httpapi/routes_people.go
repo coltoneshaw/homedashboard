@@ -148,7 +148,7 @@ type personPayload struct {
 // whose something is, so two people never share one. Any other error passes
 // through.
 func colourTaken(err error) error {
-	if errors.Is(err, store.ErrConflict) && strings.Contains(err.Error(), "people_color_key") {
+	if errors.Is(err, store.ErrColorTaken) {
 		return kit.Refuse("Someone else is already that color.")
 	}
 	return err
