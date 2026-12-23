@@ -168,6 +168,11 @@ describe('an ingredient row', () => {
       row: { lead: '1 lb pizza dough' },
     },
     {
+      name: 'a name that differs only in case is not shown twice',
+      item: mealUnparsedIngredient({ name: 'Salt', text: 'salt' }),
+      row: { lead: 'salt' },
+    },
+    {
       name: 'a long line has an empty name and shows the line',
       item: mealUnparsedIngredient({ name: '', text: 'a very long line' }),
       row: { lead: 'a very long line' },
@@ -185,5 +190,6 @@ describe('an ingredient row', () => {
   ])('$name', ({ item, row }) => {
     expect(ingredientRow(item)).toMatchObject({ id: String(item.id), ...row });
     if (!('quantity' in row)) expect(ingredientRow(item)).not.toHaveProperty('quantity');
+    if (!('detail' in row)) expect(ingredientRow(item)).not.toHaveProperty('detail');
   });
 });

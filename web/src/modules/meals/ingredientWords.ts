@@ -9,7 +9,8 @@ name only follows when it says something else. Nothing is made up.
 export function ingredientRow(item: MealIngredient) {
   const hasQuantity = item.quantity !== undefined;
   const lead = hasQuantity ? item.name || item.text : item.text || item.name;
-  const extra = [!hasQuantity && item.name && item.name !== lead ? item.name : '', item.note]
+  const isSame = item.name.trim().toLowerCase() === lead.trim().toLowerCase();
+  const extra = [!hasQuantity && !isSame && item.name ? item.name : '', item.note]
     .filter(Boolean)
     .join(', ');
   return {
