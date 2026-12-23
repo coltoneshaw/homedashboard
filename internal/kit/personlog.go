@@ -53,7 +53,7 @@ type logLinesKey struct{}
 // WithLogLines returns a context whose handler can call Logs, and a function
 // that hands over what it logged. Only the platform calls it, around a
 // write, and stores what it hands over once the write has succeeded.
-func WithLogLines(ctx context.Context, module string) (context.Context, func() []store.PersonLogEntry) {
+func WithLogLines(ctx context.Context, module string) (with context.Context, lines func() []store.PersonLogEntry) {
 	l := &logLines{module: module}
 	return context.WithValue(ctx, logLinesKey{}, l), func() []store.PersonLogEntry {
 		l.mu.Lock()

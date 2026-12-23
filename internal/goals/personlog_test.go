@@ -16,8 +16,9 @@ func logTitles(t *testing.T, c *apitest.Client, personID int64) []string {
 	t.Helper()
 	resp := apitest.Do(t, c, http.MethodGet, fmt.Sprintf("/api/v1/log?personId=%d", personID), nil)
 	apitest.WantStatus(t, resp, http.StatusOK)
-	var out []string
-	for _, e := range apitest.Decode[wire.PersonLog](t, resp).Entries {
+	entries := apitest.Decode[wire.PersonLog](t, resp).Entries
+	out := make([]string, 0, len(entries))
+	for _, e := range entries {
 		out = append(out, e.Title)
 	}
 	return out

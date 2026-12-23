@@ -330,16 +330,32 @@ func TestAWriteLogsOnlyWhenItSucceeds(t *testing.T) {
 		want   []string
 		byID   *int64
 	}{
-		{"a parent gives Fi a to-do", ts.AsParent(t), "/api/v1/tasks",
+		{
+			"a parent gives Fi a to-do", ts.AsParent(t), "/api/v1/tasks",
 			wire.TaskInput{Title: "Pack the library book", PersonID: fi, Due: kit.Ptr("2026-12-16")},
-			http.StatusCreated, []string{"Given: Pack the library book, due Wed, Dec 16"}, &alex},
-		{"Wren may not give Fi one", ts.AsPerson(t, wren), "/api/v1/tasks",
-			wire.TaskInput{Title: "Not yours", PersonID: fi}, http.StatusForbidden, nil, nil},
-		{"Fi adds her own", ts.AsPerson(t, fi), "/api/v1/tasks",
-			wire.TaskInput{Title: "Find the red pen", PersonID: fi}, http.StatusCreated, []string{"Added: Find the red pen"}, nil},
-		{"a notice about Fi", ts.AsParent(t), "/api/v1/notices",
+			http.StatusCreated,
+			[]string{"Given: Pack the library book, due Wed, Dec 16"},
+			&alex,
+		},
+		{
+			"Wren may not give Fi one", ts.AsPerson(t, wren), "/api/v1/tasks",
+			wire.TaskInput{Title: "Not yours", PersonID: fi},
+			http.StatusForbidden, nil, nil,
+		},
+		{
+			"Fi adds her own", ts.AsPerson(t, fi), "/api/v1/tasks",
+			wire.TaskInput{Title: "Find the red pen", PersonID: fi},
+			http.StatusCreated,
+			[]string{"Added: Find the red pen"},
+			nil,
+		},
+		{
+			"a notice about Fi", ts.AsParent(t), "/api/v1/notices",
 			wire.NoticeInput{Type: "basics.test", Kind: "standing", Level: "attention", PersonID: &fi, Title: "Library book is due"},
-			http.StatusOK, []string{"Library book is due"}, &alex},
+			http.StatusOK,
+			[]string{"Library book is due"},
+			&alex,
+		},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
