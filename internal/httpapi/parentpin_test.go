@@ -71,12 +71,10 @@ func pinSignIn(t *testing.T, c *apitest.Client, pin string) *http.Response {
 	return apitest.Do(t, c, http.MethodPost, "/api/v1/session/pin", wire.StartPinSession{PIN: pin, ParentOnly: true})
 }
 
-// putNotice is a change anyone at the wall may make.
-func putNotice(t *testing.T, c *apitest.Client) *http.Response {
+// clearNotice is a change anyone at the wall may make: taking a notice down.
+func clearNotice(t *testing.T, c *apitest.Client) *http.Response {
 	t.Helper()
-	return apitest.Do(t, c, http.MethodPost, "/api/v1/notices", wire.NoticeInput{
-		Type: "house.garage", Kind: "standing", Level: "attention", Title: "The garage is open",
-	})
+	return apitest.Do(t, c, http.MethodDelete, "/api/v1/notices?type=house.garage&subject=door", nil)
 }
 
 // whoIs is who the screen is, from GET /session.
@@ -349,7 +347,7 @@ func TestParentPINCountsWithSignIn(t *testing.T) {
 	}
 	// The lock is on PINs, not on the screen: a change without one still
 	// goes through.
-	apitest.WantStatus(t, putNotice(t, wall), http.StatusOK)
+	apitest.WantStatus(t, clearNotice(t, wall), http.StatusNoContent)
 
 	// When the lock runs out, the right PIN works again, and only once a
 	// wrong one is tried does it lock again.
@@ -449,17 +447,17 @@ func TestParentPINOnALockedScreen(t *testing.T) {
 		client *apitest.Client
 		was    int64
 	}{{"the bare wall", wall, 0}, {"a kid", kid, fi.ID}} {
-		apitest.WantStatus(t, putNotice(t, tc.client), http.StatusLocked)
-		resp := putNotice(t, withPIN(tc.client, alexPIN))
-		apitest.WantStatus(t, resp, http.StatusOK)
+		apitest.WantStatus(t, clearNotice(t, tc.client), http.StatusLocked)
+		resp := clearNotice(t, withPIN(tc.client, alexPIN))
+		apitest.WantStatus(t, resp, http.StatusNoContent)
 		wantNoCookie(t, tc.name, resp)
 		// A wrong PIN is a wrong PIN, not a 423.
-		if got := apitest.WantProblem(t, putNotice(t, withPIN(tc.client, wrongPIN)), http.StatusUnauthorized); !strings.HasPrefix(got, "Wrong PIN.") {
+		if got := apitest.WantProblem(t, clearNotice(t, withPIN(tc.client, wrongPIN)), http.StatusUnauthorized); !strings.HasPrefix(got, "Wrong PIN.") {
 			t.Errorf("%s, a wrong PIN on a locked screen: %q", tc.name, got)
 		}
-		apitest.WantStatus(t, putNotice(t, withPIN(tc.client, alexPIN)), http.StatusOK)
+		apitest.WantStatus(t, clearNotice(t, withPIN(tc.client, alexPIN)), http.StatusNoContent)
 		// Still locked, still who it was.
-		apitest.WantStatus(t, putNotice(t, tc.client), http.StatusLocked)
+		apitest.WantStatus(t, clearNotice(t, tc.client), http.StatusLocked)
 		if !whoIs(t, tc.client).IsLocked {
 			t.Errorf("%s: the screen is no longer locked", tc.name)
 		}

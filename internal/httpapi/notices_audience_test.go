@@ -179,6 +179,20 @@ func TestNoticeAudienceByReader(t *testing.T) {
 				if refused(t, resp) {
 					return
 				}
+				// Only a parent and a write token raise; a kid and a bare wall
+				// are told they need a parent, and nothing is written.
+				if !tc.parent && tc.name != "write token" {
+					apitest.WantStatus(t, resp, http.StatusForbidden)
+					for _, n := range upFor(t, ts) {
+						if n.ID == everyone.ID && n.Title != "Someone is at the door" {
+							t.Fatalf("a refused raise changed the notice: %+v", n)
+						}
+					}
+					if len(upFor(t, ts)) != 2 {
+						t.Fatal("a refused raise changed the notices")
+					}
+					return
+				}
 				apitest.WantStatus(t, resp, http.StatusOK)
 				got := apitest.Decode[wire.Notice](t, resp)
 				if got.ID != everyone.ID || got.Title != "Rung again" {
@@ -501,4 +515,39 @@ func TestRemovedDeviceReadsNoNotices(t *testing.T) {
 	}
 	t.Cleanup(func() { _ = resp.Body.Close() })
 	apitest.WantStatus(t, resp, http.StatusUnauthorized)
+}
+
+// Nobody raises a notice of the platform's own module over the API, whoever
+// they are: a parent and an admin token included.
+func TestRaiseRefusesAdminTypes(t *testing.T) {
+	t.Parallel()
+	for _, tc := range []struct {
+		name   string
+		client func(t *testing.T, ts *testServer) *apitest.Client
+	}{
+		{"wall device", func(t *testing.T, ts *testServer) *apitest.Client { return ts.AsDevice(t) }},
+		{"kid by PIN", func(t *testing.T, ts *testServer) *apitest.Client { return ts.AsPerson(t, ts.Person(t, "Fi").ID) }},
+		{"write token", func(t *testing.T, ts *testServer) *apitest.Client { return ts.AsService(t, auth.ScopeWrite) }},
+		{"admin token", func(t *testing.T, ts *testServer) *apitest.Client { return ts.AsService(t, auth.ScopeAdmin) }},
+		{"parent by PIN", func(t *testing.T, ts *testServer) *apitest.Client { return ts.AsParent(t) }},
+		{"a right parent PIN on a write", func(t *testing.T, ts *testServer) *apitest.Client { return withPIN(ts.AsDevice(t), alexPIN) }},
+	} {
+		for _, typ := range []string{"admin.pinDayFull", "admin.integration", "admin.test"} {
+			t.Run(tc.name+" "+typ, func(t *testing.T) {
+				t.Parallel()
+				ts := audienceServer(t)
+				c := tc.client(t, ts)
+				resp := apitest.Do(t, c, http.MethodPost, "/api/v1/notices", wire.NoticeInput{
+					Type: typ, Subject: "x", Kind: "event", Level: "urgent", Title: "Kitchen: 20 wrong PINs today", Count: 1,
+				})
+				// A reader who cannot raise at all is told so first; the rest are told the type is not theirs.
+				if resp.StatusCode != http.StatusForbidden && resp.StatusCode != http.StatusUnprocessableEntity {
+					t.Fatalf("status %d, want 403 or 422", resp.StatusCode)
+				}
+				if got := upFor(t, ts); len(got) != 0 {
+					t.Fatalf("a refused raise wrote %+v", got)
+				}
+			})
+		}
+	}
 }
