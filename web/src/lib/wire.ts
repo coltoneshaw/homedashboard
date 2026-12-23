@@ -3782,13 +3782,15 @@ export interface Settings {
 /**
  * SettingsInput is the request body for PUT /api/v1/settings. The bounds
  * mirror the CHECKs on household_settings. The handler also refuses a
- * timezone that does not load as an IANA zone.
+ * timezone that does not load as an IANA zone. Every field is optional: a
+ * field left out is kept as it is, and a value sent is checked as ever. An
+ * empty body changes nothing.
  */
 export interface SettingsInput {
-  timezone: string;
-  resetWeekday: number /* int */;
-  dinnerTime: string;
-  idleSeconds: number /* int */;
+  timezone?: string;
+  resetWeekday?: number /* int */;
+  dinnerTime?: string;
+  idleSeconds?: number /* int */;
   /**
    * Latitude and Longitude are both given or both left out. Left out, the
    * stored place is kept.
@@ -4443,6 +4445,23 @@ export interface IntegrationField {
    * IsRequired means the integration is not set up without it.
    */
   isRequired: boolean;
+  /**
+   * IsLink is true when Value is a link address a parent copies or opens.
+   * Always sent.
+   */
+  isLink: boolean;
+  /**
+   * IsAddress is true when Value says where the integration's keys are
+   * sent. Changing it clears the keys typed in Admin and asks for the PIN.
+   * Always sent.
+   */
+  isAddress: boolean;
+  /**
+   * IsPickedAlone is true for a choice that is checked against the system
+   * with what is kept now, so it is refused in the same save as a new
+   * address or a key. Save it on its own. Always sent.
+   */
+  isPickedAlone: boolean;
   /**
    * Kind is text for something typed, or choice for one of a list the
    * outside system gives, asked for when the settings are opened.
