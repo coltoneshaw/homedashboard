@@ -126,3 +126,40 @@ type SetMealPlanDay struct {
 	Servings     *int    `json:"servings,omitempty" minimum:"1" maximum:"200"`
 	Note         *string `json:"note,omitempty" maxLength:"500"`
 }
+
+// MealGroceryItem is one thing on the grocery list. Quantity is a decimal as
+// text ("1.5"), left out when there is none. IsGot is true once it is ticked,
+// and TickedBy is who ticked it, when a person did. AddedBy is who put it on
+// the list; neither is set at a bare wall.
+type MealGroceryItem struct {
+	ID       int64   `json:"id"`
+	Name     string  `json:"name"`
+	Quantity *string `json:"quantity,omitempty"`
+	Unit     string  `json:"unit"`
+	Store    string  `json:"store"`
+	Note     string  `json:"note"`
+	ForDate  *string `json:"forDate,omitempty" format:"date"`
+	RecipeID *int64  `json:"recipeId,omitempty"`
+	IsGot    bool    `json:"isGot"`
+	TickedBy *int64  `json:"tickedBy,omitempty"`
+	AddedBy  *int64  `json:"addedBy,omitempty"`
+	// CanRemove is whether the reader may take the item off: a parent, or the
+	// signed-in person who added it while it is open.
+	CanRemove bool `json:"canRemove"`
+}
+
+// MealGroceryList is the answer from GET /api/v1/meals/groceries: the open
+// items in the order they were added, then the ticked ones, newest first.
+type MealGroceryList struct {
+	Items []MealGroceryItem `json:"items"`
+}
+
+// AddMealGrocery is the body of POST /api/v1/meals/groceries.
+type AddMealGrocery struct {
+	Name     string  `json:"name" minLength:"1" maxLength:"80"`
+	Quantity *string `json:"quantity,omitempty" maxLength:"20" doc:"A decimal with at most three places, above 0."`
+	Unit     string  `json:"unit,omitempty" maxLength:"20"`
+	Store    string  `json:"store,omitempty" maxLength:"40"`
+	Note     string  `json:"note,omitempty" maxLength:"200"`
+	ForDate  *string `json:"forDate,omitempty" format:"date"`
+}
