@@ -478,7 +478,7 @@ func TestAStoppedGoalShowsItsOwnTarget(t *testing.T) {
 			goals.Logged(t, w.db, g.Tracks[0], mon, 2500, goals.EnteredBy(w.alex))
 			goals.Logged(t, w.db, g.Tracks[0], tue, 2500, goals.EnteredBy(w.alex))
 			return g
-		}, "", []string{"5 of 10 miles"}, "", "", 0.5},
+		}, "", []string{"5 of 10 miles"}, "Put away", "none", 0.5},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
@@ -504,7 +504,7 @@ func TestAStoppedGoalShowsItsOwnTarget(t *testing.T) {
 				if tr.Pace != nil || tr.Running != nil {
 					t.Errorf("track %d keeps a pace %+v or a running period %+v", i, tr.Pace, tr.Running)
 				}
-				if tc.outcome != "" && (tr.HealthLabel != tc.chip || tr.Health != tc.health) {
+				if tr.HealthLabel != tc.chip || tr.Health != tc.health {
 					t.Errorf("track %d chip %q health %q, want %q and %q", i, tr.HealthLabel, tr.Health, tc.chip, tc.health)
 				}
 			}
@@ -524,6 +524,81 @@ func TestAStoppedGoalShowsItsOwnTarget(t *testing.T) {
 					a.HealthLabel != b.HealthLabel {
 					t.Errorf("track %d after reopening: %+v, before closing: %+v", i, a, b)
 				}
+			}
+		})
+	}
+}
+
+// TestAStoppedGoalOfEachKind closes, and puts away, a measure, a list and a
+// countdown: the chip comes from the goal's state, the numbers stay the
+// kernel's, and opening one again gives back exactly what it read.
+func TestAStoppedGoalOfEachKind(t *testing.T) {
+	t.Parallel()
+	type maker func(t *testing.T, w *world, box goals.ContainerRow) goals.MadeGoal
+	measure := func(t *testing.T, w *world, box goals.ContainerRow) goals.MadeGoal {
+		g := goals.AMeasure(t, w.db, goals.PlacedIn(box))
+		goals.Logged(t, w.db, g.Tracks[0], dates.New(2027, 3, 1), 78000, goals.EnteredBy(w.alex))
+		return g
+	}
+	list := func(t *testing.T, w *world, box goals.ContainerRow) goals.MadeGoal {
+		g := goals.AChecklist(t, w.db, goals.PlacedIn(box))
+		goals.Logged(t, w.db, g.Tracks[0], dates.New(2027, 3, 1), 1000, goals.Ticking(g.Steps[0]), goals.EnteredBy(w.alex))
+		return g
+	}
+	countdown := func(t *testing.T, w *world, box goals.ContainerRow) goals.MadeGoal {
+		return goals.ACountdown(t, w.db, goals.PlacedIn(box))
+	}
+	for _, tc := range []struct {
+		name    string
+		make    maker
+		outcome string // empty: its container is put away
+		chip    string
+		health  string
+	}{
+		{"a measure, reached", measure, "reached", "Reached", "on_track"},
+		{"a measure, missed", measure, "missed", "Not reached", "none"},
+		{"a measure, dropped", measure, "dropped", "", "none"},
+		{"a measure in a container put away", measure, "", "Put away", "none"},
+		{"a list, reached", list, "reached", "Reached", "on_track"},
+		{"a list, missed", list, "missed", "Not reached", "none"},
+		{"a list, dropped", list, "dropped", "", "none"},
+		{"a list in a container put away", list, "", "Put away", "none"},
+		{"a countdown, reached", countdown, "reached", "", ""},
+		{"a countdown, dropped", countdown, "dropped", "", ""},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			w := newWorld(t, march10)
+			box := goals.AContainer(t, w.db)
+			if tc.outcome == "" {
+				box = goals.AContainer(t, w.db, goals.Named("Away"), goals.PutAwayOn(march10))
+			}
+			g := tc.make(t, w, box)
+			path := fmt.Sprintf("/api/v1/goals/%d", g.Goal.ID)
+			before := read[wire.GoalDetail](t, w.parent(t), path)
+			if tc.outcome != "" {
+				state, outcome := "closed", tc.outcome
+				apitest.WantStatus(t, send(t, w.parent(t), http.MethodPatch, path, wire.GoalChange{State: &state, Outcome: &outcome}), http.StatusOK)
+			}
+			got := read[wire.GoalDetail](t, w.parent(t), path)
+			if len(got.Tracks) != len(before.Tracks) {
+				t.Fatalf("%d tracks, was %d", len(got.Tracks), len(before.Tracks))
+			}
+			for i, tr := range got.Tracks {
+				if tr.HealthLabel != tc.chip || tr.Health != tc.health {
+					t.Errorf("track %d chip %q health %q, want %q and %q", i, tr.HealthLabel, tr.Health, tc.chip, tc.health)
+				}
+				if tr.Standing != before.Tracks[i].Standing {
+					t.Errorf("track %d reads %q, it read %q before", i, tr.Standing, before.Tracks[i].Standing)
+				}
+			}
+			if tc.outcome == "" {
+				return
+			}
+			state := "active"
+			apitest.WantStatus(t, send(t, w.parent(t), http.MethodPatch, path, wire.GoalChange{State: &state}), http.StatusOK)
+			if after := read[wire.GoalDetail](t, w.parent(t), path); !reflect.DeepEqual(after.Tracks, before.Tracks) {
+				t.Errorf("after reopening: %+v, before closing: %+v", after.Tracks, before.Tracks)
 			}
 		})
 	}

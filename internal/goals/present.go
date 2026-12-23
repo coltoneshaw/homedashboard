@@ -195,10 +195,8 @@ func presentTrack(v *view, g *scoredGoal, t *scoredTrack, o presentOpts) wire.Go
 	f := withRealTarget(g, t, t.facts)
 	w := wordsFor(g)
 	w.past = g.asOf != v.today
-	label, tone := chip(f, g.def, w.past)
-	if g.row.Outcome != "" {
-		f.Health, label, tone = closedChip(g.row.Outcome)
-	}
+	health, label, tone := chipOf(g, f, w.past)
+	f.Health = health
 	ids := logPersonIDs(g.row, t.row, g.people, v.people, g.asOf)
 	out := wire.GoalTrack{
 		TrackID: t.row.ID, PersonID: t.row.PersonID,
@@ -240,18 +238,33 @@ func presentTrack(v *view, g *scoredGoal, t *scoredTrack, o presentOpts) wire.Go
 	return out
 }
 
-// closedChip is the status of a closed goal, from how it was closed and not
-// from the kernel's judgment of a period it cut short: reached says so,
-// missed says it was not reached, and a goal that was dropped or replaced
-// has no chip.
-func closedChip(outcome string) (health score.Health, label, tone string) {
-	switch outcome {
-	case "reached":
+// isStopped reports whether a goal is no longer scored as it runs: closed,
+// or in a container put away, on or before the day it is read for.
+func isStopped(g *scoredGoal) bool {
+	return !g.def.ScoreUntil.IsZero() && !g.def.ScoreUntil.After(g.asOf)
+}
+
+// chipOf is a goal's status chip and the Health that goes with it. It comes
+// from the goal's state before its score, in this order, so no state falls
+// through to the kernel's judgment of a period it cut short:
+//
+//  1. Closed with an outcome: reached says "Reached"; missed says "Not
+//     reached"; dropped and replaced have no chip.
+//  2. Stopped with no outcome (its container is put away): "Put away", quiet.
+//  3. Otherwise it is open, and the kernel's chip stands.
+func chipOf(g *scoredGoal, f score.Facts, past bool) (health score.Health, label, tone string) {
+	switch {
+	case g.row.Outcome == "reached":
 		return score.OnTrack, "Reached", toneGood
-	case "missed":
+	case g.row.Outcome == "missed":
 		return score.NoHealth, "Not reached", toneQuiet
-	default:
+	case g.row.Outcome != "":
 		return score.NoHealth, "", toneQuiet
+	case isStopped(g):
+		return score.NoHealth, "Put away", toneQuiet
+	default:
+		label, tone = chip(f, g.def, past)
+		return f.Health, label, tone
 	}
 }
 
@@ -262,8 +275,7 @@ func closedChip(outcome string) (health score.Health, label, tone string) {
 // asked for and what was really done, with no pace to keep and no running
 // period.
 func withRealTarget(g *scoredGoal, t *scoredTrack, f score.Facts) score.Facts {
-	stopped := !g.def.ScoreUntil.IsZero() && !g.def.ScoreUntil.After(g.asOf)
-	if !stopped || g.row.Frame != string(score.FrameRepeating) || t.row.TargetMilli == nil || !f.HasTarget {
+	if !isStopped(g) || g.row.Frame != string(score.FrameRepeating) || t.row.TargetMilli == nil || !f.HasTarget {
 		return f
 	}
 	target := *t.row.TargetMilli
