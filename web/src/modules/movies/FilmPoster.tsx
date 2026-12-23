@@ -14,6 +14,11 @@ interface FilmPosterProperties {
   The poster's version from the server; left out when the film has no poster.
   */
   version?: string | undefined;
+  /**
+  A thumbnail beside words: a drawn stand-in shows only the picture, since the
+  title is written next to it.
+  */
+  isThumb?: boolean;
 }
 
 /**
@@ -21,7 +26,7 @@ A film's poster from our own poster route, at a fixed 2 to 3 shape so nothing
 moves when it loads. A drawn block with the title stands in when the film has
 no poster or the image does not load.
 */
-export function FilmPoster({ id, title, version }: FilmPosterProperties) {
+export function FilmPoster({ id, title, version, isThumb = false }: FilmPosterProperties) {
   const [failed, setFailed] = useState<string>();
   const source = version
     ? apiUrl(`/movies/films/${id}/poster?v=${encodeURIComponent(version)}`)
@@ -30,7 +35,7 @@ export function FilmPoster({ id, title, version }: FilmPosterProperties) {
   return (
     <Box w="100%" style={{ aspectRatio: '2 / 3' }}>
       {isDrawn ? (
-        <Panel kind="surface" radius="md" p="sm" h="100%">
+        <Panel kind="surface" radius="md" p={isThumb ? 0 : 'sm'} h="100%">
           <Box
             h="100%"
             style={{
@@ -41,10 +46,12 @@ export function FilmPoster({ id, title, version }: FilmPosterProperties) {
               gap: 'var(--mantine-spacing-sm)',
             }}
           >
-            <Icon of={IconMovie} size="xl" />
-            <Text kind="strong" ta="center">
-              {title}
-            </Text>
+            <Icon of={IconMovie} size={isThumb ? 'md' : 'xl'} />
+            {isThumb ? null : (
+              <Text kind="strong" ta="center">
+                {title}
+              </Text>
+            )}
           </Box>
         </Panel>
       ) : (
