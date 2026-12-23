@@ -36,6 +36,8 @@ export function useClaimState({
     queryFn: () => api('GET /session/claim'),
     enabled: isOn,
     retry: false,
+    // Never fresh: a claim moves on another device.
+    staleTime: 0,
     refetchInterval: isOn ? pollSeconds * SECOND : false,
     refetchIntervalInBackground: false,
     gcTime: 0,

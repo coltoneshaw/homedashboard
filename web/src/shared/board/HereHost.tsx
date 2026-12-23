@@ -8,7 +8,7 @@ import { changeHere, readHere, useHereState } from './useHere';
 import { useIdle, useIdleSeconds } from './useIdle';
 import { endLeaving } from './leaving';
 import { useLeaveForSure } from './useScreenLock';
-import { useSession, useStartFace } from './useSession';
+import { useSession, useSessionEnds, useStartFace } from './useSession';
 
 const sessionKey = hashKey(qk.session.all());
 
@@ -20,9 +20,11 @@ interface Seen {
 /**
 Who is here, kept true. Mounted by each shell: `Screen`, beside `LockHost`,
 and `ParentPlace` in Admin. It
-draws the pad a face opens, and holds two rules about the session changing
+draws the pad a face opens, and holds three rules about the session changing
 under the screen:
 
+- When the person signed in changes, to nobody or to someone else, what was
+  sent to them is dropped (`useSessionEnds`).
 - When nobody is signed in any more, acting for a kid ends and the shell
   forgets that it opened the session.
 - Kid lock wins, and then gives the screen back. On a locked wall a change
@@ -47,6 +49,8 @@ screen is drawn with: kid lock's parent can come and go between two draws.
 */
 export function HereHost() {
   const client = useQueryClient();
+  // Whoever signed in here leaves: what was sent to them goes.
+  useSessionEnds();
   const family = useFamily();
   const here = useHereState();
   const { mutate: startFace } = useStartFace();

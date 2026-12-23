@@ -16,7 +16,6 @@ export function useFollowable(isWanted = true): readonly Metric[] {
       queryFn: source.read,
       enabled: isWanted,
       retry: false,
-      staleTime: 30_000,
     })),
     combine: (results) => results.flatMap((result) => result.data ?? []),
   });
@@ -50,7 +49,6 @@ export function useFollowed(id: string): Followed {
       queryFn: source.read,
       enabled: isLinked,
       retry: false,
-      staleTime: 30_000,
     })),
     combine: (results): Followed => {
       if (!isLinked) return { state: 'unlinked' };

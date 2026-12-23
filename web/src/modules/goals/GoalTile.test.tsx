@@ -7,6 +7,7 @@ import { goalsStubs } from '@/test/goalsHousehold';
 import { renderUi, stubApi } from '@/test/renderUi';
 import { refuse } from '@/test/stubApi';
 import { goal, goalDetail, goalStreak, goalTrack } from '@/test/wireFixtures';
+import { eachSeries } from '@/test/goalSeries';
 import { GOAL_SHEET } from './goalsBoard';
 import { GoalTile } from './GoalTile';
 
@@ -44,7 +45,7 @@ describe('GoalTile', () => {
   ])('draws $name under a 1x1 tile', async ({ count, shown }) => {
     const streak = goalStreak({ count, best: 5, label: `${String(count)} week streak` });
     const detail = goalDetail({ tracks: [goalTrack({ streak })] });
-    stubApi({ ...goalsStubs(), 'GET /goal-series/{id}': () => detail });
+    stubApi({ ...goalsStubs(), ...eachSeries(() => detail) });
     renderUi(<GoalTile settings={{ seriesId: 1 }} size="1x1" />);
     await screen.findByRole('heading', { name: 'Read twelve books' });
     if (shown) expect(await screen.findByText(shown)).toBeVisible();
@@ -91,7 +92,7 @@ describe('GoalTile', () => {
     });
     const streak = goalStreak({ count: 5, best: 5, label: '5 week streak' });
     const detail = goalDetail({ tracks: [goalTrack({ streak, standing: '4 of 12 books' })] });
-    stubApi({ ...goalsStubs(), 'GET /goal-series/{id}': () => detail });
+    stubApi({ ...goalsStubs(), ...eachSeries(() => detail) });
     renderUi(<GoalTile settings={{ seriesId: 1 }} size="1x1" />);
     expect(await screen.findByRole('heading', { name: detail.title })).toBeVisible();
     expect(screen.queryByText('5 week streak') !== null).toBe(hasStreak);
@@ -108,11 +109,12 @@ describe('GoalTile', () => {
     const items = [1, 2, 3].map((id) => step(id, `Step ${String(id)}`, false));
     stubApi({
       ...goalsStubs(),
-      'GET /goal-series/{id}': () =>
+      ...eachSeries(() =>
         goalDetail({
           ...goal({ id: 7, seriesId: 7, title: 'Get ready to camp', shape: 'steps' }),
           steps: items,
         }),
+      ),
     });
     renderUi(
       <>
@@ -131,7 +133,7 @@ describe('GoalTile', () => {
     fitLayout(400);
     stubApi({
       ...goalsStubs(),
-      'GET /goal-series/{id}': () =>
+      ...eachSeries(() =>
         goalDetail({
           ...goal({ id: 7, seriesId: 7, title: 'Get ready to camp', shape: 'steps' }),
           steps: [
@@ -139,6 +141,7 @@ describe('GoalTile', () => {
             step(2, 'Pack the tent', false),
           ],
         }),
+      ),
     });
     renderUi(<GoalTile settings={{ seriesId: 7 }} size="2x2" />);
     await screen.findByText('Pack the tent');
@@ -152,13 +155,13 @@ describe('GoalTile', () => {
         goalTrack({ amounts: { currentMilli: 4000, targetMilli: 5000, beside: 'of 5 pull-ups' } }),
       ],
     });
-    stubApi({ ...goalsStubs(), 'GET /goal-series/{id}': () => detail });
+    stubApi({ ...goalsStubs(), ...eachSeries(() => detail) });
     renderUi(<GoalTile settings={{ seriesId: 1 }} size="2x2" />);
     expect(await screen.findByText('of 5 pull-ups')).toBeVisible();
   });
 
   it('says so when the goal cannot be read', async () => {
-    stubApi({ ...goalsStubs(), 'GET /goal-series/{id}': () => refuse(500, 'Down') });
+    stubApi({ ...goalsStubs(), ...eachSeries(() => refuse(500, 'Down')) });
     renderUi(<GoalTile settings={{ seriesId: 1 }} size="1x1" />);
     expect(await screen.findByText('Could not load')).toBeVisible();
   });
@@ -196,11 +199,12 @@ describe('GoalTile', () => {
     );
     stubApi({
       ...goalsStubs(),
-      'GET /goal-series/{id}': () =>
+      ...eachSeries(() =>
         goalDetail({
           ...goal({ id: 7, seriesId: 7, title: 'Get ready to camp', shape: 'steps' }),
           steps: items,
         }),
+      ),
     });
     renderUi(<GoalTile settings={{ seriesId: 7 }} size="2x1" />);
     expect(await screen.findByRole('heading', { name: 'Get ready to camp' })).toBeVisible();

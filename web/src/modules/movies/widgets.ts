@@ -1,12 +1,12 @@
 import { defineSheet, defineWidget, noSettings } from '@/shared/board';
 import { NewShelfPreview } from './ServerShelf';
+import { SearchTile } from './SearchTile';
 import {
   ComingTile,
   FilmSheet,
   FridayTile,
   HomeShelfTile,
   NewShelfTile,
-  SearchTile,
   ShelfSheet,
   WaitingTile,
 } from './MoviesTiles';
@@ -38,7 +38,7 @@ export const comingWidget = defineWidget({
 export const searchWidget = defineWidget({
   id: 'movies.search',
   name: 'Search for a film',
-  sizes: ['4x1', '2x1', '3x1', '6x1'],
+  sizes: ['2x2', '4x2', '3x2'],
   parse: noSettings,
   Component: SearchTile,
 });

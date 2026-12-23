@@ -801,10 +801,9 @@
           "id": "movies.search",
           "name": "Search for a film",
           "sizes": [
-            "4x1",
-            "2x1",
-            "3x1",
-            "6x1"
+            "2x2",
+            "4x2",
+            "3x2"
           ],
           "isRepeatable": false,
           "settings": [],
@@ -1187,7 +1186,7 @@
         },
         {
           "id": "me.todos",
-          "name": "Quick to-dos",
+          "name": "To do",
           "sizes": [
             "2x1",
             "2x2",
@@ -1202,7 +1201,9 @@
           "notices": []
         }
       ],
-      "sheets": [],
+      "sheets": [
+        "me.todo"
+      ],
       "goalOffers": [],
       "goalTemplates": [],
       "hasMetrics": false,

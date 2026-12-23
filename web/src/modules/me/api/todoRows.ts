@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import type { Todo } from '@/lib/wire';
 
 /**
@@ -11,6 +12,18 @@ export interface TodoRow {
   The task's own id, on a row that is a task: it can be opened to change it.
   */
   taskId?: number;
+  /**
+  A second line: where it came from and when.
+  */
+  detail?: string;
+  /**
+  The second line is about something late.
+  */
+  isDetailUrgent?: boolean;
+  /**
+  Something at the far end of the row: the mark of its source and who gave it.
+  */
+  aside?: ReactNode;
 }
 
 /**

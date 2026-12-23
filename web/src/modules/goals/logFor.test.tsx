@@ -12,6 +12,7 @@ import {
   goalTrackCan,
   goalUnit,
 } from '@/test/wireFixtures';
+import { eachSeries } from '@/test/goalSeries';
 import { goalsModule } from './module';
 
 const user = userEvent.setup({ delay: null });
@@ -103,7 +104,7 @@ describe('who a log is for', () => {
       api: {
         ...goalsStubs(),
         'GET /goals': () => goalList({ goals: [mine] }),
-        'GET /goal-series/{id}': () => goalDetail(mine),
+        ...eachSeries(() => goalDetail(mine)),
         'POST /goals/{id}/entries': ({ body }: { body: unknown }) => {
           logged.push(body);
           return goalEntry({ id: 77 });

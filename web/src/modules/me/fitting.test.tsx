@@ -5,7 +5,7 @@ import { BoardPage, defineModule } from '@/shared/board';
 import { choresStubs } from '@/test/choresHousehold';
 import { goalsStubs } from '@/test/goalsHousehold';
 import { renderModule } from '@/test/renderUi';
-import { todo, todoList } from '@/test/wireFixtures';
+import { personTodoList, todo, todoList } from '@/test/wireFixtures';
 import { meModule } from './module';
 
 // The seed family is Alex 1, Jo 2, Fi 3 and Wren 4. Alex is a parent.
@@ -56,7 +56,8 @@ const items = titles.map((title, at) => todo({ id: String(at + 1), title, person
 const api = {
   ...choresStubs(),
   ...goalsStubs(),
-  'GET /todos': () => todoList({ items }),
+  'GET /todos': () =>
+    todoList({ items, list: personTodoList({ left: items.length, today: items }) }),
 };
 
 function Cards() {
@@ -79,13 +80,15 @@ const cards = defineModule({
 
 const tiles = [
   {
-    tile: 'Quick to-dos',
-    list: 'Quick to-dos',
+    tile: 'To do',
+    list: 'To do',
+    opens: { role: 'dialog', name: undefined },
     show: () => renderModule(meModule, { at: `/me/${String(ALEX)}`, api }),
   },
   {
     tile: "Alex's card",
     list: "Alex's list",
+    opens: { role: 'dialog', name: 'Everything for Alex today' as string | undefined },
     show: () => renderModule(cards, { at: '/cards', beside: [meModule], api }),
   },
 ];
@@ -113,7 +116,7 @@ describe('a list made short on purpose', () => {
     },
   );
 
-  it.each(tiles)('the line on $tile opens every row', async ({ list, show }) => {
+  it.each(tiles)('the line on $tile opens every row', async ({ list, show, opens }) => {
     shortList(list, 2);
     show();
     const box = await screen.findByRole('list', { name: list });
@@ -121,16 +124,10 @@ describe('a list made short on purpose', () => {
       expect(within(box).queryAllByRole('listitem')).toHaveLength(2);
     });
     await userEvent.click(screen.getByRole('button', { name: 'Show all 4 to-dos' }));
-    const all = await screen.findByRole('dialog', { name: 'Everything for Alex today' });
+    const all = await screen.findByRole(
+      opens.role,
+      opens.name === undefined ? {} : { name: opens.name },
+    );
     for (const title of titles) expect(within(all).getByText(title)).toBeVisible();
-  });
-});
-
-describe('Quick to-dos', () => {
-  it('keeps the Add field under a short list', async () => {
-    shortList('Quick to-dos', 1);
-    renderModule(meModule, { at: `/me/${String(ALEX)}`, api });
-    expect(await screen.findByText('+3 more')).toBeVisible();
-    expect(screen.getAllByRole('textbox', { name: 'New to-do' })[0]).toBeVisible();
   });
 });

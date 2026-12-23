@@ -16,7 +16,6 @@ export function useModuleSettings<Settings>(
     queryKey: qk.modules.sub('settings', { moduleId }),
     queryFn: () => api('GET /modules/{id}/settings', { path: { id: moduleId } }),
     retry: false,
-    staleTime: 30_000,
   });
   return parse(query.data?.settings);
 }
