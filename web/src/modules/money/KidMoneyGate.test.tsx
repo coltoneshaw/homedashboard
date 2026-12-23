@@ -1,4 +1,4 @@
-import { screen } from '@testing-library/react';
+import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import { refuse } from '@/test/stubApi';
@@ -92,17 +92,60 @@ describe('KidMoneyGate', () => {
     ).toBeVisible();
   });
 
-  it('does not ask a kid signed in as themselves on their phone', async () => {
+  // Everyone signed in as a person goes straight to the tiles, which name Fi;
+  // the server answers each as it does (internal/money/kid.go).
+  it.each([
+    {
+      reader: 'a parent by PIN at the wall',
+      who: { kind: 'pin', canAdmin: true, personId: 1, role: 'parent' },
+      isShown: true,
+    },
+    {
+      reader: 'a parent by the household sign-in',
+      who: { kind: 'sso', canAdmin: true, personId: 2, role: 'parent' },
+      isShown: true,
+    },
+    {
+      reader: 'Fi herself, on her phone',
+      who: { kind: 'sso', canAdmin: false, personId: 3, role: 'kid' },
+      isShown: true,
+    },
+    {
+      reader: 'Wren, another kid',
+      who: { kind: 'pin', canAdmin: false, personId: 4, role: 'kid' },
+      isShown: false,
+    },
+  ] as const)("$reader is not asked for Fi's PIN", async ({ who, isShown }) => {
+    const asked: (string | null)[] = [];
     renderModule(moneyModule, {
       at: '/money?kid=3',
       who: 'wall',
       api: {
-        'GET /session': () => session({ kind: 'sso', canAdmin: false, personId: 3, role: 'kid' }),
+        'GET /session': () => session(who),
         'GET /boards/{key}': () => refuse(404, 'none'),
-        'GET /money/kid': () => moneyKid(),
+        'GET /money/kid': ({ query }) => {
+          const named = query.get('personId');
+          asked.push(named);
+          if (named !== null && who.role === 'kid' && named !== String(who.personId))
+            return refuse(403, 'You cannot see or change this.');
+          if (named === null && who.role === 'parent') return refuse(422, 'Which kid?');
+          return moneyKid();
+        },
       },
     });
-    expect(await screen.findByRole('heading', { name: /money/i })).toBeVisible();
+    expect(await screen.findByRole('heading', { name: "Fi's money" })).toBeVisible();
+    await waitFor(() => {
+      expect(asked.length).toBeGreaterThan(0);
+    });
     expect(screen.queryByText(/Tap your PIN/)).toBeNull();
+    expect(new Set(asked)).toEqual(new Set(['3']));
+    if (isShown) {
+      expect(await screen.findByText('A little behind')).toBeVisible();
+    } else {
+      const refused = await screen.findAllByText('Not shown here');
+      expect(refused.length).toBeGreaterThan(0);
+      expect(screen.queryByText('A little behind')).toBeNull();
+      expect(screen.queryByText('This did not load')).toBeNull();
+    }
   });
 });
