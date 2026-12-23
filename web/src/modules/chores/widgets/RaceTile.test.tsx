@@ -125,12 +125,22 @@ describe('RaceTile', () => {
   });
 
   it('orders by the server place only and keeps ties in the order sent', async () => {
-    show('2x1', choresStubs());
+    // Fi (3) is sent before Jo (2), so the order sent cannot be told from the order of ids.
+    show('2x1', {
+      ...choresStubs(),
+      'GET /chores': () =>
+        choresBoard({
+          people: [
+            chorePerson({ personId: 3, starsThisWeek: 6, place: 1 }),
+            chorePerson({ personId: 2, starsThisWeek: 6, place: 1 }),
+          ],
+        }),
+    });
     expect(await screen.findAllByLabelText(/: 6 stars$/)).toHaveLength(2);
     const names = screen
       .getAllByLabelText(/: 6 stars$/)
       .map((one) => one.getAttribute('aria-label'));
-    expect(names).toEqual(['Jo: 6 stars', 'Fi: 6 stars']);
+    expect(names).toEqual(['Fi: 6 stars', 'Jo: 6 stars']);
     expect(screen.getAllByLabelText('1st')).toHaveLength(2);
   });
 
