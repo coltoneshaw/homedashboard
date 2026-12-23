@@ -180,7 +180,7 @@ without that parent's PIN, and never acts as them.
 
 Nothing opens when the pad is dismissed or the server says no.
 */
-export function useFaceTap(): (id: number, go?: () => void) => void {
+function useFaceTap(): (id: number, go?: () => void) => void {
   const { family, person } = usePerson();
   const say = useSay();
   return (id, go) => {
