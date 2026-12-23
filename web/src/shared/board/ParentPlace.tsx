@@ -18,8 +18,8 @@ interface ParentPlaceProperties {
 /**
 A parents' console that is not a wall page (Admin), drawn by its own shell.
 It holds what is behind it for a parent (`ParentOnly`) and brings the
-wall's rules for a screen nobody is using, so no page of a screen escapes
-them: after a PIN session's idle seconds (longer while a form has unsaved
+wall's rules for a screen nobody is using (`IdleRules`), so no page of a
+wall escapes them: after a PIN session's idle seconds (longer while a form has unsaved
 text, never past `unsavedLimitSeconds`) the screen forgets who is here and a
 wall goes to its photos. And when the parent who was here is gone, however
 it ended (idle, the server's own limits, signing out), a wall goes to Today
@@ -39,8 +39,26 @@ export function ParentPlace({ name, children }: ParentPlaceProperties) {
   return (
     <StayContext value="parent">
       <ParentOnly name={name}>{children}</ParentOnly>
-      <IdleHost />
-      <HereHost />
+      <IdleRules />
     </StayContext>
+  );
+}
+
+/**
+The rules for a screen nobody is using, for a shell that is not the wall's
+own (Admin, and the plain pages: status, the enroll link, Page not found):
+it forgets who is here after its idle seconds, and on a wall, only there,
+the photos come. A browser in one of these places stays as it is.
+*/
+export function IdleRules() {
+  const session = useSession().data;
+  // A browser nobody has enrolled has nobody to forget and no photos.
+  if (session?.authenticated !== true) return null;
+  const isWall = session.deviceKind === 'wall';
+  return (
+    <>
+      {isWall ? <IdleHost /> : null}
+      <HereHost />
+    </>
   );
 }

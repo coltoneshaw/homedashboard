@@ -21,6 +21,56 @@ export function useLeave() {
 }
 
 /**
+How often a sign-out that did not get through is tried again, and how many
+times: about ten minutes, past which the server's own limits have ended it.
+*/
+export const leaveAgainMs = 15_000;
+const leaveTries = 40;
+
+/**
+Who the screen is, as the server says now; nothing when it cannot be asked.
+*/
+async function sessionNow() {
+  try {
+    return await api('GET /session');
+  } catch {
+    return undefined;
+  }
+}
+
+/**
+Signs whoever is on the screen out and keeps at it: a sign-out the server did
+not get (a wall on poor Wi-Fi) is asked again every `leaveAgainMs`, until it
+goes through or the server says nobody is signed in any more. It does not
+stop when the page that asked goes away, so a wall that idles out of Admin
+still ends the parent's session behind its photos.
+*/
+export function useLeaveForSure() {
+  const client = useQueryClient();
+  const leave = useLeave();
+  return async () => {
+    for (let tries = 0; tries < leaveTries; tries += 1) {
+      try {
+        await leave();
+        return;
+      } catch {
+        // Who the screen is now, if the server can say: a session already
+        // ended needs no sign-out.
+        const now = await sessionNow();
+        if (now) {
+          client.setQueryData(qk.session.all(), now);
+          if (now.kind !== 'pin') {
+            await forgetWhatAParentWasSent(client);
+            return;
+          }
+        }
+      }
+      await new Promise((resolve) => setTimeout(resolve, leaveAgainMs));
+    }
+  };
+}
+
+/**
 Kid lock for this screen: whether it is locked, whether it can be (only an
 enrolled screen has a lock), and locking or unlocking it. Either needs a
 parent, and leaves nobody signed in afterwards.

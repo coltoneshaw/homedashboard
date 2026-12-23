@@ -6,7 +6,7 @@ import { PersonGate } from './PersonGate';
 import { useFamily } from './useFamily';
 import { changeHere, readHere, useHereState } from './useHere';
 import { useIdle, useIdleSeconds } from './useIdle';
-import { useLeave } from './useScreenLock';
+import { useLeaveForSure } from './useScreenLock';
 import { useSession, useStartFace } from './useSession';
 
 const sessionKey = hashKey(qk.session.all());
@@ -50,7 +50,7 @@ export function HereHost() {
   const here = useHereState();
   const { mutate: startFace } = useStartFace();
   const session = useSession().data;
-  const leave = useLeave();
+  const leaveForSure = useLeaveForSure();
 
   const seconds = useIdleSeconds();
   const idleSeconds = session?.personId === undefined ? 0 : seconds;
@@ -63,7 +63,7 @@ export function HereHost() {
     // left signed in on the wall in the hall.
     if (!isOpenedHere && session.deviceKind !== 'wall') return;
     changeHere({ openedForId: undefined, faceKidId: undefined });
-    void leave();
+    void leaveForSure();
   });
 
   useEffect(() => {
