@@ -9,6 +9,7 @@
 package kit
 
 import (
+	"context"
 	"net/http"
 
 	"github.com/danielgtaylor/huma/v2"
@@ -165,4 +166,43 @@ func SecuritySchemes() map[string]*huma.SecurityScheme {
 				"work while locked. Never logged.",
 		},
 	}
+}
+
+// pinKey marks an operation that takes a parent's PIN on the write itself.
+const pinKey = "needsPIN"
+
+// NeedsPIN marks a write that a parent's session alone is not enough for:
+// at an enrolled screen the request must carry a parent's PIN in
+// X-Parent-Pin, which is checked as on any write (a wrong one counts toward
+// the screen's lock), even when a parent is already signed in there. Without
+// it the answer is the parent_needed 403, which the app answers by asking
+// for a PIN and sending the write again. A parent signed in through the
+// household's own sign-in (the proxy, which names the person on every
+// request and leaves no screen to count guesses on) may make it without a
+// PIN. A service token never may. Use it with auth.CapParent, for what must
+// not be done by whoever finds a screen a parent left signed in: setting a
+// key for an outside system.
+func NeedsPIN() func(*huma.Operation) {
+	return func(o *huma.Operation) { o.Metadata[pinKey] = true }
+}
+
+// TakesPIN reports whether an operation was marked NeedsPIN.
+func TakesPIN(o *huma.Operation) bool {
+	marked, _ := o.Metadata[pinKey].(bool)
+	return marked
+}
+
+type freshPINKey struct{}
+
+// WithFreshPIN marks a request whose X-Parent-Pin was checked and opened as
+// a parent's. Only the server's authentication calls it.
+func WithFreshPIN(ctx context.Context) context.Context {
+	return context.WithValue(ctx, freshPINKey{}, true)
+}
+
+// FreshPIN reports whether this request carried a parent's PIN that the
+// server accepted.
+func FreshPIN(ctx context.Context) bool {
+	fresh, _ := ctx.Value(freshPINKey{}).(bool)
+	return fresh
 }

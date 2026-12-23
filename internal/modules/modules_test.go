@@ -520,3 +520,29 @@ func TestStandInsAreTheOnesIntegrationsCarry(t *testing.T) {
 		}
 	}
 }
+
+// Every secret an integration declares has a name the environment and the
+// typed-key route take, and a label Admin shows a person beside it.
+func TestEverySecretHasANameAndALabel(t *testing.T) {
+	t.Parallel()
+	deps := home.Deps{}
+	integrations := modules.New(deps).Deps().Src.Integrations
+	integrations = append(integrations, example.New(deps).Integrations()...)
+	for _, in := range integrations {
+		seen := map[string]bool{}
+		for _, secret := range in.Secrets {
+			switch {
+			case !secretName.MatchString(secret.Name):
+				t.Errorf("%s: secret %q is not upper-case words joined by underscores", in.Key, secret.Name)
+			case strings.TrimSpace(secret.Label) == "":
+				t.Errorf("%s: secret %s has no label", in.Key, secret.Name)
+			case seen[secret.Name]:
+				t.Errorf("%s: secret %s is declared twice", in.Key, secret.Name)
+			}
+			seen[secret.Name] = true
+		}
+	}
+}
+
+// secretName is the pattern of the typed-key route's {name}.
+var secretName = regexp.MustCompile(`^[A-Z][A-Z0-9_]{0,39}$`)

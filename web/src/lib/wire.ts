@@ -3872,6 +3872,72 @@ export interface Integration {
    * Accounts are the people who have connected it, when it is per person.
    */
   accounts: IntegrationAccount[];
+  /**
+   * Secrets are the secrets it needs and where each stands. Never a value.
+   */
+  secrets: IntegrationSecret[];
+  /**
+   * SecretsCleared names the keys typed in Admin that a change of its
+   * address just forgot, so a parent can be asked to type them again. Only
+   * the answer to that change carries it.
+   */
+  secretsCleared?: string[];
+}
+/**
+ * IntegrationSecret is one secret an outside system needs, as Admin shows
+ * it. No route ever returns the value itself.
+ */
+export interface IntegrationSecret {
+  /**
+   * Name is how the environment knows it: "API_KEY", read from
+   * INTEGRATION_<KEY>_API_KEY. A typed one is set at
+   * PUT /integrations/{key}/secrets/{name}.
+   */
+  name: string;
+  /**
+   * Label is what a person calls it: "API key".
+   */
+  label: string;
+  /**
+   * Help says where to get it or what it needs, in one line, when the
+   * integration says.
+   */
+  help?: string;
+  /**
+   * IsSet is whether a call can use it now.
+   */
+  isSet: boolean;
+  /**
+   * Source is where it comes from: the environment (which wins), typed in
+   * Admin and kept sealed, or none.
+   */
+  source: 'environment' | 'typed' | 'none';
+  /**
+   * SetAt and SetBy are when and by whom a typed one was given.
+   */
+  setAt?: string /* RFC3339 */;
+  setBy?: number /* int64 */;
+  /**
+   * CanType is whether a parent may type it here now.
+   */
+  canType: boolean;
+  /**
+   * CannotTypeBecause says why not, only when CanType is false: the
+   * environment holds it, or the server has no seal key.
+   */
+  cannotTypeBecause?: 'environment' | 'noSealKey';
+  /**
+   * Failure is set when a typed one no longer opens (the seal key
+   * changed): it has to be typed again.
+   */
+  failure?: string;
+}
+/**
+ * IntegrationSecretInput is a secret a parent types for an outside system.
+ * It is sealed and kept, and never sent back.
+ */
+export interface IntegrationSecretInput {
+  value: string;
 }
 /**
  * IntegrationAccount is one person's own connection to an outside system.

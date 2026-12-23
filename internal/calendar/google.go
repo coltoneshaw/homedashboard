@@ -80,7 +80,7 @@ func (s *Service) Integrations() []home.Integration {
 		Key:     Google,
 		Name:    "Google Calendar",
 		Detail:  "Each parent's calendars, read and written.",
-		Secrets: []string{"CLIENT_ID", "CLIENT_SECRET"},
+		Secrets: []home.Secret{{Name: "CLIENT_ID", Label: "Client ID"}, {Name: "CLIENT_SECRET", Label: "Client secret"}},
 		StandIn: &StandIn,
 		//nolint:gosec // G101: these are Google's public addresses, not a credential
 		OAuth: &outside.OAuth{
