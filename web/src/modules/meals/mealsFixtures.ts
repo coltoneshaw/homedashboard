@@ -5,6 +5,7 @@ import pizza from '@/shared/sample/pictures/pizza.svg';
 import pulledPork from '@/shared/sample/pictures/pulledPork.svg';
 import { samplePeople } from '@/shared/ds';
 import { inWeekOf } from '@/shared/sample/sampleWeek';
+import { addDays } from '@/lib/dates';
 import type { Day } from '@/lib/dates';
 
 const [alex, jo] = samplePeople;
@@ -84,6 +85,21 @@ export function mealWeekFor(today: Day) {
     const weekday = slot.day.split(' ', 1)[0];
     return { ...slot, date, day: `${weekday} ${Number(date.slice(8))}`, isToday: date === today };
   });
+}
+
+/**
+Seven dinners from tonight, tonight first, the rolling week the Calendar
+uses. The sample week repeats, so a day next week has this week's dinner;
+`recipeDate` is the day in this week its recipe is kept under.
+*/
+export function mealDaysFrom(today: Day) {
+  return mealWeekFor(today)
+    .map((slot) => {
+      const date = slot.date < today ? addDays(slot.date, 7) : slot.date;
+      const weekday = slot.day.split(' ', 1)[0];
+      return { ...slot, date, recipeDate: slot.date, day: `${weekday} ${Number(date.slice(8))}` };
+    })
+    .toSorted((one, other) => one.date.localeCompare(other.date));
 }
 
 /**

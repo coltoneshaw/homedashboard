@@ -1,7 +1,7 @@
-import { useNavigate } from 'react-router';
-import { OffBoard, useNow } from '@/shared/board';
+import { OffBoard, useNow, useOpenSheet } from '@/shared/board';
 import { DinnerPicker, MealWeek } from '@/shared/ds';
-import { dinnerOptions, mealWeekFor } from './mealsFixtures';
+import { WEEK_SHEET } from './mealsBoard';
+import { dinnerOptions, mealDaysFrom } from './mealsFixtures';
 import { useDinnerPlan } from './useDinnerPlan';
 
 /**
@@ -10,25 +10,24 @@ import { useDinnerPlan } from './useDinnerPlan';
 const weekday = (day: string) => day.split(' ', 1)[0] ?? day;
 
 /**
-The dinners for the rest of the week on a board. A day with none can be
-planned from here; the tile opens the Meals screen.
+Seven dinners from tonight on a board, tonight first. A day with none can be
+planned from here; the tile and its "+N more" open the whole week in a sheet.
 */
 export function WeekTile() {
   const plan = useDinnerPlan();
-  const navigate = useNavigate();
+  const { open } = useOpenSheet();
   const { today } = useNow();
-  const week = mealWeekFor(today);
-  const days = week
-    .filter((slot) => !slot.isToday)
-    .map((slot) => {
-      const picked = plan.planned[slot.date];
-      return {
-        date: slot.date,
-        weekday: weekday(slot.day),
-        ...('meal' in slot && { dinner: { title: slot.meal.title } }),
-        ...(!('meal' in slot) && picked && { dinner: { title: picked.title }, canChange: true }),
-      };
-    });
+  const week = mealDaysFrom(today);
+  const days = week.map((slot) => {
+    const picked = plan.planned[slot.date];
+    return {
+      date: slot.date,
+      weekday: slot.isToday ? 'Tonight' : weekday(slot.day),
+      isToday: slot.isToday,
+      ...('meal' in slot && { dinner: { title: slot.meal.title } }),
+      ...(!('meal' in slot) && picked && { dinner: { title: picked.title }, canChange: true }),
+    };
+  });
   const planning = week.find((slot) => slot.date === plan.planning);
   return (
     <>
@@ -36,7 +35,7 @@ export function WeekTile() {
         days={days}
         onPlanDay={plan.open}
         onOpen={() => {
-          void navigate('/meals');
+          open(WEEK_SHEET, today);
         }}
       />
       <OffBoard>

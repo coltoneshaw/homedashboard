@@ -67,7 +67,7 @@ export function MealWeek({ days, onPlanDay, onOpen, onPlan }: MealWeekProperties
                   {day.weekday}
                 </Title>
                 <Text kind="strong" flex={1} miw={0} {...(dinner ? {} : { c: 'dimmed' })}>
-                  {dinner?.title ?? 'Not planned yet'}
+                  {dinner?.title ?? 'Not planned'}
                 </Text>
               </Group>
             </Panel>

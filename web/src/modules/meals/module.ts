@@ -8,6 +8,7 @@ import {
   groceriesWidget,
   stockWidget,
   tonightWidget,
+  weekSheet,
   weekWidget,
 } from './widgets';
 import { MealsAdmin } from './MealsAdmin';
@@ -24,7 +25,7 @@ export const mealsModule = defineModule({
     { path: '/stock', Component: StockPage, title: 'What we have', parent: '/meals' },
   ],
   widgets: [tonightWidget, weekWidget, dinnerCardsWidget, groceriesWidget, stockWidget],
-  sheets: [dinnerSheet],
+  sheets: [dinnerSheet, weekSheet],
   admin: [
     {
       path: 'meals',

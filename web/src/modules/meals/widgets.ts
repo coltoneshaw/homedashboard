@@ -1,8 +1,9 @@
 import { defineSheet, defineWidget, noSettings } from '@/shared/board';
 import { DinnerSheet } from './DinnerSheet';
-import { DINNER_SHEET, TONIGHT_TILE, WEEK_TILE } from './mealsBoard';
+import { DINNER_SHEET, TONIGHT_TILE, WEEK_SHEET, WEEK_TILE } from './mealsBoard';
 import { DinnerCardsTile, GroceriesTile, StockTile } from './PageTiles';
 import { TonightTile } from './TonightTile';
+import { WeekSheet } from './WeekSheet';
 import { WeekTile } from './WeekTile';
 
 export const tonightWidget = defineWidget({
@@ -46,3 +47,5 @@ export const stockWidget = defineWidget({
 });
 
 export const dinnerSheet = defineSheet({ id: DINNER_SHEET, Component: DinnerSheet });
+
+export const weekSheet = defineSheet({ id: WEEK_SHEET, Component: WeekSheet });

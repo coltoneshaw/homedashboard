@@ -393,7 +393,8 @@
         }
       ],
       "sheets": [
-        "meals.dinner"
+        "meals.dinner",
+        "meals.dinners"
       ],
       "goalOffers": [],
       "goalTemplates": [],
