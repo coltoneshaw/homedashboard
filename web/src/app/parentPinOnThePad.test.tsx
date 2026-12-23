@@ -1,0 +1,252 @@
+import { act, screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { describe, expect, it } from 'vitest';
+import { api } from '@/lib/api';
+import { parentAskHolders } from '@/lib/parentPin';
+import { refuse, renderUi, stubApi } from '@/test/renderUi';
+import { freeDay } from '@/test/mealsPlan';
+import {
+  idlePhotos,
+  mealPlan,
+  mealRecipeList,
+  mealRecipeSummary,
+  mealUnplannedDay,
+  personList,
+  session,
+} from '@/test/wireFixtures';
+import { addDays } from '@/lib/dates';
+import type { MealPlanDay, Session } from '@/lib/wire';
+import { App } from './App';
+import { modules } from './modules';
+
+const PIN = '1234';
+const TODAY = '2026-12-14';
+const SENTENCE = 'That PIN is not right.';
+
+type Who = 'bare' | 'parent' | 'kid';
+
+const asWho = (who: Who, isLocked: boolean): Session => {
+  if (who === 'parent') {
+    return session({ kind: 'pin', canAdmin: true, personId: 1, role: 'parent', isLocked });
+  }
+  if (who === 'kid') {
+    return session({ kind: 'pin', personId: 3, role: 'kid', isLocked });
+  }
+  return session({ isLocked });
+};
+
+/**
+A wall as the server treats it once #587 is in: a right parent's PIN on a
+write at a bare, unlocked screen signs that parent in (and nobody else is
+signed in by it); with a kid here, or on a locked screen, it covers that one
+write. A signed-in parent passes an ordinary save, but the three every-time
+routes always ask.
+*/
+function serve(start: { who: Who; isLocked?: boolean }) {
+  const server = { who: start.who, isLocked: start.isLocked ?? false };
+  const plan = new Map<string, MealPlanDay>();
+  const sent: { route: string; pin: string | null; body: string }[] = [];
+  stubApi({
+    'GET /session': () => asWho(server.who, server.isLocked),
+    'GET /modules': () => ({
+      modules: modules.map((module) => ({
+        id: module.id,
+        name: module.name,
+        about: '',
+        isEnabled: true,
+        isCore: true,
+        pages: (module.routes ?? []).map((each) => each.path),
+      })),
+    }),
+    'GET /people': () => personList(),
+    'GET /themes': () => ({ active: 'everyday', shown: '', themes: [] }),
+    'GET /notices': () => ({ notices: [] }),
+    'GET /idle/photos': () => idlePhotos({ state: 'notFound', photos: [] }),
+    // Kid lock's own pad: a parent is signed in for the change, then out again.
+    'POST /session/pin': () => {
+      server.who = 'parent';
+      return asWho('parent', true);
+    },
+    'DELETE /session/pin': () => {
+      server.who = 'bare';
+      return new Response(null, { status: 204 });
+    },
+    'GET /meals/plan': ({ query }) =>
+      mealPlan({
+        days: Array.from({ length: 7 }, (_, offset) => {
+          const date = addDays(query.get('from') ?? TODAY, offset);
+          return plan.get(date) ?? mealUnplannedDay(date);
+        }),
+      }),
+    'GET /meals/recipes': () =>
+      mealRecipeList({ recipes: [mealRecipeSummary({ id: 2, title: 'Chicken fajitas' })] }),
+    'PUT /meals/plan/{date}': ({ path, headers, body }) => {
+      const pin = headers.get('X-Parent-Pin');
+      sent.push({ route: 'plan', pin, body: JSON.stringify(body) });
+      if (pin !== null && pin !== PIN) return refuse(403, SENTENCE);
+      if (pin === null && server.who !== 'parent') {
+        return server.isLocked
+          ? refuse(423, "This screen is locked. It needs a parent's PIN.")
+          : refuse(403, 'This needs a parent.', { type: 'parent_needed' });
+      }
+      // The pad at a bare, unlocked screen signs the parent in.
+      if (pin !== null && server.who === 'bare' && !server.isLocked) server.who = 'parent';
+      const date = path['date'] ?? '';
+      const day: MealPlanDay = { ...freeDay('Chicken fajitas'), date };
+      plan.set(date, day);
+      return day;
+    },
+    // The every-time routes ask even a signed-in parent.
+    'PUT /people/{id}/pin': ({ headers, body }) => {
+      const pin = headers.get('X-Parent-Pin');
+      sent.push({ route: 'person pin', pin, body: JSON.stringify(body) });
+      return pin === null
+        ? refuse(403, 'This needs a parent.', { type: 'parent_needed' })
+        : undefined;
+    },
+    'DELETE /people/{id}/pin': ({ headers }) => {
+      const pin = headers.get('X-Parent-Pin');
+      sent.push({ route: 'clear pin', pin, body: '' });
+      return pin === null
+        ? refuse(403, 'This needs a parent.', { type: 'parent_needed' })
+        : undefined;
+    },
+    'POST /tokens': ({ headers, body }) => {
+      const pin = headers.get('X-Parent-Pin');
+      sent.push({ route: 'token', pin, body: JSON.stringify(body) });
+      return pin === null
+        ? refuse(403, 'This needs a parent.', { type: 'parent_needed' })
+        : {
+            token: { id: 1, name: 'x', scope: 'read', createdAt: '2026-12-14T12:00:00Z' },
+            secret: 'hd_x',
+          };
+    },
+  });
+  renderUi(<App />, { route: '/meals' });
+  return { sent, server };
+}
+
+async function planDinner() {
+  const buttons = await screen.findAllByRole('button', { name: 'Pick a dinner' });
+  await userEvent.click(buttons[0] ?? document.body);
+  const picker = await screen.findByRole('dialog', { name: /^Pick a dinner for/ });
+  await userEvent.click(within(picker).getByRole('button', { name: /Chicken fajitas/ }));
+}
+
+async function tap(pin: string, name = "Parent's PIN") {
+  const pad = within(await screen.findByRole('dialog', { name }));
+  for (const digit of pin) await userEvent.click(await pad.findByRole('button', { name: digit }));
+}
+
+const padIsGone = () =>
+  waitFor(() => {
+    expect(screen.queryByRole('dialog', { name: "Parent's PIN" })).not.toBeInTheDocument();
+  });
+
+const write = () =>
+  api('PUT /meals/plan/{date}', { path: { date: TODAY }, body: { title: 'Soup' } });
+
+describe("a parent's PIN on the pad", () => {
+  it('signs a parent in at a bare wall, and the next write needs no pad', async () => {
+    const { sent } = serve({ who: 'bare' });
+    await planDinner();
+    await tap(PIN);
+    await padIsGone();
+    // The dock shows the parent and Done with no reload.
+    expect(await screen.findByRole('button', { name: 'Done' })).toBeVisible();
+    await planDinner();
+    await waitFor(() => {
+      expect(sent.map((each) => each.pin)).toEqual([null, PIN, null]);
+    });
+    expect(screen.queryByRole('dialog', { name: "Parent's PIN" })).not.toBeInTheDocument();
+  });
+
+  it('covers one write with a kid signed in, and the kid stays; the next write asks again', async () => {
+    const { sent, server } = serve({ who: 'kid' });
+    await screen.findByRole('button', { name: 'Done' });
+    for (const pins of [
+      [null, PIN],
+      [null, PIN, null, PIN],
+    ]) {
+      let done: Promise<unknown> = Promise.resolve();
+      act(() => {
+        done = write();
+      });
+      await tap(PIN);
+      await done;
+      expect(sent.map((each) => each.pin)).toEqual(pins);
+    }
+    // Nobody was signed in by the pad: the kid is still the reader.
+    expect(server.who).toBe('kid');
+  });
+
+  it('on a kid-locked screen covers one write, and the next asks again', async () => {
+    const { sent } = serve({ who: 'bare', isLocked: true });
+    await planDinner();
+    await tap(PIN, "A parent's PIN, to change this on a locked screen");
+    await waitFor(() => {
+      expect(sent.map((each) => each.pin)).toEqual([null, null]);
+    });
+    await planDinner();
+    expect(
+      await screen.findByRole('dialog', {
+        name: "A parent's PIN, to change this on a locked screen",
+      }),
+    ).toBeVisible();
+  });
+
+  it("shows the server's sentence for a wrong PIN and signs nobody in", async () => {
+    const { sent } = serve({ who: 'bare' });
+    await planDinner();
+    await tap('9999');
+    const pad = within(await screen.findByRole('dialog', { name: "Parent's PIN" }));
+    expect(await pad.findByText(SENTENCE)).toBeVisible();
+    expect(screen.queryByRole('button', { name: 'Done' })).not.toBeInTheDocument();
+    expect(sent.map((each) => each.pin)).toEqual([null, '9999']);
+  });
+
+  it('sends the PIN in the header only', async () => {
+    const { sent } = serve({ who: 'bare' });
+    await planDinner();
+    await tap(PIN);
+    await padIsGone();
+    for (const each of sent) expect(each.body).not.toContain(PIN);
+  });
+});
+
+describe('a signed-in parent is still asked on the every-time routes', () => {
+  const calls = [
+    {
+      name: "setting a person's PIN",
+      route: 'person pin',
+      run: () => api('PUT /people/{id}/pin', { path: { id: 2 }, body: { pin: '4321' } }),
+    },
+    {
+      name: "clearing a person's PIN",
+      route: 'clear pin',
+      run: () => api('DELETE /people/{id}/pin', { path: { id: 2 } }),
+    },
+    {
+      name: 'making an API token',
+      route: 'token',
+      run: () => api('POST /tokens', { body: { name: 'x', scope: 'read' } }),
+    },
+  ];
+  it.each(calls)('$name', async ({ route, run }) => {
+    const { sent } = serve({ who: 'parent' });
+    await screen.findByRole('button', { name: 'Done' });
+    await waitFor(() => {
+      expect(parentAskHolders()).toBe(1);
+    });
+    let done: Promise<unknown> = Promise.resolve();
+    act(() => {
+      done = run();
+    });
+    await tap(PIN);
+    await done;
+    expect(sent.filter((each) => each.route === route).map((each) => each.pin)).toEqual([
+      null,
+      PIN,
+    ]);
+  });
+});

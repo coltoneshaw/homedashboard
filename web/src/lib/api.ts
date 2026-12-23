@@ -25,7 +25,7 @@ const TOO_MANY = 429;
 
 /**
 The header a parent's PIN rides in, on one write only (docs/api.md, "A
-parent's PIN on one write").
+parent's PIN on the pad").
 */
 const PARENT_PIN = 'X-Parent-Pin';
 
