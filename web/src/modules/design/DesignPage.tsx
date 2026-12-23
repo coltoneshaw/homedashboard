@@ -796,14 +796,15 @@ export function DesignPage() {
                     title="Pick the movie"
                     detail="Friday night, you choose"
                     cost={6}
-                    balance={sampleStars.length}
+                    starsToGo={0}
+                    lastGot="Last got Friday, Jo chose"
                     onRedeem={() => undefined}
                   />
                   <RewardTile
                     title="Ice cream trip"
                     detail="Everyone goes"
                     cost={15}
-                    balance={sampleStars.length}
+                    starsToGo={7}
                     onRedeem={() => undefined}
                   />
                 </SimpleGrid>

@@ -32,7 +32,7 @@
   }
 }
 
-/* A spoke runs from the centre to the rim along the middle of its slice. */
+/* A spoke runs from the center to the rim along the middle of its slice. */
 .spoke {
   position: absolute;
   top: 0;
@@ -52,4 +52,9 @@
   color: var(--wall-on-fill);
   writing-mode: vertical-rl;
   transform: translateX(-50%);
+
+  /* On the right half the label turns round, so it never reads upside down. */
+  &[data-flipped] {
+    transform: translateX(-50%) rotate(180deg);
+  }
 }
