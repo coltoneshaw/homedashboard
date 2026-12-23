@@ -7,6 +7,9 @@ import { Button, Callout, ConfirmDialog, Form, Text } from '@/shared/ds';
 import type { FormField } from '@/shared/ds';
 import { useClearSecret, useTypeSecret } from './useIntegrations';
 
+// What the server takes for one key.
+const KEY_LIMIT = 4096;
+
 interface KeyDraft {
   value: string;
 }
@@ -33,7 +36,7 @@ function stateOf(
 /**
 One key of one system: where it stands, what to get, a field to type it in
 and a way to clear it. The value is write-only: it lives in the field until
-Save, goes to the server once and is gone; no screen, query or message ever
+Save, goes to the server once and is gone; no screen, query, mutation or message
 holds it again.
 */
 function SecretRow({
@@ -59,6 +62,7 @@ function SecretRow({
       key: 'value',
       label: secret.label,
       isKey: true,
+      maxLength: KEY_LIMIT,
       isRequired: true,
       isDisabled: isOff,
       ...(reason !== undefined && { description: reason }),
@@ -94,7 +98,7 @@ function SecretRow({
               onError: (error) => {
                 setRefusal(error.message);
               },
-              // The mutation would keep what was typed until it is collected.
+              // Let go of the finished write, so with gcTime 0 it leaves the cache.
               onSettled: () => {
                 type.reset();
               },

@@ -98,8 +98,8 @@ export function useDisconnectIntegration() {
 
 /**
 Types one key for a system. The server seals it and never sends it back. The
-value rides in the request only: the caller resets this change as soon as it
-settles, so the mutation does not keep it.
+value rides in the request only: with a gcTime of 0 the finished write leaves
+the mutation cache at once, so nothing keeps what was sent.
 */
 export function useTypeSecret() {
   return useChange(
@@ -108,6 +108,7 @@ export function useTypeSecret() {
       path: { key, name },
       body: { value },
     }),
+    { gcTime: 0 },
   );
 }
 

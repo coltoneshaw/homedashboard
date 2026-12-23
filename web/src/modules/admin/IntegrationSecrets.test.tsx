@@ -14,6 +14,7 @@ interface Written {
 }
 
 function open(secrets: ReturnType<typeof integrationSecret>[], written: Written[] = []) {
+  // returns the render, for its query client
   stubApi({
     'GET /modules': () => ({ modules: [] }),
     'GET /people': () => personList(),
@@ -25,7 +26,7 @@ function open(secrets: ReturnType<typeof integrationSecret>[], written: Written[
       written.push({ method: 'DELETE', name: path['name'] ?? '' });
     },
   });
-  renderUi(<AdminPage />, { route: '/integrations', surface: 'admin' });
+  return renderUi(<AdminPage />, { route: '/integrations', surface: 'admin' });
 }
 
 describe('the keys of an integration', () => {
@@ -97,9 +98,11 @@ describe('the keys of an integration', () => {
 
   it('sends the typed value once, empties the field, and leaves it nowhere in the page', async () => {
     const written: Written[] = [];
-    open([integrationSecret()], written);
+    const { client } = open([integrationSecret()], written);
     const row = within(await screen.findByRole('group', { name: 'API key' }));
     const field = row.getByLabelText(/API key/);
+    expect(field).toHaveAttribute('maxlength', '4096');
+    expect(field).toHaveAttribute('data-1p-ignore');
     await userEvent.type(field, TYPED);
     await userEvent.click(row.getByRole('button', { name: 'Save' }));
     await waitFor(() => {
@@ -111,6 +114,14 @@ describe('the keys of an integration', () => {
     const held = [...document.querySelectorAll('input')].map((input) => input.value);
     expect(held.join(' ')).not.toContain(TYPED);
     expect(document.body.textContent).not.toContain(TYPED);
+    // The write leaves nothing in the mutation cache, variables included.
+    await waitFor(() => {
+      const kept = client
+        .getMutationCache()
+        .getAll()
+        .map((mutation) => JSON.stringify(mutation.state.variables ?? null));
+      expect(kept.join(' ')).not.toContain(TYPED);
+    });
   });
 
   it('asks before clearing a typed key, and clears it only on yes', async () => {
