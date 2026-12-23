@@ -41,4 +41,20 @@ func TestSeedGivesSixRecipes(t *testing.T) {
 	if prep == 0 {
 		t.Error("no recipe has a prep step")
 	}
+	days := readDays(t, wall, today, today.AddDays(6))
+	planned, free, noRecipe := 0, 0, 0
+	for _, d := range days {
+		switch {
+		case !d.Planned:
+			free++
+		case d.RecipeID == nil:
+			noRecipe++
+			planned++
+		default:
+			planned++
+		}
+	}
+	if len(days) != 7 || planned != 5 || free != 2 || noRecipe != 1 {
+		t.Errorf("seeded week = %d planned, %d open, %d without a recipe", planned, free, noRecipe)
+	}
 }

@@ -70,6 +70,8 @@ import type {
   MadeBoardInput,
   MadeBoardList,
   MadeBoardRename,
+  MealPlan,
+  MealPlanDay,
   MealRecipe,
   MealRecipeList,
   ModuleInput,
@@ -101,6 +103,7 @@ import type {
   Rewards,
   ScreenLock,
   Session,
+  SetMealPlanDay,
   SetPin,
   Settings,
   SettingsInput,
@@ -207,6 +210,9 @@ export interface Routes {
   'POST /made-boards': { body: MadeBoardInput; response: MadeBoard };
   'DELETE /made-boards/{key}': { path: { key: string }; response: void };
   'PUT /made-boards/{key}': { path: { key: string }; body: MadeBoardRename; response: MadeBoard };
+  'GET /meals/plan': { query: { from: string; to: string }; response: MealPlan };
+  'DELETE /meals/plan/{date}': { path: { date: string }; response: void };
+  'PUT /meals/plan/{date}': { path: { date: string }; body: SetMealPlanDay; response: MealPlanDay };
   'GET /meals/recipes': { response: MealRecipeList };
   'GET /meals/recipes/{id}': { path: { id: number }; query?: { servings?: number }; response: MealRecipe };
   'GET /modules': { response: ModuleList };
@@ -330,6 +336,8 @@ export const routeTopics: { readonly [R in keyof Routes]?: readonly string[] } =
   'POST /made-boards': ['dashboard', 'visibility', 'modules'],
   'DELETE /made-boards/{key}': ['dashboard', 'visibility', 'modules'],
   'PUT /made-boards/{key}': ['dashboard', 'visibility'],
+  'DELETE /meals/plan/{date}': ['meals', 'today'],
+  'PUT /meals/plan/{date}': ['meals', 'today'],
   'PUT /modules/{id}': ['modules', 'todos', 'people'],
   'PUT /modules/{id}/settings': ['modules'],
   'PUT /money/categories/{ref}/kind': ['money'],
