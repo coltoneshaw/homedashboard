@@ -3,14 +3,6 @@
   font-size: var(--drawing-number, var(--mantine-h1-font-size));
 }
 
-/*
-The number's own box is its line, not the font's taller inline box, so it
-never pokes past the heading into the edge of a list that clips.
-*/
-.count > * {
-  display: inline-block;
-}
-
 /* Words in a small tile: smaller than a number, and never split mid-word. */
 .words {
   font-size: var(--mantine-h2-font-size);
