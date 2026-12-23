@@ -14,11 +14,11 @@ so a parent on a kid's page reads that kid; the server says who may.
 */
 export function useKidMoney() {
   const owner = useFrame()?.personId;
-  const session = useSession().data;
-  const personId = session?.role === 'parent' ? owner : undefined;
+  const session = useSession();
+  const personId = session.data?.role === 'parent' ? owner : undefined;
   return useQuery({
-    // Who reads decides what is asked: nothing is asked before the session says.
-    enabled: session !== undefined,
+    // Who reads decides what is asked: nothing is asked while the session is on its way. A session that failed is no parent.
+    enabled: !session.isPending,
     queryKey: moneyKeys.sub('kid', personId === undefined ? {} : { personId }),
     queryFn: () => api('GET /money/kid', personId === undefined ? {} : { query: { personId } }),
     staleTime: 30_000,
