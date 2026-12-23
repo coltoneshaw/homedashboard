@@ -590,21 +590,25 @@ export function Form<Values>({
   const asked = fields.filter((field) => field.isShown?.(value) ?? true);
   const problems = asked.map((field) => problemWith(field, value[field.key], value));
   // Set at once, not on the next draw, so two submits in the same breath send once.
-  const isSending = useRef(false);
-  const submit = (event: SyntheticEvent) => {
+  const inFlight = useRef(false);
+  const send = async (event: SyntheticEvent) => {
     event.preventDefault();
-    if (isSending.current || isBusy) return;
+    if (isBusy || inFlight.current) return;
     if (problems.some((problem) => problem !== undefined)) {
       setHasTried(true);
       return;
     }
-    isSending.current = true;
-    const sent: unknown = onSubmit(value);
-    const release = () => {
-      isSending.current = false;
-    };
-    if (sent instanceof Promise) sent.then(release, release);
-    else setTimeout(release, 0);
+    inFlight.current = true;
+    try {
+      await onSubmit(value);
+    } catch {
+      // The caller shows its own refusal; the form only lets go.
+    } finally {
+      inFlight.current = false;
+    }
+  };
+  const submit = (event: SyntheticEvent) => {
+    void send(event);
   };
   const foot = (
     <Group justify="flex-end" pt="md" {...(isInDialog && { style: { flex: 'none' } })}>

@@ -672,7 +672,7 @@ describe('Form submit', () => {
   it.each([
     { name: 'a request that is still out', answer: () => new Promise<void>(() => undefined) },
     { name: 'a handler that sends nothing back', answer: () => undefined },
-  ])('sends once for two fast presses of Save with $name', async ({ answer }) => {
+  ])('sends once for two fast presses of Save with $name', ({ answer }) => {
     const onSubmit = vi.fn(answer);
     renderUi(<Form fields={fields} value={{ name: 'x' }} onChange={vi.fn()} onSubmit={onSubmit} />);
     const save = screen.getByRole('button', { name: 'Save' });
