@@ -31,7 +31,7 @@ export function EndGoalDialog({ goal, isOpen, onClose }: EndGoalDialogProperties
         fields={[{ kind: 'select', key: 'outcome', label: 'How did it end?', options: outcomes }]}
         value={draft}
         onChange={setDraft}
-        submitLabel="Close goal"
+        submitLabel="End goal"
         isBusy={change.isPending}
         error={change.error?.message}
         onCancel={onClose}

@@ -12,6 +12,7 @@ import {
   goalEntry,
   goalEntryList,
   goalMark,
+  goalCan,
   goalPace,
   goalPoint,
   goalRecord,
@@ -192,9 +193,10 @@ describe('the one-goal tiles', () => {
     });
   });
 
-  it('has no log button for someone who may not log', async () => {
+  it('has no log button for a goal that takes no hand entry', async () => {
     serve(
       habit({
+        can: goalCan({ canLogByHand: false }),
         tracks: [goalTrack({ trackId: 11, running, can: quiet })],
       }),
     );

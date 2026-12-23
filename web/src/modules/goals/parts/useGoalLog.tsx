@@ -1,8 +1,8 @@
 import { useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import { Group } from '@mantine/core';
-import { OffBoard, useAskWho, useHere } from '@/shared/board';
-import { Button, Callout, Dialog, Form } from '@/shared/ds';
+import { OffBoard, useAskWho, useFamily, useHere } from '@/shared/board';
+import { Button, Dialog, Form, Text, WhoDialog } from '@/shared/ds';
 import type { Goal, GoalTrack } from '@/lib/wire';
 import { useLogEntry } from '../api/useLogEntry';
 import { useVoidEntry } from '../api/useVoidEntry';
@@ -13,7 +13,7 @@ interface Logged {
   */
   action: { label: string; onRun: () => void; isBusy: boolean } | undefined;
   /**
-  What goes with it, drawn wherever the goal is: Undo right after, the server's refusal, the question of how much or who.
+  What goes with it, drawn wherever the goal is: Undo right after, and the dialogs for how much, who and the server's refusal.
   */
   aside: ReactNode;
 }
@@ -40,7 +40,7 @@ entry back. The server decides who may log, and a refusal is said in its words.
 `action` is undefined when the reader may not log this number.
 */
 export function useGoalLog(
-  goal: Pick<Goal, 'id' | 'title' | 'unit' | 'can' | 'shape'>,
+  goal: Pick<Goal, 'id' | 'title' | 'unit' | 'can' | 'shape' | 'audience'>,
   track: GoalTrack,
 ): Logged {
   const log = useLogEntry();
@@ -52,7 +52,13 @@ export function useGoalLog(
   const [isUndoing, setIsUndoing] = useState(false);
   const here = useHere();
   const [forId, setForId] = useState<number>();
-  const isShared = track.personId === undefined && track.can.logPersonIds.length > 1;
+  const [isChoosing, setIsChoosing] = useState(false);
+  const family = useFamily();
+  const { logPersonIds } = track.can;
+  // A number with no owner of its own: a household's (credits nobody) or a
+  // shared one that several may log (credits the person named).
+  const isShared =
+    track.personId === undefined && goal.audience === 'people' && logPersonIds.length > 0;
   const inFlight = useRef(false);
   const who = useAskWho('log', { personIds: track.can.logPersonIds });
 
@@ -100,13 +106,19 @@ export function useGoalLog(
           onRun: () => {
             if (inFlight.current) return;
             setLastId(undefined);
-            // The server said this reader may log: only a shared number asks who.
-            // At the bare wall nobody is here, so any number asks first.
-            if (!isShared && track.can.canLog) {
+            // The server already lets a parent log for any owner and credits the
+            // owner: a number with one owner or a household sends nobody. Only a
+            // shared number says who, and asks when several may log it.
+            const [only] = logPersonIds;
+            if (isShared && track.can.canLog) {
+              if (only !== undefined && logPersonIds.length === 1) start(only);
+              else setIsChoosing(true);
+            } else if (track.can.canLog) {
               start();
             } else {
+              // At the bare wall nobody is here: someone signs in first.
               who.ask((personId) => {
-                start(personId);
+                start(isShared ? personId : undefined);
               });
             }
           },
@@ -138,13 +150,37 @@ export function useGoalLog(
             </Button>
           </Group>
         )}
-        {error === undefined ? null : (
-          <Callout kind="error" title={isUndoing ? 'Not undone' : 'Not logged'}>
-            {error}
-          </Callout>
-        )}
         <OffBoard>
           {who.dialog}
+          <WhoDialog
+            opened={isChoosing}
+            title="Who is it?"
+            people={family.people.filter((person) => logPersonIds.includes(person.id))}
+            onPick={(personId) => {
+              start(personId);
+            }}
+            onClose={() => {
+              setIsChoosing(false);
+            }}
+          />
+          <Dialog
+            opened={error !== undefined && !isAsking}
+            onClose={() => {
+              setError(undefined);
+            }}
+            title={isUndoing ? 'Not undone' : 'Not logged'}
+            centered
+          >
+            <Text>{error ?? ''}</Text>
+            <Button
+              kind="quiet"
+              onClick={() => {
+                setError(undefined);
+              }}
+            >
+              Close
+            </Button>
+          </Dialog>
           <Dialog
             opened={isAsking}
             onClose={() => {

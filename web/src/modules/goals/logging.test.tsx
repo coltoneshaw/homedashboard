@@ -165,12 +165,12 @@ describe('logging on a goal', () => {
   });
 
   describe('at the bare wall', () => {
-    const shared = [
-      goalTrack({
-        trackId: 11,
-        can: goalTrackCan({ canLog: false, logPersonIds: [1, 3] }),
-      }),
-    ];
+    const sharedTrack = goalTrack({
+      trackId: 11,
+      can: goalTrackCan({ canLog: false, logPersonIds: [1, 3] }),
+    });
+    delete sharedTrack.personId;
+    const shared = [sharedTrack];
 
     function wall(unit: Parameters<typeof goalUnit>[0]) {
       let personId: number | undefined;

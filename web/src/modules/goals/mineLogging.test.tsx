@@ -14,7 +14,17 @@ import {
   personList,
   session,
 } from '@/test/wireFixtures';
+import type { GoalTrack } from '@/lib/wire';
 import { MyGoalsFor } from './MyGoalsTile';
+
+/**
+A number nobody owns on its own: shared by those the goal is for.
+*/
+function withoutPerson(track: GoalTrack): GoalTrack {
+  const shared = { ...track };
+  delete shared.personId;
+  return shared;
+}
 
 const user = userEvent.setup({ delay: null });
 const logged: unknown[] = [];
@@ -26,12 +36,16 @@ const wallTrack = goalTrack({
   can: goalTrackCan({ canLog: false, logPersonIds: [] }),
 });
 
+const sharedTrack = withoutPerson(
+  goalTrack({ trackId: 11, can: goalTrackCan({ canLog: false, logPersonIds: [1, 3] }) }),
+);
+
 const sharedBooks = goal({
   id: 1,
   seriesId: 1,
   title: 'Read twelve books',
   unit: goalUnit({ kind: 'count', label: 'books', stepMilli: 1000 }),
-  tracks: [goalTrack({ trackId: 11, can: goalTrackCan({ canLog: false, logPersonIds: [1, 3] }) })],
+  tracks: [sharedTrack],
 });
 
 function serve(who: 'parent' | 'kid' | 'wall', track = own) {

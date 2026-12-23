@@ -345,7 +345,7 @@ describe('the goal sheet', () => {
     renderUi(<GoalSheetView subject="1" onClose={vi.fn()} />);
     await screen.findByText('About this goal');
     expect(screen.queryByRole('button', { name: 'Edit this goal' }) !== null).toBe(canManage);
-    expect(screen.queryByRole('button', { name: 'Close goal' }) !== null).toBe(canManage);
+    expect(screen.queryByRole('button', { name: 'End goal' }) !== null).toBe(canManage);
   });
 
   it('changes only what was edited', async () => {
@@ -375,10 +375,10 @@ describe('the goal sheet', () => {
     const { changed, api } = sheetServer({ canManage: true });
     stubApi(api);
     renderUi(<GoalSheetView subject="1" onClose={vi.fn()} />);
-    await user.click(await screen.findByRole('button', { name: 'Close goal' }));
+    await user.click(await screen.findByRole('button', { name: 'End goal' }));
     const dialog = await screen.findByRole('dialog', { name: /Close/ });
     await user.selectOptions(within(dialog).getByLabelText('How did it end?'), 'dropped');
-    await user.click(within(dialog).getByRole('button', { name: 'Close goal' }));
+    await user.click(within(dialog).getByRole('button', { name: 'End goal' }));
     await waitFor(() => {
       expect(changed).toEqual([{ id: '1', change: { state: 'closed', outcome: 'dropped' } }]);
     });
@@ -449,9 +449,9 @@ describe('what the server refuses', () => {
       expect(await within(dialog).findByText(says)).toBeVisible();
       return;
     }
-    await user.click(await screen.findByRole('button', { name: 'Close goal' }));
+    await user.click(await screen.findByRole('button', { name: 'End goal' }));
     const dialog = await screen.findByRole('dialog', { name: /Close/ });
-    await user.click(within(dialog).getByRole('button', { name: 'Close goal' }));
+    await user.click(within(dialog).getByRole('button', { name: 'End goal' }));
     expect(await within(dialog).findByText(says)).toBeVisible();
   });
 });

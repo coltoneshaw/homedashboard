@@ -6,6 +6,7 @@ import {
   goalDetail,
   goalEntry,
   goalEntryList,
+  goalStep,
   goalType,
   goalUnit,
 } from '@/test/wireFixtures';
@@ -69,6 +70,41 @@ describe('GoalSheetView', () => {
     renderUi(sheet('1'));
     expect(await screen.findByText('Helping')).toBeVisible();
     expect(screen.getByText('Fi')).toBeVisible();
+  });
+
+  it("asks for what was logged since the goal began, not only today's", async () => {
+    const asked: unknown[] = [];
+    stubApi({
+      ...goalsStubs(),
+      'GET /goals/{id}/entries': ({ query }) => {
+        asked.push(String(query));
+        return goalEntryList({ entries: [] });
+      },
+    });
+    renderUi(sheet('1'));
+    await screen.findByText('What has happened');
+    expect(asked.at(-1)).toMatch(/from=\d{4}-\d\d-\d\d&to=/);
+  });
+
+  it("lists a checklist's steps in the sheet, as the tile does", async () => {
+    const books = goalsHousehold().goals[0] ?? goal();
+    stubApi({
+      ...goalsStubs(),
+      'GET /goal-series/{id}': () =>
+        goalDetail({
+          ...books,
+          shape: 'steps',
+          drawings: ['list'],
+          steps: [
+            goalStep({ id: 1, title: 'Book the ferry', isDone: true }),
+            goalStep({ id: 2, title: 'Pack' }),
+          ],
+        }),
+    });
+    renderUi(sheet('1'));
+    expect(await screen.findByText('Book the ferry')).toBeVisible();
+    expect(screen.getByText('Pack')).toBeVisible();
+    expect(screen.queryByText('Nothing under it yet')).not.toBeInTheDocument();
   });
 
   it.each([
