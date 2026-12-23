@@ -33,3 +33,11 @@ export function stateWord(state: FilmState): string | undefined {
     }
   }
 }
+
+/**
+Whether a film can be asked for: one not at home, not already waiting and
+not on its way. A film a parent turned down can be asked for again.
+*/
+export function canAsk(state: string): boolean {
+  return state === 'available' || state === 'declined';
+}

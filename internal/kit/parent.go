@@ -95,3 +95,16 @@ func PINSuffices(ask PINAsk, fresh bool, p auth.Principal) bool {
 	}
 	return p.Kind == auth.KindPIN && p.Parent()
 }
+
+// OffersParent reports whether a screen may offer this reader a button for a
+// write that needs a parent's PIN (kit.NeedsPIN on a CapParent route): a
+// parent the household's sign-in named, a parent signed in by PIN, or a bare
+// enrolled screen where a parent can tap their PIN. A kid is not offered it,
+// and neither is a service token. It never says yes for a reader the gate
+// answers with a flat 403.
+func OffersParent(p auth.Principal) bool {
+	if PINSuffices(false, p) {
+		return true
+	}
+	return p.CanStepUp() && !p.Kid()
+}

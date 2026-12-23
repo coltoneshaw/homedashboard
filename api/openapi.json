@@ -1780,6 +1780,9 @@
           "askedByName": {
             "type": "string"
           },
+          "canAnswer": {
+            "type": "boolean"
+          },
           "certification": {
             "type": "string"
           },
@@ -1830,6 +1833,7 @@
           "title",
           "age",
           "state",
+          "canAnswer",
           "isFriday"
         ],
         "type": "object"
@@ -1851,6 +1855,9 @@
           },
           "askedByName": {
             "type": "string"
+          },
+          "canAnswer": {
+            "type": "boolean"
           },
           "certification": {
             "type": "string"
@@ -1905,6 +1912,7 @@
           "title",
           "age",
           "state",
+          "canAnswer",
           "isFriday"
         ],
         "type": "object"

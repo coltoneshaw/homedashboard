@@ -3145,6 +3145,12 @@ export interface Film {
    */
   askedByName?: string;
   /**
+   * CanAnswer is true when the film is waiting and this reader may be offered
+   * Yes and Not this one: a parent, or a screen where a parent can enter a
+   * PIN. False for a kid, a token and any film that is not waiting.
+   */
+  canAnswer: boolean;
+  /**
    * IsFriday says the film is this Friday's pick. False until the Friday
    * pick exists.
    */
