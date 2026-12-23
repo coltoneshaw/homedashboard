@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import type { RewardInput } from '@/lib/wire';
 import { refuse, renderAdmin } from '@/test/renderUi';
-import { reward, rewardShop } from '@/test/wireFixtures';
+import { reward, rewardShop, shopReward } from '@/test/wireFixtures';
 import { choresModule } from './module';
 
 interface Options {
@@ -13,8 +13,8 @@ interface Options {
 function shop() {
   return rewardShop({
     rewards: [
-      reward({ id: 1, title: 'Pick the movie', cost: 15, isOnWheel: true, sortOrder: 1 }),
-      reward({ id: 2, title: 'Ice cream trip', detail: 'Any flavor', cost: 40, sortOrder: 2 }),
+      shopReward({ id: 1, title: 'Pick the movie', cost: 15, isOnWheel: true, sortOrder: 1 }),
+      shopReward({ id: 2, title: 'Ice cream trip', detail: 'Any flavor', cost: 40, sortOrder: 2 }),
     ],
   });
 }

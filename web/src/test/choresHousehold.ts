@@ -7,7 +7,7 @@ import {
   choreTrip,
   choreTripJob,
   choreTrips,
-  reward,
+  shopReward,
   rewardShop,
   choreFamily,
   choreItem,
@@ -138,9 +138,9 @@ export function choresHousehold() {
     personId: 3,
   });
   const rewards = [
-    reward({ id: 1, title: 'Pick the film', cost: 10, sortOrder: 1 }),
-    reward({ id: 2, title: 'Stay up late', cost: 8, isOnWheel: true, sortOrder: 2 }),
-    reward({
+    shopReward({ id: 1, title: 'Pick the film', cost: 10, sortOrder: 1 }),
+    shopReward({ id: 2, title: 'Stay up late', cost: 8, isOnWheel: true, sortOrder: 2 }),
+    shopReward({
       id: 3,
       title: 'Pick the dinner',
       cost: 6,
@@ -148,7 +148,7 @@ export function choresHousehold() {
       sortOrder: 3,
       lastGot: { at: '2026-12-13T10:00:00Z', personId: 3 },
     }),
-    reward({ id: 4, title: 'A new book', cost: 15, isOnWheel: true, sortOrder: 4 }),
+    shopReward({ id: 4, title: 'A new book', cost: 15, isOnWheel: true, sortOrder: 4 }),
   ];
   const shop = rewardShop({ rewards, lastRedemption: spin });
   const jobs = choreJobs({

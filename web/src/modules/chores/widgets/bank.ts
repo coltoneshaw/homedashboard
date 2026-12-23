@@ -18,7 +18,7 @@ export const starBankWidget = defineWidget({
       spentThisWeek: 0,
       lights: [],
     }),
-    'GET /rewards': () => ({ balance: 0, spinCost: 20, rewards: [] }),
+    'GET /rewards': () => ({ balance: 0, spinCost: 20, starsToSpin: 20, rewards: [] }),
     'GET /chores': () => ({
       date: '2026-12-14',
       weekStart: '2026-12-14',
