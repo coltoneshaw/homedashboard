@@ -70,6 +70,9 @@ export function IdleSlot({
 }) {
   const [layers, setLayers] = useState<Layers>({ now: photo, before: undefined, move: undefined });
   const [broken, setBroken] = useState<string>();
+  // A slot whose photo goes away (the album changed under it) drops the old
+  // picture at once, so nothing the album no longer has stays on the wall.
+  if (!photo && layers.now) setLayers({ now: undefined, before: undefined, move: undefined });
   const nowId = layers.now?.id;
 
   useEffect(() => {
