@@ -66,10 +66,11 @@ describe('the shell and who sees a page', () => {
   });
 
   it.each([
-    ['sends the page', ['/admin/*'], true],
-    ['leaves the page out', [], false],
-  ])('shows Admin in the dock when the server %s', async (_says, pages, isShown) => {
-    server(parent, () => false);
+    ['a parent', parent, ['/admin/*'], true],
+    ['a bare wall', wall, ['/admin/*'], true],
+    ['a kid', child, [], false],
+  ])('%s: Admin is in the dock only when the server sends the page', async (_who, who, pages, isShown) => {
+    server(who, () => false);
     stubApi({
       'GET /modules': () => ({
         modules: [
