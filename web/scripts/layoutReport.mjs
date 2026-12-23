@@ -30,7 +30,9 @@
 //     visually hidden ones (a box 1px across).
 //  3. truncated: a button, link or title with text-overflow ellipsis, a line
 //     clamp, or hidden overflow whose scrollWidth or scrollHeight is beyond
-//     its client size.
+//     its client size. A line clamp marked whole-on-tap (data-whole-on-tap,
+//     from Text or Title isWholeOnTap) inside a button, link or pressable
+//     tile is left out: one press shows the words whole.
 //  2c. sliced in a tile: a line of text or a picture you can see crosses the
 //     edge of its tile or of a clipping part inside it (overflow hidden,
 //     clip, auto or scroll), so it shows in part. A part with a fade (a mask)
@@ -363,6 +365,10 @@ function measure() {
       const tall = el.scrollHeight > el.clientHeight + 1;
       if (!wide && !tall) continue;
       const isButton = !!el.closest('button, a, [role="button"]');
+      // A clamp marked whole-on-tap (Text or Title isWholeOnTap) inside something
+      // pressable is not cut: one press opens the thing, where the words are whole.
+      const isPressable = isButton || !!el.closest('[class*="_pressable_"]');
+      if (el.closest('[data-whole-on-tap]') && clamp && isPressable) continue;
       const isTitle = el === title || title?.contains(el);
       const kind = isButton ? 'button label' : isTitle ? 'title' : 'text';
       add(

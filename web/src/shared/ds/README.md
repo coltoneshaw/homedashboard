@@ -33,6 +33,11 @@ nowhere deeper (lint-enforced), and every part is shown with its usage at
   sheet or full list, with `onMore`); with room for no row the line shows
   alone. A list never clips itself with overflow hidden or scrolls inside a
   tile on a board. A tile whose content still runs past its foot fades there.
+- **Words are whole, or one press from whole.** A name or title wraps; it is
+  not cut. The one exception is a clamp inside something pressable that opens
+  the thing (a poster, a card): clamp it with `lineClamp` and say
+  `isWholeOnTap` on its `Text` or `Title`. The layout report then does not
+  count it, and anywhere else a clamp counts as cut.
 - **Then compose.** A part is a base or a Mantine component styled by the
   theme, or a composition of them. Layout and inputs are plain Mantine:
   `<Group>`, `<Stack>`, `<SimpleGrid>`, `<TextInput>`.
