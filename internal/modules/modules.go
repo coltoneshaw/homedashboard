@@ -70,6 +70,10 @@ type Module struct {
 	// Core modules are always on: without them there is no wall to come
 	// back to, or no way to switch anything back on.
 	Core bool
+	// DevOnly is a module for the people building the app: GET /modules
+	// lists it only when the server runs as a dev build (version "dev"), and
+	// the frontend leaves it out of a release build.
+	DevOnly bool
 	// Pages are the module's screens, each the address the frontend answers
 	// it at: a test holds the two lists equal. The first is the one its dock
 	// entry opens.
@@ -78,6 +82,9 @@ type Module struct {
 	// contribute. Empty for a module that is only screens so far.
 	Services []any
 }
+
+// DevVersion is the version a build made without a release carries.
+const DevVersion = "dev"
 
 // Page is one screen of a module. A page of a module a parent can switch
 // off is also a thing a parent can show to some of the family and not the
@@ -322,7 +329,7 @@ func New(deps home.Deps) *Registry {
 			Services: []any{idle.New(deps.For("idle"))},
 		},
 		{
-			ID: "design", Name: "Design system", About: "The page that shows every part the wall is built from.",
+			ID: "design", Name: "Design system", About: "The page that shows every part the wall is built from.", DevOnly: true,
 			Pages: []Page{
 				{Path: "/design"},
 				{Path: "/design/widgets", Key: "widgets", Name: "Widget playground", Under: "/design"},

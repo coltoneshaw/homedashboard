@@ -11,6 +11,7 @@ import (
 
 	"github.com/coltoneshaw/homedashboard/internal/auth"
 	"github.com/coltoneshaw/homedashboard/internal/home"
+	"github.com/coltoneshaw/homedashboard/internal/modules"
 	"github.com/coltoneshaw/homedashboard/internal/wire"
 )
 
@@ -53,6 +54,9 @@ func (s *Server) moduleList(ctx context.Context) (wire.ModuleList, error) {
 	all := s.mods.All()
 	out := wire.ModuleList{Modules: make([]wire.Module, 0, len(all))}
 	for _, m := range all {
+		if m.DevOnly && s.version != modules.DevVersion {
+			continue
+		}
 		enabled, switched := switches[m.ID]
 		each := wire.Module{
 			ID:        m.ID,

@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"github.com/coltoneshaw/homedashboard/internal/apitest"
+	"github.com/coltoneshaw/homedashboard/internal/modules"
 
 	"github.com/coltoneshaw/homedashboard/internal/wire"
 )
@@ -153,4 +154,36 @@ func compactJSON(t *testing.T, raw json.RawMessage) string {
 		t.Fatal(err)
 	}
 	return string(out)
+}
+
+// The design gallery is for the people building the app: a dev build lists
+// it, a release build does not name it or any of its pages.
+func TestModulesDevOnly(t *testing.T) {
+	t.Parallel()
+	for _, tc := range []struct {
+		name, version string
+		want          bool
+	}{
+		{"a dev build", modules.DevVersion, true},
+		{"a release build", "1.4.0", false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			env := apitest.Start(t, func(p apitest.Parts) http.Handler {
+				h := p.Home
+				h.Version = tc.version
+				return New(Deps{Home: h, Modules: p.Modules, Auth: p.Auth}).Handler()
+			})
+			list := apitest.Decode[wire.ModuleList](t, apitest.Do(t, env.AsDevice(t), http.MethodGet, "/api/v1/modules", nil))
+			var listed bool
+			for _, m := range list.Modules {
+				if m.ID == "design" || slices.ContainsFunc(m.Pages, func(p string) bool { return strings.HasPrefix(p, "/design") }) {
+					listed = true
+				}
+			}
+			if listed != tc.want {
+				t.Fatalf("design listed %v, want %v: %+v", listed, tc.want, list.Modules)
+			}
+		})
+	}
 }
