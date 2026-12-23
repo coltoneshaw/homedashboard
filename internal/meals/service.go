@@ -1,9 +1,11 @@
 // Package meals is the week's meal plan, the prep that has to happen ahead,
 // and the recipes.
 //
-// This is Foundation's stub. It answers every question with nothing, so the
-// shared screens build and run before the feature lands; the meals package
-// replaces the contents of this file.
+// The recipes are built: a recipe with its ingredients, steps and prep steps,
+// read by any enrolled screen and written by a parent. Nothing in meals is
+// private to a person, so nothing here is a visibility thing: the recipes,
+// and later the plan, the list and the stock, belong to the family. The plan
+// and the to-do source are still the Foundation stub and answer with nothing.
 package meals
 
 import (
@@ -15,6 +17,9 @@ import (
 	"github.com/coltoneshaw/homedashboard/internal/home"
 	"github.com/coltoneshaw/homedashboard/internal/store"
 )
+
+// ID is the module's id, and the topic its screens read again.
+const ID = "meals"
 
 // Service is the meals feature. It is a to-do source ("mealPrep") and the
 // home.DinnerSource.

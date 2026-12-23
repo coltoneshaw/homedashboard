@@ -2177,6 +2177,99 @@ export interface LogList {
 }
 
 //////////
+// source: meals.go
+
+/**
+ * MealRecipeSummary is a recipe as the list and the picker read it.
+ */
+export interface MealRecipeSummary {
+  id: number /* int64 */;
+  title: string;
+  /**
+   * CookPersonID is who usually cooks it.
+   */
+  cookPersonId?: number /* int64 */;
+  prepMin: number /* int */;
+  cookMin: number /* int */;
+  /**
+   * Servings is how many it makes.
+   */
+  servings: number /* int */;
+  note: string;
+  /**
+   * Description is the recipe's own words about it.
+   */
+  description: string;
+}
+/**
+ * MealRecipeList is the answer from GET /api/v1/meals/recipes: the recipes
+ * that are not archived, by title.
+ */
+export interface MealRecipeList {
+  recipes: MealRecipeSummary[];
+}
+/**
+ * MealIngredient is one ingredient of a recipe, scaled to the servings asked.
+ */
+export interface MealIngredient {
+  id: number /* int64 */;
+  /**
+   * Name is the ingredient alone ("onion"); empty when the recipe gave only a
+   * line, which is in Text.
+   */
+  name: string;
+  /**
+   * Text is the line as the recipe wrote it, when it gave one.
+   */
+  text: string;
+  /**
+   * Quantity is a decimal as text ("1.5"); left out when the ingredient has
+   * none ("salt").
+   */
+  quantity?: string;
+  unit: string;
+  note: string;
+}
+/**
+ * MealStep is one step of a recipe and the ingredients it uses.
+ */
+export interface MealStep {
+  id: number /* int64 */;
+  text: string;
+  /**
+   * Uses are ids of this recipe's ingredients.
+   */
+  uses: number /* int64 */[];
+}
+/**
+ * MealPrepStep is something to do ahead of the dinner.
+ */
+export interface MealPrepStep {
+  id: number /* int64 */;
+  text: string;
+  daysBefore: number /* int */;
+  /**
+   * AtTime is HH:MM; left out for no set time.
+   */
+  atTime?: string;
+}
+/**
+ * MealRecipe is one recipe in full, scaled to the servings asked for.
+ */
+export interface MealRecipe extends MealRecipeSummary {
+  /**
+   * BaseServings is how many the recipe itself makes. Servings, from the
+   * summary, is how many the quantities are for: the servings asked, or the
+   * same as BaseServings.
+   */
+  baseServings: number /* int */;
+  sourceUrl?: string;
+  ingredients: MealIngredient[];
+  steps: MealStep[];
+  prep: MealPrepStep[];
+}
+
+//////////
 // source: modules.go
 
 /**
