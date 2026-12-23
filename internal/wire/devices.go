@@ -13,6 +13,10 @@ type Device struct {
 	ColorScheme string     `json:"colorScheme" enum:"auto,light,dark" tstype:"'auto' | 'light' | 'dark'"`
 	LastSeenAt  *time.Time `json:"lastSeenAt,omitempty"`
 	CreatedAt   time.Time  `json:"createdAt"`
+	// PinLockedUntil is when the screen takes a PIN again, absent while it
+	// does: too many wrong PINs in 15 minutes or in a day. A parent can open
+	// it early with POST /devices/{id}/pin-unlock.
+	PinLockedUntil *time.Time `json:"pinLockedUntil,omitempty"`
 }
 
 // DeviceList is the answer from GET /api/v1/devices.

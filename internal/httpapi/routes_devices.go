@@ -2,6 +2,7 @@ package httpapi
 
 import (
 	"context"
+	"fmt"
 	"net/http"
 
 	"github.com/coltoneshaw/homedashboard/internal/kit"
@@ -24,6 +25,12 @@ func (s *Server) registerDevices(api huma.API) {
 	huma.Register(api, kit.Op("rotate-device-token", http.MethodPost, "/devices/{id}/rotate", "Give a screen a new token",
 		"Devices", auth.CapParent, kit.Describe("The old token stops working at once. The new one is shown once."), kit.Tells("device.updated", "devices")),
 		s.rotateDeviceToken)
+	huma.Register(api, kit.Op("unlock-device-pin", http.MethodPost, "/devices/{id}/pin-unlock",
+		"Let a screen take PINs again", "Devices", auth.CapParent,
+		kit.Describe("Forgets the screen's wrong PINs, in the last 15 minutes and the last day, so PIN sign-in works "+
+			"on it at once. A screen locked this way cannot unlock itself by PIN: a parent does it from another device. "+
+			"404 for a screen that is not there."),
+		kit.Tells("device.updated", "devices")), s.unlockDevicePIN)
 	huma.Register(api, kit.Op("revoke-device", http.MethodDelete, "/devices/{id}", "Remove a screen", "Devices",
 		auth.CapParent, kit.Tells("device.revoked", "devices", "session")), s.revokeDevice)
 
@@ -61,11 +68,63 @@ func (s *Server) listDevices(ctx context.Context, _ *struct{}) (*devicesOutput, 
 	if err != nil {
 		return nil, kit.Fail(ctx, s.log, err)
 	}
+	locks, err := s.auth.PinLocks(ctx)
+	if err != nil {
+		return nil, kit.Fail(ctx, s.log, err)
+	}
 	out := &devicesOutput{Body: wire.DeviceList{Devices: make([]wire.Device, 0, len(devices))}}
 	for _, d := range devices {
-		out.Body.Devices = append(out.Body.Devices, toWireDevice(d))
+		w := toWireDevice(d)
+		if until, ok := locks[d.ID]; ok {
+			w.PinLockedUntil = &until
+		}
+		out.Body.Devices = append(out.Body.Devices, w)
 	}
 	return out, nil
+}
+
+func (s *Server) unlockDevicePIN(ctx context.Context, in *kit.IDPath) (*deviceOutput, error) {
+	device, err := s.auth.UnlockPIN(ctx, in.ID)
+	if err != nil {
+		return nil, kit.Fail(ctx, s.log, err)
+	}
+	who := "A parent"
+	if id := auth.From(ctx); id.PersonID != 0 {
+		if person, err := s.db.PersonGet(ctx, id.PersonID); err == nil {
+			who = person.Name
+		}
+	}
+	err = kit.Record(context.WithoutCancel(ctx), s.home, kit.Entry{
+		Source: kit.SourceAPI, Module: platformModule, Kind: "pin_unlocked", Subject: device.Name,
+		Title: who + " unlocked PIN sign-in on " + device.Name,
+	})
+	if err != nil {
+		kit.Log(ctx, s.log).Error("could not write a PIN unlock into the log", "error", err)
+	}
+	return &deviceOutput{Body: toWireDevice(device)}, nil
+}
+
+// pinDayFull writes into Admin's log that a screen took a day's worth of
+// wrong PINs: which screen and how many, never a PIN or whose it might have
+// been. The auth service calls it once per screen per day.
+func (s *Server) pinDayFull(ctx context.Context, deviceID int64, misses int) {
+	ctx = context.WithoutCancel(ctx)
+	name := "A screen"
+	if device, err := s.db.DeviceGet(ctx, deviceID); err == nil {
+		name = device.Name
+	}
+	// The screen did it: whoever is signed in on it is not who typed.
+	screen := auth.Principal{Kind: auth.KindDevice, DeviceID: deviceID}
+	err := kit.Record(ctx, s.home, kit.Entry{
+		Source: kit.SourceAPI, Module: platformModule, Kind: "pin_day_full", Subject: name, Actor: &screen,
+		Title:  fmt.Sprintf("%s: %d wrong PINs in a day", name, misses),
+		Detail: "PIN sign-in on this screen is locked. A parent can unlock it in Admin, Devices.",
+		Code:   kit.CodeRateLimited, Refused: true,
+		Facts: []kit.Fact{kit.Count("Wrong PINs", misses)},
+	})
+	if err != nil {
+		kit.Log(ctx, s.log).Error("could not write a PIN lock into the log", "error", err)
+	}
 }
 
 type deviceInput struct {

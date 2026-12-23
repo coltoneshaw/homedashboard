@@ -348,60 +348,11 @@ func TestPinThrottleFourWrongThenRight(t *testing.T) {
 			t.Fatalf("wrong PIN %d: %+v %q, want %q", i+1, e, e.Message(), want)
 		}
 	}
-	// The fifth try is right: in, and the count starts again.
+	// The fifth try is a parent's right PIN: in, and the short count starts
+	// again.
 	f.signIn(t)
 	if e := f.wrong(t); e.Message() != "Wrong PIN. 4 tries left." {
-		t.Fatalf("after a right PIN the count should restart, got %q", e.Message())
-	}
-}
-
-func TestPinThrottleLocksDoublesAndExpires(t *testing.T) {
-	t.Parallel()
-	f := newFixture(t, start)
-	for range 4 {
-		f.wrong(t)
-	}
-	// The fifth wrong PIN locks for five minutes. It is still a wrong PIN
-	// (401), not a refusal (429).
-	e := f.wrong(t)
-	if !e.Locked || e.Refused || e.RetryAfter != 5*time.Minute || e.Message() != "Too many tries. Try again in 5 minutes." {
-		t.Fatalf("fifth wrong PIN: %+v %q", e, e.Message())
-	}
-
-	// While locked the right PIN is refused unread, and wrong ones do not
-	// extend the lock.
-	f.clk.Advance(2 * time.Minute)
-	_, _, err := f.svc.StartPIN(t.Context(), f.device.ID, "1234", false)
-	e, ok := errors.AsType[*auth.PinError](err)
-	if !ok || !e.Locked || !e.Refused || e.RetryAfter != 3*time.Minute || e.Message() != "Too many tries. Try again in 3 minutes." {
-		t.Fatalf("right PIN while locked: %v", err)
-	}
-	if e := f.wrong(t); !e.Refused || e.RetryAfter != 3*time.Minute {
-		t.Fatalf("wrong PIN while locked: %+v", e)
-	}
-
-	// One second before the lock ends it still holds; at the end it is gone.
-	f.clk.Advance(3*time.Minute - time.Second)
-	if e := f.wrong(t); !e.Refused || e.Message() != "Too many tries. Try again in 1 minute." {
-		t.Fatalf("a second before the lock ends: %+v %q", e, e.Message())
-	}
-	f.clk.Advance(time.Second)
-
-	// The next wrong PIN locks at once, for twice as long: 10, 20, 40, then
-	// 60 minutes and no more.
-	for _, want := range []time.Duration{10 * time.Minute, 20 * time.Minute, 40 * time.Minute, time.Hour, time.Hour} {
-		e := f.wrong(t)
-		if !e.Locked || e.Refused || e.RetryAfter != want {
-			t.Fatalf("lock should be %v: %+v", want, e)
-		}
-		f.clk.Advance(want)
-	}
-
-	// The lock has expired on the clock, so the right PIN works, and clears
-	// the count.
-	f.signIn(t)
-	if e := f.wrong(t); e.Locked || e.TriesLeft != 4 {
-		t.Fatalf("after signing in the count should restart: %+v", e)
+		t.Fatalf("after a parent's right PIN the count should restart, got %q", e.Message())
 	}
 }
 
@@ -594,7 +545,7 @@ func TestPinLoginWorksAYearInThePast(t *testing.T) {
 	for range 5 {
 		f.wrong(t)
 	}
-	f.clk.Advance(5 * time.Minute)
+	f.clk.Advance(auth.PinShortWindow)
 	f.signIn(t)
 }
 
