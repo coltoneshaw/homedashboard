@@ -1,5 +1,6 @@
 import { defineModule, defineSheet, defineWidget, noSettings } from '@/shared/board';
 import { DesignPage } from './DesignPage';
+import { ArrangeMockupA, ArrangeMockupB } from './mockups/ArrangeMockup';
 import { KidsMoneyMockup } from './mockups/KidsMoneyMockup';
 import { PhoneMockup } from './mockups/PhoneMockup';
 import { TileStatesMockup } from './mockups/TileStatesMockup';
@@ -35,6 +36,18 @@ export const designModule = defineModule({
       path: '/design/mockups/money-kids',
       Component: KidsMoneyMockup,
       title: "Kids' Money mockup",
+      parent: '/design',
+    },
+    {
+      path: '/design/mockups/arrange-a',
+      Component: ArrangeMockupA,
+      title: 'Arrange mockup, option A',
+      parent: '/design',
+    },
+    {
+      path: '/design/mockups/arrange-b',
+      Component: ArrangeMockupB,
+      title: 'Arrange mockup, option B',
       parent: '/design',
     },
     {
