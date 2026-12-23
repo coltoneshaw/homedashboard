@@ -65,6 +65,19 @@ A parent can lock a screen (`PUT /api/v1/session/lock`, `{ "isLocked": true }`).
 - The writes it still takes from anyone are signing in, with a PIN or a face, signing out, and enrolling a device with a link (`POST /session/device`), marked `kit.EvenLocked()`. Nothing else should be. A locked screen that takes a link for another device stays locked: the lock goes with the screen. A kid signed in by their face on a locked screen is still answered 423.
 - The app turns a 423 into a question: `lib/api.ts` asks for a parent's PIN, sends the same request again as them, and signs them out, so each change asks again. No hook, tile or module handles a 423 itself.
 
+### A parent's PIN on one write
+
+A screen can make one write a parent's without signing anyone in: it sends the parent's PIN in the `X-Parent-Pin` header with that write. This is for a parent-only control at the bare wall or with a kid signed in, and for a locked screen.
+
+- On an enrolled screen the server checks the PIN with every step `POST /session/pin` with `parentOnly` takes (`auth.Service.ActAsParent`, the same code): the screen's count of wrong PINs, the lock after five, the match that finds whose PIN it is, and the role read again under the person's row lock. A wrong PIN here and one at sign-in are one count. Checking costs the same whether or not the PIN is anyone's.
+- A right parent's PIN runs that one request as the parent: `kit.Actor`, `kit.ActFor`, `kit.DoneBy` and the Admin log see the parent (the log line says "a parent PIN for this request"), a `CapParent` operation is allowed and a locked screen takes it, so it is never answered 423. No session opens or ends and no cookie is set or cleared: the next request is the wall, or the kid still signed in, as before.
+- A parent already signed in who sends it anyway is checked all the same, and the request runs as whoever the PIN is: a session never skips the check.
+- Refused, each with the sentence sign-in uses: a wrong PIN is 401 ("Wrong PIN. 3 tries left."), a locked-out screen is 429 with Retry-After, a right PIN that is not a parent's is 403 ("That is not a parent's PIN.") and is counted as sign-in counts it.
+- Answered 400 before the PIN is looked at, so not a guess: the header on a read (`GET`, `HEAD`, `OPTIONS`: "A parent PIN only goes with a change."), on an operation open to anyone or marked `kit.EvenLocked()` (setup, claiming a screen, enrolling, signing in and out: "This does not take a parent PIN.", so it cannot add to or step around their own counting; a parent-only write that takes a code of its own, such as `POST /devices/claims`, takes the header for who the parent is and still counts its code as before), more than one `X-Parent-Pin` line, and a value that is not 4 to 8 digits.
+- From a screen that is not enrolled, a proxy sign-in or a service token there is no screen to count a guess against, and the header is ignored: the answer is what it would be without it.
+- The header is taken off the request at the outermost layer (`takeParentPIN`, `internal/httpapi/parentpin.go`) before the request logger, the audit or a handler sees the request, and is never in a log, an error, a notice, the Admin log or an answer. It is read only from the request's own headers. A reverse proxy in front of the server must not log request headers either.
+- The OpenAPI document declares it as the `parentPin` security scheme, not as a parameter of each operation, so a generated client treats it as a credential and never puts it in a typed request or a query key.
+
 ### Whose thing, and who did it
 
 The capability settles whether the caller may use the endpoint. Two questions in `internal/kit/who.go` come after it, and a module asks them rather than writing its own:

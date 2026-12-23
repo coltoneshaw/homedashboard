@@ -164,7 +164,9 @@ func (s *Server) Handler() http.Handler {
 
 	mux.HandleFunc("GET /", s.handleUI)
 
-	return s.logRequests(securityHeaders(openStreams(mux)))
+	// The parent PIN header is off the request before the request logger
+	// or anything inside it sees the request.
+	return takeParentPIN(s.logRequests(securityHeaders(openStreams(mux))))
 }
 
 // securityHeaders sets the headers every response should carry.
@@ -271,6 +273,12 @@ func (s *Server) authenticate(api huma.API) func(ctx huma.Context, next func(hum
 			_ = huma.WriteErr(api, ctx, http.StatusForbidden, "This request came from another site.")
 			return
 		}
+		if pin, carried := parentPINFrom(ctx.Context()); carried {
+			if refused := parentPINNotTaken(pin, write, need, ctx.Operation()); refused != "" {
+				_ = huma.WriteErr(api, ctx, http.StatusBadRequest, refused)
+				return
+			}
+		}
 
 		id, err := s.auth.Resolve(ctx.Context(), auth.Request{
 			Authorization: ctx.Header("Authorization"),
@@ -299,6 +307,14 @@ func (s *Server) authenticate(api huma.API) func(ctx huma.Context, next func(hum
 
 		// Known before it is decided whether they may: a refusal is logged
 		// with who was refused.
+		if audit := kit.AuditOf(ctx.Context()); audit != nil {
+			audit.Who = id.Principal
+		}
+		// A parent's PIN sent with this write makes it theirs, before the
+		// capability and the lock are asked: a right one passes both.
+		if id, ok = s.asParent(api, ctx, id); !ok {
+			return
+		}
 		if audit := kit.AuditOf(ctx.Context()); audit != nil {
 			audit.Who = id.Principal
 		}
@@ -373,6 +389,9 @@ func (s *Server) recordRequest(
 			kit.Count("status", status),
 			{Label: "operation", Value: op.Summary},
 		},
+	}
+	if note.ParentPIN {
+		entry.Facts = append(entry.Facts, kit.Fact{Label: "signed in", Value: "a parent PIN for this request"})
 	}
 	if entry.Code != "" {
 		entry.Err = note.Err

@@ -3,9 +3,7 @@ package httpapi
 import (
 	"context"
 	"errors"
-	"math"
 	"net/http"
-	"strconv"
 
 	"github.com/coltoneshaw/homedashboard/internal/kit"
 
@@ -192,18 +190,8 @@ func (s *Server) startPinSession(ctx context.Context, in *startPinSessionInput) 
 	if errors.Is(err, store.ErrNotFound) {
 		return nil, huma.Error404NotFound("That person is not here.")
 	}
-	if errors.Is(err, auth.ErrNotParent) {
-		return nil, huma.Error403Forbidden("That is not a parent's PIN.")
-	}
-	if pinErr, ok := errors.AsType[*auth.PinError](err); ok {
-		if pinErr.Refused {
-			seconds := int(math.Ceil(pinErr.RetryAfter.Seconds()))
-			return nil, huma.ErrorWithHeaders(
-				huma.Error429TooManyRequests(pinErr.Message()),
-				http.Header{"Retry-After": {strconv.Itoa(seconds)}},
-			)
-		}
-		return nil, huma.Error401Unauthorized(pinErr.Message())
+	if refusal := pinRefusalError(err); refusal != nil {
+		return nil, refusal
 	}
 	if err != nil {
 		return nil, kit.Fail(ctx, s.log, err)

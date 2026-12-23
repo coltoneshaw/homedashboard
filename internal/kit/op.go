@@ -60,6 +60,10 @@ const (
 	schemeDevice  = "device"
 	schemeSSO     = "sso"
 	schemeService = "serviceToken"
+	// schemeParentPIN is named in the document but asked by no operation: it
+	// is not a way in by itself, only beside an enrolled screen's device
+	// token, and only on a write.
+	schemeParentPIN = "parentPin"
 )
 
 // Op builds an operation. It is the only way to build one, so none can be
@@ -152,6 +156,13 @@ func SecuritySchemes() map[string]*huma.SecurityScheme {
 		schemeService: {
 			Type: "http", Scheme: "bearer",
 			Description: "A service token made in Admin, Devices.",
+		},
+		schemeParentPIN: {
+			Type: "apiKey", In: "header", Name: auth.ParentPINHeader,
+			Description: "A parent's PIN, sent with one write from an enrolled screen beside its device token. That " +
+				"request alone runs as the parent, with no session opened or ended; a wrong PIN counts toward the " +
+				"screen's lock as at sign-in. Refused with 400 on a read and on operations open to anyone or that " +
+				"work while locked. Never logged.",
 		},
 	}
 }

@@ -48,6 +48,9 @@ type Audit struct {
 	Err error
 	// Read is set by the server when the request only reads.
 	Read bool
+	// ParentPIN is set when Who was proven by a parent's PIN sent with this
+	// request alone, not by a session.
+	ParentPIN bool
 }
 
 // ClientLeft says a failure is a reader going away: the request is a read,
