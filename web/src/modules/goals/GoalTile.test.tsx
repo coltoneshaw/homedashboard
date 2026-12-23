@@ -54,15 +54,40 @@ describe('GoalTile', () => {
   // A 1x1 gives way a part at a time: the streak first, then the drawing,
   // whose place the goal's number takes. `over` is what does not fit.
   it.each([
-    { name: 'all of it fits', over: 'nothing', hasStreak: true, hasDrawing: true },
-    { name: 'the streak does not', over: 'streak', hasStreak: false, hasDrawing: true },
-    { name: 'the drawing does not either', over: 'all', hasStreak: false, hasDrawing: false },
-  ])('a 1x1 where $name', async ({ over, hasStreak, hasDrawing }) => {
+    { name: 'all of it fits', over: 'nothing', hasStreak: true, hasDrawing: true, isShort: false },
+    {
+      name: 'the streak does not',
+      over: 'streak',
+      hasStreak: false,
+      hasDrawing: true,
+      isShort: false,
+    },
+    {
+      name: 'the drawing does not either',
+      over: 'drawing',
+      hasStreak: false,
+      hasDrawing: false,
+      isShort: false,
+    },
+    {
+      name: 'the whole title does not either',
+      over: 'all',
+      hasStreak: false,
+      hasDrawing: false,
+      isShort: true,
+    },
+  ])('a 1x1 where $name', async ({ over, hasStreak, hasDrawing, isShort }) => {
+    const order = ['nothing', 'streak', 'drawing', 'all'];
     vi.spyOn(HTMLElement.prototype, 'scrollHeight', 'get').mockImplementation(function (
       this: HTMLElement,
     ) {
-      if (over === 'all') return 1;
-      return over === 'streak' && this.textContent.includes('week streak') ? 1 : 0;
+      const reach = order.indexOf(over);
+      const hasLong = this.querySelector('[data-whole-on-tap]') === null;
+      const isOver =
+        (reach >= 1 && this.textContent.includes('week streak')) ||
+        (reach >= 2 && this.querySelector('[role="progressbar"]') !== null) ||
+        (reach >= 3 && hasLong && this.textContent.includes('4 of 12 books'));
+      return isOver ? 1 : 0;
     });
     const streak = goalStreak({ count: 5, best: 5, label: '5 week streak' });
     const detail = goalDetail({ tracks: [goalTrack({ streak, standing: '4 of 12 books' })] });
@@ -73,6 +98,9 @@ describe('GoalTile', () => {
     expect(screen.queryByRole('progressbar') !== null).toBe(hasDrawing);
     // Drawn or not, the tile says how far the goal is.
     if (!hasDrawing) expect(screen.getByText('4 of 12 books')).toBeVisible();
+    // Last, the title holds to one line, whole a press away.
+    const heading = screen.getByRole('heading', { name: detail.title });
+    expect(heading.dataset['wholeOnTap'] !== undefined).toBe(isShort);
   });
 
   it('opens the goal from the line that counts its steps', async () => {
