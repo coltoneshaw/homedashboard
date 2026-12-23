@@ -109,7 +109,7 @@ func TestConnectSyncAndRefreshAgainstTheStandIn(t *testing.T) {
 	if got := budget(); got.State != "connected" || tokens.Load() != 2 {
 		t.Fatalf("after a refresh: %+v, token calls %d", got, tokens.Load())
 	}
-	stale, err := http.PostForm(server.URL+"/oauth/token", url.Values{"grant_type": {"refresh_token"}, "refresh_token": {"mock-refresh-1"}})
+	stale, err := server.Client().PostForm(server.URL+"/oauth/token", url.Values{"grant_type": {"refresh_token"}, "refresh_token": {"mock-refresh-1"}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -135,7 +135,7 @@ func TestTheStandInRefusesAnyOtherSecret(t *testing.T) {
 	}
 	_ = started.Body.Close()
 	for name, secret := range map[string]string{"mock": ynab.ClientSecret, "real": "a-real-secret", "none": ""} {
-		resp, err := http.PostForm(server.URL+"/oauth/token", url.Values{
+		resp, err := server.Client().PostForm(server.URL+"/oauth/token", url.Values{
 			"grant_type": {"authorization_code"}, "code": {ynab.Code}, "redirect_uri": {"http://wall.test/back"}, "client_id": {ynab.ClientID}, "client_secret": {secret},
 		})
 		if err != nil {

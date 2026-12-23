@@ -408,6 +408,8 @@ func TestTwoSpendsRacingForTheLastStars(t *testing.T) {
 	statuses := make([]int, racers)
 	errs := make([]error, racers)
 	start := make(chan struct{})
+	hc := &http.Client{Transport: &http.Transport{}}
+	t.Cleanup(hc.CloseIdleConnections)
 	var wg sync.WaitGroup
 	for i := range clients {
 		wg.Go(func() {
@@ -420,7 +422,7 @@ func TestTwoSpendsRacingForTheLastStars(t *testing.T) {
 			}
 			req.Header.Set("Content-Type", "application/json")
 			clients[i].Sign(req)
-			resp, err := http.DefaultClient.Do(req)
+			resp, err := hc.Do(req)
 			if err != nil {
 				errs[i] = err
 				return

@@ -47,7 +47,7 @@ func signedIn(t *testing.T, account string) *client {
 
 func (c *client) form(values url.Values) *http.Response {
 	c.t.Helper()
-	resp, err := http.PostForm(c.server.URL+"/token", values)
+	resp, err := c.server.Client().PostForm(c.server.URL+"/token", values)
 	if err != nil {
 		c.t.Fatal(err)
 	}
@@ -76,7 +76,7 @@ func (c *client) call(method, path, body string, want int, into any) {
 		c.t.Fatal(err)
 	}
 	req.Header.Set("Authorization", "Bearer "+c.token)
-	resp, err := http.DefaultClient.Do(req)
+	resp, err := c.server.Client().Do(req)
 	if err != nil {
 		c.t.Fatal(err)
 	}

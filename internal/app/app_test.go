@@ -59,6 +59,7 @@ var enrolLink = regexp.MustCompile(`http://wall\.test/enroll#(\S+)`)
 type browser struct {
 	t       *testing.T
 	url     string
+	client  *http.Client
 	cookies map[string]string
 }
 
@@ -82,7 +83,7 @@ func (b *browser) do(method, path string, body any) *http.Response {
 	for name, value := range b.cookies {
 		req.AddCookie(&http.Cookie{Name: name, Value: value})
 	}
-	resp, err := http.DefaultClient.Do(req)
+	resp, err := b.client.Do(req)
 	if err != nil {
 		b.t.Fatal(err)
 	}
@@ -100,7 +101,7 @@ func TestAnEmptyDatabaseReachesAdminWithTwoCommands(t *testing.T) {
 	a := newApp(t, storetest.OpenAt(t, clock.Fixed(testNow)), clock.Fixed(testNow))
 	srv := httptest.NewServer(a.Handler())
 	t.Cleanup(srv.Close)
-	b := &browser{t: t, url: srv.URL, cookies: map[string]string{}}
+	b := &browser{t: t, url: srv.URL, client: srv.Client(), cookies: map[string]string{}}
 
 	// Nothing is set up: the API says so.
 	if resp := b.do(http.MethodGet, "/api/v1/people/details", nil); resp.StatusCode != http.StatusUnauthorized {
@@ -332,7 +333,7 @@ func TestASeededKidOpensTheirMoneyPage(t *testing.T) {
 	}
 	srv := httptest.NewServer(a.Handler())
 	t.Cleanup(srv.Close)
-	b := &browser{t: t, url: srv.URL, cookies: map[string]string{}}
+	b := &browser{t: t, url: srv.URL, client: srv.Client(), cookies: map[string]string{}}
 	if resp := b.do(http.MethodPost, "/api/v1/session/device", wire.EnrollDevice{Token: link[1]}); resp.StatusCode != http.StatusNoContent {
 		t.Fatalf("enrolling: status %d", resp.StatusCode)
 	}
@@ -492,6 +493,8 @@ func TestRunServesAndShutsDown(t *testing.T) {
 	go func() { done <- a.Run(ctx, ln, "test") }()
 	base := "http://" + ln.Addr().String()
 
+	hc := &http.Client{Transport: &http.Transport{}}
+	t.Cleanup(hc.CloseIdleConnections)
 	get := func(path string) *http.Response {
 		t.Helper()
 		req, err := http.NewRequestWithContext(t.Context(), http.MethodGet, base+path, http.NoBody)
@@ -499,7 +502,7 @@ func TestRunServesAndShutsDown(t *testing.T) {
 			t.Fatal(err)
 		}
 		req.AddCookie(&http.Cookie{Name: "hd_device", Value: token})
-		resp, err := http.DefaultClient.Do(req)
+		resp, err := hc.Do(req)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -545,7 +548,8 @@ func TestRunServesAndShutsDown(t *testing.T) {
 	case <-time.After(5 * time.Second):
 		t.Fatal("Run did not return within 5 seconds of being told to stop")
 	}
-	if _, err := http.Get(base + "/healthz"); err == nil {
+	if resp, err := hc.Get(base + "/healthz"); err == nil {
+		_ = resp.Body.Close()
 		t.Fatal("the server is still listening after Run returned")
 	}
 }

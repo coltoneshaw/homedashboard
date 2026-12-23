@@ -39,7 +39,9 @@ func stream(t *testing.T, c *apitest.Client, baseURL string) <-chan liveMessage 
 		t.Fatal(err)
 	}
 	c.Sign(req)
-	resp, err := http.DefaultClient.Do(req)
+	hc := &http.Client{Transport: &http.Transport{}}
+	t.Cleanup(hc.CloseIdleConnections)
+	resp, err := hc.Do(req)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -172,7 +174,9 @@ func TestEventStreamOutlivesTheWriteTimeout(t *testing.T) {
 	baseURL := "http://" + ln.Addr().String()
 
 	// The timeout is real: an ordinary request on this server still works.
-	resp, err := http.Get(baseURL + "/healthz")
+	hc := &http.Client{Transport: &http.Transport{}}
+	t.Cleanup(hc.CloseIdleConnections)
+	resp, err := hc.Get(baseURL + "/healthz")
 	if err != nil {
 		t.Fatal(err)
 	}
