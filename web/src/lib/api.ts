@@ -4,6 +4,7 @@ error handling has one shape: a non-2xx answer becomes an ApiError carrying
 the status and the server's own explanation.
 */
 
+import { isOpenWhileLeaving } from './leaving';
 import { throughLock } from './lock';
 import { throughParent } from './parentPin';
 import type { Routes } from './routes';
@@ -256,6 +257,10 @@ export async function call<R extends Route>(
   route: R,
   input: RouteInput<R> | undefined,
 ): Promise<Routes[R]['response']> {
+  // A sign-out on its way: the screen is a bare wall and asks nothing else. A
+  // screen sees this only after a touch found the server away (photos cover
+  // it otherwise), so it says what it says then.
+  if (!isOpenWhileLeaving(route)) throw new ApiError(0, 'The server cannot be reached.');
   const [method = 'GET', template = ''] = route.split(' ', 2);
   const sent: Sent = input ?? {};
   const response = await send(method, urlOf(template, sent), sent.body);

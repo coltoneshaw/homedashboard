@@ -9,11 +9,18 @@ export const MORNING = '2026-12-14T07:30:00-06:00';
 export const EVENING = '2026-12-14T19:30:00-06:00';
 
 /**
-The address of the evening server: the next port after the main one.
+How far the evening server's port is from the main one. Not the next port:
+with WORKER set, every worker's browser test is on 9400 + N, so main + 1 is
+the next worker's main port.
+*/
+const EVENING_OFFSET = 100;
+
+/**
+The address of the evening server: the main port plus EVENING_OFFSET.
 */
 export function eveningAddress(address: string) {
   const at = address.lastIndexOf(':');
-  return `${address.slice(0, at)}:${Number(address.slice(at + 1)) + 1}`;
+  return `${address.slice(0, at)}:${Number(address.slice(at + 1)) + EVENING_OFFSET}`;
 }
 
 export const mainAddress = process.env['E2E_ADDR'] ?? '127.0.0.1:8180';

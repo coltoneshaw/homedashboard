@@ -206,6 +206,7 @@ A worker (a person or an agent working beside others) picks a slot with one vari
 | Server | 8080 (main) or 8100 + slot | 8400 + N |
 | Vite | 5173 (main) or 5200 + slot | 5400 + N |
 | Browser test | the server's port + 1000 | 9400 + N |
+| Browser test, evening server (the Today journey's 19:30) | the browser test's port + 100 | 9500 + N |
 | Test server | compose project `homedashboard-test` on 5450, shared | `homedashboard-test-w<N>` on 5460 + N, the worker's own |
 
 ```bash

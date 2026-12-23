@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { refuse, stubApi } from '@/test/renderUi';
-import { health, todoList } from '@/test/wireFixtures';
+import { health, session, todoList } from '@/test/wireFixtures';
 import { api, ApiError } from './api';
+import { setLeaving } from './leaving';
 
 describe('api', () => {
   it('returns the decoded body', async () => {
@@ -68,5 +69,34 @@ describe('api, building the address', () => {
     await api('GET /todos', { query: { personId: 3, date: '2026-12-14' } });
     await api('GET /boards/{key}', { path: { key: 'me.3/x' } });
     expect(asked).toEqual(['todos?', 'todos?personId=3&date=2026-12-14', 'board me.3/x']);
+  });
+});
+
+describe('api, while a sign-out is on its way', () => {
+  it.each([
+    { route: 'GET /health' as const, sent: false },
+    { route: 'GET /session' as const, sent: true },
+  ])('$route is sent: $sent', async ({ route, sent }) => {
+    let asked = 0;
+    stubApi({
+      'GET /health': () => {
+        asked += 1;
+        return health();
+      },
+      'GET /session': () => {
+        asked += 1;
+        return session();
+      },
+    });
+    setLeaving(true);
+    try {
+      const answer = api(route);
+      await (sent
+        ? expect(answer).resolves.toBeDefined()
+        : expect(answer).rejects.toThrow(ApiError));
+      expect(asked).toBe(sent ? 1 : 0);
+    } finally {
+      setLeaving(false);
+    }
   });
 });

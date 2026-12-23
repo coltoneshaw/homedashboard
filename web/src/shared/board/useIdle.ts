@@ -1,4 +1,6 @@
-import { createContext, useEffect, useEffectEvent } from 'react';
+import { createContext, use, useEffect, useEffectEvent } from 'react';
+import { useIsUnsaved } from '@/lib/unsaved';
+import { useSession } from './useSession';
 
 /**
 What says someone is at the screen: a touch, a key, a scroll.
@@ -39,8 +41,30 @@ export function useIdle(seconds: number, onIdle: () => void): void {
 
 /**
 How long the page on the screen keeps whoever is here: `'long'` on a page
-read without touching (a review the family talks through), which keeps them
-for a PIN session's idle time. Set by `Page` from its `stay`, read by the
-shell's `HereHost`.
+read without touching (a review the family talks through), and `'parent'` in
+a parent's place (Admin), both for a PIN session's idle time. Set by `Page`
+from its `stay` and by `ParentPlace`, read by the shell's hosts.
 */
-export const StayContext = createContext<'long' | undefined>(undefined);
+export const StayContext = createContext<'long' | 'parent' | undefined>(undefined);
+
+/**
+The longest a form's unsaved text keeps a screen from going idle: past ten
+minutes with no touch or key the wall forgets who is here and goes to its
+photos whatever is typed, so a half-typed key does not sit on a wall.
+*/
+export const unsavedLimitSeconds = 10 * 60;
+
+/**
+How long this screen waits with nobody touching it: the screen's idle
+seconds, a PIN session's on a page that stays long or in a parent's place,
+and at least `unsavedLimitSeconds` while a form has unsaved text. Zero while
+the server has not said.
+*/
+export function useIdleSeconds(): number {
+  const session = useSession().data;
+  const stay = use(StayContext);
+  const isUnsaved = useIsUnsaved();
+  const seconds = (stay === undefined ? session?.idleSeconds : session?.pinIdleSeconds) ?? 0;
+  if (seconds <= 0) return 0;
+  return isUnsaved ? Math.max(seconds, unsavedLimitSeconds) : seconds;
+}
