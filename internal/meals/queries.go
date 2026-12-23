@@ -1,0 +1,225 @@
+package meals
+
+import (
+	"context"
+	"fmt"
+	"time"
+
+	"github.com/coltoneshaw/homedashboard/internal/store"
+)
+
+// recipe is one row of meal_recipes.
+type recipe struct {
+	ID           int64
+	Title        string
+	Description  string
+	SourceID     *string
+	SourceAt     *time.Time
+	Servings     int
+	PrepMin      int
+	CookMin      int
+	Note         string
+	SourceURL    string
+	CookPersonID *int64
+}
+
+const recipeColumns = `id, title, description, source_id, source_updated_at, servings, prep_min, cook_min, note, source_url, cook_person_id`
+
+func scanRecipe(row store.Row) (recipe, error) {
+	var r recipe
+	err := row.Scan(&r.ID, &r.Title, &r.Description, &r.SourceID, &r.SourceAt, &r.Servings, &r.PrepMin, &r.CookMin, &r.Note, &r.SourceURL, &r.CookPersonID)
+	return r, err
+}
+
+// ingredient is one row of meal_recipe_ingredients. Milli is the quantity in
+// thousandths, nil for none.
+type ingredient struct {
+	ID    int64
+	Name  string
+	Text  string
+	Milli *int64
+	Unit  string
+	Note  string
+}
+
+func scanIngredient(row store.Row) (ingredient, error) {
+	var i ingredient
+	err := row.Scan(&i.ID, &i.Name, &i.Text, &i.Milli, &i.Unit, &i.Note)
+	return i, err
+}
+
+// step is one row of meal_recipe_steps and the ingredient ids it uses.
+type step struct {
+	ID   int64
+	Text string
+	Uses []int64
+}
+
+// prepStep is one row of meal_prep_templates. AtTime is HH:MM or nil.
+type prepStep struct {
+	ID         int64
+	Text       string
+	DaysBefore int
+	AtTime     *string
+}
+
+func scanPrep(row store.Row) (prepStep, error) {
+	var p prepStep
+	err := row.Scan(&p.ID, &p.Text, &p.DaysBefore, &p.AtTime)
+	return p, err
+}
+
+// listRecipes returns the recipes that are not archived, by title.
+func listRecipes(ctx context.Context, q store.Querier) ([]recipe, error) {
+	return store.QueryAll(ctx, q, "list recipes", scanRecipe,
+		`SELECT `+recipeColumns+` FROM meal_recipes WHERE archived_at IS NULL ORDER BY lower(title), id`)
+}
+
+// countRecipes is how many recipes are not archived.
+func countRecipes(ctx context.Context, q store.Querier) (int, error) {
+	return store.QueryOne(ctx, q, "count recipes", store.Value[int],
+		`SELECT count(*) FROM meal_recipes WHERE archived_at IS NULL`)
+}
+
+// getRecipe returns one recipe that is not archived. ErrNotFound otherwise.
+func getRecipe(ctx context.Context, q store.Querier, id int64) (recipe, error) {
+	return store.QueryOne(ctx, q, fmt.Sprintf("get recipe %d", id), scanRecipe,
+		`SELECT `+recipeColumns+` FROM meal_recipes WHERE id = $1 AND archived_at IS NULL`, id)
+}
+
+// recipeByTitle returns a recipe that is not archived by its title.
+func recipeByTitle(ctx context.Context, q store.Querier, title string) (recipe, error) {
+	return store.QueryOne(ctx, q, "recipe by title", scanRecipe,
+		`SELECT `+recipeColumns+` FROM meal_recipes WHERE title = $1 AND archived_at IS NULL ORDER BY id LIMIT 1`, title)
+}
+
+// insertRecipe adds a recipe row. ErrReferenced when the cook is not a person;
+// ErrConflict when the source id is taken.
+func insertRecipe(ctx context.Context, q store.Querier, r *recipe, at time.Time) (int64, error) {
+	return store.QueryOne(ctx, q, "insert recipe", store.Value[int64], `
+		INSERT INTO meal_recipes (title, description, source_id, source_updated_at, servings, prep_min, cook_min,
+		                          note, source_url, cook_person_id, created_at, updated_at)
+		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $11)
+		RETURNING id`,
+		r.Title, r.Description, r.SourceID, r.SourceAt, r.Servings, r.PrepMin, r.CookMin, r.Note, r.SourceURL, r.CookPersonID, at)
+}
+
+// updateSourced rewrites what the source owns of a recipe: not the cook. It
+// brings an archived recipe back. ErrNotFound when there is no such row.
+func updateSourced(ctx context.Context, q store.Querier, r *recipe, at time.Time) error {
+	return store.ExecOne(ctx, q, fmt.Sprintf("update recipe %d", r.ID), `
+		UPDATE meal_recipes
+		SET title = $2, description = $3, source_updated_at = $4, servings = $5, prep_min = $6, cook_min = $7,
+		    note = $8, source_url = $9, archived_at = NULL, updated_at = $10
+		WHERE id = $1`,
+		r.ID, r.Title, r.Description, r.SourceAt, r.Servings, r.PrepMin, r.CookMin, r.Note, r.SourceURL, at)
+}
+
+// recipeBySource finds a recipe by the source's id, archived or not.
+// ErrNotFound when there is none.
+func recipeBySource(ctx context.Context, q store.Querier, sourceID string) (recipe, error) {
+	return store.QueryOne(ctx, q, "recipe by source", scanRecipe,
+		`SELECT `+recipeColumns+` FROM meal_recipes WHERE source_id = $1 FOR UPDATE`, sourceID)
+}
+
+// archiveBySource retires a recipe by the source's id. ErrNotFound when it is
+// archived or gone.
+func archiveBySource(ctx context.Context, q store.Querier, sourceID string, at time.Time) error {
+	return store.ExecOne(ctx, q, "archive recipe by source",
+		`UPDATE meal_recipes SET archived_at = $2, updated_at = $2 WHERE source_id = $1 AND archived_at IS NULL`, sourceID, at)
+}
+
+// clearRecipeChildren removes a recipe's ingredients and steps, which the
+// source owns. What a step uses goes with them. The prep steps are ours and
+// stay.
+func clearRecipeChildren(ctx context.Context, q store.Querier, id int64) error {
+	for _, table := range []string{"meal_recipe_steps", "meal_recipe_ingredients"} {
+		if err := store.Exec(ctx, q, "clear "+table, `DELETE FROM `+table+` WHERE recipe_id = $1`, id); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// insertIngredient adds an ingredient and returns its id.
+func insertIngredient(ctx context.Context, q store.Querier, recipeID int64, order int, i ingredient) (int64, error) {
+	return store.QueryOne(ctx, q, "insert ingredient", store.Value[int64], `
+		INSERT INTO meal_recipe_ingredients (recipe_id, sort_order, name, original_text, quantity_milli, unit, note)
+		VALUES ($1, $2, $3, $4, $5, $6, $7)
+		RETURNING id`,
+		recipeID, order, i.Name, i.Text, i.Milli, i.Unit, i.Note)
+}
+
+// insertStep adds a step and the ingredients it uses.
+func insertStep(ctx context.Context, q store.Querier, recipeID int64, order int, text string, uses []int64) error {
+	id, err := store.QueryOne(ctx, q, "insert step", store.Value[int64], `
+		INSERT INTO meal_recipe_steps (recipe_id, sort_order, text) VALUES ($1, $2, $3) RETURNING id`,
+		recipeID, order, text)
+	if err != nil {
+		return err
+	}
+	for _, ing := range uses {
+		if err := store.Exec(ctx, q, "insert step ingredient", `
+			INSERT INTO meal_recipe_step_ingredients (step_id, ingredient_id, recipe_id) VALUES ($1, $2, $3)`,
+			id, ing, recipeID); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// insertPrep adds a prep step.
+func insertPrep(ctx context.Context, q store.Querier, recipeID int64, order int, p prepStep) error {
+	return store.Exec(ctx, q, "insert prep step", `
+		INSERT INTO meal_prep_templates (recipe_id, sort_order, text, days_before, at_time)
+		VALUES ($1, $2, $3, $4, $5::time)`,
+		recipeID, order, p.Text, p.DaysBefore, p.AtTime)
+}
+
+// recipeIngredients lists a recipe's ingredients in order.
+func recipeIngredients(ctx context.Context, q store.Querier, recipeID int64) ([]ingredient, error) {
+	return store.QueryAll(ctx, q, "list ingredients", scanIngredient, `
+		SELECT id, name, original_text, quantity_milli, unit, note FROM meal_recipe_ingredients
+		WHERE recipe_id = $1 ORDER BY sort_order, id`, recipeID)
+}
+
+// recipeSteps lists a recipe's steps in order, each with the ids it uses.
+func recipeSteps(ctx context.Context, q store.Querier, recipeID int64) ([]step, error) {
+	steps, err := store.QueryAll(ctx, q, "list steps", func(r store.Row) (step, error) {
+		var s step
+		err := r.Scan(&s.ID, &s.Text)
+		return s, err
+	}, `SELECT id, text FROM meal_recipe_steps WHERE recipe_id = $1 ORDER BY sort_order, id`, recipeID)
+	if err != nil {
+		return nil, err
+	}
+	type use struct{ step, ingredient int64 }
+	uses, err := store.QueryAll(ctx, q, "list step ingredients", func(r store.Row) (use, error) {
+		var u use
+		err := r.Scan(&u.step, &u.ingredient)
+		return u, err
+	}, `
+		SELECT u.step_id, u.ingredient_id
+		FROM meal_recipe_step_ingredients u
+		JOIN meal_recipe_ingredients i ON i.id = u.ingredient_id
+		WHERE u.recipe_id = $1 ORDER BY i.sort_order, i.id`, recipeID)
+	if err != nil {
+		return nil, err
+	}
+	at := make(map[int64]int, len(steps))
+	for i := range steps {
+		steps[i].Uses = []int64{}
+		at[steps[i].ID] = i
+	}
+	for _, u := range uses {
+		steps[at[u.step]].Uses = append(steps[at[u.step]].Uses, u.ingredient)
+	}
+	return steps, nil
+}
+
+// recipePrep lists a recipe's prep steps in order.
+func recipePrep(ctx context.Context, q store.Querier, recipeID int64) ([]prepStep, error) {
+	return store.QueryAll(ctx, q, "list prep steps", scanPrep, `
+		SELECT id, text, days_before, to_char(at_time, 'HH24:MI') FROM meal_prep_templates
+		WHERE recipe_id = $1 ORDER BY sort_order, id`, recipeID)
+}

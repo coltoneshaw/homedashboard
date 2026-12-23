@@ -308,3 +308,11 @@ A task is a plain to-do: a title, one person, an optional day it is due and an o
 - **Caps.** A person may have 50 open tasks. Un-ticking one is always allowed, so a person can end with more than 50 open until they finish some.
 - **Events.** `tasks.added`, `tasks.changed` and `tasks.removed` tell `me`, `todos` and `people`. A tick publishes `tasks.ticked` or `tasks.unticked` on the same topics, from the source, because the to-do route tells nobody for a source.
 - **How a task shows as a to-do.** An open task is a to-do on the day it is due. A task with no day is due today and stays on each day's list until it is ticked. A task whose day has passed is `late` until it is ticked, and one due later is `later`. A tick shows on the day it was ticked and is gone the next day. The list is late first, then today or no day, then later; by day, then by when it was added. Each person's tasks are one thing a parent can show or hide, under everyone's to-dos.
+
+## 11. Meals
+
+Recipes come from Mealie and are read-only here: `GET /meals/recipes` lists them and `GET /meals/recipes/{id}` answers one with its ingredients, steps and prep steps. Nothing writes a recipe through the API; the sync calls `meals.Upsert` and `meals.ArchiveSource`, which replace what the source owns and leave the cook and the prep steps alone.
+
+- **Quantities are text and an absent one means the line does not scale.** An ingredient with no quantity has the field absent, never an empty string, and its words are in `name` and `text`. A client never does arithmetic on the quantity text: to scale, it asks the server with `?servings=N`, which scales only the ingredients that have a quantity. `servings` in the answer is the N asked and `baseServings` is the recipe's own; without the query they are equal.
+- **Caps.** The sync refuses a recipe, whole, with more than 60 ingredients or 40 steps, and a new one past 500 recipes. A prep step is a parent's own, at most 10 per recipe.
+
