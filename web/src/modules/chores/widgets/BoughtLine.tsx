@@ -27,13 +27,16 @@ export function BoughtLine({ last }: { last: Redemption }) {
   }
   const who = family.people.find((person) => person.id === last.personId)?.name;
   const when = agoWords(last.at, today, timezone);
-  const isParent = here.person?.isKid === false;
+  const undoer = {
+    isParent: here.person?.isKid === false,
+    ...(here.person && { personId: here.person.id }),
+  };
   return (
     <Stack gap="xs">
       <Text tone="quiet">{`${last.kind === 'spin' ? 'Spun' : 'Bought'} ${when}`}</Text>
       <Group gap="sm" wrap="nowrap" justify="space-between">
         <Text kind="strong">{who ? `${what}, by ${who}` : what}</Text>
-        {tried !== last.id && isUndoable(last, at, isParent) ? (
+        {tried !== last.id && isUndoable(last, at, undoer) ? (
           <Button
             kind="quiet"
             size="compact-sm"

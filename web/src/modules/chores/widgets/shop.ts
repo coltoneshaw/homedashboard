@@ -31,13 +31,27 @@ server decides; this only says when to stop offering.
 export const UNDO_MS = 5 * 60 * 1000;
 
 /**
-Whether to offer Undo on a choice: a buy not given back, while the server
-would still take it back from the one who chose (five minutes by its clock),
-or any time for a parent. The server decides; a refusal is shown in its words.
+Who is here, as Undo needs it: nobody (a bare wall), or the signed-in person
+and whether they are a parent.
 */
-export function isUndoable(last: Redemption, at: number, isParent: boolean): boolean {
+export interface Undoer {
+  personId?: number;
+  isParent: boolean;
+}
+
+/**
+Whether to offer Undo on a choice, as far as the screen can tell what the
+server allows: only a buy not given back; a parent any time; a signed-in
+person on their own buy, for five minutes by the server's clock; never at a
+bare wall for now. The server decides; a refusal is shown in its words.
+*/
+export function isUndoable(last: Redemption, at: number, here: Undoer): boolean {
+  if (last.kind !== 'buy' || last.isRefunded) return false;
+  if (here.isParent) return true;
   return (
-    last.kind === 'buy' && !last.isRefunded && (isParent || at - Date.parse(last.at) < UNDO_MS)
+    here.personId !== undefined &&
+    last.personId === here.personId &&
+    at - Date.parse(last.at) < UNDO_MS
   );
 }
 

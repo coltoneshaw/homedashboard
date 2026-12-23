@@ -1,5 +1,6 @@
 import { Stack } from '@mantine/core';
-import { useState } from 'react';
+import { useReducedMotion } from '@mantine/hooks';
+import { useEffect, useState } from 'react';
 import type { SheetProperties } from '@/shared/board';
 import type { RewardShop } from '@/lib/wire';
 import { Sheet, SpinWheel, Text } from '@/shared/ds';
@@ -9,14 +10,34 @@ import { BoughtLine } from './BoughtLine';
 import { turnTo } from './shop';
 import { useRewardChoice } from './useRewardChoice';
 
+/**
+The longest a turn runs (the wheel's transition is 4s): past it the prize shows
+even if the screen never said the wheel stopped.
+*/
+const LONGEST_TURN_MS = 5000;
+
 function Wheel({ shop }: { shop: RewardShop }) {
   const prizes = shop.rewards.filter((reward) => reward.isOnWheel);
   const [turn, setTurn] = useState(0);
+  // The spin whose prize is held back until the wheel comes to rest.
+  const [turning, setTurning] = useState<number>();
+  const isCalm = useReducedMotion();
   const choice = useRewardChoice((result) => {
     // The server picked the prize; the wheel only shows where it landed.
     const index = prizes.findIndex((prize) => prize.id === result.redemption.rewardId);
-    if (index !== -1) setTurn((from) => turnTo(from, index, prizes.length));
+    if (index === -1) return;
+    if (!isCalm) setTurning(result.redemption.id);
+    setTurn((from) => turnTo(from, index, prizes.length));
   });
+  useEffect(() => {
+    if (turning === undefined) return;
+    const timer = setTimeout(() => {
+      setTurning(undefined);
+    }, LONGEST_TURN_MS);
+    return () => {
+      clearTimeout(timer);
+    };
+  }, [turning]);
   if (prizes.length === 0) {
     return <Text tone="quiet">Nothing is on the wheel yet.</Text>;
   }
@@ -27,6 +48,10 @@ function Wheel({ shop }: { shop: RewardShop }) {
       <SpinWheel
         prizes={prizes.map((prize) => prize.title)}
         turn={turn}
+        isSpinning={turning !== undefined}
+        onLanded={() => {
+          setTurning(undefined);
+        }}
         {...(shop.starsToSpin === 0
           ? {
               onSpin: () => {
@@ -38,7 +63,7 @@ function Wheel({ shop }: { shop: RewardShop }) {
       {shop.starsToSpin > 0 ? (
         <Text tone="quiet">{`${String(shop.starsToSpin)} more ★ to spin`}</Text>
       ) : null}
-      {last?.kind === 'spin' ? <BoughtLine last={last} /> : null}
+      {last?.kind === 'spin' && last.id !== turning ? <BoughtLine last={last} /> : null}
       {choice.dialogs}
     </Stack>
   );

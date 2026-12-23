@@ -1,4 +1,4 @@
-import { screen, waitFor, within } from '@testing-library/react';
+import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 import type { RewardShop } from '@/lib/wire';
@@ -202,6 +202,34 @@ describe('RewardsTile', () => {
     expect(screen.getByRole('button', { name: 'Undo' })).toBeVisible();
   });
 
+  it('shows a buy made at the bare wall with no Undo there', async () => {
+    let isBought = false;
+    show(
+      '2x1',
+      {
+        'GET /rewards': () =>
+          rewardShop({
+            ...shop,
+            ...(isBought && {
+              lastRedemption: redemption({ id: 9, title: 'Pick the film', personId: 2, at: NOW }),
+            }),
+          }),
+        'POST /rewards/{id}/buy': () => {
+          isBought = true;
+          return redemptionResult();
+        },
+      },
+      'wall',
+    );
+    await userEvent.click(await screen.findByRole('button', { name: 'Get it: Pick the film' }));
+    const faces = await screen.findByRole('dialog', { name: 'Who is it?' });
+    await userEvent.click(within(faces).getByRole('button', { name: /Jo/ }));
+    const ask = await screen.findByRole('dialog', { name: /Spend/ });
+    await userEvent.click(within(ask).getByRole('button', { name: 'Get it' }));
+    expect(await screen.findByText('Pick the film, by Jo')).toBeVisible();
+    expect(screen.queryByRole('button', { name: 'Undo' })).toBeNull();
+  });
+
   it.each([
     {
       name: 'a kid just after buying',
@@ -222,10 +250,28 @@ describe('RewardsTile', () => {
       undo: true,
     },
     {
-      name: 'the bare wall just after buying',
+      name: 'a kid on a sibling buy, just after',
+      who: 'kid' as const,
+      last: redemption({ personId: 4, at: AGO[1] }),
+      undo: false,
+    },
+    {
+      name: 'a parent on a buy nobody was named for',
+      who: 'parent' as const,
+      last: redemption({ at: AGO[60] }),
+      undo: true,
+    },
+    {
+      name: 'the bare wall on a named buy, just after',
+      who: 'wall' as const,
+      last: redemption({ personId: 3, at: AGO[1] }),
+      undo: false,
+    },
+    {
+      name: 'the bare wall on a buy nobody was named for, just after',
       who: 'wall' as const,
       last: redemption({ at: AGO[1] }),
-      undo: true,
+      undo: false,
     },
     {
       name: 'a spin, even just after',
@@ -263,7 +309,7 @@ describe('RewardsTile', () => {
     show(
       '2x2',
       {
-        'GET /rewards': shopOf({ lastRedemption: redemption({ id: 7, at: AGO[1] }) }),
+        'GET /rewards': shopOf({ lastRedemption: redemption({ id: 7, personId: 3, at: AGO[1] }) }),
         'DELETE /rewards/redemptions/{id}': ({ path }) => {
           sent.push(path['id']);
           return answer();
@@ -335,7 +381,12 @@ describe('WheelSheet', () => {
       const ask = await screen.findByRole('dialog', { name: 'Spend 20 stars on a spin?' });
       expect(within(ask).getByText(forWhom)).toBeVisible();
       await userEvent.dblClick(within(ask).getByRole('button', { name: 'Spin' }));
-      expect(await screen.findAllByText('Won Stay up late.')).not.toHaveLength(0);
+      // The prize waits for the wheel to come to rest.
+      expect(await screen.findByText('20 ★ a spin, 0 ★ to spend')).toBeVisible();
+      const sheet = screen.getByRole('dialog', { name: 'Spin the wheel' });
+      expect(within(sheet).queryByText('Won Stay up late.')).toBeNull();
+      fireEvent.transitionEnd(within(sheet).getByRole('img', { name: /Reward wheel/ }));
+      expect(await within(sheet).findByText('Won Stay up late.')).toBeVisible();
       expect(sent).toEqual([body]);
       expect(screen.queryByRole('button', { name: 'Undo' })).toBeNull();
     },
