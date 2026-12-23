@@ -74,14 +74,22 @@ func TestEveryKindInEveryLife(t *testing.T) {
 
 	// What each kind reads while open: the kernel's, and the same again
 	// once it is closed and opened again.
-	countOpen := lifeWant{state: "active", chip: "On track", health: "on_track", standing: "5 of 10 miles",
-		running: true, ask: true, current: 5000, target: 10000, inBox: true, counts: onTrack, open: 1}
-	habitOpen := lifeWant{state: "active", chip: "On track", health: "on_track", standing: "2 of 3 times", running: true, ask: true,
-		current: 2000, target: 3000, todos: 1, inBox: true, counts: onTrack, open: 1}
-	measureOpen := lifeWant{state: "active", chip: "On track", health: "on_track", standing: "2.0 min of 5.0 so far",
-		pace: true, running: true, current: 78000, target: 75000, inBox: true, counts: onTrack, open: 1}
-	listOpen := lifeWant{state: "active", chip: "Not started", health: "none", standing: "0 of 1 step",
-		pace: true, ask: true, todos: 1, inBox: true, counts: noStatus, open: 1}
+	countOpen := lifeWant{
+		state: "active", chip: "On track", health: "on_track", standing: "5 of 10 miles",
+		running: true, ask: true, current: 5000, target: 10000, inBox: true, counts: onTrack, open: 1,
+	}
+	habitOpen := lifeWant{
+		state: "active", chip: "On track", health: "on_track", standing: "2 of 3 times", running: true, ask: true,
+		current: 2000, target: 3000, todos: 1, inBox: true, counts: onTrack, open: 1,
+	}
+	measureOpen := lifeWant{
+		state: "active", chip: "On track", health: "on_track", standing: "2.0 min of 5.0 so far",
+		pace: true, running: true, current: 78000, target: 75000, inBox: true, counts: onTrack, open: 1,
+	}
+	listOpen := lifeWant{
+		state: "active", chip: "Not started", health: "none", standing: "0 of 1 step",
+		pace: true, ask: true, todos: 1, inBox: true, counts: noStatus, open: 1,
+	}
 	countdownOpen := lifeWant{state: "active", inBox: true, counts: none, open: 1}
 
 	type row struct {
@@ -90,47 +98,79 @@ func TestEveryKindInEveryLife(t *testing.T) {
 	}
 	rows := []row{
 		{"count", "open", countOpen},
-		{"count", "reached", lifeWant{state: "closed", outcome: "reached", chip: "Reached", health: "on_track",
-			standing: "5 of 10 miles", current: 5000, target: 10000, counts: onTrack}},
-		{"count", "missed", lifeWant{state: "closed", outcome: "missed", chip: "Not reached", health: "none",
-			standing: "5 of 10 miles", current: 5000, target: 10000, counts: noStatus}},
-		{"count", "dropped", lifeWant{state: "closed", outcome: "dropped", health: "none",
-			standing: "5 of 10 miles", current: 5000, target: 10000, counts: noStatus}},
-		{"count", "put away", lifeWant{state: "active", chip: "Put away", health: "none",
-			standing: "5 of 10 miles", current: 5000, target: 10000, inBox: true, counts: none}},
+		{"count", "reached", lifeWant{
+			state: "closed", outcome: "reached", chip: "Reached", health: "on_track",
+			standing: "5 of 10 miles", current: 5000, target: 10000, counts: onTrack,
+		}},
+		{"count", "missed", lifeWant{
+			state: "closed", outcome: "missed", chip: "Not reached", health: "none",
+			standing: "5 of 10 miles", current: 5000, target: 10000, counts: noStatus,
+		}},
+		{"count", "dropped", lifeWant{
+			state: "closed", outcome: "dropped", health: "none",
+			standing: "5 of 10 miles", current: 5000, target: 10000, counts: noStatus,
+		}},
+		{"count", "put away", lifeWant{
+			state: "active", chip: "Put away", health: "none",
+			standing: "5 of 10 miles", current: 5000, target: 10000, inBox: true, counts: none,
+		}},
 		{"count", "reopened", countOpen},
 
 		{"habit", "open", habitOpen},
-		{"habit", "reached", lifeWant{state: "closed", outcome: "reached", chip: "Reached", health: "on_track",
-			standing: "2 of 3 times", current: 2000, target: 3000, counts: onTrack}},
-		{"habit", "missed", lifeWant{state: "closed", outcome: "missed", chip: "Not reached", health: "none",
-			standing: "2 of 3 times", current: 2000, target: 3000, counts: noStatus}},
-		{"habit", "dropped", lifeWant{state: "closed", outcome: "dropped", health: "none",
-			standing: "2 of 3 times", current: 2000, target: 3000, counts: noStatus}},
-		{"habit", "put away", lifeWant{state: "active", chip: "Put away", health: "none",
-			standing: "2 of 3 times", current: 2000, target: 3000, inBox: true, counts: none}},
+		{"habit", "reached", lifeWant{
+			state: "closed", outcome: "reached", chip: "Reached", health: "on_track",
+			standing: "2 of 3 times", current: 2000, target: 3000, counts: onTrack,
+		}},
+		{"habit", "missed", lifeWant{
+			state: "closed", outcome: "missed", chip: "Not reached", health: "none",
+			standing: "2 of 3 times", current: 2000, target: 3000, counts: noStatus,
+		}},
+		{"habit", "dropped", lifeWant{
+			state: "closed", outcome: "dropped", health: "none",
+			standing: "2 of 3 times", current: 2000, target: 3000, counts: noStatus,
+		}},
+		{"habit", "put away", lifeWant{
+			state: "active", chip: "Put away", health: "none",
+			standing: "2 of 3 times", current: 2000, target: 3000, inBox: true, counts: none,
+		}},
 		{"habit", "reopened", habitOpen},
 
 		{"measure", "open", measureOpen},
-		{"measure", "reached", lifeWant{state: "closed", outcome: "reached", chip: "Reached", health: "on_track",
-			standing: "2.0 min of 5.0 so far", current: 78000, target: 75000, counts: onTrack}},
-		{"measure", "missed", lifeWant{state: "closed", outcome: "missed", chip: "Not reached", health: "none",
-			standing: "2.0 min of 5.0 so far", current: 78000, target: 75000, counts: noStatus}},
-		{"measure", "dropped", lifeWant{state: "closed", outcome: "dropped", health: "none",
-			standing: "2.0 min of 5.0 so far", current: 78000, target: 75000, counts: noStatus}},
-		{"measure", "put away", lifeWant{state: "active", chip: "Put away", health: "none",
-			standing: "2.0 min of 5.0 so far", current: 78000, target: 75000, inBox: true, counts: none}},
+		{"measure", "reached", lifeWant{
+			state: "closed", outcome: "reached", chip: "Reached", health: "on_track",
+			standing: "2.0 min of 5.0 so far", current: 78000, target: 75000, counts: onTrack,
+		}},
+		{"measure", "missed", lifeWant{
+			state: "closed", outcome: "missed", chip: "Not reached", health: "none",
+			standing: "2.0 min of 5.0 so far", current: 78000, target: 75000, counts: noStatus,
+		}},
+		{"measure", "dropped", lifeWant{
+			state: "closed", outcome: "dropped", health: "none",
+			standing: "2.0 min of 5.0 so far", current: 78000, target: 75000, counts: noStatus,
+		}},
+		{"measure", "put away", lifeWant{
+			state: "active", chip: "Put away", health: "none",
+			standing: "2.0 min of 5.0 so far", current: 78000, target: 75000, inBox: true, counts: none,
+		}},
 		{"measure", "reopened", measureOpen},
 
 		{"checklist", "open", listOpen},
-		{"checklist", "reached", lifeWant{state: "closed", outcome: "reached", chip: "Reached", health: "on_track",
-			standing: "0 of 1 step", counts: onTrack}},
-		{"checklist", "missed", lifeWant{state: "closed", outcome: "missed", chip: "Not reached", health: "none",
-			standing: "0 of 1 step", counts: noStatus}},
-		{"checklist", "dropped", lifeWant{state: "closed", outcome: "dropped", health: "none",
-			standing: "0 of 1 step", counts: noStatus}},
-		{"checklist", "put away", lifeWant{state: "active", chip: "Put away", health: "none",
-			standing: "0 of 1 step", inBox: true, counts: none}},
+		{"checklist", "reached", lifeWant{
+			state: "closed", outcome: "reached", chip: "Reached", health: "on_track",
+			standing: "0 of 1 step", counts: onTrack,
+		}},
+		{"checklist", "missed", lifeWant{
+			state: "closed", outcome: "missed", chip: "Not reached", health: "none",
+			standing: "0 of 1 step", counts: noStatus,
+		}},
+		{"checklist", "dropped", lifeWant{
+			state: "closed", outcome: "dropped", health: "none",
+			standing: "0 of 1 step", counts: noStatus,
+		}},
+		{"checklist", "put away", lifeWant{
+			state: "active", chip: "Put away", health: "none",
+			standing: "0 of 1 step", inBox: true, counts: none,
+		}},
 		{"checklist", "reopened", listOpen},
 
 		{"countdown", "open", countdownOpen},

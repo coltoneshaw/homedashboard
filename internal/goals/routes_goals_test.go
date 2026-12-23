@@ -528,4 +528,3 @@ func TestAStoppedGoalShowsItsOwnTarget(t *testing.T) {
 		})
 	}
 }
-
