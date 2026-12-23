@@ -7,6 +7,7 @@ import (
 
 	"github.com/danielgtaylor/huma/v2"
 
+	"github.com/coltoneshaw/homedashboard/internal/auth"
 	"github.com/coltoneshaw/homedashboard/internal/home"
 	"github.com/coltoneshaw/homedashboard/internal/outside"
 	"github.com/coltoneshaw/homedashboard/internal/store"
@@ -61,7 +62,13 @@ func Fail(ctx context.Context, log *slog.Logger, err error) error {
 		// Already an HTTP answer, from a helper such as ParseDate.
 		return err
 	case errors.Is(err, home.ErrNeedsParent):
-		return ParentNeededError()
+		// The marker is for a reader a parent could step in for. A proxy
+		// sign-in or a token has no screen to put a PIN into: the same
+		// refusal, without the type.
+		if auth.From(ctx).CanStepUp() {
+			return ParentNeededError()
+		}
+		return huma.Error403Forbidden(NeedsParentSentence)
 	case errors.Is(err, home.ErrForbidden):
 		return huma.Error403Forbidden("You cannot see or change this.")
 	case errors.Is(err, store.ErrNotFound):

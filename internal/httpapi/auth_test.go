@@ -15,6 +15,7 @@ import (
 	"github.com/coltoneshaw/homedashboard/internal/apitest"
 
 	"github.com/coltoneshaw/homedashboard/internal/kit"
+	"github.com/coltoneshaw/homedashboard/internal/store"
 
 	"github.com/danielgtaylor/huma/v2"
 
@@ -412,8 +413,23 @@ func TestEveryWriteSaysWhatItTells(t *testing.T) {
 // parent-only never sends it to a parent, a token or nobody.
 func TestParentNeededIsSaidWhereAParentCouldStepIn(t *testing.T) {
 	t.Parallel()
-	ts := newTestServer(t)
+	const secret = "0123456789abcdef0123456789abcdef"
+	ts := newTestServer(t, func(cfg *auth.Config) {
+		cfg.SSOEnabled = true
+		cfg.TrustedProxies = []netip.Prefix{netip.MustParsePrefix("127.0.0.0/8")}
+		cfg.SSOProxySecret = secret
+		cfg.SSOSecretHeader = "X-HD-Proxy-Secret"
+		cfg.SSOUserHeader = "X-authentik-username"
+		cfg.SSOGroupsHeader = "X-authentik-groups"
+		cfg.SSOParentGroup = "dashboard-parents"
+	})
 	kid := ts.Person(t, "Fi")
+	proxyKid := "pip"
+	if _, err := ts.DB.PersonCreate(t.Context(), store.PersonParams{
+		Name: "Pip", Initial: "P", Color: "#0c8599", Role: "kid", SSOSubject: &proxyKid, SortOrder: 9, Active: true,
+	}); err != nil {
+		t.Fatal(err)
+	}
 	if err := ts.DB.ModuleSettingsSet(t.Context(), feeds.Module, []byte(`{"sample":true}`)); err != nil {
 		t.Fatal(err)
 	}
@@ -426,6 +442,10 @@ func TestParentNeededIsSaidWhereAParentCouldStepIn(t *testing.T) {
 		{"a device", func() *apitest.Client { return ts.AsDevice(t) }, true},
 		{"a kid by PIN", func() *apitest.Client { return ts.AsPerson(t, kid.ID) }, true},
 		{"a parent by PIN", func() *apitest.Client { return ts.AsParent(t) }, false},
+		{"a kid on their own phone", func() *apitest.Client {
+			return ts.Anonymous().With("X-HD-Proxy-Secret", secret).
+				With("X-authentik-username", proxyKid).With("X-authentik-groups", "family")
+		}, false},
 		{"a read token", func() *apitest.Client { return ts.AsService(t, auth.ScopeRead) }, false},
 		{"a write token", func() *apitest.Client { return ts.AsService(t, auth.ScopeWrite) }, false},
 	}

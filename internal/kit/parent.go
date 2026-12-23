@@ -18,7 +18,9 @@ const NeedsParentSentence = "This needs a parent."
 
 // NeedsParent is the one way to say no for want of a parent. A module returns
 // it where it checks for a parent by hand, never home.ErrForbidden or its own
-// 403, so the app can tell the two apart.
+// 403. It takes no reader: Fail sends the type only when a parent could step
+// in at the reader's screen (auth's CanStepUp, the capability check's own
+// test), and a plain 403 with the same sentence to a proxy sign-in or a token.
 func NeedsParent() error { return home.ErrNeedsParent }
 
 // ParentNeededError is the 403 problem document that carries ParentNeeded.

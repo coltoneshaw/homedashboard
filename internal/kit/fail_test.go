@@ -12,6 +12,7 @@ import (
 
 	"github.com/danielgtaylor/huma/v2"
 
+	"github.com/coltoneshaw/homedashboard/internal/auth"
 	"github.com/coltoneshaw/homedashboard/internal/home"
 	"github.com/coltoneshaw/homedashboard/internal/kit"
 	"github.com/coltoneshaw/homedashboard/internal/store"
@@ -97,12 +98,28 @@ func TestFailLogsOnlyAReaderWhoLeftAtDebug(t *testing.T) {
 	}
 }
 
-func TestFailNeedsParentIsA403ThatSaysParentNeeded(t *testing.T) {
+func TestFailNeedsParentSaysParentNeededOnlyWhereAParentCouldStepIn(t *testing.T) {
 	t.Parallel()
-	err := kit.Fail(t.Context(), slog.Default(), fmt.Errorf("goals: change: %w", kit.NeedsParent()))
-	var m *huma.ErrorModel
-	if !errors.As(err, &m) || m.Status != http.StatusForbidden || m.Type != kit.ParentNeeded || m.Detail != kit.NeedsParentSentence {
-		t.Fatalf("got %#v", err)
+	for _, tt := range []struct {
+		name string
+		who  auth.Principal
+		want string
+	}{
+		{"a wall with nobody", auth.Principal{Kind: auth.KindDevice}, kit.ParentNeeded},
+		{"a kid by PIN", auth.Principal{Kind: auth.KindPIN, Role: auth.RoleKid}, kit.ParentNeeded},
+		{"a kid through the proxy", auth.Principal{Kind: auth.KindSSO, Role: auth.RoleKid}, ""},
+		{"a write token", auth.Principal{Kind: auth.KindService, Scope: auth.ScopeWrite}, ""},
+		{"a read token", auth.Principal{Kind: auth.KindService, Scope: auth.ScopeRead}, ""},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			ctx := auth.With(t.Context(), auth.Identity{Principal: tt.who})
+			err := kit.Fail(ctx, slog.Default(), fmt.Errorf("goals: change: %w", kit.NeedsParent()))
+			var m *huma.ErrorModel
+			if !errors.As(err, &m) || m.Status != http.StatusForbidden || m.Type != tt.want || m.Detail != kit.NeedsParentSentence {
+				t.Fatalf("got %#v", err)
+			}
+		})
 	}
 	if kit.CodeOf(kit.NeedsParent()) != kit.CodeForbidden {
 		t.Error("the log still says forbidden")
