@@ -70,7 +70,7 @@ function SecretRow({
     (personId) => family.people.find((person) => person.id === personId)?.name,
   );
   return (
-    <Stack gap={4} role="group" aria-label={secret.label}>
+    <Stack gap="xs" role="group" aria-label={secret.label}>
       <Text size="sm" tone={secret.failure ? 'attention' : 'quiet'}>
         {state}
       </Text>
