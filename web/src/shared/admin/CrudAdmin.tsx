@@ -51,6 +51,10 @@ interface CrudAdminProperties<Row extends { id: string }> {
   Left out, a row cannot be removed here: a goal is closed, not deleted.
   */
   onRemove?: (id: string) => void;
+  /**
+  Narrow screens show each row as a card, so its buttons stay in reach.
+  */
+  isStacking?: boolean;
   children?: ReactNode;
 }
 
@@ -72,6 +76,7 @@ export function CrudAdmin<Row extends { id: string }>({
   onAdd,
   onSave,
   onRemove,
+  isStacking = false,
   children,
 }: CrudAdminProperties<Row>) {
   const [draft, setDraft] = useState<Row>();
@@ -104,7 +109,7 @@ export function CrudAdmin<Row extends { id: string }>({
         rows={rows}
         rowKey={(row) => row.id}
         minWidth={520}
-        isStacking
+        isStacking={isStacking}
         empty="Nothing here yet."
         isHoverable
         actions={(row) => (

@@ -145,6 +145,7 @@ export function ChoresAdmin() {
           title="Chores"
           about="Each job is done by one person, or is up for grabs, and earns stars each time."
           addLabel="Add job"
+          isStacking
           rows={list.jobs.map((job) => rowOf(job))}
           blank={{
             id: '',
