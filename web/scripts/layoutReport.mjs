@@ -1,6 +1,7 @@
 // A report of overlapping and cut tiles: every page a parent can open, at
 // every width, measured in a real browser. It is a report first. It exits 0
 // however many faults it finds; pass --strict to exit 1 when there are any.
+// It always exits 1 when a page shows its error screen or does not load.
 //
 //   node scripts/layoutReport.mjs --url http://localhost:5407 --code hde_xxx
 //
@@ -13,6 +14,8 @@
 //   --pin   LAYOUT_PIN     a parent's PIN, default 1234 (the seed's Alex)
 //   --out   LAYOUT_OUT     the folder for report.json and report.txt
 //   --widths 2560,1920      override the widths
+//   --heights 600,1080      override the heights of the 16:9 windows
+//   --sizes 1440x900,390x844  override the other whole windows
 //   --pages /today,/money   override the pages (skips the GET /modules walk)
 //   --strict               exit 1 if any fault is found
 //
@@ -28,12 +31,45 @@
 //  3. truncated: a button, link or title with text-overflow ellipsis, a line
 //     clamp, or hidden overflow whose scrollWidth or scrollHeight is beyond
 //     its client size.
+//  2c. sliced in a tile: a line of text or a picture you can see crosses the
+//     edge of its tile or of a clipping part inside it (overflow hidden,
+//     clip, auto or scroll), so it shows in part. A part with a fade (a mask)
+//     or a "+N more" (an element with data-more) inside it is left out.
+//  2d. hidden in a tile: the tile's content is taller than its box and there
+//     is no fade or "+N more" to say so.
+//  3b. small image: a picture or meal art drawn under 24px either way.
 //  4. sideways: the document is wider than the window.
 //  5. dock: scrolled to the end, the dock's box intersects the lowest tile.
 //  6. dock out of the window: at the top, the middle and the end of the page
 //     (or of the screen's own scroll area on the wall), the dock's box is not
 //     fully inside the window. Checked at every width and again at two short
 //     heights, 600 and 700.
+//
+// Then every check above (but the two short heights) runs again on whole
+// windows: 16:9 at each of --heights and each of --sizes (width x height).
+// On those wider than tall, where a board fits between the header and the dock:
+//  7. sliced: at the top and at every place the board comes to rest as it
+//     scrolls, a tile is partly under the dock, the window's bottom or the
+//     edge of the board's room, cut inside one of its rows. A tile of two or
+//     three rows cut on a row line (whole rows show) is listed apart, as
+//     "runs past the fold". A tile taller than the room is left out.
+//  8. unreachable: scrolled toward it as far as everything holding it goes,
+//     a tile still starts below what shows.
+//  7b. wall hides: on a window 1680 wide and 1000 high or more, a tile is
+//     wholly below what shows. Rows below: on a smaller window, tiles are
+//     wholly below what shows and none is cut at the fold, so nothing says
+//     there is more.
+//  9. header: the screen's header is taller than a fifth of the window.
+// 10. a note, not a fault: a growing tile (isGrowing) takes more rows than
+//     its size and pushes the board past its window.
+//
+// Not measured, so a clean report does not mean a page reads well:
+//  - a part meant to scroll that ends on a whole line (Sunday reset's
+//    columns): it is told only when a line crosses its edge;
+//  - text overlapping other text inside one tile;
+//  - a tile that is mostly empty, or a board that leaves the room half empty;
+//  - contrast, and whether a word is cut short by a wrap rather than an ellipsis.
+//  Look at the contact sheets for those.
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { chromium } from '@playwright/test';
@@ -57,13 +93,39 @@ const code = opt('code', 'ENROLL_CODE', '');
 const pin = opt('pin', 'LAYOUT_PIN', '1234');
 const outDir = opt('out', 'LAYOUT_OUT', 'layout-report');
 const strict = flags.get('strict') === 'true';
+
+/**
+Throws when the page shows the app's error screen (ErrorBoundary) instead of
+itself, so the page is listed as not drawn rather than counted as clean.
+*/
+async function mustRender(page) {
+  if ((await page.locator('[role="alert"] h1', { hasText: 'This did not load' }).count()) > 0) {
+    throw new Error('the page shows its error screen: This did not load');
+  }
+}
 const widths = opt(
   'widths',
   'LAYOUT_WIDTHS',
   '2560,1920,1600,1440,1280,1100,1024,900,768,600,480,390',
 )
   .split(',')
+  .filter(Boolean)
   .map(Number);
+const heights = opt('heights', 'LAYOUT_HEIGHTS', '600,700,800,900,1080,1440')
+  .split(',')
+  .filter(Boolean)
+  .map(Number);
+// Whole windows, width by height: the laptops, tablets and phones a board is looked at on.
+const sizes = opt(
+  'sizes',
+  'LAYOUT_SIZES',
+  '2560x1440,1920x1080,1680x1050,1440x900,1280x800,1200x900,1138x900,1024x768,1024x600,900x900,768x1024,600x900,480x900,390x844,320x700',
+)
+  .split(',')
+  .filter(Boolean)
+  .map((size) => size.split('x').map(Number));
+const windows = [...heights.map((height) => [Math.round((height * 16) / 9), height]), ...sizes];
+const fitsWindow = (width, height) => width > height && width >= 900 && height >= 560;
 const heightFor = (width) => (width >= 1920 ? 1080 : width >= 1024 ? 800 : 844);
 if (!base || !code) {
   console.error('usage: layoutReport.mjs --url <app url> --code <enroll code> [--strict]');
@@ -132,6 +194,18 @@ function measure() {
   for (const tile of tiles) {
     const name = nameOf(tile);
     const t = box(tile);
+    // 3b. a picture drawn too small to read: under 24px either way
+    for (const el of tile.querySelectorAll('img, [class*="_picture_"]')) {
+      const r = box(el);
+      if (r.width < 1 || r.height < 1 || style(el).visibility === 'hidden') continue;
+      // A slot whose art is not drawn (nothing inside shows) is not a picture.
+      const isEmpty =
+        el.children.length > 0 && ![...el.children].some((child) => box(child).width > 0);
+      if (isEmpty) continue;
+      if (r.width < 24 || r.height < 24) {
+        add(name, `image under 24px: ${Math.round(r.width)}x${Math.round(r.height)}`);
+      }
+    }
     // 2. content that ends outside the tile
     const spills = [];
     for (const el of tile.querySelectorAll('*')) {
@@ -160,6 +234,95 @@ function measure() {
       add(
         name,
         `spills: ${describe(top.el)} ${top.over.join(', ')} (${spills.length} elements out)`,
+      );
+    }
+    // 2c. sliced: something you can see crosses the edge of the tile, or of a
+    // clipping part inside it (overflow hidden, clip, auto or scroll), so a
+    // line or a picture shows in part. A part that fades at its foot (a mask)
+    // or ends with "+N more" (data-more) says there is more, and is left out.
+    const clips = (n) => !/^(visible)+$/.test(style(n).overflowX + style(n).overflowY);
+    // A "+N more" counts only when it shows whole inside the part.
+    const isWholeIn = (el, n) => {
+      const r = box(el);
+      const c = box(n);
+      return (
+        r.top >= c.top - 1 &&
+        r.bottom <= c.bottom + 1 &&
+        r.left >= c.left - 1 &&
+        r.right <= c.right + 1
+      );
+    };
+    const cued = (n) =>
+      style(n).maskImage !== 'none' ||
+      (style(n).webkitMaskImage && style(n).webkitMaskImage !== 'none') ||
+      [...n.querySelectorAll('[data-more]')].some((more) => shown(more) && isWholeIn(more, n));
+    const sliced = [];
+    const gone = [];
+    for (const el of tile.querySelectorAll('*')) {
+      if (!shown(el) || outOfFlow(el, tile)) continue;
+      if (el.closest('[class*="ndicator-indicator"]')) continue;
+      const isLeaf =
+        /^(IMG|SVG|CANVAS)$/i.test(el.tagName) ||
+        [...el.childNodes].some((c) => c.nodeType === 3 && c.textContent.trim());
+      if (!isLeaf) continue;
+      const r = box(el);
+      if (r.width <= 1 || r.height <= 1) continue;
+      // Its own ellipsis or clamp is told as "truncated", not here.
+      let edge = null;
+      let isCued = false;
+      for (let n = el.parentElement; n && n !== tile.parentElement; n = n.parentElement) {
+        if (n !== tile && !clips(n)) continue;
+        if (cued(n)) {
+          isCued = true;
+          break;
+        }
+        const c = box(n);
+        const isInside =
+          r.bottom > c.top + 1 &&
+          r.top < c.bottom - 1 &&
+          r.right > c.left + 1 &&
+          r.left < c.right - 1;
+        if (!isInside) {
+          // Wholly outside a clipping part that shows: hidden, with nothing said.
+          if (c.height > 1 && /hidden|clip/.test(style(n).overflowX + style(n).overflowY)) {
+            gone.push(el);
+          }
+          break;
+        }
+        const crosses =
+          (r.top < c.top - 1 && r.bottom > c.top + 1) ||
+          (r.bottom > c.bottom + 1 && r.top < c.bottom - 1) ||
+          (r.left < c.left - 1 && r.right > c.left + 1) ||
+          (r.right > c.right + 1 && r.left < c.right - 1);
+        if (crosses) {
+          edge = n;
+          break;
+        }
+      }
+      if (edge && !isCued) sliced.push(el);
+    }
+    if (sliced.length > 0) {
+      add(name, `sliced: ${describe(sliced[0])} (${sliced.length} cut at an edge)`);
+    }
+    // 2d. hidden: the tile holds more than shows and says nothing about it:
+    // lines sit wholly outside a clipping part, or its body runs past its foot.
+    if (gone.length > 0) {
+      add(
+        name,
+        `hidden: ${describe(gone[0])} and ${gone.length - 1} more out of a clipped part, no "+N more" or fade`,
+      );
+    }
+    const inner = tile.firstElementChild;
+    const body = inner?.querySelector(':scope > *') ?? inner;
+    if (
+      inner &&
+      inner.scrollHeight > inner.clientHeight + 2 &&
+      !cued(inner) &&
+      !(body && cued(body))
+    ) {
+      add(
+        name,
+        `hidden: ${inner.scrollHeight - inner.clientHeight}px below the tile's foot, no "+N more" or fade`,
       );
     }
     for (const el of [tile, tile.firstElementChild]) {
@@ -237,6 +400,12 @@ function measure() {
     }
     if (scroller) scroller.scrollTop = scroller.scrollHeight;
     else window.scrollTo(0, document.documentElement.scrollHeight);
+    // A board that fits its window scrolls inside its own room: that to its end too.
+    const holders = [];
+    for (let n = tiles[0].parentElement; n && n !== scroller; n = n.parentElement) {
+      if (/(auto|scroll)/.test(style(n).overflowY)) holders.push(n);
+    }
+    for (const el of holders) el.scrollTop = el.scrollHeight;
     const d = box(dock);
     const last = tiles.reduce((best, el) => (box(el).bottom > box(best).bottom ? el : best));
     const l = box(last);
@@ -245,6 +414,7 @@ function measure() {
     if (across > 2 && down > 2) {
       add(nameOf(last), `covered by the dock by ${px(down)}px at the end of the page`);
     }
+    for (const el of holders) el.scrollTop = 0;
     if (scroller) scroller.scrollTop = 0;
     window.scrollTo(0, 0);
   }
@@ -287,7 +457,195 @@ function measureDock() {
   return faults;
 }
 
+// Runs in the page on a wide window. Returns the fold faults as { tile, fault } rows.
+async function measureFold() {
+  const faults = [];
+  const add = (tile, fault) => faults.push({ tile, fault });
+  const box = (el) => el.getBoundingClientRect();
+  const px = (n) => Math.round(n);
+  const settle = () => new Promise((done) => setTimeout(done, 200));
+  const tiles = [...document.querySelectorAll('[class*="_tile_"]')].filter(
+    (el) => el.querySelector(':scope > *') && box(el).height > 0,
+  );
+  const nameOf = (tile) => {
+    const text =
+      (tile.innerText || '')
+        .split('\n')
+        .map((line) => line.trim())
+        .find((line) => line && !/^\d+$/.test(line)) ?? '';
+    return `#${tiles.indexOf(tile) + 1} ${text.slice(0, 40) || '(no text)'}`;
+  };
+
+  // 9. the header against the window
+  const header = document.querySelector('[data-screen-header]');
+  if (header) {
+    const tall = box(header).height;
+    if (tall > innerHeight / 5) {
+      add('(header)', `header ${px(tall)}px is over a fifth of the ${innerHeight}px window`);
+    }
+  }
+  if (tiles.length === 0) return { faults, notes: [], tiles: 0 };
+  // Only a board fitted to its window rests on whole rows; a page of tiles
+  // that is not a board (a gallery) scrolls freely and is left out.
+  if (!document.querySelector('[data-fitted]')) return { faults, notes: [], tiles: tiles.length };
+
+  // What scrolls the tiles: the board's room, a screen that scrolls, or the page.
+  const scrolls = (el) => /(auto|scroll)/.test(getComputedStyle(el).overflowY);
+  let scroller = document.scrollingElement;
+  for (let n = tiles[0].parentElement; n && n !== document.body; n = n.parentElement) {
+    if (scrolls(n) && n.scrollHeight > n.clientHeight + 1) {
+      scroller = n;
+      break;
+    }
+  }
+  const room = document.querySelector('[data-board]');
+  const dock = document.querySelector('nav[aria-label="Screens"]');
+  const edge = (el) => {
+    const s = getComputedStyle(el);
+    return {
+      top: Number.parseFloat(s.paddingTop) || 0,
+      bottom: Number.parseFloat(s.paddingBottom) || 0,
+    };
+  };
+  const shows = () => {
+    let top = 0;
+    let bottom = innerHeight;
+    if (dock) bottom = Math.min(bottom, box(dock).top);
+    if (room && scrolls(room)) {
+      const r = box(room);
+      const pad = edge(room);
+      top = Math.max(top, r.top + pad.top);
+      bottom = Math.min(bottom, r.bottom - pad.bottom);
+    }
+    return { top, bottom };
+  };
+  // Is this line across a tile where one of its grid's rows ends? A tile of
+  // two or three rows can run past the fold on a row line: whole rows show.
+  const isRowLine = (tile, y) => {
+    const grid = tile.parentElement;
+    const s = getComputedStyle(grid);
+    if (!/grid/.test(s.display)) return false;
+    const gap = Number.parseFloat(s.rowGap) || 0;
+    let at = box(grid).top + (Number.parseFloat(s.paddingTop) || 0);
+    for (const track of s.gridTemplateRows.split(' ')) {
+      at += Number.parseFloat(track) || 0;
+      if (y >= at - 3 && y <= at + gap + 3) return true;
+      at += gap;
+    }
+    return false;
+  };
+  const check = (where) => {
+    const { top, bottom } = shows();
+    for (const tile of tiles) {
+      const r = box(tile);
+      const isSeen = r.bottom > top + 2 && r.top < bottom - 2;
+      const isWhole = r.top >= top - 2 && r.bottom <= bottom + 2;
+      if (!isSeen || isWhole) continue;
+      const seen = Math.min(r.bottom, bottom) - Math.max(r.top, top);
+      const cut = r.bottom > bottom + 2 ? bottom : top;
+      const by =
+        dock && cut === bottom && Math.abs(bottom - box(dock).top) < 3 ? ' by the dock' : '';
+      if (r.height > bottom - top + 2) {
+        add(
+          nameOf(tile),
+          `taller than the room${by} ${where}: ${px(seen)} of ${px(r.height)}px show, never whole`,
+        );
+      } else if (isRowLine(tile, cut)) {
+        add(
+          nameOf(tile),
+          `runs past the fold on a row line${by} ${where}: ${px(seen)} of ${px(r.height)}px show`,
+        );
+      } else {
+        add(nameOf(tile), `sliced at rest${by} ${where}: ${px(seen)} of ${px(r.height)}px show`);
+      }
+    }
+  };
+
+  // 7b. rows below with no cue: at the top, tiles wholly under what shows
+  // while every tile that shows is whole, so the fold falls on a gap and
+  // nothing says there is more. On a wall (1680 wide and 1000 high or more),
+  // which nobody scrolls, any tile under what shows is a fault.
+  const below = () => {
+    const { top, bottom } = shows();
+    const under = tiles.filter((t) => box(t).top >= bottom - 2);
+    // A room that fades at its foot, with a tile showing in that strip, says so.
+    const foot = room ? box(room).bottom : bottom;
+    const isFaded = !!room && getComputedStyle(room).maskImage !== 'none';
+    const isPeeking =
+      isFaded && tiles.some((t) => box(t).top >= bottom - 2 && box(t).top < foot - 8);
+    const isCutAtFold =
+      isPeeking ||
+      tiles.some(
+        (t) => box(t).top < bottom - 2 && box(t).bottom > bottom + 2 && box(t).top >= top - 2,
+      );
+    return { under, isCutAtFold };
+  };
+  scroller.scrollTo(0, 0);
+  await settle();
+  {
+    const { under, isCutAtFold } = below();
+    const isWall = innerWidth >= 1680 && innerHeight >= 1000;
+    if (under.length > 0 && isWall) {
+      add(
+        '(board)',
+        `wall hides ${under.length} tiles below the room: ${under.map(nameOf).join(', ').slice(0, 80)}`,
+      );
+    } else if (under.length > 0 && !isCutAtFold) {
+      add('(board)', `rows below with no cue: ${under.length} tiles under a whole-row fold`);
+    }
+  }
+
+  // 7. sliced at the top and wherever it comes to rest
+  check('at the top');
+  for (let step = 0; step < 40; step++) {
+    const before = scroller.scrollTop;
+    const { top, bottom } = shows();
+    scroller.scrollBy(0, Math.max(1, bottom - top - 4));
+    await settle();
+    if (scroller.scrollTop <= before) break;
+    check(`scrolled ${px(scroller.scrollTop)}px`);
+  }
+
+  // 8. unreachable: scrolled as far toward it as everything holding it goes,
+  // a tile that still starts below what shows
+  // Snapping decides where a board rests, not what it can reach: off while this looks.
+  const free = document.createElement('style');
+  free.textContent = '* { scroll-snap-type: none !important; }';
+  document.head.append(free);
+  for (const tile of tiles) {
+    tile.scrollIntoView({ block: 'end' });
+    await settle();
+    const { bottom } = shows();
+    const r = box(tile);
+    if (r.top > bottom - 2) {
+      add(nameOf(tile), `unreachable: ${px(r.top - bottom)}px below what shows`);
+    }
+  }
+  free.remove();
+  scroller.scrollTo(0, 0);
+
+  // 10. a note, not a fault: a growing tile (data-grows) that takes more rows
+  // than its size, so the board no longer fits its window.
+  const notes = [];
+  const grid = room?.querySelector('[data-fitted]');
+  if (grid && room.scrollHeight > room.clientHeight + 1) {
+    const fit = Number.parseFloat(grid.style.getPropertyValue('--row-fit')) || 0;
+    const gap = Number.parseFloat(getComputedStyle(grid).rowGap) || 0;
+    for (const tile of grid.querySelectorAll(':scope > [data-grows]')) {
+      const rows = Math.max(1, Number(getComputedStyle(tile).getPropertyValue('--tile-rows')) || 1);
+      if (fit > 0 && box(tile).height > fit * rows + gap * (rows - 1) + 2) {
+        notes.push({
+          tile: nameOf(tile),
+          note: `grows past its size to ${px(box(tile).height)}px`,
+        });
+      }
+    }
+  }
+  return { faults, notes, tiles: tiles.length };
+}
+
 const rows = [];
+const notes = [];
 const pagesSeen = [];
 const errors = [];
 
@@ -346,7 +704,9 @@ try {
     await probe.close();
   }
   pagesSeen.push(...pages);
-  console.error(`${pages.length} pages x ${widths.length} widths`);
+  console.error(
+    `${pages.length} pages x ${widths.length} widths and ${windows.length} whole windows`,
+  );
 
   for (const width of widths) {
     const context = await browser.newContext({
@@ -359,6 +719,11 @@ try {
       try {
         await page.goto(`${base}${path}`, { waitUntil: 'networkidle', timeout: 20000 });
         await page.waitForTimeout(1000);
+        await mustRender(page);
+        // Two frames more, so what is measured is what was laid out after the last change.
+        await page.evaluate(
+          () => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))),
+        );
         const found = await page.evaluate(measure);
         for (const f of await page.evaluate(measureDock)) found.faults.push(f);
         if (found.tiles === 0) {
@@ -384,6 +749,7 @@ try {
         try {
           await shortPage.goto(`${base}${path}`, { waitUntil: 'networkidle', timeout: 20000 });
           await shortPage.waitForTimeout(300);
+          await mustRender(shortPage);
           for (const f of await shortPage.evaluate(measureDock)) {
             rows.push({ page: path, width, ...f, fault: `${f.fault} (height ${height})` });
           }
@@ -394,6 +760,45 @@ try {
       await short.close();
     }
   }
+
+  // Whole windows: the 16:9 ones at each height, then each of --sizes. Every
+  // check runs; the fold checks only where a board fits its window.
+  for (const [width, height] of windows) {
+    const context = await browser.newContext({
+      storageState: state,
+      viewport: { width, height },
+      ...(width <= 600 ? { hasTouch: true } : {}),
+    });
+    const page = await context.newPage();
+    for (const path of pages) {
+      try {
+        await page.goto(`${base}${path}`, { waitUntil: 'networkidle', timeout: 20000 });
+        await page.waitForTimeout(1000);
+        await mustRender(page);
+        // Two frames more, so what is measured is what was laid out after the last change.
+        await page.evaluate(
+          () => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))),
+        );
+        // A tile's own content cut by its edge at rest is a fault here too.
+        const found = await page.evaluate(measure);
+        for (const f of await page.evaluate(measureDock)) found.faults.push(f);
+        if (fitsWindow(width, height)) {
+          const fold = await page.evaluate(measureFold);
+          for (const f of fold.faults) found.faults.push(f);
+          for (const n of fold.notes ?? [])
+            notes.push({ page: path, width: `${width}x${height}`, ...n });
+        }
+        for (const f of found.faults) rows.push({ page: path, width: `${width}x${height}`, ...f });
+      } catch (error) {
+        errors.push({
+          page: path,
+          width: `${width}x${height}`,
+          error: String(error).split('\n')[0],
+        });
+      }
+    }
+    await context.close();
+  }
 } finally {
   await browser.close();
 }
@@ -402,30 +807,50 @@ try {
 const unique = [
   ...new Map(rows.map((r) => [`${r.page}|${r.width}|${r.tile}|${r.fault}`, r])).values(),
 ];
-const kindOf = (fault) =>
-  fault.startsWith('overlaps')
-    ? 'overlap'
-    : fault.startsWith('spills') || fault.startsWith('cut')
-      ? 'cut or spill'
-      : fault.startsWith('truncated')
-        ? 'truncated'
-        : fault.startsWith('scrolls sideways')
-          ? 'sideways'
-          : 'dock';
+// The kind of a fault, by how its line starts; the first that matches.
+const kinds = [
+  ['overlaps', 'overlap'],
+  ['spills', 'cut or spill'],
+  ['cut', 'cut or spill'],
+  ['truncated', 'truncated'],
+  ['image under', 'small image'],
+  ['scrolls sideways', 'sideways'],
+  ['sliced at rest', 'sliced'],
+  ['sliced:', 'sliced in a tile'],
+  ['hidden:', 'hidden in a tile'],
+  ['wall hides', 'wall hides'],
+  ['rows below', 'rows below'],
+  ['runs past the fold', 'runs past on a row line'],
+  ['taller than the room', 'taller than the room'],
+  ['unreachable', 'unreachable'],
+  ['header', 'header'],
+];
+const kindOf = (fault) => kinds.find(([start]) => fault.startsWith(start))?.[1] ?? 'dock';
 const byKind = {};
 const byWidth = {};
 for (const r of unique) {
   byKind[kindOf(r.fault)] = (byKind[kindOf(r.fault)] ?? 0) + 1;
   byWidth[r.width] = (byWidth[r.width] ?? 0) + 1;
 }
+// Faults by page and size: the table a change is judged by, cell by cell.
+const columns = [...widths.map(String), ...new Set(windows.map(([w, h]) => `${w}x${h}`))];
+const byCell = {};
+for (const r of unique) {
+  byCell[r.page] ??= {};
+  byCell[r.page][r.width] = (byCell[r.page][r.width] ?? 0) + 1;
+}
 const report = {
   base,
+  byCell,
   widths,
+  heights,
+  sizes: sizes.map(([w, h]) => `${w}x${h}`),
   pages: pagesSeen,
   total: unique.length,
   byKind,
   byWidth,
   errors,
+  notes,
   rows: unique,
 };
 mkdirSync(outDir, { recursive: true });
@@ -434,14 +859,34 @@ writeFileSync(join(outDir, 'report.json'), `${JSON.stringify(report, null, 2)}\n
 // The readable table, worst first: pages with the most faults, narrow widths first.
 const cell = (s, n) => (s.length > n ? `${s.slice(0, n - 1)}~` : s.padEnd(n));
 const lines = [
-  `${unique.length} faults on ${pagesSeen.length} pages at ${widths.length} widths`,
+  `${unique.length} faults on ${pagesSeen.length} pages at ${widths.length} widths and ${
+    new Set(windows.map(([w, h]) => `${w}x${h}`)).size
+  } whole windows`,
   `by kind: ${
     Object.entries(byKind)
       .map(([k, v]) => `${k} ${v}`)
       .join(', ') || 'none'
   }`,
-  `by width: ${widths.map((w) => `${w}:${byWidth[w] ?? 0}`).join(' ')}`,
+  ...(widths.length > 0
+    ? [`by width: ${widths.map((w) => `${w}:${byWidth[w] ?? 0}`).join(' ')}`]
+    : []),
+  `whole windows: ${[...new Set(windows.map(([w, h]) => `${w}x${h}`))]
+    .map((w) => `${w}:${byWidth[w] ?? 0}`)
+    .join(' ')}`,
   ...(errors.length ? [`pages that did not load: ${errors.length}`] : []),
+  ...(notes.length
+    ? [
+        `notes (not faults): ${notes.length}`,
+        ...notes.map((n) => `  ${n.page} ${n.width} ${n.tile}: ${n.note}`),
+      ]
+    : []),
+  '',
+  'by page and size:',
+  `${cell('page', 22)} ${columns.map((c) => cell(c, 10)).join('')}`,
+  ...pagesSeen.map(
+    (page) =>
+      `${cell(page, 22)} ${columns.map((c) => cell(String(byCell[page]?.[c] ?? 0), 10)).join('')}`,
+  ),
   '',
   `${cell('page', 22)} ${cell('width', 5)} ${cell('tile', 34)} fault`,
   ...unique.map(
@@ -449,6 +894,13 @@ const lines = [
   ),
 ];
 writeFileSync(join(outDir, 'report.txt'), `${lines.join('\n')}\n`);
-console.log(lines.slice(0, 4 + (errors.length ? 1 : 0)).join('\n'));
+const tableAt = lines.indexOf('by page and size:');
+console.log(lines.slice(0, tableAt + pagesSeen.length + 2).join('\n'));
 console.log(`report: ${join(outDir, 'report.json')} and report.txt`);
+if (errors.length > 0) {
+  // A page that did not draw has no faults to count: never report it as clean.
+  console.error(`\nFAILED: ${errors.length} page loads did not draw the page:`);
+  for (const e of errors) console.error(`  ${e.page} ${e.width}: ${e.error}`);
+  process.exit(1);
+}
 if (strict && unique.length > 0) process.exit(1);
