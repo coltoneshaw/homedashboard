@@ -22,10 +22,21 @@ const (
 	logDefaultLimit = 50
 	logChunk        = 100
 	logScanLimit    = 2000
-	// logNewLimit is how many entries newer than the seen mark are read to
-	// decide hasNew.
-	logNewLimit = 200
 )
+
+// newMark is the rule for what is new to a person reading their own log,
+// the one place hasNew and each entry's isNew come from: an entry somebody
+// else did (or the server, or a bare wall), newer than they last looked, or
+// than the log keeps when they never have. The person's own acts are never
+// new to them.
+type newMark struct {
+	personID int64
+	after    time.Time
+}
+
+func (m newMark) is(e *store.PersonLogEntry) bool {
+	return e.At.After(m.after) && (e.ActorID == nil || *e.ActorID != m.personID)
+}
 
 // registerPersonLog wires a person's log: what happened for them.
 func (s *Server) registerPersonLog(api huma.API) {
@@ -64,6 +75,14 @@ func (s *Server) getPersonLog(ctx context.Context, in *personLogInput) (*personL
 	}
 	since := s.home.Clock.Now().Add(-kit.LogKeep)
 	out := wire.PersonLog{Entries: []wire.PersonLogEntry{}}
+	var mark *newMark
+	if kit.IsOwner(ctx, in.PersonID) {
+		m, seenAt, err := s.newMarkOf(ctx, in.PersonID, since)
+		if err != nil {
+			return nil, kit.Fail(ctx, s.log, err)
+		}
+		mark, out.SeenAt = &m, seenAt
+	}
 	before, scanned := in.Before, 0
 	for len(out.Entries) <= limit && scanned < logScanLimit {
 		rows, err := s.db.PersonLogList(ctx, in.PersonID, before, since, min(logChunk, logScanLimit-scanned))
@@ -77,7 +96,9 @@ func (s *Server) getPersonLog(ctx context.Context, in *personLogInput) (*personL
 			if ok, err := cut.sees(ctx, &rows[i]); err != nil {
 				return nil, kit.Fail(ctx, s.log, err)
 			} else if ok {
-				out.Entries = append(out.Entries, toWireLogEntry(&rows[i]))
+				e := toWireLogEntry(&rows[i])
+				e.IsNew = mark != nil && mark.is(&rows[i])
+				out.Entries = append(out.Entries, e)
 			}
 		}
 		scanned += len(rows)
@@ -93,41 +114,60 @@ func (s *Server) getPersonLog(ctx context.Context, in *personLogInput) (*personL
 		// Stopped reading before the end: there may be more.
 		out.More = true
 	}
-	if kit.IsOwner(ctx, in.PersonID) {
-		if err := s.markNew(ctx, cut, in.PersonID, since, &out); err != nil {
+	if mark != nil {
+		var err error
+		if out.HasNew, err = s.anyNew(ctx, cut, *mark, out.Entries); err != nil {
 			return nil, kit.Fail(ctx, s.log, err)
 		}
 	}
 	return &personLogOutput{Body: out}, nil
 }
 
-// markNew sets hasNew and seenAt for the person reading their own log: an
-// entry they may see, newer than they last looked, that somebody else did.
-func (s *Server) markNew(ctx context.Context, cut *logCut, personID int64, since time.Time, out *wire.PersonLog) error {
+// newMarkOf reads when the person last looked: the mark, and the seen time
+// to send them when they have.
+func (s *Server) newMarkOf(ctx context.Context, personID int64, since time.Time) (newMark, *time.Time, error) {
 	seen, ok, err := s.db.PersonLogSeen(ctx, personID)
 	if err != nil {
-		return err
+		return newMark{}, nil, err
 	}
-	after := since
-	if ok {
-		out.SeenAt = &seen
-		after = seen
+	if !ok {
+		return newMark{personID: personID, after: since}, nil, nil
 	}
-	rows, err := s.db.PersonLogSince(ctx, personID, after, logNewLimit)
-	if err != nil {
-		return err
+	return newMark{personID: personID, after: seen}, &seen, nil
+}
+
+// anyNew says whether the reader may see any entry that is new: one on the
+// page, or else one further back, read on from the newest in chunks and no
+// further than logScanLimit rows, so hasNew and isNew agree on every page.
+func (s *Server) anyNew(ctx context.Context, cut *logCut, mark newMark, page []wire.PersonLogEntry) (bool, error) {
+	for i := range page {
+		if page[i].IsNew {
+			return true, nil
+		}
 	}
-	for i := range rows {
-		visible, err := cut.sees(ctx, &rows[i])
+	before, scanned := int64(0), 0
+	for scanned < logScanLimit {
+		rows, err := s.db.PersonLogSince(ctx, mark.personID, before, mark.after, min(logChunk, logScanLimit-scanned))
 		if err != nil {
-			return err
+			return false, err
 		}
-		if visible {
-			out.HasNew = true
-			return nil
+		for i := range rows {
+			if !mark.is(&rows[i]) {
+				continue
+			}
+			if visible, err := cut.sees(ctx, &rows[i]); err != nil {
+				return false, err
+			} else if visible {
+				return true, nil
+			}
 		}
+		scanned += len(rows)
+		if len(rows) < logChunk {
+			return false, nil
+		}
+		before = rows[len(rows)-1].ID
 	}
-	return nil
+	return false, nil
 }
 
 func toWireLogEntry(e *store.PersonLogEntry) wire.PersonLogEntry {

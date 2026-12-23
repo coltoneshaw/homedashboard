@@ -515,3 +515,117 @@ func TestChoreTicksFollowTheRace(t *testing.T) {
 		}
 	}
 }
+
+// isNew marks exactly the entries that make hasNew true, for the person
+// reading their own log and nobody else, on every page; and hasNew finds a
+// visible new entry however many hidden ones lie between it and the newest.
+func TestPersonLogIsNewAgreesWithHasNew(t *testing.T) {
+	t.Parallel()
+	ts := newTestServer(t)
+	alex, fi, wren := ts.Person(t, "Alex").ID, ts.Person(t, "Fi").ID, ts.Person(t, "Wren").ID
+	entries := make([]store.PersonLogEntry, 0, 254)
+	entries = append(entries, []store.PersonLogEntry{
+		{PersonID: fi, Title: "old news", ActorID: &alex, At: testNow.Add(-48 * time.Hour)},
+		{PersonID: fi, Title: "new from Alex", ActorID: &alex},
+		{PersonID: fi, Title: "new from the server"},
+		{PersonID: fi, Title: "Fi did it", ActorID: &fi},
+	}...)
+	for range 250 {
+		entries = append(entries, store.PersonLogEntry{PersonID: fi, Title: "for parents", ActorID: &alex, Audience: store.AudienceParents})
+	}
+	addLog(t, ts, entries...)
+	fiC := ts.AsPerson(t, fi)
+	apitest.WantStatus(t, apitest.Do(t, fiC, http.MethodPut, "/api/v1/log/seen",
+		wire.PersonLogSeenInput{PersonID: fi, UpTo: testNow.Add(-24 * time.Hour)}), http.StatusOK)
+
+	want := map[string]bool{"old news": false, "new from Alex": true, "new from the server": true, "Fi did it": false}
+	for name, c := range map[string]*apitest.Client{
+		"the owner": fiC, "a parent": ts.AsParent(t), "a sibling": ts.AsPerson(t, wren), "the wall": ts.AsDevice(t),
+	} {
+		limits := []int{100}
+		if name == "the owner" {
+			limits = []int{1, 2, 100}
+		}
+		for _, limit := range limits {
+			got := map[string]bool{}
+			for _, e := range readAll(t, c, fi, limit) {
+				got[e.Title] = e.IsNew
+			}
+			for title, isNew := range want {
+				isNew = isNew && name == "the owner"
+				if has, listed := got[title]; listed && has != isNew {
+					t.Errorf("%s, limit %d: %q isNew %v, want %v", name, limit, title, has, isNew)
+				}
+			}
+			if name == "the owner" && got["for parents"] {
+				t.Errorf("limit %d: an entry hidden from the owner is new", limit)
+			}
+		}
+	}
+	// The owner is sent no parents' entries, 250 of them newer than the
+	// visible ones, and hasNew still finds the visible new one.
+	if page := readLog(t, fiC, fi, "&limit=1"); !page.HasNew || page.Entries[0].IsNew {
+		t.Errorf("hasNew %v, first %+v: want hasNew with the newest entry (Fi's own) not new", page.HasNew, page.Entries)
+	}
+	// Once the newest visible entry is seen, nothing is new anywhere.
+	apitest.WantStatus(t, apitest.Do(t, fiC, http.MethodPut, "/api/v1/log/seen",
+		wire.PersonLogSeenInput{PersonID: fi, UpTo: testNow}), http.StatusOK)
+	page := readLog(t, fiC, fi, "")
+	if page.HasNew {
+		t.Error("hasNew after seeing it all")
+	}
+	for _, e := range page.Entries {
+		if e.IsNew {
+			t.Errorf("%q is new after seeing it all", e.Title)
+		}
+	}
+}
+
+// PUT /log/seen is the owner's own act, so the screen never asks for a PIN
+// for it: every refusal is a flat 403 and never parent_needed, and a locked
+// screen is the platform's 423.
+func TestSeeingTheLogNeverAsksForAPIN(t *testing.T) {
+	t.Parallel()
+	ts := newTestServer(t)
+	fi, wren := ts.Person(t, "Fi").ID, ts.Person(t, "Wren").ID
+	locked := func(personID int64) *apitest.Client {
+		c := ts.AsPerson(t, personID)
+		if _, err := ts.DB.DeviceSetLocked(t.Context(), c.DeviceID, true); err != nil {
+			t.Fatal(err)
+		}
+		return c
+	}
+	for _, tc := range []struct {
+		name   string
+		client *apitest.Client
+		status int
+		typ    string
+	}{
+		{"Fi on her own log", ts.AsPerson(t, fi), http.StatusOK, ""},
+		{"Fi on a locked screen", locked(fi), http.StatusLocked, ""},
+		{"a parent signed in by PIN on a locked screen", locked(ts.Person(t, "Alex").ID), http.StatusLocked, ""},
+		{"a sibling", ts.AsPerson(t, wren), http.StatusForbidden, ""},
+		{"a parent", ts.AsParent(t), http.StatusForbidden, ""},
+		{"a parent with a PIN on the write", ts.AsParentWithPIN(t), http.StatusForbidden, ""},
+		{"the bare wall", ts.AsDevice(t), http.StatusForbidden, ""},
+		{"a read token", ts.AsService(t, "read"), http.StatusForbidden, ""},
+		{"an admin token", ts.AsService(t, "admin"), http.StatusForbidden, ""},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			resp := apitest.Do(t, tc.client, http.MethodPut, "/api/v1/log/seen",
+				wire.PersonLogSeenInput{PersonID: fi, UpTo: testNow.Add(-time.Minute)})
+			if resp.StatusCode != tc.status {
+				t.Fatalf("status %d, want %d", resp.StatusCode, tc.status)
+			}
+			if tc.status == http.StatusOK {
+				return
+			}
+			problem := apitest.Decode[struct {
+				Type string `json:"type"`
+			}](t, resp)
+			if problem.Type == kit.ParentNeeded || problem.Type != tc.typ {
+				t.Errorf("type %q, want %q", problem.Type, tc.typ)
+			}
+		})
+	}
+}

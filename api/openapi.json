@@ -7217,6 +7217,9 @@
             "format": "int64",
             "type": "integer"
           },
+          "isNew": {
+            "type": "boolean"
+          },
           "isParents": {
             "type": "boolean"
           },
@@ -7244,7 +7247,8 @@
           "module",
           "kind",
           "title",
-          "isParents"
+          "isParents",
+          "isNew"
         ],
         "type": "object"
       },
