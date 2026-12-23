@@ -385,6 +385,7 @@ export function personLogEntry(overrides: Partial<PersonLogEntry> = {}): PersonL
     kind: 'given',
     title: 'Jo gave you Pack the library books',
     isParents: false,
+    isNew: false,
     ...overrides,
   };
 }

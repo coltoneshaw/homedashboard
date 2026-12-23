@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { refuse, stubApi } from '@/test/renderUi';
 import { choreJob, health, session } from '@/test/wireFixtures';
 import type { Stubs } from '@/test/stubApi';
-import { api } from './api';
+import { api, ApiError, call } from './api';
 import { holdLock } from './lock';
 import { holdParentAsk } from './parentPin';
 import type { Tried } from './parentPin';
@@ -377,5 +377,38 @@ describe('beside the kid lock', () => {
     expect(asked).toBe(lockAsked);
     expect(pad.asked).toBe(1);
     expect(carried.filter((pin) => pin !== null)).toEqual(['4821']);
+  });
+});
+
+describe('a write that never asks (willAsk: false)', () => {
+  it.each([
+    { name: 'a locked screen', refusal: () => refuse(423, 'This screen is locked.'), status: 423 },
+    {
+      name: 'a write only a parent may make',
+      refusal: () => refuse(403, 'This needs a parent.', NEEDED),
+      status: 403,
+    },
+  ])('throws $name as a plain refusal and opens no pad', async ({ refusal, status }) => {
+    let sent = 0;
+    stubApi({
+      'POST /chores/jobs': () => {
+        sent += 1;
+        return refusal();
+      },
+    });
+    let lockAsked = 0;
+    holdLock(true, () => {
+      lockAsked += 1;
+      return Promise.resolve(() => Promise.resolve());
+    });
+    const pad = padTyping('4821');
+    const error: unknown = await call('POST /chores/jobs', { body: job }, { willAsk: false }).catch(
+      (caught: unknown) => caught,
+    );
+    expect(error).toBeInstanceOf(ApiError);
+    expect(error).toMatchObject({ status });
+    expect(sent).toBe(1);
+    expect(lockAsked).toBe(0);
+    expect(pad.asked).toBe(0);
   });
 });

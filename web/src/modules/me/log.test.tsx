@@ -18,6 +18,7 @@ const today = personLogEntry({
   at: '2026-12-14T15:30:00Z',
   byId: 2,
   title: 'Jo gave you Pack the library books',
+  isNew: true,
 });
 const earlier = personLogEntry({
   id: 29,
@@ -33,11 +34,27 @@ const yesterday = personLogEntry({
   module: 'chores',
   kind: 'bought',
 });
-// Fi's own act, newer than the rest: it is never new to her.
+// Fi's own act, newer than the rest: the server never calls it new to her.
+
 const own = personLogEntry({
   id: 31,
   at: '2026-12-14T15:45:00Z',
   title: 'You ticked Water the plants',
+});
+// Done at the bare wall: no one is named, and the server still calls it new.
+const atWall = personLogEntry({
+  id: 28,
+  at: '2026-12-14T14:10:00Z',
+  title: 'Feed the dogs was ticked',
+  isNew: true,
+});
+// Written late: the latest time of all, though it is not the first row.
+const late = personLogEntry({
+  id: 27,
+  at: '2026-12-14T15:50:00Z',
+  title: 'Jo checked in on Plank hold',
+  byId: 2,
+  isNew: true,
 });
 const older = personLogEntry({
   id: 10,
@@ -72,9 +89,18 @@ interface Server {
   pages?: Record<string, PersonLog>;
   log?: PersonLog;
   fail?: boolean;
+  seenAnswer?: () => Response;
 }
 
-function show({ who = 'kid', personId, isLocked = false, pages, log, fail = false }: Server) {
+function show({
+  who = 'kid',
+  personId,
+  isLocked = false,
+  pages,
+  log,
+  fail = false,
+  seenAnswer,
+}: Server) {
   const asked: string[] = [];
   const seen: PersonLogSeenInput[] = [];
   renderModule(meModule, {
@@ -96,6 +122,7 @@ function show({ who = 'kid', personId, isLocked = false, pages, log, fail = fals
       },
       'PUT /log/seen': ({ body }) => {
         seen.push(body);
+        if (seenAnswer) return seenAnswer();
         return { seenAt: body.upTo };
       },
     },
@@ -170,23 +197,26 @@ describe("a person's Log", () => {
 
 describe('the blue dots and marking seen', () => {
   const fresh = personLog({
-    entries: [own, today, earlier, yesterday],
+    entries: [own, today, atWall, late, earlier],
     hasNew: true,
     seenAt: '2026-12-14T14:30:00Z',
   });
 
-  it('marks what is newer than seenAt for the owner, and sends seen once', async () => {
+  it('marks what the server calls new, whoever did it, and sends seen once', async () => {
     const { seen } = show({ who: 'kid', log: fresh });
     await screen.findByText(today.title);
     const rows = screen.getAllByRole('listitem');
+    // Fi's own act has no dot; the one done at the wall (no one named) has.
     expect(rows.map((row) => within(row).queryByRole('img', { name: 'New' }) !== null)).toEqual([
       false,
       true,
-      false,
+      true,
+      true,
       false,
     ]);
+    // Up to the latest time drawn, not the time of the first row.
     await waitFor(() => {
-      expect(seen).toEqual([{ personId: FI, upTo: own.at }]);
+      expect(seen).toEqual([{ personId: FI, upTo: late.at }]);
     });
     // The write refetches the log; the marks stay for this viewing and nothing is sent again.
     await new Promise((resolve) => setTimeout(resolve, 50));
@@ -194,7 +224,24 @@ describe('the blue dots and marking seen', () => {
     const marked = screen
       .getAllByRole('listitem')
       .flatMap((row) => within(row).queryAllByRole('img', { name: 'New' }));
-    expect(marked).toHaveLength(1);
+    expect(marked).toHaveLength(3);
+  });
+
+  it.each([
+    { name: 'a locked screen', refusal: () => refuse(423, 'This screen is locked.') },
+    {
+      name: 'a write that needs a parent',
+      refusal: () => refuse(403, 'This needs a parent.', { type: 'parent_needed' }),
+    },
+    { name: 'a plain no', refusal: () => refuse(403, 'Only they can say they have seen it.') },
+  ])('stays silent when the server refuses seen: $name', async ({ refusal }) => {
+    show({ who: 'kid', log: fresh, seenAnswer: refusal });
+    await screen.findByText(today.title);
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    expect(screen.queryByText(/PIN/)).toBeNull();
+    expect(screen.queryByRole('dialog', { name: /PIN|parent/i })).toBeNull();
+    // The sheet is still there, dots and all.
+    expect(screen.getAllByRole('img', { name: 'New' }).length).toBeGreaterThan(0);
   });
 
   it.each([
@@ -206,8 +253,8 @@ describe('the blue dots and marking seen', () => {
       who,
       isLocked,
       ...(personId !== undefined && { personId }),
-      // The server sends the dot to the person alone; a reader who is not them gets none.
-      log: who === 'kid' ? fresh : personLog({ entries: [today, earlier] }),
+      // The server sends isNew to the person alone; a reader who is not them gets none.
+      log: who === 'kid' ? fresh : personLog({ entries: [{ ...today, isNew: false }, earlier] }),
     });
     await screen.findByText(today.title);
     await new Promise((resolve) => setTimeout(resolve, 50));

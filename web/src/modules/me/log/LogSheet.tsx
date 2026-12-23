@@ -76,11 +76,16 @@ Marks the log seen once, for the person it is about: when they themselves
 opened it from a screen that is not kid locked, and only when it held
 something new. A parent reading a kid's log, or the bare wall, sends nothing.
 */
-function useIsOwnerMarkedSeen(personId: number, page: PersonLog | undefined) {
+function useMarkSeen(personId: number, page: PersonLog | undefined) {
   const session = useSession().data;
   const seen = useLogSeen();
   const sent = useRef(false);
-  const newest = page?.entries[0]?.at;
+  // Entries are ordered by id, not time: the newest drawn is the latest `at`.
+  const newest = page?.entries.reduce<string | undefined>(
+    (latest, entry) =>
+      latest === undefined || Date.parse(entry.at) > Date.parse(latest) ? entry.at : latest,
+    undefined,
+  );
   const isOwner = session?.personId === personId;
   // A locked screen would ask for a parent's PIN to take a write: do not send one.
   const isHeld = session?.isLocked === true && !session.canAdmin;
@@ -90,28 +95,21 @@ function useIsOwnerMarkedSeen(personId: number, page: PersonLog | undefined) {
     sent.current = true;
     seen.mutate({ personId, upTo: newest });
   }, [shouldSend, personId, newest, seen]);
-  return isOwner;
 }
 
 function Entries({ personId }: { personId: number }) {
   const query = useLog(personId);
   const now = useNow();
   const first = query.data?.pages[0];
-  const isOwner = useIsOwnerMarkedSeen(personId, first);
-  // What was new when the sheet opened stays marked for this viewing.
-  const [opened, setOpened] = useState<
-    { seenAt: string | undefined; hasNew: boolean } | undefined
-  >();
-  if (opened === undefined && first !== undefined)
-    setOpened({ seenAt: first.seenAt, hasNew: first.hasNew });
+  useMarkSeen(personId, first);
+  // What the server called new when the sheet opened stays marked for this viewing.
+  const [opened, setOpened] = useState<ReadonlySet<number> | undefined>();
+  if (opened === undefined && first !== undefined) {
+    setOpened(new Set(first.entries.filter((entry) => entry.isNew).map((entry) => entry.id)));
+  }
   const entries = query.data?.pages.flatMap((page) => page.entries) ?? [];
   const days = daysOf(entries, now.today, now.timezone);
-  const isNew = (entry: PersonLogEntry) =>
-    isOwner &&
-    // Their own acts are never new to them; the server leaves them out of hasNew too.
-    entry.byId !== undefined &&
-    opened?.hasNew === true &&
-    (opened.seenAt === undefined || Date.parse(entry.at) > Date.parse(opened.seenAt));
+  const isNew = (entry: PersonLogEntry) => opened?.has(entry.id) === true;
   return (
     <QueryState query={query} errorTitle="Could not load the log">
       {() =>
