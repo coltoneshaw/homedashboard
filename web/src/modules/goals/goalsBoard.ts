@@ -66,11 +66,34 @@ export function goalPlacements(
 }
 
 /**
-The main goals page's layout. Any screen can ask for it, to put a goal on that page or take it off.
-A board nobody has arranged shows `defaults`: every goal the reader may see.
+A tile for each goal's series with the moment its first goal was made, in a steady order:
+the pillar's name, then the goal's.
 */
-export function useGoalsHome(defaults: readonly Placement[] = []) {
-  return useBoardLayout('goals', { defaults });
+export function goalTilesMade(
+  goals: readonly WireGoal[],
+): readonly { placement: Placement; madeAt: string }[] {
+  const first = new Map<number, WireGoal>();
+  for (const goal of goals) {
+    const seen = first.get(goal.seriesId);
+    if (!seen || Date.parse(goal.createdAt) < Date.parse(seen.createdAt))
+      first.set(goal.seriesId, goal);
+  }
+  const pillar = (goal: WireGoal) => goal.containerPath.at(-1)?.name ?? '';
+  return [...first.values()]
+    .toSorted((a, b) => pillar(a).localeCompare(pillar(b)) || a.title.localeCompare(b.title))
+    .map((goal) => ({ placement: goalTilePlacement(goal), madeAt: goal.createdAt }));
+}
+
+/**
+The main goals page's layout. Any screen can ask for it, to put a goal on that page or take it off.
+A board nobody has arranged shows `defaults`: every goal the reader may see. One that has been
+arranged also shows a tile for each goal made since it was last saved (`added`).
+*/
+export function useGoalsHome(
+  defaults: readonly Placement[] = [],
+  added: readonly { placement: Placement; madeAt: string }[] = [],
+) {
+  return useBoardLayout('goals', { defaults, added });
 }
 
 /**

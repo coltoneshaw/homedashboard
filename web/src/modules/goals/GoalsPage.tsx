@@ -7,7 +7,7 @@ import { Button, Icon, Notice, pick } from '@/shared/ds';
 import { QueryState } from '@/shared/ui/QueryState';
 import { useGoalList } from './api/useGoalList';
 import { GoalFormDialog } from './forms/GoalFormDialog';
-import { goalPlacements, useGoalsHome, usePersonGoals } from './goalsBoard';
+import { goalPlacements, goalTilesMade, useGoalsHome, usePersonGoals } from './goalsBoard';
 import classes from './GoalsPage.module.css';
 
 /**
@@ -27,7 +27,7 @@ export function GoalsPage() {
         withYear: !person,
       })
     : [];
-  const home = useGoalsHome(tiles);
+  const home = useGoalsHome(tiles, list.data && !person ? goalTilesMade(list.data.goals) : []);
   const theirs = usePersonGoals(person?.id, tiles);
   const layout = person ? theirs : home;
   const [isArranging, setIsArranging] = useState(false);

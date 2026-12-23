@@ -1,10 +1,10 @@
-import { screen } from '@testing-library/react';
+import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 import { renderModule } from '@/test/renderModule';
 import { goalsStubs } from '@/test/goalsHousehold';
 import { refuse } from '@/test/stubApi';
-import { goal, goalDetail, goalList } from '@/test/wireFixtures';
+import { board, goal, goalDetail, goalList } from '@/test/wireFixtures';
 import { goalsModule } from './module';
 
 // No wait between steps: each click is one tick, not a timer.
@@ -130,5 +130,94 @@ describe('GoalsPage', () => {
       await screen.findByRole('button', { name: `Move ${before[1] ?? ''} earlier` }),
     );
     expect(titles().slice(0, 2)).toEqual([before[1], before[0]]);
+  });
+});
+
+// A board arranged on 1 June 2026 with Alpha on it. Beta was made after, Gamma before and left off.
+const alpha = goal({ id: 1, seriesId: 1, title: 'Alpha goal', createdAt: '2026-01-05T14:00:00Z' });
+const gamma = goal({ id: 3, seriesId: 3, title: 'Gamma goal', createdAt: '2026-02-01T14:00:00Z' });
+const beta = goal({ id: 2, seriesId: 2, title: 'Beta goal', createdAt: '2026-07-01T14:00:00Z' });
+const alphaTile = {
+  id: 'goals.goal:1',
+  widget: 'goals.goal',
+  size: '1x1',
+  settings: { seriesId: 1 },
+};
+const betaTile = {
+  id: 'goals.goal:2',
+  widget: 'goals.goal',
+  size: '1x1',
+  settings: { seriesId: 2 },
+};
+
+function arrangedGoals(answer: Parameters<typeof board>[0], put?: (body: unknown) => void) {
+  renderModule(goalsModule, {
+    at: '/goals',
+    api: {
+      ...goalsStubs(),
+      'GET /boards/{key}': () => board({ key: 'goals', canArrange: true, ...answer }),
+      'PUT /boards/{key}': ({ body }) => {
+        put?.(body);
+        return board({ key: 'goals', isArranged: true, canArrange: true, items: body.items });
+      },
+      'GET /goals': () => goalList({ goals: [gamma, beta, alpha] }),
+      'GET /goal-series/{id}': ({ path }) =>
+        goalDetail(
+          [alpha, beta, gamma].find((each) => String(each.seriesId) === path['id']) ?? alpha,
+        ),
+    },
+  });
+}
+
+const titlesOnBoard = () =>
+  screen
+    .getAllByRole('heading', { level: 4 })
+    .map((heading) => heading.textContent)
+    .filter((text) => text !== 'Our year');
+
+describe('GoalsPage on an arranged board', () => {
+  it('adds a tile for a goal made since the board was last saved, after the saved ones', async () => {
+    arrangedGoals({ isArranged: true, savedAt: '2026-06-01T00:00:00Z', items: [alphaTile] });
+    await screen.findByRole('heading', { name: 'Beta goal' });
+    expect(titlesOnBoard()).toEqual(['Alpha goal', 'Beta goal']);
+  });
+
+  it('keeps a goal that was left off when it was older than the save', async () => {
+    arrangedGoals({ isArranged: true, savedAt: '2026-06-01T00:00:00Z', items: [alphaTile] });
+    await screen.findByRole('heading', { name: 'Beta goal' });
+    expect(screen.queryByRole('heading', { name: 'Gamma goal' })).not.toBeInTheDocument();
+  });
+
+  it('keeps the order a parent arranged', async () => {
+    arrangedGoals({
+      isArranged: true,
+      savedAt: '2026-08-01T00:00:00Z',
+      items: [betaTile, alphaTile],
+    });
+    await screen.findByRole('heading', { name: 'Beta goal' });
+    expect(titlesOnBoard()).toEqual(['Beta goal', 'Alpha goal']);
+  });
+
+  it('shows every goal on a board nobody has arranged', async () => {
+    arrangedGoals({ isArranged: false, items: [] });
+    await screen.findByRole('heading', { name: 'Beta goal' });
+    expect(titlesOnBoard().toSorted()).toEqual(['Alpha goal', 'Beta goal', 'Gamma goal']);
+  });
+
+  it('sends the board as drawn, the new tile included, with whatever is saved', async () => {
+    const sent: { items: { id: string }[] }[] = [];
+    arrangedGoals(
+      { isArranged: true, savedAt: '2026-06-01T00:00:00Z', items: [alphaTile] },
+      (body) => {
+        sent.push(body as { items: { id: string }[] });
+      },
+    );
+    await screen.findByRole('heading', { name: 'Beta goal' });
+    await user.click(await screen.findByRole('button', { name: 'Arrange' }));
+    await user.click(await screen.findByRole('button', { name: 'Take Alpha goal off this page' }));
+    await waitFor(() => {
+      expect(sent).toHaveLength(1);
+    });
+    expect(sent[0]?.items.map((item) => item.id)).toEqual(['goals.goal:2']);
   });
 });
