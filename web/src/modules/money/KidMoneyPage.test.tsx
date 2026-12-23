@@ -1,7 +1,6 @@
 import { screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { resetBoards } from '@/shared/board';
+import { describe, expect, it, vi } from 'vitest';
 import { renderModule } from '@/test/renderModule';
 import { refuse } from '@/test/stubApi';
 import { moneyBudget, moneyKid, session } from '@/test/wireFixtures';
@@ -72,10 +71,6 @@ function spendingOfFixture() {
 }
 
 describe('KidMoneyPage', () => {
-  beforeEach(() => {
-    resetBoards();
-  });
-
   it("draws the goal ring's filled arc dark, not in the kid's own colour the tile is already painted with", async () => {
     drawn.length = 0;
     renderModule(moneyModule, {

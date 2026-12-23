@@ -32,6 +32,7 @@ export { useModuleSettings, useSaveModuleSettings } from './useModuleSettings';
 export { useAskParent } from './useAskParent';
 export { useAskWho } from './useAskWho';
 export { resetHere, useHere } from './useHere';
+export { resetNumbersHidden } from './useNumbersHidden';
 export { useFollowed } from './useFollowed';
 export type { FamilyPerson } from './useFamily';
 export { useClearNotice, useNoticeList, useRaiseNotice } from './useNotices';

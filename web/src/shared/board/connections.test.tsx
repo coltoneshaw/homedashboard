@@ -5,11 +5,11 @@ import { MemoryRouter } from 'react-router';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { everyday, Text, ThemedMantine } from '@/shared/ds';
 import { stubApi } from '@/test/renderUi';
-import { session } from '@/test/wireFixtures';
+import { board, session } from '@/test/wireFixtures';
 import type { ConnectionState, Session } from '@/lib/wire';
 import { Board } from './Board';
 import { BoardPage } from './BoardPage';
-import { resetBoards, useBoardLayout } from './boardStore';
+import { useBoardLayout } from './boardStore';
 import { defineModule } from './module';
 import { RegistryProvider } from './RegistryProvider';
 import { ArrangeButton } from './ArrangeButton';
@@ -93,11 +93,11 @@ function show(defaults: readonly Placement[], Shown = Page) {
 
 describe('widgets of a connection that is off', () => {
   beforeEach(() => {
-    resetBoards();
     localStorage.clear();
     server.states = [];
     server.who = session();
     stubApi({
+      'GET /boards/{key}': () => board({ canArrange: true }),
       'GET /integrations/states': () => ({ states: server.states }),
       'GET /modules': () => ({ modules: [] }),
       'GET /session': () => server.who,

@@ -289,7 +289,7 @@ export function useBoardLayout(
     },
     isFollowing: follows !== undefined,
     isKept,
-    canArrange: saved.data ? saved.data.canArrange : saved.isError,
+    canArrange: saved.data?.canArrange ?? false,
     canArrangeTemplate: shared?.canArrange ?? false,
     ...(failed && { saveError: failed.message }),
     has: (id) => items.some((placement) => placement.id === id),

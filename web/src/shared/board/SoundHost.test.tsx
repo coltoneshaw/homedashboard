@@ -1,7 +1,7 @@
 import { act, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { lockAudio, resetTimers, timerActions, unlockAudio } from '@/shared/sounds';
+import { lockAudio, timerActions, unlockAudio } from '@/shared/sounds';
 import { renderUi, stubApi } from '@/test/renderUi';
 import { calendarEvent, sounds } from '@/test/wireFixtures';
 import type { Sounds } from '@/lib/wire';
@@ -46,7 +46,6 @@ function serve(over: Partial<Sounds> = {}) {
 beforeEach(() => {
   played.count = 0;
   localStorage.clear();
-  resetTimers();
   lockAudio();
   vi.stubGlobal('AudioContext', FakeAudio);
 });

@@ -1,7 +1,6 @@
 import { screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { beforeEach, describe, expect, it } from 'vitest';
-import { resetBoards } from '@/shared/board';
+import { describe, expect, it } from 'vitest';
 import { renderModule } from '@/test/renderModule';
 import { goalsStubs } from '@/test/goalsHousehold';
 import { refuse } from '@/test/stubApi';
@@ -12,10 +11,6 @@ import { goalsModule } from './module';
 const user = userEvent.setup({ delay: null });
 
 describe('GoalsPage', () => {
-  beforeEach(() => {
-    resetBoards();
-  });
-
   it('reads the family goals', async () => {
     const asked: string[] = [];
     renderModule(goalsModule, {

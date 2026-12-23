@@ -71,7 +71,7 @@ func newFixture(t *testing.T, sources ...home.TodoSource) *fixture {
 	log := slog.New(slog.DiscardHandler)
 	bus := events.NewBus(clk, log)
 	f := &fixture{db: db, clk: clk, bus: bus}
-	f.deps = home.Deps{DB: db, Clock: clk, Bus: bus, Log: log, Src: &home.Sources{Todos: sources}}
+	f.deps = home.Deps{DB: db, Clock: clk, Bus: bus, Log: log, Src: &home.Sources{Todos: sources, DayTopics: []string{"todos", "calendar"}}}
 
 	// Fi sorts before Alex here, so the test shows the order comes from
 	// sort_order and not from ids or names.
@@ -459,7 +459,7 @@ func TestDayJobPublishesOncePerLocalMidnight(t *testing.T) {
 	if err := job.Run(ctx); err != nil {
 		t.Fatal(err)
 	}
-	if got := published(); !slices.Equal(got, []string{"todos", "calendar", "meals", "goals", "themes"}) {
+	if got := published(); !slices.Equal(got, []string{"todos", "calendar"}) {
 		t.Fatalf("at midnight: %v", got)
 	}
 	// Once only.

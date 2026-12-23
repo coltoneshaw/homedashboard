@@ -1,7 +1,6 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { resetBoards } from '@/shared/board';
+import { describe, expect, it, vi } from 'vitest';
 import type { GoalChange, GoalNew } from '@/lib/wire';
 import { goalsStubs } from '@/test/goalsHousehold';
 import { renderModule, renderUi, refuse, stubApi } from '@/test/renderUi';
@@ -31,10 +30,6 @@ function writes() {
 }
 
 describe('Add goal', () => {
-  beforeEach(() => {
-    resetBoards();
-  });
-
   it.each([
     { who: 'parent', at: '/goals', isShown: true },
     { who: 'parent', at: '/goals/3', isShown: true },

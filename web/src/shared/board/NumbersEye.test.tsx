@@ -82,7 +82,6 @@ async function press(user: ReturnType<typeof userEvent.setup>, eye: HTMLElement,
 
 beforeEach(() => {
   localStorage.clear();
-  resetNumbersHidden();
 });
 
 afterEach(() => {

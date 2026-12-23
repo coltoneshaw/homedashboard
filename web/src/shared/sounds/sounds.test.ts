@@ -48,7 +48,6 @@ describe('canSound', () => {
 describe('timers', () => {
   beforeEach(() => {
     localStorage.clear();
-    resetTimers();
   });
   it('runs, pauses, adds a minute and rings', () => {
     timerActions.start('Pasta', 5, 1000);

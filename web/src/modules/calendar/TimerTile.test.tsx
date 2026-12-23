@@ -9,7 +9,6 @@ const draw = () => renderUi(<TimerTile />);
 
 beforeEach(() => {
   localStorage.clear();
-  resetTimers();
 });
 
 describe('TimerTile', () => {

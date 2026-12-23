@@ -188,3 +188,7 @@ func (s *Service) tomorrow(ctx context.Context, _ *struct{}) (*tomorrowOutput, e
 	items, more := d.plan()
 	return &tomorrowOutput{Body: wire.TomorrowPlan{Date: kit.Date(d.local.Today.AddDays(1)), Items: items, More: more}}, nil
 }
+
+// DayTopics are what an open screen reads again when the day changes
+// (home.DayBound).
+func (s *Service) DayTopics() []string { return []string{"today"} }
