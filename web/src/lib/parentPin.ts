@@ -34,6 +34,9 @@ type AskParent = (tryPin: TryPin) => Promise<void>;
 
 const parent = {
   ask: undefined as AskParent | undefined,
+  // How many shells hold the pad now: exactly one, or a second one's going
+  // away would clear the first one's question.
+  holders: 0,
   // One question at a time: a second write waits for the first to be over.
   turn: Promise.resolve() as Promise<unknown>,
 };
@@ -44,6 +47,14 @@ argument there is nobody to ask, and a refusal goes to the caller as it came.
 */
 export function holdParentAsk(ask?: AskParent): void {
   parent.ask = ask;
+  parent.holders = ask ? parent.holders + 1 : Math.max(0, parent.holders - 1);
+}
+
+/**
+How many shells hold the pad now. For tests: it must be exactly one.
+*/
+export function parentAskHolders(): number {
+  return parent.holders;
 }
 
 async function over(turn: Promise<unknown>): Promise<void> {
@@ -80,7 +91,14 @@ typed, until one is done, the screen stops taking PINs or the pad is
 closed. With nobody to ask it sends nothing.
 */
 export function throughParent(tryPin: TryPin): Promise<void> {
-  if (!parent.ask) return Promise.resolve();
+  if (!parent.ask) {
+    // Every shell mounts the pad (`Screen`, or `ShellRules` beside it): a
+    // shell without one is a bug, never a quiet "This needs a parent."
+    if (import.meta.env.DEV) {
+      console.error("A write needs a parent's PIN and no shell holds the PIN pad.");
+    }
+    return Promise.resolve();
+  }
   const turn = takeTurn(parent.turn, tryPin);
   parent.turn = over(turn);
   return turn;
