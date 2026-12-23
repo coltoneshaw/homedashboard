@@ -27,8 +27,8 @@ interface MoreLineProperties {
 
 /**
 The last place in a list that did not all fit: how many were left out.
-It is always drawn when something is left out; with `onOpen` it is a button,
-as tall as a finger needs, to what holds the rest.
+It is always drawn when something is left out; with `onOpen` it is a button
+to what holds the rest, as tall as a finger needs when it has a `noun`.
 */
 export function MoreLine({ count, onOpen, noun, total: all = count }: MoreLineProperties) {
   const words = noun && count >= all ? `${String(all)} ${noun}` : `+${String(count)} more`;
@@ -42,9 +42,12 @@ export function MoreLine({ count, onOpen, noun, total: all = count }: MoreLinePr
   return onOpen ? (
     <UnstyledButton
       data-more
-      className={pick(classes, 'button')}
       onClick={onOpen}
-      {...(noun ? { 'aria-label': `Show all ${String(all)} ${noun}` } : {})}
+      // A list that says what it holds (FitList) draws its line after its rows, where it has a
+      // finger's height; a list that keeps the line inside its own rows keeps it one line tall.
+      {...(noun
+        ? { className: pick(classes, 'button'), 'aria-label': `Show all ${String(all)} ${noun}` }
+        : {})}
     >
       {line}
     </UnstyledButton>
