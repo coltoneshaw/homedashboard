@@ -1422,6 +1422,10 @@
           },
           "name": {
             "type": "string"
+          },
+          "pinLockedUntil": {
+            "format": "date-time",
+            "type": "string"
           }
         },
         "required": [
@@ -9655,6 +9659,67 @@
         ]
       }
     },
+    "/devices/{id}/pin-unlock": {
+      "post": {
+        "description": "Needs a parent: a parent's PIN, a parent signed in through the proxy, or a service token with the admin scope.\n\nForgets the screen's wrong PINs, in the last 15 minutes and the last day, so PIN sign-in works on it at once. A screen locked this way cannot unlock itself by PIN: a parent does it from another device. 404 for a screen that is not there.",
+        "operationId": "unlock-device-pin",
+        "parameters": [
+          {
+            "description": "The id of the thing.",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "description": "The id of the thing.",
+              "format": "int64",
+              "minimum": 1,
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Device"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "device": []
+          },
+          {
+            "sso": []
+          },
+          {
+            "serviceToken": []
+          }
+        ],
+        "summary": "Let a screen take PINs again",
+        "tags": [
+          "Devices"
+        ],
+        "x-event": "device.updated",
+        "x-topics": [
+          "devices"
+        ]
+      }
+    },
     "/devices/{id}/rotate": {
       "post": {
         "description": "Needs a parent: a parent's PIN, a parent signed in through the proxy, or a service token with the admin scope.\n\nThe old token stops working at once. The new one is shown once.",
@@ -14818,7 +14883,7 @@
         ]
       },
       "post": {
-        "description": "Needs an enrolled device, a signed-in person or a service token. A service token needs the write scope.\n\nNobody says who they are first: no two people share a PIN, so the PIN says it. Only on an enrolled device: a PIN never works without a device token. Sets the `hd_pin` cookie. With `personId`, only that person's PIN opens it: anyone else's is wrong, and 409 says that person has no PIN. Answers 401 for a PIN that is nobody's, 403 for a right one that is not a parent's when `parentOnly` is set, and 429, with Retry-After, while the device is locked out after five wrong in a row.",
+        "description": "Needs an enrolled device, a signed-in person or a service token. A service token needs the write scope.\n\nNobody says who they are first: no two people share a PIN, so the PIN says it. Only on an enrolled device: a PIN never works without a device token. Sets the `hd_pin` cookie. With `personId`, only that person's PIN opens it: anyone else's is wrong, and 409 says that person has no PIN. Answers 401 for a PIN that is nobody's, 403 for a right one that is not a parent's when `parentOnly` is set, and 429, with Retry-After, while the device is locked out: 5 wrong in 15 minutes or 20 in a day.",
         "operationId": "start-pin-session",
         "requestBody": {
           "content": {

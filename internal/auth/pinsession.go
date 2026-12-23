@@ -406,6 +406,9 @@ func (s *Service) matchPIN(
 		// Right, but not theirs: a guess like any other.
 		person = nil
 	}
+	if s.afterHash != nil {
+		s.afterHash(deviceID)
+	}
 
 	var (
 		matched store.Person

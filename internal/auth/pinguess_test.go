@@ -299,14 +299,22 @@ func TestAParentsRightPINClearsOnlyTheShortWindow(t *testing.T) {
 	// And the day is not emptied by a parent: 20 wrong in a day, with the
 	// parent signing in after every four, locks the wall.
 	f := newFixture(t, start)
-	for range 5 {
-		for range 4 {
+	for round := range 5 {
+		for range 3 {
 			f.wrong(t)
 		}
-		f.signIn(t)
+		if e := f.wrong(t); round < 4 && e.Locked {
+			t.Fatalf("round %d: locked before the day was full: %+v", round, e)
+		} else if round == 4 && (!e.Locked || !e.Day) {
+			t.Fatalf("the 20th wrong PIN in a day: %+v", e)
+		}
+		if round < 4 {
+			f.signIn(t)
+		}
 		f.clk.Advance(time.Minute)
 	}
-	if _, _, err := f.svc.StartPIN(t.Context(), f.device.ID, "1234", false); !errors.As(err, new(*auth.PinError)) {
+	_, _, err := f.svc.StartPIN(t.Context(), f.device.ID, "1234", false)
+	if e, ok := errors.AsType[*auth.PinError](err); !ok || !e.Refused || !e.Day {
 		t.Fatalf("a parent's PIN after 20 wrong in a day: %v", err)
 	}
 }
@@ -350,11 +358,18 @@ func TestTheDayWindowTellsTheParentsOnce(t *testing.T) {
 	if len(told) != 1 || told[0] != auth.PinDayTries {
 		t.Fatalf("told %v, want once with %d", told, auth.PinDayTries)
 	}
-	// It slides: as each miss ages out one more opens, and filling again
-	// inside the day does not tell again.
+	// It slides: a day after the first five (10:05), those five have aged
+	// out and five tries are back, and filling again inside the day the
+	// parents were told does not tell them again.
 	f.clk.Set(start.Add(auth.PinDayWindow))
-	if e := f.wrong(t); !e.Locked || !e.Day {
-		t.Fatalf("the one try a day later: %+v", e)
+	for i := range 5 {
+		e := f.wrong(t)
+		if i < 4 && e.Locked {
+			t.Fatalf("try %d a day later: %+v", i, e)
+		}
+		if i == 4 && (!e.Locked || !e.Day) {
+			t.Fatalf("the fifth try a day later: %+v", e)
+		}
 	}
 	if len(told) != 1 {
 		t.Fatalf("told again inside the window: %v", told)
@@ -427,5 +442,56 @@ func TestPinGuessesInParallelAreExact(t *testing.T) {
 	}
 	if n != auth.PinShortTries {
 		t.Fatalf("%d wrong PINs counted, want exactly %d", n, auth.PinShortTries)
+	}
+}
+
+// A person whose PIN matched but who was made inactive, or given a new PIN,
+// before the result is recorded: the same answer and the same count as a
+// wrong PIN, on every path. No 403, no free try.
+func TestAChangeAfterTheMatchIsAWrongPIN(t *testing.T) {
+	t.Parallel()
+	for _, tc := range []struct {
+		name   string
+		how    string
+		change func(t *testing.T, f *fixture)
+	}{
+		{"a parent made inactive, at sign-in", "sign-in", deactivateAlex},
+		{"a parent made inactive, where a parent is needed", "parent-only", deactivateAlex},
+		{"a parent made inactive, in the header", "header", deactivateAlex},
+		{"a parent given a new PIN, in the header", "header", func(t *testing.T, f *fixture) {
+			t.Helper()
+			if err := f.svc.SetPIN(t.Context(), f.alex.ID, "8642"); err != nil {
+				t.Fatal(err)
+			}
+		}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			f := newFixture(t, start)
+			f.wrong(t)
+			once := sync.Once{}
+			auth.SetAfterHash(f.svc, func(int64) { once.Do(func() { tc.change(t, f) }) })
+			err := f.try(t, guess{pin: "1234", how: tc.how})
+			auth.SetAfterHash(f.svc, nil)
+			e, ok := errors.AsType[*auth.PinError](err)
+			// SetPIN forgets every miss, so a new PIN leaves this one alone.
+			want := 3
+			if tc.name == "a parent given a new PIN, in the header" {
+				want = 4
+			}
+			if !ok || e.Refused || e.Locked || e.TriesLeft != want || errors.Is(err, auth.ErrNotParent) {
+				t.Fatalf("got %v, want a wrong PIN with %d tries left", err, want)
+			}
+		})
+	}
+}
+
+func deactivateAlex(t *testing.T, f *fixture) {
+	t.Helper()
+	_, err := personUpdate(t.Context(), f.db, f.alex.ID, store.PersonParams{
+		Name: "Alex", Initial: "A", Color: "#9ec9ff", Role: auth.RoleParent, SortOrder: 1, Active: false,
+	})
+	if err != nil {
+		t.Fatal(err)
 	}
 }
