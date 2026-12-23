@@ -124,20 +124,20 @@ func TestTheBudgetIsSentToWhoMaySeeIt(t *testing.T) {
 	// of them is nearer, and wins.
 	rule("money.group.g-everyday", wire.VisibilityInput{Audience: "everyone"})
 	want("the wall", wall, "Eating out", "Groceries")
-	// A child is sent only what names them: what is for everyone is the
-	// family's, and a child reads the family's goals from GET /money/kid.
-	want("the child", env.AsPerson(t, fi), "Fi's pocket money")
-	want("another child", env.AsPerson(t, wren))
+	// A child is sent what is for everyone, as the wall is, and what names
+	// them.
+	want("the child", env.AsPerson(t, fi), "Eating out", "Fi's pocket money", "Groceries")
+	want("another child", env.AsPerson(t, wren), "Eating out", "Groceries")
 	rule("money.category.c-eating", wire.VisibilityInput{Audience: "parents"})
 	want("the wall", wall, "Groceries")
-	want("the child", env.AsPerson(t, fi), "Fi's pocket money")
+	want("the child", env.AsPerson(t, fi), "Fi's pocket money", "Groceries")
 	want("a parent", parent, all...)
 
 	// The whole budget given to everyone still leaves what a nearer rule
 	// holds back.
 	rule("money.budget", wire.VisibilityInput{Audience: "everyone"})
 	want("the wall", wall, "Groceries", "Summer camp")
-	want("another child", env.AsPerson(t, wren))
+	want("another child", env.AsPerson(t, wren), "Groceries", "Summer camp")
 	apitest.WantStatus(t, apitest.Do(t, parent, http.MethodDelete, "/api/v1/visibility/money.budget", nil), http.StatusNoContent)
 
 	// A group renamed in the budget is the same group: its rule stays, and
@@ -250,10 +250,9 @@ func TestAmountsAreSentToAParentOnly(t *testing.T) {
 		}
 	}
 
-	// A child is sent the categories that name them, and here none does:
-	// the whole budget given to everyone is the family's, not theirs.
-	if raw, got := body(env.AsPerson(t, fi)); len(got.Categories) != 0 || len(got.Groups) != 0 || amountWords.MatchString(raw) {
-		t.Fatalf("a child is sent the family's budget: %s", raw)
+	// A child is sent what the wall is, and no amount.
+	if raw, got := body(env.AsPerson(t, fi)); len(got.Categories) != 3 || amountWords.MatchString(raw) {
+		t.Fatalf("a child is sent an amount (%d categories): %s", len(got.Categories), raw)
 	}
 
 	// A parent is sent them, in whole cents.
@@ -317,6 +316,128 @@ func TestTheBudgetIsNeverCached(t *testing.T) {
 			apitest.WantStatus(t, resp, tc.status)
 			if cc := resp.Header.Get("Cache-Control"); cc != "no-store" {
 				t.Fatalf("Cache-Control = %q, want no-store", cc)
+			}
+		})
+	}
+}
+
+// A signed-in child is sent what the wall is sent, and what names them: the
+// wall's answer is a subset of each child's, a child's is a subset of a
+// parent's, and nobody but a parent is sent an amount. It holds for the
+// categories and for everything made over them (groups, the total, where
+// the money went, the pots, the year of each).
+func TestAChildIsSentWhatTheWallIsSent(t *testing.T) {
+	t.Parallel()
+	type rule struct {
+		thing, audience string
+		people          []string
+	}
+	for _, tc := range []struct {
+		name  string
+		rules []rule
+	}{
+		{"no rule", nil},
+		{"one category for everyone", []rule{{"money.category.c-groceries", "everyone", nil}}},
+		{"one category naming Fi", []rule{{"money.category.c-fi", "people", []string{"Fi"}}}},
+		{"one category naming Wren", []rule{{"money.category.c-wren", "people", []string{"Wren"}}}},
+		{"a group for everyone with a category inside for parents", []rule{
+			{"money.group.g-everyday", "everyone", nil}, {"money.category.c-eating", "parents", nil},
+		}},
+		{"a pot for everyone and a limit naming Fi", []rule{
+			{"money.category.c-camp", "everyone", nil}, {"money.category.c-fi", "people", []string{"Fi"}},
+		}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			env := moduletest.New(t)
+			ctx := context.WithoutCancel(t.Context())
+			this := dates.Of(apitest.Now).MonthStart()
+			keep := func(ref, groupRef, name string, budgeted, spent int64, more func(*money.Category)) {
+				t.Helper()
+				c := money.Category{
+					Ref: ref, Month: this, GroupRef: groupRef, Group: groupRef, Name: name,
+					BudgetedMilli: budgeted, SpentMilli: spent, BalanceMilli: budgeted - spent,
+				}
+				if more != nil {
+					more(&c)
+				}
+				if err := money.SaveCategory(ctx, env.DB, &c); err != nil {
+					t.Fatal(err)
+				}
+			}
+			keep("c-groceries", "g-everyday", "Groceries", 800_000, 412_340, nil)
+			keep("c-eating", "g-everyday", "Eating out", 200_000, 263_000, nil)
+			keep("c-fi", "g-kids", "Fi spends", 40_000, 10_000, nil)
+			keep("c-wren", "g-kids", "Wren spends", 40_000, 20_000, nil)
+			keep("c-camp", "g-saving", "Summer camp", 0, 0, func(c *money.Category) {
+				c.BalanceMilli = 840_000
+				c.TargetKind, c.TargetMilli, c.TargetPercent = source.TargetBalance, 2_000_000, 42
+			})
+			parent := env.AsParent(t)
+			for _, r := range tc.rules {
+				in := wire.VisibilityInput{Audience: r.audience}
+				for _, p := range r.people {
+					in.PersonIDs = append(in.PersonIDs, env.Person(t, p).ID)
+				}
+				apitest.WantStatus(t, apitest.Do(t, parent, http.MethodPut, "/api/v1/visibility/"+r.thing, in), http.StatusOK)
+			}
+			type seen struct {
+				raw string
+				ids map[string]bool
+			}
+			read := func(c *apitest.Client) seen {
+				t.Helper()
+				resp := apitest.Do(t, c, http.MethodGet, "/api/v1/money/budget", nil)
+				apitest.WantStatus(t, resp, http.StatusOK)
+				raw, err := io.ReadAll(resp.Body)
+				_ = resp.Body.Close()
+				if err != nil {
+					t.Fatal(err)
+				}
+				var b wire.MoneyBudget
+				if err := json.Unmarshal(raw, &b); err != nil {
+					t.Fatal(err)
+				}
+				ids := map[string]bool{}
+				for _, c := range b.Categories {
+					ids["category "+c.ID] = true
+				}
+				for _, g := range b.Groups {
+					ids["group "+g.ID] = true
+				}
+				for _, w := range b.Went {
+					ids["went "+w.ID] = true
+				}
+				for _, g := range b.Goals {
+					ids["goal "+g.ID] = true
+				}
+				if len(b.Savings) > 0 {
+					ids["savings"] = true
+				}
+				if b.Total != nil {
+					ids["total"] = true
+				}
+				return seen{string(raw), ids}
+			}
+			within := func(inner, outer string, a, b seen) {
+				t.Helper()
+				for id := range a.ids {
+					if !b.ids[id] {
+						t.Errorf("%s is sent %q, which %s is not", inner, id, outer)
+					}
+				}
+			}
+			wall, all := read(env.AsDevice(t)), read(parent)
+			for _, kid := range []string{"Fi", "Wren"} {
+				child := read(env.AsPerson(t, env.Person(t, kid).ID))
+				within("the wall", kid, wall, child)
+				within(kid, "a parent", child, all)
+				if amountWords.MatchString(child.raw) {
+					t.Errorf("%s is sent an amount: %s", kid, child.raw)
+				}
+			}
+			if amountWords.MatchString(wall.raw) {
+				t.Errorf("the wall is sent an amount: %s", wall.raw)
 			}
 		})
 	}
