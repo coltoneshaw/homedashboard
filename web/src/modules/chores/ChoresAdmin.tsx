@@ -125,7 +125,7 @@ export function ChoresAdmin() {
     name: person.name,
     color: person.color,
   }));
-  const refusal = remove.error ?? order.error ?? undo.error;
+  const refusal = order.error ?? undo.error;
   const isBusy = add.isPending || change.isPending || remove.isPending || order.isPending;
 
   const move = (list: readonly ChoreJob[], index: number, by: -1 | 1) => {
@@ -227,11 +227,7 @@ export function ChoresAdmin() {
           }}
           onAdd={(row) => add.mutateAsync(inputOf(row))}
           onSave={(row) => change.mutateAsync({ id: Number(row.id), job: inputOf(row) })}
-          onRemove={(id) => {
-            once((done) => {
-              remove.mutate(Number(id), { onSettled: done });
-            });
-          }}
+          onRemove={(id) => remove.mutateAsync(Number(id))}
         >
           {refusal ? (
             <Callout kind="error" title="That did not save">

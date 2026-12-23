@@ -89,8 +89,6 @@ export function useServerRows<Data, Row extends { id: string }>({
         await update(row);
         await after?.(row, row.id);
       }),
-    onRemove: (id: string) => {
-      change.mutate(() => remove(id));
-    },
+    onRemove: (id: string) => send.mutateAsync(() => remove(id)),
   };
 }
