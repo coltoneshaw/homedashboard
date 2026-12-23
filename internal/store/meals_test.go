@@ -29,7 +29,7 @@ func init() {
 }
 
 func init() {
-	registerRoundTrip("62_meal_plan", func(ctx context.Context, t *testing.T, db *store.DB) {
+	registerRoundTrip("63_meal_plan", func(ctx context.Context, t *testing.T, db *store.DB) {
 		t.Helper()
 		foundationExec(ctx, t, db, `
 			INSERT INTO meal_plan (on_date, recipe_id, title, cook_person_id, serve_time, servings, note, set_by_id, created_at, updated_at)

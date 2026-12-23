@@ -22,12 +22,19 @@ import (
 //
 // What is asked of it, from its published OpenAPI document:
 //
-//	GET {url}/api/albums                       albums the key can read: id, albumName
-//	GET {url}/api/albums/{id}                  one album with its assets
-//	GET {url}/api/assets/{id}/thumbnail?size=preview   the picture, JPEG or WebP
+//	GET  {url}/api/albums                      albums the key can read: id, albumName
+//	POST {url}/api/search/metadata             the album's pictures, a page of up to 1000
+//	GET  {url}/api/assets/{id}/thumbnail?size=preview   the picture, JPEG
 //
-// all with the key in the x-api-key header. The key needs the permissions
-// album.read and asset.view, and no more. Nothing is ever written to Immich.
+// all with the key in the x-api-key header. The search is
+// {"filter":{"albumIds":{"any":[id]},"type":{"eq":"IMAGE"}},"size":1000,"cursor":...}:
+// the reply's assets.items are the pictures, newest taken first, and
+// assets.nextCursor is the next page's cursor, null at the end. An album's
+// own route (GET /albums/{id}) no longer lists its assets, and the search's
+// top-level albumIds and page are deprecated, so neither is used. Checked
+// against Immich 3.3.5 and 4.0.1, which answer alike. The key needs the
+// permissions album.read, asset.read and asset.view, and no more. Nothing is
+// ever written to Immich.
 const (
 	// ImmichKey names the integration in the environment, the database and
 	// the log: INTEGRATION_IMMICH_API_KEY is its key.
@@ -45,6 +52,13 @@ const (
 	// maxAlbumPhotos is the most of an album that is kept: more than a wall
 	// shows in a year of ten-second slots.
 	maxAlbumPhotos = 3000
+	// searchPage is the most Immich's search answers with (small, since the
+	// client reads at most 4 MiB and each item carries exif), and searchPages
+	// the most pages read of one album: past them the rest is left. An album
+	// of more than maxAlbumPhotos pictures keeps its newest maxAlbumPhotos
+	// (by the date taken, as Immich orders them), and is not an error.
+	searchPage  = 250
+	searchPages = 12
 )
 
 // StandIn is how the platform reroutes Immich to its stand-in. Immich has no
@@ -115,10 +129,18 @@ func refused(err error) error {
 }
 
 type immichAlbum struct {
-	ID         string        `json:"id"`
-	Name       string        `json:"albumName"`
-	AssetCount int           `json:"assetCount"`
-	Assets     []immichAsset `json:"assets"`
+	ID         string `json:"id"`
+	Name       string `json:"albumName"`
+	AssetCount int    `json:"assetCount"`
+}
+
+// immichSearch is the search's answer: a page of an album's pictures and the
+// cursor of the next, empty when there is none.
+type immichSearch struct {
+	Assets struct {
+		Items      []immichAsset `json:"items"`
+		NextCursor string        `json:"nextCursor"`
+	} `json:"assets"`
 }
 
 type immichAsset struct {
@@ -192,17 +214,11 @@ func (s *Service) pull(ctx context.Context, conn *outside.Conn) (home.SyncReport
 		if err != nil {
 			return home.SyncReport{}, err
 		}
-		c := call(conn, root, "/albums/"+url.PathEscape(found.ID))
-		var full immichAlbum
-		if err := conn.JSON(ctx, c, &full); err != nil {
-			return home.SyncReport{}, fmt.Errorf("idle: read immich album: %w", refused(err))
+		assets, err := s.albumAssets(ctx, conn, root, found.ID)
+		if err != nil {
+			return home.SyncReport{}, err
 		}
-		if full.AssetCount > 0 && len(full.Assets) == 0 {
-			// This Immich does not list an album's assets with it. Better to
-			// fail than to say the album is empty.
-			return home.SyncReport{}, fmt.Errorf("idle: immich album came without its photos: %w", outside.ErrUnreachable)
-		}
-		photos = keep(full.Assets)
+		photos = keep(assets)
 	}
 	report := home.SyncReport{Fetched: len(photos)}
 	err = s.deps.DB.InTx(ctx, func(tx store.Tx) error {
@@ -237,6 +253,39 @@ func (s *Service) pull(ctx context.Context, conn *outside.Conn) (home.SyncReport
 		report.Summary = "No album with that name."
 	}
 	return report, nil
+}
+
+// albumAssets reads an album's pictures through the search, a page at a time,
+// until Immich has no more, enough are kept, or searchPages pages are read.
+func (s *Service) albumAssets(ctx context.Context, conn *outside.Conn, root, albumID string) ([]immichAsset, error) {
+	var all []immichAsset
+	cursor := ""
+	for range searchPages {
+		c := call(conn, root, "/search/metadata")
+		c.Method = http.MethodPost
+		body := map[string]any{
+			"filter": map[string]any{
+				"albumIds": map[string]any{"any": []string{albumID}},
+				"type":     map[string]any{"eq": "IMAGE"},
+			},
+			"size": searchPage,
+		}
+		if cursor != "" {
+			body["cursor"] = cursor
+		}
+		c.Body = body
+		var page immichSearch
+		if err := conn.JSON(ctx, c, &page); err != nil {
+			return nil, fmt.Errorf("idle: read immich album: %w", refused(err))
+		}
+		all = append(all, page.Assets.Items...)
+		next := page.Assets.NextCursor
+		if next == "" || next == cursor || len(all) >= maxAlbumPhotos {
+			break
+		}
+		cursor = next
+	}
+	return all, nil
 }
 
 // keep turns an album's assets into what is kept: pictures only, in the
