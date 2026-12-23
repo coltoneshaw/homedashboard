@@ -204,32 +204,39 @@ describe('Add event', () => {
       block: 'readOnlyGrant' as const,
       sentence: 'Google lets the wall read only.',
       link: { name: 'Reconnect', href: '/admin/integrations' },
+      hint: 'Connect again and check the box that lets it change events.',
     },
     {
       block: 'readOnlyCalendar' as const,
       sentence: 'Google lets the wall read these calendars only.',
       link: undefined,
+      hint: undefined,
     },
     {
       block: 'notShown' as const,
       sentence: 'These calendars are hidden on the wall.',
       link: { name: 'Admin, Calendar', href: '/admin/calendar' },
+      hint: undefined,
     },
     {
       block: 'private' as const,
       sentence: 'These calendars are kept private on the wall.',
       link: { name: 'Admin, Calendar', href: '/admin/calendar' },
+      hint: undefined,
     },
     {
       block: 'notConnected' as const,
       sentence: 'Google is not connected.',
       link: { name: 'Connect', href: '/admin/integrations' },
+      hint: undefined,
     },
-  ])('says why there is no calendar to add to: $block', async ({ block, sentence, link }) => {
+  ])('says why there is no calendar to add to: $block', async ({ block, sentence, link, hint }) => {
     open({ feeds: [blocked(block)] });
     const add = await form();
     expect(await add.findByText('No calendar to add to.')).toBeVisible();
     expect(add.getByText(sentence)).toBeVisible();
+    if (hint) expect(add.getByText(hint)).toBeVisible();
+    else expect(add.queryByText(/check the box/)).toBeNull();
     if (link) {
       expect(add.getByRole('link', { name: link.name })).toHaveAttribute('href', link.href);
     } else {

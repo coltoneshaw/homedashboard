@@ -1,4 +1,4 @@
-import { Stack } from '@mantine/core';
+import { Group, Stack } from '@mantine/core';
 import { useState } from 'react';
 import { Link } from 'react-router';
 import type { Day } from '@/lib/dates';
@@ -144,10 +144,18 @@ function Drafting({
 /**
 What each reason says, and where a parent mends it.
 */
-const why: Record<WriteBlock, { sentence: string; mend?: { to: string; label: string } }> = {
+const why: Record<
+  WriteBlock,
+  { sentence: string; mend?: { to: string; label: string; hint?: string } }
+> = {
   readOnlyGrant: {
     sentence: 'Google lets the wall read only.',
-    mend: { to: '/admin/integrations', label: 'Reconnect' },
+    // Google asks for every permission again on a reconnect, so a parent is told which one matters.
+    mend: {
+      to: '/admin/integrations',
+      label: 'Reconnect',
+      hint: 'Connect again and check the box that lets it change events.',
+    },
   },
   readOnlyCalendar: { sentence: 'Google lets the wall read these calendars only.' },
   notShown: {
@@ -180,9 +188,16 @@ function NoCalendar({ feeds }: { feeds: readonly CalendarFeed[] }) {
           <Stack key={block} gap={0}>
             <Text>{sentence}</Text>
             {isLinked ? (
-              <TextLink component={Link} to={mend.to}>
-                {mend.label}
-              </TextLink>
+              <Group gap="xs" wrap="wrap">
+                <TextLink component={Link} to={mend.to}>
+                  {mend.label}
+                </TextLink>
+                {mend.hint === undefined ? null : (
+                  <Text size="sm" tone="quiet">
+                    {mend.hint}
+                  </Text>
+                )}
+              </Group>
             ) : null}
           </Stack>
         );

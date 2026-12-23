@@ -136,3 +136,28 @@ describe("the month's today", () => {
     expect(ringed.filter((each) => each.getAttribute('aria-current') === 'date')).toHaveLength(1);
   });
 });
+
+describe('a parent whose Google calendar is not connected', () => {
+  // The server tells only a parent the readOnly reason; a kid is told never and lost at most.
+  it.each([
+    { who: 'kid' as const, notConnected: [{ personId: 1, reason: 'never' as const }] },
+    { who: 'kid' as const, notConnected: [{ personId: 2, reason: 'lost' as const }] },
+    { who: 'kid' as const, notConnected: [] },
+    { who: 'parent' as const, notConnected: [{ personId: 1, reason: 'lost' as const }] },
+  ])('leaves the calendar whole for a $who: $notConnected', async ({ who, notConnected }) => {
+    renderModule(calendarModule, {
+      at: '/calendar',
+      who,
+      api: {
+        'GET /calendar/events': () => ({
+          events: [calendarEvent({ id: 'feed-1', title: 'Soccer practice' })],
+          notConnected,
+        }),
+      },
+    });
+    const shown = await screen.findAllByText('Soccer practice');
+    expect(shown.length).toBeGreaterThan(0);
+    expect(screen.getByText('This month')).toBeVisible();
+    expect(screen.queryByText(/did not load/)).toBeNull();
+  });
+});
