@@ -292,8 +292,10 @@ func TestAnImmichAlbumIsReadAPageAtATimeAndCapped(t *testing.T) {
 					items := make([]map[string]any, 0, to-from)
 					for i := from; i < to; i++ {
 						// An item as Immich sends it: exif of a few KB.
-						items = append(items, map[string]any{"id": fmt.Sprintf("asset-%05d", i), "type": "IMAGE", "checksum": "c", "width": 400, "height": 300,
-							"exifInfo": map[string]any{"make": "Camera", "description": strings.Repeat("d", 3000)}})
+						items = append(items, map[string]any{
+							"id": fmt.Sprintf("asset-%05d", i), "type": "IMAGE", "checksum": "c", "width": 400, "height": 300,
+							"exifInfo": map[string]any{"make": "Camera", "description": strings.Repeat("d", 3000)},
+						})
 					}
 					var next any
 					if to < tc.assets {
