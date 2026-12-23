@@ -151,6 +151,9 @@ func TestVoidEntry(t *testing.T) {
 	t.Parallel()
 	w := newWorld(t, march10)
 	habit := goals.AHabit(t, w.db, goals.ForEach(w.finn, w.wren))
+	supported := goals.AHabit(t, w.db, goals.ForEach(w.finn), goals.SupportedBy(w.wren))
+	tracks := append(slices.Clone(habit.Tracks), supported.Tracks...)
+	onSupported := len(habit.Tracks)
 	for _, tc := range []struct {
 		name   string
 		client func() *apitest.Client
@@ -158,12 +161,15 @@ func TestVoidEntry(t *testing.T) {
 		status int
 	}{
 		{"a parent voids a kid's", func() *apitest.Client { return w.parent(t) }, 0, http.StatusOK},
+		{"a parent with no person, an admin token, voids a kid's", func() *apitest.Client { return w.env.AsService(t, "admin") }, 0, http.StatusOK},
 		{"a kid voids their own", func() *apitest.Client { return w.env.AsPerson(t, w.finn.ID) }, 0, http.StatusOK},
 		{"a kid voids another's", func() *apitest.Client { return w.env.AsPerson(t, w.wren.ID) }, 0, http.StatusForbidden},
 		{"the wall with nobody signed in", func() *apitest.Client { return w.wall(t) }, 0, http.StatusForbidden},
+		{"a supporter voids an owner's", func() *apitest.Client { return w.env.AsPerson(t, w.wren.ID) }, onSupported, http.StatusForbidden},
+		{"a write token voids a kid's", func() *apitest.Client { return w.env.AsService(t, "write") }, 0, http.StatusForbidden},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			e := goals.Logged(t, w.db, habit.Tracks[tc.track], march10, *goals.Whole(1))
+			e := goals.Logged(t, w.db, tracks[tc.track], march10, *goals.Whole(1))
 			path := fmt.Sprintf("/api/v1/goal-entries/%d", e.ID)
 			resp := send(t, tc.client(), http.MethodDelete, path, nil)
 			apitest.WantStatus(t, resp, tc.status)

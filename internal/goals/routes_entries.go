@@ -201,10 +201,11 @@ func (s *Service) void(ctx context.Context, id int64) (wire.GoalEntry, error) {
 	if err != nil {
 		return wire.GoalEntry{}, fmt.Errorf("goals: void entry %d: %w", id, err)
 	}
+	// A parent may void any entry, signed in as a person or not (an admin
+	// token has no person). Anyone else voids only what they could log.
 	allowed := canManage(v.who)
-	if i := slices.IndexFunc(g.tracks, func(t *scoredTrack) bool { return t.row.ID == e.TrackID }); i >= 0 {
-		day := e.OnDate
-		allowed = canLog(v.who, logPersonIDs(g.row, g.tracks[i].row, g.people, v.people, day))
+	if i := slices.IndexFunc(g.tracks, func(t *scoredTrack) bool { return t.row.ID == e.TrackID }); i >= 0 && !allowed {
+		allowed = canLog(v.who, logPersonIDs(g.row, g.tracks[i].row, g.people, v.people, e.OnDate))
 	}
 	if !allowed {
 		return wire.GoalEntry{}, home.ErrForbidden

@@ -22,12 +22,12 @@ import (
 // ticking a step.
 func (s *Service) registerGoalWrites(api huma.API) {
 	huma.Register(api, kit.Op("create-goal", http.MethodPost, "/goals",
-		"Make a goal", tag, auth.CapWall,
+		"Make a goal", tag, auth.CapParent,
 		kit.Describe("Makes a goal of a type from GET /goal-types, with who it is for, its numbers and, for a "+
 			"list, its steps. Only a parent makes a goal."),
 		kit.Tells("goals.goal.created", moduleID, "todos")), s.createGoalRoute)
 	huma.Register(api, kit.Op("change-goal", http.MethodPatch, "/goals/{id}",
-		"Change or close a goal", tag, auth.CapWall,
+		"Change or close a goal", tag, auth.CapWall, // not CapParent: a goal the reader may not see is a 404 before a 403
 		kit.Describe("Changes what is sent and leaves the rest. ownerIds and supportIds, when sent, are the "+
 			"whole list for that role. State closed with an outcome closes the goal "+
 			"today; state active opens a closed one again. Only a parent changes a goal."),
@@ -96,15 +96,13 @@ func (s *Service) createGoal(ctx context.Context, in wire.GoalNew) (wire.GoalDet
 	if err != nil {
 		return wire.GoalDetail{}, err
 	}
-	if !canManage(v.who) {
-		return wire.GoalDetail{}, home.ErrForbidden
-	}
 	made, err := s.newGoalOf(v, in)
 	if err != nil {
 		return wire.GoalDetail{}, err
 	}
-	actor, _ := kit.Actor(ctx)
-	made.Goal.CreatedByID = &actor
+	if actor, ok := kit.Actor(ctx); ok {
+		made.Goal.CreatedByID = &actor // a token with no person records nobody
+	}
 	var row madeGoal
 	err = s.deps.DB.InTx(ctx, func(tx store.Tx) error {
 		// Held against a put away of the container or any above it.

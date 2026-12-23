@@ -10634,7 +10634,7 @@
         "x-module": "goals"
       },
       "post": {
-        "description": "Needs an enrolled device, a signed-in person or a service token. A service token needs the write scope.\n\nMakes a goal of a type from GET /goal-types, with who it is for, its numbers and, for a list, its steps. Only a parent makes a goal.",
+        "description": "Needs a parent: a parent's PIN, a parent signed in through the proxy, or a service token with the admin scope.\n\nMakes a goal of a type from GET /goal-types, with who it is for, its numbers and, for a list, its steps. Only a parent makes a goal.",
         "operationId": "create-goal",
         "requestBody": {
           "content": {
