@@ -22,6 +22,7 @@ import { SavingsTile } from './SavingsTile';
 import { SpendCalendarTile, WentTile } from './SpendTiles';
 import { BudgetUsedTile, DaysLeftTile } from './UsedTiles';
 import { moneyKeys } from './useBudget';
+import { kidMoneyKey } from './useKidMoney';
 
 /*
 The Money tiles with made-up content, for the gallery a parent adds tiles
@@ -130,7 +131,8 @@ function Sampled({ children }: { children: ReactNode }) {
       defaultOptions: { queries: { staleTime: Infinity, retry: false } },
     });
     own.setQueryData(moneyKeys.sub('budget'), sampleBudget);
-    own.setQueryData(moneyKeys.sub('kid'), sampleKid);
+    // The gallery reads with nobody signed in and no board owner.
+    own.setQueryData(kidMoneyKey(0), sampleKid);
     own.setQueryData(qk.people.list(), { people: [] });
     own.setQueryData(qk.session.all(), {
       authenticated: false,
