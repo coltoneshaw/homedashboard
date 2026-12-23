@@ -405,7 +405,7 @@ func (s *Service) pullMirror(ctx context.Context, conn *outside.Conn, root strin
 	read, tried := 0, 0
 	var lastErr error
 	failedRead, readOK := map[int64]bool{}, map[int64]bool{}
-	answered := 0
+	answered, probedUp := 0, false
 	for _, id := range stale {
 		queue(id, now.Add(-detailEvery))
 	}
@@ -433,7 +433,14 @@ func (s *Service) pullMirror(ctx context.Context, conn *outside.Conn, root strin
 		if !s.serviceIsUp(ctx, kept, failedRead) {
 			return home.SyncReport{}, lastErr
 		}
+		probedUp = true
 	}
+	// A partial outage counts against nobody: the failures count against their
+	// films only when the reads that worked (Seerr answering, a plain no
+	// included) outnumber the reads that failed with no answer. Five or six
+	// bad films among forty still count; thirty reads of which twenty fail do
+	// not.
+	countsAgainst := probedUp || read+answered > len(failedRead)-answered
 
 	rows, err := getFilms(ctx, s.deps.DB, order)
 	if err != nil {
@@ -457,7 +464,7 @@ func (s *Service) pullMirror(ctx context.Context, conn *outside.Conn, root strin
 		case !u.Kept && byID[id].State != stateHome:
 			continue
 		}
-		if failedRead[id] {
+		if failedRead[id] && countsAgainst {
 			u.Attempts++
 			u.TriedAt = &now
 			if u.Attempts == 1 {
