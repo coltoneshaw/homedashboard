@@ -1,6 +1,6 @@
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { RewardShop } from '@/lib/wire';
 import { BoardPage, defineModule } from '@/shared/board';
 import type { TileSize } from '@/shared/ds';
@@ -55,6 +55,49 @@ tile must read the server's count and never work its own out.
 */
 function shopOf(overrides: Partial<RewardShop>): () => RewardShop {
   return () => rewardShop({ ...shop, ...overrides });
+}
+
+/*
+jsdom has no layout: the rewards list gets room for two rows (40 each) and
+the "+N more" line (24) under them, the way a short tile on a fitted board
+would. Nothing else on the page is measured.
+*/
+function isRewardsList(element: Element) {
+  return (
+    element.getAttribute('role') === 'list' && element.getAttribute('aria-label') === 'Rewards'
+  );
+}
+
+function hasLineAfter(element: Element) {
+  return element.nextElementSibling?.hasAttribute('data-more') === true;
+}
+
+function rewardsRoom(element: Element) {
+  return hasLineAfter(element) ? 80 : 112;
+}
+
+function shortRewards() {
+  vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockImplementation(function (
+    this: HTMLElement,
+  ) {
+    if (isRewardsList(this)) return rewardsRoom(this);
+    return this.querySelector(':scope > [role="list"][aria-label="Rewards"]') ? 112 : 0;
+  });
+  vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (
+    this: HTMLElement,
+  ) {
+    const parent = this.parentElement;
+    if (parent && isRewardsList(parent)) {
+      const place = [...parent.children].indexOf(this);
+      return { top: place * 40, bottom: place * 40 + 40, height: 40 } as DOMRect;
+    }
+    if (this.dataset['more'] !== undefined && this.previousElementSibling) {
+      const top = rewardsRoom(this.previousElementSibling) + 8;
+      return { top, bottom: top + 24, height: 24 } as DOMRect;
+    }
+    const height = isRewardsList(this) ? rewardsRoom(this) : 112;
+    return { top: 0, bottom: height, height } as DOMRect;
+  });
 }
 
 describe('RewardsTile', () => {
@@ -513,5 +556,32 @@ describe('WheelSheet', () => {
     });
     expect(await screen.findByText('Pick the film')).toBeVisible();
     expect(screen.queryByText('Spin the wheel')).toBeNull();
+  });
+
+  describe('made short on purpose', () => {
+    afterEach(() => {
+      vi.restoreAllMocks();
+    });
+
+    it('shows whole offers, then a line that opens every offer', async () => {
+      shortRewards();
+      const rewards = ['Pick the film', 'Stay up late', 'A day out', 'Ice cream trip'];
+      show('2x1', {
+        'GET /rewards': shopOf({
+          rewards: rewards.map((title, at) =>
+            shopReward({ id: at + 1, title, isOnWheel: false, starsToGo: 3 }),
+          ),
+        }),
+      });
+      const list = await screen.findByRole('list', { name: 'Rewards' });
+      await waitFor(() => {
+        expect(within(list).getAllByRole('listitem')).toHaveLength(2);
+      });
+      expect(within(list).getByText('Pick the film')).toBeVisible();
+      expect(within(list).queryByText('A day out')).toBeNull();
+      await userEvent.click(screen.getByRole('button', { name: 'Show all 4 rewards' }));
+      const all = await screen.findByRole('dialog', { name: 'What stars can buy' });
+      for (const title of rewards) expect(within(all).getByText(title)).toBeVisible();
+    });
   });
 });

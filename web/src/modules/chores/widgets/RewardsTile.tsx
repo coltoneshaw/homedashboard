@@ -170,6 +170,7 @@ function ShopView(properties: ShopViewProperties) {
       <Box className={pick(classes, 'root')}>
         <FitList
           label="Rewards"
+          noun="rewards"
           items={offers}
           keyOf={(offer) => offer.key}
           onMore={properties.onMore}
@@ -186,6 +187,7 @@ function ShopView(properties: ShopViewProperties) {
     <Box className={pick(classes, 'root')}>
       <FitList
         label="Rewards"
+        noun="rewards"
         items={offers}
         keyOf={(offer) => offer.key}
         onMore={properties.onMore}
@@ -267,9 +269,17 @@ export function RewardsTile({ size }: WidgetProperties<Record<string, never>>) {
           title="What stars can buy"
         >
           {shop.data
-            ? offersOf(shop.data, { onBuy, onSpin }).map((offer) => (
-                <OfferRow key={offer.key} offer={offer} />
-              ))
+            ? offersOf(shop.data, {
+                // Choosing one closes the shop: the choice asks over the wall, not over this.
+                onBuy: (offer) => {
+                  setIsAllShown(false);
+                  onBuy(offer);
+                },
+                onSpin: () => {
+                  setIsAllShown(false);
+                  onSpin();
+                },
+              }).map((offer) => <OfferRow key={offer.key} offer={offer} />)
             : null}
         </Dialog>
       </OffBoard>

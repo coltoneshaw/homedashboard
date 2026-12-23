@@ -1,18 +1,7 @@
 import { Box, Group, Progress, Stack } from '@mantine/core';
-import { use } from 'react';
-import { useElementSize } from '@mantine/hooks';
+import { useNavigate } from 'react-router';
 import type { TileSize } from '@/shared/ds';
-import {
-  Badge,
-  FitList,
-  Panel,
-  PersonAvatar,
-  pick,
-  Text,
-  Tile,
-  TileFrameContext,
-  Title,
-} from '@/shared/ds';
+import { Badge, FitList, Panel, PersonAvatar, pick, Text, Tile, Title } from '@/shared/ds';
 import { daySpan, weekdayName } from '@/lib/dates';
 import type { ChoreItem, ChoresBoard, ChorePerson } from '@/lib/wire';
 import { useFamily } from '@/shared/board';
@@ -155,25 +144,9 @@ function Faces({ rows }: { rows: readonly Row[] }) {
   );
 }
 
-/**
-The height, in rem, a 2x2 tile needs to keep its two closing lines under the
-open jobs, which show as many as fit (FitList). Embedded in another screen it
-has all the room it needs.
-*/
-const CLOSING_NEEDS = 27;
-
-function roomFor(height: number | undefined) {
-  if (height === undefined) return { closing: true };
-  const rem =
-    height / Number(getComputedStyle(document.documentElement).fontSize.replace('px', ''));
-  return { closing: rem === 0 || rem >= CLOSING_NEEDS };
-}
-
 function WeekView({ board, size }: { board: ChoresBoard; size: TileSize }) {
   const { people } = useFamily();
-  const isEmbedded = use(TileFrameContext)?.isEmbedded === true;
-  const { ref, height } = useElementSize();
-  const room = roomFor(isEmbedded ? undefined : height);
+  const navigate = useNavigate();
   const rows: Row[] = board.people
     .map((chores) => ({
       chores,
@@ -211,7 +184,7 @@ function WeekView({ board, size }: { board: ChoresBoard; size: TileSize }) {
       ) : null}
       {size === '2x1' ? <Rows rows={rows} /> : null}
       {size === '2x2' ? (
-        <Stack ref={ref} gap="md" flex={1} mih={0}>
+        <Stack gap="md" flex={1} mih={0}>
           <Stack gap="md">
             <Group justify="space-between" align="baseline" wrap="wrap">
               <Group align="baseline" gap="sm" wrap="nowrap">
@@ -221,6 +194,13 @@ function WeekView({ board, size }: { board: ChoresBoard; size: TileSize }) {
               <Badge tone="family" size="lg">{`${family.starsThisWeek} ★ to the bank`}</Badge>
             </Group>
             <Grid board={board} rows={rows} />
+            {/* The closing lines sit above the open jobs, which show as many as fit under them. */}
+            <Stack gap="xs">
+              {left ? (
+                <Text>{`Most left: ${left.name}, ${left.chores.leftThisWeek} of ${left.chores.dueSoFar}`}</Text>
+              ) : null}
+              <Text>{`Last week the family added ${family.starsLastWeek} ★`}</Text>
+            </Stack>
             {open.length > 0 ? (
               <Text size="sm" kind="strong">
                 Still open this week
@@ -229,7 +209,11 @@ function WeekView({ board, size }: { board: ChoresBoard; size: TileSize }) {
           </Stack>
           <FitList
             label="Still open this week"
+            noun="open jobs"
             items={open}
+            onMore={() => {
+              void navigate('/chores');
+            }}
             keyOf={({ row, job }) => `${row.id}-${job.id}`}
           >
             {({ row, job }) => (
@@ -243,14 +227,6 @@ function WeekView({ board, size }: { board: ChoresBoard; size: TileSize }) {
               </Group>
             )}
           </FitList>
-          {room.closing ? (
-            <Stack gap="xs">
-              {left ? (
-                <Text>{`Most left: ${left.name}, ${left.chores.leftThisWeek} of ${left.chores.dueSoFar}`}</Text>
-              ) : null}
-              <Text>{`Last week the family added ${family.starsLastWeek} ★`}</Text>
-            </Stack>
-          ) : null}
         </Stack>
       ) : null}
     </Tile>

@@ -98,6 +98,7 @@ function Glance({ person, onMore }: { person: ChorePerson; onMore?: () => void }
       </Text>
       <FitList
         label="Still to do"
+        noun="jobs to do"
         items={open}
         keyOf={(job) => String(job.id)}
         isTight
@@ -174,6 +175,7 @@ function JobList({
   return (
     <FitList
       label="Jobs"
+      noun="jobs"
       items={person.jobs}
       keyOf={(job) => String(job.id)}
       signature={person.jobs.map((job) => (job.isDone ? 'd' : '')).join(',')}

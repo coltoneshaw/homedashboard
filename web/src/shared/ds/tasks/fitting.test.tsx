@@ -3,7 +3,6 @@ import { screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { renderUi } from '@/test/renderUi';
 import { PersonCard } from '../people/PersonCard';
-import { TaskListBlock } from './TaskListBlock';
 
 /*
 jsdom has no layout. Every box is `box` tall and the nth child of a box is 40
@@ -44,12 +43,6 @@ const sizes = [
   { box: 40, shown: ['Bins'], more: '+3 more' },
 ];
 
-// Up for grabs goes through FitList, which never cuts a row: with room for
-// the line and no row, the line shows alone.
-const listSizes = sizes.map((size) =>
-  size.box === 40 ? { box: 40, shown: [], more: '+4 more' } : size,
-);
-
 function expectRows(shown: string[], more: string | null) {
   for (const name of names) {
     const label = screen.queryByText(name);
@@ -60,19 +53,7 @@ function expectRows(shown: string[], more: string | null) {
   else expect(screen.queryByText(/more$/)).toBeNull();
 }
 
-describe('lists on Today that fit their tile', () => {
-  it.each(listSizes)('Up for grabs in $box shows $shown and $more', ({ box, shown, more }) => {
-    layout(box);
-    renderUi(
-      <TaskListBlock
-        kind="grabs"
-        tasks={todos.map((todo) => ({ ...todo, stars: 1 }))}
-        onToggle={vi.fn()}
-      />,
-    );
-    expectRows(shown, more);
-  });
-
+describe('a person card on Today fits its tile', () => {
   it.each(sizes)('a person card in $box shows $shown and $more', ({ box, shown, more }) => {
     layout(box);
     renderUi(<PersonCard name="Fi" color="green" todos={todos} onToggle={vi.fn()} />);

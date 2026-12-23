@@ -54,8 +54,14 @@ const copy = {
     label: 'Get ahead',
     hint: 'For the days ahead',
     empty: 'Nothing to get ahead on.',
+    noun: 'things to get ahead on',
   },
-  grabs: { label: 'Up for grabs', hint: 'Anyone', empty: 'Nothing up for grabs' },
+  grabs: {
+    label: 'Up for grabs',
+    hint: 'Anyone',
+    empty: 'Nothing up for grabs',
+    noun: 'jobs up for grabs',
+  },
 } as const;
 
 /**
@@ -81,7 +87,7 @@ export function TaskListBlock({
   actions,
   error,
 }: TaskListBlockProperties) {
-  const { label, hint, empty } = copy[kind];
+  const { label, hint, empty, noun } = copy[kind];
   return (
     <Tile
       label={label}
@@ -98,6 +104,7 @@ export function TaskListBlock({
       {tasks.length === 0 ? <Text tone="quiet">{empty}</Text> : null}
       <FitList
         label={label}
+        noun={noun}
         items={tasks}
         keyOf={(task) => task.id}
         signature={tasks.map((task) => task.detail ?? task.due ?? '').join('|')}

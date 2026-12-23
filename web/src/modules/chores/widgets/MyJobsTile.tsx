@@ -35,6 +35,7 @@ function Fitted({ entries }: { entries: readonly Entry[] }) {
   return (
     <FitList
       label="Jobs"
+      noun="jobs"
       items={entries}
       keyOf={(entry) => entry.key}
       onMore={() => {
