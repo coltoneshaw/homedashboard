@@ -1425,6 +1425,92 @@
         ],
         "type": "object"
       },
+      "DayItem": {
+        "additionalProperties": false,
+        "properties": {
+          "cookPersonId": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "endsAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "feedName": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "isAllDay": {
+            "type": "boolean"
+          },
+          "isCook": {
+            "type": "boolean"
+          },
+          "isFamily": {
+            "type": "boolean"
+          },
+          "kind": {
+            "enum": [
+              "event",
+              "dinner"
+            ],
+            "type": "string"
+          },
+          "link": {
+            "$ref": "#/components/schemas/DayLink"
+          },
+          "personIds": {
+            "items": {
+              "format": "int64",
+              "type": "integer"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "startsAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "id",
+          "title",
+          "startsAt",
+          "isAllDay",
+          "isFamily",
+          "personIds",
+          "isCook"
+        ],
+        "type": "object"
+      },
+      "DayLink": {
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "module": {
+            "enum": [
+              "calendar",
+              "meals"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "module",
+          "id"
+        ],
+        "type": "object"
+      },
       "Device": {
         "additionalProperties": false,
         "properties": {
@@ -6903,6 +6989,38 @@
           "sortOrder",
           "hasPin",
           "leftCount"
+        ],
+        "type": "object"
+      },
+      "PersonDay": {
+        "additionalProperties": false,
+        "properties": {
+          "date": {
+            "format": "date",
+            "type": "string"
+          },
+          "isMoreForParents": {
+            "type": "boolean"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/DayItem"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "now": {
+            "format": "date-time",
+            "type": "string"
+          }
+        },
+        "required": [
+          "date",
+          "now",
+          "items",
+          "isMoreForParents"
         ],
         "type": "object"
       },
@@ -19547,6 +19665,65 @@
         "x-topics": [
           "themes"
         ]
+      }
+    },
+    "/today/day": {
+      "get": {
+        "description": "Needs an enrolled device, a signed-in person or a service token.\n\nToday's events on that person's calendars and on the family's, and tonight's dinner when one is planned, with times in the household's zone. All-day events come first, then by start. Each event is as Calendar shows it to this reader: a calendar a parent has not shown them is left out, and isMoreForParents says something was. The server sends now and times only; the screen decides what is on now and what is next. 404 for a person who is not active.",
+        "operationId": "get-person-day",
+        "parameters": [
+          {
+            "description": "Whose day.",
+            "explode": false,
+            "in": "query",
+            "name": "personId",
+            "required": true,
+            "schema": {
+              "description": "Whose day.",
+              "format": "int64",
+              "minimum": 1,
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PersonDay"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "device": []
+          },
+          {
+            "sso": []
+          },
+          {
+            "serviceToken": []
+          }
+        ],
+        "summary": "One person's day",
+        "tags": [
+          "Today"
+        ],
+        "x-module": "today"
       }
     },
     "/today/leave-times": {

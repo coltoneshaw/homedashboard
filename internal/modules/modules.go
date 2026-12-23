@@ -379,6 +379,9 @@ func (r *Registry) connect() {
 			if v, ok := svc.(home.EventSource); ok {
 				src.Events = v
 			}
+			if v, ok := svc.(home.DaySource); ok {
+				src.Day = v
+			}
 			if v, ok := svc.(home.WeatherSource); ok {
 				src.Weather = v
 			}

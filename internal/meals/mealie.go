@@ -237,6 +237,10 @@ func (s *Service) pull(ctx context.Context, conn *outside.Conn) (home.SyncReport
 	for _, k := range have {
 		kept[k.SourceID] = k
 	}
+	rereads, err := s.rereads(ctx)
+	if err != nil {
+		return home.SyncReport{}, err
+	}
 	report := home.SyncReport{Fetched: len(list)}
 	listedIDs := make(map[string]bool, len(list))
 	skipped, added, changed, archived := 0, 0, 0, 0
@@ -247,7 +251,7 @@ func (s *Service) pull(ctx context.Context, conn *outside.Conn) (home.SyncReport
 			continue
 		}
 		at := mealieTime(it.UpdatedAt)
-		if k, ok := kept[it.ID]; ok && !k.Archived && at != nil && k.At != nil && k.At.Equal(*at) && k.Image == imageTokenOf(it.Image) {
+		if k, ok := kept[it.ID]; ok && !k.Archived && at != nil && k.At != nil && k.At.Equal(*at) && k.Image == imageTokenOf(it.Image) && !rereads[it.ID] {
 			continue
 		}
 		var full mealieRecipe
@@ -347,4 +351,33 @@ func (s *Service) skipped(ctx context.Context, title string, why error) {
 		Module: ID, Kind: "sync", Subject: MealieKey, Source: kit.SourceSync, Refused: true,
 		Title: "Skipped recipe " + title, Detail: "Mealie's recipe is more than Meals keeps, so it was left out.", Err: why,
 	})
+}
+
+// maxRereads is the most recipes one sync fetches again only because the
+// parser now reads a line it left as written; the rest wait for the next run.
+const maxRereads = 10
+
+// rereads names the kept recipes to fetch again though Mealie says they did
+// not change: those with a line that parseLine reads now but did not when the
+// recipe was written (the parser improved, or the recipe was kept before it
+// existed). A line it still cannot read does not count, so a recipe is
+// fetched again once, not on every run.
+func (s *Service) rereads(ctx context.Context) (map[string]bool, error) {
+	lines, err := unreadLines(ctx, s.deps.DB)
+	if err != nil {
+		return nil, fmt.Errorf("meals: read kept lines: %w", err)
+	}
+	out := map[string]bool{}
+	for id, texts := range lines {
+		if len(out) >= maxRereads {
+			break
+		}
+		for _, text := range texts {
+			if _, ok := parseLine(text); ok {
+				out[id] = true
+				break
+			}
+		}
+	}
+	return out, nil
 }

@@ -2286,10 +2286,12 @@ export interface MealRecipeList {
 export interface MealIngredient {
   id: number /* int64 */;
   /**
-   * Name is the ingredient alone ("onion"). For a line Mealie never parsed
-   * (no food, only words) it is the whole line, as long as the line is at
-   * most 80 characters, and empty past that; Text is the line in either case.
-   * Quantity and Unit are then left out and empty.
+   * Name is the ingredient alone ("onion"). A line Mealie never parsed (no
+   * food, only words) is read by the server into quantity, unit, name and
+   * note when it is sure ("2 cups flour, sifted"). When it is not, Name is
+   * the whole line, as long as the line is at most 80 characters, and empty
+   * past that, and Quantity and Unit are left out and empty. Text is the
+   * line as written in either case.
    */
   name: string;
   /**
@@ -4738,6 +4740,101 @@ export interface TomorrowPlan {
    * More is how many further events there are beyond the 6 shown.
    */
   more: number /* int */;
+}
+/**
+ * DayLink says where an item of a person's day opens.
+ */
+export interface DayLink {
+  /**
+   * Module is the module that owns the thing: calendar or meals.
+   */
+  module: 'calendar' | 'meals';
+  /**
+   * ID is the thing in that module: the entry id of an event, the date of a
+   * dinner.
+   */
+  id: string;
+}
+/**
+ * DayItem is one thing in a person's day: an event of theirs or the family's,
+ * or tonight's dinner.
+ */
+export interface DayItem {
+  /**
+   * Kind is event or dinner.
+   */
+  kind: 'event' | 'dinner';
+  /**
+   * ID names the item among the ones in the answer.
+   */
+  id: string;
+  /**
+   * Title is as Calendar shows it to this reader ("Busy", "Appointment"),
+   * or the dinner's name.
+   */
+  title: string;
+  /**
+   * StartsAt is when it starts, in the household's timezone. An event that
+   * began yesterday keeps its real start, so the screen can clip it.
+   */
+  startsAt: string /* RFC3339 */;
+  /**
+   * EndsAt is when it ends; left out for a dinner with no length.
+   */
+  endsAt?: string /* RFC3339 */;
+  /**
+   * IsAllDay is true for an event that has no time.
+   */
+  isAllDay: boolean;
+  /**
+   * IsFamily is true for an event that is everyone's.
+   */
+  isFamily: boolean;
+  /**
+   * PersonIDs are whose calendar an event is on; empty for everyone's and
+   * for a dinner.
+   */
+  personIds: number /* int64 */[];
+  /**
+   * FeedName is the calendar's name as this reader may see it; empty for a
+   * dinner.
+   */
+  feedName?: string;
+  /**
+   * CookPersonID is who cooks a dinner, left out when nobody is named.
+   */
+  cookPersonId?: number /* int64 */;
+  /**
+   * IsCook is true for a dinner this person cooks.
+   */
+  isCook: boolean;
+  /**
+   * Link is where it opens; left out for an item with nowhere to open.
+   */
+  link?: DayLink;
+}
+/**
+ * PersonDay is the answer from GET /api/v1/today/day: one person's day.
+ */
+export interface PersonDay {
+  /**
+   * Date is today, YYYY-MM-DD, where the household lives.
+   */
+  date: string;
+  /**
+   * Now is the server's clock in the household's timezone. The screen
+   * marks what is on now and what is next from it.
+   */
+  now: string /* RFC3339 */;
+  /**
+   * Items are all-day events first, then by start; the dinner is at its
+   * serve time.
+   */
+  items: DayItem[];
+  /**
+   * IsMoreForParents is true when a calendar was left out for this reader.
+   */
+  isMoreForParents: boolean;
 }
 
 //////////
