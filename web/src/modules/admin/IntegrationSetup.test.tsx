@@ -7,6 +7,7 @@ import {
   integrationChoice,
   integrationField,
   integrationSecret,
+  integrationTest,
 } from '@/test/wireFixtures';
 import { AdminPage } from './AdminPage';
 
@@ -21,7 +22,11 @@ const held = {
   cannotTypeBecause: 'environment' as const,
 };
 
+// Every automatic check the screen ran after a save.
+const tried: string[] = [];
+
 function show(overrides: Parameters<typeof integration>[0], writes: unknown[] = []) {
+  tried.length = 0;
   let kept = integration(overrides);
   stubApi({
     'GET /modules': () => ({ modules: [] }),
@@ -46,6 +51,10 @@ function show(overrides: Parameters<typeof integration>[0], writes: unknown[] = 
     },
     'DELETE /integrations/{key}/secrets/{name}': ({ path }) => {
       writes.push(['clear', path['name']]);
+    },
+    'POST /integrations/{key}/test': ({ path }) => {
+      tried.push(path['key'] ?? '');
+      return integrationTest();
     },
   });
   return renderUi(<AdminPage />, { route: '/integrations', surface: 'admin' });
@@ -378,11 +387,11 @@ describe('the one dialog', () => {
     );
     await userEvent.click(await screen.findByRole('button', { name: 'Edit' }));
     const dialog = within(await screen.findByRole('dialog', { name: 'Edit Home Assistant' }));
-    await userEvent.click(dialog.getByRole('button', { name: 'Clear API key' }));
+    await userEvent.click(dialog.getByRole('button', { name: 'Clear' }));
     const ask = within(await screen.findByRole('dialog', { name: 'Clear the API key?' }));
     await userEvent.click(ask.getByRole('button', { name: 'Keep it' }));
     expect(writes).toEqual([]);
-    await userEvent.click(dialog.getByRole('button', { name: 'Clear API key' }));
+    await userEvent.click(dialog.getByRole('button', { name: 'Clear' }));
     await userEvent.click(
       within(await screen.findByRole('dialog', { name: 'Clear the API key?' })).getByRole(
         'button',
@@ -573,6 +582,7 @@ describe('a pick the server wants saved alone', () => {
         choiceRequests.push(path['field'] ?? '');
         return { choices: [integrationChoice({ value: 'u-2', label: 'Jo' })] };
       },
+      'POST /integrations/{key}/test': () => integrationTest(),
       'PUT /integrations/{key}': ({ body, headers }) => {
         pins.push(headers.has('X-Parent-Pin'));
         writes.push({ settings: body.settings, secrets: body.secrets });
@@ -624,6 +634,7 @@ describe('a pick the server wants saved alone', () => {
     const dialog = await open();
     await dialog.findByRole('option', { name: 'Jo' });
     await userEvent.selectOptions(dialog.getByRole('combobox', { name: 'Who files asks' }), 'Jo');
+    await userEvent.click(dialog.getByRole('button', { name: 'Replace' }));
     await userEvent.type(dialog.getByLabelText(/API key/), TYPED);
     await userEvent.click(dialog.getByRole('button', { name: 'Save' }));
     await waitFor(() => {
@@ -663,6 +674,7 @@ describe('a pick the server wants saved alone', () => {
     const dialog = await open();
     await dialog.findByRole('option', { name: 'Jo' });
     await userEvent.selectOptions(dialog.getByRole('combobox', { name: 'Who files asks' }), 'Jo');
+    await userEvent.click(dialog.getByRole('button', { name: 'Replace' }));
     await userEvent.type(dialog.getByLabelText(/API key/), TYPED);
     await userEvent.click(dialog.getByRole('button', { name: 'Save' }));
     expect(await dialog.findByText('That key has a character it cannot have.')).toBeVisible();
@@ -674,6 +686,7 @@ describe('a pick the server wants saved alone', () => {
     const dialog = await open();
     await dialog.findByRole('option', { name: 'Jo' });
     await userEvent.selectOptions(dialog.getByRole('combobox', { name: 'Who files asks' }), 'Jo');
+    await userEvent.click(dialog.getByRole('button', { name: 'Replace' }));
     await userEvent.type(dialog.getByLabelText(/API key/), TYPED);
     await userEvent.click(dialog.getByRole('button', { name: 'Save' }));
     expect(await dialog.findByText('Saved. The pick was not.')).toBeVisible();
@@ -697,5 +710,163 @@ describe('Test', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent(
       'Tested a moment ago. Try again soon.',
     );
+  });
+});
+
+describe('a key that is set', () => {
+  const setKey = integrationSecret({
+    label: 'API key',
+    isSet: true,
+    source: 'typed',
+    setAt: '2026-12-23T16:05:00Z',
+    setBy: 1,
+  });
+
+  it('has its line and Replace, no empty box and no star', async () => {
+    show({ state: 'connected', secrets: [setKey] });
+    await userEvent.click(await screen.findByRole('button', { name: 'Edit' }));
+    const dialog = within(await screen.findByRole('dialog', { name: 'Edit Home Assistant' }));
+    expect(dialog.getByText('API key: Set Dec 23 by Alex')).toBeVisible();
+    expect(dialog.queryByLabelText(/API key/)).toBeNull();
+    expect(dialog.getByRole('button', { name: 'Clear' })).toBeVisible();
+    await userEvent.click(dialog.getByRole('button', { name: 'Replace' }));
+    const box = dialog.getByLabelText(/New API key/);
+    expect(box).toHaveValue('');
+    expect(box).not.toBeRequired();
+    expect(dialog.queryByRole('button', { name: 'Replace' })).toBeNull();
+  });
+
+  it('shows the box for a key that is not set', async () => {
+    show({ state: 'needs_setup', secrets: [integrationSecret({ label: 'API key' })] });
+    await userEvent.click(await screen.findByRole('button', { name: 'Set up' }));
+    const dialog = within(await screen.findByRole('dialog', { name: 'Set up Home Assistant' }));
+    expect(dialog.getByLabelText(/API key/)).toHaveValue('');
+    expect(dialog.queryByRole('button', { name: 'Replace' })).toBeNull();
+  });
+
+  it('shows the box at once when the address changes', async () => {
+    show({
+      state: 'connected',
+      fields: [integrationField({ key: 'url', label: 'Address', value: 'https://a.test' })],
+      secrets: [setKey],
+    });
+    await userEvent.click(await screen.findByRole('button', { name: 'Edit' }));
+    const dialog = within(await screen.findByRole('dialog', { name: 'Edit Home Assistant' }));
+    await userEvent.type(dialog.getByRole('textbox', { name: /Address/ }), 'x');
+    expect(await dialog.findByLabelText(/New API key/)).toBeVisible();
+  });
+});
+
+describe('after a save', () => {
+  const setKey = integrationSecret({ label: 'API key', isSet: true, source: 'typed' });
+
+  it.each([
+    { case: 'a new key', change: 'key', checked: true },
+    { case: 'a new address', change: 'address', checked: true },
+    { case: 'a setting that is neither', change: 'choice', checked: false },
+  ])('runs the test by itself for $case: $checked', async ({ change, checked }) => {
+    show({
+      state: 'ready',
+      fields: [
+        integrationField({ key: 'url', label: 'Address', value: 'https://a.test' }),
+        integrationField({ key: 'note', label: 'Note', value: 'a' }),
+      ],
+      secrets: [setKey],
+    });
+    await userEvent.click(await screen.findByRole('button', { name: 'Edit' }));
+    const dialog = within(await screen.findByRole('dialog', { name: 'Edit Home Assistant' }));
+    if (change === 'key') {
+      await userEvent.click(dialog.getByRole('button', { name: 'Replace' }));
+      await userEvent.type(dialog.getByLabelText(/New API key/), TYPED);
+    } else if (change === 'address') {
+      await userEvent.type(dialog.getByRole('textbox', { name: /Address/ }), 'x');
+      await userEvent.type(dialog.getByLabelText(/New API key/), TYPED);
+    } else {
+      await userEvent.type(dialog.getByRole('textbox', { name: /Note/ }), 'b');
+    }
+    await userEvent.click(dialog.getByRole('button', { name: 'Save' }));
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog')).toBeNull();
+    });
+    await waitFor(() => {
+      expect(tried).toEqual(checked ? ['home_assistant'] : []);
+    });
+  });
+
+  it('says Checking... while the test runs, then the answer, and never Not tried yet after', async () => {
+    let finish: () => void = () => undefined;
+    const answered = new Promise<void>((resolve) => {
+      finish = resolve;
+    });
+    let state: 'ready' | 'connected' = 'ready';
+    stubApi({
+      'GET /modules': () => ({ modules: [] }),
+      'GET /integrations': () => ({
+        integrations: [integration({ state, secrets: [integrationSecret({ label: 'API key' })] })],
+      }),
+      'PUT /integrations/{key}': () => integration({ state, secrets: [integrationSecret()] }),
+      'POST /integrations/{key}/test': async () => {
+        await answered;
+        state = 'connected';
+        return integrationTest();
+      },
+    });
+    renderUi(<AdminPage />, { route: '/integrations', surface: 'admin' });
+    await userEvent.click(await screen.findByRole('button', { name: 'Edit' }));
+    const dialog = within(await screen.findByRole('dialog', { name: 'Edit Home Assistant' }));
+    await userEvent.type(dialog.getByLabelText(/API key/), TYPED);
+    await userEvent.click(dialog.getByRole('button', { name: 'Save' }));
+    const card = within(await screen.findByRole('listitem', { name: 'Home Assistant' }));
+    expect((await card.findAllByText('Checking...')).length).toBeGreaterThan(0);
+    expect(card.queryByText('Not tried yet')).toBeNull();
+    finish();
+    expect(await card.findByText('Connected')).toBeVisible();
+    expect(card.queryByText('Checking...')).toBeNull();
+  });
+
+  it('says Saved. once when the state did not change, and not before a save', async () => {
+    show({
+      state: 'connected',
+      fields: [integrationField({ key: 'note', value: 'a' })],
+      secrets: [],
+    });
+    const card = within(await screen.findByRole('listitem', { name: 'Home Assistant' }));
+    expect(card.queryByText('Saved.')).toBeNull();
+    await userEvent.click(await screen.findByRole('button', { name: 'Edit' }));
+    const dialog = within(await screen.findByRole('dialog', { name: 'Edit Home Assistant' }));
+    await userEvent.type(dialog.getByRole('textbox'), 'b');
+    await userEvent.click(dialog.getByRole('button', { name: 'Save' }));
+    expect(await card.findByText('Saved.')).toBeVisible();
+    expect(card.getAllByText('Saved.')).toHaveLength(1);
+  });
+
+  it('draws the server sentence when the check is refused for coming too soon', async () => {
+    show({ state: 'ready', secrets: [integrationSecret({ label: 'API key' })] });
+    stubApi({
+      'GET /modules': () => ({ modules: [] }),
+      'GET /integrations': () => ({
+        integrations: [
+          integration({ state: 'ready', secrets: [integrationSecret({ label: 'API key' })] }),
+        ],
+      }),
+      'PUT /integrations/{key}': () => integration({ state: 'ready' }),
+      'POST /integrations/{key}/test': () => refuse(429, 'Tested a moment ago. Try again soon.'),
+    });
+    await userEvent.click(
+      await screen
+        .findByRole('button', { name: 'Set up' })
+        .catch(() => screen.findByRole('button', { name: 'Edit' })),
+    );
+    const dialog = within(await screen.findByRole('dialog'));
+    await userEvent.type(dialog.getByLabelText(/API key/), TYPED);
+    await userEvent.click(dialog.getByRole('button', { name: 'Save' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Tested a moment ago. Try again soon.',
+    );
+  });
+
+  it('draws the setup hint on a connected card', async () => {
+    show({ state: 'connected', setupHint: 'Nothing to read yet. Add a recipe.' });
+    expect(await screen.findByText('Nothing to read yet. Add a recipe.')).toBeVisible();
   });
 });

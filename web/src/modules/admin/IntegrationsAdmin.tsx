@@ -242,6 +242,8 @@ function Actions({
   canConnect,
   error,
   onCleared,
+  onSaved,
+  test,
 }: {
   integration: Integration;
   onConnect: (personId?: number) => void;
@@ -249,9 +251,10 @@ function Actions({
   canConnect: boolean;
   error: string | undefined;
   onCleared: (labels: string[]) => void;
+  onSaved: (isCheckNeeded: boolean) => void;
+  test: ReturnType<typeof useTestIntegration>;
 }) {
   const check = useCheckIntegration();
-  const test = useTestIntegration();
   // Where its module is set up, when the module has an Admin page.
   const section = useRegistry().modules.find((each) => each.id === integration.module)?.admin?.[0];
   const sync = useSyncIntegration();
@@ -275,7 +278,7 @@ function Actions({
     <Stack gap="xs" align="flex-end">
       <Group gap="sm" justify="flex-end">
         {integration.fields.length > 0 || integration.secrets.length > 0 ? (
-          <IntegrationSetup integration={integration} onCleared={onCleared} />
+          <IntegrationSetup integration={integration} onCleared={onCleared} onSaved={onSaved} />
         ) : null}
         {canAdd && canConnect ? (
           <Button
@@ -336,6 +339,11 @@ function Actions({
       {said ? (
         <Text size="sm" tone="attention" role="alert">
           {said}
+        </Text>
+      ) : null}
+      {test.isPending ? (
+        <Text size="sm" tone="quiet" role="status">
+          Checking...
         </Text>
       ) : null}
       {found && !test.isPending && found.tone !== 'error' ? (
@@ -408,6 +416,9 @@ function IntegrationRow({
   const family = useFamily();
   const [isAsking, setIsAsking] = useState(false);
   const [cleared, setCleared] = useState<string[]>([]);
+  const test = useTestIntegration();
+  // The state when a save finished: the card says Saved. while it still holds.
+  const [savedAt, setSavedAt] = useState<Integration['state']>();
   const canConnect = integration.oauth?.canConnect ?? true;
   // The address can be typed by anyone: Connected. shows only when the server
   // says so too. The failures may stay from the address.
@@ -446,10 +457,17 @@ function IntegrationRow({
               <Title order={3} size="h4">
                 {integration.name}
               </Title>
-              <Badge tone={state.tone}>{state.words}</Badge>
+              <Badge tone={test.isPending ? 'plain' : state.tone}>
+                {test.isPending ? 'Checking...' : state.words}
+              </Badge>
             </Group>
             <Text tone="quiet">{integration.detail}</Text>
             <Health integration={integration} />
+            {savedAt === integration.state && !test.isPending ? (
+              <Text size="sm" tone="quiet" role="status">
+                Saved.
+              </Text>
+            ) : null}
             {integration.state === 'needs_setup' && missingWords(integration) !== '' ? (
               <Text size="sm" tone="attention">
                 {missingWords(integration)}
@@ -474,6 +492,13 @@ function IntegrationRow({
             isConnecting={authorize.isPending}
             canConnect={canConnect}
             onCleared={setCleared}
+            onSaved={(isCheckNeeded) => {
+              setSavedAt(integration.state);
+              // A new key or address is tried at once, so the card never waits
+              // on a press of Test to say whether it works.
+              if (isCheckNeeded) test.mutate(integration.key);
+            }}
+            test={test}
             error={authorize.error?.message}
           />
         </Group>

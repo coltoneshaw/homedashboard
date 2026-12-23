@@ -1,4 +1,4 @@
-import { Stack } from '@mantine/core';
+import { Group, Stack } from '@mantine/core';
 import { useState } from 'react';
 import { dayOf, shortDay } from '@/lib/dates';
 import type { Integration, IntegrationField, IntegrationSecret } from '@/lib/wire';
@@ -79,9 +79,11 @@ list), then each key, never shown and never prefilled. One Save.
 export function IntegrationSetup({
   integration,
   onCleared,
+  onSaved,
 }: {
   integration: Integration;
   onCleared: (labels: string[]) => void;
+  onSaved: (isCheckNeeded: boolean) => void;
 }) {
   const { timezone } = useNow();
   const family = useFamily();
@@ -91,6 +93,8 @@ export function IntegrationSetup({
   const isAlone = (key: string) => alone?.has(key) ?? false;
   // The connection is made once it is set up: a picker can ask for its list.
   const isConnected = integration.state !== 'needs_setup' && integration.state !== 'planned';
+  // A key set by a person has no box until Replace is pressed.
+  const [replacing, setReplacing] = useState<readonly string[]>([]);
   const [pickError, setPickError] = useState<Record<string, string>>({});
   const [isOpen, setIsOpen] = useState(false);
   const [isLinkAsked, setIsLinkAsked] = useState(false);
@@ -152,10 +156,17 @@ export function IntegrationSetup({
   }
   for (const secret of integration.secrets) {
     if (!secret.canType) continue;
+    const isKept = secret.source === 'typed' && secret.isSet;
+    // A key that is set has a line and Replace, never an empty box. An address
+    // change asks for it again, so the box is there then.
+    const isBoxShown = !isKept || replacing.includes(secret.name) || isAddressChanged;
+    if (!isBoxShown) continue;
     fields.push({
       kind: 'secret',
       key: secretKey(secret.name),
-      label: `${secret.label}: ${stateOf(secret, timezone, nameOf)}`,
+      label: isKept
+        ? `New ${secret.label}`
+        : `${secret.label}: ${stateOf(secret, timezone, nameOf)}`,
       ...(secret.help && { description: secret.help }),
       isKey: true,
       maxLength: KEY_LIMIT,
@@ -167,6 +178,7 @@ export function IntegrationSetup({
     setDraft(undefined);
     setSaidSoFar(undefined);
     setPickError({});
+    setReplacing([]);
     set.reset();
   };
 
@@ -197,6 +209,7 @@ export function IntegrationSetup({
       });
       set.reset();
       isFirstKept = true;
+      onSaved(typed.length > 0 || isAddressChanged);
       const gone = answer.secretsCleared ?? [];
       onCleared(
         answer.secrets.filter((secret) => gone.includes(secret.name)).map((secret) => secret.label),
@@ -273,16 +286,33 @@ export function IntegrationSetup({
             {integration.secrets
               .filter((secret) => secret.source === 'typed' && secret.isSet)
               .map((secret) => (
-                <Button
-                  key={secret.name}
-                  kind="soft-danger"
-                  size="compact-sm"
-                  onClick={() => {
-                    setClearing(secret);
-                  }}
-                >
-                  Clear {secret.label}
-                </Button>
+                <Group key={secret.name} gap="xs" justify="space-between">
+                  <Text size="sm">
+                    {secret.label}: {stateOf(secret, timezone, nameOf)}
+                  </Text>
+                  <Group gap="xs">
+                    {replacing.includes(secret.name) || isAddressChanged ? null : (
+                      <Button
+                        kind="quiet"
+                        size="compact-sm"
+                        onClick={() => {
+                          setReplacing([...replacing, secret.name]);
+                        }}
+                      >
+                        Replace
+                      </Button>
+                    )}
+                    <Button
+                      kind="soft-danger"
+                      size="compact-sm"
+                      onClick={() => {
+                        setClearing(secret);
+                      }}
+                    >
+                      Clear
+                    </Button>
+                  </Group>
+                </Group>
               ))}
             {integration.secrets
               .filter((secret) => !secret.canType)
