@@ -3,10 +3,12 @@ import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 import { renderAdmin, renderModule } from '@/test/renderModule';
 import { calendarEvent, calendarEventDetail } from '@/test/wireFixtures';
+import type { CalendarEventSource } from '@/lib/wire';
 import { calendarModule } from './module';
 
 const alex = { feedId: 1, feedName: "Alex's calendar", personId: 1 };
 const jo = { feedId: 2, feedName: "Jo's calendar", personId: 2 };
+const family: CalendarEventSource = { feedId: 3, feedName: 'Family' };
 
 // Today is Dec 14 in the tests.
 const together = calendarEvent({
@@ -69,24 +71,33 @@ describe('an event on two calendars', () => {
     expect(end).toHaveTextContent('Parent meeting');
   });
 
-  it('says in the sheet which calendars it is on and why it is shown once', async () => {
+  it.each([
+    {
+      name: "two people's",
+      sources: [alex, jo] as CalendarEventSource[],
+      line: "On Alex's and Jo's calendars",
+    },
+    {
+      name: "a person's and the family's",
+      sources: [alex, family],
+      line: "On Alex's and the family's calendars",
+    },
+  ])('says in one line whose calendars it is on: $name', async ({ sources, line }) => {
+    const event = calendarEvent({ ...together, sources });
     renderModule(calendarModule, {
       at: '/calendar',
       api: {
-        'GET /calendar/events': () => ({ events: [together] }),
-        'GET /calendar/events/{id}': () => calendarEventDetail({ event: together }),
+        'GET /calendar/events': () => ({ events: [event] }),
+        'GET /calendar/events/{id}': () => calendarEventDetail({ event }),
       },
     });
     await userEvent.click(await screen.findByRole('button', { name: /^Parent meeting 5:00/ }));
     const sheet = within(await screen.findByRole('dialog', { name: 'Parent meeting' }));
-    expect(await sheet.findByText('Alex, Google')).toBeVisible();
-    expect(sheet.getByText('Jo, Google')).toBeVisible();
-    expect(sheet.getByText('On calendars')).toBeVisible();
+    expect(await sheet.findByText(line)).toBeVisible();
     expect(sheet.getByText('When')).toBeVisible();
     expect(sheet.getByText('Where')).toBeVisible();
-    expect(
-      sheet.getByText(/If one calendar changes the time, it shows as two events again/),
-    ).toBeVisible();
+    expect(sheet.queryByText('On calendars')).toBeNull();
+    expect(sheet.queryByText(/Shown once/)).toBeNull();
     // Both initials, one face each.
     expect(sheet.getByText('A')).toBeVisible();
     expect(sheet.getByText('J')).toBeVisible();
@@ -188,11 +199,14 @@ describe('the sheet of a merged event', () => {
     });
     await userEvent.click(await screen.findByRole('button', { name: /^Parent meeting 5:00/ }));
     const sheet = within(await screen.findByRole('dialog', { name: 'Parent meeting' }));
-    expect(await sheet.findByText('Not merged')).toBeVisible();
-    expect(sheet.getByText(/Jo: different time, so two events/)).toBeVisible();
+    expect(await sheet.findByText(/is a separate event/)).toBeVisible();
+    expect(sheet.getByText(/is a separate event/)).toHaveTextContent(
+      "parent Meeting 7:00 to 8:00 on Jo's calendar is a separate event.",
+    );
+    expect(sheet.queryByText(/not merged/i)).toBeNull();
   });
 
-  it('has no Not merged list when nothing is close', async () => {
+  it('has no separate-event line when nothing is close', async () => {
     renderModule(calendarModule, {
       at: '/calendar',
       api: {
@@ -202,8 +216,8 @@ describe('the sheet of a merged event', () => {
     });
     await userEvent.click(await screen.findByRole('button', { name: /^Parent meeting 5:00/ }));
     const sheet = within(await screen.findByRole('dialog', { name: 'Parent meeting' }));
-    await sheet.findByText('On calendars');
-    expect(sheet.queryByText('Not merged')).toBeNull();
+    await sheet.findByText("On Alex's and Jo's calendars");
+    expect(sheet.queryByText(/is a separate event/)).toBeNull();
   });
 });
 
