@@ -255,7 +255,7 @@ What is ready to watch at home.
 */
 export function HomeShelfTile() {
   return (
-    <Tile label="Ready to watch at home" hint="Tap a film" isLabelWrapping>
+    <Tile label="Ready to watch at home" hint="Tap a film">
       <Shelf shelf="home" />
     </Tile>
   );
@@ -266,7 +266,7 @@ New releases the children can ask for.
 */
 export function NewShelfTile() {
   return (
-    <Tile label="New releases" hint="Tap one to ask for it" isLabelWrapping>
+    <Tile label="New releases" hint="Tap one to ask for it">
       <Shelf shelf="new" />
     </Tile>
   );

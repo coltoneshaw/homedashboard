@@ -237,7 +237,6 @@ export function RewardsTile({ size }: WidgetProperties<Record<string, never>>) {
     <WidgetTile
       label="What stars can buy"
       owner="family"
-      isLabelWrapping
       {...(balance === undefined
         ? {}
         : { status: <Text tone="quiet" size="sm">{`${String(balance)} ★ to spend`}</Text> })}
