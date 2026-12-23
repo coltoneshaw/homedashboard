@@ -91,10 +91,13 @@ function show(route: string) {
   return { asked, client };
 }
 
-async function gone(name: string) {
+/**
+Waits for the wheel to fade out and be let go.
+*/
+async function wheelGone() {
   await waitFor(
     () => {
-      expect(screen.queryByText(new RegExp(`^${name} `))).not.toBeInTheDocument();
+      expect(screen.queryByText(/^wheel /)).not.toBeInTheDocument();
     },
     { timeout: 2000 },
   );
@@ -125,7 +128,7 @@ describe('SheetHost', () => {
     // Mounted closed first, so it fades in.
     expect(wheelGiven[0]).toBeUndefined();
     await userEvent.click(screen.getByRole('button', { name: 'Close' }));
-    await gone('wheel');
+    await wheelGone();
     expect(asked).toEqual({ dinner: 0, wheel: 1 });
   });
 
@@ -133,7 +136,7 @@ describe('SheetHost', () => {
     const { asked, client } = show('/?sheet=design.wheel&subject=3');
     expect(await screen.findByText('wheel open on 3')).toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: 'Close' }));
-    await gone('wheel');
+    await wheelGone();
     // Nothing shows the notices now, so marking them stale asks for nothing.
     await client.invalidateQueries();
     expect(asked.wheel).toBe(1);
@@ -154,7 +157,7 @@ describe('SheetHost', () => {
     expect(await screen.findByText('dinner open on 2026-12-23')).toBeInTheDocument();
     // The wheel is still there, closed, for its fade, then goes; dinner stays.
     expect(screen.getByText('wheel closed')).toBeInTheDocument();
-    await gone('wheel');
+    await wheelGone();
     expect(screen.getByText('dinner open on 2026-12-23')).toBeInTheDocument();
   });
 });
