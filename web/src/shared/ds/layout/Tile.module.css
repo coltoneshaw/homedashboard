@@ -84,3 +84,10 @@ has, so on a phone, where the grid is one column, every tile is one cell wide.
   position: relative;
   z-index: 1;
 }
+
+/* A tile's label keeps its longest word whole: it wraps between words, never inside one. */
+.label {
+  min-width: min-content;
+  overflow-wrap: normal;
+  word-break: normal;
+}
