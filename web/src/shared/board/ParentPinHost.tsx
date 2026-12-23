@@ -58,17 +58,19 @@ export function ParentPinHost() {
       size="lg"
     >
       {pad.step === 'asking' ? (
-        <PinPad
-          isBusy={pad.isBusy}
-          {...(pad.sentence !== undefined && { error: pad.sentence })}
-          onComplete={(pin) => {
-            if (pad.isBusy) return;
-            void send(pad.tryPin, pin);
-          }}
-        />
+        <Stack pt="md">
+          <PinPad
+            isBusy={pad.isBusy}
+            {...(pad.sentence !== undefined && { error: pad.sentence })}
+            onComplete={(pin) => {
+              if (pad.isBusy) return;
+              void send(pad.tryPin, pin);
+            }}
+          />
+        </Stack>
       ) : null}
       {pad.step === 'stopped' ? (
-        <Stack gap="lg" align="center">
+        <Stack gap="lg" align="center" pt="md">
           <Text tone="attention" kind="strong" role="alert">
             {pad.sentence}
           </Text>
