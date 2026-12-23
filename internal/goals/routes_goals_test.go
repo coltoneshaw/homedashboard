@@ -27,6 +27,12 @@ func TestMakeGoalRefusals(t *testing.T) {
 	box := goals.AContainer(t, w.db)
 	steps := []wire.GoalStepNew{{Title: "Pack"}}
 	none := int64(0)
+	// The stored creator of a goal made by each client that may make one: a
+	// person's id, or NULL for a token with no person.
+	maker := map[string]*int64{
+		"a parent": &w.alex.ID,
+		"a parent with no person, an admin token": nil,
+	}
 	for _, tc := range []struct {
 		name   string
 		client func() *apitest.Client
@@ -65,7 +71,23 @@ func TestMakeGoalRefusals(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			body := aNewHabit(w, box.ID)
 			tc.change(&body)
-			apitest.WantStatus(t, send(t, tc.client(), http.MethodPost, "/api/v1/goals", body), tc.status)
+			resp := send(t, tc.client(), http.MethodPost, "/api/v1/goals", body)
+			if want, ok := maker[tc.name]; ok {
+				apitest.WantStatus(t, resp, tc.status)
+				made := apitest.Decode[wire.GoalDetail](t, resp)
+				stored, err := goals.GetGoal(t.Context(), w.db, made.ID)
+				if err != nil {
+					t.Fatalf("reading the stored goal: %v", err)
+				}
+				switch {
+				case want == nil && stored.CreatedByID != nil:
+					t.Errorf("created_by_id = %d, want NULL", *stored.CreatedByID)
+				case want != nil && (stored.CreatedByID == nil || *stored.CreatedByID != *want):
+					t.Errorf("created_by_id = %v, want %d", stored.CreatedByID, *want)
+				}
+				return
+			}
+			apitest.WantStatus(t, resp, tc.status)
 		})
 	}
 }

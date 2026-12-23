@@ -53,6 +53,9 @@ var (
 	Whole       = whole
 )
 
+// GetGoal reads a stored goal row, for the tests.
+var GetGoal = getGoal
+
 // The things a rule is kept under, for the tests.
 var (
 	ContainerThing = containerThing
