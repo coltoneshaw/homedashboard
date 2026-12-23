@@ -22,8 +22,11 @@ import { useSession } from './useSession';
 const SAMPLE_ZONE = 'America/Chicago';
 
 /**
-The small mark in the header that says whether the wall can sound. Nothing
-until the server has said (a screen with no server has no sound settings).
+The pill in the header row that says whether the wall can sound, and until
+someone touches the screen, that a tap turns it on. On a phone it is only its
+icon, and so is the long "tap" pill below a wide window, so the page's
+controls keep their row. Nothing until the server has said (a screen with no server has no
+sound settings).
 */
 export function SoundChip() {
   const sounds = useSounds();
@@ -31,30 +34,51 @@ export function SoundChip() {
   if (!sounds.data) return null;
   if (sounds.data.muted) {
     return (
-      <Badge tone="plain" size="lg" leftSection={<Icon of={IconBellOff} size="xs" />}>
-        Muted
+      <Badge
+        tone="plain"
+        size="lg"
+        aria-label="Muted"
+        leftSection={<Icon of={IconBellOff} size="xs" />}
+      >
+        <Text span inherit visibleFrom="sm">
+          Muted
+        </Text>
       </Badge>
     );
   }
   if (!isUnlocked) {
     return (
-      <Badge tone="attention" size="lg" leftSection={<Icon of={IconVolumeOff} size="xs" />}>
-        Sound off until touched
+      <Badge
+        tone="attention"
+        size="lg"
+        role="status"
+        aria-label="Tap anywhere to turn on sound"
+        leftSection={<Icon of={IconVolumeOff} size="xs" />}
+      >
+        <Text span inherit visibleFrom="xl">
+          Tap anywhere to turn on sound
+        </Text>
       </Badge>
     );
   }
   return (
-    <Badge tone="good" size="lg" leftSection={<Icon of={IconVolume} size="xs" />}>
-      Sound on
+    <Badge
+      tone="good"
+      size="lg"
+      aria-label="Sound on"
+      leftSection={<Icon of={IconVolume} size="xs" />}
+    >
+      <Text span inherit visibleFrom="sm">
+        Sound on
+      </Text>
     </Badge>
   );
 }
 
 /**
-The first touch anywhere turns sound on; until then the cards say so. It waits
-for the click, not the press: the card goes away the moment sound is on, and the
-page below moves up, so unlocking on the press would make the tap miss the tile
-it was meant for.
+The first touch anywhere turns sound on; until then the pill in the header
+says so. It waits for the click, not the press, so the tap still lands on
+what it was meant for.
 */
 function useUnlockOnTouch(isUnlocked: boolean) {
   useEffect(() => {
@@ -73,8 +97,7 @@ function useUnlockOnTouch(isUnlocked: boolean) {
 
 /**
 Draws what makes a noise on the wall, and makes it: the "Coming up" card
-before an event, the "tap to turn on sound" card, and the frame around the
-screen while a timer rings. Mute, quiet hours and a screen nobody has
+before an event and the frame around the screen while a timer rings. Mute, quiet hours and a screen nobody has
 touched silence the sound and never the picture.
 */
 export function SoundHost() {
@@ -122,8 +145,7 @@ export function SoundHost() {
     };
   }, [isRinging_, isAllowed]);
 
-  const isShowUnlock = sounds.data !== undefined && !isUnlocked && !sounds.data.muted;
-  if (!isRinging_ && !isShowUnlock && chimes.length === 0) return null;
+  if (!isRinging_ && chimes.length === 0) return null;
   return (
     <>
       {isRinging_ ? (
@@ -133,7 +155,7 @@ export function SoundHost() {
           data-testid="alarm-frame"
         />
       ) : null}
-      {isShowUnlock || chimes.length > 0 ? (
+      {chimes.length > 0 ? (
         <Stack gap="sm" data-testid="sound-banners">
           {chimes.map((chime) => (
             <Panel
@@ -174,27 +196,6 @@ export function SoundHost() {
               </Button>
             </Panel>
           ))}
-          {isShowUnlock ? (
-            <Panel
-              kind="fill"
-              px="lg"
-              py="sm"
-              role="status"
-              className={pick(classes, 'banner')}
-              style={{ border: `${soundBorder.banner} dashed var(--mantine-color-blue-6)` }}
-              onClick={() => {
-                unlockAudio();
-              }}
-            >
-              <Icon of={IconVolumeOff} />
-              <Text kind="strong" size="lg" className={pick(classes, 'lead')}>
-                Tap anywhere to turn on sound
-              </Text>
-              <Text size="lg" truncate="end" className={pick(classes, 'text')}>
-                Until then every chime and alarm shows here instead.
-              </Text>
-            </Panel>
-          ) : null}
         </Stack>
       ) : null}
     </>
