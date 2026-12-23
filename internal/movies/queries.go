@@ -32,6 +32,9 @@ type Film struct {
 	State       string
 	AskedByName *string
 	SeerrStatus string
+	// AskedBy is the person who asked at the wall, 0 for a film asked for
+	// elsewhere or by a bare wall.
+	AskedBy int64
 }
 
 const filmColumns = `tmdb_key, title, release_date, runtime_min, certification, age, adult, overview, poster_path, fetched_at, detail_fetched_at, is_sample, media_status`
@@ -287,10 +290,11 @@ func mirrorShelf(ctx context.Context, q store.Querier, state string) (films []Fi
 }
 
 type mirrorRow struct {
-	ID     int64
-	State  string
-	Status string
-	Name   *string
+	ID      int64
+	State   string
+	Status  string
+	Name    *string
+	AskedBy int64
 }
 
 // mirrorStates reads what Seerr last said of these films, and whether it
@@ -298,9 +302,17 @@ type mirrorRow struct {
 func mirrorStates(ctx context.Context, q store.Querier, ids []int64) (rows map[int64]mirrorRow, read bool, err error) {
 	list, err := store.QueryAll(ctx, q, "get mirrored movie states", func(row store.Row) (mirrorRow, error) {
 		var m mirrorRow
-		err := row.Scan(&m.ID, &m.State, &m.Status, &m.Name)
+		var by *int64
+		err := row.Scan(&m.ID, &m.State, &m.Status, &m.Name, &by)
+		if by != nil {
+			m.AskedBy = *by
+		}
 		return m, err
-	}, `SELECT tmdb_key, state, seerr_status, asked_by_name FROM movie_seerr_films WHERE tmdb_key = ANY($1::bigint[])`, ids)
+	}, `
+SELECT m.tmdb_key, m.state, m.seerr_status,
+       CASE WHEN a.tmdb_key IS NULL THEN m.asked_by_name END, a.person_id
+FROM movie_seerr_films m LEFT JOIN movie_asks a ON a.tmdb_key = m.tmdb_key
+WHERE m.tmdb_key = ANY($1::bigint[])`, ids)
 	if err != nil {
 		return nil, false, err
 	}
@@ -336,16 +348,16 @@ func swapMirror(ctx context.Context, db *store.DB, films []mirrored, unread []un
 func replaceMirror(ctx context.Context, q store.Querier, films []mirrored, unread []unreadFilm, homeRead bool, at time.Time) (bool, error) {
 	read := func() ([]string, error) {
 		return store.QueryAll(ctx, q, "list mirrored movie rows", store.Value[string],
-			`SELECT tmdb_key::text || ':' || state || ':' || seerr_status || ':' || coalesce(asked_by_name, '') FROM movie_seerr_films ORDER BY position`)
+			`SELECT tmdb_key::text || ':' || state || ':' || seerr_status || ':' || coalesce(asked_by_name, '') || ':' || coalesce(seerr_request, 0) FROM movie_seerr_films ORDER BY position`)
 	}
 	before, err := read()
 	if err != nil {
 		return false, err
 	}
 	n := len(films)
-	ids, states, statuses, names, positions := make([]int64, n), make([]string, n), make([]string, n), make([]string, n), make([]int32, n)
+	ids, states, statuses, names, positions, requests := make([]int64, n), make([]string, n), make([]string, n), make([]string, n), make([]int32, n), make([]int64, n)
 	for i, f := range films {
-		ids[i], states[i], statuses[i], positions[i] = f.ID, f.State, f.Seerr, int32(i)
+		ids[i], states[i], statuses[i], positions[i], requests[i] = f.ID, f.State, f.Seerr, int32(i), f.RequestID
 		if f.Name != nil {
 			names[i] = *f.Name
 		}
@@ -354,10 +366,10 @@ func replaceMirror(ctx context.Context, q store.Querier, films []mirrored, unrea
 		return false, err
 	}
 	if err := store.Exec(ctx, q, "fill mirrored movie films", `
-INSERT INTO movie_seerr_films (tmdb_key, state, seerr_status, asked_by_name, position)
-SELECT id, state, status, NULLIF(name, ''), position
-FROM unnest($1::bigint[], $2::text[], $3::text[], $4::text[], $5::int[]) AS want(id, state, status, name, position)`,
-		ids, states, statuses, names, positions); err != nil {
+INSERT INTO movie_seerr_films (tmdb_key, state, seerr_status, asked_by_name, position, seerr_request)
+SELECT id, state, status, NULLIF(name, ''), position, NULLIF(request, 0)
+FROM unnest($1::bigint[], $2::text[], $3::text[], $4::text[], $5::int[], $6::bigint[]) AS want(id, state, status, name, position, request)`,
+		ids, states, statuses, names, positions, requests); err != nil {
 		return false, err
 	}
 	if _, err := store.ExecCount(ctx, q, "clear unread movie films", `DELETE FROM movie_seerr_unread`); err != nil {

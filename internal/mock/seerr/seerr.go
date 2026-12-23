@@ -104,6 +104,22 @@ type kept struct {
 	at                   time.Time
 }
 
+// Seerr's permission bits that make a plain movie request approve itself, as
+// in its server/lib/permissions.ts. The 4K and TV ones do not apply to a
+// plain movie request.
+const (
+	permAdmin            = 2
+	permManageRequests   = 16
+	permAutoApprove      = 128
+	permAutoApproveMovie = 256
+)
+
+// approvesOwn is whether a request filed as a user with these permissions is
+// approved at once.
+func approvesOwn(permissions int) bool {
+	return permissions&(permAdmin|permManageRequests|permAutoApprove|permAutoApproveMovie) != 0
+}
+
 type server struct {
 	mux   *http.ServeMux
 	today time.Time
@@ -133,6 +149,10 @@ func New(now func() time.Time) http.Handler {
 		{ID: 1, Username: "marlow", DisplayName: "marlow", UserType: 1, Permissions: 2, CreatedAt: stamp, UpdatedAt: stamp},
 		{ID: 2, Username: "tern", DisplayName: "tern", UserType: 1, Permissions: 32, CreatedAt: stamp, UpdatedAt: stamp},
 		{ID: 3, Username: "heron", DisplayName: "heron", UserType: 1, Permissions: 32, CreatedAt: stamp, UpdatedAt: stamp},
+		// Plain users who hold one right that approves their own requests.
+		{ID: 4, Username: "ibis", DisplayName: "ibis", UserType: 1, Permissions: 32 | permManageRequests, CreatedAt: stamp, UpdatedAt: stamp},
+		{ID: 5, Username: "kite", DisplayName: "kite", UserType: 1, Permissions: 32 | permAutoApprove, CreatedAt: stamp, UpdatedAt: stamp},
+		{ID: 6, Username: "lark", DisplayName: "lark", UserType: 1, Permissions: 32 | permAutoApproveMovie, CreatedAt: stamp, UpdatedAt: stamp},
 	}
 	for _, f := range films {
 		if f.media != 0 {
@@ -502,8 +522,9 @@ func (s *server) listRequests(w http.ResponseWriter, r *http.Request, _ user) {
 	})
 }
 
-// postRequest files a request. Called as the administrator it is approved at
-// once and the film becomes processing (media status 3); called as a plain
+// postRequest files a request. Called as the administrator, or as a user who
+// holds manage requests, auto approve or auto approve movies, it is approved
+// at once and the film becomes processing (media status 3); called as a plain
 // user, with X-API-User, it waits for approval (status 1, media status 2).
 // userId in the body files it as that person but still approved at once. A
 // film that is already asked for or in is a 409.
@@ -521,9 +542,9 @@ func (s *server) postRequest(w http.ResponseWriter, r *http.Request, as user) {
 		reply(w, http.StatusNotFound, map[string]any{"message": "Movie request failed: not found"})
 		return
 	}
-	by, plain := as, as.Permissions&2 == 0
+	by, plain := as, !approvesOwn(as.Permissions)
 	if in.UserID != nil && *in.UserID != as.ID {
-		if plain {
+		if as.Permissions&permAdmin == 0 {
 			reply(w, http.StatusForbidden, map[string]any{"message": "You do not have permission to modify the request user."})
 			return
 		}
@@ -558,7 +579,7 @@ func (s *server) answer(w http.ResponseWriter, r *http.Request, as user) {
 		http.NotFound(w, r)
 		return
 	}
-	if as.Permissions&2 == 0 {
+	if as.Permissions&permAdmin == 0 {
 		reply(w, http.StatusForbidden, map[string]any{"status": 403, "error": "You do not have permission to access this endpoint"})
 		return
 	}

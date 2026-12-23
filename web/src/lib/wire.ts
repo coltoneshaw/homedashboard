@@ -3134,8 +3134,9 @@ export interface Film {
    */
   seerrStatus?: 'pendingApproval' | 'approved' | 'declined' | 'failed';
   /**
-   * AskedBy is the person who asked for the film. Not sent yet: nothing maps
-   * a Seerr user to a person.
+   * AskedBy is the person who asked for the film at the wall, from the
+   * session that asked. Left out for a film asked for in Seerr, and for an
+   * ask from a bare wall with nobody signed in.
    */
   askedBy?: number /* int64 */;
   /**
@@ -4108,6 +4109,11 @@ export interface Integration {
    * State is needs_choice. Left out otherwise.
    */
   needs?: IntegrationNeeds;
+  /**
+   * SetupHint is a fixed sentence from the module about what is not set
+   * yet, drawn as sent. Left out when there is nothing to say.
+   */
+  setupHint?: string;
   /**
    * OAuth is what a parent needs to connect an account, for a system
    * each parent connects for themselves. Left out for any other.
