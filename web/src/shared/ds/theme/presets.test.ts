@@ -141,6 +141,10 @@ describe('finished things', () => {
       expect(contrast(scheme.done.text, scheme.done.surface)).toBeGreaterThanOrEqual(READABLE);
       expect(scheme.done.surface).not.toBe(scheme.surface);
       expect(scheme.done.text).not.toBe(scheme.text);
+      // It steps back: its words are quieter than an open row's.
+      expect(contrast(scheme.done.text, scheme.done.surface)).toBeLessThan(
+        contrast(scheme.text, scheme.surface),
+      );
     },
   );
 });

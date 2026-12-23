@@ -171,7 +171,7 @@ export const surfaces = {
     border: '#0b0b10',
     contrast: '#0b0b10',
     shadow: '#0b0b10',
-    done: { surface: '#1b1a22', text: '#a4a1b8' },
+    done: { surface: '#3b3a48', text: '#c8c5d8' },
   },
   /**
   Text on a person color, yellow or coral is ink in both schemes.
