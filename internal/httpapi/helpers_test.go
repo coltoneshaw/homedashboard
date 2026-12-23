@@ -43,7 +43,7 @@ func newTestServer(t *testing.T, opts ...func(*auth.Config)) *testServer {
 		ts.Server = New(Deps{
 			Home: p.Home, Modules: p.Modules, Auth: p.Auth,
 			UI: fstest.MapFS{
-				"index.html":    {Data: []byte(`<html><script src="/assets/app.js"></script></html>`)},
+				"index.html":    {Data: []byte(`<html><head></head><script src="/assets/app.js"></script></html>`)},
 				"assets/app.js": {Data: []byte("console.log(1)")},
 			},
 		})

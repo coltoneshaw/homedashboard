@@ -46,6 +46,9 @@ func TestClientRoutesServeTheShell(t *testing.T) {
 		if cc := resp.Header.Get("Cache-Control"); cc != "no-cache" {
 			t.Errorf("%s: shell Cache-Control = %q", p, cc)
 		}
+		if !strings.Contains(string(body), `<head><meta name="app-version" content="test" />`) {
+			t.Errorf("%s: shell carries no version: %q", p, body)
+		}
 	}
 
 	resp := apitest.Do(t, ts.Anonymous(), http.MethodGet, "/assets/app.js", nil)

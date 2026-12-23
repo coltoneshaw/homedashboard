@@ -3,6 +3,12 @@
   flex: none;
 }
 
+/* Its size, with no weight: a part's own rule for its icons wins, as it did over the SVG attributes. */
+:where(.icon) {
+  width: var(--icon-size);
+  height: var(--icon-size);
+}
+
 .icon[data-tone='quiet'] {
   color: var(--mantine-color-dimmed);
 }

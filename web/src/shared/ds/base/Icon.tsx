@@ -1,4 +1,5 @@
 import { rem } from '@mantine/core';
+import type { CSSProperties } from 'react';
 import type { Icon as Glyph } from '@tabler/icons-react';
 import { pick } from '../internal/pick';
 import { ICON_STROKE, iconPx } from '../theme/tokens';
@@ -63,9 +64,12 @@ export function Icon({
   label,
   className,
 }: IconProperties) {
+  const sized: CSSProperties & Record<'--icon-size', string> = { '--icon-size': rem(iconPx[size]) };
   return (
+    // The size is a CSS variable, not the SVG's width and height attributes,
+    // which take no calc(). A part that sizes its icons in its own CSS still wins.
     <Picture
-      size={rem(iconPx[size])}
+      style={sized}
       stroke={ICON_STROKE}
       className={[pick(classes, 'icon'), className].filter(Boolean).join(' ')}
       data-tone={tone}

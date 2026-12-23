@@ -1,7 +1,7 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { useEffect } from 'react';
 import { API_PREFIX } from './api';
-import { noteServerVersion } from './newVersion';
+import { askServerVersion, noteServerVersion } from './newVersion';
 import type { LiveChange, LiveHello } from './wire';
 
 function topicsOf(data: unknown): readonly string[] {
@@ -14,24 +14,50 @@ function topicsOf(data: unknown): readonly string[] {
   }
 }
 
+const RETRY_FIRST = 1000;
+const RETRY_MOST = 30_000;
+/**
+EventSource.CLOSED: the browser has given up on the stream and will not try again.
+*/
+const CLOSED = 2;
+/**
+The server pings every 20 seconds; a stream silent this long is dead even if
+the browser has not noticed, as after a laptop sleeps.
+*/
+const SILENT_FOR = 65_000;
+
 /**
 Keeps this screen in step with the others. The server says which areas
 changed, never what changed; each area is a query-key root, and everything
 held under it is fetched again with this screen's own permissions.
 
-The browser reconnects a dropped stream by itself. Whatever happened while
-it was down was missed, so every `hello` after the first refetches the lot.
-A screen that is not let in gets a refusal, and the browser stops asking:
-so it is not opened for a browser nobody has enrolled, and is opened when that
+Whatever happened while the stream was down was missed, so every `hello`
+after the first refetches the lot. The browser reconnects a stream that
+merely dropped, but gives up for good on an answer that is not a stream: a
+502 from a proxy while the server restarts, or a refusal. Then this opens it
+again, after about one second, then two, four, and so on up to thirty
+(each a random half to whole of that), and at once
+when the screen wakes: shown again, focused or back online. A stream
+silent past three pings is opened again too. Waking also asks
+the server's version, for a screen that slept through the stream's word.
+It is not opened for a browser nobody has enrolled, and is opened when that
 browser is, after a claim finishes.
 */
 export function useLiveUpdates(isEnrolled = true) {
   const client = useQueryClient();
   useEffect(() => {
     if (!isEnrolled || typeof EventSource === 'undefined') return;
-    const stream = new EventSource(`${API_PREFIX}/events`);
+    let stream: EventSource | undefined;
+    let retry: ReturnType<typeof setTimeout> | undefined;
+    let wait = RETRY_FIRST;
     let hasConnected = false;
+    let heardAt = Date.now();
+    const heard = () => {
+      heardAt = Date.now();
+    };
     const onHello = (event: Event) => {
+      heard();
+      wait = RETRY_FIRST;
       if (event instanceof MessageEvent && typeof event.data === 'string') {
         try {
           const hello = JSON.parse(event.data) as Partial<LiveHello>;
@@ -44,16 +70,60 @@ export function useLiveUpdates(isEnrolled = true) {
       hasConnected = true;
     };
     const onChange = (event: MessageEvent) => {
+      heard();
       for (const topic of topicsOf(event.data)) {
         void client.invalidateQueries({ queryKey: [topic] });
       }
     };
-    stream.addEventListener('hello', onHello);
-    stream.addEventListener('change', onChange);
-    return () => {
+    const onError = () => {
+      if (retry !== undefined || stream?.readyState !== CLOSED) return;
+      // Between half the wait and all of it, so screens that lost the same
+      // server do not all come back in the same instant.
+      retry = setTimeout(open, wait / 2 + (Math.random() * wait) / 2);
+      wait = Math.min(wait * 2, RETRY_MOST);
+    };
+    const shut = () => {
+      if (!stream) return;
       stream.removeEventListener('hello', onHello);
       stream.removeEventListener('change', onChange);
+      stream.removeEventListener('error', onError);
+      stream.removeEventListener('ping', heard);
       stream.close();
+      stream = undefined;
+    };
+    function open() {
+      clearTimeout(retry);
+      retry = undefined;
+      shut();
+      stream = new EventSource(`${API_PREFIX}/events`);
+      stream.addEventListener('hello', onHello);
+      stream.addEventListener('change', onChange);
+      stream.addEventListener('error', onError);
+      stream.addEventListener('ping', heard);
+      heard();
+    }
+    const isSilent = () => Date.now() - heardAt > SILENT_FOR;
+    const onWake = () => {
+      if (document.visibilityState === 'hidden') return;
+      void askServerVersion();
+      if (retry === undefined && stream?.readyState !== CLOSED && !isSilent()) return;
+      wait = RETRY_FIRST;
+      open();
+    };
+    open();
+    const watch = setInterval(() => {
+      if (retry === undefined && isSilent()) open();
+    }, 20_000);
+    document.addEventListener('visibilitychange', onWake);
+    addEventListener('focus', onWake);
+    addEventListener('online', onWake);
+    return () => {
+      document.removeEventListener('visibilitychange', onWake);
+      removeEventListener('focus', onWake);
+      removeEventListener('online', onWake);
+      clearInterval(watch);
+      clearTimeout(retry);
+      shut();
     };
   }, [client, isEnrolled]);
 }
