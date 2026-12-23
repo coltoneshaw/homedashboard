@@ -10,6 +10,7 @@ import (
 	"github.com/danielgtaylor/huma/v2"
 
 	"github.com/coltoneshaw/homedashboard/internal/auth"
+	"github.com/coltoneshaw/homedashboard/internal/dates"
 	"github.com/coltoneshaw/homedashboard/internal/kit"
 	"github.com/coltoneshaw/homedashboard/internal/wire"
 )
@@ -79,7 +80,7 @@ func (s *Server) finishSetup(ctx context.Context, in *struct{ Body wire.SetupInp
 	}
 	b := in.Body
 	res, err := s.auth.SetupFinish(ctx, clientAddr(ctx), auth.SetupInput{
-		Code: b.SetupCode, Name: b.Name, PIN: b.PIN, DeviceName: b.DeviceName, DeviceKind: b.Kind,
+		Code: b.SetupCode, Name: b.Name, Color: b.Color, Timezone: b.Timezone, PIN: b.PIN, DeviceName: b.DeviceName, DeviceKind: b.Kind,
 	})
 	if told := setupFailed(err); told != nil {
 		return nil, told
@@ -89,16 +90,20 @@ func (s *Server) finishSetup(ctx context.Context, in *struct{ Body wire.SetupInp
 		return nil, huma.Error401Unauthorized("Wrong PIN.")
 	case errors.Is(err, auth.ErrSetupName):
 		return nil, kit.Invalid("Name cannot be blank.")
+	case errors.Is(err, auth.ErrSetupZone):
+		return nil, kit.Invalid(dates.ZoneSentence)
+	case errors.Is(err, auth.ErrSetupColorTaken):
+		return nil, kit.Fail(ctx, s.log, kit.Refuse("Someone else is already that color."))
 	case errors.Is(err, auth.ErrSetupDeviceName):
 		return nil, kit.Invalid("The screen needs a name.")
 	case errors.Is(err, auth.ErrInvalidPIN):
 		return nil, kit.Invalid("A PIN is 4 to 8 digits.")
 	case errors.Is(err, auth.ErrPinTaken):
-		return nil, kit.Refuse("Someone else already has that PIN.")
+		return nil, kit.Fail(ctx, s.log, kit.Refuse("Someone else already has that PIN."))
 	case errors.Is(err, auth.ErrSetupPersonTaken):
-		return nil, kit.Refuse("Someone already has that name.")
+		return nil, kit.Fail(ctx, s.log, kit.Refuse("Someone already has that name."))
 	case errors.Is(err, auth.ErrSetupDeviceTaken):
-		return nil, kit.Refuse("Another screen already has that name.")
+		return nil, kit.Fail(ctx, s.log, kit.Refuse("Another screen already has that name."))
 	}
 	if err != nil {
 		return nil, kit.Fail(ctx, s.log, err)

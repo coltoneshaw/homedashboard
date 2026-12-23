@@ -50,3 +50,23 @@ describe('DinnerBlock as one target', () => {
     expect(screen.queryByRole('button')).toBeNull();
   });
 });
+
+describe('DinnerBlock with a long name', () => {
+  it('keeps the whole name, the heading and the Recipe button', () => {
+    const title = 'Slow roasted sheet pan chicken with pepp';
+    renderUi(<DinnerBlock title={title} onRecipe={vi.fn()} />);
+    expect(screen.getByRole('heading', { name: title })).toBeVisible();
+    expect(screen.getByText('Dinner tonight')).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Recipe' })).toBeVisible();
+  });
+
+  it('clamps to two lines with an ellipsis, and steps down a size when long', () => {
+    renderUi(<DinnerBlock title="Slow roasted sheet pan chicken with peppers and rice" />);
+    const heading = screen.getByRole('heading', {
+      name: 'Slow roasted sheet pan chicken with peppers and rice',
+    });
+    expect(heading).toHaveAttribute('data-line-clamp', 'true');
+    expect(heading.style.getPropertyValue('--title-line-clamp')).toBe('2');
+    expect(heading.className).toMatch(/long/);
+  });
+});

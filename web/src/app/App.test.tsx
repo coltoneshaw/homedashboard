@@ -65,6 +65,44 @@ describe('the shell and who sees a page', () => {
     expect(dock().getByRole('link', { name: 'Calendar' })).toBeVisible();
   });
 
+  it.each([
+    ['a parent', parent, ['/admin/*'], true],
+    ['a bare wall', wall, ['/admin/*'], true],
+    ['a kid', child, [], false],
+  ])(
+    '%s: Admin is in the dock only when the server sends the page',
+    async (_who, who, pages, isShown) => {
+      server(who, () => false);
+      stubApi({
+        'GET /modules': () => ({
+          modules: [
+            {
+              id: 'today',
+              name: 'Today',
+              about: '',
+              isEnabled: true,
+              isCore: true,
+              pages: ['/today'],
+            },
+            { id: 'admin', name: 'Admin', about: '', isEnabled: true, isCore: true, pages },
+          ],
+        }),
+      });
+      renderUi(<App />, { route: '/today' });
+      expect(await dock().findByRole('link', { name: 'Today' })).toBeVisible();
+      if (isShown) {
+        expect(await dock().findByRole('link', { name: 'Admin' })).toHaveAttribute(
+          'href',
+          '/admin',
+        );
+      } else {
+        await waitFor(() => {
+          expect(dock().queryByRole('link', { name: 'Admin' })).toBeNull();
+        });
+      }
+    },
+  );
+
   it('opens the page for a reader the server sends it to', async () => {
     server(parent, () => true);
     renderUi(<App />, { route: '/money' });

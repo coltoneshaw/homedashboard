@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import type { CSSProperties } from 'react';
 import { pick } from '@/shared/ds';
 import classes from './IdleScreen.module.css';
+import { cropFor } from './collage';
 import type { Pace, Photo, Slot } from './collage';
 import { driftFor, motion, moveMs } from './motion';
 import type { Move } from './motion';
@@ -181,8 +182,9 @@ export function IdleSlot({
                   data-ready={layers.move ? 'yes' : undefined}
                   style={
                     isCalm
-                      ? undefined
+                      ? { objectPosition: cropFor(each, slot) }
                       : ({
+                          objectPosition: cropFor(each, slot),
                           '--drift-ms': `${String(drift.ms)}ms`,
                           '--drift-steps': String(drift.steps),
                           '--drift-scale': String(drift.scale),

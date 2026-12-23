@@ -2338,6 +2338,48 @@ export interface SetMealPlanDay {
   servings?: number /* int */;
   note?: string;
 }
+/**
+ * MealGroceryItem is one thing on the grocery list. Quantity is a decimal as
+ * text ("1.5"), left out when there is none. IsGot is true once it is ticked,
+ * and TickedBy is who ticked it, when a person did. AddedBy is who put it on
+ * the list; neither is set at a bare wall.
+ */
+export interface MealGroceryItem {
+  id: number /* int64 */;
+  name: string;
+  quantity?: string;
+  unit: string;
+  store: string;
+  note: string;
+  forDate?: string;
+  recipeId?: number /* int64 */;
+  isGot: boolean;
+  tickedBy?: number /* int64 */;
+  addedBy?: number /* int64 */;
+  /**
+   * CanRemove is whether the reader may take the item off: a parent, or the
+   * signed-in person who added it while it is open.
+   */
+  canRemove: boolean;
+}
+/**
+ * MealGroceryList is the answer from GET /api/v1/meals/groceries: the open
+ * items in the order they were added, then the ticked ones, newest first.
+ */
+export interface MealGroceryList {
+  items: MealGroceryItem[];
+}
+/**
+ * AddMealGrocery is the body of POST /api/v1/meals/groceries.
+ */
+export interface AddMealGrocery {
+  name: string;
+  quantity?: string;
+  unit?: string;
+  store?: string;
+  note?: string;
+  forDate?: string;
+}
 
 //////////
 // source: modules.go
@@ -3523,6 +3565,19 @@ export interface SetupInput {
    * otherwise.
    */
   name?: string;
+  /**
+   * Color is the new parent's color, a lower-case hex such as "#9ec9ff", the
+   * same as a person's color elsewhere. Left out, the parent gets the next
+   * default. Sent when firstParent is new; ignored otherwise. A color
+   * someone else already has is refused.
+   */
+  color?: string;
+  /**
+   * Timezone is the household's IANA zone, such as "America/Chicago". Sent
+   * when firstParent is new, it is set with the first parent; left out, the
+   * default stays. Ignored when a parent already exists.
+   */
+  timezone?: string;
   /**
    * PIN is the new parent's PIN when firstParent is new, or an existing
    * parent's PIN when it is existing.

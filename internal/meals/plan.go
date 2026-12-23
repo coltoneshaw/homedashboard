@@ -42,7 +42,7 @@ func (s *Service) registerPlanRoutes(api huma.API) {
 		kit.Describe("One entry for every date from one day to another, both required, at most 42 days. A day with no dinner "+
 			"is planned false. cookPersonId is the day's cook, else the recipe's usual cook. serveTime is the day's, else the "+
 			"household's dinner time. servings is the day's, else the recipe's. A day whose recipe is archived or gone keeps its "+
-			"title and has no recipeId. toBuy and prep are empty until the grocery list and ahead steps are built.")), s.readPlan)
+			"title and has no recipeId. toBuy is the day's open grocery items: count, and the first one's name. prep is empty until the ahead steps are built.")), s.readPlan)
 	huma.Register(api, kit.Op("set-meal-plan-day", http.MethodPut, "/meals/plan/{date}", "Plan a day's dinner", "Meals", auth.CapParent,
 		kit.Describe("Sets or replaces the day: a recipe or a title of its own, exactly one. What the body leaves out is cleared. "+
 			"Planning with a recipe copies its title onto the day. 422 for a recipe that is archived or unknown, a cook who is not "+
@@ -146,7 +146,7 @@ func renamePlanned(ctx context.Context, q store.Querier, recipeID int64, title s
 }
 
 // toDay builds the wire day. dinnerTime is the household's.
-func toDay(p *planned, dinnerTime dates.TimeOfDay) wire.MealPlanDay {
+func toDay(p *planned, dinnerTime dates.TimeOfDay, toBuy wire.MealToBuy) wire.MealPlanDay {
 	serve := dinnerTime.String()
 	if p.ServeTime != nil {
 		serve = *p.ServeTime
@@ -159,12 +159,12 @@ func toDay(p *planned, dinnerTime dates.TimeOfDay) wire.MealPlanDay {
 		TotalMin: total,
 		Date:     p.On.String(), Planned: true, Title: p.Title, RecipeID: p.RecipeID, CookPersonID: p.CookPersonID,
 		ServeTime: serve, Servings: p.Servings, Note: p.Note,
-		ToBuy: wire.MealToBuy{}, Prep: []wire.MealPlanPrep{},
+		ToBuy: toBuy, Prep: []wire.MealPlanPrep{},
 	}
 }
 
-func unplannedDay(on dates.Date) wire.MealPlanDay {
-	return wire.MealPlanDay{Date: on.String(), ToBuy: wire.MealToBuy{}, Prep: []wire.MealPlanPrep{}}
+func unplannedDay(on dates.Date, toBuy wire.MealToBuy) wire.MealPlanDay {
+	return wire.MealPlanDay{Date: on.String(), ToBuy: toBuy, Prep: []wire.MealPlanPrep{}}
 }
 
 type planOutput struct{ Body wire.MealPlan }
@@ -208,12 +208,16 @@ func (s *Service) planRange(ctx context.Context, from, to dates.Date) ([]wire.Me
 	for i := range rows {
 		byDay[rows[i].On] = &rows[i]
 	}
+	toBuy, err := toBuyBetween(ctx, s.deps.DB, from, to)
+	if err != nil {
+		return nil, fmt.Errorf("meals: %w", err)
+	}
 	days := make([]wire.MealPlanDay, 0, to.Sub(from)+1)
 	for d := from; !d.After(to); d = d.AddDays(1) {
 		if p, ok := byDay[d]; ok {
-			days = append(days, toDay(p, local.Settings.DinnerTime))
+			days = append(days, toDay(p, local.Settings.DinnerTime, toBuy[d]))
 		} else {
-			days = append(days, unplannedDay(d))
+			days = append(days, unplannedDay(d, toBuy[d]))
 		}
 	}
 	return days, nil
@@ -317,7 +321,11 @@ func (s *Service) dayOn(ctx context.Context, on dates.Date) (wire.MealPlanDay, e
 	if err != nil {
 		return wire.MealPlanDay{}, fmt.Errorf("meals: plan %s: %w", on, err)
 	}
-	return toDay(&p, local.Settings.DinnerTime), nil
+	toBuy, err := toBuyBetween(ctx, s.deps.DB, on, on)
+	if err != nil {
+		return wire.MealPlanDay{}, fmt.Errorf("meals: plan %s: %w", on, err)
+	}
+	return toDay(&p, local.Settings.DinnerTime, toBuy[on]), nil
 }
 
 type clearDayInput struct {
