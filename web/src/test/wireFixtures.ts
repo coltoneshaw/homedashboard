@@ -250,7 +250,14 @@ export function integration(overrides: Partial<Integration> = {}): Integration {
 }
 
 export function integrationSecret(overrides: Partial<IntegrationSecret> = {}): IntegrationSecret {
-  return { name: 'API_KEY', label: 'API key', isSet: false, source: 'none', canType: true, ...overrides };
+  return {
+    name: 'API_KEY',
+    label: 'API key',
+    isSet: false,
+    source: 'none',
+    canType: true,
+    ...overrides,
+  };
 }
 
 export function integrationHeld(overrides: Partial<IntegrationHeld> = {}): IntegrationHeld {
