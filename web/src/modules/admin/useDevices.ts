@@ -54,3 +54,10 @@ carries the link to open on the screen, which is shown once.
 export function useRotateDevice() {
   return useChange('POST /devices/{id}/rotate', (id: number) => ({ path: { id } }));
 }
+
+/**
+Opens PIN sign-in again on a screen that took too many wrong PINs.
+*/
+export function useUnlockDevicePin() {
+  return useChange('POST /devices/{id}/pin-unlock', (id: number) => ({ path: { id } }));
+}
