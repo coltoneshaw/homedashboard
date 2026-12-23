@@ -1,13 +1,18 @@
 import { Box, Group, Stack } from '@mantine/core';
+import { useState } from 'react';
 import type { ReactNode } from 'react';
 import { addDays, dayOf, daySpan, longDay } from '@/lib/dates';
 import type { CalendarEvent, CalendarGuest } from '@/lib/wire';
 import { useFamily, useNow } from '@/shared/board';
-import { Dialog, PersonAvatar, Text, TextLink } from '@/shared/ds';
+import { Button, Callout, ConfirmDialog, Dialog, PersonAvatar, Text, TextLink } from '@/shared/ds';
 import { QueryState } from '@/shared/ui/QueryState';
 import { isMerged, nearMissesOf } from './calendarViews';
 import classes from './EventDetails.module.css';
-import { useCalendarEvent, useCalendarEvents } from './useCalendar';
+import { EventForm } from './EventForm';
+import type { Opening } from './EventForm';
+import { SeriesChoice } from './SeriesChoice';
+import { useCalendarEvent, useCalendarEvents, useRemoveEvent } from './useCalendar';
+import { useIsParent } from './useIsParent';
 
 const answers: Record<CalendarGuest['response'], string> = {
   yes: 'Going',
@@ -79,6 +84,87 @@ function NotMerged({ event }: { event: CalendarEvent }) {
   );
 }
 
+/**
+Edit and Delete, for a parent, on an event its calendar lets the wall change.
+A repeating event asks whether for this one or every one.
+*/
+function Changes({
+  event,
+  entryId,
+  onGone,
+}: {
+  event: CalendarEvent;
+  entryId: number;
+  onGone: () => void;
+}) {
+  const remove = useRemoveEvent();
+  const [editing, setEditing] = useState<Opening>();
+  const [isDeleting, setIsDeleting] = useState(false);
+  const drop = (isEvery: boolean) => {
+    setIsDeleting(false);
+    remove.mutate({ id: entryId, series: isEvery }, { onSuccess: onGone });
+  };
+  return (
+    <Stack gap="sm">
+      {remove.error ? (
+        <Callout kind="error" title="That did not delete">
+          {remove.error.message}
+        </Callout>
+      ) : null}
+      <Group justify="space-between" gap="sm">
+        <Button
+          kind="soft-danger"
+          loading={remove.isPending}
+          onClick={() => {
+            setIsDeleting(true);
+          }}
+        >
+          Delete
+        </Button>
+        <Button
+          kind="soft"
+          onClick={() => {
+            setEditing({ kind: 'edit', event, entryId });
+          }}
+        >
+          Edit
+        </Button>
+      </Group>
+      {event.isRepeating ? (
+        <SeriesChoice
+          doing={isDeleting ? 'Delete' : undefined}
+          title={event.title}
+          onClose={() => {
+            setIsDeleting(false);
+          }}
+          onPick={drop}
+        />
+      ) : (
+        <ConfirmDialog
+          opened={isDeleting}
+          title={`Delete ${event.title}?`}
+          confirmLabel="Delete"
+          kind="danger"
+          onConfirm={() => {
+            drop(false);
+          }}
+          onClose={() => {
+            setIsDeleting(false);
+          }}
+        >
+          <Text>It is removed from the calendar it is on.</Text>
+        </ConfirmDialog>
+      )}
+      <EventForm
+        opening={editing}
+        onClose={() => {
+          setEditing(undefined);
+        }}
+      />
+    </Stack>
+  );
+}
+
 interface EventDetailsProperties {
   /**
   The event to show; nothing is shown without one.
@@ -95,6 +181,7 @@ export function EventDetails({ id, onClose }: EventDetailsProperties) {
   const now = useNow();
   const event = useCalendarEvent(id);
   const family = useFamily();
+  const isParent = useIsParent();
   return (
     <Dialog
       opened={id !== undefined}
@@ -171,6 +258,9 @@ export function EventDetails({ id, onClose }: EventDetailsProperties) {
                 Open in Google Calendar
               </TextLink>
             )}
+            {isParent && detail.event.isEditable && detail.event.entryId !== undefined ? (
+              <Changes event={detail.event} entryId={detail.event.entryId} onGone={onClose} />
+            ) : null}
           </Stack>
         )}
       </QueryState>

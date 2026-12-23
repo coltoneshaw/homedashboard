@@ -41,6 +41,25 @@ function write(day: Day, options: Intl.DateTimeFormatOptions): string {
 }
 
 /**
+The moment a day and a time on the clock (`HH:MM`, 24 hour) fall at in a
+zone, as RFC 3339 in UTC: what the server is sent for an event that starts
+at 1:00 PM on Dec 29 in the household's zone.
+*/
+export function instantOf(day: Day, time: string, timeZone: string): string {
+  const [hour = 0, minute = 0] = time.split(':', 2).map(Number);
+  const wall = Date.parse(`${day}T00:00:00Z`) + (hour * 60 + minute) * 60_000;
+  let guess = wall;
+  // Twice: once to find the zone's offset, again in case it changes between the two.
+  for (let step = 0; step < 2; step += 1) {
+    const moment = new Date(guess);
+    const seen =
+      Date.parse(`${dayIn(moment, timeZone)}T00:00:00Z`) + minutesIn(moment, timeZone) * 60_000;
+    guess += wall - seen;
+  }
+  return new Date(guess).toISOString().replace('.000Z', 'Z');
+}
+
+/**
 The day it is at a moment, in a zone.
 */
 export function dayIn(moment: Date, timeZone: string): Day {

@@ -47,6 +47,11 @@ interface MonthDaysProperties {
   Called with a line's id when it is pressed.
   */
   onPick?: (id: string) => void;
+  /**
+  Called with a day when its empty space is tapped: adding an event on it.
+  Left out, a day's space does nothing.
+  */
+  onAdd?: (day: string) => void;
 }
 
 const weekdays = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
@@ -66,10 +71,12 @@ function Day({
   day,
   lines,
   onPick,
+  onAdd,
 }: {
   day: MonthDay;
   lines: readonly MonthLine[];
   onPick?: (id: string) => void;
+  onAdd?: (day: string) => void;
 }) {
   const { ref, shown } = useFitting<HTMLDivElement>(
     1,
@@ -106,7 +113,19 @@ function Day({
       className={pick(classes, 'day')}
       data-today={day.isToday || undefined}
       data-outside={day.isOutside === true || undefined}
+      data-adds={onAdd ? true : undefined}
     >
+      {onAdd ? (
+        // The day's empty space, under its number and lines. Out of the tab order: the + on the tile's head is the way there by keyboard.
+        <UnstyledButton
+          className={pick(classes, 'add')}
+          tabIndex={-1}
+          aria-label={`Add event on ${shortDay(day.date)}`}
+          onClick={() => {
+            onAdd(day.date);
+          }}
+        />
+      ) : null}
       {lines.length > 0 ? (
         <Popover position="bottom" withArrow shadow="md" withinPortal>
           <Popover.Target>
@@ -144,7 +163,7 @@ Each day shows the dates that matter in their pale band, then plain lines
 with a dot for each person, as many as fit; "+N more" on the number's line
 says how many did not, and the number's line opens them all.
 */
-export function MonthDays({ weeks, lines, onPick }: MonthDaysProperties) {
+export function MonthDays({ weeks, lines, onPick, onAdd }: MonthDaysProperties) {
   const byDay = new Map<string, MonthLine[]>();
   for (const line of ordered(lines)) byDay.set(line.on, [...(byDay.get(line.on) ?? []), line]);
   return (
@@ -163,6 +182,7 @@ export function MonthDays({ weeks, lines, onPick }: MonthDaysProperties) {
             day={day}
             lines={byDay.get(day.date) ?? []}
             {...(onPick && { onPick })}
+            {...(onAdd && { onAdd })}
           />
         ))}
       </Box>

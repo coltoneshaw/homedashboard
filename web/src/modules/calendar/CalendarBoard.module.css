@@ -32,4 +32,10 @@
   .day {
     height: calc(var(--mantine-spacing-xl) * 30);
   }
+
+  /* Stacked, the month is not squeezed to what is left: six weeks, its name and its head each keep their room, and the sheet scrolls. */
+  .month {
+    flex: 0 0 auto;
+    min-height: calc(var(--mantine-spacing-xl) * 26);
+  }
 }
