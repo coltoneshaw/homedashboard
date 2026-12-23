@@ -184,7 +184,7 @@ func (s *Server) toWireIntegration(
 		out.Needs = &wire.IntegrationNeeds{Field: kept.NeedsField, Message: kept.NeedsMessage}
 	}
 	if i.Hint != nil {
-		out.SetupHint = i.Hint(settings, out.State)
+		out.SetupHint = i.Hint(ctx, settings, out.State)
 	}
 	if i.Sync != nil && out.State != kit.IntegrationNeedsSetup && out.State != kit.IntegrationNeedsConnecting {
 		next := s.home.Clock.Now()

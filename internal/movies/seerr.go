@@ -139,7 +139,7 @@ func check(ctx context.Context, conn *outside.Conn) error {
 
 // hint says what is left to set once Seerr is connected: who asks are filed
 // as. While it is not connected the connection's own state speaks.
-func hint(settings map[string]string, state string) string {
+func hint(_ context.Context, settings map[string]string, state string) string {
 	if state != kit.IntegrationConnected || strings.TrimSpace(settings[fieldRequestUser]) != "" {
 		return ""
 	}

@@ -69,7 +69,7 @@ func (s *Service) Integrations() []home.Integration {
 		Detail: "The family's recipes, read from Mealie every 15 minutes.",
 		Secrets: []home.Secret{{
 			Name: "API_TOKEN", Label: "API token",
-			Help: "An API token of a Mealie user who can only read.",
+			Help: "An API token of a Mealie user who can only read. Make the key as a Mealie user in the household that has the recipes.",
 		}},
 		StandIn: &StandIn,
 		Fields: []home.Field{
@@ -89,6 +89,7 @@ func (s *Service) Integrations() []home.Integration {
 			}
 			return nil
 		},
+		Hint: s.hint,
 		Sync: &home.Sync{Every: mealieSyncEvery, Run: s.pull},
 	}}
 }
@@ -241,7 +242,7 @@ func (s *Service) pull(ctx context.Context, conn *outside.Conn) (home.SyncReport
 	}
 	report := home.SyncReport{Fetched: len(list)}
 	listedIDs := make(map[string]bool, len(list))
-	skipped := 0
+	skipped, added, changed, archived := 0, 0, 0, 0
 	for i := range list {
 		it := &list[i]
 		listedIDs[it.ID] = true
@@ -274,8 +275,10 @@ func (s *Service) pull(ctx context.Context, conn *outside.Conn) (home.SyncReport
 		}
 		report.Changed++
 		if _, was := kept[it.ID]; was {
+			changed++
 			report.Changes = append(report.Changes, home.Altered("recipe", src.Title, ""))
 		} else {
+			added++
 			report.Changes = append(report.Changes, home.Added("recipe", src.Title, ""))
 		}
 	}
@@ -285,18 +288,52 @@ func (s *Service) pull(ctx context.Context, conn *outside.Conn) (home.SyncReport
 		}
 		switch err := ArchiveSource(ctx, s.deps.DB, k.SourceID); {
 		case err == nil:
+			archived++
 			report.Changed++
 			report.Changes = append(report.Changes, home.Removed("recipe", k.Title, ""))
 		case !errors.Is(err, store.ErrNotFound):
 			return home.SyncReport{}, err
 		}
 	}
+	s.recordRead(ctx, len(list), added, changed, archived, skipped)
 	report.Summary = strconv.Itoa(len(list)) + " recipes in Mealie."
 	if skipped > 0 {
 		report.Summary = strings.TrimSuffix(report.Summary, ".") + ", " + strconv.Itoa(skipped) + " skipped."
 	}
 	return report, nil
 }
+
+// recordRead writes what a run did in the log, also when it read nothing:
+// how many recipes Mealie listed and how many were added, changed and
+// archived. No address and no key.
+func (s *Service) recordRead(ctx context.Context, listed, added, changed, archived, skipped int) {
+	detail := fmt.Sprintf("Mealie listed %d. Added %d, changed %d, archived %d.", listed, added, changed, archived)
+	if skipped > 0 {
+		detail += fmt.Sprintf(" Skipped %d.", skipped)
+	}
+	_ = kit.Record(ctx, s.deps, kit.Entry{
+		Module: ID, Kind: "sync", Subject: MealieKey, Source: kit.SourceSync,
+		Title: "Read recipes from Mealie", Detail: detail,
+	})
+}
+
+// hint tells a parent what a connected Mealie that gave no recipe means. It
+// reads only what is kept: a run has gone well and no recipe has ever come
+// from Mealie.
+func (s *Service) hint(ctx context.Context, _ map[string]string, state string) string {
+	if state != kit.IntegrationConnected {
+		return ""
+	}
+	n, err := store.QueryOne(ctx, s.deps.DB, "count read recipes", store.Value[int],
+		`SELECT count(*) FROM meal_recipes WHERE source_id IS NOT NULL`)
+	if err != nil || n > 0 {
+		return ""
+	}
+	return noRecipesHint
+}
+
+// noRecipesHint is what Admin says beside a Mealie that listed no recipe.
+const noRecipesHint = "Connected. Mealie shows this key no recipes."
 
 // skipped writes a recipe the tables would not hold in the log, by its title.
 func (s *Service) skipped(ctx context.Context, title string, why error) {

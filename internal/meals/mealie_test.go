@@ -318,7 +318,7 @@ func TestOnlyAParentIsSentTheLinkToMealie(t *testing.T) {
 		reader func(*world, *testing.T) *apitest.Client
 		want   string
 	}{
-		{"a parent", "https://mealie.example.com/", func(w *world, t *testing.T) *apitest.Client { return w.env.AsParent(t) }, "https://mealie.example.com/g/" + mealie.GroupSlug + "/r/garden-soup"},
+		{"a parent", "https://mealie.example.com/", func(w *world, t *testing.T) *apitest.Client { return w.env.AsParent(t) }, "https://mealie.example.com/g/" + mealie.GroupSlug + "/r/garden-soup/"},
 		{"a kid", "https://mealie.example.com", func(w *world, t *testing.T) *apitest.Client { return w.env.AsPerson(t, w.env.Person(t, "Fi").ID) }, ""},
 		{"a bare wall", "https://mealie.example.com", func(w *world, t *testing.T) *apitest.Client { return w.env.AsDevice(t) }, ""},
 		{"a parent with no address set", "", func(w *world, t *testing.T) *apitest.Client { return w.env.AsParent(t) }, ""},
@@ -419,5 +419,61 @@ func TestMoreRecipesThanTheCapFailsWithAReasonAndArchivesNothing(t *testing.T) {
 	}
 	if got := w.logs(t); !strings.Contains(got, "Mealie has more recipes than Meals reads") {
 		t.Errorf("the log does not say why: %s", got)
+	}
+}
+
+func TestASyncSaysWhatItReadAlsoWhenItIsNothing(t *testing.T) {
+	t.Parallel()
+	w := newWorld(t, mealie.Token, "")
+	w.sync(t)
+	if got := w.logs(t); !strings.Contains(got, "Mealie listed 10. Added 9, changed 0, archived 0. Skipped 1.") {
+		t.Errorf("first run not told: %s", got)
+	}
+	w.mock.Empty()
+	w.sync(t)
+	w.mock.Restore()
+	if got := w.logs(t); !strings.Contains(got, "Mealie listed 0. Added 0, changed 0, archived 9.") {
+		t.Errorf("empty run not told: %s", got)
+	}
+	if strings.Contains(w.logs(t), w.url) {
+		t.Error("the address is in the log")
+	}
+}
+
+func TestTheHintComesOnlyWhenAConnectedMealieHasNeverGivenARecipe(t *testing.T) {
+	t.Parallel()
+	w := newWorld(t, mealie.Token, "")
+	w.mock.Empty()
+	w.sync(t)
+	if h := w.state(t).SetupHint; h != "Connected. Mealie shows this key no recipes." {
+		t.Errorf("hint %q with nothing read", h)
+	}
+	w.mock.Restore()
+	w.sync(t)
+	if h := w.state(t).SetupHint; h != "" {
+		t.Errorf("hint %q after recipes came", h)
+	}
+	w.mock.Empty()
+	w.sync(t)
+	if h := w.state(t).SetupHint; h != "" {
+		t.Errorf("hint %q after recipes were read once", h)
+	}
+}
+
+func TestAnArchivedRecipeKeepsNoPictures(t *testing.T) {
+	t.Parallel()
+	w := newWorld(t, mealie.Token, "")
+	w.sync(t)
+	id := w.recipes(t)[chickenTitle].ID
+	if resp, _ := picture(t, w.env.AsDevice(t), id, ""); resp.StatusCode != http.StatusOK {
+		t.Fatalf("picture status %d", resp.StatusCode)
+	}
+	if count(t, w.env, "meal_recipe_images") == 0 {
+		t.Fatal("no picture kept to begin with")
+	}
+	w.mock.Drop(meals.DinnerID(0))
+	w.sync(t)
+	if n := count(t, w.env, "meal_recipe_images"); n != 0 {
+		t.Errorf("%d pictures kept for an archived recipe", n)
 	}
 }

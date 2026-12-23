@@ -57,10 +57,10 @@ type Integration struct {
 	Sample func(ctx context.Context) (bool, error)
 	// Hint is one fixed sentence for a parent about what is not set yet,
 	// given the settings as kept and the connection's state (the kit's
-	// Integration states, such as "connected"). It makes no call, reads no
+	// Integration states, such as "connected"). It makes no outside call, reads no
 	// secret and must not build its words from a setting's value. "" for
 	// nothing to say. Nil for an integration with none.
-	Hint func(settings map[string]string, state string) string
+	Hint func(ctx context.Context, settings map[string]string, state string) string
 	// StandIn says how the platform reroutes it to a stand-in with made-up
 	// data (cmd/mock), for development. Nil for a system that has none.
 	StandIn *StandIn
