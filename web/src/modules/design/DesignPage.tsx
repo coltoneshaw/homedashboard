@@ -201,15 +201,15 @@ const [alex, jo, fi, wren] = samplePeople;
 const listFamily = [
   { name: 'Alex', color: alex.color },
   { name: 'Jo', color: jo.color },
-  { name: 'Finn', color: fi.color },
+  { name: 'Fi', color: fi.color },
   { name: 'Wren', color: wren.color },
 ] as const;
-// The made-up family the dock is drawn for, as nobody here, Finn here by his
-// face, and Alex here acting for Finn.
+// The made-up family the dock is drawn for, as nobody here, Fi here by their
+// face, and Alex here acting for Fi.
 const dockFamily = [
   { id: 1, name: 'Alex', color: alex.color, left: 0 },
   { id: 2, name: 'Jo', color: jo.color, left: 1 },
-  { id: 3, name: 'Finn', color: fi.color, left: 2 },
+  { id: 3, name: 'Fi', color: fi.color, left: 2 },
   { id: 4, name: 'Wren', color: wren.color, left: 0 },
 ] as const;
 const dockHere = [{}, { personId: 3 }, { personId: 1, actingForId: 3 }] as const;
@@ -649,7 +649,7 @@ export function DesignPage() {
               name="StepList"
               use="The steps of a plan in order, the next one stood out. It only shows; a caller adds a tick."
             >
-              <StepList steps={sampleSteps} label="Plan Finn's party" limit={3} />
+              <StepList steps={sampleSteps} label="Plan Fi's party" limit={3} />
             </Specimen>
             <Specimen name="Countdown" use="Look forward to something.">
               <Countdown count={11} unit="sleeps" until="until Christmas" />
@@ -1164,7 +1164,7 @@ export function DesignPage() {
 
         <Specimen
           name="Dock"
-          use="Along the bottom of every wall screen: where to go, the two voice buttons, and the faces. A face says who is here and goes nowhere; Pages lists everyone's page; My page and Done are there while someone is here. Drawn here for nobody, for Finn, and for Alex acting for Finn."
+          use="Along the bottom of every wall screen: where to go, the two voice buttons, and the faces. A face says who is here and goes nowhere; Pages lists everyone's page; My page and Done are there while someone is here. Drawn here for nobody, for Fi, and for Alex acting for Fi."
         >
           <Stack gap="md">
             {dockHere.map((here) => (

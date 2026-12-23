@@ -25,7 +25,7 @@ import {
 /*
 The made-up widgets and the one sheet of the playground. Each shows a part
 of the board or the design system working among the rest, with the made-up
-family (Alex, Jo, Finn, Wren) and a made-up thing, "The camping trip".
+family (Alex, Jo, Fi, Wren) and a made-up thing, "The camping trip".
 */
 
 // The made-up family's faces, in the sample colors.
@@ -33,7 +33,7 @@ const [first, second, third, fourth] = samplePeople;
 const faces = [
   { name: 'Alex', color: first.color },
   { name: 'Jo', color: second.color },
-  { name: 'Finn', color: third.color },
+  { name: 'Fi', color: third.color },
   { name: 'Wren', color: fourth.color },
 ] as const;
 

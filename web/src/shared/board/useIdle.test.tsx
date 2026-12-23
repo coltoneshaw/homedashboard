@@ -16,14 +16,14 @@ import { useSession } from './useSession';
 
 const SECOND = 1000;
 
-// The made-up family: Alex is a parent with a PIN, Finn a kid without.
+// The made-up family: Alex is a parent with a PIN, Fi a kid without.
 const ALEX = 11;
 const FINN = 13;
 const family = [
   person({ id: ALEX, name: 'Alex', initial: 'A', color: '#9ec9ff', role: 'parent', leftCount: 0 }),
   person({
     id: FINN,
-    name: 'Finn',
+    name: 'Fi',
     initial: 'F',
     color: '#9be7b8',
     role: 'kid',
@@ -181,15 +181,15 @@ describe('the shell forgets who is here', () => {
   it('follows a changed number of seconds', async () => {
     const server = wallServer({ personId: ALEX });
     renderScreen();
-    await user.click(await dock().findByRole('button', { name: 'Finn' }));
-    expect(await screen.findByText('Alex for Finn')).toBeInTheDocument();
+    await user.click(await dock().findByRole('button', { name: 'Fi' }));
+    expect(await screen.findByText('Alex for Fi')).toBeInTheDocument();
     // A parent changes the household's idle seconds in Admin.
     server.wall.idleSeconds = 30;
     await user.click(screen.getByRole('button', { name: 'Ask again' }));
     await wait(29);
-    expect(screen.getByText('Alex for Finn')).toBeInTheDocument();
+    expect(screen.getByText('Alex for Fi')).toBeInTheDocument();
     await wait(1);
-    expect(screen.queryByText('Alex for Finn')).not.toBeInTheDocument();
+    expect(screen.queryByText('Alex for Fi')).not.toBeInTheDocument();
   });
 
   it('holds for the long time on a page that asks to stay', async () => {
@@ -200,14 +200,14 @@ describe('the shell forgets who is here', () => {
       </Page>,
       { route: '/today' },
     );
-    await user.click(await dock().findByRole('button', { name: 'Finn' }));
+    await user.click(await dock().findByRole('button', { name: 'Fi' }));
     await waitFor(() => {
-      expect(dock().getByRole('button', { name: 'Finn' })).toHaveAttribute('aria-pressed', 'true');
+      expect(dock().getByRole('button', { name: 'Fi' })).toHaveAttribute('aria-pressed', 'true');
     });
     // Well past the screen's 90 seconds: still here.
     await wait(299);
     expect(server.log).toEqual([`face ${String(FINN)}`]);
-    expect(dock().getByRole('button', { name: 'Finn' })).toHaveAttribute('aria-pressed', 'true');
+    expect(dock().getByRole('button', { name: 'Fi' })).toHaveAttribute('aria-pressed', 'true');
     // The PIN session's 300 seconds.
     await wait(1);
     await waitFor(() => {
@@ -218,9 +218,9 @@ describe('the shell forgets who is here', () => {
   it('keeps the screen its own idle time on a page that does not ask', async () => {
     const server = wallServer();
     renderPage(<Text>The week</Text>);
-    await user.click(await dock().findByRole('button', { name: 'Finn' }));
+    await user.click(await dock().findByRole('button', { name: 'Fi' }));
     await waitFor(() => {
-      expect(dock().getByRole('button', { name: 'Finn' })).toHaveAttribute('aria-pressed', 'true');
+      expect(dock().getByRole('button', { name: 'Fi' })).toHaveAttribute('aria-pressed', 'true');
     });
     await wait(90);
     await waitFor(() => {
@@ -233,7 +233,7 @@ describe('the shell forgets who is here', () => {
     renderScreen();
     // Alex by her own face: the pad the shell opened.
     // The sample family has Alex too, so wait for the people the server sent.
-    await dock().findByRole('button', { name: 'Finn' });
+    await dock().findByRole('button', { name: 'Fi' });
     await user.click(await dock().findByRole('button', { name: 'Alex' }));
     const pad = await screen.findByRole('dialog', { name: "Alex's PIN" });
     for (const digit of '1111') {
@@ -242,8 +242,8 @@ describe('the shell forgets who is here', () => {
     await waitFor(() => {
       expect(dock().getByRole('button', { name: 'Alex' })).toHaveAttribute('aria-pressed', 'true');
     });
-    await user.click(dock().getByRole('button', { name: 'Finn' }));
-    expect(await screen.findByText('Alex for Finn')).toBeInTheDocument();
+    await user.click(dock().getByRole('button', { name: 'Fi' }));
+    expect(await screen.findByText('Alex for Fi')).toBeInTheDocument();
     await wait(90);
     await waitFor(() => {
       expect(server.log).toEqual(['pin 1111', 'left']);
@@ -251,7 +251,7 @@ describe('the shell forgets who is here', () => {
     await waitFor(() => {
       expect(screen.getByText('For nobody')).toBeVisible();
     });
-    expect(screen.queryByText('Alex for Finn')).not.toBeInTheDocument();
+    expect(screen.queryByText('Alex for Fi')).not.toBeInTheDocument();
     expect(screen.getByText('Tap your face')).toBeInTheDocument();
   });
 
@@ -259,10 +259,10 @@ describe('the shell forgets who is here', () => {
     // Alex came in by the key at the top: the shell did not open this session.
     const server = wallServer({ personId: ALEX });
     renderScreen();
-    await user.click(await dock().findByRole('button', { name: 'Finn' }));
-    expect(await screen.findByText('Alex for Finn')).toBeInTheDocument();
+    await user.click(await dock().findByRole('button', { name: 'Fi' }));
+    expect(await screen.findByText('Alex for Fi')).toBeInTheDocument();
     await wait(90);
-    expect(screen.queryByText('Alex for Finn')).not.toBeInTheDocument();
+    expect(screen.queryByText('Alex for Fi')).not.toBeInTheDocument();
     expect(screen.getByText(`For ${String(ALEX)}`)).toBeVisible();
     expect(server.log).toEqual([]);
     expect(server.wall.personId).toBe(ALEX);

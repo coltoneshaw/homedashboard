@@ -6,11 +6,11 @@ import { renderUi } from '@/test/renderUi';
 import { Dock } from './Dock';
 import type { DockHere } from './Dock';
 
-// The made-up family: Alex and Jo are parents, Finn and Wren are kids.
+// The made-up family: Alex and Jo are parents, Fi and Wren are kids.
 const family = [
   { id: 11, name: 'Alex', color: '#9ec9ff', left: 0 },
   { id: 12, name: 'Jo', color: '#ffb3d4', left: 0 },
-  { id: 13, name: 'Finn', color: '#9be7b8', left: 2 },
+  { id: 13, name: 'Fi', color: '#9be7b8', left: 2 },
   { id: 14, name: 'Wren', color: '#cbb8ff', left: 0 },
 ];
 
@@ -69,8 +69,8 @@ describe('Dock', () => {
 
   it('makes no face a link', async () => {
     const { onFace } = renderDock();
-    expect(screen.queryByRole('link', { name: /Finn/ })).not.toBeInTheDocument();
-    await userEvent.click(screen.getByRole('button', { name: 'Finn' }));
+    expect(screen.queryByRole('link', { name: /Fi/ })).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Fi' }));
     expect(onFace).toHaveBeenCalledExactlyOnceWith(13);
     expect(screen.getByText('Tap your face')).toBeInTheDocument();
   });
@@ -93,12 +93,12 @@ describe('Dock', () => {
     renderDock();
     expect(screen.queryByRole('link', { name: 'My page' })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Done' })).not.toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Finn' })).toHaveAttribute('aria-pressed', 'false');
+    expect(screen.getByRole('button', { name: 'Fi' })).toHaveAttribute('aria-pressed', 'false');
     cleanup();
 
     const { onDone } = renderDock({ here: { personId: 13 } });
-    expect(screen.getByRole('button', { name: 'Finn' })).toHaveAttribute('aria-pressed', 'true');
-    expect(screen.getByText('Finn')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Fi' })).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByText('Fi')).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'My page' })).toHaveAttribute('href', '/me/13');
     await userEvent.click(screen.getByRole('button', { name: 'Done' }));
     expect(onDone).toHaveBeenCalledOnce();
@@ -106,9 +106,9 @@ describe('Dock', () => {
 
   it('reads both names while a parent acts for a kid', () => {
     renderDock({ here: { personId: 11, actingForId: 13 } });
-    expect(screen.getByText('Alex for Finn')).toBeInTheDocument();
+    expect(screen.getByText('Alex for Fi')).toBeInTheDocument();
     // The kid is who a write names; the parent keeps a mark.
-    expect(screen.getByRole('button', { name: 'Finn' })).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByRole('button', { name: 'Fi' })).toHaveAttribute('aria-pressed', 'true');
     expect(screen.getByRole('button', { name: 'Alex' })).toHaveAttribute('aria-pressed', 'false');
     expect(screen.getByRole('link', { name: 'My page' })).toHaveAttribute('href', '/me/13');
   });
@@ -226,10 +226,10 @@ describe('Dock', () => {
     {
       who: 'a parent arranging the wall for a kid',
       here: { personId: 11, actingForId: 13 },
-      words: 'Alex for Finn',
+      words: 'Alex for Fi',
       isHere: true,
     },
-    { who: 'a kid', here: { personId: 13 }, words: 'Finn', isHere: true },
+    { who: 'a kid', here: { personId: 13 }, words: 'Fi', isHere: true },
     { who: 'nobody', here: null, words: 'Tap your face', isHere: false },
   ] as const;
   const rows = whos.flatMap((who) => steps.map((step) => ({ ...who, ...step })));
@@ -490,7 +490,7 @@ describe('Dock with room', () => {
     const dock = renderSeven(here, 5);
     expect(dock.step).toBe(step);
     expect(screen.queryByRole('button', { name: /^Who/ })).not.toBeInTheDocument();
-    for (const name of ['Alex', 'Jo', 'Finn', 'Wren']) {
+    for (const name of ['Alex', 'Jo', 'Fi', 'Wren']) {
       expect(screen.getByRole('button', { name })).toBeInTheDocument();
     }
     expect(screen.getByRole('button', { name: 'Talk to me' })).toBeInTheDocument();

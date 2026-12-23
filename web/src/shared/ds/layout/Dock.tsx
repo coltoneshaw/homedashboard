@@ -70,7 +70,7 @@ export interface DockHere {
   personId?: number;
   /**
   The kid a parent who is here is acting for: their face is ringed, the
-  parent's keeps a small mark, and the dock reads "Alex for Finn".
+  parent's keeps a small mark, and the dock reads "Alex for Fi".
   */
   actingForId?: number;
   /**

@@ -14,7 +14,7 @@ const [first, second, third, fourth] = samplePeople;
 const family = [
   { name: 'Alex', color: first.color },
   { name: 'Jo', color: second.color },
-  { name: 'Finn', color: third.color },
+  { name: 'Fi', color: third.color },
   { name: 'Wren', color: fourth.color },
 ] as const;
 
@@ -55,7 +55,7 @@ function WhoeverIsHere() {
           setHere('finn');
         }}
       >
-        Finn is here
+        Fi is here
       </Button>
       <ScrollList label="Everything in here" count={40} resetKey={here} groups={fortyRows()} />
     </>
@@ -146,7 +146,7 @@ describe('ScrollList', () => {
     const before = screen.getByRole('region', { name: 'Everything in here' });
     before.scrollTop = 400;
     expect(before.scrollTop).toBe(400);
-    await userEvent.click(screen.getByRole('button', { name: 'Finn is here' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Fi is here' }));
     expect(screen.getByRole('region', { name: 'Everything in here' }).scrollTop).toBe(0);
   });
 

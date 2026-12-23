@@ -166,7 +166,7 @@ describe('PlaygroundPage', () => {
   });
 });
 
-// The made-up family: Alex and Jo are parents with PINs, Finn and Wren are
+// The made-up family: Alex and Jo are parents with PINs, Fi and Wren are
 // kids without.
 const ALEX = 11;
 const FINN = 13;
@@ -175,7 +175,7 @@ const family = [
   person({ id: 12, name: 'Jo', initial: 'J', color: '#ffb3d4', role: 'parent', leftCount: 0 }),
   person({
     id: FINN,
-    name: 'Finn',
+    name: 'Fi',
     initial: 'F',
     color: '#9be7b8',
     role: 'kid',
@@ -364,14 +364,14 @@ describe('PlaygroundPage, every part together', () => {
     const sent = playground();
     renderUi(<PlaygroundPage />, { route: '/design/widgets' });
     const dock = within(screen.getByRole('navigation', { name: 'Screens' }));
-    await dock.findByRole('button', { name: 'Finn' });
+    await dock.findByRole('button', { name: 'Fi' });
     await user.click(screen.getByRole('button', { name: 'Water the plants' }));
     const question = await screen.findByRole('dialog', { name: 'Who is it?' });
-    await user.click(within(question).getByText('Finn'));
-    expect(await screen.findByText('Finn watered the plants')).toBeVisible();
+    await user.click(within(question).getByText('Fi'));
+    expect(await screen.findByText('Fi watered the plants')).toBeVisible();
     expect(sent.faces).toEqual([FINN]);
     await waitFor(() => {
-      expect(dock.getByRole('button', { name: 'Finn' })).toHaveAttribute('aria-pressed', 'true');
+      expect(dock.getByRole('button', { name: 'Fi' })).toHaveAttribute('aria-pressed', 'true');
     });
     expect(dock.getByRole('button', { name: 'Done' })).toBeVisible();
   });
