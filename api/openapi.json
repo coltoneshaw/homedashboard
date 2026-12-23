@@ -4833,6 +4833,116 @@
         ],
         "type": "object"
       },
+      "MealPlan": {
+        "additionalProperties": false,
+        "properties": {
+          "days": {
+            "items": {
+              "$ref": "#/components/schemas/MealPlanDay"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "days"
+        ],
+        "type": "object"
+      },
+      "MealPlanDay": {
+        "additionalProperties": false,
+        "properties": {
+          "cookPersonId": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "date": {
+            "format": "date",
+            "type": "string"
+          },
+          "note": {
+            "type": "string"
+          },
+          "planned": {
+            "type": "boolean"
+          },
+          "prep": {
+            "items": {
+              "$ref": "#/components/schemas/MealPlanPrep"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "recipeId": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "serveTime": {
+            "pattern": "^([01][0-9]|2[0-3]):[0-5][0-9]$",
+            "type": "string"
+          },
+          "servings": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "title": {
+            "type": "string"
+          },
+          "toBuy": {
+            "$ref": "#/components/schemas/MealToBuy"
+          },
+          "totalMin": {
+            "format": "int64",
+            "minimum": 1,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "date",
+          "planned",
+          "toBuy",
+          "prep"
+        ],
+        "type": "object"
+      },
+      "MealPlanPrep": {
+        "additionalProperties": false,
+        "properties": {
+          "atTime": {
+            "pattern": "^([01][0-9]|2[0-3]):[0-5][0-9]$",
+            "type": "string"
+          },
+          "doOn": {
+            "format": "date",
+            "type": "string"
+          },
+          "doneAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "id": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "personId": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "text": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "text",
+          "doOn"
+        ],
+        "type": "object"
+      },
       "MealPrepStep": {
         "additionalProperties": false,
         "properties": {
@@ -5033,6 +5143,23 @@
           "id",
           "text",
           "uses"
+        ],
+        "type": "object"
+      },
+      "MealToBuy": {
+        "additionalProperties": false,
+        "properties": {
+          "count": {
+            "format": "int64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "firstName": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "count"
         ],
         "type": "object"
       },
@@ -6882,6 +7009,41 @@
           "publicUrl",
           "version"
         ],
+        "type": "object"
+      },
+      "SetMealPlanDay": {
+        "additionalProperties": false,
+        "properties": {
+          "cookPersonId": {
+            "format": "int64",
+            "minimum": 1,
+            "type": "integer"
+          },
+          "note": {
+            "maxLength": 500,
+            "type": "string"
+          },
+          "recipeId": {
+            "format": "int64",
+            "minimum": 1,
+            "type": "integer"
+          },
+          "serveTime": {
+            "pattern": "^([01][0-9]|2[0-3]):[0-5][0-9]$",
+            "type": "string"
+          },
+          "servings": {
+            "format": "int64",
+            "maximum": 200,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "title": {
+            "maxLength": 120,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
         "type": "object"
       },
       "SetPin": {
@@ -13389,6 +13551,201 @@
         "x-topics": [
           "dashboard",
           "visibility"
+        ]
+      }
+    },
+    "/meals/plan": {
+      "get": {
+        "description": "Needs an enrolled device, a signed-in person or a service token.\n\nOne entry for every date from one day to another, both required, at most 42 days. A day with no dinner is planned false. cookPersonId is the day's cook, else the recipe's usual cook. serveTime is the day's, else the household's dinner time. servings is the day's, else the recipe's. A day whose recipe is archived or gone keeps its title and has no recipeId. toBuy and prep are empty until the grocery list and ahead steps are built.",
+        "operationId": "get-meal-plan",
+        "parameters": [
+          {
+            "description": "The first day.",
+            "explode": false,
+            "in": "query",
+            "name": "from",
+            "required": true,
+            "schema": {
+              "description": "The first day.",
+              "format": "date",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The last day, at most 42 days from the first.",
+            "explode": false,
+            "in": "query",
+            "name": "to",
+            "required": true,
+            "schema": {
+              "description": "The last day, at most 42 days from the first.",
+              "format": "date",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MealPlan"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "device": []
+          },
+          {
+            "sso": []
+          },
+          {
+            "serviceToken": []
+          }
+        ],
+        "summary": "The dinners of some days",
+        "tags": [
+          "Meals"
+        ],
+        "x-module": "meals"
+      }
+    },
+    "/meals/plan/{date}": {
+      "delete": {
+        "description": "Needs a parent: a parent's PIN, a parent signed in through the proxy, or a service token with the admin scope.\n\nTakes the day's dinner off. 204 whether or not the day was planned.",
+        "operationId": "clear-meal-plan-day",
+        "parameters": [
+          {
+            "description": "The day, YYYY-MM-DD.",
+            "in": "path",
+            "name": "date",
+            "required": true,
+            "schema": {
+              "description": "The day, YYYY-MM-DD.",
+              "format": "date",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "device": []
+          },
+          {
+            "sso": []
+          },
+          {
+            "serviceToken": []
+          }
+        ],
+        "summary": "Clear a day's dinner",
+        "tags": [
+          "Meals"
+        ],
+        "x-event": "meals.plan.cleared",
+        "x-module": "meals",
+        "x-topics": [
+          "meals",
+          "today"
+        ]
+      },
+      "put": {
+        "description": "Needs a parent: a parent's PIN, a parent signed in through the proxy, or a service token with the admin scope.\n\nSets or replaces the day: a recipe or a title of its own, exactly one. What the body leaves out is cleared. Planning with a recipe copies its title onto the day. 422 for a recipe that is archived or unknown, a cook who is not a person, a day more than a year ahead or more than 60 days back.",
+        "operationId": "set-meal-plan-day",
+        "parameters": [
+          {
+            "description": "The day, YYYY-MM-DD.",
+            "in": "path",
+            "name": "date",
+            "required": true,
+            "schema": {
+              "description": "The day, YYYY-MM-DD.",
+              "format": "date",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetMealPlanDay"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MealPlanDay"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "device": []
+          },
+          {
+            "sso": []
+          },
+          {
+            "serviceToken": []
+          }
+        ],
+        "summary": "Plan a day's dinner",
+        "tags": [
+          "Meals"
+        ],
+        "x-event": "meals.plan.set",
+        "x-module": "meals",
+        "x-topics": [
+          "meals",
+          "today"
         ]
       }
     },

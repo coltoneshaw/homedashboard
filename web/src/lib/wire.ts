@@ -2273,6 +2273,71 @@ export interface MealRecipe extends MealRecipeSummary {
   steps: MealStep[];
   prep: MealPrepStep[];
 }
+/**
+ * MealToBuy is what a planned day still needs from the store. Count is 0 for
+ * nothing; FirstName is the first item's name, left out when there is none.
+ */
+export interface MealToBuy {
+  count: number /* int */;
+  firstName?: string;
+}
+/**
+ * MealPlanPrep is one thing to do ahead of a planned dinner. ID is the to-do's
+ * id. DoOn is the day to do it.
+ */
+export interface MealPlanPrep {
+  id: number /* int64 */;
+  text: string;
+  doOn: string;
+  atTime?: string;
+  personId?: number /* int64 */;
+  doneAt?: string;
+}
+/**
+ * MealPlanDay is one day's dinner. Planned is false for a day with none, and
+ * then only Date, ToBuy and Prep are set. Title is the day's own: for a day
+ * with a recipe it is the recipe's title as it was when the day was planned
+ * (and as a later rename updated it), so it reads right when the recipe is
+ * archived, and RecipeID is then left out. CookPersonID is the day's cook, else
+ * the recipe's usual cook. ServeTime is HH:MM: the day's, else the household's
+ * dinner time. Servings is the day's, else the recipe's.
+ */
+export interface MealPlanDay {
+  date: string;
+  planned: boolean;
+  title?: string;
+  recipeId?: number /* int64 */;
+  cookPersonId?: number /* int64 */;
+  serveTime?: string;
+  servings?: number /* int */;
+  /**
+   * TotalMin is the recipe's prep and cook minutes together; left out for a
+   * day with no recipe, one whose recipe is gone, or a sum of 0.
+   */
+  totalMin?: number /* int */;
+  note?: string;
+  toBuy: MealToBuy;
+  prep: MealPlanPrep[];
+}
+/**
+ * MealPlan is the answer from GET /api/v1/meals/plan: one entry for every date
+ * in the range, in order.
+ */
+export interface MealPlan {
+  days: MealPlanDay[];
+}
+/**
+ * SetMealPlanDay is the body of PUT /api/v1/meals/plan/{date}. Exactly one of
+ * RecipeID and Title is given.
+ */
+export interface SetMealPlanDay {
+  recipeId?: number /* int64 */;
+  title?: string;
+  cookPersonId?: number /* int64 */;
+  serveTime?: string;
+  servings?: number /* int */;
+  note?: string;
+}
 
 //////////
 // source: modules.go
