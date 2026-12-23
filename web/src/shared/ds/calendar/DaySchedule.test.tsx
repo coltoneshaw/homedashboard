@@ -70,6 +70,40 @@ describe("an overlap in someone's day", () => {
   });
 });
 
+describe('three events at one hour', () => {
+  const call = event('d', 'Call', 9 * 60, 10 * 60);
+  const lesson = event('e', 'Piano lesson', 9 * 60, 10 * 60);
+  it.each([
+    { size: 'phone', width: 60, shown: ['Team stand-up'], hidden: ['Call', 'Piano lesson'] },
+    { size: 'laptop', width: 200, shown: ['Team stand-up', 'Call'], hidden: ['Piano lesson'] },
+    { size: 'wall', width: 400, shown: ['Call', 'Piano lesson', 'Team stand-up'], hidden: [] },
+  ])('at $size width shows $shown whole and folds $hidden', async ({ width, shown, hidden }) => {
+    vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(width);
+    day([{ ...standup, start: 9 * 60 }, call, lesson]);
+    for (const title of shown) {
+      expect(screen.getByRole('button', { name: new RegExp(`^${title}, Alex`) })).toBeVisible();
+      expect(screen.getByText(new RegExp(`^${title}`))).toBeVisible();
+    }
+    if (hidden.length === 0) {
+      expect(screen.queryByText(/more$/)).toBeNull();
+    } else {
+      await userEvent.click(screen.getByRole('button', { name: `+${String(hidden.length)} more` }));
+      for (const title of hidden) expect(await screen.findByText(title)).toBeVisible();
+    }
+    vi.restoreAllMocks();
+  });
+});
+
+describe("an event's name", () => {
+  it.each([
+    { events: [standup], name: 'Team stand-up, Alex, 9:00 to 10:00' },
+    { events: [lunch], name: 'Lunch, Alex, 12:00 to 1:00' },
+  ])('is $name, whatever its block shows', ({ events, name }) => {
+    day(events);
+    expect(screen.getByRole('button', { name })).toBeVisible();
+  });
+});
+
 describe('the time now', () => {
   it.each([
     { now: 14 * 60 + 40, pill: '2:40' },

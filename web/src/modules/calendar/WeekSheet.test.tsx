@@ -2,7 +2,8 @@ import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 import { renderModule } from '@/test/renderModule';
-import { calendarEvent } from '@/test/wireFixtures';
+import { calendarEvent, session } from '@/test/wireFixtures';
+import type { CalendarEvent } from '@/lib/wire';
 import { calendarModule } from './module';
 
 // Today is Monday, Dec 14 in the tests.
@@ -23,14 +24,35 @@ const swim = calendarEvent({
   timeLabel: '4:00 to 5:00',
 });
 
-function open() {
+const newYear = calendarEvent({
+  id: 'date-2',
+  title: "New Year's Day",
+  kind: 'special_date',
+  isAllDay: true,
+  start: '2027-01-01T06:00:00Z',
+  end: '2027-01-02T06:00:00Z',
+  timeLabel: 'All day',
+});
+
+function open({
+  events = [christmas, swim],
+  serverTime,
+}: { events?: CalendarEvent[]; serverTime?: string } = {}) {
   const asked: string[] = [];
   renderModule(calendarModule, {
     at: '/calendar',
     api: {
+      ...(serverTime !== undefined && { 'GET /session': () => session({ serverTime }) }),
       'GET /calendar/events': ({ query }) => {
-        asked.push(`${query.get('from') ?? ''} to ${query.get('to') ?? ''}`);
-        return { events: [christmas, swim] };
+        const from = query.get('from') ?? '';
+        const to = query.get('to') ?? '';
+        asked.push(`${from} to ${to}`);
+        // Only what falls in the range asked, as the server answers.
+        return {
+          events: events.filter(
+            (each) => each.start.slice(0, 10) >= from && each.start.slice(0, 10) <= to,
+          ),
+        };
       },
     },
   });
@@ -124,5 +146,33 @@ describe('This month', () => {
     await waitFor(() => {
       expect(asked).toContain(asks);
     });
+  });
+});
+
+describe('the opened week, off a Monday', () => {
+  it('starts on today, a Tuesday', async () => {
+    const asked = open({ serverTime: '2026-12-15T18:00:00Z' });
+    const week = await sheet();
+    expect(week.getByText('Tue, Dec 15 to Mon, Dec 21')).toBeVisible();
+    await waitFor(() => {
+      expect(asked).toContain('2026-12-15 to 2026-12-21');
+    });
+  });
+
+  it('lists and marks a date past the month end, Dec 28 to Jan 3', async () => {
+    open({ events: [newYear], serverTime: '2026-12-28T18:00:00Z' });
+    const week = await sheet();
+    expect(week.getByText('Mon, Dec 28 to Sun, Jan 3')).toBeVisible();
+    expect(await week.findByText('Fri, Jan 1')).toBeVisible();
+    expect(week.getAllByText("New Year's Day").length).toBeGreaterThanOrEqual(2);
+    const marked = [...document.querySelectorAll('[data-marked]')].map((each) => each.textContent);
+    expect(marked).toContain('1');
+  });
+
+  it('says so once when the week is empty', async () => {
+    open({ events: [] });
+    const week = await sheet();
+    expect(await week.findByText('Nothing this week')).toBeVisible();
+    expect(week.getAllByText('Nothing this week')).toHaveLength(1);
   });
 });

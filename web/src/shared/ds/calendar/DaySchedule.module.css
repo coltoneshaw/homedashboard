@@ -56,9 +56,20 @@
   border-inline: 0;
 }
 
-/* An event's words wrap inside its block; they are never cut with dots. */
+/* An event's words wrap inside its block; only the last way cuts them with dots. */
 .words {
   overflow-wrap: anywhere;
+}
+
+/* The last way: one line, cut with dots, and the block tall enough to hold it. */
+.cut {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.person [data-event-id]:has([data-cut]) {
+  min-height: calc(var(--mantine-spacing-xs) * 2);
 }
 
 /* The line under a name for what the day could not show: held in every column so the hours line up. */

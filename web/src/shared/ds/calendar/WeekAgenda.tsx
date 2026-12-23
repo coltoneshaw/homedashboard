@@ -135,7 +135,14 @@ export function WeekAgenda({ month, dates, days, nav, onPick }: WeekAgendaProper
           )}
         </Tile>
       </Box>
-      {nav === undefined ? null : <Group justify="flex-end">{nav}</Group>}
+      <Group justify="space-between" wrap="nowrap">
+        {days.every((day) => day.lines.length === 0) ? (
+          <Text tone="quiet">Nothing this week</Text>
+        ) : (
+          <span />
+        )}
+        {nav}
+      </Group>
       <Box className={pick(classes, 'scroll')}>
         <div className={pick(classes, 'days')}>
           {days.map((day) => (

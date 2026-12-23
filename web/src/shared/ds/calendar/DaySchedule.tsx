@@ -106,26 +106,32 @@ The most ways down any event has (see formsOf).
 */
 const lastWay = 5;
 
-type Form = 'full' | 'two' | 'line' | 'title' | 'blank';
+type Form = 'full' | 'two' | 'line' | 'title' | 'cut';
 
 /**
-The ways to write an event, roomiest first, down to its block with no words.
+The ways to write an event, roomiest first, down to its title on one line cut with dots.
 An event that does not read in its block is written the next way down, and past the last it is left out
 and counted in the "+N more" under its person's name.
 */
 function formsOf(event: PersonEvent): readonly Form[] {
-  if (event.joined?.place === 'start') return ['full', 'two', 'line', 'title', 'blank'];
+  if (event.joined?.place === 'start') return ['full', 'two', 'line', 'title', 'cut'];
   return event.end - event.start < roomyMinutes
-    ? ['line', 'title', 'blank']
-    : ['two', 'line', 'title', 'blank'];
+    ? ['line', 'title', 'cut']
+    : ['two', 'line', 'title', 'cut'];
 }
 
 /**
 What an event says in its block, in whole words: nothing is cut with dots.
 */
 function EventWords({ event, form }: { event: PersonEvent; form: Form }) {
-  // Too narrow for any words: the block alone, in its place and color; its name is on the button.
-  if (form === 'blank') return null;
+  // The last way: the title on one line, cut with dots; the block opens the event to read it whole.
+  if (form === 'cut') {
+    return (
+      <Text size="xs" kind="strong" lh="xs" className={pick(classes, 'cut')} data-cut>
+        {event.title}
+      </Text>
+    );
+  }
   const when = `${reads(event.start)} to ${reads(event.end)}`;
   if (form === 'title') {
     return (
@@ -278,6 +284,8 @@ export function DaySchedule({
       for (const chip of column.querySelectorAll<HTMLElement>('[data-event-id]')) {
         // The block's words are cut by the block or by the frame inside it.
         const frame = chip.firstElementChild;
+        // A title already cut with dots is the last way, and stays.
+        if (chip.querySelector('[data-cut]')) continue;
         const isCut = isClipped(chip) || isClipped(frame);
         const words = frame?.firstElementChild;
         const isTall =
@@ -397,16 +405,15 @@ export function DaySchedule({
                 const place = (event.payload as { place?: string } | undefined)?.place;
                 const source = shown.find((candidate) => candidate.id === event.id);
                 const isPast = now !== undefined && source !== undefined && source.end <= now;
-                const forms = source ? formsOf(source) : [];
-                const isBlank =
-                  source !== undefined &&
-                  forms[Math.min(ways[`${person.id}:${source.id}`] ?? 0, forms.length - 1)] ===
-                    'blank';
+                // The whole of it, whatever the block has room to show.
+                const name = source
+                  ? `${source.title}, ${person.name}, ${reads(source.start)} to ${reads(source.end)}`
+                  : event.title;
                 return (
                   <UnstyledButton
                     {...properties}
+                    aria-label={name}
                     {...(isPast && { 'data-past': true })}
-                    {...((place !== undefined || isBlank) && { 'aria-label': event.title })}
                     {...(place && { 'data-joined': place })}
                   />
                 );

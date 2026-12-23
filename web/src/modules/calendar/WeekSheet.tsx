@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import type { CalendarEvent } from '@/lib/wire';
 import { addDays, weekdayShortDay } from '@/lib/dates';
 import { useFamily, useNow } from '@/shared/board';
 import type { SheetProperties } from '@/shared/board';
@@ -34,6 +35,16 @@ export function WeekSheet({ subject, onClose }: SheetProperties) {
   };
   // The list starts at the week when the month shown holds it, else it is the whole month.
   const listFrom = from > range.from && from <= range.to ? from : range.from;
+  // The week's own dates count even where they run past the month shown (Dec 28 to Jan 3).
+  const datesShown = (weekEvents: readonly CalendarEvent[]) => {
+    const all = [
+      ...datesOf(monthEvents.data?.events ?? [], range.from, range.to, now.timezone),
+      ...(months === 0 ? datesOf(weekEvents, from, to, now.timezone) : []),
+    ];
+    return all
+      .filter((date, index) => all.findIndex((other) => other.id === date.id) === index)
+      .toSorted((a, b) => a.on.localeCompare(b.on));
+  };
   return (
     <Sheet
       isOpen={subject !== undefined}
@@ -43,7 +54,7 @@ export function WeekSheet({ subject, onClose }: SheetProperties) {
     >
       <QueryState query={week}>
         {(list) => {
-          const dates = datesOf(monthEvents.data?.events ?? [], range.from, range.to, now.timezone);
+          const dates = datesShown(list.events);
           return (
             <WeekAgenda
               month={{
