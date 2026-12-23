@@ -26,6 +26,7 @@ import {
   session,
 } from '@/test/wireFixtures';
 import { holdWrites } from '@/test/holdWrites';
+import { eachSeries } from '@/test/goalSeries';
 import { AboutTile } from './AboutTile';
 import { HistoryTile } from './HistoryTile';
 import { PaceTile } from './PaceTile';
@@ -105,7 +106,7 @@ function serve(goal: GoalDetail, more: Parameters<typeof stubApi>[0] = {}) {
     ...goalsStubs(),
     'GET /session': () => session(),
     'GET /people': () => personList(),
-    'GET /goal-series/{id}': () => goal,
+    ...eachSeries(() => goal),
     'GET /goals/{id}/entries': () =>
       goalEntryList({ entries: [goalEntry({ id: 1, stepId: 1, on: '2026-10-12' })] }),
     'GET /goal-types': () =>
@@ -305,7 +306,7 @@ describe('the one-goal tiles', () => {
     ['steps', <StepsTile key="d" settings={settings} size="1x1" />],
     ['about', <AboutTile key="e" settings={settings} size="1x1" />],
   ])('%s says so when the goal cannot be read', async (_name, tile) => {
-    stubApi({ ...goalsStubs(), 'GET /goal-series/{id}': () => refuse(500, 'Down') });
+    stubApi({ ...goalsStubs(), ...eachSeries(() => refuse(500, 'Down')) });
     renderUi(tile);
     expect(await screen.findByText('Could not load')).toBeVisible();
   });
