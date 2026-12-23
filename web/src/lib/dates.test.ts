@@ -13,6 +13,7 @@ import {
   stampWords,
   weekdayName,
   weekdayOf,
+  weekdayShortDay,
   weekOf,
   whenWords,
 } from './dates';
@@ -58,6 +59,7 @@ describe('dates', () => {
   it('writes a day the way the wall says it', () => {
     expect(longDay('2026-12-14')).toBe('Monday, December 14');
     expect(shortDay('2026-12-14')).toBe('Dec 14');
+    expect(weekdayShortDay('2026-12-23')).toBe('Wed, Dec 23');
     expect(weekdayName('2026-12-18')).toBe('Friday');
     expect(daySpan('2026-12-14', '2026-12-20')).toBe('December 14 to 20');
     expect(daySpan('2026-12-28', '2027-01-03')).toBe('December 28 to January 3');

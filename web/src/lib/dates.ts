@@ -144,6 +144,13 @@ export function longDay(day: Day): string {
 }
 
 /**
+"Mon, Dec 14".
+*/
+export function weekdayShortDay(day: Day): string {
+  return write(day, { weekday: 'short', month: 'short', day: 'numeric' });
+}
+
+/**
 "Dec 14".
 */
 export function shortDay(day: Day): string {
