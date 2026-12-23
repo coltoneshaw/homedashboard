@@ -236,7 +236,8 @@ function showRows({
   least: number;
 }): { count: number; rests: readonly number[]; end: number } {
   // The whole board in view beats any scroll: the floor gives way for it first.
-  if ((space - (rows - 1) * gap) / rows >= least * GIVE) return { count: rows, rests: [], end: rows };
+  if ((space - (rows - 1) * gap) / rows >= least * GIVE)
+    return { count: rows, rests: [], end: rows };
   const atFloor = Math.max(1, Math.floor((space + gap) / (least + gap)));
   const tallest = Math.max(1, ...places.map((place) => place.rows));
   for (let count = Math.min(atFloor, rows); count >= tallest; count--) {
