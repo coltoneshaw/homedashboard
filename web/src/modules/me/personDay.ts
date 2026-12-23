@@ -55,6 +55,7 @@ to come.
 export function stateOf(slot: Slot, now: number): 'allDay' | 'past' | 'now' | 'ahead' {
   if (slot.item.isAllDay) return 'allDay';
   if (slot.start > now) return 'ahead';
+  // Something with no end (a dinner) is over once it starts: there is no length to be inside of.
   return slot.end !== undefined && slot.end > now ? 'now' : 'past';
 }
 
