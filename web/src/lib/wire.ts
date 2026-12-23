@@ -3710,6 +3710,16 @@ export interface Todo {
    */
   stars: number /* int */;
   note: string;
+  /**
+   * DueOn is the day it is due, YYYY-MM-DD. Absent when the source has no
+   * day for it.
+   */
+  dueOn?: string;
+  /**
+   * GivenBy is who gave it to this person. Absent when nobody did or the
+   * source does not record it.
+   */
+  givenBy?: number /* int64 */;
 }
 /**
  * TodoList is the answer from GET /api/v1/todos.
@@ -3720,6 +3730,36 @@ export interface TodoList {
    */
   date: string;
   items: Todo[];
+  /**
+   * List is the person's list: what their face counts and what is coming
+   * up. Present only when personId is asked for and the date is the
+   * household's today.
+   */
+  list?: PersonTodoList;
+}
+/**
+ * PersonTodoList is one person's list. Left is the number on their face and
+ * is always len(Overdue) + len(Today) + the Count of each notice; ComingUp is
+ * outside it.
+ */
+export interface PersonTodoList {
+  left: number /* int */;
+  overdue: Todo[];
+  today: Todo[];
+  notices: TodoNotice[];
+  comingUp: Todo[];
+}
+/**
+ * TodoNotice is a notice for the person that counts in their number.
+ */
+export interface TodoNotice {
+  id: number /* int64 */;
+  type: string;
+  title: string;
+  /**
+   * Count is how much of the number it is.
+   */
+  count: number /* int */;
 }
 /**
  * TodoResult is the answer from ticking or un-ticking a todo.
@@ -3891,9 +3931,10 @@ export interface Integration {
    * State is planned (no module has built it), needs_setup (a secret or a
    * required field is missing), needs_connecting (set up, and no parent
    * has given it their permission), ready (set up, not tried yet),
-   * connected or failing.
+   * connected, failing, or needs_choice (it answered and waits for a
+   * parent to choose something: see Needs; not a failure).
    */
-  state: 'planned' | 'needs_setup' | 'needs_connecting' | 'ready' | 'connected' | 'failing';
+  state: 'planned' | 'needs_setup' | 'needs_connecting' | 'ready' | 'connected' | 'failing' | 'needs_choice';
   /**
    * MissingEnv names the environment variables the server was not started
    * with. The names say what to set, never what it is.
@@ -3960,11 +4001,92 @@ export interface Integration {
    */
   secrets: IntegrationSecret[];
   /**
+   * FailureKind is what sort of failure the last try ended in while it
+   * is failing: wrong_key (the key was not accepted, or it has to be
+   * connected again), missing_permission (the key works and may not do
+   * this; FailureMissing names the permission when the system said) or
+   * unreachable. "" while it is not failing.
+   */
+  failureKind?: 'wrong_key' | 'missing_permission' | 'unreachable';
+  failureMissing: string;
+  /**
+   * Needs says what a parent must choose before it can be read, while
+   * State is needs_choice. Left out otherwise.
+   */
+  needs?: IntegrationNeeds;
+  /**
+   * OAuth is what a parent needs to connect an account, for a system
+   * each parent connects for themselves. Left out for any other.
+   */
+  oauth?: IntegrationOAuth;
+  /**
    * SecretsCleared names the keys typed in Admin that a change of its
    * address just forgot, so a parent can be asked to type them again. Only
    * the answer to that change carries it.
    */
   secretsCleared?: string[];
+}
+/**
+ * IntegrationNeeds is a choice a connected system waits for.
+ */
+export interface IntegrationNeeds {
+  /**
+   * Field is the key of the setting to choose, one of the integration's
+   * fields. Choices come from GET /integrations/{key}/fields/{field}/choices
+   * and the choice is saved with PUT /integrations/{key}.
+   */
+  field: string;
+  /**
+   * Message is the sentence for the parent.
+   */
+  message: string;
+}
+/**
+ * IntegrationOAuth is what Admin shows to help connect an account.
+ */
+export interface IntegrationOAuth {
+  /**
+   * RedirectURL is the address to register at the other system as the
+   * place it sends a person back to: exactly what the connecting link
+   * sends. Left out only when the server has no PUBLIC_URL to build it
+   * from.
+   */
+  redirectUrl?: string;
+  /**
+   * CanConnect is whether connecting can work now.
+   */
+  canConnect: boolean;
+  /**
+   * CannotConnectBecause is the first thing in the way when it cannot:
+   * noSealKey (the server has no INTEGRATIONS_SEAL_KEY), noPublicUrl,
+   * publicUrlNotHttps (the system takes only https), or missingClient
+   * (the client id or secret is neither in the environment nor typed).
+   */
+  cannotConnectBecause?: 'noSealKey' | 'noPublicUrl' | 'publicUrlNotHttps' | 'missingClient';
+}
+/**
+ * IntegrationTest is the answer to one test of the connection.
+ */
+export interface IntegrationTest {
+  /**
+   * State is connected, not_set_up (a key or setting is still missing:
+   * nothing was sent), wrong_key, missing_permission, unreachable, or
+   * needs_choice (it answered and waits for a parent to choose something:
+   * see Needs; not a failure).
+   */
+  state: 'connected' | 'not_set_up' | 'wrong_key' | 'missing_permission' | 'unreachable' | 'needs_choice';
+  /**
+   * Needs is what to choose, with State needs_choice.
+   */
+  needs?: IntegrationNeeds;
+  /**
+   * Missing names the permission that is lacking, when the system said.
+   */
+  missing?: string;
+  /**
+   * At is when it was tried.
+   */
+  at: string /* RFC3339 */;
 }
 /**
  * IntegrationSecret is one secret an outside system needs, as Admin shows
@@ -4141,10 +4263,10 @@ export interface IntegrationInput {
 export interface ConnectionState {
   key: string;
   name: string;
-  state: 'planned' | 'needs_setup' | 'needs_connecting' | 'ready' | 'connected' | 'failing';
+  state: 'planned' | 'needs_setup' | 'needs_connecting' | 'ready' | 'connected' | 'failing' | 'needs_choice';
   /**
    * Sample is set while the connection is off and its module holds seeded
-   * sample rows: the wall shows them and says they are sample.
+   * rows: the module shows them until its service is connected.
    */
   sample: boolean;
 }

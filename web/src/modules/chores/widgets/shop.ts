@@ -25,6 +25,23 @@ export function agoWords(instant: string, today: Day, timezone: string): string 
 }
 
 /**
+Who a choice is for, in words after its name: ", by Fi" when Fi chose it,
+", for Fi, by Alex" when a parent chose it for her, nothing when nobody the
+family knows is named. The server names whoever made the choice, so a kid's
+own choice names her twice and reads as hers.
+*/
+export function byWords(
+  last: Pick<Redemption, 'personId' | 'doneById'>,
+  people: readonly { id: number; name: string }[],
+): string {
+  const nameOf = (id: number | undefined) => people.find((person) => person.id === id)?.name;
+  const chooser = nameOf(last.personId);
+  if (chooser === undefined) return '';
+  const doer = last.doneById === last.personId ? undefined : nameOf(last.doneById);
+  return doer === undefined ? `, by ${chooser}` : `, for ${chooser}, by ${doer}`;
+}
+
+/**
 Whether to offer Undo on a choice: when the server says this reader, on this
 screen, may take it back, and until the time it gave, by the server's clock.
 The server is still the judge; a late tap is refused in its words.

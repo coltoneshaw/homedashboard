@@ -64,7 +64,8 @@ func (s *Service) Seed(ctx context.Context, env *seed.Env) error {
 	return seedGroceries(ctx, env, ids)
 }
 
-// seedPlan plans the coming seven days from the sample dinners: two days left
+// seedPlan plans the household's week, Monday to Sunday around today, and the
+// first three days of the next week, from the sample dinners: three days left
 // open, one with a title and no recipe, cooks among Alex and Jo. A day that is
 // planned already is left as it is, so a second seed changes nothing.
 func seedPlan(ctx context.Context, env *seed.Env, people map[string]int64) error {
@@ -73,6 +74,8 @@ func seedPlan(ctx context.Context, env *seed.Env, people map[string]int64) error
 		title  string
 		cook   string
 	}
+	// Offsets from the Monday of this week: Monday to Sunday, then the next
+	// Monday to Wednesday.
 	week := []day{
 		{dinner: 0},
 		{dinner: 1},
@@ -81,12 +84,15 @@ func seedPlan(ctx context.Context, env *seed.Env, people map[string]int64) error
 		{dinner: 3, cook: "Jo"},
 		{dinner: -1},
 		{dinner: 5},
+		{dinner: 2},
+		{dinner: 4},
+		{dinner: -1},
 	}
 	for i, d := range week {
 		if d.dinner < 0 && d.title == "" {
 			continue
 		}
-		on := env.Today.AddDays(i)
+		on := env.W.AddDays(i)
 		if _, err := plannedOn(ctx, env.DB, on); err == nil {
 			continue
 		} else if !errors.Is(err, store.ErrNotFound) {

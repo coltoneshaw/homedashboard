@@ -1393,7 +1393,8 @@
               "needs_connecting",
               "ready",
               "connected",
-              "failing"
+              "failing",
+              "needs_choice"
             ],
             "type": "string"
           }
@@ -4179,6 +4180,17 @@
           "failure": {
             "type": "string"
           },
+          "failureKind": {
+            "enum": [
+              "wrong_key",
+              "missing_permission",
+              "unreachable"
+            ],
+            "type": "string"
+          },
+          "failureMissing": {
+            "type": "string"
+          },
           "failures": {
             "format": "int64",
             "type": "integer"
@@ -4228,9 +4240,15 @@
           "name": {
             "type": "string"
           },
+          "needs": {
+            "$ref": "#/components/schemas/IntegrationNeeds"
+          },
           "nextSyncAt": {
             "format": "date-time",
             "type": "string"
+          },
+          "oauth": {
+            "$ref": "#/components/schemas/IntegrationOAuth"
           },
           "okAt": {
             "format": "date-time",
@@ -4261,7 +4279,8 @@
               "needs_connecting",
               "ready",
               "connected",
-              "failing"
+              "failing",
+              "needs_choice"
             ],
             "type": "string"
           }
@@ -4284,7 +4303,8 @@
           "holds",
           "canOpenHolds",
           "accounts",
-          "secrets"
+          "secrets",
+          "failureMissing"
         ],
         "type": "object"
       },
@@ -4500,6 +4520,46 @@
         ],
         "type": "object"
       },
+      "IntegrationNeeds": {
+        "additionalProperties": false,
+        "properties": {
+          "field": {
+            "type": "string"
+          },
+          "message": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "field",
+          "message"
+        ],
+        "type": "object"
+      },
+      "IntegrationOAuth": {
+        "additionalProperties": false,
+        "properties": {
+          "canConnect": {
+            "type": "boolean"
+          },
+          "cannotConnectBecause": {
+            "enum": [
+              "noSealKey",
+              "noPublicUrl",
+              "publicUrlNotHttps",
+              "missingClient"
+            ],
+            "type": "string"
+          },
+          "redirectUrl": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "canConnect"
+        ],
+        "type": "object"
+      },
       "IntegrationSecret": {
         "additionalProperties": false,
         "properties": {
@@ -4566,6 +4626,37 @@
         },
         "required": [
           "value"
+        ],
+        "type": "object"
+      },
+      "IntegrationTest": {
+        "additionalProperties": false,
+        "properties": {
+          "at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "missing": {
+            "type": "string"
+          },
+          "needs": {
+            "$ref": "#/components/schemas/IntegrationNeeds"
+          },
+          "state": {
+            "enum": [
+              "connected",
+              "not_set_up",
+              "wrong_key",
+              "missing_permission",
+              "unreachable",
+              "needs_choice"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "state",
+          "at"
         ],
         "type": "object"
       },
@@ -6765,6 +6856,59 @@
         ],
         "type": "object"
       },
+      "PersonTodoList": {
+        "additionalProperties": false,
+        "properties": {
+          "comingUp": {
+            "items": {
+              "$ref": "#/components/schemas/Todo"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "left": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "notices": {
+            "items": {
+              "$ref": "#/components/schemas/TodoNotice"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "overdue": {
+            "items": {
+              "$ref": "#/components/schemas/Todo"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "today": {
+            "items": {
+              "$ref": "#/components/schemas/Todo"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "left",
+          "overdue",
+          "today",
+          "notices",
+          "comingUp"
+        ],
+        "type": "object"
+      },
       "Pillar": {
         "additionalProperties": false,
         "properties": {
@@ -8211,6 +8355,14 @@
             ],
             "type": "string"
           },
+          "dueOn": {
+            "format": "date",
+            "type": "string"
+          },
+          "givenBy": {
+            "format": "int64",
+            "type": "integer"
+          },
           "helperIds": {
             "items": {
               "format": "int64",
@@ -8276,11 +8428,40 @@
               "array",
               "null"
             ]
+          },
+          "list": {
+            "$ref": "#/components/schemas/PersonTodoList"
           }
         },
         "required": [
           "date",
           "items"
+        ],
+        "type": "object"
+      },
+      "TodoNotice": {
+        "additionalProperties": false,
+        "properties": {
+          "count": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "id": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "title": {
+            "type": "string"
+          },
+          "type": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "type",
+          "title",
+          "count"
         ],
         "type": "object"
       },
@@ -12614,7 +12795,7 @@
     },
     "/integrations/{key}": {
       "put": {
-        "description": "Needs a parent: a parent's PIN, a parent signed in through the proxy, or a service token with the admin scope.\n\nA value for each of its fields. Its secrets are set at /integrations/{key}/secrets/{name} or in the environment as INTEGRATION_<KEY>_<NAME>. When a field that says where the secrets are sent changes, the keys typed for it are forgotten and secretsCleared names them.",
+        "description": "Needs a parent: a parent's PIN, a parent signed in through the proxy, or a service token with the admin scope.\n\nA value for each of its fields. Its secrets are set at /integrations/{key}/secrets/{name} or in the environment as INTEGRATION_<KEY>_<NAME>. When a field that says where the secrets are sent changes, the keys typed for it are forgotten and secretsCleared names them. A change to such a field needs a parent's PIN at an enrolled screen, as typing a key does (403 parent_needed without it; a parent signed in through the household's sign-in needs none); a change to any other field needs none.",
         "operationId": "set-integration",
         "parameters": [
           {
@@ -12827,7 +13008,7 @@
     },
     "/integrations/{key}/authorize/callback": {
       "get": {
-        "description": "Open to anyone.\n\nNot called by the app. The state it carries and the cookie the browser was given when it began together prove who was sent; both must match, and the state is good once, for ten minutes. Answers by sending the browser to Admin.",
+        "description": "Open to anyone.\n\nNot called by the app. The state it carries and the cookie the browser was given when it began together prove who was sent; both must match, and the state is good once, for ten minutes. Always answers by sending the browser to Admin, Integrations with connect=done, denied, expired or failed and integration=<key>; never the other system's words.",
         "operationId": "finish-authorizing-integration",
         "parameters": [
           {
@@ -12857,7 +13038,6 @@
             "name": "state",
             "schema": {
               "description": "What the parent was sent with.",
-              "maxLength": 200,
               "type": "string"
             }
           },
@@ -12868,7 +13048,6 @@
             "name": "code",
             "schema": {
               "description": "What the system gave them to bring back.",
-              "maxLength": 2000,
               "type": "string"
             }
           },
@@ -12879,7 +13058,6 @@
             "name": "error",
             "schema": {
               "description": "Why the system gave nothing, when the parent said no.",
-              "maxLength": 200,
               "type": "string"
             }
           }
@@ -13113,7 +13291,7 @@
     },
     "/integrations/{key}/secrets/{name}": {
       "delete": {
-        "description": "Needs a parent: a parent's PIN, a parent signed in through the proxy, or a service token with the admin scope.\n\nForgets a key typed in Admin. The PIN rule is the same as for typing one. 404 for a secret the integration does not declare; 409 when the environment holds it. Clearing one that was not typed is not an error.",
+        "description": "Needs a parent: a parent's PIN, a parent signed in through the proxy, or a service token with the admin scope.\n\nForgets a key typed in Admin. The PIN rule is the same as for typing one. 404 for a secret the integration does not declare. It works while the environment holds the secret, so a typed one can be removed once the environment has it. Clearing one that was not typed is not an error.",
         "operationId": "clear-integration-secret",
         "parameters": [
           {
@@ -13175,7 +13353,7 @@
         ]
       },
       "put": {
-        "description": "Needs a parent: a parent's PIN, a parent signed in through the proxy, or a service token with the admin scope.\n\nKeeps an API key or a token a parent typed, sealed with the server's seal key, in place of one typed before. It is never sent back, logged or echoed in an error. At an enrolled screen the write needs a parent's PIN in X-Parent-Pin even from a parent signed in; without it the answer is 403 parent_needed. A parent signed in through the household's sign-in needs none. 404 for a secret the integration does not declare; 409 when the environment holds it, or the server has no seal key. The check starts over, as after a change of settings.",
+        "description": "Needs a parent: a parent's PIN, a parent signed in through the proxy, or a service token with the admin scope.\n\nKeeps an API key or a token a parent typed, sealed with the server's seal key, in place of one typed before. It is never sent back, logged or echoed in an error. At an enrolled screen the write needs a parent's PIN in X-Parent-Pin even from a parent signed in; without it the answer is 403 parent_needed. A parent signed in through the household's sign-in needs none. 404 for a secret the integration does not declare; 409 when the environment holds it, or the server has no seal key; 422 when the value has a control, zero-width or other hidden character (never echoed). The check starts over, as after a change of settings.",
         "operationId": "set-integration-secret",
         "parameters": [
           {
@@ -13298,6 +13476,65 @@
           }
         ],
         "summary": "Read from an outside system now",
+        "tags": [
+          "Integrations"
+        ],
+        "x-topics": [
+          "integrations"
+        ]
+      }
+    },
+    "/integrations/{key}/test": {
+      "post": {
+        "description": "Needs a parent: a parent's PIN, a parent signed in through the proxy, or a service token with the admin scope.\n\nRuns its check once and answers connected, not_set_up (a key or setting is missing: nothing was sent), wrong_key, missing_permission (with the permission's name in missing when the system gave it) or unreachable. The state and its time are kept and shown on the integration. No PIN: it changes nothing a person sees. 409 when the system cannot be asked.",
+        "operationId": "test-integration",
+        "parameters": [
+          {
+            "description": "The integration's key.",
+            "in": "path",
+            "name": "key",
+            "required": true,
+            "schema": {
+              "description": "The integration's key.",
+              "pattern": "^[a-z][a-z0-9_]{0,39}$",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IntegrationTest"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "device": []
+          },
+          {
+            "sso": []
+          },
+          {
+            "serviceToken": []
+          }
+        ],
+        "summary": "Try an outside system once and say what is wrong",
         "tags": [
           "Integrations"
         ],
@@ -14988,7 +15225,7 @@
     },
     "/movies/films": {
       "get": {
-        "description": "Needs an enrolled device, a signed-in person or a service token.\n\nThe New releases shelf as Seerr last listed it (read every 6 hours): films just out by popularity, then films coming soon, in that order. Only films the reader may see are sent, and `kept` says some were left out. `syncedAt` is when it was read, and is left out with an empty list when Seerr is not set up or was never read. When Seerr cannot be reached the last shelf is still answered.",
+        "description": "Needs an enrolled device, a signed-in person or a service token.\n\nThe New releases shelf as Seerr last listed it (read every 6 hours): films just out by popularity, then films coming soon, in that order. Only films the reader may see are sent, and `kept` says some were left out. `syncedAt` is when it was read, and is left out with an empty list when Seerr is not set up or was never read. When Seerr cannot be reached the last shelf is still answered. With `q` it is a search of Seerr's films by title instead: at most 10 films, in Seerr's order, only those the reader may see, `syncedAt` is when Seerr answered, and when it cannot be asked the films already kept whose title contains `q` are answered. Search has its own allowance, shared by the house, and a short wait between one reader's searches: past it the answer is 429.",
         "operationId": "list-movie-films",
         "parameters": [
           {
@@ -15005,17 +15242,27 @@
             }
           },
           {
-            "description": "How many films, at most, after the ones the reader may not see are left out.",
+            "description": "How many films, at most, after the ones the reader may not see are left out. A search answers 10 at most.",
             "explode": false,
             "in": "query",
             "name": "limit",
             "schema": {
               "default": 20,
-              "description": "How many films, at most, after the ones the reader may not see are left out.",
+              "description": "How many films, at most, after the ones the reader may not see are left out. A search answers 10 at most.",
               "format": "int64",
               "maximum": 40,
               "minimum": 1,
               "type": "integer"
+            }
+          },
+          {
+            "description": "Search Seerr for films by title instead of reading the shelf: 1 to 80 characters once trimmed, no control characters.",
+            "explode": false,
+            "in": "query",
+            "name": "q",
+            "schema": {
+              "description": "Search Seerr for films by title instead of reading the shelf: 1 to 80 characters once trimmed, no control characters.",
+              "type": "string"
             }
           }
         ],
@@ -18152,7 +18399,7 @@
     },
     "/todos": {
       "get": {
-        "description": "Needs an enrolled device, a signed-in person or a service token.\n\nEvery source's todos for the date, in the order the wall shows them.",
+        "description": "Needs an enrolled device, a signed-in person or a service token.\n\nEvery source's todos for the date, in the order the wall shows them. With personId and the household's today, the response also has that person's list (what is left, overdue, today, coming up, notices): the same number as their face. For any other date the list is left out, because the face is always today's.",
         "operationId": "list-todos",
         "parameters": [
           {

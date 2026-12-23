@@ -56,5 +56,7 @@ Whether a connection is on. Set up and not tried yet counts as on; failing
 counts as on too, so its widgets stay and show the error.
 */
 export function isConnectionOn(state: string | undefined): boolean {
-  return state === 'ready' || state === 'connected' || state === 'failing';
+  return (
+    state === 'ready' || state === 'connected' || state === 'failing' || state === 'needs_choice'
+  );
 }

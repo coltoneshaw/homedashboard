@@ -68,6 +68,7 @@ import type {
   IntegrationInput,
   IntegrationList,
   IntegrationSecretInput,
+  IntegrationTest,
   LeaveTimes,
   LogList,
   MadeBoard,
@@ -213,6 +214,7 @@ export interface Routes {
   'DELETE /integrations/{key}/secrets/{name}': { path: { key: string; name: string }; response: void };
   'PUT /integrations/{key}/secrets/{name}': { path: { key: string; name: string }; body: IntegrationSecretInput; response: void };
   'POST /integrations/{key}/sync': { path: { key: string }; response: Integration };
+  'POST /integrations/{key}/test': { path: { key: string }; response: IntegrationTest };
   'GET /logs': { query?: { code?: string; kind?: string; level?: string; limit?: number; module?: string; q?: string; source?: 'api' | 'sync' | 'service'; subject?: string }; response: LogList };
   'GET /made-boards': { response: MadeBoardList };
   'POST /made-boards': { body: MadeBoardInput; response: MadeBoard };
@@ -239,7 +241,7 @@ export interface Routes {
   'GET /money/coming': { response: MoneyComing };
   'GET /money/kid': { query?: { personId?: number }; response: MoneyKid };
   'GET /money/review': { response: MoneyReview };
-  'GET /movies/films': { query?: { limit?: number; shelf?: 'new' }; response: FilmList };
+  'GET /movies/films': { query?: { limit?: number; q?: string; shelf?: 'new' }; response: FilmList };
   'GET /movies/films/{id}': { path: { id: number }; response: FilmDetail };
   'GET /news/headlines': { query?: { count?: number; source?: string }; response: NewsHeadlines };
   'DELETE /notices': { query: { subject?: string; type: string }; response: void };
@@ -351,6 +353,7 @@ export const routeTopics: { readonly [R in keyof Routes]?: readonly string[] } =
   'DELETE /integrations/{key}/secrets/{name}': ['integrations'],
   'PUT /integrations/{key}/secrets/{name}': ['integrations'],
   'POST /integrations/{key}/sync': ['integrations'],
+  'POST /integrations/{key}/test': ['integrations'],
   'POST /made-boards': ['dashboard', 'visibility', 'modules'],
   'DELETE /made-boards/{key}': ['dashboard', 'visibility', 'modules'],
   'PUT /made-boards/{key}': ['dashboard', 'visibility'],

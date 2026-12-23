@@ -1,11 +1,11 @@
 import { Box, Group, SimpleGrid, Stack } from '@mantine/core';
-import { useMediaQuery } from '@mantine/hooks';
 import type { ReactNode } from 'react';
 import type { Goal, GoalStep, GoalTrack } from '@/lib/wire';
 import { Button, Notice, PersonAvatar, pick, Sheet, Text, Tile, Title, Trend } from '@/shared/ds';
 import type { TrendPoint } from '@/shared/ds';
 import { GoalDrawing } from './GoalDrawing';
 import { GoalStatus } from './GoalStatus';
+import { SheetSteps } from './SheetSteps';
 import classes from './GoalSheet.module.css';
 
 /**
@@ -98,6 +98,14 @@ interface GoalSheetBodyProperties {
   Closes the goal, or opens it again: its words ("End goal", "Open again"). Leave out to hide it.
   */
   onEnd?: { label: string; run: () => void; isBusy?: boolean };
+  /**
+  Ticks a step of a checklist. Leave out where this reader has no tick.
+  */
+  onTick?: (step: GoalStep) => void;
+  /**
+  Whether a step only a parent ticks is offered a tick too.
+  */
+  isGateTickable?: boolean;
 }
 
 /**
@@ -112,9 +120,9 @@ export function GoalSheetBody({
   log,
   onEdit,
   onEnd,
+  onTick,
+  isGateTickable = false,
 }: GoalSheetBodyProperties) {
-  // Alone in a column it fills the card; stacked under the others it takes what it needs.
-  const isThreeColumns = useMediaQuery('(min-width: 75em)');
   const color = goal.owners.length === 1 ? goal.owners[0]?.color : undefined;
   const percent =
     goal.track.fraction === undefined ? undefined : Math.round(goal.track.fraction * 100);
@@ -126,28 +134,39 @@ export function GoalSheetBody({
   return (
     <>
       <SimpleGrid cols={{ base: 1, lg: 3 }} spacing="md" style={{ alignItems: 'start' }}>
-        <Tile label="Where it stands" isRaised>
-          <Group justify="space-between" align="flex-start" wrap="nowrap">
-            <Title order={2}>{goal.track.standing}</Title>
-            <GoalStatus track={goal.track} />
-          </Group>
-          <Stack>
-            <GoalDrawing
-              goal={goal.goal}
-              track={goal.track}
-              {...(goal.steps ? { steps: goal.steps } : {})}
-              size="lg"
-              isFilling={isThreeColumns}
-              {...(color ? { color } : {})}
-            />
-          </Stack>
-          {log ? <Group mt="auto">{log}</Group> : null}
-        </Tile>
+        {/* The card is as tall as its content, not stretched to the log column beside it. */}
+        <Box style={{ alignSelf: 'start' }}>
+          <Tile label="Where it stands" isRaised>
+            <Group justify="space-between" align="flex-start" wrap="nowrap">
+              <Title order={2}>{goal.track.standing}</Title>
+              <GoalStatus track={goal.track} />
+            </Group>
+            <Stack>
+              {goal.steps && goal.steps.length > 0 ? (
+                <SheetSteps
+                  steps={goal.steps}
+                  {...(onTick ? { onTick } : {})}
+                  isGateTickable={isGateTickable}
+                />
+              ) : (
+                <GoalDrawing
+                  goal={goal.goal}
+                  track={goal.track}
+                  size="lg"
+                  {...(color ? { color } : {})}
+                />
+              )}
+            </Stack>
+            {log ? <Group>{log}</Group> : null}
+          </Tile>
+        </Box>
 
         <Stack gap="md" className={pick(classes, 'later')}>
           <SimpleGrid cols={{ base: 1, '24em': 2, xs: 3 }} spacing="md">
             <Tile label="How far" tone="quiet">
-              <Title order={2}>{percent === undefined ? 'Counting down' : `${percent}%`}</Title>
+              <Title order={percent === undefined ? 4 : 2}>
+                {percent === undefined ? 'Counting down' : `${percent}%`}
+              </Title>
             </Tile>
             <Tile label="Pace" tone="quiet">
               <Title order={4}>{pace ?? 'No pace set'}</Title>
@@ -158,7 +177,8 @@ export function GoalSheetBody({
           </SimpleGrid>
           {hasHistory && goal.history ? (
             <Tile label="Over time" hint="How far, month by month">
-              <Box flex={1} mih="16em">
+              {/* A definite height: the chart fills 100% of it, which a flex box with only a minimum does not give. */}
+              <Box h="16em">
                 <Trend
                   points={goal.history}
                   label={`${goal.goal.title} over time`}

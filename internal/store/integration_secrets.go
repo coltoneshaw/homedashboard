@@ -39,6 +39,11 @@ func (db *DB) IntegrationSecrets(ctx context.Context, key string) ([]Integration
 // the system, which was learned with the old one.
 func (db *DB) IntegrationSecretSet(ctx context.Context, key, name, sealed string, setBy *int64) error {
 	return db.InTx(ctx, func(tx Tx) error {
+		// The same lock a change of settings takes, so a key is never kept
+		// for an address that is moving as it is typed.
+		if _, err := lockIntegration(ctx, tx, db.Now(), key); err != nil {
+			return err
+		}
 		err := Exec(ctx, tx, "set typed secret "+name+" of integration "+key, `
 			INSERT INTO integration_secrets (integration_key, secret_name, sealed_value, set_by_id, set_at)
 			VALUES ($1, $2, $3, $4, $5)
@@ -57,6 +62,11 @@ func (db *DB) IntegrationSecretSet(ctx context.Context, key, name, sealed string
 func (db *DB) IntegrationSecretClear(ctx context.Context, key, name string) (bool, error) {
 	var found bool
 	err := db.InTx(ctx, func(tx Tx) error {
+		// The same lock first as a set and a change of settings take, so
+		// the three always write in one order and cannot deadlock.
+		if _, err := lockIntegration(ctx, tx, db.Now(), key); err != nil {
+			return err
+		}
 		n, err := ExecCount(ctx, tx, "clear typed secret "+name+" of integration "+key, `
 			DELETE FROM integration_secrets WHERE integration_key = $1 AND secret_name = $2`, key, name)
 		if err != nil || n == 0 {
@@ -68,13 +78,40 @@ func (db *DB) IntegrationSecretClear(ctx context.Context, key, name string) (boo
 	return found, err
 }
 
-// IntegrationSetClearing is IntegrationSet that, when forget is set, also
-// forgets every typed secret of the system in the same transaction: its
-// address changed, and a key must not follow it somewhere new. It returns
+// lockIntegration makes sure an integration has a row and holds a lock on
+// it until the transaction ends, and returns what the row held. A change of
+// settings and the writing of a typed secret both take it, so they run one
+// after the other.
+func lockIntegration(ctx context.Context, tx Tx, now time.Time, key string) (Integration, error) {
+	if err := Exec(ctx, tx, "make row for integration "+key, `
+		INSERT INTO integrations (integration_key, settings, failure, updated_at) VALUES ($1, '{}', '', $2)
+		ON CONFLICT (integration_key) DO NOTHING`, key, now); err != nil {
+		return Integration{}, err
+	}
+	return QueryOne(ctx, tx, "lock integration "+key, scanIntegration, `
+		SELECT `+integrationColumns+` FROM integrations WHERE integration_key = $1 FOR UPDATE`, key)
+}
+
+// IntegrationSetClearing is IntegrationSet that also forgets every typed
+// secret of the system, in the same transaction, when moved says its address
+// changed: a key must not follow it somewhere new. moved is given the
+// settings kept at that moment, read under a lock on the row, so a key typed
+// at the same instant waits and is judged against what is really kept. An
+// error from moved stops the change and is returned as it is. It returns
 // the names of the secrets it cleared.
-func (db *DB) IntegrationSetClearing(ctx context.Context, key string, settings map[string]string, forget bool) ([]string, error) {
+func (db *DB) IntegrationSetClearing(
+	ctx context.Context, key string, settings map[string]string, moved func(kept map[string]string) (bool, error),
+) ([]string, error) {
 	var cleared []string
 	err := db.InTx(ctx, func(tx Tx) error {
+		kept, err := lockIntegration(ctx, tx, db.Now(), key)
+		if err != nil {
+			return err
+		}
+		forget, err := moved(kept.Settings)
+		if err != nil {
+			return err
+		}
 		if err := integrationSet(ctx, tx, db.Now(), key, settings); err != nil {
 			return err
 		}
@@ -96,6 +133,6 @@ func (db *DB) IntegrationSetClearing(ctx context.Context, key string, settings m
 // system, as a change of its settings does.
 func integrationUnchecked(ctx context.Context, q Querier, now time.Time, key string) error {
 	return Exec(ctx, q, "forget checks of integration "+key, `
-		UPDATE integrations SET checked_at = NULL, ok_at = NULL, failure = '', failures = 0, updated_at = $2
+		UPDATE integrations SET checked_at = NULL, ok_at = NULL, failure = '', failures = 0, failure_kind = '', failure_missing = '', needs_field = '', needs_message = '', updated_at = $2
 		WHERE integration_key = $1`, key, now)
 }

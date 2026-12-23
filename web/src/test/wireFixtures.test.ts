@@ -53,6 +53,9 @@ import {
   integrationAuthorize,
   integrationAuthorizeInput,
   integrationChoice,
+  integrationNeeds,
+  integrationOAuth,
+  integrationTest,
   integrationChoiceList,
   logEntry,
   logActor,
@@ -91,7 +94,9 @@ import {
   setupInput,
   startPinSession,
   todo,
+  personTodoList,
   todoList,
+  todoNotice,
   todoResult,
 } from './wireFixtures';
 
@@ -150,6 +155,9 @@ const builders = {
   IntegrationAuthorize: integrationAuthorize,
   IntegrationAuthorizeInput: integrationAuthorizeInput,
   IntegrationChoice: integrationChoice,
+  IntegrationNeeds: integrationNeeds,
+  IntegrationOAuth: integrationOAuth,
+  IntegrationTest: integrationTest,
   IntegrationChoiceList: integrationChoiceList,
   LogEntry: logEntry,
   LogActor: logActor,
@@ -188,7 +196,9 @@ const builders = {
   SetupInput: setupInput,
   StartPinSession: startPinSession,
   Todo: todo,
+  PersonTodoList: personTodoList,
   TodoList: todoList,
+  TodoNotice: todoNotice,
   TodoResult: todoResult,
 } satisfies Record<string, () => object>;
 

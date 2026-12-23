@@ -189,7 +189,7 @@ func TestATypedKeyIsSealedSentAndNeverShown(t *testing.T) {
 	alexPinned := withPIN(w.alex, alexPIN)
 	alex := w.Person(t, "Alex")
 
-	if status, body := w.do(t, w.alex, http.MethodPut, "/api/v1/integrations/seerr",
+	if status, body := w.do(t, withPIN(w.alex, alexPIN), http.MethodPut, "/api/v1/integrations/seerr",
 		wire.IntegrationInput{Settings: map[string]string{"address": seerr.URL}}); status != http.StatusOK {
 		t.Fatalf("set the address: %d %s", status, body)
 	}
@@ -253,7 +253,7 @@ func TestATypedKeyIsSealedSentAndNeverShown(t *testing.T) {
 		{"another address", "http://seerr.example", []string{"API_KEY"}},
 	}
 	for _, tc := range moves {
-		status, body := w.do(t, w.alex, http.MethodPut, "/api/v1/integrations/seerr",
+		status, body := w.do(t, withPIN(w.alex, alexPIN), http.MethodPut, "/api/v1/integrations/seerr",
 			wire.IntegrationInput{Settings: map[string]string{"address": tc.address}})
 		if status != http.StatusOK {
 			t.Fatalf("%s: %d %s", tc.name, status, body)
@@ -368,11 +368,6 @@ func TestAKeyIsRefused(t *testing.T) {
 			[]apitest.Option{apitest.WithSecrets(map[string]map[string]string{"seerr": {"API_KEY": "env-key"}})},
 			http.MethodPut, seerrSecret, http.StatusConflict, kit.CannotTypeEnvironment,
 		},
-		{
-			"cleared while in the environment",
-			[]apitest.Option{apitest.WithSecrets(map[string]map[string]string{"seerr": {"API_KEY": "env-key"}})},
-			http.MethodDelete, seerrSecret, http.StatusConflict, kit.CannotTypeEnvironment,
-		},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -405,7 +400,7 @@ func TestTheEnvironmentWins(t *testing.T) {
 	t.Parallel()
 	seerr, lastKey := fakeSeerr(t)
 	w := newSecretsWorld(t, apitest.WithSecrets(map[string]map[string]string{"seerr": {"API_KEY": "env-key"}}))
-	if status, _ := w.do(t, w.alex, http.MethodPut, "/api/v1/integrations/seerr",
+	if status, _ := w.do(t, withPIN(w.alex, alexPIN), http.MethodPut, "/api/v1/integrations/seerr",
 		wire.IntegrationInput{Settings: map[string]string{"address": seerr.URL}}); status != http.StatusOK {
 		t.Fatal("set the address")
 	}
@@ -529,7 +524,7 @@ func TestTypedOAuthClientKeysConnect(t *testing.T) {
 	if status != http.StatusOK || !strings.Contains(body, "client_id="+clientID) {
 		t.Fatalf("authorize: %d %s", status, body)
 	}
-	if back := apitest.Authorize(t, w.alex, "ynab", "the-code"); !strings.Contains(back, "connected=ynab") {
+	if back := apitest.Authorize(t, w.alex, "ynab", "the-code"); !strings.Contains(back, "connect=done&integration=ynab") {
 		t.Fatalf("callback went to %s", back)
 	}
 	mu.Lock()

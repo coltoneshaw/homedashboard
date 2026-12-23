@@ -41,20 +41,57 @@ func TestSeedGivesSixRecipes(t *testing.T) {
 	if prep == 0 {
 		t.Error("no recipe has a prep step")
 	}
-	days := readDays(t, wall, today, today.AddDays(6))
-	planned, free, noRecipe := 0, 0, 0
-	for _, d := range days {
-		switch {
-		case !d.Planned:
-			free++
-		case d.RecipeID == nil:
-			noRecipe++
-			planned++
-		default:
-			planned++
-		}
+	if n := len(readDays(t, wall, today.Monday(), today.Monday().AddDays(9))); n != 10 {
+		t.Errorf("%d days planned for the seed, want 10", n)
 	}
-	if len(days) != 7 || planned != 5 || free != 2 || noRecipe != 1 {
-		t.Errorf("seeded week = %d planned, %d open, %d without a recipe", planned, free, noRecipe)
+}
+
+// The seed plans the week around today: Monday to Sunday, then the next three
+// days, so a day early in the week is never empty. Past days get dinners too.
+func TestSeedPlansTheWeekAroundToday(t *testing.T) {
+	t.Parallel()
+	cases := []struct {
+		name  string
+		today dates.Date
+	}{
+		{"a Monday", dates.New(2027, time.March, 15)},
+		{"a Wednesday", dates.New(2027, time.March, 17)},
+		{"a Sunday", dates.New(2027, time.March, 21)},
+	}
+	// Offsets from that Monday. Offsets 2, 5 and 9 are open; offset 3 has a
+	// title and no recipe; the rest have a dinner.
+	open := map[int]bool{2: true, 5: true, 9: true}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			t.Parallel()
+			env := moduletest.New(t)
+			env.People(t)
+			monday := c.today.Monday()
+			senv := &seed.Env{DB: env.DB, Clock: env.Clock, Loc: time.UTC, Today: c.today, W: monday}
+			for range 2 {
+				if err := new(meals.Service).Seed(t.Context(), senv); err != nil {
+					t.Fatal(err)
+				}
+			}
+			wall := env.AsDevice(t)
+			days := readDays(t, wall, monday, monday.AddDays(9))
+			if len(days) != 10 {
+				t.Fatalf("%d days, want 10", len(days))
+			}
+			for i, d := range days {
+				if want := monday.AddDays(i).String(); d.Date != want {
+					t.Fatalf("day %d is %s, want %s", i, d.Date, want)
+				}
+				if open[i] == d.Planned {
+					t.Errorf("%s planned = %t, want %t", d.Date, d.Planned, !open[i])
+				}
+				if i == 3 && d.RecipeID != nil {
+					t.Errorf("%s has a recipe, want a title only", d.Date)
+				}
+				if d.Planned && i != 3 && d.RecipeID == nil {
+					t.Errorf("%s has no recipe", d.Date)
+				}
+			}
+		})
 	}
 }

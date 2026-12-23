@@ -1,7 +1,7 @@
 import { defineSheet, defineWidget, noSettings } from '@/shared/board';
 import { DinnerSheet } from './DinnerSheet';
 import { DINNER_SHEET, TONIGHT_TILE, WEEK_SHEET, WEEK_TILE } from './mealsBoard';
-import { DinnerCardsPreview, TonightPreview, WeekPreview } from './MealsPreviews';
+import { DinnerCardsPreview, GroceriesPreview, TonightPreview, WeekPreview } from './MealsPreviews';
 import { DinnerCardsTile, GroceriesTile, StockTile } from './PageTiles';
 import { TonightTile } from './TonightTile';
 import { WeekSheet } from './WeekSheet';
@@ -48,6 +48,8 @@ export const groceriesWidget = defineWidget({
   sizes: ['4x2', '3x2', '2x2', '2x3', '6x2'],
   parse: noSettings,
   Component: GroceriesTile,
+  Preview: GroceriesPreview,
+  emptyState: { 'GET /meals/groceries': () => ({ items: [] }) },
 });
 
 export const stockWidget = defineWidget({

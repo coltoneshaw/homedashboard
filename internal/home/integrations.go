@@ -33,6 +33,11 @@ type Integration struct {
 	// kit.Sync records how each run went. Nil for a system that cannot be
 	// asked.
 	Check func(ctx context.Context, conn *outside.Conn) error
+	// Refusals says what a 401 or a 403 from this system means, by status:
+	// WrongKey or MissingPermission. A status it does not list is WrongKey.
+	// Immich says 403 for a key that lacks a permission, so it lists
+	// {403: MissingPermission}; Seerr and Mealie use the default.
+	Refusals map[int]string
 	// OAuth is set for a system each parent gives their own permission to,
 	// from Admin: where they are sent and what is asked for. It needs the
 	// secrets CLIENT_ID and CLIENT_SECRET. The work and the check then run
@@ -57,6 +62,28 @@ type Integration struct {
 	// it in.
 	Module string
 }
+
+// NeedsChoice is what a Sync or a Check returns when the system answered and
+// a parent has to choose something before it can be read: not a failure. The
+// platform keeps it as a state (nothing is logged as an error or raised, no
+// failure is counted) and Admin shows Message at Field.
+type NeedsChoice struct { //nolint:errname // named for what it says: a state, not a failure; kit.NeedsChoice builds it
+	// Field is the key of the setting to choose.
+	Field string
+	// Message is the sentence for the parent: "Pick which budget to use."
+	Message string
+}
+
+// Error is the sentence.
+func (n NeedsChoice) Error() string { return n.Message }
+
+// What a refusal from a system means.
+const (
+	// WrongKey is a key or token the system does not accept.
+	WrongKey = "wrong_key"
+	// MissingPermission is a key the system knows that may not do this.
+	MissingPermission = "missing_permission"
+)
 
 // StandIn is what the platform needs to send an integration to a stand-in:
 // the variable that turns it on, the made-up secrets that are used in place

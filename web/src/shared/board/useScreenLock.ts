@@ -4,6 +4,7 @@ import { api } from '@/lib/api';
 import { holdLock } from '@/lib/lock';
 import { qk } from '@/lib/queryKeys';
 import type { Finish } from '@/lib/lock';
+import { startLeaving } from './leaving';
 import { forgetWhatAParentWasSent, useSession } from './useSession';
 
 /**
@@ -18,6 +19,16 @@ export function useLeave() {
     client.setQueryData(qk.session.all(), await api('GET /session'));
     await forgetWhatAParentWasSent(client);
   };
+}
+
+/**
+Signs whoever is on the screen out, for sure (`startLeaving`): the screen
+is a bare wall at once, and the sign-out is asked again until the server
+confirms it or says nobody is signed in.
+*/
+export function useLeaveForSure() {
+  const client = useQueryClient();
+  return () => startLeaving(client);
 }
 
 /**

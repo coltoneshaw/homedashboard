@@ -89,7 +89,10 @@ func (s *Service) Integrations() []home.Integration {
 			Help: "Permissions to tick: album.read, asset.read, asset.view. No more.",
 		}},
 		StandIn: &StandIn,
-		Fields:  []home.Field{field},
+		// Immich answers 403 for a key that lacks a permission, and 401 for
+		// one it does not know.
+		Refusals: map[int]string{http.StatusForbidden: home.MissingPermission},
+		Fields:   []home.Field{field},
 		Check: func(ctx context.Context, conn *outside.Conn) error {
 			_, err := s.albums(ctx, conn)
 			return err

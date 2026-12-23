@@ -501,7 +501,7 @@ export function DesignPage() {
               passedDays={14}
               today={14}
               levels={[0, 1, 0, 2, 4, 1, 0, 0, 3, 1, 2, 0, 1, 2]}
-              label="Sample activity on each day of December"
+              label="Activity on each day of December"
             />
           </Specimen>
         </Tile>
@@ -550,7 +550,7 @@ export function DesignPage() {
               use="Named bars showing how much of a limit is used: red at or over 100, orange from the close threshold (85 unless set), the normal color otherwise. An amount shows only for a row that has one."
             >
               <CategoryBars
-                label="Sample limits"
+                label="Limits"
                 categories={[
                   { id: 'a', name: 'Alpha', percent: 40, amount: '40 of 100' },
                   { id: 'b', name: 'Beta', percent: 90, amount: '90 of 100' },
@@ -1133,9 +1133,7 @@ export function DesignPage() {
                 That PIN is already taken.
               </Callout>
               <Callout kind="success" title="Saved" />
-              <Callout kind="info" title="Nothing is connected yet">
-                The wall runs on sample content until each service is connected.
-              </Callout>
+              <Callout kind="info" title="Nothing is connected yet" />
               <Callout kind="attention" title="3 to buy before you can cook this" />
               <Callout kind="family" title="Ready to cook" />
             </Specimen>

@@ -379,7 +379,7 @@ func TestTheCalendarIsReadFromGoogle(t *testing.T) {
 
 	// Alex connects. His calendars are found and start hidden: nothing
 	// reaches the wall, and no event is read, until a parent says so.
-	if to := apitest.Authorize(t, env.AsParent(t), calendar.Google, "code-alex"); !strings.HasSuffix(to, "?connected=google_calendar") {
+	if to := apitest.Authorize(t, env.AsParent(t), calendar.Google, "code-alex"); !strings.HasSuffix(to, "?connect=done&integration=google_calendar") {
 		t.Fatalf("sent on to %q", to)
 	}
 	found := feeds(t)

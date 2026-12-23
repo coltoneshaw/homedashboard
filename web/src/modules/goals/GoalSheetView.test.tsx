@@ -1,4 +1,5 @@
-import { screen } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import { goalsHousehold, goalsStubs } from '@/test/goalsHousehold';
 import {
@@ -7,6 +8,8 @@ import {
   goalEntry,
   goalEntryList,
   goalStep,
+  goalTrack,
+  goalTrackCan,
   goalType,
   goalUnit,
 } from '@/test/wireFixtures';
@@ -17,6 +20,28 @@ import { GoalSheetView } from './GoalSheetView';
 const sheet = (subject: string | undefined) => (
   <GoalSheetView subject={subject} onClose={vi.fn()} />
 );
+
+function plan() {
+  const ticked: { stepId: number; isDone: boolean }[] = [];
+  const items = [
+    goalStep({ id: 1, title: 'Buy marshmallows', sortOrder: 1 }),
+    goalStep({ id: 2, title: 'Check the car', sortOrder: 2, isGate: true }),
+    goalStep({ id: 3, title: 'Pack the tent', sortOrder: 3, isDone: true }),
+    goalStep({ id: 4, title: 'Find the lantern', sortOrder: 4 }),
+    goalStep({ id: 5, title: 'Wash the cooler', sortOrder: 5 }),
+    goalStep({ id: 6, title: 'Book the site', sortOrder: 6 }),
+  ];
+  stubApi({
+    ...goalsStubs(),
+    'GET /goal-series/{id}': () =>
+      goalDetail({ ...goal({ id: 7, seriesId: 7, shape: 'steps' }), steps: items }),
+    'PUT /goals/{id}/steps/{stepId}': ({ path, body }) => {
+      ticked.push({ stepId: Number(path['stepId']), isDone: body.isDone });
+      return goalDetail();
+    },
+  });
+  return ticked;
+}
 
 describe('GoalSheetView', () => {
   it('shows a goal from its series with what was logged', async () => {
@@ -176,4 +201,64 @@ describe('GoalSheetView', () => {
       expect(screen.queryByText('Reach a number')).not.toBeInTheDocument();
     },
   );
+
+  it('logs a habit from the sheet, with the Log right under what it shows', async () => {
+    const logged: unknown[] = [];
+    stubApi({
+      ...goalsStubs(),
+      'GET /goal-series/{id}': () =>
+        goalDetail({
+          ...goal({
+            id: 8,
+            seriesId: 8,
+            title: 'Swim once a week',
+            unit: goalUnit({ kind: 'count', label: 'times', stepMilli: 1000 }),
+          }),
+          tracks: [goalTrack({ trackId: 21, can: goalTrackCan({ logPersonIds: [1] }) })],
+        }),
+      'POST /goals/{id}/entries': ({ body }) => {
+        logged.push(body);
+        return goalEntry({ id: 90 });
+      },
+    });
+    renderUi(sheet('8'));
+    await userEvent.click(await screen.findByRole('button', { name: 'Log' }));
+    await waitFor(() => {
+      expect(logged).toEqual([{ trackId: 21, valueMilli: 1000 }]);
+    });
+  });
+
+  describe('a checklist', () => {
+    it('lists every step whole, the parent step apart and last with its lock', async () => {
+      plan();
+      renderUi(sheet('7'));
+      const steps = await screen.findByRole('list', { name: 'Steps' });
+      expect(
+        within(steps)
+          .getAllByRole('listitem')
+          .map((item) => item.textContent),
+      ).toEqual(
+        [
+          'Buy marshmallows',
+          'Find the lantern',
+          'Wash the cooler',
+          'Book the site',
+          'Pack the tent',
+        ].map((title) => title),
+      );
+      const parents = screen.getByRole('list', { name: 'Parent steps' });
+      expect(within(parents).getByText('Check the car')).toBeVisible();
+      expect(within(parents).getByLabelText('Only a parent ticks this')).toBeVisible();
+      expect(screen.queryByText(/\+\d+ more/)).toBeNull();
+    });
+
+    it('ticks a step from the sheet', async () => {
+      const ticked = plan();
+      renderUi(sheet('7'));
+      await userEvent.click(await screen.findByRole('button', { name: 'Tick Find the lantern' }));
+      await waitFor(() => {
+        expect(ticked).toEqual([{ stepId: 4, isDone: true }]);
+      });
+    });
+  });
 });

@@ -4,6 +4,8 @@ import (
 	"context"
 	"errors"
 	"net/http"
+	"net/url"
+	"regexp"
 	"slices"
 	"strings"
 	"time"
@@ -35,7 +37,10 @@ func (s *Server) registerIntegrations(api huma.API) {
 		"Integrations", auth.CapParent,
 		kit.Describe("A value for each of its fields. Its secrets are set at /integrations/{key}/secrets/{name} or "+
 			"in the environment as INTEGRATION_<KEY>_<NAME>. When a field that says where the secrets are sent "+
-			"changes, the keys typed for it are forgotten and secretsCleared names them."),
+			"changes, the keys typed for it are forgotten and secretsCleared names them. A change to such a "+
+			"field needs a parent's PIN at an enrolled screen, as typing a key does (403 parent_needed without "+
+			"it; a parent signed in through the household's sign-in needs none); a change to any other field "+
+			"needs none."),
 		kit.Tells("integration.changed", "integrations")), s.setIntegration)
 	huma.Register(api, kit.Op("set-integration-secret", http.MethodPut, "/integrations/{key}/secrets/{name}",
 		"Type a key for an outside system", "Integrations", auth.CapParent, kit.NeedsPIN(),
@@ -43,20 +48,28 @@ func (s *Server) registerIntegrations(api huma.API) {
 			"typed before. It is never sent back, logged or echoed in an error. At an enrolled screen the write "+
 			"needs a parent's PIN in X-Parent-Pin even from a parent signed in; without it the answer is 403 "+
 			"parent_needed. A parent signed in through the household's sign-in needs none. 404 for a secret the "+
-			"integration does not declare; 409 when the environment holds it, or the server has no seal key. "+
+			"integration does not declare; 409 when the environment holds it, or the server has no seal key; "+
+			"422 when the value has a control, zero-width or other hidden character (never echoed). "+
 			"The check starts over, as after a change of settings."),
 		kit.Status(http.StatusNoContent), kit.Tells("integration.changed", "integrations")), s.setIntegrationSecret)
 	huma.Register(api, kit.Op("clear-integration-secret", http.MethodDelete, "/integrations/{key}/secrets/{name}",
 		"Clear a key typed for an outside system", "Integrations", auth.CapParent, kit.NeedsPIN(),
 		kit.Describe("Forgets a key typed in Admin. The PIN rule is the same as for typing one. 404 for a secret the "+
-			"integration does not declare; 409 when the environment holds it. Clearing one that was not typed "+
-			"is not an error."),
+			"integration does not declare. It works while the environment holds the secret, so a typed one can be "+
+			"removed once the environment has it. Clearing one that was not typed is not an error."),
 		kit.Status(http.StatusNoContent), kit.Tells("integration.changed", "integrations")), s.clearIntegrationSecret)
 	huma.Register(api, kit.Op("check-integration", http.MethodPost, "/integrations/{key}/check",
 		"Ask an outside system whether it is answering", "Integrations", auth.CapParent,
 		kit.Describe("Answers with the integration as it is afterwards: connected, or failing with why. "+
 			"409 when it is not set up or cannot be asked."),
 		kit.Touches("integrations")), s.checkIntegration)
+	huma.Register(api, kit.Op("test-integration", http.MethodPost, "/integrations/{key}/test",
+		"Try an outside system once and say what is wrong", "Integrations", auth.CapParent,
+		kit.Describe("Runs its check once and answers connected, not_set_up (a key or setting is missing: nothing was "+
+			"sent), wrong_key, missing_permission (with the permission's name in missing when the system gave "+
+			"it) or unreachable. The state and its time are kept and shown on the integration. No PIN: it changes "+
+			"nothing a person sees. 409 when the system cannot be asked."),
+		kit.Touches("integrations")), s.testIntegration)
 	huma.Register(api, kit.Op("sync-integration", http.MethodPost, "/integrations/{key}/sync",
 		"Read from an outside system now", "Integrations", auth.CapParent,
 		kit.Describe("Runs its sync without waiting for the timer and answers with the integration as it is "+
@@ -80,7 +93,8 @@ func (s *Server) registerIntegrations(api huma.API) {
 		"Where an outside system sends a parent back to", "Integrations", auth.CapPublic,
 		kit.Describe("Not called by the app. The state it carries and the cookie the browser was given when it began "+
 			"together prove who was sent; both must match, and the state is good once, "+
-			"for ten minutes. Answers by sending the browser to Admin."),
+			"for ten minutes. Always answers by sending the browser to Admin, Integrations with connect=done, denied, "+
+			"expired or failed and integration=<key>; never the other system's words."),
 		kit.Status(http.StatusSeeOther)), s.finishAuthorizing)
 	huma.Register(api, kit.Op("disconnect-integration", http.MethodDelete, "/integrations/{key}/accounts/{personId}",
 		"Forget a parent's connection to an outside system", "Integrations", auth.CapParent,
@@ -116,13 +130,17 @@ func (s *Server) toWireIntegration(
 		Key: i.Key, Name: i.Name, Detail: i.Detail, Module: i.Module,
 		MissingEnv: env, Fields: make([]wire.IntegrationField, 0, len(i.Fields)),
 		CanCheck: i.Check != nil, CheckedAt: kept.CheckedAt, OKAt: kept.OKAt, Failure: kept.Failure,
-		Failures: kept.Failures, CanSync: i.Sync != nil, IsPerPerson: i.OAuth != nil,
+		Failures: kept.Failures, FailureKind: kept.FailureKind, FailureMissing: kept.FailureMissing, CanSync: i.Sync != nil, IsPerPerson: i.OAuth != nil,
 		Accounts: []wire.IntegrationAccount{}, Holds: s.holds(ctx, i), Secrets: toWireSecrets(states),
 	}
 	if i.Holds != nil {
 		out.HoldsLabel, out.CanOpenHolds = i.Holds.Label, i.Holds.Open != nil
 	}
 	out.IsShared = i.OAuth != nil && i.OAuth.Shared
+	if i.OAuth != nil {
+		redirect, can, because := kit.OAuthHelp(s.home, i, secrets)
+		out.OAuth = &wire.IntegrationOAuth{RedirectURL: redirect, CanConnect: can, CannotConnectBecause: because}
+	}
 	if out.MissingEnv == nil {
 		out.MissingEnv = []string{}
 	}
@@ -142,6 +160,9 @@ func (s *Server) toWireIntegration(
 		}
 	}
 	out.State = kit.IntegrationState(s.home, i, secrets, kept, len(out.Accounts))
+	if out.State == kit.IntegrationNeedsChoice {
+		out.Needs = &wire.IntegrationNeeds{Field: kept.NeedsField, Message: kept.NeedsMessage}
+	}
 	if i.Sync != nil && out.State != kit.IntegrationNeedsSetup && out.State != kit.IntegrationNeedsConnecting {
 		next := s.home.Clock.Now()
 		if kept.CheckedAt != nil {
@@ -275,7 +296,8 @@ func (s *Server) listConnectionStates(ctx context.Context, _ *struct{}) (*connec
 
 // isOn is whether a connection is set up: the wall's own reading of it.
 func isOn(state string) bool {
-	return state == kit.IntegrationReady || state == kit.IntegrationConnected || state == kit.IntegrationFailing
+	return state == kit.IntegrationReady || state == kit.IntegrationConnected || state == kit.IntegrationFailing ||
+		state == kit.IntegrationNeedsChoice
 }
 
 // holdsSample is whether the module of an integration holds only seeded rows.
@@ -396,18 +418,20 @@ func (s *Server) setIntegration(ctx context.Context, in *setIntegrationInput) (*
 	for key := range in.Body.Settings {
 		if _, known := settings[key]; !known && strings.TrimSpace(in.Body.Settings[key]) != "" {
 			if !hasField(&declared, key) {
-				return nil, kit.Invalid(declared.Name + " has no setting called " + key + ".")
+				return nil, kit.Invalid("That integration has no such setting.")
 			}
 		}
 	}
-	kept, err := s.db.Integration(ctx, in.Key)
-	if err != nil {
-		return nil, kit.Fail(ctx, s.log, err)
-	}
-	// A key typed for one server never follows a changed address to another.
-	moved := addressMoved(&declared, kit.IntegrationSettings(&declared, kept.Settings),
-		kit.IntegrationSettings(&declared, settings))
-	cleared, err := s.db.IntegrationSetClearing(ctx, in.Key, settings, moved)
+	// What is kept is read under a lock on the row, in the same transaction
+	// that writes, so a key typed at the same instant waits for it. A change
+	// of an address field needs the PIN, decided there too, against what is
+	// really kept: it cannot be skipped by a request that raced another.
+	cleared, err := s.db.IntegrationSetClearing(ctx, in.Key, settings, func(kept map[string]string) (bool, error) {
+		if !addressMoved(&declared, kit.IntegrationSettings(&declared, kept), kit.IntegrationSettings(&declared, settings)) {
+			return false, nil
+		}
+		return true, kit.RequirePIN(ctx)
+	})
 	if err != nil {
 		return nil, kit.Fail(ctx, s.log, err)
 	}
@@ -455,6 +479,43 @@ func (s *Server) checkIntegration(ctx context.Context, in *integrationKey) (*int
 		return nil, kit.Fail(ctx, s.log, kit.Refuse(declared.Name+" cannot be asked; it shows as connected once it has synced."))
 	}
 	return s.tried(ctx, &declared, kit.Check(ctx, s.home, in.Key))
+}
+
+type integrationTestOutput struct {
+	Body wire.IntegrationTest
+}
+
+// testIntegration runs the check once and says which of a few things is
+// wrong. kit.Check records it as any check, so what it found is kept and
+// shown with the integration. A failure is the answer, not an error.
+func (s *Server) testIntegration(ctx context.Context, in *integrationKey) (*integrationTestOutput, error) {
+	declared, err := s.declared(ctx, in.Key)
+	if err != nil {
+		return nil, kit.Fail(ctx, s.log, err)
+	}
+	if declared.Check == nil {
+		return nil, kit.Fail(ctx, s.log, kit.Refuse(declared.Name+" cannot be asked; it shows as connected once it has synced."))
+	}
+	out := wire.IntegrationTest{State: "connected", At: s.home.Clock.Now()}
+	switch err := kit.Check(ctx, s.home, in.Key); {
+	case err == nil:
+		// A check that found a choice to make is not a failure: it is kept.
+		kept, err := s.home.DB.Integration(ctx, in.Key)
+		if err != nil {
+			return nil, kit.Fail(ctx, s.log, err)
+		}
+		if kept.NeedsField != "" {
+			out.State = "needs_choice"
+			out.Needs = &wire.IntegrationNeeds{Field: kept.NeedsField, Message: kept.NeedsMessage}
+		}
+	case errors.Is(err, outside.ErrNotConfigured):
+		out.State = "not_set_up"
+	case errors.Is(err, store.ErrNotFound) || kit.ClientLeft(ctx, err):
+		return nil, kit.Fail(ctx, s.log, err)
+	default:
+		out.State, out.Missing = kit.FailureOf(&declared, err)
+	}
+	return &integrationTestOutput{Body: out}, nil
 }
 
 func (s *Server) syncIntegration(ctx context.Context, in *integrationKey) (*integrationOutput, error) {
@@ -581,9 +642,11 @@ const authorizeCookieAge = 10 * time.Minute
 type finishAuthorizingInput struct {
 	Browser string `cookie:"hd_oauth" doc:"What the browser that began was given."`
 	Key     string `path:"key" pattern:"^[a-z][a-z0-9_]{0,39}$" doc:"The integration's key."`
-	State   string `query:"state" maxLength:"200" doc:"What the parent was sent with."`
-	Code    string `query:"code" maxLength:"2000" doc:"What the system gave them to bring back."`
-	Error   string `query:"error" maxLength:"200" doc:"Why the system gave nothing, when the parent said no."`
+	// State, Code and Error carry no limits here for the same reason; the
+	// handler treats what is too long as a failure.
+	State string `query:"state" doc:"What the parent was sent with."`
+	Code  string `query:"code" doc:"What the system gave them to bring back."`
+	Error string `query:"error" doc:"Why the system gave nothing, when the parent said no."`
 }
 
 type finishAuthorizingOutput struct {
@@ -592,33 +655,71 @@ type finishAuthorizingOutput struct {
 	Location  string `header:"Location"`
 }
 
+// How a connecting attempt ended, as Admin is told in the address.
+const (
+	connectDone    = "done"
+	connectDenied  = "denied"
+	connectExpired = "expired"
+	connectFailed  = "failed"
+)
+
+var integrationKeyShape = regexp.MustCompile(`^[a-z][a-z0-9_]{0,39}$`)
+
+// backToAdmin is where the browser lands whatever happened: Admin,
+// Integrations, with how it ended and which integration. Never anything the
+// other system said.
+func (s *Server) backToAdmin(key, outcome string) *finishAuthorizingOutput {
+	q := url.Values{"connect": {outcome}}
+	if integrationKeyShape.MatchString(key) {
+		q.Set("integration", key)
+	}
+	return &finishAuthorizingOutput{
+		Status: http.StatusSeeOther, Location: s.home.PublicURL + "/admin/integrations?" + q.Encode(),
+		// Whatever happens, the browser has used its value.
+		SetCookie: s.authorizeCookie("", -1),
+	}
+}
+
 // finishAuthorizing is where the outside system sends the parent's browser.
 // It has no session to go by (the browser came from another site), so the
 // state is everything. Whatever happens the browser goes back to Admin,
 // which shows how the integration now stands; why it failed is in the log
 // and never in the address.
 func (s *Server) finishAuthorizing(ctx context.Context, in *finishAuthorizingInput) (*finishAuthorizingOutput, error) {
-	back := &finishAuthorizingOutput{Status: http.StatusSeeOther, Location: s.home.PublicURL + "/admin/integrations?connected=" + in.Key}
-	failed := &finishAuthorizingOutput{Status: http.StatusSeeOther, Location: s.home.PublicURL + "/admin/integrations?failed=" + in.Key}
-	// Whatever happens, the browser has used its value.
-	back.SetCookie, failed.SetCookie = s.authorizeCookie("", -1), s.authorizeCookie("", -1)
+	fail := func(outcome string, err error) (*finishAuthorizingOutput, error) {
+		kit.Log(ctx, s.log).Warn("integration was not authorized", "integration", in.Key, "outcome", outcome, "error", err)
+		return s.backToAdmin(in.Key, outcome), nil
+	}
+	if !integrationKeyShape.MatchString(in.Key) {
+		return fail(connectFailed, errors.New("httpapi: not an integration key"))
+	}
 	if _, err := s.declared(ctx, in.Key); err != nil {
-		kit.Log(ctx, s.log).Warn("integration was not authorized", "integration", in.Key, "error", err)
-		return failed, nil
+		return fail(connectFailed, err)
+	}
+	if len(in.State) > 200 || len(in.Code) > 2000 || len(in.Error) > 200 {
+		return fail(connectFailed, errors.New("httpapi: the answer was longer than any real one"))
+	}
+	if in.Error != "" {
+		// The system's words stay out of the log too: only that it said no.
+		if in.Error == "access_denied" {
+			return fail(connectDenied, errors.New("the parent said no"))
+		}
+		return fail(connectFailed, errors.New("the system gave an error"))
 	}
 	if in.State == "" || in.Code == "" {
-		kit.Log(ctx, s.log).Warn("integration was not authorized", "integration", in.Key, "reason", in.Error)
-		return failed, nil
+		return fail(connectFailed, errors.New("no state or code came back"))
 	}
 	if err := kit.Authorized(ctx, s.home, in.Key, in.State, in.Browser, in.Code); err != nil {
-		kit.Log(ctx, s.log).Warn("integration was not authorized", "integration", in.Key, "error", err)
-		return failed, nil
+		if errors.Is(err, store.ErrNotFound) {
+			return fail(connectExpired, err)
+		}
+		return fail(connectFailed, err)
 	}
 	// Read it at once, so the parent comes back to something.
 	if err := kit.Sync(ctx, s.home, in.Key, kit.CauseManual); err != nil && !errors.Is(err, outside.ErrNotConfigured) {
 		kit.Log(ctx, s.log).Warn("first sync after authorizing failed", "integration", in.Key, "error", err)
 	}
-	return back, nil
+	return s.backToAdmin(in.Key, connectDone), nil
 }
 
 type disconnectInput struct {
@@ -678,6 +779,8 @@ func secretRefusal(err error) error {
 	switch {
 	case errors.Is(err, kit.ErrSecretInEnvironment):
 		return kit.Refuse("It is set in the environment, which wins. Change it there.")
+	case errors.Is(err, kit.ErrSecretInvalid):
+		return kit.Invalid("A key cannot have line breaks or other hidden characters. Type it again.")
 	case errors.Is(err, kit.ErrNoSealKey):
 		return kit.Refuse("Keys cannot be kept here until the server has a seal key (" + outside.SealKeyEnv + ").")
 	default:

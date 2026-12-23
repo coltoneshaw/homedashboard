@@ -9,6 +9,8 @@ import type {
   Film,
   FilmDetail,
   MealPlan,
+  MealGroceryItem,
+  MealGroceryList,
   MealRecipeList,
   MealRecipeSummary,
   MealPlanDay,
@@ -73,6 +75,9 @@ import type {
   IntegrationAuthorize,
   IntegrationAuthorizeInput,
   IntegrationChoice,
+  IntegrationNeeds,
+  IntegrationOAuth,
+  IntegrationTest,
   IntegrationChoiceList,
   IntegrationField,
   IntegrationHeld,
@@ -144,8 +149,10 @@ import type {
   SetupInput,
   StartFaceSession,
   StartPinSession,
+  PersonTodoList,
   Todo,
   TodoList,
+  TodoNotice,
   TodoResult,
 } from '@/lib/wire';
 
@@ -245,6 +252,7 @@ export function integration(overrides: Partial<Integration> = {}): Integration {
     checkedAt: NOW,
     okAt: NOW,
     failure: '',
+    failureMissing: '',
     failures: 0,
     canSync: false,
     isPerPerson: false,
@@ -298,6 +306,22 @@ export function integrationAuthorizeInput(
   overrides: Partial<IntegrationAuthorizeInput> = {},
 ): IntegrationAuthorizeInput {
   return { personId: 1, ...overrides };
+}
+
+export function integrationOAuth(overrides: Partial<IntegrationOAuth> = {}): IntegrationOAuth {
+  return {
+    redirectUrl: 'http://wall.test/api/v1/integrations/ynab/authorize/callback',
+    canConnect: true,
+    ...overrides,
+  };
+}
+
+export function integrationNeeds(overrides: Partial<IntegrationNeeds> = {}): IntegrationNeeds {
+  return { field: 'budget', message: 'Pick which budget to use.', ...overrides };
+}
+
+export function integrationTest(overrides: Partial<IntegrationTest> = {}): IntegrationTest {
+  return { state: 'connected', at: NOW, ...overrides };
 }
 
 export function integrationChoice(overrides: Partial<IntegrationChoice> = {}): IntegrationChoice {
@@ -468,6 +492,7 @@ export function plannedIntegration(overrides: Partial<Integration> = {}): Integr
     fields: [],
     canCheck: false,
     failure: '',
+    failureMissing: '',
     failures: 0,
     canSync: false,
     isPerPerson: false,
@@ -901,6 +926,14 @@ export function todoList(overrides: Partial<TodoList> = {}): TodoList {
     ],
     ...overrides,
   };
+}
+
+export function todoNotice(overrides: Partial<TodoNotice> = {}): TodoNotice {
+  return { id: 1, type: 'meals.toBuy', title: '2 to buy', count: 2, ...overrides };
+}
+
+export function personTodoList(overrides: Partial<PersonTodoList> = {}): PersonTodoList {
+  return { left: 0, overdue: [], today: [], notices: [], comingUp: [], ...overrides };
 }
 
 export function todoResult(overrides: Partial<TodoResult> = {}): TodoResult {
@@ -1758,6 +1791,31 @@ The recipes that are not archived.
 */
 export function mealRecipeList(overrides: Partial<MealRecipeList> = {}): MealRecipeList {
   return { recipes: [mealRecipeSummary()], ...overrides };
+}
+
+/**
+One thing on the grocery list, open, that the reader may not take off.
+*/
+export function mealGroceryItem(overrides: Partial<MealGroceryItem> = {}): MealGroceryItem {
+  return {
+    id: 1,
+    name: 'Milk',
+    unit: '',
+    store: '',
+    note: '',
+    isGot: false,
+    canRemove: false,
+    ...overrides,
+  };
+}
+
+/**
+The grocery list: one item, or the ones given.
+*/
+export function mealGroceryList(
+  items: readonly MealGroceryItem[] = [mealGroceryItem()],
+): MealGroceryList {
+  return { items: [...items] };
 }
 
 // ── Movies ──────────────────────────────────────────

@@ -236,13 +236,13 @@ func TestTheBudgetIsReadFromYNAB(t *testing.T) {
 	// connects nothing.
 	apitest.WantStatus(t, apitest.Do(t, env.AsDevice(t), http.MethodPost, "/api/v1/integrations/ynab/authorize", nil),
 		http.StatusForbidden)
-	if to := apitest.Callback(t, env, ynab.Key, "made-up", "a-code"); !strings.HasSuffix(to, "/admin/integrations?failed=ynab") {
+	if to := apitest.Callback(t, env, ynab.Key, "made-up", "a-code"); !strings.HasSuffix(to, "/admin/integrations?connect=expired&integration=ynab") {
 		t.Fatalf("a made-up state was sent on to %q", to)
 	}
 
 	// Connected: the parent comes back with a code, it is traded, and the
 	// month is read into the module's table at once.
-	if to := apitest.Authorize(t, alex, ynab.Key, "a-code"); to != apitest.PublicURL+"/admin/integrations?connected=ynab" {
+	if to := apitest.Authorize(t, alex, ynab.Key, "a-code"); to != apitest.PublicURL+"/admin/integrations?connect=done&integration=ynab" {
 		t.Fatalf("sent on to %q", to)
 	}
 	connected := find(t, env)
@@ -415,14 +415,15 @@ func TestTheBudgetIsReadFromYNAB(t *testing.T) {
 	}) {
 		t.Fatalf("what the log says changed: %q", hows)
 	}
-	// With two budgets and none picked it reads neither, and says what to
-	// do; picked, it reads that one.
+	// With two budgets and none picked it reads neither and waits for a
+	// parent to choose (the next test is about that); with one it reads it.
 	fake.set(func(f *fakeYNAB) {
 		f.plans = `{"data":{"plans":[{"id":"family","name":"Family"},{"id":"work","name":"Work"}]}}`
 	})
-	if got := apitest.WantProblem(t, apitest.Do(t, env.AsParent(t), http.MethodPost, "/api/v1/integrations/ynab/sync", nil),
-		http.StatusConflict); got != "Pick which budget to read, under Admin, Integrations." {
-		t.Fatalf("two budgets and none picked: %q", got)
+	apitest.WantStatus(t, apitest.Do(t, env.AsParent(t), http.MethodPost, "/api/v1/integrations/ynab/sync", nil),
+		http.StatusOK)
+	if got := find(t, env); got.State != "needs_choice" || got.Needs == nil || got.Needs.Field != "budget" {
+		t.Fatalf("two budgets and none picked: %+v", got)
 	}
 	fake.set(func(f *fakeYNAB) { f.plans = "" })
 	apitest.WantStatus(t, apitest.Do(t, env.AsParent(t), http.MethodPost, "/api/v1/integrations/ynab/sync", nil),
@@ -455,7 +456,7 @@ func TestTheBudgetIsReadFromYNAB(t *testing.T) {
 		f.month = `{"data":{"month":{"categories":[
 		{"id":"c-groceries","category_group_id":"g-everyday","category_group_name":"Everyday","name":"Groceries","budgeted":800000,"activity":-500000}]}}}`
 	})
-	apitest.WantStatus(t, apitest.Do(t, env.AsParent(t), http.MethodPut, "/api/v1/integrations/ynab",
+	apitest.WantStatus(t, apitest.Do(t, env.AsParentWithPIN(t), http.MethodPut, "/api/v1/integrations/ynab",
 		wire.IntegrationInput{Settings: map[string]string{"budget": "family"}}), http.StatusOK)
 	if err := tick(t, env); err != nil {
 		t.Fatal(err)
@@ -688,7 +689,7 @@ func TestAConnectingLinkNeedsTheBrowserThatBegan(t *testing.T) {
 		cookie.SameSite != http.SameSiteLaxMode || cookie.Secure {
 		t.Fatalf("the cookie: %+v", cookie)
 	}
-	failed := apitest.PublicURL + "/admin/integrations?failed=ynab"
+	failed := apitest.PublicURL + "/admin/integrations?connect=expired&integration=ynab"
 	for name, browser := range map[string]string{"no cookie": "", "wrong cookie": "not-the-one"} {
 		if to := apitest.CallbackFrom(t, env, ynab.Key, state, browser, "a-code"); to != failed {
 			t.Fatalf("%s: sent on to %q", name, to)
@@ -699,7 +700,7 @@ func TestAConnectingLinkNeedsTheBrowserThatBegan(t *testing.T) {
 		t.Fatalf("accounts after a bad callback: %v, %v", accounts, err)
 	}
 	// The link is still good for the browser that began.
-	if to := apitest.CallbackFrom(t, env, ynab.Key, state, cookie.Value, "a-code"); to != apitest.PublicURL+"/admin/integrations?connected=ynab" {
+	if to := apitest.CallbackFrom(t, env, ynab.Key, state, cookie.Value, "a-code"); to != apitest.PublicURL+"/admin/integrations?connect=done&integration=ynab" {
 		t.Fatalf("the right browser was sent on to %q", to)
 	}
 }

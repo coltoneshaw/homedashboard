@@ -101,7 +101,7 @@ export function MealCard({
   }
   const words = (
     <Stack gap={0}>
-      <Title order={4} lineClamp={2}>
+      <Title order={4} lineClamp={3} isWholeOnTap>
         {meal.title}
       </Title>
       {meal.sides && meal.sides.length > 0 ? (
