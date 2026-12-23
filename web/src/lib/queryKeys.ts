@@ -36,7 +36,7 @@ export const qk = {
   tokens: keysFor('tokens'),
   integrations: keysFor('integrations'),
   logs: keysFor('logs'),
-  /** A person's log: what happened for them (`GET /log`). */
+  // A person's log: what happened for them (GET /log).
   log: keysFor('log'),
   themes: keysFor('themes'),
   dashboard: keysFor('dashboard'),
