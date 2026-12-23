@@ -50,6 +50,7 @@ import type {
   GoalNeighbor,
   GoalDetail,
   GoalList,
+  GoalSeriesList,
   GoalType,
   GoalTypeList,
   GoalHealthCounts,
@@ -1460,6 +1461,10 @@ export function goalList(overrides: Partial<GoalList> = {}): GoalList {
     isMoreForParents: false,
     ...overrides,
   };
+}
+
+export function goalSeriesList(overrides: Partial<GoalSeriesList> = {}): GoalSeriesList {
+  return { goals: [goalDetail()], isMoreForParents: false, ...overrides };
 }
 
 export function goalType(overrides: Partial<GoalType> = {}): GoalType {

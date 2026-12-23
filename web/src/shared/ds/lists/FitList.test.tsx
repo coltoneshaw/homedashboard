@@ -117,9 +117,11 @@ describe('a list in a tile shows whole rows and says what it left out', () => {
     { cardWidth: 'wide' as const, isCards: true, isNarrow: false },
     { cardWidth: 'narrow' as const, isCards: true, isNarrow: true },
     { cardWidth: 'narrow' as const, isCards: false, isNarrow: false },
+    { cardWidth: 'poster' as const, isCards: true, isNarrow: false, isPoster: true },
+    { cardWidth: 'poster' as const, isCards: false, isNarrow: false },
   ])(
     'cards $cardWidth (cards: $isCards) are narrow: $isNarrow',
-    ({ cardWidth, isCards, isNarrow }) => {
+    ({ cardWidth, isCards, isNarrow, isPoster = false }) => {
       layout(400);
       renderUi(
         <FitList
@@ -135,6 +137,9 @@ describe('a list in a tile shows whole rows and says what it left out', () => {
       );
       expect(screen.getByRole('list', { name: 'The list' }).dataset['narrow'] !== undefined).toBe(
         isNarrow,
+      );
+      expect(screen.getByRole('list', { name: 'The list' }).dataset['poster'] !== undefined).toBe(
+        isPoster,
       );
     },
   );
