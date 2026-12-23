@@ -29,6 +29,7 @@ import (
 	"github.com/coltoneshaw/homedashboard/internal/seed"
 	"github.com/coltoneshaw/homedashboard/internal/store"
 	"github.com/coltoneshaw/homedashboard/internal/storetest"
+	"github.com/coltoneshaw/homedashboard/internal/wire"
 	"github.com/coltoneshaw/homedashboard/internal/worker"
 )
 
@@ -89,6 +90,48 @@ func TestThePagesMatchTheFrontend(t *testing.T) {
 				t.Errorf("%s: %s is listed before %s", m.ID, thing.ID, thing.Parent)
 			}
 		}
+	}
+}
+
+// A board item's widget must match the pattern on wire.BoardItem (the
+// database holds the same one), so a widget whose id does not fit can never be
+// arranged or saved. The pattern is read from the wire type's tag.
+func TestEveryWidgetIDFitsABoardItem(t *testing.T) {
+	t.Parallel()
+	field, ok := reflect.TypeOf(wire.BoardItem{}).FieldByName("Widget")
+	if !ok {
+		t.Fatal("wire.BoardItem has no Widget field")
+	}
+	pattern, err := regexp.Compile(field.Tag.Get("pattern"))
+	if err != nil || field.Tag.Get("pattern") == "" {
+		t.Fatalf("the Widget pattern: %q: %v", field.Tag.Get("pattern"), err)
+	}
+	raw, err := os.ReadFile("../../docs/catalogue.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var catalogue struct {
+		Modules []struct {
+			ID      string `json:"id"`
+			Widgets []struct {
+				ID string `json:"id"`
+			} `json:"widgets"`
+		} `json:"modules"`
+	}
+	if err := json.Unmarshal(raw, &catalogue); err != nil {
+		t.Fatal(err)
+	}
+	seen := 0
+	for _, m := range catalogue.Modules {
+		for _, w := range m.Widgets {
+			seen++
+			if !pattern.MatchString(w.ID) {
+				t.Errorf("%s: the widget id %q does not fit %s", m.ID, w.ID, pattern)
+			}
+		}
+	}
+	if seen == 0 {
+		t.Error("the catalogue lists no widgets")
 	}
 }
 

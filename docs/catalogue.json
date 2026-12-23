@@ -994,7 +994,7 @@
           "notices": []
         },
         {
-          "id": "money.kid.goal",
+          "id": "money.kidGoal",
           "name": "My saving goal",
           "sizes": [
             "2x2",
@@ -1009,7 +1009,7 @@
           "notices": []
         },
         {
-          "id": "money.kid.spending",
+          "id": "money.kidSpending",
           "name": "My spending money",
           "sizes": [
             "2x1",
@@ -1023,7 +1023,7 @@
           "notices": []
         },
         {
-          "id": "money.kid.streak",
+          "id": "money.kidStreak",
           "name": "Saving streak",
           "sizes": [
             "1x1",
@@ -1037,7 +1037,7 @@
           "notices": []
         },
         {
-          "id": "money.kid.days",
+          "id": "money.kidDays",
           "name": "Days left",
           "sizes": [
             "1x1",
@@ -1051,7 +1051,7 @@
           "notices": []
         },
         {
-          "id": "money.kid.climb",
+          "id": "money.kidClimb",
           "name": "My goal, month by month",
           "sizes": [
             "2x1",
@@ -1065,7 +1065,7 @@
           "notices": []
         },
         {
-          "id": "money.kid.kept",
+          "id": "money.kidKept",
           "name": "Spending money left over",
           "sizes": [
             "2x1",
@@ -1079,7 +1079,7 @@
           "notices": []
         },
         {
-          "id": "money.kid.family",
+          "id": "money.kidFamily",
           "name": "Our family goals",
           "sizes": [
             "4x1",
@@ -1093,7 +1093,7 @@
           "notices": []
         },
         {
-          "id": "money.kid.buys",
+          "id": "money.kidBuys",
           "name": "Buys this week",
           "sizes": [
             "1x1",
@@ -1107,7 +1107,7 @@
           "notices": []
         },
         {
-          "id": "money.kid.last",
+          "id": "money.kidLast",
           "name": "Make it last",
           "sizes": [
             "1x1",
