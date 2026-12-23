@@ -1,4 +1,4 @@
-import { Code, Group, Stack } from '@mantine/core';
+import { Group, Stack } from '@mantine/core';
 import { IconCopy } from '@tabler/icons-react';
 import { useEffect, useState } from 'react';
 import { Link, useSearchParams } from 'react-router';
@@ -588,20 +588,6 @@ function IntegrationRow({
         <SignIn integration={integration} />
         <Address integration={integration} />
         <IntegrationSecrets integration={integration} />
-        {integration.missingEnv.length > 0 ? (
-          <Callout kind="info" title="The server needs starting with">
-            <Stack gap={4}>
-              {integration.missingEnv.map((name) => (
-                <Code key={name}>{name}</Code>
-              ))}
-              {integration.secrets.some((secret) => secret.canType) ? (
-                <Text size="sm" tone="quiet">
-                  Or type it under Keys.
-                </Text>
-              ) : null}
-            </Stack>
-          </Callout>
-        ) : null}
         <Accounts
           integration={integration}
           onConnect={begin}
