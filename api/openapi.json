@@ -4565,6 +4565,15 @@
           "help": {
             "type": "string"
           },
+          "isAddress": {
+            "type": "boolean"
+          },
+          "isLink": {
+            "type": "boolean"
+          },
+          "isPickedAlone": {
+            "type": "boolean"
+          },
           "isRequired": {
             "type": "boolean"
           },
@@ -4598,6 +4607,9 @@
           "help",
           "value",
           "isRequired",
+          "isLink",
+          "isAddress",
+          "isPickedAlone",
           "kind"
         ],
         "type": "object"
@@ -7741,12 +7753,6 @@
             "type": "string"
           }
         },
-        "required": [
-          "timezone",
-          "resetWeekday",
-          "dinnerTime",
-          "idleSeconds"
-        ],
         "type": "object"
       },
       "SetupCheck": {
@@ -13969,7 +13975,7 @@
     },
     "/integrations/{key}/test": {
       "post": {
-        "description": "Needs a parent: a parent's PIN, a parent signed in through the proxy, or a service token with the admin scope.\n\nRuns its check once and answers connected, not_set_up (a key or setting is missing: nothing was sent), wrong_key, missing_permission (with the permission's name in missing when the system gave it) or unreachable. The state and its time are kept and shown on the integration. No PIN: it changes nothing a person sees. 409 when the system cannot be asked.",
+        "description": "Needs a parent: a parent's PIN, a parent signed in through the proxy, or a service token with the admin scope.\n\nRuns its check once and answers connected, not_set_up (a key or setting is missing: nothing was sent), wrong_key, missing_permission (with the permission's name in missing when the system gave it) or unreachable. The state and its time are kept and shown on the integration. No PIN: it changes nothing a person sees. 409 when the system cannot be asked; 429 when one is running or the last began under 5 seconds ago.",
         "operationId": "test-integration",
         "parameters": [
           {

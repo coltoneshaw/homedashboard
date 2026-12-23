@@ -1,6 +1,7 @@
 package httpapi
 
 import (
+	"encoding/json"
 	"net/http"
 	"slices"
 	"testing"
@@ -24,7 +25,7 @@ func TestSettings(t *testing.T) {
 	}
 
 	// A parent changes them.
-	in := wire.SettingsInput{Timezone: "Europe/London", ResetWeekday: 6, DinnerTime: "17:30", IdleSeconds: 120}
+	in := wire.SettingsInput{Timezone: ref("Europe/London"), ResetWeekday: ref(6), DinnerTime: ref("17:30"), IdleSeconds: ref(120)}
 	resp := apitest.Do(t, parent, http.MethodPut, "/api/v1/settings", in)
 	apitest.WantStatus(t, resp, http.StatusOK)
 	want := wire.Settings{Timezone: "Europe/London", ResetWeekday: 6, DinnerTime: "17:30", IdleSeconds: 120}
@@ -44,26 +45,26 @@ func TestSettings(t *testing.T) {
 
 	// "Today" follows the zone at once: 16:05 UTC on Monday is still Monday
 	// in London, and already Tuesday in Auckland.
-	in.Timezone = "Pacific/Auckland"
+	in.Timezone = ref("Pacific/Auckland")
 	apitest.WantStatus(t, apitest.Do(t, parent, http.MethodPut, "/api/v1/settings", in), http.StatusOK)
 	if list := apitest.Decode[wire.TodoList](t, apitest.Do(t, wall, http.MethodGet, "/api/v1/todos", nil)); list.Date != "2026-12-15" {
 		t.Fatalf("today in Auckland is %s, want 2026-12-15", list.Date)
 	}
 	events()
 
-	valid := wire.SettingsInput{Timezone: "America/Chicago", ResetWeekday: 7, DinnerTime: "18:00", IdleSeconds: 90}
+	valid := wire.SettingsInput{Timezone: ref("America/Chicago"), ResetWeekday: ref(7), DinnerTime: ref("18:00"), IdleSeconds: ref(90)}
 	bad := map[string]func(*wire.SettingsInput){
-		"a zone that does not exist": func(s *wire.SettingsInput) { s.Timezone = "Mars/Olympus" },
-		"the host's own zone":        func(s *wire.SettingsInput) { s.Timezone = "Local" },
-		"no zone":                    func(s *wire.SettingsInput) { s.Timezone = "" },
-		"a path as a zone":           func(s *wire.SettingsInput) { s.Timezone = "../../etc/passwd" },
-		"weekday 0":                  func(s *wire.SettingsInput) { s.ResetWeekday = 0 },
-		"weekday 8":                  func(s *wire.SettingsInput) { s.ResetWeekday = 8 },
-		"dinner at 25:00":            func(s *wire.SettingsInput) { s.DinnerTime = "25:00" },
-		"dinner at 6pm":              func(s *wire.SettingsInput) { s.DinnerTime = "6pm" },
-		"dinner with seconds":        func(s *wire.SettingsInput) { s.DinnerTime = "18:00:00" },
-		"an idle too short":          func(s *wire.SettingsInput) { s.IdleSeconds = 14 },
-		"an idle too long":           func(s *wire.SettingsInput) { s.IdleSeconds = 3601 },
+		"a zone that does not exist": func(s *wire.SettingsInput) { s.Timezone = ref("Mars/Olympus") },
+		"the host's own zone":        func(s *wire.SettingsInput) { s.Timezone = ref("Local") },
+		"no zone":                    func(s *wire.SettingsInput) { s.Timezone = ref("") },
+		"a path as a zone":           func(s *wire.SettingsInput) { s.Timezone = ref("../../etc/passwd") },
+		"weekday 0":                  func(s *wire.SettingsInput) { s.ResetWeekday = ref(0) },
+		"weekday 8":                  func(s *wire.SettingsInput) { s.ResetWeekday = ref(8) },
+		"dinner at 25:00":            func(s *wire.SettingsInput) { s.DinnerTime = ref("25:00") },
+		"dinner at 6pm":              func(s *wire.SettingsInput) { s.DinnerTime = ref("6pm") },
+		"dinner with seconds":        func(s *wire.SettingsInput) { s.DinnerTime = ref("18:00:00") },
+		"an idle too short":          func(s *wire.SettingsInput) { s.IdleSeconds = ref(14) },
+		"an idle too long":           func(s *wire.SettingsInput) { s.IdleSeconds = ref(3601) },
 	}
 	for name, mutate := range bad {
 		in := valid
@@ -88,7 +89,7 @@ func TestSettingsPlace(t *testing.T) {
 
 	lat, lon := 40.0, -90.0
 	in := wire.SettingsInput{
-		Timezone: "America/Chicago", ResetWeekday: 7, DinnerTime: "18:00", IdleSeconds: 90,
+		Timezone: ref("America/Chicago"), ResetWeekday: ref(7), DinnerTime: ref("18:00"), IdleSeconds: ref(90),
 		Latitude: &lat, Longitude: &lon,
 	}
 	apitest.WantStatus(t, apitest.Do(t, parent, http.MethodPut, "/api/v1/settings", in), http.StatusOK)
@@ -105,7 +106,7 @@ func TestSettingsPlace(t *testing.T) {
 
 	// A save that leaves the place out keeps it.
 	in.Latitude, in.Longitude = nil, nil
-	in.IdleSeconds = 120
+	in.IdleSeconds = ref(120)
 	apitest.WantStatus(t, apitest.Do(t, parent, http.MethodPut, "/api/v1/settings", in), http.StatusOK)
 	got = apitest.Decode[wire.Settings](t, apitest.Do(t, parent, http.MethodGet, "/api/v1/settings", nil))
 	if !got.PlaceSet || got.IdleSeconds != 120 || *got.Latitude != 40 {
@@ -120,5 +121,44 @@ func TestSettingsPlace(t *testing.T) {
 	got = apitest.Decode[wire.Settings](t, apitest.Do(t, parent, http.MethodGet, "/api/v1/settings", nil))
 	if got.PlaceSet || got.Latitude != nil {
 		t.Fatalf("place not cleared: %+v", got)
+	}
+}
+
+// ref points at a copy of v.
+func ref[T any](v T) *T { return &v }
+
+// TestSettingsFieldsOptional sends each field alone: it changes, and the
+// rest stay as they were. An empty body changes nothing.
+func TestSettingsFieldsOptional(t *testing.T) {
+	t.Parallel()
+	start := wire.Settings{Timezone: "America/Chicago", ResetWeekday: 7, DinnerTime: "18:00", IdleSeconds: 90}
+	tests := []struct {
+		name string
+		body string
+		want wire.Settings
+		code int
+	}{
+		{"empty body", `{}`, start, http.StatusOK},
+		{"timezone alone", `{"timezone":"Europe/London"}`, wire.Settings{Timezone: "Europe/London", ResetWeekday: 7, DinnerTime: "18:00", IdleSeconds: 90}, http.StatusOK},
+		{"weekday alone", `{"resetWeekday":6}`, wire.Settings{Timezone: "America/Chicago", ResetWeekday: 6, DinnerTime: "18:00", IdleSeconds: 90}, http.StatusOK},
+		{"dinner alone", `{"dinnerTime":"17:30"}`, wire.Settings{Timezone: "America/Chicago", ResetWeekday: 7, DinnerTime: "17:30", IdleSeconds: 90}, http.StatusOK},
+		{"idle alone", `{"idleSeconds":120}`, wire.Settings{Timezone: "America/Chicago", ResetWeekday: 7, DinnerTime: "18:00", IdleSeconds: 120}, http.StatusOK},
+		{"a bad zone alone", `{"timezone":"Mars/Olympus"}`, start, http.StatusUnprocessableEntity},
+		{"an empty zone alone", `{"timezone":""}`, start, http.StatusUnprocessableEntity},
+		{"a bad weekday alone", `{"resetWeekday":0}`, start, http.StatusUnprocessableEntity},
+		{"a bad dinner alone", `{"dinnerTime":"25:00"}`, start, http.StatusUnprocessableEntity},
+		{"a bad idle alone", `{"idleSeconds":14}`, start, http.StatusUnprocessableEntity},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			ts := newTestServer(t)
+			parent := ts.AsParent(t)
+			apitest.WantStatus(t, apitest.Do(t, parent, http.MethodPut, "/api/v1/settings", json.RawMessage(tc.body)), tc.code)
+			got := apitest.Decode[wire.Settings](t, apitest.Do(t, parent, http.MethodGet, "/api/v1/settings", nil))
+			if got != tc.want {
+				t.Fatalf("settings: %+v, want %+v", got, tc.want)
+			}
+		})
 	}
 }

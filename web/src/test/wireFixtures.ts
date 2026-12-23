@@ -493,6 +493,9 @@ export function integrationField(overrides: Partial<IntegrationField> = {}): Int
     help: 'Where Home Assistant answers.',
     value: 'http://ha.local:8123',
     isRequired: true,
+    isLink: false,
+    isAddress: false,
+    isPickedAlone: false,
     kind: 'text',
     ...overrides,
   };

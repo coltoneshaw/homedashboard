@@ -75,7 +75,7 @@ func (s *Service) Integrations() []home.Integration {
 		Fields: []home.Field{
 			address,
 			{
-				Key: "publicUrl", Label: "Mealie link address",
+				Key: "publicUrl", Label: "Mealie link address", Link: true,
 				Help: "Where a browser reaches Mealie, such as https://mealie.example.com. Parents get a link to each recipe there. Leave empty for no link.",
 			},
 		},
