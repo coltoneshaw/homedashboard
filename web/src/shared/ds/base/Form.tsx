@@ -100,6 +100,12 @@ interface ChoiceField<Values> extends Shown<Values> {
   */
   isSearchable?: boolean;
   /**
+  A line under the label, and a choice that is shown and cannot be changed
+  yet: the line says why.
+  */
+  description?: string;
+  isDisabled?: boolean;
+  /**
   What can be picked. A function gives the options for the draft as it
   stands: a choice that depends on an earlier answer.
   */
@@ -539,6 +545,8 @@ function FieldInput<Values>({ field, draft, error, onChange }: FieldInputPropert
         return (
           <Select
             label={field.label}
+            {...(field.description && { description: field.description })}
+            disabled={field.isDisabled === true}
             data={[...offered]}
             value={words === '' ? null : words}
             error={error}
@@ -553,8 +561,11 @@ function FieldInput<Values>({ field, draft, error, onChange }: FieldInputPropert
       return (
         <NativeSelect
           label={field.label}
+          {...(field.description && { description: field.description })}
+          disabled={field.isDisabled === true}
           data={[...(typeof field.options === 'function' ? field.options(draft) : field.options)]}
           value={words}
+          error={error}
           onChange={(event) => {
             write(event.currentTarget.value);
           }}

@@ -77,6 +77,10 @@ func newSecretsWorld(t *testing.T, opts ...apitest.Option) *secretsWorld {
 // do sends a request and keeps the answer's body to search later.
 func (w *secretsWorld) do(t *testing.T, c *apitest.Client, method, path string, body any) (int, string) {
 	t.Helper()
+	if method == http.MethodPost && strings.HasSuffix(path, "/test") {
+		// Tests of a connection are limited to one every few seconds.
+		w.Clock.Advance(2 * testGap)
+	}
 	resp := apitest.Do(t, c, method, path, body)
 	raw, err := io.ReadAll(resp.Body)
 	_ = resp.Body.Close()

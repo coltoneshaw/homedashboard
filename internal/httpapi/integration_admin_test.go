@@ -50,14 +50,18 @@ func (c *canned) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	_, _ = io.WriteString(w, body)
 }
 
-func getIntegration(t *testing.T, w *secretsWorld, key string) wire.Integration {
+func getIntegrations(t *testing.T, w *secretsWorld) []wire.Integration {
 	t.Helper()
 	status, body := w.do(t, w.alex, http.MethodGet, "/api/v1/integrations", nil)
 	if status != http.StatusOK {
 		t.Fatalf("list: %d %s", status, body)
 	}
-	list := apitest.Decode[wire.IntegrationList](t, &http.Response{Body: io.NopCloser(strings.NewReader(body))})
-	for _, i := range list.Integrations {
+	return apitest.Decode[wire.IntegrationList](t, &http.Response{Body: io.NopCloser(strings.NewReader(body))}).Integrations
+}
+
+func getIntegration(t *testing.T, w *secretsWorld, key string) wire.Integration {
+	t.Helper()
+	for _, i := range getIntegrations(t, w) {
 		if i.Key == key {
 			return i
 		}
