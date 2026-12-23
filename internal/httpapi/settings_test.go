@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"slices"
+	"sync"
 	"testing"
 
 	"github.com/coltoneshaw/homedashboard/internal/apitest"
@@ -160,5 +161,27 @@ func TestSettingsFieldsOptional(t *testing.T) {
 				t.Fatalf("settings: %+v, want %+v", got, tc.want)
 			}
 		})
+	}
+}
+
+// Two partial saves of different fields at once both stay: a save never puts
+// back the old value of a field it did not send.
+func TestSettingsPartialSavesDoNotUndoEachOther(t *testing.T) {
+	t.Parallel()
+	ts := newTestServer(t)
+	parent := ts.AsParent(t)
+	for round := range 40 {
+		idle, weekday := 100+round, round%7+1
+		var wg sync.WaitGroup
+		for _, in := range []wire.SettingsInput{{IdleSeconds: ref(idle)}, {ResetWeekday: ref(weekday)}} {
+			wg.Go(func() {
+				apitest.WantStatus(t, apitest.Do(t, parent, http.MethodPut, "/api/v1/settings", in), http.StatusOK)
+			})
+		}
+		wg.Wait()
+		got := apitest.Decode[wire.Settings](t, apitest.Do(t, parent, http.MethodGet, "/api/v1/settings", nil))
+		if got.IdleSeconds != idle || got.ResetWeekday != weekday {
+			t.Fatalf("round %d: want idle %d and weekday %d, got %+v", round, idle, weekday, got)
+		}
 	}
 }

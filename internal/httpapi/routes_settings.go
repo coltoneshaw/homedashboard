@@ -2,6 +2,7 @@ package httpapi
 
 import (
 	"context"
+	"errors"
 	"net/http"
 
 	"github.com/coltoneshaw/homedashboard/internal/kit"
@@ -64,43 +65,45 @@ func (s *Server) updateSettings(ctx context.Context, in *updateSettingsInput) (*
 	if in.Body.ClearPlace && in.Body.Latitude != nil {
 		return nil, huma.Error422UnprocessableEntity("clearPlace cannot be sent with a latitude and longitude")
 	}
-	cur, err := s.db.SettingsGet(ctx)
-	if err != nil {
-		return nil, kit.Fail(ctx, s.log, err)
-	}
-	// A field left out is kept as it is.
-	p := store.SettingsParams{
-		Timezone:     cur.Timezone,
-		ResetWeekday: cur.ResetWeekday,
-		DinnerTime:   cur.DinnerTime,
-		IdleSeconds:  cur.IdleSeconds,
-		Latitude:     cur.Latitude,
-		Longitude:    cur.Longitude,
-	}
-	if in.Body.Timezone != nil {
-		p.Timezone = *in.Body.Timezone
-	}
-	if in.Body.ResetWeekday != nil {
-		p.ResetWeekday = *in.Body.ResetWeekday
-	}
-	if in.Body.DinnerTime != nil {
-		dinner, err := dates.ParseTimeOfDay(*in.Body.DinnerTime)
-		if err != nil {
-			return nil, huma.Error422UnprocessableEntity("dinnerTime must be a time, as HH:MM")
+	st, err := s.db.SettingsChange(ctx, func(cur store.Settings) (store.SettingsParams, error) {
+		// A field left out is kept as it is.
+		p := store.SettingsParams{
+			Timezone:     cur.Timezone,
+			ResetWeekday: cur.ResetWeekday,
+			DinnerTime:   cur.DinnerTime,
+			IdleSeconds:  cur.IdleSeconds,
+			Latitude:     cur.Latitude,
+			Longitude:    cur.Longitude,
 		}
-		p.DinnerTime = dinner
-	}
-	if in.Body.IdleSeconds != nil {
-		p.IdleSeconds = *in.Body.IdleSeconds
-	}
-	switch {
-	case in.Body.ClearPlace:
-		p.Latitude, p.Longitude = nil, nil
-	case in.Body.Latitude != nil:
-		p.Latitude, p.Longitude = in.Body.Latitude, in.Body.Longitude
-	}
-	st, err := s.db.SettingsUpdate(ctx, p)
+		if in.Body.Timezone != nil {
+			p.Timezone = *in.Body.Timezone
+		}
+		if in.Body.ResetWeekday != nil {
+			p.ResetWeekday = *in.Body.ResetWeekday
+		}
+		if in.Body.DinnerTime != nil {
+			dinner, err := dates.ParseTimeOfDay(*in.Body.DinnerTime)
+			if err != nil {
+				return store.SettingsParams{}, huma.Error422UnprocessableEntity("dinnerTime must be a time, as HH:MM")
+			}
+			p.DinnerTime = dinner
+		}
+		if in.Body.IdleSeconds != nil {
+			p.IdleSeconds = *in.Body.IdleSeconds
+		}
+		switch {
+		case in.Body.ClearPlace:
+			p.Latitude, p.Longitude = nil, nil
+		case in.Body.Latitude != nil:
+			p.Latitude, p.Longitude = in.Body.Latitude, in.Body.Longitude
+		}
+		return p, nil
+	})
 	if err != nil {
+		var he huma.StatusError
+		if errors.As(err, &he) {
+			return nil, err
+		}
 		return nil, kit.Fail(ctx, s.log, err)
 	}
 	return &settingsOutput{Body: toWireSettings(st, true)}, nil
