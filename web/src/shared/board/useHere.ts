@@ -176,7 +176,7 @@ without that parent's PIN, and never acts as them.
 | A kid       | Anyone else                | as `useSay`, then their page        |
 | A parent    | Their own                  | acting ends, their page             |
 | A parent    | A kid                      | acts for that kid, the kid's page   |
-| A parent    | The other parent           | that parent's page, no PIN, no acting |
+| A parent    | The other parent           | that parent's page, no PIN, acting ends |
 
 Nothing opens when the pad is dismissed or the server says no.
 */
@@ -186,6 +186,8 @@ function useFaceTap(): (id: number, go?: () => void) => void {
   return (id, go) => {
     const tapped = family.people.find((each) => each.id === id);
     if (tapped?.isKid === false && person?.isKid === false && tapped.id !== person.id) {
+      // Acting for a kid ends: nothing on the other parent's page is the kid's.
+      changeHere({ actingForId: undefined });
       go?.();
       return;
     }

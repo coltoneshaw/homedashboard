@@ -48,6 +48,8 @@ interface Wall {
   personId?: number | undefined;
   isLocked: boolean;
   deviceKind: 'wall' | 'browser';
+  // The server says no to a face sign-in, as it may for a reason of its own.
+  isFaceRefused?: boolean;
 }
 
 /**
@@ -108,6 +110,7 @@ function wallServer(start: Partial<Wall> = {}) {
     'POST /session/face': ({ body }) => {
       log.push(`face ${String(body.personId)}`);
       if (wall.deviceKind !== 'wall') return refuse(409, 'On this screen you need a PIN.');
+      if (wall.isFaceRefused === true) return refuse(403, 'Not now.');
       wall.personId = body.personId;
       return who();
     },
@@ -230,6 +233,17 @@ describe('a face in the dock', () => {
     },
     {
       who: 'nobody',
+      face: 'Fi',
+      note: 'the server refuses the face sign-in: nobody signs in, nothing opens',
+      start: { isFaceRefused: true },
+      pin: null,
+      at: '/today',
+      forId: undefined,
+      pillWords: null,
+      log: [`face ${String(FI)}`],
+    },
+    {
+      who: 'nobody',
       face: 'Alex',
       note: 'the right PIN',
       start: {},
@@ -328,6 +342,18 @@ describe('a face in the dock', () => {
       log: [],
     },
     {
+      who: 'a parent acting for a kid',
+      first: 'Fi',
+      face: 'Jo',
+      note: "the other parent: acting ends, so nothing there is the kid's",
+      start: { personId: ALEX },
+      pin: null,
+      at: `/me/${String(JO)}`,
+      forId: ALEX,
+      pillWords: 'Alex',
+      log: [],
+    },
+    {
       who: 'a parent',
       face: 'Signed in: Alex',
       note: 'their own pill',
@@ -340,43 +366,51 @@ describe('a face in the dock', () => {
     },
   ] as const;
 
-  it.each(rows)(
-    '$who taps $face ($note)',
-    async ({ start, face, pin, at, forId, pillWords, log }) => {
-      const server = wallServer(start);
-      const startId = 'personId' in start ? start.personId : undefined;
-      renderScreen();
-      await screen.findByText('Family from the server');
-      if (startId !== undefined) await screen.findByText(`For ${String(startId)}`);
-      await tap(face);
-      if (pin === 'close') {
-        const pad = await screen.findByRole('dialog', { name: "Alex's PIN" });
-        await userEvent.keyboard('{Escape}');
-        await waitFor(() => {
-          expect(pad).not.toBeInTheDocument();
-        });
-      } else if (pin !== null) {
-        const pad = await screen.findByRole('dialog', { name: "Alex's PIN" });
-        await typePin(pin);
-        if (pin === '2222')
-          expect(await within(pad).findByText('Wrong PIN. 4 tries left.')).toBeVisible();
-      }
-      expect(await screen.findByText(`At ${at}`)).toBeVisible();
-      expect(
-        await screen.findByText(`For ${forId === undefined ? 'nobody' : String(forId)}`),
-      ).toBeVisible();
-      if (pillWords === null) {
-        expect(dock().queryByRole('button', { name: /^Signed in/ })).not.toBeInTheDocument();
-        expect(dock().queryByRole('button', { name: 'Done' })).not.toBeInTheDocument();
-      } else {
-        expect(await pill(pillWords)).toBeVisible();
-        expect(dock().getByRole('button', { name: 'Done' })).toBeVisible();
-      }
+  it.each(rows)('$who taps $face ($note)', async (row) => {
+    const { start, face, pin, at, forId, pillWords, log } = row;
+    const server = wallServer(start);
+    const startId = 'personId' in start ? start.personId : undefined;
+    renderScreen();
+    await screen.findByText('Family from the server');
+    if (startId !== undefined) await screen.findByText(`For ${String(startId)}`);
+    // A tap before the one the row is about: a parent starts acting for a kid.
+    if ('first' in row) {
+      await tap(row.first);
+      await pill(`Alex for ${row.first}`);
+    }
+    await tap(face);
+    if (pin === 'close') {
+      const pad = await screen.findByRole('dialog', { name: "Alex's PIN" });
+      await userEvent.keyboard('{Escape}');
+      await waitFor(() => {
+        expect(pad).not.toBeInTheDocument();
+      });
+    } else if (pin !== null) {
+      const pad = await screen.findByRole('dialog', { name: "Alex's PIN" });
+      await typePin(pin);
+      if (pin === '2222')
+        expect(await within(pad).findByText('Wrong PIN. 4 tries left.')).toBeVisible();
+    }
+    // What the server was sent, then a moment for its answer to land: a page must not open after a refusal.
+    await waitFor(() => {
       expect(server.log).toEqual(log);
-      // A parent stays themselves: acting for a kid, or on the other parent's page.
-      if (startId === ALEX) expect(server.wall.personId).toBe(ALEX);
-    },
-  );
+    });
+    await new Promise((resolve) => setTimeout(resolve, 150));
+    expect(await screen.findByText(`At ${at}`)).toBeVisible();
+    expect(
+      await screen.findByText(`For ${forId === undefined ? 'nobody' : String(forId)}`),
+    ).toBeVisible();
+    if (pillWords === null) {
+      expect(dock().queryByRole('button', { name: /^Signed in/ })).not.toBeInTheDocument();
+      expect(dock().queryByRole('button', { name: 'Done' })).not.toBeInTheDocument();
+    } else {
+      expect(await pill(pillWords)).toBeVisible();
+      expect(dock().getByRole('button', { name: 'Done' })).toBeVisible();
+    }
+    expect(server.log).toEqual(log);
+    // A parent stays themselves: acting for a kid, or on the other parent's page.
+    if (startId === ALEX) expect(server.wall.personId).toBe(ALEX);
+  });
 
   it('ends acting with one press on the pill', async () => {
     const server = wallServer({ personId: ALEX });
