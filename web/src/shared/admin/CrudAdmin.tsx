@@ -45,12 +45,25 @@ interface CrudAdminProperties<Row extends { id: string }> {
   section draws its own way to add.
   */
   onStartAdd?: () => void;
-  onAdd: (row: Row) => void;
-  onSave: (row: Row) => void;
+  /**
+  Sends a new row. Return the request's promise and the dialog stays open
+  until it resolves; on a refusal it stays open with the values kept and the
+  server's sentence in the form. Returning nothing closes it at once.
+  */
+  onAdd: (row: Row) => unknown;
+  /**
+  Sends a changed row, the same way as `onAdd`.
+  */
+  onSave: (row: Row) => unknown;
   /**
   Left out, a row cannot be removed here: a goal is closed, not deleted.
   */
   onRemove?: (id: string) => void;
+  /**
+  Brings a row's answers back into line after each change in the form, when
+  one answer limits another.
+  */
+  settle?: (row: Row) => Row;
   /**
   Narrow screens show each row as a card, so its buttons stay in reach.
   */
@@ -76,15 +89,44 @@ export function CrudAdmin<Row extends { id: string }>({
   onAdd,
   onSave,
   onRemove,
+  settle,
   isStacking = false,
   children,
 }: CrudAdminProperties<Row>) {
   const [draft, setDraft] = useState<Row>();
   const [removing, setRemoving] = useState<Row>();
+  const [refusal, setRefusal] = useState<string>();
+  const [isSending, setSending] = useState(false);
 
-  const open = setDraft;
+  const open = (row: Row | undefined) => {
+    setRefusal(undefined);
+    setDraft(row);
+  };
+  const close = () => {
+    setRefusal(undefined);
+    setDraft(undefined);
+  };
   const isNew = draft?.id === '';
   const editing = rows.find((row) => row.id === draft?.id);
+
+  const submit = async (row: Row) => {
+    if (isSending) return;
+    const sent: unknown = isNew ? onAdd(row) : onSave(row);
+    if (!(sent instanceof Promise)) {
+      close();
+      return;
+    }
+    setRefusal(undefined);
+    setSending(true);
+    try {
+      await sent;
+      close();
+    } catch (error: unknown) {
+      setRefusal(error instanceof Error ? error.message : 'That did not save.');
+    } finally {
+      setSending(false);
+    }
+  };
 
   return (
     <Stack gap="md">
@@ -141,9 +183,7 @@ export function CrudAdmin<Row extends { id: string }>({
 
       <Dialog
         opened={draft !== undefined}
-        onClose={() => {
-          setDraft(undefined);
-        }}
+        onClose={close}
         title={isNew || !editing ? addLabel : `Edit ${nameOf(editing)}`}
       >
         {draft && (
@@ -152,15 +192,15 @@ export function CrudAdmin<Row extends { id: string }>({
             key={draft.id}
             fields={fields}
             value={draft}
-            onChange={setDraft}
+            onChange={(row) => {
+              setDraft(settle ? settle(row) : row);
+            }}
+            isBusy={isSending}
+            error={refusal}
             onSubmit={(row) => {
-              if (isNew) onAdd(row);
-              else onSave(row);
-              setDraft(undefined);
+              void submit(row);
             }}
-            onCancel={() => {
-              setDraft(undefined);
-            }}
+            onCancel={close}
           />
         )}
       </Dialog>

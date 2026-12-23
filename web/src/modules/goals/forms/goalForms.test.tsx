@@ -4,7 +4,14 @@ import { describe, expect, it, vi } from 'vitest';
 import type { GoalChange, GoalNew } from '@/lib/wire';
 import { goalsStubs } from '@/test/goalsHousehold';
 import { renderModule, renderUi, refuse, stubApi } from '@/test/renderUi';
-import { goal, goalDetail, goalType, goalTypeList, personList } from '@/test/wireFixtures';
+import {
+  goal,
+  goalDetail,
+  goalType,
+  goalTypeList,
+  goalUnit,
+  personList,
+} from '@/test/wireFixtures';
 import { GoalSheetView } from '../GoalSheetView';
 import { goalsModule } from '../module';
 
@@ -86,25 +93,178 @@ describe('Add goal', () => {
     expect(made).toHaveLength(0);
   });
 
-  it('offers no list kind, which needs steps this form cannot take', async () => {
+  const kinds = {
+    count: goalType({ unit: goalUnit({ label: '' }) }),
+    habit: goalType({
+      key: 'habit',
+      label: 'Habit',
+      frames: ['repeating'],
+      periods: ['day', 'week', 'month'],
+      rhythms: ['each', 'day', 'week', 'month'],
+      unit: goalUnit({ label: 'times' }),
+    }),
+    measure: goalType({
+      key: 'measure',
+      label: 'Measure',
+      shape: 'level',
+      frames: ['by_date', 'year', 'open'],
+      periods: [],
+      unit: goalUnit({ label: '' }),
+    }),
+    checklist: goalType({
+      key: 'checklist',
+      label: 'Checklist',
+      shape: 'steps',
+      frames: ['by_date', 'year', 'open'],
+      periods: [],
+      rhythms: ['each'],
+    }),
+    countdown: goalType({
+      key: 'countdown',
+      label: 'Countdown',
+      shape: 'date',
+      frames: ['by_date'],
+      periods: [],
+      rhythms: [],
+    }),
+  };
+
+  it.each([
+    {
+      kind: 'Count',
+      fill: { Target: '10' },
+      sent: { typeKey: 'count', frame: 'year', rhythm: 'month', targetMilli: 10_000 },
+      absent: ['period', 'steps', 'dueOn'],
+    },
+    {
+      kind: 'Count',
+      pick: { 'Time frame': 'Repeats' },
+      fill: { Target: '3', Unit: 'books' },
+      sent: {
+        typeKey: 'count',
+        frame: 'repeating',
+        period: 'week',
+        rhythm: 'week',
+        targetMilli: 3000,
+        unitLabel: 'books',
+      },
+      absent: ['dueOn'],
+    },
+    {
+      kind: 'Habit',
+      fill: { Target: '4' },
+      sent: {
+        typeKey: 'habit',
+        frame: 'repeating',
+        period: 'week',
+        rhythm: 'week',
+        targetMilli: 4000,
+      },
+      absent: ['unitLabel', 'dueOn'],
+    },
+    {
+      kind: 'Measure',
+      pick: { 'Time frame': 'No end' },
+      fill: { Target: '165', 'Starts at': '180', Unit: 'lb' },
+      sent: {
+        typeKey: 'measure',
+        frame: 'open',
+        rhythm: 'whole',
+        targetMilli: 165_000,
+        startMilli: 180_000,
+        unitLabel: 'lb',
+      },
+      absent: ['period', 'steps'],
+    },
+    {
+      kind: 'Checklist',
+      fill: { Steps: 'Book the tent\n\n Pack the car ' },
+      sent: {
+        typeKey: 'checklist',
+        frame: 'year',
+        steps: [
+          { title: 'Book the tent', isGate: false },
+          { title: 'Pack the car', isGate: false },
+        ],
+      },
+      absent: ['rhythm', 'period', 'targetMilli'],
+    },
+    {
+      kind: 'Countdown',
+      fill: { 'By when': '2027-07-12' },
+      sent: { typeKey: 'countdown', frame: 'by_date', dueOn: '2027-07-12' },
+      absent: ['rhythm', 'period', 'targetMilli', 'steps'],
+    },
+  ] as {
+    kind: string;
+    pick?: Record<string, string>;
+    fill: Record<string, string>;
+    sent: Partial<GoalNew>;
+    absent: string[];
+  }[])(
+    'saves a $kind with only what the server takes',
+    async ({ kind, pick = {}, fill, sent, absent }) => {
+      const { made, api } = writes();
+      renderModule(goalsModule, {
+        at: '/goals',
+        api: {
+          ...goalsStubs(),
+          ...api,
+          'GET /goal-types': () => goalTypeList({ types: Object.values(kinds) }),
+        },
+      });
+      await user.click(await screen.findByRole('button', { name: 'Add goal' }));
+      const dialog = await screen.findByRole('dialog', { name: 'Add goal' });
+      await user.type(within(dialog).getByRole('textbox', { name: /Goal/ }), 'Something');
+      await user.selectOptions(within(dialog).getByLabelText('Kind'), kind);
+      for (const [label, option] of Object.entries(pick)) {
+        await user.selectOptions(within(dialog).getByLabelText(label), option);
+      }
+      for (const [label, text] of Object.entries(fill)) {
+        const field = within(dialog).getByLabelText(new RegExp(`^${label}`));
+        await user.type(field, text);
+      }
+      await user.click(within(dialog).getByRole('button', { name: 'Add goal' }));
+      await waitFor(() => {
+        expect(made).toHaveLength(1);
+      });
+      expect(made[0]).toMatchObject(sent);
+      for (const key of absent) {
+        expect(made[0]).not.toHaveProperty(key);
+      }
+    },
+  );
+
+  it('keeps the form open with its values when the server refuses', async () => {
+    renderModule(goalsModule, {
+      at: '/goals',
+      api: { ...goalsStubs(), 'POST /goals': () => refuse(422, 'Give it a target.') },
+    });
+    await user.click(await screen.findByRole('button', { name: 'Add goal' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Add goal' });
+    await user.type(within(dialog).getByRole('textbox', { name: /Goal/ }), 'Swim');
+    await user.type(within(dialog).getByRole('textbox', { name: /Target/ }), '5');
+    await user.click(within(dialog).getByRole('button', { name: 'Add goal' }));
+    expect(await within(dialog).findByText('Give it a target.')).toBeVisible();
+    expect(within(dialog).getByRole('textbox', { name: /Goal/ })).toHaveValue('Swim');
+  });
+
+  it('offers only the pace a repeating goal can keep', async () => {
     renderModule(goalsModule, {
       at: '/goals',
       api: {
         ...goalsStubs(),
-        'GET /goal-types': () =>
-          goalTypeList({
-            types: [
-              goalType({ key: 'count', label: 'Count' }),
-              goalType({ key: 'list', label: 'List', shape: 'steps' }),
-            ],
-          }),
+        'GET /goal-types': () => goalTypeList({ types: [kinds.count] }),
       },
     });
     await user.click(await screen.findByRole('button', { name: 'Add goal' }));
     const dialog = await screen.findByRole('dialog', { name: 'Add goal' });
-    const kind = within(dialog).getByLabelText('Kind');
-    expect(within(kind).getByRole('option', { name: 'Count' })).toBeInTheDocument();
-    expect(within(kind).queryByRole('option', { name: 'List' })).not.toBeInTheDocument();
+    await user.selectOptions(within(dialog).getByLabelText('Time frame'), 'Repeats');
+    await user.selectOptions(within(dialog).getByLabelText('Repeats'), 'Each week');
+    const pace = within(dialog).getByLabelText('Keep pace');
+    expect(within(pace).getByRole('option', { name: 'Each week' })).toBeInTheDocument();
+    expect(within(pace).queryByRole('option', { name: 'Each month' })).not.toBeInTheDocument();
+    expect(within(pace).queryByRole('option', { name: 'All at once' })).not.toBeInTheDocument();
   });
 
   it.each([

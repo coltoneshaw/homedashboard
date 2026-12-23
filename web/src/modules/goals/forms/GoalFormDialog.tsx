@@ -8,6 +8,7 @@ import { useGoalTypes } from '../api/useGoalTypes';
 import { useMakeGoal } from '../api/useMakeGoal';
 import { blankDraft, changeOf, draftOf, goalFields, newGoalOf } from './goalDraft';
 import type { GoalDraft } from './goalDraft';
+import { settle } from './newGoal';
 
 interface GoalFormDialogProperties {
   isOpen: boolean;
@@ -70,7 +71,9 @@ function GoalFormBody({ goal, owners = [], onClose }: GoalFormDialogProperties) 
     <Form
       fields={fields}
       value={shown}
-      onChange={setDraft}
+      onChange={(next) => {
+        setDraft(settle(next, typeList));
+      }}
       isBusy={attempt.isPending}
       error={attempt.error?.message}
       onCancel={onClose}

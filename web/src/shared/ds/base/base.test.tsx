@@ -593,14 +593,18 @@ describe('Dialog and the Form in it', () => {
       );
       const dialog = screen.getByRole('dialog', { name: 'Edit' });
       expect(dialog).toHaveStyle({ display: 'flex' });
-      expect(dialog.querySelector('.mantine-Modal-body')).toHaveStyle({ overflowY: 'auto' });
+      expect(dialog.querySelector('.mantine-Modal-body')).toHaveStyle({ display: 'flex' });
       const save = within(dialog).getByRole('button', { name: 'Save' });
       expect(save).toBeVisible();
-      expect(save.parentElement).toHaveStyle({ position: 'sticky' });
+      // The foot sits after the scrolling fields, not over them.
+      expect(save.parentElement).not.toHaveStyle({ position: 'sticky' });
+      const scroller = save.closest('form')?.firstElementChild;
+      expect(scroller).toHaveStyle({ overflowY: 'auto' });
+      expect(scroller).not.toContainElement(save);
     },
   );
 
-  it('pins the foot only inside a dialog', () => {
+  it('keeps the foot in the page outside a dialog', () => {
     renderUi(form);
     expect(screen.getByRole('button', { name: 'Save' }).parentElement).not.toHaveStyle({
       position: 'sticky',

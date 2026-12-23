@@ -93,7 +93,10 @@ describe('GoalsAdmin', () => {
     await userEvent.type(within(dialog).getByRole('textbox', { name: 'Goal' }), 'Camp out');
     await userEvent.selectOptions(within(dialog).getByRole('combobox', { name: 'Kind' }), kind);
     await userEvent.type(within(dialog).getByRole('textbox', { name: /Target/ }), '12');
-    if (due !== '') await userEvent.type(within(dialog).getByLabelText('By when'), due);
+    if (due !== '') {
+      await userEvent.selectOptions(within(dialog).getByLabelText('Time frame'), 'By a day');
+    }
+    if (due !== '') await userEvent.type(within(dialog).getByLabelText(/By when/), due);
     await userEvent.click(within(dialog).getByRole('button', { name: 'Save' }));
     await screen.findByRole('row', { name: /Read twelve books/ });
     expect(server.made).toHaveLength(1);
@@ -101,6 +104,7 @@ describe('GoalsAdmin', () => {
       title: 'Camp out',
       typeKey: 'count',
       frame,
+      rhythm: 'month',
       targetMilli: 12_000,
       audience: 'household',
       ownerIds: [],
@@ -171,8 +175,9 @@ describe('GoalsAdmin', () => {
       await userEvent.type(within(dialog).getByRole('textbox', { name: /Target/ }), '4');
     }
     await userEvent.click(within(dialog).getByRole('button', { name: 'Save' }));
-    expect(await screen.findByText('That did not save')).toBeVisible();
-    expect(screen.getByText(sentence)).toBeVisible();
+    // The dialog stays open with what was typed, and says why.
+    expect(await within(dialog).findByText(sentence)).toBeVisible();
+    expect(within(dialog).getByRole('textbox', { name: 'Goal' })).toHaveValue('Camp out');
   });
 
   it.each([
