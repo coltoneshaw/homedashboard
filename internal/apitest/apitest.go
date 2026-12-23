@@ -20,6 +20,7 @@ import (
 	"net/http/httptest"
 	"net/url"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -63,7 +64,7 @@ type Env struct {
 	Src *home.Sources
 
 	family  []store.Person
-	devices int
+	devices atomic.Int64 // counts the devices and tokens made; tests may make them in parallel
 }
 
 // Parts is what a server is built from, handed to whoever builds it.
@@ -233,9 +234,9 @@ func (ts *Env) Anonymous() *Client {
 // signed in.
 func (ts *Env) AsDevice(t *testing.T) *Client {
 	t.Helper()
-	ts.devices++
+	n := ts.devices.Add(1)
 	added, code, err := ts.Auth.DeviceAdd(t.Context(), store.DeviceParams{
-		Name: fmt.Sprintf("Test device %d", ts.devices), Kind: "wall",
+		Name: fmt.Sprintf("Test device %d", n), Kind: "wall",
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -273,8 +274,8 @@ func (ts *Env) AsParent(t *testing.T) *Client {
 // AsService returns a client holding a new service token with the scope.
 func (ts *Env) AsService(t *testing.T, scope string) *Client {
 	t.Helper()
-	ts.devices++
-	_, secret, err := ts.Auth.APITokenAdd(t.Context(), fmt.Sprintf("Test token %d", ts.devices), scope)
+	n := ts.devices.Add(1)
+	_, secret, err := ts.Auth.APITokenAdd(t.Context(), fmt.Sprintf("Test token %d", n), scope)
 	if err != nil {
 		t.Fatal(err)
 	}

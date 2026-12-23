@@ -61,9 +61,9 @@ func groupH() []scoreCase {
 		// 30 January, 14 February, 1, 16 and 31 March.
 		{name: "a_checklist_of_six_by_a_date", def: checklist("2027-01-01", "2027-03-31"), steps: undatedSteps(6), moments: []moment{
 			{on: "2027-01-15", want: []check{family(FamilyAddsUp), due("0"), of("6"), health(NoHealth, ReasonNotStarted), askStep(1, "2027-01-15")}},
-			{on: "2027-01-16", want: []check{due("1"), short(1000), health(Push, ReasonNone), askStep(1, "2027-01-15")}},
+			{on: "2027-01-16", want: []check{due("1"), short(1000), health(Push, ReasonNone), askStep(1, "2027-01-16")}},
 			{on: "2027-01-31", want: []check{due("2"), health(Behind, ReasonNone)}},
-			{on: "2027-01-31", entries: firstDone(1), want: []check{due("2"), done("1"), health(Push, ReasonNone), askStep(2, "2027-01-30"), share("1")}},
+			{on: "2027-01-31", entries: firstDone(1), want: []check{due("2"), done("1"), health(Push, ReasonNone), askStep(2, "2027-01-31"), share("1")}},
 			{on: "2027-02-15", entries: firstDone(3), want: []check{due("3"), health(OnTrack, ReasonNone), askStep(4, "2027-03-01")}},
 			{on: "2027-03-02", entries: firstDone(3), want: []check{due("4"), health(Push, ReasonNone)}},
 			{on: "2027-03-17", entries: firstDone(3), want: []check{due("5"), health(Behind, ReasonNone)}},
@@ -96,7 +96,7 @@ func groupH() []scoreCase {
 			{on: "2027-02-20", entries: firstDone(2), want: []check{done("2"), of("2"), due("1"), perMilleIs(1000), health(OnTrack, ReasonNone), reached(false), noAsk}},
 			{on: "2027-04-01", entries: firstDone(2), want: []check{due("2"), of("2"), reached(false), health(Behind, ReasonOverdue)}},
 			{on: "2027-02-20", entries: append(firstDone(2), stepDone("2027-02-19", 9)), want: []check{done("2"), of("2"), health(OnTrack, ReasonReached), reached(true)}},
-			{on: "2027-02-20", entries: []Entry{stepDone("2027-02-19", 9)}, want: []check{done("0"), due("1"), health(Push, ReasonNone), reached(false), askStep(1, "2027-02-14")}},
+			{on: "2027-02-20", entries: []Entry{stepDone("2027-02-19", 9)}, want: []check{done("0"), due("1"), health(Push, ReasonNone), reached(false), askStep(1, "2027-02-20")}},
 		}},
 		{name: "no_dates_at_all", def: open, steps: shuffled, moments: []moment{
 			{on: "2027-02-01", entries: []Entry{stepDone("2027-01-20", 11)}, want: []check{

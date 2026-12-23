@@ -1093,7 +1093,7 @@ export interface GoalStreak {
   count: number /* int */;
   best: number /* int */;
   /**
-   * Label is the count in the goal's window: "5 wk", "12 days".
+   * Label is the count in the goal's window: "5 week streak", "1 day streak".
    */
   label: string;
 }
