@@ -207,7 +207,11 @@ func (s *Service) loadImage(ctx context.Context, r *recipe) (keptImage, error) {
 		s.loading[r.ID] = done
 		s.mu.Unlock()
 
-		k, err := s.fetchImage(ctx, r)
+		// A read that finished while this one was on its way has kept it.
+		k, err := getImage(ctx, s.deps.DB, r.ID)
+		if err != nil || k.Token != r.ImageToken {
+			k, err = s.fetchImage(ctx, r)
+		}
 		s.mu.Lock()
 		delete(s.loading, r.ID)
 		s.mu.Unlock()

@@ -146,7 +146,7 @@ func seedGroceries(ctx context.Context, env *seed.Env, people map[string]int64) 
 		{name: "Carrots", unit: "lb", milli: 1500, forDate: day(0)},
 		{name: "Beef", unit: "lb", store: "Butcher", milli: 2000, forDate: day(1), by: "Alex"},
 		{name: "Paper towels"},
-		{name: "Bananas", milli: 6, ticked: true, by: "Jo"},
+		{name: "Bananas", milli: 6000, ticked: true, by: "Jo"},
 	}
 	for i := range items {
 		it := &items[i]
