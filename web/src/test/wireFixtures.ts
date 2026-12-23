@@ -67,6 +67,8 @@ import type {
   GoalEntry,
   GoalEntryList,
   GoalEntryLog,
+  PersonLog,
+  PersonLogEntry,
   Health,
   IdleAlbum,
   IdleAlbums,
@@ -367,6 +369,31 @@ export function integrationChoiceList(
   overrides: Partial<IntegrationChoiceList> = {},
 ): IntegrationChoiceList {
   return { choices: [integrationChoice()], ...overrides };
+}
+
+// ── A person's log ──────────────────────────────────
+
+/**
+One entry in Fi's log, a little before the fixtures' now. It names no one who did it: that is Fi herself.
+*/
+export function personLogEntry(overrides: Partial<PersonLogEntry> = {}): PersonLogEntry {
+  return {
+    id: 1,
+    personId: 3,
+    at: '2026-12-14T15:30:00Z',
+    module: 'me',
+    kind: 'given',
+    title: 'Jo gave you Pack the library books',
+    isParents: false,
+    ...overrides,
+  };
+}
+
+/**
+A page of a person's log: newest first, nothing older, nothing new.
+*/
+export function personLog(overrides: Partial<PersonLog> = {}): PersonLog {
+  return { entries: [personLogEntry()], more: false, hasNew: false, ...overrides };
 }
 
 // ── The log ─────────────────────────────────────────

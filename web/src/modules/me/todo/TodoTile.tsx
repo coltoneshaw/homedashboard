@@ -1,10 +1,13 @@
+import { IconCircleFilled } from '@tabler/icons-react';
 import { useFamily, useFrame, useOpenSheet } from '@/shared/board';
-import { FitList, Text, Tile } from '@/shared/ds';
+import { Button, FitList, Icon, Text, Tile } from '@/shared/ds';
 import { QueryState } from '@/shared/ui/QueryState';
 import type { PersonTodoList, Todo } from '@/lib/wire';
 import { useTodoList } from '../api/useTodoList';
 import { useTodoToggle } from '../api/useTodoToggle';
 import { TodoLine } from '../tasks/TodoRows';
+import { LOG_SHEET } from '../log/ids';
+import { useLogDot } from '../log/useLogDot';
 import { entriesOf, todosOf } from './entries';
 import { NoticeLine } from './NoticeLine';
 import { TODO_SHEET } from './ids';
@@ -22,6 +25,7 @@ function Body({
   const { toggle, dialogs } = useTodoToggle(todosOf(list, items), personId);
   const { open } = useOpenSheet();
   const entries = entriesOf(list, items, people, { isFull: false, withComingUp: false });
+  const hasNew = useLogDot(personId).data === true;
   return (
     <Tile
       label="To do"
@@ -30,6 +34,24 @@ function Body({
       onOpen={() => {
         open(TODO_SHEET, String(personId));
       }}
+      actions={
+        <Button
+          kind="bare"
+          size="compact-sm"
+          onClick={() => {
+            open(LOG_SHEET, String(personId));
+          }}
+          rightSection={
+            hasNew ? (
+              <span role="img" aria-label="New">
+                <Icon of={IconCircleFilled} size="xs" tone="active" />
+              </span>
+            ) : null
+          }
+        >
+          Log
+        </Button>
+      }
     >
       {list.left === 0 ? <Text tone="quiet">Nothing left today.</Text> : null}
       <FitList
