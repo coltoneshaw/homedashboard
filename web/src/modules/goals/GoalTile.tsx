@@ -1,10 +1,11 @@
-import { Stack } from '@mantine/core';
+import { Group, Stack } from '@mantine/core';
+import { IconCircle, IconCircleCheck } from '@tabler/icons-react';
 import { useFamily, useFrame, useOpenSheet, WidgetTile } from '@/shared/board';
 import type { WidgetProperties } from '@/shared/board';
-import type { Goal, GoalDetail, GoalEntry, GoalTrack } from '@/lib/wire';
+import type { Goal, GoalDetail, GoalEntry, GoalStep, GoalTrack } from '@/lib/wire';
 import { QueryState } from '@/shared/ui/QueryState';
 import { shortDay } from '@/lib/dates';
-import { MarkRow, Text } from '@/shared/ds';
+import { Icon, MarkRow, Text } from '@/shared/ds';
 import type { TileSize } from '@/shared/ds';
 import { useGoalEntries } from './api/useGoalEntries';
 import { useGoalSeries } from './api/useGoalSeries';
@@ -14,6 +15,30 @@ import { GoalDrawing } from './parts/GoalDrawing';
 import { GoalStatus } from './parts/GoalStatus';
 import { trackOrBare } from './parts/trackOf';
 import { useGoalLog } from './parts/useGoalLog';
+
+/**
+A checklist's steps, done ones ticked, as many as the tile has room for and how many are left out.
+*/
+function StepLines({ steps, most }: { steps: readonly GoalStep[]; most: number }) {
+  // What is still to do comes first; the standing line says how many are done.
+  const shown = steps.toSorted((a, b) => Number(a.isDone) - Number(b.isDone)).slice(0, most);
+  return (
+    <Stack gap="xs" role="list" aria-label="Steps" miw={0}>
+      {shown.map((step) => (
+        <Group key={step.id} gap="sm" wrap="nowrap" role="listitem" miw={0}>
+          <Icon
+            of={step.isDone ? IconCircleCheck : IconCircle}
+            tone={step.isDone ? 'active' : 'quiet'}
+            label={step.isDone ? 'Done' : 'To do'}
+          />
+          <Text lineClamp={1} miw={0} flex="1 1 0">
+            {step.title}
+          </Text>
+        </Group>
+      ))}
+    </Stack>
+  );
+}
 
 /**
 The tile's drawing for its size: the usual picture of the goal when small, the days of the window when there is room.
@@ -39,6 +64,10 @@ interface GoalTileViewProperties {
   */
   entries?: readonly GoalEntry[];
   /**
+  The steps of a checklist goal, drawn in place of a picture.
+  */
+  steps?: readonly GoalStep[];
+  /**
   Logging on it, left out in the gallery.
   */
   log?: ReturnType<typeof useGoalLog>;
@@ -54,7 +83,15 @@ and the streak; 2x1 adds the days of the window and what is still asked;
 2x2 adds the last windows, the last entries and the best streak. Also what
 the gallery shows, with made-up content.
 */
-function GoalTileView({ goal, track, size, entries = [], log, onOpen }: GoalTileViewProperties) {
+function GoalTileView({
+  goal,
+  track,
+  size,
+  steps,
+  entries = [],
+  log,
+  onOpen,
+}: GoalTileViewProperties) {
   const { people } = useFamily();
   const owners = people.filter((person) => goal.ownerIds.includes(person.id));
   const [only] = owners;
@@ -76,13 +113,17 @@ function GoalTileView({ goal, track, size, entries = [], log, onOpen }: GoalTile
         {...(size === '1x1' || display ? {} : { standing: track.standing })}
         {...(onOpen ? { onOpen } : {})}
       >
-        <GoalDrawing
-          goal={goal}
-          track={track}
-          isFilling={size === '1x1'}
-          {...(display ? { display } : {})}
-          {...(only && owners.length === 1 ? { color: only.color } : {})}
-        />
+        {steps ? (
+          <StepLines steps={steps} most={size === '2x2' ? 8 : 2} />
+        ) : (
+          <GoalDrawing
+            goal={goal}
+            track={track}
+            isFilling={size === '1x1'}
+            {...(display ? { display } : {})}
+            {...(only && owners.length === 1 ? { color: only.color } : {})}
+          />
+        )}
       </GoalCardContent>
       {size === '1x1' && streak ? (
         <Text size="sm" tone="quiet">
@@ -142,6 +183,7 @@ function Drawn({ goal, track, size }: { goal: GoalDetail; track: GoalTrack; size
       goal={goal}
       track={track}
       size={size}
+      {...(goal.shape === 'steps' && goal.steps.length > 0 ? { steps: goal.steps } : {})}
       entries={(entries.data?.entries ?? []).filter((entry) => !entry.isVoided)}
       {...(frame?.isArranging
         ? {}
