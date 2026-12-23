@@ -34,8 +34,8 @@ type Sight struct {
 	all      bool
 	personID int64
 	// wall is an enrolled screen with nobody signed in.
-	wall bool
-	rules    map[string]store.VisibilityRule
+	wall  bool
+	rules map[string]store.VisibilityRule
 	// kept is set once any Can answers no. It is a pointer so that every
 	// copy of the Sight (it is passed by value) records into the same one,
 	// and atomic because one request may ask from more than one goroutine.
