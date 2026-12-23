@@ -137,13 +137,16 @@ type event struct {
 	// about it and its page there; Guests who is invited.
 	Location, Notes, Link string
 	Guests                []guest
-	// PersonID, Shows and CanWrite are its feed's, read with it for the
-	// wall.
-	PersonID *int64
-	Shows    string
-	CanWrite bool
-	FeedName string
-	IsHealth bool
+	// PersonID, Shows, CanWrite and AccountID are its feed's, read with it
+	// for the wall. Granted is whether that account allowed events to be
+	// written, which only the service knows (grantEvents).
+	PersonID  *int64
+	Shows     string
+	CanWrite  bool
+	AccountID *int64
+	Granted   bool
+	FeedName  string
+	IsHealth  bool
 }
 
 // guest is someone invited to an event, and what they answered: yes, no,
@@ -155,13 +158,13 @@ type guest struct {
 
 // shownEventColumns are an event with what its feed says about showing it.
 const shownEventColumns = `e.id, e.feed_id, e.outside_ref, e.etag, e.series_ref, e.title, e.starts_at, e.ends_at, e.all_day,
-	f.person_id, f.shows, f.can_write AND f.account_id IS NOT NULL, e.location, e.notes, e.link, e.guests, f.name, f.is_health`
+	f.person_id, f.shows, f.can_write, f.account_id, e.location, e.notes, e.link, e.guests, f.name, f.is_health`
 
 func scanShownEvent(row store.Row) (event, error) {
 	var e event
 	var guests []byte
 	if err := row.Scan(&e.ID, &e.FeedID, &e.Ref, &e.Etag, &e.SeriesRef, &e.Title, &e.StartsAt, &e.EndsAt, &e.AllDay,
-		&e.PersonID, &e.Shows, &e.CanWrite, &e.Location, &e.Notes, &e.Link, &guests, &e.FeedName, &e.IsHealth); err != nil {
+		&e.PersonID, &e.Shows, &e.CanWrite, &e.AccountID, &e.Location, &e.Notes, &e.Link, &guests, &e.FeedName, &e.IsHealth); err != nil {
 		return e, err
 	}
 	if json.Unmarshal(guests, &e.Guests) != nil {

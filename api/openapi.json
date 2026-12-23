@@ -492,6 +492,16 @@
           "syncedAt": {
             "format": "date-time",
             "type": "string"
+          },
+          "writeBlock": {
+            "enum": [
+              "readOnlyCalendar",
+              "readOnlyGrant",
+              "notShown",
+              "private",
+              "notConnected"
+            ],
+            "type": "string"
           }
         },
         "required": [
@@ -579,7 +589,8 @@
           "reason": {
             "enum": [
               "never",
-              "lost"
+              "lost",
+              "readOnly"
             ],
             "type": "string"
           }

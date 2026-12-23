@@ -82,7 +82,7 @@ func TestAllDayNeverMergesWithTimed(t *testing.T) {
 func TestThreeCalendarsAreOneEventWithThreeSources(t *testing.T) {
 	t.Parallel()
 	family := copyOn(3, 30, nil, "Dinner", noon, noon.Add(time.Hour))
-	family.CanWrite = true
+	family.CanWrite, family.AccountID, family.Granted = true, ptr(1), true
 	got := merged(
 		copyOn(1, 10, ptr(2), "Dinner", noon, noon.Add(time.Hour)),
 		copyOn(2, 20, ptr(1), "Dinner", noon, noon.Add(time.Hour)),

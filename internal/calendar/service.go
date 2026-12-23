@@ -71,7 +71,7 @@ func (s *Service) Events(ctx context.Context, from, to dates.Date, viewer auth.P
 	if err != nil {
 		return nil, fmt.Errorf("calendar: events: %w", err)
 	}
-	kept, err := listShownEvents(ctx, s.deps.DB, from.Start(local.Loc), to.AddDays(1).Start(local.Loc))
+	kept, err := s.listShownEvents(ctx, from.Start(local.Loc), to.AddDays(1).Start(local.Loc))
 	if err != nil {
 		return nil, fmt.Errorf("calendar: events: %w", err)
 	}
@@ -105,7 +105,7 @@ func shown(e *event, local home.Local) home.Event {
 		ID: "feed-" + strconv.FormatInt(e.ID, 10), EntryID: e.ID, Title: e.Title,
 		Start: e.StartsAt.In(local.Loc), End: e.EndsAt.In(local.Loc), AllDay: e.AllDay,
 		Family: e.PersonID == nil, ShowInWeek: true, Display: "normal", Kind: "event",
-		Editable:  e.CanWrite && e.Shows == showsEverything,
+		Editable:  writeBlock(e.facts()) == "",
 		Repeating: e.SeriesRef != "",
 		PersonIDs: []int64{},
 	}
@@ -215,7 +215,8 @@ func (s *Service) listEvents(ctx context.Context, in *listEventsInput) (*eventsO
 }
 
 // notConnected is the active parents whose Google calendar is not being
-// read: no connection (never), or one that has failed on its last try (lost).
+// read: no connection (never), one that has failed on its last try (lost), or
+// one that was not allowed to write events (readOnly).
 func (s *Service) notConnected(ctx context.Context) ([]wire.CalendarNotConnected, error) {
 	people, err := s.deps.DB.PeopleList(ctx, true)
 	if err != nil {
@@ -225,9 +226,10 @@ func (s *Service) notConnected(ctx context.Context) ([]wire.CalendarNotConnected
 	if err != nil {
 		return nil, fmt.Errorf("calendar: not connected: %w", err)
 	}
-	lost := make(map[int64]bool, len(accounts))
+	type state struct{ lost, readOnly bool }
+	have := make(map[int64]state, len(accounts))
 	for i := range accounts {
-		lost[accounts[i].PersonID] = accounts[i].Failure != ""
+		have[accounts[i].PersonID] = state{lost: accounts[i].Failure != "", readOnly: !grantedEvents(accounts[i].Scopes)}
 	}
 	out := []wire.CalendarNotConnected{}
 	for i := range people {
@@ -235,11 +237,13 @@ func (s *Service) notConnected(ctx context.Context) ([]wire.CalendarNotConnected
 		if p.Role != auth.RoleParent {
 			continue
 		}
-		switch failed, connected := lost[p.ID]; {
+		switch st, connected := have[p.ID]; {
 		case !connected:
 			out = append(out, wire.CalendarNotConnected{PersonID: p.ID, Reason: "never"})
-		case failed:
+		case st.lost:
 			out = append(out, wire.CalendarNotConnected{PersonID: p.ID, Reason: "lost"})
+		case st.readOnly:
+			out = append(out, wire.CalendarNotConnected{PersonID: p.ID, Reason: "readOnly"})
 		}
 	}
 	return out, nil
@@ -270,26 +274,15 @@ type feedOutput struct {
 	Body wire.CalendarFeed
 }
 
-// readers is which parent each connection belongs to, by account.
-func (s *Service) readers(ctx context.Context) (map[int64]int64, error) {
-	accounts, err := s.deps.DB.IntegrationAccounts(ctx, Google)
-	if err != nil {
-		return nil, fmt.Errorf("calendar: feeds: %w", err)
-	}
-	out := make(map[int64]int64, len(accounts))
-	for i := range accounts {
-		out[accounts[i].ID] = accounts[i].PersonID
-	}
-	return out, nil
-}
-
-func toWireFeed(f *feed, readers map[int64]int64, counts map[int64]int) wire.CalendarFeed {
+func toWireFeed(f *feed, grants map[int64]grant, counts map[int64]int) wire.CalendarFeed {
+	block := writeBlock(f.facts(grants))
 	out := wire.CalendarFeed{
 		ID: f.ID, Name: f.Name, PersonID: f.PersonID, Shows: f.Shows, IsHealth: f.IsHealth, SyncedAt: f.PulledAt,
-		CanWrite: f.CanWrite && f.AccountID != nil, EventCount: counts[f.ID],
+		CanWrite: block == "", WriteBlock: block, EventCount: counts[f.ID],
 	}
 	if f.AccountID != nil {
-		if person, ok := readers[*f.AccountID]; ok {
+		if g, ok := grants[*f.AccountID]; ok {
+			person := g.PersonID
 			out.ReadAsPersonID = &person
 		}
 	}
@@ -301,7 +294,7 @@ func (s *Service) listFeeds(ctx context.Context, _ *struct{}) (*feedsOutput, err
 	if err != nil {
 		return nil, kit.Fail(ctx, s.deps.Log, err)
 	}
-	readers, err := s.readers(ctx)
+	grants, err := s.grants(ctx)
 	if err != nil {
 		return nil, kit.Fail(ctx, s.deps.Log, err)
 	}
@@ -311,7 +304,7 @@ func (s *Service) listFeeds(ctx context.Context, _ *struct{}) (*feedsOutput, err
 	}
 	out := &feedsOutput{Body: wire.CalendarFeedList{Feeds: make([]wire.CalendarFeed, 0, len(feeds))}}
 	for i := range feeds {
-		out.Body.Feeds = append(out.Body.Feeds, toWireFeed(&feeds[i], readers, counts))
+		out.Body.Feeds = append(out.Body.Feeds, toWireFeed(&feeds[i], grants, counts))
 	}
 	return out, nil
 }
@@ -353,7 +346,7 @@ func (s *Service) setFeed(ctx context.Context, in *setFeedInput) (*feedOutput, e
 			}
 		}
 	}
-	readers, err := s.readers(ctx)
+	grants, err := s.grants(ctx)
 	if err != nil {
 		return nil, kit.Fail(ctx, s.deps.Log, err)
 	}
@@ -361,7 +354,7 @@ func (s *Service) setFeed(ctx context.Context, in *setFeedInput) (*feedOutput, e
 	if err != nil {
 		return nil, kit.Fail(ctx, s.deps.Log, err)
 	}
-	return &feedOutput{Body: toWireFeed(&saved, readers, counts)}, nil
+	return &feedOutput{Body: toWireFeed(&saved, grants, counts)}, nil
 }
 
 // DayTopics are what an open screen reads again when the day changes
