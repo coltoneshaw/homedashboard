@@ -1,4 +1,4 @@
-import { screen, within } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 import type { PersonDetail, PersonInput } from '@/lib/wire';
@@ -9,6 +9,11 @@ import { PeopleAdmin } from './PeopleAdmin';
 /**
 A server that keeps the family the way the real one does.
 */
+/**
+How many deletes the family server refuses before it lets one through.
+*/
+const refusals = { delete: 0 };
+
 function familyServer() {
   let people: PersonDetail[] = [
     {
@@ -47,6 +52,7 @@ function familyServer() {
     },
   ];
   const sent: string[] = [];
+  refusals.delete = 0;
   const put = (id: number) => (asked: { body: PersonInput }) => {
     const input = asked.body;
     people = people.map((person) =>
@@ -84,6 +90,10 @@ function familyServer() {
       return new Response(null, { status: 204 });
     },
     'DELETE /people/{id}': () => {
+      if (refusals.delete > 0) {
+        refusals.delete -= 1;
+        return refuse(409, 'Fi still has chores. Move them first.');
+      }
       people = people.filter((person) => person.id !== 3);
       sent.push('remove 3');
       return new Response(null, { status: 204 });
@@ -170,5 +180,22 @@ describe('PeopleAdmin', () => {
       within(await screen.findByRole('dialog')).getByRole('button', { name: /Remove/ }),
     );
     expect(sent).toEqual(['change Fi', 'no pin for 1', 'remove 3']);
+  });
+
+  it('says why a person was not removed, in the question, and removes on a second try', async () => {
+    const sent = familyServer();
+    refusals.delete = 1;
+    renderUi(<PeopleAdmin />, { surface: 'admin' });
+    await userEvent.click(await screen.findByRole('button', { name: 'Remove Fi' }));
+    const question = await screen.findByRole('dialog', { name: 'Remove Fi?' });
+    await userEvent.click(within(question).getByRole('button', { name: 'Remove' }));
+    expect(
+      await within(question).findByText('Fi still has chores. Move them first.'),
+    ).toBeVisible();
+    expect(sent).not.toContain('remove 3');
+    await userEvent.click(within(question).getByRole('button', { name: 'Remove' }));
+    await waitFor(() => {
+      expect(sent).toContain('remove 3');
+    });
   });
 });
