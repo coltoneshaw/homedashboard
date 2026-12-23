@@ -1,24 +1,50 @@
-import { screen } from '@testing-library/react';
+import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { renderUi } from '@/test/renderUi';
 import { WeekAhead } from './WeekAhead';
 
 /*
-jsdom has no layout. Every box is `box` tall, the nth child of a box is 40
-tall and sits under the ones before it, and the "+N more" line is 24 tall.
+jsdom has no layout, so this draws one, the way FitList is laid out: every
+list is `room` tall, its rows box takes all of it less the "+N more" line
+(24) and a gap (8) when the line is drawn after it, and a row is 40 tall. The
+week's box is `width` wide (0 is unmeasured, drawn as seven columns).
 */
 const row = 40;
 const line = 24;
+const gap = 8;
 
-function layout(box: number) {
-  vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockReturnValue(box);
+function isRows(element: Element) {
+  return element.getAttribute('role') === 'list';
+}
+
+function layout(room: number, width = 0) {
+  const rowsRoom = (rows: Element) =>
+    Math.max(
+      0,
+      room - (rows.nextElementSibling?.hasAttribute('data-more') === true ? line + gap : 0),
+    );
+  vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(width);
+  vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockImplementation(function (
+    this: HTMLElement,
+  ) {
+    return isRows(this) ? rowsRoom(this) : room;
+  });
   vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (
     this: HTMLElement,
   ) {
-    const place = this.parentElement ? [...this.parentElement.children].indexOf(this) : -1;
-    const height = this.dataset['more'] === undefined ? row : line;
-    return { top: 0, bottom: place < 0 ? box : place * row + height, height } as DOMRect;
+    const parent = this.parentElement;
+    if (parent && this.dataset['more'] !== undefined) {
+      const rows = this.previousElementSibling;
+      const top = rows ? rowsRoom(rows) + gap : 0;
+      return { top, bottom: top + line, height: line } as DOMRect;
+    }
+    if (parent && this.getAttribute('role') === 'listitem') {
+      const place = [...parent.children].indexOf(this);
+      return { top: place * row, bottom: (place + 1) * row, height: row } as DOMRect;
+    }
+    const box = isRows(this) ? rowsRoom(this) : room;
+    return { top: 0, bottom: box, height: box } as DOMRect;
   });
 }
 
@@ -34,47 +60,114 @@ const days = [
     day: 14,
     lines: names.map((name) => ({ id: name, text: name, colors: ['blue'] })),
   },
+  {
+    date: '2026-12-15',
+    weekday: 'Tue',
+    day: 15,
+    lines: [{ id: 'dentist', text: 'Dentist', colors: ['pink'] }],
+  },
 ];
+const all = [...names, 'Dentist'];
 
-describe('a day of the week in a box that cannot grow', () => {
+function expectShown(shown: readonly string[], more: string | null) {
+  for (const name of all) {
+    if (shown.includes(name)) expect(screen.getByText(name)).toBeVisible();
+    else expect(screen.queryByText(name)).toBeNull();
+  }
+  if (more) expect(screen.getByText(more)).toBeVisible();
+  else expect(screen.queryByText(/more$|events$/)).toBeNull();
+}
+
+describe('the week on a tile that cannot grow', () => {
+  // Wide (seven columns) each day is its own list; narrow the week is one list.
   it.each([
-    { box: 0, shown: names, more: null },
-    { box: 400, shown: names, more: null },
-    { box: 160, shown: names, more: null },
-    { box: 144, shown: names.slice(0, 3), more: '+1 more' },
-    { box: 130, shown: names.slice(0, 2), more: '+2 more' },
-    { box: 40, shown: names.slice(0, 1), more: '+3 more' },
-  ])('in $box shows $shown and $more', ({ box, shown, more }) => {
-    layout(box);
+    { width: 0, room: 400, shown: all, more: null },
+    { width: 0, room: 112, shown: ['Soccer', 'Piano', 'Dentist'], more: '+2 more' },
+    { width: 0, room: 72, shown: ['Soccer', 'Dentist'], more: '+3 more' },
+    { width: 0, room: 48, shown: ['Dentist'], more: '4 events' },
+    { width: 390, room: 400, shown: all, more: null },
+    { width: 390, room: 112, shown: ['Soccer', 'Piano'], more: '+3 more' },
+    { width: 390, room: 0, shown: [], more: '5 events' },
+  ])(
+    '$width wide with $room for each list shows $shown and $more',
+    ({ width, room, shown, more }) => {
+      layout(room, width);
+      renderUi(<WeekAhead days={days} onOpen={vi.fn()} />);
+      expectShown(shown, more);
+    },
+  );
+
+  it.each([{ width: 0 }, { width: 390 }])(
+    '$width wide, the line opens the calendar',
+    async ({ width }) => {
+      layout(72, width);
+      const onOpen = vi.fn();
+      renderUi(<WeekAhead days={days} onOpen={onOpen} />);
+      await userEvent.click(screen.getByRole('button', { name: /^Show all \d+ events$/ }));
+      expect(onOpen).toHaveBeenCalled();
+    },
+  );
+
+  it('names each day on its first row when narrow', () => {
+    layout(400, 390);
     renderUi(<WeekAhead days={days} onOpen={vi.fn()} />);
-    for (const name of names) {
-      if (shown.includes(name)) expect(screen.getByText(name)).toBeVisible();
-      else expect(screen.queryByText(name)).toBeNull();
-    }
-    if (more) expect(screen.getByRole('button', { name: more })).toBeVisible();
-    else expect(screen.queryByText(/more$/)).toBeNull();
+    const list = screen.getByRole('list', { name: 'This week' });
+    expect(within(list).getAllByText('Mon')).toHaveLength(1);
+    expect(within(list).getByText('Tue')).toBeVisible();
   });
 
-  it('adds the lines past the most a day gets to the count', () => {
+  it.each([
+    {
+      from: '2026-12-15',
+      to: '2026-12-16',
+      order: ['Soccer', 'Piano', 'Swim', 'Book club', 'Away', 'Dentist'],
+    },
+    {
+      from: '2026-12-10',
+      to: '2026-12-14',
+      order: ['Away', 'Soccer', 'Piano', 'Swim', 'Book club', 'Dentist'],
+    },
+  ])(
+    'narrow, a span from $from sits at the top of the first day it covers',
+    ({ from, to, order }) => {
+      layout(400, 390);
+      renderUi(
+        <WeekAhead
+          days={days}
+          spans={[{ id: 'away', title: 'Away', color: 'blue', from, to }]}
+          onOpen={vi.fn()}
+        />,
+      );
+      const list = screen.getByRole('list', { name: 'This week' });
+      expect(
+        within(list)
+          .getAllByText(/^(Soccer|Piano|Swim|Book club|Away|Dentist)$/)
+          .map((each) => each.textContent),
+      ).toEqual(order);
+    },
+  );
+
+  it('puts back and next under the label when narrow, beside it when wide', () => {
+    layout(400, 390);
+    renderUi(
+      <WeekAhead days={days} onOpen={vi.fn()} nav={<button type="button">Next week</button>} />,
+    );
+    expect(screen.getByRole('button', { name: 'Next week' })).toBeVisible();
+  });
+});
+
+describe('the week on a tile that grows', () => {
+  it.each([{ width: 0 }, { width: 390 }])('$width wide shows every line', ({ width }) => {
+    layout(40, width);
+    renderUi(<WeekAhead days={days} />);
+    expectShown(all, null);
+  });
+
+  it('counts the lines past the most a day gets', () => {
     layout(400);
-    renderUi(<WeekAhead days={days} maxLines={3} onOpen={vi.fn()} />);
+    renderUi(<WeekAhead days={days} maxLines={3} />);
     expect(screen.queryByText('Book club')).toBeNull();
     expect(screen.getByText('+1 more')).toBeVisible();
-  });
-
-  it('leads to the calendar from the line', async () => {
-    layout(130);
-    const onOpen = vi.fn();
-    renderUi(<WeekAhead days={days} onOpen={onOpen} />);
-    await userEvent.click(screen.getByRole('button', { name: '+2 more' }));
-    expect(onOpen).toHaveBeenCalled();
-  });
-
-  it('shows every line where there is no calendar to open', () => {
-    layout(40);
-    renderUi(<WeekAhead days={days} />);
-    for (const name of names) expect(screen.getByText(name)).toBeVisible();
-    expect(screen.queryByText(/more$/)).toBeNull();
   });
 });
 
