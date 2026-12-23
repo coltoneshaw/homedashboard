@@ -128,15 +128,18 @@ export function Page({
             },
           })}
       {...(controls ? { controls } : {})}
-      {...(tools ? { tools } : {})}
-      actions={
-        status || actions ? (
-          <>
-            {status}
-            {actions}
-          </>
-        ) : undefined
-      }
+      // A page's note about itself folds into More with the controls; its own action stays.
+      {...(status || tools
+        ? {
+            tools: (
+              <>
+                {status}
+                {tools}
+              </>
+            ),
+          }
+        : {})}
+      {...(actions ? { actions } : {})}
     />
   );
 

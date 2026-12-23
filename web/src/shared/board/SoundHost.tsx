@@ -24,7 +24,8 @@ const SAMPLE_ZONE = 'America/Chicago';
 /**
 The pill in the header row that says whether the wall can sound, and until
 someone touches the screen, that a tap turns it on. On a phone it is only its
-icon. Nothing until the server has said (a screen with no server has no
+icon, and so is the long "tap" pill below a wide window, so the page's
+controls keep their row. Nothing until the server has said (a screen with no server has no
 sound settings).
 */
 export function SoundChip() {
@@ -54,7 +55,7 @@ export function SoundChip() {
         aria-label="Tap anywhere to turn on sound"
         leftSection={<Icon of={IconVolumeOff} size="xs" />}
       >
-        <Text span inherit visibleFrom="sm">
+        <Text span inherit visibleFrom="xl">
           Tap anywhere to turn on sound
         </Text>
       </Badge>
