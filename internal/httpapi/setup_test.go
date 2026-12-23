@@ -111,7 +111,7 @@ func finishSetup(t *testing.T, c *apitest.Client, in wire.SetupInput) *http.Resp
 }
 
 func firstParentInput(code string) wire.SetupInput {
-	return wire.SetupInput{SetupCode: code, Name: "Colton", PIN: "4821", DeviceName: "Kitchen wall", Kind: "wall"}
+	return wire.SetupInput{SetupCode: code, Name: "Alex", PIN: "4821", DeviceName: "Kitchen wall", Kind: "wall"}
 }
 
 func TestSetupCodeIsPrintedWhileNoDeviceExists(t *testing.T) {
@@ -229,7 +229,7 @@ func TestSetupFirstParent(t *testing.T) {
 		t.Fatalf("after: %+v", s)
 	}
 	people, err := w.DB.PeopleList(t.Context(), false)
-	if err != nil || len(people) != 1 || people[0].Name != "Colton" || people[0].Role != "parent" || people[0].PinHash == nil {
+	if err != nil || len(people) != 1 || people[0].Name != "Alex" || people[0].Role != "parent" || people[0].PinHash == nil {
 		t.Fatalf("people: %+v %v", people, err)
 	}
 
