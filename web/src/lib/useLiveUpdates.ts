@@ -129,8 +129,12 @@ export function useLiveUpdates(isEnrolled = true, reader?: string) {
     };
     // A new reader gets a stream of its own, at once. One already waiting to
     // be opened again will be opened as the new reader, so it keeps its wait.
+    // Signing in or out has already fetched everything again as the new
+    // reader, so this stream's hello does not do it a second time.
     reopen.current = () => {
-      if (retry === undefined) open();
+      if (retry !== undefined) return;
+      hasConnected = false;
+      open();
     };
     open();
     const watch = setInterval(() => {

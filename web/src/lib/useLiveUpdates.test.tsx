@@ -295,6 +295,28 @@ describe('useLiveUpdates when who the screen is changes', () => {
     ]);
   });
 
+  it('does not fetch everything again when the new stream says hello', () => {
+    const client = new QueryClient();
+    const everything = vi.spyOn(client, 'invalidateQueries').mockResolvedValue();
+    const wrapper = ({ children }: { children: ReactNode }) => (
+      <QueryClientProvider client={client}>{children}</QueryClientProvider>
+    );
+    const view = renderHook(
+      ({ reader }: { reader: string }) => {
+        useLiveUpdates(true, reader);
+      },
+      { wrapper, initialProps: { reader: wall } },
+    );
+    FakeStream.last?.say('hello', '{}');
+    view.rerender({ reader: fi });
+    FakeStream.last?.say('hello', '{}');
+    expect(everything).not.toHaveBeenCalled();
+    // A stream of the same reader that comes back has missed things, and asks.
+    FakeStream.last?.drop();
+    FakeStream.last?.say('hello', '{}');
+    expect(everything).toHaveBeenCalledOnce();
+  });
+
   it('keeps the wait of a stream that is down, and opens it as the new reader', () => {
     const view = follow(alex);
     FakeStream.last?.refuse();
