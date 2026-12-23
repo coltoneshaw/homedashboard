@@ -2,6 +2,7 @@ package kit
 
 import (
 	"context"
+	"errors"
 	"log/slog"
 
 	"github.com/coltoneshaw/homedashboard/internal/auth"
@@ -42,8 +43,20 @@ func ClientIP(ctx context.Context) string {
 type Audit struct {
 	// Who is the principal, once the request has been authenticated.
 	Who auth.Principal
-	// Err is what the handler gave kit.Fail.
+	// Err is what the handler gave kit.Fail, or what the server failed with
+	// before a handler ran.
 	Err error
+	// Read is set by the server when the request only reads.
+	Read bool
+}
+
+// ClientLeft says a failure is a reader going away: the request is a read,
+// its context is canceled and the failure is that cancel. A real error that
+// lands just before the reader leaves is not it, and neither is a write.
+func ClientLeft(ctx context.Context, err error) bool {
+	audit := AuditOf(ctx)
+	return audit != nil && audit.Read &&
+		errors.Is(ctx.Err(), context.Canceled) && errors.Is(err, context.Canceled)
 }
 
 type auditKey struct{}
