@@ -5,6 +5,27 @@ import { renderUi } from '@/test/renderUi';
 import { TickRow } from './TickRow';
 
 describe('TickRow', () => {
+  it.each([
+    { size: 'md' as const, label: 'Feed the dogs' },
+    { size: 'lg' as const, label: 'Make my bed' },
+  ])(
+    'draws a done row apart from an open one and still undoes it, at $size',
+    async ({ size, label }) => {
+      const onChange = vi.fn();
+      const first = renderUi(
+        <TickRow label={label} isDone={false} onChange={onChange} size={size} />,
+      );
+      const open = screen.getByRole('checkbox', { name: label });
+      expect(open).not.toHaveAttribute('data-checked');
+      first.unmount();
+      renderUi(<TickRow label={label} isDone onChange={onChange} size={size} />);
+      const done = screen.getByRole('checkbox', { name: label });
+      expect(done).toHaveAttribute('data-checked');
+      await userEvent.click(done);
+      expect(onChange).toHaveBeenCalledWith(false);
+    },
+  );
+
   it('ticks when the row is tapped', async () => {
     const onChange = vi.fn();
     renderUi(
