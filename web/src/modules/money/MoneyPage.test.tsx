@@ -212,8 +212,8 @@ describe('MoneyPage', () => {
     open();
     await screen.findByRole('list', { name: 'Budget by category' });
     expect(wordsOnScreen()).not.toMatch(currency);
-    for (const labelled of document.body.querySelectorAll('[aria-label]')) {
-      expect(labelled.getAttribute('aria-label')).not.toMatch(currency);
+    for (const labeled of document.body.querySelectorAll('[aria-label]')) {
+      expect(labeled.getAttribute('aria-label')).not.toMatch(currency);
     }
     // Every number on the screen is a percentage, a count or a day: none has a decimal point or a thousands comma.
     expect(wordsOnScreen()).not.toMatch(/\d[.,]\d/);
