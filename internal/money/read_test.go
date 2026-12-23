@@ -231,6 +231,12 @@ func TestAmountsAreSentToAParentOnly(t *testing.T) {
 	by := locked.With("X-Signed-In", "yes")
 	by.SetCookie(auth.PinCookieName, pin)
 	apitest.WantStatus(t, apitest.Do(t, by, http.MethodPut, "/api/v1/session/lock", wire.ScreenLock{IsLocked: true}), http.StatusOK)
+	// Locking signed them out; they sign in again on the locked wall.
+	pin, _, err = env.Auth.OpenPinSession(ctx, locked.DeviceID, env.Person(t, "Alex").ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	by.SetCookie(auth.PinCookieName, pin)
 
 	for name, c := range map[string]*apitest.Client{
 		"the family view": env.AsDevice(t),
