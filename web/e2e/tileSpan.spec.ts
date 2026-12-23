@@ -3,7 +3,7 @@ import { test } from './wall';
 
 // On a board of squares a tile may be as wide as the grid is across, not
 // only as wide as the phone-and-tablet column count. The Today board is
-// arranged here as such a board (six across), with one clock tile on it. The
+// arranged here as such a board (six across), with one dinner tile on it. The
 // tile is made 4 wide in the page and its drawn width is compared with the cell.
 const measure = `(() => {
   const tile = document.querySelector('[data-sized]');
@@ -25,7 +25,7 @@ test('a wide tile on a grid of squares spans its full width, and stacks on a pho
   expect(asParent).toBeUndefined();
   const saved = await page.request.put('/api/v1/boards/today', {
     data: {
-      items: [{ id: 'clock', widget: 'basics.clock', size: '2x1' }],
+      items: [{ id: 'meals.tonight', widget: 'meals.tonight', size: '2x1' }],
       grid: { across: 6, down: 3 },
     },
   });
