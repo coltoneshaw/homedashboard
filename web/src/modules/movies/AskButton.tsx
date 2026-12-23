@@ -1,4 +1,5 @@
-import { Stack } from '@mantine/core';
+import { Stack, VisuallyHidden } from '@mantine/core';
+import { useState } from 'react';
 import type { Film } from '@/lib/wire';
 import { Button, Callout } from '@/shared/ds';
 import { canAsk } from './filmState';
@@ -16,7 +17,22 @@ export function AskButton({
   size?: 'sm' | 'md' | 'lg';
 }) {
   const ask = useAskFilm();
-  if (!canAsk(film.state)) return null;
+  const [didAsk, setDidAsk] = useState(false);
+  if (!canAsk(film.state)) {
+    // The button is gone once the film waits; focus moves to this note so a
+    // keyboard or a screen reader is not dropped back on the page.
+    return didAsk ? (
+      <VisuallyHidden
+        tabIndex={-1}
+        role="status"
+        ref={(line: HTMLElement | null) => {
+          line?.focus();
+        }}
+      >
+        Asked.
+      </VisuallyHidden>
+    ) : null;
+  }
   return (
     <Stack gap="sm" align="flex-start">
       <Button
@@ -25,7 +41,11 @@ export function AskButton({
         aria-label={`Ask for ${film.title}`}
         loading={ask.isPending}
         onClick={() => {
-          ask.mutate(film.id);
+          ask.mutate(film.id, {
+            onSuccess: () => {
+              setDidAsk(true);
+            },
+          });
         }}
       >
         Ask for this
