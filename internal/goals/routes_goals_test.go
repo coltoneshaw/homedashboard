@@ -528,3 +528,54 @@ func TestAStoppedGoalShowsItsOwnTarget(t *testing.T) {
 		})
 	}
 }
+
+// TestChangeGoalRefusesAPutAwayContainer: a goal is not moved into a put away
+// container and an open one is not brought back inside one, the way a goal is
+// not made there. Moving out and reopening elsewhere are allowed.
+func TestChangeGoalRefusesAPutAwayContainer(t *testing.T) {
+	t.Parallel()
+	w := newWorld(t, march10)
+	away := goals.AContainer(t, w.db, goals.Named("Away"), goals.PutAwayOn(march10))
+	below := goals.AContainer(t, w.db, goals.Named("Below"), goals.Inside(away))
+	open := goals.AContainer(t, w.db, goals.Named("Open"))
+	for _, tc := range []struct {
+		name      string
+		start     func() []goals.GoalOpt
+		change    func() wire.GoalChange
+		status    int
+		wantState string
+		wantIn    func() int64
+	}{
+		{"reopen in a put away container", func() []goals.GoalOpt {
+			return []goals.GoalOpt{goals.PlacedIn(away), goals.ClosedOn(march10, "missed")}
+		}, func() wire.GoalChange { s := "active"; return wire.GoalChange{State: &s} }, http.StatusConflict, "closed", func() int64 { return away.ID }},
+		{"reopen in one below a put away container", func() []goals.GoalOpt {
+			return []goals.GoalOpt{goals.PlacedIn(below), goals.ClosedOn(march10, "missed")}
+		}, func() wire.GoalChange { s := "active"; return wire.GoalChange{State: &s} }, http.StatusConflict, "closed", func() int64 { return below.ID }},
+		{
+			"move into a put away container", func() []goals.GoalOpt { return []goals.GoalOpt{goals.PlacedIn(open)} },
+			func() wire.GoalChange { return wire.GoalChange{ContainerID: &away.ID} }, http.StatusConflict, "active", func() int64 { return open.ID },
+		},
+		{
+			"move into one below a put away container", func() []goals.GoalOpt { return []goals.GoalOpt{goals.PlacedIn(open)} },
+			func() wire.GoalChange { return wire.GoalChange{ContainerID: &below.ID} }, http.StatusConflict, "active", func() int64 { return open.ID },
+		},
+		{
+			"move out of a put away container", func() []goals.GoalOpt { return []goals.GoalOpt{goals.PlacedIn(away)} },
+			func() wire.GoalChange { return wire.GoalChange{ContainerID: &open.ID} }, http.StatusOK, "active", func() int64 { return open.ID },
+		},
+		{"reopen while moving out", func() []goals.GoalOpt {
+			return []goals.GoalOpt{goals.PlacedIn(away), goals.ClosedOn(march10, "missed")}
+		}, func() wire.GoalChange { s := "active"; return wire.GoalChange{State: &s, ContainerID: &open.ID} }, http.StatusOK, "active", func() int64 { return open.ID }},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			habit := goals.AHabit(t, w.db, tc.start()...)
+			path := fmt.Sprintf("/api/v1/goals/%d", habit.Goal.ID)
+			apitest.WantStatus(t, send(t, w.parent(t), http.MethodPatch, path, tc.change()), tc.status)
+			got := apitest.Decode[wire.GoalDetail](t, send(t, w.parent(t), http.MethodGet, path, nil))
+			if got.State != tc.wantState || got.ContainerID != tc.wantIn() {
+				t.Errorf("goal reads %q in %d, want %q in %d", got.State, got.ContainerID, tc.wantState, tc.wantIn())
+			}
+		})
+	}
+}

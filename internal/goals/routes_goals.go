@@ -105,18 +105,8 @@ func (s *Service) createGoal(ctx context.Context, in wire.GoalNew) (wire.GoalDet
 	}
 	var row madeGoal
 	err = s.deps.DB.InTx(ctx, func(tx store.Tx) error {
-		// Held against a put away of the container or any above it.
-		path := v.tree.Path(made.Goal.ContainerID)
-		ids := make([]int64, len(path))
-		for i := range path {
-			ids[i] = path[i].ID
-		}
-		away, err := lockContainerRead(ctx, tx, ids)
-		if err != nil {
+		if err := s.refuseAway(ctx, tx, v, made.Goal.ContainerID); err != nil {
 			return err
-		}
-		if away {
-			return kit.Refuse("That container is put away. Bring it back first.")
 		}
 		row, err = createGoal(ctx, tx, made, s.deps.Clock.Now())
 		return err
@@ -399,6 +389,24 @@ func fitSteps(out *newGoal, in wire.GoalNew) error {
 	return nil
 }
 
+// refuseAway holds the container and every one above it against a put away,
+// and refuses when any is put away now.
+func (s *Service) refuseAway(ctx context.Context, tx store.Tx, v *view, containerID int64) error {
+	path := v.tree.Path(containerID)
+	ids := make([]int64, len(path))
+	for i := range path {
+		ids[i] = path[i].ID
+	}
+	away, err := lockContainerRead(ctx, tx, ids)
+	if err != nil {
+		return err
+	}
+	if away {
+		return kit.Refuse("That container is put away. Bring it back first.")
+	}
+	return nil
+}
+
 func (s *Service) changeGoal(ctx context.Context, id int64, in wire.GoalChange) (wire.GoalDetail, error) {
 	v, err := s.open(ctx)
 	if err != nil {
@@ -435,6 +443,13 @@ func (s *Service) changeGoal(ctx context.Context, id int64, in wire.GoalChange) 
 		}
 		if err := changeLife(&row, in, v.today); err != nil {
 			return err
+		}
+		// A goal is not moved into a put away container, and an open one is
+		// not brought back inside one.
+		if in.ContainerID != nil || (in.State != nil && row.Outcome == "") {
+			if err := s.refuseAway(ctx, tx, v, row.ContainerID); err != nil {
+				return err
+			}
 		}
 		now := s.deps.Clock.Now()
 		if _, err := updateGoal(ctx, tx, row, now); err != nil {
