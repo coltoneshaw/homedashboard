@@ -101,6 +101,11 @@ func Upsert(ctx context.Context, db *store.DB, in *SourceRecipe) (int64, error) 
 			if err := updateSourced(ctx, tx, &r, at); err != nil {
 				return err
 			}
+			// A rename reaches the days still to come; days gone by keep
+			// the name they were eaten under.
+			if err := renamePlanned(ctx, tx, id, r.Title, at); err != nil {
+				return err
+			}
 			if err := clearRecipeChildren(ctx, tx, id); err != nil {
 				return err
 			}
