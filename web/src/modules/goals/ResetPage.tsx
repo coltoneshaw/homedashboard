@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router';
 import { Badge, Button, Notice, PersonAvatar, Text, Tile } from '@/shared/ds';
 import { Page, useFamily, WidgetSlot } from '@/shared/board';
 import { QueryState } from '@/shared/ui/QueryState';
+import { weekdayShortDay } from '@/lib/dates';
 import type { Goal } from '@/lib/wire';
 import { useGoalList } from './api/useGoalList';
 import { GoalStatus } from './parts/GoalStatus';
@@ -42,8 +43,8 @@ What is asked of the family in the week to come, from each goal's own ask.
 */
 function Asked({ goals }: { goals: readonly Goal[] }) {
   const asks = goals
-    .map((goal) => ({ id: goal.id, title: goal.title, text: trackOf(goal, undefined)?.ask?.text }))
-    .filter((ask): ask is { id: number; title: string; text: string } => ask.text !== undefined);
+    .map((goal) => ({ id: goal.id, title: goal.title, by: trackOf(goal, undefined)?.ask?.by }))
+    .filter((ask): ask is { id: number; title: string; by: string } => ask.by !== undefined);
   if (asks.length === 0) return <Notice kind="empty" title="Nothing is asked yet" />;
   return (
     <Stack gap="sm">
@@ -53,7 +54,7 @@ function Asked({ goals }: { goals: readonly Goal[] }) {
             <Text kind="strong" size="lg">
               {ask.title}
             </Text>
-            <Text tone="quiet">{ask.text}</Text>
+            <Text tone="quiet">{`Due ${weekdayShortDay(ask.by)}`}</Text>
           </Stack>
         </Tile>
       ))}

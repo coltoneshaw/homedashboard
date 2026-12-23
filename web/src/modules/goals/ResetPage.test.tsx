@@ -42,7 +42,7 @@ const dateNight = goal({
     goalTrack({
       trackId: 21,
       standing: '8 weeks since the last one',
-      ask: goalAsk({ text: 'Have one by Sat 2 Jan' }),
+      ask: goalAsk({ text: 'Have one by Sat 2 Jan', by: '2027-01-02' }),
       can: goalTrackCan({ canLog: false, logPersonIds: [] }),
     }),
   ],
@@ -63,7 +63,7 @@ describe('ResetPage', () => {
     expect(await screen.findAllByText('Read twelve books')).not.toHaveLength(0);
     expect(screen.getByText('4 of 12 books')).toBeVisible();
     expect(screen.getByText('8 weeks since the last one')).toBeVisible();
-    expect(screen.getByText('Have one by Sat 2 Jan')).toBeVisible();
+    expect(screen.getByText('Due Sat, Jan 2')).toBeVisible();
   });
 
   it('logs a goal for real, once for a double tap', async () => {
