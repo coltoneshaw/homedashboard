@@ -3,6 +3,7 @@ import { api } from '@/lib/api';
 import { weekOf } from '@/lib/dates';
 import type { Day } from '@/lib/dates';
 import { keysFor } from '@/lib/queryKeys';
+import { useChange } from '@/lib/useChange';
 
 const keys = keysFor('meals');
 
@@ -18,4 +19,36 @@ export function usePlan(today: Day) {
     queryFn: () => api('GET /meals/plan', { query }),
     select: (plan) => plan.days,
   });
+}
+
+/**
+The family's recipes, for the picker. Read only while the picker is open.
+*/
+export function useRecipes(isWanted: boolean) {
+  return useQuery({
+    queryKey: keys.sub('recipes'),
+    queryFn: () => api('GET /meals/recipes'),
+    select: (list) => list.recipes,
+    enabled: isWanted,
+  });
+}
+
+/**
+Sets a day's dinner: a recipe, or a name of its own. The server says who may.
+*/
+export function useSetDinner() {
+  return useChange(
+    'PUT /meals/plan/{date}',
+    (given: { date: Day; dinner: { recipeId: number } | { title: string } }) => ({
+      path: { date: given.date },
+      body: given.dinner,
+    }),
+  );
+}
+
+/**
+Takes a day's dinner off the plan.
+*/
+export function useClearDinner() {
+  return useChange('DELETE /meals/plan/{date}', (date: Day) => ({ path: { date } }));
 }
