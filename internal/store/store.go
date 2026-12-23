@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"strings"
 	"time"
 
 	"github.com/jackc/pgx/v5"
@@ -58,7 +59,9 @@ const peopleColorKey = "people_color_key"
 // above. Any other Postgres error, a NOT NULL included, becomes an opaque one
 // that carries its SQLSTATE, constraint, table, column and the server's
 // message (never bound values or the SQL), so a bad query is findable in the
-// log and no driver type leaves the package. Errors that are not
+// log and no driver type leaves the package. A data exception (class 22,
+// such as invalid input syntax) has no message: the server quotes the
+// offending value in it. Errors that are not
 // Postgres's (a canceled context) pass through. Callers wrap the result:
 //
 //	return fmt.Errorf("store: create person: %w", pgErr(err))
@@ -87,6 +90,10 @@ func pgErr(err error) error {
 			return fmt.Errorf("%w (%s)", ErrInvalid, pg.ConstraintName)
 		}
 		// Includes 23502, not_null_violation: a missing column is our bug.
+		if strings.HasPrefix(pg.Code, "22") {
+			return fmt.Errorf("store: database error (SQLSTATE %s, constraint %q, table %q, column %q)",
+				pg.Code, pg.ConstraintName, pg.TableName, pg.ColumnName)
+		}
 		return fmt.Errorf("store: database error (SQLSTATE %s, constraint %q, table %q, column %q): %s",
 			pg.Code, pg.ConstraintName, pg.TableName, pg.ColumnName, pg.Message)
 	}

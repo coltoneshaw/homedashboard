@@ -34,7 +34,7 @@ Rules marked ✓ are checked by `TestEveryTableFollowsTheScheme`.
 | ✓ Words are `TEXT` with a `CHECK`: a length, a pattern, or a list of values. Never `VARCHAR`. A `..._hash` is the exception | the schema refuses what the API refuses |
 | A choice from a list is `TEXT` with `CHECK (kind IN (...))`, not a Postgres enum | adding a value is one migration, not two |
 | ✓ A yes-or-no is `BOOLEAN NOT NULL` | a third answer is a kind, not a NULL |
-| ✓ An amount is whole units in an `INT` or `BIGINT` (cents, grams, minutes), never `NUMERIC` or a float | no rounding, and `wire.Money` is cents |
+| ✓ An amount is whole units in an `INT` or `BIGINT` (cents, grams, minutes), never `NUMERIC` or a float | no rounding, and the wire says cents (`spentCents`, `limitCents`) |
 | ✓ JSON is `JSONB`, with a `CHECK` on its size and, where it must be an object, on `jsonb_typeof` | |
 | A row a parent orders by hand has `sort_order INT NOT NULL DEFAULT 0`; lists order by `sort_order, id` | every list has one stable order |
 | A row that is retired but kept has `..._at` saying when (`revoked_at`, `cleared_at`, `ended_at`), and a partial unique index `WHERE ..._at IS NULL` where a live name must be unique | history is kept without blocking reuse |

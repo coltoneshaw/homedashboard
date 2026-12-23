@@ -71,7 +71,7 @@ function spendingOfFixture() {
 }
 
 describe('KidMoneyPage', () => {
-  it("draws the goal ring's filled arc dark, not in the kid's own colour the tile is already painted with", async () => {
+  it("draws the goal ring's filled arc dark, not in the kid's own color the tile is already painted with", async () => {
     drawn.length = 0;
     renderModule(moneyModule, {
       at: AT,

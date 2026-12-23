@@ -13,7 +13,7 @@ const TONES: readonly DayStripTone[] = ['sun', 'green', 'dark', 'blue', 'grape']
 
 export interface DayStripBar {
   /**
-  The tone of the tile it stands for. Left out, the next colour in turn.
+  The tone of the tile it stands for. Left out, the next color in turn.
   */
   tone?: DayStripTone;
   id: string;
@@ -31,7 +31,7 @@ interface DayStripProperties {
   now: number;
 }
 
-// A bar with no tone of its own takes the next of five colours in turn.
+// A bar with no tone of its own takes the next of five colors in turn.
 const toneOf = (bar: DayStripBar, index: number) => bar.tone ?? TONES[index % TONES.length];
 const HOURS = [0, 6, 12, 18, 24];
 

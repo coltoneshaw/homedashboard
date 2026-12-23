@@ -23,7 +23,7 @@ interface MarkRowProperties {
   */
   label: string;
   /**
-  The colour of a done box; the default is the primary colour.
+  The color of a done box; the default is the primary color.
   */
   color?: string;
   /**

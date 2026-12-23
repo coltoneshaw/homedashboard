@@ -37,7 +37,7 @@ GOTESTSUM_VERSION     := v1.13.0
 KUSTOMIZE_VERSION     := v5.8.3
 KUBECONFORM_VERSION   := v0.7.0
 # The Kubernetes version the manifests are checked against. One variable: set
-# it to the cluster's minor when it is known.
+# it to the minor of the cluster the manifests are copied to.
 K8S_VERSION           := 1.35.0
 # The commit of datreeio/CRDs-catalog the CloudNativePG and Traefik schemas
 # come from. Bump it to take a newer CRD.

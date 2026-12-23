@@ -183,7 +183,7 @@ export function CrudAdmin<Row extends { id: string }>({
 }
 
 /**
-A person in a table cell: their colour and their name, or other words when there is nobody.
+A person in a table cell: their color and their name, or other words when there is nobody.
 */
 export function PersonCell({
   person,

@@ -140,7 +140,7 @@ A theme is a preset and a scheme (light or dark), resolved once by the shell. Wi
 
 | Part | Where | What it holds |
 |---|---|---|
-| What a theme looks like | `shared/ds/theme/presets.ts` | a `WallPreset`: ground, primary, accent, active (what is on), an optional banner, a decoration. Nothing else can change, so no theme can move a tile or recolour a person |
+| What a theme looks like | `shared/ds/theme/presets.ts` | a `WallPreset`: ground, primary, accent, active (what is on), an optional banner, a decoration. Nothing else can change, so no theme can move a tile or recolor a person |
 | How that becomes a look | `createWallTheme`, `wallVariables` | the Mantine theme and the few `--wall-*` variables, for both schemes |
 | Which theme is on | `internal/themes`, `GET /api/v1/themes` | the one a parent is showing, else the one whose yearly run today is in, else Everyday. One answer for every screen |
 | Drawing with it | `useWallPreset` in `shared/board`, used by `Screen` | every wall screen; it follows a parent's pick and midnight without a reload, and opens in the theme it last drew |

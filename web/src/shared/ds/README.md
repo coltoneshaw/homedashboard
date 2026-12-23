@@ -25,27 +25,27 @@ nowhere deeper (lint-enforced), and every part is shown with its usage at
   this folder): `<Button kind="family">`, `<Badge tone="attention">`,
   `<Callout kind="error">`, `<Text kind="strong" tone="quiet">`, `<Title
   order={3}>`, `<Panel kind="lane">`. The
-  kind or tone is the meaning; the colour and variant follow from it, so a
+  kind or tone is the meaning; the color and variant follow from it, so a
   change of look is made once, in `base/`. Each is Mantine underneath and
   takes its other props (`size`, `leftSection`, `component={Link}`).
 - **Then compose.** A part is a base or a Mantine component styled by the
   theme, or a composition of them. Layout and inputs are plain Mantine:
   `<Group>`, `<Stack>`, `<SimpleGrid>`, `<TextInput>`.
 - **Values live in `theme/tokens.ts` only.** Components use theme keys
-  (`md`, `sun`) and CSS variables. `yarn lint` fails on a raw colour, a raw
+  (`md`, `sun`) and CSS variables. `yarn lint` fails on a raw color, a raw
   length or a numeric size prop anywhere else.
 - **Parts take data, not queries.** No fetching and no module imports here; a
   module fetches and passes props.
 - **Icons are drawn one way.** An icon is `<Icon of={IconPencil} />` or the
-  `icon` of an `IconButton`, never a Tabler icon with a `size` or a colour of
+  `icon` of an `IconButton`, never a Tabler icon with a `size` or a color of
   its own. There are six sizes (`iconPx` in the tokens) and one weight of
   line. Its `tone` is its state: `quiet` is there and not in use, `active` is
   on, `disabled` cannot be used. An icon that is pressed is an `IconButton`,
-  which has the same three states: grey at rest, the accent under the pointer
+  which has the same three states: gray at rest, the accent under the pointer
   or when `isActive`, fainter when disabled. Words are never pure black, so
   an icon is never the darkest thing on a line.
-- **A person's colour is one of a list.** `personColours` in the tokens is
-  every colour a person can be: pale, and none of them a colour the screen
+- **A person's color is one of a list.** `personColours` in the tokens is
+  every color a person can be: pale, and none of them a color the screen
   says something with. A theme's `active` is strong, is what an icon that is
   on is drawn in, and is nobody's.
 - **An amount on a tile is a `Figure`.** A count or an amount a module
@@ -56,17 +56,17 @@ nowhere deeper (lint-enforced), and every part is shown with its usage at
   screen looks to someone in the room and nothing else; the numbers are still
   in the browser. `web/src/app/figures.test.ts` refuses a module that formats
   a number without importing `Figure`.
-- **Colour means something.** Dark is the one most important thing on a
-  screen, yellow is the whole family, a person's colour is that person, coral
+- **Color means something.** Dark is the one most important thing on a
+  screen, yellow is the whole family, a person's color is that person, coral
   is "needs attention" and nothing else.
 
-## Colour, icons and themes
+## Color, icons and themes
 
-Every colour on a screen is one of these, and each says one thing. A screen
+Every color on a screen is one of these, and each says one thing. A screen
 never names one: it says `kind`, `tone` or whose something is, and the theme
 answers.
 
-| Colour               | It says                                       | Where it comes from                      | Reached with                                           |
+| Color                | It says                                       | Where it comes from                      | Reached with                                           |
 | -------------------- | --------------------------------------------- | ---------------------------------------- | ------------------------------------------------------ |
 | Primary (dark)       | the one most important thing; the main button | the theme's `primary`                    | `Button kind="primary"`, `Badge tone="strong"`         |
 | Family (yellow)      | all of us                                     | the theme's `accent`                     | `Button kind="family"`, `Badge tone="family"`          |
@@ -74,22 +74,22 @@ answers.
 | Attention (coral)    | someone should look at this                   | tokens                                   | `tone="attention"`                                     |
 | Urgent, danger (red) | it failed; it removes something               | Mantine                                  | `tone="urgent"`, `kind="danger"`, `kind="soft-danger"` |
 | Good (green)         | done, on, working                             | Mantine                                  | `Badge tone="good"`                                    |
-| Quiet (grey)         | there, and not in use                         | the theme's dimmed text                  | `tone="quiet"`, a soft `IconButton` at rest            |
+| Quiet (gray)         | there, and not in use                         | the theme's dimmed text                  | `tone="quiet"`, a soft `IconButton` at rest            |
 | A person's           | theirs                                        | `personColours`, picked in Admin, People | `personColor`, `PersonAvatar`                          |
 
-- **A person's colour is one of a list, and theirs alone.** `personColours`
-  in `theme/tokens.ts` is every colour a person can be. They are pale, and
-  none is a colour from the rows above, so a person is never mistaken for a
-  state. The server refuses a second person with the same colour, and Admin
+- **A person's color is one of a list, and theirs alone.** `personColours`
+  in `theme/tokens.ts` is every color a person can be. They are pale, and
+  none is a color from the rows above, so a person is never mistaken for a
+  state. The server refuses a second person with the same color, and Admin
   offers only the ones nobody has.
-- **A theme changes four colours and nothing else**: `ground`, `primary`,
+- **A theme changes four colors and nothing else**: `ground`, `primary`,
   `accent` and `active` on a `WallPreset` (`theme/presets.ts`). A test holds
   each one legible in both schemes, and `active` out of the people's list
   and well clear of red, coral and yellow: Christmas lights what is on in
   spruce green, not in its banner's red.
   In CSS, what is on is `var(--wall-active)`; it is set for Admin too.
 - **Words are never pure black.** The wall's are its ink and Admin's a dark
-  grey, so nothing drawn beside them has to be black to be seen.
+  gray, so nothing drawn beside them has to be black to be seen.
 
 ### Icons
 
@@ -101,40 +101,40 @@ answers.
 | `lg` | 24       | a heading's icon                              |
 | `xl` | 32       | the picture on a tile                         |
 
-| State        | An `Icon` says     | A soft `IconButton` shows it                                                    |
-| ------------ | ------------------ | ------------------------------------------------------------------------------- |
-| inactive     | `tone="quiet"`     | at rest: grey                                                                   |
-| active       | `tone="active"`    | under the pointer, focused or `isActive`: the active colour on a pale pad of it |
-| disabled     | `tone="disabled"`  | `disabled`: fainter, and it does not answer                                     |
-| wants a look | `tone="attention"` | (a `Badge` or a notice says this, not a button)                                 |
+| State        | An `Icon` says     | A soft `IconButton` shows it                                                   |
+| ------------ | ------------------ | ------------------------------------------------------------------------------ |
+| inactive     | `tone="quiet"`     | at rest: gray                                                                  |
+| active       | `tone="active"`    | under the pointer, focused or `isActive`: the active color on a pale pad of it |
+| disabled     | `tone="disabled"`  | `disabled`: fainter, and it does not answer                                    |
+| wants a look | `tone="attention"` | (a `Badge` or a notice says this, not a button)                                |
 
-An icon with no tone is the colour of what it sits in. An `IconButton` draws
+An icon with no tone is the color of what it sits in. An `IconButton` draws
 its `icon` at six tenths of its own size, so `size="sm"`, `"md"` or `"lg"` on
 the button is the only size there is to pick. Lint refuses a Tabler icon
 drawn directly (`<IconPencil />`) anywhere but in these two parts; the one
-exception is a star filled with the colour of whoever earned it, marked where
+exception is a star filled with the color of whoever earned it, marked where
 it is.
 
 ## The bases
 
-| Base                      | A screen says                                                                                                                                             | Instead of Mantine's                     |
-| ------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------- |
-| `Button`                  | `kind`: primary, family, quiet, soft, danger, soft-danger, bare                                                                                           | `Button`                                 |
-| `Icon`                    | `of` (a Tabler icon), `size`: xs, sm, md, lg, xl; `tone`: inherit, quiet, active, disabled, attention                                                     | an icon with a size and a colour by hand |
-| `IconButton`              | `label` (always), `icon`, `kind`: primary, quiet, soft, soft-danger, ghost; `isActive`                                                                    | `ActionIcon`                             |
-| `Badge`                   | `tone`: strong, plain, family, good, attention, urgent; or `personColor`                                                                                  | `Badge`                                  |
-| `Callout`                 | `kind`: error, success, info, attention, family; an optional `icon`                                                                                       | `Alert`                                  |
-| `Text`                    | `kind`: body, strong, label, code; `tone`: plain, quiet, attention, urgent                                                                                | `Text`                                   |
-| `Title`                   | `order`                                                                                                                                                   | `Title`                                  |
-| `TextLink`                | `kind`: link, plain                                                                                                                                       | `Anchor`                                 |
-| `Panel`                   | `kind`: plain, outlined, surface, accent, contrast, glass, fill, lane, dashed, group, urgent; `personColor` for a fill that is someone's                  | `Paper`, `Card`                          |
-| `DataTable`               | `columns`, `rows`, `actions`, `empty`, `onOpen`; `isStacking` draws cards below `minWidth`; `name` lets the reader choose the columns, beside a `toolbar` | `Table`                                  |
-| `Dialog`, `ConfirmDialog` | `title`; for a yes or no, `confirmLabel` and `onConfirm`                                                                                                  | `Modal`                                  |
-| `SidePanel`               | `title`, `name` (its width is remembered under it); beside the page, resized by its edge                                                                  | `Drawer`                                 |
-| `Filters`                 | `fields` (search, pick, many) , what it is narrowed to (`value`, `onChange`), `onClear`                                                                   | selects and checkboxes in a row          |
-| `Expander`                | `label`, `count`; a heading that folds away the list under it                                                                                             | a caret and a collapse by hand           |
-| `Form`                    | `fields` (one `kind` each; `choices` picks several), the draft (`value`, `onChange`), `onSubmit`                                                          | inputs laid out and checked by hand      |
-| `Figure`                  | `value` or its text; hidden with the screen's numbers (`NumbersHiddenContext`, `useIsNumbersHidden`)                                                      | a number formatted into the words        |
+| Base                      | A screen says                                                                                                                                             | Instead of Mantine's                    |
+| ------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------- |
+| `Button`                  | `kind`: primary, family, quiet, soft, danger, soft-danger, bare                                                                                           | `Button`                                |
+| `Icon`                    | `of` (a Tabler icon), `size`: xs, sm, md, lg, xl; `tone`: inherit, quiet, active, disabled, attention                                                     | an icon with a size and a color by hand |
+| `IconButton`              | `label` (always), `icon`, `kind`: primary, quiet, soft, soft-danger, ghost; `isActive`                                                                    | `ActionIcon`                            |
+| `Badge`                   | `tone`: strong, plain, family, good, attention, urgent; or `personColor`                                                                                  | `Badge`                                 |
+| `Callout`                 | `kind`: error, success, info, attention, family; an optional `icon`                                                                                       | `Alert`                                 |
+| `Text`                    | `kind`: body, strong, label, code; `tone`: plain, quiet, attention, urgent                                                                                | `Text`                                  |
+| `Title`                   | `order`                                                                                                                                                   | `Title`                                 |
+| `TextLink`                | `kind`: link, plain                                                                                                                                       | `Anchor`                                |
+| `Panel`                   | `kind`: plain, outlined, surface, accent, contrast, glass, fill, lane, dashed, group, urgent; `personColor` for a fill that is someone's                  | `Paper`, `Card`                         |
+| `DataTable`               | `columns`, `rows`, `actions`, `empty`, `onOpen`; `isStacking` draws cards below `minWidth`; `name` lets the reader choose the columns, beside a `toolbar` | `Table`                                 |
+| `Dialog`, `ConfirmDialog` | `title`; for a yes or no, `confirmLabel` and `onConfirm`                                                                                                  | `Modal`                                 |
+| `SidePanel`               | `title`, `name` (its width is remembered under it); beside the page, resized by its edge                                                                  | `Drawer`                                |
+| `Filters`                 | `fields` (search, pick, many) , what it is narrowed to (`value`, `onChange`), `onClear`                                                                   | selects and checkboxes in a row         |
+| `Expander`                | `label`, `count`; a heading that folds away the list under it                                                                                             | a caret and a collapse by hand          |
+| `Form`                    | `fields` (one `kind` each; `choices` picks several), the draft (`value`, `onChange`), `onSubmit`                                                          | inputs laid out and checked by hand     |
+| `Figure`                  | `value` or its text; hidden with the screen's numbers (`NumbersHiddenContext`, `useIsNumbersHidden`)                                                      | a number formatted into the words       |
 
 The rule holds inside the design system too: every part outside `base/` and
 `theme/` is built from the bases, and lint refuses Mantine's own there as it
@@ -154,13 +154,13 @@ which has no look to choose. Two or more inputs with a submit is a `Form`.
 ## Adding a base
 
 A base is due when two screens style the same Mantine component the same way
-by hand, or when a screen has to pick a colour, a weight, a border or a
+by hand, or when a screen has to pick a color, a weight, a border or a
 variant to get what it means. Then:
 
 1. **Name what it is for.** Write the list of meanings first (`kind` for what
    a thing is, `tone` for how loud it is), from the screens that need it.
    Reuse the words the other bases use: primary, quiet, soft, danger,
-   attention, urgent. Never a colour name.
+   attention, urgent. Never a color name.
 2. **Write it in `base/`**: a map from each meaning to Mantine's props, and a
    component that takes the meaning, applies the map and passes the rest
    through. Leave the look props (`color`, `variant`, `c`, `fw`, `bg`) out of

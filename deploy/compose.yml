@@ -54,7 +54,7 @@ services:
       # A deployment migrates on start; the dev loop never does (see the
       # Makefile's `dev` target).
       MIGRATE_ON_START: "true"
-      # The address people type to reach the app. Enrol links and their QR
+      # The address people type to reach the app. Enroll links and their QR
       # codes are built from it, and a browser's writes are accepted from it,
       # so behind a proxy it must be the proxy's address.
       PUBLIC_URL: ${PUBLIC_URL:-http://localhost:${APP_PORT:-8080}}

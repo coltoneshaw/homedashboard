@@ -32,7 +32,7 @@ interface GoalDrawingProperties {
   */
   label?: string;
   /**
-  The owner's colour.
+  The owner's color.
   */
   color?: string;
   size?: 'sm' | 'md' | 'lg';

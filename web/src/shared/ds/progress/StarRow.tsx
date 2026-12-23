@@ -5,7 +5,7 @@ import classes from './StarRow.module.css';
 
 interface StarRowProperties {
   /**
-  The colour of each star earned, in the order earned: the colour of whoever did the job.
+  The color of each star earned, in the order earned: the color of whoever did the job.
   */
   earned: readonly string[];
   /**
@@ -15,7 +15,7 @@ interface StarRowProperties {
 }
 
 /**
-The family's stars. Each one is the colour of the person who earned it, so
+The family's stars. Each one is the color of the person who earned it, so
 everyone can see their part in the bank.
 */
 export function StarRow({ earned, total }: StarRowProperties) {
@@ -27,12 +27,12 @@ export function StarRow({ earned, total }: StarRowProperties) {
       count={total}
       aria-label={`${count} of ${total} stars`}
       classNames={{ root: pick(classes, 'root') }}
-      // A star is filled with the colour of whoever earned it, which is data and
+      // A star is filled with the color of whoever earned it, which is data and
       // not a state, so these two are drawn by hand.
-      // eslint-disable-next-line no-restricted-syntax -- a person's colour, not a tone
+      // eslint-disable-next-line no-restricted-syntax -- a person's color, not a tone
       emptySymbol={<IconStarFilled className={pick(classes, 'star')} aria-hidden />}
       fullSymbol={(place) => (
-        // eslint-disable-next-line no-restricted-syntax -- a person's colour, not a tone
+        // eslint-disable-next-line no-restricted-syntax -- a person's color, not a tone
         <IconStarFilled
           className={pick(classes, 'star')}
           data-earned

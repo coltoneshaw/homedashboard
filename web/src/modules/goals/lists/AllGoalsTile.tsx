@@ -13,7 +13,7 @@ import type { Who } from './goalLines';
 import { WhoMark } from './WhoMark';
 
 /**
-A goal as a small dot: coral when it needs a look, the active colour once reached, quiet otherwise.
+A goal as a small dot: coral when it needs a look, the active color once reached, quiet otherwise.
 */
 function Dot({ goal }: { goal: Goal }) {
   const track = trackOf(goal);

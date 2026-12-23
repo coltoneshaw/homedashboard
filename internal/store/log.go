@@ -19,7 +19,7 @@ const (
 	LogError = "error"
 )
 
-// LogFact is one labelled value of a log entry: "Fetched", "12".
+// LogFact is one labeled value of a log entry: "Fetched", "12".
 type LogFact struct {
 	Label string `json:"label"`
 	Value string `json:"value"`

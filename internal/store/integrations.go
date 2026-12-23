@@ -73,7 +73,7 @@ func (db *DB) Integration(ctx context.Context, key string) (Integration, error) 
 }
 
 // IntegrationSet replaces what a parent has set for an outside system. What
-// is known about reaching it is forgotten, because it was learnt with the
+// is known about reaching it is forgotten, because it was learned with the
 // old settings.
 func (db *DB) IntegrationSet(ctx context.Context, key string, settings map[string]string) error {
 	raw, err := json.Marshal(settings)

@@ -15,7 +15,7 @@ interface RingProperties {
   */
   label: string;
   /**
-  The colour of the filled part. Defaults to the text colour.
+  The color of the filled part. Defaults to the text color.
   */
   color?: string;
 }

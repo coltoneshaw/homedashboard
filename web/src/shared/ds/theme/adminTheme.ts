@@ -5,7 +5,7 @@ Admin is plain, stock Mantine on purpose [ADM-5].
 */
 export const adminTheme = createTheme({
   primaryColor: 'indigo',
-  // Words are a dark grey, never pure black: black is kept for nothing at all,
+  // Words are a dark gray, never pure black: black is kept for nothing at all,
   // so a page of names does not read as heavier than what can be pressed on it.
   black: DEFAULT_THEME.colors.gray[8],
   defaultRadius: 'md',

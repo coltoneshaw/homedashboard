@@ -197,7 +197,7 @@ const plantFields: readonly FormField<PlantDraft>[] = [
 ];
 const [alex, jo, fi, wren] = samplePeople;
 
-// The made-up family the list specimen is drawn for, in the sample colours.
+// The made-up family the list specimen is drawn for, in the sample colors.
 const listFamily = [
   { name: 'Alex', color: alex.color },
   { name: 'Jo', color: jo.color },

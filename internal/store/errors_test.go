@@ -28,13 +28,15 @@ func TestSchemaRefusalsBecomeStoreErrors(t *testing.T) {
 		args   []any
 		is     error  // nil: opaque
 		detail string // opaque: what the log line must carry
+		absent string // opaque: what the log line must not carry
 	}{
-		{"check", `INSERT INTO people (name, initial, color, role) VALUES ('X', 'X', $1, 'parent')`, []any{"red"}, store.ErrInvalid, ""},
-		{"not null", `INSERT INTO people (name, initial, color, role) VALUES ('Y', 'Y', NULL, 'parent')`, nil, nil, "SQLSTATE 23502"},
-		{"unique", `INSERT INTO people (name, initial, color, role) VALUES ('Ada', 'A', '#000001', 'parent')`, nil, store.ErrConflict, ""},
-		{"color taken", `INSERT INTO people (name, initial, color, role) VALUES ('Zed', 'Z', $1, 'parent')`, []any{colourOf("Ada")}, store.ErrColorTaken, ""},
-		{"bad text", `SELECT 1/0`, nil, nil, "division by zero"},
-		{"bad cast", `INSERT INTO people (name, initial, color, role, sort_order) VALUES ('Q', 'Q', '#000002', 'parent', 99999999999)`, nil, nil, "out of range"},
+		{"check", `INSERT INTO people (name, initial, color, role) VALUES ('X', 'X', $1, 'parent')`, []any{"red"}, store.ErrInvalid, "", ""},
+		{"not null", `INSERT INTO people (name, initial, color, role) VALUES ('Y', 'Y', NULL, 'parent')`, nil, nil, "SQLSTATE 23502", ""},
+		{"unique", `INSERT INTO people (name, initial, color, role) VALUES ('Ada', 'A', '#000001', 'parent')`, nil, store.ErrConflict, "", ""},
+		{"color taken", `INSERT INTO people (name, initial, color, role) VALUES ('Zed', 'Z', $1, 'parent')`, []any{colourOf("Ada")}, store.ErrColorTaken, "", ""},
+		{"data exception", `SELECT 1/0`, nil, nil, "SQLSTATE 22012", "division by zero"},
+		{"invalid input quotes no value", `SELECT $1::text::int`, []any{"hunter2-secret"}, nil, "SQLSTATE 22P02", "hunter2-secret"},
+		{"bad cast", `INSERT INTO people (name, initial, color, role, sort_order) VALUES ('Q', 'Q', '#000002', 'parent', 99999999999)`, nil, nil, "SQLSTATE 22003", "out of range"},
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
@@ -54,6 +56,9 @@ func TestSchemaRefusalsBecomeStoreErrors(t *testing.T) {
 				got := kit.Fail(ctx, slog.New(slog.NewTextHandler(&buf, nil)), err)
 				if !strings.Contains(buf.String(), "SQLSTATE") || !strings.Contains(buf.String(), tc.detail) {
 					t.Fatalf("log %q lacks %q", buf.String(), tc.detail)
+				}
+				if tc.absent != "" && strings.Contains(buf.String(), tc.absent) {
+					t.Fatalf("log %q holds %q", buf.String(), tc.absent)
 				}
 				if !strings.Contains(got.Error(), "internal error") || strings.Contains(got.Error(), tc.detail) || strings.Contains(got.Error(), "SQLSTATE") {
 					t.Fatalf("body %q is not just 'internal error'", got.Error())

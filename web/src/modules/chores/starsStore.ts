@@ -5,7 +5,7 @@ import { useGrabs } from './grabsStore';
 const spent = createSampleStore(0);
 
 /**
-The family's star bank: one star for each star earned, in the colour of
+The family's star bank: one star for each star earned, in the color of
 whoever earned it, less what has been spent. Shared by the bank tile and the
 rewards tile until the Rewards endpoints exist.
 */

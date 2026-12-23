@@ -13,7 +13,7 @@ function initial(name: string): string {
 interface PersonAvatarProperties {
   name: string;
   /**
-  The person's colour, as stored.
+  The person's color, as stored.
   */
   color: string;
   size?: 'sm' | 'md' | 'lg' | 'xl';
@@ -24,7 +24,7 @@ interface PersonAvatarProperties {
 }
 
 /**
-A person's face: their initial on their colour.
+A person's face: their initial on their color.
 */
 export function PersonAvatar({ name, color, size = 'md', left }: PersonAvatarProperties) {
   const face = (

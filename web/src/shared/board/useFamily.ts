@@ -5,7 +5,7 @@ import { samplePeople } from '@/shared/ds';
 
 /**
 One person of the family, as every module may show them: who they are, the
-colour that is theirs everywhere, and how much of today they have left.
+color that is theirs everywhere, and how much of today they have left.
 */
 export interface FamilyPerson {
   id: number;

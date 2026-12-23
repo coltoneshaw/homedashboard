@@ -24,7 +24,7 @@ type IntegrationAccount struct {
 	Failure  string
 	Failures int
 	// Label is which account it is, as the system names it: an email
-	// address. "" until a run has learnt it.
+	// address. "" until a run has learned it.
 	Label string
 	// StandIn is set when the connection was made against a stand-in for the
 	// system (MOCK_YNAB_URL). Its token means nothing to the real one.

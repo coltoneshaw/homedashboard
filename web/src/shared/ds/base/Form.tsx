@@ -48,8 +48,8 @@ interface WordsField<Values> extends Shown<Values> {
   pattern?: RegExp;
   patternError?: string;
   /**
-  For a colour: the only ones that can be picked, which may depend on what
-  is being filled in (the ones nobody else has). Left out, any colour can be.
+  For a color: the only ones that can be picked, which may depend on what
+  is being filled in (the ones nobody else has). Left out, any color can be.
   */
   swatches?: readonly string[] | ((draft: Values) => readonly string[]);
 }

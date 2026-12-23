@@ -3,8 +3,8 @@ import type { MantineColorsTuple } from '@mantine/core';
 import { berry, ink, pine, spruce, sun } from './tokens';
 
 /**
-A theme preset swaps the header banner, the colour scheme and the top
-decoration [DEV-14]. It never changes layout, sizes or a person's colour.
+A theme preset swaps the header banner, the color scheme and the top
+decoration [DEV-14]. It never changes layout, sizes or a person's color.
 */
 export interface WallPreset {
   key: string;
@@ -18,12 +18,12 @@ export interface WallPreset {
   */
   primary: MantineColorsTuple;
   /**
-  The family colour.
+  The family color.
   */
   accent: MantineColorsTuple;
   /**
   What is on, picked, or being used: an icon, the pad under it. Never a
-  person's colour, and never the colour of the words.
+  person's color, and never the color of the words.
   */
   active: MantineColorsTuple;
   /**

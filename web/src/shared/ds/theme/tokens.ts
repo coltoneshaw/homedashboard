@@ -2,7 +2,7 @@ import type { MantineColorsTuple } from '@mantine/core';
 
 /**
 The raw values of the wall's design system. This file and the others in
-shared/theme are the only place a colour, a size or a font is written down;
+shared/theme are the only place a color, a size or a font is written down;
 everything else reads them through the Mantine theme.
 
 Sizes are written at the phone scale (1rem = 16px). The wall surface raises the
@@ -11,7 +11,7 @@ every value here is drawn 1.5 times larger: body text 24px, blocks 30px apart.
 */
 
 /**
-The design colour of each tuple sits at this index, which is the shade Mantine fills with.
+The design color of each tuple sits at this index, which is the shade Mantine fills with.
 */
 export const FILL_SHADE = 5;
 
@@ -112,7 +112,7 @@ export const berry: MantineColorsTuple = [
 Christmas spruce, what is on in that preset: the blue-green of a fir, well
 away from the banner's red (which sits beside urgent and remove), from the
 family's yellow and from coral. Deeper and less pale than Mint and Aqua, so
-it is nobody's colour, and bluer than the green that says good.
+it is nobody's color, and bluer than the green that says good.
 */
 export const spruce: MantineColorsTuple = [
   '#e6f6f1',
@@ -128,10 +128,10 @@ export const spruce: MantineColorsTuple = [
 ];
 
 /**
-The colours a person can be. A person picks one of these and nothing else,
-so no one is ever the colour of something the screen is saying: yellow is
+The colors a person can be. A person picks one of these and nothing else,
+so no one is ever the color of something the screen is saying: yellow is
 the whole family, coral needs attention, and a theme's `active` is what is
-on. They are all pale, and what the screen says with colour is strong.
+on. They are all pale, and what the screen says with color is strong.
 */
 export const personColours = [
   { name: 'Sky', value: '#9ec9ff' },
@@ -145,7 +145,7 @@ export const personColours = [
 ] as const;
 
 /**
-Which shade of a theme's `active` colour is drawn on a light page, and on a dark one.
+Which shade of a theme's `active` color is drawn on a light page, and on a dark one.
 */
 export const ACTIVE_SHADE = { light: 8, dark: 3 } as const;
 
@@ -169,7 +169,7 @@ export const surfaces = {
     shadow: '#0b0b10',
   },
   /**
-  Text on a person colour, yellow or coral is ink in both schemes.
+  Text on a person color, yellow or coral is ink in both schemes.
   */
   onFill: '#1d1d27',
   /**

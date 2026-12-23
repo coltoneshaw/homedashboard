@@ -117,7 +117,7 @@ func TestClaimsSweep(t *testing.T) {
 	ctx := t.Context()
 	caps := store.ClaimCaps{PerAddress: 50, House: 50}
 
-	// At the start: a claim, a wrong-code count, an enrol code lapsed two
+	// At the start: a claim, a wrong-code count, an enroll code lapsed two
 	// days ago and one that lapses in an hour.
 	if _, err := addClaim(t, db, "old", "203.0.113.1", caps); err != nil {
 		t.Fatal(err)

@@ -19,7 +19,7 @@ describe('barState', () => {
 });
 
 describe('CategoryBars', () => {
-  it('colours each bar by its state and draws amounts only when given', () => {
+  it('colors each bar by its state and draws amounts only when given', () => {
     renderUi(
       <CategoryBars
         label="Limits"

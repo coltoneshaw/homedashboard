@@ -46,7 +46,7 @@ interface IconButtonProperties extends Omit<ActionIconProperties, 'c' | 'color' 
 // How much of the button its icon fills, so there is always room around it.
 const ICON_FILLS = '60%';
 
-// A soft button's colour at rest. Mantine gives a button its colours as variables
+// A soft button's color at rest. Mantine gives a button its colors as variables
 // on the element itself, so that is where this goes; its other states are in the CSS.
 const softColours = () => ({ root: { '--ai-color': 'var(--mantine-color-dimmed)' } });
 
@@ -78,7 +78,7 @@ function KindOfIconButton({
 /**
 A button that is only an icon. It always has a `label`, because the icon
 alone says nothing to a screen reader; a screen says what it is for with
-`kind`, which picture with `icon`, and never picks a colour, a variant or
+`kind`, which picture with `icon`, and never picks a color, a variant or
 a size for the picture.
 */
 export const IconButton = createPolymorphicComponent<'button', IconButtonProperties>(

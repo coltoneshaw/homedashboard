@@ -17,7 +17,7 @@ How much a tile matters on its board. lead is the one loud tile; quiet is suppor
 type Emphasis = 'lead' | 'alarm' | 'normal' | 'quiet';
 
 /**
-Whose the tile is: the whole family, or one person by their colour.
+Whose the tile is: the whole family, or one person by their color.
 */
 type Owner = 'family' | { color: string };
 
@@ -55,7 +55,7 @@ interface Frame {
   */
   info?: ReactNode;
   /**
-  Who it belongs to. The theme turns this into a colour; a widget never names one.
+  Who it belongs to. The theme turns this into a color; a widget never names one.
   */
   owner?: Owner;
   emphasis?: Emphasis;

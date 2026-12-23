@@ -7,4 +7,4 @@ Reference manifests for one household's cluster, built with kustomize.
 
 `make k8s-check` builds both and checks every object against the Kubernetes schema and the CloudNativePG and Traefik CRD schemas. It is part of `make check`.
 
-The steps to deploy, the secrets, the seal key, first boot and the routes are in the repository README, "Deploying on Kubernetes".
+The repository README, section "Kubernetes", says what these are and are not: a starting point, not a supported path. The supported deploy, with its secrets, seal key and first boot, is under "Deploying" there.

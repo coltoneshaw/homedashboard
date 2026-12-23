@@ -18,13 +18,13 @@ interface PersonEvent {
   start: number;
   end: number;
   /**
-  A backdrop to the day, such as school: drawn plain, not in the person's colour.
+  A backdrop to the day, such as school: drawn plain, not in the person's color.
   */
   isBackdrop?: boolean;
   /**
   Where this column's part of an event on two calendars sits in the block
   across the people it is for: the first column writes the title and the
-  names, the others carry the block on in their own colour.
+  names, the others carry the block on in their own color.
   */
   joined?: { place: 'start' | 'middle' | 'end'; names: string };
 }

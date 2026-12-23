@@ -4,7 +4,7 @@ import { renderUi } from '@/test/renderUi';
 import { DayStrip } from './DayStrip';
 
 describe('DayStrip', () => {
-  it('paints each bar in its own tone, falling back to the next colour in turn', () => {
+  it('paints each bar in its own tone, falling back to the next color in turn', () => {
     renderUi(
       <DayStrip
         now={450}

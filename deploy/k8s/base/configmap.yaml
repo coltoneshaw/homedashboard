@@ -9,7 +9,7 @@ data:
   LOG_FORMAT: json
   LISTEN_ADDR: 0.0.0.0:8080
   # Off until the proxy secret, trusted proxies and the wall's route exist.
-  # README "Deploying on Kubernetes" has the steps.
+  # README "Deploying" has the steps for what is supported.
   AUTH_SSO_ENABLED: "false"
   # Set with AUTH_SSO_ENABLED: the ingress controller's pod network, as the
   # overlay knows it. Left unset here on purpose.
