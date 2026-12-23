@@ -73,6 +73,7 @@ import type {
   IntegrationAuthorize,
   IntegrationAuthorizeInput,
   IntegrationChoice,
+  IntegrationNeeds,
   IntegrationOAuth,
   IntegrationTest,
   IntegrationChoiceList,
@@ -309,6 +310,10 @@ export function integrationOAuth(overrides: Partial<IntegrationOAuth> = {}): Int
     canConnect: true,
     ...overrides,
   };
+}
+
+export function integrationNeeds(overrides: Partial<IntegrationNeeds> = {}): IntegrationNeeds {
+  return { field: 'budget', message: 'Pick which budget to use.', ...overrides };
 }
 
 export function integrationTest(overrides: Partial<IntegrationTest> = {}): IntegrationTest {
