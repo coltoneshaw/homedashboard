@@ -82,3 +82,58 @@ describe('a new answer from the server', () => {
     expect(drawn().filter((source) => source.includes(gone))).toEqual([]);
   });
 });
+
+function Shown({ album }: { album: IdleAlbum }) {
+  return (
+    <IdleScreen
+      album={album}
+      canConnect={false}
+      onWake={() => undefined}
+      onConnect={() => undefined}
+    />
+  );
+}
+
+describe('an album of photos', () => {
+  it.each([
+    { name: 'all tall', photos: make('album', 'tall', 20), places: 8, distinct: 8 },
+    { name: 'all wide', photos: make('album', 'wide', 20), places: 8, distinct: 8 },
+    {
+      name: 'wide and tall',
+      photos: [...make('album', 'wide', 8), ...make('album', 'tall', 20)],
+      places: 8,
+      distinct: 8,
+    },
+    { name: 'more than the slots', photos: make('album', 'square', 9), places: 8, distinct: 8 },
+    { name: 'five photos', photos: make('album', 'tall', 5), places: 8, distinct: 5 },
+    { name: 'three photos', photos: make('album', 'wide', 3), places: 3, distinct: 3 },
+    { name: 'two photos', photos: make('album', 'tall', 2), places: 2, distinct: 2 },
+    { name: 'one photo', photos: make('album', 'tall', 1), places: 1, distinct: 1 },
+  ])('fills every place: $name', ({ photos, places, distinct }) => {
+    stubApi({ 'GET /session': () => session() });
+    renderUi(<Shown album={photosOf(photos)} />);
+    const slots = [...document.querySelectorAll('[data-slot]')];
+    expect(slots).toHaveLength(places);
+    for (const slot of slots) expect(slot.querySelector('img')).not.toBeNull();
+    expect(new Set(drawn().map((source) => source.split('?', 1)[0]))).toHaveProperty(
+      'size',
+      distinct,
+    );
+  });
+
+  it('keeps the upper middle of a tall photo in a wide slot', () => {
+    stubApi({ 'GET /session': () => session() });
+    renderUi(<Shown album={photosOf(make('album', 'tall', 20))} />);
+    const big = document.querySelector<HTMLImageElement>('[data-slot="big"] img');
+    const tall = document.querySelector<HTMLImageElement>('[data-slot="tall-1"] img');
+    expect(big?.style.objectPosition).toBe('50% 30%');
+    expect(tall?.style.objectPosition).toBe('');
+  });
+
+  it('shows the clock and a card with no photo', () => {
+    stubApi({ 'GET /session': () => session() });
+    renderUi(<Shown album={{ kind: 'none' }} />);
+    expect(document.querySelectorAll('[data-slot]')).toHaveLength(0);
+    expect(screen.getByRole('heading', { name: 'No photo album yet' })).toBeInTheDocument();
+  });
+});

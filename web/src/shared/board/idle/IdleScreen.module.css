@@ -55,6 +55,26 @@
   grid-template-columns: 2fr 3fr 2fr 3fr 2fr;
 }
 
+/* One, two or three photos: that many large places filling the screen. */
+.one,
+.two,
+.three {
+  flex: 1 1 0;
+}
+
+.two {
+  grid-template-columns: 1fr 1fr;
+}
+
+.three {
+  grid-template-columns: 2fr 1fr;
+  grid-template-rows: 1fr 1fr;
+
+  & > :first-child {
+    grid-row: span 2;
+  }
+}
+
 .slot {
   position: relative;
   min-width: 0;

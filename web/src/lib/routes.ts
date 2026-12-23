@@ -6,6 +6,7 @@
 // route here is wrong, fix the Go and regenerate; a test fails when they disagree.
 
 import type {
+  AddMealGrocery,
   ApiTokenCreated,
   ApiTokenInput,
   ApiTokenList,
@@ -72,6 +73,8 @@ import type {
   MadeBoardInput,
   MadeBoardList,
   MadeBoardRename,
+  MealGroceryItem,
+  MealGroceryList,
   MealPlan,
   MealPlanDay,
   MealRecipe,
@@ -214,6 +217,12 @@ export interface Routes {
   'POST /made-boards': { body: MadeBoardInput; response: MadeBoard };
   'DELETE /made-boards/{key}': { path: { key: string }; response: void };
   'PUT /made-boards/{key}': { path: { key: string }; body: MadeBoardRename; response: MadeBoard };
+  'GET /meals/groceries': { response: MealGroceryList };
+  'POST /meals/groceries': { body: AddMealGrocery; response: MealGroceryItem };
+  'DELETE /meals/groceries/done': { response: void };
+  'DELETE /meals/groceries/{id}': { path: { id: number }; response: void };
+  'DELETE /meals/groceries/{id}/done': { path: { id: number }; response: void };
+  'PUT /meals/groceries/{id}/done': { path: { id: number }; response: void };
   'GET /meals/plan': { query: { from: string; to: string }; response: MealPlan };
   'DELETE /meals/plan/{date}': { path: { date: string }; response: void };
   'PUT /meals/plan/{date}': { path: { date: string }; body: SetMealPlanDay; response: MealPlanDay };
@@ -343,6 +352,11 @@ export const routeTopics: { readonly [R in keyof Routes]?: readonly string[] } =
   'POST /made-boards': ['dashboard', 'visibility', 'modules'],
   'DELETE /made-boards/{key}': ['dashboard', 'visibility', 'modules'],
   'PUT /made-boards/{key}': ['dashboard', 'visibility'],
+  'POST /meals/groceries': ['meals', 'today'],
+  'DELETE /meals/groceries/done': ['meals', 'today'],
+  'DELETE /meals/groceries/{id}': ['meals', 'today'],
+  'DELETE /meals/groceries/{id}/done': ['meals', 'today'],
+  'PUT /meals/groceries/{id}/done': ['meals', 'today'],
   'DELETE /meals/plan/{date}': ['meals', 'today'],
   'PUT /meals/plan/{date}': ['meals', 'today'],
   'PUT /modules/{id}': ['modules', 'todos', 'people'],

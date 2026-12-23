@@ -22,6 +22,8 @@ type DeviceClaim struct {
 	ClaimedAt  *time.Time
 	DeviceID   *int64
 	FinishedAt *time.Time
+	// PolledAt is when the screen last asked about its claim.
+	PolledAt time.Time
 }
 
 // DeviceClaimParams is what asking for a code takes.
@@ -40,12 +42,12 @@ type ClaimThrottle struct {
 	WindowStart time.Time
 }
 
-const claimColumns = `id, asked_from, asked_with, created_at, expires_at, claimed_by_id, claimed_at, device_id, finished_at`
+const claimColumns = `id, asked_from, asked_with, created_at, expires_at, claimed_by_id, claimed_at, device_id, finished_at, polled_at`
 
 func scanDeviceClaim(row Row) (DeviceClaim, error) {
 	var c DeviceClaim
 	err := row.Scan(&c.ID, &c.AskedFrom, &c.AskedWith, &c.CreatedAt, &c.ExpiresAt, &c.ClaimedBy, &c.ClaimedAt,
-		&c.DeviceID, &c.FinishedAt)
+		&c.DeviceID, &c.FinishedAt, &c.PolledAt)
 	return c, err
 }
 
@@ -54,6 +56,17 @@ type ClaimCaps struct {
 	// PerAddress and House are the most live unclaimed codes one address and
 	// the whole house may hold.
 	PerAddress, House int
+	// Quiet is how long a screen may go without asking before its code stops
+	// counting and stops working. Zero turns the rule off.
+	Quiet time.Duration
+}
+
+// quietCutoff is the oldest poll that still keeps a code alive.
+func quietCutoff(now time.Time, quiet time.Duration) time.Time {
+	if quiet <= 0 {
+		return time.Time{}
+	}
+	return now.Add(-quiet)
 }
 
 // ClaimFull says a cap was reached and when the earliest code that counts
@@ -102,10 +115,10 @@ func (db *DB) DeviceClaimAddTx(
 			var t tally
 			err := r.Scan(&t.n, &t.first)
 			return t, err
-		}, `SELECT count(*), min(expires_at) FROM device_claims WHERE claimed_at IS NULL AND expires_at > $1`+where,
-			append([]any{now}, args...)...)
+		}, `SELECT count(*), min(expires_at) FROM device_claims WHERE claimed_at IS NULL AND expires_at > $1 AND polled_at >= $2`+where,
+			append([]any{now, quietCutoff(now, caps.Quiet)}, args...)...)
 	}
-	mine, err := count("count claims from an address", ` AND `+claimNetwork("asked_from")+` = `+claimNetwork("$2::inet"), p.AskedFrom)
+	mine, err := count("count claims from an address", ` AND `+claimNetwork("asked_from")+` = `+claimNetwork("$3::inet"), p.AskedFrom)
 	if err != nil {
 		return DeviceClaim{}, nil, err
 	}
@@ -120,8 +133,8 @@ func (db *DB) DeviceClaimAddTx(
 		return DeviceClaim{}, &ClaimFull{RetryAt: *house.first}, nil
 	}
 	claim, err := QueryOne(ctx, tx, "add device claim", scanDeviceClaim, `
-		INSERT INTO device_claims (code_hash, secret_hash, asked_from, asked_with, created_at, expires_at)
-		VALUES ($1, $2, $3, $4, $5, $6)
+		INSERT INTO device_claims (code_hash, secret_hash, asked_from, asked_with, created_at, expires_at, polled_at)
+		VALUES ($1, $2, $3, $4, $5, $6, $5)
 		ON CONFLICT (code_hash) DO NOTHING
 		RETURNING `+claimColumns,
 		p.CodeHash, p.SecretHash, p.AskedFrom, p.AskedWith, now, p.ExpiresAt)
@@ -136,16 +149,67 @@ func (db *DB) DeviceClaimBySecretHash(ctx context.Context, secretHash string) (D
 }
 
 // DeviceClaimOpenByCodeTx returns the claim a code names when it can still be
-// claimed: not lapsed, not claimed. With lock it holds the row until the
+// claimed: not lapsed, not claimed, and its screen has asked within quiet. With lock it holds the row until the
 // transaction ends, so two parents claiming at once are taken one at a time.
 // ErrNotFound for everything else.
-func (db *DB) DeviceClaimOpenByCodeTx(ctx context.Context, tx Tx, codeHash string, lock bool) (DeviceClaim, error) {
+func (db *DB) DeviceClaimOpenByCodeTx(ctx context.Context, tx Tx, codeHash string, quiet time.Duration, lock bool) (DeviceClaim, error) {
+	now := db.Now()
 	sql := `SELECT ` + claimColumns + ` FROM device_claims
-		WHERE code_hash = $1 AND claimed_at IS NULL AND expires_at > $2`
+		WHERE code_hash = $1 AND claimed_at IS NULL AND expires_at > $2 AND polled_at >= $3`
 	if lock {
 		sql += ` FOR UPDATE`
 	}
-	return QueryOne(ctx, tx, "get open device claim", scanDeviceClaim, sql, codeHash, db.Now())
+	return QueryOne(ctx, tx, "get open device claim", scanDeviceClaim, sql, codeHash, now, quietCutoff(now, quiet))
+}
+
+// DeviceClaimRevive records that the screen holding the secret asked about its
+// claim just now. A claim that has been quiet longer than caps.Quiet is not
+// counted, so it comes back only when it fits: under one advisory lock, with
+// its own slot free under the address and house caps. A *ClaimFull when it
+// does not fit; ErrNotFound when the claim is claimed, lapsed or unknown.
+func (db *DB) DeviceClaimRevive(ctx context.Context, tx Tx, secretHash string, caps ClaimCaps) (*ClaimFull, error) {
+	now := db.Now()
+	if err := Exec(ctx, tx, "lock device claims", `SELECT pg_advisory_xact_lock(hashtext($1))`, claimLockKey); err != nil {
+		return nil, err
+	}
+	c, err := QueryOne(ctx, tx, "get device claim to revive", scanDeviceClaim, `
+		SELECT `+claimColumns+` FROM device_claims
+		WHERE secret_hash = $1 AND claimed_at IS NULL AND expires_at > $2`, secretHash, now)
+	if err != nil {
+		return nil, err
+	}
+	cutoff := quietCutoff(now, caps.Quiet)
+	if !c.PolledAt.Before(cutoff) {
+		return nil, ExecOne(ctx, tx, "touch device claim", `UPDATE device_claims SET polled_at = $2 WHERE id = $1`, c.ID, now)
+	}
+	type tally struct {
+		n     int
+		first *time.Time
+	}
+	count := func(what, where string, args ...any) (tally, error) {
+		return QueryOne(ctx, tx, what, func(r Row) (tally, error) {
+			var t tally
+			err := r.Scan(&t.n, &t.first)
+			return t, err
+		}, `SELECT count(*), min(expires_at) FROM device_claims
+			WHERE claimed_at IS NULL AND expires_at > $1 AND polled_at >= $2 AND id <> $3`+where,
+			append([]any{now, cutoff, c.ID}, args...)...)
+	}
+	mine, err := count("count claims from an address", ` AND `+claimNetwork("asked_from")+` = `+claimNetwork("$4::inet"), c.AskedFrom)
+	if err != nil {
+		return nil, err
+	}
+	if mine.n >= caps.PerAddress {
+		return &ClaimFull{RetryAt: *mine.first}, nil
+	}
+	house, err := count("count claims in the house", ``)
+	if err != nil {
+		return nil, err
+	}
+	if house.n >= caps.House {
+		return &ClaimFull{RetryAt: *house.first}, nil
+	}
+	return nil, ExecOne(ctx, tx, "revive device claim", `UPDATE device_claims SET polled_at = $2 WHERE id = $1`, c.ID, now)
 }
 
 // DeviceClaimMarkTx records that a parent claimed it, for the device just

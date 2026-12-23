@@ -22,8 +22,13 @@ const (
 	ClaimFinishLife = 2 * time.Minute
 	// ClaimPollSeconds is how often a waiting screen asks.
 	ClaimPollSeconds = 3
-	// ClaimsPerAddress and ClaimsInHouse cap the live unclaimed codes.
-	ClaimsPerAddress = 2
+	// ClaimQuiet is how long a waiting screen may go without asking about its
+	// claim (it asks every ClaimPollSeconds) before its code stops counting
+	// toward the caps and stops working. A browser that closed frees its slot.
+	ClaimQuiet = 90 * time.Second
+	// ClaimsPerAddress and ClaimsInHouse cap the live unclaimed codes: six
+	// screens behind one router, fifty in the house.
+	ClaimsPerAddress = 6
 	ClaimsInHouse    = 50
 	// ClaimTries wrong codes a parent may type in ClaimWindow.
 	ClaimTries  = 5
@@ -139,7 +144,7 @@ func (s *Service) ClaimStart(ctx context.Context, address netip.Addr, askedWith,
 			row, full, err = s.db.DeviceClaimAddTx(ctx, tx, store.DeviceClaimParams{
 				CodeHash: HashToken(code), SecretHash: HashToken(secret), AskedFrom: address, AskedWith: askedWith,
 				ExpiresAt: s.clk.Now().Add(ClaimCodeLife),
-			}, held, store.ClaimCaps{PerAddress: ClaimsPerAddress, House: ClaimsInHouse})
+			}, held, store.ClaimCaps{PerAddress: ClaimsPerAddress, House: ClaimsInHouse, Quiet: ClaimQuiet})
 			return err
 		})
 		if errors.Is(err, store.ErrNotFound) {
@@ -184,6 +189,24 @@ func (s *Service) ClaimPoll(ctx context.Context, secret string) (ClaimState, tim
 	}
 	if c.ClaimedAt != nil {
 		return ClaimClaimed, c.ExpiresAt, nil
+	}
+	// A screen that asks again keeps its code, the same one, even after it went
+	// quiet (a phone that slept): it takes its own slot back when the address
+	// and the house have room, and is otherwise gone, as a new ask would be
+	// refused.
+	var full *store.ClaimFull
+	err = s.db.InTx(ctx, func(tx store.Tx) error {
+		var err error
+		full, err = s.db.DeviceClaimRevive(ctx, tx, HashToken(secret), store.ClaimCaps{
+			PerAddress: ClaimsPerAddress, House: ClaimsInHouse, Quiet: ClaimQuiet,
+		})
+		return err
+	})
+	if errors.Is(err, store.ErrNotFound) || full != nil {
+		return ClaimGone, time.Time{}, nil
+	}
+	if err != nil {
+		return "", time.Time{}, fmt.Errorf("auth: poll claim: %w", err)
 	}
 	return ClaimWaiting, c.ExpiresAt, nil
 }
@@ -281,7 +304,7 @@ func (s *Service) claimAttempt(
 			limit = &ClaimLimitError{RetryAfter: max(th.WindowStart.Add(ClaimWindow).Sub(s.clk.Now()), time.Second)}
 			return nil
 		}
-		c, err := s.db.DeviceClaimOpenByCodeTx(ctx, tx, HashToken(NormalizeClaimCode(code)), lock)
+		c, err := s.db.DeviceClaimOpenByCodeTx(ctx, tx, HashToken(NormalizeClaimCode(code)), ClaimQuiet, lock)
 		if errors.Is(err, store.ErrNotFound) {
 			wrong = true
 			th.Failures++

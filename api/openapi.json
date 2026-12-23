@@ -1,6 +1,41 @@
 {
   "components": {
     "schemas": {
+      "AddMealGrocery": {
+        "additionalProperties": false,
+        "properties": {
+          "forDate": {
+            "format": "date",
+            "type": "string"
+          },
+          "name": {
+            "maxLength": 80,
+            "minLength": 1,
+            "type": "string"
+          },
+          "note": {
+            "maxLength": 200,
+            "type": "string"
+          },
+          "quantity": {
+            "description": "A decimal with at most three places, above 0.",
+            "maxLength": 20,
+            "type": "string"
+          },
+          "store": {
+            "maxLength": 40,
+            "type": "string"
+          },
+          "unit": {
+            "maxLength": 20,
+            "type": "string"
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "type": "object"
+      },
       "ApiToken": {
         "additionalProperties": false,
         "properties": {
@@ -4867,6 +4902,80 @@
         ],
         "type": "object"
       },
+      "MealGroceryItem": {
+        "additionalProperties": false,
+        "properties": {
+          "addedBy": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "canRemove": {
+            "type": "boolean"
+          },
+          "forDate": {
+            "format": "date",
+            "type": "string"
+          },
+          "id": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "isGot": {
+            "type": "boolean"
+          },
+          "name": {
+            "type": "string"
+          },
+          "note": {
+            "type": "string"
+          },
+          "quantity": {
+            "type": "string"
+          },
+          "recipeId": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "store": {
+            "type": "string"
+          },
+          "tickedBy": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "unit": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "unit",
+          "store",
+          "note",
+          "isGot",
+          "canRemove"
+        ],
+        "type": "object"
+      },
+      "MealGroceryList": {
+        "additionalProperties": false,
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/MealGroceryItem"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "type": "object"
+      },
       "MealIngredient": {
         "additionalProperties": false,
         "properties": {
@@ -7258,6 +7367,10 @@
       "SetupInput": {
         "additionalProperties": false,
         "properties": {
+          "color": {
+            "pattern": "^#[0-9a-f]{6}$",
+            "type": "string"
+          },
           "deviceName": {
             "maxLength": 60,
             "minLength": 1,
@@ -7282,6 +7395,10 @@
           "setupCode": {
             "maxLength": 16,
             "minLength": 12,
+            "type": "string"
+          },
+          "timezone": {
+            "maxLength": 64,
             "type": "string"
           }
         },
@@ -13620,9 +13737,312 @@
         ]
       }
     },
+    "/meals/groceries": {
+      "get": {
+        "description": "Needs an enrolled device, a signed-in person or a service token.\n\nOpen items first, in the order they were added, then ticked ones, newest first. A ticked item older than 14 days is not sent. quantity is text as recipes send it, left out when there is none. The list starts empty and only fills when someone adds to it.",
+        "operationId": "list-meal-groceries",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MealGroceryList"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "device": []
+          },
+          {
+            "sso": []
+          },
+          {
+            "serviceToken": []
+          }
+        ],
+        "summary": "The grocery list",
+        "tags": [
+          "Meals"
+        ],
+        "x-module": "meals"
+      },
+      "post": {
+        "description": "Needs an enrolled device, a signed-in person or a service token. A service token needs the write scope.\n\nAnswers 201 with the new item. An open item with the same name and unit (case and the space around them ignored) is not added twice: when both have a quantity it gains this one; when only one has a quantity the item keeps the one that exists (its own if it had one, else the new one is taken); its store, note and day stay as they were. That answers 200 with that item and its new quantity. The list holds 200 open items: past that, 409. Anyone at an enrolled screen may add, a signed-in kid included. addedBy is the person signed in and is absent at a bare wall. Ticked items older than 14 days are removed on the way.",
+        "operationId": "add-meal-grocery",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AddMealGrocery"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MealGroceryItem"
+                }
+              }
+            },
+            "description": "Created"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "device": []
+          },
+          {
+            "sso": []
+          },
+          {
+            "serviceToken": []
+          }
+        ],
+        "summary": "Add to the grocery list",
+        "tags": [
+          "Meals"
+        ],
+        "x-event": "meals.grocery.added",
+        "x-module": "meals",
+        "x-topics": [
+          "meals",
+          "today"
+        ]
+      }
+    },
+    "/meals/groceries/done": {
+      "delete": {
+        "description": "Needs a parent: a parent's PIN, a parent signed in through the proxy, or a service token with the admin scope.\n\nRemoves every ticked item. Parents only. 204 when there were none.",
+        "operationId": "clear-meal-groceries",
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "device": []
+          },
+          {
+            "sso": []
+          },
+          {
+            "serviceToken": []
+          }
+        ],
+        "summary": "Clear the ticked items",
+        "tags": [
+          "Meals"
+        ],
+        "x-event": "meals.grocery.cleared",
+        "x-module": "meals",
+        "x-topics": [
+          "meals",
+          "today"
+        ]
+      }
+    },
+    "/meals/groceries/{id}": {
+      "delete": {
+        "description": "Needs an enrolled device, a signed-in person or a service token. A service token needs the write scope.\n\nA parent may, and so may the signed-in person who added the item while it is still open. Anyone else, a bare wall included, is refused: parent_needed where a parent could step in with a PIN. Each item says canRemove for the reader.",
+        "operationId": "remove-meal-grocery",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "minimum": 1,
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "device": []
+          },
+          {
+            "sso": []
+          },
+          {
+            "serviceToken": []
+          }
+        ],
+        "summary": "Take an item off the list",
+        "tags": [
+          "Meals"
+        ],
+        "x-event": "meals.grocery.removed",
+        "x-module": "meals",
+        "x-topics": [
+          "meals",
+          "today"
+        ]
+      }
+    },
+    "/meals/groceries/{id}/done": {
+      "delete": {
+        "description": "Needs an enrolled device, a signed-in person or a service token. A service token needs the write scope.\n\nMakes a ticked item open again. 409 when another open item has the same name and unit now: it is not merged, and the ticked one stays ticked. 204 when it is open already.",
+        "operationId": "untick-meal-grocery",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "minimum": 1,
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "device": []
+          },
+          {
+            "sso": []
+          },
+          {
+            "serviceToken": []
+          }
+        ],
+        "summary": "Put an item back",
+        "tags": [
+          "Meals"
+        ],
+        "x-event": "meals.grocery.unticked",
+        "x-module": "meals",
+        "x-topics": [
+          "meals",
+          "today"
+        ]
+      },
+      "put": {
+        "description": "Needs an enrolled device, a signed-in person or a service token. A service token needs the write scope.\n\nMarks the item got, by the person signed in. 204 when it is ticked already.",
+        "operationId": "tick-meal-grocery",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "minimum": 1,
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "device": []
+          },
+          {
+            "sso": []
+          },
+          {
+            "serviceToken": []
+          }
+        ],
+        "summary": "Tick an item off",
+        "tags": [
+          "Meals"
+        ],
+        "x-event": "meals.grocery.ticked",
+        "x-module": "meals",
+        "x-topics": [
+          "meals",
+          "today"
+        ]
+      }
+    },
     "/meals/plan": {
       "get": {
-        "description": "Needs an enrolled device, a signed-in person or a service token.\n\nOne entry for every date from one day to another, both required, at most 42 days. A day with no dinner is planned false. cookPersonId is the day's cook, else the recipe's usual cook. serveTime is the day's, else the household's dinner time. servings is the day's, else the recipe's. A day whose recipe is archived or gone keeps its title and has no recipeId. toBuy and prep are empty until the grocery list and ahead steps are built.",
+        "description": "Needs an enrolled device, a signed-in person or a service token.\n\nOne entry for every date from one day to another, both required, at most 42 days. A day with no dinner is planned false. cookPersonId is the day's cook, else the recipe's usual cook. serveTime is the day's, else the household's dinner time. servings is the day's, else the recipe's. A day whose recipe is archived or gone keeps its title and has no recipeId. toBuy is the day's open grocery items: count, and the first one's name. prep is empty until the ahead steps are built.",
         "operationId": "get-meal-plan",
         "parameters": [
           {
