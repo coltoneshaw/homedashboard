@@ -267,7 +267,7 @@ describe('Board', () => {
   });
 
   it('names each tile by what it shows in the picker and the list of what is scheduled', async () => {
-    const timed = { hours: [64, 0, 0, 0, 0, 0, 0], whileOff: 'closeUp' };
+    const timed = { hours: [64, 0, 0, 0, 0, 0, 0], whileOff: 'closeUp' as const };
     stubApi({
       'GET /boards/{key}': () => ({
         key: 'sample',
