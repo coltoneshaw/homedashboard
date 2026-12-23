@@ -197,6 +197,9 @@ describe('the Immich album pick', () => {
     renderUi(<AdminPage />, { route: '/integrations', surface: 'admin' });
     const row = within(await screen.findByRole('listitem', { name: 'Immich' }));
     expect(row.queryByRole('combobox')).toBeNull();
+    // The album's id is not part of the address.
+    expect(row.getByText('https://photos.test')).toBeVisible();
+    expect(row.queryByText(/a-1/)).toBeNull();
     await userEvent.click(await row.findByRole('button', { name: 'Change' }));
     expect(await row.findByRole('combobox', { name: /Pick an album/ })).toBeVisible();
     await userEvent.click(row.getByRole('button', { name: 'Cancel' }));

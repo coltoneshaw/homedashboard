@@ -472,7 +472,12 @@ function Address({ integration }: { integration: Integration }) {
   const [isSetting, setIsSetting] = useState(false);
   const [cleared, setCleared] = useState<string[]>([]);
   if (integration.fields.length === 0) return null;
-  const shown = integration.fields.map((field) => field.value).filter((value) => value !== '');
+  // An id the system gave (a picked budget or album) is not an address: its
+  // own pick says it by name.
+  const shown = integration.fields
+    .filter((field) => field.kind !== 'choice' && field.valueName === undefined)
+    .map((field) => field.value)
+    .filter((value) => value !== '');
   const shouldSet = integration.fields.some((field) => field.isRequired && field.value === '');
   return (
     <Stack gap="xs">
