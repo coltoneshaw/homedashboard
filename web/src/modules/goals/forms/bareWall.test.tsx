@@ -15,7 +15,7 @@ type Who = 'parent' | 'kid' | 'wall';
 
 // Alex's PIN is 4821. The server says what GET /session says: a parent
 // manages the goal, a kid and a bare wall do not.
-function server(who: Who) {
+function server(who: Who, state: 'active' | 'closed' = 'active') {
   const sent: { pin: string | null; change?: GoalChange; made?: GoalNew }[] = [];
   const refusal = (pin: string | null) => {
     if (pin === null && who !== 'parent') {
@@ -24,7 +24,7 @@ function server(who: Who) {
     return pin === null || pin === '4821' ? undefined : refuse(401, 'Wrong PIN. 3 tries left.');
   };
   const detail = goalDetail({
-    ...goal({ id: 1, seriesId: 1 }),
+    ...goal({ id: 1, seriesId: 1, state }),
     can: { ...goal().can, canManage: who === 'parent' },
   });
   return {
@@ -155,6 +155,35 @@ describe("at a bare wall, the save asks for a parent's PIN", () => {
       expect(sent.map((each) => each.pin)).toEqual([null, '4821']);
     });
     expect(sent.at(-1)?.change).toEqual({ state: 'closed', outcome: 'dropped' });
+  });
+
+  it('End: a wrong PIN, then the pad closed, ends nothing', async () => {
+    const sent = showSheet('wall');
+    await user.click(await screen.findByRole('button', { name: 'End goal' }));
+    const dialog = await screen.findByRole('dialog', { name: /End/ });
+    await user.selectOptions(within(dialog).getByLabelText('How did it end?'), 'dropped');
+    await user.click(within(dialog).getByRole('button', { name: 'End goal' }));
+    const pad = await screen.findByRole('dialog', { name: "Parent's PIN" });
+    await tap(pad, '1111');
+    expect(await within(pad).findByText('Wrong PIN. 3 tries left.')).toBeVisible();
+    const cross = pad.querySelector<HTMLButtonElement>('.mantine-Modal-close');
+    if (!cross) throw new Error('the pad has no cross');
+    await user.click(cross);
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog', { name: "Parent's PIN" })).toBeNull();
+    });
+    expect(sent.map((each) => each.pin)).toEqual([null, '1111']);
+  });
+
+  it('Open again: sends the change once more with the PIN', async () => {
+    const at = server('wall', 'closed');
+    renderModule(host, { at: '/host', beside: [goalsModule], who: 'wall', api: at.api });
+    await user.click(await screen.findByRole('button', { name: 'Open again' }));
+    await tap(await screen.findByRole('dialog', { name: "Parent's PIN" }), '4821');
+    await waitFor(() => {
+      expect(at.sent.map((each) => each.pin)).toEqual([null, '4821']);
+    });
+    expect(at.sent.at(-1)?.change).toEqual({ state: 'active' });
   });
 
   it('Add goal: sends the goal once more with it', async () => {
