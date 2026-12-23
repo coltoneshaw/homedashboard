@@ -158,11 +158,16 @@ describe('attention words', () => {
       ['dark lane', attention.dark, dark.lane],
       ['dark finished card', attention.dark, dark.done.surface],
       ['dark contrast tile', attention.onNight, dark.contrast],
-    ].map(([surface, word, ground]) => [preset.name, surface, word, ground] as const);
+    ].map(([surface = '', word = '', ground = '']) => ({
+      preset: preset.name,
+      surface,
+      word,
+      ground,
+    }));
   });
 
-  it.each(rows)('%s: attention words on the %s read', (_preset, _surface, word, ground) => {
-    expect(contrast(word ?? '', ground ?? '')).toBeGreaterThanOrEqual(READABLE);
+  it.each(rows)('$preset: attention words on the $surface read', ({ word, ground }) => {
+    expect(contrast(word, ground)).toBeGreaterThanOrEqual(READABLE);
   });
 });
 
