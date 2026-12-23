@@ -288,6 +288,10 @@ type seerrMovie struct {
 	} `json:"releases"`
 }
 
+// errNotAFilm is Seerr answering, with something that is not the film asked
+// for: Seerr is up, so it is not a reason to keep the last sets.
+var errNotAFilm = errors.New("movies: not the film asked for")
+
 // fetchFilm asks Seerr about a film and keeps the answer. An answer that is
 // not for this film, or has no usable title, is not kept.
 func (s *Service) fetchFilm(ctx context.Context, id int64) (Film, error) {
@@ -305,7 +309,7 @@ func (s *Service) fetchFilm(ctx context.Context, id int64) (Film, error) {
 	}
 	title := strings.TrimSpace(outside.Clip(m.Title, 300))
 	if m.ID != id || title == "" {
-		return Film{}, fmt.Errorf("movies: seerr's answer for film %d is not a film: %w", id, outside.ErrUnreachable)
+		return Film{}, fmt.Errorf("movies: seerr's answer for film %d is not a film: %w: %w", id, errNotAFilm, outside.ErrUnreachable)
 	}
 	now := s.deps.Clock.Now()
 	cert, age := AgeOf(m.Releases.Results, m.Adult)

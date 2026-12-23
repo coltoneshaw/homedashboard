@@ -47,7 +47,10 @@ type stand struct {
 	listEdit func(path string, page int, m map[string]any)
 	// mirrorEdit changes what the request and media lists answer.
 	mirrorEdit func(path string, m map[string]any)
-	imageKeys  atomic.Int32 // image calls that carried a key
+	// missing are film ids Seerr answers 404 for; hits counts the reads of each.
+	missing   map[int]bool
+	hits      map[int]int
+	imageKeys atomic.Int32 // image calls that carried a key
 }
 
 func newStand(t *testing.T) *stand {
@@ -77,9 +80,20 @@ func newStand(t *testing.T) *stand {
 		if kind != "" {
 			s.calls[kind]++
 		}
+		gone := false
+		if kind == "movie" {
+			id, _ := strconv.Atoi(strings.TrimPrefix(r.URL.Path, "/api/v1/movie/"))
+			if s.hits == nil {
+				s.hits = map[int]int{}
+			}
+			s.hits[id]++
+			gone = s.missing[id]
+		}
 		down, detailsDown, body, edit, listEdit, mirrorEdit := s.down, s.detailsDown, s.posterBody, s.movieEdit, s.listEdit, s.mirrorEdit
 		s.mu.Unlock()
 		switch {
+		case gone:
+			w.WriteHeader(http.StatusNotFound)
 		case kind == "movie" && detailsDown:
 			w.WriteHeader(http.StatusInternalServerError)
 		case kind != "" && down:

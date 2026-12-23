@@ -27,6 +27,6 @@ func init() {
 		foundationExec(ctx, t, db, `
 			INSERT INTO movie_seerr_films (tmdb_key, state, seerr_status, asked_by_name, position)
 			VALUES (1, 'coming', 'approved', 'tern', 0)`)
-		foundationExec(ctx, t, db, `INSERT INTO movie_seerr_unread (tmdb_key, position) VALUES (2, 0)`)
+		foundationExec(ctx, t, db, `INSERT INTO movie_seerr_unread (tmdb_key, position, attempts, tried_at) VALUES (2, 0, 2, now())`)
 	})
 }

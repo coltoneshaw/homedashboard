@@ -24,9 +24,14 @@ CREATE INDEX movie_seerr_films_state_idx ON movie_seerr_films (state, position);
 -- Library films the last runs have not read in full yet. Each run reads up
 -- to its bound of them, so a large library fills over five minute runs
 -- instead of waiting for the hourly library read. No film row, so no key.
+-- attempts counts the full reads of a film that failed, and tried_at is when
+-- the last one did: a film that fails three times is parked, not read again
+-- until a library read confirms it is still there.
 CREATE TABLE movie_seerr_unread (
     tmdb_key BIGINT PRIMARY KEY CHECK (tmdb_key > 0),
-    position INT NOT NULL CHECK (position >= 0)
+    position INT NOT NULL CHECK (position >= 0),
+    attempts INT NOT NULL DEFAULT 0 CHECK (attempts >= 0),
+    tried_at TIMESTAMPTZ
 );
 
 -- +goose Down

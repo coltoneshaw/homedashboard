@@ -3,7 +3,9 @@ package movies
 import (
 	"cmp"
 	"context"
+	"errors"
 	"fmt"
+	"net/http"
 	"net/url"
 	"slices"
 	"strconv"
@@ -39,6 +41,11 @@ const (
 	// library fills at 40 films a run, 480 an hour: 400 films take about 10
 	// runs, under an hour. Films already kept are read again on detailEvery.
 	unknownPerRun = 40
+	// parkAfter is how many failed full reads park a library film: it is
+	// not read again until a library read confirms it is still there, and
+	// then at most once an hour, so a film Seerr fixes later still arrives.
+	// A parked film never takes a slot from one not yet tried.
+	parkAfter = 3
 )
 
 // Seerr's request statuses, and the media statuses the mirror cares about.
@@ -282,6 +289,16 @@ func (s *Service) pullMirror(ctx context.Context, conn *outside.Conn, root strin
 	for _, m := range reqs {
 		add(m)
 	}
+	// What the last runs found they could not read, kept across the hourly
+	// rebuild for the films still in the library.
+	oldUnread, err := unreadFilms(ctx, s.deps.DB)
+	if err != nil {
+		return home.SyncReport{}, fmt.Errorf("movies: read the films still to read: %w", err)
+	}
+	tries := make(map[int64]unreadFilm, len(oldUnread))
+	for _, u := range oldUnread {
+		tries[u.ID] = u
+	}
 	var homeIDs []int64
 	var library listed
 	if homeDue {
@@ -294,11 +311,9 @@ func (s *Service) pullMirror(ctx context.Context, conn *outside.Conn, root strin
 		if homeIDs, err = mirrorIDs(ctx, s.deps.DB, stateHome); err != nil {
 			return home.SyncReport{}, fmt.Errorf("movies: read the films at home: %w", err)
 		}
-		unread, err := unreadIDs(ctx, s.deps.DB)
-		if err != nil {
-			return home.SyncReport{}, fmt.Errorf("movies: read the films still to read: %w", err)
+		for _, u := range oldUnread {
+			homeIDs = append(homeIDs, u.ID)
 		}
-		homeIDs = append(homeIDs, unread...)
 	}
 	for _, id := range homeIDs {
 		add(mirrored{ID: id, State: stateHome, Seerr: seerrAvailable})
@@ -329,11 +344,30 @@ func (s *Service) pullMirror(ctx context.Context, conn *outside.Conn, root strin
 			reads = append(reads, reading{id, since})
 		}
 	}
+	// Untried films first, then the ones that failed before, then the
+	// parked ones, and those only on the run that read the library, once an
+	// hour.
 	unknown := 0
-	for _, id := range order {
-		if !have[id] && unknown < unknownPerRun {
-			unknown++
-			queue(id, now.Add(-detailEvery))
+	for _, class := range []int{0, 1, 2} {
+		for _, id := range order {
+			if have[id] || unknown >= unknownPerRun || queued[id] {
+				continue
+			}
+			t := tries[id]
+			c := 0
+			switch {
+			case t.Attempts >= parkAfter:
+				c = 2
+				if !homeDue || (t.TriedAt != nil && now.Sub(*t.TriedAt) < availableEvery/2) {
+					continue
+				}
+			case t.Attempts > 0:
+				c = 1
+			}
+			if c == class {
+				unknown++
+				queue(id, now.Add(-detailEvery))
+			}
 		}
 	}
 	// A film a seed wrote is read again whatever its age: it is not Seerr's.
@@ -348,6 +382,8 @@ func (s *Service) pullMirror(ctx context.Context, conn *outside.Conn, root strin
 	}
 	read, tried := 0, 0
 	var lastErr error
+	failedRead := map[int64]bool{}
+	answered := 0
 	for _, id := range stale {
 		queue(id, now.Add(-detailEvery))
 	}
@@ -355,13 +391,18 @@ func (s *Service) pullMirror(ctx context.Context, conn *outside.Conn, root strin
 		id := r.id
 		tried++
 		if err := s.readOnce(ctx, id, r.since); err != nil {
-			kit.Log(ctx, s.deps.Log).Warn("movies: could not read a requested film from seerr", "film", id, "error", err)
+			failedRead[id] = true
+			if errors.Is(err, errNotAFilm) || outside.StatusOf(err) == http.StatusNotFound {
+				// Seerr is up and says no: not a reason to keep the last sets.
+				answered++
+				continue
+			}
 			lastErr = err
 			continue
 		}
 		read++
 	}
-	if tried > 0 && read == 0 && lastErr != nil {
+	if tried > 0 && read == 0 && answered == 0 && lastErr != nil {
 		// Nothing came back at all: Seerr is down. Keep the last sets.
 		return home.SyncReport{}, lastErr
 	}
@@ -376,11 +417,25 @@ func (s *Service) pullMirror(ctx context.Context, conn *outside.Conn, root strin
 		have[rows[i].ID] = true
 	}
 	// The library films still to read, for the next run.
-	var unread []int64
+	var unread []unreadFilm
+	parked := 0
 	for _, id := range order {
-		if !have[id] && byID[id].State == stateHome {
-			unread = append(unread, id)
+		if have[id] || byID[id].State != stateHome {
+			continue
 		}
+		u := tries[id]
+		u.ID = id
+		if failedRead[id] {
+			u.Attempts++
+			u.TriedAt = &now
+		}
+		if u.Attempts >= parkAfter {
+			parked++
+		}
+		unread = append(unread, u)
+	}
+	if len(failedRead) > 0 || parked > 0 {
+		kit.Log(ctx, s.deps.Log).Warn("movies: seerr would not give some films in full", "failed", len(failedRead), "parked", parked, "error", lastErr)
 	}
 	for i := range rows {
 		m := byID[rows[i].ID]
@@ -435,6 +490,9 @@ func (s *Service) pullMirror(ctx context.Context, conn *outside.Conn, root strin
 		counts[stateHome], counts[stateComing], counts[stateWaiting], counts[stateDeclined])
 	if len(unread) > 0 {
 		summary += fmt.Sprintf(" %d films at home still to read.", len(unread))
+	}
+	if parked > 0 {
+		summary += fmt.Sprintf(" %d films at home parked after %d failed reads; tried again after the next library read.", parked, parkAfter)
 	}
 	for _, c := range []struct {
 		l    listed
