@@ -567,3 +567,22 @@ func TestParallelAddsPastTheCapStopAtTwoHundred(t *testing.T) {
 		t.Errorf("list holds %d, want 200", got)
 	}
 }
+
+func TestUntickingIntoAFullListIsRefused(t *testing.T) {
+	t.Parallel()
+	env := moduletest.New(t)
+	wall := env.AsDevice(t)
+	milk := added(t, wall, wire.AddMealGrocery{Name: "Milk"})
+	apitest.WantStatus(t, apitest.Do(t, wall, http.MethodPut, itemPath(milk.ID, "/done"), nil), http.StatusNoContent)
+	if err := store.Exec(t.Context(), env.DB, "fill", `
+		INSERT INTO grocery_items (name, created_at) SELECT 'Item ' || n, now() FROM generate_series(1, 200) n`); err != nil {
+		t.Fatal(err)
+	}
+	resp := apitest.Do(t, wall, http.MethodDelete, itemPath(milk.ID, "/done"), nil)
+	if got := apitest.WantProblem(t, resp, http.StatusConflict); got != "The list is full." {
+		t.Errorf("sentence = %q", got)
+	}
+	// An item that is already open is not refused.
+	open := groceryList(t, wall)[0]
+	apitest.WantStatus(t, apitest.Do(t, wall, http.MethodDelete, itemPath(open.ID, "/done"), nil), http.StatusNoContent)
+}

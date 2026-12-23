@@ -287,8 +287,29 @@ func (s *Service) tickGrocery(ctx context.Context, in *groceryIDInput) (*struct{
 }
 
 func (s *Service) untickGrocery(ctx context.Context, in *groceryIDInput) (*struct{}, error) {
-	err := store.ExecOne(ctx, s.deps.DB, "untick grocery",
-		`UPDATE grocery_items SET ticked_at = NULL, ticked_by_id = NULL WHERE id = $1`, in.ID)
+	// An item put back is open again, so it counts against the cap like an
+	// add, under the same lock.
+	err := s.deps.DB.InTx(ctx, func(tx store.Tx) error {
+		if err := lockGroceries(ctx, tx); err != nil {
+			return err
+		}
+		g, err := getGrocery(ctx, tx, in.ID)
+		if err != nil {
+			return err
+		}
+		if g.TickedAt != nil {
+			open, err := store.QueryOne(ctx, tx, "count open groceries", store.Value[int],
+				`SELECT count(*) FROM grocery_items WHERE ticked_at IS NULL`)
+			if err != nil {
+				return err
+			}
+			if open >= MaxOpenGroceries {
+				return kit.Refuse("The list is full.")
+			}
+		}
+		return store.ExecOne(ctx, tx, "untick grocery",
+			`UPDATE grocery_items SET ticked_at = NULL, ticked_by_id = NULL WHERE id = $1`, in.ID)
+	})
 	err = kit.When(err, store.ErrConflict, "That is already on the list.")
 	if err != nil {
 		return nil, kit.Fail(ctx, s.deps.Log, err)
