@@ -704,6 +704,10 @@ interface FormProperties<Values> {
   */
   isBusy?: boolean;
   /**
+  What the server refused about one field, shown on that field.
+  */
+  fieldErrors?: Partial<Record<string, string>>;
+  /**
   The form cannot be sent now, and its submit button says so.
   */
   isDisabled?: boolean;
@@ -739,6 +743,7 @@ export function Form<Values>({
   error,
   isBusy = false,
   isDisabled = false,
+  fieldErrors,
   footStart,
   children,
 }: FormProperties<Values>) {
@@ -802,7 +807,7 @@ export function Form<Values>({
             key={field.key}
             field={field}
             draft={value}
-            error={hasTried ? problems[index] : undefined}
+            error={fieldErrors?.[field.key] ?? (hasTried ? problems[index] : undefined)}
             onChange={onChange}
           />
         );
@@ -813,7 +818,7 @@ export function Form<Values>({
               key={next.key}
               field={next}
               draft={value}
-              error={hasTried ? problems[index + 1] : undefined}
+              error={fieldErrors?.[next.key] ?? (hasTried ? problems[index + 1] : undefined)}
               onChange={onChange}
             />
           </SimpleGrid>

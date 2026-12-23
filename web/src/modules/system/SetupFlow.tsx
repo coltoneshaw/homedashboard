@@ -17,6 +17,8 @@ const TOO_MANY = 429;
 const PIN_TRIES = 5;
 const UNAUTHORIZED = 401;
 const NOT_FOUND = 404;
+const CONFLICT = 409;
+const UNPROCESSABLE = 422;
 const PHONE_SHORT_SIDE = 600;
 
 interface CodeDraft {
@@ -278,8 +280,14 @@ export function SetupFlow({ onBack }: { onBack: () => void }) {
   };
 
   let error: string | undefined;
-  if (finish.error instanceof ApiError)
-    error = finish.error.status === UNAUTHORIZED ? 'Wrong PIN.' : finish.error.message;
+  // A refusal about the color or the zone sits on that field; anything else is the form's.
+  let fieldErrors: Record<string, string> | undefined;
+  if (finish.error instanceof ApiError) {
+    const { status, message } = finish.error;
+    if (status === CONFLICT && /color/i.test(message)) fieldErrors = { color: message };
+    else if (status === UNPROCESSABLE && /zone/i.test(message)) fieldErrors = { timezone: message };
+    else error = status === UNAUTHORIZED ? 'Wrong PIN.' : message;
+  }
   return (
     <Frame
       foot={
@@ -296,7 +304,11 @@ export function SetupFlow({ onBack }: { onBack: () => void }) {
         <Form
           fields={next === 'new' ? newParentFields : existingParentFields}
           value={parent}
-          onChange={setParent}
+          onChange={(next) => {
+            // Changing the field that was refused clears what it said.
+            if (fieldErrors) finish.reset();
+            setParent(next);
+          }}
           onSubmit={(draft) => {
             if (finish.isPending || finish.isSuccess) return;
             finish.mutate(
@@ -305,7 +317,7 @@ export function SetupFlow({ onBack }: { onBack: () => void }) {
                 ...(next === 'new' && {
                   name: draft.name,
                   color: draft.color,
-                  timezone: draft.timezone,
+                  ...(draft.timezone !== '' && { timezone: draft.timezone }),
                 }),
                 pin: draft.pin,
                 deviceName: draft.deviceName,
@@ -338,6 +350,7 @@ export function SetupFlow({ onBack }: { onBack: () => void }) {
           submitLabel="Set up"
           isBusy={finish.isPending || finish.isSuccess}
           error={error}
+          {...(fieldErrors && { fieldErrors })}
         />
       </Card>
     </Frame>
