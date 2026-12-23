@@ -1124,7 +1124,9 @@
           "notices": []
         }
       ],
-      "sheets": [],
+      "sheets": [
+        "money.budget"
+      ],
       "goalOffers": [],
       "goalTemplates": [],
       "hasMetrics": true,
