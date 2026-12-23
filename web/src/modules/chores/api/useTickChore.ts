@@ -29,18 +29,21 @@ export function useChoreTick() {
 
 /**
 Ticks a job for whoever is here. When nobody is, it asks "Who is it?" with faces first; the person picked is then here, and the server credits them. `personId` is only for a parent naming who gets a grab. `onDone` gets the answer.
+
+On a person's page, pass `pageId`: a parent here who ticks a grab names that person, so the stars are theirs. A kid, the bare wall (until someone is here) and a page that is nobody's name no one: the server credits the person who is here. An untick names no one.
 */
-export function useTickChore(onDone?: (result: ChoreTickResult) => void) {
+export function useTickChore(onDone?: (result: ChoreTickResult) => void, pageId?: number) {
   const tick = useChoreTick();
   const who = useAskWho('tick a job');
   // A second tap before the first is answered is not sent: pending state reaches the screen a beat late.
   const sending = useRef(false);
   return {
     tick: (tap: ChoreTap) => {
-      who.ask(() => {
+      who.ask((_here, arrived) => {
         if (sending.current) return;
         sending.current = true;
-        tick.mutate(tap, {
+        const named = tap.personId ?? (arrived.isParent ? pageId : undefined);
+        tick.mutate(named === undefined ? tap : { ...tap, personId: named }, {
           onSuccess: (result) => onDone?.(result),
           onSettled: () => {
             sending.current = false;
