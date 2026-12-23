@@ -2,7 +2,7 @@
 
 Status: a parking document. **Nothing here is scheduled and nothing here is built.** It lists what phases 1 to 8 leave out on purpose. Each item is a sketch: what it is, why it waits, what would schedule it, what it would touch, what it must not touch, the questions to answer first, and a rough list of steps. The designs are in [../architecture/](../architecture/); this document is about the work. The rules every step follows are in [README.md](README.md), sections 5 to 8.
 
-Items are labelled L1 to L11. They are not step ids and they are not an order. No agent is ever handed an item of this document as a task: a scheduled item is first rewritten as a numbered phase document (section 6.3).
+Items are labeled L1 to L11. They are not step ids and they are not an order. No agent is ever handed an item of this document as a task: a scheduled item is first rewritten as a numbered phase document (section 6.3).
 
 Names marked **new** do not exist on the working tree (`2a4d11b`). A name marked **new (phase N)** is built by an earlier phase of this plan and does not exist on main either. A name marked **proposal** is this document's suggestion and is fixed only when the item is scheduled.
 
@@ -118,7 +118,7 @@ L10: independent one-line changes. L11: not here.
 | A second module needs the shared part | The agent building that module finds it would copy code out of Goals or import Goals | The platform part (L4, L5 or a seam addition) is built first, as its own step, and both modules use it. The other module's work waits for it. |
 | A phase's exit check exposes the gap | The exit step's written walk, or a row of [wall-checks.md](wall-checks.md) the owner has tried | If the phase cannot be accepted without it, it becomes a new step in that phase. Otherwise it is added here as a line, with its trigger. It is never patched into the exit step. |
 
-An idea that is none of these is parked as a GitHub issue labelled `idea`, not built.
+An idea that is none of these is parked as a GitHub issue labeled `idea`, not built.
 
 ## 4. The items
 

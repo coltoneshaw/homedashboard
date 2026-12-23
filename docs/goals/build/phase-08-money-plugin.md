@@ -41,7 +41,7 @@ What round 11 fixed and this phase must hold:
 | An "Open in YNAB" link. | The offer's `Open`. The label is Money's word; Goals writes none of it. |
 | Such a goal cannot exist without the budget connected. | `Choices` has nothing to list and `Check` refuses while the ledger has never been read. |
 | Weekly and monthly spending are both worked out from transactions, so they always agree. | The spending offer answers days and never a window. `money_categories.spent_milli` is never read by an offer. |
-| A week that straddles two months is labelled as such. | Goals' label on its windows, for every weekly goal. Money does nothing. P8.5 asserts it. |
+| A week that straddles two months is labeled as such. | Goals' label on its windows, for every weekly goal. Money does nothing. P8.5 asserts it. |
 | A budget-linked goal is seen by parents only, and nobody can widen it. | `Audience: home.GoalAudienceParents` and `AudienceLocked: true` on both offers: a rule, not a prefill. `ValidGoalOffer` refuses a locked audience that is not parents, and refuses any offer whose unit is money without the lock. Both offers read real amounts, and [the Money README](../../money/README.md) (section 1, and the visibility table in section 8) sends real amounts to nobody but a parent; no visibility setting can open them. Goals refuses to create such a goal with `seenBy` other than parents, and refuses any later change that widens it (section 4.2, "The locked audience"). |
 | There is no automatic money rule anywhere. | Nothing in this phase writes a visibility rule. Who sees a goal is the goal's own thing chain. |
 

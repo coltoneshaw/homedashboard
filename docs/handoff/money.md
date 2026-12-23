@@ -45,7 +45,7 @@ Counts only. Never write a real category, payee, account name or amount into a f
 
 1. **Suggest sinking funds in Admin → Money.** Flag categories that are funded with no activity (this month, ideally over several months) and confirm each with one click. Without it, marking means editing 149 rows one at a time. Table-driven Go test of the rule; an `it.each` Admin test.
 2. **Open the PR for this branch.** Before that, check migration numbers against the Goals branch: Goals reserved 00029–00032 and this branch uses 00029 and 00030. Whichever merges second renumbers (and runs `make migrations-lock`). Run `make check`.
-3. **File these as GitHub issues labelled `idea`** (the owner's rule: don't drift into features):
+3. **File these as GitHub issues labeled `idea`** (the owner's rule: don't drift into features):
    - Money in against money out, as a metric and a tile: spent this month as a share of income, from transactions already stored.
    - Squares by default on every board. Today a board is squares only when a parent picks a grid in Arrange (`layout.grid`); the Money board has none, so its tiles are wide rectangles. A platform change, its own branch.
 4. **File as a `bug`:** the `/enroll` page is gone (removed in `3330613`, missing on main too). Enrolling a device needs a console `POST /api/v1/session/device`.
