@@ -2,7 +2,15 @@
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { FIT_QUERY, canToolsFit, fitRows, hasFreeCell, packRows, rowsFor } from './boardFit';
+import {
+  FIT_QUERY,
+  canToolsFit,
+  fitRows,
+  growRows,
+  hasFreeCell,
+  packRows,
+  rowsFor,
+} from './boardFit';
 import type { TileSize } from './tileSize';
 
 // Today as it starts in the afternoon: the day, dinner, the week's dinners,
@@ -123,6 +131,24 @@ describe('rowsFor, by window', () => {
     ],
   ] as const)('%s', (_name, room, sizes, rows, height, scrolls) => {
     expect(rowsFor(room, sizes, rows)).toEqual({ height, scrolls });
+  });
+});
+
+describe('growRows', () => {
+  it.each([
+    // name, base, need, height, gap, rows
+    ['content that fits keeps its size', 1, 180, 200, 12, 1],
+    ['a little more takes a second row', 1, 250, 200, 12, 2],
+    ['exactly two rows and their gap is two', 1, 412, 200, 12, 2],
+    ['never fewer than its size', 2, 100, 200, 12, 2],
+    ['a month grid takes three', 2, 600, 233, 12, 3],
+    ['no rows yet', 1, 600, 0, 12, 1],
+  ])('%s', (_name, base, need, height, gap, rows) => {
+    expect(growRows({ base, need, height, gap })).toBe(rows);
+  });
+
+  it('a grown tile counts its rows when the board is packed', () => {
+    expect(packRows(['4x1', { cols: 2, rows: 3 }, '2x1'], 6)).toBe(3);
   });
 });
 

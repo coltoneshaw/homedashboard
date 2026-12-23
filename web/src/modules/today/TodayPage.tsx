@@ -60,13 +60,13 @@ export function TodayPage() {
     <BoardPage
       board="today"
       defaults={defaults}
-      header={(arrange) => (
+      header={(arrange, isArranging) => (
         <WallHeader
           time={now.time}
           period={now.period}
           date={now.date}
           pills={[]}
-          aside={arrange}
+          {...(isArranging ? { actions: arrange } : { aside: arrange })}
         />
       )}
     />

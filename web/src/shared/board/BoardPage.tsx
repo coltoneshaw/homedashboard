@@ -79,7 +79,7 @@ interface BoardPageProperties extends PageFrame {
   A header of the page's own in place of the title bar, given the Arrange
   button to put in it: Today's clock.
   */
-  header?: (arrange: ReactNode) => ReactNode;
+  header?: (arrange: ReactNode, isArranging: boolean) => ReactNode;
   /**
   Anything the page keeps beside its board: a dialog one of its buttons opens.
   */
@@ -143,14 +143,16 @@ export function BoardPage({
     <Page
       {...frame}
       {...(header
-        ? { header: header(arrange) }
+        ? { header: header(arrange, isArrangingNow) }
         : {
+            // Arrange folds into More with the screen's controls; Done, while arranging, stays.
             actions: (
               <>
                 {actions}
-                {arrange}
+                {isArrangingNow ? arrange : null}
               </>
             ),
+            ...(!isArrangingNow && { tools: arrange }),
           })}
     >
       {isOff ? (

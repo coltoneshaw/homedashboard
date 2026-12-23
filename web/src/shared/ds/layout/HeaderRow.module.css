@@ -18,6 +18,13 @@
   flex: none;
 }
 
+/* What stays in the row: the status and the page's own actions. */
+.status {
+  display: flex;
+  align-items: center;
+  gap: var(--mantine-spacing-sm);
+}
+
 .tools {
   display: flex;
   flex: none;

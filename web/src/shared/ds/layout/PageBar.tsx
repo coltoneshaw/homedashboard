@@ -26,15 +26,28 @@ interface PageBarProperties {
   */
   controls?: ReactNode;
   /**
-  Buttons at the far end. One main action at most.
+  Buttons at the far end, the page's own (Add goal). One main action at
+  most. They stay in the row.
   */
   actions?: ReactNode;
+  /**
+  Controls that fold into More with the screen's own when the row is
+  narrow (Arrange).
+  */
+  tools?: ReactNode;
 }
 
 /**
 The top of an inner screen: where you are, the way back, and what you can do here.
 */
-export function PageBar({ title, onBack, crumbs = [], controls, actions }: PageBarProperties) {
+export function PageBar({
+  title,
+  onBack,
+  crumbs = [],
+  controls,
+  actions,
+  tools,
+}: PageBarProperties) {
   const shell = useHeaderTools();
   return (
     <HeaderRow
@@ -68,11 +81,18 @@ export function PageBar({ title, onBack, crumbs = [], controls, actions }: PageB
           {controls ? <div className={pick(classes, 'controls')}>{controls}</div> : null}
         </Group>
       }
-      status={shell.status}
-      tools={
-        actions || shell.tools ? (
+      status={
+        actions || shell.status ? (
           <>
+            {shell.status}
             {actions}
+          </>
+        ) : undefined
+      }
+      tools={
+        tools || shell.tools ? (
+          <>
+            {tools}
             {shell.tools}
           </>
         ) : undefined

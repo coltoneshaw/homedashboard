@@ -57,6 +57,10 @@ interface PageProperties extends Pick<Frame, 'people' | 'faces'> {
   */
   actions?: ReactNode;
   /**
+  Controls that fold into More with the screen's own when the header is narrow (Arrange).
+  */
+  tools?: ReactNode;
+  /**
   A whole header of the page's own, in place of the title bar: the wall's
   clock on Today. The trail and the way back are not drawn with it.
   */
@@ -85,6 +89,7 @@ export function Page({
   lead,
   status,
   actions,
+  tools,
   controls,
   header,
   stay,
@@ -123,6 +128,7 @@ export function Page({
             },
           })}
       {...(controls ? { controls } : {})}
+      {...(tools ? { tools } : {})}
       actions={
         status || actions ? (
           <>

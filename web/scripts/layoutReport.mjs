@@ -48,8 +48,8 @@
 //  8. unreachable: scrolled toward it as far as everything holding it goes,
 //     a tile still starts below what shows.
 //  9. header: the screen's header is taller than a fifth of the window.
-// 10. a note, not a fault: a growing tile (isGrowing) makes its row taller
-//     than the others and pushes the board past its window.
+// 10. a note, not a fault: a growing tile (isGrowing) takes more rows than
+//     its size and pushes the board past its window.
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { chromium } from '@playwright/test';
@@ -353,7 +353,10 @@ async function measureFold() {
       add('(header)', `header ${px(tall)}px is over a fifth of the ${innerHeight}px window`);
     }
   }
-  if (tiles.length === 0) return { faults, tiles: 0 };
+  if (tiles.length === 0) return { faults, notes: [], tiles: 0 };
+  // Only a board fitted to its window rests on whole rows; a page of tiles
+  // that is not a board (a gallery) scrolls freely and is left out.
+  if (!document.querySelector('[data-fitted]')) return { faults, notes: [], tiles: tiles.length };
 
   // What scrolls the tiles: the board's room, a screen that scrolls, or the page.
   const scrolls = (el) => /(auto|scroll)/.test(getComputedStyle(el).overflowY);
@@ -452,8 +455,8 @@ async function measureFold() {
   free.remove();
   scroller.scrollTo(0, 0);
 
-  // 10. a note, not a fault: a growing tile (data-grows) whose row is taller
-  // than the board's others, so the board no longer fits its window.
+  // 10. a note, not a fault: a growing tile (data-grows) that takes more rows
+  // than its size, so the board no longer fits its window.
   const notes = [];
   const grid = room?.querySelector('[data-fitted]');
   if (grid && room.scrollHeight > room.clientHeight + 1) {
@@ -462,7 +465,10 @@ async function measureFold() {
     for (const tile of grid.querySelectorAll(':scope > [data-grows]')) {
       const rows = Math.max(1, Number(getComputedStyle(tile).getPropertyValue('--tile-rows')) || 1);
       if (fit > 0 && box(tile).height > fit * rows + gap * (rows - 1) + 2) {
-        notes.push({ tile: nameOf(tile), note: `grows its row to ${px(box(tile).height)}px` });
+        notes.push({
+          tile: nameOf(tile),
+          note: `grows past its size to ${px(box(tile).height)}px`,
+        });
       }
     }
   }

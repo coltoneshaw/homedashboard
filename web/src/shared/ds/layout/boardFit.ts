@@ -10,11 +10,19 @@ TileGrid.module.css say the same in CSS; a test holds the three equal.
 export const FIT_QUERY = '(orientation: landscape) and (min-width: 56.25em) and (min-height: 35em)';
 
 /**
+A tile's shape on the grid: its size, or cells across and down where a
+fitted board gave a growing tile more rows than its size.
+*/
+export type Shape = TileSize | { cols: number; rows: number };
+
+const spanOf = (shape: Shape) => (typeof shape === 'string' ? tileSpan(shape) : shape);
+
+/**
 How many rows a board's tiles take on a grid this many across, packed the way
 the grid packs them (row by row, each tile in the first place it fits, a gap
 filled by a later small tile). A tile wider than the grid takes the whole row.
 */
-export function packRows(sizes: readonly TileSize[], columns: number): number {
+export function packRows(sizes: readonly Shape[], columns: number): number {
   const across = Math.max(1, Math.floor(columns));
   const taken: boolean[][] = [];
   const isFree = (row: number, col: number, wide: number, tall: number) => {
@@ -25,7 +33,7 @@ export function packRows(sizes: readonly TileSize[], columns: number): number {
   };
   let rows = 0;
   for (const size of sizes) {
-    const span = tileSpan(size);
+    const span = spanOf(size);
     const wide = Math.min(span.cols, across);
     const tall = span.rows;
     let isPlaced = false;
@@ -47,7 +55,7 @@ export function packRows(sizes: readonly TileSize[], columns: number): number {
 /**
 Whether one more cell fits in the rows these tiles already take.
 */
-export function hasFreeCell(sizes: readonly TileSize[], columns: number): boolean {
+export function hasFreeCell(sizes: readonly Shape[], columns: number): boolean {
   return packRows([...sizes, '1x1'], columns) === packRows(sizes, columns);
 }
 
@@ -94,6 +102,24 @@ export function fitRows({ space, rows, gap, least, most }: RowRoom): {
 }
 
 /**
+How many rows a growing tile takes on a fitted board: its size's, or as
+many as hold what is in it, every row the board's one height.
+*/
+export function growRows({
+  base,
+  need,
+  height,
+  gap,
+}: {
+  base: number;
+  need: number;
+  height: number;
+  gap: number;
+}): number {
+  return height <= 0 ? base : Math.max(base, Math.ceil((need + gap) / (height + gap) - 0.01));
+}
+
+/**
 A length from a computed style, as a number of px, or 0.
 */
 export function px(value: string): number {
@@ -127,7 +153,7 @@ needs them a little taller to end on a whole row.
 */
 export function rowsFor(
   room: Room,
-  sizes: readonly TileSize[],
+  sizes: readonly Shape[],
   rows: 'content' | 'fixed' | 'fit',
 ): { height: number; scrolls: boolean } {
   const isUnit = rows === 'fixed';

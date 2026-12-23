@@ -35,6 +35,14 @@ export function GoalsPage() {
   const isArrangingNow = isArranging && layout.canArrange;
   const session = useSession();
   const [isAdding, setIsAdding] = useState(false);
+  const arrange = (
+    <ArrangeButton
+      isArranging={isArrangingNow}
+      onChange={setIsArranging}
+      layout={layout}
+      {...(person ? { personId: person.id } : {})}
+    />
+  );
   return (
     <Page
       title={person ? `${person.name}'s goals` : 'Goals'}
@@ -55,12 +63,13 @@ export function GoalsPage() {
               Add goal
             </Button>
           ) : null}
-          <ArrangeButton
-            isArranging={isArrangingNow}
-            onChange={setIsArranging}
-            layout={layout}
-            {...(person ? { personId: person.id } : {})}
-          />
+          {isArrangingNow ? arrange : null}
+        </>
+      }
+      // Arrange folds into More with the screen's controls; Done, while arranging, stays.
+      tools={
+        <>
+          {isArrangingNow ? null : arrange}
           <MoreMenu />
         </>
       }

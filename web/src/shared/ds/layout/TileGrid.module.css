@@ -213,21 +213,19 @@ it is room for a tile's count, which sits over its corner.
     mask-image: linear-gradient(to bottom, black calc(100% - var(--room-edge)), transparent);
   }
 
-  .grid[data-fill][data-fitted] {
+  .grid[data-fill][data-fitted],
+  .grid[data-fill][data-fitted]:has(> [data-grows]) {
     grid-auto-rows: var(--row-fit);
   }
 
   /*
-  A tile whose content cannot shrink (data-grows) makes its own row as tall
-  as it needs. Every other tile is the size its cell gives it and asks
-  nothing of its row, so only that row grows.
+  Every row of a fitted board is one height, so it rests on whole rows. A
+  tile whose content cannot shrink (data-grows) takes more of them instead
+  (--grow-rows, set by TileGrid), and draws to the box it gets.
   */
-  .grid[data-fill][data-fitted]:has(> [data-grows]) {
-    grid-auto-rows: minmax(var(--row-fit), min-content);
-  }
-
-  .grid[data-fill][data-fitted] > :not([data-grows], .unit, .least, .line) {
-    contain: size;
+  .grid[data-fill][data-fitted] > [data-grows] {
+    grid-row: span var(--grow-rows, var(--tile-rows));
+    min-height: 0 !important; /* beats the min-content height the tile sets inline */
   }
 }
 

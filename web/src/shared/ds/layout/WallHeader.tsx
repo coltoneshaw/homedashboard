@@ -40,6 +40,11 @@ interface WallHeaderProperties {
   The far end: the light and dark switch, the company mode switch.
   */
   aside?: ReactNode;
+  /**
+  What can be done here that stays in the row when the rest folds into More
+  (Done while arranging).
+  */
+  actions?: ReactNode;
 }
 
 /**
@@ -47,10 +52,10 @@ The top of every wall screen: the clock, the date, and a few pills for the
 weather and what is different about today. A preset with a banner adds its
 greeting and decoration here and nowhere else.
 */
-export function WallHeader({ time, period, date, pills, aside }: WallHeaderProperties) {
+export function WallHeader({ time, period, date, pills, aside, actions }: WallHeaderProperties) {
   const preset = useMantineTheme().other.preset;
   const shell = useHeaderTools();
-  const hasStatus = pills.length > 0 || shell.status !== undefined;
+  const hasStatus = pills.length > 0 || shell.status !== undefined || actions !== undefined;
   return (
     <Stack gap="xs">
       {preset?.decoration === 'lights' ? <Lights /> : null}
@@ -95,6 +100,7 @@ export function WallHeader({ time, period, date, pills, aside }: WallHeaderPrope
                 </Badge>
               ))}
               {shell.status}
+              {actions}
             </Group>
           ),
         })}

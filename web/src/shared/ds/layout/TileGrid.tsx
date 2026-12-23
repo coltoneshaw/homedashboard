@@ -2,11 +2,12 @@ import { Box, SimpleGrid } from '@mantine/core';
 import type { SimpleGridProps } from '@mantine/core';
 import { useElementSize } from '@mantine/hooks';
 import { useLayoutEffect, useRef, useState } from 'react';
-import type { ReactNode } from 'react';
+import type { ReactNode, RefObject } from 'react';
 import { pick } from '../internal/pick';
-import { FIT_QUERY, hasFreeCell, packRows, px, rowsFor } from './boardFit';
-import type { Room } from './boardFit';
+import { FIT_QUERY, growRows, hasFreeCell, packRows, px, rowsFor } from './boardFit';
+import type { Room, Shape } from './boardFit';
 import classes from './TileGrid.module.css';
+import { tileSpan } from './tileSize';
 import type { TileSize } from './tileSize';
 
 /**
@@ -116,6 +117,49 @@ function useRoom() {
 }
 
 /**
+On a fitted board every row is one height, so a tile whose content cannot
+shrink (data-grows) takes more rows instead of a taller one. Each time the
+rows change, each such tile is measured at its own size and given the rows
+that hold it, as --grow-rows (TileGrid.module.css).
+*/
+function useGrowing({
+  grid,
+  sizes,
+  height,
+  gap,
+  setGrown,
+}: {
+  grid: RefObject<HTMLDivElement | null>;
+  sizes: readonly TileSize[];
+  height: number;
+  gap: number;
+  setGrown: (next: Readonly<Record<number, number>>) => void;
+}) {
+  useLayoutEffect(() => {
+    const inner = grid.current;
+    if (!inner) return;
+    const tiles = [...inner.children].filter(
+      (child): child is HTMLElement =>
+        child instanceof HTMLElement && child.dataset.sized !== undefined,
+    );
+    const next: Record<number, number> = {};
+    for (const [at, tile] of tiles.entries()) {
+      tile.style.removeProperty('--grow-rows');
+      const size = sizes[at];
+      if (size === undefined || height <= 0 || tile.dataset.grows === undefined) continue;
+      const base = tileSpan(size).rows;
+      const need = tile.firstElementChild?.scrollHeight ?? 0;
+      const tall = growRows({ base, need, height, gap });
+      if (tall > base) next[at] = tall;
+    }
+    for (const [at, tall] of Object.entries(next)) {
+      tiles[Number(at)]?.style.setProperty('--grow-rows', String(tall));
+    }
+    setGrown(next);
+  }, [grid, sizes, height, gap, setGrown]);
+}
+
+/**
 A grid that counts its own columns, fitted to the window it is on: on a
 window wider than tall its rows fill the room between the header and the
 dock, or scroll a whole row at a time; elsewhere the tiles stack and the page scrolls.
@@ -134,11 +178,23 @@ function FittedGrid({
   children: ReactNode;
 }) {
   const { room, grid, probe, floor, measured } = useRoom();
-  const fitted = measured ? rowsFor(measured, sizes, rows) : undefined;
-  const isSpareShown = !measured || hasFreeCell(sizes, measured.columns);
+  // Rows given to growing tiles past their size, by their place among the tiles.
+  const [grown, setGrownState] = useState<Readonly<Record<number, number>>>({});
+  const setGrown = (next: Readonly<Record<number, number>>) => {
+    setGrownState((before) => (JSON.stringify(before) === JSON.stringify(next) ? before : next));
+  };
+  const shapes: Shape[] = sizes.map((size, at) => {
+    const tall = grown[at];
+    return tall === undefined ? size : { cols: tileSpan(size).cols, rows: tall };
+  });
+  const fitted = measured ? rowsFor(measured, shapes, rows) : undefined;
+  const isSpareShown = !measured || hasFreeCell(shapes, measured.columns);
   // Where a scrolling board comes to rest: the top of each row, not of each
   // tile, so a tile taller than the room cannot leave it resting mid-row.
-  const lines = measured && fitted?.scrolls ? packRows(sizes, measured.columns) : 0;
+  const lines = measured && fitted?.scrolls ? packRows(shapes, measured.columns) : 0;
+  const height = fitted?.height ?? 0;
+  const gap = measured?.gap ?? 0;
+  useGrowing({ grid, sizes, height, gap, setGrown });
   return (
     <Box
       ref={room}
