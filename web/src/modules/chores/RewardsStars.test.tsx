@@ -16,17 +16,17 @@ import {
 import { choresModule } from './module';
 
 interface Refusals {
-  rules?: Response;
-  adjust?: Response;
-  refund?: Response;
+  rules?: Response | undefined;
+  adjust?: Response | undefined;
+  refund?: Response | undefined;
 }
 
 function serverWith(refusals: Refusals = {}) {
   // A refusal is the server's answer once; the same write sent again goes through.
-  const take = (key: keyof Refusals) => {
-    const refused = refusals[key];
-    delete refusals[key];
-    return refused as Response;
+  const take = (key: keyof Refusals): Response => {
+    const refused = refusals[key] ?? new Response(null, { status: 500 });
+    refusals[key] = undefined;
+    return refused;
   };
   let balance = 12;
   let rules = starRules({ spinCost: 20 });
