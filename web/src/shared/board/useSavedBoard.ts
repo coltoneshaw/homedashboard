@@ -16,7 +16,6 @@ export function useSavedBoard(key: string, { isWanted = true }: { isWanted?: boo
     enabled: isWanted,
     // A screen with no server behind it (a draft, a test) shows its own layout at once.
     retry: false,
-    staleTime: 30_000,
   });
 }
 

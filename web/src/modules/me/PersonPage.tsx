@@ -10,10 +10,10 @@ list, their jobs and stars, and their goals. The tiles that belong to other
 modules are named here only by id.
 */
 const grownUp: readonly Placement[] = [
+  { id: 'me.todos', widget: 'me.todos', size: '2x2' },
   { id: 'me.day', widget: 'me.day', size: '2x2' },
   { id: 'chores.mine', widget: 'chores.mine', size: '2x2' },
   { id: 'goals.mine', widget: 'goals.mine', size: '2x2' },
-  { id: 'me.todos', widget: 'me.todos', size: '2x1' },
   { id: 'chores.stars', widget: 'chores.stars', size: '2x1' },
 ];
 
@@ -23,11 +23,11 @@ list, where they add their own to-dos.
 */
 const kid: readonly Placement[] = [
   { id: 'me.next', widget: 'me.next', size: '2x1' },
+  { id: 'me.todos', widget: 'me.todos', size: '2x2' },
   { id: 'chores.mine', widget: 'chores.mine', size: '2x2' },
   { id: 'goals.mine', widget: 'goals.mine', size: '2x2' },
   { id: 'me.day', widget: 'me.day', size: '2x2' },
   { id: 'chores.stars', widget: 'chores.stars', size: '2x1' },
-  { id: 'me.todos', widget: 'me.todos', size: '2x1' },
 ];
 
 /**
@@ -71,13 +71,6 @@ function PersonBoard({
                 </UnstyledButton>
               ))}
           </Group>
-          {person.isKid ? null : (
-            <>
-              <Button component={Link} to="/admin" kind="quiet">
-                Admin
-              </Button>
-            </>
-          )}
           <Button component={Link} to="/today">
             Back to Today
           </Button>
@@ -91,7 +84,7 @@ function PersonBoard({
 /**
 One person's own dashboard, reached by tapping their face in the dock: a
 board of their day, their jobs and stars, and their goals. A kid gets the
-very next thing in huge type; a grown-up gets the way into Admin and can
+very next thing in huge type; a grown-up can
 arrange the board. Both get a to-do list. What is on it comes from the other
 modules as widgets that show whoever the board is for.
 */

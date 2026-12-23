@@ -128,7 +128,10 @@ Draws its children against the sample answers, in a cache of their own.
 function Sampled({ children }: { children: ReactNode }) {
   const [client] = useState(() => {
     const own = new QueryClient({
-      defaultOptions: { queries: { staleTime: Infinity, retry: false } },
+      // Never asks the server: not on mount, though the session is never fresh.
+      defaultOptions: {
+        queries: { staleTime: Infinity, refetchOnMount: false, retry: false },
+      },
     });
     own.setQueryData(moneyKeys.sub('budget'), sampleBudget);
     // The gallery reads with nobody signed in and no board owner.

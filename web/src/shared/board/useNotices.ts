@@ -15,6 +15,7 @@ export function useNoticeList() {
     queryKey: qk.notices.all(),
     queryFn: () => api('GET /notices'),
     retry: false,
+    // Shorter than the default: a notice can lapse by itself, with no event.
     staleTime: 30_000,
   });
 }

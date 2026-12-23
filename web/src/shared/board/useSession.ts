@@ -17,7 +17,9 @@ export function useSession() {
     queryFn: () => api('GET /session'),
     // A screen with no server behind it is nobody, at once.
     retry: false,
-    staleTime: 30_000,
+    // Never fresh: who is here, a PIN, kid lock and the server's clock change
+    // with no event, so any screen that mounts asks again.
+    staleTime: 0,
     // While a PIN, a parent's or a kid's, is on the screen, ask again: it runs out on the
     // server's clock, and nothing else tells the screen (see useSessionEnds).
     refetchInterval: (query) => (isPinAtScreen(query.state.data) ? ASK_WHILE_PIN : false),
@@ -29,13 +31,13 @@ export function useSession() {
 const ASK_WHILE_PIN = 15_000;
 
 /**
-Drops everything fetched while a parent was here, and fetches what is on the
-screen again. Marking it stale is not enough: stale data is still drawn, first
-when a screen opens again and for good if the fetch fails, and a parent's
-amounts must not outlast the parent. Who the screen is stays, as it was just
-asked.
+Drops everything fetched while someone was signed in here, and fetches what
+is on the screen again. Marking it stale is not enough: stale data is still
+drawn, first when a screen opens again and for good if the fetch fails, and
+what was sent to one person (a parent's amounts, a goal given only to one
+kid) must not outlast them. Who the screen is stays, as it was just asked.
 */
-export async function forgetWhatAParentWasSent(client: QueryClient) {
+export async function forgetWhatTheyWereSent(client: QueryClient) {
   await client.resetQueries({ predicate: (query) => query.queryKey[0] !== qk.session.all()[0] });
 }
 
@@ -43,27 +45,48 @@ function isPinAtScreen(session: Session | undefined) {
   return session?.kind === 'pin';
 }
 
-function isParentAtScreen(session: Session | undefined) {
-  return session?.canAdmin === true && session.kind === 'pin';
+/**
+The person the screen is signed in as, null for nobody, or undefined while
+the session is not answered yet.
+*/
+function readerOf(session: Session | undefined): number | null | undefined {
+  return session === undefined ? undefined : (session.personId ?? null);
 }
 
 /**
-Fetches everything again when a parent's PIN ends without anyone tapping
-Sign out: it runs out when nobody touches the screen. What a parent was sent
-(the amounts in Money) is only theirs, so the screen must not keep it: the
-next fetch is what everyone at the wall is sent. Signing in and out already
-fetch again; this is the third way a parent stops being there. Mounted once,
-by the button that says a parent is.
+Fetches everything again when the person signed in here changes by itself:
+a PIN, a parent's or a kid's, runs out on the server's clock, or a sign-out
+lands. What was sent to them is only theirs, so the screen must not keep it,
+on screen or in the cache: the next fetch is what the new reader is sent.
+Any change away from a person counts, to nobody or to someone else. Mounted
+once in each shell, by `HereHost`.
 */
 export function useSessionEnds() {
   const client = useQueryClient();
-  const session = useSession();
-  const hadParent = useRef(false);
-  const isParent = isParentAtScreen(session.data);
+  const reader = readerOf(useSession().data);
+  const was = useRef<number | null | undefined>(undefined);
   useEffect(() => {
-    if (!isParent && hadParent.current) void forgetWhatAParentWasSent(client);
-    hadParent.current = isParent;
-  }, [client, isParent]);
+    if (reader === undefined) return;
+    const before = was.current;
+    was.current = reader;
+    if (typeof before === 'number' && before !== reader) void forgetWhatTheyWereSent(client);
+  }, [client, reader]);
+}
+
+/**
+After a sign-in: someone else's answers are dropped (they were sent to that
+person), and the screen's own are fetched again as whoever signed in.
+*/
+function afterSignIn(client: QueryClient, session: Session) {
+  // A new sign-in: no sign-out is on its way any more.
+  endLeaving(client);
+  const before = readerOf(client.getQueryData<Session>(qk.session.all()));
+  client.setQueryData(qk.session.all(), session);
+  if (typeof before === 'number' && before !== session.personId) {
+    void forgetWhatTheyWereSent(client);
+  } else {
+    void client.invalidateQueries();
+  }
 }
 
 /**
@@ -76,10 +99,7 @@ export function useStartPin() {
   return useMutation({
     mutationFn: (input: StartPinSession) => api('POST /session/pin', { body: input }),
     onSuccess: (session) => {
-      // A new sign-in: no sign-out is on its way any more.
-      endLeaving(client);
-      client.setQueryData(qk.session.all(), session);
-      void client.invalidateQueries();
+      afterSignIn(client, session);
     },
   });
 }
@@ -93,10 +113,7 @@ export function useStartFace() {
   return useMutation({
     mutationFn: (input: StartFaceSession) => api('POST /session/face', { body: input }),
     onSuccess: (session) => {
-      // A new sign-in: no sign-out is on its way any more.
-      endLeaving(client);
-      client.setQueryData(qk.session.all(), session);
-      void client.invalidateQueries();
+      afterSignIn(client, session);
     },
   });
 }

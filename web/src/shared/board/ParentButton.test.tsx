@@ -8,6 +8,7 @@ import { refuse, renderUi, stubApi } from '@/test/renderUi';
 import { useBudgetProbe } from '@/test/useBudgetProbe';
 import { session } from '@/test/wireFixtures';
 import { ParentButton } from './ParentButton';
+import { useSessionEnds } from './useSession';
 
 /*
 Stands for a tile that drew the budget, and a clock the test moves.
@@ -24,6 +25,15 @@ function Probe() {
       The PIN runs out
     </button>
   );
+}
+
+/*
+The rule each shell holds (in `HereHost`): whoever signed in leaves, what was
+sent to them goes.
+*/
+function Ends() {
+  useSessionEnds();
+  return null;
 }
 
 /*
@@ -113,6 +123,7 @@ describe('ParentButton', () => {
     renderUi(
       <>
         <ParentButton />
+        <Ends />
         <Probe />
       </>,
     );

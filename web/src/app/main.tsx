@@ -7,14 +7,13 @@ import '@fontsource-variable/fredoka';
 import '@fontsource-variable/nunito';
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { QueryClientProvider } from '@tanstack/react-query';
 import { BrowserRouter } from 'react-router';
+import { newQueryClient } from '@/lib/queryClient';
 import { App } from './App';
 import { ErrorBoundary } from './ErrorBoundary';
 
-const queryClient = new QueryClient({
-  defaultOptions: { queries: { retry: 1, staleTime: 2000 } },
-});
+const queryClient = newQueryClient();
 
 const root = document.querySelector('#root');
 if (!root) throw new Error('root element missing');

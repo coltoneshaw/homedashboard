@@ -20,6 +20,9 @@ export function TodoLine({ todo, onToggle, onEdit }: TodoLineProperties) {
     <TickRow
       label={todo.title}
       isDone={todo.isDone}
+      {...(todo.detail !== undefined && { detail: todo.detail })}
+      {...(todo.isDetailUrgent && { isDetailUrgent: true })}
+      {...(todo.aside !== undefined && { aside: todo.aside })}
       onChange={(isDone) => {
         onToggle(todo.id, isDone);
       }}

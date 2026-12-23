@@ -36,7 +36,7 @@ func TestSettings(t *testing.T) {
 		t.Fatalf("read back: %+v", got)
 	}
 	// The session carries the zone and the idle time, so it is refetched too.
-	if got := events(); !slices.Equal(got, []string{"settings.updated: settings,session,basics,today,calendar,chores,stars,meals,goals,todos,themes"}) {
+	if got := events(); !slices.Equal(got, []string{"settings.updated: settings,session,basics,today,calendar,chores,stars,meals,goals,todos,me,themes"}) {
 		t.Fatalf("events: %v", got)
 	}
 	if s := getSession(t, wall); s.Timezone != "Europe/London" || s.IdleSeconds != 120 {
