@@ -17,3 +17,37 @@ a short block crops the picture and never grows past its tile.
   height: 100%;
   aspect-ratio: auto;
 }
+
+/*
+Tonight's name: two whole lines at most. It follows the tile's width like the
+wall's other headlines, and a long name steps down one more size before it
+needs a third line.
+*/
+.title.title {
+  font-size: var(--mantine-h2-font-size);
+  overflow-wrap: anywhere;
+}
+
+.long.long {
+  font-size: var(--mantine-h3-font-size);
+}
+
+@container tile (max-width: 17em) {
+  .title.title {
+    font-size: var(--mantine-h3-font-size);
+  }
+
+  .long.long {
+    font-size: var(--mantine-h4-font-size);
+  }
+}
+
+@container tile (max-width: 13em) {
+  .title.title {
+    font-size: var(--mantine-h4-font-size);
+  }
+
+  .long.long {
+    font-size: var(--mantine-h5-font-size);
+  }
+}

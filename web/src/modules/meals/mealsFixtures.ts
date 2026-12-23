@@ -4,9 +4,6 @@ import pastaBake from '@/shared/sample/pictures/pastaBake.svg';
 import pizza from '@/shared/sample/pictures/pizza.svg';
 import pulledPork from '@/shared/sample/pictures/pulledPork.svg';
 import { samplePeople } from '@/shared/ds';
-import { inWeekOf } from '@/shared/sample/sampleWeek';
-import { addDays } from '@/lib/dates';
-import type { Day } from '@/lib/dates';
 
 const [alex, jo] = samplePeople;
 
@@ -77,33 +74,6 @@ const writtenMeals = [
   },
   { date: '2026-12-20', day: 'Sun 20' },
 ] as const;
-
-/**
-The dinners as the week that holds `today`: each with its day and whether
-it is today, so "tonight" is always the one the week list gives for today.
-*/
-export function mealWeekFor(today: Day) {
-  return writtenMeals.map((slot) => {
-    const date = inWeekOf(slot.date, today);
-    const weekday = slot.day.split(' ', 1)[0];
-    return { ...slot, date, day: `${weekday} ${Number(date.slice(8))}`, isToday: date === today };
-  });
-}
-
-/**
-Seven dinners from tonight, tonight first, the rolling week the Calendar
-uses. The sample week repeats, so a day next week has this week's dinner;
-`recipeDate` is the day in this week its recipe is kept under.
-*/
-export function mealDaysFrom(today: Day) {
-  return mealWeekFor(today)
-    .map((slot) => {
-      const date = slot.date < today ? addDays(slot.date, 7) : slot.date;
-      const weekday = slot.day.split(' ', 1)[0];
-      return { ...slot, date, recipeDate: slot.date, day: `${weekday} ${Number(date.slice(8))}` };
-    })
-    .toSorted((one, other) => one.date.localeCompare(other.date));
-}
 
 /**
 The dinners with their days left as written, for what needs only the
@@ -232,16 +202,6 @@ const writtenRecipes: Readonly<Record<string, SampleRecipe>> = {
 };
 
 /**
-What each dinner needs and how to make it, by the date it falls on in the
-week that holds `today`.
-*/
-export function recipesFor(today: Day): Readonly<Record<string, SampleRecipe>> {
-  return Object.fromEntries(
-    Object.entries(writtenRecipes).map(([date, recipe]) => [inWeekOf(date, today), recipe]),
-  );
-}
-
-/**
 Every recipe, for what does not care which day it is on.
 */
 export const sampleRecipes = Object.values(writtenRecipes);
@@ -280,15 +240,3 @@ export const sampleHave: Readonly<Record<string, boolean>> = Object.fromEntries(
     .map((ingredient) => [ingredient.id, true] as const),
   ['g-eggs', true] as const,
 ]);
-
-/**
-Dinners to choose from when planning a day: the family's usual ones. What is in stock is listed separately.
-*/
-export const dinnerOptions = [
-  { id: 'o-fajitas', title: 'Chicken fajitas', photo: fajitas, note: '30 minutes' },
-  { id: 'o-pasta', title: 'Pasta bake', photo: pastaBake, note: '45 minutes' },
-  { id: 'o-burgers', title: 'Burgers', photo: burgers, note: '40 minutes' },
-  { id: 'o-pork', title: 'Crock pot pulled pork', photo: pulledPork, note: '8 hours, hands off' },
-  { id: 'o-pizza', title: 'Pizza night', photo: pizza, note: 'Order in' },
-  { id: 'o-leftovers', title: 'Leftovers', note: 'Nothing to cook' },
-] as const;

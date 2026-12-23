@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 import { renderUi, stubApi } from '@/test/renderUi';
 import { choresStubs } from '@/test/choresHousehold';
+import { planStub, recipeDay } from '@/test/mealsPlan';
 import {
   board,
   calendarEvent,
@@ -51,6 +52,8 @@ function peopleToday() {
   });
 }
 
+const dinner = { 'GET /meals/plan': planStub({ 0: recipeDay({ title: 'Chicken fajitas' }) }) };
+
 describe('TodayPage', () => {
   it('shows the day, dinner, each person and the days ahead', async () => {
     // The calendar's tiles are real: the rest of Today is still a draft.
@@ -68,6 +71,7 @@ describe('TodayPage', () => {
           }),
         ],
       }),
+      ...dinner,
       'GET /people': peopleToday,
       'GET /todos': todosToday,
     });
@@ -109,11 +113,12 @@ describe('TodayPage', () => {
   });
 
   it("opens tonight's dinner full screen from the Recipe button", async () => {
+    stubApi(dinner);
     renderUi(<TodayPage />, { route: '/today' });
-    await userEvent.click(screen.getByRole('button', { name: 'Recipe' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Recipe' }));
     const sheet = await screen.findByRole('dialog');
     expect(within(sheet).getByText('How to make it')).toBeVisible();
-    expect(within(sheet).getByText('Start the rice.')).toBeVisible();
+    expect(within(sheet).queryByText('Start the rice.')).toBeNull();
   });
 
   it('says how many more a person has, and opens the whole list from the name', async () => {
@@ -125,15 +130,6 @@ describe('TodayPage', () => {
     await userEvent.click(screen.getByRole('button', { name: "Open Wren's list" }));
     const dialog = await screen.findByRole('dialog', { name: 'Everything for Wren today' });
     expect(within(dialog).getByRole('checkbox', { name: 'Pack my school bag' })).toBeVisible();
-  });
-
-  it('plans a dinner for a day that has none', async () => {
-    renderUi(<TodayPage />, { route: '/today' });
-    await userEvent.click(screen.getByRole('button', { name: 'Plan a dinner for Sun' }));
-    const picker = await screen.findByRole('dialog', { name: 'Pick a dinner for Sun' });
-    await userEvent.click(within(picker).getByRole('button', { name: /Chili/ }));
-    expect(screen.getByText('Chili')).toBeVisible();
-    expect(screen.queryByText('Not planned yet')).not.toBeInTheDocument();
   });
 
   it('opens the calendar full screen from the schedule tile', async () => {
@@ -166,7 +162,7 @@ describe('TodayPage', () => {
   });
 
   it('shows no person cards for an empty household', async () => {
-    stubApi({ 'GET /people': () => personList({ people: [] }) });
+    stubApi({ ...dinner, 'GET /people': () => personList({ people: [] }) });
     renderUi(<TodayPage />, { route: '/today' });
     expect(await screen.findByRole('heading', { name: 'Chicken fajitas' })).toBeVisible();
     expect(screen.queryByRole('button', { name: /^Open .+'s list$/ })).not.toBeInTheDocument();
