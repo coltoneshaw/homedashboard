@@ -27,6 +27,7 @@ import type { FormField } from '@/shared/ds';
 import { QueryState } from '@/shared/ui/QueryState';
 import { useCopy } from '@/shared/ui/useCopy';
 import { ClearedKeys, IntegrationSecrets } from './IntegrationSecrets';
+import { NeedsChoice } from './NeedsChoice';
 import {
   cannotConnectWords,
   connectWords,
@@ -574,6 +575,7 @@ function IntegrationRow({
           />
         </Group>
         {back ? <Callout kind={back.kind} title={back.title} /> : null}
+        <NeedsChoice integration={integration} />
         {integration.failure ? (
           <Callout kind="error" title="The last try failed">
             {integration.failureKind

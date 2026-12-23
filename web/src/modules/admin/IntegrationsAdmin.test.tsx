@@ -511,6 +511,98 @@ describe('IntegrationsAdmin', () => {
     ).toBeNull();
   });
 
+  it('shows a pick the server waits for, saves it, and the row reads connected', async () => {
+    let kept = integration({
+      key: 'budget',
+      name: 'Budget',
+      state: 'needs_choice',
+      fields: [integrationField({ key: 'budget', label: 'Budget', value: '', kind: 'choice' })],
+      needs: { field: 'budget', message: 'Pick which budget to use.' },
+    });
+    const saved: unknown[] = [];
+    stubApi({
+      'GET /modules': () => ({ modules: [] }),
+      'GET /integrations': () => ({ integrations: [kept] }),
+      'GET /integrations/{key}/fields/{field}/choices': ({ path }) => {
+        saved.push(`${path['key']}/${path['field']}`);
+        return {
+          choices: [
+            { value: 'b-1', label: 'Family' },
+            { value: 'b-2', label: 'Trips' },
+          ],
+        };
+      },
+      'PUT /integrations/{key}': ({ body }) => {
+        saved.push(body.settings);
+        kept = integration({
+          key: 'budget',
+          name: 'Budget',
+          state: 'connected',
+          fields: [
+            integrationField({ key: 'budget', label: 'Budget', value: 'b-2', kind: 'choice' }),
+          ],
+        });
+        return kept;
+      },
+    });
+    renderUi(<AdminPage />, { route: '/integrations', surface: 'admin' });
+    const row = within(await screen.findByRole('listitem', { name: 'Budget' }));
+    expect(row.getByText('Needs a choice')).toBeVisible();
+    expect(row.getByText('Pick which budget to use.')).toBeVisible();
+    // A choice waiting is not a failure.
+    expect(row.queryByText('The last try failed')).toBeNull();
+    await row.findByRole('option', { name: 'Trips' });
+    await userEvent.selectOptions(row.getByRole('combobox'), 'Trips');
+    await userEvent.click(row.getByRole('button', { name: 'Save' }));
+    expect(await row.findByText('Connected')).toBeVisible();
+    expect(row.queryByText('Pick which budget to use.')).toBeNull();
+    expect(saved).toContain('budget/budget');
+    expect(saved).toContainEqual({ budget: 'b-2' });
+  });
+
+  it.each([
+    [422, 'That budget is not in this account.'],
+    [403, 'This needs a parent.'],
+  ])('shows the server sentence when a pick is refused with %i', async (status, sentence) => {
+    stubApi({
+      'GET /modules': () => ({ modules: [] }),
+      'GET /integrations': () => ({
+        integrations: [
+          integration({
+            key: 'budget',
+            name: 'Budget',
+            state: 'needs_choice',
+            fields: [
+              integrationField({ key: 'budget', label: 'Budget', value: '', kind: 'choice' }),
+            ],
+            needs: { field: 'budget', message: 'Pick which budget to use.' },
+          }),
+        ],
+      }),
+      'GET /integrations/{key}/fields/{field}/choices': () => ({
+        choices: [{ value: 'b-1', label: 'Family' }],
+      }),
+      'PUT /integrations/{key}': () => refuse(status, sentence),
+    });
+    renderUi(<AdminPage />, { route: '/integrations', surface: 'admin' });
+    const row = within(await screen.findByRole('listitem', { name: 'Budget' }));
+    await row.findByRole('option', { name: 'Family' });
+    await userEvent.selectOptions(row.getByRole('combobox'), 'Family');
+    await userEvent.click(row.getByRole('button', { name: 'Save' }));
+    expect(await row.findByText(sentence)).toBeVisible();
+  });
+
+  it('shows no picker for an integration that waits for nothing', async () => {
+    stubApi({
+      'GET /modules': () => ({ modules: [] }),
+      'GET /integrations': () => ({ integrations: [integration({ name: 'Budget' })] }),
+    });
+    renderUi(<AdminPage />, { route: '/integrations', surface: 'admin' });
+    const row = within(await screen.findByRole('listitem', { name: 'Budget' }));
+    expect(row.queryByRole('combobox')).toBeNull();
+    expect(row.queryByText('Needs a choice')).toBeNull();
+  });
+
   it('folds what an integration has brought in under its name, and opens one onto what is inside', async () => {
     stubApi({
       'GET /modules': () => ({ modules: [] }),
