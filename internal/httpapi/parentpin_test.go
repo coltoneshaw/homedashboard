@@ -203,6 +203,13 @@ func TestParentPINOnEveryParentWrite(t *testing.T) {
 			}
 			if caller.client == wall {
 				wantPadSignIn(t, label, resp)
+				// The wall is bare again for the next write: a session
+				// that lives on it would stop the pad signing in.
+				if err := ts.DB.InTx(t.Context(), func(tx store.Tx) error {
+					return ts.DB.PinSessionEndForPersonTx(t.Context(), tx, alex.ID)
+				}); err != nil {
+					t.Fatal(err)
+				}
 			} else {
 				wantNoCookie(t, label, resp)
 			}
