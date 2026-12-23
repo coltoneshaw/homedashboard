@@ -1265,11 +1265,27 @@ func TestAFaceSeesARoleChangeCommittedBeforeTheSessionOpens(t *testing.T) {
 			_, _, err := f.svc.StartFace(ctx, f.device.ID, kid.ID)
 			errs <- err
 		}()
-		select {
-		case err := <-errs:
-			t.Errorf("StartFace did not wait for the held row: %v", err)
-			return nil
-		case <-time.After(200 * time.Millisecond):
+		// Commit only once StartFace is blocked on the held row, which
+		// Postgres reports as a backend waiting on a lock.
+		for deadline := time.Now().Add(10 * time.Second); ; time.Sleep(5 * time.Millisecond) {
+			select {
+			case err := <-errs:
+				t.Errorf("StartFace did not wait for the held row: %v", err)
+				return nil
+			default:
+			}
+			waiting, err := store.QueryOne(ctx, f.db, "count backends waiting on a lock", store.Value[int],
+				`SELECT count(*)::int FROM pg_stat_activity WHERE datname = current_database() AND wait_event_type = 'Lock'`)
+			if err != nil {
+				return err
+			}
+			if waiting > 0 {
+				break
+			}
+			if time.Now().After(deadline) {
+				t.Error("StartFace never waited on the held row")
+				return nil
+			}
 		}
 		_, err = f.db.PersonUpdateTx(ctx, tx, kid.ID, store.PersonParams{
 			Name: held.Name, Initial: held.Initial, Color: held.Color, Role: auth.RoleParent,

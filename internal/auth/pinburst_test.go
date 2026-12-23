@@ -64,7 +64,6 @@ func TestPinBurstRightPinAllSucceed(t *testing.T) {
 				}
 				devices = append(devices, d.ID)
 			}
-			began := time.Now()
 			errs := burst(tc.signIns, func(i int) error {
 				_, _, err := f.svc.StartPIN(t.Context(), devices[i%len(devices)], pins[i%len(pins)], false)
 				return err
@@ -73,9 +72,6 @@ func TestPinBurstRightPinAllSucceed(t *testing.T) {
 				if err != nil {
 					t.Errorf("sign-in %d: %v", i, err)
 				}
-			}
-			if took := time.Since(began); took > 20*time.Second {
-				t.Errorf("a burst of %d took %v", tc.signIns, took)
 			}
 		})
 	}

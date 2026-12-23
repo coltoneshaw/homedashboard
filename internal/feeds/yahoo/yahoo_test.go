@@ -55,6 +55,7 @@ func file(t *testing.T, name string, w http.ResponseWriter) {
 }
 
 func TestAQuoteIsRead(t *testing.T) {
+	t.Parallel()
 	f := &fake{}
 	p := serve(t, f, func(_ string, w http.ResponseWriter) { file(t, "aapl.json", w) })
 	got, err := p.Quotes(context.Background(), conn(), []string{"AAPL"})
@@ -74,6 +75,7 @@ func TestAQuoteIsRead(t *testing.T) {
 }
 
 func TestASymbolIsOnlyEverOnePathSegment(t *testing.T) {
+	t.Parallel()
 	f := &fake{}
 	p := serve(t, f, func(_ string, w http.ResponseWriter) { file(t, "notfound.json", w) })
 	_, err := p.Quotes(context.Background(), conn(), []string{"../../x?a=b#c", "A/B", "BRK.B", "^GSPC"})
@@ -92,26 +94,40 @@ func TestASymbolIsOnlyEverOnePathSegment(t *testing.T) {
 }
 
 func TestAnUnknownSymbolIsLeftOut(t *testing.T) {
-	f := &fake{}
-	p := serve(t, f, func(sym string, w http.ResponseWriter) {
-		if sym == "AAPL" {
-			file(t, "aapl.json", w)
-			return
-		}
-		file(t, "notfound.json", w)
-	})
-	got, err := p.Quotes(context.Background(), conn(), []string{"ZZZZ", "AAPL"})
-	if err != nil || len(got) != 1 || got[0].Symbol != "AAPL" {
-		t.Fatalf("%v %v", got, err)
-	}
-	// A 404 status is also "unknown".
-	p = serve(t, &fake{}, func(_ string, w http.ResponseWriter) { w.WriteHeader(http.StatusNotFound) })
-	if got, err := p.Quotes(context.Background(), conn(), []string{"ZZZZ"}); err != nil || len(got) != 0 {
-		t.Fatalf("%v %v", got, err)
+	t.Parallel()
+	for _, tc := range []struct {
+		name    string
+		symbols []string
+		answer  func(sym string, w http.ResponseWriter)
+		want    []string
+	}{
+		{"a not-found body", []string{"ZZZZ", "AAPL"}, func(sym string, w http.ResponseWriter) {
+			if sym == "AAPL" {
+				file(t, "aapl.json", w)
+				return
+			}
+			file(t, "notfound.json", w)
+		}, []string{"AAPL"}},
+		{"a 404 status", []string{"ZZZZ"}, func(_ string, w http.ResponseWriter) { w.WriteHeader(http.StatusNotFound) }, nil},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			p := serve(t, &fake{}, tc.answer)
+			got, err := p.Quotes(context.Background(), conn(), tc.symbols)
+			if err != nil || len(got) != len(tc.want) {
+				t.Fatalf("%v %v", got, err)
+			}
+			for i, sym := range tc.want {
+				if got[i].Symbol != sym {
+					t.Errorf("quote %d = %s, want %s", i, got[i].Symbol, sym)
+				}
+			}
+		})
 	}
 }
 
 func TestARateLimitFailsAndStopsAsking(t *testing.T) {
+	t.Parallel()
 	f := &fake{}
 	p := serve(t, f, func(_ string, w http.ResponseWriter) { w.WriteHeader(http.StatusTooManyRequests) })
 	_, err := p.Quotes(context.Background(), conn(), []string{"AAPL", "MSFT", "VTI"})
@@ -124,18 +140,36 @@ func TestARateLimitFailsAndStopsAsking(t *testing.T) {
 }
 
 func TestAMalformedAnswerFails(t *testing.T) {
-	p := serve(t, &fake{}, func(_ string, w http.ResponseWriter) { file(t, "malformed.json", w) })
-	if _, err := p.Quotes(context.Background(), conn(), []string{"AAPL"}); !errors.Is(err, outside.ErrUnreachable) {
-		t.Errorf("err = %v", err)
-	}
-	p = serve(t, &fake{}, func(_ string, w http.ResponseWriter) { _, _ = w.Write([]byte(`{"chart":{"result":[{"meta":{}}]}}`)) })
-	if _, err := p.Quotes(context.Background(), conn(), []string{"AAPL"}); !errors.Is(err, outside.ErrUnreachable) {
-		t.Errorf("a quote with no price: err = %v", err)
+	t.Parallel()
+	for _, tc := range []struct {
+		name   string
+		answer func(sym string, w http.ResponseWriter)
+	}{
+		{"not json", func(_ string, w http.ResponseWriter) { file(t, "malformed.json", w) }},
+		{"a quote with no price", func(_ string, w http.ResponseWriter) {
+			_, _ = w.Write([]byte(`{"chart":{"result":[{"meta":{}}]}}`))
+		}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			p := serve(t, &fake{}, tc.answer)
+			if _, err := p.Quotes(context.Background(), conn(), []string{"AAPL"}); !errors.Is(err, outside.ErrUnreachable) {
+				t.Errorf("err = %v", err)
+			}
+		})
 	}
 }
 
 func TestASlowAnswerTimesOut(t *testing.T) {
-	p := serve(t, &fake{}, func(_ string, w http.ResponseWriter) { time.Sleep(2 * time.Second) })
+	t.Parallel()
+	srv := httptest.NewServer(http.HandlerFunc(func(_ http.ResponseWriter, r *http.Request) {
+		select {
+		case <-r.Context().Done():
+		case <-time.After(5 * time.Second):
+		}
+	}))
+	t.Cleanup(srv.Close)
+	p := yahoo.NewAt(srv.URL + "/chart/")
 	ctx, cancel := context.WithTimeout(context.Background(), 100*time.Millisecond)
 	defer cancel()
 	if _, err := p.Quotes(ctx, conn(), []string{"AAPL"}); !errors.Is(err, outside.ErrUnreachable) {
@@ -144,6 +178,7 @@ func TestASlowAnswerTimesOut(t *testing.T) {
 }
 
 func TestCheckAsksNothing(t *testing.T) {
+	t.Parallel()
 	f := &fake{}
 	p := serve(t, f, func(string, http.ResponseWriter) {})
 	if err := p.Check(context.Background(), conn()); err != nil || len(f.asked()) != 0 {

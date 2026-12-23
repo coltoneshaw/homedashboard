@@ -40,6 +40,7 @@ func serve(t *testing.T, files map[string]string, status int) (*rss.Provider, *o
 }
 
 func TestRSSIsReadNewestFirst(t *testing.T) {
+	t.Parallel()
 	p, conn, _ := serve(t, map[string]string{"/one": "rss2.xml"}, 0)
 	got, err := p.Headlines(context.Background(), conn, "one", 10)
 	if err != nil {
@@ -67,6 +68,7 @@ func TestRSSIsReadNewestFirst(t *testing.T) {
 }
 
 func TestAtomIsRead(t *testing.T) {
+	t.Parallel()
 	p, conn, _ := serve(t, map[string]string{"/atom": "atom.xml"}, 0)
 	got, err := p.Headlines(context.Background(), conn, "atom", 10)
 	if err != nil {
@@ -81,6 +83,7 @@ func TestAtomIsRead(t *testing.T) {
 }
 
 func TestAFeedIdIsNeverAnAddress(t *testing.T) {
+	t.Parallel()
 	p, conn, hits := serve(t, map[string]string{"/one": "rss2.xml"}, 0)
 	for _, id := range []string{"http://127.0.0.1:1/x", "../../etc/passwd", "", "unknown"} {
 		got, err := p.Headlines(context.Background(), conn, id, 10)
@@ -93,25 +96,29 @@ func TestAFeedIdIsNeverAnAddress(t *testing.T) {
 	}
 }
 
-func TestMalformedAnswersFail(t *testing.T) {
-	for _, file := range []string{"malformed.xml", "html.xml"} {
-		p, conn, _ := serve(t, map[string]string{"/one": file}, 0)
-		_, err := p.Headlines(context.Background(), conn, "one", 5)
-		if !errors.Is(err, outside.ErrUnreachable) {
-			t.Errorf("%s: err = %v, want unreachable", file, err)
-		}
-	}
-}
-
-func TestARateLimitFails(t *testing.T) {
-	p, conn, _ := serve(t, nil, http.StatusTooManyRequests)
-	_, err := p.Headlines(context.Background(), conn, "one", 5)
-	if !errors.Is(err, outside.ErrUnreachable) {
-		t.Errorf("err = %v, want unreachable", err)
+func TestBadAnswersFail(t *testing.T) {
+	t.Parallel()
+	for _, tc := range []struct {
+		name   string
+		files  map[string]string
+		status int
+	}{
+		{"malformed xml", map[string]string{"/one": "malformed.xml"}, 0},
+		{"html", map[string]string{"/one": "html.xml"}, 0},
+		{"a rate limit", nil, http.StatusTooManyRequests},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			p, conn, _ := serve(t, tc.files, tc.status)
+			if _, err := p.Headlines(context.Background(), conn, "one", 5); !errors.Is(err, outside.ErrUnreachable) {
+				t.Errorf("err = %v, want unreachable", err)
+			}
+		})
 	}
 }
 
 func TestASlowFeedTimesOut(t *testing.T) {
+	t.Parallel()
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		select {
 		case <-r.Context().Done():
@@ -129,6 +136,7 @@ func TestASlowFeedTimesOut(t *testing.T) {
 }
 
 func TestTheShippedFeedsAreFixedHTTPSAddresses(t *testing.T) {
+	t.Parallel()
 	if len(rss.Feeds) == 0 {
 		t.Fatal("no feeds")
 	}

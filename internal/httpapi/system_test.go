@@ -201,37 +201,26 @@ func TestEventStreamOutlivesTheWriteTimeout(t *testing.T) {
 func TestEventStreamEndsWhenItFallsBehind(t *testing.T) {
 	t.Parallel()
 	ts := newTestServer(t)
-	// A reader that never reads: connect, take hello, then stop reading.
+	// A reader that stops reading: take hello, then publish far more bytes
+	// than the sockets hold, so the handler blocks on a write while the bus
+	// fills its subscription's buffer and drops it.
 	messages := stream(t, ts.AsDevice(t), ts.URL)
 	if msg := next(t, messages); msg.event != "hello" {
 		t.Fatalf("first message %q", msg.event)
 	}
-	// The handler drains its subscription as fast as the socket takes it, so
-	// this only shows the stream survives a burst far larger than the bus's
-	// buffer without losing its place or its framing.
-	const burst = 500
-	for range burst {
-		ts.Bus.Publish(t.Context(), events.Event{Type: "burst", Topics: []string{"todos"}})
+	big := strings.Repeat("x", 30_000)
+	for range 1500 {
+		ts.Bus.Publish(t.Context(), events.Event{Type: big, Topics: []string{"todos"}})
 	}
-	got := 0
+	// Reading again, the stream still delivers what it had, then ends.
 	for {
 		select {
-		case msg, open := <-messages:
+		case _, open := <-messages:
 			if !open {
-				// Dropped for falling behind: the browser reconnects and
-				// refetches everything. Either outcome is correct; a hang or
-				// a garbled message is not.
-				return
-			}
-			if msg.event != "change" || !strings.Contains(msg.data, "burst") {
-				t.Fatalf("a garbled message: %+v", msg)
-			}
-			got++
-			if got == burst {
 				return
 			}
 		case <-time.After(5 * time.Second):
-			t.Fatalf("the stream hung after %d of %d messages", got, burst)
+			t.Fatal("the stream did not end after it fell behind")
 		}
 	}
 }
