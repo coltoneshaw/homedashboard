@@ -7,7 +7,7 @@ ALTER TABLE integrations
     ADD COLUMN failure_kind    TEXT NOT NULL DEFAULT ''
         CHECK (failure_kind IN ('', 'wrongKey', 'missingPermission', 'unreachable')),
     ADD COLUMN failure_missing TEXT NOT NULL DEFAULT ''
-        CHECK (failure_missing = '' OR failure_missing ~ '^[a-z]+\.[a-z]+$');
+        CHECK (failure_missing = '' OR failure_missing ~ '^[a-z]{1,32}\.[a-z]{1,32}$');
 
 -- +goose Down
 ALTER TABLE integrations DROP COLUMN failure_missing, DROP COLUMN failure_kind;

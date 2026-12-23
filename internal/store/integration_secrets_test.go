@@ -3,6 +3,7 @@ package store_test
 import (
 	"context"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 
@@ -124,5 +125,76 @@ func TestATypedKeyWaitsForAChangeOfSettings(t *testing.T) {
 	rows, err := db.IntegrationSecrets(ctx, "seerr")
 	if err != nil || len(rows) != 1 {
 		t.Fatalf("the key typed after the move is for the new address and stays: %+v, %v", rows, err)
+	}
+}
+
+// TestAClearWaitsForAChangeOfSettings holds a change of settings open and
+// shows that a clear of a typed key does not get in until it is done, so the
+// two take the row's lock before anything else and cannot deadlock. It
+// measures real time (a short wait to see the clear stay blocked), so it is
+// the exception to "no timing in tests".
+func TestAClearWaitsForAChangeOfSettings(t *testing.T) {
+	t.Parallel()
+	db := storetest.Open(t)
+	ctx := t.Context()
+	if err := db.IntegrationSet(ctx, "seerr", map[string]string{"address": "http://a"}); err != nil {
+		t.Fatal(err)
+	}
+	if err := db.IntegrationSecretSet(ctx, "seerr", "API_KEY", "sealed", nil); err != nil {
+		t.Fatal(err)
+	}
+	entered, release := make(chan struct{}), make(chan struct{})
+	moved, cleared := make(chan error, 1), make(chan error, 1)
+	go func() {
+		_, err := db.IntegrationSetClearing(ctx, "seerr", map[string]string{"address": "http://b"},
+			func(map[string]string) (bool, error) {
+				close(entered)
+				<-release
+				return true, nil
+			})
+		moved <- err
+	}()
+	<-entered
+	go func() {
+		_, err := db.IntegrationSecretClear(ctx, "seerr", "API_KEY")
+		cleared <- err
+	}()
+	select {
+	case err := <-cleared:
+		t.Fatalf("a key was cleared while the address was moving: %v", err)
+	case <-time.After(300 * time.Millisecond):
+	}
+	close(release)
+	if err := <-moved; err != nil {
+		t.Fatal(err)
+	}
+	if err := <-cleared; err != nil {
+		t.Fatal(err)
+	}
+	if rows, err := db.IntegrationSecrets(ctx, "seerr"); err != nil || len(rows) != 0 {
+		t.Fatalf("no key is left: %+v, %v", rows, err)
+	}
+}
+
+// What was learned about reaching a system is kept as a name of at most 32
+// letters, a dot and another: the schema holds that as well as the parse.
+func TestAMissingPermissionNameIsCappedInTheSchema(t *testing.T) {
+	t.Parallel()
+	db := storetest.Open(t)
+	ctx := t.Context()
+	for _, tc := range []struct {
+		name, missing string
+		ok            bool
+	}{
+		{"a name", "asset.read", true},
+		{"the longest", strings.Repeat("a", 32) + "." + strings.Repeat("b", 32), true},
+		{"a part too long", strings.Repeat("a", 33) + ".read", false},
+		{"the other part too long", "asset." + strings.Repeat("a", 33), false},
+		{"markup", "<b>.read", false},
+	} {
+		_, err := db.IntegrationChecked(ctx, "immich", "Refused.", "missingPermission", tc.missing)
+		if (err == nil) != tc.ok {
+			t.Errorf("%s: %v", tc.name, err)
+		}
 	}
 }

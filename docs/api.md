@@ -114,7 +114,7 @@ The Admin log for such a write says how the writer signed in: "enrolled screen w
 
 | Endpoint | Body | Answers |
 |---|---|---|
-| `PUT /integrations/{key}/secrets/{name}` | `{"value": "..."}`, 1 to 4096 characters | 204. 404 for an integration or a name it does not declare, 409 while the environment holds it ("It is set in the environment, which wins. Change it there.") or the server has no seal key, 422 for a value with a control character (not echoed) ("Keys cannot be kept here until the server has a seal key (INTEGRATIONS_SEAL_KEY).") |
+| `PUT /integrations/{key}/secrets/{name}` | `{"value": "..."}`, 1 to 4096 characters | 204. 404 for an integration or a name it does not declare, 409 while the environment holds it ("It is set in the environment, which wins. Change it there.") or the server has no seal key ("Keys cannot be kept here until the server has a seal key (INTEGRATIONS_SEAL_KEY)."), 422 for a value with a control, zero-width or other hidden character (not echoed) |
 | `DELETE /integrations/{key}/secrets/{name}` | none | 204, also when nothing was typed and also while the environment holds the secret (the typed row is removed). 404 as above |
 
 `PUT /integrations/{key}` takes the PIN the same way, but only when it changes a field marked `Address`: the handler asks `kit.RequirePIN(ctx)` where the change is decided (the middleware marks any write whose PIN opened as a parent's, so the handler can ask). A change to any other field needs none.

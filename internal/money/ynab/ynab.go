@@ -65,6 +65,8 @@ func (App) Integration() home.Integration {
 			Scopes: []string{"read-only"},
 			// The budget is the household's: one parent's connection reads it.
 			Shared: true,
+			// YNAB takes only an https redirect address, or this machine.
+			NeedsHTTPS: true,
 		},
 	}
 }

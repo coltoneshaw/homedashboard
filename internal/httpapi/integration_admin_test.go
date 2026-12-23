@@ -11,6 +11,7 @@ import (
 	"testing"
 
 	"github.com/coltoneshaw/homedashboard/internal/apitest"
+	"github.com/coltoneshaw/homedashboard/internal/auth"
 	"github.com/coltoneshaw/homedashboard/internal/kit"
 	"github.com/coltoneshaw/homedashboard/internal/outside"
 	"github.com/coltoneshaw/homedashboard/internal/wire"
@@ -242,9 +243,11 @@ func TestTheOAuthHelpSaysWhatToDo(t *testing.T) {
 		can     bool
 		because string
 	}{
-		{"no client", "ynab", nil, false, "missingClient"},
-		{"no seal key", "ynab", []apitest.Option{ynabSecrets, apitest.WithSealKey("")}, false, "noSealKey"},
-		{"ready", "ynab", []apitest.Option{ynabSecrets}, true, ""},
+		// YNAB takes only https or this machine, and the test server's
+		// address is plain http: that is said first. The rows that need a
+		// ready system are in kit's OAuthHelp test, with https.
+		{"ynab on http, no client", "ynab", nil, false, "publicUrlNotHttps"},
+		{"ynab on http, ready otherwise", "ynab", []apitest.Option{ynabSecrets}, false, "publicUrlNotHttps"},
 		{"a system that wants https, on http", "google_calendar", []apitest.Option{google}, false, "publicUrlNotHttps"},
 	}
 	for _, tc := range cases {
@@ -328,6 +331,8 @@ func TestATypedKeyWithAControlCharacterIsRefused(t *testing.T) {
 	pinned := withPIN(w.alex, alexPIN)
 	for name, value := range map[string]string{
 		"a line break": typedKey + "\nmore", "a tab": typedKey + "\t", "a null": typedKey + "\x00", "delete": typedKey + "\x7f",
+		"a right-to-left override": typedKey + "\u202e", "a zero-width space": typedKey + "\u200b",
+		"a byte order mark": "\ufeff" + typedKey, "a word joiner": typedKey + "\u2060",
 	} {
 		status, body := w.do(t, pinned, http.MethodPut, seerrSecret, wire.IntegrationSecretInput{Value: value})
 		if status != http.StatusUnprocessableEntity || strings.Contains(body, typedKey) {
@@ -372,38 +377,60 @@ func TestChangingAnAddressNeedsAParentsPIN(t *testing.T) {
 	const path = "/api/v1/integrations/mealie"
 	cases := []struct {
 		name         string
-		client       func(w *secretsWorld) *apitest.Client
+		client       func(t *testing.T, w *secretsWorld) *apitest.Client
 		settings     map[string]string
 		status       int
 		parentNeeded bool
 	}{
 		{
-			"an address change at an enrolled screen, no PIN", func(w *secretsWorld) *apitest.Client { return w.alex },
+			"an address change at an enrolled screen, no PIN", func(t *testing.T, w *secretsWorld) *apitest.Client { return w.alex },
 			map[string]string{"address": "http://elsewhere.example"},
 			http.StatusForbidden, true,
 		},
 		{
-			"an address change with a wrong PIN", func(w *secretsWorld) *apitest.Client { return withPIN(w.alex, wrongPIN) },
+			"an address change with a wrong PIN", func(t *testing.T, w *secretsWorld) *apitest.Client { return withPIN(w.alex, wrongPIN) },
 			map[string]string{"address": "http://elsewhere.example"},
 			http.StatusUnauthorized, false,
 		},
 		{
-			"an address change with the PIN", func(w *secretsWorld) *apitest.Client { return withPIN(w.alex, alexPIN) },
+			"an address change with the PIN", func(t *testing.T, w *secretsWorld) *apitest.Client { return withPIN(w.alex, alexPIN) },
 			map[string]string{"address": "http://elsewhere.example"},
 			http.StatusOK, false,
 		},
 		{
-			"an address change by a household sign-in parent", func(w *secretsWorld) *apitest.Client { return w.householdParent },
+			"an address change by a household sign-in parent", func(t *testing.T, w *secretsWorld) *apitest.Client { return w.householdParent },
 			map[string]string{"address": "http://elsewhere.example"},
 			http.StatusOK, false,
 		},
 		{
-			"another field only", func(w *secretsWorld) *apitest.Client { return w.alex },
+			"another field only", func(t *testing.T, w *secretsWorld) *apitest.Client { return w.alex },
 			map[string]string{"address": "http://mealie.example", "publicUrl": "https://food.example"},
 			http.StatusOK, false,
 		},
 		{
-			"the same address again", func(w *secretsWorld) *apitest.Client { return w.alex },
+			"a kid at a screen", func(t *testing.T, w *secretsWorld) *apitest.Client { return w.AsPerson(t, w.Person(t, "Fi").ID) },
+			map[string]string{"address": "http://elsewhere.example"},
+			http.StatusForbidden, true,
+		},
+		{
+			"a service token", func(t *testing.T, w *secretsWorld) *apitest.Client { return w.AsService(t, auth.ScopeAdmin) },
+			map[string]string{"address": "http://elsewhere.example"},
+			http.StatusForbidden, false,
+		},
+		{
+			// Leaving the address out is a request to have none, which is a
+			// change: it needs the PIN, and with it the address is cleared.
+			"the address left out, no PIN", func(t *testing.T, w *secretsWorld) *apitest.Client { return w.alex },
+			map[string]string{"publicUrl": "https://food.example"},
+			http.StatusForbidden, true,
+		},
+		{
+			"the address left out, with the PIN", func(t *testing.T, w *secretsWorld) *apitest.Client { return withPIN(w.alex, alexPIN) },
+			map[string]string{"publicUrl": "https://food.example"},
+			http.StatusOK, false,
+		},
+		{
+			"the same address again", func(t *testing.T, w *secretsWorld) *apitest.Client { return w.alex },
 			map[string]string{"address": "http://mealie.example"},
 			http.StatusOK, false,
 		},
@@ -417,7 +444,7 @@ func TestChangingAnAddressNeedsAParentsPIN(t *testing.T) {
 				wire.IntegrationInput{Settings: map[string]string{"address": "http://mealie.example"}}); status != http.StatusOK {
 				t.Fatalf("first address: %d %s", status, body)
 			}
-			status, body := w.do(t, tc.client(w), http.MethodPut, path, wire.IntegrationInput{Settings: tc.settings})
+			status, body := w.do(t, tc.client(t, w), http.MethodPut, path, wire.IntegrationInput{Settings: tc.settings})
 			if status != tc.status {
 				t.Fatalf("%d %s, want %d", status, body, tc.status)
 			}
@@ -461,6 +488,12 @@ func TestARefusedValueIsNeverEchoed(t *testing.T) {
 		// value never is. A key is a value, never a name.
 		{"an unknown field", `{"value":"fine","extra":"` + marker + `"}`},
 		{"empty", `{"value":"","note":"` + marker + `"}`},
+		// The settings route's own body, with the marker as a settings name
+		// and as a value. Neither is sent back, logged or kept.
+		{"a settings name", `{"settings":{"` + marker + `":"x"}}`},
+		{"a value of an unknown setting", `{"settings":{"nothing":"` + marker + `"}}`},
+		{"a value too long", `{"settings":{"address":"` + marker + strings.Repeat("x", 600) + `"}}`},
+		{"a name and a value together", `{"settings":{"` + marker + `":"` + marker + `"}}`},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {

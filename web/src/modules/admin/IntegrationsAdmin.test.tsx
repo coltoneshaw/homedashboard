@@ -288,6 +288,25 @@ describe('IntegrationsAdmin', () => {
     expect(await screen.findByText(sentence)).toBeVisible();
   });
 
+  it.each([
+    ['an unknown connect value', 'connect=sideways&integration=budget'],
+    ['an unknown integration key', 'connect=done&integration=whatever'],
+    ['an unknown key and an unknown value', 'connect=sideways&integration=whatever'],
+    ['no integration at all', 'connect=done'],
+  ])('says nothing for %s', async (_name, query) => {
+    stubApi({
+      'GET /modules': () => ({ modules: [] }),
+      'GET /integrations': () => ({
+        integrations: [integration({ key: 'budget', name: 'Budget', fields: [] })],
+      }),
+    });
+    renderUi(<AdminPage />, { route: `/integrations?${query}`, surface: 'admin' });
+    expect(await screen.findByRole('listitem', { name: 'Budget' })).toBeVisible();
+    expect(
+      screen.queryByText(/is connected|Not connected|took too long|Could not connect/),
+    ).toBeNull();
+  });
+
   it('folds what an integration has brought in under its name, and opens one onto what is inside', async () => {
     stubApi({
       'GET /modules': () => ({ modules: [] }),

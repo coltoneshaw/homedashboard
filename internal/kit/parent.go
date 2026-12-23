@@ -51,11 +51,16 @@ func WriteParentNeeded(api huma.API, ctx huma.Context) error {
 // it (which has no screen to put a PIN into). Call it where the change is
 // decided, never earlier, and let its error go out through Fail.
 func RequirePIN(ctx context.Context) error {
-	if FreshPIN(ctx) {
-		return nil
-	}
-	if p := auth.From(ctx); p.Kind == auth.KindSSO && p.Parent() {
+	if PINSuffices(FreshPIN(ctx), auth.From(ctx)) {
 		return nil
 	}
 	return NeedsParent()
+}
+
+// PINSuffices is the one rule for a write that needs a parent's PIN: it is
+// met by a PIN accepted on this request (fresh), or by a parent the
+// household's sign-in named, which has no screen to put a PIN into. The
+// platform's gate for kit.NeedsPIN and RequirePIN both ask it.
+func PINSuffices(fresh bool, p auth.Principal) bool {
+	return fresh || (p.Kind == auth.KindSSO && p.Parent())
 }

@@ -72,11 +72,11 @@ func (r refusal) Is(target error) bool { return target == ErrRefused }
 var permissionTag = regexp.MustCompile(`(?i)permission[:\s]+"?([a-zA-Z]+\.[a-zA-Z]+)\b`)
 
 // permissionToken is exactly what a permission's name looks like.
-var permissionToken = regexp.MustCompile(`^[a-z]+\.[a-z]+$`)
+var permissionToken = regexp.MustCompile(`^[a-z]{1,32}\.[a-z]{1,32}$`)
 
 // permissionIn takes the name of a missing permission out of an answer's
-// body, and nothing else of it: only a token of lower-case words joined by
-// one dot is ever kept.
+// body, and nothing else of it: only a token of two lower-case words of 1 to
+// 32 letters joined by one dot is ever kept.
 func permissionIn(raw []byte) string {
 	if len(raw) > 4096 {
 		raw = raw[:4096]

@@ -62,6 +62,11 @@ func (db *DB) IntegrationSecretSet(ctx context.Context, key, name, sealed string
 func (db *DB) IntegrationSecretClear(ctx context.Context, key, name string) (bool, error) {
 	var found bool
 	err := db.InTx(ctx, func(tx Tx) error {
+		// The same lock first as a set and a change of settings take, so
+		// the three always write in one order and cannot deadlock.
+		if _, err := lockIntegration(ctx, tx, db.Now(), key); err != nil {
+			return err
+		}
 		n, err := ExecCount(ctx, tx, "clear typed secret "+name+" of integration "+key, `
 			DELETE FROM integration_secrets WHERE integration_key = $1 AND secret_name = $2`, key, name)
 		if err != nil || n == 0 {

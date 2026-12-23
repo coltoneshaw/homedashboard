@@ -132,6 +132,10 @@ func SecretOf(i *home.Integration, name string) (home.Secret, error) {
 	return home.Secret{}, fmt.Errorf("kit: secret %s of %s: %w", name, i.Key, store.ErrNotFound)
 }
 
+// hiddenRune is a character a key cannot have: a control character, or a
+// format one such as a zero-width space or a right-to-left override.
+func hiddenRune(r rune) bool { return unicode.IsControl(r) || unicode.Is(unicode.Cf, r) }
+
 // SetSecret seals and keeps a secret a parent typed for an integration, in
 // place of one typed before. ErrSecretInEnvironment when the environment
 // holds it, ErrNoSealKey when nothing can be sealed, store.ErrNotFound for a
@@ -145,7 +149,7 @@ func SetSecret(ctx context.Context, d home.Deps, i *home.Integration, name strin
 	if _, ok := d.Secrets.Get(i.Key, name); ok {
 		return fmt.Errorf("kit: set secret %s of %s: %w", name, i.Key, ErrSecretInEnvironment)
 	}
-	if strings.ContainsFunc(value.Reveal(), unicode.IsControl) {
+	if strings.ContainsFunc(value.Reveal(), hiddenRune) {
 		// Never the value in the error: only that there is such a character.
 		return fmt.Errorf("kit: set secret %s of %s: %w", name, i.Key, ErrSecretInvalid)
 	}

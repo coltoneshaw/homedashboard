@@ -111,3 +111,13 @@ func TestATargetIsDueInTheMonthYNABNames(t *testing.T) {
 		})
 	}
 }
+
+// YNAB takes only an https redirect address, or this machine's, so Admin
+// says so when the public address is neither.
+func TestYNABNeedsAnHTTPSRedirect(t *testing.T) {
+	t.Parallel()
+	got := App{}.Integration()
+	if got.OAuth == nil || !got.OAuth.NeedsHTTPS {
+		t.Fatal("YNAB's redirect address must be https")
+	}
+}

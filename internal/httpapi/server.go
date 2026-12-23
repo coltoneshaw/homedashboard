@@ -354,8 +354,7 @@ func (s *Server) authenticate(api huma.API) func(ctx huma.Context, next func(hum
 		}
 		if write && kit.TakesPIN(ctx.Operation()) {
 			switch {
-			case fresh:
-			case p.Kind == auth.KindSSO && p.Parent():
+			case kit.PINSuffices(fresh, p):
 			case p.CanStepUp():
 				_ = kit.WriteParentNeeded(api, ctx)
 				return

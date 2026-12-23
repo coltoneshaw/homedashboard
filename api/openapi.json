@@ -13149,7 +13149,7 @@
         ]
       },
       "put": {
-        "description": "Needs a parent: a parent's PIN, a parent signed in through the proxy, or a service token with the admin scope.\n\nKeeps an API key or a token a parent typed, sealed with the server's seal key, in place of one typed before. It is never sent back, logged or echoed in an error. At an enrolled screen the write needs a parent's PIN in X-Parent-Pin even from a parent signed in; without it the answer is 403 parent_needed. A parent signed in through the household's sign-in needs none. 404 for a secret the integration does not declare; 409 when the environment holds it, or the server has no seal key; 422 when the value has a control character (never echoed). The check starts over, as after a change of settings.",
+        "description": "Needs a parent: a parent's PIN, a parent signed in through the proxy, or a service token with the admin scope.\n\nKeeps an API key or a token a parent typed, sealed with the server's seal key, in place of one typed before. It is never sent back, logged or echoed in an error. At an enrolled screen the write needs a parent's PIN in X-Parent-Pin even from a parent signed in; without it the answer is 403 parent_needed. A parent signed in through the household's sign-in needs none. 404 for a secret the integration does not declare; 409 when the environment holds it, or the server has no seal key; 422 when the value has a control, zero-width or other hidden character (never echoed). The check starts over, as after a change of settings.",
         "operationId": "set-integration-secret",
         "parameters": [
           {

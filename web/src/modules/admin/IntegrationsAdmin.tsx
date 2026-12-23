@@ -526,8 +526,11 @@ What happened when a parent came back from the system they were sent to.
 */
 function CameBack({ integrations }: { integrations: readonly Integration[] }) {
   const [parameters] = useSearchParams();
-  const name =
-    integrations.find((each) => each.key === parameters.get('integration'))?.name ?? 'It';
+  const integration = integrations.find((each) => each.key === parameters.get('integration'));
+  if (integration === undefined) {
+    return null;
+  }
+  const name = integration.name;
   const answers: Record<string, { kind: 'success' | 'attention' | 'error'; title: string }> = {
     done: { kind: 'success', title: `${name} is connected.` },
     denied: { kind: 'attention', title: `Not connected. It was declined at ${name}.` },

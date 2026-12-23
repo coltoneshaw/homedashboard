@@ -49,7 +49,7 @@ func (s *Server) registerIntegrations(api huma.API) {
 			"needs a parent's PIN in X-Parent-Pin even from a parent signed in; without it the answer is 403 "+
 			"parent_needed. A parent signed in through the household's sign-in needs none. 404 for a secret the "+
 			"integration does not declare; 409 when the environment holds it, or the server has no seal key; "+
-			"422 when the value has a control character (never echoed). "+
+			"422 when the value has a control, zero-width or other hidden character (never echoed). "+
 			"The check starts over, as after a change of settings."),
 		kit.Status(http.StatusNoContent), kit.Tells("integration.changed", "integrations")), s.setIntegrationSecret)
 	huma.Register(api, kit.Op("clear-integration-secret", http.MethodDelete, "/integrations/{key}/secrets/{name}",
@@ -414,7 +414,7 @@ func (s *Server) setIntegration(ctx context.Context, in *setIntegrationInput) (*
 	for key := range in.Body.Settings {
 		if _, known := settings[key]; !known && strings.TrimSpace(in.Body.Settings[key]) != "" {
 			if !hasField(&declared, key) {
-				return nil, kit.Invalid(declared.Name + " has no setting called " + key + ".")
+				return nil, kit.Invalid("That integration has no such setting.")
 			}
 		}
 	}
