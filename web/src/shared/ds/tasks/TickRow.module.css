@@ -11,3 +11,15 @@
   color: var(--wall-done-text);
   text-decoration: line-through;
 }
+
+/*
+The label wraps whole, never clamped: a row in a tile is in a FitList, which
+leaves out a row that does not fit rather than cut its words. It keeps the
+row name's size steps.
+*/
+.row .label.label {
+  display: block;
+  -webkit-line-clamp: unset;
+  line-clamp: none;
+  overflow: visible;
+}
