@@ -9,15 +9,21 @@ import { SheetHost } from './SheetHost';
 import { useOpenSheet } from './useOpenSheet';
 
 /**
+Every subject the wheel was drawn with, in order: undefined is closed.
+*/
+const wheelGiven: (string | undefined)[] = [];
+
+/**
 A sheet that says whether it is mounted, and with what. A closed sheet that
 is mounted says "closed": that is what must not be on the screen.
 */
 function sheetNamed(name: string) {
   return defineSheet({
     id: `design.${name}`,
-    Component: ({ subject }) => (
-      <Text>{subject === undefined ? `${name} closed` : `${name} open on ${subject}`}</Text>
-    ),
+    Component: ({ subject }) => {
+      if (name === 'wheel') wheelGiven.push(subject);
+      return <Text>{subject === undefined ? `${name} closed` : `${name} open on ${subject}`}</Text>;
+    },
   });
 }
 
@@ -45,6 +51,7 @@ function Controls() {
 }
 
 function show(route: string) {
+  wheelGiven.length = 0;
   stubApi({
     'GET /modules': () => ({ modules: [] }),
     'GET /integrations/states': () => ({ states: [] }),
@@ -70,20 +77,21 @@ describe('SheetHost', () => {
   it('opens a sheet a frame after it mounts, so it can fade in', async () => {
     show('/');
     await userEvent.click(screen.getByRole('button', { name: 'Open wheel' }));
-    expect(screen.getByText('wheel closed')).toBeInTheDocument();
     expect(await screen.findByText('wheel open on 3')).toBeInTheDocument();
+    expect(wheelGiven[0]).toBeUndefined();
   });
 
   it('keeps a closed sheet a moment to fade out, then lets it go', async () => {
     show('/?sheet=design.wheel&subject=3');
     expect(await screen.findByText('wheel open on 3')).toBeInTheDocument();
+    const before = wheelGiven.length;
     await userEvent.click(screen.getByRole('button', { name: 'Close' }));
-    expect(screen.getByText('wheel closed')).toBeInTheDocument();
     await waitFor(
       () => {
         expect(screen.queryByText('wheel closed')).not.toBeInTheDocument();
       },
       { timeout: 2000 },
     );
+    expect(wheelGiven.slice(before)).toContain(undefined);
   });
 });
