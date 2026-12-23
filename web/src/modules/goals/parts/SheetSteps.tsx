@@ -49,6 +49,7 @@ export function SheetSteps({
         ) : (
           <IconButton
             icon={IconCircle}
+            kind="ghost"
             isTouchSized
             label={`Tick ${step.title}`}
             disabled={isBusy}
