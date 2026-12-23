@@ -142,7 +142,7 @@ type scoredTrack struct {
 	trk      score.Track
 	entries  []entryRow // live, oldest first, none on a removed step
 	kEntries []score.Entry
-	facts    score.Facts
+	kernel   score.Facts // what the kernel said; read only through readTrack (reading.go)
 }
 
 // track answers the goal's track for a person, or its shared one for nil.
@@ -216,7 +216,7 @@ func (s *Service) goals(ctx context.Context, v *view, f goalFilter) ([]*scoredGo
 		loaded = slices.DeleteFunc(loaded, func(g *scoredGoal) bool { return !g.owns(f.personID, asOf) })
 	}
 	if f.state == stateActive || f.state == stateDone || f.state == stateClosed {
-		loaded = slices.DeleteFunc(loaded, func(g *scoredGoal) bool { return stateOf(g) != f.state })
+		loaded = slices.DeleteFunc(loaded, func(g *scoredGoal) bool { return stateOf(g, readTracks(g, false)) != f.state })
 	}
 	return slices.DeleteFunc(loaded, func(g *scoredGoal) bool {
 		return !v.seen(g.place.SeriesID, g.row.ContainerID)
@@ -296,18 +296,19 @@ func (g *scoredGoal) owns(personID int64, day dates.Date) bool {
 	return false
 }
 
-// stateOf is a goal's state: closed once it has an outcome, done while
-// open with every live track at its target, and active otherwise (a goal
+// stateOf is a goal's state on the wire, from its tracks' readings: closed
+// once it has an outcome, done while open with every live track at its
+// target, and active otherwise (a goal
 // with no track, such as a countdown, among them).
-func stateOf(g *scoredGoal) string {
+func stateOf(g *scoredGoal, reads []reading) string {
 	switch {
 	case g.row.Outcome != "":
 		return stateClosed
-	case len(g.tracks) == 0:
+	case len(reads) == 0:
 		return stateActive
 	}
-	for _, t := range g.tracks {
-		if !t.facts.ReachedTarget {
+	for _, r := range reads {
+		if !r.facts.ReachedTarget {
 			return stateActive
 		}
 	}
@@ -326,10 +327,7 @@ func (s *Service) load(ctx context.Context, v *view, rows []goalRow, asOf dates.
 		return nil, err
 	}
 	for _, g := range out {
-		g.asOf = asOf
-		for _, t := range g.tracks {
-			t.facts = score.Score(g.def, t.trk, g.kSteps, t.kEntries, nil, nil, asOf)
-		}
+		scoreTracks(g, asOf)
 	}
 	return out, nil
 }

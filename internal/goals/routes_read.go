@@ -99,18 +99,10 @@ func (s *Service) listGoals(ctx context.Context, in *listGoalsInput) (*goalListO
 	// asks about its containers, which is not what the request was about.
 	kept := v.sight.Kept()
 	out := wire.GoalList{Goals: make([]wire.Goal, 0, len(found)), IsMoreForParents: kept}
-	open, done := 0, 0
 	for _, g := range found {
 		out.Goals = append(out.Goals, presentGoal(v, g, presentOpts{marks: marksOnAList}))
-		switch stateOf(g) {
-		case stateDone:
-			open++
-			done++
-		case stateActive:
-			open++
-		}
 	}
-	out.Rollup = presentRollup(rolledOf(found), open, done)
+	out.Rollup = rollupOf(found)
 	return &goalListOutput{Body: out}, nil
 }
 
