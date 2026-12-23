@@ -33,7 +33,7 @@ const kinds: Record<TextKind, Pick<MantineTextProperties, 'fw' | 'ff' | 'variant
 const tones: Record<TextTone, Pick<MantineTextProperties, 'c'>> = {
   plain: {},
   quiet: { c: 'dimmed' },
-  attention: { c: 'coral' },
+  attention: { c: 'var(--mantine-color-attention)' },
   urgent: { c: 'red' },
 };
 
