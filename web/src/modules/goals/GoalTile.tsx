@@ -94,7 +94,6 @@ function GoalTileView({
     <WidgetTile
       label={goal.containerPath.at(-1)?.name ?? ''}
       title={goal.title}
-      isLabelWrapping
       {...(owners.length === 0 ? { hint: 'Family' } : {})}
       status={<GoalStatus track={track} />}
       {...(log?.action ? { actions: [log.action] } : {})}

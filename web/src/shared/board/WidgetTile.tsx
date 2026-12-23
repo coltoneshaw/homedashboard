@@ -92,10 +92,6 @@ interface Frame {
   */
   notConnected?: NotConnected;
   /**
-  Lets a long label wrap to a second line instead of ending in dots.
-  */
-  isLabelWrapping?: boolean;
-  /**
   Puts the empty notice in the middle of the tile, for a tall tile with nothing in it.
   */
   isEmptyCentered?: boolean;
@@ -378,7 +374,6 @@ export function WidgetTile<Data = never>({
   actions = [],
   settings,
   notConnected,
-  isLabelWrapping = false,
   isEmptyCentered = false,
   ...content
 }: WidgetTileProperties<Data>) {
@@ -388,7 +383,6 @@ export function WidgetTile<Data = never>({
       label={label}
       name={title}
       {...tone(owner, emphasis)}
-      {...(isLabelWrapping ? { isLabelWrapping } : {})}
       {...(hint ? { hint } : {})}
       {...(info ? { info } : {})}
       {...(count === undefined ? {} : { count })}
