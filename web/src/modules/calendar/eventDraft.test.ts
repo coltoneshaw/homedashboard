@@ -24,11 +24,10 @@ describe('the calendars to add to', () => {
       labels: ['Alex, Work', 'Alex, Home', 'Jo'],
     },
     {
-      what: 'leaving out what cannot be written or is not shown whole',
+      what: 'only those the server says Add works on',
       feeds: [
         calendarFeed({ id: 1, canWrite: false }),
-        calendarFeed({ id: 2, shows: 'busy' }),
-        calendarFeed({ id: 3, shows: 'hidden' }),
+        calendarFeed({ id: 2, canWrite: false, shows: 'busy' }),
         calendarFeed({ id: 4, personId: 2 }),
       ],
       labels: ['Jo'],

@@ -43,16 +43,15 @@ export const repeatOptions: readonly { value: Repeats; label: string }[] = [
 ];
 
 /**
-The calendars an event can be added to: ones that can be written and show
-everything on the wall (the server refuses the rest). Each is named by whose
-it is, as its feed says, and by its own name too when one person has more
-than one.
+The calendars an event can be added to: those the server says Add will work
+on (`canWrite`). Each is named by whose it is, as its feed says, and by its
+own name too when one person has more than one.
 */
 export function writableOf(
   feeds: readonly CalendarFeed[],
   people: readonly { id: number; name: string }[],
 ): { value: string; label: string }[] {
-  const open = feeds.filter((feed) => feed.canWrite && feed.shows === 'everything');
+  const open = feeds.filter((feed) => feed.canWrite);
   const whose = (feed: CalendarFeed) =>
     people.find((person) => person.id === feed.personId)?.name ?? 'Family';
   return open.map((feed) => ({

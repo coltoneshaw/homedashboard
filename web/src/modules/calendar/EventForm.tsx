@@ -2,7 +2,7 @@ import { Stack } from '@mantine/core';
 import { useState } from 'react';
 import { Link } from 'react-router';
 import type { Day } from '@/lib/dates';
-import type { CalendarEvent } from '@/lib/wire';
+import type { CalendarEvent, CalendarFeed } from '@/lib/wire';
 import { useFamily, useNow } from '@/shared/board';
 import { Dialog, Form, Text, TextLink } from '@/shared/ds';
 import type { FormField } from '@/shared/ds';
@@ -22,6 +22,8 @@ import type { EventDraft } from './eventDraft';
 import { SeriesChoice } from './SeriesChoice';
 import { useAddEvent, useCalendarFeeds, useChangeEvent } from './useCalendar';
 import { useIsParent } from './useIsParent';
+import { blocksOf } from './writeBlock';
+import type { WriteBlock } from './writeBlock';
 
 /**
 What the form opens on: a new event at a day and a time, or one to change.
@@ -139,12 +141,53 @@ function Drafting({
   );
 }
 
-function NoCalendar() {
+/**
+What each reason says, and where a parent mends it.
+*/
+const why: Record<WriteBlock, { sentence: string; mend?: { to: string; label: string } }> = {
+  readOnlyGrant: {
+    sentence: 'Google lets the wall read only.',
+    mend: { to: '/admin/integrations', label: 'Reconnect' },
+  },
+  readOnlyCalendar: { sentence: 'Google lets the wall read these calendars only.' },
+  notShown: {
+    sentence: 'These calendars are hidden on the wall.',
+    mend: { to: '/admin/calendar', label: 'Admin, Calendar' },
+  },
+  private: {
+    sentence: 'These calendars are kept private on the wall.',
+    mend: { to: '/admin/calendar', label: 'Admin, Calendar' },
+  },
+  notConnected: {
+    sentence: 'Google is not connected.',
+    mend: { to: '/admin/integrations', label: 'Connect' },
+  },
+};
+
+function NoCalendar({ feeds }: { feeds: readonly CalendarFeed[] }) {
   const isParent = useIsParent();
+  const blocks = blocksOf(feeds);
+  // Two reasons mended in one place show its link once, under the first.
+  const linked = new Set<string>();
   return (
     <Stack gap="sm">
-      <Text>No calendar to add to.</Text>
-      {isParent ? (
+      <Text kind="strong">No calendar to add to.</Text>
+      {blocks.map((block) => {
+        const { sentence, mend } = why[block];
+        const isLinked = isParent && mend !== undefined && !linked.has(mend.to);
+        if (isLinked) linked.add(mend.to);
+        return (
+          <Stack key={block} gap={0}>
+            <Text>{sentence}</Text>
+            {isLinked ? (
+              <TextLink component={Link} to={mend.to}>
+                {mend.label}
+              </TextLink>
+            ) : null}
+          </Stack>
+        );
+      })}
+      {isParent && blocks.length === 0 ? (
         <TextLink component={Link} to="/admin/calendar">
           Admin, Calendar
         </TextLink>
@@ -161,7 +204,7 @@ function Feeds({ opening, onClose }: { opening: Opening; onClose: () => void }) 
       {(list) => {
         const choices = writableOf(list.feeds, family.people);
         return opening.kind === 'add' && choices.length === 0 ? (
-          <NoCalendar />
+          <NoCalendar feeds={list.feeds} />
         ) : (
           <Drafting opening={opening} choices={choices} onClose={onClose} />
         );
