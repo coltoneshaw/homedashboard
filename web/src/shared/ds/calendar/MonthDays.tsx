@@ -148,7 +148,7 @@ export function MonthDays({ weeks, lines, onPick }: MonthDaysProperties) {
   const byDay = new Map<string, MonthLine[]>();
   for (const line of ordered(lines)) byDay.set(line.on, [...(byDay.get(line.on) ?? []), line]);
   return (
-    <div className={pick(classes, 'root')}>
+    <div className={pick(classes, 'root')} data-month-days>
       <div className={pick(classes, 'weekdays')}>
         {weekdays.map((name) => (
           <Text key={name} size="sm" kind="strong" tone="quiet" ta="center">

@@ -54,7 +54,7 @@ test('the calendar month shows all seven days inside its tile', async ({ page, a
   await page.goto('/calendar');
   // The month's own box is as wide as its tile; a week too wide for it runs out
   // of it, and the tile cuts that off.
-  const tile = page.locator('.mantine-MonthView-monthView');
+  const tile = page.locator('[data-month-days]');
   await expect(tile).toBeVisible();
   const box = await tile.boundingBox();
   if (!box) throw new Error('the month is not on the page');
