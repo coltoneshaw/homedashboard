@@ -534,14 +534,11 @@ func TestTheRequestUserFieldsAreChoicesWithTheirNames(t *testing.T) {
 	if st := seerrState(t, env); st.Needs != nil {
 		t.Fatalf("needs %+v", st.Needs)
 	}
-	// The hint: nothing while Seerr is not connected, the sentence once it
-	// is and nobody files asks, nothing once a user is picked.
+	// The hint: the sentence once it is connected (saving the address checks
+	// it) and nobody files asks, nothing once a user is picked.
 	const hintText = "Asking is not set up. Pick who files asks."
-	if h := seerrState(t, env).SetupHint; h != "" {
-		t.Fatalf("hint before connected: %q", h)
-	}
-	if st := check(t, env, http.StatusOK); st.State != "connected" || st.SetupHint != hintText {
-		t.Fatalf("connected, none picked: %q %q", st.State, st.SetupHint)
+	if st := seerrState(t, env); st.State != "connected" || st.SetupHint != hintText {
+		t.Fatalf("connected by the save, none picked: %q %q", st.State, st.SetupHint)
 	}
 	pick(t, env, seer.URL, "", kidsUser)
 	if h := check(t, env, http.StatusOK).SetupHint; h != hintText {

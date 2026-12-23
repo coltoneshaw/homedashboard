@@ -48,7 +48,8 @@ func (s *Server) registerIntegrations(api huma.API) {
 			"changes, the keys typed for it are forgotten and secretsCleared names them. A change to such a "+
 			"field, or any key, needs a parent's PIN at an enrolled screen, as typing a key does (403 parent_needed "+
 			"without it; a parent signed in through the household's sign-in needs none); a change to any other "+
-			"field alone needs none."),
+			"field alone needs none. A save that changes a key or the address runs the check once it is kept, "+
+			"and the answer carries what it found; a failed check is not a failed save."),
 		kit.Tells("integration.changed", "integrations")), s.setIntegration)
 	huma.Register(api, kit.Op("set-integration-secret", http.MethodPut, "/integrations/{key}/secrets/{name}",
 		"Type a key for an outside system", "Integrations", auth.CapParent, kit.NeedsPIN(),
@@ -58,14 +59,16 @@ func (s *Server) registerIntegrations(api huma.API) {
 			"parent_needed. A parent signed in through the household's sign-in needs none. 404 for a secret the "+
 			"integration does not declare; 409 when the environment holds it, or the server has no seal key; "+
 			"422 when the value has a control, zero-width or other hidden character (never echoed). "+
-			"The check starts over, as after a change of settings."),
-		kit.Status(http.StatusNoContent), kit.Tells("integration.changed", "integrations")), s.setIntegrationSecret)
+			"The check starts over, as after a change of settings: it runs once the key is kept, and the 200 answer is the "+
+			"integration as the list shows it, with what the check found. A failed check is not a failed save."),
+		kit.Tells("integration.changed", "integrations")), s.setIntegrationSecret)
 	huma.Register(api, kit.Op("clear-integration-secret", http.MethodDelete, "/integrations/{key}/secrets/{name}",
 		"Clear a key typed for an outside system", "Integrations", auth.CapParent, kit.NeedsPIN(),
 		kit.Describe("Forgets a key typed in Admin. The PIN rule is the same as for typing one. 404 for a secret the "+
 			"integration does not declare. It works while the environment holds the secret, so a typed one can be "+
-			"removed once the environment has it. Clearing one that was not typed is not an error."),
-		kit.Status(http.StatusNoContent), kit.Tells("integration.changed", "integrations")), s.clearIntegrationSecret)
+			"removed once the environment has it. Clearing one that was not typed is not an error. The 200 answer is "+
+			"the integration as the list shows it, checked again once the key is cleared."),
+		kit.Tells("integration.changed", "integrations")), s.clearIntegrationSecret)
 	huma.Register(api, kit.Op("check-integration", http.MethodPost, "/integrations/{key}/check",
 		"Ask an outside system whether it is answering", "Integrations", auth.CapParent,
 		kit.Describe("Answers with the integration as it is afterwards: connected, or failing with why. "+
@@ -504,10 +507,16 @@ func (s *Server) setIntegration(ctx context.Context, in *setIntegrationInput) (*
 	// A setting the sync reads has changed: read at once, so the screens
 	// move to it now and not at the next timer. The sync keeps what it kept
 	// until it has read the new one, and says why when it cannot.
-	if declared.Sync != nil && resyncs(&declared, before.Settings, settings) {
+	resynced := declared.Sync != nil && resyncs(&declared, before.Settings, settings)
+	if resynced {
 		if err := kit.Sync(ctx, s.home, in.Key, kit.CauseManual); err != nil && !errors.Is(err, outside.ErrNotConfigured) {
 			kit.Log(ctx, s.log).Warn("sync after a setting changed failed", "integration", in.Key, "error", err)
 		}
+	}
+	// A new key or address is asked about now, after it is kept, so the card
+	// is right at once. A sync that just ran has already said.
+	if !resynced && (len(sealed) > 0 || addressMoved(&declared, kit.IntegrationSettings(&declared, before.Settings), kit.IntegrationSettings(&declared, settings))) {
+		s.recheck(ctx, &declared)
 	}
 	out, err := s.integration(ctx, in.Key)
 	if err != nil {
@@ -875,7 +884,8 @@ type setIntegrationSecretInput struct {
 
 // setIntegrationSecret keeps a key a parent typed. The value goes from the
 // body into a Secret, which never prints, and from there only to the seal.
-func (s *Server) setIntegrationSecret(ctx context.Context, in *setIntegrationSecretInput) (*struct{}, error) {
+// The answer is the integration after the check that follows the save.
+func (s *Server) setIntegrationSecret(ctx context.Context, in *setIntegrationSecretInput) (*integrationOutput, error) {
 	declared, err := s.declared(ctx, in.Key)
 	if err != nil {
 		return nil, kit.Fail(ctx, s.log, err)
@@ -885,10 +895,11 @@ func (s *Server) setIntegrationSecret(ctx context.Context, in *setIntegrationSec
 	if err := kit.SetSecret(ctx, s.home, &declared, in.Name, value); err != nil {
 		return nil, kit.Fail(ctx, s.log, secretRefusal(err))
 	}
-	return nil, nil
+	s.recheck(ctx, &declared)
+	return s.integration(ctx, in.Key)
 }
 
-func (s *Server) clearIntegrationSecret(ctx context.Context, in *integrationSecretInput) (*struct{}, error) {
+func (s *Server) clearIntegrationSecret(ctx context.Context, in *integrationSecretInput) (*integrationOutput, error) {
 	declared, err := s.declared(ctx, in.Key)
 	if err != nil {
 		return nil, kit.Fail(ctx, s.log, err)
@@ -896,7 +907,39 @@ func (s *Server) clearIntegrationSecret(ctx context.Context, in *integrationSecr
 	if err := kit.ClearSecret(ctx, s.home, &declared, in.Name); err != nil {
 		return nil, kit.Fail(ctx, s.log, secretRefusal(err))
 	}
-	return nil, nil
+	s.recheck(ctx, &declared)
+	return s.integration(ctx, in.Key)
+}
+
+// recheckWithin is how long a check after a save may take. Past it the save
+// stands and the card shows what was kept.
+const recheckWithin = 8 * time.Second
+
+// recheck runs the integration's check once after a key or an address was
+// kept, through the same limit and code as POST /integrations/{key}/test, so
+// the answer shows the new state. It runs after the commit: nothing is held
+// while it waits. What it finds is kept as any check; a failure or a limit is
+// not an error here, because the save has stood.
+func (s *Server) recheck(ctx context.Context, declared *home.Integration) {
+	if declared.Check == nil {
+		return
+	}
+	if sentence := s.tests.begin(declared.Key, s.home.Clock.Now()); sentence != "" {
+		return
+	}
+	defer s.tests.end(declared.Key)
+	ctx, cancel := context.WithTimeout(ctx, recheckWithin)
+	defer cancel()
+	err := kit.Check(ctx, s.home, declared.Key)
+	switch {
+	case errors.Is(err, outside.ErrNotConfigured):
+		// Nothing was sent, so it does not count as a test just run: the
+		// next save, such as the key after the address, is checked.
+		s.tests.skip(declared.Key)
+	case err != nil:
+		// The failure is kept and shown on the card; this is only for the log.
+		kit.Log(ctx, s.log).Debug("check after a save did not pass", "integration", declared.Key, "error", err)
+	}
 }
 
 // secretRefusal says in a sentence why a typed key cannot be kept or cleared.
