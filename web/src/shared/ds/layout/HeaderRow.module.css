@@ -68,7 +68,24 @@ and unfold them when the window grows.
   visibility: visible;
 }
 
-/* A lead too narrow for its details drops them whole (the date, a page's range); it never cuts them. */
-.row[data-cramped] [data-detail] {
+/*
+A lead too narrow for its details drops them whole, never cut: first the
+ones that go before the controls fold (a page's range, the greeting), then
+the ones that go last (a face, the date).
+*/
+.row[data-cramped='some'] [data-detail]:not([data-detail='last']),
+.row[data-cramped='all'] [data-detail] {
   display: none;
+}
+
+/* The narrowest phones: tighter gaps, so the title or the date has room beside the status. */
+@media (max-width: 23em) {
+  .row {
+    gap: var(--mantine-spacing-xs);
+  }
+
+  .status,
+  .status > * {
+    gap: var(--mantine-spacing-xs);
+  }
 }

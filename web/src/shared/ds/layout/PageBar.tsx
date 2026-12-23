@@ -77,7 +77,20 @@ export function PageBar({
             </Box>
           ) : null}
           {onBack ? (
-            <IconButton kind="quiet" size="lg" label="Back" onClick={onBack} icon={IconArrowLeft} />
+            // With a crumb above the title the way back is there too: on a short row the
+            // arrow goes, after the controls have folded, and the title keeps its room.
+            <Box
+              className={pick(classes, 'face')}
+              {...(crumbs.length > 0 ? { 'data-detail': 'last' } : {})}
+            >
+              <IconButton
+                kind="quiet"
+                size="lg"
+                label="Back"
+                onClick={onBack}
+                icon={IconArrowLeft}
+              />
+            </Box>
           ) : null}
           <Stack gap={0} miw={0}>
             {crumbs.length > 0 ? (

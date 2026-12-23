@@ -33,6 +33,11 @@ interface WallHeaderProperties {
   */
   date: string;
   /**
+  "Mon, Dec 14": the date on a header too narrow for `date` beside the
+  clock, where it goes on its own line under the clock. Left out, `date`.
+  */
+  shortDate?: string;
+  /**
   Weather and what is different about today. Two or three at most.
   */
   pills: readonly HeaderPill[];
@@ -52,7 +57,15 @@ The top of every wall screen: the clock, the date, and a few pills for the
 weather and what is different about today. A preset with a banner adds its
 greeting and decoration here and nowhere else.
 */
-export function WallHeader({ time, period, date, pills, aside, actions }: WallHeaderProperties) {
+export function WallHeader({
+  time,
+  period,
+  date,
+  shortDate = date,
+  pills,
+  aside,
+  actions,
+}: WallHeaderProperties) {
   const preset = useMantineTheme().other.preset;
   const shell = useHeaderTools();
   const hasStatus = pills.length > 0 || shell.status !== undefined;
@@ -62,7 +75,7 @@ export function WallHeader({ time, period, date, pills, aside, actions }: WallHe
       <HeaderRow
         room={12}
         lead={
-          <Group gap="md" align="center" wrap="nowrap" miw={0}>
+          <Group gap="md" align="center" wrap="nowrap" miw={0} className={pick(classes, 'when')}>
             <Title order={1} phone="pageTitle" style={{ whiteSpace: 'nowrap', flexShrink: 0 }}>
               {time}
               {period ? ' ' : null}
@@ -79,12 +92,13 @@ export function WallHeader({ time, period, date, pills, aside, actions }: WallHe
                 </Text>
               ) : null}
             </Title>
-            <Stack gap="xs" align="flex-start" miw={0} data-detail="last">
-              <Title order={3} phone="itemName" lineClamp={1} maw="100%">
-                {date}
+            <Stack gap="xs" align="flex-start" miw={0}>
+              <Title order={3} phone="itemName" maw="100%">
+                <span className={pick(classes, 'long')}>{date}</span>
+                <span className={pick(classes, 'short')}>{shortDate}</span>
               </Title>
               {preset?.banner ? (
-                <Badge size="lg" color="banner" className={pick(classes, 'greeting')}>
+                <Badge size="lg" color="banner" className={pick(classes, 'greeting')} data-detail>
                   {preset.banner.greeting}
                 </Badge>
               ) : null}

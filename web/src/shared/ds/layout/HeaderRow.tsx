@@ -85,7 +85,7 @@ export function HeaderRow({ lead, room, status, actions, tools }: HeaderRowPrope
   const folding = useRef<HTMLDivElement>(null);
   const more = useRef<HTMLButtonElement>(null);
   const [fold, setFold] = useState<'none' | 'tools' | 'all'>('none');
-  const [isCramped, setIsCramped] = useState(false);
+  const [cramped, setCramped] = useState<'none' | 'some' | 'all'>('none');
   const [isOpen, setIsOpen] = useState(false);
   const panelId = useId();
   const isFolded = fold !== 'none';
@@ -124,7 +124,11 @@ export function HeaderRow({ lead, room, status, actions, tools }: HeaderRowPrope
         parts.row - beside.reduce((total, width) => total + width, 0) - gap * beside.length;
       const hasDetail =
         leading.current?.querySelector('[data-detail]') !== null && leading.current !== null;
-      setIsCramped(hasDetail && parts.row > 0 && naturalWidth(line, leading.current) > left + 1);
+      const canFit = (width: number) => width <= left + 1;
+      if (!hasDetail || parts.row <= 0 || canFit(naturalWidth(line, leading.current)))
+        setCramped('none');
+      else if (canFit(parts.whole)) setCramped('some');
+      else setCramped('all');
     };
     read();
     const sizes = new ResizeObserver(read);
@@ -175,7 +179,11 @@ export function HeaderRow({ lead, room, status, actions, tools }: HeaderRowPrope
     </Box>
   ) : null;
   return (
-    <Box ref={row} className={pick(classes, 'row')} mod={{ folded: isFolded, cramped: isCramped }}>
+    <Box
+      ref={row}
+      className={pick(classes, 'row')}
+      mod={{ folded: isFolded, cramped: cramped === 'none' ? false : cramped }}
+    >
       <Box ref={leading} className={pick(classes, 'lead')}>
         {lead}
       </Box>

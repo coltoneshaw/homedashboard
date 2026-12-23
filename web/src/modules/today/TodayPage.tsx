@@ -1,6 +1,7 @@
 import { BoardPage, useNow, usePeopleIds } from '@/shared/board';
 import type { Placement } from '@/shared/board';
 import { WallHeader } from '@/shared/ds';
+import { weekdayShortDay } from '@/lib/dates';
 
 /**
 What Today shows until a parent arranges it: the day down the left, then a
@@ -65,6 +66,7 @@ export function TodayPage() {
           time={now.time}
           period={now.period}
           date={now.date}
+          shortDate={weekdayShortDay(now.today)}
           pills={[]}
           {...(isArranging ? { actions: arrange } : { aside: arrange })}
         />
