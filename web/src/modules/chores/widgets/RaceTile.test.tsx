@@ -28,7 +28,7 @@ function show(size: TileSize, api: ReturnType<typeof choresStubs>, who?: 'kid') 
     at: '/host',
     beside: [choresModule],
     api,
-    ...(who ? { who } : {}),
+    ...(who && { who }),
   });
 }
 

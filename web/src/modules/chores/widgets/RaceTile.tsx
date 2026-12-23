@@ -1,4 +1,5 @@
 import { Box, Group, Progress, Stack } from '@mantine/core';
+import { weekdayName } from '@/lib/dates';
 import type { ChoresBoard } from '@/lib/wire';
 import type { TileSize } from '@/shared/ds';
 import { PersonAvatar, personColours, Text, Tile, Title } from '@/shared/ds';
@@ -8,7 +9,6 @@ import { useChoresBoard } from '../api/useChoresBoard';
 import { ordinal } from '../parts/ordinal';
 import type { RaceRow } from './raceRows';
 import { raceRows } from './raceRows';
-import { weekdayName } from '@/lib/dates';
 import { useTileSize } from './useMine';
 
 function changeOnLast(row: RaceRow): string | undefined {
