@@ -2,6 +2,7 @@ package money
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"net/http"
 
@@ -11,6 +12,7 @@ import (
 	"github.com/coltoneshaw/homedashboard/internal/dates"
 	"github.com/coltoneshaw/homedashboard/internal/home"
 	"github.com/coltoneshaw/homedashboard/internal/kit"
+	"github.com/coltoneshaw/homedashboard/internal/store"
 	"github.com/coltoneshaw/homedashboard/internal/wire"
 )
 
@@ -31,8 +33,10 @@ func (s *Service) kidRoutes(api huma.API) {
 		"A child's own goal and spending money, as shares", "Money", auth.CapWall,
 		kit.Describe("The saving goal and the spending money a parent gave the child who is asking, and the "+
 			"goals the family shares, as percentages, counts and words. Never an amount. Only a child signed in "+
-			"as themselves (on their own phone, or with their PIN at the wall) is answered; a wall with nobody "+
-			"signed in, a parent and a token are refused. A child with no goal or no spending category is sent "+
+			"as themselves (on their own phone, or with their PIN at the wall) is answered, and may name "+
+			"themselves with personId; a parent signed in as a person names a kid with personId and is sent "+
+			"that kid's view, no more (422 when it is left out or names someone who is not a kid here). A wall "+
+			"with nobody signed in and a token are refused. A child with no goal or no spending category is sent "+
 			"an answer without it.")), s.getKid)
 }
 
@@ -47,21 +51,53 @@ const (
 	kidScreenThing = "money.page.kid"
 )
 
+// The sentences the kid view refuses a parent with.
+const (
+	whoseKid  = "Pick which kid's money to show."
+	notAKidOf = "That is not a kid here."
+)
+
+type kidInput struct {
+	PersonID int64 `query:"personId" minimum:"1" doc:"Whose view, for a parent: a kid of the household. A kid may leave it out or name themselves."`
+}
+
 // getKid answers the child who asks, unless a parent has hidden the page or
-// the child's own screen from them.
-func (s *Service) getKid(ctx context.Context, _ *struct{}) (*kidOutput, error) {
-	if !auth.From(ctx).Kid() {
+// the child's own screen from them. A parent signed in as a person (by PIN or
+// the proxy) asks for one kid by id and is sent that kid's view, drawn by
+// that kid's visibility rules and with nothing a parent alone sees.
+func (s *Service) getKid(ctx context.Context, in *kidInput) (*kidOutput, error) {
+	caller := auth.From(ctx)
+	viewer := caller
+	switch {
+	case caller.Kid():
+		if in.PersonID != 0 && !caller.Is(in.PersonID) {
+			return nil, kit.Fail(ctx, s.deps.Log, home.ErrForbidden)
+		}
+	case (caller.Kind == auth.KindPIN || caller.Kind == auth.KindSSO) && caller.Role == auth.RoleParent:
+		if in.PersonID == 0 {
+			return nil, kit.Fail(ctx, s.deps.Log, kit.Invalid(whoseKid))
+		}
+		person, err := s.deps.DB.PersonGet(ctx, in.PersonID)
+		if errors.Is(err, store.ErrNotFound) || err == nil && (!person.Active || person.Role != auth.RoleKid) {
+			return nil, kit.Fail(ctx, s.deps.Log, kit.Invalid(notAKidOf))
+		}
+		if err != nil {
+			return nil, kit.Fail(ctx, s.deps.Log, fmt.Errorf("money: kid: %w", err))
+		}
+		viewer = auth.Principal{Kind: auth.KindPIN, PersonID: person.ID, Role: auth.RoleKid}
+	default:
 		return nil, kit.Fail(ctx, s.deps.Log, home.ErrForbidden)
 	}
-	sight, err := kit.Sees(ctx, s.deps.DB)
+	sight, err := kit.SeesAs(ctx, s.deps.DB, viewer)
 	if err != nil {
 		return nil, kit.Fail(ctx, s.deps.Log, fmt.Errorf("money: kid: %w", err))
 	}
-	// The page's rule is held here, not only left out of GET /modules.
-	if !sight.Can(true, kidScreenThing, pageThing) {
+	// The page's rule is held here, not only left out of GET /modules. A
+	// parent is not held to the kid's rule: it is theirs to set.
+	if !caller.Parent() && !sight.Can(true, kidScreenThing, pageThing) {
 		return nil, kit.Fail(ctx, s.deps.Log, home.ErrForbidden)
 	}
-	out, err := s.kid(ctx)
+	out, err := s.kid(ctx, sight)
 	if err != nil {
 		return nil, kit.Fail(ctx, s.deps.Log, err)
 	}
@@ -69,7 +105,7 @@ func (s *Service) getKid(ctx context.Context, _ *struct{}) (*kidOutput, error) {
 }
 
 // kid reads the Money screen of the child who is asking.
-func (s *Service) kid(ctx context.Context) (wire.MoneyKid, error) {
+func (s *Service) kid(ctx context.Context, sight kit.Sight) (wire.MoneyKid, error) {
 	local, err := home.LocalNow(ctx, s.deps)
 	if err != nil {
 		return wire.MoneyKid{}, fmt.Errorf("money: kid: %w", err)
@@ -78,10 +114,6 @@ func (s *Service) kid(ctx context.Context) (wire.MoneyKid, error) {
 	this := today.MonthStart()
 	days := today.DaysInMonth()
 	out := wire.MoneyKid{Family: []wire.MoneyKidFamilyGoal{}, Gone: today.Day * 100 / days, DaysLeft: days - today.Day + 1}
-	sight, err := kit.Sees(ctx, s.deps.DB)
-	if err != nil {
-		return wire.MoneyKid{}, fmt.Errorf("money: kid: %w", err)
-	}
 	rows, err := listShownCategories(ctx, s.deps.DB, this.AddMonths(-monthsKept))
 	if err != nil {
 		return wire.MoneyKid{}, fmt.Errorf("money: kid: %w", err)

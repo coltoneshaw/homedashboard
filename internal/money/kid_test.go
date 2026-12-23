@@ -3,10 +3,12 @@ package money_test
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"io"
 	"net/http"
 	"regexp"
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/coltoneshaw/homedashboard/internal/apitest"
@@ -187,7 +189,7 @@ func TestOnlyAKidSignedInIsSentTheirMoney(t *testing.T) {
 		want   int
 	}{
 		{"a wall with nobody signed in", env.AsDevice(t), http.StatusForbidden},
-		{"a parent", env.AsPerson(t, family.alex.ID), http.StatusForbidden},
+		{"a parent", env.AsPerson(t, family.alex.ID), http.StatusUnprocessableEntity},
 		{"a token that reads", env.AsService(t, "read"), http.StatusForbidden},
 		{"a token with the admin scope", env.AsService(t, "admin"), http.StatusForbidden},
 		{"nobody", env.Anonymous(), http.StatusUnauthorized},
@@ -207,6 +209,78 @@ func TestOnlyAKidSignedInIsSentTheirMoney(t *testing.T) {
 	// session is sent the sibling's.
 	if jo, _ := readKid(t, env.AsPerson(t, family.jo.ID)); jo.Goal.Name != "Jo's bike" {
 		t.Fatalf("Jo is sent %+v", jo.Goal)
+	}
+}
+
+// A parent signed in as a person reads one kid's view with personId: the
+// kid's own, by the kid's rules, with nothing a parent alone sees. Everyone
+// else is refused as before.
+func TestAParentReadsAKidsViewByName(t *testing.T) {
+	t.Parallel()
+	env := moduletest.New(t)
+	family := aKidFamily(t, env.DB)
+	keepKidBudget(t, env)
+	giveKidBudget(t, env, family)
+	gone, err := env.DB.PersonCreate(t.Context(), store.PersonParams{
+		Name: "Old", Initial: "O", Color: "#ae3ec9", Role: "kid", SortOrder: 9, Active: false,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, tc := range []struct {
+		name   string
+		client *apitest.Client
+		query  string
+		want   int
+		goal   string
+	}{
+		{"a parent for Jo", env.AsPerson(t, family.alex.ID), "?personId=%d", http.StatusOK, "Jo's bike"},
+		{"a parent for Fi", env.AsPerson(t, family.alex.ID), "?personId=%d", http.StatusOK, "Fi's camp"},
+		{"a parent with no one named", env.AsPerson(t, family.alex.ID), "", http.StatusUnprocessableEntity, ""},
+		{"a parent naming a parent", env.AsPerson(t, family.alex.ID), "?personId=%d", http.StatusUnprocessableEntity, ""},
+		{"a parent naming someone who left", env.AsPerson(t, family.alex.ID), "?personId=%d", http.StatusUnprocessableEntity, ""},
+		{"a parent naming nobody known", env.AsPerson(t, family.alex.ID), "?personId=99999", http.StatusUnprocessableEntity, ""},
+		{"a kid with no one named", env.AsPerson(t, family.jo.ID), "", http.StatusOK, "Jo's bike"},
+		{"a kid naming themselves", env.AsPerson(t, family.jo.ID), "?personId=%d", http.StatusOK, "Jo's bike"},
+		{"a kid naming a sibling", env.AsPerson(t, family.jo.ID), "?personId=%d", http.StatusForbidden, ""},
+		{"a wall with nobody signed in", env.AsDevice(t), "?personId=%d", http.StatusForbidden, ""},
+		{"a token with the admin scope", env.AsService(t, "admin"), "?personId=%d", http.StatusForbidden, ""},
+		{"a token that reads", env.AsService(t, "read"), "?personId=%d", http.StatusForbidden, ""},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			target := map[string]int64{
+				"a parent for Jo": family.jo.ID, "a parent for Fi": family.fi.ID, "a parent naming a parent": family.alex.ID,
+				"a parent naming someone who left": gone.ID, "a kid naming themselves": family.jo.ID,
+			}[tc.name]
+			if target == 0 {
+				target = family.fi.ID
+			}
+			q := tc.query
+			if strings.Contains(q, "%d") {
+				q = fmt.Sprintf(q, target)
+			}
+			resp := apitest.Do(t, tc.client, http.MethodGet, "/api/v1/money/kid"+q, nil)
+			raw, _ := io.ReadAll(resp.Body)
+			_ = resp.Body.Close()
+			apitest.WantStatus(t, resp, tc.want)
+			if tc.want != http.StatusOK {
+				if regexp.MustCompile(`bike|pocket|holiday|camp`).Match(raw) {
+					t.Fatalf("something of a kid's in a refusal: %s", raw)
+				}
+				return
+			}
+			var kid wire.MoneyKid
+			if err := json.Unmarshal(raw, &kid); err != nil {
+				t.Fatal(err)
+			}
+			if kid.Goal == nil || kid.Goal.Name != tc.goal {
+				t.Fatalf("goal %+v, want %q", kid.Goal, tc.goal)
+			}
+			// Nothing of the parents' or the family's budget.
+			if regexp.MustCompile(`nest|Groceries|Rent`).Match(raw) {
+				t.Fatalf("the family budget is in a kid's view: %s", raw)
+			}
+		})
 	}
 }
 
@@ -312,7 +386,7 @@ func TestAKidsMoneyScreenFollowsAParentsRules(t *testing.T) {
 			page bool
 			kid  int
 		}{
-			{"parent", true, http.StatusForbidden},
+			{"parent", true, http.StatusUnprocessableEntity},
 			{"the kid", true, http.StatusOK},
 			{"a sibling", true, http.StatusOK},
 			{"face tap, no PIN", true, http.StatusOK},
@@ -324,7 +398,7 @@ func TestAKidsMoneyScreenFollowsAParentsRules(t *testing.T) {
 			page bool
 			kid  int
 		}{
-			{"parent", true, http.StatusForbidden},
+			{"parent", true, http.StatusUnprocessableEntity},
 			{"the kid", false, http.StatusForbidden},
 			{"a sibling", false, http.StatusForbidden},
 			{"face tap, no PIN", false, http.StatusForbidden},
@@ -343,7 +417,7 @@ func TestAKidsMoneyScreenFollowsAParentsRules(t *testing.T) {
 			page bool
 			kid  int
 		}{
-			{"parent", true, http.StatusForbidden},
+			{"parent", true, http.StatusUnprocessableEntity},
 			{"the kid", false, http.StatusForbidden},
 			{"a sibling", false, http.StatusForbidden},
 			{"face tap, no PIN", false, http.StatusForbidden},

@@ -3221,8 +3221,10 @@ export interface RewardShop {
 }
 /**
  * RewardChoice is the request body for buying a reward or spinning the
- * wheel. Signed in, the signed-in person is who chose and this is ignored.
- * At the bare wall it names a face, or nobody.
+ * wheel. A kid signed in chooses as themselves and may name only themselves.
+ * A parent signed in who names someone chooses for them, and the parent is
+ * written down as who did it; with nobody named a parent chooses as
+ * themselves. At the bare wall it names a face, or nobody.
  */
 export interface RewardChoice {
   personId?: number /* int64 */;
@@ -3242,7 +3244,15 @@ export interface Redemption {
    * Cost is what was paid then.
    */
   cost: number /* int */;
+  /**
+   * PersonID is who it is for.
+   */
   personId?: number /* int64 */;
+  /**
+   * DoneByID is the parent who chose it for them at their page. Absent
+   * when the person chose for themselves.
+   */
+  doneById?: number /* int64 */;
   at: string /* RFC3339 */;
   isRefunded: boolean;
   /**

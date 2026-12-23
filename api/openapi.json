@@ -6599,6 +6599,10 @@
             "format": "int64",
             "type": "integer"
           },
+          "doneById": {
+            "format": "int64",
+            "type": "integer"
+          },
           "id": {
             "format": "int64",
             "type": "integer"
@@ -6726,7 +6730,7 @@
         "additionalProperties": false,
         "properties": {
           "personId": {
-            "description": "Who chose, from the faces. Leave out to skip.",
+            "description": "Who it is for, from the faces. Leave out to skip, or to choose as yourself when signed in.",
             "format": "int64",
             "minimum": 1,
             "type": "integer"
@@ -14307,8 +14311,22 @@
     },
     "/money/kid": {
       "get": {
-        "description": "Needs an enrolled device, a signed-in person or a service token.\n\nThe saving goal and the spending money a parent gave the child who is asking, and the goals the family shares, as percentages, counts and words. Never an amount. Only a child signed in as themselves (on their own phone, or with their PIN at the wall) is answered; a wall with nobody signed in, a parent and a token are refused. A child with no goal or no spending category is sent an answer without it.",
+        "description": "Needs an enrolled device, a signed-in person or a service token.\n\nThe saving goal and the spending money a parent gave the child who is asking, and the goals the family shares, as percentages, counts and words. Never an amount. Only a child signed in as themselves (on their own phone, or with their PIN at the wall) is answered, and may name themselves with personId; a parent signed in as a person names a kid with personId and is sent that kid's view, no more (422 when it is left out or names someone who is not a kid here). A wall with nobody signed in and a token are refused. A child with no goal or no spending category is sent an answer without it.",
         "operationId": "get-money-kid",
+        "parameters": [
+          {
+            "description": "Whose view, for a parent: a kid of the household. A kid may leave it out or name themselves.",
+            "explode": false,
+            "in": "query",
+            "name": "personId",
+            "schema": {
+              "description": "Whose view, for a parent: a kid of the household. A kid may leave it out or name themselves.",
+              "format": "int64",
+              "minimum": 1,
+              "type": "integer"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "content": {

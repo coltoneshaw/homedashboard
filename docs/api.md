@@ -123,6 +123,7 @@ The capability settles whether the caller may use the endpoint. Two questions in
 
 - `kit.ActFor(ctx, personID)`: may this request change something that is this person's? A parent, the wall with nobody signed in and a token may; a signed-in kid only for themselves.
 - `kit.DoneBy(ctx, people, personID)`: for a write that is somebody's act (a logged run, a tick that earns stars), who to write down as having done it, and who entered it. Stricter than `ActFor`: a signed-in kid is themselves whoever is named; a signed-in parent is themselves for `0` and may name anyone else, staying as who entered it (an inactive person is a 409, nobody's id a 404). The wall with nobody signed in is a 409 "Tap your face first.", a proxy sign-in linked to no person a 409 "Link this sign-in to a person in Admin to log.", and a service token a 403. The sentences are the kit's; a module does not word them again.
+- A parent who signed in through the household sign-in (the proxy) and is linked to no person has no one to write down, so a write that needs a doer answers 409 with the sentence "Link this sign-in to a person in Admin to log." The web shows that sentence as it comes. A parent linked to a person is never refused this way.
 
 The person is a field of the write that needs it (`personId`); no header says who is here. On a locked screen a kid's write comes back as the parent's with the kid named, so it is written down as the kid's, entered by the parent.
 
