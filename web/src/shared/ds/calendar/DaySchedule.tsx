@@ -55,12 +55,6 @@ interface DayScheduleProperties {
   Called with an event's id when it is pressed.
   */
   onPick?: (id: string) => void;
-  /**
-  Opens the calendar. A day that has one to open folds what it cannot draw
-  into the "+N more" under a name, which lists those events; without one,
-  overlaps sit side by side and every event stays.
-  */
-  onOpen?: () => void;
 }
 
 const two = (value: number) => String(value).padStart(2, '0');
@@ -110,24 +104,34 @@ const NONE: Record<string, number> = {};
 /*
 The most ways down any event has (see formsOf).
 */
-const lastWay = 4;
+const lastWay = 5;
 
-type Form = 'full' | 'two' | 'line' | 'title';
+type Form = 'full' | 'two' | 'line' | 'title' | 'cut';
 
 /**
-The ways to write an event, roomiest first. An event that does not read in
-its block is written the next way down, and past the last it is left out
+The ways to write an event, roomiest first, down to its title on one line cut with dots.
+An event that does not read in its block is written the next way down, and past the last it is left out
 and counted in the "+N more" under its person's name.
 */
 function formsOf(event: PersonEvent): readonly Form[] {
-  if (event.joined?.place === 'start') return ['full', 'two', 'line', 'title'];
-  return event.end - event.start < roomyMinutes ? ['line', 'title'] : ['two', 'line', 'title'];
+  if (event.joined?.place === 'start') return ['full', 'two', 'line', 'title', 'cut'];
+  return event.end - event.start < roomyMinutes
+    ? ['line', 'title', 'cut']
+    : ['two', 'line', 'title', 'cut'];
 }
 
 /**
 What an event says in its block, in whole words: nothing is cut with dots.
 */
 function EventWords({ event, form }: { event: PersonEvent; form: Form }) {
+  // The last way: the title on one line, cut with dots; the block opens the event to read it whole.
+  if (form === 'cut') {
+    return (
+      <Text size="xs" kind="strong" lh="xs" className={pick(classes, 'cut')} data-cut>
+        {event.title}
+      </Text>
+    );
+  }
   const when = `${reads(event.start)} to ${reads(event.end)}`;
   if (form === 'title') {
     return (
@@ -161,21 +165,43 @@ function EventWords({ event, form }: { event: PersonEvent; form: Form }) {
 }
 
 /**
-Overlapping events would sit side by side, each too narrow to read, so only
-the first of each stretch is drawn and the rest are left out.
+How wide an event must be to read, in rem: side by side, overlapping events
+each keep at least this much of their column.
 */
-function aloneOf(events: readonly PersonEvent[]): { kept: PersonEvent[]; left: number } {
+const readableRem = 6;
+
+/**
+How many events side by side the narrowest column holds, each still readable.
+*/
+function roomOf(box: HTMLElement): number {
+  const lane = box.querySelector(':scope [data-person]:last-child > :last-child');
+  const rem = Number(getComputedStyle(document.documentElement).fontSize.replace('px', '')) || 16;
+  return Math.max(1, Math.floor((lane?.clientWidth ?? 0) / (rem * readableRem)));
+}
+
+/**
+Overlapping events sit side by side while each still reads, `room` at once
+at most. Past that, an event that would squeeze in is left out and counted
+in the "+N more" under the name.
+*/
+function foldOf(
+  events: readonly PersonEvent[],
+  room: number,
+): { kept: PersonEvent[]; left: number } {
   const kept: PersonEvent[] = [];
-  let until = -1;
+  let ends: number[] = [];
   let left = 0;
   const sorted = events.toSorted((a, b) => a.start - b.start || b.end - a.end);
   for (const event of sorted) {
-    if (event.isBackdrop) kept.push(event);
-    else if (event.start < until) left += 1;
-    else {
+    if (event.isBackdrop) {
       kept.push(event);
-      until = event.end;
+      continue;
     }
+    ends = ends.filter((end) => end > event.start);
+    if (ends.length < room) {
+      kept.push(event);
+      ends.push(event.end);
+    } else left += 1;
   }
   return { kept, left };
 }
@@ -202,7 +228,6 @@ export function DaySchedule({
   toHour,
   now,
   onPick,
-  onOpen,
 }: DayScheduleProperties) {
   const signature = `${date}|${people
     .map((person) =>
@@ -220,15 +245,19 @@ export function DaySchedule({
   const ways = state.signature === signature ? state.ways : NONE;
   // The height of an hour: the day takes the room its tile has, never more.
   const [hour, setHour] = useState<number>();
+  // How many overlapping events a column holds side by side and still reads.
+  const [room, setRoom] = useState(1);
   const size = useRef('');
   useLayoutEffect(() => {
     const box = root.current;
     if (!box) return undefined;
+    setRoom(roomOf(box));
     const observer = new ResizeObserver(() => {
       const now = `${box.clientWidth}x${box.clientHeight}`;
       if (now === size.current) return;
       size.current = now;
       const day = box.querySelector(':scope [data-person] > :last-child');
+      setRoom(roomOf(box));
       if (day && box.clientHeight > 0) {
         const above = day.getBoundingClientRect().top - box.getBoundingClientRect().top;
         setHour(
@@ -255,6 +284,8 @@ export function DaySchedule({
       for (const chip of column.querySelectorAll<HTMLElement>('[data-event-id]')) {
         // The block's words are cut by the block or by the frame inside it.
         const frame = chip.firstElementChild;
+        // A title already cut with dots is the last way, and stays.
+        if (chip.querySelector('[data-cut]')) continue;
         const isCut = isClipped(chip) || isClipped(frame);
         const words = frame?.firstElementChild;
         const isTall =
@@ -270,11 +301,8 @@ export function DaySchedule({
     }
     if (isChanged) setState({ signature, ways: next });
   }, [ways, signature]);
-  // Without a calendar to lead to, nothing is left out: overlaps sit side by side and every event stays.
-  const canFold = onOpen !== undefined;
   const columns = people.map((person) => {
-    if (!canFold) return { person, shown: person.events, left: 0 };
-    const { kept, left } = aloneOf(person.events);
+    const { kept, left } = foldOf(person.events, room);
     const shown = kept.filter(
       (event) => (ways[`${person.id}:${event.id}`] ?? 0) < formsOf(event).length,
     );
@@ -311,7 +339,10 @@ export function DaySchedule({
                   {left > 0 ? (
                     <Popover position="bottom" withArrow shadow="md" withinPortal>
                       <Popover.Target>
-                        <UnstyledButton>{`+${left} more`}</UnstyledButton>
+                        <UnstyledButton aria-label={`+${left} more`}>
+                          {`+${left}`}
+                          <span className={pick(classes, 'moreWord')}> more</span>
+                        </UnstyledButton>
                       </Popover.Target>
                       <Popover.Dropdown>
                         <Stack gap="xs">
@@ -374,11 +405,16 @@ export function DaySchedule({
                 const place = (event.payload as { place?: string } | undefined)?.place;
                 const source = shown.find((candidate) => candidate.id === event.id);
                 const isPast = now !== undefined && source !== undefined && source.end <= now;
+                // The whole of it, whatever the block has room to show.
+                const name = source
+                  ? `${source.title}, ${person.name}, ${reads(source.start)} to ${reads(source.end)}`
+                  : event.title;
                 return (
                   <UnstyledButton
                     {...properties}
+                    aria-label={name}
                     {...(isPast && { 'data-past': true })}
-                    {...(place && { 'aria-label': event.title, 'data-joined': place })}
+                    {...(place && { 'data-joined': place })}
                   />
                 );
               }}

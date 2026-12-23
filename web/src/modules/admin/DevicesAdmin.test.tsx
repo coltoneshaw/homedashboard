@@ -3,7 +3,14 @@ import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 import type { Device } from '@/lib/wire';
 import { refuse, renderUi, stubApi } from '@/test/renderUi';
-import { device, deviceCreated, deviceList, session, settings } from '@/test/wireFixtures';
+import {
+  device,
+  deviceCreated,
+  deviceList,
+  pinLockedDevice,
+  session,
+  settings,
+} from '@/test/wireFixtures';
 import { DevicesAdmin } from './DevicesAdmin';
 
 function serve(extra: Parameters<typeof stubApi>[0] = {}) {
@@ -170,5 +177,95 @@ describe('DevicesAdmin', () => {
     serve({ 'GET /devices': () => refuse(500, 'Could not read devices.') });
     renderUi(<DevicesAdmin />, { surface: 'admin' });
     expect(await screen.findByText('Could not read devices.')).toBeVisible();
+  });
+});
+
+describe('DevicesAdmin, PIN sign-in lock', () => {
+  const tablet = /Kitchen tablet/;
+
+  function serveLocked(
+    until: string | null | undefined,
+    extra: Parameters<typeof stubApi>[0] = {},
+  ) {
+    const calls: string[] = [];
+    let row = pinLockedDevice();
+    if (until === undefined) delete row.pinLockedUntil;
+    else row = { ...row, pinLockedUntil: until } as Device;
+    stubApi({
+      'GET /session': () => session({ kind: 'pin', canAdmin: true, deviceId: 1 }),
+      'GET /settings': () => settings(),
+      'GET /devices': () => ({ devices: [device(), row] }),
+      'POST /devices/{id}/pin-unlock': ({ path }) => {
+        calls.push(`UNLOCK ${path['id'] ?? ''}`);
+        row = { ...row };
+        delete row.pinLockedUntil;
+        return row;
+      },
+      ...extra,
+    });
+    return calls;
+  }
+
+  it.each([
+    {
+      case: 'later today',
+      until: '2026-12-14T18:40:00Z',
+      says: 'PIN sign-in locked until 12:40 PM',
+    },
+    {
+      case: 'another day',
+      until: '2026-12-15T16:05:00Z',
+      says: 'PIN sign-in locked until Dec 15, 10:05 AM',
+    },
+  ])('says a screen is locked, $case', async ({ until, says }) => {
+    serveLocked(until);
+    renderUi(<DevicesAdmin />, { surface: 'admin' });
+    expect(await screen.findByRole('row', { name: new RegExp(says) })).toBeVisible();
+    expect(screen.getAllByRole('button', { name: /^Unlock PIN sign-in on/ })).toHaveLength(1);
+  });
+
+  it.each([
+    { case: 'absent', until: undefined },
+    { case: 'null', until: null },
+    // The server may not have read the row again yet: a time gone by is open.
+    { case: 'already past', until: '2026-12-14T16:00:00Z' },
+  ])('shows nothing new when pinLockedUntil is $case', async ({ until }) => {
+    serveLocked(until);
+    renderUi(<DevicesAdmin />, { surface: 'admin' });
+    await screen.findByRole('row', { name: tablet });
+    expect(screen.queryByText(/PIN sign-in locked/)).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Unlock PIN sign-in/ })).not.toBeInTheDocument();
+  });
+
+  it('asks first, unlocks once, and the row opens again', async () => {
+    const calls = serveLocked('2026-12-14T18:40:00Z');
+    renderUi(<DevicesAdmin />, { surface: 'admin' });
+    await userEvent.click(
+      await screen.findByRole('button', { name: 'Unlock PIN sign-in on Kitchen tablet' }),
+    );
+    const confirm = await screen.findByRole('dialog', {
+      name: 'Unlock PIN sign-in on Kitchen tablet?',
+    });
+    expect(calls).toEqual([]);
+    await userEvent.dblClick(within(confirm).getByRole('button', { name: 'Unlock PIN sign-in' }));
+    expect(await screen.findByText('PIN sign-in is open on Kitchen tablet.')).toBeVisible();
+    expect(calls).toEqual(['UNLOCK 3']);
+    await waitFor(() => {
+      expect(screen.queryByText(/PIN sign-in locked/)).not.toBeInTheDocument();
+    });
+  });
+
+  it('says what the server said when it refuses, and the row stays locked', async () => {
+    serveLocked('2026-12-14T18:40:00Z', {
+      'POST /devices/{id}/pin-unlock': () => refuse(403, 'Only a parent can unlock a screen.'),
+    });
+    renderUi(<DevicesAdmin />, { surface: 'admin' });
+    await userEvent.click(
+      await screen.findByRole('button', { name: 'Unlock PIN sign-in on Kitchen tablet' }),
+    );
+    const confirm = await screen.findByRole('dialog');
+    await userEvent.click(within(confirm).getByRole('button', { name: 'Unlock PIN sign-in' }));
+    expect(await screen.findByText('Only a parent can unlock a screen.')).toBeVisible();
+    expect(screen.getByText(/PIN sign-in locked until 12:40 PM/)).toBeVisible();
   });
 });

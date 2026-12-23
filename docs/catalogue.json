@@ -150,7 +150,8 @@
         }
       ],
       "sheets": [
-        "calendar.full"
+        "calendar.full",
+        "calendar.week.full"
       ],
       "goalOffers": [],
       "goalTemplates": [],
