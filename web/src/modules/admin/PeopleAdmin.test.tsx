@@ -109,11 +109,11 @@ describe('PeopleAdmin', () => {
     familyServer();
     renderUi(<PeopleAdmin />, { surface: 'admin' });
     await userEvent.click(await screen.findByRole('button', { name: 'Add a person' }));
-    await userEvent.click(screen.getByRole('textbox', { name: /Color/ }));
     // Alex is sky and Fi is mint; pink and lilac are free.
-    expect(await screen.findByRole('button', { name: '#cbb8ff' })).toBeVisible();
-    expect(screen.queryByRole('button', { name: '#9ec9ff' })).not.toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: '#9be7b8' })).not.toBeInTheDocument();
+    expect(await screen.findByRole('radio', { name: 'Lilac' })).toBeVisible();
+    expect(screen.getByRole('radio', { name: 'Pink' })).toBeVisible();
+    expect(screen.queryByRole('radio', { name: 'Sky' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('radio', { name: 'Mint' })).not.toBeInTheDocument();
   });
 
   it('shows the family the server keeps', async () => {

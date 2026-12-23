@@ -1,0 +1,8 @@
+.swatch {
+  cursor: pointer;
+}
+
+.swatch[aria-checked='true'] {
+  outline: 3px solid var(--mantine-color-text);
+  outline-offset: 2px;
+}

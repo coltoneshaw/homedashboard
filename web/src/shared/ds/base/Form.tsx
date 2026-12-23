@@ -1,5 +1,6 @@
 import {
   ColorInput,
+  ColorSwatch,
   Group,
   Input,
   NativeSelect,
@@ -18,7 +19,9 @@ import { DateInput, TimePicker } from '@mantine/dates';
 import { IconCheck } from '@tabler/icons-react';
 import { useId, useRef, useState } from 'react';
 import type { ComponentProps, ReactNode, SyntheticEvent } from 'react';
+import { personColours } from '../theme/tokens';
 import { PersonAvatar } from '../people/PersonAvatar';
+import classes from './Swatch.module.css';
 import { Icon } from './Icon';
 import { Button } from './Button';
 import { Callout } from './Callout';
@@ -412,19 +415,47 @@ function FieldInput<Values>({ field, draft, error, onChange }: FieldInputPropert
     }
     case 'color': {
       const offered = typeof field.swatches === 'function' ? field.swatches(draft) : field.swatches;
+      // A fixed set of colors is a row of round swatches to tap, never a code.
+      if (offered) {
+        return (
+          <Input.Wrapper
+            label={field.label}
+            description={field.description}
+            required={field.isRequired === true}
+            error={error}
+          >
+            <Group gap="sm" mt="xs" role="radiogroup" aria-label={field.label}>
+              {offered.map((hex) => {
+                const isPicked = hex === words;
+                return (
+                  <ColorSwatch
+                    key={hex}
+                    component="button"
+                    type="button"
+                    role="radio"
+                    aria-checked={isPicked}
+                    aria-label={
+                      personColours.find((colour) => colour.value === hex)?.name ?? 'Color'
+                    }
+                    color={hex}
+                    size="var(--mantine-spacing-xl)"
+                    className={classes.swatch}
+                    onClick={() => {
+                      write(hex);
+                    }}
+                  />
+                );
+              })}
+            </Group>
+          </Input.Wrapper>
+        );
+      }
       return (
         <ColorInput
           label={field.label}
           description={field.description}
           required={field.isRequired === true}
           format="hex"
-          swatches={[...(offered ?? [])]}
-          {...(offered && {
-            withPicker: false,
-            withEyeDropper: false,
-            disallowInput: true,
-            closeOnColorSwatchClick: true,
-          })}
           value={words}
           error={error}
           onChange={write}
