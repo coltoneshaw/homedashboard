@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"sync"
 	"testing"
+	"time"
 
 	"github.com/coltoneshaw/homedashboard/internal/apitest"
 	"github.com/coltoneshaw/homedashboard/internal/wire"
@@ -98,10 +99,10 @@ func TestAClearAndATypingAtTheSameTimeNeverFail(t *testing.T) {
 	w.leaks(t, typedKey)
 }
 
-// A key typed as the address moves and a clear sent with them all take the
-// lock first: none is a 500, and the key that was there before the move
-// never survives it. A key typed after the move may stay, for the new
-// address.
+// A key typed as the address moves takes the lock first: neither is a 500,
+// a key typed before the move never survives it, and a typed key that is
+// left was typed after the move, for the new address. A clear against a
+// typing is the test above.
 func TestAKeyTypedAsTheAddressMovesNeverFollowsIt(t *testing.T) {
 	t.Parallel()
 	w := newSecretsWorld(t)
@@ -112,13 +113,20 @@ func TestAKeyTypedAsTheAddressMovesNeverFollowsIt(t *testing.T) {
 		if err := w.DB.IntegrationSet(t.Context(), "mealie", map[string]string{"address": "http://old.example"}); err != nil {
 			t.Fatal(err)
 		}
+		// Typed before the move, under a name nothing in the round writes.
+		if err := w.DB.IntegrationSecretSet(t.Context(), "mealie", "OLD_TOKEN", "sealed-before", nil); err != nil {
+			t.Fatal(err)
+		}
 		if err := w.DB.IntegrationSecretSet(t.Context(), "mealie", "API_TOKEN", "sealed-before", nil); err != nil {
 			t.Fatal(err)
 		}
+		// The test clock is fixed: a key typed in the round is stamped after
+		// these, and one typed before it is not.
+		before := w.Clock.Now()
+		w.Clock.Advance(time.Second)
 		answers := sendAtOnce(t, w, pinned, []sentRequest{
 			{http.MethodPut, path + "/secrets/API_TOKEN", wire.IntegrationSecretInput{Value: typedKey}},
 			{http.MethodPut, path, wire.IntegrationInput{Settings: map[string]string{"address": address}}},
-			{http.MethodDelete, path + "/secrets/API_TOKEN", nil},
 		})
 		for i, a := range answers {
 			if a.status >= http.StatusInternalServerError || a.status >= 300 && a.status != http.StatusNoContent {
@@ -130,8 +138,11 @@ func TestAKeyTypedAsTheAddressMovesNeverFollowsIt(t *testing.T) {
 			t.Fatal(err)
 		}
 		for _, row := range rows {
-			if row.Sealed == "sealed-before" {
-				t.Fatalf("round %d: the key typed for the old address is still there", round)
+			if row.Name == "OLD_TOKEN" || row.Sealed == "sealed-before" {
+				t.Fatalf("round %d: %s, typed for the old address, is still there", round, row.Name)
+			}
+			if !row.SetAt.After(before) {
+				t.Fatalf("round %d: %s was typed before the move and is still there", round, row.Name)
 			}
 		}
 	}
