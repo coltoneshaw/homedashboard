@@ -1,4 +1,5 @@
-import { useFamily, useFrame, useNow } from '@/shared/board';
+import { useState } from 'react';
+import { OffBoard, useFamily, useFrame, useNow } from '@/shared/board';
 import { QueryState } from '@/shared/ui/QueryState';
 import type { Todo } from '@/lib/wire';
 import { sampleWeekFor } from '@/shared/sample/sampleWeek';
@@ -8,6 +9,9 @@ import { QuickTodos } from './QuickTodos';
 import { todoRows } from './api/todoRows';
 import { useTodoList } from './api/useTodoList';
 import { useTodoToggle } from './api/useTodoToggle';
+import { useCanChangeTasks } from './api/useCanChangeTasks';
+import { AddTask } from './tasks/AddTask';
+import { TaskDialog } from './tasks/TaskDialog';
 
 /**
 The person a board is for and their day, or nothing on a board that is nobody's.
@@ -54,16 +58,37 @@ function TodoList({
   person: { id: number; left: number };
 }) {
   const { toggle, dialogs } = useTodoToggle(items, person.id);
+  const canChange = useCanChangeTasks(person.id);
+  const [editing, setEditing] = useState<number>();
   return (
     <>
-      <QuickTodos todos={todoRows(items)} left={person.left} onToggle={toggle} />
+      <QuickTodos
+        todos={todoRows(items)}
+        left={person.left}
+        onToggle={toggle}
+        {...(canChange && {
+          onEdit: setEditing,
+          add: <AddTask personId={person.id} />,
+        })}
+      />
       {dialogs}
+      <OffBoard>
+        <TaskDialog
+          personId={person.id}
+          // Whoever opened it left: it closes with them.
+          taskId={canChange ? editing : undefined}
+          onClose={() => {
+            setEditing(undefined);
+          }}
+        />
+      </OffBoard>
     </>
   );
 }
 
 /**
-A person's own list for today, on their own board.
+A person's own list for today, on their own board. Whoever may add to it
+(the person, or a parent) gets the Add field and opens a task to change it.
 */
 export function QuickTodosTile() {
   const mine = useMine();
