@@ -29,6 +29,59 @@ function open(secrets: ReturnType<typeof integrationSecret>[], written: Written[
   return renderUi(<AdminPage />, { route: '/integrations', surface: 'admin' });
 }
 
+describe('what Admin says about where keys come from', () => {
+  const ENV_LINE = 'Set on the server. It cannot be changed here.';
+  const OFF_LINE = 'Keys cannot be typed on this server yet.';
+  const noSeal = { canType: false, cannotTypeBecause: 'noSealKey' as const };
+  const held = {
+    isSet: true,
+    source: 'environment' as const,
+    canType: false,
+    cannotTypeBecause: 'environment' as const,
+  };
+
+  it.each([
+    { case: 'a key that can be typed', secrets: [{}], env: false, off: false },
+    { case: 'a key the environment holds', secrets: [held], env: true, off: false },
+    { case: 'no seal key on the server', secrets: [noSeal], env: false, off: true },
+    {
+      case: 'two keys and no seal key: said once',
+      secrets: [noSeal, { name: 'OTHER', label: 'Other key', ...noSeal }],
+      env: false,
+      off: true,
+    },
+    {
+      case: 'one key from the environment, one that cannot be typed',
+      secrets: [held, { name: 'OTHER', label: 'Other key', ...noSeal }],
+      env: true,
+      off: true,
+    },
+  ])(
+    'for $case: no box of variable names, the two lines only where true',
+    async ({ secrets, env, off }) => {
+      stubApi({
+        'GET /modules': () => ({ modules: [] }),
+        'GET /integrations': () => ({
+          integrations: [
+            integration({
+              state: 'needs_setup',
+              missingEnv: ['INTEGRATION_HOME_ASSISTANT_TOKEN'],
+              secrets: secrets.map((each) => integrationSecret(each)),
+            }),
+          ],
+        }),
+      });
+      renderUi(<AdminPage />, { route: '/integrations', surface: 'admin' });
+      await screen.findByRole('listitem', { name: 'Home Assistant' });
+      expect(screen.queryByText('The server needs starting with')).toBeNull();
+      expect(screen.queryByText(/INTEGRATION_/)).toBeNull();
+      expect(screen.queryByText('Or type it under Keys.')).toBeNull();
+      expect(screen.queryAllByText(ENV_LINE)).toHaveLength(env ? 1 : 0);
+      expect(screen.queryAllByText(OFF_LINE)).toHaveLength(off ? 1 : 0);
+    },
+  );
+});
+
 describe('the keys of an integration', () => {
   it.each([
     {
@@ -59,14 +112,14 @@ describe('the keys of an integration', () => {
         canType: false,
         cannotTypeBecause: 'environment' as const,
       },
-      says: 'Set in the environment',
+      says: 'Set on the server. It cannot be changed here.',
       isOff: true,
       canClear: false,
     },
     {
       case: 'on a server with no seal key',
       secret: { canType: false, cannotTypeBecause: 'noSealKey' as const },
-      says: 'Typing keys is off on this server',
+      says: 'Not set',
       isOff: true,
       canClear: false,
     },

@@ -17,6 +17,10 @@ import (
 // out in the order Seerr lists them, then the six coming, soonest first.
 var standShelf = []int64{1101, 1103, 1201, 1202, 1203, 1204, 1205, 1104, 1105, 1206, 1207, 1102}
 
+// mirrorFilms is how many films the stand-in's requests and library name:
+// the Sync reads each in full once.
+const mirrorFilms = 12
+
 const shelfPath = "/api/v1/movies/films?shelf=new"
 
 func syncSeerr(t *testing.T, env *apitest.Env) {
@@ -75,7 +79,7 @@ func TestTheSyncFillsTheShelf(t *testing.T) {
 	if l := readShelf(t, parent, "&limit=3"); !slices.Equal(shelfIDs(l), standShelf[:3]) {
 		t.Fatalf("limit 3: %v", shelfIDs(l))
 	}
-	for _, q := range []string{"?shelf=new&limit=0", "?shelf=new&limit=41", "?shelf=new&limit=x", "?shelf=home"} {
+	for _, q := range []string{"?shelf=new&limit=0", "?shelf=new&limit=101", "?shelf=new&limit=x", "?shelf=declined", "?shelf=Home"} {
 		resp := apitest.Do(t, parent, http.MethodGet, "/api/v1/movies/films"+q, nil)
 		if resp.StatusCode != http.StatusUnprocessableEntity {
 			t.Errorf("%s: %d, want 422", q, resp.StatusCode)
@@ -236,14 +240,14 @@ func TestTheShelfReadsAreBounded(t *testing.T) {
 	if len(got.Films) != 40 {
 		t.Fatalf("%d films on the shelf, want 40", len(got.Films))
 	}
-	if n := seer.count("movie"); n != 20 {
-		t.Fatalf("the sync read %d film details, want 20", n)
+	if n := seer.count("movie"); n != 20+mirrorFilms {
+		t.Fatalf("the sync read %d film details, want %d (20 for the shelf)", n, 20+mirrorFilms)
 	}
 	// The next run reads the rest of the shelf.
 	env.Clock.Advance(7 * time.Hour)
 	syncSeerr(t, env)
-	if n := seer.count("movie"); n != 40 {
-		t.Fatalf("two syncs read %d film details, want 40", n)
+	if n := seer.count("movie"); n != 40+mirrorFilms {
+		t.Fatalf("two syncs read %d film details, want %d (40 for the shelf)", n, 40+mirrorFilms)
 	}
 }
 
@@ -252,12 +256,12 @@ func TestShelfFilmsAreReadAgainBeforeTheyAreTooOld(t *testing.T) {
 	seer := newStand(t)
 	env := seerrEnv(t, seer.URL, seerr.APIKey)
 	syncSeerr(t, env)
-	if n := seer.count("movie"); n != len(standShelf) {
-		t.Fatalf("first sync read %d details, want %d", n, len(standShelf))
+	if n := seer.count("movie"); n != len(standShelf)+mirrorFilms {
+		t.Fatalf("first sync read %d details, want %d", n, len(standShelf)+mirrorFilms)
 	}
 	env.Clock.Advance(29 * 24 * time.Hour)
 	syncSeerr(t, env)
-	if n := seer.count("movie"); n != len(standShelf) {
+	if n := seer.count("movie"); n != len(standShelf)+mirrorFilms {
 		t.Fatalf("details read again at 29 days: %d", n)
 	}
 	env.Clock.Advance(2 * 24 * time.Hour)
@@ -266,8 +270,8 @@ func TestShelfFilmsAreReadAgainBeforeTheyAreTooOld(t *testing.T) {
 	// has moved on and some have left the shelf: every film still on it was
 	// read again.
 	on := len(readShelf(t, env.AsParent(t), "&limit=40").Films)
-	if n := seer.count("movie"); on == 0 || n != len(standShelf)+on {
-		t.Fatalf("details after 31 days: %d, want %d (%d on the shelf)", n, len(standShelf)+on, on)
+	if n := seer.count("movie"); on == 0 || n != len(standShelf)+mirrorFilms+on+mirrorFilms {
+		t.Fatalf("details after 31 days: %d, want %d (%d on the shelf)", n, len(standShelf)+mirrorFilms+on+mirrorFilms, on)
 	}
 	fresh, err := store.QueryOne(t.Context(), env.DB, "refreshed films", store.Value[int], `
 SELECT count(*) FROM movie_films f JOIN movie_shelf_films s ON s.tmdb_key = f.tmdb_key

@@ -59,7 +59,9 @@ import type {
   GoalStepSet,
   GoalTypeList,
   Health,
+  IdleAlbums,
   IdlePhotos,
+  IdlePreview,
   IdleSettings,
   Integration,
   IntegrationAuthorize,
@@ -205,6 +207,8 @@ export interface Routes {
   'GET /idle/settings': { response: IdleSettings };
   'PUT /idle/settings': { body: IdleSettings; response: IdleSettings };
   'GET /integrations': { response: IntegrationList };
+  'GET /integrations/immich/albums': { response: IdleAlbums };
+  'GET /integrations/immich/albums/{id}/preview': { path: { id: string }; response: IdlePreview };
   'GET /integrations/states': { response: ConnectionStateList };
   'PUT /integrations/{key}': { path: { key: string }; body: IntegrationInput; response: Integration };
   'DELETE /integrations/{key}/accounts/{personId}': { path: { key: string; personId: number }; response: Integration };
@@ -243,7 +247,7 @@ export interface Routes {
   'GET /money/coming': { response: MoneyComing };
   'GET /money/kid': { query?: { personId?: number }; response: MoneyKid };
   'GET /money/review': { response: MoneyReview };
-  'GET /movies/films': { query?: { limit?: number; q?: string; shelf?: 'new' }; response: FilmList };
+  'GET /movies/films': { query?: { limit?: number; q?: string; shelf?: 'new' | 'home' | 'coming' | 'waiting' }; response: FilmList };
   'GET /movies/films/{id}': { path: { id: number }; response: FilmDetail };
   'GET /news/headlines': { query?: { count?: number; source?: string }; response: NewsHeadlines };
   'DELETE /notices': { query: { subject?: string; type: string }; response: void };
