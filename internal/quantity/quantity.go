@@ -81,10 +81,10 @@ func isDigits(s string) bool {
 	return true
 }
 
-// Format is the value with exactly decimals places, 0 to 3 (a value outside
+// Text is the value with exactly decimals places, 0 to 3 (a value outside
 // that range is clamped), rounded half away from zero. It adds no unit and
 // no separator, and a value that rounds to nothing has no minus.
-func (q Quantity) Format(decimals int) string {
+func (q Quantity) Text(decimals int) string {
 	decimals = min(max(decimals, 0), places)
 	// The size as a uint64, so the smallest int64 has one too.
 	size := uint64(q) //nolint:gosec // G115: the two's complement is wanted; it is negated below

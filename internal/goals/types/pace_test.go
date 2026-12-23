@@ -59,7 +59,7 @@ func TestPace(t *testing.T) {
 			for _, o := range got.Options {
 				rhythms = append(rhythms, o.Rhythm)
 				if c.shareOf != "" && o.Rhythm == c.shareOf && o.Share != q(c.share) {
-					t.Errorf("%s: the %s share is %s, want %s", c.name, o.Rhythm, o.Share.Format(3), c.share)
+					t.Errorf("%s: the %s share is %s, want %s", c.name, o.Rhythm, o.Share.Text(3), c.share)
 				}
 				if (o.IsUnpaced || o.Rhythm == each) && o.Share != 0 {
 					t.Errorf("%s: %s has a share", c.name, o.Rhythm)

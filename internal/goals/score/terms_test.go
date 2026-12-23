@@ -172,7 +172,7 @@ func TestUnwind(t *testing.T) {
 			in := st.Terms[len(st.Terms)-1]
 			if st.Start != day(c.start) || len(st.Terms) != c.terms || in.Trk.Target != q(c.target) {
 				t.Errorf("on %s the stretch starts %s with %d terms and target %s, want %s, %d and %s",
-					c.on, st.Start, len(st.Terms), in.Trk.Target.Format(0), c.start, c.terms, c.target)
+					c.on, st.Start, len(st.Terms), in.Trk.Target.Text(0), c.start, c.terms, c.target)
 			}
 		}
 	})
@@ -206,7 +206,7 @@ func TestUnwind(t *testing.T) {
 			}
 			if segs[i].From != day(w.from) || to != w.to || segs[i].Term.Trk.Target != q(w.target) {
 				t.Errorf("segment %d is %s to %q with target %s, want %s to %q with %s",
-					i, segs[i].From, to, segs[i].Term.Trk.Target.Format(0), w.from, w.to, w.target)
+					i, segs[i].From, to, segs[i].Term.Trk.Target.Text(0), w.from, w.to, w.target)
 			}
 		}
 		// The middle run is the newer of its two terms: the one with a floor.

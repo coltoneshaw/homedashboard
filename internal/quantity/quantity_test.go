@@ -57,8 +57,8 @@ func TestParseAndFormat(t *testing.T) {
 		t.Parallel()
 		rows := cases(t)
 		for _, row := range rows.Format {
-			if got := Quantity(row.Milli).Format(row.Decimals); got != row.Text {
-				t.Errorf("Quantity(%d).Format(%d) = %q, want %q", row.Milli, row.Decimals, got, row.Text)
+			if got := Quantity(row.Milli).Text(row.Decimals); got != row.Text {
+				t.Errorf("Quantity(%d).Text(%d) = %q, want %q", row.Milli, row.Decimals, got, row.Text)
 			}
 		}
 		for _, row := range rows.Parse {
@@ -77,7 +77,7 @@ func TestParseAndFormat(t *testing.T) {
 
 		// The rows the spec names, held here as well so that an edit to the
 		// table cannot quietly drop one.
-		if q, err := Parse("3.2"); err != nil || q != 3200 || q.Format(1) != "3.2" {
+		if q, err := Parse("3.2"); err != nil || q != 3200 || q.Text(1) != "3.2" {
 			t.Errorf(`"3.2" should be 3200 and format back at one place: %d, %v`, q.Reveal(), err)
 		}
 		if Whole(1) != 1000 || Scale != 1000 {
@@ -91,7 +91,7 @@ func TestParseAndFormat(t *testing.T) {
 				t.Errorf("Parse(%q) should fail", bad)
 			}
 		}
-		if Quantity(2500).Format(0) != "3" || Quantity(-2500).Format(0) != "-3" {
+		if Quantity(2500).Text(0) != "3" || Quantity(-2500).Text(0) != "-3" {
 			t.Error("half rounds away from zero on both sides of zero")
 		}
 
@@ -119,11 +119,11 @@ func TestParseAndFormat(t *testing.T) {
 			if err != nil || q.Reveal() != end.milli {
 				t.Errorf("Parse(%q) = %d, %v", end.text, q.Reveal(), err)
 			}
-			if got := Quantity(end.milli).Format(3); got != end.text {
-				t.Errorf("Quantity(%d).Format(3) = %q, want %q", end.milli, got, end.text)
+			if got := Quantity(end.milli).Text(3); got != end.text {
+				t.Errorf("Quantity(%d).Text(3) = %q, want %q", end.milli, got, end.text)
 			}
 		}
-		if got := Quantity(math.MinInt64).Format(0); got != "-9223372036854776" {
+		if got := Quantity(math.MinInt64).Text(0); got != "-9223372036854776" {
 			t.Errorf("the smallest value at no places = %q", got)
 		}
 	})

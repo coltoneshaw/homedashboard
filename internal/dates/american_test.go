@@ -40,12 +40,13 @@ func TestSentenceFormats(t *testing.T) {
 
 // machineLayouts are the only layouts allowed outside internal/dates: wire
 // and file-name data that no person reads. A layout for text people read goes
-// through the helpers in this package.
+// through the helpers in this package. A caller that needs another machine
+// layout adds it here by name, with a reason.
 var machineLayouts = map[string]bool{
-	"time.RFC3339":  true,
-	"time.DateOnly": true,
-	`"2006-01-02"`:  true,
-	`"15:04"`:       true,
+	"time.RFC3339":     true,
+	"time.RFC3339Nano": true,
+	"time.DateOnly":    true,
+	`"2006-01-02"`:     true,
 	// Mock Google's updated stamp, and ids and file names.
 	`"2006-01-02T15:04:05.000Z"`: true,
 	`"20060102"`:                 true,
@@ -53,38 +54,11 @@ var machineLayouts = map[string]bool{
 	`"20060102-150405"`:          true,
 }
 
-// layoutArg returns the layout argument of a time Format or AppendFormat call,
-// and whether the call looks like one. A layout is a string literal, a
-// time.Name constant or a concatenation holding a literal. A call with any
-// other argument (a count, a variable) is not a layout.
-func layoutArg(call *ast.CallExpr) (ast.Expr, bool) {
-	sel, ok := call.Fun.(*ast.SelectorExpr)
-	if !ok {
-		return nil, false
-	}
-	var arg ast.Expr
-	switch {
-	case sel.Sel.Name == "Format" && len(call.Args) == 1:
-		arg = call.Args[0]
-	case sel.Sel.Name == "AppendFormat" && len(call.Args) == 2:
-		arg = call.Args[1]
-	default:
-		return nil, false
-	}
-	switch a := arg.(type) {
-	case *ast.BasicLit:
-		return a, a.Kind == token.STRING
-	case *ast.BinaryExpr:
-		return a, true
-	case *ast.SelectorExpr:
-		pkg, isIdent := a.X.(*ast.Ident)
-		return a, isIdent && pkg.Name == "time"
-	}
-	return nil, false
-}
-
-// badLayouts parses Go source and lists each time layout it formats with that
-// is not a machine layout.
+// badLayouts parses Go source and lists every call to a method named Format
+// or AppendFormat whose layout is not, textually, one of machineLayouts. The
+// receiver is not checked (no types here), so a constant, a variable, a
+// concatenation or a call as the layout is refused, and no other type may
+// give a method either name.
 func badLayouts(src string) ([]string, error) {
 	fset := token.NewFileSet()
 	file, err := parser.ParseFile(fset, "src.go", src, 0)
@@ -97,13 +71,22 @@ func badLayouts(src string) ([]string, error) {
 		if !ok {
 			return true
 		}
-		arg, isLayout := layoutArg(call)
-		if !isLayout {
+		sel, ok := call.Fun.(*ast.SelectorExpr)
+		if !ok {
+			return true
+		}
+		var arg ast.Expr
+		switch {
+		case sel.Sel.Name == "Format" && len(call.Args) == 1:
+			arg = call.Args[0]
+		case sel.Sel.Name == "AppendFormat" && len(call.Args) == 2:
+			arg = call.Args[1]
+		default:
 			return true
 		}
 		var text strings.Builder
 		if err := format.Node(&text, fset, arg); err != nil {
-			return true
+			text.WriteString("(unprintable)")
 		}
 		if !machineLayouts[text.String()] {
 			out = append(out, fmt.Sprintf("%s: layout %s", fset.Position(arg.Pos()), text.String()))
@@ -120,22 +103,30 @@ func TestBadLayouts(t *testing.T) {
 		bad       int
 	}{
 		{"rfc3339", `x.Format(time.RFC3339)`, 0},
+		{"rfc3339 nano", `x.Format(time.RFC3339Nano)`, 0},
 		{"date only", `x.Format(time.DateOnly)`, 0},
 		{"iso literal", `x.Format("2006-01-02")`, 0},
-		{"clock wire", `x.Format("15:04")`, 0},
-		{"append machine", `x.AppendFormat(nil, time.RFC3339)`, 0},
-		{"not a layout", `q.Format(w.decimals)`, 0},
+		{"file name literal", `x.Format("20060102-150405")`, 0},
+		{"append allowed", `x.AppendFormat(nil, time.RFC3339)`, 0},
 		{"day first literal", `x.Format("2 Jan")`, 1},
 		{"american literal", `x.Format("Mon, Jan 2")`, 1},
 		{"weekday name", `x.Format("Monday")`, 1},
+		{"clock literal", `x.Format("15:04")`, 1},
 		{"stdlib kitchen", `x.Format(time.Kitchen)`, 1},
 		{"append human", `x.AppendFormat(nil, "Jan 2")`, 1},
-		{"old concatenated shape", `x.Format("Mon" + " 2 Jan")`, 1},
-		{"old concatenated pieces", `x.Format(weekday + " " + "2 Jan")`, 1},
+		{"concatenated literals", `x.Format("Mon" + " 2 Jan")`, 1},
+		{"concatenated with a name", `x.Format(weekday + " " + "2 Jan")`, 1},
+		{"constant held", "const layout = \"Mon 2 Jan\"\nvar _ = x.Format(layout)", 1},
+		{"variable held", "var layout = \"Mon 2 Jan\"\nvar _ = x.Format(layout)", 1},
+		{"call result", `x.Format(pick())`, 1},
+		{"other receiver with an argument", `q.Format(w.decimals)`, 1},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
 			got, err := badLayouts("package p\nvar _ = " + tc.src + "\n")
+			if tc.name == "constant held" || tc.name == "variable held" {
+				got, err = badLayouts("package p\n" + tc.src + "\n")
+			}
 			if err != nil {
 				t.Fatal(err)
 			}

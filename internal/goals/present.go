@@ -387,7 +387,7 @@ func wordsFor(g *scoredGoal) wording {
 }
 
 // amount is a value as a sentence shows it.
-func (w wording) amount(q quantity.Quantity) string { return q.Format(w.decimals) }
+func (w wording) amount(q quantity.Quantity) string { return q.Text(w.decimals) }
 
 // line fills each form of a line: with the amount, in words, short.
 func (w wording) line(l types.Line, values map[string]string) (amount, inWords, short string) {

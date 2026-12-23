@@ -51,7 +51,7 @@ type check func(t *testing.T, f Facts)
 func same(t *testing.T, what string, got, want quantity.Quantity) {
 	t.Helper()
 	if got != want {
-		t.Errorf("%s is %s, want %s", what, got.Format(3), want.Format(3))
+		t.Errorf("%s is %s, want %s", what, got.Text(3), want.Text(3))
 	}
 }
 
@@ -837,7 +837,7 @@ func TestShareOf(t *testing.T) {
 		d := hundredByMarch()
 		d.Rhythm = c.rhythm
 		if f := Score(d, target("100"), nil, nil, nil, nil, from); f.Share != got {
-			t.Errorf("by the %s Score reports a share of %s, and ShareOf %s", c.rhythm, f.Share.Format(3), got.Format(3))
+			t.Errorf("by the %s Score reports a share of %s, and ShareOf %s", c.rhythm, f.Share.Text(3), got.Text(3))
 		}
 	}
 	same(t, "the share of a window that ends before it starts", ShareOf(RhythmMonth, to, from, q("100")), 0)

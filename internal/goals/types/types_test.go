@@ -239,7 +239,7 @@ func TestScoreByType(t *testing.T) {
 		count := defOf(of("count"), score.FrameByDate, score.RhythmMonth, "2027-01-01", "2027-12-31")
 		f := score.Score(count, score.Track{HasTarget: true, Target: q("12")}, nil, nil, nil, nil, day("2027-02-01"))
 		if f.Due != q("1") || f.Health != score.Push {
-			t.Errorf("count: due %s and %s, want due 1 and push", f.Due.Format(3), f.Health)
+			t.Errorf("count: due %s and %s, want due 1 and push", f.Due.Text(3), f.Health)
 		}
 
 		habit := defOf(of("habit"), score.FrameRepeating, score.RhythmWeek, "2027-01-04", "")
@@ -260,7 +260,7 @@ func TestScoreByType(t *testing.T) {
 		fund := score.Track{HasTarget: true, Target: q("2200"), Start: q("1000")}
 		f = score.Score(measure, fund, nil, []score.Entry{{On: day("2027-02-20"), Value: q("1200")}}, nil, nil, day("2027-03-01"))
 		if f.Done != q("200") || f.Health != score.OnTrack {
-			t.Errorf("measure: done %s and %s, want done 200 and on track", f.Done.Format(3), f.Health)
+			t.Errorf("measure: done %s and %s, want done 200 and on track", f.Done.Text(3), f.Health)
 		}
 
 		checklist := defOf(of("checklist"), score.FrameByDate, score.RhythmEach, "2027-01-01", "2027-03-31")
