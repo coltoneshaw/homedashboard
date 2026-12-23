@@ -27,9 +27,13 @@ type Service struct {
 	// failed is when a call to Seerr last failed, by what was asked for. It
 	// is memory only: a restart forgets it, which at worst asks again.
 	failed map[ask]time.Time
+	// budget is the unknown-id lookups left, a token bucket refilled at
+	// unknownPerMinute; spentAt is when it was last topped up.
+	budget  float64
+	spentAt time.Time
 }
 
 // New builds the service.
 func New(deps home.Deps) *Service {
-	return &Service{deps: deps, loading: map[int64]chan struct{}{}, failed: map[ask]time.Time{}}
+	return &Service{deps: deps, loading: map[int64]chan struct{}{}, failed: map[ask]time.Time{}, budget: unknownPerMinute}
 }

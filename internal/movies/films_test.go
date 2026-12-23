@@ -271,6 +271,31 @@ func TestAnUnknownFilmIsNotFoundAndNotKept(t *testing.T) {
 	}
 }
 
+func TestUnknownIdsAreBudgetedAcrossReaders(t *testing.T) {
+	t.Parallel()
+	seer := newStand(t)
+	env := seerrEnv(t, seer.URL, seerr.APIKey)
+	wall := env.AsDevice(t)
+	parent := env.AsParent(t)
+	const budget = 30
+	apitest.WantStatus(t, apitest.Do(t, parent, http.MethodGet, filmPath(toyStory, ""), nil), http.StatusOK)
+	for i := range 200 {
+		apitest.WantStatus(t, apitest.Do(t, wall, http.MethodGet, filmPath(500000+i, ""), nil), http.StatusNotFound)
+	}
+	if n := seer.count("movie") - 1; n > budget {
+		t.Fatalf("200 unknown ids made %d Seerr calls, budget %d", n, budget)
+	}
+	// A known film answers while the budget is spent.
+	apitest.WantStatus(t, apitest.Do(t, parent, http.MethodGet, filmPath(toyStory, ""), nil), http.StatusOK)
+	before := seer.count("movie")
+	// Not remembered as missing: a minute on, the same id is asked again.
+	env.Clock.Advance(time.Minute)
+	apitest.WantStatus(t, apitest.Do(t, wall, http.MethodGet, filmPath(500199, ""), nil), http.StatusNotFound)
+	if n := seer.count("movie"); n != before+1 {
+		t.Fatalf("after the refill Seerr calls went %d to %d, want one more", before, n)
+	}
+}
+
 func TestWhenSeerrIsDown(t *testing.T) {
 	t.Parallel()
 	seer := newStand(t)

@@ -31,6 +31,11 @@ const (
 	// retryAfter is how long to leave Seerr alone after a call for a film
 	// or a poster failed, so a broken Seerr is not asked again by every tile.
 	retryAfter = 10 * time.Minute
+	// maxFailed is the most failures remembered; when full the oldest goes.
+	maxFailed = 1024
+	// unknownPerMinute is the most Seerr lookups, across all readers, for an
+	// id no row is kept for. It is also the bucket's size.
+	unknownPerMinute = 30
 	// maxPoster is the most bytes of a poster that are kept.
 	maxPoster = 2 << 20
 )
@@ -126,7 +131,14 @@ func (s *Service) film(ctx context.Context, id int64) (Film, error) {
 			return fallback()
 		}
 		s.mu.Lock()
+		if !have && !s.spendUnknown() {
+			s.mu.Unlock()
+			return fallback()
+		}
 		if wait, busy := s.loading[id]; busy {
+			if !have {
+				s.budget++
+			}
 			s.mu.Unlock()
 			select {
 			case <-wait:
@@ -172,14 +184,33 @@ func (s *Service) fail(a ask) {
 	now := s.deps.Clock.Now()
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	if len(s.failed) >= 256 {
+	if _, have := s.failed[a]; !have && len(s.failed) >= maxFailed {
+		var oldest ask
+		var oldestAt time.Time
+		first := true
 		for k, at := range s.failed {
-			if now.Sub(at) >= retryAfter {
-				delete(s.failed, k)
+			if first || at.Before(oldestAt) {
+				oldest, oldestAt, first = k, at, false
 			}
 		}
+		delete(s.failed, oldest)
 	}
 	s.failed[a] = now
+}
+
+// spendUnknown takes one lookup from the budget for ids with no row, and
+// says whether there was one. The caller holds s.mu.
+func (s *Service) spendUnknown() bool {
+	now := s.deps.Clock.Now()
+	if !s.spentAt.IsZero() {
+		s.budget = min(unknownPerMinute, s.budget+now.Sub(s.spentAt).Minutes()*unknownPerMinute)
+	}
+	s.spentAt = now
+	if s.budget < 1 {
+		return false
+	}
+	s.budget--
+	return true
 }
 
 // seerrMovie is the part of Seerr's /movie/{id} that is kept.
