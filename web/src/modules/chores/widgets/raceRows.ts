@@ -15,16 +15,16 @@ export interface RaceRow {
 }
 
 /**
-The rows of the race in the order of the server's places, then stars; people with the same stars stay in the family's order. A person sent without stars is not drawn.
+The rows of the race, ordered by the server's place and by nothing else. The sort is stable, so people with the same place (or none) keep the order the server sent them, which is the family's. The web never compares stars, breaks a tie or works out a place. A person sent without stars is not drawn.
 */
 export function raceRows(
   board: ChoresBoard,
   people: readonly { id: number; name: string; color: string }[],
 ): RaceRow[] {
   const rows: RaceRow[] = [];
-  for (const who of people) {
-    const each = board.people.find((one) => one.personId === who.id);
-    if (each?.starsThisWeek === undefined) continue;
+  for (const each of board.people) {
+    const who = people.find((one) => one.id === each.personId);
+    if (!who || each.starsThisWeek === undefined) continue;
     rows.push({
       id: who.id,
       name: who.name,
@@ -36,7 +36,5 @@ export function raceRows(
       leftStars: each.leftStars,
     });
   }
-  return rows.toSorted(
-    (a, b) => (a.place ?? Infinity) - (b.place ?? Infinity) || b.stars - a.stars,
-  );
+  return rows.toSorted((a, b) => (a.place ?? Infinity) - (b.place ?? Infinity));
 }

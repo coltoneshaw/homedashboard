@@ -8,6 +8,7 @@ import { useChoresBoard } from '../api/useChoresBoard';
 import { ordinal } from '../parts/ordinal';
 import type { RaceRow } from './raceRows';
 import { raceRows } from './raceRows';
+import { weekdayName } from '@/lib/dates';
 import { useTileSize } from './useMine';
 
 function changeOnLast(row: RaceRow): string | undefined {
@@ -41,7 +42,10 @@ function leadWords(rows: readonly RaceRow[]): string {
   }
   const [leader] = leaders;
   if (!leader) return 'No stars yet';
-  const next = rows.find((row) => row.place !== 1);
+  // The next place is the server's: the lowest place after first among those sent.
+  const next = rows
+    .filter((row) => row.place !== undefined && row.place > 1)
+    .toSorted((a, b) => (a.place ?? 0) - (b.place ?? 0))[0];
   return next ? `${leader.name} leads by ${leader.stars - next.stars}` : `${leader.name} leads`;
 }
 
@@ -127,7 +131,10 @@ function View({ board, size }: { board: ChoresBoard; size: TileSize }) {
   const { people } = useFamily();
   const rows = raceRows(board, people);
   return (
-    <Tile label="Star race" hint={size === '1x1' ? 'This week' : 'Resets Monday'}>
+    <Tile
+      label="Star race"
+      hint={size === '1x1' ? 'This week' : `Resets ${weekdayName(board.weekStart)}`}
+    >
       {rows.length === 0 ? <Text tone="quiet">No stars yet</Text> : null}
       {size === '1x1' && rows.length > 0 ? <Smallest rows={rows} /> : null}
       {size !== '1x1' && rows.length > 0 ? <Wide rows={rows} isWider={size === '4x1'} /> : null}

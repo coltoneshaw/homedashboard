@@ -9,7 +9,7 @@ import type { TileSize } from '@/shared/ds';
 import { choresModule } from '../module';
 
 // In the seed family Jo is 2, Fi is 3 and Wren is 4; the household hides Wren from the race.
-function show(size: TileSize, api: ReturnType<typeof choresStubs>) {
+function show(size: TileSize, api: ReturnType<typeof choresStubs>, who?: 'kid') {
   function Harness() {
     return (
       <BoardPage
@@ -24,10 +24,17 @@ function show(size: TileSize, api: ReturnType<typeof choresStubs>) {
     name: 'Host',
     routes: [{ path: '/host', Component: Harness }],
   });
-  return renderModule(host, { at: '/host', beside: [choresModule], api });
+  return renderModule(host, {
+    at: '/host',
+    beside: [choresModule],
+    api,
+    ...(who ? { who } : {}),
+  });
 }
 
-/** A person with no stars yet, as the server sends them: no place. */
+/**
+A person with no stars yet, as the server sends them: no place.
+*/
 const start = (personId: number): ChorePerson => ({
   personId,
   starsThisWeek: 0,
@@ -89,6 +96,69 @@ describe('RaceTile', () => {
   it('keeps the words when the server sends no people', async () => {
     show('2x1', { ...choresStubs(), 'GET /chores': () => choresBoard({ people: [] }) });
     expect(await screen.findByText('No stars yet')).toBeVisible();
+  });
+
+  it('draws the same race to a kid', async () => {
+    show('2x1', choresStubs(), 'kid');
+    expect(await screen.findByLabelText('Jo: 6 stars')).toBeVisible();
+    expect(screen.getByLabelText('Fi: 6 stars')).toBeVisible();
+    expect(screen.queryByText('Wren')).toBeNull();
+  });
+
+  it('draws three of four people with no hint of the fourth', async () => {
+    show('4x1', {
+      ...choresStubs(),
+      'GET /chores': () =>
+        choresBoard({
+          isMoreForParents: false,
+          people: [
+            chorePerson({ personId: 1, starsThisWeek: 5, place: 1 }),
+            chorePerson({ personId: 2, starsThisWeek: 3, place: 2 }),
+            chorePerson({ personId: 3, starsThisWeek: 1, place: 3 }),
+          ],
+        }),
+    });
+    expect(await screen.findAllByRole('progressbar')).toHaveLength(3);
+    expect(screen.queryByText('Wren')).toBeNull();
+    expect(screen.queryByText(/more for/i)).toBeNull();
+    expect(screen.queryByText(/leads by/)).toBeNull();
+  });
+
+  it('orders by the server place only and keeps ties in the order sent', async () => {
+    show('2x1', choresStubs());
+    expect(await screen.findAllByLabelText(/: 6 stars$/)).toHaveLength(2);
+    const names = screen
+      .getAllByLabelText(/: 6 stars$/)
+      .map((one) => one.getAttribute('aria-label'));
+    expect(names).toEqual(['Jo: 6 stars', 'Fi: 6 stars']);
+    expect(screen.getAllByLabelText('1st')).toHaveLength(2);
+  });
+
+  it('takes the gap from the server next place, not the row order', async () => {
+    show('1x1', {
+      ...choresStubs(),
+      'GET /chores': () =>
+        choresBoard({
+          people: [
+            chorePerson({ personId: 1, starsThisWeek: 7, place: 3 }),
+            chorePerson({ personId: 2, starsThisWeek: 9, place: 1 }),
+            chorePerson({ personId: 3, starsThisWeek: 8, place: 2 }),
+          ],
+        }),
+    });
+    expect(await screen.findByText('Jo leads by 1')).toBeVisible();
+  });
+
+  it('says when the week resets from the week start', async () => {
+    show('2x1', {
+      ...choresStubs(),
+      'GET /chores': () =>
+        choresBoard({
+          weekStart: '2026-12-20',
+          people: [chorePerson({ personId: 2, starsThisWeek: 2, place: 1 })],
+        }),
+    });
+    expect(await screen.findByText('Resets Sunday')).toBeVisible();
   });
 
   it('says so when the race cannot be read', async () => {
