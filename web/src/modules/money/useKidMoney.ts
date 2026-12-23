@@ -21,10 +21,12 @@ drawn as it came: the screen never hides or filters any of it.
 Anyone signed in names whose board this is, so a parent on a kid's page
 reads that kid, and a kid on another kid's page is refused by the server
 (403) and is never shown their own figures there. With no board owner, a kid
-is read as themselves. The server says who may.
+is read as themselves. The server says who may. The kid's page, which has
+no board frame around it, names the kid itself (`about`).
 */
-export function useKidMoney() {
-  const owner = useFrame()?.personId;
+export function useKidMoney(about?: number) {
+  const framed = useFrame()?.personId;
+  const owner = about ?? framed;
   const session = useSession();
   const signedIn = session.data?.personId;
   const personId = signedIn === undefined ? undefined : owner;

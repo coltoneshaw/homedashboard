@@ -144,10 +144,12 @@ describe('KidMoneyGate', () => {
     if (isShown) {
       expect(await screen.findByText('A little behind')).toBeVisible();
     } else {
-      const refused = await screen.findAllByText('Not shown here');
-      expect(refused.length).toBeGreaterThan(0);
+      // One line for the page, not a notice in every tile.
+      expect(await screen.findByText("Fi's money is not shown here.")).toBeVisible();
+      expect(screen.queryByText('Not shown here')).toBeNull();
       expect(screen.queryByText('A little behind')).toBeNull();
       expect(screen.queryByText('This did not load')).toBeNull();
+      expect(screen.getByRole('link', { name: 'Back to everyone' })).toBeVisible();
     }
   });
 
@@ -193,13 +195,15 @@ describe('KidMoneyGate', () => {
     watch.observe(document.body, { childList: true, subtree: true, characterData: true });
     await act(async () => {
       view.client.setQueryData(qk.session.all(), session(here));
-      await Promise.resolve();
+      // TanStack Query tells the screen on the next tick; this lets it draw the new reader.
+      await new Promise((resolve) => setTimeout(resolve, 0));
     });
+    // Drawn for the new reader: should a figure stay drawn unchanged until the refetch, it shows here.
+    expect(screen.queryByText('A little behind')).toBeNull();
     if (to === 'wall') {
       expect(await screen.findByText(/Tap your PIN to open your money/)).toBeVisible();
     } else {
-      const refused = await screen.findAllByText('Not shown here');
-      expect(refused.length).toBeGreaterThan(0);
+      expect(await screen.findByText("Fi's money is not shown here.")).toBeVisible();
     }
     watch.disconnect();
     expect(isFiDrawn).toBe(false);
