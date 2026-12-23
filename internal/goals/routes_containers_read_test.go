@@ -320,7 +320,11 @@ func TestAHiddenContainerIsNotInTheTree(t *testing.T) {
 	}
 }
 
-func TestAPutAwayContainerIsScoredAsOfItsDay(t *testing.T) {
+// TestAPutAwayContainerCountsOnlyWhatWasClosed puts a container away with a
+// goal still open in it and two closed: the open one is put away and is in
+// no count, the reached one counts on track and the missed one counts with
+// no status, then and two months later.
+func TestAPutAwayContainerCountsOnlyWhatWasClosed(t *testing.T) {
 	t.Parallel()
 	w := newWorld(t, march10)
 	putAway := dates.New(2027, 2, 28)
@@ -331,14 +335,17 @@ func TestAPutAwayContainerIsScoredAsOfItsDay(t *testing.T) {
 			goals.Logged(t, w.db, habit.Tracks[0], day, quantity.Whole(1))
 		}
 	}
+	goals.ACount(t, w.db, goals.PlacedIn(last), goals.ClosedOn(dates.New(2027, 2, 1), "reached"))
+	goals.ACount(t, w.db, goals.PlacedIn(last), goals.ClosedOn(dates.New(2027, 2, 1), "missed"))
 	parent := w.parent(t)
 
 	for _, later := range []time.Duration{0, 61 * 24 * time.Hour} {
 		w.env.Clock.Advance(later)
 		byName, _, _ := containers(t, parent, "?state=put_away")
-		if r := byName["Winter"].Rollup; r.Counts.OnTrack != 1 || tracksCounted(r) != 1 {
-			t.Errorf("%v later the put-away container reads %+v, want the one track on track as it was on the day",
-				later, r.Counts)
+		r := byName["Winter"].Rollup
+		if want := (wire.GoalHealthCounts{OnTrack: 1, None: 1}); r.Counts != want || r.GoalsOpen != 0 || r.GoalsDone != 0 {
+			t.Errorf("%v later the put-away container reads %+v, open %d, done %d; want %+v and none open",
+				later, r.Counts, r.GoalsOpen, r.GoalsDone, want)
 		}
 	}
 }

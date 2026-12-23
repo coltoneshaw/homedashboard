@@ -9,6 +9,7 @@ import (
 
 	"github.com/coltoneshaw/homedashboard/internal/apitest"
 	"github.com/coltoneshaw/homedashboard/internal/auth"
+	"github.com/coltoneshaw/homedashboard/internal/dates"
 	"github.com/coltoneshaw/homedashboard/internal/goals"
 	"github.com/coltoneshaw/homedashboard/internal/wire"
 )
@@ -414,6 +415,172 @@ func TestSmallestValidBodyPerKind(t *testing.T) {
 	}
 }
 
+// TestAStoppedGoalShowsItsOwnTarget stops a weekly goal part way through the
+// week, by closing it or by putting its container away: it keeps the target
+// it asked for and what was really done, takes its chip from how it was
+// closed, and keeps no pace and no running period.
+func TestAStoppedGoalShowsItsOwnTarget(t *testing.T) {
+	t.Parallel()
+	mon, tue := dates.New(2027, 3, 8), dates.New(2027, 3, 9)
+	weekly := func(rhythm string) goals.GoalOpt {
+		return goals.With(func(g *goals.GoalRow) {
+			g.Title, g.Frame, g.Period, g.Rhythm, g.UnitLabel = "Run 10 miles a week", "repeating", "week", rhythm, "miles"
+			g.StartOn, g.DueOn = mon, dates.Date{}
+		})
+	}
+	thisWeek := goals.With(func(g *goals.GoalRow) { g.StartOn = mon })
+	for _, tc := range []struct {
+		name     string
+		make     func(t *testing.T, w *world, box goals.ContainerRow) goals.MadeGoal
+		outcome  string // how it is closed; empty for a container put away
+		standing []string
+		chip     string
+		health   string
+		fraction float64
+	}{
+		{"a count paced by the week, reached", func(t *testing.T, w *world, box goals.ContainerRow) goals.MadeGoal {
+			g := goals.ACount(t, w.db, goals.PlacedIn(box), weekly("week"), goals.Target(*goals.Whole(10)))
+			goals.Logged(t, w.db, g.Tracks[0], mon, 2500, goals.EnteredBy(w.alex))
+			goals.Logged(t, w.db, g.Tracks[0], tue, 2500, goals.EnteredBy(w.alex))
+			return g
+		}, "reached", []string{"5 of 10 miles"}, "Reached", "on_track", 0.5},
+		{"a count paced by the day, reached", func(t *testing.T, w *world, box goals.ContainerRow) goals.MadeGoal {
+			g := goals.ACount(t, w.db, goals.PlacedIn(box), weekly("day"), goals.Target(*goals.Whole(10)))
+			goals.Logged(t, w.db, g.Tracks[0], mon, 2500, goals.EnteredBy(w.alex))
+			goals.Logged(t, w.db, g.Tracks[0], tue, 2500, goals.EnteredBy(w.alex))
+			return g
+		}, "reached", []string{"5 of 10 miles"}, "Reached", "on_track", 0.5},
+		{"a count, missed", func(t *testing.T, w *world, box goals.ContainerRow) goals.MadeGoal {
+			g := goals.ACount(t, w.db, goals.PlacedIn(box), weekly("week"), goals.Target(*goals.Whole(10)))
+			goals.Logged(t, w.db, g.Tracks[0], mon, 2500, goals.EnteredBy(w.alex))
+			goals.Logged(t, w.db, g.Tracks[0], tue, 2500, goals.EnteredBy(w.alex))
+			return g
+		}, "missed", []string{"5 of 10 miles"}, "Not reached", "none", 0.5},
+		{"a count, dropped", func(t *testing.T, w *world, box goals.ContainerRow) goals.MadeGoal {
+			g := goals.ACount(t, w.db, goals.PlacedIn(box), weekly("week"), goals.Target(*goals.Whole(10)))
+			goals.Logged(t, w.db, g.Tracks[0], mon, 1000, goals.EnteredBy(w.alex))
+			return g
+		}, "dropped", []string{"1 of 10 miles"}, "", "none", 0.1},
+		{"a habit, reached", func(t *testing.T, w *world, box goals.ContainerRow) goals.MadeGoal {
+			g := goals.AHabit(t, w.db, goals.PlacedIn(box), thisWeek, goals.SharedBy(w.finn))
+			goals.Logged(t, w.db, g.Tracks[0], mon, 1000)
+			goals.Logged(t, w.db, g.Tracks[0], tue, 1000)
+			return g
+		}, "reached", []string{"2 of 3 times"}, "Reached", "on_track", 0.667},
+		{"a count for each of two, each keeping its own number", func(t *testing.T, w *world, box goals.ContainerRow) goals.MadeGoal {
+			g := goals.ACount(t, w.db, goals.PlacedIn(box), weekly("week"), goals.Target(*goals.Whole(10)), goals.ForEach(w.finn, w.wren))
+			goals.Logged(t, w.db, g.Tracks[0], mon, 3000)
+			goals.Logged(t, w.db, g.Tracks[1], tue, 1000)
+			return g
+		}, "reached", []string{"3 of 10 miles", "1 of 10 miles"}, "Reached", "on_track", 0.3},
+		{"a goal in a container put away on the day", func(t *testing.T, w *world, box goals.ContainerRow) goals.MadeGoal {
+			away := goals.AContainer(t, w.db, goals.Named("Away"), goals.PutAwayOn(march10))
+			g := goals.ACount(t, w.db, goals.PlacedIn(away), weekly("week"), goals.Target(*goals.Whole(10)))
+			goals.Logged(t, w.db, g.Tracks[0], mon, 2500, goals.EnteredBy(w.alex))
+			goals.Logged(t, w.db, g.Tracks[0], tue, 2500, goals.EnteredBy(w.alex))
+			return g
+		}, "", []string{"5 of 10 miles"}, "Put away", "none", 0.5},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			w := newWorld(t, march10)
+			g := tc.make(t, w, goals.AContainer(t, w.db))
+			path := fmt.Sprintf("/api/v1/goals/%d", g.Goal.ID)
+			before := read[wire.GoalDetail](t, w.parent(t), path)
+			if tc.outcome != "" {
+				state, outcome := "closed", tc.outcome
+				apitest.WantStatus(t, send(t, w.parent(t), http.MethodPatch, path, wire.GoalChange{State: &state, Outcome: &outcome}), http.StatusOK)
+			}
+			got := read[wire.GoalDetail](t, w.parent(t), path)
+			if len(got.Tracks) != len(tc.standing) {
+				t.Fatalf("%d tracks, want %d", len(got.Tracks), len(tc.standing))
+			}
+			for i, tr := range got.Tracks {
+				if tr.Standing != tc.standing[i] {
+					t.Errorf("track %d reads %q, want %q", i, tr.Standing, tc.standing[i])
+				}
+				if tr.Amounts == nil || tr.Amounts.TargetMilli == nil || *tr.Amounts.TargetMilli != 10000 && g.Goal.TypeKey == "count" {
+					t.Errorf("track %d amounts %+v", i, tr.Amounts)
+				}
+				if tr.Pace != nil || tr.Running != nil {
+					t.Errorf("track %d keeps a pace %+v or a running period %+v", i, tr.Pace, tr.Running)
+				}
+				if tr.HealthLabel != tc.chip || tr.Health != tc.health {
+					t.Errorf("track %d chip %q health %q, want %q and %q", i, tr.HealthLabel, tr.Health, tc.chip, tc.health)
+				}
+			}
+			if f := got.Tracks[0].Fraction; f == nil || *f < tc.fraction-0.001 || *f > tc.fraction+0.001 {
+				t.Errorf("fraction %v, want %v", f, tc.fraction)
+			}
+			if tc.outcome == "" {
+				return
+			}
+			// Opening it again gives back what it read before it was closed.
+			state := "active"
+			apitest.WantStatus(t, send(t, w.parent(t), http.MethodPatch, path, wire.GoalChange{State: &state}), http.StatusOK)
+			after := read[wire.GoalDetail](t, w.parent(t), path)
+			for i := range after.Tracks {
+				b, a := before.Tracks[i], after.Tracks[i]
+				if a.Standing != b.Standing || !reflect.DeepEqual(a.Pace, b.Pace) || !reflect.DeepEqual(a.Running, b.Running) ||
+					a.HealthLabel != b.HealthLabel {
+					t.Errorf("track %d after reopening: %+v, before closing: %+v", i, a, b)
+				}
+			}
+		})
+	}
+}
+
+// TestChangeGoalRefusesAPutAwayContainer: a goal is not moved into a put away
+// container and an open one is not brought back inside one, the way a goal is
+// not made there. Moving out and reopening elsewhere are allowed.
+func TestChangeGoalRefusesAPutAwayContainer(t *testing.T) {
+	t.Parallel()
+	w := newWorld(t, march10)
+	away := goals.AContainer(t, w.db, goals.Named("Away"), goals.PutAwayOn(march10))
+	below := goals.AContainer(t, w.db, goals.Named("Below"), goals.Inside(away))
+	open := goals.AContainer(t, w.db, goals.Named("Open"))
+	for _, tc := range []struct {
+		name      string
+		start     func() []goals.GoalOpt
+		change    func() wire.GoalChange
+		status    int
+		wantState string
+		wantIn    func() int64
+	}{
+		{"reopen in a put away container", func() []goals.GoalOpt {
+			return []goals.GoalOpt{goals.PlacedIn(away), goals.ClosedOn(march10, "missed")}
+		}, func() wire.GoalChange { s := "active"; return wire.GoalChange{State: &s} }, http.StatusConflict, "closed", func() int64 { return away.ID }},
+		{"reopen in one below a put away container", func() []goals.GoalOpt {
+			return []goals.GoalOpt{goals.PlacedIn(below), goals.ClosedOn(march10, "missed")}
+		}, func() wire.GoalChange { s := "active"; return wire.GoalChange{State: &s} }, http.StatusConflict, "closed", func() int64 { return below.ID }},
+		{
+			"move into a put away container", func() []goals.GoalOpt { return []goals.GoalOpt{goals.PlacedIn(open)} },
+			func() wire.GoalChange { return wire.GoalChange{ContainerID: &away.ID} }, http.StatusConflict, "active", func() int64 { return open.ID },
+		},
+		{
+			"move into one below a put away container", func() []goals.GoalOpt { return []goals.GoalOpt{goals.PlacedIn(open)} },
+			func() wire.GoalChange { return wire.GoalChange{ContainerID: &below.ID} }, http.StatusConflict, "active", func() int64 { return open.ID },
+		},
+		{
+			"move out of a put away container", func() []goals.GoalOpt { return []goals.GoalOpt{goals.PlacedIn(away)} },
+			func() wire.GoalChange { return wire.GoalChange{ContainerID: &open.ID} }, http.StatusOK, "active", func() int64 { return open.ID },
+		},
+		{"reopen while moving out", func() []goals.GoalOpt {
+			return []goals.GoalOpt{goals.PlacedIn(away), goals.ClosedOn(march10, "missed")}
+		}, func() wire.GoalChange { s := "active"; return wire.GoalChange{State: &s, ContainerID: &open.ID} }, http.StatusOK, "active", func() int64 { return open.ID }},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			habit := goals.AHabit(t, w.db, tc.start()...)
+			path := fmt.Sprintf("/api/v1/goals/%d", habit.Goal.ID)
+			apitest.WantStatus(t, send(t, w.parent(t), http.MethodPatch, path, tc.change()), tc.status)
+			got := apitest.Decode[wire.GoalDetail](t, send(t, w.parent(t), http.MethodGet, path, nil))
+			if got.State != tc.wantState || got.ContainerID != tc.wantIn() {
+				t.Errorf("goal reads %q in %d, want %q in %d", got.State, got.ContainerID, tc.wantState, tc.wantIn())
+			}
+		})
+	}
+}
+
 func TestDeleteGoal(t *testing.T) {
 	t.Parallel()
 	w := newWorld(t, march10)
@@ -451,6 +618,24 @@ func TestDeleteGoal(t *testing.T) {
 			"a parent deletes an empty goal", func(t *testing.T) goals.MadeGoal { return goals.AHabit(t, w.db, goals.PlacedIn(box)) },
 			func(t *testing.T) *apitest.Client { return w.parent(t) }, http.StatusNoContent, "", false,
 		},
+		{
+			"a parent deletes an empty closed goal", func(t *testing.T) goals.MadeGoal {
+				return goals.AHabit(t, w.db, goals.PlacedIn(box), goals.ClosedOn(march10, "missed"))
+			},
+			func(t *testing.T) *apitest.Client { return w.parent(t) }, http.StatusNoContent, "", false,
+		},
+		{
+			"a parent deletes an empty goal in a put away container", func(t *testing.T) goals.MadeGoal {
+				away := goals.AContainer(t, w.db, goals.Named("Away"), goals.PutAwayOn(march10))
+				return goals.AHabit(t, w.db, goals.PlacedIn(away))
+			},
+			func(t *testing.T) *apitest.Client { return w.parent(t) }, http.StatusNoContent, "", false,
+		},
+		{"a closed goal with an entry is refused and stays", func(t *testing.T) goals.MadeGoal {
+			g := goals.AHabit(t, w.db, goals.PlacedIn(box), goals.ClosedOn(march10, "reached"))
+			entryOn(t, g)
+			return g
+		}, func(t *testing.T) *apitest.Client { return w.parent(t) }, http.StatusConflict, "This goal has entries. Close it instead.", true},
 		{"a goal with an entry is refused and stays", func(t *testing.T) goals.MadeGoal {
 			g := goals.AHabit(t, w.db, goals.PlacedIn(box))
 			entryOn(t, g)
