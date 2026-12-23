@@ -11,11 +11,13 @@ import { GoalTile } from './GoalTile';
 What the server sends for a goal in each state: the chip's words and tone, and
 for a goal that is closed or put away, no pace, no running line and no ask.
 */
-const stopped = { pace: undefined, running: undefined, ask: undefined } as const;
+const stopped = { isStopped: true } as const;
+
+type Sent = Partial<GoalTrack> & { isStopped?: true };
 
 const states: {
   name: string;
-  track: Partial<GoalTrack>;
+  track: Sent;
   chip: string | undefined;
   look: string | undefined;
 }[] = [
@@ -75,11 +77,17 @@ const states: {
   },
 ];
 
-function serve(track: Partial<GoalTrack>) {
+function serve({ isStopped, ...track }: Sent) {
   const base = goal();
+  const read = goalTrack(track);
+  if (isStopped) {
+    delete read.pace;
+    delete read.running;
+    delete read.ask;
+  }
   stubApi({
     ...goalsStubs(),
-    'GET /goal-series/{id}': () => goalDetail({ ...base, tracks: [goalTrack({ ...track })] }),
+    'GET /goal-series/{id}': () => goalDetail({ ...base, tracks: [read] }),
   });
 }
 
