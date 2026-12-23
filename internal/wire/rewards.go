@@ -74,6 +74,12 @@ type Redemption struct {
 	PersonID   *int64    `json:"personId,omitempty"`
 	At         time.Time `json:"at"`
 	IsRefunded bool      `json:"isRefunded"`
+	// CanUndo is whether this reader, on this screen, could take it back
+	// now. The server is still the judge when they try.
+	CanUndo bool `json:"canUndo"`
+	// UndoUntil is when CanUndo ends. Null when it is false or not
+	// time-limited (a parent).
+	UndoUntil *time.Time `json:"undoUntil" nullable:"true" tstype:"string | null"`
 }
 
 // RedemptionResult is the answer to buying or spinning: what was chosen

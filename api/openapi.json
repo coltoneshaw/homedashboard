@@ -6127,6 +6127,9 @@
             "format": "date-time",
             "type": "string"
           },
+          "canUndo": {
+            "type": "boolean"
+          },
           "cost": {
             "format": "int64",
             "type": "integer"
@@ -6155,6 +6158,13 @@
           },
           "title": {
             "type": "string"
+          },
+          "undoUntil": {
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
           }
         },
         "required": [
@@ -6164,7 +6174,9 @@
           "title",
           "cost",
           "at",
-          "isRefunded"
+          "isRefunded",
+          "canUndo",
+          "undoUntil"
         ],
         "type": "object"
       },
@@ -14222,7 +14234,7 @@
     },
     "/rewards/redemptions/{id}": {
       "delete": {
-        "description": "Needs an enrolled device, a signed-in person or a service token. A service token needs the write scope.\n\nPuts the stars back in the bank and answers the choice as given back. Whoever chose may do it within 5 minutes (at the bare wall when nobody was named); a parent any time. Buys only. Answers 409 with a sentence when it is a spin, someone else's, later than that or already given back.",
+        "description": "Needs an enrolled device, a signed-in person or a service token. A service token needs the write scope.\n\nPuts the stars back in the bank and answers the choice as given back. The person who chose may do it within 5 minutes, and so may the bare wall that made the buy; a parent any time. Buys only. Answers 409 with a sentence when it is a spin, someone else's, later than that or already given back.",
         "operationId": "undo-reward-choice",
         "parameters": [
           {
