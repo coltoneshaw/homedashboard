@@ -306,8 +306,8 @@ type GoalPerson struct {
 	LeftOn *string `json:"leftOn,omitempty" format:"date"`
 }
 
-// GoalNeighbour is the goal just before or just after one in its series.
-type GoalNeighbour struct {
+// GoalNeighbor is the goal just before or just after one in its series.
+type GoalNeighbor struct {
 	ID    int64  `json:"id"`
 	Title string `json:"title"`
 	// Kind is how the later of the two continues the earlier.
@@ -323,10 +323,10 @@ type GoalDetail struct {
 	People []GoalPerson `json:"people"`
 	// Before is the goal this one repeats or replaced; left out for the
 	// first of a series.
-	Before *GoalNeighbour `json:"before,omitempty"`
+	Before *GoalNeighbor `json:"before,omitempty"`
 	// After is the goal that repeats or replaced this one; left out for the
 	// newest.
-	After *GoalNeighbour `json:"after,omitempty"`
+	After *GoalNeighbor `json:"after,omitempty"`
 }
 
 // GoalList is the answer of GET /goals.

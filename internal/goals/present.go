@@ -176,9 +176,9 @@ func presentDetail(v *view, g *scoredGoal, o presentOpts) wire.GoalDetail {
 	for _, l := range v.links {
 		switch {
 		case g.place.Before != 0 && l.ID == g.place.Before:
-			out.Before = &wire.GoalNeighbour{ID: l.ID, Title: l.Title, Kind: g.row.ContinuesKind}
+			out.Before = &wire.GoalNeighbor{ID: l.ID, Title: l.Title, Kind: g.row.ContinuesKind}
 		case g.place.After != 0 && l.ID == g.place.After:
-			out.After = &wire.GoalNeighbour{ID: l.ID, Title: l.Title, Kind: l.ContinuesKind}
+			out.After = &wire.GoalNeighbor{ID: l.ID, Title: l.Title, Kind: l.ContinuesKind}
 		}
 	}
 	return out

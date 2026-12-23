@@ -35,7 +35,7 @@ import type {
   Goal,
   GoalStep,
   GoalPerson,
-  GoalNeighbour,
+  GoalNeighbor,
   GoalDetail,
   GoalList,
   GoalType,
@@ -1283,7 +1283,7 @@ export function goalPerson(overrides: Partial<GoalPerson> = {}): GoalPerson {
   return { personId: 1, role: 'owner', note: '', ...overrides };
 }
 
-export function goalNeighbour(overrides: Partial<GoalNeighbour> = {}): GoalNeighbour {
+export function goalNeighbor(overrides: Partial<GoalNeighbor> = {}): GoalNeighbor {
   return { id: 20, title: 'Read ten books', kind: 'repeat', ...overrides };
 }
 
