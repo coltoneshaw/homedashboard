@@ -112,3 +112,10 @@ export function missingWords(integration: {
   const list = missing.length === 1 ? last : `${missing.slice(0, -1).join(', ')} and ${last}`;
   return `Needs ${list}.`;
 }
+
+/**
+The setting that keeps the picked album's id. The pick step on the card owns
+it: it is never drawn in the Set up dialog, and a pick is never saved with an
+address or a key.
+*/
+export const ALBUM = 'album';

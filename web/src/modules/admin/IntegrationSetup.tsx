@@ -3,7 +3,7 @@ import { useState } from 'react';
 import type { Integration, IntegrationField, IntegrationSecret } from '@/lib/wire';
 import { Button, ConfirmDialog, Dialog, Form, Text } from '@/shared/ds';
 import type { FormField } from '@/shared/ds';
-import { environmentWords, isSealKeyMissing, noTypingWords } from './integrationWords';
+import { ALBUM, environmentWords, isSealKeyMissing, noTypingWords } from './integrationWords';
 import {
   useAllIntegrationChoices,
   useClearSecret,
@@ -16,7 +16,12 @@ const KEY_LIMIT = 4096;
 
 // The field that is where a link to the system opens, when it is not the
 // address the server calls. Hidden until it differs or a parent asks for it.
+// The backend's `isLink` flag on a field replaces this constant when it lands.
 const LINK_FIELD = 'publicUrl';
+
+// Fields a pick step on the card owns. The dialog does not draw them, and a
+// pick is refused in the same save as an address or a key.
+const PICKED_ON_THE_CARD: readonly string[] = [ALBUM];
 
 // A secret's field in the draft is named so it cannot meet a setting's key.
 const secretKey = (name: string) => `secret:${name}`;
@@ -61,7 +66,14 @@ export function IntegrationSetup({
   const type = useTypeSecret();
   const clear = useClearSecret();
   const [clearing, setClearing] = useState<IntegrationSecret>();
-  const choiceKeys = integration.fields.filter((f) => f.kind === 'choice').map((f) => f.key);
+  const choiceKeys = integration.fields
+    .filter(
+      (f) =>
+        f.kind === 'choice' &&
+        f.key !== integration.needs?.field &&
+        !PICKED_ON_THE_CARD.includes(f.key),
+    )
+    .map((f) => f.key);
   const lists = useAllIntegrationChoices(integration.key, choiceKeys, isOpen);
   const kept: Draft = Object.fromEntries(integration.fields.map((f) => [f.key, f.value]));
   const [draft = kept, setDraft] = useState<Draft>();
@@ -74,7 +86,10 @@ export function IntegrationSetup({
   const isOff = integration.secrets.some((secret) => isSealKeyMissing(secret));
 
   const fields: FormField<Draft>[] = [];
-  for (const field of integration.fields) {
+  const dialogFields = integration.fields.filter(
+    (field) => field.key !== integration.needs?.field && !PICKED_ON_THE_CARD.includes(field.key),
+  );
+  for (const field of dialogFields) {
     if (field.kind === 'choice') {
       const at = choiceKeys.indexOf(field.key);
       const list = lists[at];

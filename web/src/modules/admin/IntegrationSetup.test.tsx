@@ -166,6 +166,30 @@ describe('the one dialog', () => {
     expect(dialog.queryByText(/Second pick:/)).toBeNull();
   });
 
+  it('leaves a pick that the card owns out of the dialog, and a field a need points at', async () => {
+    show({
+      state: 'needs_choice',
+      fields: [
+        integrationField({ key: 'url', label: 'Address', value: 'https://a.test' }),
+        integrationField({
+          key: 'album',
+          label: 'Album',
+          kind: 'choice',
+          value: 'a-1',
+          valueName: 'Family',
+        }),
+        integrationField({ key: 'budget', label: 'Budget', kind: 'choice', value: '' }),
+        integrationField({ key: 'other', label: 'Other pick', kind: 'choice', value: '' }),
+      ],
+      needs: { field: 'budget', message: 'Pick which budget to use.' },
+    });
+    await userEvent.click(await screen.findByRole('button', { name: 'Edit' }));
+    const dialog = within(await screen.findByRole('dialog'));
+    expect(await dialog.findByRole('combobox', { name: 'Other pick' })).toBeVisible();
+    expect(dialog.queryByRole('combobox', { name: 'Album' })).toBeNull();
+    expect(dialog.queryByRole('combobox', { name: 'Budget' })).toBeNull();
+  });
+
   it('keeps the link address behind a button until it differs from the address', async () => {
     show({
       state: 'ready',
