@@ -70,7 +70,9 @@ describe('MyGoalsView', () => {
     const streaked = {
       ...books,
       tracks: books.tracks.map((track) =>
-        track.personId === 1 ? { ...track, streak: { count: 5, best: 5, label: '5 week streak' } } : track,
+        track.personId === 1
+          ? { ...track, streak: { count: 5, best: 5, label: '5 week streak' } }
+          : track,
       ),
     };
     renderUi(
