@@ -131,6 +131,7 @@ func attempt(
 
 	var (
 		first   error
+		needs   *home.NeedsChoice
 		changed int
 	)
 	for _, conn := range conns {
@@ -138,6 +139,13 @@ func attempt(
 		traced, calls := Traced(ctx)
 		report, runErr := work(traced, conn)
 		changed += report.Changed
+		if choice, ok := errors.AsType[home.NeedsChoice](runErr); ok {
+			// It answered and waits for a parent: a state, not a failure.
+			if needs == nil {
+				needs = &choice
+			}
+			report.Summary, runErr = choice.Message, nil
+		}
 		if runErr != nil && first == nil {
 			first = runErr
 		}
@@ -165,7 +173,12 @@ func attempt(
 		}
 	}
 	kind, missing := FailureOf(integration, first)
-	turned, err := d.DB.IntegrationChecked(ctx, key, failureSentence(integration, first), kind, missing)
+	var turned bool
+	if first == nil && needs != nil {
+		turned, err = d.DB.IntegrationNeeds(ctx, key, needs.Field, needs.Message)
+	} else {
+		turned, err = d.DB.IntegrationChecked(ctx, key, failureSentence(integration, first), kind, missing)
+	}
 	if err != nil {
 		return fmt.Errorf("kit: sync %s: %w", key, err)
 	}

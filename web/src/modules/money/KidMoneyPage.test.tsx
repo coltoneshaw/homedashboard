@@ -298,8 +298,9 @@ describe('KidMoneyPage', () => {
         'GET /money/kid': () => refuse(403, 'Fi only'),
       },
     });
-    const found = await screen.findAllByText('Not shown here');
-    expect(found.length).toBeGreaterThan(0);
+    // One line for the page, never the server's own words.
+    expect(await screen.findByText("Fi's money is not shown here.")).toBeVisible();
+    expect(screen.queryByText('Not shown here')).toBeNull();
     expect(screen.queryByText('A little behind')).toBeNull();
     expect(wordsOnScreen()).not.toContain('Fi only');
   });

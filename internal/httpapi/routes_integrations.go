@@ -65,8 +65,8 @@ func (s *Server) registerIntegrations(api huma.API) {
 		kit.Touches("integrations")), s.checkIntegration)
 	huma.Register(api, kit.Op("test-integration", http.MethodPost, "/integrations/{key}/test",
 		"Try an outside system once and say what is wrong", "Integrations", auth.CapParent,
-		kit.Describe("Runs its check once and answers connected, notSetUp (a key or setting is missing: nothing was "+
-			"sent), wrongKey, missingPermission (with the permission's name in missing when the system gave "+
+		kit.Describe("Runs its check once and answers connected, not_set_up (a key or setting is missing: nothing was "+
+			"sent), wrong_key, missing_permission (with the permission's name in missing when the system gave "+
 			"it) or unreachable. The state and its time are kept and shown on the integration. No PIN: it changes "+
 			"nothing a person sees. 409 when the system cannot be asked."),
 		kit.Touches("integrations")), s.testIntegration)
@@ -160,6 +160,9 @@ func (s *Server) toWireIntegration(
 		}
 	}
 	out.State = kit.IntegrationState(s.home, i, secrets, kept, len(out.Accounts))
+	if out.State == kit.IntegrationNeedsChoice {
+		out.Needs = &wire.IntegrationNeeds{Field: kept.NeedsField, Message: kept.NeedsMessage}
+	}
 	if i.Sync != nil && out.State != kit.IntegrationNeedsSetup && out.State != kit.IntegrationNeedsConnecting {
 		next := s.home.Clock.Now()
 		if kept.CheckedAt != nil {
@@ -293,7 +296,8 @@ func (s *Server) listConnectionStates(ctx context.Context, _ *struct{}) (*connec
 
 // isOn is whether a connection is set up: the wall's own reading of it.
 func isOn(state string) bool {
-	return state == kit.IntegrationReady || state == kit.IntegrationConnected || state == kit.IntegrationFailing
+	return state == kit.IntegrationReady || state == kit.IntegrationConnected || state == kit.IntegrationFailing ||
+		state == kit.IntegrationNeedsChoice
 }
 
 // holdsSample is whether the module of an integration holds only seeded rows.
@@ -495,8 +499,17 @@ func (s *Server) testIntegration(ctx context.Context, in *integrationKey) (*inte
 	out := wire.IntegrationTest{State: "connected", At: s.home.Clock.Now()}
 	switch err := kit.Check(ctx, s.home, in.Key); {
 	case err == nil:
+		// A check that found a choice to make is not a failure: it is kept.
+		kept, err := s.home.DB.Integration(ctx, in.Key)
+		if err != nil {
+			return nil, kit.Fail(ctx, s.log, err)
+		}
+		if kept.NeedsField != "" {
+			out.State = "needs_choice"
+			out.Needs = &wire.IntegrationNeeds{Field: kept.NeedsField, Message: kept.NeedsMessage}
+		}
 	case errors.Is(err, outside.ErrNotConfigured):
-		out.State = "notSetUp"
+		out.State = "not_set_up"
 	case errors.Is(err, store.ErrNotFound) || kit.ClientLeft(ctx, err):
 		return nil, kit.Fail(ctx, s.log, err)
 	default:

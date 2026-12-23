@@ -7,7 +7,8 @@
 }
 
 .header {
-  background: transparent;
+  /* The header stays put as a long sheet scrolls under it: it has the sheet's own background, so nothing shows through the title. */
+  background: var(--mantine-color-body);
 }
 
 /*
