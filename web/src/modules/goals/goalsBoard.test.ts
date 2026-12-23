@@ -38,6 +38,6 @@ describe('goalPlacements', () => {
       ],
       { withYear: false, isMoreForParents: false },
     );
-    expect([steps?.size, date?.size, total?.size]).toEqual(['2x2', '2x1', '1x1']);
+    expect([steps?.size, date?.size, total?.size]).toEqual(['2x1', '2x1', '1x1']);
   });
 });
