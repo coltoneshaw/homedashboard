@@ -270,6 +270,33 @@ describe("a person's to-dos from the server", () => {
 });
 
 describe("a card's number is the dock's", () => {
+  it('reads the people again after a tick, so the number left changes without a reload', async () => {
+    let left = 2;
+    let reads = 0;
+    serve({
+      who: 'parent',
+      more: {
+        'GET /people': () => {
+          reads += 1;
+          return personList({
+            people: personList().people.map((each) =>
+              each.id === PAGE ? { ...each, leftCount: left } : each,
+            ),
+          });
+        },
+        'PUT /todos/{source}/{id}/done': () => {
+          left = 1;
+          return todoResult();
+        },
+      },
+    });
+    expect(await screen.findByText('2 left')).toBeVisible();
+    const before = reads;
+    await userEvent.click(await screen.findByRole('checkbox', { name: /Feed the dogs/ }));
+    expect(await screen.findByText('1 left')).toBeVisible();
+    expect(reads).toBeGreaterThan(before);
+  });
+
   it("shows the server's number for the person, and lists every row", async () => {
     serve({
       who: 'parent',
