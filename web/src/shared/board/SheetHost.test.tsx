@@ -105,21 +105,36 @@ async function wheelGone() {
 
 describe('SheetHost', () => {
   it.each([
-    { route: '/', open: [], dinner: 0, wheel: 0 },
-    { route: '/?sheet=design.dinner&subject=2026-12-23', open: ['dinner'], dinner: 1, wheel: 0 },
-    { route: '/?sheet=design.wheel&subject=', open: ['wheel'], dinner: 0, wheel: 1 },
-  ])('mounts and asks for only the sheet $route names', async ({ route, open, dinner, wheel }) => {
-    const { asked } = show(route);
-    for (const name of open) {
-      expect(await screen.findByText(new RegExp(`^${name} open on`))).toBeInTheDocument();
-    }
-    for (const name of ['dinner', 'wheel'].filter((each) => !open.includes(each))) {
-      expect(screen.queryByText(new RegExp(`^${name} `))).not.toBeInTheDocument();
-    }
-    await waitFor(() => {
-      expect(asked).toEqual({ dinner, wheel });
-    });
-  });
+    { route: '/', open: [], closed: ['dinner', 'wheel'], dinner: 0, wheel: 0 },
+    {
+      route: '/?sheet=design.dinner&subject=2026-12-23',
+      open: ['dinner'],
+      closed: ['wheel'],
+      dinner: 1,
+      wheel: 0,
+    },
+    {
+      route: '/?sheet=design.wheel&subject=',
+      open: ['wheel'],
+      closed: ['dinner'],
+      dinner: 0,
+      wheel: 1,
+    },
+  ])(
+    'mounts and asks for only the sheet $route names',
+    async ({ route, open, closed, dinner, wheel }) => {
+      const { asked } = show(route);
+      for (const name of open) {
+        expect(await screen.findByText(new RegExp(`^${name} open on`))).toBeInTheDocument();
+      }
+      for (const name of closed) {
+        expect(screen.queryByText(new RegExp(`^${name} `))).not.toBeInTheDocument();
+      }
+      await waitFor(() => {
+        expect(asked).toEqual({ dinner, wheel });
+      });
+    },
+  );
 
   it('asks for a sheet only once it opens, and not after it has gone', async () => {
     const { asked } = show('/');
