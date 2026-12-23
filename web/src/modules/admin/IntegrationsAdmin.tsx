@@ -525,9 +525,9 @@ function IntegrationRow({
   const canConnect = integration.oauth?.canConnect ?? true;
   // The address can be typed by anyone: Connected. shows only when the server
   // says so too. The failures may stay from the address.
-  const serverAgrees = integration.state === 'connected' && integration.accounts.length > 0;
+  const doesServerAgree = integration.state === 'connected' && integration.accounts.length > 0;
   const back =
-    cameBack === undefined || (cameBack === 'done' && !serverAgrees)
+    cameBack === undefined || (cameBack === 'done' && !doesServerAgree)
       ? undefined
       : connectWords[cameBack];
   const connect = (personId: number) => {
