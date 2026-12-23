@@ -24,7 +24,7 @@ import type { Film } from './moviesFixtures';
 import { useMovies } from './moviesStore';
 import { Poster } from './Poster';
 import { NewShelf, ShelfFilm } from './ServerShelf';
-import { useFilmSearch } from './useFilmSearch';
+import { MOST_LETTERS, useFilmSearch } from './useFilmSearch';
 import { useShelf } from './useShelf';
 import { serverFilmId } from './filmWords';
 import { ServerFilmSheet } from './ServerFilmSheet';
@@ -265,7 +265,8 @@ Every film on a shelf, for when its tile has room for only some.
 */
 export function ShelfSheet({ subject, onClose }: SheetProperties) {
   if (subject === 'new') return <NewShelfSheet onClose={onClose} />;
-  if (subject?.startsWith('q:')) return <SearchSheet text={subject.slice(2)} onClose={onClose} />;
+  if (subject?.startsWith('q:'))
+    return <SearchSheet text={subject.slice(2, 2 + MOST_LETTERS)} onClose={onClose} />;
   return <HomeShelfSheet subject={subject} onClose={onClose} />;
 }
 
@@ -277,13 +278,21 @@ function SearchSheet({ text, onClose }: { text: string; onClose: () => void }) {
   return (
     <Sheet isOpen onClose={onClose} title={`Search: ${text}`}>
       <QueryState query={query} errorTitle="Could not search">
-        {(films) => (
-          <SimpleGrid cols={{ base: 3, sm: 5, md: 6, lg: 8 }} spacing="md">
-            {films.map((film) => (
-              <ShelfFilm key={film.id} film={film} />
-            ))}
-          </SimpleGrid>
-        )}
+        {({ films, isLive }) =>
+          films.length === 0 ? (
+            <Text tone="quiet">
+              {isLive
+                ? `Nothing found for "${text}".`
+                : 'Search cannot reach the movie service right now.'}
+            </Text>
+          ) : (
+            <SimpleGrid cols={{ base: 3, sm: 5, md: 6, lg: 8 }} spacing="md">
+              {films.map((film) => (
+                <ShelfFilm key={film.id} film={film} />
+              ))}
+            </SimpleGrid>
+          )
+        }
       </QueryState>
     </Sheet>
   );

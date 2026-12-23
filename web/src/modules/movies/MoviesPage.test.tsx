@@ -2,6 +2,7 @@ import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { Film } from '@/lib/wire';
+import { fitLayout as layout } from '@/test/fitLayout';
 import { renderModule } from '@/test/renderModule';
 import { filmDetail } from '@/test/wireFixtures';
 import { refuse } from '@/test/stubApi';
@@ -99,36 +100,6 @@ describe('MoviesPage', () => {
     expect(screen.getByText('Nobody is waiting.')).toBeVisible();
   });
 });
-
-/*
-jsdom has no layout, so this draws one: a list is `room` tall, a poster 40
-tall, one under another, and the "+N more" line 24 with an 8 gap.
-*/
-function layout(room: number) {
-  const rowsRoom = (rows: Element) =>
-    Math.max(0, room - (rows.nextElementSibling?.hasAttribute('data-more') ? 32 : 0));
-  vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockImplementation(function (
-    this: HTMLElement,
-  ) {
-    return this.getAttribute('role') === 'list' ? rowsRoom(this) : room;
-  });
-  vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (
-    this: HTMLElement,
-  ) {
-    const parent = this.parentElement;
-    if (parent && this.dataset['more'] !== undefined) {
-      const rows = this.previousElementSibling;
-      const top = rows ? rowsRoom(rows) + 8 : 0;
-      return { top, bottom: top + 24, height: 24 } as DOMRect;
-    }
-    if (parent && this.getAttribute('role') === 'listitem') {
-      const place = [...parent.children].indexOf(this);
-      return { top: place * 40, bottom: place * 40 + 40, height: 40 } as DOMRect;
-    }
-    const height = this.getAttribute('role') === 'list' ? rowsRoom(this) : room;
-    return { top: 0, bottom: height, height } as DOMRect;
-  });
-}
 
 describe('the shelves in a short tile', () => {
   afterEach(() => {

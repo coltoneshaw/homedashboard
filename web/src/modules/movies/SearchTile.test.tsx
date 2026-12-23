@@ -1,112 +1,267 @@
-import { screen, within } from '@testing-library/react';
+import { act, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { describe, expect, it, vi } from 'vitest';
-import type { Film } from '@/lib/wire';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { Film, FilmList } from '@/lib/wire';
+import { fitLayout as layout } from '@/test/fitLayout';
 import { renderModule } from '@/test/renderModule';
-import { refuse } from '@/test/stubApi';
-import { filmDetail } from '@/test/wireFixtures';
+import { board, filmDetail } from '@/test/wireFixtures';
 import { moviesModule } from './module';
 
-const found = (count: number): Film[] =>
+// These tests measure the typing pause and the hold after a refusal, so they
+// run on fake timers: `pass` moves the clock, and nothing waits in real time.
+
+const found = (count: number, prefix = 'Found film'): Film[] =>
   Array.from({ length: count }, (_, place) => {
     const { overview: _overview, ...film } = filmDetail({
       id: 300 + place,
-      title: `Found film ${String(place + 1)}`,
+      title: `${prefix} ${String(place + 1)}`,
       state: 'available',
     });
     return film;
   });
 
-const box = () => screen.getByRole('textbox', { name: 'Search for a film' });
+const later = (answer: FilmList, ms: number) =>
+  new Promise<FilmList>((resolve) => {
+    setTimeout(() => {
+      resolve(answer);
+    }, ms);
+  });
+const live = (films: Film[]): FilmList => ({
+  films,
+  kept: false,
+  syncedAt: '2026-12-14T07:30:00Z',
+});
+const held = (films: Film[]): FilmList => ({ films, kept: false });
 
-function open(answer: (query: URLSearchParams) => Film[] | Response) {
-  const asked = vi.fn<(query: URLSearchParams) => void>();
+const box = () => screen.getByRole('textbox', { name: 'Search for a film' });
+const pass = (ms: number) => act(() => vi.advanceTimersByTimeAsync(ms));
+const typer = () => userEvent.setup({ delay: null });
+
+beforeEach(() => {
+  vi.useFakeTimers({ shouldAdvanceTime: true });
+});
+afterEach(() => {
+  vi.useRealTimers();
+  vi.restoreAllMocks();
+});
+
+type Answer = (q: string) => FilmList | Response | Promise<FilmList | Response>;
+
+function open(answer: Answer, at = '/movies') {
+  const asked: string[] = [];
   renderModule(moviesModule, {
-    at: '/movies',
+    at,
     api: {
       'GET /movies/films': ({ query }) => {
-        if (!query.has('q')) return { films: [], kept: false };
-        asked(query);
-        const films = answer(query);
-        return films instanceof Response ? films : { films, kept: false };
+        const q = query.get('q');
+        if (q === null) return { films: [], kept: false };
+        asked.push(q);
+        return answer(q);
       },
+      'GET /movies/films/{id}': () => filmDetail({ id: 300, title: 'Found film 1' }),
     },
   });
   return asked;
 }
 
-describe('the search tile', () => {
-  it('asks nothing for one letter', async () => {
-    const asked = open(() => found(2));
-    await userEvent.type(box(), 'n');
-    await new Promise((resolve) => setTimeout(resolve, 600));
-    expect(asked).not.toHaveBeenCalled();
+describe('the search tile typing', () => {
+  it.each([
+    { name: 'one letter sends nothing', steps: [{ type: 'n' }, { wait: 800 }], asked: [] },
+    {
+      name: 'two letters send nothing before the pause is over',
+      steps: [{ type: 'ne' }, { wait: 100 }],
+      asked: [],
+    },
+    {
+      name: 'two letters send once the pause passes',
+      steps: [{ type: 'ne' }, { wait: 400 }],
+      asked: ['ne'],
+    },
+    {
+      name: 'typing again inside the pause sends only the whole text',
+      steps: [{ type: 'ne' }, { wait: 100 }, { type: 'mo' }, { wait: 100 }, { wait: 500 }],
+      asked: ['nemo'],
+    },
+    {
+      name: 'a pause longer than 400 ms between words sends each',
+      steps: [{ type: 'ne' }, { wait: 500 }, { type: 'mo' }, { wait: 500 }],
+      asked: ['ne', 'nemo'],
+    },
+  ] as const)('$name', async ({ steps, asked: expected }) => {
+    const asked = open(() => live(found(1)));
+    const user = typer();
+    for (const step of steps) {
+      if ('type' in step) await user.type(box(), step.type);
+      else await pass(step.wait);
+    }
+    expect(asked).toEqual(expected);
   });
 
-  it('asks once for what was typed, after typing pauses, and shows the films', async () => {
-    const asked = open(() => found(2));
-    await userEvent.type(box(), 'nemo');
-    expect(
-      await screen.findByRole('button', { name: 'Found film 1' }, { timeout: 3000 }),
-    ).toBeVisible();
-    expect(asked).toHaveBeenCalledTimes(1);
-    expect(asked.mock.calls[0]?.[0].get('q')).toBe('nemo');
+  it('cuts what is typed to 80 characters', async () => {
+    const asked = open(() => live(found(1)));
+    const user = typer();
+    expect(box()).toHaveAttribute('maxlength', '80');
+    await user.click(box());
+    await user.paste('a'.repeat(90));
+    await pass(400);
+    expect(asked).toHaveLength(1);
+    expect(asked[0]).toHaveLength(80);
+  });
+});
+
+describe('the search tile answers', () => {
+  it('shows the films, with a short line while it searches', async () => {
+    open(() => live(found(2)));
+    await typer().type(box(), 'nemo');
+    expect(screen.getByText('Searching...')).toBeVisible();
+    await pass(400);
+    expect(await screen.findByRole('button', { name: 'Found film 1' })).toBeVisible();
+    expect(screen.queryByText('Searching...')).toBeNull();
   });
 
   it.each([
+    { name: 'nothing found', answer: live([]), words: 'Nothing found for "zz".' },
     {
-      name: 'says so when nothing is found',
-      answer: () => [] as Film[],
-      words: 'Nothing found for "zz".',
+      name: 'not reachable',
+      answer: held([]),
+      words: 'Search cannot reach the movie service right now.',
     },
-    {
-      name: "shows the server's sentence when it refuses",
-      answer: () => refuse(429, 'Too many searches. Try again in a moment.'),
-      words: 'Too many searches. Try again in a moment.',
-    },
-  ])('$name', async ({ answer, words }) => {
-    open(answer);
-    await userEvent.type(box(), 'zz');
-    expect(await screen.findByText(words, undefined, { timeout: 3000 })).toBeVisible();
+  ])('says plainly when $name', async ({ answer, words }) => {
+    open(() => answer);
+    await typer().type(box(), 'zz');
+    await pass(400);
+    expect(await screen.findByText(words)).toBeVisible();
   });
 
-  it('keeps the results on screen while the next search loads', async () => {
-    renderModule(moviesModule, {
-      at: '/movies',
-      api: {
-        'GET /movies/films': async ({ query }) => {
-          const q = query.get('q');
-          if (q === null) return { films: [], kept: false };
-          if (q === 'nemo') return { films: found(1), kept: false };
-          await new Promise((resolve) => setTimeout(resolve, 1200));
-          return { films: [], kept: false };
-        },
-      },
-    });
-    await userEvent.type(box(), 'nemo');
-    await screen.findByRole('button', { name: 'Found film 1' }, { timeout: 3000 });
-    await userEvent.type(box(), 's');
-    await new Promise((resolve) => setTimeout(resolve, 700));
+  it('keeps the last results while the next search loads, saying it is searching', async () => {
+    open((q) => (q === 'nemo' ? live(found(1)) : later(live([]), 2000)));
+    const user = typer();
+    await user.type(box(), 'nemo');
+    await pass(400);
+    await screen.findByRole('button', { name: 'Found film 1' });
+    await user.type(box(), 's');
+    await pass(400);
     expect(screen.getByRole('button', { name: 'Found film 1' })).toBeVisible();
-    expect(
-      await screen.findByText('Nothing found for "nemos".', undefined, { timeout: 4000 }),
-    ).toBeVisible();
+    expect(screen.getByText('Searching...')).toBeVisible();
+    await pass(2000);
+    expect(await screen.findByText('Nothing found for "nemos".')).toBeVisible();
+  });
+
+  it('never lets a slow older answer replace a newer one', async () => {
+    open((q) =>
+      q === 'ne' ? later(live(found(1, 'Old film')), 3000) : live(found(1, 'New film')),
+    );
+    const user = typer();
+    await user.type(box(), 'ne');
+    await pass(400);
+    await user.type(box(), 'mo');
+    await pass(400);
+    expect(await screen.findByRole('button', { name: 'New film 1' })).toBeVisible();
+    await pass(3000);
+    expect(screen.getByRole('button', { name: 'New film 1' })).toBeVisible();
+    expect(screen.queryByRole('button', { name: 'Old film 1' })).toBeNull();
+  });
+
+  it('shows what the server said and holds further searches after too many', async () => {
+    const asked = open((q) =>
+      q === 'ne'
+        ? Response.json(
+            {
+              title: 'Too Many Requests',
+              status: 429,
+              detail: 'Too many searches. Try again in a moment.',
+            },
+            { status: 429, headers: { 'Content-Type': 'application/problem+json' } },
+          )
+        : live(found(1)),
+    );
+    const user = typer();
+    await user.type(box(), 'ne');
+    await pass(400);
+    expect(await screen.findByText('Too many searches. Try again in a moment.')).toBeVisible();
+    await user.type(box(), 'mo');
+    await pass(9000);
+    expect(asked).toEqual(['ne']);
+    await pass(1500);
+    expect(await screen.findByRole('button', { name: 'Found film 1' })).toBeVisible();
+    expect(asked).toEqual(['ne', 'nemo']);
+  });
+
+  it('clears the box with the button, keeps focus there and drops the results at once', async () => {
+    open(() => live(found(1)));
+    const user = typer();
+    await user.type(box(), 'nemo');
+    await pass(400);
+    await screen.findByRole('button', { name: 'Found film 1' });
+    await user.click(screen.getByRole('button', { name: 'Clear search' }));
+    expect(box()).toHaveValue('');
+    expect(box()).toHaveFocus();
+    expect(screen.queryByRole('button', { name: 'Found film 1' })).toBeNull();
+  });
+
+  it('drops the results the moment the text falls under two letters', async () => {
+    open(() => live(found(1)));
+    const user = typer();
+    await user.type(box(), 'ne');
+    await pass(400);
+    await screen.findByRole('button', { name: 'Found film 1' });
+    await user.type(box(), '{Backspace}');
+    expect(screen.queryByRole('button', { name: 'Found film 1' })).toBeNull();
   });
 
   it('opens a found film as a film sheet', async () => {
+    open(() => live(found(1)));
+    await typer().type(box(), 'found');
+    await pass(400);
+    await userEvent
+      .setup({ advanceTimers: vi.advanceTimersByTime })
+      .click(await screen.findByRole('button', { name: 'Found film 1' }));
+    const sheet = await screen.findByRole('dialog', { name: 'Found film 1' });
+    expect(await within(sheet).findByText('1 hr 32 min')).toBeVisible();
+  });
+});
+
+describe('more results than the tile holds', () => {
+  it('opens a sheet with every result, and a result there opens the film', async () => {
+    layout(2 * 40 + 8 + 24);
+    open(() => live(found(6)));
+    const user = typer();
+    await user.type(box(), 'found');
+    await pass(400);
+    const results = await screen.findByRole('list', { name: 'Search results' });
+    const more = results.parentElement;
+    if (!more) throw new Error('the results have no holder');
+    await user.click(within(more).getByRole('button', { name: /Show all 6 films/ }));
+    const sheet = await screen.findByRole('dialog', { name: 'Search: found' });
+    expect(within(sheet).getAllByRole('button', { name: /Found film/ })).toHaveLength(6);
+    await user.click(within(sheet).getByRole('button', { name: 'Found film 1' }));
+    expect(await screen.findByRole('dialog', { name: 'Found film 1' })).toBeVisible();
+  });
+
+  it('says so in the sheet when a search found nothing', async () => {
+    open(() => live([]), '/movies?sheet=movies.shelf&subject=q:zzz');
+    const sheet = await screen.findByRole('dialog', { name: 'Search: zzz' });
+    expect(await within(sheet).findByText('Nothing found for "zzz".')).toBeVisible();
+  });
+});
+
+describe('a search tile stored at a size it no longer offers', () => {
+  it('still draws the box and searches', async () => {
     renderModule(moviesModule, {
       at: '/movies',
       api: {
+        'GET /boards/{key}': () =>
+          board({
+            key: 'movies',
+            isArranged: true,
+            items: [{ id: 'movies.search', widget: 'movies.search', size: '2x1' }],
+          }),
         'GET /movies/films': ({ query }) =>
-          query.has('q') ? { films: found(1), kept: false } : { films: [], kept: false },
-        'GET /movies/films/{id}': () => filmDetail({ id: 300, title: 'Found film 1' }),
+          query.has('q') ? live(found(1)) : { films: [], kept: false },
       },
     });
-    await userEvent.type(box(), 'found');
-    await userEvent.click(
-      await screen.findByRole('button', { name: 'Found film 1' }, { timeout: 3000 }),
-    );
-    const sheet = await screen.findByRole('dialog', { name: 'Found film 1' });
-    expect(await within(sheet).findByText('1 hr 32 min')).toBeVisible();
+    await typer().type(box(), 'found');
+    await pass(400);
+    expect(await screen.findByText(/Found film 1|1 films?/)).toBeVisible();
   });
 });
