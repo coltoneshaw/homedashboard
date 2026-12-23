@@ -91,6 +91,7 @@ func TestReadsOfOneKeyMadeAtOnceMakeOneCall(t *testing.T) {
 }
 
 func TestAKeyFailingForMoreThanTheCeilingErrorsWithoutPanic(t *testing.T) {
+	t.Parallel()
 	var c cache[int]
 	ctx := context.Background()
 	t0 := time.Now()

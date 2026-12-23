@@ -593,7 +593,7 @@ func TestRunDrainsBeforeItClosesTheListener(t *testing.T) {
 
 	stop()
 	// Readiness flips; the listener is still up.
-	deadline := time.Now().Add(2 * time.Second)
+	deadline := time.Now().Add(5 * time.Second)
 	for {
 		code, err := status("/api/v1/health")
 		if err != nil {

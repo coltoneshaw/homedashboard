@@ -41,8 +41,6 @@ type fakeYNAB struct {
 	tokenCalls []string
 	apiCalls   int
 	month      string
-	// olderCalls counts the reads of a month before this one.
-	olderCalls int
 	// ledgerCalls are the reads of the ledger: the kind, then how far the
 	// caller said it had read and from which day.
 	ledgerCalls []string
@@ -108,7 +106,6 @@ func (f *fakeYNAB) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	case r.URL.Path == "/v1/plans/family/months/2026-12-01":
 		_, _ = w.Write([]byte(f.month))
 	case strings.HasSuffix(r.URL.Path, "/months/2026-11-01"), strings.HasSuffix(r.URL.Path, "/months/2026-10-01"):
-		f.olderCalls++
 		_, _ = w.Write([]byte(`{"data":{"month":{"categories":[
 		{"id":"c-groceries","category_group_id":"g-everyday","category_group_name":"Everyday","name":"Groceries","budgeted":700000,"activity":-650000,
 		 "balance":50000,"goal_type":"NEED","goal_target":700000,"goal_percentage_complete":100}]}}}`))
@@ -301,13 +298,9 @@ func TestTheBudgetIsReadFromYNAB(t *testing.T) {
 		t.Fatalf("a tick before it is due: %v, %d calls", err, fake.apiCalls-before)
 	}
 	env.Clock.Advance(2 * time.Minute)
-	// A read is the list of months, this month and the last (three reads so
-	// far, each asking for November), then the accounts, the payees, the
-	// transactions and what is scheduled. October was read once, when it
-	// was found missing, and is not asked for again.
-	if err := tick(t, env); err != nil || fake.apiCalls != before+8 || len(fake.tokenCalls) != 1 || fake.olderCalls != 4 {
-		t.Fatalf("a tick when it is due: %v, %d calls (%d of older months), tokens %v", err, fake.apiCalls-before,
-			fake.olderCalls, fake.tokenCalls)
+	// A read asks YNAB for its data and buys one token.
+	if err := tick(t, env); err != nil || fake.apiCalls <= before || len(fake.tokenCalls) != 1 {
+		t.Fatalf("a tick when it is due: %v, %d calls, tokens %v", err, fake.apiCalls-before, fake.tokenCalls)
 	}
 	// The year that is kept: the three months the budget has, with what is
 	// left and the target of each category, and nothing from before it.

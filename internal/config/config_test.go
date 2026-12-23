@@ -23,6 +23,7 @@ func clearEnv(t *testing.T) {
 }
 
 func TestFromEnvRequiresDatabaseURL(t *testing.T) {
+	// Not parallel: it sets environment variables.
 	clearEnv(t)
 	t.Setenv("DATABASE_URL", "")
 	if _, err := FromEnv(); !errors.Is(err, ErrNoDatabaseURL) {
@@ -31,6 +32,7 @@ func TestFromEnvRequiresDatabaseURL(t *testing.T) {
 }
 
 func TestFromEnvDefaults(t *testing.T) {
+	// Not parallel: it sets environment variables.
 	clearEnv(t)
 	cfg, err := FromEnv()
 	if err != nil {
@@ -55,6 +57,7 @@ func TestFromEnvDefaults(t *testing.T) {
 }
 
 func TestFromEnvRefusesAnUnreadableBool(t *testing.T) {
+	// Not parallel: it sets environment variables.
 	for _, key := range []string{"MIGRATE_ON_START", "COOKIE_SECURE", "AUTH_SSO_ENABLED"} {
 		t.Run(key, func(t *testing.T) {
 			clearEnv(t)
@@ -67,6 +70,7 @@ func TestFromEnvRefusesAnUnreadableBool(t *testing.T) {
 }
 
 func TestFromEnvRefusesAnUnknownLogFormat(t *testing.T) {
+	// Not parallel: it sets environment variables.
 	clearEnv(t)
 	t.Setenv("LOG_FORMAT", "yaml")
 	if _, err := FromEnv(); err == nil {
@@ -77,6 +81,7 @@ func TestFromEnvRefusesAnUnknownLogFormat(t *testing.T) {
 const goodSecret = "0123456789abcdef0123456789abcdef"
 
 func TestFromEnvRefusesSSOWithoutASecretOrProxies(t *testing.T) {
+	// Not parallel: it sets environment variables.
 	cases := []struct {
 		name, secret, proxies, wantErr string
 	}{
@@ -106,6 +111,7 @@ func TestFromEnvRefusesSSOWithoutASecretOrProxies(t *testing.T) {
 }
 
 func TestFromEnvReadsSSO(t *testing.T) {
+	// Not parallel: it sets environment variables.
 	clearEnv(t)
 	t.Setenv("AUTH_SSO_ENABLED", "true")
 	t.Setenv("AUTH_SSO_PROXY_SECRET", goodSecret)
@@ -129,6 +135,7 @@ func TestFromEnvReadsSSO(t *testing.T) {
 }
 
 func TestFromEnvReadsTheClockAndTimeouts(t *testing.T) {
+	// Not parallel: it sets environment variables.
 	clearEnv(t)
 	t.Setenv("APP_ENV", "dev")
 	t.Setenv("CLOCK_FIXED", "2026-12-14T10:05:00-06:00")
@@ -162,6 +169,7 @@ func TestFromEnvReadsTheClockAndTimeouts(t *testing.T) {
 }
 
 func TestFromEnvPublicURL(t *testing.T) {
+	// Not parallel: it sets environment variables.
 	cases := []struct {
 		listen, public, want string
 	}{
@@ -193,6 +201,7 @@ func TestFromEnvPublicURL(t *testing.T) {
 // A stand-in is off unless its variable is set, and a value that is not an
 // address is refused. The two are read the same way and do not touch each other.
 func TestMockURLs(t *testing.T) {
+	// Not parallel: it sets environment variables.
 	for _, mock := range []struct {
 		env   string
 		read  func(Config) string
@@ -226,6 +235,7 @@ func TestMockURLs(t *testing.T) {
 }
 
 func TestFromEnvShutdownTimeout(t *testing.T) {
+	// Not parallel: it sets environment variables.
 	for _, tc := range []struct {
 		name, value string
 		want        time.Duration
@@ -262,6 +272,7 @@ func TestFromEnvShutdownTimeout(t *testing.T) {
 }
 
 func TestFromEnvDrainDelay(t *testing.T) {
+	// Not parallel: it sets environment variables.
 	for _, tc := range []struct {
 		name, value string
 		want        time.Duration
@@ -297,6 +308,7 @@ func TestFromEnvDrainDelay(t *testing.T) {
 }
 
 func TestMigrateFromEnv(t *testing.T) {
+	// Not parallel: it sets environment variables.
 	tests := []struct {
 		name    string
 		env     map[string]string
@@ -343,6 +355,7 @@ func TestMigrateFromEnv(t *testing.T) {
 }
 
 func TestFromEnvReadsTrustedProxies(t *testing.T) {
+	// Not parallel: it sets environment variables.
 	cases := []struct {
 		name, value string
 		want        int
@@ -372,6 +385,7 @@ func TestFromEnvReadsTrustedProxies(t *testing.T) {
 // TestFromEnvFixedClockNeedsDevOrTest holds that a stopped clock, under which
 // sessions and lockouts never expire, is refused outside dev and test.
 func TestFromEnvFixedClockNeedsDevOrTest(t *testing.T) {
+	// Not parallel: it sets environment variables.
 	for _, tc := range []struct {
 		name, env, clock string
 		ok               bool

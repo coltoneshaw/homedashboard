@@ -6,6 +6,7 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"reflect"
 	"slices"
 	"strings"
 	"sync"
@@ -754,11 +755,14 @@ func TestEventsAreWrittenToGoogle(t *testing.T) {
 		made.TimeLabel == "" {
 		t.Fatalf("the event that was added: %+v", made)
 	}
-	want := `POST /calendar/v3/calendars/family@group.example.test/events ` +
-		`{"summary":"Picnic","start":{"date":null,"dateTime":"2026-12-19T12:00:00-06:00"},"end":{"date":null,"dateTime":"2026-12-19T14:00:00-06:00"}}`
-	if len(fake.writes) != 1 || fake.writes[0] != want {
-		t.Fatalf("what Google was given:\n%v\nwant\n%s", fake.writes, want)
+	if len(fake.writes) != 1 {
+		t.Fatalf("what Google was given: %v", fake.writes)
 	}
+	wantGoogleWrite(t, fake.writes[0], "POST /calendar/v3/calendars/family@group.example.test/events", map[string]any{
+		"summary": "Picnic",
+		"start":   map[string]any{"date": nil, "dateTime": "2026-12-19T12:00:00-06:00"},
+		"end":     map[string]any{"date": nil, "dateTime": "2026-12-19T14:00:00-06:00"},
+	})
 	week := func() map[string]wire.CalendarEvent {
 		t.Helper()
 		out := map[string]wire.CalendarEvent{}
@@ -821,11 +825,11 @@ func TestEventsAreWrittenToGoogle(t *testing.T) {
 	if got := apitest.Decode[wire.CalendarEvent](t, resp); got.Title != "Picnic weekend" || !got.IsAllDay || got.EntryID != made.EntryID {
 		t.Fatalf("the event that was changed: %+v", got)
 	}
-	want = `PATCH /calendar/v3/calendars/family@group.example.test/events/made-1 ` +
-		`{"summary":"Picnic weekend","start":{"date":"2026-12-19","dateTime":null},"end":{"date":"2026-12-21","dateTime":null}}`
-	if fake.writes[len(fake.writes)-1] != want {
-		t.Fatalf("what Google was given:\n%s\nwant\n%s", fake.writes[len(fake.writes)-1], want)
-	}
+	wantGoogleWrite(t, fake.writes[len(fake.writes)-1], "PATCH /calendar/v3/calendars/family@group.example.test/events/made-1", map[string]any{
+		"summary": "Picnic weekend",
+		"start":   map[string]any{"date": "2026-12-19", "dateTime": nil},
+		"end":     map[string]any{"date": "2026-12-21", "dateTime": nil},
+	})
 	apitest.WantStatus(t, apitest.Do(t, env.AsParent(t), http.MethodPut, change, wire.CalendarEventInput{
 		Title: "Backwards", Start: picnic.End, End: picnic.Start,
 	}), http.StatusUnprocessableEntity)
@@ -1157,5 +1161,19 @@ func TestTheEventsSayWhoseCalendarIsNotConnected(t *testing.T) {
 	}
 	if list, _ = read(); len(list.NotConnected) != 0 {
 		t.Fatalf("recovered: %+v", list.NotConnected)
+	}
+}
+
+// wantGoogleWrite checks a recorded write ("METHOD path body") by what it
+// says: the request line and the JSON the body decodes to, not its bytes.
+func wantGoogleWrite(t *testing.T, got, line string, body map[string]any) {
+	t.Helper()
+	head, raw, ok := strings.Cut(got, " {")
+	if !ok || head != line {
+		t.Fatalf("what Google was given: %q, want %q", got, line)
+	}
+	var decoded map[string]any
+	if err := json.Unmarshal([]byte("{"+raw), &decoded); err != nil || !reflect.DeepEqual(decoded, body) {
+		t.Fatalf("what Google was given: %v (%v), want %v", decoded, err, body)
 	}
 }

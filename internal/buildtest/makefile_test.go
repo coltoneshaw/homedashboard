@@ -45,6 +45,7 @@ func runMake(t *testing.T, extraEnv []string, args ...string) (string, error) {
 }
 
 func TestTestDBProjectCannotBeSetFromOutside(t *testing.T) {
+	t.Parallel()
 	for _, tc := range []struct {
 		name string
 		env  []string
@@ -67,6 +68,7 @@ func TestTestDBProjectCannotBeSetFromOutside(t *testing.T) {
 }
 
 func TestTestDBProjectWithWorkerIsTheWorkers(t *testing.T) {
+	t.Parallel()
 	out, err := runMake(t, nil, "test-db-down", "WORKER=3")
 	if err != nil {
 		t.Fatalf("make failed: %v\n%s", err, out)
@@ -130,6 +132,7 @@ func assertCleanRecipe(t *testing.T, name, out string) {
 var modes = [][]string{{}, {"-k"}, {"-j4"}, {"-o", "worker-guard"}, {"-o", "dev-db-name-check"}, {"-i"}}
 
 func TestDestructiveTargetsRefuseTheHouseholdDatabase(t *testing.T) {
+	t.Parallel()
 	for _, d := range destructive {
 		for _, m := range modes {
 			args := append(append(append([]string{}, m...), d.args...), "DEV_DB=homedashboard")
@@ -147,6 +150,7 @@ func TestDestructiveTargetsRefuseTheHouseholdDatabase(t *testing.T) {
 }
 
 func TestDestructiveTargetsRefuseADatabaseURLFromOutside(t *testing.T) {
+	t.Parallel()
 	const url = "postgres://homedashboard:homedashboard@127.0.0.1:5440/homedashboard?sslmode=disable"
 	for _, d := range destructive {
 		for _, src := range []string{"environment", "command line"} {
@@ -169,6 +173,7 @@ func TestDestructiveTargetsRefuseADatabaseURLFromOutside(t *testing.T) {
 }
 
 func TestWorktreeDatabaseStillWorks(t *testing.T) {
+	t.Parallel()
 	for _, d := range destructive {
 		t.Run(d.name, func(t *testing.T) {
 			args := append(append([]string{}, d.args...), "DEV_DB=homedashboard_goals_p3_4")
@@ -189,6 +194,7 @@ func TestWorktreeDatabaseStillWorks(t *testing.T) {
 }
 
 func TestSeedWithoutResetIsNotGuarded(t *testing.T) {
+	t.Parallel()
 	out, err := runMake(t, nil, "seed", "DEV_DB=homedashboard")
 	if err != nil {
 		t.Fatalf("seed without --reset is not guarded: %v\n%s", err, out)
@@ -196,6 +202,7 @@ func TestSeedWithoutResetIsNotGuarded(t *testing.T) {
 }
 
 func TestHouseholdOptIn(t *testing.T) {
+	t.Parallel()
 	out, err := runMake(t, nil, "migrate-down", "DEV_DB=homedashboard", "HOUSEHOLD_OK=yes")
 	if err != nil {
 		t.Fatalf("HOUSEHOLD_OK=yes on the command line must allow it: %v\n%s", err, out)
@@ -329,6 +336,7 @@ func TestHouseholdOptIn(t *testing.T) {
 }
 
 func TestAllowedRunsWithWorkerPrintTheRecipeOnly(t *testing.T) {
+	t.Parallel()
 	for _, d := range destructive {
 		t.Run(d.name, func(t *testing.T) {
 			out, err := runMake(t, nil, append(append([]string{}, d.args...), "WORKER=3")...)
@@ -344,6 +352,7 @@ func TestAllowedRunsWithWorkerPrintTheRecipeOnly(t *testing.T) {
 // WORKER the way the server's does. Each stand-in's own variable asks for the
 // check on the server's targets, and the stand-in's own targets always do.
 func TestMockAddr(t *testing.T) {
+	t.Parallel()
 	for _, bad := range []string{"nope", "127.0.0.1:abc", "a b:1", "127.0.0.1:8500;x"} {
 		for _, args := range [][]string{
 			{"mock-ynab"},
@@ -424,6 +433,7 @@ func TestK8sCheckIsInTheGateWithPinnedTools(t *testing.T) {
 // another stack's. Every refusal is checked by dry run, with or without
 // WORKER, and under the flags that would skip a recipe's checks.
 func TestComposeSmokeRefusesOtherStacks(t *testing.T) {
+	t.Parallel()
 	for _, tc := range []struct {
 		name string
 		args []string
