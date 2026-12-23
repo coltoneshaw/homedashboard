@@ -411,7 +411,7 @@ function Actions({
           {said}
         </Text>
       ) : null}
-      {found && !test.isPending ? (
+      {found && !test.isPending && found.tone !== 'error' ? (
         <Text size="sm" tone={found.tone === 'success' ? 'quiet' : 'attention'} role="status">
           {found.words}
         </Text>
@@ -570,14 +570,9 @@ function IntegrationRow({
         {back ? <Callout kind={back.kind} title={back.title} /> : null}
         {integration.failure ? (
           <Callout kind="error" title="The last try failed">
-            <Stack gap={4}>
-              <Text>{integration.failure}</Text>
-              {integration.failureKind ? (
-                <Text size="sm">
-                  {toDoAfter(integration.failureKind, integration.failureMissing)}
-                </Text>
-              ) : null}
-            </Stack>
+            {integration.failureKind
+              ? toDoAfter(integration.failureKind, integration.failureMissing)
+              : integration.failure}
           </Callout>
         ) : null}
         <SignIn integration={integration} />

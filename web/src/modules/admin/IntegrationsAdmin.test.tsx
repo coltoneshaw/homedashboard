@@ -374,15 +374,6 @@ describe('IntegrationsAdmin', () => {
   it.each([
     [{ state: 'connected' }, 'Answered.'],
     [{ state: 'notSetUp' }, 'Not set up yet. Set the address and keys first.'],
-    [{ state: 'wrongKey' }, 'The key was refused. Type it again under Keys, or connect again.'],
-    [
-      { state: 'missingPermission', missing: 'items.read' },
-      'The key works but is not allowed to do this. Give it items.read.',
-    ],
-    [
-      { state: 'unreachable' },
-      'It did not answer. Check the address and that the service is running.',
-    ],
   ] as const)('tests the connection and says what came back: %j', async (answer, words) => {
     stubApi({
       'GET /modules': () => ({ modules: [] }),
@@ -393,6 +384,39 @@ describe('IntegrationsAdmin', () => {
     await userEvent.click(await screen.findByRole('button', { name: 'Test' }));
     expect(await screen.findByText(words)).toBeVisible();
   });
+
+  it.each([
+    ['wrongKey', '', 'The key was refused. Type it again under Keys, or connect again.'],
+    [
+      'missingPermission',
+      'items.read',
+      'The key works but is not allowed to do this. Give it items.read.',
+    ],
+    ['unreachable', '', 'It did not answer. Check the address and that the service is running.'],
+  ] as const)(
+    'a failed test says what to do once, in the failure box: %s',
+    async (kind, missing, words) => {
+      let kept = integration();
+      stubApi({
+        'GET /modules': () => ({ modules: [] }),
+        'GET /integrations': () => ({ integrations: [kept] }),
+        'POST /integrations/{key}/test': () => {
+          kept = integration({
+            state: 'failing',
+            failure: 'It did not work.',
+            failureKind: kind,
+            failureMissing: missing,
+          });
+          return integrationTest({ state: kind, missing });
+        },
+      });
+      renderUi(<AdminPage />, { route: '/integrations', surface: 'admin' });
+      await userEvent.click(await screen.findByRole('button', { name: 'Test' }));
+      expect(await screen.findByText('The last try failed')).toBeVisible();
+      expect(screen.getAllByText(words)).toHaveLength(1);
+      expect(screen.queryByText('It did not work.')).toBeNull();
+    },
+  );
 
   it.each([
     [422, 'That address is not valid.'],
@@ -416,7 +440,7 @@ describe('IntegrationsAdmin', () => {
       'The key works but is not allowed to do this. Give it items.read.',
     ],
     ['unreachable', '', 'It did not answer. Check the address and that the service is running.'],
-  ] as const)('says what to do about a stored failure: %s', async (kind, missing, words) => {
+  ] as const)('says what to do about a stored failure, once: %s', async (kind, missing, words) => {
     stubApi({
       'GET /modules': () => ({ modules: [] }),
       'GET /integrations': () => ({
@@ -431,7 +455,7 @@ describe('IntegrationsAdmin', () => {
       }),
     });
     renderUi(<AdminPage />, { route: '/integrations', surface: 'admin' });
-    expect(await screen.findByText(words)).toBeVisible();
+    expect(await screen.findAllByText(words)).toHaveLength(1);
   });
 
   it.each([
