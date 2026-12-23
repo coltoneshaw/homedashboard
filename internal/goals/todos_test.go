@@ -82,7 +82,7 @@ func TestTickingAGoalTodoLogsAndUnTickingVoids(t *testing.T) {
 	if len(entries) != 1 || !entries[0].IsVoided {
 		t.Errorf("after un-ticking the goal holds %+v, want the entry voided", entries)
 	}
-	if want := []string{"goals.entry.logged: goals,todos,people", "goals.entry.voided: goals,todos,people"}; !slices.Equal(published(), want) {
+	if want := []string{"goals.entry.logged: goals,todos,people", "log.added: log", "goals.entry.voided: goals,todos,people"}; !slices.Equal(published(), want) {
 		t.Errorf("published %q, want %q", published(), want)
 	}
 

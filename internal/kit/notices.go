@@ -42,6 +42,7 @@ func ForParents() RaiseOption {
 // to attention and Count to one. Only a new notice goes out to webhooks, so
 // a count ticking from 2 to 3 does not buzz a phone again. The audience is
 // part of the name: a notice for everyone and one for parents never meet.
+// A new notice about a person also goes in their log, for the same audience.
 func Raise(ctx context.Context, d home.Deps, p store.NoticeParams, opts ...RaiseOption) (store.Notice, error) {
 	for _, o := range opts {
 		o(&p)
@@ -63,6 +64,9 @@ func Raise(ctx context.Context, d home.Deps, p store.NoticeParams, opts ...Raise
 		e.Type, e.Data = "notice.raised", WireNotice(&n)
 	}
 	d.Bus.Publish(ctx, e)
+	if isNew {
+		logNotice(ctx, d, &n)
+	}
 	return n, nil
 }
 

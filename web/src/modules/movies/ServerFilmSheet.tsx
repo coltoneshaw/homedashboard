@@ -3,6 +3,7 @@ import type { FilmDetail } from '@/lib/wire';
 import { useFamily } from '@/shared/board';
 import { Badge, PersonAvatar, Sheet, Text } from '@/shared/ds';
 import { QueryState } from '@/shared/ui/QueryState';
+import { AskButton } from './AskButton';
 import { FilmPoster } from './FilmPoster';
 import { TmdbCredit } from './TmdbCredit';
 import { useFilm } from './useFilm';
@@ -74,6 +75,7 @@ function FilmBody({ film }: { film: FilmDetail }) {
               <Text>{`${askedBy} asked`}</Text>
             </Group>
           ) : null}
+          <AskButton film={film} size="lg" />
         </Stack>
       </Stack>
     </Flex>

@@ -343,10 +343,10 @@ func (s *Server) authenticate(api huma.API) func(ctx huma.Context, next func(hum
 			_ = huma.WriteErr(api, ctx, http.StatusForbidden, detail)
 			return
 		}
-		// A write marked kit.NeedsPIN takes a parent's PIN on the request
-		// itself at an enrolled screen, even from a parent signed in there.
-		// A parent the household's sign-in named on this very request has
-		// no screen and passes. docs/api.md, "A parent's PIN on one write".
+		// A write marked kit.NeedsPIN needs a typed PIN behind it
+		// (kit.PINSuffices): a parent signed in here by PIN, a parent's PIN
+		// on this request, or the household's sign-in naming a parent.
+		// docs/api.md, "A write a typed PIN stands behind".
 		p := id.Principal
 		fresh := write && carried && id.Device != nil && p.Kind == auth.KindPIN && p.Parent()
 		if fresh {
@@ -354,9 +354,9 @@ func (s *Server) authenticate(api huma.API) func(ctx huma.Context, next func(hum
 			// that needs the PIN for only part of a write asks kit.RequirePIN.
 			ctx = huma.WithContext(ctx, kit.WithFreshPIN(ctx.Context()))
 		}
-		if write && kit.TakesPIN(ctx.Operation()) {
+		if ask, marked := kit.TakesPIN(ctx.Operation()); write && marked {
 			switch {
-			case kit.PINSuffices(fresh, p):
+			case kit.PINSuffices(ask, fresh, p):
 			case p.CanStepUp():
 				_ = kit.WriteParentNeeded(api, ctx)
 				return
@@ -508,16 +508,49 @@ func (s *Server) sameOrigin(origin, host string) bool {
 // has answered without an error and before the answer is written: a screen
 // never hears of a change the server refused, and whoever made the change
 // has been told of it by the time they hear back.
+//
+// It also writes what a write's handler logged for people (kit.Logs), at the
+// same moment and only then, so a refused or failed write logs nothing and a
+// read never logs. A write that logged then tells log.added on the log
+// topic, after its own event, which it leaves as it is.
 func (s *Server) tell(ctx huma.Context, next func(huma.Context)) {
-	what, ok := kit.ToldBy(ctx.Operation())
-	if !ok || what.Event == "" {
+	if m := ctx.Method(); m == http.MethodGet || m == http.MethodHead || m == http.MethodOptions {
 		next(ctx)
 		return
 	}
-	with, saying := kit.WithSaying(ctx.Context())
+	what, tells := kit.ToldBy(ctx.Operation())
+	tells = tells && what.Event != ""
+	module, _ := kit.ModuleOf(ctx.Operation())
+	if module == "" {
+		module = platformModule
+	}
+	with, lines := kit.WithLogLines(ctx.Context(), module)
+	var saying *kit.Saying
+	if tells {
+		with, saying = kit.WithSaying(with)
+	}
 	next(&toldRequest{request: huma.WithContext(ctx, with), publish: func() {
-		s.bus.Publish(with, events.Event{Type: what.Event, Topics: what.Topics, Data: saying.Data})
+		if tells {
+			s.bus.Publish(with, events.Event{Type: what.Event, Topics: what.Topics, Data: saying.Data})
+		}
+		if s.writeLog(with, lines()) {
+			s.bus.Publish(with, events.Event{Type: kit.LogAdded, Topics: []string{kit.LogTopic}})
+		}
 	}})
+}
+
+// writeLog stores what a write logged and says whether it stored anything.
+// The caller may have gone; what they did is still owed to the log, and a
+// log that cannot be written does not undo the write.
+func (s *Server) writeLog(ctx context.Context, entries []store.PersonLogEntry) bool {
+	if len(entries) == 0 {
+		return false
+	}
+	if err := kit.WriteLog(context.WithoutCancel(ctx), s.home, entries); err != nil {
+		kit.Log(ctx, s.log).Error("could not write a person's log", "error", err)
+		return false
+	}
+	return true
 }
 
 // request is huma's, under a name that can be embedded beside its own

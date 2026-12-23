@@ -5,6 +5,7 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -137,7 +138,7 @@ func TestFirstSyncMapsTheAwkwardRecipes(t *testing.T) {
 		firstName, firstText, qty0 string
 	}{
 		{"Weekend pancakes", 15, 90, 4, 3, 1, "Flour", "2 cups flour", "2"},
-		{"Garden soup", 0, 0, 1, 2, 0, "a good handful of parsley", "a good handful of parsley", ""},
+		{"Garden soup", 0, 0, 1, 4, 0, "a good handful of parsley", "a good handful of parsley", ""},
 	} {
 		t.Run(tc.title, func(t *testing.T) {
 			s := w.recipes(t)[tc.title]
@@ -508,5 +509,53 @@ func TestAnArchivedRecipeKeepsNoPictures(t *testing.T) {
 	w.sync(t)
 	if n := count(t, w.env, "meal_recipe_images"); n != 0 {
 		t.Errorf("%d pictures kept for an archived recipe", n)
+	}
+}
+
+func TestAnUnparsedLineIsReadAtSyncAndScalesWithServings(t *testing.T) {
+	t.Parallel()
+	w := newWorld(t, mealie.Token, "")
+	w.sync(t)
+	id := w.recipes(t)["Garden soup"].ID
+	r := read(t, w.env, id, "?servings=3")
+	type got struct{ name, text, qty, unit, note string }
+	have := make([]got, 0, len(r.Ingredients))
+	for _, g := range r.Ingredients {
+		q := ""
+		if g.Quantity != nil {
+			q = *g.Quantity
+		}
+		have = append(have, got{g.Name, g.Text, q, g.Unit, g.Note})
+	}
+	want := []got{
+		{"a good handful of parsley", "a good handful of parsley", "", "", ""},
+		{"whatever vegetables are left", "whatever vegetables are left", "", "", ""},
+		{"chopped carrots", "2 cups chopped carrots, peeled", "6", "cup", "peeled"},
+		{"tomatoes", "1 (14 oz) can tomatoes", "3", "can", "14 oz"},
+	}
+	if !slices.Equal(have, want) {
+		t.Errorf("ingredients = %+v, want %+v", have, want)
+	}
+}
+
+func TestAKeptLineTheParserNowReadsIsFetchedOnceMore(t *testing.T) {
+	t.Parallel()
+	w := newWorld(t, mealie.Token, "")
+	w.sync(t)
+	id := w.recipes(t)["Garden soup"].ID
+	// As the recipe was kept before the parser: the line, nothing read.
+	exec(t, w.env, `UPDATE meal_recipe_ingredients SET quantity_milli = NULL, unit = '', name = original_text, note = ''
+		WHERE recipe_id = $1 AND original_text LIKE '2 cups%'`, id)
+	before := w.mock.Calls("/api/recipes/garden-soup")
+	w.sync(t)
+	if got := w.mock.Calls("/api/recipes/garden-soup"); got != before+1 {
+		t.Fatalf("garden soup fetched %d times after, %d before: want one more", got, before)
+	}
+	w.sync(t)
+	if got := w.mock.Calls("/api/recipes/garden-soup"); got != before+1 {
+		t.Errorf("a recipe with every readable line read was fetched again: %d, want %d", got, before+1)
+	}
+	if q := read(t, w.env, id, "").Ingredients[2].Quantity; q == nil || *q != "2" {
+		t.Errorf("the carrots amount = %v, want 2", q)
 	}
 }

@@ -40,24 +40,43 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
-          # The merge base needs the history of both sides.
+          # The merge base needs the history of both sides. On a pull request
+          # this is the merge commit, whose parents are the base and the head.
           fetch-depth: 0
           persist-credentials: false
 
       - id: decide
         env:
-          BASE: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.sha || '' }}
           HEAD_SHA: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.sha || '' }}
+        # On a pull request the checkout is the merge commit, so the Makefile
+        # is main's with the pull request on top and a head from before the
+        # filter still works. Its first parent is the base it was merged onto,
+        # which is the base used: the event's base.sha can lag behind it.
+        # make ci-changes reads the deciding script from that base and diffs
+        # base...head, the pull request's own files.
         run: |
-          set -euo pipefail
-          if [ -n "$HEAD_SHA" ]; then git checkout --quiet --detach "$HEAD_SHA"; fi
-          out=$(make --no-print-directory -s ci-changes CHANGES_BASE="$BASE")
+          set -uo pipefail
+          fail() {
+            echo "::error::$1"
+            { echo "**The change filter failed, so the four summaries fail.**"; echo; echo "$1"; } >> "$GITHUB_STEP_SUMMARY"
+            exit 1
+          }
+          BASE=
+          if [ -n "$HEAD_SHA" ]; then
+            [ "$(git rev-parse -q --verify 'HEAD^2' 2>/dev/null)" = "$HEAD_SHA" ] \
+              || fail "The checkout is not this pull request's merge commit (its second parent is not $HEAD_SHA)."
+            BASE=$(git rev-parse 'HEAD^1') || fail "The merge commit has no first parent."
+          fi
+          if ! out=$(make --no-print-directory -s ci-changes CHANGES_BASE="$BASE" CHANGES_HEAD="$HEAD_SHA" 2>&1); then
+            echo "$out"
+            fail "make ci-changes failed: $(printf '%s' "$out" | grep -m1 '!!' | tr -cd 'A-Za-z0-9 .,:/!_-' | cut -c1-200). If the branch is far behind main, merge main and push."
+          fi
           echo "$out"
           # Only the five known lines reach the output, each once.
           if printf '%s\n' "$out" | grep -qvxE '(go_test|web_test|e2e|image)=(true|false)|reason=[A-Za-z0-9 ,:.-]*' \
             || [ "$(printf '%s\n' "$out" | cut -d= -f1 | sort -u | wc -l)" != 5 ] \
             || [ "$(printf '%s\n' "$out" | wc -l)" != 5 ]; then
-            echo "::error::ci-changes printed something other than its five lines"; exit 1
+            fail "ci-changes printed something other than its five lines."
           fi
           echo "$out" >> "$GITHUB_OUTPUT"
           { echo '```'; echo "$out"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"

@@ -36,10 +36,10 @@ func (s *Server) registerPeople(api huma.API) {
 		auth.CapParent, kit.Describe("Answers 409 when something still belongs to them; set them inactive instead."), kit.Tells("person.deleted", "people")),
 		s.deletePerson)
 	huma.Register(api, kit.Op("set-person-pin", http.MethodPut, "/people/{id}/pin", "Set a person's PIN", "People",
-		auth.CapParent, kit.Describe("A parent who already has a PIN is the only one who may change it (403)."), kit.Tells("person.updated", "people")),
+		auth.CapParent, kit.NeedsPIN(kit.EveryTime), kit.Describe("A parent who already has a PIN is the only one who may change it (403)."), kit.Tells("person.updated", "people")),
 		s.setPersonPin)
 	huma.Register(api, kit.Op("clear-person-pin", http.MethodDelete, "/people/{id}/pin", "Remove a person's PIN", "People",
-		auth.CapParent, kit.Describe("A parent who has a PIN is the only one who may remove it (403)."), kit.Tells("person.updated", "people")),
+		auth.CapParent, kit.NeedsPIN(kit.EveryTime), kit.Describe("A parent who has a PIN is the only one who may remove it (403)."), kit.Tells("person.updated", "people")),
 		s.clearPersonPin)
 
 	huma.Register(api, kit.Op("list-pillars", http.MethodGet, "/pillars", "The pillars goals hang from", "Goals",

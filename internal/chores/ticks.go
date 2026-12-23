@@ -144,6 +144,7 @@ func (s *Service) tickJob(ctx context.Context, id int64, date dates.Date, named 
 	case err != nil:
 		return change{}, fmt.Errorf("chores: tick job %d: %w", j.ID, err)
 	}
+	kit.Logs(ctx, jobLine(&j, credit, "done", j.Stars))
 	item, err := s.itemOn(ctx, &j, date)
 	return change{item: item, added: j.Stars}, err
 }
@@ -199,8 +200,34 @@ func (s *Service) giveBack(ctx context.Context, j *job, t *tick, date dates.Date
 	if err = kit.When(err, store.ErrInsufficientStars, spentSentence); err != nil {
 		return change{}, fmt.Errorf("chores: untick job %d: %w", j.ID, err)
 	}
+	kit.Logs(ctx, jobLine(j, t.PersonID, "undone", -t.Stars))
 	item, err := s.itemOn(ctx, j, date)
 	return change{item: item, added: -t.Stars}, err
+}
+
+// jobLine is what a tick or an un-tick says in the person's log. A job and
+// its stars are the family's, but a person's totals are the race's to hide,
+// so the entry is about that person's place in it, cut as the race is.
+func jobLine(j *job, personID int64, kind string, stars int) kit.LogLine {
+	title := "Done: " + j.Title
+	if kind == "undone" {
+		title = "Taken back: " + j.Title
+	}
+	if stars != 0 {
+		title += fmt.Sprintf(" (%+d %s)", stars, starWord(stars))
+	}
+	return kit.LogLine{
+		PersonID: personID, Kind: kind, Title: title, Thing: personRaceThing(personID),
+		Link: &kit.LogLink{Module: ID, Key: strconv.FormatInt(j.ID, 10)},
+	}
+}
+
+// starWord is star or stars for a count.
+func starWord(n int) string {
+	if n == 1 || n == -1 {
+		return "star"
+	}
+	return "stars"
 }
 
 // tickDate reads the date a tick is for, and what today is.

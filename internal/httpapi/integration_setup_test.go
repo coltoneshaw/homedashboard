@@ -61,7 +61,8 @@ func TestSettingsAndAKeyAreKeptTogetherWithOnePIN(t *testing.T) {
 		kept         bool
 	}{
 		{"a parent at an enrolled screen with the PIN", func(t *testing.T, w *secretsWorld) *apitest.Client { return withPIN(w.alex, alexPIN) }, http.StatusOK, false, true},
-		{"the same without the PIN", func(t *testing.T, w *secretsWorld) *apitest.Client { return w.alex }, http.StatusForbidden, true, false},
+		{"a parent signed in by PIN, none on the write", func(t *testing.T, w *secretsWorld) *apitest.Client { return w.alex }, http.StatusOK, false, true},
+		{"a bare screen without the PIN", func(t *testing.T, w *secretsWorld) *apitest.Client { return w.AsDevice(t) }, http.StatusForbidden, true, false},
 		{"with a wrong PIN", func(t *testing.T, w *secretsWorld) *apitest.Client { return withPIN(w.alex, wrongPIN) }, http.StatusUnauthorized, false, false},
 		{"a parent signed in through the household", func(t *testing.T, w *secretsWorld) *apitest.Client { return w.householdParent }, http.StatusOK, false, true},
 		{"a kid at a screen", func(t *testing.T, w *secretsWorld) *apitest.Client { return w.AsPerson(t, w.Person(t, "Fi").ID) }, http.StatusForbidden, true, false},

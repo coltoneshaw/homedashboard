@@ -150,6 +150,9 @@ func (s *Service) create(ctx context.Context, b *wire.TaskInput) (task, error) {
 		made, err = createTask(ctx, tx, t, s.deps.Clock.Now())
 		return err
 	})
+	if err == nil {
+		kit.Logs(ctx, givenLine(&made))
+	}
 	return made, err
 }
 
@@ -238,6 +241,9 @@ func (s *Service) apply(ctx context.Context, in *changeInput) (task, error) {
 		}
 		return err
 	})
+	if err == nil && moving {
+		kit.Logs(ctx, givenLine(&made))
+	}
 	return made, err
 }
 

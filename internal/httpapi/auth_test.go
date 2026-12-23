@@ -201,7 +201,7 @@ func TestEveryOperationEnforcesItsCapability(t *testing.T) {
 			case want == 0 && got == http.StatusForbidden && !forbiddenInHandler(o.op.OperationID, caller.p) &&
 				// A write that takes a PIN on the request is refused to a
 				// parent without one (secrets_test.go walks who may).
-				!kit.TakesPIN(o.op):
+				!takesPIN(o.op):
 				t.Errorf("%s: status 403, but the caller has the capability", label)
 			case got >= 500:
 				t.Errorf("%s: status %d", label, got)
@@ -491,7 +491,7 @@ func TestParentNeededIsSaidWhereAParentCouldStepIn(t *testing.T) {
 				if status != http.StatusForbidden {
 					t.Errorf("%s: type parent_needed on status %d", label, status)
 				}
-			case said && kit.TakesPIN(o.op) && c.name == "a parent by PIN":
+			case said && takesPIN(o.op) && c.name == "a parent by PIN":
 				// A parent at a screen gives the PIN once more for this write.
 			case said:
 				t.Errorf("%s: sent parent_needed (status %d), and a parent could not step in", label, status)
@@ -501,4 +501,10 @@ func TestParentNeededIsSaidWhereAParentCouldStepIn(t *testing.T) {
 	if parentOnly == 0 {
 		t.Error("the walk met no parent-only operation")
 	}
+}
+
+// takesPIN reports whether an operation was marked kit.NeedsPIN.
+func takesPIN(o *huma.Operation) bool {
+	_, marked := kit.TakesPIN(o)
+	return marked
 }

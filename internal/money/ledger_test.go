@@ -75,8 +75,9 @@ func TestGroupsAddUpOnlyWhatTheReaderSees(t *testing.T) {
 			name:   "a child given his own category",
 			rules:  []rule{{"money.category.c-pocket", wire.VisibilityInput{Audience: "people"}}},
 			reader: func(env *apitest.Env) *apitest.Client { return env.AsPerson(t, env.Person(t, "Fi").ID) },
-			// Nothing of the family's budget, not even a group or the whole
-			// as the child's one category adds up to: that is the child's own.
+			// The group and the whole are over what the child may see.
+			groups: []group{{"money.group.g-kids", 25, 1}},
+			total:  &group{"money.budget", 25, 1},
 		},
 		{
 			name: "the wall, a group given but one category in it held back",

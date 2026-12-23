@@ -67,17 +67,28 @@ func (s *Service) Things(ctx context.Context) ([]home.Thing, error) {
 // only its times, merged with the dates other features contribute and
 // sorted by start.
 func (s *Service) Events(ctx context.Context, from, to dates.Date, viewer auth.Principal) ([]home.Event, error) {
+	out, _, err := s.eventsKept(ctx, from, to, viewer)
+	return out, err
+}
+
+// DayEvents is Events for one day, and whether a calendar was left out for
+// this viewer.
+func (s *Service) DayEvents(ctx context.Context, on dates.Date, viewer auth.Principal) ([]home.Event, bool, error) {
+	return s.eventsKept(ctx, on, on, viewer)
+}
+
+func (s *Service) eventsKept(ctx context.Context, from, to dates.Date, viewer auth.Principal) ([]home.Event, bool, error) {
 	local, err := home.LocalNow(ctx, s.deps)
 	if err != nil {
-		return nil, fmt.Errorf("calendar: events: %w", err)
+		return nil, false, fmt.Errorf("calendar: events: %w", err)
 	}
 	kept, err := s.listShownEvents(ctx, from.Start(local.Loc), to.AddDays(1).Start(local.Loc))
 	if err != nil {
-		return nil, fmt.Errorf("calendar: events: %w", err)
+		return nil, false, fmt.Errorf("calendar: events: %w", err)
 	}
 	sight, err := kit.SeesAs(ctx, s.deps.DB, viewer)
 	if err != nil {
-		return nil, fmt.Errorf("calendar: events: %w", err)
+		return nil, false, fmt.Errorf("calendar: events: %w", err)
 	}
 	out := make([]home.Event, 0, len(kept))
 	for i := range kept {
@@ -89,14 +100,14 @@ func (s *Service) Events(ctx context.Context, from, to dates.Date, viewer auth.P
 		for _, contributor := range s.deps.Src.Contributors {
 			more, err := contributor.Dates(ctx, from, to, viewer)
 			if err != nil {
-				return nil, fmt.Errorf("calendar: events: %w", err)
+				return nil, false, fmt.Errorf("calendar: events: %w", err)
 			}
 			out = append(out, more...)
 		}
 	}
 	out = mergeSame(out)
 	slices.SortStableFunc(out, func(a, b home.Event) int { return a.Start.Compare(b.Start) })
-	return out, nil
+	return out, sight.Kept(), nil
 }
 
 // shown is a kept event as the wall is given it.

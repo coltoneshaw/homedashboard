@@ -1,11 +1,14 @@
 package calendar_test
 
 import (
+	"fmt"
 	"net/http"
+	"slices"
 	"testing"
 	"time"
 
 	"github.com/coltoneshaw/homedashboard/internal/apitest"
+	"github.com/coltoneshaw/homedashboard/internal/auth"
 	"github.com/coltoneshaw/homedashboard/internal/moduletest"
 	"github.com/coltoneshaw/homedashboard/internal/store"
 	"github.com/coltoneshaw/homedashboard/internal/wire"
@@ -117,4 +120,57 @@ func contains(list []string, want string) bool {
 		}
 	}
 	return false
+}
+
+func TestSoundsListsWhatAReaderMaySee(t *testing.T) {
+	t.Parallel()
+	env := moduletest.New(t)
+	everyone := addFeed(t, env, "everyone", "Everyone", "everything")
+	parents := addFeed(t, env, "parents", "Parents only", "everything")
+	fiOnly := addFeed(t, env, "fi", "Fi only", "everything")
+	fi := env.Person(t, "Fi").ID
+	wren := env.Person(t, "Wren").ID
+	const path = "/api/v1/calendar/sounds"
+	parent := env.AsParent(t)
+	for thing, in := range map[int64]wire.VisibilityInput{
+		parents: {Audience: "parents"},
+		fiOnly:  {Audience: "people", PersonIDs: []int64{fi}},
+	} {
+		apitest.WantStatus(t, apitest.Do(t, parent, http.MethodPut, fmt.Sprintf("/api/v1/visibility/calendar.feed.%d", thing), in), http.StatusOK)
+	}
+
+	for _, tc := range []struct {
+		name   string
+		client *apitest.Client
+		want   []int64
+	}{
+		{"parent", parent, []int64{everyone, fiOnly, parents}},
+		{"admin token", env.AsService(t, auth.ScopeAdmin), []int64{everyone, fiOnly, parents}},
+		{"Fi", env.AsPerson(t, fi), []int64{everyone, fiOnly}},
+		{"Wren", env.AsPerson(t, wren), []int64{everyone}},
+		{"bare wall", env.AsDevice(t), []int64{everyone}},
+		{"read token", env.AsService(t, auth.ScopeRead), []int64{everyone}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			resp := apitest.Do(t, tc.client, http.MethodGet, path, nil)
+			apitest.WantStatus(t, resp, http.StatusOK)
+			listed := apitest.Decode[wire.Sounds](t, resp).Calendars
+			ids := make([]int64, 0, len(listed))
+			for _, c := range listed {
+				ids = append(ids, c.FeedID)
+			}
+			if !slices.Equal(ids, tc.want) {
+				t.Errorf("calendars listed: %v, want %v", ids, tc.want)
+			}
+		})
+	}
+
+	// Only a parent writes, so nobody else can set a sound they cannot see.
+	in := wire.SoundsInput{
+		QuietHours: wire.SoundsQuietHours{Start: "21:00", End: "07:00"},
+		Calendars:  []wire.SoundsFeedInput{{FeedID: parents, Chime: true, MinutesBefore: 5}},
+	}
+	for _, c := range []*apitest.Client{env.AsPerson(t, fi), env.AsDevice(t), env.AsService(t, auth.ScopeRead)} {
+		apitest.WantStatus(t, apitest.Do(t, c, http.MethodPut, path, in), http.StatusForbidden)
+	}
 }

@@ -40,7 +40,7 @@ func (s *Service) Routes(api huma.API) {
 		"This month's budget, as shares", "Money", auth.CapWall,
 		kit.Describe("Each category as how much of its limit is used, or how far along its target is, with the "+
 			"same for each month of the year that is kept. Amounts, in whole cents, only to a parent. A reader is sent only the categories a "+
-			"parent has said they may see (Admin, Visibility): the parents all of them, a child theirs, and a screen "+
+			"parent has said they may see (Admin, Visibility): the parents all of them, a child what is for everyone and what names them, and a screen "+
 			"with nobody signed in only what is for everyone.")), s.getBudget)
 	huma.Register(api, kit.Op("get-money-coming", http.MethodGet, "/money/coming",
 		"What is scheduled in the next two weeks", "Money", auth.CapWall,
@@ -115,7 +115,6 @@ func (s *Service) budget(ctx context.Context) (wire.MoneyBudget, error) {
 			year[c.Ref] = append(year[c.Ref], wire.MoneyMonth{Month: kit.Date(c.Month), Percent: percent})
 		}
 	}
-	kid := auth.From(ctx).Kid()
 	for i := range rows {
 		c := &rows[i]
 		if c.Month != this {
@@ -123,11 +122,10 @@ func (s *Service) budget(ctx context.Context) (wire.MoneyBudget, error) {
 		}
 		percent, ok := c.share()
 		// Every category is the parents' alone until one of them says. A
-		// child is sent only what was given to them: the family's goals are
-		// theirs to read from GET /money/kid, and the rest of the budget
-		// is not theirs at all.
+		// reader is sent what Can says: what is for everyone and, for a
+		// child, what names them. The wall is sent no less than that.
 		chain := chainOf(c.Ref, c.GroupRef)
-		if !ok || !sight.Can(false, chain...) || kid && !sight.Names(chain...) {
+		if !ok || !sight.Can(false, chain...) {
 			continue
 		}
 		shown[c.Ref] = true
@@ -143,17 +141,11 @@ func (s *Service) budget(ctx context.Context) (wire.MoneyBudget, error) {
 			names[c.Ref] = c.Name
 		}
 	}
-	// A child is sent no group, no total of the whole budget and no share
-	// of where the month's money went: those are the family's budget.
-	if !kid {
-		out.Groups, out.Total = together(rows, seen, this, amounts)
-	}
+	out.Groups, out.Total = together(rows, seen, this, amounts)
 	// A pot is shown for every month it was kept, so its history is judged
 	// by this month's sight of it.
 	out.Savings = savingsOverTime(rows, shown, this, amounts)
-	if !kid {
-		out.Went = wentShares(rows, seen, this)
-	}
+	out.Went = wentShares(rows, seen, this)
 	out.Goals = savingGoals(rows, shown, this, amounts)
 	if out.Spending, out.BiggestDays, err = s.dailySpending(ctx, this, local.Today, names, amounts); err != nil {
 		return wire.MoneyBudget{}, fmt.Errorf("money: budget: %w", err)

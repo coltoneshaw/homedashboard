@@ -385,15 +385,24 @@ go-groups-check: ## Fail unless groups A, static and B are exactly every package
 	  test "$$union" = "$$all" || { echo "!! groups A, static and B are not exactly the packages:"; diff <(echo "$$all") <(echo "$$union"); exit 1; }; \
 	  echo "==> go test groups: $$(echo "$$a" | wc -l) in A, $$(echo "$$s" | wc -l) static, $$(echo "$$b" | wc -l) in B, $$(echo "$$all" | wc -l) in all"
 
-# CI's change detection. CHANGES_BASE is the pull request's base commit; the
-# diff is from its merge base with HEAD (three dots), the files GitHub shows,
-# renames as a delete and an add so both sides count. Empty CHANGES_BASE (a
-# push, a dispatch) turns everything on. Prints key=value lines.
-ci-changes: ## Which heavy CI jobs this change needs (CHANGES_BASE=<sha>; empty means all)
-	@$(if $(CHANGES_BASE),$(if $(call is-sha,$(CHANGES_BASE)),,$(error CHANGES_BASE must be a full commit sha, got '$(CHANGES_BASE)')))if [ -z '$(CHANGES_BASE)' ]; then bash .github/ci-changes.sh --all "not a pull request"; exit 0; fi; \
-	  files=$$(mktemp); trap 'rm -f "$$files"' EXIT; \
-	  git diff --no-renames --name-only -z '$(CHANGES_BASE)...HEAD' > "$$files" || { echo "!! git diff against $(CHANGES_BASE) failed" >&2; exit 1; }; \
-	  bash .github/ci-changes.sh < "$$files"
+# CI's change detection. CHANGES_BASE is the pull request's base commit and
+# CHANGES_HEAD its head. The diff is from their merge base to the head (three
+# dots): the pull request's own changes, the files GitHub shows, however far
+# behind main the head is, with renames as a delete and an add so both sides
+# count. No merge base fails. The script that decides is read from the base
+# commit, never from the checkout: a pull request that edits or deletes it is
+# a .github path, which the base's script sends to everything. This recipe and
+# ci.yml come from the merge commit, so a pull request can still change how
+# its own run decides through them: a change to either needs careful review.
+# Empty CHANGES_BASE (a push, a dispatch) turns everything on. Prints
+# key=value lines.
+ci-changes: ## Which heavy CI jobs this change needs (CHANGES_BASE=<sha> CHANGES_HEAD=<sha>; empty means all)
+	@$(if $(CHANGES_BASE),$(if $(call is-sha,$(CHANGES_BASE)),,$(error CHANGES_BASE must be a full commit sha, got '$(CHANGES_BASE)'))$(if $(call is-sha,$(CHANGES_HEAD)),,$(error CHANGES_HEAD must be a full commit sha when CHANGES_BASE is set, got '$(CHANGES_HEAD)')))if [ -z '$(CHANGES_BASE)' ]; then bash .github/ci-changes.sh --all "not a pull request"; exit $$?; fi; \
+	  tmp=$$(mktemp -d); trap 'rm -r "$$tmp"' EXIT; \
+	  git show '$(CHANGES_BASE):.github/ci-changes.sh' > "$$tmp/script" || { echo "!! the base $(CHANGES_BASE) has no .github/ci-changes.sh" >&2; exit 1; }; \
+	  git merge-base '$(CHANGES_BASE)' '$(CHANGES_HEAD)' >/dev/null || { echo "!! $(CHANGES_BASE) and $(CHANGES_HEAD) have no merge base here" >&2; exit 1; }; \
+	  git diff --no-renames --name-only -z '$(CHANGES_BASE)...$(CHANGES_HEAD)' > "$$tmp/files" || { echo "!! git diff $(CHANGES_BASE)...$(CHANGES_HEAD) failed" >&2; exit 1; }; \
+	  bash "$$tmp/script" < "$$tmp/files"
 
 cover: test-db-up ## Go coverage summary
 	@go test -race -coverprofile=coverage.out $(PKGS) >/dev/null && go tool cover -func=coverage.out | tail -1

@@ -387,9 +387,16 @@ func TestChangingAnAddressNeedsAParentsPIN(t *testing.T) {
 		parentNeeded bool
 	}{
 		{
-			"an address change at an enrolled screen, no PIN", func(t *testing.T, w *secretsWorld) *apitest.Client { return w.alex },
+			"an address change at a bare screen, no PIN", func(t *testing.T, w *secretsWorld) *apitest.Client { return w.AsDevice(t) },
 			map[string]string{"address": "http://elsewhere.example"},
 			http.StatusForbidden, true,
+		},
+		{
+			// Their PIN session is the PIN behind it.
+			"an address change by a parent signed in by PIN, no PIN on the write",
+			func(t *testing.T, w *secretsWorld) *apitest.Client { return w.alex },
+			map[string]string{"address": "http://elsewhere.example"},
+			http.StatusOK, false,
 		},
 		{
 			"an address change with a wrong PIN", func(t *testing.T, w *secretsWorld) *apitest.Client { return withPIN(w.alex, wrongPIN) },
@@ -424,7 +431,7 @@ func TestChangingAnAddressNeedsAParentsPIN(t *testing.T) {
 		{
 			// Leaving the address out is a request to have none, which is a
 			// change: it needs the PIN, and with it the address is cleared.
-			"the address left out, no PIN", func(t *testing.T, w *secretsWorld) *apitest.Client { return w.alex },
+			"the address left out, no PIN", func(t *testing.T, w *secretsWorld) *apitest.Client { return w.AsDevice(t) },
 			map[string]string{"publicUrl": "https://food.example"},
 			http.StatusForbidden, true,
 		},
