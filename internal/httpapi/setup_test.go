@@ -676,7 +676,9 @@ func TestHoldsPIN(t *testing.T) {
 		{`{"request_id":"9f4821ab03cd"}`, false},
 		{`{"duration":48210000}`, false},
 		{`{"pin":"4821"}`, true},
-		{`body: pin=4821&name=Colton`, true},
+		{`body: pin=4821&name=Alex`, true},
+		{`{"port":4821}`, true}, // strict on purpose: a bare number equal to the PIN is a hit, and the test server logs none
+		{`{"duration_ms":4821}`, true},
 		{`PIN 4821.`, true},
 		{`4821`, true},
 	} {
