@@ -414,9 +414,12 @@ describe('a change of photo', () => {
       const slot = changedSlot(before);
       expect(slot?.dataset['move']).toMatch(/^(flip|slide)$/);
       expect(slot?.querySelectorAll('[data-layer]')).toHaveLength(2);
+      // Behind a change the backdrop is the wall's dark, not a photo's color.
+      expect(slot?.style.background).toBe('');
       // When the change is done only the new photo is left.
       await wait(1500);
       expect(slot?.querySelectorAll('[data-layer]')).toHaveLength(1);
+      expect(slot?.style.background).not.toBe('');
     } finally {
       Reflect.deleteProperty(HTMLImageElement.prototype, 'decode');
     }

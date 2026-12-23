@@ -155,8 +155,9 @@ export function IdleSlot({
       data-shape={slot.shape}
       data-move={playing?.kind}
       style={{
-        // A card turns over the dark of the screen, not the next photo's color.
-        background: playing?.kind === 'flip' ? 'transparent' : layers.now?.color,
+        // While a change plays the slot's backdrop is the wall's dark, never
+        // the next photo's color, so nothing bright flashes behind it.
+        background: playing ? undefined : layers.now?.color,
         ...dealStyle,
       }}
     >

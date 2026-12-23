@@ -65,6 +65,11 @@
   perspective: 90vw;
 }
 
+/* Behind a change that is playing, the wall's own dark. */
+.slot[data-move] {
+  background: var(--wall-night);
+}
+
 /* Motion is transform and opacity only: nothing here lays anything out again. */
 
 /* The slots deal in one after another when the wall goes idle. */
