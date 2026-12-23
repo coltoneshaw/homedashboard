@@ -7,6 +7,8 @@ Every call builds new objects and lists: a test may change what it gets.
 */
 import type {
   MealPlan,
+  MealRecipeList,
+  MealRecipeSummary,
   MealPlanDay,
   MealPlanPrep,
   MealToBuy,
@@ -1730,4 +1732,28 @@ The plan: one day, or the days given.
 */
 export function mealPlan(overrides: Partial<MealPlan> = {}): MealPlan {
   return { days: [mealPlanDay()], ...overrides };
+}
+
+/**
+A recipe as the list and the picker read it.
+*/
+export function mealRecipeSummary(overrides: Partial<MealRecipeSummary> = {}): MealRecipeSummary {
+  return {
+    id: 1,
+    title: 'Pasta bake',
+    cookPersonId: 2,
+    prepMin: 15,
+    cookMin: 30,
+    servings: 4,
+    note: '',
+    description: '',
+    ...overrides,
+  };
+}
+
+/**
+The recipes that are not archived.
+*/
+export function mealRecipeList(overrides: Partial<MealRecipeList> = {}): MealRecipeList {
+  return { recipes: [mealRecipeSummary()], ...overrides };
 }
