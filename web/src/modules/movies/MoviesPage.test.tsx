@@ -9,47 +9,47 @@ describe('MoviesPage', () => {
     renderModule(moviesModule, { at: '/movies' });
     expect(screen.getByRole('heading', { name: 'Movies' })).toBeVisible();
     expect(screen.getByText('Family movie night')).toBeVisible();
-    expect(screen.getByRole('heading', { level: 2, name: 'The Snowy Owl Express' })).toBeVisible();
+    expect(screen.getByRole('heading', { level: 2, name: 'Toy Story' })).toBeVisible();
     expect(screen.getByText('Ready to watch at home')).toBeVisible();
     expect(screen.getByText('New releases')).toBeVisible();
-    expect(screen.getByRole('button', { name: /A Dragon in Apartment 4/ })).toBeVisible();
-    expect(screen.getByText('Fi asked · For everyone')).toBeVisible();
+    expect(screen.getByRole('button', { name: /Monsters, Inc./ })).toBeVisible();
+    expect(screen.getByText('Fi asked · 7 and up')).toBeVisible();
     expect(screen.getByText('Wren asked · a parent said yes')).toBeVisible();
   });
 
   it('filters the films by what is typed in the search box', async () => {
     renderModule(moviesModule, { at: '/movies' });
-    await userEvent.type(screen.getByRole('textbox', { name: 'Search for a film' }), 'robot');
-    expect(screen.getByRole('button', { name: /Robot in the Rhubarb/ })).toBeVisible();
-    expect(screen.queryByRole('button', { name: /A Dragon in Apartment 4/ })).toBeNull();
-    expect(screen.getByText('Nothing here called "robot".')).toBeVisible();
+    await userEvent.type(screen.getByRole('textbox', { name: 'Search for a film' }), 'nemo');
+    expect(screen.getByRole('button', { name: /Finding Nemo/ })).toBeVisible();
+    expect(screen.queryByRole('button', { name: /Monsters, Inc./ })).toBeNull();
+    expect(screen.getByText('Nothing here called "nemo".')).toBeVisible();
   });
 
   it('changes the film for Friday from what is ready at home', async () => {
     renderModule(moviesModule, { at: '/movies' });
     await userEvent.click(screen.getByRole('button', { name: 'Change the film' }));
     const dialog = await screen.findByRole('dialog', { name: 'Pick a film for Friday' });
-    expect(within(dialog).queryByRole('button', { name: /The Quiet Harbor/ })).toBeNull();
-    await userEvent.click(within(dialog).getByRole('button', { name: /The Lighthouse Mice/ }));
-    expect(screen.getByRole('heading', { level: 2, name: 'The Lighthouse Mice' })).toBeVisible();
+    expect(within(dialog).queryByRole('button', { name: /Jurassic Park/ })).toBeNull();
+    await userEvent.click(within(dialog).getByRole('button', { name: /Finding Nemo/ }));
+    expect(screen.getByRole('heading', { level: 2, name: 'Finding Nemo' })).toBeVisible();
   });
 
   it('opens a film, asks for it and puts it in the queue with who asked', async () => {
     renderModule(moviesModule, { at: '/movies' });
-    await userEvent.click(screen.getByRole('button', { name: /A Dragon in Apartment 4/ }));
-    const sheet = await screen.findByRole('dialog', { name: /A Dragon in Apartment 4/ });
-    expect(within(sheet).getByText('1 hr 33 min')).toBeVisible();
-    expect(within(sheet).getByText(/He is also a dragon/)).toBeVisible();
+    await userEvent.click(screen.getByRole('button', { name: /Monsters, Inc./ }));
+    const sheet = await screen.findByRole('dialog', { name: /Monsters, Inc./ });
+    expect(within(sheet).getByText('1 hr 32 min')).toBeVisible();
+    expect(within(sheet).getByText(/one small girl/)).toBeVisible();
     await userEvent.click(within(sheet).getByRole('button', { name: 'Ask for it' }));
     const who = await screen.findByRole('dialog', { name: 'Who is asking?' });
     await userEvent.click(within(who).getByRole('button', { name: /Wren/ }));
-    const row = screen.getByRole('group', { name: 'A Dragon in Apartment 4' });
+    const row = screen.getByRole('group', { name: 'Monsters, Inc.' });
     expect(within(row).getByText('Wren asked · For everyone')).toBeVisible();
   });
 
   it('lets a parent say yes, which moves the film to on its way', async () => {
     renderModule(moviesModule, { at: '/movies' });
-    const row = screen.getByRole('group', { name: 'Otters in Orbit' });
+    const row = screen.getByRole('group', { name: 'Spirited Away' });
     await userEvent.click(within(row).getByRole('button', { name: 'Yes' }));
     expect(screen.getByText('Fi asked · a parent said yes')).toBeVisible();
     expect(screen.getByText('Nobody is waiting.')).toBeVisible();
@@ -57,10 +57,10 @@ describe('MoviesPage', () => {
 
   it('lets a parent say not this one, which takes it out of the queue', async () => {
     renderModule(moviesModule, { at: '/movies' });
-    const row = screen.getByRole('group', { name: 'Otters in Orbit' });
+    const row = screen.getByRole('group', { name: 'Spirited Away' });
     await userEvent.click(within(row).getByRole('button', { name: 'Not this one' }));
     expect(screen.getByText('Nobody is waiting.')).toBeVisible();
-    expect(screen.getByRole('button', { name: /Not this one.*Otters in Orbit/ })).toBeVisible();
+    expect(screen.getByRole('button', { name: /Not this one.*Spirited Away/ })).toBeVisible();
   });
 });
 
@@ -119,15 +119,15 @@ describe('the shelves in a short tile', () => {
     expect(homeLine).toBeDefined();
     if (homeLine) await userEvent.click(homeLine);
     const sheet = await screen.findByRole('dialog', { name: 'Ready to watch at home' });
-    expect(within(sheet).getByRole('button', { name: /The Quiet Harbor/ })).toBeVisible();
+    expect(within(sheet).getByRole('button', { name: /Jurassic Park/ })).toBeVisible();
     expect(within(sheet).getAllByRole('button')).toHaveLength(7);
   });
 });
 
 describe('a poster with a long title', () => {
   it.each([
-    { shelf: 'Ready to watch at home', title: 'Captain Biscuit and the Moon Boat' },
-    { shelf: 'New releases', title: 'Last Train to Winter Hollow' },
+    { shelf: 'Ready to watch at home', title: 'The Incredibles' },
+    { shelf: 'New releases', title: 'My Neighbor Totoro' },
   ])('opens $title from $shelf with the whole title', async ({ shelf, title }) => {
     renderModule(moviesModule, { at: '/movies' });
     const list = screen.getByRole('list', { name: shelf });
@@ -140,8 +140,8 @@ describe('a poster with a long title', () => {
     renderModule(moviesModule, { at: '/movies' });
     await userEvent.click(screen.getByRole('button', { name: 'Change the film' }));
     const dialog = await screen.findByRole('dialog', { name: 'Pick a film for Friday' });
-    const heading = within(dialog).getByRole('heading', { name: /Captain Biscuit/ });
-    expect(heading).toHaveTextContent('Captain Biscuit and the Moon Boat');
+    const heading = within(dialog).getByRole('heading', { name: /The Incredibles/ });
+    expect(heading).toHaveTextContent('The Incredibles');
     expect(heading).not.toHaveAttribute('data-whole-on-tap');
   });
 });
