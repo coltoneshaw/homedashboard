@@ -13,7 +13,7 @@ function KidBoard({ personId }: { personId: number }) {
       board={`me.${String(personId)}`}
       title="A kid's page"
       personId={personId}
-      defaults={[{ id: 'money.kid.goal', widget: 'money.kid.goal', size: '2x2' }]}
+      defaults={[{ id: 'money.kidGoal', widget: 'money.kidGoal', size: '2x2' }]}
     />
   );
 }

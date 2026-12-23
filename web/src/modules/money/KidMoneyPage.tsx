@@ -8,15 +8,15 @@ spending money, how long a streak is, the days left, the climb and what was
 kept, the family's goals, and the smaller counts.
 */
 const defaults: readonly Placement[] = [
-  { id: 'money.kid.goal', widget: 'money.kid.goal', size: '2x2' },
-  { id: 'money.kid.spending', widget: 'money.kid.spending', size: '2x1' },
-  { id: 'money.kid.streak', widget: 'money.kid.streak', size: '1x1' },
-  { id: 'money.kid.days', widget: 'money.kid.days', size: '1x1' },
-  { id: 'money.kid.climb', widget: 'money.kid.climb', size: '2x1' },
-  { id: 'money.kid.kept', widget: 'money.kid.kept', size: '2x1' },
-  { id: 'money.kid.family', widget: 'money.kid.family', size: '4x1' },
-  { id: 'money.kid.buys', widget: 'money.kid.buys', size: '1x1' },
-  { id: 'money.kid.last', widget: 'money.kid.last', size: '1x1' },
+  { id: 'money.kidGoal', widget: 'money.kidGoal', size: '2x2' },
+  { id: 'money.kidSpending', widget: 'money.kidSpending', size: '2x1' },
+  { id: 'money.kidStreak', widget: 'money.kidStreak', size: '1x1' },
+  { id: 'money.kidDays', widget: 'money.kidDays', size: '1x1' },
+  { id: 'money.kidClimb', widget: 'money.kidClimb', size: '2x1' },
+  { id: 'money.kidKept', widget: 'money.kidKept', size: '2x1' },
+  { id: 'money.kidFamily', widget: 'money.kidFamily', size: '4x1' },
+  { id: 'money.kidBuys', widget: 'money.kidBuys', size: '1x1' },
+  { id: 'money.kidLast', widget: 'money.kidLast', size: '1x1' },
 ];
 
 /**
