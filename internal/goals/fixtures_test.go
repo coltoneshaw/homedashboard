@@ -124,6 +124,9 @@ func startsAt(q quantity.Quantity) goalOpt { return func(s *goalSpec) { s.start 
 // with changes any column of the goal's own row.
 func with(change func(g *goalRow)) goalOpt { return func(s *goalSpec) { change(&s.goal) } }
 
+// withoutStart leaves every track's start value unset.
+func withoutStart() goalOpt { return func(s *goalSpec) { s.start = nil } }
+
 // startingOn moves a goal's start, and its end by as many days.
 func startingOn(day dates.Date) goalOpt {
 	return func(s *goalSpec) {

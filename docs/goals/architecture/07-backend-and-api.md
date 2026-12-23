@@ -467,7 +467,7 @@ These are the contract P3.3 writes and every widget of phase 4 reads. All are **
 |---|---|---|---|
 | `count` | integer | Never (0 with no streak running) | `Facts.Streak.Count` |
 | `best` | integer | Never | `Facts.Streak.Best` |
-| `label` | string | Never | Worded in the goal's own window: "5 wk", "12 days" |
+| `label` | string | Never | Worded in the goal's own window: "5 week streak", "12 day streak" |
 
 `GoalRecord` (`GoalTrack.record`; the whole object is absent when `Facts.Record` is empty):
 

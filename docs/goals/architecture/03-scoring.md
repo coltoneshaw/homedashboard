@@ -513,7 +513,7 @@ A streak is windows hit in a row. It is the first thing a repeating goal says ab
 | Counting on | A goal made by "Do this again" carries the earlier goal's marks in `Track.Before`. On reaching its own first window with `StreakFrom` unset, the streak carries on into them. The run of misses never reads `Before`: a goal done again starts clean. |
 | New Year | Nothing happens. A habit with no end date runs through every 1 January and its streak with it. |
 
-**The flame** is how the streak is drawn (the part is in [05-widgets-and-boards.md](05-widgets-and-boards.md)): a flame icon through the design system's `Icon`, tone `active` while the count is one or more and `quiet` at zero, and the count in the goal's own windows ("5 wk", "12 days"). It is a tone, never a color. With no streak the tile shows the best one as the thing to beat.
+**The flame** is how the streak is drawn (the part is in [05-widgets-and-boards.md](05-widgets-and-boards.md)): a flame icon through the design system's `Icon`, tone `active` while the count is one or more and `quiet` at zero, and the count in the goal's own windows ("5 week streak", "12 day streak"). It is a tone, never a color. With no streak the tile shows the best one as the thing to beat.
 
 ### 10.1 Goals with no status: the streak instead
 
@@ -630,7 +630,7 @@ A daily goal says "Missed yesterday · 0 of 20 min today" on the morning after o
 
 ### 15.3 A goal with no status
 
-No chip. The flame and the streak ("3 wk") take its place for an open-ended total or level, and the line is the standing figure and last time ("31.4 mi so far · 3d ago"). A date goal shows its days left.
+No chip. The flame and the streak ("3 week streak") take its place for an open-ended total or level, and the line is the standing figure and last time ("31.4 mi so far · 3d ago"). A date goal shows its days left.
 
 ### 15.4 A container's chip
 

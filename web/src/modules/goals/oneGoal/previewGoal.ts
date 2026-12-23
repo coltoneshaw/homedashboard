@@ -78,7 +78,7 @@ export const previewGoal: GoalDetail = {
       standing: '2 of 3 runs',
       standingInWords: '',
       hasReachedTarget: false,
-      streak: { count: 4, best: 9, label: '4 wk' },
+      streak: { count: 4, best: 9, label: '4 week streak' },
       record: { marks },
       running: {
         from: '2026-12-14',

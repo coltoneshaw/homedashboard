@@ -77,7 +77,7 @@ function habit(overrides: Partial<GoalDetail> = {}): GoalDetail {
         healthLabel: 'On track',
         tone: 'good',
         record: goalRecord({ marks }),
-        streak: goalStreak({ count: 3, best: 9, label: '3 wk' }),
+        streak: goalStreak({ count: 3, best: 9, label: '3 week streak' }),
         running,
         pace: goalPace({ text: '3 runs a week, any days', short: '3 a week' }),
         ask: goalAsk({ short: '1 more by Sun', amountMilli: 1000, isTickable: false }),

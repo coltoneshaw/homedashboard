@@ -26,31 +26,32 @@ type (
 
 // The fixture builders and their options (fixtures_test.go), for the tests.
 var (
-	AContainer  = aContainer
-	Named       = named
-	Inside      = inside
-	SortedAt    = sortedAt
-	PutAwayOn   = putAwayOn
-	ACount      = aCount
-	AHabit      = aHabit
-	AMeasure    = aMeasure
-	AChecklist  = aChecklist
-	ACountdown  = aCountdown
-	PlacedIn    = placedIn
-	ForEach     = forEach
-	SharedBy    = sharedBy
-	SupportedBy = supportedBy
-	Target      = target
-	StartsAt    = startsAt
-	With        = with
-	StartingOn  = startingOn
-	ClosedOn    = closedOn
-	Logged      = logged
-	EnteredBy   = enteredBy
-	DoneBy      = doneBy
-	Ticking     = ticking
-	VoidedAt    = voidedAt
-	Whole       = whole
+	AContainer   = aContainer
+	Named        = named
+	Inside       = inside
+	SortedAt     = sortedAt
+	PutAwayOn    = putAwayOn
+	ACount       = aCount
+	AHabit       = aHabit
+	AMeasure     = aMeasure
+	AChecklist   = aChecklist
+	ACountdown   = aCountdown
+	PlacedIn     = placedIn
+	ForEach      = forEach
+	SharedBy     = sharedBy
+	SupportedBy  = supportedBy
+	Target       = target
+	StartsAt     = startsAt
+	WithoutStart = withoutStart
+	With         = with
+	StartingOn   = startingOn
+	ClosedOn     = closedOn
+	Logged       = logged
+	EnteredBy    = enteredBy
+	DoneBy       = doneBy
+	Ticking      = ticking
+	VoidedAt     = voidedAt
+	Whole        = whole
 )
 
 // GetGoal reads a stored goal row, for the tests.

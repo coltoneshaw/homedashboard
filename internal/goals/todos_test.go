@@ -214,3 +214,35 @@ func TestTickingAGoalTodoForSomeone(t *testing.T) {
 		})
 	}
 }
+
+// TestTickingAGoalTodoOfANumberNobodyOwns holds that the list never offers a
+// household goal or a shared number of one, so a tick of either is refused
+// and writes nothing, whoever taps: the tick path cannot credit the wrong
+// person because it cannot credit anyone there.
+func TestTickingAGoalTodoOfANumberNobodyOwns(t *testing.T) {
+	t.Parallel()
+	w := newWorld(t, march10)
+	household := goals.AHabit(t, w.db)
+	soleShared := goals.AHabit(t, w.db, goals.SharedBy(w.finn))
+	for _, tc := range []struct {
+		name   string
+		client func(*testing.T) *apitest.Client
+		goal   goals.MadeGoal
+	}{
+		{"household, a parent ticks", w.parent, household},
+		{"a shared number of one, a parent ticks", w.parent, soleShared},
+		{"a shared number of one, the person ticks", func(t *testing.T) *apitest.Client { return w.env.AsPerson(t, w.finn.ID) }, soleShared},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			track := tc.goal.Tracks[0].ID
+			apitest.WantStatus(t, send(t, tc.client(t), http.MethodPut, todoPath(fmt.Sprint(track)), nil), http.StatusNotFound)
+			entries, err := goals.LiveEntries(t.Context(), w.db, []int64{track})
+			if err != nil {
+				t.Fatal(err)
+			}
+			if len(entries) != 0 {
+				t.Fatalf("a refused tick wrote %+v", entries)
+			}
+		})
+	}
+}
