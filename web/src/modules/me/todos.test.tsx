@@ -119,6 +119,35 @@ describe("a person's to-dos from the server", () => {
     });
   });
 
+  it("sends nothing from a sibling's card until its owner or a parent is here, then names the owner", async () => {
+    // Wren (4) is here; the card is Fi's.
+    let here = session({ kind: 'pin', personId: 4, role: 'kid' });
+    const calls = serve({
+      who: 'kid',
+      personId: 4,
+      more: {
+        'GET /session': () => here,
+        'POST /session/pin': () => {
+          here = session({ kind: 'pin', canAdmin: true, personId: 1, role: 'parent' });
+          return here;
+        },
+      },
+    });
+    await userEvent.click(await screen.findByRole('checkbox', { name: /Feed the dogs/ }));
+    const question = await screen.findByRole('dialog', { name: 'Who is it?' });
+    expect(calls.ticks).toEqual([]);
+    expect(within(question).getByText('Fi')).toBeVisible();
+    await userEvent.click(within(question).getByText('Alex'));
+    const pad = await screen.findByRole('dialog', { name: "Alex's PIN" });
+    for (const digit of '1234') {
+      await userEvent.click(within(pad).getByRole('button', { name: digit }));
+    }
+    await waitFor(() => {
+      expect(calls.ticks).toHaveLength(1);
+    });
+    expect(calls.ticks[0]?.body).toEqual({ personId: PAGE });
+  });
+
   it('names no one on an untick', async () => {
     const calls = serve({ who: 'parent', personId: 1 });
     await userEvent.click(await screen.findByRole('checkbox', { name: /Make my bed/ }));
@@ -192,7 +221,7 @@ describe("a person's to-dos from the server", () => {
     expect(
       await screen.findByText('Someone logged this on the goal itself. Void it there.'),
     ).toBeVisible();
-    expect(screen.getByRole('dialog', { name: 'Not done' })).toBeVisible();
+    expect(screen.getByRole('dialog', { name: 'Not changed' })).toBeVisible();
     expect(screen.getByRole('checkbox', { name: /Make my bed/ })).toBeChecked();
     expect(asked).toBe(1);
   });
@@ -207,12 +236,13 @@ describe("a person's to-dos from the server", () => {
     });
     await userEvent.click(await screen.findByRole('checkbox', { name: /Feed the dogs/ }));
     expect(await screen.findByText('That job is not yours to tick.')).toBeVisible();
-    expect(screen.getByRole('dialog', { name: 'Not done' })).toBeVisible();
+    expect(screen.getByRole('dialog', { name: 'Not changed' })).toBeVisible();
   });
 
   it("shows one shared goal item on each owner's list and ticks it for the list it is on", async () => {
     // One number shared by Alex and Jo: the same id on both lists, done as one.
     const ticks: unknown[] = [];
+    let isDone = false;
     renderModule(sharedHost, {
       at: '/shared',
       beside: [meModule],
@@ -221,10 +251,12 @@ describe("a person's to-dos from the server", () => {
       api: {
         'GET /todos': ({ query }) => {
           const person = Number(new URLSearchParams(String(query)).get('personId'));
-          return todoList({ items: [shared(person)] });
+          return todoList({ items: [{ ...shared(person), done: isDone }] });
         },
         'PUT /todos/{source}/{id}/done': ({ body }) => {
           ticks.push(body);
+          // The number is done for every owner once one tick is in.
+          isDone = true;
           return todoResult();
         },
       },
@@ -237,11 +269,16 @@ describe("a person's to-dos from the server", () => {
     await waitFor(() => {
       expect(ticks).toEqual([{ personId: 2 }]);
     });
+    await waitFor(() => {
+      const rows = screen.getAllByRole('checkbox', { name: /Plan the surprise/ });
+      for (const row of rows) expect(row).toBeChecked();
+    });
+    expect(screen.getAllByRole('checkbox', { name: /Plan the surprise/ })).toHaveLength(2);
   });
 });
 
 describe("a card's number is the dock's", () => {
-  it('lists and counts only what is due today or overdue', async () => {
+  it('counts only what is due today or overdue, and still lists the rest', async () => {
     serve({
       who: 'parent',
       list: [
@@ -252,8 +289,8 @@ describe("a card's number is the dock's", () => {
       ],
     });
     expect(await screen.findByText('2 left')).toBeVisible();
-    expect(screen.queryByRole('checkbox', { name: /Due Friday/ })).not.toBeInTheDocument();
-    expect(screen.queryByRole('checkbox', { name: /Due this month/ })).not.toBeInTheDocument();
+    // Listed, but not counted.
+    expect(screen.getByRole('checkbox', { name: /Due Friday/ })).toBeVisible();
   });
 });
 

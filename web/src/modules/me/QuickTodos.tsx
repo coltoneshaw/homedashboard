@@ -1,8 +1,9 @@
 import { Stack } from '@mantine/core';
 import { Text, TickRow, Tile } from '@/shared/ds';
+import type { TodoRow } from './api/todoRows';
 
 interface QuickTodosProperties {
-  todos: readonly { id: string; title: string; isDone: boolean }[];
+  todos: readonly TodoRow[];
   onToggle: (id: string, isDone: boolean) => void;
 }
 
@@ -10,7 +11,7 @@ interface QuickTodosProperties {
 A grown-up's own list for today: tick things off.
 */
 export function QuickTodos({ todos, onToggle }: QuickTodosProperties) {
-  const left = todos.filter((todo) => !todo.isDone).length;
+  const left = todos.filter((todo) => !todo.isDone && todo.isDue).length;
   return (
     <Tile label="Quick to-dos" hint={left === 0 ? 'All done' : `${left} to go`}>
       {todos.length === 0 ? <Text tone="quiet">Nothing to do today</Text> : null}

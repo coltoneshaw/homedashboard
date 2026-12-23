@@ -15,6 +15,14 @@ interface CardTodo {
   id: string;
   title: string;
   isDone: boolean;
+  /**
+  Whether it is still to do today when not done. Left out, it is. A row that is not is listed, but it is not counted as left.
+  */
+  isDue?: boolean;
+}
+
+function isLeft(todo: CardTodo): boolean {
+  return !todo.isDone && todo.isDue !== false;
 }
 
 interface PersonCardProperties {
@@ -61,7 +69,7 @@ export function PersonCard({
   empty,
   onOpen,
 }: PersonCardProperties) {
-  const left = todos.filter((todo) => !todo.isDone).length;
+  const left = todos.filter((todo) => isLeft(todo)).length;
   const capped = limit === undefined ? todos : todos.slice(0, limit);
   // What the card has room for, then "+N more" for the rest.
   // Short of room, the goal's drawing goes before a job does (level 1), then its line (level 2).
@@ -72,7 +80,7 @@ export function PersonCard({
   } = useFitting<HTMLDivElement>(3, capped.map((todo) => todo.id).join('|'));
   const shown = capped.slice(0, room ?? capped.length);
   const hidden = todos.slice(shown.length);
-  const hiddenLeft = hidden.filter((todo) => !todo.isDone).length;
+  const hiddenLeft = hidden.filter((todo) => isLeft(todo)).length;
   const who = (
     <Group gap="sm" wrap="nowrap">
       <PersonAvatar name={name} color={color} />

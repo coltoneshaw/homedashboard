@@ -19,13 +19,13 @@ How many tasks a person's card lists; the rest are behind their name.
 const cardLimit = 3;
 
 interface CardProperties {
-  person: { name: string; color: string };
+  person: { id: number; name: string; color: string };
   card: (typeof sampleCards)[number];
   items: readonly Todo[];
 }
 
 function Card({ person, card, items }: CardProperties) {
-  const { toggle, dialogs } = useTodoToggle(items);
+  const { toggle, dialogs } = useTodoToggle(items, person.id);
   const [isOpen, setIsOpen] = useState(false);
   const mine = todoRows(items);
   return (
