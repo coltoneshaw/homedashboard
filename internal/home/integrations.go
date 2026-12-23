@@ -256,6 +256,10 @@ type Field struct {
 	// a key never follows a changed address to another server. A field
 	// keyed "address" counts as one even when it is not marked.
 	Address bool
+	// Link marks a field that is a link address: a web address a parent
+	// copies or opens, rather than one the server calls. Admin reads it
+	// from isLink on the wire, never from the field's key.
+	Link bool
 	// Choices makes it a choice from a list the system itself gives: which
 	// budget, which calendar. Admin asks for the list when a parent opens
 	// the settings, so it needs the integration connected first. Nil for a

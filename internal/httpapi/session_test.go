@@ -330,7 +330,7 @@ func TestPinSessionIdlesOutUnlessSomeoneIsThere(t *testing.T) {
 	ts.Clock.Set(testNow)
 	writing := ts.AsParent(t)
 	ts.Clock.Advance(4 * time.Minute)
-	settings := wire.SettingsInput{Timezone: "America/Chicago", ResetWeekday: 7, DinnerTime: "18:00", IdleSeconds: 90}
+	settings := wire.SettingsInput{Timezone: ref("America/Chicago"), ResetWeekday: ref(7), DinnerTime: ref("18:00"), IdleSeconds: ref(90)}
 	apitest.WantStatus(t, apitest.Do(t, writing, http.MethodPut, "/api/v1/settings", settings), http.StatusOK)
 	ts.Clock.Advance(4 * time.Minute)
 	if got := details(writing); got != http.StatusOK {
