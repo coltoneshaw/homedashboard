@@ -4,6 +4,7 @@ import (
 	"net/http"
 	"strconv"
 	"strings"
+	"sync"
 	"testing"
 
 	"github.com/coltoneshaw/homedashboard/internal/apitest"
@@ -446,4 +447,206 @@ func TestNarrowingAPersonsTasks(t *testing.T) {
 			t.Errorf("Fi sees %d, want 2", got)
 		}
 	})
+}
+
+// fire runs n requests at once, released together, and answers their statuses
+// with the sentence of each refusal.
+func fire(t *testing.T, n int, do func(i int) *http.Response) (created int, refused []string) {
+	t.Helper()
+	start := make(chan struct{})
+	resps := make([]*http.Response, n)
+	var wg sync.WaitGroup
+	for i := range n {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			<-start
+			resps[i] = do(i)
+		}()
+	}
+	close(start)
+	wg.Wait()
+	for _, r := range resps {
+		if r.StatusCode < 300 {
+			created++
+			_ = r.Body.Close()
+			continue
+		}
+		refused = append(refused, apitest.WantProblem(t, r, http.StatusConflict))
+	}
+	return created, refused
+}
+
+func (w *world) open(t *testing.T, person int64) int {
+	t.Helper()
+	n := 0
+	for _, task := range w.listed(t, w.parent) {
+		if task.PersonID == person && task.DoneOn == nil {
+			n++
+		}
+	}
+	return n
+}
+
+// TestTheCapHoldsUnderParallelRequests: at 49 open, ten requests at once end
+// at exactly 50 open and the other nine are refused with the cap sentence.
+func TestTheCapHoldsUnderParallelRequests(t *testing.T) {
+	t.Parallel()
+	tests := []struct {
+		name string
+		// run fires 10 requests for Wren and answers how many were let through.
+		run func(w *world, extra []int64) (int, []string)
+	}{
+		{"adds", func(w *world, _ []int64) (int, []string) {
+			return fire(t, 10, func(i int) *http.Response {
+				return apitest.Do(t, w.parent, http.MethodPost, "/api/v1/tasks",
+					wire.TaskInput{Title: "Race " + strconv.Itoa(i), PersonID: w.wren})
+			})
+		}},
+		{"moves onto one person", func(w *world, extra []int64) (int, []string) {
+			return fire(t, 10, func(i int) *http.Response {
+				return apitest.Do(t, w.parent, http.MethodPatch, path(extra[i]), wire.TaskChange{PersonID: &w.wren})
+			})
+		}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			w := newWorld(t)
+			for i := range 49 {
+				w.mustAdd(t, w.parent, w.wren, "Job "+strconv.Itoa(i))
+			}
+			extra := make([]int64, 10)
+			for i := range extra {
+				extra[i] = w.mustAdd(t, w.parent, w.fi, "Fi's "+strconv.Itoa(i))
+			}
+			made, refused := tt.run(w, extra)
+			if made != 1 || len(refused) != 9 {
+				t.Fatalf("%d let through and %d refused, want 1 and 9", made, len(refused))
+			}
+			for _, s := range refused {
+				if s != "That person has 50 to-dos open. Finish some first." {
+					t.Fatalf("sentence %q", s)
+				}
+			}
+			if got := w.open(t, w.wren); got != 50 {
+				t.Fatalf("Wren has %d open, want 50", got)
+			}
+		})
+	}
+}
+
+// TestTwoTicksAreOne: two taps at once are one tick, done by the first tapper,
+// and the other tap gets the already-done answer.
+func TestTwoTicksAreOne(t *testing.T) {
+	t.Parallel()
+	w := newWorld(t)
+	id := w.mustAdd(t, w.parent, w.fi, "Both tap")
+	clients := []*apitest.Client{w.parent, w.kidFi}
+	fire(t, 2, func(i int) *http.Response {
+		return apitest.Do(t, clients[i], http.MethodPut, donePath(id), nil)
+	})
+	var by []int64
+	for _, task := range w.listed(t, w.parent) {
+		if task.ID == id && task.DoneBy != nil {
+			by = append(by, *task.DoneBy)
+		}
+	}
+	if len(by) != 1 || (by[0] != w.alex && by[0] != w.fi) {
+		t.Fatalf("done by %v, want one of the two tappers", by)
+	}
+	// The tick that came second changes nothing and is answered as done.
+	was := by[0]
+	other := w.kidFi
+	if was == w.fi {
+		other = w.parent
+	}
+	apitest.WantStatus(t, apitest.Do(t, other, http.MethodPut, donePath(id), nil), http.StatusOK)
+	for _, task := range w.listed(t, w.parent) {
+		if task.ID == id && (task.DoneBy == nil || *task.DoneBy != was) {
+			t.Fatalf("done_by changed to %v, want %d", task.DoneBy, was)
+		}
+	}
+}
+
+// TestUntickingPastTheCap: an un-tick that takes a person past 50 open is
+// allowed, because it is their own task coming back; adding is still refused.
+func TestUntickingPastTheCap(t *testing.T) {
+	t.Parallel()
+	w := newWorld(t)
+	first := w.mustAdd(t, w.parent, w.wren, "Done early")
+	apitest.WantStatus(t, apitest.Do(t, w.parent, http.MethodPut, donePath(first), nil), http.StatusOK)
+	for i := range 50 {
+		w.mustAdd(t, w.parent, w.wren, "Job "+strconv.Itoa(i))
+	}
+	apitest.WantStatus(t, apitest.Do(t, w.parent, http.MethodDelete, donePath(first), nil), http.StatusOK)
+	if got := w.open(t, w.wren); got != 51 {
+		t.Fatalf("Wren has %d open, want 51", got)
+	}
+	apitest.WantProblem(t, apitest.Do(t, w.parent, http.MethodPost, "/api/v1/tasks",
+		wire.TaskInput{Title: "One more", PersonID: w.wren}), http.StatusConflict)
+}
+
+// TestThingsAreWhatCanSeeAsks: every person's to-dos is a thing a parent can
+// hide, and a rule on it hides exactly that person's tasks; one on the root
+// hides everyone's.
+func TestThingsAreWhatCanSeeAsks(t *testing.T) {
+	t.Parallel()
+	w := newWorld(t)
+	w.mustAdd(t, w.parent, w.fi, "Fi's")
+	w.mustAdd(t, w.parent, w.wren, "Wren's")
+	vis := apitest.Decode[wire.Visibility](t, apitest.Do(t, w.parent, http.MethodGet, "/api/v1/visibility", nil))
+	parent := map[string]string{}
+	for _, th := range vis.Things {
+		if th.Module == "me" && strings.HasPrefix(th.ID, "me.tasks") {
+			parent[th.ID] = th.Parent
+		}
+	}
+	root := "me.tasks"
+	if p, ok := parent[root]; !ok || p != "" {
+		t.Fatalf("root thing %q has parent %q (listed %v)", root, p, ok)
+	}
+	for _, id := range []int64{w.alex, w.fi, w.wren} {
+		key := root + "." + strconv.FormatInt(id, 10)
+		if parent[key] != root {
+			t.Fatalf("%s is under %q, want %q", key, parent[key], root)
+		}
+	}
+	hide := func(thing string) {
+		apitest.WantStatus(t, apitest.Do(t, w.parent, http.MethodPut, "/api/v1/visibility/"+thing,
+			wire.VisibilityInput{Audience: "parents"}), http.StatusOK)
+	}
+	hide(root + "." + strconv.FormatInt(w.wren, 10))
+	if got := len(w.todos(t, w.kidFi, "")); got != 1 {
+		t.Fatalf("with Wren's hidden Fi sees %d, want 1", got)
+	}
+	hide(root)
+	if got := len(w.todos(t, w.kidFi, "")); got != 0 {
+		t.Fatalf("with the root hidden Fi sees %d, want 0", got)
+	}
+}
+
+// TestARuleLeftBehindForARemovedPerson: a rule on a person who is removed stays
+// in the table, is not listed, and changes nothing for anyone else.
+func TestARuleLeftBehindForARemovedPerson(t *testing.T) {
+	t.Parallel()
+	w := newWorld(t)
+	w.mustAdd(t, w.parent, w.fi, "Fi's")
+	w.mustAdd(t, w.parent, w.wren, "Wren's")
+	apitest.WantStatus(t, apitest.Do(t, w.parent, http.MethodPut,
+		"/api/v1/visibility/me.tasks."+strconv.FormatInt(w.wren, 10),
+		wire.VisibilityInput{Audience: "parents"}), http.StatusOK)
+	apitest.WantStatus(t, apitest.Do(t, w.parent, http.MethodDelete, "/api/v1/people/"+strconv.FormatInt(w.wren, 10), nil), http.StatusNoContent)
+
+	for name, c := range map[string]*apitest.Client{"parent": w.parent, "Fi": w.kidFi} {
+		if got := len(w.todos(t, c, "")); got != 1 {
+			t.Errorf("%s sees %d to-dos, want Fi's one", name, got)
+		}
+	}
+	vis := apitest.Decode[wire.Visibility](t, apitest.Do(t, w.parent, http.MethodGet, "/api/v1/visibility", nil))
+	for _, th := range vis.Things {
+		if th.ID == "me.tasks."+strconv.FormatInt(w.wren, 10) {
+			t.Fatalf("a removed person's to-dos is still listed: %+v", th)
+		}
+	}
 }

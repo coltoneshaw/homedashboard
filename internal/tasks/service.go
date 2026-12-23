@@ -6,6 +6,7 @@ package tasks
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"slices"
 	"strconv"
@@ -170,18 +171,21 @@ func (s *Service) SetDone(ctx context.Context, id string, on dates.Date, done bo
 	if done {
 		event = "tasks.ticked"
 	}
+	at := s.deps.Clock.Now()
+	changed := false
 	switch {
 	case done && t.DoneOn == nil:
-		t, err = setDone(ctx, s.deps.DB, t.ID, &on, &tapped, s.deps.Clock.Now())
+		t, changed, err = s.settle(ctx, t.ID, func() (task, error) { return tickTask(ctx, s.deps.DB, t.ID, on, tapped, at) })
 	case !done && t.DoneOn != nil:
-		t, err = setDone(ctx, s.deps.DB, t.ID, nil, nil, s.deps.Clock.Now())
-	default:
-		event = ""
+		// An untick is allowed even when the person is at the cap of open
+		// tasks: it is their own task coming back, so they may end with more
+		// than maxOpen open until they finish some.
+		t, changed, err = s.settle(ctx, t.ID, func() (task, error) { return untickTask(ctx, s.deps.DB, t.ID, at) })
 	}
 	if err != nil {
 		return home.TodoChange{}, fmt.Errorf("tasks: %w", err)
 	}
-	if event != "" {
+	if changed {
 		// The to-do route tells nobody for a source, so the source does.
 		s.deps.Bus.Publish(ctx, events.Event{Type: event, Topics: []string{ID, "todos", "people"}})
 	}
@@ -190,6 +194,19 @@ func (s *Service) SetDone(ctx context.Context, id string, on dates.Date, done bo
 		day = *t.DoneOn
 	}
 	return home.TodoChange{Todo: toTodo(&t, day)}, nil
+}
+
+// settle runs a tick or an untick and says whether it changed anything. When
+// another request got there first the update changes nothing; the task is
+// read again and answered as it is now, like the already-done answer the other
+// sources give, and nobody is told.
+func (s *Service) settle(ctx context.Context, id int64, run func() (task, error)) (task, bool, error) {
+	t, err := run()
+	if errors.Is(err, store.ErrNotFound) {
+		t, err = getTask(ctx, s.deps.DB, id)
+		return t, false, err
+	}
+	return t, err == nil, err
 }
 
 // visible reads a task for someone who may see it; one they may not is

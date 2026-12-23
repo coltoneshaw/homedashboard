@@ -2,6 +2,7 @@ package tasks
 
 import (
 	"context"
+	"errors"
 	"net/http"
 	"strings"
 
@@ -10,6 +11,7 @@ import (
 	"github.com/coltoneshaw/homedashboard/internal/auth"
 	"github.com/coltoneshaw/homedashboard/internal/home"
 	"github.com/coltoneshaw/homedashboard/internal/kit"
+	"github.com/coltoneshaw/homedashboard/internal/store"
 	"github.com/coltoneshaw/homedashboard/internal/wire"
 )
 
@@ -86,16 +88,21 @@ func title(v string) (string, error) {
 	return v, nil
 }
 
-// personOpen refuses a person who is not here or has too many open.
-func (s *Service) personOpen(ctx context.Context, id int64) error {
-	p, err := s.deps.DB.PersonGet(ctx, id)
-	if err != nil {
+// personOpen refuses a person who is not here or has too many open. It takes
+// the person's row lock first, so it must run in the same transaction as the
+// insert or update it guards: two requests for one person then take turns.
+func personOpen(ctx context.Context, tx store.Tx, id int64) error {
+	active, err := lockPerson(ctx, tx, id)
+	if errors.Is(err, store.ErrNotFound) {
 		return kit.Invalid(whoSentence)
 	}
-	if !p.Active {
+	if err != nil {
+		return err
+	}
+	if !active {
 		return kit.Refuse(notHere)
 	}
-	n, err := countOpen(ctx, s.deps.DB, id)
+	n, err := countOpen(ctx, tx, id)
 	if err != nil {
 		return err
 	}
@@ -134,10 +141,16 @@ func (s *Service) create(ctx context.Context, b *wire.TaskInput) (task, error) {
 		}
 		t.DueOn = &d
 	}
-	if err := s.personOpen(ctx, b.PersonID); err != nil {
-		return task{}, err
-	}
-	return createTask(ctx, s.deps.DB, t, s.deps.Clock.Now())
+	var made task
+	err = s.deps.DB.InTx(ctx, func(tx store.Tx) error {
+		if err := personOpen(ctx, tx, b.PersonID); err != nil {
+			return err
+		}
+		var err error
+		made, err = createTask(ctx, tx, t, s.deps.Clock.Now())
+		return err
+	})
+	return made, err
 }
 
 // mayChange reads a task for someone who may see it and checks they may change
@@ -182,6 +195,7 @@ func (s *Service) apply(ctx context.Context, in *changeInput) (task, error) {
 		return task{}, kit.Refuse(untickIt)
 	}
 	b := in.Body
+	moving := false
 	if b.Title != nil {
 		if t.Title, err = title(*b.Title); err != nil {
 			return task{}, err
@@ -204,12 +218,27 @@ func (s *Service) apply(ctx context.Context, in *changeInput) (task, error) {
 		if !auth.From(ctx).Parent() {
 			return task{}, kit.NeedsParent()
 		}
-		if err := s.personOpen(ctx, *b.PersonID); err != nil {
-			return task{}, err
-		}
 		t.PersonID = *b.PersonID
+		moving = true
 	}
-	return updateTask(ctx, s.deps.DB, t, s.deps.Clock.Now())
+	var made task
+	err = s.deps.DB.InTx(ctx, func(tx store.Tx) error {
+		if moving {
+			if err := personOpen(ctx, tx, t.PersonID); err != nil {
+				return err
+			}
+		}
+		var err error
+		made, err = updateTask(ctx, tx, t, s.deps.Clock.Now())
+		if errors.Is(err, store.ErrNotFound) {
+			// It was there when we read it, so it was ticked in between.
+			if _, gone := getTask(ctx, tx, t.ID); gone == nil {
+				return kit.Refuse(untickIt)
+			}
+		}
+		return err
+	})
+	return made, err
 }
 
 func (s *Service) remove(ctx context.Context, in *kit.IDPath) (*struct{}, error) {
