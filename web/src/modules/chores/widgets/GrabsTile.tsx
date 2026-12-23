@@ -1,6 +1,6 @@
 import { useOpenSheet } from '@/shared/board';
 import type { SheetProperties } from '@/shared/board';
-import { Sheet } from '@/shared/ds';
+import { Sheet, TaskListBlock } from '@/shared/ds';
 import { GrabsList } from '../GrabsList';
 import { AddJobButton } from '../parts/AddJobButton';
 import { GRABS } from './ids';
@@ -16,6 +16,22 @@ export function GrabsTile() {
       onOpen={() => {
         open(GRABS);
       }}
+    />
+  );
+}
+
+/**
+The tile with made-up jobs, for the gallery: nothing is asked of the server.
+*/
+export function GrabsPreview() {
+  return (
+    <TaskListBlock
+      kind="grabs"
+      tasks={[
+        { id: '1', title: 'Wash the car', stars: 3, due: 'Due today', isDone: false },
+        { id: '2', title: 'Weed the front bed', stars: 2, due: 'This week', isDone: false },
+      ]}
+      onToggle={() => undefined}
     />
   );
 }
