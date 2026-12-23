@@ -6,6 +6,7 @@ import {
   HomeShelfTile,
   NewShelfTile,
   SearchTile,
+  ShelfSheet,
   WaitingTile,
 } from './MoviesTiles';
 
@@ -56,5 +57,7 @@ export const newShelfWidget = defineWidget({
   parse: noSettings,
   Component: NewShelfTile,
 });
+
+export const shelfSheet = defineSheet({ id: 'movies.shelf', Component: ShelfSheet });
 
 export const filmSheet = defineSheet({ id: 'movies.film', Component: FilmSheet });

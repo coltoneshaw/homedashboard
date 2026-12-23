@@ -8,6 +8,7 @@ import {
   homeShelfWidget,
   newShelfWidget,
   searchWidget,
+  shelfSheet,
   waitingWidget,
 } from './widgets';
 
@@ -27,5 +28,5 @@ export const moviesModule = defineModule({
     waitingWidget,
     comingWidget,
   ],
-  sheets: [filmSheet],
+  sheets: [filmSheet, shelfSheet],
 });

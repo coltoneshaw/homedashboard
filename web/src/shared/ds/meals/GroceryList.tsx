@@ -1,15 +1,16 @@
 import { Group, SimpleGrid } from '@mantine/core';
+import { Fragment } from 'react';
 import { IconPlus, IconSend } from '@tabler/icons-react';
 import { Badge } from '../base/Badge';
 import { IconButton } from '../base/IconButton';
 import { Button } from '../base/Button';
 import { Tile } from '../layout/Tile';
 import { pick } from '../internal/pick';
-import { MoreLine } from '../layout/MoreLine';
-import { useFitting } from '../layout/useFitting';
+import { FitList } from '../lists/FitList';
 import { Notice } from '../layout/Notice';
 import { TickRow } from '../tasks/TickRow';
 import classes from '../layout/fit.module.css';
+import own from './GroceryList.module.css';
 
 interface GroceryItem {
   id: string;
@@ -59,8 +60,25 @@ export function GroceryList({
   isScrolling = false,
 }: GroceryListProperties) {
   const left = items.filter((item) => !item.isGot).length;
-  const { ref, shown } = useFitting<HTMLDivElement>(1, items.map((item) => item.id).join('|'));
-  const count = isScrolling ? items.length : (shown ?? items.length);
+  const row = (item: GroceryItem) => (
+    <TickRow
+      label={item.name}
+      {...(item.detail ? { detail: item.detail } : {})}
+      isDone={item.isGot}
+      onChange={(isGot) => {
+        onToggle(item.id, isGot);
+      }}
+      {...(item.store
+        ? {
+            aside: (
+              <Badge size="sm" tone="plain">
+                {item.store}
+              </Badge>
+            ),
+          }
+        : {})}
+    />
+  );
   // Always in the header, so they are in view whatever the tile's height.
   const actions = (
     <Group gap="xs" wrap="nowrap">
@@ -94,6 +112,34 @@ export function GroceryList({
       ) : null}
     </Group>
   );
+  const list = () => {
+    if (items.length === 0) return <Notice kind="empty" title="Nothing on the list" />;
+    if (isScrolling)
+      return (
+        <SimpleGrid
+          cols={{ base: 1, sm: 2, lg: 3 }}
+          spacing="xs"
+          className={`${pick(classes, 'scroll')} ${pick(own, 'scroll')}`}
+        >
+          {items.map((item) => (
+            <Fragment key={item.id}>{row(item)}</Fragment>
+          ))}
+        </SimpleGrid>
+      );
+    return (
+      <FitList
+        label="Groceries"
+        noun="groceries"
+        items={items}
+        keyOf={(item) => item.id}
+        isCards
+        signature={items.map((item) => (item.isGot ? '1' : '0')).join('')}
+        {...(onOpen ? { onMore: onOpen } : {})}
+      >
+        {row}
+      </FitList>
+    );
+  };
   return (
     <Tile
       label="Groceries"
@@ -102,40 +148,7 @@ export function GroceryList({
       countLabel="groceries to get"
       {...(onAdd || onSend ? { actions } : {})}
     >
-      {items.length === 0 ? (
-        <Notice kind="empty" title="Nothing on the list" />
-      ) : (
-        <SimpleGrid
-          cols={{ base: 1, sm: 2, lg: 3 }}
-          spacing="xs"
-          ref={ref}
-          className={pick(classes, isScrolling ? 'scroll' : 'room')}
-        >
-          {items.slice(0, count).map((item) => (
-            <TickRow
-              key={item.id}
-              label={item.name}
-              {...(item.detail ? { detail: item.detail } : {})}
-              isDone={item.isGot}
-              onChange={(isGot) => {
-                onToggle(item.id, isGot);
-              }}
-              {...(item.store
-                ? {
-                    aside: (
-                      <Badge size="sm" tone="plain">
-                        {item.store}
-                      </Badge>
-                    ),
-                  }
-                : {})}
-            />
-          ))}
-          {count < items.length ? (
-            <MoreLine count={items.length - count} {...(onOpen ? { onOpen } : {})} />
-          ) : null}
-        </SimpleGrid>
-      )}
+      {list()}
     </Tile>
   );
 }
