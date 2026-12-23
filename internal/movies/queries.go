@@ -214,13 +214,15 @@ func shelfFilms(ctx context.Context, q store.Querier, shelf string) (films []Fil
 }
 
 // staleDetailIDs are the kept films among ids that have no detail read or
-// one before cutoff, the never-read first, at most limit.
-func staleDetailIDs(ctx context.Context, q store.Querier, ids []int64, cutoff time.Time, limit int) ([]int64, error) {
+// one before cutoff, the never-read first, at most limit. The films in skip
+// are left out, so they take no slot.
+func staleDetailIDs(ctx context.Context, q store.Querier, ids []int64, cutoff time.Time, limit int, skip []int64) ([]int64, error) {
+	skip = append([]int64{}, skip...)
 	return store.QueryAll(ctx, q, "list movie films needing detail", store.Value[int64],
 		`SELECT tmdb_key FROM movie_films
          JOIN unnest($1::bigint[]) WITH ORDINALITY AS want(id, n) ON want.id = tmdb_key
-         WHERE detail_fetched_at IS NULL OR detail_fetched_at < $2
-         ORDER BY detail_fetched_at NULLS FIRST, want.n LIMIT $3`, ids, cutoff, limit)
+         WHERE (detail_fetched_at IS NULL OR detail_fetched_at < $2) AND NOT (tmdb_key = ANY($4::bigint[]))
+         ORDER BY detail_fetched_at NULLS FIRST, want.n LIMIT $3`, ids, cutoff, limit, skip)
 }
 
 // deleteOffShelfSamples removes the films a seed wrote that are on no shelf,
@@ -252,12 +254,15 @@ func mirrorIDs(ctx context.Context, q store.Querier, state string) ([]int64, err
 		`SELECT tmdb_key FROM movie_seerr_films WHERE state = $1 ORDER BY position`, state)
 }
 
-// unreadFilm is a library film with no row yet: how many full reads of it
+// unreadFilm is a film Seerr has not given in full: a library film with no
+// row yet, or a kept one whose refresh failed. How many full reads of it
 // failed, and when the last one did.
 type unreadFilm struct {
 	ID       int64
 	Attempts int32
 	TriedAt  *time.Time
+	// Kept is whether the film has a row: it shows, but its details are old.
+	Kept bool
 }
 
 // unreadFilms are the library films the last runs had not read in full, in
@@ -265,9 +270,10 @@ type unreadFilm struct {
 func unreadFilms(ctx context.Context, q store.Querier) ([]unreadFilm, error) {
 	return store.QueryAll(ctx, q, "list unread movie films", func(row store.Row) (unreadFilm, error) {
 		var u unreadFilm
-		err := row.Scan(&u.ID, &u.Attempts, &u.TriedAt)
+		err := row.Scan(&u.ID, &u.Attempts, &u.TriedAt, &u.Kept)
 		return u, err
-	}, `SELECT tmdb_key, attempts, tried_at FROM movie_seerr_unread ORDER BY position`)
+	}, `SELECT u.tmdb_key, u.attempts, u.tried_at, EXISTS (SELECT 1 FROM movie_films f WHERE f.tmdb_key = u.tmdb_key)
+        FROM movie_seerr_unread u ORDER BY u.position`)
 }
 
 // failedIDs are the films whose request Seerr last said failed.

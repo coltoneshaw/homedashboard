@@ -213,7 +213,7 @@ func TestAFailedRequestFoundBySearchIsApprovedForAKid(t *testing.T) {
 
 func TestFilmsSeerrWillNotGiveAreParkedAndNeverStarveTheFill(t *testing.T) {
 	t.Parallel()
-	const marker = "seerr would not give some films in full"
+	const marker = "Seerr could not give"
 	libraryOf := func(bad, good int) func(string, map[string]any) {
 		return func(path string, m map[string]any) {
 			if path != "/api/v1/media" {
@@ -242,12 +242,14 @@ func TestFilmsSeerrWillNotGiveAreParkedAndNeverStarveTheFill(t *testing.T) {
 		name string
 		bad  int
 		good int
+		// broke is whether Seerr answers 500 for the bad ones, not 404.
+		broke bool
 		// check runs after each five minute run, 1 first.
 		runs  int
 		check func(t *testing.T, run int, seer *stand, env *apitest.Env, logged string, home int)
 	}{
 		{
-			"forty bad and sixty good: every good one arrives", 40, 60, 3,
+			"forty bad and sixty good: every good one arrives", 40, 60, false, 3,
 			func(t *testing.T, run int, _ *stand, _ *apitest.Env, _ string, home int) {
 				if want := len(standHome) + 60; run == 3 && home != want {
 					t.Fatalf("after three runs %d films at home, want %d", home, want)
@@ -255,7 +257,35 @@ func TestFilmsSeerrWillNotGiveAreParkedAndNeverStarveTheFill(t *testing.T) {
 			},
 		},
 		{
-			"a bad id is tried three times, then parked", 1, 0, 6,
+			"forty bad ones answering 500 and sixty good: every good one arrives", 40, 60, true, 3,
+			func(t *testing.T, run int, _ *stand, _ *apitest.Env, _ string, home int) {
+				if want := len(standHome) + 60; run == 3 && home != want {
+					t.Fatalf("after three runs %d films at home, want %d", home, want)
+				}
+			},
+		},
+		{
+			"a bad id answering 500 is counted, parked at three and logged once as news", 1, 5, true, 6,
+			func(t *testing.T, run int, seer *stand, env *apitest.Env, logged string, _ int) {
+				seer.mu.Lock()
+				hits := seer.hits[7000]
+				seer.mu.Unlock()
+				if want := min(run, 3); hits != want {
+					t.Fatalf("run %d: bad id read %d times, want %d", run, hits, want)
+				}
+				if n, want := strings.Count(logged, marker), min(run, 3)/run; n != want {
+					t.Fatalf("run %d: %d log lines, want %d", run, n, want)
+				}
+				if warned := strings.Contains(logged, "level=WARN"); warned != (run == 1) {
+					t.Fatalf("run %d: warned %v, want a warning on the first failure only\n%s", run, warned, logged)
+				}
+				if strings.Contains(logged, "127.0.0.1") || strings.Contains(logged, "localhost") {
+					t.Fatalf("run %d: the log carries the service's address:\n%s", run, logged)
+				}
+			},
+		},
+		{
+			"a bad id is tried three times, then parked", 1, 0, false, 6,
 			func(t *testing.T, run int, seer *stand, env *apitest.Env, logged string, _ int) {
 				seer.mu.Lock()
 				hits := seer.hits[7000]
@@ -264,12 +294,12 @@ func TestFilmsSeerrWillNotGiveAreParkedAndNeverStarveTheFill(t *testing.T) {
 					t.Fatalf("run %d: bad id read %d times, want %d", run, hits, want)
 				}
 				if run >= 3 {
-					if got := syncDetails(t, env); !strings.Contains(got[0], "1 films at home parked") {
+					if got := syncDetails(t, env); !strings.Contains(got[0], "Seerr could not give 1 films") {
 						t.Fatalf("run %d: summary %q, want the parked count", run, got[0])
 					}
 				}
-				if n := strings.Count(logged, marker); n != 1 {
-					t.Fatalf("run %d: %d log lines, want one", run, n)
+				if n, want := strings.Count(logged, marker), min(run, 3)/run; n != want {
+					t.Fatalf("run %d: %d log lines, want %d", run, n, want)
 				}
 			},
 		},
@@ -282,7 +312,11 @@ func TestFilmsSeerrWillNotGiveAreParkedAndNeverStarveTheFill(t *testing.T) {
 			env := seerrEnv(t, seer.URL, seerr.APIKey, apitest.WithLog(log))
 			seer.set(func(s *stand) {
 				s.mirrorEdit = libraryOf(tc.bad, tc.good)
-				s.missing = missing(tc.bad)
+				if tc.broke {
+					s.broken = missing(tc.bad)
+				} else {
+					s.missing = missing(tc.bad)
+				}
 			})
 			for run := 1; run <= tc.runs; run++ {
 				if run > 1 {
@@ -297,7 +331,7 @@ func TestFilmsSeerrWillNotGiveAreParkedAndNeverStarveTheFill(t *testing.T) {
 	}
 }
 
-func TestAParkedFilmSeerrFixesArrivesAfterTheNextLibraryRead(t *testing.T) {
+func TestAParkedFilmSeerrFixesArrivesOnTheDailyTry(t *testing.T) {
 	t.Parallel()
 	seer := newStand(t)
 	env := seerrEnv(t, seer.URL, seerr.APIKey)
@@ -319,16 +353,120 @@ func TestAParkedFilmSeerrFixesArrivesAfterTheNextLibraryRead(t *testing.T) {
 	if got := len(readSet(t, env.AsParent(t), "home", "&limit=100").Films); got != len(standHome) {
 		t.Fatalf("%d films at home with a parked one, want %d", got, len(standHome))
 	}
-	// Seerr fixes it; the runs before the next library read leave it be.
+	// Seerr fixes it; the runs of the next day leave it be until it is a day
+	// since the last try.
 	seer.set(func(s *stand) { s.missing = nil })
-	env.Clock.Advance(5 * time.Minute)
+	for _, wait := range []time.Duration{5 * time.Minute, time.Hour, 22 * time.Hour} {
+		env.Clock.Advance(wait)
+		syncSeerr(t, env)
+		if got := len(readSet(t, env.AsParent(t), "home", "&limit=100").Films); got != len(standHome) {
+			t.Fatalf("%d films at home %v on, want %d", got, wait, len(standHome))
+		}
+	}
+	env.Clock.Advance(2 * time.Hour)
 	syncSeerr(t, env)
-	if got := len(readSet(t, env.AsParent(t), "home", "&limit=100").Films); got != len(standHome) {
-		t.Fatalf("%d films at home before the library read, want %d", got, len(standHome))
+	if got := len(readSet(t, env.AsParent(t), "home", "&limit=100").Films); got != len(standHome)+1 {
+		t.Fatalf("%d films at home after the daily try, want %d", got, len(standHome)+1)
+	}
+}
+
+func TestAParkedFilmStillFailingIsTriedOnceADay(t *testing.T) {
+	t.Parallel()
+	seer := newStand(t)
+	env := seerrEnv(t, seer.URL, seerr.APIKey)
+	seer.set(func(s *stand) {
+		s.broken = map[int]bool{7000: true}
+		s.mirrorEdit = func(path string, m map[string]any) {
+			if path == "/api/v1/media" {
+				rs, _ := m["results"].([]any)
+				m["results"] = append(rs, map[string]any{"tmdbId": 7000, "mediaType": "movie", "status": 5})
+			}
+		}
+	})
+	for run := range 5 {
+		if run > 0 {
+			env.Clock.Advance(5 * time.Minute)
+		}
+		syncSeerr(t, env)
+	}
+	hits := func() int {
+		seer.mu.Lock()
+		defer seer.mu.Unlock()
+		return seer.hits[7000]
+	}
+	if got := hits(); got != 3 {
+		t.Fatalf("%d reads in five runs, want 3", got)
+	}
+	env.Clock.Advance(25 * time.Hour)
+	syncSeerr(t, env)
+	if got := hits(); got != 4 {
+		t.Fatalf("%d reads a day on, want 4", got)
 	}
 	env.Clock.Advance(time.Hour)
 	syncSeerr(t, env)
+	if got := hits(); got != 4 {
+		t.Fatalf("%d reads an hour after the daily try, want 4", got)
+	}
+}
+
+func TestARunThatReadNothingCountsAgainstNoFilm(t *testing.T) {
+	t.Parallel()
+	seer := newStand(t)
+	env := seerrEnv(t, seer.URL, seerr.APIKey)
+	seer.set(func(s *stand) {
+		s.mirrorEdit = func(path string, m map[string]any) {
+			if path == "/api/v1/media" {
+				rs, _ := m["results"].([]any)
+				m["results"] = append(rs, map[string]any{"tmdbId": 7000, "mediaType": "movie", "status": 5})
+			}
+		}
+		s.detailsDown = true
+	})
+	// Every film read answers 500: an outage, run after run.
+	for run := range 5 {
+		if run > 0 {
+			env.Clock.Advance(5 * time.Minute)
+		}
+		resp := apitest.Do(t, env.AsParent(t), http.MethodPost, "/api/v1/integrations/seerr/sync", nil)
+		if resp.StatusCode == http.StatusOK {
+			t.Fatalf("run %d: a run that read nothing answered 200", run)
+		}
+		_ = resp.Body.Close()
+	}
+	// Seerr comes back: the film is read on the first run, not parked.
+	seer.set(func(s *stand) { s.detailsDown = false })
+	env.Clock.Advance(5 * time.Minute)
+	syncSeerr(t, env)
 	if got := len(readSet(t, env.AsParent(t), "home", "&limit=100").Films); got != len(standHome)+1 {
-		t.Fatalf("%d films at home after the library read, want %d", got, len(standHome)+1)
+		t.Fatalf("%d films at home after the outage, want %d", got, len(standHome)+1)
+	}
+}
+
+func TestAKeptFilmWhoseRefreshFailsIsParkedToo(t *testing.T) {
+	t.Parallel()
+	seer := newStand(t)
+	env := seerrEnv(t, seer.URL, seerr.APIKey)
+	syncSeerr(t, env)
+	hits := func() int {
+		seer.mu.Lock()
+		defer seer.mu.Unlock()
+		return seer.hits[1001]
+	}
+	before := hits()
+	seer.set(func(s *stand) { s.broken = map[int]bool{1001: true} })
+	// Its details are a month old, so every run asks again until it is parked.
+	env.Clock.Advance(31 * 24 * time.Hour)
+	for run := range 5 {
+		if run > 0 {
+			env.Clock.Advance(5 * time.Minute)
+		}
+		syncSeerr(t, env)
+	}
+	if got := hits() - before; got != 3 {
+		t.Fatalf("%d refreshes in five runs, want 3", got)
+	}
+	// It stays on its set, with the details it had.
+	if got := len(readSet(t, env.AsParent(t), "home", "&limit=100").Films); got != len(standHome) {
+		t.Fatalf("%d films at home, want %d", got, len(standHome))
 	}
 }

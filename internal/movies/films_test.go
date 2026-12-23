@@ -48,7 +48,10 @@ type stand struct {
 	// mirrorEdit changes what the request and media lists answer.
 	mirrorEdit func(path string, m map[string]any)
 	// missing are film ids Seerr answers 404 for; hits counts the reads of each.
-	missing   map[int]bool
+	missing map[int]bool
+	// broken are film ids Seerr answers 500 for, as it does when the film
+	// database behind it has no such film.
+	broken    map[int]bool
 	hits      map[int]int
 	imageKeys atomic.Int32 // image calls that carried a key
 	// filedAs is the X-API-User of each request filed, in order.
@@ -108,7 +111,7 @@ func newStand(t *testing.T) *stand {
 		if kind == "file" {
 			s.filedAs = append(s.filedAs, r.Header.Get("X-API-User"))
 		}
-		gone := false
+		gone, broke := false, false
 		if kind == "movie" {
 			id, _ := strconv.Atoi(strings.TrimPrefix(r.URL.Path, "/api/v1/movie/"))
 			if s.hits == nil {
@@ -116,6 +119,7 @@ func newStand(t *testing.T) *stand {
 			}
 			s.hits[id]++
 			gone = s.missing[id]
+			broke = s.broken[id]
 		}
 		down, detailsDown, body, edit, listEdit, mirrorEdit, fileStatus := s.down, s.detailsDown, s.posterBody, s.movieEdit, s.listEdit, s.mirrorEdit, s.fileStatus
 		answerStatus, requestGone, answerDelay := s.answerStatus, s.requestGone, s.answerDelay
@@ -143,6 +147,8 @@ func newStand(t *testing.T) *stand {
 			_ = json.NewEncoder(w).Encode(m)
 		case gone:
 			w.WriteHeader(http.StatusNotFound)
+		case broke:
+			w.WriteHeader(http.StatusInternalServerError)
 		case kind == "answer" && answerStatus != 0:
 			w.WriteHeader(answerStatus)
 		case kind == "one" && requestGone:
