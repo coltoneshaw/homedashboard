@@ -48,9 +48,44 @@ type Integration struct {
 	// the wall shows those rows and marks them as sample. Nil for a module
 	// that has none.
 	Sample func(ctx context.Context) (bool, error)
+	// StandIn says how the platform reroutes it to a stand-in with made-up
+	// data (cmd/mock), for development. Nil for a system that has none.
+	StandIn *StandIn
 	// Module is the id of the module that declared it. The registry fills
 	// it in.
 	Module string
+}
+
+// StandIn is what the platform needs to send an integration to a stand-in:
+// the variable that turns it on, the made-up secrets that are used in place
+// of the real ones, and the addresses that are rerouted. A module declares
+// it beside its Integration; the platform reads it from the module list and
+// names no integration itself. The stand-ins themselves (internal/mock) take
+// their secrets from here, so the server binary never links them.
+type StandIn struct {
+	// Key is the integration it stands in for.
+	Key string
+	// Name is what the log calls it, and Made what the stand-in holds:
+	// "YNAB" and "data".
+	Name, Made string
+	// Variable is the environment variable that turns it on and holds its
+	// address: "MOCK_YNAB_URL".
+	Variable string
+	// Secrets are the made-up secrets, by name ("CLIENT_ID"), used in place
+	// of INTEGRATION_<KEY>_<NAME>. A real secret is never sent to a stand-in.
+	Secrets map[string]string
+	// Routes are the addresses the app calls that go to the stand-in.
+	Routes []StandInRoute
+	// Browser are the addresses a person's browser is sent to that go to
+	// MOCK_PUBLIC_URL when it is set. Empty when the browser is never sent
+	// to the system.
+	Browser []string
+}
+
+// StandInRoute sends the calls whose address starts with From to the
+// stand-in's address followed by Path.
+type StandInRoute struct {
+	From, Path string
 }
 
 // Holdings is what an integration has brought in, read from the module's

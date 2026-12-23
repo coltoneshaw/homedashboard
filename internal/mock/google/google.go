@@ -28,14 +28,16 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	calendarmod "github.com/coltoneshaw/homedashboard/internal/calendar"
 )
 
 // ClientID and ClientSecret are the only ones the stand-in accepts. The app
 // uses them in place of the environment's whenever it is rerouted here, so a
 // real secret is never sent to a stand-in.
 const (
-	ClientID     = "mock-google-id"
-	ClientSecret = "mock-google-secret" //nolint:gosec // G101: made up, and the only one the stand-in takes
+	ClientID     = calendarmod.StandInClientID
+	ClientSecret = calendarmod.StandInClientSecret
 )
 
 // Scope is what every token is granted.

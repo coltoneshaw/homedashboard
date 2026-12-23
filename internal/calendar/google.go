@@ -46,6 +46,28 @@ const (
 	maxPages = 40
 )
 
+// The made-up client id and secret the stand-in Google Calendar
+// (internal/mock/google, MOCK_GOOGLE_URL) accepts. The server uses them in
+// place of the real ones whenever it is rerouted to the stand-in.
+const (
+	StandInClientID     = "mock-google-id"
+	StandInClientSecret = "mock-google-secret" //nolint:gosec // G101: made up, and the only one the stand-in takes
+)
+
+// StandIn is how the platform reroutes Google Calendar to its stand-in.
+// Calendar is the one part of googleapis.com the stand-in has, so the rest of
+// it is left alone, and its path is kept.
+var StandIn = home.StandIn{
+	Key: Google, Name: "Google Calendar", Made: "data", Variable: "MOCK_GOOGLE_URL",
+	Secrets: map[string]string{"CLIENT_ID": StandInClientID, "CLIENT_SECRET": StandInClientSecret},
+	Routes: []home.StandInRoute{
+		{From: "https://accounts.google.com"},
+		{From: "https://oauth2.googleapis.com"},
+		{From: "https://www.googleapis.com/calendar", Path: "/calendar"},
+	},
+	Browser: []string{"https://accounts.google.com"},
+}
+
 // Integrations declares Google Calendar. The platform makes the job, the
 // "Sync now" button, the log and the failure notice from it, and runs
 // the work once as each parent who has connected.
@@ -55,6 +77,7 @@ func (s *Service) Integrations() []home.Integration {
 		Name:    "Google Calendar",
 		Detail:  "Each parent's calendars, read and written.",
 		Secrets: []string{"CLIENT_ID", "CLIENT_SECRET"},
+		StandIn: &StandIn,
 		//nolint:gosec // G101: these are Google's public addresses, not a credential
 		OAuth: &outside.OAuth{
 			AuthURL:  "https://accounts.google.com/o/oauth2/v2/auth",

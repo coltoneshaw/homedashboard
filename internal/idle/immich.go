@@ -35,6 +35,9 @@ const (
 	// StandInAddress is the address the Immich field defaults to when the
 	// server was started with MOCK_IMMICH_URL: the app reroutes it there.
 	StandInAddress = "http://immich.stand-in"
+	// StandInAPIKey is the made-up key the stand-in Immich
+	// (internal/mock/immich) accepts, used in place of the real one.
+	StandInAPIKey = "mock-immich-key" //nolint:gosec // G101: made up, and the only one the stand-in takes
 
 	immichSyncEvery = time.Hour
 	// neutral is the color of a photo whose own could not be worked out.
@@ -43,6 +46,16 @@ const (
 	// shows in a year of ten-second slots.
 	maxAlbumPhotos = 3000
 )
+
+// StandIn is how the platform reroutes Immich to its stand-in. Immich has no
+// fixed address: a parent types their own. The stand-in is the address the
+// field defaults to, and the key is made up, so the real one is never sent to
+// it.
+var StandIn = home.StandIn{
+	Key: ImmichKey, Name: "Immich", Made: "photos", Variable: "MOCK_IMMICH_URL",
+	Secrets: map[string]string{"API_KEY": StandInAPIKey},
+	Routes:  []home.StandInRoute{{From: StandInAddress}},
+}
 
 // Integrations is the outside system the module reads.
 func (s *Service) Integrations() []home.Integration {
@@ -58,6 +71,7 @@ func (s *Service) Integrations() []home.Integration {
 		Name:    "Immich",
 		Detail:  "The photos of one album, on the wall when nobody is touching it.",
 		Secrets: []string{"API_KEY"},
+		StandIn: &StandIn,
 		Fields:  []home.Field{field},
 		Check: func(ctx context.Context, conn *outside.Conn) error {
 			_, err := s.albums(ctx, conn)
