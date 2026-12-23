@@ -149,6 +149,10 @@ func (db *DB) DeviceSetTokenHash(ctx context.Context, id int64, tokenHash string
 // to pin_misses or pin_sessions takes through its foreign key. With FOR
 // UPDATE, an unlock holding the row and waiting for the throttle row could
 // deadlock with a wrong PIN holding the throttle row and waiting on the row.
+// A caller that also needs the throttle row takes it first (the lock order at
+// the top of auth/pinsession.go), so it never waits for that row while
+// holding this one; the FOR NO KEY UPDATE still lets a wrong PIN's key share
+// through for the rest of the transaction.
 func (db *DB) DeviceLiveHoldTx(ctx context.Context, tx Tx, id int64) error {
 	return ExecOne(ctx, tx, fmt.Sprintf("hold device %d", id),
 		`SELECT 1 FROM devices WHERE id = $1 AND revoked_at IS NULL FOR NO KEY UPDATE`, id)

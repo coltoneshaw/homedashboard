@@ -228,3 +228,41 @@ func TestPadSignInRacingTheLockLeavesNoSessionOnALockedScreen(t *testing.T) {
 	}
 	t.Logf("the pad signed in first in %d of %d rounds", signedIn, rounds)
 }
+
+// An unlock and a right-PIN pad write on one screen take the same locks in
+// the same order, so neither is ever the one a deadlock aborts.
+func TestUnlockRacingThePadMakesNoError(t *testing.T) {
+	t.Parallel()
+	f := newFixture(t, start)
+	ctx := t.Context()
+	const rounds, each = 100, 4
+	for round := range rounds {
+		// A bare, unlocked screen: locking it ends any session on it.
+		for _, locked := range []bool{true, false} {
+			if _, err := f.db.DeviceSetLocked(ctx, f.device.ID, locked); err != nil {
+				t.Fatal(err)
+			}
+		}
+		id := f.resolve(t, auth.Request{DeviceToken: f.deviceToken})
+		// Several of each at once, so the two sets of locks overlap often.
+		var (
+			wg   sync.WaitGroup
+			errs = make([]error, 2*each)
+		)
+		for i := range each {
+			wg.Add(2)
+			go func() {
+				defer wg.Done()
+				_, _, errs[2*i] = f.svc.ActAsParent(ctx, id, "1234")
+			}()
+			go func() {
+				defer wg.Done()
+				_, errs[2*i+1] = f.svc.UnlockPIN(ctx, f.device.ID)
+			}()
+		}
+		wg.Wait()
+		if err := errors.Join(errs...); err != nil {
+			t.Fatalf("round %d: a pad write or an unlock failed: %v", round, err)
+		}
+	}
+}

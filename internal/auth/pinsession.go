@@ -13,6 +13,22 @@ import (
 	"github.com/coltoneshaw/homedashboard/internal/store"
 )
 
+// Lock order. A transaction that takes more than one of these rows takes
+// them in this order and never the other way round:
+//
+//  1. the person row (PersonGetForUpdateTx, or an UPDATE of people),
+//  2. the device's throttle row (PinThrottleLockTx),
+//  3. the device row (DeviceSignInStateTx, DeviceLiveHoldTx, or an UPDATE of
+//     devices).
+//
+// The pad (ActAsParent) and a PIN attempt (matchPIN) take 1 then 2, the pad
+// then 3. UnlockPIN takes 2 then 3. Setting or clearing a PIN takes 1, then
+// 2 through the throttle clear. Face sign-in takes 1, then the device only
+// through the key share of a pin_sessions insert. Sign-out, lock on and off,
+// revoke, rotate and enroll take 3 alone and no person or throttle row. A
+// role change takes 1 alone. Nothing takes 3 and then waits for 1 or 2.
+// TestUnlockRacingThePadMakesNoError holds UnlockPIN to it.
+
 const (
 	// pinTries is how many "that PIN is taken" answers in a row an asker
 	// takes before setting a PIN locks them out (countProbe).
@@ -664,14 +680,19 @@ func (s *Service) OnPinDayFull(fn func(ctx context.Context, deviceID int64, miss
 // next time it fills they are told again. Only a parent may ask; the route
 // sees to that. A device that is not there is store.ErrNotFound.
 func (s *Service) UnlockPIN(ctx context.Context, deviceID int64) (store.Device, error) {
-	// The device row is held first, so a screen that is unknown or removed
-	// is refused before anything is written; then the writes; then the read
+	// An unknown screen is refused first, with nothing written. Then the
+	// locks, in the order every PIN path takes them (see the lock order at
+	// the top of this file): the throttle row, then the device row, which is
+	// held to refuse a screen revoked since, before the writes. Then the read
 	// for the answer.
+	if _, err := s.db.DeviceGet(ctx, deviceID); err != nil {
+		return store.Device{}, fmt.Errorf("auth: unlock pin: %w", err)
+	}
 	err := s.db.InTx(ctx, func(tx store.Tx) error {
-		if err := s.db.DeviceLiveHoldTx(ctx, tx, deviceID); err != nil {
+		if _, err := s.db.PinThrottleLockTx(ctx, tx, deviceID, s.clk.Now()); err != nil {
 			return err
 		}
-		if _, err := s.db.PinThrottleLockTx(ctx, tx, deviceID, s.clk.Now()); err != nil {
+		if err := s.db.DeviceLiveHoldTx(ctx, tx, deviceID); err != nil {
 			return err
 		}
 		return s.db.PinMissesClearDeviceTx(ctx, tx, deviceID)
