@@ -10,6 +10,9 @@ import type {
   FilmDetail,
   MealPlan,
   MealGroceryItem,
+  MealIngredient,
+  MealRecipe,
+  MealStep,
   MealGroceryList,
   MealRecipeList,
   MealRecipeSummary,
@@ -1820,6 +1823,48 @@ export function mealRecipeSummary(overrides: Partial<MealRecipeSummary> = {}): M
     servings: 4,
     note: '',
     description: '',
+    ...overrides,
+  };
+}
+
+/**
+One ingredient the recipe parsed: a name, an amount and a unit.
+*/
+export function mealIngredient(overrides: Partial<MealIngredient> = {}): MealIngredient {
+  return { id: 1, name: 'penne', text: '', quantity: '2', unit: 'cups', note: '', ...overrides };
+}
+
+/**
+An ingredient Mealie never parsed: the line as written, no amount, an empty unit.
+*/
+export function mealUnparsedIngredient(overrides: Partial<MealIngredient> = {}): MealIngredient {
+  return {
+    id: 1,
+    name: '1 lb pizza dough',
+    text: '1 lb pizza dough',
+    unit: '',
+    note: '',
+    ...overrides,
+  };
+}
+
+/**
+One step of a recipe, using no ingredients.
+*/
+export function mealStep(overrides: Partial<MealStep> = {}): MealStep {
+  return { id: 1, text: 'Boil the pasta.', uses: [], ...overrides };
+}
+
+/**
+A recipe in full, as GET /meals/recipes/{id} sends it.
+*/
+export function mealRecipe(overrides: Partial<MealRecipe> = {}): MealRecipe {
+  return {
+    ...mealRecipeSummary(),
+    baseServings: 4,
+    ingredients: [mealIngredient()],
+    steps: [mealStep()],
+    prep: [],
     ...overrides,
   };
 }
