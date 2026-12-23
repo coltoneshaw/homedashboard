@@ -10,6 +10,7 @@ import (
 
 	"github.com/coltoneshaw/homedashboard/internal/apitest"
 	"github.com/coltoneshaw/homedashboard/internal/mock/seerr"
+	"github.com/coltoneshaw/homedashboard/internal/store"
 	"github.com/coltoneshaw/homedashboard/internal/wire"
 )
 
@@ -338,5 +339,79 @@ func TestTwoAnswersAtOnceMakeOneCall(t *testing.T) {
 		if g.State != final {
 			t.Errorf("answer %d (%s) said %q, the film is %q", i, verbs[i], g.State, final)
 		}
+	}
+}
+
+func TestAStoredRequestIdThatNowBelongsToAnotherFilmIsDroppedNotAnswered(t *testing.T) {
+	t.Parallel()
+	env, seer := waitingAsk(t)
+	// Another film's request is pending too: it is number 8.
+	ask(t, env.AsPerson(t, env.Person(t, "Fi").ID), 1201)
+	// Seerr was reset and numbered again: our id for askable now names the
+	// other film's request.
+	if err := store.Exec(t.Context(), env.DB, "point at another film's request",
+		`UPDATE movie_seerr_films SET seerr_request = 8 WHERE tmdb_key = $1`, askable); err != nil {
+		t.Fatal(err)
+	}
+	got := answered(t, env.AsParentWithPIN(t), askable, "yes")
+	if got.State == "coming" || got.State == "declined" {
+		t.Errorf("the film answered %q on another film's request", got.State)
+	}
+	if n := seer.count("answer"); n != 0 {
+		t.Errorf("%d answers made to Seerr", n)
+	}
+	// The other film's request is untouched, and still ours to answer.
+	if st := seerrOwn(t, seer, http.MethodPost, "/api/v1/request/8/approve"); st != http.StatusOK {
+		t.Errorf("the other film's request was not pending any more: %d", st)
+	}
+	// Seerr still has our film's own request, number 7, waiting.
+	syncSeerr(t, env)
+	if read := readFilm(t, env.AsParent(t), askable); read.State != "waiting" {
+		t.Errorf("after the Sync: %q", read.State)
+	}
+	if got := answered(t, env.AsParentWithPIN(t), askable, "yes"); got.State != "coming" {
+		t.Errorf("after yes: %q", got.State)
+	}
+}
+
+func TestASyncThatReadBeforeAnAnswerDoesNotPutTheFilmBackToWaiting(t *testing.T) {
+	t.Parallel()
+	for _, verb := range []string{"yes", "no"} {
+		t.Run(verb, func(t *testing.T) {
+			t.Parallel()
+			env, seer := waitingAsk(t)
+			read, release := make(chan struct{}), make(chan struct{})
+			var once sync.Once
+			seer.set(func(s *stand) {
+				s.mirrorEdit = func(path string, _ map[string]any) {
+					if !strings.HasSuffix(path, "/request") {
+						return
+					}
+					// The request list is read, and still says waiting. Hold it.
+					once.Do(func() {
+						close(read)
+						<-release
+					})
+				}
+			})
+			done := make(chan struct{})
+			go func() {
+				defer close(done)
+				syncSeerr(t, env)
+			}()
+			<-read
+			want := map[string]string{"yes": "coming", "no": "declined"}[verb]
+			if got := answered(t, env.AsParentWithPIN(t), askable, verb); got.State != want {
+				t.Fatalf("answer: %q", got.State)
+			}
+			close(release)
+			<-done
+			if got := readFilm(t, env.AsParent(t), askable); got.State != want {
+				t.Errorf("after the late Sync the film is %q, want %q", got.State, want)
+			}
+			if n := len(waitingNotices(t, env.AsParent(t))); n != 0 {
+				t.Errorf("%d waiting notices", n)
+			}
+		})
 	}
 }

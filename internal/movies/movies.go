@@ -36,6 +36,8 @@ type Service struct {
 	search searchState
 	// answered holds the yes or no of a film while it is made.
 	answered answers
+	// mirror orders those answers against the Sync's write of the mirror.
+	mirror mirrorGuard
 	// asks is the allowance for asking for films.
 	asks askState
 	// names are Seerr's users as Admin last read them, for the picked ones.
