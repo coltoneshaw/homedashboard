@@ -8,6 +8,7 @@ import (
 	"maps"
 	"os"
 	"path/filepath"
+	"reflect"
 	"regexp"
 	"slices"
 	"strings"
@@ -485,5 +486,37 @@ func TestAModuleThatWillNotStart(t *testing.T) {
 	}
 	if on, err := registry.Enabled(ctx, "movies"); err != nil || !on {
 		t.Errorf("it should still be switched on: %v, %v", on, err)
+	}
+}
+
+// The stand-ins the server reroutes to (StandIns) are the ones the modules'
+// integrations carry, one each, and the other way round: an integration with
+// a stand-in that is not listed would be sent to the real system, and a
+// listed one no integration carries would name a system nobody declares.
+func TestStandInsAreTheOnesIntegrationsCarry(t *testing.T) {
+	t.Parallel()
+	listed := modules.StandIns()
+	carried := map[string]home.StandIn{}
+	for _, in := range modules.New(home.Deps{}).Deps().Src.Integrations {
+		if in.StandIn != nil {
+			carried[in.Key] = *in.StandIn
+		}
+	}
+	if len(carried) != len(listed) {
+		t.Errorf("integrations carry %d stand-ins, StandIns lists %d", len(carried), len(listed))
+	}
+	variables := map[string]bool{}
+	for _, in := range listed {
+		got, ok := carried[in.Key]
+		if !ok || !reflect.DeepEqual(got, in) {
+			t.Errorf("%s: StandIns lists %+v, its integration carries %+v", in.Key, in, got)
+		}
+		if variables[in.Variable] {
+			t.Errorf("%s: variable %s is used twice", in.Key, in.Variable)
+		}
+		variables[in.Variable] = true
+		if len(in.Secrets) == 0 || len(in.Routes) == 0 {
+			t.Errorf("%s: a stand-in with no secrets or no routes would send the real ones", in.Key)
+		}
 	}
 }

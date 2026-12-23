@@ -77,7 +77,7 @@ func NewRuntime(version, sealKey string) (*Runtime, error) {
 // and the address a person's browser is sent to for sign-in (see Routed). It
 // is for tests, which stand a server of their own in for a system, and for a
 // server started with MOCK_YNAB_URL, which the app reroutes at start to a
-// stand-in (internal/mock) so it can be run with no account. Nothing else
+// stand-in (internal/mock, from the modules' home.StandIn) so it can be run with no account. Nothing else
 // calls it.
 func (r *Runtime) Reroute(from, to string) {
 	if r.client.routes == nil {

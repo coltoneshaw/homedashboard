@@ -18,14 +18,16 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	moneyynab "github.com/coltoneshaw/homedashboard/internal/money/ynab"
 )
 
 // ClientID and ClientSecret are the only ones the stand-in accepts. The app
 // uses them in place of the environment's whenever it is rerouted here, so a
 // real secret is never sent to a stand-in.
 const (
-	ClientID     = "mock-id"
-	ClientSecret = "mock-secret"
+	ClientID     = moneyynab.StandInClientID
+	ClientSecret = moneyynab.StandInClientSecret
 )
 
 // Code is the code the sign-in page sends the browser back with.

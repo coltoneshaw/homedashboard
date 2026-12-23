@@ -28,6 +28,22 @@ const (
 	web = "https://app.ynab.com"
 )
 
+// The made-up client id and secret the stand-in YNAB (internal/mock/ynab,
+// MOCK_YNAB_URL) accepts. The server uses them in place of the real ones
+// whenever it is rerouted to the stand-in.
+const (
+	StandInClientID     = "mock-id"
+	StandInClientSecret = "mock-secret"
+)
+
+// StandIn is how the platform reroutes YNAB to its stand-in.
+var StandIn = home.StandIn{
+	Key: Key, Name: "YNAB", Made: "data", Variable: "MOCK_YNAB_URL",
+	Secrets: map[string]string{"CLIENT_ID": StandInClientID, "CLIENT_SECRET": StandInClientSecret},
+	Routes:  []home.StandInRoute{{From: "https://api.ynab.com"}, {From: web}},
+	Browser: []string{web},
+}
+
 // App is YNAB.
 type App struct{}
 
@@ -41,6 +57,7 @@ func (App) Integration() home.Integration {
 		Name:    "YNAB",
 		Detail:  "The budget from YNAB: a year of months, the accounts and what is scheduled. Never an amount on a screen.",
 		Secrets: []string{"CLIENT_ID", "CLIENT_SECRET"},
+		StandIn: &StandIn,
 		OAuth: &outside.OAuth{
 			AuthURL:  web + "/oauth/authorize",
 			TokenURL: web + "/oauth/token",

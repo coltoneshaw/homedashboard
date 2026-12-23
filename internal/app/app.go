@@ -15,6 +15,8 @@ import (
 	"net"
 	"net/http"
 	"os"
+	"slices"
+	"strings"
 	"time"
 
 	"github.com/coltoneshaw/homedashboard/internal/auth"
@@ -24,10 +26,6 @@ import (
 	"github.com/coltoneshaw/homedashboard/internal/home"
 	"github.com/coltoneshaw/homedashboard/internal/httpapi"
 	"github.com/coltoneshaw/homedashboard/internal/httpserver"
-	"github.com/coltoneshaw/homedashboard/internal/idle"
-	mockgoogle "github.com/coltoneshaw/homedashboard/internal/mock/google"
-	mockimmich "github.com/coltoneshaw/homedashboard/internal/mock/immich"
-	"github.com/coltoneshaw/homedashboard/internal/mock/ynab"
 	"github.com/coltoneshaw/homedashboard/internal/modules"
 	"github.com/coltoneshaw/homedashboard/internal/outside"
 	"github.com/coltoneshaw/homedashboard/internal/store"
@@ -84,12 +82,6 @@ func New(ctx context.Context, cfg config.Config, version string, log *slog.Logge
 	return assemble(cfg, db, clk, version, log), nil
 }
 
-// The integrations a stand-in takes the place of.
-const (
-	ynabKey   = "ynab"
-	googleKey = "google_calendar"
-)
-
 // refuseRealConnections stops a start with a stand-in's variable set over a
 // database that holds a connection to that system which was not made against
 // a stand-in: its token would be sent to whatever the variable names. A
@@ -102,7 +94,13 @@ const (
 // table may not exist yet, as on a first start with MIGRATE_ON_START), so
 // nothing is refused here and Serve asks again once the schema is current.
 func refuseRealConnections(ctx context.Context, cfg config.Config, db *store.DB) error {
-	if cfg.MockYNABURL == "" && cfg.MockGoogleURL == "" {
+	var on []home.StandIn
+	for _, in := range modules.StandIns() {
+		if cfg.MockURL(in.Variable) != "" {
+			on = append(on, in)
+		}
+	}
+	if len(on) == 0 {
 		return nil
 	}
 	if pending, err := db.HasPending(ctx); err != nil {
@@ -110,24 +108,50 @@ func refuseRealConnections(ctx context.Context, cfg config.Config, db *store.DB)
 	} else if pending {
 		return nil
 	}
-	for _, in := range []struct{ key, name, variable, mock string }{
-		{ynabKey, "YNAB", "MOCK_YNAB_URL", cfg.MockYNABURL},
-		{googleKey, "Google Calendar", "MOCK_GOOGLE_URL", cfg.MockGoogleURL},
-	} {
-		if in.mock == "" {
-			continue
-		}
-		accounts, err := db.IntegrationAccounts(ctx, in.key)
+	for _, in := range on {
+		accounts, err := db.IntegrationAccounts(ctx, in.Key)
 		if err != nil {
-			return fmt.Errorf("app: check for a %s connection: %w", in.key, err)
+			return fmt.Errorf("app: check for a %s connection: %w", in.Key, err)
 		}
 		for i := range accounts {
 			if !accounts[i].StandIn {
-				return fmt.Errorf("app: %s is set but this database holds a real %s connection. Unset %s, or use a database of your own", in.variable, in.name, in.variable)
+				return fmt.Errorf("app: %s is set but this database holds a real %s connection. Unset %s, or use a database of your own", in.Variable, in.Name, in.Variable)
 			}
 		}
 	}
 	return nil
+}
+
+// rerouteStandIns sends each integration whose stand-in variable is set to
+// its stand-in, and gives it the stand-in's made-up secrets in place of the
+// environment's, so a real secret is never sent there. What to reroute is
+// each module's declaration (modules.StandIns), not a name here.
+func rerouteStandIns(cfg *config.Config, runtime *outside.Runtime, log *slog.Logger) {
+	var browser []string
+	for _, in := range modules.StandIns() {
+		if len(in.Browser) > 0 {
+			browser = append(browser, in.Variable)
+		}
+	}
+	if cfg.MockPublicURL != "" && !slices.ContainsFunc(browser, func(v string) bool { return cfg.MockURL(v) != "" }) {
+		log.Warn("MOCK_PUBLIC_URL is set but neither "+strings.Join(browser, " nor ")+" is: it does nothing", "to", cfg.MockPublicURL)
+	}
+	for _, in := range modules.StandIns() {
+		to := cfg.MockURL(in.Variable)
+		if to == "" {
+			continue
+		}
+		for _, route := range in.Routes {
+			runtime.Reroute(route.From, to+route.Path)
+		}
+		if cfg.MockPublicURL != "" {
+			for _, address := range in.Browser {
+				runtime.RerouteBrowser(address, cfg.MockPublicURL)
+			}
+		}
+		cfg.Secrets = cfg.Secrets.With(in.Key, in.Secrets)
+		log.Warn(in.Name+" is rerouted to a stand-in with made-up "+in.Made+": for development only", "to", to)
+	}
 }
 
 // assemble builds everything over an open database. The order is fixed: the
@@ -140,39 +164,7 @@ func assemble(cfg config.Config, db *store.DB, clk clock.Clock, version string, 
 	if err != nil {
 		runtime, _ = outside.NewRuntime(version, "")
 	}
-	if cfg.MockPublicURL != "" && cfg.MockYNABURL == "" && cfg.MockGoogleURL == "" {
-		log.Warn("MOCK_PUBLIC_URL is set but neither MOCK_YNAB_URL nor MOCK_GOOGLE_URL is: it does nothing", "to", cfg.MockPublicURL)
-	}
-	if cfg.MockYNABURL != "" {
-		for _, address := range []string{"https://api.ynab.com", "https://app.ynab.com"} {
-			runtime.Reroute(address, cfg.MockYNABURL)
-		}
-		if cfg.MockPublicURL != "" {
-			runtime.RerouteBrowser("https://app.ynab.com", cfg.MockPublicURL)
-		}
-		cfg.Secrets = cfg.Secrets.With(ynabKey, map[string]string{"CLIENT_ID": ynab.ClientID, "CLIENT_SECRET": ynab.ClientSecret})
-		log.Warn("YNAB is rerouted to a stand-in with made-up data: for development only", "to", cfg.MockYNABURL)
-	}
-	if cfg.MockGoogleURL != "" {
-		// Calendar is the one part of googleapis.com the stand-in has, so the
-		// rest of it is left alone, and its path is kept.
-		runtime.Reroute("https://accounts.google.com", cfg.MockGoogleURL)
-		runtime.Reroute("https://oauth2.googleapis.com", cfg.MockGoogleURL)
-		runtime.Reroute("https://www.googleapis.com/calendar", cfg.MockGoogleURL+"/calendar")
-		if cfg.MockPublicURL != "" {
-			runtime.RerouteBrowser("https://accounts.google.com", cfg.MockPublicURL)
-		}
-		cfg.Secrets = cfg.Secrets.With(googleKey, map[string]string{"CLIENT_ID": mockgoogle.ClientID, "CLIENT_SECRET": mockgoogle.ClientSecret})
-		log.Warn("Google Calendar is rerouted to a stand-in with made-up data: for development only", "to", cfg.MockGoogleURL)
-	}
-	if cfg.MockImmichURL != "" {
-		// Immich has no fixed address: a parent types their own. The stand-in
-		// is the address the field defaults to, and the key is made up, so
-		// the real one is never sent to it.
-		runtime.Reroute(idle.StandInAddress, cfg.MockImmichURL)
-		cfg.Secrets = cfg.Secrets.With(idle.ImmichKey, map[string]string{"API_KEY": mockimmich.APIKey})
-		log.Warn("Immich is rerouted to a stand-in with made-up photos: for development only", "to", cfg.MockImmichURL)
-	}
+	rerouteStandIns(&cfg, runtime, log)
 	registry := modules.New(home.Deps{
 		DB:        db,
 		Clock:     clk,

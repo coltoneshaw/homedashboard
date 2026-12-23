@@ -382,6 +382,20 @@ func parsePublicURL(listenAddr string) (string, error) {
 	return raw, nil
 }
 
+// MockURL is the address of the stand-in whose variable this is
+// ("MOCK_YNAB_URL"), empty when it is off or the variable is not one.
+func (c Config) MockURL(variable string) string {
+	switch variable {
+	case "MOCK_YNAB_URL":
+		return c.MockYNABURL
+	case "MOCK_GOOGLE_URL":
+		return c.MockGoogleURL
+	case "MOCK_IMMICH_URL":
+		return c.MockImmichURL
+	}
+	return ""
+}
+
 // parseMockURL reads the address of a stand-in: unset is off, and a value
 // has to be an http address with a host and nothing after it.
 func parseMockURL(key string) (string, error) {

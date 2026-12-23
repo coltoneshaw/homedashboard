@@ -28,7 +28,7 @@ import (
 // APIKey is the only key the stand-in accepts. The app uses it in place of
 // the environment's whenever it is rerouted here, so a real key is never
 // sent to a stand-in.
-const APIKey = "mock-immich-key" //nolint:gosec // G101: made up, and the only one the stand-in takes
+const APIKey = idle.StandInAPIKey
 
 const (
 	dashboardID = "5a1d3c0e-0000-4000-8000-00000000d0a1"

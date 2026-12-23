@@ -45,6 +45,7 @@ import (
 	"github.com/coltoneshaw/homedashboard/internal/kit"
 	"github.com/coltoneshaw/homedashboard/internal/meals"
 	"github.com/coltoneshaw/homedashboard/internal/money"
+	moneyynab "github.com/coltoneshaw/homedashboard/internal/money/ynab"
 	"github.com/coltoneshaw/homedashboard/internal/rewards"
 	"github.com/coltoneshaw/homedashboard/internal/seed"
 	"github.com/coltoneshaw/homedashboard/internal/store"
@@ -222,6 +223,15 @@ type Registry struct {
 	// stopped at the same moment.
 	mu      sync.Mutex
 	running map[string]bool
+}
+
+// StandIns is what the server needs to send each integration that has a
+// stand-in (internal/mock) there, read before the modules are built since
+// building them already reads a rerouted address. Each is the one its
+// module's Integration carries, and a test holds the two lists equal. The
+// platform names no integration: it reads this.
+func StandIns() []home.StandIn {
+	return []home.StandIn{moneyynab.StandIn, calendar.StandIn, idle.StandIn}
 }
 
 // New builds every module's services from deps and connects them: it fills
