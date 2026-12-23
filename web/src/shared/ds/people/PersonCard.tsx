@@ -36,6 +36,10 @@ interface PersonCardProperties {
   */
   limit?: number;
   /**
+  What to say when they have nothing to do at all: "Nothing to do today".
+  */
+  empty?: string;
+  /**
   Opens the person's whole list. With it, their name is a button.
   */
   onOpen?: () => void;
@@ -54,6 +58,7 @@ export function PersonCard({
   goal,
   goalDrawing,
   limit,
+  empty,
   onOpen,
 }: PersonCardProperties) {
   const left = todos.filter((todo) => !todo.isDone).length;
@@ -92,6 +97,7 @@ export function PersonCard({
         who
       )}
       <Stack gap="xs" ref={ref} className={pick(fit, 'room')}>
+        {empty && todos.length === 0 ? <Text tone="quiet">{empty}</Text> : null}
         {shown.map((todo) => (
           <TickRow
             key={todo.id}

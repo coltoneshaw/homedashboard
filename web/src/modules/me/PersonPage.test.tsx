@@ -5,6 +5,7 @@ import { describe, expect, it } from 'vitest';
 import { choresStubs } from '@/test/choresHousehold';
 import { goalsStubs } from '@/test/goalsHousehold';
 import { renderUi, stubApi } from '@/test/renderUi';
+import { todo, todoList } from '@/test/wireFixtures';
 import { PersonPage } from './PersonPage';
 
 const page = (
@@ -37,18 +38,17 @@ describe('PersonPage', () => {
     expect(screen.getByText('1st this week')).toBeVisible();
   });
 
-  it('gives a grown-up quick to-dos to tick and add to, and the way into Admin', async () => {
+  it('gives a grown-up their own list from the server, and no way to add yet', async () => {
+    stubApi({
+      'GET /todos': () =>
+        todoList({ items: [todo({ id: '5', title: 'Book the dentist', personId: 1 })] }),
+    });
     renderUi(page, { route: '/me/1' });
     expect(screen.getByRole('link', { name: 'Admin' })).toHaveAttribute('href', '/admin');
     expect(screen.queryByText("What's next")).not.toBeInTheDocument();
-    expect(screen.getByText('2 to go')).toBeVisible();
-
-    await userEvent.type(screen.getByRole('textbox', { name: 'New to-do' }), 'Call the dentist');
-    await userEvent.click(screen.getByRole('button', { name: 'Add' }));
-    expect(screen.getByText('3 to go')).toBeVisible();
-    await userEvent.click(screen.getByRole('checkbox', { name: /Call the dentist/ }));
-    expect(screen.getByText('2 to go')).toBeVisible();
-    expect(screen.getByRole('textbox', { name: 'New to-do' })).toHaveValue('');
+    expect(await screen.findByRole('checkbox', { name: /Book the dentist/ })).toBeVisible();
+    expect(screen.getByText('1 to go')).toBeVisible();
+    expect(screen.queryByRole('textbox', { name: 'New to-do' })).not.toBeInTheDocument();
   });
 
   it("shows the person's goals from the server", async () => {

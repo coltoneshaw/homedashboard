@@ -1,6 +1,6 @@
 import { defineModule } from '@/shared/board';
 import { PersonPage } from './PersonPage';
-import { useTodosLeft } from './todosStore';
+import { useTodosLeft } from './todosLeft';
 import { myDayWidget, personWidget, quickTodosWidget, whatsNextWidget } from './widgets';
 import { TasksAdmin } from './TasksAdmin';
 

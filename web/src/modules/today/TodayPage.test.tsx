@@ -1,9 +1,36 @@
-import { screen, within } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 import { renderUi, stubApi } from '@/test/renderUi';
-import { board, calendarEvent, personList } from '@/test/wireFixtures';
+import { board, calendarEvent, personList, todo, todoList } from '@/test/wireFixtures';
 import { TodayPage } from './TodayPage';
+
+/**
+What the server says is to do today: two open things for Jo, and for Wren five, the first done.
+*/
+function todosToday({ query }: { query: unknown }) {
+  const person = Number(new URLSearchParams(String(query)).get('personId'));
+  const rows: Record<number, string[]> = {
+    2: ['Run, 3 miles', 'Sign the school forms'],
+    4: [
+      'Make my bed',
+      'Set the table',
+      'Read for 20 minutes',
+      'Shoes on the rack',
+      'Pack my school bag',
+    ],
+  };
+  return todoList({
+    items: (rows[person] ?? []).map((title, index) =>
+      todo({
+        id: String(person * 10 + index),
+        title,
+        personId: person,
+        done: person === 4 && index === 0,
+      }),
+    ),
+  });
+}
 
 describe('TodayPage', () => {
   it('shows the day, dinner, each person and the days ahead', async () => {
@@ -23,6 +50,7 @@ describe('TodayPage', () => {
         ],
       }),
       'GET /people': () => personList(),
+      'GET /todos': todosToday,
     });
     renderUi(<TodayPage />, { route: '/today' });
     expect(await screen.findByText('Alex away')).toBeVisible();
@@ -31,7 +59,7 @@ describe('TodayPage', () => {
     expect(screen.getByText('Dinners this week')).toBeVisible();
     expect(screen.queryByText('Start by 9 am')).not.toBeInTheDocument();
     expect(screen.getByText("Everyone's day")).toBeVisible();
-    expect(screen.getAllByText('2 left').length).toBeGreaterThan(0);
+    expect(await screen.findAllByText('2 left')).not.toHaveLength(0);
   });
 
   it('asks who did an up-for-grabs job and gives them the credit', async () => {
@@ -52,7 +80,7 @@ describe('TodayPage', () => {
   });
 
   it('says how many more a person has, and opens the whole list from the name', async () => {
-    stubApi({ 'GET /people': () => personList() });
+    stubApi({ 'GET /people': () => personList(), 'GET /todos': todosToday });
     renderUi(<TodayPage />, { route: '/today' });
     const left = await screen.findAllByText('4 left · 2 more inside');
     expect(left.length).toBeGreaterThan(0);
@@ -93,9 +121,11 @@ describe('TodayPage', () => {
   it('makes a person card for each person the household has, and no others', async () => {
     const list = personList();
     const kept = { people: list.people.slice(0, 2) };
-    stubApi({ 'GET /people': () => kept });
+    stubApi({ 'GET /people': () => kept, 'GET /todos': todosToday });
     renderUi(<TodayPage />, { route: '/today' });
-    expect(await screen.findAllByRole('button', { name: /^Open .+'s list$/ })).toHaveLength(2);
+    await waitFor(() => {
+      expect(screen.getAllByRole('button', { name: /^Open .+'s list$/ })).toHaveLength(2);
+    });
   });
 
   it('shows no person cards for an empty household', async () => {

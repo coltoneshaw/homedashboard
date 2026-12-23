@@ -1,9 +1,13 @@
 import { useFamily, useFrame, useNow } from '@/shared/board';
+import { QueryState } from '@/shared/ui/QueryState';
+import type { Todo } from '@/lib/wire';
 import { sampleWeekFor } from '@/shared/sample/sampleWeek';
 import { samplePersonDaysFor } from './meFixtures';
 import { MyDay, WhatsNext } from './MyDay';
 import { QuickTodos } from './QuickTodos';
-import { useTodos } from './todosStore';
+import { todoRows } from './api/todoRows';
+import { useTodoList } from './api/useTodoList';
+import { useTodoToggle } from './api/useTodoToggle';
 
 /**
 The person a board is for and their day, or nothing on a board that is nobody's.
@@ -42,19 +46,42 @@ export function WhatsNextTile() {
   return mine ? <WhatsNext events={mine.day.events} now={mine.now.minutes} /> : null;
 }
 
+function TodoList({ items }: { items: readonly Todo[] }) {
+  const { toggle, dialogs } = useTodoToggle(items);
+  return (
+    <>
+      <QuickTodos todos={todoRows(items)} onToggle={toggle} />
+      {dialogs}
+    </>
+  );
+}
+
 /**
-A person's own short list, on their own board.
+A person's own list for today, on their own board.
 */
 export function QuickTodosTile() {
   const mine = useMine();
-  const { todos, toggle, add } = useTodos();
+  const list = useTodoList(mine?.person.id);
   if (!mine) return null;
   return (
+    <QueryState query={list} errorTitle="Could not load to-dos">
+      {({ items }) => <TodoList items={items} />}
+    </QueryState>
+  );
+}
+
+/**
+The list with made-up to-dos, for the gallery.
+*/
+export function QuickTodosPreview() {
+  return (
     <QuickTodos
-      todos={todos[mine.person.id] ?? []}
-      onToggle={toggle}
-      onAdd={(title) => {
-        add(mine.person.id, title);
+      todos={[
+        { id: 'a', title: 'Call the dentist', isDone: false },
+        { id: 'b', title: 'Sign the school forms', isDone: true },
+      ]}
+      onToggle={() => {
+        // The gallery's list is not for ticking.
       }}
     />
   );
