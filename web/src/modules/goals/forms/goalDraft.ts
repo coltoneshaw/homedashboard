@@ -163,7 +163,9 @@ export function goalFields({ goal, types, containers, people }: FieldsFor): Form
       kind: 'people',
       key: 'owners',
       label: 'Whose',
-      description: isNew ? 'Leave empty for the whole family.' : 'Who it is for.',
+      isRequired: () => !isNew,
+      takesFrom: 'supporters',
+      ...(isNew && { description: 'Leave empty for the whole family.' }),
       people,
       isShown: isForPeople,
     },
@@ -171,7 +173,7 @@ export function goalFields({ goal, types, containers, people }: FieldsFor): Form
       kind: 'people',
       key: 'supporters',
       label: 'Helping',
-      description: 'Who cheers it on.',
+      takesFrom: 'owners',
       people,
       isShown: isForPeople,
     },
@@ -229,7 +231,7 @@ export function newGoalOf(draft: GoalDraft, types: readonly GoalType[], today: s
   };
 }
 
-function isSameList(left: readonly number[], right: readonly number[]): boolean {
+export function isSameList(left: readonly number[], right: readonly number[]): boolean {
   return left.length === right.length && left.every((id) => right.includes(id));
 }
 

@@ -10,7 +10,7 @@ import { Badge } from './Badge';
 import { Button } from './Button';
 import { Callout } from './Callout';
 import { DataTable } from './DataTable';
-import { ConfirmDialog } from './Dialog';
+import { ConfirmDialog, Dialog } from './Dialog';
 import { Expander } from './Expander';
 import { Figure } from './Figure';
 import { Filters } from './Filters';
@@ -562,5 +562,106 @@ describe('the bases', () => {
     expect(mark).toBeEmptyDOMElement();
     // As wide as the three characters it stands for.
     expect(mark.style.getPropertyValue('--figure-width')).toBe('3ch');
+  });
+});
+
+describe('Dialog and the Form in it', () => {
+  const fields: FormField<{ name: string }>[] = [{ kind: 'text', key: 'name', label: 'Name' }];
+  const form = (
+    <Form
+      fields={fields}
+      value={{ name: '' }}
+      onChange={vi.fn()}
+      onSubmit={vi.fn()}
+      onCancel={vi.fn()}
+    />
+  );
+
+  it.each([{ name: 'a short dialog' }, { name: 'a long one' }])(
+    '$name caps its height and scrolls inside itself, with Save in view',
+    ({ name }) => {
+      const filler = name === 'a long one' ? Array.from({ length: 60 }, (_, index) => index) : [];
+      renderUi(
+        <Dialog opened onClose={vi.fn()} title="Edit">
+          {filler.map((each) => (
+            <p key={each}>Line {each}</p>
+          ))}
+          {form}
+        </Dialog>,
+      );
+      const dialog = screen.getByRole('dialog', { name: 'Edit' });
+      expect(dialog).toHaveStyle({ display: 'flex' });
+      expect(dialog.querySelector('.mantine-Modal-body')).toHaveStyle({ overflowY: 'auto' });
+      const save = within(dialog).getByRole('button', { name: 'Save' });
+      expect(save).toBeVisible();
+      expect(save.parentElement).toHaveStyle({ position: 'sticky' });
+    },
+  );
+
+  it('pins the foot only inside a dialog', () => {
+    renderUi(form);
+    expect(screen.getByRole('button', { name: 'Save' }).parentElement).not.toHaveStyle({
+      position: 'sticky',
+    });
+  });
+});
+
+describe('Form people field', () => {
+  interface Draft {
+    owners: readonly number[];
+    helpers: readonly number[];
+  }
+  const family = [
+    { id: 1, name: 'Alex', color: '#9ec9ff' },
+    { id: 2, name: 'Jo', color: '#ffb3d4' },
+  ];
+  const fields: FormField<Draft>[] = [
+    {
+      kind: 'people',
+      key: 'owners',
+      label: 'Whose',
+      people: family,
+      isRequired: true,
+      takesFrom: 'helpers',
+    },
+    { kind: 'people', key: 'helpers', label: 'Helping', people: family, takesFrom: 'owners' },
+  ];
+
+  it.each([
+    {
+      name: 'a pick moves the person across',
+      tap: ['Whose', 'Jo'],
+      from: { owners: [1], helpers: [2] },
+      to: { owners: [1, 2], helpers: [] },
+    },
+    {
+      name: 'a pick of someone free keeps the other group',
+      tap: ['Helping', 'Jo'],
+      from: { owners: [1], helpers: [] },
+      to: { owners: [1], helpers: [2] },
+    },
+  ])('$name', async ({ tap, from, to }) => {
+    const onChange = vi.fn();
+    renderUi(<Form fields={fields} value={from} onChange={onChange} onSubmit={vi.fn()} />);
+    const [group = '', person = ''] = tap;
+    await userEvent.click(
+      within(screen.getByRole('group', { name: group })).getByRole('button', { name: person }),
+    );
+    expect(onChange).toHaveBeenCalledWith(to);
+  });
+
+  it('says a required group is needed and does not submit', async () => {
+    const onSubmit = vi.fn();
+    renderUi(
+      <Form
+        fields={fields}
+        value={{ owners: [], helpers: [] }}
+        onChange={vi.fn()}
+        onSubmit={onSubmit}
+      />,
+    );
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+    expect(await screen.findByText('Whose is needed')).toBeVisible();
+    expect(onSubmit).not.toHaveBeenCalled();
   });
 });

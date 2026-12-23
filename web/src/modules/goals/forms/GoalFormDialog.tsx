@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { useFamily, useNow } from '@/shared/board';
 import { Dialog, Form } from '@/shared/ds';
 import type { GoalDetail } from '@/lib/wire';
@@ -58,7 +58,14 @@ function GoalFormBody({ goal, owners = [], onClose }: GoalFormDialogProperties) 
     people: people.map((person) => ({ id: person.id, name: person.name, color: person.color })),
   });
   const attempt = goal ? change : make;
-  const done = { onSuccess: onClose };
+  // A second tap before the first answer is back sends nothing.
+  const sending = useRef(false);
+  const done = {
+    onSuccess: onClose,
+    onSettled: () => {
+      sending.current = false;
+    },
+  };
   return (
     <Form
       fields={fields}
@@ -69,6 +76,8 @@ function GoalFormBody({ goal, owners = [], onClose }: GoalFormDialogProperties) 
       onCancel={onClose}
       submitLabel={goal ? 'Save' : 'Add goal'}
       onSubmit={(value) => {
+        if (sending.current) return;
+        sending.current = true;
         if (goal) {
           change.mutate({ id: goal.id, change: changeOf(value, goal) }, done);
         } else {

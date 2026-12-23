@@ -20,6 +20,7 @@ import { Icon } from './Icon';
 import { Button } from './Button';
 import { Callout } from './Callout';
 import { Panel } from './Panel';
+import { useIsInDialog } from './inDialog';
 import { Text } from './Text';
 
 type KeysOf<Values, Value> = {
@@ -95,6 +96,15 @@ interface PeopleField<Values> extends Shown<Values> {
   Who to offer. The design system cannot read the family, so the screen gives it.
   */
   people: readonly { id: number; name: string; color: string }[];
+  /**
+  Someone must be picked; a function says when, from the draft.
+  */
+  isRequired?: boolean | ((draft: Values) => boolean);
+  /**
+  Another people field: whoever is picked here is taken out of it, so nobody
+  is in both.
+  */
+  takesFrom?: KeysOf<Values, readonly number[]>;
 }
 
 interface ChoicesField<Values> extends Shown<Values> {
@@ -158,7 +168,17 @@ function groupsOf(options: readonly ChoiceOption[]) {
   return groups.filter((group) => group.options.length > 0);
 }
 
-function problemWith<Values>(field: FormField<Values>, value: unknown): string | undefined {
+function isNeeded<Values>(field: PeopleField<Values>, draft: Values): boolean {
+  return typeof field.isRequired === 'function'
+    ? field.isRequired(draft)
+    : field.isRequired === true;
+}
+
+function problemWith<Values>(
+  field: FormField<Values>,
+  value: unknown,
+  draft: Values,
+): string | undefined {
   switch (field.kind) {
     case 'text':
     case 'textarea':
@@ -188,9 +208,12 @@ function problemWith<Values>(field: FormField<Values>, value: unknown): string |
       const isEmpty = offeredOf(field.options, value).length === 0;
       return isEmpty && field.isRequired ? `${field.label} is needed` : undefined;
     }
-    case 'select':
-    case 'switch':
     case 'people': {
+      const isEmpty = !Array.isArray(value) || value.length === 0;
+      return isEmpty && isNeeded(field, draft) ? `${field.label} is needed` : undefined;
+    }
+    case 'select':
+    case 'switch': {
       return undefined;
     }
   }
@@ -359,7 +382,7 @@ function FieldInput<Values>({ field, draft, error, onChange }: FieldInputPropert
           label={field.label}
           description={field.description}
           required={field.isRequired === true}
-          valueFormat="ddd D MMM YYYY"
+          valueFormat="ddd, MMM D, YYYY"
           clearable={field.isRequired !== true}
           popoverProps={{ withinPortal: true }}
           value={words === '' ? null : words}
@@ -420,8 +443,13 @@ function FieldInput<Values>({ field, draft, error, onChange }: FieldInputPropert
         ? value.filter((each): each is number => typeof each === 'number')
         : [];
       return (
-        <Input.Wrapper label={field.label} description={field.description}>
-          <Stack gap="xs" mt="xs" role="group" aria-label={field.label}>
+        <Input.Wrapper
+          label={field.label}
+          description={field.description}
+          error={error}
+          required={isNeeded(field, draft)}
+        >
+          <Group gap="xs" mt="xs" role="group" aria-label={field.label}>
             {field.people.map((person) => {
               const isPicked = picked.includes(person.id);
               return (
@@ -430,26 +458,36 @@ function FieldInput<Values>({ field, draft, error, onChange }: FieldInputPropert
                   component="button"
                   type="button"
                   kind={isPicked ? 'accent' : 'outlined'}
-                  p="xs"
+                  px="xs"
+                  py="xs"
                   aria-pressed={isPicked}
                   aria-label={person.name}
                   onClick={() => {
-                    write(
-                      isPicked ? picked.filter((id) => id !== person.id) : [...picked, person.id],
-                    );
+                    const next = isPicked
+                      ? picked.filter((id) => id !== person.id)
+                      : [...picked, person.id];
+                    const other = field.takesFrom;
+                    const there: unknown = other === undefined ? undefined : draft[other];
+                    if (other === undefined || isPicked || !Array.isArray(there)) {
+                      write(next);
+                      return;
+                    }
+                    onChange({
+                      ...draft,
+                      [field.key]: next,
+                      [other]: there.filter((id) => id !== person.id),
+                    });
                   }}
                 >
-                  <Group gap="sm" wrap="nowrap">
+                  <Group gap="xs" wrap="nowrap">
                     <PersonAvatar name={person.name} color={person.color} />
-                    <Text kind={isPicked ? 'strong' : 'body'} flex={1} ta="start">
-                      {person.name}
-                    </Text>
+                    <Text kind={isPicked ? 'strong' : 'body'}>{person.name}</Text>
                     {isPicked ? <Icon of={IconCheck} /> : null}
                   </Group>
                 </Panel>
               );
             })}
-          </Stack>
+          </Group>
         </Input.Wrapper>
       );
     }
@@ -534,8 +572,9 @@ export function Form<Values>({
   children,
 }: FormProperties<Values>) {
   const [hasTried, setHasTried] = useState(false);
+  const isInDialog = useIsInDialog();
   const asked = fields.filter((field) => field.isShown?.(value) ?? true);
-  const problems = asked.map((field) => problemWith(field, value[field.key]));
+  const problems = asked.map((field) => problemWith(field, value[field.key], value));
   const submit = (event: SyntheticEvent) => {
     event.preventDefault();
     if (problems.some((problem) => problem !== undefined)) {
@@ -562,7 +601,10 @@ export function Form<Values>({
             {error}
           </Callout>
         ) : null}
-        <Group justify="flex-end">
+        <Group
+          justify="flex-end"
+          {...(isInDialog && { pos: 'sticky', bottom: 0, pb: 'md', bg: 'var(--wall-surface)' })}
+        >
           {onCancel ? (
             <Button kind="quiet" onClick={onCancel}>
               Cancel
