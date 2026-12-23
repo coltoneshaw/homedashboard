@@ -86,6 +86,9 @@ type mirrored struct {
 	Seerr string
 	Name  *string
 	Title string
+	// RequestID is Seerr's id for the request the state comes from; 0 for a
+	// film at home that no request says.
+	RequestID int64
 }
 
 // rank puts a film that several requests speak of in one state: at home
@@ -103,7 +106,8 @@ func libraryLast(state string) int {
 }
 
 type seerrRequest struct {
-	Status int `json:"status"`
+	ID     int64 `json:"id"`
+	Status int   `json:"status"`
 	Media  struct {
 		TmdbID int64 `json:"tmdbId"`
 		Status int   `json:"status"`
@@ -198,7 +202,7 @@ func (s *Service) readRequests(ctx context.Context, conn *outside.Conn, root str
 			if !ok || id <= 0 || id > 2147483647 {
 				continue
 			}
-			m := mirrored{ID: id, State: state, Seerr: status, Name: askedBy(r)}
+			m := mirrored{ID: id, State: state, Seerr: status, Name: askedBy(r), RequestID: max(r.ID, 0)}
 			if i, seen := at[id]; seen {
 				if rank(state) < rank(out[i].State) {
 					out[i] = m

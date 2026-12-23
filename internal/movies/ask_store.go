@@ -30,9 +30,9 @@ ON CONFLICT (tmdb_key) DO UPDATE SET asked_by = EXCLUDED.asked_by, asked_at = EX
 			return err
 		}
 		return store.Exec(ctx, tx, "keep asked movie film", `
-INSERT INTO movie_seerr_films (tmdb_key, state, seerr_status, asked_by_name, position) VALUES ($1, $2, $3, NULL, 0)
+INSERT INTO movie_seerr_films (tmdb_key, state, seerr_status, asked_by_name, position, seerr_request_id) VALUES ($1, $2, $3, NULL, 0, $4)
 ON CONFLICT (tmdb_key) DO UPDATE SET state = EXCLUDED.state, seerr_status = EXCLUDED.seerr_status,
-    asked_by_name = NULL, position = 0`, film, state, status)
+    asked_by_name = NULL, position = 0, seerr_request_id = EXCLUDED.seerr_request_id`, film, state, status, req)
 	})
 }
 

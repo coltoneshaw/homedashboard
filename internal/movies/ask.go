@@ -292,11 +292,11 @@ func (s *Service) ask(ctx context.Context, in *filmInput) (*askOutput, error) {
 			// Seerr does not know the request user, or will not let the key act as it.
 			status = refusal
 		}
-		switch {
-		case status == http.StatusConflict:
+		switch status {
+		case http.StatusConflict:
 			// Seerr has it already: nothing to file, nothing to keep.
 			return &askOutput{Body: toDetail(f)}, nil
-		case status == http.StatusForbidden || status == http.StatusBadRequest || status == http.StatusNotFound:
+		case http.StatusForbidden, http.StatusBadRequest, http.StatusNotFound:
 			kit.Log(ctx, s.deps.Log).Warn("movies: seerr would not take an ask", "film", f.ID, "status", status)
 			return nil, kit.Fail(ctx, s.deps.Log, kit.Refuse(sentenceRefused))
 		}
@@ -334,7 +334,6 @@ func fileRequest(ctx context.Context, conn *outside.Conn, root string, user, fil
 
 // seerrFiled is Seerr's answer to a new request: the request and its id.
 type seerrFiled struct {
-	ID int64 `json:"id"`
 	seerrRequest
 }
 

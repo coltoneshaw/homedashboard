@@ -419,8 +419,27 @@ func TestTheSyncReadsBackTheApprovalAndTheNotice(t *testing.T) {
 			if got := readFilm(t, parent, askable); got.State != "waiting" || len(waitingNotices(t, parent)) != 1 {
 				t.Fatalf("%+v", got.Film)
 			}
+			// Seerr's id for the request is kept, whether our ask or a later read
+			// of Seerr's list made the row, so it can be approved or declined by it.
+			requestOf := func(film int) int64 {
+				id, err := store.QueryOne(t.Context(), env.DB, "get request id", store.Value[*int64],
+					`SELECT seerr_request_id FROM movie_seerr_films WHERE tmdb_key = $1`, film)
+				if err != nil || id == nil {
+					t.Fatalf("film %d: %v %v", film, id, err)
+				}
+				return *id
+			}
+			if got := requestOf(askable); got != 7 {
+				t.Fatalf("request id %d after the ask", got)
+			}
 			answerSeerr(t, seer, 7, tc.verb)
 			syncSeerr(t, env)
+			if got := requestOf(askable); got != 7 {
+				t.Fatalf("request id %d after the sync", got)
+			}
+			if got := requestOf(1008); got != 1 {
+				t.Fatalf("request id %d for a request made in Seerr", got)
+			}
 			got := readFilm(t, parent, askable)
 			if got.State != tc.state || got.SeerrStatus == nil || *got.SeerrStatus != tc.status || got.AskedBy == nil || *got.AskedBy != fi {
 				t.Fatalf("%+v", got.Film)

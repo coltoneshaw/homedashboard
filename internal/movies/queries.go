@@ -348,16 +348,16 @@ func swapMirror(ctx context.Context, db *store.DB, films []mirrored, unread []un
 func replaceMirror(ctx context.Context, q store.Querier, films []mirrored, unread []unreadFilm, homeRead bool, at time.Time) (bool, error) {
 	read := func() ([]string, error) {
 		return store.QueryAll(ctx, q, "list mirrored movie rows", store.Value[string],
-			`SELECT tmdb_key::text || ':' || state || ':' || seerr_status || ':' || coalesce(asked_by_name, '') FROM movie_seerr_films ORDER BY position`)
+			`SELECT tmdb_key::text || ':' || state || ':' || seerr_status || ':' || coalesce(asked_by_name, '') || ':' || coalesce(seerr_request_id, 0) FROM movie_seerr_films ORDER BY position`)
 	}
 	before, err := read()
 	if err != nil {
 		return false, err
 	}
 	n := len(films)
-	ids, states, statuses, names, positions := make([]int64, n), make([]string, n), make([]string, n), make([]string, n), make([]int32, n)
+	ids, states, statuses, names, positions, requests := make([]int64, n), make([]string, n), make([]string, n), make([]string, n), make([]int32, n), make([]int64, n)
 	for i, f := range films {
-		ids[i], states[i], statuses[i], positions[i] = f.ID, f.State, f.Seerr, int32(i)
+		ids[i], states[i], statuses[i], positions[i], requests[i] = f.ID, f.State, f.Seerr, int32(i), f.RequestID
 		if f.Name != nil {
 			names[i] = *f.Name
 		}
@@ -366,10 +366,10 @@ func replaceMirror(ctx context.Context, q store.Querier, films []mirrored, unrea
 		return false, err
 	}
 	if err := store.Exec(ctx, q, "fill mirrored movie films", `
-INSERT INTO movie_seerr_films (tmdb_key, state, seerr_status, asked_by_name, position)
-SELECT id, state, status, NULLIF(name, ''), position
-FROM unnest($1::bigint[], $2::text[], $3::text[], $4::text[], $5::int[]) AS want(id, state, status, name, position)`,
-		ids, states, statuses, names, positions); err != nil {
+INSERT INTO movie_seerr_films (tmdb_key, state, seerr_status, asked_by_name, position, seerr_request_id)
+SELECT id, state, status, NULLIF(name, ''), position, NULLIF(request, 0)
+FROM unnest($1::bigint[], $2::text[], $3::text[], $4::text[], $5::int[], $6::bigint[]) AS want(id, state, status, name, position, request)`,
+		ids, states, statuses, names, positions, requests); err != nil {
 		return false, err
 	}
 	if _, err := store.ExecCount(ctx, q, "clear unread movie films", `DELETE FROM movie_seerr_unread`); err != nil {
