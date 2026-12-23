@@ -111,6 +111,7 @@ export function BoardPage({
   template,
   header,
   actions,
+  tools,
   children,
   ...frame
 }: BoardPageProperties) {
@@ -152,7 +153,12 @@ export function BoardPage({
                 {isArrangingNow ? arrange : null}
               </>
             ),
-            ...(!isArrangingNow && { tools: arrange }),
+            tools: (
+              <>
+                {tools}
+                {isArrangingNow ? null : arrange}
+              </>
+            ),
           })}
     >
       {isOff ? (

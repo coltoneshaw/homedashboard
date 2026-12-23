@@ -71,11 +71,11 @@ describe('fitRows', () => {
 describe('rowsFor, by window', () => {
   // What a board's room measures at each window: the height between the
   // header and the dock, the columns, the gap, the unit, a cell's width and
-  // the shortest row (12rem at that window's root size).
+  // the shortest row (12.5rem at that window's root size).
   it.each([
     [
       'Today, 2560x1440',
-      { space: 1076, columns: 6, gap: 17, unit: 271, cell: 400, least: 276 },
+      { space: 1076, columns: 6, gap: 17, unit: 271, cell: 400, least: 288 },
       today,
       'fit',
       347,
@@ -83,7 +83,7 @@ describe('rowsFor, by window', () => {
     ],
     [
       'Today, 1920x1080',
-      { space: 800, columns: 6, gap: 13, unit: 203, cell: 300, least: 207 },
+      { space: 800, columns: 6, gap: 13, unit: 203, cell: 300, least: 216 },
       today,
       'fit',
       258,
@@ -91,7 +91,7 @@ describe('rowsFor, by window', () => {
     ],
     [
       'Today, 1440x900: four rows would be short, three show whole',
-      { space: 692, columns: 5, gap: 12, unit: 188, cell: 270, least: 192 },
+      { space: 692, columns: 5, gap: 12, unit: 188, cell: 270, least: 200 },
       today,
       'fit',
       222,
@@ -99,7 +99,7 @@ describe('rowsFor, by window', () => {
     ],
     [
       'Today, 1024x600: one row at a time',
-      { space: 376, columns: 3, gap: 12, unit: 188, cell: 320, least: 192 },
+      { space: 376, columns: 3, gap: 12, unit: 188, cell: 320, least: 200 },
       today,
       'fit',
       376,
@@ -107,7 +107,7 @@ describe('rowsFor, by window', () => {
     ],
     [
       'Meals, 1280x800: the week and groceries, three rows',
-      { space: 640, columns: 4, gap: 12, unit: 188, cell: 300, least: 192 },
+      { space: 640, columns: 4, gap: 12, unit: 188, cell: 300, least: 200 },
       meals,
       'fit',
       205,
@@ -115,15 +115,15 @@ describe('rowsFor, by window', () => {
     ],
     [
       'a board of unit rows that fits',
-      { space: 900, columns: 6, gap: 12, unit: 188, cell: 300, least: 192 },
+      { space: 900, columns: 6, gap: 12, unit: 188, cell: 300, least: 200 },
       meals,
       'fixed',
-      192,
+      200,
       false,
     ],
     [
       'a board of unit rows that scrolls',
-      { space: 640, columns: 4, gap: 12, unit: 188, cell: 300, least: 192 },
+      { space: 640, columns: 4, gap: 12, unit: 188, cell: 300, least: 200 },
       [...today, ...today],
       'fixed',
       205,

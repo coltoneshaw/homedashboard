@@ -44,7 +44,8 @@ function PersonBoard({
       defaults={person.isKid ? kid : grownUp}
       title={`${person.name}'s day`}
       lead={<PersonAvatar name={person.name} color={person.color} size="xl" />}
-      actions={
+      // The way to someone else and back folds into More on a narrow header.
+      tools={
         <>
           <Group
             gap="xs"
