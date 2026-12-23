@@ -8,6 +8,8 @@ import {
   goalEntry,
   goalEntryList,
   goalStep,
+  goalTrack,
+  goalTrackCan,
   goalType,
   goalUnit,
 } from '@/test/wireFixtures';
@@ -199,6 +201,32 @@ describe('GoalSheetView', () => {
       expect(screen.queryByText('Reach a number')).not.toBeInTheDocument();
     },
   );
+
+  it('logs a habit from the sheet, with the Log right under what it shows', async () => {
+    const logged: unknown[] = [];
+    stubApi({
+      ...goalsStubs(),
+      'GET /goal-series/{id}': () =>
+        goalDetail({
+          ...goal({
+            id: 8,
+            seriesId: 8,
+            title: 'Swim once a week',
+            unit: goalUnit({ kind: 'count', label: 'times', stepMilli: 1000 }),
+          }),
+          tracks: [goalTrack({ trackId: 21, can: goalTrackCan({ logPersonIds: [1] }) })],
+        }),
+      'POST /goals/{id}/entries': ({ body }) => {
+        logged.push(body);
+        return goalEntry({ id: 90 });
+      },
+    });
+    renderUi(sheet('8'));
+    await userEvent.click(await screen.findByRole('button', { name: 'Log' }));
+    await waitFor(() => {
+      expect(logged).toEqual([{ trackId: 21, valueMilli: 1000 }]);
+    });
+  });
 
   describe('a checklist', () => {
     it('lists every step whole, the parent step apart and last with its lock', async () => {

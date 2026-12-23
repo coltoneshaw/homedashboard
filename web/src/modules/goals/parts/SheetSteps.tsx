@@ -1,4 +1,4 @@
-import { Group, Stack } from '@mantine/core';
+import { Box, Group, Stack } from '@mantine/core';
 import { IconCircle, IconCircleCheck, IconLock } from '@tabler/icons-react';
 import type { GoalStep } from '@/lib/wire';
 import { Icon, IconButton, Text } from '@/shared/ds';
@@ -35,14 +35,21 @@ export function SheetSteps({
     <li key={step.id}>
       <Group gap="sm" wrap="nowrap" miw={0}>
         {!onTick || step.isDone || (!isGateTickable && step.isGate) ? (
-          <Icon
-            of={step.isDone ? IconCircleCheck : IconCircle}
-            tone={step.isDone ? 'active' : 'quiet'}
-            label={step.isDone ? 'Done' : 'To do'}
-          />
+          <Box
+            w="var(--wall-touch)"
+            h="var(--wall-touch)"
+            style={{ display: 'grid', placeItems: 'center', flex: 'none' }}
+          >
+            <Icon
+              of={step.isDone ? IconCircleCheck : IconCircle}
+              tone={step.isDone ? 'active' : 'quiet'}
+              label={step.isDone ? 'Done' : 'To do'}
+            />
+          </Box>
         ) : (
           <IconButton
             icon={IconCircle}
+            isTouchSized
             label={`Tick ${step.title}`}
             disabled={isBusy}
             onClick={() => {

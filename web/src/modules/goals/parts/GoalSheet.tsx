@@ -1,5 +1,4 @@
 import { Box, Group, SimpleGrid, Stack } from '@mantine/core';
-import { useMediaQuery } from '@mantine/hooks';
 import type { ReactNode } from 'react';
 import type { Goal, GoalStep, GoalTrack } from '@/lib/wire';
 import { Button, Notice, PersonAvatar, pick, Sheet, Text, Tile, Title, Trend } from '@/shared/ds';
@@ -124,8 +123,6 @@ export function GoalSheetBody({
   onTick,
   isGateTickable = false,
 }: GoalSheetBodyProperties) {
-  // Alone in a column it fills the card; stacked under the others it takes what it needs.
-  const isThreeColumns = useMediaQuery('(min-width: 75em)');
   const color = goal.owners.length === 1 ? goal.owners[0]?.color : undefined;
   const percent =
     goal.track.fraction === undefined ? undefined : Math.round(goal.track.fraction * 100);
@@ -154,12 +151,11 @@ export function GoalSheetBody({
                 goal={goal.goal}
                 track={goal.track}
                 size="lg"
-                isFilling={isThreeColumns}
                 {...(color ? { color } : {})}
               />
             )}
           </Stack>
-          {log ? <Group mt="auto">{log}</Group> : null}
+          {log ? <Group>{log}</Group> : null}
         </Tile>
 
         <Stack gap="md" className={pick(classes, 'later')}>
