@@ -4,6 +4,7 @@ error handling has one shape: a non-2xx answer becomes an ApiError carrying
 the status and the server's own explanation.
 */
 
+import { isActive } from './activity';
 import { isOpenWhileLeaving } from './leaving';
 import { throughLock } from './lock';
 import { throughParent } from './parentPin';
@@ -27,6 +28,12 @@ The header a parent's PIN rides in, on one write only (docs/api.md, "A
 parent's PIN on one write").
 */
 const PARENT_PIN = 'X-Parent-Pin';
+
+/**
+Says a request is the person at the screen using it (`./activity`): the
+server counts it toward a PIN session's idle time.
+*/
+const ACTIVE = 'X-HD-Active';
 
 /**
 The problem type of a 403 that a parent's PIN would undo.
@@ -156,7 +163,12 @@ async function asParent(
   return answer ?? refused;
 }
 
-async function send(method: string, path: string, body?: unknown): Promise<Response> {
+async function send(
+  method: string,
+  path: string,
+  body: unknown,
+  isPersons: boolean,
+): Promise<Response> {
   // Each request gets headers of its own, so a PIN goes with one request only.
   const request = (pin?: string) => {
     const headers: Record<string, string> = { Accept: 'application/json' };
@@ -166,6 +178,8 @@ async function send(method: string, path: string, body?: unknown): Promise<Respo
       init.body = JSON.stringify(body);
     }
     if (pin !== undefined) headers[PARENT_PIN] = pin;
+    // Sent just after a tap or key: the person is using the screen.
+    if (isPersons) headers[ACTIVE] = '1';
     return fetch(`${API_PREFIX}${path}`, init);
   };
   const attempt = () => request();
@@ -263,7 +277,7 @@ export async function call<R extends Route>(
   if (!isOpenWhileLeaving(route)) throw new ApiError(0, 'The server cannot be reached.');
   const [method = 'GET', template = ''] = route.split(' ', 2);
   const sent: Sent = input ?? {};
-  const response = await send(method, urlOf(template, sent), sent.body);
+  const response = await send(method, urlOf(template, sent), sent.body, isActive(route));
   const answer: unknown = response.status === NO_CONTENT ? undefined : await response.json();
   return answer as Routes[R]['response'];
 }
