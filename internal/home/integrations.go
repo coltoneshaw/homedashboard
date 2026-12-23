@@ -255,6 +255,23 @@ type Field struct {
 	// the settings, so it needs the integration connected first. Nil for a
 	// field that is typed.
 	Choices func(ctx context.Context, conn *outside.Conn) ([]Choice, error)
+	// Named says what a value is when it is an id the system gave: its name
+	// and a count of what is in it, from what is kept (it asks nothing of
+	// the system). ok is false when nothing kept matches. It is given the
+	// value as set, which may be empty.
+	Named func(ctx context.Context, value string) (name string, count int, ok bool)
+	// Valid says whether a value a parent is about to save can be used, asked
+	// before it is stored with the connection as it is kept now. It returns a
+	// Refused with a sentence for what is wrong with the value, which is a
+	// 422 and leaves the stored setting as it was; any other error means the
+	// system could not be asked. It is not asked for an empty value (clearing
+	// is always allowed) or for one that did not change. Nil for a field
+	// that takes whatever is typed.
+	Valid func(ctx context.Context, conn *outside.Conn, value string) error
+	// Resync makes the platform run the integration's Sync once, right after
+	// a save that changed this field, for a setting that decides what the
+	// sync reads. Without a Sync it does nothing.
+	Resync bool
 }
 
 // Choice is one thing a Field can be set to.

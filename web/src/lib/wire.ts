@@ -2003,6 +2003,50 @@ export interface IdlePhotos {
    */
   version: string;
 }
+/**
+ * IdleAlbum is one album of the photo server, as a parent picks from a list.
+ */
+export interface IdleAlbum {
+  id: string;
+  name: string;
+  count: number /* int */;
+  /**
+   * UpdatedAt is when the album last changed, when the server says.
+   */
+  updatedAt?: string /* RFC3339 */;
+}
+/**
+ * IdleAlbums is the response of GET /api/v1/integrations/immich/albums.
+ */
+export interface IdleAlbums {
+  /**
+   * State is what asking found: the same words as a connection test.
+   */
+  state: 'connected' | 'not_set_up' | 'wrong_key' | 'missing_permission' | 'unreachable';
+  /**
+   * Missing names the permission the key lacks, when the server said.
+   */
+  missing?: string;
+  /**
+   * Albums are sorted by name, at most 200.
+   */
+  albums: IdleAlbum[];
+  /**
+   * More is true when there were more albums than the list holds.
+   */
+  more: boolean;
+}
+/**
+ * IdlePreview is the response of GET /api/v1/integrations/immich/albums/{id}/preview.
+ */
+export interface IdlePreview {
+  state: 'connected' | 'not_set_up' | 'wrong_key' | 'missing_permission' | 'unreachable';
+  missing?: string;
+  /**
+   * Photos are up to 6 of the album's newest, with urls through our own route.
+   */
+  photos: IdlePhoto[];
+}
 
 //////////
 // source: log.go
@@ -4261,6 +4305,13 @@ export interface IntegrationField {
    * outside system gives, asked for when the settings are opened.
    */
   kind: 'text' | 'choice';
+  /**
+   * ValueName and ValueCount say what Value stands for when it is an id the
+   * system gave: an album's name and how many photos it has. Absent for a
+   * field that has no such thing, or that is not set.
+   */
+  valueName?: string;
+  valueCount?: number /* int */;
 }
 /**
  * IntegrationInput is what a parent sets for an integration: a value for

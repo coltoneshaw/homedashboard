@@ -58,7 +58,9 @@ import type {
   GoalStepSet,
   GoalTypeList,
   Health,
+  IdleAlbums,
   IdlePhotos,
+  IdlePreview,
   IdleSettings,
   Integration,
   IntegrationAuthorize,
@@ -203,6 +205,8 @@ export interface Routes {
   'GET /idle/settings': { response: IdleSettings };
   'PUT /idle/settings': { body: IdleSettings; response: IdleSettings };
   'GET /integrations': { response: IntegrationList };
+  'GET /integrations/immich/albums': { response: IdleAlbums };
+  'GET /integrations/immich/albums/{id}/preview': { path: { id: string }; response: IdlePreview };
   'GET /integrations/states': { response: ConnectionStateList };
   'PUT /integrations/{key}': { path: { key: string }; body: IntegrationInput; response: Integration };
   'DELETE /integrations/{key}/accounts/{personId}': { path: { key: string; personId: number }; response: Integration };
