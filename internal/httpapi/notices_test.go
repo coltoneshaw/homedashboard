@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"github.com/coltoneshaw/homedashboard/internal/apitest"
+	"github.com/coltoneshaw/homedashboard/internal/auth"
 
 	"github.com/coltoneshaw/homedashboard/internal/wire"
 )
@@ -14,6 +15,8 @@ func TestNotices(t *testing.T) {
 	t.Parallel()
 	ts := newTestServer(t)
 	wall := ts.AsDevice(t)
+	// What raises is a source with a write token; the wall may only read and clear.
+	source := ts.AsService(t, auth.ScopeWrite)
 	events := ts.Published(t)
 	fi := ts.Person(t, "Fi").ID
 
@@ -31,7 +34,8 @@ func TestNotices(t *testing.T) {
 		Type: "house.doorbell", Subject: "front", Kind: "event", Level: "attention",
 		Title: "Someone is at the front door", ExpiresInSeconds: 120,
 	}
-	resp := apitest.Do(t, wall, http.MethodPost, "/api/v1/notices", bell)
+	apitest.WantStatus(t, apitest.Do(t, wall, http.MethodPost, "/api/v1/notices", bell), http.StatusForbidden)
+	resp := apitest.Do(t, source, http.MethodPost, "/api/v1/notices", bell)
 	apitest.WantStatus(t, resp, http.StatusOK)
 	rung := apitest.Decode[wire.Notice](t, resp)
 	if rung.Module != "house" || rung.Count != 1 || rung.ExpiresAt == nil || rung.PersonID != nil {
@@ -43,7 +47,7 @@ func TestNotices(t *testing.T) {
 
 	// The same thing again changes it, and does not buzz a phone twice.
 	bell.Level = "urgent"
-	again := apitest.Decode[wire.Notice](t, apitest.Do(t, wall, http.MethodPost, "/api/v1/notices", bell))
+	again := apitest.Decode[wire.Notice](t, apitest.Do(t, source, http.MethodPost, "/api/v1/notices", bell))
 	if again.ID != rung.ID || again.Level != "urgent" {
 		t.Fatalf("raised again: %+v", again)
 	}
@@ -54,7 +58,7 @@ func TestNotices(t *testing.T) {
 	jobs := wire.NoticeInput{
 		Type: "chores.left", Kind: "standing", Level: "attention", PersonID: &fi, Title: "3 jobs left", Count: 3,
 	}
-	mine := apitest.Decode[wire.Notice](t, apitest.Do(t, wall, http.MethodPost, "/api/v1/notices", jobs))
+	mine := apitest.Decode[wire.Notice](t, apitest.Do(t, source, http.MethodPost, "/api/v1/notices", jobs))
 	if mine.PersonID == nil || *mine.PersonID != fi || mine.Count != 3 || mine.Module != "chores" {
 		t.Fatalf("a person's notice: %+v", mine)
 	}
@@ -76,7 +80,7 @@ func TestNotices(t *testing.T) {
 		"a year until it goes":  {Type: "house.doorbell", Kind: "event", Level: "attention", Title: "x", ExpiresInSeconds: 40000000},
 	}
 	for name, in := range bad {
-		if resp := apitest.Do(t, wall, http.MethodPost, "/api/v1/notices", in); resp.StatusCode != http.StatusUnprocessableEntity {
+		if resp := apitest.Do(t, source, http.MethodPost, "/api/v1/notices", in); resp.StatusCode != http.StatusUnprocessableEntity {
 			t.Errorf("%s: status %d, want 422", name, resp.StatusCode)
 		}
 	}

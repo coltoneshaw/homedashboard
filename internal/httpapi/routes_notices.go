@@ -19,6 +19,12 @@ import (
 // registerNotices wires what the dashboard is telling the family. It is the
 // one feed: a tile's dot, the dock and an alert over the screen all read it,
 // so they cannot disagree.
+// ownModule owns every notice type the platform raises for itself
+// (admin.integration, admin.pinDayFull). A type is "module.name", so POST
+// /notices refuses the whole module: an outside source cannot pose as the
+// dashboard, and a new platform type needs no list kept in step.
+const ownModule = "admin"
+
 func (s *Server) registerNotices(api huma.API) {
 	huma.Register(api, kit.Op("list-notices", http.MethodGet, "/notices", "What the dashboard is telling the family",
 		"Notices", auth.CapWall, kit.Describe("Everything that is up for this reader: not cleared and not expired. "+
@@ -27,6 +33,8 @@ func (s *Server) registerNotices(api huma.API) {
 	huma.Register(api, kit.Op("raise-notice", http.MethodPost, "/notices", "Put a notice up", "Notices", auth.CapWall,
 		kit.Describe("A notice is named by its type, its subject and whose it is. Raising one that is already up "+
 			"changes it in place, so a source can send the same thing again without keeping an id. "+
+			"Only a parent or a service token with the write scope may raise one: a kid or a screen with nobody signed in is told it needs a parent. "+
+			"A type that belongs to Admin is the platform's own and is refused for everyone. "+
 			"It is always for everyone, and never changes or shows one for parents with the same name. "+
 			"A new notice is also sent to webhooks as `notice.raised`, which is how it reaches a phone."), kit.Touches("notices")),
 		s.raiseNotice)
@@ -66,7 +74,15 @@ type noticeOutput struct {
 }
 
 func (s *Server) raiseNotice(ctx context.Context, in *raiseNoticeInput) (*noticeOutput, error) {
+	// Raising is for what sits outside the family's screens: a source with a
+	// write token, or a parent. A kid or a bare wall is asked for a parent.
+	if who := auth.From(ctx); !who.Parent() && who.Kind != auth.KindService {
+		return nil, kit.Fail(ctx, s.log, kit.NeedsParent())
+	}
 	module, _, _ := strings.Cut(in.Body.Type, ".")
+	if module == ownModule {
+		return nil, huma.Error422UnprocessableEntity("only the dashboard itself raises a notice of type " + in.Body.Type)
+	}
 	if _, ok := s.mods.Find(module); !ok {
 		return nil, huma.Error422UnprocessableEntity("there is no module called " + module)
 	}

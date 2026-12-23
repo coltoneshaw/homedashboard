@@ -226,6 +226,8 @@ POST /api/v1/notices
 ```
 
 - `type` is `module.name`; the module must be one in `internal/modules`.
+- Who raises: a parent (PIN, proxy or an admin token) or a service token with the write scope, which is how an outside source such as the doorbell or the garage does it. A kid, or a screen with nobody signed in, is refused with the platform's 403 `This needs a parent.` (`parent_needed` at a screen, so the app asks for a PIN and a right `X-Parent-Pin` raises it as that parent). A read token cannot write at all. Clearing is not narrowed: any screen takes a notice for everyone down.
+- A type whose module is `admin` is the platform's own (`admin.integration`, `admin.pinDayFull`) and is refused with 422 for every caller, a parent and an admin token included; only `kit.Raise` inside the server raises one. This is the rule, not a list, so a new `admin.` type is covered.
 - `kind` is `standing` (a count that stays: dock and face) or `event` (a moment: drawn over every screen).
 - `level` is `attention` or `urgent`. Urgent is drawn over every screen whatever its kind.
 - `personId` makes it one person's. `count` is how many things it stands for.
