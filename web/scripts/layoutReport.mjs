@@ -573,9 +573,12 @@ async function measureFold() {
     }
   }
   if (tiles.length === 0) return { faults, notes: [], tiles: 0 };
-  // Only a board fitted to its window rests on whole rows; a page of tiles
-  // that is not a board (a gallery) scrolls freely and is left out.
-  if (!document.querySelector('[data-fitted]')) return { faults, notes: [], tiles: tiles.length };
+  // Every board is measured, fitted to its window or not, so a page that
+  // scrolls and a board that rests on whole rows are judged alike. A page of
+  // tiles that is not a board (a gallery) scrolls freely and is left out.
+  const board = document.querySelector('[data-board]');
+  const boardGrid = document.querySelector('[data-fill]');
+  if (!board && !boardGrid) return { faults, notes: [], tiles: tiles.length };
 
   // What scrolls the tiles: the board's room, a screen that scrolls, or the page.
   const scrolls = (el) => /(auto|scroll)/.test(getComputedStyle(el).overflowY);
@@ -586,7 +589,7 @@ async function measureFold() {
       break;
     }
   }
-  const room = document.querySelector('[data-board]');
+  const room = board ?? boardGrid?.parentElement ?? null;
   const dock = document.querySelector('nav[aria-label="Screens"]');
   const edge = (el) => {
     const s = getComputedStyle(el);

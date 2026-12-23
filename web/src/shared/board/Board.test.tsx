@@ -70,7 +70,13 @@ const defaults: readonly Placement[] = [
   { id: 'other.thing', widget: 'other.thing', size: '1x1' },
 ];
 
-function SampleBoard({ follows }: { follows?: readonly Placement[] }) {
+function SampleBoard({
+  follows,
+  fits = true,
+}: {
+  follows?: readonly Placement[];
+  fits?: boolean;
+}) {
   const [isArranging, setIsArranging] = useState(false);
   const layout = useBoardLayout('sample', {
     defaults,
@@ -79,7 +85,7 @@ function SampleBoard({ follows }: { follows?: readonly Placement[] }) {
   return (
     <RegistryProvider modules={[sample]}>
       <ArrangeButton isArranging={isArranging} onChange={setIsArranging} layout={layout} />
-      <Board layout={layout} isArranging={isArranging} />
+      <Board layout={layout} isArranging={isArranging} fits={fits} />
     </RegistryProvider>
   );
 }
@@ -101,6 +107,27 @@ describe('Board', () => {
     renderUi(<SampleBoard />);
     expect(screen.queryByText('Feed Gone')).not.toBeInTheDocument();
     expect(screen.queryByText('Feed nobody')).not.toBeInTheDocument();
+  });
+
+  // A held tile scrolls the board a few pixels at a time; snapping to rows
+  // (TileGrid.module.css, on a fitted board) would pull each step back.
+  it.each([
+    { arranging: false, snaps: true },
+    { arranging: true, snaps: false },
+  ])('arranging $arranging: the room snaps to rows: $snaps', async ({ arranging, snaps }) => {
+    const { container } = renderUi(<SampleBoard />);
+    if (arranging) await userEvent.click(await screen.findByRole('button', { name: 'Arrange' }));
+    const room = container.querySelector('[data-board]');
+    expect(room?.hasAttribute('data-arranging')).toBe(!snaps);
+  });
+
+  // Only a page that fits its window marks its board; every other page is as it was.
+  it.each([
+    { fits: true, marked: true },
+    { fits: false, marked: false },
+  ])('fits $fits: the board is marked to fit its window: $marked', ({ fits, marked }) => {
+    const { container } = renderUi(<SampleBoard fits={fits} />);
+    expect(container.querySelector('[data-board]') !== null).toBe(marked);
   });
 
   it('shows no arranging controls until a parent arranges', () => {
