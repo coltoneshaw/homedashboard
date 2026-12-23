@@ -4,9 +4,10 @@ import { useEffect, useState } from 'react';
 import type { ReactNode } from 'react';
 import { useNavigate } from 'react-router';
 import { ApiError } from '@/lib/api';
+import { browserZone, zoneNames } from '@/lib/dates';
 import type { Session, SetupCheck } from '@/lib/wire';
 import { useAdoptSession } from '@/shared/board';
-import { Button, Form, Icon, Panel, Text, TextLink, Title } from '@/shared/ds';
+import { Button, Form, Icon, Panel, personColours, Text, TextLink, Title } from '@/shared/ds';
 import type { FormField } from '@/shared/ds';
 import { Frame } from './ClaimFrame';
 import { keepFirstTime, keepStep, wasOnDetails } from './setupMemory';
@@ -16,6 +17,8 @@ const TOO_MANY = 429;
 const PIN_TRIES = 5;
 const UNAUTHORIZED = 401;
 const NOT_FOUND = 404;
+const CONFLICT = 409;
+const UNPROCESSABLE = 422;
 const PHONE_SHORT_SIDE = 600;
 
 interface CodeDraft {
@@ -27,6 +30,8 @@ interface ParentDraft {
   pin: string;
   deviceName: string;
   kind: string;
+  color: string;
+  timezone: string;
 }
 
 /**
@@ -37,6 +42,8 @@ function firstKind(): 'wall' | 'browser' {
   const short = Math.min(screen.width, screen.height);
   return short > 0 && short < PHONE_SHORT_SIDE ? 'browser' : 'wall';
 }
+
+const colours = personColours.map((colour) => colour.value);
 
 const kinds = [
   { value: 'wall', label: 'Wall' },
@@ -59,6 +66,21 @@ const newParentFields: readonly FormField<ParentDraft>[] = [
     isRequired: true,
     pattern: digits,
     patternError: 'Not 4 to 8 digits.',
+  },
+  {
+    kind: 'color',
+    key: 'color',
+    label: 'Your color',
+    isRequired: true,
+    swatches: colours,
+    pattern: /^#[\da-f]{6}$/,
+  },
+  {
+    kind: 'select',
+    key: 'timezone',
+    label: 'Time zone',
+    options: zoneNames,
+    isSearchable: true,
   },
   { kind: 'text', key: 'deviceName', label: 'Screen name', isRequired: true },
   { kind: 'select', key: 'kind', label: 'Kind', options: kinds },
@@ -180,6 +202,8 @@ export function SetupFlow({ onBack }: { onBack: () => void }) {
     pin: '',
     deviceName: '',
     kind: firstKind(),
+    color: personColours[0].value,
+    timezone: browserZone(),
   }));
   const [done, setDone] = useState<Session>();
   const [isResumed] = useState(wasOnDetails);
@@ -256,8 +280,14 @@ export function SetupFlow({ onBack }: { onBack: () => void }) {
   };
 
   let error: string | undefined;
-  if (finish.error instanceof ApiError)
-    error = finish.error.status === UNAUTHORIZED ? 'Wrong PIN.' : finish.error.message;
+  // A refusal about the color or the zone sits on that field; anything else is the form's.
+  let fieldErrors: Record<string, string> | undefined;
+  if (finish.error instanceof ApiError) {
+    const { status, message } = finish.error;
+    if (status === CONFLICT && /color/i.test(message)) fieldErrors = { color: message };
+    else if (status === UNPROCESSABLE && /zone/i.test(message)) fieldErrors = { timezone: message };
+    else error = status === UNAUTHORIZED ? 'Wrong PIN.' : message;
+  }
   return (
     <Frame
       foot={
@@ -274,13 +304,21 @@ export function SetupFlow({ onBack }: { onBack: () => void }) {
         <Form
           fields={next === 'new' ? newParentFields : existingParentFields}
           value={parent}
-          onChange={setParent}
+          onChange={(next) => {
+            // Changing the field that was refused clears what it said.
+            if (fieldErrors) finish.reset();
+            setParent(next);
+          }}
           onSubmit={(draft) => {
             if (finish.isPending || finish.isSuccess) return;
             finish.mutate(
               {
                 setupCode: code.setupCode,
-                ...(next === 'new' && { name: draft.name }),
+                ...(next === 'new' && {
+                  name: draft.name,
+                  color: draft.color,
+                  ...(draft.timezone !== '' && { timezone: draft.timezone }),
+                }),
                 pin: draft.pin,
                 deviceName: draft.deviceName,
                 kind: draft.kind === 'browser' ? 'browser' : 'wall',
@@ -312,6 +350,7 @@ export function SetupFlow({ onBack }: { onBack: () => void }) {
           submitLabel="Set up"
           isBusy={finish.isPending || finish.isSuccess}
           error={error}
+          {...(fieldErrors && { fieldErrors })}
         />
       </Card>
     </Frame>

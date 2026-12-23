@@ -42,6 +42,7 @@ import type {
   DeviceList,
   EnrollDevice,
   FilmDetail,
+  FilmList,
   GoalChange,
   GoalContainer,
   GoalContainerDetail,
@@ -238,6 +239,7 @@ export interface Routes {
   'GET /money/coming': { response: MoneyComing };
   'GET /money/kid': { query?: { personId?: number }; response: MoneyKid };
   'GET /money/review': { response: MoneyReview };
+  'GET /movies/films': { query?: { limit?: number; shelf?: 'new' }; response: FilmList };
   'GET /movies/films/{id}': { path: { id: number }; response: FilmDetail };
   'GET /news/headlines': { query?: { count?: number; source?: string }; response: NewsHeadlines };
   'DELETE /notices': { query: { subject?: string; type: string }; response: void };

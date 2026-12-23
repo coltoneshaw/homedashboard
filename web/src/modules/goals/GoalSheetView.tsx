@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import type { SheetProperties } from '@/shared/board';
-import { useFamily, useNow } from '@/shared/board';
+import { useFamily, useNow, useShouldShowParentButtons } from '@/shared/board';
 import { Callout, Notice } from '@/shared/ds';
 import { QueryState } from '@/shared/ui/QueryState';
 import type { GoalDetail, GoalEntry, GoalType } from '@/lib/wire';
@@ -13,6 +13,7 @@ import { EndGoalDialog } from './forms/EndGoalDialog';
 import { GoalFormDialog } from './forms/GoalFormDialog';
 import { GoalSheet, GoalSheetBody } from './parts/GoalSheet';
 import { LogButton } from './parts/LogButton';
+import { shouldShowGoalEdits } from './parts/goalEdits';
 import { trackOrBare } from './parts/trackOf';
 import { counted, inUnits } from './oneGoal/goalFacts';
 
@@ -68,6 +69,7 @@ export function GoalSheetView({ subject, onClose }: SheetProperties) {
   const { people } = useFamily();
   const shown = series.data;
   const reopen = useChangeGoal();
+  const isShowingParentButtons = useShouldShowParentButtons();
   const [open, setOpen] = useState<'edit' | 'end' | undefined>(undefined);
   const stop = () => {
     setOpen(undefined);
@@ -91,7 +93,7 @@ export function GoalSheetView({ subject, onClose }: SheetProperties) {
                 return (
                   <GoalSheetBody
                     {...(kind && { about: kind })}
-                    {...(goal.can.canManage && {
+                    {...(shouldShowGoalEdits(goal.can, isShowingParentButtons) && {
                       ...(goal.state !== 'closed' && {
                         onEdit: () => {
                           setOpen('edit');

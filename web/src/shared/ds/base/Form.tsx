@@ -1,16 +1,19 @@
 import {
   ColorInput,
+  ColorSwatch,
   Group,
   Input,
   NativeSelect,
   NumberInput,
   PasswordInput,
   ScrollArea,
+  Select,
   Stack,
   Switch,
   Textarea,
   TextInput,
   SimpleGrid,
+  UnstyledButton,
 } from '@mantine/core';
 import type { DataAttributes } from '@mantine/core';
 import { DateInput, TimePicker } from '@mantine/dates';
@@ -18,7 +21,9 @@ import { IconCheck } from '@tabler/icons-react';
 import { useEffect, useId, useRef, useState } from 'react';
 import type { ComponentProps, ReactNode, SyntheticEvent } from 'react';
 import { holdUnsaved } from '@/lib/unsaved';
+import { personColours, touchPx } from '../theme/tokens';
 import { PersonAvatar } from '../people/PersonAvatar';
+import classes from './Swatch.module.css';
 import { Icon } from './Icon';
 import { Button } from './Button';
 import { Callout } from './Callout';
@@ -91,6 +96,10 @@ interface ChoiceField<Values> extends Shown<Values> {
   key: KeysOf<Values, string>;
   label: string;
   /**
+  A long list: the person types to narrow it, and can pick only what is in it.
+  */
+  isSearchable?: boolean;
+  /**
   What can be picked. A function gives the options for the draft as it
   stands: a choice that depends on an earlier answer.
   */
@@ -153,6 +162,17 @@ interface ChoiceOption {
   label: string;
   group?: string;
 }
+
+// What each arrow key does in a radio group: back or forward one.
+const ARROWS: Record<string, number | undefined> = {
+  ArrowLeft: -1,
+  ArrowUp: -1,
+  ArrowRight: 1,
+  ArrowDown: 1,
+};
+
+// A swatch is a touch-sized target; the circle leaves room around it for its ring.
+const SWATCH_GAP = 8;
 
 /**
 One input of a form: what it asks, which value it fills in, and what makes
@@ -408,19 +428,70 @@ function FieldInput<Values>({ field, draft, error, onChange }: FieldInputPropert
     }
     case 'color': {
       const offered = typeof field.swatches === 'function' ? field.swatches(draft) : field.swatches;
+      // A fixed set of colors is a row of round swatches to tap, never a code.
+      if (offered) {
+        return (
+          <Input.Wrapper
+            label={field.label}
+            description={field.description}
+            required={field.isRequired === true}
+            error={error}
+          >
+            <Group
+              gap={0}
+              mt="xs"
+              role="radiogroup"
+              aria-label={field.label}
+              onKeyDown={(event) => {
+                const step = ARROWS[event.key];
+                if (step === undefined || offered.length === 0) return;
+                event.preventDefault();
+                const at = Math.max(0, offered.indexOf(words));
+                const next = (at + step + offered.length) % offered.length;
+                const hex = offered[next];
+                if (hex === undefined) return;
+                write(hex);
+                event.currentTarget.querySelectorAll<HTMLElement>('[role="radio"]')[next]?.focus();
+              }}
+            >
+              {offered.map((hex, index) => {
+                const isPicked = hex === words;
+                // One tab stop: the picked swatch, or the first when none is.
+                const isStop = isPicked || (!offered.includes(words) && index === 0);
+                return (
+                  <UnstyledButton
+                    key={hex}
+                    type="button"
+                    role="radio"
+                    aria-checked={isPicked}
+                    tabIndex={isStop ? 0 : -1}
+                    aria-label={
+                      personColours.find((colour) => colour.value === hex)?.name ?? 'Color'
+                    }
+                    className={classes['pick']}
+                    style={{ width: touchPx, height: touchPx }}
+                    onClick={() => {
+                      write(hex);
+                    }}
+                  >
+                    <ColorSwatch
+                      color={hex}
+                      size={touchPx - SWATCH_GAP}
+                      className={classes['dot']}
+                    />
+                  </UnstyledButton>
+                );
+              })}
+            </Group>
+          </Input.Wrapper>
+        );
+      }
       return (
         <ColorInput
           label={field.label}
           description={field.description}
           required={field.isRequired === true}
           format="hex"
-          swatches={[...(offered ?? [])]}
-          {...(offered && {
-            withPicker: false,
-            withEyeDropper: false,
-            disallowInput: true,
-            closeOnColorSwatchClick: true,
-          })}
           value={words}
           error={error}
           onChange={write}
@@ -462,6 +533,22 @@ function FieldInput<Values>({ field, draft, error, onChange }: FieldInputPropert
       );
     }
     case 'select': {
+      const offered = typeof field.options === 'function' ? field.options(draft) : field.options;
+      if (field.isSearchable) {
+        return (
+          <Select
+            label={field.label}
+            data={[...offered]}
+            value={words === '' ? null : words}
+            error={error}
+            searchable
+            allowDeselect={false}
+            onChange={(next) => {
+              if (next !== null) write(next);
+            }}
+          />
+        );
+      }
       return (
         <NativeSelect
           label={field.label}
@@ -618,6 +705,10 @@ interface FormProperties<Values> {
   */
   isBusy?: boolean;
   /**
+  What the server refused about one field, shown on that field.
+  */
+  fieldErrors?: Partial<Record<string, string>>;
+  /**
   The form cannot be sent now, and its submit button says so.
   */
   isDisabled?: boolean;
@@ -653,6 +744,7 @@ export function Form<Values>({
   error,
   isBusy = false,
   isDisabled = false,
+  fieldErrors,
   footStart,
   children,
 }: FormProperties<Values>) {
@@ -724,7 +816,7 @@ export function Form<Values>({
             key={field.key}
             field={field}
             draft={value}
-            error={hasTried ? problems[index] : undefined}
+            error={fieldErrors?.[field.key] ?? (hasTried ? problems[index] : undefined)}
             onChange={edit}
           />
         );
@@ -735,7 +827,7 @@ export function Form<Values>({
               key={next.key}
               field={next}
               draft={value}
-              error={hasTried ? problems[index + 1] : undefined}
+              error={fieldErrors?.[next.key] ?? (hasTried ? problems[index + 1] : undefined)}
               onChange={edit}
             />
           </SimpleGrid>

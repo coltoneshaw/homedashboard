@@ -68,6 +68,7 @@ func (s *Service) Routes(api huma.API) {
 	}
 	poster.Errors = []int{http.StatusNotFound, http.StatusUnprocessableEntity}
 	huma.Register(api, poster, s.poster)
+	registerShelf(s, api)
 }
 
 type filmInput struct {
