@@ -317,9 +317,9 @@ describe('the one dialog', () => {
       expect(screen.queryByText(/INTEGRATION_/)).toBeNull();
       expect(dialog.queryAllByText(new RegExp(ENV_LINE)).length > 0).toBe(env);
       expect(dialog.queryAllByText(OFF_LINE)).toHaveLength(off ? 1 : 0);
-      expect(dialog.queryByLabelText(/API key/) !== null).toBe(input);
+      expect(dialog.queryByLabelText(/^(New )?API key/) !== null).toBe(input);
       // A key is never prefilled.
-      if (input) expect(dialog.getByLabelText(/API key/)).toHaveValue('');
+      if (input) expect(dialog.getByLabelText(/^(New )?API key/)).toHaveValue('');
     },
   );
 
@@ -337,7 +337,7 @@ describe('the one dialog', () => {
     const dialog = within(await screen.findByRole('dialog'));
     await userEvent.type(dialog.getByRole('textbox', { name: /Address/ }), 'https://ha.test');
     expect(dialog.getByText('Find it under Profile.')).toBeVisible();
-    const key = dialog.getByLabelText(/API key/);
+    const key = dialog.getByLabelText(/^(New )?API key/);
     expect(key).toHaveAttribute('type', 'password');
     expect(key).toHaveAttribute('autocomplete', 'off');
     expect(key).toHaveAttribute('maxlength', '4096');
@@ -383,7 +383,7 @@ describe('the one dialog', () => {
     await userEvent.click(await screen.findByRole('button', { name: 'Set up' }));
     const dialog = within(await screen.findByRole('dialog'));
     await userEvent.type(dialog.getByRole('textbox', { name: /Address/ }), 'https://ha.test');
-    await userEvent.type(dialog.getByLabelText(/API key/), TYPED);
+    await userEvent.type(dialog.getByLabelText(/^(New )?API key/), TYPED);
     await userEvent.click(dialog.getByRole('button', { name: 'Save' }));
     expect(await dialog.findByText('That key has a character it cannot have.')).toBeVisible();
     expect(document.body.textContent).not.toContain(TYPED);
@@ -400,7 +400,7 @@ describe('the one dialog', () => {
     expect(
       await dialog.findByText('The address changed, so type the API key again.'),
     ).toBeVisible();
-    await userEvent.type(dialog.getByLabelText(/API key/), TYPED);
+    await userEvent.type(dialog.getByLabelText(/^(New )?API key/), TYPED);
     expect(dialog.queryByText(/The address changed/)).toBeNull();
   });
 
@@ -412,11 +412,11 @@ describe('the one dialog', () => {
     );
     await userEvent.click(await screen.findByRole('button', { name: 'Edit' }));
     const dialog = within(await screen.findByRole('dialog', { name: 'Edit Home Assistant' }));
-    await userEvent.click(dialog.getByRole('button', { name: 'Clear' }));
+    await userEvent.click(dialog.getByRole('button', { name: 'Clear API key' }));
     const ask = within(await screen.findByRole('dialog', { name: 'Clear the API key?' }));
     await userEvent.click(ask.getByRole('button', { name: 'Keep it' }));
     expect(writes).toEqual([]);
-    await userEvent.click(dialog.getByRole('button', { name: 'Clear' }));
+    await userEvent.click(dialog.getByRole('button', { name: 'Clear API key' }));
     await userEvent.click(
       within(await screen.findByRole('dialog', { name: 'Clear the API key?' })).getByRole(
         'button',
@@ -555,7 +555,7 @@ describe('what the dialog keeps and sends', () => {
     await userEvent.click(await screen.findByRole('button', { name: 'Set up' }));
     const dialog = within(await screen.findByRole('dialog', { name: 'Set up Home Assistant' }));
     await userEvent.type(dialog.getByRole('textbox', { name: /Address/ }), 'https://ha.test');
-    await userEvent.type(dialog.getByLabelText(/API key/), TYPED);
+    await userEvent.type(dialog.getByLabelText(/^(New )?API key/), TYPED);
     await userEvent.click(dialog.getByRole('button', { name: 'Save' }));
     const pad = await screen.findByRole('dialog', { name: "Parent's PIN" });
     const cross = pad.querySelector<HTMLButtonElement>('.mantine-Modal-close');
@@ -567,7 +567,7 @@ describe('what the dialog keeps and sends', () => {
     // One write was tried, with no PIN; the dialog is still open with the key in its box.
     expect(writes).toEqual(['no pin']);
     expect(screen.getByRole('dialog', { name: 'Set up Home Assistant' })).toBeVisible();
-    expect(screen.getByLabelText(/API key/)).toHaveValue(TYPED);
+    expect(screen.getByLabelText(/^(New )?API key/)).toHaveValue(TYPED);
   });
 });
 
@@ -670,8 +670,8 @@ describe('a pick the server wants saved alone', () => {
     const dialog = await open();
     await dialog.findByRole('option', { name: 'Jo' });
     await userEvent.selectOptions(dialog.getByRole('combobox', { name: 'Who files asks' }), 'Jo');
-    await userEvent.click(dialog.getByRole('button', { name: 'Replace' }));
-    await userEvent.type(dialog.getByLabelText(/API key/), TYPED);
+    await userEvent.click(dialog.getByRole('button', { name: 'Replace API key' }));
+    await userEvent.type(dialog.getByLabelText(/^(New )?API key/), TYPED);
     await userEvent.click(dialog.getByRole('button', { name: 'Save' }));
     await waitFor(() => {
       expect(writes).toHaveLength(2);
@@ -710,8 +710,8 @@ describe('a pick the server wants saved alone', () => {
     const dialog = await open();
     await dialog.findByRole('option', { name: 'Jo' });
     await userEvent.selectOptions(dialog.getByRole('combobox', { name: 'Who files asks' }), 'Jo');
-    await userEvent.click(dialog.getByRole('button', { name: 'Replace' }));
-    await userEvent.type(dialog.getByLabelText(/API key/), TYPED);
+    await userEvent.click(dialog.getByRole('button', { name: 'Replace API key' }));
+    await userEvent.type(dialog.getByLabelText(/^(New )?API key/), TYPED);
     await userEvent.click(dialog.getByRole('button', { name: 'Save' }));
     expect(await dialog.findByText('That key has a character it cannot have.')).toBeVisible();
     expect(writes).toHaveLength(1);
@@ -722,15 +722,15 @@ describe('a pick the server wants saved alone', () => {
     const dialog = await open();
     await dialog.findByRole('option', { name: 'Jo' });
     await userEvent.selectOptions(dialog.getByRole('combobox', { name: 'Who files asks' }), 'Jo');
-    await userEvent.click(dialog.getByRole('button', { name: 'Replace' }));
-    await userEvent.type(dialog.getByLabelText(/API key/), TYPED);
+    await userEvent.click(dialog.getByRole('button', { name: 'Replace API key' }));
+    await userEvent.type(dialog.getByLabelText(/^(New )?API key/), TYPED);
     await userEvent.click(dialog.getByRole('button', { name: 'Save' }));
     expect(await dialog.findByText('Saved. The pick was not.')).toBeVisible();
     // The server's sentence sits on the pick's own field, and the dialog stays open.
     expect(dialog.getByText('That user cannot file asks.')).toBeVisible();
     expect(writes).toHaveLength(2);
     // The key was saved: its box does not still hold it.
-    expect(dialog.getByLabelText(/API key/)).toHaveValue('');
+    expect(dialog.getByLabelText(/^(New )?API key/)).toHaveValue('');
   });
 });
 
@@ -763,21 +763,21 @@ describe('a key that is set', () => {
     await userEvent.click(await screen.findByRole('button', { name: 'Edit' }));
     const dialog = within(await screen.findByRole('dialog', { name: 'Edit Home Assistant' }));
     expect(dialog.getByText('API key: Set Dec 23 by Alex')).toBeVisible();
-    expect(dialog.queryByLabelText(/API key/)).toBeNull();
-    expect(dialog.getByRole('button', { name: 'Clear' })).toBeVisible();
-    await userEvent.click(dialog.getByRole('button', { name: 'Replace' }));
+    expect(dialog.queryByLabelText(/^(New )?API key/)).toBeNull();
+    expect(dialog.getByRole('button', { name: 'Clear API key' })).toBeVisible();
+    await userEvent.click(dialog.getByRole('button', { name: 'Replace API key' }));
     const box = dialog.getByLabelText(/New API key/);
     expect(box).toHaveValue('');
     expect(box).not.toBeRequired();
-    expect(dialog.queryByRole('button', { name: 'Replace' })).toBeNull();
+    expect(dialog.queryByRole('button', { name: 'Replace API key' })).toBeNull();
   });
 
   it('shows the box for a key that is not set', async () => {
     show({ state: 'needs_setup', secrets: [integrationSecret({ label: 'API key' })] });
     await userEvent.click(await screen.findByRole('button', { name: 'Set up' }));
     const dialog = within(await screen.findByRole('dialog', { name: 'Set up Home Assistant' }));
-    expect(dialog.getByLabelText(/API key/)).toHaveValue('');
-    expect(dialog.queryByRole('button', { name: 'Replace' })).toBeNull();
+    expect(dialog.getByLabelText(/^(New )?API key/)).toHaveValue('');
+    expect(dialog.queryByRole('button', { name: 'Replace API key' })).toBeNull();
   });
 
   it('shows the box at once when the address changes', async () => {
@@ -824,7 +824,7 @@ describe('after a save', () => {
     await userEvent.click(await screen.findByRole('button', { name: 'Edit' }));
     const dialog = within(await screen.findByRole('dialog', { name: 'Edit Home Assistant' }));
     if (change === 'key') {
-      await userEvent.click(dialog.getByRole('button', { name: 'Replace' }));
+      await userEvent.click(dialog.getByRole('button', { name: 'Replace API key' }));
       await userEvent.type(dialog.getByLabelText(/New API key/), TYPED);
     } else if (change === 'address') {
       await userEvent.type(dialog.getByRole('textbox', { name: /Address/ }), 'x');
@@ -859,7 +859,7 @@ describe('after a save', () => {
     renderUi(<AdminPage />, { route: '/integrations', surface: 'admin' });
     await userEvent.click(await screen.findByRole('button', { name: 'Edit' }));
     const dialog = within(await screen.findByRole('dialog', { name: 'Edit Home Assistant' }));
-    await userEvent.type(dialog.getByLabelText(/API key/), TYPED);
+    await userEvent.type(dialog.getByLabelText(/^(New )?API key/), TYPED);
     await userEvent.click(dialog.getByRole('button', { name: 'Save' }));
     const card = within(await screen.findByRole('listitem', { name: 'Home Assistant' }));
     expect(await card.findAllByText('Checking...')).not.toHaveLength(0);
@@ -882,6 +882,11 @@ describe('after a save', () => {
     await userEvent.click(dialog.getByRole('button', { name: 'Save' }));
     expect(await card.findByText('Saved.')).toBeVisible();
     expect(card.getAllByText('Saved.')).toHaveLength(1);
+    // It goes when the dialog is opened again.
+    await userEvent.click(await screen.findByRole('button', { name: 'Edit' }));
+    await waitFor(() => {
+      expect(card.queryByText('Saved.')).toBeNull();
+    });
   });
 
   it('draws the server sentence when the check is refused for coming too soon', async () => {
@@ -898,7 +903,7 @@ describe('after a save', () => {
     });
     await userEvent.click(await screen.findByRole('button', { name: 'Edit' }));
     const dialog = within(await screen.findByRole('dialog'));
-    await userEvent.type(dialog.getByLabelText(/API key/), TYPED);
+    await userEvent.type(dialog.getByLabelText(/^(New )?API key/), TYPED);
     await userEvent.click(dialog.getByRole('button', { name: 'Save' }));
     expect(await screen.findByRole('alert')).toHaveTextContent(
       'Tested a moment ago. Try again soon.',
@@ -908,5 +913,69 @@ describe('after a save', () => {
   it('draws the setup hint on a connected card', async () => {
     show({ state: 'connected', setupHint: 'Nothing to read yet. Add a recipe.' });
     expect(await screen.findByText('Nothing to read yet. Add a recipe.')).toBeVisible();
+  });
+});
+
+describe('a key box that goes away', () => {
+  const kept = integrationSecret({ label: 'API key', isSet: true, source: 'typed' });
+
+  it('sends no key that was typed in a box the address change brought and then took away', async () => {
+    const writes: unknown[] = [];
+    show(
+      {
+        state: 'connected',
+        fields: [integrationField({ key: 'url', label: 'Address', value: 'https://a.test' })],
+        secrets: [kept],
+      },
+      writes,
+    );
+    await userEvent.click(await screen.findByRole('button', { name: 'Edit' }));
+    const dialog = within(await screen.findByRole('dialog', { name: 'Edit Home Assistant' }));
+    const address = dialog.getByRole('textbox', { name: /Address/ });
+    await userEvent.type(address, 'x');
+    await userEvent.type(await dialog.findByLabelText(/New API key/), TYPED);
+    await userEvent.clear(address);
+    await userEvent.type(address, 'https://a.test');
+    expect(dialog.queryByLabelText(/New API key/)).toBeNull();
+    expect(dialog.queryByText('Checking...')).toBeNull();
+    await userEvent.click(dialog.getByRole('button', { name: 'Save' }));
+    await waitFor(() => {
+      expect(writes).toEqual([['settings', { url: 'https://a.test' }]]);
+    });
+    expect(tried).toEqual([]);
+  });
+
+  it('leaves nothing behind when Replace is pressed and the dialog is cancelled', async () => {
+    const writes: unknown[] = [];
+    show({ state: 'connected', secrets: [kept] }, writes);
+    await userEvent.click(await screen.findByRole('button', { name: 'Edit' }));
+    let dialog = within(await screen.findByRole('dialog', { name: 'Edit Home Assistant' }));
+    await userEvent.click(dialog.getByRole('button', { name: 'Replace API key' }));
+    await userEvent.type(dialog.getByLabelText(/New API key/), TYPED);
+    await userEvent.click(dialog.getByRole('button', { name: 'Cancel' }));
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog')).toBeNull();
+    });
+    expect(writes).toEqual([]);
+    await userEvent.click(await screen.findByRole('button', { name: 'Edit' }));
+    dialog = within(await screen.findByRole('dialog', { name: 'Edit Home Assistant' }));
+    expect(dialog.getByRole('button', { name: 'Replace API key' })).toBeVisible();
+    expect(dialog.queryByLabelText(/^(New )?API key/)).toBeNull();
+  });
+
+  it('names Replace and Clear by their key when there are two', async () => {
+    show({
+      state: 'connected',
+      secrets: [
+        kept,
+        integrationSecret({ name: 'OTHER', label: 'Other key', isSet: true, source: 'typed' }),
+      ],
+    });
+    await userEvent.click(await screen.findByRole('button', { name: 'Edit' }));
+    const dialog = within(await screen.findByRole('dialog', { name: 'Edit Home Assistant' }));
+    for (const label of ['API key', 'Other key']) {
+      expect(dialog.getByRole('button', { name: `Replace ${label}` })).toBeVisible();
+      expect(dialog.getByRole('button', { name: `Clear ${label}` })).toBeVisible();
+    }
   });
 });

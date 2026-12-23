@@ -67,10 +67,12 @@ export function IntegrationSetup({
   integration,
   onCleared,
   onSaved,
+  onOpened,
 }: {
   integration: Integration;
   onCleared: (labels: string[]) => void;
   onSaved: (isCheckNeeded: boolean) => void;
+  onOpened: () => void;
 }) {
   const { timezone } = useNow();
   const family = useFamily();
@@ -107,13 +109,21 @@ export function IntegrationSetup({
   // Typing keys is off for the whole integration: said once, no inputs.
   const isOff = integration.secrets.length > 0 && !integration.canTypeSecrets;
 
-  const hasTypedKey = integration.secrets.some(
-    (secret) => secret.canType && (draft[secretKey(secret.name)] ?? '') !== '',
-  );
   // The server says which setting is the address: changing it clears typed keys.
   const isAddressChanged = integration.fields.some(
     (f) => f.isAddress && (draft[f.key] ?? f.value) !== f.value,
   );
+  // A key that is set has a line and Replace, never an empty box. An address
+  // change asks for it again, so the box is there then. Only a box that is
+  // shown counts: what was typed in one that went away is never sent.
+  const isBoxShown = (secret: IntegrationSecret) => {
+    if (!secret.canType) return false;
+    const isKept = secret.source === 'typed' && secret.isSet;
+    return !isKept || replacing.includes(secret.name) || isAddressChanged;
+  };
+  const isTyped = (secret: IntegrationSecret, value: Draft) =>
+    isBoxShown(secret) && (value[secretKey(secret.name)] ?? '') !== '';
+  const hasTypedKey = integration.secrets.some((secret) => isTyped(secret, draft));
   // A list that could not be had says so on its own field.
   const listErrors: Record<string, string> = {};
   const fields: FormField<Draft>[] = [];
@@ -147,10 +157,7 @@ export function IntegrationSetup({
   for (const secret of integration.secrets) {
     if (!secret.canType) continue;
     const isKept = secret.source === 'typed' && secret.isSet;
-    // A key that is set has a line and Replace, never an empty box. An address
-    // change asks for it again, so the box is there then.
-    const isBoxShown = !isKept || replacing.includes(secret.name) || isAddressChanged;
-    if (!isBoxShown) continue;
+    if (!isBoxShown(secret)) continue;
     fields.push({
       kind: 'secret',
       key: secretKey(secret.name),
@@ -176,9 +183,7 @@ export function IntegrationSetup({
     setSaidSoFar(undefined);
     setPickError({});
     const valueOf = (f: IntegrationField) => value[f.key] ?? f.value;
-    const typed = integration.secrets.filter(
-      (secret) => secret.canType && (value[secretKey(secret.name)] ?? '') !== '',
-    );
+    const typed = integration.secrets.filter((secret) => isTyped(secret, value));
     const secrets = Object.fromEntries(
       typed.map((secret) => [secret.name, value[secretKey(secret.name)] ?? '']),
     );
@@ -229,6 +234,7 @@ export function IntegrationSetup({
         kind={integration.state === 'needs_setup' ? 'primary' : 'quiet'}
         onClick={() => {
           setIsOpen(true);
+          onOpened();
         }}
       >
         {integration.state === 'needs_setup' ? 'Set up' : 'Edit'}
@@ -290,6 +296,7 @@ export function IntegrationSetup({
                       <Button
                         kind="quiet"
                         size="compact-sm"
+                        aria-label={`Replace ${secret.label}`}
                         onClick={() => {
                           setReplacing([...replacing, secret.name]);
                         }}
@@ -300,6 +307,7 @@ export function IntegrationSetup({
                     <Button
                       kind="soft-danger"
                       size="compact-sm"
+                      aria-label={`Clear ${secret.label}`}
                       onClick={() => {
                         setClearing(secret);
                       }}

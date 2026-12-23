@@ -243,6 +243,7 @@ function Actions({
   error,
   onCleared,
   onSaved,
+  onOpened,
   test,
 }: {
   integration: Integration;
@@ -252,6 +253,7 @@ function Actions({
   error: string | undefined;
   onCleared: (labels: string[]) => void;
   onSaved: (isCheckNeeded: boolean) => void;
+  onOpened: () => void;
   test: ReturnType<typeof useTestIntegration>;
 }) {
   const check = useCheckIntegration();
@@ -278,7 +280,12 @@ function Actions({
     <Stack gap="xs" align="flex-end">
       <Group gap="sm" justify="flex-end">
         {integration.fields.length > 0 || integration.secrets.length > 0 ? (
-          <IntegrationSetup integration={integration} onCleared={onCleared} onSaved={onSaved} />
+          <IntegrationSetup
+            integration={integration}
+            onCleared={onCleared}
+            onSaved={onSaved}
+            onOpened={onOpened}
+          />
         ) : null}
         {canAdd && canConnect ? (
           <Button
@@ -425,6 +432,8 @@ function IntegrationRow({
   // A new key or address is tried at once, so the card never waits on a press
   // of Test to say whether it works. The one place the screen asks for that:
   // it goes when the server's answer to the save carries the fresh state.
+  // Saved. goes as soon as the state moves, or when the dialog opens again.
+  if (savedAt !== undefined && savedAt !== integration.state) setSavedAt(undefined);
   const afterSave = (isCheckNeeded: boolean) => {
     setSavedAt(integration.state);
     if (isCheckNeeded) test.mutate(integration.key);
@@ -495,6 +504,9 @@ function IntegrationRow({
             canConnect={canConnect}
             onCleared={setCleared}
             onSaved={afterSave}
+            onOpened={() => {
+              setSavedAt(undefined);
+            }}
             test={test}
             error={authorize.error?.message}
           />
