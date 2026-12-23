@@ -13,7 +13,7 @@ How far the evening server's port is from the main one. Not the next port:
 with WORKER set, every worker's browser test is on 9400 + N, so main + 1 is
 the next worker's main port.
 */
-export const EVENING_OFFSET = 100;
+const EVENING_OFFSET = 100;
 
 /**
 The address of the evening server: the main port plus EVENING_OFFSET.
