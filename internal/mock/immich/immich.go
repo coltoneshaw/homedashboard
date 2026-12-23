@@ -1,24 +1,30 @@
 // Package immich is a stand-in for an Immich photo server that anyone can
-// run: the few calls internal/idle makes (the albums the key can read, one
-// album with its photos, and a photo's preview), over made-up pictures drawn
+// run: the few calls internal/idle makes (the albums the key can read, a
+// search for an album's photos, and a photo's preview), over made-up pictures drawn
 // by the server itself. It holds no real key and no photo, and nothing in it
 // reaches the internet. Run it with `make mock` and point the server at it
 // with MOCK_IMMICH_URL.
 //
-// It answers as Immich does where the reader depends on it: the key is in
-// the x-api-key header and anything else is a 401, so a real key that were
-// sent here by mistake would be refused and never kept.
+// It answers as Immich 3.3.5 and 4.0.1 do where the reader depends on it: the
+// key is in the x-api-key header and anything else is a 401, so a real key
+// that were sent here by mistake would be refused and never kept; an album
+// comes without its assets, which are asked for with POST /search/metadata
+// (a filter on albumIds, a size of up to 1000, a cursor for the next page);
+// and a key without the permission a route needs is a 403 with Immich's own
+// words. APIKey has every permission; KeyWithoutAssetRead has album.read and
+// asset.view only, which is what the first version of the reader asked for.
 //
 // Two albums: "Dashboard", with nine of the sample pictures (three wide,
 // three tall, three square, interleaved), and "Nothing yet", which has none.
 package immich
 
 import (
+	"encoding/base64"
 	"encoding/json"
 	"fmt"
 	"net/http"
+	"slices"
 	"strconv"
-	"strings"
 	"sync"
 	"time"
 
@@ -29,6 +35,16 @@ import (
 // the environment's whenever it is rerouted here, so a real key is never
 // sent to a stand-in.
 const APIKey = idle.StandInAPIKey
+
+// KeyWithoutAssetRead is a second key the stand-in accepts, with album.read
+// and asset.view and without asset.read: the search is a 403 for it.
+const KeyWithoutAssetRead = "mock-immich-key-without-asset-read"
+
+// keyPermissions are the permissions each key the stand-in accepts holds.
+var keyPermissions = map[string][]string{
+	APIKey:              {"album.read", "asset.read", "asset.view"},
+	KeyWithoutAssetRead: {"album.read", "asset.view"},
+}
 
 const (
 	dashboardID = "5a1d3c0e-0000-4000-8000-00000000d0a1"
@@ -89,22 +105,34 @@ func New(_ func() time.Time) http.Handler {
 	s.mux.HandleFunc("GET /api/server/ping", func(w http.ResponseWriter, _ *http.Request) {
 		reply(w, map[string]string{"res": "pong"})
 	})
-	s.mux.HandleFunc("GET /api/albums", s.keyed(s.albums))
-	s.mux.HandleFunc("GET /api/albums/{id}", s.keyed(s.album))
-	s.mux.HandleFunc("GET /api/assets/{id}/thumbnail", s.keyed(s.thumbnail))
+	s.mux.HandleFunc("GET /api/albums", s.keyed("album.read", s.albums))
+	s.mux.HandleFunc("GET /api/albums/{id}", s.keyed("album.read", s.album))
+	s.mux.HandleFunc("POST /api/search/metadata", s.keyed("asset.read", s.search))
+	s.mux.HandleFunc("GET /api/assets/{id}/thumbnail", s.keyed("asset.view", s.thumbnail))
 	return s.mux
 }
 
-func (s *server) keyed(next http.HandlerFunc) http.HandlerFunc {
+// keyed answers 401 for a key that is not one of ours, and 403 for one that
+// lacks the permission the route needs, as Immich does.
+func (s *server) keyed(permission string, next http.HandlerFunc) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		if r.Header.Get("X-Api-Key") != APIKey {
-			w.Header().Set("Content-Type", "application/json")
-			w.WriteHeader(http.StatusUnauthorized)
-			_, _ = w.Write([]byte(`{"message":"Invalid API key","statusCode":401}`))
+		held, ok := keyPermissions[r.Header.Get("X-Api-Key")]
+		if !ok {
+			failure(w, http.StatusUnauthorized, "Invalid API key")
+			return
+		}
+		if !slices.Contains(held, permission) {
+			failure(w, http.StatusForbidden, "Missing required permission: "+permission)
 			return
 		}
 		next(w, r)
 	}
+}
+
+func failure(w http.ResponseWriter, status int, message string) {
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(status)
+	_ = json.NewEncoder(w).Encode(map[string]any{"message": message, "statusCode": status})
 }
 
 func reply(w http.ResponseWriter, body any) {
@@ -119,23 +147,81 @@ func (s *server) albums(w http.ResponseWriter, _ *http.Request) {
 	})
 }
 
+// album is one album as Immich 3.3.5 sends it: its count and details, and no
+// assets.
 func (s *server) album(w http.ResponseWriter, r *http.Request) {
 	switch r.PathValue("id") {
 	case emptyID:
-		reply(w, map[string]any{"id": emptyID, "albumName": "Nothing yet", "assetCount": 0, "assets": []any{}})
+		reply(w, map[string]any{"id": emptyID, "albumName": "Nothing yet", "assetCount": 0})
 	case dashboardID:
-		assets := make([]map[string]any, 0, photoCount)
-		for _, n := range album {
-			p := idle.Sample(n)
-			assets = append(assets, map[string]any{
-				"id": assetID(n), "type": "IMAGE", "checksum": "mock-" + p.Version + "-" + strconv.Itoa(n),
-				"width": p.Width, "height": p.Height, "isTrashed": false, "visibility": "timeline",
-			})
-		}
-		reply(w, map[string]any{"id": dashboardID, "albumName": "Dashboard", "assetCount": photoCount, "assets": assets})
+		reply(w, map[string]any{"id": dashboardID, "albumName": "Dashboard", "assetCount": photoCount})
 	default:
-		http.Error(w, `{"message":"Not found","statusCode":400}`, http.StatusBadRequest)
+		failure(w, http.StatusBadRequest, "Not found or no album.read access")
 	}
+}
+
+// searchBody is the part of a search request the stand-in reads.
+type searchBody struct {
+	Filter struct {
+		AlbumIDs struct {
+			Any []string `json:"any"`
+		} `json:"albumIds"`
+	} `json:"filter"`
+	Size   int    `json:"size"`
+	Cursor string `json:"cursor"`
+}
+
+// search answers POST /search/metadata for one album: the pictures in pages,
+// the cursor of the next in assets.nextCursor and null at the end.
+func (s *server) search(w http.ResponseWriter, r *http.Request) {
+	var in searchBody
+	if err := json.NewDecoder(r.Body).Decode(&in); err != nil || len(in.Filter.AlbumIDs.Any) == 0 {
+		failure(w, http.StatusBadRequest, "Validation failed")
+		return
+	}
+	if in.Size == 0 {
+		in.Size = 250
+	}
+	if in.Size < 1 || in.Size > 1000 {
+		failure(w, http.StatusBadRequest, "Validation failed")
+		return
+	}
+	offset := 0
+	if in.Cursor != "" {
+		raw, err := base64.StdEncoding.DecodeString(in.Cursor)
+		var c struct {
+			Offset int `json:"offset"`
+		}
+		if err != nil || json.Unmarshal(raw, &c) != nil || c.Offset < 0 {
+			failure(w, http.StatusBadRequest, "Validation failed")
+			return
+		}
+		offset = c.Offset
+	}
+	var inAlbum []int
+	switch in.Filter.AlbumIDs.Any[0] {
+	case dashboardID:
+		inAlbum = album
+	case emptyID:
+	default:
+		failure(w, http.StatusBadRequest, "Not found or no album.read access")
+		return
+	}
+	end := min(offset+in.Size, len(inAlbum))
+	items := make([]map[string]any, 0, in.Size)
+	for _, n := range inAlbum[min(offset, end):end] {
+		p := idle.Sample(n)
+		items = append(items, map[string]any{
+			"id": assetID(n), "type": "IMAGE", "checksum": "mock-" + p.Version + "-" + strconv.Itoa(n),
+			"width": p.Width, "height": p.Height, "isTrashed": false, "visibility": "timeline",
+		})
+	}
+	var next any
+	if end < len(inAlbum) {
+		raw, _ := json.Marshal(map[string]int{"offset": end})
+		next = base64.StdEncoding.EncodeToString(raw)
+	}
+	reply(w, map[string]any{"assets": map[string]any{"count": len(items), "items": items, "nextCursor": next}})
 }
 
 func (s *server) thumbnail(w http.ResponseWriter, r *http.Request) {
@@ -153,5 +239,5 @@ func (s *server) thumbnail(w http.ResponseWriter, r *http.Request) {
 		_, _ = w.Write(b)
 		return
 	}
-	http.Error(w, strings.TrimSpace(`{"message":"Not found","statusCode":404}`), http.StatusNotFound)
+	failure(w, http.StatusNotFound, "Not found")
 }

@@ -3,12 +3,14 @@ package idle_test
 import (
 	"bytes"
 	"encoding/json"
+	"fmt"
 	"image"
 	"image/jpeg"
 	"io"
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
+	"strconv"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -216,6 +218,118 @@ func TestARefusedImmichKeyNeedsConnectingAgain(t *testing.T) {
 	}
 }
 
+// Immich 3.3.5 and 4.0.1 send an album without its photos and answer the
+// search only for a key with asset.read. A key with the permissions the first
+// version of the reader asked for (album.read and asset.view) is turned away
+// by the search, and the wall keeps the samples.
+func TestAnImmichKeyWithoutAssetReadCannotSyncTheAlbum(t *testing.T) {
+	t.Parallel()
+	standIn := quickStandIn(t)
+	env := immichEnv(t, standIn.URL, immich.KeyWithoutAssetRead)
+
+	if got := immichPost(t, env, "check", http.StatusOK); got.State != "connected" {
+		t.Fatalf("the albums are readable with album.read: %+v", got)
+	}
+	if got := immichPost(t, env, "sync", http.StatusBadGateway); got.State != "failing" || got.Failure == "" {
+		t.Fatalf("after a sync without asset.read: %+v", got)
+	}
+	if got := photosAs(t, env.AsDevice(t)); got.State != "placeholder" {
+		t.Fatalf("the wall has %q", got.State)
+	}
+}
+
+// A big album is read through the search a page of 250 at a time with the
+// cursor Immich gave, and what is kept stops at 3000: the first 3000 in the
+// order Immich sent, no error.
+func TestAnImmichAlbumIsReadAPageAtATimeAndCapped(t *testing.T) {
+	t.Parallel()
+	for _, tc := range []struct {
+		name         string
+		assets       int
+		wantPhotos   int
+		wantRequests int
+		sameCursor   bool
+	}{
+		{"under a page", 40, 40, 1, false},
+		{"three pages", 600, 600, 3, false},
+		{"a full page near the body bound", 250, 250, 1, false},
+		{"over the cap", 3500, 3000, 12, false},
+		{"a cursor that never moves", 3500, 250, 2, true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			var requests atomic.Int32
+			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				if r.Header.Get("X-Api-Key") != immich.APIKey {
+					w.WriteHeader(http.StatusUnauthorized)
+					return
+				}
+				switch {
+				case r.Method == http.MethodGet && r.URL.Path == "/api/albums":
+					_, _ = io.WriteString(w, `[{"id":"album-1","albumName":"Dashboard","assetCount":`+strconv.Itoa(tc.assets)+`}]`)
+				case r.Method == http.MethodPost && r.URL.Path == "/api/search/metadata":
+					requests.Add(1)
+					var in struct {
+						Filter struct {
+							AlbumIDs struct {
+								Any []string `json:"any"`
+							} `json:"albumIds"`
+						} `json:"filter"`
+						Size   int    `json:"size"`
+						Cursor string `json:"cursor"`
+					}
+					if err := json.NewDecoder(r.Body).Decode(&in); err != nil || in.Size != 250 ||
+						len(in.Filter.AlbumIDs.Any) != 1 || in.Filter.AlbumIDs.Any[0] != "album-1" {
+						t.Errorf("a search: %+v, %v", in, err)
+						w.WriteHeader(http.StatusBadRequest)
+						return
+					}
+					from := 0
+					if in.Cursor != "" && in.Cursor != "stuck" {
+						from, _ = strconv.Atoi(strings.TrimPrefix(in.Cursor, "from-"))
+					}
+					to := min(from+in.Size, tc.assets)
+					items := make([]map[string]any, 0, to-from)
+					for i := from; i < to; i++ {
+						// An item as Immich sends it: exif of a few KB.
+						items = append(items, map[string]any{
+							"id": fmt.Sprintf("asset-%05d", i), "type": "IMAGE", "checksum": "c", "width": 400, "height": 300,
+							"exifInfo": map[string]any{"make": "Camera", "description": strings.Repeat("d", 3000)},
+						})
+					}
+					var next any
+					if to < tc.assets {
+						next = "from-" + strconv.Itoa(to)
+					}
+					if tc.sameCursor {
+						next = "stuck"
+					}
+					w.Header().Set("Content-Type", "application/json")
+					_ = json.NewEncoder(w).Encode(map[string]any{"assets": map[string]any{"items": items, "nextCursor": next}})
+				default:
+					http.NotFound(w, r)
+				}
+			}))
+			t.Cleanup(server.Close)
+			env := immichEnv(t, server.URL, immich.APIKey)
+
+			if got := immichPost(t, env, "sync", http.StatusOK); got.State != "connected" || got.Failure != "" {
+				t.Fatalf("after a sync: %+v", got)
+			}
+			got := photosAs(t, env.AsDevice(t))
+			if got.State != "photos" || len(got.Photos) != tc.wantPhotos {
+				t.Fatalf("the wall has %s with %d photos, want %d", got.State, len(got.Photos), tc.wantPhotos)
+			}
+			if first := got.Photos[0].ID; first != "asset-00000" {
+				t.Errorf("the first photo is %q, not the first Immich sent", first)
+			}
+			if n := int(requests.Load()); n != tc.wantRequests {
+				t.Errorf("%d searches, want %d", n, tc.wantRequests)
+			}
+		})
+	}
+}
+
 // The key goes in a header, and a header goes where a redirect leads. A
 // redirect to another host is not followed, so the key never leaves the
 // address a parent typed.
@@ -267,7 +381,7 @@ func TestImmichRefusesAnAddressThatIsNotHTTP(t *testing.T) {
 // log line, the call log, a notice or any response.
 func TestImmichKeyIsInNoLogNoticeOrResponseWhenACallFails(t *testing.T) {
 	t.Parallel()
-	for _, failing := range []string{"/api/albums", "/api/albums/", "/api/assets/"} {
+	for _, failing := range []string{"/api/albums", "/api/search/", "/api/assets/"} {
 		t.Run(failing, func(t *testing.T) {
 			t.Parallel()
 			var fail atomic.Bool
