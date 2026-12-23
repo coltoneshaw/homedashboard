@@ -617,6 +617,12 @@ export function Form<Values>({
   const isInDialog = useIsInDialog();
   const asked = fields.filter((field) => field.isShown?.(value) ?? true);
   const problems = asked.map((field) => problemWith(field, value[field.key], value));
+  // Which fields are drawn beside the one before: a paired field opens a pair
+  // unless it is itself the second of one.
+  const seconds = new Set<number>();
+  for (const [index, field] of asked.entries()) {
+    if (!seconds.has(index) && isPaired(field) && index + 1 < asked.length) seconds.add(index + 1);
+  }
   // Set at once, not on the next draw, so two submits in the same breath send once.
   const inFlight = useRef(false);
   const send = async (event: SyntheticEvent) => {
@@ -659,9 +665,8 @@ export function Form<Values>({
   const body = (
     <Stack gap="md">
       {asked.map((field, index) => {
-        const before = asked[index - 1];
-        // The second of a pair is drawn beside the first.
-        if (before && isPaired(before)) return null;
+        // The second of a pair is drawn beside the first, by the first.
+        if (seconds.has(index)) return null;
         const next = asked[index + 1];
         const first = (
           <FieldInput

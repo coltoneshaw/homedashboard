@@ -478,6 +478,32 @@ describe('the bases', () => {
     expect(onSubmit).toHaveBeenCalledWith({ day: '2026-12-24', starts: '09:30' });
   });
 
+  it('draws every field of paired fields in a row, two by two', () => {
+    interface Times {
+      a: string;
+      b: string;
+      c: string;
+      d: string;
+    }
+    const fields: readonly FormField<Times>[] = [
+      { kind: 'time', key: 'a', label: 'First', isPaired: true },
+      { kind: 'time', key: 'b', label: 'Second', isPaired: true },
+      { kind: 'time', key: 'c', label: 'Third', isPaired: true },
+      { kind: 'time', key: 'd', label: 'Fourth' },
+    ];
+    renderUi(
+      <Form
+        fields={fields}
+        value={{ a: '', b: '', c: '', d: '' }}
+        onChange={vi.fn()}
+        onSubmit={vi.fn()}
+      />,
+    );
+    for (const label of ['First', 'Second', 'Third', 'Fourth']) {
+      expect(screen.getByText(label)).toBeVisible();
+    }
+  });
+
   it('does not ask a day or time that does not apply', async () => {
     interface Visit {
       isAllDay: boolean;

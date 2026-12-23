@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { calendarFeed } from '@/test/wireFixtures';
-import { keepFeed, startingFeed, writableOf } from './eventDraft';
+import { keepFeed, moved, newDraft, startingFeed, writableOf } from './eventDraft';
 
 const people = [
   { id: 1, name: 'Alex' },
@@ -65,5 +65,20 @@ describe('the calendar the form starts on', () => {
       keepFeed('2');
     }).not.toThrow();
     expect(startingFeed(choices)).toBe('1');
+  });
+});
+
+describe('moving the day', () => {
+  const draft = { ...newDraft('2026-12-14', 600, '1'), endDay: '2026-12-16' };
+  it.each([
+    { what: 'two days on', day: '2026-12-16', endDay: '2026-12-18' },
+    { what: 'a day back', day: '2026-12-13', endDay: '2026-12-15' },
+    { what: 'not at all', day: '2026-12-14', endDay: '2026-12-16' },
+  ])('$what moves the end day with it', ({ day, endDay }) => {
+    expect(moved(draft, { ...draft, day }).endDay).toBe(endDay);
+  });
+
+  it('keeps an end day changed on its own', () => {
+    expect(moved(draft, { ...draft, endDay: '2026-12-20' }).endDay).toBe('2026-12-20');
   });
 });
