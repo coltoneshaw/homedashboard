@@ -148,7 +148,8 @@ describe('BoardSheet', () => {
     const asked = serve();
     const first = renderUi(<Host keeps={[kept]} />);
     await arrange();
-    await userEvent.click(within(sheet()).getByRole('button', { name: 'Move Rex earlier' }));
+    await userEvent.click(within(sheet()).getByRole('button', { name: 'Rex' }));
+    await userEvent.keyboard('{ArrowLeft}');
     await waitFor(() => {
       expect(asked.puts.map((items) => items.map(({ id }) => id))).toEqual([
         ['design.pet:Rex', 'design.clock'],
@@ -185,6 +186,7 @@ describe('BoardSheet', () => {
     const asked = serve();
     renderUi(<Host />);
     await arrange();
+    await userEvent.click(within(sheet()).getByRole('button', { name: 'Rex' }));
     await userEvent.click(within(sheet()).getByRole('button', { name: 'Settings for Rex' }));
     const editor = await screen.findByRole('dialog', { name: 'Set up a tile: A pet' });
     await userEvent.click(within(editor).getByRole('button', { name: 'Call Rex Max' }));
@@ -221,15 +223,12 @@ describe('BoardSheet', () => {
     serve();
     renderUi(<Host />);
     await arrange();
-    expect(within(sheet()).getByRole('button', { name: 'Move Rex earlier' })).toBeVisible();
+    expect(within(sheet()).getByRole('button', { name: 'Done' })).toBeVisible();
     await userEvent.click(within(sheet()).getByRole('button', { name: 'Close' }));
     expect(await screen.findByText('The sheet is closed')).toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: 'Open the thing' }));
-    expect(await within(sheet()).findByRole('button', { name: 'Arrange' })).toHaveAttribute(
-      'aria-pressed',
-      'false',
-    );
-    expect(within(sheet()).queryByRole('button', { name: /^Move / })).not.toBeInTheDocument();
+    expect(await within(sheet()).findByRole('button', { name: 'Arrange' })).toBeVisible();
+    expect(within(sheet()).queryByRole('button', { name: 'Rex' })).not.toBeInTheDocument();
     expect(within(sheet()).queryByRole('button', { name: 'Add a tile' })).not.toBeInTheDocument();
   });
 
@@ -237,10 +236,11 @@ describe('BoardSheet', () => {
     serve();
     renderUi(<Host keeps={[kept]} />);
     await arrange();
-    expect(within(sheet()).getByRole('button', { name: 'Move Clock later' })).toBeVisible();
+    await userEvent.click(within(sheet()).getByRole('button', { name: 'Clock' }));
     expect(
       within(sheet()).queryByRole('button', { name: 'Take Clock off this page' }),
     ).not.toBeInTheDocument();
+    await userEvent.click(within(sheet()).getByRole('button', { name: 'Rex' }));
     expect(within(sheet()).getByRole('button', { name: 'Take Rex off this page' })).toBeVisible();
   });
 });

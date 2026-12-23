@@ -15,8 +15,20 @@ What an icon button is for; the same words as `Button`, plus one.
   fainter when it cannot be used.
 - soft-danger: it removes the row.
 - ghost: a tool on a tile that should all but disappear until wanted.
+- float: a small tool that floats over what it works on (the picked tile
+  while arranging): drawn small and translucent, it takes a press across a
+  much larger invisible area that grows with the screen, at least 44
+  pixels and 64 on the wall. Its `size` is its own.
+- float-danger: a float that removes what it sits on.
 */
-type IconButtonKind = 'primary' | 'quiet' | 'soft' | 'soft-danger' | 'ghost';
+type IconButtonKind =
+  | 'primary'
+  | 'quiet'
+  | 'soft'
+  | 'soft-danger'
+  | 'ghost'
+  | 'float'
+  | 'float-danger';
 
 const looks: Record<IconButtonKind, Pick<ActionIconProperties, 'c' | 'color' | 'variant'>> = {
   primary: { variant: 'filled' },
@@ -24,6 +36,15 @@ const looks: Record<IconButtonKind, Pick<ActionIconProperties, 'c' | 'color' | '
   soft: { variant: 'subtle' },
   'soft-danger': { variant: 'subtle', color: 'red' },
   ghost: { variant: 'subtle', color: 'gray', c: 'var(--mantine-color-text)' },
+  float: { variant: 'subtle', color: 'gray', c: 'var(--mantine-color-text)' },
+  'float-danger': { variant: 'subtle', color: 'red' },
+};
+
+// The kinds with a class of their own, for the states and shapes Mantine does not draw.
+const kindClass: Partial<Record<IconButtonKind, string>> = {
+  soft: 'soft',
+  float: 'float',
+  'float-danger': 'float',
 };
 
 interface IconButtonProperties extends Omit<ActionIconProperties, 'c' | 'color' | 'variant'> {
@@ -59,15 +80,14 @@ function KindOfIconButton({
   children,
   ...rest
 }: IconButtonProperties) {
+  const own = kindClass[kind];
   return (
     <ActionIcon
       {...looks[kind]}
       aria-label={label}
       {...(kind === 'soft' && { vars: softColours })}
       {...(isActive && { 'data-active': true, 'aria-pressed': true })}
-      className={[kind === 'soft' ? pick(classes, 'soft') : undefined, className]
-        .filter(Boolean)
-        .join(' ')}
+      className={[own ? pick(classes, own) : undefined, className].filter(Boolean).join(' ')}
       {...rest}
     >
       {Picture ? <Picture size={ICON_FILLS} stroke={ICON_STROKE} aria-hidden /> : children}

@@ -299,6 +299,7 @@ describe('a widget with settings of its own', () => {
     expect(screen.queryByRole('button', { name: 'Settings for Shelf' })).not.toBeInTheDocument();
 
     await userEvent.click(await screen.findByRole('button', { name: 'Arrange' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Shelf' }));
     await userEvent.click(screen.getByRole('button', { name: 'Settings for Shelf' }));
     await userEvent.click(await screen.findByRole('button', { name: 'One more row than 1' }));
 

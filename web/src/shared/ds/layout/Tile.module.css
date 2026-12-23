@@ -26,19 +26,59 @@ has, so on a phone, where the grid is one column, every tile is one cell wide.
 
 /* While a board is being arranged a tile is something to pick up, not to read. */
 .tile[data-arranging] {
-  cursor: grab;
+  cursor: pointer;
   user-select: none;
+  transition:
+    transform 160ms ease,
+    box-shadow 160ms ease,
+    opacity 160ms ease;
 }
 
-/* The tile being dragged stands out from the ones making room for it. */
+/* With one tile picked, the rest step back a little. */
+.tile[data-resting] > * {
+  opacity: 0.82;
+  filter: saturate(0.85);
+}
+
+/*
+The picked tile: a thin ring in the color for what is on, and a soft lift.
+The whole tile is what drags it, so a finger on it carries it and does not
+scroll the page.
+*/
+.tile[data-picked] {
+  position: relative;
+  z-index: 2;
+  border-radius: var(--mantine-radius-xl);
+  outline: var(--wall-pick-ring) solid var(--wall-active);
+  outline-offset: var(--wall-pick-gap);
+  box-shadow: var(--wall-soft-lift);
+  transform: translateY(calc(var(--wall-lift) * -1));
+  cursor: grab;
+  touch-action: none;
+}
+
+/*
+The tile being carried stays in the place it would land, as a light tinted
+slot; what follows the pointer is a lifted copy of it.
+*/
 .tile[data-dragging] {
+  border-radius: var(--mantine-radius-xl);
+  outline: 0;
+  box-shadow: none;
+  background: color-mix(in srgb, var(--wall-active) 12%, transparent);
+  transform: none;
   cursor: grabbing;
-  outline: var(--wall-border-width) dashed var(--mantine-color-text);
-  outline-offset: var(--mantine-spacing-xs);
-  opacity: 0.7;
 }
 
-/* The wrapper adds nothing to the layout; it only switches off what is inside. */
+.tile[data-dragging] > * {
+  opacity: 0;
+}
+
+/* A picked tile's own tools (its times, Open) step aside for its arranging controls. */
+.tools[data-aside] {
+  visibility: hidden;
+}
+
 .inert {
   display: contents;
 }

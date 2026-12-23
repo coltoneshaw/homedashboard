@@ -402,6 +402,8 @@ export function Dock({
       p="sm"
       radius="xl"
       className={pick(classes, 'dock')}
+      // What sits just above the dock (arranging's corner pill) finds its top by this.
+      data-dock
     >
       <Group
         ref={rowReference}

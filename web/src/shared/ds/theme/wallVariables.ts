@@ -2,6 +2,7 @@ import { rem } from '@mantine/core';
 import type { CSSVariablesResolver } from '@mantine/core';
 import {
   ACTIVE_SHADE,
+  arrangePx,
   barLinePx,
   barMaxPx,
   barThickPx,
@@ -14,6 +15,7 @@ import {
   ink,
   rootFontSize,
   focusRingPx,
+  softShadows,
   glassBlurPx,
   phoneTypePx,
   surfaces,
@@ -21,6 +23,22 @@ import {
   todayMarkThickPx,
   touchPx,
 } from './tokens';
+
+/**
+Arranging's sizes and soft shadows, the same with a theme and without.
+*/
+const arranging = {
+  '--wall-float-drawn': rem(arrangePx.drawn),
+  '--wall-float-hit': rem(arrangePx.hit),
+  '--wall-pick-ring': `${arrangePx.ring}px`,
+  '--wall-pick-gap': `${arrangePx.ringGap}px`,
+  '--wall-lift': rem(arrangePx.lift),
+  '--wall-hairline': `${arrangePx.hairline}px`,
+  '--wall-round': '999px',
+  '--wall-soft-float': softShadows.float,
+  '--wall-soft-lift': softShadows.lift,
+  '--wall-soft-high': softShadows.high,
+};
 
 /**
 The few variables Mantine has no slot for, plus the Mantine ones the wall
@@ -37,6 +55,7 @@ export const wallVariables: CSSVariablesResolver = (theme) => {
         '--wall-border-width': rem(borderPx),
         '--wall-touch': rem(touchPx),
         '--wall-focus-ring': rem(focusRingPx),
+        ...arranging,
       },
       light: {},
       dark: {},
@@ -46,6 +65,7 @@ export const wallVariables: CSSVariablesResolver = (theme) => {
   return {
     variables: {
       '--wall-root-font-size': rootFontSize,
+      ...arranging,
       '--wall-border-width': rem(borderPx),
       // Real px, not rem: the wall raises the root font size and a bar must not grow with it.
       '--wall-bar-line': `${barLinePx}px`,

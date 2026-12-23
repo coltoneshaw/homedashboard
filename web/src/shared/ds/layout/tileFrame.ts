@@ -29,7 +29,9 @@ export interface TileFrame {
   */
   arranging?: {
     /**
-    What the tile's root takes so it can be dragged into a new place.
+    What the tile's root takes so it can be picked and dragged into a new
+    place. `data-picked` is the one tile picked; `data-resting` every other
+    tile while one is; `data-dragging` the one being carried.
     */
     drag: Pick<
       ComponentProps<'div'>,
@@ -38,16 +40,15 @@ export interface TileFrame {
       'data-placement': string;
       'data-arranging': true;
       'data-dragging'?: true;
+      'data-picked'?: true;
+      'data-resting'?: true;
     };
     /**
-    The move and remove buttons, named after the tile. They place
+    What arranging lays over the tile, named after it: the press that picks
+    it and, on the picked tile, its controls in its corners. They place
     themselves over the tile, so it keeps its layout while being arranged.
     */
     controls: (name: string) => ReactNode;
-    /**
-    The corner that is dragged to resize.
-    */
-    corner: (name: string) => ReactNode;
   };
 }
 

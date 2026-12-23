@@ -103,6 +103,7 @@ describe('CalendarPage', () => {
       api: { 'GET /calendar/events': () => ({ events: [] }) },
     });
     await userEvent.click(await screen.findByRole('button', { name: 'Arrange' }));
+    await userEvent.click(await screen.findByRole('button', { name: "Everyone's day" }));
     await userEvent.click(
       await screen.findByRole('button', { name: "Settings for Everyone's day" }),
     );

@@ -992,6 +992,8 @@ export function DesignPage() {
                 <IconButton kind="soft" icon={IconPencil} label="Edit Winnie" />
                 <IconButton kind="soft-danger" icon={IconTrash} label="Remove Winnie" />
                 <IconButton kind="ghost" icon={IconPlus} label="Settings for dinner" />
+                <IconButton kind="float" icon={IconPencil} label="Settings for the note" />
+                <IconButton kind="float-danger" icon={IconTrash} label="Remove the note" />
               </Group>
               <Group gap="lg">
                 <Group gap="xs">

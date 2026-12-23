@@ -162,6 +162,8 @@ export function Tile({
     );
   }
   const arranging = frame?.arranging;
+  // The picked tile's own controls take its top right corner, so what is usually there steps aside.
+  const isPicked = arranging?.drag['data-picked'] === true;
   // A tile that is off right now stays on the page, dashed, whatever it is otherwise.
   const isOff = frame?.when?.isOff === true;
   const owned = color ? 'fill' : variants[tone];
@@ -190,7 +192,14 @@ export function Tile({
               <Text kind="label" phone="itemName" truncate="end" miw={0} flex="1 1 0">
                 {label}
               </Text>
-              <Group gap="sm" wrap="nowrap" flex="0 1 auto" miw={0}>
+              <Group
+                gap="sm"
+                wrap="nowrap"
+                flex="0 1 auto"
+                miw={0}
+                className={pick(classes, 'tools')}
+                mod={{ aside: isPicked }}
+              >
                 {roomyHint ? (
                   <Text size="sm" tone="quiet" truncate="end">
                     {roomyHint}
@@ -245,7 +254,6 @@ export function Tile({
             children
           )}
           {arranging?.controls(name)}
-          {arranging?.corner(name)}
         </Stack>
       </TileFrameContext>
     </Panel>

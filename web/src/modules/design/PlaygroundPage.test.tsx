@@ -62,47 +62,50 @@ describe('PlaygroundPage', () => {
     // Each is drawn as it would look, with words a family might write.
     expect(within(gallery).getByText('Gran comes on Sunday.')).toBeVisible();
     await user.click(within(gallery).getByRole('button', { name: 'Put A note on this page' }));
-    expect(screen.getAllByRole('button', { name: 'Settings for Note' })).toHaveLength(1);
+    expect(screen.getAllByRole('button', { name: 'Note' })).toHaveLength(1);
   });
 
   it('adds the same widget more than once, each a tile of its own', async () => {
     renderUi(<AddBoard />);
     await user.click(await screen.findByRole('button', { name: 'Add a widget' }));
     await user.click(await screen.findByRole('button', { name: 'Put A note on this page' }));
-    expect(screen.getAllByRole('button', { name: 'Settings for Note' })).toHaveLength(2);
+    expect(screen.getAllByRole('button', { name: 'Note' })).toHaveLength(2);
   });
 
   it('sets the size of the grid on a picture of it', async () => {
     renderUi(<PlaygroundPage />, { route: '/design/widgets' });
     await user.click(await screen.findByRole('button', { name: 'Arrange' }));
-    await user.click(screen.getByRole('button', { name: 'Size of the grid: 6 across, 3 down' }));
+    await user.click(screen.getByRole('button', { name: /^More/ }));
+    await user.click(await screen.findByRole('menuitem', { name: 'Grid size: 6 across, 3 down' }));
     const picker = await screen.findByRole('dialog', { name: 'Size of the grid' });
     expect(within(picker).getByRole('button', { name: '6 across, 3 down' })).toBePressed();
     await user.click(within(picker).getByRole('button', { name: '7 across, 4 down' }));
-    await user.click(
-      await screen.findByRole('button', { name: 'Size of the grid: 7 across, 4 down' }),
-    );
+    await user.click(await screen.findByRole('button', { name: /^More/ }));
+    await user.click(await screen.findByRole('menuitem', { name: 'Grid size: 7 across, 4 down' }));
     // A board can also be on no grid at all, its rows sharing the screen.
     await user.click(await screen.findByRole('button', { name: 'No grid' }));
-    expect(await screen.findByRole('button', { name: 'Size of the grid: none' })).toBeVisible();
+    await user.click(await screen.findByRole('button', { name: /^More/ }));
+    expect(await screen.findByRole('menuitem', { name: 'Grid size: none' })).toBeVisible();
   });
 
   it('changes what a tile says from its settings', async () => {
     renderUi(<PlaygroundPage />, { route: '/design/widgets' });
     await user.click(await screen.findByRole('button', { name: 'Arrange' }));
+    await user.click(screen.getByRole('button', { name: 'Books' }));
     await user.click(screen.getByRole('button', { name: 'Settings for Books' }));
     const panel = await screen.findByRole('dialog');
     const title = within(panel).getByRole('textbox', { name: 'Title' });
     await user.clear(title);
     await user.type(title, 'Films');
     await user.click(within(panel).getByRole('button', { name: 'Save' }));
-    expect(screen.getByRole('button', { name: 'Settings for Films' })).toBeVisible();
-    expect(screen.queryByRole('button', { name: 'Settings for Books' })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Films' })).toBeVisible();
+    expect(screen.queryByRole('button', { name: 'Books' })).toBeNull();
   });
 
   it('does not save a setting that is wrong, and says why', async () => {
     renderUi(<PlaygroundPage />, { route: '/design/widgets' });
     await user.click(await screen.findByRole('button', { name: 'Arrange' }));
+    await user.click(screen.getByRole('button', { name: 'Countdown' }));
     await user.click(screen.getByRole('button', { name: 'Settings for Countdown' }));
     const panel = await screen.findByRole('dialog');
     const day = within(panel).getByRole('textbox', { name: 'The day' });
@@ -120,6 +123,7 @@ describe('PlaygroundPage', () => {
     });
     renderUi(<PlaygroundPage />, { route: '/design/widgets' });
     await user.click(await screen.findByRole('button', { name: 'Arrange' }));
+    await user.click(screen.getByRole('button', { name: 'Swimming lessons' }));
     await user.click(screen.getByRole('button', { name: 'Settings for Swimming lessons' }));
     const panel = await screen.findByRole('dialog');
     // Money's numbers are the only ones there are, and none is this reader's to see.
@@ -130,6 +134,7 @@ describe('PlaygroundPage', () => {
   it('links a tile to any number the server sends this reader, on any board', async () => {
     stubApi({ 'GET /money/budget': () => moneyBudget() });
     renderUi(<AnyBoard />);
+    await user.click(screen.getByRole('button', { name: 'Swimming lessons' }));
     await user.click(screen.getByRole('button', { name: 'Settings for Swimming lessons' }));
     const panel = await screen.findByRole('dialog');
     await user.selectOptions(
@@ -262,9 +267,11 @@ describe('PlaygroundPage, every part together', () => {
     expect(await screen.findByText(/Three nights by the lake/)).toBeVisible();
     expect(await screen.findByRole('button', { name: 'Add a widget' })).toBeVisible();
     await user.click(screen.getByRole('button', { name: 'Arrange' }));
+    await user.click(screen.getByRole('button', { name: 'Books' }));
     expect(screen.getByRole('button', { name: 'Settings for Books' })).toBeVisible();
     // Every tile can be taken off but the one the board keeps.
     expect(screen.getByRole('button', { name: 'Take Books off this page' })).toBeVisible();
+    await user.click(screen.getByRole('button', { name: 'The camping trip' }));
     expect(
       screen.queryByRole('button', { name: 'Take The camping trip off this page' }),
     ).not.toBeInTheDocument();
@@ -304,7 +311,10 @@ describe('PlaygroundPage, every part together', () => {
     const sent = playground();
     renderUi(<PlaygroundPage />, { route: '/design/widgets' });
     await user.click(await screen.findByRole('button', { name: 'Arrange' }));
-    await user.click(await screen.findByRole('button', { name: 'Use this layout for every trip' }));
+    await user.click(screen.getByRole('button', { name: /^More/ }));
+    await user.click(
+      await screen.findByRole('menuitem', { name: 'Use this layout for every trip' }),
+    );
     await user.click(await screen.findByRole('button', { name: 'Use this layout' }));
     await waitFor(() => {
       expect(sent.puts.map((each) => each.key)).toEqual([TEMPLATE]);

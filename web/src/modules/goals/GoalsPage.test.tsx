@@ -126,9 +126,8 @@ describe('GoalsPage', () => {
     await screen.findByRole('heading', { name: 'Pick the holiday' });
     const before = titles();
     await user.click(await screen.findByRole('button', { name: 'Arrange' }));
-    await user.click(
-      await screen.findByRole('button', { name: `Move ${before[1] ?? ''} earlier` }),
-    );
+    await user.click(await screen.findByRole('button', { name: before[1] ?? '' }));
+    await user.keyboard('{ArrowLeft}');
     expect(titles().slice(0, 2)).toEqual([before[1], before[0]]);
   });
 });

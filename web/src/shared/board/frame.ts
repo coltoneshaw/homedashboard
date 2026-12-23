@@ -1,5 +1,4 @@
 import { createContext, use } from 'react';
-import type { PointerEvent } from 'react';
 import type { TileSize } from '@/shared/ds';
 import type { Placement } from './widget';
 
@@ -81,10 +80,6 @@ export interface Frame {
   settings has this inside `onEdit`'s editor).
   */
   onSchedule?: (from?: TileBox) => void;
-  /**
-  Picks the tile up to drag it somewhere else: what its grip does when pressed.
-  */
-  onGrab: (event: PointerEvent) => void;
   /**
   Takes it off the board. Left out on a board whose tiles follow its data.
   */
