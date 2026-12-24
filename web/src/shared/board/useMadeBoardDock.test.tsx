@@ -96,7 +96,7 @@ describe('the dock and the boards a parent made', () => {
       'GET /modules': () => ({ modules: [], widgets: [] }),
       'GET /made-boards': () => ({ boards: made(1) }),
       'POST /made-boards': () =>
-        refuse(409, 'There is already a board with that name. Try another'),
+        refuse(409, 'Too many boards have a name like that. Pick a different name.'),
     });
     renderUi(
       <Screen active="/today" header={<h1>Today</h1>}>
@@ -109,7 +109,7 @@ describe('the dock and the boards a parent made', () => {
     await user.type(await screen.findByRole('textbox', { name: /Name/ }), 'Board 0');
     await user.click(screen.getByRole('button', { name: 'Make the board' }));
     expect(
-      await screen.findByText('There is already a board with that name. Try another'),
+      await screen.findByText('Too many boards have a name like that. Pick a different name.'),
     ).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Cancel' }));
     await openMore();

@@ -2,6 +2,7 @@ package httpapi
 
 import (
 	"net/http"
+	"strings"
 	"sync"
 	"testing"
 
@@ -87,5 +88,29 @@ func TestTwoMadeBoardsWithOneNameAtOnce(t *testing.T) {
 	}
 	if made != 1 || taken != makers-1 {
 		t.Errorf("%d made and %d refused, want 1 and %d: %v", made, taken, makers-1, status)
+	}
+}
+
+// Names that differ but make one key take the keys garden, garden-2 and on
+// to garden-99; the next one is told so, in words that do not say its name is
+// taken, because it is not.
+func TestTooManyMadeBoardsOfOneKeyAreToldSo(t *testing.T) {
+	t.Parallel()
+	ts := newTestServer(t)
+	parent := ts.AsParent(t)
+	// Seven marks, each "!" or "?", make 128 names that are all the key garden.
+	marks := func(n int) string {
+		var b strings.Builder
+		for bit := range 7 {
+			b.WriteByte("!?"[n>>bit&1])
+		}
+		return "Garden" + b.String()
+	}
+	for n := range 99 {
+		apitest.WantStatus(t, apitest.Do(t, parent, http.MethodPost, madeBoards, wire.MadeBoardInput{Name: marks(n)}), http.StatusCreated)
+	}
+	got := apitest.WantProblem(t, apitest.Do(t, parent, http.MethodPost, madeBoards, wire.MadeBoardInput{Name: marks(99)}), http.StatusConflict)
+	if want := "Too many boards have a name like that. Pick a different name."; got != want {
+		t.Errorf("the sentence is %q, want %q", got, want)
 	}
 }

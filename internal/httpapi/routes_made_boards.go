@@ -197,7 +197,7 @@ func (s *Server) makeBoard(ctx context.Context, in *struct{ Body wire.MadeBoardI
 		}
 		return &madeBoardOutput{Body: toWireMadeBoard(b)}, nil
 	}
-	return nil, kit.Fail(ctx, s.log, home.Refused{Msg: "There is already a board with that name. Try another"})
+	return nil, kit.Fail(ctx, s.log, home.Refused{Msg: "Too many boards have a name like that. Pick a different name."})
 }
 
 // madeBoardKey names the board in the path.
