@@ -3,7 +3,7 @@ import { api } from '@/lib/api';
 import { moneyKeys } from './useBudget';
 
 /**
-How much waits for a parent in the budget app, as the server sends it to whoever is at this screen: counts only, and zeros to anyone it was not given to.
+How much waits for a parent in the budget app, as the server sends it to whoever is at this screen: counts only, and left out altogether for a reader who was not given them.
 */
 export function useReview() {
   return useQuery({

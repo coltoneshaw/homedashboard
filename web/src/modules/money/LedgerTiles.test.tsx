@@ -7,6 +7,24 @@ import { ComingTile, WaitingTile } from './LedgerTiles';
 const parent = () => session({ kind: 'pin', canAdmin: true, personId: 1, role: 'parent' });
 
 describe('Waiting for a parent', () => {
+  it('draws the counts and the line when a category was left out', async () => {
+    stubApi({
+      'GET /session': parent,
+      'GET /money/review': () => moneyReview({ isMoreForParents: true }),
+    });
+    renderUi(<WaitingTile />);
+    expect(await screen.findByText('6 to approve')).toBeInTheDocument();
+    expect(screen.getByText(/More for parents/)).toBeInTheDocument();
+  });
+
+  it('draws no link when the counts come without one', async () => {
+    const { link: _link, linkLabel: _label, ...counts } = moneyReview();
+    stubApi({ 'GET /session': parent, 'GET /money/review': () => counts });
+    renderUi(<WaitingTile />);
+    expect(await screen.findByText('6 to approve')).toBeInTheDocument();
+    expect(screen.queryByRole('link')).not.toBeInTheDocument();
+  });
+
   it.each([
     ['counts and a way in', moneyReview(), ['8', '6 to approve', '2 with no category']],
     [
@@ -31,6 +49,16 @@ describe('Waiting for a parent', () => {
 });
 
 describe('Coming up', () => {
+  it('draws the rows and the line when a category was left out', async () => {
+    stubApi({
+      'GET /session': parent,
+      'GET /money/coming': () => moneyComing({ isMoreForParents: true }),
+    });
+    renderUi(<ComingTile />);
+    expect(await screen.findByText('Water company')).toBeInTheDocument();
+    expect(screen.getByText(/More for parents/)).toBeInTheDocument();
+  });
+
   it('lists what is scheduled and marks money coming in', async () => {
     stubApi({ 'GET /session': parent, 'GET /money/coming': () => moneyComing() });
     renderUi(<ComingTile />);

@@ -1,6 +1,6 @@
-import { Group, Stack } from '@mantine/core';
+import { Box, Group, Stack } from '@mantine/core';
 import { MoreForParentsLine, WidgetTile } from '@/shared/board';
-import { Badge, FitList, Notice, Text, TextLink } from '@/shared/ds';
+import { FitList, Notice, Text, TextLink } from '@/shared/ds';
 import { weekdayShortDay } from '@/lib/dates';
 import type { MoneyComing, MoneyComingItem } from '@/lib/wire';
 import { Big } from './parts';
@@ -19,13 +19,17 @@ export function WaitingTile() {
           return <MoreForParentsLine isMore={data.isMoreForParents} form="tile" />;
         }
         const waiting = data.unapproved + data.uncategorized;
+        const more = <MoreForParentsLine isMore={data.isMoreForParents} />;
         if (waiting === 0) {
           return (
-            <Notice
-              kind="empty"
-              title="Nothing waiting"
-              detail="Nothing to approve and nothing without a category."
-            />
+            <Stack gap="xs" flex={1}>
+              <Notice
+                kind="empty"
+                title="Nothing waiting"
+                detail="Nothing to approve and nothing without a category."
+              />
+              {more}
+            </Stack>
           );
         }
         return (
@@ -39,6 +43,7 @@ export function WaitingTile() {
                   {data.linkLabel}
                 </TextLink>
               )}
+              {more}
             </Stack>
           </Stack>
         );
@@ -54,7 +59,11 @@ function ComingRow({ item }: { item: MoneyComingItem }) {
         {item.payee}
       </Text>
       <Group gap="xs" wrap="nowrap">
-        {item.isIncome ? <Badge>In</Badge> : null}
+        {item.isIncome ? (
+          <Text size="sm" kind="strong">
+            In
+          </Text>
+        ) : null}
         <Text size="sm" tone="quiet" style={{ whiteSpace: 'nowrap' }}>
           {weekdayShortDay(item.on)}
         </Text>
@@ -75,25 +84,34 @@ export function ComingTile() {
         if (data.items === undefined) {
           return <MoreForParentsLine isMore={data.isMoreForParents} form="tile" />;
         }
+        const more = <MoreForParentsLine isMore={data.isMoreForParents} />;
         if (data.items.length === 0) {
           return (
-            <Notice
-              kind="empty"
-              title="Nothing coming"
-              detail="Nothing is scheduled in the next two weeks."
-            />
+            <Stack gap="xs" flex={1}>
+              <Notice
+                kind="empty"
+                title="Nothing coming"
+                detail="Nothing is scheduled in the next two weeks."
+              />
+              {more}
+            </Stack>
           );
         }
         return (
-          <FitList
-            label="Coming up"
-            noun="scheduled"
-            items={data.items}
-            keyOf={(item) => `${item.id}-${item.on}`}
-            isTight
-          >
-            {(item) => <ComingRow item={item} />}
-          </FitList>
+          <Stack gap="xs" flex={1} mih={0}>
+            <Box flex={1} mih={0}>
+              <FitList
+                label="Coming up"
+                noun="scheduled"
+                items={data.items}
+                keyOf={(item) => `${item.id}-${item.on}`}
+                isTight
+              >
+                {(item) => <ComingRow item={item} />}
+              </FitList>
+            </Box>
+            {more}
+          </Stack>
         );
       }}
     </WidgetTile>
