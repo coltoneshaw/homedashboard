@@ -206,10 +206,12 @@ func (s *Service) storePinHash(ctx context.Context, personID int64, hash *string
 		if err := s.db.PersonSetPinHashTx(ctx, tx, personID, hash); err != nil {
 			return err
 		}
-		if err := s.db.PinSessionEndForPersonTx(ctx, tx, personID); err != nil {
+		// The throttle rows go before the sessions end: the lock order at the
+		// top of pinsession.go has throttle rows before pin_sessions rows.
+		if err := s.db.PinThrottleClearTx(ctx, tx); err != nil {
 			return err
 		}
-		return s.db.PinThrottleClearTx(ctx, tx)
+		return s.db.PinSessionEndForPersonTx(ctx, tx, personID)
 	})
 	if err != nil {
 		return fmt.Errorf("auth: store pin: %w", err)

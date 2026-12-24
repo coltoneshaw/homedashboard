@@ -224,12 +224,16 @@ func (db *DB) PinMissesSweep(ctx context.Context, before time.Time) (int, error)
 
 // PinThrottleClearTx forgets every wrong PIN on every device, inside a
 // transaction. Called when a PIN is set, which only a parent or the command
-// line can do: it is the way out of a screen someone locked by guessing.
+// line can do: it is the way out of a screen someone locked by guessing. The
+// throttle rows are reset and kept, never deleted: a guess that found its row
+// and waits for it would else wake to no row. The rows are locked before the
+// misses go, as a guess takes them.
 func (db *DB) PinThrottleClearTx(ctx context.Context, tx Tx) error {
-	if err := Exec(ctx, tx, "clear pin misses", `DELETE FROM pin_misses`); err != nil {
+	if err := Exec(ctx, tx, "clear pin throttle",
+		`UPDATE pin_throttle SET cleared_through = NULL, day_told_at = NULL, updated_at = $1`, db.Now()); err != nil {
 		return err
 	}
-	return Exec(ctx, tx, "clear pin throttle", `DELETE FROM pin_throttle`)
+	return Exec(ctx, tx, "clear pin misses", `DELETE FROM pin_misses`)
 }
 
 // PinProbe is how many "that PIN is taken" answers an asker has had when
