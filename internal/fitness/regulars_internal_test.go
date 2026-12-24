@@ -53,3 +53,54 @@ func TestAWorkoutNamingARegularThatIsGone(t *testing.T) {
 		t.Errorf("an error with no regular named became %v", got)
 	}
 }
+
+// The lift history read is bounded in the query: the last few sessions of each
+// exercise, of the people asked for only, and of days before one when asked.
+func TestTheLiftHistoryIsBoundedInTheQuery(t *testing.T) {
+	t.Parallel()
+	ctx := t.Context()
+	db := storetest.Open(t)
+	colors := []string{"#9ec9ff", "#ffb3a7"}
+	mk := func(name string, order int) store.Person {
+		p, err := db.PersonCreate(ctx, store.PersonParams{Name: name, Initial: name[:1], Color: colors[order-1], Role: auth.RoleParent, SortOrder: order, Active: true})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return p
+	}
+	alex, jo := mk("Alex", 1), mk("Jo", 2)
+	start := dates.MustParse("2026-12-01")
+	for _, who := range []int64{alex.ID, jo.ID} {
+		for i := range 8 {
+			n := newWorkout{PersonID: who, Day: start.AddDays(i), Kind: kindLift, Source: sourceHand,
+				Lifts: []lift{{Name: "Squat", Sets: []set{{Reps: 5, TenthLb: 2000 + i*50}}}, {Name: "Curl", Sets: []set{{Reps: 10, TenthLb: 300}}}}}
+			if _, err := createWorkout(ctx, db, n, time.Now()); err != nil {
+				t.Fatal(err)
+			}
+		}
+	}
+	got, err := listLiftSessions(ctx, db, []int64{alex.ID}, nil, 3)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(got) != 1 || len(got[alex.ID]) != 2 {
+		t.Fatalf("only Alex's, two exercises: %v", got)
+	}
+	squat := got[alex.ID]["squat"]
+	if len(squat) != 3 || squat[0].Day.String() != "2026-12-06" || squat[2].Day.String() != "2026-12-08" || topWeight(squat[2].Sets) != 2350 {
+		t.Errorf("the last three squat sessions, oldest first: %+v", squat)
+	}
+	day := dates.MustParse("2026-12-05")
+	got, err = listLiftSessions(ctx, db, []int64{alex.ID, jo.ID}, &day, 1)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, who := range []int64{alex.ID, jo.ID} {
+		if last := lastSession(got[who]["squat"]); last == nil || last.Day.String() != "2026-12-04" || len(got[who]["squat"]) != 1 {
+			t.Errorf("person %d before the 5th: %+v", who, got[who]["squat"])
+		}
+	}
+	if got, err := listLiftSessions(ctx, db, nil, nil, 5); err != nil || len(got) != 0 {
+		t.Errorf("nobody asked for read %v, %v", got, err)
+	}
+}

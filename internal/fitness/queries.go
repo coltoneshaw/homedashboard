@@ -282,34 +282,29 @@ func listLifts(ctx context.Context, q store.Querier, id int64) ([]lift, error) {
 
 // strength is the best weight a person has lifted in an exercise, and the
 // heaviest set of the latest day they did it.
+// strength is the heaviest set a person ever did of an exercise, with the
+// exercise as its last session typed it (the name is filled from the sessions).
 type strength struct {
 	PersonID int64
-	Lift     string
+	Key      string
 	Best     int
-	Last     int
-	LastDay  dates.Date
 }
 
 func scanStrength(row store.Row) (strength, error) {
 	var s strength
-	err := row.Scan(&s.PersonID, &s.Lift, &s.Best, &s.Last, &s.LastDay)
+	err := row.Scan(&s.PersonID, &s.Key, &s.Best)
 	return s, err
 }
 
-// listStrength returns every exercise anyone has done, or one person's.
-func listStrength(ctx context.Context, q store.Querier, personID *int64) ([]strength, error) {
+// listStrength returns the heaviest set of every exercise of the people asked
+// for, by exercise whatever the case, in one query bounded to them.
+func listStrength(ctx context.Context, q store.Querier, people []int64) ([]strength, error) {
 	return store.QueryAll(ctx, q, "list fitness strength", scanStrength, `
-		SELECT g.person_id, g.lift, g.best, (
-			SELECT MAX(s2.tenth_lb) FROM fitness_sets s2 JOIN fitness_workouts w2 ON w2.id = s2.workout_id
-			WHERE w2.person_id = g.person_id AND s2.lift = g.lift AND w2.day = g.last_day
-		), g.last_day
-		FROM (
-			SELECT w.person_id, s.lift, MAX(s.tenth_lb) AS best, MAX(w.day) AS last_day
-			FROM fitness_sets s JOIN fitness_workouts w ON w.id = s.workout_id
-			WHERE ($1::bigint IS NULL OR w.person_id = $1)
-			GROUP BY w.person_id, s.lift
-		) g
-		ORDER BY g.person_id, g.lift`, personID)
+		SELECT w.person_id, lower(s.lift), MAX(s.tenth_lb)
+		FROM fitness_sets s JOIN fitness_workouts w ON w.id = s.workout_id
+		WHERE w.person_id = ANY($1)
+		GROUP BY w.person_id, lower(s.lift)
+		ORDER BY w.person_id, lower(s.lift)`, people)
 }
 
 // readings are the rows a goal offer reads: a day, a workout and a person.
