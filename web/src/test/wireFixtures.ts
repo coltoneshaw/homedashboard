@@ -6,6 +6,11 @@ cares about as overrides, so a test names only what it asserts on.
 Every call builds new objects and lists: a test may change what it gets.
 */
 import type {
+  House,
+  HouseDoor,
+  HouseLight,
+  HouseScene,
+  HouseSpeaker,
   MoneyComing,
   MoneyReview,
   Film,
@@ -1105,6 +1110,7 @@ export function choreItem(overrides: Partial<ChoreItem> = {}): ChoreItem {
     sortOrder: 1,
     due: 'today',
     isDone: false,
+    canUntick: false,
     ...overrides,
   };
 }
@@ -2129,4 +2135,98 @@ One of Seerr's users, not yet mapped to a person.
 */
 export function seerrUser(overrides: Partial<SeerrUser> = {}): SeerrUser {
   return { id: 11, name: 'Living room', ...overrides };
+}
+
+/**
+One light, on, in the kitchen, that anyone at the wall may switch.
+*/
+export function houseLight(overrides: Partial<HouseLight> = {}): HouseLight {
+  return {
+    id: 'light.kitchen_ceiling',
+    name: 'Ceiling',
+    room: 'Kitchen',
+    roomId: 'kitchen',
+    isOn: true,
+    needsPin: false,
+    ...overrides,
+  };
+}
+
+/**
+A scene anyone may run.
+*/
+export function houseScene(overrides: Partial<HouseScene> = {}): HouseScene {
+  return { id: 'scene.movie', name: 'Movie night', needsPin: false, ...overrides };
+}
+
+/**
+A speaker that is playing a track.
+*/
+export function houseSpeaker(overrides: Partial<HouseSpeaker> = {}): HouseSpeaker {
+  return {
+    id: 'media_player.living_room',
+    name: 'Living room speaker',
+    room: 'Living room',
+    isPlaying: true,
+    track: 'Jingle Bell Rock',
+    artist: 'Bobby Helms',
+    volume: 40,
+    needsPin: false,
+    ...overrides,
+  };
+}
+
+/**
+A door, locked, that asks for a parent's PIN.
+*/
+export function houseDoor(overrides: Partial<HouseDoor> = {}): HouseDoor {
+  return {
+    id: 'lock.front_door',
+    name: 'Front door',
+    isLocked: true,
+    needsPin: true,
+    ...overrides,
+  };
+}
+
+/**
+A connected house: one lit kitchen, one scene, one speaker, one door, the
+garage shut, the heat at 68, nothing waiting. Pass `isConnected: false` for
+a house with no Home Assistant, as the server sends it: empty lists.
+*/
+export function house(overrides: Partial<House> = {}): House {
+  return {
+    isConnected: true,
+    lights: [
+      houseLight(),
+      houseLight({ id: 'light.kitchen_island', name: 'Island', isOn: false }),
+      houseLight({
+        id: 'light.porch',
+        name: 'Porch',
+        room: 'Porch',
+        roomId: 'porch',
+        isOn: false,
+      }),
+    ],
+    scenes: [houseScene(), houseScene({ id: 'scene.bedtime', name: 'Bedtime', needsPin: true })],
+    speakers: [houseSpeaker()],
+    cameras: [{ id: 'camera.driveway', name: 'Driveway' }],
+    signals: {
+      doors: [houseDoor()],
+      garage: { id: 'cover.garage', isOpen: false, needsPin: true },
+      thermostat: {
+        id: 'climate.house',
+        current: 67,
+        target: 68,
+        min: 50,
+        max: 90,
+        needsPin: true,
+      },
+      lightsLeftOn: 0,
+    },
+    laundry: { isWasherWaiting: false, isDryerRunning: false },
+    bins: { areOut: false },
+    isMoreForParents: false,
+    ...overrides,
+  };
 }
