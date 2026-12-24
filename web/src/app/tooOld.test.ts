@@ -117,16 +117,16 @@ describe('the too-old page', () => {
     run();
     dispatchEvent(new ErrorEvent('error', { error, message: String(error) }));
     expect(isShown(block)).toBe(says);
-    expect(block?.getAttribute('data-why')).toBe(says ? 'syntax' : null);
+    expect(block?.dataset['why']).toBe(says ? 'syntax' : undefined);
   });
 
   it('says why: a browser that lacks something stays lacking after a script error', () => {
     const { block } = openPage();
     vi.stubGlobal('ResizeObserver', undefined);
     run();
-    expect(block?.getAttribute('data-why')).toBe('lacks');
+    expect(block?.dataset['why']).toBe('lacks');
     dispatchEvent(new ErrorEvent('error', { error: new SyntaxError('x'), message: 'SyntaxError' }));
-    expect(block?.getAttribute('data-why')).toBe('lacks');
+    expect(block?.dataset['why']).toBe('lacks');
   });
 
   it.each([

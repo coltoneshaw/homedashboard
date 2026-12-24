@@ -56,7 +56,7 @@ function syntaxError() {
   );
 }
 
-function tooOldShown(): boolean {
+function isTooOldShown(): boolean {
   const block = document.querySelector<HTMLElement>('#too-old');
   return block !== null && !block.hidden;
 }
@@ -275,7 +275,7 @@ describe('loading the wall again when the app never draws', () => {
       if (tries > 0) sessionStorage.setItem(TRIES, String(tries));
       openPage();
       syntaxError();
-      expect(tooOldShown()).toBe(false);
+      expect(isTooOldShown()).toBe(false);
       expect(words()).toBe(`Loading again in ${String(wait)}`);
       await settle(wait * SECOND);
       expect(reload).toHaveBeenCalledOnce();
@@ -287,7 +287,7 @@ describe('loading the wall again when the app never draws', () => {
     openPage();
     syntaxError();
     await settle(10 * MINUTE);
-    expect(tooOldShown()).toBe(true);
+    expect(isTooOldShown()).toBe(true);
     expect(words()).toBeNull();
     expect(reload).not.toHaveBeenCalled();
   });
@@ -298,8 +298,8 @@ describe('loading the wall again when the app never draws', () => {
     openPage();
     syntaxError();
     await settle(10 * MINUTE);
-    expect(tooOldShown()).toBe(true);
-    expect(document.querySelector('#too-old')?.getAttribute('data-why')).toBe('lacks');
+    expect(isTooOldShown()).toBe(true);
+    expect(document.querySelector<HTMLElement>('#too-old')?.dataset['why']).toBe('lacks');
     expect(reload).not.toHaveBeenCalled();
   });
 
@@ -312,7 +312,7 @@ describe('loading the wall again when the app never draws', () => {
     openPage();
     syntaxError();
     await settle(10 * MINUTE);
-    expect(tooOldShown()).toBe(true);
+    expect(isTooOldShown()).toBe(true);
     expect(reload).not.toHaveBeenCalled();
     vi.restoreAllMocks();
   });

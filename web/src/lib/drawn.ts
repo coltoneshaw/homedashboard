@@ -5,7 +5,7 @@ Kept in this browser once the app has drawn here: a browser that has drawn
 the app is not too old for it, so `public/loadAgain.js` treats a script that
 does not parse as one cut short, never as a too-old browser.
 */
-export const DREW_KEY = 'wall.drew';
+const DREW_KEY = 'wall.drew';
 
 /**
 Marks the page drawn: the app is on the screen, so `public/loadAgain.js`, the
