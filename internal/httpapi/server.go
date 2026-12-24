@@ -329,7 +329,7 @@ func (s *Server) authenticate(api huma.API) func(ctx huma.Context, next func(hum
 		}
 		if p := id.Principal; !p.Allows(need, method) {
 			if !p.Authenticated() {
-				_ = huma.WriteErr(api, ctx, http.StatusUnauthorized, "This screen is not set up.")
+				_ = huma.WriteErr(api, ctx, http.StatusUnauthorized, screenGone)
 				return
 			}
 			if need == auth.CapParent && p.CanStepUp() {

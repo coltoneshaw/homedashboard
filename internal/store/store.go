@@ -137,6 +137,9 @@ type DB struct {
 	pool *pgxpool.Pool
 	clk  clock.Clock
 	sent *statementCount
+	// connCfg is how to reach the same server again, for a Session. It holds the
+	// password: it is never logged, printed or put in an error.
+	connCfg *pgx.ConnConfig
 }
 
 // timeOr is t, or the store clock's now when t is zero. Insert params carry
@@ -225,7 +228,7 @@ func Open(ctx context.Context, dsn string, log *slog.Logger, clk clock.Clock) (*
 		case <-time.After(connectBackoff):
 		}
 	}
-	return &DB{pool: pool, clk: clk, sent: sent}, nil
+	return &DB{pool: pool, clk: clk, sent: sent, connCfg: cfg.ConnConfig.Copy()}, nil
 }
 
 // Close releases every connection.
