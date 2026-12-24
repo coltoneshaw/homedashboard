@@ -306,18 +306,17 @@ export function Dock({
     }
     if (next.join(' ') !== shown.join(' ')) setShown(next);
     // At the last step the links are icons, and the room left over gives words back.
-    if (step >= DOCK_LAST_STEP) {
-      const hasRoomForMore = hasMore || plain.length < items.length;
-      const given = wordsFor(
-        fullWidths,
-        quietWidths,
-        next,
-        hasRoomForMore ? room - moreWidth - gap : room,
-        gap,
-        activeIndex,
-      );
-      if (given.join(' ') !== wordy.join(' ')) setWordy(given);
-    }
+    if (step < DOCK_LAST_STEP) return;
+    const hasRoomForMore = hasMore || plain.length < items.length;
+    const given = wordsFor(
+      fullWidths,
+      quietWidths,
+      next,
+      hasRoomForMore ? room - moreWidth - gap : room,
+      gap,
+      activeIndex,
+    );
+    if (given.join(' ') !== wordy.join(' ')) setWordy(given);
   }, [activeIndex, items.length, step, shown, wordy, width, shape, always.length, hasVoice]);
 
   const hasFolded = (of: number) => step >= of;

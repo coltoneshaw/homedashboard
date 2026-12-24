@@ -62,9 +62,9 @@ function measuredLink(element: Element, linkWidth: number): number {
   const step = Number(
     element.closest('nav')?.querySelector<HTMLElement>('[data-step]')?.dataset['step'] ?? 0,
   );
-  const isWordsCopy =
-    copies !== undefined && [...copies].indexOf(element) < (copies.length - 1) / 2;
-  return step >= DOCK_STEPS.quietLinks && isWordsCopy ? linkWidth + 40 : linkWidth;
+  const half = ((copies?.length ?? 1) - 1) / 2;
+  const isWordsCopy = [...(copies ?? [])].indexOf(element) < half;
+  return isWordsCopy && step >= DOCK_STEPS.quietLinks ? linkWidth + 40 : linkWidth;
 }
 
 // A dock `row` wide. Every page link is 100 wide and the controls take what

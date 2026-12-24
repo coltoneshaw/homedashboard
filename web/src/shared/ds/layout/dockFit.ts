@@ -92,9 +92,8 @@ export function wordsFor(
   gap: number,
   active: number,
 ): number[] {
-  const widthAt = (list: readonly number[], index: number) => list[index] ?? 0;
   const base =
-    shown.reduce((total, index) => total + widthAt(quiet, index), 0) +
+    shown.reduce((total, index) => total + (quiet[index] ?? 0), 0) +
     gap * Math.max(shown.length - 1, 0);
   let spare = room - base;
   const order = shown.includes(active)
@@ -102,7 +101,7 @@ export function wordsFor(
     : [...shown];
   const words: number[] = [];
   for (const index of order) {
-    const extra = widthAt(full, index) - widthAt(quiet, index);
+    const extra = (full[index] ?? 0) - (quiet[index] ?? 0);
     if (extra > spare) break;
     spare -= extra;
     words.push(index);
