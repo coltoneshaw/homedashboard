@@ -707,6 +707,7 @@ export function startPinSession(overrides: Partial<StartPinSession> = {}): Start
 export function settings(overrides: Partial<Settings> = {}): Settings {
   return {
     timezone: 'America/Chicago',
+    householdName: '',
     resetWeekday: 7,
     dinnerTime: '18:00',
     idleSeconds: 90,

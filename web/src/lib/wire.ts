@@ -4926,6 +4926,12 @@ export interface Session {
    */
   timezone: string;
   /**
+   * HouseholdName is what the household is called. Sent to any enrolled
+   * screen or signed-in reader (empty until a parent sets it), and left out
+   * altogether for a browser nobody has set up.
+   */
+  householdName?: string;
+  /**
    * IdleSeconds is how long this device waits before going home: its own
    * value, or the household's.
    */
@@ -4987,6 +4993,10 @@ export interface StartFaceSession {
 export interface Settings {
   timezone: string;
   /**
+   * HouseholdName is what the household is called, empty until it is set.
+   */
+  householdName: string;
+  /**
    * ResetWeekday is the ISO weekday of the weekly reset: 1 is Monday, 7 is
    * Sunday.
    */
@@ -5026,6 +5036,12 @@ export interface SettingsInput {
    */
   latitude?: number | null;
   longitude?: number | null;
+  /**
+   * HouseholdName is what the household is called: 1 to 40 characters after
+   * it is cleaned (outer spaces cut, inner runs of spaces made one), or ""
+   * to clear it. Left out, it is kept.
+   */
+  householdName?: string;
   /**
    * ClearPlace removes the stored place. It cannot be sent with a place.
    */
