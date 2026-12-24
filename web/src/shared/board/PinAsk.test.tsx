@@ -13,7 +13,7 @@ import { PersonGate } from './PersonGate';
 const gates: { name: string; gate: ReactElement; sends: object }[] = [
   {
     name: 'ParentGate',
-    gate: <ParentGate purpose="arrange" isOpen onClose={vi.fn()} onUnlocked={vi.fn()} />,
+    gate: <ParentGate isOpen onClose={vi.fn()} onUnlocked={vi.fn()} />,
     sends: { pin: '1234', parentOnly: true },
   },
   {
