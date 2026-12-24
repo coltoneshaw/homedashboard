@@ -7397,6 +7397,9 @@
           "canTick": {
             "type": "boolean"
           },
+          "canUntick": {
+            "type": "boolean"
+          },
           "doOn": {
             "format": "date",
             "type": "string"
@@ -7421,7 +7424,8 @@
           "id",
           "text",
           "doOn",
-          "canTick"
+          "canTick",
+          "canUntick"
         ],
         "type": "object"
       },
@@ -10023,6 +10027,22 @@
             "type": "string"
           }
         },
+        "type": "object"
+      },
+      "SetMealPlanServings": {
+        "additionalProperties": false,
+        "properties": {
+          "servings": {
+            "description": "How many the day serves.",
+            "format": "int64",
+            "maximum": 200,
+            "minimum": 1,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "servings"
+        ],
         "type": "object"
       },
       "SetMealRecipeOurs": {
@@ -19481,6 +19501,80 @@
           }
         ],
         "summary": "Plan a day's dinner",
+        "tags": [
+          "Meals"
+        ],
+        "x-event": "meals.plan.set",
+        "x-module": "meals",
+        "x-topics": [
+          "meals",
+          "today",
+          "todos",
+          "people"
+        ]
+      }
+    },
+    "/meals/plan/{date}/servings": {
+      "put": {
+        "description": "Needs a parent: a parent's PIN, a parent signed in through the proxy, or a service token with the admin scope.\n\nSets only the day's servings and leaves its cook, time, note and recipe as they are. 404 when no dinner is planned on that date; 422 for a day more than a year ahead or more than 60 days back, as the day's own write. Answers the day as GET /meals/plan sends it.",
+        "operationId": "set-meal-plan-servings",
+        "parameters": [
+          {
+            "description": "The day, YYYY-MM-DD.",
+            "in": "path",
+            "name": "date",
+            "required": true,
+            "schema": {
+              "description": "The day, YYYY-MM-DD.",
+              "format": "date",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetMealPlanServings"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MealPlanDay"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "device": []
+          },
+          {
+            "sso": []
+          },
+          {
+            "serviceToken": []
+          }
+        ],
+        "summary": "Set how many a day serves",
         "tags": [
           "Meals"
         ],
