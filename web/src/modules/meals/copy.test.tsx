@@ -1,0 +1,103 @@
+import { screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { describe, expect, it } from 'vitest';
+import type { CopyMealPlanWeek, MealPlanCopy } from '@/lib/wire';
+import { planStub, recipeDay } from '@/test/mealsPlan';
+import { renderModule } from '@/test/renderUi';
+import { refuse } from '@/test/stubApi';
+import type { Stubs } from '@/test/stubApi';
+import { mealPlanDay } from '@/test/wireFixtures';
+import { mealsModule } from './module';
+
+// The screen's today is Monday 14 December, so next week starts on the 21st.
+const NEXT = ['21', '22', '23', '24', '25', '26', '27'].map((day) => `2026-12-${day}`);
+
+/** Next week as the server answers: `planned` days are on the plan, `copied` ones were just filled. */
+function copied(planned: number, copiedCount: number): MealPlanCopy {
+  return {
+    days: NEXT.map((date, index) =>
+      index < planned ? mealPlanDay({ date }) : mealPlanDay({ date, planned: false }),
+    ),
+    copiedDays: NEXT.slice(0, copiedCount),
+  };
+}
+
+function show(who: 'parent' | 'kid' | 'wall', answer: NonNullable<Stubs['POST /meals/plan/copy']>) {
+  const sent: CopyMealPlanWeek[] = [];
+  renderModule(mealsModule, {
+    at: '/meals',
+    who,
+    api: {
+      'GET /meals/plan': planStub({ 0: recipeDay() }),
+      'POST /meals/plan/copy': (request) => {
+        sent.push(request.body);
+        return answer(request);
+      },
+    },
+  });
+  return sent;
+}
+
+const button = () => screen.queryByRole('button', { name: 'Same as this week' });
+
+describe('Same as this week', () => {
+  it.each([
+    {
+      name: 'some were kept',
+      result: copied(7, 4),
+      lines: ['Copied 4 dinners', '3 days were already planned'],
+    },
+    { name: 'one copied, none kept', result: copied(1, 1), lines: ['Copied 1 dinner'] },
+    {
+      name: 'one kept',
+      result: copied(7, 6),
+      lines: ['Copied 6 dinners', '1 day was already planned'],
+    },
+    {
+      name: 'all planned already',
+      result: copied(7, 0),
+      lines: ['Nothing was copied', '7 days were already planned'],
+    },
+  ])('for a parent says what happened when $name', async ({ result, lines }) => {
+    const sent = show('parent', () => result);
+    await userEvent.click(await screen.findByRole('button', { name: 'Same as this week' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Next week' });
+    for (const line of lines) expect(within(dialog).getByText(line)).toBeVisible();
+    if (lines.length === 1) expect(within(dialog).queryByText(/already planned/)).toBeNull();
+    expect(sent).toEqual([{ fromMonday: '2026-12-14', toMonday: '2026-12-21' }]);
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Close' }));
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog', { name: 'Next week' })).toBeNull();
+    });
+  });
+
+  it('shows the server’s sentence when this week has no dinners', async () => {
+    show('parent', () => refuse(422, 'That week has no dinners to copy.'));
+    await userEvent.click(await screen.findByRole('button', { name: 'Same as this week' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Not changed' });
+    expect(within(dialog).getByText('That week has no dinners to copy.')).toBeVisible();
+  });
+
+  it('is not drawn for a kid', async () => {
+    show('kid', () => copied(7, 4));
+    expect(await screen.findByRole('heading', { name: 'Pasta bake' })).toBeVisible();
+    expect(button()).toBeNull();
+  });
+
+  it('asks a bare wall for a parent’s PIN, and closing the pad changes nothing and says nothing', async () => {
+    const sent = show('wall', () => refuse(403, 'This needs a parent.', { type: 'parent_needed' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Same as this week' }));
+    const pad = await screen.findByRole('dialog', { name: "Parent's PIN" });
+    // The pad's cross: Mantine draws it with no name of its own.
+    const cross = pad.querySelector<HTMLButtonElement>('.mantine-Modal-close');
+    if (!cross) throw new Error('the pad has no cross');
+    await userEvent.click(cross);
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog', { name: "Parent's PIN" })).toBeNull();
+    });
+    expect(screen.queryByRole('dialog', { name: 'Not changed' })).toBeNull();
+    expect(screen.queryByRole('dialog', { name: 'Next week' })).toBeNull();
+    expect(sent).toHaveLength(1);
+    expect(button()).toBeVisible();
+  });
+});
