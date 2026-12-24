@@ -1,13 +1,18 @@
 import { vi } from 'vitest';
 import type { Route } from '@/lib/api';
-import type { Routes } from '@/lib/routes';
+import type { BytesRoute, Routes } from '@/lib/routes';
+
+/**
+Every route a test may answer: JSON routes and bytes routes, whose answer is a `Blob`.
+*/
+type Served = Route | BytesRoute;
 
 /**
 What a stubbed route is handed: the parts of the address it was called
 with, its query, the headers it carried, and the body that was sent, typed
 as the route's body.
 */
-interface Asked<R extends Route> {
+interface Asked<R extends Served> {
   path: Readonly<Record<string, string>>;
   query: URLSearchParams;
   headers: Headers;
@@ -20,9 +25,9 @@ One handler per route the test's server answers, keyed like `api()`:
 answers, typed from the server, or a `Response` when it says no (`refuse`),
 or a promise of either for an answer the test holds back.
 */
-type Answer<R extends Route> = Routes[R]['response'] | Response;
+type Answer<R extends Served> = Routes[R]['response'] | Response;
 export type Stubs = {
-  [R in Route]?: (asked: Asked<R>) => Answer<R> | Promise<Answer<R>>;
+  [R in Served]?: (asked: Asked<R>) => Answer<R> | Promise<Answer<R>>;
 };
 
 const PREFIX = '/api/v1';
@@ -42,6 +47,9 @@ A stub's answer, held back or not, as the response fetch gives.
 async function asResponse(pending: unknown): Promise<Response> {
   const answer: unknown = await pending;
   if (answer instanceof Response) return answer;
+  // A bytes route answers with a Blob: its own type is the content type.
+  if (answer instanceof Blob)
+    return new Response(answer, { headers: { 'Content-Type': answer.type } });
   return answer === undefined ? new Response(null, { status: 204 }) : Response.json(answer);
 }
 

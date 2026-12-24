@@ -1,4 +1,4 @@
-import { Box, Group, Stack } from '@mantine/core';
+import { Box, Group, Stack, UnstyledButton } from '@mantine/core';
 import { IconCheck } from '@tabler/icons-react';
 import type { FitnessDay } from '@/lib/wire';
 import { WEEKDAYS, weekdayOf } from '@/lib/dates';
@@ -94,11 +94,17 @@ export function WeekStrip({
 The week as the tile has room for it: a column a day, or the seven circles
 on a narrow tile, as on a phone.
 */
-export function WeekFit({ days }: { days: readonly FitnessDay[] }) {
+export function WeekFit({
+  days,
+  onOpen,
+}: {
+  days: readonly FitnessDay[];
+  onOpen?: (id: number) => void;
+}) {
   return (
     <Box className={pick(classes, 'week')}>
       <Box className={pick(classes, 'wide')}>
-        <WeekColumns days={days} />
+        <WeekColumns days={days} {...(onOpen && { onOpen })} />
       </Box>
       <Box className={pick(classes, 'narrow')}>
         <WeekStrip days={days} words />
@@ -111,7 +117,13 @@ export function WeekFit({ days }: { days: readonly FitnessDay[] }) {
 The whole week, a column a day: each session done with its numbers, each
 still planned as its kind, and "Rest" on a day with nothing planned.
 */
-function WeekColumns({ days }: { days: readonly FitnessDay[] }) {
+function WeekColumns({
+  days,
+  onOpen,
+}: {
+  days: readonly FitnessDay[];
+  onOpen?: (id: number) => void;
+}) {
   return (
     <Box className={pick(classes, 'columns')} role="list" aria-label="This week">
       {days.map((day) => {
@@ -134,19 +146,35 @@ function WeekColumns({ days }: { days: readonly FitnessDay[] }) {
                 {String(Number(day.day.slice(8)))}
               </Text>
             </Group>
-            {day.workouts.map((workout) => (
-              <Stack key={workout.id} gap={0} miw={0} aria-hidden>
-                <Group gap="xs" wrap="nowrap" miw={0} align="flex-start">
-                  <Icon of={kindIcon(workout.kind)} size="xs" tone="active" />
-                  <Text kind="strong" size="sm" className={pick(classes, 'wrap')}>
-                    {workoutName(workout)}
+            {day.workouts.map((workout) => {
+              const session = (
+                <Stack gap={0} miw={0} aria-hidden>
+                  <Group gap="xs" wrap="nowrap" miw={0} align="flex-start">
+                    <Icon of={kindIcon(workout.kind)} size="xs" tone="active" />
+                    <Text kind="strong" size="sm" className={pick(classes, 'wrap')}>
+                      {workoutName(workout)}
+                    </Text>
+                  </Group>
+                  <Text size="xs" tone="quiet" className={pick(classes, 'wrap')}>
+                    {workoutDetail(workout)}
                   </Text>
-                </Group>
-                <Text size="xs" tone="quiet" className={pick(classes, 'wrap')}>
-                  {workoutDetail(workout)}
-                </Text>
-              </Stack>
-            ))}
+                </Stack>
+              );
+              return onOpen ? (
+                <UnstyledButton
+                  key={workout.id}
+                  className={pick(classes, 'press')}
+                  aria-label={`${workoutName(workout)}, ${WEEKDAYS.long[index] ?? ''}`}
+                  onClick={() => {
+                    onOpen(workout.id);
+                  }}
+                >
+                  {session}
+                </UnstyledButton>
+              ) : (
+                <Box key={workout.id}>{session}</Box>
+              );
+            })}
             {state === 'planned'
               ? day.planned.map((kind) => (
                   <Group key={kind} gap="xs" wrap="nowrap" miw={0} aria-hidden>
