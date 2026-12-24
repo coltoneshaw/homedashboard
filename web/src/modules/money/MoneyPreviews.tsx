@@ -248,9 +248,10 @@ export function FlowPreview() {
   );
 }
 export function WaitingPreview() {
+  const size = useSize();
   return (
     <Sampled>
-      <WaitingTile />
+      <WaitingTile size={size} />
     </Sampled>
   );
 }
