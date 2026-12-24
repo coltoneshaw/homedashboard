@@ -219,7 +219,12 @@ people, choices, amount, duration, sets and group. A date is `YYYY-MM-DD` and a 
 strings. A `select` takes a `description` line under its label and
 `isDisabled` for a choice that is shown and cannot be changed yet (the line
 says why); the form's `fieldErrors` put a sentence on a plain or a searchable
-`select` alike. While `isBusy` is set, Save and Cancel both wait. A new kind (one person, say) is four edits in
+`select` alike. A `color` with `swatches` takes `taken` (a color and the owner's
+name each): those swatches are dimmed, ringed, marked with the owner's initial
+and cannot be picked. A `select` with `isBig` is a few big presses, an `icon` on
+each option, one picked and marked with a check. A form in a flow sets `formId`
+and `isSubmittedFromBar`, and the `FlowBar` at the foot submits it with
+`form="<id>"`. While `isBusy` is set, Save and Cancel both wait. A new kind (one person, say) is four edits in
 `base/Form.tsx`, and every form on the wall and in Admin then has it:
 
 1. **A field type**: an interface with its `kind`, the `key` typed to the

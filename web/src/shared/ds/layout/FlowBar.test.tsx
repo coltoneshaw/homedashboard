@@ -19,6 +19,12 @@ describe('FlowBar', () => {
     for (const name of hidden) expect(screen.queryByRole('button', { name })).toBeNull();
   });
 
+  it('with no Next, Skip is the only strong button', () => {
+    renderUi(<FlowBar onSkip={vi.fn()} />);
+    expect(screen.getByRole('button', { name: 'Skip' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Next' })).toBeNull();
+  });
+
   it('presses Back, Skip and Next', async () => {
     const [onBack, onSkip, onNext] = [vi.fn(), vi.fn(), vi.fn()];
     renderUi(<FlowBar next="Next" onBack={onBack} onSkip={onSkip} onNext={onNext} />);

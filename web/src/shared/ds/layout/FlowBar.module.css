@@ -29,6 +29,10 @@
   min-height: var(--wall-touch);
 }
 
+.skip {
+  flex: none;
+}
+
 .start {
   margin-inline-end: auto;
 }

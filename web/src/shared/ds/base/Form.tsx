@@ -1784,6 +1784,15 @@ interface FormProperties<Values> {
   of what the fields change.
   */
   pinned?: ReactNode;
+  /**
+  The form's id, so a button elsewhere can submit it with `form="..."`.
+  */
+  formId?: string;
+  /**
+  The submit is not drawn: a `FlowBar` fixed at the foot of the screen submits this form by its `formId`.
+  Cancel and `footStart` go with it. Not for a form in a dialog.
+  */
+  isSubmittedFromBar?: boolean;
 }
 
 /**
@@ -1811,6 +1820,8 @@ export function Form<Values>({
   footStart,
   children,
   pinned,
+  formId,
+  isSubmittedFromBar = false,
 }: FormProperties<Values>) {
   const [hasTried, setHasTried] = useState(false);
   // Typed into and not yet sent: the wall waits before it forgets who is here.
@@ -1942,10 +1953,10 @@ export function Form<Values>({
       {foot}
     </form>
   ) : (
-    <form noValidate onSubmit={submit}>
+    <form noValidate onSubmit={submit} {...(formId !== undefined && { id: formId })}>
       <Stack gap="md">
         {body}
-        {foot}
+        {isSubmittedFromBar ? null : foot}
       </Stack>
     </form>
   );

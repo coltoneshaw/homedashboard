@@ -4,6 +4,7 @@ import { IconDeviceDesktop, IconDeviceMobile } from '@tabler/icons-react';
 import { useState } from 'react';
 import { describe, expect, it } from 'vitest';
 import { renderUi } from '@/test/renderUi';
+import { FlowBar } from '../layout/FlowBar';
 import { Form } from './Form';
 import type { FormField } from './Form';
 
@@ -73,5 +74,29 @@ describe('the color and choice fields of a flow', () => {
     expect(
       screen.getByRole('radio', { name: 'Wall or tablet' }).querySelector('svg.tabler-icon-check'),
     ).toBeNull();
+  });
+});
+
+describe('a form submitted from the flow bar', () => {
+  it('draws no submit of its own and is sent by the bar', async () => {
+    const sent: string[] = [];
+    renderUi(
+      <>
+        <Form
+          formId="step"
+          isSubmittedFromBar
+          fields={[{ kind: 'text', key: 'name', label: 'Name' }]}
+          value={{ name: 'Alex' }}
+          onChange={() => undefined}
+          onSubmit={(draft) => {
+            sent.push(draft.name);
+          }}
+        />
+        <FlowBar next="Next" form="step" />
+      </>,
+    );
+    expect(screen.getAllByRole('button')).toHaveLength(1);
+    await userEvent.click(screen.getByRole('button', { name: 'Next' }));
+    expect(sent).toEqual(['Alex']);
   });
 });

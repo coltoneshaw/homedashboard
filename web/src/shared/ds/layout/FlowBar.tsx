@@ -9,13 +9,18 @@ interface FlowBarProperties {
   */
   onBack?: () => void;
   /**
+  The words on Back, when it is not Back: "Later".
+  */
+  backLabel?: string;
+  /**
   Skips this step. Left out where a step cannot be skipped.
   */
   onSkip?: () => void;
   /**
-  The words on the one strong button: "Next", "Open the wall".
+  The words on the one strong button: "Next", "Open the wall". Left out where a step
+  can only be skipped, and then Skip is the strong button.
   */
-  next: string;
+  next?: string;
   /**
   Presses Next. Left out when Next submits the form with the id in `form`.
   */
@@ -43,6 +48,7 @@ strong button.
 */
 export function FlowBar({
   onBack,
+  backLabel = 'Back',
   onSkip,
   next,
   onNext,
@@ -72,24 +78,30 @@ export function FlowBar({
         <div className={pick(classes, 'row')}>
           {onBack ? (
             <Button kind="quiet" className={pick(classes, 'start')} onClick={onBack}>
-              Back
+              {backLabel}
             </Button>
           ) : null}
           {onSkip ? (
-            <Button kind="bare" onClick={onSkip}>
+            <Button
+              kind={next === undefined ? 'primary' : 'bare'}
+              className={pick(classes, next === undefined ? 'next' : 'skip')}
+              onClick={onSkip}
+            >
               Skip
             </Button>
           ) : null}
-          <Button
-            className={pick(classes, 'next')}
-            type={form ? 'submit' : 'button'}
-            {...(form !== undefined && { form })}
-            {...(onNext && { onClick: onNext })}
-            loading={isBusy === true}
-            disabled={isDisabled === true}
-          >
-            {next}
-          </Button>
+          {next === undefined ? null : (
+            <Button
+              className={pick(classes, 'next')}
+              type={form ? 'submit' : 'button'}
+              {...(form !== undefined && { form })}
+              {...(onNext && { onClick: onNext })}
+              loading={isBusy === true}
+              disabled={isDisabled === true}
+            >
+              {next}
+            </Button>
+          )}
         </div>
       </div>
     </>
