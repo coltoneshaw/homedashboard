@@ -10,9 +10,30 @@ import { useTodoToggle } from './api/useTodoToggle';
 import { useCanChangeTasks } from './api/useCanChangeTasks';
 import { TaskDialog } from './tasks/TaskDialog';
 import { WholeList } from './tasks/WholeList';
+import type { ListGroup } from './tasks/WholeList';
 
 function noop() {
   // The gallery's card is not for ticking.
+}
+
+const GROUPS = [
+  { due: 'late', title: 'Overdue', isCounted: true },
+  { due: 'today', title: 'Today', isCounted: true },
+  { due: 'later', title: 'This week', isCounted: false },
+  { due: 'month', title: 'This month', isCounted: false },
+] as const;
+
+/**
+The server's rows under when they are due. Nothing is counted here: what is
+left is the server's number.
+*/
+function groupsOf(items: readonly Todo[]): ListGroup[] {
+  return GROUPS.map(({ due, title, isCounted }) => ({
+    key: due,
+    title,
+    isCounted,
+    rows: todoRows(items.filter((todo) => todo.due === due)),
+  })).filter((group) => group.rows.length > 0);
 }
 
 interface CardProperties {
@@ -43,7 +64,7 @@ function Card({ person, items }: CardProperties) {
       <OffBoard>
         <WholeList
           person={person}
-          todos={mine}
+          groups={groupsOf(items)}
           opened={isOpen}
           onClose={() => {
             setIsOpen(false);

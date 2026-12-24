@@ -2114,6 +2114,52 @@
         ],
         "type": "object"
       },
+      "Friday": {
+        "additionalProperties": false,
+        "properties": {
+          "film": {
+            "$ref": "#/components/schemas/FilmDetail"
+          },
+          "isPicked": {
+            "type": "boolean"
+          },
+          "on": {
+            "type": "string"
+          },
+          "pickedBy": {
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "on",
+          "isPicked"
+        ],
+        "type": "object"
+      },
+      "FridayInput": {
+        "additionalProperties": false,
+        "properties": {
+          "filmId": {
+            "description": "TMDB's id for the film.",
+            "format": "int64",
+            "maximum": 2147483647,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "personId": {
+            "description": "Who is picking.",
+            "format": "int64",
+            "minimum": 1,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "filmId",
+          "personId"
+        ],
+        "type": "object"
+      },
       "Goal": {
         "additionalProperties": false,
         "properties": {
@@ -16813,17 +16859,18 @@
         "operationId": "list-movie-films",
         "parameters": [
           {
-            "description": "Which shelf: new (films just out and coming soon), home (ready to watch), coming (on their way) or waiting (asked for, waiting for a yes in Seerr).",
+            "description": "Which shelf: new (films just out and coming soon), home (ready to watch), coming (on their way) or waiting (asked for, waiting for a yes in Seerr) or friday (the films a Friday pick accepts: at home, not Grown-ups, for this reader; no search).",
             "explode": false,
             "in": "query",
             "name": "shelf",
             "schema": {
-              "description": "Which shelf: new (films just out and coming soon), home (ready to watch), coming (on their way) or waiting (asked for, waiting for a yes in Seerr).",
+              "description": "Which shelf: new (films just out and coming soon), home (ready to watch), coming (on their way) or waiting (asked for, waiting for a yes in Seerr) or friday (the films a Friday pick accepts: at home, not Grown-ups, for this reader; no search).",
               "enum": [
                 "new",
                 "home",
                 "coming",
-                "waiting"
+                "waiting",
+                "friday"
               ],
               "type": "string"
             }
@@ -17256,6 +17303,106 @@
         "x-topics": [
           "movies",
           "notices"
+        ]
+      }
+    },
+    "/movies/friday": {
+      "get": {
+        "description": "Needs an enrolled device, a signed-in person or a service token.\n\nThe film picked for the coming Friday: today when it is Friday in the household's zone, else the next one. `isPicked` says a pick exists, even when the reader may not see the film (then `film` and `pickedBy` are left out and no title is sent). `film` is also left out when the film is no longer at home. `pickedBy` is left out when that person was removed or is not active.",
+        "operationId": "get-movie-friday",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Friday"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "device": []
+          },
+          {
+            "sso": []
+          },
+          {
+            "serviceToken": []
+          }
+        ],
+        "summary": "This Friday's film",
+        "tags": [
+          "Movies"
+        ],
+        "x-module": "movies"
+      },
+      "put": {
+        "description": "Needs an enrolled device, a signed-in person or a service token. A service token needs the write scope.\n\nPicks the film for the coming Friday, replacing any pick, and answers as the GET does. Anyone at an enrolled screen may pick, a bare wall included, naming who is picking in `personId`; a signed-in kid may name only themselves (403), and a service token may not (403). 404 for a film the reader may not see or nobody knows. 422 unless the film is at home and not for grown-ups, and 422 when the person named may not see it. 409 when the person is not here any more. Picking the film that is already picked changes nothing. The film list the picker draws is `GET /movies/films?shelf=friday`.",
+        "operationId": "put-movie-friday",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FridayInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Friday"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "device": []
+          },
+          {
+            "sso": []
+          },
+          {
+            "serviceToken": []
+          }
+        ],
+        "summary": "Pick the Friday film",
+        "tags": [
+          "Movies"
+        ],
+        "x-event": "movies.picked",
+        "x-module": "movies",
+        "x-topics": [
+          "movies"
         ]
       }
     },

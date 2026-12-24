@@ -246,7 +246,7 @@ func (s *Service) pullShelf(ctx context.Context, conn *outside.Conn, root string
 }
 
 type shelfInput struct {
-	Shelf string `query:"shelf" enum:"new,home,coming,waiting" doc:"Which shelf: new (films just out and coming soon), home (ready to watch), coming (on their way) or waiting (asked for, waiting for a yes in Seerr)."`
+	Shelf string `query:"shelf" enum:"new,home,coming,waiting,friday" doc:"Which shelf: new (films just out and coming soon), home (ready to watch), coming (on their way) or waiting (asked for, waiting for a yes in Seerr) or friday (the films a Friday pick accepts: at home, not Grown-ups, for this reader; no search)."`
 	Limit int    `query:"limit" minimum:"1" maximum:"100" default:"20" doc:"How many films, at most, after the ones the reader may not see are left out. A search answers 10 at most."`
 	Q     string `query:"q" doc:"Search Seerr for films by title instead of reading the shelf: 1 to 80 characters once trimmed, no control characters."`
 }
@@ -269,12 +269,18 @@ func registerShelf(s *Service, api huma.API) {
 }
 
 func (s *Service) shelf(ctx context.Context, in *shelfInput) (*shelfOutput, error) {
+	if in.Q != "" && in.Shelf == shelfFriday {
+		return nil, kit.Fail(ctx, s.deps.Log, kit.Invalid("The Friday list has no search."))
+	}
 	if in.Q != "" {
 		return s.find(ctx, in)
 	}
 	var films []Film
 	var at *time.Time
 	var err error
+	if in.Shelf == shelfFriday {
+		return s.fridayList(ctx, in.Limit)
+	}
 	if in.Shelf == "" || in.Shelf == shelfNew {
 		films, at, err = shelfFilms(ctx, s.deps.DB, shelfNew)
 	} else {
@@ -292,6 +298,21 @@ func (s *Service) shelf(ctx context.Context, in *shelfInput) (*shelfOutput, erro
 		return nil, kit.Fail(ctx, s.deps.Log, err)
 	}
 	out := wire.FilmList{Films: make([]wire.Film, 0, len(films)), Kept: kept, SyncedAt: at}
+	for i := range films {
+		out.Films = append(out.Films, toFilm(films[i]))
+	}
+	return &shelfOutput{Body: out}, nil
+}
+
+// fridayList answers the picker's shelf: what canPick accepts, so a screen
+// draws no rule of its own. kept is never set: the list is for picking.
+func (s *Service) fridayList(ctx context.Context, limit int) (*shelfOutput, error) {
+	films, at, err := s.fridayShelf(ctx)
+	if err != nil {
+		return nil, kit.Fail(ctx, s.deps.Log, fmt.Errorf("movies: read the friday list: %w", err))
+	}
+	films = films[:min(len(films), limit)]
+	out := wire.FilmList{Films: make([]wire.Film, 0, len(films)), SyncedAt: at}
 	for i := range films {
 		out.Films = append(out.Films, toFilm(films[i]))
 	}

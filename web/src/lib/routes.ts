@@ -46,6 +46,8 @@ import type {
   EnrollDevice,
   FilmDetail,
   FilmList,
+  Friday,
+  FridayInput,
   GoalChange,
   GoalContainer,
   GoalContainerChange,
@@ -268,11 +270,13 @@ export interface Routes {
   'GET /money/coming': { response: MoneyComing };
   'GET /money/kid': { query?: { personId?: number }; response: MoneyKid };
   'GET /money/review': { response: MoneyReview };
-  'GET /movies/films': { query?: { limit?: number; q?: string; shelf?: 'new' | 'home' | 'coming' | 'waiting' }; response: FilmList };
+  'GET /movies/films': { query?: { limit?: number; q?: string; shelf?: 'new' | 'home' | 'coming' | 'waiting' | 'friday' }; response: FilmList };
   'GET /movies/films/{id}': { path: { id: number }; response: FilmDetail };
   'POST /movies/films/{id}/ask': { path: { id: number }; response: FilmDetail };
   'POST /movies/films/{id}/no': { path: { id: number }; response: FilmDetail };
   'POST /movies/films/{id}/yes': { path: { id: number }; response: FilmDetail };
+  'GET /movies/friday': { response: Friday };
+  'PUT /movies/friday': { body: FridayInput; response: Friday };
   'GET /movies/seerr-users': { response: SeerrUsers };
   'PUT /movies/seerr-users/{id}': { path: { id: number }; body: SeerrUserMap; response: SeerrUser };
   'GET /news/headlines': { query?: { count?: number; source?: string }; response: NewsHeadlines };
@@ -408,6 +412,7 @@ export const routeTopics: { readonly [R in keyof Routes]?: readonly string[] } =
   'POST /movies/films/{id}/ask': ['movies', 'notices'],
   'POST /movies/films/{id}/no': ['movies', 'notices'],
   'POST /movies/films/{id}/yes': ['movies', 'notices'],
+  'PUT /movies/friday': ['movies'],
   'PUT /movies/seerr-users/{id}': ['movies'],
   'DELETE /notices': ['notices'],
   'POST /notices': ['notices'],

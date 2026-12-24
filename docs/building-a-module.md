@@ -2,7 +2,7 @@
 
 How to add a part to the dashboard, written against code that runs. `docs/modules.md` is why the system is this shape and `docs/api.md` is the API's scheme; this is the order to do things in and what to copy.
 
-The pattern for the backend is `internal/example`: a whole module's service (house plants that want watering) with one of everything. It is not in the list of modules, so it is never served. `TestTheExampleModuleWorksEndToEnd` in `internal/example/example_test.go` lists it on a real server and drives every part below, so the example cannot go stale.
+The pattern for the backend is `internal/example`: a whole module's service (house plants that want watering) with one of everything. It is not in the list of modules, so it is never served and adds no route, page or widget to the product. Its tests list it on a real server with `example.Entry` and drive every part below, so the example cannot go stale: `TestTheExampleModuleWorksEndToEnd` (`example_test.go`) for the service, jobs, settings and integration, and `things_test.go` for who sees and who may change what.
 
 ## 1. What a module is
 
@@ -33,6 +33,10 @@ A service is a struct built from `home.Deps` (the store, the clock, the bus, the
 | Open screens to read again | `deps.Bus.Publish` with a topic | `water` |
 | To appear on Today, the calendar, the to-do list | an interface from `internal/home` | (the table in `docs/api.md`, section 7) |
 | A number that can become a goal | `GoalOffers() []home.GoalOffer` | `GoalOffers`, `readWaterings` (`offer.go`) |
+| Things a parent can show to some of the family | `Things(ctx) ([]home.Thing, error)` (`home.Visibles`), and `kit.Sees` on every read | `Things`, `list`, `seen` (`things.go`) |
+| Something for people to do on the one to-do list | `home.TodoSource`: `Key`, `Todos`, `SetDone` | `Todos`, `SetDone` (`things.go`) |
+| A screen, in the module's line in the list | `Pages` on the `modules.Module` | `Entry` |
+| A line in a person's log | `kit.Logs(ctx, kit.LogLine{...})` in a write | `water` |
 
 What the platform does for you, so do not do it yourself:
 
@@ -140,7 +144,21 @@ huma.Register(api, kit.Op("water-plant", http.MethodPut, "/plants/{name}/watered
 
 The event (`example.watered`) is what a webhook subscribes to. The topic (`example`) is the module's id and the root of its query keys: every open screen reads what it holds under it again, so the wall and a phone agree without a reload. The frontend reads the same declaration, so a change made with `useChange` refetches it on the screen that made it (section 7).
 
-Every write is `kit.Tells`, `kit.Touches` (its handler publishes for itself, because what it says depends on what happened) or `kit.Quiet` (it changes nothing another screen shows); a test refuses one that has not said. `docs/api.md` section 6 has the table and when "read it again" is the wrong tool. A job has no request, so it publishes on `s.deps.Bus` itself.
+Every write is `kit.Tells`, `kit.Touches` (its handler publishes for itself, because what it says depends on what happened) or `kit.Quiet` (it changes nothing another screen shows); a test refuses one that has not said. The example shows `Tells` on `water-plant` and `Quiet` on `mist-plant`; `Touches` is `kit.Raise`'s, which publishes the notice itself. `docs/api.md` section 6 has the table and when "read it again" is the wrong tool. A job has no request, so it publishes on `s.deps.Bus` itself.
+
+### What a parent can show, and who may change it
+
+A parent can keep a plant from some of the family. The module lists what can be hidden as `home.Thing`s and the platform draws Admin's Visibility page and keeps the rules; the module never reads one. It asks `kit.Sees` before answering a reader (`internal/example/things.go`, `docs/visibility.md`):
+
+```go
+sight, err := kit.Sees(ctx, s.deps.DB)
+shown := slices.DeleteFunc(all, func(p Plant) bool { return !sight.Can(true, plantThing(p.Name), plantsThing) })
+// ... IsKept: sight.Kept()
+```
+
+A list leaves out what the reader may not see and says only that something was left out (`isKept`). One thing asked for by name answers as if it were not there, a 404. A thing's id starts with the module's id and never changes. A page is a thing too: `Pages` on the module's line in the list (`example.Entry`) makes `example.page`, which `GET /modules` leaves out for a reader who may not open it.
+
+Whose a thing is is another question, with its own answer, `kit.ActFor` (section 8). `water` asks both: a kid sees the family's plants, and may water their own and the family's, never a sibling's. `kit.NeedsPIN` on `set-plant-owner` is for what only a parent's PIN may change, and `kit.Logs` in `water` puts "Watered Fern" in the owner's log once the write has answered. A source for the one to-do list (`Todos`, `SetDone`) reads and refuses by the same rules, with the viewer it is handed (`kit.SeesAs`). A key new to the to-do routes is added to their `source` list, which changes the OpenAPI document; the example's tick is driven through `home.SetTodoDone`.
 
 ### An outside system
 
@@ -394,7 +412,7 @@ func TestWatering(t *testing.T) {
 | Calling | `apitest.Do`, then `apitest.WantStatus`, `apitest.Decode[T]`, `apitest.WantProblem` for an error's sentence |
 | What was published | `events := env.Published(t)`, then `events()` |
 | The module's rows, directly | `env.DB`; or `storetest.Open(t)` for a test of the queries alone |
-| A module not in the list yet | `moduletest.New(t, apitest.WithModules(...))`, as `internal/example/example_test.go` does |
+| A module not in the list yet | `moduletest.New(t, apitest.WithModules(...))` with its own line (`example.Entry`), as `internal/example` does; a parent who must have a PIN behind a write is `env.AsParentWithPIN(t)` |
 | Reading the server's log | `apitest.WithLog(...)` |
 
 Every test starts with `t.Parallel()`. They share nothing: each world's database is a clone of one template that was migrated once, so a test costs the same however many migrations there are, and the suite uses every core. The two exceptions are a test that sets an environment variable and one that measures real time; each says why in a comment.

@@ -1,0 +1,6 @@
+/* From a tablet up, the places share the screen and keep room for a few rows. */
+@media (min-width: 62em) {
+  .places {
+    grid-auto-rows: minmax(calc(var(--mantine-spacing-xl) * 12), 1fr);
+  }
+}

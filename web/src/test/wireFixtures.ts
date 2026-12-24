@@ -14,6 +14,8 @@ import type {
   MealRecipe,
   MealStep,
   MealGroceryList,
+  MealStockItem,
+  MealStockList,
   MealRecipeList,
   MealRecipeSummary,
   MealPlanDay,
@@ -1962,6 +1964,20 @@ The grocery list: one item, or the ones given.
 export function mealGroceryList(
   items: readonly MealGroceryItem[] = [mealGroceryItem()],
 ): MealGroceryList {
+  return { items: [...items] };
+}
+
+/**
+One thing in the house: a frozen lasagna, two left.
+*/
+export function mealStockItem(overrides: Partial<MealStockItem> = {}): MealStockItem {
+  return { id: 1, name: 'Lasagna', place: 'Freezer', count: 2, isMeal: true, ...overrides };
+}
+
+/**
+What is in the house: one thing, or the ones given.
+*/
+export function mealStockList(items: readonly MealStockItem[] = [mealStockItem()]): MealStockList {
   return { items: [...items] };
 }
 

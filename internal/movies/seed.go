@@ -2,10 +2,12 @@ package movies
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"time"
 
 	"github.com/coltoneshaw/homedashboard/internal/seed"
+	"github.com/coltoneshaw/homedashboard/internal/store"
 )
 
 // sampleFilm is a film a seeded build holds, so New releases shows posters
@@ -83,7 +85,30 @@ func (s *Service) Seed(ctx context.Context, env *seed.Env) error {
 	if err := s.seedMirror(ctx, env); err != nil {
 		return fmt.Errorf("movies: seed: %w", err)
 	}
+	if err := s.seedFriday(ctx, env); err != nil {
+		return fmt.Errorf("movies: seed: %w", err)
+	}
 	return nil
+}
+
+// seedFriday picks Toy Story, which the seeded library holds, for the coming
+// Friday, as the first person, unless that Friday has a pick.
+func (s *Service) seedFriday(ctx context.Context, env *seed.Env) error {
+	on := env.Today.AddDays((5 - env.Today.Weekday() + 7) % 7)
+	if _, err := getPick(ctx, env.DB, on); err == nil {
+		return nil
+	} else if !errors.Is(err, store.ErrNotFound) {
+		return err
+	}
+	who, err := store.QueryOne(ctx, env.DB, "first active person", store.Value[int64],
+		`SELECT id FROM people WHERE active ORDER BY id LIMIT 1`)
+	if errors.Is(err, store.ErrNotFound) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	return keepPick(ctx, env.DB, pick{On: on, Film: 1001, By: &who, PickedAt: env.Clock.Now()}, env.Today)
 }
 
 // seedMirror writes the films at home, on their way, waiting and declined,
