@@ -698,8 +698,65 @@
     {
       "id": "fitness",
       "name": "Fitness",
-      "pages": [],
-      "widgets": [],
+      "dock": "/fitness",
+      "pages": [
+        "/fitness"
+      ],
+      "widgets": [
+        {
+          "id": "fitness.done",
+          "name": "Done this week",
+          "sizes": [
+            "1x1",
+            "2x1"
+          ],
+          "isRepeatable": false,
+          "settings": [],
+          "isPersonal": false,
+          "isParentsOnly": false,
+          "notices": []
+        },
+        {
+          "id": "fitness.week",
+          "name": "Training week",
+          "sizes": [
+            "3x1",
+            "4x1",
+            "2x1",
+            "4x2"
+          ],
+          "isRepeatable": false,
+          "settings": [],
+          "isPersonal": false,
+          "isParentsOnly": false,
+          "notices": []
+        },
+        {
+          "id": "fitness.log",
+          "name": "Workouts this week",
+          "sizes": [
+            "2x1",
+            "2x2"
+          ],
+          "isRepeatable": false,
+          "settings": [],
+          "isPersonal": false,
+          "isParentsOnly": false,
+          "notices": []
+        },
+        {
+          "id": "fitness.people",
+          "name": "Workouts",
+          "sizes": [
+            "2x1"
+          ],
+          "isRepeatable": false,
+          "settings": [],
+          "isPersonal": false,
+          "isParentsOnly": false,
+          "notices": []
+        }
+      ],
       "sheets": [],
       "goalOffers": [],
       "goalTemplates": [],
