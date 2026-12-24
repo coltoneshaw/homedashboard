@@ -365,6 +365,69 @@ func TestDoneByNeverNamesAnInactivePerson(t *testing.T) {
 	t.Fatal("the task is not on the list")
 }
 
+// deactivate sets a person inactive, the way Admin does.
+func (w *world) deactivate(t *testing.T, id int64) {
+	t.Helper()
+	person, err := w.env.DB.PersonGet(t.Context(), id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	err = w.env.DB.InTx(t.Context(), func(tx store.Tx) error {
+		_, err := w.env.DB.PersonUpdateTx(t.Context(), tx, id, store.PersonParams{
+			Name: person.Name, Initial: person.Initial, Color: person.Color, Role: person.Role,
+			SortOrder: person.SortOrder, Active: false,
+		})
+		return err
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+}
+
+// TestTheListNeverNamesAnInactivePerson holds GET /tasks to the people GET
+// /people names: a task of someone who left is not sent, and a task they made
+// or ticked loses the name and keeps the rest. Every reader sees the same.
+func TestTheListNeverNamesAnInactivePerson(t *testing.T) {
+	t.Parallel()
+	w := newWorld(t)
+	jo := w.env.AsPerson(t, w.jo)
+	_, madeByJo := w.add(t, jo, w.fi, "Made by Jo", nil)
+	tickedByJo := w.mustAdd(t, w.parent, w.fi, "Ticked by Jo")
+	apitest.WantStatus(t, apitest.Do(t, jo, http.MethodPut, donePath(tickedByJo), wire.TodoTickInput{PersonID: &w.fi}), http.StatusOK)
+	wrens := w.mustAdd(t, w.parent, w.wren, "Wren's")
+	w.deactivate(t, w.jo)
+	w.deactivate(t, w.wren)
+	readers := []struct {
+		name   string
+		client *apitest.Client
+	}{
+		{"a parent", w.parent},
+		{"a kid", w.kidFi},
+		{"the wall with nobody signed in", w.env.AsDevice(t)},
+		{"a read token", w.env.AsService(t, "read")},
+	}
+	for _, r := range readers {
+		t.Run(r.name, func(t *testing.T) {
+			t.Parallel()
+			found := 0
+			for _, task := range w.listed(t, r.client) {
+				if task.PersonID == w.wren || task.ID == wrens {
+					t.Errorf("task %+v is an inactive person's", task)
+				}
+				if task.CreatedBy != nil && *task.CreatedBy == w.jo || task.DoneBy != nil && *task.DoneBy == w.jo {
+					t.Errorf("task %+v names an inactive person", task)
+				}
+				if task.ID == madeByJo.ID || task.ID == tickedByJo {
+					found++
+				}
+			}
+			if found != 2 {
+				t.Errorf("found %d of the two tasks that stay, want 2", found)
+			}
+		})
+	}
+}
+
 // TestHowATaskAppears holds the due rules, the ordering and when a done task
 // leaves the list.
 func TestHowATaskAppears(t *testing.T) {

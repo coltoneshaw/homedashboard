@@ -98,6 +98,11 @@ func (s *Server) listTodos(ctx context.Context, in *listTodosInput) (*todosOutpu
 		}
 	}
 	viewer := auth.From(ctx)
+	// A day before today is a parent's, as on GET /chores: the sources answer
+	// that day's jobs with owner, done and stars.
+	if date.Before(local.Today) && !viewer.Parent() {
+		return nil, kit.Fail(ctx, s.log, kit.Refuse("Only a parent can look at another week."))
+	}
 	// For a person on the household's today the list and the items come from
 	// one reading of the sources; any other date has items only.
 	wantList := in.PersonID != 0 && date == local.Today
@@ -111,6 +116,18 @@ func (s *Server) listTodos(ctx context.Context, in *listTodosInput) (*todosOutpu
 	if err != nil {
 		return nil, kit.Fail(ctx, s.log, err)
 	}
+	// A list never tells a reader an id GET /people does not name: an inactive
+	// person is left out as owner, helper, giver and whoever ticked, before
+	// anything is grouped.
+	people, err := s.db.PeopleList(ctx, true)
+	if err != nil {
+		return nil, kit.Fail(ctx, s.log, err)
+	}
+	known := make(map[int64]bool, len(people))
+	for i := range people {
+		known[people[i].ID] = true
+	}
+	todos = onlyKnown(todos, known)
 	var lists map[int64]*home.TodoLists
 	if wantList {
 		if lists, err = home.TodoListsFrom(ctx, s.home, todos, date); err != nil {
@@ -120,37 +137,24 @@ func (s *Server) listTodos(ctx context.Context, in *listTodosInput) (*todosOutpu
 			return t.PersonID != in.PersonID || (in.Source != "" && t.Source != in.Source)
 		})
 	}
-	// A giver is named only when GET /people names them to everyone: an
-	// inactive person is left out, so a list never tells a reader a new id.
-	people, err := s.db.PeopleList(ctx, true)
-	if err != nil {
-		return nil, kit.Fail(ctx, s.log, err)
-	}
-	known := make(map[int64]bool, len(people))
-	for i := range people {
-		known[people[i].ID] = true
-	}
-	dropUnknownGivers(todos, known)
 	out := &todosOutput{Body: wire.TodoList{Date: kit.Date(date), Items: make([]wire.Todo, 0, len(todos))}}
 	for i := range todos {
 		out.Body.Items = append(out.Body.Items, toWireTodo(&todos[i]))
 	}
 	if wantList {
 		l := lists[in.PersonID]
-		if l != nil {
-			for _, group := range [][]home.Todo{l.Overdue, l.Today, l.ComingUp} {
-				dropUnknownGivers(group, known)
-			}
-		}
 		out.Body.List = toWirePersonTodoList(l)
 	}
 	return out, nil
 }
 
-// dropUnknownGivers clears GivenBy and DoneBy on any todo whose person is not
-// in known.
-func dropUnknownGivers(todos []home.Todo, known map[int64]bool) {
+// onlyKnown leaves out the todos of anyone not in known, takes such people
+// out of HelperIDs, and clears GivenBy and DoneBy when they name one. It
+// changes todos in place and answers what is left.
+func onlyKnown(todos []home.Todo, known map[int64]bool) []home.Todo {
+	todos = slices.DeleteFunc(todos, func(t home.Todo) bool { return !known[t.PersonID] })
 	for i := range todos {
+		todos[i].HelperIDs = slices.DeleteFunc(slices.Clone(todos[i].HelperIDs), func(id int64) bool { return !known[id] })
 		if todos[i].GivenBy != 0 && !known[todos[i].GivenBy] {
 			todos[i].GivenBy = 0
 		}
@@ -158,6 +162,7 @@ func dropUnknownGivers(todos []home.Todo, known map[int64]bool) {
 			todos[i].DoneBy = 0
 		}
 	}
+	return todos
 }
 
 // toWirePersonTodoList converts one person's list; a person with nothing has

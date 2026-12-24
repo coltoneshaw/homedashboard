@@ -232,3 +232,112 @@ func TestTheListIsOnlyForToday(t *testing.T) {
 		}
 	}
 }
+
+// deactivate sets a person inactive, the way Admin does.
+func deactivate(t *testing.T, env *apitest.Env, id int64) {
+	t.Helper()
+	person, err := env.DB.PersonGet(t.Context(), id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	err = env.DB.InTx(t.Context(), func(tx store.Tx) error {
+		_, err := env.DB.PersonUpdateTx(t.Context(), tx, id, store.PersonParams{
+			Name: person.Name, Initial: person.Initial, Color: person.Color, Role: person.Role,
+			SortOrder: person.SortOrder, Active: false,
+		})
+		return err
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+}
+
+// A day before today is a parent's to look at, as it is on GET /chores: a
+// screen with nobody signed in, a kid and a token are refused with the
+// chores' sentence, and today and a day ahead stay open to everyone.
+func TestADayBeforeTodayIsForParents(t *testing.T) {
+	t.Parallel()
+	env := moduletest.New(t)
+	env.Seeded(t)
+	kid := kidOf(t, env.People(t))
+	today := apitest.Decode[wire.TodoList](t, apitest.Do(t, env.AsParent(t), http.MethodGet, "/api/v1/todos", nil)).Date
+	readers := []struct {
+		name   string
+		client *apitest.Client
+		past   bool
+	}{
+		{"a parent", env.AsParent(t), true},
+		{"the wall with nobody signed in", env.AsDevice(t), false},
+		{"a kid", env.AsPerson(t, kid.ID), false},
+		{"a read token", env.AsService(t, "read"), false},
+		{"a write token", env.AsService(t, "write"), false},
+	}
+	for _, r := range readers {
+		t.Run(r.name, func(t *testing.T) {
+			t.Parallel()
+			resp := apitest.Do(t, r.client, http.MethodGet, "/api/v1/todos?date=2020-01-01", nil)
+			if r.past {
+				apitest.WantStatus(t, resp, http.StatusOK)
+			} else if got := apitest.WantProblem(t, resp, http.StatusConflict); got != "Only a parent can look at another week." {
+				t.Errorf("sentence %q", got)
+			}
+			for _, date := range []string{today, "2099-01-01"} {
+				apitest.WantStatus(t, apitest.Do(t, r.client, http.MethodGet, "/api/v1/todos?date="+date, nil), http.StatusOK)
+			}
+		})
+	}
+}
+
+// Nobody who is not active is named on the list: not as the owner, a helper,
+// the giver or whoever ticked, on the items or in a person's groups.
+func TestNoTodoNamesAnInactivePerson(t *testing.T) {
+	t.Parallel()
+	env := moduletest.New(t)
+	env.Seeded(t)
+	people := env.People(t)
+	gone := kidOf(t, people)
+	for _, p := range people {
+		if p.ID != gone.ID && p.Role == "kid" {
+			gone = p
+		}
+	}
+	var stayer int64
+	for _, p := range people {
+		if p.ID != gone.ID {
+			stayer = p.ID
+			break
+		}
+	}
+	due := "2026-12-28"
+	apitest.WantStatus(t, apitest.Do(t, env.AsParent(t), http.MethodPost, "/api/v1/tasks",
+		wire.TaskInput{Title: "Gone's", PersonID: gone.ID, Due: &due}), http.StatusCreated)
+	apitest.WantStatus(t, apitest.Do(t, env.AsParent(t), http.MethodPost, "/api/v1/tasks",
+		wire.TaskInput{Title: "Stayer's", PersonID: stayer, Due: &due}), http.StatusCreated)
+	deactivate(t, env, gone.ID)
+	readers := []struct {
+		name   string
+		client *apitest.Client
+	}{
+		{"the wall with nobody signed in", env.AsDevice(t)},
+		{"a parent", env.AsParent(t)},
+		{"a kid", env.AsPerson(t, stayer)},
+		{"a read token", env.AsService(t, "read")},
+	}
+	for _, r := range readers {
+		t.Run(r.name, func(t *testing.T) {
+			t.Parallel()
+			list := apitest.Decode[wire.TodoList](t, apitest.Do(t, r.client, http.MethodGet, "/api/v1/todos", nil))
+			if len(list.Items) == 0 {
+				t.Fatal("no to-dos to read")
+			}
+			for _, item := range list.Items {
+				named := append([]int64{item.PersonID}, item.HelperIDs...)
+				for _, id := range named {
+					if id == gone.ID {
+						t.Errorf("%s %q names the inactive person", item.Source, item.Title)
+					}
+				}
+			}
+		})
+	}
+}
