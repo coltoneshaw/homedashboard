@@ -1205,13 +1205,14 @@ function ChoicesInput({ field, value, error, write }: ChoicesInputProperties) {
                       kind={isPicked ? 'accent' : 'outlined'}
                       p="xs"
                       className={pick(press, 'tall')}
-                      aria-pressed={isPicked}
+                      role="checkbox"
+                      aria-checked={isPicked}
                       onClick={() => {
                         toggle(option.value);
                       }}
                     >
                       <Group gap="sm" wrap="nowrap">
-                        <Checkbox.Indicator checked={isPicked} />
+                        <Checkbox.Indicator checked={isPicked} radius="xs" />
                         <Text kind={isPicked ? 'strong' : 'body'} flex={1} ta="start">
                           {option.label}
                         </Text>

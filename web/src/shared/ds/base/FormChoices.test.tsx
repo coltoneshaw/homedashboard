@@ -36,11 +36,11 @@ describe('a choices field', () => {
   ])('$name: each row draws a check box in its state', ({ start, monday, tuesday }) => {
     renderUi(<Sample start={start} />);
     const rows = [
-      { row: screen.getByRole('button', { name: 'Monday' }), isPicked: monday },
-      { row: screen.getByRole('button', { name: 'Tuesday' }), isPicked: tuesday },
+      { row: screen.getByRole('checkbox', { name: 'Monday' }), isPicked: monday },
+      { row: screen.getByRole('checkbox', { name: 'Tuesday' }), isPicked: tuesday },
     ];
     for (const { row, isPicked } of rows) {
-      expect(row).toHaveAttribute('aria-pressed', String(isPicked));
+      expect(row).toHaveAttribute('aria-checked', String(isPicked));
       const box = row.querySelector('[style*="--checkbox-size"]');
       expect(box).not.toBeNull();
       expect(box?.hasAttribute('data-checked')).toBe(isPicked);
@@ -49,9 +49,9 @@ describe('a choices field', () => {
 
   it('carries the touch height class and toggles on a press', async () => {
     renderUi(<Sample start={[]} />);
-    const row = screen.getByRole('button', { name: 'Monday' });
+    const row = screen.getByRole('checkbox', { name: 'Monday' });
     expect(row.className).toContain('tall');
     await userEvent.click(row);
-    expect(row).toHaveAttribute('aria-pressed', 'true');
+    expect(row).toHaveAttribute('aria-checked', 'true');
   });
 });
