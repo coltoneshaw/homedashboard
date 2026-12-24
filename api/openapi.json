@@ -5641,6 +5641,47 @@
         ],
         "type": "object"
       },
+      "HouseThing": {
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "maxLength": 120,
+            "minLength": 3,
+            "type": "string"
+          },
+          "isGone": {
+            "type": "boolean"
+          },
+          "kind": {
+            "enum": [
+              "light",
+              "scene",
+              "speaker",
+              "lock",
+              "garage",
+              "climate"
+            ],
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "needsPin": {
+            "type": "boolean"
+          },
+          "room": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "kind",
+          "needsPin",
+          "isGone"
+        ],
+        "type": "object"
+      },
       "HouseThingInput": {
         "additionalProperties": false,
         "properties": {
@@ -5650,6 +5691,24 @@
         },
         "required": [
           "needsPin"
+        ],
+        "type": "object"
+      },
+      "HouseThingList": {
+        "additionalProperties": false,
+        "properties": {
+          "things": {
+            "items": {
+              "$ref": "#/components/schemas/HouseThing"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "things"
         ],
         "type": "object"
       },
@@ -15624,6 +15683,130 @@
         "x-module": "house"
       }
     },
+    "/house/cameras/{id}/snapshot": {
+      "get": {
+        "description": "Needs an enrolled device, a signed-in person or a service token.\n\nThe camera's picture now, as a JPEG or PNG, fetched from Home Assistant by the server and kept for 10 seconds, never stored. `Cache-Control: no-store`. Never answered to a service token of any scope: 403. A wall, a kid and a parent may read it, a kid locked wall too. 404 for a camera that is not in the house or in a part the reader may not see (`house.cameras`). 409 when Home Assistant is not set up, did not answer, turned the token away, or sent something that is not a picture.",
+        "operationId": "get-house-camera-picture",
+        "parameters": [
+          {
+            "description": "Home Assistant's name for it, such as light.kitchen_ceiling.",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "description": "Home Assistant's name for it, such as light.kitchen_ceiling.",
+              "maxLength": 120,
+              "minLength": 3,
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "image/jpeg": {
+                "schema": {
+                  "contentMediaType": "application/octet-stream",
+                  "format": "binary",
+                  "type": "string"
+                }
+              },
+              "image/png": {
+                "schema": {
+                  "contentMediaType": "application/octet-stream",
+                  "format": "binary",
+                  "type": "string"
+                }
+              }
+            },
+            "description": "The picture",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Content-Type": {
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "X-Content-Type-Options": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "security": [
+          {
+            "device": []
+          },
+          {
+            "sso": []
+          },
+          {
+            "serviceToken": []
+          }
+        ],
+        "summary": "A camera's picture",
+        "tags": [
+          "House"
+        ],
+        "x-module": "house"
+      }
+    },
     "/house/doors/{id}": {
       "put": {
         "description": "Needs an enrolled device, a signed-in person or a service token. A service token needs the write scope.\n\nAnswers the house as the GET does. Goes to Home Assistant first and changes what the screens read only when it took: 409 when Home Assistant is not set up, did not answer or turned the token away, with nothing changed. 403 `parent_needed` when the thing is marked `needsPin` and no parent's PIN stands behind the write (a parent signed in at an enrolled screen, or a parent's PIN in X-Parent-Pin). 404 for a thing that is not in the house.",
@@ -16088,6 +16271,50 @@
         "x-topics": [
           "house"
         ]
+      }
+    },
+    "/house/things": {
+      "get": {
+        "description": "Needs a parent: a parent's PIN, a parent signed in through the proxy, or a service token with the admin scope.\n\nEvery light, scene, speaker, door lock, the garage and the thermostat with whether changing it asks for a parent's PIN, for Admin. Things Home Assistant has stopped saying are listed too (`isGone`): their choice is kept for when they return. A parent only. Choose with `PUT /house/things/{id}`. No address.",
+        "operationId": "list-house-things",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HouseThingList"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "device": []
+          },
+          {
+            "sso": []
+          },
+          {
+            "serviceToken": []
+          }
+        ],
+        "summary": "The things that can ask for the PIN",
+        "tags": [
+          "House"
+        ],
+        "x-module": "house"
       }
     },
     "/house/things/{id}": {

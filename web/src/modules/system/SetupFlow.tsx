@@ -219,6 +219,11 @@ export function SetupFlow({ onBack }: { onBack: () => void }) {
   );
   const [deadCode, setDeadCode] = useState(false);
   const [wrongPins, setWrongPins] = useState(0);
+  // What the server said no with. The code and the PIN ride in one request
+  // each: both writes are reset once they settle, so neither stays in the
+  // mutation cache, and only the refusal is kept here.
+  const [codeRefusal, setCodeRefusal] = useState<Error>();
+  const [refusal, setRefusal] = useState<Error>();
 
   if (done !== undefined) return <Done session={done} name={parent.deviceName} />;
 
@@ -242,9 +247,9 @@ export function SetupFlow({ onBack }: { onBack: () => void }) {
 
   if (next === undefined) {
     let error: string | undefined;
-    if (check.error instanceof ApiError && check.error.status === TOO_MANY)
-      error = waitWords(check.error);
-    else if (check.error) error = 'Wrong code.';
+    if (codeRefusal instanceof ApiError && codeRefusal.status === TOO_MANY)
+      error = waitWords(codeRefusal);
+    else if (codeRefusal) error = 'Wrong code.';
     return (
       <Frame foot={<Back onBack={onBack} />}>
         <Card>
@@ -254,9 +259,15 @@ export function SetupFlow({ onBack }: { onBack: () => void }) {
             onChange={setCode}
             onSubmit={(draft) => {
               if (check.isPending) return;
+              setCodeRefusal(undefined);
               check.mutate(draft.setupCode, {
                 onSuccess: (answer) => {
+                  check.reset();
                   setNext(answer.firstParent);
+                },
+                onError: (failed) => {
+                  check.reset();
+                  setCodeRefusal(failed);
                 },
               });
             }}
@@ -282,8 +293,8 @@ export function SetupFlow({ onBack }: { onBack: () => void }) {
   let error: string | undefined;
   // A refusal about the color or the zone sits on that field; anything else is the form's.
   let fieldErrors: Record<string, string> | undefined;
-  if (finish.error instanceof ApiError) {
-    const { status, message } = finish.error;
+  if (refusal instanceof ApiError) {
+    const { status, message } = refusal;
     if (status === CONFLICT && /color/i.test(message)) fieldErrors = { color: message };
     else if (status === UNPROCESSABLE && /zone/i.test(message)) fieldErrors = { timezone: message };
     else error = status === UNAUTHORIZED ? 'Wrong PIN.' : message;
@@ -293,7 +304,7 @@ export function SetupFlow({ onBack }: { onBack: () => void }) {
       foot={
         <Back
           onBack={() => {
-            finish.reset();
+            setRefusal(undefined);
             emptyCode();
             setNext(undefined);
           }}
@@ -306,11 +317,12 @@ export function SetupFlow({ onBack }: { onBack: () => void }) {
           value={parent}
           onChange={(next) => {
             // Changing the field that was refused clears what it said.
-            if (fieldErrors) finish.reset();
+            if (fieldErrors) setRefusal(undefined);
             setParent(next);
           }}
           onSubmit={(draft) => {
-            if (finish.isPending || finish.isSuccess) return;
+            if (finish.isPending) return;
+            setRefusal(undefined);
             finish.mutate(
               {
                 setupCode: code.setupCode,
@@ -325,11 +337,14 @@ export function SetupFlow({ onBack }: { onBack: () => void }) {
               },
               {
                 onSuccess: (answer) => {
+                  finish.reset();
                   setParent((was) => ({ ...was, pin: '' }));
                   setCode({ setupCode: '' });
                   setDone(answer);
                 },
                 onError: (failed) => {
+                  finish.reset();
+                  setRefusal(failed);
                   setParent((was) => ({ ...was, pin: '' }));
                   const status = failed instanceof ApiError ? failed.status : 0;
                   const tries = status === UNAUTHORIZED ? wrongPins + 1 : wrongPins;
@@ -342,13 +357,13 @@ export function SetupFlow({ onBack }: { onBack: () => void }) {
                   emptyCode();
                   setDeadCode(true);
                   setNext(undefined);
-                  finish.reset();
+                  setRefusal(undefined);
                 },
               },
             );
           }}
           submitLabel="Set up"
-          isBusy={finish.isPending || finish.isSuccess}
+          isBusy={finish.isPending}
           error={error}
           {...(fieldErrors && { fieldErrors })}
         />
