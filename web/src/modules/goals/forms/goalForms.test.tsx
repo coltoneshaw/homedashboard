@@ -335,7 +335,10 @@ function sheetServer(
     continues,
   }: {
     state?: 'active' | 'closed';
-    continues?: { continuesGoalId: number; continuesKind: 'repeat' | 'replacement' } | undefined;
+    continues?:
+      | { continuesGoalId: number; continuesKind: 'repeat' | 'replacement' }
+      | { continuedByGoalId: number }
+      | undefined;
   } = {},
 ) {
   const { made, changed, api } = writes();
@@ -385,9 +388,14 @@ describe('the goal sheet', () => {
   it.each([
     { name: 'a repeat', continues: { continuesGoalId: 9, continuesKind: 'repeat' }, isShown: true },
     {
-      name: 'a replacement',
+      name: 'the first goal of a series, which later goals repeat',
+      continues: { continuedByGoalId: 12 },
+      isShown: true,
+    },
+    {
+      name: 'a replacement, which is in the series too',
       continues: { continuesGoalId: 9, continuesKind: 'replacement' },
-      isShown: false,
+      isShown: true,
     },
     { name: 'a one-off', continues: undefined, isShown: false },
   ] as const)(

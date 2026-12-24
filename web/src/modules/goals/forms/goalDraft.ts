@@ -113,8 +113,10 @@ export function goalFields({ goal, types, containers, people }: FieldsFor): Form
       kind: 'select',
       key: 'container',
       label: 'Pillar',
-      // The server moves the whole series, so a repeat's earlier goals go with it.
-      ...(goal?.continuesKind === 'repeat' && { description: 'Moves every repeat' }),
+      // The server moves the whole series: a goal that continues one, or that one continues, takes the others with it.
+      ...((goal?.continuesGoalId !== undefined || goal?.continuedByGoalId !== undefined) && {
+        description: 'Moves every repeat',
+      }),
       options: pillarOptions(containers),
     },
     {
