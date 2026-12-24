@@ -1,5 +1,6 @@
 import { Group, Stack, UnstyledButton } from '@mantine/core';
 import type { ReactNode } from 'react';
+import { sayThings } from '@/lib/sayNumber';
 import { Text } from '../base/Text';
 import { Title } from '../base/Title';
 import { pick } from '../internal/pick';
@@ -95,7 +96,13 @@ export function PersonCard({
     );
   }
   return (
-    <Tile color={color} name={name}>
+    <Tile
+      color={color}
+      name={name}
+      says={
+        left === 0 ? `${name} is all done.` : `${name} has ${sayThings(left, 'thing')} left today.`
+      }
+    >
       {/* The name line sits close over the list: the list's room is the card's to give. */}
       <Stack gap="xs" flex={1} mih={0}>
         {opener}
@@ -111,6 +118,7 @@ export function PersonCard({
           {(todo) => (
             <TickRow
               label={todo.title}
+              says={`${todo.title}. ${todo.isDone ? 'Done.' : 'Not done yet.'}`}
               isDone={todo.isDone}
               onChange={(isDone) => {
                 onToggle(todo.id, isDone);

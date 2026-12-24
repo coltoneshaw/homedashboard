@@ -44,6 +44,7 @@ export function TonightTile() {
           if (!tonight?.planned) {
             return (
               <DinnerBlock
+                says="Dinner is not planned yet."
                 {...(canPlan && {
                   onPlan: () => {
                     setPlanning(true);
@@ -57,6 +58,7 @@ export function TonightTile() {
           return (
             <DinnerBlock
               title={dinner.title}
+              says={`Dinner tonight is ${dinner.title}.${dinner.cook ? ` ${dinner.cook.name} is cooking.` : ''}`}
               {...(dinner.photo ? { photo: { src: dinner.photo, alt: '' } } : {})}
               {...(minutes ? { facts: [minutes] } : {})}
               {...(dinner.cook ? { cook: dinner.cook } : {})}

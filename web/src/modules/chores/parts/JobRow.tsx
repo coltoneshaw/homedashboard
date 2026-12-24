@@ -74,6 +74,7 @@ export function JobRow({
   return (
     <TickRow
       label={job.title}
+      says={`${job.title}. ${job.isDone ? 'Done.' : 'Not done yet.'}`}
       isDone={job.isDone}
       onChange={onTick}
       size={size}

@@ -1,5 +1,6 @@
 import { Box, Group, Progress, Stack } from '@mantine/core';
 import { Link, useNavigate } from 'react-router';
+import { sayThings } from '@/lib/sayNumber';
 import type { ChorePerson } from '@/lib/wire';
 import { shortDay } from '@/lib/dates';
 import type { WidgetProperties } from '@/shared/board';
@@ -194,6 +195,14 @@ function JobList({
   );
 }
 
+/**
+What reading mode says for the tile: who, and how many jobs are left of those due so far.
+*/
+function jobsSaid(name: string, person: ChorePerson): string {
+  const left = Math.max(0, person.dueSoFar - person.doneSoFar);
+  return left === 0 ? `${name} is all done.` : `${name} has ${sayThings(left, 'job')} left.`;
+}
+
 function PersonJobs({
   name,
   color,
@@ -216,7 +225,7 @@ function PersonJobs({
       }
     : {};
   return (
-    <Tile color={color} name={`${name}'s jobs`}>
+    <Tile color={color} name={`${name}'s jobs`} says={jobsSaid(name, person)}>
       <Head name={name} color={color} person={person} href={href} isAddable={isAddable} />
       {error ? (
         <Callout kind="error" title="Could not tick it">

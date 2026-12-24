@@ -18,6 +18,10 @@ const LONG_TITLE = 22;
 
 interface DinnerBlockProperties {
   /**
+  What reading mode says for the tile ("Dinner tonight is pasta."). Left out, no speaker.
+  */
+  says?: string;
+  /**
   Leave out when nothing is planned.
   */
   title?: string;
@@ -64,6 +68,7 @@ it says so and offers to pick.
 */
 export function DinnerBlock({
   title,
+  says,
   photo,
   sides = [],
   facts = [],
@@ -117,6 +122,7 @@ export function DinnerBlock({
       tone="dark"
       isRaised
       label="Dinner tonight"
+      {...(says !== undefined && { says })}
       count={title ? (toBuy?.count ?? 0) : 0}
       countLabel="to buy"
       {...(title && onRecipe && { onPress: onRecipe, pressLabel: `Open the recipe for ${title}` })}

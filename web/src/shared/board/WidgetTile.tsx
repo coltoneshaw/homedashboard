@@ -3,7 +3,7 @@ import { IconAdjustmentsHorizontal, IconDots } from '@tabler/icons-react';
 import type { UseQueryResult } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 import { ApiError } from '@/lib/api';
-import { Button, Icon, IconButton, Notice, pick, ReadHere, Tile } from '@/shared/ds';
+import { Button, Icon, IconButton, Notice, pick, Tile } from '@/shared/ds';
 import type { IconPicture } from '@/shared/ds';
 import classes from './ArrangeControls.module.css';
 import { useFrame } from './frame';
@@ -394,11 +394,9 @@ export function WidgetTile<Data = never>({
       {...(count === undefined ? {} : { count })}
       {...(countLabel === undefined ? {} : { countLabel })}
       {...(onOpen ? { onOpen } : {})}
+      {...(says !== undefined && !isArranging && { says })}
       actions={
         <>
-          {isArranging ? null : (
-            <ReadHere says={says} name={title} pull="calc(var(--mantine-spacing-sm) * -1)" />
-          )}
           {status}
           {isArranging || actions.length === 0 ? null : <Actions actions={actions} title={title} />}
           {settings ? (
