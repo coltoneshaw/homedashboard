@@ -596,6 +596,25 @@ export interface ChorePerson {
    */
   placeLastWeek?: number /* int */;
   /**
+   * CanTick is whether this reader may tick this person's jobs, from the
+   * rule the tick route enforces: a parent anyone's, a signed-in kid their
+   * own, a screen with nobody signed in anyone's (it asks who first). False
+   * for a service token, a sign-in linked to no person and a locked screen.
+   */
+  canTick: boolean;
+  /**
+   * StarsChange is this week's stars less last week's. It goes where
+   * StarsThisWeek goes and is left out with it.
+   */
+  starsChange?: number /* int */;
+  /**
+   * BehindNext is the person just above in the race and how many stars up
+   * they are. Left out for the person in first place, for a tie, when
+   * nobody has earned a star, when the reader may not see this person's
+   * race, and when the person above is one the reader may not see.
+   */
+  behindNext?: ChoreAhead;
+  /**
    * Weeks is the four weeks before this one, oldest first.
    */
   weeks?: ChoreWeek[];
@@ -611,7 +630,22 @@ export interface ChorePerson {
    */
   leftThisWeek: number /* int */;
   leftStars: number /* int */;
+  /**
+   * LeftToday is the jobs not done that are due today or were due before:
+   * every open daily job, and a weekly or one-off job on or past its day.
+   */
+  leftToday: number /* int */;
   jobs: ChoreItem[];
+}
+/**
+ * ChoreAhead is the person one step up the race: who, and by how many stars.
+ */
+export interface ChoreAhead {
+  personId: number /* int64 */;
+  /**
+   * Stars is how many more stars they have this week; always above zero.
+   */
+  stars: number /* int */;
 }
 /**
  * ChoreWinner is who earned the most stars in a week.
