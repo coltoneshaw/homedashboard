@@ -3,9 +3,9 @@
 //
 // A handler publishes after its store call has committed. Sinks (the webhook
 // queue) see the event first and synchronously; subscribers (one per open
-// event stream) get it on a buffered channel. The deployment is one replica,
-// so the bus never leaves the process; a Postgres LISTEN/NOTIFY bridge is the
-// later path and needs no change here.
+// event stream) get it on a buffered channel. Bridge joins the bus to the
+// other copies of the app over Postgres LISTEN/NOTIFY: what changed crosses,
+// never an event's Data.
 package events
 
 import (
@@ -14,6 +14,7 @@ import (
 	"fmt"
 	"log/slog"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/coltoneshaw/homedashboard/internal/clock"
@@ -65,6 +66,14 @@ type Bus struct {
 	mu    sync.Mutex
 	sinks []Sink
 	subs  map[chan Event]struct{}
+	// origin names this copy in what it tells the others; transport is set
+	// by Bridge.
+	origin    string
+	transport Transport
+	// missed is set when telling the other copies failed.
+	missed atomic.Bool
+	// retellEvery is how often a failed message is made up with a resync.
+	retellEvery time.Duration
 }
 
 // NewBus builds a bus that stamps events from clk.
@@ -72,7 +81,7 @@ func NewBus(clk clock.Clock, log *slog.Logger) *Bus {
 	if log == nil {
 		log = slog.New(slog.DiscardHandler)
 	}
-	return &Bus{clk: clk, log: log, subs: map[chan Event]struct{}{}}
+	return &Bus{clk: clk, log: log, subs: map[chan Event]struct{}{}, origin: newUUID(), retellEvery: retellEvery}
 }
 
 // AddSink registers a sink for every later event.
@@ -106,12 +115,19 @@ func (b *Bus) drop(ch chan Event) {
 // Publish stamps the event, hands it to every sink in turn, then offers it to
 // every subscriber without waiting for any of them.
 func (b *Bus) Publish(ctx context.Context, e Event) {
+	b.deliver(ctx, e, true)
+}
+
+// deliver hands e to the sinks and subscribers, and when it began here, to
+// the other copies.
+func (b *Bus) deliver(ctx context.Context, e Event, own bool) {
 	if e.ID == "" {
 		e.ID = newUUID()
 	}
 	e.At = b.clk.Now()
 
 	b.mu.Lock()
+	transport := b.transport
 	sinks := append([]Sink(nil), b.sinks...)
 	b.mu.Unlock()
 	for _, s := range sinks {
@@ -121,7 +137,6 @@ func (b *Bus) Publish(ctx context.Context, e Event) {
 	}
 
 	b.mu.Lock()
-	defer b.mu.Unlock()
 	for ch := range b.subs {
 		select {
 		case ch <- e:
@@ -131,6 +146,10 @@ func (b *Bus) Publish(ctx context.Context, e Event) {
 			close(ch)
 			b.log.Warn("events: dropped a subscriber that fell behind", "type", e.Type)
 		}
+	}
+	b.mu.Unlock()
+	if own && transport != nil {
+		b.tell(ctx, transport, e)
 	}
 }
 
@@ -143,4 +162,12 @@ func newUUID() string {
 	b[6] = (b[6] & 0x0f) | 0x40
 	b[8] = (b[8] & 0x3f) | 0x80
 	return fmt.Sprintf("%x-%x-%x-%x-%x", b[0:4], b[4:6], b[6:8], b[8:10], b[10:16])
+}
+
+// NewBusRetelling is NewBus with its own wait before a failed message is made
+// up with a resync, for a test that cannot wait half a minute.
+func NewBusRetelling(clk clock.Clock, log *slog.Logger, every time.Duration) *Bus {
+	b := NewBus(clk, log)
+	b.retellEvery = every
+	return b
 }

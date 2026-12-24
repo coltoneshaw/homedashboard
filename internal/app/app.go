@@ -264,6 +264,10 @@ func (a *App) Run(ctx context.Context, ln net.Listener, version string) error {
 	srv := httpserver.New(ln.Addr().String(), handler, httpserver.Defaults)
 	defer a.api.EndStreams()
 
+	// Other copies of the app hear what this one changes, and this one what
+	// they change. The listener is a connection of its own, outside the pool.
+	a.Bus.Bridge(ctx, a.DB)
+
 	if err := a.Modules.Start(ctx); err != nil {
 		return err
 	}
