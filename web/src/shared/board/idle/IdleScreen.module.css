@@ -533,6 +533,21 @@
   font-size: 1.3vw;
 }
 
+/* A wall nobody is touching still says when it fell out of date: opposite the hint, at the same height. */
+.stale {
+  position: absolute;
+  z-index: 2;
+  left: calc(var(--idle-gap) * 3);
+  bottom: calc(var(--idle-gap) * 3);
+  transform-origin: bottom left;
+}
+
+@media (min-width: 120em) {
+  .stale {
+    transform: scale(1.5);
+  }
+}
+
 /* No photos to show: the clock big, and a card beside it. */
 .plain {
   background: var(--mantine-color-body);

@@ -1,7 +1,8 @@
 import { IconCloudOff } from '@tabler/icons-react';
 import { clockIn } from '@/lib/dates';
 import { useStaleFor } from '@/lib/useStale';
-import { Badge, Icon, Text } from '@/shared/ds';
+import { Badge, Icon, pick, Text } from '@/shared/ds';
+import classes from './StaleChip.module.css';
 import { useNow } from './useNow';
 
 /**
@@ -20,6 +21,7 @@ export function StaleChip() {
     <Badge
       tone="attention"
       size="lg"
+      className={pick(classes, 'chip')}
       role="status"
       aria-label={words}
       leftSection={<Icon of={IconCloudOff} size="xs" />}

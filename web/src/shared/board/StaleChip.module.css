@@ -1,0 +1,10 @@
+/* On a phone it is only its icon: the same width as the icon, so the date beside the status keeps its room. */
+@media (max-width: 30em) {
+  .chip {
+    --badge-padding-x: var(--mantine-spacing-xs);
+  }
+
+  .chip [data-position='left'] {
+    margin-inline-end: 0;
+  }
+}
