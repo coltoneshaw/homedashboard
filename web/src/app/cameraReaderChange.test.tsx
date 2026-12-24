@@ -12,7 +12,8 @@ const family = [
   person({ id: KID, name: 'Fi', color: '#9be7b8', role: 'kid', hasPin: true, leftCount: 0 }),
 ];
 
-const manifest: { modules: Module[] } = {
+const manifest: { modules: Module[]; widgets: string[] } = {
+  widgets: [],
   modules: [
     {
       id: 'today',
