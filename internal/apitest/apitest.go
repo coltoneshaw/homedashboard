@@ -226,6 +226,9 @@ func (ts *Env) Twin(t *testing.T) *Env {
 	t.Cleanup(db.Close)
 	twin := build(t, ts.serve, ts.cfg, ts.Clock, db, ts.address)
 	twin.devices = ts.devices
+	// The family is the database's: made once, here, and handed on, so either
+	// copy asking gets the same people and nothing seeds twice.
+	twin.family = ts.People(t)
 	return twin
 }
 
@@ -235,16 +238,9 @@ func (ts *Env) Twin(t *testing.T) *Env {
 func (ts *Env) People(t *testing.T) []store.Person {
 	t.Helper()
 	if ts.family == nil {
-		// A twin may have made them already: the family is the database's.
-		family, err := ts.DB.PeopleList(t.Context(), false)
+		family, err := seed.Family(t.Context(), ts.DB)
 		if err != nil {
 			t.Fatal(err)
-		}
-		if len(family) == 0 {
-			family, err = seed.Family(t.Context(), ts.DB)
-			if err != nil {
-				t.Fatal(err)
-			}
 		}
 		ts.family = family
 	}

@@ -75,3 +75,13 @@ func TestTwinMakesClientsOnBothCopies(t *testing.T) {
 		})
 	}
 }
+
+func TestTwinAndFirstShareOneFamily(t *testing.T) {
+	t.Parallel()
+	a, b := twinEnv(t)
+	fromTwin := b.People(t)
+	fromFirst := a.People(t)
+	if len(fromTwin) == 0 || len(fromTwin) != len(fromFirst) || fromTwin[0].ID != fromFirst[0].ID {
+		t.Fatalf("the copies see different families: %v and %v", fromTwin, fromFirst)
+	}
+}
