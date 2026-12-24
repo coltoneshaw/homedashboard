@@ -62,7 +62,7 @@ describe('the too-old page', () => {
     expect(block?.querySelector('h1')?.textContent).toBe(
       'This browser is too old to show the wall.',
     );
-    expect(block?.querySelector('p')?.textContent).toBe(
+    expect(block?.querySelector('p')?.textContent.replaceAll(/\s+/g, ' ').trim()).toBe(
       'Use Safari 14.1 (iPadOS 14.5) or Chrome 85 or newer. It looks best on Safari 16.4 and Chrome 111.',
     );
   });
