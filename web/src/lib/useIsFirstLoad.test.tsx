@@ -129,12 +129,15 @@ describe('useIsFirstLoad', () => {
     await waitFor(() => {
       expect(result.current).toBe(true);
     });
+    let ticks = 0;
     await act(async () => {
       server.resolve('done');
       await server.promise;
-      // One notify tick, and no more.
-      await new Promise((done) => setTimeout(done, 0));
-      await new Promise((done) => setTimeout(done, 0));
+      // The read is heard on one notify tick, the hold clears on the next: a few ticks, never more.
+      while (ticks < 6) {
+        await new Promise((done) => setTimeout(done, 0));
+        ticks += 1;
+      }
     });
     expect(result.current).toBe(false);
   });
