@@ -801,6 +801,16 @@ describe('a key that is set', () => {
   });
 });
 
+function twoKeys(at: 'ready' | 'failing') {
+  return {
+    ...failedOr(at),
+    secrets: [
+      integrationSecret({ label: 'API key', isSet: true, source: 'typed' }),
+      integrationSecret({ name: 'OTHER', label: 'Other key', isSet: true, source: 'typed' }),
+    ],
+  };
+}
+
 function failedOr(state: 'ready' | 'failing') {
   return state === 'failing'
     ? {
@@ -884,6 +894,79 @@ describe('after a save', () => {
     ).toBeVisible();
     expect(sent).toEqual(['put']);
     expect(tried).toEqual([]);
+  });
+
+  it.each([
+    { press: 'Cancel' },
+    { press: 'the cross' },
+    { press: 'Escape' },
+    { press: 'Clear' },
+    { press: 'Replace' },
+  ])('does nothing when $press is pressed while the save runs', async ({ press }) => {
+    let state: 'ready' | 'failing' = 'ready';
+    const sent: string[] = [];
+    stubApi({
+      'GET /modules': () => ({ modules: [] }),
+      'GET /integrations': () => ({ integrations: [integration(twoKeys(state))] }),
+      'PUT /integrations/{key}': async () => {
+        sent.push('put');
+        await new Promise((resolve) => setTimeout(resolve, 300));
+        state = 'failing';
+        return integration(twoKeys(state));
+      },
+      'DELETE /integrations/{key}/secrets/{name}': () => {
+        sent.push('delete');
+        return integration(twoKeys(state));
+      },
+    });
+    renderUi(<AdminPage />, { route: '/integrations', surface: 'admin' });
+    await userEvent.click(await screen.findByRole('button', { name: 'Edit' }));
+    const open = await screen.findByRole('dialog', { name: 'Edit Home Assistant' });
+    const dialog = within(open);
+    await userEvent.click(dialog.getByRole('button', { name: 'Replace API key' }));
+    await userEvent.type(dialog.getByLabelText(/New API key/), TYPED);
+    await userEvent.click(dialog.getByRole('button', { name: 'Save' }));
+    expect(await dialog.findByText('Checking...')).toBeVisible();
+    // Everything beside Save waits for the save.
+    expect(dialog.getByRole('button', { name: 'Cancel' })).toBeDisabled();
+    expect(dialog.getByRole('button', { name: 'Clear Other key' })).toBeDisabled();
+    expect(dialog.getByRole('button', { name: 'Replace Other key' })).toBeDisabled();
+    switch (press) {
+      case 'Cancel': {
+        await userEvent.click(dialog.getByRole('button', { name: 'Cancel' }));
+        break;
+      }
+      case 'the cross': {
+        const cross = open.querySelector<HTMLButtonElement>('.mantine-Modal-close');
+        if (cross) await userEvent.click(cross);
+
+        break;
+      }
+      case 'Escape': {
+        await userEvent.keyboard('{Escape}');
+        break;
+      }
+      case 'Clear': {
+        await userEvent.click(dialog.getByRole('button', { name: 'Clear Other key' }));
+        break;
+      }
+      case 'Replace': {
+        await userEvent.click(dialog.getByRole('button', { name: 'Replace Other key' }));
+
+        break;
+      }
+      // No default
+    }
+    // Still the one dialog, still saving, and no other write went out.
+    expect(screen.getByRole('dialog', { name: 'Edit Home Assistant' })).toBeVisible();
+    expect(screen.queryByRole('dialog', { name: 'Clear the Other key?' })).toBeNull();
+    expect(dialog.queryByLabelText(/New Other key/)).toBeNull();
+    const card = within(await screen.findByRole('listitem', { name: 'Home Assistant' }));
+    expect(await card.findByText('Not answering')).toBeVisible();
+    expect(sent).toEqual(['put']);
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog', { name: 'Edit Home Assistant' })).toBeNull();
+    });
   });
 
   it('says Saved. once when the state did not change, and not before a save', async () => {
