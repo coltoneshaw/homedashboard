@@ -8,7 +8,7 @@ import (
 )
 
 func init() {
-	// 00058_tasks.sql and 00079_tasks_done_at.sql: a task of the kid's, made by them and ticked.
+	// 00058_tasks.sql and 00081_tasks_done_at.sql: a task of the kid's, made by them and ticked.
 	registerRoundTrip("58_tasks", func(ctx context.Context, t *testing.T, db *store.DB) {
 		t.Helper()
 		foundationExec(ctx, t, db, `

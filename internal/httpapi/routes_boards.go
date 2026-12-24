@@ -45,9 +45,9 @@ type boardOutput struct {
 	Body wire.Board
 }
 
-func toWireBoard(b store.Board, canArrange bool) wire.Board {
+func toWireBoard(b store.Board, canArrange, locked bool) wire.Board {
 	out := wire.Board{
-		Key: b.Key, IsArranged: true, CanArrange: canArrange, Items: make([]wire.BoardItem, 0, len(b.Items)),
+		Key: b.Key, IsArranged: true, CanArrange: canArrange, IsLocked: locked, Items: make([]wire.BoardItem, 0, len(b.Items)),
 		SavedAt: b.UpdatedAt.UTC().Format(time.RFC3339),
 	}
 	if b.Grid != nil {
@@ -88,14 +88,18 @@ func (s *Server) getBoard(ctx context.Context, in *boardKey) (*boardOutput, erro
 	if err != nil {
 		return nil, kit.Fail(ctx, s.log, err)
 	}
+	locked, err := s.pageLocked(ctx, in.Key)
+	if err != nil {
+		return nil, kit.Fail(ctx, s.log, err)
+	}
 	b, err := s.db.BoardGet(ctx, in.Key)
 	if errors.Is(err, store.ErrNotFound) {
-		return &boardOutput{Body: wire.Board{Key: in.Key, Items: []wire.BoardItem{}, CanArrange: can}}, nil
+		return &boardOutput{Body: wire.Board{Key: in.Key, Items: []wire.BoardItem{}, CanArrange: can, IsLocked: locked}}, nil
 	}
 	if err != nil {
 		return nil, kit.Fail(ctx, s.log, err)
 	}
-	return &boardOutput{Body: toWireBoard(b, can)}, nil
+	return &boardOutput{Body: toWireBoard(b, can, locked)}, nil
 }
 
 // putBoardInput names the key itself: huma does not read a path parameter
@@ -149,7 +153,11 @@ func (s *Server) putBoard(ctx context.Context, in *putBoardInput) (*boardOutput,
 	if err != nil {
 		return nil, kit.Fail(ctx, s.log, err)
 	}
-	return &boardOutput{Body: toWireBoard(b, true)}, nil
+	locked, err := s.pageLocked(ctx, in.Key)
+	if err != nil {
+		return nil, kit.Fail(ctx, s.log, err)
+	}
+	return &boardOutput{Body: toWireBoard(b, true, locked)}, nil
 }
 
 func (s *Server) deleteBoard(ctx context.Context, in *boardKey) (*struct{}, error) {
@@ -181,6 +189,25 @@ func boardOwner(key string) int64 {
 		return 0
 	}
 	return id
+}
+
+// pageLocked is whether key is a person's page that a parent has locked
+// (people.board_locked). False for every other board and for a person who is
+// gone. Every reader of the board is told, so a screen can say why Arrange is
+// missing.
+func (s *Server) pageLocked(ctx context.Context, key string) (bool, error) {
+	owner := boardOwner(key)
+	if owner == 0 {
+		return false, nil
+	}
+	person, err := s.db.PersonGet(ctx, owner)
+	if errors.Is(err, store.ErrNotFound) {
+		return false, nil
+	}
+	if err != nil {
+		return false, err
+	}
+	return person.BoardLocked, nil
 }
 
 // canArrange is the one rule for who arranges a board. A parent arranges any

@@ -3,6 +3,8 @@ package kit
 import (
 	"context"
 	"net/http"
+	"regexp"
+	"slices"
 
 	"github.com/danielgtaylor/huma/v2"
 
@@ -14,6 +16,27 @@ import (
 // reader is refused only for not being a parent. The app reads it, asks for
 // a parent's PIN and sends the change again. docs/api.md has the rule.
 const ParentNeeded = "parent_needed"
+
+// PlatformTypes is every problem type the platform itself sends, in one list.
+// RefuseAs refuses each of them, so no module can forge a platform answer, and
+// the platform's own code takes its types from here. A new platform type is
+// added here and to the types section of docs/api.md by hand.
+var PlatformTypes = []string{ParentNeeded}
+
+// badTypeReason is why a module may not refuse with this type, or "" if it may.
+func badTypeReason(t string) string {
+	switch {
+	case t == "":
+		return "the type is empty"
+	case !snakeCase.MatchString(t):
+		return "the type is not lowercase snake_case"
+	case slices.Contains(PlatformTypes, t):
+		return "the type is the platform's own"
+	}
+	return ""
+}
+
+var snakeCase = regexp.MustCompile(`^[a-z][a-z0-9]*(_[a-z0-9]+)*$`)
 
 // NeedsParentSentence is what a person at the screen reads for it.
 const NeedsParentSentence = "This needs a parent."

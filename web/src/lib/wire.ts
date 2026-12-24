@@ -97,6 +97,12 @@ export interface Board {
    */
   canArrange: boolean;
   /**
+   * IsLocked is true on a person's page (me.<id>) a parent has locked, for
+   * every reader of it; false on any other board. A parent sets it with
+   * boardLocked on the person (PUT /people/{id}).
+   */
+  isLocked: boolean;
+  /**
    * SavedAt is when the arrangement was last saved, in UTC. Left out for a
    * board nobody has arranged.
    */
@@ -2258,9 +2264,9 @@ export interface MealRecipeSummary {
   prepMin: number /* int */;
   cookMin: number /* int */;
   /**
-   * Servings is how many it makes.
+   * Servings is how many it makes. Left out when the recipe does not say.
    */
-  servings: number /* int */;
+  servings?: number /* int */;
   note: string;
   /**
    * Description is the recipe's own words about it.
@@ -2343,9 +2349,11 @@ export interface MealRecipe extends MealRecipeSummary {
   /**
    * BaseServings is how many the recipe itself makes. Servings, from the
    * summary, is how many the quantities are for: the servings asked, or the
-   * same as BaseServings.
+   * same as BaseServings. Both are left out when the recipe does not say
+   * how many it serves; then the quantities are as the recipe wrote them
+   * and servings asked for is ignored.
    */
-  baseServings: number /* int */;
+  baseServings?: number /* int */;
   /**
    * PhotoFullURL is the larger picture: PhotoURL's route with size=full and
    * the same v. A screen uses both addresses as sent. Left out with no
@@ -2376,6 +2384,13 @@ export interface MealPlanPrep {
   atTime?: string;
   personId?: number /* int64 */;
   doneAt?: string;
+}
+/**
+ * GiveMealPrep is the body of PUT /api/v1/meals/prep/{id}/person. PersonID is
+ * left out to take the step back to the day's cook.
+ */
+export interface GiveMealPrep {
+  personId?: number /* int64 */;
 }
 /**
  * MealPlanDay is one day's dinner. Planned is false for a day with none, and
@@ -2526,6 +2541,24 @@ export interface AddMealStock {
  */
 export interface CountMealStock {
   by: number /* int */;
+}
+/**
+ * MealPrepStepIn is one get-ahead step in the body of PUT
+ * /api/v1/meals/recipes/{id}/ours. AtTime is HH:MM; left out for no set time.
+ */
+export interface MealPrepStepIn {
+  text: string;
+  daysBefore: number /* int */;
+  atTime?: string;
+}
+/**
+ * SetMealRecipeOurs is the body of PUT /api/v1/meals/recipes/{id}/ours: all of
+ * what the household keeps on a recipe, replaced whole. No CookPersonID clears
+ * the cook; an empty Prep clears the steps.
+ */
+export interface SetMealRecipeOurs {
+  cookPersonId?: number /* int64 */;
+  prep: MealPrepStepIn[];
 }
 
 //////////
@@ -2740,6 +2773,12 @@ export interface MoneyBudget {
    * nothing was spent. Amounts only for a parent.
    */
   biggestDays: MoneyBigDay[];
+  /**
+   * IsMoreForParents is true when a category with something to show was
+   * left out for this reader, so an empty list can say it is not empty
+   * for the parents.
+   */
+  isMoreForParents: boolean;
 }
 /**
  * MoneyGoal is one savings goal and its pace, as shares of its target.
@@ -2941,10 +2980,16 @@ export interface MoneyComing {
    */
   until: string;
   /**
-   * Items are the soonest first. Empty when nothing is coming, or the
-   * reader may not see what is scheduled.
+   * Items are the soonest first; empty when nothing is coming. Left out
+   * altogether for a reader who may not see what is scheduled, so a screen
+   * never says nothing is coming when it is only not theirs to see.
    */
-  items: MoneyComingItem[];
+  items?: MoneyComingItem[];
+  /**
+   * IsMoreForParents is true when something was left out for this reader:
+   * what is scheduled, or the category of something scheduled.
+   */
+  isMoreForParents: boolean;
 }
 /**
  * MoneyComingItem is one scheduled transaction.
@@ -2981,22 +3026,29 @@ export interface MoneyComingItem {
  */
 export interface MoneyReview {
   /**
-   * Unapproved is how many transactions wait to be approved.
+   * Unapproved is how many transactions wait to be approved. It and every
+   * field below are left out for a reader who may not see the
+   * transactions, so a screen never says nothing waits when it is only
+   * not theirs to see.
    */
-  unapproved: number /* int */;
+  unapproved?: number /* int */;
   /**
    * Uncategorized is how many transactions, or lines of a split, in an
    * account on the budget have no category yet.
    */
-  uncategorized: number /* int */;
+  uncategorized?: number /* int */;
   /**
    * App names the budget app they are in, and Link is where a parent
-   * opens the budget in it with LinkLabel on the button. All three are ""
-   * until the budget has been read.
+   * opens the budget in it with LinkLabel on the button. All three are
+   * left out until the budget has been read.
    */
-  app: string;
-  link: string;
-  linkLabel: string;
+  app?: string;
+  link?: string;
+  linkLabel?: string;
+  /**
+   * IsMoreForParents is true when the counts were left out for this reader.
+   */
+  isMoreForParents: boolean;
 }
 /**
  * MoneyCategoryKinds is the answer from GET /api/v1/money/categories: each

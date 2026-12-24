@@ -65,7 +65,13 @@ it, and every arrangement it was sent, which it answers with after.
 */
 function serve({ canArrange = true }: { canArrange?: boolean } = {}) {
   const asked = { gets: 0, puts: [] as BoardItem[][] };
-  let board = { key: 'design.thing.1', isArranged: false, canArrange, items: [] as BoardItem[] };
+  let board = {
+    key: 'design.thing.1',
+    isArranged: false,
+    canArrange,
+    isLocked: false,
+    items: [] as BoardItem[],
+  };
   stubApi({
     'GET /boards/{key}': () => {
       asked.gets += 1;

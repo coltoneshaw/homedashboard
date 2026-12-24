@@ -18,7 +18,7 @@ interface AddNeededProperties {
   /**
   How many the sheet behind is showing amounts for.
   */
-  shownServings: number;
+  shownServings: number | undefined;
 }
 
 /**
@@ -100,7 +100,7 @@ export function AddNeeded({ opened, onClose, recipeId, date, shownServings }: Ad
       {isLoading ? <Notice kind="loading" title="Loading the recipe" /> : null}
       {!added && recipe ? (
         <Stack gap="md">
-          {shownServings === recipe.baseServings ? null : (
+          {recipe.baseServings === undefined || shownServings === recipe.baseServings ? null : (
             <Text tone="quiet">{`Amounts for ${recipe.baseServings}`}</Text>
           )}
           <Stack gap="sm">

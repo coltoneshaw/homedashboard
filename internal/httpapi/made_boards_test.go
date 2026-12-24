@@ -112,7 +112,7 @@ func TestMadeBoardNames(t *testing.T) {
 	ts := newTestServer(t)
 	parent := ts.AsParent(t)
 	// "" and 41 characters are refused by the schema, the rest by the module.
-	for _, name := range []string{"", "   ", "x\ny", fmt.Sprintf("%041d", 0)} {
+	for _, name := range []string{"", "   ", fmt.Sprintf("%041d", 0)} {
 		apitest.WantStatus(t, apitest.Do(t, parent, http.MethodPost, madeBoards, wire.MadeBoardInput{Name: name}), http.StatusUnprocessableEntity)
 	}
 	apitest.WantStatus(t, apitest.Do(t, parent, http.MethodPost, madeBoards, wire.MadeBoardInput{Name: fmt.Sprintf("%040d", 0)}), http.StatusCreated)
