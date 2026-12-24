@@ -36,8 +36,8 @@ type HouseSpeaker struct {
 	NeedsPin  bool   `json:"needsPin"`
 }
 
-// HouseCamera is a camera. No picture is sent: the address of a camera never
-// leaves the server.
+// HouseCamera is a camera. The list carries no picture and no address: the
+// picture is GET /house/cameras/{id}/snapshot, which the server fetches.
 type HouseCamera struct {
 	ID   string `json:"id" minLength:"3" maxLength:"120"`
 	Name string `json:"name"`
@@ -146,4 +146,23 @@ type HouseThermostatInput struct {
 // HouseThingInput says whether changing a thing asks for a parent's PIN.
 type HouseThingInput struct {
 	NeedsPin bool `json:"needsPin"`
+}
+
+// HouseThing is one thing a parent can choose the PIN for, as Admin lists it.
+type HouseThing struct {
+	ID   string `json:"id" minLength:"3" maxLength:"120"`
+	Name string `json:"name"`
+	// Kind is what it is.
+	Kind string `json:"kind" enum:"light,scene,speaker,lock,garage,climate" tstype:"'light' | 'scene' | 'speaker' | 'lock' | 'garage' | 'climate'"`
+	// Room is the room's name, for a light or a speaker that has one.
+	Room     string `json:"room,omitempty"`
+	NeedsPin bool   `json:"needsPin"`
+	// IsGone says Home Assistant no longer has it. Its choice is kept, and
+	// is back when it returns; it is not on any screen and cannot be changed.
+	IsGone bool `json:"isGone"`
+}
+
+// HouseThingList is every thing a parent can choose the PIN for.
+type HouseThingList struct {
+	Things []HouseThing `json:"things"`
 }

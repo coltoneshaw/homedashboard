@@ -18,6 +18,7 @@ export function TasksAdmin() {
   const change = useChangeTask();
   const remove = useRemoveTask();
   // A new task starts on the first person: the list never shows nobody picked.
+  // Until the server has named the family there is nobody, and nothing is sent.
   const blank: TaskRow = {
     id: '',
     title: '',
@@ -61,7 +62,11 @@ export function TasksAdmin() {
             { kind: 'date', key: 'due', label: 'Due' },
             { kind: 'textarea', key: 'note', label: 'Note' },
           ]}
-          onAdd={(row) => add.mutateAsync(inputOf(row))}
+          onAdd={(row) =>
+            row.personId === ''
+              ? Promise.reject(new Error('Pick who it is for.'))
+              : add.mutateAsync(inputOf(row))
+          }
           onSave={(row) => {
             const task = items.find((each) => String(each.id) === row.id);
             if (!task) return;

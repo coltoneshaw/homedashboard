@@ -1,7 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import { api } from '@/lib/api';
 import { qk } from '@/lib/queryKeys';
-import { samplePeople } from '@/shared/ds';
 
 /**
 One of the family, as a "Who" field offers them.
@@ -12,15 +11,9 @@ interface PersonRow {
   color: string;
 }
 
-const sample: readonly PersonRow[] = samplePeople.map((person) => ({
-  id: String(person.id),
-  name: person.name,
-  color: person.color,
-}));
-
 /**
-The family, for every section that asks "who": the people the server keeps,
-or the sample family when there is no server to ask.
+The family, for every section that asks "who": the people the server keeps.
+Until it answers, or when it fails, there is nobody to choose.
 */
 export function useAdminPeople(): readonly PersonRow[] {
   const query = useQuery({
@@ -30,7 +23,7 @@ export function useAdminPeople(): readonly PersonRow[] {
     // Shorter than the default: each face's number moves at midnight, and no event names people then.
     staleTime: 30_000,
   });
-  if (!query.data) return sample;
+  if (!query.data) return [];
   return query.data.people.map((person) => ({
     id: String(person.id),
     name: person.name,

@@ -575,6 +575,13 @@ export function DesignPage() {
               use="One thing to do, in every list. The whole row is the button."
             >
               <TickRow
+                label="Feed the dogs"
+                isDone={false}
+                onChange={() => undefined}
+                isLocked
+                lockedNote="Fi's job"
+              />
+              <TickRow
                 label="Take out the bins"
                 isDone={done['bins'] ?? false}
                 onChange={(isDone) => {

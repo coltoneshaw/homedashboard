@@ -21,7 +21,6 @@ One card for each person in the family, as the server lists them.
 */
 function usePersonChoices() {
   const family = useFamily();
-  if (family.isSample) return [];
   return family.people.map((person) => ({
     id: `${PERSON_TILE}:${String(person.id)}`,
     label: person.name,

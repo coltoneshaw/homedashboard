@@ -3,6 +3,7 @@ package home
 import (
 	"context"
 	"fmt"
+	"slices"
 
 	"github.com/coltoneshaw/homedashboard/internal/store"
 )
@@ -56,13 +57,25 @@ func Bank(ctx context.Context, d Deps) (StarBank, error) {
 	if err != nil {
 		return StarBank{}, fmt.Errorf("home: star bank: %w", err)
 	}
+	people, err := d.DB.PeopleList(ctx, true)
+	if err != nil {
+		return StarBank{}, fmt.Errorf("home: star bank: %w", err)
+	}
+	lights := Lights(balance, earns)
+	// A light never names someone who has been switched off: it stays lit,
+	// as a star nobody in particular earned.
+	for i, id := range lights {
+		if id != 0 && !slices.ContainsFunc(people, func(p store.Person) bool { return p.ID == id }) {
+			lights[i] = 0
+		}
+	}
 	return StarBank{
 		Balance:       balance,
 		SpentThisWeek: spent,
 		SpinCost:      rules.SpinCost,
 		StarsToSpin:   max(0, rules.SpinCost-balance),
 		AddedThisWeek: added,
-		Lights:        Lights(balance, earns),
+		Lights:        lights,
 	}, nil
 }
 

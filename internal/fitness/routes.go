@@ -364,7 +364,7 @@ func newWorkoutOf(in wire.FitnessWorkoutInput, today dates.Date) (newWorkout, er
 	}
 	// The wire holds the length of what was typed, and cleaning only takes
 	// characters away, so a cleaned title and name never grow past it.
-	n := newWorkout{PersonID: in.PersonID, Day: day, Kind: in.Kind, Title: plainText(in.Title)}
+	n := newWorkout{PersonID: in.PersonID, Day: day, Kind: in.Kind, Title: plainText(in.Title), Source: sourceHand}
 	switch in.Kind {
 	case kindRun:
 		if in.HundredthMiles < 1 || in.Seconds < 1 {

@@ -167,8 +167,8 @@ describe('the To do tile', () => {
 describe('what is done today', () => {
   it('is under Done in the sheet, outside the count, and unticks', async () => {
     const { unticks } = show({ at: OPEN });
-    const sheet = await screen.findByRole('dialog');
-    const group = await within(sheet).findByRole('region', { name: 'Done' });
+    // The sheet is drawn again once the family is named: take it once its rows are in.
+    const group = await screen.findByRole('region', { name: 'Done' });
     const box = within(group).getByRole('checkbox', { name: /Make my bed/ });
     expect(box).toBeChecked();
     await userEvent.click(box);
@@ -211,22 +211,33 @@ describe('the list sheet', () => {
 
   it('puts Add at the top, above the groups', async () => {
     show({ at: OPEN });
-    const sheet = await screen.findByRole('dialog');
-    const add = await within(sheet).findByRole('textbox', { name: 'New to-do' });
+    const add = await screen.findByRole('textbox', { name: 'New to-do' });
+    const sheet = screen.getByRole('dialog');
     const first = within(sheet).getByRole('heading', { name: 'Overdue' });
     expect(add.compareDocumentPosition(first) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
   it('asks the server only once it is open, and ticks', async () => {
     const { ticks } = show({ at: OPEN });
-    const sheet = await screen.findByRole('dialog');
-    const box = await within(sheet).findByRole('checkbox', { name: /Pack for camp/ });
+    const box = await screen.findByRole('checkbox', { name: /Pack for camp/ });
     await userEvent.click(box);
     await waitFor(() => {
       expect(ticks).toEqual(['task:3']);
     });
   });
 });
+
+/**
+The sheet opened by the address, once it shows `text`: it is drawn again when
+the family is named, so the first one found may be gone.
+*/
+function sheetWith(text: string) {
+  return waitFor(() => {
+    const open = screen.getByRole('dialog');
+    within(open).getByText(text);
+    return open;
+  });
+}
 
 describe('what the server says about a notice and a done to-do', () => {
   it.each([
@@ -272,8 +283,8 @@ describe('what the server says about a notice and a done to-do', () => {
       list: personTodoList({ left: 2, notices: [notice] }),
       at: OPEN,
     });
-    const sheet = await screen.findByRole('dialog');
-    const title = await within(sheet).findByText(notice.title);
+    const sheet = await sheetWith(notice.title);
+    const title = within(sheet).getByText(notice.title);
     const row = title.closest('div');
     if (!row?.parentElement) throw new TypeError('no row');
     expect(within(row.parentElement).getByText(says)).toBeVisible();
@@ -304,7 +315,7 @@ describe('what the server says about a notice and a done to-do', () => {
       at: OPEN,
       more: { 'GET /todos': () => todoList({ items: [ticked], list: personTodoList() }) },
     });
-    const sheet = await screen.findByRole('dialog');
-    expect(await within(sheet).findByText(says)).toBeVisible();
+    const sheet = await sheetWith(says);
+    expect(within(sheet).getByText(says)).toBeVisible();
   });
 });

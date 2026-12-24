@@ -28,9 +28,10 @@ describe('WeekTile', () => {
     fitLayout(fitRow + fitGap + fitLine);
     stubApi({ ...choresStubs(), 'GET /people': family });
     renderUi(<WeekTile size="2x1" />);
-    const rows = await screen.findByRole('list', { name: "Each person's jobs" });
+    // The rows are fitted once the server has named the people.
+    expect(await screen.findByRole('button', { name: 'Show all 3 people' })).toBeVisible();
+    const rows = screen.getByRole('list', { name: "Each person's jobs" });
     expect(rows.children).toHaveLength(1);
-    expect(screen.getByRole('button', { name: 'Show all 3 people' })).toBeVisible();
   });
 
   it.each([

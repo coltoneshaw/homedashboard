@@ -123,7 +123,7 @@ func WithOutside(realAddress, fake string) Option {
 // replaces it. A new integration's address belongs here.
 var realSystems = []string{
 	"https://api.ynab.com", "https://app.ynab.com",
-	"https://accounts.google.com", "https://oauth2.googleapis.com", "https://www.googleapis.com",
+	"https://accounts.google.com", "https://oauth2.googleapis.com", "https://www.googleapis.com", "https://www.strava.com",
 	"https://feeds.npr.org", "https://feeds.bbci.co.uk", "https://www.pbs.org",
 	"https://query1.finance.yahoo.com", "https://query2.finance.yahoo.com",
 }
