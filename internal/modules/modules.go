@@ -281,7 +281,10 @@ func New(deps home.Deps) *Registry {
 		},
 		{
 			ID: "chores", Name: "Chores", About: "Jobs, stars and what is up for grabs.",
-			Pages:    []Page{{Path: "/chores"}},
+			Pages: []Page{
+				{Path: "/chores"},
+				{Path: "/chores/travel", Key: "travel", Name: "Travel", Under: "/chores", Closed: true},
+			},
 			Services: []any{chores.New(deps.For("chores")), rewards.New(deps.For("chores"))},
 		},
 		{
