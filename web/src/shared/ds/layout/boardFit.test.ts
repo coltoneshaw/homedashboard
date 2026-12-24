@@ -611,6 +611,32 @@ describe('planBoard', () => {
     );
   });
 
+  it('a tile that would cross the page end never takes a larger size', () => {
+    // On the wall the 1x3 would cross the page end; it offers 6x1, which fits
+    // the row left but is larger than its own size: it is not taken.
+    const sizes: TileSize[] = ['4x2', '2x2', '1x3', '2x2', '3x1', '2x2', '4x1'];
+    const offers: Offer[] = [
+      { sizes: ['4x2', '4x1'] },
+      { sizes: ['2x2', '3x2'] },
+      { sizes: ['1x3', '6x1'] },
+      { sizes: ['2x2'] },
+      { sizes: ['3x1', '1x3'] },
+      { sizes: ['2x2', '4x2'] },
+      { sizes: ['4x1', '2x3'] },
+    ];
+    const plan = planBoard({ room: rooms.wall, sizes, offers, rows: 'fit' });
+    expect(plan.sizes[2]).toBe('1x3');
+  });
+
+  it('a lone tile on the last page never grows into a size a parent keeps', () => {
+    const offers = houseOffers.map((offer, at): Offer =>
+      at === 4 ? { sizes: ['1x1', '2x1', '2x2'], lastSizes: ['2x2'] } : offer,
+    );
+    expect(drawn(planBoard({ room: rooms.small, sizes: house, offers, rows: 'fit' }))).toBe(
+      '2x2 2x2 2x1 2x1 2x1',
+    );
+  });
+
   it('a lone tile on the last page that offers one size stays as it is', () => {
     const offers = houseOffers.map((offer, at): Offer => (at === 4 ? { sizes: ['1x1'] } : offer));
     expect(drawn(planBoard({ room: rooms.small, sizes: house, offers, rows: 'fit' }))).toBe(

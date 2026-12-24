@@ -338,12 +338,13 @@ function FittedGrid({
       : tiles;
   // More columns, only narrower, when as many as the width counts would drop
   // a wide tile under a tall one and leave the room beside it empty: the
-  // fewest that do not. Read from the tiles' own sizes, so what grows never
-  // changes the columns.
+  // fewest that do not. Read from the tiles' own sizes and order, never the
+  // plan's: the plan reads the columns, so columns read from it could flip
+  // the two back and forth. What grows never changes the columns either.
   const columns =
-    measured !== undefined && hasHoles(sizes, measured.natural)
+    measured !== undefined && hasHoles(own, measured.natural)
       ? Array.from({ length: most - measured.natural }, (_, at) => measured.natural + at + 1).find(
-          (count) => !hasHoles(sizes, count),
+          (count) => !hasHoles(own, count),
         )
       : undefined;
   // Rows given to growing tiles past their size, by their place among the tiles.

@@ -517,7 +517,12 @@ function packOnPages(
     const smaller =
       offer && forced[at] === undefined
         ? offer.sizes
-            .filter((each) => !offer.lastSizes?.includes(each) && isWholeOn(firstFit(each), page))
+            .filter(
+              (each) =>
+                areaOf(each) < areaOf(size) &&
+                !offer.lastSizes?.includes(each) &&
+                isWholeOn(firstFit(each), page),
+            )
             .toSorted((a, b) => areaOf(b) - areaOf(a))[0]
         : undefined;
     if (smaller) {
@@ -616,8 +621,12 @@ export function planBoard({
   }
   // Left alone on the last page, it takes the largest size it offers that
   // keeps every tile on its page: a page of one small tile wastes the page.
-  const grown = (offers[lone]?.sizes ?? [])
-    .filter((size) => areaOf(size) > areaOf(plan.sizes[lone] ?? '1x1'))
+  const loneOffer = offers[lone];
+  const grown = (loneOffer?.sizes ?? [])
+    .filter(
+      (size) =>
+        areaOf(size) > areaOf(plan.sizes[lone] ?? '1x1') && !loneOffer?.lastSizes?.includes(size),
+    )
     .toSorted((a, b) => areaOf(b) - areaOf(a))
     .map((size) => packOnPages(sizes, offers, room.columns, shown, { [lone]: size }))
     .find((tried) => {

@@ -28,8 +28,11 @@ beforeEach(() => {
     return new Proxy(style, {
       get(target, key) {
         if (key === 'getPropertyValue') {
+          // The grid's own column count (data-cols) wins over the width's, as in the CSS.
           return (name: string) =>
-            name === '--sg-cols' ? String(room.columns) : target.getPropertyValue(name);
+            name === '--sg-cols'
+              ? (element.dataset['cols'] ?? String(room.columns))
+              : target.getPropertyValue(name);
         }
         if (key === 'rowGap') return `${String(room.gap)}px`;
         const value: unknown = Reflect.get(target, key);
@@ -376,5 +379,48 @@ describe('a tile on a fitted board writes its place', () => {
     const placeOf = (text: string) =>
       getByText(text).closest<HTMLElement>('[data-sized]')?.dataset['place'];
     expect([placeOf('one'), placeOf('two')]).toEqual(['0', '1']);
+  });
+});
+
+describe('the same room settles on one layout', () => {
+  it('columns and the plan never flip each other on every read', () => {
+    // 1440x900: five columns by width. Four tiles that have a hole at five,
+    // the second and third offering smaller sizes.
+    Object.assign(room, { space: 692, columns: 5, gap: 12, unit: 188, cell: 270, least: 200 });
+    const reads: (() => void)[] = [];
+    vi.stubGlobal(
+      'ResizeObserver',
+      class {
+        observe = vi.fn();
+        unobserve = vi.fn();
+        disconnect = vi.fn();
+        constructor(read: () => void) {
+          reads.push(read);
+        }
+      },
+    );
+    const sizes: TileSize[] = ['2x2', '2x2', '1x1', '2x2'];
+    const offers = [
+      { sizes: ['2x2'] as TileSize[] },
+      { sizes: ['2x3', '2x2', '1x3', '1x2', '2x1'] as TileSize[] },
+      { sizes: ['1x1', '2x1', '2x2'] as TileSize[] },
+      { sizes: ['2x2'] as TileSize[] },
+    ];
+    const { container } = renderUi(
+      <TileGrid fits rows="fit" most={6} sizes={sizes} offers={offers}>
+        {sizes.map((_size, at) => (
+          <div key={at} data-sized="" />
+        ))}
+      </TileGrid>,
+    );
+    const grid = () => container.querySelector<HTMLElement>('[data-fitted][data-fill]');
+    const seen = new Set<string>();
+    for (let read = 0; read < 6; read++) {
+      act(() => {
+        for (const each of reads) each();
+      });
+      seen.add(grid()?.dataset['cols'] ?? 'none');
+    }
+    expect(seen.size).toBe(1);
   });
 });

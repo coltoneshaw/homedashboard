@@ -12,7 +12,7 @@ import {
   TileGrid,
   tileSpan,
 } from '@/shared/ds';
-import type { DayStripBar, TileFrame } from '@/shared/ds';
+import type { DayStripBar, Offer, TileFrame } from '@/shared/ds';
 import { AddSquare } from './AddSquare';
 import { MoveControls, ResizeCorner } from './ArrangeControls';
 import { BoardPages } from './BoardPages';
@@ -21,6 +21,7 @@ import { FrameContext, framedSubject, subjectOf } from './frame';
 import { offeredOn } from './offers';
 import { useNotices } from './useNotices';
 import type { BoardSubject, Frame, TileBox } from './frame';
+import { fitOffers } from './fitOffers';
 import { useRegistry } from './registry';
 import { hoursOn, isOn, scheduleWords, shownAt } from './schedule';
 import { ScheduleDialog } from './ScheduleDialog';
@@ -150,6 +151,13 @@ function Slot({
       <TileFrameContext value={place}>{widget.render(placement)}</TileFrameContext>
     </FrameContext>
   );
+}
+
+/**
+The grid's offers, when there are any.
+*/
+function withOffers(offers: Offer[] | undefined): { offers?: Offer[] } {
+  return offers ? { offers } : {};
 }
 
 /**
@@ -329,17 +337,15 @@ export function Board({
               sizes: shown
                 .filter((placement) => isHeld || registry.widget(placement.widget))
                 .map((placement) => placement.size),
-              ...(!isHeld && {
-                offers: shown.flatMap((placement) => {
-                  const widget = registry.widget(placement.widget);
-                  return widget
-                    ? {
-                        sizes: widget.sizes,
-                        ...(widget.lastSizes && { lastSizes: widget.lastSizes }),
-                      }
-                    : [];
+              // Only the board's own defaults are fitted to the page (fitOffers).
+              ...withOffers(
+                fitOffers({
+                  shown,
+                  widget: registry.widget,
+                  isArranged: layout.isArranged,
+                  isHeld,
                 }),
-              }),
+              ),
             })}
       >
         {shown.map((placement) => {

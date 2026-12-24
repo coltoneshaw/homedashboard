@@ -434,7 +434,13 @@ export function measureEmptyPages() {
   const pitch = (Number.parseFloat(style.getPropertyValue('--row-fit')) || 1) + gap;
   const columns = style.gridTemplateColumns.split(' ').length;
   const cell = (grid.clientWidth + gap) / columns;
-  const shown = Math.max(1, Math.floor((room.clientHeight + gap) / pitch));
+  // The room's height less its padding, as the board measures it (useRoom).
+  const frame = getComputedStyle(room);
+  const space =
+    room.clientHeight -
+    (Number.parseFloat(frame.paddingTop) || 0) -
+    (Number.parseFloat(frame.paddingBottom) || 0);
+  const shown = Math.max(1, Math.floor((space + gap) / pitch));
   // The first row and column are where the highest and leftmost tiles start,
   // wherever the board has scrolled to.
   const boxes = [...grid.querySelectorAll(':scope > [data-sized]')].map((tile) => ({
