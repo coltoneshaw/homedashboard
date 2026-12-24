@@ -467,6 +467,24 @@ Run it from the folder that holds `deploy/` (with the downloaded file, `-f compo
 
 A Mealie you already run elsewhere works the same way: leave the profile off and type its address.
 
+### Read to me (optional)
+
+Read to me reads a sentence aloud on the wall. The voice is [Piper](https://github.com/OHF-Voice/piper1-gpl), an open-source speech engine that runs in your own house, so no sentence leaves it. The stack carries it, off by default: with its profile unnamed nothing is built, fetched or run.
+
+```bash
+docker compose -f deploy/compose.yml --profile speech up -d
+```
+
+Run it from the folder that holds `deploy/` (with the downloaded file, `-f compose.yml`) and use the same `--profile speech` on every later `up` and `down`.
+
+**The first start builds it, which takes some minutes, and needs the network once.** There is no published image: Compose builds the service on your host from Piper's own Dockerfile, at one pinned release (v1.9.2, by its full commit), then a one-shot service fetches the voice into the `speech-data` volume. Plan on roughly 5 to 15 minutes and about 1.5 GB downloaded for the build and a 64 MB voice, depending on the host and its connection (an estimate, not a measurement). After that it starts at once and works with no network. To update Piper, change the pinned commit in `compose.yml` and run `up -d --build`.
+
+Then, in Admin, switch on Read to me under Modules (it is off until a parent does) and open it under Integrations. The address is already `http://speech:5000`, and the voice is the one below. When the check passes, screens may show Read. No port is published and the service has no secret.
+
+**The voice.** The default is `en_US-kristin-medium`, a single American English voice that is in the public domain (recorded for LibriVox; the voice card is at [huggingface.co/rhasspy/piper-voices](https://huggingface.co/rhasspy/piper-voices/blob/main/en/en_US/kristin/medium/MODEL_CARD)). Check a voice's license on its card before using it: some Piper voices are not open (the popular `lessac` voice is not, and the `ryan` voice is non-commercial). To use another, set `SPEECH_VOICE` in `.env` beside `compose.yml` to its name (the list is at [rhasspy/piper-voices](https://huggingface.co/rhasspy/piper-voices/tree/main)), type the same name in Read to me's settings in Admin, and run `docker compose -f deploy/compose.yml --profile speech up -d` again: the one-shot fetches the new voice and the service restarts on it.
+
+Piper is GPL-3.0. The app only talks to it over HTTP, in a container of its own. A wall needs a working sound output and, on some browsers, a tap: see `docs/kiosk.md`, "Sound on a wall".
+
 ### Trying it with the stand-ins
 
 `deploy/compose.staging.yml` is an overlay that runs the app beside the stand-in YNAB and Google Calendar (`cmd/mock`, made-up data), so a build can be tried with no account and no client id or secret. The stand-ins are the `mock` target of the repository's Dockerfile and are not in the published image, so this needs a checkout (of the tag you want to try):
