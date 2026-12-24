@@ -72,7 +72,7 @@ func TestPagesAreSentToWhoMaySeeThem(t *testing.T) {
 	// Given to one child, it is his and still nobody else's.
 	events := ts.Published(t)
 	rule("money.page", wire.VisibilityInput{Audience: "people", PersonIDs: []int64{fi}})
-	if got := events(); !slices.Equal(got, []string{"visibility.updated: visibility,modules,todos,people,dashboard,log,calendar,chores,goals,movies,money,me,idle"}) {
+	if got := events(); !slices.Equal(got, []string{"visibility.updated: visibility,modules,todos,people,dashboard,log,calendar,chores,goals,house,movies,money,me,idle"}) {
 		t.Fatalf("a rule on a page told %v", got)
 	}
 	want("the child it was given to", ts.AsPerson(t, fi), "money", "/money")
