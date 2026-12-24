@@ -259,6 +259,7 @@ export interface Routes {
   'PUT /goals/{id}/steps/{stepId}': { path: { id: number; stepId: number }; body: GoalStepSet; response: GoalDetail };
   'GET /health': { response: Health };
   'GET /house': { response: House };
+  'GET /house/cameras/{id}/snapshot': { path: { id: string }; response: Blob };
   'PUT /house/doors/{id}': { path: { id: string }; body: HouseLockInput; response: House };
   'PUT /house/garage': { body: HouseGarageInput; response: House };
   'PUT /house/lights/{id}': { path: { id: string }; body: HouseSwitch; response: House };
@@ -269,11 +270,13 @@ export interface Routes {
   'GET /house/things': { response: HouseThingList };
   'PUT /house/things/{id}': { path: { id: string }; body: HouseThingInput; response: House };
   'GET /idle/photos': { response: IdlePhotos };
+  'GET /idle/photos/{id}/image': { path: { id: string }; query?: { size?: 'small' | 'medium' | 'large' }; response: Blob };
   'GET /idle/settings': { response: IdleSettings };
   'PUT /idle/settings': { body: IdleSettings; response: IdleSettings };
   'GET /integrations': { response: IntegrationList };
   'GET /integrations/immich/albums': { response: IdleAlbums };
   'GET /integrations/immich/albums/{id}/preview': { path: { id: string }; response: IdlePreview };
+  'GET /integrations/immich/albums/{id}/preview/photos/{photoId}/image': { path: { id: string; photoId: string }; response: Blob };
   'GET /integrations/states': { response: ConnectionStateList };
   'PUT /integrations/{key}': { path: { key: string }; body: IntegrationInput; response: Integration };
   'DELETE /integrations/{key}/accounts/{personId}': { path: { key: string; personId: number }; response: Integration };
@@ -289,6 +292,7 @@ export interface Routes {
   'GET /log': { query: { before?: number; limit?: number; personId: number }; response: PersonLog };
   'PUT /log/seen': { body: PersonLogSeenInput; response: PersonLogSeen };
   'GET /logs': { query?: { code?: string; kind?: string; level?: string; limit?: number; module?: string; q?: string; source?: 'api' | 'sync' | 'service'; subject?: string }; response: LogList };
+  'GET /logs/export': { query?: { code?: string; kind?: string; level?: string; module?: string; q?: string; source?: 'api' | 'sync' | 'service'; subject?: string }; response: Blob };
   'GET /made-boards': { response: MadeBoardList };
   'POST /made-boards': { body: MadeBoardInput; response: MadeBoard };
   'DELETE /made-boards/{key}': { path: { key: string }; response: void };
@@ -306,6 +310,7 @@ export interface Routes {
   'PUT /meals/prep/{id}/person': { path: { id: number }; body: GiveMealPrep; response: MealPlanPrep };
   'GET /meals/recipes': { response: MealRecipeList };
   'GET /meals/recipes/{id}': { path: { id: number }; query?: { servings?: number }; response: MealRecipe };
+  'GET /meals/recipes/{id}/image': { path: { id: number }; query?: { size?: 'card' | 'full' }; response: Blob };
   'PUT /meals/recipes/{id}/ours': { path: { id: number }; body: SetMealRecipeOurs; response: MealRecipe };
   'GET /meals/stock': { response: MealStockList };
   'POST /meals/stock': { body: AddMealStock; response: MealStockItem };
@@ -324,6 +329,7 @@ export interface Routes {
   'GET /movies/films/{id}': { path: { id: number }; response: FilmDetail };
   'POST /movies/films/{id}/ask': { path: { id: number }; response: FilmDetail };
   'POST /movies/films/{id}/no': { path: { id: number }; response: FilmDetail };
+  'GET /movies/films/{id}/poster': { path: { id: number }; response: Blob };
   'POST /movies/films/{id}/yes': { path: { id: number }; response: FilmDetail };
   'GET /movies/friday': { response: Friday };
   'PUT /movies/friday': { body: FridayInput; response: Friday };
@@ -398,6 +404,17 @@ export interface Routes {
   'PUT /visibility/{thing}': { path: { thing: string }; body: VisibilityInput; response: Visibility };
   'GET /weather': { response: Weather };
 }
+
+// The routes that answer bytes, not JSON: `apiBlob()` takes these and `api()` takes
+// the rest.
+export type BytesRoute =
+  | 'GET /house/cameras/{id}/snapshot'
+  | 'GET /idle/photos/{id}/image'
+  | 'GET /integrations/immich/albums/{id}/preview/photos/{photoId}/image'
+  | 'GET /logs/export'
+  | 'GET /meals/recipes/{id}/image'
+  | 'GET /movies/films/{id}/poster';
+export type JsonRoute = Exclude<keyof Routes, BytesRoute>;
 
 // What each write makes stale: the topics its operation declares with kit.Tells
 // or kit.Touches. `useChange` reads the queries under them again once the
