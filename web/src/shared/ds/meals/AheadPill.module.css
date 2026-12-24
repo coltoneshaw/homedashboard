@@ -9,6 +9,9 @@
 .pill {
   composes: hit from '../internal/press.module.css';
   cursor: pointer;
+
+  /* A Badge clips what grows past it, and a clipped hit area takes no taps. */
+  overflow: visible;
 }
 
 .words {

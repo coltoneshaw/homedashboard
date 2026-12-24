@@ -96,6 +96,10 @@ describe('touch size', () => {
     expect(css).toContain('min-height: var(--press);');
   });
 
+  it('a pill opens its overflow, or its Badge clips the hit area it grows', () => {
+    expect(source('meals/AheadPill.module.css')).toMatch(/\.pill \{[^}]*overflow: visible;/);
+  });
+
   it.each(['meals/AheadPill.module.css', 'meals/DinnerMarks.module.css'])(
     '%s takes its size from the press classes',
     (file) => {
