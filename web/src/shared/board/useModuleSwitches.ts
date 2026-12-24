@@ -91,7 +91,6 @@ interface Said {
   /**
   Every widget this reader may see a tile of, from the server's own answer:
   undefined until it answers (what was remembered holds only the modules).
-  An answer without the list sends none.
   */
   widgets?: readonly string[];
 }
@@ -101,7 +100,7 @@ function saidTo(
   session: Session | undefined,
 ): Said | undefined {
   if (switches.data) {
-    return { modules: switches.data.modules, isTheirs: true, widgets: switches.data.widgets ?? [] };
+    return { modules: switches.data.modules, isTheirs: true, widgets: switches.data.widgets };
   }
   if (!switches.isPending) return undefined;
   const reader = session === undefined ? remembered(LAST_READER) : readerKey(session);

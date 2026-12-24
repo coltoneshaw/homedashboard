@@ -216,18 +216,8 @@ describe('the widgets the server sends a reader', () => {
       says: 'Widgets: a.clock, a.money',
     },
     { name: 'none when it sends none', widgets: [], says: 'Widgets: none' },
-    { name: 'none when an old server sends no list', widgets: undefined, says: 'Widgets: none' },
   ])('holds $name', async ({ widgets, says }) => {
-    const answer = moduleList({ modules: listed });
-    stubApi({
-      'GET /modules': () => {
-        if (widgets === undefined) {
-          const { widgets: _left, ...rest } = answer;
-          return rest;
-        }
-        return { ...answer, widgets };
-      },
-    });
+    stubApi({ 'GET /modules': () => moduleList({ modules: listed, widgets }) });
     renderUi(
       <RegistryProvider modules={[manifest]}>
         <Widgets />

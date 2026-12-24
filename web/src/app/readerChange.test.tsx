@@ -24,7 +24,7 @@ parent, never to a signed-in kid, and so does the Everyone's day tile.
 */
 function manifestFor(who: Who): ModuleList {
   const module = { about: '', isEnabled: true, isCore: false };
-  const every = moduleList().widgets ?? [];
+  const every = moduleList().widgets;
   return moduleList({
     widgets: who === 'wall' ? every : every.filter((id) => id !== 'calendar.day'),
     modules: [
@@ -63,7 +63,7 @@ function wallServer() {
       wall.manifestReads += 1;
       const answer = manifestFor(wall.who);
       if (!wall.isHeld) return answer;
-      return new Promise<{ modules: Module[] }>((resolve) => {
+      return new Promise<{ modules: Module[]; widgets: string[] }>((resolve) => {
         wall.release = () => {
           resolve(answer);
         };
