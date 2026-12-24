@@ -161,7 +161,7 @@ interface AmountField<Values> extends Shown<Values> {
 
 interface DurationField<Values> extends Shown<Values> {
   /**
-  A length of time typed as minutes and seconds ("9:01") and held as whole seconds in a plain
+  A length of time typed as minutes and seconds ("9:01"), or hours too ("1:02:05"), and held as whole seconds in a plain
   string ("541"), empty when nothing is typed. Plain digits are seconds. Made for a group row.
   */
   kind: 'duration';
@@ -175,6 +175,14 @@ interface DurationField<Values> extends Shown<Values> {
   min: number;
   max: number;
 }
+
+/**
+A field of a set. Its `isShown` sees the set and the row the sets sit in, so a set's reps or
+seconds can follow the row's own choice.
+*/
+type InSet<Field, Row> = Field extends unknown
+  ? Omit<Field, 'isShown'> & { isShown?: (set: SetRow, row: Row) => boolean }
+  : never;
 
 interface SetsField<Values> extends Shown<Values> {
   /**
@@ -207,14 +215,12 @@ interface SetsField<Values> extends Shown<Values> {
   */
   blank: SetRow;
   /**
-  What one set asks, side by side from 768 wide and stacked below.
+  What one set asks: a column each in one row at every width, named once above the rows.
   */
-  fields: readonly (
-    | AmountField<SetRow>
-    | DurationField<SetRow>
-    | WordsField<SetRow>
-    | ChoiceField<SetRow>
-  )[];
+  fields: readonly InSet<
+    AmountField<SetRow> | DurationField<SetRow> | WordsField<SetRow> | ChoiceField<SetRow>,
+    Values
+  >[];
   /**
   The sets to start with when it is opened empty, from the row it sits in: five sets of five
   from a row that says "5 sets, 5 reps". Left out, it opens with none.
@@ -469,7 +475,8 @@ function problemWith<Values>(
       const isWrong = setRowsOf(value).some((set) =>
         spec.fields.some(
           (each) =>
-            (each.isShown?.(set) ?? true) && problemWith(each, set[each.key], set) !== undefined,
+            (each.isShown?.(set, draft as unknown as GroupRow) ?? true) &&
+            problemWith(inSetOf(each), set[each.key], set) !== undefined,
         ),
       );
       return isWrong ? `Check each ${spec.rowName}` : undefined;
@@ -513,12 +520,17 @@ function setRowsOf(value: unknown): SetRow[] {
 }
 
 /**
+A field of a set as an ordinary field: its `isShown` is read first, by the caller, with the row.
+*/
+function inSetOf(each: SetsField<GroupRow>['fields'][number]): FormField<SetRow> {
+  return each as unknown as FormField<SetRow>;
+}
+
+/**
 A sets field without the row it sits in, once its row is no longer a type parameter.
 */
-function setsOf(field: {
-  kind: 'sets';
-}): SetsField<SetRow> & { starts?: (row: GroupRow) => readonly SetRow[] } {
-  return field as unknown as SetsField<SetRow> & { starts?: (row: GroupRow) => readonly SetRow[] };
+function setsOf(field: { kind: 'sets' }): SetsField<GroupRow> {
+  return field as unknown as SetsField<GroupRow>;
 }
 
 /**
@@ -541,7 +553,12 @@ function askedOf(spec: GroupSpec, row: GroupRow): readonly FormField<GroupRow>[]
 Whole seconds as minutes and seconds: 541 is "9:01".
 */
 function clockOfSeconds(seconds: number): string {
-  return `${String(Math.floor(seconds / 60))}:${String(seconds % 60).padStart(2, '0')}`;
+  const minutes = Math.floor(seconds / 60) % 60;
+  const hours = Math.floor(seconds / 3600);
+  const rest = String(seconds % 60).padStart(2, '0');
+  return hours > 0
+    ? `${String(hours)}:${String(minutes).padStart(2, '0')}:${rest}`
+    : `${String(minutes)}:${rest}`;
 }
 
 /**
@@ -550,10 +567,14 @@ nothing for nothing, and what was typed for anything else so it can be called wr
 */
 function secondsHeldOf(text: string): string {
   const typed = text.trim();
-  const [, minutes, seconds] = /^(\d+):([0-5]\d)$/.exec(typed) ?? [];
-  return minutes === undefined || seconds === undefined
-    ? typed
-    : String(Number(minutes) * 60 + Number(seconds));
+  const [, first, second, third] = /^(\d+):([0-5]\d)(?::([0-5]\d))?$/.exec(typed) ?? [];
+  if (first === undefined || second === undefined) return typed;
+  // "1:02:05" is hours, minutes and seconds; "9:01" is minutes and seconds.
+  const [hours, minutes, seconds] =
+    third === undefined
+      ? [0, Number(first), Number(second)]
+      : [Number(first), Number(second), Number(third)];
+  return String(hours * 3600 + minutes * 60 + seconds);
 }
 
 /**
@@ -590,6 +611,10 @@ function DurationInput({ field, words, error, write, ariaLabel }: DurationInputP
       onChange={(event) => {
         setTyped(event.currentTarget.value);
         write(secondsHeldOf(event.currentTarget.value));
+      }}
+      // A valid time is drawn as the clock when the box is left, so 45 reads 0:45 and 90 reads 1:30.
+      onBlur={() => {
+        setTyped(durationShownOf(secondsHeldOf(shown)));
       }}
     />
   );
@@ -670,8 +695,8 @@ interface SetsInputProperties {
 }
 
 /**
-A row's nested list: a quiet button while it is closed, then a row for each set with its fields side
-by side from 768 and stacked below, a remove on each, an add after the last and a button that closes
+A row's nested list: a quiet button while it is closed, then a row for each set: its number, a column
+for each field (named once above the rows) and a remove, at every width, an add after the last and a button that closes
 it and clears the sets. A new set starts blank with the cursor in its first field.
 */
 function SetsInput({ field, row, value, hasProblem, write }: SetsInputProperties) {
@@ -695,7 +720,7 @@ function SetsInput({ field, row, value, hasProblem, write }: SetsInputProperties
         kind="quiet"
         h={touchPx}
         onClick={() => {
-          write(field.starts?.(row) ?? []);
+          write(field.starts?.(row).slice(0, field.max) ?? []);
           setOpen(true);
         }}
       >
@@ -705,7 +730,9 @@ function SetsInput({ field, row, value, hasProblem, write }: SetsInputProperties
   }
   const isAtMost = sets.length >= field.max;
   // One row at every width: the number, one column for each field (its name said once, above), the bin.
-  const columns = field.fields.filter((each) => sets.some((set) => each.isShown?.(set) ?? true));
+  const columns = field.fields.filter((each) =>
+    sets.some((set) => each.isShown?.(set, row) ?? true),
+  );
   const rowStyle = {
     display: 'grid',
     alignItems: 'center',
@@ -736,13 +763,13 @@ function SetsInput({ field, row, value, hasProblem, write }: SetsInputProperties
         >
           <Text kind="strong">{index + 1}</Text>
           {columns.map((each) =>
-            (each.isShown?.(set) ?? true) ? (
+            (each.isShown?.(set, row) ?? true) ? (
               <FieldInput
                 key={each.key}
-                field={each}
+                field={inSetOf(each)}
                 draft={set}
                 ariaLabel={`${name} ${String(index + 1)} ${each.label.toLowerCase()}`}
-                error={hasProblem ? problemWith(each, set[each.key], set) : undefined}
+                error={hasProblem ? problemWith(inSetOf(each), set[each.key], set) : undefined}
                 onChange={(next) => {
                   write(sets.map((existing, at) => (at === index ? next : existing)));
                 }}
@@ -1022,7 +1049,7 @@ interface FieldInputProperties<Values> {
   field: FormField<Values>;
   draft: Values;
   /**
-  Names a number or a time by itself, with no label drawn, no stepper arrows and its unit left
+  Names a field by itself, with no label drawn, no stepper arrows on a number and its unit left
   to the column head: for a row whose columns are headed once, above it.
   */
   ariaLabel?: string;
@@ -1055,8 +1082,9 @@ function FieldInput<Values>({
     case 'text': {
       return (
         <TextInput
-          label={field.label}
-          description={field.description}
+          {...(ariaLabel === undefined
+            ? { label: field.label, description: field.description }
+            : { 'aria-label': ariaLabel })}
           required={field.isRequired === true}
           value={words}
           error={error}
@@ -1245,8 +1273,9 @@ function FieldInput<Values>({
       if (field.isSearchable) {
         return (
           <Select
-            label={field.label}
-            {...(field.description && { description: field.description })}
+            {...(ariaLabel === undefined
+              ? { label: field.label, ...(field.description && { description: field.description }) }
+              : { 'aria-label': ariaLabel })}
             disabled={field.isDisabled === true}
             data={[...offered]}
             value={words === '' ? null : words}
@@ -1261,8 +1290,9 @@ function FieldInput<Values>({
       }
       return (
         <NativeSelect
-          label={field.label}
-          {...(field.description && { description: field.description })}
+          {...(ariaLabel === undefined
+            ? { label: field.label, ...(field.description && { description: field.description }) }
+            : { 'aria-label': ariaLabel })}
           disabled={field.isDisabled === true}
           data={[...(typeof field.options === 'function' ? field.options(draft) : field.options)]}
           value={words}

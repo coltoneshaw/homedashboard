@@ -7,9 +7,7 @@ import { Form } from './Form';
 import type { FormField } from './Form';
 
 type Set = Record<'reps' | 'weight', string>;
-// A group row is a type alias, not an interface: an interface has no index signature to match a row.
-// eslint-disable-next-line @typescript-eslint/consistent-type-definitions -- see above
-type Lift = { name: string; reps: string; weight: string; time: string; sets: Set[] };
+type Lift = Record<'name' | 'reps' | 'weight' | 'time', string> & { sets: Set[] };
 interface Workout {
   lifts: Lift[];
 }
@@ -89,6 +87,7 @@ describe('an amount in a group row', () => {
     { name: 'a whole number back in tenths', typed: '255', held: '2550' },
     { name: 'a decimal back in tenths', typed: '252.5', held: '2525' },
     { name: 'nothing as empty, not 0', typed: '', held: '' },
+    { name: 'a zero as "0", not empty (body weight is 0)', typed: '0', held: '0' },
   ])('holds $name', async ({ typed, held }) => {
     const { last } = setup([squat]);
     const box = within(screen.getByRole('group', { name: 'Lift 1' })).getByRole('textbox', {
@@ -160,6 +159,23 @@ describe('a row that opens a list of sets', () => {
     expect(last()?.[0]?.sets).toHaveLength(3);
   });
 
+  it('puts the cursor in the next set after a remove, and on Add after the last', async () => {
+    setup([
+      {
+        ...squat,
+        sets: [
+          { reps: '5', weight: '2500' },
+          { reps: '4', weight: '2500' },
+          { reps: '3', weight: '2500' },
+        ],
+      },
+    ]);
+    await userEvent.click(screen.getByRole('button', { name: 'Remove set 1' }));
+    expect(screen.getByRole('textbox', { name: 'Set 1 reps' })).toHaveFocus();
+    await userEvent.click(screen.getByRole('button', { name: 'Remove set 2' }));
+    expect(screen.getByRole('button', { name: 'Add a set' })).toHaveFocus();
+  });
+
   it('removes a set and keeps the others as they were', async () => {
     const { last } = setup([
       {
@@ -196,8 +212,30 @@ describe('a duration in a group row', () => {
     expect(screen.getByRole('textbox', { name: 'Time' })).toHaveValue('9:01');
   });
 
+  it('shows held seconds past an hour as hours, minutes and seconds', () => {
+    setup([{ ...squat, time: '3725' }]);
+    expect(screen.getByRole('textbox', { name: 'Time' })).toHaveValue('1:02:05');
+  });
+
+  it.each([
+    { typed: '45', drawn: '0:45' },
+    { typed: '90', drawn: '1:30' },
+    { typed: '3725', drawn: '1:02:05' },
+    { typed: '9:01', drawn: '9:01' },
+  ])('draws $typed as $drawn when the box is left', async ({ typed, drawn }) => {
+    const { last } = setup([{ ...squat, time: '60' }]);
+    const box = screen.getByRole('textbox', { name: 'Time' });
+    await userEvent.clear(box);
+    await userEvent.type(box, typed);
+    await userEvent.tab();
+    expect(box).toHaveValue(drawn);
+    expect(last()?.[0]?.time).toBe(String(typed.includes(':') ? 541 : Number(typed)));
+  });
+
   it.each([
     { name: 'minutes and seconds as seconds', typed: '9:01', held: '541' },
+    { name: 'hours, minutes and seconds as seconds', typed: '1:02:05', held: '3725' },
+    { name: 'minutes past 59 as seconds', typed: '75:00', held: '4500' },
     { name: 'plain digits as seconds', typed: '90', held: '90' },
     { name: 'nothing as empty', typed: '', held: '' },
   ])('holds $name', async ({ typed, held }) => {
@@ -212,11 +250,166 @@ describe('a duration in a group row', () => {
   it.each([
     { name: 'words', time: 'soon', says: 'Type minutes and seconds, like 9:01' },
     { name: 'seconds over 59', time: '9:75', says: 'Type minutes and seconds, like 9:01' },
-    { name: 'more than the most', time: '3601', says: 'Time: 0:01 to 60:00' },
+    { name: 'more than the most', time: '3601', says: 'Time: 0:01 to 1:00:00' },
   ])('says $name is wrong on send, and sends nothing', async ({ time, says }) => {
     const { onSubmit } = setup([{ ...squat, time }]);
     await userEvent.click(screen.getByRole('button', { name: 'Save' }));
     expect(await screen.findByText(says)).toBeVisible();
     expect(onSubmit).not.toHaveBeenCalled();
+  });
+});
+
+describe('a field of a set that follows the row', () => {
+  it('is asked only when its isShown, given the set and the row, says so', () => {
+    const onlyForSquat: readonly FormField<Workout>[] = [
+      {
+        kind: 'group',
+        key: 'lifts',
+        label: 'Lifts',
+        rowName: 'lift',
+        addLabel: 'Add a lift',
+        max: 2,
+        maxNote: 'Two lifts at most',
+        blank,
+        fields: [
+          { kind: 'text', key: 'name', label: 'Lift' },
+          {
+            kind: 'sets',
+            key: 'sets',
+            label: 'Each set',
+            rowName: 'set',
+            addLabel: 'Add a set',
+            closeLabel: 'Same every set',
+            max: 3,
+            maxNote: 'Three sets at most',
+            blank: blankSet,
+            fields: [
+              { kind: 'amount', key: 'reps', label: 'Reps', min: 1, max: 99 },
+              {
+                kind: 'amount',
+                key: 'weight',
+                label: 'Weight',
+                min: 0,
+                max: 1000,
+                isShown: (_set, row) => row.name === 'Squat',
+              },
+            ],
+          },
+        ],
+      },
+    ];
+    function Sample({ name }: { name: string }) {
+      const [draft, setDraft] = useState<Workout>({
+        lifts: [{ ...blank, name, sets: [{ reps: '5', weight: '' }] }],
+      });
+      return <Form fields={onlyForSquat} value={draft} onChange={setDraft} onSubmit={vi.fn()} />;
+    }
+    const { unmount } = renderUi(<Sample name="Squat" />);
+    expect(screen.getByRole('textbox', { name: 'Set 1 weight' })).toBeVisible();
+    unmount();
+    renderUi(<Sample name="Pull-up" />);
+    expect(screen.queryByRole('textbox', { name: 'Set 1 weight' })).not.toBeInTheDocument();
+    expect(screen.getByRole('textbox', { name: 'Set 1 reps' })).toBeVisible();
+  });
+});
+
+describe('an amount at a scale of a hundred, and what is pasted', () => {
+  const miles: readonly FormField<Workout>[] = [
+    {
+      kind: 'group',
+      key: 'lifts',
+      label: 'Runs',
+      rowName: 'run',
+      addLabel: 'Add a run',
+      max: 2,
+      maxNote: 'Two runs at most',
+      blank,
+      fields: [
+        {
+          kind: 'amount',
+          key: 'weight',
+          label: 'Distance',
+          min: 0,
+          max: 100,
+          unit: 'mi',
+          scale: 100,
+        },
+      ],
+    },
+  ];
+
+  function run() {
+    const seen: Workout[] = [];
+    function Sample() {
+      const [draft, setDraft] = useState<Workout>({ lifts: [{ ...blank, weight: '' }] });
+      seen.push(draft);
+      return <Form fields={miles} value={draft} onChange={setDraft} onSubmit={vi.fn()} />;
+    }
+    renderUi(<Sample />);
+    return () => seen.at(-1)?.lifts[0]?.weight;
+  }
+
+  it.each([
+    { name: 'a decimal held in hundredths', typed: '1.15', held: '115' },
+    { name: 'a third decimal cut as it is typed', typed: '1.159', held: '115' },
+  ])('holds $name', async ({ typed, held }) => {
+    const last = run();
+    const box = screen.getByRole('textbox', { name: 'Distance' });
+    await userEvent.type(box, typed);
+    expect(last()).toBe(held);
+  });
+
+  it.each([
+    { name: 'a comma as a decimal point, so a third decimal is cut', pasted: '1,250', held: '125' },
+    { name: 'a comma as a decimal point', pasted: '2,5', held: '250' },
+  ])('reads $name', async ({ pasted, held }) => {
+    const last = run();
+    const box = screen.getByRole('textbox', { name: 'Distance' });
+    await userEvent.click(box);
+    await userEvent.paste(pasted);
+    expect(last()).toBe(held);
+  });
+});
+
+describe('words and choices in a set', () => {
+  it('are named by their set and their label, with no label drawn', () => {
+    const named: readonly FormField<Workout>[] = [
+      {
+        kind: 'group',
+        key: 'lifts',
+        label: 'Lifts',
+        rowName: 'lift',
+        addLabel: 'Add a lift',
+        max: 2,
+        maxNote: 'Two lifts at most',
+        blank,
+        fields: [
+          {
+            kind: 'sets',
+            key: 'sets',
+            label: 'Each set',
+            rowName: 'set',
+            addLabel: 'Add a set',
+            closeLabel: 'Same every set',
+            max: 3,
+            maxNote: 'Three sets at most',
+            blank: blankSet,
+            fields: [
+              { kind: 'text', key: 'reps', label: 'Note' },
+              { kind: 'select', key: 'weight', label: 'Side', options: ['Left', 'Right'] },
+            ],
+          },
+        ],
+      },
+    ];
+    function Sample() {
+      const [draft, setDraft] = useState<Workout>({
+        lifts: [{ ...blank, sets: [{ reps: 'slow', weight: 'Left' }] }],
+      });
+      return <Form fields={named} value={draft} onChange={setDraft} onSubmit={vi.fn()} />;
+    }
+    renderUi(<Sample />);
+    expect(screen.getByRole('textbox', { name: 'Set 1 note' })).toHaveValue('slow');
+    expect(screen.getByRole('combobox', { name: 'Set 1 side' })).toHaveValue('Left');
   });
 });
