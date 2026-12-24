@@ -3830,6 +3830,15 @@
           "shortTitle": {
             "type": "string"
           },
+          "skips": {
+            "items": {
+              "$ref": "#/components/schemas/GoalSkip"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
           "source": {
             "$ref": "#/components/schemas/GoalSourceState"
           },
@@ -3903,6 +3912,7 @@
           "why",
           "steps",
           "people",
+          "skips",
           "id",
           "seriesId",
           "containerPath",
@@ -4129,6 +4139,24 @@
           "goals",
           "rollup",
           "isMoreForParents"
+        ],
+        "type": "object"
+      },
+      "GoalLostStreak": {
+        "additionalProperties": false,
+        "properties": {
+          "count": {
+            "format": "int64",
+            "minimum": 2,
+            "type": "integer"
+          },
+          "label": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "count",
+          "label"
         ],
         "type": "object"
       },
@@ -4639,6 +4667,105 @@
         ],
         "type": "object"
       },
+      "GoalSkip": {
+        "additionalProperties": false,
+        "properties": {
+          "createdAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "createdById": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "fromOn": {
+            "format": "date",
+            "type": "string"
+          },
+          "goalId": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "id": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "kind": {
+            "enum": [
+              "skip",
+              "paused"
+            ],
+            "type": "string"
+          },
+          "personId": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "reason": {
+            "type": "string"
+          },
+          "toOn": {
+            "format": "date",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "goalId",
+          "fromOn",
+          "toOn",
+          "kind",
+          "reason",
+          "createdAt"
+        ],
+        "type": "object"
+      },
+      "GoalSkipInput": {
+        "additionalProperties": false,
+        "properties": {
+          "goalId": {
+            "format": "int64",
+            "minimum": 1,
+            "type": "integer"
+          },
+          "on": {
+            "format": "date",
+            "type": "string"
+          },
+          "personId": {
+            "format": "int64",
+            "minimum": 1,
+            "type": "integer"
+          },
+          "reason": {
+            "maxLength": 80,
+            "type": "string"
+          }
+        },
+        "required": [
+          "goalId",
+          "on"
+        ],
+        "type": "object"
+      },
+      "GoalSkipList": {
+        "additionalProperties": false,
+        "properties": {
+          "skips": {
+            "items": {
+              "$ref": "#/components/schemas/GoalSkip"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "skips"
+        ],
+        "type": "object"
+      },
       "GoalSourceCheck": {
         "additionalProperties": false,
         "properties": {
@@ -4956,6 +5083,9 @@
           "trackId": {
             "format": "int64",
             "type": "integer"
+          },
+          "year": {
+            "$ref": "#/components/schemas/GoalYear"
           }
         },
         "required": [
@@ -5209,6 +5339,90 @@
           "label",
           "decimals",
           "stepMilli"
+        ],
+        "type": "object"
+      },
+      "GoalYear": {
+        "additionalProperties": false,
+        "properties": {
+          "awayCount": {
+            "format": "int64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "doneCount": {
+            "format": "int64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "lostStreak": {
+            "$ref": "#/components/schemas/GoalLostStreak"
+          },
+          "marks": {
+            "items": {
+              "$ref": "#/components/schemas/GoalYearMark"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "missedCount": {
+            "format": "int64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "skippedCount": {
+            "format": "int64",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "marks",
+          "doneCount",
+          "missedCount",
+          "skippedCount",
+          "awayCount"
+        ],
+        "type": "object"
+      },
+      "GoalYearMark": {
+        "additionalProperties": false,
+        "properties": {
+          "from": {
+            "format": "date",
+            "type": "string"
+          },
+          "inStreak": {
+            "type": "boolean"
+          },
+          "isToday": {
+            "type": "boolean"
+          },
+          "mark": {
+            "enum": [
+              "done",
+              "missed",
+              "streak_ended",
+              "skipped",
+              "away",
+              "not_yet",
+              "before_start"
+            ],
+            "type": "string"
+          },
+          "to": {
+            "format": "date",
+            "type": "string"
+          }
+        },
+        "required": [
+          "from",
+          "to",
+          "mark",
+          "inStreak",
+          "isToday"
         ],
         "type": "object"
       },
@@ -14799,6 +15013,180 @@
           "Goals"
         ],
         "x-module": "goals"
+      }
+    },
+    "/goal-skips": {
+      "get": {
+        "description": "Needs an enrolled device, a signed-in person or a service token.\n\nA parent's skips and paused gaps of a goal the reader may see, by first day. The reason is sent only to a parent. Time away is Chores' trips and is not listed.",
+        "operationId": "list-goal-skips",
+        "parameters": [
+          {
+            "description": "The goal's id.",
+            "explode": false,
+            "in": "query",
+            "name": "goalId",
+            "required": true,
+            "schema": {
+              "description": "The goal's id.",
+              "format": "int64",
+              "minimum": 1,
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GoalSkipList"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "device": []
+          },
+          {
+            "sso": []
+          },
+          {
+            "serviceToken": []
+          }
+        ],
+        "summary": "A goal's skips",
+        "tags": [
+          "Goals"
+        ],
+        "x-module": "goals"
+      },
+      "post": {
+        "description": "Needs an enrolled device, a signed-in person or a service token. A service token needs the write scope.\n\nSkips the window of the goal that holds the day sent (a week, a month: whatever the goal is judged by), past, today or to come, for one owner of a goal tracked one each or for everyone on it. A skipped window is neither a hit nor a miss. Only a parent skips.",
+        "operationId": "create-goal-skip",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GoalSkipInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GoalSkip"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "device": []
+          },
+          {
+            "sso": []
+          },
+          {
+            "serviceToken": []
+          }
+        ],
+        "summary": "Skip a window of a goal",
+        "tags": [
+          "Goals"
+        ],
+        "x-event": "goals.skip.added",
+        "x-module": "goals",
+        "x-topics": [
+          "goals",
+          "todos",
+          "people"
+        ]
+      }
+    },
+    "/goal-skips/{id}": {
+      "delete": {
+        "description": "Needs an enrolled device, a signed-in person or a service token. A service token needs the write scope.\n\nTakes a skip or a paused gap back: a miss it covered is back on the next read. Only a parent.",
+        "operationId": "delete-goal-skip",
+        "parameters": [
+          {
+            "description": "The skip's id.",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "description": "The skip's id.",
+              "format": "int64",
+              "minimum": 1,
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "device": []
+          },
+          {
+            "sso": []
+          },
+          {
+            "serviceToken": []
+          }
+        ],
+        "summary": "Undo a skip",
+        "tags": [
+          "Goals"
+        ],
+        "x-event": "goals.skip.removed",
+        "x-module": "goals",
+        "x-topics": [
+          "goals",
+          "todos",
+          "people"
+        ]
       }
     },
     "/goal-types": {

@@ -59,6 +59,7 @@ func (s *Service) Routes(api huma.API) {
 	s.registerContainerWrites(api)
 	s.registerGoalWrites(api)
 	s.registerSourceRoutes(api)
+	s.registerSkipRoutes(api)
 }
 
 // view is what one request reads the goals through: who is asking, the
@@ -154,6 +155,8 @@ type scoredGoal struct {
 	source *sourceRow
 	offer  *home.GoalOffer
 	paused bool
+	// skips are the goal's goal_skips rows, by first day.
+	skips []skipRow
 }
 
 // scoredTrack is one live track of a goal.
@@ -162,7 +165,11 @@ type scoredTrack struct {
 	trk      score.Track
 	entries  []entryRow // live, oldest first, none on a removed step
 	kEntries []score.Entry
-	kernel   score.Facts // what the kernel said; read only through readTrack (reading.go)
+	// kSkips are the goal's skips that apply to the track, and kAway the
+	// time away (skips.go); the kernel is handed both.
+	kSkips []score.Skip
+	kAway  []score.Skip
+	kernel score.Facts // what the kernel said; read only through readTrack (reading.go)
 }
 
 // track answers the goal's track for a person, or its shared one for nil.
@@ -395,6 +402,21 @@ func (s *Service) read(ctx context.Context, v *view, rows []goalRow) ([]*scoredG
 	if err != nil {
 		return nil, fmt.Errorf("goals: read: %w", err)
 	}
+	skips, err := listSkips(ctx, s.deps.DB, ids)
+	if err != nil {
+		return nil, fmt.Errorf("goals: read: %w", err)
+	}
+	first := rows[0].StartOn
+	for i := range rows {
+		if rows[i].StartOn.Before(first) {
+			first = rows[i].StartOn
+		}
+	}
+	yesterday := v.today.AddDays(-1)
+	travel, err := s.travelIn(ctx, first, yesterday)
+	if err != nil {
+		return nil, err
+	}
 	registry, err := s.registry()
 	if err != nil {
 		return nil, err
@@ -427,6 +449,10 @@ func (s *Service) read(ctx context.Context, v *view, rows []goalRow) ([]*scoredG
 	for i := range people {
 		g := byID[people[i].GoalID]
 		g.people = append(g.people, people[i])
+	}
+	for i := range skips {
+		g := byID[skips[i].GoalID]
+		g.skips = append(g.skips, skips[i])
 	}
 	removed := map[int64]bool{}
 	for i := range steps {
@@ -473,6 +499,7 @@ func (s *Service) read(ctx context.Context, v *view, rows []goalRow) ([]*scoredG
 				return nil, fmt.Errorf("goals: goal %d: track %d: %w", g.row.ID, t.row.ID, err)
 			}
 		}
+		skipsOf(g, v, travel, yesterday)
 	}
 	return out, nil
 }
