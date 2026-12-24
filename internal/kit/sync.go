@@ -128,6 +128,16 @@ func attempt(
 		return nil
 	}
 	defer d.Outside.End(key)
+	// Across copies of the server: one run of this system at a time, whoever
+	// asked. The in-process guard above is the cheap front of it.
+	release, held, err := d.DB.Hold(ctx, store.LockSync(key))
+	if err != nil {
+		return fmt.Errorf("kit: sync %s: %w", key, err)
+	}
+	if !held {
+		return nil
+	}
+	defer release(ctx)
 
 	var (
 		first   error

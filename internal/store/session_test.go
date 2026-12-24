@@ -94,3 +94,50 @@ func TestSessionShowsItsNameAndKeepsTheAddressOutOfErrors(t *testing.T) {
 		}
 	}
 }
+
+func TestHoldIsGivenBackByRelease(t *testing.T) {
+	t.Parallel()
+	db, _ := storetest.OpenWithURL(t)
+	ctx := t.Context()
+
+	release, held, err := db.Hold(ctx, store.LockSync("almanac"))
+	if err != nil || !held {
+		t.Fatalf("first hold: %v, %v", held, err)
+	}
+	if _, again, err := db.Hold(ctx, store.LockSync("almanac")); err != nil || again {
+		t.Fatalf("a second hold of the same name: %v, %v; want refused", again, err)
+	}
+	if other, held, err := db.Hold(ctx, store.LockSync("strava")); err != nil || !held {
+		t.Fatalf("another integration is another lock: %v, %v", held, err)
+	} else {
+		other(ctx)
+	}
+	release(ctx)
+	release2, held, err := db.Hold(ctx, store.LockSync("almanac"))
+	if err != nil || !held {
+		t.Fatalf("after release: %v, %v", held, err)
+	}
+	release2(ctx)
+}
+
+func TestWorkerStateAdvanceSaysWhoChangedIt(t *testing.T) {
+	t.Parallel()
+	db := storetest.Open(t)
+	ctx := t.Context()
+	at := time.Date(2026, 12, 14, 16, 5, 0, 0, time.UTC)
+
+	for _, step := range []struct {
+		value          string
+		changed, first bool
+	}{
+		{"2026-12-14", true, true},   // the first run makes it
+		{"2026-12-14", false, false}, // the same day again: not changed
+		{"2026-12-15", true, false},  // a new day: this run moved it
+		{"2026-12-15", false, false},
+	} {
+		changed, first, err := db.WorkerStateAdvance(ctx, "day.test", at, "date", step.value)
+		if err != nil || changed != step.changed || first != step.first {
+			t.Fatalf("%s: changed %v first %v err %v; want %v %v", step.value, changed, first, err, step.changed, step.first)
+		}
+	}
+}
