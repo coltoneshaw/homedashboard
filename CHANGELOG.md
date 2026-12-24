@@ -1,5 +1,89 @@
 # Changelog
 
+## [0.11.0](https://github.com/coltoneshaw/homedashboard/compare/v0.10.0...v0.11.0) (2026-12-24)
+
+
+### Features
+
+* a big number in a Chores tile is not a heading; each tile has one (Chores) ([#763](https://github.com/coltoneshaw/homedashboard/issues/763)) ([719f138](https://github.com/coltoneshaw/homedashboard/commit/719f1382b2f98ad6e9a17e9bcf5f36b10e056cfc))
+* a browser too old for the wall says so, and the app runs back to Safari 14.1 and Chrome 85 ([#720](https://github.com/coltoneshaw/homedashboard/issues/720)) ([61f6707](https://github.com/coltoneshaw/homedashboard/commit/61f6707e0cdeae8ac9a6098308b9903281695bf8))
+* a done job says whether this reader may take it back (Chores) ([#705](https://github.com/coltoneshaw/homedashboard/issues/705)) ([e84e4fb](https://github.com/coltoneshaw/homedashboard/commit/e84e4fba65e18437135f1c62284791a9b0f36e22))
+* a done job's lock comes from the server's canUntick (Chores) ([#739](https://github.com/coltoneshaw/homedashboard/issues/739)) ([0bc9be4](https://github.com/coltoneshaw/homedashboard/commit/0bc9be4504e8d6af404c5f55f94aa0d8853d5d24))
+* a leave alert for a calendar given to named people is for them and the parents (Calendar) ([#745](https://github.com/coltoneshaw/homedashboard/issues/745)) ([4335e23](https://github.com/coltoneshaw/homedashboard/commit/4335e23d09d582b79424b6233ab63fac92955973))
+* a module is told when its integration changes; House drops kept pictures on it ([#744](https://github.com/coltoneshaw/homedashboard/issues/744)) ([4335e23](https://github.com/coltoneshaw/homedashboard/commit/4335e23d09d582b79424b6233ab63fac92955973))
+* a notice can be for named people and the parents (platform) ([#734](https://github.com/coltoneshaw/homedashboard/issues/734)) ([69a5cef](https://github.com/coltoneshaw/homedashboard/commit/69a5cef2801e10806098d8fbf318a37c84e3043c))
+* a second made board with the same name is refused ([#746](https://github.com/coltoneshaw/homedashboard/issues/746)) ([3665c2b](https://github.com/coltoneshaw/homedashboard/commit/3665c2b9be08eb94c5f41868514f6cf15dd8edaf))
+* Admin Themes copies a preset into a custom theme a parent edits ([#695](https://github.com/coltoneshaw/homedashboard/issues/695)) ([17d48b9](https://github.com/coltoneshaw/homedashboard/commit/17d48b9c5a62eaf04b1c0bdbed9221952d6c73b6))
+* Admin Visibility draws a locked rule as locked ([#731](https://github.com/coltoneshaw/homedashboard/issues/731)) ([98a45e4](https://github.com/coltoneshaw/homedashboard/commit/98a45e43377caa287d89acc4668836f900f9a2c9))
+* boards, the gallery and the warm pass follow the server's widgets ([#723](https://github.com/coltoneshaw/homedashboard/issues/723)) ([719f138](https://github.com/coltoneshaw/homedashboard/commit/719f1382b2f98ad6e9a17e9bcf5f36b10e056cfc))
+* Calendar's time to leave setting and who sees an event ([#698](https://github.com/coltoneshaw/homedashboard/issues/698)) ([e368606](https://github.com/coltoneshaw/homedashboard/commit/e36860652ee7eb3f042fe918575607bc6c221b8a))
+* every board fits its window with pages and dots; House and Meals follow ([#701](https://github.com/coltoneshaw/homedashboard/issues/701)) ([6e64bb7](https://github.com/coltoneshaw/homedashboard/commit/6e64bb7185a56498088725a3ba76cf3c4aceb4ed))
+* Fitness edits a workout whole; notes and timed sets ([#714](https://github.com/coltoneshaw/homedashboard/issues/714)) ([7038971](https://github.com/coltoneshaw/homedashboard/commit/70389718076f21b07e4daafeeb5a8e43f59a57db))
+* Fitness next session, strength next weight and the live answer ([#760](https://github.com/coltoneshaw/homedashboard/issues/760)) ([4335e23](https://github.com/coltoneshaw/homedashboard/commit/4335e23d09d582b79424b6233ab63fac92955973))
+* Fitness page and tiles from the week (score, week, log per parent) ([#752](https://github.com/coltoneshaw/homedashboard/issues/752)) ([719f138](https://github.com/coltoneshaw/homedashboard/commit/719f1382b2f98ad6e9a17e9bcf5f36b10e056cfc))
+* Fitness regular workouts; plan days and workouts name them ([#740](https://github.com/coltoneshaw/homedashboard/issues/740)) ([14e32bc](https://github.com/coltoneshaw/homedashboard/commit/14e32bc7888dc985069876567c73cf0d0e3547f6))
+* Fitness workout sheet: a session in full, edit its name and note, remove it ([#793](https://github.com/coltoneshaw/homedashboard/issues/793)) ([72d4757](https://github.com/coltoneshaw/homedashboard/commit/72d47571dc88f158f732e54e0babcd4227fb0c5b))
+* Form parts 2: row note, word for zero, figure, open-ended choice, disabled text ([#774](https://github.com/coltoneshaw/homedashboard/issues/774)) ([185c0f8](https://github.com/coltoneshaw/homedashboard/commit/185c0f8d2210c8bcf924963055a429de719a2dbb))
+* Form takes numbers, durations and an Each set list in a repeated group row ([#747](https://github.com/coltoneshaw/homedashboard/issues/747)) ([719f138](https://github.com/coltoneshaw/homedashboard/commit/719f1382b2f98ad6e9a17e9bcf5f36b10e056cfc))
+* goal skips, time away from Chores' trips, and the year grid ([#697](https://github.com/coltoneshaw/homedashboard/issues/697)) ([a499ecd](https://github.com/coltoneshaw/homedashboard/commit/a499ecd6c4c96644b69b6777c84e320c78b9f95d))
+* Goals skips and the year grid on the goal sheet ([#758](https://github.com/coltoneshaw/homedashboard/issues/758)) ([719f138](https://github.com/coltoneshaw/homedashboard/commit/719f1382b2f98ad6e9a17e9bcf5f36b10e056cfc))
+* House cameras show their pictures, and apiBlob reads bytes routes ([#736](https://github.com/coltoneshaw/homedashboard/issues/736)) ([1c64ba5](https://github.com/coltoneshaw/homedashboard/commit/1c64ba5f1ac77765f46074024535a179296354ac))
+* House fits its window; long tiles keep the whole rows that fit and open the rest ([#741](https://github.com/coltoneshaw/homedashboard/issues/741)) ([719f138](https://github.com/coltoneshaw/homedashboard/commit/719f1382b2f98ad6e9a17e9bcf5f36b10e056cfc))
+* House reads and changes the house through the server (House) ([#696](https://github.com/coltoneshaw/homedashboard/issues/696)) ([540a877](https://github.com/coltoneshaw/homedashboard/commit/540a87707be8326a42ee5524d3e37dbd4bd08dd8))
+* Mealie as an optional service in the compose deploy ([#773](https://github.com/coltoneshaw/homedashboard/issues/773)) ([d78df5b](https://github.com/coltoneshaw/homedashboard/commit/d78df5bc8e650cf8158ee44024ec9f5bd9c41501))
+* Meals Add what we need scales to the servings; Reload only when the recipe changed; stock form touch size ([#738](https://github.com/coltoneshaw/homedashboard/issues/738)) ([0bc3cff](https://github.com/coltoneshaw/homedashboard/commit/0bc3cff662e97664ef1c06c7ef99d7ca05738edf))
+* Meals copies a week's dinners onto another week ([#757](https://github.com/coltoneshaw/homedashboard/issues/757)) ([4335e23](https://github.com/coltoneshaw/homedashboard/commit/4335e23d09d582b79424b6233ab63fac92955973))
+* Meals Copy to next week copies the week's dinners (parents) ([#798](https://github.com/coltoneshaw/homedashboard/issues/798)) ([83430ac](https://github.com/coltoneshaw/homedashboard/commit/83430ac864165abc460d29203931da4cf57ad499))
+* Meals draws a get-ahead step this reader may not tick as locked; Admin shows the step count ([#703](https://github.com/coltoneshaw/homedashboard/issues/703)) ([2e76202](https://github.com/coltoneshaw/homedashboard/commit/2e762020e434c20a2c9154de786705dd71adaba4))
+* Meals draws a ticked prep step the reader may not take back as done and locked ([#759](https://github.com/coltoneshaw/homedashboard/issues/759)) ([719f138](https://github.com/coltoneshaw/homedashboard/commit/719f1382b2f98ad6e9a17e9bcf5f36b10e056cfc))
+* Meals Save for this dinner keeps a dinner's servings (parents) ([#769](https://github.com/coltoneshaw/homedashboard/issues/769)) ([f96ea7d](https://github.com/coltoneshaw/homedashboard/commit/f96ea7d8090bf19533e055edf4791aa8894e4784))
+* Meals sends canUntick on prep steps and sets a day's servings on its own ([#716](https://github.com/coltoneshaw/homedashboard/issues/716)) ([e4b13b8](https://github.com/coltoneshaw/homedashboard/commit/e4b13b8e8837e3edeafcc45c215f6c0afc59e5fd))
+* Money in and out tile and metric, and categories that might be building up in Admin ([#707](https://github.com/coltoneshaw/homedashboard/issues/707)) ([0b3358a](https://github.com/coltoneshaw/homedashboard/commit/0b3358a741059a0428b7a7fd36e69f4332c266ac))
+* Money tiles join the default board; the flow tile fits its months ([#749](https://github.com/coltoneshaw/homedashboard/issues/749)) ([d148b48](https://github.com/coltoneshaw/homedashboard/commit/d148b485d0a0d8f71dc4d663d926f3276ba72762))
+* Ring draws words in its middle when a caller gives them ([#755](https://github.com/coltoneshaw/homedashboard/issues/755)) ([719f138](https://github.com/coltoneshaw/homedashboard/commit/719f1382b2f98ad6e9a17e9bcf5f36b10e056cfc))
+* routes.ts writes the routes that answer bytes as Blob routes ([#715](https://github.com/coltoneshaw/homedashboard/issues/715)) ([21e5de8](https://github.com/coltoneshaw/homedashboard/commit/21e5de8c1e220dd817f75c8f94a6b295f572283d))
+* the goal log says who took an entry back ([#796](https://github.com/coltoneshaw/homedashboard/issues/796)) ([612991f](https://github.com/coltoneshaw/homedashboard/commit/612991fc021936797f5ddb145dff9cb4c51a4516))
+* the Meals week fits its tile: whole day cards around today, then a button to the whole week ([#719](https://github.com/coltoneshaw/homedashboard/issues/719)) ([77d1358](https://github.com/coltoneshaw/homedashboard/commit/77d1358553d4107cb42be6bf88442ac2ba6564a8))
+* the Pillar field says it moves every repeat ([#782](https://github.com/coltoneshaw/homedashboard/issues/782)) ([02dbb1f](https://github.com/coltoneshaw/homedashboard/commit/02dbb1ff05805e6eb8fb31a80c1d183c5abbcbd6))
+* the seed gives Jo a trip this week and one behind (Chores) ([#722](https://github.com/coltoneshaw/homedashboard/issues/722)) ([4335e23](https://github.com/coltoneshaw/homedashboard/commit/4335e23d09d582b79424b6233ab63fac92955973))
+* the seed leaves a made board, Kitchen, with a saved arrangement ([#742](https://github.com/coltoneshaw/homedashboard/issues/742)) ([4335e23](https://github.com/coltoneshaw/homedashboard/commit/4335e23d09d582b79424b6233ab63fac92955973))
+* the Travel week strip, and Add job's stars start at the board's default (Chores) ([#710](https://github.com/coltoneshaw/homedashboard/issues/710)) ([58202ce](https://github.com/coltoneshaw/homedashboard/commit/58202ce82387cb7134bfe3a86600ed51c7f62f4e))
+* the wall loads itself again after a fault, and knows how long it has been out of date ([#729](https://github.com/coltoneshaw/homedashboard/issues/729)) ([719f138](https://github.com/coltoneshaw/homedashboard/commit/719f1382b2f98ad6e9a17e9bcf5f36b10e056cfc))
+* the wall's main region is busy while a read first loads; a layout guard at seven sizes ([#730](https://github.com/coltoneshaw/homedashboard/issues/730)) ([3296ae9](https://github.com/coltoneshaw/homedashboard/commit/3296ae9814fcbae955b9d8af19d461b83ae60c27))
+
+
+### Fixes
+
+* a face in Admin is the person's color with dark initials ([#783](https://github.com/coltoneshaw/homedashboard/issues/783)) ([20b6591](https://github.com/coltoneshaw/homedashboard/commit/20b6591eceb40dbe8e307c6b47fd6ff4861afd23))
+* a form's foot puts the main action on its own row on a phone ([#717](https://github.com/coltoneshaw/homedashboard/issues/717)) ([653a23c](https://github.com/coltoneshaw/homedashboard/commit/653a23c065923770f3297309eca5e5f15723df6d))
+* a kept camera picture does not outlive the connection (House) ([#706](https://github.com/coltoneshaw/homedashboard/issues/706)) ([0f8bfb8](https://github.com/coltoneshaw/homedashboard/commit/0f8bfb884b76d23cdddcf6cf63aa747bc417dd7d))
+* a list row's open button is touch size at the wall ([#660](https://github.com/coltoneshaw/homedashboard/issues/660)) ([983bb9b](https://github.com/coltoneshaw/homedashboard/commit/983bb9b8f817ecf76987d588414ba4454265eff7))
+* a screen reloads for a new version only once the new files came whole ([#762](https://github.com/coltoneshaw/homedashboard/issues/762)) ([719f138](https://github.com/coltoneshaw/homedashboard/commit/719f1382b2f98ad6e9a17e9bcf5f36b10e056cfc))
+* a script cut short with a clean close loads again on a wall that drew before, not too old ([#764](https://github.com/coltoneshaw/homedashboard/issues/764)) ([7b16217](https://github.com/coltoneshaw/homedashboard/commit/7b16217e75b737c18ca89f8de3e4b42950bb676b))
+* a wall whose app never arrives loads itself again ([#753](https://github.com/coltoneshaw/homedashboard/issues/753)) ([5058546](https://github.com/coltoneshaw/homedashboard/commit/5058546d95b9b78a430506798b7cfbfc1acdbebd))
+* Admin tables stack by their own width and hold at 1024, 768 and 390 ([#737](https://github.com/coltoneshaw/homedashboard/issues/737)) ([2e51999](https://github.com/coltoneshaw/homedashboard/commit/2e519994923392051330fb53f250823f8d3de456))
+* Admin Visibility closes the dialog when a refusal shows the line locked ([#754](https://github.com/coltoneshaw/homedashboard/issues/754)) ([5c01356](https://github.com/coltoneshaw/homedashboard/commit/5c01356e93fe0de615c85fd0c77e44c01c57540f))
+* Dinner tonight on Today steps down whole things when its tile is short ([#748](https://github.com/coltoneshaw/homedashboard/issues/748)) ([719f138](https://github.com/coltoneshaw/homedashboard/commit/719f1382b2f98ad6e9a17e9bcf5f36b10e056cfc))
+* GET /modules always sends widgets, an off module's tiles go to parents alone, and a hidden id is cut on a character (boards) ([#709](https://github.com/coltoneshaw/homedashboard/issues/709)) ([9c3f711](https://github.com/coltoneshaw/homedashboard/commit/9c3f71128bb5b9ece50c39888d229f08e45a0c03))
+* House joins a picture fetch only for the same address; a second change in a row is a refusal ([#767](https://github.com/coltoneshaw/homedashboard/issues/767)) ([2c804e7](https://github.com/coltoneshaw/homedashboard/commit/2c804e7ee6b6e1d37940254343cd7c93f320cdb3))
+* made boards: More closes after a pick, arranging opens once, the name shows whole ([#712](https://github.com/coltoneshaw/homedashboard/issues/712)) ([27a1d73](https://github.com/coltoneshaw/homedashboard/commit/27a1d73143dee5241a89e00fbe86cbbb7b99ea89))
+* moving a goal moves its whole series, so the log judges it by the right area ([#727](https://github.com/coltoneshaw/homedashboard/issues/727)) ([4335e23](https://github.com/coltoneshaw/homedashboard/commit/4335e23d09d582b79424b6233ab63fac92955973))
+* packing a board ends on any input ([#771](https://github.com/coltoneshaw/homedashboard/issues/771)) ([45569e0](https://github.com/coltoneshaw/homedashboard/commit/45569e08eb6ebe1de8e5c3266c1fcee1dc662110))
+* the busy mark is held one tick after the last first load finishes ([#750](https://github.com/coltoneshaw/homedashboard/issues/750)) ([29755b7](https://github.com/coltoneshaw/homedashboard/commit/29755b77fd4941a5599d523f4721e8896d0fd25a))
+* the kid's days left in the month counts the days after today, as the family's tile does ([#790](https://github.com/coltoneshaw/homedashboard/issues/790)) ([4691c54](https://github.com/coltoneshaw/homedashboard/commit/4691c542e725a54f77ec9f2a201f4898f05af5e8))
+* the load-again net counts only the app's own parse errors and says the browser may be the cause at the longest wait ([#768](https://github.com/coltoneshaw/homedashboard/issues/768)) ([099153a](https://github.com/coltoneshaw/homedashboard/commit/099153a42c5073c21f209fff2ab5052934112564))
+* the sound card and frame take the theme's attention color; American spelling in comments ([#735](https://github.com/coltoneshaw/homedashboard/issues/735)) ([719f138](https://github.com/coltoneshaw/homedashboard/commit/719f1382b2f98ad6e9a17e9bcf5f36b10e056cfc))
+* Themes buttons in one order, Seerr callout says it once, Rewards says None for no detail ([#761](https://github.com/coltoneshaw/homedashboard/issues/761)) ([8c2ee33](https://github.com/coltoneshaw/homedashboard/commit/8c2ee33775cb37861afba404e468f11b014a519d))
+
+
+### Docs
+
+* American spelling of canceled in web comments ([#787](https://github.com/coltoneshaw/homedashboard/issues/787)) ([66a6d5a](https://github.com/coltoneshaw/homedashboard/commit/66a6d5ad683b2de6a883f8b4d7778a14076eaa02))
+* api.md says openapi.json is the list of routes, and where PATCH exists ([#725](https://github.com/coltoneshaw/homedashboard/issues/725)) ([193038d](https://github.com/coltoneshaw/homedashboard/commit/193038d3f5769cf271cd685cc6e3af56affb391c))
+* kiosk setup guides for a Pi and a tablet ([#728](https://github.com/coltoneshaw/homedashboard/issues/728)) ([4ebcc97](https://github.com/coltoneshaw/homedashboard/commit/4ebcc97df2bae6be8eaaef575406b7d28e01ed30))
+* the kiosk guide names the browser minimums, the too-old page and the reload after a fault ([#775](https://github.com/coltoneshaw/homedashboard/issues/775)) ([4a18f8a](https://github.com/coltoneshaw/homedashboard/commit/4a18f8a804cdd75e33ab93a7f16045900b3da7f2))
+* the merge rule for a pull request in one Go module ([#732](https://github.com/coltoneshaw/homedashboard/issues/732)) ([8f0a36d](https://github.com/coltoneshaw/homedashboard/commit/8f0a36db2de59b6ec1d773e668aa2281f2137116))
+
 ## [0.10.0](https://github.com/coltoneshaw/homedashboard/compare/v0.9.0...v0.10.0) (2026-12-24)
 
 
