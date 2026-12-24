@@ -19,6 +19,10 @@ interface Taps {
   A grab is "I'll do it": a tick, never an untick.
   */
   take: (job: ChoreItem) => void;
+  /**
+  Set when the server says this reader may not tick these jobs: "Fi's job".
+  */
+  lockedNote?: string | undefined;
 }
 
 interface Entry {
@@ -77,6 +81,7 @@ function jobEntry(
         job={job}
         size={size}
         isPlain={!withWhen}
+        lockedNote={taps.lockedNote}
         {...(color && { color })}
         {...(hasWhen && { detail: periodWords(job) })}
         onTick={() => {
@@ -108,6 +113,7 @@ function Smallest({ person, color, taps }: ViewProperties) {
         <Title order={1}>{person.leftThisWeek === 0 ? 'All done' : person.leftThisWeek}</Title>
         {person.leftThisWeek === 0 ? null : <Text kind="strong">left this week</Text>}
       </Group>
+      {person.leftToday > 0 ? <Text size="sm">{`${person.leftToday} left today`}</Text> : null}
       <Fitted entries={entries} />
     </>
   );
@@ -193,15 +199,21 @@ function leftWords(left: number) {
   return left === 0 ? 'All done' : `${left} left this week`;
 }
 
+function lockedWords(name: string | undefined): string {
+  return name === undefined ? 'Not your job' : `${name}'s job`;
+}
+
 function Body({
   board,
   personId,
   color,
+  name,
   size,
 }: {
   board: ChoresBoard;
   personId: number;
   color?: string | undefined;
+  name?: string | undefined;
   size: TileSize;
 }) {
   const ticker = useTickChore(undefined, personId);
@@ -211,6 +223,7 @@ function Body({
   const isBusy = ticker.isPending || unticker.isPending;
   const taps: Taps = {
     isPending: isBusy,
+    lockedNote: person.canTick ? undefined : lockedWords(name),
     tick: (job) => {
       if (isBusy) return;
       if (job.isDone) unticker.untick({ jobId: job.id });
@@ -253,7 +266,13 @@ export function MyJobsTile() {
           personId === undefined ? (
             <Text tone="quiet">No jobs yet</Text>
           ) : (
-            <Body board={board} personId={personId} color={who?.color} size={size} />
+            <Body
+              board={board}
+              personId={personId}
+              color={who?.color}
+              name={who?.name}
+              size={size}
+            />
           )
         }
       </QueryState>
