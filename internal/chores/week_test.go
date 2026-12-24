@@ -206,7 +206,7 @@ func TestTheTravelWeekNeverNamesAnInactivePerson(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
 			k := newTheWeek(t)
-			k.world.deactivate(t, tc.leave(k))
+			k.deactivate(t, tc.leave(k))
 			tc.check(t, k, k.tripWeek(t, k.parent, "?from=2026-12-14"))
 		})
 	}
