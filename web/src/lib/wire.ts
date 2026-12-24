@@ -2842,6 +2842,10 @@ export interface MealRecipeSummary {
    * the recipe has no picture.
    */
   photoUrl?: string;
+  /**
+   * PrepCount is how many get-ahead steps the recipe has.
+   */
+  prepCount: number /* int */;
 }
 /**
  * MealRecipeList is the answer from GET /api/v1/meals/recipes: the recipes
@@ -2941,6 +2945,13 @@ export interface MealPlanPrep {
   atTime?: string;
   personId?: number /* int64 */;
   doneAt?: string;
+  /**
+   * CanTick is whether this reader may tick the step: the who rule alone, the
+   * one PUT /todos/mealPrep/{id}/done applies. A locked screen is not part of
+   * it (the platform answers 423 to a change there), and a bare wall is true,
+   * because the tick then asks which of you.
+   */
+  canTick: boolean;
 }
 /**
  * GiveMealPrep is the body of PUT /api/v1/meals/prep/{id}/person. PersonID is
