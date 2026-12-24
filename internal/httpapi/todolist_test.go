@@ -24,7 +24,7 @@ func TestTheNumberOnAFaceIsTheListOnItsPage(t *testing.T) {
 		for _, audience := range []string{store.AudienceEveryone, store.AudienceParents} {
 			if _, _, err := env.DB.NoticeRaise(t.Context(), store.NoticeParams{
 				Type: "photos.stuck", Subject: audience + strconv.FormatInt(p.ID, 10), Kind: "standing", Level: "attention",
-				PersonID: &p.ID, Title: "Something for " + p.Name, Count: 2, Audience: audience,
+				PersonID: &p.ID, Title: "Something for " + p.Name, Detail: "Two to sort", Count: 2, Audience: audience,
 			}); err != nil {
 				t.Fatal(err)
 			}
@@ -64,6 +64,11 @@ func TestTheNumberOnAFaceIsTheListOnItsPage(t *testing.T) {
 				// The parents-only notice is on no list; the one for everyone is.
 				if len(list.Notices) != 1 || list.Notices[0].Count != 2 {
 					t.Errorf("%s: notices %+v, want the one for everyone", face.Name, list.Notices)
+				}
+				for _, n := range list.Notices {
+					if n.Module != "photos" || n.Detail != "Two to sort" || n.Level != "attention" {
+						t.Errorf("%s: notice %+v does not say where it came from", face.Name, n)
+					}
 				}
 			}
 		})

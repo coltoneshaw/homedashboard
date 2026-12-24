@@ -94,6 +94,10 @@ func toTodo(t *task, on dates.Date) home.Todo {
 	if t.CreatedBy != nil && *t.CreatedBy != t.PersonID {
 		todo.GivenBy = *t.CreatedBy
 	}
+	todo.DoneAt = t.DoneAt
+	if t.DoneBy != nil {
+		todo.DoneBy = *t.DoneBy
+	}
 	return todo
 }
 

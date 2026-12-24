@@ -10,6 +10,7 @@ import (
 	"github.com/coltoneshaw/homedashboard/internal/apitest"
 	"github.com/coltoneshaw/homedashboard/internal/dates"
 	"github.com/coltoneshaw/homedashboard/internal/moduletest"
+	"github.com/coltoneshaw/homedashboard/internal/store"
 	"github.com/coltoneshaw/homedashboard/internal/wire"
 )
 
@@ -283,6 +284,85 @@ func TestTicking(t *testing.T) {
 		apitest.WantStatus(t, apitest.Do(t, w.kidFi, http.MethodDelete, donePath(own), nil), http.StatusOK)
 		apitest.WantStatus(t, apitest.Do(t, w.kidFi, http.MethodDelete, donePath(own), nil), http.StatusOK)
 	})
+}
+
+// TestADoneTodoSaysWhenAndByWhom holds doneAt and doneBy on the to-do list:
+// set by a tick, whoever tapped, and gone again with the tick.
+func TestADoneTodoSaysWhenAndByWhom(t *testing.T) {
+	t.Parallel()
+	w := newWorld(t)
+	tests := []struct {
+		name   string
+		client *apitest.Client
+		by     int64
+	}{
+		{"a kid ticks their own", w.kidFi, w.fi},
+		{"a parent ticks for the kid", w.parent, w.alex},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			id := w.mustAdd(t, w.parent, w.fi, "Say when")
+			find := func() wire.Todo {
+				for _, todo := range w.todos(t, w.parent, "") {
+					if todo.ID == strconv.FormatInt(id, 10) {
+						return todo
+					}
+				}
+				t.Fatalf("task %d is not on the list", id)
+				return wire.Todo{}
+			}
+			if open := find(); open.DoneAt != nil || open.DoneBy != nil {
+				t.Fatalf("an open to-do says it was done: %+v", open)
+			}
+			var body any
+			if tt.client == w.parent {
+				body = wire.TodoTickInput{PersonID: &w.fi}
+			}
+			apitest.WantStatus(t, apitest.Do(t, tt.client, http.MethodPut, donePath(id), body), http.StatusOK)
+			done := find()
+			if done.DoneAt == nil || done.DoneAt.IsZero() || done.DoneBy == nil || *done.DoneBy != tt.by {
+				t.Fatalf("done to-do %+v: want doneAt set and doneBy %d", done, tt.by)
+			}
+			apitest.WantStatus(t, apitest.Do(t, tt.client, http.MethodDelete, donePath(id), nil), http.StatusOK)
+			if back := find(); back.DoneAt != nil || back.DoneBy != nil {
+				t.Fatalf("an un-ticked to-do still says it was done: %+v", back)
+			}
+		})
+	}
+}
+
+// TestDoneByNeverNamesAnInactivePerson holds that a to-do ticked by someone who
+// has since left the household still says when, and no longer says who.
+func TestDoneByNeverNamesAnInactivePerson(t *testing.T) {
+	t.Parallel()
+	w := newWorld(t)
+	id := w.mustAdd(t, w.parent, w.fi, "Ticked by Jo")
+	jo := w.env.AsPerson(t, w.jo)
+	apitest.WantStatus(t, apitest.Do(t, jo, http.MethodPut, donePath(id), wire.TodoTickInput{PersonID: &w.fi}), http.StatusOK)
+	person, err := w.env.DB.PersonGet(t.Context(), w.jo)
+	if err != nil {
+		t.Fatal(err)
+	}
+	err = w.env.DB.InTx(t.Context(), func(tx store.Tx) error {
+		_, err := w.env.DB.PersonUpdateTx(t.Context(), tx, w.jo, store.PersonParams{
+			Name: person.Name, Initial: person.Initial, Color: person.Color, Role: person.Role,
+			SortOrder: person.SortOrder, Active: false,
+		})
+		return err
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, todo := range w.todos(t, w.parent, "") {
+		if todo.ID != strconv.FormatInt(id, 10) {
+			continue
+		}
+		if todo.DoneAt == nil || todo.DoneBy != nil {
+			t.Fatalf("todo %+v: want doneAt kept and doneBy left out", todo)
+		}
+		return
+	}
+	t.Fatal("the task is not on the list")
 }
 
 // TestHowATaskAppears holds the due rules, the ordering and when a done task

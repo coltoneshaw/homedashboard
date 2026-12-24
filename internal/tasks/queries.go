@@ -20,13 +20,15 @@ type task struct {
 	DoneOn    *dates.Date
 	DoneBy    *int64
 	CreatedAt time.Time
+	DoneAt    *time.Time
+	UpdatedAt time.Time
 }
 
-const taskColumns = `id, title, note, person_id, due_on, created_by_id, done_on, done_by_id, created_at`
+const taskColumns = `id, title, note, person_id, due_on, created_by_id, done_on, done_by_id, done_at, created_at, updated_at`
 
 func scanTask(row store.Row) (task, error) {
 	var t task
-	err := row.Scan(&t.ID, &t.Title, &t.Note, &t.PersonID, &t.DueOn, &t.CreatedBy, &t.DoneOn, &t.DoneBy, &t.CreatedAt)
+	err := row.Scan(&t.ID, &t.Title, &t.Note, &t.PersonID, &t.DueOn, &t.CreatedBy, &t.DoneOn, &t.DoneBy, &t.DoneAt, &t.CreatedAt, &t.UpdatedAt)
 	return t, err
 }
 
@@ -92,7 +94,7 @@ func updateTask(ctx context.Context, q store.Querier, t task, at time.Time) (tas
 // two ticks at once the first wins and done_by is the first tapper.
 func tickTask(ctx context.Context, q store.Querier, id int64, on dates.Date, by int64, at time.Time) (task, error) {
 	return store.QueryOne(ctx, q, fmt.Sprintf("tick task %d", id), scanTask, `
-		UPDATE tasks SET done_on = $2, done_by_id = $3, updated_at = $4
+		UPDATE tasks SET done_on = $2, done_by_id = $3, done_at = $4, updated_at = $4
 		WHERE id = $1 AND done_on IS NULL
 		RETURNING `+taskColumns, id, on, by, at)
 }
@@ -100,7 +102,7 @@ func tickTask(ctx context.Context, q store.Querier, id int64, on dates.Date, by 
 // untickTask takes a tick back. ErrNotFound when it is not ticked.
 func untickTask(ctx context.Context, q store.Querier, id int64, at time.Time) (task, error) {
 	return store.QueryOne(ctx, q, fmt.Sprintf("untick task %d", id), scanTask, `
-		UPDATE tasks SET done_on = NULL, done_by_id = NULL, updated_at = $2
+		UPDATE tasks SET done_on = NULL, done_by_id = NULL, done_at = NULL, updated_at = $2
 		WHERE id = $1 AND done_on IS NOT NULL
 		RETURNING `+taskColumns, id, at)
 }

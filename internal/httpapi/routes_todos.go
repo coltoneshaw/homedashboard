@@ -4,6 +4,7 @@ import (
 	"context"
 	"net/http"
 	"slices"
+	"strings"
 
 	"github.com/coltoneshaw/homedashboard/internal/kit"
 
@@ -50,6 +51,10 @@ func toWireTodo(t *home.Todo) wire.Todo {
 	}
 	if t.GivenBy != 0 {
 		out.GivenBy = kit.Ptr(t.GivenBy)
+	}
+	out.DoneAt = t.DoneAt
+	if t.DoneBy != 0 {
+		out.DoneBy = kit.Ptr(t.DoneBy)
 	}
 	return out
 }
@@ -142,11 +147,15 @@ func (s *Server) listTodos(ctx context.Context, in *listTodosInput) (*todosOutpu
 	return out, nil
 }
 
-// dropUnknownGivers clears GivenBy on any todo whose giver is not in known.
+// dropUnknownGivers clears GivenBy and DoneBy on any todo whose person is not
+// in known.
 func dropUnknownGivers(todos []home.Todo, known map[int64]bool) {
 	for i := range todos {
 		if todos[i].GivenBy != 0 && !known[todos[i].GivenBy] {
 			todos[i].GivenBy = 0
+		}
+		if todos[i].DoneBy != 0 && !known[todos[i].DoneBy] {
+			todos[i].DoneBy = 0
 		}
 	}
 }
@@ -170,7 +179,10 @@ func toWirePersonTodoList(l *home.TodoLists) *wire.PersonTodoList {
 	}
 	for i := range l.Notices {
 		n := &l.Notices[i]
-		out.Notices = append(out.Notices, wire.TodoNotice{ID: n.ID, Type: n.Type, Title: n.Title, Count: n.Count})
+		module, _, _ := strings.Cut(n.Type, ".")
+		out.Notices = append(out.Notices, wire.TodoNotice{
+			ID: n.ID, Type: n.Type, Module: module, Title: n.Title, Detail: n.Detail, Level: n.Level, Count: n.Count,
+		})
 	}
 	return out
 }
