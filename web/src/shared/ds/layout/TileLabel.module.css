@@ -1,0 +1,4 @@
+/* The label is a heading in the page's outline; a heading's own margin is not part of how it looks. */
+.heading {
+  margin: 0;
+}

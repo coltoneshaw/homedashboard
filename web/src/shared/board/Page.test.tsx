@@ -20,7 +20,7 @@ describe('Page', () => {
       </Routes>,
       { route: '/goals/year' },
     );
-    expect(screen.getByRole('heading', { level: 2, name: 'Our year' })).toBeVisible();
+    expect(screen.getByRole('heading', { level: 1, name: 'Our year' })).toBeVisible();
     expect(screen.getByText('Draft')).toBeVisible();
     expect(screen.getByText('The plan')).toBeVisible();
     const trail = screen.getByRole('navigation', { name: 'You are in' });
@@ -33,7 +33,7 @@ describe('Page', () => {
   it('takes its own title when the page is about one thing', () => {
     stubApi({});
     renderUi(<Page title="Winnie's day">Hers</Page>, { route: '/goals/reset' });
-    expect(screen.getByRole('heading', { level: 2, name: "Winnie's day" })).toBeVisible();
+    expect(screen.getByRole('heading', { level: 1, name: "Winnie's day" })).toBeVisible();
   });
 
   it('draws controls beside the title and actions at the far end', () => {
