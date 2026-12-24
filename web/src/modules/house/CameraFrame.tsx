@@ -1,4 +1,4 @@
-import { Box, Stack } from '@mantine/core';
+import { Box, Group, Stack } from '@mantine/core';
 import { IconVideoOff } from '@tabler/icons-react';
 import { useIsIdle } from '@/shared/board';
 import { Icon, Panel, Text } from '@/shared/ds';
@@ -11,12 +11,16 @@ to say.
 */
 export function CameraPlaceholder({ name, sentence }: { name: string; sentence?: string }) {
   return (
-    <Panel kind="contrast" p="sm" mih={0} h="100%">
-      <Stack gap="xs" h="100%" align="center" justify="center">
-        <Icon of={IconVideoOff} size="xl" />
-        <Text kind="strong">{name}</Text>
+    <Panel kind="contrast" p="xs" mih={0} h="100%" style={{ overflow: 'hidden' }}>
+      <Stack gap={2} h="100%" justify="center" miw={0}>
+        <Group gap={4} wrap="nowrap" align="flex-start">
+          <Icon of={IconVideoOff} size="sm" tone="quiet" />
+          <Text kind="strong" size="sm" style={{ overflowWrap: 'anywhere' }}>
+            {name}
+          </Text>
+        </Group>
         {sentence ? (
-          <Text size="sm" role="alert">
+          <Text size="xs" role="alert">
             {sentence}
           </Text>
         ) : null}
