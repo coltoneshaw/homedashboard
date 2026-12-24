@@ -4,6 +4,14 @@ import { ApiError } from '@/lib/api';
 /**
 What says a sentence out loud. The only thing the reading mode knows about speech: the real one
 asks the server for a sound and plays it, a test passes one that writes the sentences down.
+
+The real speaker (written when `POST /speech/say` is in routes.ts) does this, and nothing else:
+fetch the WAV with `apiBlob('POST /speech/say', { body: { text } })`, then `playBytes` from
+`shared/sounds`. Never an audio element on a blob URL: the page's security policy has no media
+source and blocks it. `playBytes` decodes into the one AudioContext the calendar tones share, and
+it unlocks that context itself. Chromium lets sound start only after a real tap, and Read is
+always a tap, so the first press both unlocks and speaks, with no "tap anywhere" step. One sound
+at a time: `stop` ends the one playing before the next starts.
 */
 export interface Speaker {
   /**
