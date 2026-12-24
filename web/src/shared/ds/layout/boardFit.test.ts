@@ -585,6 +585,16 @@ describe('planBoard', () => {
     ).toBe(sizes);
   });
 
+  // 1440x900 as drawn: the grid takes a sixth column (hasHoles), and House is
+  // one page as it is. Cameras stays at its own size there: a card too tall
+  // for a one-row tile is the card's to fix, not a reason for a second page.
+  it('House at 1440x900, six columns, is one page as it is', () => {
+    const room = { ...rooms.laptop, columns: 6, cell: 220 };
+    const plan = planBoard({ room, sizes: house, offers: houseOffers, rows: 'fit' });
+    expect(drawn(plan)).toBe(house.join(' '));
+    expect(rowsFor(room, house, 'fit').scrolls).toBe(false);
+  });
+
   it('a tile on the page before steps down to make room for the only tile on the last', () => {
     const offers = houseOffers.map(({ sizes }) => ({ sizes }));
     expect(drawn(planBoard({ room: rooms.small, sizes: house, offers, rows: 'fit' }))).toBe(
