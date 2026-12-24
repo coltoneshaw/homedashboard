@@ -11,7 +11,6 @@ import (
 	"strconv"
 	"strings"
 	"time"
-	"unicode"
 
 	"github.com/coltoneshaw/homedashboard/internal/home"
 	"github.com/coltoneshaw/homedashboard/internal/kit"
@@ -213,26 +212,9 @@ func (s *Service) albums(ctx context.Context, conn *outside.Conn) ([]immichAlbum
 		out = out[:maxUpstreamAlbums]
 	}
 	for i := range out {
-		out[i].Name = cleanName(out[i].Name)
+		out[i].Name = kit.PlainTextMax(out[i].Name, maxAlbumName)
 	}
 	return out, nil
-}
-
-// cleanName makes an album's name safe to keep and to put in a sentence: no
-// control or format characters (which includes line breaks and the marks that
-// turn text around), no space at either end, at most maxAlbumName runes.
-func cleanName(name string) string {
-	clean := strings.Map(func(r rune) rune {
-		if unicode.IsControl(r) || unicode.Is(unicode.Cf, r) || unicode.Is(unicode.Zl, r) || unicode.Is(unicode.Zp, r) {
-			return -1
-		}
-		return r
-	}, name)
-	clean = strings.TrimSpace(clean)
-	if r := []rune(clean); len(r) > maxAlbumName {
-		clean = strings.TrimSpace(string(r[:maxAlbumName]))
-	}
-	return clean
 }
 
 // validAlbum is what a parent may pick: an id of the shape Immich uses, and
@@ -264,7 +246,7 @@ func findAlbum(list []immichAlbum, chosen, name string) (found *immichAlbum, ref
 		}
 		return nil, home.Refused{Msg: "The album was not found in Immich. Pick one in Admin."}
 	}
-	name = cleanName(name)
+	name = kit.PlainTextMax(name, maxAlbumName)
 	var exact, folded []int
 	for i := range list {
 		switch {
@@ -416,12 +398,10 @@ func keep(assets []immichAsset) []keptPhoto {
 			continue
 		}
 		seen[a.ID] = true
-		out = append(out, keptPhoto{AssetID: a.ID, SortOrder: len(out), Width: w, Height: h, Color: averageColor(a.Thumbhash), Version: clip(a.Checksum, 200)})
+		out = append(out, keptPhoto{AssetID: a.ID, SortOrder: len(out), Width: w, Height: h, Color: averageColor(a.Thumbhash), Version: outside.Clip(a.Checksum, 200)})
 	}
 	return out
 }
-
-func clip(s string, most int) string { return outside.Clip(s, most) }
 
 // validID is the shape of an id the image route accepts.
 func validID(id string) bool {

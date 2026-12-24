@@ -88,7 +88,7 @@ func theParentPINRoutes() []pinRoute {
 		{
 			name: "edit a goal", method: http.MethodPatch, status: http.StatusOK, needsGoal: true,
 			path: goalPath,
-			body: wire.GoalChange{Title: ptr(pinGoalEdit)},
+			body: wire.GoalChange{Title: kit.Ptr(pinGoalEdit)},
 			written: func(t *testing.T, ts *testServer, _ int64) bool {
 				return goalWhere(t, ts, pinGoalEdit)
 			},
@@ -97,7 +97,7 @@ func theParentPINRoutes() []pinRoute {
 		{
 			name: "end a goal", method: http.MethodPatch, status: http.StatusOK, needsGoal: true,
 			path: goalPath,
-			body: wire.GoalChange{State: ptr("closed"), Outcome: ptr("dropped")},
+			body: wire.GoalChange{State: kit.Ptr("closed"), Outcome: kit.Ptr("dropped")},
 			written: func(t *testing.T, ts *testServer, id int64) bool {
 				return countWhere(t, ts, `SELECT count(*)::int FROM goals WHERE id = $1 AND outcome IS NOT NULL`, id) > 0
 			},
@@ -105,8 +105,6 @@ func theParentPINRoutes() []pinRoute {
 		},
 	}
 }
-
-func ptr[T any](v T) *T { return &v }
 
 // TestParentPINOnTheWallsRoutes: the routes the bare wall sends with a
 // parent's PIN do what the header promises, route by route: no PIN is
