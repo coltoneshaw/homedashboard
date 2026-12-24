@@ -2,6 +2,8 @@ import { Collapse, Group, Stack, UnstyledButton } from '@mantine/core';
 import { IconChevronDown, IconChevronRight } from '@tabler/icons-react';
 import { useState } from 'react';
 import type { ReactNode } from 'react';
+import { pick } from '../internal/pick';
+import press from '../internal/press.module.css';
 import { Icon } from './Icon';
 import { Text } from './Text';
 
@@ -32,6 +34,7 @@ export function Expander({ label, count, isOpenAtFirst = false, children }: Expa
     <Stack gap="xs">
       <UnstyledButton
         aria-expanded={isOpen}
+        className={pick(press, 'press')}
         onClick={() => {
           setIsOpen(!isOpen);
         }}

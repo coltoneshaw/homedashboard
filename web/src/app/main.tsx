@@ -12,6 +12,7 @@ import { QueryClientProvider } from '@tanstack/react-query';
 import { BrowserRouter } from 'react-router';
 import { newQueryClient } from '@/lib/queryClient';
 import { App } from './App';
+import { Drawn } from './Drawn';
 import { ErrorBoundary } from './ErrorBoundary';
 
 const queryClient = newQueryClient();
@@ -21,12 +22,13 @@ if (!root) throw new Error('root element missing');
 
 createRoot(root).render(
   <StrictMode>
-    <ErrorBoundary>
-      <QueryClientProvider client={queryClient}>
+    <QueryClientProvider client={queryClient}>
+      <Drawn />
+      <ErrorBoundary>
         <BrowserRouter>
           <App />
         </BrowserRouter>
-      </QueryClientProvider>
-    </ErrorBoundary>
+      </ErrorBoundary>
+    </QueryClientProvider>
   </StrictMode>,
 );

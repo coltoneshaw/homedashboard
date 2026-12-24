@@ -1113,7 +1113,8 @@ export function choreItem(overrides: Partial<ChoreItem> = {}): ChoreItem {
     sortOrder: 1,
     due: 'today',
     isDone: false,
-    canUntick: false,
+    // As the server sends it: only a done job can be taken back, and the reader here may.
+    canUntick: overrides.isDone === true,
     ...overrides,
   };
 }
@@ -1992,7 +1993,14 @@ export function mealToBuy(overrides: Partial<MealToBuy> = {}): MealToBuy {
 One thing to do ahead of a dinner.
 */
 export function mealPlanPrep(overrides: Partial<MealPlanPrep> = {}): MealPlanPrep {
-  return { id: 1, text: 'Start', doOn: '2026-12-14', canTick: true, ...overrides };
+  return {
+    id: 1,
+    text: 'Start',
+    doOn: '2026-12-14',
+    canTick: true,
+    canUntick: false,
+    ...overrides,
+  };
 }
 
 /**

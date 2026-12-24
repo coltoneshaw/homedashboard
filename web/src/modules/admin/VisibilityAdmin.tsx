@@ -45,8 +45,9 @@ function audienceOf({ isEveryone, personIds }: Answer): Audience {
 }
 
 /**
-The thing whose lock holds this one: itself, or the thing it is in, when that
-rule is locked.
+The thing whose lock holds this one, as the server says: its own rule is
+locked, or the thing it names in `inheritedFrom` has a locked rule. The server
+names the lock there even when the line has a rule of its own under it.
 */
 function lockOf(thing: VisibleThing, from: VisibleThing | undefined): VisibleThing | undefined {
   if (thing.rule?.isLocked === true) return thing;
@@ -148,9 +149,21 @@ export function VisibilityAdmin() {
   ];
 
   const edited = things.filter((thing) => editing?.ids.includes(thing.id));
+  // A refused change can leave the line locked after the refetch: then nothing here may change it.
+  const isLocked = edited.some(
+    (thing) =>
+      lockOf(
+        thing,
+        things.find((each) => each.id === thing.inheritedFrom),
+      ) !== undefined,
+  );
   const close = () => {
     set.reset();
     setEditing(undefined);
+  };
+  const edit = (ids: readonly string[], answer: Answer) => {
+    set.reset();
+    setEditing({ ids, answer });
   };
 
   const branch = (thing: VisibleThing, depth: number) => {
@@ -183,7 +196,7 @@ export function VisibilityAdmin() {
           icon={IconPencil}
           label={`Change who sees ${thing.name}`}
           onClick={() => {
-            setEditing({ ids: [thing.id], answer: answerOf(seen) });
+            edit([thing.id], answerOf(seen));
           }}
         />
       );
@@ -250,7 +263,7 @@ export function VisibilityAdmin() {
               kind="primary"
               disabled={picked.length === 0}
               onClick={() => {
-                setEditing({ ids: picked, answer: { isEveryone: false, personIds: [] } });
+                edit(picked, { isEveryone: false, personIds: [] });
               }}
             >
               {`Edit the ${picked.length} picked`}
@@ -301,7 +314,7 @@ export function VisibilityAdmin() {
         )}
       </QueryState>
       <Dialog
-        opened={editing !== undefined}
+        opened={editing !== undefined && !isLocked}
         onClose={close}
         title={
           edited.length === 1

@@ -23,13 +23,31 @@ type sampleLift struct {
 	lifts   []lift
 }
 
+// sampleRegular is a regular workout a seeded parent keeps: a run with the
+// distance it plans or a lift with its exercises.
+type sampleRegular struct {
+	name  string
+	kind  string
+	miles int
+	lifts []regularLift
+}
+
+// sampleNamed says which regular workout a plan day names.
+type sampleNamed struct {
+	weekday int
+	kind    string
+	regular string
+}
+
 // samplePerson is one parent's plan and what they did, the week before last,
 // last week and this week up to today.
 type samplePerson struct {
-	name  string
-	plan  []planDay
-	runs  [3][]sampleRun
-	lifts [3][]sampleLift
+	name     string
+	plan     []planDay
+	regulars []sampleRegular
+	named    []sampleNamed
+	runs     [3][]sampleRun
+	lifts    [3][]sampleLift
 }
 
 func fives(weight int) []set {
@@ -39,6 +57,20 @@ func fives(weight int) []set {
 var samplePeople = []samplePerson{{
 	name: "Alex",
 	plan: []planDay{{Weekday: 2, Kind: kindRun}, {Weekday: 4, Kind: kindRun}, {Weekday: 6, Kind: kindRun}, {Weekday: 1, Kind: kindLift}, {Weekday: 3, Kind: kindLift}},
+	regulars: []sampleRegular{
+		{name: "Easy run", kind: kindRun, miles: 300},
+		{name: "Long run", kind: kindRun, miles: 600},
+		{name: "Workout A", kind: kindLift, lifts: []regularLift{
+			{Exercise: "Squat", Sets: 5, Reps: 5, TenthLb: 2450, StepLb: 50},
+			{Exercise: "Bench press", Sets: 5, Reps: 5, TenthLb: 1650, StepLb: 50},
+			{Exercise: "Plank", Sets: 3, Seconds: 45},
+		}},
+		{name: "Workout B", kind: kindLift, lifts: []regularLift{
+			{Exercise: "Squat", Sets: 5, Reps: 5, TenthLb: 2400, StepLb: 50},
+			{Exercise: "Deadlift", Sets: 1, Reps: 5, TenthLb: 3050, StepLb: 100},
+		}},
+	},
+	named: []sampleNamed{{2, kindRun, "Easy run"}, {4, kindRun, "Easy run"}, {6, kindRun, "Long run"}, {1, kindLift, "Workout A"}, {3, kindLift, "Workout B"}},
 	runs: [3][]sampleRun{
 		{{2, 310, 545, ""}, {4, 301, 552, ""}, {6, 500, 561, ""}},
 		{{2, 315, 538, ""}, {4, 300, 547, ""}, {6, 620, 556, "Long one. Felt easy the whole way."}},
@@ -52,6 +84,16 @@ var samplePeople = []samplePerson{{
 }, {
 	name: "Jo",
 	plan: []planDay{{Weekday: 1, Kind: kindRun}, {Weekday: 4, Kind: kindRun}, {Weekday: 2, Kind: kindLift}, {Weekday: 5, Kind: kindLift}, {Weekday: 6, Kind: kindLift}},
+	regulars: []sampleRegular{
+		{name: "Lunch run", kind: kindRun, miles: 400},
+		{name: "Short run", kind: kindRun, miles: 250},
+		{name: "Upper", kind: kindLift, lifts: []regularLift{
+			{Exercise: "Overhead press", Sets: 5, Reps: 5, TenthLb: 800, StepLb: 25},
+			{Exercise: "Row", Sets: 5, Reps: 5, TenthLb: 1200, StepLb: 50},
+		}},
+		{name: "Lower", kind: kindLift, lifts: []regularLift{{Exercise: "Squat", Sets: 5, Reps: 5, TenthLb: 1700, StepLb: 50}}},
+	},
+	named: []sampleNamed{{1, kindRun, "Lunch run"}, {4, kindRun, "Short run"}, {2, kindLift, "Upper"}, {5, kindLift, "Lower"}},
 	runs: [3][]sampleRun{
 		{{1, 400, 566, ""}, {4, 250, 574, ""}},
 		{{1, 410, 562, ""}},
@@ -77,7 +119,24 @@ func (s *Service) Seed(ctx context.Context, env *seed.Env) error {
 	for pi := range samplePeople {
 		p := &samplePeople[pi]
 		id := env.P(p.name)
-		if err := replacePlan(ctx, env.DB, id, withPerson(p.plan, id)); err != nil {
+		made := map[string]int64{}
+		for _, r := range p.regulars {
+			got, err := createRegular(ctx, env.DB, regular{PersonID: id, Name: r.name, Kind: r.kind, HundredthMiles: milesOf(r.miles), Lifts: r.lifts}, at)
+			if err != nil {
+				return fmt.Errorf("fitness: seed regular: %w", err)
+			}
+			made[r.name] = got.ID
+		}
+		plan := withPerson(p.plan, id)
+		for i := range plan {
+			for _, n := range p.named {
+				if n.weekday == plan[i].Weekday && n.kind == plan[i].Kind {
+					regularID := made[n.regular]
+					plan[i].RegularID = &regularID
+				}
+			}
+		}
+		if err := replacePlan(ctx, env.DB, id, plan); err != nil {
 			return fmt.Errorf("fitness: seed plan: %w", err)
 		}
 		for i := range p.runs {
@@ -86,14 +145,14 @@ func (s *Service) Seed(ctx context.Context, env *seed.Env) error {
 				splits, seconds := splitsOf(r)
 				if err := seedWorkout(ctx, env, newWorkout{
 					PersonID: id, Day: monday.AddDays(r.weekday - 1), Kind: kindRun, HundredthMiles: &r.miles, Seconds: &seconds,
-					Splits: splits, Note: r.note,
+					Splits: splits, Note: r.note, RegularID: planned(p.named, made, r.weekday, kindRun),
 				}, at); err != nil {
 					return err
 				}
 			}
 			for _, l := range p.lifts[i] {
 				if err := seedWorkout(ctx, env, newWorkout{
-					PersonID: id, Day: monday.AddDays(l.weekday - 1), Kind: kindLift, Title: l.title, Lifts: l.lifts,
+					PersonID: id, Day: monday.AddDays(l.weekday - 1), Kind: kindLift, Title: l.title, Lifts: l.lifts, RegularID: planned(p.named, made, l.weekday, kindLift),
 				}, at); err != nil {
 					return err
 				}
@@ -142,6 +201,26 @@ func seedWorkout(ctx context.Context, env *seed.Env, n newWorkout, at time.Time)
 	n.Source, n.Seeded = sourceHand, true
 	if _, err := createWorkout(ctx, env.DB, n, at); err != nil {
 		return fmt.Errorf("fitness: seed workout: %w", err)
+	}
+	return nil
+}
+
+// milesOf is a planned distance, or none for 0.
+func milesOf(n int) *int {
+	if n == 0 {
+		return nil
+	}
+	return &n
+}
+
+// planned is the regular workout the plan names for a weekday and kind, as a
+// seeded workout of that day says it is.
+func planned(named []sampleNamed, made map[string]int64, weekday int, kind string) *int64 {
+	for _, n := range named {
+		if n.weekday == weekday && n.kind == kind {
+			id := made[n.regular]
+			return &id
+		}
 	}
 	return nil
 }

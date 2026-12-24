@@ -1,0 +1,23 @@
+.keepFirst th:first-child,
+.keepFirst td:first-child {
+  position: sticky;
+  left: 0;
+  z-index: 1;
+  background: var(--mantine-color-body);
+}
+
+/* A value with no break point (an address, a token) wraps inside its card. */
+.value {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+/* A stacked card is read on a phone: under a touch pointer its buttons are touch size,
+   with room between them. */
+@media (pointer: coarse) {
+  .cardActions button,
+  .cardActions a {
+    min-width: var(--wall-touch);
+    min-height: var(--wall-touch);
+  }
+}

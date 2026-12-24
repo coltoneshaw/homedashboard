@@ -4,6 +4,7 @@ import (
 	"net/http"
 	"slices"
 	"strconv"
+	"strings"
 	"testing"
 	"time"
 
@@ -459,5 +460,89 @@ func TestAStepTellsTheTodosAndTheMealsWhateverIsDoneToIt(t *testing.T) {
 		if got := published(); !slices.Contains(got, tt.want) {
 			t.Errorf("%s: told %v, want %q", tt.name, got, tt.want)
 		}
+	}
+}
+
+// canUntick on the plan is the answer the un-tick route gives, for every
+// reader and every way a step can have been ticked.
+func TestCanUntickIsWhatTheUntickRouteAnswers(t *testing.T) {
+	t.Parallel()
+	w := newPrepWorld(t)
+	steps := w.plan(t, 6, wire.SetMealPlanDay{RecipeID: &w.recipe})
+	family, given := steps[0].ID, steps[1].ID
+	apitest.WantStatus(t, apitest.Do(t, w.parent, http.MethodPut, givePath(given), wire.GiveMealPrep{PersonID: &w.fi}), http.StatusOK)
+	token := w.env.AsService(t, "write")
+	readers := []struct {
+		name   string
+		client *apitest.Client
+	}{
+		{"the ticker", w.kidFi}, {"a sibling", w.kidW}, {"a parent", w.parent}, {"the bare wall", w.wall}, {"a token", token},
+	}
+	canUntick := func(c *apitest.Client, id int64) bool {
+		for _, s := range readDays(t, c, w.today.AddDays(6), w.today.AddDays(6))[0].Prep {
+			if s.ID == id {
+				return s.CanUntick
+			}
+		}
+		t.Fatalf("step %d not on the plan", id)
+		return false
+	}
+	// An open step can never be taken back.
+	for _, r := range readers {
+		if canUntick(r.client, family) {
+			t.Errorf("%s: canUntick on an open step", r.name)
+		}
+	}
+	steps2 := []struct {
+		name   string
+		id     int64
+		ticker *apitest.Client
+		gone   bool
+	}{
+		{"a family step ticked by a kid", family, w.kidFi, false},
+		{"a family step ticked by a parent", family, w.parent, false},
+		{"a person's step ticked by them", given, w.kidFi, false},
+		{"a person's step ticked by a parent", given, w.parent, false},
+		{"a step whose ticker is now inactive", family, w.kidW, true},
+	}
+	for _, c := range steps2 {
+		t.Run(c.name, func(t *testing.T) {
+			apitest.WantStatus(t, apitest.Do(t, c.ticker, http.MethodPut, tickPath(c.id), nil), http.StatusOK)
+			who := readers
+			if c.gone {
+				// Wren is gone: nobody signs in as them, and the parent goes
+				// last because their take-back ends the row.
+				exec(t, w.env, `UPDATE people SET active = FALSE WHERE id = $1`, w.wren)
+				who = []struct {
+					name   string
+					client *apitest.Client
+				}{readers[0], readers[3], readers[4], readers[2]}
+			}
+			for _, r := range who {
+				flag := canUntick(r.client, c.id)
+				resp := apitest.Do(t, r.client, http.MethodDelete, tickPath(c.id), nil)
+				// The bare wall is asked which of you (409): the flag is true
+				// there, as canTick is, because naming a person gets it done.
+				allowed := resp.StatusCode == http.StatusOK || resp.StatusCode == http.StatusConflict
+				if allowed != flag {
+					t.Errorf("%s: canUntick %v but the route answered %d", r.name, flag, resp.StatusCode)
+				}
+				if resp.StatusCode == http.StatusOK && !c.gone {
+					apitest.WantStatus(t, apitest.Do(t, c.ticker, http.MethodPut, tickPath(c.id), nil), http.StatusOK)
+				}
+			}
+			apitest.Do(t, w.parent, http.MethodDelete, tickPath(c.id), nil)
+		})
+	}
+}
+
+func TestARefusedUntickSaysWhoCanTakeItBack(t *testing.T) {
+	t.Parallel()
+	w := newPrepWorld(t)
+	steps := w.plan(t, 6, wire.SetMealPlanDay{RecipeID: &w.recipe})
+	apitest.WantStatus(t, apitest.Do(t, w.kidFi, http.MethodPut, tickPath(steps[0].ID), nil), http.StatusOK)
+	resp := apitest.Do(t, w.kidW, http.MethodDelete, tickPath(steps[0].ID), nil)
+	if got := apitest.WantProblem(t, resp, http.StatusForbidden); !strings.Contains(got, "Only who ticked it can take that back.") {
+		t.Errorf("problem = %q", got)
 	}
 }
