@@ -87,7 +87,10 @@ func (s *Server) listLogs(ctx context.Context, in *listLogsInput) (*logsOutput, 
 }
 
 // toWireLogs turns entries into the record the screen and the export share,
-// naming each one's module and whoever did it.
+// naming each one's module and whoever did it. The log is the parents' record
+// of who did what, so a person who has since been made inactive is still
+// named on what they did: the rule that keeps an inactive person off a read
+// is for screens that offer or show someone as current, and this is not one.
 func (s *Server) toWireLogs(ctx context.Context, entries []store.LogEntry) ([]wire.LogEntry, error) {
 	people, err := s.db.PeopleList(ctx, false)
 	if err != nil {

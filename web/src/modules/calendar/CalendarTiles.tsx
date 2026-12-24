@@ -1,5 +1,4 @@
 import { Group, Stack } from '@mantine/core';
-import { useState } from 'react';
 import { addDays, monthYear, shortDay, weekdayShortDay } from '@/lib/dates';
 import { useFamily, useNow, useOpenSheet, WidgetTile } from '@/shared/board';
 import type { SheetProperties, WidgetProperties } from '@/shared/board';
@@ -30,6 +29,7 @@ import { AddButtons } from './AddButtons';
 import { useAdding } from './useAdding';
 import { useHasSteps } from './useSteps';
 import { usePicked } from './usePicked';
+import { useStepped } from './useStepped';
 import { useCalendarEvents } from './useCalendar';
 
 /**
@@ -54,7 +54,7 @@ export function DayView({
   const { open } = useOpenSheet();
   const now = useNow();
   const family = useFamily();
-  const [days, setDays] = useState(0);
+  const [days, setDays] = useStepped();
   const day = addDays(now.today, days);
   const events = useCalendarEvents(day, day);
   const { onPick, details } = usePicked(events.data?.events ?? []);
@@ -137,7 +137,7 @@ export function WeekView({
   const { open } = useOpenSheet();
   const now = useNow();
   const family = useFamily();
-  const [weeks, setWeeks] = useState(0);
+  const [weeks, setWeeks] = useStepped();
   const from = addDays(now.today, weeks * 7);
   const events = useCalendarEvents(from, addDays(from, 6));
   const list = events.data?.events ?? [];
@@ -220,7 +220,7 @@ and Today comes home.
 function CalendarMonth() {
   const now = useNow();
   const family = useFamily();
-  const [months, setMonths] = useState(0);
+  const [months, setMonths] = useStepped();
   const month = months === 0 ? now.today : monthFrom(now.today, months);
   const { from, to } = monthAround(month);
   const events = useCalendarEvents(from, to);
@@ -272,7 +272,7 @@ a time, "This week" comes home, and a pill says where it starts while back.
 function RollingMonth() {
   const now = useNow();
   const family = useFamily();
-  const [back, setBack] = useState(0);
+  const [back, setBack] = useStepped();
   const { from, to, weeks } = rollingOf(now.today, back);
   const events = useCalendarEvents(from, to);
   const { onPick, details } = usePicked(events.data?.events ?? []);

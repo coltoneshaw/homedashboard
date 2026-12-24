@@ -1,4 +1,3 @@
-import { useState } from 'react';
 import type { CalendarEvent } from '@/lib/wire';
 import { addDays, weekdayShortDay } from '@/lib/dates';
 import { useFamily, useNow } from '@/shared/board';
@@ -9,6 +8,7 @@ import { agendaOf, datesOf, monthAround, monthFrom } from './calendarViews';
 import { AddButtons } from './AddButtons';
 import { useAdding } from './useAdding';
 import { usePicked } from './usePicked';
+import { useStepped } from './useStepped';
 import { useCalendarEvents } from './useCalendar';
 
 /**
@@ -19,8 +19,8 @@ at a time, Today comes home, and the small month steps on its own.
 export function WeekSheet({ subject, onClose }: SheetProperties) {
   const now = useNow();
   const family = useFamily();
-  const [weeks, setWeeks] = useState(0);
-  const [months, setMonths] = useState(0);
+  const [weeks, setWeeks] = useStepped();
+  const [months, setMonths] = useStepped();
   const from = addDays(now.today, weeks * 7);
   const to = addDays(from, 6);
   const month = monthFrom(from, months);
