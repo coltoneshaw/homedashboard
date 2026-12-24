@@ -36,9 +36,7 @@ interface ServerRows<Data, Row extends { id: string }> {
 
 /**
 A list a parent edits in Admin, kept by the server: the rows, and add, save
-and remove in the shape `CrudAdmin` takes. It is the server-backed twin of
-`rowActions`, so a section moves from sample rows to real ones by swapping
-one for the other. The calls are written with `api()` where the section is,
+and remove in the shape `CrudAdmin` takes. The calls are written with `api()` where the section is,
 so each is typed by its route.
 */
 export function useServerRows<Data, Row extends { id: string }>({

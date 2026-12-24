@@ -280,7 +280,7 @@ A module draws nothing from scratch. From the bottom up:
 | A tile on a board | `defineWidget` and `WidgetTile` | `@/shared/board` |
 | An add or an edit anywhere | `Form` with a list of `FormField`s | `@/shared/ds` |
 | "Which of you?" with faces to tap | `WhoDialog` | `@/shared/ds` |
-| An Admin section | `CrudAdmin`, `rowActions` or `useServerRows` | `@/shared/admin` |
+| An Admin section | `CrudAdmin` or `useServerRows` | `@/shared/admin` |
 | The family | `useFamily()` | `@/shared/board` |
 | Today, the time, the household's zone | `useNow()`, and `lib/dates` to move and write a day | `@/shared/board`, `@/lib/dates` |
 
@@ -340,7 +340,6 @@ A module's Admin section is a `CrudAdmin` from `@/shared/admin`, named in the mo
 
 | Rows | Use | Gives |
 |---|---|---|
-| in the browser, until the endpoints exist | `rowActions(rows, set)` over a sample store | `onAdd`, `onSave`, `onRemove` |
 | on the server | `useServerRows({ keys, list, rowsOf, create, update, remove })`, each call written with `api()` | the same three, the `rows` query, `error`, and `run` for a button beside a row |
 
 `modules/admin/PeopleAdmin.tsx` is the worked example, with a PIN sent to its own endpoint after the row is saved (`after`). A "Who" field takes its choices from `useAdminPeople()`, which is the real family.

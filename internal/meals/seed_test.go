@@ -118,3 +118,28 @@ func TestNoSeededQuantityIsUnderATenth(t *testing.T) {
 		})
 	}
 }
+
+// A seed puts a few things in stock, ready dinners among them, and a second
+// seed adds none.
+func TestSeedPutsStockInTheHouse(t *testing.T) {
+	t.Parallel()
+	env := moduletest.New(t)
+	env.People(t)
+	today := dates.Of(apitest.Now.In(time.UTC))
+	senv := &seed.Env{DB: env.DB, Clock: env.Clock, Loc: time.UTC, Today: today, W: today.Monday()}
+	for range 2 {
+		if err := new(meals.Service).Seed(t.Context(), senv); err != nil {
+			t.Fatal(err)
+		}
+	}
+	items := apitest.Decode[wire.MealStockList](t, apitest.Do(t, env.AsDevice(t), http.MethodGet, "/api/v1/meals/stock", nil)).Items
+	ready := 0
+	for _, it := range items {
+		if it.IsMeal {
+			ready++
+		}
+	}
+	if len(items) != 5 || ready != 3 {
+		t.Errorf("stock = %+v, want 5 rows, 3 of them ready dinners", items)
+	}
+}
