@@ -1,4 +1,10 @@
-import type { FitnessDay, FitnessPerson, FitnessWeek, FitnessWorkout } from '@/lib/wire';
+import type {
+  FitnessDay,
+  FitnessPerson,
+  FitnessWeek,
+  FitnessWorkout,
+  FitnessWorkoutDetail,
+} from '@/lib/wire';
 
 /**
 Builders for the Fitness wire types, the seed family's week of Monday,
@@ -92,4 +98,15 @@ export function fitnessPerson(overrides: Partial<FitnessPerson> = {}): FitnessPe
 
 export function fitnessWeek(overrides: Partial<FitnessWeek> = {}): FitnessWeek {
   return { weekOf: '2026-12-14', people: [fitnessPerson()], isKept: false, ...overrides };
+}
+
+export function fitnessWorkoutDetail(
+  overrides: Partial<FitnessWorkoutDetail> = {},
+): FitnessWorkoutDetail {
+  return {
+    workout: fitnessWorkout({ id: 12, day: '2026-12-15', note: 'Felt easy' }),
+    splits: [540, 520, 560],
+    lifts: [],
+    ...overrides,
+  };
 }
