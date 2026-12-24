@@ -1,6 +1,8 @@
 # The API scheme
 
-How the JSON API is shaped, and how to add to it. The machine-readable half is `api/openapi.json`, which is written from the routes and held current by a test; this is the half that says why and how. The boards endpoints (`internal/httpapi/routes_boards.go`) are the worked example throughout.
+How the JSON API is shaped, and how to add to it. The machine-readable half is `api/openapi.json`, which is written from the routes and held current by a test; this is the half that says why and how.
+
+**The list of routes is `api/openapi.json`, and `web/src/lib/routes.ts` is the same list as typed keys. This file is the scheme, not the list.** The routes it names are worked examples, and a module's own section names the ones it explains. To read the list: run `make openapi` to rewrite both from the code, then find an operation by its `operationId` (`list-people`, `get-board`), by its tag (the module's name: `Calendar`, `Chores`, `Boards`) or by its path. Each operation carries its summary, its inputs and the answers it can give. The boards endpoints (`internal/httpapi/routes_boards.go`) are the worked example throughout.
 
 ## 1. Where things live
 
@@ -37,7 +39,7 @@ An area's types are its own. A handler turns store types into wire types; a stor
 | `PUT` | replace the thing at this address, whole | 200 and the thing |
 | `DELETE` | remove it | 204 |
 
-There is no `PATCH`. A change sends the whole input again, so the server never guesses which fields were meant: a date or note left out is cleared.
+There is almost no `PATCH`. A change sends the whole input again, so the server never guesses which fields were meant: a date or note left out is cleared. The two exceptions are `PATCH /goals/{id}` and `PATCH /tasks/{id}`, which change only the fields they send.
 
 ## 3. Who may call
 
