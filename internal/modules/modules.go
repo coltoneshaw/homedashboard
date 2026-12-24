@@ -583,7 +583,9 @@ func (r *Registry) stop(ctx context.Context, m Module) error {
 // while the module is off, so switching one off or back on needs no restart.
 func (r *Registry) Jobs() []worker.Job {
 	jobs := []worker.Job{home.DayJob(r.deps), auth.SweepJob(r.deps.DB), kit.LogPurgeJob(r.deps)}
-	for _, m := range r.list {
+	all := r.list
+	for i := range all {
+		m := &all[i]
 		for _, svc := range m.Services {
 			v, ok := svc.(Jobber)
 			if !ok {
@@ -630,7 +632,9 @@ func (r *Registry) whileOn(id string, run func(context.Context) error) func(cont
 // list order. The order matters where one module's rows point at another's.
 func (r *Registry) SeedSteps() []seed.Step {
 	var steps []seed.Step
-	for _, m := range r.list {
+	all := r.list
+	for i := range all {
+		m := &all[i]
 		for _, svc := range m.Services {
 			if v, ok := svc.(Seeder); ok {
 				steps = append(steps, seed.Step{Name: fmt.Sprintf("%s (%T)", m.ID, svc), Seed: v.Seed})

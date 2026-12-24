@@ -132,7 +132,9 @@ func cleanBoardName(name string) (string, error) {
 // person's page, Admin and every module's id and page.
 func (s *Server) reservedBoardKeys() map[string]bool {
 	out := map[string]bool{"today": true, "me": true, "admin": true, "boards": true, "design": true}
-	for _, m := range s.mods.All() {
+	all := s.mods.All()
+	for i := range all {
+		m := &all[i]
 		out[m.ID] = true
 		for _, p := range m.Pages {
 			seg := strings.SplitN(strings.TrimPrefix(p.Path, "/"), "/", 2)[0]

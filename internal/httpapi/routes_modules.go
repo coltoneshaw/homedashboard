@@ -47,7 +47,7 @@ type moduleListOutput struct {
 
 // listed is whether this build names the module to anyone: a dev-only
 // module is named only by a dev build.
-func (s *Server) listed(m modules.Module) bool {
+func (s *Server) listed(m *modules.Module) bool {
 	return !m.DevOnly || s.version == modules.DevVersion
 }
 
@@ -63,7 +63,8 @@ func (s *Server) moduleList(ctx context.Context) (wire.ModuleList, error) {
 	}
 	all := s.mods.All()
 	out := wire.ModuleList{Modules: make([]wire.Module, 0, len(all))}
-	for _, m := range all {
+	for i := range all {
+		m := &all[i]
 		if !s.listed(m) {
 			continue
 		}
