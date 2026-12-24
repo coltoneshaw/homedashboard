@@ -4,6 +4,7 @@ import {
   ColorInput,
   ColorSwatch,
   Flex,
+  Checkbox,
   Group,
   Input,
   NativeSelect,
@@ -25,6 +26,8 @@ import type { ComponentProps, ReactNode, SyntheticEvent } from 'react';
 import { holdUnsaved } from '@/lib/unsaved';
 import { formRowWide, personColours, touchPx } from '../theme/tokens';
 import { PersonAvatar } from '../people/PersonAvatar';
+import { pick } from '../internal/pick';
+import press from '../internal/press.module.css';
 import classes from './Swatch.module.css';
 import { Icon } from './Icon';
 import { Button } from './Button';
@@ -1178,16 +1181,17 @@ function ChoicesInput({ field, value, error, write }: ChoicesInputProperties) {
                       type="button"
                       kind={isPicked ? 'accent' : 'outlined'}
                       p="xs"
+                      className={pick(press, 'tall')}
                       aria-pressed={isPicked}
                       onClick={() => {
                         toggle(option.value);
                       }}
                     >
-                      <Group gap="sm" wrap="nowrap">
+                      <Group gap="sm" wrap="nowrap" mih="var(--press)">
+                        <Checkbox.Indicator checked={isPicked} />
                         <Text kind={isPicked ? 'strong' : 'body'} flex={1} ta="start">
                           {option.label}
                         </Text>
-                        {isPicked ? <Icon of={IconCheck} /> : null}
                       </Group>
                     </Panel>
                   );
