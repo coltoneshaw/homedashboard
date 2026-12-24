@@ -2308,6 +2308,9 @@
           "shortTitle": {
             "type": "string"
           },
+          "source": {
+            "$ref": "#/components/schemas/GoalSourceState"
+          },
           "startOn": {
             "format": "date",
             "type": "string"
@@ -2618,6 +2621,47 @@
             "type": "string"
           }
         },
+        "type": "object"
+      },
+      "GoalChoice": {
+        "additionalProperties": false,
+        "properties": {
+          "group": {
+            "type": "string"
+          },
+          "label": {
+            "type": "string"
+          },
+          "thing": {
+            "type": "string"
+          },
+          "value": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "value",
+          "label",
+          "group"
+        ],
+        "type": "object"
+      },
+      "GoalChoiceList": {
+        "additionalProperties": false,
+        "properties": {
+          "choices": {
+            "items": {
+              "$ref": "#/components/schemas/GoalChoice"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "choices"
+        ],
         "type": "object"
       },
       "GoalContainer": {
@@ -3074,6 +3118,9 @@
           "shortTitle": {
             "type": "string"
           },
+          "source": {
+            "$ref": "#/components/schemas/GoalSourceState"
+          },
           "startOn": {
             "format": "date",
             "type": "string"
@@ -3192,6 +3239,12 @@
             "format": "int64",
             "type": "integer"
           },
+          "isPossibleDuplicate": {
+            "type": "boolean"
+          },
+          "isSuperseded": {
+            "type": "boolean"
+          },
           "isVoided": {
             "type": "boolean"
           },
@@ -3206,7 +3259,8 @@
             "enum": [
               "hand",
               "todo",
-              "reset"
+              "reset",
+              "source"
             ],
             "type": "string"
           },
@@ -3479,6 +3533,18 @@
               "year"
             ],
             "type": "string"
+          },
+          "picked": {
+            "additionalProperties": {
+              "items": {
+                "type": "string"
+              },
+              "type": [
+                "array",
+                "null"
+              ]
+            },
+            "type": "object"
           },
           "rhythm": {
             "enum": [
@@ -3862,6 +3928,122 @@
         ],
         "type": "object"
       },
+      "GoalSourceCheck": {
+        "additionalProperties": false,
+        "properties": {
+          "detail": {
+            "type": "string"
+          },
+          "openLabel": {
+            "type": "string"
+          },
+          "openUrl": {
+            "type": "string"
+          },
+          "since": {
+            "format": "date",
+            "type": "string"
+          },
+          "state": {
+            "enum": [
+              "ok",
+              "partial",
+              "missing"
+            ],
+            "type": "string"
+          },
+          "suggestedTargetMilli": {
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "state",
+          "detail",
+          "openLabel",
+          "openUrl"
+        ],
+        "type": "object"
+      },
+      "GoalSourcePick": {
+        "additionalProperties": false,
+        "properties": {
+          "picked": {
+            "additionalProperties": {
+              "items": {
+                "type": "string"
+              },
+              "type": [
+                "array",
+                "null"
+              ]
+            },
+            "type": "object"
+          }
+        },
+        "required": [
+          "picked"
+        ],
+        "type": "object"
+      },
+      "GoalSourceState": {
+        "additionalProperties": false,
+        "properties": {
+          "detail": {
+            "type": "string"
+          },
+          "hand": {
+            "enum": [
+              "none",
+              "beside"
+            ],
+            "type": "string"
+          },
+          "lastReadAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "module": {
+            "type": "string"
+          },
+          "offerKey": {
+            "type": "string"
+          },
+          "openLabel": {
+            "type": "string"
+          },
+          "openUrl": {
+            "type": "string"
+          },
+          "picked": {
+            "additionalProperties": {
+              "items": {
+                "type": "string"
+              },
+              "type": [
+                "array",
+                "null"
+              ]
+            },
+            "type": "object"
+          },
+          "state": {
+            "enum": [
+              "ok",
+              "partial",
+              "missing"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "offerKey",
+          "module",
+          "state",
+          "hand"
+        ],
+        "type": "object"
+      },
       "GoalStep": {
         "additionalProperties": false,
         "properties": {
@@ -4111,6 +4293,12 @@
             ],
             "type": "string"
           },
+          "audience": {
+            "enum": [
+              "parents"
+            ],
+            "type": "string"
+          },
           "blurb": {
             "type": "string"
           },
@@ -4133,6 +4321,15 @@
               "null"
             ]
           },
+          "fields": {
+            "items": {
+              "$ref": "#/components/schemas/GoalTypeField"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
           "frames": {
             "items": {
               "type": "string"
@@ -4142,10 +4339,20 @@
               "null"
             ]
           },
+          "hand": {
+            "enum": [
+              "none",
+              "beside"
+            ],
+            "type": "string"
+          },
           "key": {
             "type": "string"
           },
           "label": {
+            "type": "string"
+          },
+          "module": {
             "type": "string"
           },
           "periods": {
@@ -4201,6 +4408,39 @@
           "quickAddsMilli",
           "drawings",
           "canCatchUp"
+        ],
+        "type": "object"
+      },
+      "GoalTypeField": {
+        "additionalProperties": false,
+        "properties": {
+          "help": {
+            "type": "string"
+          },
+          "isRequired": {
+            "type": "boolean"
+          },
+          "key": {
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "one",
+              "many",
+              "switch"
+            ],
+            "type": "string"
+          },
+          "label": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "key",
+          "label",
+          "help",
+          "kind",
+          "isRequired"
         ],
         "type": "object"
       },
@@ -12554,7 +12794,7 @@
     },
     "/goal-types": {
       "get": {
-        "description": "Needs an enrolled device, a signed-in person or a service token.\n\nEvery type the new-goal form offers, in the order it offers them.",
+        "description": "Needs an enrolled device, a signed-in person or a service token.\n\nEvery type the new-goal form offers, in the order it offers them: the built-in types, then each type a module offers while that module is on, with what a parent picks for it. A type whose goals only parents may see is not listed yet.",
         "operationId": "list-goal-types",
         "responses": {
           "200": {
@@ -12597,9 +12837,144 @@
         "x-same-for-everyone": true
       }
     },
+    "/goal-types/{key}/check": {
+      "post": {
+        "description": "Needs a parent: a parent's PIN, a parent signed in through the proxy, or a service token with the admin scope.\n\nAsks the module that offers a type whether what was picked can be read, from which day, a target to copy into the form, and where the number is kept up. It reads and changes nothing.",
+        "operationId": "check-goal-type",
+        "parameters": [
+          {
+            "description": "The offered type's key.",
+            "in": "path",
+            "name": "key",
+            "required": true,
+            "schema": {
+              "description": "The offered type's key.",
+              "maxLength": 63,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GoalSourcePick"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GoalSourceCheck"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "device": []
+          },
+          {
+            "sso": []
+          },
+          {
+            "serviceToken": []
+          }
+        ],
+        "summary": "What a module says of a pick",
+        "tags": [
+          "Goals"
+        ],
+        "x-module": "goals"
+      }
+    },
+    "/goal-types/{key}/fields/{field}/choices": {
+      "get": {
+        "description": "Needs a parent: a parent's PIN, a parent signed in through the proxy, or a service token with the admin scope.\n\nThe choices of one field of a type a module offers, as that module shows them to the reader. A built-in type, a field that is a switch or not there, and a type whose module is off are not found.",
+        "operationId": "list-goal-type-choices",
+        "parameters": [
+          {
+            "description": "The offered type's key.",
+            "in": "path",
+            "name": "key",
+            "required": true,
+            "schema": {
+              "description": "The offered type's key.",
+              "maxLength": 63,
+              "type": "string"
+            }
+          },
+          {
+            "description": "The field's key.",
+            "in": "path",
+            "name": "field",
+            "required": true,
+            "schema": {
+              "description": "The field's key.",
+              "maxLength": 63,
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GoalChoiceList"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "device": []
+          },
+          {
+            "sso": []
+          },
+          {
+            "serviceToken": []
+          }
+        ],
+        "summary": "What a field of an offered type can be set to",
+        "tags": [
+          "Goals"
+        ],
+        "x-module": "goals"
+      }
+    },
     "/goals": {
       "get": {
-        "description": "Needs an enrolled device, a signed-in person or a service token.\n\nWith no range, every goal live today. With from and to, every goal that is not archived whose life touches the range. Narrowed by container (at any depth), by person (what they own) and by state. Only what the reader may see; isMoreForParents says whether anything was left out.",
+        "description": "Needs an enrolled device, a signed-in person or a service token.\n\nWith no range, every goal live today. With from and to, every goal that is not archived whose life touches the range. Narrowed by container (at any depth), by person (what they own) and by state, and by the module whose number a goal follows. Only what the reader may see; isMoreForParents says whether anything was left out.",
         "operationId": "list-goals",
         "parameters": [
           {
@@ -12665,6 +13040,18 @@
                 "closed",
                 "archived"
               ],
+              "type": "string"
+            }
+          },
+          {
+            "description": "Only goals that follow a number this module keeps.",
+            "explode": false,
+            "in": "query",
+            "name": "module",
+            "schema": {
+              "description": "Only goals that follow a number this module keeps.",
+              "maxLength": 31,
+              "pattern": "^[a-z][a-z0-9]*$",
               "type": "string"
             }
           }

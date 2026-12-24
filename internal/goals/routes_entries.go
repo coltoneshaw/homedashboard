@@ -74,6 +74,9 @@ func (s *Service) logEntry(ctx context.Context, goalID int64, in wire.GoalEntryL
 		return wire.GoalEntry{}, kit.Invalid("That number is not on this goal.")
 	}
 	track := g.tracks[i].row
+	if g.typ.Hand == types.HandNone {
+		return wire.GoalEntry{}, kit.Refuse("This goal counts what another screen keeps.")
+	}
 	if !canLogByHand(g.row, g.typ) {
 		return wire.GoalEntry{}, kit.Refuse("This goal takes no entries by hand now.")
 	}
@@ -121,7 +124,7 @@ func (s *Service) logEntry(ctx context.Context, goalID int64, in wire.GoalEntryL
 	if person != nil {
 		kit.Logs(ctx, checkinLine(g.row.ID, g.place.SeriesID, g.row.Title, *person))
 	}
-	return presentEntry(made, g.row, rolesOf(v), false), nil
+	return presentEntry(made, g.row, readerOf(v), false), nil
 }
 
 // entryPerson is whose an entry on a track is: the track's person; nobody on
@@ -259,7 +262,7 @@ func (s *Service) voidAs(ctx context.Context, id int64, owners, dropped bool) (w
 			}
 		}
 	}
-	return presentEntry(e, g.row, rolesOf(v), false), nil
+	return presentEntry(e, g.row, readerOf(v), false), nil
 }
 
 // checkinLine is what a check-in on a goal says in the person's log. It is

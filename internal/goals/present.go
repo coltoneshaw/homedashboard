@@ -10,6 +10,7 @@ import (
 	"github.com/coltoneshaw/homedashboard/internal/dates"
 	"github.com/coltoneshaw/homedashboard/internal/goals/score"
 	"github.com/coltoneshaw/homedashboard/internal/goals/types"
+	"github.com/coltoneshaw/homedashboard/internal/home"
 	"github.com/coltoneshaw/homedashboard/internal/kit"
 	"github.com/coltoneshaw/homedashboard/internal/quantity"
 	"github.com/coltoneshaw/homedashboard/internal/wire"
@@ -80,6 +81,9 @@ func presentGoal(v *view, g *scoredGoal, o presentOpts) wire.Goal {
 	}
 	if g.place.After != 0 {
 		out.ContinuedByGoalID = kit.Ptr(g.place.After)
+	}
+	if g.source != nil {
+		out.Source = presentSource(v, g)
 	}
 	out.OwnerIDs = append(out.OwnerIDs, orderedPeople(v, g, roleOwner)...)
 	out.SupportIDs = append(out.SupportIDs, orderedPeople(v, g, roleSupport)...)
@@ -886,17 +890,74 @@ func thin(points []wire.GoalPoint) []wire.GoalPoint {
 	return out
 }
 
+// presentSource says where a goal's numbers come from. The module's
+// sentence, where the number is kept up and what was picked go to a parent
+// only: each may name a thing of the module's a reader may not see there.
+// Anyone else is sent the state, the hand mode and when it was last read.
+func presentSource(v *view, g *scoredGoal) *wire.GoalSourceState {
+	src := g.source
+	out := &wire.GoalSourceState{OfferKey: src.OfferKey, Module: src.Module, State: src.State, Hand: string(types.HandNone)}
+	if g.offer != nil {
+		out.Hand = g.offer.Hand
+	}
+	if src.LastReadAt != nil {
+		out.LastReadAt = kit.Ptr(src.LastReadAt.UTC().Format(time.RFC3339))
+	}
+	if !v.who.Parent() {
+		return out
+	}
+	out.Detail = src.StateDetail
+	picked := pickedOf(src.Picked)
+	if len(picked) > 0 {
+		out.Picked = wire.GoalPicked(picked)
+	}
+	if g.offer != nil && g.offer.Open != nil {
+		out.OpenLabel, out.OpenURL = g.offer.Open(picked)
+	}
+	return out
+}
+
+// presentPickSaid is what a module said of a pick, for the parent who asked.
+func presentPickSaid(said pickSaid) wire.GoalSourceCheck {
+	out := wire.GoalSourceCheck{State: said.state, Detail: said.detail, OpenLabel: said.openLabel, OpenURL: said.openURL}
+	if !said.since.IsZero() {
+		out.Since = kit.Ptr(kit.Date(said.since))
+	}
+	if said.hasSuggest {
+		out.SuggestedTargetMilli = kit.Ptr(said.suggest.Reveal())
+	}
+	return out
+}
+
+// entryReader is what presenting entries needs to know about the reader and
+// the list: everyone's role, whether the reader is a parent, and which hand
+// entries share a day with an entry from the module.
+type entryReader struct {
+	roles  map[int64]string
+	parent bool
+	dupes  map[int64]bool
+}
+
+// readerOf is the reader of a request, for presenting entries.
+func readerOf(v *view) entryReader {
+	return entryReader{roles: rolesOf(v), parent: v.who.Parent()}
+}
+
 // presentEntry is one entry on the wire. A household entry names nobody;
 // who entered an entry is sent only when it is for one parent and the other
 // entered it. withGoal adds the goal's id and title, for a list across
 // goals.
-func presentEntry(e entryRow, g goalRow, roles map[int64]string, withGoal bool) wire.GoalEntry {
+func presentEntry(e entryRow, g goalRow, r entryReader, withGoal bool) wire.GoalEntry {
+	roles := r.roles
 	out := wire.GoalEntry{
 		ID: e.ID, TrackID: e.TrackID, StepID: e.StepID, On: kit.Date(e.OnDate), ValueMilli: e.ValueMilli.Reveal(),
 		PersonID: e.PersonID, Note: e.Note, Detail: e.Detail, Origin: e.Origin, IsVoided: e.VoidedAt != nil,
-		EnteredAt: e.CreatedAt.UTC().Format(time.RFC3339),
+		EnteredAt:    e.CreatedAt.UTC().Format(time.RFC3339),
+		IsSuperseded: e.SupersededByID != nil, IsPossibleDuplicate: r.dupes[e.ID],
 	}
-	if len(out.Detail) == 0 {
+	// What a module keeps beside a value it gave is for a parent: it may
+	// name more of the module's own things than the reader may see there.
+	if len(out.Detail) == 0 || (e.Origin == originSource && !r.parent) {
 		out.Detail = []byte(`{}`)
 	}
 	household := g.Audience == audienceHousehold
@@ -984,6 +1045,23 @@ func describeType(t types.Type) wire.GoalType {
 	}
 	if out.QuickAddsMilli == nil {
 		out.QuickAddsMilli = []int64{}
+	}
+	return out
+}
+
+// describeOffered is an offered type for the new-goal form: the type, the
+// rhythms its offer narrows it to, and what a parent picks for it.
+func describeOffered(t types.Type, o home.GoalOffer) wire.GoalType {
+	out := describeType(t)
+	if len(o.Rhythms) > 0 {
+		out.Rhythms = slices.DeleteFunc(out.Rhythms, func(r string) bool { return !slices.Contains(o.Rhythms, r) })
+	}
+	out.Module, out.Hand, out.Audience = o.Module, o.Hand, o.Audience
+	out.Fields = make([]wire.GoalTypeField, 0, len(o.Fields))
+	for _, f := range o.Fields {
+		out.Fields = append(out.Fields, wire.GoalTypeField{
+			Key: f.Key, Label: f.Label, Help: f.Help, Kind: f.Kind, IsRequired: f.Required,
+		})
 	}
 	return out
 }

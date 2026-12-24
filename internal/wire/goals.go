@@ -258,6 +258,9 @@ type Goal struct {
 	Aggregate      string   `json:"aggregate,omitempty" enum:"latest,best" tstype:"'latest' | 'best'"`
 	IsStepsOrdered bool     `json:"isStepsOrdered"`
 	Unit           GoalUnit `json:"unit"`
+	// Source says where the numbers come from, for a goal made from a
+	// module's offer; left out for a built-in type.
+	Source *GoalSourceState `json:"source,omitempty"`
 	// Audience is people (named people own it) or household (it is
 	// everyone's, and an entry credits nobody).
 	Audience string `json:"audience" enum:"people,household" tstype:"'people' | 'household'"`
@@ -374,6 +377,16 @@ type GoalType struct {
 	// CanCatchUp is true when a goal of the type may have its catch-up
 	// switch on.
 	CanCatchUp bool `json:"canCatchUp"`
+	// Module is the id of the module that offered the type; empty for a
+	// built-in type. The rest are an offered type's alone.
+	Module string `json:"module,omitempty"`
+	// Fields are what a parent picks for a goal of an offered type.
+	Fields []GoalTypeField `json:"fields,omitempty"`
+	// Hand says whether entries logged by hand count beside the module's.
+	Hand string `json:"hand,omitempty" enum:"none,beside" tstype:"'none' | 'beside'"`
+	// Audience is what the form's "Who sees it" starts on: parents, or
+	// empty for the form's own default. A prefill, never a rule.
+	Audience string `json:"audience,omitempty" enum:"parents" tstype:"'parents'"`
 }
 
 // GoalTypeList is the answer of GET /goal-types.

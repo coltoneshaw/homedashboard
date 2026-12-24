@@ -1403,6 +1403,11 @@ export interface Goal {
   isStepsOrdered: boolean;
   unit: GoalUnit;
   /**
+   * Source says where the numbers come from, for a goal made from a
+   * module's offer; left out for a built-in type.
+   */
+  source?: GoalSourceState;
+  /**
    * Audience is people (named people own it) or household (it is
    * everyone's, and an entry credits nobody).
    */
@@ -1566,6 +1571,24 @@ export interface GoalType {
    * switch on.
    */
   canCatchUp: boolean;
+  /**
+   * Module is the id of the module that offered the type; empty for a
+   * built-in type. The rest are an offered type's alone.
+   */
+  module?: string;
+  /**
+   * Fields are what a parent picks for a goal of an offered type.
+   */
+  fields?: GoalTypeField[];
+  /**
+   * Hand says whether entries logged by hand count beside the module's.
+   */
+  hand?: 'none' | 'beside';
+  /**
+   * Audience is what the form's "Who sees it" starts on: parents, or
+   * empty for the form's own default. A prefill, never a rule.
+   */
+  audience?: 'parents';
 }
 /**
  * GoalTypeList is the answer of GET /goal-types.
@@ -1757,10 +1780,20 @@ export interface GoalEntry {
    */
   detail: unknown;
   /**
-   * Origin is where it was logged: by hand, from the to-do list, or at the
-   * weekly reset.
+   * Origin is where it was logged: by hand, from the to-do list, at the
+   * weekly reset, or copied from the module the goal follows.
    */
-  origin: 'hand' | 'todo' | 'reset';
+  origin: 'hand' | 'todo' | 'reset' | 'source';
+  /**
+   * IsSuperseded is true for an entry logged by hand that an entry from
+   * the module took the place of. It is voided too.
+   */
+  isSuperseded?: boolean;
+  /**
+   * IsPossibleDuplicate is true for a live entry logged by hand on a day
+   * the module already gave an entry for, on the same number.
+   */
+  isPossibleDuplicate?: boolean;
   /**
    * IsVoided is true for an entry that was removed. It is listed, and not
    * counted.
@@ -1828,6 +1861,126 @@ export interface GoalEntryList {
 }
 
 //////////
+// source: goals_sources.go
+
+/**
+ * GoalPicked is what a parent picked for a goal made from a module's offer:
+ * for each of the offer's field keys, the values picked. One pick is a list
+ * of one. The values are the module's own and carry no amount.
+ */
+export type GoalPicked = { [key: string]: string[]};
+/**
+ * GoalTypeField is one thing a parent picks for a goal of an offered type.
+ */
+export interface GoalTypeField {
+  key: string;
+  label: string;
+  help: string;
+  /**
+   * Kind is one of a list, several of a list, or a switch.
+   */
+  kind: 'one' | 'many' | 'switch';
+  isRequired: boolean;
+}
+/**
+ * GoalChoice is one value a field of an offered type may be set to, as the
+ * offering module shows it to the reader.
+ */
+export interface GoalChoice {
+  value: string;
+  label: string;
+  /**
+   * Group gathers choices under a heading; empty for none.
+   */
+  group: string;
+  /**
+   * Thing is the id of the thing the choice is, when it is one.
+   */
+  thing?: string;
+}
+/**
+ * GoalChoiceList is the answer of GET /goal-types/{key}/fields/{field}/choices.
+ */
+export interface GoalChoiceList {
+  choices: GoalChoice[];
+}
+/**
+ * GoalSourcePick is what checking an offered type, or making a goal of one,
+ * says was picked.
+ */
+export interface GoalSourcePick {
+  /**
+   * Picked holds at most 4 KiB as JSON.
+   */
+  picked: GoalPicked;
+}
+/**
+ * GoalSourceCheck is what the offering module says about a pick before a
+ * goal is made from it: whether it can be read, from which day, a target to
+ * copy once into the form, and where the number is kept up.
+ */
+export interface GoalSourceCheck {
+  state: 'ok' | 'partial' | 'missing';
+  /**
+   * Detail is the module's sentence about the state; empty when all is well.
+   */
+  detail: string;
+  /**
+   * Since is the earliest day the module can answer for; left out when it
+   * has no limit.
+   */
+  since?: string;
+  /**
+   * SuggestedTargetMilli is a target to copy once into the form; left out
+   * when the module has none.
+   */
+  suggestedTargetMilli?: number /* int64 */;
+  /**
+   * OpenLabel and OpenURL say where the number is kept up; empty when
+   * nowhere.
+   */
+  openLabel: string;
+  openUrl: string;
+}
+/**
+ * GoalSourceState says where the numbers of a goal made from a module's offer
+ * come from and how the last read went. What only a parent is sent is left
+ * out for anyone else: the module's sentence, where the number is kept up,
+ * and what was picked.
+ */
+export interface GoalSourceState {
+  offerKey: string;
+  /**
+   * Module is the id of the module that offered it.
+   */
+  module: string;
+  state: 'ok' | 'partial' | 'missing';
+  /**
+   * Hand says whether entries logged by hand count beside the module's.
+   */
+  hand: 'none' | 'beside';
+  /**
+   * LastReadAt is when the module was last read, in UTC; left out before
+   * the first read.
+   */
+  lastReadAt?: string;
+  /**
+   * Detail is the module's sentence about the state, for a parent; empty
+   * when all is well.
+   */
+  detail?: string;
+  /**
+   * OpenLabel and OpenURL say where the number is kept up, for a parent.
+   */
+  openLabel?: string;
+  openUrl?: string;
+  /**
+   * Picked is what was picked, for a parent.
+   */
+  picked?: GoalPicked;
+}
+
+//////////
 // source: goals_write.go
 
 /**
@@ -1889,6 +2042,11 @@ export interface GoalNew {
    * Steps are a list's steps, in order; given only for a list.
    */
   steps?: GoalStepNew[];
+  /**
+   * Picked is what was picked for each field of an offered type, at most
+   * 4 KiB as JSON; given only for an offered type.
+   */
+  picked?: GoalPicked;
 }
 /**
  * GoalStepNew is one step of a new list.

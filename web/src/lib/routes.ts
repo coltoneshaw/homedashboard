@@ -49,6 +49,7 @@ import type {
   Friday,
   FridayInput,
   GoalChange,
+  GoalChoiceList,
   GoalContainer,
   GoalContainerChange,
   GoalContainerDetail,
@@ -61,6 +62,8 @@ import type {
   GoalList,
   GoalNew,
   GoalSeriesList,
+  GoalSourceCheck,
+  GoalSourcePick,
   GoalStepSet,
   GoalTypeList,
   Health,
@@ -209,7 +212,9 @@ export interface Routes {
   'GET /goal-series': { query: { ids: string; span?: 'period' | 'year' | 'all' }; response: GoalSeriesList };
   'GET /goal-series/{id}': { path: { id: number }; query?: { span?: 'period' | 'year' | 'all' }; response: GoalDetail };
   'GET /goal-types': { response: GoalTypeList };
-  'GET /goals': { query?: { containerId?: number; from?: string; personId?: number; state?: 'active' | 'done' | 'closed' | 'archived'; to?: string }; response: GoalList };
+  'POST /goal-types/{key}/check': { path: { key: string }; body: GoalSourcePick; response: GoalSourceCheck };
+  'GET /goal-types/{key}/fields/{field}/choices': { path: { field: string; key: string }; response: GoalChoiceList };
+  'GET /goals': { query?: { containerId?: number; from?: string; module?: string; personId?: number; state?: 'active' | 'done' | 'closed' | 'archived'; to?: string }; response: GoalList };
   'POST /goals': { body: GoalNew; response: GoalDetail };
   'DELETE /goals/{id}': { path: { id: number }; response: void };
   'GET /goals/{id}': { path: { id: number }; response: GoalDetail };
