@@ -22,6 +22,7 @@ import (
 const (
 	eventLogged  = ID + ".logged"
 	eventRemoved = ID + ".removed"
+	eventChanged = ID + ".changed"
 	eventPlanned = ID + ".planned"
 
 	sentenceNotParent = "Only a parent keeps workouts here."
@@ -35,6 +36,8 @@ const (
 	sentenceLiftRun   = "A lift has no distance, time or miles."
 	sentenceLiftName  = "An exercise needs a name."
 	sentenceLiftTwice = "An exercise is listed twice."
+	sentenceSet       = "A set has reps or seconds, not both and not neither."
+	sentenceStravaFix = "Strava keeps the day, name, distance and time of a workout it read."
 	sentencePlanTwice = "A day lists the same kind twice."
 )
 
@@ -64,6 +67,12 @@ func (s *Service) Routes(api huma.API) {
 		kit.Describe("Keeps a workout for `personId`, a parent. Any parent may log for either parent (kit.ActFor), so a parent logs their own "+
 			"by naming themselves. 409 for someone who is not an active parent; 422 for a day that has not come or is before 2000, a run without a distance "+
 			"and a time, a lift without an exercise, or a lift with a distance. Adds a line to the person's log, with no weight or pace in it.")), s.log)
+	huma.Register(api, kit.Op("edit-fitness-workout", http.MethodPut, "/fitness/workouts/{id}", "Change a run or a lift whole", "Fitness", auth.CapParent,
+		kit.Tells(eventChanged, ID),
+		kit.Describe("Replaces a workout's day, name, note, distance, time, miles one by one and exercises with the body; what is left out is taken away. "+
+			"The person and the kind never change, and where it came from (a Strava link included) is kept. A workout read from Strava keeps its day, "+
+			"name, distance and time (422 for a change), and its note, miles one by one and exercises can be edited. The same 422s as logging one. "+
+			"Any parent may edit either parent's (kit.ActFor); 404 when there is none. Adds a line to the person's log, with no weight or pace in it.")), s.edit)
 	huma.Register(api, kit.Op("remove-fitness-workout", http.MethodDelete, "/fitness/workouts/{id}", "Remove a workout", "Fitness", auth.CapParent,
 		kit.Status(http.StatusNoContent), kit.Tells(eventRemoved, ID),
 		kit.Describe("Takes a workout away with its miles and sets, and adds \"Removed a run\" or \"Removed a lift\" to the person's log, "+
@@ -76,7 +85,7 @@ func (s *Service) Routes(api huma.API) {
 
 // toWire is a workout as a list shows it.
 func toWire(w workout) wire.FitnessWorkout {
-	out := wire.FitnessWorkout{ID: w.ID, PersonID: w.PersonID, Day: w.Day.String(), Kind: w.Kind, Title: w.Title}
+	out := wire.FitnessWorkout{ID: w.ID, PersonID: w.PersonID, Day: w.Day.String(), Kind: w.Kind, Title: w.Title, Note: w.Note}
 	if w.Kind == kindRun && w.HundredthMiles != nil && w.Seconds != nil {
 		pace := paceSeconds(*w.HundredthMiles, *w.Seconds)
 		out.HundredthMiles, out.Seconds, out.PaceSeconds = w.HundredthMiles, w.Seconds, &pace
@@ -255,7 +264,7 @@ func (s *Service) detail(ctx context.Context, w workout) (wire.FitnessWorkoutDet
 	for _, l := range lifts {
 		item := wire.FitnessLift{Name: l.Name, Sets: make([]wire.FitnessSet, 0, len(l.Sets))}
 		for _, st := range l.Sets {
-			item.Sets = append(item.Sets, wire.FitnessSet{Reps: st.Reps, TenthPound: st.TenthLb})
+			item.Sets = append(item.Sets, wire.FitnessSet{Reps: st.Reps, Seconds: st.Seconds, TenthPound: st.TenthLb})
 		}
 		out.Lifts = append(out.Lifts, item)
 	}
@@ -364,7 +373,7 @@ func newWorkoutOf(in wire.FitnessWorkoutInput, today dates.Date) (newWorkout, er
 	}
 	// The wire holds the length of what was typed, and cleaning only takes
 	// characters away, so a cleaned title and name never grow past it.
-	n := newWorkout{PersonID: in.PersonID, Day: day, Kind: in.Kind, Title: plainText(in.Title), Source: sourceHand}
+	n := newWorkout{PersonID: in.PersonID, Day: day, Kind: in.Kind, Title: plainText(in.Title), Note: plainText(in.Note), Source: sourceHand}
 	switch in.Kind {
 	case kindRun:
 		if in.HundredthMiles < 1 || in.Seconds < 1 {
@@ -402,12 +411,64 @@ func newWorkoutOf(in wire.FitnessWorkoutInput, today dates.Date) (newWorkout, er
 			seen[key] = true
 			item := lift{Name: name}
 			for _, st := range l.Sets {
-				item.Sets = append(item.Sets, set{Reps: st.Reps, TenthLb: st.TenthPound})
+				if (st.Reps > 0) == (st.Seconds > 0) {
+					return newWorkout{}, kit.Invalid(sentenceSet)
+				}
+				item.Sets = append(item.Sets, set{Reps: st.Reps, Seconds: st.Seconds, TenthLb: st.TenthPound})
 			}
 			n.Lifts = append(n.Lifts, item)
 		}
 	}
 	return n, nil
+}
+
+type editInput struct {
+	kit.IDPath
+	Body wire.FitnessWorkoutEdit
+}
+
+func (s *Service) edit(ctx context.Context, in *editInput) (*logOutput, error) {
+	fail := func(err error) (*logOutput, error) { return nil, kit.Fail(ctx, s.deps.Log, err) }
+	w, err := getWorkout(ctx, s.deps.DB, in.ID)
+	if err != nil {
+		return fail(err)
+	}
+	if err := kit.ActFor(ctx, w.PersonID); err != nil {
+		return fail(err)
+	}
+	local, err := home.LocalNow(ctx, s.deps)
+	if err != nil {
+		return fail(err)
+	}
+	b := in.Body
+	n, err := newWorkoutOf(wire.FitnessWorkoutInput{
+		PersonID: w.PersonID, Day: b.Day, Kind: w.Kind, Title: b.Title, HundredthMiles: b.HundredthMiles,
+		Seconds: b.Seconds, Splits: b.Splits, Lifts: b.Lifts, Note: b.Note,
+	}, local.Today)
+	if err != nil {
+		return fail(err)
+	}
+	source, err := workoutSource(ctx, s.deps.DB, w.ID)
+	if err != nil {
+		return fail(fmt.Errorf("fitness: edit: %w", err))
+	}
+	if source == sourceStrava && (n.Day != w.Day || n.Title != w.Title || !equalInt(n.HundredthMiles, w.HundredthMiles) || !equalInt(n.Seconds, w.Seconds)) {
+		return fail(kit.Invalid(sentenceStravaFix))
+	}
+	w, err = replaceWorkout(ctx, s.deps.DB, w.ID, n)
+	if err != nil {
+		return fail(fmt.Errorf("fitness: edit: %w", err))
+	}
+	title := "Changed a lift"
+	if w.Kind == kindRun {
+		title = "Changed a run"
+	}
+	kit.Logs(ctx, kit.LogLine{PersonID: w.PersonID, Kind: "changed", Title: title, Thing: personThing(w.PersonID)})
+	out, err := s.detail(ctx, w)
+	if err != nil {
+		return fail(err)
+	}
+	return &logOutput{Body: out}, nil
 }
 
 type removeInput struct{ kit.IDPath }

@@ -32,7 +32,7 @@ type samplePerson struct {
 }
 
 func fives(weight int) []set {
-	return []set{{5, weight}, {5, weight}, {5, weight}, {5, weight}, {5, weight}}
+	return []set{{Reps: 5, TenthLb: weight}, {Reps: 5, TenthLb: weight}, {Reps: 5, TenthLb: weight}, {Reps: 5, TenthLb: weight}, {Reps: 5, TenthLb: weight}}
 }
 
 var samplePeople = []samplePerson{{
@@ -44,8 +44,8 @@ var samplePeople = []samplePerson{{
 		{{2, 320, 534}, {4, 304, 543}},
 	},
 	lifts: [3][]sampleLift{
-		{{1, "Workout A", []lift{{"Squat", fives(2250)}, {"Bench press", fives(1550)}}}, {3, "Workout B", []lift{{"Squat", fives(2300)}, {"Deadlift", []set{{5, 2950}}}}}},
-		{{1, "Workout A", []lift{{"Squat", fives(2350)}, {"Bench press", fives(1600)}}}, {3, "Workout B", []lift{{"Squat", fives(2400)}, {"Deadlift", []set{{5, 3050}}}}}},
+		{{1, "Workout A", []lift{{"Squat", fives(2250)}, {"Bench press", fives(1550)}}}, {3, "Workout B", []lift{{"Squat", fives(2300)}, {"Deadlift", []set{{Reps: 5, TenthLb: 2950}}}}}},
+		{{1, "Workout A", []lift{{"Squat", fives(2350)}, {"Bench press", fives(1600)}}}, {3, "Workout B", []lift{{"Squat", fives(2400)}, {"Deadlift", []set{{Reps: 5, TenthLb: 3050}}}}}},
 		{{1, "Workout A", []lift{{"Squat", fives(2450)}, {"Bench press", fives(1650)}}}},
 	},
 }, {
@@ -58,7 +58,7 @@ var samplePeople = []samplePerson{{
 	},
 	lifts: [3][]sampleLift{
 		{{2, "Upper", []lift{{"Overhead press", fives(750)}, {"Row", fives(1100)}}}, {5, "Lower", []lift{{"Squat", fives(1650)}}}},
-		{{2, "Upper", []lift{{"Overhead press", fives(800)}, {"Row", fives(1150)}}}, {5, "Lower", []lift{{"Squat", fives(1700)}}}, {6, "Arms", []lift{{"Curl", []set{{10, 300}, {10, 300}, {8, 350}}}}}},
+		{{2, "Upper", []lift{{"Overhead press", fives(800)}, {"Row", fives(1150)}}}, {5, "Lower", []lift{{"Squat", fives(1700)}}}, {6, "Arms", []lift{{"Curl", []set{{Reps: 10, TenthLb: 300}, {Reps: 10, TenthLb: 300}, {Reps: 8, TenthLb: 350}}}}}},
 		{{2, "Upper", []lift{{"Overhead press", fives(800)}, {"Row", fives(1200)}}}},
 	},
 }}
