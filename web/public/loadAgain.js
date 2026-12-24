@@ -34,6 +34,8 @@
   if (!box || !words || !said) return;
 
   var isStarted = false;
+  // Started because the app's script did not parse, on a browser that drew before.
+  var isSyntaxStart = false;
   var timers = [];
 
   function isDrawn() {
@@ -149,10 +151,28 @@
     }, 1000);
   }
 
+  // A script that keeps failing to parse, on a browser that drew an older
+  // build, may be a browser this release made too old: at the longest wait,
+  // the too-old lines show under the words too, so the screen says why.
+  function showWhyToo() {
+    var old = document.getElementById('load-again-old');
+    if (!old || !tooOld) return;
+    var lines = tooOld.querySelectorAll('h1, p');
+    old.textContent = '';
+    for (var i = 0; i < lines.length; i++) {
+      var line = document.createElement('p');
+      line.textContent = lines[i].textContent.replace(/\s+/g, ' ');
+      old.appendChild(line);
+    }
+    old.hidden = false;
+  }
+
   function start() {
     if (isStarted || isDrawn() || isTooOld()) return;
     isStarted = true;
-    countDown(WAITS[Math.min(tries(), WAITS.length - 1)]);
+    var count = tries();
+    if (isSyntaxStart && count >= WAITS.length - 1) showWhyToo();
+    countDown(WAITS[Math.min(count, WAITS.length - 1)]);
   }
 
   // The app's own script failed to load: a cut or stalled download, an error
@@ -174,9 +194,16 @@
   // does not parse then either, the too-old block stays. Heard after
   // fallback.js, which listens first.
   window.addEventListener('error', function () {
-    if (isStarted || isDrawn() || !tooOld || tooOld.getAttribute('data-why') !== 'syntax') return;
+    if (isDrawn() || !tooOld || tooOld.getAttribute('data-why') !== 'syntax') return;
+    // Another one while the words are up: the block stays hidden under them,
+    // so a screen reader does not reach both.
+    if (isStarted) {
+      if (isSyntaxStart) tooOld.hidden = true;
+      return;
+    }
     if (!hasDrawnBefore() && tries() > 0) return;
     tooOld.hidden = true;
+    isSyntaxStart = true;
     start();
   });
 
