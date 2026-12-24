@@ -156,7 +156,7 @@ func TestTheBudgetIsSentToWhoMaySeeIt(t *testing.T) {
 
 // amountWords are the words of the amounts' fields: none of them is in an
 // answer to anyone but a parent, and the figures behind them are not either.
-var amountWords = regexp.MustCompile(`amounts|[sS]pentCents|limitCents|savedCents|targetCents|neededCents|addsCents|needsCents|\d{5,}|412|263`)
+var amountWords = regexp.MustCompile(`amounts|[sS]pentCents|limitCents|savedCents|targetCents|neededCents|addsCents|needsCents|perDayCents|amountCents|\d{5,}|412|263`)
 
 // Amounts go to a parent and to nobody else: not the family view, not a
 // child, not a locked wall, not a token that only reads, and not a parent
@@ -272,6 +272,9 @@ func TestAmountsAreSentToAParentOnly(t *testing.T) {
 	if got.Total == nil || got.Total.Amounts == nil || got.Total.Amounts.SpentCents != 67_534 || got.Total.Amounts.LimitCents != 100_000 ||
 		len(got.Groups) != 1 || got.Groups[0].Amounts == nil {
 		t.Fatalf("the month's amounts a parent is sent: %+v", got.Total)
+	}
+	if got.PerDayCents == nil {
+		t.Fatal("a parent is sent no per-day figure")
 	}
 	if first := got.Spending[0]; first.SpentCents == nil || *first.SpentCents != 30_000 || *got.Spending[1].SpentCents != 11_234 ||
 		*got.Spending[2].SpentCents != 0 {
