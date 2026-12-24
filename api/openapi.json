@@ -6539,6 +6539,20 @@
             "pattern": "^#[0-9a-f]{6}$",
             "type": "string"
           },
+          "focusX": {
+            "description": "Left to right, 0 to 1. Absent when no face was found.",
+            "format": "double",
+            "maximum": 1,
+            "minimum": 0,
+            "type": "number"
+          },
+          "focusY": {
+            "description": "Top to bottom, 0 to 1. Absent when no face was found.",
+            "format": "double",
+            "maximum": 1,
+            "minimum": 0,
+            "type": "number"
+          },
           "height": {
             "format": "int64",
             "minimum": 1,
