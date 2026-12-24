@@ -938,8 +938,8 @@ describe('after a save', () => {
       }
       case 'the cross': {
         const cross = open.querySelector<HTMLButtonElement>('.mantine-Modal-close');
+        expect(cross).not.toBeNull();
         if (cross) await userEvent.click(cross);
-
         break;
       }
       case 'Escape': {

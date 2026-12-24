@@ -212,7 +212,7 @@ people and choices. A date is `YYYY-MM-DD` and a time `HH:MM`, both plain
 strings. A `select` takes a `description` line under its label and
 `isDisabled` for a choice that is shown and cannot be changed yet (the line
 says why); the form's `fieldErrors` put a sentence on a plain or a searchable
-`select` alike. A new kind (one person, say) is four edits in
+`select` alike. While `isBusy` is set, Save and Cancel both wait. A new kind (one person, say) is four edits in
 `base/Form.tsx`, and every form on the wall and in Admin then has it:
 
 1. **A field type**: an interface with its `kind`, the `key` typed to the
