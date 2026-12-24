@@ -115,6 +115,11 @@ func TestCustomQueries(t *testing.T) {
 		{"a banner with no greeting", bad(func(c *custom) { c.Look.Banner = berry }), nil},
 		{"a decoration the wall cannot draw", bad(func(c *custom) { c.Look.Decoration = "snow" }), nil},
 		{"copied from no key", bad(func(c *custom) { c.CopiedFrom = "Not A Key" }), nil},
+		{"a newline in the name", bad(func(c *custom) { c.Name = "Two\nlines" }), nil},
+		{"a bidi override in the name", bad(func(c *custom) { c.Name = "Ours\u202eevil" }), nil},
+		{"a zero-width space in the name", bad(func(c *custom) { c.Name = "Ou\u200brs" }), nil},
+		{"a newline in the greeting", bad(func(c *custom) { c.Look.Banner, c.Look.Greeting = berry, "Merry\nChristmas" }), nil},
+		{"a bidi override in the greeting", bad(func(c *custom) { c.Look.Banner, c.Look.Greeting = berry, "Merry\u202eChristmas" }), nil},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			_, err := addCustom(ctx, db, c.row, db.Now())
@@ -124,7 +129,11 @@ func TestCustomQueries(t *testing.T) {
 		})
 	}
 
-	if n, err := countCustom(ctx, db); err != nil || n != 1 {
+	// The row each of those spoils is a good one.
+	if _, err := addCustom(ctx, db, bad(func(*custom) {}), db.Now()); err != nil {
+		t.Fatalf("the good row: %v", err)
+	}
+	if n, err := countCustom(ctx, db); err != nil || n != 2 {
 		t.Fatalf("count: %d, %v", n, err)
 	}
 	if err := deleteCustom(ctx, db, added.Key); err != nil {

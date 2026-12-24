@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"slices"
 	"strings"
+	"unicode"
 
 	"github.com/coltoneshaw/homedashboard/internal/kit"
 	"github.com/coltoneshaw/homedashboard/internal/store"
@@ -38,13 +39,40 @@ func lookOut(l *look) *wire.ThemeLook {
 	return out
 }
 
+// PresetNames are the presets' names, by key, as the design system writes
+// them. A test holds them to presets.ts. A custom theme may not take one, or
+// a preset's key, as its name: the screen would list two themes as one.
+var PresetNames = map[string]string{Everyday: "Everyday", "christmas": "Christmas"}
+
+// hidden reports whether text holds a character that is not drawn as
+// itself: a control character (NUL, a newline, a tab) or an invisible
+// format character (a bidi override, a zero-width space).
+func hidden(text string) bool {
+	return strings.IndexFunc(text, func(r rune) bool {
+		return unicode.IsControl(r) || unicode.Is(unicode.Cf, r)
+	}) >= 0
+}
+
 // checked is a custom theme ready to store, or a 422 saying what is wrong.
+// Words are checked before their length and their name is checked against
+// the presets; the database checks it is unique.
 func checked(name string, l *wire.ThemeLook) (custom, error) {
+	if hidden(name) {
+		return custom{}, kit.Invalid("A name can only hold letters, numbers, spaces and marks.")
+	}
 	clean, err := kit.Name(name)
 	if err != nil {
 		return custom{}, err
 	}
+	for key, preset := range PresetNames {
+		if strings.EqualFold(clean, preset) || strings.EqualFold(clean, key) {
+			return custom{}, kit.Invalid(preset + " is a preset's name. Give the copy a name of its own.")
+		}
+	}
 	c := custom{Name: clean, Look: lookIn(l)}
+	if l.Banner != nil && hidden(l.Banner.Greeting) {
+		return custom{}, kit.Invalid("A greeting can only hold letters, numbers, spaces and marks.")
+	}
 	if c.Look.Banner != nil && c.Look.Greeting == "" {
 		return custom{}, kit.Invalid("The banner needs a greeting.")
 	}
@@ -117,6 +145,12 @@ func (s *Service) put(ctx context.Context, in *putInput) (*themesOutput, error) 
 
 func (s *Service) remove(ctx context.Context, in *customKey) (*struct{}, error) {
 	err := s.deps.DB.InTx(ctx, func(tx store.Tx) error {
+		// The row is locked first: a pick or a run naming it either
+		// committed before this, and is seen below, or waits and then finds
+		// it gone.
+		if err := takeCustom(ctx, tx, in.Key); err != nil {
+			return err
+		}
 		shown, err := shownTheme(ctx, tx)
 		if err != nil {
 			return err

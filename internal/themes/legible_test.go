@@ -179,3 +179,76 @@ func TestTheFixedColorsMatchTheTokens(t *testing.T) {
 		t.Error("surfaces.attention changed: copy its shades again")
 	}
 }
+
+// The two presets as the tests above use them, and their names, are read
+// from presets.ts: a preset that changes there fails here until the copy
+// follows. Its colors are named tuples from tokens.ts, or one of Mantine's
+// (indigo, copied above: node_modules is not read from a Go test).
+func TestThePresetsMatchTheDesignSystem(t *testing.T) {
+	t.Parallel()
+	read := func(name string) string {
+		raw, err := os.ReadFile("../../web/src/shared/ds/theme/" + name)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return string(raw)
+	}
+	tokens, presets := read("tokens.ts"), read("presets.ts")
+	tuple := func(name string) []string {
+		if name == "DEFAULT_THEME.colors.indigo" {
+			return indigo
+		}
+		m := regexp.MustCompile(`export const ` + regexp.QuoteMeta(name) + `: MantineColorsTuple = \[([^\]]*)\]`).FindStringSubmatch(tokens)
+		if m == nil {
+			t.Fatalf("no tuple %s in tokens.ts", name)
+		}
+		return regexp.MustCompile(`#[0-9a-f]{6}`).FindAllString(m[1], -1)
+	}
+	field := func(block, pattern string) []string {
+		m := regexp.MustCompile(pattern).FindStringSubmatch(block)
+		if m == nil {
+			return nil
+		}
+		return m[1:]
+	}
+	blocks := regexp.MustCompile(`(?s)const \w+: WallPreset = \{\n(.*?)\n\};`).FindAllStringSubmatch(presets, -1)
+	got := map[string]look{}
+	names := map[string]string{}
+	for _, b := range blocks {
+		block := b[1]
+		key := field(block, `key: '([^']+)'`)[0]
+		names[key] = field(block, `name: '([^']+)'`)[0]
+		ground := field(block, `ground: (\w+)\[(\d)\]`)
+		at, _ := strconv.Atoi(ground[1])
+		l := look{
+			Ground:     tuple(ground[0])[at],
+			Primary:    tuple(field(block, `primary: ([\w.]+),`)[0]),
+			Accent:     tuple(field(block, `accent: ([\w.]+),`)[0]),
+			Active:     tuple(field(block, `active: ([\w.]+),`)[0]),
+			Decoration: field(block, `decoration: '([^']+)'`)[0],
+		}
+		if banner := field(block, `banner: \{ fill: (\w+), greeting: '([^']+)' \}`); banner != nil {
+			l.Banner, l.Greeting = tuple(banner[0]), banner[1]
+		}
+		got[key] = l
+	}
+	if len(got) != len(Keys) {
+		t.Fatalf("read %d presets from presets.ts, the server names %d", len(got), len(Keys))
+	}
+	for key, want := range map[string]look{Everyday: evLook, "christmas": xmsLook} {
+		have := got[key]
+		if have.Ground != want.Ground || !slices.Equal(have.Primary, want.Primary) || !slices.Equal(have.Accent, want.Accent) ||
+			!slices.Equal(have.Active, want.Active) || !slices.Equal(have.Banner, want.Banner) ||
+			have.Greeting != want.Greeting || have.Decoration != want.Decoration {
+			t.Errorf("%s: presets.ts draws %+v, the test copies %+v", key, have, want)
+		}
+	}
+	for key, name := range names {
+		if PresetNames[key] != name {
+			t.Errorf("%s: presets.ts names it %q, the server %q", key, name, PresetNames[key])
+		}
+	}
+	if len(PresetNames) != len(names) {
+		t.Errorf("the server names %d presets, presets.ts %d", len(PresetNames), len(names))
+	}
+}

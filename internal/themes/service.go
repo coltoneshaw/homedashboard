@@ -181,21 +181,16 @@ func (s *Service) get(ctx context.Context, _ *struct{}) (*themesOutput, error) {
 }
 
 // known is a 404 for a theme there is not: neither a preset this build can
-// draw nor a custom one.
-func (s *Service) known(ctx context.Context, key string) error {
+// draw nor a custom one. A custom one is locked until q's transaction ends,
+// so it cannot be deleted while a pick or a run naming it is written.
+func known(ctx context.Context, q store.Querier, key string) error {
 	if slices.Contains(Keys, key) {
 		return nil
 	}
-	customs, err := listCustom(ctx, s.deps.DB)
-	if err != nil {
-		return fmt.Errorf("themes: %w", err)
+	if err := holdCustom(ctx, q, key); err != nil {
+		return fmt.Errorf("themes: %q: %w", key, err)
 	}
-	for i := range customs {
-		if customs[i].Key == key {
-			return nil
-		}
-	}
-	return fmt.Errorf("themes: %q: %w", key, store.ErrNotFound)
+	return nil
 }
 
 type showInput struct {
@@ -203,13 +198,16 @@ type showInput struct {
 }
 
 func (s *Service) show(ctx context.Context, in *showInput) (*themesOutput, error) {
-	if err := s.known(ctx, in.Body.Theme); err != nil {
-		if errors.Is(err, store.ErrNotFound) {
-			err = kit.Invalid("there is no theme called " + in.Body.Theme)
+	err := s.deps.DB.InTx(ctx, func(tx store.Tx) error {
+		if err := known(ctx, tx, in.Body.Theme); err != nil {
+			if errors.Is(err, store.ErrNotFound) {
+				return kit.Invalid("there is no theme called " + in.Body.Theme)
+			}
+			return err
 		}
-		return nil, kit.Fail(ctx, s.deps.Log, err)
-	}
-	if err := showTheme(ctx, s.deps.DB, in.Body.Theme, s.deps.Clock.Now()); err != nil {
+		return showTheme(ctx, tx, in.Body.Theme, s.deps.Clock.Now())
+	})
+	if err != nil {
 		return nil, kit.Fail(ctx, s.deps.Log, err)
 	}
 	return s.changed(ctx)
@@ -237,20 +235,22 @@ func isDay(d wire.MonthDay) bool {
 }
 
 func (s *Service) setRun(ctx context.Context, in *runInput) (*themesOutput, error) {
-	if err := s.known(ctx, in.Key); err != nil {
-		return nil, kit.Fail(ctx, s.deps.Log, err)
-	}
 	if in.Key == Everyday {
 		return nil, kit.Fail(ctx, s.deps.Log, home.Refused{Msg: "Everyday is what shows when nothing else does."})
 	}
 	if !isDay(in.Body.From) || !isDay(in.Body.To) {
 		return nil, kit.Fail(ctx, s.deps.Log, kit.Invalid("that month does not have that day"))
 	}
-	err := setRun(ctx, s.deps.DB, run{
-		Theme:     in.Key,
-		FromMonth: in.Body.From.Month, FromDay: in.Body.From.Day,
-		ToMonth: in.Body.To.Month, ToDay: in.Body.To.Day,
-	}, s.deps.Clock.Now())
+	err := s.deps.DB.InTx(ctx, func(tx store.Tx) error {
+		if err := known(ctx, tx, in.Key); err != nil {
+			return err
+		}
+		return setRun(ctx, tx, run{
+			Theme:     in.Key,
+			FromMonth: in.Body.From.Month, FromDay: in.Body.From.Day,
+			ToMonth: in.Body.To.Month, ToDay: in.Body.To.Day,
+		}, s.deps.Clock.Now())
+	})
 	if err != nil {
 		return nil, kit.Fail(ctx, s.deps.Log, err)
 	}
@@ -262,7 +262,7 @@ type runKey struct {
 }
 
 func (s *Service) deleteRun(ctx context.Context, in *runKey) (*struct{}, error) {
-	if err := s.known(ctx, in.Key); err != nil {
+	if err := known(ctx, s.deps.DB, in.Key); err != nil {
 		return nil, kit.Fail(ctx, s.deps.Log, err)
 	}
 	if err := deleteRun(ctx, s.deps.DB, in.Key); err != nil {

@@ -99,6 +99,24 @@ func listCustom(ctx context.Context, q store.Querier) ([]custom, error) {
 		`SELECT `+customColumns+` FROM theme_custom ORDER BY id`)
 }
 
+// holdCustom locks a custom theme's row until q's transaction ends, so it
+// is not deleted under a write that names it. One that is not there is
+// store.ErrNotFound.
+func holdCustom(ctx context.Context, q store.Querier, key string) error {
+	_, err := store.QueryOne(ctx, q, "hold custom theme", store.Value[string],
+		`SELECT key FROM theme_custom WHERE key = $1 FOR SHARE`, key)
+	return err
+}
+
+// takeCustom locks a custom theme's row for deleting until q's transaction
+// ends: a write naming it waits, then finds it gone. One that is not there
+// is store.ErrNotFound.
+func takeCustom(ctx context.Context, q store.Querier, key string) error {
+	_, err := store.QueryOne(ctx, q, "take custom theme", store.Value[string],
+		`SELECT key FROM theme_custom WHERE key = $1 FOR UPDATE`, key)
+	return err
+}
+
 // countCustom says how many custom themes there are.
 func countCustom(ctx context.Context, q store.Querier) (int, error) {
 	return store.QueryOne(ctx, q, "count custom themes", store.Value[int], `SELECT count(*)::int FROM theme_custom`)
