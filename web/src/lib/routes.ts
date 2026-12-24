@@ -34,6 +34,7 @@ import type {
   ChoreTrips,
   ChoresBoard,
   ConnectionStateList,
+  CopyMealPlanWeek,
   CountMealStock,
   Device,
   DeviceClaim,
@@ -110,6 +111,7 @@ import type {
   MealGroceryItem,
   MealGroceryList,
   MealPlan,
+  MealPlanCopy,
   MealPlanDay,
   MealPlanPrep,
   MealRecipe,
@@ -308,6 +310,7 @@ export interface Routes {
   'DELETE /meals/groceries/{id}/done': { path: { id: number }; response: void };
   'PUT /meals/groceries/{id}/done': { path: { id: number }; response: void };
   'GET /meals/plan': { query: { from: string; to: string }; response: MealPlan };
+  'POST /meals/plan/copy': { body: CopyMealPlanWeek; response: MealPlanCopy };
   'DELETE /meals/plan/{date}': { path: { date: string }; response: void };
   'PUT /meals/plan/{date}': { path: { date: string }; body: SetMealPlanDay; response: MealPlanDay };
   'PUT /meals/plan/{date}/servings': { path: { date: string }; body: SetMealPlanServings; response: MealPlanDay };
@@ -489,6 +492,7 @@ export const routeTopics: { readonly [R in keyof Routes]?: readonly string[] } =
   'DELETE /meals/groceries/{id}': ['meals', 'today'],
   'DELETE /meals/groceries/{id}/done': ['meals', 'today'],
   'PUT /meals/groceries/{id}/done': ['meals', 'today'],
+  'POST /meals/plan/copy': ['meals', 'today', 'todos', 'people'],
   'DELETE /meals/plan/{date}': ['meals', 'today', 'todos', 'people'],
   'PUT /meals/plan/{date}': ['meals', 'today', 'todos', 'people'],
   'PUT /meals/plan/{date}/servings': ['meals', 'today', 'todos', 'people'],
