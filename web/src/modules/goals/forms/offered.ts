@@ -82,7 +82,7 @@ export function offeredFields<Draft extends OfferedPicks>(
         value: () => (answer === 'failed' ? 'Could not load' : 'Loading'),
       };
     }
-    const list = answer ?? [];
+    const list: readonly GoalChoice[] = typeof answer === 'object' ? answer : [];
     // The module's own words stay; a list of one with nothing in it says so (the several-of part says it itself).
     const description =
       field.kind === 'one' && list.length === 0

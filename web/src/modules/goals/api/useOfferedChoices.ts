@@ -24,7 +24,7 @@ export function useOfferedChoices(
     })),
     combine: (results) =>
       Object.fromEntries(
-        lists.flatMap((field, index) => {
+        lists.flatMap((field, index): [string, readonly GoalChoice[] | 'failed'][] => {
           const result = results[index];
           if (result?.data) return [[field.key, result.data.choices]];
           return result?.isError ? [[field.key, 'failed']] : [];
