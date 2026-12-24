@@ -11,7 +11,7 @@ export const moneyDefaults: readonly Placement[] = [
   { id: 'money.days', widget: 'money.days', size: '1x1' },
   { id: 'money.went', widget: 'money.went', size: '2x1' },
   { id: 'money.budget', widget: 'money.budget', size: '2x2' },
-  { id: 'money.spending', widget: 'money.spending', size: '2x2' },
+  { id: 'money.spending', widget: 'money.spending', size: '2x1' },
   { id: 'money.savings', widget: 'money.savings', size: '2x1' },
   { id: 'money.flow', widget: 'money.flow', size: '2x1' },
   { id: 'money.coming', widget: 'money.coming', size: '2x1' },

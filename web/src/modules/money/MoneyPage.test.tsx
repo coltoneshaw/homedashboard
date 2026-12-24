@@ -43,7 +43,7 @@ describe('MoneyPage', () => {
       'money.days:1x1',
       'money.went:2x1',
       'money.budget:2x2',
-      'money.spending:2x2',
+      'money.spending:2x1',
       'money.savings:2x1',
       'money.flow:2x1',
       'money.coming:2x1',
