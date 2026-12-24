@@ -280,6 +280,7 @@ const made: ChorePerson = {
       sortOrder: 1,
       due: 'today',
       isDone: true,
+      canUntick: false,
       weekDone: [true, true, false, false, false, false, false],
     },
     {
@@ -292,6 +293,7 @@ const made: ChorePerson = {
       sortOrder: 2,
       due: 'today',
       isDone: false,
+      canUntick: false,
       weekDone: [true, false, false, false, false, false, false],
     },
     {
@@ -304,6 +306,7 @@ const made: ChorePerson = {
       sortOrder: 3,
       due: 'today',
       isDone: false,
+      canUntick: false,
       weekDone: [true, false, false, false, false, false, false],
     },
     {
@@ -316,6 +319,7 @@ const made: ChorePerson = {
       sortOrder: 4,
       due: 'month',
       isDone: false,
+      canUntick: false,
     },
   ],
 };
@@ -331,6 +335,7 @@ const madeGrabs: ChoreItem[] = [
     sortOrder: 5,
     due: 'today',
     isDone: false,
+    canUntick: false,
   },
 ];
 
