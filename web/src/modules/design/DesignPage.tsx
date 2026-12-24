@@ -175,6 +175,8 @@ interface PlantDraft {
 }
 
 type SetDraft = Record<'reps' | 'weight', string>;
+// A group row is a type alias, not an interface: an interface has no index signature to match a row.
+// eslint-disable-next-line @typescript-eslint/consistent-type-definitions -- see above
 type LiftDraft = { lift: string; sets: string; weight: string; each: SetDraft[] };
 
 const plantFields: readonly FormField<PlantDraft>[] = [

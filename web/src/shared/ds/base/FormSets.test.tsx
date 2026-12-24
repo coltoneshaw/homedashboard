@@ -7,6 +7,8 @@ import { Form } from './Form';
 import type { FormField } from './Form';
 
 type Set = Record<'reps' | 'weight', string>;
+// A group row is a type alias, not an interface: an interface has no index signature to match a row.
+// eslint-disable-next-line @typescript-eslint/consistent-type-definitions -- see above
 type Lift = { name: string; reps: string; weight: string; time: string; sets: Set[] };
 interface Workout {
   lifts: Lift[];
@@ -133,9 +135,9 @@ describe('a row that opens a list of sets', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Each set' }));
     const sets = screen.getAllByRole('group', { name: /^Set \d$/ });
     expect(sets).toHaveLength(2);
-    expect(within(sets[0] as HTMLElement).getByRole('textbox', { name: 'Weight' })).toHaveValue(
-      '250',
-    );
+    const [firstSet] = sets;
+    if (!firstSet) throw new TypeError('no set');
+    expect(within(firstSet).getByRole('textbox', { name: 'Weight' })).toHaveValue('250');
     expect(last()?.[0]?.sets).toEqual([
       { reps: '5', weight: '2500' },
       { reps: '5', weight: '2500' },

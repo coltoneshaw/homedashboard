@@ -447,7 +447,8 @@ function problemWith<Values>(
       const text = typeof value === 'string' ? value.trim() : '';
       if (text === '') return field.isRequired ? `${field.label} is needed` : undefined;
       const shown = Number(text) / (field.scale ?? 1);
-      const isInRange = Number.isInteger(Number(text)) && shown >= field.min && shown <= field.max;
+      const isInRange =
+        Number.isSafeInteger(Number(text)) && shown >= field.min && shown <= field.max;
       return isInRange ? undefined : `${field.label}: ${String(field.min)} to ${String(field.max)}`;
     }
     case 'duration': {
@@ -545,11 +546,17 @@ nothing for nothing, and what was typed for anything else so it can be called wr
 */
 function secondsHeldOf(text: string): string {
   const typed = text.trim();
-  const clock = /^(\d+):([0-5]\d)$/.exec(typed);
-  if (clock?.[1] !== undefined && clock[2] !== undefined) {
-    return String(Number(clock[1]) * 60 + Number(clock[2]));
-  }
-  return typed;
+  const [, minutes, seconds] = /^(\d+):([0-5]\d)$/.exec(typed) ?? [];
+  return minutes === undefined || seconds === undefined
+    ? typed
+    : String(Number(minutes) * 60 + Number(seconds));
+}
+
+/**
+What a duration shows for what the draft holds: minutes and seconds, or what is held when it is not seconds.
+*/
+function durationShownOf(held: string): string {
+  return /^\d+$/.test(held) ? clockOfSeconds(Number(held)) : held;
 }
 
 interface DurationInputProperties {
@@ -563,9 +570,8 @@ interface DurationInputProperties {
 A length of time typed as "9:01"; what is typed stays as typed until the draft changes from outside.
 */
 function DurationInput({ field, words, error, write }: DurationInputProperties) {
-  const shownOf = (held: string) => (/^\d+$/.test(held) ? clockOfSeconds(Number(held)) : held);
-  const [typed, setTyped] = useState(() => shownOf(words));
-  const shown = secondsHeldOf(typed) === words ? typed : shownOf(words);
+  const [typed, setTyped] = useState(() => durationShownOf(words));
+  const shown = secondsHeldOf(typed) === words ? typed : durationShownOf(words);
   return (
     <TextInput
       label={field.label}
@@ -594,8 +600,15 @@ interface AmountInputProperties {
 What the draft holds for what is typed: empty for nothing, else the typed number times the scale.
 */
 function heldOf(typed: string | number, scale: number): string {
-  if (typed === '' || Number.isNaN(Number(typed))) return '';
-  return String(Math.round(Number(typed) * scale));
+  const isNothing = typed === '' || Number.isNaN(Number(typed));
+  return isNothing ? '' : String(Math.round(Number(typed) * scale));
+}
+
+/**
+What an amount shows for what the draft holds: the held number divided by the scale, or nothing.
+*/
+function amountShownOf(held: string, scale: number): string | number {
+  return held === '' || Number.isNaN(Number(held)) ? '' : Number(held) / scale;
 }
 
 /**
@@ -605,10 +618,8 @@ An optional number, shown as the person thinks of it (250 lb) and held as the wi
 function AmountInput({ field, words, error, write }: AmountInputProperties) {
   const scale = field.scale ?? 1;
   const decimals = Math.round(Math.log10(scale));
-  const shownOf = (held: string): string | number =>
-    held === '' || Number.isNaN(Number(held)) ? '' : Number(held) / scale;
-  const [typed, setTyped] = useState<string | number>(() => shownOf(words));
-  const shown = heldOf(typed, scale) === words ? typed : shownOf(words);
+  const [typed, setTyped] = useState<string | number>(() => amountShownOf(words, scale));
+  const shown = heldOf(typed, scale) === words ? typed : amountShownOf(words, scale);
   return (
     <NumberInput
       label={field.label}
@@ -690,7 +701,6 @@ function SetsInput({ field, row, value, hasProblem, write }: SetsInputProperties
         const asked = field.fields.filter((each) => each.isShown?.(set) ?? true);
         return (
           // A set has no id of its own: its place in the list is its key.
-          // eslint-disable-next-line react/no-array-index-key -- sets are only added and removed at the end or by place, and each keeps what is typed by place
           <Group
             key={index}
             data-set-at={index}
