@@ -192,6 +192,11 @@ func TestCIChangesCoversWhatTestsRead(t *testing.T) {
 		"web/src/shared/ds/layout/TileGrid.test.ts":        {"web/src/shared/ds/layout/TileGrid.module.css"},
 		"web/src/shared/ds/layout/boardFit.test.ts":        {"web/src/shared/ds/layout/WallScreen.module.css", "web/src/shared/ds/layout/TileGrid.module.css"},
 		"web/src/shared/ds/layout/WallScreen.test.tsx":     {"web/src/shared/ds/layout/WallScreen.module.css", "web/index.html"},
+		"web/src/shared/ds/touchSize.test.tsx": {
+			"web/src/shared/ds/internal/press.module.css",
+			"web/src/shared/ds/meals/AheadPill.module.css",
+			"web/src/shared/ds/meals/DinnerMarks.module.css",
+		},
 		// Every source file under web/src.
 		"web/src/lib/activity.test.ts": {"web/src/app/x.ts", "web/src/modules/x/x.tsx", "web/src/shared/x.ts"},
 		// Every source file under web/src, to find who names willAsk.
