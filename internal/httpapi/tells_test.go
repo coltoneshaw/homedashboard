@@ -1,6 +1,7 @@
 package httpapi
 
 import (
+	"maps"
 	"net/http"
 	"slices"
 	"testing"
@@ -129,6 +130,33 @@ func TestWritesThatChangeALeftCountTellPeople(t *testing.T) {
 			tell, ok := kit.ToldBy(op)
 			if !ok || !slices.Contains(tell.Topics, "people") {
 				t.Fatalf("tells %v, want it to include people", tell.Topics)
+			}
+		})
+	}
+}
+
+// TestTickingATodoTouchesTheModuleThatOwnsTheSource holds the tick and the
+// un-tick to the topics of every to-do source's own module, so the screen
+// that ticks reads it again, and to everything they touched before.
+func TestTickingATodoTouchesTheModuleThatOwnsTheSource(t *testing.T) {
+	t.Parallel()
+	ts := newTestServer(t)
+	src := ts.Server.mods.Deps().Src
+	if len(src.TodoModule) == 0 {
+		t.Fatal("no to-do source has a module to hold the tick to")
+	}
+	want := slices.Concat([]string{"todos", "stars", "chores", "goals", "people", "meals"}, slices.Collect(maps.Values(src.TodoModule)))
+	item := ts.Server.api.OpenAPI().Paths["/todos/{source}/{id}/done"]
+	for name, op := range map[string]*huma.Operation{"a tick": item.Put, "an un-tick": item.Delete} {
+		t.Run(name, func(t *testing.T) {
+			tell, ok := kit.ToldBy(op)
+			if !ok {
+				t.Fatal("tells nothing")
+			}
+			for _, topic := range want {
+				if !slices.Contains(tell.Topics, topic) {
+					t.Errorf("touches %v, want it to include %q", tell.Topics, topic)
+				}
 			}
 		})
 	}

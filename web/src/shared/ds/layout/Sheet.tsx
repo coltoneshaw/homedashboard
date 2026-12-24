@@ -85,7 +85,8 @@ export function Sheet({ isOpen, onClose, title, lead, aside, actions, children }
       <Modal.Overlay />
       <Modal.Content>
         <Modal.Header>
-          <Modal.Title>
+          {/* The dialog is named by its header; the one heading in it is the Title inside, not the h2 Modal.Title would draw around it. */}
+          <Modal.Title component="div">
             <Group gap="md" align="center">
               {lead}
               <Title order={1} phone="pageTitle" lineClamp={2}>

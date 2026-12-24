@@ -170,6 +170,7 @@ interface PlantDraft {
   day: string;
   at: string;
   care: readonly string[];
+  jobs: { what: string; days: string }[];
 }
 
 const plantFields: readonly FormField<PlantDraft>[] = [
@@ -192,6 +193,21 @@ const plantFields: readonly FormField<PlantDraft>[] = [
       { value: 'sun', label: 'Full sun', group: 'Where it sits' },
       { value: 'shade', label: 'Out of the afternoon sun', group: 'Where it sits' },
       { value: 'warm', label: 'Inside below 5°', group: 'Through the year' },
+    ],
+  },
+  {
+    kind: 'group',
+    key: 'jobs',
+    label: 'Care jobs',
+    description: 'Done on the days before it is watered.',
+    rowName: 'job',
+    addLabel: 'Add a job',
+    blank: { what: '', days: '0' },
+    max: 4,
+    maxNote: 'Four jobs at most',
+    fields: [
+      { kind: 'text', key: 'what', label: 'What to do', isRequired: true },
+      { kind: 'select', key: 'days', label: 'Days before', options: ['0', '1', '2', '3'] },
     ],
   },
 ];
@@ -312,6 +328,7 @@ export function DesignPage() {
     day: '2026-12-20',
     at: '',
     care: [],
+    jobs: [{ what: 'Fill the can', days: '1' }],
   });
   const [turn, setTurn] = useState(0);
   if (!preset) return null;

@@ -9364,6 +9364,14 @@
           "done": {
             "type": "boolean"
           },
+          "doneAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "doneBy": {
+            "format": "int64",
+            "type": "integer"
+          },
           "due": {
             "enum": [
               "late",
@@ -9464,9 +9472,22 @@
             "format": "int64",
             "type": "integer"
           },
+          "detail": {
+            "type": "string"
+          },
           "id": {
             "format": "int64",
             "type": "integer"
+          },
+          "level": {
+            "enum": [
+              "attention",
+              "urgent"
+            ],
+            "type": "string"
+          },
+          "module": {
+            "type": "string"
           },
           "title": {
             "type": "string"
@@ -9479,6 +9500,9 @@
           "id",
           "type",
           "title",
+          "module",
+          "detail",
+          "level",
           "count"
         ],
         "type": "object"
@@ -21154,7 +21178,8 @@
           "stars",
           "chores",
           "goals",
-          "people"
+          "people",
+          "meals"
         ]
       },
       "put": {
@@ -21251,7 +21276,8 @@
           "stars",
           "chores",
           "goals",
-          "people"
+          "people",
+          "meals"
         ]
       }
     },

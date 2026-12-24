@@ -521,7 +521,13 @@ func TestAPersonOrFilmGoingBetweenTheCheckAndTheWrite(t *testing.T) {
 				_ = resp.Body.Close()
 				done <- resp.StatusCode
 			}()
-			time.Sleep(400 * time.Millisecond)
+			// Wait until the write is inside the trigger, so the delete always
+			// lands between the checks and the write.
+			waitUntil(t, "a backend sleeping in the trigger", func() bool {
+				n, err := store.QueryOne(ctx, env.DB, "count sleepers", store.Value[int],
+					`SELECT count(*) FROM pg_stat_activity WHERE datname = current_database() AND wait_event = 'PgSleep'`)
+				return err == nil && n > 0
+			})
 			if err := store.Exec(ctx, env.DB, "take away", tc.sql, fi, int64(fToyStory)); err != nil {
 				t.Fatal(err)
 			}
@@ -529,5 +535,64 @@ func TestAPersonOrFilmGoingBetweenTheCheckAndTheWrite(t *testing.T) {
 				t.Errorf("the PUT answered %d, want %d", got, tc.want)
 			}
 		})
+	}
+}
+
+// waitUntil polls every 5 ms, for up to 10 s, until ok says so.
+func waitUntil(t *testing.T, what string, ok func() bool) {
+	t.Helper()
+	deadline := time.Now().Add(10 * time.Second)
+	for !ok() {
+		if time.Now().After(deadline) {
+			t.Fatalf("gave up waiting for %s", what)
+		}
+		time.Sleep(5 * time.Millisecond)
+	}
+}
+
+func TestTheFridayMarkIsOnTheFilmWhereverItIsSent(t *testing.T) {
+	t.Parallel()
+	env := fridayWorld(t)
+	fi := env.Person(t, "Fi").ID
+	apitest.WantStatus(t, putFriday(t, env.AsDevice(t), fMoana, fi), http.StatusOK)
+	marked := func(l wire.FilmList) []int64 {
+		var out []int64
+		for _, f := range l.Films {
+			if f.IsFriday {
+				out = append(out, f.ID)
+			}
+		}
+		return out
+	}
+	for _, tc := range []struct {
+		name  string
+		rules func()
+		as    *apitest.Client
+		want  []int64
+	}{
+		{"the wall", nil, env.AsDevice(t), []int64{fMoana}},
+		{"a parent", nil, env.AsParent(t), []int64{fMoana}},
+		{"a kid who may not see the film", func() {
+			setRule(t, env, "movies.films.sevenup", wire.VisibilityInput{Audience: "parents"})
+		}, env.AsPerson(t, fi), nil},
+	} {
+		if tc.rules != nil {
+			tc.rules()
+		}
+		if got := marked(readSet(t, tc.as, "home", "&limit=100")); !slices.Equal(got, tc.want) {
+			t.Errorf("%s: home shelf marks %v, want %v", tc.name, got, tc.want)
+		}
+		if tc.want == nil {
+			continue
+		}
+		if got := readFilm(t, tc.as, fMoana); !got.IsFriday {
+			t.Errorf("%s: the one film is not marked", tc.name)
+		}
+	}
+	if got := readFilm(t, env.AsParent(t), fToyStory); got.IsFriday {
+		t.Error("a film that is not the pick is marked")
+	}
+	if got := marked(readSet(t, env.AsParent(t), "friday", "&limit=100")); !slices.Equal(got, []int64{fMoana}) {
+		t.Errorf("friday shelf marks %v", got)
 	}
 }

@@ -1,4 +1,4 @@
-import { Box, Group, Stack, UnstyledButton } from '@mantine/core';
+import { Box, Group, Stack, UnstyledButton, VisuallyHidden } from '@mantine/core';
 import { useNow, useOpenSheet } from '@/shared/board';
 import type { SheetProperties } from '@/shared/board';
 import { Panel, Sheet, Text, Title } from '@/shared/ds';
@@ -45,12 +45,13 @@ export function WeekSheet({ subject, onClose }: SheetProperties) {
               ) : (
                 <UnstyledButton
                   key={day.date}
-                  aria-label={`Open ${title ?? 'the dinner'}`}
                   onClick={() => {
                     open(DINNER_SHEET, day.date);
                   }}
                 >
                   {row}
+                  {/* The name is what is on screen, then what a tap does. */}
+                  <VisuallyHidden> Open the dinner</VisuallyHidden>
                 </UnstyledButton>
               );
             })}

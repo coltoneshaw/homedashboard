@@ -46,6 +46,23 @@ func canPick(sight kit.Sight, f Film) bool {
 	return f.State == stateHome && f.Age != AgeGrownUps && may(sight, f.Age)
 }
 
+// fridayPick is the film picked for the coming Friday, 0 when there is none.
+// stated marks that film, for a reader who may see it, on every Film it sends.
+func (s *Service) fridayPick(ctx context.Context) (int64, error) {
+	on, err := fridayOn(ctx, s.deps)
+	if err != nil {
+		return 0, err
+	}
+	p, err := getPick(ctx, s.deps.DB, on)
+	if errors.Is(err, store.ErrNotFound) {
+		return 0, nil
+	}
+	if err != nil {
+		return 0, fmt.Errorf("movies: read friday pick: %w", err)
+	}
+	return p.Film, nil
+}
+
 // fridayShelf is the films a pick for this reader may be: films at home, in
 // the order the home shelf has them, that pass canPick.
 func (s *Service) fridayShelf(ctx context.Context) (films []Film, at *time.Time, err error) {
@@ -147,7 +164,7 @@ func (s *Service) fridayAnswer(ctx context.Context, on dates.Date, sight kit.Sig
 	d := toDetail(f)
 	out.Film = &d
 	if p.By != nil {
-		if person, err := s.deps.DB.PersonGet(ctx, *p.By); err == nil && person.Active {
+		if person, err := kit.ActivePerson(ctx, s.deps.DB, *p.By); err == nil {
 			by := person.ID
 			out.PickedBy = &by
 		}
@@ -179,12 +196,12 @@ func (s *Service) pickFriday(ctx context.Context, in *fridayPut) (*fridayOutput,
 	if err := kit.ActFor(ctx, in.Body.PersonID); err != nil {
 		return fail(err)
 	}
-	person, err := s.deps.DB.PersonGet(ctx, in.Body.PersonID)
-	if err != nil && !errors.Is(err, store.ErrNotFound) {
-		return fail(fmt.Errorf("movies: friday: %w", err))
-	}
-	if err != nil || !person.Active {
+	person, err := kit.ActivePerson(ctx, s.deps.DB, in.Body.PersonID)
+	if errors.Is(err, store.ErrNotFound) {
 		return fail(kit.Refuse(sentenceGone))
+	}
+	if err != nil {
+		return fail(fmt.Errorf("movies: friday: %w", err))
 	}
 	f, err := s.visibleFilm(ctx, in.Body.FilmID)
 	if err != nil {
