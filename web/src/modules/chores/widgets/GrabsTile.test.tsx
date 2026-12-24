@@ -277,3 +277,33 @@ describe('Up for grabs, full screen', () => {
     });
   });
 });
+
+describe('a done grab and who may take it back', () => {
+  it.each<{ where: 'tile' | 'sheet'; canUntick: boolean }>([
+    { where: 'tile', canUntick: true },
+    { where: 'tile', canUntick: false },
+    { where: 'sheet', canUntick: true },
+    { where: 'sheet', canUntick: false },
+  ])('on the $where with canUntick $canUntick', async ({ where, canUntick }) => {
+    const asked: string[] = [];
+    const api: Api = {
+      ...withGrabs([
+        { ...choreItem({ id: 7, title: 'Wipe the door', isDone: true, creditId: 2 }), canUntick },
+      ]),
+      'DELETE /chores/jobs/{id}/done': ({ path }) => {
+        asked.push(String(path['id']));
+        return choreTickResult();
+      },
+    };
+    let scope: Pick<typeof screen, 'findByRole'> = screen;
+    if (where === 'sheet') scope = await openSheet({ api });
+    else show({ api });
+    const row = await scope.findByRole('checkbox', { name: /Wipe the door/ });
+    if (canUntick) expect(row).not.toHaveAttribute('aria-disabled');
+    else expect(row).toHaveAttribute('aria-disabled', 'true');
+    await userEvent.click(row);
+    expect(asked).toEqual(canUntick ? ['7'] : []);
+    // No reason is drawn on the screen: the server has several and says its own.
+    expect(screen.queryByText(/only a parent|not allowed|cannot/i)).toBeNull();
+  });
+});
