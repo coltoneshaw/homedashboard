@@ -451,6 +451,22 @@ A signed-in user is matched to a person by the "Sign-in name" set in Admin, unde
 
 Use one `PUBLIC_URL`. A browser's cookies belong to the host it was enrolled on, so enroll each device on the route it will use.
 
+### Mealie (optional)
+
+Meals can read recipes from a Mealie server. The stack carries one, off by default: it only exists when you name its profile, so a household that does not want it gets no extra container or volume.
+
+```bash
+docker compose -f compose.yml --profile mealie up -d
+```
+
+Use the same `--profile mealie` on every later `up`, `pull` and `down`; without it Compose leaves Mealie alone. The image is pinned by tag and digest, its data is the `mealie-data` volume (include it in your backups), and nothing is published: the app reaches it at `http://mealie:9000` over the compose network. `.env` may set `MEALIE_BASE_URL` (the address you use to open Mealie in a browser) and `MEALIE_TZ`. To open Mealie's own screens, publish its port in a compose override file or put your proxy in front of it.
+
+1. Open Mealie, sign in with its first-run account and change that password at once, then make a user in the household that holds the recipes.
+2. As that user, open the user menu, then Profile, then API Tokens. Name a token and copy it; Mealie shows it once.
+3. In Admin, open Mealie under Integrations, type `http://mealie:9000` as the address and paste the token. Or put the token in `app.env` as `INTEGRATION_MEALIE_API_TOKEN` (see `app.env.example`) and restart the app; the environment wins over a typed key.
+
+A Mealie you already run elsewhere works the same way: leave the profile off and type its address.
+
 ### Trying it with the stand-ins
 
 `deploy/compose.staging.yml` is an overlay that runs the app beside the stand-in YNAB and Google Calendar (`cmd/mock`, made-up data), so a build can be tried with no account and no client id or secret. The stand-ins are the `mock` target of the repository's Dockerfile and are not in the published image, so this needs a checkout (of the tag you want to try):
