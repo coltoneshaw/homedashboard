@@ -71,7 +71,6 @@ func SaveWholeRead(ctx context.Context, db *store.DB, kind, app, budget string) 
 	return saveRead(ctx, db, kind, read{App: app, Budget: budget, Cursor: "1", FilledAt: &at}, at)
 }
 
-
 // DeleteTransactions is deleteTransactions, for the tests.
 func DeleteTransactions(ctx context.Context, q store.Querier, refs ...string) error {
 	_, err := deleteTransactions(ctx, q, refs)
