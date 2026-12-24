@@ -97,4 +97,34 @@ describe("a sibling's jobs on a person tile", () => {
     expect(await screen.findByRole('dialog', { name: /parent's PIN/i })).toBeVisible();
     expect(sent).toEqual(['10']);
   });
+
+  it.each([
+    [403, 'Only a parent can take back a tick from an earlier day.'],
+    [409, "That job was ticked by someone else."],
+  ])('keeps a done row done and shows the sentence when taking it back is refused with %i', async (status, sentence) => {
+    const { board, items } = choresHousehold();
+    renderModule(host, {
+      at: '/host',
+      beside: [choresModule],
+      who: 'kid',
+      personId: 4,
+      api: {
+        ...choresStubs(),
+        'GET /chores': () => ({
+          ...board,
+          people: board.people.map((each) =>
+            each.personId === 4
+              ? { ...each, canTick: true, jobs: [{ ...items.feed, isDone: true, tickId: 7 }] }
+              : each,
+          ),
+        }),
+        'DELETE /chores/jobs/{id}/done': () => refuse(status, sentence),
+      },
+    });
+    const row = await screen.findByRole('checkbox', { name: /^Feed the cat/ });
+    expect(row).toBeChecked();
+    await userEvent.click(row);
+    expect(await screen.findByText(sentence)).toBeVisible();
+    expect(row).toBeChecked();
+  });
 });
