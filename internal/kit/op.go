@@ -103,6 +103,7 @@ func Op(id, method, path, summary, tag string, need auth.Cap, opts ...func(*huma
 	for _, opt := range opts {
 		opt(&o)
 	}
+	checkReads(&o)
 	return o
 }
 

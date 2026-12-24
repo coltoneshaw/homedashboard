@@ -2,8 +2,12 @@ package store
 
 import (
 	"context"
+	"errors"
 	"fmt"
+	"slices"
+	"strings"
 	"time"
+	"unicode"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
@@ -57,11 +61,47 @@ func (db *DB) Now() time.Time { return db.clk.Now() }
 // "store: what: ...". A function that uses one has no error handling of its
 // own to get wrong.
 
+// ErrReadOnly is what a helper returns when the request it runs for may only
+// read (ReadOnly) and the statement is a write. It is a bug in the route, not
+// something a reader caused, so Fail answers it as a 500.
+var ErrReadOnly = errors.New("store: this request may only read")
+
+type readOnlyKey struct{}
+
+// ReadOnly returns a context whose store helpers refuse to write: Exec,
+// ExecOne, ExecCount, InTx and a query that is not a plain read. The platform
+// runs a handler marked kit.Reads with it, so a route that is not audited
+// for its changes cannot make one.
+func ReadOnly(ctx context.Context) context.Context {
+	return context.WithValue(ctx, readOnlyKey{}, true)
+}
+
+func mayOnlyRead(ctx context.Context) bool {
+	only, _ := ctx.Value(readOnlyKey{}).(bool)
+	return only
+}
+
+// writes says whether a statement could change a row: it is not a SELECT or
+// a WITH, or it names INSERT, UPDATE, DELETE, MERGE or TRUNCATE as a word.
+func writes(sql string) bool {
+	words := strings.FieldsFunc(strings.ToUpper(sql), func(r rune) bool { return r != '_' && !unicode.IsLetter(r) && !unicode.IsDigit(r) })
+	if len(words) == 0 || words[0] != "SELECT" && words[0] != "WITH" {
+		return true
+	}
+	return slices.ContainsFunc(words, func(w string) bool {
+		return slices.Contains([]string{"INSERT", "UPDATE", "DELETE", "MERGE", "TRUNCATE"}, w)
+	})
+}
+
 // QueryOne reads a single row with a table's scan function. ErrNotFound when
 // there is none: a get by id, or an INSERT or UPDATE with RETURNING.
 func QueryOne[T any](
 	ctx context.Context, q Querier, what string, scan func(Row) (T, error), sql string, args ...any,
 ) (T, error) {
+	if mayOnlyRead(ctx) && writes(sql) {
+		var zero T
+		return zero, fmt.Errorf("store: %s: %w", what, ErrReadOnly)
+	}
 	v, err := scan(q.conn().QueryRow(ctx, sql, args...))
 	if err != nil {
 		var zero T
@@ -75,6 +115,9 @@ func QueryOne[T any](
 func QueryAll[T any](
 	ctx context.Context, q Querier, what string, scan func(Row) (T, error), sql string, args ...any,
 ) ([]T, error) {
+	if mayOnlyRead(ctx) && writes(sql) {
+		return nil, fmt.Errorf("store: %s: %w", what, ErrReadOnly)
+	}
 	rows, err := q.conn().Query(ctx, sql, args...)
 	if err != nil {
 		return nil, fmt.Errorf("store: %s: %w", what, pgErr(ctx, err))
@@ -113,6 +156,9 @@ func Exec(ctx context.Context, q Querier, what, sql string, args ...any) error {
 
 // ExecCount is Exec for a caller that wants to know how many rows it was.
 func ExecCount(ctx context.Context, q Querier, what, sql string, args ...any) (int, error) {
+	if mayOnlyRead(ctx) {
+		return 0, fmt.Errorf("store: %s: %w", what, ErrReadOnly)
+	}
 	tag, err := q.conn().Exec(ctx, sql, args...)
 	if err != nil {
 		return 0, fmt.Errorf("store: %s: %w", what, pgErr(ctx, err))

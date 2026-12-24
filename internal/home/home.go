@@ -110,6 +110,31 @@ type Sources struct {
 	Dinners      DinnerSource
 	Chores       ChoreSource
 	Year         YearSource
+	// Quiet says whether the wall is in its quiet hours: nil when no module
+	// offers it.
+	Quiet QuietHours
+	// StartsOff are the modules that are off until a parent switches them
+	// on (modules.Module.StartsOff), by id.
+	StartsOff map[string]bool
+}
+
+// Switches is every module's switch as a parent has set it, with a module
+// that StartsOff and has never been switched read as off. A module not in the
+// map has never been switched and is on. Read it where the plain rows would
+// be, so the two rules are one.
+func Switches(ctx context.Context, d Deps) (map[string]bool, error) {
+	switches, err := d.DB.ModuleSwitches(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("home: read module switches: %w", err)
+	}
+	if d.Src != nil {
+		for id := range d.Src.StartsOff {
+			if _, set := switches[id]; !set {
+				switches[id] = false
+			}
+		}
+	}
+	return switches, nil
 }
 
 // The values of Todo.Due.
@@ -373,6 +398,15 @@ type ChoreSource interface {
 	WeekStats(ctx context.Context, monday dates.Date) (ChoreWeekStats, error)
 	Pairings(ctx context.Context, monday dates.Date) (pairs []Pairing, swapped bool, err error)
 	Travel(ctx context.Context, from, to dates.Date) ([]Travel, error)
+}
+
+// QuietHours is the wall's quiet hours for sounds: the window in which it
+// makes none. A module that makes a sound on request reads it so it keeps the
+// household's rule and holds no copy of it.
+type QuietHours interface {
+	// QuietNow is true while quiet hours are on and it is inside them, by the
+	// household's clock. It is false when they are off.
+	QuietNow(ctx context.Context) (bool, error)
 }
 
 // YearSource is the Our year feature.
