@@ -38,6 +38,7 @@ function serve(refusal: () => Response = needed, route = '/admin/integrations') 
     'GET /session': () => parent(),
     // Every page of every module, so each route draws its own shell.
     'GET /modules': () => ({
+      widgets: [],
       modules: modules.map((module) => ({
         id: module.id,
         name: module.name,

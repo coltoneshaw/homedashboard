@@ -16,7 +16,7 @@ const made = (count: number): MadeBoard[] =>
 function draw(who: ReturnType<typeof session>, boards: MadeBoard[], sent: unknown[] = []) {
   stubApi({
     'GET /session': () => who,
-    'GET /modules': () => ({ modules: [] }),
+    'GET /modules': () => ({ modules: [], widgets: [] }),
     'GET /made-boards': () => ({ boards }),
     'POST /made-boards': ({ body }) => {
       sent.push(body);
@@ -93,7 +93,7 @@ describe('the dock and the boards a parent made', () => {
     const user = userEvent.setup();
     stubApi({
       'GET /session': () => parentSession,
-      'GET /modules': () => ({ modules: [] }),
+      'GET /modules': () => ({ modules: [], widgets: [] }),
       'GET /made-boards': () => ({ boards: made(1) }),
       'POST /made-boards': () =>
         refuse(409, 'There is already a board with that name. Try another'),
