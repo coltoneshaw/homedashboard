@@ -9,7 +9,7 @@ import (
 )
 
 func init() {
-	registerRoundTrip("79_fitness", func(ctx context.Context, t *testing.T, db *store.DB) {
+	registerRoundTrip("80_fitness", func(ctx context.Context, t *testing.T, db *store.DB) {
 		t.Helper()
 		foundationExec(ctx, t, db, `
 			INSERT INTO fitness_plan_days (person_id, weekday, kind)

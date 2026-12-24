@@ -70,7 +70,8 @@ A notice has an audience: everyone, or parents only (`kit.ForParents()` when a s
 | Thing | Listed in Admin | Held by the server |
 |---|---|---|
 | Calendars, and each calendar on the wall | Yes | Yes: the calendar's events are left out of every read |
-| The budget: its groups and categories | Yes | Yes: `GET /money/budget` sends a reader only the categories they may see (a child: what is for everyone and what names them, never less than the wall), and that one answer is what the Money tiles draw and what a tile or a goal can be linked to |
+| The budget: its groups and categories | Yes | Yes: `GET /money/budget` sends a reader only the categories they may see (a child: what is for everyone and what names them, never less than the wall), with `isMoreForParents` when one was left out, and that one answer is what the Money tiles draw and what a tile or a goal can be linked to |
+| Transactions and bills (`money.ledger`) | Yes | Yes: `GET /money/coming` and `GET /money/review` send a reader who may not see it no items and no counts at all, never an empty list or zeros, with `isMoreForParents` |
 | Accounts | Yes | Nothing to hold yet: no endpoint reads an account out, because no screen shows one |
 | The pages of every module that can be switched off | Yes | Yes: `GET /modules` sends a reader only their pages, and the dock and the router are built from it |
 | The star race in Chores (`chores.race`), and each person in it (`chores.race.<id>`) | Yes | Only the race: `GET /chores` leaves a person's weekly totals, places and four weeks out for a reader who may not see them, and out of the family's total, the places and last week's winner. Not their jobs: the jobs, each job's stars, what is done, `leftStars`, `GET /stars` and `GET /todos` are the family's and are always sent |

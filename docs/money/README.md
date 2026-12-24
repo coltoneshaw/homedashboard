@@ -109,8 +109,8 @@ Today each category is a metric. Phase 2 adds each **group** (a group's share is
 |---|---|---|
 | `GET /money/budget` | built | The month's categories as shares, with a year of months each; plus `spending` (each day so far as a share of the busiest day, with a level 0-4), `savings` (each month's pots as a share of the highest month and of their targets) and `went` (each limit's share of the month's spending, adding to 100, with `lastMonthPercent`); plus `goals` (each pot with a target: `due`, `forecast`, `lateMonths`, `addsPercent`, `needsPercent`) and `biggestDays` (the five costliest days and what each went on), and `savings` months carry `neededOfTarget`, the share each had to hold to be on time. All of them only over what the reader may see; amounts (`neededCents`, `addsCents`, `needsCents`, `spentCents` on a big day) only to a parent |
 | `GET /money/budget` `groups`, `total` | built | Each group, and the whole budget, as a share over only the limits the reader is sent |
-| `GET /money/coming` | built | Scheduled in the next N days: payee, day, category name, never an amount |
-| `GET /money/review` | built | Counts: waiting for approval, without a category; the app's link |
+| `GET /money/coming` | built | Scheduled in the next N days: payee, day, category name, never an amount. A reader not given Transactions and bills gets no `items` member at all, and `isMoreForParents` |
+| `GET /money/review` | built | Counts: waiting for approval, without a category; the app's link. A reader not given Transactions and bills gets no counts at all, and `isMoreForParents` |
 | `GET /money/categories` | built | For a parent: each category as spending or building up, what its target makes it and why, and what a parent chose |
 | `PUT /money/categories/{ref}/kind` | built | For a parent: say a category is spending, building up, or (empty) leave it to its target |
 | `GET /money/numbers` | phase 3 | Amounts, only to a parent with a fresh PIN session (`kit` refuses anyone else); `wire.Money` in cents and the currency |
@@ -149,7 +149,7 @@ Nothing in Money is shown by the browser deciding to; every answer is cut down o
 | The Money page | the parents' alone (`Closed` in `internal/modules`) | a rule on `money.page` |
 | Each category, group, the whole budget | the parents' alone | a rule on `money.budget`, a group or a category; the nearest rule wins |
 | A group's or the whole budget's share | added up from only the categories the reader is sent | follows the categories |
-| Transactions and bills (coming up, to review) | the parents' alone | a rule on `money.ledger` only: giving a category or the whole budget does not open it |
+| Transactions and bills (coming up, to review) | the parents' alone | a rule on `money.ledger` only: giving a category or the whole budget does not open it. Anyone else is sent no list and no counts, never an empty list or zeros, and `isMoreForParents`, so a tile says it is the parents' rather than "Nothing coming" |
 | Accounts | the parents' alone | a rule on `money.accounts` or one account (no screen reads them yet) |
 | Real amounts (phase 3) | nobody but a parent with a fresh PIN | never a rule: no visibility setting can open them |
 | Admin's view of what the sync holds | parents (Admin) | never |

@@ -1,6 +1,7 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
+import { fitLayout as layout } from '@/test/fitLayout';
 import { renderModule } from '@/test/renderUi';
 import { refuse } from '@/test/stubApi';
 import { personTodoList, task, taskList, todo, todoList, todoResult } from '@/test/wireFixtures';
@@ -57,6 +58,8 @@ function sheetOf(personId: number): string {
 
 function serve({ who, me, at = sheetOf(FI), add, change, remove, listed }: Server): Sent {
   const sent: Sent = { added: [], changed: [], removed: [], taskReads: [] };
+  // Room for one row and the "+N more" line: the rest opens the whole list.
+  if (at === '/cards') layout(40 + 8 + 24);
   const kept: TaskInput[] = [];
   renderModule(meModule, {
     at,
@@ -168,7 +171,7 @@ describe("adding a to-do on a person's page", () => {
 describe("adding a to-do from a person's card", () => {
   it.each(who.filter((row) => row.page === FI))('$name', async ({ who, me, sends }) => {
     const sent = serve({ who, ...(me !== undefined && { me }), at: '/cards' });
-    await userEvent.click(await screen.findByRole('button', { name: "Open Fi's list" }));
+    await userEvent.click(await screen.findByRole('button', { name: /^Show all \d+ to-dos/ }));
     const dialog = await screen.findByRole('dialog', { name: 'Everything for Fi today' });
     if (sends === undefined) {
       expect(within(dialog).queryByRole('textbox', { name: 'New to-do' })).not.toBeInTheDocument();
@@ -330,7 +333,7 @@ describe("a person's whole list", () => {
     'shows every row to $name, and the task pencil only to who may change it',
     async ({ who, me, canEdit }) => {
       const sent = serve({ who, ...(me !== undefined && { me }), at: '/cards' });
-      await userEvent.click(await screen.findByRole('button', { name: "Open Fi's list" }));
+      await userEvent.click(await screen.findByRole('button', { name: /^Show all \d+ to-dos/ }));
       const dialog = await screen.findByRole('dialog', { name: 'Everything for Fi today' });
       for (const title of [/Feed the dogs/, /Pack the library books/]) {
         expect(within(dialog).getByRole('checkbox', { name: title })).toBeVisible();
@@ -361,7 +364,7 @@ describe("a person's whole list, grouped by when it is due", () => {
         todo({ id: '4', title: 'Return the book', personId: FI, due: 'late', source: 'task' }),
       ],
     });
-    await userEvent.click(await screen.findByRole('button', { name: "Open Fi's list" }));
+    await userEvent.click(await screen.findByRole('button', { name: /^Show all \d+ to-dos/ }));
     const dialog = await screen.findByRole('dialog', { name: 'Everything for Fi today' });
     // The number is the server's (7 for Fi), not a count of the four rows listed.
     expect(within(dialog).getByText('7 left today')).toBeVisible();
@@ -383,9 +386,12 @@ describe("a person's whole list, grouped by when it is due", () => {
       who: 'parent',
       me: 1,
       at: '/cards',
-      listed: [todo({ id: '1', title: 'Feed the dogs', personId: FI, due: 'today' })],
+      listed: [
+        todo({ id: '1', title: 'Feed the dogs', personId: FI, due: 'today' }),
+        todo({ id: '2', title: 'Make my bed', personId: FI, due: 'today' }),
+      ],
     });
-    await userEvent.click(await screen.findByRole('button', { name: "Open Fi's list" }));
+    await userEvent.click(await screen.findByRole('button', { name: /^Show all \d+ to-dos/ }));
     const dialog = await screen.findByRole('dialog', { name: 'Everything for Fi today' });
     await within(dialog).findByRole('checkbox', { name: /Feed the dogs/ });
     expect(within(dialog).getAllByRole('region')).toHaveLength(1);

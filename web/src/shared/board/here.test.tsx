@@ -85,6 +85,7 @@ function wallServer(start: Partial<Wall> = {}) {
       key: path['key'] ?? '',
       isArranged: false,
       items: [],
+      isLocked: false,
       // The server's rule: a person arranges their own page, a parent any.
       canArrange:
         wall.personId !== undefined &&
