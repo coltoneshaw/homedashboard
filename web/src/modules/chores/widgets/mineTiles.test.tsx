@@ -58,7 +58,7 @@ const race = () =>
 
 const withDone = () => {
   const { items } = choresHousehold();
-  const done = { ...items.bins, isDone: true, tickId: 5 };
+  const done = { ...items.bins, isDone: true, canUntick: true, tickId: 5 };
   return choresBoard({
     people: [chorePerson({ personId: 2, jobs: [items.feed, done], leftThisWeek: 1, leftStars: 1 })],
   });
