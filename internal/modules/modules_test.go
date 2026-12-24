@@ -629,31 +629,30 @@ var secretName = regexp.MustCompile(`^[A-Z][A-Z0-9_]{0,39}$`)
 
 // The settings a module sends every reader are a short, declared list, and
 // each key on it is one the module keeps: a key that is misspelled or gone
-// would be a promise about nothing. The module's screens are its folder on
-// the frontend, which is where its settings are read and written.
+// would be a promise about nothing. A module's settings are read and written
+// by its <name>Settings.ts on the frontend.
 func TestEveryOpenSettingIsOneTheModuleKeeps(t *testing.T) {
 	t.Parallel()
-	for _, m := range modules.New(home.Deps{}).All() {
+	all := modules.New(home.Deps{}).All()
+	for i := range all {
+		m := &all[i]
 		if slices.Contains(m.OpenSettings, "") || len(slices.Compact(slices.Sorted(slices.Values(m.OpenSettings)))) != len(m.OpenSettings) {
 			t.Errorf("%s: a setting is empty or listed twice: %v", m.ID, m.OpenSettings)
 		}
 		for _, key := range m.OpenSettings {
 			t.Run(m.ID+"/"+key, func(t *testing.T) {
 				t.Parallel()
+				files, err := filepath.Glob("../../web/src/modules/" + m.ID + "/*Settings.ts")
 				found := false
-				err := filepath.WalkDir("../../web/src/modules/"+m.ID, func(path string, d os.DirEntry, err error) error {
-					if err != nil || d.IsDir() || strings.Contains(path, ".test.") || found {
-						return err
-					}
+				for _, path := range files {
 					src, err := os.ReadFile(path)
 					if err != nil {
-						return err
+						t.Fatal(err)
 					}
-					found = strings.Contains(string(src), key)
-					return nil
-				})
+					found = found || strings.Contains(string(src), key)
+				}
 				if err != nil || !found {
-					t.Fatalf("%s: no screen of the module reads %q (%v)", m.ID, key, err)
+					t.Fatalf("%s: no <name>Settings.ts of the module names %q (%v)", m.ID, key, err)
 				}
 			})
 		}
