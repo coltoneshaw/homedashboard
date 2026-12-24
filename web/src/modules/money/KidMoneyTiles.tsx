@@ -143,13 +143,12 @@ export function KidSpendingTile() {
                 {spending.words}
               </Badge>
             </Flex>
-            <Text size="md">{`You have used ${used}%, and ${data.gone}% of the month has gone.`}</Text>
             <Stack gap="xs">
               <PaceBar
                 weight="thick"
                 value={used}
                 pace={data.gone}
-                label={`${used} percent of spending money used`}
+                label={`${used} percent of spending money used, ${data.gone} percent of the month gone`}
               />
               <Flex justify="space-between">
                 <Text size="sm" tone="quiet">
@@ -316,15 +315,24 @@ export function KidDaysLeftTile() {
       {(data) => {
         return (
           <Stack gap="sm" flex={1} justify="space-between">
-            <BigNumber big={String(data.daysLeft)} small="to go" />
-            <MarkRow
-              label={`${data.daysLeft} days left this month`}
-              marks={Array.from({ length: data.daysLeft }, () => ({
-                label: '',
-                state: 'done' as const,
-              }))}
-              {...(color ? { color } : {})}
-            />
+            {data.daysLeft === 0 ? (
+              <BigNumber big="Last" small="day" />
+            ) : (
+              <>
+                <BigNumber
+                  big={String(data.daysLeft)}
+                  small={data.daysLeft === 1 ? 'day left' : 'days left'}
+                />
+                <MarkRow
+                  label={`${data.daysLeft} ${data.daysLeft === 1 ? 'day' : 'days'} left this month`}
+                  marks={Array.from({ length: data.daysLeft }, () => ({
+                    label: '',
+                    state: 'done' as const,
+                  }))}
+                  {...(color ? { color } : {})}
+                />
+              </>
+            )}
             <Text size="md">{`Spending money starts again on ${monthDay(nextMonthFirst(today))}`}</Text>
           </Stack>
         );
