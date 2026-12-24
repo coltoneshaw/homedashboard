@@ -144,7 +144,7 @@ func TestTicksAndUnticksRacingKeepTheLedgerAndTheTicksEqual(t *testing.T) {
 		method string
 		path   string
 	}
-	var calls []call
+	calls := make([]call, 0, 2*len(jobs)*rounds)
 	for range rounds {
 		for _, j := range jobs {
 			calls = append(calls, call{http.MethodPut, donePath(j, monday)}, call{http.MethodDelete, donePath(j, monday)})
