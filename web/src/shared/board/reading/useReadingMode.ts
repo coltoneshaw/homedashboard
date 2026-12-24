@@ -4,7 +4,8 @@ import type { Reading } from '@/shared/ds';
 import { useIsIdle } from '../idle/idleState';
 import { useOpenSheet } from '../useOpenSheet';
 import { readerOf, useSession } from '../useSession';
-import { BUSY_WAIT_MS, useSpeech } from './speech';
+import { BUSY_WAIT_MS, useSpeaker } from './speech';
+import { useIsSpeechAvailable } from './useIsSpeechAvailable';
 
 /**
 Reading mode for one screen: Read in the dock turns it on, and while it is on every thing that
@@ -16,7 +17,8 @@ export function useReadingMode(): {
   reading: Reading;
   dock: { onToggleReading: () => void; isReading: boolean } | undefined;
 } {
-  const { speaker, isAvailable } = useSpeech();
+  const speaker = useSpeaker();
+  const isAvailable = useIsSpeechAvailable();
   const [isOn, setIsOn] = useState(false);
   const [current, setCurrent] = useState<string | undefined>(undefined);
   const [isPaused, setIsPaused] = useState(false);

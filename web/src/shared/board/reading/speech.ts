@@ -22,27 +22,20 @@ How long the speakers do not ask again after the server said busy.
 export const BUSY_WAIT_MS = 60_000;
 
 /**
-What the screen has for speech: the speaker, and whether the session says speech works here.
-Until the server says it does, nothing shows: the dock has no Read.
+Says nothing: the speaker a screen has until the server's speech is wired in.
 */
-export interface Speech {
-  speaker: Speaker;
-  isAvailable: boolean;
-}
-
-/**
-Says nothing and is not available: how a screen is drawn until the server's speech is set up.
-*/
-export const noSpeech: Speech = {
-  speaker: {
-    speak: () => undefined,
-    stop: () => undefined,
+export const silentSpeaker: Speaker = {
+  speak: (_sentence, onEnd) => {
+    onEnd('refused');
   },
-  isAvailable: false,
+  stop: () => undefined,
 };
 
-export const SpeechContext = createContext<Speech>(noSpeech);
+/**
+What says a sentence on this screen. Whether Read is offered at all is `useSpeechAvailable`.
+*/
+export const SpeakerContext = createContext<Speaker>(silentSpeaker);
 
-export function useSpeech(): Speech {
-  return use(SpeechContext);
+export function useSpeaker(): Speaker {
+  return use(SpeakerContext);
 }

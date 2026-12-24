@@ -3,12 +3,13 @@ import userEvent from '@testing-library/user-event';
 import { Link } from 'react-router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { qk } from '@/lib/queryKeys';
+import type { Module } from '@/lib/wire';
 import { ReadHere, ReadingContext } from '@/shared/ds';
 import { renderUi } from '@/test/renderUi';
 import { stubApi } from '@/test/stubApi';
-import { session } from '@/test/wireFixtures';
+import { moduleList, session } from '@/test/wireFixtures';
 import { resetIdle, setIdle } from '../idle/idleState';
-import { BUSY_WAIT_MS, SpeechContext } from './speech';
+import { BUSY_WAIT_MS, SpeakerContext } from './speech';
 import type { Speaker, SpeechOutcome } from './speech';
 import { useReadingMode } from './useReadingMode';
 
@@ -47,14 +48,43 @@ function Screen() {
   );
 }
 
-function draw(speaker: Speaker, isAvailable = true, isServerless = true) {
+const speechModule: Module = {
+  id: 'speech',
+  name: 'Read to me',
+  about: 'Reads things aloud.',
+  isEnabled: true,
+  isCore: false,
+  pages: [],
+};
+
+/**
+The server's answer for speech: connected and on, or either one not.
+*/
+function serve({
+  state = 'connected',
+  isEnabled = true,
+  who,
+}: { state?: 'connected' | 'needs_setup'; isEnabled?: boolean; who?: number } = {}) {
+  stubApi({
+    'GET /integrations/states': () => ({
+      states: [{ key: 'speech', name: 'Speech', state, sample: false }],
+    }),
+    'GET /modules': () => moduleList({ modules: [{ ...speechModule, isEnabled }] }),
+    'GET /session': () =>
+      session(who === undefined ? {} : { kind: 'pin', personId: who, role: 'kid' }),
+  });
+}
+
+function draw(speaker: Speaker) {
   return renderUi(
-    <SpeechContext value={{ speaker, isAvailable }}>
+    <SpeakerContext value={speaker}>
       <Screen />
-    </SpeechContext>,
-    { isServerless },
+    </SpeakerContext>,
+    { isServerless: false },
   );
 }
+
+const readButton = () => screen.findByRole('button', { name: 'Read to me' });
 
 afterEach(() => {
   resetIdle();
@@ -62,25 +92,40 @@ afterEach(() => {
 });
 
 describe('reading mode', () => {
-  it('has no Read in the dock until the server says speech works here', () => {
-    draw(fakeSpeaker().speaker, false);
+  it.each([
+    { what: 'the integration is not set up', set: { state: 'needs_setup' as const } },
+    { what: 'a parent has the module off', set: { isEnabled: false } },
+  ])('has no Read in the dock when $what', async ({ set }) => {
+    serve(set);
+    draw(fakeSpeaker().speaker);
+    await screen.findByRole('link', { name: 'Go' });
+    await new Promise((done) => setTimeout(done, 50));
     expect(screen.queryByRole('button', { name: 'Read to me' })).not.toBeInTheDocument();
   });
 
-  it('shows no speaker until Read is pressed, then one for each thing, and none after', async () => {
+  it('has Read in the dock when the integration is connected and the module is on', async () => {
+    serve();
     draw(fakeSpeaker().speaker);
+    expect(await readButton()).toBeInTheDocument();
+  });
+
+  it('shows no speaker until Read is pressed, then one for each thing, and none after', async () => {
+    serve();
+    draw(fakeSpeaker().speaker);
+    await readButton();
     expect(screen.queryByRole('button', { name: /^Read (Chores|Dinner)/ })).not.toBeInTheDocument();
-    await userEvent.click(screen.getByRole('button', { name: 'Read to me' }));
+    await userEvent.click(await readButton());
     expect(screen.getByRole('button', { name: 'Read Chores' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Read Dinner' })).toBeInTheDocument();
-    await userEvent.click(screen.getByRole('button', { name: 'Read to me' }));
+    await userEvent.click(await readButton());
     expect(screen.queryByRole('button', { name: 'Read Chores' })).not.toBeInTheDocument();
   });
 
   it('says nothing on Read, one sentence on a press, and stops the first for the next', async () => {
     const { speaker, said, stops } = fakeSpeaker();
+    serve();
     draw(speaker);
-    await userEvent.click(screen.getByRole('button', { name: 'Read to me' }));
+    await userEvent.click(await readButton());
     expect(said).toEqual([]);
     await userEvent.click(screen.getByRole('button', { name: 'Read Chores' }));
     const before = stops();
@@ -109,24 +154,22 @@ describe('reading mode', () => {
     },
   ])('goes off and stops what is said when $what', async ({ end }) => {
     const { speaker, said, stops } = fakeSpeaker();
+    serve();
     draw(speaker);
-    await userEvent.click(screen.getByRole('button', { name: 'Read to me' }));
+    await userEvent.click(await readButton());
     await userEvent.click(screen.getByRole('button', { name: 'Read Chores' }));
     const before = stops();
     await end();
     expect(said).toEqual(['Two jobs left today.']);
     expect(stops()).toBeGreaterThan(before);
     expect(screen.queryByRole('button', { name: 'Read Chores' })).not.toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Read to me' })).toHaveAttribute(
-      'aria-pressed',
-      'false',
-    );
+    expect(await readButton()).toHaveAttribute('aria-pressed', 'false');
   });
 
   it('goes off when someone else is here', async () => {
-    stubApi({ 'GET /session': () => session({ kind: 'pin', personId: 1, role: 'kid' }) });
+    serve({ who: 1 });
     const { speaker } = fakeSpeaker();
-    const { client } = draw(speaker, true, false);
+    const { client } = draw(speaker);
     await userEvent.click(await screen.findByRole('button', { name: 'Read to me' }));
     expect(screen.getByRole('button', { name: 'Read Chores' })).toBeInTheDocument();
     act(() => {
@@ -139,8 +182,9 @@ describe('reading mode', () => {
 
   it('stops the icon on a refusal and shows nothing', async () => {
     const { speaker, said } = fakeSpeaker('refused');
+    serve();
     draw(speaker);
-    await userEvent.click(screen.getByRole('button', { name: 'Read to me' }));
+    await userEvent.click(await readButton());
     await userEvent.click(screen.getByRole('button', { name: 'Read Chores' }));
     expect(said).toEqual(['Two jobs left today.']);
     expect(screen.getByRole('button', { name: 'Read Chores' })).not.toHaveAttribute('aria-pressed');
@@ -151,9 +195,10 @@ describe('reading mode', () => {
   it('does not ask again for a minute after the server says busy', async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     const { speaker, said } = fakeSpeaker('busy');
+    serve();
     draw(speaker);
     const user = userEvent.setup({ advanceTimers: (ms) => vi.advanceTimersByTime(ms) });
-    await user.click(screen.getByRole('button', { name: 'Read to me' }));
+    await user.click(await readButton());
     await user.click(screen.getByRole('button', { name: 'Read Chores' }));
     expect(screen.getByRole('button', { name: 'Read Chores' })).toBeDisabled();
     act(() => {
