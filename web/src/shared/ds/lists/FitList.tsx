@@ -30,6 +30,11 @@ interface FitListProperties<Item> {
   */
   noun: string;
   /**
+  The noun for one row: "reward" beside "rewards". With a single row left out,
+  the line reads "1 reward" rather than "1 rewards".
+  */
+  singular?: string;
+  /**
   Cards side by side, as many across as fit, instead of one row under another.
   */
   isCards?: boolean;
@@ -72,6 +77,7 @@ export function FitList<Item>({
   children,
   onMore,
   noun,
+  singular,
   isCards = false,
   cardWidth = 'wide',
   isTight = false,
@@ -107,6 +113,7 @@ export function FitList<Item>({
           count={items.length - count}
           noun={noun}
           total={items.length}
+          {...(singular ? { singular } : {})}
           {...(onMore ? { onOpen: onMore } : {})}
         />
       ) : null}
