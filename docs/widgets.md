@@ -153,6 +153,14 @@ defineWidget({ id: 'design.both', name: 'Both', needs: ['money'], ... })
 
 A module whose page is kept from the reader is still on, so the tile is still offered and asks the server for what that reader is sent. The catalogue lists each widget's `needs`.
 
+## What a tile reads, fetched before the board opens
+
+A widget says what it reads on its first draw with `reads: (settings, now) => [...]`: the query options its own hooks run. Keep them in one place: the hook spreads the same function (`useQuery({ ...eventsQuery(from, to), refetchInterval })`) and `reads` returns it through `tileRead` (`reads: (_settings, now) => [tileRead(eventsQuery(now.today, now.today))]`), so the key and the request can never drift apart. Leave out what the tile reads only later (a picker, a sheet, a second step).
+
+The platform uses it to ready a board before anyone opens it (`shared/board/warm.ts`, `useWarm`). Once the page on the screen has drawn and the main thread is idle, it fetches each dock tab's board (its arrangement, then every placed tile's reads), in dock order, two reads at a time. It does it again after a sign-in and a wake. A tab's intent (a pointer over it, a focus, a touch starting) fetches that one board at once. Nothing is fetched while the idle photos show, when the browser asks to save data, before the server has said which pages this reader has, or for a page it did not give them. A parents-only tile is not fetched for anyone else. Everything is asked as the reader the screen is now and stops when the reader changes; a read in flight is called off by the drop (`forget.ts`). A read already fresh is not asked again, and what is fetched stays fresh the usual way, by events and the routes' tells. No polling.
+
+The board itself is named on the page's route in the manifest: `board: { key, defaults }`, the same two the page gives `BoardPage`. A page with no `board` is not fetched ahead.
+
 ## A goal template's board
 
 A `goalTemplate` (`docs/modules.md`) starts a new goal's board with tiles it names by widget id, such as `goals.goal` beside its own module's widgets. A string is not an import, so the layering rule does not stop it. A tile of another module keeps that module's rules: it is dropped while that module is off or when its `needs` are not met, and its size must be one of that widget's `sizes`. `templateProblems` checks the names and sizes over the real list.
