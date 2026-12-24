@@ -13,6 +13,62 @@ const things = () => [
   houseThing({ id: 'scene.old', name: 'Old scene', kind: 'scene', needsPin: true, isGone: true }),
 ];
 
+const PIN = '1234';
+
+// The section drawn on a screen that has the platform's PIN pad (renderAdmin has none).
+const withPad = defineModule({
+  id: 'house',
+  name: 'House',
+  routes: [
+    {
+      path: '/things',
+      Component: () => (
+        <Page>
+          <HouseAdmin />
+        </Page>
+      ),
+    },
+  ],
+});
+
+function serveLock() {
+  const sent: (string | null)[] = [];
+  let isPinOn = true;
+  renderModule(withPad, {
+    at: '/things',
+    api: {
+      'GET /house/things': () => ({
+        things: [
+          houseThing({
+            id: 'lock.front_door',
+            name: 'Front door',
+            kind: 'lock',
+            needsPin: isPinOn,
+          }),
+        ],
+      }),
+      'PUT /house/things/{id}': ({ headers }) => {
+        const pin = headers.get('X-Parent-Pin');
+        sent.push(pin);
+        if (pin === null) {
+          return refuse(403, 'This needs a parent.', { type: 'parent_needed' });
+        }
+        if (pin !== PIN) return refuse(403, 'That PIN is not right.');
+        isPinOn = false;
+        return house();
+      },
+    },
+  });
+  return sent;
+}
+
+async function tap(pin: string) {
+  const pad = within(await screen.findByRole('dialog', { name: "Parent's PIN" }));
+  for (const digit of pin) await userEvent.click(pad.getByRole('button', { name: digit }));
+}
+
+const lock = () => screen.findByRole('switch', { name: 'Needs a PIN: Front door' });
+
 describe('Admin, House', () => {
   it('lists each thing with its kind and whether it needs a PIN, and draws a gone one quiet and fixed', async () => {
     renderAdmin(houseModule, 'things', {
@@ -74,57 +130,6 @@ describe('Admin, House', () => {
   });
 
   describe("turning a PIN off, which asks for a parent's PIN", () => {
-    const PIN = '1234';
-
-    // The section drawn on a screen that has the platform's PIN pad (renderAdmin has none).
-    const withPad = defineModule({
-      id: 'house',
-      name: 'House',
-      routes: [
-        {
-          path: '/things',
-          Component: () => (
-            <Page>
-              <HouseAdmin />
-            </Page>
-          ),
-        },
-      ],
-    });
-
-    function serveLock() {
-      const sent: (string | null)[] = [];
-      let needsPin = true;
-      renderModule(withPad, {
-        at: '/things',
-        api: {
-          'GET /house/things': () => ({
-            things: [
-              houseThing({ id: 'lock.front_door', name: 'Front door', kind: 'lock', needsPin }),
-            ],
-          }),
-          'PUT /house/things/{id}': ({ headers }) => {
-            const pin = headers.get('X-Parent-Pin');
-            sent.push(pin);
-            if (pin === null) {
-              return refuse(403, 'This needs a parent.', { type: 'parent_needed' });
-            }
-            if (pin !== PIN) return refuse(403, 'That PIN is not right.');
-            needsPin = false;
-            return house();
-          },
-        },
-      });
-      return sent;
-    }
-
-    async function tap(pin: string) {
-      const pad = within(await screen.findByRole('dialog', { name: "Parent's PIN" }));
-      for (const digit of pin) await userEvent.click(pad.getByRole('button', { name: digit }));
-    }
-
-    const lock = () => screen.findByRole('switch', { name: 'Needs a PIN: Front door' });
-
     it('asks for the PIN, sends the write again with it, and draws the server answer', async () => {
       const sent = serveLock();
       await userEvent.click(await lock());

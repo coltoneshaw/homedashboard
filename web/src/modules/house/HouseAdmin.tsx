@@ -25,7 +25,7 @@ export function HouseAdmin() {
   const isUnsaid =
     set.error instanceof ApiError &&
     (set.error.problemType === 'parent_needed' || set.error.status === 423);
-  const failed = set.error && !isUnsaid ? set.variables.id : undefined;
+  const failed = !isUnsaid && set.error ? set.variables.id : undefined;
   return (
     <Stack gap="xs">
       <Title order={3}>Needs a PIN</Title>
