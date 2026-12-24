@@ -181,7 +181,9 @@ function WeekView({ board, size }: { board: ChoresBoard; size: TileSize }) {
     <Tile label="Jobs this week" {...(size === '1x1' ? {} : { hint: span })}>
       {size === '1x1' ? (
         <Stack gap="sm">
-          <Title order={1}>{done}</Title>
+          <Title order={1} isHeading={false}>
+            {done}
+          </Title>
           <Text kind="strong">done so far</Text>
           <Progress
             size="sm"
@@ -201,7 +203,9 @@ function WeekView({ board, size }: { board: ChoresBoard; size: TileSize }) {
           <Stack gap="md">
             <Group justify="space-between" align="baseline" wrap="wrap">
               <Group align="baseline" gap="sm" wrap="nowrap">
-                <Title order={1}>{done}</Title>
+                <Title order={1} isHeading={false}>
+                  {done}
+                </Title>
                 <Text kind="strong">done so far</Text>
               </Group>
               <Badge tone="family" size="lg">{`${family.starsThisWeek} ★ to the bank`}</Badge>

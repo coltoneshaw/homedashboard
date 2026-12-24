@@ -8,7 +8,9 @@ export function WeekPreview() {
   return (
     <Tile label="Jobs this week">
       <Stack gap="sm">
-        <Title order={1}>7 of 9</Title>
+        <Title order={1} isHeading={false}>
+          7 of 9
+        </Title>
         <Text kind="strong">done so far</Text>
         <Progress size="sm" value={78} aria-label="7 of 9 jobs done" />
       </Stack>

@@ -144,7 +144,10 @@ function ShopView(properties: ShopViewProperties) {
     return (
       <Box className={pick(classes, 'root')}>
         <Stack gap={0}>
-          <Title order={1}>{`${String(ready)} of ${String(offers.length)}`}</Title>
+          <Title
+            order={1}
+            isHeading={false}
+          >{`${String(ready)} of ${String(offers.length)}`}</Title>
           <Text>you can get now</Text>
         </Stack>
         {saving ? (
