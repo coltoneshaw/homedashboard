@@ -62,9 +62,6 @@ describe('a very long name', () => {
           icon: IconSun,
         }))}
         people={samplePeople}
-        isReading={false}
-        onToggleReading={() => undefined}
-        onTalk={() => undefined}
       />,
     );
     expect(screen.getAllByRole('link', { name: /^Module/ })).toHaveLength(8);
