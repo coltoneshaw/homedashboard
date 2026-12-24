@@ -1,0 +1,44 @@
+import { createContext, use } from 'react';
+
+/**
+What a screen in reading mode lets a thing do. The shell provides it; a part here only asks.
+*/
+export interface Reading {
+  /**
+  Reading mode is on: things that can be read show their small speaker.
+  */
+  isOn: boolean;
+  /**
+  The sentence being read now, if any, so its own speaker shows it is the one.
+  */
+  current: string | undefined;
+  /**
+  Read this sentence, ending any other.
+  */
+  read: (sentence: string) => void;
+  /**
+  The server said wait: the speakers are drawn but do not ask for a while.
+  */
+  isPaused?: boolean;
+}
+
+/**
+The most a sentence may be (the server refuses more). A longer one has no speaker.
+*/
+export const MOST_SAID = 160;
+
+/**
+Off, and reading nothing: how every part is drawn outside a screen that can read.
+*/
+export const ReadingContext = createContext<Reading>({
+  isOn: false,
+  current: undefined,
+  read: () => undefined,
+});
+
+/**
+Reading mode, for a part that draws things.
+*/
+export function useReading(): Reading {
+  return use(ReadingContext);
+}

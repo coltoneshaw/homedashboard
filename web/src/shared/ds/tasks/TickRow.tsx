@@ -2,6 +2,7 @@ import { Checkbox, Group, Stack } from '@mantine/core';
 import type { ReactNode } from 'react';
 import { IconLock } from '@tabler/icons-react';
 import { Icon } from '../base/Icon';
+import { ReadHere } from '../base/Reading';
 import { Text } from '../base/Text';
 import { pick } from '../internal/pick';
 import scale from '../layout/tileType.module.css';
@@ -40,6 +41,10 @@ interface TickRowProperties {
   */
   isLocked?: boolean;
   lockedNote?: string;
+  /**
+  What reading mode says for this row, in plain words ("Feed the dogs, not done"). Left out, no speaker.
+  */
+  says?: string;
 }
 
 /**
@@ -57,6 +62,7 @@ export function TickRow({
   isChoice = false,
   isLocked = false,
   lockedNote,
+  says,
 }: TickRowProperties) {
   return (
     <Checkbox.Card
@@ -86,6 +92,7 @@ export function TickRow({
           ) : null}
         </Stack>
         {isLocked ? <Icon of={IconLock} size="sm" tone="quiet" /> : null}
+        <ReadHere says={says} name={label} pull="calc(var(--mantine-spacing-xs) * -1)" />
         {aside}
       </Group>
     </Checkbox.Card>

@@ -3,7 +3,7 @@ import { IconAdjustmentsHorizontal, IconDots } from '@tabler/icons-react';
 import type { UseQueryResult } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 import { ApiError } from '@/lib/api';
-import { Button, Icon, IconButton, Notice, pick, Tile } from '@/shared/ds';
+import { Button, Icon, IconButton, Notice, pick, ReadHere, Tile } from '@/shared/ds';
 import type { IconPicture } from '@/shared/ds';
 import classes from './ArrangeControls.module.css';
 import { useFrame } from './frame';
@@ -72,6 +72,11 @@ interface Frame {
   A word on how it is going, at the end of the label row: a badge, not a control.
   */
   status?: ReactNode;
+  /**
+  What reading mode says for the tile, in plain words a young child follows ("Two jobs left today"),
+  worked out from the data the tile already shows. Left out or empty, the tile has no speaker.
+  */
+  says?: string;
   /**
   What the tile can do. One or two are buttons; more go in a menu. Hidden while arranging.
   */
@@ -371,6 +376,7 @@ export function WidgetTile<Data = never>({
   countLabel,
   onOpen,
   status,
+  says,
   actions = [],
   settings,
   notConnected,
@@ -390,6 +396,9 @@ export function WidgetTile<Data = never>({
       {...(onOpen ? { onOpen } : {})}
       actions={
         <>
+          {isArranging ? null : (
+            <ReadHere says={says} name={title} pull="calc(var(--mantine-spacing-sm) * -1)" />
+          )}
           {status}
           {isArranging || actions.length === 0 ? null : <Actions actions={actions} title={title} />}
           {settings ? (
