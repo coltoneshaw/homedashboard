@@ -131,9 +131,15 @@ function Where() {
 }
 
 const dock = () => within(screen.getByRole('navigation', { name: 'Screens' }));
-// The dock is drawn once the server has said who is here.
-const findInDock = async (...asked: Parameters<typeof screen.findByRole>) =>
-  within(await screen.findByRole('navigation', { name: 'Screens' })).findByRole(...asked);
+/**
+Finds in the page's dock: the frame drawn while the pages are on their way
+has no page in its dock, and gives way to the page's own.
+*/
+const findInDock = (...query: Parameters<ReturnType<typeof dock>['getByRole']>) =>
+  waitFor(() => {
+    expect(dock().getAllByRole('link').length).toBeGreaterThan(0);
+    return dock().getByRole(...query);
+  });
 const notFound = () => screen.queryByRole('heading', { name: 'Page not found' });
 
 const signIns = [
@@ -199,7 +205,7 @@ describe('the manifest follows the reader', () => {
       await userEvent.click(screen.getByRole('button', { name: 'Go to /admin' }));
       expect(await screen.findByRole('heading', { name: 'Page not found' })).toBeVisible();
 
-      await userEvent.click(screen.getByRole('link', { name: 'Back to the start' }));
+      await userEvent.click(screen.getByRole('link', { name: 'Go to Today' }));
       reads = wall.manifestReads;
       await userEvent.click(await findInDock('button', { name: 'Done' }));
       await waitFor(() => {

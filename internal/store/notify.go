@@ -24,7 +24,13 @@ func (db *DB) Notify(ctx context.Context, channel, payload string) error {
 // connection needs a direct session to Postgres: behind a pooler in
 // transaction mode a listen is silently lost.
 func (db *DB) Listen(ctx context.Context, channel string, ready func(), fn func(payload string)) error {
-	cfg := db.direct.Copy()
+	cfg := db.connCfg.Copy()
+	cfg.Tracer = nil
+	cfg.ConnectTimeout = sessionConnectTimeout
+	cfg.RuntimeParams = map[string]string{}
+	for k, v := range db.connCfg.RuntimeParams {
+		cfg.RuntimeParams[k] = v
+	}
 	cfg.RuntimeParams["application_name"] = listenerName
 	conn, err := pgx.ConnectConfig(ctx, cfg)
 	if err != nil {

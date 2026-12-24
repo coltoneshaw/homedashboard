@@ -1,4 +1,16 @@
-import { createTheme, DEFAULT_THEME } from '@mantine/core';
+import {
+  ActionIcon,
+  Avatar,
+  Button,
+  createTheme,
+  DEFAULT_THEME,
+  Input,
+  Modal,
+  Pill,
+  Switch,
+} from '@mantine/core';
+import { surfaces } from './tokens';
+import { CLOSE_LABEL, touchClasses } from './touchClasses';
 
 /**
 Admin is plain, stock Mantine on purpose [ADM-5].
@@ -10,6 +22,21 @@ export const adminTheme = createTheme({
   black: DEFAULT_THEME.colors.gray[8],
   defaultRadius: 'md',
   components: {
+    // A person's color is a pale fill, so under stock Mantine's light variant the initial is
+    // that same pale color on a faint tint. Admin draws the fill itself, with dark initials.
+    Avatar: Avatar.extend({
+      defaultProps: { variant: 'filled' },
+      vars: () => ({ root: { '--avatar-color': surfaces.light.text } }),
+    }),
+    Button: Button.extend({ classNames: touchClasses.button }),
+    ActionIcon: ActionIcon.extend({ classNames: touchClasses.actionIcon }),
+    Modal: Modal.extend({
+      defaultProps: { closeButtonProps: { 'aria-label': CLOSE_LABEL } },
+      classNames: touchClasses.modal,
+    }),
+    Input: Input.extend({ classNames: touchClasses.input }),
+    Pill: Pill.extend({ classNames: touchClasses.pill }),
+    Switch: Switch.extend({ classNames: touchClasses.switch }),
     // Badges carry status words that Mantine otherwise clips with an ellipsis
     // inside table cells. Let every badge size to its text.
     Badge: {

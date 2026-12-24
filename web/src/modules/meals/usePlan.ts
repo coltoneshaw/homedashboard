@@ -54,6 +54,28 @@ export function useSetDinner() {
 }
 
 /**
+Keeps the servings a day is cooked for. Parents only: the server says so, and a
+bare wall gets the platform's PIN pad.
+*/
+export function useSetServings() {
+  return useChange('PUT /meals/plan/{date}/servings', (given: { date: Day; servings: number }) => ({
+    path: { date: given.date },
+    body: { servings: given.servings },
+  }));
+}
+
+/**
+Copies the dinners of one week onto another, both given by their Monday. Parents
+only: the server says so, and a bare wall gets the platform's PIN pad. Days
+already planned are kept.
+*/
+export function useCopyWeek() {
+  return useChange('POST /meals/plan/copy', (given: { fromMonday: Day; toMonday: Day }) => ({
+    body: given,
+  }));
+}
+
+/**
 Takes a day's dinner off the plan.
 */
 export function useClearDinner() {

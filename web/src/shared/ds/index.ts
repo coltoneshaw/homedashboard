@@ -29,6 +29,8 @@ export type { FormField } from './base/Form';
 export { Icon } from './base/Icon';
 export type { IconPicture } from './base/Icon';
 export { IconButton } from './base/IconButton';
+export { NumberField } from './base/NumberField';
+export { PressRow } from './base/PressRow';
 export { TextLink } from './base/TextLink';
 export { Panel } from './base/Panel';
 export { Text } from './base/Text';

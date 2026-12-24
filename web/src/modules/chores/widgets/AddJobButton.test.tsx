@@ -240,11 +240,11 @@ describe("the + job button, when the server wants a parent's PIN", () => {
         expect(within(pad).queryByRole('button', { name: '4' })).toBeNull();
       }
       if (sentence === undefined) {
-        // The pad's cross: Mantine draws it with no name of its own.
+        // The pad's cross is named Close, like the button in its form.
         const cross = pad.querySelector<HTMLButtonElement>('.mantine-Modal-close');
         if (!cross) throw new Error('the pad has no cross');
         await userEvent.click(cross);
-      } else await userEvent.click(within(pad).getByRole('button', { name: 'Close' }));
+      } else await userEvent.click(within(pad).getByText('Close'));
       await waitFor(() => {
         expect(screen.queryByRole('dialog', { name: "Parent's PIN" })).toBeNull();
       });

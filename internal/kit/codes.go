@@ -98,6 +98,8 @@ func CodeOfStatus(status int) string {
 		return CodeLocked
 	case status == http.StatusTooManyRequests:
 		return CodeRateLimited
+	case status == http.StatusServiceUnavailable:
+		return CodeUpstreamUnreachable
 	case status == http.StatusGatewayTimeout, status == http.StatusRequestTimeout:
 		return CodeTimedOut
 	case status < http.StatusInternalServerError:

@@ -18,6 +18,7 @@ import { Form } from './Form';
 import type { FormField } from './Form';
 import { Icon } from './Icon';
 import { IconButton } from './IconButton';
+import { NumberField } from './NumberField';
 import { NumbersHiddenContext } from './numbersHidden';
 import { Panel } from './Panel';
 import { SidePanel } from './SidePanel';
@@ -90,6 +91,11 @@ describe('the bases', () => {
     const icon = screen.getByRole('img', { name: 'Weather' });
     // A CSS variable, not the width attribute, which takes no calc().
     expect(icon.style.getPropertyValue('--icon-size')).toBe(rem(150));
+  });
+
+  it('draws a number box with its label and keeps the value', () => {
+    renderUi(<NumberField label="Servings" defaultValue={4} />);
+    expect(screen.getByRole('textbox', { name: 'Servings' })).toHaveValue('4');
   });
 
   it('names an icon button by its label', () => {
