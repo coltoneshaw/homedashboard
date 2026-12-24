@@ -724,14 +724,14 @@ describe('Form busy', () => {
     { isBusy: true, isEnabled: false },
     { isBusy: false, isEnabled: true },
   ])('has Save and Cancel enabled: $isEnabled when busy is $isBusy', ({ isBusy, isEnabled }) => {
-    const cancelled = vi.fn();
+    const canceled = vi.fn();
     renderUi(
       <Form
         fields={[{ kind: 'text', key: 'name', label: 'Name' }]}
         value={{ name: 'a' }}
         onChange={vi.fn()}
         onSubmit={vi.fn()}
-        onCancel={cancelled}
+        onCancel={canceled}
         isBusy={isBusy}
       />,
     );

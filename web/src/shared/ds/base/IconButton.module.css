@@ -1,7 +1,7 @@
 /*
-The states of a soft icon button. At rest it is quiet grey. Under the
-pointer, focused or on (`isActive`, or pressed) it is the theme's colour for
-what is on, over a pale pad of the same colour; Admin has no theme and uses
+The states of a soft icon button. At rest it is quiet gray. Under the
+pointer, focused or on (`isActive`, or pressed) it is the theme's color for
+what is on, over a pale pad of the same color; Admin has no theme and uses
 its accent. Disabled is Mantine's own: fainter, and it does not answer.
 */
 .soft {

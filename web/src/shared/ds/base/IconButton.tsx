@@ -10,7 +10,7 @@ What an icon button is for; the same words as `Button`, plus one.
 
 - primary: the one that is on, or the main thing to do.
 - quiet: a control among others: one more, one less, warmer, cooler.
-- soft: a small action beside a row. Grey at rest so a list of them does
+- soft: a small action beside a row. Gray at rest so a list of them does
   not shout, the accent under the pointer or when it is on (`isActive`),
   fainter when it cannot be used.
 - soft-danger: it removes the row.
@@ -76,7 +76,7 @@ const ICON_FILLS_TOUCH = '45%';
 
 // A soft button's color at rest. Mantine gives a button its colors as variables
 // on the element itself, so that is where this goes; its other states are in the CSS.
-const softColours = () => ({ root: { '--ai-color': 'var(--mantine-color-dimmed)' } });
+const softColors = () => ({ root: { '--ai-color': 'var(--mantine-color-dimmed)' } });
 
 function KindOfIconButton({
   kind = 'quiet',
@@ -95,7 +95,7 @@ function KindOfIconButton({
       aria-label={label}
       {...(own === 'float' && { title: label })}
       {...(isTouchSized && { size: 'var(--wall-touch)' })}
-      {...(kind === 'soft' && { vars: softColours })}
+      {...(kind === 'soft' && { vars: softColors })}
       {...(isActive && { 'data-active': true, 'aria-pressed': true })}
       className={[own ? pick(classes, own) : undefined, className].filter(Boolean).join(' ')}
       {...rest}
