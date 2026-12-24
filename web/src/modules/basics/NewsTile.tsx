@@ -2,7 +2,7 @@ import { Stack } from '@mantine/core';
 import { useMediaQuery } from '@mantine/hooks';
 import { useNow, WidgetTile } from '@/shared/board';
 import type { WidgetProperties } from '@/shared/board';
-import { ListRow, RowList, rowsForSize, Text, tileSpan } from '@/shared/ds';
+import { ListRow, RowList, rowsForSize, Text, tileSpan, useDropsWhenCut } from '@/shared/ds';
 import type { TileSize } from '@/shared/ds';
 import type { NewsHeadline } from '@/lib/wire';
 import { ageOf, sourceName } from './newsSources';
@@ -43,13 +43,19 @@ function NewsFace({
   now: number;
 }) {
   const fit = useFit(size, settings.count);
-  const shown = headlines.slice(0, fit);
+  const asked = headlines.slice(0, fit);
+  // A tile with less height than its rows give up the last rows whole, one at a time.
+  const { ref, level } = useDropsWhenCut<HTMLDivElement>(
+    `${asked.map((line) => line.title).join('|')}/${String(settings.showAge)}`,
+    Math.max(0, asked.length - 1),
+  );
+  const shown = asked.slice(0, asked.length - level);
   const { cols, rows } = tileSpan(size);
   let bodySize: 'md' | 'lg' | 'xl' = 'md';
   if (cols >= 3 && rows >= 2) bodySize = 'xl';
   else if (cols >= 3) bodySize = 'lg';
   return (
-    <Stack gap="xs" h="100%">
+    <Stack ref={ref} gap="xs" flex={1} mih={0}>
       <RowList label="Headlines" total={headlines.length} isRuled>
         {shown.map((line) => (
           <ListRow

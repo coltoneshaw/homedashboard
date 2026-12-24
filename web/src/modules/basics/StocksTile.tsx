@@ -3,7 +3,7 @@ import { useMediaQuery } from '@mantine/hooks';
 import { IconArrowDownRight, IconArrowUpRight } from '@tabler/icons-react';
 import { WidgetTile } from '@/shared/board';
 import type { WidgetProperties } from '@/shared/board';
-import { Figure, Icon, Text, tileSpan } from '@/shared/ds';
+import { Figure, Icon, Text, tileSpan, useDropsWhenCut } from '@/shared/ds';
 import type { TileSize } from '@/shared/ds';
 import { formatDollars } from '@/lib/money';
 import type { StockQuote } from '@/lib/wire';
@@ -93,9 +93,15 @@ function StocksFace({
     columns = classes['rich'];
     heads = ['Symbol', 'Today', 'Price', 'Change'];
   }
-  const shown = quotes.slice(0, isPhone ? 6 : limit);
+  const asked = quotes.slice(0, isPhone ? 6 : limit);
+  // A tile with less height than its rows give up the last rows whole, one at a time.
+  const { ref, level } = useDropsWhenCut<HTMLDivElement>(
+    `${asked.map((quote) => quote.symbol).join(',')}/${columns ?? ''}/${String(isRich)}`,
+    Math.max(0, asked.length - 1),
+  );
+  const shown = asked.slice(0, asked.length - level);
   return (
-    <Stack gap={0} h="100%" role="table" aria-label="Stock prices">
+    <Stack ref={ref} gap={0} flex={1} mih={0} role="table" aria-label="Stock prices">
       {heads.length > 0 ? (
         <Box role="row" pb="xs" className={`${classes['table']} ${columns}`}>
           {heads.map((head, at) => (
