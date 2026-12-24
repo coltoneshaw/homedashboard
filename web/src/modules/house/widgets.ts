@@ -7,6 +7,7 @@ import {
   CamerasTile,
   LightsPreview,
   LightsSheet,
+  PartsSheet,
   LightsTile,
   ScenesPreview,
   ScenesTile,
@@ -82,3 +83,5 @@ export const aroundWidget = defineWidget({
 });
 
 export const lightsSheet = defineSheet({ id: 'house.lights', Component: LightsSheet });
+
+export const partsSheet = defineSheet({ id: 'house.parts', Component: PartsSheet });

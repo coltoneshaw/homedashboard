@@ -1,4 +1,4 @@
-import { Group, SimpleGrid, Stack, Switch } from '@mantine/core';
+import { Box, Group, SimpleGrid, Stack, Switch } from '@mantine/core';
 import {
   IconBulb,
   IconCarGarage,
@@ -19,6 +19,7 @@ import type { SheetProperties } from '@/shared/board';
 import {
   Button,
   Callout,
+  FitList,
   Icon,
   IconButton,
   Notice,
@@ -45,7 +46,26 @@ The id the lights' sheet goes by.
 */
 const LIGHTS = 'house.lights';
 
-const evenRows = { gridAutoRows: '1fr' } as const;
+/**
+The id of the sheet that holds every speaker, scene or camera: the subject
+says which.
+*/
+const PARTS = 'house.parts';
+
+/**
+What the parts sheet can show.
+*/
+type Part = 'speakers' | 'scenes' | 'cameras' | 'around';
+
+const partTitles: Record<Part, string> = {
+  speakers: 'Speakers',
+  scenes: 'Scenes',
+  cameras: 'Cameras',
+  around: 'Around the house',
+};
+
+const isPart = (subject: string | undefined): subject is Part =>
+  subject === 'speakers' || subject === 'scenes' || subject === 'cameras' || subject === 'around';
 
 const NOT_CONNECTED = {
   title: 'Home Assistant is not connected',
@@ -137,14 +157,32 @@ function lightsHint(house: House) {
     : `${String(on)} of ${String(house.lights.length)} on`;
 }
 
-function LightsBody({ house, actions }: { house: House; actions: HouseActions }) {
+/**
+The rooms that fit whole in the tile, then "+N more" to every light.
+*/
+function LightsBody({
+  house,
+  actions,
+  onMore,
+}: {
+  house: House;
+  actions: HouseActions;
+  onMore?: () => void;
+}) {
   return (
     <>
       <Refusal sentence={actions.refusal} />
-      <SimpleGrid cols={{ base: 1, xs: 2 }} spacing="sm" flex={1} style={evenRows}>
-        {roomsOf(house.lights).map((room) => (
+      <FitList
+        label="Rooms"
+        noun="rooms"
+        items={roomsOf(house.lights)}
+        keyOf={(room) => room.id}
+        isCards
+        cardWidth="pair"
+        {...(onMore && { onMore })}
+      >
+        {(room) => (
           <RoomSwitch
-            key={room.id}
             name={room.name}
             on={room.lights.filter((light) => light.isOn).length}
             total={room.lights.length}
@@ -154,8 +192,8 @@ function LightsBody({ house, actions }: { house: House; actions: HouseActions })
               actions.setRoom(room.id, isOn);
             }}
           />
-        ))}
-      </SimpleGrid>
+        )}
+      </FitList>
     </>
   );
 }
@@ -166,17 +204,18 @@ A switch per room. It opens every light in the room.
 export function LightsTile() {
   const { open } = useOpenSheet();
   const actions = useHouseActions();
+  const onMore = () => {
+    open(LIGHTS);
+  };
   return (
     <HouseTile
       label="Lights"
       hint={lightsHint}
       isEmpty={(house) => house.lights.length === 0}
       emptyTitle="No lights"
-      onOpen={() => {
-        open(LIGHTS);
-      }}
+      onOpen={onMore}
     >
-      {(house) => <LightsBody house={house} actions={actions} />}
+      {(house) => <LightsBody house={house} actions={actions} onMore={onMore} />}
     </HouseTile>
   );
 }
@@ -191,29 +230,57 @@ export function LightsPreview() {
 
 const scenesHint = () => undefined;
 
-function ScenesBody({ house, actions }: { house: House; actions: HouseActions }) {
+function SceneButton({
+  scene,
+  actions,
+}: {
+  scene: House['scenes'][number];
+  actions: HouseActions;
+}) {
+  return (
+    <Button
+      size="lg"
+      h="100%"
+      w="100%"
+      mih="var(--wall-touch)"
+      kind="quiet"
+      disabled={actions.isBusy}
+      leftSection={<Icon of={IconPlayerPlay} size="xl" />}
+      {...(scene.needsPin && { rightSection: <NeedsPin /> })}
+      onClick={() => {
+        actions.runScene(scene.id);
+      }}
+    >
+      {scene.name}
+    </Button>
+  );
+}
+
+/**
+The scenes that fit whole in the tile, then "+N more" to the rest.
+*/
+function ScenesBody({
+  house,
+  actions,
+  onMore,
+}: {
+  house: House;
+  actions: HouseActions;
+  onMore?: () => void;
+}) {
   return (
     <>
       <Refusal sentence={actions.refusal} />
-      <SimpleGrid cols={{ base: 1, xs: 2 }} spacing="sm" flex={1} style={evenRows}>
-        {house.scenes.map((scene) => (
-          <Button
-            key={scene.id}
-            size="lg"
-            h="100%"
-            mih="4em"
-            kind="quiet"
-            disabled={actions.isBusy}
-            leftSection={<Icon of={IconPlayerPlay} size="xl" />}
-            {...(scene.needsPin && { rightSection: <NeedsPin /> })}
-            onClick={() => {
-              actions.runScene(scene.id);
-            }}
-          >
-            {scene.name}
-          </Button>
-        ))}
-      </SimpleGrid>
+      <FitList
+        label="Scenes"
+        noun="scenes"
+        items={house.scenes}
+        keyOf={(scene) => scene.id}
+        isCards
+        {...(onMore && { onMore })}
+      >
+        {(scene) => <SceneButton scene={scene} actions={actions} />}
+      </FitList>
     </>
   );
 }
@@ -223,14 +290,19 @@ Scenes: one tap sets the house the way Home Assistant says the scene does.
 */
 export function ScenesTile() {
   const actions = useHouseActions();
+  const { open } = useOpenSheet();
+  const onMore = () => {
+    open(PARTS, 'scenes');
+  };
   return (
     <HouseTile
       label="Scenes"
       hint={scenesHint}
       isEmpty={(house) => house.scenes.length === 0}
       emptyTitle="No scenes"
+      onOpen={onMore}
     >
-      {(house) => <ScenesBody house={house} actions={actions} />}
+      {(house) => <ScenesBody house={house} actions={actions} onMore={onMore} />}
     </HouseTile>
   );
 }
@@ -249,23 +321,52 @@ function speakersHint(house: House) {
   return playing === 0 ? 'All quiet' : `${String(playing)} playing`;
 }
 
-function SpeakersBody({ house, actions }: { house: House; actions: HouseActions }) {
+function SpeakerLine({
+  speaker,
+  actions,
+}: {
+  speaker: House['speakers'][number];
+  actions: HouseActions;
+}) {
+  return (
+    <SpeakerRow
+      speaker={speaker}
+      isBusy={actions.isBusy}
+      onToggle={() => {
+        actions.changeSpeaker(speaker.id, { isPlaying: !speaker.isPlaying });
+      }}
+      onVolume={(volume) => {
+        actions.changeSpeaker(speaker.id, { volume });
+      }}
+    />
+  );
+}
+
+/**
+The speakers that fit whole in the tile, then "+N more" to the rest.
+*/
+function SpeakersBody({
+  house,
+  actions,
+  onMore,
+}: {
+  house: House;
+  actions: HouseActions;
+  onMore?: () => void;
+}) {
   return (
     <>
       <Refusal sentence={actions.refusal} />
-      {house.speakers.map((speaker) => (
-        <SpeakerRow
-          key={speaker.id}
-          speaker={speaker}
-          isBusy={actions.isBusy}
-          onToggle={() => {
-            actions.changeSpeaker(speaker.id, { isPlaying: !speaker.isPlaying });
-          }}
-          onVolume={(volume) => {
-            actions.changeSpeaker(speaker.id, { volume });
-          }}
-        />
-      ))}
+      <FitList
+        label="Speakers"
+        noun="speakers"
+        items={house.speakers}
+        keyOf={(speaker) => speaker.id}
+        signature={house.speakers.map((speaker) => String(speaker.isPlaying)).join(',')}
+        {...(onMore && { onMore })}
+      >
+        {(speaker) => <SpeakerLine speaker={speaker} actions={actions} />}
+      </FitList>
     </>
   );
 }
@@ -275,14 +376,19 @@ What each speaker is playing, and how loud.
 */
 export function SpeakersTile() {
   const actions = useHouseActions();
+  const { open } = useOpenSheet();
+  const onMore = () => {
+    open(PARTS, 'speakers');
+  };
   return (
     <HouseTile
       label="Speakers"
       hint={speakersHint}
       isEmpty={(house) => house.speakers.length === 0}
       emptyTitle="No speakers"
+      onOpen={onMore}
     >
-      {(house) => <SpeakersBody house={house} actions={actions} />}
+      {(house) => <SpeakersBody house={house} actions={actions} onMore={onMore} />}
     </HouseTile>
   );
 }
@@ -297,20 +403,33 @@ export function SpeakersPreview() {
 
 const camerasHint = (house: House) => (house.cameras.length > 0 ? 'No pictures yet' : undefined);
 
-function CamerasBody({ house }: { house: House }) {
+function CameraCard({ camera }: { camera: House['cameras'][number] }) {
   return (
-    <>
-      <SimpleGrid cols={2} spacing="sm" flex={1} style={evenRows}>
-        {house.cameras.map((camera) => (
-          <Panel key={camera.id} kind="contrast" p="sm" mih={0}>
-            <Stack gap="xs" h="100%" align="center" justify="center">
-              <Icon of={IconVideoOff} size="xl" />
-              <Text kind="strong">{camera.name}</Text>
-            </Stack>
-          </Panel>
-        ))}
-      </SimpleGrid>
-    </>
+    <Panel kind="contrast" p="sm" h="100%">
+      <Stack gap="xs" h="100%" align="center" justify="center" ta="center">
+        <Icon of={IconVideoOff} size="xl" />
+        <Text kind="strong">{camera.name}</Text>
+      </Stack>
+    </Panel>
+  );
+}
+
+/**
+The cameras that fit whole in the tile, then "+N more" to the rest.
+*/
+function CamerasBody({ house, onMore }: { house: House; onMore?: () => void }) {
+  return (
+    <FitList
+      label="Cameras"
+      noun="cameras"
+      items={house.cameras}
+      keyOf={(camera) => camera.id}
+      isCards
+      cardWidth="narrow"
+      {...(onMore && { onMore })}
+    >
+      {(camera) => <CameraCard camera={camera} />}
+    </FitList>
   );
 }
 
@@ -318,14 +437,19 @@ function CamerasBody({ house }: { house: House }) {
 The cameras by name: no picture ever leaves the server.
 */
 export function CamerasTile() {
+  const { open } = useOpenSheet();
+  const onMore = () => {
+    open(PARTS, 'cameras');
+  };
   return (
     <HouseTile
       label="Cameras"
       hint={camerasHint}
       isEmpty={(house) => house.cameras.length === 0}
       emptyTitle="No cameras"
+      onOpen={onMore}
     >
-      {(house) => <CamerasBody house={house} />}
+      {(house) => <CamerasBody house={house} onMore={onMore} />}
     </HouseTile>
   );
 }
@@ -378,15 +502,26 @@ function dryerStatus({ isDryerRunning, minutesLeft }: NonNullable<House['laundry
   return minutesLeft === undefined ? 'Running' : `Running. ${String(minutesLeft)} minutes left`;
 }
 
-function AroundBody({ house, actions }: { house: House; actions: HouseActions }) {
+/**
+One row of what is around the house, keyed.
+*/
+interface AroundRow {
+  key: string;
+  row: ReactNode;
+}
+
+/**
+What is around the house, a row each: the doors, the garage, lights left on,
+the heating, the laundry and the bins.
+*/
+function aroundRows(house: House, actions: HouseActions): AroundRow[] {
   const { doors, garage, thermostat, lightsLeftOn } = house.signals;
   const { laundry, bins } = house;
-  return (
-    <>
-      <Refusal sentence={actions.refusal} />
-      {doors.map((door) => (
+  return [
+    ...doors.map((door) => ({
+      key: `door ${door.id}`,
+      row: (
         <SignalRow
-          key={door.id}
           icon={<Icon of={door.isLocked ? IconLock : IconLockOpen} size="xl" />}
           title={door.name}
           mark={door.needsPin ? <NeedsPin /> : undefined}
@@ -405,86 +540,152 @@ function AroundBody({ house, actions }: { house: House; actions: HouseActions })
             </Button>
           }
         />
-      ))}
-      {garage ? (
-        <SignalRow
-          icon={<Icon of={IconCarGarage} size="xl" />}
-          title="Garage"
-          mark={garage.needsPin ? <NeedsPin /> : undefined}
-          status={garage.isOpen ? 'Open' : 'Closed'}
-          isUrgent={garage.isOpen}
-          action={
-            <Button
-              kind="quiet"
-              disabled={actions.isBusy}
-              aria-label={garage.isOpen ? 'Close the garage' : 'Open the garage'}
-              onClick={() => {
-                actions.setGarage(!garage.isOpen);
-              }}
-            >
-              {garage.isOpen ? 'Close' : 'Open'}
-            </Button>
-          }
-        />
-      ) : null}
-      {lightsLeftOn > 0 ? (
-        <SignalRow
-          icon={<Icon of={IconBulb} size="xl" />}
-          title="Lights left on"
-          status={`${String(lightsLeftOn)} on`}
-          isUrgent
-        />
-      ) : null}
-      {thermostat ? (
-        <SignalRow
-          icon={<Icon of={IconTemperature} size="xl" />}
-          title={`${String(thermostat.current)}° inside`}
-          mark={thermostat.needsPin ? <NeedsPin /> : undefined}
-          status={`Heating to ${String(thermostat.target)}°`}
-          action={
-            <Group gap="xs" wrap="nowrap">
-              <IconButton
-                label="Cooler"
-                icon={IconMinus}
-                disabled={actions.isBusy || thermostat.target <= thermostat.min}
-                onClick={() => {
-                  actions.setHeat(thermostat.target - 1);
-                }}
+      ),
+    })),
+    ...(garage
+      ? [
+          {
+            key: 'garage',
+            row: (
+              <SignalRow
+                icon={<Icon of={IconCarGarage} size="xl" />}
+                title="Garage"
+                mark={garage.needsPin ? <NeedsPin /> : undefined}
+                status={garage.isOpen ? 'Open' : 'Closed'}
+                isUrgent={garage.isOpen}
+                action={
+                  <Button
+                    kind="quiet"
+                    disabled={actions.isBusy}
+                    aria-label={garage.isOpen ? 'Close the garage' : 'Open the garage'}
+                    onClick={() => {
+                      actions.setGarage(!garage.isOpen);
+                    }}
+                  >
+                    {garage.isOpen ? 'Close' : 'Open'}
+                  </Button>
+                }
               />
-              <IconButton
-                label="Warmer"
-                icon={IconPlus}
-                disabled={actions.isBusy || thermostat.target >= thermostat.max}
-                onClick={() => {
-                  actions.setHeat(thermostat.target + 1);
-                }}
+            ),
+          },
+        ]
+      : []),
+    ...(lightsLeftOn > 0
+      ? [
+          {
+            key: 'lights',
+            row: (
+              <SignalRow
+                icon={<Icon of={IconBulb} size="xl" />}
+                title="Lights left on"
+                status={`${String(lightsLeftOn)} on`}
+                isUrgent
               />
-            </Group>
-          }
-        />
-      ) : null}
-      {laundry ? (
-        <>
-          <SignalRow
-            icon={<Icon of={IconWashMachine} size="xl" />}
-            title="Washer"
-            status={laundry.isWasherWaiting ? 'Finished. Waiting to be emptied' : 'Empty'}
-            isUrgent={laundry.isWasherWaiting}
-          />
-          <SignalRow
-            icon={<Icon of={IconWind} size="xl" />}
-            title="Dryer"
-            status={dryerStatus(laundry)}
-          />
-        </>
-      ) : null}
-      {bins ? (
-        <SignalRow
-          icon={<Icon of={IconTrash} size="xl" />}
-          title="Bins day"
-          status={bins.areOut ? 'Out at the curb' : 'Not out'}
-        />
-      ) : null}
+            ),
+          },
+        ]
+      : []),
+    ...(thermostat
+      ? [
+          {
+            key: 'heat',
+            row: (
+              <SignalRow
+                icon={<Icon of={IconTemperature} size="xl" />}
+                title={`${String(thermostat.current)}° inside`}
+                mark={thermostat.needsPin ? <NeedsPin /> : undefined}
+                status={`Heating to ${String(thermostat.target)}°`}
+                action={
+                  <Group gap="xs" wrap="nowrap">
+                    <IconButton
+                      label="Cooler"
+                      icon={IconMinus}
+                      disabled={actions.isBusy || thermostat.target <= thermostat.min}
+                      onClick={() => {
+                        actions.setHeat(thermostat.target - 1);
+                      }}
+                    />
+                    <IconButton
+                      label="Warmer"
+                      icon={IconPlus}
+                      disabled={actions.isBusy || thermostat.target >= thermostat.max}
+                      onClick={() => {
+                        actions.setHeat(thermostat.target + 1);
+                      }}
+                    />
+                  </Group>
+                }
+              />
+            ),
+          },
+        ]
+      : []),
+    ...(laundry
+      ? [
+          {
+            key: 'washer',
+            row: (
+              <SignalRow
+                icon={<Icon of={IconWashMachine} size="xl" />}
+                title="Washer"
+                status={laundry.isWasherWaiting ? 'Finished. Waiting to be emptied' : 'Empty'}
+                isUrgent={laundry.isWasherWaiting}
+              />
+            ),
+          },
+          {
+            key: 'dryer',
+            row: (
+              <SignalRow
+                icon={<Icon of={IconWind} size="xl" />}
+                title="Dryer"
+                status={dryerStatus(laundry)}
+              />
+            ),
+          },
+        ]
+      : []),
+    ...(bins
+      ? [
+          {
+            key: 'bins',
+            row: (
+              <SignalRow
+                icon={<Icon of={IconTrash} size="xl" />}
+                title="Bins day"
+                status={bins.areOut ? 'Out at the curb' : 'Not out'}
+              />
+            ),
+          },
+        ]
+      : []),
+  ];
+}
+
+/**
+The rows that fit whole in the tile, then "+N more" to the rest.
+*/
+function AroundBody({
+  house,
+  actions,
+  onMore,
+}: {
+  house: House;
+  actions: HouseActions;
+  onMore?: () => void;
+}) {
+  return (
+    <>
+      <Refusal sentence={actions.refusal} />
+      <FitList
+        label="Around the house"
+        noun="things"
+        items={aroundRows(house, actions)}
+        keyOf={(each) => each.key}
+        {...(onMore && { onMore })}
+      >
+        {(each) => each.row}
+      </FitList>
     </>
   );
 }
@@ -495,14 +696,19 @@ lights, the heat, the wash and the bins. The wash and the bins are read only.
 */
 export function AroundTile() {
   const actions = useHouseActions();
+  const { open } = useOpenSheet();
+  const onMore = () => {
+    open(PARTS, 'around');
+  };
   return (
     <HouseTile
       label="Around the house"
       hint={aroundHint}
       isEmpty={isNothingAround}
       emptyTitle="Nothing to show"
+      onOpen={onMore}
     >
-      {(house) => <AroundBody house={house} actions={actions} />}
+      {(house) => <AroundBody house={house} actions={actions} onMore={onMore} />}
     </HouseTile>
   );
 }
@@ -562,6 +768,60 @@ export function LightsSheet({ subject, onClose }: SheetProperties) {
                   </Panel>
                 ))}
               </SimpleGrid>
+              <MoreForParentsLine isMore={data.isMoreForParents} />
+            </Stack>
+          ) : (
+            <Notice kind="not-connected" {...NOT_CONNECTED} />
+          )
+        }
+      </QueryState>
+    </Sheet>
+  );
+}
+
+/**
+Every speaker, scene or camera in the house, full screen: where a tile's
+"+N more" leads. The subject says which.
+*/
+export function PartsSheet({ subject, onClose }: SheetProperties) {
+  const house = useHouse();
+  const actions = useHouseActions();
+  const part = isPart(subject) ? subject : 'speakers';
+  return (
+    <Sheet isOpen={subject !== undefined} onClose={onClose} title={partTitles[part]}>
+      <QueryState query={house} errorTitle={`Could not load the ${part}`}>
+        {(data) =>
+          data.isConnected ? (
+            <Stack gap="md">
+              <Refusal sentence={actions.refusal} />
+              {part === 'speakers' ? (
+                <SimpleGrid cols={{ base: 1, md: 2 }} spacing="md">
+                  {data.speakers.map((speaker) => (
+                    <SpeakerLine key={speaker.id} speaker={speaker} actions={actions} />
+                  ))}
+                </SimpleGrid>
+              ) : null}
+              {part === 'scenes' ? (
+                <SimpleGrid cols={{ base: 1, xs: 2, lg: 4 }} spacing="md">
+                  {data.scenes.map((scene) => (
+                    <SceneButton key={scene.id} scene={scene} actions={actions} />
+                  ))}
+                </SimpleGrid>
+              ) : null}
+              {part === 'around' ? (
+                <Stack gap="sm">
+                  {aroundRows(data, actions).map((each) => (
+                    <Box key={each.key}>{each.row}</Box>
+                  ))}
+                </Stack>
+              ) : null}
+              {part === 'cameras' ? (
+                <SimpleGrid cols={{ base: 2, md: 4 }} spacing="md">
+                  {data.cameras.map((camera) => (
+                    <CameraCard key={camera.id} camera={camera} />
+                  ))}
+                </SimpleGrid>
+              ) : null}
               <MoreForParentsLine isMore={data.isMoreForParents} />
             </Stack>
           ) : (

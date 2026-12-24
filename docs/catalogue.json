@@ -851,7 +851,8 @@
         }
       ],
       "sheets": [
-        "house.lights"
+        "house.lights",
+        "house.parts"
       ],
       "goalOffers": [],
       "goalTemplates": [],
