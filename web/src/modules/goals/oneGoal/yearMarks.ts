@@ -1,31 +1,15 @@
 import { monthName } from '@/lib/dates';
-import type { Day } from '@/lib/dates';
+import type { GoalYearMark } from '@/lib/wire';
 
 /**
-What a day of a goal's year was, as the server says it.
+One cell of the year: a day, or a window for a goal that is not daily, as the server sends it.
 */
-export type YearMarkKind =
-  | 'done'
-  | 'missed'
-  | 'streak_ended'
-  | 'skipped'
-  | 'away'
-  | 'not_yet'
-  | 'before_start';
+export type YearMark = GoalYearMark;
 
 /**
-One cell of the year: a day, or a window for a goal that is not daily.
+What a window was.
 */
-export interface YearMark {
-  from: Day;
-  to: Day;
-  mark: YearMarkKind;
-  /**
-  It is part of the streak running now.
-  */
-  inStreak: boolean;
-  isToday: boolean;
-}
+export type YearMarkKind = GoalYearMark['mark'];
 
 /**
 A mark placed on the grid.

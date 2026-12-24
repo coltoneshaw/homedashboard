@@ -106,6 +106,10 @@ interface GoalSheetBodyProperties {
   Whether a step only a parent ticks is offered a tick too.
   */
   isGateTickable?: boolean;
+  /**
+  More tiles for the middle column, after what has happened: a goal's skips and its year.
+  */
+  more?: ReactNode;
 }
 
 /**
@@ -122,6 +126,7 @@ export function GoalSheetBody({
   onEnd,
   onTick,
   isGateTickable = false,
+  more,
 }: GoalSheetBodyProperties) {
   const color = goal.owners.length === 1 ? goal.owners[0]?.color : undefined;
   const percent =
@@ -205,6 +210,7 @@ export function GoalSheetBody({
               </Stack>
             )}
           </Tile>
+          {more}
         </Stack>
 
         <Stack gap="md">

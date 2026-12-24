@@ -2,6 +2,7 @@ import { screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import { addDays } from '@/lib/dates';
 import { renderUi } from '@/test/renderUi';
+import { goalYearMark } from '@/test/wireFixtures';
 import { YearGrid, YearLegend, YearNumbers } from './YearGrid';
 import { placeMarks } from './yearMarks';
 import type { YearMark, YearMarkKind } from './yearMarks';
@@ -9,7 +10,7 @@ import type { YearMark, YearMarkKind } from './yearMarks';
 function days(first: string, kinds: readonly YearMarkKind[]): YearMark[] {
   return kinds.map((mark, index) => {
     const day = addDays(first, index);
-    return { from: day, to: day, mark, inStreak: false, isToday: false };
+    return goalYearMark({ from: day, to: day, mark });
   });
 }
 
