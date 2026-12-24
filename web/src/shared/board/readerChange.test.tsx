@@ -187,9 +187,7 @@ const ways: Way[] = [
     name: 'a parent signs out',
     from: 'parent',
     leave: async () => {
-      await userEvent.click(
-        screen.getByRole('button', { name: 'A parent is signed in. Sign out' }),
-      );
+      await userEvent.click(screen.getByRole('button', { name: 'Done' }));
     },
   },
   { name: "a parent's PIN runs out", from: 'parent', leave: pinRunsOut },
@@ -354,9 +352,7 @@ describe('a sign-out', () => {
       );
       expect(await screen.findByText(parentsOnly.title)).toBeVisible();
       const before = wall.noticeReads;
-      await userEvent.click(
-        screen.getByRole('button', { name: 'A parent is signed in. Sign out' }),
-      );
+      await userEvent.click(screen.getByRole('button', { name: 'Done' }));
       await waitFor(() => {
         expect(wall.noticeReads).toBe(before + 1);
       });

@@ -110,6 +110,12 @@ describe('touch size', () => {
     );
   });
 
+  it('a dock tab is at least a touch target both ways, so Today and More are 44 on a phone', () => {
+    const css = source('layout/Dock.module.css');
+    expect(css).toMatch(/\.item \{[^}]*min-height: var\(--wall-touch\);/);
+    expect(css).toMatch(/\.item \{[^}]*min-width: max\([^;]*var\(--wall-touch\)\);/);
+  });
+
   it('a pill opens its overflow, or its Badge clips the hit area it grows', () => {
     expect(source('meals/AheadPill.module.css')).toMatch(/\.pill \{[^}]*overflow: visible;/);
   });
