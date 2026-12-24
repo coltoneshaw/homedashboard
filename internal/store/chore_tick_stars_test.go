@@ -17,9 +17,27 @@ func TestChoreTickStarsBackfillMatchesTheLedger(t *testing.T) {
 	t.Parallel()
 	db := storetest.OpenUnmigrated(t)
 	ctx := t.Context()
-	const before = 78 // the migration before 00079_chore_tick_stars
 	if _, err := db.Migrate(ctx, nil); err != nil {
 		t.Fatal(err)
+	}
+	// The migration before the one that adds the column.
+	status, err := db.MigrationStatus(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var this, before int64
+	for _, m := range status {
+		if strings.Contains(m.Name, "chore_tick_stars") {
+			this = m.Version
+		}
+	}
+	for _, m := range status {
+		if m.Version < this && m.Version > before {
+			before = m.Version
+		}
+	}
+	if this == 0 || before == 0 {
+		t.Fatalf("the stars migration was not found in %+v", status)
 	}
 	if err := db.MigrateDownTo(ctx, nil, before); err != nil {
 		t.Fatal(err)
@@ -49,6 +67,8 @@ func TestChoreTickStarsBackfillMatchesTheLedger(t *testing.T) {
 	exec(`INSERT INTO chore_jobs (title, cadence, person_id, stars, created_at, updated_at)
 	      VALUES ('A', 'daily', $1, 1, now(), now()), ('B', 'weekly', $2, 3, now(), now()), ('C', 'monthly', $2, 10, now(), now())`,
 		kids["Fi"], kids["Wren"])
+	// A job removed since it was ticked: its tick keeps its stars.
+	exec(`UPDATE chore_jobs SET archived_at = now() WHERE title = 'C'`)
 	// An entry of every kind. Three earn entries have ticks; a fourth was
 	// undone (its tick is gone); the rest are the bank's other movements.
 	entries := []struct {
@@ -78,6 +98,12 @@ func TestChoreTickStarsBackfillMatchesTheLedger(t *testing.T) {
 			      FROM chore_jobs j WHERE j.title = $1`, string(rune('A'+i)), kids[e.who])
 		}
 	}
+	// Fi's daily job ticked, taken back and ticked again for the next day:
+	// two earn entries, one undone, and one tick standing. None of the ticks
+	// above names who tapped (ticked_by_id is null).
+	exec(`INSERT INTO star_ledger (kind, amount, person_id, source, created_at) VALUES ('earn', 1, $1, 'test', now())`, kids["Fi"])
+	exec(`INSERT INTO chore_ticks (job_id, period_start, person_id, ticked_by_id, ticked_on, star_entry_id, created_at)
+	      SELECT j.id, '2026-12-15', $1, $1, '2026-12-15', (SELECT max(id) FROM star_ledger), now() FROM chore_jobs j WHERE j.title = 'A'`, kids["Fi"])
 	perPerson := `SELECT p.name, SUM(%s)::text FROM chore_ticks t JOIN people p ON p.id = t.person_id %s GROUP BY p.name ORDER BY p.name`
 	ledgerSums := rows(fmt.Sprintf(perPerson, "l.amount", "JOIN star_ledger l ON l.id = t.star_entry_id"))
 	ledgerAll := rows(`SELECT kind, amount::text, COALESCE(person_id::text, '') FROM star_ledger ORDER BY id`)
@@ -86,8 +112,8 @@ func TestChoreTickStarsBackfillMatchesTheLedger(t *testing.T) {
 		t.Fatal(err)
 	}
 	tickStars := rows(`SELECT t.id::text, t.stars::text, l.amount::text FROM chore_ticks t JOIN star_ledger l ON l.id = t.star_entry_id ORDER BY t.id`)
-	if len(tickStars) != 3 {
-		t.Fatalf("ticks = %d, want 3", len(tickStars))
+	if len(tickStars) != 4 {
+		t.Fatalf("ticks = %d, want 4", len(tickStars))
 	}
 	for _, r := range tickStars {
 		if r[1] != r[2] {
@@ -98,8 +124,8 @@ func TestChoreTickStarsBackfillMatchesTheLedger(t *testing.T) {
 	if fmt.Sprint(got) != fmt.Sprint(ledgerSums) {
 		t.Errorf("stars per person = %v, the ledger says %v", got, ledgerSums)
 	}
-	if fmt.Sprint(got) != "[[Fi 1] [Wren 13]]" {
-		t.Errorf("stars per person = %v, want [[Fi 1] [Wren 13]]", got)
+	if fmt.Sprint(got) != "[[Fi 2] [Wren 13]]" {
+		t.Errorf("stars per person = %v, want [[Fi 2] [Wren 13]]", got)
 	}
 
 	if err := db.MigrateDownTo(ctx, nil, before); err != nil {
@@ -111,8 +137,8 @@ func TestChoreTickStarsBackfillMatchesTheLedger(t *testing.T) {
 			t.Error("Down left the stars column")
 		}
 	}
-	if n := rows(`SELECT count(*)::text FROM chore_ticks`); n[0][0] != "3" {
-		t.Errorf("ticks after Down = %v, want 3", n)
+	if n := rows(`SELECT count(*)::text FROM chore_ticks`); n[0][0] != "4" {
+		t.Errorf("ticks after Down = %v, want 4", n)
 	}
 	if after := rows(`SELECT kind, amount::text, COALESCE(person_id::text, '') FROM star_ledger ORDER BY id`); fmt.Sprint(after) != fmt.Sprint(ledgerAll) {
 		t.Errorf("Down changed the ledger: %v, was %v", after, ledgerAll)

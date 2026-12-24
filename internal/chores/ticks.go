@@ -182,18 +182,24 @@ func (s *Service) untickJob(ctx context.Context, id int64, date dates.Date) (cha
 // giveBack deletes a tick and takes the stars it earned back out of the bank,
 // in one transaction. A tick that is gone already is answered as it is; stars
 // that are spent answer 409.
+//
+// The bank is taken first, as a tick takes it: two transactions that took the
+// bank and the tick row in opposite orders could wait on each other, and the
+// database would end one of them with a deadlock. A second un-tick of the same
+// tick meets the entry's reverses_id (ErrConflict) or the missing row
+// (ErrNotFound); either way the first one took it back, and this one leaves
+// nothing behind.
 func (s *Service) giveBack(ctx context.Context, j *job, t *tick, date dates.Date, note string) (change, error) {
 	err := s.deps.DB.InTx(ctx, func(tx store.Tx) error {
-		if err := deleteTick(ctx, tx, t.ID); err != nil {
-			return err
-		}
-		_, err := s.deps.DB.StarsApplyTx(ctx, tx, store.StarEntry{
+		if _, err := s.deps.DB.StarsApplyTx(ctx, tx, store.StarEntry{
 			Kind: "undo", Amount: -t.Stars, PersonID: &t.PersonID, Source: starSource,
 			SourceRef: fmt.Sprintf("%d-%s", j.ID, t.PeriodStart), ReversesID: &t.StarEntryID, Note: note,
-		})
-		return err
+		}); err != nil {
+			return err
+		}
+		return deleteTick(ctx, tx, t.ID)
 	})
-	if errors.Is(err, store.ErrNotFound) {
+	if errors.Is(err, store.ErrNotFound) || errors.Is(err, store.ErrConflict) {
 		// Someone else took the tick back first.
 		return s.asIs(ctx, j, date)
 	}
