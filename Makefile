@@ -182,8 +182,9 @@ override is-sha     = $(if $(and $(call exact,$(1)),$(if $(call drop-chars,$(1),
 # differs is refused, never read: a URL can name a database in too many ways.
 # DB_POOL_MAX caps each dev server's connection pool. Nothing else does:
 # pgxpool's default is one connection per CPU, and the dev Postgres on a
-# shared box has 100 for every checkout, worker and browser test run.
-DB_POOL_MAX := 10
+# shared box has 100 for every checkout, worker and browser test run. It is a
+# constant (override): nothing from outside make reaches the URLs built here.
+override DB_POOL_MAX := 10
 DEV_DATABASE_URL := postgres://$(APP):$(APP)@127.0.0.1:$(DB_PORT)/$(DEV_DB)?sslmode=disable&pool_max_conns=$(DB_POOL_MAX)
 ifneq ($(WORKER),)
 ifneq ($(origin DATABASE_URL),undefined)

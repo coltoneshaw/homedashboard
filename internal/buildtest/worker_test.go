@@ -163,3 +163,41 @@ func TestDevServersPoolsAreCapped(t *testing.T) {
 		})
 	}
 }
+
+// DB_POOL_MAX is a constant of the Makefile: a value from the command line or
+// the environment (a dollar sign, a semicolon, a space, a second parameter)
+// changes nothing in the URLs make builds.
+func TestPoolCapIsNotSetFromOutside(t *testing.T) {
+	t.Parallel()
+	for _, hostile := range []string{"$(shell id)", "$$HOME", "10;id", "10 20", "10&sslmode=disable", "50", ""} {
+		for _, via := range []string{"command line", "environment"} {
+			t.Run(via+" "+hostile, func(t *testing.T) {
+				t.Parallel()
+				var env, args []string
+				if via == "environment" {
+					env = []string{"DB_POOL_MAX=" + hostile}
+				} else {
+					args = []string{"DB_POOL_MAX=" + hostile}
+				}
+				for _, run := range [][]string{{"-p", "ports", "WORKER=2"}, {"ui-e2e", "WORKER=2"}} {
+					out, err := runMake(t, env, append(append([]string{}, run...), args...)...)
+					if err != nil {
+						t.Fatalf("make failed: %v\n%s", err, out)
+					}
+					if n := strings.Count(out, "pool_max_conns=10"); n == 0 {
+						t.Fatalf("the cap is gone from %v:\n%s", run, out)
+					}
+					if strings.Contains(out, "pool_max_conns=10&") || strings.Contains(out, "pool_max_conns=10;") {
+						t.Fatalf("something follows the cap in %v:\n%s", run, out)
+					}
+					for _, line := range strings.Split(out, "\n") {
+						if strings.Contains(line, "DATABASE_URL") && strings.Contains(line, "pool_max_conns") &&
+							strings.Count(line, "pool_max_conns=") != 1 {
+							t.Fatalf("the cap is more than once or changed: %s", line)
+						}
+					}
+				}
+			})
+		}
+	}
+}
