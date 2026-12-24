@@ -17,8 +17,8 @@ export interface PrepReference {
 /**
 Ticks and unticks a get-ahead step, which is a to-do of kind `mealPrep` on
 someone's list, and gives it to a person. A tick asks "Who is it?" the way a
-chore tick does, and a parent names the person the step is for; the server
-refuses anyone else and its sentence shows. A second tap while one is on its way sends
+chore tick does, naming the person the step is for; the server judges who may
+tick it and its sentence shows. A second tap while one is on its way sends
 nothing. The server's refusal shows in "Not changed". `dialogs` go beside the
 tile, in `OffBoard`.
 */
@@ -56,12 +56,15 @@ export function usePrep(): {
     toggle: (step) => {
       if (isBusy) return;
       setError(undefined);
-      who.ask((_here, arrived) => {
+      who.ask(() => {
         if (step.isDone) {
           untick.mutate(step.id, settle);
         } else {
-          const named = arrived.isParent ? step.personId : undefined;
-          tick.mutate({ id: step.id, ...(named !== undefined && { personId: named }) }, settle);
+          // Who it is for is the step's person; the server says who may tick it.
+          tick.mutate(
+            { id: step.id, ...(step.personId !== undefined && { personId: step.personId }) },
+            settle,
+          );
         }
       });
     },

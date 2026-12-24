@@ -59,10 +59,8 @@ export function DinnerSheet({ subject, onClose }: SheetProperties) {
                   recipe.isPending && { recipeState: 'loading' as const }),
                 ...(recipe.isError && { recipeState: 'failed' as const }),
                 ahead: dinner.prep.map((step) => {
-                  const person = people.find(
-                    (each) => each.id === (step.personId ?? day.cookPersonId),
-                  );
-                  const words = `${person ? person.name : 'The cook'} does it`;
+                  const person = people.find((each) => each.id === step.personId);
+                  const words = person ? `${person.name} does it` : 'Anyone';
                   return {
                     note: step.note,
                     isDone: step.isDone,
