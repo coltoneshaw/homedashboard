@@ -10,7 +10,8 @@ import { pins } from './family';
 // for good after one), then a server with a new version answers. This spec
 // runs its own server and a small proxy, both on ports past the evening
 // server's, so the shared servers are never restarted. The proxy plays the new
-// version by adding "-next" to the version the server says once it is back.
+// version by adding "-next" to the version the server says once it is back,
+// on the stream, on health and in the page.
 // Like every browser test it is not in `make check`.
 
 const binary = process.env['E2E_BIN'];
@@ -85,13 +86,20 @@ const proxy = http.createServer((request, response) => {
       const isVersioned =
         state.hasRestarted &&
         ['/api/v1/events', '/api/v1/health'].some((path) => request.url?.startsWith(path));
+      // The page says its version too, and a screen reloads only onto a page
+      // that is the version the server says.
+      const isPage =
+        state.hasRestarted && String(answer.headers['content-type']).startsWith('text/html');
       const headers = { ...answer.headers };
-      if (isVersioned) delete headers['content-length'];
+      if (isVersioned || isPage) delete headers['content-length'];
       response.writeHead(answer.statusCode ?? 502, headers);
       answer.on('data', (chunk: Buffer) => {
-        response.write(
-          isVersioned ? chunk.toString().replaceAll(/("version":"[^"]*)"/g, '$1-next"') : chunk,
-        );
+        const text = chunk.toString();
+        const versioned = isVersioned ? text.replaceAll(/("version":"[^"]*)"/g, '$1-next"') : text;
+        const out = isPage
+          ? versioned.replace(/(<meta name="app-version" content="[^"]*)"/, '$1-next"')
+          : versioned;
+        response.write(isVersioned || isPage ? out : chunk);
       });
       answer.on('close', () => response.end());
     },
