@@ -185,10 +185,23 @@ func keepContents(ctx context.Context, q store.Querier, id int64, n newWorkout) 
 // replaceWorkout makes a workout what n says: its day, title, note, miles,
 // miles one by one and sets. Its person, kind, creation time and where it came
 // from (source, Strava id, seeded) are not touched, so an edit never loses the
-// Strava link. ErrNotFound when there is none.
-func replaceWorkout(ctx context.Context, db *store.DB, id int64, n newWorkout) (workout, error) {
+// Strava link. The row is locked first and check sees it as it is. ErrNotFound
+// when there is none.
+func replaceWorkout(ctx context.Context, db *store.DB, id int64, n newWorkout, check func(cur workout, source string) error) (workout, error) {
 	var out workout
 	err := db.InTx(ctx, func(tx store.Tx) error {
+		source, err := store.QueryOne(ctx, tx, fmt.Sprintf("lock fitness workout %d", id), store.Value[string],
+			`SELECT source FROM fitness_workouts WHERE id = $1 FOR UPDATE`, id)
+		if err != nil {
+			return err
+		}
+		cur, err := getWorkout(ctx, tx, id)
+		if err != nil {
+			return err
+		}
+		if err := check(cur, source); err != nil {
+			return err
+		}
 		if err := store.ExecOne(ctx, tx, fmt.Sprintf("edit fitness workout %d", id), `
 			UPDATE fitness_workouts SET day = $2, title = $3, note = $4, hundredth_miles = $5, seconds = $6 WHERE id = $1`,
 			id, n.Day, n.Title, n.Note, n.HundredthMiles, n.Seconds); err != nil {
@@ -203,7 +216,6 @@ func replaceWorkout(ctx context.Context, db *store.DB, id int64, n newWorkout) (
 		if err := keepContents(ctx, tx, id, n); err != nil {
 			return err
 		}
-		var err error
 		out, err = getWorkout(ctx, tx, id)
 		return err
 	})

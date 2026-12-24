@@ -10,6 +10,7 @@ ALTER TABLE fitness_sets
     ADD CONSTRAINT fitness_sets_reps_or_seconds_check CHECK ((reps IS NULL) <> (seconds IS NULL));
 
 -- +goose Down
+-- Down removes timed sets and notes.
 DELETE FROM fitness_sets WHERE reps IS NULL;
 ALTER TABLE fitness_sets
     DROP CONSTRAINT fitness_sets_reps_or_seconds_check,

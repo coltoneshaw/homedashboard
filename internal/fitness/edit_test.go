@@ -246,6 +246,14 @@ func TestEditingWhatStravaBrought(t *testing.T) {
 	apitest.WantStatus(t, put(t, parent, own.ID, wire.FitnessWorkoutEdit{
 		Day: own.Day, Title: own.Title, HundredthMiles: *own.HundredthMiles, Seconds: *own.Seconds, Note: "Windy", Splits: []int{930, 930},
 	}), http.StatusOK)
+	// A lift Strava read has no exercises, and a note alone is an edit.
+	noted := editOf(weights.Day)
+	noted.Title, noted.Note = weights.Title, "Heavy day"
+	resp := put(t, parent, weights.ID, noted)
+	apitest.WantStatus(t, resp, http.StatusOK)
+	if got := apitest.Decode[wire.FitnessWorkoutDetail](t, resp); got.Workout.Note != "Heavy day" || len(got.Lifts) != 0 {
+		t.Errorf("the note-only edit of Strava's lift: %+v", got)
+	}
 	lifted := editOf(weights.Day, wire.FitnessLift{Name: "Squat", Sets: []wire.FitnessSet{{Reps: 5, TenthPound: 1350}}})
 	lifted.Title = weights.Title
 	apitest.WantStatus(t, put(t, parent, weights.ID, lifted), http.StatusOK)

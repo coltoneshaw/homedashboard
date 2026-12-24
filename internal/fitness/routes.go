@@ -361,6 +361,13 @@ func (s *Service) log(ctx context.Context, in *logInput) (*logOutput, error) {
 // refusal is a 422 with its sentence. Words are cleaned before their length
 // and their uniqueness are looked at.
 func newWorkoutOf(in wire.FitnessWorkoutInput, today dates.Date) (newWorkout, error) {
+	return checkedWorkout(in, today, false)
+}
+
+// checkedWorkout is newWorkoutOf, and with noLifts a lift may have no
+// exercises: the workouts Strava read as lifts have none, and a person may
+// add a note to one without inventing any.
+func checkedWorkout(in wire.FitnessWorkoutInput, today dates.Date, noLifts bool) (newWorkout, error) {
 	day, err := kit.ParseDate("day", in.Day)
 	if err != nil {
 		return newWorkout{}, err
@@ -395,7 +402,7 @@ func newWorkoutOf(in wire.FitnessWorkoutInput, today dates.Date) (newWorkout, er
 		if in.HundredthMiles != 0 || in.Seconds != 0 || len(in.Splits) > 0 {
 			return newWorkout{}, kit.Invalid(sentenceLiftRun)
 		}
-		if len(in.Lifts) == 0 {
+		if len(in.Lifts) == 0 && !noLifts {
 			return newWorkout{}, kit.Invalid(sentenceLift)
 		}
 		seen := map[string]bool{}
@@ -440,22 +447,27 @@ func (s *Service) edit(ctx context.Context, in *editInput) (*logOutput, error) {
 	if err != nil {
 		return fail(err)
 	}
-	b := in.Body
-	n, err := newWorkoutOf(wire.FitnessWorkoutInput{
-		PersonID: w.PersonID, Day: b.Day, Kind: w.Kind, Title: b.Title, HundredthMiles: b.HundredthMiles,
-		Seconds: b.Seconds, Splits: b.Splits, Lifts: b.Lifts, Note: b.Note,
-	}, local.Today)
-	if err != nil {
-		return fail(err)
-	}
 	source, err := workoutSource(ctx, s.deps.DB, w.ID)
 	if err != nil {
 		return fail(fmt.Errorf("fitness: edit: %w", err))
 	}
-	if source == sourceStrava && (n.Day != w.Day || n.Title != w.Title || !equalInt(n.HundredthMiles, w.HundredthMiles) || !equalInt(n.Seconds, w.Seconds)) {
-		return fail(kit.Invalid(sentenceStravaFix))
+	b := in.Body
+	n, err := checkedWorkout(wire.FitnessWorkoutInput{
+		PersonID: w.PersonID, Day: b.Day, Kind: w.Kind, Title: b.Title, HundredthMiles: b.HundredthMiles,
+		Seconds: b.Seconds, Splits: b.Splits, Lifts: b.Lifts, Note: b.Note,
+	}, local.Today, source == sourceStrava)
+	if err != nil {
+		return fail(err)
 	}
-	w, err = replaceWorkout(ctx, s.deps.DB, w.ID, n)
+	// What Strava keeps is compared inside the transaction, with the row
+	// locked, so a read of Strava between here and the write cannot be
+	// overwritten with old values.
+	w, err = replaceWorkout(ctx, s.deps.DB, w.ID, n, func(cur workout, source string) error {
+		if source == sourceStrava && (n.Day != cur.Day || n.Title != cur.Title || !equalInt(n.HundredthMiles, cur.HundredthMiles) || !equalInt(n.Seconds, cur.Seconds)) {
+			return kit.Invalid(sentenceStravaFix)
+		}
+		return nil
+	})
 	if err != nil {
 		return fail(fmt.Errorf("fitness: edit: %w", err))
 	}

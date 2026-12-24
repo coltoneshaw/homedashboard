@@ -63,6 +63,7 @@ export const previewGoal: GoalDetail = {
   can: { canManage: false, canLogByHand: false },
   why: 'Why it matters, in your words',
   people: [],
+  skips: [],
   steps: [
     { id: 1, title: 'Balance bike round the garden', sortOrder: 1, isGate: false, isDone: true },
     { id: 2, title: 'Glide with feet up', sortOrder: 2, isGate: false, isDone: true },
