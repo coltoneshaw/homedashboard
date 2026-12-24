@@ -3,7 +3,10 @@ package events
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"time"
+
+	"github.com/coltoneshaw/homedashboard/internal/store"
 )
 
 // Channel is the Postgres channel the copies of the app talk on.
@@ -179,6 +182,11 @@ func (b *Bus) tell(ctx context.Context, t Transport, e Event) {
 	sendCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), notifyWithin)
 	defer cancel()
 	if err := t.Notify(sendCtx, Channel, string(p)); err != nil {
+		if errors.Is(err, store.ErrReadOnly) {
+			// A request that may only read cannot notify. That is no miss of
+			// the database's, and it forces no resync of the other copies.
+			return
+		}
 		b.missed.Store(true)
 		b.log.Error("events: could not tell the other copies", "type", e.Type, "error", err)
 	}

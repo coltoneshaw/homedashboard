@@ -451,12 +451,12 @@ What each job does if it runs twice for a few seconds:
 | `day.changed` | it may publish the day twice; screens read again | in place: only the run that moves the stored date publishes |
 | `auth.sweep` | deletes what has lapsed; the second finds nothing | none |
 | `log.purge` | deletes old entries up to a limit; the second finds fewer | none |
-| `goals.sources` | a source's read runs under that source's row lock and writes nothing the second time; the marks of what changed are in memory, so a copy reads only what it was told | the bus bridge, so marks reach the leader |
+| `goals.sources` | a source's read runs under that source's row lock and writes nothing the second time; the marks of what changed are in memory, and the bus bridge brings the other copies' events to its sink, so the leader's marks include what a write on another copy changed | nothing: the bridge landed (a missed notify is made up within about 30 s, and the hourly full pass covers the rest) |
 | `calendar.leave` | an alert is a notice, and a notice is an upsert | none |
 | `movies.purge` | deletes what is too old; the second finds nothing | none |
 | `auth.setup` | each copy keeps its own code in memory, so a second run prints a second code that works only on its own copy | the setup code in Postgres |
 
-A sync that cannot get its lock connection three runs in a row (the database refused one) puts up the integration's notice for the parents ("is not being read") and takes it down on the next run that reaches the database; that is never recorded as the outside system failing. Every job is harmless twice or guarded. What still stands in the way of several copies, each in its own slice of issue 266: the event bus (a change on one copy does not reach the screens open on another), the setup code (each copy prints its own, and guesses are counted per copy) and the PIN gate (each copy lets through its own guesses in flight). A new job adds a row here.
+A sync that cannot get its lock connection three runs in a row (the database refused one) puts up the integration's notice for the parents ("is not being read") and takes it down on the next run that reaches the database; that is never recorded as the outside system failing. Every job is harmless twice or guarded. What still stands in the way of several copies, each until its own slice of issue 266 lands: the setup code (each copy prints its own, and guesses are counted per copy) and the PIN gate (each copy lets through its own guesses in flight). A new job adds a row here.
 
 ## 10. The order, and the gate
 
