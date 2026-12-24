@@ -133,6 +133,36 @@ describe('the grocery list', () => {
     });
     expect(server.writes).toEqual(['DELETE 1']);
   });
+
+  it.each([
+    { name: 'the same tap twice', second: 'checkbox' as const, name2: /Milk/ },
+    {
+      name: 'a remove while a tick is on its way',
+      second: 'button' as const,
+      name2: 'Remove Milk',
+    },
+  ])('sends one write for $name', async ({ second, name2 }) => {
+    const server = groceryServer();
+    const slow = server.api['PUT /meals/groceries/{id}/done'];
+    show({
+      ...server.api,
+      'PUT /meals/groceries/{id}/done': async (given) => {
+        await new Promise((resolve) => {
+          setTimeout(resolve, 100);
+        });
+        return slow?.(given);
+      },
+    });
+    await userEvent.click(await screen.findByRole('checkbox', { name: /Milk/ }));
+    await userEvent.click(screen.getByRole(second, { name: name2 }));
+    await waitFor(() => {
+      expect(server.writes).toHaveLength(1);
+    });
+    await new Promise((resolve) => {
+      setTimeout(resolve, 250);
+    });
+    expect(server.writes).toEqual(['PUT 1 done']);
+  });
 });
 
 describe('adding something', () => {
