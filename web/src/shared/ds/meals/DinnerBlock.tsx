@@ -78,7 +78,18 @@ export function DinnerBlock({
   // When the tile is too short, it gives up whole things, not lines: first the
   // button (the tile opens the recipe too), then the name steps down a size.
   const { ref: columnReference, level } = useDropsWhenCut<HTMLDivElement>(
-    `${title ?? ''}${cook?.name ?? ''}${serveTime ?? ''}${String(prep?.length ?? 0)}${String(Boolean(onRecipe))}`,
+    [
+      title,
+      cook?.name,
+      serveTime,
+      toBuy?.count,
+      toBuy?.firstName,
+      onRecipe !== undefined,
+      ...(prep ?? []).map(
+        (step) =>
+          `${step.note}|${step.atTime ?? ''}|${String(step.isDone)}|${String(step.isLocked)}`,
+      ),
+    ].join('/'),
     2,
   );
   const isButtonShown = level < 1;
