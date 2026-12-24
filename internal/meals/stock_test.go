@@ -45,12 +45,24 @@ func TestAddingStock(t *testing.T) {
 		want   *wire.MealStockItem
 	}{
 		{"defaults", wall, wire.AddMealStock{Name: "  Soup "}, http.StatusCreated, &wire.MealStockItem{Name: "Soup", Place: "Freezer", Count: 1}},
-		{"all fields", kid, wire.AddMealStock{Name: "Lasagna", Place: "Fridge", Count: 3, IsMeal: true}, http.StatusCreated,
-			&wire.MealStockItem{Name: "Lasagna", Place: "Fridge", Count: 3, IsMeal: true}},
-		{"same name adds, keeps place and flag", wall, wire.AddMealStock{Name: " lasagna", Place: "Pantry", Count: 2}, http.StatusOK,
-			&wire.MealStockItem{Name: "Lasagna", Place: "Fridge", Count: 5, IsMeal: true}},
-		{"the count stops at 999", wall, wire.AddMealStock{Name: "Lasagna", Count: 999}, http.StatusOK,
-			&wire.MealStockItem{Name: "Lasagna", Place: "Fridge", Count: 999, IsMeal: true}},
+		{
+			"all fields", kid,
+			wire.AddMealStock{Name: "Lasagna", Place: "Fridge", Count: 3, IsMeal: true},
+			http.StatusCreated,
+			&wire.MealStockItem{Name: "Lasagna", Place: "Fridge", Count: 3, IsMeal: true},
+		},
+		{
+			"same name adds, keeps place and flag", wall,
+			wire.AddMealStock{Name: " lasagna", Place: "Pantry", Count: 2},
+			http.StatusOK,
+			&wire.MealStockItem{Name: "Lasagna", Place: "Fridge", Count: 5, IsMeal: true},
+		},
+		{
+			"the count stops at 999", wall,
+			wire.AddMealStock{Name: "Lasagna", Count: 999},
+			http.StatusOK,
+			&wire.MealStockItem{Name: "Lasagna", Place: "Fridge", Count: 999, IsMeal: true},
+		},
 		{"blank name", wall, wire.AddMealStock{Name: "   "}, http.StatusUnprocessableEntity, nil},
 		{"empty name", wall, wire.AddMealStock{}, http.StatusUnprocessableEntity, nil},
 		{"name too long", wall, wire.AddMealStock{Name: string(make([]byte, 81))}, http.StatusUnprocessableEntity, nil},
