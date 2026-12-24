@@ -142,8 +142,8 @@ answers.
 A `float` icon button is the one exception to picking a size: it is drawn
 small (30 pixels up to a laptop, 43 on the wall) over what it works on, and
 takes a press across a larger invisible area (45 and 64), so a finger on a
-phone and a hand at the wall both hit it. Floats side by side sit exactly
-far enough apart that their hit areas meet and never overlap.
+phone and a hand at the wall both hit it. Whatever holds floats in a row sets
+their gap to `var(--wall-float-apart)`, so their hit areas meet and never overlap.
 
 An icon with no tone is the color of what it sits in. An `IconButton` draws
 its `icon` at six tenths of its own size, so `size="sm"`, `"md"` or `"lg"` on
