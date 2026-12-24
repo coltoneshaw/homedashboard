@@ -470,12 +470,20 @@ func (s *Service) settleLeaves(ctx context.Context, now time.Time, due []leaveAl
 		if !won || !isUp {
 			continue
 		}
-		// What is recorded says what is up. When taking it down or putting
-		// it up fails, the old words go back, so the next run sees the
-		// change again and says it.
-		if err := s.sayAgain(ctx, a, &n); err != nil {
-			if _, back := resayLeave(ctx, s.deps.DB, row.Subject, said, row.SaidHash); back != nil {
-				return gone, changed, fmt.Errorf("%w (and the old words stay recorded: %w)", err, back)
+		// What is recorded says what is up. When putting the new words up
+		// fails the old words go back, so the next run says it again. When
+		// the old notice was already taken down, nothing is up and nobody
+		// dismissed it: the row goes too, so the next run raises it fresh
+		// and never reads the gap as a dismissal.
+		if cleared, err := s.sayAgain(ctx, a, &n); err != nil {
+			var undo error
+			if cleared {
+				undo = deleteLeave(ctx, s.deps.DB, row.Subject)
+			} else {
+				_, undo = resayLeave(ctx, s.deps.DB, row.Subject, said, row.SaidHash)
+			}
+			if undo != nil {
+				return gone, changed, fmt.Errorf("%w (and the alert's record stays: %w)", err, undo)
 			}
 			return gone, changed, err
 		}
@@ -485,14 +493,16 @@ func (s *Service) settleLeaves(ctx context.Context, now time.Time, due []leaveAl
 }
 
 // sayAgain puts an alert that is up as it now is: another audience or other
-// people take the old notice down first.
-func (s *Service) sayAgain(ctx context.Context, a *leaveAlert, up *store.Notice) error {
+// people take the old notice down first. It says whether it did, so a failed
+// raise after that is told apart from one that left the old notice up.
+func (s *Service) sayAgain(ctx context.Context, a *leaveAlert, up *store.Notice) (cleared bool, err error) {
 	if !a.isFor(up) {
 		if err := kit.Clear(ctx, s.deps, LeaveNotice, a.subject); err != nil {
-			return err
+			return false, err
 		}
+		cleared = true
 	}
-	return s.putUp(ctx, a)
+	return cleared, s.putUp(ctx, a)
 }
 
 // oneLine is a calendar's words as one line a person reads in a notice:

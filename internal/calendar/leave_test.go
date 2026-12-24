@@ -862,6 +862,11 @@ func TestTheLeaveAlertDropsAPersonRemovedSinceItWasRaised(t *testing.T) {
 	if got := details(t, w, "Fi"); !slices.Equal(got, []string{"Time to leave for Swim | Rec A, starts 8:20 am"}) {
 		t.Errorf("Fi reads %q", got)
 	}
+	// What Wren read before is gone for them: nothing is up that names Wren.
+	up, err := w.env.DB.NoticeList(t.Context(), store.NoticeReader{PersonID: w.env.Person(t, "Wren").ID})
+	if err != nil || len(up) != 0 {
+		t.Errorf("Wren's reader still reads %+v (err %v)", up, err)
+	}
 	for _, line := range details(t, w, "parent") {
 		for _, n := range leaves(t, w.env.AsParent(t)) {
 			if slices.Contains(n.PersonIDs, w.env.Person(t, "Wren").ID) {
@@ -916,5 +921,111 @@ func TestAFailedChangeOfAnAlertIsTriedAgain(t *testing.T) {
 				t.Fatalf("after the retry %s reads %q", tc.reader, got)
 			}
 		})
+	}
+}
+
+// A raise that fails after the old notice was taken down leaves nothing up and
+// nothing dismissed: the next run raises it, and it is never read as a
+// dismissal by the person.
+func TestAFailedRaiseAfterAClearIsRaisedAgain(t *testing.T) {
+	t.Parallel()
+	for _, tc := range []struct {
+		name string
+		// then is who the calendar is given to after the first run.
+		then wire.VisibilityInput
+		// refuse is the audience the notices table refuses.
+		refuse string
+		// fi is whether Fi reads the alert in the end.
+		fi bool
+	}{
+		{"from everyone to the parents", wire.VisibilityInput{Audience: "parents"}, "parents", false},
+		{"from everyone to named people", wire.VisibilityInput{Audience: "people"}, "people", true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			w := newLeaveWorld(t, leaveNow)
+			fi := w.env.Person(t, "Fi").ID
+			f := w.feed(t, "Fi's", "everything", fi, false)
+			w.event(t, f, "soccer", "Soccer practice", "Rec center", leaveNow.Add(20*time.Minute), false)
+			w.settings(t, `{"leaveAlert":true,"leaveMinutes":30}`)
+			w.run(t)
+			if got := details(t, w, "bare wall"); len(got) != 1 {
+				t.Fatalf("the wall reads %q before the change", got)
+			}
+			rule := tc.then
+			if rule.Audience == "people" {
+				rule.PersonIDs = []int64{fi}
+			}
+			w.only(t, f, rule)
+			w.exec(t, `ALTER TABLE notices ADD CONSTRAINT refuse_audience CHECK (audience <> '`+tc.refuse+`') NOT VALID`)
+			var failed error
+			for _, job := range w.env.Modules.Jobs() {
+				if job.Name == calendar.LeaveNotice {
+					failed = job.Run(t.Context())
+				}
+			}
+			if failed == nil {
+				t.Fatal("the raise went through when the notice refuses it")
+			}
+			w.exec(t, `ALTER TABLE notices DROP CONSTRAINT refuse_audience`)
+			w.run(t)
+			const want = "Time to leave for Soccer practice | Rec center, starts 8:20 am"
+			if got := details(t, w, "parent"); !slices.Equal(got, []string{want}) {
+				t.Fatalf("a parent reads %q after the retry", got)
+			}
+			if got := details(t, w, "Fi"); tc.fi != (len(got) == 1) {
+				t.Fatalf("Fi reads %q", got)
+			}
+			if got := details(t, w, "bare wall"); len(got) != 0 {
+				t.Fatalf("the wall reads %q", got)
+			}
+		})
+	}
+}
+
+// Three calendars that overlap: each group of people is told only what its own
+// copies say, and a person who reads two copies is told the first copy's place,
+// as their own read shows it.
+func TestTheLeaveAlertForOverlappingCalendars(t *testing.T) {
+	t.Parallel()
+	w := newLeaveWorld(t, leaveNow)
+	start := leaveNow.Add(20 * time.Minute)
+	kit, err := w.env.DB.PersonCreate(t.Context(), store.PersonParams{
+		Name: "Kit", Initial: "K", Color: "#e8590c", Role: "kid", SortOrder: 8, Active: true,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	fiWren := w.feed(t, "Fi and Wren's", "everything", 0, false)
+	w.only(t, fiWren, wire.VisibilityInput{Audience: "people", PersonIDs: w.ids(t, "Fi", "Wren")})
+	w.event(t, fiWren, "x", "Swim", "Place X", start, false)
+	wrenKit := w.feed(t, "Wren and Kit's", "everything", 0, false)
+	w.only(t, wrenKit, wire.VisibilityInput{Audience: "people", PersonIDs: []int64{w.env.Person(t, "Wren").ID, kit.ID}})
+	w.event(t, wrenKit, "y", "Swim", "Place Y", start, false)
+	w.settings(t, `{"leaveAlert":true,"leaveMinutes":30}`)
+	w.run(t)
+	read := func(c *apitest.Client) []string {
+		var out []string
+		for _, n := range leaves(t, c) {
+			out = append(out, n.Detail)
+		}
+		return out
+	}
+	for name, tc := range map[string]struct {
+		c    *apitest.Client
+		want []string
+	}{
+		"Fi reads only X":                       {w.as(t, "Fi"), []string{"Place X, starts 8:20 am"}},
+		"Kit reads only Y":                      {w.env.AsPerson(t, kit.ID), []string{"Place Y, starts 8:20 am"}},
+		"Wren reads both, the first copy's one": {w.as(t, "Wren"), []string{"Place X, starts 8:20 am"}},
+		"the wall reads none":                   {w.as(t, "bare wall"), nil},
+	} {
+		if got := read(tc.c); !slices.Equal(got, tc.want) {
+			t.Errorf("%s: %q, want %q", name, got, tc.want)
+		}
+	}
+	// Three groups, three alerts; the parents' words are the one Wren reads.
+	if got := read(w.as(t, "parent")); len(got) != 3 {
+		t.Errorf("a parent reads %q, want three", got)
 	}
 }
