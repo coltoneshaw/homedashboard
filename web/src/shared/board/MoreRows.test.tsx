@@ -1,6 +1,6 @@
 import { act, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { useRef } from 'react';
+import { useRef, useState } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { renderUi } from '@/test/renderUi';
 import { setIdle } from './idle/idleState';
@@ -50,9 +50,11 @@ afterEach(() => {
 
 /**
 A board of 200px rows, a tile in each at `tops`, in a room that shows three of them.
+With `canAdd` a button adds a tile in a new row at its foot.
 */
-function Board({ tops }: { tops: readonly number[] }) {
+function Board({ tops: first, canAdd = false }: { tops: readonly number[]; canAdd?: boolean }) {
   const room = useRef<HTMLDivElement>(null);
+  const [tops, setTops] = useState(first);
   return (
     <>
       <div
@@ -83,6 +85,16 @@ function Board({ tops }: { tops: readonly number[] }) {
         </div>
       </div>
       <MoreRows room={room} />
+      {canAdd ? (
+        <button
+          type="button"
+          onClick={() => {
+            setTops([...tops, tops.length * 200]);
+          }}
+        >
+          Add a tile
+        </button>
+      ) : null}
     </>
   );
 }
@@ -100,6 +112,13 @@ describe('MoreRows', () => {
       expect(screen.getByRole('button', { name: more })).toBeVisible();
     }
     expect(screen.queryByRole('button', { name: 'Back to top' })).not.toBeInTheDocument();
+  });
+
+  it('counts again when a tile is added to a board that already scrolls', async () => {
+    renderUi(<Board tops={[0, 200, 400, 600]} canAdd />);
+    expect(screen.getByRole('button', { name: '+1 more' })).toBeVisible();
+    await userEvent.click(screen.getByRole('button', { name: 'Add a tile' }));
+    expect(await screen.findByRole('button', { name: '+2 more' })).toBeVisible();
   });
 
   it('moves down to the next rows, then offers the way back', async () => {

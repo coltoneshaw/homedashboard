@@ -54,11 +54,19 @@ export function MoreRows({ room }: { room: RefObject<HTMLDivElement | null> }) {
     };
     read();
     box.addEventListener('scroll', read, { passive: true });
+    // The room, and the grid in it: a tile added, removed or resized changes
+    // what is below without the room changing size.
     const sizes = new ResizeObserver(read);
     sizes.observe(box);
+    const tiles = new MutationObserver(read);
+    for (const grid of box.querySelectorAll(':scope [data-fill]:not([hidden])')) {
+      sizes.observe(grid);
+      tiles.observe(grid, { childList: true });
+    }
     return () => {
       box.removeEventListener('scroll', read);
       sizes.disconnect();
+      tiles.disconnect();
     };
   }, [room]);
   useLayoutEffect(() => {
