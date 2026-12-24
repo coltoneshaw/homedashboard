@@ -1,6 +1,7 @@
 import { useLayoutEffect, useRef } from 'react';
 import type { RefObject } from 'react';
 import { growRows } from './boardFit';
+import { placedTiles } from './placedTiles';
 import { tileSpan } from './tileSize';
 import type { TileSize } from './tileSize';
 
@@ -29,18 +30,15 @@ function measureGrowing(
   gap: number,
   least: Grown,
 ): Grown {
-  const tiles = [...inner.children].filter(
-    (child): child is HTMLElement =>
-      child instanceof HTMLElement && child.dataset['sized'] !== undefined,
-  );
-  for (const tile of tiles) tile.style.removeProperty('--grow-rows');
+  for (const tile of inner.querySelectorAll<HTMLElement>(':scope > [data-sized]')) {
+    tile.style.removeProperty('--grow-rows');
+  }
+  // By each tile's own place: a tile not drawn yet never shifts the rest.
+  const tiles = placedTiles(inner, sizes.length);
   const next: Record<number, number> = {};
-  // A tile not drawn yet puts every place after it out of step: nothing grows
-  // until the tiles drawn are the tiles counted.
-  if (tiles.length !== sizes.length) return next;
   for (const [at, tile] of tiles.entries()) {
     const size = sizes[at];
-    if (size === undefined || height <= 0 || tile.dataset['grows'] === undefined) continue;
+    if (!tile || size === undefined || height <= 0 || tile.dataset['grows'] === undefined) continue;
     const base = tileSpan(size).rows;
     const need = tile.firstElementChild?.scrollHeight ?? 0;
     const tall = Math.max(growRows({ base, need, height, gap }), least[at] ?? 0);

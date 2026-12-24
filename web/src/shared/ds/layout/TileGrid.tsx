@@ -18,7 +18,8 @@ import {
   rowsShown,
 } from './boardFit';
 import type { Offer, Room, Shape } from './boardFit';
-import { FittedSizeContext } from './fittedSize';
+import { FittedSizeContext, TilePlaceContext } from './fittedSize';
+import { placedTiles } from './placedTiles';
 import classes from './TileGrid.module.css';
 import { useGrowing } from './useGrowing';
 import type { Grown } from './useGrowing';
@@ -204,12 +205,10 @@ function useWants(
     const read = () => {
       const granted = held.current;
       const asks: Record<number, number> = {};
-      const tiles = sizedTiles(inner);
-      // A tile not drawn yet (or one too many) puts every place after it out
-      // of step: nothing is read until the tiles drawn are the tiles counted.
-      if (tiles.length !== count) return;
-      for (const [at, tile] of tiles.entries()) {
-        if (tile.dataset['grows'] !== undefined) continue;
+      // By each tile's own place: a tile not drawn yet is skipped, and never
+      // puts the need of the tile after it on another.
+      for (const [at, tile] of placedTiles(inner, count).entries()) {
+        if (!tile || tile.dataset['grows'] !== undefined) continue;
         let lack = 0;
         for (const list of tile.querySelectorAll<HTMLElement>('[data-need]')) {
           const need = list.dataset['need'] ?? '';
@@ -265,12 +264,11 @@ function useClaims(
     const given = JSON.parse(said) as Record<string, number>;
     const kinds = shape.split(' ').filter(Boolean) as TileSize[];
     const apply = () => {
-      const tiles = sizedTiles(inner);
-      // Places count the tiles in order: with one not drawn, or one too many,
-      // a claim would land on the wrong tile, so none is drawn until they agree.
-      const isInStep = tiles.length === kinds.length;
-      for (const [at, tile] of tiles.entries()) {
-        const extra = isInStep ? given[String(at)] : undefined;
+      // By each tile's own place, so a claim lands on the tile it was given to.
+      const placed = placedTiles(inner, kinds.length);
+      for (const tile of sizedTiles(inner)) {
+        const at = placed.indexOf(tile);
+        const extra = at === -1 ? undefined : given[String(at)];
         const size = kinds[at];
         if (extra === undefined || size === undefined) {
           tile.style.removeProperty('--claim-rows');
@@ -326,12 +324,12 @@ function FittedGrid({
   const tiles = Children.toArray(children);
   const drawn =
     tiles.length === own.length
-      ? plan.order.map((at) => {
+      ? plan.order.map((at, step) => {
           const tile = tiles[at];
           const size = plan.sizes[at];
           return isValidElement(tile) ? (
             <FittedSizeContext key={tile.key} value={size}>
-              {tile}
+              <TilePlaceContext value={step}>{tile}</TilePlaceContext>
             </FittedSizeContext>
           ) : (
             tile

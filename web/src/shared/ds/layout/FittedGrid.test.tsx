@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { renderUi } from '@/test/renderUi';
 import type { TileSize } from './tileSize';
+import { Tile } from './Tile';
 import { TileGrid } from './TileGrid';
 
 // jsdom lays nothing out. The room a 1280x800 window gives a board is set here:
@@ -291,7 +292,8 @@ function LateBoard({ start }: { start: { isDrawn: boolean; need?: string } }) {
     >
       {sizes.map((_size, at) =>
         at === 1 && !shown.isDrawn ? null : (
-          <div key={at} data-sized="" data-testid={`tile ${String(at + 1)}`}>
+          // Each writes its place, as Tile does.
+          <div key={at} data-sized="" data-place={at} data-testid={`tile ${String(at + 1)}`}>
             {at === 3 ? (
               <div data-testid="list" {...(shown.need && { 'data-need': shown.need })} />
             ) : null}
@@ -356,5 +358,23 @@ describe('the same tiles and needs pack the same way, whatever comes first', () 
       expect(claimOf(then.getByTestId('tile 4'))).toBe('2');
     });
     expect(endOf(then.getByTestId, then.queryByText)).toEqual(atFirst);
+  });
+});
+
+describe('a tile on a fitted board writes its place', () => {
+  it('in the order the board draws them, so the grid finds each by its own', () => {
+    const { getByText } = renderUi(
+      <TileGrid fits rows="fit" most={6} sizes={['1x1', '1x1']}>
+        <Tile size="1x1" name="First">
+          <div>one</div>
+        </Tile>
+        <Tile size="1x1" name="Second">
+          <div>two</div>
+        </Tile>
+      </TileGrid>,
+    );
+    const placeOf = (text: string) =>
+      getByText(text).closest<HTMLElement>('[data-sized]')?.dataset['place'];
+    expect([placeOf('one'), placeOf('two')]).toEqual(['0', '1']);
   });
 });
