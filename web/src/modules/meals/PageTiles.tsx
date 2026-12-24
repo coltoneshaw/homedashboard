@@ -18,6 +18,7 @@ import {
   GroceryList,
   MealCard,
   StockList,
+  Text,
   Tile,
 } from '@/shared/ds';
 import { GroceryAdder } from './GroceryAdder';
@@ -61,12 +62,11 @@ export function DinnerCardsTile() {
       : undefined;
   return (
     <>
-      <Tile
-        tone="group"
-        name="The week's dinners"
-        label={weekName(shown.monday, shown.thisMonday)}
-        isGrowing
-      >
+      <Tile tone="group" name="The week's dinners" isGrowing>
+        {/* The week the cards show, beside the dates on each card. */}
+        <Text component="h2" kind="label" px="sm">
+          {weekName(shown.monday, shown.thisMonday)}
+        </Text>
         <QueryState query={plan} errorTitle="Could not load the week's dinners">
           {(days) => (
             <DayCards
