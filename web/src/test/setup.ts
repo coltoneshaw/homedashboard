@@ -13,6 +13,10 @@ const resets = {
   '@/shared/sounds/timers': 'resetTimers',
 };
 const loaded = vi.hoisted(() => new Set<string>());
+
+function isReset(value: unknown): value is () => void {
+  return typeof value === 'function';
+}
 vi.mock('@/shared/board/boardStore', async (original) => {
   loaded.add('@/shared/board/boardStore');
   return original();
@@ -86,8 +90,12 @@ afterEach(async () => {
   // at the top: a setup file's imports load before a test file's vi.mock is in place.
   for (const [file, reset] of Object.entries(resets)) {
     if (!loaded.has(file)) continue;
-    const module = (await import(/* @vite-ignore */ file)) as Record<string, () => void>;
-    module[reset]?.();
+    const module = (await import(/* @vite-ignore */ file)) as Record<string, unknown>;
+    const clear = module[reset];
+    // A reset renamed in its store, or misspelled above, would leave the store as the last test
+    // left it, with every test green: so it fails here instead.
+    if (!isReset(clear)) throw new Error(`${file} has no ${reset} to clear it between tests`);
+    clear();
   }
   vi.unstubAllGlobals();
 });
