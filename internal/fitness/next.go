@@ -77,6 +77,22 @@ func nextWeight(planned *regularLift, last *liftSession) (next int, asPlanned bo
 	return used, false
 }
 
+// plannedLift is the exercise as a person's regular workouts plan it: the
+// first regular, in the order they were made, that has it. Nil when none does.
+func plannedLift(regulars []regular, personID int64, exercise string) *regularLift {
+	for i := range regulars {
+		if regulars[i].PersonID != personID {
+			continue
+		}
+		for j := range regulars[i].Lifts {
+			if liftKey(regulars[i].Lifts[j].Exercise) == liftKey(exercise) {
+				return &regulars[i].Lifts[j]
+			}
+		}
+	}
+	return nil
+}
+
 // stepFor is the step a lift gets when no regular workout names one.
 func stepFor(exercise string) int {
 	if strings.EqualFold(exercise, "deadlift") {
