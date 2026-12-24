@@ -83,7 +83,7 @@ describe('HousePage', () => {
       createdAt: '2026-12-14T08:00:00Z',
     } as const;
     stubApi({
-      'GET /modules': () => ({ modules: [] }),
+      'GET /modules': () => ({ modules: [], widgets: [] }),
       'GET /notices': () => ({
         notices: [
           { ...notice, id: 1, type: 'house.doorbell', module: 'house', title: 'Bell', count: 2 },

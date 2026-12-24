@@ -440,7 +440,7 @@ func Of(deps home.Deps, list []Module) *Registry {
 	r.connect()
 	for m := range list {
 		for _, w := range list[m].Widgets {
-			by := seenBy{everyone: w.Seen == ""}
+			by := seenBy{everyone: w.Seen == "", of: list[m]}
 			for o := range list {
 				owner := &list[o]
 				if i := slices.IndexFunc(owner.Pages, func(p Page) bool { return p.Path == w.Seen }); i >= 0 {
@@ -459,9 +459,19 @@ func Of(deps home.Deps, list []Module) *Registry {
 // or whoever may open one page. A zero page with everyone false is the
 // parents alone.
 type seenBy struct {
+	// of is the module that lists the widget; module is the one whose page
+	// the widget is tied to.
+	of       Module
 	everyone bool
 	module   Module
 	page     Page
+}
+
+// ModuleOf is the module that lists a widget, and false for a widget no
+// module lists.
+func (r *Registry) ModuleOf(widget string) (Module, bool) {
+	by, ok := r.widgets[widget]
+	return by.of, ok
 }
 
 // SeesWidget says whether a viewer may see a tile of this widget on a board

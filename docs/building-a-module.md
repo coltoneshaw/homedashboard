@@ -276,6 +276,8 @@ export function PlantsPage() {
 
 It takes everything `Page` does (`actions`, `people`, `lead`), plus `personId` for one person's board and `isFixed` for one nobody arranges. A page that needs more than a board in its body (a gate in front, a layout that follows something) composes `Page`, `Board` and `useBoardLayout` itself, as Money and Goals do.
 
+A board for one person of a module is keyed `<module>.kid.<id>` and sits on a page with a `KidName`: the server holds it to that child, a parent and the page's own rule, and a brother or sister gets a 404. Any other per-person key falls under "any of the module's pages" in `docs/visibility.md`, and a sibling could read it.
+
 ### A page
 
 Every page of a module is `Page` from `@/shared/board`: its first one, usually a board, and any under it (a plan, a step to work through, a list). The body is the page's own; the frame is standard. A page under another says where it sits, once, in the manifest:

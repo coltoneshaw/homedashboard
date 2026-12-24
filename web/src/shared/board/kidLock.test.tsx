@@ -58,7 +58,7 @@ function wallServer({ isLocked = false } = {}) {
   stubApi({
     'GET /session': () => who(),
     'GET /themes': () => ({ active: 'everyday', shown: '', themes: [] }),
-    'GET /modules': () => ({ modules: [] }),
+    'GET /modules': () => ({ modules: [], widgets: [] }),
     'GET /notices': () => ({ notices: [] }),
     'GET /people': () => ({
       people: [
