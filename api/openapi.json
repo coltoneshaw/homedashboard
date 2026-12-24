@@ -4317,6 +4317,9 @@
           "isConnected": {
             "type": "boolean"
           },
+          "isMoreForParents": {
+            "type": "boolean"
+          },
           "laundry": {
             "$ref": "#/components/schemas/HouseLaundry"
           },
@@ -4358,8 +4361,7 @@
           "speakers",
           "cameras",
           "signals",
-          "laundry",
-          "bins"
+          "isMoreForParents"
         ],
         "type": "object"
       },
@@ -4653,6 +4655,16 @@
             "minLength": 3,
             "type": "string"
           },
+          "max": {
+            "description": "The highest it may be set to.",
+            "format": "int64",
+            "type": "integer"
+          },
+          "min": {
+            "description": "The lowest it may be set to.",
+            "format": "int64",
+            "type": "integer"
+          },
           "needsPin": {
             "type": "boolean"
           },
@@ -4666,6 +4678,8 @@
           "id",
           "current",
           "target",
+          "min",
+          "max",
           "needsPin"
         ],
         "type": "object"
@@ -4674,9 +4688,10 @@
         "additionalProperties": false,
         "properties": {
           "target": {
+            "description": "Degrees, within the range the thermostat says (min and max).",
             "format": "int64",
-            "maximum": 90,
-            "minimum": 50,
+            "maximum": 150,
+            "minimum": -50,
             "type": "integer"
           }
         },
@@ -22102,6 +22117,7 @@
           "calendar",
           "chores",
           "goals",
+          "house",
           "movies",
           "money",
           "me",
@@ -22182,6 +22198,7 @@
           "calendar",
           "chores",
           "goals",
+          "house",
           "movies",
           "money",
           "me",

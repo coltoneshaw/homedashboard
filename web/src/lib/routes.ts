@@ -475,8 +475,8 @@ export const routeTopics: { readonly [R in keyof Routes]?: readonly string[] } =
   'PUT /todos/{source}/{id}/done': ['todos', 'stars', 'chores', 'goals', 'people'],
   'POST /tokens': ['tokens'],
   'DELETE /tokens/{id}': ['tokens'],
-  'DELETE /visibility/{thing}': ['visibility', 'modules', 'todos', 'people', 'dashboard', 'log', 'calendar', 'chores', 'goals', 'movies', 'money', 'me', 'idle'],
-  'PUT /visibility/{thing}': ['visibility', 'modules', 'todos', 'people', 'dashboard', 'log', 'calendar', 'chores', 'goals', 'movies', 'money', 'me', 'idle'],
+  'DELETE /visibility/{thing}': ['visibility', 'modules', 'todos', 'people', 'dashboard', 'log', 'calendar', 'chores', 'goals', 'house', 'movies', 'money', 'me', 'idle'],
+  'PUT /visibility/{thing}': ['visibility', 'modules', 'todos', 'people', 'dashboard', 'log', 'calendar', 'chores', 'goals', 'house', 'movies', 'money', 'me', 'idle'],
 };
 
 // The reads whose answer is the same for every reader of a screen: kit.SameForEveryone.

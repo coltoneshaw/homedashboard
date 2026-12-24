@@ -50,6 +50,8 @@ type Entity struct {
 		Name        string   `json:"friendly_name"`
 		Target      *float64 `json:"temperature"`
 		MinutesLeft *float64 `json:"minutes_left"`
+		MinTemp     *float64 `json:"min_temp"`
+		MaxTemp     *float64 `json:"max_temp"`
 		Current     *float64 `json:"current_temperature"`
 		Volume      *float64 `json:"volume_level"`
 		Title       string   `json:"media_title"`

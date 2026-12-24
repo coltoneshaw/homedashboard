@@ -22,6 +22,11 @@ const (
 
 	nameMax  = 80
 	trackMax = 200
+
+	// defaultLow and defaultHigh are the range the heating may be set to when
+	// Home Assistant does not say (degrees Fahrenheit).
+	defaultLow  = 50
+	defaultHigh = 90
 )
 
 // signalKinds are the Home Assistant sensors the laundry room and the curb
@@ -56,6 +61,18 @@ func (s *Service) pull(ctx context.Context, conn *outside.Conn) (home.SyncReport
 	}
 	now := s.deps.Clock.Now()
 	found := devicesOf(states, areas, now)
+	// An empty answer from a house that had things is Home Assistant starting
+	// up or its states unreadable, not a house with nothing in it: the last
+	// copy stays, and the run says it failed.
+	if len(found) == 0 {
+		held, err := holdsDevices(ctx, s.deps.DB)
+		if err != nil {
+			return home.SyncReport{}, fmt.Errorf("house: sync: %w", err)
+		}
+		if held {
+			return home.SyncReport{}, fmt.Errorf("house: home assistant sent no devices: %w", outside.ErrUnreachable)
+		}
+	}
 
 	changed := 0
 	err = s.deps.DB.InTx(ctx, func(tx store.Tx) error {
@@ -78,7 +95,7 @@ func (s *Service) pull(ctx context.Context, conn *outside.Conn) (home.SyncReport
 				changed++
 			}
 		}
-		gone, err := deleteGone(ctx, tx, keys, gen)
+		gone, err := markGone(ctx, tx, keys, gen, now)
 		if err != nil {
 			return err
 		}
@@ -163,7 +180,14 @@ func deviceOf(e *Entity, areas map[string]string, at time.Time) (device, bool) {
 			return device{}, false
 		}
 		target, inside := clamp(int(math.Round(*e.Attrs.Target)), 0, 100), clamp(int(math.Round(*e.Attrs.Current)), -50, 150)
-		d.Kind, d.Level, d.Inside, d.NeedsPin = kindClimate, &target, &inside, true
+		low, high := defaultLow, defaultHigh
+		if e.Attrs.MinTemp != nil && e.Attrs.MaxTemp != nil {
+			low, high = clamp(int(math.Round(*e.Attrs.MinTemp)), -50, 150), clamp(int(math.Round(*e.Attrs.MaxTemp)), -50, 150)
+		}
+		if low > high {
+			low, high = defaultLow, defaultHigh
+		}
+		d.Kind, d.Level, d.Inside, d.NeedsPin, d.Low, d.High = kindClimate, &target, &inside, true, &low, &high
 	default:
 		return device{}, false
 	}

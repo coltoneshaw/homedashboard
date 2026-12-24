@@ -14,6 +14,8 @@ package house
 import (
 	"context"
 	"fmt"
+	"sync"
+	"time"
 
 	"github.com/coltoneshaw/homedashboard/internal/home"
 	"github.com/coltoneshaw/homedashboard/internal/kit"
@@ -50,6 +52,10 @@ var StandIn = home.StandIn{
 // Service is the house module.
 type Service struct {
 	deps home.Deps
+
+	mu sync.Mutex
+	// reread is when a scene last made the server read the house again.
+	reread time.Time
 }
 
 // New builds the service.

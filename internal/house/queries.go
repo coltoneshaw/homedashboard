@@ -41,35 +41,39 @@ type device struct {
 	// NeedsPin says a change to it asks for a parent's PIN.
 	NeedsPin   bool
 	ChangedGen int64
-	IsSample   bool
-	UpdatedAt  time.Time
+	// Low and High are the range the heating may be set to.
+	Low, High *int
+	// IsGone says Home Assistant stopped saying it.
+	IsGone    bool
+	IsSample  bool
+	UpdatedAt time.Time
 }
 
-const deviceColumns = `entity_key, kind, name, room_key, room_name, is_on, level, inside, track, artist, needs_pin, changed_gen, is_sample, updated_at`
+const deviceColumns = `entity_key, kind, name, room_key, room_name, is_on, level, inside, track, artist, needs_pin, changed_gen, range_low, range_high, is_gone, is_sample, updated_at`
 
 func scanDevice(row store.Row) (device, error) {
 	var d device
 	err := row.Scan(&d.Key, &d.Kind, &d.Name, &d.RoomKey, &d.RoomName, &d.IsOn, &d.Level, &d.Inside,
-		&d.Track, &d.Artist, &d.NeedsPin, &d.ChangedGen, &d.IsSample, &d.UpdatedAt)
+		&d.Track, &d.Artist, &d.NeedsPin, &d.ChangedGen, &d.Low, &d.High, &d.IsGone, &d.IsSample, &d.UpdatedAt)
 	return d, err
 }
 
 // listDevices is every device, by kind and name.
 func listDevices(ctx context.Context, q store.Querier) ([]device, error) {
 	return store.QueryAll(ctx, q, "list house devices", scanDevice,
-		`SELECT `+deviceColumns+` FROM house_devices ORDER BY kind, name, entity_key`)
+		`SELECT `+deviceColumns+` FROM house_devices WHERE NOT is_gone ORDER BY kind, name, entity_key`)
 }
 
 // getDevice is one device, store.ErrNotFound when there is none.
 func getDevice(ctx context.Context, q store.Querier, key string) (device, error) {
 	return store.QueryOne(ctx, q, "get house device "+key, scanDevice,
-		`SELECT `+deviceColumns+` FROM house_devices WHERE entity_key = $1`, key)
+		`SELECT `+deviceColumns+` FROM house_devices WHERE entity_key = $1 AND NOT is_gone`, key)
 }
 
 // lightsIn is the lights of a room, store.ErrNotFound for a room with none.
 func lightsIn(ctx context.Context, q store.Querier, roomKey string) ([]device, error) {
 	lights, err := store.QueryAll(ctx, q, "list the lights of a room", scanDevice,
-		`SELECT `+deviceColumns+` FROM house_devices WHERE kind = 'light' AND room_key = $1 ORDER BY name, entity_key`, roomKey)
+		`SELECT `+deviceColumns+` FROM house_devices WHERE kind = 'light' AND room_key = $1 AND NOT is_gone ORDER BY name, entity_key`, roomKey)
 	if err == nil && len(lights) == 0 {
 		return nil, store.ErrNotFound
 	}
@@ -88,13 +92,13 @@ type change struct {
 func applyChange(ctx context.Context, q store.Querier, key string, c change, gen int64, at time.Time) (device, error) {
 	return store.QueryOne(ctx, q, "keep a house change", scanDevice, `
 UPDATE house_devices SET is_on = COALESCE($2, is_on), level = COALESCE($3, level), changed_gen = $4, updated_at = $5
-WHERE entity_key = $1 RETURNING `+deviceColumns, key, c.IsOn, c.Level, gen, at)
+WHERE entity_key = $1 AND NOT is_gone RETURNING `+deviceColumns, key, c.IsOn, c.Level, gen, at)
 }
 
 // setNeedsPin keeps a parent's choice of whether a thing asks for the PIN.
 func setNeedsPin(ctx context.Context, q store.Querier, key string, needs bool, at time.Time) (device, error) {
 	return store.QueryOne(ctx, q, "set whether a house thing needs a PIN", scanDevice, `
-UPDATE house_devices SET needs_pin = $2, updated_at = $3 WHERE entity_key = $1 AND kind IN ('light', 'scene', 'speaker', 'lock', 'garage', 'climate') RETURNING `+deviceColumns,
+UPDATE house_devices SET needs_pin = $2, updated_at = $3 WHERE entity_key = $1 AND NOT is_gone AND kind IN ('light', 'scene', 'speaker', 'lock', 'garage', 'climate') RETURNING `+deviceColumns,
 		key, needs, at)
 }
 
@@ -121,7 +125,7 @@ func markSynced(ctx context.Context, q store.Querier, at time.Time) error {
 // holdsOnlySample says the table holds rows and every one is a seeded one.
 func holdsOnlySample(ctx context.Context, q store.Querier) (bool, error) {
 	return store.QueryOne(ctx, q, "count the seeded house rows", store.Value[bool],
-		`SELECT count(*) > 0 AND count(*) = count(*) FILTER (WHERE is_sample) FROM house_devices`)
+		`SELECT count(*) > 0 AND count(*) = count(*) FILTER (WHERE is_sample) FROM house_devices WHERE NOT is_gone`)
 }
 
 // deleteSample takes away the seeded rows, before the first real ones land.
@@ -130,35 +134,47 @@ func deleteSample(ctx context.Context, q store.Querier) error {
 }
 
 // putSynced writes what Home Assistant said of a device. A parent's choice
-// (needs_pin) is kept; a row a change made after the read began (gen) is left
-// as it is. It says whether the row changed.
+// (needs_pin) is kept, and a thing that was gone comes back as the parent
+// left it; a row a change made after the read began (gen) is left as it is.
+// It says whether the row changed.
 func putSynced(ctx context.Context, q store.Querier, d *device, gen int64) (bool, error) {
 	n, err := store.ExecCount(ctx, q, "keep a device from Home Assistant", `
-INSERT INTO house_devices (entity_key, kind, name, room_key, room_name, is_on, level, inside, track, artist, needs_pin, is_sample, updated_at)
-VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, FALSE, $12)
+INSERT INTO house_devices (entity_key, kind, name, room_key, room_name, is_on, level, inside, track, artist, needs_pin, range_low, range_high, is_gone, is_sample, updated_at)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, FALSE, FALSE, $14)
 ON CONFLICT (entity_key) DO UPDATE SET
     kind = EXCLUDED.kind, name = EXCLUDED.name, room_key = EXCLUDED.room_key, room_name = EXCLUDED.room_name,
     is_on = EXCLUDED.is_on, level = EXCLUDED.level, inside = EXCLUDED.inside, track = EXCLUDED.track,
-    artist = EXCLUDED.artist, is_sample = FALSE, updated_at = EXCLUDED.updated_at
-WHERE house_devices.changed_gen <= $13 AND (house_devices.kind, house_devices.name, house_devices.room_key, house_devices.room_name,
-    house_devices.is_on, house_devices.level, house_devices.inside, house_devices.track, house_devices.artist)
+    artist = EXCLUDED.artist, range_low = EXCLUDED.range_low, range_high = EXCLUDED.range_high,
+    is_gone = FALSE, is_sample = FALSE, updated_at = EXCLUDED.updated_at
+WHERE house_devices.changed_gen <= $15 AND (house_devices.kind, house_devices.name, house_devices.room_key, house_devices.room_name,
+    house_devices.is_on, house_devices.level, house_devices.inside, house_devices.track, house_devices.artist,
+    house_devices.range_low, house_devices.range_high, house_devices.is_gone)
     IS DISTINCT FROM (EXCLUDED.kind, EXCLUDED.name, EXCLUDED.room_key, EXCLUDED.room_name,
-    EXCLUDED.is_on, EXCLUDED.level, EXCLUDED.inside, EXCLUDED.track, EXCLUDED.artist)`,
-		d.Key, d.Kind, d.Name, d.RoomKey, d.RoomName, d.IsOn, d.Level, d.Inside, d.Track, d.Artist, d.NeedsPin, d.UpdatedAt, gen)
+    EXCLUDED.is_on, EXCLUDED.level, EXCLUDED.inside, EXCLUDED.track, EXCLUDED.artist,
+    EXCLUDED.range_low, EXCLUDED.range_high, FALSE)`,
+		d.Key, d.Kind, d.Name, d.RoomKey, d.RoomName, d.IsOn, d.Level, d.Inside, d.Track, d.Artist, d.NeedsPin, d.Low, d.High,
+		d.UpdatedAt, gen)
 	return n > 0, err
 }
 
-// deleteGone takes away what Home Assistant no longer has, except what a
-// change made after the read began put there.
-func deleteGone(ctx context.Context, q store.Querier, keep []string, gen int64) (int, error) {
-	return store.ExecCount(ctx, q, "delete what Home Assistant dropped",
-		`DELETE FROM house_devices WHERE entity_key <> ALL($1::text[]) AND changed_gen <= $2`, keep, gen)
+// markGone hides what Home Assistant no longer says, except what a change
+// made after the read began put there. The row stays with a parent's choice.
+func markGone(ctx context.Context, q store.Querier, keep []string, gen int64, at time.Time) (int, error) {
+	return store.ExecCount(ctx, q, "hide what Home Assistant dropped", `
+UPDATE house_devices SET is_gone = TRUE, updated_at = $3
+WHERE NOT is_gone AND NOT is_sample AND entity_key <> ALL($1::text[]) AND changed_gen <= $2`, keep, gen, at)
+}
+
+// holdsDevices says some device is kept, seeded or not, gone or not.
+func holdsDevices(ctx context.Context, q store.Querier) (bool, error) {
+	return store.QueryOne(ctx, q, "count the house rows", store.Value[bool], `SELECT EXISTS (SELECT 1 FROM house_devices)`)
 }
 
 // insertSample writes one seeded device.
 func insertSample(ctx context.Context, q store.Querier, d *device) error {
 	return store.Exec(ctx, q, "keep a seeded house device", `
 INSERT INTO house_devices (`+deviceColumns+`)
-VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, TRUE, $13)`,
-		d.Key, d.Kind, d.Name, d.RoomKey, d.RoomName, d.IsOn, d.Level, d.Inside, d.Track, d.Artist, d.NeedsPin, d.ChangedGen, d.UpdatedAt)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, FALSE, TRUE, $15)`,
+		d.Key, d.Kind, d.Name, d.RoomKey, d.RoomName, d.IsOn, d.Level, d.Inside, d.Track, d.Artist, d.NeedsPin, d.ChangedGen,
+		d.Low, d.High, d.UpdatedAt)
 }

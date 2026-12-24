@@ -37,6 +37,7 @@ func TestHouseSchemaRefusesBadRows(t *testing.T) {
 		{"a climate with no inside", []any{"climate.a", "climate", "Heat", nil, nil, 70, nil, foundationAt}},
 		{"a volume over a thousand", []any{"media_player.b", "speaker", "Kitchen", "kitchen", "Kitchen", 1001, nil, foundationAt}},
 		{"a name of no letters", []any{"light.d", "light", "", "kitchen", "Kitchen", nil, nil, foundationAt}},
+		{"a climate with no range", []any{"climate.b", "climate", "Heat", nil, nil, 70, 68, foundationAt}},
 		{"an entity key too short", []any{"l", "light", "Lamp", "kitchen", "Kitchen", nil, nil, foundationAt}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -45,6 +46,18 @@ func TestHouseSchemaRefusesBadRows(t *testing.T) {
 			}
 		})
 	}
+	t.Run("a range that runs backwards", func(t *testing.T) {
+		if err := db.ExecForTest(ctx, `INSERT INTO house_devices (entity_key, kind, name, is_on, level, inside, range_low, range_high, needs_pin, updated_at)
+			VALUES ('climate.c', 'climate', 'Heat', FALSE, 70, 68, 90, 50, TRUE, $1)`, foundationAt); err == nil {
+			t.Fatal("the schema should have refused this")
+		}
+	})
+	t.Run("a range on a light", func(t *testing.T) {
+		if err := db.ExecForTest(ctx, `INSERT INTO house_devices (entity_key, kind, name, room_key, room_name, is_on, range_low, range_high, needs_pin, updated_at)
+			VALUES ('light.r', 'light', 'Lamp', 'kitchen', 'Kitchen', FALSE, 50, 90, FALSE, $1)`, foundationAt); err == nil {
+			t.Fatal("the schema should have refused this")
+		}
+	})
 	t.Run("a second hub row", func(t *testing.T) {
 		if err := db.ExecForTest(ctx, `INSERT INTO house_hub (id, changes) VALUES (2, 0)`); err == nil {
 			t.Fatal("the schema should have refused this")

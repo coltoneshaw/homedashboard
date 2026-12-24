@@ -3,13 +3,16 @@ package house
 import (
 	"context"
 	"errors"
+	"fmt"
 	"net/http"
 	"net/url"
 	"strconv"
+	"time"
 
 	"github.com/danielgtaylor/huma/v2"
 
 	"github.com/coltoneshaw/homedashboard/internal/auth"
+	"github.com/coltoneshaw/homedashboard/internal/home"
 	"github.com/coltoneshaw/homedashboard/internal/kit"
 	"github.com/coltoneshaw/homedashboard/internal/outside"
 	"github.com/coltoneshaw/homedashboard/internal/store"
@@ -107,6 +110,7 @@ func (s *Service) light(ctx context.Context, in *lightInput) (*houseOutput, erro
 		return step{
 			calls: []call{{"light", service, map[string]any{"entity_id": d.Key}}},
 			set:   map[string]change{d.Key: {IsOn: &in.Body.IsOn}},
+			title: "Turned " + onOff(in.Body.IsOn) + " " + d.Name + " in " + deref(d.RoomName),
 		}, nil
 	})
 }
@@ -126,12 +130,21 @@ func (s *Service) room(ctx context.Context, in *roomInput) (*houseOutput, error)
 		keys = append(keys, lights[i].Key)
 		set[lights[i].Key] = change{IsOn: &in.Body.IsOn}
 	}
-	return s.apply(ctx, lights, step{calls: []call{{"light", service, map[string]any{"entity_id": keys}}}, set: set})
+	if err := s.sees(ctx, &lights[0]); err != nil {
+		return nil, kit.Fail(ctx, s.deps.Log, err)
+	}
+	return s.apply(ctx, lights, step{
+		calls: []call{{"light", service, map[string]any{"entity_id": keys}}}, set: set,
+		title: "Turned " + onOff(in.Body.IsOn) + " the " + deref(lights[0].RoomName) + " lights",
+	})
 }
 
 func (s *Service) scene(ctx context.Context, in *sceneInput) (*houseOutput, error) {
 	out, err := s.change(ctx, in.ID, kindScene, func(d device) (step, error) {
-		return step{calls: []call{{"scene", "turn_on", map[string]any{"entity_id": d.Key}}}, reread: true}, nil
+		return step{
+			calls: []call{{"scene", "turn_on", map[string]any{"entity_id": d.Key}}}, reread: true,
+			title: "Ran the scene " + d.Name, own: true,
+		}, nil
 	})
 	return out, err
 }
@@ -157,6 +170,7 @@ func (s *Service) speaker(ctx context.Context, in *speakerInput) (*houseOutput, 
 			})
 		}
 		st.set = map[string]change{d.Key: c}
+		st.title = "Changed " + d.Name
 		return st, nil
 	})
 }
@@ -170,7 +184,8 @@ func (s *Service) door(ctx context.Context, in *doorInput) (*houseOutput, error)
 		return step{
 			calls: []call{{"lock", service, map[string]any{"entity_id": d.Key}}},
 			set:   map[string]change{d.Key: {IsOn: &in.Body.IsLocked}},
-			log:   title + d.Name,
+			title: title + d.Name,
+			own:   true,
 		}, nil
 	})
 }
@@ -184,17 +199,22 @@ func (s *Service) garage(ctx context.Context, in *garageInput) (*houseOutput, er
 		return step{
 			calls: []call{{"cover", service, map[string]any{"entity_id": d.Key}}},
 			set:   map[string]change{d.Key: {IsOn: &in.Body.IsOpen}},
-			log:   title,
+			title: title,
+			own:   true,
 		}, nil
 	})
 }
 
 func (s *Service) thermostat(ctx context.Context, in *thermostatInput) (*houseOutput, error) {
 	return s.only(ctx, kindClimate, noThermo, func(d device) (step, error) {
+		if low, high := derefInt(d.Low), derefInt(d.High); in.Body.Target < low || in.Body.Target > high {
+			return step{}, kit.Invalid(fmt.Sprintf("Choose a temperature from %d to %d.", low, high))
+		}
 		return step{
 			calls: []call{{"climate", "set_temperature", map[string]any{"entity_id": d.Key, "temperature": in.Body.Target}}},
 			set:   map[string]change{d.Key: {Level: &in.Body.Target}},
-			log:   "Set the heat to " + strconv.Itoa(in.Body.Target),
+			title: "Set the heat to " + strconv.Itoa(in.Body.Target),
+			own:   true,
 		}, nil
 	})
 }
@@ -214,6 +234,11 @@ func (s *Service) thingPin(ctx context.Context, in *pinInput) (*houseOutput, err
 	if err != nil {
 		return nil, kit.Fail(ctx, s.deps.Log, err)
 	}
+	title := "Cleared the PIN on " + d.Name
+	if in.Body.NeedsPin {
+		title = "Set " + d.Name + " to ask for the PIN"
+	}
+	s.record(ctx, "pin", title, "", nil)
 	return s.house(ctx)
 }
 
@@ -224,12 +249,15 @@ type call struct {
 }
 
 // step is what a change does: the calls to Home Assistant, what the screens
-// read once they took, the line for the person's log, and whether the house
-// is read again because the change reaches more than it names.
+// read once they took, what to call it in Admin's Logs (names only), whether
+// it is a line in the person's own log too, and whether the house is read
+// again because the change reaches more than it names.
 type step struct {
 	calls  []call
 	set    map[string]change
-	log    string
+	title  string
+	detail string
+	own    bool
 	reread bool
 }
 
@@ -240,6 +268,9 @@ func (s *Service) change(ctx context.Context, key, kind string, plan func(device
 		if err == nil {
 			err = store.ErrNotFound
 		}
+		return nil, kit.Fail(ctx, s.deps.Log, err)
+	}
+	if err := s.sees(ctx, &d); err != nil {
 		return nil, kit.Fail(ctx, s.deps.Log, err)
 	}
 	st, err := plan(d)
@@ -261,6 +292,9 @@ func (s *Service) only(ctx context.Context, kind, missing string, plan func(devi
 		if d.Kind != kind {
 			continue
 		}
+		if err := s.sees(ctx, &d); err != nil {
+			return nil, kit.Fail(ctx, s.deps.Log, err)
+		}
 		st, err := plan(d)
 		if err != nil {
 			return nil, kit.Fail(ctx, s.deps.Log, err)
@@ -280,11 +314,11 @@ func (s *Service) apply(ctx context.Context, things []device, st step) (*houseOu
 	}
 	h, err := s.connect(ctx)
 	if err != nil {
-		return nil, kit.Fail(ctx, s.deps.Log, s.refusal(ctx, err))
+		return nil, kit.Fail(ctx, s.deps.Log, s.refuse(ctx, st, err))
 	}
 	for _, c := range st.calls {
 		if err := h.do(ctx, c.domain, c.service, c.data); err != nil {
-			return nil, kit.Fail(ctx, s.deps.Log, s.refusal(ctx, err))
+			return nil, kit.Fail(ctx, s.deps.Log, s.refuse(ctx, st, err))
 		}
 	}
 	err = s.deps.DB.InTx(ctx, func(tx store.Tx) error {
@@ -303,28 +337,84 @@ func (s *Service) apply(ctx context.Context, things []device, st step) (*houseOu
 	if err != nil {
 		return nil, kit.Fail(ctx, s.deps.Log, err)
 	}
-	if st.reread {
+	s.record(ctx, "change", st.title, st.detail, nil)
+	if st.reread && s.mayReread() {
 		if err := kit.Sync(ctx, s.deps, Key, kit.CauseManual); err != nil {
 			kit.Log(ctx, s.deps.Log).WarnContext(ctx, "house: read after a scene failed", "why", why(err))
 		}
 	}
-	if st.log != "" {
+	if st.own {
 		// A change to the house is for the whole family, so a line in the
 		// person's log carries no Thing: there is no rule that hides it.
 		if id, ok := kit.Actor(ctx); ok {
-			kit.Logs(ctx, kit.LogLine{PersonID: id, Kind: "changed", Title: st.log})
+			kit.Logs(ctx, kit.LogLine{PersonID: id, Kind: "changed", Title: st.title})
 		}
 	}
 	return s.house(ctx)
 }
 
-// house is the house as it reads now.
-func (s *Service) house(ctx context.Context) (*houseOutput, error) {
-	things, err := listDevices(ctx, s.deps.DB)
-	if err != nil {
-		return nil, kit.Fail(ctx, s.deps.Log, err)
+// rereadEvery is the least time between two reads of the house that a scene
+// forces, so a screen that runs scenes in a loop does not make the server
+// read Home Assistant in a loop.
+const rereadEvery = 5 * time.Second
+
+// mayReread says a scene may read the house again now, and notes that it did.
+func (s *Service) mayReread() bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	now := s.deps.Clock.Now()
+	if !s.reread.IsZero() && now.Sub(s.reread) < rereadEvery {
+		return false
 	}
-	return &houseOutput{Body: houseOf(things)}, nil
+	s.reread = now
+	return true
+}
+
+// sees refuses a thing in a part of the house the reader may not see as one
+// that is not there.
+func (s *Service) sees(ctx context.Context, d *device) error {
+	sight, err := kit.Sees(ctx, s.deps.DB)
+	if err != nil {
+		return err
+	}
+	if !sight.Can(true, partOf(d.Kind), thingAll) {
+		return fmt.Errorf("house: %s: %w", d.Key, store.ErrNotFound)
+	}
+	return nil
+}
+
+// record says in Admin's Logs what was done and by whom (the person, or the
+// wall: the context knows). It names things and never says where Home
+// Assistant is. A failure to write the line does not undo the change.
+func (s *Service) record(ctx context.Context, kind, title, detail string, refused error) {
+	err := kit.Record(ctx, s.deps, kit.Entry{
+		Module: ID, Kind: kind, Title: title, Detail: detail, Refused: refused != nil, Err: refused,
+	})
+	if err != nil {
+		kit.Log(ctx, s.deps.Log).WarnContext(ctx, "house: could not record a change", "why", "log write failed")
+	}
+}
+
+// refuse is the sentence for an error from Home Assistant, and a line in the
+// log that says the change did not happen.
+func (s *Service) refuse(ctx context.Context, st step, err error) error {
+	refusal := s.refusal(ctx, err)
+	var said home.Refused
+	if !errors.As(refusal, &said) {
+		// What went wrong is the platform's to log: its text names where
+		// Home Assistant is, so the line here does not carry it.
+		s.record(ctx, "change", st.title, "It failed.", errors.New("house: the change failed"))
+		return refusal
+	}
+	s.record(ctx, "change", st.title, said.Msg, refusal)
+	return refusal
+}
+
+func onOff(on bool) string {
+	if on {
+		return "on"
+	}
+	return "off"
 }
 
 // refusal is the sentence for an error from Home Assistant, and what the log

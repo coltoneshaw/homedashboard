@@ -63,6 +63,8 @@ type HouseThermostat struct {
 	ID       string `json:"id" minLength:"3" maxLength:"120"`
 	Current  int    `json:"current" doc:"Degrees inside right now."`
 	Target   int    `json:"target" doc:"Degrees the heating is set to."`
+	Min      int    `json:"min" doc:"The lowest it may be set to."`
+	Max      int    `json:"max" doc:"The highest it may be set to."`
 	NeedsPin bool   `json:"needsPin"`
 }
 
@@ -93,7 +95,8 @@ type HouseSignals struct {
 }
 
 // House is the house as the screens draw it, from what Home Assistant last
-// said. A house that has not been read yet has isConnected false and every
+// said, less any part a parent has not shown to the reader (lights, scenes,
+// speakers, cameras or signals, or the whole). A house that has not been read yet has isConnected false and every
 // list empty; that is an answer, not a refusal.
 type House struct {
 	IsConnected bool           `json:"isConnected"`
@@ -104,8 +107,13 @@ type House struct {
 	Signals     HouseSignals   `json:"signals"`
 	// Laundry and Bins are read from Home Assistant's sensors and never
 	// changed here.
-	Laundry HouseLaundry `json:"laundry"`
-	Bins    HouseBins    `json:"bins"`
+	// Each is left out when the house has no such sensor, or when the reader
+	// may not see the signals.
+	Laundry *HouseLaundry `json:"laundry,omitempty"`
+	Bins    *HouseBins    `json:"bins,omitempty"`
+	// IsMoreForParents says a part of the house was left out because a
+	// parent has not shown it to this reader.
+	IsMoreForParents bool `json:"isMoreForParents"`
 }
 
 // HouseSwitch turns a light, or every light in a room, on or off.
@@ -132,7 +140,7 @@ type HouseGarageInput struct {
 
 // HouseThermostatInput sets the heating.
 type HouseThermostatInput struct {
-	Target int `json:"target" minimum:"50" maximum:"90"`
+	Target int `json:"target" minimum:"-50" maximum:"150" doc:"Degrees, within the range the thermostat says (min and max)."`
 }
 
 // HouseThingInput says whether changing a thing asks for a parent's PIN.

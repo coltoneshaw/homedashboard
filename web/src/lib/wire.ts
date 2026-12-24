@@ -2028,6 +2028,8 @@ export interface HouseThermostat {
   id: string;
   current: number /* int */;
   target: number /* int */;
+  min: number /* int */;
+  max: number /* int */;
   needsPin: boolean;
 }
 /**
@@ -2071,7 +2073,8 @@ export interface HouseSignals {
 }
 /**
  * House is the house as the screens draw it, from what Home Assistant last
- * said. A house that has not been read yet has isConnected false and every
+ * said, less any part a parent has not shown to the reader (lights, scenes,
+ * speakers, cameras or signals, or the whole). A house that has not been read yet has isConnected false and every
  * list empty; that is an answer, not a refusal.
  */
 export interface House {
@@ -2084,9 +2087,16 @@ export interface House {
   /**
    * Laundry and Bins are read from Home Assistant's sensors and never
    * changed here.
+   * Each is left out when the house has no such sensor, or when the reader
+   * may not see the signals.
    */
-  laundry: HouseLaundry;
-  bins: HouseBins;
+  laundry?: HouseLaundry;
+  bins?: HouseBins;
+  /**
+   * IsMoreForParents says a part of the house was left out because a
+   * parent has not shown it to this reader.
+   */
+  isMoreForParents: boolean;
 }
 /**
  * HouseSwitch turns a light, or every light in a room, on or off.
