@@ -39,6 +39,9 @@ import type {
   GoalRunning,
   GoalStreak,
   GoalMark,
+  GoalYear,
+  GoalYearMark,
+  GoalLostStreak,
   GoalCatchUp,
   GoalRecord,
   GoalAsk,
@@ -1328,6 +1331,43 @@ export function goalMark(overrides: Partial<GoalMark> = {}): GoalMark {
     to: '2026-12-13',
     outcome: 'hit',
     label: 'Dec 7 to Dec 13',
+    ...overrides,
+  };
+}
+
+export function goalYearMark(overrides: Partial<GoalYearMark> = {}): GoalYearMark {
+  return {
+    from: '2026-12-07',
+    to: '2026-12-13',
+    mark: 'done',
+    inStreak: true,
+    isToday: false,
+    ...overrides,
+  };
+}
+
+export function goalLostStreak(overrides: Partial<GoalLostStreak> = {}): GoalLostStreak {
+  return { count: 6, label: 'A 6 week streak ended', ...overrides };
+}
+
+export function goalYear(overrides: Partial<GoalYear> = {}): GoalYear {
+  return {
+    marks: [
+      goalYearMark({ from: '2026-11-30', to: '2026-12-06', mark: 'streak_ended', inStreak: false }),
+      goalYearMark(),
+      goalYearMark({
+        from: '2026-12-14',
+        to: '2026-12-20',
+        mark: 'not_yet',
+        inStreak: false,
+        isToday: true,
+      }),
+    ],
+    doneCount: 1,
+    missedCount: 1,
+    skippedCount: 0,
+    awayCount: 0,
+    lostStreak: goalLostStreak(),
     ...overrides,
   };
 }
