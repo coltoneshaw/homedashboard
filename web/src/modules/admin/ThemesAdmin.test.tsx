@@ -149,6 +149,18 @@ describe('ThemesAdmin', () => {
     expect(server.sent).toEqual(['show christmas', 'follow']);
   });
 
+  it('keeps the buttons of a row in one order: Copy, then Dates, then Show now', async () => {
+    themesServer();
+    renderUi(<ThemesAdmin />, { surface: 'admin' });
+    await screen.findByText('The wall is showing Everyday');
+    const names = (theme: string) =>
+      row(theme)
+        .getAllByRole('button')
+        .map((button) => button.textContent);
+    expect(names('Christmas')).toEqual(['Copy', 'Dates', 'Show now']);
+    expect(names('Everyday')).toEqual(['Copy']);
+  });
+
   it('sets when a theme runs by itself, and stops it', async () => {
     const server = themesServer();
     renderUi(<ThemesAdmin />, { surface: 'admin' });
