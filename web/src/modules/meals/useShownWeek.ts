@@ -18,7 +18,9 @@ export function useShownWeek() {
     monday,
     thisMonday,
     isThisWeek: monday === thisMonday,
-    /** Shows the week of `day`. This week leaves the address bare. */
+    /*
+    Shows the week of `day`. This week leaves the address bare.
+    */
     show: (day: Day) => {
       const next = weekOf(day)[0] ?? thisMonday;
       setParameters(
