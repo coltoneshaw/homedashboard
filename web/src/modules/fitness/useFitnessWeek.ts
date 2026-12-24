@@ -2,7 +2,7 @@ import { queryOptions, useQuery } from '@tanstack/react-query';
 import { api } from '@/lib/api';
 import { keysFor } from '@/lib/queryKeys';
 
-const fitnessKeys = keysFor('fitness');
+export const fitnessKeys = keysFor('fitness');
 
 /**
 This week's training for each parent the reader is sent. The server decides

@@ -120,6 +120,27 @@ describe('a board a parent made', () => {
     expect(screen.queryByText('Gone to the start')).not.toBeInTheDocument();
   });
 
+  it('keeps the draft and shows the sentence when a Rename meets a name already used', async () => {
+    const user = userEvent.setup();
+    stubApi({
+      'GET /session': () => parentSession,
+      'GET /made-boards': () => ({ boards: [made('Garage')] }),
+      'GET /boards/{key}': () => board({ key: 'garage' }),
+      'GET /modules': () => ({ modules: [], widgets: [] }),
+      'PUT /made-boards/{key}': () => refuse(409, 'There is already a board called Workshop.'),
+    });
+    open('/boards/garage');
+    await user.click(await screen.findByRole('button', { name: 'Board' }));
+    const name = screen.getByRole('textbox', { name: /Name/ });
+    await user.clear(name);
+    await user.type(name, 'Workshop');
+    await user.click(screen.getByRole('button', { name: 'Rename' }));
+    expect(
+      await screen.findByText('There is already a board called Workshop.'),
+    ).toBeInTheDocument();
+    expect(screen.getByRole('textbox', { name: /Name/ })).toHaveValue('Workshop');
+  });
+
   it('goes to Today when the board it was showing is no longer sent', async () => {
     let boards = [made('Garage')];
     const { client } = (() => {
