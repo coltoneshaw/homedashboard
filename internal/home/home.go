@@ -345,10 +345,19 @@ type Pairing struct {
 	LeadPersonID, KidPersonID int64
 }
 
-// Travel is a person away from one day to another, inclusive.
+// Travel is somebody away from one day to another, inclusive. PersonID is zero
+// for a trip for the whole household: it is one entry, never one for each
+// person, so a household goal can pause for it alone. Includes asks whether it
+// covers a person on a day.
 type Travel struct {
 	PersonID int64
 	From, To dates.Date
+}
+
+// Includes says whether the trip has person away on day: a household trip has
+// everyone away.
+func (t Travel) Includes(person int64, day dates.Date) bool {
+	return (t.PersonID == 0 || t.PersonID == person) && day.Between(t.From, t.To)
 }
 
 // ChoreSource is the chores feature.
