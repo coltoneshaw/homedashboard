@@ -104,6 +104,11 @@ func presentGoal(v *view, g *scoredGoal, o presentOpts) wire.Goal {
 		out.DaysLeft = kit.Ptr(score.DaysLeft(r.DueOn, g.asOf))
 	}
 	for i, t := range g.tracks {
+		// A person who is not active is named on no read: their number is
+		// left out, as they are from every list of people.
+		if t.row.PersonID != nil && !isActive(v.people, *t.row.PersonID) {
+			continue
+		}
 		out.Tracks = append(out.Tracks, presentTrack(v, g, t, reads[i], o))
 	}
 	return out

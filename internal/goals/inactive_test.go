@@ -53,6 +53,9 @@ func TestAnInactivePersonIsNotNamedOnAGoal(t *testing.T) {
 					t.Errorf("goal %d: people %+v name Wren", id, g.People)
 				}
 				for _, tr := range g.Tracks {
+					if tr.PersonID != nil && *tr.PersonID == gone {
+						t.Errorf("goal %d: track %d is Wren's", id, tr.TrackID)
+					}
 					if slices.Contains(tr.Can.LogPersonIDs, gone) {
 						t.Errorf("goal %d: track %d may be logged by Wren: %v", id, tr.TrackID, tr.Can.LogPersonIDs)
 					}
