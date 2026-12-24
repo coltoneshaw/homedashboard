@@ -87,7 +87,15 @@ func (s *Server) updateSettings(ctx context.Context, in *updateSettingsInput) (*
 			Latitude:     cur.Latitude,
 			Longitude:    cur.Longitude,
 
-			HouseholdName: cur.HouseholdName,
+			HouseholdName:  cur.HouseholdName,
+			OnboardingStep: cur.OnboardingStep,
+		}
+		if in.Body.OnboardingStep != nil {
+			next := *in.Body.OnboardingStep
+			if cur.OnboardingStep == store.OnboardingDone && next != store.OnboardingDone {
+				return store.SettingsParams{}, kit.RefuseAs("onboarding_done", "Setup is finished and stays finished.")
+			}
+			p.OnboardingStep = next
 		}
 		if name != nil {
 			p.HouseholdName = *name
@@ -145,12 +153,22 @@ func cleanHouseholdName(raw string) (string, error) {
 		return "", nil
 	}
 	if !strings.ContainsFunc(name, func(r rune) bool { return unicode.IsLetter(r) || unicode.IsDigit(r) }) {
-		return "", kit.Invalid("The household name needs a letter or a number.")
+		return "", householdNameInvalid("The household name needs a letter or a number.", name)
 	}
 	if len([]rune(name)) > householdNameMax {
-		return "", kit.Invalid("The household name is 40 characters at most.")
+		return "", householdNameInvalid("The household name is 40 characters at most.", name)
 	}
 	return name, nil
+}
+
+// householdNameInvalid is the 422 for a household name, with the field named
+// (errors[].location is body.householdName) so a screen can mark the field
+// without reading the sentence. The same answer from every route that takes
+// the name.
+func householdNameInvalid(sentence, value string) error {
+	return huma.Error422UnprocessableEntity(sentence, &huma.ErrorDetail{
+		Message: sentence, Location: "body.householdName", Value: value,
+	})
 }
 
 // recordHouseholdName writes one line into Admin's log when the name changed.

@@ -126,6 +126,10 @@ func (s *Server) toWireSession(ctx context.Context, id auth.Identity) (wire.Sess
 			out.IdleSeconds = *d.IdleSeconds
 		}
 	}
+	if p.Parent() {
+		out.OnboardingStep = local.Settings.OnboardingStep
+		out.OnboardingPending = local.Settings.OnboardingStep != store.OnboardingDone
+	}
 	if p.PersonID != 0 {
 		out.PersonID = kit.Ptr(p.PersonID)
 	}
