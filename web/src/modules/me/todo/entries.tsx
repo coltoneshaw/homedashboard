@@ -55,8 +55,8 @@ function doneWords(
 ): string {
   const by =
     todo.doneBy === todo.personId ? undefined : people.find((each) => each.id === todo.doneBy);
-  const at =
-    timezone !== undefined && todo.doneAt !== undefined ? timeOf(todo.doneAt, timezone) : undefined;
+  let at: string | undefined;
+  if (timezone !== undefined && todo.doneAt !== undefined) at = timeOf(todo.doneAt, timezone);
   if (by && at) return `Done by ${by.name}, ${at}`;
   if (by) return `Done by ${by.name}`;
   return at ? `Done, ${at}` : 'Done';
