@@ -16,12 +16,21 @@ for one (`requestIdleCallback`), and `runIdle` gives it.
 const idle = { asked: new Map<number, () => void>(), next: 1 };
 
 function runIdle() {
-  const due = [...idle.asked.values()];
-  idle.asked.clear();
+  const due = idle.asked;
+  idle.asked = new Map();
   act(() => {
-    for (const start of due) start();
+    for (const start of due.values()) start();
   });
 }
+
+/**
+An answer that never comes.
+*/
+function never() {
+  return new Promise<never>(() => undefined);
+}
+
+const byName = (a: string, b: string) => a.localeCompare(b);
 
 const kid: Partial<Session> = { kind: 'pin', canAdmin: false, personId: 3, role: 'kid' };
 
@@ -32,8 +41,7 @@ of the boards, the calendar and the grocery list is counted, with who asked.
 function wallServer({
   mealsFor = ['wall', 'kid'],
   isModulesHeld = false,
-  isSessionHeld = false,
-}: { mealsFor?: string[]; isModulesHeld?: boolean; isSessionHeld?: boolean } = {}) {
+}: { mealsFor?: string[]; isModulesHeld?: boolean } = {}) {
   const wall = {
     who: 'wall',
     asked: [] as string[],
@@ -45,17 +53,12 @@ function wallServer({
     { ...module, id: 'calendar', name: 'Calendar', pages: ['/calendar'] },
     { ...module, id: 'meals', name: 'Meals', pages: mealsFor.includes(who) ? ['/meals'] : [] },
   ];
-  const never = () => new Promise<never>(() => undefined);
   const note = (path: string) => {
     wall.asked.push(path);
   };
   stubApi({
     'GET /session': () =>
-      isSessionHeld
-        ? never()
-        : session(
-            wall.who === 'kid' ? kid : { kind: 'device', deviceKind: 'wall', canAdmin: false },
-          ),
+      session(wall.who === 'kid' ? kid : { kind: 'device', deviceKind: 'wall', canAdmin: false }),
     'GET /modules': () => (isModulesHeld ? never() : { modules: modulesFor(wall.who) }),
     'GET /people': () => personList(),
     'GET /themes': () => ({ active: 'everyday', shown: '', themes: [] }),
@@ -90,6 +93,23 @@ function wallServer({
 const dock = () => within(screen.getByRole('navigation', { name: 'Screens' }));
 
 /**
+Today's own reads are in and every effect has run: a pass that is coming has
+asked for its idle moment by now.
+*/
+async function settled(wall: { asked: string[] }) {
+  await waitFor(() => {
+    expect(wall.asked).toContain('boards/today');
+  });
+  for (let round = 0; round < 5; round += 1) {
+    await act(async () => {
+      await new Promise((resolve) => {
+        setTimeout(resolve, 0);
+      });
+    });
+  }
+}
+
+/**
 Today drawn and quiet: its own reads are in, and the pass is waiting for an
 idle moment.
 */
@@ -117,6 +137,7 @@ describe('the boards behind the dock', () => {
 
   afterEach(() => {
     vi.unstubAllGlobals();
+    Reflect.deleteProperty(navigator, 'connection');
   });
 
   it('are fetched in one pass once Today has drawn, and Calendar then asks nothing', async () => {
@@ -141,7 +162,7 @@ describe('the boards behind the dock', () => {
       wall.asked
         .slice(before)
         .filter((asked) => !todays.has(asked))
-        .toSorted(),
+        .toSorted(byName),
     ).toEqual(
       [
         'boards/calendar',
@@ -151,7 +172,7 @@ describe('the boards behind the dock', () => {
         'groceries',
         'settings/calendar',
         'stock',
-      ].toSorted(),
+      ].toSorted(byName),
     );
     const warmed = wall.asked.length;
     await userEvent.click(dock().getByRole('link', { name: 'Calendar' }));
@@ -182,7 +203,7 @@ describe('the boards behind the dock', () => {
     act(() => {
       setIdle(true);
     });
-    runIdle();
+    // The pass that was waiting is called off, and none waits while idle.
     expect(idle.asked.size).toBe(0);
     expect(wall.asked).not.toContain('groceries');
     act(() => {
@@ -220,16 +241,25 @@ describe('the boards behind the dock', () => {
     expect(wall.asked).not.toContain('boards/meals');
   });
 
-  it.each([
-    { held: 'the server has not said which pages', server: { isModulesHeld: true } },
-    { held: 'nobody knows who is here yet', server: { isSessionHeld: true } },
-  ])('wait while $held', async ({ server }) => {
-    const wall = wallServer(server);
+  it('wait while the server has not said which pages, even with a dock kept from before', async () => {
+    const wall = wallServer({ isModulesHeld: true });
+    // What the server said to the bare wall last time: the dock is drawn at once.
+    const module = { about: '', isEnabled: true, isCore: false };
+    localStorage.setItem(
+      'wall.modules',
+      JSON.stringify({
+        nobody: [
+          { ...module, id: 'today', name: 'Today', isCore: true, pages: ['/today'] },
+          { ...module, id: 'calendar', name: 'Calendar', pages: ['/calendar'] },
+          { ...module, id: 'meals', name: 'Meals', pages: ['/meals'] },
+        ],
+      }),
+    );
+    localStorage.setItem('wall.modules.reader', 'nobody');
     renderUi(<App />, { route: '/today' });
-    await act(async () => {
-      await Promise.resolve();
-    });
-    runIdle();
+    expect(await dock().findByRole('link', { name: 'Meals' })).toBeVisible();
+    await settled(wall);
+    // No pass is waiting to start.
     expect(idle.asked.size).toBe(0);
     expect(wall.asked).not.toContain('boards/calendar');
   });
@@ -238,7 +268,10 @@ describe('the boards behind the dock', () => {
     {
       why: 'the browser asks to save data',
       set: () => {
-        vi.stubGlobal('navigator', { ...navigator, connection: { saveData: true } });
+        Object.defineProperty(navigator, 'connection', {
+          value: { saveData: true },
+          configurable: true,
+        });
       },
     },
     {
@@ -252,7 +285,8 @@ describe('the boards behind the dock', () => {
     const wall = wallServer();
     renderUi(<App />, { route: '/today' });
     expect(await dock().findByRole('link', { name: 'Meals' })).toBeVisible();
-    runIdle();
+    await settled(wall);
+    // No pass is waiting to start.
     expect(idle.asked.size).toBe(0);
     expect(wall.asked).not.toContain('boards/calendar');
   });

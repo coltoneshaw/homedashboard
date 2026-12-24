@@ -76,8 +76,9 @@ export function useWarm(): (to: string) => void {
   const isParent = session?.role === 'parent';
   // Only what the server said to this reader: until it answers, nothing.
   const boards = said.data ? warmableOf(modules) : [];
-  const isWanted =
-    isVisible && !isIdle && reader !== undefined && boards.length > 0 && !isSavingData();
+  // No reader yet needs no check: the shell draws no Screen, and so no dock,
+  // until the session has answered.
+  const isWanted = isVisible && !isIdle && boards.length > 0 && !isSavingData();
   const options = { widget, now, isParent };
   const named = boards.map((board) => board.key).join(' ');
 

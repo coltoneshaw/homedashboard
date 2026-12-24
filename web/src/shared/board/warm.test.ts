@@ -151,4 +151,67 @@ describe('warming a board', () => {
     expect(client.getQueryData(['test', 'read', 0])).toBeUndefined();
     expect(client.getQueryData(['test', 'read', 1])).toBeUndefined();
   });
+
+  it('starts no read when the reader changed while its arrangement was asked', async () => {
+    let answer: (() => void) | undefined;
+    stubApi({
+      'GET /boards/{key}': () =>
+        new Promise<Response>((resolve) => {
+          answer = () => {
+            resolve(refuse(404, 'Nobody has arranged this board.'));
+          };
+        }),
+    });
+    const client = new QueryClient();
+    const { state, made } = reads(2);
+    const { board, widget } = boardOf(made);
+    const warming = warmBoard(client, board, {
+      widget,
+      now,
+      isParent: false,
+      turn: readerTurn(client),
+    });
+    await new Promise((resolve) => {
+      setTimeout(resolve, 0);
+    });
+    nextReaderTurn(client);
+    answer?.();
+    await settle(state);
+    await warming;
+    expect(state.done).toBe(0);
+  });
+
+  it('keeps to two reads at a time for a client, however many boards are warmed at once', async () => {
+    stubApi({ 'GET /boards/{key}': () => refuse(404, 'Nobody has arranged this board.') });
+    const client = new QueryClient();
+    const { state, made } = reads(6);
+    const first = boardOf(made.slice(0, 3));
+    const second = boardOf(made.slice(3));
+    const options = { now, isParent: false, turn: readerTurn(client) };
+    const warming = Promise.all([
+      warmBoard(client, first.board, { ...options, widget: first.widget }),
+      warmBoard(client, { ...second.board, key: 'other' }, { ...options, widget: second.widget }),
+    ]);
+    await settle(state);
+    await warming;
+    expect(state.done).toBe(6);
+    expect(state.most).toBe(2);
+  });
+
+  it('asks a read that fails once, though the client asks twice for a tile', async () => {
+    stubApi({ 'GET /boards/{key}': () => refuse(404, 'Nobody has arranged this board.') });
+    const client = new QueryClient({ defaultOptions: { queries: { retry: 1, retryDelay: 0 } } });
+    let tries = 0;
+    const { board, widget } = boardOf([
+      tileRead({
+        queryKey: ['test', 'failing'],
+        queryFn: () => {
+          tries += 1;
+          return Promise.reject(new Error('server error'));
+        },
+      }),
+    ]);
+    await warmBoard(client, board, { widget, now, isParent: false, turn: readerTurn(client) });
+    expect(tries).toBe(1);
+  });
 });
