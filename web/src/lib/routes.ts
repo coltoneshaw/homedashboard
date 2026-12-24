@@ -7,6 +7,7 @@
 
 import type {
   AddMealGrocery,
+  AddMealRecipeToList,
   AddMealStock,
   ApiTokenCreated,
   ApiTokenInput,
@@ -85,6 +86,7 @@ import type {
   MealPlan,
   MealPlanDay,
   MealRecipe,
+  MealRecipeAdded,
   MealRecipeList,
   MealStockItem,
   MealStockList,
@@ -242,6 +244,7 @@ export interface Routes {
   'GET /meals/groceries': { response: MealGroceryList };
   'POST /meals/groceries': { body: AddMealGrocery; response: MealGroceryItem };
   'DELETE /meals/groceries/done': { response: void };
+  'POST /meals/groceries/from-recipe': { body: AddMealRecipeToList; response: MealRecipeAdded };
   'DELETE /meals/groceries/{id}': { path: { id: number }; response: void };
   'DELETE /meals/groceries/{id}/done': { path: { id: number }; response: void };
   'PUT /meals/groceries/{id}/done': { path: { id: number }; response: void };
@@ -388,6 +391,7 @@ export const routeTopics: { readonly [R in keyof Routes]?: readonly string[] } =
   'PUT /made-boards/{key}': ['dashboard', 'visibility'],
   'POST /meals/groceries': ['meals', 'today'],
   'DELETE /meals/groceries/done': ['meals', 'today'],
+  'POST /meals/groceries/from-recipe': ['meals', 'today'],
   'DELETE /meals/groceries/{id}': ['meals', 'today'],
   'DELETE /meals/groceries/{id}/done': ['meals', 'today'],
   'PUT /meals/groceries/{id}/done': ['meals', 'today'],

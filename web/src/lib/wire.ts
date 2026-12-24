@@ -2470,6 +2470,29 @@ export interface AddMealGrocery {
   forDate?: string;
 }
 /**
+ * AddMealRecipeToList is the body of POST /api/v1/meals/groceries/from-recipe.
+ * IngredientIds left out means every ingredient; the ids are the ones the
+ * recipe was last read with, and a recipe the source has replaced since no
+ * longer has them.
+ */
+export interface AddMealRecipeToList {
+  recipeId: number /* int64 */;
+  date?: string;
+  servings?: number /* int */;
+  ingredientIds?: number /* int64 */[];
+}
+/**
+ * MealRecipeAdded is the answer from POST /api/v1/meals/groceries/from-recipe.
+ * Items are the list items the add made or grew, as they are now, in the order
+ * of the recipe's ingredients. Unscaled names the lines added as written because
+ * they have no amount to scale; it is empty unless servings differ from the
+ * recipe's own.
+ */
+export interface MealRecipeAdded {
+  items: MealGroceryItem[];
+  unscaled: string[];
+}
+/**
  * MealStockItem is one thing in the house. Count is above 0 on a read; the
  * answer to a count that reached zero is the row as it was, with count 0, and
  * the row is gone after.

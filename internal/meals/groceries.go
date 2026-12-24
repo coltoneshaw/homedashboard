@@ -54,6 +54,7 @@ func (s *Service) registerGroceryRoutes(api huma.API) {
 			"addedBy is the person signed in and is absent at a bare wall. "+
 			"Ticked items older than 14 days are removed on the way."),
 		kit.Tells(eventGroceryAdded, ID, "today")), s.addGrocery)
+	s.registerFromRecipeRoute(api)
 	huma.Register(api, kit.Op("tick-meal-grocery", http.MethodPut, "/meals/groceries/{id}/done", "Tick an item off", "Meals", auth.CapWall,
 		kit.Status(http.StatusNoContent),
 		kit.Describe("Marks the item got, by the person signed in. 204 when it is ticked already."),
@@ -135,10 +136,10 @@ func lockGroceries(ctx context.Context, tx store.Tx) error {
 // insertGrocery adds an item unless the list is full. ErrNotFound when it is.
 func insertGrocery(ctx context.Context, q store.Querier, g *grocery, at time.Time) (grocery, error) {
 	return store.QueryOne(ctx, q, "insert grocery", scanGrocery, `
-		INSERT INTO grocery_items (name, quantity_milli, unit, store, note, for_date, added_by_id, created_at)
-		SELECT $1, $2, $3, $4, $5, $6, $7, $8
-		WHERE (SELECT count(*) FROM grocery_items WHERE ticked_at IS NULL) < $9
-		RETURNING `+groceryColumns, g.Name, g.Milli, g.Unit, g.Store, g.Note, g.ForDate, g.AddedBy, at, MaxOpenGroceries)
+		INSERT INTO grocery_items (name, quantity_milli, unit, store, note, recipe_id, for_date, added_by_id, created_at)
+		SELECT $1, $2, $3, $4, $5, $6, $7, $8, $9
+		WHERE (SELECT count(*) FROM grocery_items WHERE ticked_at IS NULL) < $10
+		RETURNING `+groceryColumns, g.Name, g.Milli, g.Unit, g.Store, g.Note, g.RecipeID, g.ForDate, g.AddedBy, at, MaxOpenGroceries)
 }
 
 // toGroceryWire builds the wire item.
