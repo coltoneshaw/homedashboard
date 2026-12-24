@@ -2537,9 +2537,17 @@
         "additionalProperties": false,
         "properties": {
           "reps": {
+            "description": "Reps done. Left out for a timed set.",
             "format": "int64",
             "maximum": 100,
-            "minimum": 1,
+            "minimum": 0,
+            "type": "integer"
+          },
+          "seconds": {
+            "description": "Seconds held, in place of reps. Left out for a set of reps.",
+            "format": "int64",
+            "maximum": 3600,
+            "minimum": 0,
             "type": "integer"
           },
           "tenthPounds": {
@@ -2551,7 +2559,6 @@
           }
         },
         "required": [
-          "reps",
           "tenthPounds"
         ],
         "type": "object"
@@ -2666,6 +2673,10 @@
             "format": "int64",
             "type": "integer"
           },
+          "note": {
+            "description": "What the person wrote about it. Empty when they wrote nothing.",
+            "type": "string"
+          },
           "paceSeconds": {
             "description": "Seconds per mile, for a run.",
             "format": "int64",
@@ -2694,7 +2705,8 @@
           "personId",
           "day",
           "kind",
-          "title"
+          "title",
+          "note"
         ],
         "type": "object"
       },
@@ -2733,6 +2745,61 @@
         ],
         "type": "object"
       },
+      "FitnessWorkoutEdit": {
+        "additionalProperties": false,
+        "properties": {
+          "day": {
+            "description": "YYYY-MM-DD, today or an earlier day.",
+            "type": "string"
+          },
+          "hundredthMiles": {
+            "format": "int64",
+            "maximum": 10000,
+            "minimum": 0,
+            "type": "integer"
+          },
+          "lifts": {
+            "items": {
+              "$ref": "#/components/schemas/FitnessLift"
+            },
+            "maxItems": 20,
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "note": {
+            "maxLength": 500,
+            "type": "string"
+          },
+          "seconds": {
+            "format": "int64",
+            "maximum": 172800,
+            "minimum": 0,
+            "type": "integer"
+          },
+          "splits": {
+            "description": "Seconds for each whole mile, in order, each from 1 to 7200, and no more than one for each started mile.",
+            "items": {
+              "format": "int64",
+              "type": "integer"
+            },
+            "maxItems": 100,
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "title": {
+            "maxLength": 60,
+            "type": "string"
+          }
+        },
+        "required": [
+          "day"
+        ],
+        "type": "object"
+      },
       "FitnessWorkoutInput": {
         "additionalProperties": false,
         "properties": {
@@ -2762,6 +2829,10 @@
               "array",
               "null"
             ]
+          },
+          "note": {
+            "maxLength": 500,
+            "type": "string"
           },
           "personId": {
             "format": "int64",
@@ -14254,6 +14325,76 @@
           "Fitness"
         ],
         "x-module": "fitness"
+      },
+      "put": {
+        "description": "Needs a parent: a parent's PIN, a parent signed in through the proxy, or a service token with the admin scope.\n\nReplaces a workout's day, name, note, distance, time, miles one by one and exercises with the body; what is left out is taken away. The person and the kind never change, and where it came from (a Strava link included) is kept. A workout read from Strava keeps its day, name, distance and time (422 for a change), and its note, miles one by one and exercises can be edited. The same 422s as logging one. Any parent may edit either parent's (kit.ActFor); 404 when there is none. Adds a line to the person's log, with no weight or pace in it.",
+        "operationId": "edit-fitness-workout",
+        "parameters": [
+          {
+            "description": "The id of the thing.",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "description": "The id of the thing.",
+              "format": "int64",
+              "minimum": 1,
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FitnessWorkoutEdit"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FitnessWorkoutDetail"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "device": []
+          },
+          {
+            "sso": []
+          },
+          {
+            "serviceToken": []
+          }
+        ],
+        "summary": "Change a run or a lift whole",
+        "tags": [
+          "Fitness"
+        ],
+        "x-event": "fitness.changed",
+        "x-module": "fitness",
+        "x-topics": [
+          "fitness"
+        ]
       }
     },
     "/goal-containers": {
