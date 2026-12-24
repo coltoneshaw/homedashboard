@@ -32,6 +32,7 @@ export function useMadeBoardDock(): { items: readonly DockItem[]; dialog: React.
       to: '/new-board',
       label: 'New board',
       icon: IconPlus,
+      isMore: true,
       onPress: () => {
         parent.ask(() => {
           setIsOpen(true);

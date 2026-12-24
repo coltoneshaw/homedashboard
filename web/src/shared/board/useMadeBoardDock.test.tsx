@@ -1,8 +1,8 @@
-import { screen, within } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 import type { MadeBoard } from '@/lib/wire';
-import { renderUi, stubApi } from '@/test/renderUi';
+import { refuse, renderUi, stubApi } from '@/test/renderUi';
 import { session } from '@/test/wireFixtures';
 import { Screen } from './Screen';
 
@@ -31,17 +31,31 @@ function draw(who: ReturnType<typeof session>, boards: MadeBoard[], sent: unknow
   );
 }
 
+const parentSession = session({ kind: 'pin', personId: 1, canAdmin: true });
+
+async function openMore() {
+  const dock = await screen.findByRole('navigation', { name: 'Screens' });
+  await within(dock).findByRole('link', { name: /Board 0/ }, { timeout: 5000 });
+  await userEvent.click(within(dock).getByRole('button', { name: /More/ }));
+}
+
 describe('the dock and the boards a parent made', () => {
   it.each([
-    ['a parent', session({ kind: 'pin', personId: 1, canAdmin: true }), true],
+    ['a parent', parentSession, true],
+    ['an enrolled wall nobody is signed in at', session({ kind: 'device', canAdmin: false }), true],
     ['a kid', session({ kind: 'pin', personId: 3, canAdmin: false }), false],
-    ['nobody on a pad', session({ kind: 'none', authenticated: false }), false],
-  ])('shows %s New board only if they may make one', async (_who, who, isOffered) => {
+    ['a screen nobody enrolled', session({ kind: 'none', authenticated: false }), false],
+  ])('offers %s New board, under More, only if they may make one', async (_who, who, isOffered) => {
     draw(who, made(1));
     const dock = await screen.findByRole('navigation', { name: 'Screens' });
     await within(dock).findByRole('link', { name: /Board 0/ }, { timeout: 5000 });
-    if (isOffered) expect(within(dock).getByRole('button', { name: /New board/ })).toBeVisible();
-    else expect(within(dock).queryByRole('button', { name: /New board/ })).not.toBeInTheDocument();
+    expect(within(dock).queryByRole('button', { name: /New board/ })).not.toBeInTheDocument();
+    if (!isOffered) {
+      expect(within(dock).queryByRole('button', { name: /More/ })).not.toBeInTheDocument();
+      return;
+    }
+    await userEvent.click(within(dock).getByRole('button', { name: /More/ }));
+    expect(await screen.findByRole('button', { name: /New board/ })).toBeVisible();
   });
 
   it('names three boards and keeps the rest under More', async () => {
@@ -56,11 +70,51 @@ describe('the dock and the boards a parent made', () => {
   it('makes a board from a name and who sees it', async () => {
     const user = userEvent.setup();
     const sent: unknown[] = [];
-    draw(session({ kind: 'pin', personId: 1, canAdmin: true }), [], sent);
+    draw(parentSession, made(1), sent);
+    await openMore();
     await user.click(await screen.findByRole('button', { name: /New board/ }));
     await user.type(await screen.findByRole('textbox', { name: /Name/ }), 'Garage');
     await user.click(screen.getByRole('button', { name: 'Make the board' }));
-    await screen.findByRole('button', { name: /New board/ });
-    expect(sent).toEqual([{ name: 'Garage', everyone: false }]);
+    await waitFor(() => {
+      expect(sent).toEqual([{ name: 'Garage', everyone: false }]);
+    });
+  });
+
+  it('asks a parent for the PIN on an enrolled wall before the form', async () => {
+    const user = userEvent.setup();
+    draw(session({ kind: 'device', canAdmin: false }), made(1));
+    await openMore();
+    await user.click(await screen.findByRole('button', { name: /New board/ }));
+    expect(await screen.findByRole('dialog', { name: /PIN, to make a board/ })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Make the board' })).not.toBeInTheDocument();
+  });
+
+  it("shows the server's words when it refuses, and not again once the form is reopened", async () => {
+    const user = userEvent.setup();
+    stubApi({
+      'GET /session': () => parentSession,
+      'GET /modules': () => ({ modules: [] }),
+      'GET /made-boards': () => ({ boards: made(1) }),
+      'POST /made-boards': () =>
+        refuse(409, 'There is already a board with that name. Try another'),
+    });
+    renderUi(
+      <Screen active="/today" header={<h1>Today</h1>}>
+        <p>The page</p>
+      </Screen>,
+      { route: '/today' },
+    );
+    await openMore();
+    await user.click(await screen.findByRole('button', { name: /New board/ }));
+    await user.type(await screen.findByRole('textbox', { name: /Name/ }), 'Board 0');
+    await user.click(screen.getByRole('button', { name: 'Make the board' }));
+    expect(
+      await screen.findByText('There is already a board with that name. Try another'),
+    ).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Cancel' }));
+    await openMore();
+    await user.click(await screen.findByRole('button', { name: /New board/ }));
+    await screen.findByRole('textbox', { name: /Name/ });
+    expect(screen.queryByText(/already a board/)).not.toBeInTheDocument();
   });
 });

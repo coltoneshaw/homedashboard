@@ -25,6 +25,12 @@ export function NewBoardDialog({ opened, onClose }: { opened: boolean; onClose: 
   const navigate = useNavigate();
   const make = useMakeBoard();
   const [draft, setDraft] = useState<Draft>({ name: '', who: PARENTS });
+  const [wasOpen, setWasOpen] = useState(opened);
+  // A refusal belongs to the try it answered: opening or closing the form clears it.
+  if (wasOpen !== opened) {
+    setWasOpen(opened);
+    make.reset();
+  }
   return (
     <Dialog opened={opened} onClose={onClose} title="New board">
       <Form
