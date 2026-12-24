@@ -9,7 +9,7 @@ only when not even the page being shown fits.
    their face (its name is still read out).
 3. The other faces go under Who; the pill stays.
 4. Talk to me and Read to me, when the screen has them, move under More.
-5. The page links lose their words, and so does More, which is drawn as a tab: its dots with the word under them.
+5. The page links lose their words, and so does More, which is drawn as a tab: its dots with the word under them. Words come back to the page being shown first, then to the links from the start, for as long as the room left allows (`wordsFor`): a dock never leaves room empty that a word would use.
 
 Talk to me and Read to me are icons at every width, and are drawn only when
 the screen gives the dock something for them to do. More is the last tab in
@@ -75,4 +75,37 @@ export function areFacesTouching(
     const next = sorted[index + 1];
     return next !== undefined && box.right + clear > next.left;
   });
+}
+
+/**
+Which of the links in the row get their words back at the last step, by index.
+`quiet` and `full` are each link's width without and with its words; `shown`
+is the row fitLinks chose from the quiet widths. The page being shown goes
+first, then the rest in order, and it stops at the first that does not fit,
+so the row never has a gap a word could have filled.
+*/
+export function wordsFor(
+  full: readonly number[],
+  quiet: readonly number[],
+  shown: readonly number[],
+  room: number,
+  gap: number,
+  active: number,
+): number[] {
+  const widthAt = (list: readonly number[], index: number) => list[index] ?? 0;
+  const base =
+    shown.reduce((total, index) => total + widthAt(quiet, index), 0) +
+    gap * Math.max(shown.length - 1, 0);
+  let spare = room - base;
+  const order = shown.includes(active)
+    ? [active, ...shown.filter((index) => index !== active)]
+    : [...shown];
+  const words: number[] = [];
+  for (const index of order) {
+    const extra = widthAt(full, index) - widthAt(quiet, index);
+    if (extra > spare) break;
+    spare -= extra;
+    words.push(index);
+  }
+  return words;
 }
