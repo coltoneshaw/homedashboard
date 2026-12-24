@@ -151,8 +151,10 @@ func (s *Service) speaker(ctx context.Context, in *speakerInput) (*houseOutput, 
 			st.calls = append(st.calls, call{"media_player", service, map[string]any{"entity_id": d.Key}})
 		}
 		if in.Body.Volume != nil {
-			st.calls = append(st.calls, call{"media_player", "volume_set",
-				map[string]any{"entity_id": d.Key, "volume_level": float64(*in.Body.Volume) / 100}})
+			st.calls = append(st.calls, call{
+				"media_player", "volume_set",
+				map[string]any{"entity_id": d.Key, "volume_level": float64(*in.Body.Volume) / 100},
+			})
 		}
 		st.set = map[string]change{d.Key: c}
 		return st, nil
