@@ -141,14 +141,11 @@ func (s *Server) personGone(ctx context.Context, sight kit.Sight, key string) (b
 	if owner == 0 || sight.Parent() {
 		return false, nil
 	}
-	person, err := s.db.PersonGet(ctx, owner)
+	_, err := kit.ActivePerson(ctx, s.db, owner)
 	if errors.Is(err, store.ErrNotFound) {
 		return true, nil
 	}
-	if err != nil {
-		return false, err
-	}
-	return !person.Active, nil
+	return false, err
 }
 
 // unarranged is the answer for a board with no arrangement for its reader.
