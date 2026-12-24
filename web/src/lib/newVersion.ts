@@ -16,6 +16,11 @@ server that never serves it whole costs less and less, never more.
 const LONGEST_WAIT = 300_000;
 const PREPARE_WAITS: readonly number[] = [15_000, 60_000, LONGEST_WAIT];
 
+/**
+Where a tap on Update is.
+*/
+export type UpdateStatus = 'idle' | 'getting' | 'failed';
+
 interface State {
   /**
   The version this page is: the one the server wrote into the page it
@@ -31,9 +36,10 @@ interface State {
   */
   isOverdue: boolean;
   /**
-  Update was tapped and the new version is still on its way down.
+  Where a tap on Update is: none, getting the new version down, or that try
+  failed (a plain line and Try again, never a wait forever).
   */
-  isGetting: boolean;
+  update: UpdateStatus;
 }
 
 /**
@@ -70,8 +76,12 @@ const store: {
   Update was tapped before the version was ready: reload once it is.
   */
   wantsNow: boolean;
+  /**
+  How many writes are on their way, from the shell's query client.
+  */
+  writes: () => number;
 } = {
-  state: { loaded: stamped(), seen: undefined, isOverdue: false, isGetting: false },
+  state: { loaded: stamped(), seen: undefined, isOverdue: false, update: 'idle' },
   waitingSince: undefined,
   lastInput: Date.now(),
   askedAt: undefined,
@@ -81,6 +91,7 @@ const store: {
   failures: 0,
   nextTryAt: undefined,
   wantsNow: false,
+  writes: () => 0,
 };
 const listeners = new Set<() => void>();
 
@@ -118,7 +129,7 @@ export function resetNewVersion() {
   store.failures = 0;
   store.nextTryAt = undefined;
   store.wantsNow = false;
-  set({ loaded: stamped(), seen: undefined, isOverdue: false, isGetting: false });
+  set({ loaded: stamped(), seen: undefined, isOverdue: false, update: 'idle' });
 }
 
 /**
@@ -134,7 +145,7 @@ export function noteServerVersion(version: string) {
   if (version === store.state.loaded) {
     store.waitingSince = undefined;
     store.wantsNow = false;
-    set({ ...store.state, seen: undefined, isOverdue: false, isGetting: false });
+    set({ ...store.state, seen: undefined, isOverdue: false, update: 'idle' });
     return;
   }
   if (version !== store.state.seen) set({ ...store.state, seen: version, isOverdue: false });
@@ -214,6 +225,10 @@ function prepare(version: string, isAsked = false) {
     if (store.preparing === version) store.preparing = undefined;
     if (store.state.seen !== version) return;
     if (!isReady) {
+      if (store.wantsNow) {
+        store.wantsNow = false;
+        set({ ...store.state, update: 'failed' });
+      }
       const wait =
         PREPARE_WAITS[Math.min(store.failures, PREPARE_WAITS.length - 1)] ?? LONGEST_WAIT;
       store.failures += 1;
@@ -221,7 +236,10 @@ function prepare(version: string, isAsked = false) {
       return;
     }
     store.readyFor = version;
-    if (store.wantsNow) updateNow();
+    // Asked for with a tap, maybe minutes ago: not over a dialog, a PIN
+    // entry or a field in use. Then it is left to the timer, which reloads
+    // once that is over, and the button still says Getting the update.
+    if (store.wantsNow && !isBusy(store.writes())) updateNow();
   });
 }
 
@@ -237,7 +255,7 @@ export function updateNow() {
   const { seen } = store.state;
   if (seen !== undefined && store.readyFor !== seen) {
     store.wantsNow = true;
-    if (!store.state.isGetting) set({ ...store.state, isGetting: true });
+    if (store.state.update !== 'getting') set({ ...store.state, update: 'getting' });
     prepare(seen, true);
     return;
   }
@@ -269,6 +287,12 @@ export function useReloadOnNewVersion(path?: string) {
     if (isPending(store.state) && isReady(store.state) && !isBusy(client.isMutating())) updateNow();
   }, [client, path]);
   useEffect(() => {
+    store.writes = () => client.isMutating();
+    return () => {
+      store.writes = () => 0;
+    };
+  }, [client]);
+  useEffect(() => {
     const events = ['pointerdown', 'keydown', 'wheel', 'input'] as const;
     for (const name of events) document.addEventListener(name, touch, { capture: true });
     return () => {
@@ -282,8 +306,9 @@ export function useReloadOnNewVersion(path?: string) {
       if (!isPending(store.state)) return;
       const now = Date.now();
       store.waitingSince ??= now;
+      const writes = client.isMutating();
       if (!isReady(store.state)) prepare(store.state.seen);
-      else if (isSafe(now, client.isMutating())) {
+      else if ((store.wantsNow && !isBusy(writes)) || isSafe(now, writes)) {
         updateNow();
         return;
       }
@@ -328,10 +353,10 @@ export function useVersions(): { page: string | undefined; server: string | unde
 }
 
 /**
-What an Update button says: "Getting the update" once tapped while the new
-version is still on its way down, so a tap is never met with nothing.
+Where a tap on Update is, for the Update buttons: Update, then "Getting the
+update" while the new version comes down, or "Update failed" with Try again
+if that try did not bring it whole within its limits.
 */
-export function useUpdateWords(): string {
-  const s = useSyncExternalStore(subscribe, getState);
-  return s.isGetting ? 'Getting the update' : 'Update';
+export function useUpdateStatus(): UpdateStatus {
+  return useSyncExternalStore(subscribe, getState).update;
 }

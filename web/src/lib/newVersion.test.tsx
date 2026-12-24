@@ -11,7 +11,7 @@ import {
   useIsUpdateOverdue,
   useReloadOnNewVersion,
   updateNow,
-  useUpdateWords,
+  useUpdateStatus,
   useVersions,
 } from './newVersion';
 import { isWholeAppReady } from './wholeApp';
@@ -331,12 +331,12 @@ describe('reload only onto a version whose files came whole', () => {
     await open(['2'], () => {
       document.dispatchEvent(new Event('keydown'));
     });
-    const words = renderHook(() => useUpdateWords());
-    expect(words.result.current).toBe('Update');
+    const status = renderHook(() => useUpdateStatus());
+    expect(status.result.current).toBe('idle');
     act(() => {
       updateNow();
     });
-    expect(words.result.current).toBe('Getting the update');
+    expect(status.result.current).toBe('getting');
     expect(reload).not.toHaveBeenCalled();
     answer?.(true);
     await settle();
@@ -357,4 +357,74 @@ describe('reload only onto a version whose files came whole', () => {
     expect(isReady).toHaveBeenCalledTimes(2);
     expect(reload).toHaveBeenCalledOnce();
   });
+
+  it('Update says it failed when its try does not bring the version whole, and tries again on a tap', async () => {
+    isReady.mockResolvedValue(false);
+    await open(['2']);
+    wait(5000);
+    await settle();
+    const status = renderHook(() => useUpdateStatus());
+    act(() => {
+      updateNow();
+    });
+    expect(status.result.current).toBe('getting');
+    await act(async () => {
+      await settle();
+    });
+    expect(status.result.current).toBe('failed');
+    isReady.mockResolvedValue(true);
+    act(() => {
+      updateNow();
+    });
+    expect(status.result.current).toBe('getting');
+    await settle();
+    expect(reload).toHaveBeenCalledOnce();
+  });
+
+  it.each([
+    {
+      name: 'a dialog opens',
+      busy: () => {
+        const pad = document.createElement('div');
+        pad.setAttribute('role', 'dialog');
+        document.body.append(pad);
+        return () => {
+          pad.remove();
+        };
+      },
+    },
+    {
+      name: 'a write starts',
+      busy: () => {
+        const writes = vi.spyOn(queries.client, 'isMutating').mockReturnValue(1);
+        return () => writes.mockReturnValue(0);
+      },
+    },
+  ])(
+    'Update tapped, then $name before it is ready: no reload until that is over',
+    async ({ busy }) => {
+      let answer: ((isReady: boolean) => void) | undefined;
+      // eslint-disable-next-line unicorn/prefer-promise-with-resolvers -- the TypeScript lib here (ES2023) has no Promise.withResolvers
+      const held = new Promise<boolean>((resolve) => {
+        answer = resolve;
+      });
+      isReady.mockReturnValue(held);
+      await open(['2']);
+      const status = renderHook(() => useUpdateStatus());
+      act(() => {
+        updateNow();
+      });
+      const done = busy();
+      answer?.(true);
+      await settle();
+      wait(60_000);
+      expect(reload).not.toHaveBeenCalled();
+      expect(status.result.current).toBe('getting');
+      done();
+      // The tap asked for it: no wait for a quiet half minute, only the next check.
+      document.dispatchEvent(new Event('keydown'));
+      wait(5000);
+      expect(reload).toHaveBeenCalledOnce();
+    },
+  );
 });
