@@ -132,7 +132,10 @@ func attempt(
 	// asked. The in-process guard above is the cheap front of it.
 	release, held, err := d.DB.Hold(ctx, store.LockSync(key))
 	if err != nil {
-		return fmt.Errorf("kit: sync %s: %w", key, err)
+		// A slow or unreachable database skips this run, and says why: the
+		// next one asks again. It never waits.
+		Log(ctx, d.Log).Warn("kit: a run was skipped, its lock could not be taken", "integration", key, "error", err)
+		return nil
 	}
 	if !held {
 		return nil

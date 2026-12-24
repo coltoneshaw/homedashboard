@@ -141,3 +141,14 @@ func TestWorkerStateAdvanceSaysWhoChangedIt(t *testing.T) {
 		}
 	}
 }
+
+func TestHoldGivesUpInsteadOfWaiting(t *testing.T) {
+	t.Parallel()
+	db, _ := storetest.OpenWithURL(t)
+	ctx, cancel := context.WithCancel(t.Context())
+	cancel()
+	release, held, err := db.Hold(ctx, store.LockSync("almanac"))
+	if err == nil || held || release != nil {
+		t.Fatalf("with no time to ask: held %v, error %v", held, err)
+	}
+}

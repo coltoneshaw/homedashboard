@@ -99,6 +99,9 @@ func (s *Session) Close(ctx context.Context) {
 	_ = s.conn.Close(ctx)
 }
 
+// HoldTimeout is how long Hold may take to open its connection and ask.
+const HoldTimeout = 5 * time.Second
+
 // Hold takes the named lock for as long as the caller wants it and returns
 // the way to give it back. held is false, with nothing to release, when
 // another holder has it. The lock lives on a connection opened for it
@@ -107,12 +110,17 @@ func (s *Session) Close(ctx context.Context) {
 // caller (a panic with release deferred, an error, a lost unlock), the lock
 // never goes back to anyone else's hands still held. At most one connection
 // is open per name held at once; syncs take one per integration, a handful.
+//
+// Opening the connection and asking for the lock together may take
+// HoldTimeout; a slow database is an error, never a wait.
 func (db *DB) Hold(ctx context.Context, name LockName) (release func(ctx context.Context), held bool, err error) {
-	s, err := db.Session(ctx, "homedashboard-lock")
+	openCtx, cancel := context.WithTimeout(ctx, HoldTimeout)
+	defer cancel()
+	s, err := db.Session(openCtx, "homedashboard-lock")
 	if err != nil {
 		return nil, false, err
 	}
-	got, err := s.TryLock(ctx, name)
+	got, err := s.TryLock(openCtx, name)
 	if err != nil || !got {
 		s.Close(ctx)
 		return nil, false, err
