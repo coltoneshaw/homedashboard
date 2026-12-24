@@ -72,7 +72,7 @@ describe('Add event', () => {
   it.each([
     { who: 'parent' as const, isDrawn: true },
     { who: 'kid' as const, isDrawn: false },
-    { who: 'wall' as const, isDrawn: false },
+    { who: 'wall' as const, isDrawn: true },
   ])('is drawn for a $who: $isDrawn', async ({ who, isDrawn }) => {
     open({ who });
     await screen.findAllByText('This month');
@@ -309,6 +309,7 @@ describe('an event a parent can change', () => {
   it.each([
     { who: 'parent' as const, event: editable, isDrawn: true },
     { who: 'parent' as const, event: calendarEvent({ entryId: 7 }), isDrawn: false },
+    { who: 'wall' as const, event: editable, isDrawn: true },
     { who: 'kid' as const, event: editable, isDrawn: false },
   ])('draws Edit and Delete for a $who: $isDrawn', async ({ who, event, isDrawn }) => {
     open({ who, events: [event] });

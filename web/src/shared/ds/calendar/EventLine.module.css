@@ -8,6 +8,11 @@
   text-align: left;
 }
 
+/* A line that can be pressed is a touch's height, except in a month's day (xs). */
+.line[data-press]:not([data-size='xs']) {
+  min-height: var(--wall-touch);
+}
+
 /* A date that matters: the pale band at the top of its day. */
 .line[data-date] {
   align-items: center;

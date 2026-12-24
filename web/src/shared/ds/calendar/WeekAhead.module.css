@@ -72,3 +72,8 @@
 .bar {
   grid-column: var(--bar-start) / span var(--bar-length);
 }
+
+/* A span that can be pressed is a touch's height. */
+button.bar {
+  min-height: var(--wall-touch);
+}

@@ -97,9 +97,10 @@ export function EventLine({
     'data-date': isBare || line.kind === undefined ? undefined : true,
     'data-size': size,
   };
+  const press = { ...look, 'data-press': true };
   return onPick ? (
     <UnstyledButton
-      {...look}
+      {...press}
       onClick={() => {
         onPick(line.id);
       }}
