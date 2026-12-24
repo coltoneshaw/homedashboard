@@ -1,25 +1,11 @@
-import { screen, waitFor } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
-import type { HouseThing } from '@/lib/wire';
-import { house } from '@/test/wireFixtures';
-import { refuse, renderAdmin } from '@/test/renderUi';
+import { house, houseThing } from '@/test/wireFixtures';
+import { defineModule, Page } from '@/shared/board';
+import { refuse, renderAdmin, renderModule } from '@/test/renderUi';
+import { HouseAdmin } from './HouseAdmin';
 import { houseModule } from './module';
-
-/**
-A light in the kitchen, as the Admin list has it: it does not ask for a PIN.
-*/
-function houseThing(overrides: Partial<HouseThing> = {}): HouseThing {
-  return {
-    id: 'light.kitchen_ceiling',
-    name: 'Ceiling',
-    kind: 'light',
-    room: 'Kitchen',
-    needsPin: false,
-    isGone: false,
-    ...overrides,
-  };
-}
 
 const things = () => [
   houseThing(),
@@ -75,7 +61,7 @@ describe('Admin, House', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent('Home Assistant did not answer.');
   });
 
-  it('says so when the house has nothing yet, and when it cannot be read', async () => {
+  it('says so when the house has nothing yet, ', async () => {
     renderAdmin(houseModule, 'things', { api: { 'GET /house/things': () => ({ things: [] }) } });
     expect(await screen.findByText('Nothing from Home Assistant yet')).toBeVisible();
   });
@@ -85,5 +71,92 @@ describe('Admin, House', () => {
       api: { 'GET /house/things': () => refuse(403, 'This needs a parent.') },
     });
     expect(await screen.findByRole('alert')).toHaveTextContent('This needs a parent.');
+  });
+
+  describe("turning a PIN off, which asks for a parent's PIN", () => {
+    const PIN = '1234';
+
+    // The section drawn on a screen that has the platform's PIN pad (renderAdmin has none).
+    const withPad = defineModule({
+      id: 'house',
+      name: 'House',
+      routes: [
+        {
+          path: '/things',
+          Component: () => (
+            <Page>
+              <HouseAdmin />
+            </Page>
+          ),
+        },
+      ],
+    });
+
+    function serveLock() {
+      const sent: (string | null)[] = [];
+      let needsPin = true;
+      renderModule(withPad, {
+        at: '/things',
+        api: {
+          'GET /house/things': () => ({
+            things: [
+              houseThing({ id: 'lock.front_door', name: 'Front door', kind: 'lock', needsPin }),
+            ],
+          }),
+          'PUT /house/things/{id}': ({ headers }) => {
+            const pin = headers.get('X-Parent-Pin');
+            sent.push(pin);
+            if (pin === null) {
+              return refuse(403, 'This needs a parent.', { type: 'parent_needed' });
+            }
+            if (pin !== PIN) return refuse(403, 'That PIN is not right.');
+            needsPin = false;
+            return house();
+          },
+        },
+      });
+      return sent;
+    }
+
+    async function tap(pin: string) {
+      const pad = within(await screen.findByRole('dialog', { name: "Parent's PIN" }));
+      for (const digit of pin) await userEvent.click(pad.getByRole('button', { name: digit }));
+    }
+
+    const lock = () => screen.findByRole('switch', { name: 'Needs a PIN: Front door' });
+
+    it('asks for the PIN, sends the write again with it, and draws the server answer', async () => {
+      const sent = serveLock();
+      await userEvent.click(await lock());
+      await tap(PIN);
+      await waitFor(() => {
+        expect(screen.getByRole('switch', { name: 'Needs a PIN: Front door' })).not.toBeChecked();
+      });
+      expect(sent).toEqual([null, PIN]);
+    });
+
+    it('says nothing and leaves the switch on when the pad is closed', async () => {
+      const sent = serveLock();
+      await userEvent.click(await lock());
+      await screen.findByRole('dialog', { name: "Parent's PIN" });
+      await userEvent.keyboard('{Escape}');
+      await waitFor(() => {
+        expect(screen.queryByRole('dialog', { name: "Parent's PIN" })).toBeNull();
+      });
+      expect(screen.queryByRole('alert')).toBeNull();
+      expect(screen.getByRole('switch', { name: 'Needs a PIN: Front door' })).toBeChecked();
+      expect(sent).toEqual([null]);
+    });
+
+    it("stays on the pad with the server's sentence for a wrong PIN, and the switch stays on", async () => {
+      const sent = serveLock();
+      await userEvent.click(await lock());
+      await tap('9999');
+      const said = await screen.findAllByText('That PIN is not right.');
+      expect(said.length).toBeGreaterThan(0);
+      expect(screen.getByRole('dialog', { name: "Parent's PIN" })).toBeVisible();
+      expect(screen.getByRole('switch', { name: 'Needs a PIN: Front door' })).toBeChecked();
+      expect(sent).toEqual([null, '9999']);
+    });
   });
 });

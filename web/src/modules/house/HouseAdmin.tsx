@@ -1,4 +1,5 @@
 import { Stack, Switch } from '@mantine/core';
+import { ApiError } from '@/lib/api';
 import type { HouseThing } from '@/lib/wire';
 import { DataTable, Text, Title } from '@/shared/ds';
 import { QueryState } from '@/shared/ui/QueryState';
@@ -20,7 +21,11 @@ the server has no rule of its own beyond where a new thing starts.
 export function HouseAdmin() {
   const things = useHouseThings();
   const set = useSetNeedsPin();
-  const failed = set.error ? set.variables.id : undefined;
+  // A PIN asked for and not given (the pad closed, or a locked screen) is not a failure to show.
+  const isUnsaid =
+    set.error instanceof ApiError &&
+    (set.error.problemType === 'parent_needed' || set.error.status === 423);
+  const failed = set.error && !isUnsaid ? set.variables.id : undefined;
   return (
     <Stack gap="xs">
       <Title order={3}>Needs a PIN</Title>
