@@ -91,6 +91,9 @@ func TestBridgeTellsTheOtherCopyWhatChangedButNotItsData(t *testing.T) {
 		len(got.People) != 2 || got.People[0] != 4 || got.People[1] != 7 {
 		t.Fatalf("B heard %+v", got)
 	}
+	if !got.Remote {
+		t.Fatalf("an event from another copy is not marked remote: %+v", got)
+	}
 	if got.Data != nil {
 		t.Fatalf("the event's data crossed to the other copy: %v", got.Data)
 	}

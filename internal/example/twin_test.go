@@ -118,3 +118,53 @@ func TestTwoCopiesSayTheDayChangedOnce(t *testing.T) {
 		t.Fatalf("the day changing was published %d times, want 1", got)
 	}
 }
+
+// A screen on either copy hears the day change once: the copy that said it
+// hears its own, the other hears the one the bridge brought, and nothing is
+// said again. Heard counts both kinds, so this holds what a household sees.
+func TestEachCopyHearsTheDayChangeExactlyOnce(t *testing.T) {
+	t.Parallel()
+	a := moduletest.New(t)
+	b := a.Twin(t)
+	run := func(env *apitest.Env) func() error {
+		for _, job := range env.Modules.Jobs() {
+			if job.Name == "day.changed" {
+				return func() error { return job.Run(t.Context()) }
+			}
+		}
+		t.Fatal("no day job")
+		return nil
+	}
+	runA, runB := run(a), run(b)
+	onA, onB := a.Heard(t), b.Heard(t)
+	for _, r := range []func() error{runA, runB} {
+		if err := r(); err != nil {
+			t.Fatal(err)
+		}
+	}
+	a.Clock.Advance(24 * time.Hour)
+	var wg sync.WaitGroup
+	for _, r := range []func() error{runA, runB} {
+		wg.Go(func() {
+			if err := r(); err != nil {
+				t.Error(err)
+			}
+		})
+	}
+	wg.Wait()
+
+	// Collect for long enough for a wrong second delivery to land.
+	var gotA, gotB []string
+	deadline := time.Now().Add(5 * time.Second)
+	for (len(gotA) == 0 || len(gotB) == 0) && time.Now().Before(deadline) {
+		gotA = append(gotA, onA()...)
+		gotB = append(gotB, onB()...)
+		time.Sleep(10 * time.Millisecond)
+	}
+	time.Sleep(500 * time.Millisecond)
+	gotA = append(gotA, onA()...)
+	gotB = append(gotB, onB()...)
+	if len(gotA) != 1 || len(gotB) != 1 {
+		t.Fatalf("the day change reached a screen on A %d times (%v) and on B %d times (%v), want once each", len(gotA), gotA, len(gotB), gotB)
+	}
+}
