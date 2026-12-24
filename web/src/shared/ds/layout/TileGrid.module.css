@@ -315,6 +315,15 @@ it is room for a tile's count, which sits over its corner.
     grid-row: span var(--grow-rows, var(--tile-rows));
     min-height: 0 !important; /* beats the min-content height the tile sets inline */
   }
+
+  /* No tile is taller than the room shows (--page-rows, set by TileGrid). */
+  .grid[data-fill][data-fitted] > [data-sized] {
+    grid-row: span min(var(--tile-rows), var(--page-rows));
+  }
+
+  .grid[data-fill][data-fitted] > [data-sized][data-grows] {
+    grid-row: span min(var(--grow-rows, var(--tile-rows)), var(--page-rows));
+  }
 }
 
 /*

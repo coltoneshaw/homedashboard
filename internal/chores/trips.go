@@ -208,7 +208,7 @@ func (s *Service) registerTripRoutes(api huma.API) {
 	huma.Register(api, kit.Op("add-chore-trip", http.MethodPost, "/chores/trips", "Add a trip",
 		"Chores", auth.CapParent, kit.Status(http.StatusCreated),
 		kit.Describe("Excuses or hands over the traveler's jobs for the days. 409 when they already have a trip in "+
-			"those days, 422 for a job that is not theirs or a stand-in who is the traveler."),
+			"those days, 422 (That one is someone else's.) for a job that is not the traveler's, or for a stand-in who is the traveler."),
 		kit.Tells(eventChanged, ID, tripTodos, tripCalendar, "people")), s.addTrip)
 	huma.Register(api, kit.Op("change-chore-trip", http.MethodPut, "/chores/trips/{id}", "Change a trip",
 		"Chores", auth.CapParent, kit.Tells(eventChanged, ID, tripTodos, tripCalendar, "people")), s.changeTrip)
@@ -266,7 +266,7 @@ func (s *Service) tripFrom(ctx context.Context, in wire.ChoreTripInput) (trip, e
 	for _, tj := range in.Jobs {
 		k := slices.IndexFunc(own, func(j job) bool { return j.ID == tj.JobID })
 		if k < 0 || own[k].PersonID == nil || *own[k].PersonID != *in.PersonID {
-			return trip{}, kit.Invalid("Only the traveler's own jobs can be excused or handed over.")
+			return trip{}, kit.Invalid(kit.NotYours)
 		}
 		if seen[tj.JobID] {
 			return trip{}, kit.Invalid("Each job is named once.")
