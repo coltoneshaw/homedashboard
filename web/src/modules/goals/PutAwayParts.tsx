@@ -74,6 +74,8 @@ function Away({ list }: { list: GoalContainerList }) {
         <PartRow key={part.id} part={part}>
           <Button
             kind="quiet"
+            loading={bringBack.isPending && bringBack.variables === part.id}
+            disabled={bringBack.isPending}
             onClick={() => {
               bringBack.mutate(part.id);
             }}

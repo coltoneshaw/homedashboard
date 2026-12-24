@@ -178,3 +178,11 @@ VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, FALSE, TRUE
 		d.Key, d.Kind, d.Name, d.RoomKey, d.RoomName, d.IsOn, d.Level, d.Inside, d.Track, d.Artist, d.NeedsPin, d.ChangedGen,
 		d.Low, d.High, d.UpdatedAt)
 }
+
+// listSettable is every thing a parent chooses the PIN for, the ones Home
+// Assistant has stopped saying included.
+func listSettable(ctx context.Context, q store.Querier) ([]device, error) {
+	return store.QueryAll(ctx, q, "list the house things with a PIN choice", scanDevice,
+		`SELECT `+deviceColumns+` FROM house_devices WHERE kind = ANY($1) ORDER BY kind, name, entity_key`,
+		[]string{kindLight, kindScene, kindSpeaker, kindLock, kindGarage, kindClimate})
+}
