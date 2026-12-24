@@ -22,9 +22,11 @@ wall('People lists the house personas', async ({ page, asParent }) => {
   for (const person of family) {
     await expect(page.getByText(person.name, { exact: true }).first()).toBeVisible();
   }
-  // Only the house personas show: every person row is one of them.
+  // Only the house personas show: every person row (a card on a phone) is one of them.
   const personas = [...family.map((person) => person.name), 'Wren'];
-  const rows = await page.locator('tbody tr').allTextContents();
+  const rows = await page
+    .locator('tbody tr, main [role="list"] > [role="listitem"]')
+    .allTextContents();
   expect(rows.length).toBeGreaterThan(0);
   for (const row of rows) {
     expect(personas.some((name) => row.includes(name))).toBe(true);
