@@ -38,10 +38,15 @@ interface PersonCardProperties {
   */
   empty?: string;
   /**
-  Opens the person's whole list. With it, their name is a button and
-  "+N more" opens it too.
+  Opens the person's whole list: "+N more" opens it. With no `onOpenPage`,
+  their name is a button for it too.
   */
   onOpen?: () => void;
+  /**
+  Opens the person's own page. With it, their face and name are a button for
+  it, and "+N more" still opens the whole list.
+  */
+  onOpenPage?: () => void;
 }
 
 /**
@@ -59,6 +64,7 @@ export function PersonCard({
   left: leftToday,
   empty,
   onOpen,
+  onOpenPage,
 }: PersonCardProperties) {
   const left = leftToday ?? todos.filter((todo) => !todo.isDone).length;
   const who = (
@@ -74,17 +80,25 @@ export function PersonCard({
       </Stack>
     </Group>
   );
+  let opener = who;
+  if (onOpenPage) {
+    opener = (
+      <UnstyledButton aria-label={`Open ${name}'s page`} onClick={onOpenPage}>
+        {who}
+      </UnstyledButton>
+    );
+  } else if (onOpen) {
+    opener = (
+      <UnstyledButton aria-label={`Open ${name}'s list`} onClick={onOpen}>
+        {who}
+      </UnstyledButton>
+    );
+  }
   return (
     <Tile color={color} name={name}>
       {/* The name line sits close over the list: the list's room is the card's to give. */}
       <Stack gap="xs" flex={1} mih={0}>
-        {onOpen ? (
-          <UnstyledButton aria-label={`Open ${name}'s list`} onClick={onOpen}>
-            {who}
-          </UnstyledButton>
-        ) : (
-          who
-        )}
+        {opener}
         {empty && todos.length === 0 ? <Text tone="quiet">{empty}</Text> : null}
         <FitList
           label={`${name}'s list`}
