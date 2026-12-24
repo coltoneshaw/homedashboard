@@ -20792,7 +20792,8 @@
           "stars",
           "chores",
           "goals",
-          "people"
+          "people",
+          "meals"
         ]
       },
       "put": {
@@ -20889,7 +20890,8 @@
           "stars",
           "chores",
           "goals",
-          "people"
+          "people",
+          "meals"
         ]
       }
     },

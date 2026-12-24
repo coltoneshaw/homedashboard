@@ -23,14 +23,29 @@ func (s *Server) registerTodos(api huma.API) {
 		auth.CapWall, kit.Describe("Every source's todos for the date, in the order the wall shows them. With personId and the household's today, the response also has that person's list (what is left, overdue, today, coming up, notices): the same number as their face. For any other date the list is left out, because the face is always today's.")),
 		s.listTodos)
 	huma.Register(api, kit.Op("complete-todo", http.MethodPut, "/todos/{source}/{id}/done", "Tick a todo", "Todos",
-		auth.CapWall, kit.Describe("For today, unless a parent asks for an earlier day (422 otherwise). A parent may send personId to tick for that person on their page: they get the stars or the goal entry and the parent is kept as who tapped. Anyone else may only name themselves."), kit.Touches("todos", "stars", "chores", "goals", "people")),
+		auth.CapWall, kit.Describe("For today, unless a parent asks for an earlier day (422 otherwise). A parent may send personId to tick for that person on their page: they get the stars or the goal entry and the parent is kept as who tapped. Anyone else may only name themselves."), kit.Touches(s.todoTopics()...)),
 		s.completeTodo)
 	huma.Register(api, kit.Op("reopen-todo", http.MethodDelete, "/todos/{source}/{id}/done", "Un-tick a todo", "Todos",
-		auth.CapWall, kit.Describe("Answers 409 when the source refuses, such as stars that are already spent."), kit.Touches("todos", "stars", "chores", "goals", "people")),
+		auth.CapWall, kit.Describe("Answers 409 when the source refuses, such as stars that are already spent."), kit.Touches(s.todoTopics()...)),
 		s.reopenTodo)
 
 	huma.Register(api, kit.Op("get-star-bank", http.MethodGet, "/stars", "The family's star bank", "Stars",
 		auth.CapWall), s.getStarBank)
+}
+
+// todoTopics are what a tick or an un-tick touches: the to-dos, the stars and
+// the people, the chores and the goals, and the module that owns each source
+// (home.Sources.TodoModule), so a screen that ticks one reads its own module
+// again too: the dinner sheet after a meal prep step. A module's topic is its id.
+func (s *Server) todoTopics() []string {
+	topics := []string{"todos", "stars", "chores", "goals", "people"}
+	for _, source := range s.mods.Deps().Src.Todos {
+		module, ok := s.mods.Deps().Src.TodoModule[source.Key()]
+		if ok && !slices.Contains(topics, module) {
+			topics = append(topics, module)
+		}
+	}
+	return topics
 }
 
 // toWireTodo converts a todo for the wire. Every area that sends todos uses
