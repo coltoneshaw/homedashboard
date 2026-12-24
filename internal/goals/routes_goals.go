@@ -142,6 +142,14 @@ func (s *Service) createGoal(ctx context.Context, in wire.GoalNew) (wire.GoalDet
 		if row, err = createGoal(ctx, tx, made, s.deps.Clock.Now()); err != nil {
 			return err
 		}
+		if offer.AudienceLocked {
+			// Only parents may see this goal: its rule is written in the same
+			// transaction as the goal, so it is never there for a moment without it.
+			chain := v.tree.thingChain(row.Goal.SeriesID, row.Goal.ContainerID)
+			if err := kit.Show(ctx, tx, kit.LockedToParents(), true, chain...); err != nil {
+				return err
+			}
+		}
 		if src == nil {
 			return nil
 		}
@@ -174,10 +182,6 @@ func (s *Service) newSourceOf(ctx context.Context, in wire.GoalNew) (home.GoalOf
 		return offer, nil, err
 	case !live:
 		return offer, nil, kit.Refuse("Switch that module on to make this goal.")
-	case offer.AudienceLocked:
-		// A goal only parents may see needs its rule written as it is made,
-		// which the platform's kit.Show will do; until it does, none is made.
-		return offer, nil, kit.Refuse("That goal is not ready yet.")
 	}
 	whose := map[string]string{audienceHousehold: home.GoalForHousehold, "people": home.GoalForPeople}[in.Audience]
 	if !slices.Contains(offer.For, whose) {
