@@ -414,12 +414,13 @@ func Of(deps home.Deps, list []Module) *Registry {
 	}
 	r := &Registry{deps: deps, list: list, log: log, running: map[string]bool{}, widgets: map[string]seenBy{}}
 	r.connect()
-	for _, m := range list {
-		for _, w := range m.Widgets {
+	for m := range list {
+		for _, w := range list[m].Widgets {
 			by := seenBy{everyone: w.Seen == ""}
-			for _, owner := range list {
+			for o := range list {
+				owner := &list[o]
 				if i := slices.IndexFunc(owner.Pages, func(p Page) bool { return p.Path == w.Seen }); i >= 0 {
-					by.module, by.page = owner, owner.Pages[i]
+					by.module, by.page = *owner, owner.Pages[i]
 				}
 			}
 			// A widget tied to a page nobody has is shown to the parents
@@ -489,8 +490,8 @@ func (r *Registry) SeesBoard(sight kit.Sight, key string) bool {
 // SeesWidget over every widget a module lists, and nothing else.
 func (r *Registry) WidgetsFor(sight kit.Sight) []string {
 	out := []string{}
-	for _, m := range r.list {
-		for _, w := range m.Widgets {
+	for m := range r.list {
+		for _, w := range r.list[m].Widgets {
 			if r.SeesWidget(sight, w.ID) {
 				out = append(out, w.ID)
 			}
