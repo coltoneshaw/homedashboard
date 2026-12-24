@@ -1003,6 +1003,19 @@
           "notices": []
         },
         {
+          "id": "money.flow",
+          "name": "Money in and out",
+          "sizes": [
+            "1x1",
+            "2x1"
+          ],
+          "isRepeatable": false,
+          "settings": [],
+          "isPersonal": false,
+          "isParentsOnly": true,
+          "notices": []
+        },
+        {
           "id": "money.waiting",
           "name": "Waiting for a parent",
           "sizes": [

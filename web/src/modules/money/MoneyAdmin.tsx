@@ -1,8 +1,19 @@
-import { Stack } from '@mantine/core';
+import { Group, Stack } from '@mantine/core';
 import { IconPencil } from '@tabler/icons-react';
 import { useState } from 'react';
+import { countOf } from '@/lib/words';
 import type { MoneyCategoryKind } from '@/lib/wire';
-import { Badge, DataTable, Dialog, Form, IconButton, Panel, Text, Title } from '@/shared/ds';
+import {
+  Badge,
+  Button,
+  DataTable,
+  Dialog,
+  Form,
+  IconButton,
+  Panel,
+  Text,
+  Title,
+} from '@/shared/ds';
 import type { FormField } from '@/shared/ds';
 import { QueryState } from '@/shared/ui/QueryState';
 import { useMoneyKinds, useSetMoneyKind } from './useMoneyKinds';
@@ -14,6 +25,51 @@ interface Draft {
   name: string;
   byTarget: MoneyCategoryKind['byTarget'];
   chosen: MoneyCategoryKind['chosen'];
+}
+
+/**
+Categories that look like a sinking fund: nothing spent for months, yet
+money set aside. One tap says it builds up, or keeps it as spending money.
+*/
+function Suggestions({ categories }: { categories: readonly MoneyCategoryKind[] }) {
+  const save = useSetMoneyKind();
+  const quiet = categories.filter((category) => category.quiet);
+  if (quiet.length === 0) return null;
+  return (
+    <Stack gap="xs">
+      <Title order={3}>Looks like a sinking fund</Title>
+      {quiet.map((category) => (
+        <Panel key={category.id} kind="fill" p="md">
+          <Group justify="space-between" wrap="wrap" gap="sm">
+            <Stack gap={0}>
+              <Text kind="strong">{category.name}</Text>
+              <Text tone="quiet">{`Nothing spent for ${countOf(category.quietMonths, 'month')}`}</Text>
+            </Stack>
+            <Group gap="sm">
+              <Button
+                disabled={save.isPending}
+                onClick={() => {
+                  save.mutate({ id: category.id, kind: 'building' });
+                }}
+              >
+                Building up
+              </Button>
+              <Button
+                kind="quiet"
+                disabled={save.isPending}
+                onClick={() => {
+                  save.mutate({ id: category.id, kind: 'spending' });
+                }}
+              >
+                Spending
+              </Button>
+            </Group>
+          </Group>
+        </Panel>
+      ))}
+      {save.error ? <Text tone="attention">{save.error.message}</Text> : null}
+    </Stack>
+  );
 }
 
 /**
@@ -70,49 +126,52 @@ export function MoneyAdmin() {
       </Panel>
       <QueryState query={kinds} errorTitle="Could not load the budget's categories">
         {(list) => (
-          <DataTable<MoneyCategoryKind>
-            rows={list.categories}
-            rowKey={(category) => category.id}
-            minWidth={640}
-            empty="No categories yet. Connect the budget under Integrations."
-            columns={[
-              {
-                header: 'Category',
-                cell: (category) => category.name,
-                isRowHeader: true,
-              },
-              { header: 'Group', cell: (category) => category.group },
-              {
-                header: 'Is',
-                cell: (category) => (
-                  <Badge tone={category.is === 'building' ? 'strong' : 'plain'}>
-                    {words[category.is]}
-                  </Badge>
-                ),
-              },
-              {
-                header: 'Chosen by',
-                cell: (category) =>
-                  category.chosen === 'target' ? `Automatic: ${category.target}` : 'A parent',
-              },
-            ]}
-            actions={(category) => (
-              <IconButton
-                kind="soft"
-                label={`Edit ${category.name}`}
-                onClick={() => {
-                  save.reset();
-                  setDraft({
-                    id: category.id,
-                    name: category.name,
-                    byTarget: category.byTarget,
-                    chosen: category.chosen,
-                  });
-                }}
-                icon={IconPencil}
-              />
-            )}
-          />
+          <Stack gap="md">
+            <Suggestions categories={list.categories} />
+            <DataTable<MoneyCategoryKind>
+              rows={list.categories}
+              rowKey={(category) => category.id}
+              minWidth={640}
+              empty="No categories yet. Connect the budget under Integrations."
+              columns={[
+                {
+                  header: 'Category',
+                  cell: (category) => category.name,
+                  isRowHeader: true,
+                },
+                { header: 'Group', cell: (category) => category.group },
+                {
+                  header: 'Is',
+                  cell: (category) => (
+                    <Badge tone={category.is === 'building' ? 'strong' : 'plain'}>
+                      {words[category.is]}
+                    </Badge>
+                  ),
+                },
+                {
+                  header: 'Chosen by',
+                  cell: (category) =>
+                    category.chosen === 'target' ? `Automatic: ${category.target}` : 'A parent',
+                },
+              ]}
+              actions={(category) => (
+                <IconButton
+                  kind="soft"
+                  label={`Edit ${category.name}`}
+                  onClick={() => {
+                    save.reset();
+                    setDraft({
+                      id: category.id,
+                      name: category.name,
+                      byTarget: category.byTarget,
+                      chosen: category.chosen,
+                    });
+                  }}
+                  icon={IconPencil}
+                />
+              )}
+            />
+          </Stack>
         )}
       </QueryState>
       <Dialog
