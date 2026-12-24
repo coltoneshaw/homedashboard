@@ -152,7 +152,9 @@ describe('VisibilityAdmin', () => {
     await userEvent.click(within(dialog).getByRole('switch', { name: /Everyone/ }));
     await userEvent.click(within(dialog).getByRole('button', { name: 'Save' }));
     await waitFor(() => {
-      expect(server.rules()).toEqual([{ thing: 'money.mine', audience: 'parents', personIds: [], isLocked: false }]);
+      expect(server.rules()).toEqual([
+        { thing: 'money.mine', audience: 'parents', personIds: [], isLocked: false },
+      ]);
     });
     expect(await line("A child's own Money").findByLabelText('Only parents')).toBeVisible();
   });
