@@ -29,13 +29,22 @@
       #load-again[hidden] {
         display: none;
       }
+      /* Read out by a screen reader, once per phase; never seen. */
+      #load-again-said {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        overflow: hidden;
+        clip: rect(0 0 0 0);
+        white-space: nowrap;
+      }
       #load-again {
         align-items: center;
         text-align: center;
       }
       #load-again p {
         margin: 0;
-        font-size: 1.75rem;
+        font-size: clamp(1.75rem, 4.5vw, 5rem);
         line-height: 1.2;
       }
       #too-old h1 {
@@ -55,9 +64,6 @@
         #too-old p {
           font-size: 2rem;
         }
-        #load-again p {
-          font-size: 3.5rem;
-        }
       }
     </style>
   </head>
@@ -70,8 +76,9 @@
         111.
       </p>
     </div>
-    <div id="load-again" role="status" hidden>
-      <p id="load-again-words"></p>
+    <div id="load-again" hidden>
+      <p id="load-again-words" aria-hidden="true"></p>
+      <span id="load-again-said" role="status"></span>
     </div>
     <script src="/fallback.js"></script>
     <script src="/loadAgain.js"></script>

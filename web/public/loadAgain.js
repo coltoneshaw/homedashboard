@@ -26,8 +26,10 @@
   var html = document.documentElement;
   var box = document.getElementById('load-again');
   var words = document.getElementById('load-again-words');
+  // What a screen reader hears: the phase, once, not every second of the count.
+  var said = document.getElementById('load-again-said');
   var tooOld = document.getElementById('too-old');
-  if (!box || !words) return;
+  if (!box || !words || !said) return;
 
   var isStarted = false;
   var timers = [];
@@ -39,7 +41,12 @@
   function tries() {
     try {
       var kept = Number(sessionStorage.getItem(TRIES_KEY));
-      return kept > 0 && kept < 1000 ? Math.floor(kept) : 0;
+      var count = kept > 0 && kept < 1000 ? Math.floor(kept) : 0;
+      // Written back: a tab that reads but will not keep (full, or a policy)
+      // cannot count either, and must not start over at 10 s each time.
+      sessionStorage.setItem(TRIES_KEY, String(count));
+      if (count === 0) sessionStorage.removeItem(TRIES_KEY);
+      return count;
     } catch (error) {
       // A tab that keeps nothing cannot count, so it always waits the longest.
       return WAITS.length - 1;
@@ -72,8 +79,9 @@
     box.hidden = true;
   }
 
-  function say(text) {
+  function say(text, phase) {
     words.textContent = text;
+    if (said.textContent !== phase) said.textContent = phase;
     box.hidden = false;
   }
 
@@ -117,7 +125,7 @@
         location.reload();
         return;
       }
-      say('Waiting for the server');
+      say('Waiting for the server', 'Waiting for the server');
       later(ask, ASK_AGAIN);
     });
   }
@@ -125,7 +133,7 @@
   function countDown(left) {
     if (isDrawn()) return stop();
     if (left <= 0) return ask();
-    say('Loading again in ' + left);
+    say('Loading again in ' + left, 'Loading again');
     later(function () {
       countDown(left - 1);
     }, 1000);

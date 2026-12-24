@@ -101,7 +101,7 @@ test.describe('the wall loads itself again when the app never arrives', () => {
       try {
         state.fault = fault;
         await page.goto('/today', { waitUntil: 'commit' });
-        const words = page.getByRole('status').filter({ hasText: /Loading again in \d+/ });
+        const words = page.locator('#load-again-words', { hasText: /Loading again in \d+/ });
         await expect(words).toBeVisible({ timeout: 45_000 });
         expect(await page.locator('html[data-drawn]').count()).toBe(0);
 

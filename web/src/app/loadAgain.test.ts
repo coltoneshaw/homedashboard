@@ -39,7 +39,13 @@ function openPage() {
 
 function words(): string | null {
   const box = document.querySelector<HTMLElement>('#load-again');
-  return box && !box.hidden ? box.textContent.trim() : null;
+  const line = document.querySelector<HTMLElement>('#load-again-words');
+  return box && line && !box.hidden ? line.textContent.trim() : null;
+}
+
+// What a screen reader is told: the phase alone.
+function said(): string | null {
+  return document.querySelector('[role="status"]')?.textContent ?? null;
 }
 
 function failScript() {
@@ -202,6 +208,34 @@ describe('loading the wall again when the app never draws', () => {
     await settle(10 * MINUTE);
     expect(words()).toBeNull();
     expect(reload).not.toHaveBeenCalled();
+  });
+
+  it('tells a screen reader each phase once, not each second of the count', async () => {
+    const told: string[] = [];
+    openPage();
+    const status = document.querySelector('[role="status"]');
+    if (!status) throw new Error('no status');
+    new MutationObserver(() => {
+      told.push(status.textContent);
+    }).observe(status, { childList: true, characterData: true, subtree: true });
+    server.health = 'down';
+    failScript();
+    await settle(10 * SECOND);
+    await settle(8 * SECOND);
+    await settle(30 * SECOND);
+    expect(said()).toBe('Waiting for the server');
+    expect(told).toEqual(['Loading again', 'Waiting for the server']);
+    expect(document.querySelector('#load-again-words')?.getAttribute('aria-hidden')).toBe('true');
+  });
+
+  it('waits the longest in a tab that reads but will not keep', () => {
+    vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+      throw new Error('full');
+    });
+    openPage();
+    failScript();
+    expect(words()).toBe('Loading again in 300');
+    vi.restoreAllMocks();
   });
 
   it('waits the longest in a tab that keeps nothing', () => {
