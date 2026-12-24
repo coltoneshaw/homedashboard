@@ -333,15 +333,20 @@ Which theme the wall is drawn with is the server's answer, so every screen agree
 ```
 GET /api/v1/themes
 { "active": "christmas", "shown": "",
-  "themes": [ { "key": "everyday" },
-              { "key": "christmas", "run": { "from": { "month": 12, "day": 1 }, "to": { "month": 1, "day": 1 } } } ] }
+  "themes": [ { "key": "everyday", "isCustom": false },
+              { "key": "christmas", "isCustom": false, "run": { "from": { "month": 12, "day": 1 }, "to": { "month": 1, "day": 1 } } },
+              { "key": "custom-3", "isCustom": true, "name": "Our winter", "copiedFrom": "christmas",
+                "look": { "ground": "#eef6ee", "primary": [ten shades], "accent": [ten], "active": [ten],
+                          "banner": { "fill": [ten], "greeting": "Happy holidays" }, "decoration": "lights" } } ] }
 ```
 
 - `active` is the one a parent is showing (`shown`), else the first whose run today is in, else `everyday`.
 - A run is the same days every year, both included, and may cross the new year. `PUT` and `DELETE /themes/{key}/run` set and stop it; Everyday has none.
-- `PUT /themes/shown` picks a theme over the dates and `DELETE /themes/shown` hands the choice back. All four changes need a parent.
-- A change publishes `theme.changed` on the `themes` topic. The day job publishes the same topic at local midnight, which is how a run begins and ends by itself.
-- The keys are `themes.Keys`, held equal to the design system's presets by a test. What a theme looks like is never on the wire.
+- `PUT /themes/shown` picks a theme over the dates and `DELETE /themes/shown` hands the choice back.
+- The presets are `themes.Keys`, held equal to the design system's presets by a test, and their look is the design system's: it is never on the wire.
+- A custom theme is a preset a parent copied and changed. Its key is `custom-<n>`, never a preset's, and its `look` is on the wire in the shape of a `WallPreset` (`web/src/shared/ds/theme/presets.ts`): every color `#rrggbb` in lowercase, each ten-shade color palest first. `POST /themes` copies (`copiedFrom`, `name`, `look`: the preset's look as the screen copied it), `PUT /themes/{key}` replaces the name and look whole, `DELETE /themes/{key}` removes it. A household has at most 12. A name or greeting holding a control or invisible format character (NUL, a newline, a bidi override) is refused, a name may not be a preset's name or key, and two never share a name, whatever the case.
+- The server holds a custom theme legible when it is written, by the rules the design system's test holds the presets to (`internal/themes/legible.go`, contrast at least 4.5 to 1, what is on at least 60 degrees from red, coral, yellow and the accent). A look that fails is a 422 naming the pair: "The active color is too faint on the page." Deleting one that runs by date or is shown now is a 409 saying which. A delete locks the row before it looks, and a pick or a run locks it before it writes, so the two never both land.
+- Every change needs a parent and publishes `theme.changed` on the `themes` topic. The day job publishes the same topic at local midnight, which is how a run begins and ends by itself.
 
 ## 7. What a module's service can bring
 
@@ -575,3 +580,18 @@ Planning a day with a recipe (`PUT /meals/plan/{date}`) copies the recipe's prep
 - **Whose it is.** The person a parent gave it to, else the day's cook (the day's own, else the recipe's usual), else nobody: the family's, which anyone may tick. `PUT /meals/prep/{id}/person` (a parent; a bare wall is `parent_needed`) takes `{personId?}` and gives the step to that person, or back to the cook when left out. It answers 200 with the step as the plan sends it. 404 no such step, 409 the step is ticked, 422 a person who is not in the family. Tells `meals`, `todos`, `people` and puts a line on the person's log.
 - **On the lists.** Steps are the to-do source `mealPrep`: `GET /todos` and a person's list carry the open steps due within 14 days of the day asked for whose dinner is that day or later, and those ticked that day. `due` is late, today or later by `doOn`; `note` says which dinner and, with a time, "By 9 am."
 - **Ticking** is `PUT` and `DELETE /todos/mealPrep/{id}/done`, as for every source: a bare wall is asked which of you (409), a kid ticks only their own steps (403) and the family's, a parent anyone's, and `personId` in the body must be the step's person when it has one (422). Ticking again, or taking back what is not ticked, changes nothing and tells nobody. The line goes on the page of whose step it is, else of who did it. The plan is the family's, so these log lines name no Thing.
+
+## 14. Calendar
+
+### Who an event names
+
+An event names its calendar's person (`personIds`, `sources[].personId`) only while that person is active. A calendar of someone who has left names nobody and is not the family's (`isFamily` false), and `PUT /calendar/feeds/{id}` refuses to give a calendar to them with the same 409 as a person who is not there, "There is no such person." A health calendar's event holds back how it repeats (`repeats`, `repeatCount`) with its place, notes, link and guests.
+
+### Time to leave
+
+A job (`calendar.leave`, every minute) raises an urgent notice of type `calendar.leave` when it is time to leave for an event. There is no endpoint: a parent turns it on in the calendar's settings, `PUT /modules/calendar/settings` with `leaveAlert` (default off) and `leaveMinutes` (5 to 180, default 30; anything else reads as 30). The screens keep `monthView` in the same object, and a save replaces the whole object, so a screen sends all of it back.
+
+- **Which events.** A timed event with a place, on a calendar that is on the wall and shows everything, from `leaveMinutes` before its start until it starts. The calendar must be connected (read through a parent's Google account) and read in the last 45 minutes, three of Google Calendar's 15-minute reads: past that, what is kept may no longer be where or when the event is, so nothing is raised. A seeded calendar is not connected, so it never alerts. Never an all-day event, an event with no place, an event on a calendar that shows only its times, or an event that had already started when the alert was turned on. The same event on two calendars is one alert. An event whose people have all left the family is not alerted.
+- **What it says.** Title `Time to leave for <title>`, detail `<place>, starts 8:20 am`, or `Starts 8:20 am` with no place; the time is on the household's clock. The words are the event's as the wall shows them: a health calendar's event is `Appointment` with no place. Control and format characters are dropped and the title and place are cut to fit (100 and 200 characters). The module's own log line (`calendar.leave` in `GET /logs`) holds counts only, never a title or a place; the person's log holds the notice's title, as for any notice.
+- **Who is told.** Everyone when the wall with nobody signed in may see the event's calendar; the parents for any narrower calendar, one given to named people included. Never wider than who may see the event: a notice cannot yet be addressed to named people, so they are not told. `personId` is the one active person the event is for, and left out when it is for several or for the family.
+- **Once.** It is raised once per event and start (`calendar_leave_alerts`), by the job and after a restart alike; two runs at once raise it once. Dismissed, it stays down for that event and start, whatever else changes; only a new start alerts again. It goes by itself at the start (`expiresAt`). While it is up it follows the event: it is taken down when the event is removed, hidden, disconnected or no longer read, or the alert is turned off, and raised again if the event is due again before it starts (a calendar read again, shown again, or the alert turned back on); when the event's words or who may see it change, it says what the event now says to whom it now may (a calendar shown to fewer people takes it from everyone to the parents; one marked health makes it `Appointment`). A person's dismiss is the only takedown that keeps it down for that start. The table holds the event's id in the notice's subject, not as a foreign key: a row must outlive its event, because the run after an event is removed is what takes its notice down. Rows go a day after the start.
