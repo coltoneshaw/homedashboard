@@ -315,15 +315,24 @@ export function KidDaysLeftTile() {
       {(data) => {
         return (
           <Stack gap="sm" flex={1} justify="space-between">
-            <BigNumber big={String(data.daysLeft)} small="to go" />
-            <MarkRow
-              label={`${data.daysLeft} days left this month`}
-              marks={Array.from({ length: data.daysLeft }, () => ({
-                label: '',
-                state: 'done' as const,
-              }))}
-              {...(color ? { color } : {})}
-            />
+            {data.daysLeft === 0 ? (
+              <BigNumber big="Last" small="day" />
+            ) : (
+              <>
+                <BigNumber
+                  big={String(data.daysLeft)}
+                  small={data.daysLeft === 1 ? 'day left' : 'days left'}
+                />
+                <MarkRow
+                  label={`${data.daysLeft} ${data.daysLeft === 1 ? 'day' : 'days'} left this month`}
+                  marks={Array.from({ length: data.daysLeft }, () => ({
+                    label: '',
+                    state: 'done' as const,
+                  }))}
+                  {...(color ? { color } : {})}
+                />
+              </>
+            )}
             <Text size="md">{`Spending money starts again on ${monthDay(nextMonthFirst(today))}`}</Text>
           </Stack>
         );

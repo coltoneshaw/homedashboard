@@ -138,15 +138,35 @@ describe('KidMoneyPage', () => {
     expect(await screen.findByText('Added each of the last 3 months')).toBeVisible();
   });
 
-  it('draws one filled cell per day left on the Days left tile', async () => {
-    const kid = { ...moneyKid(), daysLeft: 11 };
+  it.each([
+    { left: 17, big: '17', small: 'days left', row: '17 days left this month: 17 of 17' },
+    { left: 1, big: '1', small: 'day left', row: '1 day left this month: 1 of 1' },
+  ])(
+    'says $left left on the Days left tile, one filled cell a day',
+    async ({ left, big, small, row }) => {
+      const kid = { ...moneyKid(), daysLeft: left };
+      renderModule(moneyModule, {
+        at: AT,
+        api: { 'GET /session': asFi, 'GET /money/kid': () => kid },
+      });
+      const cells = await screen.findByRole('img', { name: row });
+      expect(cells.children).toHaveLength(left);
+      for (const cell of cells.children) expect(cell).toHaveAttribute('data-state', 'done');
+      expect(screen.getByText(big)).toBeVisible();
+      expect(screen.getByText(small)).toBeVisible();
+    },
+  );
+
+  it('says Last day on the last day, with no row of days', async () => {
+    const kid = { ...moneyKid(), daysLeft: 0 };
     renderModule(moneyModule, {
       at: AT,
       api: { 'GET /session': asFi, 'GET /money/kid': () => kid },
     });
-    const row = await screen.findByRole('img', { name: '11 days left this month: 11 of 11' });
-    expect(row.children).toHaveLength(11);
-    for (const cell of row.children) expect(cell).toHaveAttribute('data-state', 'done');
+    expect(await screen.findByText('Last')).toBeVisible();
+    expect(screen.getByText('day')).toBeVisible();
+    expect(screen.queryByText(/days? left/)).not.toBeInTheDocument();
+    expect(screen.queryByRole('img', { name: /left this month/ })).not.toBeInTheDocument();
   });
 
   it('draws the buys-this-week days as seven pills with the letters beneath', async () => {
