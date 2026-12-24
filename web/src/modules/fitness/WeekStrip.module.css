@@ -28,7 +28,7 @@
 .circle {
   display: grid;
   place-items: center;
-  width: min(2.25rem, 100%);
+  width: min(calc(var(--mantine-spacing-xl) * 1.125), 100%);
   aspect-ratio: 1;
   border-radius: 50%;
   border: var(--wall-border-width) dashed var(--wall-border);
@@ -55,7 +55,7 @@
   /* Today: a ring around the circle. */
   &[data-today] {
     outline: var(--wall-border-width) solid var(--wall-active);
-    outline-offset: 2px;
+    outline-offset: var(--wall-border-width);
   }
 }
 

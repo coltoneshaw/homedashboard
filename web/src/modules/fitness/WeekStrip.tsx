@@ -109,7 +109,7 @@ export function WeekColumns({ days }: { days: readonly FitnessDay[] }) {
             role="listitem"
             aria-label={dayWords(day, WEEKDAYS.long[index] ?? '')}
           >
-            <Group justify="space-between" wrap="nowrap" gap={4} aria-hidden>
+            <Group justify="space-between" wrap="nowrap" gap="xs" aria-hidden>
               <Text kind="strong" size="sm" className={pick(classes, 'line')}>
                 {day.isToday ? 'Today' : WEEKDAYS.short[index]}
               </Text>
@@ -119,7 +119,7 @@ export function WeekColumns({ days }: { days: readonly FitnessDay[] }) {
             </Group>
             {day.workouts.map((workout) => (
               <Stack key={workout.id} gap={0} miw={0} aria-hidden>
-                <Group gap={4} wrap="nowrap" miw={0}>
+                <Group gap="xs" wrap="nowrap" miw={0}>
                   <Icon of={kindIcon(workout.kind)} size="xs" tone="active" />
                   <Text kind="strong" size="sm" className={pick(classes, 'line')}>
                     {workoutName(workout)}
@@ -132,7 +132,7 @@ export function WeekColumns({ days }: { days: readonly FitnessDay[] }) {
             ))}
             {state === 'planned'
               ? day.planned.map((kind) => (
-                  <Group key={kind} gap={4} wrap="nowrap" miw={0} aria-hidden>
+                  <Group key={kind} gap="xs" wrap="nowrap" miw={0} aria-hidden>
                     <Icon of={kindIcon(kind)} size="xs" tone="quiet" />
                     <Text size="sm" className={pick(classes, 'line')}>
                       {kindWord(kind)}

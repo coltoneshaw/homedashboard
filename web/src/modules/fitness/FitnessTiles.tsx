@@ -121,7 +121,7 @@ export function DoneBody({ person, size }: { person: FitnessPerson; size: TileSi
         <BigScore person={person} />
         <PaceBadge person={person} />
       </Group>
-      <Stack gap={4}>
+      <Stack gap="xs">
         {person.hundredthMiles > 0 ? (
           <Fact label="Run" value={`${milesText(person.hundredthMiles)} mi`} />
         ) : null}
@@ -200,12 +200,12 @@ export function WeekTile({ settings, size }: WidgetProperties<PersonSettings>) {
 function LogRow({ workout }: { workout: FitnessWorkout }) {
   const detail = workoutDetail(workout);
   return (
-    <Group gap="sm" wrap="nowrap" align="flex-start" miw={0} py={4}>
+    <Group gap="sm" wrap="nowrap" align="flex-start" miw={0} py="xs">
       <Text kind="strong" w="2.5em">
         {WEEKDAYS.short[weekdayOf(workout.day) - 1]}
       </Text>
       <Stack gap={0} miw={0}>
-        <Group gap={6} wrap="nowrap" miw={0}>
+        <Group gap="xs" wrap="nowrap" miw={0}>
           <Icon of={kindIcon(workout.kind)} size="sm" tone="quiet" />
           <Text kind="strong" truncate>
             {workoutName(workout)}
@@ -270,7 +270,7 @@ function PersonRow({
   color: string;
 }) {
   return (
-    <Group justify="space-between" wrap="nowrap" gap="sm" miw={0} py={4}>
+    <Group justify="space-between" wrap="nowrap" gap="sm" miw={0} py="xs">
       <Group gap="sm" wrap="nowrap" miw={0}>
         <PersonAvatar name={name} color={color} />
         <Text kind="strong" truncate>
