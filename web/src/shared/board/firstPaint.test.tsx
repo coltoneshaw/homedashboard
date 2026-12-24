@@ -1,9 +1,10 @@
 import { screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
-import { renderUi, stubApi } from '@/test/renderUi';
+import { refuse, renderUi, stubApi } from '@/test/renderUi';
 import { board, moduleList } from '@/test/wireFixtures';
 import { ArrangeButton } from './ArrangeButton';
 import { Board } from './Board';
+import { BoardPage } from './BoardPage';
 import { useBoardLayout } from './boardStore';
 import { defineModule } from './module';
 import { RegistryProvider } from './RegistryProvider';
@@ -77,5 +78,39 @@ describe("a board's first paint", () => {
     }
     expect(new Set(drawn)).toEqual(new Set(widgets));
     expect(await screen.findByRole('button', { name: 'Arrange' })).toBeInTheDocument();
+  });
+});
+
+describe('a page whose board the server does not send this reader', () => {
+  it.each([
+    {
+      name: 'a 404 is Page not found, with no tile',
+      answer: () => refuse(404, 'Not found.'),
+      shows: 'Page not found',
+      hides: 'Clock tile',
+    },
+    {
+      name: 'an unarranged board draws its tiles',
+      answer: () => board({ key: 'home' }),
+      shows: 'Clock tile',
+      hides: 'Page not found',
+    },
+  ])('$name', async ({ answer, shows, hides }) => {
+    stubApi({
+      'GET /boards/{key}': answer,
+      'GET /modules': () => moduleList({ modules: listed, widgets: ['home.clock'] }),
+    });
+    renderUi(
+      <RegistryProvider modules={[home]}>
+        <BoardPage
+          board="home"
+          title="Home"
+          defaults={[{ id: 'home.clock', widget: 'home.clock', size: '1x1' }]}
+        />
+      </RegistryProvider>,
+      { route: '/home' },
+    );
+    expect(await screen.findByText(shows)).toBeVisible();
+    expect(screen.queryByText(hides)).toBeNull();
   });
 });

@@ -2,8 +2,8 @@ import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ModuleList, Session } from '@/lib/wire';
-import { refuse, renderUi, stubApi } from '@/test/renderUi';
-import { moduleList, moneyBudget, moneyKid, personList, session } from '@/test/wireFixtures';
+import { renderUi, stubApi } from '@/test/renderUi';
+import { board, moduleList, moneyBudget, moneyKid, personList, session } from '@/test/wireFixtures';
 import { App } from './App';
 
 /**
@@ -33,7 +33,7 @@ function server(who: () => Session, canSeeMoney: () => boolean) {
     'GET /people': () => personList(),
     'GET /themes': () => ({ active: 'everyday', shown: '', themes: [] }),
     'GET /notices': () => ({ notices: [] }),
-    'GET /boards/{key}': () => refuse(404, 'Nobody has arranged this board.'),
+    'GET /boards/{key}': () => board(),
     'GET /money/budget': () => moneyBudget(),
     'POST /session/pin': () => parent(),
     'DELETE /session/pin': () => new Response(null, { status: 204 }),
@@ -82,7 +82,7 @@ describe('the shell and who sees a page', () => {
         'GET /people': () => personList(),
         'GET /themes': () => ({ active: 'everyday', shown: '', themes: [] }),
         'GET /notices': () => ({ notices: [] }),
-        'GET /boards/{key}': () => refuse(404, 'Nobody has arranged this board.'),
+        'GET /boards/{key}': () => board(),
         'GET /modules': () =>
           moduleList({
             modules: [
@@ -159,7 +159,7 @@ function asFiOnHerPhone() {
     'GET /notices': () => ({ notices: [] }),
     'GET /boards/{key}': ({ path }) => {
       boards.push(path['key'] ?? '');
-      return refuse(404, 'Nobody has arranged this board.');
+      return board();
     },
     'GET /money/budget': budget,
     'GET /money/kid': () => moneyKid(),

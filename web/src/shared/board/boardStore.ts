@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from 'react';
+import { ApiError } from '@/lib/api';
 import type { BoardItem, Schedule } from '@/lib/wire';
 import type { TileSize } from '@/shared/ds';
 import { useResetBoard, useSaveBoard, useSaveBoardAs, useSavedBoard } from './useSavedBoard';
@@ -176,6 +177,11 @@ export interface BoardLayout {
   page; every other board answers false.
   */
   isLocked: boolean;
+  /**
+  The server does not send this board to this reader (404): the page is not
+  theirs to open. An unarranged board is not this; it answers isArranged false.
+  */
+  isNotFound: boolean;
   has: (id: string) => boolean;
   add: (placement: Placement) => void;
   remove: (id: string) => void;
@@ -339,6 +345,7 @@ export function useBoardLayout(
     isKept,
     canArrange: saved.data?.canArrange ?? false,
     isLocked: saved.data?.isLocked ?? false,
+    isNotFound: saved.error instanceof ApiError && saved.error.status === 404,
     canArrangeTemplate: shared?.canArrange ?? false,
     ...(failed && { saveError: failed.message }),
     has: (id) => items.some((placement) => placement.id === id),

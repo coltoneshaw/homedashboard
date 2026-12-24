@@ -8,6 +8,7 @@ import { useBoardLayout } from './boardStore';
 import type { BoardGrid } from './boardStore';
 import { subjectOf } from './frame';
 import type { BoardSubject } from './frame';
+import { NotFound } from './NotFound';
 import { Page } from './Page';
 import { notFittingYet } from './notFittingYet';
 import { isOn } from './schedule';
@@ -162,6 +163,14 @@ export function BoardPage({
         {...(startsFrom !== undefined &&
           template && { template: { key: startsFrom, ...template } })}
       />
+    );
+  }
+  // A board the server does not send this reader is no page of theirs.
+  if (layout.isNotFound) {
+    return (
+      <Page {...frame}>
+        <NotFound />
+      </Page>
     );
   }
   return (
