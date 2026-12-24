@@ -49,6 +49,8 @@ describe('modules', () => {
       'money.spending',
       'money.went',
       'money.savings',
+      'money.waiting',
+      'money.coming',
       'money.year',
     ];
     const subject = { kind: 'person', id: '3' };
