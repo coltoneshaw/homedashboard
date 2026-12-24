@@ -26,10 +26,11 @@ import (
 	"github.com/coltoneshaw/homedashboard/internal/home"
 	"github.com/coltoneshaw/homedashboard/internal/httpapi"
 	"github.com/coltoneshaw/homedashboard/internal/httpserver"
+	"github.com/coltoneshaw/homedashboard/internal/kit"
+	"github.com/coltoneshaw/homedashboard/internal/leader"
 	"github.com/coltoneshaw/homedashboard/internal/modules"
 	"github.com/coltoneshaw/homedashboard/internal/outside"
 	"github.com/coltoneshaw/homedashboard/internal/store"
-	"github.com/coltoneshaw/homedashboard/internal/worker"
 )
 
 // App is the assembled process, before anything is listening.
@@ -192,6 +193,19 @@ func assemble(cfg config.Config, db *store.DB, clk clock.Clock, version string, 
 	return &App{Config: cfg, Log: log, Clock: clk, DB: db, Bus: bus, Auth: authSvc, Modules: registry, DrainDelay: cfg.DrainDelay, SetupOut: os.Stderr}
 }
 
+// leaderChanged writes into Admin's log which way this copy went: running
+// the jobs, or on standby while another copy does.
+func (a *App) leaderChanged(ctx context.Context, leading bool) {
+	title, detail := "Standing by", "Another copy of the server runs the timer jobs."
+	if leading {
+		title, detail = "Running the jobs", "This copy of the server runs the timer jobs."
+	}
+	err := kit.Record(ctx, a.Modules.Deps(), kit.Entry{Module: "platform", Kind: "leader", Title: title, Detail: detail})
+	if err != nil && ctx.Err() == nil {
+		a.Log.Warn("leader: could not write the log", "error", err)
+	}
+}
+
 // Close releases the database connections.
 func (a *App) Close() { a.DB.Close() }
 
@@ -271,7 +285,8 @@ func (a *App) Run(ctx context.Context, ln net.Listener, version string) error {
 	jobsDone := make(chan struct{})
 	go func() {
 		defer close(jobsDone)
-		worker.Run(ctx, append(a.Modules.Jobs(), auth.SetupJob(a.Auth, a.SetupOut)), a.Log)
+		leader.Run(ctx, a.DB, append(a.Modules.Jobs(), auth.SetupJob(a.Auth, a.SetupOut)),
+			leader.Options{Log: a.Log, OnChange: a.leaderChanged})
 	}()
 
 	errc := make(chan error, 1)
