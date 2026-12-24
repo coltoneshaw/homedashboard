@@ -26,7 +26,11 @@ type recipe struct {
 	ImageToken string
 }
 
-const recipeColumns = `id, title, description, source_id, source_updated_at, servings, prep_min, cook_min, note, source_url, source_slug, cook_person_id, image_token`
+// activeCook reads a recipe's usual cook only while that person is active, so
+// an inactive cook is not named on any read.
+const activeCook = `(SELECT pe.id FROM people pe WHERE pe.id = meal_recipes.cook_person_id AND pe.active)`
+
+const recipeColumns = `id, title, description, source_id, source_updated_at, servings, prep_min, cook_min, note, source_url, source_slug, ` + activeCook + `, image_token`
 
 func scanRecipe(row store.Row) (recipe, error) {
 	var r recipe

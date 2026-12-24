@@ -114,7 +114,7 @@ func TestOursIsAParentsWrite(t *testing.T) {
 		{"a read token", func() *apitest.Client { return env.AsService(t, "read") }, 403, ""},
 		{"a write token", func() *apitest.Client { return env.AsService(t, "write") }, 403, ""},
 		{"an admin token", func() *apitest.Client { return env.AsService(t, "admin") }, 200, ""},
-		{"a kid-locked screen", lockedWall, 423, ""},
+		{"a kid-locked screen", lockedWall, 403, "parent_needed"},
 		{"a kid-locked screen with a parent's PIN", func() *apitest.Client {
 			env.AsParentWithPIN(t)
 			return lockedWall().With(auth.ParentPINHeader, apitest.ParentPIN)
