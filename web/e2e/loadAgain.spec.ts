@@ -43,8 +43,10 @@ function forward(request: http.IncomingMessage, response: http.ServerResponse, p
 // Clean: the script up to just past an open parenthesis near its middle, sent
 // as if it were all of it, a length to match. It can never parse: a cut at
 // the plain middle sometimes ends on a whole statement and parses (#794's
-// run). Parses: all of it but the build's end mark, which parses and runs and
-// never marks the page whole.
+// run). Parses: all of it but the build's end mark. It parses and runs, so
+// it stands in for a cut that parses, which would not draw: the words must
+// come at the script's load, long before the drawn wait. This one goes on to
+// draw, and the words go when it does.
 function half(request: http.IncomingMessage, response: http.ServerResponse, fault: Fault) {
   http.get({ host, port: mainPort, path: request.url }, (answer) => {
     const chunks: Buffer[] = [];
@@ -136,7 +138,7 @@ test.describe('the wall loads itself again when the app never arrives', () => {
       }
     });
   }
-  test('after a script that parses but stops short of its end, at once', async ({
+  test('after a script that runs without its end mark, the words come at once', async ({
     browser,
   }, testInfo) => {
     test.skip(testInfo.project.name !== 'wall', 'one size is enough');
@@ -155,9 +157,7 @@ test.describe('the wall loads itself again when the app never arrives', () => {
       });
       await expect(page.locator('#too-old')).toBeHidden();
       state.fault = undefined;
-      await expect(page.getByRole('navigation', { name: 'Screens' })).toBeVisible({
-        timeout: 30_000,
-      });
+      await expect(page.locator('html[data-drawn]')).toHaveCount(1, { timeout: 30_000 });
       await expect(page.locator('#load-again')).toBeHidden();
     } finally {
       state.fault = undefined;
