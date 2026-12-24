@@ -3,9 +3,7 @@ package httpapi
 import (
 	"context"
 	"errors"
-	"math"
 	"net/http"
-	"strconv"
 	"strings"
 
 	"github.com/coltoneshaw/homedashboard/internal/kit"
@@ -119,10 +117,10 @@ func personParams(in wire.PersonInput) (store.PersonParams, error) {
 		BoardLocked: in.BoardLocked,
 	}
 	if p.Name == "" {
-		return store.PersonParams{}, huma.Error422UnprocessableEntity("name cannot be blank")
+		return store.PersonParams{}, kit.Invalid("name cannot be blank")
 	}
 	if p.Initial == "" {
-		return store.PersonParams{}, huma.Error422UnprocessableEntity("initial cannot be blank")
+		return store.PersonParams{}, kit.Invalid("initial cannot be blank")
 	}
 	if in.Birthday != nil {
 		birthday, err := kit.ParseDate("birthday", *in.Birthday)
@@ -180,7 +178,7 @@ type updatePersonInput struct {
 
 // onlyThem is the 403 for touching the credentials of a parent who has a PIN.
 func onlyThem(target store.Person) error {
-	return huma.Error403Forbidden("Only " + target.Name + " can change this.")
+	return kit.Forbidden("Only " + target.Name + " can change this.")
 }
 
 func sameSubject(a, b *string) bool {
@@ -232,7 +230,7 @@ func (s *Server) updatePerson(ctx context.Context, in *updatePersonInput) (*pers
 func (s *Server) deletePerson(ctx context.Context, in *kit.IDPath) (*struct{}, error) {
 	err := s.db.PersonDelete(ctx, in.ID)
 	if errors.Is(err, store.ErrReferenced) {
-		return nil, huma.Error409Conflict("Something still belongs to them. Set them inactive instead.")
+		return nil, kit.Fail(ctx, s.log, kit.Refuse("Something still belongs to them. Set them inactive instead."))
 	}
 	if err != nil {
 		return nil, kit.Fail(ctx, s.log, err)
@@ -265,17 +263,13 @@ func (s *Server) setPersonPin(ctx context.Context, in *setPersonPinInput) (*stru
 	}
 	if err := s.auth.SetPINBy(ctx, auth.From(ctx), target.ID, in.Body.PIN); err != nil {
 		if errors.Is(err, auth.ErrInvalidPIN) {
-			return nil, huma.Error422UnprocessableEntity("A PIN is 4 to 8 digits.")
+			return nil, kit.Fail(ctx, s.log, kit.Invalid("A PIN is 4 to 8 digits."))
 		}
 		if errors.Is(err, auth.ErrPinTaken) {
-			return nil, huma.Error409Conflict("Someone else already has that PIN. Pick another.")
+			return nil, kit.Fail(ctx, s.log, kit.Refuse("Someone else already has that PIN. Pick another."))
 		}
 		if pinErr, ok := errors.AsType[*auth.PinError](err); ok {
-			seconds := int(math.Ceil(pinErr.RetryAfter.Seconds()))
-			return nil, huma.ErrorWithHeaders(
-				huma.Error429TooManyRequests(pinErr.Message()),
-				http.Header{"Retry-After": {strconv.Itoa(seconds)}},
-			)
+			return nil, kit.Fail(ctx, s.log, kit.TryLaterAfter(pinErr.Message(), pinErr.RetryAfter))
 		}
 		return nil, kit.Fail(ctx, s.log, err)
 	}
