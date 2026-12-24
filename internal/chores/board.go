@@ -43,6 +43,10 @@ func (s *Service) getBoard(ctx context.Context, in *boardInput) (*boardOutput, e
 func (s *Service) board(ctx context.Context, date dates.Date) (wire.ChoresBoard, error) {
 	monday := date.Monday()
 	sunday := monday.AddDays(6)
+	local, err := home.LocalNow(ctx, s.deps)
+	if err != nil {
+		return wire.ChoresBoard{}, fmt.Errorf("chores: %w", err)
+	}
 	jobs, err := listJobs(ctx, s.deps.DB)
 	if err != nil {
 		return wire.ChoresBoard{}, fmt.Errorf("chores: %w", err)
@@ -83,6 +87,7 @@ func (s *Service) board(ctx context.Context, date dates.Date) (wire.ChoresBoard,
 		}
 		item := itemFor(j, date, ticksOf(ticks, j.ID))
 		item.HandedFrom = d.handedFrom()
+		item.CanUntick = canUntick(ctx, t, local.Today)
 		if j.PersonID == nil {
 			out.Grabs = append(out.Grabs, item)
 			continue

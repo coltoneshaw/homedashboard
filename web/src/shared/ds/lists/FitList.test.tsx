@@ -1,4 +1,4 @@
-import { screen, within } from '@testing-library/react';
+import { act, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
@@ -276,6 +276,42 @@ describe('a list keeps a floor of whole rows', () => {
   });
 });
 
+// A growing tile on a fitted board takes more rows for what it holds: it reads
+// the floor to know how many, so a short room keeps the floor that asks.
+it('a growing tile on a fitted board keeps its floor in a short room', () => {
+  layout(50);
+  renderUi(
+    <div data-grows>
+      <FitList label="The list" noun="jobs" items={lists.jobs} keyOf={(item) => item}>
+        {(item) => <Text>{item}</Text>}
+      </FitList>
+    </div>,
+  );
+  const box = screen.getByRole('list', { name: 'The list' });
+  expect(box.style.minHeight).toBe(`${String(row)}px`);
+  expect(box.parentElement?.style.minHeight).toBe(`${String(row + line)}px`);
+});
+
+// No tile is taller than a page: where the page cannot hold the floor, a
+// growing tile cannot grow to it, so no floor is kept and nothing is cut.
+it('a growing tile held short by the page keeps no floor', () => {
+  layout(50);
+  renderUi(
+    <div data-board>
+      <div data-tile>
+        <div data-grows>
+          <FitList label="The list" noun="jobs" items={lists.jobs} keyOf={(item) => item}>
+            {(item) => <Text>{item}</Text>}
+          </FitList>
+        </div>
+      </div>
+    </div>,
+  );
+  const box = screen.getByRole('list', { name: 'The list' });
+  expect(box.style.minHeight).toBe('');
+  expect(box.parentElement?.style.minHeight).toBe('');
+});
+
 // A row that marks itself (ListRow) inside a list that marks its rows
 // (FitList) is one list item, not one inside another.
 describe('a ListRow is one list item wherever it is drawn', () => {
@@ -302,5 +338,41 @@ describe('a ListRow is one list item wherever it is drawn', () => {
     const items = within(screen.getByRole('list', { name: 'Limits' })).getAllByRole('listitem');
     expect(items.map((item) => item.textContent)).toEqual(['Fuel', 'Fun']);
     for (const item of items) expect(within(item).queryByRole('listitem')).toBeNull();
+  });
+});
+
+// The rows of a fitted board settle after the first fit: a tile that grows
+// then has room for more, though the list (as tall as its rows) did not grow.
+describe('a list fits again when its tile grows', () => {
+  it('shows the rows the taller tile has room for', () => {
+    const watched: { target: Element; fire: () => void }[] = [];
+    vi.stubGlobal(
+      'ResizeObserver',
+      class {
+        unobserve = vi.fn();
+        disconnect = vi.fn();
+        constructor(private readonly callback: () => void) {}
+        observe(target: Element) {
+          watched.push({ target, fire: this.callback });
+        }
+      },
+    );
+    layout(twoRows);
+    renderUi(
+      <Tile label="Jobs">
+        <FitList label="The list" noun="jobs" items={lists.jobs} keyOf={(item) => item}>
+          {(item) => <Text>{item}</Text>}
+        </FitList>
+      </Tile>,
+    );
+    expectList(lists.jobs.slice(0, 2), '+3 more');
+    vi.restoreAllMocks();
+    layout(400);
+    const tile = screen.getByRole('list', { name: 'The list' }).closest('[data-tile]');
+    act(() => {
+      for (const { target, fire } of watched) if (target === tile) fire();
+    });
+    expectList(lists.jobs, null);
+    vi.unstubAllGlobals();
   });
 });

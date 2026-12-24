@@ -64,9 +64,12 @@ export function DinnerSheet({ subject, onClose }: SheetProperties) {
                   return {
                     note: step.note,
                     isDone: step.isDone,
-                    onToggle: () => {
-                      prep.toggle(step);
-                    },
+                    ...(step.isLocked && { isLocked: true }),
+                    ...(!step.isLocked && {
+                      onToggle: () => {
+                        prep.toggle(step);
+                      },
+                    }),
                     ...((person !== undefined || canGive) && {
                       who: {
                         words,

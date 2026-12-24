@@ -53,7 +53,6 @@ function Shown({ list }: { list: readonly MadeBoard[] }) {
     <BoardPage
       board={board.key}
       defaults={[]}
-      fits
       title={board.name}
       active={`/boards/${board.key}`}
       startsArranging={state?.isNew === true}

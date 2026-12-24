@@ -63,6 +63,11 @@ func (s *Service) itemOn(ctx context.Context, j *job, date dates.Date) (wire.Cho
 		return wire.ChoreItem{}, err
 	}
 	item.HandedFrom = d.handedFrom()
+	local, err := home.LocalNow(ctx, s.deps)
+	if err != nil {
+		return wire.ChoreItem{}, fmt.Errorf("chores: %w", err)
+	}
+	item.CanUntick = canUntick(ctx, currentTick(j, date, ticks), local.Today)
 	return item, nil
 }
 
@@ -173,15 +178,12 @@ func (s *Service) untickJob(ctx context.Context, id int64, date dates.Date) (cha
 	if t == nil {
 		return s.asIs(ctx, &j, date)
 	}
-	if err := kit.ActFor(ctx, t.PersonID); err != nil {
-		return change{}, err
-	}
 	local, err := home.LocalNow(ctx, s.deps)
 	if err != nil {
 		return change{}, fmt.Errorf("chores: %w", err)
 	}
-	if t.TickedOn != local.Today && !auth.From(ctx).Parent() {
-		return change{}, kit.Refuse(laterSentence)
+	if err := mayUntick(ctx, t, local.Today); err != nil {
+		return change{}, err
 	}
 	return s.giveBack(ctx, &j, t, date, "")
 }
@@ -396,9 +398,41 @@ func toTodo(j *job, item *wire.ChoreItem, owner int64) home.Todo {
 // the handler runs and the app then asks for a parent's PIN; a row on a locked
 // screen is still one this reader may tick once a parent has said so.
 func canTick(ctx context.Context, credit int64) bool {
-	p := auth.From(ctx)
-	if p.Kind == auth.KindService || p.Kind == auth.KindSSO && p.PersonID == 0 {
+	if writtenAsNobody(auth.From(ctx)) {
 		return false
 	}
 	return kit.ActFor(ctx, credit) == nil
+}
+
+// writtenAsNobody is a service token or a proxy sign-in linked to no person:
+// nothing they do can be written down as somebody's (kit.DoneBy refuses them).
+func writtenAsNobody(p auth.Principal) bool {
+	return p.Kind == auth.KindService || p.Kind == auth.KindSSO && p.PersonID == 0
+}
+
+// mayUntick is the rule for taking a tick back, for the route and for the
+// board's canUntick: only the person the stars went to, or a parent, and only
+// on the day it was ticked unless a parent does it. nil, or the refusal.
+func mayUntick(ctx context.Context, t *tick, today dates.Date) error {
+	if err := kit.ActFor(ctx, t.PersonID); err != nil {
+		return err
+	}
+	if t.TickedOn != today && !auth.From(ctx).Parent() {
+		return kit.Refuse(laterSentence)
+	}
+	return nil
+}
+
+// canUntick says whether this reader may take back tick t (nil, a job not
+// done, is never). A screen with nobody signed in is told yes: the un-tick asks
+// which of you first, and may still refuse after it.
+func canUntick(ctx context.Context, t *tick, today dates.Date) bool {
+	switch {
+	case t == nil, writtenAsNobody(auth.From(ctx)):
+		return false
+	}
+	if _, signedIn := kit.Actor(ctx); !signedIn {
+		return true
+	}
+	return mayUntick(ctx, t, today) == nil
 }
