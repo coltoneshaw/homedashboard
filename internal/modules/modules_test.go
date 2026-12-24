@@ -642,7 +642,13 @@ func TestEveryOpenSettingIsOneTheModuleKeeps(t *testing.T) {
 		for _, key := range m.OpenSettings {
 			t.Run(m.ID+"/"+key, func(t *testing.T) {
 				t.Parallel()
-				files, err := filepath.Glob("../../web/src/modules/" + m.ID + "/*Settings.ts")
+				everySettings, err := filepath.Glob("../../web/src/modules/*/*Settings.ts")
+				var files []string
+				for _, path := range everySettings {
+					if filepath.Base(filepath.Dir(path)) == m.ID {
+						files = append(files, path)
+					}
+				}
 				found := false
 				for _, path := range files {
 					src, err := os.ReadFile(path)
