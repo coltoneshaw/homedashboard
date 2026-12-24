@@ -239,7 +239,7 @@ func TestEveryQueryGoesThroughTheHelpers(t *testing.T) {
 	// The only places the driver may be named: the store's machinery, the
 	// tests' scratch databases.
 	driver := map[string]bool{
-		"store/query.go": true, "store/store.go": true, "store/migrate.go": true,
+		"store/query.go": true, "store/store.go": true, "store/migrate.go": true, "store/session.go": true,
 		"storetest/storetest.go": true,
 	}
 	for name, src := range goSources(t) {

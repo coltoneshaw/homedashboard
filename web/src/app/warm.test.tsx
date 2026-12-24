@@ -99,9 +99,15 @@ function wallServer({
 }
 
 const dock = () => within(screen.getByRole('navigation', { name: 'Screens' }));
-// The dock is drawn once the server has said who is here.
-const findInDock = async (...asked: Parameters<typeof screen.findByRole>) =>
-  within(await screen.findByRole('navigation', { name: 'Screens' })).findByRole(...asked);
+/**
+Finds in the page's dock: the frame drawn while the pages are on their way
+has no page in its dock, and gives way to the page's own.
+*/
+const findInDock = (...query: Parameters<ReturnType<typeof dock>['getByRole']>) =>
+  waitFor(() => {
+    expect(dock().getAllByRole('link').length).toBeGreaterThan(0);
+    return dock().getByRole(...query);
+  });
 
 /**
 Today's own reads are in and every effect has run: a pass that is coming has

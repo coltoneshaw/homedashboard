@@ -1,8 +1,8 @@
-import { Group, NativeSelect, NumberInput, Stack, TextInput } from '@mantine/core';
+import { Group, NativeSelect, Stack, TextInput } from '@mantine/core';
 import { useState } from 'react';
 import { WEEKDAYS } from '@/lib/dates';
 import type { Settings } from '@/lib/wire';
-import { Button, Callout, Text, Title } from '@/shared/ds';
+import { Button, Callout, NumberField, Text, Title } from '@/shared/ds';
 import { QueryState } from '@/shared/ui/QueryState';
 import { useHousehold, useSaveHousehold } from './useHousehold';
 
@@ -94,7 +94,7 @@ function HouseholdForm({ settings }: HouseholdFormProperties) {
             setDinnerTime(event.currentTarget.value);
           }}
         />
-        <NumberInput
+        <NumberField
           label="Idle seconds"
           min={1}
           allowDecimal={false}
