@@ -1,9 +1,9 @@
 import { Grid, Group, SimpleGrid, Stack, Box } from '@mantine/core';
 import {
-  IconDeviceTablet,
+  IconDeviceDesktop,
   IconLock,
   IconPencil,
-  IconPhone,
+  IconDeviceMobile,
   IconPlus,
   IconSnowflake,
   IconTrash,
@@ -211,8 +211,8 @@ const screenFields: readonly FormField<ScreenDraft>[] = [
     label: 'What it is',
     isBig: true,
     options: [
-      { value: 'wall', label: 'Wall or tablet', icon: IconDeviceTablet },
-      { value: 'browser', label: 'Phone', icon: IconPhone },
+      { value: 'wall', label: 'Wall or tablet', icon: IconDeviceDesktop },
+      { value: 'browser', label: 'Phone', icon: IconDeviceMobile },
     ],
   },
 ];

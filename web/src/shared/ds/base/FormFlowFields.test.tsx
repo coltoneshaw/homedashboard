@@ -1,6 +1,6 @@
 import { screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { IconDeviceTablet, IconPhone } from '@tabler/icons-react';
+import { IconDeviceDesktop, IconDeviceMobile } from '@tabler/icons-react';
 import { useState } from 'react';
 import { describe, expect, it } from 'vitest';
 import { renderUi } from '@/test/renderUi';
@@ -30,8 +30,8 @@ const fields: readonly FormField<Draft>[] = [
     label: 'What it is',
     isBig: true,
     options: [
-      { value: 'wall', label: 'Wall or tablet', icon: IconDeviceTablet },
-      { value: 'browser', label: 'Phone', icon: IconPhone },
+      { value: 'wall', label: 'Wall or tablet', icon: IconDeviceDesktop },
+      { value: 'browser', label: 'Phone', icon: IconDeviceMobile },
     ],
   },
 ];
@@ -66,5 +66,12 @@ describe('the color and choice fields of a flow', () => {
     await userEvent.click(screen.getByRole('radio', { name: 'Phone' }));
     expect(screen.getByRole('radio', { name: 'Phone' })).toBeChecked();
     expect(screen.getByRole('radio', { name: 'Wall or tablet' })).not.toBeChecked();
+    // The picked one carries a check, so it is told by more than its color.
+    expect(
+      screen.getByRole('radio', { name: 'Phone' }).querySelector('svg.tabler-icon-check'),
+    ).not.toBeNull();
+    expect(
+      screen.getByRole('radio', { name: 'Wall or tablet' }).querySelector('svg.tabler-icon-check'),
+    ).toBeNull();
   });
 });

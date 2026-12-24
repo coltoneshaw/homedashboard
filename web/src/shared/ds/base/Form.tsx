@@ -1501,6 +1501,7 @@ function FieldInput<Values>({
                         <Icon of={one.icon} size="lg" tone={isPicked ? 'active' : 'inherit'} />
                       ) : null}
                       <Text kind={isPicked ? 'strong' : 'body'}>{one.label}</Text>
+                      {isPicked ? <Icon of={IconCheck} tone="active" /> : null}
                     </Group>
                   </Panel>
                 );
