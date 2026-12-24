@@ -137,6 +137,8 @@ The wall plays its chimes through the browser (the Web Audio API), so the screen
 
 **The chip.** Until that tap, the wall shows a chip, "Tap anywhere to turn on sound". Only a wide desktop window shows the words; on anything narrower it is the speaker icon alone. It means no sound will play yet. One tap anywhere on the page clears it, and sound works until the next reload.
 
+**Reading aloud.** Read to me is off until a parent turns it on in Admin, under Modules.
+
 ## 5. Enrolling a screen without typing the address
 
 The wall never asks you to type a long address on the screen.
