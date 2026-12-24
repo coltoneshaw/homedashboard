@@ -6,6 +6,7 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vite
 // run in jsdom the way the browser runs them, before the app's own script.
 const page = readFileSync('index.html', 'utf8');
 const source = readFileSync('public/loadAgain.js', 'utf8');
+const fallback = readFileSync('public/fallback.js', 'utf8');
 const TRIES = 'wall.loadAgainTries';
 const SECOND = 1000;
 const MINUTE = 60 * SECOND;
@@ -33,8 +34,31 @@ function openPage() {
       added.push([type, listener, options === true]);
       original(type, listener, options);
     });
+  // fallback.js runs first, as index.html loads it, in a browser with modules.
+  Object.defineProperty(HTMLScriptElement.prototype, 'noModule', {
+    value: false,
+    configurable: true,
+  });
+  runInThisContext(fallback);
   runInThisContext(source);
+  Reflect.deleteProperty(HTMLScriptElement.prototype, 'noModule');
   add.mockRestore();
+}
+
+// The app's script did not parse: cut short with a clean close, or a browser
+// too old for its syntax. Both look the same to the page.
+function syntaxError() {
+  dispatchEvent(
+    new ErrorEvent('error', {
+      error: new SyntaxError('Unexpected end of input'),
+      message: 'Uncaught SyntaxError: Unexpected end of input',
+    }),
+  );
+}
+
+function isTooOldShown(): boolean {
+  const block = document.querySelector<HTMLElement>('#too-old');
+  return block !== null && !block.hidden;
 }
 
 function words(): string | null {
@@ -88,6 +112,7 @@ describe('loading the wall again when the app never draws', () => {
       );
     });
     sessionStorage.clear();
+    localStorage.clear();
   });
 
   afterEach(() => {
@@ -235,6 +260,60 @@ describe('loading the wall again when the app never draws', () => {
     openPage();
     failScript();
     expect(words()).toBe('Loading again in 300');
+    vi.restoreAllMocks();
+  });
+
+  it.each([
+    { drew: true, tries: 0, wait: 10 },
+    { drew: true, tries: 1, wait: 30 },
+    { drew: true, tries: 5, wait: 300 },
+    { drew: false, tries: 0, wait: 10 },
+  ])(
+    'a script that does not parse, in a browser that drew before: $drew, after $tries reloads, loads again in $wait',
+    async ({ drew, tries, wait }) => {
+      if (drew) localStorage.setItem('wall.drew', '1');
+      if (tries > 0) sessionStorage.setItem(TRIES, String(tries));
+      openPage();
+      syntaxError();
+      expect(isTooOldShown()).toBe(false);
+      expect(words()).toBe(`Loading again in ${String(wait)}`);
+      await settle(wait * SECOND);
+      expect(reload).toHaveBeenCalledOnce();
+    },
+  );
+
+  it('a script that does not parse again after a reload, in a browser that never drew, is too old', async () => {
+    sessionStorage.setItem(TRIES, '1');
+    openPage();
+    syntaxError();
+    await settle(10 * MINUTE);
+    expect(isTooOldShown()).toBe(true);
+    expect(words()).toBeNull();
+    expect(reload).not.toHaveBeenCalled();
+  });
+
+  it('a browser that lacks something is too old, even one that drew before', async () => {
+    localStorage.setItem('wall.drew', '1');
+    vi.stubGlobal('ResizeObserver', undefined);
+    openPage();
+    syntaxError();
+    await settle(10 * MINUTE);
+    expect(isTooOldShown()).toBe(true);
+    expect(document.querySelector<HTMLElement>('#too-old')?.dataset['why']).toBe('lacks');
+    expect(reload).not.toHaveBeenCalled();
+  });
+
+  it('counts a browser whose storage throws as one that never drew', async () => {
+    sessionStorage.setItem(TRIES, '1');
+    vi.spyOn(Storage.prototype, 'getItem').mockImplementation((key) => {
+      if (key === 'wall.drew') throw new Error('refused');
+      return key === TRIES ? '1' : null;
+    });
+    openPage();
+    syntaxError();
+    await settle(10 * MINUTE);
+    expect(isTooOldShown()).toBe(true);
+    expect(reload).not.toHaveBeenCalled();
     vi.restoreAllMocks();
   });
 
