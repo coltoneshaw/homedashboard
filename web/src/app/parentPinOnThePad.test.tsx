@@ -48,7 +48,24 @@ function serve(start: { who: Who; isLocked?: boolean }) {
   const server = { who: start.who, isLocked: start.isLocked ?? false };
   const plan = new Map<string, MealPlanDay>();
   const reads = { plan: 0 };
+  // Answered by the server stub itself, so the test waits on what happened, never on a clock.
+  let planWasRead: (() => void) | undefined;
+  // eslint-disable-next-line unicorn/prefer-promise-with-resolvers -- the TypeScript lib here (ES2023) has no Promise.withResolvers
+  const firstPlanRead = new Promise<void>((resolve) => {
+    planWasRead = resolve;
+  });
   const sent: { route: string; pin: string | null; body: string }[] = [];
+  const waiting: { count: number; resolve: () => void }[] = [];
+  const record = (entry: (typeof sent)[number]) => {
+    sent.push(entry);
+    for (const each of waiting) if (sent.length >= each.count) each.resolve();
+  };
+  // Resolves once this many writes have reached the server.
+  const sentCount = (count: number) =>
+    new Promise<void>((resolve) => {
+      if (sent.length >= count) resolve();
+      else waiting.push({ count, resolve });
+    });
   stubApi({
     'GET /session': () => asWho(server.who, server.isLocked),
     'GET /modules': () =>
@@ -96,6 +113,7 @@ function serve(start: { who: Who; isLocked?: boolean }) {
     },
     'GET /meals/plan': ({ query }) => {
       reads.plan += 1;
+      planWasRead?.();
       return mealPlan({
         days: Array.from({ length: 7 }, (_, offset) => {
           const date = addDays(query.get('from') ?? TODAY, offset);
@@ -107,7 +125,7 @@ function serve(start: { who: Who; isLocked?: boolean }) {
       mealRecipeList({ recipes: [mealRecipeSummary({ id: 2, title: 'Chicken fajitas' })] }),
     'PUT /meals/plan/{date}': ({ path, headers, body }) => {
       const pin = headers.get('X-Parent-Pin');
-      sent.push({ route: 'plan', pin, body: JSON.stringify(body) });
+      record({ route: 'plan', pin, body: JSON.stringify(body) });
       if (pin !== null && pin !== PIN) return refuse(403, SENTENCE);
       if (pin === null && server.who !== 'parent') {
         return server.isLocked
@@ -124,21 +142,21 @@ function serve(start: { who: Who; isLocked?: boolean }) {
     // The every-time routes ask even a signed-in parent.
     'PUT /people/{id}/pin': ({ headers, body }) => {
       const pin = headers.get('X-Parent-Pin');
-      sent.push({ route: 'person pin', pin, body: JSON.stringify(body) });
+      record({ route: 'person pin', pin, body: JSON.stringify(body) });
       return pin === null
         ? refuse(403, 'This needs a parent.', { type: 'parent_needed' })
         : undefined;
     },
     'DELETE /people/{id}/pin': ({ headers }) => {
       const pin = headers.get('X-Parent-Pin');
-      sent.push({ route: 'clear pin', pin, body: '' });
+      record({ route: 'clear pin', pin, body: '' });
       return pin === null
         ? refuse(403, 'This needs a parent.', { type: 'parent_needed' })
         : undefined;
     },
     'POST /tokens': ({ headers, body }) => {
       const pin = headers.get('X-Parent-Pin');
-      sent.push({ route: 'token', pin, body: JSON.stringify(body) });
+      record({ route: 'token', pin, body: JSON.stringify(body) });
       return pin === null
         ? refuse(403, 'This needs a parent.', { type: 'parent_needed' })
         : {
@@ -148,7 +166,7 @@ function serve(start: { who: Who; isLocked?: boolean }) {
     },
   });
   renderUi(<App />, { route: '/meals' });
-  return { sent, server, reads };
+  return { sent, server, reads, firstPlanRead, sentCount };
 }
 
 async function planDinner() {
@@ -173,7 +191,7 @@ const write = () =>
 
 describe("a parent's PIN on the pad", () => {
   it('signs a parent in at a bare wall, and the next write needs no pad', async () => {
-    const { sent } = serve({ who: 'bare' });
+    const { sent, sentCount } = serve({ who: 'bare' });
     await planDinner();
     expect(screen.queryByText(FOR_PARENTS)).not.toBeInTheDocument();
     await tap(PIN);
@@ -185,18 +203,17 @@ describe("a parent's PIN on the pad", () => {
     expect(dock.getByRole('button', { name: 'Signed in: Alex' })).toBeVisible();
     expect(await screen.findByText(FOR_PARENTS)).toBeVisible();
     await planDinner();
-    await waitFor(() => {
-      expect(sent.map((each) => each.pin)).toEqual([null, PIN, null]);
-    });
+    await sentCount(3);
+    expect(sent.map((each) => each.pin)).toEqual([null, PIN, null]);
     expect(screen.queryByRole('dialog', { name: "Parent's PIN" })).not.toBeInTheDocument();
   });
 
   it('covers one write with a kid signed in, and the kid stays; the next write asks again', async () => {
-    const { sent, server, reads } = serve({ who: 'kid' });
+    const { sent, server, reads, firstPlanRead } = serve({ who: 'kid' });
     await screen.findByRole('button', { name: 'Done' });
-    await waitFor(() => {
-      expect(reads.plan).toBeGreaterThan(0);
-    });
+    // The plan was read and is drawn: what the screen holds is in before reads are counted.
+    await firstPlanRead;
+    await screen.findAllByText('Not planned yet');
     const planReads = reads.plan;
     for (const pins of [
       [null, PIN],
@@ -218,12 +235,11 @@ describe("a parent's PIN on the pad", () => {
   });
 
   it('on a kid-locked screen covers one write, and the next asks again', async () => {
-    const { sent } = serve({ who: 'bare', isLocked: true });
+    const { sent, sentCount } = serve({ who: 'bare', isLocked: true });
     await planDinner();
     await tap(PIN);
-    await waitFor(() => {
-      expect(sent.map((each) => each.pin)).toEqual([null, null]);
-    });
+    await sentCount(2);
+    expect(sent.map((each) => each.pin)).toEqual([null, null]);
     await planDinner();
     expect(
       await screen.findByRole('dialog', {
