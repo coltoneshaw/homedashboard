@@ -24,7 +24,10 @@ function renderWall() {
 const themes = (active: string) => ({
   active,
   shown: '',
-  themes: [{ key: 'everyday' }, { key: 'christmas' }],
+  themes: [
+    { key: 'everyday', isCustom: false },
+    { key: 'christmas', isCustom: false },
+  ],
 });
 
 describe('the wall theme', () => {

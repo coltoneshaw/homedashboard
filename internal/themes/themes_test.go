@@ -4,6 +4,7 @@ import (
 	"os"
 	"regexp"
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/coltoneshaw/homedashboard/internal/dates"
@@ -31,12 +32,20 @@ func TestTheKeysMatchTheDesignSystem(t *testing.T) {
 	if Keys[0] != Everyday {
 		t.Fatalf("the first theme is %q, want Everyday", Keys[0])
 	}
+	// A custom theme's key is custom-<id>, so no preset may look like one.
+	for _, key := range Keys {
+		if strings.HasPrefix(key, "custom-") {
+			t.Errorf("preset %q has a custom theme's key", key)
+		}
+	}
 }
 
 func TestActive(t *testing.T) {
 	t.Parallel()
 	christmas := run{Theme: "christmas", FromMonth: 12, FromDay: 1, ToMonth: 1, ToDay: 1}
 	gone := run{Theme: "retired", FromMonth: 1, FromDay: 1, ToMonth: 12, ToDay: 31}
+	ours := run{Theme: "custom-1", FromMonth: 12, FromDay: 20, ToMonth: 12, ToDay: 31}
+	keys := []string{Everyday, "christmas", "custom-1"}
 	boxingDay := dates.New(2026, 12, 26)
 	for _, c := range []struct {
 		name  string
@@ -51,8 +60,11 @@ func TestActive(t *testing.T) {
 		{"a pick beats the dates", boxingDay, Everyday, []run{christmas}, Everyday},
 		{"a pick this build cannot draw is passed over", boxingDay, "retired", []run{christmas}, "christmas"},
 		{"so is a run for one", boxingDay, "", []run{gone}, Everyday},
+		{"a custom theme can be picked", boxingDay, "custom-1", []run{christmas}, "custom-1"},
+		{"and can run by date", boxingDay, "", []run{ours, christmas}, "custom-1"},
+		{"a deleted one is passed over", boxingDay, "custom-2", nil, Everyday},
 	} {
-		if got := active(c.day, c.shown, c.runs); got != c.want {
+		if got := active(c.day, c.shown, c.runs, keys); got != c.want {
 			t.Errorf("%s: %s, want %s", c.name, got, c.want)
 		}
 	}

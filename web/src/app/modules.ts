@@ -3,6 +3,7 @@ import { basicsModule } from '@/modules/basics/module';
 import { calendarModule } from '@/modules/calendar/module';
 import { choresModule } from '@/modules/chores/module';
 import { designModule } from '@/modules/design/module';
+import { fitnessModule } from '@/modules/fitness/module';
 import { goalsModule } from '@/modules/goals/module';
 import { houseModule } from '@/modules/house/module';
 import { idleModule } from '@/modules/idle/module';
@@ -24,6 +25,7 @@ export const modules: readonly Module[] = [
   choresModule,
   mealsModule,
   goalsModule,
+  fitnessModule,
   houseModule,
   moviesModule,
   moneyModule,
