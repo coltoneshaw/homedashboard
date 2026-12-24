@@ -989,11 +989,14 @@ function GroupInput({ field, value, hasProblem, write }: GroupInputProperties) {
           >
             <Stack gap="sm" flex={1} miw={0}>
               <SimpleGrid
+                // By the row's own width, not the screen's: a row in a narrow column stays readable.
+                type="container"
                 cols={{
                   base: 1,
-                  sm: Math.max(
-                    1,
-                    askedOf(field, row).filter((each) => each.kind !== 'sets').length,
+                  '24rem': 2,
+                  '40rem': Math.min(
+                    4,
+                    Math.max(1, askedOf(field, row).filter((each) => each.kind !== 'sets').length),
                   ),
                 }}
                 spacing="md"
