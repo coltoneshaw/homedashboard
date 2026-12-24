@@ -313,12 +313,12 @@ describe('a list fits again when its tile grows', () => {
     vi.stubGlobal(
       'ResizeObserver',
       class {
+        unobserve = vi.fn();
+        disconnect = vi.fn();
         constructor(private readonly callback: () => void) {}
         observe(target: Element) {
           watched.push({ target, fire: this.callback });
         }
-        unobserve() {}
-        disconnect() {}
       },
     );
     layout(twoRows);
@@ -334,7 +334,7 @@ describe('a list fits again when its tile grows', () => {
     layout(400);
     const tile = screen.getByRole('list', { name: 'The list' }).closest('[data-tile]');
     act(() => {
-      for (const each of watched.filter(({ target }) => target === tile)) each.fire();
+      for (const { target, fire } of watched) if (target === tile) fire();
     });
     expectList(lists.jobs, null);
     vi.unstubAllGlobals();
