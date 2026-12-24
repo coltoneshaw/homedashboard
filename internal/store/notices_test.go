@@ -117,7 +117,7 @@ func TestNotices(t *testing.T) {
 }
 
 func init() {
-	registerRoundTrip("92_notice_people", func(ctx context.Context, t *testing.T, db *store.DB) {
+	registerRoundTrip("93_notice_people", func(ctx context.Context, t *testing.T, db *store.DB) {
 		t.Helper()
 		person, err := db.PersonCreate(ctx, store.PersonParams{
 			Name: "Noa", Initial: "N", Color: "#845ef7", Role: "kid", SortOrder: 93, Active: true,

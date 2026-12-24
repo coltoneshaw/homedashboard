@@ -63,13 +63,10 @@ describe('every board page fits its window', () => {
     expect(text).toMatch(/^ {2}fits = true,$/m);
   });
 
-  // Temporary, and held so it cannot grow: the follow-up that steps House and
-  // Meals down deletes the list and this row.
-  it('only House and Meals wait, each with a reason', () => {
-    expect(Object.keys(notFittingYet).toSorted((a, b) => a.localeCompare(b))).toEqual([
-      'house',
-      'meals',
-    ]);
+  // Temporary, and held so it cannot grow: the follow-up that steps House
+  // down deletes the list and this row.
+  it('only House waits, with a reason', () => {
+    expect(Object.keys(notFittingYet)).toEqual(['house']);
     for (const why of Object.values(notFittingYet)) expect(why).toMatch(/follow-up in issue 704$/);
   });
 
