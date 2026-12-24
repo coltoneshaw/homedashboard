@@ -170,17 +170,16 @@ func (s *server) faces(w http.ResponseWriter, r *http.Request) {
 	out := []map[string]any{}
 	if n%3 != 2 {
 		p := idle.Sample(n)
-		box := func(cx, cy, size float64) map[string]any {
+		box := func(k int, cx, cy, size float64) map[string]any {
 			half := size * float64(p.Width) / 2
 			return map[string]any{
-				"id": fmt.Sprintf("fa5e0000-0000-4000-8000-%012d", n*10+len(out)+1), "imageWidth": p.Width, "imageHeight": p.Height,
+				"id": fmt.Sprintf("fa5e0000-0000-4000-8000-%012d", n*10+k), "imageWidth": p.Width, "imageHeight": p.Height,
 				"boundingBoxX1": int(cx*float64(p.Width) - half), "boundingBoxX2": int(cx*float64(p.Width) + half),
 				"boundingBoxY1": int(cy*float64(p.Height) - half), "boundingBoxY2": int(cy*float64(p.Height) + half),
 				"sourceType": "machine-learning",
 			}
 		}
-		small := box(0.2, 0.3, 0.05)
-		out = append(out, small, box(0.25+0.05*float64(n%5), 0.35+0.05*float64(n%4), 0.12))
+		out = append(out, box(1, 0.2, 0.3, 0.05), box(2, 0.25+0.05*float64(n%5), 0.35+0.05*float64(n%4), 0.12))
 	}
 	reply(w, out)
 }

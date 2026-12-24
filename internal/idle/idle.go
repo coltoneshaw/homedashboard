@@ -245,7 +245,7 @@ func versionOf(state string, photos []Photo) string {
 		h.Write([]byte{0})
 		h.Write([]byte(p.ID + "/" + p.Version))
 		if p.Focused {
-			fmt.Fprintf(h, "/%.4f,%.4f", p.FocusX, p.FocusY)
+			_, _ = fmt.Fprintf(h, "/%.4f,%.4f", p.FocusX, p.FocusY)
 		}
 	}
 	return hex.EncodeToString(h.Sum(nil))[:16]
