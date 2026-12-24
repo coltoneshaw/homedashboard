@@ -456,6 +456,23 @@ describe('claimRows', () => {
     expect(claimRows({ room, shapes, wants, rows: 'fit', most })).toEqual(claims);
   });
 
+  // Today with a family of four at 1440x900, the laptop's window: five
+  // columns, two pages starting at rows 1 and 4. The person card in the last
+  // column (place 6) has a free cell under it, and taking it moves no tile,
+  // but page 2 would start a row later and every row would be shorter: refused.
+  it('Today at 1440x900 keeps its page starts: a claim that moves one is refused', () => {
+    const room = { space: 692, columns: 5, gap: 12, unit: 188, cell: 270, least: 200 };
+    const family: TileSize[] = [
+      '2x3',
+      '2x1',
+      '2x1',
+      '2x1',
+      ...Array.from({ length: 6 }, (): TileSize => '1x1'),
+      '4x1',
+    ];
+    expect(claimRows({ room, shapes: family, wants: { 6: 1 }, rows: 'fit', most: 3 })).toEqual({});
+  });
+
   // Today as it ships, every tile asking for rows: the board packs as before,
   // each tile where it was and every row as tall (the layout guard's /today).
   it.each([

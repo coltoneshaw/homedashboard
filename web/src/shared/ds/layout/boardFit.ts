@@ -352,15 +352,21 @@ function layoutOf(room: Room, shapes: readonly Shape[], rows: 'content' | 'fixed
   const places = packPlaces(shapes, room.columns);
   const bottom = Math.max(0, ...places.map((place) => place.row + place.rows));
   const fitted = rowsFor(room, shapes, rows);
-  const pages = fitted.scrolls ? pagesOf(fitted.rests, fitted.height, room, places).length : 1;
-  return { bottom, scrolls: fitted.scrolls, pages, places, height: fitted.height };
+  const starts = fitted.scrolls ? pagesOf(fitted.rests, fitted.height, room, places) : [0];
+  const shown = rowsShown(fitted.height, room);
+  // The page each tile is first whole on (-1 for one no page shows whole).
+  const pageOf = places.map((place) =>
+    starts.findIndex((start) => start <= place.row && place.row + place.rows <= start + shown),
+  );
+  return { bottom, scrolls: fitted.scrolls, starts, places, pageOf, height: fitted.height };
 }
 
 /**
 Rows a tile that left rows out takes past its shape, up to what it asks
 for (`wants`: rows by place), one at a time, only into free cells under it:
-no other tile moves, the board packs to no more rows or pages, and no row is
-shorter than before. Never past the rows a page shows (`most`). Tiles ask in
+no other tile moves, the board packs to no more rows, every page starts where
+it did, every tile (the claimant too) stays whole on the page it was on, and
+every row is as tall as before. Never past the rows a page shows (`most`). Tiles ask in
 place order, so where two want the same room the earlier one takes it. A
 board with no free cell keeps every tile as it was.
 */
@@ -381,9 +387,10 @@ export function claimRows({
   const hasRoom = (next: readonly Shape[]) => {
     const after = layoutOf(room, next, rows);
     return (
-      after.height >= before.height &&
+      after.height === before.height &&
       after.scrolls === before.scrolls &&
-      after.pages <= before.pages &&
+      after.starts.join(' ') === before.starts.join(' ') &&
+      after.pageOf.join(' ') === before.pageOf.join(' ') &&
       after.bottom <= before.bottom &&
       after.places.every((place, at) => {
         const was = before.places[at];
