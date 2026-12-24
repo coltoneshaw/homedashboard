@@ -1,4 +1,5 @@
 import { defineSheet, defineWidget, fieldSettings, noSettings } from '@/shared/board';
+import { FlowTile } from './FlowTile';
 import { ComingTile, WaitingTile } from './LedgerTiles';
 import { BUDGET_SHEET, BudgetSheet, BudgetTile } from './LimitsTile';
 import {
@@ -6,6 +7,7 @@ import {
   BudgetUsedPreview,
   ComingPreview,
   DaysLeftPreview,
+  FlowPreview,
   KidBuysPreview,
   KidClimbPreview,
   KidDaysPreview,
@@ -151,6 +153,18 @@ export const savingsWidget = defineWidget({
   emptyState: nothingSpent,
   Preview: SavingsPreview,
   Component: SavingsTile,
+});
+
+export const flowWidget = defineWidget({
+  id: 'money.flow',
+  isParentsOnly: true,
+  needs: BUDGET,
+  name: 'Money in and out',
+  sizes: ['1x1', '2x1'],
+  parse: noSettings,
+  emptyState: nothingSpent,
+  Preview: FlowPreview,
+  Component: FlowTile,
 });
 
 export const waitingWidget = defineWidget({
