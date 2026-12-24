@@ -1,4 +1,4 @@
-import type { FitnessDay, FitnessPerson, FitnessWorkout } from '@/lib/wire';
+import type { FitnessDay, FitnessPerson, FitnessStrength, FitnessWorkout } from '@/lib/wire';
 import { personColours } from '@/shared/ds';
 
 /**
@@ -75,4 +75,39 @@ export const previewPeople: readonly { person: FitnessPerson; name: string; colo
     name: 'Jo',
     color: personColours[1].value,
   },
+];
+
+/**
+A made-up lift for the gallery: five sessions climbing by its step to the last.
+*/
+function previewLift(
+  lift: string,
+  lastTenthPounds: number,
+  stepTenthPounds: number,
+  lastDay: string,
+): FitnessStrength {
+  const days = ['2026-12-07', '2026-12-11', '2026-12-14', '2026-12-18', lastDay];
+  return {
+    personId: 1,
+    lift,
+    bestTenthPounds: lastTenthPounds,
+    lastTenthPounds,
+    lastDay,
+    recent: days.map((day, index) => ({
+      day,
+      topTenthPounds: lastTenthPounds - (4 - index) * stepTenthPounds,
+    })),
+    nextTenthPounds: lastTenthPounds + stepTenthPounds,
+    stepTenthPounds,
+  };
+}
+
+/**
+Made-up lifts for the gallery's Lifts tile, latest first.
+*/
+export const previewLifts: readonly FitnessStrength[] = [
+  previewLift('Squat', 2450, 50, '2026-12-23'),
+  previewLift('Deadlift', 3150, 100, '2026-12-23'),
+  previewLift('Bench press', 1700, 50, '2026-12-21'),
+  previewLift('Overhead press', 1100, 50, '2026-12-21'),
 ];

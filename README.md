@@ -85,7 +85,7 @@ In development, run them through the dev database with `go run ./cmd/homedashboa
 make check
 ```
 
-This is what CI runs and what has to pass before a push. It runs, in order: Go formatting, `go vet`, golangci-lint, the generated-types check, the Kubernetes manifests (`make k8s-check`: kustomize build, then kubeconform, strict, with the schemas fetched once into `.tools`), Go tests with the race detector against a real Postgres (including a migration round trip down to zero and back with rows in the tables), then frontend formatting, ESLint with zero warnings, `tsc`, vitest, knip, and the production build. CI calls the same Make targets, so tool versions live only in the Makefile.
+This is what CI runs and what has to pass before a push. It runs, in order: Go formatting, `go vet`, golangci-lint, the generated-types check, the Kubernetes manifests (`make k8s-check`: kustomize build, then kubeconform, strict, against the schemas in `deploy/k8s/schemas`, with no download), Go tests with the race detector against a real Postgres (including a migration round trip down to zero and back with rows in the tables), then frontend formatting, ESLint with zero warnings, `tsc`, vitest, knip, and the production build. CI calls the same Make targets, so tool versions live only in the Makefile.
 
 `make test` runs on a Postgres of its own, never the dev database: the compose service `test-db`, which `make test` starts when it is not running (`make test-db-up`). Without `WORKER` it is one server every checkout shares, on 127.0.0.1:5450; with `WORKER=N` it is that worker's own, on 5460+N (see Working side by side). It keeps everything in memory, so a crash or a restart loses only test databases. Each test clones a migrated baseline into a database of its own and drops it when it ends; a run sweeps away the ones a killed run left behind (older than two hours, nobody connected). The tests refuse any server whose `cluster_name` is not exactly the test server's they were told to use (`TEST_DB_CLUSTER`, `homedashboard-test` when unset), so a stray `TEST_DATABASE_URL` cannot point them at real data or at another worker's server. To run `go test` by hand: `export TEST_DATABASE_URL=postgres://homedashboard:homedashboard@127.0.0.1:5450/postgres?sslmode=disable`, and as a worker also `TEST_DB_CLUSTER`, both as `make ports` shows them. Database tests fail, rather than skip, when the server is missing: a skipped suite reports green for tests that never ran.
 
@@ -131,7 +131,7 @@ Environment only, read in `internal/config`:
 
 | Variable | Default | Meaning |
 |---|---|---|
-| `DATABASE_URL` | (required) | Postgres DSN |
+| `DATABASE_URL` | (required) | Postgres DSN. The server's pool holds as many connections as the machine has CPUs, at least 4, unless the DSN says otherwise: add `&pool_max_conns=10` (a household's box needs about that many; a server needs a few at once, so not below 4). The Makefile's dev servers and the browser tests already use 10. Several copies multiply it |
 | `LISTEN_ADDR` | `127.0.0.1:8080` (`0.0.0.0:8080` in the image) | HTTP bind address |
 | `PUBLIC_URL` | `http://` + the listen address | The address people type to reach the app. Enroll links and QR codes are built from it, and a browser's writes are accepted from it, so behind a proxy it must be the proxy's address |
 | `COOKIE_SECURE` | `false` | `true` once the app is served over HTTPS, so the cookies are `Secure` |
@@ -451,6 +451,22 @@ A signed-in user is matched to a person by the "Sign-in name" set in Admin, unde
 
 Use one `PUBLIC_URL`. A browser's cookies belong to the host it was enrolled on, so enroll each device on the route it will use.
 
+### Mealie (optional)
+
+Meals can read recipes from a Mealie server. The stack carries one, off by default: it only exists when you name its profile, so a household that does not want it gets no extra container or volume.
+
+```bash
+docker compose -f deploy/compose.yml --profile mealie up -d
+```
+
+Run it from the folder that holds `deploy/` (with the downloaded file, `-f compose.yml`). Use the same `--profile mealie` on every later `up`, `pull` and `down`; without it Compose leaves Mealie alone. The image is pinned by tag and digest and its data is the `mealie-data` volume (include it in your backups). The app reaches Mealie at `http://mealie:9000` over the compose network. Your browser reaches Mealie's own screens at `http://<host address>:9000`, or the port in `MEALIE_PORT` in `.env`. `.env` may also set `MEALIE_BASE_URL` (the address you open Mealie at, `http://localhost:9000` by default) and `MEALIE_TZ`. The port binds every interface of the host (`0.0.0.0`), like the app's own port, so any device on your home network can open it. Until you change the default login in step 1, any of them can sign in to Mealie as its administrator: do step 1 right after `up`. Sign-up is off (`ALLOW_SIGNUP` is `false`), so nobody can make an account of their own. Do not forward the port from your router. To keep it to the host itself, change the mapping in `compose.yml` to `"127.0.0.1:${MEALIE_PORT:-9000}:9000"` and reach Mealie over an SSH tunnel.
+
+1. Open `http://<host address>:9000` (Mealie's own screens) and sign in with the login Mealie ships with: email `changeme@example.com`, password `MyPassword`. Change both at once under the user menu, Profile. Then make a user in the household that holds the recipes.
+2. As that user, open the user menu, then Profile, then API Tokens. Name a token and copy it; Mealie shows it once.
+3. In Admin, open Mealie under Integrations, type `http://mealie:9000` as the address and paste the token. Or put the token in `app.env` as `INTEGRATION_MEALIE_API_TOKEN` (see `app.env.example`) and restart the app; the environment wins over a typed key.
+
+A Mealie you already run elsewhere works the same way: leave the profile off and type its address.
+
 ### Trying it with the stand-ins
 
 `deploy/compose.staging.yml` is an overlay that runs the app beside the stand-in YNAB and Google Calendar (`cmd/mock`, made-up data), so a build can be tried with no account and no client id or secret. The stand-ins are the `mock` target of the repository's Dockerfile and are not in the published image, so this needs a checkout (of the tag you want to try):
@@ -482,6 +498,10 @@ For a long-lived try-out of a commit on a host, `deploy/tryout.sh PROJECT ENV_FI
 ### Kubernetes
 
 `deploy/k8s` holds reference manifests (a kustomize base and an example overlay), kept valid by `make k8s-check`, which checks them against the Kubernetes and CRD schemas. They are a starting point, not a supported path. A deploy is the owner's, and the app is still one pod: live updates, timer jobs and the OAuth refresh lock live in the process.
+
+### More than one copy
+
+Several copies of the server may share one database (docs/building-a-module.md, "Jobs, and more than one copy"): one runs the timer jobs, holding a Postgres advisory lock. That lock needs a direct session: `DATABASE_URL` must reach Postgres itself or a pooler in session mode, never PgBouncer in transaction mode (with CloudNativePG, the `-rw` service, not the pooler's). Through a transaction-mode pooler two copies could both run the jobs. Until the OAuth refresh runs under a row lock, run one copy if an integration uses OAuth (Google Calendar, Strava).
 
 ## Layout
 

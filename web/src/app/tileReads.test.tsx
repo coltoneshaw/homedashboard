@@ -63,6 +63,10 @@ function countingServer() {
       note('GET /fitness/week', query);
       return { weekOf: '2026-12-14', people: [], isKept: false };
     },
+    'GET /fitness/strength': ({ query }) => {
+      note('GET /fitness/strength', query);
+      return { lifts: [], isKept: false };
+    },
   });
   return asked;
 }
@@ -108,6 +112,7 @@ const rows = [
   { id: 'fitness.week', size: '3x1', also: 0 },
   { id: 'fitness.log', size: '2x1', also: 0 },
   { id: 'fitness.people', size: '2x1', also: 0 },
+  { id: 'fitness.lifts', size: '2x1', also: 0 },
 ] as const;
 
 /**
