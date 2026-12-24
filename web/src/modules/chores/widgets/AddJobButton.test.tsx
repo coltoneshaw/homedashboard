@@ -277,20 +277,19 @@ describe('a wrong PIN, then Cancel', () => {
   );
 });
 
+// The name always links; whether the reader may open the page is the server's to say.
 describe('a name on a person tile', () => {
-  it.each<{ who: Who; personId?: number; tile: number; isLink: boolean }>([
-    { who: 'parent', tile: 3, isLink: true },
-    { who: 'parent', tile: 4, isLink: true },
-    { who: 'kid', personId: 3, tile: 3, isLink: true },
-    { who: 'kid', personId: 3, tile: 4, isLink: false },
-    { who: 'wall', tile: 3, isLink: false },
-    { who: 'nobody', tile: 3, isLink: false },
-  ])('$who ($personId) on tile $tile: link is $isLink', async ({ who, personId, tile, isLink }) => {
+  it.each<{ who: Who; personId?: number; tile: number }>([
+    { who: 'parent', tile: 3 },
+    { who: 'parent', tile: 4 },
+    { who: 'kid', personId: 3, tile: 3 },
+    { who: 'kid', personId: 3, tile: 4 },
+    { who: 'wall', tile: 3 },
+    { who: 'nobody', tile: 3 },
+  ])('$who ($personId) on tile $tile links to the person', async ({ who, personId, tile }) => {
     show([person(tile)], who, choresStubs(), personId);
     const name = tile === 3 ? 'Fi' : 'Wren';
     expect(await screen.findByRole('heading', { name })).toBeVisible();
-    const link = screen.queryByRole('link', { name });
-    if (isLink) expect(link).toHaveAttribute('href', `/me/${String(tile)}`);
-    else expect(link).toBeNull();
+    expect(screen.getByRole('link', { name })).toHaveAttribute('href', `/me/${String(tile)}`);
   });
 });
