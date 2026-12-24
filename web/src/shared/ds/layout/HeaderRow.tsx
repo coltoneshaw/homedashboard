@@ -218,12 +218,14 @@ export function HeaderRow({ lead, room, status, actions, tools }: HeaderRowPrope
         onClick={(event) => {
           // A control used from More has done its job: the panel goes away.
           if (
-            isShown &&
-            event.target instanceof Element &&
-            event.target.closest('button, a, input')
-          ) {
-            setIsOpen(false);
-          }
+            !isShown ||
+            !(event.target instanceof Element) ||
+            !event.target.closest('button, a, input')
+          )
+            return;
+          setIsOpen(false);
+          // The control that had focus is about to be hidden: focus goes back to More.
+          more.current?.focus();
         }}
       >
         {fold === 'all' ? doing : null}

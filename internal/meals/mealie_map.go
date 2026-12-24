@@ -175,7 +175,7 @@ func milliOf(v *float64) *quantity.Quantity {
 		q := quantity.Quantity(math.MaxInt64 / 2) // refused by Upsert as too large
 		return &q
 	}
-	n := int64(math.Floor(*v*float64(quantity.Scale) + 0.5))
+	n := int64(math.Round(*v * float64(quantity.Scale)))
 	if n <= 0 {
 		return nil
 	}

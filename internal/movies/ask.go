@@ -155,7 +155,7 @@ func (u seerrUser) approvesOwn() bool {
 // name, as plain text and never an address; else the number.
 func (u seerrUser) label() string {
 	for _, n := range []string{u.DisplayName, u.Username} {
-		n = plainText(n, 100)
+		n = kit.PlainTextMax(n, 100)
 		if n != "" && textOK(n) && !strings.Contains(n, "@") {
 			return n
 		}

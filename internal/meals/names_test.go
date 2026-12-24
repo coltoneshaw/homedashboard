@@ -23,6 +23,7 @@ func TestFreeTextNamesAreCleaned(t *testing.T) {
 		{"only a NUL", "\x00", ""},
 		{"only control characters", "\x07\t\n", ""},
 		{"only a bidi override", "\u202e", ""},
+		{"a line separator and a replacement character", "Mi\u2028l\ufffdk", "Milk"},
 	}
 	routes := []struct {
 		name     string

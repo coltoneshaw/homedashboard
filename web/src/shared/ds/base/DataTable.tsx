@@ -75,6 +75,19 @@ interface DataTableProperties<Row> {
 }
 
 /**
+A row that presses like a button: Enter and Space on the row itself, not on a
+control inside it. Space is kept from scrolling the page.
+*/
+function pressed(open: () => void) {
+  return (event: KeyboardEvent<HTMLElement>) => {
+    if ((event.key !== 'Enter' && event.key !== ' ') || event.target !== event.currentTarget)
+      return;
+    event.preventDefault();
+    open();
+  };
+}
+
+/**
 Rows of the same kind of thing, with a heading per column. Columns say what
 to show; the table decides how it looks and scrolls on a narrow screen.
 */
@@ -126,9 +139,9 @@ export function DataTable<Row>({
               onClick: () => {
                 onOpen(row);
               },
-              onKeyDown: (event: KeyboardEvent<HTMLElement>) => {
-                if (event.key === 'Enter' && event.target === event.currentTarget) onOpen(row);
-              },
+              onKeyDown: pressed(() => {
+                onOpen(row);
+              }),
             })}
           >
             <Stack gap="xs">
@@ -187,13 +200,13 @@ export function DataTable<Row>({
               {...(onOpen && {
                 tabIndex: 0,
                 style: { cursor: 'pointer' },
-                'aria-selected': rowKey(row) === openKey,
+                'aria-current': rowKey(row) === openKey,
                 onClick: () => {
                   onOpen(row);
                 },
-                onKeyDown: (event) => {
-                  if (event.key === 'Enter' && event.target === event.currentTarget) onOpen(row);
-                },
+                onKeyDown: pressed(() => {
+                  onOpen(row);
+                }),
               })}
             >
               {columns.map((column) =>
