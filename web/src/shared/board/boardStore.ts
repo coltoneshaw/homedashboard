@@ -182,6 +182,12 @@ export interface BoardLayout {
   theirs to open. An unarranged board is not this; it answers isArranged false.
   */
   isNotFound: boolean;
+  /**
+  The server has answered for this board, or failed to. Until then a board
+  mounts none of its tiles: a page that turns out not to be this reader's
+  (404) reads nothing for them.
+  */
+  isAnswered: boolean;
   has: (id: string) => boolean;
   add: (placement: Placement) => void;
   remove: (id: string) => void;
@@ -346,6 +352,7 @@ export function useBoardLayout(
     canArrange: saved.data?.canArrange ?? false,
     isLocked: saved.data?.isLocked ?? false,
     isNotFound: saved.error instanceof ApiError && saved.error.status === 404,
+    isAnswered: saved.data !== undefined || saved.isError,
     canArrangeTemplate: shared?.canArrange ?? false,
     ...(failed && { saveError: failed.message }),
     has: (id) => items.some((placement) => placement.id === id),

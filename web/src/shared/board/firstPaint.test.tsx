@@ -1,5 +1,6 @@
-import { screen } from '@testing-library/react';
+import { screen, waitFor } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
+import { qk } from '@/lib/queryKeys';
 import { refuse, renderUi, stubApi } from '@/test/renderUi';
 import { board, moduleList } from '@/test/wireFixtures';
 import { ArrangeButton } from './ArrangeButton';
@@ -88,14 +89,17 @@ describe('a page whose board the server does not send this reader', () => {
       answer: () => refuse(404, 'Not found.'),
       shows: 'Page not found',
       hides: 'Clock tile',
+      mounted: [],
     },
     {
       name: 'an unarranged board draws its tiles',
       answer: () => board({ key: 'home' }),
       shows: 'Clock tile',
       hides: 'Page not found',
+      mounted: ['home.clock'],
     },
-  ])('$name', async ({ answer, shows, hides }) => {
+  ])('$name', async ({ answer, shows, hides, mounted }) => {
+    drawn.length = 0;
     stubApi({
       'GET /boards/{key}': answer,
       'GET /modules': () => moduleList({ modules: listed, widgets: ['home.clock'] }),
@@ -112,5 +116,22 @@ describe('a page whose board the server does not send this reader', () => {
     );
     expect(await screen.findByText(shows)).toBeVisible();
     expect(screen.queryByText(hides)).toBeNull();
+    // A tile is mounted only once the board has answered: a 404 reads nothing more.
+    expect([...new Set(drawn)]).toEqual(mounted);
+  });
+
+  it('mounts no tile while the board is on its way', async () => {
+    drawn.length = 0;
+    stubApi({
+      'GET /boards/{key}': () => new Promise<never>(() => undefined),
+      'GET /modules': () => moduleList({ modules: listed, widgets: ['home.clock'] }),
+    });
+    const { client } = renderUi(<HomeBoard />);
+    // The server's list has come, so the screen is waiting on the board alone.
+    await waitFor(() => {
+      expect(client.getQueryData(qk.modules.all())).toBeDefined();
+    });
+    expect(screen.getAllByRole('status')).toHaveLength(2);
+    expect(drawn).toEqual([]);
   });
 });

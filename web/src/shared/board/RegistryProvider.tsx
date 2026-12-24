@@ -1,8 +1,10 @@
+import { use } from 'react';
 import type { ReactNode } from 'react';
 import { matchPath } from 'react-router';
 import type { ConnectionState, Module as Said } from '@/lib/wire';
 import type { Module } from './module';
 import { createRegistry, RegistryContext } from './registry';
+import { ServerlessContext } from './serverless';
 import { isConnectionOn, useConnectionsSaid } from './useConnections';
 import { useModulesSaid } from './useModuleSwitches';
 
@@ -102,8 +104,10 @@ says whoever is at this screen has them: less any a parent has switched
 off, and less any page a parent keeps from this reader
 (`docs/visibility.md`). Until the server has answered it is what it last
 said to this screen, with no page in the dock when that was said to someone
-else; with no server to ask, every module and page is there. Its widgets
-are the ones the server sent this reader, and none until it has answered.
+else. If the list fails it is nothing, and the shell says so; only a screen
+drawn with no server on purpose (`ServerlessContext`) has every module and
+page. Its widgets are the ones the server sent this reader, and none until
+it has answered.
 */
 export function RegistryProvider({
   modules,
@@ -114,7 +118,13 @@ export function RegistryProvider({
 }) {
   const said = useModulesSaid();
   const connections = useConnectionsSaid();
-  const listed = said ? modules.flatMap((module) => asSaid(module, said.modules)) : modules;
+  const isServerless = use(ServerlessContext);
+  // A list that failed (a 500, no network) opens nothing: only a screen drawn
+  // with no server on purpose has everything.
+  const isFailed = said === undefined && !isServerless;
+  let listed = modules;
+  if (isFailed) listed = [];
+  else if (said) listed = modules.flatMap((module) => asSaid(module, said.modules));
   // What was said to someone else, while this reader's answer is on its way:
   // the page on the screen stays, and the dock offers no page until the
   // server says which are theirs.
@@ -128,7 +138,7 @@ export function RegistryProvider({
     : { modules: on, waiting: undefined };
   const closed = closedPaths(modules, listed);
   return (
-    <RegistryContext value={createRegistry(shown, { waiting, isWidgetsKnown, closed })}>
+    <RegistryContext value={createRegistry(shown, { waiting, isWidgetsKnown, closed, isFailed })}>
       {children}
     </RegistryContext>
   );

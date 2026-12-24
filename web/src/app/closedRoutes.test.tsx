@@ -1,9 +1,10 @@
 import { screen } from '@testing-library/react';
 import { matchPath } from 'react-router';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { RegistryProvider, useRegistry } from '@/shared/board';
-import { renderUi, stubApi } from '@/test/renderUi';
-import { moduleList } from '@/test/wireFixtures';
+import { refuse, renderUi, stubApi } from '@/test/renderUi';
+import { board, moduleList, personList, session } from '@/test/wireFixtures';
+import { App } from './App';
 import { modules } from './modules';
 
 /**
@@ -82,4 +83,50 @@ describe('a page the server keeps from a reader', () => {
     );
     expect(screen.getByText('/goals/year: open')).toBeInTheDocument();
   });
+
+  it.each(swallowed)(
+    '$path closed draws Page not found in the app and reads nothing of its module',
+    async ({ module, path }) => {
+      const pages = (module.routes ?? [])
+        .map((route) => route.path)
+        .filter((each) => each !== path);
+      stubApi({
+        'GET /session': () => session(),
+        'GET /people': () => personList(),
+        'GET /themes': () => ({ active: 'everyday', shown: '', themes: [] }),
+        'GET /notices': () => ({ notices: [] }),
+        'GET /boards/{key}': () => board(),
+        'GET /modules': () =>
+          moduleList({
+            modules: [
+              {
+                id: module.id,
+                name: module.name,
+                about: '',
+                isEnabled: true,
+                isCore: false,
+                pages,
+              },
+            ],
+          }),
+      });
+      // Anything of the module's own the page would read is answered, and counted.
+      const asked: string[] = [];
+      const answer = globalThis.fetch;
+      vi.stubGlobal('fetch', (input: RequestInfo | URL, init?: RequestInit) => {
+        const url = new URL(
+          input instanceof Request ? input.url : String(input),
+          'http://localhost',
+        );
+        if (url.pathname.startsWith(`/api/v1/${module.id}`)) {
+          asked.push(url.pathname);
+          return Promise.resolve(refuse(404, 'Not here.'));
+        }
+        return answer(input, init);
+      });
+      renderUi(<App />, { route: path });
+      expect(await screen.findByRole('heading', { name: 'Page not found' })).toBeVisible();
+      expect(asked).toEqual([]);
+    },
+  );
 });

@@ -20,11 +20,13 @@ type Who = 'wall' | 'kid';
 
 /**
 The manifest as the server sends it: Admin's page goes to the bare wall and to a
-parent, never to a signed-in kid.
+parent, never to a signed-in kid, and so does the Everyone's day tile.
 */
 function manifestFor(who: Who): ModuleList {
   const module = { about: '', isEnabled: true, isCore: false };
+  const every = moduleList().widgets;
   return moduleList({
+    widgets: who === 'wall' ? every : every.filter((id) => id !== 'calendar.day'),
     modules: [
       { ...module, id: 'today', name: 'Today', isCore: true, pages: ['/today'] },
       {
@@ -335,5 +337,22 @@ describe('a page the new reader may not open', () => {
       await userEvent.click(within(pad).getByRole('button', { name: digit }));
     expect(await findInDock('button', { name: 'Signed in: Fi' })).toBeVisible();
     expect(screen.getByText('At /today')).toBeVisible();
+  });
+});
+
+describe('the tiles follow the reader', () => {
+  it('drops a tile the wall was sent and the kid is not, once the kid signs in', async () => {
+    wallServer();
+    renderUi(<App />, { route: '/today' });
+    const day = { name: "Open Everyone's day full screen" };
+    expect(await screen.findByRole('button', day)).toBeVisible();
+    await userEvent.click(await findInDock('button', { name: 'Fi' }));
+    const pad = await screen.findByRole('dialog', { name: "Fi's PIN" });
+    for (const digit of '2580')
+      await userEvent.click(within(pad).getByRole('button', { name: digit }));
+    expect(await findInDock('button', { name: 'Signed in: Fi' })).toBeVisible();
+    await waitFor(() => {
+      expect(screen.queryByRole('button', day)).toBeNull();
+    });
   });
 });

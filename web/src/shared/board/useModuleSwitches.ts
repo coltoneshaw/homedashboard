@@ -66,6 +66,9 @@ export function useModuleSwitches() {
     },
     // A screen with no server behind it has everything on, at once.
     retry: false,
+    // A failed list stays failed until Try again: a part mounting later does
+    // not ask again, which would read as "on its way" and draw the screen.
+    retryOnMount: false,
   });
 }
 

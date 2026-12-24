@@ -44,6 +44,11 @@ export interface Registry {
   among every manifest route, ranked as the router ranks them, is closed.
   */
   isClosed: (pathname: string) => boolean;
+  /**
+  The server's list of modules failed: the registry holds nothing, and the
+  shell says so with Try again.
+  */
+  isFailed: boolean;
 }
 
 /**
@@ -74,10 +79,12 @@ export function createRegistry(
     waiting = new Map(),
     isWidgetsKnown = true,
     closed = [],
+    isFailed = false,
   }: {
     waiting?: ReadonlyMap<string, readonly string[]> | undefined;
     isWidgetsKnown?: boolean;
     closed?: readonly string[];
+    isFailed?: boolean;
   } = {},
 ): Registry {
   const ids = new Set<string>();
@@ -123,6 +130,7 @@ export function createRegistry(
     goalOffer: (type) => offerByType.get(type),
     isWidgetsKnown,
     closed,
+    isFailed,
     isClosed: (pathname) => isClosedAt(modules, closed, pathname),
   };
 }

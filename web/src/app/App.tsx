@@ -1,4 +1,4 @@
-import { AppShell, Box, Group } from '@mantine/core';
+import { AppShell, Box, Center, Group, Stack } from '@mantine/core';
 import { useState } from 'react';
 import { matchPath, Navigate, Route, Routes, useLocation } from 'react-router';
 import { ApiError } from '@/lib/api';
@@ -8,8 +8,15 @@ import { ClaimScreen } from '@/modules/system/ClaimScreen';
 import { EnrollPage } from '@/modules/system/EnrollPage';
 import { HealthBadge } from '@/modules/system/HealthBadge';
 import { StatusPage } from '@/modules/system/StatusPage';
-import { readerOf, RegistryProvider, ShellRules, useRegistry, useSession } from '@/shared/board';
-import { Notice, ThemedMantine, Title } from '@/shared/ds';
+import {
+  readerOf,
+  RegistryProvider,
+  ShellRules,
+  useModuleSwitches,
+  useRegistry,
+  useSession,
+} from '@/shared/board';
+import { Button, Callout, Notice, ThemedMantine, Title } from '@/shared/ds';
 import { modules } from './modules';
 import { MadeBoardPage } from './MadeBoardPage';
 import { NotFound } from './NotFound';
@@ -75,9 +82,15 @@ function ModuleRoutes() {
         }
       />
     );
+  // The server's list of modules failed: nothing is drawn from a list it did not send.
+  if (registry.isFailed && !isOpenToAll) return <ModulesFailed />;
   // The page on the screen went away under it (a kid signed in on Admin, a
   // module switched off): the screen goes to Today, not to Page not found.
   if (isTakenAway) return <Navigate to="/today" replace />;
+  // A page the server keeps from this reader is no page, even where an open
+  // route with a parameter would take its address (/goals/:personId? and a
+  // closed /goals/year): no module route is mounted for it.
+  if (registry.isClosed(pathname)) return <AdminShell />;
   // A new reader gets the page drawn afresh: nothing the page held for whoever
   // was here (a half-typed key, an open dialog) is drawn for them.
   return (
@@ -91,6 +104,33 @@ function ModuleRoutes() {
       <Route path="/" element={<Navigate to="/today" replace />} />
       <Route path="*" element={<AdminShell />} />
     </Routes>
+  );
+}
+
+/**
+The server's list of modules failed (a 500, no network): no page, no dock and
+no tile, only what went wrong and the way to ask again.
+*/
+function ModulesFailed() {
+  const switches = useModuleSwitches();
+  return (
+    <ThemedMantine surface="admin">
+      <Center mih="100vh" p="lg">
+        <Callout kind="error" title="Could not load the screens">
+          <Stack gap="sm" align="flex-start">
+            {switches.error?.message}
+            <Button
+              kind="quiet"
+              onClick={() => {
+                void switches.refetch();
+              }}
+            >
+              Try again
+            </Button>
+          </Stack>
+        </Callout>
+      </Center>
+    </ThemedMantine>
   );
 }
 

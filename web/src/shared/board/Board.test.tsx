@@ -1249,7 +1249,7 @@ describe('The "Add a widget" square', () => {
     expect(labels()).toEqual(['Feed Tom']);
   });
 
-  it('shows no square until the server has said', async () => {
+  it('shows no tile and no square until the server has said', async () => {
     serve();
     const answer = fetch;
     const gate: { open?: () => void } = {};
@@ -1262,10 +1262,12 @@ describe('The "Add a widget" square', () => {
       return answer(input, init);
     });
     renderUi(<SamplePage />);
-    expect(await screen.findByText('Feed Rex')).toBeVisible();
-    expect(screen.getByText('Not yet')).toBeVisible();
+    // The board is on its way: its tiles are held, and so is the square.
+    expect(await screen.findByText('Not yet')).toBeVisible();
+    expect(screen.queryByText('Feed Rex')).toBeNull();
     expect(square()).not.toBeInTheDocument();
     gate.open?.();
+    expect(await screen.findByText('Feed Rex')).toBeVisible();
     expect(await screen.findByRole('button', { name: 'Add a widget' })).toBeVisible();
   });
 

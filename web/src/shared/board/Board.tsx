@@ -235,9 +235,10 @@ export function Board({
     if (registry.widget(placement.widget)) taken += cols * down;
   }
   const hasRoom = !layout.grid || taken < layout.grid.across * layout.grid.down;
-  // Until the server has said which widgets this reader may see, nothing is added.
-  const canAdd =
-    registry.isWidgetsKnown && layout.canArrange && !isFixed && !layout.isFollowing && hasRoom;
+  // Until the server has said which widgets this reader may see, and has
+  // answered for this board, no tile is mounted and nothing is added.
+  const isHeld = !registry.isWidgetsKnown || !layout.isAnswered;
+  const canAdd = !isHeld && layout.canArrange && !isFixed && !layout.isFollowing && hasRoom;
   const frameOf = (placement: Placement, index: number, widget: Widget): Frame => {
     const before = items[index - 1];
     const after = items[index + 1];
@@ -314,16 +315,15 @@ export function Board({
                 ),
               }),
               sizes: shown
-                .filter(
-                  (placement) => !registry.isWidgetsKnown || registry.widget(placement.widget),
-                )
+                .filter((placement) => isHeld || registry.widget(placement.widget))
                 .map((placement) => placement.size),
             })}
       >
         {shown.map((placement) => {
           // A quiet tile in its place until the server says which widgets this
-          // reader may see: nothing is mounted, so nothing is asked for.
-          if (!registry.isWidgetsKnown) {
+          // reader may see and what this board is: nothing is mounted, so
+          // nothing is asked for.
+          if (isHeld) {
             return (
               <Tile key={placement.id} size={placement.size}>
                 <Notice kind="waiting" title="Loading" />

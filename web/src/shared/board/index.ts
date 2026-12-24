@@ -27,6 +27,7 @@ export { NotFound } from './NotFound';
 export { offeredOn } from './offers';
 export { createRegistry, useRegistry } from './registry';
 export { RegistryProvider } from './RegistryProvider';
+export { ServerlessContext } from './serverless';
 export { defineSheet } from './sheet';
 export type { SheetProperties } from './sheet';
 export { useModuleSwitches, useSwitchModule } from './useModuleSwitches';
