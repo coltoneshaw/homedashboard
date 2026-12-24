@@ -163,6 +163,10 @@ func slugBoardKey(name string) string {
 	return key
 }
 
+// nameTaken is the sentence for a name another made board has, with the name
+// as the parent typed it, cleaned.
+func nameTaken(name string) string { return "There is already a board called " + name + "." }
+
 func (s *Server) makeBoard(ctx context.Context, in *struct{ Body wire.MadeBoardInput }) (*madeBoardOutput, error) {
 	name, err := cleanBoardName(in.Body.Name)
 	if err != nil {
@@ -182,6 +186,9 @@ func (s *Server) makeBoard(ctx context.Context, in *struct{ Body wire.MadeBoardI
 			continue
 		}
 		b, err := s.db.MadeBoardCreate(ctx, key, name, by, madeBoardThing(key), in.Body.Everyone)
+		if errors.Is(err, store.ErrNameTaken) {
+			return nil, kit.Fail(ctx, s.log, kit.When(err, store.ErrNameTaken, nameTaken(name)))
+		}
 		if errors.Is(err, store.ErrConflict) {
 			continue
 		}
@@ -217,6 +224,7 @@ func (s *Server) renameBoard(ctx context.Context, in *renameBoardInput) (*madeBo
 		return nil, err
 	}
 	b, err := s.db.MadeBoardRename(ctx, in.Key, name)
+	err = kit.When(err, store.ErrNameTaken, nameTaken(name))
 	if err != nil {
 		return nil, kit.Fail(ctx, s.log, err)
 	}

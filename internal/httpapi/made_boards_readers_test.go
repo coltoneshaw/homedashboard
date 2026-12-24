@@ -143,18 +143,19 @@ func TestMadeBoardNamesAreCleaned(t *testing.T) {
 	}
 }
 
-// Parents making the same name at once each get a board of their own: no 500
-// and no two with one key.
-func TestMadeBoardsRaceOnOneName(t *testing.T) {
+// Parents making names that make one key at once ("Garden!", "Garden?") each
+// get a board of their own: no 500 and no two with one key. The same name
+// twice is refused (TestTwoMadeBoardsWithOneNameAtOnce).
+func TestMadeBoardsRaceOnOneKey(t *testing.T) {
 	t.Parallel()
 	ts := newTestServer(t)
 	parent := ts.AsParent(t)
 	const makers = 8
 	keys := make(chan string, makers)
 	var wg sync.WaitGroup
-	for range makers {
+	for _, mark := range []string{"!", "?", ".", ",", ";", ":", "'", "+"} {
 		wg.Go(func() {
-			resp := apitest.Do(t, parent, http.MethodPost, madeBoards, wire.MadeBoardInput{Name: "Garden"})
+			resp := apitest.Do(t, parent, http.MethodPost, madeBoards, wire.MadeBoardInput{Name: "Garden" + mark})
 			apitest.WantStatus(t, resp, http.StatusCreated)
 			keys <- apitest.Decode[wire.MadeBoard](t, resp).Key
 		})

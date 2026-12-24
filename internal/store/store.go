@@ -35,6 +35,10 @@ var (
 	// ErrConflict is returned when a unique constraint refuses a write, such
 	// as a second person with the same name.
 	ErrConflict = errors.New("store: conflict")
+	// ErrNameTaken is ErrConflict for a made board whose name another made
+	// board has, compared without case: errors.Is(err, ErrConflict) holds too,
+	// and a caller that retries a taken key stops on this one.
+	ErrNameTaken = fmt.Errorf("%w: name taken", ErrConflict)
 	// ErrReferenced is returned when a foreign key refuses a write: deleting
 	// a row something still points at, or pointing at a row that is not there.
 	ErrReferenced = errors.New("store: still referenced")

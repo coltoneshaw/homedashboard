@@ -158,7 +158,8 @@ export interface MadeBoardList {
  */
 export interface MadeBoardInput {
   /**
-   * Name is trimmed, and is 1 to 40 characters.
+   * Name is trimmed, and is 1 to 40 characters. No other made board has it,
+   * whatever the case: a second one is a 409.
    */
   name: string;
   /**
@@ -168,7 +169,8 @@ export interface MadeBoardInput {
   everyone: boolean;
 }
 /**
- * MadeBoardRename is the body of PUT /api/v1/made-boards/{key}.
+ * MadeBoardRename is the body of PUT /api/v1/made-boards/{key}. Its name follows
+ * the same rule as MadeBoardInput.
  */
 export interface MadeBoardRename {
   name: string;
