@@ -45,17 +45,13 @@ function audienceOf({ isEveryone, personIds }: Answer): Audience {
 }
 
 /**
-The thing whose lock holds this one: itself, or any thing it is in, when that
-rule is locked. A rule of its own under a lock does not open it.
+The thing whose lock holds this one, as the server says: its own rule is
+locked, or the thing it names in `inheritedFrom` has a locked rule. The server
+names the lock there even when the line has a rule of its own under it.
 */
-function lockOf(thing: VisibleThing, things: readonly VisibleThing[]): VisibleThing | undefined {
-  let at: VisibleThing | undefined = thing;
-  while (at) {
-    if (at.rule?.isLocked === true) return at;
-    const parent: string | undefined = at.parent;
-    at = parent === undefined ? undefined : things.find((each) => each.id === parent);
-  }
-  return undefined;
+function lockOf(thing: VisibleThing, from: VisibleThing | undefined): VisibleThing | undefined {
+  if (thing.rule?.isLocked === true) return thing;
+  return from?.rule?.isLocked === true ? from : undefined;
 }
 
 /**
@@ -154,7 +150,13 @@ export function VisibilityAdmin() {
 
   const edited = things.filter((thing) => editing?.ids.includes(thing.id));
   // A refused change can leave the line locked after the refetch: then nothing here may change it.
-  const isLocked = edited.some((thing) => lockOf(thing, things) !== undefined);
+  const isLocked = edited.some(
+    (thing) =>
+      lockOf(
+        thing,
+        things.find((each) => each.id === thing.inheritedFrom),
+      ) !== undefined,
+  );
   const close = () => {
     set.reset();
     setEditing(undefined);
@@ -170,7 +172,7 @@ export function VisibilityAdmin() {
     const seen = thing.effective;
     const from = things.find((each) => each.id === thing.inheritedFrom);
     // Kept for the parents for good, by its own rule or by what it is in: the server refuses anything else, so no control is drawn.
-    const lock = lockOf(thing, things);
+    const lock = lockOf(thing, from);
     const note = noteOf(thing, from, lock);
     let control: ReactNode = null;
     if (!lock && isPicking) {

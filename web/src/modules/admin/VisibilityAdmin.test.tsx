@@ -79,6 +79,12 @@ function visibilityServer(
   const decide = (
     seed: Seed,
   ): { by?: string; audience: VisibilityRule['audience']; personIds: number[] } => {
+    // A locked rule above decides, whatever a nearer rule says, as kit.Resolve does.
+    for (let up: Seed | undefined = seed; up; up = seeds.find((each) => each.id === up?.parent)) {
+      const id = up.id;
+      const lock = rules.find((each) => each.thing === id && each.isLocked);
+      if (lock) return { by: id, audience: lock.audience, personIds: lock.personIds };
+    }
     let at: Seed | undefined = seed;
     while (at) {
       const id = at.id;
