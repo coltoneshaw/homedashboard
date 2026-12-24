@@ -67,6 +67,10 @@ func ActFor(ctx context.Context, personID int64) error {
 	return home.ErrForbidden
 }
 
+// NotYours is the house's sentence for something that belongs to another
+// person: a to-do, a job or a get-ahead step. It names no one.
+const NotYours = "That one is someone else's."
+
 // The sentences DoneBy refuses with: the kit's own, so every module that
 // asks it answers the same way and none words them again.
 const (

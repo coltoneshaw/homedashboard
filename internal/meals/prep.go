@@ -24,12 +24,11 @@ const prepLookAhead = 14
 
 // The events a prep step tells.
 const (
-	eventPrepGiven     = "meals.prep.given"
-	eventPrepTicked    = "meals.prep.ticked"
-	eventPrepUnticked  = "meals.prep.unticked"
-	prepNotMineMessage = "That to-do is not theirs."
-	prepDoneMessage    = "That step is done. Take the tick back first."
-	prepPersonMessage  = "That person is not someone in the family."
+	eventPrepGiven    = "meals.prep.given"
+	eventPrepTicked   = "meals.prep.ticked"
+	eventPrepUnticked = "meals.prep.unticked"
+	prepDoneMessage   = "That step is done. Take the tick back first."
+	prepPersonMessage = "That person is not someone in the family."
 )
 
 // prepRow is one row of meal_prep_steps with its day. Person is who it is for:
@@ -231,10 +230,10 @@ func (s *Service) SetDone(ctx context.Context, id string, on dates.Date, done bo
 	if !canTick(ctx, r.Person) {
 		// The reader can see the step; it is not theirs. The house's words
 		// for that, naming no one.
-		return home.TodoChange{}, huma.Error403Forbidden(prepNotMineMessage)
+		return home.TodoChange{}, huma.Error403Forbidden(kit.NotYours)
 	}
 	if forID != 0 && r.Person != 0 && forID != r.Person {
-		return home.TodoChange{}, kit.Invalid(prepNotMineMessage)
+		return home.TodoChange{}, kit.Invalid(kit.NotYours)
 	}
 	// A step nobody has is the family's: anyone may tick it, but only the one
 	// who ticked it, or a parent, takes the tick back.

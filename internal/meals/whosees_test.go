@@ -6,6 +6,7 @@ import (
 
 	"github.com/coltoneshaw/homedashboard/internal/apitest"
 	"github.com/coltoneshaw/homedashboard/internal/auth"
+	"github.com/coltoneshaw/homedashboard/internal/kit"
 	"github.com/coltoneshaw/homedashboard/internal/meals"
 	"github.com/coltoneshaw/homedashboard/internal/wire"
 )
@@ -95,7 +96,7 @@ func TestASiblingsStepIsRefusedInTheHousesWords(t *testing.T) {
 	for _, method := range []string{http.MethodPut, http.MethodDelete} {
 		resp := apitest.Do(t, w.kidFi, method, tickPath(steps[0].ID), nil)
 		apitest.WantStatus(t, resp, http.StatusForbidden)
-		if got := apitest.Decode[map[string]any](t, resp)["detail"]; got != "That to-do is not theirs." {
+		if got := apitest.Decode[map[string]any](t, resp)["detail"]; got != kit.NotYours {
 			t.Errorf("%s: sentence = %v", method, got)
 		}
 	}

@@ -358,7 +358,7 @@ func (s *Service) refuseOtherThanOwner(ctx context.Context, jobID int64, on date
 		return err
 	}
 	if d.who != forID {
-		return kit.Invalid("That job is not theirs.")
+		return kit.Invalid(kit.NotYours)
 	}
 	return nil
 }
