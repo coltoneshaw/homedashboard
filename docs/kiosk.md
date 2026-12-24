@@ -46,7 +46,7 @@ What each one is for:
 | `--noerrdialogs` | Keeps browser error dialogs off the screen. This also hides browser warnings, certificate pages included, so use an address you trust. |
 | `--disable-infobars` | Hides notice bars such as "Chromium didn't shut down correctly". Check your Chromium version: some bars are no longer switched off by this. |
 | `--disable-session-crashed-bubble` | Skips the "Restore pages?" bubble after a crash or a power cut, which would otherwise wait for a tap. |
-| `--autoplay-policy=no-user-gesture-required` | Lets the browser play sound without a touch first. Keep it: it is what lets the wall sound once the app can use it. Today the wall still asks for one tap after every load (section 4). |
+| `--autoplay-policy=no-user-gesture-required` | Lets the page play sound without a touch first, so the wall sounds with no tap and shows no chip. It takes effect at the next browser start. Without it the wall needs one tap after each load (section 4). |
 | `--user-data-dir=...` | A fixed profile, so the `hd_device` cookie survives restarts. Do not clear this folder or the screen needs enrolling again. |
 
 If the browser asks to unlock a keyring on start, add `--password-store=basic` (check your Chromium version). Check your Chromium version for any flag that is rejected: run `chromium --version`, and read the browser's own `chrome://version` page for the command line it started with.
@@ -108,7 +108,7 @@ Touch wake is also panel-specific. Some panels wake on a touch by themselves, so
 - **Keep it awake while charging.** (Menu names differ by Android version: check yours.) In Developer options, turn on "Stay awake" (the screen never sleeps while charging). Developer options is hidden until you enable it in the tablet's settings. Turn this on only for a wall that stays on a charger.
 - **Lock it to one app.** Android's own screen pinning (Settings, Security, "App pinning" or "Pin app", the name varies) holds the screen on the browser until a gesture and the screen lock. A kiosk browser app does the same with more control. For example, Chrome with screen pinning is enough to start. Kiosk apps differ in price and features: read what they offer first.
 - **Bars.** The wall ships no web app manifest, so a home screen icon is not known to open it without the browser's bars. Do not count on it. Screen pinning is what holds the screen on the page.
-- **Sound.** Touch the screen once after each reload: the wall unlocks its sound only on a tap, whatever the browser or a kiosk app allows. A flag cannot be set on a tablet without a computer attached, and a kiosk app's own autoplay setting does not change this yet.
+- **Sound.** Touch the screen once after each reload. A flag cannot be set on a tablet without a computer attached. The wall needs no tap only where the browser lets its sound run on its own, which a kiosk app may allow: check its options, and see what the chip shows after a load (section 4).
 - **Cookies.** Do not use a private tab. Do not turn on "clear data on exit".
 
 ### An old iPad
@@ -119,23 +119,32 @@ Menu names differ by iPadOS and iOS version: check yours.
 - **Lock it to Safari.** Settings, Accessibility, Guided Access. Turn it on, open the wall in Safari, triple-click the side or home button, and Start. Set a passcode so a visitor cannot leave.
 - **Bars.** The wall ships no web app manifest and no iOS web app tags, so expect Safari's bars to stay (not tested; it depends on the version). Guided Access is what holds the screen on the page.
 - **What Safari will not do:**
-  - Play sound before a touch. There is no flag, and Guided Access does not change that. After every reload the wall is silent until someone touches it (the same tap the wall asks for in every browser, section 4).
+  - Play sound before a touch. There is no flag, and Guided Access does not change that. After every reload the wall is silent until someone touches it (the tap the wall asks for, section 4).
   - Run a kiosk flag, or restart itself when it dies.
   - Keep a long-running page forever: Safari may drop it in the background and reload it.
 - An iPad too old for the current iOS may not draw the wall at all (section 1).
 
 ## 4. Sound on a wall
 
-The wall plays its chimes through the browser (the Web Audio API), so the screen needs a sound output that works for the user the browser runs as, and the wall needs one tap after each load.
+The wall plays its chimes through the browser (the Web Audio API), so the screen needs a sound output that works for the user the browser runs as, and the browser has to let the wall's sound run.
 
 **An output that works.**
 
-- **A Linux kiosk (a Pi or any board).** A sound server must be running for the user the browser runs as, with the output you want as its default: the screen's HDMI audio or a speaker. Current Raspberry Pi OS runs PipeWire (`wpctl status` lists the outputs and marks the default). A system with PulseAudio shows the same with `pactl info`. Test it as that user, in the desktop session: `speaker-test -c 2 -t wav -l 1` (from the `alsa-utils` package) says "Front Left" and "Front Right" through the speakers. If you hear nothing, fix that first: no setting in the wall helps a screen that has no sound.
+- **A Linux kiosk (a Pi or any board).** A sound server must be running for the user the browser runs as, with the output you want as its default: the screen's HDMI audio or a speaker. Current Raspberry Pi OS runs PipeWire (`wpctl status` lists the outputs and marks the default). A system with PulseAudio shows the same with `pactl info`. On Ubuntu Server or another image with no desktop sound, install the pieces, then start the sound services for the user the browser runs as: `sudo apt-get install --no-install-recommends pipewire pipewire-pulse pipewire-alsa wireplumber alsa-utils`, then, as that user, `systemctl --user enable --now pipewire pipewire-pulse wireplumber` (the user needs a session that stays logged in; check your image for how the user services start). The sound server usually picks the screen's HDMI output as the default. If it did not, `wpctl status` lists the outputs (the default has a star), and `wpctl set-default <id>` sets the one you want; run both as the browser's user. Test it as that user, in the desktop session: `speaker-test -c 2 -t wav -l 1` (from the `alsa-utils` package) says "Front Left" and "Front Right" through the speakers. If you hear nothing, fix that first: no setting in the wall helps a screen that has no sound. This page does not claim these steps were tested on your image: run the test command, then load the wall and check as below.
 - **An iPad or an Android tablet.** Nothing to set up. Turn the volume up, and on an iPad check that it is not muted in Control Center.
 
-**One tap after each load.** The wall unlocks its sound only when someone taps or presses a key on the page, whatever the browser would allow, so every browser needs one tap after each load, and no chime plays before it. The Chromium flag `--autoplay-policy=no-user-gesture-required` lets the browser play without a touch, and it is in the launch line in section 2 with the other flags, but the wall does not use that yet: it still shows the chip and waits for the tap. Safari has no such setting. Android Chrome and a kiosk app need the tap too, whatever autoplay setting they offer.
+**With or without a tap.** The wall counts its sound as on while the browser lets it run:
 
-**The chip.** Until that tap, the wall shows a chip, "Tap anywhere to turn on sound". Only a wide desktop window shows the words; on anything narrower it is the speaker icon alone. It means no sound will play yet. One tap anywhere on the page clears it, and sound works until the next reload.
+- **Chromium with the flag.** With `--autoplay-policy=no-user-gesture-required` on the kiosk's launch line (section 2; it takes effect at the next browser start) the sound runs as soon as the page loads. The wall plays with no tap and the chip does not appear.
+- **Chromium without the flag.** One tap after each load, as the chip says.
+- **Safari.** It has no such setting: one tap after each load.
+- **Other browsers and kiosk apps.** A browser or an app that lets the page's sound run without a tap needs none: the wall notices and shows no chip. One that does not needs the tap. The chip tells you which you have.
+
+If the sound later goes back to being held (the browser suspends it), the chip returns.
+
+**To check.** Load the wall and leave it untouched. No chip, and a chime when one is due, means no tap is needed. A chip means one tap is.
+
+**The chip.** While the browser holds the wall's sound, the wall shows a chip, "Tap anywhere to turn on sound". Only a wide desktop window shows the words; on anything narrower it is the speaker icon alone. One tap anywhere on the page clears it, and sound works until the next reload.
 
 ## 5. Enrolling a screen without typing the address
 
@@ -163,7 +172,7 @@ The page looks after itself in these cases:
 
 - **A dead or frozen browser is not restarted on a tablet.** On a Pi the systemd unit restarts a browser that exits. Nothing restarts one that hangs.
 - **A page fault stops after 3 reloads in 5 minutes.** Then the "This did not load" screen waits for a tap. A fault that keeps coming back needs a person to look at the screen.
-- **Sound after a reload.** Every browser, a Pi included, is silent after each reload (a new release included) until someone taps the screen: the wall unlocks its sound only on a tap or a key press, and the autoplay flag does not change that yet.
+- **Sound after a reload.** A browser that holds the page's sound (Safari, Chrome without the autoplay flag, a tablet browser) is silent after each reload (a new release included) until someone taps the screen. On a Pi with the autoplay flag on the launch line no tap is needed.
 - **Panel on and off.** The app has no sleep and wake of its own. It holds the screen on only while idle photos show. Use the outside commands in section 2, or the tablet's own screen timeout.
 - **A stale wall does not say so.** Without a network the wall shows old data and nothing marks it.
 - **Old browsers.** No minimum is stated, and old tablets are not tested.
