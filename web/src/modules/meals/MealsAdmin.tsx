@@ -1,10 +1,10 @@
 import { Stack } from '@mantine/core';
 import { IconMinus, IconPlus } from '@tabler/icons-react';
-import { DataTable, IconButton, Text, TextLink, Title } from '@/shared/ds';
+import { Callout, DataTable, IconButton, Text, TextLink, Title } from '@/shared/ds';
 import { PersonCell, useAdminPeople } from '@/shared/admin';
 import { QueryState } from '@/shared/ui/QueryState';
 import { minutesWords } from './planDays';
-import { useStock } from './stockStore';
+import { useStock, useStockActions } from './useStock';
 import { useRecipes } from './usePlan';
 
 const stockColumns = [
@@ -19,7 +19,8 @@ Admin, Meals: the dinners the family makes, read from Mealie, and what is in the
 export function MealsAdmin() {
   const recipes = useRecipes(true);
   const people = useAdminPeople();
-  const { stock, take, more } = useStock();
+  const stock = useStock();
+  const { use, more, failure } = useStockActions();
   return (
     <Stack gap="md">
       <Stack gap={0}>
@@ -66,30 +67,36 @@ export function MealsAdmin() {
           <Title order={3}>In the house</Title>
           <Text tone="quiet">The same counts the wall shows. At none, it leaves the list.</Text>
         </Stack>
-        <DataTable
-          columns={stockColumns}
-          rows={stock}
-          rowKey={(item) => item.id}
-          minWidth={420}
-          actions={(item) => (
-            <>
-              <IconButton
-                label={`One less ${item.name}`}
-                onClick={() => {
-                  take(item.id);
-                }}
-                icon={IconMinus}
-              />
-              <IconButton
-                label={`One more ${item.name}`}
-                onClick={() => {
-                  more(item.id);
-                }}
-                icon={IconPlus}
-              />
-            </>
+        {failure ? <Callout kind="error" title={failure.message} /> : null}
+        <QueryState query={stock} errorTitle="Could not load what is in the house">
+          {(items) => (
+            <DataTable
+              columns={stockColumns}
+              rows={items}
+              rowKey={(item) => item.id}
+              minWidth={420}
+              empty="Nothing in the house."
+              actions={(item) => (
+                <>
+                  <IconButton
+                    label={`One less ${item.name}`}
+                    onClick={() => {
+                      use(String(item.id));
+                    }}
+                    icon={IconMinus}
+                  />
+                  <IconButton
+                    label={`One more ${item.name}`}
+                    onClick={() => {
+                      more(String(item.id));
+                    }}
+                    icon={IconPlus}
+                  />
+                </>
+              )}
+            />
           )}
-        />
+        </QueryState>
       </Stack>
     </Stack>
   );

@@ -1,14 +1,19 @@
-import { screen } from '@testing-library/react';
+import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import { renderModule } from '@/test/renderUi';
+import type { stubApi } from '@/test/renderUi';
 import { planStub, recipeDay } from '@/test/mealsPlan';
-import { mealGroceryItem, mealGroceryList } from '@/test/wireFixtures';
+import {
+  mealGroceryItem,
+  mealGroceryList,
+  mealStockItem,
+  mealStockList,
+} from '@/test/wireFixtures';
 import { mealsModule } from './module';
-import { resetStock } from './stockStore';
 
-// The dinners and the grocery list come from the server; the freezer is still sample.
-function show() {
+// The dinners, the grocery list and what is in the house come from the server.
+function show(extra: Parameters<typeof stubApi>[0] = {}) {
   renderModule(mealsModule, {
     at: '/meals',
     api: {
@@ -18,15 +23,14 @@ function show() {
           mealGroceryItem({ name: 'Milk' }),
           mealGroceryItem({ id: 2, name: 'Buns', store: 'Costco' }),
         ]),
+      'GET /meals/stock': () =>
+        mealStockList([mealStockItem({ id: 3, name: 'Chicken soup', count: 1 })]),
+      ...extra,
     },
   });
 }
 
 describe('MealsPage', () => {
-  beforeEach(() => {
-    resetStock();
-  });
-
   it('shows the week of dinners, the groceries by store and the freezer', async () => {
     show();
     expect(await screen.findByRole('heading', { name: 'Pasta bake' })).toBeVisible();
@@ -37,8 +41,20 @@ describe('MealsPage', () => {
   });
 
   it('takes a meal out of the freezer', async () => {
-    show();
+    let left = 1;
+    show({
+      'GET /meals/stock': () =>
+        mealStockList(
+          left > 0 ? [mealStockItem({ id: 3, name: 'Chicken soup', count: left })] : [],
+        ),
+      'PUT /meals/stock/{id}/count': () => {
+        left = 0;
+        return mealStockItem({ id: 3, name: 'Chicken soup', count: 0 });
+      },
+    });
     await userEvent.click(await screen.findByRole('button', { name: 'Use one Chicken soup' }));
-    expect(screen.queryByText('Chicken soup')).not.toBeInTheDocument();
+    await waitFor(() => {
+      expect(screen.queryByText('Chicken soup')).not.toBeInTheDocument();
+    });
   });
 });

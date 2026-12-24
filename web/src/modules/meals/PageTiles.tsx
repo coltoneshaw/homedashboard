@@ -32,7 +32,7 @@ import {
   useUntickGrocery,
 } from './useGroceries';
 import { usePlan } from './usePlan';
-import { useStock } from './stockStore';
+import { useStock, useStockActions } from './useStock';
 
 /**
 The week's dinners as a row of cards: a dinner with a recipe opens full screen,
@@ -190,19 +190,31 @@ export function GroceriesTile() {
 Meals ready to heat. It opens everything in the house.
 */
 export function StockTile() {
-  const { stock, take, add } = useStock();
+  const stock = useStock();
+  const { add, use, failure } = useStockActions();
   const navigate = useNavigate();
   const isHere = useLocation().pathname === '/meals';
   return (
-    <StockList
-      items={stock.filter((item) => item.isMeal)}
-      isScrolling={isHere}
-      hint="Ready to heat"
-      onUse={take}
-      onAdd={add}
-      onOpen={() => {
-        void navigate('/stock');
-      }}
-    />
+    <>
+      <QueryState query={stock} errorTitle="Could not load what is in the house">
+        {(items) => (
+          <StockList
+            items={items
+              .filter((item) => item.isMeal)
+              .map((item) => ({ id: String(item.id), name: item.name, count: item.count }))}
+            isScrolling={isHere}
+            hint="Ready to heat"
+            onUse={use}
+            onAdd={(name) => {
+              add({ name, isMeal: true });
+            }}
+            onOpen={() => {
+              void navigate('/stock');
+            }}
+          />
+        )}
+      </QueryState>
+      {failure ? <Callout kind="error" title={failure.message} /> : null}
+    </>
   );
 }

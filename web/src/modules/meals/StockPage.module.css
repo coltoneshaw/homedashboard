@@ -1,0 +1,4 @@
+/* A place keeps room for a few rows, and shares what is left of the screen. */
+.places {
+  grid-auto-rows: minmax(calc(var(--mantine-spacing-xl) * 12), 1fr);
+}
