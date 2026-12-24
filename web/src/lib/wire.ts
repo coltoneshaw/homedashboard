@@ -2529,6 +2529,24 @@ export interface AddMealStock {
 export interface CountMealStock {
   by: number /* int */;
 }
+/**
+ * MealPrepStepIn is one get-ahead step in the body of PUT
+ * /api/v1/meals/recipes/{id}/ours. AtTime is HH:MM; left out for no set time.
+ */
+export interface MealPrepStepIn {
+  text: string;
+  daysBefore: number /* int */;
+  atTime?: string;
+}
+/**
+ * SetMealRecipeOurs is the body of PUT /api/v1/meals/recipes/{id}/ours: all of
+ * what the household keeps on a recipe, replaced whole. No CookPersonID clears
+ * the cook; an empty Prep clears the steps.
+ */
+export interface SetMealRecipeOurs {
+  cookPersonId?: number /* int64 */;
+  prep: MealPrepStepIn[];
+}
 
 //////////
 // source: modules.go

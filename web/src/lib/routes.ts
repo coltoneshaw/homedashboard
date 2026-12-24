@@ -129,6 +129,7 @@ import type {
   SeerrUsers,
   Session,
   SetMealPlanDay,
+  SetMealRecipeOurs,
   SetPin,
   Settings,
   SettingsInput,
@@ -255,6 +256,7 @@ export interface Routes {
   'PUT /meals/plan/{date}': { path: { date: string }; body: SetMealPlanDay; response: MealPlanDay };
   'GET /meals/recipes': { response: MealRecipeList };
   'GET /meals/recipes/{id}': { path: { id: number }; query?: { servings?: number }; response: MealRecipe };
+  'PUT /meals/recipes/{id}/ours': { path: { id: number }; body: SetMealRecipeOurs; response: MealRecipe };
   'GET /meals/stock': { response: MealStockList };
   'POST /meals/stock': { body: AddMealStock; response: MealStockItem };
   'PUT /meals/stock/{id}/count': { path: { id: number }; body: CountMealStock; response: MealStockItem };
@@ -401,6 +403,7 @@ export const routeTopics: { readonly [R in keyof Routes]?: readonly string[] } =
   'PUT /meals/groceries/{id}/done': ['meals', 'today'],
   'DELETE /meals/plan/{date}': ['meals', 'today'],
   'PUT /meals/plan/{date}': ['meals', 'today'],
+  'PUT /meals/recipes/{id}/ours': ['meals'],
   'POST /meals/stock': ['meals'],
   'PUT /meals/stock/{id}/count': ['meals'],
   'PUT /modules/{id}': ['modules', 'todos', 'people'],
