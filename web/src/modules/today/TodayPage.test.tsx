@@ -161,7 +161,9 @@ describe('TodayPage', () => {
 
   it('opens the calendar full screen from the schedule tile', async () => {
     renderUi(<TodayPage />, { route: '/today' });
-    await userEvent.click(screen.getByRole('button', { name: "Open Everyone's day full screen" }));
+    await userEvent.click(
+      await screen.findByRole('button', { name: "Open Everyone's day full screen" }),
+    );
     const sheet = await screen.findByRole('dialog', { name: /Calendar/ });
     expect(within(sheet).getByText('This month')).toBeVisible();
   });

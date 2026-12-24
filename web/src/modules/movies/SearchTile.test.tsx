@@ -34,7 +34,8 @@ const live = (films: Film[]): FilmList => ({
 });
 const held = (films: Film[]): FilmList => ({ films, kept: false });
 
-const box = () => screen.getByRole('textbox', { name: 'Search for a film' });
+// The tile is drawn once the screen knows which widgets it may show.
+const box = () => screen.findByRole('textbox', { name: 'Search for a film' });
 const pass = (ms: number) => act(() => vi.advanceTimersByTimeAsync(ms));
 const typer = () => userEvent.setup({ delay: null });
 
@@ -92,7 +93,7 @@ describe('the search tile typing', () => {
     const asked = open(() => live(found(1)));
     const user = typer();
     for (const step of steps) {
-      if ('type' in step) await user.type(box(), step.type);
+      if ('type' in step) await user.type(await box(), step.type);
       else await pass(step.wait);
     }
     expect(asked).toEqual(expected);
@@ -101,8 +102,8 @@ describe('the search tile typing', () => {
   it('cuts what is typed to 80 characters', async () => {
     const asked = open(() => live(found(1)));
     const user = typer();
-    expect(box()).toHaveAttribute('maxlength', '80');
-    await user.click(box());
+    expect(await box()).toHaveAttribute('maxlength', '80');
+    await user.click(await box());
     await user.paste('a'.repeat(90));
     await pass(400);
     expect(asked).toHaveLength(1);
@@ -113,7 +114,7 @@ describe('the search tile typing', () => {
 describe('the search tile answers', () => {
   it('shows the films, with a short line while it searches', async () => {
     open(() => live(found(2)));
-    await typer().type(box(), 'nemo');
+    await typer().type(await box(), 'nemo');
     expect(screen.getByText('Searching...')).toBeVisible();
     await pass(400);
     expect(await screen.findByRole('button', { name: 'Found film 1' })).toBeVisible();
@@ -129,7 +130,7 @@ describe('the search tile answers', () => {
     },
   ])('says plainly when $name', async ({ answer, words }) => {
     open(() => answer);
-    await typer().type(box(), 'zz');
+    await typer().type(await box(), 'zz');
     await pass(400);
     expect(await screen.findByText(words)).toBeVisible();
   });
@@ -137,10 +138,10 @@ describe('the search tile answers', () => {
   it('keeps the last results while the next search loads, saying it is searching', async () => {
     open((q) => (q === 'nemo' ? live(found(1)) : later(live([]), 2000)));
     const user = typer();
-    await user.type(box(), 'nemo');
+    await user.type(await box(), 'nemo');
     await pass(400);
     await screen.findByRole('button', { name: 'Found film 1' });
-    await user.type(box(), 's');
+    await user.type(await box(), 's');
     await pass(400);
     expect(screen.getByRole('button', { name: 'Found film 1' })).toBeVisible();
     expect(screen.getByText('Searching...')).toBeVisible();
@@ -153,9 +154,9 @@ describe('the search tile answers', () => {
       q === 'ne' ? later(live(found(1, 'Old film')), 3000) : live(found(1, 'New film')),
     );
     const user = typer();
-    await user.type(box(), 'ne');
+    await user.type(await box(), 'ne');
     await pass(400);
-    await user.type(box(), 'mo');
+    await user.type(await box(), 'mo');
     await pass(400);
     expect(await screen.findByRole('button', { name: 'New film 1' })).toBeVisible();
     await pass(3000);
@@ -177,10 +178,10 @@ describe('the search tile answers', () => {
         : live(found(1)),
     );
     const user = typer();
-    await user.type(box(), 'ne');
+    await user.type(await box(), 'ne');
     await pass(400);
     expect(await screen.findByText('Too many searches. Try again in a moment.')).toBeVisible();
-    await user.type(box(), 'mo');
+    await user.type(await box(), 'mo');
     await pass(9000);
     expect(asked).toEqual(['ne']);
     await pass(1500);
@@ -191,28 +192,28 @@ describe('the search tile answers', () => {
   it('clears the box with the button, keeps focus there and drops the results at once', async () => {
     open(() => live(found(1)));
     const user = typer();
-    await user.type(box(), 'nemo');
+    await user.type(await box(), 'nemo');
     await pass(400);
     await screen.findByRole('button', { name: 'Found film 1' });
     await user.click(screen.getByRole('button', { name: 'Clear search' }));
-    expect(box()).toHaveValue('');
-    expect(box()).toHaveFocus();
+    expect(await box()).toHaveValue('');
+    expect(await box()).toHaveFocus();
     expect(screen.queryByRole('button', { name: 'Found film 1' })).toBeNull();
   });
 
   it('drops the results the moment the text falls under two letters', async () => {
     open(() => live(found(1)));
     const user = typer();
-    await user.type(box(), 'ne');
+    await user.type(await box(), 'ne');
     await pass(400);
     await screen.findByRole('button', { name: 'Found film 1' });
-    await user.type(box(), '{Backspace}');
+    await user.type(await box(), '{Backspace}');
     expect(screen.queryByRole('button', { name: 'Found film 1' })).toBeNull();
   });
 
   it('opens a found film as a film sheet', async () => {
     open(() => live(found(1)));
-    await typer().type(box(), 'found');
+    await typer().type(await box(), 'found');
     await pass(400);
     await userEvent
       .setup({ advanceTimers: vi.advanceTimersByTime })
@@ -232,7 +233,7 @@ describe('a found film is a row', () => {
     },
   ] as const)('shows $name', async ({ state, line }) => {
     open(() => live(found(1).map((film) => ({ ...film, state, releaseDate: '2024-11-27' }))));
-    await typer().type(box(), 'found');
+    await typer().type(await box(), 'found');
     await pass(400);
     const row = await screen.findByRole('button', { name: 'Found film 1' });
     expect(within(row).getByText(line)).toBeVisible();
@@ -256,7 +257,7 @@ describe('asking from a found film', () => {
       },
     });
     const user = typer();
-    await user.type(box(), 'found');
+    await user.type(await box(), 'found');
     await pass(400);
     await user.click(await screen.findByRole('button', { name: 'Ask for Found film 1' }));
     await pass(100);
@@ -280,7 +281,7 @@ describe('asking from a found film is refused', () => {
       },
     });
     const user = typer();
-    await user.type(box(), 'found');
+    await user.type(await box(), 'found');
     await pass(400);
     await user.click(await screen.findByRole('button', { name: 'Ask for Found film 1' }));
     await pass(100);
@@ -294,7 +295,7 @@ describe('more results than the tile holds', () => {
     layout(2 * 40 + 8 + 24);
     open(() => live(found(6)));
     const user = typer();
-    await user.type(box(), 'found');
+    await user.type(await box(), 'found');
     await pass(400);
     const results = await screen.findByRole('list', { name: 'Search results' });
     const more = results.parentElement;
@@ -328,7 +329,7 @@ describe('a search tile stored at a size it no longer offers', () => {
           query.has('q') ? live(found(1)) : { films: [], kept: false },
       },
     });
-    await typer().type(box(), 'found');
+    await typer().type(await box(), 'found');
     await pass(400);
     expect(await screen.findByText(/Found film 1|1 films?/)).toBeVisible();
   });
