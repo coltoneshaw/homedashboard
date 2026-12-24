@@ -66,3 +66,40 @@ describe('TickRow', () => {
     expect(onChange).toHaveBeenCalledWith(false);
   });
 });
+
+describe('a locked TickRow', () => {
+  it('is quiet, says why in its name, and does not tick', async () => {
+    const onChange = vi.fn();
+    renderUi(
+      <TickRow
+        label="Feed the cat"
+        isDone={false}
+        onChange={onChange}
+        isLocked
+        lockedNote="Fi's job"
+      />,
+    );
+    const row = screen.getByRole('checkbox', { name: "Feed the cat, Fi's job" });
+    expect(row).toHaveAttribute('aria-disabled', 'true');
+    expect(row).toHaveAttribute('data-locked');
+    await userEvent.click(row);
+    expect(onChange).not.toHaveBeenCalled();
+  });
+
+  it('is skipped by Tab, which goes to the next row', async () => {
+    renderUi(
+      <>
+        <TickRow
+          label="Locked job"
+          isDone={false}
+          onChange={vi.fn()}
+          isLocked
+          lockedNote="Fi's job"
+        />
+        <TickRow label="Open job" isDone={false} onChange={vi.fn()} />
+      </>,
+    );
+    await userEvent.tab();
+    expect(screen.getByRole('checkbox', { name: 'Open job' })).toHaveFocus();
+  });
+});

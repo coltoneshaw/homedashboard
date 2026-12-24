@@ -34,5 +34,24 @@ func TestTheSeedLooksLikeRealTraining(t *testing.T) {
 		if w.Day > now {
 			t.Errorf("workout %d is on %s, after today", w.ID, w.Day)
 		}
+		if w.Kind != "run" {
+			continue
+		}
+		// A believable run: 7:30 to 11:00 a mile, miles that add up to the total.
+		if w.PaceSeconds == nil || *w.PaceSeconds < 450 || *w.PaceSeconds > 660 {
+			t.Errorf("run %d has a pace of %v seconds a mile, want 7:30 to 11:00", w.ID, w.PaceSeconds)
+		}
+		splits := detailOf(t, parent, w.ID).Splits
+		sum := 0
+		for _, sp := range splits {
+			if sp < 450 || sp > 660 {
+				t.Errorf("run %d has a mile of %d seconds", w.ID, sp)
+			}
+			sum += sp
+		}
+		whole := *w.HundredthMiles / 100
+		if len(splits) != whole || *w.Seconds < sum || *w.Seconds-sum > *w.PaceSeconds {
+			t.Errorf("run %d: %d miles %v do not add up to %d seconds", w.ID, len(splits), splits, *w.Seconds)
+		}
 	}
 }

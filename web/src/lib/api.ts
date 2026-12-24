@@ -8,7 +8,7 @@ import { isActive } from './activity';
 import { isOpenWhileLeaving } from './leaving';
 import { throughLock } from './lock';
 import { throughParent } from './parentPin';
-import type { BytesRoute, Routes } from './routes';
+import type { BytesRoute, JsonRoute, Routes } from './routes';
 import { noteAnswer } from './sameAnswer';
 
 export const API_PREFIX = '/api/v1';
@@ -209,7 +209,7 @@ async function send(
 /**
 A route of the API, as "METHOD /path": the keys of the generated table.
 */
-export type Route = keyof Routes;
+export type Route = JsonRoute;
 
 /**
 What a route takes: the parts of its path, its query and its body.
@@ -309,7 +309,9 @@ JSON is never turned into a picture:
 */
 export async function apiBlob<R extends BytesRoute>(
   route: R,
-  ...[input]: Arguments<R>
+  ...[input]: Omit<Routes[R], 'response'> extends { path: object }
+    ? [input: Omit<Routes[R], 'response'>]
+    : [input?: Omit<Routes[R], 'response'>]
 ): Promise<Blob> {
   if (!isOpenWhileLeaving(route)) throw new ApiError(0, 'The server cannot be reached.');
   const [method = 'GET', template = ''] = route.split(' ', 2);

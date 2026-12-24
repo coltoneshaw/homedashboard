@@ -384,7 +384,9 @@ describe('the rolling month', () => {
     await userEvent.selectOptions(choice, 'Rolling');
     await userEvent.click(screen.getByRole('button', { name: 'Save' }));
     await waitFor(() => {
-      expect(saved).toEqual([['calendar', { settings: { monthView: 'rolling' } }]]);
+      expect(saved).toEqual([
+        ['calendar', { settings: { monthView: 'rolling', leaveAlert: false, leaveMinutes: 30 } }],
+      ]);
     });
   });
 });
