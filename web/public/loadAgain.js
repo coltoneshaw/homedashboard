@@ -8,8 +8,8 @@
 // server lets the page run only scripts it serves itself, so it is a file, not
 // inline in index.html.
 //
-// Two things start it: the app's script fails to load, or the app has not
-// marked itself drawn (data-drawn on <html>, set once by main.tsx after its
+// Three things start it: the app's script fails to load, it loads but did not
+// run to its end (below), or the app has not marked itself drawn (data-drawn on <html>, set once by main.tsx after its
 // first commit) DRAWN_WITHIN after this file ran. Then the ground says
 // "Loading again in N", and at zero it asks the server's health. Only an ok
 // answer reloads the page; until then it says "Waiting for the server" and asks
@@ -20,6 +20,8 @@
   var TRIES_KEY = 'wall.loadAgainTries';
   // Kept by the app (lib/drawn.ts) once it has drawn in this browser.
   var DREW_KEY = 'wall.drew';
+  // Set by the last statement of the built entry script (lib/wholeMark.ts).
+  var WHOLE = 'data-whole';
   var WAITS = [10, 30, 120, 300];
   var DRAWN_WITHIN = 30000;
   var ASK_AGAIN = 10000;
@@ -176,6 +178,33 @@
     function (event) {
       var target = event.target;
       if (target && target.tagName === 'SCRIPT' && target.type === 'module') start();
+    },
+    true,
+  );
+
+  // The app's own built script, by address: this site, under /assets/. The dev
+  // server's script is elsewhere and has no mark.
+  function isOwnEntry(address) {
+    var link = document.createElement('a');
+    link.href = address || '';
+    return link.host === location.host && link.pathname.indexOf('/assets/') === 0;
+  }
+
+  // The app's script loaded but did not run to its end: the build's last
+  // statement marks <html> whole, and a module's load comes after its last
+  // statement. Cut short where it still parses (no error at all), or it threw
+  // on the way. It will never draw, so the ladder starts now, not after
+  // DRAWN_WITHIN, with the same waits and the same health ask before each
+  // reload. Only our own entry script is judged: chunks the app loads later
+  // are not script elements. A load does not bubble and never reaches the
+  // window, so it is heard on the document, on the way down.
+  document.addEventListener(
+    'load',
+    function (event) {
+      var target = event.target;
+      if (!target || target.tagName !== 'SCRIPT' || target.type !== 'module') return;
+      if (!isOwnEntry(target.src) || html.hasAttribute(WHOLE)) return;
+      start();
     },
     true,
   );

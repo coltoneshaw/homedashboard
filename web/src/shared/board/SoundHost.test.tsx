@@ -13,6 +13,7 @@ class FakeAudio {
   currentTime = 0;
   destination = {};
   resume = () => Promise.resolve();
+  addEventListener = vi.fn();
   createOscillator = () => {
     played.count += 1;
     const node = {

@@ -19,8 +19,8 @@ type FitnessWorkout struct {
 	ID                int64  `json:"id" minimum:"1"`
 	PersonID          int64  `json:"personId" minimum:"1"`
 	Day               string `json:"day" doc:"YYYY-MM-DD."`
-	Kind              string `json:"kind" enum:"run,lift" tstype:"'run' | 'lift'"`
-	Title             string `json:"title" doc:"What the person called it. Empty when they did not."`
+	Kind              string `json:"kind" enum:"run,lift,other" tstype:"'run' | 'lift' | 'other'"`
+	Title             string `json:"title" doc:"What the person called it. Empty when they did not. For an other session, its name."`
 	HundredthMiles    *int   `json:"hundredthMiles,omitempty"`
 	Seconds           *int   `json:"seconds,omitempty"`
 	PaceSeconds       *int   `json:"paceSeconds,omitempty" doc:"Seconds per mile, for a run."`
@@ -28,6 +28,8 @@ type FitnessWorkout struct {
 	TenthPoundsLifted *int64 `json:"tenthPoundsLifted,omitempty"`
 	Note              string `json:"note" doc:"What the person wrote about it. Empty when they wrote nothing."`
 	RegularID         *int64 `json:"regularId,omitempty" doc:"The regular workout it came from, when it came from one that is still there."`
+	Minutes           *int   `json:"minutes,omitempty" doc:"How long, for an other session."`
+	CountsTowardPlan  bool   `json:"countsTowardPlan" doc:"For an other session: whether it stands in for its day's planned session. Always false for a run or a lift."`
 	IsFromStrava      bool   `json:"isFromStrava" doc:"True only for a workout read from Strava: an edit must send its day, title, distance and time unchanged (422 otherwise). False for one typed, a typed run that took a Strava id included: it is fully editable."`
 }
 
@@ -57,16 +59,18 @@ type FitnessWorkoutDetail struct {
 // FitnessWorkoutInput logs a run or a lift. A run needs hundredthMiles and
 // seconds and may have splits; a lift needs lifts and nothing of a run.
 type FitnessWorkoutInput struct {
-	PersonID       int64         `json:"personId" minimum:"1"`
-	Day            string        `json:"day" doc:"YYYY-MM-DD, today or an earlier day."`
-	Kind           string        `json:"kind" enum:"run,lift" tstype:"'run' | 'lift'"`
-	Title          string        `json:"title,omitempty" maxLength:"60"`
-	HundredthMiles int           `json:"hundredthMiles,omitempty" minimum:"0" maximum:"10000"`
-	Seconds        int           `json:"seconds,omitempty" minimum:"0" maximum:"172800"`
-	Splits         []int         `json:"splits,omitempty" maxItems:"100" doc:"Seconds for each whole mile, in order, each from 1 to 7200, and no more than one for each started mile."`
-	Lifts          []FitnessLift `json:"lifts,omitempty" maxItems:"20"`
-	Note           string        `json:"note,omitempty" maxLength:"500"`
-	RegularID      *int64        `json:"regularId,omitempty" minimum:"1" doc:"The person's regular workout this is, of the same kind. With no title, the title is its name."`
+	PersonID         int64         `json:"personId" minimum:"1"`
+	Day              string        `json:"day" doc:"YYYY-MM-DD, today or an earlier day."`
+	Kind             string        `json:"kind" enum:"run,lift,other" tstype:"'run' | 'lift' | 'other'"`
+	Title            string        `json:"title,omitempty" maxLength:"60" doc:"For an other session, its name, which it needs."`
+	Minutes          int           `json:"minutes,omitempty" minimum:"0" maximum:"2880" doc:"How long, for an other session, which needs it. Nothing else has minutes."`
+	CountsTowardPlan bool          `json:"countsTowardPlan,omitempty" doc:"Only for an other session: it stands in for that day's planned session. Default false."`
+	HundredthMiles   int           `json:"hundredthMiles,omitempty" minimum:"0" maximum:"10000"`
+	Seconds          int           `json:"seconds,omitempty" minimum:"0" maximum:"172800"`
+	Splits           []int         `json:"splits,omitempty" maxItems:"100" doc:"Seconds for each whole mile, in order, each from 1 to 7200, and no more than one for each started mile."`
+	Lifts            []FitnessLift `json:"lifts,omitempty" maxItems:"20"`
+	Note             string        `json:"note,omitempty" maxLength:"500"`
+	RegularID        *int64        `json:"regularId,omitempty" minimum:"1" doc:"The person's regular workout this is, of the same kind. With no title, the title is its name."`
 }
 
 // FitnessWorkoutEdit replaces a workout whole: the same fields as logging it
@@ -75,14 +79,16 @@ type FitnessWorkoutInput struct {
 // time (422 for a change): its note, its miles one by one and its lifts are
 // the person's to edit.
 type FitnessWorkoutEdit struct {
-	Day            string        `json:"day" doc:"YYYY-MM-DD, today or an earlier day."`
-	Title          string        `json:"title,omitempty" maxLength:"60"`
-	HundredthMiles int           `json:"hundredthMiles,omitempty" minimum:"0" maximum:"10000"`
-	Seconds        int           `json:"seconds,omitempty" minimum:"0" maximum:"172800"`
-	Splits         []int         `json:"splits,omitempty" maxItems:"100" doc:"Seconds for each whole mile, in order, each from 1 to 7200, and no more than one for each started mile."`
-	Lifts          []FitnessLift `json:"lifts,omitempty" maxItems:"20"`
-	Note           string        `json:"note,omitempty" maxLength:"500"`
-	RegularID      *int64        `json:"regularId,omitempty" minimum:"1" doc:"The person's regular workout this is, of the same kind. Left out, it is none."`
+	Day              string        `json:"day" doc:"YYYY-MM-DD, today or an earlier day."`
+	Title            string        `json:"title,omitempty" maxLength:"60"`
+	Minutes          int           `json:"minutes,omitempty" minimum:"0" maximum:"2880" doc:"For an other session."`
+	CountsTowardPlan bool          `json:"countsTowardPlan,omitempty" doc:"For an other session. Left out, off."`
+	HundredthMiles   int           `json:"hundredthMiles,omitempty" minimum:"0" maximum:"10000"`
+	Seconds          int           `json:"seconds,omitempty" minimum:"0" maximum:"172800"`
+	Splits           []int         `json:"splits,omitempty" maxItems:"100" doc:"Seconds for each whole mile, in order, each from 1 to 7200, and no more than one for each started mile."`
+	Lifts            []FitnessLift `json:"lifts,omitempty" maxItems:"20"`
+	Note             string        `json:"note,omitempty" maxLength:"500"`
+	RegularID        *int64        `json:"regularId,omitempty" minimum:"1" doc:"The person's regular workout this is, of the same kind. Left out, it is none."`
 }
 
 // FitnessPlanInput replaces a person's plan whole.

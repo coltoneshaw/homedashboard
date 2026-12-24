@@ -171,7 +171,7 @@ and nothing looks broken. Where the wall can ask for a PIN, a button does;
 anywhere else there is no button, because there is nobody to ask.
 */
 function Locked({ retry }: { retry: () => void }) {
-  const parent = useAskParent('see this');
+  const parent = useAskParent();
   return (
     <>
       <Notice
@@ -298,7 +298,7 @@ function body<Data>(
 The tile's actions: up to two as buttons, more behind one menu.
 */
 function Actions({ actions, title }: { actions: readonly TileAction[]; title: string }) {
-  const parent = useAskParent('do this');
+  const parent = useAskParent();
   const run = (action: TileAction) => {
     if (action.isBusy) return;
     if (action.isForParents) parent.ask(action.onRun);

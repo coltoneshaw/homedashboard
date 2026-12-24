@@ -13,6 +13,12 @@ import (
 func TestFieldFlagsAgreeWithWhatTheServerDoes(t *testing.T) {
 	t.Parallel()
 	w := newSecretsWorld(t)
+	// A module that starts off lists no integration until it is on.
+	for id := range w.Server.home.Src.StartsOff {
+		if err := w.Server.mods.Switch(t.Context(), id, true); err != nil {
+			t.Fatal(err)
+		}
+	}
 	list := getIntegrations(t, w)
 	declared := w.Server.home.Src.Integrations
 	checked := 0

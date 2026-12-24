@@ -230,7 +230,7 @@ describe("the + job button, when the server wants a parent's PIN", () => {
       },
     ]),
   )(
-    'at $at, $name: the form says the first refusal and keeps the title',
+    'at $at, $name: the form says nothing and keeps the title',
     async ({ who, typed, sentence }) => {
       const requests = lapsed(who);
       const { form, pad } = await save();
@@ -248,7 +248,7 @@ describe("the + job button, when the server wants a parent's PIN", () => {
       await waitFor(() => {
         expect(screen.queryByRole('dialog', { name: "Parent's PIN" })).toBeNull();
       });
-      expect(await within(form).findByText('This needs a parent.')).toBeVisible();
+      expect(within(form).queryByText('This needs a parent.')).toBeNull();
       expect(within(form).getByRole('textbox', { name: /Job/ })).toHaveValue('Brush the dog');
       expect(requests).toEqual(typed === '' ? [null] : [null, typed]);
     },

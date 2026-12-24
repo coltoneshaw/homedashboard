@@ -1177,7 +1177,7 @@ export interface FitnessWorkout {
   id: number /* int64 */;
   personId: number /* int64 */;
   day: string;
-  kind: 'run' | 'lift';
+  kind: 'run' | 'lift' | 'other';
   title: string;
   hundredthMiles?: number /* int */;
   seconds?: number /* int */;
@@ -1186,6 +1186,8 @@ export interface FitnessWorkout {
   tenthPoundsLifted?: number /* int64 */;
   note: string;
   regularId?: number /* int64 */;
+  minutes?: number /* int */;
+  countsTowardPlan: boolean;
   isFromStrava: boolean;
 }
 /**
@@ -1221,8 +1223,10 @@ export interface FitnessWorkoutDetail {
 export interface FitnessWorkoutInput {
   personId: number /* int64 */;
   day: string;
-  kind: 'run' | 'lift';
+  kind: 'run' | 'lift' | 'other';
   title?: string;
+  minutes?: number /* int */;
+  countsTowardPlan?: boolean;
   hundredthMiles?: number /* int */;
   seconds?: number /* int */;
   splits?: number /* int */[];
@@ -1240,6 +1244,8 @@ export interface FitnessWorkoutInput {
 export interface FitnessWorkoutEdit {
   day: string;
   title?: string;
+  minutes?: number /* int */;
+  countsTowardPlan?: boolean;
   hundredthMiles?: number /* int */;
   seconds?: number /* int */;
   splits?: number /* int */[];
@@ -1839,8 +1845,9 @@ export interface GoalContainerRef {
 export interface Goal {
   id: number /* int64 */;
   /**
-   * SeriesID is the first goal of the run of goals this one repeats or
-   * replaced: what a tile is keyed by, and the goal's thing in Admin,
+   * SeriesID is the run of goals this one repeats or replaced, which has
+   * an id of its own (for a series that began before it did, the first
+   * goal's id): what a tile is keyed by, and the goal's thing in Admin,
    * Visibility.
    */
   seriesId: number /* int64 */;
@@ -4925,6 +4932,12 @@ export interface Session {
    */
   timezone: string;
   /**
+   * HouseholdName is what the household is called. Sent to any enrolled
+   * screen or signed-in reader (empty until a parent sets it), and left out
+   * altogether for a browser nobody has set up.
+   */
+  householdName?: string;
+  /**
    * IdleSeconds is how long this device waits before going home: its own
    * value, or the household's.
    */
@@ -4986,6 +4999,10 @@ export interface StartFaceSession {
 export interface Settings {
   timezone: string;
   /**
+   * HouseholdName is what the household is called, empty until it is set.
+   */
+  householdName: string;
+  /**
    * ResetWeekday is the ISO weekday of the weekly reset: 1 is Monday, 7 is
    * Sunday.
    */
@@ -5025,6 +5042,12 @@ export interface SettingsInput {
    */
   latitude?: number | null;
   longitude?: number | null;
+  /**
+   * HouseholdName is what the household is called: 1 to 40 characters after
+   * it is cleaned (outer spaces cut, inner runs of spaces made one), or ""
+   * to clear it. Left out, it is kept.
+   */
+  householdName?: string;
   /**
    * ClearPlace removes the stored place. It cannot be sent with a place.
    */
@@ -5299,6 +5322,20 @@ export interface Sounds {
    */
   quietNow: boolean;
   calendars: SoundsFeed[];
+}
+
+//////////
+// source: speech.go
+
+/**
+ * SpeechSay is a sentence for the wall to say aloud. The answer is the audio.
+ */
+export interface SpeechSay {
+  /**
+   * Text is one sentence as the screen shows it, plain text. The server
+   * cleans it (no control characters, one line) and keeps it nowhere.
+   */
+  text: string;
 }
 
 //////////

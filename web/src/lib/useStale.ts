@@ -21,22 +21,31 @@ function isUnreachable(error: unknown): boolean {
   return !(error instanceof ApiError) || error.status >= SERVER_ERROR;
 }
 
+const firstFailed = new WeakMap<object, number>();
+
 /**
 When the oldest read still failing, that someone is showing, first failed, or
-nothing when none is.
+nothing when none is. A read nobody is asking for now (every observer of it
+disabled) is not showing anything, so it does not count.
 */
 function failingSince(cache: QueryCache): number | undefined {
   let since: number | undefined;
   for (const query of cache.getAll()) {
+    // A read that never had an answer goes back to pending while it tries
+    // again: that is still the same failure.
+    const isTrying = query.state.status === 'pending' && firstFailed.has(query);
     const isFailing =
-      query.getObserversCount() > 0 &&
-      query.state.status === 'error' &&
-      isUnreachable(query.state.error);
-    if (!isFailing) continue;
-    since =
-      since === undefined
-        ? query.state.errorUpdatedAt
-        : Math.min(since, query.state.errorUpdatedAt);
+      query.isActive() &&
+      (isTrying || (query.state.status === 'error' && isUnreachable(query.state.error)));
+    if (!isFailing) {
+      firstFailed.delete(query);
+      continue;
+    }
+    // A read polled every few seconds fails again and again: it counts from
+    // the first failure, not the latest.
+    const first = firstFailed.get(query) ?? query.state.errorUpdatedAt;
+    firstFailed.set(query, first);
+    since = since === undefined ? first : Math.min(since, first);
   }
   return since;
 }

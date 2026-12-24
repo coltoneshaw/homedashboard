@@ -1,8 +1,9 @@
 import { Box, Group, SimpleGrid, Stack } from '@mantine/core';
 import type { ReactNode } from 'react';
-import type { Goal, GoalStep, GoalTrack } from '@/lib/wire';
+import type { Goal, GoalDetail, GoalStep, GoalTrack } from '@/lib/wire';
 import { Button, Notice, PersonAvatar, pick, Sheet, Text, Tile, Title, Trend } from '@/shared/ds';
 import type { TrendPoint } from '@/shared/ds';
+import { SourceLines } from '../oneGoal/SourceLines';
 import { GoalDrawing } from './GoalDrawing';
 import { GoalStatus } from './GoalStatus';
 import { SheetSteps } from './SheetSteps';
@@ -28,6 +29,10 @@ interface SheetGoal {
   A checklist's steps.
   */
   steps?: readonly GoalStep[];
+  /**
+  Where the numbers come from, for a goal that counts another screen's number.
+  */
+  source?: GoalDetail['source'];
   owners: readonly { name: string; color: string }[];
   /**
   The people who help, beside the owners.
@@ -246,6 +251,7 @@ export function GoalSheetBody({
                 </Group>
               ) : null}
               <Text>{about}</Text>
+              <SourceLines source={goal.source} />
               {goal.why ? <Text tone="quiet">{goal.why}</Text> : null}
             </Stack>
             {onEdit || onEnd ? (

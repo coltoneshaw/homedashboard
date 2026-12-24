@@ -24,6 +24,7 @@ export function fitnessWorkout(overrides: Partial<FitnessWorkout> = {}): Fitness
     paceSeconds: 536,
     note: '',
     isFromStrava: false,
+    countsTowardPlan: false,
     ...overrides,
   };
 }
@@ -66,6 +67,7 @@ export function fitnessPerson(overrides: Partial<FitnessPerson> = {}): FitnessPe
         tenthPoundsLifted: 102_500,
         note: '',
         isFromStrava: false,
+        countsTowardPlan: false,
       },
     ],
     '2026-12-15': [fitnessWorkout({ id: 12, day: '2026-12-15' })],

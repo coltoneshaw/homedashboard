@@ -196,7 +196,7 @@ Platform files in `web/src/shared/board`. The only goal words are the seam's own
 | "drops a switched-off module's offers and templates", "keeps the offers of a module whose page is left out" | same, rendered under `RegistryProvider` with `GET /modules` stubbed | Nothing in Goals needs to check a switch; a closed page (Money's, on main) does not hide what the module offers a parent |
 | "says what is wrong with a template" | same | `templateProblems` over a bad list: a foreign type, a widget nobody brings, a size the widget does not allow |
 | "names every goal offer and template after its module", "gives every template a type of its own module or a built-in", "puts on every template's board only widgets some module brings, at a size they allow" | `web/src/app/modules.test.ts` | `templateProblems` is empty over the real list and over the real list plus `offerModule` |
-| The catalogue is fresh | `web/src/app/catalogue.test.ts` (on main) | `docs/catalogue.json` holds the two lists |
+| The catalog is fresh | `web/src/app/catalogue.test.ts` (on main) | `docs/catalogue.json` holds the two lists |
 
 **Done.**
 
@@ -495,7 +495,7 @@ Likely trips: a handler ends in `kit.Fail(ctx, s.deps.Log, err)` and writes no s
 
 **Builds.** A source's condition is worked out from four inputs; only `state` and `paused_on` are stored.
 
-1. **Who answers "is the module on".** The request path (catalogue, create, pick again) uses `home.LiveGoalOffers`, built in P7.6. As built in phase 2 it drops the offers of any module with an "off" switch row, core modules included; settle that before this step ([10-decisions.md](../architecture/10-decisions.md) section 6, question 37). The job asks `kit.ModuleOn(ctx, s.deps, row.Module)` once per distinct module among `sourcesModules`, because it must also answer for a row whose offer is no longer in code. The id comes from the row.
+1. **Who answers "is the module on".** The request path (catalog, create, pick again) uses `home.LiveGoalOffers`, built in P7.6. As built in phase 2 it drops the offers of any module with an "off" switch row, core modules included; settle that before this step ([10-decisions.md](../architecture/10-decisions.md) section 6, question 37). The job asks `kit.ModuleOn(ctx, s.deps, row.Module)` once per distinct module among `sourcesModules`, because it must also answer for a row whose offer is no longer in code. The id comes from the row.
 2. **Pause.** In each run, before reading, for each readable row: when its module is off, or its offer key is not in the registry, and `paused_on` is empty, set `paused_on` to today. A paused row is not read. Counted as `paused` in the run's log.
 3. **What paused means**, on every read of a goal with `paused_on` set:
    - The kernel is handed `ScoreUntil: paused_on`, as it is for a closed goal.
@@ -655,14 +655,14 @@ Likely trips: a widget names an owner and an emphasis, never a color; a list tha
 
    | # | Step | Asserts |
    |---|---|---|
-   | 1 | Read the catalogue of types | `example.waterings` is listed with its field `plant`; the field's choices are the plants |
+   | 1 | Read the catalog of types | `example.waterings` is listed with its field `plant`; the field's choices are the plants |
    | 2 | Make a goal from it, 3 a week | A live source; the answer already holds entries for waterings before today |
    | 3 | Water the plant through the example's own endpoint, run the jobs | One new entry with origin `source`; `env.Published(t)` shows `goal.synced: goals,todos`; the track reads 1 of 3 |
    | 4 | Run the jobs again | No new entry, no event |
    | 5 | Advance a day, log a hand tick for today, water the plant, run the jobs | The hand entry is voided with its superseded mark; the count is 2, not 3 |
    | 6 | Take that watering back out | The fed entry is voided; the hand entry is live again; the count is still 2 |
    | 7 | Read a built-in habit goal given the same definition and the same days by hand | Its `tracks` equal the offered goal's: the kernel sees no difference |
-   | 8 | Switch the example off, run the jobs | The catalogue no longer lists the offer; the goal reads paused with its history; a hand entry is refused; a create from the offer is refused |
+   | 8 | Switch the example off, run the jobs | The catalog no longer lists the offer; the goal reads paused with its history; a hand entry is refused; a create from the offer is refused |
    | 9 | Advance two days, switch it back on, run the jobs | The gap is read; `paused_on` is cleared; no streak was broken; with the example's `Since` inside the gap, one `paused` skip covers the rest |
    | 10 | Remove the plant, run the jobs | The source reads `missing` with the offer's sentence; its entries are still there |
    | 11 | Read as Fi, who may not see the goal | The goal is 404; nothing about its source is in any list he is answered |
@@ -670,8 +670,8 @@ Likely trips: a widget names an owner and an emphasis, never a color; a list tha
    The test reads entries, the source and the skip through HTTP only. It names no `goal_*` table.
 3. **`TestTheExampleKnowsNoGoals`** in `internal/example/example_test.go`: no Go file of the package, test files included, imports anything under `internal/goals` or `internal/year`; the non-test source holds no string that names a `goal_` table, and publishes nothing on the `goals` topic.
 4. **`TestNoModuleReachesIntoGoals`** in `internal/modules/modules_test.go`: no non-test Go file under `internal/` outside `internal/goals`, `internal/year` and `internal/modules` imports `internal/goals` or anything under it, or holds a string literal naming a `goal_` table.
-5. **`TestCatalogueNamesOnlyOfferedTypes`** in `internal/modules/modules_test.go` ([04](../architecture/04-plugin-seam.md), open point 9): reads `docs/catalogue.json` and fails when a `goalTemplates` entry's `type` or a `goalOffers` entry's `type` is neither a built-in key (`types.NewRegistry()`) nor an offer of `modules.New(home.Deps{})`. No real module has an offer in this phase, so the check itself is a function tested over a made-up catalogue with one good and one bad entry.
-6. **The screen walk**, `web/src/modules/goals/offered.test.tsx`: `renderModule(goalsModule, { beside: [offerModule] })`: pick the template, fill the offer's field, save; the new goal's board holds the template's tiles; with the source `paused` in the stubbed answer the tile says so; with the offered type absent from the catalogue the template is not offered.
+5. **`TestCatalogueNamesOnlyOfferedTypes`** in `internal/modules/modules_test.go` ([04](../architecture/04-plugin-seam.md), open point 9): reads `docs/catalogue.json` and fails when a `goalTemplates` entry's `type` or a `goalOffers` entry's `type` is neither a built-in key (`types.NewRegistry()`) nor an offer of `modules.New(home.Deps{})`. No real module has an offer in this phase, so the check itself is a function tested over a made-up catalog with one good and one bad entry.
+6. **The screen walk**, `web/src/modules/goals/offered.test.tsx`: `renderModule(goalsModule, { beside: [offerModule] })`: pick the template, fill the offer's field, save; the new goal's board holds the template's tiles; with the source `paused` in the stubbed answer the tile says so; with the offered type absent from the catalog the template is not offered.
 7. **`docs/building-a-module.md`**: the subsection "Offering something as a goal" that P2.6 wrote gains the eight steps of [04](../architecture/04-plugin-seam.md) section 10, the tests of 10.1, and `offertest.Fake`.
 8. **The written walk**, in the phase's pull request: each of the eleven rows, as which reader and at which clock, and what the answer was.
 

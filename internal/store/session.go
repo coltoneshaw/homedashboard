@@ -3,6 +3,7 @@ package store
 import (
 	"context"
 	"fmt"
+	"strconv"
 	"time"
 
 	"github.com/jackc/pgx/v5"
@@ -27,6 +28,17 @@ const (
 	// copy of the server that runs the timer jobs (internal/leader).
 	LockJobsLeader LockName = "jobs-leader"
 )
+
+// LockPinGuess is the lock a device's PIN guess holds from the moment it is
+// admitted until its result is recorded, in every copy of the server, so one
+// guess per device is in flight in the whole household (internal/auth).
+func LockPinGuess(deviceID int64) LockName {
+	return LockName("pin-guess:" + strconv.FormatInt(deviceID, 10))
+}
+
+// LockSync is the lock one integration's runs take: one run of a sync or a
+// check at a time, across every copy of the server.
+func LockSync(integration string) LockName { return "sync:" + LockName(integration) }
 
 // tryLockSQL takes a lock without waiting. A name is hashed by Postgres
 // (hashtext), so the same name is the same lock for every copy. Nothing
@@ -93,4 +105,33 @@ func (s *Session) Close(ctx context.Context) {
 	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), sessionConnectTimeout)
 	defer cancel()
 	_ = s.conn.Close(ctx)
+}
+
+// HoldTimeout is how long Hold may take to open its connection and ask.
+const HoldTimeout = 5 * time.Second
+
+// Hold takes the named lock for as long as the caller wants it and returns
+// the way to give it back. held is false, with nothing to release, when
+// another holder has it. The lock lives on a connection opened for it
+// outside the pool, so a run that holds one for minutes cannot starve the
+// pool, and release closes that connection: whatever happens to the
+// caller (a panic with release deferred, an error, a lost unlock), the lock
+// never goes back to anyone else's hands still held. At most one connection
+// is open per name held at once; syncs take one per integration, a handful.
+//
+// Opening the connection and asking for the lock together may take
+// HoldTimeout; a slow database is an error, never a wait.
+func (db *DB) Hold(ctx context.Context, name LockName) (release func(ctx context.Context), held bool, err error) {
+	openCtx, cancel := context.WithTimeout(ctx, HoldTimeout)
+	defer cancel()
+	s, err := db.Session(openCtx, "homedashboard-lock")
+	if err != nil {
+		return nil, false, err
+	}
+	got, err := s.TryLock(openCtx, name)
+	if err != nil || !got {
+		s.Close(ctx)
+		return nil, false, err
+	}
+	return s.Close, true, nil
 }

@@ -21,7 +21,7 @@ import { Text } from '../base/Text';
 import { pick } from '../internal/pick';
 import { PersonAvatar } from '../people/PersonAvatar';
 import classes from './Dock.module.css';
-import { DOCK_LAST_STEP, DOCK_STEPS, areFacesTouching, fitLinks } from './dockFit';
+import { DOCK_LAST_STEP, DOCK_STEPS, areFacesTouching, fitLinks, wordsFor } from './dockFit';
 
 /**
 One place the dock leads to: a module's screen.
@@ -233,6 +233,7 @@ export function Dock({
   const [step, setStep] = useState(0);
   const [isMoreOpen, setIsMoreOpen] = useState(false);
   const [shown, setShown] = useState<readonly number[]>(() => items.map((_, index) => index));
+  const [wordy, setWordy] = useState<readonly number[]>([]);
   const [width, setWidth] = useState(0);
   const lastWidth = useRef(0);
 
@@ -273,9 +274,12 @@ export function Dock({
     const row = rowReference.current;
     const measure = measureReference.current;
     if (!row || !measure) return;
-    const widths = [...measure.children].map((child) => widthOf(child));
-    // The last thing measured is More, which sits after the links.
-    const moreWidth = widths.pop() ?? 0;
+    const all = [...measure.children].map((child) => widthOf(child));
+    // Every link with its words, then More, then every link without them.
+    const fullWidths = all.slice(0, items.length);
+    const moreWidth = all[items.length] ?? 0;
+    const quietWidths = all.slice(items.length + 1);
+    const widths = step >= DOCK_LAST_STEP ? quietWidths : fullWidths;
     const room = widthOf(row) - widthOf(controlsReference.current) - gapOf(row);
     const needs = widths[Math.max(activeIndex, 0)] ?? 0;
     const gap = gapOf(measure);
@@ -301,7 +305,19 @@ export function Dock({
       return;
     }
     if (next.join(' ') !== shown.join(' ')) setShown(next);
-  }, [activeIndex, items.length, step, shown, width, shape, always.length, hasVoice]);
+    // At the last step the links are icons, and the room left over gives words back.
+    if (step < DOCK_LAST_STEP) return;
+    const hasRoomForMore = hasMore || plain.length < items.length;
+    const given = wordsFor(
+      fullWidths,
+      quietWidths,
+      next,
+      hasRoomForMore ? room - moreWidth - gap : room,
+      gap,
+      activeIndex,
+    );
+    if (given.join(' ') !== wordy.join(' ')) setWordy(given);
+  }, [activeIndex, items.length, step, shown, wordy, width, shape, always.length, hasVoice]);
 
   const hasFolded = (of: number) => step >= of;
   const areLinksQuiet = hasFolded(DOCK_STEPS.quietLinks);
@@ -473,7 +489,10 @@ export function Dock({
           {visible.map((item) => {
             const face = (
               <>
-                <LinkFace item={item} isQuiet={areLinksQuiet} />
+                <LinkFace
+                  item={item}
+                  isQuiet={areLinksQuiet && !wordy.includes(items.indexOf(item))}
+                />
                 {(item.count ?? 0) > 0 ? (
                   <VisuallyHidden>{`, ${String(item.count)} to look at`}</VisuallyHidden>
                 ) : null}
@@ -606,10 +625,15 @@ export function Dock({
       <Box ref={measureReference} aria-hidden inert className={pick(classes, 'measure')}>
         {items.map((item) => (
           <Box key={item.to} className={pick(classes, 'item')}>
-            <LinkFace item={item} isQuiet={areLinksQuiet} />
+            <LinkFace item={item} isQuiet={false} />
           </Box>
         ))}
         <Box className={pick(classes, 'item')}>{moreFace}</Box>
+        {items.map((item) => (
+          <Box key={item.to} className={pick(classes, 'item')}>
+            <LinkFace item={item} isQuiet />
+          </Box>
+        ))}
       </Box>
     </Panel>
   );

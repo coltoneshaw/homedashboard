@@ -11,6 +11,7 @@ import type {
   HouseLight,
   HouseScene,
   HouseSpeaker,
+  HouseThing,
   MoneyComing,
   MoneyReview,
   Film,
@@ -69,6 +70,7 @@ import type {
   GoalList,
   GoalSeriesList,
   GoalType,
+  GoalTypeField,
   GoalTypeList,
   GoalHealthCounts,
   GoalRollupPart,
@@ -706,6 +708,7 @@ export function startPinSession(overrides: Partial<StartPinSession> = {}): Start
 export function settings(overrides: Partial<Settings> = {}): Settings {
   return {
     timezone: 'America/Chicago',
+    householdName: '',
     resetWeekday: 7,
     dinnerTime: '18:00',
     idleSeconds: 90,
@@ -1701,6 +1704,17 @@ export function goalType(overrides: Partial<GoalType> = {}): GoalType {
   };
 }
 
+export function goalTypeField(overrides: Partial<GoalTypeField> = {}): GoalTypeField {
+  return {
+    key: 'account',
+    label: 'Account',
+    help: '',
+    kind: 'one',
+    isRequired: true,
+    ...overrides,
+  };
+}
+
 export function goalTypeList(overrides: Partial<GoalTypeList> = {}): GoalTypeList {
   return { types: [goalType()], ...overrides };
 }
@@ -2308,6 +2322,21 @@ export function house(overrides: Partial<House> = {}): House {
     laundry: { isWasherWaiting: false, isDryerRunning: false },
     bins: { areOut: false },
     isMoreForParents: false,
+    ...overrides,
+  };
+}
+
+/**
+A light in the kitchen, as the Admin list has it: it does not ask for a PIN.
+*/
+export function houseThing(overrides: Partial<HouseThing> = {}): HouseThing {
+  return {
+    id: 'light.kitchen_ceiling',
+    name: 'Ceiling',
+    kind: 'light',
+    room: 'Kitchen',
+    needsPin: false,
+    isGone: false,
     ...overrides,
   };
 }

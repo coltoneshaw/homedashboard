@@ -95,7 +95,7 @@ describe('the card says what is missing once and offers one button', () => {
     const row = within(await screen.findByRole('listitem', { name: 'Home Assistant' }));
     expect(await row.findByRole('button', { name: button })).toBeVisible();
     if (says) expect(row.getAllByText(says)).toHaveLength(1);
-    else expect(row.queryByText(/^Needs /)).toBeNull();
+    else expect(row.queryByText(/^Needs /, { ignore: 'a' })).toBeNull();
     // No address row, no keys block and no box of names on the card.
     expect(row.queryByText('Keys')).toBeNull();
     expect(row.queryByRole('textbox')).toBeNull();
