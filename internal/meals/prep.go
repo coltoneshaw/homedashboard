@@ -251,12 +251,12 @@ func (s *Service) SetDone(ctx context.Context, id string, on dates.Date, done bo
 	if !done && r.DoneAt != nil {
 		// The reader can see the step; taking the tick back is not theirs.
 		if !mayUntick(ctx, by, &r) {
-			return home.TodoChange{}, huma.Error403Forbidden(untickMessage)
+			return home.TodoChange{}, kit.Forbidden(untickMessage)
 		}
 	} else if !canTick(ctx, r.Person) {
 		// The reader can see the step; it is not theirs. The house's words
 		// for that, naming no one.
-		return home.TodoChange{}, huma.Error403Forbidden(kit.NotYours)
+		return home.TodoChange{}, kit.Forbidden(kit.NotYours)
 	}
 	if forID != 0 && r.Person != 0 && forID != r.Person {
 		return home.TodoChange{}, kit.Invalid(kit.NotYours)

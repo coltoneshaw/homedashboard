@@ -96,7 +96,7 @@ This is what CI runs and what has to pass before a push. It runs, in order: Go f
 | Task | Command |
 |---|---|
 | List every target | `make help` |
-| Sample data again, from scratch | `make seed SEED_ARGS="--reset"` (add `--theme everyday` to force the plain theme) |
+| Sample data again, from scratch | `make seed SEED_ARGS="--reset"` (add `--theme everyday` to force the plain theme). Restart the dev server after it: the reset rebuilds the schema under the running server |
 | Add a migration | create `internal/store/migrations/000NN_name.sql` with `-- +goose Up` / `-- +goose Down`, then `make migrate` |
 | Rebuild the dev database | `make db-recreate` (drops and recreates `DEV_DB` only, then migrates) |
 | Change an API shape | edit `internal/wire`, then `make types` and commit `web/src/lib/wire.ts` |

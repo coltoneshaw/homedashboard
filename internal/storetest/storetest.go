@@ -55,6 +55,13 @@ func OpenAt(t *testing.T, clk clock.Clock) *store.DB {
 	return db
 }
 
+// OpenAtWithURL is OpenAt that also gives the address of the database, for
+// a test that opens a second pool on it (apitest's Twin).
+func OpenAtWithURL(t *testing.T, clk clock.Clock) (db *store.DB, address string) {
+	t.Helper()
+	return openScratch(t, clk, template(t))
+}
+
 // OpenWithURL is Open that also gives the address of the database, for a test
 // that starts the whole app against it (app.New takes an address).
 func OpenWithURL(t *testing.T) (db *store.DB, address string) {

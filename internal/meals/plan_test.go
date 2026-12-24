@@ -536,3 +536,110 @@ func ids(a, b *int64) []int64 {
 	}
 	return out
 }
+
+const copyPath = planPath + "/copy"
+
+func copyBody(from, to dates.Date) wire.CopyMealPlanWeek {
+	return wire.CopyMealPlanWeek{FromMonday: from.String(), ToMonday: to.String()}
+}
+
+func TestCopyingAWeekFillsOnlyTheEmptyDaysAndCopiesTheDaysOwnValues(t *testing.T) {
+	t.Parallel()
+	w := newPrepWorld(t)
+	from := w.today.Monday().AddDays(14)
+	to := from.AddDays(7)
+	cook, at, servings, note := w.fi, "18:30", 6, "Use the big pot"
+	// Monday: a recipe with its own cook, time, servings and note, and a prep
+	// step ticked. Wednesday: a title. Friday: a recipe that is then put away.
+	friday := upsert(t, w.env, stew(func(r *meals.SourceRecipe) { r.SourceID, r.Title = "mealie-chili", "Chili" }))
+	apitest.WantStatus(t, putDay(t, w.parent, from, wire.SetMealPlanDay{RecipeID: &w.recipe, CookPersonID: &cook, ServeTime: &at, Servings: &servings, Note: &note}), http.StatusOK)
+	apitest.WantStatus(t, putDay(t, w.parent, from.AddDays(2), wire.SetMealPlanDay{Title: new("Pizza night")}), http.StatusOK)
+	apitest.WantStatus(t, putDay(t, w.parent, from.AddDays(4), wire.SetMealPlanDay{RecipeID: &friday}), http.StatusOK)
+	exec(t, w.env, `UPDATE meal_recipes SET archived_at = now() WHERE id = $1`, friday)
+	step := readDays(t, w.parent, from, from)[0].Prep[0].ID
+	apitest.WantStatus(t, apitest.Do(t, w.parent, http.MethodPut, tickPath(step), nil), http.StatusOK)
+	// The target week already has Wednesday planned: it is kept.
+	apitest.WantStatus(t, putDay(t, w.parent, to.AddDays(2), wire.SetMealPlanDay{Title: new("Leftovers")}), http.StatusOK)
+	groceries := func() int {
+		n, err := store.QueryOne(t.Context(), w.env.DB, "groceries", store.Value[int], `SELECT count(*) FROM grocery_items`)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return n
+	}
+	groceriesBefore := groceries()
+	published := w.env.Published(t)
+
+	resp := apitest.Do(t, w.parent, http.MethodPost, copyPath, copyBody(from, to))
+	apitest.WantStatus(t, resp, http.StatusOK)
+	got := apitest.Decode[wire.MealPlanCopy](t, resp)
+	if want := []string{to.String(), to.AddDays(4).String()}; !slices.Equal(got.CopiedDays, want) {
+		t.Fatalf("copiedDays = %v, want %v", got.CopiedDays, want)
+	}
+	if len(got.Days) != 7 || got.Days[0].Date != to.String() || got.Days[6].Date != to.AddDays(6).String() {
+		t.Fatalf("days = %+v", got.Days)
+	}
+	mon, wed, fri, tue := got.Days[0], got.Days[2], got.Days[4], got.Days[1]
+	if mon.RecipeID == nil || *mon.RecipeID != w.recipe || *mon.CookPersonID != cook || mon.ServeTime != at || *mon.Servings != servings || mon.Note != note {
+		t.Errorf("Monday = %+v", mon)
+	}
+	if len(mon.Prep) == 0 {
+		t.Fatal("Monday has no prep steps")
+	}
+	for _, s := range mon.Prep {
+		if s.DoneAt != "" || s.PersonID != nil && *s.PersonID != cook {
+			t.Errorf("a copied step is ticked or given: %+v", s)
+		}
+	}
+	if wed.Title != "Leftovers" {
+		t.Errorf("a planned target day was changed: %+v", wed)
+	}
+	if fri.RecipeID != nil || fri.Title == "" {
+		t.Errorf("Friday should keep the title alone: %+v", fri)
+	}
+	if tue.Planned {
+		t.Errorf("a source day with no dinner filled its target: %+v", tue)
+	}
+	if groceries() != groceriesBefore {
+		t.Error("a copy wrote to the grocery list")
+	}
+	if want := "meals.plan.copied: meals,today,todos,people"; !slices.Contains(published(), want) {
+		t.Errorf("told %v, want %q", published(), want)
+	}
+	// Copying again fills nothing and still answers.
+	again := apitest.Decode[wire.MealPlanCopy](t, apitest.Do(t, w.parent, http.MethodPost, copyPath, copyBody(from, to)))
+	if again.CopiedDays == nil || len(again.CopiedDays) != 0 || len(again.Days) != 7 {
+		t.Errorf("a second copy = %+v", again)
+	}
+}
+
+func TestCopyingAWeekIsRefusedFor(t *testing.T) {
+	t.Parallel()
+	w := newPrepWorld(t)
+	from := w.today.Monday().AddDays(14)
+	apitest.WantStatus(t, putDay(t, w.parent, from, wire.SetMealPlanDay{Title: new("Soup")}), http.StatusOK)
+	cases := []struct {
+		name   string
+		client *apitest.Client
+		body   any
+		status int
+	}{
+		{"a source week with no dinners", w.parent, copyBody(from.AddDays(7), from.AddDays(14)), http.StatusUnprocessableEntity},
+		{"a source day that is not a Monday", w.parent, copyBody(from.AddDays(1), from.AddDays(7)), http.StatusUnprocessableEntity},
+		{"a target day that is not a Monday", w.parent, copyBody(from, from.AddDays(8)), http.StatusUnprocessableEntity},
+		{"the same week", w.parent, copyBody(from, from), http.StatusUnprocessableEntity},
+		{"a target week more than a year ahead", w.parent, copyBody(from, w.today.Monday().AddDays(7*53)), http.StatusUnprocessableEntity},
+		{"a target week too far back", w.parent, copyBody(from, w.today.Monday().AddDays(-7*10)), http.StatusUnprocessableEntity},
+		{"a date that is not a date", w.parent, wire.CopyMealPlanWeek{FromMonday: "soon", ToMonday: from.String()}, http.StatusUnprocessableEntity},
+		{"a kid", w.kidFi, copyBody(from, from.AddDays(7)), http.StatusForbidden},
+		{"the bare wall", w.wall, copyBody(from, from.AddDays(7)), http.StatusForbidden},
+		{"a read token", w.env.AsService(t, "read"), copyBody(from, from.AddDays(7)), http.StatusForbidden},
+		{"a write token", w.env.AsService(t, "write"), copyBody(from, from.AddDays(7)), http.StatusForbidden},
+		{"a parent, which works", w.parent, copyBody(from, from.AddDays(7)), http.StatusOK},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			apitest.WantStatus(t, apitest.Do(t, c.client, http.MethodPost, copyPath, c.body), c.status)
+		})
+	}
+}
