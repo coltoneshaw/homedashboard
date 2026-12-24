@@ -152,7 +152,11 @@ describe('kid lock', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Say the garage is open' }));
     expect(await screen.findByRole('dialog')).toBeVisible();
     await userEvent.keyboard('{Escape}');
-    expect(await screen.findByRole('alert')).toHaveTextContent('This screen is locked');
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    });
+    // A closed pad is a choice, not a failure: no sentence.
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
     expect(server.log).toEqual(['refused']);
   });
 });
