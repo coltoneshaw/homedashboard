@@ -1,0 +1,178 @@
+import { Group, SimpleGrid, Stack } from '@mantine/core';
+import { useState } from 'react';
+import type { FitnessWorkoutDetail } from '@/lib/wire';
+import { weekdayShortDay } from '@/lib/dates';
+import { useShouldShowParentButtons } from '@/shared/board';
+import type { SheetProperties } from '@/shared/board';
+import { Badge, Button, Callout, ConfirmDialog, Panel, Sheet, Text, Title } from '@/shared/ds';
+import { QueryState } from '@/shared/ui/QueryState';
+import { EditWorkoutDialog } from './EditWorkoutDialog';
+import { clockOfSeconds, milesText, poundsText, workoutName } from './fitnessWords';
+import { liftSummary, setWords } from './workoutWords';
+import { useRemoveWorkout } from './useRemoveWorkout';
+import { useWorkout } from './useWorkout';
+
+function Figure({ label, value }: { label: string; value: string }) {
+  return (
+    <Panel kind="fill" p="md">
+      <Stack gap={0}>
+        <Text kind="label">{label}</Text>
+        <Title order={3}>{value}</Title>
+      </Stack>
+    </Panel>
+  );
+}
+
+function RunBody({ detail }: { detail: FitnessWorkoutDetail }) {
+  const { workout, splits } = detail;
+  const fastest = Math.min(...splits);
+  const slowest = Math.max(...splits);
+  const hasMarks = splits.length > 1 && fastest !== slowest;
+  return (
+    <Stack gap="lg">
+      <SimpleGrid cols={{ base: 1, xs: 3 }} spacing="md">
+        {workout.hundredthMiles === undefined ? null : (
+          <Figure label="Distance" value={`${milesText(workout.hundredthMiles)} mi`} />
+        )}
+        {workout.seconds === undefined ? null : (
+          <Figure label="Time" value={clockOfSeconds(workout.seconds)} />
+        )}
+        {workout.paceSeconds === undefined ? null : (
+          <Figure label="Pace" value={`${clockOfSeconds(workout.paceSeconds)} /mi`} />
+        )}
+      </SimpleGrid>
+      {splits.length === 0 ? null : (
+        <Stack gap="xs" role="list" aria-label="Miles">
+          <Title order={3}>Miles</Title>
+          {splits.map((seconds, index) => (
+            <Group key={String(index)} gap="md" wrap="nowrap" role="listitem">
+              <Text w="4em">Mile {String(index + 1)}</Text>
+              <Text kind="strong">{clockOfSeconds(seconds)}</Text>
+              {hasMarks && seconds === fastest ? <Badge tone="good">Fastest</Badge> : null}
+              {hasMarks && seconds === slowest ? <Badge tone="plain">Slowest</Badge> : null}
+            </Group>
+          ))}
+        </Stack>
+      )}
+    </Stack>
+  );
+}
+
+function LiftBody({ detail }: { detail: FitnessWorkoutDetail }) {
+  const { workout, lifts } = detail;
+  return (
+    <Stack gap="lg">
+      {lifts.map((lift, index) => {
+        const summary = liftSummary(lift);
+        return (
+          <Stack key={`${lift.name}-${String(index)}`} gap="xs">
+            <Title order={3}>{lift.name}</Title>
+            {summary === undefined ? (
+              <Stack gap={0} role="list" aria-label={`${lift.name} sets`}>
+                {lift.sets.map((set, number) => (
+                  <Text key={String(number)} role="listitem">
+                    Set {String(number + 1)}: {setWords(set)}
+                  </Text>
+                ))}
+              </Stack>
+            ) : (
+              <Text>{summary}</Text>
+            )}
+          </Stack>
+        );
+      })}
+      {workout.tenthPoundsLifted === undefined || workout.tenthPoundsLifted === 0 ? null : (
+        <Text tone="quiet">{poundsText(workout.tenthPoundsLifted)} lb lifted</Text>
+      )}
+    </Stack>
+  );
+}
+
+function Actions({ detail, onRemoved }: { detail: FitnessWorkoutDetail; onRemoved: () => void }) {
+  const remove = useRemoveWorkout();
+  const [isEditing, setEditing] = useState(false);
+  const [isAsking, setAsking] = useState(false);
+  const name = workoutName(detail.workout);
+  return (
+    <>
+      <Button
+        kind="quiet"
+        onClick={() => {
+          setEditing(true);
+        }}
+      >
+        Edit
+      </Button>
+      <Button
+        kind="soft-danger"
+        disabled={remove.isPending}
+        onClick={() => {
+          setAsking(true);
+        }}
+      >
+        Remove
+      </Button>
+      <EditWorkoutDialog
+        detail={detail}
+        isOpen={isEditing}
+        onClose={() => {
+          setEditing(false);
+        }}
+      />
+      <ConfirmDialog
+        opened={isAsking}
+        onClose={() => {
+          setAsking(false);
+        }}
+        title={`Remove ${name}?`}
+        confirmLabel="Remove"
+        onConfirm={() => {
+          if (remove.isPending) return;
+          remove.mutate(detail.workout.id, { onSuccess: onRemoved });
+        }}
+      >
+        This cannot be undone.
+      </ConfirmDialog>
+      {remove.error ? <Callout kind="error" title={remove.error.message} /> : null}
+    </>
+  );
+}
+
+/**
+One session full screen: a run's distance, time, pace and miles, or a
+lift's sets, and its note. A parent can change its name and note or remove it.
+*/
+export function WorkoutSheet({ subject, onClose }: SheetProperties) {
+  const id = subject === undefined || subject === '' ? undefined : Number(subject);
+  const workout = useWorkout(Number.isSafeInteger(id) ? id : undefined);
+  const canChange = useShouldShowParentButtons();
+  const detail = workout.data;
+  return (
+    <Sheet
+      isOpen={subject !== undefined}
+      onClose={onClose}
+      title={detail ? workoutName(detail.workout) : 'Workout'}
+      {...(detail && { aside: weekdayShortDay(detail.workout.day) })}
+      {...(detail && canChange && { actions: <Actions detail={detail} onRemoved={onClose} /> })}
+    >
+      <QueryState query={workout} errorTitle="Could not load the workout">
+        {(data) => (
+          <Stack gap="lg">
+            {data.workout.isFromStrava ? (
+              <Group>
+                <Badge tone="plain">From Strava</Badge>
+              </Group>
+            ) : null}
+            {data.workout.kind === 'run' ? <RunBody detail={data} /> : <LiftBody detail={data} />}
+            {data.workout.note === '' ? null : (
+              <Stack gap="xs">
+                <Title order={3}>Note</Title>
+                <Text>{data.workout.note}</Text>
+              </Stack>
+            )}
+          </Stack>
+        )}
+      </QueryState>
+    </Sheet>
+  );
+}
