@@ -128,11 +128,11 @@ func TestPinBurstRightPinsBetweenWrongOnes(t *testing.T) {
 	}
 }
 
-// TestPinHashHoldsNoThrottleLock holds one guess inside its hash and shows
-// that other guesses, on the same device and on another, get to their hash
-// too: nothing is locked while a hash runs. Then it shows the counts are
-// still exact once all of them finish.
-func TestPinHashHoldsNoThrottleLock(t *testing.T) {
+// TestPinGuessIsOnePerDevice holds one guess inside its hash and shows that a
+// second guess on the same device waits for it and one on another device does
+// not: one guess per device is in flight, and nothing else is locked while it
+// hashes. Then it shows the counts are exact once all of them finish.
+func TestPinGuessIsOnePerDevice(t *testing.T) {
 	t.Parallel()
 	f := newFixture(t, start)
 	_, code, err := f.svc.DeviceAdd(t.Context(), store.DeviceParams{Name: "Tablet 2", Kind: "browser"})
@@ -155,21 +155,28 @@ func TestPinHashHoldsNoThrottleLock(t *testing.T) {
 		close(release)
 		wg.Wait()
 	})
-	// Two wrong guesses on one device and one on the other, all held in the hash.
+	// Two wrong guesses on one device and one on the other.
 	for _, d := range []int64{f.device.ID, f.device.ID, other.ID} {
 		wg.Go(func() { _, _, _ = f.svc.StartPIN(t.Context(), d, "0000", false) })
 	}
 	seen := map[int64]int{}
-	for range 3 {
+	for range 2 {
 		select {
 		case d := <-entered:
 			seen[d]++
 		case <-time.After(5 * time.Second):
-			t.Fatalf("only %v reached the hash while others were hashing: a lock is held across it", seen)
+			t.Fatalf("only %v reached the hash: another device waited on a hash", seen)
 		}
 	}
-	if seen[f.device.ID] != 2 || seen[other.ID] != 1 {
-		t.Fatalf("reached the hash per device: %v, want 2 and 1", seen)
+	if seen[f.device.ID] != 1 || seen[other.ID] != 1 {
+		t.Fatalf("reached the hash per device: %v, want one each", seen)
+	}
+	// The second guess on the first device must not be hashing yet. (Real
+	// time: it shows an absence, so it waits a moment.)
+	select {
+	case d := <-entered:
+		t.Fatalf("a second guess on device %d reached the hash beside the first", d)
+	case <-time.After(300 * time.Millisecond):
 	}
 
 	close(release)

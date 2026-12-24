@@ -79,7 +79,7 @@ type Service struct {
 	cfg Config
 	// setup is the live setup code, in memory only.
 	setup *setupState
-	// gate counts PIN guesses being hashed, per device.
+	// gate queues PIN guesses per device in this copy (holdGuess).
 	gate *pinGate
 
 	// beforeHash is a test seam: when set, startPIN calls it with the device
