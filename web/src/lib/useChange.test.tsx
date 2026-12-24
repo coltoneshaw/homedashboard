@@ -3,6 +3,9 @@ import { act, renderHook, waitFor } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 import { refuse, stubApi } from '@/test/stubApi';
+import { PadClosed } from './api';
+import { holdParentAsk } from './parentPin';
+import type { ChoreJobInput } from './wire';
 import { nextReaderTurn } from './readerTurn';
 import { useChange } from './useChange';
 
@@ -78,4 +81,83 @@ describe('a change that comes back', () => {
       expect(after).toHaveBeenCalledTimes(isAfter ? 1 : 0);
     },
   );
+});
+
+describe('a PIN pad closed without a PIN', () => {
+  const given: ChoreJobInput = {
+    title: 'Wash the car',
+    cadence: 'weekly',
+    stars: 1,
+    dayPart: 'anytime',
+  };
+  const NEEDED = { type: 'parent_needed' };
+
+  function draw(reply: () => Response) {
+    stubApi({ 'POST /chores/jobs': reply });
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    client.setQueryData(held, ['a job']);
+    const topics = vi.spyOn(client, 'invalidateQueries');
+    const wrapper = ({ children }: { children: ReactNode }) => (
+      <QueryClientProvider client={client}>{children}</QueryClientProvider>
+    );
+    const { result } = renderHook(
+      () =>
+        useChange('POST /chores/jobs', (job: ChoreJobInput) => ({ body: job }), {
+          meanwhile: { key: held, apply: (): string[] => ['a new job'] },
+        }),
+      { wrapper },
+    );
+    return { client, result, topics };
+  }
+
+  it('is no failure: no error, no per-call error, the list put back, what it tells re-read', async () => {
+    holdParentAsk(() => Promise.resolve());
+    const { client, result, topics } = draw(() => refuse(403, 'A parent must.', NEEDED));
+    const onError = vi.fn();
+    const onSettled = vi.fn();
+    act(() => {
+      result.current.mutate(given, { onError, onSettled });
+    });
+    await waitFor(() => {
+      expect(topics).toHaveBeenCalled();
+    });
+    await waitFor(() => {
+      expect(result.current.isPending).toBe(false);
+    });
+    expect(result.current.error).toBeNull();
+    expect(result.current.isError).toBe(false);
+    expect(onError).not.toHaveBeenCalled();
+    expect(onSettled).not.toHaveBeenCalled();
+    expect(client.getQueryData(held)).toEqual(['a job']);
+    holdParentAsk();
+  });
+
+  it('still rejects mutateAsync with it, so a dialog stays open with what was typed', async () => {
+    holdParentAsk(() => Promise.resolve());
+    const { result } = draw(() => refuse(403, 'A parent must.', NEEDED));
+    let failure: unknown;
+    await act(async () => {
+      try {
+        await result.current.mutateAsync(given);
+      } catch (error: unknown) {
+        failure = error;
+      }
+    });
+    expect(failure).toBeInstanceOf(PadClosed);
+    expect(result.current.isError).toBe(false);
+    holdParentAsk();
+  });
+
+  it('leaves a real refusal as it was: an error, and the per-call onError heard', async () => {
+    const { result } = draw(() => refuse(500, 'It broke.'));
+    const onError = vi.fn();
+    act(() => {
+      result.current.mutate(given, { onError });
+    });
+    await waitFor(() => {
+      expect(result.current.isError).toBe(true);
+    });
+    expect(result.current.error?.message).toBe('It broke.');
+    expect(onError).toHaveBeenCalledTimes(1);
+  });
 });
