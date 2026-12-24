@@ -43,13 +43,6 @@ export function holdLock(isHeld = false, ask?: AskForPin): void {
 }
 
 /**
-True when a change made now would be refused and there is someone to ask.
-*/
-export function isLockHeld(): boolean {
-  return lock.isHeld && lock.ask !== undefined;
-}
-
-/**
 How many shells hold the lock's question now. For tests: it must be
 exactly one.
 */

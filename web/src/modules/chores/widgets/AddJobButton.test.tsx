@@ -293,3 +293,32 @@ describe('a name on a person tile', () => {
     expect(screen.getByRole('link', { name })).toHaveAttribute('href', `/me/${String(tile)}`);
   });
 });
+
+describe("the form's stars", () => {
+  it.each<{ who: Who; defaultStars: number }>([
+    { who: 'parent', defaultStars: 3 },
+    { who: 'wall', defaultStars: 2 },
+  ])(
+    'start at the board default for $who: $defaultStars, with no call for the star rules',
+    async ({ who, defaultStars }) => {
+      const asked: string[] = [];
+      const { board } = choresHousehold();
+      show([person(3)], who, {
+        ...choresStubs(),
+        'GET /chores': () => ({ ...board, defaultStars }),
+        'GET /stars/rules': () => {
+          asked.push('rules');
+          return refuse(403, 'Parents only.');
+        },
+      });
+      await userEvent.click(await screen.findByRole('button', { name: 'Add a job for Fi' }));
+      const form = await screen.findByRole('dialog', { name: 'Add job' });
+      await waitFor(() => {
+        expect(within(form).getByRole('textbox', { name: 'Stars' })).toHaveValue(
+          String(defaultStars),
+        );
+      });
+      expect(asked).toEqual([]);
+    },
+  );
+});

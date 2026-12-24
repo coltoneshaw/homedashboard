@@ -38,7 +38,7 @@ function server() {
       return undefined;
     },
     'GET /health': () => health({ version: 'v0.0.0' }),
-    'GET /modules': () => ({ modules: [] }),
+    'GET /modules': () => ({ modules: [], widgets: [] }),
     'GET /people': () => personList(),
     'GET /themes': () => ({ active: 'everyday', shown: '', themes: [] }),
     'GET /notices': () => ({ notices: [] }),

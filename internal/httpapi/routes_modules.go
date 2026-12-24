@@ -66,7 +66,12 @@ func (s *Server) moduleList(ctx context.Context) (wire.ModuleList, error) {
 		return wire.ModuleList{}, err
 	}
 	all := s.mods.All()
-	out := wire.ModuleList{Modules: make([]wire.Module, 0, len(all)), Widgets: s.mods.WidgetsFor(sight, s.listed)}
+	// A parent is sent the widgets of a module that is off as well; anyone
+	// else only those of a module that is on, as they are sent only its pages.
+	shown := func(m *modules.Module) bool {
+		return s.listed(m) && (sight.Parent() || moduleOn(*m, switches))
+	}
+	out := wire.ModuleList{Modules: make([]wire.Module, 0, len(all)), Widgets: s.mods.WidgetsFor(sight, shown)}
 	for i := range all {
 		m := &all[i]
 		if !s.listed(m) {
