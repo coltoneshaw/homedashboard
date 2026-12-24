@@ -123,6 +123,79 @@ interface NumberField<Values> extends Shown<Values> {
   max: number;
 }
 
+interface AmountField<Values> extends Shown<Values> {
+  /**
+  A number that may be left empty: a weight, a count of reps, a time. The draft holds it as a
+  plain string, empty when nothing is typed (never "0"), so a screen sends nothing for it. Made
+  for a group row, where every value is a string.
+  */
+  kind: 'amount';
+  key: KeysOf<Values, string>;
+  label: string;
+  description?: string;
+  isRequired?: boolean;
+  /**
+  The least and the most, in what the person sees and types.
+  */
+  min: number;
+  max: number;
+  /**
+  What the arrows step by. Default 1.
+  */
+  step?: number;
+  /**
+  Said at the end of the box: "lb", "min".
+  */
+  unit?: string;
+  /**
+  Shown number times `scale` is what the draft holds: 10 for a weight kept in tenths of a pound
+  (250 lb is held as "2500"), 100 for miles in hundredths. A power of ten; default 1. The person
+  never sees the scaled number, and decimals are typed up to what the scale holds.
+  */
+  scale?: number;
+}
+
+interface SetsField<Values> extends Shown<Values> {
+  /**
+  A nested list of rows inside a group row: "Each set", one row per set. Closed, it is a quiet
+  button on the row; opened, it shows the sets with an add and a remove on each. The draft holds
+  it as an array of plain-word records. Only for a group row.
+  */
+  kind: 'sets';
+  key: KeysOf<Values, readonly SetRow[]>;
+  /**
+  The words on the button that opens it: "Each set".
+  */
+  label: string;
+  /**
+  What one set is called, lower case: a set is named "Set 3" and its remove "Remove set 3".
+  */
+  rowName: string;
+  addLabel: string;
+  /**
+  The words on the button that closes it and clears the sets: "Same every set".
+  */
+  closeLabel: string;
+  /**
+  The most sets, and what is said at the most.
+  */
+  max: number;
+  maxNote: string;
+  /**
+  What a new set starts as: every key of the set, empty.
+  */
+  blank: SetRow;
+  /**
+  What one set asks, side by side from 768 wide and stacked below.
+  */
+  fields: readonly (AmountField<SetRow> | WordsField<SetRow> | ChoiceField<SetRow>)[];
+  /**
+  The sets to start with when it is opened empty, from the row it sits in: five sets of five
+  from a row that says "5 sets, 5 reps". Left out, it opens with none.
+  */
+  starts?: (row: Values) => readonly SetRow[];
+}
+
 interface SwitchField<Values> extends Shown<Values> {
   kind: 'switch';
   key: KeysOf<Values, boolean>;
@@ -174,13 +247,23 @@ interface ChoiceOption {
 One row of a repeated group: plain words, each under its field's own key.
 Declare the draft's row as `Record<'text' | 'days', string>` (its keys), not an `interface`.
 */
-type GroupRow = Record<string, string>;
+type GroupRow = Record<string, string | readonly SetRow[]>;
 
 /**
-What one row of a group can ask: words, a day or a time, or a choice. Its keys
+One set of a row's nested list: plain words under its field's keys, like a group row without a list.
+*/
+type SetRow = Record<string, string>;
+
+/**
+What one row of a group can ask: words, a day or a time, a choice, an optional number or a nested list of sets. Its keys
 are the row's own, so a key the row does not have does not compile.
 */
-type RowField<Row> = WordsField<Row> | MomentField<Row> | ChoiceField<Row>;
+type RowField<Row> =
+  | WordsField<Row>
+  | MomentField<Row>
+  | ChoiceField<Row>
+  | AmountField<Row>
+  | SetsField<Row>;
 
 interface GroupBase<Values> extends Shown<Values> {
   kind: 'group';
@@ -265,6 +348,8 @@ export type FormField<Values> =
   | MomentField<Values>
   | ChoiceField<Values>
   | NumberField<Values>
+  | AmountField<Values>
+  | SetsField<Values>
   | SwitchField<Values>
   | PeopleField<Values>
   | ChoicesField<Values>
@@ -334,6 +419,23 @@ function problemWith<Values>(
       const isInRange = typeof value === 'number' && value >= field.min && value <= field.max;
       return isInRange ? undefined : `A whole number from ${field.min} to ${field.max}`;
     }
+    case 'amount': {
+      const text = typeof value === 'string' ? value.trim() : '';
+      if (text === '') return field.isRequired ? `${field.label} is needed` : undefined;
+      const shown = Number(text) / (field.scale ?? 1);
+      const isInRange = Number.isInteger(Number(text)) && shown >= field.min && shown <= field.max;
+      return isInRange ? undefined : `${field.label}: ${String(field.min)} to ${String(field.max)}`;
+    }
+    case 'sets': {
+      const spec = setsOf(field);
+      const isWrong = setRowsOf(value).some((set) =>
+        spec.fields.some(
+          (each) =>
+            (each.isShown?.(set) ?? true) && problemWith(each, set[each.key], set) !== undefined,
+        ),
+      );
+      return isWrong ? `Check each ${spec.rowName}` : undefined;
+    }
     case 'choices': {
       const isEmpty = offeredOf(field.options, value).length === 0;
       return isEmpty && field.isRequired ? `${field.label} is needed` : undefined;
@@ -365,6 +467,23 @@ function rowsOf(value: unknown): GroupRow[] {
 }
 
 /**
+The sets a nested list holds: a draft that is not a list of rows has none.
+*/
+function setRowsOf(value: unknown): SetRow[] {
+  const held: unknown[] = Array.isArray(value) ? value : [];
+  return held.filter((row): row is SetRow => typeof row === 'object' && row !== null);
+}
+
+/**
+A sets field without the row it sits in, once its row is no longer a type parameter.
+*/
+function setsOf(field: {
+  kind: 'sets';
+}): SetsField<SetRow> & { starts?: (row: GroupRow) => readonly SetRow[] } {
+  return field as unknown as SetsField<SetRow> & { starts?: (row: GroupRow) => readonly SetRow[] };
+}
+
+/**
 A group's own words and fields, without the draft it sits in. The form holds
 every kind of draft at once, so this is the one place a group's row is read as
 plain words.
@@ -378,6 +497,191 @@ The fields of a group that apply to one row.
 */
 function askedOf(spec: GroupSpec, row: GroupRow): readonly FormField<GroupRow>[] {
   return spec.fields.filter((each) => each.isShown?.(row) ?? true);
+}
+
+interface AmountInputProperties {
+  field: Omit<AmountField<unknown>, 'key' | 'isShown'>;
+  words: string;
+  error: string | undefined;
+  write: (next: string) => void;
+}
+
+/**
+What the draft holds for what is typed: empty for nothing, else the typed number times the scale.
+*/
+function heldOf(typed: string | number, scale: number): string {
+  if (typed === '' || Number.isNaN(Number(typed))) return '';
+  return String(Math.round(Number(typed) * scale));
+}
+
+/**
+An optional number, shown as the person thinks of it (250 lb) and held as the wire has it
+("2500"). What is typed stays as typed ("2." keeps its point) until the draft changes from outside.
+*/
+function AmountInput({ field, words, error, write }: AmountInputProperties) {
+  const scale = field.scale ?? 1;
+  const decimals = Math.round(Math.log10(scale));
+  const shownOf = (held: string): string | number =>
+    held === '' || Number.isNaN(Number(held)) ? '' : Number(held) / scale;
+  const [typed, setTyped] = useState<string | number>(() => shownOf(words));
+  const shown = heldOf(typed, scale) === words ? typed : shownOf(words);
+  return (
+    <NumberInput
+      label={field.label}
+      description={field.description}
+      required={field.isRequired === true}
+      allowDecimal={decimals > 0}
+      decimalScale={decimals}
+      allowNegative={field.min < 0}
+      min={field.min}
+      max={field.max}
+      step={field.step ?? 1}
+      // Out of range is said under the field when the form is sent, not quietly changed.
+      clampBehavior="none"
+      value={shown}
+      error={error}
+      {...(field.unit !== undefined && {
+        rightSection: (
+          <Text size="sm" tone="quiet">
+            {field.unit}
+          </Text>
+        ),
+        rightSectionWidth: 'var(--mantine-spacing-xl)',
+        rightSectionPointerEvents: 'none' as const,
+      })}
+      onChange={(next) => {
+        setTyped(next);
+        write(heldOf(next, scale));
+      }}
+    />
+  );
+}
+
+interface SetsInputProperties {
+  field: ReturnType<typeof setsOf>;
+  row: GroupRow;
+  value: unknown;
+  hasProblem: boolean;
+  write: (next: readonly SetRow[]) => void;
+}
+
+/**
+A row's nested list: a quiet button while it is closed, then a row for each set with its fields side
+by side from 768 and stacked below, a remove on each, an add after the last and a button that closes
+it and clears the sets. A new set starts blank with the cursor in its first field.
+*/
+function SetsInput({ field, row, value, hasProblem, write }: SetsInputProperties) {
+  const sets = setRowsOf(value);
+  const [isOpen, setOpen] = useState(sets.length > 0);
+  const noteId = useId();
+  const box = useRef<HTMLDivElement>(null);
+  const [goTo, setGoTo] = useState<{ target: number | 'add' }>();
+  useEffect(() => {
+    if (!goTo) return;
+    const where =
+      goTo.target === 'add'
+        ? '[data-sets-add]'
+        : `[data-set-at="${String(goTo.target)}"] :is(input, select, textarea)`;
+    box.current?.querySelector<HTMLElement>(where)?.focus();
+  }, [goTo]);
+  const name = field.rowName.charAt(0).toUpperCase() + field.rowName.slice(1);
+  if (!isOpen) {
+    return (
+      <Button
+        kind="quiet"
+        h={touchPx}
+        onClick={() => {
+          write(field.starts?.(row) ?? []);
+          setOpen(true);
+        }}
+      >
+        {field.label}
+      </Button>
+    );
+  }
+  const isAtMost = sets.length >= field.max;
+  return (
+    <Stack ref={box} gap="sm" role="group" aria-label={field.label}>
+      {sets.map((set, index) => {
+        const asked = field.fields.filter((each) => each.isShown?.(set) ?? true);
+        return (
+          // A set has no id of its own: its place in the list is its key.
+          // eslint-disable-next-line react/no-array-index-key -- sets are only added and removed at the end or by place, and each keeps what is typed by place
+          <Group
+            key={index}
+            data-set-at={index}
+            role="group"
+            aria-label={`${name} ${String(index + 1)}`}
+            wrap="nowrap"
+            align="flex-end"
+            gap="sm"
+          >
+            <Text kind="strong" miw="var(--mantine-spacing-lg)" pb="xs">
+              {index + 1}
+            </Text>
+            <SimpleGrid
+              cols={{ base: 1, sm: Math.max(1, asked.length) }}
+              spacing="md"
+              flex={1}
+              miw={0}
+            >
+              {asked.map((each) => (
+                <FieldInput
+                  key={each.key}
+                  field={each}
+                  draft={set}
+                  error={hasProblem ? problemWith(each, set[each.key], set) : undefined}
+                  onChange={(next) => {
+                    write(sets.map((existing, at) => (at === index ? next : existing)));
+                  }}
+                />
+              ))}
+            </SimpleGrid>
+            <IconButton
+              kind="soft-danger"
+              isTouchSized
+              label={`Remove ${field.rowName} ${String(index + 1)}`}
+              icon={IconTrash}
+              onClick={() => {
+                setGoTo({ target: sets.length > index + 1 ? index : 'add' });
+                write(sets.filter((_set, at) => at !== index));
+              }}
+            />
+          </Group>
+        );
+      })}
+      <Group gap="sm">
+        <Button
+          kind="quiet"
+          h={touchPx}
+          data-sets-add
+          disabled={isAtMost}
+          {...(isAtMost && { 'aria-describedby': noteId })}
+          onClick={() => {
+            setGoTo({ target: sets.length });
+            write([...sets, { ...field.blank }]);
+          }}
+        >
+          {field.addLabel}
+        </Button>
+        <Button
+          kind="quiet"
+          h={touchPx}
+          onClick={() => {
+            write([]);
+            setOpen(false);
+          }}
+        >
+          {field.closeLabel}
+        </Button>
+        {isAtMost ? (
+          <Text id={noteId} size="sm" tone="quiet">
+            {field.maxNote}
+          </Text>
+        ) : null}
+      </Group>
+    </Stack>
+  );
 }
 
 interface GroupInputProperties {
@@ -437,28 +741,54 @@ function GroupInput({ field, value, hasProblem, write }: GroupInputProperties) {
             align="flex-end"
             gap="sm"
           >
-            <SimpleGrid
-              cols={{ base: 1, sm: Math.max(1, askedOf(field, row).length) }}
-              spacing="md"
-              flex={1}
-              miw={0}
-            >
-              {askedOf(field, row).map((each) => (
-                <FieldInput
-                  key={each.key}
-                  field={each}
-                  draft={row}
-                  error={
-                    hasProblem && problemWith(each, row[each.key], row) !== undefined
-                      ? problemWith(each, row[each.key], row)
-                      : undefined
-                  }
-                  onChange={(next) => {
-                    write(rows.map((existing, at) => (at === index ? next : existing)));
-                  }}
-                />
-              ))}
-            </SimpleGrid>
+            <Stack gap="sm" flex={1} miw={0}>
+              <SimpleGrid
+                cols={{
+                  base: 1,
+                  sm: Math.max(
+                    1,
+                    askedOf(field, row).filter((each) => each.kind !== 'sets').length,
+                  ),
+                }}
+                spacing="md"
+                miw={0}
+              >
+                {askedOf(field, row)
+                  .filter((each) => each.kind !== 'sets')
+                  .map((each) => (
+                    <FieldInput
+                      key={each.key}
+                      field={each}
+                      draft={row}
+                      error={
+                        hasProblem && problemWith(each, row[each.key], row) !== undefined
+                          ? problemWith(each, row[each.key], row)
+                          : undefined
+                      }
+                      onChange={(next) => {
+                        write(rows.map((existing, at) => (at === index ? next : existing)));
+                      }}
+                    />
+                  ))}
+              </SimpleGrid>
+              {askedOf(field, row)
+                .filter((each) => each.kind === 'sets')
+                .map((each) => (
+                  <FieldInput
+                    key={each.key}
+                    field={each}
+                    draft={row}
+                    error={
+                      hasProblem && problemWith(each, row[each.key], row) !== undefined
+                        ? problemWith(each, row[each.key], row)
+                        : undefined
+                    }
+                    onChange={(next) => {
+                      write(rows.map((existing, at) => (at === index ? next : existing)));
+                    }}
+                  />
+                ))}
+            </Stack>
             <IconButton
               kind="soft-danger"
               isTouchSized
@@ -586,7 +916,14 @@ function FieldInput<Values>({ field, draft, error, onChange }: FieldInputPropert
   const value: unknown = draft[field.key];
   const words = typeof value === 'string' ? value : '';
   const write = (
-    next: string | number | boolean | readonly number[] | readonly string[] | readonly GroupRow[],
+    next:
+      | string
+      | number
+      | boolean
+      | readonly number[]
+      | readonly string[]
+      | readonly GroupRow[]
+      | readonly SetRow[],
   ) => {
     onChange({ ...draft, [field.key]: next });
   };
@@ -819,6 +1156,20 @@ function FieldInput<Values>({ field, draft, error, onChange }: FieldInputPropert
           onChange={(next) => {
             write(typeof next === 'number' ? next : NaN);
           }}
+        />
+      );
+    }
+    case 'amount': {
+      return <AmountInput field={field} words={words} error={error} write={write} />;
+    }
+    case 'sets': {
+      return (
+        <SetsInput
+          field={setsOf(field)}
+          row={draft as unknown as GroupRow}
+          value={value}
+          hasProblem={error !== undefined}
+          write={write}
         />
       );
     }

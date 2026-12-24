@@ -171,7 +171,11 @@ interface PlantDraft {
   at: string;
   care: readonly string[];
   jobs: { what: string; days: string }[];
+  lifts: LiftDraft[];
 }
+
+type SetDraft = Record<'reps' | 'weight', string>;
+type LiftDraft = { lift: string; sets: string; weight: string; each: SetDraft[] };
 
 const plantFields: readonly FormField<PlantDraft>[] = [
   { kind: 'text', key: 'name', label: 'Name', isRequired: true },
@@ -208,6 +212,47 @@ const plantFields: readonly FormField<PlantDraft>[] = [
     fields: [
       { kind: 'text', key: 'what', label: 'What to do', isRequired: true },
       { kind: 'select', key: 'days', label: 'Days before', options: ['0', '1', '2', '3'] },
+    ],
+  },
+  {
+    kind: 'group',
+    key: 'lifts',
+    label: 'Lifts',
+    description: 'Numbers may be left empty. A weight is typed in pounds and held in tenths.',
+    rowName: 'lift',
+    addLabel: 'Add a lift',
+    blank: { lift: '', sets: '', weight: '', each: [] },
+    max: 3,
+    maxNote: 'Three lifts at most',
+    fields: [
+      { kind: 'text', key: 'lift', label: 'Lift' },
+      { kind: 'amount', key: 'sets', label: 'Sets', min: 1, max: 20 },
+      { kind: 'amount', key: 'weight', label: 'Weight', min: 0, max: 1000, unit: 'lb', scale: 10 },
+      {
+        kind: 'sets',
+        key: 'each',
+        label: 'Each set',
+        rowName: 'set',
+        addLabel: 'Add a set',
+        closeLabel: 'Same every set',
+        max: 20,
+        maxNote: 'Twenty sets at most',
+        blank: { reps: '', weight: '' },
+        starts: (row) =>
+          Array.from({ length: Number(row.sets) || 0 }, () => ({ reps: '5', weight: row.weight })),
+        fields: [
+          { kind: 'amount', key: 'reps', label: 'Reps', min: 1, max: 99 },
+          {
+            kind: 'amount',
+            key: 'weight',
+            label: 'Weight',
+            min: 0,
+            max: 1000,
+            unit: 'lb',
+            scale: 10,
+          },
+        ],
+      },
     ],
   },
 ];
@@ -328,6 +373,7 @@ export function DesignPage() {
     at: '',
     care: [],
     jobs: [{ what: 'Fill the can', days: '1' }],
+    lifts: [{ lift: 'Squat', sets: '5', weight: '2500', each: [] }],
   });
   const [turn, setTurn] = useState(0);
   if (!preset) return null;

@@ -211,7 +211,7 @@ screen follows.
 
 `Form` draws one input per field, and a field's `kind` picks the input. The
 kinds are text, textarea, secret, color, date, time, select, number, switch,
-people, choices and group. A date is `YYYY-MM-DD` and a time `HH:MM`, both plain
+people, choices, amount, sets and group. A date is `YYYY-MM-DD` and a time `HH:MM`, both plain
 strings. A `select` takes a `description` line under its label and
 `isDisabled` for a choice that is shown and cannot be changed yet (the line
 says why); the form's `fieldErrors` put a sentence on a plain or a searchable
@@ -250,6 +250,25 @@ below, and a "Remove step 2" button; "Add a step" sits after the last row, a
 new row starts blank with the cursor in its first field, and each row's fields
 are checked by their own rules after the first try to send. There is no
 minimum: a group may be empty. A group is not a board setting.
+
+Two kinds are for a group row, where every value is a string.
+
+**An amount** (`kind: 'amount'`) is a number that may be left empty: `min`,
+`max`, `step`, a `unit` said at the end of the box ("lb", "min"), `isRequired`.
+Empty is held as `""`, never `"0"`, so a screen sends nothing for it. `scale` (a
+power of ten) is for a wire that holds tenths or hundredths as integers: the
+draft holds the number times the scale and the person sees it divided, so
+`scale: 10` shows 250 lb for `"2500"` and holds `"2550"` for 255. What is
+typed keeps its point ("12.") until the draft changes from outside.
+
+**Each set** (`kind: 'sets'`) is a nested list inside a row: a quiet button
+(`label`, "Each set") until it is opened, then one row for each set, named
+"Set 3" with "Remove set 3" (`rowName`), `addLabel`, `max` and `maxNote`, its own
+`fields` (amounts, words or choices, keyed within the set), the `blank` set,
+and `closeLabel` ("Same every set"), which clears the sets and closes it.
+`starts(row)` gives the sets a first opening starts with, from the row it sits
+in. The row holds the list as an array of plain-word records. Sets sit side by
+side from 768 wide and stack below.
 
     {
       kind: 'group', key: 'steps', label: 'Get-ahead steps',
