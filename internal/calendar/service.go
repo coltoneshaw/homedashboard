@@ -91,10 +91,14 @@ func (s *Service) eventsKept(ctx context.Context, from, to dates.Date, viewer au
 	if err != nil {
 		return nil, false, fmt.Errorf("calendar: events: %w", err)
 	}
+	active, err := s.active(ctx)
+	if err != nil {
+		return nil, false, fmt.Errorf("calendar: events: %w", err)
+	}
 	out := make([]home.Event, 0, len(kept))
 	for i := range kept {
 		if sight.Can(true, feedThing(kept[i].FeedID), feedsThing) {
-			out = append(out, shown(&kept[i], local))
+			out = append(out, shown(&kept[i], local, active))
 		}
 	}
 	if s.deps.Src != nil {
@@ -111,8 +115,24 @@ func (s *Service) eventsKept(ctx context.Context, from, to dates.Date, viewer au
 	return out, sight.Kept(), nil
 }
 
-// shown is a kept event as the wall is given it.
-func shown(e *event, local home.Local) home.Event {
+// active is the ids of the people who are in the family now. A calendar
+// given to anyone else names nobody on a read.
+func (s *Service) active(ctx context.Context) (map[int64]bool, error) {
+	people, err := s.deps.DB.PeopleList(ctx, true)
+	if err != nil {
+		return nil, err
+	}
+	out := make(map[int64]bool, len(people))
+	for i := range people {
+		out[people[i].ID] = true
+	}
+	return out, nil
+}
+
+// shown is a kept event as the wall is given it. Its calendar's person is
+// named only while they are active; a calendar of someone who has left is
+// nobody's, and not the family's either.
+func shown(e *event, local home.Local, active map[int64]bool) home.Event {
 	out := home.Event{
 		ID: "feed-" + strconv.FormatInt(e.ID, 10), EntryID: e.ID, Title: e.Title,
 		Start: e.StartsAt.In(local.Loc), End: e.EndsAt.In(local.Loc), AllDay: e.AllDay,
@@ -121,11 +141,9 @@ func shown(e *event, local home.Local) home.Event {
 		Repeating: e.SeriesRef != "",
 		PersonIDs: []int64{},
 	}
-	if e.PersonID != nil {
-		out.PersonIDs = []int64{*e.PersonID}
-	}
 	source := home.EventFeed{EntryID: e.ID, FeedID: e.FeedID, Name: e.FeedName}
-	if e.PersonID != nil {
+	if e.PersonID != nil && active[*e.PersonID] {
+		out.PersonIDs = []int64{*e.PersonID}
 		source.PersonID = *e.PersonID
 	}
 	if e.Shows == showsBusy {
@@ -330,6 +348,13 @@ type setFeedInput struct {
 func (s *Service) setFeed(ctx context.Context, in *setFeedInput) (*feedOutput, error) {
 	var saved feed
 	err := s.deps.DB.InTx(ctx, func(tx store.Tx) error {
+		if in.Body.PersonID != nil {
+			// Someone who has left is not given a calendar; one who is not
+			// there is refused by the reference, below.
+			if p, err := s.deps.DB.PersonGet(ctx, *in.Body.PersonID); err == nil && !p.Active {
+				return store.ErrReferenced
+			}
+		}
 		var err error
 		if saved, err = updateFeed(ctx, tx, in.ID, in.Body.PersonID, in.Body.Shows, in.Body.IsHealth, s.deps.Clock.Now()); err != nil {
 			return err

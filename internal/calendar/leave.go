@@ -178,13 +178,9 @@ func (s *Service) dueLeaves(ctx context.Context, local home.Local, lead time.Dur
 		f := &feeds[i]
 		fresh[f.ID] = f.AccountID != nil && f.PulledAt != nil && local.Now.Sub(*f.PulledAt) <= leaveFresh
 	}
-	people, err := s.deps.DB.PeopleList(ctx, true)
+	active, err := s.active(ctx)
 	if err != nil {
 		return nil, err
-	}
-	active := make(map[int64]bool, len(people))
-	for i := range people {
-		active[people[i].ID] = true
 	}
 	placed := map[int64]bool{}
 	var forWall, forParents []home.Event
@@ -194,7 +190,7 @@ func (s *Service) dueLeaves(ctx context.Context, local home.Local, lead time.Dur
 			continue
 		}
 		placed[e.ID] = e.Shows == showsEverything && oneLine(e.Location, leavePlaceMost) != ""
-		one := shown(e, local)
+		one := shown(e, local, active)
 		forParents = append(forParents, one)
 		if wall.Can(true, feedThing(e.FeedID), feedsThing) {
 			forWall = append(forWall, one)
@@ -205,7 +201,7 @@ func (s *Service) dueLeaves(ctx context.Context, local home.Local, lead time.Dur
 	var out []leaveAlert
 	for i := range forWall {
 		everyone[keyOf(&forWall[i])] = true
-		if a, ok := leaveOf(&forWall[i], placed, active); ok {
+		if a, ok := leaveOf(&forWall[i], placed); ok {
 			out = append(out, a)
 		}
 	}
@@ -213,7 +209,7 @@ func (s *Service) dueLeaves(ctx context.Context, local home.Local, lead time.Dur
 		if everyone[keyOf(&forParents[i])] {
 			continue
 		}
-		if a, ok := leaveOf(&forParents[i], placed, active); ok {
+		if a, ok := leaveOf(&forParents[i], placed); ok {
 			a.parents = true
 			out = append(out, a)
 		}
@@ -224,12 +220,13 @@ func (s *Service) dueLeaves(ctx context.Context, local home.Local, lead time.Dur
 // leaveOf is the alert for an event as one audience sees it, and whether it
 // has one: not when it shows only its times, when none of its copies has a
 // place, or when everyone it involves has left the family.
-func leaveOf(e *home.Event, placed, active map[int64]bool) (leaveAlert, bool) {
+// shown has already left out anyone who is not active, so an event that is
+// nobody's and not the family's is one whose people have all left.
+func leaveOf(e *home.Event, placed map[int64]bool) (leaveAlert, bool) {
 	if e.Masked || !slices.ContainsFunc(e.Sources, func(f home.EventFeed) bool { return placed[f.EntryID] }) {
 		return leaveAlert{}, false
 	}
-	involved := slices.DeleteFunc(slices.Clone(e.PersonIDs), func(id int64) bool { return !active[id] })
-	if len(e.PersonIDs) > 0 && len(involved) == 0 && !e.Family {
+	if len(e.PersonIDs) == 0 && !e.Family {
 		return leaveAlert{}, false
 	}
 	first := e.Sources[0].EntryID
@@ -245,8 +242,8 @@ func leaveOf(e *home.Event, placed, active map[int64]bool) (leaveAlert, bool) {
 	if place := oneLine(e.Location, leavePlaceMost); place != "" {
 		a.detail = place + ", starts " + dates.TimeOf(e.Start).Spoken()
 	}
-	if len(involved) == 1 {
-		a.personID = &involved[0]
+	if len(e.PersonIDs) == 1 {
+		a.personID = &e.PersonIDs[0]
 	}
 	return a, true
 }

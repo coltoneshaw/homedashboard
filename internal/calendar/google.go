@@ -153,9 +153,13 @@ func (s *Service) heldEvents(ctx context.Context, id string) ([]home.Held, error
 	if err != nil {
 		return nil, fmt.Errorf("calendar: held events: %w", err)
 	}
+	active, err := s.active(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("calendar: held events: %w", err)
+	}
 	out := make([]home.Held, 0, len(kept))
 	for i := range kept {
-		e := shown(&kept[i], local)
+		e := shown(&kept[i], local, active)
 		day := e.DayLabel
 		if e.Start.Year() != local.Today.Year {
 			// Next year's are told from this year's.
