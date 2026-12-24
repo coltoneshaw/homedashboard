@@ -139,6 +139,12 @@ answers.
 | disabled     | `tone="disabled"`  | `disabled`: fainter, and it does not answer                                    |
 | wants a look | `tone="attention"` | (a `Badge` or a notice says this, not a button)                                |
 
+A `float` icon button is the one exception to picking a size: it is drawn
+small (30 pixels up to a laptop, 43 on the wall) over what it works on, and
+takes a press across a larger invisible area (45 and 64), so a finger on a
+phone and a hand at the wall both hit it. Whatever holds floats in a row sets
+their gap to `var(--wall-float-apart)`, so their hit areas meet and never overlap.
+
 An icon with no tone is the color of what it sits in. An `IconButton` draws
 its `icon` at six tenths of its own size, so `size="sm"`, `"md"` or `"lg"` on
 the button is the only size there is to pick. Lint refuses a Tabler icon
@@ -152,7 +158,7 @@ it is.
 | ------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------- |
 | `Button`                  | `kind`: primary, family, quiet, soft, danger, soft-danger, bare                                                                                                                                                                                             | `Button`                                |
 | `Icon`                    | `of` (a Tabler icon), `size`: xs, sm, md, lg, xl; `tone`: inherit, quiet, active, disabled, attention                                                                                                                                                       | an icon with a size and a color by hand |
-| `IconButton`              | `label` (always), `icon`, `kind`: primary, quiet, soft, soft-danger, ghost; `isActive`                                                                                                                                                                      | `ActionIcon`                            |
+| `IconButton`              | `label` (always), `icon`, `kind`: primary, quiet, soft, soft-danger, ghost, float, float-danger; `isActive`                                                                                                                                                 | `ActionIcon`                            |
 | `Badge`                   | `tone`: strong, plain, family, good, attention, urgent; or `personColor`                                                                                                                                                                                    | `Badge`                                 |
 | `Callout`                 | `kind`: error, success, info, attention, family; an optional `icon`                                                                                                                                                                                         | `Alert`                                 |
 | `Text`                    | `kind`: body, strong, label, code; `tone`: plain, quiet, attention, urgent                                                                                                                                                                                  | `Text`                                  |

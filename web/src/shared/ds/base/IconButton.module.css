@@ -1,7 +1,7 @@
 /*
-The states of a soft icon button. At rest it is quiet grey. Under the
-pointer, focused or on (`isActive`, or pressed) it is the theme's colour for
-what is on, over a pale pad of the same colour; Admin has no theme and uses
+The states of a soft icon button. At rest it is quiet gray. Under the
+pointer, focused or on (`isActive`, or pressed) it is the theme's color for
+what is on, over a pale pad of the same color; Admin has no theme and uses
 its accent. Disabled is Mantine's own: fainter, and it does not answer.
 */
 .soft {
@@ -25,4 +25,52 @@ its accent. Disabled is Mantine's own: fainter, and it does not answer.
 .soft:disabled,
 .soft[data-disabled] {
   background: transparent;
+}
+
+/*
+A float: drawn at --float-drawn, pressed anywhere in --float-hit around it
+(the theme's arrangePx, which grow with the wall's root size). Floats in a row
+are given `gap: var(--wall-float-apart)` by whatever holds them, so their hit
+areas meet and never overlap.
+One soft translucent surface and a hairline edge, in the colors of what it
+sits on.
+*/
+.float {
+  --float-drawn: var(--wall-float-drawn);
+  --float-hit: var(--wall-float-hit);
+
+  position: relative;
+  width: var(--float-drawn);
+  min-width: var(--float-drawn);
+  height: var(--float-drawn);
+  min-height: var(--float-drawn);
+  border: var(--wall-hairline) solid color-mix(in srgb, var(--mantine-color-text) 12%, transparent);
+  border-radius: var(--wall-round);
+  background: color-mix(in srgb, var(--mantine-color-body) 74%, transparent);
+  backdrop-filter: blur(var(--wall-glass-blur)) saturate(1.4);
+  box-shadow: var(--wall-soft-float);
+  overflow: visible;
+}
+
+/* The hit area: invisible, centered on the drawn button. */
+.float::before {
+  position: absolute;
+  inset: calc((var(--float-hit) - var(--float-drawn)) / -2);
+  border-radius: var(--wall-round);
+  content: '';
+}
+
+.float:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--mantine-color-body) 92%, transparent);
+}
+
+.float:focus-visible {
+  outline: var(--wall-pick-ring) solid var(--wall-active);
+  outline-offset: var(--wall-pick-ring);
+}
+
+.float:disabled,
+.float[data-disabled] {
+  background: color-mix(in srgb, var(--mantine-color-body) 50%, transparent);
+  opacity: 0.5;
 }
