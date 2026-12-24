@@ -89,6 +89,7 @@ export function GoalsPage() {
               <Board
                 layout={layout}
                 isArranging={isArrangingNow}
+                fits
                 {...(person ? { personId: person.id } : {})}
               />
             </Box>

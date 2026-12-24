@@ -110,7 +110,7 @@ export function BoardPage({
   isParentsBoard = false,
   suggests,
   isFixed = false,
-  fits = false,
+  fits = true,
   grid,
   keeps,
   startsFrom,

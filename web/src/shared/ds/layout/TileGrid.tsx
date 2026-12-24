@@ -8,6 +8,7 @@ import {
   FIT_QUERY,
   hasFreeCell,
   hasHoles,
+  mostRows,
   packRows,
   pagesOf,
   px,
@@ -188,9 +189,13 @@ function FittedGrid({
   const setGrown = (next: Grown) => {
     setGrownState((before) => (JSON.stringify(before) === JSON.stringify(next) ? before : next));
   };
+  // No tile is taller than the room can show: a tall tile, or one grown to
+  // hold its content, takes at most that many rows and steps down inside them.
+  const pageRows = measured ? mostRows(measured) : Infinity;
   const shapes: Shape[] = sizes.map((size, at) => {
-    const tall = grown[at];
-    return tall === undefined ? size : { cols: tileSpan(size).cols, rows: tall };
+    const span = tileSpan(size);
+    const tall = grown[at] ?? span.rows;
+    return { cols: span.cols, rows: Math.min(tall, pageRows) };
   });
   const fitted = measured ? rowsFor(measured, shapes, rows) : undefined;
   // A board whose rows do not all fit is pages of whole rows, with its pager
@@ -231,7 +236,11 @@ function FittedGrid({
             cols: columns,
           }}
           {...(fitted && {
-            __vars: { '--row-fit': `${fitted.height}px`, '--rows-end': String(end) },
+            __vars: {
+              '--row-fit': `${fitted.height}px`,
+              '--rows-end': String(end),
+              '--page-rows': String(pageRows),
+            },
           })}
         >
           <Box ref={probe} className={pick(classes, 'unit')} aria-hidden />

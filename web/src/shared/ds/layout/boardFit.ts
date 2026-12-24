@@ -322,3 +322,11 @@ export function pagesOf(
   }
   return pages;
 }
+
+/**
+The most rows a room shows at once: as many as fit with rows down to the
+give a scrolling board allows under the shortest. A tile is never taller.
+*/
+export function mostRows(room: Room): number {
+  return Math.max(1, Math.floor((room.space + room.gap) / (room.least * GIVE + room.gap)));
+}
