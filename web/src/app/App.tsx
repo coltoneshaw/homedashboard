@@ -1,4 +1,4 @@
-import { AppShell, Box, Center, Group, Stack } from '@mantine/core';
+import { AppShell, Center, Group, Stack } from '@mantine/core';
 import { useState } from 'react';
 import { matchPath, Navigate, Route, Routes, useLocation } from 'react-router';
 import { ApiError } from '@/lib/api';
@@ -16,7 +16,7 @@ import {
   useRegistry,
   useSession,
 } from '@/shared/board';
-import { Button, Callout, Notice, ThemedMantine, Title } from '@/shared/ds';
+import { Button, Callout, ThemedMantine, Title } from '@/shared/ds';
 import { modules } from './modules';
 import { MadeBoardPage } from './MadeBoardPage';
 import { NotFound } from './NotFound';
@@ -65,9 +65,9 @@ function ModuleRoutes() {
   if (!isOpenToAll && session.isPending) {
     return (
       // Busy until the session answers: the layout guard waits on main:not([aria-busy]).
-      <Box component="main" aria-busy mih="100vh" bg="var(--mantine-color-body)">
-        <Notice kind="waiting" title="Loading" />
-      </Box>
+      // Plain HTML: nothing above App provides Mantine's theme (main.tsx), and
+      // the theme is not known until the session is.
+      <main aria-busy="true" aria-label="Loading" style={{ minHeight: '100vh' }} />
     );
   }
   const isNobody =
