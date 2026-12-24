@@ -192,6 +192,38 @@ func TestTheExampleTellsAndLogsOnlyWhatChanged(t *testing.T) {
 	if got := logged(); len(got) != 1 {
 		t.Fatalf("the family's plant was logged: %+v", got)
 	}
+
+	// The line carries its plant as its Thing: once a parent hides Fern, the
+	// line is there for a parent and not for the owner, a sibling or the wall.
+	y.hide(t, "example.plant.Fern")
+	logLines := func(c *apitest.Client) []string {
+		t.Helper()
+		resp := apitest.Do(t, c, http.MethodGet, fmt.Sprintf("/api/v1/log?personId=%d", wren.ID), nil)
+		apitest.WantStatus(t, resp, http.StatusOK)
+		entries := apitest.Decode[wire.PersonLog](t, resp).Entries
+		out := make([]string, 0, len(entries))
+		for _, e := range entries {
+			out = append(out, e.Title)
+		}
+		return out
+	}
+	tests := []struct {
+		name string
+		as   *apitest.Client
+		want []string
+	}{
+		{"a parent sees the line", y.env.AsParent(t), []string{"Watered Fern"}},
+		{"the owner does not", kid, []string{}},
+		{"a sibling does not", y.env.AsPerson(t, y.env.Person(t, "Fi").ID), []string{}},
+		{"the wall does not", y.env.AsDevice(t), []string{}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			if got := logLines(tt.as); !slices.Equal(got, tt.want) {
+				t.Fatalf("the log shows %v, want %v", got, tt.want)
+			}
+		})
+	}
 }
 
 // The to-do list: a dry plant that is someone's is a todo for them, ticking
