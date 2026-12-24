@@ -1,13 +1,5 @@
 import type { MantineColorsTuple } from '@mantine/core';
 
-/**
-A color a parent can pick for a theme: its name, and the color.
-*/
-export interface LookColor {
-  name: string;
-  value: string;
-}
-
 function channel(hex: string, at: number): number {
   return Number.parseInt(hex.slice(at, at + 2), 16);
 }
@@ -33,7 +25,7 @@ export function shadesOf(pick: string): MantineColorsTuple {
 }
 
 /**
-The colors a theme's parts can be, as the picker offers them. A test holds
+The colors a theme's parts can be, as the editor's color fields offer them. A test holds
 every one to the rules the server checks a custom theme against, so a parent
 is never offered a color the server would refuse by itself.
 */
@@ -113,4 +105,4 @@ export const lookColors = {
     { name: 'Slate', value: '#3b4a5a' },
     { name: 'Ink', value: '#1d1d27' },
   ],
-} as const satisfies Record<string, readonly LookColor[]>;
+} as const satisfies Record<string, readonly { name: string; value: string }[]>;

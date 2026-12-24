@@ -250,16 +250,18 @@ export function ThemesAdmin() {
                         >
                           Edit
                         </Button>
-                        <Button
-                          size="compact-sm"
-                          kind="soft-danger"
-                          aria-label={`Remove ${preset.name}`}
-                          onClick={() => {
-                            setRemoving(preset.key);
-                          }}
-                        >
-                          Remove
-                        </Button>
+                        {preset.key === state.shown ? null : (
+                          <Button
+                            size="compact-sm"
+                            kind="soft-danger"
+                            aria-label={`Remove ${preset.name}`}
+                            onClick={() => {
+                              setRemoving(preset.key);
+                            }}
+                          >
+                            Remove
+                          </Button>
+                        )}
                       </>
                     ) : (
                       <Button
@@ -300,16 +302,9 @@ export function ThemesAdmin() {
                     name={`${preset.name} copy`}
                     isNew
                     error={admin.copy.error?.message}
-                    isBusy={admin.copy.isPending}
-                    onSave={(name, look) => {
-                      admin.copy.mutate(
-                        { copiedFrom: preset.key, name, look },
-                        {
-                          onSuccess: () => {
-                            setCopying(undefined);
-                          },
-                        },
-                      );
+                    onSave={async (name, look) => {
+                      await admin.copy.mutateAsync({ copiedFrom: preset.key, name, look });
+                      setCopying(undefined);
                     }}
                     onClose={() => {
                       admin.copy.reset();
@@ -326,16 +321,9 @@ export function ThemesAdmin() {
                     name={preset.name}
                     isNew={false}
                     error={admin.save.error?.message}
-                    isBusy={admin.save.isPending}
-                    onSave={(name, look) => {
-                      admin.save.mutate(
-                        { key: preset.key, body: { name, look } },
-                        {
-                          onSuccess: () => {
-                            setChanging(undefined);
-                          },
-                        },
-                      );
+                    onSave={async (name, look) => {
+                      await admin.save.mutateAsync({ key: preset.key, body: { name, look } });
+                      setChanging(undefined);
                     }}
                     onClose={() => {
                       admin.save.reset();

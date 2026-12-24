@@ -1,7 +1,9 @@
 import { screen, waitFor, within } from '@testing-library/react';
+import type { BoundFunctions, queries } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
-import type { ThemeCopyInput, ThemeCustomInput, ThemeRun, Themes } from '@/lib/wire';
+import type { ThemeCopyInput, ThemeCustomInput, ThemeLook, ThemeRun, Themes } from '@/lib/wire';
+import { presets, shadesOf } from '@/shared/ds';
 import { refuse, renderUi, stubApi } from '@/test/renderUi';
 import { ThemesAdmin } from './ThemesAdmin';
 
@@ -47,12 +49,45 @@ function themesServer() {
   return { sent, run: () => run };
 }
 
-function customServer(options: { refusing?: { status: number; sentence: string } } = {}) {
+type Dialog = BoundFunctions<typeof queries>;
+
+const openCopy = async () => {
+  await userEvent.click(await screen.findByRole('button', { name: 'Copy Christmas' }));
+  return within(await screen.findByRole('dialog', { name: 'Copy Christmas' }));
+};
+
+const pick = (dialog: Dialog, group: string, color: string) =>
+  userEvent.click(
+    within(dialog.getByRole('radiogroup', { name: group })).getByRole('radio', { name: color }),
+  );
+
+/**
+A server that keeps custom themes: what was sent is kept for the test to read.
+*/
+function customServer(
+  options: {
+    refusing?: { status: number; sentence: string };
+    refuseRemove?: string;
+    shownNow?: boolean;
+  } = {},
+) {
   const customs: Themes['themes'] = [];
-  const sent: { copy?: ThemeCopyInput; save?: ThemeCustomInput; removed?: string | undefined } = {};
+  let refuseRemove = options.refuseRemove;
+  const sent: {
+    copy?: ThemeCopyInput;
+    save?: ThemeCustomInput;
+    removed?: string | undefined;
+    copies: number;
+    allowRemove: () => void;
+  } = {
+    copies: 0,
+    allowRemove: () => {
+      refuseRemove = undefined;
+    },
+  };
   const state = (): Themes => ({
     active: 'everyday',
-    shown: '',
+    shown: options.shownNow ? 'custom-1' : '',
     themes: [
       { key: 'everyday', isCustom: false },
       { key: 'christmas', isCustom: false },
@@ -62,6 +97,7 @@ function customServer(options: { refusing?: { status: number; sentence: string }
   stubApi({
     'GET /themes': () => state(),
     'POST /themes': ({ body }) => {
+      sent.copies += 1;
       if (options.refusing) return refuse(options.refusing.status, options.refusing.sentence);
       sent.copy = body;
       customs.push({
@@ -74,19 +110,12 @@ function customServer(options: { refusing?: { status: number; sentence: string }
       return state();
     },
     'PUT /themes/{key}': ({ body }) => {
-      if (options.refusing) return refuse(options.refusing.status, options.refusing.sentence);
       sent.save = body;
-      customs[0] = {
-        ...customs[0],
-        key: 'custom-1',
-        isCustom: true,
-        name: body.name,
-        look: body.look,
-      };
+      customs[0] = { key: 'custom-1', isCustom: true, name: body.name, look: body.look };
       return state();
     },
     'DELETE /themes/{key}': ({ path }) => {
-      if (options.refusing) return refuse(options.refusing.status, options.refusing.sentence);
+      if (refuseRemove) return refuse(409, refuseRemove);
       sent.removed = path['key'];
       customs.length = 0;
       return new Response(null, { status: 204 });
@@ -163,68 +192,185 @@ describe('ThemesAdmin', () => {
   });
 
   describe('custom themes', () => {
-    it('copies a preset with its colors, lists the copy, and draws a preview of both schemes', async () => {
+    const christmas = presets[1];
+    if (!christmas) throw new Error('no second preset');
+    const christmasLook: ThemeLook = {
+      ground: christmas.ground,
+      primary: [...christmas.primary],
+      accent: [...christmas.accent],
+      active: [...christmas.active],
+      ...(christmas.banner && {
+        banner: { fill: [...christmas.banner.fill], greeting: christmas.banner.greeting },
+      }),
+      decoration: christmas.decoration,
+    };
+
+    it('copies a preset exactly as it is, and lists the copy with the presets', async () => {
       const sent = customServer();
       renderUi(<ThemesAdmin />, { surface: 'admin' });
-      await userEvent.click(await screen.findByRole('button', { name: 'Copy Christmas' }));
-      const dialog = within(await screen.findByRole('dialog', { name: 'Copy Christmas' }));
-      expect(dialog.getByLabelText('Name')).toHaveValue('Christmas copy');
+      const dialog = await openCopy();
+      expect(dialog.getByLabelText(/Name/)).toHaveValue('Christmas copy');
       expect(dialog.getByRole('group', { name: 'Preview' })).toBeVisible();
-      const dark = within(dialog.getByRole('radiogroup', { name: 'Dark color' }));
-      await userEvent.click(dark.getByRole('radio', { name: 'Navy' }));
-      expect(dark.getByRole('radio', { name: 'Navy' })).toBeChecked();
       await userEvent.click(dialog.getByRole('button', { name: 'Save' }));
       expect(
         await row('Christmas copy').findByRole('button', { name: 'Edit Christmas copy' }),
       ).toBeVisible();
-      expect(sent.copy?.copiedFrom).toBe('christmas');
-      expect(sent.copy?.name).toBe('Christmas copy');
-      expect(sent.copy?.look.primary).toHaveLength(10);
-      expect(sent.copy?.look.banner?.greeting).toBe('Merry Christmas');
+      expect(sent.copy).toEqual({
+        copiedFrom: 'christmas',
+        name: 'Christmas copy',
+        look: christmasLook,
+      });
+    });
+
+    it('makes ten shades from a color picked, and leaves the others as they were', async () => {
+      const sent = customServer();
+      renderUi(<ThemesAdmin />, { surface: 'admin' });
+      const dialog = await openCopy();
+      const dark = within(dialog.getByRole('radiogroup', { name: 'Buttons and dark tiles' }));
+      await userEvent.click(dark.getByRole('radio', { name: 'Navy' }));
+      await userEvent.click(dialog.getByRole('button', { name: 'Save' }));
+      await screen.findByRole('button', { name: 'Edit Christmas copy' });
+      expect(sent.copy?.look).toEqual({ ...christmasLook, primary: [...shadesOf('#2b3a67')] });
+      expect(sent.copy?.look.primary[5]).toBe('#2b3a67');
+    });
+
+    it('sends one copy however many times Save is tapped in a breath', async () => {
+      const sent = customServer();
+      renderUi(<ThemesAdmin />, { surface: 'admin' });
+      const dialog = await openCopy();
+      await userEvent.dblClick(dialog.getByRole('button', { name: 'Save' }));
+      await screen.findByRole('button', { name: 'Edit Christmas copy' });
+      expect(sent.copies).toBe(1);
     });
 
     it.each([
+      [403, 'This needs a parent.'],
+      [409, 'There is already a theme with that name.'],
       [422, 'The active color is too faint on the page.'],
-      [409, 'There are already twelve themes.'],
     ])(
-      'shows the server sentence beside the editor when a copy is refused with %i',
+      'shows the server sentence beside Save when a copy is refused with %i',
       async (status, sentence) => {
         customServer({ refusing: { status, sentence } });
         renderUi(<ThemesAdmin />, { surface: 'admin' });
-        await userEvent.click(await screen.findByRole('button', { name: 'Copy Christmas' }));
-        const dialog = within(await screen.findByRole('dialog', { name: 'Copy Christmas' }));
+        const dialog = await openCopy();
         await userEvent.click(dialog.getByRole('button', { name: 'Save' }));
         expect(await dialog.findByText(sentence)).toBeVisible();
         expect(screen.getByRole('dialog', { name: 'Copy Christmas' })).toBeVisible();
+        expect(dialog.getByLabelText(/Name/)).toHaveValue('Christmas copy');
       },
     );
 
-    it('changes a custom theme, and removes it after asking', async () => {
+    it.each([
+      {
+        name: 'the greeting',
+        change: async (d: Dialog) => {
+          const field = d.getByLabelText(/Greeting/);
+          await userEvent.clear(field);
+          await userEvent.type(field, 'Happy Yule');
+        },
+        check: (look: ThemeLook) => {
+          expect(look.banner?.greeting).toBe('Happy Yule');
+        },
+      },
+      {
+        name: 'the banner off',
+        change: async (d: Dialog) => {
+          await userEvent.click(d.getByRole('switch', { name: 'Banner' }));
+        },
+        check: (look: ThemeLook) => {
+          expect(look.banner).toBeUndefined();
+        },
+      },
+      {
+        name: 'the banner color',
+        change: (d: Dialog) => pick(d, 'Banner color', 'Navy'),
+        check: (look: ThemeLook) => {
+          expect(look.banner?.fill).toEqual([...shadesOf('#2b3a67')]);
+        },
+      },
+      {
+        name: 'the page color',
+        change: (d: Dialog) => pick(d, 'Page color', 'Cream'),
+        check: (look: ThemeLook) => {
+          expect(look.ground).toBe('#fff9e8');
+        },
+      },
+      {
+        name: 'the highlight color',
+        change: (d: Dialog) => pick(d, 'Highlight color', 'Peach'),
+        check: (look: ThemeLook) => {
+          expect(look.accent).toEqual([...shadesOf('#ffc6a0')]);
+        },
+      },
+      {
+        name: 'the picked color',
+        change: (d: Dialog) => pick(d, 'Picked and on', 'Indigo'),
+        check: (look: ThemeLook) => {
+          expect(look.active).toEqual([...shadesOf('#3f4aa8')]);
+        },
+      },
+      {
+        name: 'the decoration',
+        change: async (d: Dialog) => {
+          await userEvent.selectOptions(d.getByLabelText('Decoration'), 'None');
+        },
+        check: (look: ThemeLook) => {
+          expect(look.decoration).toBe('none');
+        },
+      },
+    ])('changes a custom theme: $name is what is sent', async ({ change, check }) => {
       const sent = customServer();
       renderUi(<ThemesAdmin />, { surface: 'admin' });
-      await userEvent.click(await screen.findByRole('button', { name: 'Copy Christmas' }));
-      await userEvent.click(
-        within(await screen.findByRole('dialog')).getByRole('button', { name: 'Save' }),
-      );
+      const first = await openCopy();
+      await userEvent.click(first.getByRole('button', { name: 'Save' }));
       await userEvent.click(await screen.findByRole('button', { name: 'Edit Christmas copy' }));
       const dialog = within(await screen.findByRole('dialog', { name: 'Edit Christmas copy' }));
-      const name = dialog.getByLabelText('Name');
-      await userEvent.clear(name);
-      await userEvent.type(name, 'Ours');
+      await change(dialog);
       await userEvent.click(dialog.getByRole('button', { name: 'Save' }));
-      expect(await screen.findByRole('row', { name: /^Ours/ })).toBeVisible();
-      expect(sent.save?.name).toBe('Ours');
-
-      await userEvent.click(screen.getByRole('button', { name: 'Remove Ours' }));
-      await userEvent.click(
-        within(await screen.findByRole('dialog', { name: 'Remove Ours?' })).getByRole('button', {
-          name: 'Remove',
-        }),
-      );
       await waitFor(() => {
-        expect(screen.queryByRole('row', { name: /^Ours/ })).toBeNull();
+        expect(sent.save).toBeDefined();
+      });
+      expect(sent.save?.name).toBe('Christmas copy');
+      check(sent.save?.look ?? christmasLook);
+    });
+
+    it('turns a banner on with a greeting for a preset that has none', async () => {
+      const sent = customServer();
+      renderUi(<ThemesAdmin />, { surface: 'admin' });
+      await userEvent.click(await screen.findByRole('button', { name: 'Copy Everyday' }));
+      const dialog = within(await screen.findByRole('dialog', { name: 'Copy Everyday' }));
+      await userEvent.click(dialog.getByRole('switch', { name: 'Banner' }));
+      await userEvent.click(dialog.getByRole('button', { name: 'Save' }));
+      await screen.findByRole('button', { name: 'Edit Everyday copy' });
+      expect(sent.copy?.look.banner?.greeting).toBe('Happy day');
+    });
+
+    it('removes a custom theme after asking, and says why when the server refuses', async () => {
+      const sent = customServer({ refuseRemove: 'It is showing now. Show another first.' });
+      renderUi(<ThemesAdmin />, { surface: 'admin' });
+      const first = await openCopy();
+      await userEvent.click(first.getByRole('button', { name: 'Save' }));
+      await userEvent.click(await screen.findByRole('button', { name: 'Remove Christmas copy' }));
+      const question = within(
+        await screen.findByRole('dialog', { name: 'Remove Christmas copy?' }),
+      );
+      await userEvent.click(question.getByRole('button', { name: 'Remove' }));
+      expect(await question.findByText('It is showing now. Show another first.')).toBeVisible();
+      sent.allowRemove();
+      await userEvent.click(question.getByRole('button', { name: 'Remove' }));
+      await waitFor(() => {
+        expect(screen.queryByRole('row', { name: /^Christmas copy/ })).toBeNull();
       });
       expect(sent.removed).toBe('custom-1');
+    });
+
+    it('offers no Remove on the theme that is showing now', async () => {
+      customServer({ shownNow: true });
+      renderUi(<ThemesAdmin />, { surface: 'admin' });
+      const first = await openCopy();
+      await userEvent.click(first.getByRole('button', { name: 'Save' }));
+      expect(await screen.findByRole('button', { name: 'Edit Christmas copy' })).toBeVisible();
+      expect(screen.queryByRole('button', { name: 'Remove Christmas copy' })).toBeNull();
     });
   });
 });

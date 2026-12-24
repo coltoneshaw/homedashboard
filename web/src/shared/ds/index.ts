@@ -19,7 +19,6 @@ export { Callout } from './base/Callout';
 export { DataTable } from './base/DataTable';
 export { ConfirmDialog, Dialog } from './base/Dialog';
 export { presetOfLook, presetOfTheme } from './theme/customPreset';
-export { ColorPicker } from './base/ColorPicker';
 export { Expander } from './base/Expander';
 export { lookColors, shadesOf } from './theme/lookColors';
 export { Filters } from './base/Filters';

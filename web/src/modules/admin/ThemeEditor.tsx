@@ -1,34 +1,98 @@
-import { Group, NativeSelect, Stack, Switch, TextInput } from '@mantine/core';
+import { SimpleGrid } from '@mantine/core';
 import { useState } from 'react';
 import type { ThemeLook } from '@/lib/wire';
-import {
-  Button,
-  Callout,
-  ColorPicker,
-  Dialog,
-  lookColors,
-  presetOfLook,
-  shadesOf,
-  Text,
-  ThemePreview,
-} from '@/shared/ds';
-import type { WallPreset } from '@/shared/ds';
+import { Dialog, Form, lookColors, presetOfLook, shadesOf, ThemePreview } from '@/shared/ds';
+import type { FormField, WallPreset } from '@/shared/ds';
 
 /**
-The preset as a look: what a copy starts from, and what a save sends.
+What the form edits: each color is the one swatch picked, and the shades are
+made from it when the theme is sent.
 */
-function lookOf(preset: WallPreset): ThemeLook {
+interface Draft {
+  name: string;
+  hasBanner: boolean;
+  greeting: string;
+  banner: string;
+  ground: string;
+  primary: string;
+  accent: string;
+  active: string;
+  decoration: 'none' | 'lights';
+}
+
+const FILL = 5;
+const BANNER_GREETING = 'Happy day';
+
+function draftOf(from: WallPreset, name: string): Draft {
   return {
-    ground: preset.ground,
-    primary: [...preset.primary],
-    accent: [...preset.accent],
-    active: [...preset.active],
-    ...(preset.banner && {
-      banner: { fill: [...preset.banner.fill], greeting: preset.banner.greeting },
-    }),
-    decoration: preset.decoration,
+    name,
+    hasBanner: from.banner !== undefined,
+    greeting: from.banner?.greeting ?? BANNER_GREETING,
+    banner: (from.banner?.fill ?? from.primary)[FILL],
+    ground: from.ground,
+    primary: from.primary[FILL],
+    accent: from.accent[FILL],
+    active: from.active[FILL],
+    decoration: from.decoration,
   };
 }
+
+/**
+A color left as it was keeps the shades it had, exactly; one picked gets
+shades made from the pick.
+*/
+function shades(pick: string, was: WallPreset['primary']): string[] {
+  return pick === was[FILL] ? [...was] : [...shadesOf(pick)];
+}
+
+function lookOf(draft: Draft, from: WallPreset): ThemeLook {
+  return {
+    ground: draft.ground,
+    primary: shades(draft.primary, from.primary),
+    accent: shades(draft.accent, from.accent),
+    active: shades(draft.active, from.active),
+    ...(draft.hasBanner && {
+      banner: {
+        fill: shades(draft.banner, from.banner?.fill ?? from.primary),
+        greeting: draft.greeting.trim(),
+      },
+    }),
+    decoration: draft.decoration,
+  };
+}
+
+const fields: readonly FormField<Draft>[] = [
+  { kind: 'text', key: 'name', label: 'Name', isRequired: true, maxLength: 40 },
+  { kind: 'switch', key: 'hasBanner', label: 'Banner' },
+  {
+    kind: 'text',
+    key: 'greeting',
+    label: 'Greeting',
+    isRequired: true,
+    maxLength: 40,
+    isShown: (draft) => draft.hasBanner,
+  },
+  {
+    kind: 'color',
+    key: 'banner',
+    label: 'Banner color',
+    swatches: lookColors.banner,
+    isShown: (draft) => draft.hasBanner,
+  },
+  { kind: 'color', key: 'ground', label: 'Page color', swatches: lookColors.ground },
+  { kind: 'color', key: 'primary', label: 'Buttons and dark tiles', swatches: lookColors.primary },
+  { kind: 'color', key: 'accent', label: 'Highlight color', swatches: lookColors.accent },
+  { kind: 'color', key: 'active', label: 'Picked and on', swatches: lookColors.active },
+  {
+    kind: 'select',
+    key: 'decoration',
+    label: 'Decoration',
+    options: [
+      { value: 'none', label: 'None' },
+      { value: 'lights', label: 'String of lights' },
+    ],
+  },
+];
 
 interface ThemeEditorProperties {
   /**
@@ -41,168 +105,49 @@ interface ThemeEditorProperties {
   name: string;
   isNew: boolean;
   /**
-  Sends the name and the look. Resolves when the server has taken it.
+  Sends the name and the look. Return the request's promise: the form waits
+  for it, sends once however many taps, and shows its refusal.
   */
-  onSave: (name: string, look: ThemeLook) => void;
+  onSave: (name: string, look: ThemeLook) => Promise<unknown>;
   /**
   Why the server refused the last save, in its own words.
   */
   error: string | undefined;
-  isBusy: boolean;
   onClose: () => void;
 }
 
-const BANNER_GREETING = 'Happy day';
-const decorations = [
-  { value: 'none', label: 'None' },
-  { value: 'lights', label: 'String of lights' },
-];
-
 /**
 A parent's copy of a theme: a name, a greeting, one pick for each color the
-wall draws with, and a small wall that shows the result in both schemes
-before it is saved. A color picked is made into its ten shades; one left alone
-stays exactly as the theme had it.
+wall draws with, and a small wall that shows the result in both schemes while
+they pick.
 */
-export function ThemeEditor({
-  from,
-  name: startName,
-  isNew,
-  onSave,
-  error,
-  isBusy,
-  onClose,
-}: ThemeEditorProperties) {
-  const [name, setName] = useState(startName);
-  const [look, setLook] = useState<ThemeLook>(() => lookOf(from));
-  const preview = presetOfLook(look, { key: 'preview', name });
+export function ThemeEditor({ from, name, isNew, onSave, error, onClose }: ThemeEditorProperties) {
+  const [draft, setDraft] = useState(() => draftOf(from, name));
+  const preview = presetOfLook(lookOf(draft, from), { key: 'preview', name: draft.name });
   return (
     <Dialog
       opened
       onClose={onClose}
-      title={isNew ? `Copy ${from.name}` : `Edit ${startName}`}
+      title={isNew ? `Copy ${from.name}` : `Edit ${name}`}
       centered
       size="xl"
     >
-      <Stack gap="md">
-        <TextInput
-          label="Name"
-          value={name}
-          maxLength={40}
-          onChange={(event) => {
-            setName(event.currentTarget.value);
-          }}
-        />
-        <Switch
-          label="Banner"
-          checked={look.banner !== undefined}
-          onChange={(event) => {
-            const { banner: _removed, ...rest } = look;
-            setLook(
-              event.currentTarget.checked
-                ? { ...rest, banner: { fill: look.primary, greeting: BANNER_GREETING } }
-                : rest,
-            );
-          }}
-        />
-        {look.banner ? (
-          <>
-            <TextInput
-              label="Greeting"
-              value={look.banner.greeting}
-              maxLength={40}
-              onChange={(event) => {
-                if (look.banner) {
-                  setLook({
-                    ...look,
-                    banner: { ...look.banner, greeting: event.currentTarget.value },
-                  });
-                }
-              }}
-            />
-            <ColorPicker
-              label="Banner color"
-              colors={lookColors.banner}
-              value={look.banner.fill[5] ?? ''}
-              onChange={(pick) => {
-                if (look.banner) {
-                  setLook({ ...look, banner: { ...look.banner, fill: [...shadesOf(pick)] } });
-                }
-              }}
-            />
-          </>
-        ) : null}
-        <ColorPicker
-          label="Page color"
-          colors={lookColors.ground}
-          value={look.ground}
-          onChange={(ground) => {
-            setLook({ ...look, ground });
-          }}
-        />
-        <ColorPicker
-          label="Dark color"
-          colors={lookColors.primary}
-          value={look.primary[5] ?? ''}
-          onChange={(pick) => {
-            setLook({ ...look, primary: [...shadesOf(pick)] });
-          }}
-        />
-        <ColorPicker
-          label="Family color"
-          colors={lookColors.accent}
-          value={look.accent[5] ?? ''}
-          onChange={(pick) => {
-            setLook({ ...look, accent: [...shadesOf(pick)] });
-          }}
-        />
-        <ColorPicker
-          label="Color for what is on"
-          colors={lookColors.active}
-          value={look.active[5] ?? ''}
-          onChange={(pick) => {
-            setLook({ ...look, active: [...shadesOf(pick)] });
-          }}
-        />
-        <NativeSelect
-          label="Decoration"
-          data={decorations}
-          value={look.decoration}
-          onChange={(event) => {
-            setLook({
-              ...look,
-              decoration: event.currentTarget.value === 'lights' ? 'lights' : 'none',
-            });
-          }}
-        />
-        {preview ? (
-          <Group grow align="stretch" role="group" aria-label="Preview">
-            <ThemePreview preset={preview} scheme="light" />
-            <ThemePreview preset={preview} scheme="dark" />
-          </Group>
-        ) : null}
-        {error ? (
-          <Callout kind="error" title="That did not save">
-            {error}
-          </Callout>
-        ) : null}
-        <Text size="sm" tone="quiet">
-          The wall checks that every word can be read.
-        </Text>
-        <Group justify="flex-end">
-          <Button kind="quiet" onClick={onClose}>
-            Close
-          </Button>
-          <Button
-            disabled={isBusy || name.trim() === ''}
-            onClick={() => {
-              onSave(name.trim(), look);
-            }}
-          >
-            Save
-          </Button>
-        </Group>
-      </Stack>
+      <Form
+        fields={fields}
+        value={draft}
+        onChange={setDraft}
+        error={error}
+        onCancel={onClose}
+        onSubmit={(done) => onSave(done.name.trim(), lookOf(done, from))}
+        pinned={
+          preview ? (
+            <SimpleGrid cols={2} spacing="sm" role="group" aria-label="Preview">
+              <ThemePreview preset={preview} scheme="light" />
+              <ThemePreview preset={preview} scheme="dark" />
+            </SimpleGrid>
+          ) : null
+        }
+      />
     </Dialog>
   );
 }
