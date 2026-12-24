@@ -199,7 +199,8 @@ func TestModulesDevOnly(t *testing.T) {
 // so a new setting is closed until it is listed.
 func TestModuleSettingsSendEachReaderOnlyWhatIsEveryones(t *testing.T) {
 	t.Parallel()
-	ts := newTestServer(t)
+	ts := startTestServer(t, []apitest.Option{apitest.WithHousehold()})
+	pip := ts.AsHouseholdKid(t)
 	fi, wren := ts.Person(t, "Fi").ID, ts.Person(t, "Wren").ID
 	put := func(id, settings string) {
 		t.Helper()
@@ -226,7 +227,9 @@ func TestModuleSettingsSendEachReaderOnlyWhatIsEveryones(t *testing.T) {
 		{"an admin token", func() *apitest.Client { return ts.AsService(t, "admin") }, everything},
 		{"Fi", func() *apitest.Client { return ts.AsPerson(t, fi) }, open},
 		{"Wren, a sibling", func() *apitest.Client { return ts.AsPerson(t, wren) }, open},
+		{"a kid by the household sign-in", func() *apitest.Client { return pip }, open},
 		{"the bare wall", func() *apitest.Client { return ts.AsDevice(t) }, open},
+		{"a kid locked wall", func() *apitest.Client { return ts.AsLockedWall(t) }, open},
 		{"a token that only reads", func() *apitest.Client { return ts.AsService(t, "read") }, open},
 		{"a token that writes", func() *apitest.Client { return ts.AsService(t, "write") }, open},
 	} {

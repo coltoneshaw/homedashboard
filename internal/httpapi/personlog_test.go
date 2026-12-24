@@ -635,7 +635,8 @@ func TestSeeingTheLogNeverAsksForAPIN(t *testing.T) {
 // against 404 tells nobody they exist.
 func TestAnInactivePersonsLogIsAParentsAlone(t *testing.T) {
 	t.Parallel()
-	ts := newTestServer(t)
+	ts := startTestServer(t, []apitest.Option{apitest.WithHousehold()})
+	pip := ts.AsHouseholdKid(t)
 	fi, wren := ts.Person(t, "Fi").ID, ts.Person(t, "Wren").ID
 	addLog(t, ts, store.PersonLogEntry{PersonID: wren, Title: "open"})
 	if err := store.Exec(t.Context(), ts.DB, "set inactive", `UPDATE people SET active = false WHERE id = $1`, wren); err != nil {
@@ -652,7 +653,9 @@ func TestAnInactivePersonsLogIsAParentsAlone(t *testing.T) {
 		{"the other parent", func() *apitest.Client { return ts.AsPerson(t, ts.Person(t, "Jo").ID) }, true},
 		{"an admin token", func() *apitest.Client { return ts.AsService(t, "admin") }, true},
 		{"Fi, a sibling", func() *apitest.Client { return ts.AsPerson(t, fi) }, false},
+		{"a kid by the household sign-in", func() *apitest.Client { return pip }, false},
 		{"the bare wall", func() *apitest.Client { return ts.AsDevice(t) }, false},
+		{"a kid locked wall", func() *apitest.Client { return ts.AsLockedWall(t) }, false},
 		{"a token that only reads", func() *apitest.Client { return ts.AsService(t, "read") }, false},
 		{"a token that writes", func() *apitest.Client { return ts.AsService(t, "write") }, false},
 	} {

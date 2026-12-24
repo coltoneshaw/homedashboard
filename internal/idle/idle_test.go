@@ -336,7 +336,8 @@ func TestTheSettingsLeaveOutAnAlbumTheReaderMayNotSee(t *testing.T) {
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			t.Parallel()
-			env := moduletest.New(t)
+			env := moduletest.New(t, apitest.WithHousehold())
+			pip := env.AsHouseholdKid(t)
 			fi, wren := env.Person(t, "Fi").ID, env.Person(t, "Wren").ID
 			if c.thing != "" {
 				rule := c.rule
@@ -351,12 +352,14 @@ func TestTheSettingsLeaveOutAnAlbumTheReaderMayNotSee(t *testing.T) {
 				client *apitest.Client
 				sees   bool
 			}{
-				"a parent":        {env.AsParent(t), c.parent},
-				"Fi":              {env.AsPerson(t, fi), c.fi},
-				"Wren, a sibling": {env.AsPerson(t, wren), c.wren},
-				"the bare wall":   {env.AsDevice(t), c.wall},
-				"a read token":    {env.AsService(t, "read"), c.readToken},
-				"a write token":   {env.AsService(t, "write"), c.writeToken},
+				"a parent":          {env.AsParent(t), c.parent},
+				"Fi":                {env.AsPerson(t, fi), c.fi},
+				"Wren, a sibling":   {env.AsPerson(t, wren), c.wren},
+				"the bare wall":     {env.AsDevice(t), c.wall},
+				"a household kid":   {pip, c.wren},
+				"a kid locked wall": {env.AsLockedWall(t), c.wall},
+				"a read token":      {env.AsService(t, "read"), c.readToken},
+				"a write token":     {env.AsService(t, "write"), c.writeToken},
 			} {
 				want := kept
 				if !r.sees {
