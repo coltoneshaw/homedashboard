@@ -46,11 +46,45 @@ describe('api', () => {
     });
   });
 
-  it('falls back to the status line when the body is not JSON', async () => {
-    stubApi({
-      'GET /health': () => new Response('nope', { status: 502, statusText: 'Bad Gateway' }),
-    });
-    await expect(api('GET /health')).rejects.toThrow('502 Bad Gateway');
+  it.each([
+    {
+      what: 'a 502 with an HTML body',
+      response: () =>
+        new Response('<html><body><h1>502 Bad Gateway</h1></body></html>', {
+          status: 502,
+          statusText: 'Bad Gateway',
+          headers: { 'Content-Type': 'text/html' },
+        }),
+      says: 'The server did not answer.',
+    },
+    {
+      what: 'a 503 with no body',
+      response: () => new Response(null, { status: 503, statusText: 'Service Unavailable' }),
+      says: 'The server did not answer.',
+    },
+    {
+      what: 'a 502 whose problem has no sentence',
+      response: () =>
+        new Response('{}', { status: 502, headers: { 'Content-Type': 'application/json' } }),
+      says: 'The server did not answer.',
+    },
+    {
+      what: 'a 500 that sent its own sentence',
+      response: () =>
+        new Response('{"title":"Internal Server Error","detail":"The list could not be read."}', {
+          status: 500,
+          headers: { 'Content-Type': 'application/problem+json' },
+        }),
+      says: 'The list could not be read.',
+    },
+    {
+      what: 'a 404 that is not JSON keeps its status line',
+      response: () => new Response('nope', { status: 404, statusText: 'Not Found' }),
+      says: '404 Not Found',
+    },
+  ])('says, for $what: $says', async ({ response, says }) => {
+    stubApi({ 'GET /health': response });
+    await expect(api('GET /health')).rejects.toThrow(says);
   });
 });
 

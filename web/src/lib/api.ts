@@ -89,11 +89,24 @@ function isProblem(value: unknown): value is Problem {
 }
 
 /**
+What a failed tile says when the server sent no sentence of its own.
+*/
+const SERVER_SILENT = 'The server did not answer.';
+
+function isServerFault(status: number): boolean {
+  return status >= 500;
+}
+
+/**
 The most specific human sentence the error carries: a validation error's
 field message, then the detail, then the title, then the status line.
 */
 async function problemMessage(response: Response): Promise<string> {
-  const fallback = `${String(response.status)} ${response.statusText}`.trim();
+  // A gateway or a crashed server answers in its own words ("502 Bad Gateway", an HTML page):
+  // the family reads one plain sentence, never the status line.
+  const fallback = isServerFault(response.status)
+    ? SERVER_SILENT
+    : `${String(response.status)} ${response.statusText}`.trim();
   try {
     const body: unknown = await response.json();
     if (!isProblem(body)) return fallback;
