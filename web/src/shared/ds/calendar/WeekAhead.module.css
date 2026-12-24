@@ -36,11 +36,15 @@
 
 /* A day's heading: its name and number side by side, with room at the sides. */
 .dayCell {
+  display: flex;
   min-width: 0;
   container-type: inline-size;
 }
 
+/* The panel fills its cell, so the seven stand as tall as the tallest, as they did before the cell. */
 .dayCell .dayHead {
+  flex: 1 1 auto;
+  min-width: 0;
   padding-inline: var(--mantine-spacing-sm);
 }
 

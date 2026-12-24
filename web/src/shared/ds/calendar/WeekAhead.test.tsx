@@ -194,7 +194,10 @@ describe("a day's heading in seven columns", () => {
 
   it('narrows its side padding by the column, not by the page', () => {
     const css = readFileSync(`${import.meta.dirname}/WeekAhead.module.css`, 'utf8');
-    expect(css).toMatch(/\.dayCell \.dayHead \{\s*padding-inline: var\(--mantine-spacing-sm\)/);
+    expect(css).toMatch(/\.dayCell \{\s*display: flex;/);
+    expect(css).toMatch(
+      /\.dayCell \.dayHead \{[^}]*flex: 1 1 auto;[^}]*padding-inline: var\(--mantine-spacing-sm\)/,
+    );
     expect(css).toMatch(
       /@container \(max-width: 6em\) \{\s*\.dayCell \.dayHead \{\s*padding-inline: calc/,
     );
