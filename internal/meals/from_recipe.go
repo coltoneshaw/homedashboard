@@ -17,6 +17,10 @@ import (
 	"github.com/coltoneshaw/homedashboard/internal/wire"
 )
 
+// typeRecipeChanged is the problem type of the 409 for ingredient ids the
+// recipe no longer has. The list-full 409 has none.
+const typeRecipeChanged = "recipe_changed"
+
 // maxItemName is the longest a list item's name is.
 const maxItemName = 80
 
@@ -28,7 +32,9 @@ func (s *Service) registerFromRecipeRoute(api huma.API) {
 			"already was on the list keeps its own. servings scales amounts that were read as numbers; a line kept as written "+
 			"is added as it is and named in unscaled. A line with no name is added under its own text, cut to 80 characters. "+
 			"It is all or nothing: ids the recipe no longer has (the source replaced it) answer 409 and add nothing, the screen "+
-			"reads the recipe again. A recipe that is gone or archived is 404; a list at its 200 open items is 409. "+
+			"reads the recipe again: that 409 has the problem type recipe_changed, the list-full one has none. A recipe that is gone or archived is 404; a list at its 200 open items is 409. "+
+			"A recipe with no ingredients answers 200 with no items. servings on a recipe that does not say how many it serves is 422 "+
+			"and adds nothing; left out, every line is added as written. servings equal to the recipe's own keeps every amount exact. "+
 			"Anyone at an enrolled screen may add; addedBy is the person signed in, absent at a bare wall."),
 		kit.Tells(eventGroceryAdded, ID, "today")), s.addRecipeToList)
 }
@@ -72,14 +78,21 @@ func (s *Service) addRecipeToList(ctx context.Context, in *addRecipeInput) (*add
 			`DELETE FROM grocery_items WHERE ticked_at IS NOT NULL AND ticked_at <= $1`, now.Add(-tickedKeep)); err != nil {
 			return err
 		}
-		// A recipe with no servings of its own has nothing to scale by.
-		scale := b.Servings != nil && r.Servings > 0 && *b.Servings != r.Servings
+		if b.Servings != nil && r.Servings == nil {
+			return kit.Invalid("This recipe does not say how many it serves.")
+		}
+		// Asking for the recipe's own servings keeps every amount exact.
+		scale := b.Servings != nil && *b.Servings != *r.Servings
+		var want *int
+		if scale {
+			want = b.Servings
+		}
 		var order []int64
 		touched := map[int64]grocery{}
 		unscaled := []string{}
 		for i := range picked {
 			item := g
-			unscale := fillFromIngredient(&item, &picked[i], b.Servings, r.Servings)
+			unscale := fillFromIngredient(&item, &picked[i], want, scaleBase(r.Servings))
 			if unscale && scale {
 				unscaled = append(unscaled, item.Name)
 			}
@@ -142,17 +155,25 @@ func pickIngredients(all []ingredient, ids []int64) ([]ingredient, error) {
 		}
 	}
 	if len(want) > 0 {
-		return nil, kit.Refuse("This recipe changed. Reload it and pick again.")
+		return nil, kit.RefuseAs(typeRecipeChanged, "This recipe changed. Reload it and pick again.")
 	}
 	return out, nil
+}
+
+// scaleBase is the recipe's servings to scale from, or 0 when it has none.
+func scaleBase(p *int) int {
+	if p == nil {
+		return 0
+	}
+	return *p
 }
 
 // fillFromIngredient sets an item's name, amount, unit and note from a line.
 // It reports true when the line has no amount to scale.
 func fillFromIngredient(g *grocery, i *ingredient, servings *int, base int) bool {
-	g.Name = strings.TrimSpace(i.Name)
+	g.Name = plainText(i.Name)
 	if g.Name == "" {
-		g.Name = cutRunes(strings.TrimSpace(i.Text), maxItemName)
+		g.Name = cutRunes(plainText(i.Text), maxItemName)
 	}
 	g.Unit, g.Note, g.Milli = i.Unit, i.Note, nil
 	if i.Milli == nil {

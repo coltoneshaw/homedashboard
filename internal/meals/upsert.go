@@ -57,7 +57,8 @@ type SourceRecipe struct {
 	UpdatedAt   *time.Time
 	Title       string
 	Description string
-	Servings    int
+	// Servings is how many it makes; nil when the source does not say.
+	Servings    *int
 	PrepMin     int
 	CookMin     int
 	Note        string
@@ -174,7 +175,7 @@ func sourced(in *SourceRecipe) (recipe, error) {
 		return bad("source id")
 	case title == "" || len([]rune(title)) > 120:
 		return bad("title")
-	case in.Servings < 1 || in.Servings > 200:
+	case in.Servings != nil && (*in.Servings < 1 || *in.Servings > 200):
 		return bad("servings")
 	case in.PrepMin < 0 || in.PrepMin > 1440 || in.CookMin < 0 || in.CookMin > 1440:
 		return bad("minutes")

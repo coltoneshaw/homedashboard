@@ -1,7 +1,7 @@
 import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
-import { renderUi, stubApi } from '@/test/renderUi';
+import { refuse, renderUi, stubApi } from '@/test/renderUi';
 import { logActor, logCall, logEntry, logList, personList } from '@/test/wireFixtures';
 import { AdminPage } from './AdminPage';
 
@@ -261,5 +261,17 @@ describe('LogsAdmin', () => {
       'href',
       '/api/v1/logs/export?level=info%2Cwarn%2Cerror&subject=google_calendar',
     );
+  });
+
+  it('says so when the log cannot be read', async () => {
+    stubApi({ 'GET /logs': () => refuse(500, 'The log is out of reach.') });
+    renderUi(<AdminPage />, { route: '/logs', surface: 'admin' });
+    expect(await screen.findByText('Could not load the logs')).toBeVisible();
+  });
+
+  it('says nothing has been recorded when the log is empty and not narrowed', async () => {
+    stubApi({ 'GET /logs': () => logList({ entries: [] }) });
+    renderUi(<AdminPage />, { route: '/logs', surface: 'admin' });
+    expect(await screen.findByText('Nothing has been recorded yet.')).toBeVisible();
   });
 });
