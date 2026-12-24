@@ -50,7 +50,7 @@ export GOTOOLCHAIN := $(shell sed -n 's/^toolchain //p' go.mod)
 
 # Repo-scoped dev tools, installed with GOBIN so nothing lands in $GOPATH/bin
 # and every checkout and CI run uses exactly these versions. Bump here.
-TOOLS_DIR := $(CURDIR)/.tools
+override TOOLS_DIR := $(CURDIR)/.tools
 GOLANGCI_LINT_VERSION := v2.16.0
 AIR_VERSION           := v1.67.6
 GOVULNCHECK_VERSION   := v1.11.0
@@ -59,10 +59,12 @@ KUSTOMIZE_VERSION     := v5.8.3
 KUBECONFORM_VERSION   := v0.7.0
 # The Kubernetes version the manifests are checked against. One variable: set
 # it to the minor of the cluster the manifests are copied to.
-K8S_VERSION           := 1.35.0
+override K8S_VERSION           := 1.35.0
+# The commit of yannh/kubernetes-json-schema the Kubernetes schemas come from.
+override K8S_SCHEMA_COMMIT     := d1c4696e4196b30341bd6831f1eaead0585ce936
 # The commit of datreeio/CRDs-catalog the CloudNativePG and Traefik schemas
 # come from. Bump it to take a newer CRD.
-CRDS_CATALOG_COMMIT   := 949aa8790a8382b195262b7b0655f7c91989fb62
+override CRDS_CATALOG_COMMIT   := 949aa8790a8382b195262b7b0655f7c91989fb62
 # Each tool lives in a directory named for its version, so bumping a pin is a
 # new path and Make installs it; an old binary on disk can never satisfy a new
 # pin.
@@ -270,7 +272,7 @@ port-free = if (exec 3<>/dev/tcp/127.0.0.1/$(1)) 2>/dev/null; then \
 	echo "!! port $(1) is taken: another checkout or a server left running. Stop it, or export $(2)=... (see make ports)"; exit 1; fi
 
 .PHONY: help check ci-go ci-go-static ci-web ci-web-static test-a test-b test-static go-groups-check ci-changes ui-shards-check ui-e2e-shards-check ui-e2e-browser tools print-tool-versions \
-        k8s-check fmt fmt-check lint lint-fix vet test cover vuln types types-check openapi catalogue migrations-lock test-db-up test-db-down \
+        k8s-check k8s-schemas-refresh fmt fmt-check lint lint-fix vet test cover vuln types types-check openapi catalogue migrations-lock test-db-up test-db-down \
         ui-install ui-fmt ui-fmt-check ui-lint ui-typecheck ui-test ui-test-changed ui-deadcode ui-build ui-bundle ui-e2e ui-layout-report webui-check ui-check \
         build build-bundled build-linux run dev dev-backend dev-frontend \
         db-up db-down db-reset db-create db-recreate db-list db-drop dev-db-name-check ports mock-ynab mock-google mock worker-guard e2e-guard \
@@ -341,19 +343,48 @@ print-tool-versions: ## Print the pinned tool versions
 # ── Kubernetes ──────────────────────────────────────
 # Builds the base and the example overlay and checks every object against the
 # Kubernetes schema and the CloudNativePG and Traefik CRD schemas, strictly
-# (an unknown field fails). Schemas are fetched once into .tools.
-K8S_DIRS := deploy/k8s/base deploy/k8s/overlays/example
-k8s-check: $(KUSTOMIZE) $(KUBECONFORM) ## Build deploy/k8s and check it against the schemas
-	@mkdir -p $(TOOLS_DIR)/k8s-schemas
+# (an unknown field fails). The schemas are in the repository, in
+# deploy/k8s/schemas, and the check reads only those: it never goes to the
+# network, and an object of a kind with no schema there fails ("could not
+# find schema"). make k8s-schemas-refresh is the one place that downloads.
+override K8S_DIRS := deploy/k8s/base deploy/k8s/overlays/example
+override K8S_SCHEMAS := deploy/k8s/schemas
+k8s-check: $(KUSTOMIZE) $(KUBECONFORM) ## Build deploy/k8s and check it against the schemas in the repository
 	@for d in $(K8S_DIRS); do \
 		echo "==> k8s-check $$d"; \
 		$(KUSTOMIZE) build $$d | $(KUBECONFORM) -strict -summary -exit-on-error \
 			-kubernetes-version $(K8S_VERSION) \
-			-cache $(TOOLS_DIR)/k8s-schemas \
-			-schema-location default \
-			-schema-location 'https://raw.githubusercontent.com/datreeio/CRDs-catalog/$(CRDS_CATALOG_COMMIT)/{{.Group}}/{{.ResourceKind}}_{{.ResourceAPIVersion}}.json' \
+			-schema-location '$(K8S_SCHEMAS)/kubernetes/{{.NormalizedKubernetesVersion}}-standalone{{.StrictSuffix}}/{{.ResourceKind}}{{.KindSuffix}}.json' \
+			-schema-location '$(K8S_SCHEMAS)/crds/{{.Group}}/{{.ResourceKind}}_{{.ResourceAPIVersion}}.json' \
 			|| exit 1; \
 	done
+
+# Downloads the schemas the manifests need into deploy/k8s/schemas, from the
+# two commits pinned above. Run it after a change of K8S_VERSION, a pin, or a
+# new kind in deploy/k8s, then commit the files. Not part of any check. Every
+# variable it uses is a constant of this Makefile (override): nothing from
+# outside make reaches a path or a URL here, and it removes nothing: it
+# downloads into .tools and copies each file in by name. A file of a kind that
+# was dropped from the lists stays until someone deletes it.
+override K8S_SCHEMA_KINDS := deployment-apps-v1 networkpolicy-networking-v1 configmap-v1 namespace-v1 service-v1
+override K8S_SCHEMA_CRDS  := postgresql.cnpg.io/cluster_v1 traefik.io/ingressroute_v1alpha1
+k8s-schemas-refresh: ## Download the schemas deploy/k8s needs into deploy/k8s/schemas (needs the network)
+	@set -e; mkdir -p $(TOOLS_DIR)/k8s-schemas-download; \
+	for f in $(K8S_SCHEMA_KINDS); do \
+		curl -fsS -o $(TOOLS_DIR)/k8s-schemas-download/k-$$f.json https://raw.githubusercontent.com/yannh/kubernetes-json-schema/$(K8S_SCHEMA_COMMIT)/v$(K8S_VERSION)-standalone-strict/$$f.json; \
+	done; \
+	for f in $(K8S_SCHEMA_CRDS); do \
+		curl -fsS -o $(TOOLS_DIR)/k8s-schemas-download/c-$$(echo $$f | tr / _).json https://raw.githubusercontent.com/datreeio/CRDs-catalog/$(CRDS_CATALOG_COMMIT)/$$f.json; \
+	done; \
+	mkdir -p $(K8S_SCHEMAS)/kubernetes/v$(K8S_VERSION)-standalone-strict; \
+	for f in $(K8S_SCHEMA_KINDS); do \
+		cp -f $(TOOLS_DIR)/k8s-schemas-download/k-$$f.json $(K8S_SCHEMAS)/kubernetes/v$(K8S_VERSION)-standalone-strict/$$f.json; \
+	done; \
+	for f in $(K8S_SCHEMA_CRDS); do \
+		mkdir -p $(K8S_SCHEMAS)/crds/$$(dirname $$f); \
+		cp -f $(TOOLS_DIR)/k8s-schemas-download/c-$$(echo $$f | tr / _).json $(K8S_SCHEMAS)/crds/$$f.json; \
+	done; \
+	echo "==> schemas refreshed from yannh/kubernetes-json-schema@$(K8S_SCHEMA_COMMIT) and datreeio/CRDs-catalog@$(CRDS_CATALOG_COMMIT)"
 
 # ── Go ──────────────────────────────────────────────
 fmt: $(GOLANGCI_LINT) ## Format Go (gofumpt + goimports)
