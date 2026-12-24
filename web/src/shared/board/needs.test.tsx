@@ -91,6 +91,7 @@ function server(isMoneyOn: boolean, moneyPages: readonly string[]) {
       key: 'sample',
       isArranged: true,
       canArrange: true,
+      isLocked: false,
       items: [
         { id: 'sample.first', widget: 'sample.first', size: '1x1' },
         { id: 'sample.saved', widget: 'sample.saved', size: '1x1' },

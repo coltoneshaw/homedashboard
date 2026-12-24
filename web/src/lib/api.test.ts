@@ -62,7 +62,13 @@ describe('api, building the address', () => {
       },
       'GET /boards/{key}': ({ path }) => {
         asked.push(`board ${path['key'] ?? ''}`);
-        return { key: path['key'] ?? '', isArranged: false, items: [], canArrange: false };
+        return {
+          key: path['key'] ?? '',
+          isArranged: false,
+          items: [],
+          canArrange: false,
+          isLocked: false,
+        };
       },
     });
     await api('GET /todos');
