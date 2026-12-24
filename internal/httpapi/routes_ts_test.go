@@ -21,7 +21,7 @@ const wireFile = "../../web/src/lib/wire.ts"
 var wireExport = regexp.MustCompile(`(?m)^export (?:interface|type) (\w+)`)
 
 // routesTS writes the route table for a parsed OpenAPI document: every
-// JSON operation by "METHOD /path", with the types of its path parameters,
+// operation by "METHOD /path", with the types of its path parameters,
 // its query, its body and its answer. The body types are the ones `make
 // types` generates from internal/wire; an operation whose body is declared
 // anywhere else cannot be typed, and fails the test.
@@ -75,14 +75,14 @@ func routesTS(t *testing.T, doc map[string]any) string {
 	}
 
 	paths, _ := doc["paths"].(map[string]any)
-	var lines, touched, same []string
+	var lines, touched, same, bytesRoutes []string
 	for path, item := range paths {
 		ops, _ := item.(map[string]any)
 		for method, raw := range ops {
 			op, _ := raw.(map[string]any)
 			route := strings.ToUpper(method) + " " + path
 			responses, _ := op["responses"].(map[string]any)
-			answer, isJSON := "void", true
+			answer, isStream, isBytes := "void", false, false
 			for code, r := range responses {
 				if !strings.HasPrefix(code, "2") {
 					continue
@@ -92,15 +92,22 @@ func routesTS(t *testing.T, doc map[string]any) string {
 					continue
 				}
 				if _, isObject := content["application/json"]; !isObject {
-					isJSON = false
+					// Bytes (a picture, a file) are fetched as a Blob; a stream
+					// is read with EventSource and is not called at all.
+					if _, sse := content["text/event-stream"]; sse {
+						isStream = true
+					}
+					answer = "Blob"
+					isBytes = true
 					continue
 				}
 				answer = named(route, content)
 			}
-			if !isJSON {
-				// A stream is read with EventSource and a file is followed
-				// as a link; neither is called.
+			if isStream {
 				continue
+			}
+			if isBytes {
+				bytesRoutes = append(bytesRoutes, "  | '"+route+"'")
 			}
 			var pathParams, query []string
 			queryNeeded := false
@@ -166,6 +173,7 @@ func routesTS(t *testing.T, doc map[string]any) string {
 	byRoute(lines)
 	byRoute(touched)
 	byRoute(same)
+	sort.Slice(bytesRoutes, func(i, j int) bool { return bytesRoutes[i] < bytesRoutes[j] })
 	names := make([]string, 0, len(used))
 	for name := range used {
 		names = append(names, name)
@@ -185,6 +193,10 @@ func routesTS(t *testing.T, doc map[string]any) string {
 	out.WriteString("} from './wire';\n\nexport interface Routes {\n")
 	out.WriteString(strings.Join(lines, "\n"))
 	out.WriteString("\n}\n\n")
+	out.WriteString("// The routes that answer bytes, not JSON: `apiBlob()` takes these and `api()` takes\n")
+	out.WriteString("// the rest.\n")
+	out.WriteString("export type BytesRoute =\n" + strings.Join(bytesRoutes, "\n") + ";\n")
+	out.WriteString("export type JsonRoute = Exclude<keyof Routes, BytesRoute>;\n\n")
 	out.WriteString("// What each write makes stale: the topics its operation declares with kit.Tells\n")
 	out.WriteString("// or kit.Touches. `useChange` reads the queries under them again once the\n")
 	out.WriteString("// change has been made, and every other screen is told the same by the server.\n")
@@ -198,4 +210,42 @@ func routesTS(t *testing.T, doc map[string]any) string {
 	out.WriteString(strings.Join(same, "\n"))
 	out.WriteString("\n]);\n")
 	return out.String()
+}
+
+// TestRoutesTSWritesBytesRoutesAsBlob holds the shape of the route table: a
+// route that answers a picture is a Blob, a JSON one is unchanged, a stream is
+// left out, and the two route types tell them apart.
+func TestRoutesTSWritesBytesRoutesAsBlob(t *testing.T) {
+	t.Parallel()
+	bytesAnswer := func(types ...string) map[string]any {
+		content := map[string]any{}
+		for _, ty := range types {
+			content[ty] = map[string]any{"schema": map[string]any{"type": "string"}}
+		}
+		return map[string]any{"200": map[string]any{"content": content}}
+	}
+	doc := map[string]any{"paths": map[string]any{
+		"/pic/{id}": map[string]any{"get": map[string]any{
+			"parameters": []any{map[string]any{"in": "path", "name": "id", "required": true, "schema": map[string]any{"type": "string"}}},
+			"responses":  bytesAnswer("image/jpeg", "image/png"),
+		}},
+		"/gone": map[string]any{"delete": map[string]any{
+			"responses": map[string]any{"204": map[string]any{"description": "done"}},
+		}},
+		"/feed": map[string]any{"get": map[string]any{"responses": bytesAnswer("text/event-stream")}},
+	}}
+	got := routesTS(t, doc)
+	for _, want := range []string{
+		"'GET /pic/{id}': { path: { id: string }; response: Blob };",
+		"'DELETE /gone': { response: void };",
+		"export type BytesRoute =\n  | 'GET /pic/{id}';",
+		"export type JsonRoute = Exclude<keyof Routes, BytesRoute>;",
+	} {
+		if !strings.Contains(got, want) {
+			t.Errorf("routes.ts lacks %q:\n%s", want, got)
+		}
+	}
+	if strings.Contains(got, "/feed") {
+		t.Errorf("a stream is in routes.ts:\n%s", got)
+	}
 }

@@ -38,6 +38,8 @@ export function dinnerOf(day: MealPlanDay, people: readonly FamilyPerson[]) {
       ...(step.personId !== undefined && { personId: step.personId }),
       ...(step.atTime && { atTime: step.atTime }),
       isDone: step.doneAt !== undefined,
+      // canTick speaks for ticking only: a ticked step stays pressable, and the server judges the untick.
+      ...(!step.canTick && step.doneAt === undefined && { isLocked: true }),
     })),
     ...(count > 0 && { toBuy: { count, ...(firstName && { firstName }) } }),
   };
