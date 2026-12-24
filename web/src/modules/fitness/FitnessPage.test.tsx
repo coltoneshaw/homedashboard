@@ -64,7 +64,10 @@ describe('FitnessPage', () => {
     },
   ])('draws $name as sent', async ({ person, shows, hides }) => {
     draw(fitnessWeek({ people: [person] }));
-    for (const words of shows) expect((await screen.findAllByText(words))[0]).toBeVisible();
+    for (const words of shows) {
+      const found = await screen.findAllByText(words);
+      expect(found[0]).toBeVisible();
+    }
     for (const words of hides) expect(screen.queryByText(words)).toBeNull();
   });
 
