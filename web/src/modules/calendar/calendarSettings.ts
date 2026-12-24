@@ -26,7 +26,7 @@ export const leaveMinutesMost = 180;
 
 /**
 What a parent saved, with the calendar month for anything missing or not
-recognised.
+recognized.
 */
 export function parseCalendarSettings(stored: unknown): CalendarSettings {
   const { monthView, leaveAlert, leaveMinutes } = (stored ?? {}) as Record<string, unknown>;

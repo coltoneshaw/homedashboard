@@ -10,8 +10,16 @@ import {
   resetNewVersion,
   useIsUpdateOverdue,
   useReloadOnNewVersion,
+  updateNow,
+  useUpdateStatus,
   useVersions,
 } from './newVersion';
+import { isWholeAppReady } from './wholeApp';
+
+// Whether the new version's files have come down whole is its own module's
+// test (wholeApp.test.ts); here it answers as each test says.
+vi.mock('./wholeApp', () => ({ isWholeAppReady: vi.fn() }));
+const isReady = vi.mocked(isWholeAppReady);
 
 const reload = vi.fn();
 const queries = { client: new QueryClient() };
@@ -26,6 +34,8 @@ beforeEach(() => {
   sessionStorage.clear();
   resetNewVersion();
   reload.mockClear();
+  isReady.mockReset();
+  isReady.mockResolvedValue(true);
 });
 
 afterEach(() => {
@@ -43,7 +53,7 @@ function setHidden(isHidden: boolean) {
   });
 }
 
-function open(versions: string[], before?: () => void) {
+async function open(versions: string[], before?: () => void) {
   renderHook(
     () => {
       useReloadOnNewVersion();
@@ -55,6 +65,12 @@ function open(versions: string[], before?: () => void) {
   act(() => {
     for (const v of versions) noteServerVersion(v);
   });
+  await settle();
+}
+
+// Lets the readiness answer (a promise) arrive; it changes nothing on screen.
+async function settle() {
+  for (let turn = 0; turn < 5; turn++) await Promise.resolve();
 }
 
 const wait = (ms: number) => {
@@ -68,17 +84,17 @@ describe('reload on a new version', () => {
     { name: 'same version does not reload', versions: ['1'], calls: 1 - 1 },
     { name: 'a new version on an idle screen reloads once', versions: ['2'], calls: 1 },
     { name: 'the new version said again still reloads once', versions: ['2', '2'], calls: 1 },
-  ])('$name', ({ versions, calls }) => {
-    open(versions);
+  ])('$name', async ({ versions, calls }) => {
+    await open(versions);
     wait(60_000);
     wait(60_000);
     expect(reload).toHaveBeenCalledTimes(calls);
   });
 
-  it('waits while a dialog is open, then reloads', () => {
+  it('waits while a dialog is open, then reloads', async () => {
     const dialog = document.createElement('div');
     dialog.setAttribute('role', 'dialog');
-    open(['2'], () => {
+    await open(['2'], () => {
       document.body.append(dialog);
     });
     wait(90_000);
@@ -88,9 +104,9 @@ describe('reload on a new version', () => {
     expect(reload).toHaveBeenCalledTimes(1);
   });
 
-  it('waits while a text field has focus', () => {
+  it('waits while a text field has focus', async () => {
     const input = document.createElement('input');
-    open(['2'], () => {
+    await open(['2'], () => {
       document.body.append(input);
       input.focus();
     });
@@ -101,10 +117,10 @@ describe('reload on a new version', () => {
     expect(reload).toHaveBeenCalledTimes(1);
   });
 
-  it('waits while typing and while arranging', () => {
+  it('waits while typing and while arranging', async () => {
     const handle = document.createElement('div');
     handle.dataset['ownDrag'] = '';
-    open(['2'], () => {
+    await open(['2'], () => {
       document.body.append(handle);
     });
     wait(60_000);
@@ -117,16 +133,16 @@ describe('reload on a new version', () => {
     expect(reload).toHaveBeenCalledTimes(1);
   });
 
-  it('does not loop when the versions still differ after a reload', () => {
+  it('does not loop when the versions still differ after a reload', async () => {
     sessionStorage.setItem('homedashboard.reloadedFor', '2');
-    open(['2']);
+    await open(['2']);
     wait(120_000);
     expect(reload).not.toHaveBeenCalled();
   });
 });
 
 describe('reload on a new version, wherever the reader is', () => {
-  it('reloads at once when the reader moves to another page', () => {
+  it('reloads at once when the reader moves to another page', async () => {
     const view = renderHook(
       ({ path }) => {
         useReloadOnNewVersion(path);
@@ -138,6 +154,7 @@ describe('reload on a new version, wherever the reader is', () => {
       noteServerVersion('2');
       document.dispatchEvent(new Event('pointerdown'));
     });
+    await settle();
     view.rerender({ path: '/admin' });
     expect(reload).toHaveBeenCalledTimes(1);
   });
@@ -161,7 +178,7 @@ describe('reload on a new version, wherever the reader is', () => {
         };
       },
     },
-  ])('waits on moving while $name, then reloads when it is over', ({ busy }) => {
+  ])('waits on moving while $name, then reloads when it is over', async ({ busy }) => {
     const view = renderHook(
       ({ path }) => {
         useReloadOnNewVersion(path);
@@ -172,6 +189,7 @@ describe('reload on a new version, wherever the reader is', () => {
     act(() => {
       noteServerVersion('2');
     });
+    await settle();
     const done = busy();
     view.rerender({ path: '/admin' });
     expect(reload).not.toHaveBeenCalled();
@@ -194,8 +212,8 @@ describe('reload on a new version, wherever the reader is', () => {
     expect(reload).not.toHaveBeenCalled();
   });
 
-  it('reloads a page nobody can see without waiting out the quiet rule', () => {
-    open(['2'], () => {
+  it('reloads a page nobody can see without waiting out the quiet rule', async () => {
+    await open(['2'], () => {
       document.dispatchEvent(new Event('keydown'));
     });
     act(() => {
@@ -205,10 +223,10 @@ describe('reload on a new version, wherever the reader is', () => {
     expect(reload).toHaveBeenCalledTimes(1);
   });
 
-  it('offers Update after a minute of waiting', () => {
+  it('offers Update after a minute of waiting', async () => {
     const input = document.createElement('input');
     const overdue = renderHook(() => useIsUpdateOverdue());
-    open(['2'], () => {
+    await open(['2'], () => {
       document.body.append(input);
       input.focus();
     });
@@ -219,7 +237,7 @@ describe('reload on a new version, wherever the reader is', () => {
     expect(reload).not.toHaveBeenCalled();
   });
 
-  it('knows its own version from the page, so the first word from a new server counts', () => {
+  it('knows its own version from the page, so the first word from a new server counts', async () => {
     const meta = document.createElement('meta');
     meta.name = 'app-version';
     meta.content = 'old';
@@ -235,6 +253,7 @@ describe('reload on a new version, wherever the reader is', () => {
     act(() => {
       noteServerVersion('new');
     });
+    await settle();
     expect(versions.result.current).toEqual({ page: 'old', server: 'new' });
     wait(60_000);
     expect(reload).toHaveBeenCalledTimes(1);
@@ -257,4 +276,155 @@ describe('reload on a new version, wherever the reader is', () => {
     expect(asked).toBe(1);
     expect(versions.result.current).toEqual({ page: '1', server: '2' });
   });
+});
+
+describe('reload only onto a version whose files came whole', () => {
+  it('stays on this page while the new version is never ready, trying less and less often', async () => {
+    const tries: number[] = [];
+    isReady.mockImplementation(() => {
+      tries.push(elapsed);
+      return Promise.resolve(false);
+    });
+    let elapsed = 0;
+    await open(['2']);
+    // Checked every 5 seconds for 20 minutes.
+    while (elapsed < 20 * 60_000) {
+      elapsed += 5000;
+      wait(5000);
+      await settle();
+    }
+    expect(reload).not.toHaveBeenCalled();
+    // 15 s, then a minute, then five minutes each time.
+    expect(tries).toEqual([0, 15_000, 75_000, 375_000, 675_000, 975_000]);
+    isReady.mockResolvedValue(true);
+    for (let step = 0; step < 60; step++) {
+      wait(5000);
+      await settle();
+    }
+    expect(reload).toHaveBeenCalledOnce();
+  });
+
+  it('does not reload on moving to another page before the version is ready', async () => {
+    isReady.mockResolvedValue(false);
+    const view = renderHook(
+      ({ path }) => {
+        useReloadOnNewVersion(path);
+      },
+      { initialProps: { path: '/today' }, wrapper },
+    );
+    noteServerVersion('1');
+    act(() => {
+      noteServerVersion('2');
+    });
+    await settle();
+    view.rerender({ path: '/admin' });
+    expect(reload).not.toHaveBeenCalled();
+  });
+
+  it('Update tapped before the version is ready reloads the moment it is', async () => {
+    let answer: ((isReady: boolean) => void) | undefined;
+    // eslint-disable-next-line unicorn/prefer-promise-with-resolvers -- the TypeScript lib here (ES2023) has no Promise.withResolvers
+    const held = new Promise<boolean>((resolve) => {
+      answer = resolve;
+    });
+    isReady.mockReturnValue(held);
+    await open(['2'], () => {
+      document.dispatchEvent(new Event('keydown'));
+    });
+    const status = renderHook(() => useUpdateStatus());
+    expect(status.result.current).toBe('idle');
+    act(() => {
+      updateNow();
+    });
+    expect(status.result.current).toBe('getting');
+    expect(reload).not.toHaveBeenCalled();
+    answer?.(true);
+    await settle();
+    expect(reload).toHaveBeenCalledOnce();
+  });
+
+  it('Update tapped while tries are spaced out tries again at once', async () => {
+    isReady.mockResolvedValue(false);
+    await open(['2']);
+    wait(5000);
+    await settle();
+    expect(isReady).toHaveBeenCalledTimes(1);
+    isReady.mockResolvedValue(true);
+    act(() => {
+      updateNow();
+    });
+    await settle();
+    expect(isReady).toHaveBeenCalledTimes(2);
+    expect(reload).toHaveBeenCalledOnce();
+  });
+
+  it('Update says it failed when its try does not bring the version whole, and tries again on a tap', async () => {
+    isReady.mockResolvedValue(false);
+    await open(['2']);
+    wait(5000);
+    await settle();
+    const status = renderHook(() => useUpdateStatus());
+    act(() => {
+      updateNow();
+    });
+    expect(status.result.current).toBe('getting');
+    await act(async () => {
+      await settle();
+    });
+    expect(status.result.current).toBe('failed');
+    isReady.mockResolvedValue(true);
+    act(() => {
+      updateNow();
+    });
+    expect(status.result.current).toBe('getting');
+    await settle();
+    expect(reload).toHaveBeenCalledOnce();
+  });
+
+  it.each([
+    {
+      name: 'a dialog opens',
+      busy: () => {
+        const pad = document.createElement('div');
+        pad.setAttribute('role', 'dialog');
+        document.body.append(pad);
+        return () => {
+          pad.remove();
+        };
+      },
+    },
+    {
+      name: 'a write starts',
+      busy: () => {
+        const writes = vi.spyOn(queries.client, 'isMutating').mockReturnValue(1);
+        return () => writes.mockReturnValue(0);
+      },
+    },
+  ])(
+    'Update tapped, then $name before it is ready: no reload until that is over',
+    async ({ busy }) => {
+      let answer: ((isReady: boolean) => void) | undefined;
+      // eslint-disable-next-line unicorn/prefer-promise-with-resolvers -- the TypeScript lib here (ES2023) has no Promise.withResolvers
+      const held = new Promise<boolean>((resolve) => {
+        answer = resolve;
+      });
+      isReady.mockReturnValue(held);
+      await open(['2']);
+      const status = renderHook(() => useUpdateStatus());
+      act(() => {
+        updateNow();
+      });
+      const done = busy();
+      answer?.(true);
+      await settle();
+      wait(60_000);
+      expect(reload).not.toHaveBeenCalled();
+      expect(status.result.current).toBe('getting');
+      done();
+      // The tap asked for it: no wait for a quiet half minute, only the next check.
+      document.dispatchEvent(new Event('keydown'));
+      wait(5000);
+      expect(reload).toHaveBeenCalledOnce();
+    },
+  );
 });

@@ -1,4 +1,4 @@
-/* A surface resets the text colours, so a white row inside a coloured block reads normally. */
+/* A surface resets the text colors, so a white row inside a colored block reads normally. */
 .root {
   --mantine-color-text: var(--wall-text);
   --mantine-color-dimmed: var(--wall-dimmed);
@@ -53,7 +53,7 @@
     border-color: transparent;
   }
 
-  /* A dashed place sits on whatever tile it is in, so it reads in that tile's colours, dark or light. */
+  /* A dashed place sits on whatever tile it is in, so it reads in that tile's colors, dark or light. */
   &[data-variant='dashed'] {
     --mantine-color-text: inherit;
     --mantine-color-dimmed: inherit;

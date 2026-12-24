@@ -11,6 +11,7 @@ describe('modules', () => {
       'Chores',
       'Meals',
       'Goals',
+      'Fitness',
       'House',
       'Movies',
       'Money',

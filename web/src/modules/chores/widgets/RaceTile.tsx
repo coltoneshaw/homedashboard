@@ -39,7 +39,14 @@ function width(row: RaceRow, rows: readonly RaceRow[]): number {
 
 function Place({ row }: { row: RaceRow }) {
   return (
-    <Title order={3} w="1.5em" ta="center" aria-label={row.place ? ordinal(row.place) : undefined}>
+    <Title
+      order={3}
+      isHeading={false}
+      w="1.5em"
+      ta="center"
+      role="img"
+      aria-label={row.place ? ordinal(row.place) : undefined}
+    >
       {row.place ?? ''}
     </Title>
   );
@@ -70,14 +77,20 @@ function Smallest({ rows }: { rows: readonly RaceRow[] }) {
       <Group wrap="nowrap" gap="sm">
         {lead ? <PersonAvatar name={lead.name} color={lead.color} size="md" /> : null}
         <Stack gap={0} miw={0}>
-          <Title order={3}>{leadWords(rows)}</Title>
+          <Title order={3} isHeading={false}>
+            {leadWords(rows)}
+          </Title>
           {change ? <Text size="sm">{change}</Text> : null}
         </Stack>
       </Group>
       {lead ? (
         <Group gap="sm" align="baseline" wrap="nowrap">
-          <Title order={1}>{lead.stars}</Title>
-          <Title order={3}>★</Title>
+          <Title order={1} isHeading={false}>
+            {lead.stars}
+          </Title>
+          <Title order={3} isHeading={false}>
+            ★
+          </Title>
         </Group>
       ) : null}
       <FitList

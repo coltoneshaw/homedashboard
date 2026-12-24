@@ -39,9 +39,11 @@ interface FitListProperties<Item> {
   across on a phone. Poster is for cards of a fixed picture shape, such as film
   posters: each card is 9 to 12em wide, packed from the left and never
   stretched across the row, so a few cards do not grow huge. Use it instead of
-  narrow when the card is a picture whose height follows its width.
+  narrow when the card is a picture whose height follows its width. Pair puts
+  two across while each card has 10em and one when not, never more: for cards
+  of a short name and a state, such as rooms.
   */
-  cardWidth?: 'wide' | 'narrow' | 'poster';
+  cardWidth?: 'wide' | 'narrow' | 'poster' | 'pair';
   /**
   Rows with no gap between them: one line of words each.
   */
@@ -91,6 +93,7 @@ export function FitList<Item>({
           tight: isTight,
           narrow: isCards && cardWidth === 'narrow',
           poster: isCards && cardWidth === 'poster',
+          pair: isCards && cardWidth === 'pair',
         }}
       >
         {items.slice(0, count).map((item) => (
