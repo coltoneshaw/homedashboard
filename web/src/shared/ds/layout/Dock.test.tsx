@@ -54,7 +54,7 @@ function renderDock({
 
 // What the controls beside the links take at each fold step: the wider the
 // dock's controls, the less room the links have.
-const controlsAt = [900, 800, 700, 600, 500, 400, 300];
+const controlsAt = [900, 700, 600, 500, 300, 250];
 
 // A dock `row` wide. Every page link is 100 wide and the controls take what
 // `controlsAt` says for the step the dock is on, so each row settles on a
@@ -209,63 +209,13 @@ describe('Dock', () => {
 
   // The row that settles on each step (see controlsAt), and what a user sees there. Four page links stay in the row at every step: the controls fold on before a link goes under More.
   const steps = [
-    {
-      step: 0,
-      row: 1400,
-      inDock: ['Today', 'Goals', 'Meals', 'Money'],
-      voice: 'words',
-      more: 'none',
-      linksQuiet: false,
-    },
-    {
-      step: 1,
-      row: 1250,
-      inDock: ['Today', 'Goals', 'Meals', 'Money'],
-      voice: 'icons',
-      more: 'none',
-      linksQuiet: false,
-    },
-    {
-      step: 2,
-      row: 1150,
-      inDock: ['Today', 'Goals', 'Meals', 'Money'],
-      voice: 'icons',
-      more: 'none',
-      linksQuiet: false,
-    },
-    {
-      step: 3,
-      row: 1050,
-      inDock: ['Today', 'Goals', 'Meals', 'Money'],
-      voice: 'icons',
-      more: 'none',
-      linksQuiet: false,
-    },
-    {
-      step: 4,
-      row: 950,
-      inDock: ['Today', 'Goals', 'Meals', 'Money'],
-      voice: 'icons',
-      more: 'none',
-      linksQuiet: false,
-    },
-    {
-      step: 5,
-      row: 850,
-      inDock: ['Today', 'Goals', 'Meals', 'Money'],
-      voice: 'more',
-      more: 'icon',
-      linksQuiet: false,
-    },
-    {
-      step: 6,
-      row: 750,
-      inDock: ['Today', 'Goals', 'Meals', 'Money'],
-      voice: 'more',
-      more: 'icon',
-      linksQuiet: true,
-    },
-  ] as const;
+    { step: 0, row: 1400, voice: 'icons', more: 'none', linksQuiet: false },
+    { step: 1, row: 1200, voice: 'icons', more: 'none', linksQuiet: false },
+    { step: 2, row: 1050, voice: 'icons', more: 'none', linksQuiet: false },
+    { step: 3, row: 950, voice: 'icons', more: 'none', linksQuiet: false },
+    { step: 4, row: 850, voice: 'more', more: 'tab', linksQuiet: false },
+    { step: 5, row: 775, voice: 'more', more: 'tab', linksQuiet: true },
+  ].map((each) => ({ ...each, inDock: ['Today', 'Goals', 'Meals', 'Money'] }));
   const whos = [
     { who: 'a parent', here: { personId: 11 }, words: 'Alex', isHere: true },
     {
@@ -309,7 +259,7 @@ describe('Dock', () => {
         expect(links).toEqual(inDock);
 
         // "Tap your face" goes with the first fold; the pill's name is drawn until the faces get smaller, and read out always.
-        const isWordShown = isHere ? step < DOCK_STEPS.smallerFaces : voice === 'words';
+        const isWordShown = step < (isHere ? DOCK_STEPS.smallerFaces : DOCK_STEPS.quietHint);
         if (isWordShown) expect(within(dock).getByText(words)).toBeInTheDocument();
         else expect(within(dock).queryByText(words)).not.toBeInTheDocument();
         const pill = within(dock).queryByRole('button', { name: `Signed in: ${words}` });
@@ -320,10 +270,14 @@ describe('Dock', () => {
         const talk = within(dock).queryByRole('button', { name: 'Talk to me' });
         if (voice === 'more') expect(talk).not.toBeInTheDocument();
         else expect(talk).toBeInTheDocument();
+        // More is a tab: its word is under its dots in the visible row, and goes quiet with the other tabs' words.
+        const visibleRow = dock.querySelector<HTMLElement>('[data-step]');
+        const moreWord = within(visibleRow ?? dock).queryByText('More');
+        if (more === 'none') expect(moreWord).not.toBeInTheDocument();
+        else expect(moreWord?.closest('.mantine-VisuallyHidden-root') !== null).toBe(linksQuiet);
         const moreButton = within(dock).queryByRole('button', { name: /^More/ });
         if (more === 'none') expect(moreButton).not.toBeInTheDocument();
         else expect(moreButton).toBeInTheDocument();
-        expect(within(dock).queryByText('More')).not.toBeInTheDocument();
 
         // The link words are still read aloud once they are hidden.
         for (const link of within(dock).queryAllByRole('link')) {
@@ -516,8 +470,8 @@ describe('Dock with room', () => {
   const widths = [
     [1440, 0],
     [1280, 0],
-    [1100, 2],
-    [1024, 3],
+    [1100, 1],
+    [1000, 2],
   ] as const;
   it.each(
     widths.flatMap(([width, step]) =>
@@ -591,5 +545,97 @@ describe('a screen about to be opened', () => {
       }),
     );
     expect(onIntent).toHaveBeenCalledWith('/today');
+  });
+});
+
+describe('Dock and boards a parent made', () => {
+  it('draws a button item as a button and keeps an isMore item under More', async () => {
+    const user = userEvent.setup();
+    const onPress = vi.fn();
+    renderUi(
+      <Dock
+        active="/today"
+        items={[
+          { to: '/today', label: 'Today', icon: IconSun },
+          { to: '/new-board', label: 'New board', icon: IconTarget, onPress },
+          { to: '/boards/far', label: 'Far board', icon: IconTarget, isMore: true },
+        ]}
+        people={family}
+        isReading={false}
+        onToggleReading={vi.fn()}
+        onTalk={vi.fn()}
+      />,
+    );
+    const dock = screen.getByRole('navigation', { name: 'Screens' });
+    await user.click(within(dock).getByRole('button', { name: /New board/ }));
+    expect(onPress).toHaveBeenCalledOnce();
+    expect(within(dock).queryByRole('link', { name: /Far board/ })).not.toBeInTheDocument();
+    await user.click(within(dock).getByRole('button', { name: /More/ }));
+    expect(await screen.findByRole('link', { name: /Far board/ })).toBeInTheDocument();
+  });
+});
+
+describe('Dock voice buttons and More', () => {
+  it('draws Talk to me and Read to me only when the screen gives them something to do', () => {
+    renderUi(
+      <Dock
+        active="/today"
+        items={[{ to: '/today', label: 'Today', icon: IconSun }]}
+        people={family}
+      />,
+    );
+    expect(screen.queryByRole('button', { name: 'Talk to me' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Read to me' })).not.toBeInTheDocument();
+    cleanup();
+    renderUi(
+      <Dock
+        active="/today"
+        items={[{ to: '/today', label: 'Today', icon: IconSun }]}
+        people={family}
+        onTalk={vi.fn()}
+        onToggleReading={vi.fn()}
+      />,
+    );
+    // Icons only: no words on the buttons.
+    expect(screen.getByRole('button', { name: 'Talk to me' })).toHaveTextContent('');
+    expect(screen.getByRole('button', { name: 'Read to me' })).toHaveTextContent('');
+  });
+
+  it('puts More after the last tab and before the faces', () => {
+    renderUi(
+      <Dock
+        active="/today"
+        items={[
+          { to: '/today', label: 'Today', icon: IconSun },
+          { to: '/boards/far', label: 'Far board', icon: IconTarget, isMore: true },
+        ]}
+        people={family}
+      />,
+    );
+    const dock = screen.getByRole('navigation', { name: 'Screens' });
+    const today = within(dock).getByRole('link', { name: 'Today' });
+    const more = within(dock).getByRole('button', { name: /^More/ });
+    const face = within(dock).getByRole('button', { name: 'Alex' });
+    expect(today.compareDocumentPosition(more) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(more.compareDocumentPosition(face) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it('lights More when the page on screen is under it', () => {
+    renderUi(
+      <Dock
+        active="/boards/far"
+        items={[
+          { to: '/today', label: 'Today', icon: IconSun },
+          { to: '/boards/far', label: 'Far board', icon: IconTarget, isMore: true },
+        ]}
+        people={family}
+      />,
+    );
+    const dock = screen.getByRole('navigation', { name: 'Screens' });
+    expect(within(dock).getByRole('button', { name: /^More/ })).toHaveAttribute(
+      'aria-current',
+      'page',
+    );
+    expect(within(dock).getByRole('link', { name: 'Today' })).not.toHaveAttribute('aria-current');
   });
 });

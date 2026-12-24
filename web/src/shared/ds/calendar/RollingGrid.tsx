@@ -1,3 +1,4 @@
+import { MONTHS } from '@/lib/dates';
 import { MonthDays } from './MonthDays';
 import type { MonthDay, MonthLine } from './MonthDays';
 
@@ -17,8 +18,6 @@ interface RollingGridProperties {
   onAdd?: (day: string) => void;
 }
 
-const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-
 /**
 A run of whole weeks from a Monday, laid out like the month: every day the
 same size, today marked, a month's name under each first day. It is the
@@ -28,7 +27,9 @@ weeks that are over.
 export function RollingGrid({ weeks, lines, onPick, onAdd }: RollingGridProperties) {
   const named = weeks.map((week) =>
     week.map((day) =>
-      day.day === 1 ? { ...day, monthLabel: months[Number(day.date.slice(5, 7)) - 1] ?? '' } : day,
+      day.day === 1
+        ? { ...day, monthLabel: MONTHS.short[Number(day.date.slice(5, 7)) - 1] ?? '' }
+        : day,
     ),
   );
   return (

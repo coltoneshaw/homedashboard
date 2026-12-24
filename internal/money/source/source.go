@@ -46,9 +46,9 @@ type App interface {
 type Reader interface {
 	// Months lists the months the budget has numbers for, in any order.
 	Months(ctx context.Context) ([]dates.Date, error)
-	// Month is every category's numbers in one month. A deleted category
-	// is left out.
-	Month(ctx context.Context, month dates.Date) ([]Category, error)
+	// Month is one month's income and every category's numbers in it. A
+	// deleted category is left out.
+	Month(ctx context.Context, month dates.Date) (Month, error)
 	// Accounts, Payees and Transactions answer from a Cursor: everything
 	// when it is "", or what changed since the read that gave it.
 	Accounts(ctx context.Context, from Cursor) (Batch[Account], error)
@@ -80,6 +80,15 @@ type Batch[T any] struct {
 	Whole bool
 	// Cursor is where the next read starts from.
 	Cursor Cursor
+}
+
+// Month is one month of the budget.
+type Month struct {
+	// IncomeMilli is what came in that month to be budgeted, as the app
+	// counts it: never a transfer between the family's own accounts.
+	IncomeMilli int64
+	// Categories are the month's categories, in no promised order.
+	Categories []Category
 }
 
 // Category is one category in one month.

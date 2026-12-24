@@ -110,6 +110,8 @@ export function choresHousehold() {
     dueSoFar: 2,
     leftThisWeek: 1,
     leftStars: 1,
+    leftToday: 1,
+    canTick: true,
     jobs: [feed],
   };
 

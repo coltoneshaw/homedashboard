@@ -1007,7 +1007,16 @@ export function todoList(overrides: Partial<TodoList> = {}): TodoList {
 }
 
 export function todoNotice(overrides: Partial<TodoNotice> = {}): TodoNotice {
-  return { id: 1, type: 'meals.toBuy', title: '2 to buy', count: 2, ...overrides };
+  return {
+    id: 1,
+    type: 'meals.toBuy',
+    module: 'meals',
+    title: '2 to buy',
+    detail: '',
+    level: 'attention',
+    count: 2,
+    ...overrides,
+  };
 }
 
 /**
@@ -1156,6 +1165,8 @@ export function chorePerson(overrides: Partial<ChorePerson> = {}): ChorePerson {
     dueSoFar: 0,
     leftThisWeek: 0,
     leftStars: 0,
+    leftToday: 0,
+    canTick: true,
     jobs: [],
     ...overrides,
   };
@@ -1776,6 +1787,8 @@ export function moneyCategoryKind(overrides: Partial<MoneyCategoryKind> = {}): M
     byTarget: 'spending',
     target: 'Spent every month',
     chosen: 'target',
+    quietMonths: 0,
+    quiet: false,
     ...overrides,
   };
 }

@@ -5,8 +5,6 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
-	"strings"
-	"unicode"
 
 	"github.com/danielgtaylor/huma/v2"
 
@@ -35,32 +33,18 @@ type oursInput struct {
 	Body wire.SetMealRecipeOurs
 }
 
-// cleanText drops control and invisible format characters (bidi marks among
-// them) and trims the ends.
-func cleanText(s string) string {
-	return strings.TrimSpace(strings.Map(func(r rune) rune {
-		if unicode.IsControl(r) || unicode.Is(unicode.Cf, r) {
-			return -1
-		}
-		return r
-	}, s))
-}
-
 func (s *Service) setOurs(ctx context.Context, in *oursInput) (*recipeOutput, error) {
 	steps := make([]prepStep, 0, len(in.Body.Prep))
 	for i := range in.Body.Prep {
 		p := &in.Body.Prep[i]
-		text := cleanText(p.Text)
+		text := kit.PlainText(p.Text)
 		if text == "" {
 			return nil, kit.Fail(ctx, s.deps.Log, kit.Invalid("A get-ahead step needs words."))
 		}
 		steps = append(steps, prepStep{Text: text, DaysBefore: p.DaysBefore, AtTime: p.AtTime})
 	}
 	if in.Body.CookPersonID != nil {
-		p, err := s.deps.DB.PersonGet(ctx, *in.Body.CookPersonID)
-		if err == nil && !p.Active {
-			err = store.ErrNotFound
-		}
+		_, err := kit.ActivePerson(ctx, s.deps.DB, *in.Body.CookPersonID)
 		if errors.Is(err, store.ErrNotFound) {
 			return nil, kit.Fail(ctx, s.deps.Log, kit.Invalid("That cook is not someone in the family."))
 		}

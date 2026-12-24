@@ -1,21 +1,6 @@
+import { MONTHS } from '@/lib/dates';
 import type { MoneyCategory } from '@/lib/wire';
 import { formatCents } from './amounts';
-
-const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-const MONTH_NAMES = [
-  'January',
-  'February',
-  'March',
-  'April',
-  'May',
-  'June',
-  'July',
-  'August',
-  'September',
-  'October',
-  'November',
-  'December',
-];
 
 function monthIndex(month: string): number {
   return Number(month.slice(5, 7)) - 1;
@@ -25,14 +10,14 @@ function monthIndex(month: string): number {
 A month the API wrote as its first day, in three letters: "Dec".
 */
 export function monthShort(month: string): string {
-  return MONTHS[monthIndex(month)] ?? '';
+  return MONTHS.short[monthIndex(month)] ?? '';
 }
 
 /**
 A month the API wrote as its first day, in full: "December".
 */
 export function monthName(month: string): string {
-  return MONTH_NAMES[monthIndex(month)] ?? '';
+  return MONTHS.long[monthIndex(month)] ?? '';
 }
 
 /**

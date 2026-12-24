@@ -37,6 +37,9 @@ type GoalNew struct {
 	Why        string  `json:"why,omitempty" maxLength:"300"`
 	// Steps are a list's steps, in order; given only for a list.
 	Steps []GoalStepNew `json:"steps,omitempty" maxItems:"100"`
+	// Picked is what was picked for each field of an offered type, at most
+	// 4 KiB as JSON; given only for an offered type.
+	Picked GoalPicked `json:"picked,omitempty"`
 }
 
 // GoalStepNew is one step of a new list.

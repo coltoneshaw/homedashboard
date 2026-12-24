@@ -19,7 +19,18 @@ type sampleLimit struct {
 	budgeted                   int64
 	before                     []int64
 	spends                     [][2]int64
+	// carries keeps what is not spent for the next month, as money put by
+	// for something now and then does: its balance grows month on month.
+	carries bool
 }
+
+// samplePay is what comes in each month: the family is paid on the 1st and
+// the 15th, so this month has half of it until the 15th.
+const samplePay = 7_400_000
+
+// sampleIncome is what came in in each earlier month, the latest first: a
+// year-end bonus came in three months back.
+var sampleIncome = []int64{7_400_000, 7_400_000, 8_150_000, 7_400_000, 7_400_000, 7_400_000}
 
 // samplePot is a category being filled: what it aims for, what it held at
 // the end of each earlier month (the latest first), and what is put in this
@@ -58,6 +69,12 @@ var sampleLimits = []sampleLimit{
 		ref: "s-pocket", groupRef: "sg-family", group: "Family", name: "Pocket money", budgeted: 80_000,
 		before: []int64{80_000, 72_000, 80_000, 64_000, 80_000, 80_000},
 		spends: [][2]int64{{7, 20_000}, {14, 20_000}, {21, 20_000}, {28, 20_000}},
+	},
+	{
+		// Put by for birthdays and Christmas, and not touched since: the
+		// quiet category a parent is asked about in Admin.
+		ref: "s-gifts", groupRef: "sg-family", group: "Family", name: "Gifts", budgeted: 100_000,
+		before: []int64{0, 0, 0, 0, 0, 0}, carries: true,
 	},
 }
 
@@ -99,10 +116,11 @@ var samplePots = []samplePot{
 	},
 }
 
-// Seed writes a sample budget for the wall: five limits with a half year of
-// months and this month's spending day by day, the month ahead of bills and
-// pay days, and two savings pots with a year of growth, so every Money tile
-// has something true to draw. It also
+// Seed writes a sample budget for the wall: six limits with a half year of
+// months and this month's spending day by day (one of them put by and not
+// touched, which Admin asks about), the month ahead of bills and pay days,
+// two savings pots with a year of growth, and what came in each month, so
+// every Money tile has something true to draw. It also
 // writes the visibility rows a parent would keep under Admin, Visibility, so
 // a seeded kid's Money page has a goal and spending money: Fi sees Pocket
 // money and Summer camp, Wren sees Fun, and the family shares the Emergency
@@ -128,7 +146,8 @@ func (s *Service) Seed(ctx context.Context, env *seed.Env) error {
 		return nil
 	}
 	order := 0
-	for _, l := range sampleLimits {
+	for n := range sampleLimits {
+		l := &sampleLimits[n]
 		order++
 		for back := 0; back < 7; back++ {
 			c := category{
@@ -141,6 +160,9 @@ func (s *Service) Seed(ctx context.Context, env *seed.Env) error {
 				c.SpentMilli = l.before[back-1]
 			}
 			c.BalanceMilli = c.BudgetedMilli - c.SpentMilli
+			if l.carries {
+				c.BalanceMilli = l.carried(back, env.Today.Day)
+			}
 			if err := save(&c); err != nil {
 				return err
 			}
@@ -157,6 +179,18 @@ func (s *Service) Seed(ctx context.Context, env *seed.Env) error {
 			if err := saveTransaction(ctx, env.DB, &t, now); err != nil {
 				return fmt.Errorf("money: seed: %w", err)
 			}
+		}
+	}
+	for back := 0; back <= len(sampleIncome); back++ {
+		in := int64(samplePay)
+		switch {
+		case back > 0:
+			in = sampleIncome[back-1]
+		case env.Today.Day < 15:
+			in = samplePay / 2
+		}
+		if err := saveIncome(ctx, env.DB, income{Month: this.AddMonths(-back), IncomeMilli: in}, now); err != nil {
+			return fmt.Errorf("money: seed: %w", err)
 		}
 	}
 	if err := seedBills(ctx, env, now); err != nil {
@@ -216,6 +250,21 @@ func (l *sampleLimit) spentBy(day int) int64 {
 		}
 	}
 	return total
+}
+
+// carried is what a limit that carries holds at the end of a month some
+// months back: everything set aside since the oldest month seeded, less
+// what was spent.
+func (l *sampleLimit) carried(back, today int) int64 {
+	var held int64
+	for month := len(l.before); month >= back; month-- {
+		spent := l.spentBy(today)
+		if month > 0 {
+			spent = l.before[month-1]
+		}
+		held += l.budgeted - spent
+	}
+	return held
 }
 
 // seedVisibility says who sees which sample category, by the same rows the

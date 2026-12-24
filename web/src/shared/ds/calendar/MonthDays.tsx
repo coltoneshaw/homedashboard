@@ -1,5 +1,5 @@
 import { Box, Popover, Stack, UnstyledButton } from '@mantine/core';
-import { shortDay } from '@/lib/dates';
+import { shortDay, WEEKDAYS } from '@/lib/dates';
 import { Text } from '../base/Text';
 import { pick } from '../internal/pick';
 import { useFitting } from '../layout/useFitting';
@@ -53,8 +53,6 @@ interface MonthDaysProperties {
   */
   onAdd?: (day: string) => void;
 }
-
-const weekdays = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 
 /**
 Dates that matter first, at the top of the day; then the rest as they came.
@@ -169,7 +167,7 @@ export function MonthDays({ weeks, lines, onPick, onAdd }: MonthDaysProperties) 
   return (
     <div className={pick(classes, 'root')} data-month-days>
       <div className={pick(classes, 'weekdays')}>
-        {weekdays.map((name) => (
+        {WEEKDAYS.short.map((name) => (
           <Text key={name} size="sm" kind="strong" tone="quiet" ta="center">
             {name}
           </Text>

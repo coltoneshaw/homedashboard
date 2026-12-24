@@ -16,6 +16,7 @@ export { defineGoalOffer } from './goalOffer';
 export { defineGoalTemplate, templateProblems } from './goalTemplate';
 export { defineModule } from './module';
 export type { AdminSection, Module } from './module';
+export { BoardMenu } from './BoardMenu';
 export { BoardPage } from './BoardPage';
 export { BoardSheet } from './BoardSheet';
 export { Page } from './Page';
@@ -51,6 +52,7 @@ export {
   useFinishClaim,
   useSession,
 } from './useSession';
+export { useMadeBoards } from './useMadeBoards';
 export { useShouldShowParentButtons } from './useShouldShowParentButtons';
 export { KidGate } from './KidGate';
 export { useThemes } from './useThemes';

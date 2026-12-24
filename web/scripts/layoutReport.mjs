@@ -51,6 +51,9 @@
 //     or scroll to say so.
 //  2e. empty: a list that fits its rows to the room (FitList) shows no row
 //     while it has some: only its "+N more" line ("6 jobs") is drawn.
+//  2f. over: on a board that fits its window (data-board), a tile's body runs
+//     past its foot. There no fade excuses 2c, 2d or 2f: a tile ends on a
+//     whole row or "+N more", and a sentence fits or is left out whole.
 //  3b. small image: a picture or meal art drawn under 24px either way.
 //  4. sideways: the document is wider than the window.
 //  5. dock: scrolled to the end, the dock's box intersects the lowest tile.
@@ -73,6 +76,9 @@
 //     wholly below what shows. Rows below: on a smaller window, tiles are
 //     wholly below what shows and none is cut at the fold, so nothing says
 //     there is more.
+//     On a board that fits its window (data-board) with its page dots drawn
+//     (a group named Pages), it is listed as a note, not a fault: the board is
+//     pages of whole rows and the dots go to each. With no dots it is a fault.
 //  7c. foot under the dock: scrolled as far as the board goes, a tile's foot
 //     is still under the dock, so it never shows whole.
 //  9. header: the screen's header is taller than a fifth of the window.
@@ -226,6 +232,8 @@ function measure() {
     return false;
   };
 
+  // A board that fits its window: what it promises is stricter (2f, and no fade excuses).
+  const fitted = document.querySelector('[data-board]') !== null;
   for (const tile of tiles) {
     const name = nameOf(tile);
     const t = box(tile);
@@ -293,12 +301,18 @@ function measure() {
         r.right <= c.right + 1
       );
     };
+    // On a board that fits its window (data-board) a fade excuses nothing: a
+    // tile there ends on a whole row or "+N more".
+    const isFaded = (n) =>
+      !fitted &&
+      (style(n).maskImage !== 'none' ||
+        Boolean(style(n).webkitMaskImage && style(n).webkitMaskImage !== 'none'));
     const cued = (n) =>
-      style(n).maskImage !== 'none' ||
-      (style(n).webkitMaskImage && style(n).webkitMaskImage !== 'none') ||
+      isFaded(n) ||
       [...n.querySelectorAll('[data-more]')].some((more) => shown(more) && isWholeIn(more, n));
     // A fade on anything from the line up to the part says the part holds more.
     const isMasked = (el, n) => {
+      if (fitted) return false;
       for (let m = el; m && m !== n.parentElement; m = m.parentElement) {
         const ms = style(m);
         if (ms.maskImage !== 'none' || (ms.webkitMaskImage && ms.webkitMaskImage !== 'none')) {
@@ -403,6 +417,17 @@ function measure() {
         name,
         `hidden: ${inner.scrollHeight - inner.clientHeight}px below the tile's foot, no "+N more" or fade`,
       );
+    } else if (fitted) {
+      // 2f. over: on a board that fits its window, the tile's body runs past
+      // its foot (data-over, which the tile sets itself), so its last row is
+      // cut there, whatever is drawn over it.
+      const over = tile.querySelector('[data-over]');
+      if (over && shown(over)) {
+        add(
+          name,
+          `over: ${over.scrollHeight - over.clientHeight}px past the tile's foot on a fitted board`,
+        );
+      }
     }
     for (const el of [tile, tile.firstElementChild]) {
       if (!el) continue;
@@ -573,9 +598,12 @@ async function measureFold() {
     }
   }
   if (tiles.length === 0) return { faults, notes: [], tiles: 0 };
-  // Only a board fitted to its window rests on whole rows; a page of tiles
-  // that is not a board (a gallery) scrolls freely and is left out.
-  if (!document.querySelector('[data-fitted]')) return { faults, notes: [], tiles: tiles.length };
+  // Every board is measured, fitted to its window or not, so a page that
+  // scrolls and a board that rests on whole rows are judged alike. A page of
+  // tiles that is not a board (a gallery) scrolls freely and is left out.
+  const board = document.querySelector('[data-board]');
+  const boardGrid = document.querySelector('[data-fill]');
+  if (!board && !boardGrid) return { faults, notes: [], tiles: tiles.length };
 
   // What scrolls the tiles: the board's room, a screen that scrolls, or the page.
   const scrolls = (el) => /(auto|scroll)/.test(getComputedStyle(el).overflowY);
@@ -586,7 +614,7 @@ async function measureFold() {
       break;
     }
   }
-  const room = document.querySelector('[data-board]');
+  const room = board ?? boardGrid?.parentElement ?? null;
   const dock = document.querySelector('nav[aria-label="Screens"]');
   const edge = (el) => {
     const s = getComputedStyle(el);
@@ -649,6 +677,13 @@ async function measureFold() {
     }
   };
 
+  const wholeBelow = [];
+  // The page dots beside a board that is pages (BoardPages): how many, when they show.
+  const shownDots = () =>
+    [...document.querySelectorAll('[role="group"][aria-label="Pages"] button')].filter(
+      (dot) => box(dot).width > 0,
+    ).length;
+
   // 7b. rows below with no cue: at the top, tiles wholly under what shows
   // while every tile that shows is whole, so the fold falls on a gap and
   // nothing says there is more. On a wall (1680 wide and 1000 high or more),
@@ -678,6 +713,13 @@ async function measureFold() {
         '(board)',
         `wall hides ${under.length} tiles below the room: ${under.map(nameOf).join(', ').slice(0, 80)}`,
       );
+    } else if (under.length > 0 && !isCutAtFold && shownDots() > 1) {
+      // A board that fits its window is pages of whole rows; its dots say how
+      // many and go to each.
+      wholeBelow.push({
+        tile: '(board)',
+        note: `${under.length} tiles on later pages, ${shownDots()} page dots`,
+      });
     } else if (under.length > 0 && !isCutAtFold) {
       add('(board)', `rows below with no cue: ${under.length} tiles under a whole-row fold`);
     }
@@ -728,7 +770,7 @@ async function measureFold() {
 
   // 10. a note, not a fault: a growing tile (data-grows) that takes more rows
   // than its size, so the board no longer fits its window.
-  const notes = [];
+  const notes = [...wholeBelow];
   const grid = room?.querySelector('[data-fitted]');
   if (grid && room.scrollHeight > room.clientHeight + 1) {
     const fit = Number.parseFloat(grid.style.getPropertyValue('--row-fit')) || 0;

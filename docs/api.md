@@ -333,15 +333,20 @@ Which theme the wall is drawn with is the server's answer, so every screen agree
 ```
 GET /api/v1/themes
 { "active": "christmas", "shown": "",
-  "themes": [ { "key": "everyday" },
-              { "key": "christmas", "run": { "from": { "month": 12, "day": 1 }, "to": { "month": 1, "day": 1 } } } ] }
+  "themes": [ { "key": "everyday", "isCustom": false },
+              { "key": "christmas", "isCustom": false, "run": { "from": { "month": 12, "day": 1 }, "to": { "month": 1, "day": 1 } } },
+              { "key": "custom-3", "isCustom": true, "name": "Our winter", "copiedFrom": "christmas",
+                "look": { "ground": "#eef6ee", "primary": [ten shades], "accent": [ten], "active": [ten],
+                          "banner": { "fill": [ten], "greeting": "Happy holidays" }, "decoration": "lights" } } ] }
 ```
 
 - `active` is the one a parent is showing (`shown`), else the first whose run today is in, else `everyday`.
 - A run is the same days every year, both included, and may cross the new year. `PUT` and `DELETE /themes/{key}/run` set and stop it; Everyday has none.
-- `PUT /themes/shown` picks a theme over the dates and `DELETE /themes/shown` hands the choice back. All four changes need a parent.
-- A change publishes `theme.changed` on the `themes` topic. The day job publishes the same topic at local midnight, which is how a run begins and ends by itself.
-- The keys are `themes.Keys`, held equal to the design system's presets by a test. What a theme looks like is never on the wire.
+- `PUT /themes/shown` picks a theme over the dates and `DELETE /themes/shown` hands the choice back.
+- The presets are `themes.Keys`, held equal to the design system's presets by a test, and their look is the design system's: it is never on the wire.
+- A custom theme is a preset a parent copied and changed. Its key is `custom-<n>`, never a preset's, and its `look` is on the wire in the shape of a `WallPreset` (`web/src/shared/ds/theme/presets.ts`): every color `#rrggbb` in lowercase, each ten-shade color palest first. `POST /themes` copies (`copiedFrom`, `name`, `look`: the preset's look as the screen copied it), `PUT /themes/{key}` replaces the name and look whole, `DELETE /themes/{key}` removes it. A household has at most 12. A name or greeting holding a control or invisible format character (NUL, a newline, a bidi override) is refused, a name may not be a preset's name or key, and two never share a name, whatever the case.
+- The server holds a custom theme legible when it is written, by the rules the design system's test holds the presets to (`internal/themes/legible.go`, contrast at least 4.5 to 1, what is on at least 60 degrees from red, coral, yellow and the accent). A look that fails is a 422 naming the pair: "The active color is too faint on the page." Deleting one that runs by date or is shown now is a 409 saying which. A delete locks the row before it looks, and a pick or a run locks it before it writes, so the two never both land.
+- Every change needs a parent and publishes `theme.changed` on the `themes` topic. The day job publishes the same topic at local midnight, which is how a run begins and ends by itself.
 
 ## 7. What a module's service can bring
 
@@ -383,7 +388,9 @@ A service is built from `home.Deps` (the store, the clock, the bus, the logger, 
 
 ### A person's list
 
-`GET /todos?personId=N` also answers `list`, for the household's today only: with a `date` that is another day, `list` is left out, because the face is always today's. The list is: `left`, `overdue`, `today`, `notices` (each `{id, type, title, count}`) and `comingUp`. `left` is the number on the person's face and is always `len(overdue) + len(today)` plus the `count` of each notice. `comingUp` is open later work, up to 14 days ahead for dated things, and is not in `left`. Done to-dos are in no group. Only notices for that person that everyone is told, from a module that is switched on, count: a notice only parents are told never counts on a face, for any reader. `GET /people`'s `leftCount` comes from the same function (`home.TodoListsFor`), so the two cannot differ. A to-do carries `dueOn` where the source has a day for it (tasks, weekly chores with a weekday, one-off chores) and `givenBy` where the source records who gave it and it was not the person themselves (tasks, goals); chores record no giver. `givenBy` is left out when that person is not in `GET /people`.
+`GET /todos?date=` for a day before today is a parent's, as `GET /chores?date=` is: anyone else is refused (409, `Only a parent can look at another week.`). A to-do whose person is not in `GET /people` (inactive) is left out, and such a person is taken out of `helperIds`. `GET /tasks` likewise leaves out an inactive person's tasks and clears `createdBy` and `doneBy` that name one.
+
+`GET /todos?personId=N` also answers `list`, for the household's today only: with a `date` that is another day, `list` is left out, because the face is always today's. The list is: `left`, `overdue`, `today`, `notices` (each `{id, type, module, title, detail, level, count}`: `module` is the type's prefix, the module it came from) and `comingUp`. `left` is the number on the person's face and is always `len(overdue) + len(today)` plus the `count` of each notice. `comingUp` is open later work, up to 14 days ahead for dated things, and is not in `left`. Done to-dos are in no group. Only notices for that person that everyone is told, from a module that is switched on, count: a notice only parents are told never counts on a face, for any reader. `GET /people`'s `leftCount` comes from the same function (`home.TodoListsFor`), so the two cannot differ. A to-do carries `dueOn` where the source has a day for it (tasks, weekly chores with a weekday, one-off chores) and `givenBy` where the source records who gave it and it was not the person themselves (tasks, goals); chores record no giver. `givenBy` is left out when that person is not in `GET /people`. A done to-do of a task also carries `doneAt` (when it was ticked) and `doneBy` (who tapped: a parent who ticks for a kid is named, not the kid); chores, goals and meal prep leave both out. `doneBy`, like `givenBy`, is left out when that person is not in `GET /people`.
 
 `GET /today/day?personId=N` is one person's day for the household's today: `{date, now, items, isMoreForParents}`. `items` are the events on that person's calendars and the family's (`isFamily`), and tonight's dinner when one is planned (`kind: dinner`, at its serve time or the household's dinner time, `isCook` when that person cooks it), all-day first and then by start. Times are in the household's zone; an event that began yesterday or runs past midnight keeps its real times and the screen clips it. The server sends `now` and times only: the screen marks what is on now and what is next, so a minute tick needs no refetch. Events come only through `home.DaySource` (Calendar), so a calendar the reader may not see is absent and `isMoreForParents` says one was. An event whose words are masked ("Busy", "Appointment") has no `link` and an `id` of `hidden-<date>-<n>`, its place among that day's hidden items, never the entry's or a hash of it. 404 for a person who is not active. The web keys it on the topics `calendar`, `meals` and `today`.
 
@@ -565,6 +572,30 @@ Films come from Seerr and are kept as a cache, never the family's own data (the 
 - **isMoreForParents is the bit `GET /goals` has**, from the same code: true when any goal in Goals was left out for this reader. It reveals only that something in Goals is hidden from them, never which series or how many, and it does not change with the ids asked, so it cannot tell a hidden id from a missing one.
 - **The cost is a fixed number of statements** however many ids are asked: the links and goals are read once, the goals asked for with `id = ANY($1)`, and everything else through the same batch reads a list of goals uses. `store.DB.Statements()` counts them in a test.
 
+### Goals that follow another module's number
+
+A module offers numbers as goals through `home.GoalOffer` (`docs/goals/architecture/04-plugin-seam.md`). Goals keeps a goal made from one with a source (`goal_sources`, one live row per goal) and copies the module's readings into the goal's entries (origin `source`). Goals names no module: an offered type differs from another only by what its offer declares.
+
+| Operation | Who | What |
+|---|---|---|
+| `GET /goal-types` | anyone | The built-in types, then each offered type while its module is on, with `module`, `fields` (`key`, `label`, `help`, `kind` one, many or switch, `isRequired`), `hand` (none or beside) and `audience` (a prefill, never a rule). An offer whose goals only parents may see (`AudienceLocked`, every money offer) is not listed until the platform can write that rule as the goal is made. |
+| `GET /goal-types/{key}/fields/{field}/choices` | a parent | The field's choices as the module shows them to the reader: the module asks `kit.Sees` itself. 404 "That choice list is not there." for a built-in type, a switch or unknown field, or a module that is off. |
+| `POST /goal-types/{key}/check` `{picked}` | a parent | What the module says of a pick: `state`, `detail`, `since`, `suggestedTargetMilli`, `openLabel`, `openUrl`. `kit.Quiet`: it writes nothing. 404 "There is no goal of that type." when the type is not offered now. |
+| `POST /goals` with an offered `typeKey` and `picked` | a parent | Makes the goal and its source, then reads the source once before answering. 409 "Switch that module on to make this goal." and 409 "That goal is not ready yet." (a locked offer). 422: "Pick <label>.", "Pick one <label>.", "That goal type has no such field.", "That is not one of the choices for <label>.", "A picked value is empty or too long.", "That is too much to pick." (over 4 KiB), "That goal type does not keep a number for that.", "That goal type is not paced that way.", the module's own sentence when it cannot read the pick, and "Only a goal that follows another screen takes a pick." on a built-in type. |
+| `GET /goals?module=<id>` | anyone | Only goals whose live source is that module's. |
+
+**What each reader is sent.** `Goal.source` carries `offerKey`, `module`, `state` (ok, partial, missing, or paused while the module is switched off), `hand` and `lastReadAt` to anyone who may see the goal. What a parent picked is on `Goal.source.picked`, parents only; the screen reads it from there. The module's sentence (`detail`), what was picked (`picked`) and where the number is kept up (`openLabel`, `openUrl`) go to a parent only, and so does a fed entry's `detail`: each may name a thing of the module's the reader may not see there. The goal's number and its entries' values are sent as for any goal.
+
+**A module switched off.** Nothing reads its sources and nothing is written or voided: the goal's entries stay as the last read left them, and `state` is sent as `paused` (a parent's `detail` says why; no `openUrl`). It is worked out on each read, never stored. When the module is on again the next run reads the whole range. Scoring a paused goal as of the day it stopped, keeping it off the to-do list, and skipping the days the module cannot answer for come with the seam's lifecycle (04-plugin-seam.md, P7.7).
+
+**A fed entry is the module's.** `DELETE /goal-entries/{id}` on one is 409 "Another screen keeps this entry." for every reader who may see the goal, a parent included: the next read would write it again. It goes when the module no longer has it. Un-ticking a to-do and a list's step voids only what a tick or a step made, so neither reaches one.
+
+**Not on `GoalType` yet.** `isAudienceLocked` and the type's own open link come with the platform's `kit.Show`, together with the locked offers they describe; until then no locked offer is listed.
+
+**Hand entries.** An offer with `hand: none` keeps the number alone: `canLogByHand` is false, `POST /goals/{id}/entries` is 409 "This goal counts what another screen keeps.", and the goal sends no to-do. With `hand: beside` both count, and a new fed entry takes the place of the closest matching hand entry on its track and day (the earliest tick on a goal of days; otherwise the closest value within the offer's `Match`, by default the larger of one step and ten percent). That hand entry is voided with `isSuperseded`, and comes back if the fed entry goes. A live hand entry on a day a fed entry also counts is `isPossibleDuplicate`.
+
+**The job `goals.sources`** runs each minute. An event on the topic of a module that offers goals marks it, and a run reads that module's sources over the last 35 days. A module switched on or off marks every one, and every source is read over its whole range once an hour and after Goals starts, so an older change is copied within the hour. A read takes the source's row lock, asks the module in ranges of at most 400 days, refuses a whole answer that breaks the read contract (a day or person not asked for, a ref empty, too long or given twice, two readings of a level on one day, more than 5,000 readings, an unknown state, a detail over 512 bytes), and makes the goal's fed entries match it: written once per `(source, track, ref)`, changed in place, voided when gone; entries before the first day the module can answer are never voided. A run that changed an entry publishes `goals.sources.read` on `goals`, `todos` and `people`; a run that changed an entry or failed a read is logged (`goals`, kind `sources`) with counts by offer key and never a value or a pick. A failed read writes nothing and is tried again on the next run.
+
 ### Get-ahead steps are to-dos
 
 Planning a day with a recipe (`PUT /meals/plan/{date}`) copies the recipe's prep steps onto that day as rows of their own, each due its days before the dinner (`doOn`, with the time of day if the step has one). A step already past on the day it is planned is not copied. Only the text is copied: editing the recipe's prep or a sync that replaces the recipe leaves every planned day alone.
@@ -573,3 +604,61 @@ Planning a day with a recipe (`PUT /meals/plan/{date}`) copies the recipe's prep
 - **Whose it is.** The person a parent gave it to, else the day's cook (the day's own, else the recipe's usual), else nobody: the family's, which anyone may tick. `PUT /meals/prep/{id}/person` (a parent; a bare wall is `parent_needed`) takes `{personId?}` and gives the step to that person, or back to the cook when left out. It answers 200 with the step as the plan sends it. 404 no such step, 409 the step is ticked, 422 a person who is not in the family. Tells `meals`, `todos`, `people` and puts a line on the person's log.
 - **On the lists.** Steps are the to-do source `mealPrep`: `GET /todos` and a person's list carry the open steps due within 14 days of the day asked for whose dinner is that day or later, and those ticked that day. `due` is late, today or later by `doOn`; `note` says which dinner and, with a time, "By 9 am."
 - **Ticking** is `PUT` and `DELETE /todos/mealPrep/{id}/done`, as for every source: a bare wall is asked which of you (409), a kid ticks only their own steps (403) and the family's, a parent anyone's, and `personId` in the body must be the step's person when it has one (422). Ticking again, or taking back what is not ticked, changes nothing and tells nobody. The line goes on the page of whose step it is, else of who did it. The plan is the family's, so these log lines name no Thing.
+
+## 14. Calendar
+
+### Who an event names
+
+An event names its calendar's person (`personIds`, `sources[].personId`) only while that person is active. A calendar of someone who has left names nobody and is not the family's (`isFamily` false), and `PUT /calendar/feeds/{id}` refuses to give a calendar to them with the same 409 as a person who is not there, "There is no such person." A health calendar's event holds back how it repeats (`repeats`, `repeatCount`) with its place, notes, link and guests.
+
+### Time to leave
+
+A job (`calendar.leave`, every minute) raises an urgent notice of type `calendar.leave` when it is time to leave for an event. There is no endpoint: a parent turns it on in the calendar's settings, `PUT /modules/calendar/settings` with `leaveAlert` (default off) and `leaveMinutes` (5 to 180, default 30; anything else reads as 30). The screens keep `monthView` in the same object, and a save replaces the whole object, so a screen sends all of it back.
+
+- **Which events.** A timed event with a place, on a calendar that is on the wall and shows everything, from `leaveMinutes` before its start until it starts. The calendar must be connected (read through a parent's Google account) and read in the last 45 minutes, three of Google Calendar's 15-minute reads: past that, what is kept may no longer be where or when the event is, so nothing is raised. A seeded calendar is not connected, so it never alerts. Never an all-day event, an event with no place, an event on a calendar that shows only its times, or an event that had already started when the alert was turned on. The same event on two calendars is one alert. An event whose people have all left the family is not alerted.
+- **What it says.** Title `Time to leave for <title>`, detail `<place>, starts 8:20 am`, or `Starts 8:20 am` with no place; the time is on the household's clock. The words are the event's as the wall shows them: a health calendar's event is `Appointment` with no place. Control and format characters are dropped and the title and place are cut to fit (100 and 200 characters). The module's own log line (`calendar.leave` in `GET /logs`) holds counts only, never a title or a place; the person's log holds the notice's title, as for any notice.
+- **Who is told.** Everyone when the wall with nobody signed in may see the event's calendar; the parents for any narrower calendar, one given to named people included. Never wider than who may see the event: a notice cannot yet be addressed to named people, so they are not told. `personId` is the one active person the event is for, and left out when it is for several or for the family.
+- **Once.** It is raised once per event and start (`calendar_leave_alerts`), by the job and after a restart alike; two runs at once raise it once. Dismissed, it stays down for that event and start, whatever else changes; only a new start alerts again. It goes by itself at the start (`expiresAt`). While it is up it follows the event: it is taken down when the event is removed, hidden, disconnected or no longer read, or the alert is turned off, and raised again if the event is due again before it starts (a calendar read again, shown again, or the alert turned back on); when the event's words or who may see it change, it says what the event now says to whom it now may (a calendar shown to fewer people takes it from everyone to the parents; one marked health makes it `Appointment`). A person's dismiss is the only takedown that keeps it down for that start. The table holds the event's id in the notice's subject, not as a foreign key: a row must outlive its event, because the run after an event is removed is what takes its notice down. Rows go a day after the start.
+
+## 15. Fitness
+
+Each parent's training: a plan that repeats every week, the runs and lifts they did, and whether they are on pace. Distances are hundredths of a mile (`hundredthMiles`), weights tenths of a pound (`tenthPounds`), times seconds, a pace seconds per mile. Whole numbers everywhere; the screen divides.
+
+### Who sees it, and who keeps it
+
+- **Only parents are kept.** Fitness has a person for each active parent and nobody else: a kid has no account here, a person who is no longer active is never named on a read, and a write for either is a 409 "Only a parent keeps workouts here."
+- **A person's training is theirs and the parents'.** Each parent is a thing in Admin, Visibility (`fitness.person.<id>`, "Alex's workouts") under a group (`fitness.people`, "Workouts"), both closed until a parent opens them. A reader who may not see a person is sent nothing of them: not in the week, the history or the strength list, not a goal made from it (the offers are parents only), and not the line in their log. One workout or one person asked for by id is a 404, the same as an id nobody has. A list says only `isKept: true` when something was left out for the parents.
+- **Writing is parent only.** `POST /fitness/workouts`, `DELETE /fitness/workouts/{id}` and `PUT /fitness/plan/{personId}` need `auth.CapParent`, and `kit.ActFor` says the signed-in parent may act for that person. Any parent may keep either parent's training (`kit.ActFor`), so a person logs their own by naming themselves while signed in as that parent; a parent at the wall taps their PIN first, as for any parent write. A bare wall, a kid and a read or write token get a 403 `parent_needed`; an admin token may write for anyone.
+
+### The week: `GET /fitness/week?day=`
+
+`day` is any day of the week to read (today when left out). The answer is `{weekOf, people, isKept}`, `weekOf` the Monday. Each of `people` (the parents the reader may see, in the order a parent gave them) is `{personId, plan, days, planned, done, isRestWeek, isOnPace, hundredthMiles, lastWeek}`:
+
+- `plan` is `[{weekday, kind}]`, weekday 1 for Monday to 7, kind `run` or `lift`.
+- `days` is seven `{day, isToday, planned, workouts}`, Monday to Sunday: the kinds planned for it (run first) and the workouts logged on it, oldest first. A screen draws a planned kind that has a workout of its kind as done, one without as still to do, and a day with neither as nothing planned.
+- `planned` is how many sessions the plan has for the week and `done` how many were met. A session is met by any workout of its kind that week: a run on Wednesday covers Tuesday's planned run, and a workout past what the plan asks for raises nothing.
+- `isOnPace` is `done * 7 >= planned * weekday`, with the weekday number of today (Monday 1) in the household's zone: two of three by Thursday. A week that is over asks for all of its sessions and one that has not begun asks for none. A week with nothing planned is a rest week: `isRestWeek` is true, `isOnPace` is false, and the screen says "Rest week".
+- `hundredthMiles` is the miles run in the week. `lastWeek` is `{planned, done}` for the week before, scored the same way: the plan repeats, so a week with nothing done still had its sessions.
+
+### Workouts
+
+- `GET /fitness/workouts?personId=&from=&to=` lists workouts newest first, `{workouts, isKept}`. With neither `from` nor `to` it is today and the 27 days before. A workout is `{id, personId, day, kind, title, hundredthMiles?, seconds?, paceSeconds?, liftCount?, tenthPoundsLifted?}`: the first three for a run, the last two for a lift (the weight of every set times its reps). 404 for a `personId` the reader may not see.
+- `GET /fitness/workouts/{id}` answers `{workout, splits, lifts}`: `splits` is the seconds for each whole mile of a run, `lifts` the exercises of a lift, each `{name, sets: [{reps, tenthPounds}]}`, in order. 404 when the reader may not see whose it is.
+- `POST /fitness/workouts` answers 201 with the same. The body is `{personId, day, kind, title?, hundredthMiles?, seconds?, splits?, lifts?}`. A run needs `hundredthMiles` and `seconds` and may have `splits`, no more than one for each started mile, each 1 second to 2 hours. A lift needs `lifts` and nothing of a run. Each 422 has its own sentence: "That day has not come.", "That day is too long ago." (before 1 January 2000), "A run needs a distance and a time.", "A run has no lifts.", "There are more miles than the run went.", "A mile is between 1 second and 2 hours.", "A lift has no distance, time or miles.", "A lift needs at least one exercise.", "An exercise needs a name.", "An exercise is listed twice." (compared without case). A title and an exercise name are cleaned (control, bidi and zero-width characters and NUL are dropped, then trimmed) before they are checked or kept. It tells `fitness.logged` on `fitness`, and puts "Logged a run" or "Logged a lift" in the person's log with the person's thing set, so a reader who may not see the person is not sent it. No weight, pace or distance is ever logged.
+- `DELETE /fitness/workouts/{id}` is a 204 with its miles and sets, tells `fitness.removed`, and puts "Removed a run" or "Removed a lift" in the person's log under the same thing (the earlier "Logged" line stays: the log is what happened). 404 when there is none.
+
+### The plan: `PUT /fitness/plan/{personId}`
+
+Replaces the person's plan whole with `{days: [{weekday, kind}]}` and answers `{personId, days}`. An empty list is no plan. 422 "A day lists the same kind twice." Two replacements at once take turns (the person's row is locked) and what is kept is one of them whole. It tells `fitness.planned`.
+
+### Strength: `GET /fitness/strength?personId=`
+
+`{lifts, isKept}`: for each exercise a person has done, `{personId, lift, bestTenthPounds, lastTenthPounds, lastDay}`: the heaviest set ever, and the heaviest set of the latest day it was done. Exercises are grouped by the name as it was typed, cleaned.
+
+### Goals
+
+`fitness.miles` (the miles of every run, in miles to two decimals) and `fitness.workouts` (the days with a run or a lift) are offered per person. Both are for the parents alone and locked there: Goals will not make a goal from them that anyone else sees.
+
+### Not here yet
+
+Strava (each parent connects their own, read by a sync) and the StrongLifts import come in a later change in this package.

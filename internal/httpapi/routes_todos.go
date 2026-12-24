@@ -4,6 +4,7 @@ import (
 	"context"
 	"net/http"
 	"slices"
+	"strings"
 
 	"github.com/coltoneshaw/homedashboard/internal/kit"
 
@@ -22,14 +23,29 @@ func (s *Server) registerTodos(api huma.API) {
 		auth.CapWall, kit.Describe("Every source's todos for the date, in the order the wall shows them. With personId and the household's today, the response also has that person's list (what is left, overdue, today, coming up, notices): the same number as their face. For any other date the list is left out, because the face is always today's.")),
 		s.listTodos)
 	huma.Register(api, kit.Op("complete-todo", http.MethodPut, "/todos/{source}/{id}/done", "Tick a todo", "Todos",
-		auth.CapWall, kit.Describe("For today, unless a parent asks for an earlier day (422 otherwise). A parent may send personId to tick for that person on their page: they get the stars or the goal entry and the parent is kept as who tapped. Anyone else may only name themselves."), kit.Touches("todos", "stars", "chores", "goals", "people")),
+		auth.CapWall, kit.Describe("For today, unless a parent asks for an earlier day (422 otherwise). A parent may send personId to tick for that person on their page: they get the stars or the goal entry and the parent is kept as who tapped. Anyone else may only name themselves."), kit.Touches(s.todoTopics()...)),
 		s.completeTodo)
 	huma.Register(api, kit.Op("reopen-todo", http.MethodDelete, "/todos/{source}/{id}/done", "Un-tick a todo", "Todos",
-		auth.CapWall, kit.Describe("Answers 409 when the source refuses, such as stars that are already spent."), kit.Touches("todos", "stars", "chores", "goals", "people")),
+		auth.CapWall, kit.Describe("Answers 409 when the source refuses, such as stars that are already spent."), kit.Touches(s.todoTopics()...)),
 		s.reopenTodo)
 
 	huma.Register(api, kit.Op("get-star-bank", http.MethodGet, "/stars", "The family's star bank", "Stars",
 		auth.CapWall), s.getStarBank)
+}
+
+// todoTopics are what a tick or an un-tick touches: the to-dos, the stars and
+// the people, the chores and the goals, and the module that owns each source
+// (home.Sources.TodoModule), so a screen that ticks one reads its own module
+// again too: the dinner sheet after a meal prep step. A module's topic is its id.
+func (s *Server) todoTopics() []string {
+	topics := []string{"todos", "stars", "chores", "goals", "people"}
+	for _, source := range s.mods.Deps().Src.Todos {
+		module, ok := s.mods.Deps().Src.TodoModule[source.Key()]
+		if ok && !slices.Contains(topics, module) {
+			topics = append(topics, module)
+		}
+	}
+	return topics
 }
 
 // toWireTodo converts a todo for the wire. Every area that sends todos uses
@@ -50,6 +66,10 @@ func toWireTodo(t *home.Todo) wire.Todo {
 	}
 	if t.GivenBy != 0 {
 		out.GivenBy = kit.Ptr(t.GivenBy)
+	}
+	out.DoneAt = t.DoneAt
+	if t.DoneBy != 0 {
+		out.DoneBy = kit.Ptr(t.DoneBy)
 	}
 	return out
 }
@@ -93,6 +113,11 @@ func (s *Server) listTodos(ctx context.Context, in *listTodosInput) (*todosOutpu
 		}
 	}
 	viewer := auth.From(ctx)
+	// A day before today is a parent's, as on GET /chores: the sources answer
+	// that day's jobs with owner, done and stars.
+	if date.Before(local.Today) && !viewer.Parent() {
+		return nil, kit.Fail(ctx, s.log, kit.Refuse("Only a parent can look at another week."))
+	}
 	// For a person on the household's today the list and the items come from
 	// one reading of the sources; any other date has items only.
 	wantList := in.PersonID != 0 && date == local.Today
@@ -106,6 +131,18 @@ func (s *Server) listTodos(ctx context.Context, in *listTodosInput) (*todosOutpu
 	if err != nil {
 		return nil, kit.Fail(ctx, s.log, err)
 	}
+	// A list never tells a reader an id GET /people does not name: an inactive
+	// person is left out as owner, helper, giver and whoever ticked, before
+	// anything is grouped.
+	people, err := s.db.PeopleList(ctx, true)
+	if err != nil {
+		return nil, kit.Fail(ctx, s.log, err)
+	}
+	known := make(map[int64]bool, len(people))
+	for i := range people {
+		known[people[i].ID] = true
+	}
+	todos = onlyKnown(todos, known)
 	var lists map[int64]*home.TodoLists
 	if wantList {
 		if lists, err = home.TodoListsFrom(ctx, s.home, todos, date); err != nil {
@@ -115,40 +152,33 @@ func (s *Server) listTodos(ctx context.Context, in *listTodosInput) (*todosOutpu
 			return t.PersonID != in.PersonID || (in.Source != "" && t.Source != in.Source)
 		})
 	}
-	// A giver is named only when GET /people names them to everyone: an
-	// inactive person is left out, so a list never tells a reader a new id.
-	people, err := s.db.PeopleList(ctx, true)
-	if err != nil {
-		return nil, kit.Fail(ctx, s.log, err)
-	}
-	known := make(map[int64]bool, len(people))
-	for i := range people {
-		known[people[i].ID] = true
-	}
-	dropUnknownGivers(todos, known)
 	out := &todosOutput{Body: wire.TodoList{Date: kit.Date(date), Items: make([]wire.Todo, 0, len(todos))}}
 	for i := range todos {
 		out.Body.Items = append(out.Body.Items, toWireTodo(&todos[i]))
 	}
 	if wantList {
 		l := lists[in.PersonID]
-		if l != nil {
-			for _, group := range [][]home.Todo{l.Overdue, l.Today, l.ComingUp} {
-				dropUnknownGivers(group, known)
-			}
-		}
 		out.Body.List = toWirePersonTodoList(l)
 	}
 	return out, nil
 }
 
-// dropUnknownGivers clears GivenBy on any todo whose giver is not in known.
-func dropUnknownGivers(todos []home.Todo, known map[int64]bool) {
+// onlyKnown leaves out the todos of anyone not in known (person 0 is the
+// family's, a step nobody in particular has), takes such people
+// out of HelperIDs, and clears GivenBy and DoneBy when they name one. It
+// changes todos in place and answers what is left.
+func onlyKnown(todos []home.Todo, known map[int64]bool) []home.Todo {
+	todos = slices.DeleteFunc(todos, func(t home.Todo) bool { return t.PersonID != 0 && !known[t.PersonID] })
 	for i := range todos {
+		todos[i].HelperIDs = slices.DeleteFunc(slices.Clone(todos[i].HelperIDs), func(id int64) bool { return !known[id] })
 		if todos[i].GivenBy != 0 && !known[todos[i].GivenBy] {
 			todos[i].GivenBy = 0
 		}
+		if todos[i].DoneBy != 0 && !known[todos[i].DoneBy] {
+			todos[i].DoneBy = 0
+		}
 	}
+	return todos
 }
 
 // toWirePersonTodoList converts one person's list; a person with nothing has
@@ -170,7 +200,10 @@ func toWirePersonTodoList(l *home.TodoLists) *wire.PersonTodoList {
 	}
 	for i := range l.Notices {
 		n := &l.Notices[i]
-		out.Notices = append(out.Notices, wire.TodoNotice{ID: n.ID, Type: n.Type, Title: n.Title, Count: n.Count})
+		module, _, _ := strings.Cut(n.Type, ".")
+		out.Notices = append(out.Notices, wire.TodoNotice{
+			ID: n.ID, Type: n.Type, Module: module, Title: n.Title, Detail: n.Detail, Level: n.Level, Count: n.Count,
+		})
 	}
 	return out
 }

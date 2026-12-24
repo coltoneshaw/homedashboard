@@ -15,6 +15,11 @@ const (
 	// and when. It holds no category, so giving a child a category never
 	// shows them where the family's money goes.
 	ledgerThing = "money.ledger"
+	// flowThing is money in against money out. It stands on its own and
+	// not under the budget: a share of the family's income says more than
+	// any category does, so giving someone the whole budget does not give
+	// them this.
+	flowThing = "money.flow"
 )
 
 // groupThing names a group of categories, by the budget's own id for it:
@@ -69,7 +74,8 @@ func (s *Service) Things(ctx context.Context) ([]home.Thing, error) {
 		}
 		out = append(out, home.Thing{ID: in[0], Name: c.Name, Parent: in[1]})
 	}
-	out = append(out, home.Thing{ID: ledgerThing, Name: "Transactions and bills"}, home.Thing{ID: accountsThing, Name: "Accounts"})
+	out = append(out, home.Thing{ID: ledgerThing, Name: "Transactions and bills"}, home.Thing{ID: flowThing, Name: "Money in and out"},
+		home.Thing{ID: accountsThing, Name: "Accounts"})
 	for i := range accounts {
 		if !accounts[i].Closed {
 			out = append(out, home.Thing{ID: accountThing(accounts[i].Ref), Name: accounts[i].Name, Parent: accountsThing})

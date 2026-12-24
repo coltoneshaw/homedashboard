@@ -14,10 +14,13 @@ import (
 
 // logPersonIDs is who may log a track as themselves, in family order: the
 // track's person; a shared track's owners who had not left on the day; every
-// active person for a household track. It does not depend on who is asking,
-// so a screen can match it against who is here.
+// active person for a household track. Nobody who is not active. It does not
+// depend on who is asking, so a screen can match it against who is here.
 func logPersonIDs(g goalRow, t trackRow, onGoal []goalPersonRow, people []store.Person, day dates.Date) []int64 {
 	if t.PersonID != nil {
+		if !isActive(people, *t.PersonID) {
+			return []int64{}
+		}
 		return []int64{*t.PersonID}
 	}
 	out := []int64{}
@@ -53,4 +56,9 @@ func canManage(who auth.Principal) bool { return who.Parent() }
 // to log).
 func canLogByHand(g goalRow, t types.Type) bool {
 	return g.Outcome == "" && g.ArchivedAt == nil && t.Log != types.LogNone && t.Hand != types.HandNone
+}
+
+// isActive reports whether a person is in the family and active.
+func isActive(people []store.Person, id int64) bool {
+	return slices.ContainsFunc(people, func(p store.Person) bool { return p.ID == id && p.Active })
 }

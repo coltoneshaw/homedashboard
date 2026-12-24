@@ -1,6 +1,6 @@
 import { Box, Stack, useComputedColorScheme } from '@mantine/core';
 import { useElementSize } from '@mantine/hooks';
-import { useLayoutEffect, useState } from 'react';
+import { useLayoutEffect } from 'react';
 import type { ReactNode } from 'react';
 import { remember } from '@/lib/remembered';
 import { everyday } from '../theme/presets';
@@ -84,7 +84,6 @@ export function WallScreen({
   preset = everyday,
   children,
 }: WallScreenProperties) {
-  const [isReading, setIsReading] = useState(false);
   const { ref: bandReference, height: bandHeight } = useElementSize<HTMLDivElement>();
   return (
     <ThemedMantine surface={preset}>
@@ -107,11 +106,6 @@ export function WallScreen({
             items={nav}
             {...(onIntent && { onIntent })}
             people={people}
-            isReading={isReading}
-            onToggleReading={() => {
-              setIsReading((previous) => !previous);
-            }}
-            onTalk={() => undefined}
             {...(faces ? { faces } : {})}
             {...(here ? { here } : {})}
           />

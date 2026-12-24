@@ -6,7 +6,8 @@ import { useNow, WidgetTile } from '@/shared/board';
 import type { WidgetProperties } from '@/shared/board';
 import { Icon, Text, tileSpan, Title } from '@/shared/ds';
 import type { TileSize } from '@/shared/ds';
-import { addDays, daysBetween, longDay, weekdayName, weekdayOf } from '@/lib/dates';
+import { clampPercent } from '@/lib/math';
+import { addDays, clockOfMinutes, daysBetween, longDay, weekdayName, weekdayOf } from '@/lib/dates';
 import classes from './ClockTile.module.css';
 import { daylightFrom, sampleDaylight, useSun } from './daylight';
 import type { Daylight } from './daylight';
@@ -33,11 +34,7 @@ const pad = (value: number) => String(value).padStart(2, '0');
 function clockWords(minutes: number, hours: '12' | '24') {
   const h = Math.floor(minutes / 60) % 24;
   const m = pad(minutes % 60);
-  if (hours === '24') return { time: `${pad(h)}:${m}`, period: '' };
-  return {
-    time: `${h % 12 === 0 ? 12 : h % 12}:${m}`,
-    period: h < 12 ? 'am' : 'pm',
-  };
+  return hours === '24' ? { time: `${pad(h)}:${m}`, period: '' } : clockOfMinutes(minutes);
 }
 
 /**
@@ -78,7 +75,7 @@ function DaylightBar({
   hours: '12' | '24';
 }) {
   const span = daylight.sunset - daylight.sunrise;
-  const through = Math.min(100, Math.max(0, ((now - daylight.sunrise) / span) * 100));
+  const through = clampPercent(((now - daylight.sunrise) / span) * 100);
   const left = Math.max(0, daylight.sunset - Math.max(now, daylight.sunrise));
   const rise = clockWords(daylight.sunrise, hours);
   const set = clockWords(daylight.sunset, hours);
