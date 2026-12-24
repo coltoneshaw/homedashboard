@@ -400,7 +400,9 @@ func (s *Server) recordRequest(
 ) {
 	op, method := req.Operation(), req.Method()
 	_, changes := kit.ToldBy(op)
-	read := method == http.MethodGet || method == http.MethodHead || method == http.MethodOptions
+	read := kit.OnlyReads(op)
+	// A route marked kit.Reads is a read to the log, a reader leaving included.
+	note.Read = note.Read || read
 	if read && !changes && status < http.StatusInternalServerError {
 		return
 	}

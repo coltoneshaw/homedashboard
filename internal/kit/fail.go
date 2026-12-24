@@ -162,6 +162,38 @@ func Fail(ctx context.Context, log *slog.Logger, err error) error {
 // with it.
 func TryLater(sentence string) error { return huma.Error429TooManyRequests(sentence) }
 
+// TryLaterAs is TryLaterAfter with a problem type, for a screen that must tell
+// this 429 from another of the same route without reading the sentence. The
+// type is fixed lowercase snake_case in code and is held to the rules of
+// RefuseAs: a bad one answers a plain 500 logged at ERROR with the caller
+// named. Fail answers 429 with the type and Retry-After.
+func TryLaterAs(problemType, sentence string, wait time.Duration) error {
+	if why := badTypeReason(problemType); why != "" {
+		return badTypeError{Type: problemType, Why: why, Caller: callerOf(2)}
+	}
+	return huma.ErrorWithHeaders(typed(huma.Error429TooManyRequests(sentence), problemType),
+		http.Header{"Retry-After": {strconv.Itoa(int(math.Ceil(wait.Seconds())))}})
+}
+
+// Unavailable is a "not working right now": something the route needs is
+// down, with a sentence for the person at the screen that names no host and
+// quotes nothing the outside system said. The type is as in TryLaterAs. Fail
+// answers 503 with it.
+func Unavailable(problemType, sentence string) error {
+	if why := badTypeReason(problemType); why != "" {
+		return badTypeError{Type: problemType, Why: why, Caller: callerOf(2)}
+	}
+	return typed(huma.Error503ServiceUnavailable(sentence), problemType)
+}
+
+// typed puts a problem type on a huma error.
+func typed(err error, problemType string) error {
+	if model, ok := errors.AsType[*huma.ErrorModel](err); ok {
+		model.Type = problemType
+	}
+	return err
+}
+
 // refusedError is the 409 for a refusal, carrying its problem type if it has one.
 func refusedError(r home.Refused) error {
 	e, ok := huma.Error409Conflict(r.Msg).(*huma.ErrorModel)
