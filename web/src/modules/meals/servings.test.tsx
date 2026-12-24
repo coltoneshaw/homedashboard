@@ -5,7 +5,7 @@ import { planStub, recipeDay } from '@/test/mealsPlan';
 import { renderModule } from '@/test/renderUi';
 import { refuse } from '@/test/stubApi';
 import type { Stubs } from '@/test/stubApi';
-import { mealRecipe } from '@/test/wireFixtures';
+import { mealPlanDay, mealRecipe } from '@/test/wireFixtures';
 import { mealsModule } from './module';
 
 interface Put {
@@ -37,10 +37,15 @@ async function openSheet({
       'GET /meals/recipes/{id}': ({ query }) =>
         mealRecipe({ servings: Number(query.get('servings') ?? kept.servings) }),
       'PUT /meals/plan/{date}/servings': (request) => {
-        sent.push({ date: request.path.date, servings: request.body.servings });
+        sent.push({ date: request.path['date'] ?? '', servings: request.body.servings });
         if (answer) return answer(request);
         kept.servings = request.body.servings;
-        return recipeDay({ title: 'Pasta bake', recipeId: 1, servings: kept.servings });
+        return mealPlanDay({
+          date: request.path['date'] ?? '',
+          title: 'Pasta bake',
+          recipeId: 1,
+          servings: kept.servings,
+        });
       },
     },
   });
