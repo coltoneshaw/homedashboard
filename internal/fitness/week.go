@@ -8,15 +8,18 @@ import (
 
 // The two kinds of session.
 const (
-	kindRun  = "run"
-	kindLift = "lift"
+	kindRun   = "run"
+	kindLift  = "lift"
+	kindOther = "other"
 )
 
 // score is how many sessions a plan has in a week and how many of them
 // were met. A session is met by any workout of its kind that week, so a
 // run on Wednesday covers Tuesday's planned run, and a workout past what
-// the plan asks for raises nothing.
+// the plan asks for raises nothing. An other session that counts toward the
+// plan stands in for one planned session of its own day (see standIns).
 func score(plan []planDay, workouts []workout) (planned, done int) {
+	stood := standIns(plan, workouts)
 	for _, kind := range []string{kindRun, kindLift} {
 		want := 0
 		for _, p := range plan {
@@ -24,7 +27,7 @@ func score(plan []planDay, workouts []workout) (planned, done int) {
 				want++
 			}
 		}
-		did := 0
+		did := stood[kind]
 		for i := range workouts {
 			if workouts[i].Kind == kind {
 				did++
@@ -34,6 +37,39 @@ func score(plan []planDay, workouts []workout) (planned, done int) {
 		done += min(want, did)
 	}
 	return planned, done
+}
+
+// standIns is how many planned sessions of each kind the week's other
+// sessions that count toward the plan stand in for. Each stands in for one
+// planned session of its own day, a run before a lift, and only one no real
+// workout of that kind that day meets and no other already stands in for:
+// a day already met adds nothing, and a day with no planned session has
+// nothing to stand in for. Whatever the plan asks, an other session is still
+// a day worked out.
+func standIns(plan []planDay, workouts []workout) map[string]int {
+	stood := map[string]int{}
+	taken := map[string]bool{}
+	for i := range workouts {
+		o := workouts[i]
+		if o.Kind != kindOther || !o.CountsTowardPlan {
+			continue
+		}
+		for _, kind := range plannedKinds(plan, o.Day.Weekday()) {
+			key := o.Day.String() + kind
+			if taken[key] || metThatDay(workouts, o.Day, kind) {
+				continue
+			}
+			taken[key] = true
+			stood[kind]++
+			break
+		}
+	}
+	return stood
+}
+
+// metThatDay says whether a real workout of a kind was done on a day.
+func metThatDay(workouts []workout, day dates.Date, kind string) bool {
+	return slices.ContainsFunc(workouts, func(w workout) bool { return w.Day == day && w.Kind == kind })
 }
 
 // onPace is whether the sessions done are at least the plan's share of the
