@@ -39,7 +39,7 @@ export function poundsText(tenthPounds: number): string {
 /**
 A score as people say it: "2 of 5".
 */
-export function scoreText(done: number, planned: number): string {
+function scoreText(done: number, planned: number): string {
   return `${String(done)} of ${String(planned)}`;
 }
 

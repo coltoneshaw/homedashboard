@@ -20,7 +20,7 @@ export function fitnessWorkout(overrides: Partial<FitnessWorkout> = {}): Fitness
   };
 }
 
-export function fitnessDay(overrides: Partial<FitnessDay> = {}): FitnessDay {
+function fitnessDay(overrides: Partial<FitnessDay> = {}): FitnessDay {
   return { day: '2026-12-14', isToday: false, planned: [], workouts: [], ...overrides };
 }
 

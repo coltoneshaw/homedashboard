@@ -98,7 +98,7 @@ function Fact({ label, value }: { label: string; value: string }) {
   );
 }
 
-export function DoneBody({ person, size }: { person: FitnessPerson; size: TileSize }) {
+function DoneBody({ person, size }: { person: FitnessPerson; size: TileSize }) {
   const last = lastWeekText(person.lastWeek);
   if (size === '1x1') {
     return (
@@ -150,7 +150,7 @@ export function DoneTile({ settings, size }: WidgetProperties<PersonSettings>) {
 
 // ------------------------------------------------------------ the week
 
-export function WeekBody({ person, size }: { person: FitnessPerson; size: TileSize }) {
+function WeekBody({ person, size }: { person: FitnessPerson; size: TileSize }) {
   const last = lastWeekText(person.lastWeek);
   if (size === '4x2') {
     return (
@@ -221,7 +221,7 @@ function LogRow({ workout }: { workout: FitnessWorkout }) {
   );
 }
 
-export function LogBody({ person }: { person: FitnessPerson }) {
+function LogBody({ person }: { person: FitnessPerson }) {
   const last = lastWeekText(person.lastWeek);
   return (
     <Stack gap="sm" flex={1} miw={0} mih={0}>
@@ -282,7 +282,7 @@ function PersonRow({
   );
 }
 
-export function PeopleBody({
+function PeopleBody({
   people,
   nameOf,
 }: {
