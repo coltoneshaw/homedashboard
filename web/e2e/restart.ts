@@ -1,21 +1,28 @@
 import { spawn, type ChildProcess } from 'node:child_process';
 import http from 'node:http';
+import net from 'node:net';
 import { MORNING, mainAddress } from './clock';
 
 // A server of its own and a small proxy in front of it, for the specs that
 // play a new version on an open screen, as the try-out does behind its
 // ingress: the stream ends, the proxy answers 502 while the server is down (a
 // browser gives up on an EventSource for good after one), then a server with
-// a new version answers. Both are on ports past the evening server's, so the
-// shared servers are never restarted. The proxy plays the new version by
+// a new version answers. Both are on ports of this run's own, so the shared
+// servers are never restarted. The proxy plays the new version by
 // adding "-next" to the version the server says once it is back, on the
 // stream, on health and in the page.
 
 export const binary = process.env['E2E_BIN'];
 const host = mainAddress.slice(0, mainAddress.lastIndexOf(':'));
 const mainPort = Number(mainAddress.slice(mainAddress.lastIndexOf(':') + 1));
-const appPort = mainPort + 2;
-const proxyPort = mainPort + 3;
+// Each a hundred past the last, as the evening server is (clock.ts): with
+// WORKER set every worker's main port is 9400 + N, so main + 1, + 2 and so on
+// are other workers' main ports. Worker N's server here is 9600 + N and its
+// proxy 9700 + N, a range no other worker uses.
+const SERVER_OFFSET = 200;
+const PROXY_OFFSET = 300;
+const appPort = mainPort + SERVER_OFFSET;
+const proxyPort = mainPort + PROXY_OFFSET;
 export const proxyURL = `http://${host}:${proxyPort}`;
 
 const state: { server?: ChildProcess; hasRestarted: boolean; said: string } = {
@@ -109,10 +116,31 @@ const proxy = http.createServer((request, response) => {
 });
 
 /**
+Refuses a port something already listens on. Its health would answer for a
+server of ours that could not start there, and the spec would talk to
+someone else's server.
+*/
+async function refuseTaken(port: number) {
+  const isTaken = await new Promise<boolean>((resolve) => {
+    const probe = net.connect({ host, port });
+    probe.once('connect', () => {
+      probe.destroy();
+      resolve(true);
+    });
+    probe.once('error', () => {
+      resolve(false);
+    });
+  });
+  if (isTaken) throw new Error(`port ${String(port)} is taken: another server listens there`);
+}
+
+/**
 Starts the server and the proxy, as the old version.
 */
 export async function startBoth() {
   state.hasRestarted = false;
+  await refuseTaken(appPort);
+  if (!proxy.listening) await refuseTaken(proxyPort);
   startServer();
   await serverIsUp();
   if (!proxy.listening)
@@ -135,6 +163,7 @@ export async function restartAsNext() {
   await stopServer();
   await new Promise((resolve) => setTimeout(resolve, 6000));
   state.hasRestarted = true;
+  await refuseTaken(appPort);
   startServer();
   await serverIsUp();
 }
