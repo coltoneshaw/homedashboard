@@ -371,7 +371,8 @@ func Of(deps home.Deps, list []Module) *Registry {
 // screens and the bus look for it.
 func (r *Registry) connect() {
 	src := home.Sources{TodoModule: map[string]string{}}
-	for _, m := range r.list {
+	for i := range r.list {
+		m := &r.list[i]
 		for _, svc := range m.Services {
 			if v, ok := svc.(home.TodoSource); ok {
 				src.Todos = append(src.Todos, v)
@@ -442,9 +443,10 @@ func (r *Registry) All() []Module { return r.list }
 
 // Find returns the module with this id.
 func (r *Registry) Find(id string) (Module, bool) {
-	for _, m := range r.list {
+	for i := range r.list {
+		m := &r.list[i]
 		if m.ID == id {
-			return m, true
+			return *m, true
 		}
 	}
 	return Module{}, false
@@ -472,7 +474,8 @@ func (r *Registry) Enabled(ctx context.Context, id string) (bool, error) {
 // so in the log. A module that is off is named and left alone. It stops at
 // the first module that will not start.
 func (r *Registry) Start(ctx context.Context) error {
-	for _, m := range r.list {
+	for i := range r.list {
+		m := &r.list[i]
 		on, err := r.Enabled(ctx, m.ID)
 		if err != nil {
 			return err
@@ -481,7 +484,7 @@ func (r *Registry) Start(ctx context.Context) error {
 			r.log.Info("module is switched off, not starting it", "module", m.ID)
 			continue
 		}
-		if err := r.start(ctx, m); err != nil {
+		if err := r.start(ctx, *m); err != nil {
 			return err
 		}
 	}

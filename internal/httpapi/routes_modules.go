@@ -163,8 +163,8 @@ func (s *Server) getModuleSettings(ctx context.Context, in *moduleSettingsInput)
 // anything that is not an object.
 func onlyKeys(raw json.RawMessage, keys []string) (json.RawMessage, error) {
 	var object map[string]json.RawMessage
-	if json.Unmarshal(raw, &object) != nil {
-		return json.RawMessage(`{}`), nil
+	if err := json.Unmarshal(raw, &object); err != nil {
+		object = nil // not an object: nothing in it is anyone's
 	}
 	kept := make(map[string]json.RawMessage, len(keys))
 	for _, k := range keys {
