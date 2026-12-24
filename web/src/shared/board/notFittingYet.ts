@@ -7,6 +7,6 @@ down deletes this list and its row in app/boardsFit.test.ts, which holds it
 to exactly these two so it cannot grow.
 */
 export const notFittingYet: Readonly<Record<string, string>> = {
-  house: 'Speakers and Scenes rows do not step down yet, follow-up after #696',
-  meals: "The week's day cards do not step down yet, follow-up after #687",
+  house: 'Speakers and Scenes rows do not step down yet, follow-up after pull request 696',
+  meals: "The week's day cards do not step down yet, follow-up after pull request 687",
 };
