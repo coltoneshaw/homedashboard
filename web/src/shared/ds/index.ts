@@ -62,6 +62,7 @@ export { everySize, tileSpan } from './layout/tileSize';
 export type { TileSize } from './layout/tileSize';
 export { PageDots } from './layout/PageDots';
 export { TileGrid } from './layout/TileGrid';
+export { FIT_QUERY } from './layout/boardFit';
 export { Dock } from './layout/Dock';
 export type { DockItem } from './layout/Dock';
 export { Notice } from './layout/Notice';
