@@ -28,7 +28,7 @@ type recipe struct {
 
 // activeCook reads a recipe's usual cook only while that person is active, so
 // an inactive cook is not named on any read.
-const activeCook = `(SELECT pe.id FROM people pe WHERE pe.id = meal_recipes.cook_person_id AND pe.active)`
+const activeCook = `(SELECT pe.id FROM people pe WHERE pe.id = meal_recipes.cook_person_id AND pe.active) AS cook_person_id`
 
 // syncColumns is recipeColumns with the stored cook, for the sync's locked read (a
 // subselect cannot sit in a FOR UPDATE row read).
