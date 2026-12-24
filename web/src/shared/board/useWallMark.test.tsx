@@ -10,6 +10,8 @@ function Marked() {
   return null;
 }
 
+const hasMark = () => 'wall' in document.documentElement.dataset;
+
 describe('useWallMark', () => {
   it.each([
     { name: 'an enrolled wall', deviceKind: 'wall' as const, isMarked: true },
@@ -22,14 +24,12 @@ describe('useWallMark', () => {
     });
   });
 
-  const isMarked = () => 'wall' in document.documentElement.dataset;
-
   it('clears the mark when the device stops being a wall, and sets it again', async () => {
     let deviceKind: 'wall' | 'browser' = 'wall';
     stubApi({ 'GET /session': () => session({ deviceKind }) });
     const { client } = renderUi(<Marked />);
     await waitFor(() => {
-      expect(isMarked()).toBe(true);
+      expect(hasMark()).toBe(true);
     });
     for (const [next, marked] of [
       ['browser', false],
@@ -38,7 +38,7 @@ describe('useWallMark', () => {
       deviceKind = next;
       await act(() => client.invalidateQueries({ queryKey: qk.session.all() }));
       await waitFor(() => {
-        expect(isMarked()).toBe(marked);
+        expect(hasMark()).toBe(marked);
       });
     }
   });
@@ -47,9 +47,9 @@ describe('useWallMark', () => {
     stubApi({ 'GET /session': () => session({ deviceKind: 'wall' }) });
     const { unmount } = renderUi(<Marked />);
     await waitFor(() => {
-      expect(isMarked()).toBe(true);
+      expect(hasMark()).toBe(true);
     });
     unmount();
-    expect(isMarked()).toBe(false);
+    expect(hasMark()).toBe(false);
   });
 });
