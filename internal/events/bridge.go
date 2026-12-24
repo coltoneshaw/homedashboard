@@ -217,6 +217,6 @@ func (b *Bus) heard(ctx context.Context, payload string) {
 		return
 	}
 	b.deliver(ctx, Event{
-		Type: m.Type, Topics: m.Topics, Parents: m.Parents, People: m.People, Private: m.Private,
+		Type: m.Type, Topics: m.Topics, Parents: m.Parents, People: m.People, Private: m.Private, Remote: true,
 	}, false)
 }

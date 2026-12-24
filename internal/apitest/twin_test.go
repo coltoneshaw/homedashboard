@@ -45,7 +45,7 @@ func TestTwinSharesRowsSessionsAndTheBus(t *testing.T) {
 	apitest.WantStatus(t, apitest.Do(t, parent.At(b.URL), http.MethodGet, "/api/v1/devices", nil), http.StatusOK)
 
 	// An event published on A reaches B through the bridge.
-	onB := b.Published(t)
+	onB := b.Heard(t)
 	a.Bus.Publish(t.Context(), events.Event{Type: "test.ping", Topics: []string{"example"}})
 	deadline := time.Now().Add(5 * time.Second)
 	for {
