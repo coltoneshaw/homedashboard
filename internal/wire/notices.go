@@ -19,8 +19,13 @@ type Notice struct {
 	Level string `json:"level" enum:"attention,urgent" tstype:"'attention' | 'urgent'"`
 	// PersonID is whose it is. Absent for the whole family's.
 	PersonID *int64 `json:"personId,omitempty"`
-	Title    string `json:"title"`
-	Detail   string `json:"detail"`
+	// PersonIDs names who a notice is for when it is for named people (every
+	// parent is told as well): the active people it names, all of them to
+	// every reader who may read it. Absent for a notice for everyone or for
+	// parents.
+	PersonIDs []int64 `json:"personIds,omitempty"`
+	Title     string  `json:"title"`
+	Detail    string  `json:"detail"`
 	// Count is how many things it stands for: 2 to buy.
 	Count     int        `json:"count"`
 	CreatedAt time.Time  `json:"createdAt"`
