@@ -64,8 +64,17 @@ export { everySize, tileSpan } from './layout/tileSize';
 export type { TileSize } from './layout/tileSize';
 export { PageDots } from './layout/PageDots';
 export { TileGrid } from './layout/TileGrid';
-export { claimRows, FIT_QUERY, packPlaces, pagesOf, rowsFor, rowsShown } from './layout/boardFit';
-export type { Room, Shape } from './layout/boardFit';
+export {
+  claimRows,
+  FIT_QUERY,
+  packPlaces,
+  pagesOf,
+  planBoard,
+  rowsFor,
+  rowsShown,
+} from './layout/boardFit';
+export type { Offer, Plan, Room, Shape } from './layout/boardFit';
+export { FittedSizeContext } from './layout/fittedSize';
 export { Dock } from './layout/Dock';
 export type { DockItem } from './layout/Dock';
 export { Notice } from './layout/Notice';

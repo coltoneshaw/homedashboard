@@ -854,7 +854,8 @@
             "2x3",
             "2x2",
             "1x3",
-            "1x2"
+            "1x2",
+            "2x1"
           ],
           "isRepeatable": false,
           "settings": [],
