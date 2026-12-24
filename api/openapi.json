@@ -446,6 +446,9 @@
               "yearly"
             ],
             "type": "string"
+          },
+          "seenBy": {
+            "$ref": "#/components/schemas/CalendarSeenBy"
           }
         },
         "required": [
@@ -453,7 +456,8 @@
           "location",
           "notes",
           "link",
-          "guests"
+          "guests",
+          "seenBy"
         ],
         "type": "object"
       },
@@ -707,6 +711,34 @@
         "required": [
           "personId",
           "reason"
+        ],
+        "type": "object"
+      },
+      "CalendarSeenBy": {
+        "additionalProperties": false,
+        "properties": {
+          "audience": {
+            "enum": [
+              "everyone",
+              "parents",
+              "people"
+            ],
+            "type": "string"
+          },
+          "personIds": {
+            "items": {
+              "format": "int64",
+              "type": "integer"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "audience",
+          "personIds"
         ],
         "type": "object"
       },
@@ -11457,7 +11489,7 @@
         ]
       },
       "get": {
-        "description": "Needs an enrolled device, a signed-in person or a service token.\n\nAn event of a calendar that is on the wall with all its calendar says about it: where, the notes as words alone, its page and who is invited. None of that for a calendar that shows only its times.",
+        "description": "Needs an enrolled device, a signed-in person or a service token.\n\nAn event of a calendar that is on the wall with all its calendar says about it: where, the notes as words alone, its page and who is invited. None of that for a calendar that shows only its times. seenBy says who may see it, from the rules on its calendar: everyone, the parents, or the parents and the people named (only people in the family now). 404 for a reader who may not see it.",
         "operationId": "get-calendar-event",
         "parameters": [
           {
