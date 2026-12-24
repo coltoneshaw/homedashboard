@@ -26,7 +26,11 @@ export function GoalsPage() {
   const { personId } = useParams();
   // One person's goals wait for the family to say who they are: until then
   // the page would read as everyone's.
-  return personId !== undefined && family.status === 'loading' ? <Page>{null}</Page> : <GoalsBoard />;
+  return personId !== undefined && family.status === 'loading' ? (
+    <Page>{null}</Page>
+  ) : (
+    <GoalsBoard />
+  );
 }
 
 function GoalsBoard() {
