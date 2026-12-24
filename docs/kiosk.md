@@ -146,6 +146,8 @@ If the sound later goes back to being held (the browser suspends it), the chip r
 
 **The chip.** While the browser holds the wall's sound, the wall shows a chip, "Tap anywhere to turn on sound". Only a wide desktop window shows the words; on anything narrower it is the speaker icon alone. One tap anywhere on the page clears it, and sound works until the next reload.
 
+**Reading aloud.** Read to me is off until a parent turns it on in Admin, under Modules.
+
 ## 5. Enrolling a screen without typing the address
 
 The wall never asks you to type a long address on the screen.
