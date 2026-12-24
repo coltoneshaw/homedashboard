@@ -40,7 +40,7 @@ A service is a struct built from `home.Deps` (the store, the clock, the bus, the
 
 What the platform does for you, so do not do it yourself:
 
-- **Off means off.** While a parent has the module switched off its endpoints answer 404, its jobs skip their runs, and `Stop` has been called. A service never reads the switch.
+- **Off means off.** While a parent has the module switched off its endpoints answer 404, its jobs skip their runs, and `Stop` has been called. What it offers other screens (to-dos, events, dates, weather, dinners, chores, year, things) is called through a gate in `internal/modules/gate.go` that reads the switch on every call and answers as if the module offered nothing; the inner service is not called. A new interface in `internal/home` needs a gate, and `TestEverySourceInterfaceIsGated` fails until it has one. A service never reads the switch.
 - **Whose an endpoint is.** The server marks every operation from `Routes` as the module's, in the gate and in the OpenAPI document.
 - **Errors.** Return `kit.Fail(ctx, log, err)`. A wrapped `store.ErrNotFound` is a 404, a `home.Refused{Msg: ...}` is a 409 with your sentence, `home.ErrForbidden` is a 403, and anything else is logged and answered as a bare 500. A handler writes a status itself only to say something more exact.
 - **Kid lock.** On a screen a parent has locked, every change you send is refused until a parent taps their PIN, then made as them. The server and `lib/api.ts` do all of it. Make changes through `lib/api.ts` (or a sample store) and it works; never catch a 423.

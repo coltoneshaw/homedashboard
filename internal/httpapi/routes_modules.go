@@ -153,7 +153,14 @@ func (s *Server) getModuleSettings(ctx context.Context, in *moduleSettingsInput)
 		return nil, kit.Fail(ctx, s.log, err)
 	}
 	if !sight.Parent() {
-		if settings, err = onlyKeys(settings, m.OpenSettings); err != nil {
+		// A module that is switched off lists nothing, as with what else it offers.
+		open := m.OpenSettings
+		if on, err := s.mods.Enabled(ctx, m.ID); err != nil {
+			return nil, kit.Fail(ctx, s.log, err)
+		} else if !on {
+			open = nil
+		}
+		if settings, err = onlyKeys(settings, open); err != nil {
 			return nil, kit.Fail(ctx, s.log, fmt.Errorf("httpapi: module settings: %w", err))
 		}
 	}

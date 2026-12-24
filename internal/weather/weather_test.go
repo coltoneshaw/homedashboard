@@ -14,14 +14,11 @@ import (
 	"github.com/coltoneshaw/homedashboard/internal/wire"
 )
 
-func TestTheSeamReadsTheWeatherService(t *testing.T) {
+func TestTheWeatherSeamIsFilledIn(t *testing.T) {
 	t.Parallel()
 	env := moduletest.New(t)
 	if env.Src.Weather == nil {
 		t.Fatal("home.WeatherSource is not filled in")
-	}
-	if _, ok := env.Src.Weather.(*weather.Service); !ok {
-		t.Fatalf("the one weather seam is %T, not the weather service", env.Src.Weather)
 	}
 }
 

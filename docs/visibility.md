@@ -120,7 +120,7 @@ A budget group read before groups were kept by YNAB's id has none until the budg
 
 ## A module's settings
 
-`GET /modules/{id}/settings` is open to the wall but sends a parent the whole object and anyone else only the keys the module lists in `Module.OpenSettings` (`internal/modules`), which is none by default: a new setting is closed until it is listed. A screen that must read a setting at the wall lists its key, and a test holds each listed key to a `<name>Settings.ts` of the module. A setting a parent can hide, such as Idle's album, is never listed: the module sends it itself, only to a reader who may see it.
+`GET /modules/{id}/settings` is open to the wall but sends a parent the whole object and anyone else only the keys the module lists in `Module.OpenSettings` (`internal/modules`), which is none by default: a new setting is closed until it is listed. A screen that must read a setting at the wall lists its key, and a test holds each listed key to a `<name>Settings.ts` of the module. A module that is switched off lists none. A setting a parent can hide, such as Idle's album, is never listed: the module sends it itself, only to a reader who may see it.
 
 ## Whose board it is
 

@@ -246,3 +246,31 @@ func TestModuleSettingsSendEachReaderOnlyWhatIsEveryones(t *testing.T) {
 		})
 	}
 }
+
+// A module that is switched off lists no open settings: only a parent reads
+// what it keeps, as with everything else it offers.
+func TestAnOffModuleSendsNoOpenSettings(t *testing.T) {
+	t.Parallel()
+	ts := newTestServer(t)
+	parent := ts.AsParent(t)
+	apitest.WantStatus(t, apitest.Do(t, parent, http.MethodPut, "/api/v1/modules/calendar/settings",
+		map[string]json.RawMessage{"settings": json.RawMessage(`{"monthView":"rolling"}`)}), http.StatusOK)
+	apitest.WantStatus(t, apitest.Do(t, parent, http.MethodPut, "/api/v1/modules/calendar", wire.ModuleInput{IsEnabled: false}), http.StatusOK)
+	for _, c := range []struct {
+		name string
+		as   *apitest.Client
+		want string
+	}{
+		{"a parent", parent, `{"monthView":"rolling"}`},
+		{"the bare wall", ts.AsDevice(t), `{}`},
+		{"a kid", ts.AsPerson(t, ts.Person(t, "Fi").ID), `{}`},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			resp := apitest.Do(t, c.as, http.MethodGet, "/api/v1/modules/calendar/settings", nil)
+			apitest.WantStatus(t, resp, http.StatusOK)
+			if got := compactJSON(t, apitest.Decode[wire.ModuleSettings](t, resp).Settings); got != c.want {
+				t.Errorf("got %s, want %s", got, c.want)
+			}
+		})
+	}
+}

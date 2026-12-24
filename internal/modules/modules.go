@@ -381,9 +381,10 @@ func (r *Registry) connect() {
 	src := home.Sources{TodoModule: map[string]string{}}
 	for i := range r.list {
 		m := &r.list[i]
+		g := r.gateOf(m)
 		for _, svc := range m.Services {
 			if v, ok := svc.(home.TodoSource); ok {
-				src.Todos = append(src.Todos, v)
+				src.Todos = append(src.Todos, g.todos(v))
 				if !m.Core {
 					src.TodoModule[v.Key()] = m.ID
 				}
@@ -396,28 +397,28 @@ func (r *Registry) connect() {
 				}
 			}
 			if v, ok := svc.(home.DateContributor); ok {
-				src.Contributors = append(src.Contributors, v)
+				src.Contributors = append(src.Contributors, g.dates(v))
 			}
 			if v, ok := svc.(home.EventSource); ok {
-				src.Events = v
+				src.Events = g.events(v)
 			}
 			if v, ok := svc.(home.DaySource); ok {
-				src.Day = v
+				src.Day = g.day(v)
 			}
 			if v, ok := svc.(home.WeatherSource); ok {
-				src.Weather = v
+				src.Weather = g.weather(v)
 			}
 			if v, ok := svc.(home.DinnerSource); ok {
-				src.Dinners = v
+				src.Dinners = g.dinners(v)
 			}
 			if v, ok := svc.(home.ChoreSource); ok {
-				src.Chores = v
+				src.Chores = g.chores(v)
 			}
 			if v, ok := svc.(home.YearSource); ok {
-				src.Year = v
+				src.Year = g.year(v)
 			}
 			if v, ok := svc.(home.Visibles); ok {
-				src.Visibles = append(src.Visibles, home.ModuleThings{Module: m.ID, Source: v})
+				src.Visibles = append(src.Visibles, home.ModuleThings{Module: m.ID, Source: g.things(v)})
 			}
 			if v, ok := svc.(home.Integrator); ok {
 				declared := v.Integrations()
