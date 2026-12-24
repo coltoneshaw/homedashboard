@@ -143,13 +143,12 @@ export function KidSpendingTile() {
                 {spending.words}
               </Badge>
             </Flex>
-            <Text size="md">{`You have used ${used}%, and ${data.gone}% of the month has gone.`}</Text>
             <Stack gap="xs">
               <PaceBar
                 weight="thick"
                 value={used}
                 pace={data.gone}
-                label={`${used} percent of spending money used`}
+                label={`${used} percent of spending money used, ${data.gone} percent of the month gone`}
               />
               <Flex justify="space-between">
                 <Text size="sm" tone="quiet">

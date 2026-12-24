@@ -93,7 +93,9 @@ describe('KidMoneyPage', () => {
     expect(screen.getByText('Done around Jul')).toBeVisible();
     expect(screen.getByText('Nearly gone')).toBeVisible();
     expect(screen.getByText('12%')).toBeVisible();
-    expect(screen.getByText('You have used 88%, and 45% of the month has gone.')).toBeVisible();
+    expect(
+      screen.getByLabelText('88 percent of spending money used, 45 percent of the month gone'),
+    ).toBeInTheDocument();
     expect(screen.getByText('months in a row')).toBeVisible();
     expect(screen.getByText('17')).toBeVisible();
     expect(screen.getByText('Family trip')).toBeVisible();
@@ -168,7 +170,7 @@ describe('KidMoneyPage', () => {
       at: AT,
       api: { 'GET /session': asFi, 'GET /money/kid': () => moneyKid() },
     });
-    const back = await screen.findByRole('link', { name: 'Back to everyone' });
+    const back = await screen.findByRole('link', { name: 'Today' });
     expect(back).toHaveAttribute('href', '/today');
     expect(screen.queryByText('Back to Today')).not.toBeInTheDocument();
   });
