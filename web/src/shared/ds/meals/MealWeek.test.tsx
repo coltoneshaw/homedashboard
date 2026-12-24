@@ -87,18 +87,14 @@ describe('DaySchedule', () => {
 });
 
 const week = [
-  ['2026-12-21', 'Mon', 'Sheet pan chicken and peppers'],
-  ['2026-12-22', 'Tue', 'Slow cooker chili'],
-  ['2026-12-23', 'Wed', 'Vegetable fried rice'],
-  ['2026-12-24', 'Thu', 'Black bean tacos'],
-  ['2026-12-25', 'Fri', 'Pizza night'],
-  ['2026-12-26', 'Sat', 'Pulled pork'],
-  ['2026-12-27', 'Sun', 'Chicken fajitas'],
-].map(([date, weekday, title]) => ({
-  date: date ?? '',
-  weekday: weekday ?? '',
-  dinner: { title: title ?? '' },
-}));
+  { date: '2026-12-21', weekday: 'Mon', dinner: { title: 'Sheet pan chicken and peppers' } },
+  { date: '2026-12-22', weekday: 'Tue', dinner: { title: 'Slow cooker chili' } },
+  { date: '2026-12-23', weekday: 'Wed', dinner: { title: 'Vegetable fried rice' } },
+  { date: '2026-12-24', weekday: 'Thu', dinner: { title: 'Black bean tacos' } },
+  { date: '2026-12-25', weekday: 'Fri', dinner: { title: 'Pizza night' } },
+  { date: '2026-12-26', weekday: 'Sat', dinner: { title: 'Pulled pork' } },
+  { date: '2026-12-27', weekday: 'Sun', dinner: { title: 'Chicken fajitas' } },
+];
 
 // A tile made short on purpose: whole rows or the line, never a row cut.
 describe('MealWeek in a tile with little room', () => {
