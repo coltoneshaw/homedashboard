@@ -232,6 +232,18 @@ describe('the crop', () => {
       'tall-1',
       '25% 50%',
     ],
+    [
+      'a face at the top left',
+      wide && { ...wide, focus: { x: 0.1, y: 0.2 } },
+      'square-1',
+      '10% 20%',
+    ],
+    [
+      'a face at the bottom right',
+      tall && { ...tall, focus: { x: 0.9, y: 0.85 } },
+      'big',
+      '90% 85%',
+    ],
   ])('%s', (_name, photo, slot, position) => {
     const where = slotAt(slot);
     if (!photo || !where) throw new Error('no photo');
