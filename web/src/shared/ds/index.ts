@@ -39,7 +39,7 @@ export { ListRow } from './lists/ListRow';
 export { RowList } from './lists/RowList';
 export { FitList } from './lists/FitList';
 export { rowsForSize } from './lists/rowsForSize';
-export { countOf } from './lists/countOf';
+export { countOf } from '@/lib/words';
 export { CategoryBars } from './lists/CategoryBars';
 
 // Navigation: choosing a view and stepping through time in a page header.

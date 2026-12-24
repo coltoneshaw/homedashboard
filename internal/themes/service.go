@@ -1,13 +1,16 @@
 // Package themes decides which wall theme is on: the default, one that runs
-// by date, or one a parent is showing now.
+// by date, or one a parent is showing now, and keeps the custom themes a
+// parent makes by copying a preset.
 //
-// What a theme looks like is the design system's
-// (web/src/shared/ds/theme/presets.ts). The server knows the themes by key
-// only, and a test holds Keys to the keys there.
+// What a preset looks like is the design system's
+// (web/src/shared/ds/theme/presets.ts). The server knows the presets by key
+// only, and a test holds Keys to the keys there. A custom theme's look is
+// kept here, and held legible when it is written (legible.go).
 package themes
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"net/http"
 	"slices"
@@ -29,6 +32,9 @@ const Everyday = "everyday"
 
 // Keys are the themes the wall can draw, Everyday first.
 var Keys = []string{Everyday, "christmas"}
+
+// maxCustom is how many custom themes a household can have.
+const maxCustom = 12
 
 // topic is what an open screen refetches when the theme changes. The day
 // job publishes it too, so a run begins and ends at midnight by itself.
@@ -55,6 +61,15 @@ func (s *Service) Routes(api huma.API) {
 		kit.Describe("Every year, both days included. A run from December to January crosses the new year."), kit.Tells("theme.changed", topic)), s.setRun)
 	huma.Register(api, kit.Op("delete-theme-run", http.MethodDelete, "/themes/{key}/run", "Stop a theme running by itself",
 		"Themes", auth.CapParent, kit.Status(http.StatusNoContent), kit.Tells("theme.changed", topic)), s.deleteRun)
+	huma.Register(api, kit.Op("copy-theme", http.MethodPost, "/themes", "Copy a preset into a custom theme",
+		"Themes", auth.CapParent, kit.Status(http.StatusCreated),
+		kit.Describe("The look is the preset's as the screen copied it, changed or not. A look whose words cannot be read is refused, naming the pair."),
+		kit.Tells("theme.changed", topic)), s.copy)
+	huma.Register(api, kit.Op("put-custom-theme", http.MethodPut, "/themes/{key}", "Change a custom theme",
+		"Themes", auth.CapParent, kit.Describe("The name and the look, whole."), kit.Tells("theme.changed", topic)), s.put)
+	huma.Register(api, kit.Op("delete-custom-theme", http.MethodDelete, "/themes/{key}", "Delete a custom theme",
+		"Themes", auth.CapParent, kit.Status(http.StatusNoContent),
+		kit.Describe("Refused while it runs by date or is shown now."), kit.Tells("theme.changed", topic)), s.remove)
 }
 
 // Seed gives Christmas its run. The seed command's --theme is shown over
@@ -85,14 +100,14 @@ func contains(r *run, day dates.Date) bool {
 }
 
 // active is the theme to draw with on a day: the one a parent is showing,
-// or the first whose run the day is in, or Everyday. A key this build does
-// not know, left by an older one, is passed over.
-func active(day dates.Date, shown string, runs []run) string {
-	if slices.Contains(Keys, shown) {
+// or the first whose run the day is in, or Everyday. keys are the themes
+// there are; a key that is not one, left by an older build, is passed over.
+func active(day dates.Date, shown string, runs []run, keys []string) string {
+	if slices.Contains(keys, shown) {
 		return shown
 	}
 	for i := range runs {
-		if slices.Contains(Keys, runs[i].Theme) && contains(&runs[i], day) {
+		if slices.Contains(keys, runs[i].Theme) && contains(&runs[i], day) {
 			return runs[i].Theme
 		}
 	}
@@ -116,12 +131,24 @@ func (s *Service) state(ctx context.Context) (*themesOutput, error) {
 	if err != nil {
 		return nil, fmt.Errorf("themes: %w", err)
 	}
-	out := wire.Themes{Active: active(local.Today, shown, runs), Themes: make([]wire.Theme, 0, len(Keys))}
-	if slices.Contains(Keys, shown) {
+	customs, err := listCustom(ctx, s.deps.DB)
+	if err != nil {
+		return nil, fmt.Errorf("themes: %w", err)
+	}
+	keys := slices.Clone(Keys)
+	for i := range customs {
+		keys = append(keys, customs[i].Key)
+	}
+	out := wire.Themes{Active: active(local.Today, shown, runs, keys), Themes: make([]wire.Theme, 0, len(keys))}
+	if slices.Contains(keys, shown) {
 		out.Shown = shown
 	}
-	for _, key := range Keys {
+	for i, key := range keys {
 		theme := wire.Theme{Key: key}
+		if i >= len(Keys) {
+			c := &customs[i-len(Keys)]
+			theme.IsCustom, theme.Name, theme.CopiedFrom, theme.Look = true, c.Name, c.CopiedFrom, lookOut(&c.Look)
+		}
 		for i := range runs {
 			if runs[i].Theme == key {
 				theme.Run = &wire.ThemeRun{
@@ -153,10 +180,15 @@ func (s *Service) get(ctx context.Context, _ *struct{}) (*themesOutput, error) {
 	return out, nil
 }
 
-// known is a 404 for a theme this build cannot draw.
-func known(key string) error {
-	if !slices.Contains(Keys, key) {
-		return fmt.Errorf("themes: %q: %w", key, store.ErrNotFound)
+// known is a 404 for a theme there is not: neither a preset this build can
+// draw nor a custom one. A custom one is locked until q's transaction ends,
+// so it cannot be deleted while a pick or a run naming it is written.
+func known(ctx context.Context, q store.Querier, key string) error {
+	if slices.Contains(Keys, key) {
+		return nil
+	}
+	if err := holdCustom(ctx, q, key); err != nil {
+		return fmt.Errorf("themes: %q: %w", key, err)
 	}
 	return nil
 }
@@ -166,10 +198,16 @@ type showInput struct {
 }
 
 func (s *Service) show(ctx context.Context, in *showInput) (*themesOutput, error) {
-	if !slices.Contains(Keys, in.Body.Theme) {
-		return nil, kit.Fail(ctx, s.deps.Log, kit.Invalid("there is no theme called "+in.Body.Theme))
-	}
-	if err := showTheme(ctx, s.deps.DB, in.Body.Theme, s.deps.Clock.Now()); err != nil {
+	err := s.deps.DB.InTx(ctx, func(tx store.Tx) error {
+		if err := known(ctx, tx, in.Body.Theme); err != nil {
+			if errors.Is(err, store.ErrNotFound) {
+				return kit.Invalid("there is no theme called " + in.Body.Theme)
+			}
+			return err
+		}
+		return showTheme(ctx, tx, in.Body.Theme, s.deps.Clock.Now())
+	})
+	if err != nil {
 		return nil, kit.Fail(ctx, s.deps.Log, err)
 	}
 	return s.changed(ctx)
@@ -197,20 +235,22 @@ func isDay(d wire.MonthDay) bool {
 }
 
 func (s *Service) setRun(ctx context.Context, in *runInput) (*themesOutput, error) {
-	if err := known(in.Key); err != nil {
-		return nil, kit.Fail(ctx, s.deps.Log, err)
-	}
 	if in.Key == Everyday {
 		return nil, kit.Fail(ctx, s.deps.Log, home.Refused{Msg: "Everyday is what shows when nothing else does."})
 	}
 	if !isDay(in.Body.From) || !isDay(in.Body.To) {
 		return nil, kit.Fail(ctx, s.deps.Log, kit.Invalid("that month does not have that day"))
 	}
-	err := setRun(ctx, s.deps.DB, run{
-		Theme:     in.Key,
-		FromMonth: in.Body.From.Month, FromDay: in.Body.From.Day,
-		ToMonth: in.Body.To.Month, ToDay: in.Body.To.Day,
-	}, s.deps.Clock.Now())
+	err := s.deps.DB.InTx(ctx, func(tx store.Tx) error {
+		if err := known(ctx, tx, in.Key); err != nil {
+			return err
+		}
+		return setRun(ctx, tx, run{
+			Theme:     in.Key,
+			FromMonth: in.Body.From.Month, FromDay: in.Body.From.Day,
+			ToMonth: in.Body.To.Month, ToDay: in.Body.To.Day,
+		}, s.deps.Clock.Now())
+	})
 	if err != nil {
 		return nil, kit.Fail(ctx, s.deps.Log, err)
 	}
@@ -222,7 +262,7 @@ type runKey struct {
 }
 
 func (s *Service) deleteRun(ctx context.Context, in *runKey) (*struct{}, error) {
-	if err := known(in.Key); err != nil {
+	if err := known(ctx, s.deps.DB, in.Key); err != nil {
 		return nil, kit.Fail(ctx, s.deps.Log, err)
 	}
 	if err := deleteRun(ctx, s.deps.DB, in.Key); err != nil {

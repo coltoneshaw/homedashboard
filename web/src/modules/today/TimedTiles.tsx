@@ -1,19 +1,11 @@
 import { Fragment } from 'react';
 import { Box, Group, Stack } from '@mantine/core';
 import { IconCalendarEvent } from '@tabler/icons-react';
-import { minutesOf } from '@/lib/dates';
+import { clockText, minutesOf } from '@/lib/dates';
 import { useNow, WidgetTile } from '@/shared/board';
 import { Badge, Icon, PersonAvatar, Text, Title } from '@/shared/ds';
 import type { TileSize } from '@/shared/ds';
 import { useLeaveTimes, useTomorrowPlan } from './useTimed';
-
-/**
-Minutes since midnight as a 24-hour time without a leading zero on the hour:
-"8:05", "15:30".
-*/
-function hourMinute(minutes: number) {
-  return `${Math.floor(minutes / 60)}:${String(minutes % 60).padStart(2, '0')}`;
-}
 
 function soonWords(minutesAway: number) {
   if (minutesAway < 0) return undefined;
@@ -75,7 +67,7 @@ export function LeaveTimes({ size }: { size?: TileSize } = {}) {
                 </Group>
                 <Group gap="xs" wrap="nowrap">
                   {soon ? <Badge tone="plain">{soon}</Badge> : null}
-                  <Title order={2}>{hourMinute(at)}</Title>
+                  <Title order={2}>{clockText(at)}</Title>
                 </Group>
               </Group>
             );
@@ -121,7 +113,7 @@ export function TomorrowsPlan({ size }: { size?: TileSize } = {}) {
                 <Fragment key={`${item.start}|${item.title}`}>
                   <Icon of={IconCalendarEvent} size="md" />
                   <Text kind="strong">
-                    {item.isAllDay ? 'All day' : hourMinute(minutesOf(item.start, timezone))}
+                    {item.isAllDay ? 'All day' : clockText(minutesOf(item.start, timezone))}
                   </Text>
                   <Text truncate miw={0}>
                     {item.title}
