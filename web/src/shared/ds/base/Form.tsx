@@ -1210,7 +1210,7 @@ function ChoicesInput({ field, value, error, write }: ChoicesInputProperties) {
                         toggle(option.value);
                       }}
                     >
-                      <Group gap="sm" wrap="nowrap" mih="var(--press)">
+                      <Group gap="sm" wrap="nowrap">
                         <Checkbox.Indicator checked={isPicked} />
                         <Text kind={isPicked ? 'strong' : 'body'} flex={1} ta="start">
                           {option.label}
