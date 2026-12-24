@@ -19,7 +19,7 @@ import {
 import { mealsModule } from './module';
 
 // The default clock is Monday, December 14, 2026.
-function dayFor(prep: ReturnType<typeof mealPlanPrep>, cook: { cookPersonId?: number } | 'nobody') {
+function dayFor(prep: ReturnType<typeof mealPlanPrep>, cook: 'nobody' | { cookPersonId?: number }) {
   const day = recipeDay({ title: 'Crock pot pulled pork', recipeId: 2, prep: [prep] });
   if (cook === 'nobody') {
     const { cookPersonId: _gone, ...rest } = day;
@@ -30,7 +30,7 @@ function dayFor(prep: ReturnType<typeof mealPlanPrep>, cook: { cookPersonId?: nu
 
 function server(
   prep: ReturnType<typeof mealPlanPrep>,
-  cook: { cookPersonId?: number } | 'nobody' = {},
+  cook: 'nobody' | { cookPersonId?: number } = {},
 ) {
   const sent: string[] = [];
   const api: Stubs = {
