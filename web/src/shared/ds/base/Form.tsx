@@ -7,7 +7,6 @@ import {
   Group,
   Input,
   NativeSelect,
-  NumberInput,
   PasswordInput,
   ScrollArea,
   Select,
@@ -30,6 +29,7 @@ import classes from './Swatch.module.css';
 import { Icon } from './Icon';
 import { Button } from './Button';
 import { IconButton } from './IconButton';
+import { NumberField } from './NumberField';
 import { Callout } from './Callout';
 import { Panel } from './Panel';
 import { useIsInDialog } from './inDialog';
@@ -774,7 +774,7 @@ function AmountInput({ field, words, error, write, ariaLabel }: AmountInputPrope
   const shown = isWord ? '' : shownTyped;
   return (
     <div ref={box}>
-      <NumberInput
+      <NumberField
         {...(ariaLabel === undefined
           ? { label: field.label, description: field.description }
           : { 'aria-label': ariaLabel, hideControls: true })}
@@ -1484,7 +1484,7 @@ function FieldInput<Values>({
     }
     case 'number': {
       return (
-        <NumberInput
+        <NumberField
           label={field.label}
           required
           allowDecimal={false}

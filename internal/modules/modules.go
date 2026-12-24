@@ -390,7 +390,7 @@ func New(deps home.Deps) *Registry {
 			// so a reader not shown it gets the page and the quiet tile only.
 			Pages:    []Page{{Path: "/fitness"}},
 			Services: []any{fitness.New(deps.For("fitness"))},
-			Widgets:  open("fitness.done", "fitness.week", "fitness.log", "fitness.people"),
+			Widgets:  open("fitness.done", "fitness.week", "fitness.log", "fitness.people", "fitness.lifts"),
 		},
 		{
 			ID: "money", Name: "Money", About: "The budget as shares, and what is waiting for a yes.",

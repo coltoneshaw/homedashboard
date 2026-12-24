@@ -114,7 +114,7 @@ describe('a get-ahead step this reader may not tick', () => {
     await userEvent.click(await screen.findByRole('checkbox', { name: 'Start' }));
     const dialog = await screen.findByRole('dialog', { name: 'Not changed' });
     expect(within(dialog).getByText('Only who ticked it can take that back.')).toBeVisible();
-    await userEvent.click(within(dialog).getByRole('button', { name: 'Close' }));
+    await userEvent.click(within(dialog).getByText('Close'));
     expect(screen.getByRole('checkbox', { name: 'Start' })).toBeChecked();
   });
 
