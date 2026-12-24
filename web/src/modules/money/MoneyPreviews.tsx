@@ -2,7 +2,14 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { useState } from 'react';
 import type { ReactNode } from 'react';
 import { qk } from '@/lib/queryKeys';
-import type { MoneyBudget, MoneyCategory, MoneyKid, MoneyMonth } from '@/lib/wire';
+import type {
+  MoneyBudget,
+  MoneyCategory,
+  MoneyComing,
+  MoneyKid,
+  MoneyMonth,
+  MoneyReview,
+} from '@/lib/wire';
 import { useFrame, WidgetTile } from '@/shared/board';
 import type { TileSize } from '@/shared/ds';
 import {
@@ -16,6 +23,7 @@ import {
   KidSpendingTile,
   KidStreakTile,
 } from './KidMoneyTiles';
+import { ComingTile, WaitingTile } from './LedgerTiles';
 import { BudgetTile } from './LimitsTile';
 import { YearMarks } from './MoneyTiles';
 import { SavingsTile } from './SavingsTile';
@@ -125,6 +133,52 @@ const sampleKid: MoneyKid = {
 /**
 Draws its children against the sample answers, in a cache of their own.
 */
+const sampleReview: MoneyReview = {
+  unapproved: 6,
+  uncategorized: 2,
+  app: 'Budget app',
+  link: 'https://budget.example',
+  linkLabel: 'Open the budget',
+};
+
+const sampleComing: MoneyComing = {
+  until: '2026-12-27',
+  items: [
+    {
+      id: 'a',
+      payee: 'Water company',
+      on: '2026-12-15',
+      category: 'Bills',
+      every: 'monthly',
+      isIncome: false,
+    },
+    {
+      id: 'b',
+      payee: 'Pay day',
+      on: '2026-12-18',
+      category: '',
+      every: 'twice_a_month',
+      isIncome: true,
+    },
+    {
+      id: 'c',
+      payee: 'Internet',
+      on: '2026-12-20',
+      category: 'Bills',
+      every: 'monthly',
+      isIncome: false,
+    },
+    {
+      id: 'd',
+      payee: 'Swim club',
+      on: '2026-12-22',
+      category: 'Kids',
+      every: 'monthly',
+      isIncome: false,
+    },
+  ],
+};
+
 function Sampled({ children }: { children: ReactNode }) {
   const [client] = useState(() => {
     const own = new QueryClient({
@@ -134,6 +188,8 @@ function Sampled({ children }: { children: ReactNode }) {
       },
     });
     own.setQueryData(moneyKeys.sub('budget'), sampleBudget);
+    own.setQueryData(moneyKeys.sub('review'), sampleReview);
+    own.setQueryData(moneyKeys.sub('coming'), sampleComing);
     // The gallery reads with nobody signed in and no board owner.
     own.setQueryData(kidMoneyKey(0, 0), sampleKid);
     own.setQueryData(qk.people.list(), { people: [] });
@@ -166,6 +222,21 @@ export function BudgetUsedPreview() {
   return (
     <Sampled>
       <BudgetUsedTile settings={undefined} size={size} />
+    </Sampled>
+  );
+}
+export function WaitingPreview() {
+  return (
+    <Sampled>
+      <WaitingTile />
+    </Sampled>
+  );
+}
+export function ComingPreview() {
+  const size = useSize();
+  return (
+    <Sampled>
+      <ComingTile settings={undefined} size={size} />
     </Sampled>
   );
 }
