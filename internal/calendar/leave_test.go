@@ -199,8 +199,10 @@ func TestTheLeaveAlertGoesOnlyToWhoSeesTheEvent(t *testing.T) {
 		{
 			name: "a calendar for everyone", shows: "everything",
 			rule: func(*testing.T, *leaveWorld) *wire.VisibilityInput { return nil },
-			told: map[string]bool{"parent": true, "admin token": true, "Fi": true, "Wren": true, "bare wall": true,
-				"locked wall": true, "read token": true, "write token": true},
+			told: map[string]bool{
+				"parent": true, "admin token": true, "Fi": true, "Wren": true, "bare wall": true,
+				"locked wall": true, "read token": true, "write token": true,
+			},
 		},
 		{
 			name: "a calendar for the parents", shows: "everything",

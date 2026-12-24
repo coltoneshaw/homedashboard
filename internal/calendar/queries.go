@@ -348,11 +348,10 @@ func listLiveLeaves(ctx context.Context, q store.Querier, now time.Time) ([]leav
 		ORDER BY starts_at, subject`, now)
 }
 
-// deleteLeave forgets one alert, and says whether it was there.
-func deleteLeave(ctx context.Context, q store.Querier, subject string) (bool, error) {
-	n, err := store.ExecCount(ctx, q, "delete a calendar leave alert",
+// deleteLeave forgets one alert. One already forgotten is not an error.
+func deleteLeave(ctx context.Context, q store.Querier, subject string) error {
+	return store.Exec(ctx, q, "delete a calendar leave alert",
 		`DELETE FROM calendar_leave_alerts WHERE subject = $1`, subject)
-	return n > 0, err
 }
 
 // forgetLeaves forgets the alerts of events that started before a moment.

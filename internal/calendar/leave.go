@@ -127,13 +127,15 @@ func (s *Service) Leave(ctx context.Context) error {
 			raised++
 		}
 	}
-	if raised+gone > 0 {
-		kit.Record(ctx, s.deps, kit.Entry{
-			Module: ID, Kind: "leave", Title: "Said it is time to leave",
-			Facts: []kit.Fact{kit.Count("raised", raised), kit.Count("taken down", gone)},
-		})
+	// It runs every minute, so it says what it did only when it did
+	// something; and counts only, never a title or a place.
+	if raised+gone == 0 {
+		return nil
 	}
-	return nil
+	return kit.Record(ctx, s.deps, kit.Entry{
+		Module: ID, Kind: "leave", Title: "Said it is time to leave", Started: local.Now,
+		Facts: []kit.Fact{kit.Count("raised", raised), kit.Count("taken down", gone)},
+	})
 }
 
 // dueLeaves is every alert due now: the events that start within the next
@@ -240,7 +242,7 @@ func (s *Service) raiseLeave(ctx context.Context, now time.Time, a *leaveAlert) 
 		opts = append(opts, kit.ForParents())
 	}
 	if _, err := kit.Raise(ctx, s.deps, p, opts...); err != nil {
-		if _, back := deleteLeave(ctx, s.deps.DB, a.subject); back != nil {
+		if back := deleteLeave(ctx, s.deps.DB, a.subject); back != nil {
 			return false, fmt.Errorf("%w (and the claim stays: %w)", err, back)
 		}
 		return false, err
@@ -270,7 +272,7 @@ func (s *Service) dropStaleLeaves(ctx context.Context, now time.Time, due []leav
 		if err := kit.Clear(ctx, s.deps, LeaveNotice, up.Subject); err != nil {
 			return gone, err
 		}
-		if _, err := deleteLeave(ctx, s.deps.DB, up.Subject); err != nil {
+		if err := deleteLeave(ctx, s.deps.DB, up.Subject); err != nil {
 			return gone, err
 		}
 		gone++
