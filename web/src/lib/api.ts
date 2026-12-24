@@ -322,13 +322,20 @@ export async function call<R extends Route>(
 }
 
 const PICTURE = /^image\/(?:jpeg|png)$/i;
+const SOUND = /^audio\/(?:wav|x-wav|wave)$/i;
 
 /**
-Calls a route that answers with a picture, through the same request as `api`
+The routes that answer a sound, not a picture: the same request, a different kind of bytes.
+*/
+const SOUND_ROUTES: ReadonlySet<string> = new Set(['POST /speech/say']);
+
+/**
+Calls a route that answers with bytes, through the same request as `api`
 (credentials, the activity header, the kid lock and the parent's PIN pad,
-the server's own sentence on a refusal), and returns the bytes as a Blob.
-Anything that is not an image comes back as an error, so a page of HTML or
-JSON is never turned into a picture:
+the server's own sentence on a refusal), and returns them as a Blob. A picture
+route (any method) answers a picture and a sound route (`SOUND_ROUTES`) a
+sound; anything else comes back as an error, so a page of HTML or JSON is never
+turned into a picture or played. A route with a body sends it as JSON:
 
     const picture = await apiBlob('GET /house/cameras/{id}/snapshot', { path: { id } });
 */
@@ -341,17 +348,21 @@ export async function apiBlob<R extends BytesRoute>(
   if (!isOpenWhileLeaving(route)) throw new ApiError(0, 'The server cannot be reached.');
   const [method = 'GET', template = ''] = route.split(' ', 2);
   const sent: Sent = input ?? {};
+  const isSound = SOUND_ROUTES.has(route);
   const response = await send(
     method,
     urlOf(template, sent),
-    undefined,
+    sent.body,
     isActive(route),
     true,
     undefined,
-    'image/*',
+    isSound ? 'audio/wav' : 'image/*',
   );
   const type = response.headers.get('Content-Type')?.split(';', 1)[0]?.trim() ?? '';
-  if (!PICTURE.test(type))
-    throw new ApiError(response.status, 'The server did not send a picture.');
+  if (!(isSound ? SOUND : PICTURE).test(type))
+    throw new ApiError(
+      response.status,
+      `The server did not send a ${isSound ? 'sound' : 'picture'}.`,
+    );
   return response.blob();
 }
