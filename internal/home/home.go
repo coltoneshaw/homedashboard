@@ -86,9 +86,9 @@ type Sources struct {
 	// Todos are the to-do sources: chores, tasks, meals, goals.
 	Todos []TodoSource
 	// TodoModule says which module a to-do source belongs to, by the
-	// source's key, for the modules a parent can switch off. Switched off,
-	// the module's to-dos leave everyone's list. A source that is not here
-	// is always listed.
+	// source's key, for the modules a parent can switch off. It names the
+	// topics a tick touches; the switch itself is read by the gate
+	// internal/modules puts on every source.
 	TodoModule map[string]string
 	// DayTopics are the topics the services that implement DayBound named,
 	// each once, in module order. The midnight refresh tells them all.
@@ -159,6 +159,10 @@ type Todo struct {
 	// GivenBy is the person who gave it to PersonID, where the source records
 	// one and it was not the person themselves; zero otherwise.
 	GivenBy int64
+	// DoneAt and DoneBy are when a done to-do was ticked and by whom, where
+	// the source records them; nil and zero otherwise.
+	DoneAt *time.Time
+	DoneBy int64
 	// DayPart is DayPartMorning, DayPartAnytime or DayPartEvening.
 	DayPart int
 	// Order is the source's own order within a person and day part.
@@ -345,10 +349,19 @@ type Pairing struct {
 	LeadPersonID, KidPersonID int64
 }
 
-// Travel is a person away from one day to another, inclusive.
+// Travel is somebody away from one day to another, inclusive. PersonID is zero
+// for a trip for the whole household: it is one entry, never one for each
+// person, so a household goal can pause for it alone. Includes asks whether it
+// covers a person on a day.
 type Travel struct {
 	PersonID int64
 	From, To dates.Date
+}
+
+// Includes says whether the trip has person away on day: a household trip has
+// everyone away.
+func (t Travel) Includes(person int64, day dates.Date) bool {
+	return (t.PersonID == 0 || t.PersonID == person) && day.Between(t.From, t.To)
 }
 
 // ChoreSource is the chores feature.

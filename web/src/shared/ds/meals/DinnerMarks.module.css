@@ -5,10 +5,8 @@
 }
 
 .step {
+  composes: press from '../internal/press.module.css';
   cursor: pointer;
-  display: flex;
-  align-items: center;
-  min-height: var(--wall-touch);
 }
 
 .done {

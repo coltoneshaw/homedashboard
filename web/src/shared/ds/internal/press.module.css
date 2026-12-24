@@ -1,8 +1,36 @@
-/* A control that is a line of words is a finger's size tall, its words in the middle. */
+/*
+What a finger can press is a finger's size at the wall, on a phone and on any
+touch screen, and a comfortable mouse target elsewhere. One place says which:
+`--press` is the minimum height of everything pressable that uses these classes.
+*/
+.press,
+.tall,
+.hit {
+  --press: var(--wall-press);
+}
+
+@media (pointer: coarse) {
+  .press,
+  .tall,
+  .hit {
+    --press: var(--wall-touch);
+  }
+}
+
+:global(:root[data-wall]) :is(.press, .tall, .hit) {
+  --press: var(--wall-touch);
+}
+
+/* A control that is a line of words: tall enough, its words in the middle. */
 .press {
   display: flex;
   align-items: center;
-  min-height: var(--wall-touch);
+  min-height: var(--press);
+}
+
+/* A button that stays a button in a row of them: taller, the same width and words. */
+.tall {
+  min-height: var(--press);
 }
 
 /* A control that must keep its look and its room keeps them: only its hit area grows. */
@@ -12,12 +40,7 @@
 
 .hit::after {
   position: absolute;
-  inset-block: min(calc(var(--wall-border-width) * 0), calc((100% - var(--wall-touch)) / 2));
+  inset-block: min(calc(var(--wall-border-width) * 0), calc((100% - var(--press)) / 2));
   inset-inline: 0;
   content: '';
-}
-
-/* A button that stays a button in a row of them: taller, the same width and words. */
-.tall {
-  min-height: var(--wall-touch);
 }

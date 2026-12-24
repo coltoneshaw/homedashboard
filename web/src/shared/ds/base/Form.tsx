@@ -17,7 +17,7 @@ import {
 } from '@mantine/core';
 import type { DataAttributes } from '@mantine/core';
 import { DateInput, TimePicker } from '@mantine/dates';
-import { IconCheck } from '@tabler/icons-react';
+import { IconCheck, IconTrash } from '@tabler/icons-react';
 import { useEffect, useId, useRef, useState } from 'react';
 import type { ComponentProps, ReactNode, SyntheticEvent } from 'react';
 import { holdUnsaved } from '@/lib/unsaved';
@@ -26,6 +26,7 @@ import { PersonAvatar } from '../people/PersonAvatar';
 import classes from './Swatch.module.css';
 import { Icon } from './Icon';
 import { Button } from './Button';
+import { IconButton } from './IconButton';
 import { Callout } from './Callout';
 import { Panel } from './Panel';
 import { useIsInDialog } from './inDialog';
@@ -169,6 +170,81 @@ interface ChoiceOption {
   group?: string;
 }
 
+/**
+One row of a repeated group: plain words, each under its field's own key.
+Declare the draft's row as `Record<'text' | 'days', string>` (its keys), not an `interface`.
+*/
+type GroupRow = Record<string, string>;
+
+/**
+What one row of a group can ask: words, a day or a time, or a choice. Its keys
+are the row's own, so a key the row does not have does not compile.
+*/
+type RowField<Row> = WordsField<Row> | MomentField<Row> | ChoiceField<Row>;
+
+interface GroupBase<Values> extends Shown<Values> {
+  kind: 'group';
+  /**
+  The heading over the rows: "Get-ahead steps".
+  */
+  label: string;
+  /**
+  A quiet line under the heading: what the rows are for.
+  */
+  description?: string;
+  /**
+  What one row is called, lower case: "step". A row is named "Step 2", and its
+  remove button "Remove step 2".
+  */
+  rowName: string;
+  /**
+  The words on the button after the last row: "Add a step".
+  */
+  addLabel: string;
+  /**
+  The most rows. At the most the add button is off and `maxNote` is said.
+  */
+  max: number;
+  /**
+  Said at the most: "Ten steps at most".
+  */
+  maxNote: string;
+}
+
+/**
+A repeated group for each key of the draft that holds a list of rows. The row
+is the list's element type, so `fields` and `blank` are checked against it.
+*/
+type GroupFieldFor<Values> = {
+  [Key in keyof Values & string]-?: Values[Key] extends readonly GroupRow[]
+    ? GroupBase<Values> & {
+        /**
+        The draft's list of rows.
+        */
+        key: Key;
+        /**
+        What one row asks. They sit side by side from 768 wide and stack below;
+        each is checked by its own rules, and `isShown` sees the row.
+        */
+        fields: readonly RowField<RowOf<Values[Key]>>[];
+        /**
+        What a new row starts with: every key of the row, empty.
+        */
+        blank: RowOf<Values[Key]>;
+      }
+    : never;
+}[keyof Values & string];
+
+type RowOf<List> = List extends readonly (infer Row)[] ? Row : never;
+
+/**
+A group as the form draws it, once its row is no longer a type parameter.
+*/
+interface GroupSpec extends GroupBase<GroupRow> {
+  fields: readonly FormField<GroupRow>[];
+  blank: GroupRow;
+}
+
 // What each arrow key does in a radio group: back or forward one.
 const ARROWS: Record<string, number | undefined> = {
   ArrowLeft: -1,
@@ -191,7 +267,8 @@ export type FormField<Values> =
   | NumberField<Values>
   | SwitchField<Values>
   | PeopleField<Values>
-  | ChoicesField<Values>;
+  | ChoicesField<Values>
+  | GroupFieldFor<Values>;
 
 /**
 What a many-choice field holds that is still offered: a value no longer among
@@ -265,11 +342,161 @@ function problemWith<Values>(
       const isEmpty = !Array.isArray(value) || value.length === 0;
       return isEmpty && isNeeded(field, draft) ? `${field.label} is needed` : undefined;
     }
+    case 'group': {
+      const spec = specOf(field);
+      const isWrong = rowsOf(value).some((row) =>
+        askedOf(spec, row).some((each) => problemWith(each, row[each.key], row) !== undefined),
+      );
+      return isWrong ? `Check each ${spec.rowName}` : undefined;
+    }
     case 'select':
     case 'switch': {
       return undefined;
     }
   }
+}
+
+/**
+The rows a group holds: a draft that is not a list of rows has none.
+*/
+function rowsOf(value: unknown): GroupRow[] {
+  const held: unknown[] = Array.isArray(value) ? value : [];
+  return held.filter((row): row is GroupRow => typeof row === 'object' && row !== null);
+}
+
+/**
+A group's own words and fields, without the draft it sits in. The form holds
+every kind of draft at once, so this is the one place a group's row is read as
+plain words.
+*/
+function specOf(field: { kind: 'group' }): GroupSpec {
+  return field as unknown as GroupSpec;
+}
+
+/**
+The fields of a group that apply to one row.
+*/
+function askedOf(spec: GroupSpec, row: GroupRow): readonly FormField<GroupRow>[] {
+  return spec.fields.filter((each) => each.isShown?.(row) ?? true);
+}
+
+interface GroupInputProperties {
+  field: GroupSpec;
+  value: unknown;
+  /**
+  The person has tried to send and a row is wrong: say what is wrong under its fields.
+  */
+  hasProblem: boolean;
+  write: (next: readonly GroupRow[]) => void;
+}
+
+/**
+A repeated group: a heading, one row of fields for each entry, a remove on every
+row and an add after the last. A new row starts blank with the cursor in its
+first field; after a remove the cursor goes to the row that took its place, or
+to the add button when the last row went.
+*/
+function GroupInput({ field, value, hasProblem, write }: GroupInputProperties) {
+  const rows = rowsOf(value);
+  const noteId = useId();
+  const box = useRef<HTMLDivElement>(null);
+  // A row is not its place in the list: each keeps an id, so a row below a removed
+  // one stays the same input, with what was typed in it and the cursor. They are
+  // kept here, in step with add and remove, never on the value.
+  const [held, setHeld] = useState(() => ({ ids: rows.map((_row, at) => at), next: rows.length }));
+  const ids = held.ids.length === rows.length ? held.ids : rows.map((_row, at) => -1 - at);
+  // Where the cursor goes after the next draw: a row by id, or the add button.
+  const [goTo, setGoTo] = useState<{ target: number | 'add' }>();
+  useEffect(() => {
+    if (!goTo) return;
+    const where =
+      goTo.target === 'add'
+        ? '[data-group-add]'
+        : `[data-row-id="${String(goTo.target)}"] :is(input, select, textarea)`;
+    box.current?.querySelector<HTMLElement>(where)?.focus();
+  }, [goTo]);
+  const name = field.rowName.charAt(0).toUpperCase() + field.rowName.slice(1);
+  const isAtMost = rows.length >= field.max;
+  return (
+    <Stack ref={box} gap="sm" role="group" aria-label={field.label}>
+      <Stack gap={0}>
+        <Text kind="strong">{field.label}</Text>
+        {field.description ? (
+          <Text size="sm" tone="quiet">
+            {field.description}
+          </Text>
+        ) : null}
+      </Stack>
+      {rows.map((row, index) => (
+        <Panel key={ids[index]} kind="outlined" radius="sm" px="sm" py="sm">
+          <Group
+            data-row-id={ids[index]}
+            role="group"
+            aria-label={`${name} ${String(index + 1)}`}
+            wrap="nowrap"
+            align="flex-end"
+            gap="sm"
+          >
+            <SimpleGrid
+              cols={{ base: 1, sm: Math.max(1, askedOf(field, row).length) }}
+              spacing="md"
+              flex={1}
+              miw={0}
+            >
+              {askedOf(field, row).map((each) => (
+                <FieldInput
+                  key={each.key}
+                  field={each}
+                  draft={row}
+                  error={
+                    hasProblem && problemWith(each, row[each.key], row) !== undefined
+                      ? problemWith(each, row[each.key], row)
+                      : undefined
+                  }
+                  onChange={(next) => {
+                    write(rows.map((existing, at) => (at === index ? next : existing)));
+                  }}
+                />
+              ))}
+            </SimpleGrid>
+            <IconButton
+              kind="soft-danger"
+              isTouchSized
+              label={`Remove ${field.rowName} ${String(index + 1)}`}
+              icon={IconTrash}
+              onClick={() => {
+                const taken = ids[index + 1];
+                setHeld({ ids: ids.filter((_id, at) => at !== index), next: held.next });
+                setGoTo({ target: taken ?? 'add' });
+                write(rows.filter((_row, at) => at !== index));
+              }}
+            />
+          </Group>
+        </Panel>
+      ))}
+      <Group gap="sm">
+        <Button
+          kind="quiet"
+          h={touchPx}
+          data-group-add
+          disabled={isAtMost}
+          {...(isAtMost && { 'aria-describedby': noteId })}
+          onClick={() => {
+            setHeld({ ids: [...ids, held.next], next: held.next + 1 });
+            setGoTo({ target: held.next });
+            write([...rows, { ...field.blank }]);
+          }}
+        >
+          {field.addLabel}
+        </Button>
+        {isAtMost ? (
+          <Text id={noteId} size="sm" tone="quiet">
+            {field.maxNote}
+          </Text>
+        ) : null}
+      </Group>
+    </Stack>
+  );
 }
 
 interface ChoicesInputProperties {
@@ -358,7 +585,9 @@ interface FieldInputProperties<Values> {
 function FieldInput<Values>({ field, draft, error, onChange }: FieldInputProperties<Values>) {
   const value: unknown = draft[field.key];
   const words = typeof value === 'string' ? value : '';
-  const write = (next: string | number | boolean | readonly number[] | readonly string[]) => {
+  const write = (
+    next: string | number | boolean | readonly number[] | readonly string[] | readonly GroupRow[],
+  ) => {
     onChange({ ...draft, [field.key]: next });
   };
   switch (field.kind) {
@@ -513,6 +742,7 @@ function FieldInput<Values>({ field, draft, error, onChange }: FieldInputPropert
           required={field.isRequired === true}
           valueFormat="ddd, MMM D, YYYY"
           clearable={field.isRequired !== true}
+          clearButtonProps={{ 'aria-label': 'Clear the day' }}
           popoverProps={{ withinPortal: true }}
           value={words === '' ? null : words}
           error={error}
@@ -529,6 +759,7 @@ function FieldInput<Values>({ field, draft, error, onChange }: FieldInputPropert
           description={field.description}
           required={field.isRequired === true}
           clearable={field.isRequired !== true}
+          clearButtonProps={{ 'aria-label': 'Clear the time' }}
           withDropdown
           // The household reads the clock as 9:00 AM, with no leading zero; the value stays 24 hour.
           format="12h"
@@ -646,6 +877,16 @@ function FieldInput<Values>({ field, draft, error, onChange }: FieldInputPropert
     }
     case 'choices': {
       return <ChoicesInput field={field} value={value} error={error} write={write} />;
+    }
+    case 'group': {
+      return (
+        <GroupInput
+          field={specOf(field)}
+          value={value}
+          hasProblem={error !== undefined}
+          write={write}
+        />
+      );
     }
     case 'switch': {
       return (

@@ -5,10 +5,10 @@
   max-width: 100%;
 }
 
-/* A Badge that can be tapped: a finger's size tall, its look the same. */
+/* A Badge that can be tapped: small as it is, with a hit area of a finger's size. */
 .pill {
+  composes: hit from '../internal/press.module.css';
   cursor: pointer;
-  min-height: var(--wall-touch);
 }
 
 .words {

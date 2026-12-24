@@ -56,6 +56,39 @@ last tile sits wholly above the fade.
   }
 }
 
+/*
+A page whose board fits its window (data-board, BoardPage's fits), on a
+window wider than tall (boardFit.ts FIT_QUERY): the screen is exactly as tall
+as the window and the dock sits in its flow at the bottom, so the board has
+the room between the header and the dock to fit its rows into, and never
+runs under the dock. Every other page is as on main.
+*/
+@media (orientation: landscape) and (min-width: 56.25em) and (min-height: 35em) {
+  .screen:has([data-board]) {
+    height: 100vh;
+    height: 100dvh;
+    overflow-y: auto;
+  }
+
+  .screen > :has([data-board]) {
+    display: flex;
+    flex: 1 1 0;
+    flex-direction: column;
+    min-height: 0;
+  }
+
+  .screen:has([data-board]) .room,
+  .screen:has([data-board]) .band::before {
+    display: none;
+  }
+
+  .screen:has([data-board]) .band {
+    position: sticky;
+    margin-top: auto;
+    padding-inline: 0;
+  }
+}
+
 /* On the wall the screen is exactly as tall as the glass, so a fitted board has a height to share out. A screen with more on it than fits scrolls inside the glass, under the dock, which holds to the glass's bottom. */
 @media (min-width: 120em) {
   .screen {

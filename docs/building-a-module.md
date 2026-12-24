@@ -36,11 +36,12 @@ A service is a struct built from `home.Deps` (the store, the clock, the bus, the
 | Things a parent can show to some of the family | `Things(ctx) ([]home.Thing, error)` (`home.Visibles`), and `kit.Sees` on every read | `Things`, `list`, `seen` (`things.go`) |
 | Something for people to do on the one to-do list | `home.TodoSource`: `Key`, `Todos`, `SetDone` | `Todos`, `SetDone` (`things.go`) |
 | A screen, in the module's line in the list | `Pages` on the `modules.Module` | `Entry` |
+| A kind of tile, in the module's line in the list | `Widgets` on the `modules.Module`: each widget's id, and `Seen`: a page's path for one only that page's readers are sent, or `modules.ParentsAlone` for one whose route answers only a parent | (`internal/modules`, Money) |
 | A line in a person's log | `kit.Logs(ctx, kit.LogLine{...})` in a write | `water` |
 
 What the platform does for you, so do not do it yourself:
 
-- **Off means off.** While a parent has the module switched off its endpoints answer 404, its jobs skip their runs, and `Stop` has been called. A service never reads the switch.
+- **Off means off.** While a parent has the module switched off its endpoints answer 404, its jobs skip their runs, and `Stop` has been called. What it offers other screens (to-dos, events, dates, weather, dinners, chores, year, things) is called through a gate in `internal/modules/gate.go` that reads the switch on every call and answers as if the module offered nothing; the inner service is not called. A new interface in `internal/home` needs a gate, and `TestEverySourceInterfaceIsGated` fails until it has one. A service never reads the switch.
 - **Whose an endpoint is.** The server marks every operation from `Routes` as the module's, in the gate and in the OpenAPI document.
 - **Errors.** Return `kit.Fail(ctx, log, err)`. A wrapped `store.ErrNotFound` is a 404, a `home.Refused{Msg: ...}` is a 409 with your sentence, `home.ErrForbidden` is a 403, and anything else is logged and answered as a bare 500. A handler writes a status itself only to say something more exact.
 - **Kid lock.** On a screen a parent has locked, every change you send is refused until a parent taps their PIN, then made as them. The server and `lib/api.ts` do all of it. Make changes through `lib/api.ts` (or a sample store) and it works; never catch a 423.
@@ -118,7 +119,7 @@ func (s Settings) Valid() Settings { /* put anything out of range back */ }
 set, err := kit.Settings(ctx, s.deps.DB, "example", defaults())
 ```
 
-`kit.Settings` never fails on what is stored: a missing field keeps its default, a value of the wrong type gives the defaults whole, and `Valid` has the last word. The only error is the database's. On the frontend the same object is `useModuleSettings(id, parse)` and `useSaveModuleSettings(id)` in `shared/board/useModuleSettings.ts`, with a `parse` that never throws; a parent edits it in the module's Admin section.
+`kit.Settings` never fails on what is stored: a missing field keeps its default, a value of the wrong type gives the defaults whole, and `Valid` has the last word. The only error is the database's. On the frontend the same object is `useModuleSettings(id, parse)` and `useSaveModuleSettings(id)` in `shared/board/useModuleSettings.ts`, with a `parse` that never throws; a parent edits it in the module's Admin section. A reader who is not a parent is sent only the keys the module lists in `OpenSettings` (none by default, `docs/visibility.md`), so a screen at the wall that reads a setting must list its key.
 
 **A tile's**: an answer that differs between two tiles of the same widget ("this shelf shows 2 rows"). Kept with the tile in the board's layout. Give the widget a `parse` and a `Settings` panel; a parent opens it from the tile's handle while arranging, and the board saves what it gives.
 
@@ -159,6 +160,19 @@ shown := slices.DeleteFunc(all, func(p Plant) bool { return !sight.Can(true, pla
 A list leaves out what the reader may not see and says only that something was left out (`isKept`). One thing asked for by name answers as if it were not there, a 404. A thing's id starts with the module's id and never changes. A page is a thing too: `Pages` on the module's line in the list (`example.Entry`) makes `example.page`, which `GET /modules` leaves out for a reader who may not open it.
 
 Whose a thing is is another question, with its own answer, `kit.ActFor` (section 8). `water` asks both: a kid sees the family's plants, and may water their own and the family's, never a sibling's. `kit.NeedsPIN` on `set-plant-owner` is for what only a parent's PIN may change, and `kit.Logs` in `water` puts "Watered Fern" in the owner's log once the write has answered. A source for the one to-do list (`Todos`, `SetDone`) reads and refuses by the same rules, with the viewer it is handed (`kit.SeesAs`). A key new to the to-do routes is added to their `source` list, which changes the OpenAPI document; the example's tick is driven through `home.SetTodoDone`.
+
+#### Who a new thing is for
+
+A thing that must start narrower than its place gives it, such as a goal kept in real money, is said so as it is made, with `kit.Show`, inside the transaction that writes its row: both commit or neither does, so it is never there for a moment for more people than asked. The example's `add` keeps a new plant for the parents when asked (`internal/example/example.go`):
+
+```go
+err = s.deps.DB.InTx(ctx, func(tx store.Tx) error {
+    // ... insert the row ...
+    return kit.Show(ctx, tx, kit.ParentsOnly(), true, plantThing(name), plantsThing)
+})
+```
+
+`open` and the chain are what the module asks `Sight.Can` about the thing. The audience is `kit.ParentsOnly()`, `kit.LockedToParents()` (no parent can open it, or anything in it, in Admin), `kit.OnlyPeople(ids...)` or `kit.Everyone()` (writes nothing). It only narrows and only at creation; after that the rule is a parent's. When the module removes the thing it calls `kit.Forget` in the same transaction. A module never writes a rule any other way (`docs/visibility.md`, "A thing's audience as it is made").
 
 ### An outside system
 
@@ -241,7 +255,7 @@ function PlantsTile() {
 - `actions`: data, not buttons. One or two are buttons, more go in a menu. `isForParents` asks for a parent's PIN on the wall first; the server is still what refuses anyone else, so the endpoint behind it needs `auth.CapParent`.
 - `owner` and `emphasis` (`lead`, `alarm`, `normal`, `quiet`): the theme turns them into color. A module never names a color or reads the theme, so it looks right in every theme and both schemes without knowing which is on (`docs/modules.md`, section 9). A page that is not a `Screen` draws with `useWallPreset()`.
 - A widget lists only the sizes drawn on its module's approved size sheet, and each size is its own designed view, not the same view with detail left out (`docs/tile-checklist.md` section 2, `docs/widgets.md` step 2).
-- A widget only parents should see is `isParentsOnly`. One that needs a person is `isPersonal`.
+- Every widget has a line in its module's `Widgets` in `internal/modules`, or the server sends its tiles to the parents alone. A widget only parents should see is `isParentsOnly` and is tied there to the page whose readers may see it (`docs/visibility.md`, Tiles). One that needs a person is `isPersonal`.
 - **Before a tile is done it passes `docs/tile-checklist.md`**: sizes, settings, every state (loading, error, empty, not connected, not shown, locked behind the PIN), the gallery, wall and phone, and its tests. The known gaps in the shared parts are tracked under the Platform track in `docs/plan.md`. The checkable part of it is a test, `web/src/app/tileChecklist.test.tsx`, that runs every widget listed in `app/modules.ts` at each of its sizes against a server that is slow, down, locked or has nothing to show, and checks its id, settings and gallery preview. For the empty case a tile that fetches declares `emptyState` on its `defineWidget` (the answer each route it asks gives when there is nothing, typed from the server); the test fails if the tile is blank, crashes or asks for a route it did not declare. It is part of `make check`, so a new tile must pass it before merge; a tile cannot opt out, and a failure is fixed in the tile, not in the test.
 - A full-screen view is a sheet (`defineSheet`), opened by id with `useOpenSheet`, including from another module.
 - Until a module's endpoints exist its tiles read `lib/sampleStore.ts`. Moving to real data is replacing that store with hooks; the tiles do not change.

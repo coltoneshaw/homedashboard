@@ -146,6 +146,7 @@ export function WeekAgenda({ month, dates, days, nav, onPick, onAdd }: WeekAgend
                   <EventLine
                     line={{ ...date, kind: date.kind ?? 'allDay' }}
                     size="md"
+                    isTall
                     isBare
                     {...(onPick && { onPick })}
                   />
@@ -192,7 +193,13 @@ export function WeekAgenda({ month, dates, days, nav, onPick, onAdd }: WeekAgend
                       <Divider />
                     </Fragment>
                   ) : (
-                    <EventLine key={line.id} line={line} size="sm" {...(onPick && { onPick })} />
+                    <EventLine
+                      key={line.id}
+                      line={line}
+                      size="sm"
+                      isTall
+                      {...(onPick && { onPick })}
+                    />
                   ),
                 )}
                 {onAdd ? (

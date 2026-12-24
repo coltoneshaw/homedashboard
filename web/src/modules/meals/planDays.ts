@@ -1,3 +1,4 @@
+import { countOf } from '@/lib/words';
 import type { Day } from '@/lib/dates';
 import { weekdayName, weekdayShortDay } from '@/lib/dates';
 import type { FamilyPerson } from '@/shared/board';
@@ -8,10 +9,10 @@ import type { MealPlanDay } from '@/lib/wire';
 */
 export function minutesWords(minutes: number | undefined): string | undefined {
   if (minutes === undefined || minutes <= 0) return;
-  if (minutes < 60) return `${minutes} minute${minutes === 1 ? '' : 's'}`;
+  if (minutes < 60) return countOf(minutes, 'minute');
   const hours = Math.floor(minutes / 60);
   const rest = minutes % 60;
-  const hourWords = `${hours} hour${hours === 1 ? '' : 's'}`;
+  const hourWords = countOf(hours, 'hour');
   return rest === 0 ? hourWords : `${hourWords} ${rest} minutes`;
 }
 
@@ -32,7 +33,9 @@ export function dinnerOf(day: MealPlanDay, people: readonly FamilyPerson[]) {
     ...(cook && { cook: { name: cook.name, color: cook.color } }),
     ...(day.serveTime && { serveTime: day.serveTime }),
     prep: day.prep.map((step) => ({
+      id: step.id,
       note: step.text,
+      ...(step.personId !== undefined && { personId: step.personId }),
       ...(step.atTime && { atTime: step.atTime }),
       isDone: step.doneAt !== undefined,
     })),

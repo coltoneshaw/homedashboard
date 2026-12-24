@@ -217,7 +217,7 @@ func (s *Service) planRange(ctx context.Context, from, to dates.Date) ([]wire.Me
 	if err != nil {
 		return nil, fmt.Errorf("meals: %w", err)
 	}
-	prep := prepByDay(prepRows)
+	prep := prepByDay(ctx, prepRows)
 	days := make([]wire.MealPlanDay, 0, to.Sub(from)+1)
 	for d := from; !d.After(to); d = d.AddDays(1) {
 		if p, ok := byDay[d]; ok {
@@ -276,11 +276,11 @@ func (s *Service) checkedDay(ctx context.Context, raw string) (dates.Date, error
 func (s *Service) savePlan(ctx context.Context, on dates.Date, b *wire.SetMealPlanDay) (wire.MealPlanDay, error) {
 	w := planWrite{On: on, CookPersonID: b.CookPersonID, Servings: b.Servings, ServeTime: b.ServeTime}
 	if b.Note != nil {
-		w.Note = plainText(*b.Note)
+		w.Note = kit.PlainText(*b.Note)
 	}
 	title := ""
 	if b.Title != nil {
-		title = plainText(*b.Title)
+		title = kit.PlainText(*b.Title)
 	}
 	switch {
 	case b.RecipeID != nil && b.Title != nil:
@@ -294,7 +294,7 @@ func (s *Service) savePlan(ctx context.Context, on dates.Date, b *wire.SetMealPl
 		}
 	}
 	if b.CookPersonID != nil {
-		if _, err := s.deps.DB.PersonGet(ctx, *b.CookPersonID); err != nil {
+		if _, err := kit.ActivePerson(ctx, s.deps.DB, *b.CookPersonID); err != nil {
 			if errors.Is(err, store.ErrNotFound) {
 				return wire.MealPlanDay{}, kit.Invalid("That cook is not someone in the family.")
 			}
@@ -377,7 +377,7 @@ func (s *Service) dayOn(ctx context.Context, on dates.Date) (wire.MealPlanDay, e
 		return wire.MealPlanDay{}, fmt.Errorf("meals: plan %s: %w", on, err)
 	}
 	day := toDay(&p, local.Settings.DinnerTime, toBuy[on])
-	if steps := prepByDay(rows)[on]; steps != nil {
+	if steps := prepByDay(ctx, rows)[on]; steps != nil {
 		day.Prep = steps
 	}
 	return day, nil

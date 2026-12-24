@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { renderUi } from '@/test/renderUi';
 import { Button } from '../base/Button';
+import { Title } from '../base/Title';
 import { PageBar } from './PageBar';
 
 // jsdom lays nothing out: every control is 120px wide, the row this wide.
@@ -57,5 +58,29 @@ describe('PageBar', () => {
     expect(link).toHaveClass(/hit/);
     await userEvent.click(link);
     expect(opened).toEqual(['Goals']);
+  });
+});
+
+describe('PageBar title', () => {
+  // The title is the page's h1, and is drawn at the size it always was: a level 2.
+  it.each([
+    ['alone', undefined],
+    ['with what the page shows now', 'December 14 to 20'],
+  ])('is a level 1 heading drawn as a level 2, %s', (_name, detail) => {
+    renderUi(
+      <>
+        <PageBar title="Goals" {...(detail ? { detail } : {})} />
+        <Title order={2} data-testid="level2">
+          Level 2
+        </Title>
+      </>,
+    );
+    const title = screen.getByRole('heading', { level: 1 });
+    const level2 = screen.getByTestId('level2');
+    for (const variable of ['--title-fz', '--title-lh', '--title-fw']) {
+      const drawn = title.style.getPropertyValue(variable);
+      expect(drawn).not.toBe('');
+      expect(drawn).toBe(level2.style.getPropertyValue(variable));
+    }
   });
 });

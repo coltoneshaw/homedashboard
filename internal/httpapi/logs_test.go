@@ -94,6 +94,12 @@ func TestLogsAreForParentsAlone(t *testing.T) {
 		apitest.WantStatus(t, apitest.Do(t, parent, http.MethodPut, "/api/v1/session/lock", wire.ScreenLock{IsLocked: true}), http.StatusOK)
 		return wall
 	}
+	// Alex's PIN is set once, before any row runs: setting a PIN ends every
+	// session its person has, so a row doing it would sign the other rows'
+	// Alex out between their sign-in and their request.
+	if err := ts.Auth.SetPIN(t.Context(), ts.Person(t, "Alex").ID, apitest.ParentPIN); err != nil {
+		t.Fatal(err)
+	}
 	const needsParent = "This needs a parent."
 	readers := []struct {
 		name     string
@@ -112,9 +118,6 @@ func TestLogsAreForParentsAlone(t *testing.T) {
 		{"the wall with nobody signed in", func() *apitest.Client { return ts.AsDevice(t) }, http.StatusForbidden, kit.ParentNeeded, needsParent},
 		{"a kid locked wall", locked, http.StatusForbidden, kit.ParentNeeded, needsParent},
 		{"a parent's PIN on a kid locked wall", func() *apitest.Client {
-			if err := ts.Auth.SetPIN(t.Context(), ts.Person(t, "Alex").ID, apitest.ParentPIN); err != nil {
-				t.Fatal(err)
-			}
 			return locked().With(auth.ParentPINHeader, apitest.ParentPIN)
 		}, http.StatusBadRequest, "", "A parent PIN only goes with a change."},
 		{"a read token", func() *apitest.Client { return ts.AsService(t, auth.ScopeRead) }, http.StatusForbidden, "", needsParent},

@@ -74,6 +74,9 @@ func (s *Service) logEntry(ctx context.Context, goalID int64, in wire.GoalEntryL
 		return wire.GoalEntry{}, kit.Invalid("That number is not on this goal.")
 	}
 	track := g.tracks[i].row
+	if g.typ.Hand == types.HandNone {
+		return wire.GoalEntry{}, kit.Refuse("This goal counts what another screen keeps.")
+	}
 	if !canLogByHand(g.row, g.typ) {
 		return wire.GoalEntry{}, kit.Refuse("This goal takes no entries by hand now.")
 	}
@@ -96,6 +99,16 @@ func (s *Service) logEntry(ctx context.Context, goalID int64, in wire.GoalEntryL
 		return wire.GoalEntry{}, home.ErrForbidden
 	}
 	actor, _ := kit.Actor(ctx)
+	// Nobody logs for a person who is not active: the kit refuses one named,
+	// or whose number it is. Someone not in the family at all is refused
+	// below, as anyone the number is not for.
+	for _, named := range []*int64{in.PersonID, track.PersonID} {
+		if named != nil && slices.ContainsFunc(v.people, func(p store.Person) bool { return p.ID == *named }) {
+			if _, _, err := kit.DoneBy(ctx, s.deps.DB, *named); err != nil {
+				return wire.GoalEntry{}, err
+			}
+		}
+	}
 
 	person, err := entryPerson(g, track, in.PersonID, ids, actor)
 	if err != nil {
@@ -121,7 +134,7 @@ func (s *Service) logEntry(ctx context.Context, goalID int64, in wire.GoalEntryL
 	if person != nil {
 		kit.Logs(ctx, checkinLine(g.row.ID, g.place.SeriesID, g.row.Title, *person))
 	}
-	return presentEntry(made, g.row, rolesOf(v), false), nil
+	return presentEntry(made, g.row, readerOf(v), false), nil
 }
 
 // entryPerson is whose an entry on a track is: the track's person; nobody on
@@ -216,6 +229,11 @@ func (s *Service) voidAs(ctx context.Context, id int64, owners, dropped bool) (w
 	if err != nil {
 		return wire.GoalEntry{}, fmt.Errorf("goals: void entry %d: %w", id, err)
 	}
+	// The module is the truth of an entry it fed: voided here, the next read
+	// would write it again. It goes when the module no longer has it.
+	if e.Origin == originSource {
+		return wire.GoalEntry{}, kit.Refuse("Another screen keeps this entry.")
+	}
 	// A parent may void any entry, signed in as a person or not (an admin
 	// token has no person). Anyone else voids only what they could log.
 	allowed := canManage(v.who)
@@ -259,7 +277,7 @@ func (s *Service) voidAs(ctx context.Context, id int64, owners, dropped bool) (w
 			}
 		}
 	}
-	return presentEntry(e, g.row, rolesOf(v), false), nil
+	return presentEntry(e, g.row, readerOf(v), false), nil
 }
 
 // checkinLine is what a check-in on a goal says in the person's log. It is

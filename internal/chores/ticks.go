@@ -116,6 +116,13 @@ func (s *Service) tickJob(ctx context.Context, id int64, date dates.Date, named 
 		if err := kit.ActFor(ctx, credit); err != nil {
 			return change{}, err
 		}
+		who, err := s.deps.DB.PersonGet(ctx, credit)
+		if err != nil {
+			return change{}, fmt.Errorf("chores: tick job %d: %w", j.ID, err)
+		}
+		if !who.Active {
+			return change{}, kit.Refuse(personGoneSentence)
+		}
 	}
 	period := periodStart(&j, date)
 	if t, err := s.findTick(ctx, s.deps.DB, &j, date); err != nil || t != nil {
@@ -133,7 +140,7 @@ func (s *Service) tickJob(ctx context.Context, id int64, date dates.Date, named 
 			return err
 		}
 		_, err = insertTick(ctx, tx, tick{
-			JobID: j.ID, PeriodStart: period, PersonID: credit, TickedByID: &enteredBy, TickedOn: date, StarEntryID: entry.ID,
+			JobID: j.ID, PeriodStart: period, PersonID: credit, TickedByID: &enteredBy, TickedOn: date, StarEntryID: entry.ID, Stars: j.Stars,
 		}, s.deps.Clock.Now())
 		return err
 	})
@@ -182,18 +189,24 @@ func (s *Service) untickJob(ctx context.Context, id int64, date dates.Date) (cha
 // giveBack deletes a tick and takes the stars it earned back out of the bank,
 // in one transaction. A tick that is gone already is answered as it is; stars
 // that are spent answer 409.
+//
+// The bank is taken first, as a tick takes it: two transactions that took the
+// bank and the tick row in opposite orders could wait on each other, and the
+// database would end one of them with a deadlock. A second un-tick of the same
+// tick meets the entry's reverses_id (ErrConflict) or the missing row
+// (ErrNotFound); either way the first one took it back, and this one leaves
+// nothing behind.
 func (s *Service) giveBack(ctx context.Context, j *job, t *tick, date dates.Date, note string) (change, error) {
 	err := s.deps.DB.InTx(ctx, func(tx store.Tx) error {
-		if err := deleteTick(ctx, tx, t.ID); err != nil {
-			return err
-		}
-		_, err := s.deps.DB.StarsApplyTx(ctx, tx, store.StarEntry{
+		if _, err := s.deps.DB.StarsApplyTx(ctx, tx, store.StarEntry{
 			Kind: "undo", Amount: -t.Stars, PersonID: &t.PersonID, Source: starSource,
 			SourceRef: fmt.Sprintf("%d-%s", j.ID, t.PeriodStart), ReversesID: &t.StarEntryID, Note: note,
-		})
-		return err
+		}); err != nil {
+			return err
+		}
+		return deleteTick(ctx, tx, t.ID)
 	})
-	if errors.Is(err, store.ErrNotFound) {
+	if errors.Is(err, store.ErrNotFound) || errors.Is(err, store.ErrConflict) {
 		// Someone else took the tick back first.
 		return s.asIs(ctx, j, date)
 	}
@@ -345,7 +358,7 @@ func (s *Service) refuseOtherThanOwner(ctx context.Context, jobID int64, on date
 		return err
 	}
 	if d.who != forID {
-		return kit.Invalid("That job is not theirs.")
+		return kit.Invalid(kit.NotYours)
 	}
 	return nil
 }
@@ -368,4 +381,24 @@ func toTodo(j *job, item *wire.ChoreItem, owner int64) home.Todo {
 		}
 	}
 	return t
+}
+
+// canTick says whether the reader of this request could tick a job whose
+// stars go to credit. It is the tick route's own rule asked as a yes or no,
+// so the board's canTick and the route agree:
+//
+//   - a service token, and a proxy sign-in linked to nobody, are written down
+//     as nobody (kit.DoneBy refuses them);
+//   - a screen with nobody signed in may: the tick then asks which of you;
+//   - otherwise kit.ActFor decides: a parent anyone's, a kid their own.
+//
+// Kid lock is not an input. A locked screen answers 423 to a change before
+// the handler runs and the app then asks for a parent's PIN; a row on a locked
+// screen is still one this reader may tick once a parent has said so.
+func canTick(ctx context.Context, credit int64) bool {
+	p := auth.From(ctx)
+	if p.Kind == auth.KindService || p.Kind == auth.KindSSO && p.PersonID == 0 {
+		return false
+	}
+	return kit.ActFor(ctx, credit) == nil
 }

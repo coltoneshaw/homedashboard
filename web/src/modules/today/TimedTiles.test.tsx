@@ -22,9 +22,9 @@ describe('LeaveTimes', () => {
     renderUi(<LeaveTimes />);
     expect(await screen.findByText('Fi')).toBeVisible();
     expect(screen.getByText('in 35 min')).toBeVisible();
-    expect(screen.getByText('10:40')).toBeVisible();
+    expect(screen.getByText('10:40 AM')).toBeVisible();
     expect(screen.getByText('in 1 h 15 min')).toBeVisible();
-    expect(screen.getByText('9:00')).toBeVisible();
+    expect(screen.getByText('9:00 AM')).toBeVisible();
     expect(screen.queryByText('in -65 min')).toBeNull();
   });
 
@@ -40,9 +40,9 @@ describe('LeaveTimes', () => {
       }),
     });
     renderUi(<LeaveTimes size="2x1" />);
-    expect(await screen.findByText('9:00')).toBeVisible();
-    expect(screen.getByText('9:10')).toBeVisible();
-    expect(screen.queryByText('9:20')).toBeNull();
+    expect(await screen.findByText('9:00 AM')).toBeVisible();
+    expect(screen.getByText('9:10 AM')).toBeVisible();
+    expect(screen.queryByText('9:20 AM')).toBeNull();
     expect(screen.getByText('+ 1 more')).toBeVisible();
   });
 
@@ -105,8 +105,8 @@ describe('TomorrowsPlan', () => {
     renderUi(<TomorrowsPlan />);
     expect(await screen.findByText('Nana visits')).toBeVisible();
     expect(screen.getByText('All day')).toBeVisible();
-    expect(screen.getByText('8:00')).toBeVisible();
-    expect(screen.getByText('15:30')).toBeVisible();
+    expect(screen.getByText('8:00 AM')).toBeVisible();
+    expect(screen.getByText('3:30 PM')).toBeVisible();
     expect(screen.getByText('+ 2 more')).toBeVisible();
   });
 

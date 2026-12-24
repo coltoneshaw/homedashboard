@@ -170,6 +170,7 @@ interface PlantDraft {
   day: string;
   at: string;
   care: readonly string[];
+  jobs: { what: string; days: string }[];
 }
 
 const plantFields: readonly FormField<PlantDraft>[] = [
@@ -192,6 +193,21 @@ const plantFields: readonly FormField<PlantDraft>[] = [
       { value: 'sun', label: 'Full sun', group: 'Where it sits' },
       { value: 'shade', label: 'Out of the afternoon sun', group: 'Where it sits' },
       { value: 'warm', label: 'Inside below 5°', group: 'Through the year' },
+    ],
+  },
+  {
+    kind: 'group',
+    key: 'jobs',
+    label: 'Care jobs',
+    description: 'Done on the days before it is watered.',
+    rowName: 'job',
+    addLabel: 'Add a job',
+    blank: { what: '', days: '0' },
+    max: 4,
+    maxNote: 'Four jobs at most',
+    fields: [
+      { kind: 'text', key: 'what', label: 'What to do', isRequired: true },
+      { kind: 'select', key: 'days', label: 'Days before', options: ['0', '1', '2', '3'] },
     ],
   },
 ];
@@ -296,7 +312,6 @@ export function DesignPage() {
   const preset = presets.find((candidate) => candidate.key === search.get('preset')) ?? presets[0];
   const [done, setDone] = useState<Record<string, boolean>>({ bed: true });
   const [view, setView] = useState('week');
-  const [isReading, setIsReading] = useState(false);
   const [openRow, setOpenRow] = useState<string>();
   const [narrowedTo, setNarrowedTo] = useState<Record<string, string | string[]>>({
     q: '',
@@ -312,6 +327,7 @@ export function DesignPage() {
     day: '2026-12-20',
     at: '',
     care: [],
+    jobs: [{ what: 'Fill the can', days: '1' }],
   });
   const [turn, setTurn] = useState(0);
   if (!preset) return null;
@@ -1164,7 +1180,7 @@ export function DesignPage() {
 
         <Specimen
           name="Dock"
-          use="Along the bottom of every wall screen: where to go, the two voice buttons, and the faces. A face opens that person's page; whoever is signed in sits apart in a pill beside Done; More holds what does not fit. Drawn here for nobody, for Fi, and for Alex acting for Fi."
+          use="Along the bottom of every wall screen: where to go, with More as the last tab, and the faces. A face opens that person's page; whoever is signed in sits apart in a pill beside Done; More holds what does not fit. Drawn here for nobody, for Fi, and for Alex acting for Fi."
         >
           <Stack gap="md">
             {dockHere.map((here) => (
@@ -1173,11 +1189,6 @@ export function DesignPage() {
                 items={nav}
                 active="/today"
                 people={dockFamily}
-                isReading={isReading}
-                onToggleReading={() => {
-                  setIsReading((previous) => !previous);
-                }}
-                onTalk={() => undefined}
                 here={{ ...here, onFace: () => undefined, onDone: () => undefined }}
               />
             ))}

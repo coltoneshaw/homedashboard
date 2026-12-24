@@ -116,6 +116,7 @@ func (s *Service) readShop(ctx context.Context) (wire.RewardShop, error) {
 	for _, g := range gots {
 		byReward[g.RewardID] = g
 	}
+	here := newHere(s.deps.DB)
 	out := wire.RewardShop{
 		Balance: balance, SpinCost: rules.SpinCost, StarsToSpin: starsToGo(rules.SpinCost, balance),
 		Rewards: make([]wire.ShopReward, 0, len(rows)),
@@ -123,18 +124,61 @@ func (s *Service) readShop(ctx context.Context) (wire.RewardShop, error) {
 	for i := range rows {
 		r := toWire(&rows[i])
 		if g, ok := byReward[r.ID]; ok {
-			r.LastGot = &wire.RewardGot{At: g.At, PersonID: g.PersonID}
+			who, err := here.only(ctx, g.PersonID)
+			if err != nil {
+				return wire.RewardShop{}, err
+			}
+			r.LastGot = &wire.RewardGot{At: g.At, PersonID: who}
 		}
 		out.Rewards = append(out.Rewards, wire.ShopReward{Reward: r, StarsToGo: starsToGo(r.Cost, balance)})
 	}
 	if spin != nil {
-		out.SpinLastGot = &wire.RewardGot{At: spin.At, PersonID: spin.PersonID}
+		who, err := here.only(ctx, spin.PersonID)
+		if err != nil {
+			return wire.RewardShop{}, err
+		}
+		out.SpinLastGot = &wire.RewardGot{At: spin.At, PersonID: who}
 	}
 	if len(latest) > 0 {
 		last := s.toWireRedemption(ctx, &latest[0])
+		if last.PersonID, err = here.only(ctx, last.PersonID); err != nil {
+			return wire.RewardShop{}, err
+		}
+		if last.DoneByID, err = here.only(ctx, last.DoneByID); err != nil {
+			return wire.RewardShop{}, err
+		}
 		out.LastRedemption = &last
 	}
 	return out, nil
+}
+
+// here answers whether a person is still in the family, reading each one
+// once. A family read never names someone who has been switched off.
+type here struct {
+	db   kit.PeopleReader
+	seen map[int64]bool
+}
+
+func newHere(db kit.PeopleReader) *here { return &here{db: db, seen: map[int64]bool{}} }
+
+// only answers id when that person is active, nil otherwise.
+func (h *here) only(ctx context.Context, id *int64) (*int64, error) {
+	if id == nil {
+		return nil, nil
+	}
+	active, ok := h.seen[*id]
+	if !ok {
+		_, err := kit.ActivePerson(ctx, h.db, *id)
+		if err != nil && !errors.Is(err, store.ErrNotFound) {
+			return nil, fmt.Errorf("rewards: read person: %w", err)
+		}
+		active = err == nil
+		h.seen[*id] = active
+	}
+	if !active {
+		return nil, nil
+	}
+	return id, nil
 }
 
 // starsToGo is how many more stars cost needs, never below zero.
@@ -165,8 +209,8 @@ func (s *Service) chooser(ctx context.Context, named *int64) (who, doneBy *int64
 	if named == nil {
 		return nil, nil, nil
 	}
-	person, err := s.deps.DB.PersonGet(ctx, *named)
-	if errors.Is(err, store.ErrNotFound) || err == nil && !person.Active {
+	person, err := kit.ActivePerson(ctx, s.deps.DB, *named)
+	if errors.Is(err, store.ErrNotFound) {
 		return nil, nil, kit.Invalid(personGone)
 	}
 	if err != nil {
@@ -386,7 +430,6 @@ func (s *Service) giveBack(ctx context.Context, id int64, allow func(*redemption
 		who = *made.PersonID
 		kit.Logs(ctx, kit.LogLine{
 			PersonID: who, Kind: "refunded", Title: fmt.Sprintf("Given back: %s (%+d %s)", made.Title, made.Cost, starWord(made.Cost)),
-			Private: true,
 		})
 	}
 	if err := kit.Record(context.WithoutCancel(ctx), s.deps, kit.Entry{
@@ -408,15 +451,15 @@ func named(c *wire.RewardChoice) *int64 {
 	return c.PersonID
 }
 
-// choiceLine is what a buy or a spin says in the chooser's log. What a person
-// bought is theirs and the parents' (GET /rewards/redemptions is parents
-// only), so the entry is private.
+// choiceLine is what a buy or a spin says in the chooser's log. The family
+// sees who got what (GET /rewards names the last buyer to every reader), so
+// the entry has no Thing and is not private: whoever reads the shop reads it.
 func choiceLine(personID int64, kind, title string, cost int) kit.LogLine {
 	text := fmt.Sprintf("Got: %s (%+d %s)", title, -cost, starWord(cost))
 	if kind == "spin" {
 		text = fmt.Sprintf("Spun the wheel and won %s (%+d %s)", title, -cost, starWord(cost))
 	}
-	return kit.LogLine{PersonID: personID, Kind: kind, Title: text, Private: true}
+	return kit.LogLine{PersonID: personID, Kind: kind, Title: text}
 }
 
 // starWord is star or stars for a count.

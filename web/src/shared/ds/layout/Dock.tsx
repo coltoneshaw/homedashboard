@@ -34,6 +34,15 @@ export interface DockItem {
   How many things on that screen want a look. Drawn as a coral count on the icon.
   */
   count?: number;
+  /**
+  A button, not a screen: tapping it does this and `to` only names it (a
+  parent's New board).
+  */
+  onPress?: () => void;
+  /**
+  Always under More, at any width: the boards past the first few a parent made.
+  */
+  isMore?: boolean;
 }
 
 interface DockPerson {
@@ -93,10 +102,22 @@ interface DockProperties {
   The screens, in order. They come from the modules that are switched on.
   */
   items: readonly DockItem[];
+  /**
+  Called with a screen's address when someone is about to open it: a
+  pointer over its item, a focus, a touch starting.
+  */
+  onIntent?: (to: string) => void;
   people: readonly DockPerson[];
-  isReading: boolean;
-  onToggleReading: () => void;
-  onTalk: () => void;
+  /**
+  Talk to me, as an icon: drawn only when there is something to talk to.
+  */
+  onTalk?: () => void;
+  /**
+  Read to me, as an icon, and whether it is on: drawn only when there is
+  something that reads.
+  */
+  onToggleReading?: () => void;
+  isReading?: boolean;
   /**
   Where a face leads on this screen. Left out, each person's own
   dashboard. A screen that can show itself for one person (Goals) points
@@ -176,15 +197,18 @@ or two away. More is there only while something is in it.
 */
 export function Dock({
   active,
-  items,
+  items: given,
+  onIntent,
   people,
-  isReading,
+  isReading = false,
   onToggleReading,
   onTalk,
   faces = meDefault,
   here,
 }: DockProperties) {
   const navigate = useNavigate();
+  const items = given.filter((item) => item.isMore !== true);
+  const always = given.filter((item) => item.isMore === true);
   const nameOf = (id: number | undefined) => people.find((person) => person.id === id)?.name;
   const hereName = nameOf(here?.personId);
   const forName = nameOf(here?.actingForId);
@@ -215,6 +239,7 @@ export function Dock({
   // badge, the name beside the faces): fold again from the start.
   const shape = [
     items.map((item) => `${item.to}:${String(item.count ?? 0)}`).join(' '),
+    String(always.length),
     String(people.length),
     String(forId),
     words,
@@ -241,18 +266,28 @@ export function Dock({
     };
   }, []);
 
+  const hasVoice = onTalk !== undefined || onToggleReading !== undefined;
   const activeIndex = items.findIndex((item) => item.to === active);
   useLayoutEffect(() => {
     const row = rowReference.current;
     const measure = measureReference.current;
     if (!row || !measure) return;
     const widths = [...measure.children].map((child) => widthOf(child));
+    // The last thing measured is More, which sits after the links.
+    const moreWidth = widths.pop() ?? 0;
     const room = widthOf(row) - widthOf(controlsReference.current) - gapOf(row);
     const needs = widths[Math.max(activeIndex, 0)] ?? 0;
-    const next = fitLinks(widths, room, gapOf(measure), activeIndex);
+    const gap = gapOf(measure);
+    // More is there for the boards that are always under it and for the voice buttons once they fold; otherwise only if a link has to go under it.
+    const hasMore = always.length > 0 || (step >= DOCK_STEPS.voiceInMore && hasVoice);
+    const plain = fitLinks(widths, hasMore ? room - moreWidth - gap : room, gap, activeIndex);
+    const next =
+      hasMore || plain.length === items.length
+        ? plain
+        : fitLinks(widths, room - moreWidth - gap, gap, activeIndex);
     // While page links are under More, the controls give up their words first;
     // they shrink past that only when not even this page's link fits.
-    const isCrowded = next.length < items.length && step < DOCK_STEPS.quietMore;
+    const isCrowded = next.length < items.length && step < DOCK_STEPS.quietHint;
     // Faces that touch are as crowded as links that do not fit: the dock folds on until they clear each other, or are under Who.
     const faceBoxes = [...(facesReference.current?.querySelectorAll('button[data-size]') ?? [])]
       .map((face) => boxOf(face))
@@ -265,12 +300,12 @@ export function Dock({
       return;
     }
     if (next.join(' ') !== shown.join(' ')) setShown(next);
-  }, [activeIndex, items.length, step, shown, width, shape]);
+  }, [activeIndex, items.length, step, shown, width, shape, always.length, hasVoice]);
 
   const hasFolded = (of: number) => step >= of;
   const areLinksQuiet = hasFolded(DOCK_STEPS.quietLinks);
   const visible = items.filter((_, index) => shown.includes(index));
-  const tucked = items.filter((_, index) => !shown.includes(index));
+  const tucked = [...items.filter((_, index) => !shown.includes(index)), ...always];
   const tuckedCount = tucked.reduce((total, item) => total + (item.count ?? 0), 0);
   const tuckedWords = tuckedCount > 0 ? `, ${String(tuckedCount)} to look at` : '';
   const faceSize: 'lg' | 'md' = hasFolded(DOCK_STEPS.smallerFaces) ? 'md' : 'lg';
@@ -301,7 +336,7 @@ export function Dock({
     );
   };
 
-  const talk = hasFolded(DOCK_STEPS.quietVoice) ? (
+  const talk = onTalk ? (
     <IconButton
       size="input-lg"
       kind="quiet"
@@ -309,12 +344,8 @@ export function Dock({
       icon={IconMicrophone}
       onClick={onTalk}
     />
-  ) : (
-    <Button size="lg" kind="family" leftSection={<Icon of={IconMicrophone} />} onClick={onTalk}>
-      Talk to me
-    </Button>
-  );
-  const read = hasFolded(DOCK_STEPS.quietVoice) ? (
+  ) : null;
+  const read = onToggleReading ? (
     <IconButton
       size="input-lg"
       kind={isReading ? 'primary' : 'quiet'}
@@ -323,24 +354,19 @@ export function Dock({
       aria-pressed={isReading}
       onClick={onToggleReading}
     />
-  ) : (
-    <Button
-      size="lg"
-      kind={isReading ? 'primary' : 'quiet'}
-      leftSection={<Icon of={IconVolume} />}
-      aria-pressed={isReading}
-      onClick={onToggleReading}
-    >
-      Read to me
-    </Button>
-  );
-  const moreButton = hasFolded(DOCK_STEPS.quietMore) ? (
-    <IconButton size="input-lg" kind="quiet" label={`More pages${tuckedWords}`} icon={IconDots} />
-  ) : (
-    <Button size="lg" kind="quiet" leftSection={<Icon of={IconDots} />}>
-      More
+  ) : null;
+  // More is a tab like the rest: its icon with the word under it, folding with the other tabs' words.
+  const moreItem: DockItem = {
+    to: '#more',
+    label: 'More',
+    icon: IconDots,
+    ...(tuckedCount > 0 && { count: tuckedCount }),
+  };
+  const moreFace = (
+    <>
+      <LinkFace item={moreItem} isQuiet={areLinksQuiet} />
       <VisuallyHidden> pages{tuckedWords}</VisuallyHidden>
-    </Button>
+    </>
   );
   const isPillQuiet = hasFolded(DOCK_STEPS.smallerFaces);
   const pill = me ? (
@@ -368,51 +394,59 @@ export function Dock({
   if (tucked.length > 0)
     menu.push(
       <Stack gap="xs" key="links">
-        {tucked.map((item) => (
-          <Button
-            key={item.to}
-            kind="bare"
-            size="md"
-            justify="start"
-            component={Link}
-            to={item.to}
-            leftSection={<Icon of={item.icon} />}
-            aria-current={item.to === active ? 'page' : undefined}
-            {...((item.count ?? 0) > 0 && {
+        {tucked.map((item) => {
+          const shared = {
+            kind: 'bare',
+            size: 'md',
+            justify: 'start',
+            leftSection: <Icon of={item.icon} />,
+            'aria-current': item.to === active ? 'page' : undefined,
+            ...((item.count ?? 0) > 0 && {
               rightSection: (
                 <Text size="sm" kind="strong">
                   {String(item.count)}
                 </Text>
               ),
-            })}
-          >
-            {item.label}
-          </Button>
-        ))}
+            }),
+          } as const;
+          return item.onPress ? (
+            <Button key={item.to} {...shared} onClick={item.onPress}>
+              {item.label}
+            </Button>
+          ) : (
+            <Button key={item.to} {...shared} component={Link} to={item.to}>
+              {item.label}
+            </Button>
+          );
+        })}
       </Stack>,
     );
-  if (hasFolded(DOCK_STEPS.voiceInMore))
+  if (hasVoice && hasFolded(DOCK_STEPS.voiceInMore))
     menu.push(
       <Stack gap="xs" key="voice">
-        <Button
-          kind="family"
-          size="md"
-          justify="start"
-          leftSection={<Icon of={IconMicrophone} />}
-          onClick={onTalk}
-        >
-          Talk to me
-        </Button>
-        <Button
-          kind={isReading ? 'primary' : 'quiet'}
-          size="md"
-          justify="start"
-          leftSection={<Icon of={IconVolume} />}
-          aria-pressed={isReading}
-          onClick={onToggleReading}
-        >
-          Read to me
-        </Button>
+        {onTalk ? (
+          <Button
+            kind="family"
+            size="md"
+            justify="start"
+            leftSection={<Icon of={IconMicrophone} />}
+            onClick={onTalk}
+          >
+            Talk to me
+          </Button>
+        ) : null}
+        {onToggleReading ? (
+          <Button
+            kind={isReading ? 'primary' : 'quiet'}
+            size="md"
+            justify="start"
+            leftSection={<Icon of={IconVolume} />}
+            aria-pressed={isReading}
+            onClick={onToggleReading}
+          >
+            Read to me
+          </Button>
+        ) : null}
       </Stack>,
     );
 
@@ -435,20 +469,68 @@ export function Dock({
         data-last={step === DOCK_LAST_STEP || undefined}
       >
         <Group gap="xs" wrap="nowrap" className={pick(classes, 'items')}>
-          {visible.map((item) => (
-            <UnstyledButton
-              key={item.to}
-              component={Link}
-              to={item.to}
-              className={pick(classes, 'item')}
-              aria-current={item.to === active ? 'page' : undefined}
-            >
-              <LinkFace item={item} isQuiet={areLinksQuiet} />
-              {(item.count ?? 0) > 0 ? (
-                <VisuallyHidden>{`, ${String(item.count)} to look at`}</VisuallyHidden>
-              ) : null}
-            </UnstyledButton>
-          ))}
+          {visible.map((item) => {
+            const face = (
+              <>
+                <LinkFace item={item} isQuiet={areLinksQuiet} />
+                {(item.count ?? 0) > 0 ? (
+                  <VisuallyHidden>{`, ${String(item.count)} to look at`}</VisuallyHidden>
+                ) : null}
+              </>
+            );
+            const current = item.to === active ? 'page' : undefined;
+            return item.onPress ? (
+              <UnstyledButton
+                key={item.to}
+                onClick={item.onPress}
+                className={pick(classes, 'item')}
+                aria-current={current}
+              >
+                {face}
+              </UnstyledButton>
+            ) : (
+              <UnstyledButton
+                key={item.to}
+                component={Link}
+                to={item.to}
+                className={pick(classes, 'item')}
+                aria-current={current}
+                {...(onIntent && {
+                  onPointerEnter: () => {
+                    onIntent(item.to);
+                  },
+                  onPointerDown: () => {
+                    onIntent(item.to);
+                  },
+                  onFocus: () => {
+                    onIntent(item.to);
+                  },
+                })}
+              >
+                {face}
+              </UnstyledButton>
+            );
+          })}
+          {menu.length === 0 ? null : (
+            <Popover position="top-end" shadow="md" withinPortal>
+              <Popover.Target>
+                <UnstyledButton
+                  className={pick(classes, 'item')}
+                  aria-label={`More pages${tuckedWords}`}
+                  aria-current={tucked.some((item) => item.to === active) ? 'page' : undefined}
+                >
+                  {moreFace}
+                </UnstyledButton>
+              </Popover.Target>
+              <Popover.Dropdown>
+                <Stack gap="xs">
+                  {menu.flatMap((part, index) =>
+                    index === 0 ? [part] : [<Divider key={`divider-${String(index)}`} />, part],
+                  )}
+                </Stack>
+              </Popover.Dropdown>
+            </Popover>
+          )}
         </Group>
         <Group ref={controlsReference} gap="sm" wrap="nowrap" className={pick(classes, 'controls')}>
           {hasFolded(DOCK_STEPS.voiceInMore) ? null : (
@@ -457,7 +539,7 @@ export function Dock({
               {read}
             </>
           )}
-          {me || hasFolded(DOCK_STEPS.quietVoice) ? null : (
+          {me || hasFolded(DOCK_STEPS.quietHint) ? null : (
             <Text size="sm" kind="strong" className={pick(classes, 'words')}>
               {words}
             </Text>
@@ -489,22 +571,6 @@ export function Dock({
               </Popover>
             ) : null}
           </Group>
-          {menu.length === 0 ? null : (
-            <Popover position="top-end" shadow="md" withinPortal>
-              <Popover.Target>
-                <Indicator color="coral" size="lg" label={tuckedCount} disabled={tuckedCount <= 0}>
-                  {moreButton}
-                </Indicator>
-              </Popover.Target>
-              <Popover.Dropdown>
-                <Stack gap="xs">
-                  {menu.flatMap((part, index) =>
-                    index === 0 ? [part] : [<Divider key={`divider-${String(index)}`} />, part],
-                  )}
-                </Stack>
-              </Popover.Dropdown>
-            </Popover>
-          )}
           {here && pill ? (
             <>
               <Divider orientation="vertical" />
@@ -523,6 +589,7 @@ export function Dock({
             <LinkFace item={item} isQuiet={areLinksQuiet} />
           </Box>
         ))}
+        <Box className={pick(classes, 'item')}>{moreFace}</Box>
       </Box>
     </Panel>
   );

@@ -110,7 +110,7 @@ export function PageBar({
               </Breadcrumbs>
             ) : null}
             {detail ? (
-              <Title order={2} phone="pageTitle">
+              <Title order={1} size="h2" phone="pageTitle">
                 <span className={pick(classes, 'named')}>
                   <span className={pick(classes, 'name')}>{title}</span>
                   <span className={pick(classes, 'detail')} data-detail>
@@ -119,7 +119,7 @@ export function PageBar({
                 </span>
               </Title>
             ) : (
-              <Title order={2} phone="pageTitle" lineClamp={1}>
+              <Title order={1} size="h2" phone="pageTitle" lineClamp={1}>
                 {title}
               </Title>
             )}

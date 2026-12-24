@@ -6,7 +6,6 @@ import (
 	"net/http"
 	"strconv"
 	"strings"
-	"unicode"
 	"unicode/utf8"
 
 	"github.com/danielgtaylor/huma/v2"
@@ -113,12 +112,7 @@ func (s *Server) listMadeBoards(ctx context.Context, _ *struct{}) (*madeBoardsOu
 // control and format characters (line breaks, NUL, bidi overrides, zero
 // width) are dropped before the name is trimmed and its length checked.
 func cleanBoardName(name string) (string, error) {
-	name = strings.TrimSpace(strings.Map(func(r rune) rune {
-		if unicode.IsControl(r) || unicode.Is(unicode.Cf, r) {
-			return -1
-		}
-		return r
-	}, name))
+	name = kit.PlainText(name)
 	if name == "" {
 		return "", kit.Invalid("Give the board a name")
 	}
@@ -132,7 +126,9 @@ func cleanBoardName(name string) (string, error) {
 // person's page, Admin and every module's id and page.
 func (s *Server) reservedBoardKeys() map[string]bool {
 	out := map[string]bool{"today": true, "me": true, "admin": true, "boards": true, "design": true}
-	for _, m := range s.mods.All() {
+	all := s.mods.All()
+	for i := range all {
+		m := &all[i]
 		out[m.ID] = true
 		for _, p := range m.Pages {
 			seg := strings.SplitN(strings.TrimPrefix(p.Path, "/"), "/", 2)[0]

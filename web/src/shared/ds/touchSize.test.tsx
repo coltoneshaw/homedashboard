@@ -61,13 +61,21 @@ describe('touch size', () => {
     expect(find()).toHaveClass(mark);
   });
 
-  // jsdom draws no CSS, so the rule itself is read from the files the classes come from.
-  it.each([
-    'internal/press.module.css',
-    'meals/AheadPill.module.css',
-    'meals/DinnerMarks.module.css',
-  ])('%s sets a minimum height of the wall touch size', (file) => {
-    const css = readFileSync(new URL(file, import.meta.url), 'utf8');
-    expect(css).toContain('min-height: var(--wall-touch)');
+  // jsdom draws no CSS, so the rules themselves are read from the files the classes come from.
+  it('presses at touch size under a coarse pointer and on a wall, a mouse size otherwise', () => {
+    const css = readFileSync(new URL('internal/press.module.css', import.meta.url), 'utf8');
+    expect(css).toContain('--press: var(--wall-press);');
+    expect(css).toMatch(/@media \(pointer: coarse\) \{[^}]*\{[^}]*--press: var\(--wall-touch\);/);
+    expect(css).toContain(':global(:root[data-wall]) :is(.press, .tall, .hit)');
+    expect(css).toContain('min-height: var(--press);');
   });
+
+  it.each(['meals/AheadPill.module.css', 'meals/DinnerMarks.module.css'])(
+    '%s takes its size from the press classes',
+    (file) => {
+      const css = readFileSync(new URL(file, import.meta.url), 'utf8');
+      expect(css).toContain('composes: ');
+      expect(css).toContain('internal/press.module.css');
+    },
+  );
 });

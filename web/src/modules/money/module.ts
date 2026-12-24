@@ -5,10 +5,13 @@ import { MoneyAdmin } from './MoneyAdmin';
 import { MoneyPage } from './MoneyPage';
 import {
   budgetUsedWidget,
+  budgetSheet,
   budgetWidget,
+  comingWidget,
   daysLeftWidget,
   savingsWidget,
   spendCalendarWidget,
+  waitingWidget,
   wentWidget,
   kidBuysWidget,
   kidClimbWidget,
@@ -39,6 +42,8 @@ export const moneyModule = defineModule({
     spendCalendarWidget,
     wentWidget,
     savingsWidget,
+    waitingWidget,
+    comingWidget,
     yearSoFarWidget,
     kidGoalWidget,
     kidSpendingWidget,
@@ -50,6 +55,7 @@ export const moneyModule = defineModule({
     kidBuysWidget,
     kidLastWidget,
   ],
+  sheets: [budgetSheet],
   metrics: moneyMetrics,
   admin: [
     {

@@ -3,7 +3,7 @@ import { api } from '@/lib/api';
 import { choresKeys } from './choresKeys';
 
 /**
-The trips, earliest first. `from` is the first day to read from; without it, the server's default.
+The trips, earliest first. `from` is the first day to read from; without it, the server's default. A parent's read.
 */
 export function useChoreTrips(from?: string) {
   return useQuery({

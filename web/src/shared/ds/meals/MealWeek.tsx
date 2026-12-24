@@ -1,4 +1,4 @@
-import { Box, Group, Stack, UnstyledButton } from '@mantine/core';
+import { Box, Group, Stack, UnstyledButton, VisuallyHidden } from '@mantine/core';
 import { Button } from '../base/Button';
 import { Panel } from '../base/Panel';
 import { Text } from '../base/Text';
@@ -56,8 +56,6 @@ export function MealWeek({ days, onPlanDay, onOpen, onPlan }: MealWeekProperties
       <Stack gap="xs" ref={ref} className={pick(classes, 'room')}>
         {days.slice(0, count).map((day) => {
           const { dinner } = day;
-          // Said as a person would: "for tonight", "for Tue".
-          const spoken = day.isToday ? 'tonight' : day.weekday;
           const row = (
             <Panel
               kind={dinner ? (day.isToday ? 'accent' : 'lane') : 'dashed'}
@@ -78,14 +76,13 @@ export function MealWeek({ days, onPlanDay, onOpen, onPlan }: MealWeekProperties
           return onPlanDay && (!dinner || day.canChange) ? (
             <UnstyledButton
               key={day.date}
-              aria-label={
-                dinner ? `Change the dinner for ${spoken}` : `Plan a dinner for ${spoken}`
-              }
               onClick={() => {
                 onPlanDay(day.date);
               }}
             >
               {row}
+              {/* The name is what is on screen, then what a tap does. */}
+              <VisuallyHidden>{dinner ? ' Change the dinner' : ' Plan a dinner'}</VisuallyHidden>
             </UnstyledButton>
           ) : (
             <Box key={day.date}>{row}</Box>

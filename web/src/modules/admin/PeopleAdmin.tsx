@@ -23,6 +23,18 @@ interface Profile {
   A kid arranges their own page unless a parent switches this off.
   */
   canArrange: boolean;
+  /**
+  Kept as the server has them and sent back on a save: the form does not
+  edit them, and a save that dropped them would change who can sign in.
+  */
+  ssoSubject: string;
+  active: boolean;
+  /**
+  The letter on their face as the server has it, when it is not the first
+  letter of their name: one a parent chose by another way is kept on a
+  save. Empty means it follows the name.
+  */
+  ownInitial: string;
 }
 
 const blank: Profile = {
@@ -35,7 +47,14 @@ const blank: Profile = {
   hasPin: false,
   place: 0,
   canArrange: true,
+  ssoSubject: '',
+  active: true,
+  ownInitial: '',
 };
+
+function initialOf(name: string): string {
+  return name.trim().slice(0, 1).toUpperCase();
+}
 
 function profilesOf(list: PersonDetailList): readonly Profile[] {
   return list.people.map((person) => ({
@@ -48,6 +67,9 @@ function profilesOf(list: PersonDetailList): readonly Profile[] {
     hasPin: person.hasPin,
     place: person.sortOrder,
     canArrange: !person.boardLocked,
+    ssoSubject: person.ssoSubject ?? '',
+    active: person.active,
+    ownInitial: person.initial === initialOf(person.name) ? '' : person.initial,
   }));
 }
 
@@ -55,12 +77,13 @@ function inputOf(profile: Profile): PersonInput {
   const name = profile.name.trim();
   return {
     name,
-    initial: name.slice(0, 1).toUpperCase(),
+    initial: profile.ownInitial === '' ? initialOf(name) : profile.ownInitial,
     color: profile.color.toLowerCase(),
     role: profile.role === 'Adult' ? 'parent' : 'kid',
     ...(profile.birthday !== '' && { birthday: profile.birthday }),
+    ...(profile.ssoSubject !== '' && { ssoSubject: profile.ssoSubject }),
     sortOrder: profile.place,
-    active: true,
+    active: profile.active,
     // An adult always arranges, so the lock is only ever a kid's.
     boardLocked: profile.role === 'Kid' && !profile.canArrange,
   };

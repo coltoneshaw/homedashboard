@@ -22,6 +22,10 @@
 /* The grip a tile is picked up by. It takes the touch, so a finger on it drags and does not scroll. */
 .grip {
   display: flex;
+  align-items: center;
+  min-width: var(--wall-touch);
+  min-height: var(--wall-touch);
+  justify-content: center;
   padding: var(--mantine-spacing-xs);
   cursor: grab;
   touch-action: none;
