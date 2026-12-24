@@ -335,7 +335,7 @@ function sheetServer(
     continues,
   }: {
     state?: 'active' | 'closed';
-    continues?: { continuesGoalId: number; continuesKind: 'repeat' | 'replacement' };
+    continues?: { continuesGoalId: number; continuesKind: 'repeat' | 'replacement' } | undefined;
   } = {},
 ) {
   const { made, changed, api } = writes();
