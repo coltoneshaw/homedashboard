@@ -211,8 +211,8 @@ it is room for a tile's count, which sits over its corner.
 */
 @media (orientation: landscape) and (min-width: 56.25em) and (min-height: 35em) {
   .room[data-board] {
-    --room-edge: var(--mantine-spacing-sm);
-
+    /* The frame is the board's container, so the dots' strip never changes the columns. */
+    container-name: none;
     flex: 1 1 0;
     width: auto;
     min-height: 0;
@@ -221,10 +221,9 @@ it is room for a tile's count, which sits over its corner.
     overflow: hidden auto;
     overscroll-behavior: contain;
     scroll-snap-type: y mandatory;
-    /* The bar showing up must not narrow the cells: that would change the columns, then the rows. */
-    scrollbar-gutter: stable;
+    /* No bar: the page dots say where the board is, and the room is as wide as its frame. */
     scroll-padding-block: var(--room-edge);
-    scrollbar-width: thin;
+    scrollbar-width: none;
   }
 
   .grid[data-fill] > .line {
@@ -233,9 +232,13 @@ it is room for a tile's count, which sits over its corner.
 
   /*
   A board and its page dots. The dots take a strip at the right edge, so the
-  rows are worked out beside them.
+  rows are worked out beside them. The columns are counted on the frame, which
+  the strip does not narrow: paging never changes them.
   */
   .frame {
+    --room-edge: var(--mantine-spacing-sm);
+
+    container: board / inline-size;
     position: relative;
     display: flex;
     flex: 1 1 0;
