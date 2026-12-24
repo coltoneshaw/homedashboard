@@ -22,6 +22,8 @@ export function useReadingMode(): {
   const isAvailable = useIsSpeechAvailable();
   const [isOn, setIsOn] = useState(false);
   const [current, setCurrent] = useState<string | undefined>(undefined);
+  // The last tap that failed, with the server's words, shown at that speaker.
+  const [failed, setFailed] = useState<{ says: string; words: string } | undefined>(undefined);
   // How long the server said to wait, in milliseconds, while the speakers are paused.
   const [pausedMs, setPausedMs] = useState<number | undefined>(undefined);
   const isPaused = pausedMs !== undefined;
@@ -33,6 +35,7 @@ export function useReadingMode(): {
   const stopAll = () => {
     speaker.stop();
     setCurrent(undefined);
+    setFailed(undefined);
   };
   const turnOff = () => {
     stopAll();
@@ -44,6 +47,7 @@ export function useReadingMode(): {
   if (isOn && startedAt !== here) {
     setIsOn(false);
     setCurrent(undefined);
+    setFailed(undefined);
   }
   useEffect(() => {
     if (!isPaused) return;
@@ -70,14 +74,20 @@ export function useReadingMode(): {
       isOn,
       current,
       isPaused,
+      ...(failed && { failed }),
       read: (sentence) => {
         speaker.stop();
         setCurrent(sentence);
-        speaker.speak(sentence, (outcome, waitSeconds) => {
-          // However it ended, the icon stops; a refusal shows nothing, and busy waits a minute.
+        setFailed(undefined);
+        speaker.speak(sentence, (outcome, detail) => {
+          // However it ended, the icon stops. A refusal puts the server's words at that speaker,
+          // and busy waits (a minute when the server did not say how long).
           setCurrent((now) => (now === sentence ? undefined : now));
+          if (detail?.words !== undefined) setFailed({ says: sentence, words: detail.words });
           if (outcome === 'busy')
-            setPausedMs(waitSeconds === undefined ? BUSY_WAIT_MS : waitSeconds * 1000);
+            setPausedMs(
+              detail?.waitSeconds === undefined ? BUSY_WAIT_MS : detail.waitSeconds * 1000,
+            );
         });
       },
     },

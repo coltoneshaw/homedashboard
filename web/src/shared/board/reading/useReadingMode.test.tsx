@@ -10,19 +10,22 @@ import { session } from '@/test/wireFixtures';
 import { resetIdle, setIdle } from '../idle/idleState';
 import { SpeakerContext } from './speakerContext';
 import { BUSY_WAIT_MS } from './speech';
-import type { Speaker, SpeechOutcome } from './speech';
+import type { Speaker, SpeechEnd, SpeechOutcome } from './speech';
 import { useReadingMode } from './useReadingMode';
 
 /**
 A speaker that writes down what it was asked to say, and ends it as the test says.
 */
-function fakeSpeaker(outcome?: SpeechOutcome, waitSeconds?: number) {
+function fakeSpeaker(
+  outcome?: SpeechOutcome,
+  detail?: SpeechEnd | ((sentence: string) => SpeechEnd),
+) {
   const said: string[] = [];
   let stops = 0;
   const speaker: Speaker = {
     speak: (sentence, onEnd) => {
       said.push(sentence);
-      if (outcome) onEnd(outcome, waitSeconds);
+      if (outcome) onEnd(outcome, typeof detail === 'function' ? detail(sentence) : detail);
     },
     stop: () => {
       stops += 1;
@@ -196,16 +199,45 @@ describe('reading mode', () => {
     });
   });
 
-  it('stops the icon on a refusal and shows nothing', async () => {
-    const { speaker, said } = fakeSpeaker('refused');
+  it("stops the icon on a refusal and says the server's words at that speaker, not in an alert", async () => {
+    const { speaker, said } = fakeSpeaker('refused', { words: 'The voice is not answering.' });
     serve();
     draw(speaker);
     await userEvent.click(await readButton());
     await userEvent.click(screen.getByRole('button', { name: 'Read Chores' }));
     expect(said).toEqual(['Two jobs left today.']);
     expect(screen.getByRole('button', { name: 'Read Chores' })).not.toHaveAttribute('aria-pressed');
+    // Heard by a screen reader as a status, seen as a quiet label; never an alert or a dialog.
+    expect(screen.getByRole('status')).toHaveTextContent('The voice is not answering.');
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Read Chores' })).toBeEnabled();
+    // Only the speaker that was tapped says it.
+    expect(screen.getAllByRole('status')).toHaveLength(1);
+  });
+
+  it.each([
+    {
+      what: 'the next tap',
+      go: async () => userEvent.click(screen.getByRole('button', { name: 'Read Dinner' })),
+    },
+    {
+      what: 'the page changing',
+      go: async () => userEvent.click(screen.getByRole('link', { name: 'Go' })),
+    },
+    {
+      what: 'Read being turned off',
+      go: async () => userEvent.click(screen.getByRole('button', { name: 'Read to me' })),
+    },
+  ])('takes the words away on $what', async ({ go }) => {
+    const { speaker } = fakeSpeaker('refused', (sentence) => ({ words: `No: ${sentence}` }));
+    serve();
+    draw(speaker);
+    await userEvent.click(await readButton());
+    await userEvent.click(screen.getByRole('button', { name: 'Read Chores' }));
+    expect(screen.getByRole('status')).toHaveTextContent('No: Two jobs left today.');
+    await go();
+    expect(screen.queryByText('No: Two jobs left today.')).not.toBeInTheDocument();
   });
 
   it.each([
@@ -213,7 +245,7 @@ describe('reading mode', () => {
     { what: 'as long as the server said', wait: 20, ms: 20_000 },
   ])('does not ask again for $what', async ({ wait, ms }) => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
-    const { speaker, said } = fakeSpeaker('busy', wait);
+    const { speaker, said } = fakeSpeaker('busy', wait === undefined ? {} : { waitSeconds: wait });
     serve();
     draw(speaker);
     const user = userEvent.setup({ advanceTimers: (step) => vi.advanceTimersByTime(step) });

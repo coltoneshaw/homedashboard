@@ -20,6 +20,11 @@ export interface Reading {
   The server said wait: the speakers are drawn but do not ask for a while.
   */
   isPaused?: boolean;
+  /**
+  The last tap that failed: the sentence it was for and the server's own words, which that
+  speaker shows until the next tap or until the page changes.
+  */
+  failed?: { says: string; words: string };
 }
 
 /**

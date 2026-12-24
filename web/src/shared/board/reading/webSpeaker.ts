@@ -1,7 +1,7 @@
 import { apiBlob } from '@/lib/api';
 import { playBytes, unlockAudio } from '@/shared/sounds';
 import type { Playing } from '@/shared/sounds';
-import { outcomeOfRefusal } from './speech';
+import { NO_SOUND_WORDS, outcomeOfRefusal } from './speech';
 import type { Speaker } from './speech';
 
 /**
@@ -31,7 +31,7 @@ export function webSpeaker(): Speaker {
             return;
           }
           if (!started) {
-            onEnd('refused');
+            onEnd('refused', { words: NO_SOUND_WORDS });
             return;
           }
           playing = started;
@@ -41,9 +41,8 @@ export function webSpeaker(): Speaker {
           onEnd('done');
         } catch (error: unknown) {
           if (mine !== turn) return;
-          const { outcome, waitSeconds } = outcomeOfRefusal(error);
-          if (waitSeconds === undefined) onEnd(outcome);
-          else onEnd(outcome, waitSeconds);
+          const { outcome, ...detail } = outcomeOfRefusal(error);
+          onEnd(outcome, detail);
         }
       })();
     },

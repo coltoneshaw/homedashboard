@@ -7,29 +7,37 @@ describe('how the speech route refuses', () => {
     {
       what: 'busy with a Retry-After',
       error: new ApiError(429, 'Slow down.', 30, 'speech_busy'),
-      says: { outcome: 'busy', waitSeconds: 30 },
+      says: { outcome: 'busy', waitSeconds: 30, words: 'Slow down.' },
     },
     {
       what: 'busy with no Retry-After (or one that is not seconds)',
       error: new ApiError(429, 'Slow down.', undefined, 'speech_busy'),
-      says: { outcome: 'busy' },
+      says: { outcome: 'busy', words: 'Slow down.' },
     },
     {
       what: 'quiet hours',
       error: new ApiError(409, 'Quiet.', undefined, 'speech_quiet'),
-      says: { outcome: 'refused' },
+      says: { outcome: 'refused', words: 'Quiet.' },
     },
     {
       what: 'the voice being down',
       error: new ApiError(503, 'Down.', undefined, 'speech_down'),
-      says: { outcome: 'refused' },
+      says: { outcome: 'refused', words: 'Down.' },
     },
-    { what: 'off or not set up', error: new ApiError(404, 'No.'), says: { outcome: 'refused' } },
-    { what: 'too long or empty', error: new ApiError(422, 'No.'), says: { outcome: 'refused' } },
+    {
+      what: 'off or not set up',
+      error: new ApiError(404, 'No.'),
+      says: { outcome: 'refused', words: 'No.' },
+    },
+    {
+      what: 'too long or empty',
+      error: new ApiError(422, 'No.'),
+      says: { outcome: 'refused', words: 'No.' },
+    },
     {
       what: 'a busy that is not the speech one',
       error: new ApiError(429, 'Slow down.', 10, 'rate_limited'),
-      says: { outcome: 'refused' },
+      says: { outcome: 'refused', words: 'Slow down.' },
     },
     {
       what: 'something that is not an ApiError',

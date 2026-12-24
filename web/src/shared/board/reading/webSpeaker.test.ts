@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { lockAudio } from '@/shared/sounds';
 import { refuse, stubApi } from '@/test/stubApi';
-import type { SpeechOutcome } from './speech';
+import type { SpeechEnd, SpeechOutcome } from './speech';
 import { webSpeaker } from './webSpeaker';
 
 const WAV = () =>
@@ -51,9 +51,9 @@ function fakeSound() {
 }
 
 function ask(sentence: string, speaker = webSpeaker()) {
-  const told: { outcome: SpeechOutcome; waitSeconds?: number }[] = [];
-  speaker.speak(sentence, (outcome, waitSeconds) => {
-    told.push(waitSeconds === undefined ? { outcome } : { outcome, waitSeconds });
+  const told: ({ outcome: SpeechOutcome } & SpeechEnd)[] = [];
+  speaker.speak(sentence, (outcome, detail) => {
+    told.push({ outcome, ...detail });
   });
   return { told, speaker };
 }
@@ -125,17 +125,17 @@ describe('the wall speaker', () => {
     {
       what: 'quiet hours (409 speech_quiet)',
       reply: () => refuse(409, 'Quiet.', { type: 'speech_quiet' }),
-      says: { outcome: 'refused' },
+      says: { outcome: 'refused', words: 'Quiet.' },
     },
     {
       what: 'the voice being down (503 speech_down)',
       reply: () => refuse(503, 'Down.', { type: 'speech_down' }),
-      says: { outcome: 'refused' },
+      says: { outcome: 'refused', words: 'Down.' },
     },
     {
       what: 'off or not set up (404)',
       reply: () => refuse(404, 'No.'),
-      says: { outcome: 'refused' },
+      says: { outcome: 'refused', words: 'No.' },
     },
     {
       what: 'busy with a Retry-After (429 speech_busy)',
@@ -147,17 +147,17 @@ describe('the wall speaker', () => {
             headers: { 'Content-Type': 'application/problem+json', 'Retry-After': '30' },
           },
         ),
-      says: { outcome: 'busy', waitSeconds: 30 },
+      says: { outcome: 'busy', waitSeconds: 30, words: 'Slow down.' },
     },
     {
       what: 'busy with no Retry-After',
       reply: () => refuse(429, 'Slow down.', { type: 'speech_busy' }),
-      says: { outcome: 'busy' },
+      says: { outcome: 'busy', words: 'Slow down.' },
     },
     {
       what: 'an answer that is not a sound',
       reply: () => new Response('<html></html>', { headers: { 'Content-Type': 'text/html' } }),
-      says: { outcome: 'refused' },
+      says: { outcome: 'refused', words: 'The server did not send a sound.' },
     },
   ])('tells $what as an outcome and shows nothing', async ({ reply, says }) => {
     const sound = fakeSound();
@@ -174,7 +174,7 @@ describe('the wall speaker', () => {
     stubApi({ 'POST /speech/say': () => WAV() });
     const { told } = ask('Hello.');
     await vi.waitFor(() => {
-      expect(told).toEqual([{ outcome: 'refused' }]);
+      expect(told).toEqual([{ outcome: 'refused', words: 'This screen cannot play sound.' }]);
     });
   });
 });

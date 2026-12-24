@@ -1,3 +1,4 @@
+import { Tooltip, VisuallyHidden } from '@mantine/core';
 import { IconVolume } from '@tabler/icons-react';
 import type { MouseEvent } from 'react';
 import { IconButton } from './IconButton';
@@ -28,7 +29,7 @@ export function ReadHere({ says, name, pull }: ReadHereProperties) {
   const reading = useReading();
   if (says === undefined || says === '' || isTooLong(says) || !reading.isOn) return null;
   const isNow = reading.current === says;
-  return (
+  const button = (
     <IconButton
       kind="soft"
       isTouchSized
@@ -44,5 +45,23 @@ export function ReadHere({ says, name, pull }: ReadHereProperties) {
         reading.read(says);
       }}
     />
+  );
+  const words = reading.failed?.says === says ? reading.failed.words : undefined;
+  if (words === undefined) return button;
+  // The server's own sentence at the speaker that failed: a quiet label that floats beside it (no
+  // room taken, no dialog), and the same words in a status line for a screen reader.
+  return (
+    <>
+      <Tooltip
+        opened
+        label={<span aria-hidden>{words}</span>}
+        position="bottom-end"
+        multiline
+        maw="16rem"
+      >
+        {button}
+      </Tooltip>
+      <VisuallyHidden role="status">{words}</VisuallyHidden>
+    </>
   );
 }
