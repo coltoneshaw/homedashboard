@@ -530,3 +530,46 @@ func TestK8sCheckIsOffline(t *testing.T) {
 		}
 	}
 }
+
+// Every variable the schema targets use is a constant of the Makefile: a
+// hostile value from the command line or the environment changes nothing in
+// what k8s-schemas-refresh and k8s-check would run (the dry run is
+// identical), and the refresh target removes nothing.
+func TestK8sSchemaTargetsTakeNothingFromOutside(t *testing.T) {
+	t.Parallel()
+	targets := [][]string{{"k8s-schemas-refresh"}, {"k8s-check"}}
+	var want [2]string
+	for i, target := range targets {
+		out, err := runMake(t, nil, target...)
+		if err != nil || !strings.Contains(out, "k8s") {
+			t.Fatalf("make %v: %v\n%s", target, err, out)
+		}
+		want[i] = out
+	}
+	if strings.Contains(want[0], "rm ") || strings.Contains(want[0], "rmdir") {
+		t.Fatalf("the refresh target removes something:\n%s", want[0])
+	}
+	vars := []string{"K8S_VERSION", "K8S_SCHEMA_COMMIT", "CRDS_CATALOG_COMMIT", "K8S_DIRS", "K8S_SCHEMAS", "K8S_SCHEMA_KINDS", "K8S_SCHEMA_CRDS", "TOOLS_DIR"}
+	hostile := []string{"a b", "$(shell id)", "$$HOME", "..", "../..", "/", "/etc", "x;id", "1.2.3&y"}
+	for _, name := range vars {
+		for _, value := range hostile {
+			for _, via := range []string{"command line", "environment"} {
+				t.Run(name+" "+via+" "+value, func(t *testing.T) {
+					t.Parallel()
+					for i, target := range targets {
+						var env, args []string
+						if via == "environment" {
+							env = []string{name + "=" + value}
+						} else {
+							args = []string{name + "=" + value}
+						}
+						out, err := runMake(t, env, append(append([]string{}, target...), args...)...)
+						if err != nil || out != want[i] {
+							t.Fatalf("make %v with %s=%q (%s) is not the plain dry run (err=%v):\n%s", target, name, value, via, err, out)
+						}
+					}
+				})
+			}
+		}
+	}
+}

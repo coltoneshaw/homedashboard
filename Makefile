@@ -50,7 +50,7 @@ export GOTOOLCHAIN := $(shell sed -n 's/^toolchain //p' go.mod)
 
 # Repo-scoped dev tools, installed with GOBIN so nothing lands in $GOPATH/bin
 # and every checkout and CI run uses exactly these versions. Bump here.
-TOOLS_DIR := $(CURDIR)/.tools
+override TOOLS_DIR := $(CURDIR)/.tools
 GOLANGCI_LINT_VERSION := v2.16.0
 AIR_VERSION           := v1.67.6
 GOVULNCHECK_VERSION   := v1.11.0
@@ -59,12 +59,12 @@ KUSTOMIZE_VERSION     := v5.8.3
 KUBECONFORM_VERSION   := v0.7.0
 # The Kubernetes version the manifests are checked against. One variable: set
 # it to the minor of the cluster the manifests are copied to.
-K8S_VERSION           := 1.35.0
+override K8S_VERSION           := 1.35.0
 # The commit of yannh/kubernetes-json-schema the Kubernetes schemas come from.
-K8S_SCHEMA_COMMIT     := d1c4696e4196b30341bd6831f1eaead0585ce936
+override K8S_SCHEMA_COMMIT     := d1c4696e4196b30341bd6831f1eaead0585ce936
 # The commit of datreeio/CRDs-catalog the CloudNativePG and Traefik schemas
 # come from. Bump it to take a newer CRD.
-CRDS_CATALOG_COMMIT   := 949aa8790a8382b195262b7b0655f7c91989fb62
+override CRDS_CATALOG_COMMIT   := 949aa8790a8382b195262b7b0655f7c91989fb62
 # Each tool lives in a directory named for its version, so bumping a pin is a
 # new path and Make installs it; an old binary on disk can never satisfy a new
 # pin.
@@ -347,8 +347,8 @@ print-tool-versions: ## Print the pinned tool versions
 # deploy/k8s/schemas, and the check reads only those: it never goes to the
 # network, and an object of a kind with no schema there fails ("could not
 # find schema"). make k8s-schemas-refresh is the one place that downloads.
-K8S_DIRS := deploy/k8s/base deploy/k8s/overlays/example
-K8S_SCHEMAS := deploy/k8s/schemas
+override K8S_DIRS := deploy/k8s/base deploy/k8s/overlays/example
+override K8S_SCHEMAS := deploy/k8s/schemas
 k8s-check: $(KUSTOMIZE) $(KUBECONFORM) ## Build deploy/k8s and check it against the schemas in the repository
 	@for d in $(K8S_DIRS); do \
 		echo "==> k8s-check $$d"; \
@@ -361,17 +361,28 @@ k8s-check: $(KUSTOMIZE) $(KUBECONFORM) ## Build deploy/k8s and check it against 
 
 # Downloads the schemas the manifests need into deploy/k8s/schemas, from the
 # two commits pinned above. Run it after a change of K8S_VERSION, a pin, or a
-# new kind in deploy/k8s, then commit the files. Not part of any check.
-K8S_SCHEMA_KINDS := deployment-apps-v1 networkpolicy-networking-v1 configmap-v1 namespace-v1 service-v1
-K8S_SCHEMA_CRDS  := postgresql.cnpg.io/cluster_v1 traefik.io/ingressroute_v1alpha1
+# new kind in deploy/k8s, then commit the files. Not part of any check. Every
+# variable it uses is a constant of this Makefile (override): nothing from
+# outside make reaches a path or a URL here, and it removes nothing: it
+# downloads into .tools and copies each file in by name. A file of a kind that
+# was dropped from the lists stays until someone deletes it.
+override K8S_SCHEMA_KINDS := deployment-apps-v1 networkpolicy-networking-v1 configmap-v1 namespace-v1 service-v1
+override K8S_SCHEMA_CRDS  := postgresql.cnpg.io/cluster_v1 traefik.io/ingressroute_v1alpha1
 k8s-schemas-refresh: ## Download the schemas deploy/k8s needs into deploy/k8s/schemas (needs the network)
-	@set -e; k=$(K8S_SCHEMAS)/kubernetes/v$(K8S_VERSION)-standalone-strict; rm -rf $$k $(K8S_SCHEMAS)/crds; mkdir -p $$k; \
+	@set -e; mkdir -p $(TOOLS_DIR)/k8s-schemas-download; \
 	for f in $(K8S_SCHEMA_KINDS); do \
-		curl -fsS -o $$k/$$f.json https://raw.githubusercontent.com/yannh/kubernetes-json-schema/$(K8S_SCHEMA_COMMIT)/v$(K8S_VERSION)-standalone-strict/$$f.json; \
+		curl -fsS -o $(TOOLS_DIR)/k8s-schemas-download/k-$$f.json https://raw.githubusercontent.com/yannh/kubernetes-json-schema/$(K8S_SCHEMA_COMMIT)/v$(K8S_VERSION)-standalone-strict/$$f.json; \
+	done; \
+	for f in $(K8S_SCHEMA_CRDS); do \
+		curl -fsS -o $(TOOLS_DIR)/k8s-schemas-download/c-$$(echo $$f | tr / _).json https://raw.githubusercontent.com/datreeio/CRDs-catalog/$(CRDS_CATALOG_COMMIT)/$$f.json; \
+	done; \
+	mkdir -p $(K8S_SCHEMAS)/kubernetes/v$(K8S_VERSION)-standalone-strict; \
+	for f in $(K8S_SCHEMA_KINDS); do \
+		cp -f $(TOOLS_DIR)/k8s-schemas-download/k-$$f.json $(K8S_SCHEMAS)/kubernetes/v$(K8S_VERSION)-standalone-strict/$$f.json; \
 	done; \
 	for f in $(K8S_SCHEMA_CRDS); do \
 		mkdir -p $(K8S_SCHEMAS)/crds/$$(dirname $$f); \
-		curl -fsS -o $(K8S_SCHEMAS)/crds/$$f.json https://raw.githubusercontent.com/datreeio/CRDs-catalog/$(CRDS_CATALOG_COMMIT)/$$f.json; \
+		cp -f $(TOOLS_DIR)/k8s-schemas-download/c-$$(echo $$f | tr / _).json $(K8S_SCHEMAS)/crds/$$f.json; \
 	done; \
 	echo "==> schemas refreshed from yannh/kubernetes-json-schema@$(K8S_SCHEMA_COMMIT) and datreeio/CRDs-catalog@$(CRDS_CATALOG_COMMIT)"
 
