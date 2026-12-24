@@ -70,7 +70,7 @@ func init() {
 			SELECT e.goal_id, e.track_id, e.on_date, 1000, $1, e.id, $1, $1
 			FROM goal_entries e WHERE e.origin = 'source'`, at)
 	})
-	// 00089_goal_skips.sql: a parent's skip of one week for one person, one
+	// 00090_goal_skips.sql: a parent's skip of one week for one person, one
 	// for everyone, and a paused gap, so the Down runs with every kind.
 	registerRoundTrip("90_goal_skips", func(ctx context.Context, t *testing.T, db *store.DB) {
 		t.Helper()
