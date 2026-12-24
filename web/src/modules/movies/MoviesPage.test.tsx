@@ -61,7 +61,7 @@ describe('MoviesPage', () => {
       }),
     });
     expect(screen.getByRole('heading', { name: 'Movies' })).toBeVisible();
-    expect(screen.getByText('Family movie night')).toBeVisible();
+    expect(await screen.findByText('Family movie night')).toBeVisible();
     expect(await screen.findByRole('heading', { level: 2, name: 'The Night Kite' })).toBeVisible();
     expect(screen.getByText('Ready to watch at home')).toBeVisible();
     expect(screen.getByText('New releases')).toBeVisible();

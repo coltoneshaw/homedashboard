@@ -4,7 +4,7 @@ import type { Module } from '@/shared/board';
 import { renderUi } from './renderUi';
 import { refuse, stubApi } from './stubApi';
 import type { Stubs } from './stubApi';
-import { board, personList, session } from './wireFixtures';
+import { board, moduleList, personList, session } from './wireFixtures';
 
 /**
 Who is at the screen: a parent who has given their PIN, a kid signed in on
@@ -57,7 +57,7 @@ function quietServer(who: Who, personId?: number): Stubs {
     'GET /session': sessionOf(who, personId),
     'GET /people': () => personList(),
     'GET /themes': () => ({ active: 'everyday', shown: '', themes: [] }),
-    'GET /modules': () => ({ modules: [], widgets: [] }),
+    'GET /modules': () => moduleList(),
     'GET /notices': () => ({ notices: [] }),
     'GET /boards/{key}': ({ path }) => {
       const key = path['key'] ?? '';

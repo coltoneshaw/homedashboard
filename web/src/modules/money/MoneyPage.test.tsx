@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { MoneyBudget } from '@/lib/wire';
 import { fitGap, fitLayout, fitLine, fitRow } from '@/test/fitLayout';
 import { refuse, renderModule, renderUi, stubApi } from '@/test/renderUi';
-import { moneyBudget, moneyCategory, moneyGroup, session } from '@/test/wireFixtures';
+import { board, moneyBudget, moneyCategory, moneyGroup, session } from '@/test/wireFixtures';
 import { moneyModule } from './module';
 import { MoneyPage } from './MoneyPage';
 import { moneyDefaults as defaults } from './moneyDefaults';
@@ -76,7 +76,7 @@ describe('MoneyPage', () => {
       at: '/money',
       api: {
         'GET /session': () => session({ kind: 'pin', canAdmin: true, personId: 1, role: 'parent' }),
-        'GET /boards/{key}': () => refuse(404, 'none'),
+        'GET /boards/{key}': () => board(),
         'GET /money/budget': () => moneyBudget(),
       },
     });

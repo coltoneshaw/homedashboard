@@ -144,8 +144,10 @@ describe("the month's today", () => {
       },
     });
     await screen.findByText('This month');
-    const ringed = await screen.findAllByText(today);
-    expect(ringed.filter((each) => each.getAttribute('aria-current') === 'date')).toHaveLength(1);
+    await waitFor(() => {
+      const ringed = screen.getAllByText(today);
+      expect(ringed.filter((each) => each.getAttribute('aria-current') === 'date')).toHaveLength(1);
+    });
   });
 });
 

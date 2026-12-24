@@ -8,6 +8,7 @@ import {
   integrationField,
   integrationSecret,
   integrationTest,
+  moduleList,
   personList,
 } from '@/test/wireFixtures';
 import { AdminPage } from './AdminPage';
@@ -30,7 +31,7 @@ function show(overrides: Parameters<typeof integration>[0], writes: unknown[] = 
   tried.length = 0;
   let kept = integration(overrides);
   stubApi({
-    'GET /modules': () => ({ modules: [], widgets: [] }),
+    'GET /modules': () => moduleList(),
     'GET /people': () => personList(),
     'GET /integrations': () => ({ integrations: [kept] }),
     'GET /integrations/{key}/fields/{field}/choices': ({ path }) => ({
@@ -168,7 +169,7 @@ describe('the one dialog', () => {
 
   it('says on that field only that its list could not be had', async () => {
     stubApi({
-      'GET /modules': () => ({ modules: [], widgets: [] }),
+      'GET /modules': () => moduleList(),
       'GET /integrations': () => ({
         integrations: [
           integration({
@@ -370,7 +371,7 @@ describe('the one dialog', () => {
 
   it('says the server sentence when the one write is refused, and nothing is half saved', async () => {
     stubApi({
-      'GET /modules': () => ({ modules: [], widgets: [] }),
+      'GET /modules': () => moduleList(),
       'GET /integrations': () => ({
         integrations: [
           integration({
@@ -433,7 +434,7 @@ describe('the one dialog', () => {
 
   it('says which keys an address change cleared', async () => {
     stubApi({
-      'GET /modules': () => ({ modules: [], widgets: [] }),
+      'GET /modules': () => moduleList(),
       'GET /integrations': () => ({
         integrations: [
           integration({
@@ -539,7 +540,7 @@ describe('what the dialog keeps and sends', () => {
   it('asks for the PIN once and, when the pad is closed, leaves the dialog and the typed key where they are', async () => {
     const writes: unknown[] = [];
     stubApi({
-      'GET /modules': () => ({ modules: [], widgets: [] }),
+      'GET /modules': () => moduleList(),
       'GET /integrations': () => ({
         integrations: [
           integration({
@@ -605,7 +606,7 @@ describe('a pick the server wants saved alone', () => {
     const pins: boolean[] = [];
     const choiceRequests: string[] = [];
     stubApi({
-      'GET /modules': () => ({ modules: [], widgets: [] }),
+      'GET /modules': () => moduleList(),
       'GET /integrations': () => ({
         integrations: [
           integration({
@@ -740,7 +741,7 @@ describe('a pick the server wants saved alone', () => {
 describe('Test', () => {
   it('draws the server sentence when a test is refused for coming too soon', async () => {
     stubApi({
-      'GET /modules': () => ({ modules: [], widgets: [] }),
+      'GET /modules': () => moduleList(),
       'GET /integrations': () => ({ integrations: [integration()] }),
       'POST /integrations/{key}/test': () => refuse(429, 'Tested a moment ago. Try again soon.'),
     });
@@ -884,7 +885,7 @@ describe('after a save', () => {
     let state: 'ready' | 'failing' = 'ready';
     const sent: string[] = [];
     stubApi({
-      'GET /modules': () => ({ modules: [], widgets: [] }),
+      'GET /modules': () => moduleList(),
       'GET /integrations': () => ({
         integrations: [integration(failedOr(state))],
       }),
@@ -926,7 +927,7 @@ describe('after a save', () => {
     let state: 'ready' | 'failing' = 'ready';
     const sent: string[] = [];
     stubApi({
-      'GET /modules': () => ({ modules: [], widgets: [] }),
+      'GET /modules': () => moduleList(),
       'GET /integrations': () => ({ integrations: [integration(twoKeys(state))] }),
       'PUT /integrations/{key}': async () => {
         sent.push('put');
@@ -1047,7 +1048,7 @@ describe('a key box that goes away', () => {
     expect(tried).toEqual([]);
   });
 
-  it('leaves nothing behind when Replace is pressed and the dialog is cancelled', async () => {
+  it('leaves nothing behind when Replace is pressed and the dialog is canceled', async () => {
     const writes: unknown[] = [];
     show({ state: 'connected', secrets: [kept] }, writes);
     await userEvent.click(await screen.findByRole('button', { name: 'Edit' }));

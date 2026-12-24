@@ -44,7 +44,9 @@ nowhere deeper (lint-enforced), and every part is shown with its usage at
   Cards (`isCards`) are wide by default, for a card of words. A picture
   with a title is `cardWidth="narrow"`, two across on a phone. A poster, a
   picture of a fixed shape, is `cardWidth="poster"`: 9 to 12em wide, packed from
-  the left, never stretched across the row. Never set a font size around a list to fit more cards.
+  the left, never stretched across the row. Cards of a short name and a state,
+  such as rooms, are `cardWidth="pair"`: two across while each has 10em, else
+  one. Never set a font size around a list to fit more cards.
 - **Words are whole, or one press from whole.** A name or title wraps; it is
   not cut. The one exception is a clamp inside something pressable that opens
   the thing (a poster, a card): clamp it with `lineClamp` and say
@@ -211,7 +213,7 @@ screen follows.
 
 `Form` draws one input per field, and a field's `kind` picks the input. The
 kinds are text, textarea, secret, color, date, time, select, number, switch,
-people, choices and group. A date is `YYYY-MM-DD` and a time `HH:MM`, both plain
+people, choices, amount, duration, sets and group. A date is `YYYY-MM-DD` and a time `HH:MM`, both plain
 strings. A `select` takes a `description` line under its label and
 `isDisabled` for a choice that is shown and cannot be changed yet (the line
 says why); the form's `fieldErrors` put a sentence on a plain or a searchable
@@ -243,13 +245,76 @@ fields: a heading (`label`), a quiet line (`description`), the row's `fields`
 ("step"), `addLabel`, the `blank` row a new one starts as, and `max` with
 `maxNote` (said when the most is reached). The form's value holds the rows as
 an array of plain-word records (declare the row as
-`Record<'text' | 'days', string>`). The row is the list's element type, so a
+`Record<'text' | 'days', string>`, or with a list inside it as
+`Record<'name' | 'reps', string> & { sets: Set[] }`: a row is a type alias, and an
+`interface` has no index signature to match). The row is the list's element type, so a
 field's `key` and `blank` are checked against it. Each row is a
 group named "Step 2" with its fields side by side from 768 wide and stacked
 below, and a "Remove step 2" button; "Add a step" sits after the last row, a
 new row starts blank with the cursor in its first field, and each row's fields
 are checked by their own rules after the first try to send. There is no
 minimum: a group may be empty. A group is not a board setting.
+
+Three kinds are for a group row, where every value is a string.
+
+**An amount** (`kind: 'amount'`) is a number that may be left empty: `min`,
+`max`, `step` (the arrows' step only: it is not checked on send, and a set has no
+arrows), a `unit` said at the end of the box ("lb", "min"), `isRequired`.
+Empty is held as `""`, never `"0"`, so a screen sends nothing for it, and a typed
+0 is held as `"0"` (a body weight): the screen reads the two apart. A comma typed
+or pasted is a decimal point ("2,5" is 2.5) and decimals past what the scale holds
+are cut; a paste with more than one comma, or a comma followed by exactly three digits
+("1,250", which could be a thousands mark), is refused with "Use a point for a decimal:
+1.25" at the field and nothing is held. `scale` (a
+power of ten) is for a wire that holds tenths or hundredths as integers: the
+draft holds the number times the scale and the person sees it divided, so
+`scale: 10` shows 250 lb for `"2500"` and holds `"2550"` for 255. What is
+typed keeps its point ("12.") until the draft changes from outside.
+
+**A duration** (`kind: 'duration'`) is a length of time typed as "9:01" or
+"1:02:05" and held as whole seconds in a string ("541"), empty when nothing is
+typed; plain digits are seconds, minutes may pass 59, and `min` and `max` are in
+seconds. A valid time is redrawn as the clock when the box is left: 45 becomes
+0:45, 3725 becomes 1:02:05.
+
+**A note** (`note(row)` on the group) is a quiet line under a row's fields, tied to the
+row for a screen reader: "Last 5 x 5 at 245". The caller works it out (the form
+never fetches); `undefined` draws nothing.
+
+**A word for zero** (`zeroLabel: 'Body'` on an amount) is drawn in place of nothing and
+of 0 until a number is typed over it, and comes back when the box is left at nothing
+or 0. What is held does not change: `""` for empty and `"0"` for a typed 0. A caller
+that wants body weight as 0 on the wire reads both `""` and `"0"` as 0, one way.
+
+**A figure** (`kind: 'figure'`, `key` is only a name, `label`, `value(values)`) is a
+number or phrase the form works out and shows, not an input: it holds nothing in
+the draft, is read as plain text, and is left out while `value` gives `undefined`.
+In a group row `value` gets the row.
+
+**A choice that takes a new name** (`isOpenEnded: true` on a `select`, with
+`maxLength`): the options are suggestions and any typed name is held as a string.
+It is trimmed, kept to `maxLength`, and when it matches an option apart from its
+case it becomes that option ("squat" is Squat, not a second lift). This is done again when
+the form is sent, so Enter in the box sends the same. The options are plain names (a
+`{ value, label }` pair is a type error: the held value is what is typed).
+
+`text` and `textarea` honor `isDisabled` as `secret` does (a screen reader says
+disabled, and typing changes nothing), and `textarea` honors `maxLength`.
+
+**Each set** (`kind: 'sets'`) is a nested list inside a row: a quiet button
+(`label`, "Each set") until it is opened, then one row for each set, named
+"Set 3" with "Remove set 3" (`rowName`), `addLabel`, `max` and `maxNote`, its own
+`fields` (amounts, durations, text or choices, keyed within the set; each is
+named "Set 3 reps" and drawn with no label of its own; a field's
+`isShown(set, row)` sees the row the sets sit in too), the `blank` set,
+and `closeLabel` ("Same every set"), which clears the sets and closes it.
+`starts(row)` gives the sets a first opening starts with, from the row it sits
+in (cut to `max`). While the sets still equal what it gave they follow the row (a
+change of Sets, Reps or Weight re-runs it); once one is edited, or the sets were
+saved and differ from what it would give, they are left alone, so typed reps are
+never overwritten. "Same every set" then "Each set" re-derives on purpose. The row holds the list as an array of plain-word records.
+A set is one row at every width, down to 320: its number, a column for each
+field named once above the rows (with the unit), and a bin.
 
     {
       kind: 'group', key: 'steps', label: 'Get-ahead steps',
@@ -280,7 +345,7 @@ yet." Searching within a long list is not built.
 
 ## Goals
 
-The goal parts (`GoalCard`, `GoalDrawing`, `GoalStatus`, `GoalSheet`) are the Goals module's, in `modules/goals/parts`. They draw from the wire's `Goal` and `GoalTrack`. This folder keeps the drawings they are built from: `PaceBar`, `Ring`, `Segments`, `MarkRow`, `Ladder`, `Trend`, `BigNumber`, `Countdown`.
+The goal parts (`GoalCard`, `GoalDrawing`, `GoalStatus`, `GoalSheet`) are the Goals module's, in `modules/goals/parts`. They draw from the wire's `Goal` and `GoalTrack`. This folder keeps the drawings they are built from: `PaceBar`, `Ring`, `Segments`, `MarkRow`, `Ladder`, `Trend`, `BigNumber`, `Countdown`. `Ring` draws a percent in its middle; `center={{ text, spoken }}` draws other words there and says `spoken` to a screen reader.
 
 ## Wall screens
 

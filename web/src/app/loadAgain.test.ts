@@ -6,17 +6,20 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vite
 // run in jsdom the way the browser runs them, before the app's own script.
 const page = readFileSync('index.html', 'utf8');
 const source = readFileSync('public/loadAgain.js', 'utf8');
+const fallback = readFileSync('public/fallback.js', 'utf8');
 const TRIES = 'wall.loadAgainTries';
 const SECOND = 1000;
 const MINUTE = 60 * SECOND;
 
 function markup(id: string): string {
-  const found = new RegExp(String.raw`<div id="${id}"[\s\S]*?</div>`).exec(page);
+  const found = new DOMParser().parseFromString(page, 'text/html').querySelector(`#${id}`);
   if (!found) throw new Error(`index.html has no ${id}`);
-  return found[0];
+  return found.outerHTML;
 }
 
 const reload = vi.fn();
+// Where the page is, kept before each test stands in its own location.
+const here = { host: location.host, origin: location.origin };
 const server: { health: 'ok' | 'down' | 'away' } = { health: 'ok' };
 const fetched = vi.fn();
 
@@ -33,8 +36,32 @@ function openPage() {
       added.push([type, listener, options === true]);
       original(type, listener, options);
     });
+  // fallback.js runs first, as index.html loads it, in a browser with modules.
+  Object.defineProperty(HTMLScriptElement.prototype, 'noModule', {
+    value: false,
+    configurable: true,
+  });
+  runInThisContext(fallback);
   runInThisContext(source);
+  Reflect.deleteProperty(HTMLScriptElement.prototype, 'noModule');
   add.mockRestore();
+}
+
+// The app's script did not parse: cut short with a clean close, or a browser
+// too old for its syntax. Both look the same to the page.
+function syntaxError() {
+  dispatchEvent(
+    new ErrorEvent('error', {
+      error: new SyntaxError('Unexpected end of input'),
+      message: 'Uncaught SyntaxError: Unexpected end of input',
+      filename: `${here.origin}/assets/index-NEW.js`,
+    }),
+  );
+}
+
+function isTooOldShown(): boolean {
+  const block = document.querySelector<HTMLElement>('#too-old');
+  return block !== null && !block.hidden;
 }
 
 function words(): string | null {
@@ -77,7 +104,7 @@ describe('loading the wall again when the app never draws', () => {
     server.health = 'ok';
     reload.mockClear();
     fetched.mockClear();
-    vi.stubGlobal('location', { reload });
+    vi.stubGlobal('location', { reload, host: here.host });
     vi.stubGlobal('fetch', (url: string) => {
       fetched(url);
       if (server.health === 'away') return new Promise(() => undefined);
@@ -88,6 +115,7 @@ describe('loading the wall again when the app never draws', () => {
       );
     });
     sessionStorage.clear();
+    localStorage.clear();
   });
 
   afterEach(() => {
@@ -235,6 +263,107 @@ describe('loading the wall again when the app never draws', () => {
     openPage();
     failScript();
     expect(words()).toBe('Loading again in 300');
+    vi.restoreAllMocks();
+  });
+
+  it.each([
+    { drew: true, tries: 0, wait: 10 },
+    { drew: true, tries: 1, wait: 30 },
+    { drew: true, tries: 5, wait: 300 },
+    { drew: false, tries: 0, wait: 10 },
+  ])(
+    'a script that does not parse, in a browser that drew before: $drew, after $tries reloads, loads again in $wait',
+    async ({ drew, tries, wait }) => {
+      if (drew) localStorage.setItem('wall.drew', '1');
+      if (tries > 0) sessionStorage.setItem(TRIES, String(tries));
+      openPage();
+      syntaxError();
+      expect(isTooOldShown()).toBe(false);
+      expect(words()).toBe(`Loading again in ${String(wait)}`);
+      await settle(wait * SECOND);
+      expect(reload).toHaveBeenCalledOnce();
+    },
+  );
+
+  it('keeps the too-old block hidden when the script fails to parse again while the words are up', () => {
+    localStorage.setItem('wall.drew', '1');
+    openPage();
+    syntaxError();
+    syntaxError();
+    expect(isTooOldShown()).toBe(false);
+    expect(words()).toBe('Loading again in 10');
+  });
+
+  it.each([
+    {
+      what: 'a script that does not parse, at the longest wait',
+      fault: syntaxError,
+      tries: 3,
+      shows: true,
+    },
+    {
+      what: 'a script that does not parse, before the longest wait',
+      fault: syntaxError,
+      tries: 2,
+      shows: false,
+    },
+    {
+      what: 'a script that fails to load, at the longest wait',
+      fault: failScript,
+      tries: 3,
+      shows: false,
+    },
+  ])(
+    'on a browser that drew before, $what, says the browser may be the cause: $shows',
+    ({ fault, tries, shows }) => {
+      localStorage.setItem('wall.drew', '1');
+      sessionStorage.setItem(TRIES, String(tries));
+      openPage();
+      fault();
+      const old = document.querySelector<HTMLElement>('#load-again-old');
+      expect(old !== null && !old.hidden).toBe(shows);
+      if (shows) {
+        expect(old?.textContent.replaceAll(/\s+/g, ' ').trim()).toBe(
+          'Still not loading. If this browser is old, it may be the cause: use Safari 14.1 (iPadOS 14.5) or Chrome 85 or newer.',
+        );
+        expect(old?.textContent).not.toContain('too old to show the wall');
+      }
+      expect(isTooOldShown()).toBe(false);
+    },
+  );
+
+  it('a script that does not parse again after a reload, in a browser that never drew, is too old', async () => {
+    sessionStorage.setItem(TRIES, '1');
+    openPage();
+    syntaxError();
+    await settle(10 * MINUTE);
+    expect(isTooOldShown()).toBe(true);
+    expect(words()).toBeNull();
+    expect(reload).not.toHaveBeenCalled();
+  });
+
+  it('a browser that lacks something is too old, even one that drew before', async () => {
+    localStorage.setItem('wall.drew', '1');
+    vi.stubGlobal('ResizeObserver', undefined);
+    openPage();
+    syntaxError();
+    await settle(10 * MINUTE);
+    expect(isTooOldShown()).toBe(true);
+    expect(document.querySelector<HTMLElement>('#too-old')?.dataset['why']).toBe('lacks');
+    expect(reload).not.toHaveBeenCalled();
+  });
+
+  it('counts a browser whose storage throws as one that never drew', async () => {
+    sessionStorage.setItem(TRIES, '1');
+    vi.spyOn(Storage.prototype, 'getItem').mockImplementation((key) => {
+      if (key === 'wall.drew') throw new Error('refused');
+      return key === TRIES ? '1' : null;
+    });
+    openPage();
+    syntaxError();
+    await settle(10 * MINUTE);
+    expect(isTooOldShown()).toBe(true);
+    expect(reload).not.toHaveBeenCalled();
     vi.restoreAllMocks();
   });
 

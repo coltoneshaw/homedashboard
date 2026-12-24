@@ -40,7 +40,15 @@ func weekEvents(t *testing.T, env *apitest.Env) int {
 	t.Helper()
 	resp := apitest.Do(t, env.AsDevice(t), http.MethodGet, "/api/v1/calendar/events?from=2026-12-14&to=2026-12-20", nil)
 	apitest.WantStatus(t, resp, http.StatusOK)
-	return len(apitest.Decode[wire.CalendarEventList](t, resp).Events)
+	// Only the calendar's own events: a module's contributions, such as a
+	// seeded trip, are real data and stay whichever calendar is connected.
+	n := 0
+	for _, e := range apitest.Decode[wire.CalendarEventList](t, resp).Events {
+		if e.Kind == "event" {
+			n++
+		}
+	}
+	return n
 }
 
 func TestASeededCalendarIsMarkedSampleUntilARealOneIsConnected(t *testing.T) {

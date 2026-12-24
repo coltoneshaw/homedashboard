@@ -1,10 +1,14 @@
 package goals
 
 import (
+	"context"
+	"fmt"
 	"slices"
+	"time"
 
 	"github.com/coltoneshaw/homedashboard/internal/dates"
 	"github.com/coltoneshaw/homedashboard/internal/goals/score"
+	"github.com/coltoneshaw/homedashboard/internal/store"
 )
 
 // A goal's series is the run of goals it belongs to: the first, and each
@@ -129,4 +133,29 @@ func lastDayOf(d score.Definition, today dates.Date) dates.Date {
 		last = end
 	}
 	return last
+}
+
+// moveSeries follows a goal that was moved to a container with the rest of
+// its series, and answers the ids of those it moved. A series stands in one
+// container, so its one thing has one place in the tree (Things) and the
+// person log and Admin judge its lines by the same container the reads do.
+func moveSeries(ctx context.Context, q store.Querier, goalID, containerID int64, at time.Time) ([]int64, error) {
+	links, err := listGoalLinks(ctx, q)
+	if err != nil {
+		return nil, fmt.Errorf("goals: move series: %w", err)
+	}
+	places := seriesOf(links)
+	var rest []int64
+	for _, l := range links {
+		if l.ID != goalID && places[l.ID].SeriesID == places[goalID].SeriesID && l.ContainerID != containerID {
+			rest = append(rest, l.ID)
+		}
+	}
+	if len(rest) == 0 {
+		return nil, nil
+	}
+	if err := moveGoals(ctx, q, rest, containerID, at); err != nil {
+		return nil, fmt.Errorf("goals: move series: %w", err)
+	}
+	return rest, nil
 }

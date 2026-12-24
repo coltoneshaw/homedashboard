@@ -1,6 +1,7 @@
 import { useMantineTheme } from '@mantine/core';
 import { screen } from '@testing-library/react';
 import { beforeEach, describe, expect, it } from 'vitest';
+import { moduleList } from '@/test/wireFixtures';
 import { renderUi, stubApi } from '@/test/renderUi';
 import { Screen } from './Screen';
 
@@ -38,7 +39,7 @@ describe('the wall theme', () => {
   it('is the one the server says is on', async () => {
     stubApi({
       'GET /themes': () => themes('christmas'),
-      'GET /modules': () => ({ modules: [], widgets: [] }),
+      'GET /modules': () => moduleList(),
       'GET /notices': () => ({ notices: [] }),
     });
     renderWall();
@@ -51,7 +52,7 @@ describe('the wall theme', () => {
 
     stubApi({
       'GET /themes': () => themes('retired-theme'),
-      'GET /modules': () => ({ modules: [], widgets: [] }),
+      'GET /modules': () => moduleList(),
       'GET /notices': () => ({ notices: [] }),
     });
     renderWall();
@@ -61,7 +62,7 @@ describe('the wall theme', () => {
   it('opens in the theme this screen last drew, while the server answers', async () => {
     stubApi({
       'GET /themes': () => themes('christmas'),
-      'GET /modules': () => ({ modules: [], widgets: [] }),
+      'GET /modules': () => moduleList(),
       'GET /notices': () => ({ notices: [] }),
     });
     renderWall();

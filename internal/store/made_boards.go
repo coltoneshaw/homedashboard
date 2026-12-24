@@ -1,7 +1,9 @@
 package store
 
 import (
+	"cmp"
 	"context"
+	"fmt"
 	"time"
 )
 
@@ -39,7 +41,25 @@ func (db *DB) MadeBoardGet(ctx context.Context, key string) (MadeBoard, error) {
 		`SELECT `+madeBoardCols+` FROM made_boards WHERE key = $1`, key)
 }
 
-// MadeBoardCreate keeps a new made board. ErrConflict when the key is taken.
+// madeBoardNameLock serializes every write of a made board's name, so two
+// makers of the same name cannot both pass the check. The unique index on
+// the lowercased name is the backstop.
+func madeBoardNameLock(ctx context.Context, tx Tx) error {
+	return Exec(ctx, tx, "lock made board names", `SELECT pg_advisory_xact_lock(hashtext('made-board-name'))`)
+}
+
+// madeBoardNameTaken says whether another made board than key has a name
+// that is name apart from its case.
+func madeBoardNameTaken(ctx context.Context, tx Tx, key, name string) (bool, error) {
+	return QueryOne(ctx, tx, "check made board name", func(row Row) (bool, error) {
+		var taken bool
+		err := row.Scan(&taken)
+		return taken, err
+	}, `SELECT EXISTS (SELECT 1 FROM made_boards WHERE key <> $1 AND lower(name) = lower($2))`, key, name)
+}
+
+// MadeBoardCreate keeps a new made board. ErrNameTaken when another made
+// board has the name, whatever its case, and ErrConflict when the key is taken.
 // madeBy 0 records nobody. When everyone is true the everyone rule is written
 // in the same transaction, through VisibilityPut's own statements.
 func (db *DB) MadeBoardCreate(ctx context.Context, key, name string, madeBy int64, thing string, everyone bool) (MadeBoard, error) {
@@ -49,6 +69,12 @@ func (db *DB) MadeBoardCreate(ctx context.Context, key, name string, madeBy int6
 	}
 	var out MadeBoard
 	err := db.InTx(ctx, func(tx Tx) error {
+		if err := madeBoardNameLock(ctx, tx); err != nil {
+			return err
+		}
+		if taken, err := madeBoardNameTaken(ctx, tx, key, name); err != nil || taken {
+			return cmp.Or(err, fmt.Errorf("store: create made board: %w", ErrNameTaken))
+		}
 		var err error
 		out, err = QueryOne(ctx, tx, "create made board", scanMadeBoard, `
 			INSERT INTO made_boards (key, name, made_by_id, made_at) VALUES ($1, $2, $3, $4)
@@ -61,10 +87,24 @@ func (db *DB) MadeBoardCreate(ctx context.Context, key, name string, madeBy int6
 	return out, err
 }
 
-// MadeBoardRename changes a made board's name. ErrNotFound when there is none.
+// MadeBoardRename changes a made board's name. ErrNotFound when there is
+// none, and ErrNameTaken when another made board has the name, whatever its
+// case; its own name, in any case, is allowed.
 func (db *DB) MadeBoardRename(ctx context.Context, key, name string) (MadeBoard, error) {
-	return QueryOne(ctx, db, "rename made board", scanMadeBoard,
-		`UPDATE made_boards SET name = $2 WHERE key = $1 RETURNING `+madeBoardCols, key, name)
+	var out MadeBoard
+	err := db.InTx(ctx, func(tx Tx) error {
+		if err := madeBoardNameLock(ctx, tx); err != nil {
+			return err
+		}
+		if taken, err := madeBoardNameTaken(ctx, tx, key, name); err != nil || taken {
+			return cmp.Or(err, fmt.Errorf("store: rename made board: %w", ErrNameTaken))
+		}
+		var err error
+		out, err = QueryOne(ctx, tx, "rename made board", scanMadeBoard,
+			`UPDATE made_boards SET name = $2 WHERE key = $1 RETURNING `+madeBoardCols, key, name)
+		return err
+	})
+	return out, err
 }
 
 // MadeBoardDelete removes a made board, its arrangement and its tiles, and

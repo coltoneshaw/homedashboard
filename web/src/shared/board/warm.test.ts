@@ -43,13 +43,16 @@ function reads(count: number) {
   return { state, made };
 }
 
-function boardOf(made: readonly TileRead[], isParentsOnly = false) {
+/**
+A board of one tile. `isSent` false is a reader the server did not send the
+widget to: the registry holds no such widget.
+*/
+function boardOf(made: readonly TileRead[], isSent = true) {
   const tile = defineWidget({
     id: 'test.tile',
     name: 'Test',
     sizes: ['1x1'],
     parse: noSettings,
-    isParentsOnly,
     reads: () => made,
     Component: () => null,
   });
@@ -59,7 +62,7 @@ function boardOf(made: readonly TileRead[], isParentsOnly = false) {
       key: 'test',
       defaults: [{ id: 't', widget: 'test.tile', size: '1x1' as const }],
     },
-    widget: (id: string) => (id === tile.id ? tile : undefined),
+    widget: (id: string) => (isSent && id === tile.id ? tile : undefined),
   };
 }
 
@@ -81,7 +84,6 @@ describe('warming a board', () => {
     const warming = warmBoard(client, board, {
       widget,
       now,
-      isParent: false,
       turn: readerTurn(client),
     });
     await settle(state);
@@ -92,14 +94,14 @@ describe('warming a board', () => {
   });
 
   it.each([
-    { who: 'a parent', isParent: true, asked: 1 },
-    { who: 'a kid', isParent: false, asked: 0 },
-  ])('asks a parents-only tile for $who: $asked', async ({ isParent, asked }) => {
+    { who: 'sent the widget', isSent: true, asked: 1 },
+    { who: 'not sent the widget', isSent: false, asked: 0 },
+  ])('asks a tile for a reader $who: $asked', async ({ isSent, asked }) => {
     stubApi({ 'GET /boards/{key}': () => refuse(404, 'Nobody has arranged this board.') });
     const client = new QueryClient();
     const { state, made } = reads(1);
-    const { board, widget } = boardOf(made, true);
-    const warming = warmBoard(client, board, { widget, now, isParent, turn: readerTurn(client) });
+    const { board, widget } = boardOf(made, isSent);
+    const warming = warmBoard(client, board, { widget, now, turn: readerTurn(client) });
     await settle(state);
     await warming;
     expect(state.done).toBe(asked);
@@ -113,7 +115,6 @@ describe('warming a board', () => {
     const warming = warmBoard(client, board, {
       widget,
       now,
-      isParent: false,
       turn: readerTurn(client),
     });
     // Two are on their way when the reader changes.
@@ -136,7 +137,6 @@ describe('warming a board', () => {
     const warming = warmBoard(client, board, {
       widget,
       now,
-      isParent: true,
       turn: readerTurn(client),
     });
     while (state.onTheirWay < 2) {
@@ -168,7 +168,6 @@ describe('warming a board', () => {
     const warming = warmBoard(client, board, {
       widget,
       now,
-      isParent: false,
       turn: readerTurn(client),
     });
     await new Promise((resolve) => {
@@ -187,7 +186,7 @@ describe('warming a board', () => {
     const { state, made } = reads(6);
     const first = boardOf(made.slice(0, 3));
     const second = boardOf(made.slice(3));
-    const options = { now, isParent: false, turn: readerTurn(client) };
+    const options = { now, turn: readerTurn(client) };
     const warming = Promise.all([
       warmBoard(client, first.board, { ...options, widget: first.widget }),
       warmBoard(client, { ...second.board, key: 'other' }, { ...options, widget: second.widget }),
@@ -211,7 +210,7 @@ describe('warming a board', () => {
         },
       }),
     ]);
-    await warmBoard(client, board, { widget, now, isParent: false, turn: readerTurn(client) });
+    await warmBoard(client, board, { widget, now, turn: readerTurn(client) });
     expect(tries).toBe(1);
   });
 });

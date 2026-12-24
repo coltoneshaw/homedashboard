@@ -32,6 +32,7 @@ import type {
   Task,
   TaskList,
   Board,
+  ModuleList,
   Sounds,
   ApiToken,
   ApiTokenCreated,
@@ -58,6 +59,7 @@ import type {
   GoalAmounts,
   GoalTrackCan,
   GoalTrack,
+  GoalSkip,
   GoalCan,
   GoalContainerRef,
   Goal,
@@ -183,6 +185,7 @@ import type {
   TodoNotice,
   TodoResult,
 } from '@/lib/wire';
+import { modules } from '@/app/modules';
 
 /**
 10:05 on Monday 14 December 2026 in America/Chicago, the instant the seed data
@@ -621,6 +624,20 @@ export function board(overrides: Partial<Board> = {}): Board {
     canArrange: false,
     isLocked: false,
     items: [],
+    ...overrides,
+  };
+}
+
+/**
+The answer to GET /modules: every module as the server lists it, and every
+widget whoever asked may see a tile of. Left out, `widgets` is every widget
+the app knows, as a parent is sent; a test about a reader who sees less names
+the ones they are sent.
+*/
+export function moduleList(overrides: Partial<ModuleList> = {}): ModuleList {
+  return {
+    modules: [],
+    widgets: modules.flatMap((module) => (module.widgets ?? []).map((widget) => widget.id)),
     ...overrides,
   };
 }
@@ -1477,6 +1494,23 @@ export function goalTrackCan(overrides: Partial<GoalTrackCan> = {}): GoalTrackCa
 }
 
 /**
+A parent's skip of one week of a goal.
+*/
+export function goalSkip(overrides: Partial<GoalSkip> = {}): GoalSkip {
+  return {
+    id: 5,
+    goalId: 7,
+    fromOn: '2026-12-21',
+    toOn: '2026-12-27',
+    kind: 'skip',
+    reason: 'We were away',
+    createdById: 1,
+    createdAt: '2026-12-22T10:00:00Z',
+    ...overrides,
+  };
+}
+
+/**
 Alex's number on "Read twelve books": four of twelve, a little behind the pace.
 */
 export function goalTrack(overrides: Partial<GoalTrack> = {}): GoalTrack {
@@ -1999,7 +2033,8 @@ export function mealPlanPrep(overrides: Partial<MealPlanPrep> = {}): MealPlanPre
     text: 'Start',
     doOn: '2026-12-14',
     canTick: true,
-    canUntick: false,
+    // As the server sends it: only a ticked step can be taken back.
+    canUntick: overrides.doneAt !== undefined,
     ...overrides,
   };
 }

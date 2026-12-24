@@ -54,6 +54,17 @@ export function useSetDinner() {
 }
 
 /**
+Keeps the servings a day is cooked for. Parents only: the server says so, and a
+bare wall gets the platform's PIN pad.
+*/
+export function useSetServings() {
+  return useChange('PUT /meals/plan/{date}/servings', (given: { date: Day; servings: number }) => ({
+    path: { date: given.date },
+    body: { servings: given.servings },
+  }));
+}
+
+/**
 Takes a day's dinner off the plan.
 */
 export function useClearDinner() {

@@ -50,8 +50,10 @@ describe('an event on two calendars', () => {
       at: '/calendar',
       api: { 'GET /calendar/events': () => ({ events: [together] }) },
     });
-    // Once in the week and once on the day's block.
-    expect(await screen.findAllByText('Alex + Jo')).toHaveLength(2);
+    // Once in the week and once on the day's block: each tile draws when its own read answers.
+    await waitFor(() => {
+      expect(screen.getAllByText('Alex + Jo')).toHaveLength(2);
+    });
   });
 
   it('is one block across both columns in the day, each part named', async () => {

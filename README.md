@@ -96,7 +96,7 @@ This is what CI runs and what has to pass before a push. It runs, in order: Go f
 | Task | Command |
 |---|---|
 | List every target | `make help` |
-| Sample data again, from scratch | `make seed SEED_ARGS="--reset"` (add `--theme everyday` to force the plain theme) |
+| Sample data again, from scratch | `make seed SEED_ARGS="--reset"` (add `--theme everyday` to force the plain theme). Restart the dev server after it: the reset rebuilds the schema under the running server |
 | Add a migration | create `internal/store/migrations/000NN_name.sql` with `-- +goose Up` / `-- +goose Down`, then `make migrate` |
 | Rebuild the dev database | `make db-recreate` (drops and recreates `DEV_DB` only, then migrates) |
 | Change an API shape | edit `internal/wire`, then `make types` and commit `web/src/lib/wire.ts` |
@@ -450,6 +450,22 @@ The stripping on the device route is not optional. Without it anyone who can rea
 A signed-in user is matched to a person by the "Sign-in name" set in Admin, under People. Members of `AUTH_SSO_PARENT_GROUP` are parents; anyone else takes the role of the person they are matched to, or a kid's when matched to nobody. A PIN still only works on an enrolled device, never over SSO alone.
 
 Use one `PUBLIC_URL`. A browser's cookies belong to the host it was enrolled on, so enroll each device on the route it will use.
+
+### Mealie (optional)
+
+Meals can read recipes from a Mealie server. The stack carries one, off by default: it only exists when you name its profile, so a household that does not want it gets no extra container or volume.
+
+```bash
+docker compose -f deploy/compose.yml --profile mealie up -d
+```
+
+Run it from the folder that holds `deploy/` (with the downloaded file, `-f compose.yml`). Use the same `--profile mealie` on every later `up`, `pull` and `down`; without it Compose leaves Mealie alone. The image is pinned by tag and digest and its data is the `mealie-data` volume (include it in your backups). The app reaches Mealie at `http://mealie:9000` over the compose network. Your browser reaches Mealie's own screens at `http://<host address>:9000`, or the port in `MEALIE_PORT` in `.env`. `.env` may also set `MEALIE_BASE_URL` (the address you open Mealie at, `http://localhost:9000` by default) and `MEALIE_TZ`. The port binds every interface of the host (`0.0.0.0`), like the app's own port, so any device on your home network can open it. Until you change the default login in step 1, any of them can sign in to Mealie as its administrator: do step 1 right after `up`. Sign-up is off (`ALLOW_SIGNUP` is `false`), so nobody can make an account of their own. Do not forward the port from your router. To keep it to the host itself, change the mapping in `compose.yml` to `"127.0.0.1:${MEALIE_PORT:-9000}:9000"` and reach Mealie over an SSH tunnel.
+
+1. Open `http://<host address>:9000` (Mealie's own screens) and sign in with the login Mealie ships with: email `changeme@example.com`, password `MyPassword`. Change both at once under the user menu, Profile. Then make a user in the household that holds the recipes.
+2. As that user, open the user menu, then Profile, then API Tokens. Name a token and copy it; Mealie shows it once.
+3. In Admin, open Mealie under Integrations, type `http://mealie:9000` as the address and paste the token. Or put the token in `app.env` as `INTEGRATION_MEALIE_API_TOKEN` (see `app.env.example`) and restart the app; the environment wins over a typed key.
+
+A Mealie you already run elsewhere works the same way: leave the profile off and type its address.
 
 ### Trying it with the stand-ins
 

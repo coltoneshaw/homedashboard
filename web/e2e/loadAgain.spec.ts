@@ -11,7 +11,7 @@ import { mainAddress } from './clock';
 // the wall must draw again with no tap. Like every browser test it is not in
 // `make check`.
 
-type Fault = 'cut' | 'stall' | '502' | 'html';
+type Fault = 'cut' | 'stall' | '502' | 'html' | 'clean';
 
 const host = mainAddress.slice(0, mainAddress.lastIndexOf(':'));
 const mainPort = Number(mainAddress.slice(mainAddress.lastIndexOf(':') + 1));
@@ -39,20 +39,26 @@ function forward(request: http.IncomingMessage, response: http.ServerResponse, p
 }
 
 // Half the script, then the connection closed (or held open, for a stall).
-function half(request: http.IncomingMessage, response: http.ServerResponse, isCut: boolean) {
+// Clean: half the script sent as if it were all of it, a length to match.
+function half(request: http.IncomingMessage, response: http.ServerResponse, fault: Fault) {
   http.get({ host, port: mainPort, path: request.url }, (answer) => {
     const chunks: Buffer[] = [];
     answer.on('data', (chunk: Buffer) => {
       chunks.push(chunk);
     });
     answer.on('end', () => {
-      const body = Buffer.concat(chunks);
+      const whole = Buffer.concat(chunks);
+      const part = whole.subarray(0, Math.floor(whole.length / 2));
       response.writeHead(200, {
         'content-type': 'text/javascript',
-        'content-length': String(body.length),
+        'content-length': String(fault === 'clean' ? part.length : whole.length),
       });
-      response.write(body.subarray(0, Math.floor(body.length / 2)));
-      if (isCut) request.socket.destroy();
+      if (fault === 'clean') {
+        response.end(part);
+        return;
+      }
+      response.write(part);
+      if (fault === 'cut') request.socket.destroy();
     });
   });
 }
@@ -71,7 +77,7 @@ const proxy = http.createServer((request, response) => {
     // A proxy's fallback: the page itself where the script should be.
     forward(request, response, '/today');
   } else {
-    half(request, response, fault === 'cut');
+    half(request, response, fault);
   }
 });
 
@@ -118,4 +124,38 @@ test.describe('the wall loads itself again when the app never arrives', () => {
       }
     });
   }
+  test('after a script cut short with a clean close, twice, on a wall that drew before', async ({
+    browser,
+  }, testInfo) => {
+    test.skip(testInfo.project.name !== 'wall', 'one size is enough');
+    // Two turns of the ladder: 10 s, then 30 s.
+    test.setTimeout(150_000);
+    const context = await browser.newContext({ baseURL: proxyURL });
+    const token = process.env['E2E_DEVICE_TOKEN'] ?? '';
+    await context.addCookies([{ name: 'hd_device', value: token, url: proxyURL }]);
+    const page = await context.newPage();
+    const dock = page.getByRole('navigation', { name: 'Screens' });
+    const words = page.locator('#load-again-words');
+    // A new version's script is a new address, never in the cache; this one
+    // keeps its address, so the cache is turned off (routing does that).
+    await page.route('**/*', (route) => route.continue());
+    try {
+      await page.goto('/today');
+      await expect(dock).toBeVisible();
+      // It does not parse: a too-old browser and a script cut short look the
+      // same. This browser drew the app, so it is a failed load.
+      state.fault = 'clean';
+      await page.reload({ waitUntil: 'commit' });
+      await expect(words).toHaveText(/Loading again in \d+/, { timeout: 30_000 });
+      await expect(page.locator('#too-old')).toBeHidden();
+      // Cut again after the first reload: the next wait is 30 s.
+      await expect(words).toHaveText(/Loading again in (2\d|30)$/, { timeout: 30_000 });
+      await expect(page.locator('#too-old')).toBeHidden();
+      state.fault = undefined;
+      await expect(dock).toBeVisible({ timeout: 45_000 });
+    } finally {
+      state.fault = undefined;
+      await context.close();
+    }
+  });
 });

@@ -3,7 +3,7 @@ import { render } from '@testing-library/react';
 import type { ReactElement } from 'react';
 import { MemoryRouter } from 'react-router';
 import { modules } from '@/app/modules';
-import { RegistryProvider } from '@/shared/board';
+import { RegistryProvider, ServerlessContext } from '@/shared/board';
 import type { Module } from '@/shared/board';
 import { everyday, ThemedMantine } from '@/shared/ds';
 
@@ -20,19 +20,28 @@ export function renderUi(
     surface = 'wall',
     modules: registered = modules,
     client = new QueryClient({ defaultOptions: { queries: { retry: false } } }),
+    isServerless = true,
   }: {
     route?: string;
     surface?: 'wall' | 'admin';
     modules?: readonly Module[];
     client?: QueryClient;
+    /**
+    A test draws its screen with no server unless it stubs one: a GET /modules
+    it does not answer then means everything is there. False for a test of
+    what a real screen does when that list fails.
+    */
+    isServerless?: boolean;
   } = {},
 ) {
   const result = render(
     <QueryClientProvider client={client}>
       <ThemedMantine surface={surface === 'wall' ? everyday : 'admin'}>
-        <RegistryProvider modules={registered}>
-          <MemoryRouter initialEntries={[route]}>{ui}</MemoryRouter>
-        </RegistryProvider>
+        <ServerlessContext value={isServerless}>
+          <RegistryProvider modules={registered}>
+            <MemoryRouter initialEntries={[route]}>{ui}</MemoryRouter>
+          </RegistryProvider>
+        </ServerlessContext>
       </ThemedMantine>
     </QueryClientProvider>,
   );

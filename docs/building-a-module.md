@@ -184,7 +184,7 @@ func (s *Service) Integrations() []home.Integration { ... }     // what it is an
 Sync: &home.Sync{Every: 6 * time.Hour, Run: s.readAlmanac}      // the platform makes the job, the log entries and the notice
 ```
 
-`docs/integrations.md` is the scheme, and the example's almanac is the worked one. A system a parent connects with OAuth (Google, YNAB) declares `OAuth`, and the kit keeps their permission. A module never reads `os.Getenv`, builds an HTTP client or keeps a token itself.
+`docs/integrations.md` is the scheme, and the example's almanac is the worked one. A system a parent connects with OAuth (Google, YNAB) declares `OAuth`, and the kit keeps their permission. A module never reads `os.Getenv`, builds an HTTP client or keeps a token itself. A module that keeps something of the connection in memory implements `home.IntegrationWatcher` (`IntegrationChanged(ctx, key)`) and lets go of it there (the example does, for its almanac tip): the platform calls it, whether the module is on or off, after a parent changes the integration (`docs/integrations.md` section 3).
 
 ### Offering something as a goal
 
@@ -401,6 +401,8 @@ A module's Admin section is a `CrudAdmin` from `@/shared/admin`, named in the mo
 The wall is the family's shared screen, so with nobody signed in it may act for anyone, and anything a child does there takes the person from the request, not the session. Kid lock is what closes a wall, and it is the platform's. A job has no principal.
 
 A rule that is not one of these four is the module's own (a chore only its helper may tick): write it as a function in the module that returns `home.ErrForbidden`, and use `auth.From(ctx)` for the principal (`.Parent()`, `.Is(personID)`, `.PersonID`). When a second module needs the same rule, it moves into `who.go` with a row in its test's table; do not copy it.
+
+A list that asks `Sight.Can` about many rows calls `sight.Prepare(chains...)` once after reading them, with one chain per row, so the rules are read once and not for each row (`docs/visibility.md`); the answers are the same without it.
 
 ## 9. Testing a module
 

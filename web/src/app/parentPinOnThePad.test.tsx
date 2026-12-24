@@ -11,6 +11,7 @@ import {
   mealRecipeList,
   mealRecipeSummary,
   mealUnplannedDay,
+  moduleList,
   personList,
   session,
 } from '@/test/wireFixtures';
@@ -50,17 +51,17 @@ function serve(start: { who: Who; isLocked?: boolean }) {
   const sent: { route: string; pin: string | null; body: string }[] = [];
   stubApi({
     'GET /session': () => asWho(server.who, server.isLocked),
-    'GET /modules': () => ({
-      widgets: [],
-      modules: modules.map((module) => ({
-        id: module.id,
-        name: module.name,
-        about: '',
-        isEnabled: true,
-        isCore: true,
-        pages: (module.routes ?? []).map((each) => each.path),
-      })),
-    }),
+    'GET /modules': () =>
+      moduleList({
+        modules: modules.map((module) => ({
+          id: module.id,
+          name: module.name,
+          about: '',
+          isEnabled: true,
+          isCore: true,
+          pages: (module.routes ?? []).map((each) => each.path),
+        })),
+      }),
     'GET /people': () => personList(),
     'GET /themes': () => ({ active: 'everyday', shown: '', themes: [] }),
     // What only a signed-in parent is sent, on a topic the write does not tell.

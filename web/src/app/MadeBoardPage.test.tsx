@@ -1,11 +1,11 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { Route, Routes } from 'react-router';
+import { Navigate, Route, Routes, useLocation } from 'react-router';
 import { describe, expect, it } from 'vitest';
 import { qk } from '@/lib/queryKeys';
 import type { MadeBoard } from '@/lib/wire';
 import { refuse, renderUi, stubApi } from '@/test/renderUi';
-import { board, session } from '@/test/wireFixtures';
+import { board, moduleList, session } from '@/test/wireFixtures';
 import { MadeBoardPage } from './MadeBoardPage';
 
 const parentSession = session({ kind: 'pin', personId: 1, canAdmin: true });
@@ -35,7 +35,7 @@ describe('a board a parent made', () => {
     stubApi({
       'GET /session': () => parentSession,
       'GET /made-boards': () => ({ boards: [made('Garage')] }),
-      'GET /modules': () => ({ modules: [], widgets: [] }),
+      'GET /modules': () => moduleList(),
     });
     open(at);
     expect(await screen.findByRole('heading', { name: 'Page not found' })).toBeInTheDocument();
@@ -46,7 +46,7 @@ describe('a board a parent made', () => {
       'GET /session': () => who,
       'GET /made-boards': () => ({ boards: [made('Garage')] }),
       'GET /boards/{key}': () => board({ key: 'garage' }),
-      'GET /modules': () => ({ modules: [], widgets: [] }),
+      'GET /modules': () => moduleList(),
     });
     stubApi(answers(kidSession));
     const kid = open('/boards/garage');
@@ -66,7 +66,7 @@ describe('a board a parent made', () => {
       'GET /session': () => parentSession,
       'GET /made-boards': () => ({ boards: [made('Garage')] }),
       'GET /boards/{key}': () => board({ key: 'garage' }),
-      'GET /modules': () => ({ modules: [], widgets: [] }),
+      'GET /modules': () => moduleList(),
       'PUT /made-boards/{key}': ({ body }) => {
         seen.push(`rename ${body.name}`);
         return made(body.name);
@@ -78,6 +78,9 @@ describe('a board a parent made', () => {
     });
     open('/boards/garage');
     await user.click(await screen.findByRole('button', { name: 'Board' }));
+    // The Board dialog is headed with the whole name, and says the limit before it stops anyone.
+    expect(screen.getByRole('dialog', { name: 'Garage' })).toBeInTheDocument();
+    expect(screen.getByText('40 characters at most')).toBeInTheDocument();
     const name = screen.getByRole('textbox', { name: /Name/ });
     await user.clear(name);
     await user.type(name, 'Workshop');
@@ -102,7 +105,7 @@ describe('a board a parent made', () => {
       'GET /session': () => parentSession,
       'GET /made-boards': () => ({ boards: [made('Garage')] }),
       'GET /boards/{key}': () => board({ key: 'garage' }),
-      'GET /modules': () => ({ modules: [], widgets: [] }),
+      'GET /modules': () => moduleList(),
       'PUT /made-boards/{key}': () => refuse(403, 'Only a parent renames a board'),
       'DELETE /made-boards/{key}': () => refuse(403, 'Only a parent removes a board'),
     });
@@ -124,7 +127,7 @@ describe('a board a parent made', () => {
         'GET /session': () => parentSession,
         'GET /made-boards': () => ({ boards }),
         'GET /boards/{key}': () => board({ key: 'garage' }),
-        'GET /modules': () => ({ modules: [], widgets: [] }),
+        'GET /modules': () => moduleList(),
       });
       return { client: open('/boards/garage').client };
     })();
@@ -133,4 +136,38 @@ describe('a board a parent made', () => {
     await client.invalidateQueries({ queryKey: qk.dashboard.all() });
     expect(await screen.findByText('Gone to the start')).toBeInTheDocument();
   });
+
+  it('opens a board just made arranging once, and not again on a reload', async () => {
+    stubApi({
+      'GET /session': () => parentSession,
+      'GET /made-boards': () => ({ boards: [made('Garage')] }),
+      'GET /boards/{key}': () => board({ key: 'garage', canArrange: true }),
+      'GET /modules': () => ({ modules: [], widgets: [] }),
+    });
+    renderUi(
+      <Routes>
+        <Route
+          path="/start"
+          element={<Navigate to="/boards/garage" state={{ isNew: true }} replace />}
+        />
+        <Route
+          path="/boards/:key"
+          element={
+            <>
+              <MadeBoardPage />
+              <Mark />
+            </>
+          }
+        />
+      </Routes>,
+      { route: '/start' },
+    );
+    expect(await screen.findByRole('button', { name: /Done arranging/ })).toBeInTheDocument();
+    expect(await screen.findByText('no mark')).toBeInTheDocument();
+  });
 });
+
+function Mark() {
+  const { state } = useLocation() as { state: { isNew?: boolean } | null };
+  return <p>{state === null ? 'no mark' : 'marked'}</p>;
+}

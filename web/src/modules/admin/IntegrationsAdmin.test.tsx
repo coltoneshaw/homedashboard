@@ -10,6 +10,7 @@ import {
   integrationHeld,
   integrationOAuth,
   integrationTest,
+  moduleList,
   personList,
   plannedIntegration,
   session,
@@ -36,7 +37,7 @@ function Where() {
 describe('IntegrationsAdmin', () => {
   it('says what each needs, never asks for a secret, and lists the planned ones apart', async () => {
     stubApi({
-      'GET /modules': () => ({ modules: [], widgets: [] }),
+      'GET /modules': () => moduleList(),
       'GET /integrations': () => ({
         integrations: [
           integration({ state: 'needs_setup', missingEnv: ['INTEGRATION_HOME_ASSISTANT_TOKEN'] }),
@@ -63,7 +64,7 @@ describe('IntegrationsAdmin', () => {
     let kept = integration({ state: 'ready' });
     const saved: unknown[] = [];
     stubApi({
-      'GET /modules': () => ({ modules: [], widgets: [] }),
+      'GET /modules': () => moduleList(),
       'GET /integrations': () => ({ integrations: [kept] }),
       'PUT /integrations/{key}': ({ path, body }) => {
         saved.push([path['key'], body.settings]);
@@ -114,7 +115,7 @@ describe('IntegrationsAdmin', () => {
       ],
     });
     stubApi({
-      'GET /modules': () => ({ modules: [], widgets: [] }),
+      'GET /modules': () => moduleList(),
       'GET /people': () => personList(),
       'GET /integrations': () => ({ integrations: [google] }),
       'POST /integrations/{key}/authorize': ({ path, body }) => {
@@ -187,7 +188,7 @@ describe('IntegrationsAdmin', () => {
       ],
     });
     stubApi({
-      'GET /modules': () => ({ modules: [], widgets: [] }),
+      'GET /modules': () => moduleList(),
       'GET /people': () => personList(),
       'GET /session': () => session({ personId: 1, kind: 'pin', role: 'parent', canAdmin: true }),
       'GET /integrations': () => ({ integrations: [budget] }),
@@ -227,7 +228,7 @@ describe('IntegrationsAdmin', () => {
 
   it('offers one thing to do next, and a way to its logs', async () => {
     stubApi({
-      'GET /modules': () => ({ modules: [], widgets: [] }),
+      'GET /modules': () => moduleList(),
       'GET /people': () => personList(),
       'GET /integrations': () => ({
         integrations: [
@@ -269,7 +270,7 @@ describe('IntegrationsAdmin', () => {
       nextSyncAt: '2026-12-14T17:00:00Z',
     });
     stubApi({
-      'GET /modules': () => ({ modules: [], widgets: [] }),
+      'GET /modules': () => moduleList(),
       'GET /integrations': () => ({ integrations: [budget] }),
       'POST /integrations/{key}/sync': () => {
         budget = { ...budget, state: 'connected', failure: '', failures: 0 };
@@ -296,7 +297,7 @@ describe('IntegrationsAdmin', () => {
     ['failed', 'Could not connect.'],
   ])('says how connecting ended when a parent comes back: %s', async (outcome, sentence) => {
     stubApi({
-      'GET /modules': () => ({ modules: [], widgets: [] }),
+      'GET /modules': () => moduleList(),
       'GET /integrations': () => ({
         integrations: [
           integration({
@@ -323,7 +324,7 @@ describe('IntegrationsAdmin', () => {
     ['an account but failing', { state: 'failing' as const, accounts: [integrationAccount()] }],
   ])('shows no Connected. from a crafted link when the server says %s', async (_name, server) => {
     stubApi({
-      'GET /modules': () => ({ modules: [], widgets: [] }),
+      'GET /modules': () => moduleList(),
       'GET /integrations': () => ({
         integrations: [integration({ key: 'budget', name: 'Budget', fields: [], ...server })],
       }),
@@ -338,7 +339,7 @@ describe('IntegrationsAdmin', () => {
 
   it('cleans the landing words from the address once they are read', async () => {
     stubApi({
-      'GET /modules': () => ({ modules: [], widgets: [] }),
+      'GET /modules': () => moduleList(),
       'GET /integrations': () => ({
         integrations: [
           integration({
@@ -370,7 +371,7 @@ describe('IntegrationsAdmin', () => {
     ['missing_client', 'Type the client ID and client secret in Set up.'],
   ] as const)('shows the redirect address and offers no Connect when %s', async (why, sentence) => {
     stubApi({
-      'GET /modules': () => ({ modules: [], widgets: [] }),
+      'GET /modules': () => moduleList(),
       'GET /people': () => personList(),
       'GET /session': () => session({ personId: 1, kind: 'pin', role: 'parent', canAdmin: true }),
       'GET /integrations': () => ({
@@ -398,7 +399,7 @@ describe('IntegrationsAdmin', () => {
 
   it('offers Connect when it can connect', async () => {
     stubApi({
-      'GET /modules': () => ({ modules: [], widgets: [] }),
+      'GET /modules': () => moduleList(),
       'GET /people': () => personList(),
       'GET /session': () => session({ personId: 1, kind: 'pin', role: 'parent', canAdmin: true }),
       'GET /integrations': () => ({
@@ -423,7 +424,7 @@ describe('IntegrationsAdmin', () => {
     [{ state: 'not_set_up' }, 'Not set up yet. Set the address and keys first.'],
   ] as const)('tests the connection and says what came back: %j', async (answer, words) => {
     stubApi({
-      'GET /modules': () => ({ modules: [], widgets: [] }),
+      'GET /modules': () => moduleList(),
       'GET /integrations': () => ({ integrations: [integration()] }),
       'POST /integrations/{key}/test': () => integrationTest({ ...answer }),
     });
@@ -445,7 +446,7 @@ describe('IntegrationsAdmin', () => {
     async (kind, missing, words) => {
       let kept = integration();
       stubApi({
-        'GET /modules': () => ({ modules: [], widgets: [] }),
+        'GET /modules': () => moduleList(),
         'GET /integrations': () => ({ integrations: [kept] }),
         'POST /integrations/{key}/test': () => {
           kept = integration({
@@ -470,7 +471,7 @@ describe('IntegrationsAdmin', () => {
     [403, 'This needs a parent.'],
   ])('shows the server sentence when a test is refused with %i', async (status, sentence) => {
     stubApi({
-      'GET /modules': () => ({ modules: [], widgets: [] }),
+      'GET /modules': () => moduleList(),
       'GET /integrations': () => ({ integrations: [integration()] }),
       'POST /integrations/{key}/test': () => refuse(status, sentence),
     });
@@ -489,7 +490,7 @@ describe('IntegrationsAdmin', () => {
     ['unreachable', '', 'It did not answer. Check the address and that the service is running.'],
   ] as const)('says what to do about a stored failure, once: %s', async (kind, missing, words) => {
     stubApi({
-      'GET /modules': () => ({ modules: [], widgets: [] }),
+      'GET /modules': () => moduleList(),
       'GET /integrations': () => ({
         integrations: [
           integration({
@@ -512,7 +513,7 @@ describe('IntegrationsAdmin', () => {
     ['no integration at all', 'connect=done'],
   ])('says nothing for %s', async (_name, query) => {
     stubApi({
-      'GET /modules': () => ({ modules: [], widgets: [] }),
+      'GET /modules': () => moduleList(),
       'GET /integrations': () => ({
         integrations: [integration({ key: 'budget', name: 'Budget', fields: [] })],
       }),
@@ -537,7 +538,7 @@ describe('IntegrationsAdmin', () => {
     });
     const saved: unknown[] = [];
     stubApi({
-      'GET /modules': () => ({ modules: [], widgets: [] }),
+      'GET /modules': () => moduleList(),
       'GET /integrations': () => ({ integrations: [kept] }),
       'GET /integrations/{key}/fields/{field}/choices': ({ path }) => {
         saved.push(`${path['key']}/${path['field']}`);
@@ -584,7 +585,7 @@ describe('IntegrationsAdmin', () => {
     [403, 'This needs a parent.'],
   ])('shows the server sentence when a pick is refused with %i', async (status, sentence) => {
     stubApi({
-      'GET /modules': () => ({ modules: [], widgets: [] }),
+      'GET /modules': () => moduleList(),
       'GET /integrations': () => ({
         integrations: [
           integration({
@@ -621,7 +622,7 @@ describe('IntegrationsAdmin', () => {
       const server = { isSignedIn: false };
       let kept = waitingBudget();
       stubApi({
-        'GET /modules': () => ({ modules: [], widgets: [] }),
+        'GET /modules': () => moduleList(),
         'GET /people': () => personList(),
         'GET /integrations': () => ({ integrations: [kept] }),
         'GET /integrations/{key}/fields/{field}/choices': () => ({
@@ -685,7 +686,7 @@ describe('IntegrationsAdmin', () => {
 
   it('says so and keeps Save off when there is nothing to pick from', async () => {
     stubApi({
-      'GET /modules': () => ({ modules: [], widgets: [] }),
+      'GET /modules': () => moduleList(),
       'GET /integrations': () => ({
         integrations: [
           integration({
@@ -713,7 +714,7 @@ describe('IntegrationsAdmin', () => {
       label: `Household budget number ${String(index)} for the whole family and every trip we take`,
     }));
     stubApi({
-      'GET /modules': () => ({ modules: [], widgets: [] }),
+      'GET /modules': () => moduleList(),
       'GET /integrations': () => ({
         integrations: [
           integration({
@@ -742,7 +743,7 @@ describe('IntegrationsAdmin', () => {
 
   it('keeps Save on for the budget that is shown, and says why the list failed', async () => {
     stubApi({
-      'GET /modules': () => ({ modules: [], widgets: [] }),
+      'GET /modules': () => moduleList(),
       'GET /integrations': () => ({
         integrations: [
           integration({
@@ -771,7 +772,7 @@ describe('IntegrationsAdmin', () => {
 
   it('shows no picker for an integration that waits for nothing', async () => {
     stubApi({
-      'GET /modules': () => ({ modules: [], widgets: [] }),
+      'GET /modules': () => moduleList(),
       'GET /integrations': () => ({ integrations: [integration({ name: 'Budget' })] }),
     });
     renderUi(<AdminPage />, { route: '/integrations', surface: 'admin' });
@@ -782,7 +783,7 @@ describe('IntegrationsAdmin', () => {
 
   it('folds what an integration has brought in under its name, and opens one onto what is inside', async () => {
     stubApi({
-      'GET /modules': () => ({ modules: [], widgets: [] }),
+      'GET /modules': () => moduleList(),
       'GET /people': () => personList(),
       'GET /session': () => session({ personId: 1, kind: 'pin', role: 'parent', canAdmin: true }),
       'GET /integrations': () => ({
@@ -831,7 +832,7 @@ describe('IntegrationsAdmin', () => {
   it('two quick taps on Connect an account start one sign-in', async () => {
     let started = 0;
     stubApi({
-      'GET /modules': () => ({ modules: [], widgets: [] }),
+      'GET /modules': () => moduleList(),
       'GET /people': () => personList(),
       'GET /session': () => session({ personId: 1, kind: 'pin', role: 'parent', canAdmin: true }),
       'GET /integrations': () => ({

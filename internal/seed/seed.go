@@ -251,5 +251,8 @@ func seedFoundation(ctx context.Context, db *store.DB, clk clock.Clock, authSvc 
 	if err != nil {
 		return nil, Result{}, fmt.Errorf("seed: carried-over stars: %w", err)
 	}
+	if err := seedKitchenBoard(ctx, env); err != nil {
+		return nil, Result{}, err
+	}
 	return env, result, nil
 }

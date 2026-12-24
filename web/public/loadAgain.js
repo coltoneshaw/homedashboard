@@ -18,6 +18,8 @@
 // fast. A page that draws forgets the count.
 (function () {
   var TRIES_KEY = 'wall.loadAgainTries';
+  // Kept by the app (lib/drawn.ts) once it has drawn in this browser.
+  var DREW_KEY = 'wall.drew';
   var WAITS = [10, 30, 120, 300];
   var DRAWN_WITHIN = 30000;
   var ASK_AGAIN = 10000;
@@ -32,6 +34,8 @@
   if (!box || !words || !said) return;
 
   var isStarted = false;
+  // Started because the app's script did not parse, on a browser that drew before.
+  var isSyntaxStart = false;
   var timers = [];
 
   function isDrawn() {
@@ -90,6 +94,14 @@
     return Boolean(tooOld && tooOld.parentNode && !tooOld.hidden);
   }
 
+  function hasDrawnBefore() {
+    try {
+      return localStorage.getItem(DREW_KEY) === '1';
+    } catch (error) {
+      return false;
+    }
+  }
+
   function askHealth(answer) {
     var isDone = false;
     function once(isUp) {
@@ -139,10 +151,21 @@
     }, 1000);
   }
 
+  // A script that keeps failing to parse, on a browser that drew an older
+  // build, may be a proxy that keeps cutting it, or a browser this release
+  // made too old: nobody can tell which. At the longest wait a line under the
+  // words says so, and what to use if it is the browser.
+  function showMaybeOld() {
+    var old = document.getElementById('load-again-old');
+    if (old) old.hidden = false;
+  }
+
   function start() {
     if (isStarted || isDrawn() || isTooOld()) return;
     isStarted = true;
-    countDown(WAITS[Math.min(tries(), WAITS.length - 1)]);
+    var count = tries();
+    if (isSyntaxStart && count >= WAITS.length - 1) showMaybeOld();
+    countDown(WAITS[Math.min(count, WAITS.length - 1)]);
   }
 
   // The app's own script failed to load: a cut or stalled download, an error
@@ -156,6 +179,26 @@
     },
     true,
   );
+
+  // The app's script did not parse, and fallback.js showed the too-old block
+  // for it. A script cut short looks just like that. A browser that has drawn
+  // the app before is not too old: it is a failed load, the whole ladder, for
+  // as long as it takes. One that never has gets one reload; if the script
+  // does not parse then either, the too-old block stays. Heard after
+  // fallback.js, which listens first.
+  window.addEventListener('error', function () {
+    if (isDrawn() || !tooOld || tooOld.getAttribute('data-why') !== 'syntax') return;
+    // Another one while the words are up: the block stays hidden under them,
+    // so a screen reader does not reach both.
+    if (isStarted) {
+      if (isSyntaxStart) tooOld.hidden = true;
+      return;
+    }
+    if (!hasDrawnBefore() && tries() > 0) return;
+    tooOld.hidden = true;
+    isSyntaxStart = true;
+    start();
+  });
 
   later(start, DRAWN_WITHIN);
 

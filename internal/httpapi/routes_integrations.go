@@ -490,6 +490,8 @@ func (s *Server) setIntegration(ctx context.Context, in *setIntegrationInput) (*
 	if err != nil {
 		return nil, kit.Fail(ctx, s.log, err)
 	}
+	// Kept: the module that declares it is told, whatever it was that changed.
+	kit.Changed(ctx, s.home, in.Key)
 	if err := kit.SecretsCleared(ctx, s.home, &declared, cleared); err != nil {
 		return nil, kit.Fail(ctx, s.log, err)
 	}

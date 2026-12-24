@@ -19,3 +19,8 @@
   text-overflow: clip;
   white-space: normal;
 }
+
+/* A ticked step nobody here may take back: its words are struck, as on the card. */
+.struck {
+  text-decoration: line-through;
+}

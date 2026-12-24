@@ -11,6 +11,7 @@ function isMarked() {
 describe('the drawn mark', () => {
   afterEach(() => {
     delete document.documentElement.dataset['drawn'];
+    localStorage.clear();
   });
 
   it.each([
@@ -23,6 +24,8 @@ describe('the drawn mark', () => {
     await waitFor(() => {
       expect(isMarked()).toBe(true);
     });
+    // Kept for the next load: this browser can draw the app.
+    expect(localStorage.getItem('wall.drew')).toBe('1');
   });
 
   it('is not set while the session is unanswered', async () => {
@@ -30,5 +33,6 @@ describe('the drawn mark', () => {
     renderUi(<Drawn />);
     await Promise.resolve();
     expect(isMarked()).toBe(false);
+    expect(localStorage.getItem('wall.drew')).toBeNull();
   });
 });
