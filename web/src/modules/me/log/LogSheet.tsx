@@ -1,15 +1,20 @@
 import { useEffect, useRef, useState } from 'react';
 import { Box, Flex, Group, Stack, UnstyledButton } from '@mantine/core';
 import { IconCircleFilled } from '@tabler/icons-react';
+import { clockText, minutesOf } from '@/lib/dates';
 import type { PersonLog, PersonLogEntry } from '@/lib/wire';
 import type { SheetProperties } from '@/shared/board';
 import { useFamily, useNow, useOpenSheet, useSession } from '@/shared/board';
 import { Badge, Button, Icon, PersonAvatar, Sheet, Text, Title } from '@/shared/ds';
 import { QueryState } from '@/shared/ui/QueryState';
-import { daysOf, timeOf } from './days';
+import { daysOf } from './days';
 import { sheetFor } from './links';
 import { useLog } from './useLog';
 import { useLogSeen } from './useLogSeen';
+
+function timeOf(at: string, timezone: string): string {
+  return clockText(minutesOf(at, timezone));
+}
 
 function Row({
   entry,

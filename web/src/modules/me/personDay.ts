@@ -1,4 +1,4 @@
-import { dayOf, minutesOf } from '@/lib/dates';
+import { clockOfMinutes, dayOf, minutesOf } from '@/lib/dates';
 import type { DayItem } from '@/lib/wire';
 
 const DAY_MINUTES = 24 * 60;
@@ -21,8 +21,7 @@ export interface Slot {
 "5:00" from minutes after midnight, on the 12-hour clock.
 */
 export function clockOf(minutes: number): string {
-  const hour = Math.floor(minutes / 60) % 12;
-  return `${hour === 0 ? 12 : hour}:${String(minutes % 60).padStart(2, '0')}`;
+  return clockOfMinutes(minutes).time;
 }
 
 /**

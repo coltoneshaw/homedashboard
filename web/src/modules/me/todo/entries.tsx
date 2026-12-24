@@ -1,11 +1,10 @@
 import { Box, Group } from '@mantine/core';
 import type { PersonTodoList, Todo, TodoNotice } from '@/lib/wire';
-import { weekdayShortDay } from '@/lib/dates';
+import { clockText, minutesOf, weekdayShortDay } from '@/lib/dates';
 import type { FamilyPerson } from '@/shared/board';
 import { Icon, PersonAvatar } from '@/shared/ds';
 import { todoKey } from '../api/todoRows';
 import type { TodoRow } from '../api/todoRows';
-import { timeOf } from '../log/days';
 import { sourceOf } from './sources';
 
 /**
@@ -56,7 +55,8 @@ function doneWords(
   const by =
     todo.doneBy === todo.personId ? undefined : people.find((each) => each.id === todo.doneBy);
   let at: string | undefined;
-  if (timezone !== undefined && todo.doneAt !== undefined) at = timeOf(todo.doneAt, timezone);
+  if (timezone !== undefined && todo.doneAt !== undefined)
+    at = clockText(minutesOf(todo.doneAt, timezone));
   if (by && at) return `Done by ${by.name}, ${at}`;
   if (by) return `Done by ${by.name}`;
   return at ? `Done, ${at}` : 'Done';
