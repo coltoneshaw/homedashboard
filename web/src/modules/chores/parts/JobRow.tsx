@@ -55,6 +55,14 @@ function WeekSquares({ days }: { days: readonly boolean[] }) {
 }
 
 /**
+Why a done row is locked, if it is: the server's canUntick says whether this reader may take the tick back.
+*/
+function undoNote(job: ChoreItem, lockedNote: string | undefined): string | undefined {
+  if (job.canUntick) return undefined;
+  return lockedNote ?? 'Only a parent can undo';
+}
+
+/**
 One job: its tick, its title, a daily job's week as squares, and its stars, yellow while the job is open.
 */
 export function JobRow({
@@ -68,11 +76,7 @@ export function JobRow({
 }: JobRowProperties) {
   const isLate = job.due === 'late' && !job.isDone;
   // A done row answers to its own canUntick alone; an open one to the person's canTick.
-  const note = job.isDone
-    ? job.canUntick
-      ? undefined
-      : (lockedNote ?? 'Only a parent can undo')
-    : lockedNote;
+  const note = job.isDone ? undoNote(job, lockedNote) : lockedNote;
   return (
     <TickRow
       label={job.title}
