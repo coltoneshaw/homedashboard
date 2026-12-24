@@ -46,4 +46,23 @@ describe('TickRow', () => {
     await userEvent.click(row);
     expect(onChange).toHaveBeenCalledWith(false);
   });
+
+  it.each([
+    { name: 'a done row is struck through', isChoice: false, isStruck: true },
+    { name: 'a chosen row is drawn as it is', isChoice: true, isStruck: false },
+  ])('$name', ({ isChoice, isStruck }) => {
+    renderUi(<TickRow label="Penne" isDone onChange={vi.fn()} isChoice={isChoice} />);
+    const row = screen.getByRole('checkbox', { name: 'Penne' });
+    expect('choice' in row.dataset).toBe(isChoice);
+    expect(row.matches('[data-checked]:not([data-choice])')).toBe(isStruck);
+  });
+
+  it('a choice row is ticked and unticked with the space key', async () => {
+    const onChange = vi.fn();
+    renderUi(<TickRow label="Penne" isDone isChoice onChange={onChange} />);
+    await userEvent.tab();
+    expect(screen.getByRole('checkbox', { name: 'Penne' })).toHaveFocus();
+    await userEvent.keyboard(' ');
+    expect(onChange).toHaveBeenCalledWith(false);
+  });
 });

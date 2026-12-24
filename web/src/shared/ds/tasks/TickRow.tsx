@@ -29,6 +29,10 @@ interface TickRowProperties {
   Something at the far end of the row, such as a pill.
   */
   aside?: ReactNode;
+  /**
+  The tick means "include this", not "done": a ticked row is drawn as it is, not struck through, and the row is as tall as a wall touch.
+  */
+  isChoice?: boolean;
 }
 
 /**
@@ -43,6 +47,7 @@ export function TickRow({
   size = 'md',
   color,
   aside,
+  isChoice = false,
 }: TickRowProperties) {
   return (
     <Checkbox.Card
@@ -50,6 +55,7 @@ export function TickRow({
       checked={isDone}
       onChange={onChange}
       data-size={size}
+      {...(isChoice ? { 'data-choice': true } : {})}
     >
       {/* The tick sits on the label's first line, however many lines it wraps to. */}
       <Group wrap="nowrap" align="flex-start" gap={size === 'lg' ? 'lg' : 'sm'}>
