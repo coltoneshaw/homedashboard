@@ -5,3 +5,10 @@
   z-index: 1;
   background: var(--mantine-color-body);
 }
+
+/* A stacked card is read on a phone: its buttons are touch size, with room between them. */
+.cardActions button,
+.cardActions a {
+  min-width: var(--wall-touch);
+  min-height: var(--wall-touch);
+}

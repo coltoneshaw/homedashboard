@@ -162,7 +162,7 @@ export function DataTable<Row>({
                 ))}
               </Stack>
               {actions ? (
-                <Group gap="xs" wrap="wrap">
+                <Group gap="md" wrap="wrap" className={classes['cardActions']}>
                   {actions(row, index)}
                 </Group>
               ) : null}
