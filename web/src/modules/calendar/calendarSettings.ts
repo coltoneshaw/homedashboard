@@ -20,7 +20,7 @@ export interface CalendarSettings {
   leaveMinutes: number;
 }
 
-export const leaveMinutesDefault = 30;
+const leaveMinutesDefault = 30;
 export const leaveMinutesLeast = 5;
 export const leaveMinutesMost = 180;
 
@@ -32,7 +32,7 @@ export function parseCalendarSettings(stored: unknown): CalendarSettings {
   const { monthView, leaveAlert, leaveMinutes } = (stored ?? {}) as Record<string, unknown>;
   const isMinutes =
     typeof leaveMinutes === 'number' &&
-    Number.isInteger(leaveMinutes) &&
+    Number.isSafeInteger(leaveMinutes) &&
     leaveMinutes >= leaveMinutesLeast &&
     leaveMinutes <= leaveMinutesMost;
   return {

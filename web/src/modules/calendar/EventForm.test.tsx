@@ -348,6 +348,32 @@ describe("an event's sheet", () => {
   });
 });
 
+describe('who sees an event', () => {
+  it.each([
+    { seenBy: { audience: 'everyone' as const, personIds: [] }, says: 'Everyone sees this' },
+    { seenBy: { audience: 'parents' as const, personIds: [] }, says: 'Only parents see this' },
+    {
+      seenBy: { audience: 'people' as const, personIds: [3, 4] },
+      says: 'Parents, Fi and Wren see this',
+    },
+    {
+      seenBy: { audience: 'people' as const, personIds: [] },
+      says: 'Parents see this',
+    },
+  ])('says $says', async ({ seenBy, says }) => {
+    const event = calendarEvent({ title: 'Soccer practice', entryId: 5 });
+    renderModule(calendarModule, {
+      at: '/calendar',
+      api: {
+        'GET /calendar/events': () => ({ events: [event] }),
+        'GET /calendar/events/{id}': () => calendarEventDetail({ event, seenBy }),
+      },
+    });
+    const sheet = await details();
+    expect(await sheet.findByText(says)).toBeVisible();
+  });
+});
+
 describe('an event a parent can change', () => {
   it.each([
     { who: 'parent' as const, event: editable, isDrawn: true },

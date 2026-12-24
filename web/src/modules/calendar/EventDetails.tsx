@@ -2,7 +2,7 @@ import { Box, Group, Stack } from '@mantine/core';
 import { useState } from 'react';
 import type { ReactNode } from 'react';
 import { addDays, dayOf, daySpan, longDay } from '@/lib/dates';
-import type { CalendarEvent, CalendarGuest } from '@/lib/wire';
+import type { CalendarEvent, CalendarGuest, CalendarSeenBy } from '@/lib/wire';
 import { useAskParent, useFamily, useNow, useShouldShowParentButtons } from '@/shared/board';
 import { Button, Callout, ConfirmDialog, Dialog, PersonAvatar, Text, TextLink } from '@/shared/ds';
 import { QueryState } from '@/shared/ui/QueryState';
@@ -81,6 +81,35 @@ The one line beside a merged event's faces: "On Alex's and Jo's calendars".
 function OnCalendars({ event }: { event: CalendarEvent }) {
   const on = calendarsOf(event, useFamily().people);
   return on === undefined ? null : <Text>{`On ${on}`}</Text>;
+}
+
+/**
+Who sees the event, in one quiet line, from what the server says it is for:
+"Everyone sees this", "Only parents see this", "Parents, Alex and Fi see this".
+*/
+function SeenBy({ seenBy }: { seenBy: CalendarSeenBy }) {
+  const { people } = useFamily();
+  if (seenBy.audience === 'everyone')
+    return (
+      <Text size="sm" tone="quiet">
+        Everyone sees this
+      </Text>
+    );
+  if (seenBy.audience === 'parents') {
+    return (
+      <Text size="sm" tone="quiet">
+        Only parents see this
+      </Text>
+    );
+  }
+  const names = people.filter((person) => seenBy.personIds.includes(person.id)).map((p) => p.name);
+  const all = ['Parents', ...names];
+  const last = all.pop();
+  return (
+    <Text size="sm" tone="quiet">
+      {`${all.length === 0 ? '' : `${all.join(', ')} and `}${last ?? ''} see this`}
+    </Text>
+  );
 }
 
 /**
@@ -265,6 +294,7 @@ export function EventDetails({ id, onClose }: EventDetailsProperties) {
                 ))}
               </Stack>
             )}
+            <SeenBy seenBy={detail.seenBy} />
             {detail.link === '' ? null : (
               <TextLink size="sm" href={detail.link} target="_blank" rel="noreferrer">
                 Open in Google Calendar

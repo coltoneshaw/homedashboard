@@ -1,8 +1,8 @@
 import { Group, Stack, UnstyledButton } from '@mantine/core';
 import { useLayoutEffect, useRef, useState } from 'react';
-import { clockOfMinutes, clockText } from '@/lib/dates';
 import { DayView } from '@mantine/schedule';
 import type { ScheduleEventData } from '@mantine/schedule';
+import { clockOfMinutes, clockText } from '@/lib/dates';
 import { Button } from '../base/Button';
 import { Dialog } from '../base/Dialog';
 import { Text } from '../base/Text';

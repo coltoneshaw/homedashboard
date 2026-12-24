@@ -8,8 +8,12 @@ import { personChoices, PersonCell, useAdminPeople } from '@/shared/admin';
 import { DataTable, Dialog, Form, IconButton, Text, Title } from '@/shared/ds';
 import type { FormField } from '@/shared/ds';
 import { QueryState } from '@/shared/ui/QueryState';
-import { useCalendarSettings, useSaveCalendarSettings } from './calendarSettings';
-import { leaveMinutesLeast, leaveMinutesMost } from './calendarSettings';
+import {
+  leaveMinutesLeast,
+  leaveMinutesMost,
+  useCalendarSettings,
+  useSaveCalendarSettings,
+} from './calendarSettings';
 import type { CalendarSettings } from './calendarSettings';
 import { useCalendarFeeds, useSetCalendarFeed } from './useCalendar';
 
