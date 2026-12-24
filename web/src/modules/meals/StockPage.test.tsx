@@ -12,6 +12,20 @@ const house = [
   mealStockItem({ id: 3, name: 'Eggs', place: 'Fridge', count: 1, isMeal: false }),
 ];
 
+describe('the add form', () => {
+  it('has a count box and a check box a finger can hit', async () => {
+    renderModule(mealsModule, {
+      at: '/stock',
+      api: { 'GET /meals/stock': () => mealStockList([]) },
+    });
+    const count = await screen.findByRole('textbox', { name: 'How many' });
+    expect(count).toHaveClass(/touch/);
+    expect(
+      screen.getByRole('checkbox', { name: 'A ready dinner' }).closest('.mantine-Checkbox-root'),
+    ).toHaveClass(/touchRow/);
+  });
+});
+
 describe('StockPage', () => {
   it('lists what is in each place', async () => {
     renderModule(mealsModule, {
