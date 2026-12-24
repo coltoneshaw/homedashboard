@@ -100,7 +100,7 @@ function FridayBody({
         so wide that the words beside it lose room for Change the film. */}
         <Box
           h="100%"
-          maw="min(40%, calc(100% - 11rem))"
+          maw="min(40%, calc(100% - var(--mantine-spacing-xl) * 9))"
           miw={0}
           style={{ aspectRatio: '2 / 3', flex: 'none' }}
         >
