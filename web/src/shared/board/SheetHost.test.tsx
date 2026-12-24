@@ -6,7 +6,6 @@ import { qk } from '@/lib/queryKeys';
 import { Button, Text } from '@/shared/ds';
 import { renderUi, stubApi } from '@/test/renderUi';
 import { session } from '@/test/wireFixtures';
-import { qk } from '@/lib/queryKeys';
 import { defineModule } from './module';
 import { defineSheet } from './sheet';
 import type { SheetProperties } from './sheet';

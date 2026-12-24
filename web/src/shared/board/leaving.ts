@@ -3,7 +3,7 @@ import { api, ApiError } from '@/lib/api';
 import { isLeaving, setLeaving } from '@/lib/leaving';
 import { qk } from '@/lib/queryKeys';
 import type { Session } from '@/lib/wire';
-import { dropWhatTheyWereSent, refetchDropped } from './forget';
+import { dropWhatTheyWereSent } from './forget';
 
 export { useIsLeaving } from '@/lib/leaving';
 
@@ -58,9 +58,10 @@ export function endLeaving(client: QueryClient) {
   run.tries = 0;
   if (!isLeaving()) return;
   setLeaving(false);
-  // Everything was dropped when the sign-out began, and nothing was asked
-  // since: what is on the screen is asked for now, as the bare wall.
-  refetchDropped(client);
+  // Everything was dropped when the sign-out began. What answered since (the
+  // idle photos, a late write) answered as the parent: it goes too, and what
+  // is on the screen is asked for now, as the bare wall.
+  dropWhatTheyWereSent(client, null, { refetch: true, again: true });
 }
 
 async function tryOnce(client: QueryClient): Promise<Leave> {

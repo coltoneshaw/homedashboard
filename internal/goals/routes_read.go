@@ -64,10 +64,9 @@ type goalTypesOutput struct {
 	Body wire.GoalTypeList
 }
 
-func (s *Service) listGoalTypes(ctx context.Context, _ *struct{}) (*goalTypesOutput, error) {
-	if _, err := s.open(ctx); err != nil {
-		return nil, kit.Fail(ctx, s.deps.Log, err)
-	}
+// listGoalTypes reads nothing about the reader: the types are the same for
+// everyone (kit.SameForEveryone), so it opens no view of what they may see.
+func (s *Service) listGoalTypes(_ context.Context, _ *struct{}) (*goalTypesOutput, error) {
 	out := wire.GoalTypeList{Types: []wire.GoalType{}}
 	all := s.types.All()
 	for i := range all {

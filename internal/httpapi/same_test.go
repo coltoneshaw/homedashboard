@@ -57,19 +57,20 @@ func TestSameForEveryoneIsTheSameForEveryone(t *testing.T) {
 		Name: wren.Name, Initial: wren.Initial, Color: wren.Color, Role: wren.Role,
 		SortOrder: wren.SortOrder, Active: true, BoardLocked: true,
 	}), http.StatusOK)
-	// Every thing a parent can show to some of the family gets a rule: the
-	// parents alone, Fi alone, then everyone, in turn.
 	things := apitest.Decode[wire.Visibility](t, apitest.Do(t, parent, http.MethodGet, "/api/v1/visibility", nil)).Things
 	if len(things) < 3 {
 		t.Fatalf("the seeded family has %d things to hide; want some of each kind", len(things))
 	}
-	for i, thing := range things {
-		rule := []wire.VisibilityInput{
-			{Audience: "parents"},
-			{Audience: "people", PersonIDs: []int64{fi.ID}},
-			{Audience: "everyone"},
-		}[i%3]
-		apitest.WantStatus(t, apitest.Do(t, parent, http.MethodPut, "/api/v1/visibility/"+thing.ID, rule), http.StatusOK)
+	// Three passes, each giving every thing a parent can show to some of the
+	// family the same audience: the parents alone, Fi alone, everyone. A
+	// handler that asked kit.Sees about any one thing would differ in one.
+	rules := []struct {
+		name string
+		rule wire.VisibilityInput
+	}{
+		{"everything for the parents alone", wire.VisibilityInput{Audience: "parents"}},
+		{"everything for Fi alone", wire.VisibilityInput{Audience: "people", PersonIDs: []int64{fi.ID}}},
+		{"everything for everyone", wire.VisibilityInput{Audience: "everyone"}},
 	}
 
 	readers := []struct {
@@ -82,7 +83,11 @@ func TestSameForEveryoneIsTheSameForEveryone(t *testing.T) {
 		{"Alex by PIN", ts.AsPerson(t, alex.ID)},
 		{"Jo through the household sign-in", ts.Anonymous().
 			With("X-HD-Proxy-Secret", secret).With("X-Test-User", subject).With("X-Test-Groups", "family|parents")},
+		{"a token that only reads", ts.AsService(t, "read")},
 	}
+	// A caller nobody signed in or enrolled is refused every route a wall
+	// may read, so it is compared only where the route is open to anyone.
+	nobody := ts.Anonymous()
 
 	var marked []*huma.Operation
 	for _, item := range ts.Server.api.OpenAPI().Paths {
@@ -104,29 +109,49 @@ func TestSameForEveryoneIsTheSameForEveryone(t *testing.T) {
 		return resp.Status + "\n" + string(bytes.TrimSpace(body))
 	}
 
-	for _, isLocked := range []bool{false, true} {
-		for _, r := range readers {
-			if r.c.DeviceID != 0 {
-				if _, err := ts.DB.DeviceSetLocked(t.Context(), r.c.DeviceID, isLocked); err != nil {
-					t.Fatal(err)
+	for _, pass := range rules {
+		for _, thing := range things {
+			apitest.WantStatus(t, apitest.Do(t, parent, http.MethodPut, "/api/v1/visibility/"+thing.ID, pass.rule), http.StatusOK)
+		}
+		for _, isLocked := range []bool{false, true} {
+			for _, r := range readers {
+				if r.c.DeviceID != 0 {
+					if _, err := ts.DB.DeviceSetLocked(t.Context(), r.c.DeviceID, isLocked); err != nil {
+						t.Fatal(err)
+					}
 				}
 			}
-		}
-		for _, op := range marked {
-			for _, query := range append([]string{""}, sameQueries[op.OperationID]...) {
-				url := "/api/v1" + op.Path
-				if query != "" {
-					url += "?" + query
-				}
-				first := read(readers[0].c, url)
-				for _, r := range readers[1:] {
-					if got := read(r.c, url); got != first {
-						t.Errorf("%s (kid lock %v) answers %s differently from %s:\n%s\nagainst\n%s",
-							url, isLocked, r.name, readers[0].name, clip(got), clip(first))
+			for _, op := range marked {
+				for _, query := range append([]string{""}, sameQueries[op.OperationID]...) {
+					url := "/api/v1" + op.Path
+					if query != "" {
+						url += "?" + query
+					}
+					first := read(readers[0].c, url)
+					// Each is a real answer, not a refusal every reader shares.
+					if !strings.HasPrefix(first, "200 ") {
+						t.Errorf("%s answers the wall %s", url, clip(first))
+					}
+					others := readers[1:]
+					if need, _ := kit.CapOf(op); need == auth.CapPublic {
+						others = append(others, struct {
+							name string
+							c    *apitest.Client
+						}{"a caller nobody signed in", nobody})
+					}
+					for _, r := range others {
+						if got := read(r.c, url); got != first {
+							t.Errorf("%s (%s, kid lock %v) answers %s differently from %s:\n%s\nagainst\n%s",
+								url, pass.name, isLocked, r.name, readers[0].name, clip(got), clip(first))
+						}
 					}
 				}
 			}
 		}
+	}
+	// The sun has a place in the seeded family, so its answer is a real one.
+	if sun := read(readers[0].c, "/api/v1/sun"); !strings.Contains(sun, `"configured":true`) {
+		t.Errorf("the sun is compared with no place set: %s", clip(sun))
 	}
 }
 

@@ -8,7 +8,7 @@ import { ClaimScreen } from '@/modules/system/ClaimScreen';
 import { EnrollPage } from '@/modules/system/EnrollPage';
 import { HealthBadge } from '@/modules/system/HealthBadge';
 import { StatusPage } from '@/modules/system/StatusPage';
-import { RegistryProvider, ShellRules, useRegistry, useSession } from '@/shared/board';
+import { readerOf, RegistryProvider, ShellRules, useRegistry, useSession } from '@/shared/board';
 import { ThemedMantine, Title } from '@/shared/ds';
 import { modules } from './modules';
 import { NotFound } from './NotFound';
@@ -47,8 +47,9 @@ function ModuleRoutes() {
   const registry = useRegistry();
   const session = useSession();
   const { pathname } = useLocation();
-  const reader = session.data === undefined ? undefined : (session.data.personId ?? null);
+  const reader = readerOf(session.data);
   const isTakenAway = useIsTakenAway(pathname, registry.modules, reader);
+  const drawing = useReaderCount(reader);
   const isOpenToAll = pathname === '/enroll' || pathname === '/status';
   const isNobody =
     (session.error instanceof ApiError && session.error.status === 401) ||
@@ -66,8 +67,10 @@ function ModuleRoutes() {
   // The page on the screen went away under it (a kid signed in on Admin, a
   // module switched off): the screen goes to Today, not to Page not found.
   if (isTakenAway) return <Navigate to="/today" replace />;
+  // A new reader gets the page drawn afresh: nothing the page held for whoever
+  // was here (a half-typed key, an open dialog) is drawn for them.
   return (
-    <Routes>
+    <Routes key={drawing}>
       {registry.modules.flatMap((module) =>
         (module.routes ?? []).map((route) => (
           <Route key={route.path} path={route.path} element={<route.Component />} />
@@ -80,6 +83,19 @@ function ModuleRoutes() {
 }
 
 /**
+How many times the reader has changed since the screen first knew who it
+was: a number that goes up when one reader gives way to another, and not on
+the first answer about who is here.
+*/
+function useReaderCount(reader: string | null | undefined) {
+  const [seen, setSeen] = useState({ reader, count: 0 });
+  if (reader !== undefined && reader !== seen.reader) {
+    setSeen({ reader, count: seen.reader === undefined ? seen.count : seen.count + 1 });
+  }
+  return seen.count;
+}
+
+/**
 Whether the person signed in changed and took the page at this address away
 with them: it was a page for whoever was here, and is not for whoever is
 here now. A page the server never listed for this reader (a typed address,
@@ -89,7 +105,7 @@ found.
 function useIsTakenAway(
   pathname: string,
   modules: ReturnType<typeof useRegistry>['modules'],
-  reader: number | null | undefined,
+  reader: string | null | undefined,
 ) {
   const isPage = modules.some((module) =>
     (module.routes ?? []).some((route) => matchPath(route.path, pathname) !== null),

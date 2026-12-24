@@ -2,6 +2,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import type { QueryKey } from '@tanstack/react-query';
 import { call } from './api';
 import type { Route, RouteInput, TakesNothing } from './api';
+import { readerTurn } from './readerTurn';
 import { routeTopics } from './routes';
 import type { Routes } from './routes';
 
@@ -65,20 +66,25 @@ export function useChange<R extends Route, Given = void, Held = unknown>(
     ...(options?.gcTime !== undefined && { gcTime: options.gcTime }),
     mutationFn: (given: Given) => call(route, ask?.(given)),
     onMutate: async (given: Given) => {
-      if (!meanwhile) return;
+      // Who it was made for: an answer that comes back after the reader
+      // changed writes nothing (`lib/readerTurn`).
+      const turn = readerTurn(client);
+      if (!meanwhile) return { turn };
       await client.cancelQueries({ queryKey: meanwhile.key });
       const before = client.getQueryData<Held>(meanwhile.key);
       if (before !== undefined) {
         client.setQueryData<Held>(meanwhile.key, meanwhile.apply(before, given));
       }
-      return { before };
+      return { turn, before };
     },
     onError: (_error, _given, kept) => {
-      if (meanwhile && kept?.before !== undefined) {
+      if (kept?.turn !== readerTurn(client)) return;
+      if (meanwhile && kept.before !== undefined) {
         client.setQueryData<Held>(meanwhile.key, kept.before);
       }
     },
-    onSuccess: (answer, given) => {
+    onSuccess: (answer, given, kept) => {
+      if (kept.turn !== readerTurn(client)) return;
       options?.after?.(answer, given);
     },
     onSettled: () =>

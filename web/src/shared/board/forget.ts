@@ -1,12 +1,13 @@
 import type { Query, QueryClient } from '@tanstack/react-query';
 import { qk } from '@/lib/queryKeys';
+import { nextReaderTurn } from '@/lib/readerTurn';
 import { isSameForEveryone } from '@/lib/sameAnswer';
 
 /**
-The person a client's answers were fetched for: null for nobody, undefined
-before anyone has said. Kept per client, so each test's client starts fresh.
+The reader a client's answers were fetched for (`readerOf`: a person and
+their role), null for nobody, undefined before anyone has said. Kept per client, so each test's client starts fresh.
 */
-const heldFor = new WeakMap<QueryClient, number | null>();
+const heldFor = new WeakMap<QueryClient, string | null>();
 
 const sessionRoot = qk.session.all()[0];
 
@@ -25,41 +26,38 @@ not enough: stale data is still drawn.
 
 With `refetch`, what is on the screen is fetched again as the new reader;
 until it comes, its tile draws its quiet placeholder. A sign-out on its way
-fetches nothing (the server still honors the parent's cookie), and asks
-again with `refetchDropped` once it is over.
+fetches nothing (the server still honors the parent's cookie), and drops
+again with `again` once it is over: anything that answered in between (the
+idle photos are still asked for) was answered as the parent.
 
 It does nothing when the answers were already dropped for this reader, so
 the sign-in, the session's own rule and a sign-out can each call it, unless
-`isNewScreen`: a browser just enrolled or claimed is nobody before and after,
-but everything it asked before was asked with no credential at all.
+`again`: a sign-out that is over, or a browser just enrolled or claimed
+(nobody before and after, but everything it asked before was asked with no
+credential at all).
 */
 export function dropWhatTheyWereSent(
   client: QueryClient,
-  reader: number | null,
-  { refetch, isNewScreen = false }: { refetch: boolean; isNewScreen?: boolean },
+  reader: string | null,
+  { refetch, again = false }: { refetch: boolean; again?: boolean },
 ) {
-  if (!isNewScreen && heldFor.get(client) === reader) return;
+  if (!again && heldFor.get(client) === reader) return;
   heldFor.set(client, reader);
+  nextReaderTurn(client);
   const theirs = client.getQueryCache().findAll({ predicate: isTheirs });
   for (const query of theirs) query.reset();
-  if (refetch) refetchDropped(client);
-}
-
-/**
-Fetches again every answer on the screen that was dropped and has not come
-back: after a sign-out is over, as the bare wall.
-*/
-export function refetchDropped(client: QueryClient) {
-  void client.refetchQueries({
-    type: 'active',
-    predicate: (query) => query.queryKey[0] !== sessionRoot && query.state.data === undefined,
-  });
+  if (refetch) {
+    void client.refetchQueries({
+      type: 'active',
+      predicate: (query) => query.queryKey[0] !== sessionRoot && query.state.data === undefined,
+    });
+  }
 }
 
 /**
 Says whose answers a client holds without dropping anything: the first time
 the screen learns who it is, everything it fetched was fetched as them.
 */
-export function holdFor(client: QueryClient, reader: number | null) {
+export function holdFor(client: QueryClient, reader: string | null) {
   if (!heldFor.has(client)) heldFor.set(client, reader);
 }

@@ -47,18 +47,24 @@ function isPinAtScreen(session: Session | undefined) {
 }
 
 /**
-The person the screen is signed in as, null for nobody, or undefined while
-the session is not answered yet.
+Who the screen reads as: the person signed in and their role, null for
+nobody, or undefined while the session is not answered yet. Everything that
+asks whether the reader changed asks this.
 */
-function readerOf(session: Session | undefined): number | null | undefined {
-  return session === undefined ? undefined : (session.personId ?? null);
+export function readerOf(session: Session | undefined): string | null | undefined {
+  if (session === undefined) return undefined;
+  // A person and their role: a parent made a kid while signed in is someone
+  // else to the screen.
+  return session.personId === undefined
+    ? null
+    : `${String(session.personId)}:${session.role ?? ''}`;
 }
 
 /**
 The person the screen acts as now: nobody while a sign-out is on its way,
 whatever the server still says.
 */
-function readerNow(client: QueryClient): number | null {
+function readerNow(client: QueryClient): string | null {
   return isLeaving() ? null : (readerOf(client.getQueryData<Session>(qk.session.all())) ?? null);
 }
 
@@ -102,13 +108,15 @@ person again (their PIN tapped twice) only marks the answers stale.
 */
 export function seenAs(client: QueryClient, session: Session, { isNewScreen = false } = {}) {
   const before = readerNow(client);
-  const reader = session.personId ?? null;
+  const reader = readerOf(session) ?? null;
+  // A poll sent before this can land after it and say who was here then.
+  void client.cancelQueries({ queryKey: qk.session.all() });
   // The session first: what is fetched again is fetched, and kept, as them.
   // The session's own rule (`useSessionEnds`) may drop on this already;
   // dropping again for the same reader does nothing.
   client.setQueryData(qk.session.all(), session);
   if (isNewScreen || before !== reader) {
-    dropWhatTheyWereSent(client, reader, { refetch: true, isNewScreen });
+    dropWhatTheyWereSent(client, reader, { refetch: true, again: isNewScreen });
   } else {
     void client.invalidateQueries();
   }

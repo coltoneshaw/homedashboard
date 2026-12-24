@@ -28,7 +28,9 @@ const (
 // no shared cache. A test reads every marked route as each kind of reader,
 // with visibility rules set, and refuses one whose status or body differs.
 // The mark is refused at start on anything but a GET that a wall may read,
-// and on a route with a parameter that names a person.
+// and on a route with a parameter that names a person. A handler that reads
+// the reader in its body (kit.Actor, kit.Sees, the role) is not seen at
+// start: only the test catches it, by its answer.
 func SameForEveryone() func(*huma.Operation) {
 	return func(o *huma.Operation) { o.Metadata[sameKey] = true }
 }

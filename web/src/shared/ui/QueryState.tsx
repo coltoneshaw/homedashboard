@@ -32,7 +32,7 @@ export function QueryState<T>({
   // wall) stays still instead of filling with spinners.
   if (query.isPending) {
     return (
-      <Box py="xl" role="status" aria-label="Loading">
+      <Box py="xl" role="status">
         <Box h={SPINNER} />
         <VisuallyHidden>Loading</VisuallyHidden>
       </Box>

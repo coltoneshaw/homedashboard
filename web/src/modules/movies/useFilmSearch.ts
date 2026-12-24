@@ -1,6 +1,7 @@
 import { useDebouncedValue } from '@mantine/hooks';
 import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api, ApiError } from '@/lib/api';
+import { readerTurn } from '@/lib/readerTurn';
 import { keysFor } from '@/lib/queryKeys';
 
 const keys = keysFor('movies');
@@ -55,10 +56,12 @@ export function useFilmSearch(typed: string) {
   const query = useQuery({
     queryKey: keys.list({ q: paused }),
     queryFn: async () => {
+      const turn = readerTurn(client);
       try {
         return await api('GET /movies/films', { query: { q: paused } });
       } catch (error: unknown) {
-        if (error instanceof ApiError && error.status === TOO_MANY) {
+        // Held for whoever searched: not for someone who signed in since.
+        if (error instanceof ApiError && error.status === TOO_MANY && turn === readerTurn(client)) {
           client.setQueryData<Gate>(gateKey, { sentence: error.message });
           const wait = (error.retryAfterSeconds ?? HOLD_SECONDS) * MS_IN_SECOND;
           setTimeout(() => {

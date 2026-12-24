@@ -284,6 +284,31 @@ describe('a page the new reader may not open', () => {
     expect(await screen.findByRole('heading', { name: 'Page not found' })).toBeVisible();
   });
 
+  it('draws Admin afresh for a kid with nothing saved, then goes to Today', async () => {
+    const wall = wallServer();
+    renderUi(
+      <>
+        <Where />
+        <FiSignsIn />
+        <App />
+      </>,
+      { route: '/admin' },
+    );
+    expect(await screen.findByRole('heading', { name: 'Admin needs a parent' })).toBeVisible();
+    // A parent had started on the PIN when Fi signed in.
+    for (const digit of '25') await userEvent.click(screen.getByRole('button', { name: digit }));
+    expect(screen.getByText('2 of 4 digits typed')).toBeInTheDocument();
+    wall.isHeld = true;
+    await userEvent.click(screen.getByRole('button', { name: 'Fi signs in' }));
+    // Fi's list is on its way and none was kept for her: what the page held
+    // for whoever was here is not drawn for her.
+    await waitFor(() => {
+      expect(screen.queryByText('2 of 4 digits typed')).toBeNull();
+    });
+    wall.release();
+    expect(await screen.findByText('At /today')).toBeVisible();
+  });
+
   it('stays on a page the new reader may open', async () => {
     family[1] = person({
       id: KID,

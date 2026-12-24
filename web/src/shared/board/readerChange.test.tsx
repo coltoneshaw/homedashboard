@@ -7,9 +7,10 @@ import { person, session } from '@/test/wireFixtures';
 import { newQueryClient } from '@/lib/queryClient';
 import { api } from '@/lib/api';
 import type { Notice, NoticeList, Session } from '@/lib/wire';
+import { startLeaving } from './leaving';
 import { PinAsk } from './PinAsk';
 import { Screen } from './Screen';
-import { useStartPin } from './useSession';
+import { seenAs, useStartPin } from './useSession';
 
 /**
 Fi's and Alex's PIN pads beside the page, as any screen that asks them draws them.
@@ -65,7 +66,15 @@ the parents-only notice and Fi hers; anyone else is answered as
 type Who = 'parent' | 'fi' | 'wren' | 'wall';
 
 function wallServer(afterwards: Afterwards, from: Who = 'parent') {
-  const wall = { who: from, noticeReads: 0, sunReads: 0 };
+  const wall = {
+    who: from,
+    noticeReads: 0,
+    sunReads: 0,
+    // While set, a sign-out waits for `letGo`.
+    isLeaveHeld: false,
+    isLeaveAsked: false,
+    letGo: (): void => undefined,
+  };
   const sessions: Record<Who, Partial<Session>> = {
     parent: { kind: 'pin', canAdmin: true, personId: 1, role: 'parent' },
     fi: { kind: 'pin', canAdmin: false, personId: 3, role: 'kid' },
@@ -102,8 +111,17 @@ function wallServer(afterwards: Afterwards, from: Who = 'parent') {
       ],
     }),
     'DELETE /session/pin': () => {
-      wall.who = 'wall';
-      return new Response(null, { status: 204 });
+      const done = () => {
+        wall.who = 'wall';
+        return new Response(null, { status: 204 });
+      };
+      if (!wall.isLeaveHeld) return done();
+      wall.isLeaveAsked = true;
+      return new Promise<Response>((resolve) => {
+        wall.letGo = () => {
+          resolve(done());
+        };
+      });
     },
     'PUT /session/lock': ({ body }) => session({ isLocked: body.isLocked }),
     'POST /session/pin': ({ body }) => {
@@ -348,4 +366,57 @@ describe('a sign-out', () => {
       expect(screen.queryByText(parentsOnly.title)).toBeNull();
     },
   );
+});
+
+describe('what answers while a sign-out is on its way', () => {
+  it.each(times)(
+    'is gone once the sign-out is over: it answered as the parent, with $times',
+    async ({ client }) => {
+      const wall = wallServer('none');
+      wall.isLeaveHeld = true;
+      const rendered = renderUi(
+        <Screen active="/today" header={<PageBar title="Today" />}>
+          <Text>Alex&apos;s page</Text>
+        </Screen>,
+        { route: '/today', ...client() },
+      );
+      expect(await screen.findByText(parentsOnly.title)).toBeVisible();
+      // A sure sign-out (Done): the screen is nobody until the server agrees.
+      let left: Promise<unknown> = Promise.resolve();
+      act(() => {
+        left = startLeaving(rendered.client);
+      });
+      await waitFor(() => {
+        expect(wall.isLeaveAsked).toBe(true);
+      });
+      // The idle photos are still asked for while the sign-out waits, and the
+      // server still honors the parent's cookie.
+      const photos = ['idle', 'photos'] as const;
+      // Kept as if a tile showed it, so only a drop can take it away.
+      rendered.client.setQueryDefaults(photos, { gcTime: Infinity });
+      act(() => {
+        rendered.client.setQueryData(photos, { album: 'For the parents' });
+      });
+      await act(async () => {
+        wall.letGo();
+        await left;
+      });
+      expect(rendered.client.getQueryData(photos)).toBeUndefined();
+    },
+  );
+});
+
+describe('the same person with another role', () => {
+  it.each([
+    { name: 'a parent made a kid', role: 'kid' as const, isDropped: true },
+    { name: 'the same parent', role: 'parent' as const, isDropped: false },
+  ])('$name: what they were sent is dropped $isDropped', ({ role, isDropped }) => {
+    const client = newQueryClient();
+    seenAs(client, session({ kind: 'pin', canAdmin: true, personId: 1, role: 'parent' }));
+    client.setQueryData(['notices', 'list'], ['for a parent']);
+    seenAs(client, session({ kind: 'pin', canAdmin: false, personId: 1, role }));
+    expect(client.getQueryData(['notices', 'list'])).toEqual(
+      isDropped ? undefined : ['for a parent'],
+    );
+  });
 });

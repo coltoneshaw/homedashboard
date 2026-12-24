@@ -4,7 +4,7 @@ import { api } from '@/lib/api';
 import { qk } from '@/lib/queryKeys';
 import { remember, remembered } from '@/lib/remembered';
 import type { Module, ModuleList, Session } from '@/lib/wire';
-import { useSession } from './useSession';
+import { readerOf, useSession } from './useSession';
 
 const REMEMBERED = 'wall.modules';
 
@@ -34,8 +34,8 @@ function saidBefore(): Map<string, readonly Module[]> {
   return out;
 }
 
-function readerKey(personId: number | undefined) {
-  return personId === undefined ? 'nobody' : String(personId);
+function readerKey(session: Session | undefined) {
+  return readerOf(session) ?? 'nobody';
 }
 
 /**
@@ -51,9 +51,13 @@ export function useModuleSwitches() {
   const client = useQueryClient();
   return useQuery({
     queryKey: qk.modules.all(),
-    queryFn: async (): Promise<ModuleList> => {
-      const reader = readerKey(client.getQueryData<Session>(qk.session.all())?.personId);
+    queryFn: async ({ signal }): Promise<ModuleList> => {
+      const asked = readerKey(client.getQueryData<Session>(qk.session.all()));
       const list = await api('GET /modules');
+      const reader = readerKey(client.getQueryData<Session>(qk.session.all()));
+      // Kept only for the reader it was asked as: not when it was called off,
+      // or the reader changed while it was on its way.
+      if (asked !== reader || signal.aborted) return list;
       const kept = saidBefore();
       kept.set(reader, list.modules);
       remember(REMEMBERED, JSON.stringify(Object.fromEntries(kept)));
@@ -89,7 +93,7 @@ function saidTo(
 ): Said | undefined {
   if (switches.data) return { modules: switches.data.modules, isTheirs: true };
   if (!switches.isPending) return undefined;
-  const reader = session === undefined ? remembered(LAST_READER) : readerKey(session.personId);
+  const reader = session === undefined ? remembered(LAST_READER) : readerKey(session);
   const last = reader === undefined ? undefined : saidBefore().get(reader);
   return last ? { modules: last, isTheirs: true } : { modules: [], isTheirs: false };
 }
