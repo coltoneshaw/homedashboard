@@ -46,6 +46,7 @@ export function RoomSwitch({ name, on, total, needsPin, isBusy, onChange }: Room
       aria-label={`${name} lights`}
       disabled={isBusy}
       h="100%"
+      w="100%"
       onClick={() => {
         onChange(!isOn);
       }}

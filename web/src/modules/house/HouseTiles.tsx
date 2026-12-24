@@ -67,8 +67,6 @@ const partTitles: Record<Part, string> = {
 const isPart = (subject: string | undefined): subject is Part =>
   subject === 'speakers' || subject === 'scenes' || subject === 'cameras' || subject === 'around';
 
-const evenRows = { gridAutoRows: '1fr' } as const;
-
 const NOT_CONNECTED = {
   title: 'Home Assistant is not connected',
   detail: 'A parent connects it in Admin.',
@@ -159,14 +157,31 @@ function lightsHint(house: House) {
     : `${String(on)} of ${String(house.lights.length)} on`;
 }
 
-function LightsBody({ house, actions }: { house: House; actions: HouseActions }) {
+/**
+The rooms that fit whole in the tile, then "+N more" to every light.
+*/
+function LightsBody({
+  house,
+  actions,
+  onMore,
+}: {
+  house: House;
+  actions: HouseActions;
+  onMore?: () => void;
+}) {
   return (
     <>
       <Refusal sentence={actions.refusal} />
-      <SimpleGrid cols={{ base: 1, xs: 2 }} spacing="sm" flex={1} style={evenRows}>
-        {roomsOf(house.lights).map((room) => (
+      <FitList
+        label="Rooms"
+        noun="rooms"
+        items={roomsOf(house.lights)}
+        keyOf={(room) => room.id}
+        isCards
+        {...(onMore && { onMore })}
+      >
+        {(room) => (
           <RoomSwitch
-            key={room.id}
             name={room.name}
             on={room.lights.filter((light) => light.isOn).length}
             total={room.lights.length}
@@ -176,8 +191,8 @@ function LightsBody({ house, actions }: { house: House; actions: HouseActions })
               actions.setRoom(room.id, isOn);
             }}
           />
-        ))}
-      </SimpleGrid>
+        )}
+      </FitList>
     </>
   );
 }
@@ -188,17 +203,18 @@ A switch per room. It opens every light in the room.
 export function LightsTile() {
   const { open } = useOpenSheet();
   const actions = useHouseActions();
+  const onMore = () => {
+    open(LIGHTS);
+  };
   return (
     <HouseTile
       label="Lights"
       hint={lightsHint}
       isEmpty={(house) => house.lights.length === 0}
       emptyTitle="No lights"
-      onOpen={() => {
-        open(LIGHTS);
-      }}
+      onOpen={onMore}
     >
-      {(house) => <LightsBody house={house} actions={actions} />}
+      {(house) => <LightsBody house={house} actions={actions} onMore={onMore} />}
     </HouseTile>
   );
 }
