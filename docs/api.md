@@ -561,6 +561,10 @@ Films come from Seerr and are kept as a cache, never the family's own data (the 
 
 ## 14. Calendar
 
+### Who an event names
+
+An event names its calendar's person (`personIds`, `sources[].personId`) only while that person is active. A calendar of someone who has left names nobody and is not the family's (`isFamily` false), and `PUT /calendar/feeds/{id}` refuses to give a calendar to them with the same 409 as a person who is not there, "There is no such person." A health calendar's event holds back how it repeats (`repeats`, `repeatCount`) with its place, notes, link and guests.
+
 ### Time to leave
 
 A job (`calendar.leave`, every minute) raises an urgent notice of type `calendar.leave` when it is time to leave for an event. There is no endpoint: a parent turns it on in the calendar's settings, `PUT /modules/calendar/settings` with `leaveAlert` (default off) and `leaveMinutes` (5 to 180, default 30; anything else reads as 30). The screens keep `monthView` in the same object, and a save replaces the whole object, so a screen sends all of it back.
