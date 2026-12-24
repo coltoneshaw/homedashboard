@@ -28,6 +28,7 @@ type FitnessWorkout struct {
 	TenthPoundsLifted *int64 `json:"tenthPoundsLifted,omitempty"`
 	Note              string `json:"note" doc:"What the person wrote about it. Empty when they wrote nothing."`
 	RegularID         *int64 `json:"regularId,omitempty" doc:"The regular workout it came from, when it came from one that is still there."`
+	IsFromStrava      bool   `json:"isFromStrava" doc:"True only for a workout read from Strava: an edit must send its day, title, distance and time unchanged (422 otherwise). False for one typed, a typed run that took a Strava id included: it is fully editable."`
 }
 
 // FitnessSet is one set of a lift: how many reps at what weight, or for a

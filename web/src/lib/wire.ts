@@ -1184,6 +1184,7 @@ export interface FitnessWorkout {
   tenthPoundsLifted?: number /* int64 */;
   note: string;
   regularId?: number /* int64 */;
+  isFromStrava: boolean;
 }
 /**
  * FitnessSet is one set of a lift: how many reps at what weight, or for a

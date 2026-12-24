@@ -67,15 +67,19 @@ type workout struct {
 	TenthLifted    int64
 	Note           string
 	RegularID      *int64
+	// FromStrava is true only for a row read from Strava, whose day, title,
+	// distance and time Strava keeps: the one rule the wire flag and an
+	// edit's refusal share.
+	FromStrava bool
 }
 
-const workoutColumns = `w.id, w.person_id, w.day, w.kind, w.title, w.hundredth_miles, w.seconds, w.note, w.regular_id,
+const workoutColumns = `w.id, w.person_id, w.day, w.kind, w.title, w.hundredth_miles, w.seconds, w.note, w.regular_id, w.source = 'strava',
 	(SELECT COUNT(DISTINCT s.lift_order) FROM fitness_sets s WHERE s.workout_id = w.id),
 	(SELECT COALESCE(SUM(s.reps::bigint * s.tenth_lb), 0) FROM fitness_sets s WHERE s.workout_id = w.id)`
 
 func scanWorkout(row store.Row) (workout, error) {
 	var w workout
-	err := row.Scan(&w.ID, &w.PersonID, &w.Day, &w.Kind, &w.Title, &w.HundredthMiles, &w.Seconds, &w.Note, &w.RegularID, &w.Lifts, &w.TenthLifted)
+	err := row.Scan(&w.ID, &w.PersonID, &w.Day, &w.Kind, &w.Title, &w.HundredthMiles, &w.Seconds, &w.Note, &w.RegularID, &w.FromStrava, &w.Lifts, &w.TenthLifted)
 	return w, err
 }
 
@@ -190,19 +194,18 @@ func keepContents(ctx context.Context, q store.Querier, id int64, n newWorkout) 
 // from (source, Strava id, seeded) are not touched, so an edit never loses the
 // Strava link. The row is locked first and check sees it as it is. ErrNotFound
 // when there is none.
-func replaceWorkout(ctx context.Context, db *store.DB, id int64, n newWorkout, check func(cur workout, source string) error) (workout, error) {
+func replaceWorkout(ctx context.Context, db *store.DB, id int64, n newWorkout, check func(cur workout) error) (workout, error) {
 	var out workout
 	err := db.InTx(ctx, func(tx store.Tx) error {
-		source, err := store.QueryOne(ctx, tx, fmt.Sprintf("lock fitness workout %d", id), store.Value[string],
-			`SELECT source FROM fitness_workouts WHERE id = $1 FOR UPDATE`, id)
-		if err != nil {
+		if _, err := store.QueryOne(ctx, tx, fmt.Sprintf("lock fitness workout %d", id), store.Value[int64],
+			`SELECT id FROM fitness_workouts WHERE id = $1 FOR UPDATE`, id); err != nil {
 			return err
 		}
 		cur, err := getWorkout(ctx, tx, id)
 		if err != nil {
 			return err
 		}
-		if err := check(cur, source); err != nil {
+		if err := check(cur); err != nil {
 			return err
 		}
 		if err := store.ExecOne(ctx, tx, fmt.Sprintf("edit fitness workout %d", id), `
@@ -223,13 +226,6 @@ func replaceWorkout(ctx context.Context, db *store.DB, id int64, n newWorkout, c
 		return err
 	})
 	return out, err
-}
-
-// workoutSource is where a workout came from and whether Strava holds its
-// id, for an edit to know what it may change.
-func workoutSource(ctx context.Context, q store.Querier, id int64) (string, error) {
-	return store.QueryOne(ctx, q, fmt.Sprintf("get fitness source %d", id), store.Value[string],
-		`SELECT source FROM fitness_workouts WHERE id = $1`, id)
 }
 
 // deleteWorkout removes a workout with its splits and sets. ErrNotFound when

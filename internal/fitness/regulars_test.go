@@ -50,7 +50,7 @@ func TestRegularWorkoutsAreKeptReadAndChanged(t *testing.T) {
 	if lift.Name != "Workout A" || lift.Kind != "lift" || len(lift.Lifts) != 4 || lift.HundredthMiles != nil {
 		t.Fatalf("the lift is %+v", lift)
 	}
-	steps := []int{}
+	steps := make([]int, 0, len(lift.Lifts))
 	for _, l := range lift.Lifts {
 		steps = append(steps, *l.StepTenthPound)
 	}
@@ -219,7 +219,7 @@ func TestWhoSeesRegularWorkouts(t *testing.T) {
 			}
 			c := tc.reader(t, env)
 			got := listRegulars(t, c, "")
-			names := []string{}
+			names := make([]string, 0, len(got.Regulars))
 			for _, r := range got.Regulars {
 				names = append(names, who[r.PersonID])
 			}
@@ -288,6 +288,9 @@ func TestAPlanDayAndAWorkoutNameTheirRegular(t *testing.T) {
 	in := runOf(alex, day(0), 300, 2700)
 	in.RegularID = &easy.ID
 	made := logAs(t, parent, in)
+	if made.Workout.IsFromStrava {
+		t.Errorf("a typed run is flagged as Strava's")
+	}
 	if made.Workout.RegularID == nil || *made.Workout.RegularID != easy.ID || made.Workout.Title != "Easy run" {
 		t.Errorf("the run is %+v", made.Workout)
 	}

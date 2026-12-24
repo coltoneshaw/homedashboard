@@ -86,7 +86,7 @@ func (s *Service) Routes(api huma.API) {
 
 // toWire is a workout as a list shows it.
 func toWire(w workout) wire.FitnessWorkout {
-	out := wire.FitnessWorkout{ID: w.ID, PersonID: w.PersonID, Day: w.Day.String(), Kind: w.Kind, Title: w.Title, Note: w.Note, RegularID: w.RegularID}
+	out := wire.FitnessWorkout{ID: w.ID, PersonID: w.PersonID, Day: w.Day.String(), Kind: w.Kind, Title: w.Title, Note: w.Note, RegularID: w.RegularID, IsFromStrava: w.FromStrava}
 	if w.Kind == kindRun && w.HundredthMiles != nil && w.Seconds != nil {
 		pace := paceSeconds(*w.HundredthMiles, *w.Seconds)
 		out.HundredthMiles, out.Seconds, out.PaceSeconds = w.HundredthMiles, w.Seconds, &pace
@@ -99,8 +99,8 @@ func toWire(w workout) wire.FitnessWorkout {
 
 func toWires(ws []workout) []wire.FitnessWorkout {
 	out := make([]wire.FitnessWorkout, 0, len(ws))
-	for _, w := range ws {
-		out = append(out, toWire(w))
+	for i := range ws {
+		out = append(out, toWire(ws[i]))
 	}
 	return out
 }
@@ -174,9 +174,9 @@ func personWeek(personID int64, plan []planDay, workouts []workout, monday, toda
 		d := monday.AddDays(i)
 		cell := wire.FitnessDay{Day: d.String(), IsToday: d == today, Planned: plannedKinds(plan, i+1), Workouts: []wire.FitnessWorkout{}}
 		// A day's sessions read oldest first, as the day went.
-		for _, w := range slices.Backward(thisWeek) {
-			if w.Day == d {
-				cell.Workouts = append(cell.Workouts, toWire(w))
+		for i := len(thisWeek) - 1; i >= 0; i-- {
+			if thisWeek[i].Day == d {
+				cell.Workouts = append(cell.Workouts, toWire(thisWeek[i]))
 			}
 		}
 		person.Days = append(person.Days, cell)
@@ -451,15 +451,11 @@ func (s *Service) edit(ctx context.Context, in *editInput) (*logOutput, error) {
 	if err != nil {
 		return fail(err)
 	}
-	source, err := workoutSource(ctx, s.deps.DB, w.ID)
-	if err != nil {
-		return fail(fmt.Errorf("fitness: edit: %w", err))
-	}
 	b := in.Body
 	n, err := checkedWorkout(wire.FitnessWorkoutInput{
 		PersonID: w.PersonID, Day: b.Day, Kind: w.Kind, Title: b.Title, HundredthMiles: b.HundredthMiles,
 		Seconds: b.Seconds, Splits: b.Splits, Lifts: b.Lifts, Note: b.Note,
-	}, local.Today, source == sourceStrava)
+	}, local.Today, w.FromStrava)
 	if err != nil {
 		return fail(err)
 	}
@@ -469,8 +465,8 @@ func (s *Service) edit(ctx context.Context, in *editInput) (*logOutput, error) {
 	// What Strava keeps is compared inside the transaction, with the row
 	// locked, so a read of Strava between here and the write cannot be
 	// overwritten with old values.
-	w, err = replaceWorkout(ctx, s.deps.DB, w.ID, n, func(cur workout, source string) error {
-		if source == sourceStrava && (n.Day != cur.Day || n.Title != cur.Title || !equalInt(n.HundredthMiles, cur.HundredthMiles) || !equalInt(n.Seconds, cur.Seconds)) {
+	w, err = replaceWorkout(ctx, s.deps.DB, w.ID, n, func(cur workout) error {
+		if cur.FromStrava && (n.Day != cur.Day || n.Title != cur.Title || !equalInt(n.HundredthMiles, cur.HundredthMiles) || !equalInt(n.Seconds, cur.Seconds)) {
 			return kit.Invalid(sentenceStravaFix)
 		}
 		return nil

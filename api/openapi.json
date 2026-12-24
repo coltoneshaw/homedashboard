@@ -2862,6 +2862,10 @@
             "minimum": 1,
             "type": "integer"
           },
+          "isFromStrava": {
+            "description": "True only for a workout read from Strava: an edit must send its day, title, distance and time unchanged (422 otherwise). False for one typed, a typed run that took a Strava id included: it is fully editable.",
+            "type": "boolean"
+          },
           "kind": {
             "enum": [
               "run",
@@ -2911,7 +2915,8 @@
           "day",
           "kind",
           "title",
-          "note"
+          "note",
+          "isFromStrava"
         ],
         "type": "object"
       },

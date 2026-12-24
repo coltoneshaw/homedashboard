@@ -25,8 +25,8 @@ func score(plan []planDay, workouts []workout) (planned, done int) {
 			}
 		}
 		did := 0
-		for _, w := range workouts {
-			if w.Kind == kind {
+		for i := range workouts {
+			if workouts[i].Kind == kind {
 				did++
 			}
 		}
