@@ -15,7 +15,17 @@ import {
 import type { ReactNode } from 'react';
 import { MoreForParentsLine, useOpenSheet, WidgetTile } from '@/shared/board';
 import type { SheetProperties } from '@/shared/board';
-import { Button, Callout, Icon, IconButton, Notice, Panel, Sheet, Tile, Title } from '@/shared/ds';
+import {
+  Button,
+  Callout,
+  Icon,
+  IconButton,
+  Notice,
+  Panel,
+  Sheet,
+  Tile,
+  Title,
+} from '@/shared/ds';
 import { QueryState } from '@/shared/ui/QueryState';
 import type { House } from '@/lib/wire';
 import { CameraFrame, CameraPlaceholder } from './CameraFrame';
