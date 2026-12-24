@@ -713,7 +713,7 @@ interface FormProperties<Values> {
   */
   error?: string | undefined;
   /**
-  The submit is on its way: the button waits.
+  The submit is on its way: the button waits, and Cancel waits with it.
   */
   isBusy?: boolean;
   /**
@@ -803,7 +803,7 @@ export function Form<Values>({
     <Group justify="flex-end" pt="md" {...(isInDialog && { style: { flex: 'none' } })}>
       {footStart ? <div style={{ marginRight: 'auto' }}>{footStart}</div> : null}
       {onCancel ? (
-        <Button kind="quiet" onClick={onCancel} {...(isInDialog && { h: 44 })}>
+        <Button kind="quiet" disabled={isBusy} onClick={onCancel} {...(isInDialog && { h: 44 })}>
           Cancel
         </Button>
       ) : null}

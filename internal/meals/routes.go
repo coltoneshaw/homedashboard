@@ -30,6 +30,7 @@ func (s *Service) Routes(api huma.API) {
 	s.registerImageRoute(api)
 	s.registerPlanRoutes(api)
 	s.registerGroceryRoutes(api)
+	s.registerStockRoutes(api)
 }
 
 func toSummary(r *recipe, edit editBase) wire.MealRecipeSummary {

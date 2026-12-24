@@ -53,7 +53,7 @@ func init() {
 }
 
 func init() {
-	registerRoundTrip("77_movie_friday", func(ctx context.Context, t *testing.T, db *store.DB) {
+	registerRoundTrip("78_movie_friday", func(ctx context.Context, t *testing.T, db *store.DB) {
 		t.Helper()
 		foundationExec(ctx, t, db, `
 			INSERT INTO movie_films (tmdb_key, title, age, fetched_at) VALUES (4, 'Friday film', 'everyone', $1)`, foundationAt)

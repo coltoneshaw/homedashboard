@@ -36,6 +36,37 @@
         ],
         "type": "object"
       },
+      "AddMealStock": {
+        "additionalProperties": false,
+        "properties": {
+          "count": {
+            "format": "int64",
+            "maximum": 999,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "isMeal": {
+            "type": "boolean"
+          },
+          "name": {
+            "maxLength": 80,
+            "minLength": 1,
+            "type": "string"
+          },
+          "place": {
+            "enum": [
+              "Freezer",
+              "Fridge",
+              "Pantry"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "type": "object"
+      },
       "ApiToken": {
         "additionalProperties": false,
         "properties": {
@@ -1422,6 +1453,21 @@
         },
         "required": [
           "states"
+        ],
+        "type": "object"
+      },
+      "CountMealStock": {
+        "additionalProperties": false,
+        "properties": {
+          "by": {
+            "format": "int64",
+            "maximum": 999,
+            "minimum": -999,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "by"
         ],
         "type": "object"
       },
@@ -5832,6 +5878,61 @@
           "id",
           "text",
           "uses"
+        ],
+        "type": "object"
+      },
+      "MealStockItem": {
+        "additionalProperties": false,
+        "properties": {
+          "count": {
+            "format": "int64",
+            "maximum": 999,
+            "minimum": 0,
+            "type": "integer"
+          },
+          "id": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "isMeal": {
+            "type": "boolean"
+          },
+          "name": {
+            "type": "string"
+          },
+          "place": {
+            "enum": [
+              "Freezer",
+              "Fridge",
+              "Pantry"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "place",
+          "count",
+          "isMeal"
+        ],
+        "type": "object"
+      },
+      "MealStockList": {
+        "additionalProperties": false,
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/MealStockItem"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "items"
         ],
         "type": "object"
       },
@@ -15788,6 +15889,176 @@
           "Meals"
         ],
         "x-module": "meals"
+      }
+    },
+    "/meals/stock": {
+      "get": {
+        "description": "Needs an enrolled device, a signed-in person or a service token.\n\nEverything in stock, by name. A row is never at zero: it goes when it reaches it.",
+        "operationId": "list-meal-stock",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MealStockList"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "device": []
+          },
+          {
+            "sso": []
+          },
+          {
+            "serviceToken": []
+          }
+        ],
+        "summary": "What is in the house",
+        "tags": [
+          "Meals"
+        ],
+        "x-module": "meals"
+      },
+      "post": {
+        "description": "Needs an enrolled device, a signed-in person or a service token. A service token needs the write scope.\n\nAnswers 201 with the new row. A name that is there already (case and the space around it ignored) gains this count, up to 999, and answers 200 with that row; its place and ready-dinner flag stay as they were. place is Freezer, count 1 and isMeal false when left out.",
+        "operationId": "add-meal-stock",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AddMealStock"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MealStockItem"
+                }
+              }
+            },
+            "description": "Created"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "device": []
+          },
+          {
+            "sso": []
+          },
+          {
+            "serviceToken": []
+          }
+        ],
+        "summary": "Add to the stock",
+        "tags": [
+          "Meals"
+        ],
+        "x-event": "meals.stock.added",
+        "x-module": "meals",
+        "x-topics": [
+          "meals"
+        ]
+      }
+    },
+    "/meals/stock/{id}/count": {
+      "put": {
+        "description": "Needs an enrolled device, a signed-in person or a service token. A service token needs the write scope.\n\nAdds by (up to 999 in all) or, below 0, takes it. Answers 200 with the row. When the count reaches zero or below the row is deleted and the answer is the row with count 0; it is gone from the next read. Two takes at once of the last one: the first answers count 0, the second 404. by 0 is 422.",
+        "operationId": "count-meal-stock",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "minimum": 1,
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CountMealStock"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MealStockItem"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "device": []
+          },
+          {
+            "sso": []
+          },
+          {
+            "serviceToken": []
+          }
+        ],
+        "summary": "Count stock up or down",
+        "tags": [
+          "Meals"
+        ],
+        "x-event": "meals.stock.counted",
+        "x-module": "meals",
+        "x-topics": [
+          "meals"
+        ]
       }
     },
     "/modules": {
