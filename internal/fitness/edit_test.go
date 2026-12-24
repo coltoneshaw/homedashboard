@@ -222,10 +222,10 @@ func TestEditingWhatStravaBrought(t *testing.T) {
 
 	var own, weights wire.FitnessWorkout
 	for _, w := range history(t, parent, alex) {
-		switch {
-		case w.Title == "Long run":
+		switch w.Title {
+		case "Long run":
 			own = w
-		case w.Title == "Weights":
+		case "Weights":
 			weights = w
 		}
 	}
