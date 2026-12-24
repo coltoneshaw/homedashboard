@@ -24,9 +24,10 @@ type Audience struct {
 // Admin.
 func ParentsOnly() Audience { return Audience{audience: store.AudienceParents} }
 
-// LockedToParents is a thing for the parents alone for good: no parent can
-// open it to anyone else in Admin (a 409), for what must never reach a child,
-// such as a goal kept in real money.
+// LockedToParents is a thing for the parents alone for good, and everything
+// in it: no parent can open it, or anything in it, to anyone else in Admin
+// (a 409), and a rule on something in it never reaches past it (Resolve).
+// For what must never reach a child, such as a goal kept in real money.
 func LockedToParents() Audience { return Audience{audience: store.AudienceParents, locked: true} }
 
 // OnlyPeople is a thing for the parents and the children named. Each must be
@@ -86,8 +87,13 @@ var ErrNotYours = errors.New("kit: not this module's thing")
 //   - A thing that already has a rule is refused (store.ErrConflict): Show
 //     never replaces a parent's rule. After it, the thing's rule is a
 //     parent's to change in Admin, like any other.
-//   - OnlyPeople names people in the family who may already see what the
-//     thing is in; anyone else is a 422.
+//   - OnlyPeople names people in the family now who may already see what
+//     the thing is in; anyone else is a 422 ("One of those people is not
+//     in the family.", "Those people cannot see where this goes."). Who
+//     may see what it is in is worked out from open and chain as given:
+//     they must be what the module's own reads ask Sight.Can.
+//   - Under a locked thing everything is the parents', so only
+//     ParentsOnly and LockedToParents are let through there.
 //   - Everyone writes nothing: the thing inherits.
 //
 // Whoever the operation lets make the thing may ask, a child included:
@@ -126,8 +132,11 @@ func Show(ctx context.Context, tx store.Tx, a Audience, open bool, chain ...stri
 	err = store.VisibilityShowTx(ctx, tx, store.VisibilityRule{
 		Thing: thing, Audience: a.audience, PersonIDs: a.people, Locked: a.locked,
 	})
+	if errors.Is(err, store.ErrReferenced) {
+		return Invalid("One of those people is not in the family.")
+	}
 	if err != nil {
-		return When(fmt.Errorf("kit: show %q: %w", thing, err), store.ErrReferenced, "One of those people is not in the family.")
+		return fmt.Errorf("kit: show %q: %w", thing, err)
 	}
 	if audit := AuditOf(ctx); audit != nil {
 		audit.addFact(Fact{Label: "shown", Value: thing + " to " + a.String()})

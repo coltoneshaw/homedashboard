@@ -157,8 +157,8 @@ func TestShowRefuses(t *testing.T) {
 		{"outside a write", "", kit.ParentsOnly(), []string{"goals.goal.1"}, kit.ErrNotYours, 0},
 		{"no thing", "goals", kit.ParentsOnly(), nil, kit.ErrNotYours, 0},
 		{"a thing that has a rule", "goals", kit.ParentsOnly(), []string{"goals.goal.taken"}, store.ErrConflict, 0},
-		{"someone no longer in the family", "goals", kit.OnlyPeople(gone), []string{"goals.goal.2"}, nil, http.StatusConflict},
-		{"someone who is not there", "goals", kit.OnlyPeople(99999), []string{"goals.goal.3"}, nil, http.StatusConflict},
+		{"someone no longer in the family", "goals", kit.OnlyPeople(gone), []string{"goals.goal.2"}, nil, http.StatusUnprocessableEntity},
+		{"someone who is not there", "goals", kit.OnlyPeople(99999), []string{"goals.goal.3"}, nil, http.StatusUnprocessableEntity},
 		{
 			"someone who cannot see what it is in", "goals", kit.OnlyPeople(fi),
 			[]string{"goals.goal.4", "goals.container.wren"},
@@ -253,6 +253,14 @@ type keepInput struct {
 	}
 }
 
+// Things lists a box and a step in it, so Admin knows the step's chain.
+func (keeper) Things(context.Context) ([]home.Thing, error) {
+	return []home.Thing{
+		{ID: "keeper.box.1", Name: "Box", Open: true},
+		{ID: "keeper.step.1", Name: "Step", Parent: "keeper.box.1", Open: true},
+	}, nil
+}
+
 func (k keeper) Routes(api huma.API) {
 	huma.Register(api, kit.Op("keep-thing", http.MethodPost, "/keeper", "Make a thing", "Keeper", auth.CapWall,
 		kit.Quiet("a test")), func(ctx context.Context, in *keepInput) (*struct{}, error) {
@@ -279,23 +287,57 @@ func TestShowThroughTheServer(t *testing.T) {
 	// A kid's write may keep what it makes for the parents.
 	apitest.WantStatus(t, apitest.Do(t, kid, http.MethodPost, "/api/v1/keeper", map[string]string{"thing": "keeper.box.1"}), http.StatusNoContent)
 
-	parent := env.AsParent(t)
-	put := func(audience string) *http.Response {
-		return apitest.Do(t, parent, http.MethodPut, "/api/v1/visibility/keeper.box.1",
-			map[string]any{"audience": audience, "personIds": []int64{}})
+	writers := []struct {
+		name string
+		as   func() *apitest.Client
+	}{
+		{"a parent signed in", func() *apitest.Client { return env.AsParent(t) }},
+		{"a parent's PIN on the request", func() *apitest.Client { return env.AsParentWithPIN(t) }},
+		{"an admin token", func() *apitest.Client { return env.AsService(t, auth.ScopeAdmin) }},
 	}
-	for _, audience := range []string{store.AudienceEveryone, store.AudiencePeople} {
-		if got := apitest.WantProblem(t, put(audience), http.StatusConflict); got != "This is for the parents only and cannot be opened." {
-			t.Fatalf("opening a locked thing to %s: %q", audience, got)
-		}
+	put := func(c *apitest.Client, thing, audience string) *http.Response {
+		return apitest.Do(t, c, http.MethodPut, "/api/v1/visibility/"+thing,
+			map[string]any{"audience": audience, "personIds": []int64{env.Person(t, "Fi").ID}})
 	}
-	apitest.WantProblem(t, apitest.Do(t, parent, http.MethodDelete, "/api/v1/visibility/keeper.box.1", nil), http.StatusConflict)
-	resp := put(store.AudienceParents)
+	const locked = "This is for the parents only and cannot be opened."
+	for _, w := range writers {
+		t.Run(w.name, func(t *testing.T) {
+			c := w.as()
+			for _, thing := range []string{"keeper.box.1", "keeper.step.1"} {
+				for _, audience := range []string{store.AudienceEveryone, store.AudiencePeople} {
+					if got := apitest.WantProblem(t, put(c, thing, audience), http.StatusConflict); got != locked {
+						t.Fatalf("opening %s to %s: %q", thing, audience, got)
+					}
+				}
+			}
+			apitest.WantProblem(t, apitest.Do(t, c, http.MethodDelete, "/api/v1/visibility/keeper.box.1", nil), http.StatusConflict)
+			// The parents again is fine, and keeps the lock; a rule on the
+			// step for the parents may be set and cleared.
+			apitest.WantStatus(t, put(c, "keeper.box.1", store.AudienceParents), http.StatusOK)
+			apitest.WantStatus(t, put(c, "keeper.step.1", store.AudienceParents), http.StatusOK)
+			apitest.WantStatus(t, apitest.Do(t, c, http.MethodDelete, "/api/v1/visibility/keeper.step.1", nil), http.StatusNoContent)
+		})
+	}
+	resp := apitest.Do(t, env.AsParent(t), http.MethodGet, "/api/v1/visibility", nil)
 	apitest.WantStatus(t, resp, http.StatusOK)
 	got := apitest.Decode[wire.Visibility](t, resp)
 	if len(got.Rules) != 1 || !got.Rules[0].IsLocked || got.Rules[0].Audience != store.AudienceParents {
 		t.Fatalf("rules %+v, want the one locked rule", got.Rules)
 	}
+	listed := false
+	for _, th := range got.Things {
+		if th.ID != "keeper.step.1" {
+			continue
+		}
+		listed = true
+		if th.Effective.Audience != store.AudienceParents || th.InheritedFrom != "keeper.box.1" {
+			t.Fatalf("the step: %+v, want the parents, from the box", th)
+		}
+	}
+	if !listed {
+		t.Fatal("the keeper's step is not listed")
+	}
+	parent := env.AsParent(t)
 
 	// Another module's thing: a 500 that does not say which.
 	resp = apitest.Do(t, parent, http.MethodPost, "/api/v1/keeper", map[string]string{"thing": "money.group.secret"})
@@ -313,5 +355,78 @@ func TestShowThroughTheServer(t *testing.T) {
 	}
 	if len(rules) != 1 {
 		t.Fatalf("rules %+v, want only the keeper's", rules)
+	}
+}
+
+// A lock covers what is under it: a rule on something in a locked thing,
+// written before the lock or around the Admin route, never reaches past it.
+// Every reader but a parent is refused, nobody is told it was given to them,
+// and Show under it lets only the parents through.
+func TestALockCoversWhatIsInIt(t *testing.T) {
+	t.Parallel()
+	db := storetest.Open(t)
+	wren := newPerson(t, db, "Wren", "#9ec9ff", auth.RoleKid, true)
+	ctx := aWriteOf(t, "goals")
+	if err := showIn(ctx, db, kit.LockedToParents(), "goals.goal.1", "goals.container.1"); err != nil {
+		t.Fatal(err)
+	}
+	// Straight to the store, as a rule written before the lock would be.
+	for _, r := range []store.VisibilityRule{
+		{Thing: "goals.step.open", Audience: store.AudienceEveryone},
+		{Thing: "goals.step.wren", Audience: store.AudiencePeople, PersonIDs: []int64{wren}},
+		{Thing: "goals.container.1", Audience: store.AudienceEveryone},
+	} {
+		if err := db.VisibilityPut(t.Context(), r); err != nil {
+			t.Fatal(err)
+		}
+	}
+	readers := []struct {
+		name   string
+		viewer auth.Principal
+		want   bool
+	}{
+		{"a parent", auth.Principal{Kind: auth.KindPIN, Role: auth.RoleParent, PersonID: 1}, true},
+		{"the wall", theWall, false},
+		{"the kid named", auth.Principal{Kind: auth.KindPIN, Role: auth.RoleKid, PersonID: wren}, false},
+		{"a token that reads", auth.Principal{Kind: auth.KindService, Scope: auth.ScopeRead}, false},
+	}
+	for _, step := range []string{"goals.step.open", "goals.step.wren", "goals.step.none"} {
+		chain := []string{step, "goals.goal.1", "goals.container.1"}
+		for _, r := range readers {
+			t.Run(step+" "+r.name, func(t *testing.T) {
+				t.Parallel()
+				sight, err := kit.SeesAs(t.Context(), db, r.viewer)
+				if err != nil {
+					t.Fatal(err)
+				}
+				if got := sight.Can(true, chain...); got != r.want {
+					t.Fatalf("can = %v, want %v", got, r.want)
+				}
+				if sight.Names(chain...) || sight.ForEveryone(chain...) {
+					t.Fatal("a thing under a lock was said to be given out")
+				}
+			})
+		}
+	}
+	rules, err := db.VisibilityList(t.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	byID := map[string]store.VisibilityRule{}
+	for _, r := range rules {
+		byID[r.Thing] = r
+	}
+	if e := kit.Resolve(byID, true, "goals.step.open", "goals.goal.1", "goals.container.1"); e.Audience != store.AudienceParents || e.From != "goals.goal.1" {
+		t.Fatalf("resolve under the lock: %+v", e)
+	}
+
+	// Show under the lock: the parents, yes; a kid, no.
+	if err := showIn(ctx, db, kit.ParentsOnly(), "goals.step.new", "goals.goal.1", "goals.container.1"); err != nil {
+		t.Fatalf("parents only under a lock: %v", err)
+	}
+	err = showIn(ctx, db, kit.OnlyPeople(wren), "goals.step.kid", "goals.goal.1", "goals.container.1")
+	var se huma.StatusError
+	if !errors.As(err, &se) || se.GetStatus() != http.StatusUnprocessableEntity {
+		t.Fatalf("a kid under a lock: %v, want a 422", err)
 	}
 }

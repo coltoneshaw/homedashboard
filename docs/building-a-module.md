@@ -171,7 +171,7 @@ err = s.deps.DB.InTx(ctx, func(tx store.Tx) error {
 })
 ```
 
-`open` and the chain are what the module asks `Sight.Can` about the thing. The audience is `kit.ParentsOnly()`, `kit.LockedToParents()` (no parent can open it in Admin), `kit.OnlyPeople(ids...)` or `kit.Everyone()` (writes nothing). It only narrows and only at creation; after that the rule is a parent's. When the module removes the thing it calls `kit.Forget` in the same transaction. A module never writes a rule any other way (`docs/visibility.md`, "A thing's audience as it is made").
+`open` and the chain are what the module asks `Sight.Can` about the thing. The audience is `kit.ParentsOnly()`, `kit.LockedToParents()` (no parent can open it, or anything in it, in Admin), `kit.OnlyPeople(ids...)` or `kit.Everyone()` (writes nothing). It only narrows and only at creation; after that the rule is a parent's. When the module removes the thing it calls `kit.Forget` in the same transaction. A module never writes a rule any other way (`docs/visibility.md`, "A thing's audience as it is made").
 
 ### An outside system
 

@@ -2,7 +2,6 @@ package store
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"slices"
 	"time"
@@ -65,13 +64,14 @@ func VisibilityRulesOf(ctx context.Context, q Querier, things []string) ([]Visib
 }
 
 // VisibilityPut sets the rule for a thing, replacing the one it had. The
-// people named are kept only for AudiencePeople. ErrReferenced when one of
-// them does not exist, and ErrLocked when the thing's rule is locked and the
-// new one is not for the parents.
-func (db *DB) VisibilityPut(ctx context.Context, rule VisibilityRule) error {
+// people named are kept only for AudiencePeople. above is the id of each
+// thing it is in, nearest first. ErrReferenced when one of the people does
+// not exist, and ErrLocked when the new rule is not for the parents and the
+// thing's own rule, or the rule on anything it is in, is locked.
+func (db *DB) VisibilityPut(ctx context.Context, rule VisibilityRule, above ...string) error {
 	return db.InTx(ctx, func(tx Tx) error {
 		if rule.Audience != AudienceParents {
-			if err := refuseLocked(ctx, tx, rule.Thing); err != nil {
+			if err := refuseLocked(ctx, tx, append([]string{rule.Thing}, above...)); err != nil {
 				return err
 			}
 		}
@@ -79,26 +79,24 @@ func (db *DB) VisibilityPut(ctx context.Context, rule VisibilityRule) error {
 	})
 }
 
-// refuseLocked is ErrLocked when the thing's rule is locked. It holds the
-// rule's row for the rest of the transaction.
-func refuseLocked(ctx context.Context, tx Tx, thing string) error {
-	locked, err := QueryOne(ctx, tx, "read visibility lock", scanBool, `
-		SELECT locked FROM visibility_rules WHERE thing = $1 FOR UPDATE`, thing)
-	switch {
-	case errors.Is(err, ErrNotFound):
-		return nil
-	case err != nil:
+// refuseLocked is ErrLocked when any of the things has a locked rule. It
+// holds those rules' rows for the rest of the transaction.
+func refuseLocked(ctx context.Context, tx Tx, things []string) error {
+	locked, err := QueryAll(ctx, tx, "read visibility locks", scanText, `
+		SELECT thing FROM visibility_rules WHERE thing = ANY($1) AND locked FOR UPDATE`, things)
+	if err != nil {
 		return err
-	case locked:
-		return fmt.Errorf("store: rule on %q: %w: %w", thing, ErrLocked, ErrConflict)
+	}
+	if len(locked) > 0 {
+		return fmt.Errorf("store: rule on %q: %w: %w", locked[0], ErrLocked, ErrConflict)
 	}
 	return nil
 }
 
-func scanBool(row Row) (bool, error) {
-	var b bool
-	err := row.Scan(&b)
-	return b, err
+func scanText(row Row) (string, error) {
+	var s string
+	err := row.Scan(&s)
+	return s, err
 }
 
 // putRule is VisibilityPut inside a transaction someone else holds. A rule
@@ -164,10 +162,11 @@ func dropRule(ctx context.Context, tx Tx, thing string) error {
 
 // VisibilityDelete forgets the rule for a thing, so it is seen by whoever its
 // module says by default. ErrNotFound when it had none, and ErrLocked when
-// its rule is locked: the default could be wider than the parents.
+// its own rule is locked: the default could be wider than the parents. A
+// rule under a locked thing may go: the thing falls back to the lock.
 func (db *DB) VisibilityDelete(ctx context.Context, thing string) error {
 	return db.InTx(ctx, func(tx Tx) error {
-		if err := refuseLocked(ctx, tx, thing); err != nil {
+		if err := refuseLocked(ctx, tx, []string{thing}); err != nil {
 			return err
 		}
 		return ExecOne(ctx, tx, "delete visibility rule", `DELETE FROM visibility_rules WHERE thing = $1`, thing)

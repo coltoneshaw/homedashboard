@@ -86,19 +86,14 @@ func (r *sightRules) resolve(open bool, chain []string) Effective {
 	return Resolve(r.byID, open, chain...)
 }
 
-// nearest is the nearest rule on the chain, as last read.
+// nearest is the rule that decides the chain, as last read (deciding).
 func (r *sightRules) nearest(chain []string) (store.VisibilityRule, bool) {
 	if r == nil {
 		return store.VisibilityRule{}, false
 	}
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	for _, id := range chain {
-		if rule, ok := r.byID[id]; ok {
-			return rule, true
-		}
-	}
-	return store.VisibilityRule{}, false
+	return deciding(r.byID, chain)
 }
 
 // Sees reads what the caller of this request may see.
@@ -216,16 +211,38 @@ type Effective struct {
 // Resolve reads who a thing is for. chain is the thing's id and then the id
 // of each thing it is in, nearest first. The nearest rule on the chain
 // decides; with none, open does: everyone when true, the parents when false.
+// A locked rule (kit.LockedToParents) anywhere on the chain wins over every
+// rule nearer the thing: what is under a locked thing is the parents' alone,
+// whatever was set on it before or after, so a lock is never undone by a
+// nearer rule.
 func Resolve(rules map[string]store.VisibilityRule, open bool, chain ...string) Effective {
-	for _, id := range chain {
-		if r, ok := rules[id]; ok {
-			return Effective{Audience: r.Audience, PersonIDs: r.PersonIDs, From: id}
-		}
+	if r, ok := deciding(rules, chain); ok {
+		return Effective{Audience: r.Audience, PersonIDs: r.PersonIDs, From: r.Thing}
 	}
 	if open {
 		return Effective{Audience: store.AudienceEveryone}
 	}
 	return Effective{Audience: store.AudienceParents}
+}
+
+// deciding is the rule that decides a chain: the locked rule nearest the
+// root, if any is locked, and the nearest rule if none is.
+func deciding(rules map[string]store.VisibilityRule, chain []string) (store.VisibilityRule, bool) {
+	var nearest store.VisibilityRule
+	found := false
+	for i := len(chain) - 1; i >= 0; i-- {
+		r, ok := rules[chain[i]]
+		if !ok {
+			continue
+		}
+		if r.Locked {
+			r.Thing = chain[i]
+			return r, true
+		}
+		nearest, found = r, true
+		nearest.Thing = chain[i]
+	}
+	return nearest, found
 }
 
 // Allows says whether a viewer may see what this is for. personID is the

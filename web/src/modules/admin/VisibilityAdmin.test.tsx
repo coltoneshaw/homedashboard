@@ -89,7 +89,7 @@ function visibilityServer(options: { refusePut?: string } = {}) {
       if (options.refusePut === thing) return refuse(403, 'Only a parent can do that.');
       rules = [
         ...rules.filter((rule) => rule.thing !== thing),
-        { thing, audience: body.audience, personIds: body.personIds ?? [] },
+        { thing, audience: body.audience, personIds: body.personIds ?? [], isLocked: false },
       ];
       return { things: things(), rules };
     },
@@ -152,7 +152,7 @@ describe('VisibilityAdmin', () => {
     await userEvent.click(within(dialog).getByRole('switch', { name: /Everyone/ }));
     await userEvent.click(within(dialog).getByRole('button', { name: 'Save' }));
     await waitFor(() => {
-      expect(server.rules()).toEqual([{ thing: 'money.mine', audience: 'parents', personIds: [] }]);
+      expect(server.rules()).toEqual([{ thing: 'money.mine', audience: 'parents', personIds: [], isLocked: false }]);
     });
     expect(await line("A child's own Money").findByLabelText('Only parents')).toBeVisible();
   });
@@ -168,7 +168,7 @@ describe('VisibilityAdmin', () => {
       expect(screen.queryByRole('dialog')).toBeNull();
     });
     expect(server.rules()).toEqual([
-      { thing: 'money.group.kids', audience: 'people', personIds: [3] },
+      { thing: 'money.group.kids', audience: 'people', personIds: [3], isLocked: false },
     ]);
     await click('Open Kids');
     expect(line('Swimming').getByText('From Kids')).toBeVisible();

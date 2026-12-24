@@ -4985,9 +4985,10 @@ export interface VisibilityRule {
   personIds: number /* int64 */[];
   /**
    * IsLocked says the thing's module made it for the parents for good
-   * (kit.Show): a parent cannot open it to anyone else.
+   * (kit.Show): a parent cannot open it, or anything in it, to anyone
+   * else.
    */
-  isLocked?: boolean;
+  isLocked: boolean;
 }
 /**
  * VisibleThing is something a module keeps that a parent can show to some of
@@ -5019,7 +5020,8 @@ export interface VisibleThing {
   rule?: VisibilityRule;
   /**
    * Effective is who the server will show it to: the nearest rule on it
-   * and the things it is in, and with none, IsOpen. It is the answer
+   * and the things it is in, and with none, IsOpen; a locked rule above
+   * it wins over nearer ones. It is the answer
    * every module's reads apply, so a screen draws it and works out nothing.
    */
   effective: VisibilityAudience;
