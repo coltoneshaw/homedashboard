@@ -40,6 +40,7 @@ import (
 	"net/http"
 	"slices"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/danielgtaylor/huma/v2"
@@ -130,16 +131,18 @@ func Entry(deps home.Deps) modules.Module {
 type Service struct {
 	deps home.Deps
 
-	// mu guards watered, which is nil while the module is off, days and tip.
-	mu      sync.Mutex
-	watered map[string]time.Time
-	// owners is who looks after each plant; 0, or no entry, is the family.
-	owners map[string]int64
-	// days is the local days each plant was watered on, each day once and in
-	// order: what the module offers as a goal (offer.go). It is kept while
-	// the module is off, as a real module's rows are.
-	days map[string][]dates.Date
-	tip  string
+	// The plants, who looks after each and the days each was watered on are
+	// rows (queries.go), not fields: another copy of the server must agree on
+	// them, and they outlive the module's switch, as a real module's rows do.
+	// What stays in memory is a cache that may be stale, the tip, and this
+	// copy's own lifecycle, running.
+	//
+	// mu guards tip.
+	mu  sync.Mutex
+	tip string
+	// running is whether this copy has the module started: what a goal read
+	// asks, so that a module that is off says so and never "that plant is gone".
+	running atomic.Bool
 }
 
 // New builds the service. It does nothing else: whatever needs the module
@@ -147,30 +150,25 @@ type Service struct {
 func New(deps home.Deps) *Service { return &Service{deps: deps} }
 
 // Start is called when the module comes on: at boot, and when a parent
-// switches it on. Here it takes stock of the plants; a real module might
-// open a connection or warm a cache.
-func (s *Service) Start(context.Context) error {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	now := s.deps.Clock.Now()
-	s.watered = map[string]time.Time{"Fern": now, "Basil": now, "Fig": now}
-	s.owners = map[string]int64{}
+// switches it on. Here it takes stock of the plants, in the table, which
+// another copy starting at the same moment does just as safely; a real module
+// might open a connection or warm a cache.
+func (s *Service) Start(ctx context.Context) error {
 	// Taking stock is not a watering: no day is added, and none is lost.
-	if s.days == nil {
-		s.days = map[string][]dates.Date{}
+	if err := stockPlants(ctx, s.deps.DB, s.deps.Clock.Now()); err != nil {
+		return fmt.Errorf("example: take stock: %w", err)
 	}
+	s.running.Store(true)
 	return nil
 }
 
 // Stop is called when the module goes off, and at shutdown. It lets go of
-// what Start took. It leaves its notices alone: the wall already keeps
-// quiet about a module that is off, and they are still true when it is back.
-// It keeps the days the plants were watered on too: what a module has
-// recorded outlives its switch, and a goal reads across one.
+// what Start took in this process. It leaves its notices alone: the wall
+// already keeps quiet about a module that is off, and they are still true when
+// it is back. Its rows stay: what a module has recorded outlives its switch,
+// and a goal reads across one.
 func (s *Service) Stop(context.Context) error {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	s.watered, s.owners = nil, nil
+	s.running.Store(false)
 	return nil
 }
 
@@ -365,7 +363,7 @@ func (s *Service) water(ctx context.Context, in *waterInput) (*plantOutput, erro
 		return nil, kit.Fail(ctx, s.deps.Log, fmt.Errorf("example: water plant: %w", err))
 	}
 	now := s.deps.Clock.Now()
-	if err := s.setWatered(in.Name, now, dates.In(now, local.Loc)); err != nil {
+	if err := recordWatering(ctx, s.deps.DB, in.Name, now, dates.In(now, local.Loc)); err != nil {
 		// A wrapped store.ErrNotFound is a 404 through kit.Fail; nothing
 		// here writes a status code.
 		return nil, kit.Fail(ctx, s.deps.Log, err)
@@ -410,11 +408,14 @@ func (s *Service) setOwner(ctx context.Context, in *ownerInput) (*plantOutput, e
 			return nil, kit.Fail(ctx, s.deps.Log, kit.When(err, store.ErrNotFound, "There is no one with that id."))
 		}
 	}
-	s.mu.Lock()
-	s.owners[in.Name] = in.Body.OwnerID
-	at := s.watered[in.Name]
-	s.mu.Unlock()
-	return &plantOutput{Body: Plant{Name: in.Name, WateredAt: at, OwnerID: in.Body.OwnerID}}, nil
+	if err := setPlantOwner(ctx, s.deps.DB, in.Name, in.Body.OwnerID); err != nil {
+		return nil, kit.Fail(ctx, s.deps.Log, fmt.Errorf("example: set owner of %q: %w", in.Name, err))
+	}
+	p, err := getPlant(ctx, s.deps.DB, in.Name)
+	if err != nil {
+		return nil, kit.Fail(ctx, s.deps.Log, fmt.Errorf("example: plant %q: %w", in.Name, err))
+	}
+	return &plantOutput{Body: Plant{Name: in.Name, WateredAt: p.wateredAt, OwnerID: p.owner}}, nil
 }
 
 type addInput struct {
@@ -432,29 +433,27 @@ type addInput struct {
 // keeping something for the parents as it is made shows nobody anything.
 func (s *Service) add(ctx context.Context, in *addInput) (*plantOutput, error) {
 	name := in.Body.Name
-	s.mu.Lock()
-	_, taken := s.watered[name]
-	s.mu.Unlock()
-	if taken {
-		return nil, kit.Fail(ctx, s.deps.Log, kit.Refuse("There is already a plant with that name."))
-	}
 	who := kit.Everyone()
 	if in.Body.IsParentsOnly {
 		who = kit.ParentsOnly()
 	}
-	// A real module inserts its row and calls kit.Show in the one
-	// transaction, so both commit or neither does. The example's plants are
-	// in memory, so the plant is added once the rule has committed.
+	// The row and who it is for commit together, or neither does: the plant
+	// is never there for a moment for more people than asked. The primary key
+	// is what keeps two copies from adding one name twice.
+	now := s.deps.Clock.Now()
 	err := s.deps.DB.InTx(ctx, func(tx store.Tx) error {
+		free, err := insertPlant(ctx, tx, name, now)
+		if err != nil {
+			return err
+		}
+		if !free {
+			return kit.Refuse("There is already a plant with that name.")
+		}
 		return kit.Show(ctx, tx, who, true, plantThing(name), plantsThing)
 	})
 	if err != nil {
 		return nil, kit.Fail(ctx, s.deps.Log, fmt.Errorf("example: add plant: %w", err))
 	}
-	now := s.deps.Clock.Now()
-	s.mu.Lock()
-	s.watered[name] = now
-	s.mu.Unlock()
 	return &plantOutput{Body: Plant{Name: name, WateredAt: now}}, nil
 }
 
@@ -465,37 +464,14 @@ func (s *Service) seen(ctx context.Context, name string) (int64, error) {
 	if err != nil {
 		return 0, fmt.Errorf("example: plant %q: %w", name, err)
 	}
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	if _, ok := s.watered[name]; !ok || !sight.Can(true, plantThing(name), plantsThing) {
+	p, err := getPlant(ctx, s.deps.DB, name)
+	if err != nil {
+		return 0, fmt.Errorf("example: plant %q: %w", name, err)
+	}
+	if !sight.Can(true, plantThing(name), plantsThing) {
 		return 0, fmt.Errorf("example: plant %q: %w", name, store.ErrNotFound)
 	}
-	return s.owners[name], nil
-}
-
-// setWatered records a watering at a time, on the household's day. A second
-// watering on one day is still one day.
-func (s *Service) setWatered(name string, at time.Time, on dates.Date) error {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	if _, ok := s.watered[name]; !ok {
-		return fmt.Errorf("example: plant %q: %w", name, store.ErrNotFound)
-	}
-	s.watered[name] = at
-	if i, found := slices.BinarySearchFunc(s.days[name], on, dates.Date.Compare); !found {
-		s.days[name] = slices.Insert(s.days[name], i, on)
-	}
-	return nil
-}
-
-// names returns the plants' names in order. The caller holds mu.
-func (s *Service) names() []string {
-	names := make([]string, 0, len(s.watered))
-	for name := range s.watered {
-		names = append(names, name)
-	}
-	slices.Sort(names)
-	return names
+	return p.owner, nil
 }
 
 // plants returns every plant with whether it is dry by the family's setting.
@@ -505,12 +481,13 @@ func (s *Service) plants(ctx context.Context) ([]Plant, error) {
 		return nil, fmt.Errorf("example: plants: %w", err)
 	}
 	dryBefore := s.deps.Clock.Now().AddDate(0, 0, -set.DryAfterDays)
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	out := make([]Plant, 0, len(s.watered))
-	for _, name := range s.names() {
-		at := s.watered[name]
-		out = append(out, Plant{Name: name, WateredAt: at, IsDry: !at.After(dryBefore), OwnerID: s.owners[name]})
+	rows, err := listPlants(ctx, s.deps.DB)
+	if err != nil {
+		return nil, fmt.Errorf("example: plants: %w", err)
+	}
+	out := make([]Plant, 0, len(rows))
+	for _, r := range rows {
+		out = append(out, Plant{Name: r.name, WateredAt: r.wateredAt, IsDry: !r.wateredAt.After(dryBefore), OwnerID: r.owner})
 	}
 	return out, nil
 }

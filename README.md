@@ -131,7 +131,7 @@ Environment only, read in `internal/config`:
 
 | Variable | Default | Meaning |
 |---|---|---|
-| `DATABASE_URL` | (required) | Postgres DSN |
+| `DATABASE_URL` | (required) | Postgres DSN. A direct connection: not through a transaction-mode pooler (PgBouncer and the like), because the server holds session connections of its own for locks and listening, and a pooler breaks both |
 | `LISTEN_ADDR` | `127.0.0.1:8080` (`0.0.0.0:8080` in the image) | HTTP bind address |
 | `PUBLIC_URL` | `http://` + the listen address | The address people type to reach the app. Enroll links and QR codes are built from it, and a browser's writes are accepted from it, so behind a proxy it must be the proxy's address |
 | `COOKIE_SECURE` | `false` | `true` once the app is served over HTTPS, so the cookies are `Secure` |

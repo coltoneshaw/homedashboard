@@ -3,9 +3,13 @@ kind: Deployment
 metadata:
   name: homedashboard
 spec:
-  # One pod. Live updates, timer jobs and the OAuth refresh lock live in the
-  # process, so a second pod would break them. Recreate means two never
-  # overlap on a deploy.
+  # One pod, and Recreate so two never overlap on a deploy. More than one
+  # copy is built for in stages (docs/building-a-module.md, section 12), and
+  # this stays at one until the whole of it is on main. Every copy needs a
+  # direct connection to Postgres: DATABASE_URL below is the database's own
+  # read-write service, never a transaction-mode pooler (PgBouncer, the CNPG
+  # pooler in transaction mode), which breaks the session locks and the
+  # listening connection the server holds.
   replicas: 1
   strategy:
     type: Recreate
