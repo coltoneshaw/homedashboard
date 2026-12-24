@@ -4,7 +4,7 @@ import { Dialog, Form } from '@/shared/ds';
 import type { ChoreTrip } from '@/lib/wire';
 import { useChoreJobs } from '../api/useChoreJobs';
 import { useAddChoreTrip, useChangeChoreTrip } from '../api/useChoreTripEdits';
-import { blankTrip, draftOf, inputOf, tripFields, withJobs } from './tripForm';
+import { CHOOSE_WHO, blankTrip, draftOf, inputOf, tripFields, withJobs } from './tripForm';
 import type { TripDraft } from './tripForm';
 
 interface TripDialogProperties {
@@ -29,6 +29,10 @@ function TripForm({ onClose, trip }: Omit<TripDialogProperties, 'opened'>) {
   const [isSending, setSending] = useState(false);
   const submit = async (given: TripDraft) => {
     if (isSending) return;
+    if (given.who === '') {
+      setRefusal(CHOOSE_WHO);
+      return;
+    }
     setRefusal(undefined);
     setSending(true);
     try {

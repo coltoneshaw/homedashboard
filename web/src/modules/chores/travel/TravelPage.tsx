@@ -48,34 +48,39 @@ export function TravelPage() {
           const rows = (list: readonly ChoreTrip[], isPast: boolean) => (
             <RowList label={isPast ? 'Last trips' : 'Trips coming up'} isRuled>
               {list.map((trip) => (
-                <ListRow
-                  key={trip.id}
-                  name={titleOf(trip)}
-                  detail={`${daySpan(trip.firstDay, trip.lastDay)}. ${jobsWords(trip)}`}
-                  value={
-                    <Group gap="xs" wrap="nowrap">
-                      {isPast ? null : <Text tone="quiet">{whenWords(trip, today)}</Text>}
-                      <IconButton
-                        kind="soft"
-                        isTouchSized
-                        icon={IconPencil}
-                        label={`Change ${titleOf(trip)}`}
-                        onClick={() => {
-                          setEditing(trip);
-                        }}
-                      />
-                      <IconButton
-                        kind="soft-danger"
-                        isTouchSized
-                        icon={IconTrash}
-                        label={`Remove ${titleOf(trip)}`}
-                        onClick={() => {
-                          setRemoving(trip);
-                        }}
-                      />
-                    </Group>
-                  }
-                />
+                <Group key={trip.id} role="listitem" justify="space-between" wrap="nowrap" gap="sm">
+                  <Stack gap={0} miw={0}>
+                    <Text kind="strong">{titleOf(trip)}</Text>
+                    <Text size="sm" tone="quiet">
+                      {`${daySpan(trip.firstDay, trip.lastDay)}. ${jobsWords(trip)}`}
+                    </Text>
+                  </Stack>
+                  <Group gap="xs" wrap="nowrap" style={{ flexShrink: 0 }}>
+                    {isPast ? null : (
+                      <Text tone="quiet" style={{ whiteSpace: 'nowrap' }}>
+                        {whenWords(trip, today)}
+                      </Text>
+                    )}
+                    <IconButton
+                      kind="soft"
+                      isTouchSized
+                      icon={IconPencil}
+                      label={`Change ${titleOf(trip)}`}
+                      onClick={() => {
+                        setEditing(trip);
+                      }}
+                    />
+                    <IconButton
+                      kind="soft-danger"
+                      isTouchSized
+                      icon={IconTrash}
+                      label={`Remove ${titleOf(trip)}`}
+                      onClick={() => {
+                        setRemoving(trip);
+                      }}
+                    />
+                  </Group>
+                </Group>
               ))}
             </RowList>
           );

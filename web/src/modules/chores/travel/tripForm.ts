@@ -2,7 +2,7 @@ import type { FormField } from '@/shared/ds';
 import type { ChoreJob, ChoreTrip, ChoreTripInput } from '@/lib/wire';
 
 /**
-A trip as the form holds it: text only. `who` is a person's id, or empty for the whole family. A job has a key of its own, `job:` and its id, holding the stand-in's id or `excuse`.
+A trip as the form holds it: text only. `who` is a person's id, `everyone` for the whole family, or empty until one is chosen. A job has a key of its own, `job:` and its id, holding the stand-in's id or `excuse`.
 */
 export interface TripDraft {
   who: string;
@@ -13,6 +13,12 @@ export interface TripDraft {
 }
 
 const EXCUSE = 'excuse';
+const EVERYONE = 'everyone';
+
+/**
+The sentence when Save is pressed with nobody chosen.
+*/
+export const CHOOSE_WHO = 'Choose who is away.';
 const jobKey = (id: number) => `job:${String(id)}`;
 
 interface Face {
@@ -25,11 +31,11 @@ interface Face {
 The jobs the trip decides about: the traveler's own, in the server's order. The family's trip has none.
 */
 function travelerJobs(jobs: readonly ChoreJob[], who: string): readonly ChoreJob[] {
-  return who === '' ? [] : jobs.filter((job) => job.personId === Number(who));
+  return who === '' || who === EVERYONE ? [] : jobs.filter((job) => job.personId === Number(who));
 }
 
 /**
-A trip with nothing filled in, starting today for one day.
+A trip with nobody chosen yet, starting today for one day. A family trip excuses every job in the house, so it is never the default.
 */
 export function blankTrip(today: string): TripDraft {
   return { who: '', title: '', firstDay: today, lastDay: today };
@@ -40,7 +46,7 @@ An existing trip as the form holds it. A job the trip does not name is excused, 
 */
 export function draftOf(trip: ChoreTrip): TripDraft {
   const draft: TripDraft = {
-    who: trip.personId === undefined ? '' : String(trip.personId),
+    who: trip.personId === undefined ? EVERYONE : String(trip.personId),
     title: trip.title ?? '',
     firstDay: trip.firstDay,
     lastDay: trip.lastDay,
@@ -60,7 +66,7 @@ export function inputOf(draft: TripDraft, jobs: readonly ChoreJob[]): ChoreTripI
   return {
     firstDay: draft.firstDay,
     lastDay: draft.lastDay,
-    ...(who !== '' && { personId: Number(who) }),
+    ...(who !== '' && who !== EVERYONE && { personId: Number(who) }),
     ...(title !== '' && { title }),
     jobs: travelerJobs(jobs, who).map((job) => {
       const standIn = draft[jobKey(job.id)] ?? EXCUSE;
@@ -85,7 +91,8 @@ export function tripFields(
       key: 'who',
       label: 'Who is away',
       options: [
-        { value: '', label: 'Everyone' },
+        { value: '', label: 'Choose' },
+        { value: EVERYONE, label: 'Everyone' },
         ...people.map((person) => ({ value: String(person.id), label: person.name })),
       ],
     },
