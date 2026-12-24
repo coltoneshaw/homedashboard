@@ -75,15 +75,18 @@ export function DinnerBlock({
   onRecipe,
   onPlan,
 }: DinnerBlockProperties) {
-  // The button under it all: the tile opens the recipe too, so when the tile is
-  // too short for the cook line and the button, the button goes, whole.
-  const { ref: columnReference, isShown: isButtonShown } = useDropsWhenCut<HTMLDivElement>(
+  // When the tile is too short, it gives up whole things, not lines: first the
+  // button (the tile opens the recipe too), then the name steps down a size.
+  const { ref: columnReference, level } = useDropsWhenCut<HTMLDivElement>(
     `${title ?? ''}${cook?.name ?? ''}${serveTime ?? ''}${String(prep?.length ?? 0)}${String(Boolean(onRecipe))}`,
+    2,
   );
+  const isButtonShown = level < 1;
+  const isNameSmall = level >= 2;
   // What there is room for beside the name: the sides, then the facts.
   const { ref, shown } = useFitting<HTMLDivElement>(
     1,
-    `${title ?? ''}${sides.join(',')}${facts.join(',')}${String(isButtonShown)}`,
+    `${title ?? ''}${sides.join(',')}${facts.join(',')}${String(level)}`,
     false,
   );
   const extras = [
@@ -123,7 +126,7 @@ export function DinnerBlock({
             <Title
               order={2}
               lineClamp={2}
-              className={`${pick(classes, 'title')} ${title && title.length > LONG_TITLE ? pick(classes, 'long') : ''}`}
+              className={`${pick(classes, 'title')} ${title && (isNameSmall || title.length > LONG_TITLE) ? pick(classes, 'long') : ''}`}
             >
               {title ?? 'Not planned yet'}
             </Title>
