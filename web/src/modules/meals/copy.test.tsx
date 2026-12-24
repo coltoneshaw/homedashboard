@@ -12,12 +12,13 @@ import { mealsModule } from './module';
 // The screen's today is Monday 14 December, so next week starts on the 21st.
 const NEXT = ['21', '22', '23', '24', '25', '26', '27'].map((day) => `2026-12-${day}`);
 
-/** Next week as the server answers: `planned` days are on the plan, `copied` ones were just filled. */
+/*
+Next week as the server answers: `planned` days are on the plan, `copied` ones
+were just filled.
+*/
 function copied(planned: number, copiedCount: number): MealPlanCopy {
   return {
-    days: NEXT.map((date, index) =>
-      index < planned ? mealPlanDay({ date }) : mealPlanDay({ date, planned: false }),
-    ),
+    days: NEXT.map((date, index) => mealPlanDay({ date, planned: index < planned })),
     copiedDays: NEXT.slice(0, copiedCount),
   };
 }
