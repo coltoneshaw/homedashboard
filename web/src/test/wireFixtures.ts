@@ -1739,6 +1739,7 @@ export function moneyBudget(overrides: Partial<MoneyBudget> = {}): MoneyBudget {
       },
       { day: 1, percent: 40, categories: [{ id: 'money.category.c-eating', name: 'Eating out' }] },
     ],
+    isMoreForParents: false,
     ...overrides,
   };
 }
