@@ -45,7 +45,7 @@ func (s *Server) registerSetup(api huma.API) {
 
 func (s *Server) checkSetupCode(ctx context.Context, in *struct{ Body wire.SetupCheckInput }) (*struct{ Body wire.SetupCheck }, error) {
 	if auth.IdentityFrom(ctx).Device != nil {
-		return nil, huma.Error409Conflict("This screen is already set up.")
+		return nil, kit.Fail(ctx, s.log, kit.Refuse("This screen is already set up."))
 	}
 	mode, err := s.auth.SetupCheck(ctx, clientAddr(ctx), in.Body.SetupCode)
 	if told := setupFailed(err); told != nil {
@@ -64,7 +64,7 @@ func setupFailed(err error) error {
 		return limit
 	}
 	if errors.Is(err, auth.ErrSetupNotFound) {
-		return huma.Error404NotFound(setupWrongCode)
+		return kit.Missing(setupWrongCode)
 	}
 	return nil
 }
@@ -76,7 +76,7 @@ type finishSetupOutput struct {
 
 func (s *Server) finishSetup(ctx context.Context, in *struct{ Body wire.SetupInput }) (*finishSetupOutput, error) {
 	if auth.IdentityFrom(ctx).Device != nil {
-		return nil, huma.Error409Conflict("This screen is already set up.")
+		return nil, kit.Fail(ctx, s.log, kit.Refuse("This screen is already set up."))
 	}
 	b := in.Body
 	res, err := s.auth.SetupFinish(ctx, clientAddr(ctx), auth.SetupInput{
@@ -87,17 +87,17 @@ func (s *Server) finishSetup(ctx context.Context, in *struct{ Body wire.SetupInp
 	}
 	switch {
 	case errors.Is(err, auth.ErrSetupWrongPIN):
-		return nil, huma.Error401Unauthorized("Wrong PIN.")
+		return nil, kit.Fail(ctx, s.log, kit.Unauthorized("Wrong PIN."))
 	case errors.Is(err, auth.ErrSetupName):
-		return nil, kit.Invalid("Name cannot be blank.")
+		return nil, kit.Fail(ctx, s.log, kit.Invalid("Name cannot be blank."))
 	case errors.Is(err, auth.ErrSetupZone):
-		return nil, kit.Invalid(dates.ZoneSentence)
+		return nil, kit.Fail(ctx, s.log, kit.Invalid(dates.ZoneSentence))
 	case errors.Is(err, auth.ErrSetupColorTaken):
 		return nil, kit.Fail(ctx, s.log, kit.Refuse("Someone else is already that color."))
 	case errors.Is(err, auth.ErrSetupDeviceName):
-		return nil, kit.Invalid("The screen needs a name.")
+		return nil, kit.Fail(ctx, s.log, kit.Invalid("The screen needs a name."))
 	case errors.Is(err, auth.ErrInvalidPIN):
-		return nil, kit.Invalid("A PIN is 4 to 8 digits.")
+		return nil, kit.Fail(ctx, s.log, kit.Invalid("A PIN is 4 to 8 digits."))
 	case errors.Is(err, auth.ErrPinTaken):
 		return nil, kit.Fail(ctx, s.log, kit.Refuse("Someone else already has that PIN."))
 	case errors.Is(err, auth.ErrSetupPersonTaken):
@@ -137,6 +137,6 @@ func (s *Server) recordSetup(ctx context.Context, res auth.SetupResult) {
 		Facts:  []kit.Fact{{Label: "Asked", Value: s.clock.Now().Format(time.RFC3339)}},
 	})
 	if err != nil {
-		s.log.Error("could not write the setup into the log", "error", err)
+		kit.Log(ctx, s.log).Error("could not write the setup into the log", "error", err)
 	}
 }
