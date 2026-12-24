@@ -45,10 +45,10 @@ import type {
   FilmList,
   GoalChange,
   GoalContainer,
+  GoalContainerChange,
   GoalContainerDetail,
   GoalContainerInput,
   GoalContainerList,
-  GoalContainerPatch,
   GoalDetail,
   GoalEntry,
   GoalEntryList,
@@ -116,6 +116,9 @@ import type {
   RewardShop,
   Rewards,
   ScreenLock,
+  SeerrUser,
+  SeerrUserMap,
+  SeerrUsers,
   Session,
   SetMealPlanDay,
   SetPin,
@@ -189,7 +192,7 @@ export interface Routes {
   'GET /goal-containers': { query?: { state?: 'live' | 'put_away' | 'all' }; response: GoalContainerList };
   'POST /goal-containers': { body: GoalContainerInput; response: GoalContainer };
   'GET /goal-containers/{id}': { path: { id: number }; response: GoalContainerDetail };
-  'PATCH /goal-containers/{id}': { path: { id: number }; body: GoalContainerPatch; response: GoalContainer };
+  'PUT /goal-containers/{id}': { path: { id: number }; body: GoalContainerChange; response: GoalContainer };
   'GET /goal-containers/{id}/entries': { path: { id: number }; query?: { from?: string; to?: string }; response: GoalEntryList };
   'DELETE /goal-containers/{id}/put-away': { path: { id: number }; response: GoalContainer };
   'PUT /goal-containers/{id}/put-away': { path: { id: number }; response: GoalContainer };
@@ -258,6 +261,8 @@ export interface Routes {
   'POST /movies/films/{id}/ask': { path: { id: number }; response: FilmDetail };
   'POST /movies/films/{id}/no': { path: { id: number }; response: FilmDetail };
   'POST /movies/films/{id}/yes': { path: { id: number }; response: FilmDetail };
+  'GET /movies/seerr-users': { response: SeerrUsers };
+  'PUT /movies/seerr-users/{id}': { path: { id: number }; body: SeerrUserMap; response: SeerrUser };
   'GET /news/headlines': { query?: { count?: number; source?: string }; response: NewsHeadlines };
   'DELETE /notices': { query: { subject?: string; type: string }; response: void };
   'GET /notices': { response: NoticeList };
@@ -353,7 +358,7 @@ export const routeTopics: { readonly [R in keyof Routes]?: readonly string[] } =
   'POST /devices/{id}/pin-unlock': ['devices'],
   'POST /devices/{id}/rotate': ['devices'],
   'POST /goal-containers': ['goals', 'todos', 'people'],
-  'PATCH /goal-containers/{id}': ['goals', 'todos', 'people'],
+  'PUT /goal-containers/{id}': ['goals', 'todos', 'people'],
   'DELETE /goal-containers/{id}/put-away': ['goals', 'todos', 'people'],
   'PUT /goal-containers/{id}/put-away': ['goals', 'todos', 'people'],
   'DELETE /goal-entries/{id}': ['goals', 'todos', 'people'],
@@ -387,6 +392,7 @@ export const routeTopics: { readonly [R in keyof Routes]?: readonly string[] } =
   'POST /movies/films/{id}/ask': ['movies', 'notices'],
   'POST /movies/films/{id}/no': ['movies', 'notices'],
   'POST /movies/films/{id}/yes': ['movies', 'notices'],
+  'PUT /movies/seerr-users/{id}': ['movies'],
   'DELETE /notices': ['notices'],
   'POST /notices': ['notices'],
   'DELETE /notices/{id}': ['notices'],

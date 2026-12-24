@@ -285,6 +285,20 @@ func TestFilmsSeerrWillNotGiveAreParkedAndNeverStarveTheFill(t *testing.T) {
 			},
 		},
 		{
+			"twenty films answering 500 beside ten that read is a partial outage: nobody is parked", 20, 10, true, 4,
+			func(t *testing.T, run int, seer *stand, env *apitest.Env, _ string, _ int) {
+				// Parked at three counted failures, a film is not read in run 4.
+				// None was counted in run 1 (10 read, 20 failed), so each is read
+				// in every run.
+				seer.mu.Lock()
+				hits := seer.hits[7000]
+				seer.mu.Unlock()
+				if hits != run {
+					t.Fatalf("run %d: a failing film read %d times, want %d (it was counted against, or parked)", run, hits, run)
+				}
+			},
+		},
+		{
 			"a bad id is tried three times, then parked", 1, 0, false, 6,
 			func(t *testing.T, run int, seer *stand, env *apitest.Env, logged string, _ int) {
 				seer.mu.Lock()

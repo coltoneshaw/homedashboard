@@ -1,7 +1,7 @@
 import { screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
-import type { GoalContainerInput, GoalContainerPatch } from '@/lib/wire';
+import type { GoalContainerInput, GoalContainerChange } from '@/lib/wire';
 import { refuse, renderAdmin } from '@/test/renderUi';
 import { goalContainer, goalContainerList } from '@/test/wireFixtures';
 import { goalsModule } from './module';
@@ -21,7 +21,7 @@ function pillar(id: number, name: string) {
 }
 
 function serverWith(containers: ReturnType<typeof goalContainer>[], refusal?: string) {
-  const patched: { id: string; body: GoalContainerPatch }[] = [];
+  const patched: { id: string; body: GoalContainerChange }[] = [];
   const made: GoalContainerInput[] = [];
   const top = containers.map((each) => (each.id === 1 ? { ...each, parentId: undefined } : each));
   return {
@@ -35,12 +35,12 @@ function serverWith(containers: ReturnType<typeof goalContainer>[], refusal?: st
             return parentId === undefined ? rest : each;
           }),
         }),
-      'PATCH /goal-containers/{id}': ({
+      'PUT /goal-containers/{id}': ({
         path,
         body,
       }: {
         path: Record<string, string>;
-        body: GoalContainerPatch;
+        body: GoalContainerChange;
       }) => {
         if (refusal !== undefined) return refuse(422, refusal);
         const { id = '' } = path;
@@ -77,8 +77,47 @@ describe('YearAdmin', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Save' }));
     expect(await screen.findByText('Saved')).toBeVisible();
     expect(server.patched).toEqual([
-      { id: '1', body: { name: 'Brave', note: 'A calm year.', question: 'Does it help us?' } },
-      { id: '4', body: { name: 'Family' } },
+      {
+        id: '1',
+        body: { name: 'Brave', note: 'A calm year.', question: 'Does it help us?', sortOrder: 0 },
+      },
+      {
+        id: '4',
+        body: { name: 'Family', note: '', question: '', sortOrder: 4 },
+      },
+    ]);
+  });
+
+  it('sends the dates it did not touch', async () => {
+    const dated = goalContainer({
+      id: 1,
+      name: 'Steady',
+      note: 'A calm year.',
+      question: 'Does it help us?',
+      depth: 1,
+      sortOrder: 0,
+      startOn: '2027-01-01',
+      endOn: '2027-12-31',
+    });
+    const server = serverWith([dated, pillar(2, 'Home'), pillar(3, 'Body'), pillar(4, 'Mind')]);
+    renderAdmin(goalsModule, 'year', { api: server.api });
+    const word = await screen.findByRole('textbox', { name: /The year’s word/ });
+    await userEvent.clear(word);
+    await userEvent.type(word, 'Brave');
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+    expect(await screen.findByText('Saved')).toBeVisible();
+    expect(server.patched).toEqual([
+      {
+        id: '1',
+        body: {
+          name: 'Brave',
+          note: 'A calm year.',
+          question: 'Does it help us?',
+          startOn: '2027-01-01',
+          endOn: '2027-12-31',
+          sortOrder: 0,
+        },
+      },
     ]);
   });
 

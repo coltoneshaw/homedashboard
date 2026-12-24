@@ -22,6 +22,10 @@ type PersonLogEntry struct {
 	Link *PersonLogLink `json:"link,omitempty"`
 	// IsParents marks an entry only a parent is sent.
 	IsParents bool `json:"isParents"`
+	// IsNew is true when this entry is one of those that make hasNew true:
+	// the person reading their own log, an entry somebody else did, newer
+	// than they last looked. Always sent, and false for every other reader.
+	IsNew bool `json:"isNew"`
 }
 
 // PersonLogLink names the thing an entry opens: its module and its id there.
@@ -38,8 +42,9 @@ type PersonLog struct {
 	// More says there is an older entry this reader may see: ask again with
 	// before set to the last entry's id.
 	More bool `json:"more"`
-	// HasNew says something happened since the person last looked. Only ever
-	// true for the person themselves.
+	// HasNew says something the person may see happened since they last
+	// looked, whether or not it is on this page: true when any such entry is
+	// isNew. Only ever true for the person themselves.
 	HasNew bool `json:"hasNew"`
 	// SeenAt is when the person last looked at their log. Sent to the person
 	// themselves only, and left out until they first do.

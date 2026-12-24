@@ -319,8 +319,11 @@ func mirrorStates(ctx context.Context, q store.Querier, ids []int64) (rows map[i
 		return m, err
 	}, `
 SELECT m.tmdb_key, m.state, m.seerr_status,
-       CASE WHEN a.tmdb_key IS NULL THEN m.asked_by_name END, a.person_id
+       CASE WHEN a.tmdb_key IS NULL THEN m.asked_by_name END,
+       CASE WHEN a.tmdb_key IS NULL THEN sp.person_id ELSE a.person_id END
 FROM movie_seerr_films m LEFT JOIN movie_asks a ON a.tmdb_key = m.tmdb_key
+LEFT JOIN (SELECT sp.seerr_user, sp.person_id FROM movie_seerr_people sp
+           JOIN people p ON p.id = sp.person_id AND p.active) sp ON sp.seerr_user = m.asked_seerr_user
 WHERE m.tmdb_key = ANY($1::bigint[])`, ids)
 	if err != nil {
 		return nil, false, err
@@ -394,16 +397,16 @@ func keepAnswered(ctx context.Context, q store.Querier, films []mirrored, answer
 func replaceMirror(ctx context.Context, q store.Querier, films []mirrored, unread []unreadFilm, homeRead bool, at time.Time) (bool, error) {
 	read := func() ([]string, error) {
 		return store.QueryAll(ctx, q, "list mirrored movie rows", store.Value[string],
-			`SELECT tmdb_key::text || ':' || state || ':' || seerr_status || ':' || coalesce(asked_by_name, '') || ':' || coalesce(seerr_request, 0) FROM movie_seerr_films ORDER BY position`)
+			`SELECT tmdb_key::text || ':' || state || ':' || seerr_status || ':' || coalesce(asked_by_name, '') || ':' || coalesce(seerr_request, 0) || ':' || coalesce(asked_seerr_user, 0) FROM movie_seerr_films ORDER BY position`)
 	}
 	before, err := read()
 	if err != nil {
 		return false, err
 	}
 	n := len(films)
-	ids, states, statuses, names, positions, requests := make([]int64, n), make([]string, n), make([]string, n), make([]string, n), make([]int32, n), make([]int64, n)
+	ids, states, statuses, names, positions, requests, users := make([]int64, n), make([]string, n), make([]string, n), make([]string, n), make([]int32, n), make([]int64, n), make([]int64, n)
 	for i, f := range films {
-		ids[i], states[i], statuses[i], positions[i], requests[i] = f.ID, f.State, f.Seerr, int32(i), f.RequestID
+		ids[i], states[i], statuses[i], positions[i], requests[i], users[i] = f.ID, f.State, f.Seerr, int32(i), f.RequestID, f.SeerrUser
 		if f.Name != nil {
 			names[i] = *f.Name
 		}
@@ -412,10 +415,10 @@ func replaceMirror(ctx context.Context, q store.Querier, films []mirrored, unrea
 		return false, err
 	}
 	if err := store.Exec(ctx, q, "fill mirrored movie films", `
-INSERT INTO movie_seerr_films (tmdb_key, state, seerr_status, asked_by_name, position, seerr_request)
-SELECT id, state, status, NULLIF(name, ''), position, NULLIF(request, 0)
-FROM unnest($1::bigint[], $2::text[], $3::text[], $4::text[], $5::int[], $6::bigint[]) AS want(id, state, status, name, position, request)`,
-		ids, states, statuses, names, positions, requests); err != nil {
+INSERT INTO movie_seerr_films (tmdb_key, state, seerr_status, asked_by_name, position, seerr_request, asked_seerr_user)
+SELECT id, state, status, NULLIF(name, ''), position, NULLIF(request, 0), NULLIF(seerr_user, 0)
+FROM unnest($1::bigint[], $2::text[], $3::text[], $4::text[], $5::int[], $6::bigint[], $7::bigint[]) AS want(id, state, status, name, position, request, seerr_user)`,
+		ids, states, statuses, names, positions, requests, users); err != nil {
 		return false, err
 	}
 	if _, err := store.ExecCount(ctx, q, "clear unread movie films", `DELETE FROM movie_seerr_unread`); err != nil {
@@ -462,4 +465,34 @@ SELECT EXISTS (SELECT 1 FROM movie_shelf_films s JOIN movie_films f ON f.tmdb_ke
 	}
 	return store.QueryOne(ctx, q, "check seeded sets", store.Value[bool], `
 SELECT EXISTS (SELECT 1 FROM movie_seerr_films m JOIN movie_films f ON f.tmdb_key = m.tmdb_key WHERE f.is_sample)`)
+}
+
+// seerrMapping is which person each mapped Seerr user is.
+func seerrMapping(ctx context.Context, q store.Querier) (map[int64]int64, error) {
+	type pair struct{ user, person int64 }
+	rows, err := store.QueryAll(ctx, q, "list seerr user mapping", func(row store.Row) (pair, error) {
+		var p pair
+		return p, row.Scan(&p.user, &p.person)
+	}, `SELECT seerr_user, person_id FROM movie_seerr_people`)
+	if err != nil {
+		return nil, err
+	}
+	out := make(map[int64]int64, len(rows))
+	for _, p := range rows {
+		out[p.user] = p.person
+	}
+	return out, nil
+}
+
+// mapSeerrPerson says the Seerr user is the person. store.ErrReferenced when
+// the person is gone.
+func mapSeerrPerson(ctx context.Context, q store.Querier, user, person int64) error {
+	return store.Exec(ctx, q, "map seerr user", `
+INSERT INTO movie_seerr_people (seerr_user, person_id) VALUES ($1, $2)
+ON CONFLICT (seerr_user) DO UPDATE SET person_id = EXCLUDED.person_id`, user, person)
+}
+
+// clearSeerrPerson takes the mapping of a Seerr user away; none is fine.
+func clearSeerrPerson(ctx context.Context, q store.Querier, user int64) error {
+	return store.Exec(ctx, q, "clear seerr user mapping", `DELETE FROM movie_seerr_people WHERE seerr_user = $1`, user)
 }
