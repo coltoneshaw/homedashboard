@@ -226,6 +226,8 @@
 <IconButton kind="soft" icon={IconPencil} label="Edit Winnie" onClick={edit} />
 <IconButton kind="soft" icon={IconFilter} label="Only mine" isActive={isMine} onClick={flip} />
 <IconButton kind="soft-danger" icon={IconTrash} label="Remove Winnie" />
+<IconButton kind="float" icon={IconPencil} label="Settings for Dinner" />
+<IconButton kind="float-danger" icon={IconTrash} label="Remove Dinner" />
 
 ### TextLink
 <TextLink component={Link} to="/today">Back to the wall</TextLink>
