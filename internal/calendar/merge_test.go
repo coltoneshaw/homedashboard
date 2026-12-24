@@ -23,9 +23,16 @@ func copyOn(id, feedID int64, person *int64, title string, start, end time.Time)
 }
 
 func merged(events ...event) []home.Event {
+	// Everyone these events name is in the family.
+	active := map[int64]bool{}
+	for i := range events {
+		if events[i].PersonID != nil {
+			active[*events[i].PersonID] = true
+		}
+	}
 	shownEvents := make([]home.Event, 0, len(events))
 	for i := range events {
-		shownEvents = append(shownEvents, shown(&events[i], local()))
+		shownEvents = append(shownEvents, shown(&events[i], local(), active))
 	}
 	return mergeSame(shownEvents)
 }

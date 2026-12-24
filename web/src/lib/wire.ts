@@ -596,6 +596,25 @@ export interface ChorePerson {
    */
   placeLastWeek?: number /* int */;
   /**
+   * CanTick is whether this reader may tick this person's jobs, from the
+   * rule the tick route enforces: a parent anyone's, a signed-in kid their
+   * own, a screen with nobody signed in anyone's (it asks who first). False
+   * for a service token, a sign-in linked to no person and a locked screen.
+   */
+  canTick: boolean;
+  /**
+   * StarsChange is this week's stars less last week's. It goes where
+   * StarsThisWeek goes and is left out with it.
+   */
+  starsChange?: number /* int */;
+  /**
+   * BehindNext is the person just above in the race and how many stars up
+   * they are. Left out for the person in first place, for a tie, when
+   * nobody has earned a star, when the reader may not see this person's
+   * race, and when the person above is one the reader may not see.
+   */
+  behindNext?: ChoreAhead;
+  /**
    * Weeks is the four weeks before this one, oldest first.
    */
   weeks?: ChoreWeek[];
@@ -611,7 +630,22 @@ export interface ChorePerson {
    */
   leftThisWeek: number /* int */;
   leftStars: number /* int */;
+  /**
+   * LeftToday is the jobs not done that are due today or were due before:
+   * every open daily job, and a weekly or one-off job on or past its day.
+   */
+  leftToday: number /* int */;
   jobs: ChoreItem[];
+}
+/**
+ * ChoreAhead is the person one step up the race: who, and by how many stars.
+ */
+export interface ChoreAhead {
+  personId: number /* int64 */;
+  /**
+   * Stars is how many more stars they have this week; always above zero.
+   */
+  stars: number /* int */;
 }
 /**
  * ChoreWinner is who earned the most stars in a week.
@@ -1020,6 +1054,154 @@ export interface StockQuotes {
   quotes: StockQuote[];
   updatedAt?: string;
   stale: boolean;
+}
+
+//////////
+// source: fitness.go
+
+/**
+ * FitnessPlanDay is one session a person plans for a day of every week.
+ * weekday is 1 for Monday to 7 for Sunday.
+ */
+export interface FitnessPlanDay {
+  weekday: number /* int */;
+  kind: 'run' | 'lift';
+}
+/**
+ * FitnessWorkout is one run or lift as a list and a day's cell show it.
+ * hundredthMiles, seconds and paceSeconds are sent for a run;
+ * liftCount and tenthPoundsLifted for a lift (the weight of every set times
+ * its reps).
+ */
+export interface FitnessWorkout {
+  id: number /* int64 */;
+  personId: number /* int64 */;
+  day: string;
+  kind: 'run' | 'lift';
+  title: string;
+  hundredthMiles?: number /* int */;
+  seconds?: number /* int */;
+  paceSeconds?: number /* int */;
+  liftCount?: number /* int */;
+  tenthPoundsLifted?: number /* int64 */;
+}
+/**
+ * FitnessSet is one set of a lift: how many reps at what weight.
+ */
+export interface FitnessSet {
+  reps: number /* int */;
+  tenthPounds: number /* int */;
+}
+/**
+ * FitnessLift is one exercise of a lift workout and its sets, in order.
+ */
+export interface FitnessLift {
+  name: string;
+  sets: FitnessSet[];
+}
+/**
+ * FitnessWorkoutDetail is one workout whole: a run's miles one by one and a
+ * lift's sets.
+ */
+export interface FitnessWorkoutDetail {
+  workout: FitnessWorkout;
+  splits: number /* int */[];
+  lifts: FitnessLift[];
+}
+/**
+ * FitnessWorkoutInput logs a run or a lift. A run needs hundredthMiles and
+ * seconds and may have splits; a lift needs lifts and nothing of a run.
+ */
+export interface FitnessWorkoutInput {
+  personId: number /* int64 */;
+  day: string;
+  kind: 'run' | 'lift';
+  title?: string;
+  hundredthMiles?: number /* int */;
+  seconds?: number /* int */;
+  splits?: number /* int */[];
+  lifts?: FitnessLift[];
+}
+/**
+ * FitnessPlanInput replaces a person's plan whole.
+ */
+export interface FitnessPlanInput {
+  days: FitnessPlanDay[];
+}
+/**
+ * FitnessPlan is a person's plan.
+ */
+export interface FitnessPlan {
+  personId: number /* int64 */;
+  days: FitnessPlanDay[];
+}
+/**
+ * FitnessDay is one day of a week: what is planned for it and what was done.
+ * A screen draws a planned kind with a workout of its kind as done, one
+ * without as still to do, and a day with neither as nothing planned.
+ */
+export interface FitnessDay {
+  day: string;
+  isToday: boolean;
+  planned: string[];
+  workouts: FitnessWorkout[];
+}
+/**
+ * FitnessLastWeek is how the week before went: one number.
+ */
+export interface FitnessLastWeek {
+  planned: number /* int */;
+  done: number /* int */;
+}
+/**
+ * FitnessPerson is one person's week. planned is how many sessions the plan
+ * has for the week and done how many of them were met: a session is met by
+ * any workout of its kind that week, and extras do not raise it. In a rest
+ * week (planned is 0) isOnPace is false and the screen says "Rest week".
+ */
+export interface FitnessPerson {
+  personId: number /* int64 */;
+  plan: FitnessPlanDay[];
+  days: FitnessDay[];
+  planned: number /* int */;
+  done: number /* int */;
+  isRestWeek: boolean;
+  isOnPace: boolean;
+  hundredthMiles: number /* int */;
+  lastWeek: FitnessLastWeek;
+}
+/**
+ * FitnessWeek is each person's week, for the parents the reader may see.
+ * isKept says there is more for the parents.
+ */
+export interface FitnessWeek {
+  weekOf: string;
+  people: FitnessPerson[];
+  isKept: boolean;
+}
+/**
+ * FitnessWorkouts is a list of workouts, newest first.
+ */
+export interface FitnessWorkouts {
+  workouts: FitnessWorkout[];
+  isKept: boolean;
+}
+/**
+ * FitnessStrength is the best and the latest weight of one lift for a person.
+ */
+export interface FitnessStrength {
+  personId: number /* int64 */;
+  lift: string;
+  bestTenthPounds: number /* int */;
+  lastTenthPounds: number /* int */;
+  lastDay: string;
+}
+/**
+ * FitnessStrengthList is every lift a reader may see.
+ */
+export interface FitnessStrengthList {
+  lifts: FitnessStrength[];
+  isKept: boolean;
 }
 
 //////////
@@ -2774,11 +2956,58 @@ export interface MoneyBudget {
    */
   biggestDays: MoneyBigDay[];
   /**
+   * Flow is money in against money out, this month and each month kept
+   * before it. Sent only to a reader a parent has given "Money in and
+   * out" (money.flow); anyone else's answer has no flow at all.
+   */
+  flow?: MoneyFlow;
+  /**
    * IsMoreForParents is true when a category with something to show was
    * left out for this reader, so an empty list can say it is not empty
-   * for the parents.
+   * for the parents. Money in and out says it by its absence (Flow).
    */
   isMoreForParents: boolean;
+}
+/**
+ * MoneyFlow is what went out of the budget as a share of what came in, for
+ * this month, with the months kept before it. Its amounts go to a parent
+ * only, even when someone else is shown the share.
+ */
+export interface MoneyFlow {
+  /**
+   * InOutPercent is this month's money out as a share of its money in: 100
+   * is all of it spent, more is more out than came in. Left out when
+   * nothing came in and nothing went out.
+   */
+  inOutPercent?: number /* int */;
+  /**
+   * InCents and OutCents are this month's money in and out. Parents only.
+   */
+  inCents?: number /* int64 */;
+  outCents?: number /* int64 */;
+  /**
+   * Months are the months kept, the oldest first and this month last, each
+   * with its share; a month with nothing in and nothing out is left out.
+   */
+  months: MoneyFlowMonth[];
+}
+/**
+ * MoneyFlowMonth is one month of MoneyFlow.
+ */
+export interface MoneyFlowMonth {
+  /**
+   * Month is the first day of the month, YYYY-MM-DD.
+   */
+  month: string;
+  /**
+   * InOutPercent is the month's money out as a share of its money in.
+   */
+  inOutPercent: number /* int */;
+  /**
+   * InCents and OutCents are the month's money in and out. Parents only.
+   */
+  inCents?: number /* int64 */;
+  outCents?: number /* int64 */;
 }
 /**
  * MoneyGoal is one savings goal and its pace, as shares of its target.
@@ -3083,6 +3312,18 @@ export interface MoneyCategoryKind {
    * what its target makes it.
    */
   chosen: 'target' | 'spending' | 'building';
+  /**
+   * QuietMonths is how many months in a row, this one included, nothing
+   * was spent from it, of the months kept.
+   */
+  quietMonths: number /* int */;
+  /**
+   * Quiet says it looks like money that builds up: spending money by its
+   * target that a parent has not sorted, with money in it, money set aside
+   * in those months and nothing spent for at least three. A parent
+   * confirms it with PUT kind building, or keeps it with spending.
+   */
+  quiet: boolean;
 }
 /**
  * MoneyCategoryKindInput is the body of PUT /api/v1/money/categories/{ref}/kind.
@@ -4809,12 +5050,12 @@ export interface ThemeRun {
   to: MonthDay;
 }
 /**
- * Theme is one of the looks the wall can be drawn with. What it looks like
- * is the design system's; the server keeps only when it runs.
+ * Theme is one of the looks the wall can be drawn with. A preset's look is
+ * the design system's, by its key; a custom theme brings its own.
  */
 export interface Theme {
   /**
-   * Key names the theme: "christmas".
+   * Key names the theme: "christmas", or "custom-3" for one a parent made.
    */
   key: string;
   /**
@@ -4822,6 +5063,80 @@ export interface Theme {
    * picked, and for Everyday, which shows when nothing else does.
    */
   run?: ThemeRun;
+  /**
+   * IsCustom is true for a theme a parent made by copying a preset.
+   */
+  isCustom: boolean;
+  /**
+   * Name is a custom theme's name. Left out for a preset, which the design
+   * system names.
+   */
+  name?: string;
+  /**
+   * CopiedFrom is the preset a custom theme was copied from.
+   */
+  copiedFrom?: string;
+  /**
+   * Look is what a custom theme is drawn with. Left out for a preset.
+   */
+  look?: ThemeLook;
+}
+/**
+ * ThemeLook is what a custom theme is drawn with, in the shape of a preset
+ * (web/src/shared/ds/theme/presets.ts). Every color is #rrggbb, lowercase,
+ * and every ten-shade color is ten of them, palest first. The server refuses
+ * a look whose words cannot be read.
+ */
+export interface ThemeLook {
+  /**
+   * Ground is the page in the light scheme.
+   */
+  ground: string;
+  /**
+   * Primary is dark surfaces, filled buttons and the hard shadow.
+   */
+  primary: string[];
+  /**
+   * Accent is the family color.
+   */
+  accent: string[];
+  /**
+   * Active is what is on or picked.
+   */
+  active: string[];
+  /**
+   * Banner is the header banner. Left out for a theme without one.
+   */
+  banner?: ThemeBanner;
+  /**
+   * Decoration is what is drawn along the top.
+   */
+  decoration: 'none' | 'lights';
+}
+/**
+ * ThemeBanner is a theme's header banner: its color and its greeting.
+ */
+export interface ThemeBanner {
+  fill: string[];
+  greeting: string;
+}
+/**
+ * ThemeCopyInput is the request body for POST /api/v1/themes: a preset
+ * copied into a custom theme, with the look the screen copied from it,
+ * changed or not.
+ */
+export interface ThemeCopyInput {
+  copiedFrom: string;
+  name: string;
+  look: ThemeLook;
+}
+/**
+ * ThemeCustomInput is the request body for PUT /api/v1/themes/{key}: a
+ * custom theme's name and look, whole.
+ */
+export interface ThemeCustomInput {
+  name: string;
+  look: ThemeLook;
 }
 /**
  * Themes is the response of GET /api/v1/themes: which theme the wall is
@@ -4839,7 +5154,8 @@ export interface Themes {
    */
   shown: string;
   /**
-   * Themes is every theme, Everyday first.
+   * Themes is every theme: the presets, Everyday first, then the custom
+   * ones, oldest first.
    */
   themes: Theme[];
 }
