@@ -45,7 +45,7 @@ describe('the Chores tiles and their headings', () => {
     async ({ widget, size, said }) => {
       show({ id: widget, widget, size });
       for (const words of said) {
-        expect((await screen.findAllByText(words)).length).toBeGreaterThan(0);
+        expect(await screen.findAllByText(words)).not.toHaveLength(0);
       }
       expect(screen.getAllByRole('heading').map((one) => one.tagName)).toEqual(['H1', 'H2']);
     },
