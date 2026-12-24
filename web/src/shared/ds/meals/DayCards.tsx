@@ -76,9 +76,15 @@ function FittedDays({
   const { ref, shown } = useFitting<HTMLDivElement>(1, signature, true, true);
   useFloor(ref, shown === null, signature, DAYS_LEAST);
   const count = shown ?? cards.length;
-  // The cards drawn run from the kept card on, starting earlier when the
+  const from = Math.max(0, keep);
+  // While every card is drawn to be measured, the kept card leads, so the
+  // fit and the floor are its row's: a taller row later in the week is never
+  // the one measured short.
+  const measured = [...cards.slice(from), ...cards.slice(0, from)];
+  // Then the cards drawn run from the kept card on, starting earlier when the
   // week ends first, so the kept one is drawn whenever any card is.
-  const start = Math.max(0, Math.min(keep, cards.length - count));
+  const start = Math.max(0, Math.min(from, cards.length - count));
+  const drawn = shown === null ? measured : cards.slice(start, start + count);
   return (
     <Box className={pick(classes, 'week')} data-fits>
       <Box
@@ -87,7 +93,7 @@ function FittedDays({
         aria-label={label}
         className={`${pick(fit, 'room')} ${pick(classes, 'days')}`}
       >
-        {cards.slice(start, start + count).map((card, at) => (
+        {drawn.map((card, at) => (
           <Box
             key={isValidElement(card) ? card.key : at}
             role="listitem"

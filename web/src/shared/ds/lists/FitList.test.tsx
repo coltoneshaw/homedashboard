@@ -292,6 +292,26 @@ it('a growing tile on a fitted board keeps its floor in a short room', () => {
   expect(box.parentElement?.style.minHeight).toBe(`${String(row + line)}px`);
 });
 
+// No tile is taller than a page: where the page cannot hold the floor, a
+// growing tile cannot grow to it, so no floor is kept and nothing is cut.
+it('a growing tile held short by the page keeps no floor', () => {
+  layout(50);
+  renderUi(
+    <div data-board>
+      <div data-tile>
+        <div data-grows>
+          <FitList label="The list" noun="jobs" items={lists.jobs} keyOf={(item) => item}>
+            {(item) => <Text>{item}</Text>}
+          </FitList>
+        </div>
+      </div>
+    </div>,
+  );
+  const box = screen.getByRole('list', { name: 'The list' });
+  expect(box.style.minHeight).toBe('');
+  expect(box.parentElement?.style.minHeight).toBe('');
+});
+
 // A row that marks itself (ListRow) inside a list that marks its rows
 // (FitList) is one list item, not one inside another.
 describe('a ListRow is one list item wherever it is drawn', () => {

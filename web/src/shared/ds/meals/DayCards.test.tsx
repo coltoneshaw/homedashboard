@@ -34,6 +34,50 @@ function Week({ keep, onMore }: { keep: number; onMore: () => void }) {
   );
 }
 
+const tall = new Set(['Fri 25', 'Sat 26', 'Sun 27']);
+
+/**
+The day a card is for, by its words.
+*/
+function dayOf(element: Element) {
+  return /^\w{3} \d\d/.exec(element.textContent)?.[0] ?? '';
+}
+
+/*
+jsdom has no layout: cards one under another, each `heightOf` its day, in a
+list `room` tall less the line and a gap when the line is drawn after it.
+*/
+function unevenLayout(room: number, heightOf: (day: string) => number) {
+  const rowsRoom = (rows: Element) =>
+    room - (rows.nextElementSibling?.hasAttribute('data-more') === true ? line + gap : 0);
+  vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockImplementation(function (
+    this: HTMLElement,
+  ) {
+    return this.getAttribute('role') === 'list' ? rowsRoom(this) : room;
+  });
+  vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (
+    this: HTMLElement,
+  ) {
+    const parent = this.parentElement;
+    if (parent && this.dataset['more'] !== undefined) {
+      const rows = this.previousElementSibling;
+      const top = rows ? rowsRoom(rows) + gap : 0;
+      return { top, bottom: top + line, height: line } as DOMRect;
+    }
+    if (parent && this.getAttribute('role') === 'listitem') {
+      const before = [...parent.children].slice(0, [...parent.children].indexOf(this));
+      const top = before.reduce((sum, card) => sum + heightOf(dayOf(card)), 0);
+      const height = heightOf(dayOf(this));
+      return { top, bottom: top + height, height } as DOMRect;
+    }
+    if (this.style.height === 'var(--wall-touch)') {
+      return { top: 0, bottom: line, height: line } as DOMRect;
+    }
+    const height = this.getAttribute('role') === 'list' ? rowsRoom(this) : room;
+    return { top: 0, bottom: height, height } as DOMRect;
+  });
+}
+
 // Cards two across, 40 tall a row in the layout jsdom is given.
 const rows = (count: number) => count * row + gap + line;
 
@@ -49,11 +93,34 @@ describe('the week in a tile of fixed height', () => {
     },
     // The week ends first: the cards start earlier, so today is still drawn.
     { name: 'today the last day', keep: 6, room: rows(1), shown: ['Sat 26', 'Sun 27'] },
+    // A week that does not hold today (findIndex gives -1): from its first day.
+    { name: 'a week without today', keep: -1, room: rows(1), shown: ['Mon 21', 'Tue 22'] },
   ])('draws whole cards and never leaves out today: $name', ({ keep, room, shown }) => {
     layout(room, { across: 2 });
     renderUi(<Week keep={keep} onMore={() => undefined} />);
     expect(drawn()).toEqual(shown);
     expect(screen.getByText(`+${String(week.length - shown.length)} more`)).toBeVisible();
+  });
+
+  // Cards one under another, each as tall as its own content: early days
+  // short (not planned), the last three tall (a picture). The fit is measured
+  // from today, so today's tall card is never measured short and left out.
+  it.each([
+    { name: 'today the first tall day', keep: 4, shown: ['Fri 25'], floor: 90 },
+    {
+      name: 'today a short day before the tall ones',
+      keep: 2,
+      shown: ['Wed 23', 'Thu 24'],
+      floor: 40,
+    },
+  ])('measures from today when the cards are uneven: $name', ({ keep, shown, floor }) => {
+    unevenLayout(130, (day) => (tall.has(day) ? 90 : 40));
+    renderUi(<Week keep={keep} onMore={() => undefined} />);
+    expect(drawn()).toEqual(shown);
+    // What the tile is asked for is today's row, not Monday's.
+    expect(screen.getByRole('list', { name: "The week's dinners" }).style.minHeight).toBe(
+      `${String(floor)}px`,
+    );
   });
 
   it('draws every card when they all fit, with no line', () => {

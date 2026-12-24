@@ -38,6 +38,21 @@ function isGrowing(list: HTMLElement, room: number): boolean {
 }
 
 /**
+Whether the tile a list is in can grow to give it `asked` pixels: the tile,
+with the list that tall, fits the board's page (the room, inside its edge).
+Off a board there is no page to fit.
+*/
+function canHold(list: HTMLElement, asked: number, room: number): boolean {
+  const page = list.closest<HTMLElement>('[data-board]');
+  const tile = list.closest('[data-tile]');
+  if (!page || !tile) return true;
+  const style = getComputedStyle(page);
+  const inside = page.clientHeight - pixels(style.paddingTop) - pixels(style.paddingBottom);
+  const rest = tile.getBoundingClientRect().height - room;
+  return rest + asked <= inside + 1;
+}
+
+/**
 How tall the "+N more" line is: a finger.
 */
 function lineHeight(list: HTMLElement): number {
@@ -85,8 +100,9 @@ export function useFloor(
       const line =
         within.length < drawn.length ? pixels(getComputedStyle(list).rowGap) + lineHeight(list) : 0;
       // A growing tile on a fitted board (data-grows) takes more rows for
-      // what it holds: the floor is what it asks for, so it is kept.
-      const isAsked = list.closest('[data-grows]') !== null;
+      // what it holds: the floor is what it asks for, so it is kept, where
+      // the tile can grow to hold it (no tile is taller than a page).
+      const isAsked = list.closest('[data-grows]') !== null && canHold(list, rows + line, room);
       const isRoomy = canGrow || isAsked || rows + line <= room + 1;
       floor.current = isRoomy ? { signature, rows, line } : { signature, rows: 0, line: 0 };
     }
