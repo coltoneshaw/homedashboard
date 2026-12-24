@@ -30,6 +30,22 @@ func TestTheSeedLooksLikeRealTraining(t *testing.T) {
 		t.Fatalf("only %d workouts seeded", len(history.Workouts))
 	}
 	now := apitest.Now.Format("2006-01-02")
+	notes, timed := 0, 0
+	for _, w := range history.Workouts {
+		if w.Note != "" {
+			notes++
+		}
+		for _, l := range detailOf(t, parent, w.ID).Lifts {
+			for _, st := range l.Sets {
+				if st.Seconds > 0 {
+					timed++
+				}
+			}
+		}
+	}
+	if notes == 0 || timed == 0 {
+		t.Errorf("the seed has %d notes and %d timed sets, want some of each so screens show them", notes, timed)
+	}
 	for _, w := range history.Workouts {
 		if w.Day > now {
 			t.Errorf("workout %d is on %s, after today", w.ID, w.Day)
