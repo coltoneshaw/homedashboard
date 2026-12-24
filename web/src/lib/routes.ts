@@ -82,6 +82,7 @@ import type {
   HouseSwitch,
   HouseThermostatInput,
   HouseThingInput,
+  HouseThingList,
   IdleAlbums,
   IdlePhotos,
   IdlePreview,
@@ -257,6 +258,7 @@ export interface Routes {
   'POST /house/scenes/{id}/run': { path: { id: string }; response: House };
   'PUT /house/speakers/{id}': { path: { id: string }; body: HouseSpeakerInput; response: House };
   'PUT /house/thermostat': { body: HouseThermostatInput; response: House };
+  'GET /house/things': { response: HouseThingList };
   'PUT /house/things/{id}': { path: { id: string }; body: HouseThingInput; response: House };
   'GET /idle/photos': { response: IdlePhotos };
   'GET /idle/settings': { response: IdleSettings };

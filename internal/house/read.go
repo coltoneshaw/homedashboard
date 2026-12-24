@@ -21,6 +21,8 @@ func (s *Service) registerRead(api huma.API) {
 			"read `isConnected` is false and every list is empty: that is an answer, not a refusal. `needsPin` on a thing says "+
 			"changing it asks for a parent's PIN; a parent chooses. Nothing here is an address: no camera's, and not Home Assistant's.")),
 		s.read)
+	s.registerPicture(api)
+	s.registerThings(api)
 }
 
 func (s *Service) read(ctx context.Context, _ *struct{}) (*houseOutput, error) {
