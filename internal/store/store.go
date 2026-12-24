@@ -137,7 +137,7 @@ type DB struct {
 	pool *pgxpool.Pool
 	clk  clock.Clock
 	sent *statementCount
-	// conn is how to open a connection of its own, outside the pool.
+	// direct is how to open a connection of its own, outside the pool.
 	direct *pgx.ConnConfig
 }
 

@@ -68,6 +68,7 @@ type Env struct {
 	cfg     config
 	serve   func(Parts) http.Handler
 	address string        // the database's, for a twin
+	bridged bool          // the bus is joined to the other copies
 	devices *atomic.Int64 // counts the devices and tokens made, shared with the twin (their names are rows in one database); tests may make them in parallel
 }
 
@@ -231,8 +232,11 @@ func (ts *Env) Twin(t *testing.T) *Env {
 	twin.family = ts.People(t)
 	// Both copies join the bridge, as the app does at start: an event
 	// published on one reaches the streams and sinks of the other.
-	ts.Bus.Bridge(t.Context(), ts.DB)
-	twin.Bus.Bridge(t.Context(), twin.DB)
+	if !ts.bridged {
+		ts.bridged = true
+		<-ts.Bus.Bridge(t.Context(), ts.DB, nil)
+	}
+	<-twin.Bus.Bridge(t.Context(), twin.DB, nil)
 	return twin
 }
 

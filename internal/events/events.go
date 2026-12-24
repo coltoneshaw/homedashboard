@@ -74,6 +74,8 @@ type Bus struct {
 	missed atomic.Bool
 	// retellEvery is how often a failed message is made up with a resync.
 	retellEvery time.Duration
+	// reconnectBase is the first wait before the listener tries again.
+	reconnectBase time.Duration
 }
 
 // NewBus builds a bus that stamps events from clk.
@@ -81,7 +83,7 @@ func NewBus(clk clock.Clock, log *slog.Logger) *Bus {
 	if log == nil {
 		log = slog.New(slog.DiscardHandler)
 	}
-	return &Bus{clk: clk, log: log, subs: map[chan Event]struct{}{}, origin: newUUID(), retellEvery: retellEvery}
+	return &Bus{clk: clk, log: log, subs: map[chan Event]struct{}{}, origin: newUUID(), retellEvery: retellEvery, reconnectBase: reconnectFirst}
 }
 
 // AddSink registers a sink for every later event.
@@ -169,5 +171,13 @@ func newUUID() string {
 func NewBusRetelling(clk clock.Clock, log *slog.Logger, every time.Duration) *Bus {
 	b := NewBus(clk, log)
 	b.retellEvery = every
+	return b
+}
+
+// NewBusReconnecting is NewBus with its own first wait before the listener
+// tries again, for a test that cannot wait seconds.
+func NewBusReconnecting(clk clock.Clock, log *slog.Logger, first time.Duration) *Bus {
+	b := NewBus(clk, log)
+	b.reconnectBase = first
 	return b
 }

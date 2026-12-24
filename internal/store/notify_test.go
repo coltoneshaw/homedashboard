@@ -40,7 +40,7 @@ func TestListenHearsWhatIsNotifiedOnItsOwnNamedConnection(t *testing.T) {
 		t.Fatal("nothing heard")
 	}
 
-	rows, err := db.RowsForTest(ctx, `SELECT application_name FROM pg_stat_activity WHERE application_name = 'homedashboard-bus'`)
+	rows, err := db.RowsForTest(ctx, `SELECT application_name FROM pg_stat_activity WHERE application_name = 'homedashboard-bus' AND datname = current_database()`)
 	if err != nil || len(rows) != 1 {
 		t.Fatalf("the listener's connection is not named: %v %v", rows, err)
 	}

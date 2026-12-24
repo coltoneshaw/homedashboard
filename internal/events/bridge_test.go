@@ -5,6 +5,7 @@ import (
 	"errors"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -65,8 +66,10 @@ func twoCopies(t *testing.T) (a, b *events.Bus, sinkA, sinkB *sink) {
 	sinkA, sinkB = &sink{}, &sink{}
 	a.AddSink(sinkA)
 	b.AddSink(sinkB)
-	a.Bridge(t.Context(), db)
-	b.Bridge(t.Context(), other)
+	upA := a.Bridge(t.Context(), db, nil)
+	upB := b.Bridge(t.Context(), other, nil)
+	<-upA
+	<-upB
 	return a, b, sinkA, sinkB
 }
 
@@ -152,11 +155,19 @@ type fake struct {
 	failSend error
 	listens  chan func(string)
 	fail     chan error
+	// refuse makes Listen fail before it is ready, counting the tries.
+	refuse     atomic.Bool
+	tries      atomic.Int64
+	slowNotify bool
 }
 
 func newFake() *fake { return &fake{listens: make(chan func(string), 8), fail: make(chan error, 8)} }
 
-func (f *fake) Notify(_ context.Context, _, payload string) error {
+func (f *fake) Notify(ctx context.Context, _, payload string) error {
+	if f.slowNotify {
+		<-ctx.Done()
+		return ctx.Err()
+	}
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	if f.failSend != nil {
@@ -167,6 +178,10 @@ func (f *fake) Notify(_ context.Context, _, payload string) error {
 }
 
 func (f *fake) Listen(ctx context.Context, _ string, ready func(), fn func(string)) error {
+	f.tries.Add(1)
+	if f.refuse.Load() {
+		return errors.New("connection refused")
+	}
 	ready()
 	f.listens <- fn
 	select {
@@ -186,8 +201,8 @@ func (f *fake) sentNow() []string {
 func TestBridgeEndsStreamsWhenTheListenerDropsAndListensAgain(t *testing.T) {
 	t.Parallel()
 	f := newFake()
-	bus := events.NewBus(clock.Fixed(at), nil)
-	bus.Bridge(t.Context(), f)
+	bus := events.NewBusReconnecting(clock.Fixed(at), nil, 20*time.Millisecond)
+	bus.Bridge(t.Context(), f, nil)
 	<-f.listens
 	ch, cancel := bus.Subscribe()
 	defer cancel()
@@ -207,7 +222,7 @@ func TestBridgeIgnoresWhatItDoesNotUnderstand(t *testing.T) {
 	t.Parallel()
 	f := newFake()
 	bus := events.NewBus(clock.Fixed(at), nil)
-	bus.Bridge(t.Context(), f)
+	bus.Bridge(t.Context(), f, nil)
 	hear := <-f.listens
 	ch, cancel := bus.Subscribe()
 	defer cancel()
@@ -231,7 +246,7 @@ func TestBridgeMakesUpAFailedMessageWithAResync(t *testing.T) {
 	f := newFake()
 	f.failSend = errors.New("database down")
 	bus := events.NewBusRetelling(clock.Fixed(at), nil, 50*time.Millisecond)
-	bus.Bridge(t.Context(), f)
+	bus.Bridge(t.Context(), f, nil)
 	ch, cancel := bus.Subscribe()
 	defer cancel()
 
@@ -273,4 +288,75 @@ func openSecond(t *testing.T, _ *store.DB, address string) *store.DB {
 	}
 	t.Cleanup(db.Close)
 	return db
+}
+
+func TestBridgeThatCannotConnectEndsNoStreamAndSaysTroubleOnceThenRecovery(t *testing.T) {
+	t.Parallel()
+	f := newFake()
+	f.refuse.Store(true)
+	bus := events.NewBusReconnecting(clock.Fixed(at), nil, 5*time.Millisecond)
+	var mu sync.Mutex
+	var said []events.State
+	ch, cancel := bus.Subscribe()
+	defer cancel()
+	ready := bus.Bridge(t.Context(), f, func(_ context.Context, s events.State, _ error) {
+		mu.Lock()
+		defer mu.Unlock()
+		said = append(said, s)
+	})
+
+	// Many failed tries, and the stream is never closed.
+	deadline := time.Now().Add(5 * time.Second)
+	for f.tries.Load() < 6 {
+		if time.Now().After(deadline) {
+			t.Fatal("it did not keep trying")
+		}
+		time.Sleep(5 * time.Millisecond)
+	}
+	select {
+	case _, open := <-ch:
+		t.Fatalf("a stream was touched while the listener could not connect (open %v)", open)
+	default:
+	}
+	mu.Lock()
+	if len(said) != 1 || said[0] != events.Trouble {
+		t.Fatalf("said %v, want Trouble once", said)
+	}
+	mu.Unlock()
+
+	f.refuse.Store(false)
+	select {
+	case <-ready:
+	case <-time.After(5 * time.Second):
+		t.Fatal("it did not connect once let through")
+	}
+	deadline = time.Now().Add(5 * time.Second)
+	for {
+		mu.Lock()
+		n := len(said)
+		mu.Unlock()
+		if n == 2 || time.Now().After(deadline) {
+			break
+		}
+		time.Sleep(5 * time.Millisecond)
+	}
+	mu.Lock()
+	defer mu.Unlock()
+	if len(said) != 2 || said[1] != events.Listening {
+		t.Fatalf("said %v, want Trouble then Listening", said)
+	}
+	quiet(t, ch)
+}
+
+func TestBridgeDoesNotHoldAWriteOnASlowDatabase(t *testing.T) {
+	t.Parallel()
+	f := newFake()
+	f.slowNotify = true
+	bus := events.NewBus(clock.Fixed(at), nil)
+	bus.Bridge(t.Context(), f, nil)
+	started := time.Now()
+	bus.Publish(t.Context(), events.Event{Type: "x", Topics: []string{"x"}})
+	if took := time.Since(started); took > 5*time.Second {
+		t.Fatalf("Publish waited %v on the database", took)
+	}
 }

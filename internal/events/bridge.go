@@ -19,8 +19,12 @@ const maxPayload = 7000
 // and every screen refetches.
 const ResyncType = "resync"
 
-// reconnectAfter is the wait before the listener connects again.
-const reconnectAfter = time.Second
+// reconnectFirst is the first wait before the listener connects again.
+const reconnectFirst = time.Second
+
+// notifyWithin bounds one notify: a slow database must not hold the write
+// that published. A miss is made up by the retell.
+const notifyWithin = 2 * time.Second
 
 // version is the shape of a message. A copy ignores a message of a version it
 // does not know, so two releases running side by side during a deploy never
@@ -54,14 +58,38 @@ type message struct {
 	Private bool     `json:"r,omitempty"`
 }
 
+// State is what a bridge tells its owner through OnChange.
+type State int
+
+const (
+	// Listening is: the copy hears the others again, after a Trouble.
+	Listening State = iota
+	// Trouble is: the copy could not listen several tries in a row, so it does
+	// not hear the other copies. Its own streams and writes still work.
+	Trouble
+)
+
+// failAfter is how many tries in a row may fail before Trouble is said.
+const failAfter = 3
+
+// reconnectMost is the longest wait between tries.
+const reconnectMost = 30 * time.Second
+
 // Bridge joins this bus to the other copies of the app through t until ctx
 // ends. A change published here is told to them, and what they publish is
-// heard by this bus's sinks and streams, except an echo of its own. When
-// the listening connection drops, every open stream ends (screens reconnect
+// heard by this bus's sinks and streams, except an echo of its own. When a
+// listen that was working drops, every open stream ends (screens reconnect
 // and refetch, as they do after any drop) and the listener connects again.
-// It returns once the first listen is in force, so an event published after
-// is not missed by the others; the loop runs in the background.
-func (b *Bus) Bridge(ctx context.Context, t Transport) {
+// A listener that cannot connect ends nothing: no stream has missed anything
+// it could have heard. Tries back off from one second to thirty and start
+// over once a listen works.
+//
+// Bridge does not wait: it returns a channel closed when the first listen is
+// in force, which a caller may wait on or ignore (a copy that starts before
+// it hears the others heals through the resync). After failAfter failed tries
+// in a row, onChange (which may be nil) is called with Trouble, and with
+// Listening when it works again.
+func (b *Bus) Bridge(ctx context.Context, t Transport, onChange func(ctx context.Context, state State, why error)) <-chan struct{} {
 	ready := make(chan struct{})
 	b.mu.Lock()
 	b.transport = t
@@ -79,32 +107,48 @@ func (b *Bus) Bridge(ctx context.Context, t Transport) {
 		}
 	}()
 	go func() {
-		first := true
+		first, troubled := true, false
+		fails, wait := 0, b.reconnectBase
 		for ctx.Err() == nil {
+			up := false
 			err := t.Listen(ctx, Channel, func() {
+				up = true
 				if first {
 					first = false
 					close(ready)
 				}
+				if troubled && onChange != nil {
+					onChange(ctx, Listening, nil)
+				}
+				troubled, fails, wait = false, 0, b.reconnectBase
 			}, func(p string) { b.heard(ctx, p) })
 			if ctx.Err() != nil {
 				return
 			}
-			b.log.Warn("events: the listening connection dropped", "error", err)
-			b.endStreams()
+			if up {
+				b.log.Warn("events: the listening connection dropped", "error", err)
+				b.endStreams()
+			} else {
+				fails++
+				if fails == 1 {
+					b.log.Warn("events: cannot listen for the other copies", "error", err)
+				}
+				if fails == failAfter && !troubled {
+					troubled = true
+					if onChange != nil {
+						onChange(ctx, Trouble, err)
+					}
+				}
+			}
 			select {
 			case <-ctx.Done():
 				return
-			case <-time.After(reconnectAfter):
+			case <-time.After(wait):
 			}
+			wait = min(wait*2, reconnectMost)
 		}
 	}()
-	select {
-	case <-ready:
-	case <-ctx.Done():
-	case <-time.After(10 * time.Second):
-		b.log.Warn("events: the listener is not up yet")
-	}
+	return ready
 }
 
 // endStreams closes every subscriber, as when one falls behind.
@@ -123,13 +167,17 @@ func (b *Bus) tell(ctx context.Context, t Transport, e Event) {
 	m := message{V: version, Origin: b.origin, Type: e.Type, Topics: e.Topics, Parents: e.Parents, People: e.People, Private: e.Private}
 	p, err := json.Marshal(m)
 	if err != nil || len(p) > maxPayload {
-		p, err = json.Marshal(message{V: version, Origin: b.origin, Type: ResyncType, Parents: e.Parents, People: e.People})
+		// Bare: a resync's audience is never read, and a long list is what
+		// may have made the message too large.
+		p, err = json.Marshal(message{V: version, Origin: b.origin, Type: ResyncType})
 		if err != nil {
 			b.log.Error("events: cannot encode for the other copies", "type", e.Type, "error", err)
 			return
 		}
 	}
-	if err := t.Notify(context.WithoutCancel(ctx), Channel, string(p)); err != nil {
+	sendCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), notifyWithin)
+	defer cancel()
+	if err := t.Notify(sendCtx, Channel, string(p)); err != nil {
 		b.missed.Store(true)
 		b.log.Error("events: could not tell the other copies", "type", e.Type, "error", err)
 	}
@@ -145,7 +193,9 @@ func (b *Bus) retell(ctx context.Context, t Transport) {
 	if err != nil {
 		return
 	}
-	if err := t.Notify(ctx, Channel, string(p)); err != nil {
+	sendCtx, cancel := context.WithTimeout(ctx, notifyWithin)
+	defer cancel()
+	if err := t.Notify(sendCtx, Channel, string(p)); err != nil {
 		return
 	}
 	b.missed.Store(false)
