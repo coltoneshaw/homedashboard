@@ -13,7 +13,14 @@ const PARENTS = 'Parents only';
 const EVERYONE = 'Everyone in the family';
 
 const fields: readonly FormField<Draft>[] = [
-  { kind: 'text', key: 'name', label: 'Name', isRequired: true, maxLength: 40 },
+  {
+    kind: 'text',
+    key: 'name',
+    label: 'Name',
+    description: '40 characters at most',
+    isRequired: true,
+    maxLength: 40,
+  },
   { kind: 'select', key: 'who', label: 'Who sees it', options: [PARENTS, EVERYONE] },
 ];
 
