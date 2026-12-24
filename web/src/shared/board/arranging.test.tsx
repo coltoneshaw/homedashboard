@@ -227,17 +227,15 @@ describe('Arranging a board', () => {
 
   it('opens the schedule only from More', async () => {
     await arrange();
-    expect(screen.queryByRole('dialog', { name: 'Schedule' })).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole('dialog', { name: 'When should this show?' }),
+    ).not.toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: 'More' }));
     const more = await screen.findByRole('menu');
     expect(within(more).getByText('Saved for every screen')).toBeVisible();
     expect(within(more).getByRole('menuitem', { name: 'Grid size: none' })).toBeVisible();
     await userEvent.click(within(more).getByRole('menuitem', { name: 'Schedule' }));
-    const panel = await screen.findByRole('dialog', { name: 'Schedule' });
-    expect(within(panel).getByLabelText('Today')).toBeVisible();
-    expect(
-      within(panel).getByRole('button', { name: 'Change when This page shows' }),
-    ).toBeVisible();
+    expect(await screen.findByRole('dialog', { name: 'When should this show?' })).toBeVisible();
   });
 });
 

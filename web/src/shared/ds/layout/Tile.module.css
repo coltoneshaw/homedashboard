@@ -35,7 +35,7 @@ has, so on a phone, where the grid is one column, every tile is one cell wide.
 }
 
 /* A tile that is off right now, kept on the board while arranging: faded, never dashed. */
-.tile[data-off] > * {
+.tile[data-unscheduled] > * {
   opacity: 0.6;
 }
 

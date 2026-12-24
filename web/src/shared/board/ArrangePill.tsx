@@ -19,7 +19,8 @@ import type { BoardSubject } from './frame';
 import { GridPicker } from './GridPicker';
 import { offeredOn } from './offers';
 import { useRegistry } from './registry';
-import { SchedulePanel } from './SchedulePanel';
+import { ScheduleDialog } from './ScheduleDialog';
+import { TileNames } from './TileNames';
 import { TilePicker } from './TilePicker';
 import type { Placement } from './widget';
 
@@ -118,7 +119,7 @@ bottom right corner, above the dock where a hand reaches it: Add a tile,
 More and Done, the one filled button. On a phone Add and More are icons,
 named for a screen reader. More holds the rare things: whether the
 arrangement was saved for every screen or is only on this one, the size of
-the grid, the schedule (opened only from here), and for a board that starts
+the grid, the schedule (a dialog, opened only from here), and for a board that starts
 from another the way to share its layout or go back to the start. Escape
 with no tile picked is Done.
 */
@@ -323,13 +324,25 @@ export function ArrangePill({
           How this board was arranged is forgotten, and it shows the layout it started with.
         </ConfirmDialog>
       ) : null}
-      <SchedulePanel
-        opened={isTiming}
-        onClose={() => {
-          setIsTiming(false);
-        }}
-        layout={layout}
-      />
+      {isTiming ? (
+        <TileNames items={layout.items} widgets={registry.widget}>
+          {(tiles) => (
+            <ScheduleDialog
+              subject="This whole view"
+              kind="view"
+              {...(layout.schedule && { schedule: layout.schedule })}
+              tiles={tiles}
+              onSave={(next) => {
+                layout.setSchedule(next);
+                setIsTiming(false);
+              }}
+              onClose={() => {
+                setIsTiming(false);
+              }}
+            />
+          )}
+        </TileNames>
+      ) : null}
       <GridPicker
         isOpen={isSizing}
         onClose={() => {
