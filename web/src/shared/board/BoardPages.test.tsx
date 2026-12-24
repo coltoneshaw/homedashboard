@@ -155,21 +155,27 @@ describe('BoardPages', () => {
     });
   });
 
+  const clockAndRex = [
+    { name: 'Clock', top: 0, tall: 290 },
+    { name: 'Rex', top: 300, tall: 590 },
+  ];
+
   // Rex is cut by the foot of page 1, so page 1 leaves it out; page 2 starts with it.
   it.each([
-    { page: 'Page 1 of 2', off: ['Rex'] },
-    { page: 'Page 2 of 2', off: ['Clock'] },
-  ])('draws only the whole tiles of $page', async ({ page, off }) => {
+    { page: 'Page 1 of 2', off: ['Rex'], tiles: clockAndRex },
+    { page: 'Page 2 of 2', off: ['Clock'], tiles: clockAndRex },
+    // Taller than the room (600px), Rex is never whole: it is drawn, not lost.
+    {
+      page: 'Page 1 of 2',
+      off: [],
+      tiles: [
+        { name: 'Clock', top: 0, tall: 290 },
+        { name: 'Rex', top: 300, tall: 700 },
+      ],
+    },
+  ])('draws only the whole tiles of $page: off $off', async ({ page, off, tiles }) => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
-    renderUi(
-      <Board
-        starts={[0, 300]}
-        tiles={[
-          { name: 'Clock', top: 0, tall: 290 },
-          { name: 'Rex', top: 300, tall: 590 },
-        ]}
-      />,
-    );
+    renderUi(<Board starts={[0, 300]} tiles={tiles} />);
     await userEvent.click(screen.getByRole('button', { name: page }));
     act(() => {
       vi.advanceTimersByTime(200);
@@ -217,5 +223,86 @@ describe('BoardPages', () => {
       expect(view.scrolled).toBe(300);
       expect(current()).toHaveAccessibleName('Page 2 of 2');
     });
+  });
+
+  // The rows settle after the first read (a tile grows, a row's height is
+  // worked out again): Savings moves up into a hole and Spending down past the
+  // page's foot. The marks follow, so the cut tile is not drawn.
+  it.each([
+    {
+      name: 'a tall tile pushed past the foot after the first read',
+      before: { Savings: 700, Spending: 300 },
+      after: { Savings: 300, Spending: 400 },
+      off: ['Spending'],
+    },
+    {
+      name: 'a tile moved below the page after the first read',
+      before: { Savings: 0, Spending: 300 },
+      after: { Savings: 0, Spending: 1300 },
+      off: ['Spending'],
+    },
+  ])('reads the whole tiles again when the rows settle: $name', ({ before, after, off }) => {
+    // Only what watches a tile or the grid hears it: the room itself keeps its size.
+    const watchers: { target: Element; fire: () => void }[] = [];
+    vi.stubGlobal(
+      'ResizeObserver',
+      class {
+        unobserve = vi.fn();
+        disconnect = vi.fn();
+        constructor(private readonly callback: () => void) {}
+        observe(target: Element) {
+          watchers.push({ target, fire: this.callback });
+        }
+      },
+    );
+    renderUi(
+      <Board
+        starts={[0, 300]}
+        tiles={[
+          { name: 'Savings', top: before.Savings, tall: 290 },
+          { name: 'Spending', top: before.Spending, tall: 290 },
+        ]}
+      />,
+    );
+    for (const [name, top] of Object.entries(after)) {
+      screen.getByText(name).dataset['at'] = String(top);
+    }
+    act(() => {
+      for (const { target, fire } of watchers) {
+        if (target instanceof HTMLElement && target.dataset['room'] === undefined) fire();
+      }
+    });
+    const hidden = ['Savings', 'Spending'].filter(
+      (name) => screen.getByText(name).dataset['off'] !== undefined,
+    );
+    expect(hidden).toEqual(off);
+    vi.unstubAllGlobals();
+  });
+
+  // The first read can come before the rows are laid out, when every line is
+  // at the top and the last page looks like the one showing. When the rows
+  // settle the page showing is read again: page 1.
+  it('reads the page showing again when the rows settle', () => {
+    const watchers: { target: Element; fire: () => void }[] = [];
+    vi.stubGlobal(
+      'ResizeObserver',
+      class {
+        unobserve = vi.fn();
+        disconnect = vi.fn();
+        constructor(private readonly callback: () => void) {}
+        observe(target: Element) {
+          watchers.push({ target, fire: this.callback });
+        }
+      },
+    );
+    const { container } = renderUi(<Board starts={[0, 1, 2]} />);
+    expect(current()).toHaveAccessibleName('Page 3 of 3');
+    const lines = [...container.querySelectorAll<HTMLElement>('[data-rest]')];
+    for (const [index, line] of lines.entries()) line.dataset['at'] = String(index * 600);
+    act(() => {
+      for (const { fire } of watchers) fire();
+    });
+    expect(current()).toHaveAccessibleName('Page 1 of 3');
+    vi.unstubAllGlobals();
   });
 });

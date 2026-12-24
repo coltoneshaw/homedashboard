@@ -52,13 +52,18 @@ export function useFitting<Element extends HTMLElement>(
     const box = reference.current;
     if (!box) return undefined;
     const watched = (isBoxed ? box.parentElement : null) ?? box;
+    // The tile it sits in too: a list as tall as the rows it shows does not
+    // grow when its tile does (the rows of a fitted board settle after the
+    // first fit), and a tile that grows has room for more.
+    const tile = box.closest<HTMLElement>('[data-tile]');
     const observer = new ResizeObserver(() => {
-      const now = `${watched.clientWidth}x${watched.clientHeight}`;
+      const now = `${watched.clientWidth}x${watched.clientHeight} ${String(tile?.clientHeight ?? 0)}`;
       if (now === size.current) return;
       size.current = now;
       setFit({ signature, level: 0, shown: null });
     });
     observer.observe(watched);
+    if (tile && tile !== watched) observer.observe(tile);
     const stop = afterFonts(() => {
       setFit({ signature, level: 0, shown: null });
     });

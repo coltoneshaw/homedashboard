@@ -1,6 +1,8 @@
 # The API scheme
 
-How the JSON API is shaped, and how to add to it. The machine-readable half is `api/openapi.json`, which is written from the routes and held current by a test; this is the half that says why and how. The boards endpoints (`internal/httpapi/routes_boards.go`) are the worked example throughout.
+How the JSON API is shaped, and how to add to it. The machine-readable half is `api/openapi.json`, which is written from the routes and held current by a test; this is the half that says why and how.
+
+**The list of routes is `api/openapi.json`, and `web/src/lib/routes.ts` is the same list as typed keys. This file is the scheme, not the list.** The routes it names are worked examples, and a module's own section names the ones it explains. To read the list: run `make openapi` to rewrite both from the code, then find an operation by its `operationId` (`list-people`, `get-board`), by its tag (the module's name: `Calendar`, `Chores`, `Boards`) or by its path. Each operation carries its summary, its inputs and the answers it can give. The boards endpoints (`internal/httpapi/routes_boards.go`) are the worked example throughout.
 
 ## 1. Where things live
 
@@ -37,7 +39,7 @@ An area's types are its own. A handler turns store types into wire types; a stor
 | `PUT` | replace the thing at this address, whole | 200 and the thing |
 | `DELETE` | remove it | 204 |
 
-There is no `PATCH`. A change sends the whole input again, so the server never guesses which fields were meant: a date or note left out is cleared.
+There is almost no `PATCH`. A change sends the whole input again, so the server never guesses which fields were meant: a date or note left out is cleared. The two exceptions are `PATCH /goals/{id}` and `PATCH /tasks/{id}`, which change only the fields they send.
 
 ## 3. Who may call
 
@@ -187,7 +189,7 @@ One chain, generated at each step and held current by a test, so the screen cann
 | The body | a struct in `internal/wire`, with its validation tags | written by hand; the handler converts the query's type to it |
 | The body, in TypeScript | `web/src/lib/wire.ts` | `make types` |
 | The operation: its path, parameters, body and answer | `api/openapi.json` | `make openapi`, from the routes as registered |
-| The operation, in TypeScript | `web/src/lib/routes.ts`: `'PUT /people/{id}': { path: { id: number }; body: PersonInput; response: PersonDetail }` | `make openapi` |
+| The operation, in TypeScript | `web/src/lib/routes.ts` (a route that answers bytes, such as a picture, has `response: Blob` and is listed in `BytesRoute`; `api()` takes `JsonRoute`, the rest): `'PUT /people/{id}': { path: { id: number }; body: PersonInput; response: PersonDetail }` | `make openapi` |
 | The call | `api('PUT /people/{id}', { path: { id }, body })` in a named hook | typed by the table |
 
 A route that does not exist, a missing path part, a body of the wrong shape and an answer read as the wrong type are compile errors. A body declared outside `internal/wire` cannot be typed, and the test that writes the table refuses it.
@@ -595,6 +597,22 @@ A module offers numbers as goals through `home.GoalOffer` (`docs/goals/architect
 **Hand entries.** An offer with `hand: none` keeps the number alone: `canLogByHand` is false, `POST /goals/{id}/entries` is 409 "This goal counts what another screen keeps.", and the goal sends no to-do. With `hand: beside` both count, and a new fed entry takes the place of the closest matching hand entry on its track and day (the earliest tick on a goal of days; otherwise the closest value within the offer's `Match`, by default the larger of one step and ten percent). That hand entry is voided with `isSuperseded`, and comes back if the fed entry goes. A live hand entry on a day a fed entry also counts is `isPossibleDuplicate`.
 
 **The job `goals.sources`** runs each minute. An event on the topic of a module that offers goals marks it, and a run reads that module's sources over the last 35 days. A module switched on or off marks every one, and every source is read over its whole range once an hour and after Goals starts, so an older change is copied within the hour. A read takes the source's row lock, asks the module in ranges of at most 400 days, refuses a whole answer that breaks the read contract (a day or person not asked for, a ref empty, too long or given twice, two readings of a level on one day, more than 5,000 readings, an unknown state, a detail over 512 bytes), and makes the goal's fed entries match it: written once per `(source, track, ref)`, changed in place, voided when gone; entries before the first day the module can answer are never voided. A run that changed an entry publishes `goals.sources.read` on `goals`, `todos` and `people`; a run that changed an entry or failed a read is logged (`goals`, kind `sources`) with counts by offer key and never a value or a pick. A failed read writes nothing and is tried again on the next run.
+
+### Skips, time away and the year grid
+
+A skipped window of a goal is neither a hit nor a miss: a streak runs through it and the pace leaves it out. There are two kinds, and both are rows of `goal_skips`.
+
+| Operation | Who | What |
+|---|---|---|
+| `POST /goal-skips` `{goalId, personId?, on, reason?}` | a parent | Skips the window of the goal that holds `on` (its day, week or month), past, today or to come; `personId` skips it for one owner of a goal tracked one each, left out for everyone on it. Answers 200 with the skip. 403 parent_needed for anyone else; 404 a goal the reader may not see; 409 "This goal is closed.", "That is skipped already." (a race of two answers one 200 and one 409, never a 500) and "That person is not here any more."; 422 "This goal has no week or month to skip.", "That is before this goal began.", "That person is not one this goal is for." and a reason over 80 characters once control and direction marks are dropped. Tells `goals.skip.added` on `goals`, `todos`, `people`. |
+| `DELETE /goal-skips/{id}` | a parent | Undo: a miss it covered is back on the next read. 404 a skip of a goal the reader may not see. Tells `goals.skip.removed`. |
+| `GET /goal-skips?goalId=` | anyone who may see the goal | The goal's skips by first day; the same list is `GoalDetail.skips`. |
+
+**What each reader is sent.** `reason` is sent to a parent only (empty to everyone else). A skip for a person who is not active is left out, and `createdById` is left out once its person is not active. `kind` is `skip` (a parent's) or `paused` (a gap Goals keeps when a module it reads could not answer; it has no person and no maker, and nothing writes one until the seam's lifecycle lands).
+
+**Time away is Chores' trips** (`home.ChoreSource.Travel`), read on each request and never stored or listed by Goals. A day counts as away for a track when everyone it waits on is away: the track's person on a goal tracked one each; every active owner on a shared number; every active person in the family on the household's. Away days widen to whole weeks for goals judged by the day or the week. Only days before today count: a trip from today on changes nothing any reader is sent, so no read says when the house will be empty. While Chores is off the platform calls none of its sources and nobody is away.
+
+**The year grid** is `GoalTrack.year`, sent with `span=year` or `span=all` to a goal judged by a day, week, month or longer. It has one mark per window, from the window that holds the day 52 weeks before this week's Monday to the last window that starts this week (a daily goal has 371). Weeks run Monday to Sunday and days are the household's. `mark` is `done`, `missed`, `streak_ended` (the miss that ended a run of two or more), `skipped`, `away` (a window wholly away and not skipped), `not_yet` (today's window and every later one, for every reader) or `before_start`. `inStreak` marks the done windows of the streak running now and `isToday` the window that holds today. `doneCount`, `missedCount` (with streak ends), `skippedCount` and `awayCount` count the marks, and `lostStreak` `{count, label}` is the newest streak a miss ended.
 
 ### Get-ahead steps are to-dos
 
