@@ -629,3 +629,45 @@ func TestSeeingTheLogNeverAsksForAPIN(t *testing.T) {
 		})
 	}
 }
+
+// A person who is not here any more has no log for anyone but a parent: for
+// everyone else the answer is the one for a person who never was, so 200
+// against 404 tells nobody they exist.
+func TestAnInactivePersonsLogIsAParentsAlone(t *testing.T) {
+	t.Parallel()
+	ts := newTestServer(t)
+	fi, wren := ts.Person(t, "Fi").ID, ts.Person(t, "Wren").ID
+	addLog(t, ts, store.PersonLogEntry{PersonID: wren, Title: "open"})
+	if err := store.Exec(t.Context(), ts.DB, "set inactive", `UPDATE people SET active = false WHERE id = $1`, wren); err != nil {
+		t.Fatal(err)
+	}
+	const never = 999999
+	for _, c := range []struct {
+		name string
+		as   func() *apitest.Client
+		// seen is whether the inactive person's log is sent.
+		seen bool
+	}{
+		{"a parent", func() *apitest.Client { return ts.AsParent(t) }, true},
+		{"the other parent", func() *apitest.Client { return ts.AsPerson(t, ts.Person(t, "Jo").ID) }, true},
+		{"an admin token", func() *apitest.Client { return ts.AsService(t, "admin") }, true},
+		{"Fi, a sibling", func() *apitest.Client { return ts.AsPerson(t, fi) }, false},
+		{"the bare wall", func() *apitest.Client { return ts.AsDevice(t) }, false},
+		{"a token that only reads", func() *apitest.Client { return ts.AsService(t, "read") }, false},
+		{"a token that writes", func() *apitest.Client { return ts.AsService(t, "write") }, false},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			t.Parallel()
+			client := c.as()
+			resp := apitest.Do(t, client, http.MethodGet, fmt.Sprintf("/api/v1/log?personId=%d", wren), nil)
+			if c.seen {
+				apitest.WantStatus(t, resp, http.StatusOK)
+			} else {
+				apitest.WantStatus(t, resp, http.StatusNotFound)
+			}
+			// The answer for an id nobody has.
+			gone := apitest.Do(t, client, http.MethodGet, fmt.Sprintf("/api/v1/log?personId=%d", never), nil)
+			apitest.WantStatus(t, gone, http.StatusNotFound)
+		})
+	}
+}

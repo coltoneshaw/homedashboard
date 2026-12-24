@@ -168,28 +168,40 @@ type photosOutput struct {
 }
 
 // visible reads the album and leaves out what the reader may not see: with
-// the album hidden, it is as if there were none.
-func (s *Service) visible(ctx context.Context, set Settings) (Album, error) {
+// the album hidden, it is as if there were none. It also says whether the
+// reader may see the album, which is the same as whether they may be sent
+// its name.
+func (s *Service) visible(ctx context.Context, set Settings) (Album, bool, error) {
 	src, err := s.source(ctx)
 	if err != nil {
-		return Album{}, err
+		return Album{}, false, err
 	}
 	album, err := src.Album(ctx, set.Album)
 	if err != nil {
-		return Album{}, fmt.Errorf("idle: album: %w", err)
+		return Album{}, false, fmt.Errorf("idle: album: %w", err)
 	}
 	sight, err := kit.Sees(ctx, s.deps.DB)
 	if err != nil {
-		return Album{}, fmt.Errorf("idle: album: %w", err)
+		return Album{}, false, fmt.Errorf("idle: album: %w", err)
 	}
 	chain := []string{thingPhotos}
 	if album.ID != "" {
 		chain = []string{albumThing(album.ID), thingPhotos}
 	}
 	if !sight.Can(true, chain...) {
-		return Album{State: StateNotFound, Name: album.Name}, nil
+		return Album{State: StateNotFound, Name: album.Name}, false, nil
 	}
-	return album, nil
+	return album, true, nil
+}
+
+// shown is the settings as the reader may be sent them: the album's name is
+// the thing a parent can hide, so it is left out for a reader who may not see
+// the album.
+func shown(set Settings, mayOpen bool) Settings {
+	if !mayOpen {
+		set.Album = ""
+	}
+	return set
 }
 
 func (s *Service) photos(ctx context.Context, _ *struct{}) (*photosOutput, error) {
@@ -197,11 +209,11 @@ func (s *Service) photos(ctx context.Context, _ *struct{}) (*photosOutput, error
 	if err != nil {
 		return nil, kit.Fail(ctx, s.deps.Log, err)
 	}
-	album, err := s.visible(ctx, set)
+	album, mayOpen, err := s.visible(ctx, set)
 	if err != nil {
 		return nil, kit.Fail(ctx, s.deps.Log, err)
 	}
-	out := wire.IdlePhotos{State: string(album.State), Photos: make([]wire.IdlePhoto, 0, len(album.Photos)), Settings: set}
+	out := wire.IdlePhotos{State: string(album.State), Photos: make([]wire.IdlePhoto, 0, len(album.Photos)), Settings: shown(set, mayOpen)}
 	if album.State != StatePlaceholder && album.State != StatePhotos {
 		out.Photos = []wire.IdlePhoto{}
 	} else {
@@ -246,7 +258,7 @@ func (s *Service) image(ctx context.Context, in *imageInput) (*imageOutput, erro
 	if err != nil {
 		return nil, kit.Fail(ctx, s.deps.Log, err)
 	}
-	album, err := s.visible(ctx, set)
+	album, _, err := s.visible(ctx, set)
 	if err != nil {
 		return nil, kit.Fail(ctx, s.deps.Log, err)
 	}
@@ -298,7 +310,11 @@ func (s *Service) getSettings(ctx context.Context, _ *struct{}) (*settingsOutput
 	if err != nil {
 		return nil, kit.Fail(ctx, s.deps.Log, err)
 	}
-	return &settingsOutput{Body: set}, nil
+	_, mayOpen, err := s.visible(ctx, set)
+	if err != nil {
+		return nil, kit.Fail(ctx, s.deps.Log, err)
+	}
+	return &settingsOutput{Body: shown(set, mayOpen)}, nil
 }
 
 type putSettingsInput struct {

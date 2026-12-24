@@ -62,12 +62,18 @@ type personLogOutput struct {
 }
 
 func (s *Server) getPersonLog(ctx context.Context, in *personLogInput) (*personLogOutput, error) {
-	if _, err := s.db.PersonGet(ctx, in.PersonID); err != nil {
+	person, err := s.db.PersonGet(ctx, in.PersonID)
+	if err != nil {
 		return nil, kit.Fail(ctx, s.log, err)
 	}
 	cut, err := s.logCut(ctx)
 	if err != nil {
 		return nil, kit.Fail(ctx, s.log, err)
+	}
+	// A person who is not here any more is no one's but a parent's to read:
+	// anyone else is told what they are told of a person who never was.
+	if !person.Active && !cut.sight.Parent() {
+		return nil, kit.Fail(ctx, s.log, store.ErrNotFound)
 	}
 	limit := in.Limit
 	if limit == 0 {
