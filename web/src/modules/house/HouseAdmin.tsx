@@ -70,7 +70,6 @@ export function HouseAdmin() {
             rows={list}
             rowKey={(thing) => thing.id}
             minWidth={420}
-            isStacking
             empty="Nothing from Home Assistant yet"
           />
         )}
