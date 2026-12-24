@@ -69,3 +69,11 @@ func init() {
 			VALUES ('Round trip lasagna', 'Freezer', 2, TRUE, $1, $1)`, foundationAt)
 	})
 }
+
+func init() {
+	registerRoundTrip("79_meal_recipe_servings_unknown", func(ctx context.Context, t *testing.T, db *store.DB) {
+		t.Helper()
+		foundationExec(ctx, t, db, `
+			INSERT INTO meal_recipes (title, servings, created_at, updated_at) VALUES ('Round trip no servings', NULL, $1, $1)`, foundationAt)
+	})
+}

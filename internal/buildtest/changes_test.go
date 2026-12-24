@@ -179,7 +179,9 @@ func TestCIChangesCoversWhatTestsRead(t *testing.T) {
 		// .go files outside web: all are under internal/ and cmd/, and a .go
 		// file anywhere else is not on the filter's list.
 		"internal/dates/american_test.go": nil,
-		"internal/goals/names_test.go":    {"web/src/lib/x.ts", "web/src/test/x.ts", "api/openapi.json"},
+		// Every .go file under internal/ and cmd/, for home.Refused literals.
+		"internal/kit/fail_test.go":    nil,
+		"internal/goals/names_test.go": {"web/src/lib/x.ts", "web/src/test/x.ts", "api/openapi.json"},
 		// Built with -tags composesmoke, run by the compose job.
 		"internal/composesmoke/smoke_test.go": {"deploy/compose.yml", "deploy/compose.staging.yml"},
 	}

@@ -97,6 +97,12 @@ export interface Board {
    */
   canArrange: boolean;
   /**
+   * IsLocked is true on a person's page (me.<id>) a parent has locked, for
+   * every reader of it; false on any other board. A parent sets it with
+   * boardLocked on the person (PUT /people/{id}).
+   */
+  isLocked: boolean;
+  /**
    * SavedAt is when the arrangement was last saved, in UTC. Left out for a
    * board nobody has arranged.
    */
@@ -2258,9 +2264,9 @@ export interface MealRecipeSummary {
   prepMin: number /* int */;
   cookMin: number /* int */;
   /**
-   * Servings is how many it makes.
+   * Servings is how many it makes. Left out when the recipe does not say.
    */
-  servings: number /* int */;
+  servings?: number /* int */;
   note: string;
   /**
    * Description is the recipe's own words about it.
@@ -2343,9 +2349,11 @@ export interface MealRecipe extends MealRecipeSummary {
   /**
    * BaseServings is how many the recipe itself makes. Servings, from the
    * summary, is how many the quantities are for: the servings asked, or the
-   * same as BaseServings.
+   * same as BaseServings. Both are left out when the recipe does not say
+   * how many it serves; then the quantities are as the recipe wrote them
+   * and servings asked for is ignored.
    */
-  baseServings: number /* int */;
+  baseServings?: number /* int */;
   /**
    * PhotoFullURL is the larger picture: PhotoURL's route with size=full and
    * the same v. A screen uses both addresses as sent. Left out with no
