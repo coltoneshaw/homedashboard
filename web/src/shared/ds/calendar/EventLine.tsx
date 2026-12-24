@@ -5,7 +5,6 @@ import { Text } from '../base/Text';
 import { pick } from '../internal/pick';
 import { PersonDots } from '../people/PersonDots';
 import classes from './EventLine.module.css';
-import press from '../internal/press.module.css';
 
 /**
 What kind of date that matters a line is, which picks its icon: a special
@@ -101,7 +100,6 @@ export function EventLine({
   return onPick ? (
     <UnstyledButton
       {...look}
-      className={`${look.className} ${pick(press, 'tall')}`}
       onClick={() => {
         onPick(line.id);
       }}
