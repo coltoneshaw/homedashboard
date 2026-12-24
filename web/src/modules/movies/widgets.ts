@@ -1,10 +1,10 @@
 import { defineSheet, defineWidget, noSettings } from '@/shared/board';
 import { ComingPreview, HomeShelfPreview, NewShelfPreview, WaitingPreview } from './ServerShelf';
+import { FridayPreview, FridayTile } from './FridayTile';
 import { SearchTile } from './SearchTile';
 import {
   ComingTile,
   FilmSheet,
-  FridayTile,
   HomeShelfTile,
   NewShelfTile,
   ShelfSheet,
@@ -17,6 +17,9 @@ export const fridayWidget = defineWidget({
   sizes: ['2x2', '2x1', '1x2', '3x2'],
   parse: noSettings,
   Component: FridayTile,
+  Preview: FridayPreview,
+  // What the server sends before anything is picked.
+  emptyState: { 'GET /movies/friday': () => ({ on: '', isPicked: false }) },
 });
 
 export const waitingWidget = defineWidget({

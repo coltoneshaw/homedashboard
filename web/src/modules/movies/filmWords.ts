@@ -22,8 +22,7 @@ export function runtimeWords(minutes: number): string {
 }
 
 /**
-The film sheet's subject is a server film id when it is all digits. A sample
-film's id is a word, such as "toy-story".
+The film sheet's subject is a server film id when it is all digits.
 */
 export function serverFilmId(subject: string | undefined): number | undefined {
   return subject !== undefined && /^\d+$/.test(subject) ? Number(subject) : undefined;
