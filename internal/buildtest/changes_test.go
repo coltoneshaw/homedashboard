@@ -191,6 +191,8 @@ func TestCIChangesCoversWhatTestsRead(t *testing.T) {
 		"web/src/shared/ds/layout/WallScreen.test.tsx":     {"web/src/shared/ds/layout/WallScreen.module.css", "web/index.html"},
 		// Every source file under web/src.
 		"web/src/lib/activity.test.ts": {"web/src/app/x.ts", "web/src/modules/x/x.tsx", "web/src/shared/x.ts"},
+		// Every source file under web/src, to find who names willAsk.
+		"web/src/lib/willAsk.test.ts": {"web/src/app/x.ts", "web/src/modules/x/x.tsx", "web/src/shared/x.ts"},
 		// Files under web/src, by path from it.
 		"web/src/app/tileChecklist.test.tsx": {"web/src/app/x.tsx", "web/src/modules/x/x.tsx"},
 	}
