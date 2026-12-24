@@ -3,6 +3,7 @@ import { Button } from '../base/Button';
 import { Text } from '../base/Text';
 import { Title } from '../base/Title';
 import { pick } from '../internal/pick';
+import { useDropsWhenCut } from '../layout/useDropsWhenCut';
 import { useFitting } from '../layout/useFitting';
 import { Tile } from '../layout/Tile';
 import fit from '../layout/fit.module.css';
@@ -74,10 +75,15 @@ export function DinnerBlock({
   onRecipe,
   onPlan,
 }: DinnerBlockProperties) {
+  // The button under it all: the tile opens the recipe too, so when the tile is
+  // too short for the cook line and the button, the button goes, whole.
+  const { ref: columnRef, isShown: isButtonShown } = useDropsWhenCut<HTMLDivElement>(
+    `${title ?? ''}${cook?.name ?? ''}${serveTime ?? ''}${String(prep?.length ?? 0)}${String(Boolean(onRecipe))}`,
+  );
   // What there is room for beside the name: the sides, then the facts.
   const { ref, shown } = useFitting<HTMLDivElement>(
     1,
-    `${title ?? ''}${sides.join(',')}${facts.join(',')}`,
+    `${title ?? ''}${sides.join(',')}${facts.join(',')}${String(isButtonShown)}`,
     false,
   );
   const extras = [
@@ -112,7 +118,7 @@ export function DinnerBlock({
             />
           </Box>
         ) : null}
-        <Stack gap="sm" flex={1} mih={0} miw={0}>
+        <Stack gap="sm" flex={1} mih={0} miw={0} ref={columnRef}>
           <Group gap="sm" wrap="nowrap" justify="space-between" align="flex-start">
             <Title
               order={2}
@@ -134,18 +140,20 @@ export function DinnerBlock({
               {...(onPrepToggle ? { onPrepToggle } : {})}
             />
           ) : null}
-          <Group gap="sm" align="center">
-            {title && onRecipe ? (
-              <Button kind="family" onClick={onRecipe}>
-                Recipe
-              </Button>
-            ) : null}
-            {!title && onPlan ? (
-              <Button kind="family" onClick={onPlan}>
-                Pick a dinner
-              </Button>
-            ) : null}
-          </Group>
+          {isButtonShown ? (
+            <Group gap="sm" align="center">
+              {title && onRecipe ? (
+                <Button kind="family" onClick={onRecipe}>
+                  Recipe
+                </Button>
+              ) : null}
+              {!title && onPlan ? (
+                <Button kind="family" onClick={onPlan}>
+                  Pick a dinner
+                </Button>
+              ) : null}
+            </Group>
+          ) : null}
         </Stack>
       </Group>
     </Tile>
