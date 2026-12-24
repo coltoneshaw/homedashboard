@@ -2477,7 +2477,7 @@ export interface AddMealGrocery {
 export interface MealStockItem {
   id: number /* int64 */;
   name: string;
-  place: string;
+  place: 'Freezer' | 'Fridge' | 'Pantry';
   count: number /* int */;
   isMeal: boolean;
 }
@@ -2493,7 +2493,7 @@ export interface MealStockList {
  */
 export interface AddMealStock {
   name: string;
-  place?: string;
+  place?: 'Freezer' | 'Fridge' | 'Pantry';
   count?: number /* int */;
   isMeal?: boolean;
 }

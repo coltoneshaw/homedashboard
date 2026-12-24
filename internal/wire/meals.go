@@ -187,7 +187,7 @@ type AddMealGrocery struct {
 type MealStockItem struct {
 	ID     int64  `json:"id"`
 	Name   string `json:"name"`
-	Place  string `json:"place" enum:"Freezer,Fridge,Pantry"`
+	Place  string `json:"place" enum:"Freezer,Fridge,Pantry" tstype:"'Freezer' | 'Fridge' | 'Pantry'"`
 	Count  int    `json:"count" minimum:"0" maximum:"999"`
 	IsMeal bool   `json:"isMeal"`
 }
@@ -201,7 +201,7 @@ type MealStockList struct {
 // left out, Count is 1, IsMeal false.
 type AddMealStock struct {
 	Name   string `json:"name" minLength:"1" maxLength:"80"`
-	Place  string `json:"place,omitempty" enum:"Freezer,Fridge,Pantry"`
+	Place  string `json:"place,omitempty" enum:"Freezer,Fridge,Pantry" tstype:"'Freezer' | 'Fridge' | 'Pantry'"`
 	Count  int    `json:"count,omitempty" minimum:"1" maximum:"999"`
 	IsMeal bool   `json:"isMeal,omitempty"`
 }
