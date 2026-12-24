@@ -347,7 +347,7 @@ func (s *Service) log(ctx context.Context, in *logInput) (*logOutput, error) {
 	}
 	w, err := createWorkout(ctx, s.deps.DB, n, s.deps.Clock.Now())
 	if err != nil {
-		return fail(fmt.Errorf("fitness: log: %w", err))
+		return fail(regularGone(n, fmt.Errorf("fitness: log: %w", err)))
 	}
 	title := "Logged a lift"
 	if w.Kind == kindRun {
@@ -472,7 +472,7 @@ func (s *Service) edit(ctx context.Context, in *editInput) (*logOutput, error) {
 		return nil
 	})
 	if err != nil {
-		return fail(fmt.Errorf("fitness: edit: %w", err))
+		return fail(regularGone(n, fmt.Errorf("fitness: edit: %w", err)))
 	}
 	title := "Changed a lift"
 	if w.Kind == kindRun {
@@ -484,6 +484,16 @@ func (s *Service) edit(ctx context.Context, in *editInput) (*logOutput, error) {
 		return fail(err)
 	}
 	return &logOutput{Body: out}, nil
+}
+
+// regularGone answers a write that named a regular workout taken away between
+// the check and the write (the foreign key refuses it) with the sentence for a
+// regular that is not there. Any other error passes through.
+func regularGone(n newWorkout, err error) error {
+	if n.RegularID != nil && errors.Is(err, store.ErrReferenced) {
+		return kit.Invalid(sentenceRegularNotYou)
+	}
+	return err
 }
 
 // nameRegular says which regular workout a workout is, when it says: it must
