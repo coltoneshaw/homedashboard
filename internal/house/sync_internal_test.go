@@ -21,6 +21,16 @@ func TestWhatHomeAssistantSaysIsCleanedAndKept(t *testing.T) {
 	heat := 70.0
 	noInside := named("climate.upstairs", "heat", "Upstairs")
 	noInside.Attrs.Target = &heat
+	inside, cool, warm, wild, wildLow := 68.0, 7.0, 35.0, 9999.0, -9999.0
+	ranged := func(id string, low, high *float64) Entity {
+		e := named(id, "heat", "Heat")
+		e.Attrs.Target, e.Attrs.Current = &heat, &inside
+		e.Attrs.MinTemp, e.Attrs.MaxTemp = low, high
+		return e
+	}
+	rangeIs := func(low, high int) func(device) bool {
+		return func(d device) bool { return *d.Low == low && *d.High == high }
+	}
 
 	for _, tc := range []struct {
 		name     string
@@ -56,6 +66,12 @@ func TestWhatHomeAssistantSaysIsCleanedAndKept(t *testing.T) {
 		{"a garage cover that is opening is open", garage, nil, "Garage", true, func(d device) bool { return d.IsOn && d.NeedsPin }},
 		{"a cover that is not a garage is left out", blind, nil, "", false, nil},
 		{"a climate without its numbers is left out", noInside, nil, "", false, nil},
+		{"a range of its own is kept", ranged("climate.a", &cool, &warm), nil, "Heat", true, rangeIs(7, 35)},
+		{"no range is the default", ranged("climate.b", nil, nil), nil, "Heat", true, rangeIs(50, 90)},
+		{"only a minimum is the default", ranged("climate.c", &cool, nil), nil, "Heat", true, rangeIs(50, 90)},
+		{"only a maximum is the default", ranged("climate.d", nil, &warm), nil, "Heat", true, rangeIs(50, 90)},
+		{"a range that runs backwards is the default", ranged("climate.e", &warm, &cool), nil, "Heat", true, rangeIs(50, 90)},
+		{"a wild range is held to the schema's", ranged("climate.f", &wildLow, &wild), nil, "Heat", true, rangeIs(-50, 150)},
 		{"a sensor nobody named is left out", named("binary_sensor.motion", "on", "Motion"), nil, "", false, nil},
 		{"another kind is left out", named("sensor.power", "12", "Power"), nil, "", false, nil},
 		{"an id with a control character is left out", named("light.k\n", "on", "Lamp"), nil, "", false, nil},
