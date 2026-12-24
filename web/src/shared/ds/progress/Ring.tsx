@@ -1,6 +1,7 @@
 import { DonutChart } from '@mantine/charts';
 import { Box } from '@mantine/core';
 import { useElementSize } from '@mantine/hooks';
+import { clampPercent } from '@/lib/math';
 import { Text } from '../base/Text';
 import { pick } from '../internal/pick';
 import classes from './Ring.module.css';
@@ -30,7 +31,7 @@ A ring that fills as a goal gets closer, with the percentage in the middle.
 Good for a goal shown small, and for money: it says how far, never how much.
 */
 export function Ring({ value, label, color = 'var(--mantine-color-text)' }: RingProperties) {
-  const shown = Math.max(0, Math.min(value, 100));
+  const shown = clampPercent(value);
   const { ref, width, height } = useElementSize();
   const across = Math.floor(Math.min(width, height)) || UNMEASURED;
   return (

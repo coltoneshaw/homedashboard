@@ -39,7 +39,7 @@ export { ListRow } from './lists/ListRow';
 export { RowList } from './lists/RowList';
 export { FitList } from './lists/FitList';
 export { rowsForSize } from './lists/rowsForSize';
-export { countOf } from './lists/countOf';
+export { countOf } from '@/lib/words';
 export { CategoryBars } from './lists/CategoryBars';
 
 // Navigation: choosing a view and stepping through time in a page header.
@@ -57,6 +57,7 @@ export { TileFrameContext } from './layout/tileFrame';
 export type { TileFrame } from './layout/tileFrame';
 export { everySize, tileSpan } from './layout/tileSize';
 export type { TileSize } from './layout/tileSize';
+export { PageDots } from './layout/PageDots';
 export { TileGrid } from './layout/TileGrid';
 export { Dock } from './layout/Dock';
 export type { DockItem } from './layout/Dock';

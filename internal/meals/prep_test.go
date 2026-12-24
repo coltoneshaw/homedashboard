@@ -433,3 +433,31 @@ func TestTwoRequestsPlanningANewDayLeaveOneSetOfSteps(t *testing.T) {
 		t.Errorf("steps = %v, want three", texts(got))
 	}
 }
+
+// TestAStepTellsTheTodosAndTheMealsWhateverIsDoneToIt holds that giving, ticking
+// and un-ticking a step each publish both the to-do list and the dinner's own
+// topic, so the dinner sheet and the Tonight tile follow.
+func TestAStepTellsTheTodosAndTheMealsWhateverIsDoneToIt(t *testing.T) {
+	t.Parallel()
+	w := newPrepWorld(t)
+	step := w.plan(t, 4, wire.SetMealPlanDay{RecipeID: &w.recipe})[0].ID
+	published := w.env.Published(t)
+	_ = published()
+	tests := []struct {
+		name   string
+		method string
+		path   string
+		body   any
+		want   string
+	}{
+		{"it is given to a person", http.MethodPut, givePath(step), wire.GiveMealPrep{PersonID: &w.fi}, "meals.prep.given: meals,todos,people"},
+		{"it is ticked", http.MethodPut, tickPath(step), nil, "meals.prep.ticked: meals,todos,people"},
+		{"it is taken back", http.MethodDelete, tickPath(step), nil, "meals.prep.unticked: meals,todos,people"},
+	}
+	for _, tt := range tests {
+		apitest.WantStatus(t, apitest.Do(t, w.parent, tt.method, tt.path, tt.body), http.StatusOK)
+		if got := published(); !slices.Contains(got, tt.want) {
+			t.Errorf("%s: told %v, want %q", tt.name, got, tt.want)
+		}
+	}
+}

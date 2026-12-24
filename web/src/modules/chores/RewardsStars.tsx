@@ -5,6 +5,7 @@ import { useFamily, useSession } from '@/shared/board';
 import { Badge, Button, Callout, ConfirmDialog, DataTable, Form, Text, Title } from '@/shared/ds';
 import type { FormField } from '@/shared/ds';
 import { QueryState } from '@/shared/ui/QueryState';
+import { countOf } from '@/lib/words';
 import { whenWords } from '@/lib/dates';
 import type { Redemption, StarEntry, StarRules } from '@/lib/wire';
 import { useRedemptions } from './api/useRedemptions';
@@ -128,8 +129,7 @@ What the button will do, in the words of the form: "Add 5 stars", "Take out 1 st
 */
 function adjustWords(draft: AdjustDraft): string {
   const verb = draft.way === 'take' ? 'Take out' : 'Add';
-  if (Number.isNaN(draft.amount)) return verb;
-  return `${verb} ${String(draft.amount)} ${draft.amount === 1 ? 'star' : 'stars'}`;
+  return Number.isNaN(draft.amount) ? verb : `${verb} ${countOf(draft.amount, 'star')}`;
 }
 
 const adjustFields: readonly FormField<AdjustDraft>[] = [

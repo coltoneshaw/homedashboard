@@ -2,7 +2,7 @@ import { screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 import type { IdleSettings, SettingsInput } from '@/lib/wire';
-import { renderUi, stubApi } from '@/test/renderUi';
+import { refuse, renderUi, stubApi } from '@/test/renderUi';
 import { idleSettings, settings } from '@/test/wireFixtures';
 import { ScreensAdmin } from './ScreensAdmin';
 
@@ -12,7 +12,11 @@ const DIM = 'Dim photos to (percent)';
 /**
 The household's settings as the server keeps them, and every change sent.
 */
-function householdServer() {
+function householdServer(refusing?: {
+  route: 'PUT /settings' | 'PUT /idle/settings';
+  status: number;
+  sentence: string;
+}) {
   let held = settings({
     timezone: 'Europe/Dublin',
     resetWeekday: 1,
@@ -25,12 +29,15 @@ function householdServer() {
   stubApi({
     'GET /idle/settings': () => idle,
     'PUT /idle/settings': ({ body }) => {
+      if (refusing?.route === 'PUT /idle/settings')
+        return refuse(refusing.status, refusing.sentence);
       sentIdle.push(body);
       idle = body;
       return idle;
     },
     'GET /settings': () => held,
     'PUT /settings': ({ body }) => {
+      if (refusing?.route === 'PUT /settings') return refuse(refusing.status, refusing.sentence);
       sent.push(body);
       held = { ...held, ...body };
       return held;
@@ -83,4 +90,25 @@ describe('ScreensAdmin', () => {
     expect(server.sent).toEqual([]);
     expect(server.sentIdle).toEqual([]);
   });
+
+  it.each([
+    ['PUT /settings', LABEL, '45', 403, 'This needs a parent.'],
+    ['PUT /settings', LABEL, '45', 422, 'Idle seconds are out of range.'],
+    ['PUT /idle/settings', DIM, '25', 403, 'This needs a parent.'],
+    ['PUT /idle/settings', DIM, '25', 422, 'Dim must be from 10 to 100.'],
+  ] as const)(
+    'shows the server sentence when %s answers %s %i',
+    async (route, label, typed, status, sentence) => {
+      const server = householdServer({ route, status, sentence });
+      renderUi(<ScreensAdmin />, { surface: 'admin', route: '/admin/screens' });
+      const field = await screen.findByRole('textbox', { name: label });
+      await userEvent.clear(field);
+      await userEvent.type(field, typed);
+      await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+      expect(await screen.findByText(sentence)).toBeVisible();
+      expect(screen.queryByText('Saved')).toBeNull();
+      expect(server.sent).toEqual([]);
+      expect(server.sentIdle).toEqual([]);
+    },
+  );
 });

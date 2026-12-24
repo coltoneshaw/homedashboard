@@ -33,12 +33,8 @@ func ListTodos(ctx context.Context, d Deps, q TodoQuery, source string) ([]Todo,
 		personOrder[people[i].ID] = i
 	}
 
-	live, err := liveSources(ctx, d)
-	if err != nil {
-		return nil, fmt.Errorf("home: list todos: %w", err)
-	}
 	var out []Todo
-	for _, src := range live {
+	for _, src := range sources(d) {
 		if source != "" && src.Key() != source {
 			continue
 		}
@@ -73,32 +69,13 @@ func orderOf[K comparable](order map[K]int, key K) int {
 	return len(order)
 }
 
+// sources is every to-do source. One of a module a parent switched off is
+// still here and answers nothing: internal/modules gates it.
 func sources(d Deps) []TodoSource {
 	if d.Src == nil {
 		return nil
 	}
 	return d.Src.Todos
-}
-
-// liveSources is the to-do sources whose module is switched on. A module a
-// parent has switched off has nothing for anyone to do, and nothing of its
-// can be ticked.
-func liveSources(ctx context.Context, d Deps) ([]TodoSource, error) {
-	all := sources(d)
-	if len(all) == 0 || len(d.Src.TodoModule) == 0 {
-		return all, nil
-	}
-	switches, err := d.DB.ModuleSwitches(ctx)
-	if err != nil {
-		return nil, fmt.Errorf("home: read module switches: %w", err)
-	}
-	out := make([]TodoSource, 0, len(all))
-	for _, src := range all {
-		if moduleOn(switches, d.Src.TodoModule[src.Key()]) {
-			out = append(out, src)
-		}
-	}
-	return out, nil
 }
 
 // moduleOn is whether a module is on: one a parent never switched is on.
@@ -112,11 +89,7 @@ func moduleOn(switches map[string]bool, module string) bool {
 func SetTodoDone(
 	ctx context.Context, d Deps, source, id string, on dates.Date, done bool, by auth.Principal, forID int64,
 ) (TodoChange, error) {
-	live, err := liveSources(ctx, d)
-	if err != nil {
-		return TodoChange{}, fmt.Errorf("home: set todo done: %w", err)
-	}
-	for _, src := range live {
+	for _, src := range sources(d) {
 		if src.Key() == source {
 			return src.SetDone(ctx, id, on, done, by, forID)
 		}

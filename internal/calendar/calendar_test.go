@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"github.com/coltoneshaw/homedashboard/internal/apitest"
+	"github.com/coltoneshaw/homedashboard/internal/auth"
 	"github.com/coltoneshaw/homedashboard/internal/calendar"
 	"github.com/coltoneshaw/homedashboard/internal/moduletest"
 	"github.com/coltoneshaw/homedashboard/internal/store"
@@ -1031,6 +1032,24 @@ func TestEventsAreWrittenToGoogle(t *testing.T) {
 	if got := about(both[0].EntryID); len(both) != 2 || got.Repeats != "monthly" || got.RepeatCount != 12 {
 		t.Fatalf("after the rule changed: %+v, %+v", got, both)
 	}
+	// A health calendar holds back how its events repeat, as it holds back
+	// the rest of the details, from every reader.
+	health := true
+	apitest.WantStatus(t, apitest.Do(t, env.AsParent(t), http.MethodPut, fmt.Sprintf("/api/v1/calendar/feeds/%d", feeds["Family"].ID),
+		wire.CalendarFeedInput{Shows: "everything", IsHealth: &health}), http.StatusOK)
+	for name, c := range map[string]*apitest.Client{
+		"parent": env.AsParent(t), "bare wall": env.AsDevice(t), "read token": env.AsService(t, auth.ScopeRead),
+		"write token": env.AsService(t, auth.ScopeWrite), "admin token": env.AsService(t, auth.ScopeAdmin),
+	} {
+		one := apitest.Do(t, c, http.MethodGet, fmt.Sprintf("/api/v1/calendar/events/%d", both[0].EntryID), nil)
+		apitest.WantStatus(t, one, http.StatusOK)
+		if got := apitest.Decode[wire.CalendarEventDetail](t, one); got.Repeats != "" || got.RepeatCount != 0 || got.Event.Title != "Appointment" {
+			t.Fatalf("a health event's repeat, as the %s: %+v", name, got)
+		}
+	}
+	health = false
+	apitest.WantStatus(t, apitest.Do(t, env.AsParent(t), http.MethodPut, fmt.Sprintf("/api/v1/calendar/feeds/%d", feeds["Family"].ID),
+		wire.CalendarFeedInput{Shows: "everything", IsHealth: &health}), http.StatusOK)
 	// Left out, how it repeats stays as it is.
 	again.Repeats, again.RepeatCount = "", 0
 	apitest.WantStatus(t, set(both[0].EntryID, "?series=true", again), http.StatusOK)

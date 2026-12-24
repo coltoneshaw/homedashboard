@@ -710,6 +710,25 @@
         ],
         "type": "object"
       },
+      "ChoreAhead": {
+        "additionalProperties": false,
+        "properties": {
+          "personId": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "stars": {
+            "format": "int64",
+            "minimum": 1,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "personId",
+          "stars"
+        ],
+        "type": "object"
+      },
       "ChoreDay": {
         "additionalProperties": false,
         "properties": {
@@ -1047,6 +1066,12 @@
       "ChorePerson": {
         "additionalProperties": false,
         "properties": {
+          "behindNext": {
+            "$ref": "#/components/schemas/ChoreAhead"
+          },
+          "canTick": {
+            "type": "boolean"
+          },
           "doneSoFar": {
             "format": "int64",
             "type": "integer"
@@ -1072,6 +1097,10 @@
             "format": "int64",
             "type": "integer"
           },
+          "leftToday": {
+            "format": "int64",
+            "type": "integer"
+          },
           "personId": {
             "format": "int64",
             "type": "integer"
@@ -1081,6 +1110,10 @@
             "type": "integer"
           },
           "placeLastWeek": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "starsChange": {
             "format": "int64",
             "type": "integer"
           },
@@ -1104,10 +1137,12 @@
         },
         "required": [
           "personId",
+          "canTick",
           "doneSoFar",
           "dueSoFar",
           "leftThisWeek",
           "leftStars",
+          "leftToday",
           "jobs"
         ],
         "type": "object"
@@ -2118,6 +2153,507 @@
         ],
         "type": "object"
       },
+      "FitnessDay": {
+        "additionalProperties": false,
+        "properties": {
+          "day": {
+            "description": "YYYY-MM-DD.",
+            "type": "string"
+          },
+          "isToday": {
+            "type": "boolean"
+          },
+          "planned": {
+            "description": "The kinds planned for this day: run, lift.",
+            "items": {
+              "type": "string"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "workouts": {
+            "items": {
+              "$ref": "#/components/schemas/FitnessWorkout"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "day",
+          "isToday",
+          "planned",
+          "workouts"
+        ],
+        "type": "object"
+      },
+      "FitnessLastWeek": {
+        "additionalProperties": false,
+        "properties": {
+          "done": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "planned": {
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "planned",
+          "done"
+        ],
+        "type": "object"
+      },
+      "FitnessLift": {
+        "additionalProperties": false,
+        "properties": {
+          "name": {
+            "maxLength": 40,
+            "minLength": 1,
+            "type": "string"
+          },
+          "sets": {
+            "items": {
+              "$ref": "#/components/schemas/FitnessSet"
+            },
+            "maxItems": 20,
+            "minItems": 1,
+            "type": [
+              "array",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "name",
+          "sets"
+        ],
+        "type": "object"
+      },
+      "FitnessPerson": {
+        "additionalProperties": false,
+        "properties": {
+          "days": {
+            "description": "Monday to Sunday.",
+            "items": {
+              "$ref": "#/components/schemas/FitnessDay"
+            },
+            "maxItems": 7,
+            "minItems": 7,
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "done": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "hundredthMiles": {
+            "description": "Miles run this week.",
+            "format": "int64",
+            "type": "integer"
+          },
+          "isOnPace": {
+            "description": "Done is at least the plan's share of the week to date: done times 7 is at least planned times today's weekday number.",
+            "type": "boolean"
+          },
+          "isRestWeek": {
+            "type": "boolean"
+          },
+          "lastWeek": {
+            "$ref": "#/components/schemas/FitnessLastWeek"
+          },
+          "personId": {
+            "format": "int64",
+            "minimum": 1,
+            "type": "integer"
+          },
+          "plan": {
+            "items": {
+              "$ref": "#/components/schemas/FitnessPlanDay"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "planned": {
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "personId",
+          "plan",
+          "days",
+          "planned",
+          "done",
+          "isRestWeek",
+          "isOnPace",
+          "hundredthMiles",
+          "lastWeek"
+        ],
+        "type": "object"
+      },
+      "FitnessPlan": {
+        "additionalProperties": false,
+        "properties": {
+          "days": {
+            "items": {
+              "$ref": "#/components/schemas/FitnessPlanDay"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "personId": {
+            "format": "int64",
+            "minimum": 1,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "personId",
+          "days"
+        ],
+        "type": "object"
+      },
+      "FitnessPlanDay": {
+        "additionalProperties": false,
+        "properties": {
+          "kind": {
+            "enum": [
+              "run",
+              "lift"
+            ],
+            "type": "string"
+          },
+          "weekday": {
+            "format": "int64",
+            "maximum": 7,
+            "minimum": 1,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "weekday",
+          "kind"
+        ],
+        "type": "object"
+      },
+      "FitnessPlanInput": {
+        "additionalProperties": false,
+        "properties": {
+          "days": {
+            "items": {
+              "$ref": "#/components/schemas/FitnessPlanDay"
+            },
+            "maxItems": 14,
+            "type": [
+              "array",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "days"
+        ],
+        "type": "object"
+      },
+      "FitnessSet": {
+        "additionalProperties": false,
+        "properties": {
+          "reps": {
+            "format": "int64",
+            "maximum": 100,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "tenthPounds": {
+            "description": "The weight in tenths of a pound; 0 for body weight.",
+            "format": "int64",
+            "maximum": 30000,
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "reps",
+          "tenthPounds"
+        ],
+        "type": "object"
+      },
+      "FitnessStrength": {
+        "additionalProperties": false,
+        "properties": {
+          "bestTenthPounds": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "lastDay": {
+            "description": "YYYY-MM-DD.",
+            "type": "string"
+          },
+          "lastTenthPounds": {
+            "description": "The heaviest set of the latest day the lift was done.",
+            "format": "int64",
+            "type": "integer"
+          },
+          "lift": {
+            "type": "string"
+          },
+          "personId": {
+            "format": "int64",
+            "minimum": 1,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "personId",
+          "lift",
+          "bestTenthPounds",
+          "lastTenthPounds",
+          "lastDay"
+        ],
+        "type": "object"
+      },
+      "FitnessStrengthList": {
+        "additionalProperties": false,
+        "properties": {
+          "isKept": {
+            "type": "boolean"
+          },
+          "lifts": {
+            "items": {
+              "$ref": "#/components/schemas/FitnessStrength"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "lifts",
+          "isKept"
+        ],
+        "type": "object"
+      },
+      "FitnessWeek": {
+        "additionalProperties": false,
+        "properties": {
+          "isKept": {
+            "type": "boolean"
+          },
+          "people": {
+            "items": {
+              "$ref": "#/components/schemas/FitnessPerson"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "weekOf": {
+            "description": "The Monday, YYYY-MM-DD.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "weekOf",
+          "people",
+          "isKept"
+        ],
+        "type": "object"
+      },
+      "FitnessWorkout": {
+        "additionalProperties": false,
+        "properties": {
+          "day": {
+            "description": "YYYY-MM-DD.",
+            "type": "string"
+          },
+          "hundredthMiles": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "id": {
+            "format": "int64",
+            "minimum": 1,
+            "type": "integer"
+          },
+          "kind": {
+            "enum": [
+              "run",
+              "lift"
+            ],
+            "type": "string"
+          },
+          "liftCount": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "paceSeconds": {
+            "description": "Seconds per mile, for a run.",
+            "format": "int64",
+            "type": "integer"
+          },
+          "personId": {
+            "format": "int64",
+            "minimum": 1,
+            "type": "integer"
+          },
+          "seconds": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "tenthPoundsLifted": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "title": {
+            "description": "What the person called it. Empty when they did not.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "personId",
+          "day",
+          "kind",
+          "title"
+        ],
+        "type": "object"
+      },
+      "FitnessWorkoutDetail": {
+        "additionalProperties": false,
+        "properties": {
+          "lifts": {
+            "description": "The exercises of a lift, in order. Empty for a run.",
+            "items": {
+              "$ref": "#/components/schemas/FitnessLift"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "splits": {
+            "description": "Seconds for each whole mile of a run, in order. Empty for a lift or a run with none kept.",
+            "items": {
+              "format": "int64",
+              "type": "integer"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "workout": {
+            "$ref": "#/components/schemas/FitnessWorkout"
+          }
+        },
+        "required": [
+          "workout",
+          "splits",
+          "lifts"
+        ],
+        "type": "object"
+      },
+      "FitnessWorkoutInput": {
+        "additionalProperties": false,
+        "properties": {
+          "day": {
+            "description": "YYYY-MM-DD, today or an earlier day.",
+            "type": "string"
+          },
+          "hundredthMiles": {
+            "format": "int64",
+            "maximum": 10000,
+            "minimum": 0,
+            "type": "integer"
+          },
+          "kind": {
+            "enum": [
+              "run",
+              "lift"
+            ],
+            "type": "string"
+          },
+          "lifts": {
+            "items": {
+              "$ref": "#/components/schemas/FitnessLift"
+            },
+            "maxItems": 20,
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "personId": {
+            "format": "int64",
+            "minimum": 1,
+            "type": "integer"
+          },
+          "seconds": {
+            "format": "int64",
+            "maximum": 172800,
+            "minimum": 0,
+            "type": "integer"
+          },
+          "splits": {
+            "description": "Seconds for each whole mile, in order, each from 1 to 7200, and no more than one for each started mile.",
+            "items": {
+              "format": "int64",
+              "type": "integer"
+            },
+            "maxItems": 100,
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "title": {
+            "maxLength": 60,
+            "type": "string"
+          }
+        },
+        "required": [
+          "personId",
+          "day",
+          "kind"
+        ],
+        "type": "object"
+      },
+      "FitnessWorkouts": {
+        "additionalProperties": false,
+        "properties": {
+          "isKept": {
+            "type": "boolean"
+          },
+          "workouts": {
+            "items": {
+              "$ref": "#/components/schemas/FitnessWorkout"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "workouts",
+          "isKept"
+        ],
+        "type": "object"
+      },
       "Friday": {
         "additionalProperties": false,
         "properties": {
@@ -2323,6 +2859,9 @@
           "shortTitle": {
             "type": "string"
           },
+          "source": {
+            "$ref": "#/components/schemas/GoalSourceState"
+          },
           "startOn": {
             "format": "date",
             "type": "string"
@@ -2380,7 +2919,6 @@
         "required": [
           "id",
           "seriesId",
-          "containerId",
           "containerPath",
           "createdAt",
           "title",
@@ -2633,6 +3171,47 @@
             "type": "string"
           }
         },
+        "type": "object"
+      },
+      "GoalChoice": {
+        "additionalProperties": false,
+        "properties": {
+          "group": {
+            "type": "string"
+          },
+          "label": {
+            "type": "string"
+          },
+          "thing": {
+            "type": "string"
+          },
+          "value": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "value",
+          "label",
+          "group"
+        ],
+        "type": "object"
+      },
+      "GoalChoiceList": {
+        "additionalProperties": false,
+        "properties": {
+          "choices": {
+            "items": {
+              "$ref": "#/components/schemas/GoalChoice"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "choices"
+        ],
         "type": "object"
       },
       "GoalContainer": {
@@ -3089,6 +3668,9 @@
           "shortTitle": {
             "type": "string"
           },
+          "source": {
+            "$ref": "#/components/schemas/GoalSourceState"
+          },
           "startOn": {
             "format": "date",
             "type": "string"
@@ -3161,7 +3743,6 @@
           "people",
           "id",
           "seriesId",
-          "containerId",
           "containerPath",
           "createdAt",
           "title",
@@ -3207,6 +3788,12 @@
             "format": "int64",
             "type": "integer"
           },
+          "isPossibleDuplicate": {
+            "type": "boolean"
+          },
+          "isSuperseded": {
+            "type": "boolean"
+          },
           "isVoided": {
             "type": "boolean"
           },
@@ -3221,7 +3808,8 @@
             "enum": [
               "hand",
               "todo",
-              "reset"
+              "reset",
+              "source"
             ],
             "type": "string"
           },
@@ -3494,6 +4082,18 @@
               "year"
             ],
             "type": "string"
+          },
+          "picked": {
+            "additionalProperties": {
+              "items": {
+                "type": "string"
+              },
+              "type": [
+                "array",
+                "null"
+              ]
+            },
+            "type": "object"
           },
           "rhythm": {
             "enum": [
@@ -3877,6 +4477,123 @@
         ],
         "type": "object"
       },
+      "GoalSourceCheck": {
+        "additionalProperties": false,
+        "properties": {
+          "detail": {
+            "type": "string"
+          },
+          "openLabel": {
+            "type": "string"
+          },
+          "openUrl": {
+            "type": "string"
+          },
+          "since": {
+            "format": "date",
+            "type": "string"
+          },
+          "state": {
+            "enum": [
+              "ok",
+              "partial",
+              "missing"
+            ],
+            "type": "string"
+          },
+          "suggestedTargetMilli": {
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "state",
+          "detail",
+          "openLabel",
+          "openUrl"
+        ],
+        "type": "object"
+      },
+      "GoalSourcePick": {
+        "additionalProperties": false,
+        "properties": {
+          "picked": {
+            "additionalProperties": {
+              "items": {
+                "type": "string"
+              },
+              "type": [
+                "array",
+                "null"
+              ]
+            },
+            "type": "object"
+          }
+        },
+        "required": [
+          "picked"
+        ],
+        "type": "object"
+      },
+      "GoalSourceState": {
+        "additionalProperties": false,
+        "properties": {
+          "detail": {
+            "type": "string"
+          },
+          "hand": {
+            "enum": [
+              "none",
+              "beside"
+            ],
+            "type": "string"
+          },
+          "lastReadAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "module": {
+            "type": "string"
+          },
+          "offerKey": {
+            "type": "string"
+          },
+          "openLabel": {
+            "type": "string"
+          },
+          "openUrl": {
+            "type": "string"
+          },
+          "picked": {
+            "additionalProperties": {
+              "items": {
+                "type": "string"
+              },
+              "type": [
+                "array",
+                "null"
+              ]
+            },
+            "type": "object"
+          },
+          "state": {
+            "enum": [
+              "ok",
+              "partial",
+              "missing",
+              "paused"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "offerKey",
+          "module",
+          "state",
+          "hand"
+        ],
+        "type": "object"
+      },
       "GoalStep": {
         "additionalProperties": false,
         "properties": {
@@ -4126,6 +4843,12 @@
             ],
             "type": "string"
           },
+          "audience": {
+            "enum": [
+              "parents"
+            ],
+            "type": "string"
+          },
           "blurb": {
             "type": "string"
           },
@@ -4148,6 +4871,15 @@
               "null"
             ]
           },
+          "fields": {
+            "items": {
+              "$ref": "#/components/schemas/GoalTypeField"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
           "frames": {
             "items": {
               "type": "string"
@@ -4157,10 +4889,20 @@
               "null"
             ]
           },
+          "hand": {
+            "enum": [
+              "none",
+              "beside"
+            ],
+            "type": "string"
+          },
           "key": {
             "type": "string"
           },
           "label": {
+            "type": "string"
+          },
+          "module": {
             "type": "string"
           },
           "periods": {
@@ -4216,6 +4958,39 @@
           "quickAddsMilli",
           "drawings",
           "canCatchUp"
+        ],
+        "type": "object"
+      },
+      "GoalTypeField": {
+        "additionalProperties": false,
+        "properties": {
+          "help": {
+            "type": "string"
+          },
+          "isRequired": {
+            "type": "boolean"
+          },
+          "key": {
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "one",
+              "many",
+              "switch"
+            ],
+            "type": "string"
+          },
+          "label": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "key",
+          "label",
+          "help",
+          "kind",
+          "isRequired"
         ],
         "type": "object"
       },
@@ -6242,6 +7017,9 @@
             "minimum": 28,
             "type": "integer"
           },
+          "flow": {
+            "$ref": "#/components/schemas/MoneyFlow"
+          },
           "goals": {
             "items": {
               "$ref": "#/components/schemas/MoneyGoal"
@@ -6402,6 +7180,15 @@
           "name": {
             "type": "string"
           },
+          "quiet": {
+            "type": "boolean"
+          },
+          "quietMonths": {
+            "format": "int64",
+            "maximum": 13,
+            "minimum": 0,
+            "type": "integer"
+          },
           "target": {
             "type": "string"
           }
@@ -6413,7 +7200,9 @@
           "is",
           "byTarget",
           "target",
-          "chosen"
+          "chosen",
+          "quietMonths",
+          "quiet"
         ],
         "type": "object"
       },
@@ -6554,6 +7343,66 @@
           "day",
           "percent",
           "level"
+        ],
+        "type": "object"
+      },
+      "MoneyFlow": {
+        "additionalProperties": false,
+        "properties": {
+          "inCents": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "inOutPercent": {
+            "format": "int64",
+            "maximum": 999,
+            "minimum": 0,
+            "type": "integer"
+          },
+          "months": {
+            "items": {
+              "$ref": "#/components/schemas/MoneyFlowMonth"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "outCents": {
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "months"
+        ],
+        "type": "object"
+      },
+      "MoneyFlowMonth": {
+        "additionalProperties": false,
+        "properties": {
+          "inCents": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "inOutPercent": {
+            "format": "int64",
+            "maximum": 999,
+            "minimum": 0,
+            "type": "integer"
+          },
+          "month": {
+            "format": "date",
+            "type": "string"
+          },
+          "outCents": {
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "month",
+          "inOutPercent"
         ],
         "type": "object"
       },
@@ -9041,7 +9890,19 @@
       "Theme": {
         "additionalProperties": false,
         "properties": {
+          "copiedFrom": {
+            "type": "string"
+          },
+          "isCustom": {
+            "type": "boolean"
+          },
           "key": {
+            "type": "string"
+          },
+          "look": {
+            "$ref": "#/components/schemas/ThemeLook"
+          },
+          "name": {
             "type": "string"
           },
           "run": {
@@ -9049,7 +9910,152 @@
           }
         },
         "required": [
-          "key"
+          "key",
+          "isCustom"
+        ],
+        "type": "object"
+      },
+      "ThemeBanner": {
+        "additionalProperties": false,
+        "properties": {
+          "fill": {
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 10,
+            "minItems": 10,
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "greeting": {
+            "examples": [
+              "Merry Christmas"
+            ],
+            "maxLength": 40,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "fill",
+          "greeting"
+        ],
+        "type": "object"
+      },
+      "ThemeCopyInput": {
+        "additionalProperties": false,
+        "properties": {
+          "copiedFrom": {
+            "examples": [
+              "christmas"
+            ],
+            "maxLength": 40,
+            "minLength": 1,
+            "pattern": "^[a-z][a-z0-9-]*$",
+            "type": "string"
+          },
+          "look": {
+            "$ref": "#/components/schemas/ThemeLook"
+          },
+          "name": {
+            "examples": [
+              "Our Christmas"
+            ],
+            "maxLength": 40,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "copiedFrom",
+          "name",
+          "look"
+        ],
+        "type": "object"
+      },
+      "ThemeCustomInput": {
+        "additionalProperties": false,
+        "properties": {
+          "look": {
+            "$ref": "#/components/schemas/ThemeLook"
+          },
+          "name": {
+            "examples": [
+              "Our Christmas"
+            ],
+            "maxLength": 40,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "look"
+        ],
+        "type": "object"
+      },
+      "ThemeLook": {
+        "additionalProperties": false,
+        "properties": {
+          "accent": {
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 10,
+            "minItems": 10,
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "active": {
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 10,
+            "minItems": 10,
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "banner": {
+            "$ref": "#/components/schemas/ThemeBanner"
+          },
+          "decoration": {
+            "enum": [
+              "none",
+              "lights"
+            ],
+            "type": "string"
+          },
+          "ground": {
+            "examples": [
+              "#f2f0fa"
+            ],
+            "pattern": "^#[0-9a-f]{6}$",
+            "type": "string"
+          },
+          "primary": {
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 10,
+            "minItems": 10,
+            "type": [
+              "array",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "ground",
+          "primary",
+          "accent",
+          "active",
+          "decoration"
         ],
         "type": "object"
       },
@@ -9124,6 +10130,14 @@
           },
           "done": {
             "type": "boolean"
+          },
+          "doneAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "doneBy": {
+            "format": "int64",
+            "type": "integer"
           },
           "due": {
             "enum": [
@@ -9225,9 +10239,22 @@
             "format": "int64",
             "type": "integer"
           },
+          "detail": {
+            "type": "string"
+          },
           "id": {
             "format": "int64",
             "type": "integer"
+          },
+          "level": {
+            "enum": [
+              "attention",
+              "urgent"
+            ],
+            "type": "string"
+          },
+          "module": {
+            "type": "string"
           },
           "title": {
             "type": "string"
@@ -9240,6 +10267,9 @@
           "id",
           "type",
           "title",
+          "module",
+          "detail",
+          "level",
           "count"
         ],
         "type": "object"
@@ -9400,6 +10430,9 @@
             ],
             "type": "string"
           },
+          "isLocked": {
+            "type": "boolean"
+          },
           "personIds": {
             "items": {
               "format": "int64",
@@ -9417,7 +10450,8 @@
         "required": [
           "thing",
           "audience",
-          "personIds"
+          "personIds",
+          "isLocked"
         ],
         "type": "object"
       },
@@ -11853,6 +12887,443 @@
         ]
       }
     },
+    "/fitness/plan/{personId}": {
+      "put": {
+        "description": "Needs a parent: a parent's PIN, a parent signed in through the proxy, or a service token with the admin scope.\n\nReplaces the person's plan whole: the runs and lifts they mean to do on each weekday, which repeats every week. An empty list is no plan, and a week of it is a rest week. 409 for someone who is not an active parent; 422 for a kind twice on a day.",
+        "operationId": "put-fitness-plan",
+        "parameters": [
+          {
+            "description": "Whose plan.",
+            "in": "path",
+            "name": "personId",
+            "required": true,
+            "schema": {
+              "description": "Whose plan.",
+              "format": "int64",
+              "minimum": 1,
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FitnessPlanInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FitnessPlan"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "device": []
+          },
+          {
+            "sso": []
+          },
+          {
+            "serviceToken": []
+          }
+        ],
+        "summary": "Set a person's weekly plan",
+        "tags": [
+          "Fitness"
+        ],
+        "x-event": "fitness.planned",
+        "x-module": "fitness",
+        "x-topics": [
+          "fitness"
+        ]
+      }
+    },
+    "/fitness/strength": {
+      "get": {
+        "description": "Needs an enrolled device, a signed-in person or a service token.\n\nFor each exercise a person has done: the heaviest set ever and the heaviest set of the latest day. 404 for a `personId` the reader may not see.",
+        "operationId": "list-fitness-strength",
+        "parameters": [
+          {
+            "description": "Only this person's. Left out, everyone's.",
+            "explode": false,
+            "in": "query",
+            "name": "personId",
+            "schema": {
+              "description": "Only this person's. Left out, everyone's.",
+              "format": "int64",
+              "minimum": 1,
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FitnessStrengthList"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "device": []
+          },
+          {
+            "sso": []
+          },
+          {
+            "serviceToken": []
+          }
+        ],
+        "summary": "Best and latest weight of each lift",
+        "tags": [
+          "Fitness"
+        ],
+        "x-module": "fitness"
+      }
+    },
+    "/fitness/week": {
+      "get": {
+        "description": "Needs an enrolled device, a signed-in person or a service token.\n\nThe week that holds `day` (today when left out), Monday to Sunday, for each active parent the reader may see: their plan, each day with what is planned and what was done, how many planned sessions were met, whether they are on pace, the miles run and last week's score. A reader who may not see a person is not sent them; `isKept` says there is more for the parents.",
+        "operationId": "get-fitness-week",
+        "parameters": [
+          {
+            "description": "Any day of the week to read, as YYYY-MM-DD. Left out, today.",
+            "explode": false,
+            "in": "query",
+            "name": "day",
+            "schema": {
+              "description": "Any day of the week to read, as YYYY-MM-DD. Left out, today.",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FitnessWeek"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "device": []
+          },
+          {
+            "sso": []
+          },
+          {
+            "serviceToken": []
+          }
+        ],
+        "summary": "Each parent's training week",
+        "tags": [
+          "Fitness"
+        ],
+        "x-module": "fitness"
+      }
+    },
+    "/fitness/workouts": {
+      "get": {
+        "description": "Needs an enrolled device, a signed-in person or a service token.\n\nThe workouts from `from` to `to` (the last 28 days when both are left out), everyone's the reader may see or one person's with `personId`. 404 for a person the reader may not see.",
+        "operationId": "list-fitness-workouts",
+        "parameters": [
+          {
+            "description": "Only this person's. Left out, everyone's.",
+            "explode": false,
+            "in": "query",
+            "name": "personId",
+            "schema": {
+              "description": "Only this person's. Left out, everyone's.",
+              "format": "int64",
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          {
+            "description": "The first day, as YYYY-MM-DD. Left out, today.",
+            "explode": false,
+            "in": "query",
+            "name": "from",
+            "schema": {
+              "description": "The first day, as YYYY-MM-DD. Left out, today.",
+              "examples": [
+                "2026-12-14"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "description": "The last day, included. Left out, the same day as from.",
+            "explode": false,
+            "in": "query",
+            "name": "to",
+            "schema": {
+              "description": "The last day, included. Left out, the same day as from.",
+              "examples": [
+                "2026-12-20"
+              ],
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FitnessWorkouts"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "device": []
+          },
+          {
+            "sso": []
+          },
+          {
+            "serviceToken": []
+          }
+        ],
+        "summary": "Runs and lifts, newest first",
+        "tags": [
+          "Fitness"
+        ],
+        "x-module": "fitness"
+      },
+      "post": {
+        "description": "Needs a parent: a parent's PIN, a parent signed in through the proxy, or a service token with the admin scope.\n\nKeeps a workout for `personId`, a parent. Any parent may log for either parent (kit.ActFor), so a parent logs their own by naming themselves. 409 for someone who is not an active parent; 422 for a day that has not come or is before 2000, a run without a distance and a time, a lift without an exercise, or a lift with a distance. Adds a line to the person's log, with no weight or pace in it.",
+        "operationId": "log-fitness-workout",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FitnessWorkoutInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FitnessWorkoutDetail"
+                }
+              }
+            },
+            "description": "Created"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "device": []
+          },
+          {
+            "sso": []
+          },
+          {
+            "serviceToken": []
+          }
+        ],
+        "summary": "Log a run or a lift",
+        "tags": [
+          "Fitness"
+        ],
+        "x-event": "fitness.logged",
+        "x-module": "fitness",
+        "x-topics": [
+          "fitness"
+        ]
+      }
+    },
+    "/fitness/workouts/{id}": {
+      "delete": {
+        "description": "Needs a parent: a parent's PIN, a parent signed in through the proxy, or a service token with the admin scope.\n\nTakes a workout away with its miles and sets, and adds \"Removed a run\" or \"Removed a lift\" to the person's log, who did it recorded as for any write. 404 when there is none.",
+        "operationId": "remove-fitness-workout",
+        "parameters": [
+          {
+            "description": "The id of the thing.",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "description": "The id of the thing.",
+              "format": "int64",
+              "minimum": 1,
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "device": []
+          },
+          {
+            "sso": []
+          },
+          {
+            "serviceToken": []
+          }
+        ],
+        "summary": "Remove a workout",
+        "tags": [
+          "Fitness"
+        ],
+        "x-event": "fitness.removed",
+        "x-module": "fitness",
+        "x-topics": [
+          "fitness"
+        ]
+      },
+      "get": {
+        "description": "Needs an enrolled device, a signed-in person or a service token.\n\nA run with its miles one by one, or a lift with its exercises and sets. 404 when the reader may not see whose it is.",
+        "operationId": "get-fitness-workout",
+        "parameters": [
+          {
+            "description": "The id of the thing.",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "description": "The id of the thing.",
+              "format": "int64",
+              "minimum": 1,
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FitnessWorkoutDetail"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "device": []
+          },
+          {
+            "sso": []
+          },
+          {
+            "serviceToken": []
+          }
+        ],
+        "summary": "One run or lift",
+        "tags": [
+          "Fitness"
+        ],
+        "x-module": "fitness"
+      }
+    },
     "/goal-containers": {
       "get": {
         "description": "Needs an enrolled device, a signed-in person or a service token.\n\nThe tree as one flat list, each container after the one it is in, each with how the goals under it stand, in counts. Without state, the containers that are not put away.",
@@ -12618,7 +14089,7 @@
     },
     "/goal-types": {
       "get": {
-        "description": "Needs an enrolled device, a signed-in person or a service token.\n\nEvery type the new-goal form offers, in the order it offers them.",
+        "description": "Needs an enrolled device, a signed-in person or a service token.\n\nEvery type the new-goal form offers, in the order it offers them: the built-in types, then each type a module offers while that module is on, with what a parent picks for it. A type whose goals only parents may see is not listed yet.",
         "operationId": "list-goal-types",
         "responses": {
           "200": {
@@ -12661,9 +14132,144 @@
         "x-same-for-everyone": true
       }
     },
+    "/goal-types/{key}/check": {
+      "post": {
+        "description": "Needs a parent: a parent's PIN, a parent signed in through the proxy, or a service token with the admin scope.\n\nAsks the module that offers a type whether what was picked can be read, from which day, a target to copy into the form, and where the number is kept up. It reads and changes nothing.",
+        "operationId": "check-goal-type",
+        "parameters": [
+          {
+            "description": "The offered type's key.",
+            "in": "path",
+            "name": "key",
+            "required": true,
+            "schema": {
+              "description": "The offered type's key.",
+              "maxLength": 63,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GoalSourcePick"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GoalSourceCheck"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "device": []
+          },
+          {
+            "sso": []
+          },
+          {
+            "serviceToken": []
+          }
+        ],
+        "summary": "What a module says of a pick",
+        "tags": [
+          "Goals"
+        ],
+        "x-module": "goals"
+      }
+    },
+    "/goal-types/{key}/fields/{field}/choices": {
+      "get": {
+        "description": "Needs a parent: a parent's PIN, a parent signed in through the proxy, or a service token with the admin scope.\n\nThe choices of one field of a type a module offers, as that module shows them to the reader. A built-in type, a field that is a switch or not there, and a type whose module is off are not found.",
+        "operationId": "list-goal-type-choices",
+        "parameters": [
+          {
+            "description": "The offered type's key.",
+            "in": "path",
+            "name": "key",
+            "required": true,
+            "schema": {
+              "description": "The offered type's key.",
+              "maxLength": 63,
+              "type": "string"
+            }
+          },
+          {
+            "description": "The field's key.",
+            "in": "path",
+            "name": "field",
+            "required": true,
+            "schema": {
+              "description": "The field's key.",
+              "maxLength": 63,
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GoalChoiceList"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "device": []
+          },
+          {
+            "sso": []
+          },
+          {
+            "serviceToken": []
+          }
+        ],
+        "summary": "What a field of an offered type can be set to",
+        "tags": [
+          "Goals"
+        ],
+        "x-module": "goals"
+      }
+    },
     "/goals": {
       "get": {
-        "description": "Needs an enrolled device, a signed-in person or a service token.\n\nWith no range, every goal live today. With from and to, every goal that is not archived whose life touches the range. Narrowed by container (at any depth), by person (what they own) and by state. Only what the reader may see; isMoreForParents says whether anything was left out.",
+        "description": "Needs an enrolled device, a signed-in person or a service token.\n\nWith no range, every goal live today. With from and to, every goal that is not archived whose life touches the range. Narrowed by container (at any depth), by person (what they own) and by state, and by the module whose number a goal follows. Only what the reader may see; isMoreForParents says whether anything was left out.",
         "operationId": "list-goals",
         "parameters": [
           {
@@ -12729,6 +14335,18 @@
                 "closed",
                 "archived"
               ],
+              "type": "string"
+            }
+          },
+          {
+            "description": "Only goals that follow a number this module keeps.",
+            "explode": false,
+            "in": "query",
+            "name": "module",
+            "schema": {
+              "description": "Only goals that follow a number this module keeps.",
+              "maxLength": 31,
+              "pattern": "^[a-z][a-z0-9]*$",
               "type": "string"
             }
           }
@@ -16642,7 +18260,7 @@
     },
     "/money/budget": {
       "get": {
-        "description": "Needs an enrolled device, a signed-in person or a service token.\n\nEach category as how much of its limit is used, or how far along its target is, with the same for each month of the year that is kept. Amounts, in whole cents, only to a parent. A reader is sent only the categories a parent has said they may see (Admin, Visibility): the parents all of them, a child what is for everyone and what names them, and a screen with nobody signed in only what is for everyone. isMoreForParents says a category was left out for this reader.",
+        "description": "Needs an enrolled device, a signed-in person or a service token.\n\nEach category as how much of its limit is used, or how far along its target is, with the same for each month of the year that is kept. Amounts, in whole cents, only to a parent. A reader is sent only the categories a parent has said they may see (Admin, Visibility): the parents all of them, a child what is for everyone and what names them, and a screen with nobody signed in only what is for everyone. isMoreForParents says a category was left out for this reader. Money in against money out (flow) is its own thing, Money in and out: sent only to a reader a parent has given it, and its amounts only to a parent.",
         "operationId": "get-money-budget",
         "responses": {
           "200": {
@@ -20229,6 +21847,62 @@
         ],
         "x-module": "admin",
         "x-same-for-everyone": true
+      },
+      "post": {
+        "description": "Needs a parent: a parent's PIN, a parent signed in through the proxy, or a service token with the admin scope.\n\nThe look is the preset's as the screen copied it, changed or not. A look whose words cannot be read is refused, naming the pair.",
+        "operationId": "copy-theme",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ThemeCopyInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Themes"
+                }
+              }
+            },
+            "description": "Created"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "device": []
+          },
+          {
+            "sso": []
+          },
+          {
+            "serviceToken": []
+          }
+        ],
+        "summary": "Copy a preset into a custom theme",
+        "tags": [
+          "Themes"
+        ],
+        "x-event": "theme.changed",
+        "x-module": "admin",
+        "x-topics": [
+          "themes"
+        ]
       }
     },
     "/themes/shown": {
@@ -20318,6 +21992,135 @@
           }
         ],
         "summary": "Show a theme now, whatever the date",
+        "tags": [
+          "Themes"
+        ],
+        "x-event": "theme.changed",
+        "x-module": "admin",
+        "x-topics": [
+          "themes"
+        ]
+      }
+    },
+    "/themes/{key}": {
+      "delete": {
+        "description": "Needs a parent: a parent's PIN, a parent signed in through the proxy, or a service token with the admin scope.\n\nRefused while it runs by date or is shown now.",
+        "operationId": "delete-custom-theme",
+        "parameters": [
+          {
+            "description": "The custom theme's key.",
+            "in": "path",
+            "name": "key",
+            "required": true,
+            "schema": {
+              "description": "The custom theme's key.",
+              "examples": [
+                "custom-3"
+              ],
+              "maxLength": 40,
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "device": []
+          },
+          {
+            "sso": []
+          },
+          {
+            "serviceToken": []
+          }
+        ],
+        "summary": "Delete a custom theme",
+        "tags": [
+          "Themes"
+        ],
+        "x-event": "theme.changed",
+        "x-module": "admin",
+        "x-topics": [
+          "themes"
+        ]
+      },
+      "put": {
+        "description": "Needs a parent: a parent's PIN, a parent signed in through the proxy, or a service token with the admin scope.\n\nThe name and the look, whole.",
+        "operationId": "put-custom-theme",
+        "parameters": [
+          {
+            "description": "The custom theme's key.",
+            "in": "path",
+            "name": "key",
+            "required": true,
+            "schema": {
+              "description": "The custom theme's key.",
+              "examples": [
+                "custom-3"
+              ],
+              "maxLength": 40,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ThemeCustomInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Themes"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "device": []
+          },
+          {
+            "sso": []
+          },
+          {
+            "serviceToken": []
+          }
+        ],
+        "summary": "Change a custom theme",
         "tags": [
           "Themes"
         ],
@@ -20768,7 +22571,8 @@
           "stars",
           "chores",
           "goals",
-          "people"
+          "people",
+          "meals"
         ]
       },
       "put": {
@@ -20865,7 +22669,8 @@
           "stars",
           "chores",
           "goals",
-          "people"
+          "people",
+          "meals"
         ]
       }
     },
@@ -21066,7 +22871,7 @@
     },
     "/visibility/{thing}": {
       "delete": {
-        "description": "Needs a parent: a parent's PIN, a parent signed in through the proxy, or a service token with the admin scope.",
+        "description": "Needs a parent: a parent's PIN, a parent signed in through the proxy, or a service token with the admin scope.\n\nA thing its module locked to the parents answers 409.",
         "operationId": "delete-visibility",
         "parameters": [
           {
@@ -21123,13 +22928,14 @@
           "chores",
           "goals",
           "movies",
+          "fitness",
           "money",
           "me",
           "idle"
         ]
       },
       "put": {
-        "description": "Needs a parent: a parent's PIN, a parent signed in through the proxy, or a service token with the admin scope.\n\nReplaces the rule the thing had.",
+        "description": "Needs a parent: a parent's PIN, a parent signed in through the proxy, or a service token with the admin scope.\n\nReplaces the rule the thing had. A thing its module locked to the parents, or anything in one, answers 409 to anything but parents.",
         "operationId": "put-visibility",
         "parameters": [
           {
@@ -21203,6 +23009,7 @@
           "chores",
           "goals",
           "movies",
+          "fitness",
           "money",
           "me",
           "idle"

@@ -210,7 +210,7 @@ export function WentTile({ size }: WidgetProperties<unknown>) {
         const donut = (
           <DonutChart
             size={across}
-            style={{ width: across, height: across }}
+            style={{ width: across, height: across, minHeight: across }}
             thickness={Math.round(across * 0.17)}
             strokeWidth={0}
             paddingAngle={3}
@@ -249,7 +249,7 @@ export function WentTile({ size }: WidgetProperties<unknown>) {
           const all = (
             <DonutChart
               size={wide}
-              style={{ width: wide, height: wide }}
+              style={{ width: wide, height: wide, minHeight: wide }}
               thickness={Math.round(wide * 0.17)}
               strokeWidth={0}
               paddingAngle={3}

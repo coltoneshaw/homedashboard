@@ -1,4 +1,5 @@
 import { Box } from '@mantine/core';
+import { clamp } from '@/lib/math';
 import { fitToScreen, soundSize, Text } from '@/shared/ds';
 
 const display = 'var(--mantine-font-family-headings)';
@@ -34,7 +35,7 @@ export function CountdownRing({
 }: CountdownRingProperties) {
   const r = 80;
   const c = 2 * Math.PI * r;
-  const kept = Math.max(0, Math.min(1, share));
+  const kept = clamp(share, 0, 1);
   return (
     <Box
       style={{

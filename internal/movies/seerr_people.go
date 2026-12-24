@@ -112,8 +112,8 @@ func (s *Service) seerrUserMap(ctx context.Context, in *seerrUserInput) (*seerrU
 		}
 		return &seerrUserOutput{Body: out}, nil
 	}
-	person, err := s.deps.DB.PersonGet(ctx, *in.Body.PersonID)
-	if errors.Is(err, store.ErrNotFound) || (err == nil && !person.Active) {
+	person, err := kit.ActivePerson(ctx, s.deps.DB, *in.Body.PersonID)
+	if errors.Is(err, store.ErrNotFound) {
 		return nil, kit.Fail(ctx, s.deps.Log, kit.Invalid(sentenceNotFamily))
 	}
 	if err != nil {

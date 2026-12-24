@@ -1,6 +1,8 @@
 import { Box, Group, UnstyledButton } from '@mantine/core';
+import { use } from 'react';
 import type { ReactNode } from 'react';
 import { Text } from '../base/Text';
+import { InListItem } from './inListItem';
 
 interface ListRowProperties {
   /**
@@ -27,11 +29,12 @@ interface ListRowProperties {
 
 /**
 One line in a list tile: a name, a detail, a value at the right-hand end.
-Put it inside a RowList.
+Put it inside a RowList or a FitList.
 */
 export function ListRow({ name, detail, value, children, onOpen }: ListRowProperties) {
+  const isMarked = use(InListItem);
   return (
-    <Box role="listitem" miw={0}>
+    <Box {...(isMarked ? {} : { role: 'listitem' })} miw={0}>
       <Group justify="space-between" wrap="nowrap" gap="sm">
         {onOpen ? (
           <UnstyledButton

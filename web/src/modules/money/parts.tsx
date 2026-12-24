@@ -5,10 +5,23 @@ import classes from './Money.module.css';
 /**
 A big number with its word beside it: "71% used".
 */
-export function Big({ value, small }: { value: string; small: string }) {
+export function Big({
+  value,
+  small,
+  isCompact = false,
+}: {
+  value: string;
+  small: string;
+  /**
+  A smaller number, for a tile short on room.
+  */
+  isCompact?: boolean;
+}) {
   return (
     <Group gap="sm" align="baseline" wrap="nowrap">
-      <Box className={pick(classes, 'big')}>{value}</Box>
+      <Box className={pick(classes, 'big')} mod={{ compact: isCompact }}>
+        {value}
+      </Box>
       <Text kind="strong" size="md">
         {small}
       </Text>
