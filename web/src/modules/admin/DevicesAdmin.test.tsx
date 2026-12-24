@@ -125,7 +125,7 @@ describe('DevicesAdmin', () => {
     await user.click(within(link).getByRole('button', { name: 'Copy link' }));
     expect(await within(link).findByText('Copied')).toBeVisible();
     expect(await navigator.clipboard.readText()).toBe('https://home.example/enroll#abc');
-    await user.click(within(link).getByRole('button', { name: 'Close' }));
+    await user.click(within(link).getByText('Close'));
     await waitFor(() => {
       expect(screen.queryByText('https://home.example/enroll#abc')).not.toBeInTheDocument();
     });

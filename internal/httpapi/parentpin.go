@@ -32,6 +32,10 @@ type parentPIN struct {
 	lines int
 }
 
+// screenGone is what a removed screen is told, here and where the request's
+// own read finds the screen not set up.
+const screenGone = "This screen is not set up."
+
 const redacted = "[parent PIN]"
 
 // String hides the PIN.
@@ -151,6 +155,10 @@ func (s *Server) asParent(api huma.API, ctx huma.Context, id auth.Identity) (aut
 			s.bus.Publish(ctx.Context(), events.Event{Type: SignedInEvent, Topics: []string{"session"}})
 		}
 		return parent, true
+	}
+	if errors.Is(err, auth.ErrScreenGone) {
+		_ = huma.WriteErr(api, ctx, http.StatusUnauthorized, screenGone)
+		return auth.Identity{}, false
 	}
 	if status, detail, retryAfter, ok := pinRefusal(err); ok {
 		if retryAfter > 0 {

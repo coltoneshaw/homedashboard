@@ -495,3 +495,81 @@ func TestComposeSmokeRefusesOtherStacks(t *testing.T) {
 		}
 	})
 }
+
+// k8s-check reads the schemas in the repository and never the network: its
+// recipe names only local locations, and each file it can ask for exists.
+func TestK8sCheckIsOffline(t *testing.T) {
+	t.Parallel()
+	root := repoRoot(t)
+	src, err := os.ReadFile(filepath.Join(root, "Makefile"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, rest, ok := strings.Cut(string(src), "\nk8s-check:")
+	if !ok {
+		t.Fatal("no k8s-check target")
+	}
+	recipe, _, _ := strings.Cut(rest, "\n\n")
+	for _, remote := range []string{"http://", "https://", "-schema-location default", "-schema-location 'default'", "-cache"} {
+		if strings.Contains(recipe, remote) {
+			t.Errorf("k8s-check reaches for %q: it must read only deploy/k8s/schemas", remote)
+		}
+	}
+	if n := strings.Count(recipe, "-schema-location"); n == 0 || n != strings.Count(recipe, "-schema-location '$(K8S_SCHEMAS)/") {
+		t.Errorf("every -schema-location of k8s-check must be under $(K8S_SCHEMAS) (%d found):\n%s", n, recipe)
+	}
+	if !strings.Contains(string(src), "K8S_SCHEMAS := deploy/k8s/schemas\n") {
+		t.Error("K8S_SCHEMAS is not deploy/k8s/schemas")
+	}
+	for _, kind := range []string{
+		"kubernetes/v1.35.0-standalone-strict/deployment-apps-v1.json", "crds/postgresql.cnpg.io/cluster_v1.json",
+		"crds/traefik.io/ingressroute_v1alpha1.json",
+	} {
+		if _, err := os.Stat(filepath.Join(root, "deploy/k8s/schemas", kind)); err != nil {
+			t.Errorf("a vendored schema is missing: %v", err)
+		}
+	}
+}
+
+// Every variable the schema targets use is a constant of the Makefile: a
+// hostile value from the command line or the environment changes nothing in
+// what k8s-schemas-refresh and k8s-check would run (the dry run is
+// identical), and the refresh target removes nothing.
+func TestK8sSchemaTargetsTakeNothingFromOutside(t *testing.T) {
+	t.Parallel()
+	targets := [][]string{{"k8s-schemas-refresh"}, {"k8s-check"}}
+	var want [2]string
+	for i, target := range targets {
+		out, err := runMake(t, nil, target...)
+		if err != nil || !strings.Contains(out, "k8s") {
+			t.Fatalf("make %v: %v\n%s", target, err, out)
+		}
+		want[i] = out
+	}
+	if strings.Contains(want[0], "rm ") || strings.Contains(want[0], "rmdir") {
+		t.Fatalf("the refresh target removes something:\n%s", want[0])
+	}
+	vars := []string{"K8S_VERSION", "K8S_SCHEMA_COMMIT", "CRDS_CATALOG_COMMIT", "K8S_DIRS", "K8S_SCHEMAS", "K8S_SCHEMA_KINDS", "K8S_SCHEMA_CRDS", "TOOLS_DIR"}
+	hostile := []string{"a b", "$(shell id)", "$$HOME", "..", "../..", "/", "/etc", "x;id", "1.2.3&y"}
+	for _, name := range vars {
+		for _, value := range hostile {
+			for _, via := range []string{"command line", "environment"} {
+				t.Run(name+" "+via+" "+value, func(t *testing.T) {
+					t.Parallel()
+					for i, target := range targets {
+						var env, args []string
+						if via == "environment" {
+							env = []string{name + "=" + value}
+						} else {
+							args = []string{name + "=" + value}
+						}
+						out, err := runMake(t, env, append(append([]string{}, target...), args...)...)
+						if err != nil || out != want[i] {
+							t.Fatalf("make %v with %s=%q (%s) is not the plain dry run (err=%v):\n%s", target, name, value, via, err, out)
+						}
+					}
+				})
+			}
+		}
+	}
+}

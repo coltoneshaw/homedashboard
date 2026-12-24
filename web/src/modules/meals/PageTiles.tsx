@@ -2,6 +2,7 @@ import { useLocation, useNavigate } from 'react-router';
 import { useState } from 'react';
 import {
   OffBoard,
+  useCanOpen,
   useFamily,
   useNow,
   useOpenSheet,
@@ -123,6 +124,7 @@ export function GroceriesTile() {
   const groceries = useGroceries();
   const { today } = useNow();
   const navigate = useNavigate();
+  const canOpen = useCanOpen('/meals');
   const isParent = useShouldShowParentButtons();
   const tick = useTickGrocery();
   const untick = useUntickGrocery();
@@ -156,9 +158,11 @@ export function GroceriesTile() {
               canRemove: item.canRemove,
             }))}
             isScrolling={isHere}
-            onOpen={() => {
-              void navigate('/meals#groceries');
-            }}
+            {...(canOpen && {
+              onOpen: () => {
+                void navigate('/meals#groceries');
+              },
+            })}
             onToggle={(id, isGot) => {
               change(isGot ? tick : untick, id);
             }}
@@ -208,6 +212,7 @@ export function StockTile() {
   const stock = useStock();
   const { add, use, failure } = useStockActions();
   const navigate = useNavigate();
+  const canOpen = useCanOpen('/stock');
   const isHere = useLocation().pathname === '/meals';
   return (
     <>
@@ -223,9 +228,11 @@ export function StockTile() {
             onAdd={(name) => {
               add({ name, isMeal: true });
             }}
-            onOpen={() => {
-              void navigate('/stock');
-            }}
+            {...(canOpen && {
+              onOpen: () => {
+                void navigate('/stock');
+              },
+            })}
           />
         )}
       </QueryState>

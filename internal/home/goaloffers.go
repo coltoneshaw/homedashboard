@@ -498,9 +498,9 @@ func LiveGoalOffers(ctx context.Context, d Deps) ([]GoalOffer, error) {
 	if d.Src == nil || len(d.Src.GoalOffers) == 0 {
 		return nil, nil
 	}
-	switches, err := d.DB.ModuleSwitches(ctx)
+	switches, err := Switches(ctx, d)
 	if err != nil {
-		return nil, fmt.Errorf("home: read module switches: %w", err)
+		return nil, err
 	}
 	out := make([]GoalOffer, 0, len(d.Src.GoalOffers))
 	for i := range d.Src.GoalOffers {
