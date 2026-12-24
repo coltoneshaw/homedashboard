@@ -176,14 +176,14 @@ Declare the draft's row as `Record<'text' | 'days', string>` (its keys), not an 
 */
 type GroupRow = Record<string, string>;
 
-type RowField = WordsField<GroupRow> | MomentField<GroupRow> | ChoiceField<GroupRow>;
+/**
+What one row of a group can ask: words, a day or a time, or a choice. Its keys
+are the row's own, so a key the row does not have does not compile.
+*/
+type RowField<Row> = WordsField<Row> | MomentField<Row> | ChoiceField<Row>;
 
-interface GroupField<Values> extends Shown<Values> {
+interface GroupBase<Values> extends Shown<Values> {
   kind: 'group';
-  /**
-  The draft's list of rows.
-  */
-  key: KeysOf<Values, readonly GroupRow[]>;
   /**
   The heading over the rows: "Get-ahead steps".
   */
@@ -192,11 +192,6 @@ interface GroupField<Values> extends Shown<Values> {
   A quiet line under the heading: what the rows are for.
   */
   description?: string;
-  /**
-  What one row asks. They sit side by side from 768 wide and stack below; each
-  is checked by its own rules, and `isShown` sees the row.
-  */
-  fields: readonly RowField[];
   /**
   What one row is called, lower case: "step". A row is named "Step 2", and its
   remove button "Remove step 2".
@@ -207,10 +202,6 @@ interface GroupField<Values> extends Shown<Values> {
   */
   addLabel: string;
   /**
-  What a new row starts with: every key of its fields, empty.
-  */
-  blank: GroupRow;
-  /**
   The most rows. At the most the add button is off and `maxNote` is said.
   */
   max: number;
@@ -218,6 +209,40 @@ interface GroupField<Values> extends Shown<Values> {
   Said at the most: "Ten steps at most".
   */
   maxNote: string;
+}
+
+/**
+A repeated group for each key of the draft that holds a list of rows. The row
+is the list's element type, so `fields` and `blank` are checked against it.
+*/
+type GroupFieldFor<Values> = {
+  [Key in keyof Values & string]-?: Values[Key] extends readonly GroupRow[]
+    ? GroupBase<Values> & {
+        /**
+        The draft's list of rows.
+        */
+        key: Key;
+        /**
+        What one row asks. They sit side by side from 768 wide and stack below;
+        each is checked by its own rules, and `isShown` sees the row.
+        */
+        fields: readonly RowField<RowOf<Values[Key]>>[];
+        /**
+        What a new row starts with: every key of the row, empty.
+        */
+        blank: RowOf<Values[Key]>;
+      }
+    : never;
+}[keyof Values & string];
+
+type RowOf<List> = List extends readonly (infer Row)[] ? Row : never;
+
+/**
+A group as the form draws it, once its row is no longer a type parameter.
+*/
+interface GroupSpec extends GroupBase<GroupRow> {
+  fields: readonly FormField<GroupRow>[];
+  blank: GroupRow;
 }
 
 // What each arrow key does in a radio group: back or forward one.
@@ -243,7 +268,7 @@ export type FormField<Values> =
   | SwitchField<Values>
   | PeopleField<Values>
   | ChoicesField<Values>
-  | GroupField<Values>;
+  | GroupFieldFor<Values>;
 
 /**
 What a many-choice field holds that is still offered: a value no longer among
@@ -318,10 +343,11 @@ function problemWith<Values>(
       return isEmpty && isNeeded(field, draft) ? `${field.label} is needed` : undefined;
     }
     case 'group': {
+      const spec = specOf(field);
       const isWrong = rowsOf(value).some((row) =>
-        askedOf(field, row).some((each) => problemWith(each, row[each.key], row) !== undefined),
+        askedOf(spec, row).some((each) => problemWith(each, row[each.key], row) !== undefined),
       );
-      return isWrong ? `Check each ${field.rowName}` : undefined;
+      return isWrong ? `Check each ${spec.rowName}` : undefined;
     }
     case 'select':
     case 'switch': {
@@ -339,14 +365,23 @@ function rowsOf(value: unknown): GroupRow[] {
 }
 
 /**
+A group's own words and fields, without the draft it sits in. The form holds
+every kind of draft at once, so this is the one place a group's row is read as
+plain words.
+*/
+function specOf(field: { kind: 'group' }): GroupSpec {
+  return field as unknown as GroupSpec;
+}
+
+/**
 The fields of a group that apply to one row.
 */
-function askedOf(field: Pick<GroupField<unknown>, 'fields'>, row: GroupRow): readonly RowField[] {
-  return field.fields.filter((each) => each.isShown?.(row) ?? true);
+function askedOf(spec: GroupSpec, row: GroupRow): readonly FormField<GroupRow>[] {
+  return spec.fields.filter((each) => each.isShown?.(row) ?? true);
 }
 
 interface GroupInputProperties {
-  field: Omit<GroupField<unknown>, 'key' | 'isShown'>;
+  field: GroupSpec;
   value: unknown;
   /**
   The person has tried to send and a row is wrong: say what is wrong under its fields.
@@ -358,20 +393,32 @@ interface GroupInputProperties {
 /**
 A repeated group: a heading, one row of fields for each entry, a remove on every
 row and an add after the last. A new row starts blank with the cursor in its
-first field.
+first field; after a remove the cursor goes to the row that took its place, or
+to the add button when the last row went.
 */
 function GroupInput({ field, value, hasProblem, write }: GroupInputProperties) {
   const rows = rowsOf(value);
-  // The row just added, until its first field has the cursor.
-  const added = useRef<number>(undefined);
+  const noteId = useId();
+  const box = useRef<HTMLDivElement>(null);
+  // A row is not its place in the list: each keeps an id, so a row below a removed
+  // one stays the same input, with what was typed in it and the cursor. They are
+  // kept here, in step with add and remove, never on the value.
+  const [held, setHeld] = useState(() => ({ ids: rows.map((_row, at) => at), next: rows.length }));
+  const ids = held.ids.length === rows.length ? held.ids : rows.map((_row, at) => -1 - at);
+  // Where the cursor goes after the next draw: a row by id, or the add button.
+  const [goTo, setGoTo] = useState<{ target: number | 'add' }>();
+  useEffect(() => {
+    if (!goTo) return;
+    const where =
+      goTo.target === 'add'
+        ? '[data-group-add]'
+        : `[data-row-id="${String(goTo.target)}"] :is(input, select, textarea)`;
+    box.current?.querySelector<HTMLElement>(where)?.focus();
+  }, [goTo]);
   const name = field.rowName.charAt(0).toUpperCase() + field.rowName.slice(1);
-  const focusAdded = (element: HTMLElement | null) => {
-    if (String(added.current) !== element?.dataset['row']) return;
-    added.current = undefined;
-    element.querySelector<HTMLElement>('input, select, textarea')?.focus();
-  };
+  const isAtMost = rows.length >= field.max;
   return (
-    <Stack gap="sm" role="group" aria-label={field.label}>
+    <Stack ref={box} gap="sm" role="group" aria-label={field.label}>
       <Stack gap={0}>
         <Text kind="strong">{field.label}</Text>
         {field.description ? (
@@ -381,11 +428,9 @@ function GroupInput({ field, value, hasProblem, write }: GroupInputProperties) {
         ) : null}
       </Stack>
       {rows.map((row, index) => (
-        // The rows have no identity of their own, so the place is the key.
-        <Panel key={index} kind="outlined" radius="sm" px="sm" py="sm">
+        <Panel key={ids[index]} kind="outlined" radius="sm" px="sm" py="sm">
           <Group
-            ref={focusAdded}
-            data-row={index}
+            data-row-id={ids[index]}
             role="group"
             aria-label={`${name} ${String(index + 1)}`}
             wrap="nowrap"
@@ -416,9 +461,13 @@ function GroupInput({ field, value, hasProblem, write }: GroupInputProperties) {
             </SimpleGrid>
             <IconButton
               kind="soft-danger"
+              isTouchSized
               label={`Remove ${field.rowName} ${String(index + 1)}`}
               icon={IconTrash}
               onClick={() => {
+                const taken = ids[index + 1];
+                setHeld({ ids: ids.filter((_id, at) => at !== index), next: held.next });
+                setGoTo({ target: taken ?? 'add' });
                 write(rows.filter((_row, at) => at !== index));
               }}
             />
@@ -428,16 +477,20 @@ function GroupInput({ field, value, hasProblem, write }: GroupInputProperties) {
       <Group gap="sm">
         <Button
           kind="quiet"
-          disabled={rows.length >= field.max}
+          h={touchPx}
+          data-group-add
+          disabled={isAtMost}
+          {...(isAtMost && { 'aria-describedby': noteId })}
           onClick={() => {
-            added.current = rows.length;
+            setHeld({ ids: [...ids, held.next], next: held.next + 1 });
+            setGoTo({ target: held.next });
             write([...rows, { ...field.blank }]);
           }}
         >
           {field.addLabel}
         </Button>
-        {rows.length >= field.max ? (
-          <Text size="sm" tone="quiet">
+        {isAtMost ? (
+          <Text id={noteId} size="sm" tone="quiet">
             {field.maxNote}
           </Text>
         ) : null}
@@ -825,7 +878,12 @@ function FieldInput<Values>({ field, draft, error, onChange }: FieldInputPropert
     }
     case 'group': {
       return (
-        <GroupInput field={field} value={value} hasProblem={error !== undefined} write={write} />
+        <GroupInput
+          field={specOf(field)}
+          value={value}
+          hasProblem={error !== undefined}
+          write={write}
+        />
       );
     }
     case 'switch': {

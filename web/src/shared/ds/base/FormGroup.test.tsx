@@ -155,4 +155,59 @@ describe('a repeated group in a Form', () => {
     expect(rule).toContain('--sg-cols:1;');
     expect(rule).toMatch(/@media\(min-width: 48em\)\{[^}]*--sg-cols:3;/);
   });
+
+  it('keeps what was typed, and the cursor, in a row that moves up when one above it goes', async () => {
+    setup(two);
+    const second = within(screen.getByRole('group', { name: 'Step 2' })).getByRole('textbox', {
+      name: /What to do/,
+    });
+    await userEvent.type(second, '!');
+    await userEvent.click(screen.getByRole('button', { name: 'Remove step 1' }));
+    const now = within(screen.getByRole('group', { name: 'Step 1' })).getByRole('textbox', {
+      name: /What to do/,
+    });
+    expect(now).toBe(second);
+    expect(now).toHaveValue('Make the sauce!');
+    expect(now).toHaveFocus();
+  });
+
+  it('puts the cursor on the row that took its place after a remove', async () => {
+    setup(two);
+    await userEvent.click(screen.getByRole('button', { name: 'Remove step 1' }));
+    const first = within(screen.getByRole('group', { name: 'Step 1' })).getByRole('textbox', {
+      name: /What to do/,
+    });
+    expect(first).toHaveFocus();
+  });
+
+  it('puts the cursor on the add button when the last row goes', async () => {
+    setup(two);
+    await userEvent.click(screen.getByRole('button', { name: 'Remove step 2' }));
+    expect(screen.getByRole('button', { name: 'Add a step' })).toHaveFocus();
+  });
+
+  it('ties the most to the add button', () => {
+    setup(two, 2);
+    const note = screen.getByText('Three steps at most');
+    expect(screen.getByRole('button', { name: 'Add a step' })).toHaveAttribute(
+      'aria-describedby',
+      note.id,
+    );
+  });
+
+  it("forgets a removed row's mistake, and saves", async () => {
+    const { onSubmit } = setup([...two.slice(0, 1), { ...blank }]);
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+    expect(screen.getByText('What to do is needed')).toBeVisible();
+    await userEvent.click(screen.getByRole('button', { name: 'Remove step 2' }));
+    expect(screen.queryByText('What to do is needed')).toBeNull();
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+    expect(onSubmit).toHaveBeenCalledTimes(1);
+  });
+
+  it('saves a group with no rows', async () => {
+    const { onSubmit } = setup([]);
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+    expect(onSubmit).toHaveBeenCalledWith({ cook: 'Jo', steps: [] });
+  });
 });

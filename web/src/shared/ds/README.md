@@ -239,7 +239,9 @@ fields: a heading (`label`), a quiet line (`description`), the row's `fields`
 (text, textarea, date, time or select, keyed within the row), a `rowName`
 ("step"), `addLabel`, the `blank` row a new one starts as, and `max` with
 `maxNote` (said when the most is reached). The form's value holds the rows as
-an array of plain-word records (declare the row as `Record<'text' | 'days', string>`). Each row is a
+an array of plain-word records (declare the row as
+`Record<'text' | 'days', string>`). The row is the list's element type, so a
+field's `key` and `blank` are checked against it. Each row is a
 group named "Step 2" with its fields side by side from 768 wide and stacked
 below, and a "Remove step 2" button; "Add a step" sits after the last row, a
 new row starts blank with the cursor in its first field, and each row's fields
