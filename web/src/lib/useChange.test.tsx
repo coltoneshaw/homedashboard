@@ -92,7 +92,7 @@ describe('a PIN pad closed without a PIN', () => {
   };
   const NEEDED = { type: 'parent_needed' };
 
-  function draw(reply: () => Response) {
+  function draw(reply: () => Response | Promise<Response>) {
     stubApi({ 'POST /chores/jobs': reply });
     const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     client.setQueryData(held, ['a job']);
@@ -160,4 +160,71 @@ describe('a PIN pad closed without a PIN', () => {
     expect(result.current.error?.message).toBe('It broke.');
     expect(onError).toHaveBeenCalledTimes(1);
   });
+
+  it.each([
+    { second: 'has already failed for real', isStillRunning: false },
+    { second: 'is still running', isStillRunning: true },
+  ])(
+    'leaves a newer write alone when an older one is closed: the newer $second',
+    async ({ isStillRunning }) => {
+      const pad = later();
+      let shown = 0;
+      holdParentAsk(() => {
+        shown += 1;
+        return pad.promise;
+      });
+      const secondAnswer = later();
+      let sent = 0;
+      const { result } = draw(async () => {
+        sent += 1;
+        // The first write needs a parent and waits on the pad; the second is the write's own answer.
+        if (sent === 1) return refuse(403, 'A parent must.', NEEDED);
+        if (isStillRunning) await secondAnswer.promise;
+        return refuse(500, 'It broke for real.');
+      });
+      const outcome = async () => {
+        try {
+          await result.current.mutateAsync(given);
+          return undefined;
+        } catch (error: unknown) {
+          return error;
+        }
+      };
+      let first: Promise<unknown> | undefined;
+      act(() => {
+        first = outcome();
+      });
+      await waitFor(() => {
+        expect(shown).toBe(1);
+      });
+      act(() => {
+        result.current.mutate(given);
+      });
+      if (isStillRunning) {
+        await waitFor(() => {
+          expect(sent).toBe(2);
+        });
+      } else {
+        await waitFor(() => {
+          expect(result.current.isError).toBe(true);
+        });
+      }
+      // The first write's pad is closed now.
+      await act(async () => {
+        pad.resolve();
+        expect(await first).toBeInstanceOf(PadClosed);
+      });
+      if (isStillRunning) {
+        expect(result.current.isPending).toBe(true);
+        act(() => {
+          secondAnswer.resolve();
+        });
+      }
+      await waitFor(() => {
+        expect(result.current.error?.message).toBe('It broke for real.');
+      });
+      expect(result.current.isError).toBe(true);
+      holdParentAsk();
+    },
+  );
 });
