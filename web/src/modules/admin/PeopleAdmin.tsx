@@ -169,6 +169,11 @@ export function PeopleAdmin() {
           }
           onRemove={people.onRemove}
         >
+          {people.pinLeft ? (
+            <Callout kind="attention" title="PIN not set">
+              {people.pinLeft}
+            </Callout>
+          ) : null}
           {people.error ? (
             <Callout kind="error" title="That did not save">
               {people.error.message}

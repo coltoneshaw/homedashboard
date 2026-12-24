@@ -145,11 +145,14 @@ describe('PeopleAdmin', () => {
     await userEvent.type(form.getByLabelText(/New PIN/), '1234');
     await userEvent.click(form.getByRole('button', { name: /Add|Save/ }));
 
-    // The person is kept even though their PIN was refused.
-    expect(await screen.findByRole('alert')).toHaveTextContent(
+    // The person is kept even though their PIN was refused, and the form closes.
+    expect(await screen.findByText(/wren was added. Their PIN was not set./)).toHaveTextContent(
       'Someone else already has that PIN.',
     );
     expect(await screen.findByRole('row', { name: /wren/ })).toBeVisible();
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(row('wren').getByText('No PIN')).toBeVisible();
+    // Pressing Save again is not possible, so there is one person, not two.
     expect(sent).toEqual(['add wren as kid, W, place 3', 'pin 1234']);
   });
 

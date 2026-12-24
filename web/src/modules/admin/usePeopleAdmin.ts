@@ -1,4 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
+import { useState } from 'react';
 import { api } from '@/lib/api';
 import { qk } from '@/lib/queryKeys';
 import { useChange } from '@/lib/useChange';
@@ -18,6 +19,7 @@ The family as the server keeps it, with the writes of the People section.
 Each is a change of its own route, so a refusal shows where it was sent.
 */
 export function usePeopleAdmin<Row>(rowsOf: (list: PersonDetailList) => readonly Row[]) {
+  const [pinLeft, setPinLeft] = useState<string>();
   const rows = useQuery({
     queryKey: qk.people.sub('details'),
     queryFn: () => api('GET /people/details'),
@@ -63,11 +65,24 @@ export function usePeopleAdmin<Row>(rowsOf: (list: PersonDetailList) => readonly
       remove.isPending ||
       pinChange.isPending ||
       clearPin.isPending,
+    /**
+    Said when a person was added but their PIN was refused or cancelled.
+    The person exists, so the form closes and their row offers the PIN again;
+    another Save would add a second person.
+    */
+    pinLeft,
     onAdd: async (given: Sendable, pin: string) => {
+      setPinLeft(undefined);
       const made = await create.mutateAsync(given);
-      await sendPin(String(made.id), pin);
+      try {
+        await sendPin(String(made.id), pin);
+      } catch (error: unknown) {
+        const why = error instanceof Error ? error.message : 'It did not save.';
+        setPinLeft(`${given.input.name} was added. Their PIN was not set. ${why}`);
+      }
     },
     onSave: async (given: Sendable, pin: string) => {
+      setPinLeft(undefined);
       await update.mutateAsync(given);
       await sendPin(given.id, pin);
     },
