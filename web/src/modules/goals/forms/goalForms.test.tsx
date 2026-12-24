@@ -328,10 +328,14 @@ describe('Add goal', () => {
   });
 });
 
-function sheetServer(can: { canManage: boolean }, state: 'active' | 'closed' = 'active') {
+function sheetServer(
+  can: { canManage: boolean },
+  state: 'active' | 'closed' = 'active',
+  continues?: { continuesGoalId: number; continuesKind: 'repeat' | 'replacement' },
+) {
   const { made, changed, api } = writes();
   const detail = goalDetail({
-    ...goal({ id: 1, seriesId: 1, state }),
+    ...goal({ id: 1, seriesId: 1, state, ...continues }),
     can: { ...goal().can, ...can },
   });
   return {
@@ -372,6 +376,25 @@ describe('the goal sheet', () => {
       expect(changed).toEqual([{ id: '1', change: { title: 'Read thirteen books' } }]);
     });
   });
+
+  it.each([
+    { name: 'a repeat', continues: { continuesGoalId: 9, continuesKind: 'repeat' }, isShown: true },
+    {
+      name: 'a replacement',
+      continues: { continuesGoalId: 9, continuesKind: 'replacement' },
+      isShown: false,
+    },
+    { name: 'a one-off', continues: undefined, isShown: false },
+  ] as const)(
+    'says the area moves every repeat for $name: $isShown',
+    async ({ continues, isShown }) => {
+      stubApi(sheetServer({ canManage: true }, 'active', continues).api);
+      renderUi(<GoalSheetView subject="1" onClose={vi.fn()} />);
+      await user.click(await screen.findByRole('button', { name: 'Edit this goal' }));
+      const dialog = await screen.findByRole('dialog', { name: 'Edit goal' });
+      expect(within(dialog).queryByText('Moves every repeat') !== null).toBe(isShown);
+    },
+  );
 
   it('shows no kind to change', async () => {
     stubApi(sheetServer({ canManage: true }).api);
