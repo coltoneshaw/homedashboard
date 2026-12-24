@@ -39,6 +39,7 @@ import (
 	"github.com/coltoneshaw/homedashboard/internal/chores"
 	"github.com/coltoneshaw/homedashboard/internal/events"
 	"github.com/coltoneshaw/homedashboard/internal/feeds"
+	"github.com/coltoneshaw/homedashboard/internal/fitness"
 	"github.com/coltoneshaw/homedashboard/internal/goals"
 	"github.com/coltoneshaw/homedashboard/internal/home"
 	"github.com/coltoneshaw/homedashboard/internal/idle"
@@ -309,6 +310,10 @@ func New(deps home.Deps) *Registry {
 			ID: "movies", Name: "Movies", About: "What to watch on family night.",
 			Pages:    []Page{{Path: "/movies"}},
 			Services: []any{movies.New(deps.For("movies"))},
+		},
+		{
+			ID: "fitness", Name: "Fitness", About: "Each parent's training week and whether they are on pace.",
+			Services: []any{fitness.New(deps.For("fitness"))},
 		},
 		{
 			ID: "money", Name: "Money", About: "The budget as shares, and what is waiting for a yes.",

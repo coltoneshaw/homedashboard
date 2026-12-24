@@ -58,6 +58,9 @@ const (
 	StandInClientSecret = "mock-google-secret" //nolint:gosec // G101: made up, and the only one the stand-in takes
 )
 
+// syncEvery is how often the calendars are read while nobody is looking.
+const syncEvery = 15 * time.Minute
+
 // StandIn is how the platform reroutes Google Calendar to its stand-in.
 // Calendar is the one part of googleapis.com the stand-in has, so the rest of
 // it is left alone, and its path is kept.
@@ -96,7 +99,7 @@ func (s *Service) Integrations() []home.Integration {
 		Check:  s.check,
 		Sample: s.holdsSample,
 		Holds:  &home.Holdings{Label: "Calendars", List: s.holds, Open: s.heldEvents},
-		Sync:   &home.Sync{Every: 15 * time.Minute, WatchedEvery: time.Minute, Run: s.pull},
+		Sync:   &home.Sync{Every: syncEvery, WatchedEvery: time.Minute, Run: s.pull},
 	}}
 }
 
@@ -150,9 +153,13 @@ func (s *Service) heldEvents(ctx context.Context, id string) ([]home.Held, error
 	if err != nil {
 		return nil, fmt.Errorf("calendar: held events: %w", err)
 	}
+	active, err := s.active(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("calendar: held events: %w", err)
+	}
 	out := make([]home.Held, 0, len(kept))
 	for i := range kept {
-		e := shown(&kept[i], local)
+		e := shown(&kept[i], local, active)
 		day := e.DayLabel
 		if e.Start.Year() != local.Today.Year {
 			// Next year's are told from this year's.
