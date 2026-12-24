@@ -27,6 +27,11 @@ const LeaveNotice = ID + ".leave"
 // leaveEvery is how often the job looks for someone who should leave.
 const leaveEvery = time.Minute
 
+// leaveFresh is how lately a calendar must have been read for its events to
+// alert: three missed reads in a row, and what is kept may no longer be
+// where or when the event is, so the family is not sent out on it.
+const leaveFresh = 3 * syncEvery
+
 // What a parent may set for the alert, and what it is when unset.
 const (
 	leaveMinutesDefault = 30
@@ -78,7 +83,7 @@ type leaveAlert struct {
 }
 
 // said is what the alert says and to whom, as one hash: a notice that is up
-// saying anything else is taken down and raised again.
+// saying anything else is put up again as it now is.
 func (a *leaveAlert) said() string {
 	person := int64(0)
 	if a.personID != nil {
@@ -88,11 +93,22 @@ func (a *leaveAlert) said() string {
 	return hex.EncodeToString(sum[:])
 }
 
+// audience is who the alert's notice is for, in the store's words.
+func (a *leaveAlert) audience() string {
+	if a.parents {
+		return store.AudienceParents
+	}
+	return store.AudienceEveryone
+}
+
 // Leave raises the time-to-leave alerts that are due: for a timed event
-// with a place, from LeaveMinutes before its start until it starts. Each is
-// raised once, urgent, and goes when the event starts. One whose event was
-// removed, moved or hidden before it started is taken down. With the alert
-// off nothing is raised, and what was up is taken down.
+// with a place, from LeaveMinutes before its start until it starts, on a
+// calendar that is connected and was read lately (leaveFresh). Each is
+// raised once for an event and its start, urgent, and goes when the event
+// starts. Dismissed, it stays down for that start; only a new start alerts
+// again. While it is up it follows the event: it is taken down when the
+// event is removed, hidden, or no longer read, or the alert is turned off,
+// and says what the event now says when that changes.
 //
 // The notice goes to exactly who may see the event, or fewer: everyone when
 // the wall with nobody signed in may see it, else the parents. A calendar
@@ -113,7 +129,7 @@ func (s *Service) Leave(ctx context.Context) error {
 			return fmt.Errorf("calendar: leave: %w", err)
 		}
 	}
-	gone, err := s.dropStaleLeaves(ctx, local.Now, due)
+	gone, changed, err := s.settleLeaves(ctx, local.Now, due)
 	if err != nil {
 		return fmt.Errorf("calendar: leave: %w", err)
 	}
@@ -129,12 +145,12 @@ func (s *Service) Leave(ctx context.Context) error {
 	}
 	// It runs every minute, so it says what it did only when it did
 	// something; and counts only, never a title or a place.
-	if raised+gone == 0 {
+	if raised+changed+gone == 0 {
 		return nil
 	}
 	return kit.Record(ctx, s.deps, kit.Entry{
 		Module: ID, Kind: "leave", Title: "Said it is time to leave", Started: local.Now,
-		Facts: []kit.Fact{kit.Count("raised", raised), kit.Count("taken down", gone)},
+		Facts: []kit.Fact{kit.Count("raised", raised), kit.Count("changed", changed), kit.Count("taken down", gone)},
 	})
 }
 
@@ -152,6 +168,15 @@ func (s *Service) dueLeaves(ctx context.Context, local home.Local, lead time.Dur
 	if err != nil {
 		return nil, err
 	}
+	feeds, err := listFeeds(ctx, s.deps.DB)
+	if err != nil {
+		return nil, err
+	}
+	fresh := make(map[int64]bool, len(feeds))
+	for i := range feeds {
+		f := &feeds[i]
+		fresh[f.ID] = f.AccountID != nil && f.PulledAt != nil && local.Now.Sub(*f.PulledAt) <= leaveFresh
+	}
 	people, err := s.deps.DB.PeopleList(ctx, true)
 	if err != nil {
 		return nil, err
@@ -164,7 +189,7 @@ func (s *Service) dueLeaves(ctx context.Context, local home.Local, lead time.Dur
 	var forWall, forParents []home.Event
 	for i := range kept {
 		e := &kept[i]
-		if e.AllDay || !e.StartsAt.After(local.Now) || e.StartsAt.After(last) {
+		if e.AllDay || !e.StartsAt.After(local.Now) || e.StartsAt.After(last) || !fresh[e.FeedID] {
 			continue
 		}
 		placed[e.ID] = e.Shows == showsEverything && oneLine(e.Location, leavePlaceMost) != ""
@@ -225,23 +250,16 @@ func leaveOf(e *home.Event, placed, active map[int64]bool) (leaveAlert, bool) {
 	return a, true
 }
 
-// raiseLeave raises one alert unless it was raised before, and says whether
-// this call raised it. The row is claimed first, so two runs at once raise
-// it once; a raise that fails gives the claim back, for the next run.
+// raiseLeave raises an alert that was never raised for its event and
+// start, and says whether this call raised it. The row is claimed first, so
+// two runs at once raise it once; a raise that fails gives the claim back,
+// for the next run.
 func (s *Service) raiseLeave(ctx context.Context, now time.Time, a *leaveAlert) (bool, error) {
 	won, err := claimLeave(ctx, s.deps.DB, a.subject, a.said(), a.start, now)
 	if err != nil || !won {
 		return false, err
 	}
-	p := store.NoticeParams{
-		Type: LeaveNotice, Subject: a.subject, Level: "urgent", PersonID: a.personID,
-		Title: a.title, Detail: a.detail, ExpiresAt: &a.start,
-	}
-	var opts []kit.RaiseOption
-	if a.parents {
-		opts = append(opts, kit.ForParents())
-	}
-	if _, err := kit.Raise(ctx, s.deps, p, opts...); err != nil {
+	if err := s.putUp(ctx, a); err != nil {
 		if back := deleteLeave(ctx, s.deps.DB, a.subject); back != nil {
 			return false, fmt.Errorf("%w (and the claim stays: %w)", err, back)
 		}
@@ -250,34 +268,88 @@ func (s *Service) raiseLeave(ctx context.Context, now time.Time, a *leaveAlert) 
 	return true, nil
 }
 
-// dropStaleLeaves takes down every alert that is up for an event that has
-// not started but is no longer due as it was raised: removed, moved,
-// hidden, shown to fewer people, marked health, or the alert turned off.
-// One that is still due but says something else is raised again by the
-// caller. It forgets alerts a day after their start. It says how many it
-// took down.
-func (s *Service) dropStaleLeaves(ctx context.Context, now time.Time, due []leaveAlert) (int, error) {
+// putUp puts an alert's notice up, or changes the one that is up for the
+// same audience.
+func (s *Service) putUp(ctx context.Context, a *leaveAlert) error {
+	p := store.NoticeParams{
+		Type: LeaveNotice, Subject: a.subject, Level: "urgent", PersonID: a.personID,
+		Title: a.title, Detail: a.detail, ExpiresAt: &a.start,
+	}
+	var opts []kit.RaiseOption
+	if a.parents {
+		opts = append(opts, kit.ForParents())
+	}
+	_, err := kit.Raise(ctx, s.deps, p, opts...)
+	return err
+}
+
+// settleLeaves brings every alert already raised for an event that has not
+// started into line with what is due now, and says how many it took down
+// and how many it changed. One that is no longer due (the event removed,
+// moved, hidden or no longer read, or the alert turned off) is taken down.
+// One that is still up but should say something else, or say it to other
+// people, says it now; one that was dismissed stays down. Its row stays
+// either way, so it is not raised again for that start. Rows are forgotten
+// a day after their start.
+//
+// The rows hold the event's id in their subject and not as a foreign key:
+// a row must outlive its event, because the run after an event is removed
+// is what takes its notice down.
+func (s *Service) settleLeaves(ctx context.Context, now time.Time, due []leaveAlert) (gone, changed int, err error) {
 	if err := forgetLeaves(ctx, s.deps.DB, now.Add(-24*time.Hour)); err != nil {
-		return 0, err
+		return 0, 0, err
 	}
 	live, err := listLiveLeaves(ctx, s.deps.DB, now)
 	if err != nil {
-		return 0, err
+		return 0, 0, err
 	}
-	gone := 0
-	for _, up := range live {
-		if slices.ContainsFunc(due, func(a leaveAlert) bool { return a.subject == up.Subject && a.said() == up.SaidHash }) {
+	notices, err := s.deps.DB.NoticeList(ctx, true)
+	if err != nil {
+		return 0, 0, err
+	}
+	up := map[string]store.Notice{}
+	for i := range notices {
+		if notices[i].Type == LeaveNotice {
+			up[notices[i].Subject] = notices[i]
+		}
+	}
+	for _, row := range live {
+		n, isUp := up[row.Subject]
+		i := slices.IndexFunc(due, func(a leaveAlert) bool { return a.subject == row.Subject })
+		if i < 0 {
+			if isUp {
+				if err := kit.Clear(ctx, s.deps, LeaveNotice, row.Subject); err != nil {
+					return gone, changed, err
+				}
+				gone++
+			}
 			continue
 		}
-		if err := kit.Clear(ctx, s.deps, LeaveNotice, up.Subject); err != nil {
-			return gone, err
+		a := &due[i]
+		said := a.said()
+		if said == row.SaidHash {
+			continue
 		}
-		if err := deleteLeave(ctx, s.deps.DB, up.Subject); err != nil {
-			return gone, err
+		// Only the run that records the new words says them, so two runs at
+		// once change it once.
+		won, err := resayLeave(ctx, s.deps.DB, row.Subject, row.SaidHash, said)
+		if err != nil {
+			return gone, changed, err
 		}
-		gone++
+		if !won || !isUp {
+			continue
+		}
+		if n.Audience != a.audience() {
+			if err := kit.Clear(ctx, s.deps, LeaveNotice, row.Subject); err != nil {
+				return gone, changed, err
+			}
+		}
+		if err := s.putUp(ctx, a); err != nil {
+			return gone, changed, err
+		}
+		changed++
 	}
-	return gone, nil
+	return gone, changed, nil
 }
 
 // oneLine is a calendar's words as one line a person reads in a notice:

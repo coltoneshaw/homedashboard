@@ -20,10 +20,10 @@ import (
 )
 
 // leaveWorld is one test's household for the time-to-leave alert: its zone
-// is Chicago and its clock stands at now.
+// is Chicago, its clock stands at now, and Alex has connected Google.
 type leaveWorld struct {
-	env *apitest.Env
-	loc *time.Location
+	env     *apitest.Env
+	account int64
 }
 
 func newLeaveWorld(t *testing.T, now time.Time) *leaveWorld {
@@ -36,15 +36,19 @@ func newLeaveWorld(t *testing.T, now time.Time) *leaveWorld {
 		t.Fatal(err)
 	}
 	env.Clock.Set(now)
-	loc, err := time.LoadLocation("America/Chicago")
+	account, err := store.QueryOne(t.Context(), env.DB, "test account", store.Value[int64], `
+		INSERT INTO integration_accounts
+			(integration_key, person_id, refresh_token_sealed, scopes, authorized_at, failure, created_at, updated_at)
+		VALUES ($1, $2, 'sealed', '', $3, '', $3, $3) RETURNING id`, calendar.Google, env.Person(t, "Alex").ID, now)
 	if err != nil {
 		t.Fatal(err)
 	}
-	return &leaveWorld{env: env, loc: loc}
+	return &leaveWorld{env: env, account: account}
 }
 
-// feed adds a calendar on the wall: shows is everything or busy, person is
-// whose it is (0 for the family's).
+// feed adds a calendar on the wall, read through Alex's connection just
+// now: shows is everything or busy, person is whose it is (0 for the
+// family's).
 func (w *leaveWorld) feed(t *testing.T, name, shows string, person int64, health bool) int64 {
 	t.Helper()
 	var owner *int64
@@ -52,8 +56,10 @@ func (w *leaveWorld) feed(t *testing.T, name, shows string, person int64, health
 		owner = &person
 	}
 	id, err := store.QueryOne(t.Context(), w.env.DB, "test feed", store.Value[int64], `
-		INSERT INTO calendar_feeds (outside_ref, name, shows, can_write, person_id, is_health, created_at, updated_at)
-		VALUES ($1, $1, $2, FALSE, $3, $4, $5, $5) RETURNING id`, name, shows, owner, health, w.env.Clock.Now())
+		INSERT INTO calendar_feeds
+			(outside_ref, name, shows, can_write, person_id, is_health, account_id, pulled_at, filled_at, created_at, updated_at)
+		VALUES ($1, $1, $2, FALSE, $3, $4, $5, $6, $6, $6, $6) RETURNING id`,
+		name, shows, owner, health, w.account, w.env.Clock.Now())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -142,6 +148,17 @@ func leaveLog(t *testing.T, c *apitest.Client, person int64) []string {
 		}
 	}
 	return out
+}
+
+// dismiss takes the one alert that is up down, as a parent does with Got it.
+func (w *leaveWorld) dismiss(t *testing.T) {
+	t.Helper()
+	up := leaves(t, w.env.AsParent(t))
+	if len(up) != 1 {
+		t.Fatalf("alerts up to dismiss: %+v", up)
+	}
+	apitest.WantStatus(t, apitest.Do(t, w.env.AsParent(t), http.MethodDelete,
+		fmt.Sprintf("/api/v1/notices/%d", up[0].ID), nil), http.StatusNoContent)
 }
 
 // lockedWall is a wall a parent has locked and left, with nobody on it.
@@ -304,9 +321,7 @@ func TestTheLeaveAlertIsRaisedOnce(t *testing.T) {
 		{
 			name: "dismissed, it stays down", at: leaveNow, place: "Rec center",
 			then: func(t *testing.T, w *leaveWorld, _, _ int64) {
-				up := leaves(t, w.env.AsParent(t))
-				apitest.WantStatus(t, apitest.Do(t, w.env.AsParent(t), http.MethodDelete,
-					fmt.Sprintf("/api/v1/notices/%d", up[0].ID), nil), http.StatusNoContent)
+				w.dismiss(t)
 			},
 			first: []string{soccer},
 		},
@@ -353,6 +368,76 @@ func TestTheLeaveAlertIsRaisedOnce(t *testing.T) {
 		{
 			name: "a health calendar says Appointment and no place", at: leaveNow, place: "Children's clinic", health: true,
 			first: []string{appointment}, second: []string{appointment}, detail: "Starts 8:20 am",
+		},
+		{
+			name: "dismissed, new words keep it down", at: leaveNow, place: "Rec center",
+			then: func(t *testing.T, w *leaveWorld, eventID, _ int64) {
+				w.dismiss(t)
+				w.exec(t, `UPDATE calendar_events SET title = 'Swim class', location = 'Pool' WHERE id = $1`, eventID)
+				w.run(t)
+			},
+			first: []string{soccer},
+		},
+		{
+			name: "dismissed, a new start alerts again", at: leaveNow, place: "Rec center",
+			then: func(t *testing.T, w *leaveWorld, eventID, _ int64) {
+				w.dismiss(t)
+				w.exec(t, `UPDATE calendar_events SET starts_at = starts_at + interval '5 minutes' WHERE id = $1`, eventID)
+			},
+			first: []string{soccer}, second: []string{soccer}, detail: "Rec center, starts 8:25 am",
+		},
+		{
+			name: "hidden and shown again, it is not raised again", at: leaveNow, place: "Rec center",
+			then: func(t *testing.T, w *leaveWorld, _, feedID int64) {
+				w.exec(t, `UPDATE calendar_feeds SET shows = 'hidden' WHERE id = $1`, feedID)
+				w.run(t)
+				w.exec(t, `UPDATE calendar_feeds SET shows = 'everything' WHERE id = $1`, feedID)
+			},
+			first: []string{soccer},
+		},
+		{
+			name: "new words while up, it says them in place", at: leaveNow, place: "Rec center",
+			then: func(t *testing.T, w *leaveWorld, eventID, _ int64) {
+				w.exec(t, `UPDATE calendar_events SET title = 'Swim class', location = 'Pool' WHERE id = $1`, eventID)
+				w.run(t)
+				if logged := leaveLog(t, w.env.AsParent(t), w.env.Person(t, "Fi").ID); len(logged) != 1 {
+					t.Fatalf("logged %d times: %v", len(logged), logged)
+				}
+			},
+			first: []string{soccer}, second: []string{"Time to leave for Swim class"}, detail: "Pool, starts 8:20 am",
+		},
+		{
+			name: "Google not connected, never", at: leaveNow, place: "Rec center",
+			before: func(t *testing.T, w *leaveWorld, _, feedID int64) {
+				w.exec(t, `UPDATE calendar_feeds SET account_id = NULL WHERE id = $1`, feedID)
+			},
+		},
+		{
+			name: "disconnected while up, it goes", at: leaveNow, place: "Rec center",
+			then: func(t *testing.T, w *leaveWorld, _, feedID int64) {
+				w.exec(t, `UPDATE calendar_feeds SET account_id = NULL WHERE id = $1`, feedID)
+			},
+			first: []string{soccer},
+		},
+		{
+			name: "read 45 minutes ago, it alerts", at: leaveNow, place: "Rec center",
+			before: func(t *testing.T, w *leaveWorld, _, feedID int64) {
+				w.exec(t, `UPDATE calendar_feeds SET pulled_at = $2 WHERE id = $1`, feedID, leaveNow.Add(-45*time.Minute))
+			},
+			first: []string{soccer}, second: []string{soccer}, detail: "Rec center, starts 8:20 am",
+		},
+		{
+			name: "not read for more than 45 minutes, never", at: leaveNow, place: "Rec center",
+			before: func(t *testing.T, w *leaveWorld, _, feedID int64) {
+				w.exec(t, `UPDATE calendar_feeds SET pulled_at = $2 WHERE id = $1`, feedID, leaveNow.Add(-46*time.Minute))
+			},
+		},
+		{
+			name: "no longer read while up, it goes", at: leaveNow, place: "Rec center",
+			then: func(t *testing.T, w *leaveWorld, _, feedID int64) {
+				w.exec(t, `UPDATE calendar_feeds SET pulled_at = $2 WHERE id = $1`, feedID, leaveNow.Add(-46*time.Minute))
+			},
+			first: []string{soccer},
 		},
 		{
 			name: "turned off, it goes", at: leaveNow, place: "Rec center",
@@ -419,35 +504,44 @@ func TestTheLeaveAlertIsRaisedOnce(t *testing.T) {
 	}
 }
 
-// Two runs at once, as two servers over one database would, raise one
-// alert and fail neither.
-func TestTwoLeaveRunsAtOnceRaiseOne(t *testing.T) {
+// Runs at once, as several servers over one database would, raise one
+// alert, then change it once, and fail none.
+func TestLeaveRunsAtOnceRaiseAndChangeOne(t *testing.T) {
 	t.Parallel()
 	w := newLeaveWorld(t, leaveNow)
 	f := w.feed(t, "Fi's", "everything", w.env.Person(t, "Fi").ID, false)
-	w.event(t, f, "soccer", "Soccer practice", "Rec center", leaveNow.Add(20*time.Minute), false)
+	id := w.event(t, f, "soccer", "Soccer practice", "Rec center", leaveNow.Add(20*time.Minute), false)
 	w.settings(t, `{"leaveAlert":true,"leaveMinutes":30}`)
-	const runs = 8
-	var wg sync.WaitGroup
-	errs := make(chan error, runs)
-	ready := make(chan struct{})
-	for range runs {
-		s := w.restarted()
-		wg.Go(func() {
-			<-ready
-			errs <- s.Leave(t.Context())
-		})
-	}
-	close(ready)
-	wg.Wait()
-	close(errs)
-	for err := range errs {
-		if err != nil {
-			t.Fatal(err)
+	atOnce := func() {
+		t.Helper()
+		const runs = 8
+		var wg sync.WaitGroup
+		errs := make(chan error, runs)
+		ready := make(chan struct{})
+		for range runs {
+			s := w.restarted()
+			wg.Go(func() {
+				<-ready
+				errs <- s.Leave(t.Context())
+			})
+		}
+		close(ready)
+		wg.Wait()
+		close(errs)
+		for err := range errs {
+			if err != nil {
+				t.Fatal(err)
+			}
 		}
 	}
+	atOnce()
 	if got, _ := titles(t, w); len(got) != 1 {
 		t.Fatalf("alerts up: %q", got)
+	}
+	w.exec(t, `UPDATE calendar_events SET title = 'Swim class' WHERE id = $1`, id)
+	atOnce()
+	if got, _ := titles(t, w); len(got) != 1 || got[0] != "Time to leave for Swim class" {
+		t.Fatalf("alerts up after the change: %q", got)
 	}
 	if logged := leaveLog(t, w.env.AsParent(t), w.env.Person(t, "Fi").ID); len(logged) != 1 {
 		t.Fatalf("logged %d times", len(logged))

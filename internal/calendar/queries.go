@@ -348,6 +348,15 @@ func listLiveLeaves(ctx context.Context, q store.Querier, now time.Time) ([]leav
 		ORDER BY starts_at, subject`, now)
 }
 
+// resayLeave records what an alert now says, and says whether this call
+// recorded it: false when another already changed it from what was read.
+func resayLeave(ctx context.Context, q store.Querier, subject, was, now string) (bool, error) {
+	n, err := store.ExecCount(ctx, q, "change what a calendar leave alert says", `
+		UPDATE calendar_leave_alerts SET said_hash = $3
+		WHERE subject = $1 AND said_hash = $2`, subject, was, now)
+	return n > 0, err
+}
+
 // deleteLeave forgets one alert. One already forgotten is not an error.
 func deleteLeave(ctx context.Context, q store.Querier, subject string) error {
 	return store.Exec(ctx, q, "delete a calendar leave alert",
