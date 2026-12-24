@@ -103,6 +103,12 @@ type MealPlanPrep struct {
 	DoneAt   string `json:"doneAt,omitempty" format:"date-time"`
 }
 
+// GiveMealPrep is the body of PUT /api/v1/meals/prep/{id}/person. PersonID is
+// left out to take the step back to the day's cook.
+type GiveMealPrep struct {
+	PersonID *int64 `json:"personId,omitempty" minimum:"1"`
+}
+
 // MealPlanDay is one day's dinner. Planned is false for a day with none, and
 // then only Date, ToBuy and Prep are set. Title is the day's own: for a day
 // with a recipe it is the recipe's title as it was when the day was planned

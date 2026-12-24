@@ -77,3 +77,16 @@ func init() {
 			INSERT INTO meal_recipes (title, servings, created_at, updated_at) VALUES ('Round trip no servings', NULL, $1, $1)`, foundationAt)
 	})
 }
+
+func init() {
+	registerRoundTrip("80_meal_prep_steps", func(ctx context.Context, t *testing.T, db *store.DB) {
+		t.Helper()
+		foundationExec(ctx, t, db, `
+			INSERT INTO meal_prep_steps (plan_id, text, do_on, at_time, person_id, done_at, done_by_id, created_at)
+			SELECT m.id, 'Thaw the stock', '2026-12-19', '09:00', p.id, $1, p.id, $1
+			FROM meal_plan m, people p WHERE m.on_date = '2026-12-20' AND p.name = 'Round Trip Kid'`, foundationAt)
+		foundationExec(ctx, t, db, `
+			INSERT INTO meal_prep_steps (plan_id, text, do_on, created_at)
+			SELECT id, 'Set the table', '2026-12-20', $1 FROM meal_plan WHERE on_date = '2026-12-20'`, foundationAt)
+	})
+}

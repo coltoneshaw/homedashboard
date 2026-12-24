@@ -22,6 +22,24 @@ describe('MiniMonth', () => {
     ).toEqual(ringed);
   });
 
+  it('names each day letter in words, with no tooltip to depend on', () => {
+    renderUi(
+      <MiniMonth month="2026-12-01" today="2026-12-22" week={week} marked={[]} onStep={vi.fn()} />,
+    );
+    for (const day of [
+      'Monday',
+      'Tuesday',
+      'Wednesday',
+      'Thursday',
+      'Friday',
+      'Saturday',
+      'Sunday',
+    ]) {
+      expect(screen.getByText(day)).toBeInTheDocument();
+      expect(screen.queryByTitle(day)).toBeNull();
+    }
+  });
+
   it.each([
     { button: 'Last month', by: -1 },
     { button: 'Next month', by: 1 },

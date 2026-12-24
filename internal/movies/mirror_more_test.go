@@ -299,6 +299,20 @@ func TestFilmsSeerrWillNotGiveAreParkedAndNeverStarveTheFill(t *testing.T) {
 			},
 		},
 		{
+			"one bad film alone in a run, a kept film reads: it is counted and parked at three", 1, 0, true, 5,
+			func(t *testing.T, run int, seer *stand, _ *apitest.Env, logged string, _ int) {
+				seer.mu.Lock()
+				hits := seer.hits[7000]
+				seer.mu.Unlock()
+				if want := min(run, 3); hits != want {
+					t.Fatalf("run %d: film read %d times, want %d", run, hits, want)
+				}
+				if strings.Contains(logged, "127.0.0.1") || strings.Contains(logged, "localhost") {
+					t.Fatalf("run %d: the log carries the service's address:\n%s", run, logged)
+				}
+			},
+		},
+		{
 			"a bad id is tried three times, then parked", 1, 0, false, 6,
 			func(t *testing.T, run int, seer *stand, env *apitest.Env, logged string, _ int) {
 				seer.mu.Lock()
@@ -423,39 +437,6 @@ func TestAParkedFilmStillFailingIsTriedOnceADay(t *testing.T) {
 	}
 }
 
-func TestARunThatReadNothingCountsAgainstNoFilm(t *testing.T) {
-	t.Parallel()
-	seer := newStand(t)
-	env := seerrEnv(t, seer.URL, seerr.APIKey)
-	seer.set(func(s *stand) {
-		s.mirrorEdit = func(path string, m map[string]any) {
-			if path == "/api/v1/media" {
-				rs, _ := m["results"].([]any)
-				m["results"] = append(rs, map[string]any{"tmdbId": 7000, "mediaType": "movie", "status": 5})
-			}
-		}
-		s.detailsDown = true
-	})
-	// Every film read answers 500: an outage, run after run.
-	for run := range 5 {
-		if run > 0 {
-			env.Clock.Advance(5 * time.Minute)
-		}
-		resp := apitest.Do(t, env.AsParent(t), http.MethodPost, "/api/v1/integrations/seerr/sync", nil)
-		if resp.StatusCode == http.StatusOK {
-			t.Fatalf("run %d: a run that read nothing answered 200", run)
-		}
-		_ = resp.Body.Close()
-	}
-	// Seerr comes back: the film is read on the first run, not parked.
-	seer.set(func(s *stand) { s.detailsDown = false })
-	env.Clock.Advance(5 * time.Minute)
-	syncSeerr(t, env)
-	if got := len(readSet(t, env.AsParent(t), "home", "&limit=100").Films); got != len(standHome)+1 {
-		t.Fatalf("%d films at home after the outage, want %d", got, len(standHome)+1)
-	}
-}
-
 func TestAKeptFilmWhoseRefreshFailsIsParkedToo(t *testing.T) {
 	t.Parallel()
 	seer := newStand(t)
@@ -482,5 +463,96 @@ func TestAKeptFilmWhoseRefreshFailsIsParkedToo(t *testing.T) {
 	// It stays on its set, with the details it had.
 	if got := len(readSet(t, env.AsParent(t), "home", "&limit=100").Films); got != len(standHome) {
 		t.Fatalf("%d films at home, want %d", got, len(standHome))
+	}
+}
+
+func TestTheFirstKeptFilmAskedAboutBeingBadDoesNotMakeItAnOutage(t *testing.T) {
+	t.Parallel()
+	seer := newStand(t)
+	env := seerrEnv(t, seer.URL, seerr.APIKey)
+	syncSeerr(t, env)
+	add := func(id float64) func(string, map[string]any) {
+		return func(path string, m map[string]any) {
+			if path == "/api/v1/media" {
+				rs, _ := m["results"].([]any)
+				m["results"] = append(rs, map[string]any{"tmdbId": id, "mediaType": "movie", "status": 5})
+			}
+		}
+	}
+	hitsOf := func() map[int]int {
+		seer.mu.Lock()
+		defer seer.mu.Unlock()
+		out := map[int]int{}
+		for id, n := range seer.hits {
+			out[id] = n
+		}
+		return out
+	}
+	// Find the kept film a run asks about first.
+	seer.set(func(s *stand) { s.mirrorEdit = add(7000); s.broken = map[int]bool{7000: true} })
+	before := hitsOf()
+	env.Clock.Advance(2 * time.Hour)
+	syncSeerr(t, env)
+	first := 0
+	for id, n := range hitsOf() {
+		if id != 7000 && n > before[id] {
+			first = id
+		}
+	}
+	if first == 0 {
+		t.Fatal("no kept film was asked about")
+	}
+	// That film is bad too, another is good: the new bad film is counted.
+	seer.set(func(s *stand) { s.mirrorEdit = add(7001); s.broken = map[int]bool{7001: true, first: true} })
+	for run := 1; run <= 5; run++ {
+		env.Clock.Advance(5 * time.Minute)
+		if run == 1 {
+			env.Clock.Advance(2 * time.Hour)
+		}
+		syncSeerr(t, env)
+		if got, want := hitsOf()[7001], min(run, 3); got != want {
+			t.Fatalf("run %d: film read %d times, want %d (counted, parked at three)", run, got, want)
+		}
+	}
+}
+
+func TestSeerrGivingNoFilmDetailsCountsAgainstNobodyAndIsNoOutage(t *testing.T) {
+	t.Parallel()
+	seer := newStand(t)
+	env := seerrEnv(t, seer.URL, seerr.APIKey)
+	syncSeerr(t, env)
+	seer.set(func(s *stand) {
+		s.detailsDown = true
+		s.mirrorEdit = func(path string, m map[string]any) {
+			if path == "/api/v1/media" {
+				rs, _ := m["results"].([]any)
+				m["results"] = append(rs, map[string]any{"tmdbId": 7000, "mediaType": "movie", "status": 5})
+			}
+		}
+	})
+	// The lists read, every film's details fail: five runs, none an outage,
+	// and the new film is read in each, never parked.
+	for run := 1; run <= 5; run++ {
+		env.Clock.Advance(5 * time.Minute)
+		if run == 1 {
+			env.Clock.Advance(2 * time.Hour)
+		}
+		syncSeerr(t, env)
+		seer.mu.Lock()
+		hits := seer.hits[7000]
+		seer.mu.Unlock()
+		if hits != run {
+			t.Fatalf("run %d: film read %d times, want %d (counted, or parked)", run, hits, run)
+		}
+	}
+	if got := len(readSet(t, env.AsParent(t), "home", "&limit=100").Films); got != len(standHome) {
+		t.Fatalf("%d films at home, want %d", got, len(standHome))
+	}
+	// Details come back: the film arrives on the next run.
+	seer.set(func(s *stand) { s.detailsDown = false })
+	env.Clock.Advance(5 * time.Minute)
+	syncSeerr(t, env)
+	if got := len(readSet(t, env.AsParent(t), "home", "&limit=100").Films); got != len(standHome)+1 {
+		t.Fatalf("%d films at home after details came back, want %d", got, len(standHome)+1)
 	}
 }

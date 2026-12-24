@@ -41,8 +41,16 @@ func TestSeedGivesSixRecipes(t *testing.T) {
 	if prep == 0 {
 		t.Error("no recipe has a prep step")
 	}
-	if n := len(readDays(t, wall, today.Monday(), today.Monday().AddDays(9))); n != 10 {
-		t.Errorf("%d days planned for the seed, want 10", n)
+	days := readDays(t, wall, today.Monday(), today.Monday().AddDays(9))
+	if len(days) != 10 {
+		t.Errorf("%d days planned for the seed, want 10", len(days))
+	}
+	copied := 0
+	for _, d := range days {
+		copied += len(d.Prep)
+	}
+	if n := count(t, env, "meal_prep_steps"); n != copied {
+		t.Errorf("%d prep rows but the plan shows %d", n, copied)
 	}
 }
 
