@@ -76,6 +76,10 @@ interface BoardPageProperties extends PageFrame {
   */
   isFixed?: boolean;
   /**
+  The page opens already arranging: a board just made, with nothing on it.
+  */
+  startsArranging?: boolean;
+  /**
   The board fits its window: its rows share the room between the header and
   the dock, and below the row floor it scrolls a whole row at a time. A page
   turns this on once the layout report says it is no worse than without.
@@ -110,6 +114,7 @@ export function BoardPage({
   isParentsBoard = false,
   suggests,
   isFixed = false,
+  startsArranging = false,
   fits = true,
   grid,
   keeps,
@@ -122,7 +127,7 @@ export function BoardPage({
   children,
   ...frame
 }: BoardPageProperties) {
-  const [isArranging, setIsArranging] = useState(false);
+  const [isArranging, setIsArranging] = useState(startsArranging);
   const about = subjectOf(subject, personId);
   const layout = useBoardLayout(board, {
     defaults,

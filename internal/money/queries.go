@@ -171,8 +171,66 @@ func listCategoryNames(ctx context.Context, q store.Querier) ([]namedCategory, e
 // deleteMonthsBefore forgets the months before one, and says how many
 // categories that was.
 func deleteMonthsBefore(ctx context.Context, q store.Querier, month dates.Date) (int, error) {
+	if err := store.Exec(ctx, q, fmt.Sprintf("delete money income before %s", month),
+		`DELETE FROM money_income WHERE month < $1`, month); err != nil {
+		return 0, err
+	}
 	return store.ExecCount(ctx, q, fmt.Sprintf("delete money categories before %s", month),
 		`DELETE FROM money_categories WHERE month < $1`, month)
+}
+
+// income is what came in in one month, as the budget app counts it. It
+// never leaves this package as an amount, and is never logged.
+type income struct {
+	Month       dates.Date
+	IncomeMilli int64
+}
+
+const incomeColumns = `month, income_milli`
+
+func scanIncome(row store.Row) (income, error) {
+	var i income
+	err := row.Scan(&i.Month, &i.IncomeMilli)
+	return i, err
+}
+
+// saveIncome writes what came in in a month, over what was kept for it.
+func saveIncome(ctx context.Context, q store.Querier, i income, at time.Time) error {
+	return store.Exec(ctx, q, fmt.Sprintf("save money income of %s", i.Month), `
+		INSERT INTO money_income (month, income_milli, created_at, updated_at)
+		VALUES ($1, $2, $3, $3)
+		ON CONFLICT (month) DO UPDATE
+		SET income_milli = EXCLUDED.income_milli, updated_at = EXCLUDED.updated_at
+		WHERE money_income.income_milli <> EXCLUDED.income_milli`, i.Month, i.IncomeMilli, at)
+}
+
+// listIncome returns what came in in each month from one on, the oldest
+// first.
+func listIncome(ctx context.Context, q store.Querier, from dates.Date) ([]income, error) {
+	return store.QueryAll(ctx, q, fmt.Sprintf("list money income from %s", from), scanIncome, `
+		SELECT `+incomeColumns+` FROM money_income
+		WHERE month >= $1
+		ORDER BY month, id`, from)
+}
+
+// monthSpent is what went out of every kept category in one month, hidden
+// ones too: the money that left, whichever category it left from.
+type monthSpent struct {
+	Month      dates.Date
+	SpentMilli int64
+}
+
+// listMonthsSpent returns what went out in each month from one on, the
+// oldest first.
+func listMonthsSpent(ctx context.Context, q store.Querier, from dates.Date) ([]monthSpent, error) {
+	return store.QueryAll(ctx, q, fmt.Sprintf("list money spent by month from %s", from), func(row store.Row) (monthSpent, error) {
+		var m monthSpent
+		err := row.Scan(&m.Month, &m.SpentMilli)
+		return m, err
+	}, `SELECT month, COALESCE(sum(spent_milli), 0)::bigint FROM money_categories
+		WHERE month >= $1
+		GROUP BY month
+		ORDER BY month`, from)
 }
 
 // deleteCategoriesExcept removes a month's categories the budget app no
@@ -236,7 +294,8 @@ func saveRead(ctx context.Context, q store.Querier, kind string, r read, at time
 // another budget: nothing of the old one is left to be taken for the new.
 func deleteEverything(ctx context.Context, q store.Querier) error {
 	for _, table := range []string{
-		"money_categories", "money_accounts", "money_payees", "money_transactions", "money_scheduled", "money_reads",
+		"money_categories", "money_income", "money_accounts", "money_payees", "money_transactions", "money_scheduled",
+		"money_reads",
 	} {
 		// The table is one of the names above, never a caller's.
 		if err := store.Exec(ctx, q, "delete all of "+table, `DELETE FROM `+table+` WHERE id > 0`); err != nil {

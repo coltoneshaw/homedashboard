@@ -24,6 +24,16 @@ func init() {
 		if err != nil {
 			t.Errorf("put visibility: %v", err)
 		}
+		// A locked rule, so Down is run with the column and its CHECK
+		// holding data.
+		err = db.InTx(ctx, func(tx store.Tx) error {
+			return store.VisibilityShowTx(ctx, tx, store.VisibilityRule{
+				Thing: "goals.goal.locked", Audience: store.AudienceParents, Locked: true,
+			})
+		})
+		if err != nil {
+			t.Errorf("show locked: %v", err)
+		}
 	})
 }
 

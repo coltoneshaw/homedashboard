@@ -548,6 +548,8 @@ var requirePINs = map[string]struct {
 	ask   kit.PINAsk
 }{
 	"internal/httpapi/routes_integrations.go": {1, kit.SessionOrPIN},
+	"internal/house/pin.go":                   {1, kit.SessionOrPIN},
+	"internal/house/loosen.go":                {1, kit.EveryTime},
 }
 
 // Every write that needs a PIN is on a side someone chose.

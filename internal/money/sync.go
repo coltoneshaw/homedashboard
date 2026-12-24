@@ -125,10 +125,11 @@ func (s *Service) pull(ctx context.Context, app source.App, key string, conn *ou
 func (s *Service) pullMonth(
 	ctx context.Context, reader source.Reader, month, this dates.Date, report *home.SyncReport,
 ) error {
-	got, err := reader.Month(ctx, month)
+	answer, err := reader.Month(ctx, month)
 	if err != nil {
 		return err
 	}
+	got := answer.Categories
 	// An app sends a month's categories in no promised order, so where one
 	// comes says nothing: they are kept by group, then name.
 	slices.SortStableFunc(got, func(a, b source.Category) int {
@@ -194,8 +195,13 @@ func (s *Service) pullMonth(
 			}
 		}
 		gone, err := deleteCategoriesExcept(ctx, tx, month, refs)
+		if err != nil {
+			return err
+		}
 		changed += gone
-		return err
+		// What came in is kept with the month and never said in the log,
+		// not even that it changed.
+		return saveIncome(ctx, tx, income{Month: month, IncomeMilli: answer.IncomeMilli}, s.deps.Clock.Now())
 	})
 	report.Fetched += fetched
 	report.Changed += changed

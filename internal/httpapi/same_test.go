@@ -25,7 +25,8 @@ var sameQueries = map[string][]string{
 
 // Every route marked kit.SameForEveryone answers every reader of a screen
 // alike: status and body, byte for byte. The family is the seeded one, with
-// visibility rules that hide things from the kids and from the wall, a
+// a custom theme shown, visibility rules that hide things from the kids and
+// from the wall, a
 // child's page locked, and kid lock off and then on. The readers are the
 // wall with nobody on it, two children, a parent by PIN and a parent through
 // the household sign-in. A route that differs only when a rule exists, or
@@ -45,6 +46,19 @@ func TestSameForEveryoneIsTheSameForEveryone(t *testing.T) {
 	ts.Seeded(t)
 	alex, jo, fi, wren := ts.Person(t, "Alex"), ts.Person(t, "Jo"), ts.Person(t, "Fi"), ts.Person(t, "Wren")
 	parent := ts.AsParent(t)
+
+	// A custom theme with a banner, so GET /themes carries a name, a look and
+	// a greeting to every reader, and it is the one shown.
+	ours := wire.ThemeCopyInput{CopiedFrom: "christmas", Name: "Our winter", Look: everydayLook()}
+	ours.Look.Banner = &wire.ThemeBanner{
+		Fill:     []string{"#fff0f0", "#ffd9d9", "#f5b0b0", "#e98484", "#d94f4f", "#c92a2a", "#b02323", "#931c1c", "#741515", "#540e0e"},
+		Greeting: "Happy holidays",
+	}
+	made := apitest.Do(t, parent, http.MethodPost, "/api/v1/themes", ours)
+	apitest.WantStatus(t, made, http.StatusCreated)
+	themes := apitest.Decode[wire.Themes](t, made).Themes
+	apitest.WantStatus(t, apitest.Do(t, parent, http.MethodPut, "/api/v1/themes/shown",
+		wire.ThemeShownInput{Theme: themes[len(themes)-1].Key}), http.StatusOK)
 
 	// Jo is who the household sign-in reports. A parent changes only their own.
 	subject := "jo"

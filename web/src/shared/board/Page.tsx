@@ -33,6 +33,11 @@ interface PageProperties extends Pick<Frame, 'people' | 'faces'> {
   */
   title?: string;
   /**
+  The dock item to light, for a page no module's manifest names: a board a
+  parent made. Left out, the module's own.
+  */
+  active?: string;
+  /**
   What the page shows now, after the title ("December 14 to 20"). Dropped
   first when the header is short; the title is never cut for it.
   */
@@ -89,6 +94,7 @@ names its own place in the dock or adds the shell's controls itself.
 */
 export function Page({
   title,
+  active,
   detail,
   parent: givenParent,
   lead,
@@ -152,7 +158,7 @@ export function Page({
 
   return (
     <StayContext value={stay}>
-      <Screen active={here?.module.nav?.to ?? ''} header={header ?? bar} {...frame}>
+      <Screen active={active ?? here?.module.nav?.to ?? ''} header={header ?? bar} {...frame}>
         {children}
       </Screen>
     </StayContext>

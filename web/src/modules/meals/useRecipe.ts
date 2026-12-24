@@ -1,6 +1,8 @@
 import { useQuery } from '@tanstack/react-query';
 import { api } from '@/lib/api';
 import { keysFor } from '@/lib/queryKeys';
+import { useChange } from '@/lib/useChange';
+import type { SetMealRecipeOurs } from '@/lib/wire';
 
 const keys = keysFor('meals');
 
@@ -27,5 +29,19 @@ function isOfRecipe(key: readonly unknown[] | undefined, recipeId: number | unde
   const part = key?.[2];
   return (
     typeof part === 'object' && part !== null && 'id' in part && part.id === String(recipeId ?? '')
+  );
+}
+
+/**
+Saves what the household keeps on a recipe: the usual cook and the get-ahead
+steps. The server replaces both whole, so a save always sends the cook and every step.
+*/
+export function useSetOurs() {
+  return useChange(
+    'PUT /meals/recipes/{id}/ours',
+    (given: { id: number; ours: SetMealRecipeOurs }) => ({
+      path: { id: given.id },
+      body: given.ours,
+    }),
   );
 }
