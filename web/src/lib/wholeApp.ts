@@ -13,12 +13,14 @@ new version's files and not this page's.
 */
 export function appFilesOf(page: string): string[] {
   const files: string[] = [];
-  for (const tag of page.match(/<script\b[^>]*>/g) ?? []) {
+  const scripts = page.match(/<script\b[^>]*>/g) ?? [];
+  const links = page.match(/<link\b[^>]*>/g) ?? [];
+  for (const tag of scripts) {
     if (!/\btype="module"/.test(tag)) continue;
     const source = /\bsrc="([^"]+)"/.exec(tag)?.[1];
     if (source !== undefined) files.push(source);
   }
-  for (const tag of page.match(/<link\b[^>]*>/g) ?? []) {
+  for (const tag of links) {
     if (!/\brel="(stylesheet|modulepreload)"/.test(tag)) continue;
     const address = /\bhref="([^"]+)"/.exec(tag)?.[1];
     if (address !== undefined) files.push(address);

@@ -18,7 +18,7 @@ import { isWholeAppReady } from './wholeApp';
 // Whether the new version's files have come down whole is its own module's
 // test (wholeApp.test.ts); here it answers as each test says.
 vi.mock('./wholeApp', () => ({ isWholeAppReady: vi.fn() }));
-const ready = vi.mocked(isWholeAppReady);
+const isReady = vi.mocked(isWholeAppReady);
 
 const reload = vi.fn();
 const queries = { client: new QueryClient() };
@@ -33,8 +33,8 @@ beforeEach(() => {
   sessionStorage.clear();
   resetNewVersion();
   reload.mockClear();
-  ready.mockReset();
-  ready.mockResolvedValue(true);
+  isReady.mockReset();
+  isReady.mockResolvedValue(true);
 });
 
 afterEach(() => {
@@ -61,15 +61,20 @@ async function open(versions: string[], before?: () => void) {
   );
   noteServerVersion('1');
   before?.();
-  await act(async () => {
+  act(() => {
     for (const v of versions) noteServerVersion(v);
-    await Promise.resolve();
   });
+  await settle();
 }
 
-const wait = async (ms: number) => {
-  await act(async () => {
-    await vi.advanceTimersByTimeAsync(ms);
+// Lets the readiness answer (a promise) arrive; it changes nothing on screen.
+async function settle() {
+  for (let turn = 0; turn < 5; turn++) await Promise.resolve();
+}
+
+const wait = (ms: number) => {
+  act(() => {
+    vi.advanceTimersByTime(ms);
   });
 };
 
@@ -79,9 +84,9 @@ describe('reload on a new version', () => {
     { name: 'a new version on an idle screen reloads once', versions: ['2'], calls: 1 },
     { name: 'the new version said again still reloads once', versions: ['2', '2'], calls: 1 },
   ])('$name', async ({ versions, calls }) => {
-    open(versions);
-    await wait(60_000);
-    await wait(60_000);
+    await open(versions);
+    wait(60_000);
+    wait(60_000);
     expect(reload).toHaveBeenCalledTimes(calls);
   });
 
@@ -91,10 +96,10 @@ describe('reload on a new version', () => {
     await open(['2'], () => {
       document.body.append(dialog);
     });
-    await wait(90_000);
+    wait(90_000);
     expect(reload).not.toHaveBeenCalled();
     dialog.remove();
-    await wait(6000);
+    wait(6000);
     expect(reload).toHaveBeenCalledTimes(1);
   });
 
@@ -104,10 +109,10 @@ describe('reload on a new version', () => {
       document.body.append(input);
       input.focus();
     });
-    await wait(90_000);
+    wait(90_000);
     expect(reload).not.toHaveBeenCalled();
     input.blur();
-    await wait(6000);
+    wait(6000);
     expect(reload).toHaveBeenCalledTimes(1);
   });
 
@@ -117,20 +122,20 @@ describe('reload on a new version', () => {
     await open(['2'], () => {
       document.body.append(handle);
     });
-    await wait(60_000);
+    wait(60_000);
     expect(reload).not.toHaveBeenCalled();
     handle.remove();
     document.dispatchEvent(new Event('keydown'));
-    await wait(20_000);
+    wait(20_000);
     expect(reload).not.toHaveBeenCalled();
-    await wait(20_000);
+    wait(20_000);
     expect(reload).toHaveBeenCalledTimes(1);
   });
 
   it('does not loop when the versions still differ after a reload', async () => {
     sessionStorage.setItem('homedashboard.reloadedFor', '2');
     await open(['2']);
-    await wait(120_000);
+    wait(120_000);
     expect(reload).not.toHaveBeenCalled();
   });
 });
@@ -144,11 +149,11 @@ describe('reload on a new version, wherever the reader is', () => {
       { initialProps: { path: '/today' }, wrapper },
     );
     noteServerVersion('1');
-    await act(async () => {
+    act(() => {
       noteServerVersion('2');
       document.dispatchEvent(new Event('pointerdown'));
-      await Promise.resolve();
     });
+    await settle();
     view.rerender({ path: '/admin' });
     expect(reload).toHaveBeenCalledTimes(1);
   });
@@ -180,17 +185,17 @@ describe('reload on a new version, wherever the reader is', () => {
       { initialProps: { path: '/today' }, wrapper },
     );
     noteServerVersion('1');
-    await act(async () => {
+    act(() => {
       noteServerVersion('2');
-      await Promise.resolve();
     });
+    await settle();
     const done = busy();
     view.rerender({ path: '/admin' });
     expect(reload).not.toHaveBeenCalled();
-    await wait(60_000);
+    wait(60_000);
     expect(reload).not.toHaveBeenCalled();
     done();
-    await wait(6000);
+    wait(6000);
     expect(reload).toHaveBeenCalledTimes(1);
   });
 
@@ -224,9 +229,9 @@ describe('reload on a new version, wherever the reader is', () => {
       document.body.append(input);
       input.focus();
     });
-    await wait(55_000);
+    wait(55_000);
     expect(overdue.result.current).toBe(false);
-    await wait(15_000);
+    wait(15_000);
     expect(overdue.result.current).toBe(true);
     expect(reload).not.toHaveBeenCalled();
   });
@@ -247,8 +252,9 @@ describe('reload on a new version, wherever the reader is', () => {
     act(() => {
       noteServerVersion('new');
     });
+    await settle();
     expect(versions.result.current).toEqual({ page: 'old', server: 'new' });
-    await wait(60_000);
+    wait(60_000);
     expect(reload).toHaveBeenCalledTimes(1);
   });
 
@@ -268,5 +274,60 @@ describe('reload on a new version, wherever the reader is', () => {
     });
     expect(asked).toBe(1);
     expect(versions.result.current).toEqual({ page: '1', server: '2' });
+  });
+});
+
+describe('reload only onto a version whose files came whole', () => {
+  it('waits while the new version is not ready, asking at most every 15 seconds, then reloads', async () => {
+    isReady.mockResolvedValue(false);
+    await open(['2']);
+    for (let step = 0; step < 12; step++) {
+      wait(5000);
+      await settle();
+    }
+    expect(reload).not.toHaveBeenCalled();
+    expect(isReady.mock.calls.length).toBeGreaterThanOrEqual(4);
+    expect(isReady.mock.calls.length).toBeLessThanOrEqual(5);
+    expect(isReady).toHaveBeenCalledWith('2');
+    isReady.mockResolvedValue(true);
+    for (let step = 0; step < 4; step++) {
+      wait(5000);
+      await settle();
+    }
+    expect(reload).toHaveBeenCalledOnce();
+  });
+
+  it('does not reload on moving to another page before the version is ready', async () => {
+    isReady.mockResolvedValue(false);
+    const view = renderHook(
+      ({ path }) => {
+        useReloadOnNewVersion(path);
+      },
+      { initialProps: { path: '/today' }, wrapper },
+    );
+    noteServerVersion('1');
+    act(() => {
+      noteServerVersion('2');
+    });
+    await settle();
+    view.rerender({ path: '/admin' });
+    expect(reload).not.toHaveBeenCalled();
+  });
+
+  it('Update tapped before the version is ready reloads the moment it is', async () => {
+    let answer: ((isReady: boolean) => void) | undefined;
+    // eslint-disable-next-line unicorn/prefer-promise-with-resolvers -- the TypeScript lib here (ES2023) has no Promise.withResolvers
+    const held = new Promise<boolean>((resolve) => {
+      answer = resolve;
+    });
+    isReady.mockReturnValue(held);
+    await open(['2'], () => {
+      document.dispatchEvent(new Event('keydown'));
+    });
+    updateNow();
+    expect(reload).not.toHaveBeenCalled();
+    answer?.(true);
+    await settle();
+    expect(reload).toHaveBeenCalledOnce();
   });
 });

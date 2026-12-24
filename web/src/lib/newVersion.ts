@@ -41,12 +41,18 @@ const store: {
   waitingSince: number | undefined;
   lastInput: number;
   askedAt: number | undefined;
-  /** The version whose files have come down whole: a reload onto it is safe. */
+  /**
+  The version whose files have come down whole: a reload onto it is safe.
+  */
   readyFor: string | undefined;
-  /** The version being made ready now, and when that last began. */
+  /**
+  The version being made ready now, and when that last began.
+  */
   preparing: string | undefined;
   preparedAt: number | undefined;
-  /** Update was tapped before the version was ready: reload once it is. */
+  /**
+  Update was tapped before the version was ready: reload once it is.
+  */
   wantsNow: boolean;
 } = {
   state: { loaded: stamped(), seen: undefined, isOverdue: false },
@@ -226,8 +232,7 @@ export function useReloadOnNewVersion(path?: string) {
     lastPath.current = path;
     // The router has already moved to the new address, so a reload opens it.
     // Busy (a write in flight, the PIN pad open), it is left to the timer.
-    if (isPending(store.state) && isReady(store.state) && !isBusy(client.isMutating()))
-      updateNow();
+    if (isPending(store.state) && isReady(store.state) && !isBusy(client.isMutating())) updateNow();
   }, [client, path]);
   useEffect(() => {
     const events = ['pointerdown', 'keydown', 'wheel', 'input'] as const;
