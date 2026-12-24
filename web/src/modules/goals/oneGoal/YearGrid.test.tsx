@@ -4,8 +4,11 @@ import { addDays } from '@/lib/dates';
 import { renderUi } from '@/test/renderUi';
 import { goalYearMark } from '@/test/wireFixtures';
 import { YearGrid, YearLegend, YearNumbers } from './YearGrid';
+import type { YearCounts } from './YearGrid';
 import { placeMarks } from './yearMarks';
 import type { YearMark, YearMarkKind } from './yearMarks';
+
+const counts: YearCounts = { streak: 1, best: 2, done: 3, missed: 4, skippedOrAway: 5 };
 
 function days(first: string, kinds: readonly YearMarkKind[]): YearMark[] {
   return kinds.map((mark, index) => {
@@ -78,19 +81,20 @@ describe('YearGrid', () => {
       'not_yet',
       'before_start',
     ]);
-    const { container } = renderUi(<YearGrid marks={marks} />);
-    expect(screen.getByRole('img', { name: '7 days, 1 weeks' })).toBeVisible();
+    const { container } = renderUi(<YearGrid marks={marks} counts={counts} />);
+    expect(screen.getByRole('img', { name: '3 done, 4 missed, 5 skipped or away' })).toBeVisible();
     const seen = [...container.querySelectorAll('[data-mark]')].map(
       (cell) => (cell as HTMLElement).dataset['mark'],
     );
     expect(seen).toEqual(marks.map((mark) => mark.mark));
+    expect(container.querySelector('[data-mark="done"]')).toHaveAttribute('title', 'Dec 14: Done');
   });
 
   it('marks today and the streak running now', () => {
     const marks: YearMark[] = [
       { from: '2026-12-21', to: '2026-12-21', mark: 'done', inStreak: true, isToday: true },
     ];
-    const { container } = renderUi(<YearGrid marks={marks} />);
+    const { container } = renderUi(<YearGrid marks={marks} counts={counts} />);
     const cell = container.querySelector('[data-mark="done"]');
     expect(cell).toHaveAttribute('data-streak', 'true');
     expect(cell).toHaveAttribute('data-today', 'true');
@@ -103,7 +107,7 @@ describe('YearNumbers and YearLegend', () => {
       <YearNumbers counts={{ streak: 19, best: 45, done: 305, missed: 33, skippedOrAway: 21 }} />,
     );
     expect(screen.getByText('305')).toBeVisible();
-    expect(screen.getByText('days skipped or away')).toBeVisible();
+    expect(screen.getByText('skipped or away')).toBeVisible();
     expect(screen.getByText('in a row now')).toBeVisible();
   });
 

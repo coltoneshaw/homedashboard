@@ -23,20 +23,19 @@ export function YearSection({ seriesId }: { seriesId: number }) {
         const track = goal.tracks.find((each) => each.year !== undefined);
         const year = track?.year;
         if (!track || !year || year.marks.length === 0) return null;
+        const counts = {
+          streak: track.streak?.count ?? 0,
+          best: track.streak?.best ?? 0,
+          done: year.doneCount,
+          missed: year.missedCount,
+          skippedOrAway: year.skippedCount + year.awayCount,
+        };
         return (
           <Tile label="This year">
             <Stack gap="md">
-              <YearNumbers
-                counts={{
-                  streak: track.streak?.count ?? 0,
-                  best: track.streak?.best ?? 0,
-                  done: year.doneCount,
-                  missed: year.missedCount,
-                  skippedOrAway: year.skippedCount + year.awayCount,
-                }}
-              />
+              <YearNumbers counts={counts} />
               {year.lostStreak ? <Text tone="quiet">{year.lostStreak.label}</Text> : null}
-              <YearGrid marks={year.marks} />
+              <YearGrid marks={year.marks} counts={counts} />
               <YearLegend />
               {canOpenTravel && year.awayCount > 0 ? (
                 <Text>

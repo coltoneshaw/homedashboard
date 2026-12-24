@@ -31,13 +31,28 @@ interface Options {
   skips?: GoalDetail['skips'];
   refusal?: string;
   withYear?: boolean;
+  owners?: number[];
+  tracking?: 'each' | 'shared';
+  travel?: boolean;
+  removal?: { status: number; sentence: string };
+  away?: number;
 }
 
-function show({ who, skips = [], refusal, withYear = false }: Options) {
+function show({
+  who,
+  skips = [],
+  refusal,
+  withYear = false,
+  owners = [1],
+  tracking = 'each',
+  travel = false,
+  removal,
+  away = 1,
+}: Options) {
   const posted: GoalSkipInput[] = [];
   const removed: string[] = [];
   const base = goalDetail({
-    ...goal({ id: 1, seriesId: 1, period: 'week' }),
+    ...goal({ id: 1, seriesId: 1, period: 'week', ownerIds: owners, tracking }),
     can: { ...goal().can, canManage: who === 'parent' },
     skips,
   });
@@ -47,6 +62,21 @@ function show({ who, skips = [], refusal, withYear = false }: Options) {
     who,
     api: {
       ...goalsStubs(),
+      'GET /modules': () => ({
+        widgets: [],
+        modules: travel
+          ? [
+              {
+                id: 'chores',
+                name: 'Chores',
+                about: 'Chores.',
+                isEnabled: true,
+                isCore: false,
+                pages: ['/chores/travel'],
+              },
+            ]
+          : [],
+      }),
       'GET /goal-series': ({ query }) => ({
         goals: [
           withYear && query.get('span') === 'year'
@@ -62,7 +92,7 @@ function show({ who, skips = [], refusal, withYear = false }: Options) {
                       doneCount: 305,
                       missedCount: 33,
                       skippedCount: 20,
-                      awayCount: 1,
+                      awayCount: away,
                       lostStreak: { count: 5, label: 'A 5 day streak ended' },
                     }),
                   }),
@@ -78,6 +108,7 @@ function show({ who, skips = [], refusal, withYear = false }: Options) {
         return goalSkip();
       },
       'DELETE /goal-skips/{id}': ({ path }: { path: Record<string, string> }) => {
+        if (removal) return refuse(removal.status, removal.sentence);
         removed.push(path['id'] ?? '');
       },
     },
@@ -145,6 +176,53 @@ describe('Skips on the goal sheet', () => {
   });
 
   it.each([
+    {
+      name: 'offers each owner and Everyone, and sends none for Everyone',
+      skips: [],
+      choose: 'Everyone',
+      options: ['Everyone', 'Alex', 'Jo'],
+      sent: undefined,
+    },
+    {
+      name: 'sends the owner chosen',
+      skips: [],
+      choose: 'Jo',
+      options: ['Everyone', 'Alex', 'Jo'],
+      sent: 2,
+    },
+    {
+      name: 'drops Everyone and the owner skipped, and sends the one left',
+      skips: [goalSkip({ fromOn: '2026-12-14', toOn: '2026-12-20', personId: 1 })],
+      choose: undefined,
+      options: ['Jo'],
+      sent: 2,
+    },
+  ])('for a goal with a number each, $name', async ({ skips, choose, options, sent }) => {
+    const at = show({ who: 'parent', owners: [1, 2], skips });
+    await user.click(await screen.findByRole('button', { name: /^Skip (this|today)/ }));
+    const form = await screen.findByRole('dialog', { name: /^Skip (this|today)/ });
+    const picker = within(form).getByRole('combobox', { name: 'For' });
+    expect(
+      within(picker)
+        .getAllByRole('option')
+        .map((option) => option.textContent),
+    ).toEqual(options);
+    if (choose !== undefined) await user.selectOptions(picker, choose);
+    await user.click(within(form).getByRole('button', { name: 'Save' }));
+    await waitFor(() => {
+      expect(at.posted).toHaveLength(1);
+    });
+    expect(at.posted[0]?.personId).toBe(sent);
+  });
+
+  it('offers no For to a goal with one number for all', async () => {
+    show({ who: 'parent', owners: [1, 2], tracking: 'shared' });
+    await user.click(await screen.findByRole('button', { name: /^Skip (this|today)/ }));
+    const form = await screen.findByRole('dialog', { name: /^Skip (this|today)/ });
+    expect(within(form).queryByRole('combobox', { name: 'For' })).toBeNull();
+  });
+
+  it.each([
     'That window is over.',
     'That window is skipped already.',
     'There is no window to skip.',
@@ -154,6 +232,21 @@ describe('Skips on the goal sheet', () => {
     const form = await screen.findByRole('dialog', { name: /^Skip (this|today)/ });
     await user.click(within(form).getByRole('button', { name: 'Save' }));
     expect(await within(form).findByText(sentence)).toBeVisible();
+  });
+
+  it.each([
+    { status: 403, sentence: 'Only a parent can remove a skip.' },
+    { status: 409, sentence: 'That skip is over.' },
+  ])('keeps a skip the server will not remove: $status', async ({ status, sentence }) => {
+    const at = show({
+      who: 'parent',
+      skips: [goalSkip({ id: 5, fromOn: '2026-12-07', toOn: '2026-12-13' })],
+      removal: { status, sentence },
+    });
+    await user.click(await screen.findByRole('button', { name: 'Remove' }));
+    expect(await screen.findByText(sentence)).toBeVisible();
+    expect(screen.getByText('Skipped Dec 7 to 13')).toBeVisible();
+    expect(at.removed).toEqual([]);
   });
 
   it('removes a skip', async () => {
@@ -172,6 +265,30 @@ describe('The year on the goal sheet', () => {
     expect(screen.getByText('305')).toBeVisible();
     expect(screen.getByText('21')).toBeVisible();
     expect(screen.getByText('A 5 day streak ended')).toBeVisible();
+  });
+
+  it.each([
+    {
+      name: 'links Travel when the page is listed and there was time away',
+      travel: true,
+      away: 2,
+      shown: true,
+    },
+    { name: 'leaves Travel out when the page is not listed', travel: false, away: 2, shown: false },
+    { name: 'leaves Travel out when there was no time away', travel: true, away: 0, shown: false },
+  ])('$name', async ({ travel, away, shown }) => {
+    show({ who: 'parent', withYear: true, travel, away });
+    await screen.findByText('This year');
+    await waitFor(() => {
+      expect(screen.queryByRole('link', { name: 'Travel' }) !== null).toBe(shown);
+    });
+  });
+
+  it('says how the year went to a screen reader', async () => {
+    show({ who: 'parent', withYear: true });
+    expect(
+      await screen.findByRole('img', { name: '305 done, 33 missed, 21 skipped or away' }),
+    ).toBeVisible();
   });
 
   it('says nothing about a year the server sent none for', async () => {

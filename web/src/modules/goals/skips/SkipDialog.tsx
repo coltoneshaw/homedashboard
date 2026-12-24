@@ -29,24 +29,21 @@ export function SkipDialog({ goal, isOpen, onClose }: SkipDialogProperties) {
   const [draft, setDraft] = useState<SkipDraft>({ who: '', reason: '' });
   const covered = skippedNow(goal, today);
   const isPerPerson = goal.tracking === 'each' && goal.ownerIds.length > 1;
+  const whoOptions = [
+    ...(covered.personIds.length === 0 ? [{ value: '', label: 'Everyone' }] : []),
+    ...people
+      .filter(
+        (person) => goal.ownerIds.includes(person.id) && !covered.personIds.includes(person.id),
+      )
+      .map((person) => ({ value: String(person.id), label: person.name })),
+  ];
+  // Once one owner is skipped, "Everyone" is no longer offered: the first person left is the pick.
+  const who = whoOptions.some((option) => option.value === draft.who)
+    ? draft.who
+    : (whoOptions[0]?.value ?? '');
   const fields: FormField<SkipDraft>[] = [
     ...(isPerPerson
-      ? [
-          {
-            kind: 'select' as const,
-            key: 'who' as const,
-            label: 'For',
-            options: [
-              ...(covered.personIds.length === 0 ? [{ value: '', label: 'Everyone' }] : []),
-              ...people
-                .filter(
-                  (person) =>
-                    goal.ownerIds.includes(person.id) && !covered.personIds.includes(person.id),
-                )
-                .map((person) => ({ value: String(person.id), label: person.name })),
-            ],
-          },
-        ]
+      ? [{ kind: 'select' as const, key: 'who' as const, label: 'For', options: whoOptions }]
       : []),
     { kind: 'text', key: 'reason', label: 'Reason' },
   ];
@@ -54,7 +51,7 @@ export function SkipDialog({ goal, isOpen, onClose }: SkipDialogProperties) {
     <Dialog opened={isOpen} onClose={onClose} title={skipWords(windowNoun(goal))}>
       <Form
         fields={fields}
-        value={draft}
+        value={{ ...draft, who }}
         onChange={setDraft}
         submitLabel="Save"
         isBusy={skip.isPending}
@@ -66,7 +63,7 @@ export function SkipDialog({ goal, isOpen, onClose }: SkipDialogProperties) {
             {
               goalId: goal.id,
               on: today,
-              ...(value.who !== '' && { personId: Number(value.who) }),
+              ...(isPerPerson && value.who !== '' && { personId: Number(value.who) }),
               ...(reason !== '' && { reason }),
             },
             {

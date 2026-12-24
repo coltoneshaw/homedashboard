@@ -1,4 +1,5 @@
 import { Box, SimpleGrid, Stack } from '@mantine/core';
+import { shortDay } from '@/lib/dates';
 import { pick, Text, Title } from '@/shared/ds';
 import classes from './YearGrid.module.css';
 import { markWords, placeMarks } from './yearMarks';
@@ -36,17 +37,18 @@ function showNewest(box: HTMLElement | null) {
 }
 
 /**
-A goal's year, one cell a day: weeks run across and Monday to Sunday run down. Each
-cell says what it was, in words for a screen reader; months are named above.
+A goal's year, one cell for each window it had: weeks run across and the days of a week run
+down, from the first the server sent. The label says how the year went, and each cell says
+what it was; months are named above.
 */
-export function YearGrid({ marks }: { marks: readonly YearMark[] }) {
+export function YearGrid({ marks, counts }: { marks: readonly YearMark[]; counts: YearCounts }) {
   const { cells, months, rows, weeks } = placeMarks(marks);
   return (
     <Box className={pick(classes, 'scroll')} ref={showNewest}>
       <Box
         className={pick(classes, 'grid')}
         role="img"
-        aria-label={`${String(marks.length)} days, ${String(weeks)} weeks`}
+        aria-label={`${String(counts.done)} done, ${String(counts.missed)} missed, ${String(counts.skippedOrAway)} skipped or away`}
         __vars={{ '--weeks': String(weeks), '--rows': String(rows) }}
       >
         {months.map((month) => (
@@ -66,7 +68,7 @@ export function YearGrid({ marks }: { marks: readonly YearMark[] }) {
             data-mark={mark.mark}
             data-streak={mark.inStreak}
             data-today={mark.isToday}
-            title={`${mark.from}: ${markWords[mark.mark]}`}
+            title={`${shortDay(mark.from)}: ${markWords[mark.mark]}`}
           />
         ))}
       </Box>
@@ -99,9 +101,9 @@ export function YearNumbers({ counts }: { counts: YearCounts }) {
   const items = [
     { value: counts.streak, label: 'in a row now' },
     { value: counts.best, label: 'best streak' },
-    { value: counts.done, label: 'days done' },
-    { value: counts.missed, label: 'days missed' },
-    { value: counts.skippedOrAway, label: 'days skipped or away' },
+    { value: counts.done, label: 'done' },
+    { value: counts.missed, label: 'missed' },
+    { value: counts.skippedOrAway, label: 'skipped or away' },
   ];
   return (
     <SimpleGrid cols={{ base: 2, sm: 5 }} spacing="md">

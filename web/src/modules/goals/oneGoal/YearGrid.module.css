@@ -14,6 +14,17 @@
 .scroll {
   overflow-x: auto;
   padding-block: var(--mantine-spacing-xs);
+
+  /* A soft edge shows on the side that has more to scroll to; the surface covers it where there is none. */
+  background:
+    linear-gradient(to right, var(--wall-surface) 30%, transparent) local left center /
+      var(--mantine-spacing-lg) 100% no-repeat,
+    linear-gradient(to left, var(--wall-surface) 30%, transparent) local right center /
+      var(--mantine-spacing-lg) 100% no-repeat,
+    linear-gradient(to right, var(--wall-border), transparent) scroll left center /
+      var(--mantine-spacing-xs) 100% no-repeat,
+    linear-gradient(to left, var(--wall-border), transparent) scroll right center /
+      var(--mantine-spacing-xs) 100% no-repeat;
 }
 
 .month {
@@ -35,8 +46,19 @@
     background: var(--mantine-color-sun-light);
   }
 
+  /* A run is a darker fill with a dot in it, so it reads without the color. */
   &[data-mark='done'][data-streak='true'] {
+    display: grid;
+    place-items: center;
     background: var(--mantine-color-sun-filled);
+
+    &::after {
+      content: '';
+      inline-size: 40%;
+      block-size: 40%;
+      border-radius: 50%;
+      background: var(--wall-surface);
+    }
   }
 
   &[data-mark='missed'] {
