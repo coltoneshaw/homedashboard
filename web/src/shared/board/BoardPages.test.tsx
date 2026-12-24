@@ -278,4 +278,31 @@ describe('BoardPages', () => {
     expect(hidden).toEqual(off);
     vi.unstubAllGlobals();
   });
+
+  // The first read can come before the rows are laid out, when every line is
+  // at the top and the last page looks like the one showing. When the rows
+  // settle the page showing is read again: page 1.
+  it('reads the page showing again when the rows settle', () => {
+    const watchers: { target: Element; fire: () => void }[] = [];
+    vi.stubGlobal(
+      'ResizeObserver',
+      class {
+        unobserve = vi.fn();
+        disconnect = vi.fn();
+        constructor(private readonly callback: () => void) {}
+        observe(target: Element) {
+          watchers.push({ target, fire: this.callback });
+        }
+      },
+    );
+    const { container } = renderUi(<Board starts={[0, 1, 2]} />);
+    expect(current()).toHaveAccessibleName('Page 3 of 3');
+    const lines = [...container.querySelectorAll<HTMLElement>('[data-rest]')];
+    for (const [index, line] of lines.entries()) line.dataset['at'] = String(index * 600);
+    act(() => {
+      for (const { fire } of watchers) fire();
+    });
+    expect(current()).toHaveAccessibleName('Page 1 of 3');
+    vi.unstubAllGlobals();
+  });
 });
