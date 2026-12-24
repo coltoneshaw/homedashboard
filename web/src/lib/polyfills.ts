@@ -10,7 +10,7 @@ without it the answer is an empty list, so the time zone list shows only the
 screen's own zone. Each is tested against the native result.
 
 With these the app runs on Safari 14.1 and Chrome 85 (the syntax it is built
-in). Safari 16 and Chrome 105 and newer draw all of it.
+in). Safari 16.4 and Chrome 111 and newer draw all of it.
 */
 
 /**

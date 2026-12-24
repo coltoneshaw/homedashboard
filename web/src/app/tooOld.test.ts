@@ -93,6 +93,18 @@ describe('the too-old page', () => {
     expect(isShown(block)).toBe(true);
   });
 
+  it('runs safely twice, as a browser without modules does: one watcher, shown once', () => {
+    const { block, root } = openPage();
+    const add = vi.spyOn(globalThis, 'addEventListener');
+    run();
+    const first = add.mock.calls.length;
+    run(true);
+    expect(add.mock.calls).toHaveLength(first);
+    expect(isShown(block)).toBe(true);
+    root?.append(document.createElement('main'));
+    add.mockRestore();
+  });
+
   it.each([
     {
       what: 'the app script does not parse',
@@ -107,24 +119,15 @@ describe('the too-old page', () => {
     expect(isShown(block)).toBe(says);
   });
 
-  it('shows when nothing is drawn 20 seconds after the page loads', () => {
+  it.each([
+    { what: 'the page is slow or the server is down', wait: 120_000 },
+    { what: 'the page has loaded and drawn nothing yet', wait: 21_000 },
+  ])('stays hidden when $what: an empty page is not a too-old browser', ({ wait }) => {
     vi.useFakeTimers();
     const { block } = openPage();
     run();
     dispatchEvent(new Event('load'));
-    vi.advanceTimersByTime(19_000);
-    expect(isShown(block)).toBe(false);
-    vi.advanceTimersByTime(2000);
-    expect(isShown(block)).toBe(true);
-  });
-
-  it('does not show after the load wait when the app has drawn', () => {
-    vi.useFakeTimers();
-    const { block, root } = openPage();
-    run();
-    root?.append(document.createElement('main'));
-    dispatchEvent(new Event('load'));
-    vi.advanceTimersByTime(30_000);
+    vi.advanceTimersByTime(wait);
     expect(isShown(block)).toBe(false);
   });
 
