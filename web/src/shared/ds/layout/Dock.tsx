@@ -102,6 +102,11 @@ interface DockProperties {
   The screens, in order. They come from the modules that are switched on.
   */
   items: readonly DockItem[];
+  /**
+  Called with a screen's address when someone is about to open it: a
+  pointer over its item, a focus, a touch starting.
+  */
+  onIntent?: (to: string) => void;
   people: readonly DockPerson[];
   /**
   Talk to me, as an icon: drawn only when there is something to talk to.
@@ -193,6 +198,7 @@ or two away. More is there only while something is in it.
 export function Dock({
   active,
   items: given,
+  onIntent,
   people,
   isReading = false,
   onToggleReading,
@@ -490,6 +496,17 @@ export function Dock({
                 to={item.to}
                 className={pick(classes, 'item')}
                 aria-current={current}
+                {...(onIntent && {
+                  onPointerEnter: () => {
+                    onIntent(item.to);
+                  },
+                  onPointerDown: () => {
+                    onIntent(item.to);
+                  },
+                  onFocus: () => {
+                    onIntent(item.to);
+                  },
+                })}
               >
                 {face}
               </UnstyledButton>

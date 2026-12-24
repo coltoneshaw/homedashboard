@@ -1,11 +1,13 @@
 import { useState } from 'react';
-import { useFamily, useNow } from '@/shared/board';
+import { useFamily, useNow, useShouldShowParentButtons } from '@/shared/board';
 import type { SheetProperties } from '@/shared/board';
 import { MealSheet } from '@/shared/ds';
 import { AddNeeded } from './AddNeeded';
 import { ingredientRow } from './ingredientWords';
 import { dinnerOf, minutesWords, whenWords } from './planDays';
+import { PrepWho } from './PrepWho';
 import { usePlan } from './usePlan';
+import { usePrep } from './usePrep';
 import { useRecipe } from './useRecipe';
 
 /**
@@ -19,6 +21,9 @@ export function DinnerSheet({ subject, onClose }: SheetProperties) {
   const { today } = useNow();
   const { people } = useFamily();
   const plan = usePlan(today);
+  const prep = usePrep();
+  const canGive = useShouldShowParentButtons();
+  const [giving, setGiving] = useState<number>();
   const day = plan.data?.find((candidate) => candidate.date === subject);
   // Asked for; left alone, the recipe's own number.
   const [isAdding, setAdding] = useState(false);
@@ -53,7 +58,27 @@ export function DinnerSheet({ subject, onClose }: SheetProperties) {
                 ...(day.recipeId !== undefined &&
                   recipe.isPending && { recipeState: 'loading' as const }),
                 ...(recipe.isError && { recipeState: 'failed' as const }),
-                ahead: dinner.prep.map((step) => ({ note: step.note, isDone: step.isDone })),
+                ahead: dinner.prep.map((step) => {
+                  const person = people.find((each) => each.id === step.personId);
+                  const words = person ? `${person.name} does it` : 'Anyone';
+                  return {
+                    note: step.note,
+                    isDone: step.isDone,
+                    onToggle: () => {
+                      prep.toggle(step);
+                    },
+                    ...((person !== undefined || canGive) && {
+                      who: {
+                        words,
+                        ...(canGive && {
+                          onChange: () => {
+                            setGiving(step.id);
+                          },
+                        }),
+                      },
+                    }),
+                  };
+                }),
                 ingredients: full ? full.ingredients.map((item) => ingredientRow(item)) : [],
                 ...(full &&
                   full.ingredients.length > 0 && {
@@ -73,6 +98,14 @@ export function DinnerSheet({ subject, onClose }: SheetProperties) {
           : {})}
         onClose={onClose}
       />
+      <PrepWho
+        step={dinner?.prep.find((step) => step.id === giving)}
+        onGive={prep.give}
+        onClose={() => {
+          setGiving(undefined);
+        }}
+      />
+      {prep.dialogs}
       {full && day?.recipeId !== undefined ? (
         <AddNeeded
           opened={isAdding}

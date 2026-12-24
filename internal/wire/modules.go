@@ -24,6 +24,13 @@ type Module struct {
 // ModuleList is the response of GET /api/v1/modules, in dock order.
 type ModuleList struct {
 	Modules []Module `json:"modules"`
+	// Widgets are the ids of every widget whoever asked may see a tile of,
+	// in module order: the same test GET /boards/{key} leaves tiles out by.
+	// A screen builds a board it has no arrangement for, and offers tiles,
+	// from this list. Every reader sees some widgets, so the server always
+	// sends it; omitempty only keeps it optional in wire.ts until the web
+	// reads it, and the web then makes it required (t511).
+	Widgets []string `json:"widgets,omitempty"`
 }
 
 // ModuleInput is the request body for PUT /api/v1/modules/{id}.

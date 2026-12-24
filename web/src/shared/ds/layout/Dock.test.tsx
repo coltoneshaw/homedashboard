@@ -1,5 +1,5 @@
 import { IconSun, IconTarget } from '@tabler/icons-react';
-import { act, cleanup, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useLocation } from 'react-router';
 import { describe, expect, it, vi } from 'vitest';
@@ -25,6 +25,7 @@ function renderDock({
   isReading = false,
   here = {},
 }: { isReading?: boolean; here?: Partial<DockHere> } = {}) {
+  const onIntent = vi.fn<(to: string) => void>();
   const onToggleReading = vi.fn();
   const onTalk = vi.fn();
   const onFace = vi.fn<DockHere['onFace']>();
@@ -37,6 +38,7 @@ function renderDock({
           { to: '/today', label: 'Today', icon: IconSun },
           { to: '/goals', label: 'Goals', icon: IconTarget },
         ]}
+        onIntent={onIntent}
         people={family}
         isReading={isReading}
         onToggleReading={onToggleReading}
@@ -47,7 +49,7 @@ function renderDock({
     </>,
     { route: '/goals' },
   );
-  return { onToggleReading, onTalk, onFace, onDone };
+  return { onIntent, onToggleReading, onTalk, onFace, onDone };
 }
 
 // What the controls beside the links take at each fold step: the wider the
@@ -513,6 +515,37 @@ describe('Dock with room', () => {
       }
     },
   );
+});
+
+describe('a screen about to be opened', () => {
+  it.each([
+    {
+      how: 'a touch starting',
+      start: (link: HTMLElement) => {
+        fireEvent.pointerDown(link);
+      },
+    },
+    {
+      how: 'a pointer over it',
+      start: (link: HTMLElement) => {
+        fireEvent.pointerEnter(link);
+      },
+    },
+    {
+      how: 'a focus',
+      start: (link: HTMLElement) => {
+        link.focus();
+      },
+    },
+  ])('says which, on $how', ({ start }) => {
+    const { onIntent } = renderDock();
+    start(
+      within(screen.getByRole('navigation', { name: 'Screens' })).getByRole('link', {
+        name: 'Today',
+      }),
+    );
+    expect(onIntent).toHaveBeenCalledWith('/today');
+  });
 });
 
 describe('Dock and boards a parent made', () => {

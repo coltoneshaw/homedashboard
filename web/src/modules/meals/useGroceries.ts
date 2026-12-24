@@ -1,4 +1,4 @@
-import { useQuery } from '@tanstack/react-query';
+import { queryOptions, useQuery } from '@tanstack/react-query';
 import { api } from '@/lib/api';
 import { keysFor } from '@/lib/queryKeys';
 import { useChange } from '@/lib/useChange';
@@ -11,10 +11,17 @@ The grocery list: the open items in the order they were added, then the ticked
 ones. Every Meals screen reads this one answer.
 */
 export function useGroceries() {
-  return useQuery({
+  return useQuery({ ...groceriesQuery(), select: (list) => list.items });
+}
+
+/**
+The read of the grocery list: what `useGroceries` runs and what a board
+fetches before it is opened.
+*/
+export function groceriesQuery() {
+  return queryOptions({
     queryKey: keys.sub('groceries'),
     queryFn: () => api('GET /meals/groceries'),
-    select: (list) => list.items,
   });
 }
 

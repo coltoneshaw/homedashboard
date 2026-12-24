@@ -2,12 +2,13 @@ import { screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import { renderUi } from '@/test/renderUi';
 import { stubApi } from '@/test/stubApi';
-import { choreTrip, choreTrips } from '@/test/wireFixtures';
+import { choreTrip, choreTrips, personList } from '@/test/wireFixtures';
 import { TravelTile } from './TravelTile';
 
 describe('TravelTile', () => {
   it('shows the next trip and the way to all of them', async () => {
     stubApi({
+      'GET /people': () => personList(),
       'GET /chores/trips': () =>
         choreTrips({
           trips: [

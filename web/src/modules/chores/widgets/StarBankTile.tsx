@@ -260,6 +260,7 @@ export function StarBankPreview() {
             grabs: [],
             days: [],
             isMoreForParents: false,
+            defaultStars: 1,
           }}
           people={[]}
           timezone="UTC"

@@ -4,7 +4,7 @@ import type { GoalOfferUi } from './goalOffer';
 import type { GoalTemplate } from './goalTemplate';
 import type { MetricSource } from './metric';
 import type { Sheet } from './sheet';
-import type { Widget } from './widget';
+import type { Placement, Widget } from './widget';
 
 /**
 One page a module answers.
@@ -23,6 +23,12 @@ export interface ModuleRoute {
   the trail. Left out for a module's first page.
   */
   parent?: string;
+  /**
+  The board the page is, when it is one: its key and the tiles it starts
+  with, the same two the page gives `BoardPage`. The platform fetches what
+  its tiles read before the page is opened (`warm.ts`).
+  */
+  board?: { key: string; defaults: readonly Placement[] };
 }
 
 /**
