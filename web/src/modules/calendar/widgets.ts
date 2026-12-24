@@ -36,6 +36,7 @@ export const dayWidget = defineWidget({
       },
     ],
   }),
+  notices: ['calendar.leave'],
   Preview: DayPreview,
   emptyState: noEvents,
   reads: (_settings, now) => [tileRead(eventsQuery(now.today, now.today))],
