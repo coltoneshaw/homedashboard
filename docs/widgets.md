@@ -168,5 +168,5 @@ What that means for a widget: it is scaled, not rearranged. A tile that should s
 ## Rules that still hold
 
 - A widget's id starts with its module's id, and a module never imports another: a board names a widget by its id string.
-- A widget only the parents should see is `isParentsOnly`; one that shows one person's things is `isPersonal` and reads who from `useFrame().personId`; one for another kind of thing names it with `subject`.
+- A widget only the parents should see is `isParentsOnly`, and its line in `internal/modules` ties it to a page (`Seen`), whose rule then decides who is sent its tiles; every widget has a line there, and a test holds the two lists equal (`docs/visibility.md`, Tiles); one that shows one person's things is `isPersonal` and reads who from `useFrame().personId`; one for another kind of thing names it with `subject`.
 - A widget never names a color or a theme, and its `parse` never throws.

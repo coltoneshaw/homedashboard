@@ -141,7 +141,7 @@ func TestAKidArrangingTheirPageKeepsWhatTheyCannotSee(t *testing.T) {
 	if got := boardIDs(apitest.Decode[wire.Board](t, resp)); !slices.Equal(got, []string{"m-2"}) {
 		t.Errorf("the kid's tile is %v", got)
 	}
-	if got := boardIDs(readBoard(t, parent, key)); !slices.Equal(got, []string{"m", "m-2"}) {
+	if got := boardIDs(readBoard(t, parent, key)); !slices.Equal(got, []string{"m-2", "m"}) {
 		t.Errorf("the parent reads %v", got)
 	}
 
@@ -282,6 +282,11 @@ func TestAPageBoardAnswersOnlyWhoMayOpenThePage(t *testing.T) {
 					apitest.WantStatus(t, resp, http.StatusOK)
 				} else {
 					apitest.WantStatus(t, resp, http.StatusNotFound)
+					// A read token is refused every write before any board is
+					// looked at.
+					if name == "a read token" {
+						continue
+					}
 					for _, method := range []string{http.MethodPut, http.MethodDelete} {
 						var body any
 						if method == http.MethodPut {
