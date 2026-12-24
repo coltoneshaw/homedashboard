@@ -4,9 +4,9 @@
 -- back at the recipe's step, so editing the recipe or a sync that replaces it
 -- leaves the days alone. A step belongs to its day and goes with it. person_id
 -- is set only when a parent gives the step to someone; without it the step is
--- the day's cook's, or the family's when the day has none. done_at and
--- done_by_id are both set or both empty; a person who is removed leaves
--- done_by_id empty and the step still done.
+-- the day's cook's, or the family's when the day has none. A step
+-- with done_by_id has done_at; a person who is removed leaves done_by_id
+-- empty and the step still done.
 CREATE TABLE meal_prep_steps (
     id         BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
     plan_id    BIGINT      NOT NULL REFERENCES meal_plan (id) ON DELETE CASCADE,

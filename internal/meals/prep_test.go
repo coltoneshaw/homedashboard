@@ -319,3 +319,117 @@ func TestTheListShowsStepsWithinFourteenDaysAndWhatWasTickedToday(t *testing.T) 
 		t.Errorf("ticked yesterday still listed: %+v", td)
 	}
 }
+
+// leftOf is the number on a person's face.
+func (w *prepWorld) leftOf(t *testing.T, person int64) int {
+	t.Helper()
+	resp := apitest.Do(t, w.wall, http.MethodGet, "/api/v1/people", nil)
+	apitest.WantStatus(t, resp, http.StatusOK)
+	for _, p := range apitest.Decode[wire.PersonList](t, resp).People {
+		if p.ID == person {
+			return p.LeftCount
+		}
+	}
+	return 0
+}
+
+// A step falls through its chain as people are made inactive: the one it was
+// given to, the day's cook, the recipe's cook, the family. An inactive person
+// is never named on the plan, never has it on a list or a face.
+func TestAnInactivePersonIsNeverTheStepsPerson(t *testing.T) {
+	t.Parallel()
+	w := newPrepWorld(t)
+	exec(t, w.env, `UPDATE meal_recipes SET cook_person_id = $1 WHERE id = $2`, w.alex, w.recipe)
+	cook := w.jo
+	steps := w.plan(t, 0, wire.SetMealPlanDay{RecipeID: &w.recipe, CookPersonID: &cook})
+	if len(steps) != 1 {
+		t.Fatalf("steps = %+v", steps)
+	}
+	apitest.WantStatus(t, apitest.Do(t, w.parent, http.MethodPut, givePath(steps[0].ID), wire.GiveMealPrep{PersonID: &w.fi}), http.StatusOK)
+	cases := []struct {
+		name     string
+		retire   int64
+		wantTodo int64
+	}{
+		{"given, day cook and recipe cook all active", 0, w.fi},
+		{"the one it was given to is inactive", w.fi, w.jo},
+		{"the day's cook is inactive too", w.jo, w.alex},
+		{"the recipe's cook is inactive too", w.alex, 0},
+	}
+	everyone := []int64{w.alex, w.jo, w.fi, w.wren}
+	for _, c := range cases {
+		if c.retire != 0 {
+			exec(t, w.env, `UPDATE people SET active = FALSE WHERE id = $1`, c.retire)
+			everyone = slices.DeleteFunc(everyone, func(id int64) bool { return id == c.retire })
+		}
+		onPlan := w.prep(t, 0)[0].PersonID
+		if (onPlan == nil) != (c.wantTodo == 0) || onPlan != nil && *onPlan != c.wantTodo {
+			t.Errorf("%s: the plan names %v, want %d", c.name, onPlan, c.wantTodo)
+		}
+		items := w.todos(t, w.wall)
+		if len(items) != 1 || items[0].PersonID != c.wantTodo {
+			t.Errorf("%s: the list has %+v, want person %d", c.name, items, c.wantTodo)
+		}
+		for _, id := range everyone {
+			want := 0
+			if id == c.wantTodo {
+				want = 1
+			}
+			if got := w.leftOf(t, id); got != want {
+				t.Errorf("%s: person %d has %d left, want %d", c.name, id, got, want)
+			}
+		}
+	}
+}
+
+func TestWhoMayTakeBackTheTickOfAFamilyStep(t *testing.T) {
+	t.Parallel()
+	w := newPrepWorld(t)
+	steps := w.plan(t, 6, wire.SetMealPlanDay{RecipeID: &w.recipe})
+	id := steps[0].ID
+	cases := []struct {
+		name   string
+		ticker *apitest.Client
+		undo   *apitest.Client
+		status int
+	}{
+		{"the kid who ticked it takes it back", w.kidFi, w.kidFi, http.StatusOK},
+		{"a sibling may not", w.kidFi, w.kidW, http.StatusForbidden},
+		{"a kid may not take back a parent's", w.parent, w.kidFi, http.StatusForbidden},
+		{"a parent takes back a kid's", w.kidFi, w.parent, http.StatusOK},
+		{"a parent takes back a parent's", w.parent, w.parent, http.StatusOK},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			apitest.WantStatus(t, apitest.Do(t, c.ticker, http.MethodPut, tickPath(id), nil), http.StatusOK)
+			apitest.WantStatus(t, apitest.Do(t, c.undo, http.MethodDelete, tickPath(id), nil), c.status)
+			// Leave it open for the next row.
+			apitest.Do(t, w.parent, http.MethodDelete, tickPath(id), nil)
+		})
+	}
+}
+
+func TestTheBareWallNamingAPersonCannotTick(t *testing.T) {
+	t.Parallel()
+	w := newPrepWorld(t)
+	steps := w.plan(t, 6, wire.SetMealPlanDay{RecipeID: &w.recipe})
+	apitest.WantStatus(t, apitest.Do(t, w.wall, http.MethodPut, tickPath(steps[0].ID), wire.TodoTickInput{PersonID: &w.fi}), http.StatusForbidden)
+}
+
+func TestTwoRequestsPlanningANewDayLeaveOneSetOfSteps(t *testing.T) {
+	t.Parallel()
+	w := newPrepWorld(t)
+	done := make(chan *http.Response, 2)
+	for range 2 {
+		go func() { done <- putDay(t, w.parent, w.today.AddDays(9), wire.SetMealPlanDay{RecipeID: &w.recipe}) }()
+	}
+	for range 2 {
+		resp := <-done
+		if resp.StatusCode != http.StatusOK {
+			t.Errorf("status %d", resp.StatusCode)
+		}
+	}
+	if got := w.prep(t, 9); len(got) != 3 {
+		t.Errorf("steps = %v, want three", texts(got))
+	}
+}

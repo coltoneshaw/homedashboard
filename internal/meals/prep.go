@@ -48,9 +48,13 @@ type prepRow struct {
 	Dinner   string
 }
 
-const prepColumns = `
-	s.id, s.text, s.do_on, to_char(s.at_time, 'HH24:MI'), s.person_id,
-	COALESCE(s.person_id, p.cook_person_id, r.cook_person_id, 0),
+// prepColumns read a step with whose it is: the person it was given to, else
+// the day's cook, else the recipe's, each only while active (activePerson), so
+// a person who is made inactive is never named or credited and the step falls
+// to the next in the chain, then to the family (0).
+var prepColumns = `
+	s.id, s.text, s.do_on, to_char(s.at_time, 'HH24:MI'), ` + activePerson("s.person_id") + `,
+	COALESCE(` + activePerson("s.person_id") + `, ` + activePerson("p.cook_person_id") + `, ` + activePerson("r.cook_person_id") + `, 0),
 	s.done_at, s.done_by_id, p.on_date, COALESCE(p.title, r.title, '')`
 
 const prepFrom = `
@@ -195,7 +199,7 @@ func (s *Service) Todos(ctx context.Context, q home.TodoQuery) ([]home.Todo, err
 // sources: somebody has to be signed in (a bare wall is asked "which of
 // you?"), a kid ticks only their own steps, a parent anyone's, and a step
 // nobody has is anyone's. Doing it again changes nothing and tells nobody.
-func (s *Service) SetDone(ctx context.Context, id string, on dates.Date, done bool, _ auth.Principal, forID int64) (home.TodoChange, error) {
+func (s *Service) SetDone(ctx context.Context, id string, on dates.Date, done bool, by auth.Principal, forID int64) (home.TodoChange, error) {
 	stepID, err := strconv.ParseInt(id, 10, 64)
 	if err != nil || stepID < 1 {
 		return home.TodoChange{}, fmt.Errorf("meals: todo %q: %w", id, store.ErrNotFound)
@@ -213,6 +217,11 @@ func (s *Service) SetDone(ctx context.Context, id string, on dates.Date, done bo
 	}
 	if forID != 0 && r.Person != 0 && forID != r.Person {
 		return home.TodoChange{}, kit.Invalid(prepNotMineMessage)
+	}
+	// A step nobody has is the family's: anyone may tick it, but only the one
+	// who ticked it, or a parent, takes the tick back.
+	if !done && r.Person == 0 && r.DoneAt != nil && by.Role == auth.RoleKid && (r.DoneBy == nil || *r.DoneBy != by.PersonID) {
+		return home.TodoChange{}, home.ErrForbidden
 	}
 	at := s.deps.Clock.Now()
 	changed := false

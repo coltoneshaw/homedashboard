@@ -30,6 +30,14 @@ type recipe struct {
 // an inactive cook is not named on any read.
 const activeCook = `(SELECT pe.id FROM people pe WHERE pe.id = meal_recipes.cook_person_id AND pe.active) AS cook_person_id`
 
+// activePerson is the SQL that reads a person column only while that person is
+// active, NULL otherwise: the one rule for naming a cook, a step's person or
+// anyone else a read would put on a screen or a list. activeCook is it for the
+// recipe's own column.
+func activePerson(column string) string {
+	return `(SELECT pe.id FROM people pe WHERE pe.id = ` + column + ` AND pe.active)`
+}
+
 // syncColumns is recipeColumns with the stored cook, for the sync's locked read (a
 // subselect cannot sit in a FOR UPDATE row read).
 const syncColumns = `id, title, description, source_id, source_updated_at, servings, prep_min, cook_min, note, source_url, source_slug, cook_person_id, image_token`
