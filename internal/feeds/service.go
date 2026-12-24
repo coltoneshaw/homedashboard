@@ -14,6 +14,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"math"
 	"net/http"
 	"regexp"
 	"slices"
@@ -289,15 +290,10 @@ func cleanSymbols(in []string) ([]string, error) {
 	return out, nil
 }
 
+// round is v to so many decimal places, halves away from zero.
 func round(v float64, places int) float64 {
-	p := 1.0
-	for range places {
-		p *= 10
-	}
-	if v < 0 {
-		return float64(int(v*p-0.5)) / p
-	}
-	return float64(int(v*p+0.5)) / p
+	p := math.Pow10(places)
+	return math.Round(v*p) / p
 }
 
 // pickNews finds the provider to ask: the sample when it is on, else the

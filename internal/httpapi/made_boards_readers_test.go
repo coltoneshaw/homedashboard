@@ -102,6 +102,7 @@ func TestMadeBoardNamesAreCleaned(t *testing.T) {
 		{"NUL", "a\x00b", http.StatusCreated, "ab"},
 		{"bidi override", "Gar\u202eden", http.StatusCreated, "Garden"},
 		{"zero width", "Ga\u200brden", http.StatusCreated, "Garden"},
+		{"line separator", "Ga\u2028rden", http.StatusCreated, "Garden"},
 		{"only format characters", "\u202e\u200b", http.StatusUnprocessableEntity, "Give the board a name"},
 		{"only a tab", "\t", http.StatusUnprocessableEntity, "Give the board a name"},
 		{"padding counts after cleaning", "\u200b  Garden  \u200b", http.StatusCreated, "Garden"},
