@@ -229,3 +229,28 @@ func TestDoneByRefusesASignInLinkedToNoPerson(t *testing.T) {
 		}
 	}
 }
+
+func TestActivePerson(t *testing.T) {
+	t.Parallel()
+	for _, tc := range []struct {
+		name     string
+		id       int64
+		wantID   int64
+		notFound bool
+	}{
+		{"an active person", fi, fi, false},
+		{"a person who has left", sam, 0, true},
+		{"nobody", nobody, 0, true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			got, err := kit.ActivePerson(t.Context(), family(), tc.id)
+			if errors.Is(err, store.ErrNotFound) != tc.notFound || (err != nil) != tc.notFound {
+				t.Fatalf("error = %v, want not found %v", err, tc.notFound)
+			}
+			if got.ID != tc.wantID {
+				t.Errorf("person %d, want %d", got.ID, tc.wantID)
+			}
+		})
+	}
+}

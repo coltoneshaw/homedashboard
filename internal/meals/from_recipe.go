@@ -171,9 +171,9 @@ func scaleBase(p *int) int {
 // fillFromIngredient sets an item's name, amount, unit and note from a line.
 // It reports true when the line has no amount to scale.
 func fillFromIngredient(g *grocery, i *ingredient, servings *int, base int) bool {
-	g.Name = plainText(i.Name)
+	g.Name = kit.PlainText(i.Name)
 	if g.Name == "" {
-		g.Name = cutRunes(plainText(i.Text), maxItemName)
+		g.Name = cutRunes(kit.PlainText(i.Text), maxItemName)
 	}
 	g.Unit, g.Note, g.Milli = i.Unit, i.Note, nil
 	if i.Milli == nil {
