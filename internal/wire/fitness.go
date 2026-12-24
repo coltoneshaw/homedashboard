@@ -243,3 +243,23 @@ type FitnessNext struct {
 	Lifts          []FitnessNextLift `json:"lifts" doc:"The exercises of a lift, in order. Empty for a run and when there is no regular."`
 	Last           *FitnessWorkout   `json:"last,omitempty" doc:"The person's latest workout before that day: of the same regular when there is one and it has been done, else of the same kind."`
 }
+
+// FitnessNextAfterInput is a session as it is being entered, for the live
+// answer of what its weights would be next time. Nothing is kept.
+type FitnessNextAfterInput struct {
+	PersonID  int64         `json:"personId" minimum:"1"`
+	RegularID *int64        `json:"regularId,omitempty" minimum:"1" doc:"Judge against this regular workout of the person, a lift. Left out, against the first of the person's regular workouts that has each exercise."`
+	Lifts     []FitnessLift `json:"lifts" maxItems:"20"`
+}
+
+// FitnessNextAfterLift is what one entered exercise would mean next time.
+type FitnessNextAfterLift struct {
+	Exercise       string `json:"exercise"`
+	IsAsPlanned    bool   `json:"isAsPlanned" doc:"Whether every planned set was done at its planned reps or seconds. False for an exercise no regular workout plans."`
+	NextTenthPound int    `json:"nextTenthPounds" doc:"The weight used plus the step when as planned, else the weight used again."`
+}
+
+// FitnessNextAfter is the answer for each entered exercise, in order.
+type FitnessNextAfter struct {
+	Lifts []FitnessNextAfterLift `json:"lifts"`
+}

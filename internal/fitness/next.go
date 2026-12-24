@@ -193,6 +193,12 @@ func (s *Service) nextRoutes(api huma.API) {
 			"(or the one asked for with `regularId`), its name, a run's planned distance, and each exercise with its sets, reps or seconds, the weight to lift and the step, "+
 			"and the last session of the lift. The weight to lift is the weight last used plus the step when the last session went as planned (every planned set at its planned reps or seconds), "+
 			"else the weight last used again. 404 for a person the reader may not see; 422 for a day that has not come, or a regular that is not that person's or not that kind.")), s.next)
+	huma.Register(api, kit.Op("check-fitness-next-after", http.MethodPost, "/fitness/next/after", "What a session being entered would mean next time", "Fitness", auth.CapWall,
+		kit.Quiet("it only answers from what it is sent and keeps nothing"),
+		kit.Describe("For the exercises of a session as they are being entered, the same answer the next session gives after it is logged: for each, whether every planned set was done at its planned reps "+
+			"or seconds, and the weight to lift next time (the weight used plus the step when as planned, else the weight used again). Judged against the regular workout asked for with `regularId`, "+
+			"else the person's first regular workout that has the exercise; an exercise none plans is not as planned and repeats. Read by exactly who may read the next session of that person: "+
+			"404 for a person the reader may not see. Keeps nothing and adds nothing to the log. 422 for a regular that is not that person's lift, an exercise with no name, or a set with reps and seconds or neither.")), s.nextAfter)
 }
 
 type nextInput struct {
@@ -282,4 +288,48 @@ func (s *Service) next(ctx context.Context, in *nextInput) (*nextOutput, error) 
 		return fail(fmt.Errorf("fitness: next: %w", err))
 	}
 	return &nextOutput{Body: out}, nil
+}
+
+type nextAfterInput struct{ Body wire.FitnessNextAfterInput }
+
+type nextAfterOutput struct{ Body wire.FitnessNextAfter }
+
+func (s *Service) nextAfter(ctx context.Context, in *nextAfterInput) (*nextAfterOutput, error) {
+	fail := func(err error) (*nextAfterOutput, error) { return nil, kit.Fail(ctx, s.deps.Log, err) }
+	b := in.Body
+	people, _, err := s.visible(ctx)
+	if err != nil {
+		return fail(err)
+	}
+	if !canSee(people, b.PersonID) {
+		return fail(fmt.Errorf("fitness: next after of %d: %w", b.PersonID, store.ErrNotFound))
+	}
+	regulars, err := listRegulars(ctx, s.deps.DB, &b.PersonID)
+	if err != nil {
+		return fail(fmt.Errorf("fitness: next after: %w", err))
+	}
+	if b.RegularID != nil {
+		r, err := s.regularFor(ctx, s.deps.DB, *b.RegularID, b.PersonID, kindLift)
+		if err != nil {
+			return fail(err)
+		}
+		regulars = []regular{r}
+	}
+	out := wire.FitnessNextAfter{Lifts: make([]wire.FitnessNextAfterLift, 0, len(b.Lifts))}
+	for _, l := range b.Lifts {
+		name := plainText(l.Name)
+		if name == "" {
+			return fail(kit.Invalid(sentenceLiftName))
+		}
+		entered := liftSession{Sets: make([]set, 0, len(l.Sets))}
+		for _, st := range l.Sets {
+			if (st.Reps > 0) == (st.Seconds > 0) {
+				return fail(kit.Invalid(sentenceSet))
+			}
+			entered.Sets = append(entered.Sets, set{Reps: st.Reps, Seconds: st.Seconds, TenthLb: st.TenthPound})
+		}
+		next, asPlanned := nextWeight(plannedLift(regulars, b.PersonID, name), &entered)
+		out.Lifts = append(out.Lifts, wire.FitnessNextAfterLift{Exercise: name, IsAsPlanned: asPlanned, NextTenthPound: next})
+	}
+	return &nextAfterOutput{Body: out}, nil
 }

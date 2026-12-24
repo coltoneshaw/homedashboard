@@ -48,6 +48,8 @@ import type {
   FilmDetail,
   FilmList,
   FitnessNext,
+  FitnessNextAfter,
+  FitnessNextAfterInput,
   FitnessPlan,
   FitnessPlanInput,
   FitnessRegular,
@@ -233,6 +235,7 @@ export interface Routes {
   'POST /devices/{id}/pin-unlock': { path: { id: number }; response: Device };
   'POST /devices/{id}/rotate': { path: { id: number }; response: DeviceCreated };
   'GET /fitness/next': { query: { day?: string; kind: 'run' | 'lift'; personId: number; regularId?: number }; response: FitnessNext };
+  'POST /fitness/next/after': { body: FitnessNextAfterInput; response: FitnessNextAfter };
   'PUT /fitness/plan/{personId}': { path: { personId: number }; body: FitnessPlanInput; response: FitnessPlan };
   'GET /fitness/regulars': { query?: { personId?: number }; response: FitnessRegulars };
   'POST /fitness/regulars': { body: FitnessRegularInput; response: FitnessRegular };

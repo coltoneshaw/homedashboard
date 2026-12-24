@@ -250,3 +250,150 @@ func TestStrengthHasRecentNextAndStep(t *testing.T) {
 		t.Errorf("lifts %v", by)
 	}
 }
+
+func postAfter(t *testing.T, c *apitest.Client, in wire.FitnessNextAfterInput) *http.Response {
+	t.Helper()
+	return apitest.Do(t, c, http.MethodPost, base+"/next/after", in)
+}
+
+// What a session being entered would mean next time, from the same rule as the
+// next session: as planned steps up, anything else repeats what was used.
+func TestWhatAnEnteredSessionWouldMean(t *testing.T) {
+	t.Parallel()
+	env := world(t, 3)
+	parent := env.AsParent(t)
+	alex := env.Person(t, "Alex").ID
+	a := makeRegular(t, parent, workoutA(alex))
+	entered := []wire.FitnessLift{
+		{Name: "Squat", Sets: sets(5, 5, 2500)},
+		{Name: "Deadlift", Sets: []wire.FitnessSet{{Reps: 3, TenthPound: 3150}}},
+		{Name: " plank ", Sets: []wire.FitnessSet{{Seconds: 60}, {Seconds: 60}, {Seconds: 90}}},
+		{Name: "Curl", Sets: sets(3, 10, 300)},
+	}
+	for name, regularID := range map[string]*int64{"against the first regular that has it": nil, "against the one asked for": &a.ID} {
+		resp := postAfter(t, parent, wire.FitnessNextAfterInput{PersonID: alex, RegularID: regularID, Lifts: entered})
+		apitest.WantStatus(t, resp, http.StatusOK)
+		got := apitest.Decode[wire.FitnessNextAfter](t, resp).Lifts
+		want := []wire.FitnessNextAfterLift{
+			{Exercise: "Squat", IsAsPlanned: true, NextTenthPound: 2550},
+			{Exercise: "Deadlift", IsAsPlanned: false, NextTenthPound: 3150},
+			{Exercise: "plank", IsAsPlanned: true, NextTenthPound: 50},
+			{Exercise: "Curl", IsAsPlanned: false, NextTenthPound: 300},
+		}
+		if name == "against the one asked for" {
+			want[3] = wire.FitnessNextAfterLift{Exercise: "Curl", NextTenthPound: 300}
+		}
+		if len(got) != len(want) {
+			t.Fatalf("%s: %+v", name, got)
+		}
+		for i := range want {
+			if got[i] != want[i] {
+				t.Errorf("%s: lift %d is %+v, want %+v", name, i, got[i], want[i])
+			}
+		}
+	}
+	// It is the same answer the next session gives once the session is logged.
+	logAs(t, parent, wire.FitnessWorkoutInput{PersonID: alex, Day: day(0), Kind: "lift", Lifts: entered[:2]})
+	next := decodeNext(t, parent, "personId="+itoa(alex)+"&kind=lift&regularId="+itoa(a.ID))
+	if next.Lifts[0].TenthPound != 2550 || next.Lifts[1].TenthPound != 3150 {
+		t.Errorf("the next session after logging it: %+v", next.Lifts)
+	}
+}
+
+// It keeps nothing, tells nobody and adds nothing to the log.
+func TestTheLiveAnswerKeepsNothing(t *testing.T) {
+	t.Parallel()
+	env := world(t, 3)
+	parent := env.AsParent(t)
+	alex := env.Person(t, "Alex").ID
+	makeRegular(t, parent, workoutA(alex))
+	events := env.Published(t)
+	apitest.WantStatus(t, postAfter(t, parent, wire.FitnessNextAfterInput{PersonID: alex, Lifts: []wire.FitnessLift{{Name: "Squat", Sets: sets(5, 5, 2500)}}}), http.StatusOK)
+	for _, e := range events() {
+		if strings.HasPrefix(e, "fitness.") && !strings.HasPrefix(e, "fitness.regulars") {
+			t.Errorf("it told %q", e)
+		}
+	}
+	if got := len(history(t, parent, alex)); got != 0 {
+		t.Errorf("it kept %d workouts", got)
+	}
+	resp := apitest.Do(t, parent, http.MethodGet, "/api/v1/log?personId="+itoa(alex), nil)
+	apitest.WantStatus(t, resp, http.StatusOK)
+	for _, e := range apitest.Decode[wire.PersonLog](t, resp).Entries {
+		if e.Module == "fitness" {
+			t.Errorf("the log has %q", e.Title)
+		}
+	}
+}
+
+// Its refusals, each with its sentence, and its bounds.
+func TestTheLiveAnswerRefusals(t *testing.T) {
+	t.Parallel()
+	env := world(t, 3)
+	parent := env.AsParent(t)
+	alex, jo := env.Person(t, "Alex").ID, env.Person(t, "Jo").ID
+	hers := makeRegular(t, parent, wire.FitnessRegularInput{PersonID: jo, Name: "Jo run", Kind: "run"})
+	run := makeRegular(t, parent, wire.FitnessRegularInput{PersonID: alex, Name: "Easy run", Kind: "run"})
+	squat := []wire.FitnessLift{{Name: "Squat", Sets: sets(1, 5, 100)}}
+	tooMany := make([]wire.FitnessLift, 21)
+	for i := range tooMany {
+		tooMany[i] = squat[0]
+	}
+	for _, tc := range []struct {
+		name   string
+		in     wire.FitnessNextAfterInput
+		status int
+		said   string
+	}{
+		{"another person's regular", wire.FitnessNextAfterInput{PersonID: alex, RegularID: &hers.ID, Lifts: squat}, 422, "That regular workout is not that person's, or is not that kind of session."},
+		{"a run regular", wire.FitnessNextAfterInput{PersonID: alex, RegularID: &run.ID, Lifts: squat}, 422, "That regular workout is not that person's, or is not that kind of session."},
+		{"an exercise with no name", wire.FitnessNextAfterInput{PersonID: alex, Lifts: []wire.FitnessLift{{Name: " ", Sets: sets(1, 5, 100)}}}, 422, "An exercise needs a name."},
+		{"a set with reps and seconds", wire.FitnessNextAfterInput{PersonID: alex, Lifts: []wire.FitnessLift{{Name: "Plank", Sets: []wire.FitnessSet{{Reps: 5, Seconds: 30}}}}}, 422, "A set has reps or seconds, not both and not neither."},
+		{"more exercises than a workout holds", wire.FitnessNextAfterInput{PersonID: alex, Lifts: tooMany}, 422, ""},
+		{"more sets than a lift holds", wire.FitnessNextAfterInput{PersonID: alex, Lifts: []wire.FitnessLift{{Name: "Squat", Sets: sets(21, 5, 100)}}}, 422, ""},
+		{"a person who is not a parent", wire.FitnessNextAfterInput{PersonID: env.Person(t, "Fi").ID, Lifts: squat}, 404, ""},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			resp := postAfter(t, parent, tc.in)
+			if tc.said == "" {
+				apitest.WantStatus(t, resp, tc.status)
+			} else if got := apitest.WantProblem(t, resp, tc.status); got != tc.said {
+				t.Errorf("sentence %q, want %q", got, tc.said)
+			}
+		})
+	}
+}
+
+// Every reader gets exactly what they may read of GET /next, and nothing else.
+func TestWhoSeesTheLiveAnswer(t *testing.T) {
+	t.Parallel()
+	for _, tc := range []struct {
+		name   string
+		opened bool
+		reader func(*testing.T, *apitest.Env) *apitest.Client
+		want   int
+	}{
+		{"a parent", false, func(t *testing.T, e *apitest.Env) *apitest.Client { return e.AsParent(t) }, http.StatusOK},
+		{"an admin token", false, func(t *testing.T, e *apitest.Env) *apitest.Client { return e.AsService(t, "admin") }, http.StatusOK},
+		{"a kid", false, func(t *testing.T, e *apitest.Env) *apitest.Client { return e.AsPerson(t, e.Person(t, "Fi").ID) }, http.StatusNotFound},
+		{"a locked wall (a POST is a change: kid lock answers 423)", false, func(t *testing.T, e *apitest.Env) *apitest.Client { return lockedWall(t, e) }, http.StatusLocked},
+		{"a bare wall", false, func(t *testing.T, e *apitest.Env) *apitest.Client { return e.AsDevice(t) }, http.StatusNotFound},
+		{"a read token (a POST needs more than read)", false, func(t *testing.T, e *apitest.Env) *apitest.Client { return e.AsService(t, "read") }, http.StatusForbidden},
+		{"a write token", false, func(t *testing.T, e *apitest.Env) *apitest.Client { return e.AsService(t, "write") }, http.StatusNotFound},
+		{"a bare wall when it is for everyone", true, func(t *testing.T, e *apitest.Env) *apitest.Client { return e.AsDevice(t) }, http.StatusOK},
+		{"a kid when it is for everyone", true, func(t *testing.T, e *apitest.Env) *apitest.Client { return e.AsPerson(t, e.Person(t, "Fi").ID) }, http.StatusOK},
+		{"nobody signed in", false, func(_ *testing.T, e *apitest.Env) *apitest.Client { return e.Anonymous() }, http.StatusUnauthorized},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			env := world(t, 3)
+			alex := env.Person(t, "Alex").ID
+			makeRegular(t, env.AsParent(t), workoutA(alex))
+			if tc.opened {
+				setRule(t, env, "fitness.people", wire.VisibilityInput{Audience: "everyone"})
+			}
+			resp := postAfter(t, tc.reader(t, env), wire.FitnessNextAfterInput{PersonID: alex, Lifts: []wire.FitnessLift{{Name: "Squat", Sets: sets(5, 5, 2500)}}})
+			apitest.WantStatus(t, resp, tc.want)
+		})
+	}
+}

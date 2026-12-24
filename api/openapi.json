@@ -2463,6 +2463,78 @@
         ],
         "type": "object"
       },
+      "FitnessNextAfter": {
+        "additionalProperties": false,
+        "properties": {
+          "lifts": {
+            "items": {
+              "$ref": "#/components/schemas/FitnessNextAfterLift"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "lifts"
+        ],
+        "type": "object"
+      },
+      "FitnessNextAfterInput": {
+        "additionalProperties": false,
+        "properties": {
+          "lifts": {
+            "items": {
+              "$ref": "#/components/schemas/FitnessLift"
+            },
+            "maxItems": 20,
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "personId": {
+            "format": "int64",
+            "minimum": 1,
+            "type": "integer"
+          },
+          "regularId": {
+            "description": "Judge against this regular workout of the person, a lift. Left out, against the first of the person's regular workouts that has each exercise.",
+            "format": "int64",
+            "minimum": 1,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "personId",
+          "lifts"
+        ],
+        "type": "object"
+      },
+      "FitnessNextAfterLift": {
+        "additionalProperties": false,
+        "properties": {
+          "exercise": {
+            "type": "string"
+          },
+          "isAsPlanned": {
+            "description": "Whether every planned set was done at its planned reps or seconds. False for an exercise no regular workout plans.",
+            "type": "boolean"
+          },
+          "nextTenthPounds": {
+            "description": "The weight used plus the step when as planned, else the weight used again.",
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "exercise",
+          "isAsPlanned",
+          "nextTenthPounds"
+        ],
+        "type": "object"
+      },
       "FitnessNextLift": {
         "additionalProperties": false,
         "properties": {
@@ -14384,6 +14456,60 @@
           }
         ],
         "summary": "The next session, filled for its form",
+        "tags": [
+          "Fitness"
+        ],
+        "x-module": "fitness"
+      }
+    },
+    "/fitness/next/after": {
+      "post": {
+        "description": "Needs an enrolled device, a signed-in person or a service token. A service token needs the write scope.\n\nFor the exercises of a session as they are being entered, the same answer the next session gives after it is logged: for each, whether every planned set was done at its planned reps or seconds, and the weight to lift next time (the weight used plus the step when as planned, else the weight used again). Judged against the regular workout asked for with `regularId`, else the person's first regular workout that has the exercise; an exercise none plans is not as planned and repeats. Read by exactly who may read the next session of that person: 404 for a person the reader may not see. Keeps nothing and adds nothing to the log. 422 for a regular that is not that person's lift, an exercise with no name, or a set with reps and seconds or neither.",
+        "operationId": "check-fitness-next-after",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FitnessNextAfterInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FitnessNextAfter"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "device": []
+          },
+          {
+            "sso": []
+          },
+          {
+            "serviceToken": []
+          }
+        ],
+        "summary": "What a session being entered would mean next time",
         "tags": [
           "Fitness"
         ],

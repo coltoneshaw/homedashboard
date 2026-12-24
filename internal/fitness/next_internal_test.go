@@ -73,6 +73,7 @@ func TestNextWeight(t *testing.T) {
 		{"a missed rep repeats the weight used", squat, last(fivesAt(2250, 5, 5, 5, 5, 3)), 2250, false},
 		{"a missed set repeats a lighter weight, no deload", squat, last(fivesAt(2000, 5, 5, 5, 5)), 2000, false},
 		{"the deadlift steps by its own step", deadlift, last(fivesAt(3050, 5)), 3150, true},
+		{"a 315 lb deadlift steps to 325", deadlift, last(fivesAt(3150, 5)), 3250, true},
 		{"body weight with no step stays", body, last(fivesAt(0, 8, 8, 8)), 0, true},
 		{"not planned repeats the weight used", nil, last(fivesAt(1550, 5, 5)), 1550, false},
 		{"the heaviest set is the weight used", squat, last([]set{{Reps: 5, TenthLb: 2200}, {Reps: 5, TenthLb: 2250}, {Reps: 5, TenthLb: 2250}, {Reps: 5, TenthLb: 2250}, {Reps: 5, TenthLb: 2250}}), 2300, true},

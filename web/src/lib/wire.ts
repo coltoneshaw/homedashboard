@@ -1421,6 +1421,29 @@ export interface FitnessNext {
   lifts: FitnessNextLift[];
   last?: FitnessWorkout;
 }
+/**
+ * FitnessNextAfterInput is a session as it is being entered, for the live
+ * answer of what its weights would be next time. Nothing is kept.
+ */
+export interface FitnessNextAfterInput {
+  personId: number /* int64 */;
+  regularId?: number /* int64 */;
+  lifts: FitnessLift[];
+}
+/**
+ * FitnessNextAfterLift is what one entered exercise would mean next time.
+ */
+export interface FitnessNextAfterLift {
+  exercise: string;
+  isAsPlanned: boolean;
+  nextTenthPounds: number /* int */;
+}
+/**
+ * FitnessNextAfter is the answer for each entered exercise, in order.
+ */
+export interface FitnessNextAfter {
+  lifts: FitnessNextAfterLift[];
+}
 
 //////////
 // source: goals.go
