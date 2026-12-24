@@ -46,7 +46,7 @@ func TestShowNamesItsOwnModule(t *testing.T) {
 func TestShowSourceCheckFindsAnotherModule(t *testing.T) {
 	t.Parallel()
 	tests := []struct {
-		name, src string
+		name, src              string
 		wantChecked, wantWrong int
 	}{
 		{"its own, through a function", `const ID = "plants"

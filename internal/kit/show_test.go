@@ -144,29 +144,35 @@ func TestShowRefuses(t *testing.T) {
 		t.Fatal(err)
 	}
 	tests := []struct {
-		name   string
-		ctx    context.Context
+		name string
+		// module is whose write it is, "" for none.
+		module string
 		a      kit.Audience
 		chain  []string
 		want   error
 		status int
 	}{
-		{"another module's thing", aWriteOf(t, "goals"), kit.ParentsOnly(), []string{"money.group.x"}, kit.ErrNotYours, 0},
-		{"a module whose id is a prefix", aWriteOf(t, "goal"), kit.ParentsOnly(), []string{"goals.goal.1"}, kit.ErrNotYours, 0},
-		{"outside a write", t.Context(), kit.ParentsOnly(), []string{"goals.goal.1"}, kit.ErrNotYours, 0},
-		{"no thing", aWriteOf(t, "goals"), kit.ParentsOnly(), nil, kit.ErrNotYours, 0},
-		{"a thing that has a rule", aWriteOf(t, "goals"), kit.ParentsOnly(), []string{"goals.goal.taken"}, store.ErrConflict, 0},
-		{"someone no longer in the family", aWriteOf(t, "goals"), kit.OnlyPeople(gone), []string{"goals.goal.2"}, nil, http.StatusConflict},
-		{"someone who is not there", aWriteOf(t, "goals"), kit.OnlyPeople(99999), []string{"goals.goal.3"}, nil, http.StatusConflict},
+		{"another module's thing", "goals", kit.ParentsOnly(), []string{"money.group.x"}, kit.ErrNotYours, 0},
+		{"a module whose id is a prefix", "goal", kit.ParentsOnly(), []string{"goals.goal.1"}, kit.ErrNotYours, 0},
+		{"outside a write", "", kit.ParentsOnly(), []string{"goals.goal.1"}, kit.ErrNotYours, 0},
+		{"no thing", "goals", kit.ParentsOnly(), nil, kit.ErrNotYours, 0},
+		{"a thing that has a rule", "goals", kit.ParentsOnly(), []string{"goals.goal.taken"}, store.ErrConflict, 0},
+		{"someone no longer in the family", "goals", kit.OnlyPeople(gone), []string{"goals.goal.2"}, nil, http.StatusConflict},
+		{"someone who is not there", "goals", kit.OnlyPeople(99999), []string{"goals.goal.3"}, nil, http.StatusConflict},
 		{
-			"someone who cannot see what it is in", aWriteOf(t, "goals"), kit.OnlyPeople(fi),
-			[]string{"goals.goal.4", "goals.container.wren"}, nil, http.StatusUnprocessableEntity,
+			"someone who cannot see what it is in", "goals", kit.OnlyPeople(fi),
+			[]string{"goals.goal.4", "goals.container.wren"},
+			nil, http.StatusUnprocessableEntity,
 		},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
-			err := showIn(tt.ctx, db, tt.a, tt.chain...)
+			ctx := t.Context()
+			if tt.module != "" {
+				ctx = aWriteOf(t, tt.module)
+			}
+			err := showIn(ctx, db, tt.a, tt.chain...)
 			if err == nil {
 				t.Fatal("show was not refused")
 			}
