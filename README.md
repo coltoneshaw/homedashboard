@@ -459,9 +459,9 @@ Meals can read recipes from a Mealie server. The stack carries one, off by defau
 docker compose -f compose.yml --profile mealie up -d
 ```
 
-Use the same `--profile mealie` on every later `up`, `pull` and `down`; without it Compose leaves Mealie alone. The image is pinned by tag and digest, its data is the `mealie-data` volume (include it in your backups), and nothing is published: the app reaches it at `http://mealie:9000` over the compose network. `.env` may set `MEALIE_BASE_URL` (the address you use to open Mealie in a browser) and `MEALIE_TZ`. To open Mealie's own screens, publish its port in a compose override file or put your proxy in front of it.
+Use the same `--profile mealie` on every later `up`, `pull` and `down`; without it Compose leaves Mealie alone. The image is pinned by tag and digest and its data is the `mealie-data` volume (include it in your backups). The app reaches Mealie at `http://mealie:9000` over the compose network. Your browser reaches Mealie's own screens at `http://<host address>:9000`, or the port in `MEALIE_PORT` in `.env`. `.env` may also set `MEALIE_BASE_URL` (the address you open Mealie at, `http://localhost:9000` by default) and `MEALIE_TZ`. Anyone on your network can open that port, so keep it off the internet.
 
-1. Open Mealie, sign in with its first-run account and change that password at once, then make a user in the household that holds the recipes.
+1. Open `http://<host address>:9000` (Mealie's own screens), sign in with its first-run account and change that password at once, then make a user in the household that holds the recipes.
 2. As that user, open the user menu, then Profile, then API Tokens. Name a token and copy it; Mealie shows it once.
 3. In Admin, open Mealie under Integrations, type `http://mealie:9000` as the address and paste the token. Or put the token in `app.env` as `INTEGRATION_MEALIE_API_TOKEN` (see `app.env.example`) and restart the app; the environment wins over a typed key.
 

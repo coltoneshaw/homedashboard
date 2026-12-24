@@ -81,9 +81,9 @@ services:
 
   # Optional: Mealie, the recipe server Meals can read. Off unless the profile
   # is named: `docker compose -f deploy/compose.yml --profile mealie up -d`.
-  # Not published; the app reaches it at http://mealie:9000 on the compose
-  # network (type that address in Admin). To open Mealie's own screens, add a
-  # ports entry in a compose override or put a proxy in front. See the
+  # The app reaches it at http://mealie:9000 on the compose network (type that
+  # address in Admin). The host port below is for a person's browser, to make
+  # the first account and the API token; MEALIE_PORT changes it. See the
   # README's "Mealie (optional)".
   mealie:
     profiles: ["mealie"]
@@ -93,6 +93,8 @@ services:
       BASE_URL: ${MEALIE_BASE_URL:-http://localhost:9000}
       TZ: ${MEALIE_TZ:-UTC}
       ALLOW_SIGNUP: "false"
+    ports:
+      - "${MEALIE_PORT:-9000}:9000"
     volumes:
       - mealie-data:/app/data
     healthcheck:
