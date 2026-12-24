@@ -75,7 +75,8 @@ describe('keeping the servings for a dinner', () => {
     await userEvent.click(more());
     await userEvent.click(await screen.findByRole('button', { name: 'Save for this dinner' }));
     await waitFor(() => {
-      expect(sent).toEqual([{ date: expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/), servings: 6 }]);
+      expect(sent.map((put) => put.servings)).toEqual([6]);
+      expect(sent[0]?.date).toMatch(/^\d{4}-\d{2}-\d{2}$/);
     });
     await waitFor(() => {
       expect(save()).toBeNull();

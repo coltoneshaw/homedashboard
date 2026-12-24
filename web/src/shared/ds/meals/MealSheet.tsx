@@ -60,7 +60,9 @@ interface SheetMeal {
   servings?: {
     value: number;
     onChange: (value: number) => void;
-    /** Given when the number differs from the day's: keeps it for this dinner. */
+    /**
+    Given when the number differs from the day's: keeps it for this dinner.
+    */
     onSave?: () => void;
     isSaving?: boolean;
   };
