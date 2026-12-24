@@ -17,7 +17,7 @@ const body = goalContainer({
 });
 const inBody = goalContainer({ id: 4, parentId: 3, name: 'Run', depth: 3, isPutAway: true });
 
-function server(refusal?: string, isSlow = false) {
+function server(refusal?: string, held?: Promise<void>) {
   const calls: string[] = [];
   return {
     calls,
@@ -39,7 +39,7 @@ function server(refusal?: string, isSlow = false) {
         path: Record<string, string>;
       }) => {
         calls.push(`back ${path['id']}`);
-        if (isSlow) await new Promise((resolve) => setTimeout(resolve, 150));
+        await held;
         return body;
       },
     },
@@ -79,12 +79,18 @@ describe('PutAwayParts', () => {
   });
 
   it('sends Bring back once while the first is on its way', async () => {
-    const stub = server(undefined, true);
+    let release: () => void = () => undefined;
+    // eslint-disable-next-line unicorn/prefer-promise-with-resolvers -- the TypeScript lib here does not type withResolvers
+    const held = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const stub = server(undefined, held);
     renderAdmin(goalsModule, 'year', { api: stub.api });
     const button = await screen.findByRole('button', { name: 'Bring back' });
     await userEvent.click(button);
     expect(button).toBeDisabled();
     await userEvent.click(button);
+    release();
     await waitFor(() => {
       expect(stub.calls).toEqual(['back 3']);
     });
