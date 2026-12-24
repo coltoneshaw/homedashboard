@@ -35,7 +35,6 @@ export function TasksAdmin() {
           about="To-dos that happen once. Chores are the ones that come back."
           addLabel="Add a task"
           rows={items.map((task) => rowOf(task))}
-          isStacking
           blank={blank}
           nameOf={(task) => task.title}
           columns={[

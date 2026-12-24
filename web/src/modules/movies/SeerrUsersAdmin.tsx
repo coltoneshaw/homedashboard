@@ -81,7 +81,6 @@ export function SeerrUsersAdmin() {
             rows={users}
             rowKey={(user) => user.id}
             minWidth={360}
-            isStacking
             empty="No Seerr users"
           />
         )}

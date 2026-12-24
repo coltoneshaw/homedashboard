@@ -47,11 +47,19 @@ func (s *Service) registerPlanRoutes(api huma.API) {
 			"Planning with a recipe copies its title onto the day, and its get-ahead steps as to-dos due their days before (a step already past is not copied). Planning the same recipe again leaves the steps alone; another recipe, or a title, replaces the ones not ticked. A ticked step stays. 422 for a recipe that is archived or unknown, a cook who is not "+
 			"a person, a day more than a year ahead or more than 60 days back."),
 		kit.Tells(eventPlanSet, ID, "today", "todos", "people")), s.setPlanDay)
+	huma.Register(api, kit.Op("set-meal-plan-servings", http.MethodPut, "/meals/plan/{date}/servings", "Set how many a day serves", "Meals", servingsCap,
+		kit.Describe("Sets only the day's servings and leaves its cook, time, note and recipe as they are. 404 when no dinner is planned "+
+			"on that date; 422 for a day more than a year ahead or more than 60 days back, as the day's own write. Answers the day as GET /meals/plan sends it."),
+		kit.Tells(eventPlanSet, ID, "today", "todos", "people")), s.setPlanServings)
 	huma.Register(api, kit.Op("clear-meal-plan-day", http.MethodDelete, "/meals/plan/{date}", "Clear a day's dinner", "Meals", auth.CapParent,
 		kit.Status(http.StatusNoContent),
 		kit.Describe("Takes the day's dinner off, and its get-ahead steps with it. 204 whether or not the day was planned."),
 		kit.Tells(eventPlanCleared, ID, "today", "todos", "people")), s.clearPlanDay)
 }
+
+// servingsCap is who may set a day's servings: a parent, like the rest of the
+// plan (the owner's decision, 24 Dec). The one place the rule is written.
+const servingsCap = auth.CapParent
 
 // planned is one row of meal_plan with what a read falls back to. RecipeID is
 // nil when the day has no recipe or it is archived or gone.
@@ -447,4 +455,35 @@ func (s *Service) PlannedNights(ctx context.Context, monday dates.Date) (planned
 		return 0, 0, fmt.Errorf("meals: %w", err)
 	}
 	return n, 7, nil
+}
+
+type servingsInput struct {
+	Date string `path:"date" format:"date" doc:"The day, YYYY-MM-DD."`
+	Body wire.SetMealPlanServings
+}
+
+func (s *Service) setPlanServings(ctx context.Context, in *servingsInput) (*dayOutput, error) {
+	on, err := s.checkedDay(ctx, in.Date)
+	if err != nil {
+		return nil, kit.Fail(ctx, s.deps.Log, err)
+	}
+	// Who set it is the day's set_by_id, as in a plan write: the person at the
+	// screen, or nobody for the wall.
+	var by *int64
+	if actor, ok := kit.Actor(ctx); ok {
+		by = &actor
+	}
+	n, err := store.ExecCount(ctx, s.deps.DB, "set planned servings",
+		`UPDATE meal_plan SET servings = $2, set_by_id = $3, updated_at = $4 WHERE on_date = $1`, on, in.Body.Servings, by, s.deps.Clock.Now())
+	if err == nil && n == 0 {
+		err = fmt.Errorf("meals: no dinner on %s: %w", on, store.ErrNotFound)
+	}
+	if err != nil {
+		return nil, kit.Fail(ctx, s.deps.Log, err)
+	}
+	day, err := s.dayOn(ctx, on)
+	if err != nil {
+		return nil, kit.Fail(ctx, s.deps.Log, err)
+	}
+	return &dayOutput{Body: day}, nil
 }
