@@ -829,8 +829,11 @@ function failedOr(state: 'ready' | 'failing') {
 A save the test holds open: the stub answers only when `release` is called, so
 nothing depends on how long anything takes.
 */
+const noop = () => undefined;
+
 function deferred() {
-  let release: () => void = () => undefined;
+  let release: () => void = noop;
+  // eslint-disable-next-line unicorn/prefer-promise-with-resolvers -- the TypeScript lib here has no withResolvers
   const held = new Promise<void>((resolve) => {
     release = resolve;
   });
