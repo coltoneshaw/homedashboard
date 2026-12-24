@@ -21,6 +21,8 @@ import {
   Form,
   Icon,
   IconButton,
+  NumberField,
+  PressRow,
   Ladder,
   MarkRow,
   StepList,
@@ -1147,7 +1149,26 @@ export function DesignPage() {
               name="TextLink"
               use="Words that go somewhere. A whole box that goes somewhere is a Panel with the same props."
             >
-              <TextLink href="#top">Back to the top</TextLink>
+              <Stack gap="xs" align="flex-start">
+                <TextLink href="#top">Back to the top</TextLink>
+                <TextLink href="#top" isStandalone>
+                  Export as JSON Lines
+                </TextLink>
+              </Stack>
+            </Specimen>
+            <Specimen
+              name="NumberField"
+              use="A number box. With a mouse it keeps small stacked steppers; on a touch screen and at the wall it draws Fewer and More as two touch-size buttons beside the field. min, max and step bound both. Never hide the buttons: a wall may have no keyboard."
+            >
+              <NumberField label="Servings" min={1} max={12} defaultValue={4} w="7em" />
+            </Specimen>
+            <Specimen
+              name="PressRow"
+              use="A row or a title that is pressed, with nothing else drawn. As tall as a finger on touch and at the wall, so a module never writes that rule itself. isTall for a button in a row of them."
+            >
+              <PressRow>
+                <Text kind="strong">Read 12 books</Text>
+              </PressRow>
             </Specimen>
             <Specimen
               name="DataTable"
