@@ -1,5 +1,7 @@
 package wire
 
+import "time"
+
 // Todo is one thing for one person to do, whichever feature it comes from.
 type Todo struct {
 	Source string `json:"source" enum:"chore,task,mealPrep,goal" tstype:"'chore' | 'task' | 'mealPrep' | 'goal'"`
@@ -22,6 +24,12 @@ type Todo struct {
 	// GivenBy is who gave it to this person. Absent when nobody did or the
 	// source does not record it.
 	GivenBy *int64 `json:"givenBy,omitempty"`
+	// DoneAt is when it was ticked. Absent when it is not done or the source
+	// does not record the time.
+	DoneAt *time.Time `json:"doneAt,omitempty"`
+	// DoneBy is who ticked it, which may be a parent for a kid. Absent when
+	// it is not done or the source does not record it.
+	DoneBy *int64 `json:"doneBy,omitempty"`
 }
 
 // TodoList is the answer from GET /api/v1/todos.
@@ -51,6 +59,13 @@ type TodoNotice struct {
 	ID    int64  `json:"id"`
 	Type  string `json:"type"`
 	Title string `json:"title"`
+	// Module is the module that raised it: where it came from.
+	Module string `json:"module"`
+	// Detail is the notice's second line. Empty when it has none.
+	Detail string `json:"detail"`
+	// Level is attention for something to get to, urgent for something that
+	// should not wait.
+	Level string `json:"level" enum:"attention,urgent" tstype:"'attention' | 'urgent'"`
 	// Count is how much of the number it is.
 	Count int `json:"count"`
 }

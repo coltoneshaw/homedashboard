@@ -98,6 +98,19 @@ type ChorePerson struct {
 	// PlaceLastWeek is the place the week before, left out when nobody
 	// earned any.
 	PlaceLastWeek *int `json:"placeLastWeek,omitempty"`
+	// CanTick is whether this reader may tick this person's jobs, from the
+	// rule the tick route enforces: a parent anyone's, a signed-in kid their
+	// own, a screen with nobody signed in anyone's (it asks who first). False
+	// for a service token, a sign-in linked to no person and a locked screen.
+	CanTick bool `json:"canTick"`
+	// StarsChange is this week's stars less last week's. It goes where
+	// StarsThisWeek goes and is left out with it.
+	StarsChange *int `json:"starsChange,omitempty"`
+	// BehindNext is the person just above in the race and how many stars up
+	// they are. Left out for the person in first place, for a tie, when
+	// nobody has earned a star, when the reader may not see this person's
+	// race, and when the person above is one the reader may not see.
+	BehindNext *ChoreAhead `json:"behindNext,omitempty"`
 	// Weeks is the four weeks before this one, oldest first.
 	Weeks []ChoreWeek `json:"weeks,omitempty"`
 	// DoneSoFar and DueSoFar are "6 of 7": a daily job counts once a day, up
@@ -106,9 +119,19 @@ type ChorePerson struct {
 	DueSoFar  int `json:"dueSoFar"`
 	// LeftThisWeek is the jobs not done yet; LeftStars is what they would
 	// earn.
-	LeftThisWeek int         `json:"leftThisWeek"`
-	LeftStars    int         `json:"leftStars"`
-	Jobs         []ChoreItem `json:"jobs"`
+	LeftThisWeek int `json:"leftThisWeek"`
+	LeftStars    int `json:"leftStars"`
+	// LeftToday is the jobs not done that are due today or were due before:
+	// every open daily job, and a weekly or one-off job on or past its day.
+	LeftToday int         `json:"leftToday"`
+	Jobs      []ChoreItem `json:"jobs"`
+}
+
+// ChoreAhead is the person one step up the race: who, and by how many stars.
+type ChoreAhead struct {
+	PersonID int64 `json:"personId"`
+	// Stars is how many more stars they have this week; always above zero.
+	Stars int `json:"stars" minimum:"1"`
 }
 
 // ChoreWinner is who earned the most stars in a week.

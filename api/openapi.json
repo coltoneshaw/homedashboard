@@ -710,6 +710,25 @@
         ],
         "type": "object"
       },
+      "ChoreAhead": {
+        "additionalProperties": false,
+        "properties": {
+          "personId": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "stars": {
+            "format": "int64",
+            "minimum": 1,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "personId",
+          "stars"
+        ],
+        "type": "object"
+      },
       "ChoreDay": {
         "additionalProperties": false,
         "properties": {
@@ -1070,6 +1089,12 @@
       "ChorePerson": {
         "additionalProperties": false,
         "properties": {
+          "behindNext": {
+            "$ref": "#/components/schemas/ChoreAhead"
+          },
+          "canTick": {
+            "type": "boolean"
+          },
           "doneSoFar": {
             "format": "int64",
             "type": "integer"
@@ -1095,6 +1120,10 @@
             "format": "int64",
             "type": "integer"
           },
+          "leftToday": {
+            "format": "int64",
+            "type": "integer"
+          },
           "personId": {
             "format": "int64",
             "type": "integer"
@@ -1104,6 +1133,10 @@
             "type": "integer"
           },
           "placeLastWeek": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "starsChange": {
             "format": "int64",
             "type": "integer"
           },
@@ -1127,10 +1160,12 @@
         },
         "required": [
           "personId",
+          "canTick",
           "doneSoFar",
           "dueSoFar",
           "leftThisWeek",
           "leftStars",
+          "leftToday",
           "jobs"
         ],
         "type": "object"
@@ -9255,6 +9290,14 @@
           "done": {
             "type": "boolean"
           },
+          "doneAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "doneBy": {
+            "format": "int64",
+            "type": "integer"
+          },
           "due": {
             "enum": [
               "late",
@@ -9355,9 +9398,22 @@
             "format": "int64",
             "type": "integer"
           },
+          "detail": {
+            "type": "string"
+          },
           "id": {
             "format": "int64",
             "type": "integer"
+          },
+          "level": {
+            "enum": [
+              "attention",
+              "urgent"
+            ],
+            "type": "string"
+          },
+          "module": {
+            "type": "string"
           },
           "title": {
             "type": "string"
@@ -9370,6 +9426,9 @@
           "id",
           "type",
           "title",
+          "module",
+          "detail",
+          "level",
           "count"
         ],
         "type": "object"
@@ -20955,7 +21014,8 @@
           "stars",
           "chores",
           "goals",
-          "people"
+          "people",
+          "meals"
         ]
       },
       "put": {
@@ -21052,7 +21112,8 @@
           "stars",
           "chores",
           "goals",
-          "people"
+          "people",
+          "meals"
         ]
       }
     },

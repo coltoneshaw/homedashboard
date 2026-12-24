@@ -256,3 +256,23 @@ func TestEveryQueryGoesThroughTheHelpers(t *testing.T) {
 		}
 	}
 }
+
+// platformTables are the tables the platform owns and only the store writes
+// and reads. A module asks the store (db.StarsApplyTx) and keeps what it needs
+// of them in its own tables, never a JOIN.
+var platformTables = regexp.MustCompile(`\b(star_ledger|star_bank|star_rules)\b`)
+
+// A module's SQL never names a platform table (docs/sql.md section 1).
+func TestAModuleNeverNamesAPlatformTable(t *testing.T) {
+	t.Parallel()
+	for name, src := range goSources(t) {
+		if strings.HasPrefix(name, "store/") || strings.HasPrefix(name, "storetest/") || !strings.HasSuffix(name, "/queries.go") {
+			continue
+		}
+		for i, line := range strings.Split(src, "\n") {
+			if m := platformTables.FindString(line); m != "" {
+				t.Errorf("%s:%d: names %s, a platform table; ask the store for it, never JOIN (docs/sql.md)", name, i+1, m)
+			}
+		}
+	}
+}

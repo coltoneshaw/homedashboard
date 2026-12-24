@@ -23,7 +23,9 @@ const (
 	tripTodos    = "todos"
 
 	excusedSentence = "That job is excused that day."
-	overlapSentence = "They already have a trip in those days."
+	// personGoneSentence is the kit's own for a person who is not active.
+	personGoneSentence = "That person is not here any more."
+	overlapSentence    = "They already have a trip in those days."
 )
 
 // duty is who has a job on a day: its owner, a stand-in a trip handed it to,

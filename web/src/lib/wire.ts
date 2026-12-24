@@ -596,6 +596,25 @@ export interface ChorePerson {
    */
   placeLastWeek?: number /* int */;
   /**
+   * CanTick is whether this reader may tick this person's jobs, from the
+   * rule the tick route enforces: a parent anyone's, a signed-in kid their
+   * own, a screen with nobody signed in anyone's (it asks who first). False
+   * for a service token, a sign-in linked to no person and a locked screen.
+   */
+  canTick: boolean;
+  /**
+   * StarsChange is this week's stars less last week's. It goes where
+   * StarsThisWeek goes and is left out with it.
+   */
+  starsChange?: number /* int */;
+  /**
+   * BehindNext is the person just above in the race and how many stars up
+   * they are. Left out for the person in first place, for a tie, when
+   * nobody has earned a star, when the reader may not see this person's
+   * race, and when the person above is one the reader may not see.
+   */
+  behindNext?: ChoreAhead;
+  /**
    * Weeks is the four weeks before this one, oldest first.
    */
   weeks?: ChoreWeek[];
@@ -611,7 +630,22 @@ export interface ChorePerson {
    */
   leftThisWeek: number /* int */;
   leftStars: number /* int */;
+  /**
+   * LeftToday is the jobs not done that are due today or were due before:
+   * every open daily job, and a weekly or one-off job on or past its day.
+   */
+  leftToday: number /* int */;
   jobs: ChoreItem[];
+}
+/**
+ * ChoreAhead is the person one step up the race: who, and by how many stars.
+ */
+export interface ChoreAhead {
+  personId: number /* int64 */;
+  /**
+   * Stars is how many more stars they have this week; always above zero.
+   */
+  stars: number /* int */;
 }
 /**
  * ChoreWinner is who earned the most stars in a week.
@@ -4165,6 +4199,16 @@ export interface Todo {
    * source does not record it.
    */
   givenBy?: number /* int64 */;
+  /**
+   * DoneAt is when it was ticked. Absent when it is not done or the source
+   * does not record the time.
+   */
+  doneAt?: string /* RFC3339 */;
+  /**
+   * DoneBy is who ticked it, which may be a parent for a kid. Absent when
+   * it is not done or the source does not record it.
+   */
+  doneBy?: number /* int64 */;
 }
 /**
  * TodoList is the answer from GET /api/v1/todos.
@@ -4201,6 +4245,19 @@ export interface TodoNotice {
   id: number /* int64 */;
   type: string;
   title: string;
+  /**
+   * Module is the module that raised it: where it came from.
+   */
+  module: string;
+  /**
+   * Detail is the notice's second line. Empty when it has none.
+   */
+  detail: string;
+  /**
+   * Level is attention for something to get to, urgent for something that
+   * should not wait.
+   */
+  level: 'attention' | 'urgent';
   /**
    * Count is how much of the number it is.
    */
