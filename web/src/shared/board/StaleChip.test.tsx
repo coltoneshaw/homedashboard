@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { act, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { markStreamDown, markStreamUp } from '@/lib/liveState';
@@ -45,5 +46,12 @@ describe('StaleChip', () => {
     });
     if (label) expect(screen.getByRole('status', { name: label })).toBeInTheDocument();
     else expect(screen.queryByRole('status')).toBeNull();
+  });
+
+  it('trims the icon-only form at the same width the words go (Mantine sm, 48em)', () => {
+    const css = readFileSync(`${import.meta.dirname}/StaleChip.module.css`, 'utf8');
+    expect(css).toMatch(/@media \(max-width: 47\.99375em\)/);
+    const source = readFileSync(`${import.meta.dirname}/StaleChip.tsx`, 'utf8');
+    expect(source).toMatch(/visibleFrom="sm"/);
   });
 });

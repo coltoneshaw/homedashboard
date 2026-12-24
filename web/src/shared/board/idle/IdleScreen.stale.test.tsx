@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { act, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { markStreamDown, markStreamUp } from '@/lib/liveState';
@@ -49,5 +50,13 @@ describe('an idle wall that is out of date', () => {
     }
     if (label) expect(screen.getByRole('status', { name: label })).toBeInTheDocument();
     else expect(screen.queryByRole('status', { name: /Out of date/ })).toBeNull();
+  });
+
+  it('sits at the bottom right, above the hint, where the clock (never there) does not go', () => {
+    const css = readFileSync(`${import.meta.dirname}/IdleScreen.module.css`, 'utf8');
+    const block = /\n\.stale \{([^}]*)\}/.exec(css)?.[1] ?? '';
+    expect(block).toMatch(/right:/);
+    expect(block).not.toMatch(/left:/);
+    expect(block).toMatch(/bottom: calc\([\s\S]*1\.3vw/);
   });
 });

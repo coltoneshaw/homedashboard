@@ -1,5 +1,5 @@
-/* On a phone it is only its icon: the same width as the icon, so the date beside the status keeps its room. */
-@media (max-width: 30em) {
+/* Below Mantine's sm (48em) the words are hidden (visibleFrom in StaleChip): only the icon, so it keeps its own room and the date beside the status keeps its. */
+@media (max-width: 47.99375em) {
   .chip {
     --badge-padding-x: var(--mantine-spacing-xs);
   }
