@@ -31,7 +31,7 @@ describe('the stores setup.ts resets', () => {
     const setup = readFileSync(path.join(root, 'test', 'setup.ts'), 'utf8');
     const named = Array.from(
       setup.matchAll(/^ {2}'(@\/[^']+)': 'reset\w+',$/gm),
-      (match) => match[1],
+      (match) => match[1] ?? '',
     );
     const mocked = Array.from(
       setup.matchAll(/^vi\.mock\('(@\/[^']+)'/gm),
