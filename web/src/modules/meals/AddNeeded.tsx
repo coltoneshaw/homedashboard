@@ -1,9 +1,10 @@
-import { Checkbox, Group, Stack } from '@mantine/core';
+import { Group, Stack } from '@mantine/core';
 import { useRef, useState } from 'react';
-import { Button, Callout, Dialog, Text } from '@/shared/ds';
-import type { MealIngredient, MealRecipeAdded } from '@/lib/wire';
+import { Button, Callout, Dialog, Notice, Text, TickRow } from '@/shared/ds';
+import type { MealRecipeAdded } from '@/lib/wire';
 import { ingredientRow } from './ingredientWords';
 import { useAddFromRecipe } from './useGroceries';
+import { useRecipe } from './useRecipe';
 
 interface AddNeededProperties {
   opened: boolean;
@@ -13,12 +14,16 @@ interface AddNeededProperties {
   The day the dinner is on, so the list says what it is for.
   */
   date: string;
-  ingredients: readonly MealIngredient[];
+  /**
+  How many the sheet behind is showing amounts for.
+  */
+  shownServings: number;
 }
 
 /**
-What the server did, in its words: how many list items the add made or grew, and
-any line it added as written.
+What the server did, in its words: each list item the add made or grew, with the
+amount as the list now has it, so a combined total shows. Any line it added as
+written follows.
 */
 function Done({ added }: { added: MealRecipeAdded }) {
   const count = added.items.length;
@@ -26,7 +31,10 @@ function Done({ added }: { added: MealRecipeAdded }) {
     <Stack gap="xs">
       <Text kind="strong">{`${count} ${count === 1 ? 'item' : 'items'} added`}</Text>
       {added.items.map((item) => (
-        <Text key={item.id}>{item.name}</Text>
+        <Group key={item.id} justify="space-between" wrap="nowrap">
+          <Text>{item.name}</Text>
+          <Text tone="quiet">{[item.quantity, item.unit].filter(Boolean).join(' ')}</Text>
+        </Group>
       ))}
       {added.unscaled.length > 0 ? (
         <Text tone="quiet">{`Added as written: ${added.unscaled.join(', ')}`}</Text>
@@ -37,17 +45,24 @@ function Done({ added }: { added: MealRecipeAdded }) {
 
 /**
 "Add what we need": the recipe's ingredient lines with ticks, all ticked to start,
-and "Add to groceries" for the ticked ones. With every line ticked it leaves the
-ids out, so the server takes all. The button is held while the save runs, because
-the server adds again for every request.
+and "Add to groceries" for the ticked ones. The lines are the recipe's own
+amounts, whatever the sheet is scaled to, because the request sends no servings.
+With every line ticked it leaves the ids out, so the server takes all. The button
+is held while the save runs, because the server adds again for every request.
 */
-export function AddNeeded({ opened, onClose, recipeId, date, ingredients }: AddNeededProperties) {
+export function AddNeeded({ opened, onClose, recipeId, date, shownServings }: AddNeededProperties) {
   const add = useAddFromRecipe();
+  // The recipe as written, not as the sheet is scaled.
+  const own = useRecipe(opened ? recipeId : undefined, undefined);
+  const recipe = own.isPlaceholderData ? undefined : own.data;
   const [unticked, setUnticked] = useState<ReadonlySet<number>>(new Set());
   const [added, setAdded] = useState<MealRecipeAdded>();
   // A second tap before the first answer is not sent: pending state reaches the screen a beat late.
   const sending = useRef(false);
-  const lines = ingredients.map((item) => ({ ...ingredientRow(item), id: item.id }));
+  const lines = (recipe?.ingredients ?? []).map((item) => ({
+    ...ingredientRow(item),
+    id: item.id,
+  }));
   const ticked = lines.filter((line) => !unticked.has(line.id));
   const close = () => {
     add.reset();
@@ -81,16 +96,24 @@ export function AddNeeded({ opened, onClose, recipeId, date, ingredients }: AddN
             <Button onClick={close}>Close</Button>
           </Group>
         </Stack>
-      ) : (
+      ) : null}
+      {!added && own.isError ? <Notice kind="error" title="Could not load the recipe" /> : null}
+      {!added && !own.isError && !recipe ? (
+        <Notice kind="loading" title="Loading the recipe" />
+      ) : null}
+      {!added && recipe ? (
         <Stack gap="md">
-          <Stack gap="xs">
+          {recipe.baseServings === shownServings ? null : (
+            <Text tone="quiet">{`Amounts for ${recipe.baseServings}`}</Text>
+          )}
+          <Stack gap="sm">
             {lines.map((line) => (
-              <Checkbox
+              <TickRow
                 key={line.id}
+                isChoice
                 label={[line.quantity, line.unit, line.lead].filter(Boolean).join(' ')}
-                checked={!unticked.has(line.id)}
-                onChange={(event) => {
-                  const isOn = event.currentTarget.checked;
+                isDone={!unticked.has(line.id)}
+                onChange={(isOn) => {
                   setUnticked((current) => {
                     const next = new Set(current);
                     if (isOn) next.delete(line.id);
@@ -111,7 +134,7 @@ export function AddNeeded({ opened, onClose, recipeId, date, ingredients }: AddN
             </Button>
           </Group>
         </Stack>
-      )}
+      ) : null}
     </Dialog>
   );
 }

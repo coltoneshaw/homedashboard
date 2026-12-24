@@ -81,7 +81,7 @@ export function DinnerSheet({ subject, onClose }: SheetProperties) {
           }}
           recipeId={day.recipeId}
           date={day.date}
-          ingredients={full.ingredients}
+          shownServings={full.servings}
         />
       ) : null}
     </>

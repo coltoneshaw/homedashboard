@@ -25,13 +25,33 @@ const recipe = mealRecipe({
 /**
 Opens the sheet of today's dinner and then "Add what we need". Returns the bodies sent.
 */
-async function openChoice(answer: Stubs['POST /meals/groceries/from-recipe']) {
+async function openChoice(answer: Stubs['POST /meals/groceries/from-recipe'], servings?: number) {
   const sent: AddMealRecipeToList[] = [];
   renderModule(mealsModule, {
     at: '/meals',
     api: {
-      'GET /meals/plan': planStub({ 0: recipeDay({ title: 'Pasta bake', recipeId: 1 }) }),
-      'GET /meals/recipes/{id}': () => recipe,
+      'GET /meals/plan': planStub({
+        0: recipeDay({ title: 'Pasta bake', recipeId: 1, ...(servings && { servings }) }),
+      }),
+      // The server scales when it is asked for servings, and gives the recipe as written when not.
+      'GET /meals/recipes/{id}': ({ query }) => {
+        const asked = Number(query.get('servings') ?? 0);
+        return asked === 0 || asked === recipe.baseServings
+          ? recipe
+          : mealRecipe({
+              servings: asked,
+              ingredients: [
+                mealIngredient({
+                  id: 1,
+                  name: 'penne',
+                  text: '2 cups penne',
+                  quantity: '4',
+                  unit: 'cups',
+                }),
+                ...recipe.ingredients.slice(1),
+              ],
+            });
+      },
       ...(answer && {
         'POST /meals/groceries/from-recipe': (request) => {
           sent.push(request.body);
@@ -47,7 +67,10 @@ async function openChoice(answer: Stubs['POST /meals/groceries/from-recipe']) {
 }
 
 const added = () => ({
-  items: [mealGroceryItem({ name: 'Penne' }), mealGroceryItem({ id: 2, name: 'Pizza dough' })],
+  items: [
+    mealGroceryItem({ name: 'Penne', quantity: '4', unit: 'cups' }),
+    mealGroceryItem({ id: 2, name: 'Pizza dough' }),
+  ],
   unscaled: [],
 });
 
@@ -63,6 +86,8 @@ describe('Add what we need', () => {
     await userEvent.click(within(choice).getByRole('button', { name: 'Add to groceries' }));
     expect(await within(choice).findByText('2 items added')).toBeVisible();
     expect(within(choice).getByText('Pizza dough')).toBeVisible();
+    // The amount is the list's, so a combined total shows.
+    expect(within(choice).getByText('4 cups')).toBeVisible();
     expect(sent).toHaveLength(1);
     expect(sent[0]?.recipeId).toBe(1);
     expect(sent[0]?.ingredientIds).toEqual(ids);
@@ -100,5 +125,16 @@ describe('Add what we need', () => {
     await waitFor(() => {
       expect(sent).toHaveLength(1);
     });
+  });
+
+  it.each([
+    { name: 'as written when the sheet is not scaled', servings: 4, cups: '2', note: false },
+    { name: 'as written even when the sheet is scaled', servings: 8, cups: '2', note: true },
+  ])('shows the amounts $name', async ({ servings, cups, note }) => {
+    const { choice } = await openChoice(added, servings);
+    expect(
+      await within(choice).findByRole('checkbox', { name: `${cups} cups penne` }),
+    ).toBeVisible();
+    expect(within(choice).queryByText('Amounts for 4') !== null).toBe(note);
   });
 });
