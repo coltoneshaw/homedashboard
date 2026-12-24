@@ -1,15 +1,10 @@
 /* The title is the button; its hit area is stretched over the whole tile. */
+.open {
+  composes: press from '../../../shared/ds/internal/press.module.css';
+}
+
 .open::after {
   position: absolute;
   inset: 0;
   content: '';
-}
-
-/* On a phone the title button is a finger's size, not a line's. */
-@media (max-width: 48em) {
-  .open {
-    display: flex;
-    align-items: center;
-    min-height: var(--wall-touch);
-  }
 }
