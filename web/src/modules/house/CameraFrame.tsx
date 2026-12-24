@@ -6,12 +6,19 @@ import { useCameraPicture, usePictureOn } from './useCameraPicture';
 import { useOnScreen } from './useOnScreen';
 
 /**
+How tall a camera is drawn, picture or not. It never changes with what is in
+it (a sentence arriving, a picture replacing it), because the list that holds
+the cameras works out how many fit once, from what it first draws.
+*/
+const CAMERA_HEIGHT = '7rem';
+
+/**
 A camera with no picture: its name, and what the server said when it has one
 to say.
 */
 export function CameraPlaceholder({ name, sentence }: { name: string; sentence?: string }) {
   return (
-    <Panel kind="contrast" p="xs" mih={0} h="100%" style={{ overflow: 'hidden' }}>
+    <Panel kind="contrast" p="xs" mih={0} h={CAMERA_HEIGHT} style={{ overflow: 'hidden' }}>
       <Stack gap="xs" h="100%" justify="center" miw={0}>
         <Group gap="xs" wrap="nowrap" align="flex-start">
           <Icon of={IconVideoOff} size="sm" tone="quiet" />
@@ -42,13 +49,13 @@ export function CameraFrame({ id, name }: { id: string; name: string }) {
   const image = usePictureOn(shown);
   if (picture.isError) {
     return (
-      <Box ref={reference} h="100%">
+      <Box ref={reference} h={CAMERA_HEIGHT}>
         <CameraPlaceholder name={name} sentence={picture.error.message} />
       </Box>
     );
   }
   return (
-    <Box ref={reference} h="100%">
+    <Box ref={reference} h={CAMERA_HEIGHT}>
       {shown ? (
         <Panel kind="contrast" p={0} mih={0} h="100%" style={{ overflow: 'hidden' }}>
           <img

@@ -438,7 +438,7 @@ function CamerasBody({
 }
 
 /**
-The cameras by name: no picture ever leaves the server.
+The cameras: a picture each, asked for only while the tile is on screen.
 */
 export function CamerasTile() {
   const query = useHouse();
