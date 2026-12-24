@@ -710,6 +710,25 @@
         ],
         "type": "object"
       },
+      "ChoreAhead": {
+        "additionalProperties": false,
+        "properties": {
+          "personId": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "stars": {
+            "format": "int64",
+            "minimum": 1,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "personId",
+          "stars"
+        ],
+        "type": "object"
+      },
       "ChoreDay": {
         "additionalProperties": false,
         "properties": {
@@ -1047,6 +1066,12 @@
       "ChorePerson": {
         "additionalProperties": false,
         "properties": {
+          "behindNext": {
+            "$ref": "#/components/schemas/ChoreAhead"
+          },
+          "canTick": {
+            "type": "boolean"
+          },
           "doneSoFar": {
             "format": "int64",
             "type": "integer"
@@ -1072,6 +1097,10 @@
             "format": "int64",
             "type": "integer"
           },
+          "leftToday": {
+            "format": "int64",
+            "type": "integer"
+          },
           "personId": {
             "format": "int64",
             "type": "integer"
@@ -1081,6 +1110,10 @@
             "type": "integer"
           },
           "placeLastWeek": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "starsChange": {
             "format": "int64",
             "type": "integer"
           },
@@ -1104,10 +1137,12 @@
         },
         "required": [
           "personId",
+          "canTick",
           "doneSoFar",
           "dueSoFar",
           "leftThisWeek",
           "leftStars",
+          "leftToday",
           "jobs"
         ],
         "type": "object"
@@ -6743,6 +6778,9 @@
             "minimum": 28,
             "type": "integer"
           },
+          "flow": {
+            "$ref": "#/components/schemas/MoneyFlow"
+          },
           "goals": {
             "items": {
               "$ref": "#/components/schemas/MoneyGoal"
@@ -6903,6 +6941,15 @@
           "name": {
             "type": "string"
           },
+          "quiet": {
+            "type": "boolean"
+          },
+          "quietMonths": {
+            "format": "int64",
+            "maximum": 13,
+            "minimum": 0,
+            "type": "integer"
+          },
           "target": {
             "type": "string"
           }
@@ -6914,7 +6961,9 @@
           "is",
           "byTarget",
           "target",
-          "chosen"
+          "chosen",
+          "quietMonths",
+          "quiet"
         ],
         "type": "object"
       },
@@ -7055,6 +7104,66 @@
           "day",
           "percent",
           "level"
+        ],
+        "type": "object"
+      },
+      "MoneyFlow": {
+        "additionalProperties": false,
+        "properties": {
+          "inCents": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "inOutPercent": {
+            "format": "int64",
+            "maximum": 999,
+            "minimum": 0,
+            "type": "integer"
+          },
+          "months": {
+            "items": {
+              "$ref": "#/components/schemas/MoneyFlowMonth"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "outCents": {
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "months"
+        ],
+        "type": "object"
+      },
+      "MoneyFlowMonth": {
+        "additionalProperties": false,
+        "properties": {
+          "inCents": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "inOutPercent": {
+            "format": "int64",
+            "maximum": 999,
+            "minimum": 0,
+            "type": "integer"
+          },
+          "month": {
+            "format": "date",
+            "type": "string"
+          },
+          "outCents": {
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "month",
+          "inOutPercent"
         ],
         "type": "object"
       },
@@ -9542,7 +9651,19 @@
       "Theme": {
         "additionalProperties": false,
         "properties": {
+          "copiedFrom": {
+            "type": "string"
+          },
+          "isCustom": {
+            "type": "boolean"
+          },
           "key": {
+            "type": "string"
+          },
+          "look": {
+            "$ref": "#/components/schemas/ThemeLook"
+          },
+          "name": {
             "type": "string"
           },
           "run": {
@@ -9550,7 +9671,152 @@
           }
         },
         "required": [
-          "key"
+          "key",
+          "isCustom"
+        ],
+        "type": "object"
+      },
+      "ThemeBanner": {
+        "additionalProperties": false,
+        "properties": {
+          "fill": {
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 10,
+            "minItems": 10,
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "greeting": {
+            "examples": [
+              "Merry Christmas"
+            ],
+            "maxLength": 40,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "fill",
+          "greeting"
+        ],
+        "type": "object"
+      },
+      "ThemeCopyInput": {
+        "additionalProperties": false,
+        "properties": {
+          "copiedFrom": {
+            "examples": [
+              "christmas"
+            ],
+            "maxLength": 40,
+            "minLength": 1,
+            "pattern": "^[a-z][a-z0-9-]*$",
+            "type": "string"
+          },
+          "look": {
+            "$ref": "#/components/schemas/ThemeLook"
+          },
+          "name": {
+            "examples": [
+              "Our Christmas"
+            ],
+            "maxLength": 40,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "copiedFrom",
+          "name",
+          "look"
+        ],
+        "type": "object"
+      },
+      "ThemeCustomInput": {
+        "additionalProperties": false,
+        "properties": {
+          "look": {
+            "$ref": "#/components/schemas/ThemeLook"
+          },
+          "name": {
+            "examples": [
+              "Our Christmas"
+            ],
+            "maxLength": 40,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "look"
+        ],
+        "type": "object"
+      },
+      "ThemeLook": {
+        "additionalProperties": false,
+        "properties": {
+          "accent": {
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 10,
+            "minItems": 10,
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "active": {
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 10,
+            "minItems": 10,
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "banner": {
+            "$ref": "#/components/schemas/ThemeBanner"
+          },
+          "decoration": {
+            "enum": [
+              "none",
+              "lights"
+            ],
+            "type": "string"
+          },
+          "ground": {
+            "examples": [
+              "#f2f0fa"
+            ],
+            "pattern": "^#[0-9a-f]{6}$",
+            "type": "string"
+          },
+          "primary": {
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 10,
+            "minItems": 10,
+            "type": [
+              "array",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "ground",
+          "primary",
+          "accent",
+          "active",
+          "decoration"
         ],
         "type": "object"
       },
@@ -17604,7 +17870,7 @@
     },
     "/money/budget": {
       "get": {
-        "description": "Needs an enrolled device, a signed-in person or a service token.\n\nEach category as how much of its limit is used, or how far along its target is, with the same for each month of the year that is kept. Amounts, in whole cents, only to a parent. A reader is sent only the categories a parent has said they may see (Admin, Visibility): the parents all of them, a child what is for everyone and what names them, and a screen with nobody signed in only what is for everyone. isMoreForParents says a category was left out for this reader.",
+        "description": "Needs an enrolled device, a signed-in person or a service token.\n\nEach category as how much of its limit is used, or how far along its target is, with the same for each month of the year that is kept. Amounts, in whole cents, only to a parent. A reader is sent only the categories a parent has said they may see (Admin, Visibility): the parents all of them, a child what is for everyone and what names them, and a screen with nobody signed in only what is for everyone. isMoreForParents says a category was left out for this reader. Money in against money out (flow) is its own thing, Money in and out: sent only to a reader a parent has given it, and its amounts only to a parent.",
         "operationId": "get-money-budget",
         "responses": {
           "200": {
@@ -21191,6 +21457,62 @@
         ],
         "x-module": "admin",
         "x-same-for-everyone": true
+      },
+      "post": {
+        "description": "Needs a parent: a parent's PIN, a parent signed in through the proxy, or a service token with the admin scope.\n\nThe look is the preset's as the screen copied it, changed or not. A look whose words cannot be read is refused, naming the pair.",
+        "operationId": "copy-theme",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ThemeCopyInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Themes"
+                }
+              }
+            },
+            "description": "Created"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "device": []
+          },
+          {
+            "sso": []
+          },
+          {
+            "serviceToken": []
+          }
+        ],
+        "summary": "Copy a preset into a custom theme",
+        "tags": [
+          "Themes"
+        ],
+        "x-event": "theme.changed",
+        "x-module": "admin",
+        "x-topics": [
+          "themes"
+        ]
       }
     },
     "/themes/shown": {
@@ -21280,6 +21602,135 @@
           }
         ],
         "summary": "Show a theme now, whatever the date",
+        "tags": [
+          "Themes"
+        ],
+        "x-event": "theme.changed",
+        "x-module": "admin",
+        "x-topics": [
+          "themes"
+        ]
+      }
+    },
+    "/themes/{key}": {
+      "delete": {
+        "description": "Needs a parent: a parent's PIN, a parent signed in through the proxy, or a service token with the admin scope.\n\nRefused while it runs by date or is shown now.",
+        "operationId": "delete-custom-theme",
+        "parameters": [
+          {
+            "description": "The custom theme's key.",
+            "in": "path",
+            "name": "key",
+            "required": true,
+            "schema": {
+              "description": "The custom theme's key.",
+              "examples": [
+                "custom-3"
+              ],
+              "maxLength": 40,
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "device": []
+          },
+          {
+            "sso": []
+          },
+          {
+            "serviceToken": []
+          }
+        ],
+        "summary": "Delete a custom theme",
+        "tags": [
+          "Themes"
+        ],
+        "x-event": "theme.changed",
+        "x-module": "admin",
+        "x-topics": [
+          "themes"
+        ]
+      },
+      "put": {
+        "description": "Needs a parent: a parent's PIN, a parent signed in through the proxy, or a service token with the admin scope.\n\nThe name and the look, whole.",
+        "operationId": "put-custom-theme",
+        "parameters": [
+          {
+            "description": "The custom theme's key.",
+            "in": "path",
+            "name": "key",
+            "required": true,
+            "schema": {
+              "description": "The custom theme's key.",
+              "examples": [
+                "custom-3"
+              ],
+              "maxLength": 40,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ThemeCustomInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Themes"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "device": []
+          },
+          {
+            "sso": []
+          },
+          {
+            "serviceToken": []
+          }
+        ],
+        "summary": "Change a custom theme",
         "tags": [
           "Themes"
         ],

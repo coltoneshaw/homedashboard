@@ -160,6 +160,8 @@ import type {
   TaskChange,
   TaskInput,
   TaskList,
+  ThemeCopyInput,
+  ThemeCustomInput,
   ThemeRun,
   ThemeShownInput,
   Themes,
@@ -344,8 +346,11 @@ export interface Routes {
   'DELETE /tasks/{id}': { path: { id: number }; response: void };
   'PATCH /tasks/{id}': { path: { id: number }; body: TaskChange; response: Task };
   'GET /themes': { response: Themes };
+  'POST /themes': { body: ThemeCopyInput; response: Themes };
   'DELETE /themes/shown': { response: void };
   'PUT /themes/shown': { body: ThemeShownInput; response: Themes };
+  'DELETE /themes/{key}': { path: { key: string }; response: void };
+  'PUT /themes/{key}': { path: { key: string }; body: ThemeCustomInput; response: Themes };
   'DELETE /themes/{key}/run': { path: { key: string }; response: void };
   'PUT /themes/{key}/run': { path: { key: string }; body: ThemeRun; response: Themes };
   'GET /today/day': { query: { personId: number }; response: PersonDay };
@@ -460,8 +465,11 @@ export const routeTopics: { readonly [R in keyof Routes]?: readonly string[] } =
   'POST /tasks': ['me', 'todos', 'people'],
   'DELETE /tasks/{id}': ['me', 'todos', 'people'],
   'PATCH /tasks/{id}': ['me', 'todos', 'people'],
+  'POST /themes': ['themes'],
   'DELETE /themes/shown': ['themes'],
   'PUT /themes/shown': ['themes'],
+  'DELETE /themes/{key}': ['themes'],
+  'PUT /themes/{key}': ['themes'],
   'DELETE /themes/{key}/run': ['themes'],
   'PUT /themes/{key}/run': ['themes'],
   'DELETE /todos/{source}/{id}/done': ['todos', 'stars', 'chores', 'goals', 'people', 'meals'],
