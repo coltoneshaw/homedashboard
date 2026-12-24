@@ -32,9 +32,9 @@ function DayCircle({ day }: { day: FitnessDay }) {
       data-state={state}
       data-today={day.isToday || undefined}
     >
-      {state === 'done' ? <Icon of={IconCheck} size="sm" /> : null}
+      {state === 'done' ? <Icon of={IconCheck} size="md" /> : null}
       {state === 'planned' && planned !== undefined ? (
-        <Icon of={kindIcon(planned)} size="sm" />
+        <Icon of={kindIcon(planned)} size="md" />
       ) : null}
     </Box>
   );
