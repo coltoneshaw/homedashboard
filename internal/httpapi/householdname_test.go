@@ -1,6 +1,7 @@
 package httpapi
 
 import (
+	"encoding/json"
 	"io"
 	"net/http"
 	"strings"
@@ -9,50 +10,73 @@ import (
 	"github.com/coltoneshaw/homedashboard/internal/apitest"
 	"github.com/coltoneshaw/homedashboard/internal/auth"
 	"github.com/coltoneshaw/homedashboard/internal/kit"
+	"github.com/coltoneshaw/homedashboard/internal/store"
 	"github.com/coltoneshaw/homedashboard/internal/wire"
 )
 
 // TestHouseholdNameReaders: every reader that is let in gets the name on the
-// session; a browser nobody has set up gets a body without the key at all.
+// session; every reader who is not enrolled gets a body without the key.
 func TestHouseholdNameReaders(t *testing.T) {
 	t.Parallel()
-	ts := newTestServer(t)
+	ts := startTestServer(t, []apitest.Option{apitest.WithHousehold()})
 	parent := ts.AsParent(t)
 	apitest.WantStatus(t, apitest.Do(t, parent, http.MethodPut, "/api/v1/settings",
 		wire.SettingsInput{HouseholdName: kit.Ptr("The Alder House")}), http.StatusOK)
 
-	tests := []struct {
+	revoked := ts.AsDevice(t)
+	if err := ts.DB.DeviceRevoke(t.Context(), revoked.DeviceID); err != nil {
+		t.Fatal(err)
+	}
+	unknown := ts.Anonymous()
+	unknown.SetCookie(auth.DeviceCookieName, strings.Repeat("x", 43))
+
+	let := []struct {
 		name   string
 		client func() *apitest.Client
-		want   string
 	}{
-		{"enrolled screen, nobody signed in", func() *apitest.Client { return ts.AsDevice(t) }, "The Alder House"},
-		{"a parent", func() *apitest.Client { return parent }, "The Alder House"},
-		{"a kid", func() *apitest.Client { return ts.AsPerson(t, ts.Person(t, "Fi").ID) }, "The Alder House"},
-		{"service token, read", func() *apitest.Client { return ts.AsService(t, auth.ScopeRead) }, "The Alder House"},
-		{"service token, admin", func() *apitest.Client { return ts.AsService(t, auth.ScopeAdmin) }, "The Alder House"},
+		{"enrolled screen, nobody signed in", func() *apitest.Client { return ts.AsDevice(t) }},
+		{"a parent", func() *apitest.Client { return parent }},
+		{"a kid", func() *apitest.Client { return ts.AsPerson(t, ts.Person(t, "Fi").ID) }},
+		{"a proxy sign-in", func() *apitest.Client { return ts.AsHouseholdKid(t) }},
+		{"service token, read", func() *apitest.Client { return ts.AsService(t, auth.ScopeRead) }},
+		{"service token, write", func() *apitest.Client { return ts.AsService(t, auth.ScopeWrite) }},
+		{"service token, admin", func() *apitest.Client { return ts.AsService(t, auth.ScopeAdmin) }},
 	}
-	for _, tt := range tests {
+	for _, tt := range let {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
-			if got := getSession(t, tt.client()).HouseholdName; got != tt.want {
-				t.Fatalf("householdName %q, want %q", got, tt.want)
+			if got := getSession(t, tt.client()).HouseholdName; got != "The Alder House" {
+				t.Fatalf("householdName %q", got)
 			}
 		})
 	}
 
-	t.Run("unenrolled reader learns nothing", func(t *testing.T) {
-		t.Parallel()
-		resp := apitest.Do(t, ts.Anonymous(), http.MethodGet, "/api/v1/session", nil)
-		apitest.WantStatus(t, resp, http.StatusOK)
-		raw, err := io.ReadAll(resp.Body)
-		if err != nil {
-			t.Fatal(err)
-		}
-		if strings.Contains(strings.ToLower(string(raw)), "alder") || strings.Contains(string(raw), "householdName") {
-			t.Fatalf("the unenrolled body names the household: %s", raw)
-		}
-	})
+	refused := []struct {
+		name   string
+		client *apitest.Client
+	}{
+		{"no credential", ts.Anonymous()},
+		{"an unknown device cookie", unknown},
+		{"a revoked device whose cookie lives", revoked},
+	}
+	for _, tt := range refused {
+		t.Run("unenrolled: "+tt.name, func(t *testing.T) {
+			t.Parallel()
+			resp := apitest.Do(t, tt.client, http.MethodGet, "/api/v1/session", nil)
+			apitest.WantStatus(t, resp, http.StatusOK)
+			raw, err := io.ReadAll(resp.Body)
+			if err != nil {
+				t.Fatal(err)
+			}
+			var body map[string]any
+			if err := json.Unmarshal(raw, &body); err != nil {
+				t.Fatal(err)
+			}
+			if _, has := body["householdName"]; has || strings.Contains(strings.ToLower(string(raw)), "alder") {
+				t.Fatalf("the body names the household: %s", raw)
+			}
+		})
+	}
 }
 
 // TestHouseholdNameWrite: who may write it, how it is cleaned, and that only
@@ -74,32 +98,64 @@ func TestHouseholdNameWrite(t *testing.T) {
 		{"plain", "The Alder House", http.StatusOK, "The Alder House"},
 		{"outer and inner spaces", "  The   Alder\tHouse \n", http.StatusOK, "The Alder House"},
 		{"hidden marks dropped", "Alder\u200b House", http.StatusOK, "Alder House"},
+		{"a lone hidden mark between spaces", "Alder \u200b House", http.StatusOK, "Alder House"},
 		{"forty characters", strings.Repeat("a", 40), http.StatusOK, strings.Repeat("a", 40)},
 		{"forty-one characters", strings.Repeat("a", 41), http.StatusUnprocessableEntity, ""},
 		{"only punctuation", " --- ", http.StatusUnprocessableEntity, ""},
 		{"only spaces clears", "   ", http.StatusOK, ""},
 		{"empty clears", "", http.StatusOK, ""},
 	}
+	// Each row builds on what the one before stored, so they run in order.
 	for _, tt := range tests {
-		before, err := ts.DB.SettingsGet(t.Context())
-		if err != nil {
-			t.Fatal(err)
-		}
-		resp := put(parent, &tt.in)
-		apitest.WantStatus(t, resp, tt.code)
-		after, err := ts.DB.SettingsGet(t.Context())
-		if err != nil {
-			t.Fatal(err)
-		}
-		if tt.code != http.StatusOK {
-			if after.HouseholdName != before.HouseholdName {
-				t.Errorf("%s: a refused name was stored: %q", tt.name, after.HouseholdName)
+		t.Run(tt.name, func(t *testing.T) {
+			before, err := ts.DB.SettingsGet(t.Context())
+			if err != nil {
+				t.Fatal(err)
 			}
-			continue
+			resp := put(parent, &tt.in)
+			apitest.WantStatus(t, resp, tt.code)
+			after, err := ts.DB.SettingsGet(t.Context())
+			if err != nil {
+				t.Fatal(err)
+			}
+			if tt.code != http.StatusOK {
+				if after.HouseholdName != before.HouseholdName {
+					t.Errorf("a refused name was stored: %q", after.HouseholdName)
+				}
+				return
+			}
+			if got := apitest.Decode[wire.Settings](t, resp).HouseholdName; got != tt.want || after.HouseholdName != tt.want {
+				t.Errorf("answered %q, stored %q, want %q", got, after.HouseholdName, tt.want)
+			}
+		})
+	}
+
+	// The log gets one line for a change, and none for a save that changes
+	// nothing or is refused.
+	lines := func() []string {
+		entries, err := ts.DB.LogEntries(t.Context(), store.LogFilter{Kind: "household_name", Limit: 50})
+		if err != nil {
+			t.Fatal(err)
 		}
-		if got := apitest.Decode[wire.Settings](t, resp).HouseholdName; got != tt.want || after.HouseholdName != tt.want {
-			t.Errorf("%s: answered %q, stored %q, want %q", tt.name, got, after.HouseholdName, tt.want)
+		out := make([]string, 0, len(entries))
+		for _, e := range entries {
+			out = append(out, e.Title)
 		}
+		return out
+	}
+	put(parent, kit.Ptr("Logged House"))
+	n := len(lines())
+	if got := lines(); got[0] != "Household name set to Logged House" {
+		t.Fatalf("log after a change: %v", got)
+	}
+	put(parent, kit.Ptr(" Logged  House "))
+	put(parent, kit.Ptr("---"))
+	if got := lines(); len(got) != n {
+		t.Fatalf("a save that changed nothing, and a refusal, wrote to the log: %v", got)
+	}
+	put(parent, kit.Ptr(""))
+	if got := lines(); len(got) != n+1 || got[0] != "Household name cleared" {
+		t.Fatalf("log after clearing: %v", got)
 	}
 
 	// Left out, the name is kept.

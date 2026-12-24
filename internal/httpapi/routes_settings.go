@@ -134,11 +134,13 @@ func (s *Server) updateSettings(ctx context.Context, in *updateSettingsInput) (*
 const householdNameMax = 40
 
 // cleanHouseholdName is a name as a person reads it: one line, outer spaces
-// cut, runs of spaces made one. Nothing (or only spaces) clears the name. A
+// cut, runs of spaces made one. A tab or a line break is a space; hidden marks
+// are dropped, and the spaces are squeezed again after, so a lone hidden mark
+// between two spaces leaves one. Nothing (or only spaces) clears the name. A
 // name with no letter or digit in it, such as "---", is refused, and so is
 // one longer than 40 characters after cleaning.
 func cleanHouseholdName(raw string) (string, error) {
-	name := kit.PlainText(strings.Join(strings.Fields(raw), " "))
+	name := strings.Join(strings.Fields(kit.PlainText(strings.Join(strings.Fields(raw), " "))), " ")
 	if name == "" {
 		return "", nil
 	}
