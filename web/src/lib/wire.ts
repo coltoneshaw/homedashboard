@@ -4752,12 +4752,12 @@ export interface ThemeRun {
   to: MonthDay;
 }
 /**
- * Theme is one of the looks the wall can be drawn with. What it looks like
- * is the design system's; the server keeps only when it runs.
+ * Theme is one of the looks the wall can be drawn with. A preset's look is
+ * the design system's, by its key; a custom theme brings its own.
  */
 export interface Theme {
   /**
-   * Key names the theme: "christmas".
+   * Key names the theme: "christmas", or "custom-3" for one a parent made.
    */
   key: string;
   /**
@@ -4765,6 +4765,80 @@ export interface Theme {
    * picked, and for Everyday, which shows when nothing else does.
    */
   run?: ThemeRun;
+  /**
+   * IsCustom is true for a theme a parent made by copying a preset.
+   */
+  isCustom: boolean;
+  /**
+   * Name is a custom theme's name. Left out for a preset, which the design
+   * system names.
+   */
+  name?: string;
+  /**
+   * CopiedFrom is the preset a custom theme was copied from.
+   */
+  copiedFrom?: string;
+  /**
+   * Look is what a custom theme is drawn with. Left out for a preset.
+   */
+  look?: ThemeLook;
+}
+/**
+ * ThemeLook is what a custom theme is drawn with, in the shape of a preset
+ * (web/src/shared/ds/theme/presets.ts). Every color is #rrggbb, lowercase,
+ * and every ten-shade color is ten of them, palest first. The server refuses
+ * a look whose words cannot be read.
+ */
+export interface ThemeLook {
+  /**
+   * Ground is the page in the light scheme.
+   */
+  ground: string;
+  /**
+   * Primary is dark surfaces, filled buttons and the hard shadow.
+   */
+  primary: string[];
+  /**
+   * Accent is the family color.
+   */
+  accent: string[];
+  /**
+   * Active is what is on or picked.
+   */
+  active: string[];
+  /**
+   * Banner is the header banner. Left out for a theme without one.
+   */
+  banner?: ThemeBanner;
+  /**
+   * Decoration is what is drawn along the top.
+   */
+  decoration: 'none' | 'lights';
+}
+/**
+ * ThemeBanner is a theme's header banner: its color and its greeting.
+ */
+export interface ThemeBanner {
+  fill: string[];
+  greeting: string;
+}
+/**
+ * ThemeCopyInput is the request body for POST /api/v1/themes: a preset
+ * copied into a custom theme, with the look the screen copied from it,
+ * changed or not.
+ */
+export interface ThemeCopyInput {
+  copiedFrom: string;
+  name: string;
+  look: ThemeLook;
+}
+/**
+ * ThemeCustomInput is the request body for PUT /api/v1/themes/{key}: a
+ * custom theme's name and look, whole.
+ */
+export interface ThemeCustomInput {
+  name: string;
+  look: ThemeLook;
 }
 /**
  * Themes is the response of GET /api/v1/themes: which theme the wall is
@@ -4782,7 +4856,8 @@ export interface Themes {
    */
   shown: string;
   /**
-   * Themes is every theme, Everyday first.
+   * Themes is every theme: the presets, Everyday first, then the custom
+   * ones, oldest first.
    */
   themes: Theme[];
 }

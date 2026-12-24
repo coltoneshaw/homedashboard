@@ -1,6 +1,7 @@
 package httpapi
 
 import (
+	"fmt"
 	"net/http"
 	"slices"
 	"testing"
@@ -127,5 +128,172 @@ func TestThemes(t *testing.T) {
 	apitest.WantStatus(t, apitest.Do(t, parent(), http.MethodDelete, "/api/v1/themes/christmas/run", nil), http.StatusNoContent)
 	if got := themes(); got.Active != "everyday" || got.Themes[1].Run != nil {
 		t.Fatalf("with no run: %+v", got)
+	}
+}
+
+// everydayLook is the Everyday preset as a screen copies it
+// (web/src/shared/ds/theme/presets.ts).
+func everydayLook() wire.ThemeLook {
+	return wire.ThemeLook{
+		Ground:     "#f2f0fa",
+		Primary:    []string{"#f2f0fa", "#d9d6e6", "#b4b1c4", "#8a8799", "#4a4a5a", "#1d1d27", "#17171f", "#121218", "#0b0b10", "#050508"},
+		Accent:     []string{"#fffbe6", "#fff6cc", "#fff0a8", "#ffea90", "#ffe682", "#ffe37a", "#f5d24a", "#e0bb2e", "#b89614", "#8a6f08"},
+		Active:     []string{"#edf2ff", "#dbe4ff", "#bac8ff", "#91a7ff", "#748ffc", "#5c7cfa", "#4c6ef5", "#4263eb", "#3b5bdb", "#364fc7"},
+		Decoration: "none",
+	}
+}
+
+func TestCustomThemes(t *testing.T) {
+	t.Parallel()
+	ts := newTestServer(t)
+	wall := ts.AsDevice(t)
+	kid := ts.AsPerson(t, ts.Person(t, "Fi").ID)
+	parent := ts.AsParent(t)
+	events := ts.Published(t)
+
+	themes := func() wire.Themes {
+		t.Helper()
+		resp := apitest.Do(t, wall, http.MethodGet, "/api/v1/themes", nil)
+		apitest.WantStatus(t, resp, http.StatusOK)
+		return apitest.Decode[wire.Themes](t, resp)
+	}
+	copyOf := func(name string) wire.ThemeCopyInput {
+		return wire.ThemeCopyInput{CopiedFrom: "everyday", Name: name, Look: everydayLook()}
+	}
+
+	// A parent copies a preset; every screen gets its look.
+	resp := apitest.Do(t, parent, http.MethodPost, "/api/v1/themes", copyOf("  Ours  "))
+	apitest.WantStatus(t, resp, http.StatusCreated)
+	got := apitest.Decode[wire.Themes](t, resp)
+	if len(got.Themes) != 3 {
+		t.Fatalf("after a copy: %+v", got.Themes)
+	}
+	ours := got.Themes[2]
+	if !ours.IsCustom || ours.Name != "Ours" || ours.CopiedFrom != "everyday" || ours.Look == nil ||
+		ours.Look.Active[8] != "#3b5bdb" || ours.Look.Banner != nil || got.Themes[0].IsCustom || got.Themes[0].Look != nil {
+		t.Fatalf("the copy: %+v", ours)
+	}
+	if got := events(); !slices.Equal(got, []string{"theme.changed: themes"}) {
+		t.Fatalf("events after a copy: %v", got)
+	}
+	if listed := themes(); listed.Themes[2].Key != ours.Key || listed.Themes[2].Look == nil {
+		t.Fatalf("the wall reads: %+v", listed.Themes)
+	}
+	path := "/api/v1/themes/" + ours.Key
+
+	// It changes whole, banner and all.
+	withBanner := wire.ThemeCustomInput{Name: "Ours", Look: everydayLook()}
+	withBanner.Look.Banner = &wire.ThemeBanner{
+		Fill:     []string{"#fff0f0", "#ffd9d9", "#f5b0b0", "#e98484", "#d94f4f", "#c92a2a", "#b02323", "#931c1c", "#741515", "#540e0e"},
+		Greeting: " Happy holidays ",
+	}
+	resp = apitest.Do(t, parent, http.MethodPut, path, withBanner)
+	apitest.WantStatus(t, resp, http.StatusOK)
+	if got := apitest.Decode[wire.Themes](t, resp).Themes[2]; got.Look.Banner == nil || got.Look.Banner.Greeting != "Happy holidays" {
+		t.Fatalf("after a change: %+v", got.Look)
+	}
+
+	// It can be shown, and run by date.
+	resp = apitest.Do(t, parent, http.MethodPut, "/api/v1/themes/shown", wire.ThemeShownInput{Theme: ours.Key})
+	apitest.WantStatus(t, resp, http.StatusOK)
+	if got := apitest.Decode[wire.Themes](t, resp); got.Active != ours.Key || got.Shown != ours.Key {
+		t.Fatalf("shown: %+v", got)
+	}
+	apitest.WantStatus(t, apitest.Do(t, parent, http.MethodPut, path+"/run",
+		wire.ThemeRun{From: wire.MonthDay{Month: 3, Day: 1}, To: wire.MonthDay{Month: 3, Day: 31}}), http.StatusOK)
+
+	tooFaint := copyOf("Faint")
+	tooFaint.Look.Ground = "#333333"
+	nameless := copyOf("Nameless")
+	nameless.Name = "   "
+	capitals := copyOf("Capitals")
+	capitals.Look.Primary = slices.Clone(capitals.Look.Primary)
+	capitals.Look.Primary[0] = "#F2F0FA"
+	noGreeting := withBanner
+	noGreeting.Look.Banner = &wire.ThemeBanner{Fill: withBanner.Look.Banner.Fill, Greeting: "  "}
+	nine := copyOf("Nine")
+	nine.Look.Accent = nine.Look.Accent[:9]
+	snow := copyOf("Snow")
+	snow.Look.Decoration = "snow"
+	fromNothing := copyOf("From nothing")
+	fromNothing.CopiedFrom = "easter"
+	fromCustom := copyOf("From a copy")
+	fromCustom.CopiedFrom = ours.Key
+
+	// Who may, and what is refused, and how. Every write is a parent's.
+	for _, c := range []struct {
+		name   string
+		as     *apitest.Client
+		method string
+		path   string
+		body   any
+		want   int
+		says   string
+	}{
+		{"the wall copying", wall, http.MethodPost, "/api/v1/themes", copyOf("Wall"), http.StatusForbidden, ""},
+		{"a child copying", kid, http.MethodPost, "/api/v1/themes", copyOf("Kid"), http.StatusForbidden, ""},
+		{"the wall changing", wall, http.MethodPut, path, withBanner, http.StatusForbidden, ""},
+		{"a child changing", kid, http.MethodPut, path, withBanner, http.StatusForbidden, ""},
+		{"the wall deleting", wall, http.MethodDelete, path, nil, http.StatusForbidden, ""},
+		{"a child deleting", kid, http.MethodDelete, path, nil, http.StatusForbidden, ""},
+		{
+			"words that cannot be read", parent, http.MethodPost, "/api/v1/themes", tooFaint, http.StatusUnprocessableEntity,
+			"The active color is too faint on the page.",
+		},
+		{"a blank name", parent, http.MethodPost, "/api/v1/themes", nameless, http.StatusUnprocessableEntity, "name cannot be blank"},
+		{
+			"a color in capitals", parent, http.MethodPost, "/api/v1/themes", capitals, http.StatusUnprocessableEntity,
+			"Every shade of the primary color must be written #rrggbb.",
+		},
+		{"a banner with no greeting", parent, http.MethodPut, path, noGreeting, http.StatusUnprocessableEntity, "The banner needs a greeting."},
+		{"nine shades", parent, http.MethodPost, "/api/v1/themes", nine, http.StatusUnprocessableEntity, ""},
+		{"a decoration the wall cannot draw", parent, http.MethodPost, "/api/v1/themes", snow, http.StatusUnprocessableEntity, ""},
+		{
+			"a preset that does not exist", parent, http.MethodPost, "/api/v1/themes", fromNothing, http.StatusUnprocessableEntity,
+			"there is no preset called easter",
+		},
+		{"a copy of a copy", parent, http.MethodPost, "/api/v1/themes", fromCustom, http.StatusUnprocessableEntity, ""},
+		{
+			"a name it already has", parent, http.MethodPost, "/api/v1/themes", copyOf("OURS"), http.StatusConflict,
+			"There is already a theme with that name.",
+		},
+		{"changing a preset", parent, http.MethodPut, "/api/v1/themes/christmas", withBanner, http.StatusNotFound, ""},
+		{"changing one that is not there", parent, http.MethodPut, "/api/v1/themes/custom-999", withBanner, http.StatusNotFound, ""},
+		{"deleting a preset", parent, http.MethodDelete, "/api/v1/themes/everyday", nil, http.StatusNotFound, ""},
+		{
+			"deleting while it is shown", parent, http.MethodDelete, path, nil, http.StatusConflict,
+			"That theme is shown now. Let the dates pick the theme first.",
+		},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			says := apitest.WantProblem(t, apitest.Do(t, c.as, c.method, c.path, c.body), c.want)
+			if c.says != "" && says != c.says {
+				t.Errorf("said %q, want %q", says, c.says)
+			}
+		})
+	}
+
+	// Deleting waits for the dates and the pick to let go of it.
+	apitest.WantStatus(t, apitest.Do(t, parent, http.MethodDelete, "/api/v1/themes/shown", nil), http.StatusNoContent)
+	if says := apitest.WantProblem(t, apitest.Do(t, parent, http.MethodDelete, path, nil), http.StatusConflict); says != "That theme runs by date. Stop its run first." {
+		t.Fatalf("deleting while it runs: %q", says)
+	}
+	apitest.WantStatus(t, apitest.Do(t, parent, http.MethodDelete, path+"/run", nil), http.StatusNoContent)
+	events()
+	apitest.WantStatus(t, apitest.Do(t, parent, http.MethodDelete, path, nil), http.StatusNoContent)
+	if got := events(); !slices.Equal(got, []string{"theme.changed: themes"}) {
+		t.Fatalf("events after deleting: %v", got)
+	}
+	if got := themes(); len(got.Themes) != 2 {
+		t.Fatalf("after deleting: %+v", got.Themes)
+	}
+
+	// There is a cap.
+	for i := range 12 {
+		apitest.WantStatus(t, apitest.Do(t, parent, http.MethodPost, "/api/v1/themes", copyOf(fmt.Sprintf("Copy %d", i))), http.StatusCreated)
+	}
+	resp = apitest.Do(t, parent, http.MethodPost, "/api/v1/themes", copyOf("One too many"))
+	if says := apitest.WantProblem(t, resp, http.StatusConflict); says != "There are already 12 custom themes. Delete one first." {
+		t.Fatalf("over the cap: %q", says)
 	}
 }
