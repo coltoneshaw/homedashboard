@@ -11,7 +11,6 @@ import type {
   HouseLight,
   HouseScene,
   HouseSpeaker,
-  HouseThing,
   MoneyComing,
   MoneyReview,
   Film,
@@ -2309,21 +2308,6 @@ export function house(overrides: Partial<House> = {}): House {
     laundry: { isWasherWaiting: false, isDryerRunning: false },
     bins: { areOut: false },
     isMoreForParents: false,
-    ...overrides,
-  };
-}
-
-/**
-A light in the kitchen, as the Admin list has it: it does not ask for a PIN.
-*/
-export function houseThing(overrides: Partial<HouseThing> = {}): HouseThing {
-  return {
-    id: 'light.kitchen_ceiling',
-    name: 'Ceiling',
-    kind: 'light',
-    room: 'Kitchen',
-    needsPin: false,
-    isGone: false,
     ...overrides,
   };
 }

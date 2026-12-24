@@ -1,9 +1,25 @@
 import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
-import { house, houseThing } from '@/test/wireFixtures';
+import type { HouseThing } from '@/lib/wire';
+import { house } from '@/test/wireFixtures';
 import { refuse, renderAdmin } from '@/test/renderUi';
 import { houseModule } from './module';
+
+/**
+A light in the kitchen, as the Admin list has it: it does not ask for a PIN.
+*/
+function houseThing(overrides: Partial<HouseThing> = {}): HouseThing {
+  return {
+    id: 'light.kitchen_ceiling',
+    name: 'Ceiling',
+    kind: 'light',
+    room: 'Kitchen',
+    needsPin: false,
+    isGone: false,
+    ...overrides,
+  };
+}
 
 const things = () => [
   houseThing(),
