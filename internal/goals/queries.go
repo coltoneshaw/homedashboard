@@ -13,7 +13,7 @@ import (
 )
 
 // Every query on Goals' own tables (00034_goals.sql, 00088_goal_sources.sql,
-// 00089_goal_skips.sql): goal_containers, goals, goal_people, goal_tracks,
+// 00090_goal_skips.sql): goal_containers, goals, goal_people, goal_tracks,
 // goal_steps, goal_entries, goal_sources and goal_skips. Each runs through
 // the store's helpers (docs/sql.md), takes a store.Querier so it works alone
 // or inside db.InTx, and is handed the time it writes and the day it reads:

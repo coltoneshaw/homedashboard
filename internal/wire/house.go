@@ -1,0 +1,149 @@
+package wire
+
+// HouseLight is one light, as Home Assistant last said it.
+type HouseLight struct {
+	// ID is Home Assistant's name for it, such as light.kitchen_ceiling.
+	ID   string `json:"id" minLength:"3" maxLength:"120"`
+	Name string `json:"name"`
+	// Room is the room's name; a light Home Assistant has put in no area is
+	// in "Other". RoomID is its address in PUT /house/rooms/{id}/lights.
+	Room   string `json:"room"`
+	RoomID string `json:"roomId"`
+	IsOn   bool   `json:"isOn"`
+	// NeedsPin says changing it takes a parent's PIN. A parent chooses.
+	NeedsPin bool `json:"needsPin"`
+}
+
+// HouseScene is one tap that sets the house. The server cannot know what a
+// Home Assistant scene does, so it carries only whether running it takes a
+// parent's PIN, which a parent chooses and which starts on.
+type HouseScene struct {
+	ID       string `json:"id" minLength:"3" maxLength:"120"`
+	Name     string `json:"name"`
+	NeedsPin bool   `json:"needsPin"`
+}
+
+// HouseSpeaker is a speaker and what is on it. Track and artist are left
+// out when nothing is loaded.
+type HouseSpeaker struct {
+	ID        string `json:"id" minLength:"3" maxLength:"120"`
+	Name      string `json:"name"`
+	Room      string `json:"room"`
+	IsPlaying bool   `json:"isPlaying"`
+	Track     string `json:"track,omitempty"`
+	Artist    string `json:"artist,omitempty"`
+	Volume    int    `json:"volume" minimum:"0" maximum:"100"`
+	NeedsPin  bool   `json:"needsPin"`
+}
+
+// HouseCamera is a camera. No picture is sent: the address of a camera never
+// leaves the server.
+type HouseCamera struct {
+	ID   string `json:"id" minLength:"3" maxLength:"120"`
+	Name string `json:"name"`
+}
+
+// HouseDoor is a door lock.
+type HouseDoor struct {
+	ID       string `json:"id" minLength:"3" maxLength:"120"`
+	Name     string `json:"name"`
+	IsLocked bool   `json:"isLocked"`
+	NeedsPin bool   `json:"needsPin"`
+}
+
+// HouseGarage is the garage door.
+type HouseGarage struct {
+	ID       string `json:"id" minLength:"3" maxLength:"120"`
+	IsOpen   bool   `json:"isOpen"`
+	NeedsPin bool   `json:"needsPin"`
+}
+
+// HouseThermostat is the heating: what it is inside and where it is set.
+type HouseThermostat struct {
+	ID       string `json:"id" minLength:"3" maxLength:"120"`
+	Current  int    `json:"current" doc:"Degrees inside right now."`
+	Target   int    `json:"target" doc:"Degrees the heating is set to."`
+	Min      int    `json:"min" doc:"The lowest it may be set to."`
+	Max      int    `json:"max" doc:"The highest it may be set to."`
+	NeedsPin bool   `json:"needsPin"`
+}
+
+// HouseLaundry is the washer and the dryer, read and never changed here.
+type HouseLaundry struct {
+	// IsWasherWaiting says a wash is done and waits to be emptied.
+	IsWasherWaiting bool `json:"isWasherWaiting"`
+	IsDryerRunning  bool `json:"isDryerRunning"`
+	// MinutesLeft is how long the dryer has to go; left out when it is not
+	// running or does not say.
+	MinutesLeft *int `json:"minutesLeft,omitempty"`
+}
+
+// HouseBins says whether the bins are at the curb.
+type HouseBins struct {
+	AreOut bool `json:"areOut"`
+}
+
+// HouseSignals is what a family checks on the way out or up to bed.
+type HouseSignals struct {
+	Doors []HouseDoor `json:"doors"`
+	// Garage is left out when the house has none.
+	Garage *HouseGarage `json:"garage,omitempty"`
+	// Thermostat is left out when the house has none.
+	Thermostat *HouseThermostat `json:"thermostat,omitempty"`
+	// LightsLeftOn is how many lights are on.
+	LightsLeftOn int `json:"lightsLeftOn"`
+}
+
+// House is the house as the screens draw it, from what Home Assistant last
+// said, less any part a parent has not shown to the reader (lights, scenes,
+// speakers, cameras or signals, or the whole). A house that has not been read yet has isConnected false and every
+// list empty; that is an answer, not a refusal.
+type House struct {
+	IsConnected bool           `json:"isConnected"`
+	Lights      []HouseLight   `json:"lights"`
+	Scenes      []HouseScene   `json:"scenes"`
+	Speakers    []HouseSpeaker `json:"speakers"`
+	Cameras     []HouseCamera  `json:"cameras"`
+	Signals     HouseSignals   `json:"signals"`
+	// Laundry and Bins are read from Home Assistant's sensors and never
+	// changed here.
+	// Each is left out when the house has no such sensor, or when the reader
+	// may not see the signals.
+	Laundry *HouseLaundry `json:"laundry,omitempty"`
+	Bins    *HouseBins    `json:"bins,omitempty"`
+	// IsMoreForParents says a part of the house was left out because a
+	// parent has not shown it to this reader.
+	IsMoreForParents bool `json:"isMoreForParents"`
+}
+
+// HouseSwitch turns a light, or every light in a room, on or off.
+type HouseSwitch struct {
+	IsOn bool `json:"isOn"`
+}
+
+// HouseSpeakerInput changes a speaker. Send what changes: play or pause, the
+// volume, or both.
+type HouseSpeakerInput struct {
+	IsPlaying *bool `json:"isPlaying,omitempty"`
+	Volume    *int  `json:"volume,omitempty" minimum:"0" maximum:"100"`
+}
+
+// HouseLockInput locks or unlocks a door.
+type HouseLockInput struct {
+	IsLocked bool `json:"isLocked"`
+}
+
+// HouseGarageInput opens or closes the garage.
+type HouseGarageInput struct {
+	IsOpen bool `json:"isOpen"`
+}
+
+// HouseThermostatInput sets the heating.
+type HouseThermostatInput struct {
+	Target int `json:"target" minimum:"-50" maximum:"150" doc:"Degrees, within the range the thermostat says (min and max)."`
+}
+
+// HouseThingInput says whether changing a thing asks for a parent's PIN.
+type HouseThingInput struct {
+	NeedsPin bool `json:"needsPin"`
+}

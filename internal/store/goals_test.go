@@ -72,7 +72,7 @@ func init() {
 	})
 	// 00089_goal_skips.sql: a parent's skip of one week for one person, one
 	// for everyone, and a paused gap, so the Down runs with every kind.
-	registerRoundTrip("89_goal_skips", func(ctx context.Context, t *testing.T, db *store.DB) {
+	registerRoundTrip("90_goal_skips", func(ctx context.Context, t *testing.T, db *store.DB) {
 		t.Helper()
 		at := foundationAt
 		foundationExec(ctx, t, db, `

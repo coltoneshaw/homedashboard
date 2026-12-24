@@ -78,6 +78,13 @@ import type {
   GoalStepSet,
   GoalTypeList,
   Health,
+  House,
+  HouseGarageInput,
+  HouseLockInput,
+  HouseSpeakerInput,
+  HouseSwitch,
+  HouseThermostatInput,
+  HouseThingInput,
   IdleAlbums,
   IdlePhotos,
   IdlePreview,
@@ -248,6 +255,15 @@ export interface Routes {
   'POST /goals/{id}/entries': { path: { id: number }; body: GoalEntryLog; response: GoalEntry };
   'PUT /goals/{id}/steps/{stepId}': { path: { id: number; stepId: number }; body: GoalStepSet; response: GoalDetail };
   'GET /health': { response: Health };
+  'GET /house': { response: House };
+  'PUT /house/doors/{id}': { path: { id: string }; body: HouseLockInput; response: House };
+  'PUT /house/garage': { body: HouseGarageInput; response: House };
+  'PUT /house/lights/{id}': { path: { id: string }; body: HouseSwitch; response: House };
+  'PUT /house/rooms/{id}/lights': { path: { id: string }; body: HouseSwitch; response: House };
+  'POST /house/scenes/{id}/run': { path: { id: string }; response: House };
+  'PUT /house/speakers/{id}': { path: { id: string }; body: HouseSpeakerInput; response: House };
+  'PUT /house/thermostat': { body: HouseThermostatInput; response: House };
+  'PUT /house/things/{id}': { path: { id: string }; body: HouseThingInput; response: House };
   'GET /idle/photos': { response: IdlePhotos };
   'GET /idle/settings': { response: IdleSettings };
   'PUT /idle/settings': { body: IdleSettings; response: IdleSettings };
@@ -421,6 +437,14 @@ export const routeTopics: { readonly [R in keyof Routes]?: readonly string[] } =
   'PATCH /goals/{id}': ['goals', 'todos', 'people'],
   'POST /goals/{id}/entries': ['goals', 'todos', 'people'],
   'PUT /goals/{id}/steps/{stepId}': ['goals', 'todos', 'people'],
+  'PUT /house/doors/{id}': ['house'],
+  'PUT /house/garage': ['house'],
+  'PUT /house/lights/{id}': ['house'],
+  'PUT /house/rooms/{id}/lights': ['house'],
+  'POST /house/scenes/{id}/run': ['house'],
+  'PUT /house/speakers/{id}': ['house'],
+  'PUT /house/thermostat': ['house'],
+  'PUT /house/things/{id}': ['house'],
   'PUT /idle/settings': ['idle'],
   'PUT /integrations/{key}': ['integrations'],
   'DELETE /integrations/{key}/accounts/{personId}': ['integrations'],
@@ -489,8 +513,8 @@ export const routeTopics: { readonly [R in keyof Routes]?: readonly string[] } =
   'PUT /todos/{source}/{id}/done': ['todos', 'stars', 'chores', 'goals', 'people', 'meals'],
   'POST /tokens': ['tokens'],
   'DELETE /tokens/{id}': ['tokens'],
-  'DELETE /visibility/{thing}': ['visibility', 'modules', 'todos', 'people', 'dashboard', 'log', 'calendar', 'chores', 'goals', 'movies', 'fitness', 'money', 'me', 'idle'],
-  'PUT /visibility/{thing}': ['visibility', 'modules', 'todos', 'people', 'dashboard', 'log', 'calendar', 'chores', 'goals', 'movies', 'fitness', 'money', 'me', 'idle'],
+  'DELETE /visibility/{thing}': ['visibility', 'modules', 'todos', 'people', 'dashboard', 'log', 'calendar', 'chores', 'goals', 'house', 'movies', 'fitness', 'money', 'me', 'idle'],
+  'PUT /visibility/{thing}': ['visibility', 'modules', 'todos', 'people', 'dashboard', 'log', 'calendar', 'chores', 'goals', 'house', 'movies', 'fitness', 'money', 'me', 'idle'],
 };
 
 // The reads whose answer is the same for every reader of a screen: kit.SameForEveryone.

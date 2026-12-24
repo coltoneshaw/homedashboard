@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Stack } from '@mantine/core';
 import type { SheetProperties } from '@/shared/board';
-import { useFamily } from '@/shared/board';
+import { useFamily, useNow } from '@/shared/board';
 import { PersonAvatar, Sheet, Text, Title } from '@/shared/ds';
 import { QueryState } from '@/shared/ui/QueryState';
 import type { PersonTodoList, Todo } from '@/lib/wire';
@@ -30,7 +30,8 @@ function Whole({
   const { toggle, dialogs } = useTodoToggle(todosOf(list, items), personId);
   const canChange = useCanChangeTasks(personId);
   const [editing, setEditing] = useState<number>();
-  const entries = entriesOf(list, items, people, { isFull: true, withComingUp: true });
+  const { timezone } = useNow();
+  const entries = entriesOf(list, items, people, { isFull: true, withComingUp: true, timezone });
   return (
     <Stack gap="lg" maw="calc(var(--mantine-spacing-xl) * 25)" mx="auto" w="100%">
       {canChange ? <AddTask personId={personId} /> : null}
