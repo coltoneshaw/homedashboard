@@ -12,8 +12,8 @@ to say.
 export function CameraPlaceholder({ name, sentence }: { name: string; sentence?: string }) {
   return (
     <Panel kind="contrast" p="xs" mih={0} h="100%" style={{ overflow: 'hidden' }}>
-      <Stack gap={2} h="100%" justify="center" miw={0}>
-        <Group gap={4} wrap="nowrap" align="flex-start">
+      <Stack gap="xs" h="100%" justify="center" miw={0}>
+        <Group gap="xs" wrap="nowrap" align="flex-start">
           <Icon of={IconVideoOff} size="sm" tone="quiet" />
           <Text kind="strong" size="sm" style={{ overflowWrap: 'anywhere' }}>
             {name}
