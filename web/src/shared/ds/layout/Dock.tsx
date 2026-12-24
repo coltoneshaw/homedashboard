@@ -534,7 +534,8 @@ export function Dock({
                   {moreFace}
                 </UnstyledButton>
               </Popover.Target>
-              <Popover.Dropdown>
+              {/* A long list scrolls inside the window instead of running off its top. */}
+              <Popover.Dropdown mah="calc(100dvh - 6rem)" style={{ overflowY: 'auto' }}>
                 <Stack
                   gap="xs"
                   onClick={(event) => {
