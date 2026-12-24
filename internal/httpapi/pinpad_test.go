@@ -246,6 +246,57 @@ func TestAParentsSessionIsThePINWhileItLives(t *testing.T) {
 	}
 }
 
+// The cap is on the clock whatever the input: with a tap every two minutes
+// a parent's session passes a write that needs a PIN at 1:59:59 and is asked
+// again at 2:00:00, and a kid's session ends at 30 minutes.
+func TestTheCapEndsASessionWithInputRunning(t *testing.T) {
+	t.Parallel()
+	for _, tc := range []struct {
+		name   string
+		pin    string
+		cap    time.Duration
+		parent bool
+	}{
+		{"a parent", alexPIN, 2 * time.Hour, true},
+		{"a kid", fiPIN, 30 * time.Minute, false},
+	} {
+		for _, edge := range []struct {
+			name   string
+			before bool
+		}{{"a second before", true}, {"at the cap", false}} {
+			t.Run(tc.name+" "+edge.name, func(t *testing.T) {
+				t.Parallel()
+				ts := newTestServer(t)
+				pinPeople(t, ts)
+				registerPINProbe(ts)
+				ts.Clock.Set(testNow)
+				screen := ts.AsDevice(t)
+				apitest.WantStatus(t, apitest.Do(t, screen, http.MethodPost, "/api/v1/session/pin", wire.StartPinSession{PIN: tc.pin}),
+					http.StatusOK)
+				active := screen.With("X-HD-Active", "1")
+				ask := tc.cap
+				if edge.before {
+					ask -= time.Second
+				}
+				for at := 2 * time.Minute; at < ask; at += 2 * time.Minute {
+					ts.Clock.Set(testNow.Add(at))
+					apitest.WantStatus(t, apitest.Do(t, active, http.MethodGet, "/api/v1/session", nil), http.StatusOK)
+				}
+				ts.Clock.Set(testNow.Add(ask))
+				status, kind := needsPIN(t, active)
+				switch {
+				case tc.parent && edge.before && status != http.StatusNoContent:
+					t.Fatalf("a second before the cap: %d %q", status, kind)
+				case tc.parent && !edge.before && (status != http.StatusForbidden || kind != kit.ParentNeeded):
+					t.Fatalf("at the cap: %d %q", status, kind)
+				case !tc.parent && getSession(t, active).Kind != string(map[bool]auth.Kind{true: auth.KindPIN, false: auth.KindDevice}[edge.before]):
+					t.Fatalf("a kid %s the cap: wrong sign-in state", edge.name)
+				}
+			})
+		}
+	}
+}
+
 // padSignIn signs a parent in at a bare screen by the pad, with a write,
 // and returns the screen carrying the session's cookie.
 func padSignIn(t *testing.T, screen *apitest.Client, pin string) *apitest.Client {
@@ -486,13 +537,8 @@ var pinSides = map[string]kit.PINAsk{
 	"set-person-pin":           kit.EveryTime,
 	"clear-person-pin":         kit.EveryTime,
 	"create-api-token":         kit.EveryTime,
-}
-
-// pinSidesComing are routes in open work that will take kit.NeedsPIN: the
-// test allows them to be missing until they land.
-var pinSidesComing = map[string]kit.PINAsk{
-	"say-yes-to-movie-film": kit.SessionOrPIN,
-	"say-no-to-movie-film":  kit.SessionOrPIN,
+	"say-yes-to-movie-film":    kit.SessionOrPIN,
+	"say-no-to-movie-film":     kit.SessionOrPIN,
 }
 
 // requirePINs is each source file that calls kit.RequirePIN, with how many
@@ -517,9 +563,6 @@ func TestEveryPINWriteIsOnADeclaredSide(t *testing.T) {
 		id := o.op.OperationID
 		seen[id] = true
 		want, declared := pinSides[id]
-		if !declared {
-			want, declared = pinSidesComing[id]
-		}
 		switch {
 		case !declared:
 			t.Errorf("%s takes kit.NeedsPIN but is on no side in pinSides", id)
