@@ -133,7 +133,7 @@ describe('IntegrationsAdmin', () => {
       await screen.findByRole('list', { name: 'Connected to Google Calendar' }),
     );
     // Whose profile, and which account it turned out to be.
-    expect(accounts.getByText('Jo')).toBeVisible();
+    expect(await accounts.findByText('Jo')).toBeVisible();
     expect(accounts.getByText('jo@example.test')).toBeVisible();
     expect(accounts.getByText('It needs connecting again.')).toBeVisible();
 

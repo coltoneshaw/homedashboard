@@ -2,7 +2,7 @@ import { Box } from '@mantine/core';
 import { useState } from 'react';
 import { useNavigate, useParams } from 'react-router';
 import { ArrangeButton, Board, Page, useFamily, useShouldShowParentButtons } from '@/shared/board';
-import { Button, Notice, pick } from '@/shared/ds';
+import { Button, Callout, Notice, pick } from '@/shared/ds';
 import { QueryState } from '@/shared/ui/QueryState';
 import { useGoalList } from './api/useGoalList';
 import { GoalFormDialog } from './forms/GoalFormDialog';
@@ -24,12 +24,15 @@ corner to resize.
 export function GoalsPage() {
   const family = useFamily();
   const { personId } = useParams();
-  // One person's goals wait for the family to say who they are: until then
-  // the page would read as everyone's.
-  return personId !== undefined && family.status === 'loading' ? (
-    <Page>{null}</Page>
-  ) : (
-    <GoalsBoard />
+  // One person's goals wait for the family to say who they are: until then,
+  // or when it cannot be read, the page would read as everyone's.
+  if (personId === undefined || family.status === 'ready') return <GoalsBoard />;
+  return (
+    <Page>
+      {family.status === 'failed' ? (
+        <Callout kind="error" title="Could not load the family" />
+      ) : null}
+    </Page>
   );
 }
 

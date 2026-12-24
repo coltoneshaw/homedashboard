@@ -4,7 +4,7 @@ import { Route, Routes } from 'react-router';
 import { describe, expect, it } from 'vitest';
 import { choresStubs } from '@/test/choresHousehold';
 import { goalsStubs } from '@/test/goalsHousehold';
-import { renderUi, stubApi } from '@/test/renderUi';
+import { refuse, renderUi, stubApi } from '@/test/renderUi';
 import {
   dayItem,
   personDay,
@@ -144,5 +144,12 @@ describe('PersonPage', () => {
     // The picker's face, by the name under it: the dock's face only says who is here.
     await userEvent.click(screen.getByRole('heading', { name: 'Wren' }));
     expect(screen.getByRole('heading', { name: "Wren's day" })).toBeVisible();
+  });
+
+  it('says the family could not be loaded, not that nobody has that id', async () => {
+    stubApi({ 'GET /people': () => refuse(500, 'internal error') });
+    renderUi(page, { route: '/me/3' });
+    expect(await screen.findByText('Could not load the family')).toBeVisible();
+    expect(screen.queryByRole('heading', { name: 'Nobody here by that name' })).toBeNull();
   });
 });

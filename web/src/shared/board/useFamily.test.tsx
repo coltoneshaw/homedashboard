@@ -113,3 +113,30 @@ describe('the family before the server has named it', () => {
     expect(screen.queryByRole('dialog')).toBeNull();
   });
 });
+
+describe('the family that cannot be read', () => {
+  it('says so over the screen, and Try again asks the server again', async () => {
+    let reads = 0;
+    stubApi({
+      'GET /session': () => session({ kind: 'device', canAdmin: false }),
+      'GET /themes': () => ({ active: 'everyday', shown: '', themes: [] }),
+      'GET /modules': () => ({ modules: [] }),
+      'GET /notices': () => ({ notices: [] }),
+      'GET /people': () => {
+        reads += 1;
+        return reads === 1 ? refuse(500, 'internal error') : household;
+      },
+    });
+    renderUi(
+      <Screen active="/today" header={<PageBar title="Today" />}>
+        <Text>The page</Text>
+      </Screen>,
+      { route: '/today' },
+    );
+    expect(await screen.findByRole('alert')).toHaveTextContent('Could not load the family');
+    expect(screen.queryAllByLabelText(SAMPLE_FACE)).toEqual([]);
+    await userEvent.click(screen.getByRole('button', { name: 'Try again' }));
+    expect(await screen.findByLabelText('Robin')).toBeInTheDocument();
+    expect(screen.queryByText('Could not load the family')).toBeNull();
+  });
+});

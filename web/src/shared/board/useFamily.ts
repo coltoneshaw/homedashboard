@@ -31,10 +31,14 @@ export interface Family {
   stops reading it.
   */
   isSample: boolean;
+  /**
+  Asks the server for the family again, after it failed.
+  */
+  retry: () => void;
 }
 
-const loading: Family = { people: [], status: 'loading', isSample: false };
-const failed: Family = { people: [], status: 'failed', isSample: false };
+// How often a failed read is tried again by itself: a wall nobody touches still comes back.
+const RETRY_FAILED = 30_000;
 
 /**
 The family. It is the one thing every module shares: the people the server
@@ -48,11 +52,19 @@ export function useFamily(): Family {
     retry: false,
     // Shorter than the default: each face's number moves at midnight, and no event names people then.
     staleTime: 30_000,
+    refetchInterval: (asked) => (asked.state.status === 'error' ? RETRY_FAILED : false),
   });
-  if (!query.data) return query.isError ? failed : loading;
+  const { refetch } = query;
+  const retry = () => {
+    void refetch();
+  };
+  if (!query.data) {
+    return { people: [], status: query.isError ? 'failed' : 'loading', isSample: false, retry };
+  }
   return {
     status: 'ready',
     isSample: false,
+    retry,
     people: query.data.people.map((person) => ({
       id: person.id,
       name: person.name,
