@@ -30,6 +30,8 @@ export const modules: readonly Module[] = [
   meModule,
   basicsModule,
   idleModule,
-  designModule,
+  // A dev build only: a release build has no design gallery, route or code,
+  // and the bundler drops the import with the constant condition.
+  ...(import.meta.env.DEV ? [designModule] : []),
   adminModule,
 ];

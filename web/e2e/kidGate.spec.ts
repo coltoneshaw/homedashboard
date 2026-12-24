@@ -82,6 +82,27 @@ function watchReads(page: Page) {
   return asked;
 }
 
+/**
+Waits for Fi's own tiles to draw with her money, which needs her board and her
+answer, and then for the page to go quiet. Her heading is no sign: it is drawn
+behind the PIN pad before anything of hers is read, and a page that was already
+quiet once is quiet to Playwright at once.
+*/
+async function fiTilesDrawn(page: Page) {
+  // The seed gives Fi spending money, so her buys tile has its week of marks.
+  await expect(page.getByRole('img', { name: /^Days this week with a buy/ })).toBeVisible();
+  await page.waitForLoadState('networkidle');
+}
+
+/**
+Her board is the one board read, and the budget never is. A fresh page has
+nothing cached, so her board was read here; whether once, or twice when a
+prefetch read it first, is not what this asks.
+*/
+function onlyHerBoard(asked: readonly string[], id: number) {
+  expect([...new Set(asked)]).toEqual([`/api/v1/boards/money.kid.${String(id)}`]);
+}
+
 test("Fi's own Money page at the wall asks only for her board, never the budget", async ({
   page,
 }) => {
@@ -91,8 +112,8 @@ test("Fi's own Money page at the wall asks only for her board, never the budget"
   const pad = page.getByRole('dialog');
   for (const digit of pins.kid) await pad.getByRole('button', { name: digit }).click();
   await expect(page.getByRole('heading', { name: "Fi's money" })).toBeVisible();
-  await page.waitForLoadState('networkidle');
-  expect(asked).toEqual([`/api/v1/boards/money.kid.${String(id)}`]);
+  await fiTilesDrawn(page);
+  onlyHerBoard(asked, id);
 });
 
 test("Fi's own Money page on her phone asks only for her board, never the budget", async ({
@@ -107,7 +128,7 @@ test("Fi's own Money page on her phone asks only for her board, never the budget
   const asked = watchReads(page);
   await page.goto('/money');
   await expect(page.getByRole('heading', { name: "Fi's money" })).toBeVisible();
-  await page.waitForLoadState('networkidle');
-  expect(asked).toEqual([`/api/v1/boards/money.kid.${String(id)}`]);
+  await fiTilesDrawn(page);
+  onlyHerBoard(asked, id);
   await page.request.delete('/api/v1/session/pin');
 });
