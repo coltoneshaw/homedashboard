@@ -18,6 +18,15 @@ import (
 	"github.com/coltoneshaw/homedashboard/internal/wire"
 )
 
+// serverCancelsSwitches stands a view in for the switches table whose read
+// is cancelled by the server, as a statement_timeout would.
+const serverCancelsSwitches = `
+CREATE FUNCTION switches_cancelled() RETURNS TABLE (module_id text, enabled boolean) AS $$
+BEGIN
+	RAISE EXCEPTION 'canceling statement due to statement timeout' USING ERRCODE = '57014';
+END $$ LANGUAGE plpgsql;
+CREATE VIEW module_switches AS SELECT * FROM switches_cancelled()`
+
 // A browser that navigates away cuts its reads off. Whatever the server was
 // doing when it did (the module switch the gate reads, the person it looks
 // up, the handler's own query) the log is quiet: no ERROR, no WARN, and no
@@ -31,13 +40,18 @@ func TestACutOffRequestIsNotAServerFault(t *testing.T) {
 		// cut is whether the reader has left.
 		cut bool
 		// break_ drops a table the request reads, a real fault.
-		broken    string
+		broken string
+		// then is SQL run after the drop, to put something else in its place.
+		then      string
 		wantError bool
 	}{
-		{"quotes, reader left", "/api/v1/stocks/quotes", true, "", false},
-		{"headlines, reader left", "/api/v1/news/headlines", true, "", false},
-		{"people, reader left", "/api/v1/people", true, "", false},
-		{"quotes, live, switches table gone", "/api/v1/stocks/quotes", false, "module_switches", true},
+		{"quotes, reader left", "/api/v1/stocks/quotes", true, "", "", false},
+		{"headlines, reader left", "/api/v1/news/headlines", true, "", "", false},
+		{"people, reader left", "/api/v1/people", true, "", "", false},
+		{"quotes, live, switches table gone", "/api/v1/stocks/quotes", false, "module_switches", "", true},
+		// The server itself cancels the statement (SQLSTATE 57014, as a
+		// statement_timeout does) while the reader is still there: a fault.
+		{"quotes, live, server cancels the switches read", "/api/v1/stocks/quotes", false, "module_switches", serverCancelsSwitches, true},
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
@@ -48,6 +62,11 @@ func TestACutOffRequestIsNotAServerFault(t *testing.T) {
 			if tc.broken != "" {
 				if err := store.Exec(t.Context(), ts.DB, "break", `DROP TABLE `+tc.broken+` CASCADE`); err != nil {
 					t.Fatal(err)
+				}
+				if tc.then != "" {
+					if err := store.Exec(t.Context(), ts.DB, "replace", tc.then); err != nil {
+						t.Fatal(err)
+					}
 				}
 			}
 			logged.Reset()
@@ -69,7 +88,7 @@ func TestACutOffRequestIsNotAServerFault(t *testing.T) {
 			}
 			if tc.wantError {
 				if rec.Code != http.StatusInternalServerError || !strings.Contains(rec.Body.String(), "internal error") ||
-					strings.Contains(rec.Body.String(), "module_switches") {
+					strings.Contains(rec.Body.String(), "module_switches") || strings.Contains(rec.Body.String(), "57014") {
 					t.Fatalf("answer %d %q", rec.Code, rec.Body.String())
 				}
 				return
