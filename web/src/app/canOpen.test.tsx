@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { useCanOpen, useIsModulesKnown, useModuleSwitches, useRegistry } from '@/shared/board';
 import type { Placement } from '@/shared/board';
-import { renderUi, stubApi } from '@/test/renderUi';
+import { refuse, renderUi, stubApi } from '@/test/renderUi';
 import type { Stubs } from '@/test/stubApi';
 import { choresStubs } from '@/test/choresHousehold';
 import { fitGap, fitLayout, fitLine, fitRow } from '@/test/fitLayout';
@@ -18,6 +18,7 @@ import {
   session,
 } from '@/test/wireFixtures';
 import type { Module, ModuleList } from '@/lib/wire';
+import { qk } from '@/lib/queryKeys';
 import { App } from './App';
 
 /**
@@ -119,6 +120,15 @@ describe('useCanOpen', () => {
     expect(screen.getByText('/meals: closed')).toBeVisible();
     held.resolve(pagesWith());
     expect(await screen.findByText('/meals: opens')).toBeVisible();
+  });
+
+  it('says no when the read of the list failed', async () => {
+    stubApi({ 'GET /modules': () => refuse(500, 'Something went wrong.') });
+    const { client } = renderUi(<RawProbe to="/meals" />, { isServerless: false });
+    await waitFor(() => {
+      expect(client.getQueryState(qk.modules.all())?.status).toBe('error');
+    });
+    expect(screen.getByText('/meals: closed')).toBeVisible();
   });
 });
 
@@ -287,10 +297,23 @@ describe('Page not found', () => {
       'GET /calendar/events': () => ({ events: [] }),
     });
     renderUi(<App />, { route: at });
-    expect(await screen.findByRole('heading', { level: 1, name: 'Page not found' })).toBeVisible();
+    const heading = await screen.findByRole('heading', { level: 1, name: 'Page not found' });
+    expect(heading).toBeVisible();
+    // A screen reader hears where the link led.
+    await waitFor(() => {
+      expect(heading).toHaveFocus();
+    });
     // The wall's frame: its dock is there, Today in it.
     const dock = within(screen.getByRole('navigation', { name: 'Screens' }));
     expect(await dock.findByRole('link', { name: 'Today' })).toBeVisible();
+    // It takes no place from the address: a closed page and one that does not
+    // exist light no module and draw no way up, so the two read the same.
+    expect(dock.getByRole('link', { name: 'Goals' })).toBeVisible();
+    expect(
+      dock.queryAllByRole('link').filter((link) => link.getAttribute('aria-current') === 'page'),
+    ).toEqual([]);
+    expect(screen.queryByRole('navigation', { name: 'You are in' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Back' })).toBeNull();
     await userEvent.click(screen.getByRole('link', { name: 'Go to Today' }));
     await waitFor(() => {
       expect(screen.queryByRole('heading', { name: 'Page not found' })).toBeNull();

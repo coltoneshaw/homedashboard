@@ -5,8 +5,9 @@ import { useModulesSaid } from './useModuleSwitches';
 /**
 Whether the server's list of pages is this reader's: false while it is on
 its way and nothing was said to this reader before. With no list at all
-(the read failed) every page is there, as the registry has it; the shell
-shows the failure in place of any page (`PagesKnown`).
+(the read failed) the registry has no module, so `useCanOpen` says no; only
+the serverless screen keeps every page. The shell shows the failure in place
+of any page.
 */
 export function useIsModulesKnown(): boolean {
   return useModulesSaid()?.isTheirs !== false;

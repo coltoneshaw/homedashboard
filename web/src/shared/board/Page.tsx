@@ -4,7 +4,7 @@ import { PageBar } from '@/shared/ds';
 import type { Module, ModuleRoute } from './module';
 import { useRegistry } from './registry';
 import { Screen } from './Screen';
-import { useOpenable } from './useCanOpen';
+import { useIsModulesKnown, useOpenable } from './useCanOpen';
 import { StayContext } from './useIdle';
 
 interface Place {
@@ -24,6 +24,10 @@ const nameOf = (place: Place) => place.route.title ?? place.module.name;
 
 // A trail longer than this is a mistake in a manifest (a page that is its own parent).
 const DEEPEST = 6;
+/**
+Where Back goes when the reader may not open the page above this one.
+*/
+const TODAY = '/today';
 
 type Frame = ComponentProps<typeof Screen>;
 
@@ -81,6 +85,12 @@ interface PageProperties extends Pick<Frame, 'people' | 'faces'> {
   (`pinIdleSeconds`) instead of the screen's own. Left out, the screen's.
   */
   stay?: 'long';
+  /**
+  Page not found: the address gives it no place. No module lit in the dock,
+  no trail and no way back from the route it may look like, and the title
+  takes focus when it is drawn.
+  */
+  isNowhere?: boolean;
   children: ReactNode;
 }
 
@@ -105,18 +115,22 @@ export function Page({
   controls,
   header,
   stay,
+  isNowhere = false,
   children,
   ...frame
 }: PageProperties) {
   const { modules } = useRegistry();
   const { pathname } = useLocation();
   const navigate = useNavigate();
-  const here = placeOf(modules, pathname);
+  const here = isNowhere ? undefined : placeOf(modules, pathname);
   const canOpen = useOpenable();
+  const isKnown = useIsModulesKnown();
   const named = givenParent ?? here?.route.parent;
-  // Back, and a place in the trail, only to a page this reader may open.
-  const back = named !== undefined && canOpen(named) ? named : undefined;
 
+  // Back, and a place in the trail, only to a page this reader may open:
+  // Back goes to the parent, or to Today when the reader may not open it. A
+  // closed page is not in the registry, so the walk stops there; no manifest
+  // has a page two deep (app/modules.test.ts).
   const above: { label: string; to: string }[] = [];
   let parent = named;
   for (let step = 0; parent !== undefined && step < DEEPEST; step += 1) {
@@ -125,6 +139,9 @@ export function Page({
     if (canOpen(parent)) above.unshift({ label: nameOf(place), to: parent });
     parent = place.route.parent;
   }
+  let back: string | undefined;
+  // Nothing yet while the server has not said which pages are this reader's.
+  if (named !== undefined && isKnown) back = canOpen(named) ? named : TODAY;
 
   const bar = (
     <PageBar
@@ -157,6 +174,7 @@ export function Page({
           }
         : {})}
       {...(actions ? { actions } : {})}
+      {...(isNowhere ? { isTitleFocused: true } : {})}
     />
   );
 
