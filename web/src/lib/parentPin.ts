@@ -65,12 +65,12 @@ async function over(turn: Promise<unknown>): Promise<void> {
   }
 }
 
-async function takeTurn(before: Promise<unknown>, tryPin: TryPin): Promise<void> {
+async function takeTurn(before: Promise<unknown>, tryPin: TryPin): Promise<{ isAsked: boolean }> {
   await before;
   // Who asks is read once it is this write's turn: a pad that went away while
   // it waited cannot be asked, and the write gets its first refusal.
   const ask = parent.ask;
-  if (!ask) return;
+  if (!ask) return { isAsked: false };
   // Once a try is done or stopped, no more go out, whatever the pad does.
   let last: Tried | undefined;
   let sending: Promise<unknown> = Promise.resolve();
@@ -83,21 +83,23 @@ async function takeTurn(before: Promise<unknown>, tryPin: TryPin): Promise<void>
   });
   // A pad closed while a try was out waits for its answer: it may have been made.
   await over(sending);
+  return { isAsked: true };
 }
 
 /**
 Asks a parent for their PIN and lets `tryPin` send the write with each one
 typed, until one is done, the screen stops taking PINs or the pad is
-closed. With nobody to ask it sends nothing.
+closed. With nobody to ask it sends nothing. `isAsked` is true when a pad was put up (whatever came of it),
+false when there was none to put up.
 */
-export function throughParent(tryPin: TryPin): Promise<void> {
+export function throughParent(tryPin: TryPin): Promise<{ isAsked: boolean }> {
   if (!parent.ask) {
     // Every shell mounts the pad (`Screen`, or `ShellRules` beside it): a
     // shell without one is a bug, never a quiet "This needs a parent."
     if (import.meta.env.DEV) {
       console.error("A write needs a parent's PIN and no shell holds the PIN pad.");
     }
-    return Promise.resolve();
+    return Promise.resolve({ isAsked: false });
   }
   const turn = takeTurn(parent.turn, tryPin);
   parent.turn = over(turn);

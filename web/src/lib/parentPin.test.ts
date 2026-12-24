@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { refuse, stubApi } from '@/test/renderUi';
 import { choreJob, health, session } from '@/test/wireFixtures';
 import type { Stubs } from '@/test/stubApi';
-import { api, ApiError, call } from './api';
+import { api, ApiError, call, PadClosed } from './api';
 import { holdLock } from './lock';
 import { holdParentAsk } from './parentPin';
 import type { Tried } from './parentPin';
@@ -115,7 +115,9 @@ afterEach(() => {
 /**
 What a rejected call threw, as text, the PIN's last hiding places checked.
 */
-async function thrown(request: Promise<unknown>): Promise<{ status: number; message: string }> {
+async function thrown(
+  request: Promise<unknown>,
+): Promise<{ status: number; message: string; name?: string }> {
   let error: unknown;
   try {
     await request;
@@ -125,7 +127,11 @@ async function thrown(request: Promise<unknown>): Promise<{ status: number; mess
   if (!(error instanceof Error)) throw new Error('the request went through');
   const text = [error.message, error.stack ?? '', JSON.stringify(error)].join(' ');
   for (const pin of PINS) expect(text).not.toContain(pin);
-  return { status: (error as Error & { status: number }).status, message: error.message };
+  const status = (error as Error & { status: number }).status;
+  // A closed pad is told apart by its name; every other refusal is as it always was.
+  return error instanceof PadClosed
+    ? { status, message: error.message, name: 'PadClosed' }
+    : { status, message: error.message };
 }
 
 describe("a write only a parent may make, with a parent's PIN", () => {
@@ -174,12 +180,13 @@ describe("a write only a parent may make, with a parent's PIN", () => {
         { outcome: 'stop', sentence: 'Too many wrong PINs. Try again in 5 minutes.' },
       ],
     },
-  ])('$name gives the caller the first refusal', async ({ typed, sent, said }) => {
+  ])('$name says nothing: the caller gets a closed pad', async ({ typed, sent, said }) => {
     const requests = parentServer();
     const pad = padTyping(...typed);
     await expect(thrown(api('POST /chores/jobs', { body: job }))).resolves.toEqual({
       status: 403,
-      message: 'This needs a parent.',
+      message: '',
+      name: 'PadClosed',
     });
     expect(requests).toEqual(sent);
     expect(pad).toEqual({ asked: 1, said });
@@ -217,7 +224,7 @@ describe("a write only a parent may make, with a parent's PIN", () => {
 });
 
 describe('when the pad goes away', () => {
-  it('settles a write waiting its turn with its first refusal', async () => {
+  it('closes the write the pad was shown for, and settles one waiting its turn with its refusal', async () => {
     const requests = parentServer();
     // The pad is asked about the first write and is gone before it answers.
     let shown = 0;
@@ -236,9 +243,8 @@ describe('when the pad goes away', () => {
     });
     holdParentAsk();
     leave?.();
-    const refusal = { status: 403, message: 'This needs a parent.' };
-    await expect(first).resolves.toEqual(refusal);
-    await expect(second).resolves.toEqual(refusal);
+    await expect(first).resolves.toEqual({ status: 403, message: '', name: 'PadClosed' });
+    await expect(second).resolves.toEqual({ status: 403, message: 'This needs a parent.' });
     expect(shown).toBe(1);
     expect(requests).toEqual([null, null]);
   });
@@ -377,6 +383,38 @@ describe('beside the kid lock', () => {
     expect(asked).toBe(lockAsked);
     expect(pad.asked).toBe(1);
     expect(carried.filter((pin) => pin !== null)).toEqual(['4821']);
+  });
+});
+
+describe('a kid-lock pad closed without a PIN', () => {
+  it('says nothing: the caller gets a closed pad, and the write is sent once', async () => {
+    let sent = 0;
+    stubApi({
+      'POST /chores/jobs': () => {
+        sent += 1;
+        return refuse(423, 'This screen is locked.');
+      },
+    });
+    let asked = 0;
+    holdLock(true, () => {
+      asked += 1;
+      return Promise.resolve(undefined);
+    });
+    await expect(thrown(api('POST /chores/jobs', { body: job }))).resolves.toEqual({
+      status: 423,
+      message: '',
+      name: 'PadClosed',
+    });
+    expect({ sent, asked }).toEqual({ sent: 1, asked: 1 });
+  });
+
+  it("gives the screen's own sentence when no pad could be put up", async () => {
+    stubApi({ 'POST /chores/jobs': () => refuse(423, 'This screen is locked.') });
+    holdLock(true);
+    await expect(thrown(api('POST /chores/jobs', { body: job }))).resolves.toEqual({
+      status: 423,
+      message: 'This screen is locked.',
+    });
   });
 });
 

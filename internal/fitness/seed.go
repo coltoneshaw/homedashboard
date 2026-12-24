@@ -15,6 +15,14 @@ type sampleRun struct {
 	note                 string
 }
 
+// sampleOther is an other session: its day, name and minutes, and whether it
+// stands in for the day's planned session.
+type sampleOther struct {
+	weekday, minutes int
+	name, note       string
+	counts           bool
+}
+
 // sampleLift is a lift day: its day and its exercises, each with the weight
 // in tenths of a pound and the reps of every set.
 type sampleLift struct {
@@ -48,6 +56,7 @@ type samplePerson struct {
 	named    []sampleNamed
 	runs     [3][]sampleRun
 	lifts    [3][]sampleLift
+	others   [3][]sampleOther
 }
 
 func fives(weight int) []set {
@@ -56,6 +65,11 @@ func fives(weight int) []set {
 
 var samplePeople = []samplePerson{{
 	name: "Alex",
+	others: [3][]sampleOther{
+		{{weekday: 4, minutes: 40, name: "Swim", note: "Pool closed early", counts: true}},
+		{{weekday: 5, minutes: 45, name: "Yoga"}},
+		nil,
+	},
 	plan: []planDay{{Weekday: 2, Kind: kindRun}, {Weekday: 4, Kind: kindRun}, {Weekday: 6, Kind: kindRun}, {Weekday: 1, Kind: kindLift}, {Weekday: 3, Kind: kindLift}},
 	regulars: []sampleRegular{
 		{name: "Easy run", kind: kindRun, miles: 300},
@@ -146,6 +160,15 @@ func (s *Service) Seed(ctx context.Context, env *seed.Env) error {
 				if err := seedWorkout(ctx, env, newWorkout{
 					PersonID: id, Day: monday.AddDays(r.weekday - 1), Kind: kindRun, HundredthMiles: &r.miles, Seconds: &seconds,
 					Splits: splits, Note: r.note, RegularID: planned(p.named, made, r.weekday, kindRun),
+				}, at); err != nil {
+					return err
+				}
+			}
+			for _, o := range p.others[i] {
+				secs := o.minutes * 60
+				if err := seedWorkout(ctx, env, newWorkout{
+					PersonID: id, Day: monday.AddDays(o.weekday - 1), Kind: kindOther, Title: o.name, Note: o.note,
+					Seconds: &secs, CountsTowardPlan: o.counts,
 				}, at); err != nil {
 					return err
 				}

@@ -18,6 +18,7 @@ const lift: FitnessWorkoutDetail = {
     tenthPoundsLifted: 102_500,
     note: '',
     isFromStrava: false,
+    countsTowardPlan: false,
     regularId: 4,
   },
   splits: [],

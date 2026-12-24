@@ -26,6 +26,7 @@ function show(at: string, who: 'parent' | 'kid' = 'parent') {
 }
 
 const step = (name: 'Last week' | 'Next week') => screen.getByRole('button', { name });
+const heading = (name: string) => screen.getByRole('heading', { name });
 const thisWeek = () => screen.queryByRole('button', { name: 'This week' });
 
 /**
@@ -72,23 +73,32 @@ describe('stepping to another week', () => {
   it('steps back and forth and offers This week only away from it', async () => {
     show('/meals');
     await expectWeek(THIS_WEEK);
+    expect(heading('This week')).toBeVisible();
     expect(thisWeek()).toBeNull();
     await userEvent.click(step('Next week'));
     await expectWeek(NEXT_WEEK);
+    expect(heading('Next week · Dec 21 to 27')).toBeVisible();
     expect(thisWeek()).toBeVisible();
     await userEvent.click(step('Last week'));
     await userEvent.click(step('Last week'));
     await expectWeek(['Mon, Dec 7', 'Sun, Dec 13']);
+    expect(heading('Last week · Dec 7 to 13')).toBeVisible();
+    await userEvent.click(step('Last week'));
+    await expectWeek(['Mon, Nov 30', 'Sun, Dec 6']);
+    expect(heading('Nov 30 to Dec 6')).toBeVisible();
     await userEvent.click(screen.getByRole('button', { name: 'This week' }));
     await expectWeek(THIS_WEEK);
+    expect(heading('This week')).toBeVisible();
     expect(thisWeek()).toBeNull();
   });
 
   it('steps over the year end, forward and back', async () => {
     show('/meals?week=2026-12-28');
     await expectWeek(YEAR_END);
+    expect(heading('Dec 28 to Jan 3')).toBeVisible();
     await userEvent.click(step('Next week'));
     await expectWeek(NEW_YEAR);
+    expect(heading('Jan 4 to 10')).toBeVisible();
     await userEvent.click(step('Last week'));
     await expectWeek(YEAR_END);
     await userEvent.click(step('Last week'));
