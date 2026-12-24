@@ -2123,11 +2123,19 @@ export function house(overrides: Partial<House> = {}): House {
     signals: {
       doors: [houseDoor()],
       garage: { id: 'cover.garage', isOpen: false, needsPin: true },
-      thermostat: { id: 'climate.house', current: 67, target: 68, needsPin: true },
+      thermostat: {
+        id: 'climate.house',
+        current: 67,
+        target: 68,
+        min: 50,
+        max: 90,
+        needsPin: true,
+      },
       lightsLeftOn: 0,
     },
     laundry: { isWasherWaiting: false, isDryerRunning: false },
     bins: { areOut: false },
+    isMoreForParents: false,
     ...overrides,
   };
 }

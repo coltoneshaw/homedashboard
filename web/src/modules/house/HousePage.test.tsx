@@ -204,6 +204,42 @@ describe('HousePage', () => {
     expect(screen.queryByRole('button', { name: /moved it|are out/i })).toBeNull();
   });
 
+  it('leaves out a part the reader may not see, and says there is more for the parents', async () => {
+    const { laundry: _laundry, bins: _bins, ...rest } = house();
+    draw(() => ({
+      ...rest,
+      isMoreForParents: true,
+      signals: { doors: [], lightsLeftOn: 0 },
+    }));
+    const more = await screen.findAllByText(/More for parents/);
+    expect(more.length).toBeGreaterThan(0);
+    for (const gone of ['Front door', 'Garage', 'Washer', 'Dryer', 'Bins day']) {
+      expect(screen.queryByText(gone)).toBeNull();
+    }
+  });
+
+  it('stops the heat at the limits the server sent', async () => {
+    const base = house();
+    drawWith({
+      'GET /house': () =>
+        house({
+          signals: {
+            ...base.signals,
+            thermostat: {
+              id: 'climate.house',
+              current: 70,
+              target: 90,
+              min: 50,
+              max: 90,
+              needsPin: false,
+            },
+          },
+        }),
+    });
+    expect(await screen.findByRole('button', { name: 'Warmer' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Cooler' })).toBeEnabled();
+  });
+
   it('opens the lights full screen to switch one light', async () => {
     let sentId = '';
     drawWith({

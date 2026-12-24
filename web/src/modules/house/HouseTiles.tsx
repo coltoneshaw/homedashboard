@@ -15,7 +15,7 @@ import {
 } from '@tabler/icons-react';
 import type { ReactNode } from 'react';
 import type { UseQueryResult } from '@tanstack/react-query';
-import { useOpenSheet, WidgetTile } from '@/shared/board';
+import { MoreForParentsLine, useOpenSheet, WidgetTile } from '@/shared/board';
 import type { SheetProperties } from '@/shared/board';
 import { Button, Callout, Icon, IconButton, Panel, Sheet, Text, Title } from '@/shared/ds';
 import type { House } from '@/lib/wire';
@@ -33,9 +33,6 @@ The id the lights' sheet goes by.
 const LIGHTS = 'house.lights';
 
 const evenRows = { gridAutoRows: '1fr' } as const;
-
-const HEAT_LOWEST = 50;
-const HEAT_HIGHEST = 90;
 
 interface HouseTileProperties {
   label: string;
@@ -222,14 +219,14 @@ function needLook(house: House): number {
     ...doors.map((door) => !door.isLocked),
     garage?.isOpen === true,
     lightsLeftOn > 0,
-    house.laundry.isWasherWaiting,
+    house.laundry?.isWasherWaiting === true,
   ].filter(Boolean).length;
 }
 
 /**
 What the dryer says: empty, or running with the minutes the server knows.
 */
-function dryerStatus({ isDryerRunning, minutesLeft }: House['laundry']): string {
+function dryerStatus({ isDryerRunning, minutesLeft }: NonNullable<House['laundry']>): string {
   if (!isDryerRunning) return 'Empty';
   return minutesLeft === undefined ? 'Running' : `Running. ${String(minutesLeft)} minutes left`;
 }
@@ -316,7 +313,7 @@ export function AroundTile() {
                     <IconButton
                       label="Cooler"
                       icon={IconMinus}
-                      disabled={actions.isBusy || thermostat.target <= HEAT_LOWEST}
+                      disabled={actions.isBusy || thermostat.target <= thermostat.min}
                       onClick={() => {
                         actions.setHeat(thermostat.target - 1);
                       }}
@@ -324,7 +321,7 @@ export function AroundTile() {
                     <IconButton
                       label="Warmer"
                       icon={IconPlus}
-                      disabled={actions.isBusy || thermostat.target >= HEAT_HIGHEST}
+                      disabled={actions.isBusy || thermostat.target >= thermostat.max}
                       onClick={() => {
                         actions.setHeat(thermostat.target + 1);
                       }}
@@ -333,22 +330,29 @@ export function AroundTile() {
                 }
               />
             ) : null}
-            <SignalRow
-              icon={<Icon of={IconWashMachine} size="xl" />}
-              title="Washer"
-              status={laundry.isWasherWaiting ? 'Finished. Waiting to be emptied' : 'Empty'}
-              isUrgent={laundry.isWasherWaiting}
-            />
-            <SignalRow
-              icon={<Icon of={IconWind} size="xl" />}
-              title="Dryer"
-              status={dryerStatus(laundry)}
-            />
-            <SignalRow
-              icon={<Icon of={IconTrash} size="xl" />}
-              title="Bins day"
-              status={bins.areOut ? 'Out at the curb' : 'Not out'}
-            />
+            {laundry ? (
+              <>
+                <SignalRow
+                  icon={<Icon of={IconWashMachine} size="xl" />}
+                  title="Washer"
+                  status={laundry.isWasherWaiting ? 'Finished. Waiting to be emptied' : 'Empty'}
+                  isUrgent={laundry.isWasherWaiting}
+                />
+                <SignalRow
+                  icon={<Icon of={IconWind} size="xl" />}
+                  title="Dryer"
+                  status={dryerStatus(laundry)}
+                />
+              </>
+            ) : null}
+            {bins ? (
+              <SignalRow
+                icon={<Icon of={IconTrash} size="xl" />}
+                title="Bins day"
+                status={bins.areOut ? 'Out at the curb' : 'Not out'}
+              />
+            ) : null}
+            <MoreForParentsLine isMore={house.isMoreForParents} />
           </Stack>
         );
       }}
