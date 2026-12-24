@@ -1,0 +1,57 @@
+/* A row of bars, one a step; the labels show only when the bar is wide enough to hold them. */
+.root {
+  container-type: inline-size;
+  display: flex;
+  flex-direction: column;
+  gap: var(--mantine-spacing-xs);
+  min-width: 0;
+}
+
+.list {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: 1fr;
+  gap: var(--mantine-spacing-xs);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.step {
+  display: flex;
+  flex-direction: column;
+  gap: var(--mantine-spacing-xs);
+  min-width: 0;
+}
+
+.bar {
+  height: var(--mantine-spacing-xs);
+  border-radius: var(--mantine-radius-xl);
+  background: color-mix(in srgb, currentColor 25%, transparent);
+}
+
+.step[data-done] .bar,
+.step[data-now] .bar {
+  background: var(--wall-active, var(--mantine-primary-color-filled));
+}
+
+.label {
+  display: none;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.short {
+  display: block;
+}
+
+@container (min-width: 36rem) {
+  .label {
+    display: block;
+  }
+
+  .short {
+    display: none;
+  }
+}

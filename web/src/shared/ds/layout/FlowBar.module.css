@@ -1,0 +1,51 @@
+/* Fixed at the foot of the screen; the spacer keeps the last field clear of it. */
+.spacer {
+  height: calc(var(--wall-touch) + var(--mantine-spacing-md) * 2);
+  flex: none;
+}
+
+.bar {
+  position: fixed;
+  inset-inline: 0;
+  bottom: 0;
+  z-index: 50;
+  display: flex;
+  justify-content: center;
+  padding: var(--mantine-spacing-md);
+  padding-bottom: max(var(--mantine-spacing-md), env(safe-area-inset-bottom));
+  background: var(--mantine-color-body);
+  border-top: 1px solid color-mix(in srgb, currentColor 20%, transparent);
+}
+
+.row {
+  display: flex;
+  align-items: center;
+  gap: var(--mantine-spacing-sm);
+  width: 100%;
+  max-width: 40rem;
+}
+
+.row > * {
+  min-height: var(--wall-touch);
+}
+
+.start {
+  margin-inline-end: auto;
+}
+
+/* Narrow: Next takes two thirds, Back the rest. */
+@media (max-width: 48em) {
+  .row {
+    display: grid;
+    grid-template-columns: 1fr 2fr;
+  }
+
+  .next {
+    grid-column: 2;
+  }
+
+  .start {
+    margin: 0;
+    grid-column: 1;
+  }
+}
