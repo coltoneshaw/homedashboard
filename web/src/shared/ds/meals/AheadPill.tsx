@@ -1,4 +1,4 @@
-import { IconCheck } from '@tabler/icons-react';
+import { IconCheck, IconLock } from '@tabler/icons-react';
 import { Icon } from '../base/Icon';
 import { Badge } from '../base/Badge';
 import { pick } from '../internal/pick';
@@ -14,13 +14,29 @@ interface AheadPillProperties {
   Ticks it off. Without it the pill is only a label.
   */
   onToggle?: (isDone: boolean) => void;
+  /**
+  This reader may not tick it: drawn quiet with a small lock, the opposite of something to do.
+  */
+  isLocked?: boolean;
 }
 
 /**
 Something to do ahead of a meal, small and in coral because it needs doing.
 Tapping it ticks it off, and a ticked one goes quiet.
 */
-export function AheadPill({ note, isDone, onToggle }: AheadPillProperties) {
+export function AheadPill({ note, isDone, onToggle, isLocked = false }: AheadPillProperties) {
+  if (isLocked) {
+    return (
+      <Badge
+        size="sm"
+        tone="plain"
+        leftSection={<Icon of={IconLock} size="sm" tone="quiet" label="Locked" />}
+        classNames={{ root: pick(classes, 'grow'), label: pick(classes, 'words') }}
+      >
+        {note}
+      </Badge>
+    );
+  }
   if (!onToggle) {
     return (
       <Badge

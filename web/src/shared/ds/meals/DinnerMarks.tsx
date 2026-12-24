@@ -1,4 +1,6 @@
 import { Group, UnstyledButton } from '@mantine/core';
+import { IconLock } from '@tabler/icons-react';
+import { Icon } from '../base/Icon';
 import { Text } from '../base/Text';
 import { PersonAvatar } from '../people/PersonAvatar';
 import { pick } from '../internal/pick';
@@ -16,6 +18,10 @@ interface PrepStep {
   */
   atTime?: string;
   isDone: boolean;
+  /**
+  This reader may not tick it: it is drawn as words, with no tap.
+  */
+  isLocked?: boolean;
 }
 
 interface DinnerMarksProperties {
@@ -71,6 +77,16 @@ export function DinnerMarks({
       ) : null}
       {prep.map((step, index) => {
         const words = prepWords(step);
+        if (step.isLocked) {
+          return (
+            <Group key={index} gap="xs" wrap="nowrap" align="center">
+              <Icon of={IconLock} size="sm" tone="quiet" label="Locked" />
+              <Text size="sm" tone="quiet">
+                {words}
+              </Text>
+            </Group>
+          );
+        }
         const tone = step.isDone ? 'quiet' : 'attention';
         if (!onPrepToggle) {
           return (
