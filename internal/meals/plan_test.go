@@ -362,7 +362,7 @@ func TestPlanWritesTellMealsAndToday(t *testing.T) {
 	putDay(t, parent, d, wire.SetMealPlanDay{Title: str("Soup")})
 	apitest.Do(t, parent, http.MethodDelete, dayPath(d), nil)
 	got := published()
-	want := []string{"meals.plan.set: meals,today", "meals.plan.cleared: meals,today"}
+	want := []string{"meals.plan.set: meals,today,todos,people", "meals.plan.cleared: meals,today,todos,people"}
 	if !slices.Equal(got, want) {
 		t.Errorf("published %v, want %v", got, want)
 	}

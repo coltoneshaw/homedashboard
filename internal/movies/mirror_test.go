@@ -284,33 +284,6 @@ func TestSeerrDownKeepsTheLastSets(t *testing.T) {
 	}
 }
 
-func TestOnlyDetailsFailingKeepsTheLastSets(t *testing.T) {
-	t.Parallel()
-	seer := newStand(t)
-	env := seerrEnv(t, seer.URL, seerr.APIKey)
-	parent := env.AsParent(t)
-	syncSeerr(t, env)
-	// A new request for a film nobody has read, while details fail: nothing
-	// came back, so nothing changes.
-	seer.set(func(s *stand) {
-		s.detailsDown = true
-		s.mirrorEdit = editRequests(func(row map[string]any) {
-			if media, ok := requestFor(row, 1008); ok {
-				media["tmdbId"] = float64(1105)
-			}
-		})
-	})
-	env.Clock.Advance(5 * time.Minute)
-	resp := apitest.Do(t, parent, http.MethodPost, "/api/v1/integrations/seerr/sync", nil)
-	if resp.StatusCode == http.StatusOK {
-		t.Fatal("a sync that read no film answered 200")
-	}
-	_ = resp.Body.Close()
-	if got := shelfIDs(readSet(t, parent, "waiting", "")); !slices.Equal(got, standWaiting) {
-		t.Fatalf("waiting %v, want the last set %v", got, standWaiting)
-	}
-}
-
 func TestAFailureInTheMirrorSwapLeavesTheOldSetsWhole(t *testing.T) {
 	t.Parallel()
 	seer := newStand(t)

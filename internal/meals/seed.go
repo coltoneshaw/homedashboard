@@ -122,8 +122,15 @@ func seedPlan(ctx context.Context, env *seed.Env, people map[string]int64) error
 			}
 			w.CookPersonID = &id
 		}
-		if err := savePlanned(ctx, env.DB, &w, env.Clock.Now()); err != nil {
+		planID, err := savePlanned(ctx, env.DB, &w, env.Clock.Now())
+		if err != nil {
 			return fmt.Errorf("meals: seed plan: %w", err)
+		}
+		if w.RecipeID != nil {
+			// The dinner's get-ahead steps go onto its day, as planning does.
+			if err := copyPrep(ctx, env.DB, planID, *w.RecipeID, on, env.Today, env.Clock.Now()); err != nil {
+				return fmt.Errorf("meals: seed plan: %w", err)
+			}
 		}
 	}
 	return nil
