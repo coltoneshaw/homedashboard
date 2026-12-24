@@ -83,6 +83,7 @@ export function NoticesAdmin() {
                       </Text>
                     </Stack>
                     <Button
+                      flex="none"
                       kind="quiet"
                       aria-label={`Take down: ${notice.title}`}
                       loading={clear.isPending && clear.variables === notice.id}
