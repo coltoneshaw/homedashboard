@@ -138,12 +138,12 @@ func TestFirstSyncMapsTheAwkwardRecipes(t *testing.T) {
 		firstName, firstText, qty0 string
 	}{
 		{"Weekend pancakes", 15, 90, 4, 3, 1, "Flour", "2 cups flour", "2"},
-		{"Garden soup", 0, 0, 1, 4, 0, "a good handful of parsley", "a good handful of parsley", ""},
+		{"Garden soup", 0, 0, 0, 4, 0, "a good handful of parsley", "a good handful of parsley", ""},
 	} {
 		t.Run(tc.title, func(t *testing.T) {
 			s := w.recipes(t)[tc.title]
 			r := read(t, w.env, s.ID, "")
-			if r.PrepMin != tc.prep || r.CookMin != tc.cook || r.Servings != tc.servings || len(r.Ingredients) != tc.ingredients {
+			if r.PrepMin != tc.prep || r.CookMin != tc.cook || !servesAs(r.Servings, tc.servings) || len(r.Ingredients) != tc.ingredients {
 				t.Errorf("%+v", r)
 			}
 			linked := 0
@@ -512,11 +512,12 @@ func TestAnArchivedRecipeKeepsNoPictures(t *testing.T) {
 	}
 }
 
-func TestAnUnparsedLineIsReadAtSyncAndScalesWithServings(t *testing.T) {
+func TestAnUnparsedLineIsReadAtSyncAndAFlatRecipeIsNotScaled(t *testing.T) {
 	t.Parallel()
 	w := newWorld(t, mealie.Token, "")
 	w.sync(t)
 	id := w.recipes(t)["Garden soup"].ID
+	// Garden soup does not say how many it serves, so servings asked change nothing.
 	r := read(t, w.env, id, "?servings=3")
 	type got struct{ name, text, qty, unit, note string }
 	have := make([]got, 0, len(r.Ingredients))
@@ -530,8 +531,8 @@ func TestAnUnparsedLineIsReadAtSyncAndScalesWithServings(t *testing.T) {
 	want := []got{
 		{"a good handful of parsley", "a good handful of parsley", "", "", ""},
 		{"whatever vegetables are left", "whatever vegetables are left", "", "", ""},
-		{"chopped carrots", "2 cups chopped carrots, peeled", "6", "cup", "peeled"},
-		{"tomatoes", "1 (14 oz) can tomatoes", "3", "can", "14 oz"},
+		{"chopped carrots", "2 cups chopped carrots, peeled", "2", "cup", "peeled"},
+		{"tomatoes", "1 (14 oz) can tomatoes", "1", "can", "14 oz"},
 	}
 	if !slices.Equal(have, want) {
 		t.Errorf("ingredients = %+v, want %+v", have, want)
@@ -558,4 +559,12 @@ func TestAKeptLineTheParserNowReadsIsFetchedOnceMore(t *testing.T) {
 	if q := read(t, w.env, id, "").Ingredients[2].Quantity; q == nil || *q != "2" {
 		t.Errorf("the carrots amount = %v, want 2", q)
 	}
+}
+
+// servesAs is whether a recipe's servings are want, where 0 is not known.
+func servesAs(got *int, want int) bool {
+	if want == 0 {
+		return got == nil
+	}
+	return got != nil && *got == want
 }

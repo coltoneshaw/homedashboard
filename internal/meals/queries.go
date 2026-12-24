@@ -10,12 +10,13 @@ import (
 
 // recipe is one row of meal_recipes.
 type recipe struct {
-	ID           int64
-	Title        string
-	Description  string
-	SourceID     *string
-	SourceAt     *time.Time
-	Servings     int
+	ID          int64
+	Title       string
+	Description string
+	SourceID    *string
+	SourceAt    *time.Time
+	// Servings is how many it makes; nil when the source does not say.
+	Servings     *int
 	PrepMin      int
 	CookMin      int
 	Note         string

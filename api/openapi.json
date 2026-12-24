@@ -210,6 +210,9 @@
           "isArranged": {
             "type": "boolean"
           },
+          "isLocked": {
+            "type": "boolean"
+          },
           "items": {
             "items": {
               "$ref": "#/components/schemas/BoardItem"
@@ -234,7 +237,8 @@
           "key",
           "isArranged",
           "items",
-          "canArrange"
+          "canArrange",
+          "isLocked"
         ],
         "type": "object"
       },
@@ -6076,7 +6080,6 @@
           }
         },
         "required": [
-          "baseServings",
           "ingredients",
           "steps",
           "prep",
@@ -6084,7 +6087,6 @@
           "title",
           "prepMin",
           "cookMin",
-          "servings",
           "note",
           "description"
         ],
@@ -6180,7 +6182,6 @@
           "title",
           "prepMin",
           "cookMin",
-          "servings",
           "note",
           "description"
         ],
@@ -15825,7 +15826,7 @@
     },
     "/meals/groceries/from-recipe": {
       "post": {
-        "description": "Needs an enrolled device, a signed-in person or a service token. A service token needs the write scope.\n\nAdds the recipe's ingredients, or the ones named in ingredientIds, to the list. Each is added as the list adds anything: an open item with the same name and unit grows by the amount, otherwise a new item is made. Adding the same recipe twice adds its amounts twice. Items made here carry the recipe and date; an item that already was on the list keeps its own. servings scales amounts that were read as numbers; a line kept as written is added as it is and named in unscaled. A line with no name is added under its own text, cut to 80 characters. It is all or nothing: ids the recipe no longer has (the source replaced it) answer 409 and add nothing, the screen reads the recipe again. A recipe that is gone or archived is 404; a list at its 200 open items is 409. Anyone at an enrolled screen may add; addedBy is the person signed in, absent at a bare wall.",
+        "description": "Needs an enrolled device, a signed-in person or a service token. A service token needs the write scope.\n\nAdds the recipe's ingredients, or the ones named in ingredientIds, to the list. Each is added as the list adds anything: an open item with the same name and unit grows by the amount, otherwise a new item is made. Adding the same recipe twice adds its amounts twice. Items made here carry the recipe and date; an item that already was on the list keeps its own. servings scales amounts that were read as numbers; a line kept as written is added as it is and named in unscaled. A line with no name is added under its own text, cut to 80 characters. It is all or nothing: ids the recipe no longer has (the source replaced it) answer 409 and add nothing, the screen reads the recipe again: that 409 has the problem type recipe_changed, the list-full one has none. A recipe that is gone or archived is 404; a list at its 200 open items is 409. A recipe with no ingredients answers 200 with no items. servings on a recipe that does not say how many it serves is 422 and adds nothing; left out, every line is added as written. servings equal to the recipe's own keeps every amount exact. Anyone at an enrolled screen may add; addedBy is the person signed in, absent at a bare wall.",
         "operationId": "add-meal-recipe-to-list",
         "requestBody": {
           "content": {
