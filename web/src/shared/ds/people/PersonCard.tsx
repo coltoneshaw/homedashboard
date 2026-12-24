@@ -80,21 +80,25 @@ export function PersonCard({
       </Stack>
     </Group>
   );
+  let opener = who;
+  if (onOpenPage) {
+    opener = (
+      <UnstyledButton aria-label={`Open ${name}'s page`} onClick={onOpenPage}>
+        {who}
+      </UnstyledButton>
+    );
+  } else if (onOpen) {
+    opener = (
+      <UnstyledButton aria-label={`Open ${name}'s list`} onClick={onOpen}>
+        {who}
+      </UnstyledButton>
+    );
+  }
   return (
     <Tile color={color} name={name}>
       {/* The name line sits close over the list: the list's room is the card's to give. */}
       <Stack gap="xs" flex={1} mih={0}>
-        {onOpenPage ? (
-          <UnstyledButton aria-label={`Open ${name}'s page`} onClick={onOpenPage}>
-            {who}
-          </UnstyledButton>
-        ) : onOpen ? (
-          <UnstyledButton aria-label={`Open ${name}'s list`} onClick={onOpen}>
-            {who}
-          </UnstyledButton>
-        ) : (
-          who
-        )}
+        {opener}
         {empty && todos.length === 0 ? <Text tone="quiet">{empty}</Text> : null}
         <FitList
           label={`${name}'s list`}
