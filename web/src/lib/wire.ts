@@ -299,6 +299,24 @@ export interface CalendarEventDetail {
    * and it stops after that many. Left out when it goes on or Repeats is left out.
    */
   repeatCount?: number /* int */;
+  /**
+   * SeenBy is who may see the event, from the rules a parent set on its
+   * calendar, so the screen never reads a rule.
+   */
+  seenBy: CalendarSeenBy;
+}
+/**
+ * CalendarSeenBy is who may see an event: everyone, the parents alone, or
+ * the parents and the people named. A parents' calendar a module locked
+ * reads as parents.
+ */
+export interface CalendarSeenBy {
+  audience: 'everyone' | 'parents' | 'people';
+  /**
+   * PersonIDs are who is named besides the parents, for people: only
+   * people in the family now, in the family's order. Empty otherwise.
+   */
+  personIds: number /* int64 */[];
 }
 /**
  * CalendarGuest is someone invited to an event.
@@ -599,7 +617,9 @@ export interface ChorePerson {
    * CanTick is whether this reader may tick this person's jobs, from the
    * rule the tick route enforces: a parent anyone's, a signed-in kid their
    * own, a screen with nobody signed in anyone's (it asks who first). False
-   * for a service token, a sign-in linked to no person and a locked screen.
+   * for a service token and a sign-in linked to no person. It is who may
+   * tick, not whether the screen is locked: a locked screen answers 423 and
+   * asks for a parent's PIN.
    */
   canTick: boolean;
   /**

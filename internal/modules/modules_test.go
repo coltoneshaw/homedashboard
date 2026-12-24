@@ -626,3 +626,51 @@ func TestEverySecretHasANameAndALabel(t *testing.T) {
 
 // secretName is the pattern of the typed-key route's {name}.
 var secretName = regexp.MustCompile(`^[A-Z][A-Z0-9_]{0,39}$`)
+
+// The settings a module sends every reader are a short, declared list, and
+// each key on it is one the module keeps: a key that is misspelled or gone
+// would be a promise about nothing. A module's settings are read and written
+// by its <name>Settings.ts on the frontend.
+func TestEveryOpenSettingIsOneTheModuleKeeps(t *testing.T) {
+	t.Parallel()
+	all := modules.New(home.Deps{}).All()
+	for i := range all {
+		m := &all[i]
+		if slices.Contains(m.OpenSettings, "") || len(slices.Compact(slices.Sorted(slices.Values(m.OpenSettings)))) != len(m.OpenSettings) {
+			t.Errorf("%s: a setting is empty or listed twice: %v", m.ID, m.OpenSettings)
+		}
+		for _, key := range m.OpenSettings {
+			t.Run(m.ID+"/"+key, func(t *testing.T) {
+				t.Parallel()
+				everySettings, err := filepath.Glob("../../web/src/modules/*/*Settings.ts")
+				var files []string
+				for _, path := range everySettings {
+					if filepath.Base(filepath.Dir(path)) == m.ID {
+						files = append(files, path)
+					}
+				}
+				found := false
+				for _, path := range files {
+					src, err := os.ReadFile(path)
+					if err != nil {
+						t.Fatal(err)
+					}
+					found = found || strings.Contains(string(src), key)
+				}
+				if err != nil || !found {
+					t.Fatalf("%s: no <name>Settings.ts of the module names %q (%v)", m.ID, key, err)
+				}
+			})
+		}
+	}
+}
+
+// A module that lists nothing sends no setting to anyone but a parent, and
+// Idle's album, a thing a parent can hide, is never listed.
+func TestIdleKeepsItsSettingsClosed(t *testing.T) {
+	t.Parallel()
+	idle, ok := modules.New(home.Deps{}).Find("idle")
+	if !ok || len(idle.OpenSettings) != 0 {
+		t.Fatalf("idle lists %v as everyone's", idle.OpenSettings)
+	}
+}

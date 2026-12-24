@@ -32,7 +32,7 @@ type gate struct {
 }
 
 // gateOf is the gate for one module's sources.
-func (r *Registry) gateOf(m Module) gate { return gate{r: r, module: m.ID, core: m.Core} }
+func (r *Registry) gateOf(m *Module) gate { return gate{r: r, module: m.ID, core: m.Core} }
 
 // The wrappers below are what connect gathers. A core module is always on,
 // so its sources are gathered as they are.

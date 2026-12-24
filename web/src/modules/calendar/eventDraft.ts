@@ -1,3 +1,4 @@
+import { remember, remembered } from '@/lib/remembered';
 import { addDays, dayOf, daysBetween, instantOf, minutesOf } from '@/lib/dates';
 import type { Day } from '@/lib/dates';
 import type { CalendarEvent, CalendarEventInput, CalendarFeed } from '@/lib/wire';
@@ -161,12 +162,7 @@ else the first. Kept on this screen only, for convenience: a screen that
 cannot keep it just starts at the first.
 */
 export function startingFeed(choices: readonly { value: string }[]): string {
-  let kept: string | null = null;
-  try {
-    kept = localStorage.getItem(LAST_FEED);
-  } catch {
-    kept = null;
-  }
+  const kept = remembered(LAST_FEED);
   return choices.find((choice) => choice.value === kept)?.value ?? choices[0]?.value ?? '';
 }
 
@@ -174,11 +170,7 @@ export function startingFeed(choices: readonly { value: string }[]): string {
 Remembers the calendar just added to, on this screen.
 */
 export function keepFeed(feedId: string) {
-  try {
-    localStorage.setItem(LAST_FEED, feedId);
-  } catch {
-    // A screen that cannot keep it starts at the first calendar next time.
-  }
+  remember(LAST_FEED, feedId);
 }
 
 /**
