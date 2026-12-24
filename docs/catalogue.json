@@ -71,7 +71,9 @@
           ],
           "isPersonal": false,
           "isParentsOnly": false,
-          "notices": []
+          "notices": [
+            "calendar.leave"
+          ]
         },
         {
           "id": "calendar.week",

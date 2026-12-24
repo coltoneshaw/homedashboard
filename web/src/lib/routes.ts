@@ -71,6 +71,9 @@ import type {
   GoalList,
   GoalNew,
   GoalSeriesList,
+  GoalSkip,
+  GoalSkipInput,
+  GoalSkipList,
   GoalSourceCheck,
   GoalSourcePick,
   GoalStepSet,
@@ -240,6 +243,9 @@ export interface Routes {
   'DELETE /goal-entries/{id}': { path: { id: number }; response: GoalEntry };
   'GET /goal-series': { query: { ids: string; span?: 'period' | 'year' | 'all' }; response: GoalSeriesList };
   'GET /goal-series/{id}': { path: { id: number }; query?: { span?: 'period' | 'year' | 'all' }; response: GoalDetail };
+  'GET /goal-skips': { query: { goalId: number }; response: GoalSkipList };
+  'POST /goal-skips': { body: GoalSkipInput; response: GoalSkip };
+  'DELETE /goal-skips/{id}': { path: { id: number }; response: void };
   'GET /goal-types': { response: GoalTypeList };
   'POST /goal-types/{key}/check': { path: { key: string }; body: GoalSourcePick; response: GoalSourceCheck };
   'GET /goal-types/{key}/fields/{field}/choices': { path: { field: string; key: string }; response: GoalChoiceList };
@@ -428,6 +434,8 @@ export const routeTopics: { readonly [R in keyof Routes]?: readonly string[] } =
   'DELETE /goal-containers/{id}/put-away': ['goals', 'todos', 'people'],
   'PUT /goal-containers/{id}/put-away': ['goals', 'todos', 'people'],
   'DELETE /goal-entries/{id}': ['goals', 'todos', 'people'],
+  'POST /goal-skips': ['goals', 'todos', 'people'],
+  'DELETE /goal-skips/{id}': ['goals', 'todos', 'people'],
   'POST /goals': ['goals', 'todos', 'people'],
   'DELETE /goals/{id}': ['goals', 'todos', 'people'],
   'PATCH /goals/{id}': ['goals', 'todos', 'people'],
