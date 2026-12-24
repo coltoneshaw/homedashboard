@@ -12,9 +12,9 @@ import (
 	"github.com/coltoneshaw/homedashboard/internal/store"
 )
 
-// Every query on Goals' own tables (00034_goals.sql, 00088_goal_sources.sql):
-// goal_containers, goals, goal_people, goal_tracks, goal_steps, goal_entries
-// and goal_sources. Each runs through
+// Every query on Goals' own tables (00034_goals.sql, 00088_goal_sources.sql,
+// 00089_goal_skips.sql): goal_containers, goals, goal_people, goal_tracks,
+// goal_steps, goal_entries, goal_sources and goal_skips. Each runs through
 // the store's helpers (docs/sql.md), takes a store.Querier so it works alone
 // or inside db.InTx, and is handed the time it writes and the day it reads:
 // nothing here reads a clock. No query joins a platform table; the service
@@ -715,4 +715,55 @@ func restoreSuperseded(ctx context.Context, q store.Querier, fedID int64, at tim
 func goalsWithSourceOf(ctx context.Context, q store.Querier, module string) ([]int64, error) {
 	return store.QueryAll(ctx, q, "list goals with a source of a module", store.Value[int64], `
 		SELECT goal_id FROM goal_sources WHERE module = $1 AND ended_on IS NULL ORDER BY goal_id`, module)
+}
+
+// skipRow is one goal_skips row: a window of a goal that is not time for it.
+type skipRow struct {
+	ID          int64
+	GoalID      int64
+	PersonID    *int64 // nil: everyone on the goal
+	FromOn      dates.Date
+	ToOn        dates.Date
+	Kind        string // skip or paused
+	Reason      string
+	CreatedByID *int64
+	CreatedAt   time.Time
+}
+
+const skipColumns = `id, goal_id, person_id, from_on, to_on, kind, reason, created_by_id, created_at`
+
+func scanSkip(row store.Row) (skipRow, error) {
+	var r skipRow
+	err := row.Scan(&r.ID, &r.GoalID, &r.PersonID, &r.FromOn, &r.ToOn, &r.Kind, &r.Reason, &r.CreatedByID, &r.CreatedAt)
+	return r, err
+}
+
+// insertSkip writes a parent's skip of one window. The same goal, person and
+// window twice is store.ErrConflict.
+func insertSkip(ctx context.Context, q store.Querier, r skipRow, at time.Time) (skipRow, error) {
+	return store.QueryOne(ctx, q, fmt.Sprintf("insert goal %d skip", r.GoalID), scanSkip, `
+		INSERT INTO goal_skips (goal_id, person_id, from_on, to_on, kind, reason, created_by_id, created_at)
+		VALUES ($1, $2, $3, $4, 'skip', $5, $6, $7)
+		RETURNING `+skipColumns,
+		r.GoalID, r.PersonID, r.FromOn, r.ToOn, r.Reason, r.CreatedByID, at)
+}
+
+// getSkip reads one skip.
+func getSkip(ctx context.Context, q store.Querier, id int64) (skipRow, error) {
+	return store.QueryOne(ctx, q, fmt.Sprintf("get goal skip %d", id), scanSkip, `
+		SELECT `+skipColumns+` FROM goal_skips WHERE id = $1`, id)
+}
+
+// deleteSkip removes a skip.
+func deleteSkip(ctx context.Context, q store.Querier, id int64) error {
+	return store.ExecOne(ctx, q, fmt.Sprintf("delete goal skip %d", id), `
+		DELETE FROM goal_skips WHERE id = $1`, id)
+}
+
+// listSkips reads the skips of the goals named, by goal and first day.
+func listSkips(ctx context.Context, q store.Querier, goalIDs []int64) ([]skipRow, error) {
+	return store.QueryAll(ctx, q, "list goal skips", scanSkip, `
+		SELECT `+skipColumns+` FROM goal_skips
+		WHERE goal_id = ANY($1::bigint[])
+		ORDER BY goal_id, from_on, id`, goalIDs)
 }

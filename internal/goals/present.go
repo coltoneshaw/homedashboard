@@ -630,7 +630,7 @@ func longRecord(g *scoredGoal, t *scoredTrack, n int) []score.Mark {
 		return nil
 	}
 	var marks []score.Mark
-	for _, st := range score.Within(g.def, t.trk, g.kSteps, t.kEntries, nil, nil, g.row.StartOn, last) {
+	for _, st := range score.Within(g.def, t.trk, g.kSteps, t.kEntries, nil, t.allSkips(), g.row.StartOn, last) {
 		marks = append(marks, st.Marks...)
 	}
 	if len(marks) > n {
@@ -832,7 +832,7 @@ func pointsOf(g *scoredGoal, t *scoredTrack, from, to dates.Date, withDue bool) 
 				p.Fraction = fraction(pointPerMille(g, t, value))
 			}
 			if withDue {
-				due := score.Score(g.def, t.trk, g.kSteps, t.kEntries, nil, nil, day).Due
+				due := score.Score(g.def, t.trk, g.kSteps, t.kEntries, nil, t.allSkips(), day).Due
 				p.DueMilli = kit.Ptr(due.Reveal())
 			}
 			out = append(out, p)

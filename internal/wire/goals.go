@@ -326,6 +326,9 @@ type GoalDetail struct {
 	Why    string       `json:"why"`
 	Steps  []GoalStep   `json:"steps"`
 	People []GoalPerson `json:"people"`
+	// Skips are the goal's windows that are not time for it, by first day:
+	// a parent's skips and paused gaps. Time away is not listed.
+	Skips []GoalSkip `json:"skips"`
 	// Before is the goal this one repeats or replaced; left out for the
 	// first of a series.
 	Before *GoalNeighbor `json:"before,omitempty"`
