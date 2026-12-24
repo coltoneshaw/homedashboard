@@ -113,6 +113,7 @@ export { CountStrip } from './progress/CountStrip';
 export { Ladder } from './progress/Ladder';
 export { MarkRow } from './progress/MarkRow';
 export { PaceBar } from './progress/PaceBar';
+export { ValueBars } from './progress/ValueBars';
 export { Ring } from './progress/Ring';
 export { Segments } from './progress/Segments';
 export { StepList } from './progress/StepList';
