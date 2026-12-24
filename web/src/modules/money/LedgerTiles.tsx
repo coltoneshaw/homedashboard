@@ -1,5 +1,6 @@
 import { Box, Group, Stack } from '@mantine/core';
 import { MoreForParentsLine, WidgetTile } from '@/shared/board';
+import type { TileSize } from '@/shared/ds';
 import { FitList, Notice, Text, TextLink } from '@/shared/ds';
 import { weekdayShortDay } from '@/lib/dates';
 import type { MoneyComing, MoneyComingItem } from '@/lib/wire';
@@ -9,7 +10,7 @@ import { useComing, useReview } from './useLedger';
 /**
 What waits for a parent in the budget app: transactions to approve and ones with no category, and the way into the app.
 */
-export function WaitingTile() {
+export function WaitingTile({ size }: { size?: TileSize }) {
   const review = useReview();
   return (
     <WidgetTile label="Waiting for a parent" owner="family" query={review}>
@@ -26,7 +27,9 @@ export function WaitingTile() {
               <Notice
                 kind="empty"
                 title="Nothing waiting"
-                detail="Nothing to approve and nothing without a category."
+                {...(size === '1x1'
+                  ? {}
+                  : { detail: 'Nothing to approve and nothing without a category.' })}
               />
               {more}
             </Stack>

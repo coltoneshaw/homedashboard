@@ -8,6 +8,7 @@ middle and a foot for the quiet way out. Nothing on it is the household's.
 export function Frame({ children, foot }: { children: ReactNode; foot?: ReactNode }) {
   return (
     <Box
+      component="main"
       style={{
         minHeight: '100vh',
         display: 'grid',

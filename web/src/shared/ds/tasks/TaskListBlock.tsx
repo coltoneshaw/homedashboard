@@ -26,6 +26,10 @@ interface ListTask {
   */
   stars?: number;
   isDone: boolean;
+  /**
+  The row is not this reader's to change: drawn with the small lock and not pressable.
+  */
+  isLocked?: boolean;
 }
 
 interface TaskListBlockProperties {
@@ -110,7 +114,9 @@ export function TaskListBlock({
         noun={noun}
         items={tasks}
         keyOf={(task) => task.id}
-        signature={tasks.map((task) => task.detail ?? task.due ?? '').join('|')}
+        signature={tasks
+          .map((task) => `${task.detail ?? task.due ?? ''}${task.isLocked ? ':locked' : ''}`)
+          .join('|')}
         {...(onOpen ? { onMore: onOpen } : {})}
       >
         {(task) => (
@@ -120,6 +126,7 @@ export function TaskListBlock({
             onChange={(isDone) => {
               onToggle(task.id, isDone);
             }}
+            {...(task.isLocked && { isLocked: true })}
             {...detailOf(task)}
             {...(task.stars
               ? {
