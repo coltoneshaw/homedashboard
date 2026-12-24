@@ -1,0 +1,134 @@
+package house
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"net/http"
+	"net/url"
+	"strings"
+
+	"github.com/coltoneshaw/homedashboard/internal/outside"
+)
+
+// The Home Assistant REST API (https://developers.home-assistant.io/docs/api/rest/),
+// all under {address}/api:
+//
+//	GET  /config                        proves the token; the house's own settings
+//	GET  /states                        every Entity, with its attributes
+//	POST /template                      the areas, by one template
+//	POST /services/{domain}/{service}   a change
+//
+// The token goes in the Authorization header and nowhere else.
+
+// hub is Home Assistant as the module needs it. It is the one place that
+// knows the REST API, so a different way in (the websocket, another
+// controller) is a different hub.
+type hub struct {
+	conn *outside.Conn
+	root string
+}
+
+// newHub makes a hub from a connection, refusing an address that is not a
+// plain http or https one.
+func newHub(conn *outside.Conn) (hub, error) {
+	raw := strings.TrimRight(strings.TrimSpace(conn.Setting("address")), "/")
+	u, err := url.Parse(raw)
+	if err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" ||
+		u.User != nil || u.RawQuery != "" || u.Fragment != "" {
+		return hub{}, fmt.Errorf("house: the home assistant address is not an http or https address: %w", outside.ErrNotConfigured)
+	}
+	return hub{conn: conn, root: raw}, nil
+}
+
+// Entity is one thing Home Assistant knows, as the module reads it and as
+// the stand-in (internal/mock/homeassistant) says it.
+type Entity struct {
+	ID    string `json:"entity_id"`
+	State string `json:"state"`
+	Attrs struct {
+		Name        string   `json:"friendly_name"`
+		Target      *float64 `json:"temperature"`
+		MinutesLeft *float64 `json:"minutes_left"`
+		Current     *float64 `json:"current_temperature"`
+		Volume      *float64 `json:"volume_level"`
+		Title       string   `json:"media_title"`
+		Artist      string   `json:"media_artist"`
+		DeviceClass string   `json:"device_class"`
+	} `json:"attributes"`
+}
+
+// call is a request to Home Assistant with the token. Redirects stay on the
+// host the parent typed, since the token is sent in a header that a redirect
+// carries.
+func (h hub) call(method, path string, body any) outside.Call {
+	token := h.conn.Secret("TOKEN")
+	return outside.Call{
+		Method:   method,
+		URL:      h.root + "/api" + path,
+		Bearer:   token,
+		Body:     body,
+		Redact:   []outside.Secret{token},
+		SameHost: true,
+	}
+}
+
+// ping asks whether the token is good.
+func (h hub) ping(ctx context.Context) error {
+	var answer struct {
+		Version string `json:"version"`
+	}
+	if err := h.conn.JSON(ctx, h.call(http.MethodGet, "/config", nil), &answer); err != nil {
+		return fmt.Errorf("house: ask home assistant: %w", refused(err))
+	}
+	return nil
+}
+
+// states is every Entity Home Assistant has.
+func (h hub) states(ctx context.Context) ([]Entity, error) {
+	var all []Entity
+	if err := h.conn.JSON(ctx, h.call(http.MethodGet, "/states", nil), &all); err != nil {
+		return nil, fmt.Errorf("house: read states: %w", refused(err))
+	}
+	return all, nil
+}
+
+// areaTemplate is the one template that names the area of each light and
+// speaker.
+const areaTemplate = `{% set ns = namespace(m={}) %}` +
+	`{% for s in states.light | list + states.media_player | list %}{% set ns.m = dict(ns.m, **{s.entity_id: area_name(s.entity_id)}) %}{% endfor %}` +
+	`{{ ns.m | tojson }}`
+
+// areas is the area of each light and speaker that has one, by Entity id.
+func (h hub) areas(ctx context.Context) (map[string]string, error) {
+	var named map[string]*string
+	call := h.call(http.MethodPost, "/template", map[string]string{"template": areaTemplate})
+	if err := h.conn.JSON(ctx, call, &named); err != nil {
+		return nil, fmt.Errorf("house: read areas: %w", refused(err))
+	}
+	out := make(map[string]string, len(named))
+	for id, area := range named {
+		if area != nil && strings.TrimSpace(*area) != "" {
+			out[id] = *area
+		}
+	}
+	return out, nil
+}
+
+// do runs one service: light.turn_on, lock.unlock, climate.set_temperature.
+func (h hub) do(ctx context.Context, domain, service string, data map[string]any) error {
+	var changed []Entity
+	if err := h.conn.JSON(ctx, h.call(http.MethodPost, "/services/"+domain+"/"+service, data), &changed); err != nil {
+		return fmt.Errorf("house: %s.%s: %w", domain, service, refused(err))
+	}
+	return nil
+}
+
+// refused says a token Home Assistant turned away, in the words Admin has
+// for a connection that has to be made again.
+func refused(err error) error {
+	if errors.Is(err, outside.ErrRefused) {
+		return fmt.Errorf("%w: %w", err, outside.ErrRevoked)
+	}
+	return err
+}

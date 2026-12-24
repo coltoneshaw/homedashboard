@@ -1943,6 +1943,185 @@ export interface GoalStepSet {
 }
 
 //////////
+// source: house.go
+
+/**
+ * HouseLight is one light, as Home Assistant last said it.
+ */
+export interface HouseLight {
+  /**
+   * ID is Home Assistant's name for it, such as light.kitchen_ceiling.
+   */
+  id: string;
+  name: string;
+  /**
+   * Room is the room's name; a light Home Assistant has put in no area is
+   * in "Other". RoomID is its address in PUT /house/rooms/{id}/lights.
+   */
+  room: string;
+  roomId: string;
+  isOn: boolean;
+  /**
+   * NeedsPin says changing it takes a parent's PIN. A parent chooses.
+   */
+  needsPin: boolean;
+}
+/**
+ * HouseScene is one tap that sets the house. The server cannot know what a
+ * Home Assistant scene does, so it carries only whether running it takes a
+ * parent's PIN, which a parent chooses and which starts on.
+ */
+export interface HouseScene {
+  id: string;
+  name: string;
+  needsPin: boolean;
+}
+/**
+ * HouseSpeaker is a speaker and what is on it. Track and artist are left
+ * out when nothing is loaded.
+ */
+export interface HouseSpeaker {
+  id: string;
+  name: string;
+  room: string;
+  isPlaying: boolean;
+  track?: string;
+  artist?: string;
+  volume: number /* int */;
+  needsPin: boolean;
+}
+/**
+ * HouseCamera is a camera. No picture is sent: the address of a camera never
+ * leaves the server.
+ */
+export interface HouseCamera {
+  id: string;
+  name: string;
+}
+/**
+ * HouseDoor is a door lock.
+ */
+export interface HouseDoor {
+  id: string;
+  name: string;
+  isLocked: boolean;
+  needsPin: boolean;
+}
+/**
+ * HouseGarage is the garage door.
+ */
+export interface HouseGarage {
+  id: string;
+  isOpen: boolean;
+  needsPin: boolean;
+}
+/**
+ * HouseThermostat is the heating: what it is inside and where it is set.
+ */
+export interface HouseThermostat {
+  id: string;
+  current: number /* int */;
+  target: number /* int */;
+  needsPin: boolean;
+}
+/**
+ * HouseLaundry is the washer and the dryer, read and never changed here.
+ */
+export interface HouseLaundry {
+  /**
+   * IsWasherWaiting says a wash is done and waits to be emptied.
+   */
+  isWasherWaiting: boolean;
+  isDryerRunning: boolean;
+  /**
+   * MinutesLeft is how long the dryer has to go; left out when it is not
+   * running or does not say.
+   */
+  minutesLeft?: number /* int */;
+}
+/**
+ * HouseBins says whether the bins are at the curb.
+ */
+export interface HouseBins {
+  areOut: boolean;
+}
+/**
+ * HouseSignals is what a family checks on the way out or up to bed.
+ */
+export interface HouseSignals {
+  doors: HouseDoor[];
+  /**
+   * Garage is left out when the house has none.
+   */
+  garage?: HouseGarage;
+  /**
+   * Thermostat is left out when the house has none.
+   */
+  thermostat?: HouseThermostat;
+  /**
+   * LightsLeftOn is how many lights are on.
+   */
+  lightsLeftOn: number /* int */;
+}
+/**
+ * House is the house as the screens draw it, from what Home Assistant last
+ * said. A house that has not been read yet has isConnected false and every
+ * list empty; that is an answer, not a refusal.
+ */
+export interface House {
+  isConnected: boolean;
+  lights: HouseLight[];
+  scenes: HouseScene[];
+  speakers: HouseSpeaker[];
+  cameras: HouseCamera[];
+  signals: HouseSignals;
+  /**
+   * Laundry and Bins are read from Home Assistant's sensors and never
+   * changed here.
+   */
+  laundry: HouseLaundry;
+  bins: HouseBins;
+}
+/**
+ * HouseSwitch turns a light, or every light in a room, on or off.
+ */
+export interface HouseSwitch {
+  isOn: boolean;
+}
+/**
+ * HouseSpeakerInput changes a speaker. Send what changes: play or pause, the
+ * volume, or both.
+ */
+export interface HouseSpeakerInput {
+  isPlaying?: boolean;
+  volume?: number /* int */;
+}
+/**
+ * HouseLockInput locks or unlocks a door.
+ */
+export interface HouseLockInput {
+  isLocked: boolean;
+}
+/**
+ * HouseGarageInput opens or closes the garage.
+ */
+export interface HouseGarageInput {
+  isOpen: boolean;
+}
+/**
+ * HouseThermostatInput sets the heating.
+ */
+export interface HouseThermostatInput {
+  target: number /* int */;
+}
+/**
+ * HouseThingInput says whether changing a thing asks for a parent's PIN.
+ */
+export interface HouseThingInput {
+  needsPin: boolean;
+}
+
+//////////
 // source: idle.go
 
 /**
