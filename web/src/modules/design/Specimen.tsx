@@ -1,4 +1,4 @@
-import { Code, Spoiler, Stack } from '@mantine/core';
+import { Box, Code, Spoiler, Stack } from '@mantine/core';
 import type { ReactNode } from 'react';
 import { Text, Title } from '@/shared/ds';
 import { usage } from './usage';
@@ -26,14 +26,17 @@ export function Specimen({ name, use, children }: SpecimenProperties) {
   const [imported = name] = name.split(/[ ,]/, 1);
   const source = `import { ${imported} } from '@/shared/ds';`;
   return (
-    <Stack gap="sm">
+    <Stack gap="sm" miw={0}>
       <Stack gap={0}>
         <Title order={4}>{name}</Title>
         <Text size="sm" tone="quiet">
           {use}
         </Text>
       </Stack>
-      {children}
+      {/* A specimen wider than the screen (a header with three long pills) scrolls in its own box, never the page. */}
+      <Box miw={0} maw="100%" style={{ overflowX: 'auto' }}>
+        <Stack gap="sm">{children}</Stack>
+      </Box>
       <Spoiler maxHeight={0} showLabel="Show code" hideLabel="Hide code">
         <Code block style={{ whiteSpace: 'pre-wrap' }}>{`${source}\n\n${snippet}`}</Code>
       </Spoiler>
