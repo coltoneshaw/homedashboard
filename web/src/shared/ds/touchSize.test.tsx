@@ -66,6 +66,27 @@ describe('touch size', () => {
     expect(find()).toHaveClass(mark);
   });
 
+  // A locked part is not pressable, so it is given no press area.
+  it.each([
+    {
+      name: 'a locked step',
+      ui: (
+        <DinnerMarks prep={[{ note: 'Thaw', isDone: false, isLocked: true }]} onPrepToggle={noop} />
+      ),
+    },
+    {
+      name: 'a locked pill',
+      ui: <AheadPill note="Buy buns" isDone={false} isLocked onToggle={noop} />,
+    },
+  ])('$name has no press class and is no checkbox', ({ ui }) => {
+    const { container } = renderUi(ui);
+    expect(screen.queryByRole('checkbox')).toBeNull();
+    expect(
+      container.querySelector('[class*="press"], [class*="hit"], [class*="step"], [class*="pill"]'),
+    ).toBeNull();
+    expect(screen.getByLabelText('Locked')).toBeInTheDocument();
+  });
+
   // jsdom draws no CSS, so the rules themselves are read from the files the classes come from.
   it('presses at touch size under a coarse pointer and on a wall, a mouse size otherwise', () => {
     const css = source('internal/press.module.css');
