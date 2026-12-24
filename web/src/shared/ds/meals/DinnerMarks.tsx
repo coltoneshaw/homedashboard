@@ -1,4 +1,6 @@
 import { Group, UnstyledButton } from '@mantine/core';
+import { IconLock } from '@tabler/icons-react';
+import { Icon } from '../base/Icon';
 import { Text } from '../base/Text';
 import { PersonAvatar } from '../people/PersonAvatar';
 import { pick } from '../internal/pick';
@@ -76,7 +78,17 @@ export function DinnerMarks({
       {prep.map((step, index) => {
         const words = prepWords(step);
         const tone = step.isDone ? 'quiet' : 'attention';
-        if (!onPrepToggle || step.isLocked) {
+        if (step.isLocked) {
+          return (
+            <Group key={index} gap="xs" wrap="nowrap" align="center">
+              <Icon of={IconLock} size="sm" tone="quiet" label="Locked" />
+              <Text size="sm" tone="quiet">
+                {words}
+              </Text>
+            </Group>
+          );
+        }
+        if (!onPrepToggle) {
           return (
             <Text key={index} size="sm" tone={tone}>
               {words}

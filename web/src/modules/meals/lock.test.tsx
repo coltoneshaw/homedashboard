@@ -58,6 +58,7 @@ describe('a get-ahead step this reader may not tick', () => {
     renderModule(mealsModule, { at: '/meals', api: locked.api, who: 'kid' });
     expect(await screen.findByText('Start')).toBeVisible();
     expect(screen.queryByRole('checkbox', { name: 'Start' })).toBeNull();
+    expect(screen.getByRole('img', { name: 'Locked' })).toBeVisible();
     await userEvent.click(screen.getByText('Start'));
     expect(locked.sent).toEqual([]);
   });
@@ -71,6 +72,7 @@ describe('a get-ahead step this reader may not tick', () => {
     const sheet = await screen.findByRole('dialog');
     expect(await within(sheet).findByText('Start')).toBeVisible();
     expect(within(sheet).queryByRole('checkbox', { name: /Start/ })).toBeNull();
+    expect(within(sheet).getByRole('img', { name: 'Locked' })).toBeVisible();
     expect(locked.sent).toEqual([]);
   });
 
