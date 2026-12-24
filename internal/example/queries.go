@@ -24,13 +24,14 @@ func scanPlant(row store.Row) (plantRow, error) {
 	return p, err
 }
 
-// stockPlants takes stock: the three starting plants are there, watered at
-// the given time and looked after by the family. Plants a parent added stay
-// as they are. Two copies starting together do the same thing twice.
+// stockPlants takes stock: the three starting plants are there. One that is
+// already there is left exactly as it is, so a copy starting never undoes what
+// another copy or the family did. Two copies starting together add each plant
+// once.
 func stockPlants(ctx context.Context, q store.Querier, at time.Time) error {
 	return store.Exec(ctx, q, "stock the example plants", `
 INSERT INTO example_plants (name, watered_at) SELECT name, $1 FROM unnest(ARRAY['Fern', 'Basil', 'Fig']) AS name
-ON CONFLICT (name) DO UPDATE SET watered_at = EXCLUDED.watered_at, owner_id = NULL`, at)
+ON CONFLICT (name) DO NOTHING`, at)
 }
 
 // listPlants is every plant, by name.

@@ -49,7 +49,7 @@ What the platform does for you, so do not do it yourself:
 
 ## 3. Keeping data
 
-The example holds its plants in memory so that it adds no table. A real module keeps rows, and the order is always the same. The notices are the worked example, end to end:
+The example keeps its plants in `example_plants` and `example_waterings`. A real module keeps rows, and the order is always the same. The notices are the worked example, end to end:
 
 | Step | Rule | Notices did it in |
 |---|---|---|
@@ -463,11 +463,13 @@ Several copies of the server may run on one database (a rolling deploy, a replac
 
 - **State another copy must agree on lives in Postgres.** A row, a unique key, a sequence. Memory is for caches that may be stale (a picture, a feed, a name looked up) and for one-at-a-time calls to an outside system, where the worst a second copy does is call once more. A "what is in flight" map is a cache; an "is this done" flag is state.
 - **A limit that protects the household counts in Postgres.** PIN tries, a setup code's guesses, money: a copy that counts alone lets a burst through. A limit that only spares an outside system (a search allowance) may be per copy.
-- **A job may run on another copy than the one that took the write.** Hand work to a job through a row or an event, never through a field on the service. The job leader runs the timer jobs on one copy at a time, and a handoff can overlap one run for a moment, so a job must also be safe when two runs overlap: conditional writes, unique keys, or a lock by name (`store.LockName`).
+- **A job may run on another copy than the one that took the write.** Hand work to a job through a row or an event, never through a field on the service. Once the job leader is on main one copy runs the timer jobs at a time (until then every copy does), and a handoff can overlap one run for a moment, so a job must be safe when two runs overlap: conditional writes, unique keys, or a lock by name (the store's lock helper, which comes with the job leader's change).
 - **Order by Postgres, not by a clock.** Two copies' clocks differ. "Done after this began" is a sequence's number, not a time; a time is for what a person reads.
 - **`Start` and `Stop` touch this process only.** A cache, a connection, a flag of this copy. The module's rows are not theirs to reset.
-- **A sink does no I/O** and may hear events from every copy.
+- **A sink does no I/O** and, once the bus bridge is built, hears events from every copy. Today an event does not cross to another copy (`docs/testing.md`).
 - **Rolling deploys run the old binary on the new schema for a while.** Rename or drop a column in two releases: add, then remove.
 - **A direct Postgres connection.** The server holds connections of its own outside the pool (locks, listening). A transaction-mode pooler between it and Postgres breaks them without an error. `DATABASE_URL` is a direct address.
+
+These are what new code does, not yet what all of main does. Still owed by later slices: the setup code and its guess windows and the PIN gate's guesses in flight are per process, the event bus does not cross copies, one-copy-runs-the-jobs and the sync lock are in review, and the Movies answer guard is in memory until its slice lands.
 
 The example module shows the first rule: its plants, their owners and the days they were watered on are the rows of `example_plants` and `example_waterings` (`queries.go`). Only the almanac's tip, a cache, and whether this copy has the module started stay in memory. `TestAPlantAddedOnOneCopyIsThereOnTheOther` holds it to that.

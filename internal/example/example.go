@@ -150,9 +150,10 @@ type Service struct {
 func New(deps home.Deps) *Service { return &Service{deps: deps} }
 
 // Start is called when the module comes on: at boot, and when a parent
-// switches it on. Here it takes stock of the plants, in the table, which
-// another copy starting at the same moment does just as safely; a real module
-// might open a connection or warm a cache.
+// switches it on. Here it adds the starting plants that are missing, in the
+// table, and changes none that are there: another copy starting at the same
+// moment does just as safely, and nothing another copy did is undone. A real
+// module might open a connection or warm a cache.
 func (s *Service) Start(ctx context.Context) error {
 	// Taking stock is not a watering: no day is added, and none is lost.
 	if err := stockPlants(ctx, s.deps.DB, s.deps.Clock.Now()); err != nil {
