@@ -29,10 +29,10 @@ describe('a job row and who may change it', () => {
       isLocked: false,
     },
     {
-      what: 'a done job from an earlier day, own',
+      what: 'a done job the reader may not take back (the screen says no reason)',
       job: { isDone: true, canUntick: false },
       note: undefined,
-      name: /^Feed the cat, Only a parent can undo/,
+      name: /^Feed the cat(?!,)/,
       isLocked: true,
     },
     {

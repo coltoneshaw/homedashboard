@@ -23,7 +23,7 @@ interface JobRowProperties {
   */
   isPlain?: boolean;
   /**
-  Says an open row is not this reader's to tick, and why: "Fi's job". The server's `canTick` decides; the row is drawn locked. A done row is locked by the job's own `canUntick`, with this note or "Only a parent can undo".
+  Says an open row is not this reader's to tick, and why: "Fi's job". The server's `canTick` decides; the row is drawn locked. A done row is locked by the job's own `canUntick` alone, with this note only when the caller gives one (whose job it is), never a reason of its own.
   */
   lockedNote?: string | undefined;
 }
@@ -55,14 +55,6 @@ function WeekSquares({ days }: { days: readonly boolean[] }) {
 }
 
 /**
-Why a done row is locked, if it is: the server's canUntick says whether this reader may take the tick back.
-*/
-function undoNote(job: ChoreItem, lockedNote: string | undefined): string | undefined {
-  if (job.canUntick) return undefined;
-  return lockedNote ?? 'Only a parent can undo';
-}
-
-/**
 One job: its tick, its title, a daily job's week as squares, and its stars, yellow while the job is open.
 */
 export function JobRow({
@@ -76,14 +68,16 @@ export function JobRow({
 }: JobRowProperties) {
   const isLate = job.due === 'late' && !job.isDone;
   // A done row answers to its own canUntick alone; an open one to the person's canTick.
-  const note = job.isDone ? undoNote(job, lockedNote) : lockedNote;
+  // An open row is locked by the person's canTick; a done row only by its own canUntick. The screen
+  // says nothing of why a tick cannot be taken back: the server has several reasons and says its own.
+  const isLocked = job.isDone ? !job.canUntick : lockedNote !== undefined;
   return (
     <TickRow
       label={job.title}
       isDone={job.isDone}
       onChange={onTick}
       size={size}
-      {...(note !== undefined && { isLocked: true, lockedNote: note })}
+      {...(isLocked && { isLocked, ...(lockedNote !== undefined && { lockedNote }) })}
       {...(color ? { color } : {})}
       {...(isLate && { detail: 'Late', isDetailUrgent: true })}
       {...(!isLate && detail !== undefined && { detail })}
