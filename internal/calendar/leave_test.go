@@ -730,9 +730,13 @@ func TestTheLeaveAlertFollowsWhoTheCalendarIsGivenTo(t *testing.T) {
 // so a place that leaks to a reader fails whatever notice it came in.
 func details(t *testing.T, w *leaveWorld, reader string) []string {
 	t.Helper()
-	var out []string
-	for _, n := range leaves(t, w.as(t, reader)) {
+	got := leaves(t, w.as(t, reader))
+	out := make([]string, 0, len(got))
+	for _, n := range got {
 		out = append(out, n.Title+" | "+n.Detail)
+	}
+	if len(out) == 0 {
+		return nil
 	}
 	return out
 }

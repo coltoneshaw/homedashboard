@@ -299,11 +299,12 @@ func (s *Service) narrowerLeaves(ctx context.Context, merged *home.Event, copies
 	read := map[int64]bool{}
 	for _, g := range groups {
 		slices.Sort(g.people)
-		for _, c := range g.copies {
-			read[c.EntryID] = true
+		for i := range g.copies {
+			read[g.copies[i].EntryID] = true
 		}
-		for _, m := range mergeSame(slices.Clone(g.copies)) {
-			a, ok := leaveOf(&m, placed)
+		merged := mergeSame(slices.Clone(g.copies))
+		for i := range merged {
+			a, ok := leaveOf(&merged[i], placed)
 			if !ok {
 				continue
 			}
@@ -318,7 +319,7 @@ func (s *Service) narrowerLeaves(ctx context.Context, merged *home.Event, copies
 			out = append(out, a)
 		}
 	}
-	if hasFull && !(same && len(read) == len(mine)) {
+	if hasFull && (!same || len(read) != len(mine)) {
 		full.parents = true
 		out = append(out, full)
 	}
