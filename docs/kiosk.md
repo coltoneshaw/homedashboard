@@ -46,7 +46,7 @@ What each one is for:
 | `--noerrdialogs` | Keeps browser error dialogs off the screen. This also hides browser warnings, certificate pages included, so use an address you trust. |
 | `--disable-infobars` | Hides notice bars such as "Chromium didn't shut down correctly". Check your Chromium version: some bars are no longer switched off by this. |
 | `--disable-session-crashed-bubble` | Skips the "Restore pages?" bubble after a crash or a power cut, which would otherwise wait for a tap. |
-| `--autoplay-policy=no-user-gesture-required` | Lets chimes play without a touch first. Without it the wall is silent after every reload until someone touches it. |
+| `--autoplay-policy=no-user-gesture-required` | Lets the browser play sound without a touch first. Keep it: it is what lets the wall sound once the app can use it. Today the wall still asks for one tap after every load (section 4). |
 | `--user-data-dir=...` | A fixed profile, so the `hd_device` cookie survives restarts. Do not clear this folder or the screen needs enrolling again. |
 
 If the browser asks to unlock a keyring on start, add `--password-store=basic` (check your Chromium version). Check your Chromium version for any flag that is rejected: run `chromium --version`, and read the browser's own `chrome://version` page for the command line it started with.
@@ -126,16 +126,16 @@ Menu names differ by iPadOS and iOS version: check yours.
 
 ## 4. Sound on a wall
 
-The wall plays its chimes through the browser (the Web Audio API), so the screen needs a sound output that works for the user the browser runs as, and the browser has to be allowed to play without a touch.
+The wall plays its chimes through the browser (the Web Audio API), so the screen needs a sound output that works for the user the browser runs as, and the wall needs one tap after each load.
 
 **An output that works.**
 
 - **A Linux kiosk (a Pi or any board).** A sound server must be running for the user the browser runs as, with the output you want as its default: the screen's HDMI audio or a speaker. Current Raspberry Pi OS runs PipeWire (`wpctl status` lists the outputs and marks the default). A system with PulseAudio shows the same with `pactl info`. Test it as that user, in the desktop session: `speaker-test -c 2 -t wav -l 1` (from the `alsa-utils` package) says "Front Left" and "Front Right" through the speakers. If you hear nothing, fix that first: no setting in the wall helps a screen that has no sound.
-- **An iPad or an Android tablet.** Nothing to set up. Turn the volume up, and on an iPad make sure silent mode is off.
+- **An iPad or an Android tablet.** Nothing to set up. Turn the volume up, and on an iPad check that it is not muted in Control Center.
 
-**Playing without a touch.** Chromium plays no sound after a page loads until someone touches the page, unless the launch line has `--autoplay-policy=no-user-gesture-required`. It is in the launch line in section 2, with the other flags. Safari has no such setting, so a tap is needed after every reload. Android Chrome and a kiosk app need a tap too, unless the app has a setting that allows autoplay: check its options.
+**One tap after each load.** The wall unlocks its sound only when someone taps or presses a key on the page, whatever the browser would allow, so every browser needs one tap after each load, and no chime plays before it. The Chromium flag `--autoplay-policy=no-user-gesture-required` lets the browser play without a touch, and it is in the launch line in section 2 with the other flags, but the wall does not use that yet: it still shows the chip and waits for the tap. Safari has no such setting. Android Chrome and a kiosk app need the tap too, unless the app has a setting that allows autoplay: check its options.
 
-**The chip.** While the browser is holding sound back, the wall shows a chip, "Tap anywhere to turn on sound" (only its speaker icon on a narrow window). It means no sound will play yet. One tap anywhere on the page clears it, and sound works until the next reload. With the flag above it does not appear.
+**The chip.** Until that tap, the wall shows a chip, "Tap anywhere to turn on sound". Only a wide desktop window shows the words; on anything narrower it is the speaker icon alone. It means no sound will play yet. One tap anywhere on the page clears it, and sound works until the next reload.
 
 ## 5. Enrolling a screen without typing the address
 
@@ -163,7 +163,7 @@ The page looks after itself in these cases:
 
 - **A dead or frozen browser is not restarted on a tablet.** On a Pi the systemd unit restarts a browser that exits. Nothing restarts one that hangs.
 - **A page fault stops after 3 reloads in 5 minutes.** Then the "This did not load" screen waits for a tap. A fault that keeps coming back needs a person to look at the screen.
-- **Sound after a reload.** Safari, and Chrome on a tablet without a kiosk app that allows it, are silent after each reload (a new release included) until someone touches the screen. On a Pi the autoplay flag fixes this.
+- **Sound after a reload.** Every browser, a Pi included, is silent after each reload (a new release included) until someone taps the screen: the wall unlocks its sound only on a tap or a key press, and the autoplay flag does not change that yet.
 - **Panel on and off.** The app has no sleep and wake of its own. It holds the screen on only while idle photos show. Use the outside commands in section 2, or the tablet's own screen timeout.
 - **A stale wall does not say so.** Without a network the wall shows old data and nothing marks it.
 - **Old browsers.** No minimum is stated, and old tablets are not tested.
