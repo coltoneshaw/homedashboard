@@ -1,0 +1,93 @@
+import { describe, expect, it } from 'vitest';
+import { fitnessWorkout, fitnessWorkoutDetail } from './fitnessFixtures';
+import { editOf, liftSummary, setWords } from './workoutWords';
+
+describe('workout words', () => {
+  it.each([
+    [{ reps: 5, tenthPounds: 2450 }, '5 reps at 245 lb'],
+    [{ reps: 3, tenthPounds: 2425 }, '3 reps at 242.5 lb'],
+    [{ seconds: 60, tenthPounds: 0 }, '60 s, body weight'],
+    [{ reps: 0, tenthPounds: 1000 }, '0 reps at 100 lb'],
+  ])('writes the set %o as %s', (set, words) => {
+    expect(setWords(set)).toBe(words);
+  });
+
+  it.each([
+    [
+      'five even sets',
+      { name: 'Squat', sets: Array.from({ length: 5 }, () => ({ reps: 5, tenthPounds: 2450 })) },
+      '5 x 5 at 245 lb',
+    ],
+    [
+      'timed body weight',
+      {
+        name: 'Plank',
+        sets: [
+          { seconds: 60, tenthPounds: 0 },
+          { seconds: 60, tenthPounds: 0 },
+        ],
+      },
+      '2 x 60 s, body weight',
+    ],
+    [
+      'a missed set',
+      {
+        name: 'Squat',
+        sets: [
+          { reps: 5, tenthPounds: 2450 },
+          { reps: 3, tenthPounds: 2450 },
+        ],
+      },
+      undefined,
+    ],
+    ['no sets', { name: 'Squat', sets: [] }, undefined],
+  ])('sums up %s', (_name, lift, words) => {
+    expect(liftSummary(lift)).toBe(words);
+  });
+
+  it.each([
+    {
+      name: 'a typed run keeps its numbers and takes the new name',
+      detail: fitnessWorkoutDetail(),
+      draft: { title: ' Easy ', note: 'Fine' },
+      sent: {
+        day: '2026-12-15',
+        title: 'Easy',
+        note: 'Fine',
+        hundredthMiles: 320,
+        seconds: 1716,
+        splits: [540, 520, 560],
+      },
+    },
+    {
+      name: 'a Strava run sends its name back as it came',
+      detail: fitnessWorkoutDetail({
+        workout: fitnessWorkout({ title: 'Morning Run', isFromStrava: true }),
+        splits: [],
+      }),
+      draft: { title: 'Other', note: '' },
+      sent: {
+        day: '2026-12-15',
+        title: 'Morning Run',
+        note: '',
+        hundredthMiles: 320,
+        seconds: 1716,
+      },
+    },
+    {
+      name: 'a session of a regular workout keeps it',
+      detail: fitnessWorkoutDetail({ workout: fitnessWorkout({ regularId: 7 }), splits: [] }),
+      draft: { title: 'Run', note: '' },
+      sent: {
+        day: '2026-12-15',
+        title: 'Run',
+        note: '',
+        hundredthMiles: 320,
+        seconds: 1716,
+        regularId: 7,
+      },
+    },
+  ])('$name', ({ detail, draft, sent }) => {
+    expect(editOf(detail, draft)).toEqual(sent);
+  });
+});

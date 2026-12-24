@@ -143,3 +143,12 @@
     display: flex;
   }
 }
+
+/* A session in a day's column: the whole block opens it, at least a finger tall. */
+.press {
+  display: block;
+  width: 100%;
+  min-height: var(--wall-touch);
+  text-align: start;
+  border-radius: var(--mantine-radius-sm);
+}

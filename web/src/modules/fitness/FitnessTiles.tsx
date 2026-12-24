@@ -1,12 +1,14 @@
-import { Group, Stack } from '@mantine/core';
+import { Group, Stack, UnstyledButton } from '@mantine/core';
 import type { ReactNode } from 'react';
 import type { FitnessPerson, FitnessWeek, FitnessWorkout } from '@/lib/wire';
 import { WEEKDAYS, weekdayOf } from '@/lib/dates';
-import { MoreForParentsLine, useFamily, WidgetTile } from '@/shared/board';
+import { MoreForParentsLine, useFamily, useOpenSheet, WidgetTile } from '@/shared/board';
 import type { WidgetProperties } from '@/shared/board';
-import { FitList, Icon, Notice, PersonAvatar, Text, Tile } from '@/shared/ds';
+import { FitList, Icon, Notice, PersonAvatar, Text, Tile, pick } from '@/shared/ds';
 import type { TileSize } from '@/shared/ds';
+import classes from './FitnessTiles.module.css';
 import { kindIcon } from './kinds';
+import { WORKOUT_SHEET } from './sheetIds';
 import { lastWeekText, milesText, workoutDetail, workoutName } from './fitnessWords';
 import { previewPeople, previewPerson } from './previewWeek';
 import { BigScore, PaceBadge, ScoreLine } from './Score';
@@ -155,7 +157,15 @@ export function DoneTile({ settings, size }: WidgetProperties<PersonSettings>) {
 
 // ------------------------------------------------------------ the week
 
-function WeekBody({ person, size }: { person: FitnessPerson; size: TileSize }) {
+function WeekBody({
+  person,
+  size,
+  onOpen,
+}: {
+  person: FitnessPerson;
+  size: TileSize;
+  onOpen?: (id: number) => void;
+}) {
   // The score is the Done tile's; the week shows the days and what was in them.
   if (size === '2x1') {
     return (
@@ -164,13 +174,14 @@ function WeekBody({ person, size }: { person: FitnessPerson; size: TileSize }) {
       </Stack>
     );
   }
-  return <WeekFit days={person.days} />;
+  return <WeekFit days={person.days} {...(onOpen && { onOpen })} />;
 }
 
 /**
 One parent's week, Monday to Sunday: what was done and what is still planned.
 */
 export function WeekTile({ settings, size }: WidgetProperties<PersonSettings>) {
+  const { open } = useOpenSheet();
   return (
     <PersonTile
       personId={settings.personId}
@@ -178,38 +189,69 @@ export function WeekTile({ settings, size }: WidgetProperties<PersonSettings>) {
       emptyTitle="No plan yet"
       isEmpty={hasNothing}
     >
-      {(person) => <WeekBody person={person} size={size} />}
+      {(person) => (
+        <WeekBody
+          person={person}
+          size={size}
+          onOpen={(id) => {
+            open(WORKOUT_SHEET, String(id));
+          }}
+        />
+      )}
     </PersonTile>
   );
 }
 
 // ------------------------------------------------------------ the log
 
-function LogRow({ workout }: { workout: FitnessWorkout }) {
+function LogRow({
+  workout,
+  onOpen,
+}: {
+  workout: FitnessWorkout;
+  onOpen?: (() => void) | undefined;
+}) {
   const detail = workoutDetail(workout);
-  return (
+  const weekday = WEEKDAYS.short[weekdayOf(workout.day) - 1] ?? '';
+  const row = (
     <Group gap="sm" wrap="nowrap" align="flex-start" miw={0} py="xs">
       <Text kind="strong" w="2.5em">
-        {WEEKDAYS.short[weekdayOf(workout.day) - 1]}
+        {weekday}
       </Text>
       <Stack gap={0} miw={0}>
-        <Group gap="xs" wrap="nowrap" miw={0}>
+        <Group gap="xs" wrap="nowrap" miw={0} align="flex-start">
           <Icon of={kindIcon(workout.kind)} size="sm" tone="quiet" />
-          <Text kind="strong" truncate>
-            {workoutName(workout)}
-          </Text>
+          <Text kind="strong">{workoutName(workout)}</Text>
         </Group>
         {detail === '' ? null : (
-          <Text size="sm" tone="quiet" truncate>
+          <Text size="sm" tone="quiet">
             {detail}
           </Text>
         )}
       </Stack>
     </Group>
   );
+  if (!onOpen) return row;
+  return (
+    <UnstyledButton
+      className={pick(classes, 'press')}
+      onClick={onOpen}
+      aria-label={`${workoutName(workout)}, ${WEEKDAYS.long[weekdayOf(workout.day) - 1] ?? ''}`}
+    >
+      {row}
+    </UnstyledButton>
+  );
 }
 
-function LogBody({ person, size }: { person: FitnessPerson; size: TileSize }) {
+function LogBody({
+  person,
+  size,
+  onOpen,
+}: {
+  person: FitnessPerson;
+  size: TileSize;
+  onOpen?: (id: number) => void;
+}) {
   // Last week is the Done tile's; the tall log has room to say it again.
   const last = size === '2x2' ? lastWeekText(person.lastWeek) : undefined;
   return (
@@ -220,7 +262,17 @@ function LogBody({ person, size }: { person: FitnessPerson; size: TileSize }) {
         keyOf={(workout) => String(workout.id)}
         noun="workouts"
       >
-        {(workout) => <LogRow workout={workout} />}
+        {(workout) => (
+          <LogRow
+            workout={workout}
+            onOpen={
+              onOpen &&
+              (() => {
+                onOpen(workout.id);
+              })
+            }
+          />
+        )}
       </FitList>
       {last === undefined ? null : (
         <Text tone="quiet" mt="auto">
@@ -235,6 +287,7 @@ function LogBody({ person, size }: { person: FitnessPerson; size: TileSize }) {
 One parent's sessions this week, newest first, as many as fit.
 */
 export function LogTile({ settings, size }: WidgetProperties<PersonSettings>) {
+  const { open } = useOpenSheet();
   return (
     <PersonTile
       personId={settings.personId}
@@ -242,7 +295,15 @@ export function LogTile({ settings, size }: WidgetProperties<PersonSettings>) {
       emptyTitle="Nothing yet this week"
       isEmpty={(person) => workoutsOf(person).length === 0}
     >
-      {(person) => <LogBody person={person} size={size} />}
+      {(person) => (
+        <LogBody
+          person={person}
+          size={size}
+          onOpen={(id) => {
+            open(WORKOUT_SHEET, String(id));
+          }}
+        />
+      )}
     </PersonTile>
   );
 }
