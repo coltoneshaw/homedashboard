@@ -92,3 +92,26 @@ type SeerrUsers struct {
 type SeerrUserMap struct {
 	PersonID *int64 `json:"personId" minimum:"1" required:"true" nullable:"true" doc:"The person, or null to clear."`
 }
+
+// Friday is the film picked for the coming Friday, the answer from
+// GET and PUT /api/v1/movies/friday.
+type Friday struct {
+	// On is the Friday the pick is for, YYYY-MM-DD, in the household's zone:
+	// today when it is Friday, else the next one.
+	On string `json:"on"`
+	// IsPicked is true when that Friday has a pick, even if this reader may
+	// not see the film (then Film and PickedBy are left out). It names no title.
+	IsPicked bool `json:"isPicked"`
+	// Film is the picked film. Left out when nothing is picked, when the film
+	// is no longer at home, and when this reader may not see it.
+	Film *FilmDetail `json:"film,omitempty"`
+	// PickedBy is who picked it; left out with Film, and when that person
+	// was removed or is not active.
+	PickedBy *int64 `json:"pickedBy,omitempty"`
+}
+
+// FridayInput is a pick for the coming Friday.
+type FridayInput struct {
+	FilmID   int64 `json:"filmId" minimum:"1" maximum:"2147483647" doc:"TMDB's id for the film."`
+	PersonID int64 `json:"personId" minimum:"1" doc:"Who is picking."`
+}

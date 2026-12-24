@@ -490,6 +490,14 @@ Films come from Seerr and are kept as a cache, never the family's own data (the 
 - **Log and tells.** Tells `movies.answered` on topics `movies` and `notices`. Admin, Logs has "Said yes to ..." or "Said not this one to ..." with the person who did it, when this call made the answer.
 - **A declined film asks again.** Seerr allows a new request for a film whose request was declined (checked in Seerr's source, `MediaRequest.request`: a duplicate is refused only when an existing request is not declined or completed; not a live run). So `POST /movies/films/{id}/ask` works on a `declined` film: it files a new request, the film is `waiting` again with `seerrStatus` `pendingApproval`, and the Sync, which keeps the request furthest along for a film, shows the new one. Until then a declined film shows `state` `declined` and `seerrStatus` `declined`, on no shelf.
 
+### Friday
+
+`GET /movies/friday` answers `{on, isPicked, film?, pickedBy?}`: the film picked for the coming Friday, which is today when it is Friday in the household's zone and else the next one (so after Friday night it is next week's). `isPicked` is true when that Friday has a pick even if this reader may not see the film; then `film` and `pickedBy` are left out and no title is sent. `film` is also left out, and `isPicked` is false, once the film is no longer at home. `pickedBy` is left out when that person was removed or is not active.
+
+`PUT /movies/friday {filmId, personId}` picks the film and answers the same body. Anyone at an enrolled screen may pick, a bare wall included, naming who is picking; a signed-in kid may name only themselves (403, `kit.ActFor`) and a service token may not (403). 404 for a film the reader may not see or nobody knows; 422 "Pick a film that is ready to watch and for the family." unless the film is at home and not Grown-ups; 422 "That person may not see this film. Pick another." when the person named may not see it; 409 "That person is not here any more." for an unknown or inactive person. The same film again changes nothing. A new pick logs "Picked <title> for Friday" on the picker's page and tells `movies`. There is no DELETE: a pick is changed by picking another film.
+
+`GET /movies/films?shelf=friday` is the picker's list: exactly the films the PUT accepts for this reader (one rule, `canPick`), in the home shelf's order, paged by `limit`, with `kept` never set. It takes no `q` (422): search goes to Seerr, not the library. A person a parent picks for who may see less than the reader is a PUT refusal, not a filter.
+
 ### Search
 
 `GET /movies/films?q=&limit=` is the same route as the shelf: with `q` it searches Seerr by title instead of reading the shelf (`shelf` may be left off). It answers the same `{films, kept, syncedAt?}`. The shelf is a list kept from the last Sync and search is live: the web waits 400 ms after typing and sends nothing under two characters, though the server takes one.
