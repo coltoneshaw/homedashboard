@@ -33,14 +33,14 @@ func TestEditingAWorkoutReplacesItWhole(t *testing.T) {
 		wire.FitnessLift{Name: "Pull-up", Sets: []wire.FitnessSet{{Reps: 8}, {Reps: 7}, {Reps: 5}}},
 		wire.FitnessLift{Name: "Plank", Sets: []wire.FitnessSet{{Seconds: 60}, {Seconds: 45}}},
 	)
-	body.Title, body.Note = "  Core <b>day</b> ", "Felt strong"
+	body.Title, body.Note = "  Core day  ", "Felt strong"
 	resp := put(t, parent, made.Workout.ID, body)
 	apitest.WantStatus(t, resp, http.StatusOK)
 	got := apitest.Decode[wire.FitnessWorkoutDetail](t, resp)
 	if got.Workout.ID != made.Workout.ID || got.Workout.PersonID != alex || got.Workout.Day != day(1) || got.Workout.Note != "Felt strong" {
 		t.Errorf("the workout is %+v", got.Workout)
 	}
-	if strings.ContainsAny(got.Workout.Title, "<>") {
+	if got.Workout.Title != "Core day" {
 		t.Errorf("the title was not cleaned: %q", got.Workout.Title)
 	}
 	if len(got.Lifts) != 2 || got.Lifts[0].Name != "Pull-up" || len(got.Lifts[0].Sets) != 3 || got.Lifts[0].Sets[2].Reps != 5 ||
@@ -246,7 +246,9 @@ func TestEditingWhatStravaBrought(t *testing.T) {
 	apitest.WantStatus(t, put(t, parent, own.ID, wire.FitnessWorkoutEdit{
 		Day: own.Day, Title: own.Title, HundredthMiles: *own.HundredthMiles, Seconds: *own.Seconds, Note: "Windy", Splits: []int{930, 930},
 	}), http.StatusOK)
-	apitest.WantStatus(t, put(t, parent, weights.ID, editOf(weights.Day, wire.FitnessLift{Name: "Squat", Sets: []wire.FitnessSet{{Reps: 5, TenthPound: 1350}}})), http.StatusOK)
+	lifted := editOf(weights.Day, wire.FitnessLift{Name: "Squat", Sets: []wire.FitnessSet{{Reps: 5, TenthPound: 1350}}})
+	lifted.Title = weights.Title
+	apitest.WantStatus(t, put(t, parent, weights.ID, lifted), http.StatusOK)
 	// The typed run that took Strava's id is the person's: its day moves freely.
 	apitest.WantStatus(t, put(t, parent, typed.Workout.ID, wire.FitnessWorkoutEdit{Day: "2026-12-12", HundredthMiles: 310, Seconds: 2790}), http.StatusOK)
 

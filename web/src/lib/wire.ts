@@ -1172,12 +1172,16 @@ export interface FitnessWorkout {
   paceSeconds?: number /* int */;
   liftCount?: number /* int */;
   tenthPoundsLifted?: number /* int64 */;
+  note: string;
 }
 /**
- * FitnessSet is one set of a lift: how many reps at what weight.
+ * FitnessSet is one set of a lift: how many reps at what weight, or for a
+ * timed move (a plank) how many seconds. A set has reps or seconds, never
+ * both and never neither. A set not finished is its reps as done.
  */
 export interface FitnessSet {
-  reps: number /* int */;
+  reps?: number /* int */;
+  seconds?: number /* int */;
   tenthPounds: number /* int */;
 }
 /**
@@ -1209,6 +1213,23 @@ export interface FitnessWorkoutInput {
   seconds?: number /* int */;
   splits?: number /* int */[];
   lifts?: FitnessLift[];
+  note?: string;
+}
+/**
+ * FitnessWorkoutEdit replaces a workout whole: the same fields as logging it
+ * without the person and the kind, which never change. Whatever is left out
+ * is taken away. A workout read from Strava keeps its day, title, miles and
+ * time (422 for a change): its note, its miles one by one and its lifts are
+ * the person's to edit.
+ */
+export interface FitnessWorkoutEdit {
+  day: string;
+  title?: string;
+  hundredthMiles?: number /* int */;
+  seconds?: number /* int */;
+  splits?: number /* int */[];
+  lifts?: FitnessLift[];
+  note?: string;
 }
 /**
  * FitnessPlanInput replaces a person's plan whole.
