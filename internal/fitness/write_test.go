@@ -4,6 +4,7 @@ import (
 	"net/http"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/coltoneshaw/homedashboard/internal/apitest"
 	"github.com/coltoneshaw/homedashboard/internal/auth"
@@ -76,6 +77,7 @@ func TestAWorkoutIsRefusedWithItsSentence(t *testing.T) {
 		want string
 	}{
 		{"a day that has not come", badRun(func(in *wire.FitnessWorkoutInput) { in.Day = day(1) }), "That day has not come."},
+		{"a day before 2000", badRun(func(in *wire.FitnessWorkoutInput) { in.Day = "1999-12-31" }), "That day is too long ago."},
 		{"a run with no distance", badRun(func(in *wire.FitnessWorkoutInput) { in.HundredthMiles = 0 }), "A run needs a distance and a time."},
 		{"a run with no time", badRun(func(in *wire.FitnessWorkoutInput) { in.Seconds = 0 }), "A run needs a distance and a time."},
 		{"a run with lifts", badRun(func(in *wire.FitnessWorkoutInput) { in.Lifts = liftOf(1, day(0), "Squat", 100).Lifts }), "A run has no lifts."},
@@ -282,4 +284,41 @@ func lockedWall(t *testing.T, env *apitest.Env) *apitest.Client {
 	by.SetCookie(auth.PinCookieName, token)
 	apitest.WantStatus(t, apitest.Do(t, by, http.MethodPut, "/api/v1/session/lock", wire.ScreenLock{IsLocked: true}), http.StatusOK)
 	return wall
+}
+
+// Removing a workout adds a line to the person's log, under the same thing as
+// the line it was logged with, so a reader who may not see the person is not
+// sent either.
+func TestRemovingAWorkoutIsInTheLogToo(t *testing.T) {
+	t.Parallel()
+	for _, tc := range []struct {
+		name   string
+		reader func(*testing.T, *apitest.Env) *apitest.Client
+		want   []string
+	}{
+		{"a parent", func(t *testing.T, e *apitest.Env) *apitest.Client { return e.AsParent(t) }, []string{"Removed a lift", "Logged a lift"}},
+		{"a bare wall", func(t *testing.T, e *apitest.Env) *apitest.Client { return e.AsDevice(t) }, []string{}},
+		{"a kid", func(t *testing.T, e *apitest.Env) *apitest.Client { return e.AsPerson(t, e.Person(t, "Fi").ID) }, []string{}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			env := world(t, 3)
+			parent := env.AsParent(t)
+			alex := env.Person(t, "Alex").ID
+			made := logAs(t, parent, liftOf(alex, day(0), "Squat", 2250))
+			env.Clock.Advance(time.Minute)
+			apitest.WantStatus(t, apitest.Do(t, parent, http.MethodDelete, base+"/workouts/"+itoa(made.Workout.ID), nil), http.StatusNoContent)
+			resp := apitest.Do(t, tc.reader(t, env), http.MethodGet, "/api/v1/log?personId="+itoa(alex), nil)
+			apitest.WantStatus(t, resp, http.StatusOK)
+			got := []string{}
+			for _, e := range apitest.Decode[wire.PersonLog](t, resp).Entries {
+				if e.Module == "fitness" {
+					got = append(got, e.Title)
+				}
+			}
+			if strings.Join(got, "|") != strings.Join(tc.want, "|") {
+				t.Errorf("the log holds %v, want %v", got, tc.want)
+			}
+		})
+	}
 }

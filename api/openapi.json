@@ -2574,7 +2574,7 @@
             "type": "integer"
           },
           "splits": {
-            "description": "Seconds for each whole mile, in order.",
+            "description": "Seconds for each whole mile, in order, each from 1 to 7200, and no more than one for each started mile.",
             "items": {
               "format": "int64",
               "type": "integer"
@@ -12613,7 +12613,7 @@
         "x-module": "fitness"
       },
       "post": {
-        "description": "Needs a parent: a parent's PIN, a parent signed in through the proxy, or a service token with the admin scope.\n\nKeeps a workout for `personId`, a parent, as the signed-in parent (kit.ActFor): a parent logs their own by being signed in as themselves. 409 for someone who is not an active parent; 422 for a day that has not come, a run without a distance and a time, a lift without an exercise, or a lift with a distance. Adds a line to the person's log, with no weight or pace in it.",
+        "description": "Needs a parent: a parent's PIN, a parent signed in through the proxy, or a service token with the admin scope.\n\nKeeps a workout for `personId`, a parent. Any parent may log for either parent (kit.ActFor), so a parent logs their own by naming themselves. 409 for someone who is not an active parent; 422 for a day that has not come or is before 2000, a run without a distance and a time, a lift without an exercise, or a lift with a distance. Adds a line to the person's log, with no weight or pace in it.",
         "operationId": "log-fitness-workout",
         "requestBody": {
           "content": {
@@ -12671,7 +12671,7 @@
     },
     "/fitness/workouts/{id}": {
       "delete": {
-        "description": "Needs a parent: a parent's PIN, a parent signed in through the proxy, or a service token with the admin scope.\n\nTakes a workout away with its miles and sets. 404 when there is none.",
+        "description": "Needs a parent: a parent's PIN, a parent signed in through the proxy, or a service token with the admin scope.\n\nTakes a workout away with its miles and sets, and adds \"Removed a run\" or \"Removed a lift\" to the person's log, who did it recorded as for any write. 404 when there is none.",
         "operationId": "remove-fitness-workout",
         "parameters": [
           {

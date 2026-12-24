@@ -56,7 +56,7 @@ type FitnessWorkoutInput struct {
 	Title          string        `json:"title,omitempty" maxLength:"60"`
 	HundredthMiles int           `json:"hundredthMiles,omitempty" minimum:"0" maximum:"10000"`
 	Seconds        int           `json:"seconds,omitempty" minimum:"0" maximum:"172800"`
-	Splits         []int         `json:"splits,omitempty" maxItems:"100" doc:"Seconds for each whole mile, in order."`
+	Splits         []int         `json:"splits,omitempty" maxItems:"100" doc:"Seconds for each whole mile, in order, each from 1 to 7200, and no more than one for each started mile."`
 	Lifts          []FitnessLift `json:"lifts,omitempty" maxItems:"20"`
 }
 

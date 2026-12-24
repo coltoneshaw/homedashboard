@@ -6,8 +6,8 @@
 // closed until a parent opens it), and every read asks kit.Sees, so a child,
 // the wall with nobody signed in and a token are sent nothing of a person
 // they may not see: not in a list, a goal, the person's log or an event.
-// Only parents keep a plan here, and only a parent logs a workout, as the
-// person they are signed in as (kit.ActFor): a kid has no account.
+// Only parents keep a plan here, and only a parent logs a workout
+// (kit.ActFor lets either parent keep either's): a kid has no account.
 //
 // Distances are hundredths of a mile and weights tenths of a pound, whole
 // numbers, and a pace is seconds per mile. Every number in the module is the

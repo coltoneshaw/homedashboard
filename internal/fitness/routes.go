@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"slices"
 	"strings"
+	"time"
 
 	"github.com/danielgtaylor/huma/v2"
 
@@ -25,6 +26,7 @@ const (
 
 	sentenceNotParent = "Only a parent keeps workouts here."
 	sentenceFuture    = "That day has not come."
+	sentenceLongAgo   = "That day is too long ago."
 	sentenceRun       = "A run needs a distance and a time."
 	sentenceSplit     = "A mile is between 1 second and 2 hours."
 	sentenceSplits    = "There are more miles than the run went."
@@ -35,6 +37,9 @@ const (
 	sentenceLiftTwice = "An exercise is listed twice."
 	sentencePlanTwice = "A day lists the same kind twice."
 )
+
+// earliestDay is the first day a workout may be logged for.
+var earliestDay = dates.New(2000, time.January, 1)
 
 // historyDays is how many days of workouts a list answers for when it is
 // not told: today and the 27 before it.
@@ -56,12 +61,13 @@ func (s *Service) Routes(api huma.API) {
 			"404 for a `personId` the reader may not see.")), s.strength)
 	huma.Register(api, kit.Op("log-fitness-workout", http.MethodPost, "/fitness/workouts", "Log a run or a lift", "Fitness", auth.CapParent,
 		kit.Status(http.StatusCreated), kit.Tells(eventLogged, ID),
-		kit.Describe("Keeps a workout for `personId`, a parent, as the signed-in parent (kit.ActFor): a parent logs their own by being "+
-			"signed in as themselves. 409 for someone who is not an active parent; 422 for a day that has not come, a run without a distance "+
+		kit.Describe("Keeps a workout for `personId`, a parent. Any parent may log for either parent (kit.ActFor), so a parent logs their own "+
+			"by naming themselves. 409 for someone who is not an active parent; 422 for a day that has not come or is before 2000, a run without a distance "+
 			"and a time, a lift without an exercise, or a lift with a distance. Adds a line to the person's log, with no weight or pace in it.")), s.log)
 	huma.Register(api, kit.Op("remove-fitness-workout", http.MethodDelete, "/fitness/workouts/{id}", "Remove a workout", "Fitness", auth.CapParent,
 		kit.Status(http.StatusNoContent), kit.Tells(eventRemoved, ID),
-		kit.Describe("Takes a workout away with its miles and sets. 404 when there is none.")), s.remove)
+		kit.Describe("Takes a workout away with its miles and sets, and adds \"Removed a run\" or \"Removed a lift\" to the person's log, "+
+			"who did it recorded as for any write. 404 when there is none.")), s.remove)
 	huma.Register(api, kit.Op("put-fitness-plan", http.MethodPut, "/fitness/plan/{personId}", "Set a person's weekly plan", "Fitness", auth.CapParent,
 		kit.Tells(eventPlanned, ID),
 		kit.Describe("Replaces the person's plan whole: the runs and lifts they mean to do on each weekday, which repeats every week. "+
@@ -353,6 +359,9 @@ func newWorkoutOf(in wire.FitnessWorkoutInput, today dates.Date) (newWorkout, er
 	if day.After(today) {
 		return newWorkout{}, kit.Invalid(sentenceFuture)
 	}
+	if day.Before(earliestDay) {
+		return newWorkout{}, kit.Invalid(sentenceLongAgo)
+	}
 	// The wire holds the length of what was typed, and cleaning only takes
 	// characters away, so a cleaned title and name never grow past it.
 	n := newWorkout{PersonID: in.PersonID, Day: day, Kind: in.Kind, Title: plainText(in.Title)}
@@ -415,6 +424,11 @@ func (s *Service) remove(ctx context.Context, in *removeInput) (*struct{}, error
 	if err := deleteWorkout(ctx, s.deps.DB, w.ID); err != nil {
 		return fail(fmt.Errorf("fitness: remove: %w", err))
 	}
+	title := "Removed a lift"
+	if w.Kind == kindRun {
+		title = "Removed a run"
+	}
+	kit.Logs(ctx, kit.LogLine{PersonID: w.PersonID, Kind: "removed", Title: title, Thing: personThing(w.PersonID)})
 	return nil, nil
 }
 
