@@ -11,7 +11,7 @@ import { lastWeekText, milesText, workoutDetail, workoutName } from './fitnessWo
 import { previewPeople, previewPerson } from './previewWeek';
 import { BigScore, PaceBadge, ScoreLine } from './Score';
 import { useFitnessWeek } from './useFitnessWeek';
-import { WeekColumns, WeekStrip } from './WeekStrip';
+import { WeekFit, WeekStrip } from './WeekStrip';
 
 /**
 What a per-person tile keeps: whose training it shows.
@@ -164,7 +164,7 @@ function WeekBody({ person, size }: { person: FitnessPerson; size: TileSize }) {
       </Stack>
     );
   }
-  return <WeekColumns days={person.days} />;
+  return <WeekFit days={person.days} />;
 }
 
 /**

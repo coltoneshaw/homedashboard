@@ -103,3 +103,43 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+
+/* A session's numbers wrap in a narrow column rather than lose their end. */
+.wrap {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+/* The week tile measures itself: columns when there is room, circles when narrow. */
+.week {
+  container-type: inline-size;
+  display: flex;
+  flex: 1;
+  min-height: 0;
+  min-width: 0;
+}
+
+.wide {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+  min-width: 0;
+}
+
+.narrow {
+  display: none;
+  flex: 1;
+  flex-direction: column;
+  justify-content: center;
+  min-width: 0;
+}
+
+@container (max-width: 34em) {
+  .wide {
+    display: none;
+  }
+
+  .narrow {
+    display: flex;
+  }
+}

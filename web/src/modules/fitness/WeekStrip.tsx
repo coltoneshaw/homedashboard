@@ -91,10 +91,27 @@ export function WeekStrip({
 }
 
 /**
+The week as the tile has room for it: a column a day, or the seven circles
+on a narrow tile, as on a phone.
+*/
+export function WeekFit({ days }: { days: readonly FitnessDay[] }) {
+  return (
+    <Box className={pick(classes, 'week')}>
+      <Box className={pick(classes, 'wide')}>
+        <WeekColumns days={days} />
+      </Box>
+      <Box className={pick(classes, 'narrow')}>
+        <WeekStrip days={days} words />
+      </Box>
+    </Box>
+  );
+}
+
+/**
 The whole week, a column a day: each session done with its numbers, each
 still planned as its kind, and "Rest" on a day with nothing planned.
 */
-export function WeekColumns({ days }: { days: readonly FitnessDay[] }) {
+function WeekColumns({ days }: { days: readonly FitnessDay[] }) {
   return (
     <Box className={pick(classes, 'columns')} role="list" aria-label="This week">
       {days.map((day) => {
@@ -119,13 +136,13 @@ export function WeekColumns({ days }: { days: readonly FitnessDay[] }) {
             </Group>
             {day.workouts.map((workout) => (
               <Stack key={workout.id} gap={0} miw={0} aria-hidden>
-                <Group gap="xs" wrap="nowrap" miw={0}>
+                <Group gap="xs" wrap="nowrap" miw={0} align="flex-start">
                   <Icon of={kindIcon(workout.kind)} size="xs" tone="active" />
-                  <Text kind="strong" size="sm" className={pick(classes, 'line')}>
+                  <Text kind="strong" size="sm" className={pick(classes, 'wrap')}>
                     {workoutName(workout)}
                   </Text>
                 </Group>
-                <Text size="xs" tone="quiet" className={pick(classes, 'line')}>
+                <Text size="xs" tone="quiet" className={pick(classes, 'wrap')}>
                   {workoutDetail(workout)}
                 </Text>
               </Stack>
