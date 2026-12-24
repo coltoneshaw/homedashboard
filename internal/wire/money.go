@@ -104,6 +104,37 @@ type MoneyBudget struct {
 	// spent, the biggest first, each with what it went on. Empty when
 	// nothing was spent. Amounts only for a parent.
 	BiggestDays []MoneyBigDay `json:"biggestDays"`
+	// Flow is money in against money out, this month and each month kept
+	// before it. Sent only to a reader a parent has given "Money in and
+	// out" (money.flow); anyone else's answer has no flow at all.
+	Flow *MoneyFlow `json:"flow,omitempty"`
+}
+
+// MoneyFlow is what went out of the budget as a share of what came in, for
+// this month, with the months kept before it. Its amounts go to a parent
+// only, even when someone else is shown the share.
+type MoneyFlow struct {
+	// InOutPercent is this month's money out as a share of its money in: 100
+	// is all of it spent, more is more out than came in. Left out when
+	// nothing came in and nothing went out.
+	InOutPercent *int `json:"inOutPercent,omitempty" minimum:"0" maximum:"999"`
+	// InCents and OutCents are this month's money in and out. Parents only.
+	InCents  *int64 `json:"inCents,omitempty"`
+	OutCents *int64 `json:"outCents,omitempty"`
+	// Months are the months kept, the oldest first and this month last, each
+	// with its share; a month with nothing in and nothing out is left out.
+	Months []MoneyFlowMonth `json:"months"`
+}
+
+// MoneyFlowMonth is one month of MoneyFlow.
+type MoneyFlowMonth struct {
+	// Month is the first day of the month, YYYY-MM-DD.
+	Month string `json:"month" format:"date"`
+	// InOutPercent is the month's money out as a share of its money in.
+	InOutPercent int `json:"inOutPercent" minimum:"0" maximum:"999"`
+	// InCents and OutCents are the month's money in and out. Parents only.
+	InCents  *int64 `json:"inCents,omitempty"`
+	OutCents *int64 `json:"outCents,omitempty"`
 }
 
 // MoneyGoal is one savings goal and its pace, as shares of its target.
@@ -293,6 +324,14 @@ type MoneyCategoryKind struct {
 	// Chosen is what a parent said it is, or target when they left it to
 	// what its target makes it.
 	Chosen string `json:"chosen" enum:"target,spending,building" tstype:"'target' | 'spending' | 'building'"`
+	// QuietMonths is how many months in a row, this one included, nothing
+	// was spent from it, of the months kept.
+	QuietMonths int `json:"quietMonths" minimum:"0" maximum:"13"`
+	// Quiet says it looks like money that builds up: spending money by its
+	// target that a parent has not sorted, with money in it, money set aside
+	// in those months and nothing spent for at least three. A parent
+	// confirms it with PUT kind building, or keeps it with spending.
+	Quiet bool `json:"quiet"`
 }
 
 // MoneyCategoryKindInput is the body of PUT /api/v1/money/categories/{ref}/kind.

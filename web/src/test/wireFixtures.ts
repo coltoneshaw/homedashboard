@@ -1768,6 +1768,8 @@ export function moneyCategoryKind(overrides: Partial<MoneyCategoryKind> = {}): M
     byTarget: 'spending',
     target: 'Spent every month',
     chosen: 'target',
+    quietMonths: 0,
+    quiet: false,
     ...overrides,
   };
 }

@@ -41,7 +41,8 @@ func (s *Service) Routes(api huma.API) {
 		kit.Describe("Each category as how much of its limit is used, or how far along its target is, with the "+
 			"same for each month of the year that is kept. Amounts, in whole cents, only to a parent. A reader is sent only the categories a "+
 			"parent has said they may see (Admin, Visibility): the parents all of them, a child what is for everyone and what names them, and a screen "+
-			"with nobody signed in only what is for everyone.")), s.getBudget)
+			"with nobody signed in only what is for everyone. Money in against money out (flow) is its own thing, Money in and out: sent "+
+			"only to a reader a parent has given it, and its amounts only to a parent.")), s.getBudget)
 	huma.Register(api, kit.Op("get-money-coming", http.MethodGet, "/money/coming",
 		"What is scheduled in the next two weeks", "Money", auth.CapWall,
 		kit.Describe("Each scheduled transaction that comes in the next fourteen days, by who is paid and when, "+
@@ -149,6 +150,13 @@ func (s *Service) budget(ctx context.Context) (wire.MoneyBudget, error) {
 	out.Goals = savingGoals(rows, shown, this, amounts)
 	if out.Spending, out.BiggestDays, err = s.dailySpending(ctx, this, local.Today, names, amounts); err != nil {
 		return wire.MoneyBudget{}, fmt.Errorf("money: budget: %w", err)
+	}
+	// A reader who may not see money in and out is sent no flow at all,
+	// not an empty one that says there is something to see.
+	if sight.Can(false, flowThing) {
+		if out.Flow, err = s.flow(ctx, this, amounts); err != nil {
+			return wire.MoneyBudget{}, fmt.Errorf("money: budget: %w", err)
+		}
 	}
 	return out, nil
 }
