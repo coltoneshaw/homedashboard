@@ -23,6 +23,12 @@ interface Profile {
   A kid arranges their own page unless a parent switches this off.
   */
   canArrange: boolean;
+  /**
+  Kept as the server has them and sent back on a save: the form does not
+  edit them, and a save that dropped them would change who can sign in.
+  */
+  ssoSubject: string;
+  active: boolean;
 }
 
 const blank: Profile = {
@@ -35,6 +41,8 @@ const blank: Profile = {
   hasPin: false,
   place: 0,
   canArrange: true,
+  ssoSubject: '',
+  active: true,
 };
 
 function profilesOf(list: PersonDetailList): readonly Profile[] {
@@ -48,6 +56,8 @@ function profilesOf(list: PersonDetailList): readonly Profile[] {
     hasPin: person.hasPin,
     place: person.sortOrder,
     canArrange: !person.boardLocked,
+    ssoSubject: person.ssoSubject ?? '',
+    active: person.active,
   }));
 }
 
@@ -59,8 +69,9 @@ function inputOf(profile: Profile): PersonInput {
     color: profile.color.toLowerCase(),
     role: profile.role === 'Adult' ? 'parent' : 'kid',
     ...(profile.birthday !== '' && { birthday: profile.birthday }),
+    ...(profile.ssoSubject !== '' && { ssoSubject: profile.ssoSubject }),
     sortOrder: profile.place,
-    active: true,
+    active: profile.active,
     // An adult always arranges, so the lock is only ever a kid's.
     boardLocked: profile.role === 'Kid' && !profile.canArrange,
   };

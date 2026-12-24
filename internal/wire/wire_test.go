@@ -189,6 +189,12 @@ func TestFoundationTypesHaveSchemas(t *testing.T) {
 		wire.GoalContainerDetail{},
 		wire.GoalEntry{},
 		wire.GoalEntryList{},
+		wire.GoalTypeField{},
+		wire.GoalChoice{},
+		wire.GoalChoiceList{},
+		wire.GoalSourcePick{},
+		wire.GoalSourceCheck{},
+		wire.GoalSourceState{},
 	}
 	registry := huma.NewMapRegistry("#/components/schemas/", huma.DefaultSchemaNamer)
 	for _, v := range types {

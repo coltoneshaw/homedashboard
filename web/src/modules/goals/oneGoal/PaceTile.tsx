@@ -2,7 +2,7 @@ import type { ReactNode } from 'react';
 import { Box, Stack } from '@mantine/core';
 import { IconPlus } from '@tabler/icons-react';
 import type { GoalDetail, GoalTrack } from '@/lib/wire';
-import { daysBetween, weekdayName } from '@/lib/dates';
+import { daysBetween, weekdayName, WEEKDAYS } from '@/lib/dates';
 import { useNow, WidgetTile } from '@/shared/board';
 import type { WidgetProperties } from '@/shared/board';
 import { BigNumber, Button, Icon, pick, Text } from '@/shared/ds';
@@ -22,15 +22,13 @@ function capital(word: string): string {
   return word.slice(0, 1).toUpperCase() + word.slice(1);
 }
 
-const DAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'] as const;
-
 /**
 The days a habit on fixed days asks for, from the bit mask: "Mon, Wed, Sat".
 */
 function usualDays(mask: number | undefined): string {
   return mask === undefined
     ? ''
-    : DAYS.filter((_, index) => (mask & (1 << index)) !== 0).join(', ');
+    : WEEKDAYS.short.filter((_, index) => (mask & (1 << index)) !== 0).join(', ');
 }
 
 /**

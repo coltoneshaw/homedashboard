@@ -9,6 +9,7 @@ import (
 
 	"github.com/coltoneshaw/homedashboard/internal/apitest"
 
+	"github.com/coltoneshaw/homedashboard/internal/kit"
 	"github.com/coltoneshaw/homedashboard/internal/wire"
 )
 
@@ -26,7 +27,7 @@ func TestSettings(t *testing.T) {
 	}
 
 	// A parent changes them.
-	in := wire.SettingsInput{Timezone: ref("Europe/London"), ResetWeekday: ref(6), DinnerTime: ref("17:30"), IdleSeconds: ref(120)}
+	in := wire.SettingsInput{Timezone: kit.Ptr("Europe/London"), ResetWeekday: kit.Ptr(6), DinnerTime: kit.Ptr("17:30"), IdleSeconds: kit.Ptr(120)}
 	resp := apitest.Do(t, parent, http.MethodPut, "/api/v1/settings", in)
 	apitest.WantStatus(t, resp, http.StatusOK)
 	want := wire.Settings{Timezone: "Europe/London", ResetWeekday: 6, DinnerTime: "17:30", IdleSeconds: 120}
@@ -46,26 +47,26 @@ func TestSettings(t *testing.T) {
 
 	// "Today" follows the zone at once: 16:05 UTC on Monday is still Monday
 	// in London, and already Tuesday in Auckland.
-	in.Timezone = ref("Pacific/Auckland")
+	in.Timezone = kit.Ptr("Pacific/Auckland")
 	apitest.WantStatus(t, apitest.Do(t, parent, http.MethodPut, "/api/v1/settings", in), http.StatusOK)
 	if list := apitest.Decode[wire.TodoList](t, apitest.Do(t, wall, http.MethodGet, "/api/v1/todos", nil)); list.Date != "2026-12-15" {
 		t.Fatalf("today in Auckland is %s, want 2026-12-15", list.Date)
 	}
 	events()
 
-	valid := wire.SettingsInput{Timezone: ref("America/Chicago"), ResetWeekday: ref(7), DinnerTime: ref("18:00"), IdleSeconds: ref(90)}
+	valid := wire.SettingsInput{Timezone: kit.Ptr("America/Chicago"), ResetWeekday: kit.Ptr(7), DinnerTime: kit.Ptr("18:00"), IdleSeconds: kit.Ptr(90)}
 	bad := map[string]func(*wire.SettingsInput){
-		"a zone that does not exist": func(s *wire.SettingsInput) { s.Timezone = ref("Mars/Olympus") },
-		"the host's own zone":        func(s *wire.SettingsInput) { s.Timezone = ref("Local") },
-		"no zone":                    func(s *wire.SettingsInput) { s.Timezone = ref("") },
-		"a path as a zone":           func(s *wire.SettingsInput) { s.Timezone = ref("../../etc/passwd") },
-		"weekday 0":                  func(s *wire.SettingsInput) { s.ResetWeekday = ref(0) },
-		"weekday 8":                  func(s *wire.SettingsInput) { s.ResetWeekday = ref(8) },
-		"dinner at 25:00":            func(s *wire.SettingsInput) { s.DinnerTime = ref("25:00") },
-		"dinner at 6pm":              func(s *wire.SettingsInput) { s.DinnerTime = ref("6pm") },
-		"dinner with seconds":        func(s *wire.SettingsInput) { s.DinnerTime = ref("18:00:00") },
-		"an idle too short":          func(s *wire.SettingsInput) { s.IdleSeconds = ref(14) },
-		"an idle too long":           func(s *wire.SettingsInput) { s.IdleSeconds = ref(3601) },
+		"a zone that does not exist": func(s *wire.SettingsInput) { s.Timezone = kit.Ptr("Mars/Olympus") },
+		"the host's own zone":        func(s *wire.SettingsInput) { s.Timezone = kit.Ptr("Local") },
+		"no zone":                    func(s *wire.SettingsInput) { s.Timezone = kit.Ptr("") },
+		"a path as a zone":           func(s *wire.SettingsInput) { s.Timezone = kit.Ptr("../../etc/passwd") },
+		"weekday 0":                  func(s *wire.SettingsInput) { s.ResetWeekday = kit.Ptr(0) },
+		"weekday 8":                  func(s *wire.SettingsInput) { s.ResetWeekday = kit.Ptr(8) },
+		"dinner at 25:00":            func(s *wire.SettingsInput) { s.DinnerTime = kit.Ptr("25:00") },
+		"dinner at 6pm":              func(s *wire.SettingsInput) { s.DinnerTime = kit.Ptr("6pm") },
+		"dinner with seconds":        func(s *wire.SettingsInput) { s.DinnerTime = kit.Ptr("18:00:00") },
+		"an idle too short":          func(s *wire.SettingsInput) { s.IdleSeconds = kit.Ptr(14) },
+		"an idle too long":           func(s *wire.SettingsInput) { s.IdleSeconds = kit.Ptr(3601) },
 	}
 	for name, mutate := range bad {
 		in := valid
@@ -90,7 +91,7 @@ func TestSettingsPlace(t *testing.T) {
 
 	lat, lon := 40.0, -90.0
 	in := wire.SettingsInput{
-		Timezone: ref("America/Chicago"), ResetWeekday: ref(7), DinnerTime: ref("18:00"), IdleSeconds: ref(90),
+		Timezone: kit.Ptr("America/Chicago"), ResetWeekday: kit.Ptr(7), DinnerTime: kit.Ptr("18:00"), IdleSeconds: kit.Ptr(90),
 		Latitude: &lat, Longitude: &lon,
 	}
 	apitest.WantStatus(t, apitest.Do(t, parent, http.MethodPut, "/api/v1/settings", in), http.StatusOK)
@@ -107,7 +108,7 @@ func TestSettingsPlace(t *testing.T) {
 
 	// A save that leaves the place out keeps it.
 	in.Latitude, in.Longitude = nil, nil
-	in.IdleSeconds = ref(120)
+	in.IdleSeconds = kit.Ptr(120)
 	apitest.WantStatus(t, apitest.Do(t, parent, http.MethodPut, "/api/v1/settings", in), http.StatusOK)
 	got = apitest.Decode[wire.Settings](t, apitest.Do(t, parent, http.MethodGet, "/api/v1/settings", nil))
 	if !got.PlaceSet || got.IdleSeconds != 120 || *got.Latitude != 40 {
@@ -124,9 +125,6 @@ func TestSettingsPlace(t *testing.T) {
 		t.Fatalf("place not cleared: %+v", got)
 	}
 }
-
-// ref points at a copy of v.
-func ref[T any](v T) *T { return &v }
 
 // TestSettingsFieldsOptional sends each field alone: it changes, and the
 // rest stay as they were. An empty body changes nothing.
@@ -173,7 +171,7 @@ func TestSettingsPartialSavesDoNotUndoEachOther(t *testing.T) {
 	for round := range 40 {
 		idle, weekday := 100+round, round%7+1
 		var wg sync.WaitGroup
-		for _, in := range []wire.SettingsInput{{IdleSeconds: ref(idle)}, {ResetWeekday: ref(weekday)}} {
+		for _, in := range []wire.SettingsInput{{IdleSeconds: kit.Ptr(idle)}, {ResetWeekday: kit.Ptr(weekday)}} {
 			wg.Go(func() {
 				apitest.WantStatus(t, apitest.Do(t, parent, http.MethodPut, "/api/v1/settings", in), http.StatusOK)
 			})

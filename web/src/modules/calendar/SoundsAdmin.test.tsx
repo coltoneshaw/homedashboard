@@ -2,6 +2,7 @@ import { screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 import type { Sounds, SoundsInput } from '@/lib/wire';
+import { refuse } from '@/test/renderUi';
 import { renderAdmin } from '@/test/renderModule';
 import { sounds } from '@/test/wireFixtures';
 import { calendarModule } from './module';
@@ -57,5 +58,17 @@ describe('SoundsAdmin', () => {
       { feedId: 1, chime: true, minutesBefore: 10 },
       { feedId: 2, chime: true, minutesBefore: 10 },
     ]);
+  });
+
+  it.each([
+    [403, 'This needs a parent.'],
+    [422, 'Quiet hours must have a start and an end.'],
+  ])('shows the server sentence when the save answers %i', async (status, sentence) => {
+    const { api } = serve();
+    renderAdmin(calendarModule, 'sounds', {
+      api: { ...api, 'PUT /calendar/sounds': () => refuse(status, sentence) },
+    });
+    await userEvent.click(await screen.findByRole('switch', { name: 'Sounds are on' }));
+    expect(await screen.findByText(sentence)).toBeVisible();
   });
 });

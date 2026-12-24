@@ -26,6 +26,15 @@ describe('Ladder', () => {
     expect(ladder.children).toHaveLength(12);
   });
 
+  it('marks the steps done and now with more than a color, and leaves open ones bare', () => {
+    renderUi(<Ladder steps={plan.slice(12, 16)} label="Marks" />);
+    const marked = [...screen.getByRole('img', { name: /Marks/ }).children].map(
+      (step) => step.querySelector('svg') !== null,
+    );
+    // Wk 13 is done, Wk 14 is now, Wk 15 and Wk 16 are open.
+    expect(marked).toEqual([true, true, false, false]);
+  });
+
   it('draws every step of a short ladder', () => {
     renderUi(<Ladder steps={plan.slice(0, 5)} label="Learn to ride" />);
     expect(screen.getByRole('img', { name: 'Learn to ride: step 5 of 5' })).toBeVisible();

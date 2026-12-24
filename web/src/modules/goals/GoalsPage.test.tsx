@@ -107,7 +107,7 @@ describe('GoalsPage', () => {
   it("shows one person's goals when they are picked in the dock", async () => {
     renderModule(goalsModule, { at: '/goals/2', api: goalsStubs() });
     expect(await screen.findByRole('heading', { name: 'Pick the holiday' })).toBeVisible();
-    expect(screen.queryByRole('heading', { name: 'Our year' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: 'Our year', level: 1 })).not.toBeInTheDocument();
   });
 
   it('keeps what is behind the PIN to a line, with no count', async () => {

@@ -524,7 +524,7 @@ describe('deleting a goal from its edit', () => {
     const server = sheetServer({ canManage: false });
     stubApi(server.api);
     renderUi(<GoalSheetView subject="1" onClose={vi.fn()} />);
-    await screen.findByRole('heading', { level: 2 });
+    await screen.findByRole('heading', { level: 1 });
     expect(screen.queryByRole('button', { name: 'Edit this goal' })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Delete' })).not.toBeInTheDocument();
   });

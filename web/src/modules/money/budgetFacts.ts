@@ -1,4 +1,4 @@
-import { addDays, weekdayOf } from '@/lib/dates';
+import { addDays, weekdayOf, WEEKDAYS as NAMES } from '@/lib/dates';
 import type { MoneyBudget, MoneyCategory } from '@/lib/wire';
 import { byAttention } from './budgetWords';
 
@@ -85,7 +85,6 @@ const WEEKDAYS = [
   'Saturdays',
   'Sundays',
 ];
-const SHORT = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 
 function dayOfMonth(budget: Pick<MoneyBudget, 'month'>, day: number): string {
   return addDays(budget.month, day - 1);
@@ -95,7 +94,8 @@ function dayOfMonth(budget: Pick<MoneyBudget, 'month'>, day: number): string {
 "Sun 6" for a day of the month.
 */
 function dayWords(budget: Pick<MoneyBudget, 'month'>, day: number): string {
-  return `${SHORT[weekdayOf(dayOfMonth(budget, day)) - 1]} ${day}`;
+  const name = NAMES.short[weekdayOf(dayOfMonth(budget, day)) - 1] ?? '';
+  return `${name} ${day}`;
 }
 
 /**

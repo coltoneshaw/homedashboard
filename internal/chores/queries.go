@@ -109,9 +109,8 @@ func scanTick(row store.Row) (tick, error) {
 // once, whenever that was). jobID narrows to one job; zero is every job.
 func listTicks(ctx context.Context, q store.Querier, jobID int64, from, to dates.Date) ([]tick, error) {
 	return store.QueryAll(ctx, q, "list chore ticks", scanTick, `
-		SELECT t.id, t.job_id, t.period_start, t.person_id, t.ticked_by_id, t.ticked_on, t.star_entry_id, l.amount
+		SELECT t.id, t.job_id, t.period_start, t.person_id, t.ticked_by_id, t.ticked_on, t.star_entry_id, t.stars
 		FROM chore_ticks t
-		JOIN star_ledger l ON l.id = t.star_entry_id
 		JOIN chore_jobs j ON j.id = t.job_id
 		WHERE ($1::bigint = 0 OR t.job_id = $1)
 		  AND (t.period_start BETWEEN $2 AND $3 OR t.ticked_on BETWEEN $2 AND $3 OR j.cadence = 'once')
@@ -121,10 +120,10 @@ func listTicks(ctx context.Context, q store.Querier, jobID int64, from, to dates
 // insertTick records a job done for a period. ErrConflict when it already is.
 func insertTick(ctx context.Context, q store.Querier, t tick, at time.Time) (int64, error) {
 	return store.QueryOne(ctx, q, "insert chore tick", store.Value[int64], `
-		INSERT INTO chore_ticks (job_id, period_start, person_id, ticked_by_id, ticked_on, star_entry_id, created_at)
-		VALUES ($1, $2, $3, $4, $5, $6, $7)
+		INSERT INTO chore_ticks (job_id, period_start, person_id, ticked_by_id, ticked_on, star_entry_id, stars, created_at)
+		VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
 		RETURNING id`,
-		t.JobID, t.PeriodStart, t.PersonID, t.TickedByID, t.TickedOn, t.StarEntryID, at)
+		t.JobID, t.PeriodStart, t.PersonID, t.TickedByID, t.TickedOn, t.StarEntryID, t.Stars, at)
 }
 
 // deleteTick takes a tick away. ErrNotFound when it is gone already.
@@ -143,9 +142,8 @@ func getJobAny(ctx context.Context, q store.Querier, id int64) (job, error) {
 // getTick returns one tick with its stars. ErrNotFound when there is none.
 func getTick(ctx context.Context, q store.Querier, id int64) (tick, error) {
 	return store.QueryOne(ctx, q, fmt.Sprintf("get chore tick %d", id), scanTick, `
-		SELECT t.id, t.job_id, t.period_start, t.person_id, t.ticked_by_id, t.ticked_on, t.star_entry_id, l.amount
+		SELECT t.id, t.job_id, t.period_start, t.person_id, t.ticked_by_id, t.ticked_on, t.star_entry_id, t.stars
 		FROM chore_ticks t
-		JOIN star_ledger l ON l.id = t.star_entry_id
 		WHERE t.id = $1`, id)
 }
 
@@ -168,10 +166,9 @@ func scanDoneJob(row store.Row) (doneJob, error) {
 // first, whether or not their jobs are still active.
 func listDone(ctx context.Context, q store.Querier, from, to dates.Date) ([]doneJob, error) {
 	return store.QueryAll(ctx, q, "list done chore jobs", scanDoneJob, `
-		SELECT t.id, t.job_id, t.period_start, t.person_id, t.ticked_by_id, t.ticked_on, t.star_entry_id, l.amount,
+		SELECT t.id, t.job_id, t.period_start, t.person_id, t.ticked_by_id, t.ticked_on, t.star_entry_id, t.stars,
 		       j.title, j.cadence
 		FROM chore_ticks t
-		JOIN star_ledger l ON l.id = t.star_entry_id
 		JOIN chore_jobs j ON j.id = t.job_id
 		WHERE t.ticked_on BETWEEN $1 AND $2
 		ORDER BY t.ticked_on DESC, t.id DESC`, from, to)

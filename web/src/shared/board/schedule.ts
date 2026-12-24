@@ -1,4 +1,4 @@
-import { weekdayOf } from '@/lib/dates';
+import { weekdayOf, WEEKDAYS } from '@/lib/dates';
 import type { Day } from '@/lib/dates';
 import type { Schedule } from '@/lib/wire';
 import type { Placement } from './widget';
@@ -12,7 +12,7 @@ export interface BoardTile {
   schedule?: Schedule;
 }
 
-export const DAY_NAMES = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'] as const;
+export const DAY_NAMES = WEEKDAYS.short;
 const ALL_HOURS = (1 << 24) - 1;
 
 /**

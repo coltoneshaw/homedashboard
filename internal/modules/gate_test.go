@@ -1,0 +1,305 @@
+package modules_test
+
+import (
+	"context"
+	"errors"
+	"go/ast"
+	"go/parser"
+	"go/token"
+	"maps"
+	"path/filepath"
+	"slices"
+	"strconv"
+	"strings"
+	"sync/atomic"
+	"testing"
+
+	"github.com/coltoneshaw/homedashboard/internal/auth"
+	"github.com/coltoneshaw/homedashboard/internal/dates"
+	"github.com/coltoneshaw/homedashboard/internal/home"
+	"github.com/coltoneshaw/homedashboard/internal/modules"
+	"github.com/coltoneshaw/homedashboard/internal/store"
+	"github.com/coltoneshaw/homedashboard/internal/storetest"
+)
+
+// offerer is a service that offers every source kind and counts each call.
+type offerer struct{ calls atomic.Int64 }
+
+func (o *offerer) Key() string { return "pet" }
+func (o *offerer) Todos(context.Context, home.TodoQuery) ([]home.Todo, error) {
+	o.calls.Add(1)
+	return []home.Todo{{Source: "pet", ID: "1", Title: "Feed"}}, nil
+}
+
+func (o *offerer) SetDone(context.Context, string, dates.Date, bool, auth.Principal, int64) (home.TodoChange, error) {
+	o.calls.Add(1)
+	return home.TodoChange{StarsAdded: 1}, nil
+}
+
+func (o *offerer) Events(context.Context, dates.Date, dates.Date, auth.Principal) ([]home.Event, error) {
+	o.calls.Add(1)
+	return []home.Event{{Title: "Vet"}}, nil
+}
+
+func (o *offerer) DayEvents(context.Context, dates.Date, auth.Principal) ([]home.Event, bool, error) {
+	o.calls.Add(1)
+	return []home.Event{{Title: "Vet"}}, true, nil
+}
+
+func (o *offerer) Dates(context.Context, dates.Date, dates.Date, auth.Principal) ([]home.Event, error) {
+	o.calls.Add(1)
+	return []home.Event{{Title: "Trip"}}, nil
+}
+
+func (o *offerer) Current(context.Context) (home.Weather, bool, error) {
+	o.calls.Add(1)
+	return home.Weather{TempF: 70}, true, nil
+}
+
+func (o *offerer) Dinners(_ context.Context, from, _ dates.Date) ([]home.Dinner, error) {
+	o.calls.Add(1)
+	return []home.Dinner{{Date: from, Title: "Soup", Planned: true}}, nil
+}
+
+func (o *offerer) GetAhead(context.Context, dates.Date) (*home.GetAhead, error) {
+	o.calls.Add(1)
+	return &home.GetAhead{Heading: "Thaw"}, nil
+}
+
+func (o *offerer) PlannedNights(context.Context, dates.Date) (int, int, error) {
+	o.calls.Add(1)
+	return 3, 7, nil
+}
+
+func (o *offerer) WeekStats(context.Context, dates.Date) (home.ChoreWeekStats, error) {
+	o.calls.Add(1)
+	return home.ChoreWeekStats{Done: 2, Total: 4}, nil
+}
+
+func (o *offerer) Pairings(context.Context, dates.Date) ([]home.Pairing, bool, error) {
+	o.calls.Add(1)
+	return []home.Pairing{{TeamName: "A"}}, true, nil
+}
+
+func (o *offerer) Travel(context.Context, dates.Date, dates.Date) ([]home.Travel, error) {
+	o.calls.Add(1)
+	return []home.Travel{{PersonID: 1}}, nil
+}
+
+func (o *offerer) Things(context.Context) ([]home.Thing, error) {
+	o.calls.Add(1)
+	return []home.Thing{{ID: "pets.cat", Name: "Cat"}}, nil
+}
+
+// yearOffer is the year source, apart because Current is taken by Weather.
+type yearOffer struct{ calls *atomic.Int64 }
+
+func (y yearOffer) Current(context.Context) (int, string, bool, error) {
+	y.calls.Add(1)
+	return 2027, "Grow", true, nil
+}
+
+// A module that is switched off is never called through what it offers other
+// screens, and each consumer gets what it would if the module offered
+// nothing. Switched on again, it is back at once.
+func TestASwitchedOffModuleOffersNothing(t *testing.T) {
+	t.Parallel()
+	db := storetest.Open(t)
+	svc := &offerer{}
+	// Weather and year both have a Current, so the year source is its own service.
+	var yearCalls atomic.Int64
+	registry := modules.Of(home.Deps{DB: db}, []modules.Module{
+		{ID: "pets", Name: "Pets", About: "Who is fed.", Services: []any{svc}},
+		{ID: "years", Name: "Years", About: "A year.", Services: []any{yearOffer{&yearCalls}}},
+	})
+	src := registry.Deps().Src
+	ctx := t.Context()
+	day := dates.MustParse("2026-12-14")
+	viewer := auth.Principal{}
+
+	type kind struct {
+		name string
+		// call returns what a consumer sees, as a comparable string.
+		call func() (string, error)
+		on   string
+		off  string
+		of   func() int64
+		mod  string
+	}
+	petCalls := func() int64 { return svc.calls.Load() }
+	kinds := []kind{
+		{name: "to-dos", on: "1", off: "0", mod: "pets", of: petCalls, call: func() (string, error) {
+			got, err := home.ListTodos(ctx, registry.Deps(), home.TodoQuery{Date: day, Viewer: viewer}, "")
+			return itoa(len(got)), err
+		}},
+		{name: "tick", on: "ok", off: "not found", mod: "pets", of: petCalls, call: func() (string, error) {
+			_, err := home.SetTodoDone(ctx, registry.Deps(), "pet", "1", day, true, viewer, 0)
+			if errors.Is(err, store.ErrNotFound) {
+				return "not found", nil
+			}
+			return "ok", err
+		}},
+		{name: "events", on: "1", off: "0", mod: "pets", of: petCalls, call: func() (string, error) {
+			got, err := src.Events.Events(ctx, day, day, viewer)
+			return itoa(len(got)), err
+		}},
+		{name: "day", on: "1 kept", off: "0 open", mod: "pets", of: petCalls, call: func() (string, error) {
+			got, kept, err := src.Day.DayEvents(ctx, day, viewer)
+			return itoa(len(got)) + map[bool]string{true: " kept", false: " open"}[kept], err
+		}},
+		{name: "dates", on: "1", off: "0", mod: "pets", of: petCalls, call: func() (string, error) {
+			n := 0
+			for _, c := range src.Contributors {
+				got, err := c.Dates(ctx, day, day, viewer)
+				if err != nil {
+					return "", err
+				}
+				n += len(got)
+			}
+			return itoa(n), nil
+		}},
+		{name: "weather", on: "70 true", off: "0 false", mod: "pets", of: petCalls, call: func() (string, error) {
+			w, ok, err := src.Weather.Current(ctx)
+			return itoa(w.TempF) + map[bool]string{true: " true", false: " false"}[ok], err
+		}},
+		{name: "dinners", on: "planned", off: "unplanned 1 0/0 nil", mod: "pets", of: petCalls, call: func() (string, error) {
+			d, err := src.Dinners.Dinners(ctx, day, day)
+			if err != nil || len(d) != 1 {
+				return "", err
+			}
+			g, err := src.Dinners.GetAhead(ctx, day)
+			if err != nil {
+				return "", err
+			}
+			planned, total, err := src.Dinners.PlannedNights(ctx, day)
+			if err != nil {
+				return "", err
+			}
+			if d[0].Planned {
+				return "planned", nil
+			}
+			return "unplanned 1 " + itoa(planned) + "/" + itoa(total) + map[bool]string{true: " nil", false: " ahead"}[g == nil], nil
+		}},
+		{name: "chores", on: "2/4 1 1", off: "0/0 0 0", mod: "pets", of: petCalls, call: func() (string, error) {
+			stats, err := src.Chores.WeekStats(ctx, day)
+			if err != nil {
+				return "", err
+			}
+			pairs, _, err := src.Chores.Pairings(ctx, day)
+			if err != nil {
+				return "", err
+			}
+			trips, err := src.Chores.Travel(ctx, day, day)
+			return itoa(stats.Done) + "/" + itoa(stats.Total) + " " + itoa(len(pairs)) + " " + itoa(len(trips)), err
+		}},
+		{name: "year", on: "2027 true", off: "0 false", mod: "years", of: yearCalls.Load, call: func() (string, error) {
+			y, _, ok, err := src.Year.Current(ctx)
+			return itoa(y) + map[bool]string{true: " true", false: " false"}[ok], err
+		}},
+		{name: "things", on: "1", off: "0", mod: "pets", of: petCalls, call: func() (string, error) {
+			n := 0
+			for _, v := range src.Visibles {
+				got, err := v.Source.Things(ctx)
+				if err != nil {
+					return "", err
+				}
+				n += len(got)
+			}
+			return itoa(n), nil
+		}},
+	}
+	for _, k := range kinds {
+		t.Run(k.name, func(t *testing.T) {
+			// Not parallel: the switches are one shared table.
+			for _, step := range []struct {
+				on        bool
+				want      string
+				wantCalls bool
+			}{{true, k.on, true}, {false, k.off, false}, {true, k.on, true}} {
+				if err := registry.Switch(ctx, k.mod, step.on); err != nil {
+					t.Fatal(err)
+				}
+				before := k.of()
+				got, err := k.call()
+				if err != nil {
+					t.Fatalf("on=%v: %v", step.on, err)
+				}
+				if got != step.want {
+					t.Errorf("on=%v: consumer saw %q, want %q", step.on, got, step.want)
+				}
+				if called := k.of() > before; called != step.wantCalls {
+					t.Errorf("on=%v: source called = %v, want %v", step.on, called, step.wantCalls)
+				}
+			}
+		})
+	}
+}
+
+func itoa(n int) string { return strconv.Itoa(n) }
+
+// A core module is always on, so its sources are gathered as they are.
+func TestACoreModuleIsNotGated(t *testing.T) {
+	t.Parallel()
+	svc := &offerer{}
+	registry := modules.Of(home.Deps{}, []modules.Module{
+		{ID: "base", Name: "Base", About: "Core.", Core: true, Services: []any{svc}},
+	})
+	if registry.Deps().Src.Events != home.EventSource(svc) {
+		t.Errorf("a core module's events are wrapped: %T", registry.Deps().Src.Events)
+	}
+}
+
+// Every interface in internal/home is either gathered through a gate in
+// internal/modules or is a declaration that needs none. A new interface
+// fails here until it is put in one list, which is the moment to give it a
+// wrapper and a row in TestASwitchedOffModuleOffersNothing.
+func TestEverySourceInterfaceIsGated(t *testing.T) {
+	t.Parallel()
+	gated := []string{
+		"TodoSource", "EventSource", "DaySource", "DateContributor", "WeatherSource",
+		"DinnerSource", "ChoreSource", "YearSource", "Visibles",
+	}
+	declared := map[string]string{
+		"DayBound":    "names topics once; a topic of an off module refreshes nothing",
+		"GoalOfferer": "a list of declared offers, which home.LiveGoalOffers cuts to modules that are on",
+		"Integrator":  "a list of declared integrations, which Admin lists for every module",
+	}
+	files, err := filepath.Glob("../home/*.go")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var found []string
+	fset := token.NewFileSet()
+	for _, path := range files {
+		if strings.HasSuffix(path, "_test.go") {
+			continue
+		}
+		file, err := parser.ParseFile(fset, path, nil, 0)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, decl := range file.Decls {
+			gen, ok := decl.(*ast.GenDecl)
+			if !ok {
+				continue
+			}
+			for _, spec := range gen.Specs {
+				if ts, ok := spec.(*ast.TypeSpec); ok {
+					if _, isInterface := ts.Type.(*ast.InterfaceType); isInterface && ts.Name.IsExported() {
+						found = append(found, ts.Name.Name)
+					}
+				}
+			}
+		}
+	}
+	for _, name := range found {
+		if _, ok := declared[name]; !ok && !slices.Contains(gated, name) {
+			t.Errorf("home.%s is an interface no gate covers: wrap it in internal/modules/gate.go and test it, or list it as a declaration", name)
+		}
+	}
+	for _, name := range slices.Concat(gated, slices.Collect(maps.Keys(declared))) {
+		if !slices.Contains(found, name) {
+			t.Errorf("%s is listed here but is not an interface in home", name)
+		}
+	}
+}

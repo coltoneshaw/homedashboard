@@ -168,6 +168,8 @@ export function MyStarsPreview() {
     dueSoFar: 7,
     leftThisWeek: 3,
     leftStars: 5,
+    leftToday: 0,
+    canTick: true,
     jobs: [],
   };
   const properties: ViewProperties = {

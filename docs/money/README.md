@@ -28,7 +28,7 @@ The rule under all of it: **an amount is kept, to work out shares from, and neve
 | What | YNAB (`internal/money/ynab`) | Actual (planned) | Kept in |
 |---|---|---|---|
 | Which budgets | `GET /plans` (YNAB calls a budget a plan since 1.79) | the sidecar's `GET /v1/budgets` | the integration's `budget` setting |
-| Months | `GET /plans/{id}/months`, then `/months/{month}` per month: budgeted, activity, balance, goal type, target, percent | `GET /v1/budgets/{id}/months/{month}`: budgeted, spent, balance, carryover; target from `.../categories/{id}/template` | `money_categories`, a row per category per month, a year back |
+| Months | `GET /plans/{id}/months`, then `/months/{month}` per month: the month's income, and each category's budgeted, activity, balance, goal type, target, percent | `GET /v1/budgets/{id}/months/{month}`: income, and budgeted, spent, balance, carryover; target from `.../categories/{id}/template` | `money_categories`, a row per category per month, a year back; `money_income`, a row per month (migration `00085`), written and forgotten with the month |
 | Accounts | `/accounts`, by delta (`last_knowledge_of_server`) | `/accounts` whole | `money_accounts` |
 | Payees | `/payees`, by delta | `/payees` whole | `money_payees` |
 | Transactions | `/transactions?since_date=`, by delta; a matched transaction that is not kept forces a whole read | `/accounts/{id}/transactions` whole | `money_transactions`, a row per transaction and per line of a split |
@@ -58,7 +58,7 @@ internal/money          the sync (sync.go), the tables (queries.go), the screens
 ```
 
 - An `App` declares its integration (key, name, secrets, OAuth or not, its own fields) and can `Check`, list `Budgets`, `Open` a read and give a `Link` ("Open in YNAB").
-- A `Reader` is one read: `Months`, `Month`, `Accounts`/`Payees`/`Transactions` from a `Cursor` (`""` is whole), `Scheduled`. A `Batch` says whether it is whole, what was deleted, and the next cursor.
+- A `Reader` is one read: `Months`, `Month` (a `source.Month`: what came in, and the categories), `Accounts`/`Payees`/`Transactions` from a `Cursor` (`""` is whole), `Scheduled`. A `Batch` says whether it is whole, what was deleted, and the next cursor.
 - Money adds what every app shares: the budget choice, the hourly sync, Admin's holdings, the log of what changed (names, never amounts).
 
 **Money's words**, held in the schema by `CHECK`s (migration `00029_money_normalized.sql`):
@@ -72,6 +72,10 @@ internal/money          the sync (sync.go), the tables (queries.go), the screens
 | Amounts | whole thousandths of the currency (`_milli`): YNAB's unit; Actual's cents times ten |
 
 **Limits, pots and sinking funds.** It is an envelope budget: money set aside in a category is for that category. A category is either this month's spending money (a **limit**) or money that **builds up** (a **pot**): a savings or debt target, or a **sinking fund**, a spending target that falls due less often than every month (the escrow, Christmas, a yearly bill: `Target.IsSinking`, migration `00030`). A parent can say of any category that it is spending money or that it builds up (Admin, Money; `money_category_kinds`), and that comes first.
+
+**Quiet categories.** A category that is spending money by its target, that no parent has sorted, with money in it now, money set aside in its quiet months and nothing spent for at least three months in a row (this one included, of the months kept) looks like a sinking fund with no target. `GET /money/categories` says so (`quiet`, with `quietMonths` for every category), and a parent answers with the kind they already set: building to make it a fund, spending to keep it. Either answer is a choice, and a chosen category is never asked about again.
+
+**Money in and out.** What went out in a month is every kept category's spending, hidden ones too (refunds make it less; YNAB's credit card payments and ready to assign are not read, so a card paid is not counted twice). What came in is the app's own income for the month: YNAB's money in to be assigned, never a transfer. Out is said as a share of in (`outOfIn`): 100 is all of it spent, more is more out than came in, 999 at most, and a month with nothing either way has no share. Income is never written to the log, not even that it changed.
 
 **How much of a limit is used**: of what there was to spend this month (what is available, carried over or not, and what was spent), how much is spent. 100 is used up, which is fine; more is over, which is the only coral. Added up for a group or the whole budget (Left to spend), a limit brings only this month's money: what was spent, and of what is left no more than was set aside this month. YNAB's credit card payments and ready to assign are not spending and are not read.
 
@@ -92,9 +96,9 @@ The Money page is a board (`MoneyPage`, `isParentsBoard`), closed to all but the
 | `money.pots` Pots | built | Pots (balance, balance by, debt) as bars toward their target, the nearest first | Any board; reader's categories | done |
 | `money.coming` Coming up | built | What is scheduled in the next two weeks: who is paid and the day, money coming in, never how much | Whoever is given Transactions and bills | done |
 | `money.review` To review | built | How many transactions wait for approval or a category, and the link to the app | Whoever is given Transactions and bills | done |
-| `money.approvals` Waiting for a yes | sample | What the family asked to buy | Parents | 4 |
-| `money.decided` Decided | sample | The parents' answers | Parents | 4 |
-| `money.checkin` Monthly check-in | sample | The sit-down, ticked off | Parents | 4 |
+| `money.approvals` Waiting for a yes | cut | Approving was cut from the first version (22 Dec); the tile was removed in #109 | Parents | none |
+| `money.decided` Decided | cut | Went with approvals (#109) | Parents | none |
+| `money.checkin` Monthly check-in | design first | Removed in #109; no server until a check-in is designed | Parents | 4 |
 | `money.numbers` The numbers | new | With the PIN: the month's real amounts by group, and the accounts | Unlocked parent only | 3 |
 
 Default Money board: budget (2x2), left to spend (2x1), pots (2x2), coming up (2x1), to review (1x1), year (2x1), check-in (2x1). Today can carry `money.left` and a kid's page their `money.category`.
@@ -109,9 +113,10 @@ Today each category is a metric. Phase 2 adds each **group** (a group's share is
 |---|---|---|
 | `GET /money/budget` | built | The month's categories as shares, with a year of months each; plus `spending` (each day so far as a share of the busiest day, with a level 0-4), `savings` (each month's pots as a share of the highest month and of their targets) and `went` (each limit's share of the month's spending, adding to 100, with `lastMonthPercent`); plus `goals` (each pot with a target: `due`, `forecast`, `lateMonths`, `addsPercent`, `needsPercent`) and `biggestDays` (the five costliest days and what each went on), and `savings` months carry `neededOfTarget`, the share each had to hold to be on time. All of them only over what the reader may see; amounts (`neededCents`, `addsCents`, `needsCents`, `spentCents` on a big day) only to a parent |
 | `GET /money/budget` `groups`, `total` | built | Each group, and the whole budget, as a share over only the limits the reader is sent |
-| `GET /money/coming` | built | Scheduled in the next N days: payee, day, category name, never an amount |
-| `GET /money/review` | built | Counts: waiting for approval, without a category; the app's link |
-| `GET /money/categories` | built | For a parent: each category as spending or building up, what its target makes it and why, and what a parent chose |
+| `GET /money/budget` `flow` | built | Money in against money out: `inOutPercent` this month and for each month kept (`months`, oldest first), `inCents` and `outCents` only to a parent. Its own thing, `money.flow` (Money in and out), at the top level and not under the budget: a reader a parent has not given it gets no `flow` member at all |
+| `GET /money/coming` | built | Scheduled in the next N days: payee, day, category name, never an amount. A reader not given Transactions and bills gets no `items` member at all, and `isMoreForParents` |
+| `GET /money/review` | built | Counts: waiting for approval, without a category; the app's link. A reader not given Transactions and bills gets no counts at all, and `isMoreForParents` |
+| `GET /money/categories` | built | For a parent: each category as spending or building up, what its target makes it and why, what a parent chose, and `quiet` and `quietMonths` (section 3, quiet categories) |
 | `PUT /money/categories/{ref}/kind` | built | For a parent: say a category is spending, building up, or (empty) leave it to its target |
 | `GET /money/numbers` | phase 3 | Amounts, only to a parent with a fresh PIN session (`kit` refuses anyone else); `wire.Money` in cents and the currency |
 | `POST /money/transactions/{ref}/approve` | phase 5 | Approve in the app (`source.Writer`); needs a write scope |
@@ -149,7 +154,7 @@ Nothing in Money is shown by the browser deciding to; every answer is cut down o
 | The Money page | the parents' alone (`Closed` in `internal/modules`) | a rule on `money.page` |
 | Each category, group, the whole budget | the parents' alone | a rule on `money.budget`, a group or a category; the nearest rule wins |
 | A group's or the whole budget's share | added up from only the categories the reader is sent | follows the categories |
-| Transactions and bills (coming up, to review) | the parents' alone | a rule on `money.ledger` only: giving a category or the whole budget does not open it |
+| Transactions and bills (coming up, to review) | the parents' alone | a rule on `money.ledger` only: giving a category or the whole budget does not open it. Anyone else is sent no list and no counts, never an empty list or zeros, and `isMoreForParents`, so a tile says it is the parents' rather than "Nothing coming" |
 | Accounts | the parents' alone | a rule on `money.accounts` or one account (no screen reads them yet) |
 | Real amounts (phase 3) | nobody but a parent with a fresh PIN | never a rule: no visibility setting can open them |
 | Admin's view of what the sync holds | parents (Admin) | never |

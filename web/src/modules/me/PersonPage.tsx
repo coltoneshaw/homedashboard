@@ -1,4 +1,4 @@
-import { Box, Group, Stack, UnstyledButton } from '@mantine/core';
+import { Box, Center, Group, Stack, UnstyledButton } from '@mantine/core';
 import { Link, useNavigate, useParams } from 'react-router';
 import { BoardPage, Page, useFamily } from '@/shared/board';
 import type { FamilyPerson, Placement } from '@/shared/board';
@@ -15,6 +15,9 @@ const grownUp: readonly Placement[] = [
   { id: 'chores.mine', widget: 'chores.mine', size: '2x2' },
   { id: 'goals.mine', widget: 'goals.mine', size: '2x2' },
   { id: 'chores.stars', widget: 'chores.stars', size: '2x1' },
+  // What waits on a parent. A tile of another module, named by its id; the server
+  // sends a reader only what they may see.
+  { id: 'movies.waiting', widget: 'movies.waiting', size: '2x1' },
 ];
 
 /**
@@ -67,7 +70,10 @@ function PersonBoard({
                   to={`/me/${each.id}`}
                   aria-label={`Switch to ${each.name}`}
                 >
-                  <PersonAvatar name={each.name} color={each.color} />
+                  {/* A touch target: the wall's size, whatever the face inside. */}
+                  <Center miw="var(--wall-touch)" mih="var(--wall-touch)">
+                    <PersonAvatar name={each.name} color={each.color} />
+                  </Center>
                 </UnstyledButton>
               ))}
           </Group>

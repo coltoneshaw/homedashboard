@@ -80,3 +80,22 @@ func DeleteTransactions(ctx context.Context, q store.Querier, refs ...string) er
 	_, err := deleteTransactions(ctx, q, refs)
 	return err
 }
+
+// SaveIncome records what came in in a month, at the store's own time, for
+// the tests.
+func SaveIncome(ctx context.Context, db *store.DB, month dates.Date, milli int64) error {
+	return saveIncome(ctx, db, income{Month: month, IncomeMilli: milli}, db.Now())
+}
+
+// IncomeOf is what is kept as having come in in a month, false when
+// nothing is, for the tests.
+func IncomeOf(ctx context.Context, db *store.DB, month dates.Date) (int64, bool, error) {
+	rows, err := listIncome(ctx, db, month)
+	if err != nil || len(rows) == 0 || rows[0].Month != month {
+		return 0, false, err
+	}
+	return rows[0].IncomeMilli, true, nil
+}
+
+// OutOfIn is outOfIn, for the tests.
+func OutOfIn(in, out int64) (int, bool) { return outOfIn(in, out) }

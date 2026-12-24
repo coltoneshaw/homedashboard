@@ -19,6 +19,7 @@ import { IconButton } from '../base/IconButton';
 import { pick } from '../internal/pick';
 import { afterFonts } from './afterFonts';
 import classes from './Tile.module.css';
+import headingClasses from './TileLabel.module.css';
 import { TileFrameContext } from './tileFrame';
 import { tileSpan } from './tileSize';
 import type { TileSize } from './tileSize';
@@ -325,11 +326,12 @@ export function Tile({
             // their size.
             <Group justify="space-between" wrap="wrap" miw={0} ref={header}>
               <Text
+                component="h2"
                 kind="label"
                 phone="itemName"
                 flex={isLabelAlone ? '1 1 100%' : '1 1 0'}
                 lineClamp={2}
-                className={pick(classes, 'label')}
+                className={[pick(classes, 'label'), pick(headingClasses, 'heading')].join(' ')}
               >
                 {label}
               </Text>

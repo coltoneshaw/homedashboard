@@ -428,6 +428,7 @@ func (s *Server) recordRequest(
 	if note.ParentPIN {
 		entry.Facts = append(entry.Facts, kit.Fact{Label: "signed in", Value: "a parent PIN for this request"})
 	}
+	entry.Facts = append(entry.Facts, note.Facts()...)
 	if entry.Code != "" {
 		entry.Err = note.Err
 		if entry.Err == nil {

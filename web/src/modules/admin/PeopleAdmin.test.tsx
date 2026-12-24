@@ -13,7 +13,12 @@ A server that keeps the family the way the real one does.
 /**
 How many deletes the family server refuses before it lets one through.
 */
-const refusals = { delete: 0, pin: 0, save: 0, clear: 0 };
+const refusals = { delete: 0, pin: 0, save: 0, clear: 0, onlyThem: false };
+
+/**
+The last body a save sent.
+*/
+const last: { saved?: PersonInput } = {};
 
 function familyServer() {
   let people: PersonDetail[] = [
@@ -51,15 +56,33 @@ function familyServer() {
       active: true,
       boardLocked: false,
     },
+    // A parent who signs in only through the household's sign-in.
+    {
+      id: 4,
+      name: 'Sam',
+      initial: 'S',
+      color: '#ffd8a8',
+      role: 'parent',
+      ssoSubject: 'sam',
+      hasPin: false,
+      sortOrder: 2,
+      active: true,
+      boardLocked: false,
+    },
   ];
   const sent: string[] = [];
   refusals.delete = 0;
   refusals.pin = 0;
   refusals.save = 0;
   refusals.clear = 0;
-  const put = (id: number) => (asked: { body: PersonInput }) => {
+  refusals.onlyThem = false;
+  delete last.saved;
+  const put = (asked: { path: Readonly<Record<string, string>>; body: PersonInput }) => {
     if (refusals.save > 0) return refuse(409, 'Someone else has that color.');
     const input = asked.body;
+    if (refusals.onlyThem) return refuse(403, `Only ${input.name} can change this.`);
+    last.saved = input;
+    const id = Number(asked.path['id']);
     people = people.map((person) =>
       person.id === id ? { ...person, ...input, boardLocked: input.boardLocked ?? false } : person,
     );
@@ -79,7 +102,7 @@ function familyServer() {
       );
       return made;
     },
-    'PUT /people/{id}': put(3),
+    'PUT /people/{id}': put,
     'PUT /people/{id}/pin': ({ body }) => {
       const { pin } = body;
       sent.push(`pin ${pin}`);
@@ -153,7 +176,7 @@ describe('PeopleAdmin', () => {
     expect(screen.queryByRole('dialog')).toBeNull();
     expect(row('wren').getByText('No PIN')).toBeVisible();
     // Pressing Save again is not possible, so there is one person, not two.
-    expect(sent).toEqual(['add wren as kid, W, place 3', 'pin 1234']);
+    expect(sent).toEqual(['add wren as kid, W, place 4', 'pin 1234']);
   });
 
   it("locks a kid's own page, and offers no lock for an adult", async () => {
@@ -172,6 +195,37 @@ describe('PeopleAdmin', () => {
     await userEvent.click(form.getByRole('button', { name: /Save/ }));
     await screen.findByRole('button', { name: 'Edit Fi' });
     expect(sent).toEqual(['lock the page of Fi', 'change Fi']);
+  });
+
+  it("sends back a proxy-only parent's sign-in name and whether they are active", async () => {
+    familyServer();
+    renderUi(<PeopleAdmin />, { surface: 'admin' });
+    await userEvent.click(await screen.findByRole('button', { name: 'Edit Sam' }));
+    const form = within(await screen.findByRole('dialog'));
+    await userEvent.click(form.getByRole('radio', { name: 'Lilac' }));
+    await userEvent.click(form.getByRole('button', { name: /Save/ }));
+    await waitFor(() => {
+      expect(last.saved).toBeDefined();
+    });
+    expect(last.saved).toMatchObject({
+      name: 'Sam',
+      role: 'parent',
+      ssoSubject: 'sam',
+      active: true,
+    });
+    expect(last.saved?.color).not.toBe('#ffd8a8');
+  });
+
+  it("shows the server's sentence in the form when a change is another parent's alone", async () => {
+    familyServer();
+    refusals.onlyThem = true;
+    renderUi(<PeopleAdmin />, { surface: 'admin' });
+    await userEvent.click(await screen.findByRole('button', { name: 'Edit Sam' }));
+    const form = within(await screen.findByRole('dialog'));
+    await userEvent.click(form.getByRole('radio', { name: 'Lilac' }));
+    await userEvent.click(form.getByRole('button', { name: /Save/ }));
+    expect(await form.findByText('Only Sam can change this.')).toBeVisible();
+    expect(screen.getByRole('dialog')).toBeVisible();
   });
 
   it('changes a person, removes a PIN and removes a person', async () => {

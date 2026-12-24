@@ -1,3 +1,4 @@
+import { countOf } from '@/lib/words';
 import type { Goal, GoalTrack } from '@/lib/wire';
 
 /**
@@ -19,7 +20,7 @@ export function trackOrBare(goal: Goal, personId: number | undefined): GoalTrack
     health: 'none',
     healthLabel: '',
     tone: 'calm',
-    standing: days === undefined ? '' : `${String(days)} ${days === 1 ? 'day' : 'days'} to go`,
+    standing: days === undefined ? '' : `${countOf(days, 'day')} to go`,
     standingInWords: '',
     hasReachedTarget: false,
     cells: [],

@@ -173,7 +173,8 @@
       "name": "Chores",
       "dock": "/chores",
       "pages": [
-        "/chores"
+        "/chores",
+        "/chores/travel"
       ],
       "widgets": [
         {
@@ -286,6 +287,19 @@
           "settings": [],
           "isPersonal": false,
           "isParentsOnly": false,
+          "notices": []
+        },
+        {
+          "id": "chores.travel",
+          "name": "Travel",
+          "sizes": [
+            "1x1",
+            "2x1"
+          ],
+          "isRepeatable": false,
+          "settings": [],
+          "isPersonal": false,
+          "isParentsOnly": true,
           "notices": []
         }
       ],
@@ -677,6 +691,18 @@
           "label": "Our year"
         }
       ],
+      "hasAttention": false
+    },
+    {
+      "id": "fitness",
+      "name": "Fitness",
+      "pages": [],
+      "widgets": [],
+      "sheets": [],
+      "goalOffers": [],
+      "goalTemplates": [],
+      "hasMetrics": false,
+      "admin": [],
       "hasAttention": false
     },
     {
@@ -1124,7 +1150,9 @@
           "notices": []
         }
       ],
-      "sheets": [],
+      "sheets": [
+        "money.budget"
+      ],
       "goalOffers": [],
       "goalTemplates": [],
       "hasMetrics": true,
