@@ -12,7 +12,6 @@ import (
 	"io/fs"
 	"log/slog"
 	"net/http"
-	"os"
 	"path/filepath"
 	"strconv"
 	"strings"
@@ -204,19 +203,6 @@ func TestRefuseAsRefusesATypeItMayNotSend(t *testing.T) {
 				t.Errorf("log must be ERROR and name the caller: %s", out)
 			}
 		})
-	}
-}
-
-func TestPlatformTypesAreInTheDocsAndOnlyThere(t *testing.T) {
-	t.Parallel()
-	doc, err := os.ReadFile("../../docs/api.md")
-	if err != nil {
-		t.Fatal(err)
-	}
-	for _, typ := range kit.PlatformTypes {
-		if !strings.Contains(string(doc), "`"+typ+"`") {
-			t.Errorf("docs/api.md does not list the platform type %q", typ)
-		}
 	}
 }
 

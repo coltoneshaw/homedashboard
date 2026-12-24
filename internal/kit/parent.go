@@ -20,7 +20,7 @@ const ParentNeeded = "parent_needed"
 // PlatformTypes is every problem type the platform itself sends, in one list.
 // RefuseAs refuses each of them, so no module can forge a platform answer, and
 // the platform's own code takes its types from here. A new platform type is
-// added here and to the types section of docs/api.md; a test holds the two.
+// added here and to the types section of docs/api.md by hand.
 var PlatformTypes = []string{ParentNeeded}
 
 // badTypeReason is why a module may not refuse with this type, or "" if it may.
