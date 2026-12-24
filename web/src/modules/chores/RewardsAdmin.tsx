@@ -1,7 +1,7 @@
 import { useRef } from 'react';
 import { IconArrowDown, IconArrowUp } from '@tabler/icons-react';
 import { CrudAdmin } from '@/shared/admin';
-import { Badge, Callout, IconButton } from '@/shared/ds';
+import { Badge, Callout, IconButton, Text } from '@/shared/ds';
 import { QueryState } from '@/shared/ui/QueryState';
 import type { Reward, RewardInput } from '@/lib/wire';
 import { useAddReward } from './api/useAddReward';
@@ -99,7 +99,11 @@ export function RewardsAdmin() {
             nameOf={(reward) => reward.title}
             columns={[
               { header: 'Reward', cell: (reward) => reward.title },
-              { header: 'What it is', cell: (reward) => reward.detail },
+              {
+                header: 'What it is',
+                cell: (reward) =>
+                  reward.detail === '' ? <Text tone="quiet">None</Text> : reward.detail,
+              },
               { header: 'Stars', cell: (reward) => reward.cost },
               {
                 header: 'Spin wheel',

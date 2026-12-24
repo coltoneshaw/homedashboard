@@ -49,6 +49,10 @@ import type {
   FilmList,
   FitnessPlan,
   FitnessPlanInput,
+  FitnessRegular,
+  FitnessRegularEdit,
+  FitnessRegularInput,
+  FitnessRegulars,
   FitnessStrengthList,
   FitnessWeek,
   FitnessWorkoutDetail,
@@ -228,6 +232,10 @@ export interface Routes {
   'POST /devices/{id}/pin-unlock': { path: { id: number }; response: Device };
   'POST /devices/{id}/rotate': { path: { id: number }; response: DeviceCreated };
   'PUT /fitness/plan/{personId}': { path: { personId: number }; body: FitnessPlanInput; response: FitnessPlan };
+  'GET /fitness/regulars': { query?: { personId?: number }; response: FitnessRegulars };
+  'POST /fitness/regulars': { body: FitnessRegularInput; response: FitnessRegular };
+  'DELETE /fitness/regulars/{id}': { path: { id: number }; response: void };
+  'PUT /fitness/regulars/{id}': { path: { id: number }; body: FitnessRegularEdit; response: FitnessRegular };
   'GET /fitness/strength': { query?: { personId?: number }; response: FitnessStrengthList };
   'GET /fitness/week': { query?: { day?: string }; response: FitnessWeek };
   'GET /fitness/workouts': { query?: { from?: string; personId?: number; to?: string }; response: FitnessWorkouts };
@@ -448,6 +456,9 @@ export const routeTopics: { readonly [R in keyof Routes]?: readonly string[] } =
   'POST /devices/{id}/pin-unlock': ['devices'],
   'POST /devices/{id}/rotate': ['devices'],
   'PUT /fitness/plan/{personId}': ['fitness'],
+  'POST /fitness/regulars': ['fitness'],
+  'DELETE /fitness/regulars/{id}': ['fitness'],
+  'PUT /fitness/regulars/{id}': ['fitness'],
   'POST /fitness/workouts': ['fitness'],
   'DELETE /fitness/workouts/{id}': ['fitness'],
   'PUT /fitness/workouts/{id}': ['fitness'],

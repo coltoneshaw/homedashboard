@@ -7,8 +7,10 @@
     <title>Home dashboard</title>
     <script src="/ground.js"></script>
     <style>
-      /* The too-old block: plain colors, no app styles, readable from across the room. */
-      #too-old {
+      /* The too-old block and the load-again words: plain colors, no app styles,
+         readable from across the room. */
+      #too-old,
+      #load-again {
         position: fixed;
         top: 0;
         right: 0;
@@ -23,8 +25,27 @@
         color: #2a2540;
         font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
       }
-      #too-old[hidden] {
+      #too-old[hidden],
+      #load-again[hidden] {
         display: none;
+      }
+      /* Read out by a screen reader, once per phase; never seen. */
+      #load-again-said {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        overflow: hidden;
+        clip: rect(0 0 0 0);
+        white-space: nowrap;
+      }
+      #load-again {
+        align-items: center;
+        text-align: center;
+      }
+      #load-again p {
+        margin: 0;
+        font-size: clamp(1.75rem, 4.5vw, 5rem);
+        line-height: 1.2;
       }
       #too-old h1 {
         margin: 0 0 1rem;
@@ -55,7 +76,12 @@
         111.
       </p>
     </div>
+    <div id="load-again" hidden>
+      <p id="load-again-words" aria-hidden="true"></p>
+      <span id="load-again-said" role="status"></span>
+    </div>
     <script src="/fallback.js"></script>
+    <script src="/loadAgain.js"></script>
     <script nomodule src="/fallback.js"></script>
     <script type="module" src="/src/app/main.tsx"></script>
   </body>
