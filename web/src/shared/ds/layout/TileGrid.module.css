@@ -321,6 +321,11 @@ it is room for a tile's count, which sits over its corner.
     grid-row: span min(var(--tile-rows), var(--page-rows));
   }
 
+  /* A tile whose list left rows out takes a free cell under it (--claim-rows, set by TileGrid). */
+  .grid[data-fill][data-fitted] > [data-sized][data-claims] {
+    grid-row: span min(var(--claim-rows), var(--page-rows));
+  }
+
   .grid[data-fill][data-fitted] > [data-sized][data-grows] {
     grid-row: span min(var(--grow-rows, var(--tile-rows)), var(--page-rows));
   }

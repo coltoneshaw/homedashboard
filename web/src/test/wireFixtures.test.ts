@@ -252,6 +252,8 @@ vi.mock('@/shared/board', () => ({
   resetNumbersHidden: vi.fn(),
 }));
 vi.mock('@/shared/sounds', () => ({ resetTimers: vi.fn() }));
+// moduleList names every widget the app's modules bring; the app is not loaded here either.
+vi.mock('@/app/modules', () => ({ modules: [] }));
 
 describe('wire fixtures', () => {
   it.each(Object.entries(builders))('%s builds a fresh, JSON-safe value each call', (_, build) => {

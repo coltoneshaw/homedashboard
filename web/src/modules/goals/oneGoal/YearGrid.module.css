@@ -1,0 +1,114 @@
+.grid {
+  --cell: var(--mantine-spacing-sm);
+  --cell-most: calc(var(--mantine-spacing-xl) * 1.5);
+
+  display: grid;
+  grid-template-columns: repeat(var(--weeks), minmax(var(--cell), 1fr));
+  gap: var(--wall-border-width);
+  inline-size: 100%;
+  min-inline-size: calc(var(--weeks) * (var(--cell) + var(--wall-border-width)));
+  max-inline-size: calc(var(--weeks) * (var(--cell-most) + var(--wall-border-width)));
+}
+
+/* The cells grow to fill the box, up to a size; one too narrow for the year scrolls inside itself. */
+.scroll {
+  overflow-x: auto;
+  padding-block: var(--mantine-spacing-xs);
+
+  /* A soft edge shows on the side that has more to scroll to; the surface covers it where there is none. */
+  background:
+    linear-gradient(to right, var(--wall-surface) 30%, transparent) local left center /
+      var(--mantine-spacing-lg) 100% no-repeat,
+    linear-gradient(to left, var(--wall-surface) 30%, transparent) local right center /
+      var(--mantine-spacing-lg) 100% no-repeat,
+    linear-gradient(to right, var(--wall-border), transparent) scroll left center /
+      var(--mantine-spacing-md) 100% no-repeat,
+    linear-gradient(to left, var(--wall-border), transparent) scroll right center /
+      var(--mantine-spacing-md) 100% no-repeat;
+}
+
+.month {
+  grid-row: 1;
+  font-size: var(--mantine-font-size-xs);
+  color: var(--mantine-color-dimmed);
+  white-space: nowrap;
+  overflow: visible;
+}
+
+.cell {
+  aspect-ratio: 1;
+  min-inline-size: 0;
+  border-radius: var(--mantine-radius-xs);
+  border: var(--wall-border-width) solid var(--wall-border);
+  background: var(--wall-surface);
+
+  &[data-mark='done'] {
+    background: var(--mantine-color-sun-light);
+  }
+
+  /* A run is a darker fill with a dot in it, so it reads without the color. */
+  &[data-mark='done'][data-streak='true'] {
+    display: grid;
+    place-items: center;
+    background: var(--mantine-color-sun-filled);
+
+    &::after {
+      content: '';
+      inline-size: 40%;
+      block-size: 40%;
+      border-radius: 50%;
+      background: var(--wall-surface);
+    }
+  }
+
+  &[data-mark='missed'] {
+    border-color: var(--mantine-color-coral-filled);
+  }
+
+  &[data-mark='streak_ended'] {
+    background: var(--mantine-color-coral-filled);
+    border-color: var(--mantine-color-coral-filled);
+  }
+
+  &[data-mark='skipped'] {
+    border-style: dashed;
+    background: transparent;
+  }
+
+  &[data-mark='away'] {
+    background: var(--mantine-color-gray-light);
+    border-color: transparent;
+  }
+
+  &[data-mark='before_start'] {
+    border-color: transparent;
+    background: transparent;
+  }
+
+  &[data-mark='not_yet'] {
+    border-style: dotted;
+    background: transparent;
+  }
+
+  &[data-today='true'] {
+    outline: var(--wall-border-width) solid var(--wall-border);
+    outline-offset: var(--wall-border-width);
+  }
+}
+
+.legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--mantine-spacing-xs) var(--mantine-spacing-md);
+}
+
+.key {
+  display: flex;
+  gap: var(--mantine-spacing-xs);
+  align-items: center;
+}
+
+.key .cell {
+  inline-size: var(--mantine-spacing-md);
+  flex: none;
+}

@@ -5,6 +5,7 @@ import { useLayoutEffect, useRef, useState } from 'react';
 import type { ReactNode, RefObject } from 'react';
 import { pick } from '../internal/pick';
 import {
+  claimRows,
   FIT_QUERY,
   hasFreeCell,
   hasHoles,
@@ -152,6 +153,114 @@ function useRoom() {
 }
 
 /**
+The sized tiles of a grid, in order: the places `sizes` counts.
+*/
+function sizedTiles(inner: HTMLElement): HTMLElement[] {
+  return [...inner.children].filter(
+    (child): child is HTMLElement =>
+      child instanceof HTMLElement && child.dataset['sized'] !== undefined,
+  );
+}
+
+/**
+The rows each tile asks for past its shape, by place: the rows that cover
+what its lists say they lack (data-need, in px, set by useFitting while it
+draws every row), on top of what it was given. Never for a tile that grows to
+its content. A tile given rows that now shows everything keeps them while
+`key` stays the same; asked afresh when the room or the tiles change.
+*/
+function useWants(
+  grid: RefObject<HTMLDivElement | null>,
+  key: string,
+  given: Readonly<Record<number, number>>,
+  row: number,
+): Readonly<Record<number, number>> {
+  const [wants, setWants] = useState<{ key: string; rows: Readonly<Record<number, number>> }>({
+    key,
+    rows: {},
+  });
+  // What the tiles hold now, read when a list says what it lacks: a new grant
+  // alone asks for nothing, as the lists have not measured at their new size yet.
+  const held = useRef(given);
+  useLayoutEffect(() => {
+    held.current = given;
+  }, [given]);
+  useLayoutEffect(() => {
+    const inner = grid.current;
+    if (!inner || row <= 0) return undefined;
+    // The need each list last said, once acted on: read again (another list
+    // wrote, the list has not measured at its new size yet), it asks for nothing.
+    const counted = new WeakMap<HTMLElement, string>();
+    const read = () => {
+      const granted = held.current;
+      const asks: Record<number, number> = {};
+      for (const [at, tile] of sizedTiles(inner).entries()) {
+        if (tile.dataset['grows'] !== undefined) continue;
+        let lack = 0;
+        for (const list of tile.querySelectorAll<HTMLElement>('[data-need]')) {
+          const need = list.dataset['need'] ?? '';
+          if (counted.get(list) === need) continue;
+          counted.set(list, need);
+          lack = Math.max(lack, Number(need) || 0);
+        }
+        if (lack > 0) asks[at] = (granted[at] ?? 0) + Math.ceil(lack / row - 0.01);
+      }
+      setWants((before) => {
+        const kept = before.key === key ? before.rows : {};
+        const next: Record<number, number> = { ...kept };
+        for (const [at, rows] of Object.entries(asks)) {
+          next[Number(at)] = Math.max(next[Number(at)] ?? 0, rows);
+        }
+        const isSame = before.key === key && JSON.stringify(next) === JSON.stringify(kept);
+        return isSame ? before : { key, rows: next };
+      });
+    };
+    let frame = 0;
+    const later = () => {
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(read);
+    };
+    later();
+    const watch = new MutationObserver(later);
+    watch.observe(inner, { subtree: true, attributeFilter: ['data-need'] });
+    return () => {
+      cancelAnimationFrame(frame);
+      watch.disconnect();
+    };
+  }, [grid, key, row]);
+  return wants.key === key ? wants.rows : {};
+}
+
+/**
+Gives each tile the rows it claimed, as --claim-rows (TileGrid.module.css).
+*/
+function useClaims(
+  grid: RefObject<HTMLDivElement | null>,
+  sizes: readonly TileSize[],
+  claims: Readonly<Record<number, number>>,
+) {
+  const said = JSON.stringify(claims);
+  const shape = sizes.join(' ');
+  useLayoutEffect(() => {
+    const inner = grid.current;
+    if (!inner) return;
+    const given = JSON.parse(said) as Record<string, number>;
+    const kinds = shape.split(' ').filter(Boolean) as TileSize[];
+    for (const [at, tile] of sizedTiles(inner).entries()) {
+      const extra = given[String(at)];
+      const size = kinds[at];
+      if (extra === undefined || size === undefined) {
+        tile.style.removeProperty('--claim-rows');
+        delete tile.dataset['claims'];
+      } else {
+        tile.style.setProperty('--claim-rows', String(tileSpan(size).rows + extra));
+        tile.dataset['claims'] = '';
+      }
+    }
+  }, [grid, shape, said]);
+}
+
+/**
 A grid that counts its own columns, fitted to the window it is on: on a
 window wider than tall its rows fill the room between the header and the
 dock, or scroll a whole row at a time; elsewhere the tiles stack and the page scrolls.
@@ -192,11 +301,28 @@ function FittedGrid({
   // No tile is taller than the room can show: a tall tile, or one grown to
   // hold its content, takes at most that many rows and steps down inside them.
   const pageRows = measured ? mostRows(measured) : Infinity;
-  const shapes: Shape[] = sizes.map((size, at) => {
+  const asked: Shape[] = sizes.map((size, at) => {
     const span = tileSpan(size);
     const tall = grown[at] ?? span.rows;
     return { cols: span.cols, rows: Math.min(tall, pageRows) };
   });
+  const roomKey = measured ? `${measured.space} ${measured.columns} ${measured.cell}` : '';
+  // A tile whose list left rows out takes a free cell under it, where the
+  // board has one (claimRows); asked again whenever the room or the tiles change.
+  const wantsKey = `${sizes.join(' ')}|${roomKey}|${rows}`;
+  const [given, setGiven] = useState<Readonly<Record<number, number>>>({});
+  // A row and its gap, as the tiles stand before any claim: what a list's lack is counted in.
+  const pitch = measured ? rowsFor(measured, asked, rows).height + measured.gap : 0;
+  const wants = useWants(grid, wantsKey, given, pitch);
+  const claims =
+    measured && Object.keys(wants).length > 0
+      ? claimRows({ room: measured, shapes: asked, wants, rows, most: pageRows })
+      : {};
+  if (JSON.stringify(claims) !== JSON.stringify(given)) setGiven(claims);
+  const shapes: Shape[] = asked.map((shape, at) =>
+    typeof shape === 'string' ? shape : { cols: shape.cols, rows: shape.rows + (claims[at] ?? 0) },
+  );
+  useClaims(grid, sizes, claims);
   const fitted = measured ? rowsFor(measured, shapes, rows) : undefined;
   // A board whose rows do not all fit is pages of whole rows, with its pager
   // (`pager`) in a strip at its right edge.
@@ -214,7 +340,6 @@ function FittedGrid({
   if (fitted && isScrolling) end = (pages.at(-1) ?? 0) + rowsShown(fitted.height, measured);
   const height = fitted?.height ?? 0;
   const gap = measured?.gap ?? 0;
-  const roomKey = measured ? `${measured.space} ${measured.columns} ${measured.cell}` : '';
   useGrowing({ grid, sizes, room: roomKey, height, gap, setGrown });
   return (
     <Box className={pick(classes, 'frame')} mod={{ paged: isScrolling && pager !== undefined }}>

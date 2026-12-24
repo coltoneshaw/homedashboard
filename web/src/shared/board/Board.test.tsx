@@ -98,9 +98,11 @@ beforeEach(() => {
 const labels = () => screen.getAllByText(/^(Clock at|Feed )/).map((each) => each.textContent);
 
 describe('Board', () => {
-  it('draws each tile with its widget, in the shape the layout gives it', () => {
+  it('draws each tile with its widget, in the shape the layout gives it', async () => {
     renderUi(<SampleBoard />);
-    expect(labels()).toEqual(['Clock at 1x1', 'Feed Rex']);
+    await waitFor(() => {
+      expect(labels()).toEqual(['Clock at 1x1', 'Feed Rex']);
+    });
   });
 
   it('leaves off a tile whose choice has gone or whose module is not there', () => {
@@ -192,7 +194,9 @@ describe('Board', () => {
     ];
     renderUi(<SampleBoard follows={follows} />);
     // Rex was already in the stored layout, so he keeps his place; Tom joins after.
-    expect(labels()).toEqual(['Feed Rex', 'Feed Tom']);
+    await waitFor(() => {
+      expect(labels()).toEqual(['Feed Rex', 'Feed Tom']);
+    });
     await userEvent.click(await screen.findByRole('button', { name: 'Arrange' }));
     expect(
       screen.queryByRole('button', { name: 'Take Rex off this page' }),
@@ -439,9 +443,11 @@ function widenByOneCell(name: string) {
 }
 
 describe('A tile the board keeps', () => {
-  it('draws a kept tile on a board nobody has arranged', () => {
+  it('draws a kept tile on a board nobody has arranged', async () => {
     renderUi(<KeptBoard />);
-    expect(labels()).toEqual(['Clock at 1x1', 'Feed Rex', 'Feed Tom']);
+    await waitFor(() => {
+      expect(labels()).toEqual(['Clock at 1x1', 'Feed Rex', 'Feed Tom']);
+    });
   });
 
   it('puts a kept tile first on a stored arrangement that lacks it', async () => {
@@ -463,7 +469,9 @@ describe('A tile the board keeps', () => {
     await waitFor(() => {
       expect(screen.queryByText('Feed Rex')).not.toBeInTheDocument();
     });
-    expect(labels()).toEqual(['Clock at 1x1', 'Feed Tom']);
+    await waitFor(() => {
+      expect(labels()).toEqual(['Clock at 1x1', 'Feed Tom']);
+    });
     expect(await screen.findByRole('button', { name: 'Arrange' })).toBeVisible();
     expect(puts).toEqual([]);
   });
@@ -529,7 +537,9 @@ describe('A tile the board keeps', () => {
     ];
     renderUi(<KeptBoard follows={follows} />);
     // As on a following board with nothing kept: Rex keeps his place, Tom joins after.
-    expect(labels()).toEqual(['Feed Rex', 'Feed Tom']);
+    await waitFor(() => {
+      expect(labels()).toEqual(['Feed Rex', 'Feed Tom']);
+    });
     await userEvent.click(await screen.findByRole('button', { name: 'Arrange' }));
     expect(
       screen.queryByRole('button', { name: 'Take Rex off this page' }),
@@ -906,7 +916,7 @@ const offered = async () => {
 };
 
 describe('A board for one thing', () => {
-  it("hands the board's subject to every tile", () => {
+  it("hands the board's subject to every tile", async () => {
     renderUi(
       <ThingBoard
         subject={{ kind: 'design.thing', id: '7' }}
@@ -916,7 +926,7 @@ describe('A board for one thing', () => {
         ]}
       />,
     );
-    expect(screen.getByText('Thing about design.thing 7, person none')).toBeVisible();
+    expect(await screen.findByText('Thing about design.thing 7, person none')).toBeVisible();
     expect(screen.getByText('Reader about design.thing 7, person none')).toBeVisible();
   });
 
@@ -944,14 +954,14 @@ describe('A board for one thing', () => {
     ).toBeInTheDocument();
   });
 
-  it("draws one person's board as before", () => {
+  it("draws one person's board as before", async () => {
     renderUi(
       <ThingBoard
         personId={3}
         defaults={[{ id: 'design.reader', widget: 'design.reader', size: '1x1' }]}
       />,
     );
-    expect(screen.getByText('Reader about person 3, person 3')).toBeVisible();
+    expect(await screen.findByText('Reader about person 3, person 3')).toBeVisible();
   });
 
   it("offers a personal widget only on a person's board", async () => {
@@ -1239,7 +1249,7 @@ describe('The "Add a widget" square', () => {
     expect(labels()).toEqual(['Feed Tom']);
   });
 
-  it('shows no square until the server has said', async () => {
+  it('shows no tile and no square until the server has said', async () => {
     serve();
     const answer = fetch;
     const gate: { open?: () => void } = {};
@@ -1252,10 +1262,12 @@ describe('The "Add a widget" square', () => {
       return answer(input, init);
     });
     renderUi(<SamplePage />);
-    expect(await screen.findByText('Feed Rex')).toBeVisible();
-    expect(screen.getByText('Not yet')).toBeVisible();
+    // The board is on its way: its tiles are held, and so is the square.
+    expect(await screen.findByText('Not yet')).toBeVisible();
+    expect(screen.queryByText('Feed Rex')).toBeNull();
     expect(square()).not.toBeInTheDocument();
     gate.open?.();
+    expect(await screen.findByText('Feed Rex')).toBeVisible();
     expect(await screen.findByRole('button', { name: 'Add a widget' })).toBeVisible();
   });
 

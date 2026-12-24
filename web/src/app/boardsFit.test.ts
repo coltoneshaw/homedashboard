@@ -2,7 +2,6 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { notFittingYet } from '@/shared/board';
 import { modules } from './modules';
 
 /*
@@ -61,13 +60,6 @@ describe('every board page fits its window', () => {
   it('BoardPage fits unless a page says otherwise', () => {
     const text = readFileSync(path.resolve(__dirname, '../shared/board/BoardPage.tsx'), 'utf8');
     expect(text).toMatch(/^ {2}fits = true,$/m);
-  });
-
-  // Temporary, and held so it cannot grow: the follow-up that steps House
-  // down deletes the list and this row.
-  it('only House waits, with a reason', () => {
-    expect(Object.keys(notFittingYet)).toEqual(['house']);
-    for (const why of Object.values(notFittingYet)) expect(why).toMatch(/follow-up in issue 704$/);
   });
 
   it('a board a parent made', () => {

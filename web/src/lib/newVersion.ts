@@ -1,12 +1,25 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { useEffect, useRef, useSyncExternalStore } from 'react';
 import { api } from './api';
+import { isWholeAppReady } from './wholeApp';
 
 const TRIED_KEY = 'homedashboard.reloadedFor';
 const CHECK_EVERY = 5000;
 const QUIET_FOR = 30_000;
 const OVERDUE_AFTER = 60_000;
 const ASK_AT_MOST_EVERY = 10_000;
+/**
+How long after a try that failed the next one waits, by how many have failed
+in a row: each try can fetch the whole script (2.3 MB) over Wi-Fi, so a new
+server that never serves it whole costs less and less, never more.
+*/
+const LONGEST_WAIT = 300_000;
+const PREPARE_WAITS: readonly number[] = [15_000, 60_000, LONGEST_WAIT];
+
+/**
+Where a tap on Update is.
+*/
+export type UpdateStatus = 'idle' | 'getting' | 'failed';
 
 interface State {
   /**
@@ -22,6 +35,11 @@ interface State {
   True once a reload has waited longer than a minute.
   */
   isOverdue: boolean;
+  /**
+  Where a tap on Update is: none, getting the new version down, or that try
+  failed (a plain line and Try again, never a wait forever).
+  */
+  update: UpdateStatus;
 }
 
 /**
@@ -39,11 +57,41 @@ const store: {
   waitingSince: number | undefined;
   lastInput: number;
   askedAt: number | undefined;
+  /**
+  The version whose files have come down whole: a reload onto it is safe.
+  */
+  readyFor: string | undefined;
+  /**
+  The version being made ready now.
+  */
+  preparing: string | undefined;
+  /**
+  The version the failed tries were for, how many failed in a row, and when
+  the next may start.
+  */
+  failedFor: string | undefined;
+  failures: number;
+  nextTryAt: number | undefined;
+  /**
+  Update was tapped before the version was ready: reload once it is.
+  */
+  wantsNow: boolean;
+  /**
+  How many writes are on their way, from the shell's query client.
+  */
+  writes: () => number;
 } = {
-  state: { loaded: stamped(), seen: undefined, isOverdue: false },
+  state: { loaded: stamped(), seen: undefined, isOverdue: false, update: 'idle' },
   waitingSince: undefined,
   lastInput: Date.now(),
   askedAt: undefined,
+  readyFor: undefined,
+  preparing: undefined,
+  failedFor: undefined,
+  failures: 0,
+  nextTryAt: undefined,
+  wantsNow: false,
+  writes: () => 0,
 };
 const listeners = new Set<() => void>();
 
@@ -75,7 +123,13 @@ export function resetNewVersion() {
   store.waitingSince = undefined;
   store.lastInput = Date.now();
   store.askedAt = undefined;
-  set({ loaded: stamped(), seen: undefined, isOverdue: false });
+  store.readyFor = undefined;
+  store.preparing = undefined;
+  store.failedFor = undefined;
+  store.failures = 0;
+  store.nextTryAt = undefined;
+  store.wantsNow = false;
+  set({ loaded: stamped(), seen: undefined, isOverdue: false, update: 'idle' });
 }
 
 /**
@@ -90,7 +144,8 @@ export function noteServerVersion(version: string) {
   }
   if (version === store.state.loaded) {
     store.waitingSince = undefined;
-    set({ ...store.state, seen: undefined, isOverdue: false });
+    store.wantsNow = false;
+    set({ ...store.state, seen: undefined, isOverdue: false, update: 'idle' });
     return;
   }
   if (version !== store.state.seen) set({ ...store.state, seen: version, isOverdue: false });
@@ -149,10 +204,63 @@ function isSafe(now: number, writesInFlight: number): boolean {
 }
 
 /**
-Reloads this page now, once for the version waiting.
+Makes the waiting version ready to reload onto (`isWholeAppReady`): the server
+healthy on it twice, a few seconds apart, and its files fetched whole into the
+browser's cache. A reload in the first seconds of a new server, on a shaky
+network, could get the app's script cut short and leave a blank page. Until
+then the page stays as it is and keeps working. One try at a time; after a
+no, the next waits 15 seconds, then a minute, then five minutes each time
+(`PREPARE_WAITS`), unless a tap on Update asks for one now.
+*/
+function prepare(version: string, isAsked = false) {
+  if (store.readyFor === version || store.preparing === version) return;
+  if (store.failedFor !== version) {
+    store.failedFor = version;
+    store.failures = 0;
+    store.nextTryAt = undefined;
+  }
+  if (!isAsked && store.nextTryAt !== undefined && Date.now() < store.nextTryAt) return;
+  store.preparing = version;
+  void isWholeAppReady(version).then((isReady) => {
+    if (store.preparing === version) store.preparing = undefined;
+    if (store.state.seen !== version) return;
+    if (!isReady) {
+      if (store.wantsNow) {
+        store.wantsNow = false;
+        set({ ...store.state, update: 'failed' });
+      }
+      const wait =
+        PREPARE_WAITS[Math.min(store.failures, PREPARE_WAITS.length - 1)] ?? LONGEST_WAIT;
+      store.failures += 1;
+      store.nextTryAt = Date.now() + wait;
+      return;
+    }
+    store.readyFor = version;
+    // Asked for with a tap, maybe minutes ago: not over a dialog, a PIN
+    // entry or a field in use. Then it is left to the timer, which reloads
+    // once that is over, and the button still says Getting the update.
+    if (store.wantsNow && !isBusy(store.writes())) updateNow();
+  });
+}
+
+function isReady(s: State): boolean {
+  return s.seen !== undefined && store.readyFor === s.seen;
+}
+
+/**
+Reloads this page, once for the version waiting, as soon as that version is
+ready to load (`prepare`): at once if it is, or the moment it becomes so.
 */
 export function updateNow() {
-  if (store.state.seen !== undefined) remember(store.state.seen);
+  const { seen } = store.state;
+  if (seen !== undefined && store.readyFor !== seen) {
+    store.wantsNow = true;
+    if (store.state.update !== 'getting') set({ ...store.state, update: 'getting' });
+    prepare(seen, true);
+    return;
+  }
+  store.wantsNow = false;
+  if (seen !== undefined) remember(seen);
   location.reload();
 }
 
@@ -162,7 +270,8 @@ function touch() {
 
 /**
 The shell's: reloads the page by itself when the server runs a new version
-and nobody is in the middle of something, and on the reader's next move to
+and nobody is in the middle of something, once its files have come down
+whole (`prepare`), and on the reader's next move to
 another page (`path`, the address it is on) unless a write is in flight or a
 dialog is open. Reloads at most once per version.
 */
@@ -175,8 +284,14 @@ export function useReloadOnNewVersion(path?: string) {
     lastPath.current = path;
     // The router has already moved to the new address, so a reload opens it.
     // Busy (a write in flight, the PIN pad open), it is left to the timer.
-    if (isPending(store.state) && !isBusy(client.isMutating())) updateNow();
+    if (isPending(store.state) && isReady(store.state) && !isBusy(client.isMutating())) updateNow();
   }, [client, path]);
+  useEffect(() => {
+    store.writes = () => client.isMutating();
+    return () => {
+      store.writes = () => 0;
+    };
+  }, [client]);
   useEffect(() => {
     const events = ['pointerdown', 'keydown', 'wheel', 'input'] as const;
     for (const name of events) document.addEventListener(name, touch, { capture: true });
@@ -186,11 +301,14 @@ export function useReloadOnNewVersion(path?: string) {
   }, []);
   useEffect(() => {
     if (seen === undefined) return;
+    if (isPending(store.state)) prepare(seen);
     const check = () => {
       if (!isPending(store.state)) return;
       const now = Date.now();
       store.waitingSince ??= now;
-      if (isSafe(now, client.isMutating())) {
+      const writes = client.isMutating();
+      if (!isReady(store.state)) prepare(store.state.seen);
+      else if ((store.wantsNow && !isBusy(writes)) || isSafe(now, writes)) {
         updateNow();
         return;
       }
@@ -232,4 +350,13 @@ The version this page is and the one the server last said it runs.
 export function useVersions(): { page: string | undefined; server: string | undefined } {
   const s = useSyncExternalStore(subscribe, getState);
   return { page: s.loaded, server: s.seen ?? s.loaded };
+}
+
+/**
+Where a tap on Update is, for the Update buttons: Update, then "Getting the
+update" while the new version comes down, or "Update failed" with Try again
+if that try did not bring it whole within its limits.
+*/
+export function useUpdateStatus(): UpdateStatus {
+  return useSyncExternalStore(subscribe, getState).update;
 }

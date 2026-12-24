@@ -68,6 +68,22 @@ describe('a list in a tile shows whole rows and says what it left out', () => {
     },
   );
 
+  // What it lacks to show every row, measured with every row drawn and no
+  // line, so a tile on a fitted board can take the rows that cover it.
+  it.each([
+    { room: twoRows, need: '48' },
+    { room: 0, need: '160' },
+    { room: 400, need: undefined },
+  ])('in $room says it lacks $need px', ({ room, need }) => {
+    layout(room);
+    renderUi(
+      <FitList label="The list" noun="rewards" items={lists.rewards} keyOf={(item) => item}>
+        {(item) => <Text>{item}</Text>}
+      </FitList>,
+    );
+    expect(screen.getByRole('list', { name: 'The list' }).dataset['need']).toBe(need);
+  });
+
   // Cards two across: a whole line of cards is kept, a line is given up for "+N more".
   it.each([
     { room: 2 * row + gap + line, shown: lists.jobs.slice(0, 4), words: '+1 more' },

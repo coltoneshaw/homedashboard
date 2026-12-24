@@ -43,6 +43,14 @@
   grid-template-columns: repeat(auto-fill, minmax(min(100%, 9em), 1fr));
 }
 
+/* Cards in pairs: two across while each has 10em, else one. */
+.cards[data-pair] {
+  grid-template-columns: repeat(
+    auto-fill,
+    minmax(min(100%, max(10em, calc((100% - var(--mantine-spacing-sm)) / 2))), 1fr)
+  );
+}
+
 /*
 The rows are as tall as the rows shown, so the line sits under the last row,
 not at the list's foot. They still shrink to the room the list has, so the

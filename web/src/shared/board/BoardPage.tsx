@@ -8,8 +8,8 @@ import { useBoardLayout } from './boardStore';
 import type { BoardGrid } from './boardStore';
 import { subjectOf } from './frame';
 import type { BoardSubject } from './frame';
+import { NotFound } from './NotFound';
 import { Page } from './Page';
-import { notFittingYet } from './notFittingYet';
 import { isOn } from './schedule';
 import { useNow } from './useNow';
 import type { Placement } from './widget';
@@ -164,6 +164,14 @@ export function BoardPage({
       />
     );
   }
+  // A board the server does not send this reader is no page of theirs.
+  if (layout.isNotFound) {
+    return (
+      <Page {...frame}>
+        <NotFound />
+      </Page>
+    );
+  }
   return (
     <Page
       {...frame}
@@ -192,7 +200,7 @@ export function BoardPage({
       ) : (
         <Board
           layout={layout}
-          fits={fits && notFittingYet[board] === undefined}
+          fits={fits}
           isArranging={isArrangingNow}
           rows="fit"
           most={6}
