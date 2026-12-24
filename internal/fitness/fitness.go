@@ -54,7 +54,8 @@ func (s *Service) Things(ctx context.Context) ([]home.Thing, error) {
 	}
 	things := make([]home.Thing, 0, 1+len(parents))
 	things = append(things, home.Thing{ID: peopleThing, Name: "Workouts", Open: false})
-	for _, p := range parents {
+	for i := range parents {
+		p := &parents[i]
 		things = append(things, home.Thing{ID: personThing(p.ID), Name: p.Name + "'s workouts", Parent: peopleThing, Open: false})
 	}
 	return things, nil
@@ -68,9 +69,9 @@ func (s *Service) parents(ctx context.Context) ([]store.Person, error) {
 		return nil, fmt.Errorf("fitness: people: %w", err)
 	}
 	out := people[:0]
-	for _, p := range people {
-		if p.Role == auth.RoleParent {
-			out = append(out, p)
+	for i := range people {
+		if people[i].Role == auth.RoleParent {
+			out = append(out, people[i])
 		}
 	}
 	return out, nil
@@ -88,9 +89,9 @@ func (s *Service) visible(ctx context.Context) ([]store.Person, kit.Sight, error
 		return nil, kit.Sight{}, err
 	}
 	out := parents[:0]
-	for _, p := range parents {
-		if sight.Can(false, personThing(p.ID), peopleThing) {
-			out = append(out, p)
+	for i := range parents {
+		if sight.Can(false, personThing(parents[i].ID), peopleThing) {
+			out = append(out, parents[i])
 		}
 	}
 	return out, sight, nil

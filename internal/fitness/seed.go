@@ -73,7 +73,8 @@ func (s *Service) Seed(ctx context.Context, env *seed.Env) error {
 		return nil
 	}
 	at := env.Clock.Now()
-	for _, p := range samplePeople {
+	for pi := range samplePeople {
+		p := &samplePeople[pi]
 		id := env.P(p.name)
 		if err := replacePlan(ctx, env.DB, id, withPerson(p.plan, id)); err != nil {
 			return fmt.Errorf("fitness: seed plan: %w", err)

@@ -42,15 +42,22 @@ func TestWhoSeesWhoseTraining(t *testing.T) {
 		{"a read token sees what is for everyone", []rule{everyone}, func(t *testing.T, e *apitest.Env) *apitest.Client { return e.AsService(t, "read") }, []string{"Alex", "Jo"}, false},
 		{"a kid sees what is for everyone", []rule{everyone}, func(t *testing.T, e *apitest.Env) *apitest.Client { return e.AsPerson(t, e.Person(t, "Fi").ID) }, []string{"Alex", "Jo"}, false},
 		{
-			"a wall sees one parent a parent opened", []rule{everyone, {"fitness.person.JO", wire.VisibilityInput{Audience: "parents"}}},
-			func(t *testing.T, e *apitest.Env) *apitest.Client { return e.AsDevice(t) }, []string{"Alex"}, true,
+			"a wall sees one parent a parent opened",
+			[]rule{everyone, {"fitness.person.JO", wire.VisibilityInput{Audience: "parents"}}},
+			func(t *testing.T, e *apitest.Env) *apitest.Client { return e.AsDevice(t) },
+			[]string{"Alex"},
+			true,
 		},
 		{
-			"a kid named on one parent", []rule{{"fitness.person.ALEX", wire.VisibilityInput{Audience: "people", PersonIDs: []int64{-1}}}},
-			func(t *testing.T, e *apitest.Env) *apitest.Client { return e.AsPerson(t, e.Person(t, "Fi").ID) }, []string{"Alex"}, true,
+			"a kid named on one parent",
+			[]rule{{"fitness.person.ALEX", wire.VisibilityInput{Audience: "people", PersonIDs: []int64{-1}}}},
+			func(t *testing.T, e *apitest.Env) *apitest.Client { return e.AsPerson(t, e.Person(t, "Fi").ID) },
+			[]string{"Alex"},
+			true,
 		},
 		{
-			"another kid is not named", []rule{{"fitness.person.ALEX", wire.VisibilityInput{Audience: "people", PersonIDs: []int64{-1}}}},
+			"another kid is not named",
+			[]rule{{"fitness.person.ALEX", wire.VisibilityInput{Audience: "people", PersonIDs: []int64{-1}}}},
 			func(t *testing.T, e *apitest.Env) *apitest.Client { return e.AsPerson(t, e.Person(t, "Wren").ID) }, nil, true,
 		},
 	} {
@@ -79,7 +86,7 @@ func TestWhoSeesWhoseTraining(t *testing.T) {
 			}
 			c := tc.reader(t, env)
 
-			var seen []string
+			seen := make([]string, 0, len(tc.want))
 			week := getWeek(t, c)
 			for _, p := range week.People {
 				seen = append(seen, nameOf(ids, p.PersonID))
