@@ -34,6 +34,9 @@ type Service struct {
 
 	// search is what search remembers: its allowance and its answers.
 	search searchState
+	// slots bounds the answers in flight or waiting on this copy, each of
+	// which holds a connection of its own (answering).
+	slots chan struct{}
 	// asks is the allowance for asking for films.
 	asks askState
 	// names are Seerr's users as Admin last read them, for the picked ones.
@@ -42,5 +45,5 @@ type Service struct {
 
 // New builds the service.
 func New(deps home.Deps) *Service {
-	return &Service{deps: deps, loading: map[int64]chan struct{}{}, failed: map[ask]time.Time{}, budget: unknownPerMinute}
+	return &Service{deps: deps, loading: map[int64]chan struct{}{}, failed: map[ask]time.Time{}, budget: unknownPerMinute, slots: make(chan struct{}, answerSlots)}
 }

@@ -350,6 +350,14 @@ WHERE m.tmdb_key = ANY($1::bigint[])`, ids)
 // by that older read.
 func swapMirror(ctx context.Context, db *store.DB, films []mirrored, unread []unreadFilm, homeRead bool, at time.Time, began int64) (changed bool, err error) {
 	err = db.InTx(ctx, func(tx store.Tx) error {
+		// Take every mirrored row first. An answer in flight holds its film's
+		// row until it commits (keepAnswer writes the row and its note in one
+		// transaction), so this waits for it, and the notes read next include
+		// it; an answer that starts after waits for the swap and writes over
+		// what the swap put. One lock, so an answer is never lost to a swap.
+		if err := store.Exec(ctx, tx, "lock mirrored movie films", `SELECT 1 FROM movie_seerr_films FOR UPDATE`); err != nil {
+			return fmt.Errorf("movies: wait for answers in flight: %w", err)
+		}
 		var err error
 		answered, err := answeredSince(ctx, tx, began)
 		if err != nil {

@@ -23,35 +23,95 @@ const (
 	sentenceAnswerRefused = "Seerr would not take the answer. A parent checks the connection in Admin."
 )
 
-// answerFor bounds a film's turn and its call to Seerr together.
-const answerFor = 20 * time.Second
+const (
+	// lockWait is how long a second answer to a film waits for the first, and
+	// callFor how long the one that holds the turn may take, the call to Seerr
+	// included. They are separate, so a long wait leaves the call its time.
+	lockWait = 5 * time.Second
+	callFor  = 20 * time.Second
+	// lockPoll is how often a waiting answer asks for the turn again.
+	lockPoll = 50 * time.Millisecond
+	// answerSlots is how many answers one copy of the server has in flight or
+	// waiting at once. Each holds one connection of its own, outside the pool,
+	// so a copy never has more than this many extra connections for answers
+	// (and the pool is never pinned by a wait). More are refused as busy at once.
+	answerSlots = 8
 
-const sentenceAnswerBusy = "Another answer for this film is still going. Try again in a moment."
+	sentenceAnswerBusy = "Another answer for this film is still going. Try again in a moment."
+	// sentenceAnswerUnsure is for a call to Seerr that went out and did not
+	// come back: Seerr may have taken the answer. Nothing here is changed; the
+	// next read of the request or the next Sync puts the film right.
+	sentenceAnswerUnsure = "We could not tell if Seerr took the answer. Check again in a moment."
+	// sentenceAnswerUnsaved is for an answer Seerr took and we could not keep.
+	sentenceAnswerUnsaved = "Seerr took the answer, but it is not shown here yet. Check again in a moment."
+)
+
+// errAnswerSent marks a failure of the call that approves or declines, which
+// went out: Seerr may have acted on it.
+var errAnswerSent = errors.New("the answer went out to Seerr")
 
 // answering holds the film's turn for the length of fn: one call to Seerr per
 // film at a time, on any copy. Two parents answering together, or a second
-// tap, wait for the first and then find the film already answered. The lock
-// is transaction-scoped on a connection of its own, so fn's queries run on
-// the pool as usual and a crash of this copy lets go of it.
+// tap, wait for the first (up to lockWait) and then find the film already
+// answered. A tap that does not get the turn in time is refused as busy, and
+// nothing was called.
 //
-// The turn and the call to Seerr share one bound, answerFor. If the first
-// answer is slow and a second tap waits out the bound, the second tap is told
-// to try again (a refusal, nothing changed); the first, when its own bound
-// ends, rolls back and lets go of the lock, so a film is never stuck: the
-// lock lives only as long as the transaction that holds it.
+// The turn is a lock by name on a connection opened for it outside the pool
+// (Session, as the job leader's lock is), held until fn returns and then
+// closed: the pool is never pinned by a wait, however many taps there are, and
+// a copy that dies lets go. A copy has at most answerSlots such connections
+// at once; the household has a handful of parents, so that is generous.
+// fn has callFor, and then its context ends: the lock is given back with the
+// connection, so a film is never stuck.
 func (s *Service) answering(ctx context.Context, film int64, fn func(context.Context) error) error {
-	ctx, cancel := context.WithTimeout(ctx, answerFor)
-	defer cancel()
-	err := s.deps.DB.InTx(ctx, func(tx store.Tx) error {
-		if err := store.LockInTx(ctx, tx, store.LockMovieAnswer(film)); err != nil {
-			return fmt.Errorf("movies: lock the answer of film %d: %w", film, err)
-		}
-		return fn(ctx)
-	})
-	if errors.Is(err, context.DeadlineExceeded) && ctx.Err() != nil {
+	select {
+	case s.slots <- struct{}{}:
+		defer func() { <-s.slots }()
+	default:
 		return kit.Refuse(sentenceAnswerBusy)
 	}
-	return err
+	hold, err := s.takeTurn(ctx, film)
+	if err != nil {
+		return err
+	}
+	defer hold.Close(context.WithoutCancel(ctx))
+	ctx, cancel := context.WithTimeout(ctx, callFor)
+	defer cancel()
+	return fn(ctx)
+}
+
+// takeTurn opens the lock's connection and asks for the film's turn until it
+// has it or lockWait is over. Not having it is the busy refusal; not being
+// able to ask is an error.
+func (s *Service) takeTurn(ctx context.Context, film int64) (*store.Session, error) {
+	waitCtx, cancel := context.WithTimeout(ctx, lockWait)
+	defer cancel()
+	sess, err := s.deps.DB.Session(waitCtx, "homedashboard-movies-answer")
+	if err != nil {
+		if ctx.Err() == nil && waitCtx.Err() != nil {
+			return nil, kit.Refuse(sentenceAnswerBusy)
+		}
+		return nil, fmt.Errorf("movies: open the answer lock of film %d: %w", film, err)
+	}
+	for {
+		got, err := sess.TryLock(waitCtx, store.LockMovieAnswer(film))
+		if err == nil && got {
+			return sess, nil
+		}
+		if err != nil && waitCtx.Err() == nil {
+			sess.Close(context.WithoutCancel(ctx))
+			return nil, fmt.Errorf("movies: lock the answer of film %d: %w", film, err)
+		}
+		select {
+		case <-waitCtx.Done():
+			sess.Close(context.WithoutCancel(ctx))
+			if ctx.Err() != nil {
+				return nil, fmt.Errorf("movies: wait for the answer of film %d: %w", film, ctx.Err())
+			}
+			return nil, kit.Refuse(sentenceAnswerBusy)
+		case <-time.After(lockPoll):
+		}
+	}
 }
 
 func registerAnswer(s *Service, api huma.API) {
@@ -76,8 +136,10 @@ func registerAnswer(s *Service, api huma.API) {
 				"(403 `parent_needed` without either). A film that is not waiting answers its state with "+
 				"no call to Seerr, and so does one Seerr already answered (approved, declined or gone): the film is read "+
 				"again and answered as it really is, not as an error. Two answers at once make one call to Seerr. 409 "+
-				"with a sentence when Seerr is not connected, has no request for the film or would not take the answer; "+
-				"502 when it did not answer, with nothing changed. The log (Admin, Logs) says who answered.")),
+				"with a sentence when Seerr is not connected, has no request for the film, would not take the answer, "+
+				"is busy with another answer for the film (try again), may or may not have taken it (it never answered the call: "+
+				"nothing is changed here, and the next read or Sync shows what Seerr has) or took it and it is not kept here yet; "+
+				"502 when Seerr did not answer before the call. The log (Admin, Logs) says who answered.")),
 			func(ctx context.Context, in *filmInput) (*askOutput, error) { return s.answer(ctx, in.ID, a.verb) })
 	}
 }
@@ -96,7 +158,7 @@ func (s *Service) answer(ctx context.Context, id int64, verb string) (*askOutput
 		return err
 	})
 	if err != nil {
-		return nil, err
+		return nil, kit.Fail(ctx, s.deps.Log, err)
 	}
 	return out, nil
 }
@@ -135,7 +197,10 @@ func (s *Service) answerLocked(ctx context.Context, f Film, verb string) (*askOu
 		return nil, kit.Fail(ctx, s.deps.Log, s.answerFailed(ctx, f.ID, err))
 	}
 	if err = s.keepAnswer(ctx, f.ID, request, state, status, gone); err != nil {
-		return nil, kit.Fail(ctx, s.deps.Log, fmt.Errorf("movies: keep the answer for film %d: %w", f.ID, err))
+		// Seerr has the answer. The log keeps why we could not; the next read
+		// of the request or Sync puts our row right.
+		kit.Log(ctx, s.deps.Log).Error("movies: keep the answer for a film", "film", f.ID, "error", err)
+		return nil, kit.Fail(ctx, s.deps.Log, kit.Refuse(sentenceAnswerUnsaved))
 	}
 	if state != stateWaiting {
 		s.afterAnswer(ctx, f, verb, ours)
@@ -204,7 +269,7 @@ func answerRequest(ctx context.Context, conn *outside.Conn, root string, request
 	switch outside.StatusOf(err) {
 	case 0:
 		if err != nil {
-			return "", "", false, false, err
+			return "", "", false, false, fmt.Errorf("%w: %w", errAnswerSent, err)
 		}
 	case http.StatusConflict, http.StatusNotFound:
 		// Seerr also says 404 for an error of its own: the read says whether
@@ -212,7 +277,7 @@ func answerRequest(ctx context.Context, conn *outside.Conn, root string, request
 		state, status, _, gone, err = readRequest(ctx, conn, root, request, film)
 		return state, status, gone, false, err
 	default:
-		return "", "", false, false, err
+		return "", "", false, false, fmt.Errorf("%w: %w", errAnswerSent, err)
 	}
 	state, status, ok := stateOfRequest(got)
 	if !ok || got.Media.TmdbID != film {
@@ -252,6 +317,13 @@ func (s *Service) answerFailed(ctx context.Context, film int64, err error) error
 	case http.StatusForbidden, http.StatusUnauthorized, http.StatusBadRequest:
 		kit.Log(ctx, s.deps.Log).Warn("movies: seerr would not take an answer", "film", film, "status", status)
 		return kit.Refuse(sentenceAnswerRefused)
+	}
+	if errors.Is(err, errAnswerSent) && status == 0 {
+		// The call went out and nothing came back (a timeout, a dropped
+		// connection): Seerr may have acted. A status of its own, a 5xx too, is
+		// Seerr saying it did not.
+		kit.Log(ctx, s.deps.Log).Warn("movies: seerr did not confirm an answer", "film", film, "why", why(err))
+		return kit.Refuse(sentenceAnswerUnsure)
 	}
 	return fmt.Errorf("movies: answer seerr's request for film %d: %w", film, refused(err))
 }

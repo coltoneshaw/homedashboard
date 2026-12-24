@@ -35,14 +35,6 @@ func LockMovieAnswer(film int64) LockName {
 	return LockName("movies-answer:" + strconv.FormatInt(film, 10))
 }
 
-// LockInTx takes the lock for the rest of the transaction, waiting for it as
-// long as the context allows, and gives it back when the transaction ends,
-// however it ends: a copy that dies lets go. It is the same lock, in the same
-// space, that a Session's TryLock takes.
-func LockInTx(ctx context.Context, tx Tx, name LockName) error {
-	return Exec(ctx, tx, "lock "+string(name), `SELECT pg_advisory_xact_lock($1::int4, hashtext($2))`, lockClass, string(name))
-}
-
 // tryLockSQL takes a lock without waiting. A name is hashed by Postgres
 // (hashtext), so the same name is the same lock for every copy. Nothing
 // gives one back by name: a lock goes with its connection (Session.Close).
