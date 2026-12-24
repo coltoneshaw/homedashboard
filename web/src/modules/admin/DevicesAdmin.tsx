@@ -198,7 +198,6 @@ export function DevicesAdmin() {
             rows={rows}
             rowKey={(device) => String(device.id)}
             minWidth={520}
-            isStacking
             empty="Nothing here yet."
             isHoverable
             actions={(device) => (

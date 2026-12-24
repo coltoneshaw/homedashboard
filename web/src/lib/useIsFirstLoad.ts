@@ -7,17 +7,26 @@ already has one and asks again in the background (a wall that polls) does not
 count, so this is not true forever. The screen's main region says it with
 `aria-busy`, to a screen reader and to the browser tests alike.
 
-A screen's first render is busy too: its reads start when they subscribe, after
-the screen is drawn, and are heard one notify tick later. The mark clears only
-after that tick, so a page is never seen as settled before it has begun to load.
+A screen is busy for one notify tick more than its reads: on its first render,
+and each time the last first load finishes. Its reads start when they subscribe,
+after the screen is drawn, and are heard one tick later; a board that answers
+mounts its tiles, and their reads start in that tick. Holding the mark across it
+means the page is never seen as settled before what it just drew has begun to
+load. If nothing new began, the mark clears at that tick and no later.
 */
 export function useIsFirstLoad(): boolean {
-  const [isStarting, setIsStarting] = useState(true);
+  const [isHolding, setIsHolding] = useState(true);
+  const [wasLoading, setWasLoading] = useState(false);
+  const isLoading = useIsFetching({ predicate: (query) => query.state.status === 'pending' }) > 0;
+  if (isLoading !== wasLoading) {
+    setWasLoading(isLoading);
+    if (!isLoading) setIsHolding(true);
+  }
   useEffect(() => {
+    if (!isHolding) return;
     notifyManager.schedule(() => {
-      setIsStarting(false);
+      setIsHolding(false);
     });
-  }, []);
-  const loading = useIsFetching({ predicate: (query) => query.state.status === 'pending' });
-  return isStarting || loading > 0;
+  }, [isHolding]);
+  return isHolding || isLoading;
 }
