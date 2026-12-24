@@ -65,7 +65,7 @@ func QueryOne[T any](
 	v, err := scan(q.conn().QueryRow(ctx, sql, args...))
 	if err != nil {
 		var zero T
-		return zero, fmt.Errorf("store: %s: %w", what, pgErr(err))
+		return zero, fmt.Errorf("store: %s: %w", what, pgErr(ctx, err))
 	}
 	return v, nil
 }
@@ -77,11 +77,11 @@ func QueryAll[T any](
 ) ([]T, error) {
 	rows, err := q.conn().Query(ctx, sql, args...)
 	if err != nil {
-		return nil, fmt.Errorf("store: %s: %w", what, pgErr(err))
+		return nil, fmt.Errorf("store: %s: %w", what, pgErr(ctx, err))
 	}
 	out, err := pgx.CollectRows(rows, func(row pgx.CollectableRow) (T, error) { return scan(row) })
 	if err != nil {
-		return nil, fmt.Errorf("store: %s: %w", what, pgErr(err))
+		return nil, fmt.Errorf("store: %s: %w", what, pgErr(ctx, err))
 	}
 	return out, nil
 }
@@ -115,7 +115,7 @@ func Exec(ctx context.Context, q Querier, what, sql string, args ...any) error {
 func ExecCount(ctx context.Context, q Querier, what, sql string, args ...any) (int, error) {
 	tag, err := q.conn().Exec(ctx, sql, args...)
 	if err != nil {
-		return 0, fmt.Errorf("store: %s: %w", what, pgErr(err))
+		return 0, fmt.Errorf("store: %s: %w", what, pgErr(ctx, err))
 	}
 	return int(tag.RowsAffected()), nil
 }

@@ -63,13 +63,36 @@ const peopleColorKey = "people_color_key"
 // log and no driver type leaves the package. A data exception (class 22,
 // such as invalid input syntax) has no message: the server quotes the
 // offending value in it. Errors that are not
-// Postgres's (a canceled context) pass through. Callers wrap the result:
+// Postgres's (a canceled context) pass through.
 //
-//	return fmt.Errorf("store: create person: %w", pgErr(err))
-func pgErr(err error) error {
+// When the caller's own ctx is done, the result wraps the context's error
+// whatever the driver called it (Postgres answers a statement it was told
+// to stop with SQLSTATE 57014, which is no context error), so a caller can
+// tell "the reader left" from a fault. A statement canceled by the server
+// while ctx is live gets no such wrap and stays an error. Callers wrap the
+// result:
+//
+//	return fmt.Errorf("store: create person: %w", pgErr(ctx, err))
+func pgErr(ctx context.Context, err error) error {
 	if err == nil {
 		return nil
 	}
+	mapped := mapPgErr(err)
+	cause := ctx.Err()
+	if cause == nil || errors.Is(mapped, cause) || errors.Is(mapped, ErrNotFound) {
+		return mapped
+	}
+	// Postgres's own answers are faults or sentinels in their own right,
+	// except the one it gives a statement it was told to stop. Anything else
+	// (a closed connection, the pool's refusal) is the cancel's doing.
+	if pg, ok := errors.AsType[*pgconn.PgError](err); ok && pg.Code != "57014" {
+		return mapped
+	}
+	return fmt.Errorf("%w: %w", cause, mapped)
+}
+
+// mapPgErr is pgErr without the context.
+func mapPgErr(err error) error {
 	if errors.Is(err, pgx.ErrNoRows) {
 		return ErrNotFound
 	}
@@ -129,7 +152,7 @@ type Tx struct {
 func (db *DB) InTx(ctx context.Context, fn func(tx Tx) error) error {
 	tx, err := db.pool.Begin(ctx)
 	if err != nil {
-		return fmt.Errorf("store: begin: %w", pgErr(err))
+		return fmt.Errorf("store: begin: %w", pgErr(ctx, err))
 	}
 	// A rollback after a commit is a no-op, so this covers the error and
 	// panic paths without tracking which one happened. The caller's context
@@ -140,7 +163,7 @@ func (db *DB) InTx(ctx context.Context, fn func(tx Tx) error) error {
 		return err
 	}
 	if err := tx.Commit(ctx); err != nil {
-		return fmt.Errorf("store: commit: %w", pgErr(err))
+		return fmt.Errorf("store: commit: %w", pgErr(ctx, err))
 	}
 	return nil
 }
