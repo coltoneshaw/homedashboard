@@ -1712,16 +1712,23 @@ export interface GoalContainerInput {
   sortOrder?: number /* int */;
 }
 /**
- * GoalContainerPatch is what changing a container takes: what is sent
- * changes, what is left out stays.
+ * GoalContainerChange is what changing a container takes: all of it, so
+ * what is left out is cleared (a date) or empty (a note, a question). A
+ * container does not move, so it has no parent here.
  */
-export interface GoalContainerPatch {
-  name?: string;
+export interface GoalContainerChange {
+  name: string;
   note?: string;
   question?: string;
+  /**
+   * StartOn and EndOn are left out for no date.
+   */
   startOn?: string;
   endOn?: string;
-  sortOrder?: number /* int */;
+  /**
+   * SortOrder is its place among those beside it.
+   */
+  sortOrder: number /* int */;
 }
 
 //////////
@@ -3098,8 +3105,8 @@ export interface MoneyKidFamilyGoal {
  * down is declined and any other film is available. Before Seerr's requests
  * are first read, it comes from the film's media status alone (5 is home, 2
  * and 3 are coming). askedByName is the Seerr user's name for a request made
- * in Seerr; askedBy comes with the settings that map those users to people,
- * and isFriday is false until the Friday pick exists.
+ * in Seerr, and askedBy the person a parent mapped that Seerr user to;
+ * isFriday is false until the Friday pick exists.
  */
 export interface Film {
   id: number /* int64 */;
@@ -3137,8 +3144,9 @@ export interface Film {
   seerrStatus?: 'pendingApproval' | 'approved' | 'declined' | 'failed';
   /**
    * AskedBy is the person who asked for the film at the wall, from the
-   * session that asked. Left out for a film asked for in Seerr, and for an
-   * ask from a bare wall with nobody signed in.
+   * session that asked, else the person a parent mapped the Seerr user to
+   * for a request made in Seerr. Left out for an unmapped Seerr user and for
+   * an ask from a bare wall with nobody signed in.
    */
   askedBy?: number /* int64 */;
   /**
@@ -3185,6 +3193,30 @@ export interface FilmList {
    * never was, or when Seerr is not set up.
    */
   syncedAt?: string /* RFC3339 */;
+}
+/**
+ * SeerrUser is one of Seerr's users and the person a parent mapped it to.
+ * name is plain text and never an email address. personId is left out when
+ * the user is not mapped.
+ */
+export interface SeerrUser {
+  id: number /* int64 */;
+  name: string;
+  personId?: number /* int64 */;
+}
+/**
+ * SeerrUsers is the answer from GET /api/v1/movies/seerr-users: Seerr's users
+ * by name, at most 500.
+ */
+export interface SeerrUsers {
+  users: SeerrUser[];
+}
+/**
+ * SeerrUserMap is the body of PUT /api/v1/movies/seerr-users/{id}. personId
+ * is the person the Seerr user is, or null to clear the mapping.
+ */
+export interface SeerrUserMap {
+  personId?: number /* int64 */;
 }
 
 //////////
@@ -3409,6 +3441,12 @@ export interface PersonLogEntry {
    * IsParents marks an entry only a parent is sent.
    */
   isParents: boolean;
+  /**
+   * IsNew is true when this entry is one of those that make hasNew true:
+   * the person reading their own log, an entry somebody else did, newer
+   * than they last looked. Always sent, and false for every other reader.
+   */
+  isNew: boolean;
 }
 /**
  * PersonLogLink names the thing an entry opens: its module and its id there.
@@ -3432,8 +3470,9 @@ export interface PersonLog {
    */
   more: boolean;
   /**
-   * HasNew says something happened since the person last looked. Only ever
-   * true for the person themselves.
+   * HasNew says something the person may see happened since they last
+   * looked, whether or not it is on this page: true when any such entry is
+   * isNew. Only ever true for the person themselves.
    */
   hasNew: boolean;
   /**

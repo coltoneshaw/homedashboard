@@ -62,7 +62,7 @@ import type {
   GoalContainer,
   GoalContainerInput,
   GoalContainerList,
-  GoalContainerPatch,
+  GoalContainerChange,
   GoalContainerDetail,
   GoalEntry,
   GoalEntryList,
@@ -1554,10 +1554,10 @@ export function goalContainerInput(
   return { name: 'Read more', ...overrides };
 }
 
-export function goalContainerPatch(
-  overrides: Partial<GoalContainerPatch> = {},
-): GoalContainerPatch {
-  return { ...overrides };
+export function goalContainerChange(
+  overrides: Partial<GoalContainerChange> = {},
+): GoalContainerChange {
+  return { name: 'Read more', sortOrder: 0, ...overrides };
 }
 
 export function goalContainerList(overrides: Partial<GoalContainerList> = {}): GoalContainerList {

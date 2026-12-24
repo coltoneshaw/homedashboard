@@ -126,8 +126,8 @@ func registerAnswer(s *Service, api huma.API) {
 			kit.Describe("For a film that waits for a parent (`state` `waiting`): "+a.does+". The answer is the film as Seerr "+
 				"now says it, with no wait for the Sync. No body. It is made with the wall's own Seerr key, not as the user "+
 				"the ask was filed as. Only a parent: a kid, a bare wall and a service token are refused (403), and it "+
-				"takes a parent's PIN in X-Parent-Pin even from a parent signed in at an enrolled screen, as a key for an "+
-				"outside system does (403 `parent_needed` without it). A film that is not waiting answers its state with "+
+				"takes a parent signed in at an enrolled screen, or a parent's PIN in X-Parent-Pin "+
+				"(403 `parent_needed` without either). A film that is not waiting answers its state with "+
 				"no call to Seerr, and so does one Seerr already answered (approved, declined or gone): the film is read "+
 				"again and answered as it really is, not as an error. Two answers at once make one call to Seerr. 409 "+
 				"with a sentence when Seerr is not connected, has no request for the film or would not take the answer; "+
