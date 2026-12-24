@@ -117,7 +117,7 @@ describe('Admin, House', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent('Home Assistant did not answer.');
   });
 
-  it('says so when the house has nothing yet, ', async () => {
+  it('says so when the house has nothing yet', async () => {
     renderAdmin(houseModule, 'things', { api: { 'GET /house/things': () => ({ things: [] }) } });
     expect(await screen.findByText('Nothing from Home Assistant yet')).toBeVisible();
   });
