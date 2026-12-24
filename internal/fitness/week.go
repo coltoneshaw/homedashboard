@@ -62,9 +62,9 @@ func paceSeconds(hundredthMiles, seconds int) int {
 // runMiles adds the miles run in a week, in hundredths.
 func runMiles(workouts []workout) int {
 	total := 0
-	for _, w := range workouts {
-		if w.Kind == kindRun && w.HundredthMiles != nil {
-			total += *w.HundredthMiles
+	for i := range workouts {
+		if workouts[i].Kind == kindRun && workouts[i].HundredthMiles != nil {
+			total += *workouts[i].HundredthMiles
 		}
 	}
 	return total
