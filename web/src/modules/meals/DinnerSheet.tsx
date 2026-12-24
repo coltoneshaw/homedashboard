@@ -38,15 +38,15 @@ export function DinnerSheet({ subject, onClose }: SheetProperties) {
               ...(photo && { photo }),
               ...(dinner.cook && { cook: dinner.cook }),
               facts: minutes ? [minutes] : [],
-              ...(full && {
+              ...(full?.servings !== undefined && {
                 servings: {
                   value: own ?? full.servings,
                   onChange: (servings: number) => {
                     setAsked({ date: subject, servings });
                   },
                 },
-                ...(full.editUrl && { editUrl: full.editUrl }),
               }),
+              ...(full?.editUrl && { editUrl: full.editUrl }),
               ...(day.recipeId !== undefined &&
                 recipe.isPending && { recipeState: 'loading' as const }),
               ...(recipe.isError && { recipeState: 'failed' as const }),

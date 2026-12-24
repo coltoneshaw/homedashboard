@@ -126,3 +126,27 @@ func TestFailNeedsParentSaysParentNeededOnlyWhereAParentCouldStepIn(t *testing.T
 		t.Error("the log still says forbidden")
 	}
 }
+
+func TestRefuseAsCarriesItsTypeAndRefuseDoesNot(t *testing.T) {
+	t.Parallel()
+	for _, tt := range []struct {
+		name string
+		err  error
+		want string
+	}{
+		{"typed", kit.RefuseAs("recipe_changed", "This recipe changed."), "recipe_changed"},
+		{"plain", kit.Refuse("The list is full."), ""},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			got := kit.Fail(t.Context(), slog.New(slog.DiscardHandler), tt.err)
+			model, ok := errors.AsType[*huma.ErrorModel](got)
+			if !ok || model.Status != http.StatusConflict {
+				t.Fatalf("got %T %v, want a 409 problem", got, got)
+			}
+			if model.Type != tt.want && (tt.want != "" || model.Type != "about:blank") {
+				t.Errorf("type = %q, want %q", model.Type, tt.want)
+			}
+		})
+	}
+}

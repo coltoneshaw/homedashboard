@@ -66,7 +66,7 @@ var ErrForbidden = errors.New("home: forbidden")
 
 // Refused is a domain "no" with a sentence for the person at the screen.
 // Handlers answer 409 with Msg.
-type Refused struct{ Msg string } //nolint:errname // the build contract fixes the name: every feature returns home.Refused
+type Refused struct{ Msg, Type string } //nolint:errname // the build contract fixes the name: every feature returns home.Refused
 
 // Error is the sentence.
 func (r Refused) Error() string { return r.Msg }
