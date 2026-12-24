@@ -99,7 +99,7 @@ describe('widgets of a connection that is off', () => {
     stubApi({
       'GET /boards/{key}': () => board({ canArrange: true }),
       'GET /integrations/states': () => ({ states: server.states }),
-      'GET /modules': () => moduleList(),
+      'GET /modules': () => moduleList({ widgets: ['bank.budget', 'bank.clock'] }),
       'GET /session': () => server.who,
     });
   });

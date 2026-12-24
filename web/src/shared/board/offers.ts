@@ -30,5 +30,9 @@ export function offeredOn({ palette, subject, isParentsBoard = false }: OfferRul
   return (widget: Widget) =>
     (!palette || palette.includes(widget.id)) &&
     (widget.subject === undefined || widget.subject === subject?.kind) &&
+    // A placement rule, not who sees what: a parents-only tile goes only on a
+    // parents' board, so a parent arranging a kid's page adds nothing that page
+    // would then leave out. Who may see a widget at all is the server's
+    // (`widgets` on GET /modules); the registry already holds only those.
     (!widget.isParentsOnly || isParentsBoard);
 }

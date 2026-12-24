@@ -27,6 +27,32 @@ function asSaid(module: Module, said: readonly Said[]): readonly Module[] {
 }
 
 /**
+Every manifest path the server's answer took away: the routes of a page left
+out or of a module switched off. Known, so an address that is one of them is
+not found rather than drawn by an open route with a parameter.
+*/
+function closedPaths(manifest: readonly Module[], listed: readonly Module[]): readonly string[] {
+  const open = new Set(listed.flatMap((module) => (module.routes ?? []).map((route) => route.path)));
+  return manifest.flatMap((module) =>
+    (module.routes ?? []).map((route) => route.path).filter((path) => !open.has(path)),
+  );
+}
+
+/**
+Each module with only the widgets the server says this reader may see a tile
+of (`widgets` on GET /modules), or none until it has said. The server is the
+rule: a widget it leaves out is neither drawn, nor offered, nor read ahead.
+*/
+function seenOnly(modules: readonly Module[], seen: readonly string[] | undefined) {
+  const kept = new Set(seen);
+  return modules.map((module) => {
+    if (!module.widgets) return module;
+    const widgets = module.widgets.filter((widget) => kept.has(widget.id));
+    return widgets.length === module.widgets.length ? module : { ...module, widgets };
+  });
+}
+
+/**
 A connection that is off but holds the seeded rows: its widgets keep showing them.
 */
 function isSampleOnly(each: ConnectionState | undefined): boolean {
@@ -74,7 +100,8 @@ says whoever is at this screen has them: less any a parent has switched
 off, and less any page a parent keeps from this reader
 (`docs/visibility.md`). Until the server has answered it is what it last
 said to this screen, with no page in the dock when that was said to someone
-else; with no server to ask, every module and page is there.
+else; with no server to ask, every module and page is there. Its widgets
+are the ones the server sent this reader, and none until it has answered.
 */
 export function RegistryProvider({
   modules,
@@ -89,9 +116,17 @@ export function RegistryProvider({
   // What was said to someone else, while this reader's answer is on its way:
   // the page on the screen stays, and the dock offers no page until the
   // server says which are theirs.
-  const on = said?.isTheirs === false ? listed.map(({ nav: _nav, ...module }) => module) : listed;
+  const docked = said?.isTheirs === false ? listed.map(({ nav: _nav, ...module }) => module) : listed;
+  // With no server every widget is there; with one, only those it sent this reader.
+  const isWidgetsKnown = said === undefined || said.widgets !== undefined;
+  const on = said === undefined ? docked : seenOnly(docked, said.widgets);
   const { modules: shown, waiting } = connections
     ? whileConnected(on, connections)
     : { modules: on, waiting: undefined };
-  return <RegistryContext value={createRegistry(shown, waiting)}>{children}</RegistryContext>;
+  const closed = closedPaths(modules, listed);
+  return (
+    <RegistryContext value={createRegistry(shown, waiting, { isWidgetsKnown, closed })}>
+      {children}
+    </RegistryContext>
+  );
 }

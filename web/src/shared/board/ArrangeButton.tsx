@@ -106,7 +106,8 @@ export function ArrangeButton({
   const [isSizing, setIsSizing] = useState(false);
   const [asking, setAsking] = useState<'share' | 'reset'>();
   const [isTiming, setIsTiming] = useState(false);
-  if (!layout.canArrange) return null;
+  // The gallery is never offered empty: not until the server has said which widgets are this reader's.
+  if (!layout.canArrange || !registry.isWidgetsKnown) return null;
   const about = subjectOf(subject, personId);
   const isOffered = offeredOn({
     ...(palette && { palette }),

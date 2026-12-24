@@ -87,7 +87,11 @@ function server(isMoneyOn: boolean, moneyPages: readonly string[]) {
     pages: [...moneyPages],
   };
   stubApi({
-    'GET /modules': () => moduleList({ modules: [said] }),
+    'GET /modules': () =>
+      moduleList({
+        modules: [said],
+        widgets: (sample.widgets ?? []).map((widget) => widget.id),
+      }),
     'GET /boards/{key}': () => ({
       key: 'sample',
       isArranged: true,

@@ -85,13 +85,21 @@ export function useModulesSaid(): Said | undefined {
 interface Said {
   modules: readonly Module[];
   isTheirs: boolean;
+  /**
+  Every widget this reader may see a tile of, from the server's own answer:
+  undefined until it answers (what was remembered holds only the modules).
+  An answer without the list sends none.
+  */
+  widgets?: readonly string[];
 }
 
 function saidTo(
   switches: ReturnType<typeof useModuleSwitches>,
   session: Session | undefined,
 ): Said | undefined {
-  if (switches.data) return { modules: switches.data.modules, isTheirs: true };
+  if (switches.data) {
+    return { modules: switches.data.modules, isTheirs: true, widgets: switches.data.widgets ?? [] };
+  }
   if (!switches.isPending) return undefined;
   const reader = session === undefined ? remembered(LAST_READER) : readerKey(session);
   const last = reader === undefined ? undefined : saidBefore().get(reader);

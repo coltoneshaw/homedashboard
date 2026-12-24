@@ -73,7 +73,6 @@ export function useWarm(): (to: string) => void {
   const isIdle = useIsIdle();
   const isVisible = useIsVisible();
   const reader = readerOf(session);
-  const isParent = session?.role === 'parent';
   // Only what the server said to this reader: until it answers, nothing.
   const boards = said.data ? warmableOf(modules) : [];
   // The shell draws the page, dock and all, while the session is still on its
@@ -83,7 +82,7 @@ export function useWarm(): (to: string) => void {
   // The screen is shown nothing the server would not give that cookie. When
   // the session answers, `reader` changes and the pass starts again for them.
   const isWanted = isVisible && !isIdle && boards.length > 0 && !isSavingData();
-  const options = { widget, now, isParent };
+  const options = { widget, now };
   const named = boards.map((board) => board.key).join(' ');
 
   useEffect(() => {

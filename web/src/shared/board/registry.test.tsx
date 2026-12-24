@@ -188,3 +188,56 @@ describe("the registry under the server's say", () => {
     expect(await screen.findByText('1 offers, 1 templates')).toBeInTheDocument();
   });
 });
+
+function Widgets() {
+  const registry = useRegistry();
+  const names = registry.widgets.map((widget) => widget.id).join(', ');
+  return <p>{registry.isWidgetsKnown ? `Widgets: ${names || 'none'}` : 'Widgets not known'}</p>;
+}
+
+describe('the widgets the server sends a reader', () => {
+  const other = () =>
+    defineWidget({
+      id: 'a.money',
+      name: 'Money',
+      sizes: ['1x1'],
+      parse: noSettings,
+      Component: () => null,
+    });
+  const manifest = defineModule({ id: 'a', name: 'A', widgets: [clock(), other()] });
+  const listed = [{ id: 'a', name: 'A', about: '', isEnabled: true, isCore: false, pages: [] }];
+
+  it.each([
+    { name: 'only those it sends', widgets: ['a.clock'], says: 'Widgets: a.clock' },
+    { name: 'every one it sends', widgets: ['a.clock', 'a.money'], says: 'Widgets: a.clock, a.money' },
+    { name: 'none when it sends none', widgets: [], says: 'Widgets: none' },
+    { name: 'none when an old server sends no list', widgets: undefined, says: 'Widgets: none' },
+  ])('holds $name', async ({ widgets, says }) => {
+    const answer = moduleList({ modules: listed });
+    stubApi({
+      'GET /modules': () => {
+        if (widgets === undefined) {
+          const { widgets: _left, ...rest } = answer;
+          return rest;
+        }
+        return { ...answer, widgets };
+      },
+    });
+    renderUi(
+      <RegistryProvider modules={[manifest]}>
+        <Widgets />
+      </RegistryProvider>,
+    );
+    expect(await screen.findByText(says)).toBeInTheDocument();
+  });
+
+  it('holds none, and says so, until the server answers', () => {
+    stubApi({ 'GET /modules': () => new Promise<never>(() => undefined) });
+    renderUi(
+      <RegistryProvider modules={[manifest]}>
+        <Widgets />
+      </RegistryProvider>,
+    );
+    expect(screen.getByText('Widgets not known')).toBeInTheDocument();
+  });
+});

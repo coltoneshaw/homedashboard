@@ -2,7 +2,7 @@ import { useState } from 'react';
 import type { ComponentProps } from 'react';
 import { useNavigate } from 'react-router';
 import type { Day } from '@/lib/dates';
-import { Button, DayStrip, Notice, TileFrameContext, TileGrid, tileSpan } from '@/shared/ds';
+import { Button, DayStrip, Notice, Tile, TileFrameContext, TileGrid, tileSpan } from '@/shared/ds';
 import type { DayStripBar, TileFrame } from '@/shared/ds';
 import { AddSquare } from './AddSquare';
 import { MoveControls, ResizeCorner } from './ArrangeControls';
@@ -235,7 +235,9 @@ export function Board({
     if (registry.widget(placement.widget)) taken += cols * down;
   }
   const hasRoom = !layout.grid || taken < layout.grid.across * layout.grid.down;
-  const canAdd = layout.canArrange && !isFixed && !layout.isFollowing && hasRoom;
+  // Until the server has said which widgets this reader may see, nothing is added.
+  const canAdd =
+    registry.isWidgetsKnown && layout.canArrange && !isFixed && !layout.isFollowing && hasRoom;
   const frameOf = (placement: Placement, index: number, widget: Widget): Frame => {
     const before = items[index - 1];
     const after = items[index + 1];
@@ -312,11 +314,20 @@ export function Board({
                 ),
               }),
               sizes: shown
-                .filter((placement) => registry.widget(placement.widget))
+                .filter((placement) => !registry.isWidgetsKnown || registry.widget(placement.widget))
                 .map((placement) => placement.size),
             })}
       >
         {shown.map((placement) => {
+          // A quiet tile in its place until the server says which widgets this
+          // reader may see: nothing is mounted, so nothing is asked for.
+          if (!registry.isWidgetsKnown) {
+            return (
+              <Tile key={placement.id} size={placement.size}>
+                <Notice kind="waiting" title="Loading" />
+              </Tile>
+            );
+          }
           const index = items.indexOf(placement);
           const widget = registry.widget(placement.widget);
           // A tile from a module that is switched off is skipped, and kept in the layout.
