@@ -163,6 +163,9 @@ func (tx Tx) Now() time.Time { return tx.clk.Now() }
 // InTx runs fn in a transaction: committed when fn returns nil, rolled back
 // when it returns an error or panics.
 func (db *DB) InTx(ctx context.Context, fn func(tx Tx) error) error {
+	if mayOnlyRead(ctx) {
+		return fmt.Errorf("store: begin: %w", ErrReadOnly)
+	}
 	tx, err := db.pool.Begin(ctx)
 	if err != nil {
 		return fmt.Errorf("store: begin: %w", pgErr(ctx, err))

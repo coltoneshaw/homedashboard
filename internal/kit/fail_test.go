@@ -23,6 +23,7 @@ import (
 	"github.com/coltoneshaw/homedashboard/internal/auth"
 	"github.com/coltoneshaw/homedashboard/internal/home"
 	"github.com/coltoneshaw/homedashboard/internal/kit"
+	"github.com/coltoneshaw/homedashboard/internal/outside"
 	"github.com/coltoneshaw/homedashboard/internal/store"
 )
 
@@ -184,7 +185,7 @@ func TestTypedTryLaterAndUnavailableCarryTheirTypeAndStatus(t *testing.T) {
 	}{
 		{"busy", kit.TryLaterAs("thing_busy", "Wait.", 61*time.Second), http.StatusTooManyRequests, "61"},
 		{"busy rounds up", kit.TryLaterAs("thing_busy", "Wait.", 1500*time.Millisecond), http.StatusTooManyRequests, "2"},
-		{"down", kit.Unavailable("thing_down", "Not working."), http.StatusServiceUnavailable, ""},
+		{"down", kit.Unavailable("thing_down", "Not working.", outside.ErrUnreachable), http.StatusServiceUnavailable, ""},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
@@ -204,11 +205,32 @@ func TestTypedTryLaterAndUnavailableCarryTheirTypeAndStatus(t *testing.T) {
 	}
 }
 
+// TestUnavailableKeepsItsCauseForTheLogAndNeverTheClient holds the 503's cause
+// in the request's audit, with the code of a service that did not answer, and
+// out of the answer.
+func TestUnavailableKeepsItsCauseForTheLogAndNeverTheClient(t *testing.T) {
+	t.Parallel()
+	ctx, audit := kit.WithAudit(t.Context())
+	cause := fmt.Errorf("speech: synthesize at http://10.1.2.3:5000: %w", outside.ErrUnreachable)
+	got := kit.Fail(ctx, slog.New(slog.DiscardHandler), kit.Unavailable("thing_down", "Not working.", cause))
+	model, ok := errors.AsType[*huma.ErrorModel](got)
+	if !ok || model.Status != http.StatusServiceUnavailable || model.Type != "thing_down" || model.Detail != "Not working." {
+		t.Fatalf("answer %#v", got)
+	}
+	body, err := json.Marshal(model)
+	if err != nil || strings.Contains(string(body), "10.1.2.3") {
+		t.Errorf("the client was sent %s (%v)", body, err)
+	}
+	if !errors.Is(audit.Err, outside.ErrUnreachable) || kit.CodeOf(audit.Err) != kit.CodeUpstreamUnreachable {
+		t.Errorf("the log keeps %v with code %q", audit.Err, kit.CodeOf(audit.Err))
+	}
+}
+
 func TestTypedHelpersRefuseATypeTheyMayNotSend(t *testing.T) {
 	t.Parallel()
 	for name, err := range map[string]error{
 		"busy": kit.TryLaterAs("Busy", "x", time.Second),
-		"down": kit.Unavailable(kit.ParentNeeded, "x"),
+		"down": kit.Unavailable(kit.ParentNeeded, "x", nil),
 	} {
 		got := kit.Fail(t.Context(), slog.New(slog.DiscardHandler), err)
 		if model, ok := errors.AsType[*huma.ErrorModel](got); !ok || model.Status != http.StatusInternalServerError || model.Detail != "internal error" {

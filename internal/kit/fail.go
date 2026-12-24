@@ -98,7 +98,14 @@ func Fail(ctx context.Context, log *slog.Logger, err error) error {
 	var refused home.Refused
 	var bad badTypeError
 	var status huma.StatusError
+	var down unavailableError
 	switch {
+	case errors.As(err, &down):
+		// The log keeps why; the client is told the sentence only.
+		if audit := AuditOf(ctx); audit != nil && down.cause != nil {
+			audit.Err = down.cause
+		}
+		return down.answer
 	case errors.As(err, &bad):
 		Log(ctx, log).Error("a module refused with a type it may not use",
 			"type", bad.Type, "reason", bad.Why, "caller", bad.Caller)
@@ -177,14 +184,34 @@ func TryLaterAs(problemType, sentence string, wait time.Duration) error {
 
 // Unavailable is a "not working right now": something the route needs is
 // down, with a sentence for the person at the screen that names no host and
-// quotes nothing the outside system said. The type is as in TryLaterAs. Fail
-// answers 503 with it.
-func Unavailable(problemType, sentence string) error {
+// quotes nothing the outside system said. The type is as in TryLaterAs. cause
+// is why, and goes to the log (the request's row carries it and its code,
+// `upstream_unreachable` for a service that did not answer); it is never sent
+// to the client. Fail answers 503 with the sentence.
+func Unavailable(problemType, sentence string, cause error) error {
 	if why := badTypeReason(problemType); why != "" {
 		return badTypeError{Type: problemType, Why: why, Caller: callerOf(2)}
 	}
-	return typed(huma.Error503ServiceUnavailable(sentence), problemType)
+	return unavailableError{answer: typed(huma.Error503ServiceUnavailable(sentence), problemType), cause: cause}
 }
+
+// unavailableError is Unavailable's: the answer for the client and the cause
+// for the log.
+type unavailableError struct {
+	answer error
+	cause  error
+}
+
+// Error is the cause, for a log; the client is sent answer.
+func (u unavailableError) Error() string {
+	if u.cause == nil {
+		return u.answer.Error()
+	}
+	return "kit: unavailable: " + u.cause.Error()
+}
+
+// Unwrap is the cause, so a log reads its code from it.
+func (u unavailableError) Unwrap() error { return u.cause }
 
 // typed puts a problem type on a huma error.
 func typed(err error, problemType string) error {

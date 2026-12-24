@@ -372,7 +372,15 @@ func (s *Server) authenticate(api huma.API) func(ctx huma.Context, next func(hum
 			_ = huma.WriteErr(api, ctx, http.StatusLocked, "This screen is locked. It needs a parent's PIN.")
 			return
 		}
-		next(huma.WithContext(ctx, auth.With(ctx.Context(), id)))
+		run := auth.With(ctx.Context(), id)
+		if op := ctx.Operation(); op != nil && kit.IsReads(op) {
+			// A route marked kit.Reads leaves no audit row for what it does,
+			// so what it does is only reading: its store helpers refuse a
+			// write (store.ReadOnly). The audit's own row is written with the
+			// request's context, not this one.
+			run = store.ReadOnly(run)
+		}
+		next(huma.WithContext(ctx, run))
 	}
 }
 
@@ -385,7 +393,12 @@ func (s *Server) authenticate(api huma.API) func(ctx huma.Context, next func(hum
 func (s *Server) audit(ctx huma.Context, next func(huma.Context)) {
 	started := s.home.Clock.Now()
 	with, note := kit.WithAudit(ctx.Context())
+	// A reader who leaves is not a failure, for a read, and a route marked
+	// kit.Reads is one: known before the handler runs, for kit.Fail.
 	note.Read = ctx.Method() == http.MethodGet || ctx.Method() == http.MethodHead || ctx.Method() == http.MethodOptions
+	if op := ctx.Operation(); op != nil && kit.OnlyReads(op) {
+		note.Read = true
+	}
 	// Any call a handler makes to an outside system is kept with its line.
 	with, calls := kit.Traced(with)
 	// It is written as the status is set, before the answer goes out: by
@@ -401,9 +414,10 @@ func (s *Server) recordRequest(
 	op, method := req.Operation(), req.Method()
 	_, changes := kit.ToldBy(op)
 	read := kit.OnlyReads(op)
-	// A route marked kit.Reads is a read to the log, a reader leaving included.
-	note.Read = note.Read || read
-	if read && !changes && status < http.StatusInternalServerError {
+	// A read leaves no row unless it failed. A route marked kit.Reads still
+	// leaves the row for a refusal about who asked (401, 403, 423): that is
+	// what a parent looks for in the log, and it is rare.
+	if read && !changes && status < http.StatusInternalServerError && (!kit.IsReads(op) || !kit.ReadsLogs(status)) {
 		return
 	}
 	// A reader who left (a tab that moved on, a dropped connection) cancels
