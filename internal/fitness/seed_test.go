@@ -29,11 +29,52 @@ func TestTheSeedLooksLikeRealTraining(t *testing.T) {
 	if len(history.Workouts) < 10 {
 		t.Fatalf("only %d workouts seeded", len(history.Workouts))
 	}
+	// Regular workouts: each parent keeps runs with a planned distance and lifts
+	// with steps; a plan day names one and so does a seeded workout.
+	regulars := listRegulars(t, parent, "").Regulars
+	byPerson := map[int64]map[string]int{}
+	for _, r := range regulars {
+		if byPerson[r.PersonID] == nil {
+			byPerson[r.PersonID] = map[string]int{}
+		}
+		byPerson[r.PersonID][r.Kind]++
+		if r.Kind == "run" && (r.HundredthMiles == nil || *r.HundredthMiles < 100) {
+			t.Errorf("a regular run with no planned distance: %+v", r)
+		}
+		for _, l := range r.Lifts {
+			if l.StepTenthPound == nil || l.Sets < 1 || (l.Reps == 0) == (l.Seconds == 0) {
+				t.Errorf("a regular exercise that is not whole: %+v", l)
+			}
+		}
+	}
+	if len(byPerson) != 2 {
+		t.Fatalf("regular workouts for %d people, want both parents", len(byPerson))
+	}
+	for person, kinds := range byPerson {
+		if kinds["run"] == 0 || kinds["lift"] == 0 {
+			t.Errorf("person %d has %v, want runs and lifts", person, kinds)
+		}
+	}
+	named := 0
+	for _, p := range week.People {
+		for _, d := range p.Plan {
+			if d.RegularID != nil {
+				named++
+			}
+		}
+	}
+	if named == 0 {
+		t.Error("no plan day names a regular workout")
+	}
 	now := apitest.Now.Format("2006-01-02")
+	withRegular := 0
 	notes, timed := 0, 0
 	for _, w := range history.Workouts {
 		if w.Note != "" {
 			notes++
+		}
+		if w.RegularID != nil {
+			withRegular++
 		}
 		for _, l := range detailOf(t, parent, w.ID).Lifts {
 			for _, st := range l.Sets {
@@ -42,6 +83,9 @@ func TestTheSeedLooksLikeRealTraining(t *testing.T) {
 				}
 			}
 		}
+	}
+	if withRegular == 0 {
+		t.Error("no seeded workout says which regular it came from")
 	}
 	if notes == 0 || timed == 0 {
 		t.Errorf("the seed has %d notes and %d timed sets, want some of each so screens show them", notes, timed)
