@@ -11,6 +11,7 @@ import { useMadeBoardDock } from './useMadeBoardDock';
 import { NumbersEye } from './NumbersEye';
 import { ParentButton } from './ParentButton';
 import { SoundChip, SoundHost } from './SoundHost';
+import { StaleChip } from './StaleChip';
 import type { Module } from './module';
 import { useRegistry } from './registry';
 import { useFamily } from './useFamily';
@@ -128,6 +129,7 @@ export function Screen({ children, people, ...frame }: Frame) {
           // What the screen is right now never folds away: sound, a parent's PIN, the lock.
           status={
             <>
+              <StaleChip />
               <SoundChip />
               <ParentButton />
               <LockButton />

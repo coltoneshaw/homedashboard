@@ -68,6 +68,7 @@ type Env struct {
 	cfg     config
 	serve   func(Parts) http.Handler
 	address string        // the database's, for a twin
+	bridged bool          // the bus is joined to the other copies
 	devices *atomic.Int64 // counts the devices and tokens made, shared with the twin (their names are rows in one database); tests may make them in parallel
 }
 
@@ -219,10 +220,10 @@ func build(t *testing.T, serve func(Parts) http.Handler, cfg config, clk *clock.
 // Twin starts a second whole server over the same database, as a second copy
 // of the app would run beside the first. It shares the database (its own
 // pool on it), the clock (move it once, both move) and the options the
-// first was started with. It has its own bus, outside runtime, modules,
+// first was started with. Both buses are bridged over Postgres. It has its own bus, outside runtime, modules,
 // auth, sources and listener, so nothing in memory is shared: a row written
-// through one is read through the other, an event published on one is not
-// heard on the other. Clients made from the twin (AsParent, AsDevice) talk
+// through one is read through the other, an event published on one is heard on the other
+// through the bridge, as in the app. Clients made from the twin (AsParent, AsDevice) talk
 // to the twin.
 //
 // Only a test that calls Twin pays for it: one more pool and one more
@@ -240,6 +241,13 @@ func (ts *Env) Twin(t *testing.T) *Env {
 	// The family is the database's: made once, here, and handed on, so either
 	// copy asking gets the same people and nothing seeds twice.
 	twin.family = ts.People(t)
+	// Both copies join the bridge, as the app does at start: an event
+	// published on one reaches the streams and sinks of the other.
+	if !ts.bridged {
+		ts.bridged = true
+		<-ts.Bus.Bridge(t.Context(), ts.DB, nil)
+	}
+	<-twin.Bus.Bridge(t.Context(), twin.DB, nil)
 	return twin
 }
 

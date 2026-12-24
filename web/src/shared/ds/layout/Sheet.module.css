@@ -23,15 +23,21 @@ to the window behind it.
   flex-direction: column;
 }
 
-/* On a phone the title takes what the close button leaves and the close button stays whole. */
+/*
+On a phone a title that fits beside the header's buttons stays beside them; a
+longer one takes the whole first line and the buttons go under it, at the end,
+whole and at touch size. The title asks for its whole width first (flex-basis
+auto), so the row wraps before it is squeezed.
+*/
 @media (max-width: 48em) {
   .header {
+    flex-wrap: wrap;
     gap: var(--mantine-spacing-sm);
     align-items: flex-start;
   }
 
   .header :global(.mantine-Modal-title) {
-    flex: 1;
+    flex: 1 1 auto;
     min-width: 0;
   }
 }

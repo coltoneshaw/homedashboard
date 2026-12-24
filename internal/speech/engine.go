@@ -35,9 +35,11 @@ func (piper) speak(ctx context.Context, conn *outside.Conn, text string) ([]byte
 	data, err := conn.Bytes(ctx, outside.Call{
 		Method: http.MethodPost, URL: conn.Setting("address") + "/synthesize",
 		Header: http.Header{"Accept": {contentType}},
-		// The sentence goes in the body of this call and nowhere else; the
-		// call's note redacts bodies.
-		Body: map[string]string{"text": text},
+		// The sentence goes in the body of this call and nowhere else. An
+		// engine may quote it back in a refusal, in whole or in part, so the
+		// call keeps no reason: the audit row has the status and no words.
+		Body:   map[string]string{"text": text},
+		NoNote: true,
 	})
 	if err != nil {
 		return nil, fmt.Errorf("speech: synthesize: %w", err)

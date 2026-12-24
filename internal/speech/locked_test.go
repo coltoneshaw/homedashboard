@@ -86,6 +86,10 @@ func TestTheSentenceIsNeverLogged(t *testing.T) {
 	apitest.WantStatus(t, sayText(t, wall, secret), http.StatusOK)
 	h.mock.SetDown(true)
 	apitest.WantStatus(t, sayText(t, wall, secret+" Again."), http.StatusServiceUnavailable)
+	// An engine that quotes the sentence back in its refusal.
+	h.mock.SetDown(false)
+	h.mock.SetEcho(true)
+	apitest.WantStatus(t, sayText(t, wall, secret+" Echoed."), http.StatusServiceUnavailable)
 
 	if out := h.logs.String(); out == "" || strings.Contains(out, "surprise") || strings.Contains(out, "Saturday") {
 		t.Errorf("the server's log (%d bytes) holds the sentence", len(out))

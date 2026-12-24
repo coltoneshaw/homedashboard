@@ -266,7 +266,7 @@ func TestARollupLeavesOutWhatIsHidden(t *testing.T) {
 	surprises := goals.AContainer(t, w.db, goals.Named("Plans"), goals.Inside(top))
 	secret := goals.AHabit(t, w.db, goals.PlacedIn(surprises))
 	goals.AHabit(t, w.db, goals.PlacedIn(top))
-	w.forParents(t, goals.GoalThing(secret.Goal.ID))
+	w.forParents(t, goals.GoalThing(secret.Goal.SeriesID))
 
 	for _, tc := range []struct {
 		name      string
@@ -437,7 +437,7 @@ func TestContainerEntries(t *testing.T) {
 	walk := goals.AHabit(t, w.db, goals.PlacedIn(top), titled("Walk"))
 	secret := goals.AHabit(t, w.db, goals.PlacedIn(mid), titled("A surprise"))
 	elsewhere := goals.AHabit(t, w.db, titled("Elsewhere"))
-	w.forParents(t, goals.GoalThing(secret.Goal.ID))
+	w.forParents(t, goals.GoalThing(secret.Goal.SeriesID))
 	first := goals.Logged(t, w.db, walk.Tracks[0], dates.New(2027, 3, 2), quantity.Whole(1))
 	second := goals.Logged(t, w.db, ridge.Tracks[0], dates.New(2027, 3, 3), quantity.Whole(1))
 	goals.Logged(t, w.db, secret.Tracks[0], dates.New(2027, 3, 4), quantity.Whole(1))

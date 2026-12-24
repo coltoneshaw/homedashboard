@@ -6,6 +6,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/coltoneshaw/homedashboard/internal/kit"
 	mockspeech "github.com/coltoneshaw/homedashboard/internal/mock/speech"
 )
 
@@ -193,5 +194,25 @@ func TestOneScreenMayAskSixAMinuteAndTwoSynthesesRunAtOnce(t *testing.T) {
 	l.take(5)
 	if len(l.asked) != 1 {
 		t.Errorf("%d screens remembered", len(l.asked))
+	}
+}
+
+// TestALineBreakIsASpaceNotAJoin holds that cleaning never joins two words.
+func TestALineBreakIsASpaceNotAJoin(t *testing.T) {
+	t.Parallel()
+	for _, tc := range []struct{ name, in, want string }{
+		{"a newline", "One line.\nAnother.", "One line. Another."},
+		{"a windows break", "One.\r\nTwo.", "One. Two."},
+		{"a tab and a run of spaces", "One.\t  Two.", "One. Two."},
+		{"a line separator", "One.\u2028Two.", "One. Two."},
+		{"nothing to change", "Plain.", "Plain."},
+		{"only space", " \n\t ", ""},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			if got := kit.PlainTextMax(spaced(tc.in), maxText); got != tc.want {
+				t.Errorf("got %q, want %q", got, tc.want)
+			}
+		})
 	}
 }

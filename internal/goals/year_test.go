@@ -46,7 +46,7 @@ func TestTheYearGrid(t *testing.T) {
 			t.Parallel()
 			w := newWorld(t, march10)
 			g := goals.AHabit(t, w.db, append(tc.opts, goals.Target(quantity.Whole(1)))...)
-			y := read[wire.GoalDetail](t, w.parent(t), fmt.Sprintf("/api/v1/goal-series/%d?span=year", g.Goal.ID)).Tracks[0].Year
+			y := read[wire.GoalDetail](t, w.parent(t), fmt.Sprintf("/api/v1/goal-series/%d?span=year", g.Goal.SeriesID)).Tracks[0].Year
 			if y == nil || len(y.Marks) != tc.marks {
 				t.Fatalf("the year = %+v, want %d marks", y, tc.marks)
 			}
@@ -91,7 +91,7 @@ func TestTheYearGridsStreaks(t *testing.T) {
 	w := newWorld(t, march10)
 	habit := goals.AHabit(t, w.db)
 	hitEveryWeekBut(t, w, habit.Tracks[0], feb15)
-	y := read[wire.GoalDetail](t, w.parent(t), fmt.Sprintf("/api/v1/goal-series/%d?span=all", habit.Goal.ID)).Tracks[0].Year
+	y := read[wire.GoalDetail](t, w.parent(t), fmt.Sprintf("/api/v1/goal-series/%d?span=all", habit.Goal.SeriesID)).Tracks[0].Year
 	if y == nil {
 		t.Fatal("span all has no year")
 	}

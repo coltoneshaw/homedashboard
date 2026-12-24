@@ -5,6 +5,8 @@ import (
 	"errors"
 	"net/http"
 	"strconv"
+	"strings"
+	"unicode"
 
 	"github.com/danielgtaylor/huma/v2"
 
@@ -79,7 +81,7 @@ func (s *Service) say(ctx context.Context, in *sayInput) (*sayOutput, error) {
 	if p.DeviceID == 0 || p.Kind == auth.KindService || p.Kind == auth.KindSSO {
 		return nil, kit.Fail(ctx, s.deps.Log, kit.Forbidden(sayNoToken))
 	}
-	text := kit.PlainTextMax(in.Body.Text, maxText)
+	text := kit.PlainTextMax(spaced(in.Body.Text), maxText)
 	if text == "" {
 		return nil, kit.Fail(ctx, s.deps.Log, kit.Invalid(sayEmpty))
 	}
@@ -110,6 +112,15 @@ func (s *Service) say(ctx context.Context, in *sayInput) (*sayOutput, error) {
 	}
 	s.cache.put(k, data)
 	return answer(data), nil
+}
+
+// spaced turns a line break or a tab into a space and collapses a run of
+// spaces to one, so cleaning (which deletes control characters) never joins
+// two words.
+func spaced(s string) string {
+	return strings.Join(strings.FieldsFunc(s, func(r rune) bool {
+		return unicode.IsSpace(r) || r == '\u2028' || r == '\u2029'
+	}), " ")
 }
 
 // maxText is the longest sentence, in characters.

@@ -1,7 +1,7 @@
 import { Box, SimpleGrid } from '@mantine/core';
 import type { SimpleGridProps } from '@mantine/core';
 import { useElementSize } from '@mantine/hooks';
-import { useLayoutEffect, useRef, useState } from 'react';
+import { Children, isValidElement, useLayoutEffect, useRef, useState } from 'react';
 import type { ReactNode, RefObject } from 'react';
 import { pick } from '../internal/pick';
 import {
@@ -12,11 +12,14 @@ import {
   mostRows,
   packPlaces,
   pagesOf,
+  planBoard,
   px,
   rowsFor,
   rowsShown,
 } from './boardFit';
-import type { Room, Shape } from './boardFit';
+import type { Offer, Room, Shape } from './boardFit';
+import { FittedSizeContext, TilePlaceContext } from './fittedSize';
+import { placedTiles } from './placedTiles';
 import classes from './TileGrid.module.css';
 import { useGrowing } from './useGrowing';
 import type { Grown } from './useGrowing';
@@ -73,6 +76,13 @@ interface TileGridProperties {
   its rows and fit them to the window.
   */
   sizes?: readonly TileSize[];
+  /**
+  With `sizes`: every size each tile offers, by the same places. A board
+  that does not fit on one page then steps a tile down, or draws a later
+  tile first, so that no page but the last keeps an empty cell a later tile
+  could fill, and the last page does not hold one tile alone (planBoard).
+  */
+  offers?: readonly Offer[];
   /**
   With `most`: one cell after the tiles (the "Add a widget" square). On a
   window the board fits, it shows only where a cell is free in the rows the
@@ -174,6 +184,7 @@ function useWants(
   key: string,
   given: Readonly<Record<number, number>>,
   row: number,
+  count: number,
 ): Readonly<Record<number, number>> {
   const [wants, setWants] = useState<{ key: string; rows: Readonly<Record<number, number>> }>({
     key,
@@ -194,8 +205,10 @@ function useWants(
     const read = () => {
       const granted = held.current;
       const asks: Record<number, number> = {};
-      for (const [at, tile] of sizedTiles(inner).entries()) {
-        if (tile.dataset['grows'] !== undefined) continue;
+      // By each tile's own place: a tile not drawn yet is skipped, and never
+      // puts the need of the tile after it on another.
+      for (const [at, tile] of placedTiles(inner, count).entries()) {
+        if (!tile || tile.dataset['grows'] !== undefined) continue;
         let lack = 0;
         for (const list of tile.querySelectorAll<HTMLElement>('[data-need]')) {
           const need = list.dataset['need'] ?? '';
@@ -223,11 +236,15 @@ function useWants(
     later();
     const watch = new MutationObserver(later);
     watch.observe(inner, { subtree: true, attributeFilter: ['data-need'] });
+    // A tile drawn late is read when it comes.
+    const drawn = new MutationObserver(later);
+    drawn.observe(inner, { childList: true });
     return () => {
       cancelAnimationFrame(frame);
       watch.disconnect();
+      drawn.disconnect();
     };
-  }, [grid, key, row]);
+  }, [grid, key, row, count]);
   return wants.key === key ? wants.rows : {};
 }
 
@@ -243,20 +260,32 @@ function useClaims(
   const shape = sizes.join(' ');
   useLayoutEffect(() => {
     const inner = grid.current;
-    if (!inner) return;
+    if (!inner) return undefined;
     const given = JSON.parse(said) as Record<string, number>;
     const kinds = shape.split(' ').filter(Boolean) as TileSize[];
-    for (const [at, tile] of sizedTiles(inner).entries()) {
-      const extra = given[String(at)];
-      const size = kinds[at];
-      if (extra === undefined || size === undefined) {
-        tile.style.removeProperty('--claim-rows');
-        delete tile.dataset['claims'];
-      } else {
-        tile.style.setProperty('--claim-rows', String(tileSpan(size).rows + extra));
-        tile.dataset['claims'] = '';
+    const apply = () => {
+      // By each tile's own place, so a claim lands on the tile it was given to.
+      const placed = placedTiles(inner, kinds.length);
+      for (const tile of sizedTiles(inner)) {
+        const at = placed.indexOf(tile);
+        const extra = at === -1 ? undefined : given[String(at)];
+        const size = kinds[at];
+        if (extra === undefined || size === undefined) {
+          tile.style.removeProperty('--claim-rows');
+          delete tile.dataset['claims'];
+        } else {
+          tile.style.setProperty('--claim-rows', String(tileSpan(size).rows + extra));
+          tile.dataset['claims'] = '';
+        }
       }
-    }
+    };
+    apply();
+    // A tile drawn late, or gone, is set again in its place.
+    const drawn = new MutationObserver(apply);
+    drawn.observe(inner, { childList: true });
+    return () => {
+      drawn.disconnect();
+    };
   }, [grid, shape, said]);
 }
 
@@ -269,11 +298,13 @@ function FittedGrid({
   isArranging,
   rows,
   most,
-  sizes = [],
+  sizes: own = [],
+  offers,
   spare,
   pager,
   children,
 }: {
+  offers?: readonly Offer[] | undefined;
   pager?: TileGridProperties['pager'];
   isArranging: boolean;
   rows: 'content' | 'fixed' | 'fit';
@@ -283,14 +314,37 @@ function FittedGrid({
   children: ReactNode;
 }) {
   const { room, grid, probe, floor, counter, measured } = useRoom();
+  // The tiles in the order and at the sizes they are drawn (planBoard): as
+  // they are while the board is arranged, or with no sizes offered.
+  const plan =
+    !isArranging && measured && offers?.length === own.length
+      ? planBoard({ room: measured, sizes: own, offers, rows })
+      : { order: own.map((_, at) => at), sizes: [...own] };
+  const sizes = plan.order.map((at) => plan.sizes[at] ?? own[at] ?? '1x1');
+  const tiles = Children.toArray(children);
+  const drawn =
+    tiles.length === own.length
+      ? plan.order.map((at, step) => {
+          const tile = tiles[at];
+          const size = plan.sizes[at];
+          return isValidElement(tile) ? (
+            <FittedSizeContext key={tile.key} value={size}>
+              <TilePlaceContext value={step}>{tile}</TilePlaceContext>
+            </FittedSizeContext>
+          ) : (
+            tile
+          );
+        })
+      : tiles;
   // More columns, only narrower, when as many as the width counts would drop
   // a wide tile under a tall one and leave the room beside it empty: the
-  // fewest that do not. Read from the tiles' own sizes, so what grows never
-  // changes the columns.
+  // fewest that do not. Read from the tiles' own sizes and order, never the
+  // plan's: the plan reads the columns, so columns read from it could flip
+  // the two back and forth. What grows never changes the columns either.
   const columns =
-    measured !== undefined && hasHoles(sizes, measured.natural)
+    measured !== undefined && hasHoles(own, measured.natural)
       ? Array.from({ length: most - measured.natural }, (_, at) => measured.natural + at + 1).find(
-          (count) => !hasHoles(sizes, count),
+          (count) => !hasHoles(own, count),
         )
       : undefined;
   // Rows given to growing tiles past their size, by their place among the tiles.
@@ -313,7 +367,7 @@ function FittedGrid({
   const [given, setGiven] = useState<Readonly<Record<number, number>>>({});
   // A row and its gap, as the tiles stand before any claim: what a list's lack is counted in.
   const pitch = measured ? rowsFor(measured, asked, rows).height + measured.gap : 0;
-  const wants = useWants(grid, wantsKey, given, pitch);
+  const wants = useWants(grid, wantsKey, given, pitch, sizes.length);
   const claims =
     measured && Object.keys(wants).length > 0
       ? claimRows({ room: measured, shapes: asked, wants, rows, most: pageRows })
@@ -379,7 +433,7 @@ function FittedGrid({
               aria-hidden
             />
           ))}
-          {children}
+          {drawn}
           {isSpareShown ? spare : null}
         </Box>
       </Box>
@@ -402,6 +456,7 @@ export function TileGrid({
   most,
   squares,
   sizes,
+  offers,
   spare,
   pager,
   children,
@@ -416,6 +471,7 @@ export function TileGrid({
         rows={rows}
         most={most}
         sizes={sizes}
+        offers={offers}
         spare={spare}
         pager={pager}
       >

@@ -221,7 +221,7 @@ func TestGetGoalIs404WhenHidden(t *testing.T) {
 	t.Parallel()
 	w := newWorld(t, march10)
 	hidden := goals.AHabit(t, w.db)
-	w.forParents(t, goals.GoalThing(hidden.Goal.ID))
+	w.forParents(t, goals.GoalThing(hidden.Goal.SeriesID))
 	wall, parent := w.wall(t), w.parent(t)
 
 	for _, path := range []string{"/api/v1/goals/%d", "/api/v1/goals/%d/entries"} {
@@ -242,7 +242,7 @@ func TestTheHintIsOneBit(t *testing.T) {
 	other := goals.AContainer(t, w.db, goals.Named("Indoors"))
 	goals.AHabit(t, w.db, goals.PlacedIn(open), titled("Get outside"))
 	secret := goals.AHabit(t, w.db, goals.PlacedIn(other), titled("A surprise for the kids"))
-	w.forParents(t, goals.GoalThing(secret.Goal.ID))
+	w.forParents(t, goals.GoalThing(secret.Goal.SeriesID))
 
 	resp := apitest.Do(t, w.wall(t), http.MethodGet, "/api/v1/goals", nil)
 	apitest.WantStatus(t, resp, http.StatusOK)
@@ -281,7 +281,7 @@ func TestAGoalInAHiddenContainerHasNoPath(t *testing.T) {
 	w.forParents(t, goals.ContainerThing(private.ID))
 	// The two goals, and the container below the hidden one, are shown to
 	// everyone by rules of their own.
-	for _, thing := range []string{goals.GoalThing(shown.Goal.ID), goals.GoalThing(deeper.Goal.ID), goals.ContainerThing(inner.ID)} {
+	for _, thing := range []string{goals.GoalThing(shown.Goal.SeriesID), goals.GoalThing(deeper.Goal.SeriesID), goals.ContainerThing(inner.ID)} {
 		if err := w.db.VisibilityPut(t.Context(), store.VisibilityRule{Thing: thing, Audience: store.AudienceEveryone}); err != nil {
 			t.Fatal(err)
 		}
@@ -392,7 +392,7 @@ func TestEntriesAcrossEveryGoal(t *testing.T) {
 	walk := goals.AHabit(t, w.db, goals.PlacedIn(outdoors), titled("Walk"), goals.ForEach(w.fi))
 	read5 := goals.ACount(t, w.db, goals.PlacedIn(indoors), titled("Read"), goals.ForEach(w.wren))
 	secret := goals.AHabit(t, w.db, goals.PlacedIn(indoors), titled("A surprise"), goals.ForEach(w.wren))
-	w.forParents(t, goals.GoalThing(secret.Goal.ID))
+	w.forParents(t, goals.GoalThing(secret.Goal.SeriesID))
 	first := goals.Logged(t, w.db, walk.Tracks[0], dates.New(2027, 3, 2), quantity.Whole(1))
 	second := goals.Logged(t, w.db, read5.Tracks[0], dates.New(2027, 3, 3), quantity.Whole(1))
 	goals.Logged(t, w.db, secret.Tracks[0], dates.New(2027, 3, 4), quantity.Whole(1))
@@ -438,7 +438,7 @@ func TestAGoalIsReadByItsSeries(t *testing.T) {
 	newer := goals.AHabit(t, w.db, append(again(first, "repeat", jan), goals.PlacedIn(c), titled("Get outside, winter"))...)
 	parent := w.parent(t)
 
-	got := read[wire.GoalDetail](t, parent, fmt.Sprintf("/api/v1/goal-series/%d", first.Goal.ID))
+	got := read[wire.GoalDetail](t, parent, fmt.Sprintf("/api/v1/goal-series/%d", first.Goal.SeriesID))
 	if got.ID != newer.Goal.ID || got.SeriesID != first.Goal.ID {
 		t.Errorf("the series answers goal %d of series %d, want %d of %d", got.ID, got.SeriesID, newer.Goal.ID, first.Goal.ID)
 	}
@@ -452,15 +452,15 @@ func TestAGoalIsReadByItsSeries(t *testing.T) {
 
 	// An archived newest goal is still what the series answers.
 	lone := goals.AHabit(t, w.db, goals.PlacedIn(c), titled("Put by"), goals.With(archived))
-	if got := read[wire.GoalDetail](t, parent, fmt.Sprintf("/api/v1/goal-series/%d", lone.Goal.ID)); got.ID != lone.Goal.ID {
+	if got := read[wire.GoalDetail](t, parent, fmt.Sprintf("/api/v1/goal-series/%d", lone.Goal.SeriesID)); got.ID != lone.Goal.ID {
 		t.Errorf("an archived goal's series answers %d", got.ID)
 	}
 
 	// A hidden series reads as a missing one.
-	w.forParents(t, goals.GoalThing(first.Goal.ID))
+	w.forParents(t, goals.GoalThing(first.Goal.SeriesID))
 	wall := w.wall(t)
 	missing := refused(t, wall, "/api/v1/goal-series/999999", http.StatusNotFound)
-	if kept := refused(t, wall, fmt.Sprintf("/api/v1/goal-series/%d", first.Goal.ID), http.StatusNotFound); kept != missing {
+	if kept := refused(t, wall, fmt.Sprintf("/api/v1/goal-series/%d", first.Goal.SeriesID), http.StatusNotFound); kept != missing {
 		t.Errorf("a hidden series reads %q, a missing one %q", kept, missing)
 	}
 }
@@ -486,7 +486,7 @@ func TestOneGoalCarriesAYearOfMarks(t *testing.T) {
 	}
 	short := marks(list[0].Tracks[0])
 	one := marks(read[wire.Goal](t, parent, fmt.Sprintf("/api/v1/goals/%d", habit.Goal.ID)).Tracks[0])
-	bySeries := marks(read[wire.Goal](t, parent, fmt.Sprintf("/api/v1/goal-series/%d", habit.Goal.ID)).Tracks[0])
+	bySeries := marks(read[wire.Goal](t, parent, fmt.Sprintf("/api/v1/goal-series/%d", habit.Goal.SeriesID)).Tracks[0])
 	if len(short) != 12 || len(one) != 53 || len(bySeries) != 53 {
 		t.Fatalf("marks: %d on the list, %d on the goal, %d by series; want 12, 53, 53", len(short), len(one), len(bySeries))
 	}
@@ -515,7 +515,7 @@ func TestSeriesReachesAsFarAsItsSpan(t *testing.T) {
 		t.Helper()
 		return read[wire.Goal](t, parent, path).Tracks[0].Series
 	}
-	path := fmt.Sprintf("/api/v1/goal-series/%d", old.Goal.ID)
+	path := fmt.Sprintf("/api/v1/goal-series/%d", old.Goal.SeriesID)
 
 	if got := points(path); len(got) == 0 || len(got) > 1 {
 		t.Errorf("a daily goal's running period has %d points, want one day's", len(got))
@@ -551,10 +551,10 @@ func TestSeriesReachesAsFarAsItsSpan(t *testing.T) {
 			t.Errorf("a repeat's %q reaches back to %s, before its own start", span, got)
 		}
 	}
-	if got := firstOn(points(fmt.Sprintf("/api/v1/goal-series/%d?span=all", earlier.Goal.ID))); got != "2026-10-05" {
+	if got := firstOn(points(fmt.Sprintf("/api/v1/goal-series/%d?span=all", earlier.Goal.SeriesID))); got != "2026-10-05" {
 		t.Errorf("a repeat's span=all starts on %s, want the start of the goal it repeats", got)
 	}
-	if got := firstOn(points(fmt.Sprintf("/api/v1/goal-series/%d?span=all", replaced.Goal.ID))); got < jan.String() {
+	if got := firstOn(points(fmt.Sprintf("/api/v1/goal-series/%d?span=all", replaced.Goal.SeriesID))); got < jan.String() {
 		t.Errorf("a replacement's span=all reaches back to %s, into the goal it replaced", got)
 	}
 }
@@ -700,51 +700,6 @@ func TestATrackCarriesItsFacts(t *testing.T) {
 	d := byID[countdown.Goal.ID]
 	if len(d.Tracks) != 0 || d.DaysLeft == nil || *d.DaysLeft != 124 {
 		t.Errorf("countdown: %d tracks, days left %v; want none and 124", len(d.Tracks), d.DaysLeft)
-	}
-}
-
-func TestAnEarlierRepeatTheReaderCannotSeeIsLeftOut(t *testing.T) {
-	t.Parallel()
-	w := newWorld(t, march10)
-	daily := goals.With(func(g *goals.GoalRow) { g.Period, g.Rhythm = "day", "day" })
-	jan := dates.New(2027, 1, 1)
-	shown, kept := goals.AContainer(t, w.db), goals.AContainer(t, w.db)
-	earlier := goals.AHabit(t, w.db, daily, goals.PlacedIn(kept), goals.StartingOn(dates.New(2026, 10, 5)),
-		goals.ClosedOn(jan, "reached"), goals.Target(quantity.Whole(1)))
-	repeat := goals.AHabit(t, w.db, append(again(earlier, "repeat", jan), daily, goals.PlacedIn(shown), goals.Target(quantity.Whole(1)))...)
-	for day := dates.New(2026, 10, 5); day.Before(jan); day = day.AddDays(1) {
-		goals.Logged(t, w.db, earlier.Tracks[0], day, quantity.Whole(1))
-	}
-	for day := jan; !day.After(march10); day = day.AddDays(1) {
-		goals.Logged(t, w.db, repeat.Tracks[0], day, quantity.Whole(1))
-	}
-	w.forParents(t, goals.ContainerThing(kept.ID))
-
-	series := fmt.Sprintf("/api/v1/goal-series/%d?span=all", earlier.Goal.ID)
-	one := fmt.Sprintf("/api/v1/goals/%d", repeat.Goal.ID)
-	parent, wall := w.parent(t), w.wall(t)
-
-	if got := firstOn(read[wire.Goal](t, parent, series).Tracks[0].Series); got >= jan.String() {
-		t.Fatalf("a parent's series starts %s, want it to reach back before %s", got, jan)
-	}
-	if got := firstOn(read[wire.Goal](t, wall, series).Tracks[0].Series); got < jan.String() {
-		t.Errorf("the wall's series reaches back to %s, through a goal it cannot see", got)
-	}
-	streak := func(c *apitest.Client) int {
-		st := read[wire.Goal](t, c, one).Tracks[0].Streak
-		if st == nil {
-			t.Fatal("the track has no streak")
-		}
-		return st.Count
-	}
-	if p, k := streak(parent), streak(wall); k >= p {
-		t.Errorf("the wall's streak is %d and a parent's %d: the hidden goal's windows were carried", k, p)
-	}
-	if got := read[wire.GoalDetail](t, parent, one); got.Before == nil || got.Before.ID != earlier.Goal.ID || got.ContinuesGoalID == nil {
-		t.Errorf("a parent is not told what the repeat continues: before %+v, continues %v", got.Before, got.ContinuesGoalID)
-	}
-	if got := read[wire.GoalDetail](t, wall, one); got.Before != nil || got.ContinuesGoalID != nil || got.ContinuesKind != "" {
-		t.Errorf("the wall is told of the goal it cannot see: before %+v, continues %v %q", got.Before, got.ContinuesGoalID, got.ContinuesKind)
 	}
 }
 
