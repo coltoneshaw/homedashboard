@@ -211,7 +211,7 @@ screen follows.
 
 `Form` draws one input per field, and a field's `kind` picks the input. The
 kinds are text, textarea, secret, color, date, time, select, number, switch,
-people, choices and group. A date is `YYYY-MM-DD` and a time `HH:MM`, both plain
+people, choices, amount, duration, sets and group. A date is `YYYY-MM-DD` and a time `HH:MM`, both plain
 strings. A `select` takes a `description` line under its label and
 `isDisabled` for a choice that is shown and cannot be changed yet (the line
 says why); the form's `fieldErrors` put a sentence on a plain or a searchable
@@ -243,13 +243,49 @@ fields: a heading (`label`), a quiet line (`description`), the row's `fields`
 ("step"), `addLabel`, the `blank` row a new one starts as, and `max` with
 `maxNote` (said when the most is reached). The form's value holds the rows as
 an array of plain-word records (declare the row as
-`Record<'text' | 'days', string>`). The row is the list's element type, so a
+`Record<'text' | 'days', string>`, or with a list inside it as
+`Record<'name' | 'reps', string> & { sets: Set[] }`: a row is a type alias, and an
+`interface` has no index signature to match). The row is the list's element type, so a
 field's `key` and `blank` are checked against it. Each row is a
 group named "Step 2" with its fields side by side from 768 wide and stacked
 below, and a "Remove step 2" button; "Add a step" sits after the last row, a
 new row starts blank with the cursor in its first field, and each row's fields
 are checked by their own rules after the first try to send. There is no
 minimum: a group may be empty. A group is not a board setting.
+
+Three kinds are for a group row, where every value is a string.
+
+**An amount** (`kind: 'amount'`) is a number that may be left empty: `min`,
+`max`, `step` (the arrows' step only: it is not checked on send, and a set has no
+arrows), a `unit` said at the end of the box ("lb", "min"), `isRequired`.
+Empty is held as `""`, never `"0"`, so a screen sends nothing for it, and a typed
+0 is held as `"0"` (a body weight): the screen reads the two apart. A comma typed
+or pasted is a decimal point ("2,5" is 2.5) and decimals past what the scale holds
+are cut; a paste with more than one comma, or a comma followed by exactly three digits
+("1,250", which could be a thousands mark), is refused with "Use a point for a decimal:
+1.25" at the field and nothing is held. `scale` (a
+power of ten) is for a wire that holds tenths or hundredths as integers: the
+draft holds the number times the scale and the person sees it divided, so
+`scale: 10` shows 250 lb for `"2500"` and holds `"2550"` for 255. What is
+typed keeps its point ("12.") until the draft changes from outside.
+
+**A duration** (`kind: 'duration'`) is a length of time typed as "9:01" or
+"1:02:05" and held as whole seconds in a string ("541"), empty when nothing is
+typed; plain digits are seconds, minutes may pass 59, and `min` and `max` are in
+seconds. A valid time is redrawn as the clock when the box is left: 45 becomes
+0:45, 3725 becomes 1:02:05.
+
+**Each set** (`kind: 'sets'`) is a nested list inside a row: a quiet button
+(`label`, "Each set") until it is opened, then one row for each set, named
+"Set 3" with "Remove set 3" (`rowName`), `addLabel`, `max` and `maxNote`, its own
+`fields` (amounts, durations, text or choices, keyed within the set; each is
+named "Set 3 reps" and drawn with no label of its own; a field's
+`isShown(set, row)` sees the row the sets sit in too), the `blank` set,
+and `closeLabel` ("Same every set"), which clears the sets and closes it.
+`starts(row)` gives the sets a first opening starts with, from the row it sits
+in (cut to `max`). The row holds the list as an array of plain-word records.
+A set is one row at every width, down to 320: its number, a column for each
+field named once above the rows (with the unit), and a bin.
 
     {
       kind: 'group', key: 'steps', label: 'Get-ahead steps',
