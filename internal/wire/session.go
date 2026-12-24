@@ -31,6 +31,10 @@ type Session struct {
 	ClockFrozen bool `json:"clockFrozen"`
 	// Timezone is the household's IANA zone.
 	Timezone string `json:"timezone"`
+	// HouseholdName is what the household is called. Sent to any enrolled
+	// screen or signed-in reader (empty until a parent sets it), and left out
+	// altogether for a browser nobody has set up.
+	HouseholdName string `json:"householdName,omitempty"`
 	// IdleSeconds is how long this device waits before going home: its own
 	// value, or the household's.
 	IdleSeconds int `json:"idleSeconds"`
@@ -72,6 +76,8 @@ type StartFaceSession struct {
 // Settings is the household's settings.
 type Settings struct {
 	Timezone string `json:"timezone"`
+	// HouseholdName is what the household is called, empty until it is set.
+	HouseholdName string `json:"householdName"`
 	// ResetWeekday is the ISO weekday of the weekly reset: 1 is Monday, 7 is
 	// Sunday.
 	ResetWeekday int `json:"resetWeekday"`
@@ -101,6 +107,10 @@ type SettingsInput struct {
 	// stored place is kept.
 	Latitude  *float64 `json:"latitude,omitempty" nullable:"true" minimum:"-90" maximum:"90" tstype:"number | null"`
 	Longitude *float64 `json:"longitude,omitempty" nullable:"true" minimum:"-180" maximum:"180" tstype:"number | null"`
+	// HouseholdName is what the household is called: 1 to 40 characters after
+	// it is cleaned (outer spaces cut, inner runs of spaces made one), or ""
+	// to clear it. Left out, it is kept.
+	HouseholdName *string `json:"householdName,omitempty" maxLength:"200"`
 	// ClearPlace removes the stored place. It cannot be sent with a place.
 	ClearPlace bool `json:"clearPlace,omitempty"`
 }

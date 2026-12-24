@@ -203,6 +203,8 @@ func seedFoundation(ctx context.Context, db *store.DB, clk clock.Clock, authSvc 
 		IdleSeconds:  90,
 		Latitude:     &lat,
 		Longitude:    &lon,
+		// A made-up name for the sample family.
+		HouseholdName: "The Alder House",
 	})
 	if err != nil {
 		return nil, Result{}, fmt.Errorf("seed: settings: %w", err)
