@@ -95,16 +95,14 @@ export function useHereState(): HereState {
 
 /**
 Who is signed in on this screen, as one of the family: the session's person.
-Nobody with no server, or with only the sample family to name.
+Nobody with no server, or until the server has named the family.
 */
 function usePerson() {
   const session = useSession().data;
   const family = useFamily();
   const personId = session?.personId;
   const person =
-    personId === undefined || family.isSample
-      ? undefined
-      : family.people.find((each) => each.id === personId);
+    personId === undefined ? undefined : family.people.find((each) => each.id === personId);
   return { session, family, person };
 }
 
@@ -128,7 +126,7 @@ export function useSay(): (id: number, after?: AfterFace) => void {
   const start = useStartFace();
   return (id, after) => {
     const tapped = family.people.find((each) => each.id === id);
-    if (!session || !tapped || family.isSample) return;
+    if (!session || !tapped) return;
     if (person && !person.isKid) {
       if (tapped.id === person.id) {
         changeHere({ actingForId: undefined });

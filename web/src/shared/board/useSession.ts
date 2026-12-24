@@ -134,11 +134,14 @@ function afterSignIn(client: QueryClient, session: Session) {
 /**
 Signs in with a PIN on this screen: the person in `personId` if the input
 names one (only their own PIN opens it), otherwise whoever the PIN belongs to. Everything this screen
-holds was fetched as someone else, so all of it is fetched again.
+holds was fetched as someone else, so all of it is fetched again. The PIN
+rides in the request only: with a gcTime of 0 the finished sign-in leaves the
+mutation cache once nobody holds it, and `PinAsk` lets go as soon as it settles.
 */
 export function useStartPin() {
   const client = useQueryClient();
   return useMutation({
+    gcTime: 0,
     mutationFn: (input: StartPinSession) => api('POST /session/pin', { body: input }),
     onSuccess: (session) => {
       afterSignIn(client, session);

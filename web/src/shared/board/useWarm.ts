@@ -76,8 +76,12 @@ export function useWarm(): (to: string) => void {
   const isParent = session?.role === 'parent';
   // Only what the server said to this reader: until it answers, nothing.
   const boards = said.data ? warmableOf(modules) : [];
-  // No reader yet needs no check: the shell draws no Screen, and so no dock,
-  // until the session has answered.
+  // The shell draws the page, dock and all, while the session is still on its
+  // way, so a pass can start before the screen knows who is here. That is
+  // safe: like every read the page makes meanwhile, each warm read carries
+  // the screen's own cookie and the server answers it for whoever that is.
+  // The screen is shown nothing the server would not give that cookie. When
+  // the session answers, `reader` changes and the pass starts again for them.
   const isWanted = isVisible && !isIdle && boards.length > 0 && !isSavingData();
   const options = { widget, now, isParent };
   const named = boards.map((board) => board.key).join(' ');
