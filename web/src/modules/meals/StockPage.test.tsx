@@ -1,6 +1,6 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import type { MealStockItem } from '@/lib/wire';
 import { refuse, renderModule } from '@/test/renderUi';
 import { mealStockItem, mealStockList } from '@/test/wireFixtures';
@@ -13,13 +13,25 @@ const house = [
 ];
 
 describe('the add form', () => {
-  it('has a count box and a check box a finger can hit', async () => {
+  it('has a count box with buttons and a check box a finger can hit', async () => {
+    // A touch screen: the browser says its pointer is coarse.
+    vi.stubGlobal(
+      'matchMedia',
+      vi.fn((query: string) => ({
+        matches: query === '(pointer: coarse)',
+        media: query,
+        addEventListener: vi.fn(),
+        removeEventListener: vi.fn(),
+      })),
+    );
     renderModule(mealsModule, {
       at: '/stock',
       api: { 'GET /meals/stock': () => mealStockList([]) },
     });
     const count = await screen.findByRole('textbox', { name: 'How many' });
-    expect(count).toHaveClass(/touch/);
+    expect(count).toBeVisible();
+    expect(screen.getByRole('button', { name: 'More' })).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Fewer' })).toBeVisible();
     expect(
       screen.getByRole('checkbox', { name: 'A ready dinner' }).closest('.mantine-Checkbox-root'),
     ).toHaveClass(/touchRow/);

@@ -335,11 +335,16 @@ function Actions({
           </Button>
         )}
         {section ? (
-          <TextLink component={Link} to={`/admin/${section.path}`} size="sm">
+          <TextLink component={Link} to={`/admin/${section.path}`} size="sm" isStandalone>
             {section.label}
           </TextLink>
         ) : null}
-        <TextLink component={Link} to={`/admin/logs?about=${integration.key}`} size="sm">
+        <TextLink
+          component={Link}
+          to={`/admin/logs?about=${integration.key}`}
+          size="sm"
+          isStandalone
+        >
           Logs
         </TextLink>
       </Group>
