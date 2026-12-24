@@ -32,7 +32,7 @@ func recipePath(id int64) string { return fmt.Sprintf("%s/%d", recipesPath, id) 
 // stew is a recipe from the source that is valid until a row changes it.
 func stew(change func(*meals.SourceRecipe)) *meals.SourceRecipe {
 	in := &meals.SourceRecipe{
-		SourceID: "mealie-stew", Title: "Beef stew", Description: "A slow one.", Servings: 4, PrepMin: 15, CookMin: 120,
+		SourceID: "mealie-stew", Title: "Beef stew", Description: "A slow one.", Servings: ptr(4), PrepMin: 15, CookMin: 120,
 		Note: "Better the next day.", URL: "https://mealie.example/r/stew",
 		Ingredients: []meals.SourceIngredient{
 			{Name: "Beef", Text: "2 lb beef", Quantity: qty("2"), Unit: "lb"},
@@ -85,7 +85,7 @@ func TestARecipeIsReadBackWithWhatItUses(t *testing.T) {
 
 	got := read(t, env, id, "")
 	if got.Title != "Beef stew" || got.Description != "A slow one." || got.Note != "Better the next day." ||
-		got.SourceURL == "" || got.Servings != 4 || got.BaseServings != 4 || got.PrepMin != 15 || got.CookMin != 120 {
+		got.SourceURL == "" || got.Servings == nil || *got.Servings != 4 || got.BaseServings == nil || *got.BaseServings != 4 || got.PrepMin != 15 || got.CookMin != 120 {
 		t.Fatalf("recipe = %+v", got)
 	}
 	if got.CookPersonID == nil || *got.CookPersonID != fi {
@@ -151,8 +151,8 @@ func TestServingsScaleOnlyWhatHasAQuantity(t *testing.T) {
 				return
 			}
 			got := apitest.Decode[wire.MealRecipe](t, resp)
-			if got.Servings != tt.servings || got.BaseServings != 4 {
-				t.Errorf("servings %d of %d, want %d of 4", got.Servings, got.BaseServings, tt.servings)
+			if !servesAs(got.Servings, tt.servings) || !servesAs(got.BaseServings, 4) {
+				t.Errorf("servings %v of %v, want %d of 4", got.Servings, got.BaseServings, tt.servings)
 			}
 			for i, w := range tt.want {
 				q := got.Ingredients[i].Quantity
@@ -183,7 +183,7 @@ func TestUpsertReplacesWhatTheSourceOwnsAndKeepsOurs(t *testing.T) {
 
 	later := time.Date(2026, 12, 20, 8, 0, 0, 0, time.UTC)
 	second := upsert(t, env, stew(func(in *meals.SourceRecipe) {
-		in.Title, in.Description, in.Servings, in.UpdatedAt = "Lentil soup", "", 6, &later
+		in.Title, in.Description, in.Servings, in.UpdatedAt = "Lentil soup", "", ptr(6), &later
 		in.Ingredients = []meals.SourceIngredient{{Name: "Lentils", Quantity: qty("2"), Unit: "cup"}}
 		in.Steps = []meals.SourceStep{{Text: "Simmer.", Uses: []int{0}}}
 	}))
@@ -191,7 +191,7 @@ func TestUpsertReplacesWhatTheSourceOwnsAndKeepsOurs(t *testing.T) {
 		t.Fatalf("a known recipe got id %d, want %d", second, first)
 	}
 	got := read(t, env, first, "")
-	if got.Title != "Lentil soup" || got.Servings != 6 || got.Description != "" || len(got.Ingredients) != 1 || len(got.Steps) != 1 {
+	if got.Title != "Lentil soup" || got.Servings == nil || *got.Servings != 6 || got.Description != "" || len(got.Ingredients) != 1 || len(got.Steps) != 1 {
 		t.Fatalf("replaced = %+v", got)
 	}
 	if !slices.Equal(got.Steps[0].Uses, []int64{got.Ingredients[0].ID}) {
@@ -239,7 +239,7 @@ func TestUpsertRefusesWhatTheTablesWouldNotHold(t *testing.T) {
 		{"no source id", func(in *meals.SourceRecipe) { in.SourceID = "" }, false},
 		{"no title", func(in *meals.SourceRecipe) { in.Title = "  " }, false},
 		{"a title over 120", func(in *meals.SourceRecipe) { in.Title = strings.Repeat("x", 121) }, false},
-		{"no servings", func(in *meals.SourceRecipe) { in.Servings = 0 }, false},
+		{"no servings", func(in *meals.SourceRecipe) { in.Servings = ptr(0) }, false},
 		{"negative minutes", func(in *meals.SourceRecipe) { in.CookMin = -1 }, false},
 		{"a link that is not one", func(in *meals.SourceRecipe) { in.URL = "javascript:alert(1)" }, false},
 		{"an ingredient with no words at all", func(in *meals.SourceRecipe) { in.Ingredients[0] = meals.SourceIngredient{} }, false},
@@ -422,5 +422,32 @@ func TestADeletedCookLeavesTheRecipe(t *testing.T) {
 	}
 	if got := read(t, env, id, ""); got.CookPersonID != nil {
 		t.Errorf("cook = %d, want none", *got.CookPersonID)
+	}
+}
+
+// A recipe that does not say how many it serves says so: servings is left out
+// on the wire, and asking for some changes no amount.
+func TestARecipeWithNoServingsLeavesThemOut(t *testing.T) {
+	t.Parallel()
+	env := moduletest.New(t)
+	id := upsert(t, env, stew(func(in *meals.SourceRecipe) {
+		in.Servings = nil
+		in.Ingredients = []meals.SourceIngredient{{Name: "Beef", Quantity: qty("2")}}
+		in.Steps = nil
+	}))
+	wall := env.AsDevice(t)
+	for _, query := range []string{"", "?servings=8"} {
+		t.Run("read"+query, func(t *testing.T) {
+			resp := apitest.Do(t, wall, http.MethodGet, recipePath(id)+query, nil)
+			apitest.WantStatus(t, resp, http.StatusOK)
+			got := apitest.Decode[wire.MealRecipe](t, resp)
+			if got.Servings != nil || got.BaseServings != nil || got.Ingredients[0].Quantity == nil || *got.Ingredients[0].Quantity != "2" {
+				t.Errorf("servings %v of %v, beef %v; want none and 2 as written", got.Servings, got.BaseServings, got.Ingredients[0].Quantity)
+			}
+		})
+	}
+	list := apitest.Decode[wire.MealRecipeList](t, apitest.Do(t, wall, http.MethodGet, "/api/v1/meals/recipes", nil))
+	if len(list.Recipes) != 1 || list.Recipes[0].Servings != nil {
+		t.Errorf("list = %+v, want no servings", list.Recipes)
 	}
 }

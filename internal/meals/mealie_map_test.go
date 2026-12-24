@@ -2,6 +2,7 @@ package meals
 
 import (
 	"encoding/json"
+	"math"
 	"slices"
 	"testing"
 )
@@ -83,10 +84,12 @@ func TestServingsOf(t *testing.T) {
 	for _, tc := range []struct {
 		name string
 		in   *float64
-		want int
+		want int // 0 is none
 	}{
-		{"absent", nil, 1},
-		{"zero", f(0), 1},
+		{"absent", nil, 0},
+		{"zero", f(0), 0},
+		{"negative", f(-2), 0},
+		{"not a number", f(math.NaN()), 0},
 		{"one", f(1), 1},
 		{"four", f(4), 4},
 		{"rounded up", f(2.1), 3},
@@ -95,8 +98,8 @@ func TestServingsOf(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
-			if got := servingsOf(tc.in); got != tc.want {
-				t.Errorf("got %d, want %d", got, tc.want)
+			if got := servingsOf(tc.in); got == nil && tc.want != 0 || got != nil && *got != tc.want {
+				t.Errorf("got %v, want %d", got, tc.want)
 			}
 		})
 	}
@@ -129,7 +132,7 @@ func TestToSourceMapsWhatAStepUses(t *testing.T) {
 		t.Fatal(err)
 	}
 	got := toSource(&m, mealieTime(m.UpdatedAt))
-	if got.Title != "Soup" || got.Servings != 3 || got.PrepMin != 10 || got.CookMin != 60 || got.URL != "https://example.com/soup" || got.Slug != "soup" {
+	if got.Title != "Soup" || got.Servings == nil || *got.Servings != 3 || got.PrepMin != 10 || got.CookMin != 60 || got.URL != "https://example.com/soup" || got.Slug != "soup" {
 		t.Errorf("recipe = %+v", got)
 	}
 	type ing struct {

@@ -14,5 +14,6 @@ export const noBudget = {
     went: [],
     goals: [],
     biggestDays: [],
+    isMoreForParents: false,
   }),
 };

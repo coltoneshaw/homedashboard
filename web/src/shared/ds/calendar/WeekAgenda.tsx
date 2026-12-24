@@ -1,5 +1,5 @@
 import { Box, Divider, Group, Stack, UnstyledButton } from '@mantine/core';
-import { Fragment } from 'react';
+import { Fragment, useEffect, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import { Text } from '../base/Text';
 import { Title } from '../base/Title';
@@ -113,6 +113,22 @@ across the top, then the seven days as columns, each with its dates in
 their pale band and its events in time order.
 */
 export function WeekAgenda({ month, dates, days, nav, onPick, onAdd }: WeekAgendaProperties) {
+  const scroll = useRef<HTMLDivElement>(null);
+  const [isMoreBelow, setIsMoreBelow] = useState(false);
+  const readBelow = () => {
+    const box = scroll.current;
+    if (box) setIsMoreBelow(box.scrollTop + box.clientHeight < box.scrollHeight - 1);
+  };
+  useEffect(() => {
+    const box = scroll.current;
+    if (!box) return undefined;
+    readBelow();
+    const observer = new ResizeObserver(readBelow);
+    observer.observe(box);
+    return () => {
+      observer.disconnect();
+    };
+  }, [days]);
   return (
     <Stack gap="md" flex={1} mih={0}>
       <Box className={pick(classes, 'top')}>
@@ -147,7 +163,12 @@ export function WeekAgenda({ month, dates, days, nav, onPick, onAdd }: WeekAgend
         )}
         {nav}
       </Group>
-      <Box className={pick(classes, 'scroll')}>
+      <Box
+        className={pick(classes, 'scroll')}
+        ref={scroll}
+        mod={{ more: isMoreBelow }}
+        onScroll={readBelow}
+      >
         <div className={pick(classes, 'days')}>
           {days.map((day) => (
             <Tile key={day.date}>

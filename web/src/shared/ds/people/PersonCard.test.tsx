@@ -39,4 +39,35 @@ describe('PersonCard', () => {
     );
     expect(screen.getByText('All done')).toBeVisible();
   });
+
+  it.each([
+    {
+      how: 'a tap',
+      open: () => userEvent.click(screen.getByRole('button', { name: "Open Fi's page" })),
+    },
+    {
+      how: 'the keyboard',
+      open: async () => {
+        await userEvent.tab();
+        await userEvent.keyboard('{Enter}');
+      },
+    },
+  ])('opens their page from the face and name by $how', async ({ open }) => {
+    const onOpenPage = vi.fn();
+    const onOpen = vi.fn();
+    renderUi(
+      <PersonCard
+        name={fi.name}
+        color={fi.color}
+        todos={[{ id: 'dogs', title: 'Feed the dogs', isDone: false }]}
+        onToggle={vi.fn()}
+        onOpen={onOpen}
+        onOpenPage={onOpenPage}
+      />,
+    );
+    await open();
+    expect(onOpenPage).toHaveBeenCalledTimes(1);
+    // The whole list is for "+N more" alone.
+    expect(onOpen).not.toHaveBeenCalled();
+  });
 });

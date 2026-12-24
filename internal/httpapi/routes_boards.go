@@ -48,9 +48,9 @@ type boardOutput struct {
 	Body wire.Board
 }
 
-func toWireBoard(b store.Board, canArrange bool) wire.Board {
+func toWireBoard(b store.Board, canArrange, locked bool) wire.Board {
 	out := wire.Board{
-		Key: b.Key, IsArranged: true, CanArrange: canArrange, Items: make([]wire.BoardItem, 0, len(b.Items)),
+		Key: b.Key, IsArranged: true, CanArrange: canArrange, IsLocked: locked, Items: make([]wire.BoardItem, 0, len(b.Items)),
 		SavedAt: b.UpdatedAt.UTC().Format(time.RFC3339),
 	}
 	if b.Grid != nil {
@@ -96,14 +96,22 @@ func (s *Server) getBoard(ctx context.Context, in *boardKey) (*boardOutput, erro
 	if err != nil {
 		return nil, kit.Fail(ctx, s.log, err)
 	}
+	if gone {
+		// Not locked either: a missing person's page is not.
+		return &boardOutput{Body: unarranged(in.Key, can, false)}, nil
+	}
+	locked, err := s.pageLocked(ctx, in.Key)
+	if err != nil {
+		return nil, kit.Fail(ctx, s.log, err)
+	}
 	b, err := s.db.BoardGet(ctx, in.Key)
-	if gone || errors.Is(err, store.ErrNotFound) {
-		return &boardOutput{Body: unarranged(in.Key, can)}, nil
+	if errors.Is(err, store.ErrNotFound) {
+		return &boardOutput{Body: unarranged(in.Key, can, locked)}, nil
 	}
 	if err != nil {
 		return nil, kit.Fail(ctx, s.log, err)
 	}
-	return &boardOutput{Body: s.boardFor(sight, b, can)}, nil
+	return &boardOutput{Body: s.boardFor(sight, b, can, locked)}, nil
 }
 
 // boardGate is what every board route asks first, and the reader's sight.
@@ -144,18 +152,18 @@ func (s *Server) personGone(ctx context.Context, sight kit.Sight, key string) (b
 }
 
 // unarranged is the answer for a board with no arrangement for its reader.
-func unarranged(key string, canArrange bool) wire.Board {
-	return wire.Board{Key: key, Items: []wire.BoardItem{}, CanArrange: canArrange}
+func unarranged(key string, canArrange, locked bool) wire.Board {
+	return wire.Board{Key: key, Items: []wire.BoardItem{}, CanArrange: canArrange, IsLocked: locked}
 }
 
 // boardFor is a stored board as its reader is sent it: only the tiles they
 // may see, and no arrangement at all when they may see none of its tiles.
-func (s *Server) boardFor(sight kit.Sight, b store.Board, canArrange bool) wire.Board {
+func (s *Server) boardFor(sight kit.Sight, b store.Board, canArrange, locked bool) wire.Board {
 	view, arranged := boardView(b, s.seesWidgets(sight))
 	if !arranged {
-		return unarranged(b.Key, canArrange)
+		return unarranged(b.Key, canArrange, locked)
 	}
-	return toWireBoard(view, canArrange)
+	return toWireBoard(view, canArrange, locked)
 }
 
 // putBoardInput names the key itself: huma does not read a path parameter
@@ -223,7 +231,11 @@ func (s *Server) putBoard(ctx context.Context, in *putBoardInput) (*boardOutput,
 	if err != nil {
 		return nil, kit.Fail(ctx, s.log, err)
 	}
-	return &boardOutput{Body: s.boardFor(sight, b, true)}, nil
+	locked, err := s.pageLocked(ctx, in.Key)
+	if err != nil {
+		return nil, kit.Fail(ctx, s.log, err)
+	}
+	return &boardOutput{Body: s.boardFor(sight, b, true, locked)}, nil
 }
 
 func (s *Server) deleteBoard(ctx context.Context, in *boardKey) (*struct{}, error) {
@@ -264,6 +276,25 @@ func boardOwner(key string) int64 {
 		return 0
 	}
 	return id
+}
+
+// pageLocked is whether key is a person's page that a parent has locked
+// (people.board_locked). False for every other board and for a person who is
+// gone. Every reader of the board is told, so a screen can say why Arrange is
+// missing.
+func (s *Server) pageLocked(ctx context.Context, key string) (bool, error) {
+	owner := boardOwner(key)
+	if owner == 0 {
+		return false, nil
+	}
+	person, err := s.db.PersonGet(ctx, owner)
+	if errors.Is(err, store.ErrNotFound) {
+		return false, nil
+	}
+	if err != nil {
+		return false, err
+	}
+	return person.BoardLocked, nil
 }
 
 // canArrange is the one rule for who arranges a board. A parent arranges any

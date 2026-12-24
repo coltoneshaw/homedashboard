@@ -330,7 +330,7 @@ func TestAnInactivePersonsPageReadsLikeAMissingOne(t *testing.T) {
 	apitest.WantStatus(t, apitest.Do(t, parent, http.MethodPut, "/api/v1/boards/"+key,
 		wire.BoardInput{Items: []wire.BoardItem{tile("a", "chores.mine")}}), http.StatusOK)
 	apitest.WantStatus(t, apitest.Do(t, parent, http.MethodPut, fmt.Sprintf("/api/v1/people/%d", fi.ID), wire.PersonInput{
-		Name: fi.Name, Initial: fi.Initial, Color: fi.Color, Role: fi.Role, SortOrder: fi.SortOrder, Active: false,
+		Name: fi.Name, Initial: fi.Initial, Color: fi.Color, Role: fi.Role, SortOrder: fi.SortOrder, Active: false, BoardLocked: true,
 	}), http.StatusOK)
 	missing := "me.999999"
 	for name, c := range map[string]*apitest.Client{
