@@ -64,7 +64,10 @@ function ModuleRoutes() {
     session.data?.kind === 'none';
   // The server did not say who is here: a 5xx, no network, or no answer in
   // time (the read gives up after fifteen seconds, in useSession).
-  if (!isNobody && !isOpenToAll && session.isError) {
+  // Only before the first answer: a later read that fails keeps what was said
+  // (React Query keeps the data beside the error), so one blip never swaps a
+  // working wall for this.
+  if (!isNobody && !isOpenToAll && session.isError && session.data === undefined) {
     return (
       <Failed
         title="Could not reach the server"

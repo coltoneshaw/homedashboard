@@ -3,6 +3,7 @@ import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { qk } from '@/lib/queryKeys';
 import { samplePeople } from '@/shared/ds';
 import { refuse, renderUi, stubApi } from '@/test/renderUi';
 import { board, health, moduleList, personList, session } from '@/test/wireFixtures';
@@ -181,4 +182,50 @@ describe('a session read that goes wrong, in the app as main.tsx mounts it', () 
     expect(await screen.findByRole('heading', { name: 'K7QM' })).toBeVisible();
     expect(screen.queryByText('Could not reach the server')).toBeNull();
   });
+
+  it.each([
+    { read: 'session', fault: '500' },
+    { read: 'session', fault: 'network' },
+    { read: 'modules', fault: '500' },
+    { read: 'modules', fault: 'network' },
+  ] as const)(
+    'keeps a working wall when a later $read read fails ($fault)',
+    async ({ read, fault }) => {
+      const server = { isDown: false };
+      const failed = () =>
+        fault === '500'
+          ? refuse(500, 'Something went wrong.')
+          : Promise.reject(new TypeError('Failed to fetch'));
+      stubApi({
+        'GET /session': () =>
+          server.isDown && read === 'session'
+            ? failed()
+            : session({ kind: 'device', canAdmin: false }),
+        'GET /health': () => health({ version: 'v0.0.0' }),
+        'GET /modules': () => (server.isDown && read === 'modules' ? failed() : moduleList()),
+        'GET /people': () => personList(),
+        'GET /themes': () => ({ active: 'everyday', shown: '', themes: [] }),
+        'GET /notices': () => ({ notices: [] }),
+        'GET /boards/{key}': () => board(),
+        'GET /made-boards': () => ({ boards: [] }),
+      });
+      const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+      render(
+        <QueryClientProvider client={client}>
+          <MemoryRouter initialEntries={['/today']}>
+            <App />
+          </MemoryRouter>
+        </QueryClientProvider>,
+      );
+      await waitFor(() => {
+        expect(screen.getByRole('navigation', { name: 'Screens' })).toBeVisible();
+      });
+      server.isDown = true;
+      const key = read === 'session' ? qk.session.all() : qk.modules.all();
+      await client.refetchQueries({ queryKey: key });
+      expect(client.getQueryState(key)?.status).toBe('error');
+      expect(screen.getByRole('navigation', { name: 'Screens' })).toBeVisible();
+      expect(screen.queryByText(/^Could not (reach the server|load the screens)$/)).toBeNull();
+    },
+  );
 });
