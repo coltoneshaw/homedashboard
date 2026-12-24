@@ -95,7 +95,6 @@ export function RewardsAdmin() {
             about="What the family can spend stars on. Prizes on the wheel can come up on a spin."
             addLabel="Add a reward"
             rows={rows}
-            isStacking
             blank={blank}
             nameOf={(reward) => reward.title}
             columns={[

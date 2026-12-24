@@ -3184,6 +3184,12 @@ export interface MealPlanPrep {
    * because the tick then asks which of you.
    */
   canTick: boolean;
+  /**
+   * CanUntick is whether this reader may take the tick back: false when the
+   * step is not ticked; else the one who ticked it or a parent for a family
+   * step, the person or a parent for a person's own. Always sent.
+   */
+  canUntick: boolean;
 }
 /**
  * GiveMealPrep is the body of PUT /api/v1/meals/prep/{id}/person. PersonID is
@@ -3229,6 +3235,12 @@ export interface MealPlanDay {
  */
 export interface MealPlan {
   days: MealPlanDay[];
+}
+/**
+ * SetMealPlanServings is the body of PUT /api/v1/meals/plan/{date}/servings.
+ */
+export interface SetMealPlanServings {
+  servings: number /* int */;
 }
 /**
  * SetMealPlanDay is the body of PUT /api/v1/meals/plan/{date}. Exactly one of
@@ -4264,6 +4276,13 @@ export interface Notice {
    * PersonID is whose it is. Absent for the whole family's.
    */
   personId?: number /* int64 */;
+  /**
+   * PersonIDs names who a notice is for when it is for named people (every
+   * parent is told as well): the active people it names, all of them to
+   * every reader who may read it. Absent for a notice for everyone or for
+   * parents.
+   */
+  personIds?: number /* int64 */[];
   title: string;
   detail: string;
   /**

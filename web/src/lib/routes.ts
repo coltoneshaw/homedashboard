@@ -154,6 +154,7 @@ import type {
   SeerrUsers,
   Session,
   SetMealPlanDay,
+  SetMealPlanServings,
   SetMealRecipeOurs,
   SetPin,
   Settings,
@@ -309,6 +310,7 @@ export interface Routes {
   'GET /meals/plan': { query: { from: string; to: string }; response: MealPlan };
   'DELETE /meals/plan/{date}': { path: { date: string }; response: void };
   'PUT /meals/plan/{date}': { path: { date: string }; body: SetMealPlanDay; response: MealPlanDay };
+  'PUT /meals/plan/{date}/servings': { path: { date: string }; body: SetMealPlanServings; response: MealPlanDay };
   'PUT /meals/prep/{id}/person': { path: { id: number }; body: GiveMealPrep; response: MealPlanPrep };
   'GET /meals/recipes': { response: MealRecipeList };
   'GET /meals/recipes/{id}': { path: { id: number }; query?: { servings?: number }; response: MealRecipe };
@@ -489,6 +491,7 @@ export const routeTopics: { readonly [R in keyof Routes]?: readonly string[] } =
   'PUT /meals/groceries/{id}/done': ['meals', 'today'],
   'DELETE /meals/plan/{date}': ['meals', 'today', 'todos', 'people'],
   'PUT /meals/plan/{date}': ['meals', 'today', 'todos', 'people'],
+  'PUT /meals/plan/{date}/servings': ['meals', 'today', 'todos', 'people'],
   'PUT /meals/prep/{id}/person': ['meals', 'todos', 'people'],
   'PUT /meals/recipes/{id}/ours': ['meals'],
   'POST /meals/stock': ['meals'],

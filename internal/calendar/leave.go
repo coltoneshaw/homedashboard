@@ -302,7 +302,7 @@ func (s *Service) settleLeaves(ctx context.Context, now time.Time, due []leaveAl
 	if err != nil {
 		return 0, 0, err
 	}
-	notices, err := s.deps.DB.NoticeList(ctx, true)
+	notices, err := s.deps.DB.NoticeList(ctx, store.ParentReader)
 	if err != nil {
 		return 0, 0, err
 	}

@@ -7397,6 +7397,9 @@
           "canTick": {
             "type": "boolean"
           },
+          "canUntick": {
+            "type": "boolean"
+          },
           "doOn": {
             "format": "date",
             "type": "string"
@@ -7421,7 +7424,8 @@
           "id",
           "text",
           "doOn",
-          "canTick"
+          "canTick",
+          "canUntick"
         ],
         "type": "object"
       },
@@ -8897,6 +8901,16 @@
             "format": "int64",
             "type": "integer"
           },
+          "personIds": {
+            "items": {
+              "format": "int64",
+              "type": "integer"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
           "subject": {
             "type": "string"
           },
@@ -10013,6 +10027,22 @@
             "type": "string"
           }
         },
+        "type": "object"
+      },
+      "SetMealPlanServings": {
+        "additionalProperties": false,
+        "properties": {
+          "servings": {
+            "description": "How many the day serves.",
+            "format": "int64",
+            "maximum": 200,
+            "minimum": 1,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "servings"
+        ],
         "type": "object"
       },
       "SetMealRecipeOurs": {
@@ -19484,6 +19514,80 @@
         ]
       }
     },
+    "/meals/plan/{date}/servings": {
+      "put": {
+        "description": "Needs a parent: a parent's PIN, a parent signed in through the proxy, or a service token with the admin scope.\n\nSets only the day's servings and leaves its cook, time, note and recipe as they are. 404 when no dinner is planned on that date; 422 for a day more than a year ahead or more than 60 days back, as the day's own write. Answers the day as GET /meals/plan sends it.",
+        "operationId": "set-meal-plan-servings",
+        "parameters": [
+          {
+            "description": "The day, YYYY-MM-DD.",
+            "in": "path",
+            "name": "date",
+            "required": true,
+            "schema": {
+              "description": "The day, YYYY-MM-DD.",
+              "format": "date",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetMealPlanServings"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MealPlanDay"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "device": []
+          },
+          {
+            "sso": []
+          },
+          {
+            "serviceToken": []
+          }
+        ],
+        "summary": "Set how many a day serves",
+        "tags": [
+          "Meals"
+        ],
+        "x-event": "meals.plan.set",
+        "x-module": "meals",
+        "x-topics": [
+          "meals",
+          "today",
+          "todos",
+          "people"
+        ]
+      }
+    },
     "/meals/prep/{id}/person": {
       "put": {
         "description": "Needs a parent: a parent's PIN, a parent signed in through the proxy, or a service token with the admin scope.\n\nGives the step to a person, or takes it back to the day's cook (and the family's when the day has none) when personId is left out. Answers the step as the plan sends it, with personId the one it is now for. 404 for a step that is not there; 409 for one that is ticked; 422 for a person who is not in the family. A parent only: a bare wall is answered parent_needed. Ticking is PUT /todos/mealPrep/{id}/done.",
@@ -21305,7 +21409,7 @@
     },
     "/notices": {
       "delete": {
-        "description": "Needs an enrolled device, a signed-in person or a service token. A service token needs the write scope.\n\nFor a source that raised a notice and did not keep its id. Nothing up is not an error. A reader who is not a parent takes down only what is for everyone, and the answer is the same either way.",
+        "description": "Needs an enrolled device, a signed-in person or a service token. A service token needs the write scope.\n\nFor a source that raised a notice and did not keep its id. Nothing up is not an error. A reader takes down only what they may read, and the answer is the same either way.",
         "operationId": "clear-notices",
         "parameters": [
           {
@@ -21363,7 +21467,7 @@
         ]
       },
       "get": {
-        "description": "Needs an enrolled device, a signed-in person or a service token.\n\nEverything that is up for this reader: not cleared and not expired. Notices only parents are told are in the list for a parent and nobody else. Urgent first.",
+        "description": "Needs an enrolled device, a signed-in person or a service token.\n\nEverything that is up for this reader: not cleared and not expired. A notice for parents is in the list for a parent and nobody else; a notice for named people is in it for them and for a parent. Urgent first.",
         "operationId": "list-notices",
         "responses": {
           "200": {
@@ -21460,7 +21564,7 @@
     },
     "/notices/{id}": {
       "delete": {
-        "description": "Needs an enrolled device, a signed-in person or a service token. A service token needs the write scope.\n\nA notice only parents are told is not found for anyone else, the same as an id that is not there.",
+        "description": "Needs an enrolled device, a signed-in person or a service token. A service token needs the write scope.\n\nA notice a reader may not read is not found, the same as an id that is not there.",
         "operationId": "clear-notice",
         "parameters": [
           {
