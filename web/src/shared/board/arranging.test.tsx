@@ -288,7 +288,7 @@ describe('What a hand can hit while arranging', () => {
   );
 
   it('spaces neighbors so their hit areas meet and never overlap', () => {
-    expect(sheets[0]).toContain('--float-apart: calc(var(--float-hit) - var(--float-drawn))');
-    expect(sheets[1]).toContain('--apart: calc(var(--hit) - var(--drawn))');
+    // The theme gives the gap (--wall-float-apart); the tile's controls use it.
+    expect(sheets[1]).toContain('--apart: var(--wall-float-apart)');
   });
 });

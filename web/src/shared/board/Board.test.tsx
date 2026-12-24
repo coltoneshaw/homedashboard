@@ -334,9 +334,7 @@ describe('Board', () => {
     await userEvent.keyboard('{Escape}');
     await openMore();
     await userEvent.click(await screen.findByRole('menuitem', { name: 'Schedule' }));
-    await userEvent.click(
-      await screen.findByRole('button', { name: 'Change when This page shows' }),
-    );
+    await screen.findByRole('dialog', { name: 'When should this show?' });
     await userEvent.click(screen.getByRole('button', { name: 'Only at set times' }));
     fireEvent.pointerDown(screen.getByRole('button', { name: 'Tue 7:00' }));
     fireEvent.pointerUp(screen.getByRole('button', { name: 'Tue 7:00' }));
