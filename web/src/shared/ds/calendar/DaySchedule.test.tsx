@@ -211,18 +211,42 @@ describe('the hours', () => {
     { root: 16, room: 140, hour: '20px', why: 'the floor, 1.25 rem' },
     { root: 16, room: 700, hour: '50px', why: 'the room shared out' },
     { root: 16, room: 2000, hour: '72px', why: 'the ceiling, 4.5 rem' },
-    { root: 23, room: 140, hour: '28.75px', why: 'the wall at 2560: the floor' },
-    { root: 23, room: 700, hour: '50px', why: 'the wall at 2560: in px, not scaled again' },
-    { root: 23, room: 2000, hour: '103.5px', why: 'the wall at 2560: the ceiling' },
-  ])('at a $root px root, in a box $room high, are $hour: $why', ({ root, room, hour }) => {
-    document.documentElement.style.fontSize = `${String(root)}px`;
-    vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockReturnValue(room);
-    day([standup]);
-    const view = document.querySelector<HTMLElement>('.mantine-DayView-dayView');
-    expect(view?.style.getPropertyValue('--day-view-slot-height')).toBe(hour);
-    vi.restoreAllMocks();
-    document.documentElement.style.fontSize = '';
-  });
+    { root: 23, room: 140, column: 178, hour: '28.75px', why: 'the wall at 2560: the floor' },
+    {
+      root: 23,
+      room: 700,
+      column: 178,
+      hour: '50px',
+      why: 'the wall at 2560: in px, not scaled again',
+    },
+    { root: 23, room: 2000, column: 178, hour: '103.5px', why: 'the wall at 2560: the ceiling' },
+    {
+      root: 16,
+      room: 140,
+      column: 70,
+      hour: '54.4px',
+      why: 'a narrow column: the taller floor, 3.4 rem',
+    },
+    {
+      root: 16,
+      room: 2000,
+      column: 70,
+      hour: '72px',
+      why: 'a narrow column with room: the ceiling',
+    },
+  ])(
+    'at a $root px root, in a box $room high, are $hour: $why',
+    ({ root, room, hour, column = 300 }) => {
+      document.documentElement.style.fontSize = `${String(root)}px`;
+      vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(column);
+      vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockReturnValue(room);
+      day([standup]);
+      const view = document.querySelector<HTMLElement>('.mantine-DayView-dayView');
+      expect(view?.style.getPropertyValue('--day-view-slot-height')).toBe(hour);
+      vi.restoreAllMocks();
+      document.documentElement.style.fontSize = '';
+    },
+  );
 });
 
 const box = () => document.querySelector<HTMLElement>('[data-person]')?.parentElement;
@@ -233,6 +257,7 @@ describe('at the floor the hours scroll', () => {
     { now: 7 * 60 + 30, top: 0, why: 'the top, the day has just begun' },
     { now: undefined, top: 0, why: 'the top, on another day' },
   ])('starting at $top: $why', ({ now, top }) => {
+    vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(300);
     vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockReturnValue(100);
     vi.spyOn(HTMLElement.prototype, 'scrollHeight', 'get').mockReturnValue(600);
     renderUi(
@@ -288,6 +313,24 @@ describe('a word too wide for its column', () => {
     if (words) expect(within(block).getByText(words)).toBeVisible();
     if (isBare) expect(block).toHaveAttribute('data-bare');
     else expect(block).not.toHaveAttribute('data-bare');
+    vi.restoreAllMocks();
+  });
+});
+
+describe('a title and its time in a narrow column', () => {
+  it('wraps the title and writes the start time under it when "9:00 to 10:00" does not fit', () => {
+    vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(100);
+    vi.spyOn(HTMLElement.prototype, 'scrollWidth', 'get').mockImplementation(function scrolled(
+      this: HTMLElement,
+    ) {
+      return this.dataset['words'] !== undefined && this.textContent.includes(' to ') ? 140 : 100;
+    });
+    day([standup]);
+    const block = screen.getByRole('button', { name: 'Team stand-up, Alex, 9:00 AM to 10:00 AM' });
+    expect(block).not.toHaveAttribute('data-bare');
+    expect(within(block).getByText('Team stand-up')).toBeVisible();
+    expect(within(block).getByText('9:00')).toBeVisible();
+    expect(within(block).queryByText(/ to /)).toBeNull();
     vi.restoreAllMocks();
   });
 });
