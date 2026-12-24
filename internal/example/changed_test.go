@@ -33,8 +33,9 @@ func TestTheModuleThatDeclaresAnIntegrationIsToldWhenItChanges(t *testing.T) {
 		t.Fatal(err)
 	}
 	// A decoy on another module stands for one that does not declare it.
-	decoy := &listen.Listener{}
+	decoy, mine := &listen.Listener{}, &listen.Listener{}
 	env.Watch("chores", decoy)
+	env.Watch(example.ID, mine)
 	path := "/api/v1/integrations/" + example.Almanac
 	do := func(as *apitest.Client, method, sub string, body any, status int) {
 		t.Helper()
@@ -79,9 +80,20 @@ func TestTheModuleThatDeclaresAnIntegrationIsToldWhenItChanges(t *testing.T) {
 		}, false},
 	} {
 		learn()
+		heard := len(mine.Heard())
 		tc.change()
 		if got := tip(); (got == "") != tc.told {
 			t.Errorf("%s: the module holds %q; told should be %v", tc.name, got, tc.told)
+		}
+		// Told once for a change, and not at all for the rest, counted by a
+		// watcher that does nothing but count, so a hook fired before the
+		// read could not hide behind the read.
+		want := 0
+		if tc.told {
+			want = 1
+		}
+		if got := len(mine.Heard()) - heard; got != want {
+			t.Errorf("%s: the module was told %d times, want %d", tc.name, got, want)
 		}
 	}
 	if got := decoy.Heard(); len(got) != 0 {
