@@ -49,6 +49,7 @@ export function MealWeek({ days, onPlanDay, onOpen, onPlan }: MealWeekProperties
       <FitList
         label="Dinners this week"
         noun="dinners"
+        singular="dinner"
         items={days}
         keyOf={(day) => day.date}
         signature={days.map((day) => day.dinner?.title ?? '').join('|')}

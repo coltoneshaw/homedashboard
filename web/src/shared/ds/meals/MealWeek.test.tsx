@@ -97,6 +97,20 @@ const week = [
 ];
 
 // A tile made short on purpose: whole rows or the line, never a row cut.
+describe('MealWeek on a Sunday, one dinner left', () => {
+  it.each([
+    { name: 'no room: the line stands alone and counts one', room: 0, line: '1 dinner' },
+    { name: 'room for the row: no line', room: 400, line: null },
+  ])('with $name', ({ room, line }) => {
+    fitLayout(room);
+    renderUi(<MealWeek days={week.slice(-1)} onOpen={vi.fn()} />);
+    if (line) {
+      expect(screen.getByText(line)).toBeVisible();
+      expect(screen.getByRole('button', { name: 'Show all 1 dinner' })).toBeVisible();
+    } else expect(screen.queryByText(/dinners?$/)).toBeNull();
+  });
+});
+
 describe('MealWeek in a tile with little room', () => {
   it.each([
     {
