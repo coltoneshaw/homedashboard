@@ -2164,6 +2164,17 @@
         ],
         "type": "object"
       },
+      "GiveMealPrep": {
+        "additionalProperties": false,
+        "properties": {
+          "personId": {
+            "format": "int64",
+            "minimum": 1,
+            "type": "integer"
+          }
+        },
+        "type": "object"
+      },
       "Goal": {
         "additionalProperties": false,
         "properties": {
@@ -15660,7 +15671,7 @@
     },
     "/meals/plan": {
       "get": {
-        "description": "Needs an enrolled device, a signed-in person or a service token.\n\nOne entry for every date from one day to another, both required, at most 42 days. A day with no dinner is planned false. cookPersonId is the day's cook, else the recipe's usual cook. serveTime is the day's, else the household's dinner time. servings is the day's, else the recipe's. A day whose recipe is archived or gone keeps its title and has no recipeId. toBuy is the day's open grocery items: count, and the first one's name. prep is empty until the ahead steps are built.",
+        "description": "Needs an enrolled device, a signed-in person or a service token.\n\nOne entry for every date from one day to another, both required, at most 42 days. A day with no dinner is planned false. cookPersonId is the day's cook, else the recipe's usual cook. serveTime is the day's, else the household's dinner time. servings is the day's, else the recipe's. A day whose recipe is archived or gone keeps its title and has no recipeId. toBuy is the day's open grocery items: count, and the first one's name. prep is the day's get-ahead steps, copied from the recipe when the day was planned, each with the day to do it, its time, whose it is (the one a parent gave it to, else the day's cook) and when it was done.",
         "operationId": "get-meal-plan",
         "parameters": [
           {
@@ -15730,7 +15741,7 @@
     },
     "/meals/plan/{date}": {
       "delete": {
-        "description": "Needs a parent: a parent's PIN, a parent signed in through the proxy, or a service token with the admin scope.\n\nTakes the day's dinner off. 204 whether or not the day was planned.",
+        "description": "Needs a parent: a parent's PIN, a parent signed in through the proxy, or a service token with the admin scope.\n\nTakes the day's dinner off, and its get-ahead steps with it. 204 whether or not the day was planned.",
         "operationId": "clear-meal-plan-day",
         "parameters": [
           {
@@ -15779,11 +15790,13 @@
         "x-module": "meals",
         "x-topics": [
           "meals",
-          "today"
+          "today",
+          "todos",
+          "people"
         ]
       },
       "put": {
-        "description": "Needs a parent: a parent's PIN, a parent signed in through the proxy, or a service token with the admin scope.\n\nSets or replaces the day: a recipe or a title of its own, exactly one. What the body leaves out is cleared. Planning with a recipe copies its title onto the day. 422 for a recipe that is archived or unknown, a cook who is not a person, a day more than a year ahead or more than 60 days back.",
+        "description": "Needs a parent: a parent's PIN, a parent signed in through the proxy, or a service token with the admin scope.\n\nSets or replaces the day: a recipe or a title of its own, exactly one. What the body leaves out is cleared. Planning with a recipe copies its title onto the day, and its get-ahead steps as to-dos due their days before (a step already past is not copied). Planning the same recipe again leaves the steps alone; another recipe, or a title, replaces the ones not ticked. A ticked step stays. 422 for a recipe that is archived or unknown, a cook who is not a person, a day more than a year ahead or more than 60 days back.",
         "operationId": "set-meal-plan-day",
         "parameters": [
           {
@@ -15849,7 +15862,83 @@
         "x-module": "meals",
         "x-topics": [
           "meals",
-          "today"
+          "today",
+          "todos",
+          "people"
+        ]
+      }
+    },
+    "/meals/prep/{id}/person": {
+      "put": {
+        "description": "Needs a parent: a parent's PIN, a parent signed in through the proxy, or a service token with the admin scope.\n\nGives the step to a person, or takes it back to the day's cook (and the family's when the day has none) when personId is left out. Answers the step as the plan sends it, with personId the one it is now for. 404 for a step that is not there; 409 for one that is ticked; 422 for a person who is not in the family. A parent only: a bare wall is answered parent_needed. Ticking is PUT /todos/mealPrep/{id}/done.",
+        "operationId": "give-meal-prep",
+        "parameters": [
+          {
+            "description": "The step's id, as the plan and the to-do list send it.",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "description": "The step's id, as the plan and the to-do list send it.",
+              "format": "int64",
+              "minimum": 1,
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GiveMealPrep"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MealPlanPrep"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "device": []
+          },
+          {
+            "sso": []
+          },
+          {
+            "serviceToken": []
+          }
+        ],
+        "summary": "Give a get-ahead step to someone",
+        "tags": [
+          "Meals"
+        ],
+        "x-event": "meals.prep.given",
+        "x-module": "meals",
+        "x-topics": [
+          "meals",
+          "todos",
+          "people"
         ]
       }
     },
