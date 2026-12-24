@@ -33,7 +33,10 @@ describe('the stores setup.ts resets', () => {
       setup.matchAll(/^ {2}'(@\/[^']+)': 'reset\w+',$/gm),
       (match) => match[1],
     );
-    const mocked = Array.from(setup.matchAll(/^vi\.mock\('(@\/[^']+)'/gm), (match) => match[1]);
+    const mocked = Array.from(
+      setup.matchAll(/^vi\.mock\('(@\/[^']+)'/gm),
+      (match) => match[1] ?? '',
+    );
     expect(named.toSorted((a, b) => a.localeCompare(b))).toEqual(withReset);
     expect(mocked.toSorted((a, b) => a.localeCompare(b))).toEqual(withReset);
   });
