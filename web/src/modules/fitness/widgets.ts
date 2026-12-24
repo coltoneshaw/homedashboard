@@ -1,4 +1,4 @@
-import type { FitnessWeek } from '@/lib/wire';
+import type { FitnessStrengthList, FitnessWeek } from '@/lib/wire';
 import { defineSheet, defineWidget, noSettings, tileRead, useFamily } from '@/shared/board';
 import {
   DonePreview,
@@ -11,14 +11,17 @@ import {
   WeekTile,
 } from './FitnessTiles';
 import type { PersonSettings } from './FitnessTiles';
+import { LiftsPreview, LiftsTile } from './LiftsTile';
 import { WORKOUT_SHEET } from './sheetIds';
 import { useFitnessWeek, weekQuery } from './useFitnessWeek';
+import { strengthQuery } from './useStrength';
 import { WorkoutSheet } from './WorkoutSheet';
 
 export const DONE_TILE = 'fitness.done';
 export const WEEK_TILE = 'fitness.week';
 export const LOG_TILE = 'fitness.log';
 export const PEOPLE_TILE = 'fitness.people';
+const LIFTS_TILE = 'fitness.lifts';
 
 /**
 What GET /fitness/week answers when nobody keeps a plan.
@@ -105,6 +108,21 @@ export const peopleWidget = defineWidget({
   Component: PeopleTile,
   Preview: PeoplePreview,
   emptyState,
+});
+
+export const liftsWidget = defineWidget({
+  id: LIFTS_TILE,
+  name: 'Lifts',
+  sizes: ['2x1', '2x2'],
+  parse: parsePerson,
+  useChoices: choicesFor(LIFTS_TILE, 'lifts'),
+  reads: () => [tileRead(weekQuery()), tileRead(strengthQuery())],
+  Component: LiftsTile,
+  Preview: LiftsPreview,
+  emptyState: {
+    ...emptyState,
+    'GET /fitness/strength': (): FitnessStrengthList => ({ lifts: [], isKept: false }),
+  },
 });
 
 export const workoutSheet = defineSheet({ id: WORKOUT_SHEET, Component: WorkoutSheet });
