@@ -3,10 +3,8 @@ package httpapi
 import (
 	"context"
 	"errors"
-	"math"
 	"net/http"
 	"net/netip"
-	"strconv"
 	"time"
 
 	"github.com/danielgtaylor/huma/v2"
@@ -78,9 +76,7 @@ func limited(err error) error {
 	if !ok {
 		return nil
 	}
-	seconds := int(math.Ceil(limit.RetryAfter.Seconds()))
-	return huma.ErrorWithHeaders(huma.Error429TooManyRequests(limit.Error()),
-		http.Header{"Retry-After": {strconv.Itoa(seconds)}})
+	return kit.TryLaterAfter(limit.Error(), limit.RetryAfter)
 }
 
 type startDeviceClaimInput struct {
@@ -95,7 +91,7 @@ type startDeviceClaimOutput struct {
 
 func (s *Server) startDeviceClaim(ctx context.Context, in *startDeviceClaimInput) (*startDeviceClaimOutput, error) {
 	if auth.IdentityFrom(ctx).Device != nil {
-		return nil, huma.Error409Conflict("This screen is already set up.")
+		return nil, kit.Fail(ctx, s.log, kit.Refuse("This screen is already set up."))
 	}
 	claim, err := s.auth.ClaimStart(ctx, clientAddr(ctx), auth.Browser(in.UserAgent), in.ClaimSecret)
 	if limit := limited(err); limit != nil {
@@ -134,7 +130,7 @@ func (s *Server) getDeviceClaim(ctx context.Context, in *claimSecretInput) (*dev
 func (s *Server) finishDeviceClaim(ctx context.Context, in *claimSecretInput) (*cookieOutput, error) {
 	_, token, err := s.auth.ClaimFinish(ctx, in.ClaimSecret)
 	if errors.Is(err, store.ErrNotFound) {
-		return nil, huma.Error401Unauthorized("This code ran out. Ask for a new one.")
+		return nil, kit.Fail(ctx, s.log, kit.Unauthorized("This code ran out. Ask for a new one."))
 	}
 	if err != nil {
 		return nil, kit.Fail(ctx, s.log, err)
@@ -148,7 +144,7 @@ func (s *Server) finishDeviceClaim(ctx context.Context, in *claimSecretInput) (*
 func claimant(ctx context.Context) (int64, error) {
 	p := auth.From(ctx)
 	if p.PersonID == 0 {
-		return 0, huma.Error403Forbidden("Adding a screen by code needs a parent signed in as themselves.")
+		return 0, kit.Forbidden("Adding a screen by code needs a parent signed in as themselves.")
 	}
 	return p.PersonID, nil
 }
@@ -160,7 +156,7 @@ func claimFailed(err error) error {
 		return limit
 	}
 	if errors.Is(err, auth.ErrClaimNotFound) || errors.Is(err, store.ErrNotFound) {
-		return huma.Error404NotFound(wrongCodeSentence)
+		return kit.Missing(wrongCodeSentence)
 	}
 	return nil
 }
@@ -245,6 +241,6 @@ func (s *Server) recordClaim(ctx context.Context, personID int64, device store.D
 		},
 	})
 	if err != nil {
-		s.log.Error("could not write a claim into the log", "error", err)
+		kit.Log(ctx, s.log).Error("could not write a claim into the log", "error", err)
 	}
 }

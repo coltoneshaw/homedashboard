@@ -103,12 +103,21 @@ func TestReplanningAndClearingSettleTheCopiedSteps(t *testing.T) {
 		body wire.SetMealPlanDay
 		want []string
 	}{
-		{"the same recipe again changes nothing", wire.SetMealPlanDay{RecipeID: &w.recipe, Note: str("Early")},
-			[]string{"Marinate the beef", "Thaw the beef", "Set the table"}},
-		{"another recipe takes the open steps and keeps the ticked one", wire.SetMealPlanDay{RecipeID: &other},
-			[]string{"Thaw the beef", "Chop the onions"}},
-		{"the first recipe back does not copy the ticked step twice", wire.SetMealPlanDay{RecipeID: &w.recipe},
-			[]string{"Marinate the beef", "Thaw the beef", "Set the table"}},
+		{
+			"the same recipe again changes nothing",
+			wire.SetMealPlanDay{RecipeID: &w.recipe, Note: str("Early")},
+			[]string{"Marinate the beef", "Thaw the beef", "Set the table"},
+		},
+		{
+			"another recipe takes the open steps and keeps the ticked one",
+			wire.SetMealPlanDay{RecipeID: &other},
+			[]string{"Thaw the beef", "Chop the onions"},
+		},
+		{
+			"the first recipe back does not copy the ticked step twice",
+			wire.SetMealPlanDay{RecipeID: &w.recipe},
+			[]string{"Marinate the beef", "Thaw the beef", "Set the table"},
+		},
 		{"a title takes the open steps", wire.SetMealPlanDay{Title: str("Pizza night")}, []string{"Thaw the beef"}},
 	}
 	for _, c := range steps {

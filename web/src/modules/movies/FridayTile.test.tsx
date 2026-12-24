@@ -1,0 +1,189 @@
+import { screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { describe, expect, it } from 'vitest';
+import type { Film, Friday, FridayInput } from '@/lib/wire';
+import { renderModule } from '@/test/renderModule';
+import { refuse } from '@/test/stubApi';
+import { filmDetail, session } from '@/test/wireFixtures';
+import { moviesModule } from './module';
+
+const user = userEvent.setup({ delay: null });
+
+/**
+A promise held shut until `open` is called.
+*/
+function gate() {
+  const door: { open: () => void } = { open: () => undefined };
+  const promise = new Promise<void>((resolve) => {
+    door.open = resolve;
+  });
+  return {
+    promise,
+    open: () => {
+      door.open();
+    },
+  };
+}
+
+const films = (count: number): Film[] =>
+  Array.from({ length: count }, (_, place) => {
+    const { overview: _overview, ...film } = filmDetail({
+      id: 200 + place,
+      title: `Home film ${String(200 + place)}`,
+      state: 'home',
+    });
+    return film;
+  });
+
+function mount(
+  answer: () => Friday | Response,
+  extra: Record<string, unknown> = {},
+  who: 'parent' | 'kid' | 'wall' = 'parent',
+) {
+  const picks: FridayInput[] = [];
+  renderModule(moviesModule, {
+    at: '/movies',
+    who,
+    api: {
+      'GET /movies/friday': answer,
+      'GET /movies/films': ({ query }: { query: URLSearchParams }) => {
+        return { films: query.get('shelf') === 'friday' ? films(3) : [], kept: false };
+      },
+      'PUT /movies/friday': ({ body }: { body: FridayInput }) => {
+        picks.push(body);
+        return { on: '2026-12-25', isPicked: true, film: filmDetail({ id: body.filmId }) };
+      },
+      'POST /session/face': () => session({ kind: 'pin', personId: 3, role: 'kid' }),
+      ...extra,
+    },
+  });
+  return { picks };
+}
+
+describe('the Friday tile', () => {
+  it.each([
+    {
+      name: 'a picked film names the film and who picked it',
+      friday: { on: '2026-12-25', isPicked: true, film: filmDetail(), pickedBy: 1 },
+      shown: 'The Night Kite',
+      button: 'Change the film',
+    },
+    {
+      name: 'a pick this reader may not see says a film is picked and no more',
+      friday: { on: '2026-12-25', isPicked: true },
+      shown: 'A film is picked',
+      button: 'Change the film',
+    },
+    {
+      name: 'nothing picked asks for a pick',
+      friday: { on: '2026-12-25', isPicked: false },
+      shown: 'No film picked yet',
+      button: 'Pick a film',
+    },
+  ] as const)('$name', async ({ friday, shown, button }) => {
+    mount(() => friday);
+    expect(await screen.findByRole('heading', { level: 2, name: shown })).toBeVisible();
+    expect(screen.getByRole('button', { name: button })).toBeVisible();
+    if (shown !== 'The Night Kite') expect(screen.queryByText('The Night Kite')).toBeNull();
+  });
+
+  it('says so in the server sentence when it cannot be read', async () => {
+    mount(() => refuse(500, 'Movies is not answering.'));
+    expect(await screen.findByText('Movies is not answering.')).toBeVisible();
+  });
+});
+
+const open = async () => {
+  await user.click(await screen.findByRole('button', { name: /Change the film|Pick a film/ }));
+  return screen.findByRole('dialog', { name: 'Pick a film for Friday' });
+};
+
+describe('picking the film', () => {
+  it('lists the shelf the server sends and sends the pick for the person here', async () => {
+    const { picks } = mount(() => ({ on: '2026-12-25', isPicked: false }));
+    const picker = await open();
+    expect(await within(picker).findAllByRole('button', { name: /Home film/ })).toHaveLength(3);
+    await user.click(within(picker).getByRole('button', { name: 'Home film 201' }));
+    await waitFor(() => {
+      expect(picks).toHaveLength(1);
+    });
+    expect(picks[0]?.filmId).toBe(201);
+    expect(screen.queryByRole('dialog', { name: 'Who is it?' })).toBeNull();
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog', { name: 'Pick a film for Friday' })).toBeNull();
+    });
+  });
+
+  it('asks which of you at a bare wall before it sends', async () => {
+    const { picks } = mount(() => ({ on: '2026-12-25', isPicked: false }), {}, 'wall');
+    const picker = await open();
+    await user.click(await within(picker).findByRole('button', { name: 'Home film 200' }));
+    expect(picks).toHaveLength(0);
+    const question = await screen.findByRole('dialog', { name: 'Who is it?' });
+    await user.click(within(question).getByRole('button', { name: /Fi/ }));
+    await waitFor(() => {
+      expect(picks).toHaveLength(1);
+    });
+    expect(picks[0]?.filmId).toBe(200);
+    expect(picks[0]?.personId).toBeGreaterThan(0);
+  });
+
+  it.each([
+    'That person may not see this film. Pick another.',
+    'Pick a film that is ready to watch and for the family.',
+  ])('shows the refusal "%s" as the server said it', async (sentence) => {
+    mount(() => ({ on: '2026-12-25', isPicked: false }), {
+      'PUT /movies/friday': () => refuse(422, sentence),
+    });
+    const picker = await open();
+    await user.click(await within(picker).findByRole('button', { name: 'Home film 200' }));
+    expect(await within(picker).findByText(sentence)).toBeVisible();
+    expect(screen.getByRole('dialog', { name: 'Pick a film for Friday' })).toBeVisible();
+  });
+
+  it('sends nothing more while a pick is in flight', async () => {
+    const picks: FridayInput[] = [];
+    const held = gate();
+    mount(() => ({ on: '2026-12-25', isPicked: false }), {
+      'PUT /movies/friday': async ({ body }: { body: FridayInput }) => {
+        picks.push(body);
+        await held.promise;
+        return { on: '2026-12-25', isPicked: true, film: filmDetail({ id: body.filmId }) };
+      },
+    });
+    const picker = await open();
+    await user.click(await within(picker).findByRole('button', { name: 'Home film 200' }));
+    await waitFor(() => {
+      expect(picks).toHaveLength(1);
+    });
+    expect(within(picker).getByRole('button', { name: 'Home film 201' })).toBeDisabled();
+    await user.click(within(picker).getByRole('button', { name: 'Home film 200' }));
+    await user.click(within(picker).getByRole('button', { name: 'Home film 201' }));
+    expect(picks).toHaveLength(1);
+    held.open();
+  });
+
+  it('says so when nothing is ready', async () => {
+    mount(() => ({ on: '2026-12-25', isPicked: false }), {
+      'GET /movies/films': () => ({ films: [], kept: false }),
+    });
+    const picker = await open();
+    expect(await within(picker).findByText('Nothing is ready for Friday yet.')).toBeVisible();
+  });
+
+  it('shows more when a full page came back', async () => {
+    mount(() => ({ on: '2026-12-25', isPicked: false }), {
+      'GET /movies/films': ({ query }: { query: URLSearchParams }) => {
+        const limit = Number(query.get('limit') ?? 20);
+        return { films: films(Math.min(limit, 30)), kept: false };
+      },
+    });
+    const picker = await open();
+    expect(await within(picker).findAllByRole('button', { name: /Home film/ })).toHaveLength(20);
+    await user.click(within(picker).getByRole('button', { name: 'Show more' }));
+    await waitFor(() => {
+      expect(within(picker).getAllByRole('button', { name: /Home film/ })).toHaveLength(30);
+    });
+    expect(within(picker).queryByRole('button', { name: 'Show more' })).toBeNull();
+  });
+});

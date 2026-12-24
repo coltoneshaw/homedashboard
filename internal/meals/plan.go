@@ -78,7 +78,7 @@ func scanPlanned(row store.Row) (planned, error) {
 // planColumns read a day with the fallbacks from its live recipe.
 const planColumns = `
 	p.id, p.on_date, COALESCE(p.title, r.title, ''), r.id,
-	COALESCE(p.cook_person_id, r.cook_person_id),
+	COALESCE(p.cook_person_id, (SELECT pe.id FROM people pe WHERE pe.id = r.cook_person_id AND pe.active)),
 	to_char(p.serve_time, 'HH24:MI'),
 	COALESCE(p.servings, r.servings), p.note,
 	COALESCE(r.prep_min + r.cook_min, 0), COALESCE(r.image_token, '')`

@@ -116,11 +116,11 @@ func (s *Server) putBoard(ctx context.Context, in *putBoardInput) (*boardOutput,
 	seen := make(map[string]bool, len(in.Body.Items))
 	for _, it := range in.Body.Items {
 		if seen[it.ID] {
-			return nil, huma.Error422UnprocessableEntity("the tile " + it.ID + " is on the board twice")
+			return nil, kit.Fail(ctx, s.log, kit.Invalid("the tile "+it.ID+" is on the board twice"))
 		}
 		seen[it.ID] = true
 		if len(it.Settings) > maxBoardSettings {
-			return nil, huma.Error422UnprocessableEntity("the settings of " + it.ID + " are too long")
+			return nil, kit.Fail(ctx, s.log, kit.Invalid("the settings of "+it.ID+" are too long"))
 		}
 		// A tile with nothing to keep is stored as none, whether the field
 		// was left out or sent as null.
@@ -144,7 +144,7 @@ func (s *Server) putBoard(ctx context.Context, in *putBoardInput) (*boardOutput,
 	}
 	b, err := s.db.BoardPut(ctx, in.Key, items, grid, fromWireSchedule(in.Body.Schedule))
 	if errors.Is(err, store.ErrBadSchedule) {
-		return nil, huma.Error400BadRequest(strings.TrimPrefix(err.Error(), store.ErrBadSchedule.Error()+": "))
+		return nil, kit.Fail(ctx, s.log, huma.Error400BadRequest(strings.TrimPrefix(err.Error(), store.ErrBadSchedule.Error()+": ")))
 	}
 	if err != nil {
 		return nil, kit.Fail(ctx, s.log, err)

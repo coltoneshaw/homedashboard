@@ -25,8 +25,9 @@ func (s *Service) Routes(api huma.API) {
 	huma.Register(api, kit.Op("list-meal-recipes", http.MethodGet, "/meals/recipes", "The recipes", "Meals", auth.CapWall,
 		kit.Describe("The recipes that are not archived, by title.")), s.list)
 	huma.Register(api, kit.Op("get-meal-recipe", http.MethodGet, "/meals/recipes/{id}", "One recipe", "Meals", auth.CapWall,
-		kit.Describe("With its ingredients, steps and prep steps. servings scales every quantity; left out, it is the recipe's own. An archived recipe is not found.")),
+		kit.Describe("With its ingredients, steps and prep steps. servings scales every quantity; left out, it is the recipe's own. An archived recipe is not found. The cook and the prep steps are the family's: every reader who may open the recipe is sent them, a kid and a bare wall too.")),
 		s.get)
+	s.registerOursRoute(api)
 	s.registerImageRoute(api)
 	s.registerPlanRoutes(api)
 	s.registerPrepRoutes(api)

@@ -167,7 +167,7 @@ type showInput struct {
 
 func (s *Service) show(ctx context.Context, in *showInput) (*themesOutput, error) {
 	if !slices.Contains(Keys, in.Body.Theme) {
-		return nil, huma.Error422UnprocessableEntity("there is no theme called " + in.Body.Theme)
+		return nil, kit.Fail(ctx, s.deps.Log, kit.Invalid("there is no theme called "+in.Body.Theme))
 	}
 	if err := showTheme(ctx, s.deps.DB, in.Body.Theme, s.deps.Clock.Now()); err != nil {
 		return nil, kit.Fail(ctx, s.deps.Log, err)
@@ -204,7 +204,7 @@ func (s *Service) setRun(ctx context.Context, in *runInput) (*themesOutput, erro
 		return nil, kit.Fail(ctx, s.deps.Log, home.Refused{Msg: "Everyday is what shows when nothing else does."})
 	}
 	if !isDay(in.Body.From) || !isDay(in.Body.To) {
-		return nil, huma.Error422UnprocessableEntity("that month does not have that day")
+		return nil, kit.Fail(ctx, s.deps.Log, kit.Invalid("that month does not have that day"))
 	}
 	err := setRun(ctx, s.deps.DB, run{
 		Theme:     in.Key,

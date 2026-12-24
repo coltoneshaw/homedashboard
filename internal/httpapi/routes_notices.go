@@ -81,10 +81,10 @@ func (s *Server) raiseNotice(ctx context.Context, in *raiseNoticeInput) (*notice
 	}
 	module, _, _ := strings.Cut(in.Body.Type, ".")
 	if module == ownModule {
-		return nil, huma.Error422UnprocessableEntity("only the dashboard itself raises a notice of type " + in.Body.Type)
+		return nil, kit.Fail(ctx, s.log, kit.Invalid("only the dashboard itself raises a notice of type "+in.Body.Type))
 	}
 	if _, ok := s.mods.Find(module); !ok {
-		return nil, huma.Error422UnprocessableEntity("there is no module called " + module)
+		return nil, kit.Fail(ctx, s.log, kit.Invalid("there is no module called "+module))
 	}
 	p := store.NoticeParams{
 		Type:     in.Body.Type,
@@ -97,7 +97,7 @@ func (s *Server) raiseNotice(ctx context.Context, in *raiseNoticeInput) (*notice
 		Count:    max(in.Body.Count, 1),
 	}
 	if p.Title == "" {
-		return nil, huma.Error422UnprocessableEntity("a notice needs a title")
+		return nil, kit.Fail(ctx, s.log, kit.Invalid("a notice needs a title"))
 	}
 	if in.Body.ExpiresInSeconds > 0 {
 		at := s.clock.Now().Add(time.Duration(in.Body.ExpiresInSeconds) * time.Second)
@@ -105,7 +105,7 @@ func (s *Server) raiseNotice(ctx context.Context, in *raiseNoticeInput) (*notice
 	}
 	n, err := kit.Raise(ctx, s.home, p)
 	if errors.Is(err, store.ErrReferenced) {
-		return nil, huma.Error422UnprocessableEntity("there is no such person")
+		return nil, kit.Fail(ctx, s.log, kit.Invalid("there is no such person"))
 	}
 	if err != nil {
 		return nil, kit.Fail(ctx, s.log, err)

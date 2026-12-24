@@ -57,13 +57,13 @@ type updateSettingsInput struct {
 
 func (s *Server) updateSettings(ctx context.Context, in *updateSettingsInput) (*settingsOutput, error) {
 	if in.Body.Timezone != nil && !dates.ValidZone(*in.Body.Timezone) {
-		return nil, huma.Error422UnprocessableEntity(dates.ZoneSentence)
+		return nil, kit.Fail(ctx, s.log, kit.Invalid(dates.ZoneSentence))
 	}
 	if (in.Body.Latitude == nil) != (in.Body.Longitude == nil) {
-		return nil, huma.Error422UnprocessableEntity("latitude and longitude are both given or both left empty")
+		return nil, kit.Fail(ctx, s.log, kit.Invalid("latitude and longitude are both given or both left empty"))
 	}
 	if in.Body.ClearPlace && in.Body.Latitude != nil {
-		return nil, huma.Error422UnprocessableEntity("clearPlace cannot be sent with a latitude and longitude")
+		return nil, kit.Fail(ctx, s.log, kit.Invalid("clearPlace cannot be sent with a latitude and longitude"))
 	}
 	st, err := s.db.SettingsChange(ctx, func(cur store.Settings) (store.SettingsParams, error) {
 		// A field left out is kept as it is.
@@ -84,7 +84,7 @@ func (s *Server) updateSettings(ctx context.Context, in *updateSettingsInput) (*
 		if in.Body.DinnerTime != nil {
 			dinner, err := dates.ParseTimeOfDay(*in.Body.DinnerTime)
 			if err != nil {
-				return store.SettingsParams{}, huma.Error422UnprocessableEntity("dinnerTime must be a time, as HH:MM")
+				return store.SettingsParams{}, kit.Invalid("dinnerTime must be a time, as HH:MM")
 			}
 			p.DinnerTime = dinner
 		}

@@ -12,6 +12,7 @@ import (
 	"github.com/coltoneshaw/homedashboard/internal/auth"
 	"github.com/coltoneshaw/homedashboard/internal/home"
 	"github.com/coltoneshaw/homedashboard/internal/modules"
+	"github.com/coltoneshaw/homedashboard/internal/store"
 	"github.com/coltoneshaw/homedashboard/internal/wire"
 )
 
@@ -96,7 +97,7 @@ type updateModuleInput struct {
 func (s *Server) updateModule(ctx context.Context, in *updateModuleInput) (*moduleListOutput, error) {
 	m, ok := s.mods.Find(in.ID)
 	if !ok {
-		return nil, huma.Error404NotFound("Not found")
+		return nil, kit.Fail(ctx, s.log, store.ErrNotFound)
 	}
 	if m.Core && !in.Body.IsEnabled {
 		return nil, kit.Fail(ctx, s.log, home.Refused{Msg: m.Name + " cannot be switched off"})
@@ -137,7 +138,7 @@ type moduleSettingsOutput struct {
 func (s *Server) getModuleSettings(ctx context.Context, in *moduleSettingsInput) (*moduleSettingsOutput, error) {
 	m, ok := s.mods.Find(in.ID)
 	if !ok {
-		return nil, huma.Error404NotFound("Not found")
+		return nil, kit.Fail(ctx, s.log, store.ErrNotFound)
 	}
 	settings, err := s.db.ModuleSettings(ctx, m.ID)
 	if err != nil {
@@ -156,14 +157,14 @@ func (s *Server) updateModuleSettings(
 ) (*moduleSettingsOutput, error) {
 	m, ok := s.mods.Find(in.ID)
 	if !ok {
-		return nil, huma.Error404NotFound("Not found")
+		return nil, kit.Fail(ctx, s.log, store.ErrNotFound)
 	}
 	if len(in.Body.Settings) > maxModuleSettings {
-		return nil, huma.Error422UnprocessableEntity("the settings are too long")
+		return nil, kit.Fail(ctx, s.log, kit.Invalid("the settings are too long"))
 	}
 	var object map[string]json.RawMessage
 	if err := json.Unmarshal(in.Body.Settings, &object); err != nil || object == nil {
-		return nil, huma.Error422UnprocessableEntity("settings must be a JSON object")
+		return nil, kit.Fail(ctx, s.log, kit.Invalid("settings must be a JSON object"))
 	}
 	if err := s.db.ModuleSettingsSet(ctx, m.ID, in.Body.Settings); err != nil {
 		return nil, kit.Fail(ctx, s.log, err)

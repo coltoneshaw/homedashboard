@@ -245,8 +245,10 @@ func (s *Service) SetDone(ctx context.Context, id string, on dates.Date, done bo
 		if done {
 			kind = "done"
 		}
-		kit.Logs(ctx, kit.LogLine{PersonID: who, Kind: kind, Title: line,
-			Link: &kit.LogLink{Module: ID, Key: r.DinnerOn.String()}})
+		kit.Logs(ctx, kit.LogLine{
+			PersonID: who, Kind: kind, Title: line,
+			Link: &kit.LogLink{Module: ID, Key: r.DinnerOn.String()},
+		})
 		// The to-do route tells nobody for a source, so the source does.
 		s.deps.Bus.Publish(ctx, events.Event{Type: event, Topics: []string{ID, "todos", "people"}})
 	}
@@ -315,8 +317,10 @@ func (s *Service) give(ctx context.Context, id int64, person *int64) (prepRow, e
 	}
 	if person != nil {
 		// No Thing: the plan is the family's, see SetDone.
-		kit.Logs(ctx, kit.LogLine{PersonID: *person, Kind: "given", Title: "Given: " + r.Text + ", due " + r.DoOn.WithWeekday(),
-			Link: &kit.LogLink{Module: ID, Key: r.DinnerOn.String()}})
+		kit.Logs(ctx, kit.LogLine{
+			PersonID: *person, Kind: "given", Title: "Given: " + r.Text + ", due " + r.DoOn.WithWeekday(),
+			Link: &kit.LogLink{Module: ID, Key: r.DinnerOn.String()},
+		})
 	}
 	return r, nil
 }
