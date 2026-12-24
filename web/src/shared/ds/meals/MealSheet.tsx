@@ -74,6 +74,10 @@ interface SheetMeal {
   */
   ingredients: readonly Ingredient[];
   /**
+  Opens the choice of what to put on the grocery list. Leave out when nobody may.
+  */
+  onAddNeeded?: () => void;
+  /**
   The recipe, one step each, with the names of the ingredients a step uses. Empty when there is nothing to cook.
   */
   steps: readonly { id: string; text: string; uses?: readonly string[] }[];
@@ -211,6 +215,11 @@ export function MealSheet({ meal, onClose }: MealSheetProperties) {
                     {meal.ingredients.map((item) => (
                       <IngredientRow key={item.id} item={item} />
                     ))}
+                    {meal.onAddNeeded ? (
+                      <Button kind="family" onClick={meal.onAddNeeded}>
+                        Add what we need
+                      </Button>
+                    ) : null}
                   </Stack>
                 ) : null}
               </Tile>
