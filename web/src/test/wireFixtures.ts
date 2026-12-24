@@ -1129,7 +1129,8 @@ export function choreItem(overrides: Partial<ChoreItem> = {}): ChoreItem {
     sortOrder: 1,
     due: 'today',
     isDone: false,
-    canUntick: false,
+    // As the server sends it: only a done job can be taken back, and the reader here may.
+    canUntick: overrides.isDone === true,
     ...overrides,
   };
 }
