@@ -58,6 +58,7 @@ import type {
   GoalAmounts,
   GoalTrackCan,
   GoalTrack,
+  GoalSkip,
   GoalCan,
   GoalContainerRef,
   Goal,
@@ -1489,6 +1490,23 @@ export function goalAmounts(overrides: Partial<GoalAmounts> = {}): GoalAmounts {
 
 export function goalTrackCan(overrides: Partial<GoalTrackCan> = {}): GoalTrackCan {
   return { canLog: true, logPersonIds: [1, 2], ...overrides };
+}
+
+/**
+A parent's skip of one week of a goal.
+*/
+export function goalSkip(overrides: Partial<GoalSkip> = {}): GoalSkip {
+  return {
+    id: 5,
+    goalId: 7,
+    fromOn: '2026-12-21',
+    toOn: '2026-12-27',
+    kind: 'skip',
+    reason: 'We were away',
+    createdById: 1,
+    createdAt: '2026-12-22T10:00:00Z',
+    ...overrides,
+  };
 }
 
 /**

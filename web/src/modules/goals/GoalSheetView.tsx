@@ -17,6 +17,8 @@ import { LogButton } from './parts/LogButton';
 import { shouldShowGoalEdits } from './parts/goalEdits';
 import { trackOrBare } from './parts/trackOf';
 import { counted, inUnits } from './oneGoal/goalFacts';
+import { YearSection } from './oneGoal/YearSection';
+import { SkipsTile } from './skips/SkipsTile';
 
 /**
 The most days of entries the server answers for at once.
@@ -126,6 +128,13 @@ export function GoalSheetView({ subject, onClose }: SheetProperties) {
                               },
                             },
                     })}
+                    more={
+                      <SkipsTile
+                        goal={goal}
+                        isManaged={shouldShowGoalEdits(goal.can, isShowingParentButtons)}
+                      />
+                    }
+                    year={<YearSection seriesId={goal.seriesId} />}
                     log={<LogButton goal={goal} track={track} />}
                     goal={{
                       goal,
