@@ -596,9 +596,11 @@ func TestStandInsAreTheOnesIntegrationsCarry(t *testing.T) {
 	t.Parallel()
 	listed := modules.StandIns()
 	carried := map[string]home.StandIn{}
+	secrets := map[string]bool{}
 	for _, in := range modules.New(home.Deps{}).Deps().Src.Integrations {
 		if in.StandIn != nil {
 			carried[in.Key] = *in.StandIn
+			secrets[in.Key] = len(in.Secrets) > 0
 		}
 	}
 	if len(carried) != len(listed) {
@@ -614,7 +616,9 @@ func TestStandInsAreTheOnesIntegrationsCarry(t *testing.T) {
 			t.Errorf("%s: variable %s is used twice", in.Key, in.Variable)
 		}
 		variables[in.Variable] = true
-		if len(in.Secrets) == 0 || len(in.Routes) == 0 {
+		// A system with no secret has none to send; one with secrets needs the
+		// made-up ones, and every stand-in needs the routes that reroute it.
+		if secrets[in.Key] && len(in.Secrets) == 0 || len(in.Routes) == 0 {
 			t.Errorf("%s: a stand-in with no secrets or no routes would send the real ones", in.Key)
 		}
 	}

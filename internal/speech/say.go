@@ -132,7 +132,7 @@ func (s *Service) refusal(ctx context.Context, err error) error {
 			why = "the service answered " + strconv.Itoa(status)
 		}
 		kit.Log(ctx, s.deps.Log).WarnContext(ctx, "speech: the service did not make the audio", "why", why)
-		return kit.Unavailable(typeDown, sayDown)
+		return kit.Unavailable(typeDown, sayDown, err)
 	}
 	return err
 }

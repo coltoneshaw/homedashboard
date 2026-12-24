@@ -47,10 +47,14 @@ func (s *syncedBuffer) String() string {
 // stand-in behind it, a parent who has switched reading aloud on and set its
 // address.
 type house struct {
-	env    *apitest.Env
-	mock   *mockspeech.Mock
-	logs   *syncedBuffer
-	parent *apitest.Client
+	env  *apitest.Env
+	mock *mockspeech.Mock
+	// address is where the stand-in answers.
+	address string
+	logs    *syncedBuffer
+	// parent reads, as a parent signed in on a screen; admin changes settings
+	// with a parent's PIN behind it, which a read does not take.
+	parent, admin *apitest.Client
 }
 
 func newHouse(t *testing.T, opts ...apitest.Option) house {
@@ -60,17 +64,19 @@ func newHouse(t *testing.T, opts ...apitest.Option) house {
 	t.Cleanup(service.Close)
 	logs := &syncedBuffer{}
 	env := moduletest.New(t, append(opts, apitest.WithLog(slog.New(slog.NewTextHandler(logs, &slog.HandlerOptions{Level: slog.LevelDebug}))))...)
-	h := house{env: env, mock: mock, logs: logs, parent: env.AsParentWithPIN(t)}
+	h := house{env: env, mock: mock, address: service.URL, logs: logs, admin: env.AsParentWithPIN(t)}
+	// Made after the PIN is set: setting it ends the person's sessions.
+	h.parent = env.AsParent(t)
 	// A parent's settings for a module that is off are not there to change.
 	h.switchOn(t, true)
-	apitest.WantStatus(t, apitest.Do(t, h.parent, http.MethodPut, "/api/v1/integrations/speech",
+	apitest.WantStatus(t, apitest.Do(t, h.admin, http.MethodPut, "/api/v1/integrations/speech",
 		wire.IntegrationInput{Settings: map[string]string{"address": service.URL}}), http.StatusOK)
 	return h
 }
 
 func (h house) switchOn(t *testing.T, on bool) {
 	t.Helper()
-	apitest.WantStatus(t, apitest.Do(t, h.parent, http.MethodPut, "/api/v1/modules/speech", map[string]bool{"isEnabled": on}), http.StatusOK)
+	apitest.WantStatus(t, apitest.Do(t, h.admin, http.MethodPut, "/api/v1/modules/speech", map[string]bool{"isEnabled": on}), http.StatusOK)
 }
 
 func sayText(t *testing.T, c *apitest.Client, text string) *http.Response {
@@ -263,14 +269,15 @@ func TestWhatWasSaidIsKeptInMemoryAndForgottenWhenTheVoiceChangesOrTheModuleStop
 		t.Fatalf("after a day: %d", got)
 	}
 	// Another voice is another sentence.
-	apitest.WantStatus(t, apitest.Do(t, h.parent, http.MethodPut, "/api/v1/integrations/speech",
-		wire.IntegrationInput{Settings: map[string]string{"voice": "en_US-amy-medium"}}), http.StatusOK)
+	apitest.WantStatus(t, apitest.Do(t, h.admin, http.MethodPut, "/api/v1/integrations/speech",
+		wire.IntegrationInput{Settings: map[string]string{"address": h.address, "voice": "en_US-amy-medium"}}), http.StatusOK)
 	apitest.WantStatus(t, sayText(t, wall, said), http.StatusOK)
 	if got := h.mock.Spoken(); got != 3 {
 		t.Fatalf("after another voice: %d", got)
 	}
 	// Off and on again forgets it.
 	h.switchOn(t, false)
+	h.switchOn(t, true)
 	apitest.WantStatus(t, sayText(t, wall, said), http.StatusOK)
 	if got := h.mock.Spoken(); got != 4 {
 		t.Fatalf("after the module was off: %d", got)
@@ -285,7 +292,7 @@ func TestTheStateTheScreensReadFollowsTheService(t *testing.T) {
 	h := newHouse(t)
 	state := func() string {
 		t.Helper()
-		for _, i := range apitest.Decode[wire.IntegrationList](t, apitest.Do(t, h.parent, http.MethodGet, "/api/v1/integrations", nil)).Integrations {
+		for _, i := range apitest.Decode[wire.IntegrationList](t, apitest.Do(t, h.env.AsParent(t), http.MethodGet, "/api/v1/integrations", nil)).Integrations {
 			if i.Key == "speech" {
 				return i.State
 			}
@@ -298,10 +305,14 @@ func TestTheStateTheScreensReadFollowsTheService(t *testing.T) {
 	}
 	h.mock.SetDown(true)
 	ran := false
-	for _, job := range h.env.Modules.Jobs() {
-		if job.Name == "speech.sync" {
-			ran = true
-			_ = job.Run(t.Context())
+	for range 2 {
+		// The job runs the sync when it is due, which the clock decides.
+		h.env.Clock.Advance(10 * time.Minute)
+		for _, job := range h.env.Modules.Jobs() {
+			if job.Name == "speech.sync" {
+				ran = true
+				_ = job.Run(t.Context())
+			}
 		}
 	}
 	if !ran {

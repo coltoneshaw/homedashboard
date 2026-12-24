@@ -13,6 +13,11 @@
 // all. What it keeps is a small cache in memory (cache.go) that goes when the
 // module is switched off.
 //
+// Quiet hours are the calendar's sounds setting (home.QuietHours). By design,
+// when the calendar module is switched off the wall is not quiet, as for
+// anything of a module that is off: a sound on request may play inside hours a
+// parent set there. Admin says so beside the switch.
+//
 // The module starts off (modules.Module.StartsOff): a household that sets the
 // service up does not find the wall speaking by surprise.
 package speech
@@ -90,7 +95,7 @@ func (s *Service) Integrations() []home.Integration {
 	return []home.Integration{{
 		Key:    Key,
 		Name:   "Reading aloud",
-		Detail: "Says a sentence aloud when someone taps Read. The voice runs in the house; nothing is sent out.",
+		Detail: "Says a sentence aloud when someone taps Read. The voice runs in the house; nothing is sent out. It keeps the wall's quiet hours for sounds, set under Calendar; with Calendar switched off there are none.",
 		Fields: []home.Field{
 			address,
 			{
