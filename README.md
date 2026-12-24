@@ -259,6 +259,12 @@ The stand-in Immich (`MOCK_IMMICH_URL`) has three albums, so Admin's album picke
 
 The real accounts, with the real ids and secrets, live only on the deployed build. The staging build runs on these stand-ins and never holds a real account. A development database never holds one.
 
+## Browsers
+
+The wall is a web app and runs on old tablets as well as the Pi and the touch panel. It runs on Safari 14.1 (iPadOS 14.5) and Chrome 85 or newer, and looks its best on Safari 16.4 and Chrome 111. Between those, a few layouts that size themselves to their tile and a few colors fall back to plainer ones. An iPad stuck on iPadOS 12 or 13, and any browser older than the floor, shows "This browser is too old to show the wall." from `web/index.html` and `web/public/fallback.js` instead of a blank page.
+
+What sets the floor: the build's syntax (class fields and `??=`, Safari 14.1 and Chrome 85) and `web/src/lib/polyfills.ts`, which adds `toSorted`, `toReversed`, `toSpliced`, `findLast`, `findLastIndex`, `at` and `Object.hasOwn` where the browser lacks them. Before using another built-in newer than that floor, add it there with a test, or leave it out. These versions come from browser version tables, not from a test on an old device.
+
 ## Deploying
 
 The deployment is Docker Compose: the app and Postgres on one host, from the published image. One replica, because live updates and timer jobs live in the process. This path is the one `make compose-smoke` walks (see the end of this section), in the same order, so the two tell the same story. Only a published release is deployed, never a branch, `latest` or a checkout.
