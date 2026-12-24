@@ -22,9 +22,9 @@
     linear-gradient(to left, var(--wall-surface) 30%, transparent) local right center /
       var(--mantine-spacing-lg) 100% no-repeat,
     linear-gradient(to right, var(--wall-border), transparent) scroll left center /
-      var(--mantine-spacing-xs) 100% no-repeat,
+      var(--mantine-spacing-md) 100% no-repeat,
     linear-gradient(to left, var(--wall-border), transparent) scroll right center /
-      var(--mantine-spacing-xs) 100% no-repeat;
+      var(--mantine-spacing-md) 100% no-repeat;
 }
 
 .month {
