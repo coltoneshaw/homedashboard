@@ -65,6 +65,9 @@ type Env struct {
 	Src *home.Sources
 
 	family  []store.Person
+	cfg     config
+	serve   func(Parts) http.Handler
+	address string       // the database's, for a twin
 	devices atomic.Int64 // counts the devices and tokens made; tests may make them in parallel
 }
 
@@ -152,7 +155,15 @@ func Start(t *testing.T, serve func(Parts) http.Handler, opts ...Option) *Env {
 		opt(&cfg)
 	}
 	clk := clock.Fixed(Now)
-	db := storetest.OpenAt(t, clk)
+	db, address := storetest.OpenAtWithURL(t, clk)
+	return build(t, serve, cfg, clk, db, address)
+}
+
+// build is one server over db: its own bus, outside runtime, modules and
+// auth, sharing only the clock and the database. Start makes the first;
+// Twin makes the rest.
+func build(t *testing.T, serve func(Parts) http.Handler, cfg config, clk *clock.Manual, db *store.DB, address string) *Env {
+	t.Helper()
 	bus := events.NewBus(clk, cfg.log)
 	src := &home.Sources{}
 	runtime, err := outside.NewRuntime("test", cfg.sealKey)
@@ -188,7 +199,34 @@ func Start(t *testing.T, serve func(Parts) http.Handler, opts ...Option) *Env {
 
 	srv := httptest.NewServer(serve(Parts{Home: set.Deps(), Modules: set, Auth: authSvc}))
 	t.Cleanup(srv.Close)
-	return &Env{URL: srv.URL, DB: db, Clock: clk, Bus: bus, Auth: authSvc, Modules: set, Src: src}
+	return &Env{
+		URL: srv.URL, DB: db, Clock: clk, Bus: bus, Auth: authSvc, Modules: set, Src: src,
+		cfg: cfg, serve: serve, address: address,
+	}
+}
+
+// Twin starts a second whole server over the same database, as a second copy
+// of the app would run beside the first. It shares the database (its own
+// pool on it), the clock (move it once, both move) and the options the
+// first was started with. It has its own bus, outside runtime, modules,
+// auth, sources and listener, so nothing in memory is shared: a row written
+// through one is read through the other, an event published on one is not
+// heard on the other. Clients made from the twin (AsParent, AsDevice) talk
+// to the twin.
+//
+// Only a test that calls Twin pays for it: one more pool and one more
+// listener. Cleanup closes the twin's pool before the database is dropped.
+func (ts *Env) Twin(t *testing.T) *Env {
+	t.Helper()
+	db, err := store.Open(t.Context(), ts.address, ts.cfg.log, ts.Clock)
+	if err != nil {
+		t.Fatalf("open the twin's pool: %v", err)
+	}
+	// Registered after the database's drop, so it runs before it.
+	t.Cleanup(db.Close)
+	twin := build(t, ts.serve, ts.cfg, ts.Clock, db, ts.address)
+	twin.family = ts.family
+	return twin
 }
 
 // People returns the sample family (Alex and Jo, parents; Fi and
