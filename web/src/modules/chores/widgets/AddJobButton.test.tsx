@@ -314,7 +314,9 @@ describe("the form's stars", () => {
       await userEvent.click(await screen.findByRole('button', { name: 'Add a job for Fi' }));
       const form = await screen.findByRole('dialog', { name: 'Add job' });
       await waitFor(() => {
-        expect(within(form).getByRole('textbox', { name: 'Stars' })).toHaveValue(String(defaultStars));
+        expect(within(form).getByRole('textbox', { name: 'Stars' })).toHaveValue(
+          String(defaultStars),
+        );
       });
       expect(asked).toEqual([]);
     },

@@ -53,7 +53,7 @@ function Day({
       {away.length > 0 ? (
         <Group gap="xs" wrap="wrap" role="list" aria-label="Away">
           {away.map((one) => (
-            <Group key={one.name} gap={4} wrap="nowrap" role="listitem">
+            <Group key={one.name} gap="xs" wrap="nowrap" role="listitem">
               <PersonAvatar name={one.name} color={one.color} size="sm" />
               <Text size="sm">{`${one.name} is away`}</Text>
             </Group>
@@ -133,7 +133,7 @@ export function WeekStrip() {
               ))}
             </Box>
             {extra.length === 0 ? null : (
-              <Stack gap={2} role="list" aria-label="Picked up for someone away">
+              <Stack gap="xs" role="list" aria-label="Picked up for someone away">
                 {extra.map((one) => (
                   <Text key={one.personId} role="listitem">
                     {`${whoIs(one.personId)?.name ?? 'Someone'} picks up ${String(one.jobs)} ${one.jobs === 1 ? 'job' : 'jobs'}, ${String(one.stars)} ★`}

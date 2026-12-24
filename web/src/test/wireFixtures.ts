@@ -1143,15 +1143,24 @@ export function choreTrips(overrides: Partial<ChoreTrips> = {}): ChoreTrips {
   return { trips: [choreTrip()], ...overrides };
 }
 
-export function choreWeekJob(overrides: Partial<ChoreWeekJob> = {}): ChoreWeekJob {
+/**
+A job on a day. Passing `ownerId` or `doerId` as undefined leaves it off the wire, as the server does.
+*/
+export function choreWeekJob(
+  overrides: Partial<Omit<ChoreWeekJob, 'ownerId' | 'doerId'>> & {
+    ownerId?: number | undefined;
+    doerId?: number | undefined;
+  } = {},
+): ChoreWeekJob {
+  const { ownerId, doerId, ...rest } = { ownerId: 3, doerId: 3, ...overrides };
   return {
     jobId: 10,
     title: 'Feed the cat',
-    ownerId: 3,
-    doerId: 3,
     isExcused: false,
     isHandedOver: false,
-    ...overrides,
+    ...rest,
+    ...(ownerId !== undefined && { ownerId }),
+    ...(doerId !== undefined && { doerId }),
   };
 }
 
