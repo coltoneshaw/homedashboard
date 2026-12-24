@@ -1,4 +1,5 @@
 import { Box } from '@mantine/core';
+import { formatQuantity } from '@/lib/quantity';
 import type { Goal, GoalStep, GoalTrack } from '@/lib/wire';
 import {
   BigNumber,
@@ -107,9 +108,9 @@ function Drawn({
   const isOver = track.health === 'over';
   switch (chosen) {
     case 'boxes': {
-      const target = Math.round((track.amounts?.targetMilli ?? 0) / 1000);
+      const target = Number(formatQuantity(track.amounts?.targetMilli ?? 0, 0));
       if (target < 1 || isShareOnly(goal)) return null;
-      const filled = Math.round((track.amounts?.currentMilli ?? 0) / 1000);
+      const filled = Number(formatQuantity(track.amounts?.currentMilli ?? 0, 0));
       return target > MOST_BOXES ? (
         <PaceBar value={percent} {...pace} label={label} size={size} />
       ) : (
@@ -196,7 +197,7 @@ function Drawn({
     }
     default: {
       if (isShareOnly(goal)) return <BigNumber big={`${percent}%`} small="of the way" />;
-      const current = Math.round((track.amounts?.currentMilli ?? 0) / 1000);
+      const current = Number(formatQuantity(track.amounts?.currentMilli ?? 0, 0));
       // The words beside the number are the server's; with none, nothing is drawn beside it.
       return <BigNumber big={String(current)} small={track.amounts?.beside ?? ''} />;
     }

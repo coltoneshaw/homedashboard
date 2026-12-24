@@ -28,7 +28,7 @@ When the phase ends, these exist:
 | `func (s *Service) GoalOffers() []home.GoalOffer` (**new**) with two offers, `money.balance` and `money.spending` | `internal/money/offers.go` (**new**) |
 | Four **new** queries | `internal/money/queries.go` |
 | Two `goalOffers` entries and four `goalTemplates` on Money's manifest | `web/src/modules/money/module.ts` |
-| Money's two offers and four templates in the catalogue | `docs/catalogue.json` (regenerated) |
+| Money's two offers and four templates in the catalog | `docs/catalogue.json` (regenerated) |
 | `TestAGoalFollowsTheBudget` green, against a budget app the test runs | `internal/money` |
 
 These do not exist when the phase ends, on purpose: a migration, a new wire type, a new route (Money's one route, `get-money-budget`, is main's and is untouched), a job, a change to `internal/modules`, and any change under `internal/goals`, `internal/year`, `internal/wire/goals*.go` or `web/src/modules/goals`.
@@ -70,7 +70,7 @@ Docs to read before any step:
 |---|---|
 | [09-plugins.md](../architecture/09-plugins.md) | Section 1 whole. It is authoritative for offer keys, fields, readings, states, templates and test names. |
 | [04-plugin-seam.md](../architecture/04-plugin-seam.md) | 3 and 3.2 (the declaration and the read contract), 7 (lifecycle), 8 (visibility), 10 and 10.1 (writing a plug-in and its tests) |
-| [05-widgets-and-boards.md](../architecture/05-widgets-and-boards.md) | 4 (the widget catalogue, for ids and sizes), 4.4 (what replaced `goals.money`), 7.6 (how a template supplies a board) |
+| [05-widgets-and-boards.md](../architecture/05-widgets-and-boards.md) | 4 (the widget catalog, for ids and sizes), 4.4 (what replaced `goals.money`), 7.6 (how a template supplies a board) |
 | [07-backend-and-api.md](../architecture/07-backend-and-api.md) | 5.4 (the seam's operations the exit test drives), 10 (the wire types it decodes) |
 | `docs/integrations.md`, `docs/sql.md`, `docs/visibility.md`, `docs/testing.md`, `docs/building-a-module.md` | The schemes the code must follow |
 | `internal/money`: `service.go`, `queries.go`, `ledger.go`, `things.go`, `read.go`, `money_test.go`, `read_test.go`, `export_test.go` | What main has. `read.go` is the pattern for asking `kit.Sees` about a category (`sight.Can(false, chainOf(...)...)`). |
@@ -96,7 +96,7 @@ web                                                                             
 ```
 
 - P8.1, P8.2 and P8.3 are serial in their files: they share `internal/money/queries.go`, `offers.go` and `export_test.go`. P8.2 needs nothing P8.1 finds but what it recorded about worked-back balances (risk 2), so when the owner has not yet run P8.1, P8.2 is built first and P8.1's queries are added after it.
-- P8.4 touches only `web/src/modules/money` and the regenerated catalogue. It runs in tandem with the server lane when the server lane is still in flight after P7.10. It needs the two offer keys and nothing else from the server lane; both are fixed in [09](../architecture/09-plugins.md).
+- P8.4 touches only `web/src/modules/money` and the regenerated catalog. It runs in tandem with the server lane when the server lane is still in flight after P7.10. It needs the two offer keys and nothing else from the server lane; both are fixed in [09](../architecture/09-plugins.md).
 - P8.5 runs on the merged phase branch.
 - **P8.1 holds P8.3 only.** While P8.1 has not been run, or if the mismatch cannot be explained, the balance offer, its template half of P8.4 and the exit step still proceed, with the spending offer and its two templates left out and the phase document amended to say so.
 
@@ -356,7 +356,7 @@ Anything further [09](../architecture/09-plugins.md) section 1 gains for Money a
 | Test | Where | Proves |
 |---|---|---|
 | The manifest cases from P7.2, unchanged | `web/src/app/modules.test.ts` | Every `goalOffers` type and template id starts with `money.`; each template's `type` is Money's own offer; every template tile names a widget some module brings, at a size it allows. |
-| The catalogue test | as on main | `docs/catalogue.json` is fresh. |
+| The catalog test | as on main | `docs/catalogue.json` is fresh. |
 | `MoneyPage.test.tsx` (changed only for the one tile) | `web/src/modules/money` | Rendered as the file's cases are on main (`renderUi(<MoneyPage />, { route: '/money' })` over `stubApi`, with `GET /money/budget` stubbed as they stub it); the goals tile is asserted by what it shows from a stubbed `list-goals` answer asked with `module=money`. The page gates nothing itself: who has `/money` is the server's answer (`Closed` in `internal/modules/modules.go`), and no case here is about that. |
 
 No web test in this phase renders Goals' form with Money's templates: that screen is Goals' and was proved in P7.8 with the fake offer. The server side of the same path is P8.5.
@@ -365,7 +365,7 @@ No web test in this phase renders Goals' form with Money's templates: that scree
 
 - [ ] `git diff --stat` for the step shows files under `web/src/modules/money` and `docs/catalogue.json` only.
 - [ ] No import from `@/modules/goals` or any other module; no color, weight or variant named; no Tabler icon rendered.
-- [ ] The catalogue lists two offers and four templates under Money.
+- [ ] The catalog lists two offers and four templates under Money.
 - [ ] `make check` is green.
 
 ### 4.5 P8.5 Exit: a goal follows the budget
