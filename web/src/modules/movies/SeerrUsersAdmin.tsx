@@ -19,9 +19,9 @@ export function SeerrUsersAdmin() {
 
   if (query.error instanceof ApiError && query.error.status === 409) {
     return (
-      <Callout kind="attention" title="Seerr is not connected">
+      <Callout kind="attention" title="Could not load Seerr users">
         {query.error.message}{' '}
-        <TextLink component={Link} to="/admin/integrations">
+        <TextLink component={Link} to="/admin/integrations" size="sm">
           Admin, Integrations
         </TextLink>
       </Callout>
