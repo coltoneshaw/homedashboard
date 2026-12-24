@@ -3,11 +3,10 @@ import userEvent from '@testing-library/user-event';
 import { Link } from 'react-router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { qk } from '@/lib/queryKeys';
-import type { Module } from '@/lib/wire';
 import { ReadHere, ReadingContext } from '@/shared/ds';
 import { renderUi } from '@/test/renderUi';
 import { stubApi } from '@/test/stubApi';
-import { moduleList, session } from '@/test/wireFixtures';
+import { session } from '@/test/wireFixtures';
 import { resetIdle, setIdle } from '../idle/idleState';
 import { SpeakerContext } from './speakerContext';
 import { BUSY_WAIT_MS } from './speech';
@@ -49,28 +48,19 @@ function Screen() {
   );
 }
 
-const speechModule: Module = {
-  id: 'speech',
-  name: 'Read to me',
-  about: 'Reads things aloud.',
-  isEnabled: true,
-  isCore: false,
-  pages: [],
-};
-
 /**
-The server's answer for speech: connected and on, or either one not.
+The server's answer for speech: its connections as any enrolled screen reads them. A module that is
+switched off has no connection in the list.
 */
 function serve({
   state = 'connected',
-  isEnabled = true,
+  isOn = true,
   who,
-}: { state?: 'connected' | 'needs_setup'; isEnabled?: boolean; who?: number } = {}) {
+}: { state?: 'connected' | 'needs_setup'; isOn?: boolean; who?: number } = {}) {
   stubApi({
     'GET /integrations/states': () => ({
-      states: [{ key: 'speech', name: 'Speech', state, sample: false }],
+      states: isOn ? [{ key: 'speech', name: 'Speech', state, sample: false }] : [],
     }),
-    'GET /modules': () => moduleList({ modules: [{ ...speechModule, isEnabled }] }),
     'GET /session': () =>
       session(who === undefined ? {} : { kind: 'pin', personId: who, role: 'kid' }),
   });
@@ -95,7 +85,7 @@ afterEach(() => {
 describe('reading mode', () => {
   it.each([
     { what: 'the integration is not set up', set: { state: 'needs_setup' as const } },
-    { what: 'a parent has the module off', set: { isEnabled: false } },
+    { what: 'the module is off (no speech in the list)', set: { isOn: false } },
   ])('has no Read in the dock when $what', async ({ set }) => {
     serve(set);
     draw(fakeSpeaker().speaker);
@@ -104,7 +94,32 @@ describe('reading mode', () => {
     expect(screen.queryByRole('button', { name: 'Read to me' })).not.toBeInTheDocument();
   });
 
-  it('has Read in the dock when the integration is connected and the module is on', async () => {
+  it.each([
+    { who: 'the bare wall', session: {} },
+    { who: "a kid's screen", session: { kind: 'pin' as const, personId: 3, role: 'kid' as const } },
+    {
+      who: "a parent's screen",
+      session: { kind: 'pin' as const, personId: 1, role: 'parent' as const },
+    },
+  ])(
+    'has Read on $who, from the connections any enrolled screen may read',
+    async ({ session: here }) => {
+      const asked: string[] = [];
+      stubApi({
+        'GET /integrations/states': () => {
+          asked.push('states');
+          return { states: [{ key: 'speech', name: 'Speech', state: 'connected', sample: false }] };
+        },
+        'GET /session': () => session(here),
+      });
+      draw(fakeSpeaker().speaker);
+      expect(await readButton()).toBeInTheDocument();
+      // Only the list any reader may have: the parents-only list would be refused on a kid's screen.
+      expect(asked).toContain('states');
+    },
+  );
+
+  it('has Read in the dock when the speech connection is connected', async () => {
     serve();
     draw(fakeSpeaker().speaker);
     expect(await readButton()).toBeInTheDocument();

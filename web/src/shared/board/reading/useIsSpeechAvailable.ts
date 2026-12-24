@@ -1,22 +1,17 @@
 import { useConnectionsSaid } from '../useConnections';
-import { useModulesSaid } from '../useModuleSwitches';
 
 /**
-The key of the speech integration and the id of the speech module: what the server names them.
+The key the server gives the speech integration.
 */
 const SPEECH = 'speech';
 
 /**
-Read to me is there when the speech integration is connected and a parent has the speech module on:
-both are what the server already says (integration states, the module list), so there is no flag of
-its own. With either missing, or no server, it is not.
+Read to me is there when the speech integration is connected. The platform's own list of
+connections says it, for any enrolled screen (the bare wall, a kid, a parent) and only for a module
+that is on, so a module switched off is simply not in it. It is read again when an integration
+changes. With no server, or the list not answered, it is not.
 */
 export function useIsSpeechAvailable(): boolean {
   const connections = useConnectionsSaid();
-  const said = useModulesSaid();
-  const isConnected = connections?.some(
-    (each) => each.key === SPEECH && each.state === 'connected',
-  );
-  const isOn = said?.modules.some((each) => each.id === SPEECH && each.isEnabled);
-  return isConnected === true && isOn === true;
+  return connections?.some((each) => each.key === SPEECH && each.state === 'connected') === true;
 }
