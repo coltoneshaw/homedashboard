@@ -6,7 +6,7 @@ Generic steps only. Panels, browsers and operating systems differ, and some flag
 
 ## 1. What the wall needs from a browser
 
-The repo does not state a minimum browser. There is no `browserslist` file, and `web/vite.config.ts` sets no build target, so the build uses Vite's default. Not stated, so this page names no version. The frontend lane is checking which old tablet browsers draw the build (task t553), and this page will name versions when that is done. Try the screen: if the wall draws and a touch works, it is fine.
+The repo does not state a minimum browser. There is no `browserslist` file, and `web/vite.config.ts` sets no build target, so the build uses Vite's default. Not stated, so this page names no version. No old tablet browser has been tested against it. Try the screen: if the wall draws and a touch works, it is fine.
 
 What the app uses, so you can judge an old browser:
 
@@ -19,7 +19,7 @@ A browser a screen cannot update (an old tablet) is the usual problem. If the wa
 
 ## 2. Raspberry Pi
 
-Any Linux board that runs Chromium can follow this. Use the OS's own desktop image, log in to the desktop automatically (for example with `raspi-config`), and turn off screen blanking in the desktop's settings.
+Any Linux board that runs Chromium can follow this. Use the OS's own desktop image, log in to the desktop automatically (for example with `raspi-config`, which needs `sudo`), and turn off screen blanking in the desktop's settings.
 
 ### The browser
 
@@ -43,44 +43,44 @@ What each one is for:
 |---|---|
 | `--kiosk` | Full screen, no address bar, no tabs. |
 | `--no-first-run` | Skips the welcome and default-browser prompts that would sit on the wall until someone touched them. |
-| `--noerrdialogs` | Keeps browser error dialogs off the screen. |
+| `--noerrdialogs` | Keeps browser error dialogs off the screen. This also hides browser warnings, certificate pages included, so use an address you trust. |
 | `--disable-infobars` | Hides notice bars such as "Chromium didn't shut down correctly". Check your Chromium version: some bars are no longer switched off by this. |
 | `--disable-session-crashed-bubble` | Skips the "Restore pages?" bubble after a crash or a power cut, which would otherwise wait for a tap. |
 | `--autoplay-policy=no-user-gesture-required` | Lets chimes play without a touch first. Without it the wall is silent after every reload until someone touches it. |
 | `--user-data-dir=...` | A fixed profile, so the `hd_device` cookie survives restarts. Do not clear this folder or the screen needs enrolling again. |
 
-If the browser asks to unlock a keyring on start, add `--password-store=basic`. Check your Chromium version for any flag that is rejected: run `chromium --version`, and read the browser's own `chrome://version` page for the command line it started with.
+If the browser asks to unlock a keyring on start, add `--password-store=basic` (check your Chromium version). Check your Chromium version for any flag that is rejected: run `chromium --version`, and read the browser's own `chrome://version` page for the command line it started with.
 
 ### Restarting the browser when it dies
 
-The page reloads itself after a fault only if someone taps (section 6). A dead browser process needs something outside it. A systemd user unit does that. Save as `~/.config/systemd/user/wall.service`:
+The page reloads itself after a fault only if someone taps (section 5). A dead browser process needs something outside it. A systemd user unit does that. Save as `~/.config/systemd/user/wall.service`:
 
 ```ini
 [Unit]
 Description=The wall in a kiosk browser
-After=graphical-session.target
 
 [Service]
 ExecStart=/usr/bin/chromium --kiosk --no-first-run --noerrdialogs --disable-infobars --disable-session-crashed-bubble --autoplay-policy=no-user-gesture-required --user-data-dir=%h/wall-profile https://YOUR-WALL-ADDRESS/
 Restart=always
 RestartSec=5
-
-[Install]
-WantedBy=graphical-session.target
 ```
 
-Then:
+There is no `[Install]` section on purpose. A user unit cannot find the screen by itself: it needs `DISPLAY` (and `XAUTHORITY`) on X11, or `WAYLAND_DISPLAY` on Wayland, and `graphical-session.target` is not reached in every Pi desktop session, so a unit tied to that target can be enabled and never run. Start it from the desktop session instead, so the variables exist. Put this in the desktop's autostart (the file and its place depend on the desktop and OS version: check yours):
 
 ```sh
-systemctl --user daemon-reload
-systemctl --user enable --now wall.service
+systemctl --user import-environment DISPLAY WAYLAND_DISPLAY XAUTHORITY
+systemctl --user start wall.service
 ```
 
-A user unit needs the desktop's display variables (`DISPLAY` or `WAYLAND_DISPLAY`). If the unit starts but nothing shows, start it from the desktop's own autostart instead (for example a line in the session's autostart file that runs `systemctl --user start wall.service`), so the variables exist. This varies by desktop and OS version.
+Run `systemctl --user daemon-reload` once after saving the unit. Variables the session does not have are skipped. Check that the browser has the right one by looking at `systemctl --user status wall.service`.
+
+This unit was written from the systemd and Chromium documentation. It was not run on a Pi with exactly these lines, so test it, and adapt the path to the browser (`which chromium`) and the environment to your desktop.
 
 `Restart=always` restarts a browser that exits or crashes. It does not catch one that hangs with a frozen page. For that, a watchdog is yours to add, and this page has no recipe for it.
 
 ### Switching the panel off and on
+
+The tools below are separate packages that you may have to install, with root (`sudo apt install`, check the package names on your OS): `xset` is in `x11-xserver-utils`, `wlr-randr` has its own package, and `cec-client` is in `cec-utils` (check your version).
 
 A page cannot switch a panel off. Do it from outside, on a schedule (a systemd timer or cron) or from Home Assistant (a shell command or an SSH call). Which command works depends on the panel and the graphics stack. Test each one by hand first.
 
@@ -89,15 +89,15 @@ A page cannot switch a panel off. Do it from outside, on a schedule (a systemd t
   - On: `xset dpms force on`, or any key or touch event
   - If the screen blanks by itself, `xset s off -dpms` turns that off.
   - The command needs `DISPLAY=:0` and the right `XAUTHORITY` when run from cron or SSH.
-- **Wayland (for example a wlroots desktop):**
+- **Wayland (for example a wlroots desktop; check your version, the tools and their options change):**
   - Off: `wlr-randr --output NAME --off`
   - On: `wlr-randr --output NAME --on`
   - `NAME` is what `wlr-randr` lists. Other compositors use other tools.
-- **A TV that speaks CEC (libcec's `cec-client`):**
+- **A TV that speaks CEC (libcec's `cec-client`; check your version, `-d 1` is its log level):**
   - Off: `echo 'standby 0' | cec-client -s -d 1`
   - On: `echo 'on 0' | cec-client -s -d 1`
   - Not every TV or HDMI cable passes CEC, and some TVs ignore it.
-- **A panel with its own backlight control** (a touch display with a backlight file under `/sys/class/backlight/`): writing `0` to its brightness file dims it. The name and range differ per panel.
+- **A panel with its own backlight control** (a touch display with a backlight file under `/sys/class/backlight/`): writing `0` to its brightness file dims it. That needs root, or a udev rule that lets your user write the file. The name and range differ per panel.
 
 Touch wake is also panel-specific. Some panels wake on a touch by themselves, some do not, and some wake and then ignore that first touch. Try yours. A touch that does not wake the panel means the schedule is the only way back.
 
@@ -105,17 +105,19 @@ Touch wake is also panel-specific. Some panels wake on a touch by themselves, so
 
 ### Android
 
-- **Keep it awake while charging.** In Developer options, turn on "Stay awake" (the screen never sleeps while charging). Keep it on a charger all the time.
-- **Lock it to one app.** Android's own screen pinning (Settings, Security, "App pinning" or "Pin app", the name varies) holds the screen on the browser until a gesture and the screen lock. A kiosk browser app does the same with more control. For example, a free browser such as Chrome with pinning is enough to start. Kiosk apps differ in price and features: read what they offer first.
-- **Fullscreen.** In Chrome, "Add to Home screen" and open the wall from that icon: it opens without an address bar. This varies by Chrome version.
+- **Keep it awake while charging.** (Menu names differ by Android version: check yours.) In Developer options, turn on "Stay awake" (the screen never sleeps while charging). Developer options is hidden until you enable it in the tablet's settings. Turn this on only for a wall that stays on a charger.
+- **Lock it to one app.** Android's own screen pinning (Settings, Security, "App pinning" or "Pin app", the name varies) holds the screen on the browser until a gesture and the screen lock. A kiosk browser app does the same with more control. For example, Chrome with screen pinning is enough to start. Kiosk apps differ in price and features: read what they offer first.
+- **Bars.** The wall ships no web app manifest, so a home screen icon is not known to open it without the browser's bars. Do not count on it. Screen pinning is what holds the screen on the page.
 - **Sound.** Android Chrome plays sound only after a touch on the page, and a flag cannot be set on a tablet without a computer attached. Touch the screen once after each reload. A kiosk app may offer a setting that allows autoplay: check its options.
 - **Cookies.** Do not use a private tab. Do not turn on "clear data on exit".
 
 ### An old iPad
 
+Menu names differ by iPadOS and iOS version: check yours.
+
 - **Keep it awake.** Settings, Display and Brightness, Auto-Lock, Never. Keep it on a charger.
 - **Lock it to Safari.** Settings, Accessibility, Guided Access. Turn it on, open the wall in Safari, triple-click the side or home button, and Start. Set a passcode so a visitor cannot leave.
-- **Full screen.** Safari's "Add to Home Screen" opens the wall without Safari's bars. Guided Access works with that icon as well.
+- **Bars.** The wall ships no web app manifest and no iOS web app tags, so expect Safari's bars to stay (not tested; it depends on the version). Guided Access is what holds the screen on the page.
 - **What Safari will not do:**
   - Play sound before a touch. There is no flag, and Guided Access does not change that. After every reload the wall is silent until someone touches it.
   - Run a kiosk flag, or restart itself when it dies.
@@ -141,7 +143,7 @@ The page looks after itself in these cases:
 - **A new release.** The server stamps its version into the page. When the server says it runs a different one, the page reloads itself after 30 seconds without a touch (`web/src/lib/newVersion.ts`). It waits for a write to finish or a dialog to close, and reloads at once if the tab is hidden. A reload that has waited more than a minute is shown as overdue.
 - **A server restart.** The live stream reconnects, and asks again when the network returns or the page is shown again (`web/src/lib/useLiveUpdates.ts`). The page reads everything again after it reconnects.
 - **A lost network.** The same: when the network comes back, the stream returns and the page catches up. While it is down, the wall keeps showing what it last read, and does not say that it is stale.
-- **A fault in the page.** It shows "This did not load" with a "Reload" button (`web/src/app/ErrorBoundary.tsx`). Someone has to tap it.
+- **A fault in the page.** It shows "This did not load" with a "Try again" button (`web/src/app/ErrorBoundary.tsx`). Someone has to tap it.
 
 ## 6. Known gaps
 
