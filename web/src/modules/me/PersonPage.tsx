@@ -15,6 +15,9 @@ const grownUp: readonly Placement[] = [
   { id: 'chores.mine', widget: 'chores.mine', size: '2x2' },
   { id: 'goals.mine', widget: 'goals.mine', size: '2x2' },
   { id: 'chores.stars', widget: 'chores.stars', size: '2x1' },
+  // What waits on a parent. A tile of another module, named by its id; the server
+  // sends a reader only what they may see.
+  { id: 'movies.waiting', widget: 'movies.waiting', size: '2x1' },
 ];
 
 /**
