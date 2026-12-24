@@ -102,19 +102,24 @@ function GoalTileView({
         // A small tile drops its streak when there is no room for it; the
         // drawing fills what is left and shrinks with it. When even its least
         // would be cut, the goal's number says where it stands in one line,
-        // and last the title holds to one line (the tile opens it whole).
-        <Fit max={3}>
+        // then the title holds to one line (the tile opens it whole), and
+        // last the title stands alone.
+        <Fit max={4}>
           {(level) => (
             <Stack gap="sm" flex="1 0 auto" miw={0}>
               <GoalCardContent
                 title={goal.title}
                 owners={owners}
-                isTitleShort={level === 0}
+                isTitleShort={level <= 1}
                 {...(onOpen ? { onOpen } : {})}
               >
-                {level >= 2 ? picture(true) : <Text kind="strong">{track.standing}</Text>}
+                {level === 0 ? null : level >= 3 ? (
+                  picture(true)
+                ) : (
+                  <Text kind="strong">{track.standing}</Text>
+                )}
               </GoalCardContent>
-              {streak && level >= 3 && streak.count > 0 ? (
+              {streak && level >= 4 && streak.count > 0 ? (
                 <Text size="sm" tone="quiet">
                   {streak.label}
                 </Text>
@@ -128,55 +133,58 @@ function GoalTileView({
         // its room. A checklist is its standing and its steps: the steps show
         // as many as fit and count the rest, and the standing goes only when
         // not one step would fit beside it.
-        <Fit max={steps ? 1 : biggest}>
-          {(level) => (
-            // Steps fit themselves, so a checklist's box is the tile's room;
-            // anything else never shrinks below what it draws, so Fit sees it.
-            <Stack gap="md" flex={steps ? '1 1 0' : '1 0 auto'} miw={0}>
-              <GoalCardContent
-                title={goal.title}
-                owners={owners}
-                {...(display || level < 1 ? {} : { standing: track.standing })}
-                {...(onOpen ? { onOpen } : {})}
-              >
-                {picture(false)}
-              </GoalCardContent>
-              {level >= 2 ? (
-                <Stack gap="xs">
-                  {display ? <Text size="sm">{track.standing}</Text> : null}
-                  {track.ask ? (
-                    <Text size="sm" tone="quiet">
-                      {track.ask.short}
-                    </Text>
-                  ) : null}
-                  {streak && streak.count > 0 ? (
-                    <Text size="sm" tone="quiet">
-                      {`${streak.label}, best ${String(streak.best)}`}
-                    </Text>
-                  ) : null}
-                </Stack>
-              ) : null}
-              {level >= 3 ? (
-                <Stack gap="sm">
-                  {marks.length > 0 ? (
-                    <MarkRow
-                      label="Recent windows"
-                      marks={marks.map((mark) => ({
-                        label: '',
-                        state: outcomeStates[mark.outcome],
-                      }))}
-                      variant="pills"
-                    />
-                  ) : null}
-                  {entries.slice(0, 5).map((entry) => (
-                    <Text key={entry.id} size="sm">
-                      {[entry.note, shortDay(entry.on)].filter((part) => part !== '').join(', ')}
-                    </Text>
-                  ))}
-                </Stack>
-              ) : null}
-            </Stack>
-          )}
+        <Fit max={steps ? 1 : biggest + 1}>
+          {(shown) => {
+            // A checklist keeps its steps at every level; anything else has one
+            // level more, the title alone, when even its drawing would be cut.
+            const level = steps ? shown : shown - 1;
+            return (
+              <Stack gap="md" flex={steps ? '1 1 0' : '1 0 auto'} miw={0}>
+                <GoalCardContent
+                  title={goal.title}
+                  owners={owners}
+                  {...(display || level < 1 ? {} : { standing: track.standing })}
+                  {...(onOpen ? { onOpen } : {})}
+                >
+                  {level < 0 ? null : picture(false)}
+                </GoalCardContent>
+                {level >= 2 ? (
+                  <Stack gap="xs">
+                    {display ? <Text size="sm">{track.standing}</Text> : null}
+                    {track.ask ? (
+                      <Text size="sm" tone="quiet">
+                        {track.ask.short}
+                      </Text>
+                    ) : null}
+                    {streak && streak.count > 0 ? (
+                      <Text size="sm" tone="quiet">
+                        {`${streak.label}, best ${String(streak.best)}`}
+                      </Text>
+                    ) : null}
+                  </Stack>
+                ) : null}
+                {level >= 3 ? (
+                  <Stack gap="sm">
+                    {marks.length > 0 ? (
+                      <MarkRow
+                        label="Recent windows"
+                        marks={marks.map((mark) => ({
+                          label: '',
+                          state: outcomeStates[mark.outcome],
+                        }))}
+                        variant="pills"
+                      />
+                    ) : null}
+                    {entries.slice(0, 5).map((entry) => (
+                      <Text key={entry.id} size="sm">
+                        {[entry.note, shortDay(entry.on)].filter((part) => part !== '').join(', ')}
+                      </Text>
+                    ))}
+                  </Stack>
+                ) : null}
+              </Stack>
+            );
+          }}
         </Fit>
       )}
       {log?.aside}
