@@ -163,11 +163,12 @@ func (s *Server) listTodos(ctx context.Context, in *listTodosInput) (*todosOutpu
 	return out, nil
 }
 
-// onlyKnown leaves out the todos of anyone not in known, takes such people
+// onlyKnown leaves out the todos of anyone not in known (person 0 is the
+// family's, a step nobody in particular has), takes such people
 // out of HelperIDs, and clears GivenBy and DoneBy when they name one. It
 // changes todos in place and answers what is left.
 func onlyKnown(todos []home.Todo, known map[int64]bool) []home.Todo {
-	todos = slices.DeleteFunc(todos, func(t home.Todo) bool { return !known[t.PersonID] })
+	todos = slices.DeleteFunc(todos, func(t home.Todo) bool { return t.PersonID != 0 && !known[t.PersonID] })
 	for i := range todos {
 		todos[i].HelperIDs = slices.DeleteFunc(slices.Clone(todos[i].HelperIDs), func(id int64) bool { return !known[id] })
 		if todos[i].GivenBy != 0 && !known[todos[i].GivenBy] {
