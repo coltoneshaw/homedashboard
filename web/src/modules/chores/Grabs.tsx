@@ -33,6 +33,8 @@ function useGrabs() {
         title: job.title,
         stars: job.stars,
         isDone: job.isDone,
+        // A done grab is taken back only where the server says this reader may.
+        ...(job.isDone && !job.canUntick && { isLocked: true }),
         isOverdue: job.due === 'late',
         ...(by ? { detail: `${by.name} did it` } : due && { due }),
       };
@@ -112,6 +114,7 @@ export function GrabsSheetBody() {
                   key={task.id}
                   label={task.title}
                   isDone={task.isDone}
+                  {...(task.isLocked && { isLocked: true })}
                   onChange={(isDone) => {
                     grabs.toggle(task.id, isDone);
                   }}
