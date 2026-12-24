@@ -91,7 +91,7 @@ func TestNextWeight(t *testing.T) {
 
 func TestSessionsBeforeADayAndTheRecentFive(t *testing.T) {
 	t.Parallel()
-	var sessions []liftSession
+	sessions := make([]liftSession, 0, 7)
 	for i := range 7 {
 		sessions = append(sessions, liftSession{Day: dates.MustParse("2026-12-01").AddDays(i * 2), Sets: fivesAt(2000+i*50, 5)})
 	}
