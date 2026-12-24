@@ -1,10 +1,10 @@
 import { expect, type Page } from '@playwright/test';
+import { measure, measureDock } from '../scripts/layoutMeasure.mjs';
+import type { LayoutFault } from '../scripts/layoutMeasure.mjs';
 import { test } from './wall';
 
 // A guard: no page scrolls sideways and no tile runs past its box, at the seven
-// sizes. SKELETON: the page measures are lifted from scripts/layoutReport.mjs
-// into e2e/layoutMeasure.ts once #701 has changed what a board is; until then
-// only the sideways check runs.
+// sizes. The page measures are the layout report's own (scripts/layoutMeasure.mjs).
 
 const SIZES = [
   [2560, 1440],
@@ -43,11 +43,32 @@ async function settled(page: Page) {
   });
 }
 
-async function sideways(page: Page): Promise<number> {
-  return page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+// What the guard fails on: the page scrolls sideways, a tile's content is past
+// its box (spills, cut, sliced, hidden) or a tile's foot is under the dock. The
+// report prints more kinds (overlap, truncated words, small pictures); they are
+// not this guard's.
+const GUARDED = [
+  'scrolls sideways',
+  'spills',
+  'cut',
+  'sliced:',
+  'hidden:',
+  'foot under the dock',
+  'covered by the dock',
+];
+
+async function faultsOf(page: Page): Promise<LayoutFault[]> {
+  const found = await page.evaluate(measure);
+  const dock = await page.evaluate(measureDock);
+  return [...found.faults, ...dock].filter((f) =>
+    GUARDED.some((start) => f.fault.startsWith(start)),
+  );
 }
 
-test('no page scrolls sideways at the seven sizes', async ({ page, asParent }) => {
+test('no page scrolls sideways or overflows a tile at the seven sizes', async ({
+  page,
+  asParent,
+}) => {
   expect(asParent).toBeUndefined();
   const paths = await pagesOnTheSeed(page);
   const failures: string[] = [];
@@ -56,11 +77,12 @@ test('no page scrolls sideways at the seven sizes', async ({ page, asParent }) =
     for (const path of paths) {
       await page.goto(path);
       await settled(page);
-      const past = await sideways(page);
-      const isHeld = HELD.some((h) => h.path === path && h.size === `${width}x${height}`);
-      if (past > 0 && !isHeld) failures.push(`${path} at ${width}x${height}: ${past}px sideways`);
-      if (past <= 0 && isHeld)
-        failures.push(`${path} at ${width}x${height} passes: take it off the held list`);
+      const size = `${width}x${height}`;
+      const faults = await faultsOf(page);
+      const held = HELD.find((h) => h.path === path && h.size === size);
+      if (held && faults.length === 0)
+        failures.push(`${path} at ${size} passes: take it off the held list (#${held.issue})`);
+      if (!held) for (const f of faults) failures.push(`${path} at ${size}: ${f.tile}: ${f.fault}`);
     }
   }
   expect(failures, failures.join('\n')).toEqual([]);
