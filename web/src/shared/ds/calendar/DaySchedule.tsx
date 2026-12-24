@@ -2,7 +2,6 @@ import { Group, Stack, UnstyledButton } from '@mantine/core';
 import { useLayoutEffect, useRef, useState } from 'react';
 import { DayView } from '@mantine/schedule';
 import type { ScheduleEventData } from '@mantine/schedule';
-import { clockOfMinutes, clockText } from '@/lib/dates';
 import { Button } from '../base/Button';
 import { Dialog } from '../base/Dialog';
 import { Text } from '../base/Text';
@@ -72,14 +71,15 @@ const clock = (minutes: number) => `${two(Math.floor(minutes / 60))}:${two(minut
 "5:00" from minutes after midnight, on the 12-hour clock.
 */
 function reads(minutes: number): string {
-  return clockOfMinutes(minutes).time;
+  const hour = Math.floor(minutes / 60) % 12;
+  return `${hour === 0 ? 12 : hour}:${two(minutes % 60)}`;
 }
 
 /**
 "5:00 PM" from minutes after midnight: where the time is read on its own.
 */
 function readsWhole(minutes: number): string {
-  return clockText(minutes);
+  return `${reads(minutes)} ${minutes % (24 * 60) < 12 * 60 ? 'AM' : 'PM'}`;
 }
 
 /**

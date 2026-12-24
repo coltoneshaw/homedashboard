@@ -153,9 +153,10 @@ The clock face for minutes after midnight: 17:30 is "5:30" and "pm". A day
 that runs past 24 hours wraps.
 */
 export function clockOfMinutes(minutes: number): Clock {
-  const hour = Math.floor(minutes / 60) % 24;
+  const wrapped = ((minutes % 1440) + 1440) % 1440;
+  const hour = Math.floor(wrapped / 60);
   return {
-    time: `${hour % 12 === 0 ? 12 : hour % 12}:${String(minutes % 60).padStart(2, '0')}`,
+    time: `${hour % 12 === 0 ? 12 : hour % 12}:${String(wrapped % 60).padStart(2, '0')}`,
     period: hour < 12 ? 'am' : 'pm',
   };
 }

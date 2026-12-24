@@ -8,6 +8,8 @@ describe('clamp', () => {
     [130, 0, 100, 100],
     [0.4, 0, 1, 0.4],
     [1.2, 0, 1, 1],
+    [5, 10, 0, 10],
+    [NaN, 0, 10, NaN],
   ])('clamp(%d, %d, %d) is %d', (value, low, high, expected) => {
     expect(clamp(value, low, high)).toBe(expected);
   });

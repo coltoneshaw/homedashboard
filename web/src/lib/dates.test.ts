@@ -125,7 +125,10 @@ describe('instantOf', () => {
     [12 * 60, '12:00 PM'],
     [17 * 60 + 30, '5:30 PM'],
     [23 * 60 + 59, '11:59 PM'],
+    [24 * 60, '12:00 AM'],
     [24 * 60 + 90, '1:30 AM'],
+    [-30, '11:30 PM'],
+    [-24 * 60, '12:00 AM'],
   ])('writes %d minutes after midnight as %s', (minutes, expected) => {
     expect(clockText(minutes)).toBe(expected);
     expect(clockOfMinutes(minutes).time).toBe(expected.slice(0, -3));

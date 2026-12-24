@@ -12,7 +12,8 @@ import (
 	"testing"
 )
 
-// table is testdata/cases.json.
+// table is testdata/cases.json: the rows the web helper's test reads too
+// (web/src/lib/quantity.test.ts), so the two sides cannot drift.
 type table struct {
 	Format []struct {
 		Milli    int64  `json:"milli"`
