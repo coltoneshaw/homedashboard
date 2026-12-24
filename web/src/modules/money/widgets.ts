@@ -165,6 +165,7 @@ export const waitingWidget = defineWidget({
       app: '',
       link: '',
       linkLabel: '',
+      isMoreForParents: false,
     }),
   },
   Preview: WaitingPreview,
@@ -178,7 +179,9 @@ export const comingWidget = defineWidget({
   name: 'Coming up',
   sizes: ['2x1', '2x2'],
   parse: noSettings,
-  emptyState: { 'GET /money/coming': () => ({ until: '2026-12-14', items: [] }) },
+  emptyState: {
+    'GET /money/coming': () => ({ until: '2026-12-14', items: [], isMoreForParents: false }),
+  },
   Preview: ComingPreview,
   Component: ComingTile,
 });

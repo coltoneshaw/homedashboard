@@ -140,10 +140,12 @@ const sampleReview: MoneyReview = {
   app: 'Budget app',
   link: 'https://budget.example',
   linkLabel: 'Open the budget',
+  isMoreForParents: false,
 };
 
 const sampleComing: MoneyComing = {
   until: '2026-12-27',
+  isMoreForParents: false,
   items: [
     {
       id: 'a',

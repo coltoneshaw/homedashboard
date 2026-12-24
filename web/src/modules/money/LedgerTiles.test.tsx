@@ -45,3 +45,36 @@ describe('Coming up', () => {
     expect(await screen.findByText('Nothing coming')).toBeInTheDocument();
   });
 });
+
+/**
+Who is at the screen, and what the server sends each of them: a parent
+the answers, a kid with the page opened to them and the bare wall the same
+answer without the ledger, where an absent member is not theirs to see.
+*/
+const readers = [
+  ['a parent', parent],
+  ['a kid with the page opened to them', () => session({ kind: 'pin', role: 'kid', personId: 3 })],
+  ['the bare wall', () => session({ kind: 'none' })],
+] as const;
+
+describe.each(readers)('for %s without the ledger', (_name, who) => {
+  it('Waiting for a parent says there is more, never that nothing waits', async () => {
+    stubApi({
+      'GET /session': who,
+      'GET /money/review': () => ({ isMoreForParents: true }),
+    });
+    renderUi(<WaitingTile />);
+    expect(await screen.findByText(/More for parents/)).toBeInTheDocument();
+    expect(screen.queryByText('Nothing waiting')).not.toBeInTheDocument();
+  });
+
+  it('Coming up says there is more, never that nothing is coming', async () => {
+    stubApi({
+      'GET /session': who,
+      'GET /money/coming': () => ({ until: '2026-12-27', isMoreForParents: true }),
+    });
+    renderUi(<ComingTile />);
+    expect(await screen.findByText(/More for parents/)).toBeInTheDocument();
+    expect(screen.queryByText('Nothing coming')).not.toBeInTheDocument();
+  });
+});

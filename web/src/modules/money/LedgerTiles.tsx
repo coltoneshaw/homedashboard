@@ -1,5 +1,5 @@
 import { Group, Stack } from '@mantine/core';
-import { WidgetTile } from '@/shared/board';
+import { MoreForParentsLine, WidgetTile } from '@/shared/board';
 import { Badge, FitList, Notice, Text, TextLink } from '@/shared/ds';
 import { weekdayShortDay } from '@/lib/dates';
 import type { MoneyComing, MoneyComingItem } from '@/lib/wire';
@@ -14,6 +14,10 @@ export function WaitingTile() {
   return (
     <WidgetTile label="Waiting for a parent" owner="family" query={review}>
       {(data) => {
+        // An absent count is not yours to see, never zero.
+        if (data.unapproved === undefined || data.uncategorized === undefined) {
+          return <MoreForParentsLine isMore={data.isMoreForParents} form="tile" />;
+        }
         const waiting = data.unapproved + data.uncategorized;
         if (waiting === 0) {
           return (
@@ -30,7 +34,7 @@ export function WaitingTile() {
             <Stack gap="xs">
               <Text size="sm">{`${data.unapproved} to approve`}</Text>
               <Text size="sm">{`${data.uncategorized} with no category`}</Text>
-              {data.link === '' ? null : (
+              {data.link === undefined || data.link === '' ? null : (
                 <TextLink href={data.link} target="_blank" rel="noreferrer" size="sm">
                   {data.linkLabel}
                 </TextLink>
@@ -67,6 +71,10 @@ export function ComingTile() {
   return (
     <WidgetTile label="Coming up" owner="family" query={coming}>
       {(data: MoneyComing) => {
+        // An absent list is not yours to see, never empty.
+        if (data.items === undefined) {
+          return <MoreForParentsLine isMore={data.isMoreForParents} form="tile" />;
+        }
         if (data.items.length === 0) {
           return (
             <Notice

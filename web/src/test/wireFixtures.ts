@@ -1678,6 +1678,7 @@ export function moneyReview(overrides: Partial<MoneyReview> = {}): MoneyReview {
     app: 'Budget app',
     link: 'https://budget.example/open',
     linkLabel: 'Open the budget',
+    isMoreForParents: false,
     ...overrides,
   };
 }
@@ -1688,6 +1689,7 @@ Two weeks ahead: a bill, then a pay day.
 export function moneyComing(overrides: Partial<MoneyComing> = {}): MoneyComing {
   return {
     until: '2026-12-27',
+    isMoreForParents: false,
     items: [
       {
         id: 'a',
