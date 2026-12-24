@@ -4,6 +4,7 @@ import { PageBar } from '@/shared/ds';
 import type { Module, ModuleRoute } from './module';
 import { useRegistry } from './registry';
 import { Screen } from './Screen';
+import { useOpenable } from './useCanOpen';
 import { StayContext } from './useIdle';
 
 interface Place {
@@ -111,14 +112,17 @@ export function Page({
   const { pathname } = useLocation();
   const navigate = useNavigate();
   const here = placeOf(modules, pathname);
-  const back = givenParent ?? here?.route.parent;
+  const canOpen = useOpenable();
+  const named = givenParent ?? here?.route.parent;
+  // Back, and a place in the trail, only to a page this reader may open.
+  const back = named !== undefined && canOpen(named) ? named : undefined;
 
   const above: { label: string; to: string }[] = [];
-  let parent = back;
-  while (parent !== undefined && above.length < DEEPEST) {
+  let parent = named;
+  for (let step = 0; parent !== undefined && step < DEEPEST; step += 1) {
     const place = placeOf(modules, parent);
     if (!place) break;
-    above.unshift({ label: nameOf(place), to: parent });
+    if (canOpen(parent)) above.unshift({ label: nameOf(place), to: parent });
     parent = place.route.parent;
   }
 

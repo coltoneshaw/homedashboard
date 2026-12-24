@@ -220,6 +220,7 @@ The dock's faces belong to the shell. A face is a button that says "this is me" 
 | Trips and goal dates on the calendar | `DateContributor` (exists) |
 | Money shows the parents-only goals | Money's board places `goals.goal` |
 | The Sunday reset's sections | A locked board with a tile from each module |
+| A tile or a page leads to another page | `useCanOpen(path)` from `@/shared/board`: it links, and a page draws Back, only when this reader may open that page (the server's `GET /modules`, a closed page included). Left out, the tile draws plain. |
 
 ## 12. How it is kept honest
 
