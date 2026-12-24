@@ -1,0 +1,215 @@
+import { Box, Group, Stack, UnstyledButton } from '@mantine/core';
+import { useState } from 'react';
+import type { Film, Friday } from '@/lib/wire';
+import { OffBoard, useAskWho, useFamily, useOpenSheet } from '@/shared/board';
+import { Button, Callout, Dialog, PersonAvatar, Text, Tile, Title } from '@/shared/ds';
+import { QueryState } from '@/shared/ui/QueryState';
+import { FilmPoster } from './FilmPoster';
+import { ageWords, runtimeWords } from './filmWords';
+import { PICKER_PAGE, useFriday, useFridayFilms, usePickFriday } from './useFriday';
+
+const FILM = 'movies.film';
+
+/**
+The film for Friday's family movie night, and changing it. When a film is
+picked that this reader may not see, the tile says one is picked and no more.
+*/
+export function FridayTile() {
+  const query = useFriday();
+  const [isPicking, setIsPicking] = useState(false);
+  return (
+    <>
+      <Tile label="Family movie night" hint="This Friday" tone="sun" isRaised>
+        <QueryState query={query} errorTitle="Could not load Friday's film">
+          {(friday) => (
+            <FridayBody
+              friday={friday}
+              onPick={() => {
+                setIsPicking(true);
+              }}
+            />
+          )}
+        </QueryState>
+      </Tile>
+      <OffBoard>
+        {isPicking ? (
+          <FridayPicker
+            onClose={() => {
+              setIsPicking(false);
+            }}
+          />
+        ) : null}
+      </OffBoard>
+    </>
+  );
+}
+
+function FridayBody({ friday, onPick }: { friday: Friday; onPick: () => void }) {
+  const { open } = useOpenSheet();
+  const { people } = useFamily();
+  const { film } = friday;
+  if (!friday.isPicked) {
+    return (
+      <Stack gap="md" justify="center" flex={1}>
+        <Title order={2}>No film picked yet</Title>
+        <Box>
+          <Button onClick={onPick}>Pick a film</Button>
+        </Box>
+      </Stack>
+    );
+  }
+  if (!film) {
+    return (
+      <Stack gap="md" justify="center" flex={1}>
+        <Title order={2}>A film is picked</Title>
+        <Box>
+          <Button onClick={onPick}>Change the film</Button>
+        </Box>
+      </Stack>
+    );
+  }
+  const by =
+    friday.pickedBy === undefined ? undefined : people.find((p) => p.id === friday.pickedBy);
+  return (
+    <Group gap="md" wrap="nowrap" align="stretch" flex={1}>
+      <Box flex={{ base: '0 1 30%', xs: '0 1 42%' }} miw={0}>
+        <UnstyledButton
+          w="100%"
+          aria-label={`Open ${film.title}`}
+          onClick={() => {
+            open(FILM, String(film.id));
+          }}
+        >
+          <FilmPoster id={film.id} title={film.title} version={film.posterVersion} />
+        </UnstyledButton>
+      </Box>
+      <Stack gap="sm" justify="center" flex={1} miw={0}>
+        <Title order={2}>{film.title}</Title>
+        <Text>{filmLine(film)}</Text>
+        {by ? (
+          <Group gap="xs" wrap="nowrap">
+            <PersonAvatar name={by.name} color={by.color} size="sm" />
+            <Text size="sm" tone="quiet">{`${by.name} picked it`}</Text>
+          </Group>
+        ) : null}
+        <Box>
+          <Button onClick={onPick}>Change the film</Button>
+        </Box>
+      </Stack>
+    </Group>
+  );
+}
+
+function filmLine(film: Pick<Film, 'age' | 'runtimeMin'>): string {
+  return film.runtimeMin
+    ? `${ageWords[film.age]} · ${runtimeWords(film.runtimeMin)}`
+    : ageWords[film.age];
+}
+
+/**
+The films a Friday pick accepts, as big rows. Picking asks who first at a bare
+wall; a refusal shows in the server's own words.
+*/
+function FridayPicker({ onClose }: { onClose: () => void }) {
+  const [limit, setLimit] = useState(PICKER_PAGE);
+  const { query, hasMore } = useFridayFilms(limit);
+  const pick = usePickFriday();
+  const who = useAskWho('pick the film');
+  return (
+    <>
+      <Dialog opened onClose={onClose} title="Pick a film for Friday" size="80%" centered>
+        <Stack gap="md">
+          {pick.error ? (
+            <Callout kind="error" title="Could not pick">
+              {pick.error.message}
+            </Callout>
+          ) : null}
+          <QueryState query={query} errorTitle="Could not load the films">
+            {({ films }) =>
+              films.length === 0 ? (
+                <Text tone="quiet">Nothing is ready for Friday yet.</Text>
+              ) : (
+                <Stack gap="sm" component="ul" p={0} m={0} style={{ listStyle: 'none' }}>
+                  {films.map((film) => (
+                    <li key={film.id}>
+                      <PickRow
+                        film={film}
+                        isBusy={pick.isPending}
+                        onPress={() => {
+                          pick.reset();
+                          who.ask((personId) => {
+                            pick.mutate({ filmId: film.id, personId }, { onSuccess: onClose });
+                          });
+                        }}
+                      />
+                    </li>
+                  ))}
+                </Stack>
+              )
+            }
+          </QueryState>
+          {hasMore ? (
+            <Box>
+              <Button
+                kind="quiet"
+                onClick={() => {
+                  setLimit((now) => now + PICKER_PAGE);
+                }}
+              >
+                Show more
+              </Button>
+            </Box>
+          ) : null}
+          <Box>
+            <Button kind="quiet" onClick={onClose}>
+              Close
+            </Button>
+          </Box>
+        </Stack>
+      </Dialog>
+      {who.dialog}
+    </>
+  );
+}
+
+function PickRow({ film, isBusy, onPress }: { film: Film; isBusy: boolean; onPress: () => void }) {
+  return (
+    <UnstyledButton
+      w="100%"
+      mih="var(--wall-touch)"
+      aria-label={film.title}
+      disabled={isBusy}
+      onClick={onPress}
+    >
+      <Group gap="md" wrap="nowrap">
+        <Box w="calc(var(--mantine-spacing-xl) * 2)" style={{ flex: 'none' }}>
+          <FilmPoster id={film.id} title={film.title} version={film.posterVersion} isThumb />
+        </Box>
+        <Stack gap={0} miw={0} flex={1}>
+          <Text kind="strong">{film.title}</Text>
+          <Text size="sm" tone="quiet">
+            {film.isFriday ? `${filmLine(film)} · Friday` : filmLine(film)}
+          </Text>
+        </Stack>
+      </Group>
+    </UnstyledButton>
+  );
+}
+
+/**
+The gallery's drawing of the tile: a made-up film and the button. It shares
+nothing with the live tile.
+*/
+export function FridayPreview() {
+  return (
+    <Tile label="Family movie night" hint="This Friday" tone="sun" isRaised>
+      <Stack gap="sm" justify="center" flex={1}>
+        <Title order={2}>The Night Kite</Title>
+        <Text>For everyone · 1 hr 32 min</Text>
+        <Box>
+          <Button>Change the film</Button>
+        </Box>
+      </Stack>
+    </Tile>
+  );
+}

@@ -1,17 +1,8 @@
-import type { Film, FilmRequest } from './moviesFixtures';
-
 /**
 Where a film stands for the family: ready at home, free to ask for, waiting
 for a parent, on its way, or turned down.
 */
 export type FilmState = 'home' | 'available' | 'waiting' | 'coming' | 'declined';
-
-/**
-Works out where a film stands from its shelf and any request made for it.
-*/
-export function filmState(film: Film, request: FilmRequest | undefined): FilmState {
-  return film.shelf === 'home' ? 'home' : (request?.status ?? 'available');
-}
 
 /**
 The short word shown on a poster for a film that has been asked for.
