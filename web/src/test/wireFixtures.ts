@@ -6,6 +6,8 @@ cares about as overrides, so a test names only what it asserts on.
 Every call builds new objects and lists: a test may change what it gets.
 */
 import type {
+  MoneyComing,
+  MoneyReview,
   Film,
   FilmDetail,
   MealPlan,
@@ -507,6 +509,7 @@ export function calendarEventDetail(
     notes: 'Bring water',
     link: 'https://calendar.example.test/event',
     guests: [{ name: 'Jo', response: 'yes' }],
+    seenBy: { audience: 'everyone', personIds: [] },
     ...overrides,
   };
 }
@@ -1198,6 +1201,7 @@ export function choresBoard(overrides: Partial<ChoresBoard> = {}): ChoresBoard {
     grabs: [],
     days: [],
     isMoreForParents: false,
+    defaultStars: 1,
     ...overrides,
   };
 }
@@ -1719,6 +1723,50 @@ export function moneyCategory(overrides: Partial<MoneyCategory> = {}): MoneyCate
 }
 
 /**
+What waits for a parent: six to approve, two with no category.
+*/
+export function moneyReview(overrides: Partial<MoneyReview> = {}): MoneyReview {
+  return {
+    unapproved: 6,
+    uncategorized: 2,
+    app: 'Budget app',
+    link: 'https://budget.example/open',
+    linkLabel: 'Open the budget',
+    isMoreForParents: false,
+    ...overrides,
+  };
+}
+
+/**
+Two weeks ahead: a bill, then a pay day.
+*/
+export function moneyComing(overrides: Partial<MoneyComing> = {}): MoneyComing {
+  return {
+    until: '2026-12-27',
+    isMoreForParents: false,
+    items: [
+      {
+        id: 'a',
+        payee: 'Water company',
+        on: '2026-12-15',
+        category: 'Bills',
+        every: 'monthly',
+        isIncome: false,
+      },
+      {
+        id: 'b',
+        payee: 'Pay day',
+        on: '2026-12-18',
+        category: '',
+        every: 'twice_a_month',
+        isIncome: true,
+      },
+    ],
+    ...overrides,
+  };
+}
+
+/**
 December as a parent is sent it: three limits, one of them over, and a pot.
 */
 export function moneyBudget(overrides: Partial<MoneyBudget> = {}): MoneyBudget {
@@ -1900,7 +1948,7 @@ export function mealToBuy(overrides: Partial<MealToBuy> = {}): MealToBuy {
 One thing to do ahead of a dinner.
 */
 export function mealPlanPrep(overrides: Partial<MealPlanPrep> = {}): MealPlanPrep {
-  return { id: 1, text: 'Start', doOn: '2026-12-14', ...overrides };
+  return { id: 1, text: 'Start', doOn: '2026-12-14', canTick: true, ...overrides };
 }
 
 /**
@@ -1951,6 +1999,7 @@ export function mealRecipeSummary(overrides: Partial<MealRecipeSummary> = {}): M
     servings: 4,
     note: '',
     description: '',
+    prepCount: 0,
     ...overrides,
   };
 }

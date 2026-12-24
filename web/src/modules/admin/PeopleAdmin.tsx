@@ -1,7 +1,7 @@
 import type { PersonDetailList, PersonInput } from '@/lib/wire';
 import { CrudAdmin, PersonCell } from '@/shared/admin';
 import { useSession } from '@/shared/board';
-import { Badge, Button, Callout, personColours, samplePeople } from '@/shared/ds';
+import { Badge, Button, Callout, personColours } from '@/shared/ds';
 import { QueryState } from '@/shared/ui/QueryState';
 import { roles } from './adminFixtures';
 import { usePeopleAdmin } from './usePeopleAdmin';
@@ -29,12 +29,18 @@ interface Profile {
   */
   ssoSubject: string;
   active: boolean;
+  /**
+  The letter on their face as the server has it, when it is not the first
+  letter of their name: one a parent chose by another way is kept on a
+  save. Empty means it follows the name.
+  */
+  ownInitial: string;
 }
 
 const blank: Profile = {
   id: '',
   name: '',
-  color: samplePeople[0].color,
+  color: personColours[0].value,
   role: 'Kid',
   birthday: '',
   pin: '',
@@ -43,7 +49,12 @@ const blank: Profile = {
   canArrange: true,
   ssoSubject: '',
   active: true,
+  ownInitial: '',
 };
+
+function initialOf(name: string): string {
+  return name.trim().slice(0, 1).toUpperCase();
+}
 
 function profilesOf(list: PersonDetailList): readonly Profile[] {
   return list.people.map((person) => ({
@@ -58,6 +69,7 @@ function profilesOf(list: PersonDetailList): readonly Profile[] {
     canArrange: !person.boardLocked,
     ssoSubject: person.ssoSubject ?? '',
     active: person.active,
+    ownInitial: person.initial === initialOf(person.name) ? '' : person.initial,
   }));
 }
 
@@ -65,7 +77,7 @@ function inputOf(profile: Profile): PersonInput {
   const name = profile.name.trim();
   return {
     name,
-    initial: name.slice(0, 1).toUpperCase(),
+    initial: profile.ownInitial === '' ? initialOf(name) : profile.ownInitial,
     color: profile.color.toLowerCase(),
     role: profile.role === 'Adult' ? 'parent' : 'kid',
     ...(profile.birthday !== '' && { birthday: profile.birthday }),

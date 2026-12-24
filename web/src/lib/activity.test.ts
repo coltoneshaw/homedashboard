@@ -181,6 +181,25 @@ const listedAnyway: ReadonlySet<string> = new Set([
 
 const everySource = sources(path.join(process.cwd(), 'src'));
 
+/**
+The routes a call asks: its own, and those of any options it spreads from a
+helper in the same file (`...eventsQuery(from, to)`).
+*/
+function routesOf(call: string, text: string): string[] {
+  const asked = (part: string) =>
+    Array.from(part.matchAll(/api\('([A-Z]+ [^']+)'/g), (found) => found[1] ?? '');
+  const spread = Array.from(call.matchAll(/\.\.\.(\w+)\(/g), (found) => found[1] ?? '');
+  return [
+    ...asked(call),
+    ...spread.flatMap((name) => {
+      const start = text.indexOf(`function ${name}(`);
+      if (start === -1) return [];
+      const body = text.slice(start).split(QUERY_CALL)[1];
+      return body === undefined ? [] : asked(upToClose(body));
+    }),
+  ];
+}
+
 describe('a query a timer asks again', () => {
   // Each useQuery call with a refetchInterval, and the routes it asks.
   // Tests run from web/.
@@ -190,10 +209,7 @@ describe('a query a timer asks again', () => {
       .slice(1)
       .map((call) => upToClose(call))
       .filter((call) => call.includes('refetchInterval'))
-      .map((call) => ({
-        file,
-        routes: Array.from(call.matchAll(/api\('([A-Z]+ [^']+)'/g), (found) => found[1] ?? ''),
-      })),
+      .map((call) => ({ file, routes: routesOf(call, text) })),
   );
 
   it('is found', () => {

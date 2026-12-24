@@ -32,6 +32,7 @@ import {
   useUntickGrocery,
 } from './useGroceries';
 import { usePlan } from './usePlan';
+import { usePrep } from './usePrep';
 import { useStock, useStockActions } from './useStock';
 
 /**
@@ -44,6 +45,7 @@ export function DinnerCardsTile() {
   const { people } = useFamily();
   const plan = usePlan(today);
   const canPlan = useShouldShowParentButtons();
+  const prep = usePrep();
   const [planning, setPlanning] = useState<Day>();
   // The buttons are for the days still to come; the server judges who may.
   const change = (date: Day) =>
@@ -74,6 +76,10 @@ export function DinnerCardsTile() {
                     isToday={day.date === today}
                     meal={meal}
                     {...(onChange && { onChange })}
+                    onPrepToggle={(index) => {
+                      const step = meal.prep[index];
+                      if (step) prep.toggle(step);
+                    }}
                     {...(day.recipeId === undefined
                       ? {}
                       : {
@@ -97,6 +103,7 @@ export function DinnerCardsTile() {
           }}
         />
       </OffBoard>
+      {prep.dialogs}
     </>
   );
 }
@@ -121,6 +128,8 @@ export function GroceriesTile() {
   const isHere = useLocation().pathname === '/meals';
   // Only the latest tap's failure shows: starting one clears the others'.
   const change = (mutation: typeof tick | typeof untick | typeof remove, id: string) => {
+    // A second tap before the first is answered sends nothing.
+    if (tick.isPending || untick.isPending || remove.isPending) return;
     tick.reset();
     untick.reset();
     remove.reset();

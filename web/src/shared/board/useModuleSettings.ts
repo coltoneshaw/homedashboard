@@ -1,4 +1,4 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { queryOptions, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api } from '@/lib/api';
 import { qk } from '@/lib/queryKeys';
 import { readerTurn } from '@/lib/readerTurn';
@@ -13,12 +13,19 @@ export function useModuleSettings<Settings>(
   moduleId: string,
   parse: (stored: unknown) => Settings,
 ): Settings {
-  const query = useQuery({
+  const query = useQuery({ ...moduleSettingsQuery(moduleId), retry: false });
+  return parse(query.data?.settings);
+}
+
+/**
+The read of one module's settings: what `useModuleSettings` runs and what a
+board fetches before it is opened, for a tile drawn by them.
+*/
+export function moduleSettingsQuery(moduleId: string) {
+  return queryOptions({
     queryKey: qk.modules.sub('settings', { moduleId }),
     queryFn: () => api('GET /modules/{id}/settings', { path: { id: moduleId } }),
-    retry: false,
   });
-  return parse(query.data?.settings);
 }
 
 /**

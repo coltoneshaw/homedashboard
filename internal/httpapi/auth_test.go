@@ -231,7 +231,9 @@ func forbiddenInHandler(operationID string, p auth.Principal) bool {
 		// hand there.
 		(operationID == "buy-reward" || operationID == "spin-wheel") && p.Kind == auth.KindService ||
 		// An ask is somebody at the screen's, and no token's.
-		operationID == "ask-for-movie-film" && p.Kind == auth.KindService
+		operationID == "ask-for-movie-film" && p.Kind == auth.KindService ||
+		// A camera's picture is for a screen: a token lives outside the house.
+		operationID == "get-house-camera-picture" && p.Kind == auth.KindService
 }
 
 // unauthorizedInHandler lists the 401s that come from a handler's own rule: a

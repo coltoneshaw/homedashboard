@@ -101,7 +101,9 @@ type ChorePerson struct {
 	// CanTick is whether this reader may tick this person's jobs, from the
 	// rule the tick route enforces: a parent anyone's, a signed-in kid their
 	// own, a screen with nobody signed in anyone's (it asks who first). False
-	// for a service token, a sign-in linked to no person and a locked screen.
+	// for a service token and a sign-in linked to no person. It is who may
+	// tick, not whether the screen is locked: a locked screen answers 423 and
+	// asks for a parent's PIN.
 	CanTick bool `json:"canTick"`
 	// StarsChange is this week's stars less last week's. It goes where
 	// StarsThisWeek goes and is left out with it.
@@ -179,6 +181,10 @@ type ChoresBoard struct {
 	// IsMoreForParents is true when some person's stars were left out for
 	// this reader.
 	IsMoreForParents bool `json:"isMoreForParents"`
+	// DefaultStars is what a new weekly job is worth by the star rules today:
+	// the value a form starts from. The rules themselves are for parents; this
+	// number is not private.
+	DefaultStars int `json:"defaultStars" minimum:"1" maximum:"10"`
 }
 
 // ChoreTickInput is the request body for ticking a job.
@@ -257,4 +263,46 @@ type TodoTickInput struct {
 	// PersonID is who the tick is for, when a parent ticks on another
 	// person's page. A signed-in person may name only themselves.
 	PersonID *int64 `json:"personId,omitempty" minimum:"1"`
+}
+
+// ChoreTripWeek is one week of who does what, after trips: the Travel page's
+// week strip and who picks up extra.
+type ChoreTripWeek struct {
+	// WeekStart is the Monday of the week, the day asked for snapped to it.
+	WeekStart string `json:"weekStart" format:"date"`
+	// Days is Monday to Sunday.
+	Days []ChoreTripDay `json:"days"`
+	// Extra is what each stand-in picks up over the week.
+	Extra []ChoreExtra `json:"extra"`
+}
+
+// ChoreTripDay is one day of the week.
+type ChoreTripDay struct {
+	Day string `json:"day" format:"date"`
+	// Away is the active people away that day; a trip for everyone lists them all.
+	Away []int64 `json:"away"`
+	// Jobs are the jobs that fall on the day, in job order.
+	Jobs []ChoreWeekJob `json:"jobs"`
+}
+
+// ChoreWeekJob is one job on one day.
+type ChoreWeekJob struct {
+	JobID int64  `json:"jobId"`
+	Title string `json:"title"`
+	// OwnerID is the job's owner; left out for a job up for grabs.
+	OwnerID *int64 `json:"ownerId,omitempty"`
+	// DoerID is who does it that day after trips; left out when it is excused
+	// or a grab nobody has taken.
+	DoerID    *int64 `json:"doerId,omitempty"`
+	IsExcused bool   `json:"isExcused"`
+	// IsHandedOver is true when a trip handed it to DoerID.
+	IsHandedOver bool `json:"isHandedOver"`
+}
+
+// ChoreExtra is the jobs a person does for someone who is away over a week,
+// and the stars they earn.
+type ChoreExtra struct {
+	PersonID int64 `json:"personId"`
+	Jobs     int   `json:"jobs"`
+	Stars    int   `json:"stars"`
 }

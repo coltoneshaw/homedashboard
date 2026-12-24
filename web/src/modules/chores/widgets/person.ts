@@ -43,6 +43,7 @@ export const personJobsWidget = defineWidget({
       grabs: [],
       days: [],
       isMoreForParents: false,
+      defaultStars: 1,
     }),
   },
 });

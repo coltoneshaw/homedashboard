@@ -1,4 +1,7 @@
-import { defineSheet, defineWidget, noSettings } from '@/shared/board';
+import { defineSheet, defineWidget, noSettings, tileRead } from '@/shared/board';
+import { groceriesQuery } from './useGroceries';
+import { planQuery } from './usePlan';
+import { stockQuery } from './useStock';
 import { DinnerSheet } from './DinnerSheet';
 import { DINNER_SHEET, TONIGHT_TILE, WEEK_SHEET, WEEK_TILE } from './mealsBoard';
 import {
@@ -23,6 +26,7 @@ export const tonightWidget = defineWidget({
   name: 'Dinner tonight',
   sizes: ['2x1', '1x1', '2x2'],
   parse: noSettings,
+  reads: (_settings, now) => [tileRead(planQuery(now.today))],
   Component: TonightTile,
   Preview: TonightPreview,
   emptyState: nothingPlanned,
@@ -33,6 +37,7 @@ export const weekWidget = defineWidget({
   name: 'Dinners this week',
   sizes: ['1x1', '1x2', '2x1'],
   parse: noSettings,
+  reads: (_settings, now) => [tileRead(planQuery(now.today))],
   Component: WeekTile,
   Preview: WeekPreview,
   emptyState: nothingPlanned,
@@ -43,6 +48,7 @@ export const dinnerCardsWidget = defineWidget({
   name: "The week's dinners, as cards",
   sizes: ['6x1', '4x1', '4x2', '3x2'],
   parse: noSettings,
+  reads: (_settings, now) => [tileRead(planQuery(now.today))],
   Component: DinnerCardsTile,
   Preview: DinnerCardsPreview,
   emptyState: nothingPlanned,
@@ -53,6 +59,7 @@ export const groceriesWidget = defineWidget({
   name: 'Grocery list',
   sizes: ['4x2', '3x2', '2x2', '2x3', '6x2'],
   parse: noSettings,
+  reads: () => [tileRead(groceriesQuery())],
   Component: GroceriesTile,
   Preview: GroceriesPreview,
   emptyState: { 'GET /meals/groceries': () => ({ items: [] }) },
@@ -63,6 +70,7 @@ export const stockWidget = defineWidget({
   name: 'Meals in stock',
   sizes: ['2x2', '1x2', '2x1', '1x1'],
   parse: noSettings,
+  reads: () => [tileRead(stockQuery())],
   Component: StockTile,
   Preview: StockPreview,
   emptyState: { 'GET /meals/stock': () => ({ items: [] }) },

@@ -433,14 +433,13 @@ func TestStarsLogForThePerson(t *testing.T) {
 		if got := titles(readAll(t, parent, fi, 100)); !slices.Equal(got, want) {
 			t.Fatalf("after %s %s: %q, want %q", s.method, s.path, got, want)
 		}
-		for name, c := range map[string]*apitest.Client{"Fi": fiC, "a parent": parent} {
+		// The family sees who got what, as GET /rewards tells it.
+		for name, c := range map[string]*apitest.Client{
+			"Fi": fiC, "a parent": parent,
+			"Wren": ts.AsPerson(t, wren), "the wall": ts.AsDevice(t), "a read token": ts.AsService(t, "read"),
+		} {
 			if got := titles(readAll(t, c, fi, 100)); !slices.Equal(got, want) {
 				t.Fatalf("%s after %s %s: %q, want %q", name, s.method, s.path, got, want)
-			}
-		}
-		for name, c := range map[string]*apitest.Client{"Wren": ts.AsPerson(t, wren), "the wall": ts.AsDevice(t), "a read token": ts.AsService(t, "read")} {
-			if slices.Contains(titles(readAll(t, c, fi, 100)), "Got: Ice cream (-2 stars)") {
-				t.Fatalf("%s is sent Fi's purchase", name)
 			}
 		}
 	}
@@ -626,6 +625,51 @@ func TestSeeingTheLogNeverAsksForAPIN(t *testing.T) {
 			if problem.Type == kit.ParentNeeded || problem.Type != tc.typ {
 				t.Errorf("type %q, want %q", problem.Type, tc.typ)
 			}
+		})
+	}
+}
+
+// A person who is not here any more has no log for anyone but a parent: for
+// everyone else the answer is the one for a person who never was, so 200
+// against 404 tells nobody they exist.
+func TestAnInactivePersonsLogIsAParentsAlone(t *testing.T) {
+	t.Parallel()
+	ts := startTestServer(t, []apitest.Option{apitest.WithHousehold()})
+	pip := ts.AsHouseholdKid(t)
+	fi, wren := ts.Person(t, "Fi").ID, ts.Person(t, "Wren").ID
+	addLog(t, ts, store.PersonLogEntry{PersonID: wren, Title: "open"})
+	if err := store.Exec(t.Context(), ts.DB, "set inactive", `UPDATE people SET active = false WHERE id = $1`, wren); err != nil {
+		t.Fatal(err)
+	}
+	const never = 999999
+	for _, c := range []struct {
+		name string
+		as   func() *apitest.Client
+		// seen is whether the inactive person's log is sent.
+		seen bool
+	}{
+		{"a parent", func() *apitest.Client { return ts.AsParent(t) }, true},
+		{"the other parent", func() *apitest.Client { return ts.AsPerson(t, ts.Person(t, "Jo").ID) }, true},
+		{"an admin token", func() *apitest.Client { return ts.AsService(t, "admin") }, true},
+		{"Fi, a sibling", func() *apitest.Client { return ts.AsPerson(t, fi) }, false},
+		{"a kid by the household sign-in", func() *apitest.Client { return pip }, false},
+		{"the bare wall", func() *apitest.Client { return ts.AsDevice(t) }, false},
+		{"a kid locked wall", func() *apitest.Client { return ts.AsLockedWall(t) }, false},
+		{"a token that only reads", func() *apitest.Client { return ts.AsService(t, "read") }, false},
+		{"a token that writes", func() *apitest.Client { return ts.AsService(t, "write") }, false},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			t.Parallel()
+			client := c.as()
+			resp := apitest.Do(t, client, http.MethodGet, fmt.Sprintf("/api/v1/log?personId=%d", wren), nil)
+			if c.seen {
+				apitest.WantStatus(t, resp, http.StatusOK)
+			} else {
+				apitest.WantStatus(t, resp, http.StatusNotFound)
+			}
+			// The answer for an id nobody has.
+			gone := apitest.Do(t, client, http.MethodGet, fmt.Sprintf("/api/v1/log?personId=%d", never), nil)
+			apitest.WantStatus(t, gone, http.StatusNotFound)
 		})
 	}
 }

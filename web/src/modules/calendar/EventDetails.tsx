@@ -3,7 +3,7 @@ import { useState } from 'react';
 import type { ReactNode } from 'react';
 import { addDays, dayOf, daySpan, longDay } from '@/lib/dates';
 import type { CalendarEvent, CalendarGuest } from '@/lib/wire';
-import { useFamily, useNow } from '@/shared/board';
+import { useAskParent, useFamily, useNow, useShouldShowParentButtons } from '@/shared/board';
 import { Button, Callout, ConfirmDialog, Dialog, PersonAvatar, Text, TextLink } from '@/shared/ds';
 import { QueryState } from '@/shared/ui/QueryState';
 import { isMerged, nearMissesOf } from './calendarViews';
@@ -12,7 +12,6 @@ import { EventForm } from './EventForm';
 import type { Opening } from './EventForm';
 import { SeriesChoice } from './SeriesChoice';
 import { useCalendarEvent, useCalendarEvents, useRemoveEvent } from './useCalendar';
-import { useIsParent } from './useIsParent';
 
 const answers: Record<CalendarGuest['response'], string> = {
   yes: 'Going',
@@ -129,6 +128,7 @@ function Changes({
 }) {
   const remove = useRemoveEvent();
   const [editing, setEditing] = useState<Opening>();
+  const parent = useAskParent('change an event');
   const [isDeleting, setIsDeleting] = useState(false);
   const drop = (isEvery: boolean) => {
     setIsDeleting(false);
@@ -154,7 +154,9 @@ function Changes({
         <Button
           kind="soft"
           onClick={() => {
-            setEditing({ kind: 'edit', event, entryId });
+            parent.ask(() => {
+              setEditing({ kind: 'edit', event, entryId });
+            });
           }}
         >
           Edit
@@ -185,6 +187,7 @@ function Changes({
           <Text>It is removed from the calendar it is on.</Text>
         </ConfirmDialog>
       )}
+      {parent.gate}
       <EventForm
         opening={editing}
         onClose={() => {
@@ -211,7 +214,7 @@ export function EventDetails({ id, onClose }: EventDetailsProperties) {
   const now = useNow();
   const event = useCalendarEvent(id);
   const family = useFamily();
-  const isParent = useIsParent();
+  const isParent = useShouldShowParentButtons();
   return (
     <Dialog
       opened={id !== undefined}

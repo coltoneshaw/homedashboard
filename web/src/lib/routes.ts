@@ -30,6 +30,7 @@ import type {
   ChoreTicks,
   ChoreTrip,
   ChoreTripInput,
+  ChoreTripWeek,
   ChoreTrips,
   ChoresBoard,
   ConnectionStateList,
@@ -85,6 +86,7 @@ import type {
   HouseSwitch,
   HouseThermostatInput,
   HouseThingInput,
+  HouseThingList,
   IdleAlbums,
   IdlePhotos,
   IdlePreview,
@@ -212,6 +214,7 @@ export interface Routes {
   'DELETE /chores/ticks/{id}': { path: { id: number }; response: ChoreTickResult };
   'GET /chores/trips': { query?: { from?: string }; response: ChoreTrips };
   'POST /chores/trips': { body: ChoreTripInput; response: ChoreTrip };
+  'GET /chores/trips/week': { query?: { from?: string }; response: ChoreTripWeek };
   'DELETE /chores/trips/{id}': { path: { id: number }; response: void };
   'PUT /chores/trips/{id}': { path: { id: number }; body: ChoreTripInput; response: ChoreTrip };
   'GET /devices': { response: DeviceList };
@@ -263,6 +266,7 @@ export interface Routes {
   'POST /house/scenes/{id}/run': { path: { id: string }; response: House };
   'PUT /house/speakers/{id}': { path: { id: string }; body: HouseSpeakerInput; response: House };
   'PUT /house/thermostat': { body: HouseThermostatInput; response: House };
+  'GET /house/things': { response: HouseThingList };
   'PUT /house/things/{id}': { path: { id: string }; body: HouseThingInput; response: House };
   'GET /idle/photos': { response: IdlePhotos };
   'GET /idle/settings': { response: IdleSettings };

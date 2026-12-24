@@ -56,10 +56,16 @@ type Service struct {
 	mu sync.Mutex
 	// reread is when a scene last made the server read the house again.
 	reread time.Time
+	// pictures is each camera's last picture and fetching the ones being
+	// fetched now; both are in memory only.
+	pictures map[string]kept
+	fetching map[string]*flight
 }
 
 // New builds the service.
-func New(deps home.Deps) *Service { return &Service{deps: deps} }
+func New(deps home.Deps) *Service {
+	return &Service{deps: deps, pictures: map[string]kept{}, fetching: map[string]*flight{}}
+}
 
 // Integrations is the outside system the module reads and changes.
 func (s *Service) Integrations() []home.Integration {

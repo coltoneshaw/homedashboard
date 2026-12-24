@@ -24,12 +24,11 @@ const prepLookAhead = 14
 
 // The events a prep step tells.
 const (
-	eventPrepGiven     = "meals.prep.given"
-	eventPrepTicked    = "meals.prep.ticked"
-	eventPrepUnticked  = "meals.prep.unticked"
-	prepNotMineMessage = "That to-do is not theirs."
-	prepDoneMessage    = "That step is done. Take the tick back first."
-	prepPersonMessage  = "That person is not someone in the family."
+	eventPrepGiven    = "meals.prep.given"
+	eventPrepTicked   = "meals.prep.ticked"
+	eventPrepUnticked = "meals.prep.unticked"
+	prepDoneMessage   = "That step is done. Take the tick back first."
+	prepPersonMessage = "That person is not someone in the family."
 )
 
 // prepRow is one row of meal_prep_steps with its day. Person is who it is for:
@@ -113,8 +112,8 @@ func dropOpenPrep(ctx context.Context, q store.Querier, planID int64) error {
 }
 
 // toWirePrep draws a step for a plan day.
-func toWirePrep(r *prepRow) wire.MealPlanPrep {
-	out := wire.MealPlanPrep{ID: r.ID, Text: r.Text, DoOn: r.DoOn.String()}
+func toWirePrep(ctx context.Context, r *prepRow) wire.MealPlanPrep {
+	out := wire.MealPlanPrep{ID: r.ID, Text: r.Text, DoOn: r.DoOn.String(), CanTick: canTick(ctx, r.Person)}
 	if r.AtTime != nil {
 		out.AtTime = *r.AtTime
 	}
@@ -129,10 +128,10 @@ func toWirePrep(r *prepRow) wire.MealPlanPrep {
 }
 
 // prepByDay groups steps by their dinner's day.
-func prepByDay(rows []prepRow) map[dates.Date][]wire.MealPlanPrep {
+func prepByDay(ctx context.Context, rows []prepRow) map[dates.Date][]wire.MealPlanPrep {
 	out := map[dates.Date][]wire.MealPlanPrep{}
 	for i := range rows {
-		out[rows[i].DinnerOn] = append(out[rows[i].DinnerOn], toWirePrep(&rows[i]))
+		out[rows[i].DinnerOn] = append(out[rows[i].DinnerOn], toWirePrep(ctx, &rows[i]))
 	}
 	return out
 }
@@ -195,6 +194,22 @@ func (s *Service) Todos(ctx context.Context, q home.TodoQuery) ([]home.Todo, err
 	return out, nil
 }
 
+// canTick says whether the reader of this request may tick a step that is
+// person's (0 for the family's). It is the tick route's own who rule asked as
+// a yes or no, so the plan's canTick and the route agree: a service token and
+// a proxy sign-in linked to nobody are written down as nobody (kit.DoneBy
+// refuses them); a screen with nobody signed in may, since the tick then asks
+// which of you; otherwise kit.ActFor decides, a parent anyone's and a kid
+// their own. A locked screen is not part of it: the platform answers 423 to a
+// change there before the route runs.
+func canTick(ctx context.Context, person int64) bool {
+	p := auth.From(ctx)
+	if p.Kind == auth.KindService || p.Kind == auth.KindSSO && p.PersonID == 0 {
+		return false
+	}
+	return kit.ActFor(ctx, person) == nil
+}
+
 // SetDone ticks a step or takes the tick back. The same rule as the other
 // sources: somebody has to be signed in (a bare wall is asked "which of
 // you?"), a kid ticks only their own steps, a parent anyone's, and a step
@@ -212,11 +227,13 @@ func (s *Service) SetDone(ctx context.Context, id string, on dates.Date, done bo
 	if err != nil {
 		return home.TodoChange{}, err
 	}
-	if err := kit.ActFor(ctx, r.Person); err != nil {
-		return home.TodoChange{}, err
+	if !canTick(ctx, r.Person) {
+		// The reader can see the step; it is not theirs. The house's words
+		// for that, naming no one.
+		return home.TodoChange{}, huma.Error403Forbidden(kit.NotYours)
 	}
 	if forID != 0 && r.Person != 0 && forID != r.Person {
-		return home.TodoChange{}, kit.Invalid(prepNotMineMessage)
+		return home.TodoChange{}, kit.Invalid(kit.NotYours)
 	}
 	// A step nobody has is the family's: anyone may tick it, but only the one
 	// who ticked it, or a parent, takes the tick back.
@@ -295,7 +312,7 @@ func (s *Service) givePrep(ctx context.Context, in *givePrepInput) (*prepOutput,
 	if err != nil {
 		return nil, kit.Fail(ctx, s.deps.Log, err)
 	}
-	return &prepOutput{Body: toWirePrep(&r)}, nil
+	return &prepOutput{Body: toWirePrep(ctx, &r)}, nil
 }
 
 func (s *Service) give(ctx context.Context, id int64, person *int64) (prepRow, error) {

@@ -23,6 +23,8 @@ type recipe struct {
 	SourceURL    string
 	SourceSlug   string
 	CookPersonID *int64
+	// PrepCount is how many get-ahead steps it has.
+	PrepCount int
 	// ImageToken is Mealie's name for the recipe's picture, "" for none.
 	ImageToken string
 }
@@ -30,6 +32,9 @@ type recipe struct {
 // activeCook reads a recipe's usual cook only while that person is active, so
 // an inactive cook is not named on any read.
 const activeCook = `(SELECT pe.id FROM people pe WHERE pe.id = meal_recipes.cook_person_id AND pe.active) AS cook_person_id`
+
+// prepCount counts a recipe's get-ahead steps in the same query that reads it.
+const prepCount = `(SELECT count(*) FROM meal_prep_templates t WHERE t.recipe_id = meal_recipes.id) AS prep_count`
 
 // activePerson is the SQL that reads a person column only while that person is
 // active, NULL otherwise: the one rule for naming a cook, a step's person or
@@ -41,13 +46,13 @@ func activePerson(column string) string {
 
 // syncColumns is recipeColumns with the stored cook, for the sync's locked read (a
 // subselect cannot sit in a FOR UPDATE row read).
-const syncColumns = `id, title, description, source_id, source_updated_at, servings, prep_min, cook_min, note, source_url, source_slug, cook_person_id, image_token`
+const syncColumns = `id, title, description, source_id, source_updated_at, servings, prep_min, cook_min, note, source_url, source_slug, cook_person_id, 0, image_token`
 
-const recipeColumns = `id, title, description, source_id, source_updated_at, servings, prep_min, cook_min, note, source_url, source_slug, ` + activeCook + `, image_token`
+const recipeColumns = `id, title, description, source_id, source_updated_at, servings, prep_min, cook_min, note, source_url, source_slug, ` + activeCook + `, ` + prepCount + `, image_token`
 
 func scanRecipe(row store.Row) (recipe, error) {
 	var r recipe
-	err := row.Scan(&r.ID, &r.Title, &r.Description, &r.SourceID, &r.SourceAt, &r.Servings, &r.PrepMin, &r.CookMin, &r.Note, &r.SourceURL, &r.SourceSlug, &r.CookPersonID, &r.ImageToken)
+	err := row.Scan(&r.ID, &r.Title, &r.Description, &r.SourceID, &r.SourceAt, &r.Servings, &r.PrepMin, &r.CookMin, &r.Note, &r.SourceURL, &r.SourceSlug, &r.CookPersonID, &r.PrepCount, &r.ImageToken)
 	return r, err
 }
 

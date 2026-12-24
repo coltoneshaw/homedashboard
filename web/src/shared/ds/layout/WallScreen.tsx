@@ -1,6 +1,6 @@
 import { Box, Stack, useComputedColorScheme } from '@mantine/core';
 import { useElementSize } from '@mantine/hooks';
-import { useLayoutEffect, useState } from 'react';
+import { useLayoutEffect } from 'react';
 import type { ReactNode } from 'react';
 import { remember } from '@/lib/remembered';
 import { everyday } from '../theme/presets';
@@ -28,6 +28,11 @@ interface WallScreenProperties {
   The screens the dock leads to.
   */
   nav: readonly DockItem[];
+  /**
+  Called with a screen's address when someone is about to open it from the
+  dock: a pointer over it, a focus, a touch starting.
+  */
+  onIntent?: (to: string) => void;
   /**
   The faces in the dock, each with how many things they have left.
   */
@@ -69,6 +74,7 @@ content and nothing else.
 export function WallScreen({
   active,
   nav,
+  onIntent,
   people,
   header,
   faces,
@@ -78,7 +84,6 @@ export function WallScreen({
   preset = everyday,
   children,
 }: WallScreenProperties) {
-  const [isReading, setIsReading] = useState(false);
   const { ref: bandReference, height: bandHeight } = useElementSize<HTMLDivElement>();
   return (
     <ThemedMantine surface={preset}>
@@ -99,12 +104,8 @@ export function WallScreen({
           <Dock
             active={active}
             items={nav}
+            {...(onIntent && { onIntent })}
             people={people}
-            isReading={isReading}
-            onToggleReading={() => {
-              setIsReading((previous) => !previous);
-            }}
-            onTalk={() => undefined}
             {...(faces ? { faces } : {})}
             {...(here ? { here } : {})}
           />

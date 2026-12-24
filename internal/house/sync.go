@@ -105,6 +105,11 @@ func (s *Service) pull(ctx context.Context, conn *outside.Conn) (home.SyncReport
 	if err != nil {
 		return home.SyncReport{}, fmt.Errorf("house: sync: %w", err)
 	}
+	cameras := map[string]bool{}
+	for i := range found {
+		cameras[found[i].Key] = found[i].Kind == kindCamera
+	}
+	s.forgetPictures(cameras)
 	return home.SyncReport{Fetched: len(states), Changed: changed}, nil
 }
 

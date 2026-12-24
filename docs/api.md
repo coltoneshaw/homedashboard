@@ -627,6 +627,15 @@ Planning a day with a recipe (`PUT /meals/plan/{date}`) copies the recipe's prep
 
 An event names its calendar's person (`personIds`, `sources[].personId`) only while that person is active. A calendar of someone who has left names nobody and is not the family's (`isFamily` false), and `PUT /calendar/feeds/{id}` refuses to give a calendar to them with the same 409 as a person who is not there, "There is no such person." A health calendar's event holds back how it repeats (`repeats`, `repeatCount`) with its place, notes, link and guests.
 
+### Who sees an event
+
+`GET /calendar/events/{id}` carries `seenBy: {audience, personIds}`, so the event sheet can say who sees the entry without the screen reading a rule. It is worked out with `kit.Resolve` on the event's calendar and "Calendars" above it, so a locked rule decides as it does everywhere: a calendar under a lock to the parents reads `parents`.
+
+- **audience** is `everyone`, `parents`, or `people` (the parents and `personIds`).
+- **personIds** names only people in the family now, in the family's order; empty unless `people`. A rule whose people have all left reads `parents`.
+- **The same event on several calendars** is seen by the widest of the copies this reader was given (everyone, then people with all their names, then parents). A copy the reader may not see plays no part, so a kid learns nothing from a calendar they were not shown.
+- **Who is told.** Only a reader who may read the event: anyone else is answered 404, as before. A health or busy event says who sees the entry, never its words.
+
 ### Time to leave
 
 A job (`calendar.leave`, every minute) raises an urgent notice of type `calendar.leave` when it is time to leave for an event. There is no endpoint: a parent turns it on in the calendar's settings, `PUT /modules/calendar/settings` with `leaveAlert` (default off) and `leaveMinutes` (5 to 180, default 30; anything else reads as 30). The screens keep `monthView` in the same object, and a save replaces the whole object, so a screen sends all of it back.
@@ -675,6 +684,10 @@ Replaces the person's plan whole with `{days: [{weekday, kind}]}` and answers `{
 
 `fitness.miles` (the miles of every run, in miles to two decimals) and `fitness.workouts` (the days with a run or a lift) are offered per person. Both are for the parents alone and locked there: Goals will not make a goal from them that anyone else sees.
 
+### Strava
+
+Each parent connects their own Strava under Admin, Integrations (`docs/integrations.md`, section 8) and the sync reads their runs and weight sessions into the same tables the routes above read, so a Strava workout is a workout: who sees it, the week, the history and the goals work as for one typed. A workout has no source on the wire. What Strava brings never replaces what a person typed: a typed run that is the same run (same day, within a tenth of a mile) keeps its place and takes Strava's id, so it counts once. A Strava lift has no exercises: `liftCount` is 0 and `tenthPoundsLifted` is 0. Removing a Strava workout with `DELETE /fitness/workouts/{id}` removes the row; the sync may read it again while it is within 90 days.
+
 ### Not here yet
 
-Strava (each parent connects their own, read by a sync) and the StrongLifts import come in a later change in this package.
+The import of a CSV by the household's own template comes in a later change in this package.

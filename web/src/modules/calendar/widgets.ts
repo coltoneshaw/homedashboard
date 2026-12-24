@@ -1,5 +1,16 @@
-import { defineSheet, defineWidget, fieldSettings, noSettings } from '@/shared/board';
+import { addDays } from '@/lib/dates';
+import {
+  defineSheet,
+  defineWidget,
+  fieldSettings,
+  moduleSettingsQuery,
+  noSettings,
+  tileRead,
+} from '@/shared/board';
 import { DAY, FULL, MONTH, TIMER, WEEK, WEEK_FULL } from './calendarBoardIds';
+import { monthAround, rollingOf } from './calendarViews';
+import { eventsQuery } from './useCalendar';
+import { weatherQuery } from './useWeather';
 import { DayPreview, MonthPreview, WeekPreview } from './CalendarPreviews';
 import { CalendarSheet, DayTile, MonthTile, WeekTile } from './CalendarTiles';
 import { TimerPreview, TimerTile } from './TimerTile';
@@ -27,6 +38,7 @@ export const dayWidget = defineWidget({
   }),
   Preview: DayPreview,
   emptyState: noEvents,
+  reads: (_settings, now) => [tileRead(eventsQuery(now.today, now.today))],
   Component: DayTile,
 });
 
@@ -37,6 +49,7 @@ export const weekWidget = defineWidget({
   parse: noSettings,
   Preview: WeekPreview,
   emptyState: noEvents,
+  reads: (_settings, now) => [tileRead(eventsQuery(now.today, addDays(now.today, 6)))],
   Component: WeekTile,
 });
 
@@ -47,6 +60,16 @@ export const monthWidget = defineWidget({
   parse: noSettings,
   Preview: MonthPreview,
   emptyState: noEvents,
+  // Whichever month a parent chose: both are asked, as the choice is a read too.
+  reads: (_settings, now) => {
+    const month = monthAround(now.today);
+    const rolling = rollingOf(now.today, 0);
+    return [
+      tileRead(moduleSettingsQuery('calendar')),
+      tileRead(eventsQuery(month.from, month.to)),
+      tileRead(eventsQuery(rolling.from, rolling.to)),
+    ];
+  },
   Component: MonthTile,
 });
 
@@ -93,6 +116,7 @@ export const weatherWidget = defineWidget({
     }),
   },
   Preview: WeatherPreview,
+  reads: () => [tileRead(weatherQuery())],
   Component: WeatherTile,
 });
 

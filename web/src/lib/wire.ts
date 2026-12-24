@@ -299,6 +299,24 @@ export interface CalendarEventDetail {
    * and it stops after that many. Left out when it goes on or Repeats is left out.
    */
   repeatCount?: number /* int */;
+  /**
+   * SeenBy is who may see the event, from the rules a parent set on its
+   * calendar, so the screen never reads a rule.
+   */
+  seenBy: CalendarSeenBy;
+}
+/**
+ * CalendarSeenBy is who may see an event: everyone, the parents alone, or
+ * the parents and the people named. A parents' calendar a module locked
+ * reads as parents.
+ */
+export interface CalendarSeenBy {
+  audience: 'everyone' | 'parents' | 'people';
+  /**
+   * PersonIDs are who is named besides the parents, for people: only
+   * people in the family now, in the family's order. Empty otherwise.
+   */
+  personIds: number /* int64 */[];
 }
 /**
  * CalendarGuest is someone invited to an event.
@@ -599,7 +617,9 @@ export interface ChorePerson {
    * CanTick is whether this reader may tick this person's jobs, from the
    * rule the tick route enforces: a parent anyone's, a signed-in kid their
    * own, a screen with nobody signed in anyone's (it asks who first). False
-   * for a service token, a sign-in linked to no person and a locked screen.
+   * for a service token and a sign-in linked to no person. It is who may
+   * tick, not whether the screen is locked: a locked screen answers 423 and
+   * asks for a parent's PIN.
    */
   canTick: boolean;
   /**
@@ -706,6 +726,12 @@ export interface ChoresBoard {
    * this reader.
    */
   isMoreForParents: boolean;
+  /**
+   * DefaultStars is what a new weekly job is worth by the star rules today:
+   * the value a form starts from. The rules themselves are for parents; this
+   * number is not private.
+   */
+  defaultStars: number /* int */;
 }
 /**
  * ChoreTickInput is the request body for ticking a job.
@@ -816,6 +842,68 @@ export interface TodoTickInput {
    * person's page. A signed-in person may name only themselves.
    */
   personId?: number /* int64 */;
+}
+/**
+ * ChoreTripWeek is one week of who does what, after trips: the Travel page's
+ * week strip and who picks up extra.
+ */
+export interface ChoreTripWeek {
+  /**
+   * WeekStart is the Monday of the week, the day asked for snapped to it.
+   */
+  weekStart: string;
+  /**
+   * Days is Monday to Sunday.
+   */
+  days: ChoreTripDay[];
+  /**
+   * Extra is what each stand-in picks up over the week.
+   */
+  extra: ChoreExtra[];
+}
+/**
+ * ChoreTripDay is one day of the week.
+ */
+export interface ChoreTripDay {
+  day: string;
+  /**
+   * Away is the active people away that day; a trip for everyone lists them all.
+   */
+  away: number /* int64 */[];
+  /**
+   * Jobs are the jobs that fall on the day, in job order.
+   */
+  jobs: ChoreWeekJob[];
+}
+/**
+ * ChoreWeekJob is one job on one day.
+ */
+export interface ChoreWeekJob {
+  jobId: number /* int64 */;
+  title: string;
+  /**
+   * OwnerID is the job's owner; left out for a job up for grabs.
+   */
+  ownerId?: number /* int64 */;
+  /**
+   * DoerID is who does it that day after trips; left out when it is excused
+   * or a grab nobody has taken.
+   */
+  doerId?: number /* int64 */;
+  isExcused: boolean;
+  /**
+   * IsHandedOver is true when a trip handed it to DoerID.
+   */
+  isHandedOver: boolean;
+}
+/**
+ * ChoreExtra is the jobs a person does for someone who is away over a week,
+ * and the stars they earn.
+ */
+export interface ChoreExtra {
+  personId: number /* int64 */;
+  jobs: number /* int */;
+  stars: number /* int */;
 }
 
 //////////
@@ -2452,8 +2540,8 @@ export interface HouseSpeaker {
   needsPin: boolean;
 }
 /**
- * HouseCamera is a camera. No picture is sent: the address of a camera never
- * leaves the server.
+ * HouseCamera is a camera. The list carries no picture and no address: the
+ * picture is GET /house/cameras/{id}/snapshot, which the server fetches.
  */
 export interface HouseCamera {
   id: string;
@@ -2590,6 +2678,33 @@ export interface HouseThermostatInput {
  */
 export interface HouseThingInput {
   needsPin: boolean;
+}
+/**
+ * HouseThing is one thing a parent can choose the PIN for, as Admin lists it.
+ */
+export interface HouseThing {
+  id: string;
+  name: string;
+  /**
+   * Kind is what it is.
+   */
+  kind: 'light' | 'scene' | 'speaker' | 'lock' | 'garage' | 'climate';
+  /**
+   * Room is the room's name, for a light or a speaker that has one.
+   */
+  room?: string;
+  needsPin: boolean;
+  /**
+   * IsGone says Home Assistant no longer has it. Its choice is kept, and
+   * is back when it returns; it is not on any screen and cannot be changed.
+   */
+  isGone: boolean;
+}
+/**
+ * HouseThingList is every thing a parent can choose the PIN for.
+ */
+export interface HouseThingList {
+  things: HouseThing[];
 }
 
 //////////
@@ -2929,6 +3044,10 @@ export interface MealRecipeSummary {
    * the recipe has no picture.
    */
   photoUrl?: string;
+  /**
+   * PrepCount is how many get-ahead steps the recipe has.
+   */
+  prepCount: number /* int */;
 }
 /**
  * MealRecipeList is the answer from GET /api/v1/meals/recipes: the recipes
@@ -3028,6 +3147,13 @@ export interface MealPlanPrep {
   atTime?: string;
   personId?: number /* int64 */;
   doneAt?: string;
+  /**
+   * CanTick is whether this reader may tick the step: the who rule alone, the
+   * one PUT /todos/mealPrep/{id}/done applies. A locked screen is not part of
+   * it (the platform answers 423 to a change there), and a bare wall is true,
+   * because the tick then asks which of you.
+   */
+  canTick: boolean;
 }
 /**
  * GiveMealPrep is the body of PUT /api/v1/meals/prep/{id}/person. PersonID is
@@ -3243,6 +3369,15 @@ export interface Module {
  */
 export interface ModuleList {
   modules: Module[];
+  /**
+   * Widgets are the ids of every widget whoever asked may see a tile of,
+   * in module order: the same test GET /boards/{key} leaves tiles out by.
+   * A screen builds a board it has no arrangement for, and offers tiles,
+   * from this list. Every reader sees some widgets, so the server always
+   * sends it; omitempty only keeps it optional in wire.ts until the web
+   * reads it, and the web then makes it required (t511).
+   */
+  widgets?: string[];
 }
 /**
  * ModuleInput is the request body for PUT /api/v1/modules/{id}.

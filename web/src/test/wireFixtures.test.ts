@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import {
   apiToken,
   apiTokenCreated,
@@ -240,6 +240,18 @@ function expectJsonSafe(value: unknown, path: string): void {
 function byName(a: string, b: string): number {
   return a.localeCompare(b);
 }
+
+// These tests build plain data and touch no screen. The shared afterEach in setup.ts resets the
+// board's and the sounds' stores by importing them, which loads the whole screen graph (seconds,
+// more on a busy box) inside the first test's hook and timed it out. Stand-ins make that reset free.
+vi.mock('@/shared/board', () => ({
+  resetBoards: vi.fn(),
+  resetHere: vi.fn(),
+  resetIdle: vi.fn(),
+  resetLeaving: vi.fn(),
+  resetNumbersHidden: vi.fn(),
+}));
+vi.mock('@/shared/sounds', () => ({ resetTimers: vi.fn() }));
 
 describe('wire fixtures', () => {
   it.each(Object.entries(builders))('%s builds a fresh, JSON-safe value each call', (_, build) => {

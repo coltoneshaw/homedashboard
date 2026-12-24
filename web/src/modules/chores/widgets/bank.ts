@@ -29,6 +29,7 @@ export const starBankWidget = defineWidget({
       grabs: [],
       days: [],
       isMoreForParents: false,
+      defaultStars: 1,
     }),
   },
 });

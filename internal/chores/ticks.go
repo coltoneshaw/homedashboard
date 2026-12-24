@@ -358,7 +358,7 @@ func (s *Service) refuseOtherThanOwner(ctx context.Context, jobID int64, on date
 		return err
 	}
 	if d.who != forID {
-		return kit.Invalid("That job is not theirs.")
+		return kit.Invalid(kit.NotYours)
 	}
 	return nil
 }
@@ -389,17 +389,15 @@ func toTodo(j *job, item *wire.ChoreItem, owner int64) home.Todo {
 //
 //   - a service token, and a proxy sign-in linked to nobody, are written down
 //     as nobody (kit.DoneBy refuses them);
-//   - a locked screen changes nothing for anyone but a parent (the platform's
-//     423);
 //   - a screen with nobody signed in may: the tick then asks which of you;
 //   - otherwise kit.ActFor decides: a parent anyone's, a kid their own.
+//
+// Kid lock is not an input. A locked screen answers 423 to a change before
+// the handler runs and the app then asks for a parent's PIN; a row on a locked
+// screen is still one this reader may tick once a parent has said so.
 func canTick(ctx context.Context, credit int64) bool {
-	id := auth.IdentityFrom(ctx)
-	p := id.Principal
-	switch {
-	case p.Kind == auth.KindService, p.Kind == auth.KindSSO && p.PersonID == 0:
-		return false
-	case id.Device != nil && id.Device.LockedAt != nil && !p.Parent():
+	p := auth.From(ctx)
+	if p.Kind == auth.KindService || p.Kind == auth.KindSSO && p.PersonID == 0 {
 		return false
 	}
 	return kit.ActFor(ctx, credit) == nil
