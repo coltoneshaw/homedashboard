@@ -62,7 +62,7 @@ export function DinnerSheet({ subject, onClose }: SheetProperties) {
                   const person = people.find(
                     (each) => each.id === (step.personId ?? day.cookPersonId),
                   );
-                  const words = person ? person.name : 'The cook';
+                  const words = `${person ? person.name : 'The cook'} does it`;
                   return {
                     note: step.note,
                     isDone: step.isDone,

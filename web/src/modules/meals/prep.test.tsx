@@ -139,7 +139,9 @@ describe('get-ahead steps on the dinner sheet', () => {
 
   it('lets a parent hand a step to a person, and back to the cook', async () => {
     const { sent, sheet } = await openSheet('parent');
-    expect(within(sheet).getByRole('button', { name: 'Who does Start' })).toHaveTextContent('Jo');
+    expect(within(sheet).getByRole('button', { name: 'Who does Start' })).toHaveTextContent(
+      'Jo does it',
+    );
     await userEvent.click(within(sheet).getByRole('button', { name: 'Who does Start' }));
     const ask = await screen.findByRole('dialog', { name: 'Start' });
     await userEvent.selectOptions(within(ask).getByRole('combobox', { name: 'Who does it' }), 'Fi');
@@ -151,7 +153,7 @@ describe('get-ahead steps on the dinner sheet', () => {
 
   it('says who does a step and gives a kid no button to change it', async () => {
     const { sheet } = await openSheet('kid', { personId: 3 });
-    expect(within(sheet).getByText('Fi')).toBeVisible();
+    expect(within(sheet).getByText('Fi does it')).toBeVisible();
     expect(within(sheet).queryByRole('button', { name: 'Who does Start' })).toBeNull();
   });
 });
