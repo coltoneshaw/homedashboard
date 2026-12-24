@@ -266,3 +266,32 @@ describe('apiBlob', () => {
     expect(accept).toBe('image/*');
   });
 });
+
+describe('apiBlob, for a route that answers a sound', () => {
+  it('sends the body as JSON, asks for audio/wav and returns the bytes', async () => {
+    let seen: { body: unknown; accept: string | null } | undefined;
+    stubApi({
+      'POST /speech/say': ({ body, headers }) => {
+        seen = { body, accept: headers.get('Accept') };
+        return new Response(new Uint8Array([82, 73, 70, 70]), {
+          headers: { 'Content-Type': 'audio/wav' },
+        });
+      },
+    });
+    const sound = await apiBlob('POST /speech/say', { body: { text: 'Hello.' } });
+    expect(sound.size).toBe(4);
+    expect(seen).toEqual({ body: { text: 'Hello.' }, accept: 'audio/wav' });
+  });
+
+  it.each([
+    { what: 'a page of HTML', type: 'text/html' },
+    { what: 'a picture', type: 'image/png' },
+  ])('refuses $what in place of a sound', async ({ type }) => {
+    stubApi({
+      'POST /speech/say': () => new Response('x', { headers: { 'Content-Type': type } }),
+    });
+    await expect(apiBlob('POST /speech/say', { body: { text: 'Hello.' } })).rejects.toThrow(
+      'The server did not send a sound.',
+    );
+  });
+});

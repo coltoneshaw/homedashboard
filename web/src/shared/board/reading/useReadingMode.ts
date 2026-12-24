@@ -4,7 +4,8 @@ import type { Reading } from '@/shared/ds';
 import { useIsIdle } from '../idle/idleState';
 import { useOpenSheet } from '../useOpenSheet';
 import { readerOf, useSession } from '../useSession';
-import { BUSY_WAIT_MS, useSpeaker } from './speech';
+import { useSpeaker } from './speakerContext';
+import { BUSY_WAIT_MS } from './speech';
 import { useIsSpeechAvailable } from './useIsSpeechAvailable';
 
 /**

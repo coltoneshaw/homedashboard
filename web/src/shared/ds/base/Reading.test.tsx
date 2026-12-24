@@ -45,8 +45,11 @@ describe('the small speaker', () => {
     expect(button).toBeDisabled();
   });
 
-  it('takes a sentence of exactly the most', () => {
-    draw('a'.repeat(MOST_SAID), {});
+  it.each([
+    { what: 'letters', says: 'a'.repeat(MOST_SAID) },
+    { what: 'emoji (two UTF-16 units each, one character)', says: '🙂'.repeat(MOST_SAID) },
+  ])('takes a sentence of exactly the most, in $what', ({ says }) => {
+    draw(says, {});
     expect(screen.getByRole('button', { name: 'Read Feed the dogs' })).toBeInTheDocument();
   });
 });

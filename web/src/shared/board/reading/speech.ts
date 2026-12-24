@@ -1,11 +1,10 @@
-import { createContext, use } from 'react';
 import { ApiError } from '@/lib/api';
 
 /**
 What says a sentence out loud. The only thing the reading mode knows about speech: the real one
 asks the server for a sound and plays it, a test passes one that writes the sentences down.
 
-The real speaker (written when `POST /speech/say` is in routes.ts) does this, and nothing else:
+The real speaker (`webSpeaker`) does this, and nothing else:
 fetch the WAV with `apiBlob('POST /speech/say', { body: { text } })`, then `playBytes` from
 `shared/sounds`. Never an audio element on a blob URL: the page's security policy has no media
 source and blocks it. `playBytes` decodes into the one AudioContext the calendar tones share, and
@@ -43,23 +42,4 @@ export function outcomeOfRefusal(error: unknown): { outcome: SpeechOutcome; wait
       : { outcome: 'busy', waitSeconds: error.retryAfterSeconds };
   }
   return { outcome: 'refused' };
-}
-
-/**
-Says nothing: the speaker a screen has until the server's speech is wired in.
-*/
-const silentSpeaker: Speaker = {
-  speak: (_sentence, onEnd) => {
-    onEnd('refused');
-  },
-  stop: () => undefined,
-};
-
-/**
-What says a sentence on this screen. Whether Read is offered at all is `useSpeechAvailable`.
-*/
-export const SpeakerContext = createContext<Speaker>(silentSpeaker);
-
-export function useSpeaker(): Speaker {
-  return use(SpeakerContext);
 }

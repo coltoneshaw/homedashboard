@@ -9,7 +9,8 @@ import { renderUi } from '@/test/renderUi';
 import { stubApi } from '@/test/stubApi';
 import { moduleList, session } from '@/test/wireFixtures';
 import { resetIdle, setIdle } from '../idle/idleState';
-import { BUSY_WAIT_MS, SpeakerContext } from './speech';
+import { SpeakerContext } from './speakerContext';
+import { BUSY_WAIT_MS } from './speech';
 import type { Speaker, SpeechOutcome } from './speech';
 import { useReadingMode } from './useReadingMode';
 

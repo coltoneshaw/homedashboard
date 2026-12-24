@@ -23,7 +23,8 @@ export interface Reading {
 }
 
 /**
-The most a sentence may be (the server refuses more). A longer one has no speaker.
+The most a sentence may be, in characters (not bytes or UTF-16 units: the server counts what a
+person sees, so an emoji is one). A longer one has no speaker.
 */
 export const MOST_SAID = 160;
 
