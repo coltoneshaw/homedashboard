@@ -1,5 +1,5 @@
 import { Stack } from '@mantine/core';
-import { updateNow, useVersions } from '@/lib/newVersion';
+import { updateNow, useUpdateWords, useVersions } from '@/lib/newVersion';
 import { Button, Text } from '@/shared/ds';
 
 /**
@@ -8,6 +8,7 @@ Admin menu, so "did it update" has an answer. When they differ, Update.
 */
 export function VersionLine() {
   const { page, server } = useVersions();
+  const words = useUpdateWords();
   if (server === undefined) return null;
   const isBehind = page !== undefined && page !== server;
   return (
@@ -20,7 +21,7 @@ export function VersionLine() {
       </Text>
       {isBehind ? (
         <Button kind="soft" size="xs" onClick={updateNow}>
-          Update
+          {words}
         </Button>
       ) : null}
     </Stack>

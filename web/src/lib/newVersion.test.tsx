@@ -11,6 +11,7 @@ import {
   useIsUpdateOverdue,
   useReloadOnNewVersion,
   updateNow,
+  useUpdateWords,
   useVersions,
 } from './newVersion';
 import { isWholeAppReady } from './wholeApp';
@@ -278,19 +279,25 @@ describe('reload on a new version, wherever the reader is', () => {
 });
 
 describe('reload only onto a version whose files came whole', () => {
-  it('waits while the new version is not ready, asking at most every 15 seconds, then reloads', async () => {
-    isReady.mockResolvedValue(false);
+  it('stays on this page while the new version is never ready, trying less and less often', async () => {
+    const tries: number[] = [];
+    isReady.mockImplementation(() => {
+      tries.push(elapsed);
+      return Promise.resolve(false);
+    });
+    let elapsed = 0;
     await open(['2']);
-    for (let step = 0; step < 12; step++) {
+    // Checked every 5 seconds for 20 minutes.
+    while (elapsed < 20 * 60_000) {
+      elapsed += 5000;
       wait(5000);
       await settle();
     }
     expect(reload).not.toHaveBeenCalled();
-    expect(isReady.mock.calls.length).toBeGreaterThanOrEqual(4);
-    expect(isReady.mock.calls.length).toBeLessThanOrEqual(5);
-    expect(isReady).toHaveBeenCalledWith('2');
+    // 15 s, then a minute, then five minutes each time.
+    expect(tries).toEqual([0, 15_000, 75_000, 375_000, 675_000, 975_000]);
     isReady.mockResolvedValue(true);
-    for (let step = 0; step < 4; step++) {
+    for (let step = 0; step < 60; step++) {
       wait(5000);
       await settle();
     }
@@ -324,10 +331,30 @@ describe('reload only onto a version whose files came whole', () => {
     await open(['2'], () => {
       document.dispatchEvent(new Event('keydown'));
     });
-    updateNow();
+    const words = renderHook(() => useUpdateWords());
+    expect(words.result.current).toBe('Update');
+    act(() => {
+      updateNow();
+    });
+    expect(words.result.current).toBe('Getting the update');
     expect(reload).not.toHaveBeenCalled();
     answer?.(true);
     await settle();
+    expect(reload).toHaveBeenCalledOnce();
+  });
+
+  it('Update tapped while tries are spaced out tries again at once', async () => {
+    isReady.mockResolvedValue(false);
+    await open(['2']);
+    wait(5000);
+    await settle();
+    expect(isReady).toHaveBeenCalledTimes(1);
+    isReady.mockResolvedValue(true);
+    act(() => {
+      updateNow();
+    });
+    await settle();
+    expect(isReady).toHaveBeenCalledTimes(2);
     expect(reload).toHaveBeenCalledOnce();
   });
 });

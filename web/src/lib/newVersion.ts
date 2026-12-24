@@ -8,7 +8,13 @@ const CHECK_EVERY = 5000;
 const QUIET_FOR = 30_000;
 const OVERDUE_AFTER = 60_000;
 const ASK_AT_MOST_EVERY = 10_000;
-const PREPARE_AT_MOST_EVERY = 15_000;
+/**
+How long after a try that failed the next one waits, by how many have failed
+in a row: each try can fetch the whole script (2.3 MB) over Wi-Fi, so a new
+server that never serves it whole costs less and less, never more.
+*/
+const LONGEST_WAIT = 300_000;
+const PREPARE_WAITS: readonly number[] = [15_000, 60_000, LONGEST_WAIT];
 
 interface State {
   /**
@@ -24,6 +30,10 @@ interface State {
   True once a reload has waited longer than a minute.
   */
   isOverdue: boolean;
+  /**
+  Update was tapped and the new version is still on its way down.
+  */
+  isGetting: boolean;
 }
 
 /**
@@ -46,22 +56,30 @@ const store: {
   */
   readyFor: string | undefined;
   /**
-  The version being made ready now, and when that last began.
+  The version being made ready now.
   */
   preparing: string | undefined;
-  preparedAt: number | undefined;
+  /**
+  The version the failed tries were for, how many failed in a row, and when
+  the next may start.
+  */
+  failedFor: string | undefined;
+  failures: number;
+  nextTryAt: number | undefined;
   /**
   Update was tapped before the version was ready: reload once it is.
   */
   wantsNow: boolean;
 } = {
-  state: { loaded: stamped(), seen: undefined, isOverdue: false },
+  state: { loaded: stamped(), seen: undefined, isOverdue: false, isGetting: false },
   waitingSince: undefined,
   lastInput: Date.now(),
   askedAt: undefined,
   readyFor: undefined,
   preparing: undefined,
-  preparedAt: undefined,
+  failedFor: undefined,
+  failures: 0,
+  nextTryAt: undefined,
   wantsNow: false,
 };
 const listeners = new Set<() => void>();
@@ -96,9 +114,11 @@ export function resetNewVersion() {
   store.askedAt = undefined;
   store.readyFor = undefined;
   store.preparing = undefined;
-  store.preparedAt = undefined;
+  store.failedFor = undefined;
+  store.failures = 0;
+  store.nextTryAt = undefined;
   store.wantsNow = false;
-  set({ loaded: stamped(), seen: undefined, isOverdue: false });
+  set({ loaded: stamped(), seen: undefined, isOverdue: false, isGetting: false });
 }
 
 /**
@@ -113,7 +133,8 @@ export function noteServerVersion(version: string) {
   }
   if (version === store.state.loaded) {
     store.waitingSince = undefined;
-    set({ ...store.state, seen: undefined, isOverdue: false });
+    store.wantsNow = false;
+    set({ ...store.state, seen: undefined, isOverdue: false, isGetting: false });
     return;
   }
   if (version !== store.state.seen) set({ ...store.state, seen: version, isOverdue: false });
@@ -175,18 +196,30 @@ function isSafe(now: number, writesInFlight: number): boolean {
 Makes the waiting version ready to reload onto (`isWholeAppReady`): the server
 healthy on it twice, a few seconds apart, and its files fetched whole into the
 browser's cache. A reload in the first seconds of a new server, on a shaky
-network, could get the app's script cut short and leave a blank page. One try
-at a time, at most every 15 seconds; a no is tried again later.
+network, could get the app's script cut short and leave a blank page. Until
+then the page stays as it is and keeps working. One try at a time; after a
+no, the next waits 15 seconds, then a minute, then five minutes each time
+(`PREPARE_WAITS`), unless a tap on Update asks for one now.
 */
-function prepare(version: string) {
+function prepare(version: string, isAsked = false) {
   if (store.readyFor === version || store.preparing === version) return;
-  const now = Date.now();
-  if (store.preparedAt !== undefined && now - store.preparedAt < PREPARE_AT_MOST_EVERY) return;
+  if (store.failedFor !== version) {
+    store.failedFor = version;
+    store.failures = 0;
+    store.nextTryAt = undefined;
+  }
+  if (!isAsked && store.nextTryAt !== undefined && Date.now() < store.nextTryAt) return;
   store.preparing = version;
-  store.preparedAt = now;
   void isWholeAppReady(version).then((isReady) => {
     if (store.preparing === version) store.preparing = undefined;
-    if (!isReady || store.state.seen !== version) return;
+    if (store.state.seen !== version) return;
+    if (!isReady) {
+      const wait =
+        PREPARE_WAITS[Math.min(store.failures, PREPARE_WAITS.length - 1)] ?? LONGEST_WAIT;
+      store.failures += 1;
+      store.nextTryAt = Date.now() + wait;
+      return;
+    }
     store.readyFor = version;
     if (store.wantsNow) updateNow();
   });
@@ -204,7 +237,8 @@ export function updateNow() {
   const { seen } = store.state;
   if (seen !== undefined && store.readyFor !== seen) {
     store.wantsNow = true;
-    prepare(seen);
+    if (!store.state.isGetting) set({ ...store.state, isGetting: true });
+    prepare(seen, true);
     return;
   }
   store.wantsNow = false;
@@ -291,4 +325,13 @@ The version this page is and the one the server last said it runs.
 export function useVersions(): { page: string | undefined; server: string | undefined } {
   const s = useSyncExternalStore(subscribe, getState);
   return { page: s.loaded, server: s.seen ?? s.loaded };
+}
+
+/**
+What an Update button says: "Getting the update" once tapped while the new
+version is still on its way down, so a tap is never met with nothing.
+*/
+export function useUpdateWords(): string {
+  const s = useSyncExternalStore(subscribe, getState);
+  return s.isGetting ? 'Getting the update' : 'Update';
 }

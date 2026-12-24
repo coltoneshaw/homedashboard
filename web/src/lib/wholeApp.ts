@@ -53,7 +53,7 @@ async function isWhole(address: string, init: RequestInit): Promise<boolean> {
 Whether a screen may reload onto `version` now: the server has said it runs
 that version and is healthy twice, `SETTLE_FOR` apart, and the new page's
 script and styles have each come down whole once. They are kept for a year
-by the browser (immutable assets), so the reload reads them from its cache
+by the browser (immutable assets), so the reload reads them from its cache,
 instead of over a network that has just been through a server restart. Any
 failure is a no, to be asked again later.
 */
@@ -65,7 +65,9 @@ export async function isWholeAppReady(version: string): Promise<boolean> {
     const files = appFilesOf(await page.text());
     if (files.length === 0) return false;
     for (const file of files) {
-      if (!(await isWhole(file, { cache: 'reload' }))) return false;
+      // From the browser's cache when an earlier try already brought it
+      // whole (the files are immutable), so a try again costs little.
+      if (!(await isWhole(file, { cache: 'default' }))) return false;
     }
     await new Promise((resolve) => setTimeout(resolve, SETTLE_FOR));
     return await isUpAt(version);
