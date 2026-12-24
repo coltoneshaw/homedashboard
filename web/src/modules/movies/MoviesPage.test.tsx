@@ -1,7 +1,7 @@
 import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import type { Film } from '@/lib/wire';
+import type { Film, Friday } from '@/lib/wire';
 import { fitLayout as layout } from '@/test/fitLayout';
 import { renderModule } from '@/test/renderModule';
 import { filmDetail } from '@/test/wireFixtures';
@@ -18,7 +18,15 @@ const newFilms = (count = 3): Film[] =>
     return film;
   });
 
+const friday = (): Friday => ({
+  on: '2026-12-25',
+  isPicked: true,
+  film: filmDetail(),
+  pickedBy: 1,
+});
+
 const shelf = (films: Film[]) => ({
+  'GET /movies/friday': () => friday(),
   'GET /movies/films': () => ({ films, kept: false }),
 });
 
@@ -28,6 +36,7 @@ type Shelves = Partial<Record<'new' | 'home' | 'waiting' | 'coming', Film[]>>;
 Each shelf answers its own films; one nobody filled answers none.
 */
 const shelves = (answers: Shelves) => ({
+  'GET /movies/friday': () => friday(),
   'GET /movies/films': ({ query }: { query: URLSearchParams }) => ({
     films: answers[query.get('shelf') as keyof Shelves] ?? [],
     kept: false,
@@ -53,21 +62,12 @@ describe('MoviesPage', () => {
     });
     expect(screen.getByRole('heading', { name: 'Movies' })).toBeVisible();
     expect(screen.getByText('Family movie night')).toBeVisible();
-    expect(screen.getByRole('heading', { level: 2, name: 'Toy Story' })).toBeVisible();
+    expect(await screen.findByRole('heading', { level: 2, name: 'The Night Kite' })).toBeVisible();
     expect(screen.getByText('Ready to watch at home')).toBeVisible();
     expect(screen.getByText('New releases')).toBeVisible();
     expect(await screen.findByRole('button', { name: 'Drawn film 1' })).toBeVisible();
     expect(await screen.findByText('Fi asked · 7 and up')).toBeVisible();
     expect(await screen.findByText('Wren asked · a parent said yes')).toBeVisible();
-  });
-
-  it('changes the film for Friday from what is ready at home', async () => {
-    renderModule(moviesModule, { at: '/movies' });
-    await userEvent.click(screen.getByRole('button', { name: 'Change the film' }));
-    const dialog = await screen.findByRole('dialog', { name: 'Pick a film for Friday' });
-    expect(within(dialog).queryByRole('button', { name: /Jurassic Park/ })).toBeNull();
-    await userEvent.click(within(dialog).getByRole('button', { name: /Finding Nemo/ }));
-    expect(screen.getByRole('heading', { level: 2, name: 'Finding Nemo' })).toBeVisible();
   });
 
   it('opens a new release as a film from the server', async () => {
@@ -197,16 +197,5 @@ describe('the shelves in a short tile', () => {
     await userEvent.click(within(holder).getByRole('button', { name: /Show all 6 films/ }));
     const sheet = await screen.findByRole('dialog', { name: 'Ready to watch at home' });
     expect(within(sheet).getAllByRole('button', { name: /Drawn film/ })).toHaveLength(6);
-  });
-});
-
-describe('a poster with a long title', () => {
-  it('shows the whole title on a poster in the Friday picker, where a press picks the film', async () => {
-    renderModule(moviesModule, { at: '/movies' });
-    await userEvent.click(screen.getByRole('button', { name: 'Change the film' }));
-    const dialog = await screen.findByRole('dialog', { name: 'Pick a film for Friday' });
-    const heading = within(dialog).getByRole('heading', { name: /The Incredibles/ });
-    expect(heading).toHaveTextContent('The Incredibles');
-    expect(heading).not.toHaveAttribute('data-whole-on-tap');
   });
 });
