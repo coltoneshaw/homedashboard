@@ -24,7 +24,7 @@ import { IconCheck, IconTrash } from '@tabler/icons-react';
 import { useEffect, useId, useRef, useState } from 'react';
 import type { ComponentProps, ReactNode, SyntheticEvent } from 'react';
 import { holdUnsaved } from '@/lib/unsaved';
-import { personColours, touchPx } from '../theme/tokens';
+import { formRowWide, personColours, touchPx } from '../theme/tokens';
 import { PersonAvatar } from '../people/PersonAvatar';
 import classes from './Swatch.module.css';
 import { Icon } from './Icon';
@@ -993,8 +993,8 @@ function GroupInput({ field, value, hasProblem, write }: GroupInputProperties) {
                 type="container"
                 cols={{
                   base: 1,
-                  '24rem': 2,
-                  '40rem': Math.min(
+                  [formRowWide.two]: 2,
+                  [formRowWide.all]: Math.min(
                     4,
                     Math.max(1, askedOf(field, row).filter((each) => each.kind !== 'sets').length),
                   ),
