@@ -4,18 +4,18 @@ Everything a wall screen is drawn with. Screens import from `@/shared/ds` and
 nowhere deeper (lint-enforced), and every part is shown with its usage at
 `/design`.
 
-| Folder      | What is in it                                                                                                                                                                                                                            |
-| ----------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `base/`     | `Button`, `Badge`, `Callout`, `Text`, `Title`, `Panel`: what every screen is built from                                                                                                                                                  |
-| `theme/`    | Tokens, the Mantine theme, presets, the one `ThemedMantine` provider                                                                                                                                                                     |
-| `layout/`   | `WallScreen`, `Tile`, `TileGrid`, `Sheet`, `WallHeader`, `PageBar`, `Dock`, `SchemeToggle`, `Notice`, `ScrollList`                                                                                                                       |
-| `people/`   | `PersonAvatar`, `PersonCard`, `FacePicker`, `PinPad`, `MoreForParents` (says one bit: there is more; a module passes it the flag its list answer carried)                                                                                |
-| `tasks/`    | `TickRow`, `TaskListBlock`                                                                                                                                                                                                               |
-| `lists/`    | `FitList` (every list in a tile), `ListRow`, `RowList`, `CategoryBars`, `rowsForSize`, `countOf`                                                                                                                                         |
-| `calendar/` | `DaySchedule` (a narrow column gets a taller hour and writes a title on two lines with its time), `WeekAgenda` (days wrap into as many columns as hold a whole word), `WeekAhead`, `ComingUp`, `WeekStrip`, `MonthGrid`, `SpendCalendar` |
-| `progress/` | `Segments`, `CountStrip`, `PaceBar`, `MarkRow` (done, missed, caught up, skipped, left out), `Ladder` (a `window` of steps), `Trend` (percentages, or real `values` with a `due` line), `StepList`, `Countdown`, `StarRow`               |
-| `rewards/`  | `StarBank`, `RewardTile`, `SpinWheel`                                                                                                                                                                                                    |
-| `meals/`    | `DinnerBlock`, `MealWeek`, `MealCard`, `DinnerMarks` (the row under a dinner: cook, time, to-dos; wraps whole items), `MealSheet`, `GroceryList`, `StockList`, `DinnerPicker`                                                            |
+| Folder      | What is in it                                                                                                                                                                                                                                                                |
+| ----------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `base/`     | `Button`, `Badge`, `Callout`, `Text`, `Title`, `Panel`: what every screen is built from                                                                                                                                                                                      |
+| `theme/`    | Tokens, the Mantine theme, presets, the one `ThemedMantine` provider                                                                                                                                                                                                         |
+| `layout/`   | `WallScreen`, `Tile`, `TileGrid`, `Sheet`, `WallHeader`, `PageBar`, `Dock`, `SchemeToggle`, `Notice`, `ScrollList`                                                                                                                                                           |
+| `people/`   | `PersonAvatar`, `PersonCard`, `FacePicker`, `PinPad`, `MoreForParents` (says one bit: there is more; a module passes it the flag its list answer carried)                                                                                                                    |
+| `tasks/`    | `TickRow`, `TaskListBlock`                                                                                                                                                                                                                                                   |
+| `lists/`    | `FitList` (every list in a tile), `ListRow`, `RowList`, `CategoryBars`, `rowsForSize`, `countOf`                                                                                                                                                                             |
+| `calendar/` | `DaySchedule` (a narrow column gets a taller hour and writes a title on two lines with its time), `WeekAgenda` (days wrap into as many columns as hold a whole word), `WeekAhead`, `ComingUp`, `WeekStrip`, `MonthGrid`, `SpendCalendar`                                     |
+| `progress/` | `Segments`, `CountStrip`, `PaceBar`, `MarkRow` (done, missed, caught up, skipped, left out), `Ladder` (a `window` of steps), `Trend` (percentages, or real `values` with a `due` line), `ValueBars` (a short history, the latest active), `StepList`, `Countdown`, `StarRow` |
+| `rewards/`  | `StarBank`, `RewardTile`, `SpinWheel`                                                                                                                                                                                                                                        |
+| `meals/`    | `DinnerBlock`, `MealWeek`, `MealCard`, `DinnerMarks` (the row under a dinner: cook, time, to-dos; wraps whole items), `MealSheet`, `GroceryList`, `StockList`, `DinnerPicker`                                                                                                |
 
 ## Rules
 
@@ -344,6 +344,10 @@ yet." Searching within a long list is not built.
 3. Add it to `/design` (`modules/design`) with a usage snippet in `usage.txt`.
    The page's test fails if a part has no snippet.
 4. Test what a person sees, through `test/renderUi`.
+
+## ValueBars
+
+`ValueBars` draws a short history of one number, oldest first. Past bars are outlines and the latest is filled, so the latest reads without its color. Heights are scaled from below the smallest value, not from zero: the smallest bar stands half as tall as the tallest, so a five-pound step on a 245-pound lift shows. That makes a change look bigger than it is, so the caller writes the numbers beside the bars itself (last, next, best). A zero is a line on the floor, equal values stand full height, and a single value is one bar. Screen readers hear one sentence: the label, the values and the unit; with numbers hidden, the label alone.
 
 ## Goals
 

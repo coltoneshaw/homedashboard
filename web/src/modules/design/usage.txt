@@ -57,6 +57,9 @@
 ### Segments
 <Segments total={20} filled={12} label="Read 20 books" />
 
+### ValueBars
+<ValueBars values={[225, 230, 235, 240, 245]} label="Squat, last five" unit="pounds" />
+
 ### CountStrip
 <CountStrip
   label="Jobs this week"

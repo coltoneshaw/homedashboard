@@ -48,6 +48,7 @@ import {
   SchemeToggle,
   ScrollList,
   Segments,
+  ValueBars,
   SpinWheel,
   StarBank,
   StarRow,
@@ -714,6 +715,25 @@ export function DesignPage() {
             >
               <Segments total={20} filled={12} label="Read 20 books" />
               <Segments total={3} filled={1} label="Move 3 a week" color={alex.color} size="lg" />
+            </Specimen>
+            <Specimen
+              name="ValueBars"
+              use="A short history of one number, oldest first, the latest in the active color: a lift's weight over its last five sessions. A zero stands on the floor."
+            >
+              <ValueBars
+                values={[225, 230, 235, 240, 245]}
+                label="Squat, last five"
+                unit="pounds"
+              />
+              <ValueBars values={[245]} label="Deadlift, last one" unit="pounds" />
+              <ValueBars values={[0, 30, 45]} label="Plank, last three" unit="seconds" />
+              <NumbersHiddenContext value={true}>
+                <ValueBars
+                  values={[225, 230, 235, 240, 245]}
+                  label="Squat, last five"
+                  unit="pounds"
+                />
+              </NumbersHiddenContext>
             </Specimen>
             <Specimen
               name="CountStrip"

@@ -1,0 +1,29 @@
+/* Bars stand on one line and share the width; a lone bar keeps a bar's width. */
+.root {
+  display: flex;
+  flex: 1;
+  gap: var(--mantine-spacing-xs);
+  align-items: flex-end;
+  min-height: calc(var(--wall-touch) * 2);
+}
+
+.bar {
+  flex: 1;
+  box-sizing: border-box;
+  max-width: calc(var(--mantine-spacing-xl) * 3);
+  height: var(--bar-height);
+  /* Past bars are outlines and the latest is filled, so it stands out without its color. */
+  background: transparent;
+  border: var(--wall-border-width) solid var(--wall-dimmed);
+  border-radius: var(--mantine-radius-xs) var(--mantine-radius-xs) 0 0;
+
+  &[data-now] {
+    background: var(--wall-active);
+    border-color: var(--wall-active);
+  }
+
+  /* A zero is a line on the floor, so it reads as zero and not as missing. */
+  &[data-zero] {
+    height: calc(var(--wall-border-width) * 2);
+  }
+}
