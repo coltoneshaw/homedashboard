@@ -91,6 +91,9 @@ describe('Seerr users admin', () => {
       },
     });
     expect(await screen.findByText(/Seerr is not connected\./)).toBeVisible();
+    // The sentence is said once: the title says what could not be done.
+    expect(screen.getAllByText(/Seerr is not connected/)).toHaveLength(1);
+    expect(screen.getByText('Could not load Seerr users')).toBeVisible();
     expect(screen.getByRole('link', { name: 'Admin, Integrations' })).toHaveAttribute(
       'href',
       '/admin/integrations',
