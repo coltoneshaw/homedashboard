@@ -80,6 +80,26 @@ type PeopleReader interface {
 	PersonGet(ctx context.Context, id int64) (store.Person, error)
 }
 
+// ActivePerson reads one person and treats a person who is switched off as
+// gone: store.ErrNotFound (wrapped) when there is no such person or they are
+// not active, the person otherwise. Any other error is the database's. The
+// caller words its own refusal for ErrNotFound:
+//
+//	person, err := kit.ActivePerson(ctx, s.deps.DB, id)
+//	if errors.Is(err, store.ErrNotFound) {
+//		return nil, kit.Fail(ctx, s.deps.Log, kit.Invalid("That is not someone in the family."))
+//	}
+func ActivePerson(ctx context.Context, people PeopleReader, id int64) (store.Person, error) {
+	person, err := people.PersonGet(ctx, id)
+	if err != nil {
+		return store.Person{}, fmt.Errorf("kit: read person %d: %w", id, err)
+	}
+	if !person.Active {
+		return store.Person{}, fmt.Errorf("kit: person %d is not active: %w", id, store.ErrNotFound)
+	}
+	return person, nil
+}
+
 // DoneBy answers who to write down for something personID is said to have
 // done: who did it, and who entered it. personID is a field of the write
 // that needs it; 0 names nobody. The answers, checked in this order:

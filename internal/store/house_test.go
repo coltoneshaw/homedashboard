@@ -9,7 +9,7 @@ import (
 )
 
 func init() {
-	registerRoundTrip("81_house", func(ctx context.Context, t *testing.T, db *store.DB) {
+	registerRoundTrip("82_house", func(ctx context.Context, t *testing.T, db *store.DB) {
 		t.Helper()
 		foundationExec(ctx, t, db, `
 			INSERT INTO house_devices (entity_key, kind, name, room_key, room_name, is_on, needs_pin, updated_at)

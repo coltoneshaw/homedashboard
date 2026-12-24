@@ -9,7 +9,6 @@ import (
 	"strconv"
 	"strings"
 	"time"
-	"unicode"
 	"unicode/utf8"
 
 	"github.com/danielgtaylor/huma/v2"
@@ -116,18 +115,9 @@ func (s *Service) list(ctx context.Context, conn *outside.Conn, root, path strin
 	return films, nil
 }
 
-// plainText is a name or title as one line a person reads: control and
-// format characters (newline, tab, bidi overrides, zero width) are dropped,
-// then it is clipped and trimmed.
-func plainText(s string, limit int) string {
-	s = strings.Map(func(r rune) rune {
-		if unicode.IsControl(r) || unicode.Is(unicode.Cf, r) {
-			return -1
-		}
-		return r
-	}, s)
-	return strings.TrimSpace(outside.Clip(s, limit))
-}
+// plainText is kit.PlainTextMax, kept only for mirror.go, which an open pull
+// request is changing; ask.go calls the kit directly.
+func plainText(s string, limit int) string { return kit.PlainTextMax(s, limit) }
 
 // textOK is whether Postgres will keep this text: valid UTF-8 and no NUL.
 func textOK(s string) bool { return utf8.ValidString(s) && !strings.ContainsRune(s, 0) }
