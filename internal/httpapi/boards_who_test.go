@@ -61,7 +61,7 @@ func TestBoardsAreArrangedByWhoMay(t *testing.T) {
 	want("a child", kid, own, true)
 	want("a child", kid, brothers, false)
 	want("a child", kid, "today", false)
-	want("a child", kid, "money", false)
+	want("a child", kid, "calendar", false)
 
 	// The wall with nobody signed in is nobody: it arranges nothing, not
 	// even the page of the person whose face was tapped.

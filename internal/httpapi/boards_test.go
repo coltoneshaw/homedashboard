@@ -130,7 +130,7 @@ func TestBoardSchedule(t *testing.T) {
 		return h
 	}
 	tile := func(id string, s *wire.Schedule) wire.BoardItem {
-		return wire.BoardItem{ID: id, Widget: "x.y", Size: "1x1", Schedule: s}
+		return wire.BoardItem{ID: id, Widget: "chores.mine", Size: "1x1", Schedule: s}
 	}
 	put := func(board *wire.Schedule, items ...wire.BoardItem) *http.Response {
 		return apitest.Do(t, parent, http.MethodPut, "/api/v1/boards/today", wire.BoardInput{Items: items, Schedule: board})

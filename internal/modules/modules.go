@@ -30,6 +30,7 @@ import (
 	"fmt"
 	"log/slog"
 	"slices"
+	"strings"
 	"sync"
 
 	"github.com/danielgtaylor/huma/v2"
@@ -78,9 +79,46 @@ type Module struct {
 	// it at: a test holds the two lists equal. The first is the one its dock
 	// entry opens.
 	Pages []Page
+	// Widgets are the kinds of tile the module brings, each by the id its
+	// manifest gives it, and who may see one on a board: a test holds the
+	// list equal to the manifests through docs/catalogue.json. A tile of a
+	// widget no module lists is shown to the parents alone.
+	Widgets []Widget
 	// Services are the module's backend, in the order they seed and
 	// contribute. Empty for a module that is only screens so far.
 	Services []any
+}
+
+// Widget is one kind of tile, and who may see a tile of it on a board
+// (docs/visibility.md, "Tiles"). GET /boards/{key} leaves out every tile
+// whoever asks may not see, so a screen never draws one it would only be
+// refused.
+type Widget struct {
+	// ID is the widget's id in its manifest: "money.used".
+	ID string
+	// Seen is the Path of a page, of any module: a tile of this widget is
+	// shown to whoever may open that page, so the page's rule decides.
+	// Empty for a widget shown to everyone who sees the board. A widget the
+	// frontend marks isParentsOnly has one; a test holds the two equal.
+	Seen string
+}
+
+// open lists widgets that are shown to everyone who sees their board.
+func open(ids ...string) []Widget {
+	out := make([]Widget, 0, len(ids))
+	for _, id := range ids {
+		out = append(out, Widget{ID: id})
+	}
+	return out
+}
+
+// seenOn lists widgets that are shown to whoever may open the page at path.
+func seenOn(path string, ids ...string) []Widget {
+	out := open(ids...)
+	for i := range out {
+		out[i].Seen = path
+	}
+	return out
 }
 
 // DevVersion is the version a build made without a release carries.
@@ -188,17 +226,20 @@ func (m Module) PageThings() []home.Thing {
 func (m Module) PagesFor(sight kit.Sight) []string {
 	paths := make([]string, 0, len(m.Pages))
 	for _, p := range m.Pages {
-		if p.ParentsOrWallOnly {
-			if sight.Parent() || sight.Wall() {
-				paths = append(paths, p.Path)
-			}
-			continue
-		}
-		if m.Core || sight.Can(!p.Closed, m.pageChain(p)...) || m.kidMaySee(sight, p) {
+		if m.opens(sight, p) || !p.ParentsOrWallOnly && m.kidMaySee(sight, p) {
 			paths = append(paths, p.Path)
 		}
 	}
 	return paths
+}
+
+// opens is whether a viewer may open a page as it is, not counting a
+// child's own screen at it.
+func (m Module) opens(sight kit.Sight, p Page) bool {
+	if p.ParentsOrWallOnly {
+		return sight.Parent() || sight.Wall()
+	}
+	return m.Core || sight.Can(!p.Closed, m.pageChain(p)...)
 }
 
 // kidMaySee is whether a child signed in as themselves is let open a page
@@ -249,6 +290,10 @@ type Registry struct {
 	// stopped at the same moment.
 	mu      sync.Mutex
 	running map[string]bool
+
+	// widgets is who may see a tile of each widget, by its id. It is made
+	// once, in Of, and only read after.
+	widgets map[string]seenBy
 }
 
 // StandIns is what the server needs to send each integration that has a
@@ -273,21 +318,25 @@ func New(deps home.Deps) *Registry {
 			ID: "today", Name: "Today", About: "The main page of the wall.", Core: true,
 			Pages:    []Page{{Path: "/today"}},
 			Services: []any{today.New(deps.For("today"))},
+			Widgets:  open("today.leave", "today.plan"),
 		},
 		{
 			ID: "calendar", Name: "Calendar", About: "Everyone's day and the week ahead.",
 			Pages:    []Page{{Path: "/calendar"}},
 			Services: []any{calendar.New(deps.For("calendar")), weather.New(deps.For("calendar"))},
+			Widgets:  open("calendar.day", "calendar.week", "calendar.month", "calendar.weather", "calendar.timer"),
 		},
 		{
 			ID: "chores", Name: "Chores", About: "Jobs, stars and what is up for grabs.",
 			Pages:    []Page{{Path: "/chores"}},
 			Services: []any{chores.New(deps.For("chores")), rewards.New(deps.For("chores"))},
+			Widgets:  open("chores.race", "chores.person", "chores.bank", "chores.grabs", "chores.rewards", "chores.mine", "chores.stars", "chores.week"),
 		},
 		{
 			ID: "meals", Name: "Meals", About: "Dinner tonight, the week's plan and what is in stock.",
 			Pages:    []Page{{Path: "/meals"}, {Path: "/stock", Key: "stock", Name: "What we have", Under: "/meals"}},
 			Services: []any{meals.New(deps.For("meals"))},
+			Widgets:  open("meals.tonight", "meals.week", "meals.days", "meals.groceries", "meals.stock"),
 		},
 		{
 			ID: "goals", Name: "Goals", About: "The year's goals, the Sunday reset and the family's word.",
@@ -297,15 +346,18 @@ func New(deps home.Deps) *Registry {
 				{Path: "/goals/:personId?"},
 			},
 			Services: []any{goals.New(deps.For("goals")), year.New(deps.For("goals"))},
+			Widgets:  append(seenOn("/money", "goals.money"), open("goals.year", "goals.goal", "goals.kept", "goals.mine", "goals.record", "goals.history", "goals.pace", "goals.people", "goals.steps", "goals.about", "goals.summary", "goals.note", "goals.streaks", "goals.dates", "goals.all", "goals.due", "goals.activity")...),
 		},
 		{
 			ID: "house", Name: "House", About: "Lights, doors and the rest of the house.",
-			Pages: []Page{{Path: "/house"}},
+			Pages:   []Page{{Path: "/house"}},
+			Widgets: open("house.lights", "house.scenes", "house.speakers", "house.cameras", "house.around"),
 		},
 		{
 			ID: "movies", Name: "Movies", About: "What to watch on family night.",
 			Pages:    []Page{{Path: "/movies"}},
 			Services: []any{movies.New(deps.For("movies"))},
+			Widgets:  open("movies.friday", "movies.search", "movies.home", "movies.new", "movies.waiting", "movies.coming"),
 		},
 		{
 			ID: "money", Name: "Money", About: "The budget as shares, and what is waiting for a yes.",
@@ -314,15 +366,18 @@ func New(deps home.Deps) *Registry {
 			// on the page or on that screen decides.
 			Pages:    []Page{{Path: "/money", Closed: true, KidName: "A child's own Money screen"}},
 			Services: []any{money.New(deps.For("money"))},
+			Widgets:  append(seenOn("/money", "money.used", "money.days", "money.budget", "money.spending", "money.went", "money.savings", "money.year"), open("money.kidGoal", "money.kidSpending", "money.kidStreak", "money.kidDays", "money.kidClimb", "money.kidKept", "money.kidFamily", "money.kidBuys", "money.kidLast")...),
 		},
 		{
 			ID: "me", Name: "People", About: "Each person's own page and to-dos.", Core: true,
 			Pages:    []Page{{Path: "/me/:personId"}},
 			Services: []any{tasks.New(deps.For("me"))},
+			Widgets:  open("me.person", "me.day", "me.next", "me.todos"),
 		},
 		{
 			ID: "basics", Name: "Basic tiles", About: "Tiles a parent fills in: a note, a countdown, a number, progress, news headlines and stock prices.",
 			Services: []any{feeds.New(deps.For("basics"))},
+			Widgets:  open("basics.clock", "basics.note", "basics.countdown", "basics.number", "basics.progress", "basics.news", "basics.stocks"),
 		},
 		{
 			ID: "idle", Name: "Idle photos", About: "A collage of photos on the wall when nobody is touching it.",
@@ -337,6 +392,7 @@ func New(deps home.Deps) *Registry {
 				{Path: "/design/mockups/money-kids", Key: "money-kids", Name: "Kids' Money mockup", Under: "/design"},
 				{Path: "/design/mockups/phone", Key: "phone", Name: "Phone mockup", Under: "/design"},
 			},
+			Widgets: open("design.about", "design.list", "design.counts", "design.who", "design.needs"),
 		},
 		{
 			ID: "admin", Name: "Admin", About: "These pages.", Core: true,
@@ -356,9 +412,91 @@ func Of(deps home.Deps, list []Module) *Registry {
 	if log == nil {
 		log = slog.New(slog.DiscardHandler)
 	}
-	r := &Registry{deps: deps, list: list, log: log, running: map[string]bool{}}
+	r := &Registry{deps: deps, list: list, log: log, running: map[string]bool{}, widgets: map[string]seenBy{}}
 	r.connect()
+	for _, m := range list {
+		for _, w := range m.Widgets {
+			by := seenBy{everyone: w.Seen == ""}
+			for _, owner := range list {
+				if i := slices.IndexFunc(owner.Pages, func(p Page) bool { return p.Path == w.Seen }); i >= 0 {
+					by.module, by.page = owner, owner.Pages[i]
+				}
+			}
+			// A widget tied to a page nobody has is shown to the parents
+			// alone; a test refuses one.
+			r.widgets[w.ID] = by
+		}
+	}
 	return r
+}
+
+// seenBy is who may see a tile of one widget: everyone who sees the board,
+// or whoever may open one page. A zero page with everyone false is the
+// parents alone.
+type seenBy struct {
+	everyone bool
+	module   Module
+	page     Page
+}
+
+// SeesWidget says whether a viewer may see a tile of this widget on a board
+// (docs/visibility.md, "Tiles"). A parent sees every tile. Anyone else sees
+// a widget shown to everyone, and one tied to a page they may open; a widget
+// no module lists, or one tied to a page that is not there, is for the
+// parents alone. It asks sight.Can, so a no counts toward Kept.
+func (r *Registry) SeesWidget(sight kit.Sight, widget string) bool {
+	if sight.Parent() {
+		return true
+	}
+	by, ok := r.widgets[widget]
+	switch {
+	case !ok:
+		return false
+	case by.everyone:
+		return true
+	case by.page.Path == "":
+		return false
+	}
+	return by.module.opens(sight, by.page)
+}
+
+// SeesBoard says whether a viewer may read and write the board behind a
+// module's page. The board a page draws is keyed by its module's id
+// ("money"), or starts with it ("money.kid.3"): the first is the module's
+// first page's board, seen by whoever may open that page as it is; any
+// other is seen by whoever is sent one of the module's pages, a child's
+// own screen included. A board of a core module, of no module or of a
+// module with no pages is not a page's, and this says yes.
+func (r *Registry) SeesBoard(sight kit.Sight, key string) bool {
+	id, rest, _ := strings.Cut(key, ".")
+	m, ok := r.Find(id)
+	if !ok || m.Core || sight.Parent() {
+		return true
+	}
+	i := slices.IndexFunc(m.Pages, func(p Page) bool { return p.Key == "" })
+	if i < 0 {
+		return true
+	}
+	if rest == "" {
+		return m.opens(sight, m.Pages[i])
+	}
+	return len(m.PagesFor(sight)) > 0
+}
+
+// WidgetsFor lists, in module order, every widget a viewer may see a tile
+// of: GET /modules sends it, so a screen builds a board it has no
+// arrangement for, and the gallery, from the server's answer. It is
+// SeesWidget over every widget a module lists, and nothing else.
+func (r *Registry) WidgetsFor(sight kit.Sight) []string {
+	out := []string{}
+	for _, m := range r.list {
+		for _, w := range m.Widgets {
+			if r.SeesWidget(sight, w.ID) {
+				out = append(out, w.ID)
+			}
+		}
+	}
+	return out
 }
 
 // connect reads what each service offers and puts it where the shared
