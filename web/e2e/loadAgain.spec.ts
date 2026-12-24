@@ -57,8 +57,10 @@ function half(request: http.IncomingMessage, response: http.ServerResponse, faul
     answer.on('end', () => {
       const whole = Buffer.concat(chunks);
       const part = whole.subarray(0, whole.lastIndexOf('(', Math.floor(whole.length / 2)) + 1);
-      const sent =
-        fault === 'parses' ? whole.subarray(0, whole.lastIndexOf(Buffer.from(WHOLE_MARK))) : part;
+      const markAt = whole.lastIndexOf(Buffer.from(WHOLE_MARK));
+      // A build without the mark would pass this case with one byte less.
+      if (fault === 'parses' && markAt === -1) throw new Error('the app script has no whole mark');
+      const sent = fault === 'parses' ? whole.subarray(0, markAt) : part;
       response.writeHead(200, {
         'content-type': 'text/javascript',
         'content-length': String(

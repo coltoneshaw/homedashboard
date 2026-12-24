@@ -107,8 +107,10 @@ async function isWhole(address: string, isEntry: boolean): Promise<boolean> {
 }
 
 function isMarkedAtEnd(body: ArrayBuffer): boolean {
-  const end = new TextDecoder().decode(body.slice(-4 * WHOLE_MARK.length));
-  return end.trimEnd().endsWith(WHOLE_MARK.trim());
+  // The exact last bytes, newlines too: the mark's text is also in the bundle
+  // as a string, so a body cut just after that one must not pass.
+  const end = new TextDecoder().decode(body.slice(-2 * WHOLE_MARK.length));
+  return end.endsWith(WHOLE_MARK);
 }
 
 /**

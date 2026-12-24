@@ -192,6 +192,10 @@ describe('isWholeAppReady', () => {
       change: (s: Server) => (s.script = { body: 'export {};' }),
     },
     {
+      what: 'the script ends on the mark text but not its exact last bytes',
+      change: (s: Server) => (s.script = { body: `export {};${WHOLE_MARK.trimEnd()}` }),
+    },
+    {
       what: 'a compressed script is cut where it still parses',
       change: (s: Server) => (s.script = { body: 'export {};', length: 4, encoding: 'gzip' }),
     },
