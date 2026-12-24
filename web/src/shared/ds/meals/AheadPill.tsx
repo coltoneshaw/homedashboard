@@ -32,7 +32,7 @@ export function AheadPill({ note, isDone, onToggle, isLocked = false }: AheadPil
         size="sm"
         tone="plain"
         leftSection={
-          <Group gap={2} wrap="nowrap">
+          <Group gap="xs" wrap="nowrap">
             {isDone ? <Icon of={IconCheck} size="sm" tone="quiet" label="Done" /> : null}
             <Icon of={IconLock} size="sm" tone="quiet" label="Locked" />
           </Group>
