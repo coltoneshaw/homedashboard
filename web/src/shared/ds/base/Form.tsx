@@ -155,6 +155,23 @@ interface AmountField<Values> extends Shown<Values> {
   scale?: number;
 }
 
+interface DurationField<Values> extends Shown<Values> {
+  /**
+  A length of time typed as minutes and seconds ("9:01") and held as whole seconds in a plain
+  string ("541"), empty when nothing is typed. Plain digits are seconds. Made for a group row.
+  */
+  kind: 'duration';
+  key: KeysOf<Values, string>;
+  label: string;
+  description?: string;
+  isRequired?: boolean;
+  /**
+  The shortest and longest, in seconds.
+  */
+  min: number;
+  max: number;
+}
+
 interface SetsField<Values> extends Shown<Values> {
   /**
   A nested list of rows inside a group row: "Each set", one row per set. Closed, it is a quiet
@@ -188,7 +205,12 @@ interface SetsField<Values> extends Shown<Values> {
   /**
   What one set asks, side by side from 768 wide and stacked below.
   */
-  fields: readonly (AmountField<SetRow> | WordsField<SetRow> | ChoiceField<SetRow>)[];
+  fields: readonly (
+    | AmountField<SetRow>
+    | DurationField<SetRow>
+    | WordsField<SetRow>
+    | ChoiceField<SetRow>
+  )[];
   /**
   The sets to start with when it is opened empty, from the row it sits in: five sets of five
   from a row that says "5 sets, 5 reps". Left out, it opens with none.
@@ -263,6 +285,7 @@ type RowField<Row> =
   | MomentField<Row>
   | ChoiceField<Row>
   | AmountField<Row>
+  | DurationField<Row>
   | SetsField<Row>;
 
 interface GroupBase<Values> extends Shown<Values> {
@@ -349,6 +372,7 @@ export type FormField<Values> =
   | ChoiceField<Values>
   | NumberField<Values>
   | AmountField<Values>
+  | DurationField<Values>
   | SetsField<Values>
   | SwitchField<Values>
   | PeopleField<Values>
@@ -426,6 +450,15 @@ function problemWith<Values>(
       const isInRange = Number.isInteger(Number(text)) && shown >= field.min && shown <= field.max;
       return isInRange ? undefined : `${field.label}: ${String(field.min)} to ${String(field.max)}`;
     }
+    case 'duration': {
+      const text = typeof value === 'string' ? value.trim() : '';
+      if (text === '') return field.isRequired ? `${field.label} is needed` : undefined;
+      if (!/^\d+$/.test(text)) return 'Type minutes and seconds, like 9:01';
+      const seconds = Number(text);
+      return seconds >= field.min && seconds <= field.max
+        ? undefined
+        : `${field.label}: ${clockOfSeconds(field.min)} to ${clockOfSeconds(field.max)}`;
+    }
     case 'sets': {
       const spec = setsOf(field);
       const isWrong = setRowsOf(value).some((set) =>
@@ -497,6 +530,57 @@ The fields of a group that apply to one row.
 */
 function askedOf(spec: GroupSpec, row: GroupRow): readonly FormField<GroupRow>[] {
   return spec.fields.filter((each) => each.isShown?.(row) ?? true);
+}
+
+/**
+Whole seconds as minutes and seconds: 541 is "9:01".
+*/
+function clockOfSeconds(seconds: number): string {
+  return `${String(Math.floor(seconds / 60))}:${String(seconds % 60).padStart(2, '0')}`;
+}
+
+/**
+What the draft holds for what is typed in a duration: whole seconds for "9:01" or plain digits,
+nothing for nothing, and what was typed for anything else so it can be called wrong.
+*/
+function secondsHeldOf(text: string): string {
+  const typed = text.trim();
+  const clock = /^(\d+):([0-5]\d)$/.exec(typed);
+  if (clock?.[1] !== undefined && clock[2] !== undefined) {
+    return String(Number(clock[1]) * 60 + Number(clock[2]));
+  }
+  return typed;
+}
+
+interface DurationInputProperties {
+  field: Omit<DurationField<unknown>, 'key' | 'isShown'>;
+  words: string;
+  error: string | undefined;
+  write: (next: string) => void;
+}
+
+/**
+A length of time typed as "9:01"; what is typed stays as typed until the draft changes from outside.
+*/
+function DurationInput({ field, words, error, write }: DurationInputProperties) {
+  const shownOf = (held: string) => (/^\d+$/.test(held) ? clockOfSeconds(Number(held)) : held);
+  const [typed, setTyped] = useState(() => shownOf(words));
+  const shown = secondsHeldOf(typed) === words ? typed : shownOf(words);
+  return (
+    <TextInput
+      label={field.label}
+      description={field.description}
+      required={field.isRequired === true}
+      inputMode="numeric"
+      placeholder="m:ss"
+      value={shown}
+      error={error}
+      onChange={(event) => {
+        setTyped(event.currentTarget.value);
+        write(secondsHeldOf(event.currentTarget.value));
+      }}
+    />
+  );
 }
 
 interface AmountInputProperties {
@@ -1161,6 +1245,9 @@ function FieldInput<Values>({ field, draft, error, onChange }: FieldInputPropert
     }
     case 'amount': {
       return <AmountInput field={field} words={words} error={error} write={write} />;
+    }
+    case 'duration': {
+      return <DurationInput field={field} words={words} error={error} write={write} />;
     }
     case 'sets': {
       return (

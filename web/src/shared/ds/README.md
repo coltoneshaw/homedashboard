@@ -211,7 +211,7 @@ screen follows.
 
 `Form` draws one input per field, and a field's `kind` picks the input. The
 kinds are text, textarea, secret, color, date, time, select, number, switch,
-people, choices, amount, sets and group. A date is `YYYY-MM-DD` and a time `HH:MM`, both plain
+people, choices, amount, duration, sets and group. A date is `YYYY-MM-DD` and a time `HH:MM`, both plain
 strings. A `select` takes a `description` line under its label and
 `isDisabled` for a choice that is shown and cannot be changed yet (the line
 says why); the form's `fieldErrors` put a sentence on a plain or a searchable
@@ -260,6 +260,10 @@ power of ten) is for a wire that holds tenths or hundredths as integers: the
 draft holds the number times the scale and the person sees it divided, so
 `scale: 10` shows 250 lb for `"2500"` and holds `"2550"` for 255. What is
 typed keeps its point ("12.") until the draft changes from outside.
+
+**A duration** (`kind: 'duration'`) is a length of time typed as "9:01" and held
+as whole seconds in a string ("541"), empty when nothing is typed; plain digits
+are seconds, and `min` and `max` are in seconds.
 
 **Each set** (`kind: 'sets'`) is a nested list inside a row: a quiet button
 (`label`, "Each set") until it is opened, then one row for each set, named

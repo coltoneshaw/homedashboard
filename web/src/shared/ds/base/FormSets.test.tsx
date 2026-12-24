@@ -7,13 +7,13 @@ import { Form } from './Form';
 import type { FormField } from './Form';
 
 type Set = Record<'reps' | 'weight', string>;
-type Lift = { name: string; reps: string; weight: string; sets: Set[] };
+type Lift = { name: string; reps: string; weight: string; time: string; sets: Set[] };
 interface Workout {
   lifts: Lift[];
 }
 
 const blankSet: Set = { reps: '', weight: '' };
-const blank: Lift = { name: '', reps: '', weight: '', sets: [] };
+const blank: Lift = { name: '', reps: '', weight: '', time: '', sets: [] };
 
 const fields: readonly FormField<Workout>[] = [
   {
@@ -28,6 +28,7 @@ const fields: readonly FormField<Workout>[] = [
     fields: [
       { kind: 'text', key: 'name', label: 'Lift' },
       { kind: 'amount', key: 'reps', label: 'Reps', min: 1, max: 99 },
+      { kind: 'duration', key: 'time', label: 'Time', min: 1, max: 3600 },
       { kind: 'amount', key: 'weight', label: 'Weight', min: 0, max: 1000, unit: 'lb', scale: 10 },
       {
         kind: 'sets',
@@ -72,7 +73,7 @@ function setup(lifts: Lift[]) {
   return { onSubmit, last: () => seen.at(-1)?.lifts };
 }
 
-const squat: Lift = { name: 'Squat', reps: '5', weight: '2500', sets: [] };
+const squat: Lift = { name: 'Squat', reps: '5', weight: '2500', time: '', sets: [] };
 
 describe('an amount in a group row', () => {
   it('shows what the wire holds as the person thinks of it, with its unit', () => {
@@ -183,6 +184,37 @@ describe('a row that opens a list of sets', () => {
     const { onSubmit } = setup([{ ...squat, sets: [{ reps: '500', weight: '2500' }] }]);
     await userEvent.click(screen.getByRole('button', { name: 'Save' }));
     expect(await screen.findAllByText('Reps: 1 to 99')).not.toHaveLength(0);
+    expect(onSubmit).not.toHaveBeenCalled();
+  });
+});
+
+describe('a duration in a group row', () => {
+  it('shows held seconds as minutes and seconds', () => {
+    setup([{ ...squat, time: '541' }]);
+    expect(screen.getByRole('textbox', { name: 'Time' })).toHaveValue('9:01');
+  });
+
+  it.each([
+    { name: 'minutes and seconds as seconds', typed: '9:01', held: '541' },
+    { name: 'plain digits as seconds', typed: '90', held: '90' },
+    { name: 'nothing as empty', typed: '', held: '' },
+  ])('holds $name', async ({ typed, held }) => {
+    const { last } = setup([{ ...squat, time: '60' }]);
+    const box = screen.getByRole('textbox', { name: 'Time' });
+    await userEvent.clear(box);
+    if (typed !== '') await userEvent.type(box, typed);
+    expect(box).toHaveValue(typed);
+    expect(last()?.[0]?.time).toBe(held);
+  });
+
+  it.each([
+    { name: 'words', time: 'soon', says: 'Type minutes and seconds, like 9:01' },
+    { name: 'seconds over 59', time: '9:75', says: 'Type minutes and seconds, like 9:01' },
+    { name: 'more than the most', time: '3601', says: 'Time: 0:01 to 60:00' },
+  ])('says $name is wrong on send, and sends nothing', async ({ time, says }) => {
+    const { onSubmit } = setup([{ ...squat, time }]);
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+    expect(await screen.findByText(says)).toBeVisible();
     expect(onSubmit).not.toHaveBeenCalled();
   });
 });
