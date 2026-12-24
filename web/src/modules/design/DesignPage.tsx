@@ -193,14 +193,14 @@ type SetDraft = Record<'reps' | 'weight', string>;
 type LiftDraft = Record<'lift' | 'sets' | 'reps' | 'weight', string> & { each: SetDraft[] };
 
 interface ScreenDraft {
-  colour: string;
+  color: string;
   kind: string;
 }
 
 const screenFields: readonly FormField<ScreenDraft>[] = [
   {
     kind: 'color',
-    key: 'colour',
+    key: 'color',
     label: 'Color',
     swatches: personColours.slice(0, 4).map((one) => one.value),
     taken: [{ color: personColours[0].value, name: 'Alex' }],
@@ -452,7 +452,7 @@ export function DesignPage() {
   });
   const [isBarOn, setBarOn] = useState(false);
   const [screen, setScreen] = useState<ScreenDraft>({
-    colour: personColours[1].value,
+    color: personColours[1].value,
     kind: 'wall',
   });
   const [plant, setPlant] = useState<PlantDraft>({

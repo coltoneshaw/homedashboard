@@ -23,7 +23,7 @@ import { IconCheck, IconTrash } from '@tabler/icons-react';
 import { useEffect, useId, useRef, useState } from 'react';
 import type { ComponentProps, ReactNode, SyntheticEvent } from 'react';
 import { holdUnsaved } from '@/lib/unsaved';
-import { formRowWide, personColours, touchPx } from '../theme/tokens';
+import { formRowWide, personColours, surfaces, touchPx } from '../theme/tokens';
 import { PersonAvatar } from '../people/PersonAvatar';
 import classes from './Swatch.module.css';
 import { Icon } from './Icon';
@@ -1409,13 +1409,20 @@ function FieldInput<Values>({
                       if (!isTaken) write(hex);
                     }}
                   >
-                    <ColorSwatch color={hex} size={touchPx - SWATCH_GAP} className={classes['dot']}>
-                      {isTaken ? (
-                        <span aria-hidden="true" className={classes['owner']}>
-                          {owner.slice(0, 1).toUpperCase()}
-                        </span>
-                      ) : null}
-                    </ColorSwatch>
+                    <ColorSwatch
+                      color={hex}
+                      size={touchPx - SWATCH_GAP}
+                      className={classes['dot']}
+                    />
+                    {isTaken ? (
+                      <span
+                        aria-hidden="true"
+                        className={classes['owner']}
+                        style={{ color: surfaces.light.text }}
+                      >
+                        {owner.slice(0, 1).toUpperCase()}
+                      </span>
+                    ) : null}
                   </UnstyledButton>
                 );
               })}
@@ -1479,9 +1486,33 @@ function FieldInput<Values>({
         );
         return (
           <Input.Wrapper label={field.label} description={field.description} error={error}>
-            <Group mt="xs" gap="sm" grow wrap="wrap" role="radiogroup" aria-label={field.label}>
-              {things.map((one) => {
+            <Group
+              mt="xs"
+              gap="sm"
+              grow
+              wrap="wrap"
+              role="radiogroup"
+              aria-label={field.label}
+              aria-disabled={field.isDisabled === true || undefined}
+              onKeyDown={(event) => {
+                const step = ARROWS[event.key];
+                if (step === undefined || things.length === 0 || field.isDisabled === true) return;
+                event.preventDefault();
+                // With nothing picked, the first arrow goes to the first or the last choice.
+                const at = things.findIndex((one) => one.value === words);
+                const first = step > 0 ? 0 : things.length - 1;
+                const next = at === -1 ? first : (at + step + things.length) % things.length;
+                const value = things[next]?.value;
+                if (value === undefined) return;
+                write(value);
+                event.currentTarget.querySelectorAll<HTMLElement>('[role="radio"]')[next]?.focus();
+              }}
+            >
+              {things.map((one, index) => {
                 const isPicked = one.value === words;
+                // One tab stop: the picked choice, or the first when none is.
+                const isStop =
+                  isPicked || (index === 0 && things.every((other) => other.value !== words));
                 return (
                   <Panel
                     key={one.value}
@@ -1489,6 +1520,8 @@ function FieldInput<Values>({
                     type="button"
                     role="radio"
                     aria-checked={isPicked}
+                    disabled={field.isDisabled === true}
+                    tabIndex={isStop ? 0 : -1}
                     kind={isPicked ? 'accent' : 'outlined'}
                     p="sm"
                     className={classes['big']}
@@ -1501,7 +1534,7 @@ function FieldInput<Values>({
                         <Icon of={one.icon} size="lg" tone={isPicked ? 'active' : 'inherit'} />
                       ) : null}
                       <Text kind={isPicked ? 'strong' : 'body'}>{one.label}</Text>
-                      {isPicked ? <Icon of={IconCheck} tone="active" /> : null}
+                      {isPicked ? <Icon of={IconCheck} /> : null}
                     </Group>
                   </Panel>
                 );

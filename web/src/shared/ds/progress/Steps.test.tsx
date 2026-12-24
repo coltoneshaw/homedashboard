@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+import path from 'node:path';
 import { screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import { renderUi } from '@/test/renderUi';
@@ -19,5 +21,14 @@ describe('Steps', () => {
     renderUi(<Steps labels={labels} at={1} />);
     expect(screen.queryByRole('tablist')).toBeNull();
     expect(screen.queryByRole('button')).toBeNull();
+  });
+
+  it('lets a long step name wrap instead of cutting it', () => {
+    renderUi(<Steps labels={['Code', 'A very long name of a step']} at={1} />);
+    const label = screen.getAllByText('A very long name of a step')[0];
+    expect(label?.closest('li')).not.toBeNull();
+    expect(
+      readFileSync(path.join(process.cwd(), 'src/shared/ds/progress/Steps.module.css'), 'utf8'),
+    ).not.toMatch(/nowrap|ellipsis/);
   });
 });

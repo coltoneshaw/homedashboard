@@ -80,7 +80,7 @@
 <StepList steps={[{ id: 1, label: 'Pick a date', state: 'done' }, { id: 2, label: 'Book the hall', state: 'next' }]} label="Plan the party" limit={3} />
 
 ### Form, colors and big choices
-{ kind: 'color', key: 'colour', label: 'Color', swatches: personColours.map((one) => one.value), taken: [{ color: alex.color, name: 'Alex' }] }
+{ kind: 'color', key: 'color', label: 'Color', swatches: personColours.map((one) => one.value), taken: [{ color: alex.color, name: 'Alex' }] }
 { kind: 'select', key: 'kind', label: 'What it is', isBig: true, options: [{ value: 'wall', label: 'Wall or tablet', icon: IconDeviceDesktop }, { value: 'browser', label: 'Phone', icon: IconDeviceMobile }] }
 
 ### Steps and FlowBar
