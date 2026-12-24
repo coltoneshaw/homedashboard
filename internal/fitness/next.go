@@ -294,6 +294,9 @@ type nextAfterInput struct{ Body wire.FitnessNextAfterInput }
 
 type nextAfterOutput struct{ Body wire.FitnessNextAfter }
 
+// nextAfter answers for the form that logs a workout, so it follows the rules
+// of a write: a kid-locked screen answers 423 (the PIN prompt covers it and the
+// logging together) and a read-only token 403. It is not EvenLocked on purpose.
 func (s *Service) nextAfter(ctx context.Context, in *nextAfterInput) (*nextAfterOutput, error) {
 	fail := func(err error) (*nextAfterOutput, error) { return nil, kit.Fail(ctx, s.deps.Log, err) }
 	b := in.Body
