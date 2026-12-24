@@ -78,13 +78,33 @@ describe('api', () => {
       says: 'The list could not be read.',
     },
     {
-      what: 'a 404 that is not JSON keeps its status line',
+      what: 'a 404 that is not JSON',
       response: () => new Response('nope', { status: 404, statusText: 'Not Found' }),
-      says: '404 Not Found',
+      says: 'That did not work.',
+    },
+    {
+      what: 'a 413 with an HTML body',
+      response: () =>
+        new Response('<h1>413 Payload Too Large</h1>', {
+          status: 413,
+          statusText: 'Payload Too Large',
+          headers: { 'Content-Type': 'text/html' },
+        }),
+      says: 'That did not work.',
     },
   ])('says, for $what: $says', async ({ response, says }) => {
     stubApi({ 'GET /health': response });
     await expect(api('GET /health')).rejects.toThrow(says);
+  });
+
+  it('keeps the status on the error for code, never in the sentence', async () => {
+    stubApi({
+      'GET /health': () => new Response('nope', { status: 413, statusText: 'Payload Too Large' }),
+    });
+    await expect(api('GET /health')).rejects.toMatchObject({
+      status: 413,
+      message: 'That did not work.',
+    });
   });
 });
 

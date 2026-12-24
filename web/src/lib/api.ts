@@ -93,6 +93,12 @@ What a failed tile says when the server sent no sentence of its own.
 */
 const SERVER_SILENT = 'The server did not answer.';
 
+/**
+What a refused request says when the server sent no sentence ("404 Not Found" is not for the
+family). The status stays on the ApiError, for code.
+*/
+const REFUSED_SILENT = 'That did not work.';
+
 function isServerFault(status: number): boolean {
   return status >= 500;
 }
@@ -104,9 +110,7 @@ field message, then the detail, then the title, then the status line.
 async function problemMessage(response: Response): Promise<string> {
   // A gateway or a crashed server answers in its own words ("502 Bad Gateway", an HTML page):
   // the family reads one plain sentence, never the status line.
-  const fallback = isServerFault(response.status)
-    ? SERVER_SILENT
-    : `${String(response.status)} ${response.statusText}`.trim();
+  const fallback = isServerFault(response.status) ? SERVER_SILENT : REFUSED_SILENT;
   try {
     const body: unknown = await response.json();
     if (!isProblem(body)) return fallback;
