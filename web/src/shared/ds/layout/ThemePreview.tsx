@@ -33,7 +33,10 @@ export function ThemePreview({ preset, scheme }: ThemePreviewProperties) {
       inert
       aria-hidden
       p="md"
-      style={{ background: scheme === 'light' ? preset.ground : 'var(--mantine-color-body)' }}
+      style={{
+        background: scheme === 'light' ? preset.ground : 'var(--mantine-color-body)',
+        color: 'var(--mantine-color-text)',
+      }}
     >
       {root ? (
         <MantineProvider

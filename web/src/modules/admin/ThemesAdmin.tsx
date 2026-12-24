@@ -223,6 +223,7 @@ export function ThemesAdmin() {
                 rows={drawn}
                 rowKey={(preset) => preset.key}
                 minWidth={720}
+                isStacking
                 actions={(preset, index) => (
                   <>
                     {index === 0 || customOf(preset.key)?.isCustom === true ? null : (
