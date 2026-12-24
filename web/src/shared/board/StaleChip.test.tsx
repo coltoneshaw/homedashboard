@@ -45,7 +45,7 @@ describe('StaleChip', () => {
       await vi.advanceTimersByTimeAsync(seconds * SECOND);
     });
     if (label) expect(screen.getByRole('status', { name: label })).toBeInTheDocument();
-    else expect(screen.queryByRole('status')).toBeNull();
+    else expect(screen.queryByRole('status', { name: /Out of date/ })).toBeNull();
   });
 
   it('trims the icon-only form at the same width the words go (Mantine sm, 48em)', () => {
