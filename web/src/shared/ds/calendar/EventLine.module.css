@@ -8,6 +8,11 @@
   text-align: left;
 }
 
+/* A pressed line in a list with room is a touch's height. */
+.line[data-press][data-tall] {
+  min-height: var(--wall-touch);
+}
+
 /* A date that matters: the pale band at the top of its day. */
 .line[data-date] {
   align-items: center;
