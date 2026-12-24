@@ -103,6 +103,22 @@ err = conn.JSON(ctx, outside.Call{
 
 No module imports `net/http` to make a call, reads `os.Getenv`, or builds its own client.
 
+### Hearing that it changed: `IntegrationWatcher`
+
+A module that keeps something of the connection in memory (a picture, a session, a token it traded) lets go of it when a parent changes the integration. It implements `home.IntegrationWatcher` on the service that declares it:
+
+```go
+func (s *Service) IntegrationChanged(ctx context.Context, key string) { s.forget() }
+```
+
+- The platform calls it after a parent's change is kept, never inside the transaction: a setting saved (`PUT /integrations/{key}`), a key typed or cleared (`PUT` and `DELETE /integrations/{key}/secrets/{name}`), an OAuth connection made (`kit.Authorized`) or taken away (`kit.Disconnect`). All through `kit.Changed`. The sync's own status change (an integration that stopped answering) is not one: it is not something a parent did.
+- Only the services of the module that declares the integration are called, never every module. It is called whether the module is switched on or off (a disconnect must be heard either way), which is why the interface is not behind the module gate.
+- It is told the key and nothing else: no setting and no secret. Read what you need through `kit.Connect`.
+- It runs in line, with the request's context and its own deadline of 2 seconds, so a slow module does not hold the parent's save: but only if the watcher **does not block and returns when its context is done**. One that ignores the context holds the request as long as it likes. An error cannot be returned; a panic is logged and ignored. The change stands either way.
+- It is told once the change is kept, whatever a step after the write does: a key typed or cleared (inside `kit.SetSecret` and `kit.ClearSecret`), an OAuth permission saved (`kit.Authorized`, from the first write on), a disconnect, a setting saved. Saving again with nothing changed tells too, which is harmless. A request that is refused before any write tells nobody.
+- It is **not** told of what the platform's own sync does: a refreshed access or refresh token, an integration's status flipping after a check or a failed sync. Nothing a parent changed. The example's test holds this (a sync and a check leave what the module holds alone).
+- **Known gap: one process.** The call is made in the server that took the change. With several copies of the server (issue #266) the others are not told, and keep what they hold until it expires. That is work for the several-copies goal, whose event bus can carry it; a watcher that holds something for long should not rely on being told.
+
 ## 4. Reading one on a timer: `Sync`
 
 Most integrations pull on a timer. The module declares the work and the pace; the platform does everything around it.

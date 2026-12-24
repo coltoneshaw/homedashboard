@@ -140,6 +140,9 @@ func Authorized(ctx context.Context, d home.Deps, key, state, browser, code stri
 	if err != nil {
 		return fmt.Errorf("kit: authorized %s: %w", key, err)
 	}
+	// The permission is kept from here: the module hears of it whatever a
+	// step after this one does.
+	defer Changed(ctx, d, key)
 	// A replacement held from the old grant must not override this one.
 	unlock := d.Outside.LockAccount(account.ID)
 	d.Outside.DropRotated(account.ID)
@@ -170,6 +173,7 @@ func Disconnect(ctx context.Context, d home.Deps, key string, personID int64) er
 		// What the module shows from that person's account is stale.
 		topics = append(topics, integration.Module)
 	}
+	Changed(ctx, d, key)
 	d.Bus.Publish(ctx, events.Event{Type: "integration.changed", Topics: topics})
 	return nil
 }

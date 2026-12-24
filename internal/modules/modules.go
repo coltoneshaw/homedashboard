@@ -626,6 +626,11 @@ func (r *Registry) connect() {
 					src.Integrations = append(src.Integrations, declared[i])
 				}
 			}
+			if v, ok := svc.(home.IntegrationWatcher); ok {
+				// Not behind the module's switch: a disconnect must be heard
+				// whether the module is on or not.
+				src.Watchers = append(src.Watchers, home.ModuleWatcher{Module: m.ID, Watcher: v})
+			}
 			if v, ok := svc.(home.GoalOfferer); ok {
 				offered := v.GoalOffers()
 				for i := range offered {
