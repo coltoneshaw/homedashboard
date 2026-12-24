@@ -5733,6 +5733,31 @@
         ],
         "type": "object"
       },
+      "MealPrepStepIn": {
+        "additionalProperties": false,
+        "properties": {
+          "atTime": {
+            "pattern": "^([01][0-9]|2[0-3]):[0-5][0-9]$",
+            "type": "string"
+          },
+          "daysBefore": {
+            "format": "int64",
+            "maximum": 14,
+            "minimum": 0,
+            "type": "integer"
+          },
+          "text": {
+            "maxLength": 200,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "text",
+          "daysBefore"
+        ],
+        "type": "object"
+      },
       "MealRecipe": {
         "additionalProperties": false,
         "properties": {
@@ -8177,6 +8202,30 @@
             "type": "string"
           }
         },
+        "type": "object"
+      },
+      "SetMealRecipeOurs": {
+        "additionalProperties": false,
+        "properties": {
+          "cookPersonId": {
+            "format": "int64",
+            "minimum": 1,
+            "type": "integer"
+          },
+          "prep": {
+            "items": {
+              "$ref": "#/components/schemas/MealPrepStepIn"
+            },
+            "maxItems": 10,
+            "type": [
+              "array",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "prep"
+        ],
         "type": "object"
       },
       "SetPin": {
@@ -15846,7 +15895,7 @@
     },
     "/meals/recipes/{id}": {
       "get": {
-        "description": "Needs an enrolled device, a signed-in person or a service token.\n\nWith its ingredients, steps and prep steps. servings scales every quantity; left out, it is the recipe's own. An archived recipe is not found.",
+        "description": "Needs an enrolled device, a signed-in person or a service token.\n\nWith its ingredients, steps and prep steps. servings scales every quantity; left out, it is the recipe's own. An archived recipe is not found. The cook and the prep steps are the family's: every reader who may open the recipe is sent them, a kid and a bare wall too.",
         "operationId": "get-meal-recipe",
         "parameters": [
           {
@@ -16017,6 +16066,76 @@
           "Meals"
         ],
         "x-module": "meals"
+      }
+    },
+    "/meals/recipes/{id}/ours": {
+      "put": {
+        "description": "Needs a parent: a parent's PIN, a parent signed in through the proxy, or a service token with the admin scope.\n\nReplaces what the household keeps on a recipe: who usually cooks it and its get-ahead steps, in order. What the body leaves out is cleared, and the steps get new ids. A sync of the recipe leaves both alone. Steps already copied onto planned days are not changed. 404 for a recipe that is gone or put away; 422 for a cook who is not an active person.",
+        "operationId": "set-meal-recipe-ours",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "minimum": 1,
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetMealRecipeOurs"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MealRecipe"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "device": []
+          },
+          {
+            "sso": []
+          },
+          {
+            "serviceToken": []
+          }
+        ],
+        "summary": "Set who cooks a recipe and its get-ahead steps",
+        "tags": [
+          "Meals"
+        ],
+        "x-event": "meals.recipe.ours",
+        "x-module": "meals",
+        "x-topics": [
+          "meals"
+        ]
       }
     },
     "/meals/stock": {

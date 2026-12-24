@@ -40,7 +40,7 @@ test.describe('Today on the seeded family', () => {
         page.getByRole('button', { name: new RegExp(person.name) }).first(),
       ).toBeVisible();
     }
-    // The sample family's fourth person is not on this household's board.
+    // The seeded household has three people; the fourth persona is not on its board.
     await expect(page.getByText('Wren', { exact: true })).toHaveCount(0);
   });
 
