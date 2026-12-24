@@ -560,3 +560,30 @@ describe('Dock with room', () => {
     },
   );
 });
+
+describe('Dock and boards a parent made', () => {
+  it('draws a button item as a button and keeps an isMore item under More', async () => {
+    const user = userEvent.setup();
+    const onPress = vi.fn();
+    renderUi(
+      <Dock
+        active="/today"
+        items={[
+          { to: '/today', label: 'Today', icon: IconSun },
+          { to: '/new-board', label: 'New board', icon: IconTarget, onPress },
+          { to: '/boards/far', label: 'Far board', icon: IconTarget, isMore: true },
+        ]}
+        people={family}
+        isReading={false}
+        onToggleReading={vi.fn()}
+        onTalk={vi.fn()}
+      />,
+    );
+    const dock = screen.getByRole('navigation', { name: 'Screens' });
+    await user.click(within(dock).getByRole('button', { name: /New board/ }));
+    expect(onPress).toHaveBeenCalledOnce();
+    expect(within(dock).queryByRole('link', { name: /Far board/ })).not.toBeInTheDocument();
+    await user.click(within(dock).getByRole('button', { name: /More/ }));
+    expect(await screen.findByRole('link', { name: /Far board/ })).toBeInTheDocument();
+  });
+});

@@ -34,6 +34,15 @@ export interface DockItem {
   How many things on that screen want a look. Drawn as a coral count on the icon.
   */
   count?: number;
+  /**
+  A button, not a screen: tapping it does this and `to` only names it (a
+  parent's New board).
+  */
+  onPress?: () => void;
+  /**
+  Always under More, at any width: the boards past the first few a parent made.
+  */
+  isMore?: boolean;
 }
 
 interface DockPerson {
@@ -176,7 +185,7 @@ or two away. More is there only while something is in it.
 */
 export function Dock({
   active,
-  items,
+  items: given,
   people,
   isReading,
   onToggleReading,
@@ -185,6 +194,8 @@ export function Dock({
   here,
 }: DockProperties) {
   const navigate = useNavigate();
+  const items = given.filter((item) => item.isMore !== true);
+  const always = given.filter((item) => item.isMore === true);
   const nameOf = (id: number | undefined) => people.find((person) => person.id === id)?.name;
   const hereName = nameOf(here?.personId);
   const forName = nameOf(here?.actingForId);
@@ -215,6 +226,7 @@ export function Dock({
   // badge, the name beside the faces): fold again from the start.
   const shape = [
     items.map((item) => `${item.to}:${String(item.count ?? 0)}`).join(' '),
+    String(always.length),
     String(people.length),
     String(forId),
     words,
@@ -270,7 +282,7 @@ export function Dock({
   const hasFolded = (of: number) => step >= of;
   const areLinksQuiet = hasFolded(DOCK_STEPS.quietLinks);
   const visible = items.filter((_, index) => shown.includes(index));
-  const tucked = items.filter((_, index) => !shown.includes(index));
+  const tucked = [...items.filter((_, index) => !shown.includes(index)), ...always];
   const tuckedCount = tucked.reduce((total, item) => total + (item.count ?? 0), 0);
   const tuckedWords = tuckedCount > 0 ? `, ${String(tuckedCount)} to look at` : '';
   const faceSize: 'lg' | 'md' = hasFolded(DOCK_STEPS.smallerFaces) ? 'md' : 'lg';
@@ -368,27 +380,31 @@ export function Dock({
   if (tucked.length > 0)
     menu.push(
       <Stack gap="xs" key="links">
-        {tucked.map((item) => (
-          <Button
-            key={item.to}
-            kind="bare"
-            size="md"
-            justify="start"
-            component={Link}
-            to={item.to}
-            leftSection={<Icon of={item.icon} />}
-            aria-current={item.to === active ? 'page' : undefined}
-            {...((item.count ?? 0) > 0 && {
+        {tucked.map((item) => {
+          const shared = {
+            kind: 'bare',
+            size: 'md',
+            justify: 'start',
+            leftSection: <Icon of={item.icon} />,
+            'aria-current': item.to === active ? 'page' : undefined,
+            ...((item.count ?? 0) > 0 && {
               rightSection: (
                 <Text size="sm" kind="strong">
                   {String(item.count)}
                 </Text>
               ),
-            })}
-          >
-            {item.label}
-          </Button>
-        ))}
+            }),
+          } as const;
+          return item.onPress ? (
+            <Button key={item.to} {...shared} onClick={item.onPress}>
+              {item.label}
+            </Button>
+          ) : (
+            <Button key={item.to} {...shared} component={Link} to={item.to}>
+              {item.label}
+            </Button>
+          );
+        })}
       </Stack>,
     );
   if (hasFolded(DOCK_STEPS.voiceInMore))
@@ -435,20 +451,37 @@ export function Dock({
         data-last={step === DOCK_LAST_STEP || undefined}
       >
         <Group gap="xs" wrap="nowrap" className={pick(classes, 'items')}>
-          {visible.map((item) => (
-            <UnstyledButton
-              key={item.to}
-              component={Link}
-              to={item.to}
-              className={pick(classes, 'item')}
-              aria-current={item.to === active ? 'page' : undefined}
-            >
-              <LinkFace item={item} isQuiet={areLinksQuiet} />
-              {(item.count ?? 0) > 0 ? (
-                <VisuallyHidden>{`, ${String(item.count)} to look at`}</VisuallyHidden>
-              ) : null}
-            </UnstyledButton>
-          ))}
+          {visible.map((item) => {
+            const face = (
+              <>
+                <LinkFace item={item} isQuiet={areLinksQuiet} />
+                {(item.count ?? 0) > 0 ? (
+                  <VisuallyHidden>{`, ${String(item.count)} to look at`}</VisuallyHidden>
+                ) : null}
+              </>
+            );
+            const current = item.to === active ? 'page' : undefined;
+            return item.onPress ? (
+              <UnstyledButton
+                key={item.to}
+                onClick={item.onPress}
+                className={pick(classes, 'item')}
+                aria-current={current}
+              >
+                {face}
+              </UnstyledButton>
+            ) : (
+              <UnstyledButton
+                key={item.to}
+                component={Link}
+                to={item.to}
+                className={pick(classes, 'item')}
+                aria-current={current}
+              >
+                {face}
+              </UnstyledButton>
+            );
+          })}
         </Group>
         <Group ref={controlsReference} gap="sm" wrap="nowrap" className={pick(classes, 'controls')}>
           {hasFolded(DOCK_STEPS.voiceInMore) ? null : (
