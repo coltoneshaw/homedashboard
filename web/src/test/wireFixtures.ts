@@ -1149,6 +1149,8 @@ export function chorePerson(overrides: Partial<ChorePerson> = {}): ChorePerson {
     dueSoFar: 0,
     leftThisWeek: 0,
     leftStars: 0,
+    leftToday: 0,
+    canTick: true,
     jobs: [],
     ...overrides,
   };

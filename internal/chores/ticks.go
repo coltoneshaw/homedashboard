@@ -133,7 +133,7 @@ func (s *Service) tickJob(ctx context.Context, id int64, date dates.Date, named 
 			return err
 		}
 		_, err = insertTick(ctx, tx, tick{
-			JobID: j.ID, PeriodStart: period, PersonID: credit, TickedByID: &enteredBy, TickedOn: date, StarEntryID: entry.ID,
+			JobID: j.ID, PeriodStart: period, PersonID: credit, TickedByID: &enteredBy, TickedOn: date, StarEntryID: entry.ID, Stars: j.Stars,
 		}, s.deps.Clock.Now())
 		return err
 	})
@@ -368,4 +368,26 @@ func toTodo(j *job, item *wire.ChoreItem, owner int64) home.Todo {
 		}
 	}
 	return t
+}
+
+// canTick says whether the reader of this request could tick a job whose
+// stars go to credit. It is the tick route's own rule asked as a yes or no,
+// so the board's canTick and the route agree:
+//
+//   - a service token, and a proxy sign-in linked to nobody, are written down
+//     as nobody (kit.DoneBy refuses them);
+//   - a locked screen changes nothing for anyone but a parent (the platform's
+//     423);
+//   - a screen with nobody signed in may: the tick then asks which of you;
+//   - otherwise kit.ActFor decides: a parent anyone's, a kid their own.
+func canTick(ctx context.Context, credit int64) bool {
+	id := auth.IdentityFrom(ctx)
+	p := id.Principal
+	switch {
+	case p.Kind == auth.KindService, p.Kind == auth.KindSSO && p.PersonID == 0:
+		return false
+	case id.Device != nil && id.Device.LockedAt != nil && !p.Parent():
+		return false
+	}
+	return kit.ActFor(ctx, credit) == nil
 }
