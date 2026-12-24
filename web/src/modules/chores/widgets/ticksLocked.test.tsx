@@ -101,7 +101,7 @@ describe("a sibling's jobs on a person tile", () => {
     {
       what: 'an un-tick',
       status: 403,
-      sentence: 'Only a parent can undo this now.',
+      sentence: 'That tick cannot be taken back.',
       route: 'DELETE /chores/jobs/{id}/done',
       isDone: true,
     },
@@ -130,7 +130,11 @@ describe("a sibling's jobs on a person tile", () => {
                 ? {
                     ...each,
                     canTick: true,
-                    jobs: [isDone ? { ...items.feed, isDone: true, tickId: 7 } : items.feed],
+                    jobs: [
+                      isDone
+                        ? { ...items.feed, isDone: true, canUntick: true, tickId: 7 }
+                        : items.feed,
+                    ],
                   }
                 : each,
             ),
