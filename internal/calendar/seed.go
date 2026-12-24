@@ -12,7 +12,8 @@ import (
 
 // Seed writes the sample calendars: one for Alex and one for Jo, each
 // with an event of its own, one event that is on both, so the wall shows
-// it once with both of them, and Fi's calendar, which is hidden. Nothing is written when calendars are there.
+// it once with both of them, and Fi's calendar, which is hidden. It turns
+// the time-to-leave alert on. Nothing is written when calendars are there.
 func (s *Service) Seed(ctx context.Context, env *seed.Env) error {
 	now := env.Clock.Now()
 	have, err := listFeeds(ctx, env.DB)
@@ -84,7 +85,23 @@ func (s *Service) Seed(ctx context.Context, env *seed.Env) error {
 			return fmt.Errorf("calendar: seed: %w", err)
 		}
 	}
-	return seedSounds(ctx, env, feeds)
+	if err := seedSounds(ctx, env, feeds); err != nil {
+		return err
+	}
+	return seedLeave(ctx, env)
+}
+
+// seedLeave turns the time-to-leave alert on, half an hour before: the
+// seeded events with a place put it up through the day.
+func seedLeave(ctx context.Context, env *seed.Env) error {
+	raw, err := json.Marshal(Settings{LeaveAlert: true, LeaveMinutes: leaveMinutesDefault})
+	if err != nil {
+		return fmt.Errorf("calendar: seed leave: %w", err)
+	}
+	if err := env.DB.ModuleSettingsSet(ctx, ID, raw); err != nil {
+		return fmt.Errorf("calendar: seed leave: %w", err)
+	}
+	return nil
 }
 
 // seedSounds writes the wall's sound settings for the sample calendars:

@@ -65,6 +65,8 @@ A parent's own face in the dock is a second way in: it opens a PIN pad titled wi
 
 A notice has an audience: everyone, or parents only (`kit.ForParents()` when a service raises it). It does not point at a `home.Thing` and `kit.Sees` is not asked; the reader test is the same one, `auth.Principal.Parent()`. The rule is the page's rule: the server never sends a reader a notice they may not see, and a screen never hides what the server sent. The list, the counts the web works out from it, the clear by id (a 404 for a parents-only notice, like an unknown id), the clear by type and subject (everyone's only, still a 204) and the live stream all follow it, and the stream decides at each parents-only event by whoever is signed in on that screen then, not when it opened. A widget never filters by audience. `docs/api.md`, Notices, has the details.
 
+A notice about a thing goes to exactly who may see the thing, or fewer, never wider. Calendar's time-to-leave alert is the case there is: it is for everyone when the wall with nobody signed in may see the event's calendar, and for the parents when the calendar is for anything narrower, named people included, who are then not told (`docs/api.md`, Calendar).
+
 ## What is under it today
 
 | Thing | Listed in Admin | Held by the server |

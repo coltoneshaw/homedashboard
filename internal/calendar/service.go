@@ -6,7 +6,8 @@
 // themselves in Admin. They are read into the module's own tables on a
 // timer (google.go) and served from there, so the wall never waits on
 // Google. An event added, changed or removed here is written to Google
-// first (write.go) and kept only once Google has it.
+// first (write.go) and kept only once Google has it. A job says when it is
+// time to leave for an event with a place (leave.go).
 package calendar
 
 import (

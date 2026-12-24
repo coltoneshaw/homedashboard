@@ -314,3 +314,49 @@ func deleteEventsExcept(ctx context.Context, q store.Querier, feedID int64, refs
 	return store.ExecCount(ctx, q, fmt.Sprintf("delete events gone from calendar feed %d", feedID), `
 		DELETE FROM calendar_events WHERE feed_id = $1 AND outside_ref <> ALL($2::text[])`, feedID, refs)
 }
+
+// leaveUp is a time-to-leave alert that was raised: its notice's subject
+// and the hash of what it said and to whom.
+type leaveUp struct {
+	Subject  string
+	SaidHash string
+}
+
+const leaveUpColumns = `subject, said_hash`
+
+func scanLeaveUp(row store.Row) (leaveUp, error) {
+	var l leaveUp
+	err := row.Scan(&l.Subject, &l.SaidHash)
+	return l, err
+}
+
+// claimLeave records that an alert is raised, and says whether this call
+// recorded it: false when it was already, so only one caller raises it.
+func claimLeave(ctx context.Context, q store.Querier, subject, saidHash string, startsAt, at time.Time) (bool, error) {
+	n, err := store.ExecCount(ctx, q, "claim a calendar leave alert", `
+		INSERT INTO calendar_leave_alerts (subject, said_hash, starts_at, raised_at)
+		VALUES ($1, $2, $3, $4)
+		ON CONFLICT (subject) DO NOTHING`, subject, saidHash, startsAt, at)
+	return n > 0, err
+}
+
+// listLiveLeaves returns the alerts raised for events that have not started.
+func listLiveLeaves(ctx context.Context, q store.Querier, now time.Time) ([]leaveUp, error) {
+	return store.QueryAll(ctx, q, "list calendar leave alerts", scanLeaveUp, `
+		SELECT `+leaveUpColumns+` FROM calendar_leave_alerts
+		WHERE starts_at > $1
+		ORDER BY starts_at, subject`, now)
+}
+
+// deleteLeave forgets one alert, and says whether it was there.
+func deleteLeave(ctx context.Context, q store.Querier, subject string) (bool, error) {
+	n, err := store.ExecCount(ctx, q, "delete a calendar leave alert",
+		`DELETE FROM calendar_leave_alerts WHERE subject = $1`, subject)
+	return n > 0, err
+}
+
+// forgetLeaves forgets the alerts of events that started before a moment.
+func forgetLeaves(ctx context.Context, q store.Querier, before time.Time) error {
+	return store.Exec(ctx, q, "forget calendar leave alerts",
+		`DELETE FROM calendar_leave_alerts WHERE starts_at < $1`, before)
+}
