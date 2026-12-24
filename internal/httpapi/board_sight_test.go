@@ -192,10 +192,16 @@ func TestPuttingBackKeepsWhatTheWriterWasNotSent(t *testing.T) {
 		want   []store.BoardItem
 	}{
 		{"nothing hidden", []store.BoardItem{shown("a", nil)}, nil},
-		{"hidden kept in order", []store.BoardItem{hidden("h1", nil), shown("a", nil), hidden("h2", replaceBy("h1"))},
-			[]store.BoardItem{hidden("h1", nil), hidden("h2", replaceBy("h1"))}},
-		{"a replacement that goes closes up", []store.BoardItem{hidden("h1", replaceBy("a")), shown("a", nil)},
-			[]store.BoardItem{hidden("h1", closeUp())}},
+		{
+			"hidden kept in order",
+			[]store.BoardItem{hidden("h1", nil), shown("a", nil), hidden("h2", replaceBy("h1"))},
+			[]store.BoardItem{hidden("h1", nil), hidden("h2", replaceBy("h1"))},
+		},
+		{
+			"a replacement that goes closes up",
+			[]store.BoardItem{hidden("h1", replaceBy("a")), shown("a", nil)},
+			[]store.BoardItem{hidden("h1", closeUp())},
+		},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
