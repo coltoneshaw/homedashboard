@@ -211,8 +211,10 @@ func (s *Service) regularRoutes(api huma.API) {
 }
 
 func regularWire(r regular) wire.FitnessRegular {
-	out := wire.FitnessRegular{ID: r.ID, PersonID: r.PersonID, Name: r.Name, Kind: r.Kind, HundredthMiles: r.HundredthMiles,
-		Lifts: make([]wire.FitnessRegularLift, 0, len(r.Lifts))}
+	out := wire.FitnessRegular{
+		ID: r.ID, PersonID: r.PersonID, Name: r.Name, Kind: r.Kind, HundredthMiles: r.HundredthMiles,
+		Lifts: make([]wire.FitnessRegularLift, 0, len(r.Lifts)),
+	}
 	for _, l := range r.Lifts {
 		step := l.StepLb
 		out.Lifts = append(out.Lifts, wire.FitnessRegularLift{
