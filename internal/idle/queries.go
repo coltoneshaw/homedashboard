@@ -2,6 +2,7 @@ package idle
 
 import (
 	"context"
+	"math"
 	"time"
 
 	"github.com/coltoneshaw/homedashboard/internal/store"
@@ -62,12 +63,12 @@ const keptPhotoColumns = `asset_id, sort_order, width, height, color, version, f
 
 func scanKeptPhoto(row store.Row) (keptPhoto, error) {
 	var p keptPhoto
-	var x, y *float64
+	var x, y *int
 	if err := row.Scan(&p.AssetID, &p.SortOrder, &p.Width, &p.Height, &p.Color, &p.Version, &x, &y, &p.FocusRead); err != nil {
 		return p, err
 	}
 	if x != nil && y != nil {
-		p.Focused, p.FocusX, p.FocusY = true, *x, *y
+		p.Focused, p.FocusX, p.FocusY = true, float64(*x)/focusScale, float64(*y)/focusScale
 	}
 	return p, nil
 }
@@ -83,10 +84,7 @@ func deleteKeptPhotos(ctx context.Context, q store.Querier) error {
 }
 
 func addKeptPhoto(ctx context.Context, q store.Querier, p keptPhoto) error {
-	var x, y *float64
-	if p.Focused {
-		x, y = &p.FocusX, &p.FocusY
-	}
+	x, y := focusColumns(p.Focused, p.FocusX, p.FocusY)
 	return store.Exec(ctx, q, "keep immich photo", `
 		INSERT INTO idle_immich_photos (`+keptPhotoColumns+`) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)`,
 		p.AssetID, p.SortOrder, p.Width, p.Height, p.Color, p.Version, x, y, p.FocusRead)
@@ -102,11 +100,21 @@ func setFacesRefused(ctx context.Context, q store.Querier, refused bool) error {
 // the photo is still at the checksum it was asked about. Nothing else of the
 // photo changes.
 func setKeptFocus(ctx context.Context, q store.Querier, assetID, version string, x, y float64, focused bool) error {
-	var fx, fy *float64
-	if focused {
-		fx, fy = &x, &y
-	}
+	fx, fy := focusColumns(focused, x, y)
 	return store.Exec(ctx, q, "keep immich photo focus", `
 		UPDATE idle_immich_photos SET focus_x = $3, focus_y = $4, focus_read = true
 		WHERE asset_id = $1 AND version = $2`, assetID, version, fx, fy)
+}
+
+// focusScale is how a focus fraction is kept: in ten-thousandths, a whole
+// number from 0 to 10000, so the schema holds no fraction.
+const focusScale = 10000
+
+// focusColumns is a focus as the two columns hold it, nil for none.
+func focusColumns(set bool, x, y float64) (*int, *int) {
+	if !set {
+		return nil, nil
+	}
+	fx, fy := int(math.Round(x*focusScale)), int(math.Round(y*focusScale))
+	return &fx, &fy
 }
