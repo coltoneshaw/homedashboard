@@ -5,6 +5,7 @@ import { refuse, renderUi, stubApi } from '@/test/renderUi';
 import { AdminPage } from './AdminPage';
 
 const list = {
+  widgets: [],
   modules: [
     {
       id: 'today',
@@ -37,6 +38,7 @@ describe('ModulesAdmin', () => {
   it('switches a module off, and its Admin sections go with it', async () => {
     let isChoresOn = true;
     const kept = () => ({
+      widgets: [],
       modules: list.modules.map((module) =>
         module.id === 'chores' ? { ...module, isEnabled: isChoresOn } : module,
       ),

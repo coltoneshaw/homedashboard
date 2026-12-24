@@ -2,7 +2,7 @@
 
 The family's home dashboard: a wall screen in the living room, the same thing on phones and laptops, and an Admin for the parents. A Go API and a React UI shipped as one binary, with Postgres behind it.
 
-Product documents are under `docs/`: what it has to do (`requirements.md`), how the family uses it (`how-we-use-it.md`), the plan (`plan.md`) and the approved designs (`design/`).
+Product documents are under `docs/`: what it has to do (`requirements.md`), how the family uses it (`how-we-use-it.md`), the plan (`plan.md`) and the approved designs (`design/`). To run the wall on a screen (a Raspberry Pi, a tablet), see `docs/kiosk.md`.
 
 ## Stack
 
@@ -258,6 +258,12 @@ make run MOCK_YNAB=yes MOCK_GOOGLE=yes     # in another shell: the server, rerou
 The stand-in Immich (`MOCK_IMMICH_URL`) has three albums, so Admin's album picker has a list and a fit can be judged: Dashboard (nine pictures, evenly wide, tall and square), Nothing yet (none) and Weekend away (five, four of them portrait).
 
 The real accounts, with the real ids and secrets, live only on the deployed build. The staging build runs on these stand-ins and never holds a real account. A development database never holds one.
+
+## Browsers
+
+The wall is a web app and runs on old tablets as well as the Pi and the touch panel. It runs on Safari 14.1 (iPadOS 14.5) and Chrome 85 or newer, and looks its best on Safari 16.4 and Chrome 111. Between those, a few layouts that size themselves to their tile and a few colors fall back to plainer ones. An iPad stuck on iPadOS 12 or 13, and any browser older than the floor, shows "This browser is too old to show the wall." from `web/index.html` and `web/public/fallback.js` instead of a blank page.
+
+What sets the floor: the build's syntax (class fields and `??=`, Safari 14.1 and Chrome 85) and `web/src/lib/polyfills.ts`, which adds `toSorted`, `toReversed`, `toSpliced`, `findLast`, `findLastIndex`, `at` and `Object.hasOwn` where the browser lacks them. Before using another built-in newer than that floor, add it there with a test, or leave it out. These versions come from browser version tables, not from a test on an old device.
 
 ## Deploying
 

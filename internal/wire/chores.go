@@ -61,6 +61,13 @@ type ChoreItem struct {
 	TickID *int64 `json:"tickId,omitempty"`
 	// CreditID is who got the stars: the owner, or whoever did a grab.
 	CreditID *int64 `json:"creditId,omitempty"`
+	// CanUntick is whether this reader may take the tick back: the same rule
+	// the un-tick route enforces. False for a job that is not done. It is who
+	// and when only: a parent any tick, anyone else the tick's own person
+	// and only on the day it was made; a screen with nobody signed in is
+	// told yes, as it asks who first. Kid lock and spent stars are not part
+	// of it: a locked screen answers 423 and spent stars answer 409.
+	CanUntick bool `json:"canUntick"`
 	// HandedFrom is who the job belongs to, when a trip handed it to the person
 	// it is shown under.
 	HandedFrom *int64 `json:"handedFrom,omitempty"`

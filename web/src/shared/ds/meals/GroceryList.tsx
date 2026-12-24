@@ -10,6 +10,7 @@ import { FitList } from '../lists/FitList';
 import { Notice } from '../layout/Notice';
 import { TickRow } from '../tasks/TickRow';
 import classes from '../layout/fit.module.css';
+import press from '../internal/press.module.css';
 import own from './GroceryList.module.css';
 
 interface GroceryItem {
@@ -109,7 +110,13 @@ export function GroceryList({
     <Group gap="xs" wrap="nowrap">
       {onAdd ? (
         <>
-          <Button kind="family" size="xs" visibleFrom="sm" onClick={onAdd}>
+          <Button
+            kind="family"
+            size="xs"
+            visibleFrom="sm"
+            className={pick(press, 'tall')}
+            onClick={onAdd}
+          >
             Add something
           </Button>
           <IconButton
@@ -122,7 +129,7 @@ export function GroceryList({
         </>
       ) : null}
       {onClear && items.some((item) => item.isGot) ? (
-        <Button kind="quiet" size="xs" onClick={onClear}>
+        <Button kind="quiet" size="xs" className={pick(press, 'tall')} onClick={onClear}>
           Clear ticked
         </Button>
       ) : null}

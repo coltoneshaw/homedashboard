@@ -37,6 +37,19 @@ func init() {
 	})
 }
 
+func init() {
+	registerRoundTrip("92_fitness_edit", func(ctx context.Context, t *testing.T, db *store.DB) {
+		t.Helper()
+		foundationExec(ctx, t, db, `
+			INSERT INTO fitness_workouts (id, person_id, day, kind, title, hundredth_miles, seconds, created_at, note)
+			OVERRIDING SYSTEM VALUE
+			VALUES (9005, (SELECT id FROM people ORDER BY id LIMIT 1), '2026-12-19', 'lift', 'Core', NULL, NULL, $1, 'Felt strong')`, foundationAt)
+		foundationExec(ctx, t, db, `
+			INSERT INTO fitness_sets (workout_id, lift_order, lift, set_no, reps, seconds, tenth_lb)
+			VALUES (9005, 1, 'Pull-up', 1, 8, NULL, 0), (9005, 2, 'Plank', 1, NULL, 60, 0)`)
+	})
+}
+
 func TestFitnessSchemaRefusesBadRows(t *testing.T) {
 	t.Parallel()
 	db := storetest.Open(t)
@@ -64,6 +77,10 @@ func TestFitnessSchemaRefusesBadRows(t *testing.T) {
 		{"a seeded workout with a strava id", `INSERT INTO fitness_workouts (person_id, day, kind, title, hundredth_miles, seconds, created_at, strava_activity, seeded) VALUES (` + person + `, '2026-12-15', 'run', '', 100, 600, now(), 5, TRUE)`},
 		{"a seeded strava workout", `INSERT INTO fitness_workouts (person_id, day, kind, title, hundredth_miles, seconds, created_at, source, strava_activity, seeded) VALUES (` + person + `, '2026-12-15', 'run', '', 100, 600, now(), 'strava', 5, TRUE)`},
 		{"a second workout with one strava id", `INSERT INTO fitness_workouts (person_id, day, kind, title, hundredth_miles, seconds, created_at, strava_activity) VALUES (` + person + `, '2026-12-16', 'run', '', 100, 600, now(), 4242)`},
+		{"a note over 500 characters", `INSERT INTO fitness_workouts (person_id, day, kind, title, hundredth_miles, seconds, created_at, note) VALUES (` + person + `, '2026-12-15', 'lift', '', NULL, NULL, now(), repeat('x', 501))`},
+		{"a set with reps and seconds", `INSERT INTO fitness_sets (workout_id, lift_order, lift, set_no, reps, seconds, tenth_lb) VALUES (1, 1, 'Plank', 1, 5, 30, 0)`},
+		{"a set with neither", `INSERT INTO fitness_sets (workout_id, lift_order, lift, set_no, reps, seconds, tenth_lb) VALUES (1, 1, 'Plank', 1, NULL, NULL, 0)`},
+		{"a timed set of 0 seconds", `INSERT INTO fitness_sets (workout_id, lift_order, lift, set_no, reps, seconds, tenth_lb) VALUES (1, 1, 'Plank', 1, NULL, 0, 0)`},
 		{"a split of mile 0", `INSERT INTO fitness_splits (workout_id, mile, seconds) VALUES (1, 0, 600)`},
 		{"a set of no reps", `INSERT INTO fitness_sets (workout_id, lift_order, lift, set_no, reps, tenth_lb) VALUES (1, 1, 'Squat', 1, 0, 100)`},
 		{"a set of a negative weight", `INSERT INTO fitness_sets (workout_id, lift_order, lift, set_no, reps, tenth_lb) VALUES (1, 1, 'Squat', 1, 5, -1)`},

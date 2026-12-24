@@ -108,6 +108,10 @@ type MealPlanPrep struct {
 	// it (the platform answers 423 to a change there), and a bare wall is true,
 	// because the tick then asks which of you.
 	CanTick bool `json:"canTick"`
+	// CanUntick is whether this reader may take the tick back: false when the
+	// step is not ticked; else the one who ticked it or a parent for a family
+	// step, the person or a parent for a person's own. Always sent.
+	CanUntick bool `json:"canUntick"`
 }
 
 // GiveMealPrep is the body of PUT /api/v1/meals/prep/{id}/person. PersonID is
@@ -146,6 +150,11 @@ type MealPlanDay struct {
 // in the range, in order.
 type MealPlan struct {
 	Days []MealPlanDay `json:"days"`
+}
+
+// SetMealPlanServings is the body of PUT /api/v1/meals/plan/{date}/servings.
+type SetMealPlanServings struct {
+	Servings int `json:"servings" minimum:"1" maximum:"200" doc:"How many the day serves."`
 }
 
 // SetMealPlanDay is the body of PUT /api/v1/meals/plan/{date}. Exactly one of

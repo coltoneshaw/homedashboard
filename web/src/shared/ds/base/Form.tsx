@@ -1,6 +1,7 @@
 import {
   ColorInput,
   ColorSwatch,
+  Flex,
   Group,
   Input,
   NativeSelect,
@@ -73,7 +74,9 @@ interface WordsField<Values> extends Shown<Values> {
   For a color: the only ones that can be picked, which may depend on what
   is being filled in (the ones nobody else has). Left out, any color can be.
   */
-  swatches?: readonly string[] | ((draft: Values) => readonly string[]);
+  swatches?:
+    | readonly (string | { name: string; value: string })[]
+    | ((draft: Values) => readonly (string | { name: string; value: string })[]);
 }
 
 interface MomentField<Values> extends Shown<Values> {
@@ -663,7 +666,15 @@ function FieldInput<Values>({ field, draft, error, onChange }: FieldInputPropert
       );
     }
     case 'color': {
-      const offered = typeof field.swatches === 'function' ? field.swatches(draft) : field.swatches;
+      const listed = typeof field.swatches === 'function' ? field.swatches(draft) : field.swatches;
+      const offered = listed?.map((swatch) =>
+        typeof swatch === 'string'
+          ? {
+              value: swatch,
+              name: personColours.find((colour) => colour.value === swatch)?.name ?? 'Color',
+            }
+          : swatch,
+      );
       // A fixed set of colors is a row of round swatches to tap, never a code.
       if (offered) {
         return (
@@ -682,18 +693,21 @@ function FieldInput<Values>({ field, draft, error, onChange }: FieldInputPropert
                 const step = ARROWS[event.key];
                 if (step === undefined || offered.length === 0) return;
                 event.preventDefault();
-                const at = Math.max(0, offered.indexOf(words));
-                const next = (at + step + offered.length) % offered.length;
-                const hex = offered[next];
+                // With nothing picked, the first arrow goes to the first or the last swatch.
+                const at = offered.findIndex((swatch) => swatch.value === words);
+                const first = step > 0 ? 0 : offered.length - 1;
+                const next = at === -1 ? first : (at + step + offered.length) % offered.length;
+                const hex = offered[next]?.value;
                 if (hex === undefined) return;
                 write(hex);
                 event.currentTarget.querySelectorAll<HTMLElement>('[role="radio"]')[next]?.focus();
               }}
             >
-              {offered.map((hex, index) => {
+              {offered.map(({ value: hex, name }, index) => {
                 const isPicked = hex === words;
                 // One tab stop: the picked swatch, or the first when none is.
-                const isStop = isPicked || (!offered.includes(words) && index === 0);
+                const isStop =
+                  isPicked || (index === 0 && offered.every((swatch) => swatch.value !== words));
                 return (
                   <UnstyledButton
                     key={hex}
@@ -701,9 +715,7 @@ function FieldInput<Values>({ field, draft, error, onChange }: FieldInputPropert
                     role="radio"
                     aria-checked={isPicked}
                     tabIndex={isStop ? 0 : -1}
-                    aria-label={
-                      personColours.find((colour) => colour.value === hex)?.name ?? 'Color'
-                    }
+                    aria-label={name}
                     className={classes['pick']}
                     style={{ width: touchPx, height: touchPx }}
                     onClick={() => {
@@ -974,6 +986,11 @@ interface FormProperties<Values> {
   Anything between the fields and the buttons that is not a field.
   */
   children?: ReactNode;
+  /**
+  Something kept above the fields in a dialog while they scroll: a preview
+  of what the fields change.
+  */
+  pinned?: ReactNode;
 }
 
 /**
@@ -1000,6 +1017,7 @@ export function Form<Values>({
   fieldErrors,
   footStart,
   children,
+  pinned,
 }: FormProperties<Values>) {
   const [hasTried, setHasTried] = useState(false);
   // Typed into and not yet sent: the wall waits before it forgets who is here.
@@ -1040,18 +1058,41 @@ export function Form<Values>({
   const submit = (event: SyntheticEvent) => {
     void send(event);
   };
+  // From 576 wide, one row: the destructive button at the start, Cancel, then the main action. On
+  // a phone the main action takes a full row at the bottom, and the rest sit together above it.
   const foot = (
-    <Group justify="flex-end" pt="md" {...(isInDialog && { style: { flex: 'none' } })}>
-      {footStart ? <div style={{ marginRight: 'auto' }}>{footStart}</div> : null}
-      {onCancel ? (
-        <Button kind="quiet" disabled={isBusy} onClick={onCancel} {...(isInDialog && { h: 44 })}>
-          Cancel
-        </Button>
+    <Flex
+      direction={{ base: 'column', xs: 'row' }}
+      justify="flex-end"
+      align={{ base: 'stretch', xs: 'center' }}
+      gap="sm"
+      pt="md"
+      {...(isInDialog && { style: { flex: 'none' } })}
+    >
+      {footStart || onCancel ? (
+        <Group justify={footStart ? 'space-between' : 'flex-end'} gap="sm" wrap="nowrap" flex={1}>
+          {footStart ? <div>{footStart}</div> : null}
+          {onCancel ? (
+            <Button
+              kind="quiet"
+              disabled={isBusy}
+              onClick={onCancel}
+              {...(isInDialog && { h: 44 })}
+            >
+              Cancel
+            </Button>
+          ) : null}
+        </Group>
       ) : null}
-      <Button type="submit" disabled={isBusy || isDisabled} {...(isInDialog && { h: 44 })}>
+      <Button
+        type="submit"
+        disabled={isBusy || isDisabled}
+        w={{ base: '100%', xs: 'auto' }}
+        {...(isInDialog && { h: 44 })}
+      >
         {submitLabel}
       </Button>
-    </Group>
+    </Flex>
   );
   const refusal = error ? (
     <Callout kind="error" title="That did not work">
@@ -1099,6 +1140,7 @@ export function Form<Values>({
       onSubmit={submit}
       style={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column' }}
     >
+      {pinned ? <div style={{ flex: 'none', paddingBottom: 12 }}>{pinned}</div> : null}
       <div style={{ flex: 1, minHeight: 0, overflowY: 'auto', padding: 4, margin: -4 }}>{body}</div>
       {/* Beside the pinned buttons, so a refusal is in view however far the form is scrolled. */}
       {refusal ? <div style={{ flex: 'none', paddingTop: 12 }}>{refusal}</div> : null}
