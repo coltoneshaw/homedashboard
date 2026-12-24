@@ -1,4 +1,4 @@
-import { Box, Group } from '@mantine/core';
+import { Box, Group, VisuallyHidden } from '@mantine/core';
 import { IconChevronLeft, IconChevronRight } from '@tabler/icons-react';
 import { monthYear } from '@/lib/dates';
 import { IconButton } from '../base/IconButton';
@@ -71,8 +71,9 @@ export function MiniMonth({ month, today, week, marked, onStep }: MiniMonthPrope
       </Group>
       <div className={pick(classes, 'grid')}>
         {letters.map(({ day, letter }) => (
-          <Text key={day} size="xs" kind="strong" tone="quiet" ta="center" title={day}>
-            {letter}
+          <Text key={day} size="xs" kind="strong" tone="quiet" ta="center">
+            <span aria-hidden>{letter}</span>
+            <VisuallyHidden>{day}</VisuallyHidden>
           </Text>
         ))}
         {weeksOfMonth(month, today)

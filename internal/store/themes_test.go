@@ -17,7 +17,7 @@ func init() {
 			VALUES ('christmas', 12, 1, 1, 1, $1)`, at)
 		foundationExec(ctx, t, db, `INSERT INTO theme_shown (is_only, theme, updated_at) VALUES (TRUE, 'christmas', $1)`, at)
 	})
-	registerRoundTrip("81_theme_custom", func(ctx context.Context, t *testing.T, db *store.DB) {
+	registerRoundTrip("83_theme_custom", func(ctx context.Context, t *testing.T, db *store.DB) {
 		t.Helper()
 		at := time.Date(2026, time.December, 24, 9, 0, 0, 0, time.UTC)
 		shades := `ARRAY['#f2f0fa','#d9d6e6','#b4b1c4','#8a8799','#4a4a5a','#1d1d27','#17171f','#121218','#0b0b10','#050508']`

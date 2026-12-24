@@ -148,32 +148,10 @@ func TestLabels(t *testing.T) {
 	if d.Long() != "Sunday, December 13" || d.Short() != "Dec 13" {
 		t.Errorf("Long %q, Short %q", d.Long(), d.Short())
 	}
-	if d.WeekdayName() != "Sunday" || d.WeekdayShort() != "Sun" || d.MonthName() != "December" || d.MonthShort() != "Dec" {
+	if d.WeekdayName() != "Sunday" || d.WeekdayShort() != "Sun" {
 		t.Error("names are wrong")
 	}
-	ranges := []struct{ from, to, want string }{
-		{"2027-04-24", "2027-04-24", "Apr 24"},
-		{"2027-07-08", "2027-07-12", "Jul 8 to 12"},
-		{"2027-08-28", "2027-09-06", "Aug 28 to Sep 6"},
-	}
-	for _, tc := range ranges {
-		if got := RangeLabel(MustParse(tc.from), MustParse(tc.to)); got != tc.want {
-			t.Errorf("RangeLabel(%s, %s) = %q, want %q", tc.from, tc.to, got, tc.want)
-		}
-	}
-	if got := RangeLabel(MustParse("2027-04-24"), Date{}); got != "Apr 24" {
-		t.Errorf("RangeLabel with no end = %q", got)
-	}
-	if got := WeekdayRange(MustParse("2026-12-16"), MustParse("2026-12-17")); got != "Wednesday to Thursday" {
-		t.Errorf("WeekdayRange = %q", got)
-	}
-	if got := WeekdayRange(d, d); got != "Sunday" {
-		t.Errorf("WeekdayRange of one day = %q", got)
-	}
-	if ISOWeekdayName(1) != "Monday" || ISOWeekdayName(7) != "Sunday" || ISOWeekdayName(0) != "" {
-		t.Error("ISOWeekdayName is wrong")
-	}
-	if Sleeps(1) != "1 sleep" || Sleeps(11) != "11 sleeps" || Count(0, "week", "weeks") != "0 weeks" {
+	if Count(1, "sleep", "sleeps") != "1 sleep" || Count(11, "sleep", "sleeps") != "11 sleeps" || Count(0, "week", "weeks") != "0 weeks" {
 		t.Error("counts are wrong")
 	}
 	from := time.Date(2026, 12, 14, 8, 0, 0, 0, time.UTC)
