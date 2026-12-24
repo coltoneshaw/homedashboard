@@ -3,7 +3,7 @@ import { Box, Group, SimpleGrid, Stack } from '@mantine/core';
 import { useFamily, useNow } from '@/shared/board';
 import { Badge, Button, IconButton, PersonAvatar, Text, Tile } from '@/shared/ds';
 import { QueryState } from '@/shared/ui/QueryState';
-import { addDays, monthDay, weekdayName } from '@/lib/dates';
+import { addDays, longDay } from '@/lib/dates';
 import { countOf } from '@/lib/words';
 import type { ChoreTripDay, ChoreWeekJob } from '@/lib/wire';
 import { useChoreTripWeek } from '../api/useChoreTripWeek';
@@ -57,9 +57,9 @@ function Day({
       className={classes['day']}
       data-quiet={isQuiet || undefined}
       role="group"
-      aria-label={`${weekdayName(day.day)} ${monthDay(day.day)}`}
+      aria-label={longDay(day.day)}
     >
-      <Text kind="label">{`${weekdayName(day.day).slice(0, 3)} ${monthDay(day.day)}${isToday ? ', today' : ''}`}</Text>
+      <Text kind="label">{isToday ? `${longDay(day.day)}, today` : longDay(day.day)}</Text>
       {away.length > 0 ? (
         <Group gap="xs" wrap="wrap" role="list" aria-label="Away">
           {away.map((one) => (
