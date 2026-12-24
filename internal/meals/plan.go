@@ -535,8 +535,8 @@ func copyDaysOf(ctx context.Context, q store.Querier, monday dates.Date) ([]copy
 // did, with the new day's id. It is the one place that says what a copy does
 // with a target day that already has a dinner: leave it (ON CONFLICT DO
 // NOTHING). Refusing the whole copy instead is a change here and in copyWeek.
-func insertPlanned(ctx context.Context, q store.Querier, w *planWrite, at time.Time) (int64, bool, error) {
-	id, err := store.QueryOne(ctx, q, "copy planned day", store.Value[int64], `
+func insertPlanned(ctx context.Context, q store.Querier, w *planWrite, at time.Time) (id int64, added bool, err error) {
+	id, err = store.QueryOne(ctx, q, "copy planned day", store.Value[int64], `
 		INSERT INTO meal_plan (on_date, recipe_id, title, cook_person_id, serve_time, servings, note, set_by_id, created_at, updated_at)
 		VALUES ($1, $2, $3, $4, $5::time, $6, $7, $8, $9, $9)
 		ON CONFLICT (on_date) DO NOTHING
