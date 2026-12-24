@@ -157,7 +157,7 @@ func TestAKidIsSentTheirOwnGoalAndSpendingMoney(t *testing.T) {
 	if len(jo.Family) != 1 || jo.Family[0].Name != "Summer holiday" || jo.Family[0].Percent != 62 || jo.Family[0].Words != "On track" {
 		t.Fatalf("the family's goals: %+v", jo.Family)
 	}
-	if jo.Gone != 45 || jo.DaysLeft != 18 {
+	if jo.Gone != 45 || jo.DaysLeft != 17 {
 		t.Fatalf("the month: gone %d, left %d", jo.Gone, jo.DaysLeft)
 	}
 	// Never an amount, and nothing of a sibling or the parents.
@@ -483,6 +483,30 @@ func TestAKidsMoneyScreenFollowsAParentsRules(t *testing.T) {
 				kid := apitest.Do(t, client, http.MethodGet, "/api/v1/money/kid", nil)
 				apitest.WantStatus(t, kid, c.kid)
 				_ = kid.Body.Close()
+			}
+		})
+	}
+}
+
+// The days left in a month are the days after today, as the family's tile
+// counts them: the kid's tile once counted today as well and read one more.
+func TestDaysLeft(t *testing.T) {
+	t.Parallel()
+	for name, tc := range map[string]struct {
+		today dates.Date
+		want  int
+	}{
+		"first day":         {dates.New(2027, 1, 1), 30},
+		"a middle day":      {dates.New(2027, 1, 14), 17},
+		"last day":          {dates.New(2027, 1, 31), 0},
+		"leap February":     {dates.New(2028, 2, 10), 19},
+		"leap February end": {dates.New(2028, 2, 29), 0},
+		"plain February":    {dates.New(2027, 2, 1), 27},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			if got := money.DaysLeft(tc.today); got != tc.want {
+				t.Fatalf("days left on %v: %d, want %d", tc.today, got, tc.want)
 			}
 		})
 	}
