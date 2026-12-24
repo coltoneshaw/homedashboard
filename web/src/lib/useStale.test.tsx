@@ -53,7 +53,7 @@ describe('useStaleFor', () => {
 
   it.each([
     { what: 'just under a minute', seconds: 55, stale: false },
-    { what: 'a minute', seconds: 60, stale: true },
+    { what: 'a minute and a look (it looks every 5 seconds)', seconds: 65, stale: true },
     { what: 'ten minutes', seconds: 600, stale: true },
   ])('says so after the stream has been down $what: $stale', async ({ seconds, stale }) => {
     const view = mount();
