@@ -584,12 +584,11 @@ function twoBoards({
       const stored: Stored = {
         isArranged: true,
         canArrange: true,
-        isLocked: false,
         items: body.items,
         ...(body.grid && { grid: body.grid }),
       };
       served[key === templateKey ? 'template' : 'own'] = stored;
-      return { key, ...stored };
+      return { key, isLocked: false, ...stored };
     },
     'DELETE /boards/{key}': ({ path }) => {
       served.deletes.push(path['key'] ?? '');
@@ -610,7 +609,6 @@ describe('A board that starts from another', () => {
       template: {
         isArranged: true,
         canArrange: true,
-        isLocked: false,
         items: templateTiles,
         grid: { across: 5, down: 3 },
       },
@@ -630,7 +628,6 @@ describe('A board that starts from another', () => {
       own: {
         isArranged: true,
         canArrange: true,
-        isLocked: false,
         items: [{ id: 'sample.clock', widget: 'sample.clock', size: '2x1' }],
       },
       template: { isArranged: true, canArrange: true, items: templateTiles },
@@ -710,7 +707,6 @@ describe('A board that starts from another', () => {
       own: {
         isArranged: true,
         canArrange: true,
-        isLocked: false,
         items: [{ id: 'sample.clock', widget: 'sample.clock', size: '1x1' }],
       },
       template: { isArranged: true, canArrange: true, items: templateTiles },
@@ -740,7 +736,6 @@ describe('A board that starts from another', () => {
     served.template = {
       isArranged: true,
       canArrange: true,
-      isLocked: false,
       items: [{ id: 'sample.pet:Tom', widget: 'sample.pet', size: '1x1', settings: 'Tom' }],
     };
     const asked = served.asked.length;
@@ -759,7 +754,6 @@ describe('A board that starts from another', () => {
       template: {
         isArranged: true,
         canArrange: true,
-        isLocked: false,
         items: [{ id: 'sample.pet:Tom', widget: 'sample.pet', size: '1x1', settings: 'Tom' }],
       },
     });
