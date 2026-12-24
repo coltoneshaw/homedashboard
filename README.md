@@ -505,7 +505,7 @@ Several copies of the server may share one database (docs/building-a-module.md, 
 
 | Connection | How many, at most |
 |---|---|
-| The pool | the larger of 4 and the machine's CPU count |
+| The pool | the larger of 4 and the machine's CPU count, or `pool_max_conns` in `DATABASE_URL` when it is set (10 is plenty for a household) |
 | The job leader's session | 1 (`application_name` `homedashboard-leader`), on the copy running the jobs; a standby opens one briefly every 10 s |
 | A sync's lock | 1 for each integration syncing at that moment on the copy (`homedashboard-lock`); there are 16 integrations, normally 0 to 2 at once |
 
