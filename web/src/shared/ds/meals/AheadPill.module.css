@@ -5,9 +5,10 @@
   max-width: 100%;
 }
 
-/* A Badge that can be tapped. */
+/* A Badge that can be tapped: a finger's size tall, its look the same. */
 .pill {
   cursor: pointer;
+  min-height: var(--wall-touch);
 }
 
 .words {

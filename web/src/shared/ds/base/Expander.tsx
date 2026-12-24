@@ -4,6 +4,8 @@ import { useState } from 'react';
 import type { ReactNode } from 'react';
 import { Icon } from './Icon';
 import { Text } from './Text';
+import { pick } from '../internal/pick';
+import press from '../internal/press.module.css';
 
 interface ExpanderProperties {
   /**
@@ -32,6 +34,7 @@ export function Expander({ label, count, isOpenAtFirst = false, children }: Expa
     <Stack gap="xs">
       <UnstyledButton
         aria-expanded={isOpen}
+        className={pick(press, 'press')}
         onClick={() => {
           setIsOpen(!isOpen);
         }}

@@ -1,0 +1,23 @@
+/* A control that is a line of words is a finger's size tall, its words in the middle. */
+.press {
+  display: flex;
+  align-items: center;
+  min-height: var(--wall-touch);
+}
+
+/* A control that must keep its look and its room keeps them: only its hit area grows. */
+.hit {
+  position: relative;
+}
+
+.hit::after {
+  position: absolute;
+  inset-block: min(0px, calc((100% - var(--wall-touch)) / 2));
+  inset-inline: 0;
+  content: '';
+}
+
+/* A button that stays a button in a row of them: taller, the same width and words. */
+.tall {
+  min-height: var(--wall-touch);
+}

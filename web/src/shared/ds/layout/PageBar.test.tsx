@@ -36,4 +36,19 @@ describe('PageBar', () => {
       screen.getByRole('button', { name: 'Arrange' }),
     );
   });
+
+  it('gives the trail link a touch-size hit area and opens the page above', async () => {
+    widths(1400);
+    const opened: string[] = [];
+    renderUi(
+      <PageBar
+        title="Our year"
+        crumbs={[{ label: 'Goals', onOpen: () => opened.push('Goals') }]}
+      />,
+    );
+    const link = screen.getByRole('button', { name: 'Goals' });
+    expect(link).toHaveClass(/hit/);
+    await userEvent.click(link);
+    expect(opened).toEqual(['Goals']);
+  });
 });

@@ -20,6 +20,7 @@ import { EventLine } from './EventLine';
 import type { DayLine } from './EventLine';
 import { useWidth } from './useWidth';
 import classes from './WeekAhead.module.css';
+import press from '../internal/press.module.css';
 
 type Sky = 'sun' | 'cloud' | 'rain' | 'snow' | 'storm';
 
@@ -377,6 +378,7 @@ export function WeekAhead({
               <UnstyledButton
                 key={bar.id}
                 {...place}
+                className={`${place.className} ${pick(press, 'hit')}`}
                 onClick={() => {
                   onPick(bar.id);
                 }}

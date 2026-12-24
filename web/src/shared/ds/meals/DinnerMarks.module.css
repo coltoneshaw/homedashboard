@@ -6,6 +6,9 @@
 
 .step {
   cursor: pointer;
+  display: flex;
+  align-items: center;
+  min-height: var(--wall-touch);
 }
 
 .done {

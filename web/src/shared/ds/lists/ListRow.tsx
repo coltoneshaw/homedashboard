@@ -1,6 +1,8 @@
 import { Box, Group, UnstyledButton } from '@mantine/core';
 import type { ReactNode } from 'react';
 import { Text } from '../base/Text';
+import { pick } from '../internal/pick';
+import press from '../internal/press.module.css';
 
 interface ListRowProperties {
   /**
@@ -37,6 +39,7 @@ export function ListRow({ name, detail, value, children, onOpen }: ListRowProper
           <UnstyledButton
             onClick={onOpen}
             aria-label={`Open ${name}`}
+            className={pick(press, 'press')}
             miw={0}
             flex="1 1 0"
             ta="left"

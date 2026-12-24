@@ -8,6 +8,7 @@ import { MoreLine } from '../layout/MoreLine';
 import { useFitting } from '../layout/useFitting';
 import { Tile } from '../layout/Tile';
 import classes from '../layout/fit.module.css';
+import press from '../internal/press.module.css';
 
 interface MealDay {
   date: string;
@@ -96,7 +97,7 @@ export function MealWeek({ days, onPlanDay, onOpen, onPlan }: MealWeekProperties
       </Stack>
       {onPlan ? (
         <Group mt="auto">
-          <Button kind="quiet" size="sm" onClick={onPlan}>
+          <Button kind="quiet" size="sm" className={pick(press, 'tall')} onClick={onPlan}>
             Plan meals
           </Button>
         </Group>

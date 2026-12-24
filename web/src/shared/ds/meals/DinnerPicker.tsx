@@ -9,6 +9,7 @@ import { Text } from '../base/Text';
 import { pick } from '../internal/pick';
 import { MealPicture } from './MealPicture';
 import classes from './DinnerPicker.module.css';
+import press from '../internal/press.module.css';
 
 interface DinnerOption {
   id: number;
@@ -120,6 +121,7 @@ export function DinnerPicker({
               <Button
                 kind="quiet"
                 size="sm"
+                className={pick(press, 'tall')}
                 disabled={isBusy}
                 onClick={() => {
                   setAsking(true);

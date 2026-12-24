@@ -264,4 +264,6 @@ The top line of every wall screen is one `HeaderRow`, one row at every width. Th
 
 A tile that opens one thing, a sheet say, with no URL change takes `onPress` and `pressLabel`: the whole tile is the target, and buttons and links inside keep their own action. Say what it does in `pressLabel` ("Open the recipe for Tacos"); the fallback, "Open <name>", is vague, so give one. Use a `TextLink` when the URL changes. Do not use `onPress` on a tile whose content scrolls: the target sits above a scroll area that is not positioned and would take its wheel and touch. It is not drawn while a board is being arranged.
 
+A `ListRow` with `onOpen` has a name button at least `--wall-touch` tall across the row, and a `PageBar` crumb keeps its look with a hit area of that size. Do not draw a smaller target for a name that opens something.
+
 A board the family can arrange is not built from `Tile` directly: see `@/shared/board` and `docs/modules.md`.

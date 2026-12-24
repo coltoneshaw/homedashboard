@@ -8,6 +8,7 @@ import { pick } from '../internal/pick';
 import { HeaderRow } from './HeaderRow';
 import { useHeaderTools } from './headerTools';
 import classes from './PageBar.module.css';
+import press from '../internal/press.module.css';
 
 interface PageBarProperties {
   title: string;
@@ -96,7 +97,11 @@ export function PageBar({
             {crumbs.length > 0 ? (
               <Breadcrumbs component="nav" aria-label="You are in" separator="›">
                 {crumbs.map((crumb) => (
-                  <UnstyledButton key={crumb.label} onClick={crumb.onOpen}>
+                  <UnstyledButton
+                    key={crumb.label}
+                    className={pick(press, 'hit')}
+                    onClick={crumb.onOpen}
+                  >
                     <Text size="sm" tone="quiet" truncate="end">
                       {crumb.label}
                     </Text>
