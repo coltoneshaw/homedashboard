@@ -22,6 +22,10 @@ interface JobRowProperties {
   Leaves the week's squares out, for a tile with no room for them.
   */
   isPlain?: boolean;
+  /**
+  Says the row is not this reader's to tick, and why: "Fi's job". The server's `canTick` decides; the row is drawn locked.
+  */
+  lockedNote?: string | undefined;
 }
 
 /**
@@ -60,6 +64,7 @@ export function JobRow({
   size = 'md',
   detail,
   isPlain = false,
+  lockedNote,
 }: JobRowProperties) {
   const isLate = job.due === 'late' && !job.isDone;
   return (
@@ -68,6 +73,7 @@ export function JobRow({
       isDone={job.isDone}
       onChange={onTick}
       size={size}
+      {...(lockedNote === undefined ? {} : { isLocked: true, lockedNote })}
       {...(color ? { color } : {})}
       {...(isLate && { detail: 'Late', isDetailUrgent: true })}
       {...(!isLate && detail !== undefined && { detail })}
