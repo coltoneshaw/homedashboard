@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 import type { CalendarEvent, CalendarEventInput, CalendarFeed } from '@/lib/wire';
 import { renderModule } from '@/test/renderModule';
 import { refuse } from '@/test/stubApi';
-import { calendarEvent, calendarEventDetail, calendarFeed } from '@/test/wireFixtures';
+import { calendarEvent, calendarEventDetail, calendarFeed, session } from '@/test/wireFixtures';
 import { repeatOptions } from './eventDraft';
 import type { WriteBlock } from './eventDraft';
 import { calendarModule } from './module';
@@ -72,17 +72,27 @@ describe('Add event', () => {
   it.each([
     { who: 'parent' as const, isDrawn: true },
     { who: 'kid' as const, isDrawn: false },
-    { who: 'wall' as const, isDrawn: false },
+    { who: 'wall' as const, isDrawn: true },
   ])('is drawn for a $who: $isDrawn', async ({ who, isDrawn }) => {
     open({ who });
     await screen.findAllByText('This month');
     if (isDrawn) {
+      // One way to add on the board: Everyone's day. The week and month tiles keep their room.
       const pluses = await screen.findAllByRole('button', { name: 'Add event' });
-      expect(pluses).toHaveLength(3);
+      expect(pluses).toHaveLength(1);
     } else {
       expect(screen.queryByRole('button', { name: 'Add event' })).toBeNull();
     }
     expect(screen.queryAllByRole('button', { name: /^Add event on/ }).length > 0).toBe(isDrawn);
+  });
+
+  it('is on the opened week too, which is where the week adds from', async () => {
+    open();
+    const [expand] = await screen.findAllByRole('button', { name: 'Open This week full screen' });
+    if (!expand) throw new Error('This week has no expand button');
+    await userEvent.click(expand);
+    const sheet = within(await screen.findByRole('dialog', { name: /^This week/ }));
+    expect(sheet.getByRole('button', { name: 'Add event' })).toBeVisible();
   });
 
   it.each([
@@ -309,6 +319,7 @@ describe('an event a parent can change', () => {
   it.each([
     { who: 'parent' as const, event: editable, isDrawn: true },
     { who: 'parent' as const, event: calendarEvent({ entryId: 7 }), isDrawn: false },
+    { who: 'wall' as const, event: editable, isDrawn: true },
     { who: 'kid' as const, event: editable, isDrawn: false },
   ])('draws Edit and Delete for a $who: $isDrawn', async ({ who, event, isDrawn }) => {
     open({ who, events: [event] });
@@ -436,5 +447,69 @@ describe('an event a parent can change', () => {
     if (!last) throw new Error('no Delete');
     await userEvent.click(last);
     expect(await screen.findByText('Google Calendar did not answer.')).toBeVisible();
+  });
+});
+
+// The calendars are a parent's to read, as on the server: a parent_needed 403 until one is in.
+function wall() {
+  const asked = { feeds: 0 };
+  const sent: Sent[] = [];
+  let isParent = false;
+  const parent = session({ kind: 'pin', canAdmin: true, personId: 1, role: 'parent' });
+  renderModule(calendarModule, {
+    at: '/calendar',
+    who: 'wall',
+    api: {
+      'GET /session': () => (isParent ? parent : session()),
+      'POST /session/pin': () => {
+        isParent = true;
+        return parent;
+      },
+      'GET /calendar/events': () => ({ events: [] }),
+      'GET /calendar/feeds': () => {
+        asked.feeds += 1;
+        return isParent ? { feeds: writable } : refuse(403, 'This needs a parent.');
+      },
+      'POST /calendar/events': ({ body }) => {
+        sent.push({ route: 'POST', series: null, body });
+        return calendarEvent({ title: body.title });
+      },
+    },
+  });
+  return { asked, sent };
+}
+
+async function addEvent() {
+  const [plus] = await screen.findAllByRole('button', { name: 'Add event' });
+  if (!plus) throw new Error('no Add event');
+  await userEvent.click(plus);
+}
+
+describe('at the bare wall', () => {
+  it('asks for a parent first, then opens the form with its calendars and saves', async () => {
+    const { asked, sent } = wall();
+    await addEvent();
+    const gate = within(await screen.findByRole('dialog', { name: /A parent's PIN/ }));
+    expect(screen.queryByRole('dialog', { name: 'Add event' })).toBeNull();
+    expect(asked.feeds).toBe(0);
+    for (const digit of '1234') await userEvent.click(gate.getByRole('button', { name: digit }));
+    const add = within(await screen.findByRole('dialog', { name: 'Add event' }));
+    await userEvent.type(add.getByRole('textbox', { name: 'Title' }), 'Dentist');
+    await userEvent.click(add.getByRole('button', { name: 'Save' }));
+    await waitFor(() => {
+      expect(sent).toHaveLength(1);
+    });
+  });
+
+  it('leaves no form and asks for no calendars when the pad is closed', async () => {
+    const { asked } = wall();
+    await addEvent();
+    await screen.findByRole('dialog', { name: /A parent's PIN/ });
+    await userEvent.keyboard('{Escape}');
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog', { name: /A parent's PIN/ })).toBeNull();
+    });
+    expect(screen.queryByRole('dialog', { name: 'Add event' })).toBeNull();
+    expect(asked.feeds).toBe(0);
   });
 });

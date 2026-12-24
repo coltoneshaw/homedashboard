@@ -40,7 +40,9 @@ func (s *Server) areas() []area {
 		{"", s.registerLogs},
 		{"", s.registerPersonLog},
 	}
-	for _, m := range s.mods.All() {
+	all := s.mods.All()
+	for i := range all {
+		m := &all[i]
 		for _, svc := range m.Services {
 			if router, ok := svc.(modules.Router); ok {
 				list = append(list, area{m.ID, router.Routes})

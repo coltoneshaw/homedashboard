@@ -1,0 +1,279 @@
+package modules
+
+import (
+	"context"
+	"fmt"
+
+	"github.com/coltoneshaw/homedashboard/internal/auth"
+	"github.com/coltoneshaw/homedashboard/internal/dates"
+	"github.com/coltoneshaw/homedashboard/internal/home"
+	"github.com/coltoneshaw/homedashboard/internal/store"
+)
+
+// gate is the one place a module's switch is read for what it offers other
+// screens. connect wraps every source it gathers from a module a parent can
+// switch off in the wrapper below that matches its interface; the wrapper
+// asks the switch on every call and, for a module that is off, answers what
+// the source would answer if the module offered nothing: no events, no
+// dinners, no trips, no things, no to-dos. The inner source is not called.
+//
+// The switch is read on each call, not cached: Switch writes one row, so a
+// call sees either the row before or the row after, never a mix, and a
+// switch takes effect at once on every call that starts after it commits,
+// with no event to follow and nothing to go stale. A failed read is an
+// error to the consumer, never a guess.
+//
+// A new interface in internal/home that connect gathers needs a wrapper
+// here; TestEverySourceInterfaceIsGated holds the two together.
+type gate struct {
+	r      *Registry
+	module string
+	core   bool
+}
+
+// gateOf is the gate for one module's sources.
+func (r *Registry) gateOf(m *Module) gate { return gate{r: r, module: m.ID, core: m.Core} }
+
+// The wrappers below are what connect gathers. A core module is always on,
+// so its sources are gathered as they are.
+
+func (g gate) todos(v home.TodoSource) home.TodoSource {
+	if g.core {
+		return v
+	}
+	return gatedTodos{g, v}
+}
+
+func (g gate) events(v home.EventSource) home.EventSource {
+	if g.core {
+		return v
+	}
+	return gatedEvents{g, v}
+}
+
+func (g gate) day(v home.DaySource) home.DaySource {
+	if g.core {
+		return v
+	}
+	return gatedDay{g, v}
+}
+
+func (g gate) dates(v home.DateContributor) home.DateContributor {
+	if g.core {
+		return v
+	}
+	return gatedDates{g, v}
+}
+
+func (g gate) weather(v home.WeatherSource) home.WeatherSource {
+	if g.core {
+		return v
+	}
+	return gatedWeather{g, v}
+}
+
+func (g gate) dinners(v home.DinnerSource) home.DinnerSource {
+	if g.core {
+		return v
+	}
+	return gatedDinners{g, v}
+}
+
+func (g gate) chores(v home.ChoreSource) home.ChoreSource {
+	if g.core {
+		return v
+	}
+	return gatedChores{g, v}
+}
+
+func (g gate) year(v home.YearSource) home.YearSource {
+	if g.core {
+		return v
+	}
+	return gatedYear{g, v}
+}
+
+func (g gate) things(v home.Visibles) home.Visibles {
+	if g.core {
+		return v
+	}
+	return gatedThings{g, v}
+}
+
+// off says whether the module is switched off. A registry with no database
+// has nothing to read and everything is on.
+func (g gate) off(ctx context.Context) (bool, error) {
+	if g.r.deps.DB == nil {
+		return false, nil
+	}
+	on, err := g.r.Enabled(ctx, g.module)
+	if err != nil {
+		return false, fmt.Errorf("modules: %s switch: %w", g.module, err)
+	}
+	return !on, nil
+}
+
+type gatedTodos struct {
+	gate
+	inner home.TodoSource
+}
+
+func (g gatedTodos) Key() string { return g.inner.Key() }
+
+func (g gatedTodos) Todos(ctx context.Context, q home.TodoQuery) ([]home.Todo, error) {
+	if off, err := g.off(ctx); off || err != nil {
+		return nil, err
+	}
+	return g.inner.Todos(ctx, q)
+}
+
+// SetDone is store.ErrNotFound for a module that is off: its to-dos are not
+// listed, so none can be ticked.
+func (g gatedTodos) SetDone(
+	ctx context.Context, id string, on dates.Date, done bool, by auth.Principal, forID int64,
+) (home.TodoChange, error) {
+	off, err := g.off(ctx)
+	if err != nil {
+		return home.TodoChange{}, err
+	}
+	if off {
+		return home.TodoChange{}, fmt.Errorf("modules: todo source %q: %w", g.inner.Key(), store.ErrNotFound)
+	}
+	return g.inner.SetDone(ctx, id, on, done, by, forID)
+}
+
+type gatedEvents struct {
+	gate
+	inner home.EventSource
+}
+
+func (g gatedEvents) Events(ctx context.Context, from, to dates.Date, viewer auth.Principal) ([]home.Event, error) {
+	if off, err := g.off(ctx); off || err != nil {
+		return nil, err
+	}
+	return g.inner.Events(ctx, from, to, viewer)
+}
+
+type gatedDay struct {
+	gate
+	inner home.DaySource
+}
+
+func (g gatedDay) DayEvents(ctx context.Context, on dates.Date, viewer auth.Principal) ([]home.Event, bool, error) {
+	if off, err := g.off(ctx); off || err != nil {
+		return nil, false, err
+	}
+	return g.inner.DayEvents(ctx, on, viewer)
+}
+
+type gatedDates struct {
+	gate
+	inner home.DateContributor
+}
+
+func (g gatedDates) Dates(ctx context.Context, from, to dates.Date, viewer auth.Principal) ([]home.Event, error) {
+	if off, err := g.off(ctx); off || err != nil {
+		return nil, err
+	}
+	return g.inner.Dates(ctx, from, to, viewer)
+}
+
+type gatedWeather struct {
+	gate
+	inner home.WeatherSource
+}
+
+// Current is a reading that is not connected for a module that is off.
+func (g gatedWeather) Current(ctx context.Context) (home.Weather, bool, error) {
+	if off, err := g.off(ctx); off || err != nil {
+		return home.Weather{}, false, err
+	}
+	return g.inner.Current(ctx)
+}
+
+type gatedDinners struct {
+	gate
+	inner home.DinnerSource
+}
+
+// Dinners is one unplanned dinner for each day, as the interface says for a
+// day with none.
+func (g gatedDinners) Dinners(ctx context.Context, from, to dates.Date) ([]home.Dinner, error) {
+	off, err := g.off(ctx)
+	if err != nil {
+		return nil, err
+	}
+	if !off {
+		return g.inner.Dinners(ctx, from, to)
+	}
+	var out []home.Dinner
+	for day := from; !day.After(to); day = day.AddDays(1) {
+		out = append(out, home.Dinner{Date: day})
+	}
+	return out, nil
+}
+
+func (g gatedDinners) GetAhead(ctx context.Context, on dates.Date) (*home.GetAhead, error) {
+	if off, err := g.off(ctx); off || err != nil {
+		return nil, err
+	}
+	return g.inner.GetAhead(ctx, on)
+}
+
+func (g gatedDinners) PlannedNights(ctx context.Context, monday dates.Date) (planned, total int, err error) {
+	if off, err := g.off(ctx); off || err != nil {
+		return 0, 0, err
+	}
+	return g.inner.PlannedNights(ctx, monday)
+}
+
+type gatedChores struct {
+	gate
+	inner home.ChoreSource
+}
+
+func (g gatedChores) WeekStats(ctx context.Context, monday dates.Date) (home.ChoreWeekStats, error) {
+	if off, err := g.off(ctx); off || err != nil {
+		return home.ChoreWeekStats{}, err
+	}
+	return g.inner.WeekStats(ctx, monday)
+}
+
+func (g gatedChores) Pairings(ctx context.Context, monday dates.Date) ([]home.Pairing, bool, error) {
+	if off, err := g.off(ctx); off || err != nil {
+		return nil, false, err
+	}
+	return g.inner.Pairings(ctx, monday)
+}
+
+func (g gatedChores) Travel(ctx context.Context, from, to dates.Date) ([]home.Travel, error) {
+	if off, err := g.off(ctx); off || err != nil {
+		return nil, err
+	}
+	return g.inner.Travel(ctx, from, to)
+}
+
+type gatedYear struct {
+	gate
+	inner home.YearSource
+}
+
+// Current is no current plan for a module that is off.
+func (g gatedYear) Current(ctx context.Context) (year int, word string, ok bool, err error) {
+	if off, err := g.off(ctx); off || err != nil {
+		return 0, "", false, err
+	}
+	return g.inner.Current(ctx)
+}
+
+type gatedThings struct {
+	gate
+	inner home.Visibles
+}
+
+func (g gatedThings) Things(ctx context.Context) ([]home.Thing, error) {
+	if off, err := g.off(ctx); off || err != nil {
+		return nil, err
+	}
+	return g.inner.Things(ctx)
+}

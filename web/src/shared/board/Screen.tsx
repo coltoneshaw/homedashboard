@@ -6,6 +6,7 @@ import { IdleHost } from './idle/IdleHost';
 import { LockButton } from './LockButton';
 import { UpdateButton } from './UpdateButton';
 import { LockHost } from './LockHost';
+import { useMadeBoardDock } from './useMadeBoardDock';
 import { NumbersEye } from './NumbersEye';
 import { ParentButton } from './ParentButton';
 import { SoundChip, SoundHost } from './SoundHost';
@@ -98,16 +99,18 @@ export function Screen({ children, people, ...frame }: Frame) {
   for (const notice of notices) {
     forModule[notice.module] = (forModule[notice.module] ?? 0) + notice.count;
   }
+  const made = useMadeBoardDock();
   const dock = nav.map((item) => {
     const owner = modules.find((module) => module.nav?.to === item.to);
     const count = owner ? forModule[owner.id] : undefined;
     return count === undefined ? item : { ...item, count };
   });
+  const items = [...dock, ...made.items];
 
   const draw = (faces: ComponentProps<typeof WallScreen>['people']) => (
     <NumbersHiddenContext value={numbers.isHidden}>
       <WallScreen
-        nav={dock}
+        nav={items}
         preset={preset}
         tools={
           <>
@@ -142,6 +145,7 @@ export function Screen({ children, people, ...frame }: Frame) {
         <AlertHost />
         <LockHost />
         <HereHost />
+        {made.dialog}
       </WallScreen>
     </NumbersHiddenContext>
   );

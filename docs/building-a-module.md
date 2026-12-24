@@ -40,7 +40,7 @@ A service is a struct built from `home.Deps` (the store, the clock, the bus, the
 
 What the platform does for you, so do not do it yourself:
 
-- **Off means off.** While a parent has the module switched off its endpoints answer 404, its jobs skip their runs, and `Stop` has been called. A service never reads the switch.
+- **Off means off.** While a parent has the module switched off its endpoints answer 404, its jobs skip their runs, and `Stop` has been called. What it offers other screens (to-dos, events, dates, weather, dinners, chores, year, things) is called through a gate in `internal/modules/gate.go` that reads the switch on every call and answers as if the module offered nothing; the inner service is not called. A new interface in `internal/home` needs a gate, and `TestEverySourceInterfaceIsGated` fails until it has one. A service never reads the switch.
 - **Whose an endpoint is.** The server marks every operation from `Routes` as the module's, in the gate and in the OpenAPI document.
 - **Errors.** Return `kit.Fail(ctx, log, err)`. A wrapped `store.ErrNotFound` is a 404, a `home.Refused{Msg: ...}` is a 409 with your sentence, `home.ErrForbidden` is a 403, and anything else is logged and answered as a bare 500. A handler writes a status itself only to say something more exact.
 - **Kid lock.** On a screen a parent has locked, every change you send is refused until a parent taps their PIN, then made as them. The server and `lib/api.ts` do all of it. Make changes through `lib/api.ts` (or a sample store) and it works; never catch a 423.
@@ -118,7 +118,7 @@ func (s Settings) Valid() Settings { /* put anything out of range back */ }
 set, err := kit.Settings(ctx, s.deps.DB, "example", defaults())
 ```
 
-`kit.Settings` never fails on what is stored: a missing field keeps its default, a value of the wrong type gives the defaults whole, and `Valid` has the last word. The only error is the database's. On the frontend the same object is `useModuleSettings(id, parse)` and `useSaveModuleSettings(id)` in `shared/board/useModuleSettings.ts`, with a `parse` that never throws; a parent edits it in the module's Admin section.
+`kit.Settings` never fails on what is stored: a missing field keeps its default, a value of the wrong type gives the defaults whole, and `Valid` has the last word. The only error is the database's. On the frontend the same object is `useModuleSettings(id, parse)` and `useSaveModuleSettings(id)` in `shared/board/useModuleSettings.ts`, with a `parse` that never throws; a parent edits it in the module's Admin section. A reader who is not a parent is sent only the keys the module lists in `OpenSettings` (none by default, `docs/visibility.md`), so a screen at the wall that reads a setting must list its key.
 
 **A tile's**: an answer that differs between two tiles of the same widget ("this shelf shows 2 rows"). Kept with the tile in the board's layout. Give the widget a `parse` and a `Settings` panel; a parent opens it from the tile's handle while arranging, and the board saves what it gives.
 
