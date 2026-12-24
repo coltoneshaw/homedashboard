@@ -3276,6 +3276,39 @@ export interface SeerrUsers {
 export interface SeerrUserMap {
   personId?: number | null;
 }
+/**
+ * Friday is the film picked for the coming Friday, the answer from
+ * GET and PUT /api/v1/movies/friday.
+ */
+export interface Friday {
+  /**
+   * On is the Friday the pick is for, YYYY-MM-DD, in the household's zone:
+   * today when it is Friday, else the next one.
+   */
+  on: string;
+  /**
+   * IsPicked is true when that Friday has a pick, even if this reader may
+   * not see the film (then Film and PickedBy are left out). It names no title.
+   */
+  isPicked: boolean;
+  /**
+   * Film is the picked film. Left out when nothing is picked, when the film
+   * is no longer at home, and when this reader may not see it.
+   */
+  film?: FilmDetail;
+  /**
+   * PickedBy is who picked it; left out with Film, and when that person
+   * was removed or is not active.
+   */
+  pickedBy?: number /* int64 */;
+}
+/**
+ * FridayInput is a pick for the coming Friday.
+ */
+export interface FridayInput {
+  filmId: number /* int64 */;
+  personId: number /* int64 */;
+}
 
 //////////
 // source: notices.go
