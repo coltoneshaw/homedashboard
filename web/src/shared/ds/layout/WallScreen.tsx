@@ -3,7 +3,6 @@ import { useElementSize } from '@mantine/hooks';
 import { useLayoutEffect } from 'react';
 import type { ReactNode } from 'react';
 import { remember } from '@/lib/remembered';
-import { useIsFirstLoad } from '@/lib/useIsFirstLoad';
 import { everyday } from '../theme/presets';
 import type { WallPreset } from '../theme/presets';
 import { ThemedMantine } from '../theme/ThemedMantine';
@@ -86,13 +85,10 @@ export function WallScreen({
   children,
 }: WallScreenProperties) {
   const { ref: bandReference, height: bandHeight } = useElementSize<HTMLDivElement>();
-  const isBusy = useIsFirstLoad();
   return (
     <ThemedMantine surface={preset}>
       <KeepsGround theme={preset.key} />
       <Stack
-        component="main"
-        aria-busy={isBusy || undefined}
         p={{ base: 'md', sm: 'xl' }}
         pt="lg"
         pb={0}
