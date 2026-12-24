@@ -61,6 +61,7 @@ const nothingSpent = {
     went: [],
     goals: [],
     biggestDays: [],
+    isMoreForParents: false,
   }),
 };
 

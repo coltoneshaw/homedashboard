@@ -10,12 +10,13 @@ import (
 
 // recipe is one row of meal_recipes.
 type recipe struct {
-	ID           int64
-	Title        string
-	Description  string
-	SourceID     *string
-	SourceAt     *time.Time
-	Servings     int
+	ID          int64
+	Title       string
+	Description string
+	SourceID    *string
+	SourceAt    *time.Time
+	// Servings is how many it makes; nil when the source does not say.
+	Servings     *int
 	PrepMin      int
 	CookMin      int
 	Note         string
@@ -26,7 +27,15 @@ type recipe struct {
 	ImageToken string
 }
 
-const recipeColumns = `id, title, description, source_id, source_updated_at, servings, prep_min, cook_min, note, source_url, source_slug, cook_person_id, image_token`
+// activeCook reads a recipe's usual cook only while that person is active, so
+// an inactive cook is not named on any read.
+const activeCook = `(SELECT pe.id FROM people pe WHERE pe.id = meal_recipes.cook_person_id AND pe.active) AS cook_person_id`
+
+// syncColumns is recipeColumns with the stored cook, for the sync's locked read (a
+// subselect cannot sit in a FOR UPDATE row read).
+const syncColumns = `id, title, description, source_id, source_updated_at, servings, prep_min, cook_min, note, source_url, source_slug, cook_person_id, image_token`
+
+const recipeColumns = `id, title, description, source_id, source_updated_at, servings, prep_min, cook_min, note, source_url, source_slug, ` + activeCook + `, image_token`
 
 func scanRecipe(row store.Row) (recipe, error) {
 	var r recipe
@@ -116,7 +125,7 @@ func updateSourced(ctx context.Context, q store.Querier, r *recipe, at time.Time
 // ErrNotFound when there is none.
 func recipeBySource(ctx context.Context, q store.Querier, sourceID string) (recipe, error) {
 	return store.QueryOne(ctx, q, "recipe by source", scanRecipe,
-		`SELECT `+recipeColumns+` FROM meal_recipes WHERE source_id = $1 FOR UPDATE`, sourceID)
+		`SELECT `+syncColumns+` FROM meal_recipes WHERE source_id = $1 FOR UPDATE`, sourceID)
 }
 
 // recipeArchived is whether a recipe is archived.

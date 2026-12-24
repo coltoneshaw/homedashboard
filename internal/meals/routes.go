@@ -25,8 +25,9 @@ func (s *Service) Routes(api huma.API) {
 	huma.Register(api, kit.Op("list-meal-recipes", http.MethodGet, "/meals/recipes", "The recipes", "Meals", auth.CapWall,
 		kit.Describe("The recipes that are not archived, by title.")), s.list)
 	huma.Register(api, kit.Op("get-meal-recipe", http.MethodGet, "/meals/recipes/{id}", "One recipe", "Meals", auth.CapWall,
-		kit.Describe("With its ingredients, steps and prep steps. servings scales every quantity; left out, it is the recipe's own. An archived recipe is not found.")),
+		kit.Describe("With its ingredients, steps and prep steps. servings scales every quantity; left out, it is the recipe's own. An archived recipe is not found. The cook and the prep steps are the family's: every reader who may open the recipe is sent them, a kid and a bare wall too.")),
 		s.get)
+	s.registerOursRoute(api)
 	s.registerImageRoute(api)
 	s.registerPlanRoutes(api)
 	s.registerGroceryRoutes(api)
@@ -146,8 +147,14 @@ func (s *Service) read(ctx context.Context, q store.Querier, id int64, servings 
 	if err != nil {
 		return wire.MealRecipe{}, err
 	}
-	if servings == 0 {
-		servings = r.Servings
+	// A recipe that does not say how many it serves has nothing to scale by.
+	scale := r.Servings != nil && servings != 0 && servings != *r.Servings
+	var asked *int
+	if r.Servings != nil {
+		asked = r.Servings
+		if scale {
+			asked = &servings
+		}
 	}
 	out := wire.MealRecipe{
 		MealRecipeSummary: toSummary(&r, base), SourceURL: r.SourceURL,
@@ -159,8 +166,11 @@ func (s *Service) read(ctx context.Context, q store.Querier, id int64, servings 
 		g := &ings[i]
 		w := wire.MealIngredient{ID: g.ID, Name: g.Name, Text: g.Text, Unit: g.Unit, Note: g.Note}
 		if g.Milli != nil {
-			scaled := scaleAmount(quantity.Quantity(*g.Milli), servings, r.Servings)
-			w.Quantity = kit.Ptr(amountText(scaled))
+			m := quantity.Quantity(*g.Milli)
+			if scale {
+				m = scaleAmount(m, servings, *r.Servings)
+			}
+			w.Quantity = kit.Ptr(amountText(m))
 		}
 		out.Ingredients = append(out.Ingredients, w)
 	}
@@ -171,7 +181,7 @@ func (s *Service) read(ctx context.Context, q store.Querier, id int64, servings 
 		out.Prep = append(out.Prep, wire.MealPrepStep{ID: prep[i].ID, Text: prep[i].Text, DaysBefore: prep[i].DaysBefore, AtTime: prep[i].AtTime})
 	}
 	out.PhotoFullURL = photoOf(&r.ID, r.ImageToken, "full")
-	out.Servings = servings
+	out.Servings = asked
 	out.BaseServings = r.Servings
 	return out, nil
 }

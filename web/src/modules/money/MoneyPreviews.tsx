@@ -102,6 +102,7 @@ const sampleBudget: MoneyBudget = {
   ],
   goals: [],
   biggestDays: [],
+  isMoreForParents: false,
 };
 
 const sampleKid: MoneyKid = {
