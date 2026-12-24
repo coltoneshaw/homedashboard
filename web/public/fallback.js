@@ -56,10 +56,19 @@
     !('noModule' in document.createElement('script'));
   if (lacks) show('lacks');
 
+  // Whether an error came from the app's own script: this site, under /assets/.
+  function isOwnScript(address) {
+    if (!address) return false;
+    var link = document.createElement('a');
+    link.href = address;
+    return link.host === location.host && link.pathname.indexOf('/assets/') === 0;
+  }
+
   // The app's script does not parse in this browser: it never runs, and the page stays empty.
   window.addEventListener('error', function (event) {
     var error = event.error;
     var said = (error && error.name ? error.name : '') + ' ' + (event.message || '');
-    if (/SyntaxError/.test(said) && block.getAttribute('data-why') !== 'lacks') show('syntax');
+    if (!/SyntaxError/.test(said) || !isOwnScript(event.filename)) return;
+    if (block.getAttribute('data-why') !== 'lacks') show('syntax');
   });
 })();

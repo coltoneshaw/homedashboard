@@ -12,7 +12,7 @@ import (
 	"testing"
 )
 
-// TestChainsFollowTheThings reads every Sight.Can and kit.Show call in the
+// TestChainsFollowTheThings reads every Sight.Can, kit.Show and Sight.Prepare call in the
 // modules' code and holds the chain it passes to the module's own tree, the
 // home.Thing literals its Things lists: each id's next is the Parent its
 // thing names, the chain ends at a thing with no Parent, and a literal open
@@ -73,6 +73,10 @@ func things() []home.Thing {
 		{"past the top", `sight.Can(true, allThing, "plants.more")`, 1, 1},
 		{"the wrong open", `sight.Can(true, plantThing(p), shedThing, allThing)`, 1, 1},
 		{"shown the same way", `kit.Show(ctx, tx, a, false, plantThing(p), allThing)`, 1, 1},
+		{"prepared whole", `sight.Prepare([]string{plantThing(p), shedThing, allThing})`, 1, 0},
+		{"prepared skipping the shed", `sight.Prepare([]string{plantThing(p), allThing}, []string{shedThing, allThing})`, 2, 1},
+		{"prepared stopping short", `sight.Prepare([]string{shedThing})`, 1, 1},
+		{"prepared at run time", `sight.Prepare(chains...)`, 0, 0},
 		{"built at run time", `sight.Can(true, chain...)`, 0, 0},
 		{"nothing it lists", `sight.Can(true, "plants.page")`, 0, 0},
 	}
@@ -137,20 +141,22 @@ func checkChains(t *testing.T, dir string) (checked int, wrong []string) {
 			if !ok || call.Ellipsis.IsValid() {
 				return true
 			}
-			open, chain, ok := chainOf(call)
-			if !ok {
-				return true
-			}
-			pats := make([]string, len(chain))
-			for i, e := range chain {
-				pats[i] = p.pattern(e, 0)
-			}
-			if _, listed := byID[pats[0]]; !listed {
-				return true
-			}
-			checked++
-			if why := judgeChain(byID, p.pattern(open, 0), pats); why != "" {
-				wrong = append(wrong, fmt.Sprintf("%s: chain %v: %s", fset.Position(call.Pos()), pats, why))
+			for _, c := range chainsOf(call) {
+				pats := make([]string, len(c.chain))
+				for i, e := range c.chain {
+					pats[i] = p.pattern(e, 0)
+				}
+				if _, listed := byID[pats[0]]; !listed {
+					continue
+				}
+				checked++
+				open := ""
+				if c.open != nil {
+					open = p.pattern(c.open, 0)
+				}
+				if why := judgeChain(byID, open, pats); why != "" {
+					wrong = append(wrong, fmt.Sprintf("%s: chain %v: %s", fset.Position(call.Pos()), pats, why))
+				}
 			}
 			return true
 		})
@@ -158,21 +164,47 @@ func checkChains(t *testing.T, dir string) (checked int, wrong []string) {
 	return checked, wrong
 }
 
-// chainOf is the open and chain of a Sight.Can or kit.Show call.
-func chainOf(call *ast.CallExpr) (ast.Expr, []ast.Expr, bool) {
+// askedChain is a chain a call hands over, and the open it asks with (nil
+// when the call does not ask: Prepare).
+type askedChain struct {
+	open  ast.Expr
+	chain []ast.Expr
+}
+
+// chainsOf is the chains a Sight.Can, kit.Show or Sight.Prepare call hands
+// over. A Prepare argument that is not a literal []string is not read.
+func chainsOf(call *ast.CallExpr) []askedChain {
 	sel, ok := call.Fun.(*ast.SelectorExpr)
 	if !ok {
-		return nil, nil, false
+		return nil
 	}
 	switch {
 	case sel.Sel.Name == "Can" && len(call.Args) >= 2:
-		return call.Args[0], call.Args[1:], true
+		return []askedChain{{call.Args[0], call.Args[1:]}}
 	case sel.Sel.Name == "Show" && len(call.Args) >= 5:
 		if pkg, ok := sel.X.(*ast.Ident); ok && pkg.Name == "kit" {
-			return call.Args[3], call.Args[4:], true
+			return []askedChain{{call.Args[3], call.Args[4:]}}
 		}
+	case sel.Sel.Name == "Prepare":
+		var out []askedChain
+		for _, arg := range call.Args {
+			lit, ok := arg.(*ast.CompositeLit)
+			if !ok || len(lit.Elts) == 0 {
+				continue
+			}
+			if arr, ok := lit.Type.(*ast.ArrayType); !ok || !isIdent(arr.Elt, "string") {
+				continue
+			}
+			out = append(out, askedChain{nil, lit.Elts})
+		}
+		return out
 	}
-	return nil, nil, false
+	return nil
+}
+
+func isIdent(e ast.Expr, name string) bool {
+	id, ok := e.(*ast.Ident)
+	return ok && id.Name == name
 }
 
 // judgeChain says what is wrong with a chain, "" for nothing.
