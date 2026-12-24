@@ -1,0 +1,269 @@
+package fitness
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"net/http"
+	"strings"
+
+	"github.com/danielgtaylor/huma/v2"
+
+	"github.com/coltoneshaw/homedashboard/internal/auth"
+	"github.com/coltoneshaw/homedashboard/internal/dates"
+	"github.com/coltoneshaw/homedashboard/internal/home"
+	"github.com/coltoneshaw/homedashboard/internal/kit"
+	"github.com/coltoneshaw/homedashboard/internal/store"
+	"github.com/coltoneshaw/homedashboard/internal/wire"
+)
+
+// recentSessions is how many sessions of a lift the strength answer sends.
+const recentSessions = 5
+
+// maxTenthPounds is the heaviest weight a set holds.
+const maxTenthPounds = 30000
+
+// liftSession is what one workout did of one exercise: its sets, in order.
+type liftSession struct {
+	Day  dates.Date
+	Sets []set
+}
+
+// topWeight is the heaviest weight of a session's sets.
+func topWeight(sets []set) int {
+	top := 0
+	for _, s := range sets {
+		top = max(top, s.TenthLb)
+	}
+	return top
+}
+
+// doneAsPlanned says whether a session of a lift went as planned: every
+// planned set was done, each at its planned reps (or, for a timed move, its
+// planned seconds) or more. It is the one place that says so: the next
+// weight and the strength answer both ask it.
+func doneAsPlanned(planned regularLift, sets []set) bool {
+	if len(sets) < planned.Sets {
+		return false
+	}
+	for _, s := range sets[:planned.Sets] {
+		if planned.Reps > 0 && s.Reps < planned.Reps {
+			return false
+		}
+		if planned.Seconds > 0 && s.Seconds < planned.Seconds {
+			return false
+		}
+	}
+	return true
+}
+
+// nextWeight is what to lift next, in tenths of a pound, and whether the
+// last session went as planned. Done as planned, it is the weight used plus
+// the step; otherwise the weight used again, however light: there is no
+// deload rule, and the plan's old weight plays no part. A lift never done
+// starts at the regular's starting weight, or at nothing when no regular
+// plans it. It is the one place that says so.
+func nextWeight(planned *regularLift, last *liftSession) (next int, asPlanned bool) {
+	if last == nil {
+		if planned != nil {
+			return planned.TenthLb, false
+		}
+		return 0, false
+	}
+	used := topWeight(last.Sets)
+	if planned != nil && doneAsPlanned(*planned, last.Sets) {
+		return min(used+planned.StepLb, maxTenthPounds), true
+	}
+	return used, false
+}
+
+// stepFor is the step a lift gets when no regular workout names one.
+func stepFor(exercise string) int {
+	if strings.EqualFold(exercise, "deadlift") {
+		return stepDeadlift
+	}
+	return stepDefault
+}
+
+// before is the sessions of a day earlier than day, and the last of them.
+func before(sessions []liftSession, day dates.Date) (earlier []liftSession, last *liftSession) {
+	for i := range sessions {
+		if sessions[i].Day.Before(day) {
+			earlier = sessions[:i+1]
+			last = &sessions[i]
+		}
+	}
+	return earlier, last
+}
+
+// recentOf is the last five sessions, oldest first, each its day and its
+// heaviest weight.
+func recentOf(sessions []liftSession) []wire.FitnessRecent {
+	from := max(0, len(sessions)-recentSessions)
+	out := make([]wire.FitnessRecent, 0, len(sessions)-from)
+	for i := from; i < len(sessions); i++ {
+		out = append(out, wire.FitnessRecent{Day: sessions[i].Day.String(), TenthPound: topWeight(sessions[i].Sets)})
+	}
+	return out
+}
+
+// liftKey is how exercises are told apart here: by name, whatever the case.
+func liftKey(name string) string { return strings.ToLower(plainText(name)) }
+
+// sessionsByLift is every session of every exercise a person did, oldest
+// first, by liftKey.
+type sessionsByLift map[int64]map[string][]liftSession
+
+type sessionRow struct {
+	PersonID int64
+	Workout  int64
+	Day      dates.Date
+	Lift     string
+	Set      set
+}
+
+// listLiftSessions reads the sets of everyone, or one person, and groups
+// them into sessions: one per workout and exercise, oldest first.
+func listLiftSessions(ctx context.Context, q store.Querier, personID *int64) (sessionsByLift, error) {
+	rows, err := store.QueryAll(ctx, q, "list fitness lift sessions", func(row store.Row) (sessionRow, error) {
+		var r sessionRow
+		var reps, seconds *int
+		err := row.Scan(&r.PersonID, &r.Workout, &r.Day, &r.Lift, &reps, &seconds, &r.Set.TenthLb)
+		r.Set.Reps, r.Set.Seconds = deref(reps), deref(seconds)
+		return r, err
+	}, `
+		SELECT w.person_id, w.id, w.day, s.lift, s.reps, s.seconds, s.tenth_lb
+		FROM fitness_sets s JOIN fitness_workouts w ON w.id = s.workout_id
+		WHERE ($1::bigint IS NULL OR w.person_id = $1)
+		ORDER BY w.person_id, w.day, w.id, lower(s.lift), s.lift_order, s.set_no`, personID)
+	if err != nil {
+		return nil, err
+	}
+	out := sessionsByLift{}
+	lastWorkout := map[string]int64{}
+	for _, r := range rows {
+		byLift := out[r.PersonID]
+		if byLift == nil {
+			byLift = map[string][]liftSession{}
+			out[r.PersonID] = byLift
+		}
+		key := liftKey(r.Lift)
+		list := byLift[key]
+		id := lastWorkout[fmt.Sprintf("%d/%s", r.PersonID, key)]
+		if id != r.Workout || len(list) == 0 {
+			list = append(list, liftSession{Day: r.Day})
+			lastWorkout[fmt.Sprintf("%d/%s", r.PersonID, key)] = r.Workout
+		}
+		list[len(list)-1].Sets = append(list[len(list)-1].Sets, r.Set)
+		byLift[key] = list
+	}
+	return out, nil
+}
+
+// latestWorkout is a person's latest workout of a kind before a day, of one
+// regular workout when one is given. ErrNotFound when there is none.
+func latestWorkout(ctx context.Context, q store.Querier, personID int64, kind string, regularID *int64, day dates.Date) (workout, error) {
+	return store.QueryOne(ctx, q, "latest fitness workout", scanWorkout, `
+		SELECT `+workoutColumns+` FROM fitness_workouts w
+		WHERE w.person_id = $1 AND w.kind = $2 AND w.day < $3 AND ($4::bigint IS NULL OR w.regular_id = $4)
+		ORDER BY w.day DESC, w.id DESC LIMIT 1`, personID, kind, day, regularID)
+}
+
+// ------------------------------------------------------------------ route
+
+func (s *Service) nextRoutes(api huma.API) {
+	huma.Register(api, kit.Op("get-fitness-next", http.MethodGet, "/fitness/next", "The next session, filled for its form", "Fitness", auth.CapWall,
+		kit.Describe("The next session of `kind` for `personId` on `day` (today when left out), filled for the form that logs it: the regular workout the plan names for that weekday "+
+			"(or the one asked for with `regularId`), its name, a run's planned distance, and each exercise with its sets, reps or seconds, the weight to lift and the step, "+
+			"and the last session of the lift. The weight to lift is the weight last used plus the step when the last session went as planned (every planned set at its planned reps or seconds), "+
+			"else the weight last used again. 404 for a person the reader may not see; 422 for a day that has not come, or a regular that is not that person's or not that kind.")), s.next)
+}
+
+type nextInput struct {
+	PersonID  int64  `query:"personId" minimum:"1" required:"true"`
+	Kind      string `query:"kind" enum:"run,lift" required:"true"`
+	Day       string `query:"day" doc:"YYYY-MM-DD, today or an earlier day. Left out, today."`
+	RegularID int64  `query:"regularId" minimum:"1" doc:"Fill from this regular workout of the person instead of the one the plan names."`
+}
+
+type nextOutput struct{ Body wire.FitnessNext }
+
+func (s *Service) next(ctx context.Context, in *nextInput) (*nextOutput, error) {
+	fail := func(err error) (*nextOutput, error) { return nil, kit.Fail(ctx, s.deps.Log, err) }
+	local, err := home.LocalNow(ctx, s.deps)
+	if err != nil {
+		return fail(err)
+	}
+	day := local.Today
+	if in.Day != "" {
+		if day, err = kit.ParseDate("day", in.Day); err != nil {
+			return fail(err)
+		}
+		if day.After(local.Today) {
+			return fail(kit.Invalid(sentenceFuture))
+		}
+	}
+	people, _, err := s.visible(ctx)
+	if err != nil {
+		return fail(err)
+	}
+	if !canSee(people, in.PersonID) {
+		return fail(fmt.Errorf("fitness: next of %d: %w", in.PersonID, store.ErrNotFound))
+	}
+	plan, err := listPlans(ctx, s.deps.DB, &in.PersonID)
+	if err != nil {
+		return fail(fmt.Errorf("fitness: next: %w", err))
+	}
+	out := wire.FitnessNext{PersonID: in.PersonID, Day: day.String(), Kind: in.Kind, Lifts: []wire.FitnessNextLift{}}
+	regularID := (*int64)(nil)
+	for _, p := range plan {
+		if p.Weekday == day.Weekday() && p.Kind == in.Kind {
+			out.IsPlanned, regularID = true, p.RegularID
+		}
+	}
+	if in.RegularID != 0 {
+		id := in.RegularID
+		regularID = &id
+	}
+	var reg *regular
+	if regularID != nil {
+		r, err := s.regularFor(ctx, s.deps.DB, *regularID, in.PersonID, in.Kind)
+		if err != nil {
+			return fail(err)
+		}
+		reg = &r
+		out.RegularID, out.Name, out.HundredthMiles = regularID, r.Name, r.HundredthMiles
+	}
+	if reg != nil && reg.Kind == kindLift {
+		sessions, err := listLiftSessions(ctx, s.deps.DB, &in.PersonID)
+		if err != nil {
+			return fail(fmt.Errorf("fitness: next: %w", err))
+		}
+		for i := range reg.Lifts {
+			planned := reg.Lifts[i]
+			_, last := before(sessions[in.PersonID][liftKey(planned.Exercise)], day)
+			weight, asPlanned := nextWeight(&planned, last)
+			item := wire.FitnessNextLift{
+				Exercise: planned.Exercise, Sets: planned.Sets, Reps: planned.Reps, Seconds: planned.Seconds,
+				TenthPound: weight, StepTenthPound: planned.StepLb, IsAsPlanned: asPlanned,
+			}
+			if last != nil {
+				top := topWeight(last.Sets)
+				item.LastTenthPound, item.LastDay = &top, last.Day.String()
+			}
+			out.Lifts = append(out.Lifts, item)
+		}
+	}
+	last, err := latestWorkout(ctx, s.deps.DB, in.PersonID, in.Kind, regularID, day)
+	if errors.Is(err, store.ErrNotFound) && regularID != nil {
+		last, err = latestWorkout(ctx, s.deps.DB, in.PersonID, in.Kind, nil, day)
+	}
+	switch {
+	case err == nil:
+		w := toWire(last)
+		out.Last = &w
+	case !errors.Is(err, store.ErrNotFound):
+		return fail(fmt.Errorf("fitness: next: %w", err))
+	}
+	return &nextOutput{Body: out}, nil
+}
