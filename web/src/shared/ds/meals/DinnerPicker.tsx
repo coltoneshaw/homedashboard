@@ -7,9 +7,9 @@ import { ConfirmDialog, Dialog } from '../base/Dialog';
 import { Panel } from '../base/Panel';
 import { Text } from '../base/Text';
 import { pick } from '../internal/pick';
+import press from '../internal/press.module.css';
 import { MealPicture } from './MealPicture';
 import classes from './DinnerPicker.module.css';
-import press from '../internal/press.module.css';
 
 interface DinnerOption {
   id: number;

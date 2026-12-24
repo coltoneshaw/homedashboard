@@ -43,7 +43,14 @@ describe('PageBar', () => {
     renderUi(
       <PageBar
         title="Our year"
-        crumbs={[{ label: 'Goals', onOpen: () => opened.push('Goals') }]}
+        crumbs={[
+          {
+            label: 'Goals',
+            onOpen: () => {
+              opened.push('Goals');
+            },
+          },
+        ]}
       />,
     );
     const link = screen.getByRole('button', { name: 'Goals' });

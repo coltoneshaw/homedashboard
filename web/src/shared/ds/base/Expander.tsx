@@ -2,10 +2,10 @@ import { Collapse, Group, Stack, UnstyledButton } from '@mantine/core';
 import { IconChevronDown, IconChevronRight } from '@tabler/icons-react';
 import { useState } from 'react';
 import type { ReactNode } from 'react';
-import { Icon } from './Icon';
-import { Text } from './Text';
 import { pick } from '../internal/pick';
 import press from '../internal/press.module.css';
+import { Icon } from './Icon';
+import { Text } from './Text';
 
 interface ExpanderProperties {
   /**

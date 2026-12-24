@@ -5,10 +5,10 @@ import { IconButton } from '../base/IconButton';
 import { Title } from '../base/Title';
 import { Text } from '../base/Text';
 import { pick } from '../internal/pick';
+import press from '../internal/press.module.css';
 import { HeaderRow } from './HeaderRow';
 import { useHeaderTools } from './headerTools';
 import classes from './PageBar.module.css';
-import press from '../internal/press.module.css';
 
 interface PageBarProperties {
   title: string;
