@@ -141,19 +141,20 @@ describe('a repeated group in a Form', () => {
     expect(order.indexOf('Remove step 2')).toBeLessThan(order.indexOf('Add a step'));
   });
 
-  it('lays a row out beside its fields from 768 wide and stacked below', () => {
+  it('lays a row out by its own width: stacked when narrow, side by side when wide', () => {
     setup(two);
     const grid = screen
       .getByRole('group', { name: 'Step 1' })
       .querySelector('.mantine-SimpleGrid-root');
     const own = [...(grid?.classList ?? [])].find((name) => name.startsWith('__m__'));
-    // Mantine writes the columns for this grid as variables: one by default,
-    // three (the row's fields) from the small breakpoint, 48em, which is 768px.
+    // Mantine writes the columns for this grid as variables of its own container: one by
+    // default, two from 24rem and the row's fields (here three) from 40rem.
     const rule = [...document.querySelectorAll('style')]
       .map((sheet) => sheet.textContent)
       .find((text) => text.includes(`.${own ?? ''}{`));
     expect(rule).toContain('--sg-cols:1;');
-    expect(rule).toMatch(/@media\(min-width: 48em\)\{[^}]*--sg-cols:3;/);
+    expect(rule).toMatch(/@container[^{]*\(min-width: 24rem\)\{[^}]*--sg-cols:2;/);
+    expect(rule).toMatch(/@container[^{]*\(min-width: 40rem\)\{[^}]*--sg-cols:3;/);
   });
 
   it('keeps what was typed, and the cursor, in a row that moves up when one above it goes', async () => {

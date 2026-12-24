@@ -368,6 +368,60 @@ func TestEnabled(t *testing.T) {
 	}
 }
 
+// A module that says StartsOff is off until a parent switches it on; every
+// other, and every module the dashboard lists today, is on until switched
+// off. A switch a parent has set wins either way.
+func TestEnabledWhenAModuleStartsOff(t *testing.T) {
+	t.Parallel()
+	db := storetest.Open(t)
+	ctx := t.Context()
+	registry := modules.Of(home.Deps{DB: db}, []modules.Module{
+		{ID: "quiet", Name: "Quiet", About: "Starts off.", StartsOff: true},
+		{ID: "loud", Name: "Loud", About: "Starts on."},
+		{ID: "asked", Name: "Asked", About: "Starts off, switched on.", StartsOff: true},
+		{ID: "refused", Name: "Refused", About: "Starts off, switched off.", StartsOff: true},
+		{ID: "dropped", Name: "Dropped", About: "Starts on, switched off."},
+		{ID: "wall", Name: "Wall", About: "Core.", Core: true, StartsOff: true},
+	})
+	for id, on := range map[string]bool{"asked": true, "refused": false, "dropped": false} {
+		if err := db.ModuleSwitch(ctx, id, on); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for id, want := range map[string]bool{
+		"quiet":   false, // never switched, starts off
+		"loud":    true,  // never switched
+		"asked":   true,  // a parent's switch wins
+		"refused": false,
+		"dropped": false,
+		"wall":    true, // a core module cannot start off
+	} {
+		if got, err := registry.Enabled(ctx, id); err != nil || got != want {
+			t.Errorf("Enabled(%q) = %v, %v; want %v", id, got, err, want)
+		}
+	}
+	switches, err := home.Switches(ctx, registry.Deps())
+	if err != nil || switches["quiet"] || switches["wall"] || !switches["asked"] {
+		t.Errorf("switches: %v, %v", switches, err)
+	}
+}
+
+// TestNoListedModuleStartsOffYet holds the list: a module starts off only when
+// it is named here, so a change to what a new household sees is a decision.
+func TestNoListedModuleStartsOffYet(t *testing.T) {
+	t.Parallel()
+	registry := modules.New(home.Deps{})
+	var off []string
+	for _, m := range registry.All() {
+		if m.StartsOff {
+			off = append(off, m.ID)
+		}
+	}
+	if len(off) != 0 {
+		t.Errorf("modules that start off: %v", off)
+	}
+}
+
 // A switched-off module's jobs rest, and pick up again when it is back on.
 func TestJobsRestWhileTheirModuleIsOff(t *testing.T) {
 	t.Parallel()

@@ -56,7 +56,7 @@ module publishes.
 export type SettingField<Settings> =
   | Exclude<
       FormField<Settings>,
-      { kind: 'people' | 'choices' | 'group' | 'amount' | 'duration' | 'sets' }
+      { kind: 'people' | 'choices' | 'group' | 'amount' | 'duration' | 'figure' | 'sets' }
     >
   | FollowField<Settings>
   | FamilyField<Settings>;

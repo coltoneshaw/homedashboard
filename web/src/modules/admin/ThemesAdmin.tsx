@@ -1,4 +1,4 @@
-import { ColorSwatch, Group, NativeSelect, NumberInput, Stack } from '@mantine/core';
+import { ColorSwatch, Group, NativeSelect, Stack } from '@mantine/core';
 import { useState } from 'react';
 import { MONTHS } from '@/lib/dates';
 import type { MonthDay, ThemeRun, Themes } from '@/lib/wire';
@@ -10,6 +10,7 @@ import {
   ConfirmDialog,
   DataTable,
   Dialog,
+  NumberField,
   presetOf,
   presetOfTheme,
   presets,
@@ -65,7 +66,7 @@ function DayField({ label, value, onChange }: DayFieldProperties) {
           onChange({ ...value, month: Number(event.currentTarget.value) });
         }}
       />
-      <NumberInput
+      <NumberField
         label={`${label}, day`}
         w="7em"
         min={1}

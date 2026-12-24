@@ -6,6 +6,7 @@ import (
 	"strconv"
 	"unicode/utf8"
 
+	"github.com/coltoneshaw/homedashboard/internal/home"
 	"github.com/coltoneshaw/homedashboard/internal/kit"
 	"github.com/coltoneshaw/homedashboard/internal/modules"
 	"github.com/coltoneshaw/homedashboard/internal/store"
@@ -232,7 +233,7 @@ func (s *Server) seesWidgets(ctx context.Context, sight kit.Sight) (func(widget 
 	if sight.Parent() {
 		return func(widget string) bool { return s.mods.SeesWidget(sight, widget) }, nil
 	}
-	switches, err := s.db.ModuleSwitches(ctx)
+	switches, err := home.Switches(ctx, s.mods.Deps())
 	if err != nil {
 		return nil, err
 	}

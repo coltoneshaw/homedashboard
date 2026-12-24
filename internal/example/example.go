@@ -39,6 +39,7 @@ import (
 	"fmt"
 	"net/http"
 	"slices"
+	"strings"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -305,6 +306,10 @@ func (s *Service) Routes(api huma.API) {
 		"Plants", auth.CapWall, kit.Quiet("misting is not a watering and no screen shows it")), s.mist)
 	huma.Register(api, kit.Op("set-plant-owner", http.MethodPut, "/plants/{name}/owner", "Say who looks after a plant",
 		"Plants", auth.CapParent, kit.NeedsPIN(), kit.Tells(eventAdopted, topic)), s.setOwner)
+	// A question that takes a body so the words are not in a URL, and changes
+	// nothing: kit.Reads, which leaves no row in the request log.
+	huma.Register(api, kit.Op("find-plants", http.MethodPost, "/plants/find", "Find plants by their name",
+		"Plants", auth.CapWall, kit.Reads("finding a plant changes nothing and the words asked for are not kept")), s.find)
 	huma.Register(api, kit.Op("add-plant", http.MethodPost, "/plants", "Add a plant",
 		"Plants", auth.CapWall, kit.Status(http.StatusCreated), kit.Tells(eventAdded, topic)), s.add)
 }
@@ -390,6 +395,38 @@ func (s *Service) mist(ctx context.Context, in *waterInput) (*mistOutput, error)
 		return nil, kit.Fail(ctx, s.deps.Log, err)
 	}
 	return &mistOutput{}, nil
+}
+
+type findInput struct {
+	Body struct {
+		Text string `json:"text" minLength:"1" maxLength:"40" doc:"Part of a plant's name."`
+	}
+}
+
+type findOutput struct {
+	Body struct {
+		Names []string `json:"names" nullable:"false" doc:"The plants whose name has the text in it, that the reader may see."`
+	}
+}
+
+// find is a POST that only reads: it answers the plants the reader may see
+// whose name holds the text.
+func (s *Service) find(ctx context.Context, in *findInput) (*findOutput, error) {
+	all, err := s.plants(ctx)
+	if err != nil {
+		return nil, kit.Fail(ctx, s.deps.Log, err)
+	}
+	out := &findOutput{}
+	out.Body.Names = []string{}
+	for _, p := range all {
+		if !strings.Contains(strings.ToLower(p.Name), strings.ToLower(in.Body.Text)) {
+			continue
+		}
+		if _, err := s.seen(ctx, p.Name); err == nil {
+			out.Body.Names = append(out.Body.Names, p.Name)
+		}
+	}
+	return out, nil
 }
 
 type ownerInput struct {

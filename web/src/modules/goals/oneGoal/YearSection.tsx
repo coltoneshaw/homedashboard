@@ -2,8 +2,8 @@ import { Stack } from '@mantine/core';
 import { Link } from 'react-router';
 import { Text, TextLink, Tile } from '@/shared/ds';
 import { QueryState } from '@/shared/ui/QueryState';
+import { useCanOpen } from '@/shared/board';
 import { useGoalSeries } from '../api/useGoalSeries';
-import { useHasPage } from '../api/useHasPage';
 import { YearGrid, YearLegend, YearNumbers } from './YearGrid';
 
 const TRAVEL = '/chores/travel';
@@ -16,7 +16,7 @@ Chores' Travel, linked only for a reader who may open it.
 */
 export function YearSection({ seriesId }: { seriesId: number }) {
   const series = useGoalSeries(seriesId, 'year');
-  const canOpenTravel = useHasPage(TRAVEL);
+  const canOpenTravel = useCanOpen(TRAVEL);
   return (
     <QueryState query={series} errorTitle="Could not load the year">
       {(goal) => {
