@@ -1,4 +1,12 @@
-import { DayCards, DinnerBlock, GroceryList, MealCard, MealWeek, Tile } from '@/shared/ds';
+import {
+  DayCards,
+  DinnerBlock,
+  GroceryList,
+  MealCard,
+  MealWeek,
+  StockList,
+  Tile,
+} from '@/shared/ds';
 
 /**
 What the gallery draws for Dinner tonight: made up, and it asks the server for nothing.
@@ -53,6 +61,21 @@ export function GroceriesPreview() {
         { id: '3', name: 'Milk', detail: '1 gal', isGot: true },
       ]}
       onToggle={() => undefined}
+    />
+  );
+}
+
+/**
+What the gallery draws for Meals in stock.
+*/
+export function StockPreview() {
+  return (
+    <StockList
+      hint="Ready to heat"
+      items={[
+        { id: '1', name: 'Chili', count: 2 },
+        { id: '2', name: 'Lasagna', count: 1 },
+      ]}
     />
   );
 }
