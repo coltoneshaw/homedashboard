@@ -1,6 +1,7 @@
-import { screen } from '@testing-library/react';
+import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
+import { fitGap, fitLine, fitRow, fitLayout } from '@/test/fitLayout';
 import { renderUi } from '@/test/renderUi';
 import { DaySchedule } from '../calendar/DaySchedule';
 import { MealWeek } from './MealWeek';
@@ -82,5 +83,41 @@ describe('DaySchedule', () => {
     expect(screen.getByRole('heading', { name: 'Fi' })).toBeVisible();
     expect(screen.getByRole('heading', { name: 'Wren' })).toBeVisible();
     expect(screen.getByText('BJJ 5:00')).toBeVisible();
+  });
+});
+
+const week = [
+  ['2026-12-21', 'Mon', 'Sheet pan chicken and peppers'],
+  ['2026-12-22', 'Tue', 'Slow cooker chili'],
+  ['2026-12-23', 'Wed', 'Vegetable fried rice'],
+  ['2026-12-24', 'Thu', 'Black bean tacos'],
+  ['2026-12-25', 'Fri', 'Pizza night'],
+  ['2026-12-26', 'Sat', 'Pulled pork'],
+  ['2026-12-27', 'Sun', 'Chicken fajitas'],
+].map(([date, weekday, title]) => ({
+  date: date ?? '',
+  weekday: weekday ?? '',
+  dinner: { title: title ?? '' },
+}));
+
+// A tile made short on purpose: whole rows or the line, never a row cut.
+describe('MealWeek in a tile with little room', () => {
+  it.each([
+    {
+      name: 'room for two rows and the line',
+      room: 2 * fitRow + fitGap + fitLine,
+      rows: 2,
+      line: '+5 more',
+    },
+    { name: 'less than a row and the line', room: fitRow, rows: 0, line: '7 dinners' },
+    { name: 'no room', room: 0, rows: 0, line: '7 dinners' },
+    { name: 'room for the whole week', room: 400, rows: 7, line: null },
+  ])('with $name shows $rows rows', ({ room, rows, line }) => {
+    fitLayout(room);
+    renderUi(<MealWeek days={week} onOpen={vi.fn()} />);
+    const list = screen.getByRole('list', { name: 'Dinners this week' });
+    expect(within(list).queryAllByRole('listitem')).toHaveLength(rows);
+    if (line) expect(screen.getByText(line)).toBeVisible();
+    else expect(screen.queryByText(/more$|dinners$/)).toBeNull();
   });
 });
