@@ -83,10 +83,10 @@ export function FlowBar({
           <Button
             className={pick(classes, 'next')}
             type={form ? 'submit' : 'button'}
-            form={form}
-            onClick={onNext}
-            loading={isBusy}
-            disabled={isDisabled}
+            {...(form !== undefined && { form })}
+            {...(onNext && { onClick: onNext })}
+            loading={isBusy === true}
+            disabled={isDisabled === true}
           >
             {next}
           </Button>

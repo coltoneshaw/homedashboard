@@ -46,7 +46,7 @@
   display: block;
 }
 
-@container (min-width: 36rem) {
+@container (min-width: 36em) {
   .label {
     display: block;
   }

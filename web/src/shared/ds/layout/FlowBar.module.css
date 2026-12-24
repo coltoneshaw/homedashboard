@@ -14,7 +14,7 @@
   padding: var(--mantine-spacing-md);
   padding-bottom: max(var(--mantine-spacing-md), env(safe-area-inset-bottom));
   background: var(--mantine-color-body);
-  border-top: 1px solid color-mix(in srgb, currentColor 20%, transparent);
+  border-top: var(--wall-border-width) solid color-mix(in srgb, currentColor 20%, transparent);
 }
 
 .row {
@@ -22,7 +22,7 @@
   align-items: center;
   gap: var(--mantine-spacing-sm);
   width: 100%;
-  max-width: 40rem;
+  max-width: 40em;
 }
 
 .row > * {
