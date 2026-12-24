@@ -5,6 +5,7 @@ import { Page, useFamily, useNow } from '@/shared/board';
 import { Button, ConfirmDialog, IconButton, ListRow, RowList, Text, Tile } from '@/shared/ds';
 import { QueryState } from '@/shared/ui/QueryState';
 import { daySpan } from '@/lib/dates';
+import { countOf } from '@/lib/words';
 import type { ChoreTrip } from '@/lib/wire';
 import { useChoreTrips } from '../api/useChoreTrips';
 import { useRemoveChoreTrip } from '../api/useChoreTripEdits';
@@ -111,7 +112,7 @@ export function TravelPage() {
                           <ListRow
                             key={personId}
                             name={nameOf(personId)}
-                            value={<Text>{`${String(days)} ${days === 1 ? 'day' : 'days'}`}</Text>}
+                            value={<Text>{countOf(days, 'day')}</Text>}
                           />
                         ))}
                       </RowList>

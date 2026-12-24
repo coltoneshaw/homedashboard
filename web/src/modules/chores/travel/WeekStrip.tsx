@@ -4,12 +4,13 @@ import { useFamily, useNow } from '@/shared/board';
 import { Badge, Button, IconButton, PersonAvatar, Text, Tile } from '@/shared/ds';
 import { QueryState } from '@/shared/ui/QueryState';
 import { addDays, monthDay, weekdayName } from '@/lib/dates';
+import { countOf } from '@/lib/words';
 import type { ChoreTripDay, ChoreWeekJob } from '@/lib/wire';
 import { useChoreTripWeek } from '../api/useChoreTripWeek';
 import { useWeekStep } from './useWeekStep';
 import classes from './WeekStrip.module.css';
 
-type Face = { name: string; color: string } | undefined;
+type Face = { id: number; name: string; color: string } | undefined;
 
 function JobLine({ job, whoIs }: { job: ChoreWeekJob; whoIs: (id: number | undefined) => Face }) {
   const doer = whoIs(job.doerId);
@@ -35,7 +36,7 @@ function JobLine({ job, whoIs }: { job: ChoreWeekJob; whoIs: (id: number | undef
 A day where nothing changed: its jobs are done by their owners, said as a count.
 */
 function usualWords(count: number): string {
-  return `${String(count)} ${count === 1 ? 'job' : 'jobs'} as usual`;
+  return `${countOf(count, 'job')} as usual`;
 }
 
 function Day({
@@ -62,7 +63,7 @@ function Day({
       {away.length > 0 ? (
         <Group gap="xs" wrap="wrap" role="list" aria-label="Away">
           {away.map((one) => (
-            <Badge key={one.name} personColor={one.color} role="listitem">
+            <Badge key={one.id} personColor={one.color} role="listitem">
               {`${one.name} is away`}
             </Badge>
           ))}
@@ -99,7 +100,7 @@ export function WeekStrip() {
   const week = useChoreTripWeek(addDays(today, steps * 7));
   const whoIs = (id: number | undefined): Face => {
     const person = id === undefined ? undefined : people.find((one) => one.id === id);
-    return person ? { name: person.name, color: person.color } : undefined;
+    return person ? { id: person.id, name: person.name, color: person.color } : undefined;
   };
   return (
     <Tile
@@ -150,7 +151,7 @@ export function WeekStrip() {
               <Stack gap="xs" role="list" aria-label="Picked up for someone away">
                 {extra.map((one) => (
                   <Text key={one.personId} role="listitem">
-                    {`${whoIs(one.personId)?.name ?? 'Someone'} picks up ${String(one.jobs)} ${one.jobs === 1 ? 'job' : 'jobs'}, ${String(one.stars)} ★`}
+                    {`${whoIs(one.personId)?.name ?? 'Someone'} picks up ${countOf(one.jobs, 'job')}, ${String(one.stars)} ★`}
                   </Text>
                 ))}
               </Stack>

@@ -3,7 +3,7 @@ import { api } from '@/lib/api';
 import { choresKeys } from './choresKeys';
 
 /**
-One week of who is away and who does which job, for the Travel page's strip. `from` is any day of the week; the server snaps it to the Monday. A parent's read.
+One week of who is away and who does which job, for the Travel page's strip. `from` is any day of the week; the server snaps it to the Monday. Only a parent is sent it; the Travel page is a parents' page in the registry, so a reader who is not given it never asks.
 */
 export function useChoreTripWeek(from: string) {
   return useQuery({
