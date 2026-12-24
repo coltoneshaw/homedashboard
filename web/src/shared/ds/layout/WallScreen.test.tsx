@@ -1,6 +1,8 @@
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
-import { screen } from '@testing-library/react';
+import { useQueryClient } from '@tanstack/react-query';
+import { screen, waitFor } from '@testing-library/react';
+import { useEffect } from 'react';
 import { describe, expect, it } from 'vitest';
 import { renderUi } from '@/test/renderUi';
 import { WallScreen } from './WallScreen';
@@ -10,6 +12,37 @@ const css = readFileSync(
   'utf8',
 );
 const html = readFileSync(path.join(process.cwd(), 'index.html'), 'utf8');
+
+function StartsARead() {
+  const client = useQueryClient();
+  useEffect(() => {
+    void client.query({ queryKey: ['tile'], queryFn: () => new Promise<string>(() => undefined) });
+  }, [client]);
+  return <p>A tile</p>;
+}
+
+describe('WallScreen main region', () => {
+  it('is busy on its very first render, before its tiles have begun to read', () => {
+    renderUi(
+      <WallScreen active="/today" nav={[]} people={[]} header={<h1>Today</h1>}>
+        <StartsARead />
+      </WallScreen>,
+    );
+    expect(screen.getByRole('main')).toHaveAttribute('aria-busy', 'true');
+  });
+
+  it('is the page main, and not busy once nothing is loading', async () => {
+    renderUi(
+      <WallScreen active="/today" nav={[]} people={[]} header={<h1>Today</h1>}>
+        <p>A tile</p>
+      </WallScreen>,
+    );
+    const main = screen.getByRole('main');
+    await waitFor(() => {
+      expect(main).not.toHaveAttribute('aria-busy');
+    });
+  });
+});
 
 describe('WallScreen dock', () => {
   it('draws the dock in a band, with room left at the end of the screen', () => {
