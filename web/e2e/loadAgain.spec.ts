@@ -40,13 +40,14 @@ function forward(request: http.IncomingMessage, response: http.ServerResponse, p
 }
 
 // Half the script, then the connection closed (or held open, for a stall).
-// Clean: the script up to just past an open parenthesis near its middle, sent
-// as if it were all of it, a length to match. It can never parse: a cut at
-// the plain middle sometimes ends on a whole statement and parses (#794's
-// run). Parses: all of it but the build's end mark. It parses and runs, so
-// it stands in for a cut that parses, which would not draw: the words must
-// come at the script's load, long before the drawn wait. This one goes on to
-// draw, and the words go when it does.
+// Clean: that part sent as if it were all of it, a length to match. The part
+// ends just past an open parenthesis near the middle, so it can never parse: a
+// cut at the plain middle sometimes ends on a whole statement and parses, and
+// then only the 30 s drawn wait starts the words (#794's build).
+// Parses: all of it but the build's end mark. It parses and runs, so it
+// stands in for a cut that parses, which would not draw: the words must come
+// at the script's load, long before the drawn wait. This one goes on to draw,
+// and the words go when it does.
 function half(request: http.IncomingMessage, response: http.ServerResponse, fault: Fault) {
   http.get({ host, port: mainPort, path: request.url }, (answer) => {
     const chunks: Buffer[] = [];
@@ -55,20 +56,17 @@ function half(request: http.IncomingMessage, response: http.ServerResponse, faul
     });
     answer.on('end', () => {
       const whole = Buffer.concat(chunks);
-      const mark = Buffer.from(WHOLE_MARK);
-      const end =
-        fault === 'parses'
-          ? whole.lastIndexOf(mark)
-          : whole.lastIndexOf('(', Math.floor(whole.length / 2)) + 1;
-      const part = whole.subarray(0, end);
+      const part = whole.subarray(0, whole.lastIndexOf('(', Math.floor(whole.length / 2)) + 1);
+      const sent =
+        fault === 'parses' ? whole.subarray(0, whole.lastIndexOf(Buffer.from(WHOLE_MARK))) : part;
       response.writeHead(200, {
         'content-type': 'text/javascript',
         'content-length': String(
-          fault === 'clean' || fault === 'parses' ? part.length : whole.length,
+          fault === 'clean' || fault === 'parses' ? sent.length : whole.length,
         ),
       });
       if (fault === 'clean' || fault === 'parses') {
-        response.end(part);
+        response.end(sent);
         return;
       }
       response.write(part);
