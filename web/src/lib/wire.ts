@@ -726,6 +726,12 @@ export interface ChoresBoard {
    * this reader.
    */
   isMoreForParents: boolean;
+  /**
+   * DefaultStars is what a new weekly job is worth by the star rules today:
+   * the value a form starts from. The rules themselves are for parents; this
+   * number is not private.
+   */
+  defaultStars: number /* int */;
 }
 /**
  * ChoreTickInput is the request body for ticking a job.
@@ -836,6 +842,68 @@ export interface TodoTickInput {
    * person's page. A signed-in person may name only themselves.
    */
   personId?: number /* int64 */;
+}
+/**
+ * ChoreTripWeek is one week of who does what, after trips: the Travel page's
+ * week strip and who picks up extra.
+ */
+export interface ChoreTripWeek {
+  /**
+   * WeekStart is the Monday of the week, the day asked for snapped to it.
+   */
+  weekStart: string;
+  /**
+   * Days is Monday to Sunday.
+   */
+  days: ChoreTripDay[];
+  /**
+   * Extra is what each stand-in picks up over the week.
+   */
+  extra: ChoreExtra[];
+}
+/**
+ * ChoreTripDay is one day of the week.
+ */
+export interface ChoreTripDay {
+  day: string;
+  /**
+   * Away is the active people away that day; a trip for everyone lists them all.
+   */
+  away: number /* int64 */[];
+  /**
+   * Jobs are the jobs that fall on the day, in job order.
+   */
+  jobs: ChoreWeekJob[];
+}
+/**
+ * ChoreWeekJob is one job on one day.
+ */
+export interface ChoreWeekJob {
+  jobId: number /* int64 */;
+  title: string;
+  /**
+   * OwnerID is the job's owner; left out for a job up for grabs.
+   */
+  ownerId?: number /* int64 */;
+  /**
+   * DoerID is who does it that day after trips; left out when it is excused
+   * or a grab nobody has taken.
+   */
+  doerId?: number /* int64 */;
+  isExcused: boolean;
+  /**
+   * IsHandedOver is true when a trip handed it to DoerID.
+   */
+  isHandedOver: boolean;
+}
+/**
+ * ChoreExtra is the jobs a person does for someone who is away over a week,
+ * and the stars they earn.
+ */
+export interface ChoreExtra {
+  personId: number /* int64 */;
+  jobs: number /* int */;
+  stars: number /* int */;
 }
 
 //////////
@@ -2365,8 +2433,8 @@ export interface HouseSpeaker {
   needsPin: boolean;
 }
 /**
- * HouseCamera is a camera. No picture is sent: the address of a camera never
- * leaves the server.
+ * HouseCamera is a camera. The list carries no picture and no address: the
+ * picture is GET /house/cameras/{id}/snapshot, which the server fetches.
  */
 export interface HouseCamera {
   id: string;
@@ -2503,6 +2571,33 @@ export interface HouseThermostatInput {
  */
 export interface HouseThingInput {
   needsPin: boolean;
+}
+/**
+ * HouseThing is one thing a parent can choose the PIN for, as Admin lists it.
+ */
+export interface HouseThing {
+  id: string;
+  name: string;
+  /**
+   * Kind is what it is.
+   */
+  kind: 'light' | 'scene' | 'speaker' | 'lock' | 'garage' | 'climate';
+  /**
+   * Room is the room's name, for a light or a speaker that has one.
+   */
+  room?: string;
+  needsPin: boolean;
+  /**
+   * IsGone says Home Assistant no longer has it. Its choice is kept, and
+   * is back when it returns; it is not on any screen and cannot be changed.
+   */
+  isGone: boolean;
+}
+/**
+ * HouseThingList is every thing a parent can choose the PIN for.
+ */
+export interface HouseThingList {
+  things: HouseThing[];
 }
 
 //////////
@@ -3167,6 +3262,15 @@ export interface Module {
  */
 export interface ModuleList {
   modules: Module[];
+  /**
+   * Widgets are the ids of every widget whoever asked may see a tile of,
+   * in module order: the same test GET /boards/{key} leaves tiles out by.
+   * A screen builds a board it has no arrangement for, and offers tiles,
+   * from this list. Every reader sees some widgets, so the server always
+   * sends it; omitempty only keeps it optional in wire.ts until the web
+   * reads it, and the web then makes it required (t511).
+   */
+  widgets?: string[];
 }
 /**
  * ModuleInput is the request body for PUT /api/v1/modules/{id}.

@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 import type { VisibilityRule, VisibleThing } from '@/lib/wire';
 import { refuse, renderUi, stubApi } from '@/test/renderUi';
+import { personList } from '@/test/wireFixtures';
 import { VisibilityAdmin } from './VisibilityAdmin';
 
 type Seed = Omit<VisibleThing, 'effective' | 'rule' | 'inheritedFrom'>;
@@ -82,6 +83,7 @@ function visibilityServer(options: { refusePut?: string } = {}) {
       };
     });
   stubApi({
+    'GET /people': () => personList(),
     'GET /visibility': () => ({ things: things(), rules }),
     'PUT /visibility/{thing}': ({ path, body }) => {
       const thing = path['thing'] ?? '';
@@ -164,7 +166,7 @@ describe('VisibilityAdmin', () => {
     show();
     // Kids is given to a child; Swimming under it follows.
     const first = await openEditor(['Budget'], 'Kids');
-    await userEvent.click(within(first).getByRole('button', { name: 'Fi' }));
+    await userEvent.click(await within(first).findByRole('button', { name: 'Fi' }));
     await userEvent.click(within(first).getByRole('button', { name: 'Save' }));
     await waitFor(() => {
       expect(screen.queryByRole('dialog')).toBeNull();
@@ -222,7 +224,7 @@ describe('VisibilityAdmin', () => {
     await userEvent.click(screen.getByRole('checkbox', { name: 'Pick Camp' }));
     await click('Edit the 2 picked');
     const dialog = await screen.findByRole('dialog', { name: 'Who else sees the 2 picked' });
-    await userEvent.click(within(dialog).getByRole('button', { name: 'Fi' }));
+    await userEvent.click(await within(dialog).findByRole('button', { name: 'Fi' }));
     const save = within(dialog).getByRole('button', { name: 'Save' });
     // Two taps with no wait between them, as a double tap is.
     fireEvent.click(save);
@@ -259,7 +261,7 @@ describe('VisibilityAdmin', () => {
     await userEvent.click(screen.getByRole('checkbox', { name: 'Pick Camp' }));
     await click('Edit the 2 picked');
     const dialog = await screen.findByRole('dialog', { name: 'Who else sees the 2 picked' });
-    await userEvent.click(within(dialog).getByRole('button', { name: 'Fi' }));
+    await userEvent.click(await within(dialog).findByRole('button', { name: 'Fi' }));
     await userEvent.click(within(dialog).getByRole('button', { name: 'Wren' }));
     await userEvent.click(within(dialog).getByRole('button', { name: 'Save' }));
     await waitFor(() => {
