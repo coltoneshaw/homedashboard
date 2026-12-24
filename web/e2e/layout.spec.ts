@@ -19,7 +19,7 @@ const SIZES = [
 // Pages that fail today for another owner: path, size, open issue. The spec
 // fails when a held page PASSES, so the list shrinks on its own.
 const HELD: readonly { path: string; size: string; issue: number }[] = [
-  // { path: '/house', size: '390x844', issue: 704 },
+  { path: '/today', size: '1280x800', issue: 724 },
 ];
 
 async function pagesOnTheSeed(page: Page): Promise<string[]> {
