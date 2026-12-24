@@ -586,6 +586,34 @@ func countWaiting(ctx context.Context, q store.Querier) (waiting, error) {
 		   AND NOT EXISTS (SELECT 1 FROM money_transactions l WHERE l.parent_ref <> '' AND l.parent_ref = t.outside_ref))`)
 }
 
+// waits is one transaction that waits for a parent.
+type waits struct {
+	Ref, Payee, Reason string
+	On                 dates.Date
+	AmountMilli        int64
+}
+
+// listWaiting returns the newest transactions that wait for a parent, up to
+// limit: one with no category (a transfer needs none, and a split is judged by
+// its lines) says so before one that is only not approved.
+func listWaiting(ctx context.Context, q store.Querier, limit int) ([]waits, error) {
+	return store.QueryAll(ctx, q, "list money waiting", func(row store.Row) (waits, error) {
+		var w waits
+		err := row.Scan(&w.Ref, &w.Payee, &w.On, &w.AmountMilli, &w.Reason)
+		return w, err
+	}, `SELECT outside_ref, payee_name, happened_on, amount_milli,
+		       CASE WHEN bare THEN 'uncategorized' ELSE 'unapproved' END
+		FROM (SELECT t.outside_ref, t.payee_name, t.happened_on, t.amount_milli, t.id, t.approved,
+		             (t.category_ref = '' AND t.transfer_account_ref = ''
+		              AND EXISTS (SELECT 1 FROM money_accounts a WHERE a.outside_ref = t.account_ref AND a.on_budget)
+		              AND NOT EXISTS (SELECT 1 FROM money_transactions l
+		                              WHERE l.parent_ref <> '' AND l.parent_ref = t.outside_ref)) AS bare
+		      FROM money_transactions t WHERE t.parent_ref = '') w
+		WHERE bare OR NOT approved
+		ORDER BY happened_on DESC, id DESC
+		LIMIT $1`, limit)
+}
+
 // What a parent can say a category is, whatever its target makes it.
 // chosenTarget is not kept: it is what a category with no row is.
 const (

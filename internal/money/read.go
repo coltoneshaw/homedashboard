@@ -47,12 +47,12 @@ func (s *Service) Routes(api huma.API) {
 	huma.Register(api, kit.Op("get-money-coming", http.MethodGet, "/money/coming",
 		"What is scheduled in the next two weeks", "Money", auth.CapWall,
 		kit.Describe("Each scheduled transaction that comes in the next fourteen days, by who is paid and when, "+
-			"soonest first. Never an amount. Sent only to a reader a parent has given Transactions and bills "+
+			"soonest first, with the amount to a parent alone. Sent only to a reader a parent has given Transactions and bills "+
 			"(Admin, Visibility); anyone else is sent no items at all and isMoreForParents.")), s.getComing)
 	huma.Register(api, kit.Op("get-money-review", http.MethodGet, "/money/review",
 		"What waits for a parent in the budget app", "Money", auth.CapWall,
 		kit.Describe("How many transactions wait to be approved and how many have no category, with where to open "+
-			"the budget. Counts only. Sent only to a reader a parent has given Transactions and bills; anyone else "+
+			"the budget, and the newest few with why each waits (the amount to a parent alone). Sent only to a reader a parent has given Transactions and bills; anyone else "+
 			"is sent no counts at all and isMoreForParents.")), s.getReview)
 	s.kindRoutes(api)
 	s.kidRoutes(api)
@@ -155,6 +155,7 @@ func (s *Service) budget(ctx context.Context) (wire.MoneyBudget, error) {
 		}
 	}
 	out.Groups, out.Total = together(rows, seen, groups, this, amounts)
+	out.PerDayCents = perDay(out.Total, local.Today.Day, days)
 	// A pot is shown for every month it was kept, so its history is judged
 	// by this month's sight of it.
 	out.Savings = savingsOverTime(rows, shown, this, amounts)
@@ -353,4 +354,15 @@ func (c *category) share() (int, bool) {
 		return c.TargetPercent, c.TargetMilli > 0 || c.TargetPercent > 0
 	}
 	return used(c.SpentMilli, c.BalanceMilli)
+}
+
+// perDay is what the limits have left shared over the days still to come:
+// today is not counted, so on the last day it is all of what is left. A
+// budget overspent has none left. Nothing for a reader with no amounts.
+func perDay(total *wire.MoneyGroup, day, days int) *int64 {
+	if total == nil || total.Amounts == nil {
+		return nil
+	}
+	left := max(total.Amounts.LimitCents-total.Amounts.SpentCents, 0)
+	return kit.Ptr(left / int64(max(days-day, 1)))
 }

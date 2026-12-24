@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 
+	"github.com/coltoneshaw/homedashboard/internal/auth"
 	"github.com/coltoneshaw/homedashboard/internal/home"
 	"github.com/coltoneshaw/homedashboard/internal/kit"
 	"github.com/coltoneshaw/homedashboard/internal/store"
@@ -72,6 +73,9 @@ func (s *Service) coming(ctx context.Context) (wire.MoneyComing, error) {
 		// that category is theirs to see: it may be a sibling's, or the
 		// parents'. The wall with nobody signed in is held to the same rule.
 		// One with no category (pay coming in, a transfer) has none to keep.
+		if auth.From(ctx).Parent() {
+			item.AmountCents = kit.Ptr(cents(abs64(r.AmountMilli)))
+		}
 		if r.CategoryRef != "" && !sight.Can(false, chainOf(r.CategoryRef, groups[r.CategoryRef])...) {
 			item.Category = ""
 		}
@@ -109,6 +113,21 @@ func (s *Service) review(ctx context.Context) (wire.MoneyReview, error) {
 		return wire.MoneyReview{}, fmt.Errorf("money: review: %w", err)
 	}
 	out := wire.MoneyReview{Unapproved: kit.Ptr(counts.Unapproved), Uncategorized: kit.Ptr(counts.Uncategorized)}
+	waits, err := listWaiting(ctx, s.deps.DB, waitingShown)
+	if err != nil {
+		return wire.MoneyReview{}, fmt.Errorf("money: review: %w", err)
+	}
+	items := make([]wire.MoneyWaitingItem, 0, len(waits))
+	parent := auth.From(ctx).Parent()
+	for i := range waits {
+		w := &waits[i]
+		item := wire.MoneyWaitingItem{ID: w.Ref, Payee: w.Payee, On: kit.Date(w.On), Reason: w.Reason}
+		if parent {
+			item.AmountCents = kit.Ptr(cents(abs64(w.AmountMilli)))
+		}
+		items = append(items, item)
+	}
+	out.Items = &items
 	reads, err := listReads(ctx, s.deps.DB)
 	if err != nil {
 		return wire.MoneyReview{}, fmt.Errorf("money: review: %w", err)
@@ -138,4 +157,14 @@ func categoryGroups(ctx context.Context, q store.Querier) (map[string]string, er
 		groups[categories[i].Ref] = categories[i].GroupRef
 	}
 	return groups, nil
+}
+
+// waitingShown is how many waiting transactions a tile is sent.
+const waitingShown = 5
+
+func abs64(n int64) int64 {
+	if n < 0 {
+		return -n
+	}
+	return n
 }

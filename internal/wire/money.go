@@ -100,6 +100,10 @@ type MoneyBudget struct {
 	// being fed and what a month adds against what a month needs. Empty when
 	// they may see none. Amounts only for a parent.
 	Goals []MoneyGoal `json:"goals"`
+	// PerDayCents is what the limits the reader may see have left, shared
+	// over the days still to come (today not counted; on the last day, today).
+	// Only a parent is sent it, and only with Total's amounts.
+	PerDayCents *int64 `json:"perDayCents,omitempty"`
 	// BiggestDays are up to five days of this month on which the most was
 	// spent, the biggest first, each with what it went on. Empty when
 	// nothing was spent. Amounts only for a parent.
@@ -265,7 +269,7 @@ type MoneyGroup struct {
 }
 
 // MoneyComing is the answer from GET /api/v1/money/coming: what is
-// scheduled in the next days, by who is paid and when. Never an amount.
+// scheduled in the next days, by who is paid and when, with the amount for a parent.
 type MoneyComing struct {
 	// Until is the last day it looks at, YYYY-MM-DD.
 	Until string `json:"until" format:"date"`
@@ -292,6 +296,9 @@ type MoneyComingItem struct {
 	Every string `json:"every" enum:"once,daily,weekly,every_other_week,twice_a_month,every_4_weeks,monthly,every_other_month,every_3_months,every_4_months,twice_a_year,yearly,every_other_year,other" tstype:"'once' | 'daily' | 'weekly' | 'every_other_week' | 'twice_a_month' | 'every_4_weeks' | 'monthly' | 'every_other_month' | 'every_3_months' | 'every_4_months' | 'twice_a_year' | 'yearly' | 'every_other_year' | 'other'"`
 	// IsIncome says money comes in rather than goes out.
 	IsIncome bool `json:"isIncome"`
+	// AmountCents is how much, in whole cents and never negative. Only a
+	// parent is sent it, for anyone else it is not in the answer.
+	AmountCents *int64 `json:"amountCents,omitempty"`
 }
 
 // MoneyReview is the answer from GET /api/v1/money/review: how much in the
@@ -311,8 +318,26 @@ type MoneyReview struct {
 	App       string `json:"app,omitempty"`
 	Link      string `json:"link,omitempty"`
 	LinkLabel string `json:"linkLabel,omitempty"`
+	// Items are up to five of them, the newest first, each with why it waits.
+	// Left out with the counts, for the same readers.
+	Items *[]MoneyWaitingItem `json:"items,omitempty"`
 	// IsMoreForParents is true when the counts were left out for this reader.
 	IsMoreForParents bool `json:"isMoreForParents"`
+}
+
+// MoneyWaitingItem is one transaction that waits for a parent.
+type MoneyWaitingItem struct {
+	// ID is the budget app's own id for it.
+	ID string `json:"id"`
+	// Payee is who was paid, or who paid.
+	Payee string `json:"payee"`
+	// On is the day it happened, YYYY-MM-DD.
+	On string `json:"on" format:"date"`
+	// Reason is why it waits: it has no category, or nobody has approved it.
+	Reason string `json:"reason" enum:"uncategorized,unapproved" tstype:"'uncategorized' | 'unapproved'"`
+	// AmountCents is how much, in whole cents and never negative. Only a
+	// parent is sent it, for anyone else it is not in the answer.
+	AmountCents *int64 `json:"amountCents,omitempty"`
 }
 
 // MoneyCategoryKinds is the answer from GET /api/v1/money/categories: each

@@ -278,6 +278,20 @@ func TestTheLedgerIsSentOnlyToWhoMaySeeIt(t *testing.T) {
 					review.IsMoreForParents {
 					t.Fatalf("review: %s", reviewRaw)
 				}
+				// What waits is named, with why; its amount, like what is
+				// coming, goes to a parent alone.
+				if review.Items == nil || len(*review.Items) == 0 {
+					t.Fatalf("review has no items: %s", reviewRaw)
+				}
+				for _, item := range *review.Items {
+					if item.Payee == "" || item.On == "" || (item.Reason != "uncategorized" && item.Reason != "unapproved") {
+						t.Fatalf("a waiting item: %+v", item)
+					}
+				}
+				isParent := reader == "a parent"
+				if strings.Contains(reviewRaw, `"amountCents"`) != isParent || strings.Contains(comingRaw, `"amountCents"`) != isParent {
+					t.Fatalf("amounts for %s: %s, %s", reader, comingRaw, reviewRaw)
+				}
 			})
 		}
 	}

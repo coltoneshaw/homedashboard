@@ -3781,6 +3781,12 @@ export interface MoneyBudget {
    */
   goals: MoneyGoal[];
   /**
+   * PerDayCents is what the limits the reader may see have left, shared
+   * over the days still to come (today not counted; on the last day, today).
+   * Only a parent is sent it, and only with Total's amounts.
+   */
+  perDayCents?: number /* int64 */;
+  /**
    * BiggestDays are up to five days of this month on which the most was
    * spent, the biggest first, each with what it went on. Empty when
    * nothing was spent. Amounts only for a parent.
@@ -4032,7 +4038,7 @@ export interface MoneyGroup {
 }
 /**
  * MoneyComing is the answer from GET /api/v1/money/coming: what is
- * scheduled in the next days, by who is paid and when. Never an amount.
+ * scheduled in the next days, by who is paid and when, with the amount for a parent.
  */
 export interface MoneyComing {
   /**
@@ -4079,6 +4085,11 @@ export interface MoneyComingItem {
    * IsIncome says money comes in rather than goes out.
    */
   isIncome: boolean;
+  /**
+   * AmountCents is how much, in whole cents and never negative. Only a
+   * parent is sent it, for anyone else it is not in the answer.
+   */
+  amountCents?: number /* int64 */;
 }
 /**
  * MoneyReview is the answer from GET /api/v1/money/review: how much in the
@@ -4106,9 +4117,40 @@ export interface MoneyReview {
   link?: string;
   linkLabel?: string;
   /**
+   * Items are up to five of them, the newest first, each with why it waits.
+   * Left out with the counts, for the same readers.
+   */
+  items?: MoneyWaitingItem[];
+  /**
    * IsMoreForParents is true when the counts were left out for this reader.
    */
   isMoreForParents: boolean;
+}
+/**
+ * MoneyWaitingItem is one transaction that waits for a parent.
+ */
+export interface MoneyWaitingItem {
+  /**
+   * ID is the budget app's own id for it.
+   */
+  id: string;
+  /**
+   * Payee is who was paid, or who paid.
+   */
+  payee: string;
+  /**
+   * On is the day it happened, YYYY-MM-DD.
+   */
+  on: string;
+  /**
+   * Reason is why it waits: it has no category, or nobody has approved it.
+   */
+  reason: 'uncategorized' | 'unapproved';
+  /**
+   * AmountCents is how much, in whole cents and never negative. Only a
+   * parent is sent it, for anyone else it is not in the answer.
+   */
+  amountCents?: number /* int64 */;
 }
 /**
  * MoneyCategoryKinds is the answer from GET /api/v1/money/categories: each

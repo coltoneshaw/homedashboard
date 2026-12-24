@@ -5,6 +5,7 @@ import (
 
 	"github.com/coltoneshaw/homedashboard/internal/dates"
 	"github.com/coltoneshaw/homedashboard/internal/store"
+	"github.com/coltoneshaw/homedashboard/internal/wire"
 )
 
 // Category is a kept category, for the tests.
@@ -95,3 +96,14 @@ func IncomeOf(ctx context.Context, db *store.DB, month dates.Date) (int64, bool,
 
 // OutOfIn is outOfIn, for the tests.
 func OutOfIn(in, out int64) (int, bool) { return outOfIn(in, out) }
+
+// PerDay is perDay, for the tests: the cents a day left, by the cents spent
+// and the limit.
+func PerDay(spent, limit int64, day, days int) *int64 {
+	return perDay(&wire.MoneyGroup{Amounts: &wire.MoneySpend{SpentCents: spent, LimitCents: limit}}, day, days)
+}
+
+// PerDayNone is perDay for a reader sent no amounts, for the tests.
+func PerDayNone() *int64 {
+	return perDay(&wire.MoneyGroup{}, 1, 30)
+}
