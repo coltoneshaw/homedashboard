@@ -1,6 +1,5 @@
 import { fireEvent, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import type * as MantineHooks from '@mantine/hooks';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { renderUi } from '@/test/renderUi';
 import { DataTable } from './DataTable';
@@ -8,9 +7,8 @@ import { DataTable } from './DataTable';
 // The measured width of the table's own box: set per test.
 const measured = { width: 300 };
 
-vi.mock('@mantine/hooks', async (original) => ({
-  ...(await original<typeof MantineHooks>()),
-  useElementSize: () => ({ ref: () => undefined, width: measured.width, height: 0 }),
+vi.mock('./useBoxWidth', () => ({
+  useBoxWidth: () => ({ ref: () => undefined, width: measured.width }),
 }));
 
 beforeEach(() => {

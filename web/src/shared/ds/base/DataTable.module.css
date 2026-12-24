@@ -6,11 +6,6 @@
   background: var(--mantine-color-body);
 }
 
-/* Not measured yet: laid out so it can be measured, not shown. */
-.unmeasured {
-  content-visibility: hidden;
-}
-
 /* A value with no break point (an address, a token) wraps inside its card. */
 .value {
   min-width: 0;

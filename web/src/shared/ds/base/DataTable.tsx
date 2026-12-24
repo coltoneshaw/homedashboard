@@ -1,11 +1,12 @@
 import { Box, Group, Menu, Stack, Table } from '@mantine/core';
-import { useElementSize, useLocalStorage } from '@mantine/hooks';
+import { useLocalStorage } from '@mantine/hooks';
 import { useId } from 'react';
 import type { KeyboardEvent, ReactNode } from 'react';
 import { Button } from './Button';
 import { Panel } from './Panel';
 import { Text } from './Text';
 import classes from './DataTable.module.css';
+import { useBoxWidth } from './useBoxWidth';
 
 interface DataColumn<Row> {
   header: string;
@@ -124,8 +125,8 @@ export function DataTable<Row>({
     chosen ?? declared.filter((column) => !column.isHiddenAtFirst).map((column) => column.header);
   const columns =
     name === undefined ? declared : declared.filter((column) => shown.includes(column.header));
-  const { ref, width } = useElementSize();
-  // Width is 0 until it is measured: draw the table then, never a flash of cards.
+  const { ref, width } = useBoxWidth<HTMLDivElement>();
+  // The width is read before the first paint; at 0 (not laid out) the table is drawn.
   const isNarrow = !isScrolling && width > 0 && width < minWidth;
   const [first] = columns;
   const uid = useId();
@@ -252,12 +253,7 @@ export function DataTable<Row>({
       </Table>
     </Table.ScrollContainer>
   );
-  // Unmeasured, the table is drawn but not shown: no flash of a table before the cards.
-  const measured = (
-    <Box ref={ref} className={width === 0 ? classes['unmeasured'] : undefined}>
-      {table}
-    </Box>
-  );
+  const measured = <Box ref={ref}>{table}</Box>;
   if (name === undefined) return measured;
   return (
     <Stack gap="xs">

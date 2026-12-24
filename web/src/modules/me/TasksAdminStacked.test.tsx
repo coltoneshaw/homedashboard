@@ -1,14 +1,12 @@
 import { screen, within } from '@testing-library/react';
-import type * as MantineHooks from '@mantine/hooks';
 import { describe, expect, it, vi } from 'vitest';
 import { renderAdmin } from '@/test/renderUi';
 import { task, taskList } from '@/test/wireFixtures';
 import { meModule } from './module';
 
 // A phone-wide table: the table's own box is narrower than its columns need.
-vi.mock('@mantine/hooks', async (original) => ({
-  ...(await original<typeof MantineHooks>()),
-  useElementSize: () => ({ ref: () => undefined, width: 300, height: 0 }),
+vi.mock('@/shared/ds/base/useBoxWidth', () => ({
+  useBoxWidth: () => ({ ref: () => undefined, width: 300 }),
 }));
 
 describe('Admin, Tasks, on a narrow table', () => {
