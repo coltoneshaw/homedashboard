@@ -1,5 +1,5 @@
 import { AppShell, Center, Group, Stack } from '@mantine/core';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { matchPath, Navigate, Route, Routes, useLocation } from 'react-router';
 import { ApiError } from '@/lib/api';
 import { useReloadOnNewVersion } from '@/lib/newVersion';
@@ -59,6 +59,25 @@ function ModuleRoutes() {
   const isTakenAway = useIsTakenAway(pathname, registry.modules, reader);
   const drawing = useReaderCount(reader);
   const isOpenToAll = pathname === '/enroll' || pathname === '/status';
+  const [tries, setTries] = useState(0);
+  const isTooLong = useIsTooLong(session.isPending, tries);
+  const askAgain = () => {
+    setTries((count) => count + 1);
+    void session.refetch();
+  };
+  const isNobody =
+    (session.error instanceof ApiError && session.error.status === 401) ||
+    session.data?.kind === 'none';
+  // The server did not answer who is here: a 5xx, no network, or no answer at all in time.
+  if (!isOpenToAll && ((session.isError && !isNobody) || isTooLong)) {
+    return (
+      <Failed
+        title="Could not reach the server"
+        detail={session.error?.message}
+        onRetry={askAgain}
+      />
+    );
+  }
   // Until the server says who is here, the screen is its background only: no
   // dock, no title and no controls, so a browser nobody enrolled never shows
   // the household's tabs before its claim code.
@@ -70,9 +89,6 @@ function ModuleRoutes() {
       <main aria-busy="true" aria-label="Loading" style={{ minHeight: '100vh' }} />
     );
   }
-  const isNobody =
-    (session.error instanceof ApiError && session.error.status === 401) ||
-    session.data?.kind === 'none';
   if (isNobody && !isOpenToAll)
     return (
       <ClaimScreen
@@ -115,17 +131,36 @@ no tile, only what went wrong and the way to ask again.
 function ModulesFailed() {
   const switches = useModuleSwitches();
   return (
+    <Failed
+      title="Could not load the screens"
+      detail={switches.error?.message}
+      onRetry={() => {
+        void switches.refetch();
+      }}
+    />
+  );
+}
+
+/**
+A read the shell cannot go on without that failed: what went wrong and the
+way to ask again, in the plain theme (nothing above App provides one).
+*/
+function Failed({
+  title,
+  detail,
+  onRetry,
+}: {
+  title: string;
+  detail?: string | undefined;
+  onRetry: () => void;
+}) {
+  return (
     <ThemedMantine surface="admin">
-      <Center mih="100vh" p="lg">
-        <Callout kind="error" title="Could not load the screens">
+      <Center component="main" mih="100vh" p="lg">
+        <Callout kind="error" title={title}>
           <Stack gap="sm" align="flex-start">
-            {switches.error?.message}
-            <Button
-              kind="quiet"
-              onClick={() => {
-                void switches.refetch();
-              }}
-            >
+            {detail}
+            <Button kind="quiet" onClick={onRetry}>
               Try again
             </Button>
           </Stack>
@@ -133,6 +168,30 @@ function ModulesFailed() {
       </Center>
     </ThemedMantine>
   );
+}
+
+/**
+How long the screen waits for who is here before it says the server did not
+answer. The read goes on; Try again starts it afresh.
+*/
+const SESSION_WAIT_MS = 15_000;
+
+/**
+True once a read has been on its way longer than SESSION_WAIT_MS. Each try
+(`tries`) starts the wait again.
+*/
+function useIsTooLong(isWaiting: boolean, tries: number) {
+  const [lateTry, setLateTry] = useState<number>();
+  useEffect(() => {
+    if (!isWaiting) return;
+    const timer = setTimeout(() => {
+      setLateTry(tries);
+    }, SESSION_WAIT_MS);
+    return () => {
+      clearTimeout(timer);
+    };
+  }, [isWaiting, tries]);
+  return isWaiting && lateTry === tries;
 }
 
 /**
