@@ -49,6 +49,10 @@ type Event struct {
 	// Non-nil is the mark, and an empty list is for parents alone. A webhook
 	// still gets it.
 	People []int64
+	// Remote is set by the bridge on an event another copy published, which
+	// this copy's sinks and streams hear without its Data. A sink or a test
+	// that counts only its own copy's events skips these.
+	Remote bool
 }
 
 // Sink receives every event before subscribers do.
