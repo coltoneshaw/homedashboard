@@ -145,3 +145,9 @@ inside their own row so More, the pill and Done are never pushed off the screen.
   scrollbar-width: none;
   padding-block: var(--mantine-spacing-xs);
 }
+
+/* A long list of pages scrolls inside the window instead of running off its top. */
+.moreList {
+  max-height: calc(100dvh - 4 * var(--mantine-spacing-xl));
+  overflow-y: auto;
+}
