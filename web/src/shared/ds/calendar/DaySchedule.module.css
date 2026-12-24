@@ -93,3 +93,9 @@
 .person :global(.mantine-DayView-event)[data-past] {
   opacity: 0.5;
 }
+
+/* A left-out event in the dialog is a touch's height. */
+.moreEvent {
+  min-height: var(--wall-touch);
+  text-align: left;
+}

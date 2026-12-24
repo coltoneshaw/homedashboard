@@ -28,14 +28,6 @@ const (
 // ID is Money's module id.
 const ID = "money"
 
-// owed are the kinds of account that are owed on: their balance reads as
-// its size, so a debt falls toward a target of zero. It goes by kind and not
-// by today's sign, so an account that crosses zero does not flip.
-var owed = []source.AccountKind{
-	source.AccountCreditCard, source.AccountLineOfCredit, source.AccountMortgage, source.AccountLoan,
-	source.AccountOtherLiability,
-}
-
 // money is the unit of both offers: dollars with two decimals, a cent a step.
 var money = home.GoalUnit{Kind: "money", Label: "$", Decimals: 2, Step: quantity.Quantity(10)}
 
@@ -95,9 +87,6 @@ func openBudget(home.GoalPicked) (label, url string) {
 	return "Open in YNAB", "https://app.ynab.com"
 }
 
-// isOwed says whether a kind of account is owed on, by kind and not by sign.
-func isOwed(kind source.AccountKind) bool { return slices.Contains(owed, kind) }
-
 // keptSince is the oldest day a transaction is kept for: the first day of the
 // month a year before this one. When the ledger has never been read whole,
 // it is today, as there is nothing yet to read back.
@@ -134,7 +123,7 @@ func (s *Service) accountChoices(ctx context.Context) ([]home.GoalChoice, error)
 			continue
 		}
 		group := "Held"
-		if isOwed(a.Kind) {
+		if a.Kind.IsOwed() {
 			group = "Owed"
 		}
 		out = append(out, home.GoalChoice{Value: a.Ref, Label: a.Name, Group: group, Thing: accountThing(a.Ref)})
@@ -241,7 +230,7 @@ func (s *Service) readBalance(ctx context.Context, ask home.GoalAsk) (home.GoalA
 	readings := make([]home.GoalReading, 0, to.Sub(from)+1)
 	for day := to; !day.Before(from); day = day.AddDays(-1) {
 		value := level
-		if isOwed(a.Kind) {
+		if a.Kind.IsOwed() {
 			value = -level
 		}
 		readings = append(readings, home.GoalReading{Ref: "day:" + day.String(), On: day, Value: quantity.Quantity(value)})
