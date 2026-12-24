@@ -259,8 +259,11 @@ Three kinds are for a group row, where every value is a string.
 `max`, `step` (the arrows' step only: it is not checked on send, and a set has no
 arrows), a `unit` said at the end of the box ("lb", "min"), `isRequired`.
 Empty is held as `""`, never `"0"`, so a screen sends nothing for it, and a typed
-0 is held as `"0"` (a body weight): the screen reads the two apart. A comma is a
-decimal point ("2,5" is 2.5) and decimals past what the scale holds are cut. `scale` (a
+0 is held as `"0"` (a body weight): the screen reads the two apart. A comma typed
+or pasted is a decimal point ("2,5" is 2.5) and decimals past what the scale holds
+are cut; a paste with more than one comma, or a comma followed by exactly three digits
+("1,250", which could be a thousands mark), is refused with "Use a point for a decimal:
+1.25" at the field and nothing is held. `scale` (a
 power of ten) is for a wire that holds tenths or hundredths as integers: the
 draft holds the number times the scale and the person sees it divided, so
 `scale: 10` shows 250 lb for `"2500"` and holds `"2550"` for 255. What is
@@ -275,7 +278,7 @@ seconds. A valid time is redrawn as the clock when the box is left: 45 becomes
 **Each set** (`kind: 'sets'`) is a nested list inside a row: a quiet button
 (`label`, "Each set") until it is opened, then one row for each set, named
 "Set 3" with "Remove set 3" (`rowName`), `addLabel`, `max` and `maxNote`, its own
-`fields` (amounts, durations, words or choices, keyed within the set; each is
+`fields` (amounts, durations, text or choices, keyed within the set; each is
 named "Set 3 reps" and drawn with no label of its own; a field's
 `isShown(set, row)` sees the row the sets sit in too), the `blank` set,
 and `closeLabel` ("Same every set"), which clears the sets and closes it.

@@ -218,7 +218,10 @@ interface SetsField<Values> extends Shown<Values> {
   What one set asks: a column each in one row at every width, named once above the rows.
   */
   fields: readonly InSet<
-    AmountField<SetRow> | DurationField<SetRow> | WordsField<SetRow> | ChoiceField<SetRow>,
+    | AmountField<SetRow>
+    | DurationField<SetRow>
+    | (WordsField<SetRow> & { kind: 'text' })
+    | ChoiceField<SetRow>,
     Values
   >[];
   /**
@@ -620,6 +623,9 @@ function DurationInput({ field, words, error, write, ariaLabel }: DurationInputP
   );
 }
 
+// Said at an amount when a pasted number has a comma that could be a thousands mark or a point.
+const COMMA_REFUSAL = 'Use a point for a decimal: 1.25';
+
 interface AmountInputProperties {
   field: Omit<AmountField<unknown>, 'key' | 'isShown'>;
   words: string;
@@ -648,41 +654,62 @@ An optional number, shown as the person thinks of it (250 lb) and held as the wi
 ("2500"). What is typed stays as typed ("2." keeps its point) until the draft changes from outside.
 */
 function AmountInput({ field, words, error, write, ariaLabel }: AmountInputProperties) {
-  const scale = field.scale ?? 1;
+  const { scale = 1 } = field;
   const decimals = Math.round(Math.log10(scale));
   const [typed, setTyped] = useState<string | number>(() => amountShownOf(words, scale));
+  const [refusal, setRefusal] = useState('');
+  const box = useRef<HTMLDivElement>(null);
+  // A native listener: the paste has to be stopped before the number box reads it.
+  useEffect(() => {
+    const around = box.current;
+    if (!around) return;
+    const refuse = (event: ClipboardEvent) => {
+      // "1,250" could be one thousand two hundred fifty or 1.25: it is not guessed at.
+      if (!/,.*,|,\d{3}(?!\d)/.test(event.clipboardData?.getData('text/plain') ?? '')) return;
+      event.preventDefault();
+      event.stopPropagation();
+      setRefusal(COMMA_REFUSAL);
+    };
+    around.addEventListener('paste', refuse, { capture: true });
+    return () => {
+      around.removeEventListener('paste', refuse, { capture: true });
+    };
+  }, []);
   const shown = heldOf(typed, scale) === words ? typed : amountShownOf(words, scale);
   return (
-    <NumberInput
-      {...(ariaLabel === undefined
-        ? { label: field.label, description: field.description }
-        : { 'aria-label': ariaLabel, hideControls: true })}
-      required={field.isRequired === true}
-      allowDecimal={decimals > 0}
-      decimalScale={decimals}
-      allowNegative={field.min < 0}
-      min={field.min}
-      max={field.max}
-      step={field.step ?? 1}
-      // Out of range is said under the field when the form is sent, not quietly changed.
-      clampBehavior="none"
-      value={shown}
-      error={error}
-      {...(field.unit !== undefined &&
-        ariaLabel === undefined && {
-          rightSection: (
-            <Text size="sm" tone="quiet">
-              {field.unit}
-            </Text>
-          ),
-          rightSectionWidth: 'var(--mantine-spacing-xl)',
-          rightSectionPointerEvents: 'none' as const,
-        })}
-      onChange={(next) => {
-        setTyped(next);
-        write(heldOf(next, scale));
-      }}
-    />
+    <div ref={box}>
+      <NumberInput
+        {...(ariaLabel === undefined
+          ? { label: field.label, description: field.description }
+          : { 'aria-label': ariaLabel, hideControls: true })}
+        required={field.isRequired === true}
+        allowDecimal={decimals > 0}
+        decimalScale={decimals}
+        allowNegative={field.min < 0}
+        min={field.min}
+        max={field.max}
+        step={field.step ?? 1}
+        // Out of range is said under the field when the form is sent, not quietly changed.
+        clampBehavior="none"
+        value={shown}
+        error={refusal === '' ? error : refusal}
+        {...(field.unit !== undefined &&
+          ariaLabel === undefined && {
+            rightSection: (
+              <Text size="sm" tone="quiet">
+                {field.unit}
+              </Text>
+            ),
+            rightSectionWidth: 'var(--mantine-spacing-xl)',
+            rightSectionPointerEvents: 'none' as const,
+          })}
+        onChange={(next) => {
+          setRefusal('');
+          setTyped(next);
+          write(heldOf(next, scale));
+        }}
+      />
+    </div>
   );
 }
 

@@ -359,16 +359,16 @@ describe('an amount at a scale of a hundred, and what is pasted', () => {
     expect(last()).toBe(held);
   });
 
-  it.each([
-    { name: 'a comma as a decimal point, so a third decimal is cut', pasted: '1,250', held: '125' },
-    { name: 'a comma as a decimal point', pasted: '2,5', held: '250' },
-  ])('reads $name', async ({ pasted, held }) => {
-    const last = run();
-    const box = screen.getByRole('textbox', { name: 'Distance' });
-    await userEvent.click(box);
-    await userEvent.paste(pasted);
-    expect(last()).toBe(held);
-  });
+  it.each([{ name: 'a comma as a decimal point', pasted: '2,5', held: '250' }])(
+    'reads $name',
+    async ({ pasted, held }) => {
+      const last = run();
+      const box = screen.getByRole('textbox', { name: 'Distance' });
+      await userEvent.click(box);
+      await userEvent.paste(pasted);
+      expect(last()).toBe(held);
+    },
+  );
 });
 
 describe('words and choices in a set', () => {
@@ -411,5 +411,41 @@ describe('words and choices in a set', () => {
     renderUi(<Sample />);
     expect(screen.getByRole('textbox', { name: 'Set 1 note' })).toHaveValue('slow');
     expect(screen.getByRole('combobox', { name: 'Set 1 side' })).toHaveValue('Left');
+  });
+});
+
+describe('a pasted comma that could mean two things', () => {
+  it.each([
+    { name: 'a thousands mark at scale 100', pasted: '1,250', label: 'Distance', scale100: true },
+    { name: 'two commas', pasted: '1,250,000', label: 'Distance', scale100: true },
+    { name: 'a thousands mark in a whole number', pasted: '1,250', label: 'Reps', scale100: false },
+  ])('refuses $name and holds nothing', async ({ pasted, label }) => {
+    const seen: Lift[] = [];
+    const both: readonly FormField<Workout>[] = [
+      {
+        kind: 'group',
+        key: 'lifts',
+        label: 'Lifts',
+        rowName: 'lift',
+        addLabel: 'Add a lift',
+        max: 2,
+        maxNote: 'Two at most',
+        blank,
+        fields: [
+          { kind: 'amount', key: 'reps', label: 'Reps', min: 1, max: 99 },
+          { kind: 'amount', key: 'weight', label: 'Distance', min: 0, max: 100, scale: 100 },
+        ],
+      },
+    ];
+    function Sample() {
+      const [draft, setDraft] = useState<Workout>({ lifts: [{ ...blank }] });
+      seen.push(...draft.lifts);
+      return <Form fields={both} value={draft} onChange={setDraft} onSubmit={vi.fn()} />;
+    }
+    renderUi(<Sample />);
+    await userEvent.click(screen.getByRole('textbox', { name: label }));
+    await userEvent.paste(pasted);
+    expect(await screen.findByText('Use a point for a decimal: 1.25')).toBeVisible();
+    expect(seen.every((lift) => lift.reps === '' && lift.weight === '')).toBe(true);
   });
 });
