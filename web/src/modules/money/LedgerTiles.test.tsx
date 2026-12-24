@@ -33,29 +33,15 @@ describe('Waiting for a parent', () => {
 describe('Coming up', () => {
   it('lists what is scheduled and marks money coming in', async () => {
     stubApi({ 'GET /session': parent, 'GET /money/coming': () => moneyComing() });
-    renderUi(<ComingTile settings={undefined} size="2x2" />);
+    renderUi(<ComingTile />);
     expect(await screen.findByText('Water company')).toBeInTheDocument();
     expect(screen.getByText('Pay day')).toBeInTheDocument();
     expect(screen.getAllByText('In')).toHaveLength(1);
   });
 
-  it('says how many more there are when the tile is small', async () => {
-    const items = Array.from({ length: 5 }, (_, index) => ({
-      id: String(index),
-      payee: `Payee ${index}`,
-      on: '2026-12-16',
-      category: '',
-      every: 'monthly' as const,
-      isIncome: false,
-    }));
-    stubApi({ 'GET /session': parent, 'GET /money/coming': () => moneyComing({ items }) });
-    renderUi(<ComingTile settings={undefined} size="2x1" />);
-    expect(await screen.findByText('+2 more')).toBeInTheDocument();
-  });
-
   it('says so when nothing is coming', async () => {
     stubApi({ 'GET /session': parent, 'GET /money/coming': () => moneyComing({ items: [] }) });
-    renderUi(<ComingTile settings={undefined} size="2x1" />);
+    renderUi(<ComingTile />);
     expect(await screen.findByText('Nothing coming')).toBeInTheDocument();
   });
 });

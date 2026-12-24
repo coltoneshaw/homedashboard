@@ -233,10 +233,9 @@ export function WaitingPreview() {
   );
 }
 export function ComingPreview() {
-  const size = useSize();
   return (
     <Sampled>
-      <ComingTile settings={undefined} size={size} />
+      <ComingTile />
     </Sampled>
   );
 }

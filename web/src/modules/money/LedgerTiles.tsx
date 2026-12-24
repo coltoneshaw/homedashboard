@@ -1,8 +1,6 @@
 import { Group, Stack } from '@mantine/core';
 import { WidgetTile } from '@/shared/board';
-import type { WidgetProperties } from '@/shared/board';
-import { Badge, Notice, Text, TextLink } from '@/shared/ds';
-import type { TileSize } from '@/shared/ds';
+import { Badge, FitList, Notice, Text, TextLink } from '@/shared/ds';
 import { weekdayShortDay } from '@/lib/dates';
 import type { MoneyComing, MoneyComingItem } from '@/lib/wire';
 import { Big } from './parts';
@@ -22,7 +20,7 @@ export function WaitingTile() {
             <Notice
               kind="empty"
               title="Nothing waiting"
-              detail="Every transaction is approved and in a category."
+              detail="Nothing to approve and nothing without a category."
             />
           );
         }
@@ -45,12 +43,6 @@ export function WaitingTile() {
   );
 }
 
-const ROWS: Partial<Record<TileSize, number>> = { '2x2': 7, '2x1': 3, '1x1': 2 };
-
-function rowsFor(size: TileSize): number {
-  return ROWS[size] ?? 3;
-}
-
 function ComingRow({ item }: { item: MoneyComingItem }) {
   return (
     <Group justify="space-between" wrap="nowrap" gap="sm">
@@ -70,7 +62,7 @@ function ComingRow({ item }: { item: MoneyComingItem }) {
 /**
 The scheduled transactions of the next two weeks, soonest first, money coming in marked.
 */
-export function ComingTile({ size }: WidgetProperties<unknown>) {
+export function ComingTile() {
   const coming = useComing();
   return (
     <WidgetTile label="Coming up" owner="family" query={coming}>
@@ -84,16 +76,16 @@ export function ComingTile({ size }: WidgetProperties<unknown>) {
             />
           );
         }
-        const room = rowsFor(size);
-        const shown = data.items.slice(0, room);
-        const hidden = data.items.length - shown.length;
         return (
-          <Stack gap="xs" flex={1}>
-            {shown.map((item) => (
-              <ComingRow key={`${item.id}-${item.on}`} item={item} />
-            ))}
-            {hidden > 0 ? <Text size="sm" tone="quiet">{`+${hidden} more`}</Text> : null}
-          </Stack>
+          <FitList
+            label="Coming up"
+            noun="scheduled"
+            items={data.items}
+            keyOf={(item) => `${item.id}-${item.on}`}
+            isTight
+          >
+            {(item) => <ComingRow item={item} />}
+          </FitList>
         );
       }}
     </WidgetTile>
