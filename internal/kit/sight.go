@@ -56,6 +56,8 @@ type sightRules struct {
 	byID   map[string]store.VisibilityRule
 	asked  map[string]bool
 	reread func(chain []string) ([]store.VisibilityRule, error)
+	// reads counts the times the rules were read again, for the tests.
+	reads int
 }
 
 // resolve answers who a thing is for, first reading its chain's rules again
@@ -70,20 +72,61 @@ func (r *sightRules) resolve(open bool, chain []string) Effective {
 	if len(chain) > 0 && r.reread != nil {
 		head := chain[0]
 		if _, ok := r.byID[head]; !ok && !r.asked[head] {
-			fresh, err := r.reread(chain)
-			if err != nil {
+			if err := r.readAgain([]string{head}, chain); err != nil {
 				return Effective{Audience: store.AudienceParents}
-			}
-			r.asked[head] = true
-			for _, id := range chain {
-				delete(r.byID, id)
-			}
-			for _, rule := range fresh {
-				r.byID[rule.Thing] = rule
 			}
 		}
 	}
 	return Resolve(r.byID, open, chain...)
+}
+
+// readAgain reads the rules on ids in one query, puts them in place of what
+// was held for those ids, and marks heads asked. The caller holds mu.
+func (r *sightRules) readAgain(heads, ids []string) error {
+	r.reads++
+	fresh, err := r.reread(ids)
+	if err != nil {
+		return err
+	}
+	for _, id := range ids {
+		delete(r.byID, id)
+	}
+	for _, rule := range fresh {
+		r.byID[rule.Thing] = rule
+	}
+	for _, h := range heads {
+		r.asked[h] = true
+	}
+	return nil
+}
+
+// prepare reads, in one query, the rules on every chain whose head has no
+// rule and has not been asked about.
+func (r *sightRules) prepare(chains [][]string) error {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	var heads, ids []string
+	seen := map[string]bool{}
+	for _, chain := range chains {
+		if len(chain) == 0 {
+			continue
+		}
+		head := chain[0]
+		if _, ok := r.byID[head]; ok || r.asked[head] || seen[head] {
+			continue
+		}
+		heads = append(heads, head)
+		for _, id := range chain {
+			if !seen[id] {
+				seen[id] = true
+				ids = append(ids, id)
+			}
+		}
+	}
+	if len(heads) == 0 {
+		return nil
+	}
+	return r.readAgain(heads, ids)
 }
 
 // nearest is the rule that decides the chain, as last read (deciding).
@@ -153,6 +196,35 @@ func (s Sight) Can(open bool, chain ...string) bool {
 		return true
 	}
 	return s.answer(s.rules.resolve(open, chain).Allows(s.personID))
+}
+
+// Prepare reads the rules for a whole list at once, so the Can that follows
+// for each of its rows reads nothing more. chains are the chains Can will be
+// asked about, one per row. Call it after the rows are read and before the
+// first Can about them: the rule on a thing made while the list was read
+// commits with its row, so it is there when Prepare reads.
+//
+//	rows, err := listGoals(ctx, db)
+//	...
+//	chains := make([][]string, len(rows))
+//	for i, g := range rows {
+//		chains[i] = goalChain(g)
+//	}
+//	if err := sight.Prepare(chains...); err != nil {
+//		return nil, err
+//	}
+//	// then sight.Can(true, goalChain(g)...) for each row, as before
+//
+// Without it every answer is the same; Can then reads once for each row
+// that has no rule of its own. It does nothing for a parent.
+func (s Sight) Prepare(chains ...[]string) error {
+	if s.all || s.rules == nil || s.rules.reread == nil {
+		return nil
+	}
+	if err := s.rules.prepare(chains); err != nil {
+		return fmt.Errorf("kit: prepare sight: %w", err)
+	}
+	return nil
 }
 
 // Names says whether the rule that decides the chain (the nearest, or a

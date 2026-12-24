@@ -17,7 +17,8 @@
 //   - GoalOffers: something that can become a goal, and the numbers for it
 //     (offer.go).
 //   - Things: what a parent can show to some of the family, read with
-//     kit.Sees (things.go).
+//     kit.Sees (things.go), and a list's rules read at once with
+//     Sight.Prepare (list).
 //   - a TodoSource: what the plants add to the one to-do list (things.go).
 //   - Entry: the module's line in the list, with its Page.
 //
@@ -303,6 +304,15 @@ func (s *Service) list(ctx context.Context, _ *struct{}) (*listOutput, error) {
 	}
 	all, err := s.plants(ctx)
 	if err != nil {
+		return nil, kit.Fail(ctx, s.deps.Log, err)
+	}
+	// The rules for the whole list are read at once, after the rows
+	// (Prepare); each Can below then reads nothing.
+	chains := make([][]string, len(all))
+	for i, p := range all {
+		chains[i] = []string{plantThing(p.Name), plantsThing}
+	}
+	if err := sight.Prepare(chains...); err != nil {
 		return nil, kit.Fail(ctx, s.deps.Log, err)
 	}
 	// A list leaves out what the reader may not see, then says only that
