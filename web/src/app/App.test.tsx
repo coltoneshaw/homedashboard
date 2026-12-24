@@ -189,7 +189,9 @@ describe('one main landmark', () => {
     server(wall, () => false);
     renderUi(<App />, { route });
     expect(await screen.findByRole(drawn.role, { name: drawn.name })).toBeVisible();
-    await waitFor(() => expect(screen.getAllByRole('main')).toHaveLength(1));
+    await waitFor(() => {
+      expect(screen.getAllByRole('main')).toHaveLength(1);
+    });
     // The dock is a navigation of its own, never the main region itself.
     expect(screen.queryByRole('main', { name: 'Screens' })).toBeNull();
   });
@@ -200,6 +202,8 @@ describe('one main landmark', () => {
       'POST /session/claim': () => refuse(429, 'Wait a moment.'),
     });
     renderUi(<App />, { route: '/today' });
-    await waitFor(() => expect(screen.getAllByRole('main')).toHaveLength(1));
+    await waitFor(() => {
+      expect(screen.getAllByRole('main')).toHaveLength(1);
+    });
   });
 });

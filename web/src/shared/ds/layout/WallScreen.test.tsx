@@ -19,7 +19,9 @@ describe('WallScreen main region', () => {
       </WallScreen>,
     );
     const main = screen.getByRole('main');
-    await waitFor(() => expect(main).not.toHaveAttribute('aria-busy'));
+    await waitFor(() => {
+      expect(main).not.toHaveAttribute('aria-busy');
+    });
   });
 });
 

@@ -23,29 +23,30 @@ const HELD: readonly { path: string; size: string; issue: number }[] = [
 ];
 
 async function pagesOnTheSeed(page: Page): Promise<string[]> {
-  const sent = (await (await page.request.get('/api/v1/modules')).json()) as {
+  const reply = await page.request.get('/api/v1/modules');
+  const sent = (await reply.json()) as {
     modules: { isEnabled: boolean; pages: string[] }[];
   };
   const out = new Set<string>();
   for (const m of sent.modules) {
     if (!m.isEnabled) continue;
-    for (const raw of m.pages) out.add(raw.replace(/\/\*$/, '').replace(/\/:\w+\??/g, '') || '/');
+    for (const raw of m.pages)
+      out.add(raw.replace(/\/\*$/, '').replaceAll(/\/:\w+\??/g, '') || '/');
   }
   return [...out];
 }
 
 // Settled: the page's main region is not busy (no read is on its first load)
-// and the fonts are in. No waiting on time.
-async function settled(page: Page): Promise<boolean> {
-  const isDone = await page
-    .locator('main:not([aria-busy])')
-    .waitFor({ timeout: 15_000 })
-    .then(() => true)
-    .catch(() => false);
-  await page.evaluate(async () => {
-    await document.fonts.ready;
-  });
-  return isDone;
+// and the fonts are in. No waiting on time: a page that is still busy after 15 s
+// is told as a failure, not waited for.
+async function isSettledIn(page: Page): Promise<boolean> {
+  try {
+    await page.locator('main:not([aria-busy])').waitFor({ timeout: 15_000 });
+  } catch {
+    return false;
+  }
+  await page.waitForFunction("document.fonts.status === 'loaded'");
+  return true;
 }
 
 // What the guard fails on: the page scrolls sideways, a tile's content is past
@@ -84,7 +85,7 @@ test('no page scrolls sideways or overflows a tile at the seven sizes', async ({
     await page.setViewportSize({ width, height });
     for (const path of paths) {
       await page.goto(path);
-      const isSettled = await settled(page);
+      const isSettled = await isSettledIn(page);
       const size = `${width}x${height}`;
       const faults = await faultsOf(page);
       if (!isSettled) failures.push(`${path} at ${size}: still loading after 15 s`);
