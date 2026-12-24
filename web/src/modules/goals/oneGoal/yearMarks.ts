@@ -58,7 +58,12 @@ export function placeMarks(marks: readonly YearMark[]): {
     if (name !== last) months.push({ name, column });
     last = name;
   }
-  return { cells, months, rows, weeks: Math.ceil(marks.length / rows) };
+  // A month that gives way to the next within two weeks has no room for its name.
+  const named = months.filter((month, index) => {
+    const next = months[index + 1];
+    return next === undefined || next.column - month.column >= 3;
+  });
+  return { cells, months: named, rows, weeks: Math.ceil(marks.length / rows) };
 }
 
 /**

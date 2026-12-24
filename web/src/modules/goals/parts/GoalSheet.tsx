@@ -110,6 +110,10 @@ interface GoalSheetBodyProperties {
   More tiles for the middle column, after what has happened: a goal's skips and its year.
   */
   more?: ReactNode;
+  /**
+  A goal's year, across the sheet under everything else.
+  */
+  year?: ReactNode;
 }
 
 /**
@@ -127,6 +131,7 @@ export function GoalSheetBody({
   onTick,
   isGateTickable = false,
   more,
+  year,
 }: GoalSheetBodyProperties) {
   const color = goal.owners.length === 1 ? goal.owners[0]?.color : undefined;
   const percent =
@@ -251,6 +256,7 @@ export function GoalSheetBody({
           </Tile>
         </Stack>
       </SimpleGrid>
+      {year}
     </>
   );
 }

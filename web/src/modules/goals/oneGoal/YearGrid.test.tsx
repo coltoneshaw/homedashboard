@@ -52,16 +52,17 @@ describe('placeMarks', () => {
     expect(end && [end.column, end.row]).toEqual(last);
   });
 
-  it('names a month over the first column it begins', () => {
+  it('names a month over the first column it begins, and leaves out one with no room', () => {
     const placed = placeMarks(
       days(
         '2026-01-26',
-        Array.from({ length: 21 }, () => 'done' as const),
+        Array.from({ length: 49 }, () => 'done' as const),
       ),
     );
+    // January lasts a week here: no room for its name before February begins.
     expect(placed.months).toEqual([
-      { name: 'January', column: 1 },
       { name: 'February', column: 2 },
+      { name: 'March', column: 6 },
     ]);
   });
 });

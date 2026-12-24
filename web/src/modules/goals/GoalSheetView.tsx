@@ -129,14 +129,12 @@ export function GoalSheetView({ subject, onClose }: SheetProperties) {
                             },
                     })}
                     more={
-                      <>
-                        <SkipsTile
-                          goal={goal}
-                          isManaged={shouldShowGoalEdits(goal.can, isShowingParentButtons)}
-                        />
-                        <YearSection seriesId={goal.seriesId} />
-                      </>
+                      <SkipsTile
+                        goal={goal}
+                        isManaged={shouldShowGoalEdits(goal.can, isShowingParentButtons)}
+                      />
                     }
+                    year={<YearSection seriesId={goal.seriesId} />}
                     log={<LogButton goal={goal} track={track} />}
                     goal={{
                       goal,
