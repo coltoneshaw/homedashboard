@@ -1,10 +1,16 @@
 import { Group, Slider, Stack } from '@mantine/core';
+import { useState } from 'react';
 import { IconPlayerPauseFilled, IconPlayerPlayFilled, IconVolume } from '@tabler/icons-react';
 import { Badge, IconButton, Panel, Text, Icon } from '@/shared/ds';
-import type { Speaker } from './houseFixtures';
+import type { HouseSpeaker } from '@/lib/wire';
+import { NeedsPin } from './NeedsPin';
 
 interface SpeakerRowProperties {
-  speaker: Speaker;
+  speaker: HouseSpeaker;
+  /**
+  A change is on its way: the controls wait.
+  */
+  isBusy: boolean;
   onToggle: () => void;
   onVolume: (volume: number) => void;
 }
@@ -13,8 +19,10 @@ interface SpeakerRowProperties {
 One speaker: the room it is in, what is on it, a big play or pause button
 and its volume.
 */
-export function SpeakerRow({ speaker, onToggle, onVolume }: SpeakerRowProperties) {
-  const { room, track, artist, isPlaying, volume } = speaker;
+export function SpeakerRow({ speaker, isBusy, onToggle, onVolume }: SpeakerRowProperties) {
+  const { room, track, artist, isPlaying, volume, needsPin } = speaker;
+  // Where the slider is while a finger is on it; the server's volume the rest of the time.
+  const [dragged, setDragged] = useState<number | null>(null);
   return (
     <Panel kind={isPlaying ? 'surface' : 'lane'} p="md" flex={1}>
       <Stack gap="md" h="100%" justify="center">
@@ -23,20 +31,26 @@ export function SpeakerRow({ speaker, onToggle, onVolume }: SpeakerRowProperties
             size="lg"
             kind={isPlaying ? 'primary' : 'quiet'}
             label={isPlaying ? `Pause ${room}` : `Play ${room}`}
+            disabled={isBusy}
             onClick={onToggle}
           >
             {isPlaying ? <Icon of={IconPlayerPauseFilled} /> : <Icon of={IconPlayerPlayFilled} />}
           </IconButton>
           <Stack gap={0} flex={1} miw={0}>
-            <Text size="sm" tone="quiet">
-              {room}
-            </Text>
+            <Group gap="xs" wrap="nowrap">
+              <Text size="sm" tone="quiet">
+                {room}
+              </Text>
+              {needsPin ? <NeedsPin /> : null}
+            </Group>
             <Text size="lg" kind="strong">
-              {track}
+              {track ?? speaker.name}
             </Text>
-            <Text size="sm" tone="quiet">
-              {artist}
-            </Text>
+            {artist ? (
+              <Text size="sm" tone="quiet">
+                {artist}
+              </Text>
+            ) : null}
           </Stack>
           <Badge tone={isPlaying ? 'strong' : 'plain'}>{isPlaying ? 'Playing' : 'Paused'}</Badge>
         </Group>
@@ -48,13 +62,18 @@ export function SpeakerRow({ speaker, onToggle, onVolume }: SpeakerRowProperties
             min={0}
             max={100}
             step={5}
-            value={volume}
-            onChange={onVolume}
+            value={dragged ?? volume}
+            disabled={isBusy}
+            onChange={setDragged}
+            onChangeEnd={(next) => {
+              onVolume(next);
+              setDragged(null);
+            }}
             label={null}
             thumbLabel={`${room} volume`}
           />
           <Text size="sm" kind="strong" miw="2em" ta="end">
-            {volume}
+            {dragged ?? volume}
           </Text>
         </Group>
       </Stack>
