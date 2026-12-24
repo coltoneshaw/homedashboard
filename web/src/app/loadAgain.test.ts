@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { runInThisContext } from 'node:vm';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
 // The net under the app: index.html's load-again words and public/loadAgain.js,
 // run in jsdom the way the browser runs them, before the app's own script.
@@ -59,6 +59,13 @@ async function settle(ms = 0) {
 }
 
 describe('loading the wall again when the app never draws', () => {
+  // The shared setup's afterEach imports the board package; this file imports
+  // nothing else, so on a cold, busy runner the first test's hook paid for it
+  // and timed out. Loaded once here, with room.
+  beforeAll(async () => {
+    await import('@/shared/board');
+  }, 60_000);
+
   beforeEach(() => {
     vi.useFakeTimers();
     server.health = 'ok';
