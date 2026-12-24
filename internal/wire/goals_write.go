@@ -73,6 +73,14 @@ type GoalChange struct {
 	// State closed needs an Outcome. State active opens a closed goal again.
 	State   *string `json:"state,omitempty" enum:"active,closed" tstype:"'active' | 'closed'"`
 	Outcome *string `json:"outcome,omitempty" enum:"reached,missed,dropped" tstype:"'reached' | 'missed' | 'dropped'"`
+	// Picked, for a goal that follows another module, is the whole new pick:
+	// it is checked as when the goal was made, and read at once. It is how a
+	// goal whose pick is gone (state missing) is pointed at something else.
+	Picked GoalPicked `json:"picked,omitempty"`
+	// Hand beside keeps logging by hand on a goal that follows another module,
+	// whose offer says the module is the only place the number is kept. It
+	// cannot be put back.
+	Hand *string `json:"hand,omitempty" enum:"beside" tstype:"'beside'"`
 }
 
 // GoalStepSet is a step ticked or put back.

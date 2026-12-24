@@ -1,0 +1,116 @@
+package goals_test
+
+import (
+	"fmt"
+	"net/http"
+	"slices"
+	"testing"
+
+	"github.com/coltoneshaw/homedashboard/internal/apitest"
+	"github.com/coltoneshaw/homedashboard/internal/goals"
+	"github.com/coltoneshaw/homedashboard/internal/wire"
+)
+
+func TestAParentPicksAgain(t *testing.T) {
+	t.Parallel()
+	g := newGarden(t, march10)
+	box := goals.AContainer(t, g.db)
+	made := g.makeFed(t, aFedGoal(box.ID, waterings))
+	g.plants.set(waterings, reading("cactus:9", march2, 2))
+	published := g.env.Published(t)
+
+	pick := wire.GoalPicked{"plant": {"cactus"}}
+	resp := send(t, g.parent(t), http.MethodPatch, fmt.Sprintf("/api/v1/goals/%d", made.ID), wire.GoalChange{Picked: pick})
+	apitest.WantStatus(t, resp, http.StatusOK)
+	got := apitest.Decode[wire.GoalDetail](t, resp)
+	if got.Source == nil || !slices.Equal(got.Source.Picked["plant"], []string{"cactus"}) || got.Source.State != "ok" || got.Source.LastReadAt == nil {
+		t.Errorf("source after picking again = %+v", got.Source)
+	}
+	if got := published(); !slices.Equal(got, []string{"goals.goal.changed: goals,todos,people"}) {
+		t.Errorf("events = %v", got)
+	}
+}
+
+func TestPickingAgainRefusals(t *testing.T) {
+	t.Parallel()
+	for _, tc := range []struct {
+		name     string
+		client   func(g *garden) *apitest.Client
+		pick     wire.GoalPicked
+		off      bool
+		status   int
+		sentence string
+	}{
+		{"its module is off", (*garden).asParent, wire.GoalPicked{"plant": {"cactus"}}, true, http.StatusConflict, "Switch that module on to change this goal."},
+		{"a field it does not have", (*garden).asParent, wire.GoalPicked{"pot": {"big"}}, false, http.StatusUnprocessableEntity, "That goal type has no such field."},
+		{"a value that is not a choice", (*garden).asParent, wire.GoalPicked{"plant": {"rose"}}, false, http.StatusUnprocessableEntity, "That is not one of the choices for Plant."},
+		{"a pick the module cannot read", (*garden).asParent, wire.GoalPicked{"plant": {"gone"}}, false, http.StatusUnprocessableEntity, "That plant is no longer here."},
+		{"a kid", func(g *garden) *apitest.Client { return g.env.AsPerson(g.t, g.fi.ID) }, wire.GoalPicked{"plant": {"cactus"}}, false, http.StatusForbidden, ""},
+		{"a write token", func(g *garden) *apitest.Client { return g.env.AsService(g.t, "write") }, wire.GoalPicked{"plant": {"cactus"}}, false, http.StatusForbidden, ""},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			g := newGarden(t, march10)
+			box := goals.AContainer(t, g.db)
+			made := g.makeFed(t, aFedGoal(box.ID, waterings))
+			if tc.off {
+				if err := g.db.ModuleSwitch(t.Context(), plantsID, false); err != nil {
+					t.Fatal(err)
+				}
+			}
+			got := apitest.WantProblem(t, send(t, tc.client(g), http.MethodPatch, fmt.Sprintf("/api/v1/goals/%d", made.ID), wire.GoalChange{Picked: tc.pick}), tc.status)
+			if tc.sentence != "" && got != tc.sentence {
+				t.Errorf("refused with %q, want %q", got, tc.sentence)
+			}
+			again := read[wire.GoalDetail](t, g.parent(t), fmt.Sprintf("/api/v1/goals/%d", made.ID))
+			if !slices.Equal(again.Source.Picked["plant"], []string{"fern"}) {
+				t.Errorf("the pick is now %v, want the fern kept", again.Source.Picked["plant"])
+			}
+		})
+	}
+}
+
+func TestAGoalWithNoSourceTakesNeitherWrite(t *testing.T) {
+	t.Parallel()
+	w := newWorld(t, march10)
+	habit := goals.AHabit(t, w.db)
+	for _, tc := range []struct {
+		name     string
+		body     wire.GoalChange
+		sentence string
+	}{
+		{"a pick", wire.GoalChange{Picked: wire.GoalPicked{"plant": {"fern"}}}, "Only a goal that follows another screen can change its pick."},
+		{"hand", wire.GoalChange{Hand: new("beside")}, "Only a goal that follows another screen can take entries by hand."},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			got := apitest.WantProblem(t, send(t, w.parent(t), http.MethodPatch, fmt.Sprintf("/api/v1/goals/%d", habit.Goal.ID), tc.body), http.StatusUnprocessableEntity)
+			if got != tc.sentence {
+				t.Errorf("refused with %q, want %q", got, tc.sentence)
+			}
+		})
+	}
+}
+
+func TestAParentKeepsLoggingByHand(t *testing.T) {
+	t.Parallel()
+	g := newGarden(t, march10)
+	box := goals.AContainer(t, g.db)
+	body := aFedGoal(box.ID, rain)
+	body.Picked = nil
+	made := g.makeFed(t, body)
+	path := fmt.Sprintf("/api/v1/goals/%d", made.ID)
+	entry := wire.GoalEntryLog{TrackID: made.Tracks[0].TrackID, ValueMilli: 1000}
+
+	apitest.WantProblem(t, send(t, g.env.AsPerson(t, g.fi.ID), http.MethodPatch, path, wire.GoalChange{Hand: new("beside")}), http.StatusForbidden)
+	apitest.WantStatus(t, send(t, g.parent(t), http.MethodPost, path+"/entries", entry), http.StatusConflict)
+
+	resp := send(t, g.parent(t), http.MethodPatch, path, wire.GoalChange{Hand: new("beside")})
+	apitest.WantStatus(t, resp, http.StatusOK)
+	got := apitest.Decode[wire.GoalDetail](t, resp)
+	if got.Source.Hand != "beside" || !got.Can.CanLogByHand {
+		t.Fatalf("after beside: hand %q, canLogByHand %v", got.Source.Hand, got.Can.CanLogByHand)
+	}
+	apitest.WantStatus(t, send(t, g.parent(t), http.MethodPost, path+"/entries", entry), http.StatusOK)
+	// Said twice, it stays.
+	apitest.WantStatus(t, send(t, g.parent(t), http.MethodPatch, path, wire.GoalChange{Hand: new("beside")}), http.StatusOK)
+}

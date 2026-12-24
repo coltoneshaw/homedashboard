@@ -649,18 +649,19 @@ type sourceRow struct {
 	EndedOn     dates.Date // zero while it is live
 	State       string     // ok, partial or missing: what the last read said
 	StateDetail string
+	Hand        string // beside when a parent keeps logging by hand; empty is the offer's own
 	LastReadAt  *time.Time
 	CreatedAt   time.Time
 	UpdatedAt   time.Time
 }
 
 const sourceColumns = `id, goal_id, offer_key, module, picked, reads_from, ended_on, state, state_detail,
-	last_read_at, created_at, updated_at`
+	COALESCE(hand, ''), last_read_at, created_at, updated_at`
 
 func scanSource(row store.Row) (sourceRow, error) {
 	var r sourceRow
 	err := row.Scan(&r.ID, &r.GoalID, &r.OfferKey, &r.Module, &r.Picked, &r.ReadsFrom, &r.EndedOn, &r.State,
-		&r.StateDetail, &r.LastReadAt, &r.CreatedAt, &r.UpdatedAt)
+		&r.StateDetail, &r.Hand, &r.LastReadAt, &r.CreatedAt, &r.UpdatedAt)
 	return r, err
 }
 
@@ -686,6 +687,20 @@ func listLiveSources(ctx context.Context, q store.Querier, goalIDs []int64) ([]s
 func lockSource(ctx context.Context, q store.Querier, id int64) (sourceRow, error) {
 	return store.QueryOne(ctx, q, fmt.Sprintf("lock goal source %d", id), scanSource,
 		`SELECT `+sourceColumns+` FROM goal_sources WHERE id = $1 FOR UPDATE`, id)
+}
+
+// setSourcePick keeps a new pick on a source and clears what the last read
+// said, until it is read again.
+func setSourcePick(ctx context.Context, q store.Querier, id int64, picked json.RawMessage, at time.Time) error {
+	return store.ExecOne(ctx, q, fmt.Sprintf("set goal source %d pick", id), `
+		UPDATE goal_sources SET picked = $2, state = 'ok', state_detail = '', updated_at = $3 WHERE id = $1`,
+		id, []byte(picked), at)
+}
+
+// setSourceHand lets entries logged by hand count beside the module's.
+func setSourceHand(ctx context.Context, q store.Querier, id int64, at time.Time) error {
+	return store.ExecOne(ctx, q, fmt.Sprintf("set goal source %d hand", id), `
+		UPDATE goal_sources SET hand = 'beside', updated_at = $2 WHERE id = $1`, id, at)
 }
 
 // setSourceRead keeps what a read of a source said, and when.

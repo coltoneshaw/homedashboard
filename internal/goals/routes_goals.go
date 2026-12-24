@@ -186,22 +186,77 @@ func (s *Service) newSourceOf(ctx context.Context, in wire.GoalNew) (home.GoalOf
 	if len(offer.Rhythms) > 0 && in.Rhythm != "" && !slices.Contains(offer.Rhythms, in.Rhythm) {
 		return offer, nil, kit.Invalid("That goal type is not paced that way.")
 	}
-	picked, err := checkPick(ctx, offer, in.Picked)
+	raw, err := s.checkedPick(ctx, offer, in.Picked)
 	if err != nil {
 		return offer, nil, err
+	}
+	return offer, &sourceRow{OfferKey: offer.Key, Module: offer.Module, Picked: raw}, nil
+}
+
+// checkedPick checks a pick against its offer and answers it as it is kept:
+// it fits the offer's fields, and the module says it can be read.
+func (s *Service) checkedPick(ctx context.Context, offer home.GoalOffer, in wire.GoalPicked) (json.RawMessage, error) {
+	picked, err := checkPick(ctx, offer, in)
+	if err != nil {
+		return nil, err
 	}
 	said, err := s.askAboutPick(ctx, offer, picked)
 	if err != nil {
-		return offer, nil, err
+		return nil, err
 	}
 	if said.state == home.GoalSourceMissing {
-		return offer, nil, kit.Invalid(orWord(said.detail, "That cannot be read now."))
+		return nil, kit.Invalid(orWord(said.detail, "That cannot be read now."))
 	}
 	raw, err := json.Marshal(picked)
 	if err != nil {
-		return offer, nil, fmt.Errorf("goals: keep a pick: %w", err)
+		return nil, fmt.Errorf("goals: keep a pick: %w", err)
 	}
-	return offer, &sourceRow{OfferKey: offer.Key, Module: offer.Module, Picked: raw}, nil
+	return raw, nil
+}
+
+// followWrite is a change to how a goal follows another module: a new pick,
+// or entries by hand beside the module's.
+type followWrite struct {
+	offer home.GoalOffer
+	pick  json.RawMessage // empty when the pick stays
+	hand  bool
+}
+
+// followOf checks the follower's two writes before anything is kept. A pick
+// is held to what a new goal is: its module on, a parent-only offer not yet
+// open to a rule, and a pick the offer and the module accept.
+func (s *Service) followOf(ctx context.Context, g *scoredGoal, in wire.GoalChange) (followWrite, error) {
+	var out followWrite
+	if len(in.Picked) == 0 && in.Hand == nil {
+		return out, nil
+	}
+	if g.source == nil {
+		if len(in.Picked) > 0 {
+			return out, kit.Invalid("Only a goal that follows another screen can change its pick.")
+		}
+		return out, kit.Invalid("Only a goal that follows another screen can take entries by hand.")
+	}
+	if g.row.Outcome != "" {
+		return out, kit.Refuse("This goal is closed.")
+	}
+	if in.Hand != nil {
+		out.hand = g.source.Hand != home.GoalHandBeside
+	}
+	if len(in.Picked) == 0 {
+		return out, nil
+	}
+	offer, live, err := s.liveOffer(ctx, g.source.OfferKey)
+	switch {
+	case err != nil:
+		return out, err
+	case !live:
+		return out, kit.Refuse("Switch that module on to change this goal.")
+	case offer.AudienceLocked:
+		return out, kit.Refuse("That goal is not ready yet.")
+	}
+	out.offer = offer
+	out.pick, err = s.checkedPick(ctx, offer, in.Picked)
+	return out, err
 }
 
 // newGoalOf turns a request into the goal to write, or says what is wrong
@@ -505,6 +560,10 @@ func (s *Service) changeGoal(ctx context.Context, id int64, in wire.GoalChange) 
 	if err != nil {
 		return wire.GoalDetail{}, err
 	}
+	follow, err := s.followOf(ctx, g, in)
+	if err != nil {
+		return wire.GoalDetail{}, err
+	}
 	// The row is read again inside the transaction and held, so two parents
 	// saving at once each change what the other left, and every column is
 	// written back from what is there now.
@@ -554,10 +613,26 @@ func (s *Service) changeGoal(ctx context.Context, id int64, in wire.GoalChange) 
 				return err
 			}
 		}
+		if follow.hand {
+			if err := setSourceHand(ctx, tx, g.source.ID, now); err != nil {
+				return err
+			}
+		}
+		if len(follow.pick) > 0 {
+			return setSourcePick(ctx, tx, g.source.ID, follow.pick, now)
+		}
 		return nil
 	})
 	if err != nil {
 		return wire.GoalDetail{}, fmt.Errorf("goals: change goal %d: %w", id, err)
+	}
+	if len(follow.pick) > 0 {
+		// Read at once, as a new goal is, so a pick that was gone answers ok
+		// or partial now; the job reads it again if the module does not.
+		if _, err := s.readSource(ctx, g.source.ID, follow.offer, false); err != nil {
+			kit.Log(ctx, s.deps.Log).Warn("goals: first read of a new pick", "goal", id, "err", err)
+			s.dirty.mark(g.source.Module)
+		}
 	}
 	if moved {
 		if err := kit.Record(ctx, s.deps, kit.Entry{

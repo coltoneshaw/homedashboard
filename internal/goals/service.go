@@ -441,6 +441,9 @@ func (s *Service) read(ctx context.Context, v *view, rows []goalRow) ([]*scoredG
 	for i := range sources {
 		g := byID[sources[i].GoalID]
 		g.source = &sources[i]
+		if sources[i].Hand == home.GoalHandBeside {
+			g.typ.Hand = types.HandBeside
+		}
 		if o, ok := s.offer(sources[i].OfferKey); ok {
 			g.offer = &o
 		}

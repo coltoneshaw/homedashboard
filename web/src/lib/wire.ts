@@ -2639,6 +2639,18 @@ export interface GoalChange {
    */
   state?: 'active' | 'closed';
   outcome?: 'reached' | 'missed' | 'dropped';
+  /**
+   * Picked, for a goal that follows another module, is the whole new pick:
+   * it is checked as when the goal was made, and read at once. It is how a
+   * goal whose pick is gone (state missing) is pointed at something else.
+   */
+  picked?: GoalPicked;
+  /**
+   * Hand beside keeps logging by hand on a goal that follows another module,
+   * whose offer says the module is the only place the number is kept. It
+   * cannot be put back.
+   */
+  hand?: 'beside';
 }
 /**
  * GoalStepSet is a step ticked or put back.
