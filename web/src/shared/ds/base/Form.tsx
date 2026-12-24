@@ -1,4 +1,5 @@
 import {
+  Box,
   ColorInput,
   ColorSwatch,
   Group,
@@ -564,18 +565,20 @@ interface DurationInputProperties {
   words: string;
   error: string | undefined;
   write: (next: string) => void;
+  ariaLabel?: string;
 }
 
 /**
 A length of time typed as "9:01"; what is typed stays as typed until the draft changes from outside.
 */
-function DurationInput({ field, words, error, write }: DurationInputProperties) {
+function DurationInput({ field, words, error, write, ariaLabel }: DurationInputProperties) {
   const [typed, setTyped] = useState(() => durationShownOf(words));
   const shown = secondsHeldOf(typed) === words ? typed : durationShownOf(words);
   return (
     <TextInput
-      label={field.label}
-      description={field.description}
+      {...(ariaLabel === undefined
+        ? { label: field.label, description: field.description }
+        : { 'aria-label': ariaLabel })}
       required={field.isRequired === true}
       inputMode="numeric"
       placeholder="m:ss"
@@ -594,6 +597,7 @@ interface AmountInputProperties {
   words: string;
   error: string | undefined;
   write: (next: string) => void;
+  ariaLabel?: string;
 }
 
 /**
@@ -615,15 +619,16 @@ function amountShownOf(held: string, scale: number): string | number {
 An optional number, shown as the person thinks of it (250 lb) and held as the wire has it
 ("2500"). What is typed stays as typed ("2." keeps its point) until the draft changes from outside.
 */
-function AmountInput({ field, words, error, write }: AmountInputProperties) {
+function AmountInput({ field, words, error, write, ariaLabel }: AmountInputProperties) {
   const scale = field.scale ?? 1;
   const decimals = Math.round(Math.log10(scale));
   const [typed, setTyped] = useState<string | number>(() => amountShownOf(words, scale));
   const shown = heldOf(typed, scale) === words ? typed : amountShownOf(words, scale);
   return (
     <NumberInput
-      label={field.label}
-      description={field.description}
+      {...(ariaLabel === undefined
+        ? { label: field.label, description: field.description }
+        : { 'aria-label': ariaLabel, hideControls: true })}
       required={field.isRequired === true}
       allowDecimal={decimals > 0}
       decimalScale={decimals}
@@ -635,15 +640,17 @@ function AmountInput({ field, words, error, write }: AmountInputProperties) {
       clampBehavior="none"
       value={shown}
       error={error}
-      {...(field.unit !== undefined && {
-        rightSection: (
-          <Text size="sm" tone="quiet">
-            {field.unit}
-          </Text>
-        ),
-        rightSectionWidth: 'var(--mantine-spacing-xl)',
-        rightSectionPointerEvents: 'none' as const,
-      })}
+      {...(field.unit !== undefined &&
+        ariaLabel === undefined && {
+          rightSection: (
+            <Text size="sm" tone="quiet">
+              {field.unit}
+            </Text>
+          ),
+          rightSectionWidth:
+            ariaLabel === undefined ? 'var(--mantine-spacing-xl)' : 'var(--mantine-spacing-lg)',
+          rightSectionPointerEvents: 'none' as const,
+        })}
       onChange={(next) => {
         setTyped(next);
         write(heldOf(next, scale));
@@ -695,55 +702,65 @@ function SetsInput({ field, row, value, hasProblem, write }: SetsInputProperties
     );
   }
   const isAtMost = sets.length >= field.max;
+  // One row at every width: the number, one column for each field (its name said once, above), the bin.
+  const columns = field.fields.filter((each) => sets.some((set) => each.isShown?.(set) ?? true));
+  const rowStyle = {
+    display: 'grid',
+    alignItems: 'center',
+    gap: 'var(--mantine-spacing-xs)',
+    gridTemplateColumns: `var(--mantine-spacing-lg) repeat(${String(columns.length)}, minmax(0, 1fr)) ${String(touchPx)}px`,
+  };
   return (
-    <Stack ref={box} gap="sm" role="group" aria-label={field.label}>
-      {sets.map((set, index) => {
-        const asked = field.fields.filter((each) => each.isShown?.(set) ?? true);
-        return (
-          // A set has no id of its own: its place in the list is its key.
-          <Group
-            key={index}
-            data-set-at={index}
-            role="group"
-            aria-label={`${name} ${String(index + 1)}`}
-            wrap="nowrap"
-            align="flex-end"
-            gap="sm"
-          >
-            <Text kind="strong" miw="var(--mantine-spacing-lg)" pb="xs">
-              {index + 1}
-            </Text>
-            <SimpleGrid
-              cols={{ base: 1, sm: Math.max(1, asked.length) }}
-              spacing="md"
-              flex={1}
-              miw={0}
-            >
-              {asked.map((each) => (
-                <FieldInput
-                  key={each.key}
-                  field={each}
-                  draft={set}
-                  error={hasProblem ? problemWith(each, set[each.key], set) : undefined}
-                  onChange={(next) => {
-                    write(sets.map((existing, at) => (at === index ? next : existing)));
-                  }}
-                />
-              ))}
-            </SimpleGrid>
-            <IconButton
-              kind="soft-danger"
-              isTouchSized
-              label={`Remove ${field.rowName} ${String(index + 1)}`}
-              icon={IconTrash}
-              onClick={() => {
-                setGoTo({ target: sets.length > index + 1 ? index : 'add' });
-                write(sets.filter((_set, at) => at !== index));
-              }}
-            />
-          </Group>
-        );
-      })}
+    <Stack ref={box} gap="xs" role="group" aria-label={field.label}>
+      <Box aria-hidden style={{ ...rowStyle, alignItems: 'end' }}>
+        <span />
+        {columns.map((each) => (
+          <Text key={each.key} size="xs" kind="strong" tone="quiet">
+            {each.kind === 'amount' && each.unit !== undefined
+              ? `${each.label} (${each.unit})`
+              : each.label}
+          </Text>
+        ))}
+        <span />
+      </Box>
+      {sets.map((set, index) => (
+        // A set has no id of its own: its place in the list is its key.
+        <Box
+          key={index}
+          data-set-at={index}
+          role="group"
+          aria-label={`${name} ${String(index + 1)}`}
+          style={rowStyle}
+        >
+          <Text kind="strong">{index + 1}</Text>
+          {columns.map((each) =>
+            (each.isShown?.(set) ?? true) ? (
+              <FieldInput
+                key={each.key}
+                field={each}
+                draft={set}
+                ariaLabel={`${name} ${String(index + 1)} ${each.label.toLowerCase()}`}
+                error={hasProblem ? problemWith(each, set[each.key], set) : undefined}
+                onChange={(next) => {
+                  write(sets.map((existing, at) => (at === index ? next : existing)));
+                }}
+              />
+            ) : (
+              <span key={each.key} />
+            ),
+          )}
+          <IconButton
+            kind="soft-danger"
+            isTouchSized
+            label={`Remove ${field.rowName} ${String(index + 1)}`}
+            icon={IconTrash}
+            onClick={() => {
+              setGoTo({ target: sets.length > index + 1 ? index : 'add' });
+              write(sets.filter((_set, at) => at !== index));
+            }}
+          />
+        </Box>
+      ))}
       <Group gap="sm">
         <Button
           kind="quiet"
@@ -1002,11 +1019,22 @@ function ChoicesInput({ field, value, error, write }: ChoicesInputProperties) {
 interface FieldInputProperties<Values> {
   field: FormField<Values>;
   draft: Values;
+  /**
+  Names a number or a time by itself, with no label drawn, no stepper arrows and its unit left
+  to the column head: for a row whose columns are headed once, above it.
+  */
+  ariaLabel?: string;
   error: string | undefined;
   onChange: (next: Values) => void;
 }
 
-function FieldInput<Values>({ field, draft, error, onChange }: FieldInputProperties<Values>) {
+function FieldInput<Values>({
+  field,
+  draft,
+  ariaLabel,
+  error,
+  onChange,
+}: FieldInputProperties<Values>) {
   const value: unknown = draft[field.key];
   const words = typeof value === 'string' ? value : '';
   const write = (
@@ -1254,10 +1282,26 @@ function FieldInput<Values>({ field, draft, error, onChange }: FieldInputPropert
       );
     }
     case 'amount': {
-      return <AmountInput field={field} words={words} error={error} write={write} />;
+      return (
+        <AmountInput
+          field={field}
+          words={words}
+          error={error}
+          write={write}
+          {...(ariaLabel !== undefined && { ariaLabel })}
+        />
+      );
     }
     case 'duration': {
-      return <DurationInput field={field} words={words} error={error} write={write} />;
+      return (
+        <DurationInput
+          field={field}
+          words={words}
+          error={error}
+          write={write}
+          {...(ariaLabel !== undefined && { ariaLabel })}
+        />
+      );
     }
     case 'sets': {
       return (

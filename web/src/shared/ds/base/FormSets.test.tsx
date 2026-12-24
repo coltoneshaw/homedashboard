@@ -137,7 +137,7 @@ describe('a row that opens a list of sets', () => {
     expect(sets).toHaveLength(2);
     const [firstSet] = sets;
     if (!firstSet) throw new TypeError('no set');
-    expect(within(firstSet).getByRole('textbox', { name: 'Weight' })).toHaveValue('250');
+    expect(within(firstSet).getByRole('textbox', { name: 'Set 1 weight' })).toHaveValue('250');
     expect(last()?.[0]?.sets).toEqual([
       { reps: '5', weight: '2500' },
       { reps: '5', weight: '2500' },
@@ -147,7 +147,7 @@ describe('a row that opens a list of sets', () => {
   it('edits one set, names each set and each remove, and adds up to the most', async () => {
     const { last } = setup([{ ...squat, sets: [{ reps: '5', weight: '2500' }] }]);
     const first = screen.getByRole('group', { name: 'Set 1' });
-    const reps = within(first).getByRole('textbox', { name: 'Reps' });
+    const reps = within(first).getByRole('textbox', { name: 'Set 1 reps' });
     await userEvent.clear(reps);
     await userEvent.type(reps, '3');
     expect(last()?.[0]?.sets).toEqual([{ reps: '3', weight: '2500' }]);
