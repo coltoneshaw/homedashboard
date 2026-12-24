@@ -1,4 +1,4 @@
-import { screen, within } from '@testing-library/react';
+import { act, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
@@ -302,5 +302,41 @@ describe('a ListRow is one list item wherever it is drawn', () => {
     const items = within(screen.getByRole('list', { name: 'Limits' })).getAllByRole('listitem');
     expect(items.map((item) => item.textContent)).toEqual(['Fuel', 'Fun']);
     for (const item of items) expect(within(item).queryByRole('listitem')).toBeNull();
+  });
+});
+
+// The rows of a fitted board settle after the first fit: a tile that grows
+// then has room for more, though the list (as tall as its rows) did not grow.
+describe('a list fits again when its tile grows', () => {
+  it('shows the rows the taller tile has room for', () => {
+    const watched: { target: Element; fire: () => void }[] = [];
+    vi.stubGlobal(
+      'ResizeObserver',
+      class {
+        unobserve = vi.fn();
+        disconnect = vi.fn();
+        constructor(private readonly callback: () => void) {}
+        observe(target: Element) {
+          watched.push({ target, fire: this.callback });
+        }
+      },
+    );
+    layout(twoRows);
+    renderUi(
+      <Tile label="Jobs">
+        <FitList label="The list" noun="jobs" items={lists.jobs} keyOf={(item) => item}>
+          {(item) => <Text>{item}</Text>}
+        </FitList>
+      </Tile>,
+    );
+    expectList(lists.jobs.slice(0, 2), '+3 more');
+    vi.restoreAllMocks();
+    layout(400);
+    const tile = screen.getByRole('list', { name: 'The list' }).closest('[data-tile]');
+    act(() => {
+      for (const { target, fire } of watched) if (target === tile) fire();
+    });
+    expectList(lists.jobs, null);
+    vi.unstubAllGlobals();
   });
 });
