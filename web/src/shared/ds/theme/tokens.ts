@@ -249,6 +249,11 @@ three rows tall still fits whole on a 1280x800 laptop. A board whose rows
 would be shorter scrolls a whole row at a time instead.
 */
 export const boardRowLeastPx = 200;
+/**
+How wide a form's repeated row is before its fields go two across and then all across, measured
+on the row itself (a container), not the screen: a row in a narrow column stays one field wide.
+*/
+export const formRowWide = { two: '24rem', all: '40rem' } as const;
 export const focusRingPx = 3;
 export const shadowPx = { sm: 3, md: 6 } as const;
 

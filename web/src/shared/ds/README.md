@@ -277,6 +277,30 @@ typed; plain digits are seconds, minutes may pass 59, and `min` and `max` are in
 seconds. A valid time is redrawn as the clock when the box is left: 45 becomes
 0:45, 3725 becomes 1:02:05.
 
+**A note** (`note(row)` on the group) is a quiet line under a row's fields, tied to the
+row for a screen reader: "Last 5 x 5 at 245". The caller works it out (the form
+never fetches); `undefined` draws nothing.
+
+**A word for zero** (`zeroLabel: 'Body'` on an amount) is drawn in place of nothing and
+of 0 until a number is typed over it, and comes back when the box is left at nothing
+or 0. What is held does not change: `""` for empty and `"0"` for a typed 0. A caller
+that wants body weight as 0 on the wire reads both `""` and `"0"` as 0, one way.
+
+**A figure** (`kind: 'figure'`, `key` is only a name, `label`, `value(values)`) is a
+number or phrase the form works out and shows, not an input: it holds nothing in
+the draft, is read as plain text, and is left out while `value` gives `undefined`.
+In a group row `value` gets the row.
+
+**A choice that takes a new name** (`isOpenEnded: true` on a `select`, with
+`maxLength`): the options are suggestions and any typed name is held as a string.
+It is trimmed, kept to `maxLength`, and when it matches an option apart from its
+case it becomes that option ("squat" is Squat, not a second lift). This is done again when
+the form is sent, so Enter in the box sends the same. The options are plain names (a
+`{ value, label }` pair is a type error: the held value is what is typed).
+
+`text` and `textarea` honor `isDisabled` as `secret` does (a screen reader says
+disabled, and typing changes nothing), and `textarea` honors `maxLength`.
+
 **Each set** (`kind: 'sets'`) is a nested list inside a row: a quiet button
 (`label`, "Each set") until it is opened, then one row for each set, named
 "Set 3" with "Remove set 3" (`rowName`), `addLabel`, `max` and `maxNote`, its own
@@ -285,7 +309,10 @@ named "Set 3 reps" and drawn with no label of its own; a field's
 `isShown(set, row)` sees the row the sets sit in too), the `blank` set,
 and `closeLabel` ("Same every set"), which clears the sets and closes it.
 `starts(row)` gives the sets a first opening starts with, from the row it sits
-in (cut to `max`). The row holds the list as an array of plain-word records.
+in (cut to `max`). While the sets still equal what it gave they follow the row (a
+change of Sets, Reps or Weight re-runs it); once one is edited, or the sets were
+saved and differ from what it would give, they are left alone, so typed reps are
+never overwritten. "Same every set" then "Each set" re-derives on purpose. The row holds the list as an array of plain-word records.
 A set is one row at every width, down to 320: its number, a column for each
 field named once above the rows (with the unit), and a bin.
 

@@ -1,7 +1,7 @@
 import { Box } from '@mantine/core';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import type { ReactNode } from 'react';
-import { Navigate, useLocation, useParams } from 'react-router';
+import { Navigate, useLocation, useNavigate, useParams } from 'react-router';
 import type { MadeBoard } from '@/lib/wire';
 import { ThemedMantine } from '@/shared/ds';
 import { BoardMenu, BoardPage, useMadeBoards, useShouldShowParentButtons } from '@/shared/board';
@@ -43,6 +43,12 @@ function Shown({ list }: { list: readonly MadeBoard[] }) {
   const { key = '' } = useParams();
   const { state } = useLocation() as { state: { isNew?: boolean } | null };
   const isParent = useShouldShowParentButtons();
+  const navigate = useNavigate();
+  // A board just made opens arranging once: the mark is taken off the address, so a reload does not arrange it again.
+  const [startsArranging] = useState(state?.isNew === true);
+  useEffect(() => {
+    if (startsArranging) void navigate(`/boards/${key}`, { replace: true, state: null });
+  }, [startsArranging, key, navigate]);
   const board = list.find((each) => each.key === key);
   const [hadBoard, setHadBoard] = useState(board !== undefined);
   if (board && !hadBoard) setHadBoard(true);
@@ -60,7 +66,7 @@ function Shown({ list }: { list: readonly MadeBoard[] }) {
       defaults={[]}
       title={board.name}
       active={`/boards/${board.key}`}
-      startsArranging={state?.isNew === true}
+      startsArranging={startsArranging}
       tools={isParent ? <BoardMenu boardKey={board.key} name={board.name} /> : null}
     />
   );
