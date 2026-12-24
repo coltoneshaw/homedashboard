@@ -34,6 +34,7 @@ function server(who: () => Session, canSeeMoney: () => boolean) {
     'GET /themes': () => ({ active: 'everyday', shown: '', themes: [] }),
     'GET /notices': () => ({ notices: [] }),
     'GET /boards/{key}': () => refuse(404, 'Nobody has arranged this board.'),
+    'GET /made-boards': () => ({ boards: [] }),
     'GET /money/budget': () => moneyBudget(),
     'POST /session/pin': () => parent(),
     'DELETE /session/pin': () => new Response(null, { status: 204 }),
@@ -183,6 +184,7 @@ describe('one main landmark', () => {
   it.each([
     ['a board page', '/today', { role: 'navigation', name: 'Screens' }],
     ['Page not found', '/nowhere', { role: 'heading', name: 'Page not found' }],
+    ['a made board that is gone', '/boards/gone', { role: 'heading', name: 'Page not found' }],
   ] as const)('is drawn once on %s', async (_name, route, drawn) => {
     server(wall, () => false);
     renderUi(<App />, { route });
