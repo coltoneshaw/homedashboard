@@ -70,4 +70,75 @@ describe('useIsFirstLoad', () => {
       await server.promise;
     });
   });
+
+  it('stays busy across the tick between one read answering and the next beginning', async () => {
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const wrapper = ({ children }: { children: ReactNode }) => (
+      <QueryClientProvider client={client}>{children}</QueryClientProvider>
+    );
+    const seen: boolean[] = [];
+    const { result } = renderHook(
+      () => {
+        const isBusy = useIsFirstLoad();
+        seen.push(isBusy);
+        return isBusy;
+      },
+      { wrapper },
+    );
+    await waitFor(() => {
+      expect(result.current).toBe(false);
+    });
+    const first = held();
+    const second = held();
+    act(() => {
+      void client.query({ queryKey: ['board'], queryFn: () => first.promise });
+    });
+    await waitFor(() => {
+      expect(result.current).toBe(true);
+    });
+    seen.length = 0;
+    // The board answers; its tiles mount and their read begins in the tick after.
+    await act(async () => {
+      first.resolve('board');
+      await first.promise;
+      setTimeout(() => {
+        void client.query({ queryKey: ['tile'], queryFn: () => second.promise });
+      }, 0);
+      await new Promise((done) => setTimeout(done, 0));
+    });
+    expect(seen).not.toContain(false);
+    expect(result.current).toBe(true);
+    await act(async () => {
+      second.resolve('tile');
+      await second.promise;
+    });
+    await waitFor(() => {
+      expect(result.current).toBe(false);
+    });
+  });
+
+  it('clears one tick after the last read answers when nothing new begins', async () => {
+    const { client, result } = setup();
+    await waitFor(() => {
+      expect(result.current).toBe(false);
+    });
+    const server = held();
+    act(() => {
+      void client.query({ queryKey: ['read'], queryFn: () => server.promise });
+    });
+    await waitFor(() => {
+      expect(result.current).toBe(true);
+    });
+    let ticks = 0;
+    await act(async () => {
+      server.resolve('done');
+      await server.promise;
+      // The read is heard on one notify tick, the hold clears on the next: a few ticks, never more.
+      while (ticks < 6) {
+        await new Promise((done) => setTimeout(done, 0));
+        ticks += 1;
+      }
+    });
+    expect(result.current).toBe(false);
+  });
 });
