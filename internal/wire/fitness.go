@@ -6,8 +6,9 @@ package wire
 // FitnessPlanDay is one session a person plans for a day of every week.
 // weekday is 1 for Monday to 7 for Sunday.
 type FitnessPlanDay struct {
-	Weekday int    `json:"weekday" minimum:"1" maximum:"7"`
-	Kind    string `json:"kind" enum:"run,lift" tstype:"'run' | 'lift'"`
+	Weekday   int    `json:"weekday" minimum:"1" maximum:"7"`
+	Kind      string `json:"kind" enum:"run,lift" tstype:"'run' | 'lift'"`
+	RegularID *int64 `json:"regularId,omitempty" minimum:"1" doc:"The person's regular workout planned for this day, of the same kind. Left out for a kind alone."`
 }
 
 // FitnessWorkout is one run or lift as a list and a day's cell show it.
@@ -26,6 +27,7 @@ type FitnessWorkout struct {
 	LiftCount         *int   `json:"liftCount,omitempty"`
 	TenthPoundsLifted *int64 `json:"tenthPoundsLifted,omitempty"`
 	Note              string `json:"note" doc:"What the person wrote about it. Empty when they wrote nothing."`
+	RegularID         *int64 `json:"regularId,omitempty" doc:"The regular workout it came from, when it came from one that is still there."`
 }
 
 // FitnessSet is one set of a lift: how many reps at what weight, or for a
@@ -63,6 +65,7 @@ type FitnessWorkoutInput struct {
 	Splits         []int         `json:"splits,omitempty" maxItems:"100" doc:"Seconds for each whole mile, in order, each from 1 to 7200, and no more than one for each started mile."`
 	Lifts          []FitnessLift `json:"lifts,omitempty" maxItems:"20"`
 	Note           string        `json:"note,omitempty" maxLength:"500"`
+	RegularID      *int64        `json:"regularId,omitempty" minimum:"1" doc:"The person's regular workout this is, of the same kind. With no title, the title is its name."`
 }
 
 // FitnessWorkoutEdit replaces a workout whole: the same fields as logging it
@@ -78,6 +81,7 @@ type FitnessWorkoutEdit struct {
 	Splits         []int         `json:"splits,omitempty" maxItems:"100" doc:"Seconds for each whole mile, in order, each from 1 to 7200, and no more than one for each started mile."`
 	Lifts          []FitnessLift `json:"lifts,omitempty" maxItems:"20"`
 	Note           string        `json:"note,omitempty" maxLength:"500"`
+	RegularID      *int64        `json:"regularId,omitempty" minimum:"1" doc:"The person's regular workout this is, of the same kind. Left out, it is none."`
 }
 
 // FitnessPlanInput replaces a person's plan whole.
@@ -150,4 +154,54 @@ type FitnessStrength struct {
 type FitnessStrengthList struct {
 	Lifts  []FitnessStrength `json:"lifts"`
 	IsKept bool              `json:"isKept"`
+}
+
+// FitnessRegularLift is one exercise of a regular lift workout: how many
+// sets of how many reps (or seconds, for a timed move) at what starting
+// weight, and the step to add when the last session went as planned.
+type FitnessRegularLift struct {
+	Exercise       string `json:"exercise" minLength:"1" maxLength:"40"`
+	Sets           int    `json:"sets" minimum:"1" maximum:"20"`
+	Reps           int    `json:"reps,omitempty" minimum:"0" maximum:"100" doc:"Reps in each set. Left out for a timed move."`
+	Seconds        int    `json:"seconds,omitempty" minimum:"0" maximum:"3600" doc:"Seconds in each set, in place of reps."`
+	TenthPound     int    `json:"tenthPounds" minimum:"0" maximum:"30000" doc:"The starting weight in tenths of a pound; 0 for body weight."`
+	StepTenthPound *int   `json:"stepTenthPounds,omitempty" minimum:"0" maximum:"1000" doc:"What is added when the last session went as planned. Always sent. On a write, left out is 5 lb, and 10 lb for a deadlift; 0 is no step."`
+}
+
+// FitnessRegular is a regular workout of a person: a lift, or a run whose
+// name is its type (Easy run, Long run) with an optional planned distance.
+type FitnessRegular struct {
+	ID             int64                `json:"id" minimum:"1"`
+	PersonID       int64                `json:"personId" minimum:"1"`
+	Name           string               `json:"name"`
+	Kind           string               `json:"kind" enum:"run,lift" tstype:"'run' | 'lift'"`
+	HundredthMiles *int                 `json:"plannedHundredthMiles,omitempty" doc:"The distance planned, for a run."`
+	Lifts          []FitnessRegularLift `json:"lifts" doc:"The exercises of a lift, in order. Empty for a run."`
+}
+
+// FitnessRegulars is the regular workouts a reader may see, a person's
+// each in the order they were made.
+type FitnessRegulars struct {
+	Regulars []FitnessRegular `json:"regulars"`
+	IsKept   bool             `json:"isKept"`
+}
+
+// FitnessRegularInput makes a regular workout for a person. A run has a name
+// and may have a planned distance and no lifts; a lift has at least one
+// exercise and no distance. The name is cleaned and is the person's own: no
+// two of a person's are named alike, whatever the case.
+type FitnessRegularInput struct {
+	PersonID       int64                `json:"personId" minimum:"1"`
+	Name           string               `json:"name" minLength:"1" maxLength:"40"`
+	Kind           string               `json:"kind" enum:"run,lift" tstype:"'run' | 'lift'"`
+	HundredthMiles int                  `json:"plannedHundredthMiles,omitempty" minimum:"0" maximum:"10000"`
+	Lifts          []FitnessRegularLift `json:"lifts,omitempty" maxItems:"20"`
+}
+
+// FitnessRegularEdit replaces a regular workout whole. Its person and kind
+// never change.
+type FitnessRegularEdit struct {
+	Name           string               `json:"name" minLength:"1" maxLength:"40"`
+	HundredthMiles int                  `json:"plannedHundredthMiles,omitempty" minimum:"0" maximum:"10000"`
+	Lifts          []FitnessRegularLift `json:"lifts,omitempty" maxItems:"20"`
 }

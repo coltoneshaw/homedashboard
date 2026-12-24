@@ -2501,6 +2501,12 @@
             ],
             "type": "string"
           },
+          "regularId": {
+            "description": "The person's regular workout planned for this day, of the same kind. Left out for a kind alone.",
+            "format": "int64",
+            "minimum": 1,
+            "type": "integer"
+          },
           "weekday": {
             "format": "int64",
             "maximum": 7,
@@ -2530,6 +2536,200 @@
         },
         "required": [
           "days"
+        ],
+        "type": "object"
+      },
+      "FitnessRegular": {
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "format": "int64",
+            "minimum": 1,
+            "type": "integer"
+          },
+          "kind": {
+            "enum": [
+              "run",
+              "lift"
+            ],
+            "type": "string"
+          },
+          "lifts": {
+            "description": "The exercises of a lift, in order. Empty for a run.",
+            "items": {
+              "$ref": "#/components/schemas/FitnessRegularLift"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "name": {
+            "type": "string"
+          },
+          "personId": {
+            "format": "int64",
+            "minimum": 1,
+            "type": "integer"
+          },
+          "plannedHundredthMiles": {
+            "description": "The distance planned, for a run.",
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "personId",
+          "name",
+          "kind",
+          "lifts"
+        ],
+        "type": "object"
+      },
+      "FitnessRegularEdit": {
+        "additionalProperties": false,
+        "properties": {
+          "lifts": {
+            "items": {
+              "$ref": "#/components/schemas/FitnessRegularLift"
+            },
+            "maxItems": 20,
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "name": {
+            "maxLength": 40,
+            "minLength": 1,
+            "type": "string"
+          },
+          "plannedHundredthMiles": {
+            "format": "int64",
+            "maximum": 10000,
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "type": "object"
+      },
+      "FitnessRegularInput": {
+        "additionalProperties": false,
+        "properties": {
+          "kind": {
+            "enum": [
+              "run",
+              "lift"
+            ],
+            "type": "string"
+          },
+          "lifts": {
+            "items": {
+              "$ref": "#/components/schemas/FitnessRegularLift"
+            },
+            "maxItems": 20,
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "name": {
+            "maxLength": 40,
+            "minLength": 1,
+            "type": "string"
+          },
+          "personId": {
+            "format": "int64",
+            "minimum": 1,
+            "type": "integer"
+          },
+          "plannedHundredthMiles": {
+            "format": "int64",
+            "maximum": 10000,
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "personId",
+          "name",
+          "kind"
+        ],
+        "type": "object"
+      },
+      "FitnessRegularLift": {
+        "additionalProperties": false,
+        "properties": {
+          "exercise": {
+            "maxLength": 40,
+            "minLength": 1,
+            "type": "string"
+          },
+          "reps": {
+            "description": "Reps in each set. Left out for a timed move.",
+            "format": "int64",
+            "maximum": 100,
+            "minimum": 0,
+            "type": "integer"
+          },
+          "seconds": {
+            "description": "Seconds in each set, in place of reps.",
+            "format": "int64",
+            "maximum": 3600,
+            "minimum": 0,
+            "type": "integer"
+          },
+          "sets": {
+            "format": "int64",
+            "maximum": 20,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "stepTenthPounds": {
+            "description": "What is added when the last session went as planned. Always sent. On a write, left out is 5 lb, and 10 lb for a deadlift; 0 is no step.",
+            "format": "int64",
+            "maximum": 1000,
+            "minimum": 0,
+            "type": "integer"
+          },
+          "tenthPounds": {
+            "description": "The starting weight in tenths of a pound; 0 for body weight.",
+            "format": "int64",
+            "maximum": 30000,
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "exercise",
+          "sets",
+          "tenthPounds"
+        ],
+        "type": "object"
+      },
+      "FitnessRegulars": {
+        "additionalProperties": false,
+        "properties": {
+          "isKept": {
+            "type": "boolean"
+          },
+          "regulars": {
+            "items": {
+              "$ref": "#/components/schemas/FitnessRegular"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "regulars",
+          "isKept"
         ],
         "type": "object"
       },
@@ -2687,6 +2887,11 @@
             "minimum": 1,
             "type": "integer"
           },
+          "regularId": {
+            "description": "The regular workout it came from, when it came from one that is still there.",
+            "format": "int64",
+            "type": "integer"
+          },
           "seconds": {
             "format": "int64",
             "type": "integer"
@@ -2772,6 +2977,12 @@
             "maxLength": 500,
             "type": "string"
           },
+          "regularId": {
+            "description": "The person's regular workout this is, of the same kind. Left out, it is none.",
+            "format": "int64",
+            "minimum": 1,
+            "type": "integer"
+          },
           "seconds": {
             "format": "int64",
             "maximum": 172800,
@@ -2835,6 +3046,12 @@
             "type": "string"
           },
           "personId": {
+            "format": "int64",
+            "minimum": 1,
+            "type": "integer"
+          },
+          "regularId": {
+            "description": "The person's regular workout this is, of the same kind. With no title, the title is its name.",
             "format": "int64",
             "minimum": 1,
             "type": "integer"
@@ -13956,6 +14173,245 @@
           "Fitness"
         ],
         "x-event": "fitness.planned",
+        "x-module": "fitness",
+        "x-topics": [
+          "fitness"
+        ]
+      }
+    },
+    "/fitness/regulars": {
+      "get": {
+        "description": "Needs an enrolled device, a signed-in person or a service token.\n\nThe regular workouts of everyone the reader may see or one person's with `personId`, each person's in the order they were made. 404 for a person the reader may not see; `isKept` says there is more for the parents.",
+        "operationId": "list-fitness-regulars",
+        "parameters": [
+          {
+            "description": "Only this person's. Left out, everyone's.",
+            "explode": false,
+            "in": "query",
+            "name": "personId",
+            "schema": {
+              "description": "Only this person's. Left out, everyone's.",
+              "format": "int64",
+              "minimum": 1,
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FitnessRegulars"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "device": []
+          },
+          {
+            "sso": []
+          },
+          {
+            "serviceToken": []
+          }
+        ],
+        "summary": "Regular workouts",
+        "tags": [
+          "Fitness"
+        ],
+        "x-module": "fitness"
+      },
+      "post": {
+        "description": "Needs a parent: a parent's PIN, a parent signed in through the proxy, or a service token with the admin scope.\n\nKeeps a regular workout for `personId`, a parent: a run (a name and maybe a planned distance) or a lift (exercises in order, each with sets, reps or seconds, a starting weight and a step). Any parent may make one for either parent (kit.ActFor). 409 for someone who is not an active parent, 409 \"You already have a regular workout with that name.\" for a name that person has, whatever the case; 422 for a run with exercises, a lift with none or with a distance, an exercise twice, or a set with reps and seconds or neither.",
+        "operationId": "make-fitness-regular",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FitnessRegularInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FitnessRegular"
+                }
+              }
+            },
+            "description": "Created"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "device": []
+          },
+          {
+            "sso": []
+          },
+          {
+            "serviceToken": []
+          }
+        ],
+        "summary": "Make a regular workout",
+        "tags": [
+          "Fitness"
+        ],
+        "x-event": "fitness.regulars",
+        "x-module": "fitness",
+        "x-topics": [
+          "fitness"
+        ]
+      }
+    },
+    "/fitness/regulars/{id}": {
+      "delete": {
+        "description": "Needs a parent: a parent's PIN, a parent signed in through the proxy, or a service token with the admin scope.\n\nTakes a regular workout away. The plan days and workouts that named it stay, and name nothing. 404 when there is none.",
+        "operationId": "remove-fitness-regular",
+        "parameters": [
+          {
+            "description": "The id of the thing.",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "description": "The id of the thing.",
+              "format": "int64",
+              "minimum": 1,
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "device": []
+          },
+          {
+            "sso": []
+          },
+          {
+            "serviceToken": []
+          }
+        ],
+        "summary": "Remove a regular workout",
+        "tags": [
+          "Fitness"
+        ],
+        "x-event": "fitness.regulars",
+        "x-module": "fitness",
+        "x-topics": [
+          "fitness"
+        ]
+      },
+      "put": {
+        "description": "Needs a parent: a parent's PIN, a parent signed in through the proxy, or a service token with the admin scope.\n\nReplaces a regular workout's name, planned distance and exercises whole. Its person and kind never change. The plan days and workouts that name it keep naming it. Any parent may change either parent's; 404 when there is none; the same 409 and 422 as making one.",
+        "operationId": "change-fitness-regular",
+        "parameters": [
+          {
+            "description": "The id of the thing.",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "description": "The id of the thing.",
+              "format": "int64",
+              "minimum": 1,
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FitnessRegularEdit"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FitnessRegular"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "device": []
+          },
+          {
+            "sso": []
+          },
+          {
+            "serviceToken": []
+          }
+        ],
+        "summary": "Change a regular workout",
+        "tags": [
+          "Fitness"
+        ],
+        "x-event": "fitness.regulars",
         "x-module": "fitness",
         "x-topics": [
           "fitness"
