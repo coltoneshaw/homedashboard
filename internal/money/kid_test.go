@@ -345,16 +345,16 @@ func TestAKidIsSentNothingOfTheFamilyBudget(t *testing.T) {
 
 	coming := apitest.Decode[wire.MoneyComing](t, apitest.Do(t, jo, http.MethodGet, "/api/v1/money/coming", nil))
 	// Given the ledger, a kid is told who is paid and when, and no category.
-	if len(coming.Items) != 1 || coming.Items[0].Category != "" {
-		t.Fatalf("a kid is sent what is scheduled: %+v", coming.Items)
+	if coming.Items == nil || len(*coming.Items) != 1 || (*coming.Items)[0].Category != "" || coming.IsMoreForParents {
+		t.Fatalf("a kid is sent what is scheduled: %+v", coming)
 	}
-	apitest.WantStatus(t, apitest.Do(t, jo, http.MethodGet, "/api/v1/money/review", nil), http.StatusOK)
+	// Given the ledger, a kid is sent the counts too: nothing waits.
 	review := apitest.Decode[wire.MoneyReview](t, apitest.Do(t, jo, http.MethodGet, "/api/v1/money/review", nil))
-	if review != (wire.MoneyReview{}) {
+	if review.Unapproved == nil || *review.Unapproved != 0 || review.Uncategorized == nil || *review.Uncategorized != 0 || review.IsMoreForParents {
 		t.Fatalf("a kid is sent what waits for a parent: %+v", review)
 	}
 	// The same, still, for a parent.
-	if coming := apitest.Decode[wire.MoneyComing](t, apitest.Do(t, parent, http.MethodGet, "/api/v1/money/coming", nil)); len(coming.Items) != 1 {
+	if coming := apitest.Decode[wire.MoneyComing](t, apitest.Do(t, parent, http.MethodGet, "/api/v1/money/coming", nil)); coming.Items == nil || len(*coming.Items) != 1 {
 		t.Fatalf("a parent is sent what is scheduled: %+v", coming.Items)
 	}
 }

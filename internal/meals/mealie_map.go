@@ -8,6 +8,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/coltoneshaw/homedashboard/internal/kit"
 	"github.com/coltoneshaw/homedashboard/internal/outside"
 	"github.com/coltoneshaw/homedashboard/internal/quantity"
 )
@@ -71,7 +72,8 @@ func (r *refID) UnmarshalJSON(raw []byte) error {
 
 // toSource maps a Mealie recipe to what Upsert takes.
 //
-//   - servings: recipeServings rounded up, at least 1, and 1 when absent;
+//   - servings: recipeServings rounded up, at least 1; none when absent, 0 or
+//     not a number (a real "serves 1" is told apart from not known);
 //   - times: minutes, from ISO 8601 or plain text, 0 when it cannot be read;
 //   - an ingredient's name is its food, else its note, else nothing; its
 //     quantity only when Mealie parsed one above 0, in thousandths rounded
@@ -147,19 +149,20 @@ func toSource(m *mealieRecipe, updated *time.Time) SourceRecipe {
 	return out
 }
 
-// servingsOf rounds up, to at least 1.
-func servingsOf(p *float64) int {
-	if p == nil {
-		return 1
+// servingsOf rounds up, to at least 1. Nil when Mealie gives none, which it
+// does as 0 or nothing.
+func servingsOf(p *float64) *int {
+	if p == nil || math.IsNaN(*p) || *p <= 0 {
+		return nil
 	}
 	v := *p
-	if v <= 1 || math.IsNaN(v) {
-		return 1
+	if v <= 1 {
+		return kit.Ptr(1)
 	}
 	if v > 1000 {
-		return 1000 // past the table's limit, so the recipe is refused and named
+		return kit.Ptr(1000) // past the table's limit, so the recipe is refused and named
 	}
-	return int(math.Ceil(v - 1e-9))
+	return kit.Ptr(int(math.Ceil(v - 1e-9)))
 }
 
 // milliOf is a parsed quantity in thousandths, rounded to the nearest with

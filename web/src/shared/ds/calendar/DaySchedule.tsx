@@ -112,11 +112,20 @@ const floorRem = 1.25;
 const ceilingRem = 4.5;
 
 /**
+A column narrower than this, in rem, is a phone's: it cannot write a title and
+its time on one line, so an hour gets the taller floor: room for the title on two lines and
+the time under it. The day then scrolls, as it does at any floor.
+*/
+const narrowRem = 6;
+const narrowFloorRem = 3.4;
+
+/**
 How tall an hour is, in pixels, when the hours share `room`: the box less the
 names over them and what Mantine draws besides them.
 */
-function hourFor(room: number, hours: number, rem: number): number {
-  return Math.min(ceilingRem * rem, Math.max(floorRem * rem, Math.floor(room / hours)));
+function hourFor(room: number, hours: number, rem: number, column: number): number {
+  const floor = column < narrowRem * rem ? narrowFloorRem : floorRem;
+  return Math.min(ceilingRem * rem, Math.max(floor * rem, Math.floor(room / hours)));
 }
 
 /**
@@ -147,7 +156,7 @@ const NONE: Record<string, number> = {};
 /**
 A way to write an event in its block: a number is the title's first words, that many.
 */
-type Form = 'full' | 'two' | 'line' | 'title' | number | 'bare';
+type Form = 'full' | 'two' | 'wrapped' | 'line' | 'title' | number | 'bare';
 
 /**
 The ways to write an event, roomiest first: the title and its time, the title
@@ -157,8 +166,9 @@ written the next way down. Its block is always drawn, at its time.
 */
 function formsOf(event: PersonEvent): readonly Form[] {
   const isShort = event.end - event.start < roomyMinutes;
-  const roomy: Form[] = isShort ? ['line', 'title'] : ['two', 'line', 'title'];
-  const first: Form[] = event.joined?.place === 'start' ? ['full', 'two', 'line', 'title'] : roomy;
+  const roomy: Form[] = isShort ? ['line', 'title'] : ['two', 'wrapped', 'line', 'title'];
+  const first: Form[] =
+    event.joined?.place === 'start' ? ['full', 'two', 'wrapped', 'line', 'title'] : roomy;
   const count = event.title.split(' ').length;
   const fewer = Array.from({ length: count - 1 }, (_, index) => count - 1 - index);
   return [...first, ...fewer, 'bare'];
@@ -196,6 +206,18 @@ function EventWords({ event, form }: { event: PersonEvent; form: Form }) {
       <Text size="xs" kind="strong" lh="xs" className={pick(classes, 'words')} data-words>
         {`${event.title} ${reads(event.start)}`}
       </Text>
+    );
+  }
+  if (form === 'wrapped') {
+    return (
+      <Stack gap={0}>
+        <Text size="xs" kind="strong" lh="xs" className={pick(classes, 'words')} data-words>
+          {event.title}
+        </Text>
+        <Text size="xs" lh="xs" className={pick(classes, 'words')} data-words>
+          {reads(event.start)}
+        </Text>
+      </Stack>
     );
   }
   const when = `${reads(event.start)} to ${reads(event.end)}`;
@@ -393,7 +415,7 @@ export function DaySchedule({
     const above = day.getBoundingClientRect().top - box.getBoundingClientRect().top + box.scrollTop;
     const drawn = slot.getBoundingClientRect().height;
     const chrome = day.getBoundingClientRect().height - drawn * hours;
-    const next = hourFor(box.clientHeight - above - chrome, hours, remOf());
+    const next = hourFor(box.clientHeight - above - chrome, hours, remOf(), day.clientWidth);
     if (hour === undefined || Math.abs(next - hour) >= 1) setHour(next);
     readBelow();
     // At the floor the hours scroll: they start an hour before now, once for each box and day.
