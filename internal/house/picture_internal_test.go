@@ -135,3 +135,28 @@ func TestAKeptPictureIsUsedOnlyWhileItIsFreshAndFromTheSameHouse(t *testing.T) {
 		})
 	}
 }
+
+// A change to Home Assistant leaves nothing in memory; a change to anything
+// else leaves the pictures alone.
+func TestAChangeToHomeAssistantLeavesNothingKept(t *testing.T) {
+	t.Parallel()
+	for _, tc := range []struct {
+		name     string
+		key      string
+		wantKept int
+	}{
+		{"home assistant", Key, 0},
+		{"another system", "ynab", 2},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			s := New(zeroDeps())
+			s.pictures[front] = kept{at: s.deps.Clock.Now(), data: []byte("a")}
+			s.pictures["camera.driveway"] = kept{at: s.deps.Clock.Now(), data: []byte("b")}
+			s.IntegrationChanged(t.Context(), tc.key)
+			if len(s.pictures) != tc.wantKept {
+				t.Errorf("%d pictures kept after a change to %s, want %d", len(s.pictures), tc.name, tc.wantKept)
+			}
+		})
+	}
+}

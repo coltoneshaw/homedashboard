@@ -189,3 +189,13 @@ func (s *Service) Stop(context.Context) error {
 	s.forgetPictures(nil)
 	return nil
 }
+
+// IntegrationChanged drops every kept picture when a parent changes Home
+// Assistant in any way: its address, its token, or taking the connection
+// away. A fetch that was running does not keep its picture either. It is
+// told the key and nothing more, and clears whatever the module's switch.
+func (s *Service) IntegrationChanged(_ context.Context, key string) {
+	if key == Key {
+		s.forgetPictures(nil)
+	}
+}
