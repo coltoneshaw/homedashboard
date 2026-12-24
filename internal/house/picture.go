@@ -97,19 +97,26 @@ type flight struct {
 	err  error
 }
 
-var errFetchLost = errors.New("house: camera picture: the fetch did not finish")
+var (
+	// errFetchLost is what a reader waiting for a fetch gets when it did not
+	// finish.
+	errFetchLost = errors.New("house: camera picture: the fetch did not finish")
+	// errFetchPanicked is what the reader whose fetch panicked gets: no
+	// detail, because a panic's text is not for a reader.
+	errFetchPanicked = errors.New("house: camera picture: the fetch failed")
+)
 
 // pictureOf is the camera's picture, from memory when it is under 10 seconds
 // old and from the house still at the address it came from, else from Home
 // Assistant. Callers have already been checked: what is kept is not tied to
 // whoever fetched it. One fetch runs per camera at a time, and a caller that
 // comes while it runs waits for its answer.
-func (s *Service) pictureOf(ctx context.Context, h hub, key string) (kept, error) {
+func (s *Service) pictureOf(ctx context.Context, h hub, key string) (p kept, err error) {
 	s.mu.Lock()
-	if p, ok := s.pictures[key]; ok {
-		if s.deps.Clock.Now().Sub(p.at) < pictureFor && p.root == h.root {
+	if have, ok := s.pictures[key]; ok {
+		if s.deps.Clock.Now().Sub(have.at) < pictureFor && have.root == h.root {
 			s.mu.Unlock()
-			return p, nil
+			return have, nil
 		}
 		delete(s.pictures, key)
 	}
@@ -124,14 +131,21 @@ func (s *Service) pictureOf(ctx context.Context, h hub, key string) (kept, error
 	}
 	f := &flight{done: make(chan struct{}), err: errFetchLost}
 	s.fetching[key] = f
+	began := s.generation
 	s.mu.Unlock()
 
 	// However the fetch ends, a panic included, it is no longer in flight and
-	// those waiting for it are let go.
+	// those waiting for it are let go. A panic is logged as one fixed line
+	// and fails as a 500 for the reader who made the fetch; the picture is
+	// kept only if nothing was dropped since the fetch began.
 	defer func() {
+		if recover() != nil {
+			kit.Log(ctx, s.deps.Log).ErrorContext(ctx, "house: a camera picture fetch failed unexpectedly")
+			p, err = kept{}, errFetchPanicked
+		}
 		s.mu.Lock()
 		delete(s.fetching, key)
-		if f.err == nil {
+		if f.err == nil && s.generation == began {
 			s.pictures[key] = f.p
 		}
 		s.mu.Unlock()
@@ -161,9 +175,17 @@ func (s *Service) fetchPicture(ctx context.Context, h hub, key string) (kept, er
 func (s *Service) forgetPictures(held map[string]bool) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	s.generation++
 	for key := range s.pictures {
 		if !held[key] {
 			delete(s.pictures, key)
 		}
 	}
+}
+
+// Stop drops every kept picture when House is switched off: nothing of the
+// house stays in memory while the module is not running.
+func (s *Service) Stop(context.Context) error {
+	s.forgetPictures(nil)
+	return nil
 }

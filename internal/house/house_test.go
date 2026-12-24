@@ -1347,3 +1347,23 @@ func TestAKeptPictureDoesNotOutliveTheConnection(t *testing.T) {
 		t.Errorf("%d pictures fetched; the one kept before the disconnect was served again", got)
 	}
 }
+
+// Switching House off drops what is kept of the house: when it is switched
+// on again, inside the 10 seconds, the picture is fetched anew.
+func TestSwitchingHouseOffDropsTheKeptPictures(t *testing.T) {
+	t.Parallel()
+	env, ha := syncedWorld(t)
+	wall, parent := env.AsDevice(t), env.AsParentWithPIN(t)
+	// The server starts the modules that are on at boot.
+	if err := env.Modules.Start(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	apitest.WantStatus(t, snapshot(t, wall, "camera.front_door"), http.StatusOK)
+	for _, on := range []bool{false, true} {
+		apitest.WantStatus(t, apitest.Do(t, parent, http.MethodPut, "/api/v1/modules/"+house.ID, map[string]bool{"isEnabled": on}), http.StatusOK)
+	}
+	apitest.WantStatus(t, snapshot(t, wall, "camera.front_door"), http.StatusOK)
+	if got := ha.pictures.Load(); got != 2 {
+		t.Errorf("%d pictures fetched; the one kept before House was switched off was served again", got)
+	}
+}
