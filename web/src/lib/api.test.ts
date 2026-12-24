@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { refuse, stubApi } from '@/test/renderUi';
 import { health, session, todoList } from '@/test/wireFixtures';
 import { api, apiBlob, ApiError } from './api';
@@ -46,11 +46,92 @@ describe('api', () => {
     });
   });
 
-  it('falls back to the status line when the body is not JSON', async () => {
+  it.each([
+    {
+      what: 'a 502 with an HTML body',
+      response: () =>
+        new Response('<html><body><h1>502 Bad Gateway</h1></body></html>', {
+          status: 502,
+          statusText: 'Bad Gateway',
+          headers: { 'Content-Type': 'text/html' },
+        }),
+      says: 'The server did not answer.',
+    },
+    {
+      what: 'a 503 with no body',
+      response: () => new Response(null, { status: 503, statusText: 'Service Unavailable' }),
+      says: 'The server did not answer.',
+    },
+    {
+      what: 'a 502 whose problem has no sentence',
+      response: () =>
+        new Response('{}', { status: 502, headers: { 'Content-Type': 'application/json' } }),
+      says: 'The server did not answer.',
+    },
+    {
+      what: 'a 500 that sent its own sentence',
+      response: () =>
+        new Response('{"title":"Internal Server Error","detail":"The list could not be read."}', {
+          status: 500,
+          headers: { 'Content-Type': 'application/problem+json' },
+        }),
+      says: 'The list could not be read.',
+    },
+    {
+      what: 'a 404 that is not JSON',
+      response: () => new Response('nope', { status: 404, statusText: 'Not Found' }),
+      says: 'That did not work.',
+    },
+    {
+      what: 'a 413 with an HTML body',
+      response: () =>
+        new Response('<h1>413 Payload Too Large</h1>', {
+          status: 413,
+          statusText: 'Payload Too Large',
+          headers: { 'Content-Type': 'text/html' },
+        }),
+      says: 'That did not work.',
+    },
+  ])('says, for $what: $says', async ({ response, says }) => {
+    stubApi({ 'GET /health': response });
+    await expect(api('GET /health')).rejects.toThrow(says);
+  });
+
+  it('logs method, path and status once when plain words replace a status, and no query', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
     stubApi({
-      'GET /health': () => new Response('nope', { status: 502, statusText: 'Bad Gateway' }),
+      'GET /health': () => new Response('<h1>502</h1>', { status: 502, statusText: 'Bad Gateway' }),
     });
-    await expect(api('GET /health')).rejects.toThrow('502 Bad Gateway');
+    await expect(api('GET /health', { query: { secret: 'abc' } })).rejects.toThrow(
+      'The server did not answer.',
+    );
+    expect(warn).toHaveBeenCalledTimes(1);
+    expect(warn).toHaveBeenCalledWith('GET /health answered 502');
+    warn.mockRestore();
+  });
+
+  it('logs nothing when the server sent its own sentence', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    stubApi({
+      'GET /health': () =>
+        new Response('{"detail":"Not today."}', {
+          status: 500,
+          headers: { 'Content-Type': 'application/problem+json' },
+        }),
+    });
+    await expect(api('GET /health')).rejects.toThrow('Not today.');
+    expect(warn).not.toHaveBeenCalled();
+    warn.mockRestore();
+  });
+
+  it('keeps the status on the error for code, never in the sentence', async () => {
+    stubApi({
+      'GET /health': () => new Response('nope', { status: 413, statusText: 'Payload Too Large' }),
+    });
+    await expect(api('GET /health')).rejects.toMatchObject({
+      status: 413,
+      message: 'That did not work.',
+    });
   });
 });
 

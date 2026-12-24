@@ -79,6 +79,24 @@ func (db *DB) IntegrationAccountRotate(ctx context.Context, id int64, replaces, 
 	return n == 1, err
 }
 
+// IntegrationAccountGetForUpdateTx reads one connection and holds its row
+// until the transaction ends. A refresh runs under it, so two copies of the
+// server never both spend a rotating refresh token: the second waits here and
+// then reads what the first stored. ErrNotFound when the connection is gone.
+func (db *DB) IntegrationAccountGetForUpdateTx(ctx context.Context, tx Tx, id int64) (IntegrationAccount, error) {
+	return QueryOne(ctx, tx, fmt.Sprintf("lock integration account %d", id), scanIntegrationAccount,
+		`SELECT `+integrationAccountColumns+` FROM integration_accounts WHERE id = $1 FOR UPDATE`, id)
+}
+
+// IntegrationAccountRotateTx is IntegrationAccountRotate inside the
+// transaction that holds the row.
+func (db *DB) IntegrationAccountRotateTx(ctx context.Context, tx Tx, id int64, replaces, sealed string) (landed bool, err error) {
+	n, err := ExecCount(ctx, tx, fmt.Sprintf("rotate integration account %d", id), `
+		UPDATE integration_accounts SET refresh_token_sealed = $3, updated_at = $4
+		WHERE id = $1 AND refresh_token_sealed = $2`, id, replaces, sealed, tx.Now())
+	return n == 1, err
+}
+
 // IntegrationAccountChecked records an attempt to reach an outside system as
 // one person: failure is "" when it answered, and label is whose account it
 // turned out to be, "" when the run did not say.
