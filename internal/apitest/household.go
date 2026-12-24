@@ -51,6 +51,8 @@ func (ts *Env) AsLockedWall(t *testing.T) *Client {
 	}
 	parent := wall.With("X-Signed-In", "yes")
 	parent.SetCookie(auth.PinCookieName, token)
-	WantStatus(t, Do(t, parent, http.MethodPut, "/api/v1/session/lock", wire.ScreenLock{IsLocked: true}), http.StatusOK)
+	resp := Do(t, parent, http.MethodPut, "/api/v1/session/lock", wire.ScreenLock{IsLocked: true})
+	defer func() { _ = resp.Body.Close() }()
+	WantStatus(t, resp, http.StatusOK)
 	return wall
 }
