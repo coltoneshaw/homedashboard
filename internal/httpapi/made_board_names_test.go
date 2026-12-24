@@ -25,15 +25,15 @@ func TestAMadeBoardsNameIsUnique(t *testing.T) {
 		{"another case", "kITCHEN", "There is already a board called kITCHEN."},
 		{"padded", "   Kitchen  ", "There is already a board called Kitchen."},
 	} {
+		// Not parallel: the rows share one server and the check after them
+		// must see every refusal done.
 		t.Run("create: "+tc.name, func(t *testing.T) {
-			t.Parallel()
 			got := apitest.WantProblem(t, apitest.Do(t, parent, http.MethodPost, madeBoards, wire.MadeBoardInput{Name: tc.typed}), http.StatusConflict)
 			if got != tc.sentence {
 				t.Errorf("the sentence is %q, want %q", got, tc.sentence)
 			}
 		})
 		t.Run("rename: "+tc.name, func(t *testing.T) {
-			t.Parallel()
 			got := apitest.WantProblem(t, apitest.Do(t, parent, http.MethodPut, madeBoards+"/"+other.Key, wire.MadeBoardRename{Name: tc.typed}), http.StatusConflict)
 			if got != tc.sentence {
 				t.Errorf("the sentence is %q, want %q", got, tc.sentence)
