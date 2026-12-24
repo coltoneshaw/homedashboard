@@ -10,7 +10,6 @@ import (
 	"time"
 
 	"github.com/coltoneshaw/homedashboard/internal/apitest"
-	"github.com/coltoneshaw/homedashboard/internal/auth"
 	"github.com/coltoneshaw/homedashboard/internal/dates"
 	"github.com/coltoneshaw/homedashboard/internal/events"
 	"github.com/coltoneshaw/homedashboard/internal/goals"
@@ -329,21 +328,7 @@ func TestWhatEachReaderIsSentOfAFedGoal(t *testing.T) {
 }
 
 // lockedWall is a wall a parent has locked, with nobody signed in.
-func (g *garden) lockedWall() *apitest.Client {
-	t := g.t
-	if err := g.env.Auth.SetPIN(t.Context(), g.alex.ID, "2468"); err != nil {
-		t.Fatal(err)
-	}
-	wall := g.env.AsDevice(t)
-	token, _, err := g.env.Auth.OpenPinSession(t.Context(), wall.DeviceID, g.alex.ID)
-	if err != nil {
-		t.Fatal(err)
-	}
-	parent := wall.With("X-Signed-In", "yes")
-	parent.SetCookie(auth.PinCookieName, token)
-	apitest.WantStatus(t, apitest.Do(t, parent, http.MethodPut, "/api/v1/session/lock", wire.ScreenLock{IsLocked: true}), http.StatusOK)
-	return wall
-}
+func (g *garden) lockedWall() *apitest.Client { return lockedWall(g.t, g.world) }
 
 func TestTheJobCopiesWhatTheModuleAnswers(t *testing.T) {
 	t.Parallel()
