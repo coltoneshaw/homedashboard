@@ -18,17 +18,33 @@ export type Shape = TileSize | { cols: number; rows: number };
 const spanOf = (shape: Shape) => (typeof shape === 'string' ? tileSpan(shape) : shape);
 
 /**
+The most cells a tile may take across or down, and the most columns a grid
+may have: far past any board, so only a broken number meets it.
+*/
+const MOST_CELLS = 1000;
+
+/**
+A count of cells as a whole number from 1 to `MOST_CELLS`: a number that is
+not finite (NaN from a size that is not "AxB", or Infinity) counts as 1, so
+packing always ends.
+*/
+function cellCount(value: number): number {
+  return Number.isFinite(value) ? Math.min(MOST_CELLS, Math.max(1, Math.floor(value))) : 1;
+}
+
+/**
 Where each tile lands, as the first row it is on, how many rows it takes and
 its first column,
 packed the way the grid packs them (row by row, each tile in the first place
 it fits, a gap filled by a later small tile). A tile wider than the grid
-takes the whole row.
+takes the whole row. It ends on any input: every count is made whole and
+finite first, and the row below every taken row is always free.
 */
 export function packPlaces(
   sizes: readonly Shape[],
   columns: number,
 ): { row: number; rows: number; col: number }[] {
-  const across = Math.max(1, Math.floor(columns));
+  const across = cellCount(columns);
   const taken: boolean[][] = [];
   const isFree = (row: number, col: number, wide: number, tall: number) => {
     for (let r = row; r < row + tall; r++) {
@@ -39,20 +55,20 @@ export function packPlaces(
   const places: { row: number; rows: number; col: number }[] = [];
   for (const size of sizes) {
     const span = spanOf(size);
-    const wide = Math.min(span.cols, across);
-    const tall = span.rows;
-    let isPlaced = false;
-    for (let row = 0; !isPlaced; row++) {
-      for (let col = 0; !isPlaced && col + wide <= across; col++) {
+    const wide = Math.min(cellCount(span.cols), across);
+    const tall = cellCount(span.rows);
+    let place: { row: number; rows: number; col: number } | undefined;
+    for (let row = 0; !place && row <= taken.length; row++) {
+      for (let col = 0; !place && col + wide <= across; col++) {
         if (!isFree(row, col, wide, tall)) continue;
         for (let r = row; r < row + tall; r++) {
           const line = (taken[r] ??= []);
           for (let c = col; c < col + wide; c++) line[c] = true;
         }
-        places.push({ row, rows: tall, col });
-        isPlaced = true;
+        place = { row, rows: tall, col };
       }
     }
+    places.push(place ?? { row: taken.length, rows: tall, col: 0 });
   }
   return places;
 }
