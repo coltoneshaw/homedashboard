@@ -57,7 +57,7 @@ func raiseBoth(t *testing.T, ts *testServer) (everyone, parents store.Notice) {
 // upFor is what the database holds that is up, for a parent reader.
 func upFor(t *testing.T, ts *testServer) []store.Notice {
 	t.Helper()
-	list, err := ts.DB.NoticeList(t.Context(), true)
+	list, err := ts.DB.NoticeList(t.Context(), store.ParentReader)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -231,7 +231,7 @@ func TestNoticeAudienceByReader(t *testing.T) {
 
 			t.Run("clear by type and subject", func(t *testing.T) {
 				// Back to both up: the earlier steps may have taken one down.
-				if _, err := ts.DB.NoticeClearSubject(t.Context(), noticeType, noticeSubject, true); err != nil {
+				if _, err := ts.DB.NoticeClearSubject(t.Context(), noticeType, noticeSubject, store.ParentReader); err != nil {
 					t.Fatal(err)
 				}
 				_, parents := raiseBoth(t, ts)

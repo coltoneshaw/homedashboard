@@ -168,5 +168,16 @@ func (db *DB) personSetPinHash(ctx context.Context, q Querier, id int64, hash *s
 // PersonDelete removes a person. ErrReferenced when something that must keep
 // its owner (a chore, a task, a goal) still points at them.
 func (db *DB) PersonDelete(ctx context.Context, id int64) error {
-	return ExecOne(ctx, db, fmt.Sprintf("delete person %d", id), `DELETE FROM people WHERE id = $1`, id)
+	return db.InTx(ctx, func(tx Tx) error {
+		if err := ExecOne(ctx, tx, fmt.Sprintf("delete person %d", id), `DELETE FROM people WHERE id = $1`, id); err != nil {
+			return err
+		}
+		// The rows that named the person went with them. A people notice left
+		// naming nobody is taken down in the same transaction, so none is ever
+		// up with nobody to read it.
+		return Exec(ctx, tx, "clear people notices left with nobody", `
+			UPDATE notices SET cleared_at = $1
+			WHERE audience = 'people' AND cleared_at IS NULL
+			  AND NOT EXISTS (SELECT 1 FROM notice_people np WHERE np.notice_id = notices.id)`, db.Now())
+	})
 }
