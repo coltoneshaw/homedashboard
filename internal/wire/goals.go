@@ -198,17 +198,53 @@ type GoalTrack struct {
 	Standing string `json:"standing"`
 	// StandingInWords is the same sentence with no amount in it; it may be
 	// empty.
-	StandingInWords  string       `json:"standingInWords"`
-	HasReachedTarget bool         `json:"hasReachedTarget"`
-	Streak           *GoalStreak  `json:"streak,omitempty"`
-	Record           *GoalRecord  `json:"record,omitempty"`
-	LastOn           *string      `json:"lastOn,omitempty" format:"date"`
-	LastLabel        string       `json:"lastLabel,omitempty"`
-	Ask              *GoalAsk     `json:"ask,omitempty"`
-	Cells            []GoalCell   `json:"cells"`
-	Series           []GoalPoint  `json:"series"`
-	Amounts          *GoalAmounts `json:"amounts,omitempty"`
-	Can              GoalTrackCan `json:"can"`
+	StandingInWords  string      `json:"standingInWords"`
+	HasReachedTarget bool        `json:"hasReachedTarget"`
+	Streak           *GoalStreak `json:"streak,omitempty"`
+	Record           *GoalRecord `json:"record,omitempty"`
+	LastOn           *string     `json:"lastOn,omitempty" format:"date"`
+	LastLabel        string      `json:"lastLabel,omitempty"`
+	Ask              *GoalAsk    `json:"ask,omitempty"`
+	Cells            []GoalCell  `json:"cells"`
+	Series           []GoalPoint `json:"series"`
+	// Year is the year grid, sent with span year or all to a goal judged by
+	// a day, a week, a month or longer; left out otherwise.
+	Year    *GoalYear    `json:"year,omitempty"`
+	Amounts *GoalAmounts `json:"amounts,omitempty"`
+	Can     GoalTrackCan `json:"can"`
+}
+
+// GoalYear is a track's year, one mark per window of the goal: from the
+// window that holds the day 52 weeks before the Monday of this week to the
+// last window that starts this week. Its counts are of those marks.
+type GoalYear struct {
+	Marks        []GoalYearMark  `json:"marks"`
+	DoneCount    int             `json:"doneCount" minimum:"0"`
+	MissedCount  int             `json:"missedCount" minimum:"0"`
+	SkippedCount int             `json:"skippedCount" minimum:"0"`
+	AwayCount    int             `json:"awayCount" minimum:"0"`
+	LostStreak   *GoalLostStreak `json:"lostStreak,omitempty"`
+}
+
+// GoalYearMark is one window of the year grid.
+type GoalYearMark struct {
+	From string `json:"from" format:"date"`
+	To   string `json:"to" format:"date"`
+	// Mark is how the window went: done, missed, streak_ended (the miss that
+	// ended a streak), skipped, away (everyone it waits on was away),
+	// not_yet (today's window and later, for every reader) or before_start.
+	Mark string `json:"mark" enum:"done,missed,streak_ended,skipped,away,not_yet,before_start" tstype:"'done' | 'missed' | 'streak_ended' | 'skipped' | 'away' | 'not_yet' | 'before_start'"`
+	// InStreak is a done window of the streak running now.
+	InStreak bool `json:"inStreak"`
+	// IsToday is the window that holds today.
+	IsToday bool `json:"isToday"`
+}
+
+// GoalLostStreak is the newest streak in the year that a miss ended.
+type GoalLostStreak struct {
+	Count int `json:"count" minimum:"2"`
+	// Label is "A 5 week streak ended".
+	Label string `json:"label"`
 }
 
 // GoalCan is what the reader may do with a goal.

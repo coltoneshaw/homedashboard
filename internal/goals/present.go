@@ -171,6 +171,7 @@ func presentDetail(v *view, g *scoredGoal, o presentOpts) wire.GoalDetail {
 	out := wire.GoalDetail{
 		Goal: presentGoal(v, g, o), Why: g.row.Why,
 		Steps: make([]wire.GoalStep, 0, len(g.steps)), People: make([]wire.GoalPerson, 0, len(g.people)),
+		Skips: presentSkips(v, g),
 	}
 	ticked := map[int64]bool{}
 	for _, t := range g.tracks {
@@ -228,6 +229,7 @@ func presentTrack(v *view, g *scoredGoal, t *scoredTrack, r reading, o presentOp
 		HasReachedTarget: f.ReachedTarget,
 		Cells:            cellsOf(g, t, f),
 		Series:           seriesOfTrack(g, t, f, o),
+		Year:             yearIn(g, t, v, o),
 		Can:              wire.GoalTrackCan{CanLog: canLogByHand(g.row, g.typ) && canLog(v.who, ids), LogPersonIDs: ids},
 	}
 	if g.row.Audience == audienceHousehold {
@@ -753,6 +755,14 @@ func amountsOf(g *scoredGoal, t *scoredTrack, f score.Facts, w wording) *wire.Go
 	default: // a list and a date have no amounts
 		return nil
 	}
+}
+
+// yearIn is a track's year grid on a read of span year or all.
+func yearIn(g *scoredGoal, t *scoredTrack, v *view, o presentOpts) *wire.GoalYear {
+	if o.span != spanYear && o.span != spanAll {
+		return nil
+	}
+	return yearOf(g, t, v.today)
 }
 
 // seriesOfTrack is a track's history as far as the read asks: the running

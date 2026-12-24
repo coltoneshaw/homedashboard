@@ -1518,6 +1518,7 @@ export function goalDetail(overrides: Partial<GoalDetail> = {}): GoalDetail {
     why: 'Evenings with a book beat evenings with a screen.',
     steps: [goalStep()],
     people: [goalPerson(), goalPerson({ personId: 2, role: 'support', note: 'Swaps books' })],
+    skips: [],
     ...overrides,
   };
 }
