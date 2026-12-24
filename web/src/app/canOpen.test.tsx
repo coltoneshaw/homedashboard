@@ -11,6 +11,7 @@ import {
   board,
   choreTrip,
   choreTrips,
+  idlePhotos,
   mealGroceryItem,
   moduleList,
   person,
@@ -272,12 +273,55 @@ describe('the shell before the server says which pages are this reader’s', () 
       'GET /boards/{key}': () => board(),
     });
     renderUi(<App />, { route: '/meals' });
-    expect(await screen.findByText('Loading')).toBeVisible();
+    expect(await screen.findByRole('main', { name: 'Loading' })).toHaveAttribute(
+      'aria-busy',
+      'true',
+    );
     expect(screen.queryByRole('heading', { name: 'Page not found' })).toBeNull();
     expect(screen.queryByRole('heading', { name: 'Meals' })).toBeNull();
     held.resolve(fiPages());
     // Meals is closed to this reader: Page not found, and Meals never drew.
     expect(await screen.findByRole('heading', { name: 'Page not found' })).toBeVisible();
+  });
+});
+
+describe('Admin while the server says which pages are this reader’s', () => {
+  it('starts no read of the wall meanwhile, and is not busy once it answers', async () => {
+    const held = heldList();
+    // What the wall's dock and clock read: called off when the page came, such a
+    // read left Admin marked busy for good.
+    const wallReads = vi.fn(() => ({ boards: [] }));
+    stubApi({
+      ...tileServer(() => held.promise),
+      'GET /session': () =>
+        session({ kind: 'device', deviceKind: 'wall', canAdmin: true, personId: 1 }),
+      'GET /themes': () => ({ active: 'everyday', shown: '', themes: [] }),
+      'GET /made-boards': wallReads,
+      'GET /idle/photos': () => {
+        wallReads();
+        return idlePhotos();
+      },
+    });
+    renderUi(<App />, { route: '/admin' });
+    expect(await screen.findByRole('main', { name: 'Loading' })).toHaveAttribute(
+      'aria-busy',
+      'true',
+    );
+    // A read the frame would start comes once the session and the theme are in:
+    // given that long, none is asked for.
+    await expect(
+      waitFor(
+        () => {
+          expect(wallReads).toHaveBeenCalled();
+        },
+        { timeout: 1000 },
+      ),
+    ).rejects.toThrow();
+    held.resolve(pagesWith());
+    expect(await screen.findByRole('heading', { name: 'Admin' })).toBeVisible();
+    await waitFor(() => {
+      expect(document.querySelectorAll('main[aria-busy]')).toHaveLength(0);
+    });
   });
 });
 
