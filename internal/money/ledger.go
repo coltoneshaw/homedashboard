@@ -13,8 +13,9 @@ import (
 // What the Money screens read of the ledger: what is coming and what waits
 // for a parent. Both are the thing "Transactions and bills" (ledgerThing),
 // the parents' alone until one of them gives it to someone. A reader who
-// may not see it is sent nothing, never a refusal that says there is
-// something to see.
+// may not see it is sent none of it, with no member for it at all, and
+// told only that there is more for the parents (kit.Sight.Kept): never a
+// count of zero or an empty list, which would say nothing is there.
 
 // comingDays is how far ahead "coming up" looks, today included.
 const comingDays = 14
@@ -38,14 +39,16 @@ func (s *Service) coming(ctx context.Context) (wire.MoneyComing, error) {
 		return wire.MoneyComing{}, fmt.Errorf("money: coming: %w", err)
 	}
 	until := local.Today.AddDays(comingDays - 1)
-	out := wire.MoneyComing{Until: kit.Date(until), Items: []wire.MoneyComingItem{}}
+	out := wire.MoneyComing{Until: kit.Date(until)}
 	sight, err := kit.Sees(ctx, s.deps.DB)
 	if err != nil {
 		return wire.MoneyComing{}, fmt.Errorf("money: coming: %w", err)
 	}
 	if !sight.Can(false, ledgerThing) {
+		out.IsMoreForParents = sight.Kept()
 		return out, nil
 	}
+	items := []wire.MoneyComingItem{}
 	groups, err := categoryGroups(ctx, s.deps.DB)
 	if err != nil {
 		return wire.MoneyComing{}, fmt.Errorf("money: coming: %w", err)
@@ -68,11 +71,14 @@ func (s *Service) coming(ctx context.Context) (wire.MoneyComing, error) {
 		// not which category of the family's budget it comes out of unless
 		// that category is theirs to see: it may be a sibling's, or the
 		// parents'. The wall with nobody signed in is held to the same rule.
-		if !sight.Can(false, chainOf(r.CategoryRef, groups[r.CategoryRef])...) {
+		// One with no category (pay coming in, a transfer) has none to keep.
+		if r.CategoryRef != "" && !sight.Can(false, chainOf(r.CategoryRef, groups[r.CategoryRef])...) {
 			item.Category = ""
 		}
-		out.Items = append(out.Items, item)
+		items = append(items, item)
 	}
+	out.Items = &items
+	out.IsMoreForParents = sight.Kept()
 	return out, nil
 }
 
@@ -96,13 +102,13 @@ func (s *Service) review(ctx context.Context) (wire.MoneyReview, error) {
 		return wire.MoneyReview{}, fmt.Errorf("money: review: %w", err)
 	}
 	if !sight.Can(false, ledgerThing) {
-		return wire.MoneyReview{}, nil
+		return wire.MoneyReview{IsMoreForParents: sight.Kept()}, nil
 	}
 	counts, err := countWaiting(ctx, s.deps.DB)
 	if err != nil {
 		return wire.MoneyReview{}, fmt.Errorf("money: review: %w", err)
 	}
-	out := wire.MoneyReview{Unapproved: counts.Unapproved, Uncategorized: counts.Uncategorized}
+	out := wire.MoneyReview{Unapproved: kit.Ptr(counts.Unapproved), Uncategorized: kit.Ptr(counts.Uncategorized)}
 	reads, err := listReads(ctx, s.deps.DB)
 	if err != nil {
 		return wire.MoneyReview{}, fmt.Errorf("money: review: %w", err)

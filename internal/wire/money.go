@@ -104,6 +104,10 @@ type MoneyBudget struct {
 	// spent, the biggest first, each with what it went on. Empty when
 	// nothing was spent. Amounts only for a parent.
 	BiggestDays []MoneyBigDay `json:"biggestDays"`
+	// IsMoreForParents is true when a category with something to show was
+	// left out for this reader, so an empty list can say it is not empty
+	// for the parents.
+	IsMoreForParents bool `json:"isMoreForParents"`
 }
 
 // MoneyGoal is one savings goal and its pace, as shares of its target.
@@ -234,9 +238,13 @@ type MoneyGroup struct {
 type MoneyComing struct {
 	// Until is the last day it looks at, YYYY-MM-DD.
 	Until string `json:"until" format:"date"`
-	// Items are the soonest first. Empty when nothing is coming, or the
-	// reader may not see what is scheduled.
-	Items []MoneyComingItem `json:"items"`
+	// Items are the soonest first; empty when nothing is coming. Left out
+	// altogether for a reader who may not see what is scheduled, so a screen
+	// never says nothing is coming when it is only not theirs to see.
+	Items *[]MoneyComingItem `json:"items,omitempty"`
+	// IsMoreForParents is true when something was left out for this reader:
+	// what is scheduled, or the category of something scheduled.
+	IsMoreForParents bool `json:"isMoreForParents"`
 }
 
 // MoneyComingItem is one scheduled transaction.
@@ -258,17 +266,22 @@ type MoneyComingItem struct {
 // MoneyReview is the answer from GET /api/v1/money/review: how much in the
 // budget app waits for a parent, as counts.
 type MoneyReview struct {
-	// Unapproved is how many transactions wait to be approved.
-	Unapproved int `json:"unapproved" minimum:"0"`
+	// Unapproved is how many transactions wait to be approved. It and every
+	// field below are left out for a reader who may not see the
+	// transactions, so a screen never says nothing waits when it is only
+	// not theirs to see.
+	Unapproved *int `json:"unapproved,omitempty" minimum:"0"`
 	// Uncategorized is how many transactions, or lines of a split, in an
 	// account on the budget have no category yet.
-	Uncategorized int `json:"uncategorized" minimum:"0"`
+	Uncategorized *int `json:"uncategorized,omitempty" minimum:"0"`
 	// App names the budget app they are in, and Link is where a parent
-	// opens the budget in it with LinkLabel on the button. All three are ""
-	// until the budget has been read.
-	App       string `json:"app"`
-	Link      string `json:"link"`
-	LinkLabel string `json:"linkLabel"`
+	// opens the budget in it with LinkLabel on the button. All three are
+	// left out until the budget has been read.
+	App       string `json:"app,omitempty"`
+	Link      string `json:"link,omitempty"`
+	LinkLabel string `json:"linkLabel,omitempty"`
+	// IsMoreForParents is true when the counts were left out for this reader.
+	IsMoreForParents bool `json:"isMoreForParents"`
 }
 
 // MoneyCategoryKinds is the answer from GET /api/v1/money/categories: each
