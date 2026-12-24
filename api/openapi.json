@@ -7842,7 +7842,8 @@
           }
         },
         "required": [
-          "modules"
+          "modules",
+          "widgets"
         ],
         "type": "object"
       },
