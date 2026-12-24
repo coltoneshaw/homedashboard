@@ -647,8 +647,7 @@ function AmountInput({ field, words, error, write, ariaLabel }: AmountInputPrope
               {field.unit}
             </Text>
           ),
-          rightSectionWidth:
-            ariaLabel === undefined ? 'var(--mantine-spacing-xl)' : 'var(--mantine-spacing-lg)',
+          rightSectionWidth: 'var(--mantine-spacing-xl)',
           rightSectionPointerEvents: 'none' as const,
         })}
       onChange={(next) => {
