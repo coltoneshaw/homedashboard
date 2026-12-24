@@ -342,3 +342,60 @@ give a scrolling board allows under the shortest. A tile is never taller.
 export function mostRows(room: Room): number {
   return Math.max(1, Math.floor((room.space + room.gap) / (room.least * GIVE + room.gap)));
 }
+
+/**
+How a board of these shapes lays out in a room: how many rows it packs to,
+whether it scrolls, and how many pages it is.
+*/
+function layoutOf(room: Room, shapes: readonly Shape[], rows: 'content' | 'fixed' | 'fit') {
+  const places = packPlaces(shapes, room.columns);
+  const bottom = Math.max(0, ...places.map((place) => place.row + place.rows));
+  const fitted = rowsFor(room, shapes, rows);
+  const pages = fitted.scrolls ? pagesOf(fitted.rests, fitted.height, room, places).length : 1;
+  return { bottom, scrolls: fitted.scrolls, pages };
+}
+
+/**
+Rows a tile that left rows out takes past its shape, up to what it asks
+for (`wants`: rows by place), one at a time, only where the board has the room: a board on one page packs to
+no more rows than before (the tile takes a free cell under it), and a board
+of pages is no more pages than before (the tiles after it may move to a
+later page, whole, in their order). Never past the rows a page shows
+(`most`). So a list over an empty cell grows into it, and a board with no
+free cell keeps every tile as it was.
+*/
+export function claimRows({
+  room,
+  shapes,
+  wants,
+  rows,
+  most,
+}: {
+  room: Room;
+  shapes: readonly Shape[];
+  wants: Readonly<Record<number, number>>;
+  rows: 'content' | 'fixed' | 'fit';
+  most: number;
+}): Record<number, number> {
+  const before = layoutOf(room, shapes, rows);
+  const hasRoom = (next: readonly Shape[]) => {
+    const after = layoutOf(room, next, rows);
+    return before.scrolls
+      ? after.scrolls && after.pages <= before.pages
+      : !after.scrolls && after.bottom <= before.bottom;
+  };
+  let current = shapes.map((shape) => spanOf(shape));
+  const claims: Record<number, number> = {};
+  for (const [place, asked] of Object.entries(wants)) {
+    const at = Number(place);
+    const taller = (from: typeof current) =>
+      from.map((each, place) => (place === at ? { cols: each.cols, rows: each.rows + 1 } : each));
+    let next = taller(current);
+    while ((claims[at] ?? 0) < asked && (current[at]?.rows ?? most) < most && hasRoom(next)) {
+      current = next;
+      claims[at] = (claims[at] ?? 0) + 1;
+      next = taller(current);
+    }
+  }
+  return claims;
+}

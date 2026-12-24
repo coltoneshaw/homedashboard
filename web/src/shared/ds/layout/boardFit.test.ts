@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import {
+  claimRows,
   mostRows,
   packPlaces,
   rowsShown,
@@ -372,5 +373,61 @@ describe('every tile is whole on some page, in any arrangement', () => {
       pages.every((start) => !(start <= place.row && place.row + place.rows <= start + shown)),
     );
     expect(cut).toEqual([]);
+  });
+});
+
+describe('claimRows', () => {
+  // House as it ships: Lights, Speakers, Around, Scenes, Cameras.
+  const house = ['2x2', '2x2', '2x3', '2x1', '1x1'] as const;
+  const wall = { space: 1076, columns: 6, gap: 17, unit: 271, cell: 400, least: 288 };
+  const tablet = { space: 608, columns: 4, gap: 12, unit: 188, cell: 226, least: 200 };
+  it.each([
+    {
+      why: 'a board on one page with no free cell keeps every tile as it was',
+      room: wall,
+      wants: { 0: 3, 1: 3, 2: 3, 3: 3, 4: 3 },
+      most: 3,
+      claims: {},
+    },
+    {
+      why: 'a board of pages lets Lights take the row under it, still two pages',
+      room: tablet,
+      wants: { 0: 3 },
+      most: 3,
+      claims: { 0: 1 },
+    },
+    {
+      why: 'never past the rows a page shows',
+      room: tablet,
+      wants: { 0: 3 },
+      most: 2,
+      claims: {},
+    },
+    {
+      why: 'a tile that wants nothing takes nothing',
+      room: tablet,
+      wants: {},
+      most: 3,
+      claims: {},
+    },
+  ])('$why', ({ room, wants, most, claims }) => {
+    expect(claimRows({ room, shapes: house, wants, rows: 'fit', most })).toEqual(claims);
+  });
+
+  it('takes no more rows than it asks for', () => {
+    const room = { space: 900, columns: 2, gap: 12, unit: 188, cell: 300, least: 200 };
+    expect(
+      claimRows({ room, shapes: ['1x3', '1x1'], wants: { 1: 1 }, rows: 'fit', most: 3 }),
+    ).toEqual({ 1: 1 });
+  });
+
+  it('takes a free cell on a one-page board without adding a row', () => {
+    // Two columns: a 1x2 beside a 1x1 leaves the cell under the 1x1 free.
+    const room = { space: 900, columns: 2, gap: 12, unit: 188, cell: 300, least: 200 };
+    expect(
+      claimRows({ room, shapes: ['1x2', '1x1'], wants: { 1: 1 }, rows: 'fit', most: 3 }),
+    ).toEqual({
+      1: 1,
+    });
   });
 });
