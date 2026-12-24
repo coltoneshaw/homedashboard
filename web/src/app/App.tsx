@@ -59,22 +59,19 @@ function ModuleRoutes() {
   const isTakenAway = useIsTakenAway(pathname, registry.modules, reader);
   const drawing = useReaderCount(reader);
   const isOpenToAll = pathname === '/enroll' || pathname === '/status';
-  const [tries, setTries] = useState(0);
-  const isTooLong = useIsTooLong(session.isPending, tries);
-  const askAgain = () => {
-    setTries((count) => count + 1);
-    void session.refetch();
-  };
   const isNobody =
     (session.error instanceof ApiError && session.error.status === 401) ||
     session.data?.kind === 'none';
-  // The server did not answer who is here: a 5xx, no network, or no answer at all in time.
-  if (!isOpenToAll && ((session.isError && !isNobody) || isTooLong)) {
+  // The server did not say who is here: a 5xx, no network, or no answer in
+  // time (the read gives up after SESSION_WAIT_MS).
+  if (!isNobody && !isOpenToAll && session.isError) {
     return (
       <Failed
         title="Could not reach the server"
-        detail={session.error?.message}
-        onRetry={askAgain}
+        detail={session.error.message}
+        onRetry={() => {
+          void session.refetch();
+        }}
       />
     );
   }
@@ -142,8 +139,15 @@ function ModulesFailed() {
 }
 
 /**
+How often a failed screen asks again by itself: a wall nobody is at comes
+back on its own once the server does.
+*/
+const ASK_AGAIN_MS = 30_000;
+
+/**
 A read the shell cannot go on without that failed: what went wrong and the
-way to ask again, in the plain theme (nothing above App provides one).
+way to ask again, in the plain theme (nothing above App provides one). It
+also asks again by itself every ASK_AGAIN_MS.
 */
 function Failed({
   title,
@@ -154,6 +158,12 @@ function Failed({
   detail?: string | undefined;
   onRetry: () => void;
 }) {
+  useEffect(() => {
+    const timer = setInterval(onRetry, ASK_AGAIN_MS);
+    return () => {
+      clearInterval(timer);
+    };
+  }, [onRetry]);
   return (
     <ThemedMantine surface="admin">
       <Center component="main" mih="100vh" p="lg">
@@ -168,30 +178,6 @@ function Failed({
       </Center>
     </ThemedMantine>
   );
-}
-
-/**
-How long the screen waits for who is here before it says the server did not
-answer. The read goes on; Try again starts it afresh.
-*/
-const SESSION_WAIT_MS = 15_000;
-
-/**
-True once a read has been on its way longer than SESSION_WAIT_MS. Each try
-(`tries`) starts the wait again.
-*/
-function useIsTooLong(isWaiting: boolean, tries: number) {
-  const [lateTry, setLateTry] = useState<number>();
-  useEffect(() => {
-    if (!isWaiting) return;
-    const timer = setTimeout(() => {
-      setLateTry(tries);
-    }, SESSION_WAIT_MS);
-    return () => {
-      clearTimeout(timer);
-    };
-  }, [isWaiting, tries]);
-  return isWaiting && lateTry === tries;
 }
 
 /**

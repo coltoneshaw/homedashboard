@@ -1,12 +1,47 @@
 import { hashKey, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect } from 'react';
 import type { QueryClient } from '@tanstack/react-query';
-import { api, ApiError } from '@/lib/api';
+import { api, ApiError, call } from '@/lib/api';
 import { qk } from '@/lib/queryKeys';
 import type { Session, StartFaceSession, StartPinSession } from '@/lib/wire';
 import { isLeaving } from '@/lib/leaving';
 import { dropWhatTheyWereSent, holdFor } from './forget';
 import { asLeft, endLeaving, useIsLeaving } from './leaving';
+
+/**
+How long a screen waits to hear who it is. A read that has not answered by
+then is called off and fails, so the shell says so and asks again, rather
+than staying blank.
+*/
+export const SESSION_WAIT_MS = 15_000;
+
+/**
+GET /session, called off and failed once it has waited `ms` (or when the
+query itself is called off). The next ask is a request of its own.
+*/
+async function askWithin(ms: number, outer: AbortSignal) {
+  const controller = new AbortController();
+  const stop = () => {
+    controller.abort();
+  };
+  outer.addEventListener('abort', stop);
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const late = new Promise<never>((_resolve, reject) => {
+    timer = setTimeout(() => {
+      controller.abort();
+      reject(new ApiError(0, 'The server did not answer.'));
+    }, ms);
+  });
+  try {
+    return await Promise.race([
+      call('GET /session', undefined, { signal: controller.signal }),
+      late,
+    ]);
+  } finally {
+    clearTimeout(timer);
+    outer.removeEventListener('abort', stop);
+  }
+}
 
 /**
 Who this screen is, as the server sees it: an enrolled wall, a parent who
@@ -16,7 +51,7 @@ export function useSession() {
   const isLeaving = useIsLeaving();
   return useQuery({
     queryKey: qk.session.all(),
-    queryFn: () => api('GET /session'),
+    queryFn: ({ signal }) => askWithin(SESSION_WAIT_MS, signal),
     // A screen with no server behind it is nobody, at once.
     retry: false,
     // Never fresh: who is here, a PIN, kid lock and the server's clock change
