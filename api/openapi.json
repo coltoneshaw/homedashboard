@@ -210,6 +210,9 @@
           "isArranged": {
             "type": "boolean"
           },
+          "isLocked": {
+            "type": "boolean"
+          },
           "items": {
             "items": {
               "$ref": "#/components/schemas/BoardItem"
@@ -234,7 +237,8 @@
           "key",
           "isArranged",
           "items",
-          "canArrange"
+          "canArrange",
+          "isLocked"
         ],
         "type": "object"
       },

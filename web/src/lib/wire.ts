@@ -97,6 +97,12 @@ export interface Board {
    */
   canArrange: boolean;
   /**
+   * IsLocked is true on a person's page (me.<id>) a parent has locked, for
+   * every reader of it; false on any other board. A parent sets it with
+   * boardLocked on the person (PUT /people/{id}).
+   */
+  isLocked: boolean;
+  /**
    * SavedAt is when the arrangement was last saved, in UTC. Left out for a
    * board nobody has arranged.
    */
