@@ -1,0 +1,162 @@
+import { screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { describe, expect, it } from 'vitest';
+import { planStub, recipeDay } from '@/test/mealsPlan';
+import { renderModule } from '@/test/renderUi';
+import { refuse } from '@/test/stubApi';
+import type { Stubs } from '@/test/stubApi';
+import {
+  mealGroceryItem,
+  mealGroceryList,
+  mealPlanPrep,
+  mealRecipe,
+  mealRecipeList,
+  mealRecipeSummary,
+  mealStockList,
+  todoResult,
+  todo,
+} from '@/test/wireFixtures';
+import { mealsModule } from './module';
+
+// The default clock is Monday, December 14, 2026.
+function server(prep: ReturnType<typeof mealPlanPrep>, cook: { cookPersonId?: number } = {}) {
+  const sent: string[] = [];
+  const api: Stubs = {
+    'GET /meals/plan': planStub({
+      1: recipeDay({ title: 'Crock pot pulled pork', recipeId: 2, prep: [prep], ...cook }),
+    }),
+    'GET /meals/recipes/{id}': () => mealRecipe(),
+    'PUT /todos/{source}/{id}/done': ({ path }) => {
+      sent.push(`PUT ${path['id'] ?? ''}`);
+      return todoResult({ todo: todo({ source: 'mealPrep', id: path['id'] ?? '' }) });
+    },
+    'DELETE /todos/{source}/{id}/done': ({ path }) => {
+      sent.push(`DELETE ${path['id'] ?? ''}`);
+      return todoResult({ todo: todo({ source: 'mealPrep', id: path['id'] ?? '' }) });
+    },
+  };
+  return { sent, api };
+}
+
+const step = (canTick: boolean) => mealPlanPrep({ id: 7, text: 'Start', canTick });
+
+describe('a get-ahead step this reader may not tick', () => {
+  it('is words on the week card, with nothing to tap, and the one they may tick is a checkbox', async () => {
+    const locked = server(step(false));
+    renderModule(mealsModule, { at: '/meals', api: locked.api, who: 'kid' });
+    expect(await screen.findByText('Start')).toBeVisible();
+    expect(screen.queryByRole('checkbox', { name: 'Start' })).toBeNull();
+    await userEvent.click(screen.getByText('Start'));
+    expect(locked.sent).toEqual([]);
+  });
+
+  it('is a pill with no tap on the dinner sheet', async () => {
+    const locked = server(step(false));
+    renderModule(mealsModule, { at: '/meals', api: locked.api, who: 'kid' });
+    await userEvent.click(
+      await screen.findByRole('button', { name: 'Open Crock pot pulled pork' }),
+    );
+    const sheet = await screen.findByRole('dialog');
+    expect(await within(sheet).findByText('Start')).toBeVisible();
+    expect(within(sheet).queryByRole('checkbox', { name: /Start/ })).toBeNull();
+    expect(locked.sent).toEqual([]);
+  });
+
+  it.each([
+    { name: 'canTick true', canTick: true },
+    { name: 'canTick false', canTick: false },
+  ])(
+    'a ticked step with $name stays pressable, and a refused untick shows the sentence and stays ticked',
+    async ({ canTick }) => {
+      const done = server(
+        mealPlanPrep({ id: 7, text: 'Start', canTick, doneAt: '2026-12-14T15:00:00Z' }),
+      );
+      renderModule(mealsModule, {
+        at: '/meals',
+        who: 'kid',
+        api: {
+          ...done.api,
+          'DELETE /todos/{source}/{id}/done': () => refuse(403, "That one is someone else's."),
+        },
+      });
+      await userEvent.click(await screen.findByRole('checkbox', { name: 'Start' }));
+      const dialog = await screen.findByRole('dialog', { name: 'Not changed' });
+      expect(within(dialog).getByText("That one is someone else's.")).toBeVisible();
+      await userEvent.click(within(dialog).getByRole('button', { name: 'Close' }));
+      expect(screen.getByRole('checkbox', { name: 'Start' })).toBeChecked();
+    },
+  );
+
+  it('can be ticked when the server says it may', async () => {
+    const open = server(step(true));
+    renderModule(mealsModule, { at: '/meals', api: open.api, who: 'kid' });
+    await userEvent.click(await screen.findByRole('checkbox', { name: 'Start' }));
+    await waitFor(() => {
+      expect(open.sent).toEqual(['PUT 7']);
+    });
+  });
+
+  it("a locked wall still asks for a parent's PIN for a step it may tick", async () => {
+    const open = server(step(true));
+    renderModule(mealsModule, {
+      at: '/meals',
+      who: 'wall',
+      api: {
+        ...open.api,
+        'PUT /todos/{source}/{id}/done': () =>
+          refuse(423, "This screen is locked. It needs a parent's PIN."),
+      },
+    });
+    await userEvent.click(await screen.findByRole('checkbox', { name: 'Start' }));
+    // Which of you comes first, then the lock's PIN pad: either way a dialog asks, nothing is ticked.
+    expect(await screen.findByRole('dialog')).toBeVisible();
+    expect(open.sent).toEqual([]);
+  });
+});
+
+describe('a cook, or a person on the list, who is not in the family', () => {
+  it.each([
+    { name: 'no cook', cook: {} },
+    { name: 'a cook who is gone', cook: { cookPersonId: 999 } },
+  ])('draws the dinner with $name and no face', async ({ cook }) => {
+    const { api } = server(step(true), cook);
+    renderModule(mealsModule, { at: '/meals', api });
+    expect(await screen.findByRole('heading', { name: 'Crock pot pulled pork' })).toBeVisible();
+    expect(screen.queryByText(/cooks/)).toBeNull();
+  });
+
+  it.each([
+    { name: 'no one added or ticked it', item: mealGroceryItem({ name: 'Milk' }) },
+    {
+      name: 'a person who is gone did',
+      item: mealGroceryItem({ name: 'Milk', addedBy: 999, tickedBy: 998, isGot: true }),
+    },
+  ])('lists a grocery item when $name', async ({ item }) => {
+    const { api } = server(step(true));
+    renderModule(mealsModule, {
+      at: '/meals',
+      api: { ...api, 'GET /meals/groceries': () => mealGroceryList([item]) },
+    });
+    expect(await screen.findByRole('checkbox', { name: /Milk/ })).toBeVisible();
+  });
+});
+
+describe('Admin, Meals: the get-ahead count', () => {
+  it.each([
+    { count: 0, words: 'None' },
+    { count: 1, words: '1 step' },
+    { count: 2, words: '2 steps' },
+  ])('says "$words" for $count', async ({ count, words }) => {
+    const { renderAdmin } = await import('@/test/renderModule');
+    renderAdmin(mealsModule, 'meals', {
+      api: {
+        'GET /meals/recipes': () =>
+          mealRecipeList({
+            recipes: [mealRecipeSummary({ id: 7, title: 'Pasta bake', prepCount: count })],
+          }),
+        'GET /meals/stock': () => mealStockList([]),
+      },
+    });
+    expect(await screen.findByText(words)).toBeVisible();
+  });
+});

@@ -16,6 +16,10 @@ interface PrepStep {
   */
   atTime?: string;
   isDone: boolean;
+  /**
+  This reader may not tick it: it is drawn as words, with no tap.
+  */
+  isLocked?: boolean;
 }
 
 interface DinnerMarksProperties {
@@ -72,7 +76,7 @@ export function DinnerMarks({
       {prep.map((step, index) => {
         const words = prepWords(step);
         const tone = step.isDone ? 'quiet' : 'attention';
-        if (!onPrepToggle) {
+        if (!onPrepToggle || step.isLocked) {
           return (
             <Text key={index} size="sm" tone={tone}>
               {words}

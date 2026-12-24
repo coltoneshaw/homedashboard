@@ -51,6 +51,13 @@ export function MealsAdmin() {
                 header: 'How long',
                 cell: (recipe) => minutesWords(recipe.prepMin + recipe.cookMin),
               },
+              {
+                header: 'Get ahead',
+                cell: (recipe) =>
+                  recipe.prepCount === 0
+                    ? 'None'
+                    : `${recipe.prepCount} step${recipe.prepCount === 1 ? '' : 's'}`,
+              },
               { header: 'Serves', cell: (recipe) => recipe.servings },
             ]}
             rows={rows}
