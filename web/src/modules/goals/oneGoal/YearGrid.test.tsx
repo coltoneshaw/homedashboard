@@ -107,9 +107,9 @@ describe('YearNumbers and YearLegend', () => {
     expect(screen.getByText('in a row now')).toBeVisible();
   });
 
-  it('explains the six looks', () => {
+  it('names the six looks, each once', () => {
     renderUi(<YearLegend />);
-    for (const title of ['Done', 'Missed', 'Streak', 'Streak ended', 'Skipped', 'Time away']) {
+    for (const title of ['Done', 'In a row', 'Missed', 'Streak ended', 'Skipped', 'Time away']) {
       expect(screen.getByText(title)).toBeVisible();
     }
   });

@@ -11,8 +11,21 @@ export function skipSpan(from: string, to: string): string {
 }
 
 /**
-One skip as a line: "Skipped Dec 21 to 27", or "Paused Dec 21 to 27" for a gap Goals left.
+One skip as a line. One that is over reads "Skipped Dec 21 to 27". One still running reads in the
+present: "Skipping today", "Skipping this week"; a later one names its days: "Skipping Dec 28 to Jan 3".
+A gap Goals left reads "Paused Dec 21 to 27".
 */
-export function skipLine(skip: GoalSkip): string {
-  return `${skip.kind === 'paused' ? 'Paused' : 'Skipped'} ${skipSpan(skip.fromOn, skip.toOn)}`;
+export function skipLine(skip: GoalSkip, today: string, noun: string): string {
+  const span = skipSpan(skip.fromOn, skip.toOn);
+  if (skip.kind === 'paused') return `Paused ${span}`;
+  if (skip.toOn < today) return `Skipped ${span}`;
+  if (skip.fromOn > today) return `Skipping ${span}`;
+  return skip.fromOn === skip.toOn ? 'Skipping today' : `Skipping this ${noun}`;
+}
+
+/**
+What the button that skips this window says: "Skip today", "Skip this week".
+*/
+export function skipWords(noun: string): string {
+  return noun === 'day' ? 'Skip today' : `Skip this ${noun}`;
 }

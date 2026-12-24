@@ -5,6 +5,7 @@ import { useFamily, useNow } from '@/shared/board';
 import type { GoalDetail } from '@/lib/wire';
 import { useSkipGoal } from '../api/useSkipGoal';
 import { windowNoun } from '../oneGoal/goalFacts';
+import { skipWords } from './skipWords';
 
 interface SkipDraft {
   who: string;
@@ -45,7 +46,7 @@ export function SkipDialog({ goal, isOpen, onClose }: SkipDialogProperties) {
     { kind: 'text', key: 'reason', label: 'Reason' },
   ];
   return (
-    <Dialog opened={isOpen} onClose={onClose} title={`Skip this ${windowNoun(goal)}`}>
+    <Dialog opened={isOpen} onClose={onClose} title={skipWords(windowNoun(goal))}>
       <Form
         fields={fields}
         value={draft}

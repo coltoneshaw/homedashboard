@@ -1,11 +1,12 @@
 import { Group, Stack } from '@mantine/core';
 import { useState } from 'react';
+import { useNow } from '@/shared/board';
 import { Button, Callout, Text, Tile } from '@/shared/ds';
 import type { GoalDetail } from '@/lib/wire';
 import { useRemoveGoalSkip } from '../api/useRemoveGoalSkip';
 import { windowNoun } from '../oneGoal/goalFacts';
 import { SkipDialog } from './SkipDialog';
-import { skipLine } from './skipWords';
+import { skipLine, skipWords } from './skipWords';
 
 /**
 The windows of a goal that are not time for it, and for a reader who manages the goal a way to skip
@@ -14,6 +15,7 @@ left (paused) is not the reader's to remove.
 */
 export function SkipsTile({ goal, isManaged }: { goal: GoalDetail; isManaged: boolean }) {
   const remove = useRemoveGoalSkip();
+  const { today } = useNow();
   const [isAsking, setIsAsking] = useState(false);
   const canSkip = isManaged && goal.state !== 'closed';
   if (!canSkip && goal.skips.length === 0) return null;
@@ -23,7 +25,7 @@ export function SkipsTile({ goal, isManaged }: { goal: GoalDetail; isManaged: bo
         {goal.skips.map((skip) => (
           <Group key={skip.id} justify="space-between" wrap="nowrap" gap="md">
             <Stack gap={0}>
-              <Text kind="strong">{skipLine(skip)}</Text>
+              <Text kind="strong">{skipLine(skip, today, windowNoun(goal))}</Text>
               {skip.reason === '' ? null : (
                 <Text size="sm" tone="quiet">
                   {skip.reason}
@@ -53,7 +55,7 @@ export function SkipsTile({ goal, isManaged }: { goal: GoalDetail; isManaged: bo
                 setIsAsking(true);
               }}
             >
-              {`Skip this ${windowNoun(goal)}`}
+              {skipWords(windowNoun(goal))}
             </Button>
           </Group>
         ) : null}

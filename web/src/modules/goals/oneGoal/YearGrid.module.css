@@ -1,8 +1,16 @@
 .grid {
   display: grid;
-  grid-template-columns: repeat(var(--weeks), minmax(0, 1fr));
+  --cell: var(--mantine-spacing-sm);
+
+  grid-template-columns: repeat(var(--weeks), var(--cell));
   gap: var(--wall-border-width);
-  container-type: inline-size;
+  inline-size: max-content;
+}
+
+/* The year keeps its cell size; a box too narrow for it scrolls inside itself. */
+.scroll {
+  overflow-x: auto;
+  padding-block: var(--mantine-spacing-xs);
 }
 
 .month {
@@ -14,8 +22,8 @@
 }
 
 .cell {
-  aspect-ratio: 1;
-  min-width: 0;
+  inline-size: var(--cell);
+  block-size: var(--cell);
   border-radius: var(--mantine-radius-xs);
   border: var(--wall-border-width) solid var(--wall-border);
   background: var(--wall-surface);
@@ -64,18 +72,19 @@
 }
 
 .legend {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(calc(var(--mantine-spacing-xl) * 4), 1fr));
-  gap: var(--mantine-spacing-md);
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--mantine-spacing-xs) var(--mantine-spacing-md);
 }
 
 .key {
   display: flex;
   gap: var(--mantine-spacing-xs);
-  align-items: flex-start;
+  align-items: center;
 }
 
 .key .cell {
-  width: var(--mantine-spacing-lg);
+  --cell: var(--mantine-spacing-md);
+
   flex: none;
 }
