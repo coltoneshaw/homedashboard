@@ -59,11 +59,18 @@ export class ApiError extends Error {
   */
   readonly retryAfterSeconds?: number;
 
-  constructor(status: number, message: string, retryAfterSeconds?: number) {
+  /**
+  The problem type the server named, when it named one: `recipe_changed`, `parent_needed`.
+  A screen that acts on a kind of refusal reads this, never the sentence.
+  */
+  readonly problemType?: string;
+
+  constructor(status: number, message: string, retryAfterSeconds?: number, problemType?: string) {
     super(message);
     this.name = 'ApiError';
     this.status = status;
     if (retryAfterSeconds !== undefined) this.retryAfterSeconds = retryAfterSeconds;
+    if (problemType !== undefined) this.problemType = problemType;
   }
 }
 
@@ -97,6 +104,18 @@ async function problemMessage(response: Response): Promise<string> {
     return body.detail ?? body.title ?? fallback;
   } catch {
     return fallback;
+  }
+}
+
+/**
+The problem type a refusal names, if it names one.
+*/
+async function problemTypeOf(response: Response): Promise<string | undefined> {
+  try {
+    const body: unknown = await response.json();
+    return isProblem(body) ? body.type : undefined;
+  } catch {
+    return undefined;
   }
 }
 
@@ -197,10 +216,12 @@ async function send(
     response = await asParent(request, response);
   }
   if (!response.ok) {
+    const problemType = await problemTypeOf(response.clone());
     throw new ApiError(
       response.status,
       await problemMessage(response),
       secondsToWait(response.headers.get('Retry-After')),
+      problemType,
     );
   }
   return response;

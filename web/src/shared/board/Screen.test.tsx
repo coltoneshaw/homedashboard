@@ -44,7 +44,7 @@ describe('Screen and the notices', () => {
     ];
     stubApi({
       'GET /people': () => personList(),
-      'GET /modules': () => ({ modules: [] }),
+      'GET /modules': () => ({ modules: [], widgets: [] }),
       'GET /notices': () => ({ notices: up }),
       'DELETE /notices/{id}': () => {
         up = up.filter((each) => each.id !== 3);
@@ -77,7 +77,7 @@ describe('Screen and the notices', () => {
   it('draws an urgent notice as an alert, whatever kind it is', async () => {
     stubApi({
       'GET /people': () => personList(),
-      'GET /modules': () => ({ modules: [] }),
+      'GET /modules': () => ({ modules: [], widgets: [] }),
       'GET /notices': () => ({
         notices: [
           {
@@ -117,7 +117,7 @@ describe('Screen and the notices', () => {
   ])('shows the server number once on $name', async ({ left, notice: hasNotice, shows }) => {
     const person = { initial: 'A', role: 'kid', sortOrder: 1, hasPin: false } as const;
     stubApi({
-      'GET /modules': () => ({ modules: [] }),
+      'GET /modules': () => ({ modules: [], widgets: [] }),
       'GET /notices': () => ({
         notices: hasNotice
           ? [
@@ -174,7 +174,7 @@ describe('Screen and its header', () => {
       vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockReturnValue(120);
       stubApi({
         'GET /people': () => personList(),
-        'GET /modules': () => ({ modules: [] }),
+        'GET /modules': () => ({ modules: [], widgets: [] }),
         'GET /notices': () => ({ notices: [] }),
         'GET /calendar/sounds': () => sounds({ muted }),
       });
@@ -221,6 +221,7 @@ describe('Screen and its header', () => {
     stubApi({
       'GET /people': () => personList(),
       'GET /modules': () => ({
+        widgets: [],
         modules: manifests.map((each) => ({
           id: each.id,
           name: each.name,

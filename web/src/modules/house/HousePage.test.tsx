@@ -301,7 +301,7 @@ describe('HousePage', () => {
     } as const;
     stubApi({
       'GET /house': () => house(),
-      'GET /modules': () => ({ modules: [] }),
+      'GET /modules': () => ({ modules: [], widgets: [] }),
       'GET /notices': () => ({
         notices: [
           { ...notice, id: 1, type: 'house.doorbell', module: 'house', title: 'Bell', count: 2 },

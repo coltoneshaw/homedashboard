@@ -59,7 +59,8 @@ function wallServer({
   stubApi({
     'GET /session': () =>
       session(wall.who === 'kid' ? kid : { kind: 'device', deviceKind: 'wall', canAdmin: false }),
-    'GET /modules': () => (isModulesHeld ? never() : { modules: modulesFor(wall.who) }),
+    'GET /modules': () =>
+      isModulesHeld ? never() : { modules: modulesFor(wall.who), widgets: [] },
     'GET /people': () => personList(),
     'GET /themes': () => ({ active: 'everyday', shown: '', themes: [] }),
     'GET /notices': () => ({ notices: [] }),

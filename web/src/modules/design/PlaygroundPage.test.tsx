@@ -229,6 +229,7 @@ function playground({
     'GET /themes': () => ({ active: 'everyday', shown: '', themes: [] }),
     'GET /notices': () => ({ notices: [] }),
     'GET /modules': () => ({
+      widgets: [],
       modules: [
         {
           id: 'money',
