@@ -40,10 +40,13 @@ describe('query keys', () => {
       'chores',
       'rewards',
       'meals',
+      'movies',
+      'house',
+      'fitness',
       'themes',
       'today',
       'basics',
-      'idle',
+      'me',
     ]);
     const named = new Set(Object.values(routeTopics).flat());
     for (const topic of named) {

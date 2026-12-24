@@ -6,6 +6,9 @@
 // route here is wrong, fix the Go and regenerate; a test fails when they disagree.
 
 import type {
+  AddMealGrocery,
+  AddMealRecipeToList,
+  AddMealStock,
   ApiTokenCreated,
   ApiTokenInput,
   ApiTokenList,
@@ -27,9 +30,12 @@ import type {
   ChoreTicks,
   ChoreTrip,
   ChoreTripInput,
+  ChoreTripWeek,
   ChoreTrips,
   ChoresBoard,
   ConnectionStateList,
+  CopyMealPlanWeek,
+  CountMealStock,
   Device,
   DeviceClaim,
   DeviceClaimCheckInput,
@@ -40,22 +46,59 @@ import type {
   DeviceInput,
   DeviceList,
   EnrollDevice,
+  FilmDetail,
+  FilmList,
+  FitnessNext,
+  FitnessNextAfter,
+  FitnessNextAfterInput,
+  FitnessPlan,
+  FitnessPlanInput,
+  FitnessRegular,
+  FitnessRegularEdit,
+  FitnessRegularInput,
+  FitnessRegulars,
+  FitnessStrengthList,
+  FitnessWeek,
+  FitnessWorkoutDetail,
+  FitnessWorkoutEdit,
+  FitnessWorkoutInput,
+  FitnessWorkouts,
+  Friday,
+  FridayInput,
+  GiveMealPrep,
   GoalChange,
+  GoalChoiceList,
   GoalContainer,
+  GoalContainerChange,
   GoalContainerDetail,
   GoalContainerInput,
   GoalContainerList,
-  GoalContainerPatch,
   GoalDetail,
   GoalEntry,
   GoalEntryList,
   GoalEntryLog,
   GoalList,
   GoalNew,
+  GoalSeriesList,
+  GoalSkip,
+  GoalSkipInput,
+  GoalSkipList,
+  GoalSourceCheck,
+  GoalSourcePick,
   GoalStepSet,
   GoalTypeList,
   Health,
+  House,
+  HouseGarageInput,
+  HouseLockInput,
+  HouseSpeakerInput,
+  HouseSwitch,
+  HouseThermostatInput,
+  HouseThingInput,
+  HouseThingList,
+  IdleAlbums,
   IdlePhotos,
+  IdlePreview,
   IdleSettings,
   Integration,
   IntegrationAuthorize,
@@ -64,12 +107,25 @@ import type {
   IntegrationHeldList,
   IntegrationInput,
   IntegrationList,
+  IntegrationSecretInput,
+  IntegrationTest,
   LeaveTimes,
   LogList,
   MadeBoard,
   MadeBoardInput,
   MadeBoardList,
   MadeBoardRename,
+  MealGroceryItem,
+  MealGroceryList,
+  MealPlan,
+  MealPlanCopy,
+  MealPlanDay,
+  MealPlanPrep,
+  MealRecipe,
+  MealRecipeAdded,
+  MealRecipeList,
+  MealStockItem,
+  MealStockList,
   ModuleInput,
   ModuleList,
   ModuleSettings,
@@ -83,10 +139,14 @@ import type {
   Notice,
   NoticeInput,
   NoticeList,
+  PersonDay,
   PersonDetail,
   PersonDetailList,
   PersonInput,
   PersonList,
+  PersonLog,
+  PersonLogSeen,
+  PersonLogSeenInput,
   PillarList,
   Redemption,
   RedemptionResult,
@@ -98,7 +158,13 @@ import type {
   RewardShop,
   Rewards,
   ScreenLock,
+  SeerrUser,
+  SeerrUserMap,
+  SeerrUsers,
   Session,
+  SetMealPlanDay,
+  SetMealPlanServings,
+  SetMealRecipeOurs,
   SetPin,
   Settings,
   SettingsInput,
@@ -116,11 +182,18 @@ import type {
   StartPinSession,
   StockQuotes,
   Sun,
+  Task,
+  TaskChange,
+  TaskInput,
+  TaskList,
+  ThemeCopyInput,
+  ThemeCustomInput,
   ThemeRun,
   ThemeShownInput,
   Themes,
   TodoList,
   TodoResult,
+  TodoTickInput,
   TomorrowPlan,
   Visibility,
   VisibilityInput,
@@ -152,6 +225,7 @@ export interface Routes {
   'DELETE /chores/ticks/{id}': { path: { id: number }; response: ChoreTickResult };
   'GET /chores/trips': { query?: { from?: string }; response: ChoreTrips };
   'POST /chores/trips': { body: ChoreTripInput; response: ChoreTrip };
+  'GET /chores/trips/week': { query?: { from?: string }; response: ChoreTripWeek };
   'DELETE /chores/trips/{id}': { path: { id: number }; response: void };
   'PUT /chores/trips/{id}': { path: { id: number }; body: ChoreTripInput; response: ChoreTrip };
   'GET /devices': { response: DeviceList };
@@ -160,19 +234,40 @@ export interface Routes {
   'POST /devices/claims/check': { body: DeviceClaimCheckInput; response: DeviceClaimPreview };
   'DELETE /devices/{id}': { path: { id: number }; response: void };
   'PUT /devices/{id}': { path: { id: number }; body: DeviceInput; response: Device };
+  'POST /devices/{id}/pin-unlock': { path: { id: number }; response: Device };
   'POST /devices/{id}/rotate': { path: { id: number }; response: DeviceCreated };
+  'GET /fitness/next': { query: { day?: string; kind: 'run' | 'lift'; personId: number; regularId?: number }; response: FitnessNext };
+  'POST /fitness/next/after': { body: FitnessNextAfterInput; response: FitnessNextAfter };
+  'PUT /fitness/plan/{personId}': { path: { personId: number }; body: FitnessPlanInput; response: FitnessPlan };
+  'GET /fitness/regulars': { query?: { personId?: number }; response: FitnessRegulars };
+  'POST /fitness/regulars': { body: FitnessRegularInput; response: FitnessRegular };
+  'DELETE /fitness/regulars/{id}': { path: { id: number }; response: void };
+  'PUT /fitness/regulars/{id}': { path: { id: number }; body: FitnessRegularEdit; response: FitnessRegular };
+  'GET /fitness/strength': { query?: { personId?: number }; response: FitnessStrengthList };
+  'GET /fitness/week': { query?: { day?: string }; response: FitnessWeek };
+  'GET /fitness/workouts': { query?: { from?: string; personId?: number; to?: string }; response: FitnessWorkouts };
+  'POST /fitness/workouts': { body: FitnessWorkoutInput; response: FitnessWorkoutDetail };
+  'DELETE /fitness/workouts/{id}': { path: { id: number }; response: void };
+  'GET /fitness/workouts/{id}': { path: { id: number }; response: FitnessWorkoutDetail };
+  'PUT /fitness/workouts/{id}': { path: { id: number }; body: FitnessWorkoutEdit; response: FitnessWorkoutDetail };
   'GET /goal-containers': { query?: { state?: 'live' | 'put_away' | 'all' }; response: GoalContainerList };
   'POST /goal-containers': { body: GoalContainerInput; response: GoalContainer };
   'GET /goal-containers/{id}': { path: { id: number }; response: GoalContainerDetail };
-  'PATCH /goal-containers/{id}': { path: { id: number }; body: GoalContainerPatch; response: GoalContainer };
+  'PUT /goal-containers/{id}': { path: { id: number }; body: GoalContainerChange; response: GoalContainer };
   'GET /goal-containers/{id}/entries': { path: { id: number }; query?: { from?: string; to?: string }; response: GoalEntryList };
   'DELETE /goal-containers/{id}/put-away': { path: { id: number }; response: GoalContainer };
   'PUT /goal-containers/{id}/put-away': { path: { id: number }; response: GoalContainer };
   'GET /goal-entries': { query?: { from?: string; personId?: number; to?: string }; response: GoalEntryList };
   'DELETE /goal-entries/{id}': { path: { id: number }; response: GoalEntry };
+  'GET /goal-series': { query: { ids: string; span?: 'period' | 'year' | 'all' }; response: GoalSeriesList };
   'GET /goal-series/{id}': { path: { id: number }; query?: { span?: 'period' | 'year' | 'all' }; response: GoalDetail };
+  'GET /goal-skips': { query: { goalId: number }; response: GoalSkipList };
+  'POST /goal-skips': { body: GoalSkipInput; response: GoalSkip };
+  'DELETE /goal-skips/{id}': { path: { id: number }; response: void };
   'GET /goal-types': { response: GoalTypeList };
-  'GET /goals': { query?: { containerId?: number; from?: string; personId?: number; state?: 'active' | 'done' | 'closed' | 'archived'; to?: string }; response: GoalList };
+  'POST /goal-types/{key}/check': { path: { key: string }; body: GoalSourcePick; response: GoalSourceCheck };
+  'GET /goal-types/{key}/fields/{field}/choices': { path: { field: string; key: string }; response: GoalChoiceList };
+  'GET /goals': { query?: { containerId?: number; from?: string; module?: string; personId?: number; state?: 'active' | 'done' | 'closed' | 'archived'; to?: string }; response: GoalList };
   'POST /goals': { body: GoalNew; response: GoalDetail };
   'DELETE /goals/{id}': { path: { id: number }; response: void };
   'GET /goals/{id}': { path: { id: number }; response: GoalDetail };
@@ -181,10 +276,25 @@ export interface Routes {
   'POST /goals/{id}/entries': { path: { id: number }; body: GoalEntryLog; response: GoalEntry };
   'PUT /goals/{id}/steps/{stepId}': { path: { id: number; stepId: number }; body: GoalStepSet; response: GoalDetail };
   'GET /health': { response: Health };
+  'GET /house': { response: House };
+  'GET /house/cameras/{id}/snapshot': { path: { id: string }; response: Blob };
+  'PUT /house/doors/{id}': { path: { id: string }; body: HouseLockInput; response: House };
+  'PUT /house/garage': { body: HouseGarageInput; response: House };
+  'PUT /house/lights/{id}': { path: { id: string }; body: HouseSwitch; response: House };
+  'PUT /house/rooms/{id}/lights': { path: { id: string }; body: HouseSwitch; response: House };
+  'POST /house/scenes/{id}/run': { path: { id: string }; response: House };
+  'PUT /house/speakers/{id}': { path: { id: string }; body: HouseSpeakerInput; response: House };
+  'PUT /house/thermostat': { body: HouseThermostatInput; response: House };
+  'GET /house/things': { response: HouseThingList };
+  'PUT /house/things/{id}': { path: { id: string }; body: HouseThingInput; response: House };
   'GET /idle/photos': { response: IdlePhotos };
+  'GET /idle/photos/{id}/image': { path: { id: string }; query?: { size?: 'small' | 'medium' | 'large' }; response: Blob };
   'GET /idle/settings': { response: IdleSettings };
   'PUT /idle/settings': { body: IdleSettings; response: IdleSettings };
   'GET /integrations': { response: IntegrationList };
+  'GET /integrations/immich/albums': { response: IdleAlbums };
+  'GET /integrations/immich/albums/{id}/preview': { path: { id: string }; response: IdlePreview };
+  'GET /integrations/immich/albums/{id}/preview/photos/{photoId}/image': { path: { id: string; photoId: string }; response: Blob };
   'GET /integrations/states': { response: ConnectionStateList };
   'PUT /integrations/{key}': { path: { key: string }; body: IntegrationInput; response: Integration };
   'DELETE /integrations/{key}/accounts/{personId}': { path: { key: string; personId: number }; response: Integration };
@@ -193,12 +303,38 @@ export interface Routes {
   'POST /integrations/{key}/check': { path: { key: string }; response: Integration };
   'GET /integrations/{key}/fields/{field}/choices': { path: { field: string; key: string }; response: IntegrationChoiceList };
   'GET /integrations/{key}/holds/{id}': { path: { id: string; key: string }; response: IntegrationHeldList };
+  'DELETE /integrations/{key}/secrets/{name}': { path: { key: string; name: string }; response: Integration };
+  'PUT /integrations/{key}/secrets/{name}': { path: { key: string; name: string }; body: IntegrationSecretInput; response: Integration };
   'POST /integrations/{key}/sync': { path: { key: string }; response: Integration };
+  'POST /integrations/{key}/test': { path: { key: string }; response: IntegrationTest };
+  'GET /log': { query: { before?: number; limit?: number; personId: number }; response: PersonLog };
+  'PUT /log/seen': { body: PersonLogSeenInput; response: PersonLogSeen };
   'GET /logs': { query?: { code?: string; kind?: string; level?: string; limit?: number; module?: string; q?: string; source?: 'api' | 'sync' | 'service'; subject?: string }; response: LogList };
+  'GET /logs/export': { query?: { code?: string; kind?: string; level?: string; module?: string; q?: string; source?: 'api' | 'sync' | 'service'; subject?: string }; response: Blob };
   'GET /made-boards': { response: MadeBoardList };
   'POST /made-boards': { body: MadeBoardInput; response: MadeBoard };
   'DELETE /made-boards/{key}': { path: { key: string }; response: void };
   'PUT /made-boards/{key}': { path: { key: string }; body: MadeBoardRename; response: MadeBoard };
+  'GET /meals/groceries': { response: MealGroceryList };
+  'POST /meals/groceries': { body: AddMealGrocery; response: MealGroceryItem };
+  'DELETE /meals/groceries/done': { response: void };
+  'POST /meals/groceries/from-recipe': { body: AddMealRecipeToList; response: MealRecipeAdded };
+  'DELETE /meals/groceries/{id}': { path: { id: number }; response: void };
+  'DELETE /meals/groceries/{id}/done': { path: { id: number }; response: void };
+  'PUT /meals/groceries/{id}/done': { path: { id: number }; response: void };
+  'GET /meals/plan': { query: { from: string; to: string }; response: MealPlan };
+  'POST /meals/plan/copy': { body: CopyMealPlanWeek; response: MealPlanCopy };
+  'DELETE /meals/plan/{date}': { path: { date: string }; response: void };
+  'PUT /meals/plan/{date}': { path: { date: string }; body: SetMealPlanDay; response: MealPlanDay };
+  'PUT /meals/plan/{date}/servings': { path: { date: string }; body: SetMealPlanServings; response: MealPlanDay };
+  'PUT /meals/prep/{id}/person': { path: { id: number }; body: GiveMealPrep; response: MealPlanPrep };
+  'GET /meals/recipes': { response: MealRecipeList };
+  'GET /meals/recipes/{id}': { path: { id: number }; query?: { servings?: number }; response: MealRecipe };
+  'GET /meals/recipes/{id}/image': { path: { id: number }; query?: { size?: 'card' | 'full' }; response: Blob };
+  'PUT /meals/recipes/{id}/ours': { path: { id: number }; body: SetMealRecipeOurs; response: MealRecipe };
+  'GET /meals/stock': { response: MealStockList };
+  'POST /meals/stock': { body: AddMealStock; response: MealStockItem };
+  'PUT /meals/stock/{id}/count': { path: { id: number }; body: CountMealStock; response: MealStockItem };
   'GET /modules': { response: ModuleList };
   'PUT /modules/{id}': { path: { id: string }; body: ModuleInput; response: ModuleList };
   'GET /modules/{id}/settings': { path: { id: string }; response: ModuleSettings };
@@ -207,8 +343,18 @@ export interface Routes {
   'GET /money/categories': { response: MoneyCategoryKinds };
   'PUT /money/categories/{ref}/kind': { path: { ref: string }; body: MoneyCategoryKindInput; response: MoneyCategoryKinds };
   'GET /money/coming': { response: MoneyComing };
-  'GET /money/kid': { response: MoneyKid };
+  'GET /money/kid': { query?: { personId?: number }; response: MoneyKid };
   'GET /money/review': { response: MoneyReview };
+  'GET /movies/films': { query?: { limit?: number; q?: string; shelf?: 'new' | 'home' | 'coming' | 'waiting' | 'friday' }; response: FilmList };
+  'GET /movies/films/{id}': { path: { id: number }; response: FilmDetail };
+  'POST /movies/films/{id}/ask': { path: { id: number }; response: FilmDetail };
+  'POST /movies/films/{id}/no': { path: { id: number }; response: FilmDetail };
+  'GET /movies/films/{id}/poster': { path: { id: number }; response: Blob };
+  'POST /movies/films/{id}/yes': { path: { id: number }; response: FilmDetail };
+  'GET /movies/friday': { response: Friday };
+  'PUT /movies/friday': { body: FridayInput; response: Friday };
+  'GET /movies/seerr-users': { response: SeerrUsers };
+  'PUT /movies/seerr-users/{id}': { path: { id: number }; body: SeerrUserMap; response: SeerrUser };
   'GET /news/headlines': { query?: { count?: number; source?: string }; response: NewsHeadlines };
   'DELETE /notices': { query: { subject?: string; type: string }; response: void };
   'GET /notices': { response: NoticeList };
@@ -226,6 +372,7 @@ export interface Routes {
   'POST /rewards': { body: RewardInput; response: Reward };
   'PUT /rewards/order': { body: RewardOrder; response: Rewards };
   'GET /rewards/redemptions': { query?: { limit?: number }; response: Redemptions };
+  'DELETE /rewards/redemptions/{id}': { path: { id: number }; response: Redemption };
   'POST /rewards/redemptions/{id}/refund': { path: { id: number }; response: Redemption };
   'POST /rewards/spin': { body: RewardChoice; response: RedemptionResult };
   'DELETE /rewards/{id}': { path: { id: number }; response: void };
@@ -251,16 +398,24 @@ export interface Routes {
   'PUT /stars/rules': { body: StarRules; response: StarRules };
   'GET /stocks/quotes': { query?: { symbols?: string }; response: StockQuotes };
   'GET /sun': { response: Sun };
+  'GET /tasks': { query?: { personId?: number }; response: TaskList };
+  'POST /tasks': { body: TaskInput; response: Task };
+  'DELETE /tasks/{id}': { path: { id: number }; response: void };
+  'PATCH /tasks/{id}': { path: { id: number }; body: TaskChange; response: Task };
   'GET /themes': { response: Themes };
+  'POST /themes': { body: ThemeCopyInput; response: Themes };
   'DELETE /themes/shown': { response: void };
   'PUT /themes/shown': { body: ThemeShownInput; response: Themes };
+  'DELETE /themes/{key}': { path: { key: string }; response: void };
+  'PUT /themes/{key}': { path: { key: string }; body: ThemeCustomInput; response: Themes };
   'DELETE /themes/{key}/run': { path: { key: string }; response: void };
   'PUT /themes/{key}/run': { path: { key: string }; body: ThemeRun; response: Themes };
+  'GET /today/day': { query: { personId: number }; response: PersonDay };
   'GET /today/leave-times': { response: LeaveTimes };
   'GET /today/tomorrow': { response: TomorrowPlan };
   'GET /todos': { query?: { date?: string; personId?: number; source?: 'chore' | 'task' | 'mealPrep' | 'goal' }; response: TodoList };
   'DELETE /todos/{source}/{id}/done': { path: { id: string; source: 'chore' | 'task' | 'mealPrep' | 'goal' }; query?: { date?: string }; response: TodoResult };
-  'PUT /todos/{source}/{id}/done': { path: { id: string; source: 'chore' | 'task' | 'mealPrep' | 'goal' }; query?: { date?: string }; response: TodoResult };
+  'PUT /todos/{source}/{id}/done': { path: { id: string; source: 'chore' | 'task' | 'mealPrep' | 'goal' }; query?: { date?: string }; body: TodoTickInput; response: TodoResult };
   'GET /tokens': { response: ApiTokenList };
   'POST /tokens': { body: ApiTokenInput; response: ApiTokenCreated };
   'DELETE /tokens/{id}': { path: { id: number }; response: void };
@@ -269,6 +424,17 @@ export interface Routes {
   'PUT /visibility/{thing}': { path: { thing: string }; body: VisibilityInput; response: Visibility };
   'GET /weather': { response: Weather };
 }
+
+// The routes that answer bytes, not JSON: `apiBlob()` takes these and `api()` takes
+// the rest.
+export type BytesRoute =
+  | 'GET /house/cameras/{id}/snapshot'
+  | 'GET /idle/photos/{id}/image'
+  | 'GET /integrations/immich/albums/{id}/preview/photos/{photoId}/image'
+  | 'GET /logs/export'
+  | 'GET /meals/recipes/{id}/image'
+  | 'GET /movies/films/{id}/poster';
+export type JsonRoute = Exclude<keyof Routes, BytesRoute>;
 
 // What each write makes stale: the topics its operation declares with kit.Tells
 // or kit.Touches. `useChange` reads the queries under them again once the
@@ -281,52 +447,94 @@ export const routeTopics: { readonly [R in keyof Routes]?: readonly string[] } =
   'PUT /calendar/events/{id}': ['calendar', 'today'],
   'PUT /calendar/feeds/{id}': ['calendar', 'today'],
   'PUT /calendar/sounds': ['calendar'],
-  'POST /chores/jobs': ['chores', 'todos'],
+  'POST /chores/jobs': ['chores', 'todos', 'people'],
   'PUT /chores/jobs/order': ['chores', 'todos'],
-  'DELETE /chores/jobs/{id}': ['chores', 'todos'],
-  'PUT /chores/jobs/{id}': ['chores', 'todos'],
-  'DELETE /chores/jobs/{id}/done': ['chores', 'todos', 'stars'],
-  'PUT /chores/jobs/{id}/done': ['chores', 'todos', 'stars'],
-  'DELETE /chores/ticks/{id}': ['chores', 'todos', 'stars'],
-  'POST /chores/trips': ['chores', 'todos', 'calendar'],
-  'DELETE /chores/trips/{id}': ['chores', 'todos', 'calendar'],
-  'PUT /chores/trips/{id}': ['chores', 'todos', 'calendar'],
+  'DELETE /chores/jobs/{id}': ['chores', 'todos', 'people'],
+  'PUT /chores/jobs/{id}': ['chores', 'todos', 'people'],
+  'DELETE /chores/jobs/{id}/done': ['chores', 'todos', 'stars', 'people'],
+  'PUT /chores/jobs/{id}/done': ['chores', 'todos', 'stars', 'people'],
+  'DELETE /chores/ticks/{id}': ['chores', 'todos', 'stars', 'people'],
+  'POST /chores/trips': ['chores', 'todos', 'calendar', 'people'],
+  'DELETE /chores/trips/{id}': ['chores', 'todos', 'calendar', 'people'],
+  'PUT /chores/trips/{id}': ['chores', 'todos', 'calendar', 'people'],
   'POST /devices': ['devices'],
   'POST /devices/claims': ['devices'],
   'DELETE /devices/{id}': ['devices', 'session'],
   'PUT /devices/{id}': ['devices', 'session'],
+  'POST /devices/{id}/pin-unlock': ['devices'],
   'POST /devices/{id}/rotate': ['devices'],
-  'POST /goal-containers': ['goals', 'todos'],
-  'PATCH /goal-containers/{id}': ['goals', 'todos'],
-  'DELETE /goal-containers/{id}/put-away': ['goals', 'todos'],
-  'PUT /goal-containers/{id}/put-away': ['goals', 'todos'],
-  'DELETE /goal-entries/{id}': ['goals', 'todos'],
-  'POST /goals': ['goals', 'todos'],
-  'DELETE /goals/{id}': ['goals', 'todos'],
-  'PATCH /goals/{id}': ['goals', 'todos'],
-  'POST /goals/{id}/entries': ['goals', 'todos'],
-  'PUT /goals/{id}/steps/{stepId}': ['goals', 'todos'],
+  'PUT /fitness/plan/{personId}': ['fitness'],
+  'POST /fitness/regulars': ['fitness'],
+  'DELETE /fitness/regulars/{id}': ['fitness'],
+  'PUT /fitness/regulars/{id}': ['fitness'],
+  'POST /fitness/workouts': ['fitness'],
+  'DELETE /fitness/workouts/{id}': ['fitness'],
+  'PUT /fitness/workouts/{id}': ['fitness'],
+  'POST /goal-containers': ['goals', 'todos', 'people'],
+  'PUT /goal-containers/{id}': ['goals', 'todos', 'people'],
+  'DELETE /goal-containers/{id}/put-away': ['goals', 'todos', 'people'],
+  'PUT /goal-containers/{id}/put-away': ['goals', 'todos', 'people'],
+  'DELETE /goal-entries/{id}': ['goals', 'todos', 'people'],
+  'POST /goal-skips': ['goals', 'todos', 'people'],
+  'DELETE /goal-skips/{id}': ['goals', 'todos', 'people'],
+  'POST /goals': ['goals', 'todos', 'people'],
+  'DELETE /goals/{id}': ['goals', 'todos', 'people'],
+  'PATCH /goals/{id}': ['goals', 'todos', 'people'],
+  'POST /goals/{id}/entries': ['goals', 'todos', 'people'],
+  'PUT /goals/{id}/steps/{stepId}': ['goals', 'todos', 'people'],
+  'PUT /house/doors/{id}': ['house'],
+  'PUT /house/garage': ['house'],
+  'PUT /house/lights/{id}': ['house'],
+  'PUT /house/rooms/{id}/lights': ['house'],
+  'POST /house/scenes/{id}/run': ['house'],
+  'PUT /house/speakers/{id}': ['house'],
+  'PUT /house/thermostat': ['house'],
+  'PUT /house/things/{id}': ['house'],
   'PUT /idle/settings': ['idle'],
   'PUT /integrations/{key}': ['integrations'],
   'DELETE /integrations/{key}/accounts/{personId}': ['integrations'],
   'POST /integrations/{key}/check': ['integrations'],
+  'DELETE /integrations/{key}/secrets/{name}': ['integrations'],
+  'PUT /integrations/{key}/secrets/{name}': ['integrations'],
   'POST /integrations/{key}/sync': ['integrations'],
+  'POST /integrations/{key}/test': ['integrations'],
+  'PUT /log/seen': ['log'],
   'POST /made-boards': ['dashboard', 'visibility', 'modules'],
   'DELETE /made-boards/{key}': ['dashboard', 'visibility', 'modules'],
   'PUT /made-boards/{key}': ['dashboard', 'visibility'],
-  'PUT /modules/{id}': ['modules', 'todos'],
+  'POST /meals/groceries': ['meals', 'today'],
+  'DELETE /meals/groceries/done': ['meals', 'today'],
+  'POST /meals/groceries/from-recipe': ['meals', 'today'],
+  'DELETE /meals/groceries/{id}': ['meals', 'today'],
+  'DELETE /meals/groceries/{id}/done': ['meals', 'today'],
+  'PUT /meals/groceries/{id}/done': ['meals', 'today'],
+  'POST /meals/plan/copy': ['meals', 'today', 'todos', 'people'],
+  'DELETE /meals/plan/{date}': ['meals', 'today', 'todos', 'people'],
+  'PUT /meals/plan/{date}': ['meals', 'today', 'todos', 'people'],
+  'PUT /meals/plan/{date}/servings': ['meals', 'today', 'todos', 'people'],
+  'PUT /meals/prep/{id}/person': ['meals', 'todos', 'people'],
+  'PUT /meals/recipes/{id}/ours': ['meals'],
+  'POST /meals/stock': ['meals'],
+  'PUT /meals/stock/{id}/count': ['meals'],
+  'PUT /modules/{id}': ['modules', 'todos', 'people'],
   'PUT /modules/{id}/settings': ['modules'],
   'PUT /money/categories/{ref}/kind': ['money'],
+  'POST /movies/films/{id}/ask': ['movies', 'notices'],
+  'POST /movies/films/{id}/no': ['movies', 'notices'],
+  'POST /movies/films/{id}/yes': ['movies', 'notices'],
+  'PUT /movies/friday': ['movies'],
+  'PUT /movies/seerr-users/{id}': ['movies'],
   'DELETE /notices': ['notices'],
   'POST /notices': ['notices'],
   'DELETE /notices/{id}': ['notices'],
   'POST /people': ['people'],
   'DELETE /people/{id}': ['people'],
-  'PUT /people/{id}': ['people'],
+  'PUT /people/{id}': ['people', 'dashboard'],
   'DELETE /people/{id}/pin': ['people'],
   'PUT /people/{id}/pin': ['people'],
   'POST /rewards': ['chores'],
   'PUT /rewards/order': ['chores'],
+  'DELETE /rewards/redemptions/{id}': ['chores', 'stars'],
   'POST /rewards/redemptions/{id}/refund': ['chores', 'stars'],
   'POST /rewards/spin': ['chores', 'stars'],
   'DELETE /rewards/{id}': ['chores'],
@@ -335,17 +543,36 @@ export const routeTopics: { readonly [R in keyof Routes]?: readonly string[] } =
   'POST /session/claim/finish': ['devices'],
   'PUT /session/lock': ['session'],
   'POST /session/setup': ['devices'],
-  'PUT /settings': ['settings', 'session', 'basics', 'today', 'calendar', 'chores', 'stars', 'meals', 'goals', 'todos', 'themes'],
+  'PUT /settings': ['settings', 'session', 'basics', 'today', 'calendar', 'chores', 'stars', 'meals', 'goals', 'todos', 'me', 'themes'],
   'POST /stars/adjust': ['stars', 'chores'],
   'PUT /stars/rules': ['stars', 'chores'],
+  'POST /tasks': ['me', 'todos', 'people'],
+  'DELETE /tasks/{id}': ['me', 'todos', 'people'],
+  'PATCH /tasks/{id}': ['me', 'todos', 'people'],
+  'POST /themes': ['themes'],
   'DELETE /themes/shown': ['themes'],
   'PUT /themes/shown': ['themes'],
+  'DELETE /themes/{key}': ['themes'],
+  'PUT /themes/{key}': ['themes'],
   'DELETE /themes/{key}/run': ['themes'],
   'PUT /themes/{key}/run': ['themes'],
-  'DELETE /todos/{source}/{id}/done': ['todos', 'stars', 'chores', 'goals'],
-  'PUT /todos/{source}/{id}/done': ['todos', 'stars', 'chores', 'goals'],
+  'DELETE /todos/{source}/{id}/done': ['todos', 'stars', 'chores', 'goals', 'people', 'meals'],
+  'PUT /todos/{source}/{id}/done': ['todos', 'stars', 'chores', 'goals', 'people', 'meals'],
   'POST /tokens': ['tokens'],
   'DELETE /tokens/{id}': ['tokens'],
-  'DELETE /visibility/{thing}': ['visibility', 'modules', 'calendar', 'chores', 'goals', 'money', 'idle'],
-  'PUT /visibility/{thing}': ['visibility', 'modules', 'calendar', 'chores', 'goals', 'money', 'idle'],
+  'DELETE /visibility/{thing}': ['visibility', 'modules', 'todos', 'people', 'dashboard', 'log', 'calendar', 'chores', 'goals', 'house', 'movies', 'fitness', 'money', 'me', 'idle'],
+  'PUT /visibility/{thing}': ['visibility', 'modules', 'todos', 'people', 'dashboard', 'log', 'calendar', 'chores', 'goals', 'house', 'movies', 'fitness', 'money', 'me', 'idle'],
 };
+
+// The reads whose answer is the same for every reader of a screen: kit.SameForEveryone.
+// What they answered stays on screen when the person signed in changes; every
+// other answer is dropped at once.
+export const routesSameForEveryone: ReadonlySet<keyof Routes> = new Set<keyof Routes>([
+  'GET /goal-types',
+  'GET /health',
+  'GET /news/headlines',
+  'GET /stocks/quotes',
+  'GET /sun',
+  'GET /themes',
+  'GET /weather',
+]);

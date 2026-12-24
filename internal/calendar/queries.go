@@ -137,13 +137,16 @@ type event struct {
 	// about it and its page there; Guests who is invited.
 	Location, Notes, Link string
 	Guests                []guest
-	// PersonID, Shows and CanWrite are its feed's, read with it for the
-	// wall.
-	PersonID *int64
-	Shows    string
-	CanWrite bool
-	FeedName string
-	IsHealth bool
+	// PersonID, Shows, CanWrite and AccountID are its feed's, read with it
+	// for the wall. Granted is whether that account allowed events to be
+	// written, which only the service knows (grantEvents).
+	PersonID  *int64
+	Shows     string
+	CanWrite  bool
+	AccountID *int64
+	Granted   bool
+	FeedName  string
+	IsHealth  bool
 }
 
 // guest is someone invited to an event, and what they answered: yes, no,
@@ -155,13 +158,13 @@ type guest struct {
 
 // shownEventColumns are an event with what its feed says about showing it.
 const shownEventColumns = `e.id, e.feed_id, e.outside_ref, e.etag, e.series_ref, e.title, e.starts_at, e.ends_at, e.all_day,
-	f.person_id, f.shows, f.can_write AND f.account_id IS NOT NULL, e.location, e.notes, e.link, e.guests, f.name, f.is_health`
+	f.person_id, f.shows, f.can_write, f.account_id, e.location, e.notes, e.link, e.guests, f.name, f.is_health`
 
 func scanShownEvent(row store.Row) (event, error) {
 	var e event
 	var guests []byte
 	if err := row.Scan(&e.ID, &e.FeedID, &e.Ref, &e.Etag, &e.SeriesRef, &e.Title, &e.StartsAt, &e.EndsAt, &e.AllDay,
-		&e.PersonID, &e.Shows, &e.CanWrite, &e.Location, &e.Notes, &e.Link, &guests, &e.FeedName, &e.IsHealth); err != nil {
+		&e.PersonID, &e.Shows, &e.CanWrite, &e.AccountID, &e.Location, &e.Notes, &e.Link, &guests, &e.FeedName, &e.IsHealth); err != nil {
 		return e, err
 	}
 	if json.Unmarshal(guests, &e.Guests) != nil {
@@ -310,4 +313,58 @@ func deleteEvent(ctx context.Context, q store.Querier, feedID int64, ref string)
 func deleteEventsExcept(ctx context.Context, q store.Querier, feedID int64, refs []string) (int, error) {
 	return store.ExecCount(ctx, q, fmt.Sprintf("delete events gone from calendar feed %d", feedID), `
 		DELETE FROM calendar_events WHERE feed_id = $1 AND outside_ref <> ALL($2::text[])`, feedID, refs)
+}
+
+// leaveUp is a time-to-leave alert that was raised: its notice's subject
+// and the hash of what it said and to whom.
+type leaveUp struct {
+	Subject  string
+	SaidHash string
+}
+
+const leaveUpColumns = `subject, said_hash`
+
+func scanLeaveUp(row store.Row) (leaveUp, error) {
+	var l leaveUp
+	err := row.Scan(&l.Subject, &l.SaidHash)
+	return l, err
+}
+
+// claimLeave records that an alert is raised, and says whether this call
+// recorded it: false when it was already, so only one caller raises it.
+func claimLeave(ctx context.Context, q store.Querier, subject, saidHash string, startsAt, at time.Time) (bool, error) {
+	n, err := store.ExecCount(ctx, q, "claim a calendar leave alert", `
+		INSERT INTO calendar_leave_alerts (subject, said_hash, starts_at, raised_at)
+		VALUES ($1, $2, $3, $4)
+		ON CONFLICT (subject) DO NOTHING`, subject, saidHash, startsAt, at)
+	return n > 0, err
+}
+
+// listLiveLeaves returns the alerts raised for events that have not started.
+func listLiveLeaves(ctx context.Context, q store.Querier, now time.Time) ([]leaveUp, error) {
+	return store.QueryAll(ctx, q, "list calendar leave alerts", scanLeaveUp, `
+		SELECT `+leaveUpColumns+` FROM calendar_leave_alerts
+		WHERE starts_at > $1
+		ORDER BY starts_at, subject`, now)
+}
+
+// resayLeave records what an alert now says, and says whether this call
+// recorded it: false when another already changed it from what was read.
+func resayLeave(ctx context.Context, q store.Querier, subject, was, now string) (bool, error) {
+	n, err := store.ExecCount(ctx, q, "change what a calendar leave alert says", `
+		UPDATE calendar_leave_alerts SET said_hash = $3
+		WHERE subject = $1 AND said_hash = $2`, subject, was, now)
+	return n > 0, err
+}
+
+// deleteLeave forgets one alert. One already forgotten is not an error.
+func deleteLeave(ctx context.Context, q store.Querier, subject string) error {
+	return store.Exec(ctx, q, "delete a calendar leave alert",
+		`DELETE FROM calendar_leave_alerts WHERE subject = $1`, subject)
+}
+
+// forgetLeaves forgets the alerts of events that started before a moment.
+func forgetLeaves(ctx context.Context, q store.Querier, before time.Time) error {
+	return store.Exec(ctx, q, "forget calendar leave alerts",
+		`DELETE FROM calendar_leave_alerts WHERE starts_at < $1`, before)
 }

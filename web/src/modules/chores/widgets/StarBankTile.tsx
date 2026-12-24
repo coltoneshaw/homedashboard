@@ -10,6 +10,7 @@ import { QueryState } from '@/shared/ui/QueryState';
 import { useChoresBoard } from '../api/useChoresBoard';
 import { useRewardShop } from '../api/useRewardShop';
 import { useStarBank } from '../api/useStarBank';
+import { byWords } from './shop';
 import classes from './StarBankTile.module.css';
 
 interface Face {
@@ -28,11 +29,12 @@ interface BankViewProperties {
 }
 
 /**
-The cheapest reward the bank cannot yet buy, and how many the bank can.
+The cheapest reward the bank cannot yet buy, and how many the bank can, as
+the server counts them.
 */
-function rewardsFor(shop: RewardShop, balance: number) {
+function rewardsFor(shop: RewardShop) {
   const unaffordable = shop.rewards
-    .filter((each) => each.cost > balance)
+    .filter((each) => each.starsToGo > 0)
     .toSorted((a, b) => a.cost - b.cost);
   return {
     next: unaffordable[0],
@@ -65,8 +67,7 @@ function LastSpent({
   people: readonly Face[];
   timezone: string;
 }) {
-  const who = people.find((each) => each.id === last.personId)?.name;
-  const by = who ? `, by ${who}` : '';
+  const by = byWords(last, people);
   const what = last.kind === 'spin' ? 'Spin the wheel' : last.title;
   return (
     <Stack gap={0}>
@@ -84,7 +85,7 @@ stars this week, what was spent last and how many rewards the bank can buy.
 */
 function StarBankView({ bank, shop, board, people, timezone, size }: BankViewProperties) {
   const isWide = tileSpan(size).cols >= 2;
-  const { next, affordable, total } = rewardsFor(shop, bank.balance);
+  const { next, affordable, total } = rewardsFor(shop);
   const adders = board.people
     .map((person) => ({
       face: people.find((each) => each.id === person.personId),
@@ -104,7 +105,7 @@ function StarBankView({ bank, shop, board, people, timezone, size }: BankViewPro
           value={Math.min(100, Math.round((bank.balance / next.cost) * 100))}
           label={`Toward ${next.title}`}
         />
-        <Text kind="strong">{`${String(next.cost - bank.balance)} more for ${next.title}`}</Text>
+        <Text kind="strong">{`${String(next.starsToGo)} more for ${next.title}`}</Text>
       </Stack>
     ) : null,
     total > 0 ? (
@@ -140,8 +141,12 @@ function StarBankView({ bank, shop, board, people, timezone, size }: BankViewPro
       <Box className={pick(classes, 'column')}>
         <Stack gap="xs">
           <Group gap="sm" align="baseline" wrap="wrap">
-            <Title order={1}>{bank.balance}</Title>
-            <Title order={3}>{bank.balance === 1 ? 'star in the bank' : 'stars in the bank'}</Title>
+            <Title order={1} isHeading={false}>
+              {bank.balance}
+            </Title>
+            <Title order={3} isHeading={false}>
+              {bank.balance === 1 ? 'star in the bank' : 'stars in the bank'}
+            </Title>
           </Group>
           <Text kind="strong">{weekWords(bank)}</Text>
         </Stack>
@@ -229,9 +234,24 @@ export function StarBankPreview() {
           shop={{
             balance: 41,
             spinCost: 20,
+            starsToSpin: 0,
             rewards: [
-              { id: 1, title: 'Pick the film', cost: 45, isOnWheel: false, sortOrder: 1 },
-              { id: 2, title: 'Stay up late', cost: 10, isOnWheel: true, sortOrder: 2 },
+              {
+                id: 1,
+                title: 'Pick the film',
+                cost: 45,
+                isOnWheel: false,
+                sortOrder: 1,
+                starsToGo: 4,
+              },
+              {
+                id: 2,
+                title: 'Stay up late',
+                cost: 10,
+                isOnWheel: true,
+                sortOrder: 2,
+                starsToGo: 0,
+              },
             ],
           }}
           board={{
@@ -244,6 +264,7 @@ export function StarBankPreview() {
             grabs: [],
             days: [],
             isMoreForParents: false,
+            defaultStars: 1,
           }}
           people={[]}
           timezone="UTC"

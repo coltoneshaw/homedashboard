@@ -16,6 +16,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"slices"
 	"time"
 
 	"github.com/coltoneshaw/homedashboard/internal/auth"
@@ -69,7 +70,15 @@ type Env struct {
 	ForceTheme string
 
 	people map[string]int64
+	// logs are the people's log entries the steps made, written in time
+	// order once every step has run, so the log reads in the order things
+	// happened whichever module seeded them.
+	logs []store.PersonLogEntry
 }
+
+// Log keeps a person's log entry for the end of the seed. A module makes it
+// with kit.SeedEntry, from the same line its write logs.
+func (e *Env) Log(entry store.PersonLogEntry) { e.logs = append(e.logs, entry) }
 
 // P returns the id of a seeded person by name. It panics on a name the
 // family does not have: that is a mistake in a seed file, not something to
@@ -167,6 +176,10 @@ func Run(
 			return Result{}, fmt.Errorf("seed: %s: %w", step.Name, err)
 		}
 	}
+	slices.SortStableFunc(env.logs, func(a, b store.PersonLogEntry) int { return a.At.Compare(b.At) })
+	if err := db.PersonLogAdd(ctx, env.logs); err != nil {
+		return Result{}, fmt.Errorf("seed: log: %w", err)
+	}
 	return result, nil
 }
 
@@ -237,6 +250,9 @@ func seedFoundation(ctx context.Context, db *store.DB, clk clock.Clock, authSvc 
 	})
 	if err != nil {
 		return nil, Result{}, fmt.Errorf("seed: carried-over stars: %w", err)
+	}
+	if err := seedKitchenBoard(ctx, env); err != nil {
+		return nil, Result{}, err
 	}
 	return env, result, nil
 }

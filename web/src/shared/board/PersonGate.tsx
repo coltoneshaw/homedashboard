@@ -37,12 +37,13 @@ export function PersonGate({ person, isOpen, onClose, onSignedIn }: PersonGatePr
         start.reset();
         onClose();
       }}
+      isAbove
       title={`${person.name}'s PIN`}
       centered
       size="lg"
     >
       {person.hasPin ? (
-        <Stack gap="lg" align="center">
+        <Stack gap="lg" align="center" pt="md">
           <Text kind="strong">Tap your PIN</Text>
           <PinAsk
             start={start}

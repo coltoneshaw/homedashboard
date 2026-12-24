@@ -2,7 +2,6 @@ package httpapi
 
 import (
 	"bufio"
-	"bytes"
 	"context"
 	"encoding/json"
 	"log/slog"
@@ -10,7 +9,6 @@ import (
 	"net/http"
 	"slices"
 	"strings"
-	"sync"
 	"testing"
 	"time"
 
@@ -158,7 +156,12 @@ func TestEventStreamNeedsADevice(t *testing.T) {
 // The real server has a write timeout, and the stream has to outlive it: a
 // wall that lost its stream after a minute would only ever update by polling.
 func TestEventStreamOutlivesTheWriteTimeout(t *testing.T) {
-	// Not parallel: it runs against real 200ms timeouts, which a busy machine would trip.
+	// This test measures real time (the exception to "no timing in tests"):
+	// the write deadline is the socket's own and no clock of ours reaches it.
+	// The timeouts are a full second, so a box under load that is slow to
+	// answer the first request still stays inside them, and each wait is
+	// half as long again as the write timeout. Not parallel for the same reason.
+	const timeout = time.Second
 	ts := newTestServer(t)
 
 	var lc net.ListenConfig
@@ -167,7 +170,7 @@ func TestEventStreamOutlivesTheWriteTimeout(t *testing.T) {
 		t.Fatal(err)
 	}
 	srv := httpserver.New(ln.Addr().String(), ts.Handler, httpserver.Timeouts{
-		ReadHeader: time.Second, Read: 200 * time.Millisecond, Write: 200 * time.Millisecond, Idle: time.Second,
+		ReadHeader: timeout, Read: timeout, Write: timeout, Idle: timeout,
 	})
 	go func() { _ = srv.Serve(ln) }()
 	t.Cleanup(func() { _ = srv.Close() })
@@ -189,7 +192,7 @@ func TestEventStreamOutlivesTheWriteTimeout(t *testing.T) {
 
 	// Well past both timeouts, twice over.
 	for _, kind := range []string{"first.change", "second.change"} {
-		time.Sleep(500 * time.Millisecond)
+		time.Sleep(timeout + timeout/2)
 		ts.Bus.Publish(t.Context(), events.Event{Type: kind, Topics: []string{"todos"}})
 		msg := next(t, messages)
 		if msg.event != "change" || !strings.Contains(msg.data, kind) {
@@ -249,6 +252,30 @@ func TestIntegrationsListsWhatIsPlanned(t *testing.T) {
 			}
 			continue
 		}
+		if i.Key == "mealie" {
+			if i.State != "needs_setup" || i.Module != "meals" || !i.CanSync || len(i.MissingEnv) != 1 {
+				t.Errorf("mealie is built: %+v", i)
+			}
+			continue
+		}
+		if i.Key == "seerr" {
+			if i.State != "needs_setup" || i.Module != "movies" || !i.CanSync || len(i.MissingEnv) != 1 {
+				t.Errorf("seerr is built: %+v", i)
+			}
+			continue
+		}
+		if i.Key == "strava" {
+			if i.State != "needs_setup" || i.Module != "fitness" || !i.CanSync || len(i.MissingEnv) != 2 {
+				t.Errorf("strava is built: %+v", i)
+			}
+			continue
+		}
+		if i.Key == "home_assistant" {
+			if i.State != "needs_setup" || i.Module != "house" || !i.CanSync || len(i.MissingEnv) != 1 {
+				t.Errorf("home_assistant is built: %+v", i)
+			}
+			continue
+		}
 		if i.Key == "news_headlines" || i.Key == "stock_prices" {
 			if i.State != "ready" || i.Module != "basics" {
 				t.Errorf("%s is built: %+v", i.Key, i)
@@ -263,7 +290,7 @@ func TestIntegrationsListsWhatIsPlanned(t *testing.T) {
 			t.Errorf("%s: state %q, module %q, detail %q", i.Key, i.State, i.Module, i.Detail)
 		}
 	}
-	want := []string{"google_calendar", "ynab", "news_headlines", "stock_prices", "immich", "home_assistant", "gmail", "actual", "strava", "plex_seerr", "voice", "authentik"}
+	want := []string{"google_calendar", "mealie", "home_assistant", "seerr", "strava", "ynab", "news_headlines", "stock_prices", "immich", "gmail", "actual", "plex", "voice", "authentik"}
 	if !slices.Equal(keys, want) {
 		t.Fatalf("keys %v", keys)
 	}
@@ -317,27 +344,9 @@ func TestOpenAPIDocumentIsServed(t *testing.T) {
 	}
 }
 
-// syncBuffer is a log a test reads while the server is still writing it.
-type syncBuffer struct {
-	mu sync.Mutex
-	b  bytes.Buffer
-}
-
-func (s *syncBuffer) Write(p []byte) (int, error) {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	return s.b.Write(p)
-}
-
-func (s *syncBuffer) String() string {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	return s.b.String()
-}
-
 func TestEveryRequestHasAnIDThatIsInTheLog(t *testing.T) {
 	t.Parallel()
-	var out syncBuffer
+	var out apitest.LogBuffer
 	env := apitest.Start(t, func(p apitest.Parts) http.Handler {
 		return New(Deps{Home: p.Home, Modules: p.Modules, Auth: p.Auth}).Handler()
 	}, apitest.WithLog(slog.New(slog.NewTextHandler(&out, nil))))
@@ -347,9 +356,10 @@ func TestEveryRequestHasAnIDThatIsInTheLog(t *testing.T) {
 	if len(id) != 12 {
 		t.Fatalf("X-Request-Id %q", id)
 	}
-	if line := out.String(); !strings.Contains(line, "request_id="+id) || !strings.Contains(line, "path=/api/v1/people") {
-		t.Fatalf("no request line with id %s in: %s", id, line)
-	}
+	// The request line is written after the response is sent.
+	out.WaitFor(t, "a request line with id "+id, func(log string) bool {
+		return strings.Contains(log, "request_id="+id) && strings.Contains(log, "path=/api/v1/people")
+	})
 	other := apitest.Do(t, env.AsDevice(t), http.MethodGet, "/api/v1/people", nil)
 	if other.Header.Get("X-Request-Id") == id {
 		t.Fatal("two requests share an id")

@@ -19,7 +19,9 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/url"
+	"regexp"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -63,7 +65,10 @@ type Env struct {
 	Src *home.Sources
 
 	family  []store.Person
-	devices int
+	cfg     config
+	serve   func(Parts) http.Handler
+	address string        // the database's, for a twin
+	devices *atomic.Int64 // counts the devices and tokens made, shared with the twin (their names are rows in one database); tests may make them in parallel
 }
 
 // Parts is what a server is built from, handed to whoever builds it.
@@ -79,6 +84,8 @@ type config struct {
 	log     *slog.Logger
 	secrets outside.Secrets
 	routes  map[string]string
+	sealKey string
+	timeout time.Duration
 }
 
 // Option adjusts an Env before its server is built.
@@ -115,18 +122,30 @@ func WithOutside(realAddress, fake string) Option {
 	}
 }
 
+// WithOutsideTimeout shortens how long a call to an outside system is held
+// to, so a test of a system that never answers does not wait the real limit.
+func WithOutsideTimeout(d time.Duration) Option {
+	return func(c *config) { c.timeout = d }
+}
+
 // realSystems are the outside addresses the server's own modules call. Each
 // answers 503 at once unless a test routes it to a fake (WithOutside), which
 // replaces it. A new integration's address belongs here.
 var realSystems = []string{
 	"https://api.ynab.com", "https://app.ynab.com",
-	"https://accounts.google.com", "https://oauth2.googleapis.com", "https://www.googleapis.com",
+	"https://accounts.google.com", "https://oauth2.googleapis.com", "https://www.googleapis.com", "https://www.strava.com",
 	"https://feeds.npr.org", "https://feeds.bbci.co.uk", "https://www.pbs.org",
 	"https://query1.finance.yahoo.com", "https://query2.finance.yahoo.com",
 }
 
 // SealKey is the INTEGRATIONS_SEAL_KEY every test server is started with.
 const SealKey = "dGVzdC1zZWFsLWtleS10ZXN0LXNlYWwta2V5LTEyMzQ="
+
+// WithSealKey starts the server with another INTEGRATIONS_SEAL_KEY in
+// place of SealKey; "" starts it with none, so nothing can be sealed.
+func WithSealKey(key string) Option {
+	return func(c *config) { c.sealKey = key }
+}
 
 // WithLog sends what the server logs somewhere a test can read it. Left
 // out, the logs are discarded.
@@ -138,15 +157,27 @@ func WithLog(log *slog.Logger) Option {
 // the handler; moduletest.New passes the real server's.
 func Start(t *testing.T, serve func(Parts) http.Handler, opts ...Option) *Env {
 	t.Helper()
-	cfg := config{log: slog.New(slog.DiscardHandler)}
+	cfg := config{log: slog.New(slog.DiscardHandler), sealKey: SealKey}
 	for _, opt := range opts {
 		opt(&cfg)
 	}
 	clk := clock.Fixed(Now)
-	db := storetest.OpenAt(t, clk)
+	db, address := storetest.OpenAtWithURL(t, clk)
+	return build(t, serve, cfg, clk, db, address)
+}
+
+// build is one server over db: its own bus, outside runtime, modules and
+// auth, sharing only the clock and the database. Start makes the first;
+// Twin makes the rest.
+func build(t *testing.T, serve func(Parts) http.Handler, cfg config, clk *clock.Manual, db *store.DB, address string) *Env {
+	t.Helper()
 	bus := events.NewBus(clk, cfg.log)
 	src := &home.Sources{}
-	runtime, err := outside.NewRuntime("test", SealKey)
+	var opts []outside.Option
+	if cfg.timeout > 0 {
+		opts = append(opts, outside.ShortTimeout(t, cfg.timeout))
+	}
+	runtime, err := outside.NewRuntime("test", cfg.sealKey, opts...)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -179,7 +210,37 @@ func Start(t *testing.T, serve func(Parts) http.Handler, opts ...Option) *Env {
 
 	srv := httptest.NewServer(serve(Parts{Home: set.Deps(), Modules: set, Auth: authSvc}))
 	t.Cleanup(srv.Close)
-	return &Env{URL: srv.URL, DB: db, Clock: clk, Bus: bus, Auth: authSvc, Modules: set, Src: src}
+	return &Env{
+		URL: srv.URL, DB: db, Clock: clk, Bus: bus, Auth: authSvc, Modules: set, Src: src,
+		cfg: cfg, serve: serve, address: address, devices: &atomic.Int64{},
+	}
+}
+
+// Twin starts a second whole server over the same database, as a second copy
+// of the app would run beside the first. It shares the database (its own
+// pool on it), the clock (move it once, both move) and the options the
+// first was started with. It has its own bus, outside runtime, modules,
+// auth, sources and listener, so nothing in memory is shared: a row written
+// through one is read through the other, an event published on one is not
+// heard on the other. Clients made from the twin (AsParent, AsDevice) talk
+// to the twin.
+//
+// Only a test that calls Twin pays for it: one more pool and one more
+// listener. Cleanup closes the twin's pool before the database is dropped.
+func (ts *Env) Twin(t *testing.T) *Env {
+	t.Helper()
+	db, err := store.Open(t.Context(), ts.address, ts.cfg.log, ts.Clock)
+	if err != nil {
+		t.Fatalf("open the twin's pool: %v", err)
+	}
+	// Registered after the database's drop, so it runs before it.
+	t.Cleanup(db.Close)
+	twin := build(t, ts.serve, ts.cfg, ts.Clock, db, ts.address)
+	twin.devices = ts.devices
+	// The family is the database's: made once, here, and handed on, so either
+	// copy asking gets the same people and nothing seeds twice.
+	twin.family = ts.People(t)
+	return twin
 }
 
 // People returns the sample family (Alex and Jo, parents; Fi and
@@ -233,14 +294,14 @@ func (ts *Env) Anonymous() *Client {
 // signed in.
 func (ts *Env) AsDevice(t *testing.T) *Client {
 	t.Helper()
-	ts.devices++
+	n := ts.devices.Add(1)
 	added, code, err := ts.Auth.DeviceAdd(t.Context(), store.DeviceParams{
-		Name: fmt.Sprintf("Test device %d", ts.devices), Kind: "wall",
+		Name: fmt.Sprintf("Test device %d", n), Kind: "wall",
 	})
 	if err != nil {
 		t.Fatal(err)
 	}
-	device, token, err := ts.Auth.EnrolDevice(t.Context(), code, false)
+	device, token, err := ts.Auth.EnrollDevice(t.Context(), code, false)
 	if err != nil || device.ID != added.ID {
 		t.Fatal(err)
 	}
@@ -270,11 +331,26 @@ func (ts *Env) AsParent(t *testing.T) *Client {
 	return ts.AsPerson(t, ts.Person(t, "Alex").ID)
 }
 
+// ParentPIN is the PIN AsParentWithPIN gives Alex.
+const ParentPIN = "73918264"
+
+// AsParentWithPIN is AsParent sending a parent's PIN with every request, as
+// a write that needs one (settings that change an integration's address, a
+// typed key) is made at an enrolled screen.
+func (ts *Env) AsParentWithPIN(t *testing.T) *Client {
+	t.Helper()
+	alex := ts.Person(t, "Alex")
+	if err := ts.Auth.SetPIN(t.Context(), alex.ID, ParentPIN); err != nil {
+		t.Fatal(err)
+	}
+	return ts.AsPerson(t, alex.ID).With(auth.ParentPINHeader, ParentPIN)
+}
+
 // AsService returns a client holding a new service token with the scope.
 func (ts *Env) AsService(t *testing.T, scope string) *Client {
 	t.Helper()
-	ts.devices++
-	_, secret, err := ts.Auth.APITokenAdd(t.Context(), fmt.Sprintf("Test token %d", ts.devices), scope)
+	n := ts.devices.Add(1)
+	_, secret, err := ts.Auth.APITokenAdd(t.Context(), fmt.Sprintf("Test token %d", n), scope)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -452,6 +528,7 @@ func WantStatus(t *testing.T, resp *http.Response, want int) {
 // Problem is the body of an error answer.
 type Problem struct {
 	Status int    `json:"status"`
+	Type   string `json:"type"`
 	Detail string `json:"detail"`
 	Errors []struct {
 		Message  string `json:"message"`
@@ -498,4 +575,34 @@ func (ts *Env) Seeded(t *testing.T) {
 		t.Fatal(err)
 	}
 	ts.family = family
+}
+
+// HoldsValue reports whether text has value standing on its own. A log is
+// full of digits and hex (a timestamp's nanoseconds, a duration, a request
+// id), and a short needle such as 4500 turns up in them by chance. A value
+// that leaks is a value of its own, so a match that runs into more digits or
+// hex on either side is not it. Use it for any test that looks for a PIN, a
+// code or an amount in a log or a dump.
+func HoldsValue(text, value string) bool {
+	return regexp.MustCompile(`(^|[^0-9a-fA-F])` + regexp.QuoteMeta(value) + `([^0-9a-fA-F]|$)`).MatchString(text)
+}
+
+// HoldsAmount reports whether text has an amount of money, given in
+// milliunits, standing on its own in any form a log could carry it: the
+// milliunits (93210), the decimal (93.21 and 93.2).
+func HoldsAmount(text string, milliunits int64) bool {
+	forms := []string{
+		fmt.Sprintf("%d", milliunits),
+		fmt.Sprintf("%d.%02d", milliunits/1000, milliunits%1000/10),
+		strings.TrimRight(fmt.Sprintf("%d.%03d", milliunits/1000, milliunits%1000), "0"),
+	}
+	for _, f := range forms {
+		if strings.HasSuffix(f, ".") {
+			continue
+		}
+		if HoldsValue(text, f) {
+			return true
+		}
+	}
+	return false
 }

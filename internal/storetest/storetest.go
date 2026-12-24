@@ -55,6 +55,13 @@ func OpenAt(t *testing.T, clk clock.Clock) *store.DB {
 	return db
 }
 
+// OpenAtWithURL is OpenAt that also gives the address of the database, for
+// a test that opens a second pool on it (apitest's Twin).
+func OpenAtWithURL(t *testing.T, clk clock.Clock) (db *store.DB, address string) {
+	t.Helper()
+	return openScratch(t, clk, template(t))
+}
+
 // OpenWithURL is Open that also gives the address of the database, for a test
 // that starts the whole app against it (app.New takes an address).
 func OpenWithURL(t *testing.T) (db *store.DB, address string) {
@@ -314,7 +321,7 @@ func openScratch(t *testing.T, clk clock.Clock, from string) (db *store.DB, addr
 	}
 
 	t.Cleanup(func() {
-		// t.Context() is already cancelled by the time cleanups run.
+		// t.Context() is already canceled by the time cleanups run.
 		ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 		defer cancel()
 		c, err := pgx.Connect(ctx, admin)

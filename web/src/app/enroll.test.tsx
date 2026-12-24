@@ -2,7 +2,7 @@ import { screen, waitFor, within } from '@testing-library/react';
 import { useLocation } from 'react-router';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { refuse, renderUi, stubApi } from '@/test/renderUi';
-import { health, personList, session } from '@/test/wireFixtures';
+import { board, health, moduleList, personList, session } from '@/test/wireFixtures';
 import { App } from './App';
 
 const TOKEN = 'inert-enroll-token';
@@ -19,10 +19,11 @@ function Address() {
 
 /**
 A server that enrolls this browser for `TOKEN` and for nothing else, and
-says who the screen is: nobody before, the wall after.
+says who the screen is: nobody before, the wall after (or from the start,
+`isEnrolledAlready`).
 */
-function server() {
-  let isEnrolled = false;
+function server({ isEnrolledAlready = false } = {}) {
+  let isEnrolled = isEnrolledAlready;
   const sent: string[] = [];
   stubApi({
     'GET /session': () =>
@@ -38,11 +39,11 @@ function server() {
       return undefined;
     },
     'GET /health': () => health({ version: 'v0.0.0' }),
-    'GET /modules': () => ({ modules: [] }),
+    'GET /modules': () => moduleList(),
     'GET /people': () => personList(),
     'GET /themes': () => ({ active: 'everyday', shown: '', themes: [] }),
     'GET /notices': () => ({ notices: [] }),
-    'GET /boards/{key}': () => refuse(404, 'Nobody has arranged this board.'),
+    'GET /boards/{key}': () => board(),
   });
   return { sent };
 }
@@ -126,7 +127,7 @@ describe('the enroll link', () => {
 
 describe('the start', () => {
   it('opens the wall', async () => {
-    server();
+    server({ isEnrolledAlready: true });
     open('/');
     await waitFor(() => {
       expect(address()).toHaveTextContent(/^\/today$/);

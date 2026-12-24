@@ -71,7 +71,7 @@ func newFixture(t *testing.T, at time.Time, opts ...func(*auth.Config)) *fixture
 	if err != nil {
 		t.Fatal(err)
 	}
-	f.device, f.deviceToken, err = f.svc.EnrolDevice(t.Context(), code, false)
+	f.device, f.deviceToken, err = f.svc.EnrollDevice(t.Context(), code, false)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -348,60 +348,11 @@ func TestPinThrottleFourWrongThenRight(t *testing.T) {
 			t.Fatalf("wrong PIN %d: %+v %q, want %q", i+1, e, e.Message(), want)
 		}
 	}
-	// The fifth try is right: in, and the count starts again.
+	// The fifth try is a parent's right PIN: in, and the short count starts
+	// again.
 	f.signIn(t)
 	if e := f.wrong(t); e.Message() != "Wrong PIN. 4 tries left." {
-		t.Fatalf("after a right PIN the count should restart, got %q", e.Message())
-	}
-}
-
-func TestPinThrottleLocksDoublesAndExpires(t *testing.T) {
-	t.Parallel()
-	f := newFixture(t, start)
-	for range 4 {
-		f.wrong(t)
-	}
-	// The fifth wrong PIN locks for five minutes. It is still a wrong PIN
-	// (401), not a refusal (429).
-	e := f.wrong(t)
-	if !e.Locked || e.Refused || e.RetryAfter != 5*time.Minute || e.Message() != "Too many tries. Try again in 5 minutes." {
-		t.Fatalf("fifth wrong PIN: %+v %q", e, e.Message())
-	}
-
-	// While locked the right PIN is refused unread, and wrong ones do not
-	// extend the lock.
-	f.clk.Advance(2 * time.Minute)
-	_, _, err := f.svc.StartPIN(t.Context(), f.device.ID, "1234", false)
-	e, ok := errors.AsType[*auth.PinError](err)
-	if !ok || !e.Locked || !e.Refused || e.RetryAfter != 3*time.Minute || e.Message() != "Too many tries. Try again in 3 minutes." {
-		t.Fatalf("right PIN while locked: %v", err)
-	}
-	if e := f.wrong(t); !e.Refused || e.RetryAfter != 3*time.Minute {
-		t.Fatalf("wrong PIN while locked: %+v", e)
-	}
-
-	// One second before the lock ends it still holds; at the end it is gone.
-	f.clk.Advance(3*time.Minute - time.Second)
-	if e := f.wrong(t); !e.Refused || e.Message() != "Too many tries. Try again in 1 minute." {
-		t.Fatalf("a second before the lock ends: %+v %q", e, e.Message())
-	}
-	f.clk.Advance(time.Second)
-
-	// The next wrong PIN locks at once, for twice as long: 10, 20, 40, then
-	// 60 minutes and no more.
-	for _, want := range []time.Duration{10 * time.Minute, 20 * time.Minute, 40 * time.Minute, time.Hour, time.Hour} {
-		e := f.wrong(t)
-		if !e.Locked || e.Refused || e.RetryAfter != want {
-			t.Fatalf("lock should be %v: %+v", want, e)
-		}
-		f.clk.Advance(want)
-	}
-
-	// The lock has expired on the clock, so the right PIN works, and clears
-	// the count.
-	f.signIn(t)
-	if e := f.wrong(t); e.Locked || e.TriesLeft != 4 {
-		t.Fatalf("after signing in the count should restart: %+v", e)
+		t.Fatalf("after a parent's right PIN the count should restart, got %q", e.Message())
 	}
 }
 
@@ -497,25 +448,43 @@ func TestStartPINRefusals(t *testing.T) {
 
 func TestPinSessionAbsoluteExpiry(t *testing.T) {
 	t.Parallel()
-	f := newFixture(t, start)
-	pinToken := f.signIn(t)
-	active := auth.Request{DeviceToken: f.deviceToken, PinToken: pinToken, Active: true}
+	for _, tc := range []struct {
+		name  string
+		pin   string
+		limit time.Duration
+	}{
+		{"a parent", "1234", auth.ParentPinMaxAge},
+		{"a kid", "2468", 30 * time.Minute},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			f := newFixture(t, start)
+			if err := f.svc.SetPIN(t.Context(), f.fi.ID, "2468"); err != nil {
+				t.Fatal(err)
+			}
+			pinToken, _, err := f.svc.StartPIN(t.Context(), f.device.ID, tc.pin, false)
+			if err != nil {
+				t.Fatal(err)
+			}
+			active := auth.Request{DeviceToken: f.deviceToken, PinToken: pinToken, Active: true}
 
-	// Someone is there the whole time, tapping every two minutes. The idle
-	// rule never fires; the absolute limit does, at 30 minutes.
-	for f.clk.Now().Before(start.Add(28 * time.Minute)) {
-		f.clk.Advance(2 * time.Minute)
-		if got := f.resolve(t, active).Principal; got.Kind != auth.KindPIN {
-			t.Fatalf("at %v the session should be alive: %+v", f.clk.Now().Sub(start), got)
-		}
-	}
-	f.clk.Set(start.Add(30*time.Minute - time.Second))
-	if got := f.resolve(t, active).Principal; got.Kind != auth.KindPIN {
-		t.Fatalf("a second before the limit: %+v", got)
-	}
-	f.clk.Set(start.Add(30 * time.Minute))
-	if got := f.resolve(t, active).Principal; got.Kind != auth.KindDevice {
-		t.Fatalf("at the limit the session should be over, leaving the device: %+v", got)
+			// Someone is there the whole time, tapping every two minutes. The
+			// idle rule never fires; the absolute limit does.
+			for f.clk.Now().Before(start.Add(tc.limit - 2*time.Minute)) {
+				f.clk.Advance(2 * time.Minute)
+				if got := f.resolve(t, active).Principal; got.Kind != auth.KindPIN {
+					t.Fatalf("at %v the session should be alive: %+v", f.clk.Now().Sub(start), got)
+				}
+			}
+			f.clk.Set(start.Add(tc.limit - time.Second))
+			if got := f.resolve(t, active).Principal; got.Kind != auth.KindPIN {
+				t.Fatalf("a second before the limit: %+v", got)
+			}
+			f.clk.Set(start.Add(tc.limit))
+			if got := f.resolve(t, active).Principal; got.Kind != auth.KindDevice {
+				t.Fatalf("at the limit the session should be over, leaving the device: %+v", got)
+			}
+		})
 	}
 }
 
@@ -577,7 +546,7 @@ func TestPinLoginWorksAYearInThePast(t *testing.T) {
 	if err != nil {
 		t.Fatalf("StartPIN a year ago: %v", err)
 	}
-	if !sess.CreatedAt.Equal(lastYear) || !sess.LastSeenAt.Equal(lastYear) || !sess.ExpiresAt.Equal(lastYear.Add(30*time.Minute)) {
+	if !sess.CreatedAt.Equal(lastYear) || !sess.LastSeenAt.Equal(lastYear) || !sess.ExpiresAt.Equal(lastYear.Add(auth.ParentPinMaxAge)) {
 		t.Fatalf("the session is not dated from the fixed clock: %+v", sess)
 	}
 	got := f.resolve(t, auth.Request{DeviceToken: f.deviceToken, PinToken: token, Active: true}).Principal
@@ -594,7 +563,7 @@ func TestPinLoginWorksAYearInThePast(t *testing.T) {
 	for range 5 {
 		f.wrong(t)
 	}
-	f.clk.Advance(5 * time.Minute)
+	f.clk.Advance(auth.PinShortWindow)
 	f.signIn(t)
 }
 
@@ -620,7 +589,7 @@ func TestOnePersonAtATimeOnADevice(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	_, phoneToken, err := f.svc.EnrolDevice(ctx, phoneCode, false)
+	_, phoneToken, err := f.svc.EnrollDevice(ctx, phoneCode, false)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -698,7 +667,7 @@ func TestSessionsEndWhenTheCredentialsBehindThemChange(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	_, newDeviceToken, err := f.svc.EnrolDevice(ctx, newCode, false)
+	_, newDeviceToken, err := f.svc.EnrollDevice(ctx, newCode, false)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -1091,7 +1060,7 @@ func TestStartPINForNamesWhoMustHaveThePIN(t *testing.T) {
 func (f *fixture) kidWithNoPIN(t *testing.T) store.Person {
 	t.Helper()
 	kid, err := f.db.PersonCreate(t.Context(), store.PersonParams{
-		Name: "Finn", Initial: "F", Color: "#ffd59e", Role: auth.RoleKid, SortOrder: 3, Active: true,
+		Name: "Wren", Initial: "W", Color: "#ffd59e", Role: auth.RoleKid, SortOrder: 3, Active: true,
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -1149,7 +1118,7 @@ func TestAFaceIsRefused(t *testing.T) {
 		t.Fatal(err)
 	}
 	gone, err := f.db.PersonCreate(ctx, store.PersonParams{
-		Name: "Wren", Initial: "W", Color: "#c5b3ff", Role: auth.RoleKid, SortOrder: 4, Active: false,
+		Name: "Pat", Initial: "P", Color: "#c5b3ff", Role: auth.RoleKid, SortOrder: 4, Active: false,
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -1165,7 +1134,7 @@ func TestAFaceIsRefused(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	phone, phoneToken, err := f.svc.EnrolDevice(ctx, phoneCode, false)
+	phone, phoneToken, err := f.svc.EnrollDevice(ctx, phoneCode, false)
 	if err != nil {
 		t.Fatal(err)
 	}

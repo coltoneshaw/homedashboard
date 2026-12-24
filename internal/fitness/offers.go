@@ -1,0 +1,86 @@
+package fitness
+
+import (
+	"context"
+	"errors"
+	"fmt"
+
+	"github.com/coltoneshaw/homedashboard/internal/home"
+	"github.com/coltoneshaw/homedashboard/internal/quantity"
+)
+
+const (
+	offerMiles    = ID + ".miles"
+	offerWorkouts = ID + ".workouts"
+)
+
+// GoalOffers are the numbers of the module's that can become goals: the miles
+// a person ran and the days they worked out. Each is one number per person.
+//
+// Training is health-like and a person's own, so both are for the parents
+// alone and the platform refuses to make a goal from them that anyone else
+// sees (AudienceLocked): a person a parent has not shown to the family can
+// never reach it through a goal tile.
+func (s *Service) GoalOffers() []home.GoalOffer {
+	return []home.GoalOffer{{
+		Key:       offerMiles,
+		Label:     "Miles run",
+		Blurb:     "Adds up the miles of every run a person logs.",
+		Shape:     home.GoalShapeTotal,
+		Direction: home.GoalAtLeast,
+		Counting:  home.GoalCountSum,
+		Unit:      home.GoalUnit{Kind: "distance", Label: "miles", Decimals: 2, Step: quantity.Quantity(10)},
+		For:       []string{home.GoalForPeople},
+		Hand:      home.GoalHandBeside,
+		// A run typed by hand and the same run from Strava are one run: within
+		// a tenth of a mile, as the sync takes them.
+		Match:    home.GoalMatch{Within: quantity.Quantity(100)},
+		Audience: home.GoalAudienceParents, AudienceLocked: true,
+		Read: s.readMiles,
+	}, {
+		Key:       offerWorkouts,
+		Label:     "Days worked out",
+		Blurb:     "Counts the days a person logs a run or a lift.",
+		Shape:     home.GoalShapeTotal,
+		Direction: home.GoalAtLeast,
+		Counting:  home.GoalCountDays,
+		Unit:      home.GoalUnit{Kind: "count", Label: "workouts", Step: quantity.Whole(1)},
+		For:       []string{home.GoalForPeople},
+		Hand:      home.GoalHandBeside,
+		Audience:  home.GoalAudienceParents, AudienceLocked: true,
+		Read: s.readWorkouts,
+	}}
+}
+
+// readMiles answers one reading for each run of the people asked for in the
+// range, valued in miles and named by the run's own id, which stays the same
+// on every read.
+func (s *Service) readMiles(ctx context.Context, ask home.GoalAsk) (home.GoalAnswer, error) {
+	return s.read(ctx, ask, kindRun, func(r reading) quantity.Quantity {
+		// A hundredth of a mile is ten thousandths of a unit.
+		return quantity.Quantity(*r.HundredthMiles) * 10
+	})
+}
+
+// readWorkouts answers one reading for each workout of the people asked for
+// in the range; Goals counts the days.
+func (s *Service) readWorkouts(ctx context.Context, ask home.GoalAsk) (home.GoalAnswer, error) {
+	return s.read(ctx, ask, "", func(reading) quantity.Quantity { return quantity.Whole(1) })
+}
+
+func (s *Service) read(ctx context.Context, ask home.GoalAsk, kind string, value func(reading) quantity.Quantity) (home.GoalAnswer, error) {
+	if ask.To.Sub(ask.From) >= home.GoalAskMaxDays {
+		return home.GoalAnswer{}, errors.New("fitness: read: range too long")
+	}
+	rows, err := listReadings(ctx, s.deps.DB, ask.People, kind, ask.From, ask.To)
+	if err != nil {
+		return home.GoalAnswer{}, fmt.Errorf("fitness: read: %w", err)
+	}
+	answer := home.GoalAnswer{State: home.GoalSourceState{State: home.GoalSourceOK}}
+	for _, r := range rows {
+		answer.Readings = append(answer.Readings, home.GoalReading{
+			Ref: fmt.Sprintf("workout:%d", r.ID), On: r.Day, Value: value(r), PersonID: r.PersonID,
+		})
+	}
+	return answer, nil
+}

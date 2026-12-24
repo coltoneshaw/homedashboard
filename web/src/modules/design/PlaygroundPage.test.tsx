@@ -2,9 +2,10 @@ import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it } from 'vitest';
 import type { BoardItem } from '@/lib/wire';
-import { Board, useBoardLayout } from '@/shared/board';
+import { Board, useBoardLayout, useFamily } from '@/shared/board';
+import { Text } from '@/shared/ds';
 import { renderUi, stubApi } from '@/test/renderUi';
-import { board, moneyBudget, person, session } from '@/test/wireFixtures';
+import { board, moduleList, moneyBudget, person, session } from '@/test/wireFixtures';
 import { PlaygroundPage } from './PlaygroundPage';
 
 // No wait between steps: each click is one tick, not a timer.
@@ -45,10 +46,10 @@ describe('PlaygroundPage', () => {
     stubApi({ 'GET /boards/{key}': () => board({ canArrange: true }) });
   });
 
-  it('starts with one of each tile a parent fills in', () => {
+  it('starts with one of each tile a parent fills in', async () => {
     renderUi(<PlaygroundPage />, { route: '/design/widgets' });
     expect(screen.getByRole('heading', { name: 'Widget playground' })).toBeVisible();
-    expect(screen.getByText('Press Arrange.')).toBeVisible();
+    expect(await screen.findByText('Press Arrange.')).toBeVisible();
     expect(screen.getByText('until the camping trip')).toBeVisible();
     expect(screen.getByText('read this year')).toBeVisible();
     expect(screen.getByRole('img', { name: 'Swimming lessons: 60 percent' })).toBeVisible();
@@ -75,16 +76,16 @@ describe('PlaygroundPage', () => {
   it('sets the size of the grid on a picture of it', async () => {
     renderUi(<PlaygroundPage />, { route: '/design/widgets' });
     await user.click(await screen.findByRole('button', { name: 'Arrange' }));
-    await user.click(screen.getByRole('button', { name: /^More/ }));
+    await user.click(screen.getByRole('button', { name: /^More(:|$)/ }));
     await user.click(await screen.findByRole('menuitem', { name: 'Grid size: 6 across, 3 down' }));
     const picker = await screen.findByRole('dialog', { name: 'Size of the grid' });
     expect(within(picker).getByRole('button', { name: '6 across, 3 down' })).toBePressed();
     await user.click(within(picker).getByRole('button', { name: '7 across, 4 down' }));
-    await user.click(await screen.findByRole('button', { name: /^More/ }));
+    await user.click(await screen.findByRole('button', { name: /^More(:|$)/ }));
     await user.click(await screen.findByRole('menuitem', { name: 'Grid size: 7 across, 4 down' }));
     // A board can also be on no grid at all, its rows sharing the screen.
     await user.click(await screen.findByRole('button', { name: 'No grid' }));
-    await user.click(await screen.findByRole('button', { name: /^More/ }));
+    await user.click(await screen.findByRole('button', { name: /^More(:|$)/ }));
     expect(await screen.findByRole('menuitem', { name: 'Grid size: none' })).toBeVisible();
   });
 
@@ -134,8 +135,8 @@ describe('PlaygroundPage', () => {
   it('links a tile to any number the server sends this reader, on any board', async () => {
     stubApi({ 'GET /money/budget': () => moneyBudget() });
     renderUi(<AnyBoard />);
-    await user.click(screen.getByRole('button', { name: 'Swimming lessons' }));
-    await user.click(screen.getByRole('button', { name: 'Settings for Swimming lessons' }));
+    await user.click(await screen.findByRole('button', { name: 'Swimming lessons' }));
+    await user.click(await screen.findByRole('button', { name: 'Settings for Swimming lessons' }));
     const panel = await screen.findByRole('dialog');
     await user.selectOptions(
       await within(panel).findByRole('combobox', { name: 'Linked to' }),
@@ -173,16 +174,16 @@ describe('PlaygroundPage', () => {
   });
 });
 
-// The made-up family: Alex and Jo are parents with PINs, Finn and Wren are
+// The made-up family: Alex and Jo are parents with PINs, Fi and Wren are
 // kids without.
 const ALEX = 11;
-const FINN = 13;
+const FI = 13;
 const family = [
   person({ id: ALEX, name: 'Alex', initial: 'A', color: '#9ec9ff', role: 'parent', leftCount: 0 }),
   person({ id: 12, name: 'Jo', initial: 'J', color: '#ffb3d4', role: 'parent', leftCount: 0 }),
   person({
-    id: FINN,
-    name: 'Finn',
+    id: FI,
+    name: 'Fi',
     initial: 'F',
     color: '#9be7b8',
     role: 'kid',
@@ -199,6 +200,12 @@ const family = [
     leftCount: 0,
   }),
 ];
+
+// Says whether the server has named the family yet.
+function FamilySource() {
+  const family = useFamily();
+  return <Text>{family.status === 'ready' ? 'Family from the server' : 'No family yet'}</Text>;
+}
 
 const THING = 'design.thing.1';
 const TEMPLATE = 'design.thing.template';
@@ -228,29 +235,36 @@ function playground({
     'GET /people': () => ({ people: family }),
     'GET /themes': () => ({ active: 'everyday', shown: '', themes: [] }),
     'GET /notices': () => ({ notices: [] }),
-    'GET /modules': () => ({
-      modules: [
-        {
-          id: 'money',
-          name: 'Money',
-          about: '',
-          isEnabled: isMoneyOn,
-          isCore: false,
-          pages: ['/money'],
-        },
-      ],
-    }),
+    'GET /modules': () =>
+      moduleList({
+        modules: [
+          {
+            id: 'money',
+            name: 'Money',
+            about: '',
+            isEnabled: isMoneyOn,
+            isCore: false,
+            pages: ['/money'],
+          },
+        ],
+      }),
     'GET /money/budget': () => moneyBudget({ categories: [] }),
     'GET /boards/{key}': ({ path }) => {
       const key = path['key'] ?? '';
       const items = stored.get(key);
-      return { key, isArranged: items !== undefined, items: items ?? [], canArrange };
+      return {
+        key,
+        isArranged: items !== undefined,
+        items: items ?? [],
+        canArrange,
+        isLocked: false,
+      };
     },
     'PUT /boards/{key}': ({ path, body }) => {
       const key = path['key'] ?? '';
       sent.puts.push({ key, items: body.items });
       stored.set(key, body.items);
-      return { key, isArranged: true, items: body.items, canArrange };
+      return { key, isArranged: true, items: body.items, canArrange, isLocked: false };
     },
     'POST /session/face': ({ body }) => {
       sent.faces.push(body.personId);
@@ -313,7 +327,7 @@ describe('PlaygroundPage, every part together', () => {
     const sent = playground();
     renderUi(<PlaygroundPage />, { route: '/design/widgets' });
     await user.click(await screen.findByRole('button', { name: 'Arrange' }));
-    await user.click(screen.getByRole('button', { name: /^More/ }));
+    await user.click(screen.getByRole('button', { name: /^More(:|$)/ }));
     await user.click(
       await screen.findByRole('menuitem', { name: 'Use this layout for every trip' }),
     );
@@ -374,16 +388,23 @@ describe('PlaygroundPage, every part together', () => {
 
   it('asks who it is, signs a kid in by face, and runs', async () => {
     const sent = playground();
-    renderUi(<PlaygroundPage />, { route: '/design/widgets' });
+    renderUi(
+      <>
+        <PlaygroundPage />
+        <FamilySource />
+      </>,
+      { route: '/design/widgets' },
+    );
+    // The sample family has the same names, so wait for the people the server sent.
+    await screen.findByText('Family from the server');
     const dock = within(screen.getByRole('navigation', { name: 'Screens' }));
-    await dock.findByRole('button', { name: 'Finn' });
     await user.click(screen.getByRole('button', { name: 'Water the plants' }));
     const question = await screen.findByRole('dialog', { name: 'Who is it?' });
-    await user.click(within(question).getByText('Finn'));
-    expect(await screen.findByText('Finn watered the plants')).toBeVisible();
-    expect(sent.faces).toEqual([FINN]);
+    await user.click(within(question).getByText('Fi'));
+    expect(await screen.findByText('Fi watered the plants')).toBeVisible();
+    expect(sent.faces).toEqual([FI]);
     await waitFor(() => {
-      expect(dock.getByRole('button', { name: 'Finn' })).toHaveAttribute('aria-pressed', 'true');
+      expect(dock.getByRole('button', { name: 'Signed in: Fi' })).toBeVisible();
     });
     expect(dock.getByRole('button', { name: 'Done' })).toBeVisible();
   });

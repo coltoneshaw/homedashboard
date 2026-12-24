@@ -277,6 +277,7 @@ func TestTheSettings(t *testing.T) {
 		edit func(*wire.IdleSettings)
 	}{
 		{"no album", func(s *wire.IdleSettings) { s.Album = "" }},
+		{"an album name of only spaces", func(s *wire.IdleSettings) { s.Album = "   " }},
 		{"an album name that is too long", func(s *wire.IdleSettings) { s.Album = strings.Repeat("a", 81) }},
 		{"a slot faster than 5 seconds", func(s *wire.IdleSettings) { s.SlotSeconds = 4 }},
 		{"a slot slower than 300 seconds", func(s *wire.IdleSettings) { s.SlotSeconds = 301 }},
@@ -313,5 +314,66 @@ func TestTheSettings(t *testing.T) {
 	apitest.WantStatus(t, read, http.StatusOK)
 	if got := apitest.Decode[wire.IdleSettings](t, read); got != good {
 		t.Fatalf("read back: %+v", got)
+	}
+}
+
+// The album's name is the thing a parent can hide, so a reader who may not
+// see the album is not sent its name with the settings, on the photos answer
+// or on its own. The pace and the dimming are everyone's.
+func TestTheSettingsLeaveOutAnAlbumTheReaderMayNotSee(t *testing.T) {
+	t.Parallel()
+	for _, c := range []struct {
+		name  string
+		rule  wire.VisibilityInput
+		thing string
+		// who is whether each reader is sent the album's name.
+		parent, fi, wren, wall, readToken, writeToken bool
+	}{
+		{"the album to parents", wire.VisibilityInput{Audience: "parents"}, "idle.album.placeholder", true, false, false, false, false, false},
+		{"the source to parents", wire.VisibilityInput{Audience: "parents"}, "idle.photos", true, false, false, false, false, false},
+		{"the album to Fi", wire.VisibilityInput{Audience: "people"}, "idle.album.placeholder", true, true, false, false, false, false},
+		{"no rule", wire.VisibilityInput{}, "", true, true, true, true, true, true},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			t.Parallel()
+			env := moduletest.New(t, apitest.WithHousehold())
+			pip := env.AsHouseholdKid(t)
+			fi, wren := env.Person(t, "Fi").ID, env.Person(t, "Wren").ID
+			if c.thing != "" {
+				rule := c.rule
+				if rule.Audience == "people" {
+					rule.PersonIDs = []int64{fi}
+				}
+				apitest.WantStatus(t, apitest.Do(t, env.AsParent(t), http.MethodPut, "/api/v1/visibility/"+c.thing, rule), http.StatusOK)
+			}
+			kept := wire.IdleSettings{Album: "placeholder", SlotSeconds: 20, BigSlotMinutes: 10, FadeSeconds: 3, Shuffle: false, DimPercent: 55}
+			apitest.WantStatus(t, apitest.Do(t, env.AsParent(t), http.MethodPut, "/api/v1/idle/settings", kept), http.StatusOK)
+			for who, r := range map[string]struct {
+				client *apitest.Client
+				sees   bool
+			}{
+				"a parent":          {env.AsParent(t), c.parent},
+				"Fi":                {env.AsPerson(t, fi), c.fi},
+				"Wren, a sibling":   {env.AsPerson(t, wren), c.wren},
+				"the bare wall":     {env.AsDevice(t), c.wall},
+				"a household kid":   {pip, c.wren},
+				"a kid locked wall": {env.AsLockedWall(t), c.wall},
+				"a read token":      {env.AsService(t, "read"), c.readToken},
+				"a write token":     {env.AsService(t, "write"), c.writeToken},
+			} {
+				want := kept
+				if !r.sees {
+					want.Album = ""
+				}
+				if got := photosAs(t, r.client).Settings; got != want {
+					t.Errorf("%s, in the photos: %+v, want %+v", who, got, want)
+				}
+				resp := apitest.Do(t, r.client, http.MethodGet, "/api/v1/idle/settings", nil)
+				apitest.WantStatus(t, resp, http.StatusOK)
+				if got := apitest.Decode[wire.IdleSettings](t, resp); got != want {
+					t.Errorf("%s, on their own: %+v, want %+v", who, got, want)
+				}
+			}
+		})
 	}
 }

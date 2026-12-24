@@ -3,6 +3,7 @@ package httpapi
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"net/http"
 
 	"github.com/coltoneshaw/homedashboard/internal/kit"
@@ -11,6 +12,8 @@ import (
 
 	"github.com/coltoneshaw/homedashboard/internal/auth"
 	"github.com/coltoneshaw/homedashboard/internal/home"
+	"github.com/coltoneshaw/homedashboard/internal/modules"
+	"github.com/coltoneshaw/homedashboard/internal/store"
 	"github.com/coltoneshaw/homedashboard/internal/wire"
 )
 
@@ -25,10 +28,12 @@ func (s *Server) registerModules(api huma.API) {
 	huma.Register(api, kit.Op("update-module", http.MethodPut, "/modules/{id}", "Switch a module on or off",
 		"Modules", auth.CapParent,
 		kit.Describe("A module that is off leaves the dock, its pages do not open and its tiles are not drawn. "+
-			"Its data is kept. Today, People and Admin cannot be switched off."), kit.Tells("module.updated", "modules", "todos")), s.updateModule)
+			"Its data is kept. Today, People and Admin cannot be switched off."), kit.Tells("module.updated", "modules", "todos", "people")), s.updateModule)
 	huma.Register(api, kit.Op("get-module-settings", http.MethodGet, "/modules/{id}/settings",
 		"What a parent has set for a module", "Modules", auth.CapWall,
-		kit.Describe("One JSON object whose shape is the module's own. A module nothing has been set for answers `{}`.")),
+		kit.Describe("One JSON object whose shape is the module's own. A module nothing has been set for answers `{}`. "+
+			"A parent is sent all of it; anyone else only the keys the module lists as everyone's, which for most "+
+			"modules is none.")),
 		s.getModuleSettings)
 	huma.Register(api, kit.Op("update-module-settings", http.MethodPut, "/modules/{id}/settings",
 		"Set a module's settings", "Modules", auth.CapParent,
@@ -38,6 +43,12 @@ func (s *Server) registerModules(api huma.API) {
 
 type moduleListOutput struct {
 	Body wire.ModuleList
+}
+
+// listed is whether this build names the module to anyone: a dev-only
+// module is named only by a dev build.
+func (s *Server) listed(m *modules.Module) bool {
+	return !m.DevOnly || s.version == modules.DevVersion
 }
 
 func (s *Server) moduleList(ctx context.Context) (wire.ModuleList, error) {
@@ -50,9 +61,22 @@ func (s *Server) moduleList(ctx context.Context) (wire.ModuleList, error) {
 	if err != nil {
 		return wire.ModuleList{}, err
 	}
+	// Every page and every tied widget is asked about by a page's chain.
+	if err := sight.Prepare(s.mods.SightChains()...); err != nil {
+		return wire.ModuleList{}, err
+	}
 	all := s.mods.All()
-	out := wire.ModuleList{Modules: make([]wire.Module, 0, len(all))}
-	for _, m := range all {
+	// A parent is sent the widgets of a module that is off as well; anyone
+	// else only those of a module that is on, as they are sent only its pages.
+	shown := func(m *modules.Module) bool {
+		return s.listed(m) && (sight.Parent() || moduleOn(*m, switches))
+	}
+	out := wire.ModuleList{Modules: make([]wire.Module, 0, len(all)), Widgets: s.mods.WidgetsFor(sight, shown)}
+	for i := range all {
+		m := &all[i]
+		if !s.listed(m) {
+			continue
+		}
 		enabled, switched := switches[m.ID]
 		each := wire.Module{
 			ID:        m.ID,
@@ -86,7 +110,7 @@ type updateModuleInput struct {
 func (s *Server) updateModule(ctx context.Context, in *updateModuleInput) (*moduleListOutput, error) {
 	m, ok := s.mods.Find(in.ID)
 	if !ok {
-		return nil, huma.Error404NotFound("Not found")
+		return nil, kit.Fail(ctx, s.log, store.ErrNotFound)
 	}
 	if m.Core && !in.Body.IsEnabled {
 		return nil, kit.Fail(ctx, s.log, home.Refused{Msg: m.Name + " cannot be switched off"})
@@ -127,13 +151,49 @@ type moduleSettingsOutput struct {
 func (s *Server) getModuleSettings(ctx context.Context, in *moduleSettingsInput) (*moduleSettingsOutput, error) {
 	m, ok := s.mods.Find(in.ID)
 	if !ok {
-		return nil, huma.Error404NotFound("Not found")
+		return nil, kit.Fail(ctx, s.log, store.ErrNotFound)
 	}
 	settings, err := s.db.ModuleSettings(ctx, m.ID)
 	if err != nil {
 		return nil, kit.Fail(ctx, s.log, err)
 	}
+	sight, err := kit.Sees(ctx, s.db)
+	if err != nil {
+		return nil, kit.Fail(ctx, s.log, err)
+	}
+	if !sight.Parent() {
+		// A module that is switched off lists nothing, as with what else it offers.
+		open := m.OpenSettings
+		if on, err := s.mods.Enabled(ctx, m.ID); err != nil {
+			return nil, kit.Fail(ctx, s.log, err)
+		} else if !on {
+			open = nil
+		}
+		if settings, err = onlyKeys(settings, open); err != nil {
+			return nil, kit.Fail(ctx, s.log, fmt.Errorf("httpapi: module settings: %w", err))
+		}
+	}
 	return &moduleSettingsOutput{Body: wire.ModuleSettings{Settings: settings}}, nil
+}
+
+// onlyKeys is the object with just the named keys: `{}` for none, and for
+// anything that is not an object.
+func onlyKeys(raw json.RawMessage, keys []string) (json.RawMessage, error) {
+	var object map[string]json.RawMessage
+	if err := json.Unmarshal(raw, &object); err != nil {
+		object = nil // not an object: nothing in it is anyone's
+	}
+	kept := make(map[string]json.RawMessage, len(keys))
+	for _, k := range keys {
+		if v, ok := object[k]; ok {
+			kept[k] = v
+		}
+	}
+	out, err := json.Marshal(kept)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
 }
 
 type updateModuleSettingsInput struct {
@@ -146,14 +206,14 @@ func (s *Server) updateModuleSettings(
 ) (*moduleSettingsOutput, error) {
 	m, ok := s.mods.Find(in.ID)
 	if !ok {
-		return nil, huma.Error404NotFound("Not found")
+		return nil, kit.Fail(ctx, s.log, store.ErrNotFound)
 	}
 	if len(in.Body.Settings) > maxModuleSettings {
-		return nil, huma.Error422UnprocessableEntity("the settings are too long")
+		return nil, kit.Fail(ctx, s.log, kit.Invalid("the settings are too long"))
 	}
 	var object map[string]json.RawMessage
 	if err := json.Unmarshal(in.Body.Settings, &object); err != nil || object == nil {
-		return nil, huma.Error422UnprocessableEntity("settings must be a JSON object")
+		return nil, kit.Fail(ctx, s.log, kit.Invalid("settings must be a JSON object"))
 	}
 	if err := s.db.ModuleSettingsSet(ctx, m.ID, in.Body.Settings); err != nil {
 		return nil, kit.Fail(ctx, s.log, err)

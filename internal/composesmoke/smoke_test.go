@@ -22,7 +22,6 @@ import (
 	"fmt"
 	"html"
 	"io"
-	"net"
 	"net/http"
 	"net/http/cookiejar"
 	"net/url"
@@ -30,6 +29,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -51,6 +51,9 @@ type stack struct {
 	setupRe  *regexp.Regexp
 	rootDir  string
 	composes []string
+	// picked says the ports were taken from the kernel, not given, so a
+	// bind error on up may be answered by taking others once.
+	picked bool
 }
 
 func randHex(t *testing.T, n int) string {
@@ -60,17 +63,6 @@ func randHex(t *testing.T, n int) string {
 		t.Fatal(err)
 	}
 	return hex.EncodeToString(b)
-}
-
-func freePort(t *testing.T) string {
-	t.Helper()
-	l, err := net.Listen("tcp", "127.0.0.1:0")
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer l.Close()
-	_, port, _ := net.SplitHostPort(l.Addr().String())
-	return port
 }
 
 func newStack(t *testing.T) *stack {
@@ -87,11 +79,15 @@ func newStack(t *testing.T) *stack {
 		t.Fatalf("project %q does not start with %q: this test never runs in another stack's name", project, projectPrefix)
 	}
 	appPort, mockPort := os.Getenv("COMPOSE_SMOKE_PORT"), os.Getenv("COMPOSE_SMOKE_MOCK_PORT")
-	if appPort == "" {
-		appPort = freePort(t)
-	}
-	if mockPort == "" {
-		mockPort = freePort(t)
+	picked := appPort == "" && mockPort == ""
+	if appPort == "" || mockPort == "" {
+		picked := freePorts(t, 2)
+		if appPort == "" {
+			appPort = picked[0]
+		}
+		if mockPort == "" {
+			mockPort = picked[1]
+		}
 	}
 	if appPort == "8080" || mockPort == "8501" || appPort == mockPort {
 		t.Fatalf("ports %s and %s include a default of the deploy stack or clash", appPort, mockPort)
@@ -107,7 +103,7 @@ func newStack(t *testing.T) *stack {
 		t.Fatal(err)
 	}
 	s := &stack{
-		t: t, project: project, rootDir: root,
+		t: t, project: project, rootDir: root, picked: picked,
 		app:     "http://127.0.0.1:" + appPort,
 		mock:    "http://127.0.0.1:" + mockPort,
 		secrets: []string{password, sealKey},
@@ -122,16 +118,45 @@ func newStack(t *testing.T) *stack {
 	}
 	s.env = append(hostEnv(),
 		"POSTGRES_PASSWORD="+password,
-		"APP_PORT="+appPort, "MOCK_PORT="+mockPort,
-		"PUBLIC_URL="+s.app, "MOCK_PUBLIC_URL="+s.mock,
 		"APP_ENV_FILE="+envFile,
 		"IMAGE="+project+":smoke", "MOCK_IMAGE="+project+"-mock:smoke",
 		"VERSION=smoke",
 	)
+	s.setPorts(appPort, mockPort)
 	t.Cleanup(s.teardown)
 	// A run killed by `go test -timeout` skips Cleanup: say how to remove it.
 	t.Logf("if this run is killed, remove it with: docker compose -p %s down -v --remove-orphans && docker image rm %s:smoke %s-mock:smoke", project, project, project)
 	return s
+}
+
+// setPorts points the stack, and the environment compose reads, at these
+// ports.
+func (s *stack) setPorts(appPort, mockPort string) {
+	s.app, s.mock = "http://127.0.0.1:"+appPort, "http://127.0.0.1:"+mockPort
+	s.env = append(slices.DeleteFunc(s.env, func(kv string) bool {
+		return strings.HasPrefix(kv, "APP_PORT=") || strings.HasPrefix(kv, "MOCK_PORT=") ||
+			strings.HasPrefix(kv, "PUBLIC_URL=") || strings.HasPrefix(kv, "MOCK_PUBLIC_URL=")
+	}), "APP_PORT="+appPort, "MOCK_PORT="+mockPort, "PUBLIC_URL="+s.app, "MOCK_PUBLIC_URL="+s.mock)
+}
+
+// up starts the stack. freePorts closes its listeners before Docker binds,
+// so another process on a shared box can take a port in between: when the
+// ports were picked here and up fails on a bind error, the half-started
+// project is removed and others are picked, once.
+func (s *stack) up(ctx context.Context) {
+	s.t.Helper()
+	args := []string{"up", "-d", "--build", "--wait", "--wait-timeout", "300"}
+	out, err := s.compose(ctx, args...)
+	if err != nil && s.picked && isBindError(out) {
+		s.t.Logf("a picked port was taken before docker bound it; picking again once")
+		_, _ = s.compose(ctx, "down", "-v", "--remove-orphans")
+		again := freePorts(s.t, 2)
+		s.setPorts(again[0], again[1])
+		out, err = s.compose(ctx, args...)
+	}
+	if err != nil {
+		s.t.Fatalf("docker compose up: %v\n%s", err, s.redact(out))
+	}
 }
 
 // hostEnv is what docker needs from the host to find its daemon and nothing
@@ -343,7 +368,7 @@ func TestComposePath(t *testing.T) {
 	// 1. Up with the staging overlay, built from this checkout. --wait holds
 	// until the services are healthy (the database and the app both declare
 	// a health check).
-	s.mustCompose(ctx, "up", "-d", "--build", "--wait", "--wait-timeout", "300")
+	s.up(ctx)
 	s.waitHealthy(ctx)
 	ps := s.mustCompose(ctx, "ps", "--format", "{{.Service}} {{.State}} {{.Health}}")
 	for _, want := range []string{"app running healthy", "db running healthy", "mock running"} {
@@ -477,7 +502,7 @@ func TestComposePath(t *testing.T) {
 			t.Fatalf("%s: the stand-in sent the browser to %q", key, back)
 		}
 		first.want(ctx, 303, "GET", back, nil, nil)
-		if want := s.app + "/admin/integrations?connected=" + key; first.lastLocation != want {
+		if want := s.app + "/admin/integrations?connect=done&integration=" + key; first.lastLocation != want {
 			t.Fatalf("%s: the callback went to %q, want %q", key, first.lastLocation, want)
 		}
 		first.want(ctx, 200, "POST", "/integrations/"+key+"/sync", nil, nil)

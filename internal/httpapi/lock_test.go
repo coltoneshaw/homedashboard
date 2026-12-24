@@ -30,12 +30,10 @@ func TestKidLock(t *testing.T) {
 		apitest.WantStatus(t, resp, http.StatusOK)
 		return apitest.Decode[wire.Session](t, resp)
 	}
-	// A change anyone at the wall may make: putting a notice up.
+	// A change anyone at the wall may make: taking a notice down.
 	change := func(c *apitest.Client) int {
 		t.Helper()
-		return apitest.Do(t, c, http.MethodPost, "/api/v1/notices", wire.NoticeInput{
-			Type: "house.garage", Kind: "standing", Level: "attention", Title: "The garage is open",
-		}).StatusCode
+		return clearNotice(t, c).StatusCode
 	}
 	// signedIn is the wall with that person's PIN session on it.
 	signedIn := func(personID int64) *apitest.Client {
@@ -56,7 +54,7 @@ func TestKidLock(t *testing.T) {
 	if session(wall).IsLocked {
 		t.Fatal("a new screen is locked")
 	}
-	if got := change(wall); got != http.StatusOK {
+	if got := change(wall); got != http.StatusNoContent {
 		t.Fatalf("a change on an unlocked wall: %d", got)
 	}
 
@@ -86,7 +84,7 @@ func TestKidLock(t *testing.T) {
 		t.Fatalf("a child's change on a locked wall: %d, want 423", got)
 	}
 	// ...but a parent's goes through, and so does signing in and out.
-	if got := change(signedIn(alex.ID)); got != http.StatusOK {
+	if got := change(signedIn(alex.ID)); got != http.StatusNoContent {
 		t.Fatalf("a parent's change on a locked wall: %d", got)
 	}
 	apitest.WantStatus(t, apitest.Do(t, wall, http.MethodPost, "/api/v1/session/pin", wire.StartPinSession{PIN: "2468"}),
@@ -111,7 +109,7 @@ func TestKidLock(t *testing.T) {
 	}
 	apitest.WantStatus(t, apitest.Do(t, byFace, http.MethodDelete, "/api/v1/session/pin", nil), http.StatusNoContent)
 	// The lock is this screen's, not the house's.
-	if got := change(other); got != http.StatusOK {
+	if got := change(other); got != http.StatusNoContent {
 		t.Fatalf("a change on another screen: %d", got)
 	}
 	if session(other).IsLocked {
@@ -125,7 +123,7 @@ func TestKidLock(t *testing.T) {
 	if session(wall).IsLocked {
 		t.Fatal("the wall is still locked")
 	}
-	if got := change(wall); got != http.StatusOK {
+	if got := change(wall); got != http.StatusNoContent {
 		t.Fatalf("a change after unlocking: %d", got)
 	}
 

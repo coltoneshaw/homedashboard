@@ -1,0 +1,65 @@
+.line {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--mantine-spacing-xs);
+  width: 100%;
+  min-width: 0;
+  color: var(--wall-text);
+  text-align: left;
+}
+
+/* A pressed line in a list with room is a touch's height. */
+.line[data-press][data-tall] {
+  min-height: var(--wall-touch);
+}
+
+/* A date that matters: the pale band at the top of its day. */
+.line[data-date] {
+  align-items: center;
+  padding: calc(var(--mantine-spacing-xs) / 2) var(--mantine-spacing-xs);
+  border-radius: var(--mantine-radius-sm);
+  background: var(--wall-date);
+}
+
+/* The dots sit on the first line of the words. */
+.mark {
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  min-height: 1.25em;
+}
+
+.words {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.wrap {
+  overflow-wrap: anywhere;
+}
+
+.oneLine {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/*
+A day too narrow for words (the month on a phone): each line is a short bar
+in its person's color, and the day's list has the words.
+*/
+@container (max-width: 5em) {
+  .words {
+    display: none;
+  }
+
+  .line {
+    width: auto;
+  }
+
+  .line[data-date] {
+    padding: 0 calc(var(--mantine-spacing-xs) / 2);
+  }
+}

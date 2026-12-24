@@ -19,7 +19,6 @@ func as(t *testing.T, p auth.Principal) context.Context {
 
 func TestWhoMayActForWhom(t *testing.T) {
 	t.Parallel()
-	const fi, wren = 3, 4
 	callers := map[string]auth.Principal{
 		"the wall":       {Kind: auth.KindDevice, DeviceID: 1},
 		"a parent":       {Kind: auth.KindPIN, PersonID: 1, Role: auth.RoleParent},
@@ -98,15 +97,15 @@ func (p *people) PersonGet(_ context.Context, id int64) (store.Person, error) {
 	return person, nil
 }
 
-// The made-up family: Alex and Jo are parents, Finn and Wren kids; Sam has
+// The made-up family: Alex and Jo are parents, Fi and Wren kids; Sam has
 // left. Nobody has id 99.
-const alex, jo, finn, wren, sam, nobody = 1, 2, 3, 4, 5, 99
+const alex, jo, fi, wren, sam, nobody = 1, 2, 3, 4, 5, 99
 
 func family() *people {
 	return &people{byID: map[int64]store.Person{
 		alex: {ID: alex, Role: auth.RoleParent, Active: true},
 		jo:   {ID: jo, Role: auth.RoleParent, Active: true},
-		finn: {ID: finn, Role: auth.RoleKid, Active: true},
+		fi:   {ID: fi, Role: auth.RoleKid, Active: true},
 		wren: {ID: wren, Role: auth.RoleKid, Active: true},
 		sam:  {ID: sam, Role: auth.RoleKid, Active: false},
 	}}
@@ -123,14 +122,14 @@ func refusedWith(err error, sentence string) bool {
 func TestDoneByIsTheKidWhoeverIsNamed(t *testing.T) {
 	t.Parallel()
 	for name, kid := range map[string]auth.Principal{
-		"finn by pin": {Kind: auth.KindPIN, DeviceID: 1, PersonID: finn, Role: auth.RoleKid},
-		"finn by sso": {Kind: auth.KindSSO, PersonID: finn, Role: auth.RoleKid},
+		"fi by pin": {Kind: auth.KindPIN, DeviceID: 1, PersonID: fi, Role: auth.RoleKid},
+		"fi by sso": {Kind: auth.KindSSO, PersonID: fi, Role: auth.RoleKid},
 	} {
-		for _, named := range []int64{0, finn, wren, alex, sam, nobody} {
+		for _, named := range []int64{0, fi, wren, alex, sam, nobody} {
 			fam := family()
 			doneBy, enteredBy, err := kit.DoneBy(as(t, kid), fam, named)
-			if err != nil || doneBy != finn || enteredBy != finn {
-				t.Errorf("%s naming %d: %d, %d, %v; want finn, finn", name, named, doneBy, enteredBy, err)
+			if err != nil || doneBy != fi || enteredBy != fi {
+				t.Errorf("%s naming %d: %d, %d, %v; want fi, fi", name, named, doneBy, enteredBy, err)
 			}
 			if fam.asked != 0 {
 				t.Errorf("%s naming %d: people were read %d times", name, named, fam.asked)
@@ -155,7 +154,7 @@ func TestDoneByAParentNamesAnyone(t *testing.T) {
 			t.Errorf("%s naming nobody: people were read", name)
 		}
 
-		for _, named := range []int64{alex, jo, finn, wren} {
+		for _, named := range []int64{alex, jo, fi, wren} {
 			doneBy, enteredBy, err := kit.DoneBy(ctx, family(), named)
 			if err != nil || doneBy != named || enteredBy != alex {
 				t.Errorf("%s naming %d: %d, %d, %v; want %d, alex", name, named, doneBy, enteredBy, err, named)
@@ -184,7 +183,7 @@ func TestDoneByRefusesABareScreen(t *testing.T) {
 		"no kind":           {Kind: auth.KindNone},
 		"a pin with no one": {Kind: auth.KindPIN, DeviceID: 1, Role: auth.RoleParent},
 	} {
-		for _, named := range []int64{0, finn, alex, nobody} {
+		for _, named := range []int64{0, fi, alex, nobody} {
 			fam := family()
 			doneBy, enteredBy, err := kit.DoneBy(as(t, caller), fam, named)
 			if !refusedWith(err, "Tap your face first.") || doneBy != 0 || enteredBy != 0 {
@@ -201,7 +200,7 @@ func TestDoneByRefusesAToken(t *testing.T) {
 	t.Parallel()
 	for _, scope := range []string{auth.ScopeRead, auth.ScopeWrite, auth.ScopeAdmin} {
 		token := auth.Principal{Kind: auth.KindService, Scope: scope}
-		for _, named := range []int64{0, finn, alex} {
+		for _, named := range []int64{0, fi, alex} {
 			fam := family()
 			doneBy, enteredBy, err := kit.DoneBy(as(t, token), fam, named)
 			if !errors.Is(err, home.ErrForbidden) || doneBy != 0 || enteredBy != 0 {
@@ -218,7 +217,7 @@ func TestDoneByRefusesASignInLinkedToNoPerson(t *testing.T) {
 	t.Parallel()
 	for _, role := range []string{auth.RoleParent, auth.RoleKid} {
 		unlinked := auth.Principal{Kind: auth.KindSSO, Role: role}
-		for _, named := range []int64{0, finn, alex, sam, nobody} {
+		for _, named := range []int64{0, fi, alex, sam, nobody} {
 			fam := family()
 			doneBy, enteredBy, err := kit.DoneBy(as(t, unlinked), fam, named)
 			if !refusedWith(err, "Link this sign-in to a person in Admin to log.") || doneBy != 0 || enteredBy != 0 {
@@ -228,5 +227,30 @@ func TestDoneByRefusesASignInLinkedToNoPerson(t *testing.T) {
 				t.Errorf("an unlinked %s sign-in naming %d: people were read", role, named)
 			}
 		}
+	}
+}
+
+func TestActivePerson(t *testing.T) {
+	t.Parallel()
+	for _, tc := range []struct {
+		name     string
+		id       int64
+		wantID   int64
+		notFound bool
+	}{
+		{"an active person", fi, fi, false},
+		{"a person who has left", sam, 0, true},
+		{"nobody", nobody, 0, true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			got, err := kit.ActivePerson(t.Context(), family(), tc.id)
+			if errors.Is(err, store.ErrNotFound) != tc.notFound || (err != nil) != tc.notFound {
+				t.Fatalf("error = %v, want not found %v", err, tc.notFound)
+			}
+			if got.ID != tc.wantID {
+				t.Errorf("person %d, want %d", got.ID, tc.wantID)
+			}
+		})
 	}
 }

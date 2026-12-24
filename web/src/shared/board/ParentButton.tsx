@@ -2,7 +2,7 @@ import { IconKey, IconUserCheck } from '@tabler/icons-react';
 import { IconButton } from '@/shared/ds';
 import { useAskParent } from './useAskParent';
 import { useLeave } from './useScreenLock';
-import { useSession, useSessionEnds } from './useSession';
+import { useSession } from './useSession';
 
 /**
 The way a parent says they are here, at the top of every wall screen. What
@@ -14,7 +14,6 @@ someone signed in on their own phone is already who they are.
 */
 export function ParentButton() {
   const session = useSession();
-  useSessionEnds();
   const parent = useAskParent('see what is for the parents');
   const leave = useLeave();
   const here = session.data;

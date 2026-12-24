@@ -1,4 +1,4 @@
-import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { queryOptions, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useChange } from '@/lib/useChange';
 import { api } from '@/lib/api';
 import { qk } from '@/lib/queryKeys';
@@ -11,12 +11,21 @@ template reads none.
 */
 export function useSavedBoard(key: string, { isWanted = true }: { isWanted?: boolean } = {}) {
   return useQuery({
-    queryKey: qk.dashboard.detail(key),
-    queryFn: () => api('GET /boards/{key}', { path: { key } }),
+    ...savedBoardQuery(key),
     enabled: isWanted,
     // A screen with no server behind it (a draft, a test) shows its own layout at once.
     retry: false,
-    staleTime: 30_000,
+  });
+}
+
+/**
+How one board is arranged, as the server keeps it: the read `useSavedBoard`
+runs and the warm pass (`warm.ts`) runs before the board is opened.
+*/
+export function savedBoardQuery(key: string) {
+  return queryOptions({
+    queryKey: qk.dashboard.detail(key),
+    queryFn: () => api('GET /boards/{key}', { path: { key } }),
   });
 }
 
@@ -57,7 +66,15 @@ export function useResetBoard(key: string) {
   return useChange('DELETE /boards/{key}', () => ({ path: { key } }), {
     after: () => {
       client.setQueryData(qk.dashboard.detail(key), (held: Board | undefined) =>
-        held ? { key: held.key, canArrange: held.canArrange, isArranged: false, items: [] } : held,
+        held
+          ? {
+              key: held.key,
+              canArrange: held.canArrange,
+              isLocked: held.isLocked,
+              isArranged: false,
+              items: [],
+            }
+          : held,
       );
     },
   });

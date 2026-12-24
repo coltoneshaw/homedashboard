@@ -1,7 +1,6 @@
 import '@testing-library/jest-dom/vitest';
 import { cleanup, configure } from '@testing-library/react';
 import { afterEach, beforeEach, vi } from 'vitest';
-import { resetSampleStores } from '@/lib/sampleStore';
 
 // findBy and waitFor give up after 1s by default, which a box under load can
 // exceed for a correct test. Headroom only: a passing wait still returns at once.
@@ -45,13 +44,15 @@ beforeEach(() => {
 // element an earlier case left behind and the failure names the wrong test.
 afterEach(async () => {
   cleanup();
-  resetSampleStores();
   // Imported here, not at the top: a setup file's imports load before a test
   // file's vi.mock is in place, and would keep the real module in the cache.
-  const { resetBoards, resetHere, resetNumbersHidden } = await import('@/shared/board');
+  const { resetBoards, resetHere, resetIdle, resetLeaving, resetNumbersHidden } =
+    await import('@/shared/board');
   const { resetTimers } = await import('@/shared/sounds');
   resetBoards();
   resetHere();
+  resetIdle();
+  resetLeaving();
   resetNumbersHidden();
   resetTimers();
   vi.unstubAllGlobals();

@@ -4,10 +4,11 @@ import type { ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Button, PageBar, Text } from '@/shared/ds';
 import { refuse, renderUi, stubApi } from '@/test/renderUi';
-import { person, session } from '@/test/wireFixtures';
+import { moduleList, person, session } from '@/test/wireFixtures';
 import { Page } from './Page';
 import { Screen } from './Screen';
 import { useIdle } from './useIdle';
+import { useFamily } from './useFamily';
 import { useHere } from './useHere';
 import { useSession } from './useSession';
 
@@ -16,14 +17,14 @@ import { useSession } from './useSession';
 
 const SECOND = 1000;
 
-// The made-up family: Alex is a parent with a PIN, Finn a kid without.
+// The made-up family: Alex is a parent with a PIN, Fi a kid without.
 const ALEX = 11;
-const FINN = 13;
+const FI = 13;
 const family = [
   person({ id: ALEX, name: 'Alex', initial: 'A', color: '#9ec9ff', role: 'parent', leftCount: 0 }),
   person({
-    id: FINN,
-    name: 'Finn',
+    id: FI,
+    name: 'Fi',
     initial: 'F',
     color: '#9be7b8',
     role: 'kid',
@@ -37,15 +38,17 @@ const roleOf = (id: number) => family.find((each) => each.id === id)?.role;
 A wall with one session, the way the real server keeps it, and the screen's
 idle seconds as the session says them.
 */
-function wallServer(start: { personId?: number } = {}) {
+function wallServer(start: { personId?: number; deviceKind?: 'wall' | 'browser' } = {}) {
+  const { deviceKind = 'wall', ...rest } = start;
   const wall: { personId?: number | undefined; idleSeconds: number } = {
     idleSeconds: 90,
-    ...start,
+    ...rest,
   };
   const log: string[] = [];
   const who = () => {
     const role = wall.personId === undefined ? undefined : roleOf(wall.personId);
     return session({
+      deviceKind,
       idleSeconds: wall.idleSeconds,
       pinIdleSeconds: 300,
       ...(wall.personId !== undefined &&
@@ -56,7 +59,7 @@ function wallServer(start: { personId?: number } = {}) {
     'GET /session': () => who(),
     'GET /people': () => ({ people: family }),
     'GET /themes': () => ({ active: 'everyday', shown: '', themes: [] }),
-    'GET /modules': () => ({ modules: [] }),
+    'GET /modules': () => moduleList(),
     'GET /notices': () => ({ notices: [] }),
     'POST /session/pin': ({ body }) => {
       log.push(`pin ${body.pin}`);
@@ -82,12 +85,19 @@ function wallServer(start: { personId?: number } = {}) {
 Says who a write would name, and asks the server who this screen is again,
 as the event stream does when a setting changes.
 */
+// Says whether the server has named the family yet.
+function FamilySource() {
+  const family = useFamily();
+  return <Text>{family.status === 'ready' ? 'Family from the server' : 'No family yet'}</Text>;
+}
+
 function Probe() {
   const here = useHere();
   const asked = useSession();
   return (
     <>
       <Text>{`For ${here.forId === undefined ? 'nobody' : String(here.forId)}`}</Text>
+      <FamilySource />
       <Button
         onClick={() => {
           void asked.refetch();
@@ -109,7 +119,13 @@ function renderScreen() {
 }
 
 function renderPage(children: ReactNode) {
-  renderUi(<Page title="Looking back">{children}</Page>, { route: '/today' });
+  renderUi(
+    <Page title="Looking back">
+      {children}
+      <FamilySource />
+    </Page>,
+    { route: '/today' },
+  );
 }
 
 const dock = () => within(screen.getByRole('navigation', { name: 'Screens' }));
@@ -181,15 +197,16 @@ describe('the shell forgets who is here', () => {
   it('follows a changed number of seconds', async () => {
     const server = wallServer({ personId: ALEX });
     renderScreen();
-    await user.click(await dock().findByRole('button', { name: 'Finn' }));
-    expect(await screen.findByText('Alex for Finn')).toBeInTheDocument();
+    await screen.findByText('Family from the server');
+    await user.click(dock().getByRole('button', { name: 'Fi' }));
+    expect(await screen.findByText('Alex for Fi')).toBeInTheDocument();
     // A parent changes the household's idle seconds in Admin.
     server.wall.idleSeconds = 30;
     await user.click(screen.getByRole('button', { name: 'Ask again' }));
     await wait(29);
-    expect(screen.getByText('Alex for Finn')).toBeInTheDocument();
+    expect(screen.getByText('Alex for Fi')).toBeInTheDocument();
     await wait(1);
-    expect(screen.queryByText('Alex for Finn')).not.toBeInTheDocument();
+    expect(screen.queryByText('Alex for Fi')).not.toBeInTheDocument();
   });
 
   it('holds for the long time on a page that asks to stay', async () => {
@@ -197,34 +214,37 @@ describe('the shell forgets who is here', () => {
     renderUi(
       <Page title="Looking back" stay="long">
         <Text>The week</Text>
+        <FamilySource />
       </Page>,
       { route: '/today' },
     );
-    await user.click(await dock().findByRole('button', { name: 'Finn' }));
+    await screen.findByText('Family from the server');
+    await user.click(dock().getByRole('button', { name: 'Fi' }));
     await waitFor(() => {
-      expect(dock().getByRole('button', { name: 'Finn' })).toHaveAttribute('aria-pressed', 'true');
+      expect(dock().getByRole('button', { name: 'Signed in: Fi' })).toBeVisible();
     });
     // Well past the screen's 90 seconds: still here.
     await wait(299);
-    expect(server.log).toEqual([`face ${String(FINN)}`]);
-    expect(dock().getByRole('button', { name: 'Finn' })).toHaveAttribute('aria-pressed', 'true');
+    expect(server.log).toEqual([`face ${String(FI)}`]);
+    expect(dock().getByRole('button', { name: 'Signed in: Fi' })).toBeVisible();
     // The PIN session's 300 seconds.
     await wait(1);
     await waitFor(() => {
-      expect(server.log).toEqual([`face ${String(FINN)}`, 'left']);
+      expect(server.log).toEqual([`face ${String(FI)}`, 'left']);
     });
   });
 
   it('keeps the screen its own idle time on a page that does not ask', async () => {
     const server = wallServer();
     renderPage(<Text>The week</Text>);
-    await user.click(await dock().findByRole('button', { name: 'Finn' }));
+    await screen.findByText('Family from the server');
+    await user.click(dock().getByRole('button', { name: 'Fi' }));
     await waitFor(() => {
-      expect(dock().getByRole('button', { name: 'Finn' })).toHaveAttribute('aria-pressed', 'true');
+      expect(dock().getByRole('button', { name: 'Signed in: Fi' })).toBeVisible();
     });
     await wait(90);
     await waitFor(() => {
-      expect(server.log).toEqual([`face ${String(FINN)}`, 'left']);
+      expect(server.log).toEqual([`face ${String(FI)}`, 'left']);
     });
   });
 
@@ -232,18 +252,18 @@ describe('the shell forgets who is here', () => {
     const server = wallServer();
     renderScreen();
     // Alex by her own face: the pad the shell opened.
-    // The sample family has Alex too, so wait for the people the server sent.
-    await dock().findByRole('button', { name: 'Finn' });
+    // The sample family has the same names, so wait for the people the server sent.
+    await screen.findByText('Family from the server');
     await user.click(await dock().findByRole('button', { name: 'Alex' }));
     const pad = await screen.findByRole('dialog', { name: "Alex's PIN" });
     for (const digit of '1111') {
       await user.click(within(pad).getByRole('button', { name: digit }));
     }
     await waitFor(() => {
-      expect(dock().getByRole('button', { name: 'Alex' })).toHaveAttribute('aria-pressed', 'true');
+      expect(dock().getByRole('button', { name: 'Signed in: Alex' })).toBeVisible();
     });
-    await user.click(dock().getByRole('button', { name: 'Finn' }));
-    expect(await screen.findByText('Alex for Finn')).toBeInTheDocument();
+    await user.click(dock().getByRole('button', { name: 'Fi' }));
+    expect(await screen.findByText('Alex for Fi')).toBeInTheDocument();
     await wait(90);
     await waitFor(() => {
       expect(server.log).toEqual(['pin 1111', 'left']);
@@ -251,21 +271,25 @@ describe('the shell forgets who is here', () => {
     await waitFor(() => {
       expect(screen.getByText('For nobody')).toBeVisible();
     });
-    expect(screen.queryByText('Alex for Finn')).not.toBeInTheDocument();
+    expect(screen.queryByText('Alex for Fi')).not.toBeInTheDocument();
     expect(screen.getByText('Tap your face')).toBeInTheDocument();
   });
 
-  it("leaves a parent's own PIN session alone when it fires", async () => {
+  it.each([
+    { kind: 'wall' as const, log: ['left'], after: undefined },
+    { kind: 'browser' as const, log: [], after: ALEX },
+  ])("on a $kind, a parent's own PIN session when it fires", async ({ kind, log, after }) => {
     // Alex came in by the key at the top: the shell did not open this session.
-    const server = wallServer({ personId: ALEX });
+    // A wall signs out whoever is on it; a browser leaves it to the server.
+    const server = wallServer({ personId: ALEX, deviceKind: kind });
     renderScreen();
-    await user.click(await dock().findByRole('button', { name: 'Finn' }));
-    expect(await screen.findByText('Alex for Finn')).toBeInTheDocument();
+    await screen.findByText('Family from the server');
+    await user.click(dock().getByRole('button', { name: 'Fi' }));
+    expect(await screen.findByText('Alex for Fi')).toBeInTheDocument();
     await wait(90);
-    expect(screen.queryByText('Alex for Finn')).not.toBeInTheDocument();
-    expect(screen.getByText(`For ${String(ALEX)}`)).toBeVisible();
-    expect(server.log).toEqual([]);
-    expect(server.wall.personId).toBe(ALEX);
+    expect(screen.queryByText('Alex for Fi')).not.toBeInTheDocument();
+    expect(server.log).toEqual(log);
+    expect(server.wall.personId).toBe(after);
   });
 
   it('does nothing with nobody here', async () => {

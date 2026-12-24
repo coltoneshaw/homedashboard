@@ -80,6 +80,19 @@ type CalendarEventDetail struct {
 	// RepeatCount is how many times it happens in all, when Repeats is set
 	// and it stops after that many. Left out when it goes on or Repeats is left out.
 	RepeatCount int `json:"repeatCount,omitempty"`
+	// SeenBy is who may see the event, from the rules a parent set on its
+	// calendar, so the screen never reads a rule.
+	SeenBy CalendarSeenBy `json:"seenBy"`
+}
+
+// CalendarSeenBy is who may see an event: everyone, the parents alone, or
+// the parents and the people named. A parents' calendar a module locked
+// reads as parents.
+type CalendarSeenBy struct {
+	Audience string `json:"audience" enum:"everyone,parents,people" tstype:"'everyone' | 'parents' | 'people'"`
+	// PersonIDs are who is named besides the parents, for people: only
+	// people in the family now, in the family's order. Empty otherwise.
+	PersonIDs []int64 `json:"personIds"`
 }
 
 // CalendarGuest is someone invited to an event.
@@ -123,8 +136,9 @@ type CalendarEventInput struct {
 type CalendarEventList struct {
 	Events []CalendarEvent `json:"events"`
 	// NotConnected is each parent whose Google calendar is not giving
-	// events: never connected, or lost. Left out when every parent is
-	// connected. It names no account and carries no error text.
+	// events: never connected, or lost, or (to a parent reader only) readOnly.
+	// Left out when every parent is connected. It names no account and
+	// carries no error text.
 	NotConnected []CalendarNotConnected `json:"notConnected,omitempty"`
 }
 
@@ -132,9 +146,12 @@ type CalendarEventList struct {
 // the wall.
 type CalendarNotConnected struct {
 	PersonID int64 `json:"personId"`
-	// Reason is never (they have not connected) or lost (they did, and the
-	// permission was taken back or reading has been failing).
-	Reason string `json:"reason" enum:"never,lost" tstype:"'never' | 'lost'"`
+	// Reason is never (they have not connected), lost (they did, and the
+	// permission was taken back or reading has been failing) or readOnly
+	// (they are connected, but did not allow the wall to write events;
+	// connecting again fixes it). readOnly is sent to parents only; to anyone
+	// else that parent is not listed.
+	Reason string `json:"reason" enum:"never,lost,readOnly" tstype:"'never' | 'lost' | 'readOnly'"`
 }
 
 // CalendarFeed is one calendar the wall can be fed from, as a parent
@@ -142,9 +159,17 @@ type CalendarNotConnected struct {
 type CalendarFeed struct {
 	ID   int64  `json:"id"`
 	Name string `json:"name"`
-	// CanWrite is true for a calendar events can be added to: one the
-	// connected parent may change.
+	// CanWrite is true when adding an event here will work, as far as the
+	// server can know: the connected parent may change it at Google, allowed
+	// the wall to write events, and the calendar shows everything and is not
+	// kept private.
 	CanWrite bool `json:"canWrite"`
+	// WriteBlock is why CanWrite is false, left out when it is true:
+	// readOnlyCalendar (Google lets the parent only read it), readOnlyGrant
+	// (the parent did not allow the wall to write events; connecting again
+	// fixes it), notShown (it shows only times, or is hidden), private (kept
+	// private as health) or notConnected (nobody reads it).
+	WriteBlock string `json:"writeBlock,omitempty" enum:"readOnlyCalendar,readOnlyGrant,notShown,private,notConnected" tstype:"'readOnlyCalendar' | 'readOnlyGrant' | 'notShown' | 'private' | 'notConnected'"`
 	// PersonID is whose it is on the wall. Left out, everyone's.
 	PersonID *int64 `json:"personId,omitempty"`
 	// Shows is everything, busy (its times without its words) or hidden

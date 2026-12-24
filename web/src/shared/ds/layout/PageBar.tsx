@@ -1,15 +1,27 @@
-import { Breadcrumbs, Group, Stack, UnstyledButton } from '@mantine/core';
+import { Box, Breadcrumbs, Group, Stack, UnstyledButton } from '@mantine/core';
 import { IconArrowLeft } from '@tabler/icons-react';
 import type { ReactNode } from 'react';
 import { IconButton } from '../base/IconButton';
 import { Title } from '../base/Title';
 import { Text } from '../base/Text';
 import { pick } from '../internal/pick';
+import press from '../internal/press.module.css';
+import { HeaderRow } from './HeaderRow';
 import { useHeaderTools } from './headerTools';
 import classes from './PageBar.module.css';
 
 interface PageBarProperties {
   title: string;
+  /**
+  What the page shows now, after the title ("December 14 to 20"). It goes
+  first when the row is short: the title is never cut to keep it.
+  */
+  detail?: string;
+  /**
+  Whose page it is, before the title: a face. On a phone too narrow for the
+  face and the title it goes, after the controls have folded.
+  */
+  face?: ReactNode;
   /**
   Shown as a back arrow when given.
   */
@@ -25,56 +37,106 @@ interface PageBarProperties {
   */
   controls?: ReactNode;
   /**
-  Buttons at the far end. One main action at most.
+  Buttons at the far end, the page's own (Add goal). One main action at
+  most. They stay in the row.
   */
   actions?: ReactNode;
+  /**
+  Controls that fold into More with the screen's own when the row is
+  narrow (Arrange).
+  */
+  tools?: ReactNode;
 }
 
 /**
 The top of an inner screen: where you are, the way back, and what you can do here.
 */
-export function PageBar({ title, onBack, crumbs = [], controls, actions }: PageBarProperties) {
-  const tools = useHeaderTools();
+export function PageBar({
+  title,
+  detail,
+  face,
+  onBack,
+  crumbs = [],
+  controls,
+  actions,
+  tools,
+}: PageBarProperties) {
+  const shell = useHeaderTools();
   return (
-    <Group
-      justify="space-between"
-      align="center"
-      gap="lg"
-      className={controls ? pick(classes, 'stacked') : undefined}
-    >
-      <Group
-        gap="md"
-        wrap="nowrap"
-        miw={0}
-        className={controls ? pick(classes, 'stacked') : undefined}
-      >
-        {onBack ? (
-          <IconButton kind="quiet" size="lg" label="Back" onClick={onBack} icon={IconArrowLeft} />
-        ) : null}
-        <Stack gap={0} miw={0}>
-          {crumbs.length > 0 ? (
-            <Breadcrumbs component="nav" aria-label="You are in" separator="›">
-              {crumbs.map((crumb) => (
-                <UnstyledButton key={crumb.label} onClick={crumb.onOpen}>
-                  <Text size="sm" tone="quiet" truncate="end">
-                    {crumb.label}
-                  </Text>
-                </UnstyledButton>
-              ))}
-            </Breadcrumbs>
+    <HeaderRow
+      room={onBack ? 12 : 9}
+      lead={
+        <Group
+          gap="md"
+          wrap="nowrap"
+          miw={0}
+          className={controls ? pick(classes, 'stacked') : undefined}
+        >
+          {face ? (
+            <Box data-detail="last" className={pick(classes, 'face')}>
+              {face}
+            </Box>
           ) : null}
-          <Title order={2} phone="pageTitle" lineClamp={1}>
-            {title}
-          </Title>
-        </Stack>
-        {controls ? <div className={pick(classes, 'controls')}>{controls}</div> : null}
-      </Group>
-      {actions || tools ? (
-        <Group gap="sm">
-          {actions}
-          {tools}
+          {onBack ? (
+            // With a crumb above the title the way back is there too: on a short row the
+            // arrow goes, after the controls have folded, and the title keeps its room.
+            <Box
+              className={pick(classes, 'face')}
+              {...(crumbs.length > 0 ? { 'data-detail': 'last' } : {})}
+            >
+              <IconButton
+                kind="quiet"
+                size="lg"
+                label="Back"
+                onClick={onBack}
+                icon={IconArrowLeft}
+              />
+            </Box>
+          ) : null}
+          <Stack gap={0} miw={0}>
+            {crumbs.length > 0 ? (
+              <Breadcrumbs component="nav" aria-label="You are in" separator="›">
+                {crumbs.map((crumb) => (
+                  <UnstyledButton
+                    key={crumb.label}
+                    className={pick(press, 'hit')}
+                    onClick={crumb.onOpen}
+                  >
+                    <Text size="sm" tone="quiet" truncate="end">
+                      {crumb.label}
+                    </Text>
+                  </UnstyledButton>
+                ))}
+              </Breadcrumbs>
+            ) : null}
+            {detail ? (
+              <Title order={1} size="h2" phone="pageTitle">
+                <span className={pick(classes, 'named')}>
+                  <span className={pick(classes, 'name')}>{title}</span>
+                  <span className={pick(classes, 'detail')} data-detail>
+                    {` · ${detail}`}
+                  </span>
+                </span>
+              </Title>
+            ) : (
+              <Title order={1} size="h2" phone="pageTitle" lineClamp={1}>
+                {title}
+              </Title>
+            )}
+          </Stack>
+          {controls ? <div className={pick(classes, 'controls')}>{controls}</div> : null}
         </Group>
-      ) : null}
-    </Group>
+      }
+      status={shell.status}
+      actions={actions}
+      tools={
+        tools || shell.tools ? (
+          <>
+            {tools}
+            {shell.tools}
+          </>
+        ) : undefined
+      }
+    />
   );
 }

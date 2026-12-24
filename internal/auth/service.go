@@ -24,6 +24,11 @@ const (
 	PinCookieName = "hd_pin"
 )
 
+// ParentPinMaxAge is how long a parent's PIN session lasts at most, however
+// busy they are; anyone else's takes Config.PinMaxAge. Idle, the same for
+// everyone (Config.PinIdleTimeout), is what ends a session left alone.
+const ParentPinMaxAge = 2 * time.Hour
+
 const (
 	// deviceCookieAge is how long an enrolled browser stays enrolled without
 	// being opened. Browsers cap a cookie's life at 400 days; GET /session
@@ -57,7 +62,8 @@ type Config struct {
 
 	// PinIdleTimeout ends a PIN session nobody has touched.
 	PinIdleTimeout time.Duration
-	// PinMaxAge ends a PIN session whatever happens.
+	// PinMaxAge ends a kid's PIN session whatever happens. A parent's is
+	// ParentPinMaxAge.
 	PinMaxAge time.Duration
 
 	// Params are the argon2id settings for new PINs. Tests use tiny ones.
@@ -80,6 +86,11 @@ type Service struct {
 	// just before it hashes a guess. Nil in the product; only export_test.go
 	// sets it.
 	beforeHash func(deviceID int64)
+	// afterHash is the seam on the other side: called with the device once
+	// the PIN has been matched, before the result is recorded. Tests only.
+	afterHash func(deviceID int64)
+	// onDayFull is told when a device fills its long window (OnPinDayFull).
+	onDayFull func(ctx context.Context, deviceID int64, misses int)
 }
 
 // New builds a Service. Zero values in cfg get the defaults.
@@ -102,12 +113,21 @@ func New(db *store.DB, clk clock.Clock, log *slog.Logger, cfg Config) *Service {
 // PinIdleTimeout is how long a PIN session lasts without input.
 func (s *Service) PinIdleTimeout() time.Duration { return s.cfg.PinIdleTimeout }
 
+// MaxAgeFor is how long a PIN session of someone with that role lasts at
+// most: ParentPinMaxAge for a parent, the configured time for anyone else.
+func (s *Service) MaxAgeFor(role string) time.Duration {
+	if role == RoleParent {
+		return ParentPinMaxAge
+	}
+	return s.cfg.PinMaxAge
+}
+
 // PublicURL is the address people reach the app at, without a trailing slash.
 func (s *Service) PublicURL() string { return strings.TrimRight(s.cfg.PublicURL, "/") }
 
 // EnrollURL is the link that enrolls a browser as a device. The enroll code
 // rides in the fragment, which browsers never send to a server or write to its
-// logs. It works once, for an hour (EnrolCodeLife).
+// logs. It works once, for an hour (EnrollCodeLife).
 func (s *Service) EnrollURL(code string) string { return s.PublicURL() + "/enroll#" + code }
 
 // Identity is a principal and the rows it was resolved from.
@@ -172,7 +192,7 @@ func (s *Service) resolveService(ctx context.Context, token string) (Identity, e
 	}
 	if s.stale(t.LastUsedAt) {
 		if err := s.db.APITokenTouch(ctx, t.ID); err != nil {
-			s.log.Warn("auth: could not record a token's use", "error", err)
+			s.warnUnlessLeft(ctx, "auth: could not record a token's use", err)
 		}
 	}
 	return Identity{Principal: Principal{Kind: KindService, Scope: t.Scope}}, nil
@@ -283,6 +303,36 @@ func (s *Service) trustedAddr(addr netip.Addr) bool {
 	return false
 }
 
+// Standing is who an open connection is now. A token or a proxy sign-in is
+// who it was when the connection opened. A screen is whoever is signed in on
+// it at this moment, so a parent who signs out, idles out or is replaced by a
+// kid stops being a parent here, and one who signs in starts. It reads and
+// never touches a session, so asking keeps nobody signed in.
+func (s *Service) Standing(ctx context.Context, opened Identity) (Principal, error) {
+	if opened.Device == nil {
+		return opened.Principal, nil
+	}
+	device, err := s.db.DeviceGet(ctx, opened.Device.ID)
+	if errors.Is(err, store.ErrNotFound) {
+		return Principal{Kind: KindNone}, nil
+	}
+	if err != nil {
+		return Principal{}, fmt.Errorf("auth: standing device: %w", err)
+	}
+	now := Principal{Kind: KindDevice, DeviceID: device.ID}
+	sess, err := s.db.PinSessionLatestForDevice(ctx, device.ID)
+	if errors.Is(err, store.ErrNotFound) {
+		return now, nil
+	}
+	if err != nil {
+		return Principal{}, fmt.Errorf("auth: standing pin session: %w", err)
+	}
+	if !s.pinSessionGood(sess, device.ID, s.clk.Now()) {
+		return now, nil
+	}
+	return Principal{Kind: KindPIN, DeviceID: device.ID, PersonID: sess.PersonID, Role: sess.PersonRole}, nil
+}
+
 func (s *Service) resolveDevice(ctx context.Context, r Request) (Identity, error) {
 	none := Identity{Principal: Principal{Kind: KindNone}}
 	if r.DeviceToken == "" {
@@ -297,7 +347,7 @@ func (s *Service) resolveDevice(ctx context.Context, r Request) (Identity, error
 	}
 	if s.stale(device.LastSeenAt) {
 		if err := s.db.DeviceTouch(ctx, device.ID); err != nil {
-			s.log.Warn("auth: could not record a device was seen", "error", err)
+			s.warnUnlessLeft(ctx, "auth: could not record a device was seen", err)
 		}
 	}
 	id := Identity{Principal: Principal{Kind: KindDevice, DeviceID: device.ID}, Device: &device}
@@ -318,7 +368,7 @@ func (s *Service) resolveDevice(ctx context.Context, r Request) (Identity, error
 	}
 	if r.Active && now.Sub(sess.LastSeenAt) >= touchEvery {
 		if err := s.db.PinSessionTouch(ctx, sess.ID); err != nil {
-			s.log.Warn("auth: could not keep a pin session alive", "error", err)
+			s.warnUnlessLeft(ctx, "auth: could not keep a pin session alive", err)
 		} else {
 			sess.LastSeenAt = now
 		}
@@ -379,4 +429,14 @@ func (s *Service) ClearPinCookie() *http.Cookie {
 	c := s.PinCookie("") //nolint:gosec // G124: the attributes are PinCookie's
 	c.MaxAge = -1
 	return c
+}
+
+// warnUnlessLeft logs a bookkeeping write that failed, unless it failed
+// because the request it belongs to was canceled: a reader who navigated
+// away is no fault, and the write is only a convenience.
+func (s *Service) warnUnlessLeft(ctx context.Context, msg string, err error) {
+	if errors.Is(ctx.Err(), context.Canceled) && errors.Is(err, context.Canceled) {
+		return
+	}
+	s.log.Warn(msg, "error", err)
 }

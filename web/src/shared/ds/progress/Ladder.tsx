@@ -1,4 +1,6 @@
 import { Box } from '@mantine/core';
+import { IconCheck, IconPointFilled } from '@tabler/icons-react';
+import { Icon } from '../base/Icon';
 import { Text } from '../base/Text';
 import { pick } from '../internal/pick';
 import classes from './Ladder.module.css';
@@ -30,7 +32,7 @@ interface LadderProperties {
 }
 
 /**
-The first step to draw: the window is centred on the current step, and kept
+The first step to draw: the window is centered on the current step, and kept
 inside the ladder at both ends.
 */
 function windowStart(steps: readonly LadderStep[], size: number): number {
@@ -65,6 +67,12 @@ export function Ladder({ steps, label, color, window: size = 12 }: LadderPropert
             data-state={step.state}
             __vars={{ '--ladder-height': `${(step.height / tallest) * 100}%` }}
           />
+          {/* Done and now carry a mark as well as a color, so a pale person color still tells them from open. */}
+          <Box className={pick(classes, 'mark')}>
+            {step.state === 'open' ? null : (
+              <Icon of={step.state === 'done' ? IconCheck : IconPointFilled} size="xs" />
+            )}
+          </Box>
           <Text
             size="xs"
             kind="strong"

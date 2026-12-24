@@ -2,18 +2,41 @@
   flex: 1 1 0;
   min-height: 0;
   overflow: hidden auto;
+  /* A swipe that reaches the end of the hours stops there, not on the board behind. */
+  overscroll-behavior: contain;
 }
 
-/* Every column is the same width; only the first shows the hours. */
+/* At the hours' floor they scroll, and fade at the foot while there is more below. */
+.root[data-more] {
+  mask-image: linear-gradient(to bottom, black calc(100% - 2.5em), transparent);
+}
+
+/* The names stay over the hours as they scroll. */
+.who {
+  position: sticky;
+  top: 0;
+  z-index: 3;
+  background: var(--wall-surface);
+}
+
+/* Every lane is the same width; only the first column shows the hours, and is wider by them. */
 .person {
-  flex: 1;
+  flex: 1 1 0;
   min-width: calc(var(--mantine-spacing-xl) * 2.5);
 }
 
-/* On a phone a column wide enough to read a title and a time; the people scroll sideways. */
+.person[data-first] {
+  flex-basis: calc(var(--mantine-spacing-xl) * 1.25);
+}
+
+/* On a phone every person fits across: the columns narrow and the hours label tightens. */
 @media (max-width: 48em) {
   .person {
-    min-width: calc(var(--mantine-spacing-xl) * 6);
+    min-width: 0;
+  }
+
+  .person[data-first] .who {
+    padding-left: var(--mantine-spacing-lg);
   }
 }
 
@@ -43,12 +66,36 @@
   border-inline: 0;
 }
 
-/* An event's words wrap inside its block; they are never cut with dots. */
+/* An event's words wrap between words only; a word too wide sends the event to fewer words. */
 .words {
-  overflow-wrap: anywhere;
+  overflow-wrap: normal;
 }
 
-/* The line under a name for what the day could not show: held in every column so the hours line up. */
+/* The place under a name for what the day could not show: held in every column so the hours line up. */
 .more {
-  min-height: var(--mantine-line-height-sm);
+  align-self: stretch;
+  min-height: calc(var(--mantine-spacing-xl) * 1.5);
+}
+
+/* A finger's worth to press, however narrow the column; "2 more" wraps between its words. */
+.moreButton {
+  height: auto;
+  min-height: calc(var(--mantine-spacing-xl) * 1.5);
+  padding-inline: 0;
+}
+
+.moreButton :global(.mantine-Button-label) {
+  white-space: normal;
+  text-align: center;
+}
+
+/* An event that is over is drawn at half strength, under the hours still to come. */
+.person :global(.mantine-DayView-event)[data-past] {
+  opacity: 0.5;
+}
+
+/* A left-out event in the dialog is a touch's height. */
+.moreEvent {
+  min-height: var(--wall-touch);
+  text-align: left;
 }

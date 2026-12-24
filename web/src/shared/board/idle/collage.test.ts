@@ -1,6 +1,17 @@
 import { describe, expect, it } from 'vitest';
-import { advance, deal, everyPace, skip, slotForTurn, slots, wallIds } from './collage';
-import type { Photo, Shape } from './collage';
+import {
+  advance,
+  cropFor,
+  deal,
+  everyPace,
+  full,
+  layoutFor,
+  skip,
+  slotForTurn,
+  slots,
+  wallIds,
+} from './collage';
+import type { Collage, Photo, Shape } from './collage';
 
 function make(shape: Shape, count: number): Photo[] {
   return Array.from({ length: count }, (_, index) => ({
@@ -24,29 +35,93 @@ function seeded() {
   };
 }
 
+function play(photos: readonly Photo[], turns: number, from: Collage = deal(photos, seeded())) {
+  const random = seeded();
+  let collage = from;
+  const each: Collage[] = [];
+  for (let turn = 0; turn < turns; turn += 1) {
+    collage = advance(collage, photos, everyPace, random);
+    each.push(collage);
+  }
+  return each;
+}
+
+const albums = [
+  { name: 'all tall', photos: album(0, 20, 0) },
+  { name: 'all wide', photos: album(20, 0, 0) },
+  { name: 'wide and tall, no square', photos: album(8, 20, 0) },
+  { name: 'mixed', photos: album(9, 6, 9) },
+  { name: 'eight', photos: album(3, 3, 2) },
+];
+
 describe('the eight slots', () => {
   it('are three wide, two tall and three square', () => {
     const count = (shape: Shape) => slots.filter((slot) => slot.shape === shape).length;
     expect([count('wide'), count('tall'), count('square')]).toEqual([3, 2, 3]);
     expect(slots).toHaveLength(8);
   });
+
+  it('touch each other both ways', () => {
+    for (const [slot, list] of Object.entries(full.neighbors)) {
+      for (const each of list) expect(full.neighbors[each]).toContain(slot);
+    }
+  });
+});
+
+describe('the layout', () => {
+  it.each([
+    [0, 'full', 8],
+    [1, 'one', 1],
+    [2, 'two', 2],
+    [3, 'three', 3],
+    [4, 'full', 8],
+    [28, 'full', 8],
+  ])('for %i photos is %s, %i places', (count, name, places) => {
+    const layout = layoutFor(count);
+    expect(layout.name).toBe(name);
+    expect(layout.slots).toHaveLength(places);
+  });
 });
 
 describe('dealing an album', () => {
-  it.each([
-    ['a full album', album(9, 6, 9), 8],
-    ['an album with one of each shape', album(1, 1, 1), 3],
-    ['no photos', [], 0],
-    ['only wide photos', album(5, 0, 0), 3],
-  ])('puts a photo only in a slot of its own shape, none twice: %s', (_name, photos, filled) => {
+  it.each(albums)('fills every slot, no photo twice: $name', ({ photos }) => {
     const collage = deal(photos, seeded());
-    for (const slot of slots) {
-      const photo = collage.shown[slot.id];
-      if (photo) expect(photo.shape).toBe(slot.shape);
-    }
     const used = wallIds(collage);
-    expect(used).toHaveLength(filled);
-    expect(new Set(used).size).toBe(used.length);
+    expect(used).toHaveLength(8);
+    expect(new Set(used).size).toBe(8);
+  });
+
+  it('gives a slot a photo of its own shape when one is free', () => {
+    const collage = deal(album(9, 6, 9), seeded());
+    for (const slot of slots) expect(collage.shown[slot.id]?.shape).toBe(slot.shape);
+  });
+
+  it.each([1, 2, 3])('gives %i photos a place each', (count) => {
+    const collage = deal(album(0, count, 0), seeded());
+    expect(new Set(wallIds(collage)).size).toBe(count);
+    expect(wallIds(collage)).toHaveLength(count);
+  });
+
+  it.each([4, 5, 7])(
+    'fills the eight with %i photos, all of them, never twice side by side',
+    (count) => {
+      const photos = album(0, count, 0);
+      const first = deal(photos, seeded());
+      expect(new Set(wallIds(first)).size).toBe(count);
+      for (const collage of [first, ...play(photos, 60, first)]) {
+        expect(wallIds(collage)).toHaveLength(8);
+        for (const [slot, list] of Object.entries(full.neighbors)) {
+          for (const each of list) {
+            expect(collage.shown[slot]?.id).not.toBe(collage.shown[each]?.id);
+          }
+        }
+      }
+    },
+  );
+
+  it('fills nothing with no photos', () => {
+    const collage = deal([], seeded());
+    expect(wallIds(collage)).toEqual([]);
   });
 });
 
@@ -66,34 +141,30 @@ describe('which slot changes', () => {
 });
 
 describe('turning over', () => {
-  it('does not show a photo again until the others of its shape were shown', () => {
-    const photos = album(9, 6, 9);
-    let collage = deal(photos, seeded());
-    const random = seeded();
-    const arrivals: string[] = [];
-    for (let turn = 0; turn < 600; turn += 1) {
-      const before = collage;
-      collage = advance(collage, photos, everyPace, random);
-      const slot = slotForTurn(collage.turn);
-      const now = collage.shown[slot.id];
-      if (now && slot.shape === 'wide' && now.id !== before.shown[slot.id]?.id)
-        arrivals.push(now.id);
-    }
-    // Nine wide photos: four other arrivals come before one returns.
-    for (let start = 0; start + 4 <= arrivals.length; start += 1) {
-      expect(new Set(arrivals.slice(start, start + 4)).size).toBe(4);
-    }
-    expect(new Set(arrivals).size).toBe(9);
-  });
+  it.each(albums)(
+    'shows every photo, and half the album between two showings of one: $name',
+    ({ photos }) => {
+      let before = deal(photos, seeded());
+      const arrivals = [...wallIds(before)];
+      for (const collage of play(photos, 600, before)) {
+        arrivals.push(...wallIds(collage).filter((id) => !wallIds(before).includes(id)));
+        before = collage;
+      }
+      expect(new Set(arrivals).size).toBe(photos.length);
+      let fewest = photos.length;
+      for (const [at, id] of arrivals.entries()) {
+        const next = arrivals.indexOf(id, at + 1);
+        if (next !== -1) fewest = Math.min(fewest, new Set(arrivals.slice(at + 1, next)).size);
+      }
+      expect(fewest).toBeGreaterThanOrEqual(Math.floor(photos.length / 2) - 1);
+    },
+  );
 
-  it('never has two slots showing the same photo', () => {
-    const photos = album(4, 3, 4);
-    let collage = deal(photos, seeded());
-    const random = seeded();
-    for (let turn = 0; turn < 120; turn += 1) {
-      collage = advance(collage, photos, everyPace, random);
+  it.each(albums)('never has two slots showing the same photo: $name', ({ photos }) => {
+    for (const collage of play(photos, 200)) {
       const ids = wallIds(collage);
       expect(new Set(ids).size).toBe(ids.length);
+      expect(ids).toHaveLength(8);
     }
   });
 
@@ -105,37 +176,65 @@ describe('turning over', () => {
     expect(changed.map((slot) => slot.id)).toEqual(['tall-1']);
   });
 
+  it.each([1, 2, 3])('leaves %i photos where they are', (count) => {
+    const photos = album(count, 0, 0);
+    const first = deal(photos, seeded());
+    expect(play(photos, 50, first).at(-1)?.shown).toEqual(first.shown);
+  });
+
   it('plays the album in its own order when shuffle is off', () => {
     const photos = album(9, 6, 9);
     const pace = { ...everyPace, shuffle: false };
     const first = deal(photos, () => 0);
     expect(first.shown['big']?.id).toBe('wide-0');
+    expect(first.shown['tall-1']?.id).toBe('tall-0');
     const next = advance(first, photos, pace);
     expect(next.shown['tall-1']?.id).toBe('tall-2');
   });
 });
 
 describe('a picture that does not load', () => {
-  it('is replaced in its slot by another of the same shape, and never chosen again', () => {
+  it('is replaced in its slot by another photo, and never chosen again', () => {
     const photos = album(9, 6, 9);
     let collage = deal(photos, seeded());
     const broken = collage.shown['big'];
     expect(broken).toBeDefined();
     collage = skip(collage, photos, broken?.id ?? '', seeded());
-    expect(collage.shown['big']?.shape).toBe('wide');
+    expect(collage.shown['big']).toBeDefined();
     expect(collage.shown['big']?.id).not.toBe(broken?.id);
-    const random = seeded();
-    for (let turn = 0; turn < 200; turn += 1) {
-      collage = advance(collage, photos, everyPace, random);
-      expect(wallIds(collage)).not.toContain(broken?.id);
+    for (const each of play(photos, 200, collage)) {
+      expect(wallIds(each)).not.toContain(broken?.id);
     }
   });
 
-  it('leaves the slot as it is when no other photo of its shape is left', () => {
-    const photos = album(3, 0, 0);
-    let collage = deal(photos, seeded());
-    const broken = collage.shown['big'];
-    collage = skip(collage, photos, broken?.id ?? '', seeded());
-    expect(collage.shown['big']?.id).toBe(broken?.id);
+  it('leaves the slot empty when no photo is left', () => {
+    const photos = album(1, 0, 0);
+    const collage = skip(deal(photos, seeded()), photos, 'wide-0', seeded());
+    expect(wallIds(collage)).toEqual([]);
+  });
+});
+
+function slotAt(id: string) {
+  return slots.find((slot) => slot.id === id);
+}
+
+describe('the crop', () => {
+  const tall = make('tall', 1)[0];
+  const wide = make('wide', 1)[0];
+  it.each([
+    ['a tall photo in a wide slot keeps its upper middle', tall, 'big', '50% 30%'],
+    ['a tall photo in a square slot keeps its upper middle', tall, 'square-1', '50% 30%'],
+    ['a tall photo in a tall slot is centered', tall, 'tall-1', undefined],
+    ['a wide photo in a tall slot is centered', wide, 'tall-1', undefined],
+    [
+      'a photo with a focus point keeps it',
+      wide && { ...wide, focus: { x: 0.25, y: 0.5 } },
+      'tall-1',
+      '25% 50%',
+    ],
+  ])('%s', (_name, photo, slot, position) => {
+    const where = slotAt(slot);
+    if (!photo || !where) throw new Error('no photo');
+    expect(cropFor(photo, where)).toBe(position);
   });
 });

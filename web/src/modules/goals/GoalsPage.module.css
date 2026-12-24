@@ -9,9 +9,4 @@ Mantine's own one-class rules whatever order the stylesheets load in.
     min-height: var(--mantine-spacing-xl);
     font-size: var(--wall-type-body);
   }
-
-  .moreItem.moreItem {
-    min-height: var(--wall-touch);
-    font-size: var(--wall-type-body);
-  }
 }

@@ -1,4 +1,4 @@
-import { screen, within } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 import type { GoalChange, GoalNew } from '@/lib/wire';
@@ -7,14 +7,20 @@ import {
   goal,
   goalContainer,
   goalContainerList,
+  goalContainerReference,
   goalDetail,
+  goalEntryList,
   goalList,
   goalType,
   goalTypeList,
 } from '@/test/wireFixtures';
+import { eachSeries } from '@/test/goalSeries';
 import { goalsModule } from './module';
 
-function serverWith(options: { onMake?: () => Response; onChange?: () => Response } = {}) {
+function serverWith(
+  options: { onMake?: () => Response; onChange?: () => Response; onDelete?: () => Response } = {},
+) {
+  const deleted: string[] = [];
   const made: GoalNew[] = [];
   const changed: { id: string; change: GoalChange }[] = [];
   const closed = goal({ id: 22, title: 'Learn to swim', state: 'closed', outcome: 'missed' });
@@ -49,6 +55,10 @@ function serverWith(options: { onMake?: () => Response; onChange?: () => Respons
           goalContainer({ id: 3, name: 'Keep moving' }),
         ],
       }),
+    'DELETE /goals/{id}': ({ path }: { path: Record<string, string> }) => {
+      deleted.push(path['id'] ?? '');
+      return options.onDelete?.();
+    },
     'POST /goals': ({ body }: { body: GoalNew }) => {
       made.push(body);
       return options.onMake?.() ?? goalDetail();
@@ -59,7 +69,7 @@ function serverWith(options: { onMake?: () => Response; onChange?: () => Respons
       return options.onChange?.() ?? goalDetail();
     },
   };
-  return { api, made, changed };
+  return { api, made, changed, deleted };
 }
 
 async function openRow(title: string) {
@@ -72,6 +82,91 @@ const pick = (dialog: HTMLElement, group: string, name: string) =>
     within(within(dialog).getByRole('group', { name: group })).getByRole('button', { name }),
   );
 
+describe('GoalsAdmin goal name', () => {
+  it('opens the goal sheet, for a closed goal too', async () => {
+    renderAdmin(goalsModule, 'goals', {
+      api: {
+        ...serverWith().api,
+        ...eachSeries(() => goalDetail({ title: 'Learn to swim', state: 'closed' })),
+        'GET /goals/{id}/entries': () => goalEntryList(),
+      },
+    });
+    await userEvent.click(await screen.findByRole('button', { name: 'Learn to swim' }));
+    expect(await screen.findByText('What has happened')).toBeVisible();
+  });
+});
+
+describe('GoalsAdmin pillar', () => {
+  it('shows a child pillar by its own name with its parent as a quiet second line', async () => {
+    const server = serverWith();
+    renderAdmin(goalsModule, 'goals', {
+      api: {
+        ...server.api,
+        'GET /goal-containers': () =>
+          goalContainerList({
+            containers: [
+              goalContainer({
+                id: 5,
+                parentId: 3,
+                depth: 3,
+                name: 'Time with the kids',
+                path: [
+                  goalContainerReference(),
+                  goalContainerReference({ id: 3, name: 'Keep moving' }),
+                  goalContainerReference({ id: 5, name: 'Time with the kids' }),
+                ],
+              }),
+              goalContainer({ id: 3, name: 'Keep moving' }),
+              ...goalContainerList().containers,
+            ],
+          }),
+        'GET /goals': () =>
+          goalList({ goals: [goal({ containerId: 5, title: 'Camp out', ownerIds: [] })] }),
+      },
+    });
+    const row = await screen.findByRole('row', { name: /Camp out/ });
+    expect(row).toHaveTextContent('Time with the kids');
+    expect(row).toHaveTextContent('Keep moving');
+    expect(row).not.toHaveTextContent('Keep moving / Time with the kids');
+  });
+});
+
+describe('GoalsAdmin delete', () => {
+  it('asks first, then deletes once', async () => {
+    const server = serverWith();
+    renderAdmin(goalsModule, 'goals', { api: server.api });
+    await userEvent.click(await screen.findByRole('button', { name: 'Delete Read twelve books' }));
+    const ask = await screen.findByRole('dialog', { name: 'Delete Read twelve books?' });
+    expect(server.deleted).toEqual([]);
+    await userEvent.dblClick(within(ask).getByRole('button', { name: 'Delete' }));
+    await waitFor(() => {
+      expect(server.deleted).toEqual(['21']);
+    });
+  });
+
+  it('keeps nothing from a goal it may not delete: says why in the server words', async () => {
+    const sentence = 'This goal has entries. Close it instead.';
+    const server = serverWith({ onDelete: () => refuse(409, sentence) });
+    renderAdmin(goalsModule, 'goals', { api: server.api });
+    await userEvent.click(await screen.findByRole('button', { name: 'Delete Read twelve books' }));
+    const ask = await screen.findByRole('dialog', { name: 'Delete Read twelve books?' });
+    await userEvent.click(within(ask).getByRole('button', { name: 'Delete' }));
+    // The question stays open and says why, in view.
+    expect(await within(ask).findByText(sentence)).toBeVisible();
+    await userEvent.click(within(ask).getByRole('button', { name: 'Keep it' }));
+    expect(await screen.findByRole('row', { name: /Read twelve books/ })).toBeVisible();
+  });
+
+  it('does nothing when the question is answered with Keep it', async () => {
+    const server = serverWith();
+    renderAdmin(goalsModule, 'goals', { api: server.api });
+    await userEvent.click(await screen.findByRole('button', { name: 'Delete Read twelve books' }));
+    const ask = await screen.findByRole('dialog', { name: 'Delete Read twelve books?' });
+    await userEvent.click(within(ask).getByRole('button', { name: 'Keep it' }));
+    expect(server.deleted).toEqual([]);
+  });
+});
+
 describe('GoalsAdmin', () => {
   it('lists the goals, the closed ones too, and whose they are', async () => {
     renderAdmin(goalsModule, 'goals', { api: serverWith().api });
@@ -79,7 +174,6 @@ describe('GoalsAdmin', () => {
       'Whole family',
     );
     expect(screen.getByRole('row', { name: /Learn to swim/ })).toHaveTextContent('Closed');
-    expect(screen.queryByRole('button', { name: /^Remove/ })).not.toBeInTheDocument();
   });
 
   it.each([

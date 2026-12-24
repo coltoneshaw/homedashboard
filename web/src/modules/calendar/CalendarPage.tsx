@@ -1,20 +1,14 @@
 import { BoardPage } from '@/shared/board';
-import type { Placement } from '@/shared/board';
-import { DAY, MONTH, WEEK } from './calendarBoardIds';
-
-/**
-How the Calendar screen starts: today down the left, the week with its
-weather across the top right, and the month under it.
-*/
-const defaults: readonly Placement[] = [
-  { id: DAY, widget: DAY, size: '2x3' },
-  { id: WEEK, widget: WEEK, size: '4x1' },
-  { id: MONTH, widget: MONTH, size: '4x2' },
-];
+import { StepsContext } from './useSteps';
+import { calendarBoard } from './calendarBoard';
 
 /**
 The Calendar screen: today, this week and this month.
 */
 export function CalendarPage() {
-  return <BoardPage board="calendar" defaults={defaults} title="Calendar" />;
+  return (
+    <StepsContext value>
+      <BoardPage board={calendarBoard.key} defaults={calendarBoard.defaults} title="Calendar" />
+    </StepsContext>
+  );
 }

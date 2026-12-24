@@ -1,6 +1,6 @@
 /**
-The shape of a photo and of a place for it. A photo only goes in a slot of
-its own shape, so a face is never cropped away.
+The shape of a photo and of a place for it. A slot takes a photo of any
+shape, cropped to fill it; it prefers one of its own shape when one is free.
 */
 export type Shape = 'wide' | 'tall' | 'square';
 
@@ -15,6 +15,11 @@ export interface Photo {
   The photo's dominant color, the slot's background until it has loaded.
   */
   color: string;
+  /**
+  The point the crop keeps in view, as fractions of the width and height
+  from the top left. The server does not send one yet.
+  */
+  focus?: { x: number; y: number };
 }
 
 export interface Slot {
@@ -24,6 +29,20 @@ export interface Slot {
   The big one: the wide slot in the top left. It changes least often.
   */
   isBig?: true;
+}
+
+/**
+The places on the wall and how they are laid out. A full album fills eight;
+one, two or three photos get that many large places, so the same picture is
+never on the wall twice.
+*/
+export interface Layout {
+  name: 'one' | 'two' | 'three' | 'full';
+  slots: readonly Slot[];
+  /**
+  The slots that touch each one, side by side or one above the other.
+  */
+  neighbors: Readonly<Record<string, readonly string[]>>;
 }
 
 /**
@@ -42,6 +61,54 @@ const small: readonly Slot[] = [
   { id: 'square-3', shape: 'square' },
 ];
 export const slots: readonly Slot[] = [big, ...small];
+
+export const full: Layout = {
+  name: 'full',
+  slots,
+  neighbors: {
+    big: ['tall-1', 'square-1', 'wide-1', 'square-2'],
+    'tall-1': ['big', 'tall-2', 'square-2', 'wide-2'],
+    'tall-2': ['tall-1', 'wide-2', 'square-3'],
+    'square-1': ['big', 'wide-1'],
+    'wide-1': ['big', 'square-1', 'square-2'],
+    'square-2': ['big', 'tall-1', 'wide-1', 'wide-2'],
+    'wide-2': ['tall-1', 'tall-2', 'square-2', 'square-3'],
+    'square-3': ['tall-2', 'wide-2'],
+  },
+};
+
+const few: readonly Layout[] = [
+  { name: 'one', slots: [{ id: 'one', shape: 'wide', isBig: true }], neighbors: {} },
+  {
+    name: 'two',
+    slots: [
+      { id: 'two-1', shape: 'square', isBig: true },
+      { id: 'two-2', shape: 'square', isBig: true },
+    ],
+    neighbors: { 'two-1': ['two-2'], 'two-2': ['two-1'] },
+  },
+  {
+    name: 'three',
+    slots: [
+      { id: 'three-1', shape: 'wide', isBig: true },
+      { id: 'three-2', shape: 'square', isBig: true },
+      { id: 'three-3', shape: 'square', isBig: true },
+    ],
+    neighbors: {
+      'three-1': ['three-2', 'three-3'],
+      'three-2': ['three-1', 'three-3'],
+      'three-3': ['three-1', 'three-2'],
+    },
+  },
+];
+
+/**
+The layout for an album of so many photos: one to three get their own
+large places; four and more fill the eight.
+*/
+export function layoutFor(count: number): Layout {
+  return few[count - 1] ?? full;
+}
 
 /**
 How the wall plays the album, from the server's settings for it.
@@ -77,12 +144,22 @@ export function bigEvery(pace: Pace) {
 }
 
 /**
-What is in each slot (by photo id), and which photos of each shape have been
-shown since the last time all of that shape had been.
+What is in each slot, and the photos still to come this round: every photo
+in the album is shown once before any is shown again.
 */
 export interface Collage {
+  layout: Layout;
   shown: Readonly<Record<string, Photo | undefined>>;
-  seen: Readonly<Record<Shape, readonly string[]>>;
+  /**
+  The ids still to show this round, in the order they come.
+  */
+  deck: readonly string[];
+  /**
+  The ids shown last, newest at the end, half the album or the wall's worth,
+  whichever is more: a new round puts them at its end in the order they
+  were shown, so a photo shown late in one round comes late in the next.
+  */
+  recent: readonly string[];
   turn: number;
   /**
   Photos whose picture did not load: never chosen again.
@@ -93,7 +170,7 @@ export interface Collage {
 type Random = () => number;
 
 /**
-The ids of the photos on the wall now.
+The ids of the photos on the wall now, a photo twice if it is in two slots.
 */
 export function wallIds(collage: Collage): string[] {
   const ids: string[] = [];
@@ -110,74 +187,117 @@ export function randomFor(pace: Pace): Random {
   return pace.shuffle ? Math.random : () => 0;
 }
 
-function pickOne<T>(items: readonly T[], random: Random): T | undefined {
-  return items[Math.floor(random() * items.length)];
+/**
+The items in a new order. A random that always answers 0 keeps them as
+they are, so shuffle off plays the album in its own order.
+*/
+function shuffled<T>(items: readonly T[], random: Random): T[] {
+  const order = [...items];
+  for (let index = 0; index < order.length - 1; index += 1) {
+    const other = index + Math.floor(random() * (order.length - index));
+    const here = order[index];
+    const there = order[other];
+    if (here === undefined || there === undefined) continue;
+    order[index] = there;
+    order[other] = here;
+  }
+  return order;
 }
 
 /**
-The photo that goes in a slot next: of its shape, not on the wall now, and
-not shown since every photo of the shape was last shown. When all of the
-shape have been shown the round starts again, with what is on the wall now
-and what was shown last counted as shown. Nothing when the album has no photo of that shape that is
-not already on the wall.
+The first of the photos whose shape suits the slot, or the first of any.
+*/
+function suited(candidates: readonly Photo[], slot: Slot) {
+  return candidates.find((photo) => photo.shape === slot.shape) ?? candidates[0];
+}
+
+/**
+The photo that goes in a slot next. It comes from this round's deck and is
+not on the wall now; when the deck has none a new round starts. An album
+smaller than the wall shows a photo twice, but never in two slots side by
+side when it can help it, and the one shown least goes first. Nothing when
+every photo has failed.
 */
 function choose(
   photos: readonly Photo[],
   collage: Collage,
   slot: Slot,
   random: Random,
-): { photo: Photo; seen: readonly string[] } | undefined {
-  const own = photos.filter(
-    (photo) => photo.shape === slot.shape && !collage.failed.includes(photo.id),
-  );
+): Pick<Collage, 'deck' | 'recent'> & { photo: Photo | undefined } {
+  const usable = photos.filter((photo) => !collage.failed.includes(photo.id));
+  const byId = new Map(usable.map((photo) => [photo.id, photo]));
   const onWall = new Set(wallIds(collage));
-  const seen = new Set(collage.seen[slot.shape]);
-  const fresh = own.filter((photo) => !seen.has(photo.id) && !onWall.has(photo.id));
-  if (fresh.length > 0) {
-    const photo = pickOne(fresh, random);
-    return photo && { photo, seen: [...seen, photo.id] };
+  const fromDeck = (deck: readonly string[]) =>
+    deck.flatMap((id) => {
+      const photo = byId.get(id);
+      return photo && !onWall.has(id) ? [photo] : [];
+    });
+  let deck = collage.deck;
+  let candidates = fromDeck(deck);
+  if (candidates.length === 0) {
+    // A new round has every photo. What is on the wall or was shown last goes
+    // at its end, longest gone first, so nothing comes straight back.
+    const order = shuffled(
+      usable.map((photo) => photo.id),
+      random,
+    );
+    const isLate = (id: string) => onWall.has(id) || collage.recent.includes(id);
+    const late = order
+      .filter((id) => isLate(id))
+      .toSorted((one, other) => collage.recent.indexOf(one) - collage.recent.indexOf(other));
+    deck = [...order.filter((id) => !isLate(id)), ...late];
+    candidates = fromDeck(deck);
   }
-  // A new round. What left the wall last stays out of it a while, so a photo
-  // that has just gone does not come straight back: the round holds back all
-  // but the photos that have been off the wall longest.
-  const places = slots.filter((each) => each.shape === slot.shape).length;
-  const order = collage.seen[slot.shape];
-  const off = order.filter((id) => !onWall.has(id));
-  const spare = Math.max(0, own.length - places - 1);
-  const held = new Set(off.slice(Math.max(0, off.length - spare)));
-  const again = own.filter((photo) => !onWall.has(photo.id));
-  const rested = again.filter((each) => !held.has(each.id));
-  const photo = pickOne(rested, random) ?? pickOne(again, random);
-  if (!photo) return undefined;
-  const kept = order.filter((id) => onWall.has(id) || held.has(id));
-  return { photo, seen: [...kept.filter((id) => id !== photo.id), photo.id] };
+  const photo = suited(candidates, slot);
+  if (photo) {
+    return {
+      photo,
+      deck: deck.filter((id) => id !== photo.id),
+      recent: [...collage.recent.filter((id) => id !== photo.id), photo.id].slice(
+        -Math.max(collage.layout.slots.length, Math.ceil(usable.length / 2)),
+      ),
+    };
+  }
+  return { photo: again(usable, collage, slot), deck, recent: collage.recent };
 }
 
 /**
-Fills the eight slots from an album. A shape with fewer photos than places
-leaves the extra places empty rather than showing one twice.
+A photo shown a second time, for an album smaller than the wall: not the one
+the slot has now, not one beside it, and the one on the wall least. When
+none is free the slot keeps what it has; an album as big as the wall keeps
+its photos where they are.
 */
-export function deal(photos: readonly Photo[], random: Random = Math.random): Collage {
-  let collage: Collage = {
-    shown: {},
-    seen: { wide: [], tall: [], square: [] },
-    turn: 0,
-    failed: [],
-  };
-  for (const slot of slots) {
-    collage = put(collage, photos, slot, random);
-  }
-  return collage;
+function again(usable: readonly Photo[], collage: Collage, slot: Slot) {
+  const current = collage.shown[slot.id];
+  if (current && usable.length >= collage.layout.slots.length) return current;
+  const beside = new Set(
+    (collage.layout.neighbors[slot.id] ?? []).map((id) => collage.shown[id]?.id),
+  );
+  const times = (id: string) => wallIds(collage).filter((each) => each === id).length;
+  const apart = usable
+    .filter((photo) => photo.id !== current?.id && !beside.has(photo.id))
+    .toSorted((one, other) => times(one.id) - times(other.id));
+  return suited(apart, slot) ?? current ?? usable[0];
 }
 
 function put(collage: Collage, photos: readonly Photo[], slot: Slot, random: Random): Collage {
-  const chosen = choose(photos, collage, slot, random);
-  if (!chosen) return collage;
-  return {
-    ...collage,
-    shown: { ...collage.shown, [slot.id]: chosen.photo },
-    seen: { ...collage.seen, [slot.shape]: chosen.seen },
-  };
+  const { photo, deck, recent } = choose(photos, collage, slot, random);
+  return photo
+    ? { ...collage, deck, recent, shown: { ...collage.shown, [slot.id]: photo } }
+    : collage;
+}
+
+/**
+Fills the wall from an album: every slot gets a photo when the album has
+any that loads.
+*/
+export function deal(photos: readonly Photo[], random: Random = Math.random): Collage {
+  const layout = layoutFor(photos.length);
+  let collage: Collage = { layout, shown: {}, deck: [], recent: [], turn: 0, failed: [] };
+  for (const slot of layout.slots) {
+    collage = put(collage, photos, slot, random);
+  }
+  return collage;
 }
 
 /**
@@ -191,7 +311,15 @@ export function slotForTurn(turn: number, every: number = bigEvery(everyPace)): 
 }
 
 /**
-One change: the next turn's slot gets a new photo of its shape.
+Whether the wall changes at all: one to three photos each have a place and
+stay in it.
+*/
+export function isTurning(collage: Collage) {
+  return collage.layout.name === 'full';
+}
+
+/**
+One change: the next turn's slot gets its next photo.
 */
 export function advance(
   collage: Collage,
@@ -199,14 +327,14 @@ export function advance(
   pace: Pace = everyPace,
   random: Random = randomFor(pace),
 ) {
+  if (!isTurning(collage)) return collage;
   const turn = collage.turn + 1;
   return put({ ...collage, turn }, photos, slotForTurn(turn, bigEvery(pace)), random);
 }
 
 /**
-A photo whose picture did not load: it is never chosen again, and the slot
-that held it gets the next photo of its shape. If there is none the slot
-keeps its color.
+A photo whose picture did not load: it is never chosen again, and each slot
+that held it gets the next photo. If there is none the slot keeps its color.
 */
 export function skip(
   collage: Collage,
@@ -215,9 +343,13 @@ export function skip(
   random: Random = Math.random,
 ): Collage {
   if (collage.failed.includes(id)) return collage;
-  const next = { ...collage, failed: [...collage.failed, id] };
-  const slot = slots.find((each) => collage.shown[each.id]?.id === id);
-  return slot ? put(next, photos, slot, random) : next;
+  let next: Collage = { ...collage, failed: [...collage.failed, id] };
+  for (const slot of collage.layout.slots) {
+    if (next.shown[slot.id]?.id !== id) continue;
+    const { [slot.id]: _gone, ...rest } = next.shown;
+    next = put({ ...next, shown: rest }, photos, slot, random);
+  }
+  return next;
 }
 
 /**
@@ -231,4 +363,15 @@ export function refill(
   pace: Pace = everyPace,
 ): Collage {
   return put(collage, photos, slot, randomFor(pace));
+}
+
+/**
+Where a photo's crop sits in its slot, as a CSS object position. Its focus
+point when it has one; a tall photo in a slot that is not tall keeps its
+upper middle, where faces usually are; otherwise the middle.
+*/
+export function cropFor(photo: Photo, slot: Slot): string | undefined {
+  if (photo.focus) return `${String(photo.focus.x * 100)}% ${String(photo.focus.y * 100)}%`;
+  if (photo.shape === 'tall' && slot.shape !== 'tall') return '50% 30%';
+  return undefined;
 }

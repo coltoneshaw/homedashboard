@@ -7,7 +7,7 @@ import {
   choreTrip,
   choreTripJob,
   choreTrips,
-  reward,
+  shopReward,
   rewardShop,
   choreFamily,
   choreItem,
@@ -15,6 +15,7 @@ import {
   chorePerson,
   choreTickResult,
   choreTicks,
+  choreTripWeek,
   choreWeek,
   choreWinner,
   redemption,
@@ -110,6 +111,8 @@ export function choresHousehold() {
     dueSoFar: 2,
     leftThisWeek: 1,
     leftStars: 1,
+    leftToday: 1,
+    canTick: true,
     jobs: [feed],
   };
 
@@ -138,9 +141,9 @@ export function choresHousehold() {
     personId: 3,
   });
   const rewards = [
-    reward({ id: 1, title: 'Pick the film', cost: 10, sortOrder: 1 }),
-    reward({ id: 2, title: 'Stay up late', cost: 8, isOnWheel: true, sortOrder: 2 }),
-    reward({
+    shopReward({ id: 1, title: 'Pick the film', cost: 10, sortOrder: 1 }),
+    shopReward({ id: 2, title: 'Stay up late', cost: 8, isOnWheel: true, sortOrder: 2 }),
+    shopReward({
       id: 3,
       title: 'Pick the dinner',
       cost: 6,
@@ -148,7 +151,14 @@ export function choresHousehold() {
       sortOrder: 3,
       lastGot: { at: '2026-12-13T10:00:00Z', personId: 3 },
     }),
-    reward({ id: 4, title: 'A new book', cost: 15, isOnWheel: true, sortOrder: 4 }),
+    shopReward({
+      id: 4,
+      title: 'A new book',
+      cost: 15,
+      isOnWheel: true,
+      sortOrder: 4,
+      starsToGo: 3,
+    }),
   ];
   const shop = rewardShop({ rewards, lastRedemption: spin });
   const jobs = choreJobs({
@@ -186,6 +196,7 @@ export function choresStubs(): Stubs {
     'GET /rewards': () => shop,
     'GET /chores/jobs': () => jobs,
     'GET /chores/trips': () => trips,
+    'GET /chores/trips/week': () => choreTripWeek(),
     'GET /chores/ticks': () => choreTicks(),
     'PUT /chores/jobs/{id}/done': () => choreTickResult({ item: { ...items.feed, isDone: true } }),
     'DELETE /chores/jobs/{id}/done': () => choreTickResult({ starsAdded: -1, starBalance: 11 }),
@@ -196,5 +207,6 @@ export function choresStubs(): Stubs {
     'GET /rewards/redemptions': () => redemptionList({ redemptions: [spin, redemption()] }),
     'POST /rewards/{id}/buy': () => redemptionResult(),
     'POST /rewards/spin': () => redemptionResult({ redemption: spin, starBalance: 0 }),
+    'DELETE /rewards/redemptions/{id}': () => redemption({ isRefunded: true }),
   };
 }

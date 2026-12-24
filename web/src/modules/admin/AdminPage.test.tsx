@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { Route, Routes } from 'react-router';
 import { renderUi } from '@/test/renderUi';
 import { refuse, stubApi } from '@/test/stubApi';
-import { deviceList, personList, session, settings } from '@/test/wireFixtures';
+import { deviceList, moduleList, personList, session, settings } from '@/test/wireFixtures';
 import { AdminPage } from './AdminPage';
 
 function renderAdmin(route: string) {
@@ -21,7 +21,7 @@ function parent() {
 }
 
 describe('AdminPage', () => {
-  it('opens on an overview with a card and a menu entry for each of the nineteen sections', () => {
+  it('opens on an overview with a card and a menu entry for each of the twenty sections', () => {
     renderAdmin('/admin');
     expect(screen.getByRole('heading', { name: 'Home dashboard admin' })).toBeVisible();
     expect(screen.getByRole('link', { name: 'Back to the wall' })).toHaveAttribute(
@@ -29,7 +29,7 @@ describe('AdminPage', () => {
       '/today',
     );
     const menu = screen.getByRole('navigation', { name: 'Admin sections' });
-    expect(within(menu).getAllByRole('link')).toHaveLength(19);
+    expect(within(menu).getAllByRole('link')).toHaveLength(20);
     // The family first, then what the modules bring, then the dashboard's own.
     expect(
       within(menu)
@@ -45,6 +45,7 @@ describe('AdminPage', () => {
       'Meals',
       'Goals',
       'Our year',
+      'Seerr users',
       'Money',
       'Tasks',
       'Modules',
@@ -110,7 +111,7 @@ describe('AdminPage', () => {
     stubApi({
       'GET /session': () => (isParent ? parent() : session({ kind: 'device', canAdmin: false })),
       'GET /people': () => personList(),
-      'GET /modules': () => ({ modules: [] }),
+      'GET /modules': () => moduleList(),
       'GET /integrations': () => {
         // The server is the first to know.
         isParent = false;

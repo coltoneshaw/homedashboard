@@ -4,21 +4,25 @@ import type { Routes } from '@/lib/routes';
 
 /**
 What a stubbed route is handed: the parts of the address it was called
-with, its query, and the body that was sent, typed as the route's body.
+with, its query, the headers it carried, and the body that was sent, typed
+as the route's body.
 */
 interface Asked<R extends Route> {
   path: Readonly<Record<string, string>>;
   query: URLSearchParams;
+  headers: Headers;
   body: Routes[R] extends { body: infer Body } ? Body : undefined;
 }
 
 /**
 One handler per route the test's server answers, keyed like `api()`:
 "GET /people", "DELETE /people/{id}". A handler returns what the route
-answers, typed from the server, or a `Response` when it says no (`refuse`).
+answers, typed from the server, or a `Response` when it says no (`refuse`),
+or a promise of either for an answer the test holds back.
 */
+type Answer<R extends Route> = Routes[R]['response'] | Response;
 export type Stubs = {
-  [R in Route]?: (asked: Asked<R>) => Routes[R]['response'] | Response;
+  [R in Route]?: (asked: Asked<R>) => Answer<R> | Promise<Answer<R>>;
 };
 
 const PREFIX = '/api/v1';
@@ -30,6 +34,15 @@ function holes(route: string): number {
 function matcher(template: string): RegExp {
   const pattern = template.replaceAll(/\{(\w+)\}/g, '(?<$1>[^/]+)');
   return new RegExp(`^${PREFIX}${pattern}$`);
+}
+
+/**
+A stub's answer, held back or not, as the response fetch gives.
+*/
+async function asResponse(pending: unknown): Promise<Response> {
+  const answer: unknown = await pending;
+  if (answer instanceof Response) return answer;
+  return answer === undefined ? new Response(null, { status: 204 }) : Response.json(answer);
 }
 
 /**
@@ -63,11 +76,8 @@ export function stubApi(stubs: Stubs) {
         path[name] = decodeURIComponent(value);
       }
       const body: unknown = typeof init?.body === 'string' ? JSON.parse(init.body) : undefined;
-      const answer = route.handler({ path, query: url.searchParams, body });
-      if (answer instanceof Response) return Promise.resolve(answer);
-      return Promise.resolve(
-        answer === undefined ? new Response(null, { status: 204 }) : Response.json(answer),
-      );
+      const headers = new Headers(init?.headers);
+      return asResponse(route.handler({ path, query: url.searchParams, headers, body }));
     }
     throw new Error(`unexpected request: ${method} ${url.pathname}`);
   };

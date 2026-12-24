@@ -97,15 +97,20 @@ type redemption struct {
 	StarEntryID   int64
 	RefundEntryID *int64
 	CreatedAt     time.Time
+	// BareDeviceID is the screen it was bought on with nobody signed in.
+	BareDeviceID *int64
+	// DoneByID is the parent who chose for PersonID, nil when they chose
+	// for themselves.
+	DoneByID *int64
 }
 
 const redemptionSelect = `
-	SELECT d.id, d.kind, d.reward_id, r.title, d.person_id, d.cost, d.star_entry_id, d.refund_entry_id, d.created_at
+	SELECT d.id, d.kind, d.reward_id, r.title, d.person_id, d.cost, d.star_entry_id, d.refund_entry_id, d.created_at, d.bare_device_id, d.done_by_id
 	FROM reward_redemptions d JOIN rewards r ON r.id = d.reward_id`
 
 func scanRedemption(row store.Row) (redemption, error) {
 	var d redemption
-	err := row.Scan(&d.ID, &d.Kind, &d.RewardID, &d.Title, &d.PersonID, &d.Cost, &d.StarEntryID, &d.RefundEntryID, &d.CreatedAt)
+	err := row.Scan(&d.ID, &d.Kind, &d.RewardID, &d.Title, &d.PersonID, &d.Cost, &d.StarEntryID, &d.RefundEntryID, &d.CreatedAt, &d.BareDeviceID, &d.DoneByID)
 	return d, err
 }
 
@@ -119,10 +124,10 @@ func nextRedemptionID(ctx context.Context, q store.Querier) (int64, error) {
 // insertRedemption writes a redemption under an id from nextRedemptionID.
 func insertRedemption(ctx context.Context, q store.Querier, d redemption) (redemption, error) {
 	err := store.Exec(ctx, q, "insert redemption", `
-		INSERT INTO reward_redemptions (id, kind, reward_id, person_id, cost, star_entry_id, created_at)
+		INSERT INTO reward_redemptions (id, kind, reward_id, person_id, cost, star_entry_id, created_at, bare_device_id, done_by_id)
 		OVERRIDING SYSTEM VALUE
-		VALUES ($1, $2, $3, $4, $5, $6, $7)`,
-		d.ID, d.Kind, d.RewardID, d.PersonID, d.Cost, d.StarEntryID, d.CreatedAt)
+		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)`,
+		d.ID, d.Kind, d.RewardID, d.PersonID, d.Cost, d.StarEntryID, d.CreatedAt, d.BareDeviceID, d.DoneByID)
 	if err != nil {
 		return redemption{}, err
 	}

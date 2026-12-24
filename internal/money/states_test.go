@@ -62,7 +62,7 @@ func TestTheBudgetSaysNotConnectedYetWithoutItsKey(t *testing.T) {
 func TestTheBudgetSaysWhenYNABRefusesIt(t *testing.T) {
 	t.Parallel()
 	got, _ := budgetState(t, true, func(f *fakeYNAB) { f.status = http.StatusUnauthorized })
-	if got.State != "failing" || got.Failure != "It answered and would not allow it. Check its token, and that it is switched on for this account." {
+	if got.State != "failing" || got.Failure != "It needs connecting again." {
 		t.Fatalf("after a 401: %+v", got)
 	}
 }

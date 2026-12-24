@@ -1,79 +1,185 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useEffect, useRef } from 'react';
+import { hashKey, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useEffect } from 'react';
 import type { QueryClient } from '@tanstack/react-query';
-import { api, ApiError } from '@/lib/api';
+import { api, ApiError, call } from '@/lib/api';
 import { qk } from '@/lib/queryKeys';
 import type { Session, StartFaceSession, StartPinSession } from '@/lib/wire';
+import { isLeaving } from '@/lib/leaving';
+import { dropWhatTheyWereSent, holdFor } from './forget';
+import { asLeft, endLeaving, useIsLeaving } from './leaving';
+
+/**
+How long a screen waits to hear who it is. A read that has not answered by
+then is called off and fails, so the shell says so and asks again, rather
+than staying blank.
+*/
+const SESSION_WAIT_MS = 15_000;
+
+/**
+GET /session, called off and failed once it has waited `ms` (or when the
+query itself is called off). The next ask is a request of its own.
+*/
+async function askWithin(ms: number, outer: AbortSignal) {
+  const controller = new AbortController();
+  const stop = () => {
+    controller.abort();
+  };
+  outer.addEventListener('abort', stop);
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const late = new Promise<never>((_resolve, reject) => {
+    timer = setTimeout(() => {
+      controller.abort();
+      reject(new ApiError(0, 'The server did not answer.'));
+    }, ms);
+  });
+  try {
+    return await Promise.race([
+      call('GET /session', undefined, { signal: controller.signal }),
+      late,
+    ]);
+  } finally {
+    clearTimeout(timer);
+    outer.removeEventListener('abort', stop);
+  }
+}
 
 /**
 Who this screen is, as the server sees it: an enrolled wall, a parent who
 has tapped their PIN (or a kid has tapped theirs), or nobody.
 */
 export function useSession() {
+  const isLeaving = useIsLeaving();
   return useQuery({
     queryKey: qk.session.all(),
-    queryFn: () => api('GET /session'),
+    queryFn: ({ signal }) => askWithin(SESSION_WAIT_MS, signal),
     // A screen with no server behind it is nobody, at once.
     retry: false,
-    staleTime: 30_000,
+    // Never fresh: who is here, a PIN, kid lock and the server's clock change
+    // with no event, so any screen that mounts asks again.
+    staleTime: 0,
     // While a PIN, a parent's or a kid's, is on the screen, ask again: it runs out on the
     // server's clock, and nothing else tells the screen (see useSessionEnds).
     refetchInterval: (query) => (isPinAtScreen(query.state.data) ? ASK_WHILE_PIN : false),
+    // A sign-out on its way: the screen acts as nobody until the server agrees.
+    ...(isLeaving && { select: asLeft }),
   });
 }
 
 const ASK_WHILE_PIN = 15_000;
 
 /**
-Drops everything fetched while a parent was here, and fetches what is on the
-screen again. Marking it stale is not enough: stale data is still drawn, first
-when a screen opens again and for good if the fetch fails, and a parent's
-amounts must not outlast the parent. Who the screen is stays, as it was just
-asked.
+Drops what was sent to whoever was signed in here, now that the screen is
+someone else (`dropWhatTheyWereSent`): every answer but who the screen is and
+those the server marked as the same for every reader. What is on the screen
+is fetched again as whoever is here now.
 */
-export async function forgetWhatAParentWasSent(client: QueryClient) {
-  await client.resetQueries({ predicate: (query) => query.queryKey[0] !== qk.session.all()[0] });
+export function forgetWhatTheyWereSent(client: QueryClient) {
+  dropWhatTheyWereSent(client, readerNow(client), { refetch: true });
 }
 
 function isPinAtScreen(session: Session | undefined) {
   return session?.kind === 'pin';
 }
 
-function isParentAtScreen(session: Session | undefined) {
-  return session?.canAdmin === true && session.kind === 'pin';
+/**
+Who the screen reads as: the person signed in and their role, null for
+nobody, or undefined while the session is not answered yet. Everything that
+asks whether the reader changed asks this.
+*/
+export function readerOf(session: Session | undefined): string | null | undefined {
+  if (session === undefined) return undefined;
+  // A person and their role: a parent made a kid while signed in is someone
+  // else to the screen.
+  return session.personId === undefined
+    ? null
+    : `${String(session.personId)}:${session.role ?? ''}`;
 }
 
 /**
-Fetches everything again when a parent's PIN ends without anyone tapping
-Sign out: it runs out when nobody touches the screen. What a parent was sent
-(the amounts in Money) is only theirs, so the screen must not keep it: the
-next fetch is what everyone at the wall is sent. Signing in and out already
-fetch again; this is the third way a parent stops being there. Mounted once,
-by the button that says a parent is.
+The person the screen acts as now: nobody while a sign-out is on its way,
+whatever the server still says.
+*/
+function readerNow(client: QueryClient): string | null {
+  return isLeaving() ? null : (readerOf(client.getQueryData<Session>(qk.session.all())) ?? null);
+}
+
+/**
+Drops what was sent to the person signed in here the moment the session
+says someone else is: a PIN, a parent's or a kid's, runs out on the server's
+clock, a sign-out lands, or someone signs in, over nobody or over someone
+else. It reads every answer the session is given, before the screen is drawn
+with it, so not one frame shows the old reader's answers to the new one.
+Mounted once in each shell, by `HereHost`.
 */
 export function useSessionEnds() {
   const client = useQueryClient();
-  const session = useSession();
-  const hadParent = useRef(false);
-  const isParent = isParentAtScreen(session.data);
   useEffect(() => {
-    if (!isParent && hadParent.current) void forgetWhatAParentWasSent(client);
-    hadParent.current = isParent;
-  }, [client, isParent]);
+    const now = client.getQueryData<Session>(qk.session.all());
+    if (now) holdFor(client, readerNow(client));
+    return client.getQueryCache().subscribe((event) => {
+      if (
+        event.query.queryHash !== sessionHash ||
+        event.type !== 'updated' ||
+        event.action.type !== 'success'
+      ) {
+        return;
+      }
+      const reader = readerNow(client);
+      holdFor(client, reader);
+      dropWhatTheyWereSent(client, reader, { refetch: !isLeaving() });
+    });
+  }, [client]);
+}
+
+const sessionHash = hashKey(qk.session.all());
+
+/**
+Takes a session the server just gave this screen as who it is: the one way
+any shell code changes who the screen is. When the reader is someone else
+now, or the browser has just become a screen (`isNewScreen`), what was
+fetched before is dropped at once and fetched again, but for what the server
+marked as the same for every reader (`dropWhatTheyWereSent`). The same
+person again (their PIN tapped twice) only marks the answers stale.
+*/
+export function seenAs(client: QueryClient, session: Session, { isNewScreen = false } = {}) {
+  const before = readerNow(client);
+  const reader = readerOf(session) ?? null;
+  // A poll sent before this can land after it and say who was here then.
+  void client.cancelQueries({ queryKey: qk.session.all() });
+  // The session first: what is fetched again is fetched, and kept, as them.
+  // The session's own rule (`useSessionEnds`) may drop on this already;
+  // dropping again for the same reader does nothing.
+  client.setQueryData(qk.session.all(), session);
+  if (isNewScreen || before !== reader) {
+    dropWhatTheyWereSent(client, reader, { refetch: true, again: isNewScreen });
+  } else {
+    void client.invalidateQueries();
+  }
+}
+
+/**
+After a sign-in: no sign-out is on its way any more, and the screen is
+whoever signed in.
+*/
+function afterSignIn(client: QueryClient, session: Session) {
+  endLeaving(client);
+  seenAs(client, session);
 }
 
 /**
 Signs in with a PIN on this screen: the person in `personId` if the input
 names one (only their own PIN opens it), otherwise whoever the PIN belongs to. Everything this screen
-holds was fetched as someone else, so all of it is fetched again.
+holds was fetched as someone else, so all of it is fetched again. The PIN
+rides in the request only: with a gcTime of 0 the finished sign-in leaves the
+mutation cache once nobody holds it, and `PinAsk` lets go as soon as it settles.
 */
 export function useStartPin() {
   const client = useQueryClient();
   return useMutation({
+    gcTime: 0,
     mutationFn: (input: StartPinSession) => api('POST /session/pin', { body: input }),
     onSuccess: (session) => {
-      client.setQueryData(qk.session.all(), session);
-      void client.invalidateQueries();
+      afterSignIn(client, session);
     },
   });
 }
@@ -87,8 +193,7 @@ export function useStartFace() {
   return useMutation({
     mutationFn: (input: StartFaceSession) => api('POST /session/face', { body: input }),
     onSuccess: (session) => {
-      client.setQueryData(qk.session.all(), session);
-      void client.invalidateQueries();
+      afterSignIn(client, session);
     },
   });
 }
@@ -132,10 +237,7 @@ export function useEnrollDevice() {
   return useMutation({
     mutationFn: async (token: string) => {
       await api('POST /session/device', { body: { token } });
-      client.setQueryData(qk.session.all(), await api('GET /session'));
-      await client.invalidateQueries({
-        predicate: (query) => query.queryKey[0] !== qk.session.all()[0],
-      });
+      seenAs(client, await api('GET /session'), { isNewScreen: true });
     },
   });
 }
@@ -151,10 +253,7 @@ export function useFinishClaim() {
   return useMutation({
     mutationFn: async () => {
       await api('POST /session/claim/finish');
-      client.setQueryData(qk.session.all(), await api('GET /session'));
-      await client.invalidateQueries({
-        predicate: (query) => query.queryKey[0] !== qk.session.all()[0],
-      });
+      seenAs(client, await api('GET /session'), { isNewScreen: true });
     },
   });
 }
@@ -167,9 +266,7 @@ Returns the function that does it, so a screen can show a last word first.
 export function useAdoptSession() {
   const client = useQueryClient();
   return async (adopted: Session) => {
-    client.setQueryData(qk.session.all(), adopted);
-    await client.invalidateQueries({
-      predicate: (query) => query.queryKey[0] !== qk.session.all()[0],
-    });
+    seenAs(client, adopted, { isNewScreen: true });
+    await Promise.resolve();
   };
 }

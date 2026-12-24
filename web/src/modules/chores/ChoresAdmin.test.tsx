@@ -167,6 +167,30 @@ describe('ChoresAdmin', () => {
     });
   });
 
+  it('says why a job was not removed, in the question, and removes on a second try', async () => {
+    let isRefused = true;
+    const { api, sent } = serverWith({
+      'DELETE /chores/jobs/{id}': ({ path }) => {
+        if (isRefused) return refuse(409, 'Someone has this one on their list today.');
+        sent.removed.push(path['id'] ?? '');
+        return undefined;
+      },
+    });
+    renderAdmin(choresModule, 'chores', { api });
+    await userEvent.click(await screen.findByRole('button', { name: 'Remove Feed the cat' }));
+    const question = await screen.findByRole('dialog', { name: 'Remove Feed the cat?' });
+    await userEvent.click(within(question).getByRole('button', { name: 'Remove' }));
+    expect(
+      await within(question).findByText('Someone has this one on their list today.'),
+    ).toBeVisible();
+    expect(sent.removed).toEqual([]);
+    isRefused = false;
+    await userEvent.click(within(question).getByRole('button', { name: 'Remove' }));
+    await waitFor(() => {
+      expect(sent.removed).toEqual(['10']);
+    });
+  });
+
   it('undoes a done job once, however many times it is tapped', async () => {
     const { api, sent } = serverWith();
     renderAdmin(choresModule, 'chores', { api });

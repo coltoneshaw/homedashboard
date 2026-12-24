@@ -63,17 +63,19 @@ function ui() {
 }
 
 describe('SoundHost', () => {
-  it('before any touch shows the unlock card and the chime as a picture only', async () => {
+  it('before any touch says a tap turns sound on and shows the chime as a picture only', async () => {
     serve();
     ui();
-    expect(await screen.findByText('Tap anywhere to turn on sound')).toBeVisible();
+    expect(
+      await screen.findByRole('status', { name: 'Tap anywhere to turn on sound' }),
+    ).toBeVisible();
     expect(await screen.findByRole('status', { name: 'Coming up: Piano with Wren' })).toBeVisible();
     expect(screen.getByText(/Shown without a sound/)).toBeVisible();
-    expect(screen.getByText('Sound off until touched')).toBeVisible();
+    expect(screen.getByRole('status', { name: 'Tap anywhere to turn on sound' })).toBeVisible();
     expect(played.count).toBe(0);
   });
 
-  it('after a touch the unlock card goes and the chime sounds once', async () => {
+  it('after a touch the pill says sound is on and the chime sounds once', async () => {
     serve();
     ui();
     await screen.findByText('Tap anywhere to turn on sound');
@@ -116,7 +118,7 @@ describe('SoundHost', () => {
     act(() => {
       document.body.dispatchEvent(new MouseEvent('pointerdown', { bubbles: true }));
     });
-    expect(screen.getByText('Tap anywhere to turn on sound')).toBeVisible();
+    expect(screen.getByRole('status', { name: 'Tap anywhere to turn on sound' })).toBeVisible();
     await userEvent.click(document.body);
     expect(await screen.findByText('Sound on')).toBeVisible();
   });
@@ -167,5 +169,23 @@ describe('SoundHost', () => {
     await vi.waitFor(() => {
       expect(played.count).toBeGreaterThan(0);
     });
+  });
+
+  it("the ringing frame and the Coming up card take the theme's attention color, not a fixed red or yellow", async () => {
+    serve();
+    unlockAudio();
+    timerActions.start('Pasta', 1, 0);
+    ui();
+    const frame = await screen.findByTestId('alarm-frame');
+    const card = await screen.findByRole(
+      'status',
+      { name: 'Coming up: Piano with Wren' },
+      { timeout: 5000 },
+    );
+    for (const drawn of [frame, card]) {
+      const style = drawn.getAttribute('style') ?? '';
+      expect(style).toContain('var(--wall-attention)');
+      expect(style).not.toMatch(/mantine-color-(red|yellow)/);
+    }
   });
 });

@@ -1,6 +1,7 @@
 import { DonutChart } from '@mantine/charts';
 import { Box } from '@mantine/core';
 import { useElementSize } from '@mantine/hooks';
+import { clampPercent } from '@/lib/math';
 import { Text } from '../base/Text';
 import { pick } from '../internal/pick';
 import classes from './Ring.module.css';
@@ -18,6 +19,11 @@ interface RingProperties {
   The color of the filled part. Defaults to the text color.
   */
   color?: string;
+  /**
+  Words for the middle instead of the percent: what is drawn, and what a
+  screen reader hears ("3 of 5" and "3 of 5 done"). The fill still follows value.
+  */
+  center?: { text: string; spoken: string };
 }
 
 /**
@@ -26,19 +32,28 @@ The size before the box has been measured, and where nothing measures (tests).
 const UNMEASURED = 96;
 
 /**
-A ring that fills as a goal gets closer, with the percentage in the middle.
+A ring that fills as a goal gets closer, with the percentage in the middle, or words a caller gives.
 Good for a goal shown small, and for money: it says how far, never how much.
 */
-export function Ring({ value, label, color = 'var(--mantine-color-text)' }: RingProperties) {
-  const shown = Math.max(0, Math.min(value, 100));
+export function Ring({
+  value,
+  label,
+  color = 'var(--mantine-color-text)',
+  center,
+}: RingProperties) {
+  const shown = clampPercent(value);
   const { ref, width, height } = useElementSize();
   const across = Math.floor(Math.min(width, height)) || UNMEASURED;
+  const words = center?.text ?? `${shown}%`;
+  // A percent keeps its size; longer words shrink to stay inside the hole, on one line.
+  const letters = Math.max(words.length, 1);
+  const fontSize = across * Math.min(0.24, 1.1 / letters);
   return (
     <Box
       ref={ref}
       className={pick(classes, 'ring')}
       role="img"
-      aria-label={`${label}: ${shown} percent`}
+      aria-label={`${label}: ${center?.spoken ?? `${shown} percent`}`}
     >
       <Box className={pick(classes, 'chart')}>
         <DonutChart
@@ -60,8 +75,12 @@ export function Ring({ value, label, color = 'var(--mantine-color-text)' }: Ring
           withTooltip={false}
           pieProps={{ isAnimationActive: false }}
         />
-        <Text className={pick(classes, 'text')} style={{ fontSize: across * 0.24 }} aria-hidden>
-          {`${shown}%`}
+        <Text
+          className={pick(classes, 'text')}
+          style={{ fontSize, whiteSpace: 'nowrap' }}
+          aria-hidden
+        >
+          {words}
         </Text>
       </Box>
     </Box>

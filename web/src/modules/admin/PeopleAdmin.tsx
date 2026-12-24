@@ -1,11 +1,10 @@
-import { api } from '@/lib/api';
-import { qk } from '@/lib/queryKeys';
 import type { PersonDetailList, PersonInput } from '@/lib/wire';
-import { CrudAdmin, PersonCell, useServerRows } from '@/shared/admin';
+import { CrudAdmin, PersonCell } from '@/shared/admin';
 import { useSession } from '@/shared/board';
-import { Badge, Button, Callout, personColours, samplePeople } from '@/shared/ds';
+import { Badge, Button, Callout, personColours } from '@/shared/ds';
 import { QueryState } from '@/shared/ui/QueryState';
 import { roles } from './adminFixtures';
+import { usePeopleAdmin } from './usePeopleAdmin';
 
 /**
 A person as the form edits them. The PIN is only ever typed: the server
@@ -24,19 +23,38 @@ interface Profile {
   A kid arranges their own page unless a parent switches this off.
   */
   canArrange: boolean;
+  /**
+  Kept as the server has them and sent back on a save: the form does not
+  edit them, and a save that dropped them would change who can sign in.
+  */
+  ssoSubject: string;
+  active: boolean;
+  /**
+  The letter on their face as the server has it, when it is not the first
+  letter of their name: one a parent chose by another way is kept on a
+  save. Empty means it follows the name.
+  */
+  ownInitial: string;
 }
 
 const blank: Profile = {
   id: '',
   name: '',
-  color: samplePeople[0].color,
+  color: personColours[0].value,
   role: 'Kid',
   birthday: '',
   pin: '',
   hasPin: false,
   place: 0,
   canArrange: true,
+  ssoSubject: '',
+  active: true,
+  ownInitial: '',
 };
+
+function initialOf(name: string): string {
+  return name.trim().slice(0, 1).toUpperCase();
+}
 
 function profilesOf(list: PersonDetailList): readonly Profile[] {
   return list.people.map((person) => ({
@@ -49,6 +67,9 @@ function profilesOf(list: PersonDetailList): readonly Profile[] {
     hasPin: person.hasPin,
     place: person.sortOrder,
     canArrange: !person.boardLocked,
+    ssoSubject: person.ssoSubject ?? '',
+    active: person.active,
+    ownInitial: person.initial === initialOf(person.name) ? '' : person.initial,
   }));
 }
 
@@ -56,19 +77,20 @@ function inputOf(profile: Profile): PersonInput {
   const name = profile.name.trim();
   return {
     name,
-    initial: name.slice(0, 1).toUpperCase(),
+    initial: profile.ownInitial === '' ? initialOf(name) : profile.ownInitial,
     color: profile.color.toLowerCase(),
     role: profile.role === 'Adult' ? 'parent' : 'kid',
     ...(profile.birthday !== '' && { birthday: profile.birthday }),
+    ...(profile.ssoSubject !== '' && { ssoSubject: profile.ssoSubject }),
     sortOrder: profile.place,
-    active: true,
+    active: profile.active,
     // An adult always arranges, so the lock is only ever a kid's.
     boardLocked: profile.role === 'Kid' && !profile.canArrange,
   };
 }
 
 // The colors a person can still be: the list, less what the others have.
-function freeColours(people: readonly Profile[], id?: string): string[] {
+function freeColors(people: readonly Profile[], id?: string): string[] {
   const taken = new Set(people.filter((person) => person.id !== id).map((person) => person.color));
   return personColours.map((color) => color.value).filter((color) => !taken.has(color));
 }
@@ -83,21 +105,7 @@ export function PeopleAdmin() {
   // parent has a PIN, only they can change it.
   const canRemovePin = (person: Profile) =>
     person.hasPin && (person.role === 'Kid' || person.id === String(me));
-  const people = useServerRows({
-    keys: qk.people,
-    list: () => api('GET /people/details'),
-    rowsOf: profilesOf,
-    create: (profile) => api('POST /people', { body: inputOf(profile) }),
-    update: (profile) =>
-      api('PUT /people/{id}', { path: { id: Number(profile.id) }, body: inputOf(profile) }),
-    remove: (id) => api('DELETE /people/{id}', { path: { id: Number(id) } }),
-    // A PIN has an endpoint of its own; it is sent only when one was typed.
-    after: async (profile, id) => {
-      if (profile.pin !== '') {
-        await api('PUT /people/{id}/pin', { path: { id: Number(id) }, body: { pin: profile.pin } });
-      }
-    },
-  });
+  const people = usePeopleAdmin(profilesOf);
   return (
     <QueryState query={people.rows} errorTitle="Could not load the family">
       {(rows) => (
@@ -106,7 +114,7 @@ export function PeopleAdmin() {
           about="Everyone with a face on the wall. A PIN says who is there and a color says whose something is, so no two people share either."
           addLabel="Add a person"
           rows={rows}
-          blank={{ ...blank, place: rows.length, color: freeColours(rows)[0] ?? blank.color }}
+          blank={{ ...blank, place: rows.length, color: freeColors(rows)[0] ?? blank.color }}
           nameOf={(person) => person.name}
           columns={[
             { header: 'Name', cell: (person) => <PersonCell person={person} nobody="" /> },
@@ -130,7 +138,7 @@ export function PeopleAdmin() {
               label: 'Color',
               isRequired: true,
               // A color is one person's: only the ones nobody else has are offered.
-              swatches: (draft) => freeColours(rows, draft.id),
+              swatches: (draft) => freeColors(rows, draft.id),
               pattern: /^#[\da-f]{6}$/i,
               patternError: 'Pick a color',
             },
@@ -169,19 +177,26 @@ export function PeopleAdmin() {
                 aria-label={`Remove the PIN of ${person.name}`}
                 disabled={people.isSaving}
                 onClick={() => {
-                  people.run(() =>
-                    api('DELETE /people/{id}/pin', { path: { id: Number(person.id) } }),
-                  );
+                  people.onClearPin(person.id);
                 }}
               >
                 Remove PIN
               </Button>
             ) : null
           }
-          onAdd={people.onAdd}
-          onSave={people.onSave}
+          onAdd={(profile) =>
+            people.onAdd({ id: profile.id, input: inputOf(profile) }, profile.pin)
+          }
+          onSave={(profile) =>
+            people.onSave({ id: profile.id, input: inputOf(profile) }, profile.pin)
+          }
           onRemove={people.onRemove}
         >
+          {people.pinLeft ? (
+            <Callout kind="attention" title="PIN not set">
+              {people.pinLeft}
+            </Callout>
+          ) : null}
           {people.error ? (
             <Callout kind="error" title="That did not save">
               {people.error.message}

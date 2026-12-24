@@ -2,7 +2,7 @@
 
 Status: a parking document. **Nothing here is scheduled and nothing here is built.** It lists what phases 1 to 8 leave out on purpose. Each item is a sketch: what it is, why it waits, what would schedule it, what it would touch, what it must not touch, the questions to answer first, and a rough list of steps. The designs are in [../architecture/](../architecture/); this document is about the work. The rules every step follows are in [README.md](README.md), sections 5 to 8.
 
-Items are labelled L1 to L11. They are not step ids and they are not an order. No agent is ever handed an item of this document as a task: a scheduled item is first rewritten as a numbered phase document (section 6.3).
+Items are labeled L1 to L11. They are not step ids and they are not an order. No agent is ever handed an item of this document as a task: a scheduled item is first rewritten as a numbered phase document (section 6.3).
 
 Names marked **new** do not exist on the working tree (`2a4d11b`). A name marked **new (phase N)** is built by an earlier phase of this plan and does not exist on main either. A name marked **proposal** is this document's suggestion and is fixed only when the item is scheduled.
 
@@ -118,7 +118,7 @@ L10: independent one-line changes. L11: not here.
 | A second module needs the shared part | The agent building that module finds it would copy code out of Goals or import Goals | The platform part (L4, L5 or a seam addition) is built first, as its own step, and both modules use it. The other module's work waits for it. |
 | A phase's exit check exposes the gap | The exit step's written walk, or a row of [wall-checks.md](wall-checks.md) the owner has tried | If the phase cannot be accepted without it, it becomes a new step in that phase. Otherwise it is added here as a line, with its trigger. It is never patched into the exit step. |
 
-An idea that is none of these is parked as a GitHub issue labelled `idea`, not built.
+An idea that is none of these is parked as a GitHub issue labeled `idea`, not built.
 
 ## 4. The items
 
@@ -153,7 +153,7 @@ Also here: **travel proposing time away.** A week a person was away must not rea
 |---|---|---|
 | 1 | Does the seam's total-with-days shape express "all done"? | Yes for the score: one reading of value one per complete week, against a target of one a week, is a week hit or missed with no change to the seam. No for the tile: a reading exists only once the week is complete, so "5 of 6" has nowhere to travel. Add an optional, unscored "so far" to an answer for the running window: a done count and an out-of count per person, shown as words and never scored. |
 | 2 | How does a module say "leave this window out" (no jobs that week)? Being away is no longer this question: it is time away, which a parent sets. | An optional list of skipped stretches on an answer, which Goals writes as rows of `goal_skips`. Its `kind` is a CHECK of `skip`, `away` and `paused` ([02](../architecture/02-model.md), section 13.4), so a fourth kind is a new migration in Goals, part of the seam change. |
-| 3 | Does travel become time away automatically, or is it proposed? | Proposed, as the owner's wording has it: where time away is listed, "Finn was away 3 to 9 March · Add as time away?", and a parent confirms. What is confirmed is an ordinary `away` row a parent made, so scoring gains nothing new. Travel is about a person and not about a goal, so it does not belong on an offer's answer: it would cross as its own small declaration in `internal/home`, for every module, designed in [04](../architecture/04-plugin-seam.md) first. Keep it apart from question 2, which is about one goal's windows. |
+| 3 | Does travel become time away automatically, or is it proposed? | Proposed, as the owner's wording has it: where time away is listed, "Fi was away 3 to 9 March · Add as time away?", and a parent confirms. What is confirmed is an ordinary `away` row a parent made, so scoring gains nothing new. Travel is about a person and not about a goal, so it does not belong on an offer's answer: it would cross as its own small declaration in `internal/home`, for every module, designed in [04](../architecture/04-plugin-seam.md) first. Keep it apart from question 2, which is about one goal's windows. |
 | 4 | The target is fixed at one a week. Should the form ask for it? | No. A fixed target on the offer, or `Suggest` with the field hidden. |
 | 5 | Does a goal whose offer is `GoalHandNone` send an ask? | No. Settled: phase 7 (P7.6) builds it as a general rule ([04](../architecture/04-plugin-seam.md), section 4.1). Nothing to do here. |
 | 6 | Monthly jobs. | A `cadence` field on the same offer, later still. |
@@ -276,9 +276,9 @@ This document reads the brief's "needs from the seam first" as "decided first". 
 
 **What it is.** The screen half of platform part S4 ([08](../architecture/08-shared-platform.md)). A to-do flagged `isPersonNeeded` (**new (phase 6)**), ticked from a screen where nobody is here, asks "which of you?" through `useAskWho` (**new (phase 1)**) and sends `personId` on the to-do route.
 
-**Why it is later.** Me and Today draw to-dos from a sample store (`web/src/modules/me/todosStore.ts`, read by `MineTiles.tsx` and `PersonTile.tsx`). The server half lands in P6.3 and Goals logs from its own tiles without the screen half.
+**Why it is later.** Me and Today used to draw to-dos from a sample store (`todosStore.ts`, now deleted: they read `GET /todos`). The server half lands in P6.3 and Goals logs from its own tiles without the screen half.
 
-**Trigger.** Me and Today read `GET /todos`. That replacement is the platform's own work, not this plan's; when it lands, the sample store is deleted outright, not kept beside it.
+**Trigger.** Me and Today read `GET /todos` (done); the sample store is deleted.
 
 **Would touch.** `web/src/modules/me` and `web/src/modules/today` (a named hook over `useChange('PUT /todos/{source}/{id}/done', ...)`), and nothing on the server. **Must not touch.** `web/src/modules/goals`; `invalidateQueries` after the write (the route's `kit.Tells` names what refetches); a module-drawn overlay (the ask is the shell's).
 

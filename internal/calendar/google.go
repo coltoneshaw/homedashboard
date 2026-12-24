@@ -30,6 +30,9 @@ const google = "https://www.googleapis.com/calendar/v3"
 const (
 	scopeCalendars = "https://www.googleapis.com/auth/calendar.calendarlist.readonly"
 	scopeEvents    = "https://www.googleapis.com/auth/calendar.events"
+	// scopeAll is the broader grant a household may have given elsewhere and
+	// Google returns with include_granted_scopes. It allows event writes too.
+	scopeAll = "https://www.googleapis.com/auth/calendar"
 )
 
 const (
@@ -55,6 +58,9 @@ const (
 	StandInClientSecret = "mock-google-secret" //nolint:gosec // G101: made up, and the only one the stand-in takes
 )
 
+// syncEvery is how often the calendars are read while nobody is looking.
+const syncEvery = 15 * time.Minute
+
 // StandIn is how the platform reroutes Google Calendar to its stand-in.
 // Calendar is the one part of googleapis.com the stand-in has, so the rest of
 // it is left alone, and its path is kept.
@@ -77,13 +83,15 @@ func (s *Service) Integrations() []home.Integration {
 		Key:     Google,
 		Name:    "Google Calendar",
 		Detail:  "Each parent's calendars, read and written.",
-		Secrets: []string{"CLIENT_ID", "CLIENT_SECRET"},
+		Secrets: []home.Secret{{Name: "CLIENT_ID", Label: "Client ID"}, {Name: "CLIENT_SECRET", Label: "Client secret"}},
 		StandIn: &StandIn,
 		//nolint:gosec // G101: these are Google's public addresses, not a credential
 		OAuth: &outside.OAuth{
 			AuthURL:  "https://accounts.google.com/o/oauth2/v2/auth",
 			TokenURL: "https://oauth2.googleapis.com/token",
 			Scopes:   []string{scopeCalendars, scopeEvents},
+			// Google takes only an https redirect address, localhost aside.
+			NeedsHTTPS: true,
 			// Google gives a lasting permission only when asked for offline
 			// access, and only reliably when it asks the person again.
 			Params: map[string]string{"access_type": "offline", "prompt": "consent", "include_granted_scopes": "true"},
@@ -91,7 +99,7 @@ func (s *Service) Integrations() []home.Integration {
 		Check:  s.check,
 		Sample: s.holdsSample,
 		Holds:  &home.Holdings{Label: "Calendars", List: s.holds, Open: s.heldEvents},
-		Sync:   &home.Sync{Every: 15 * time.Minute, WatchedEvery: time.Minute, Run: s.pull},
+		Sync:   &home.Sync{Every: syncEvery, WatchedEvery: time.Minute, Run: s.pull},
 	}}
 }
 
@@ -145,9 +153,13 @@ func (s *Service) heldEvents(ctx context.Context, id string) ([]home.Held, error
 	if err != nil {
 		return nil, fmt.Errorf("calendar: held events: %w", err)
 	}
+	active, err := s.active(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("calendar: held events: %w", err)
+	}
 	out := make([]home.Held, 0, len(kept))
 	for i := range kept {
-		e := shown(&kept[i], local)
+		e := shown(&kept[i], local, active)
 		day := e.DayLabel
 		if e.Start.Year() != local.Today.Year {
 			// Next year's are told from this year's.
@@ -436,7 +448,7 @@ func (s *Service) pullEvents(ctx context.Context, conn *outside.Conn, f *feed, l
 		"timeMax":      {local.Today.AddDays(daysAhead).Start(local.Loc).Format(time.RFC3339)},
 	}
 	if !whole {
-		// Google includes what was deleted since then, as cancelled.
+		// Google includes what was deleted since then, with the status "cancelled".
 		q.Set("updatedMin", f.PulledAt.Add(-overlap).UTC().Format(time.RFC3339))
 		q.Set("showDeleted", "true")
 	}

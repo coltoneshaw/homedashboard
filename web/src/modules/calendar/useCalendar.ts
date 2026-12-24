@@ -1,9 +1,9 @@
-import { useQuery } from '@tanstack/react-query';
+import { queryOptions, useQuery } from '@tanstack/react-query';
 import { api } from '@/lib/api';
 import type { Day } from '@/lib/dates';
 import { keysFor } from '@/lib/queryKeys';
 import { useChange } from '@/lib/useChange';
-import type { CalendarFeedInput } from '@/lib/wire';
+import type { CalendarEventInput, CalendarFeedInput } from '@/lib/wire';
 
 const keys = keysFor('calendar');
 
@@ -14,14 +14,21 @@ someone is looking, so it reads the calendars every minute meanwhile.
 const ASK_EVERY = 60_000;
 
 /**
+The read of the calendar for a run of days, both ends included: what
+`useCalendarEvents` runs and what a board fetches before it is opened.
+*/
+export function eventsQuery(from: Day, to: Day) {
+  return queryOptions({
+    queryKey: keys.list({ from, to }),
+    queryFn: () => api('GET /calendar/events', { query: { from, to } }),
+  });
+}
+
+/**
 The calendar for a run of days, both ends included.
 */
 export function useCalendarEvents(from: Day, to: Day) {
-  return useQuery({
-    queryKey: keys.list({ from, to }),
-    queryFn: () => api('GET /calendar/events', { query: { from, to } }),
-    refetchInterval: ASK_EVERY,
-  });
+  return useQuery({ ...eventsQuery(from, to), refetchInterval: ASK_EVERY });
 }
 
 /**
@@ -54,5 +61,40 @@ export function useSetCalendarFeed() {
   return useChange(
     'PUT /calendar/feeds/{id}',
     ({ id, ...body }: CalendarFeedInput & { id: number }) => ({ path: { id }, body }),
+  );
+}
+
+/**
+Adds an event to one of the family's calendars. A parent's write; the
+server refuses anyone else and says why.
+*/
+export function useAddEvent() {
+  return useChange('POST /calendar/events', (body: CalendarEventInput) => ({ body }));
+}
+
+/**
+Changes an event, or every one of a repeating event with `series`.
+*/
+export function useChangeEvent() {
+  return useChange(
+    'PUT /calendar/events/{id}',
+    ({ id, series, body }: { id: number; series: boolean; body: CalendarEventInput }) => ({
+      path: { id },
+      ...(series && { query: { series } }),
+      body,
+    }),
+  );
+}
+
+/**
+Removes an event, or every one of a repeating event with `series`.
+*/
+export function useRemoveEvent() {
+  return useChange(
+    'DELETE /calendar/events/{id}',
+    ({ id, series }: { id: number; series: boolean }) => ({
+      path: { id },
+      ...(series && { query: { series } }),
+    }),
   );
 }

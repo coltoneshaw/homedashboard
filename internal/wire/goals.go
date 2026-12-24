@@ -62,7 +62,7 @@ type GoalRunning struct {
 type GoalStreak struct {
 	Count int `json:"count" minimum:"0"`
 	Best  int `json:"best" minimum:"0"`
-	// Label is the count in the goal's window: "5 wk", "12 days".
+	// Label is the count in the goal's window: "5 week streak", "1 day streak".
 	Label string `json:"label"`
 }
 
@@ -159,6 +159,11 @@ type GoalAmounts struct {
 	// RemainingMilli is the target less what is done, never below zero; for
 	// a cap, what may still be taken. Left out with no target.
 	RemainingMilli *int64 `json:"remainingMilli,omitempty"`
+	// Beside is the words a big number of CurrentMilli is drawn with, the
+	// same reading as the standing line: "of 5 pull-ups", "heading to 10
+	// miles" for a measure heading down, or the unit alone with no target.
+	// Left out only when there are no words.
+	Beside string `json:"beside,omitempty"`
 }
 
 // GoalTrackCan is what may be done with one track.
@@ -193,17 +198,53 @@ type GoalTrack struct {
 	Standing string `json:"standing"`
 	// StandingInWords is the same sentence with no amount in it; it may be
 	// empty.
-	StandingInWords  string       `json:"standingInWords"`
-	HasReachedTarget bool         `json:"hasReachedTarget"`
-	Streak           *GoalStreak  `json:"streak,omitempty"`
-	Record           *GoalRecord  `json:"record,omitempty"`
-	LastOn           *string      `json:"lastOn,omitempty" format:"date"`
-	LastLabel        string       `json:"lastLabel,omitempty"`
-	Ask              *GoalAsk     `json:"ask,omitempty"`
-	Cells            []GoalCell   `json:"cells"`
-	Series           []GoalPoint  `json:"series"`
-	Amounts          *GoalAmounts `json:"amounts,omitempty"`
-	Can              GoalTrackCan `json:"can"`
+	StandingInWords  string      `json:"standingInWords"`
+	HasReachedTarget bool        `json:"hasReachedTarget"`
+	Streak           *GoalStreak `json:"streak,omitempty"`
+	Record           *GoalRecord `json:"record,omitempty"`
+	LastOn           *string     `json:"lastOn,omitempty" format:"date"`
+	LastLabel        string      `json:"lastLabel,omitempty"`
+	Ask              *GoalAsk    `json:"ask,omitempty"`
+	Cells            []GoalCell  `json:"cells"`
+	Series           []GoalPoint `json:"series"`
+	// Year is the year grid, sent with span year or all to a goal judged by
+	// a day, a week, a month or longer; left out otherwise.
+	Year    *GoalYear    `json:"year,omitempty"`
+	Amounts *GoalAmounts `json:"amounts,omitempty"`
+	Can     GoalTrackCan `json:"can"`
+}
+
+// GoalYear is a track's year, one mark per window of the goal: from the
+// window that holds the day 52 weeks before the Monday of this week to the
+// last window that starts this week. Its counts are of those marks.
+type GoalYear struct {
+	Marks        []GoalYearMark  `json:"marks"`
+	DoneCount    int             `json:"doneCount" minimum:"0"`
+	MissedCount  int             `json:"missedCount" minimum:"0"`
+	SkippedCount int             `json:"skippedCount" minimum:"0"`
+	AwayCount    int             `json:"awayCount" minimum:"0"`
+	LostStreak   *GoalLostStreak `json:"lostStreak,omitempty"`
+}
+
+// GoalYearMark is one window of the year grid.
+type GoalYearMark struct {
+	From string `json:"from" format:"date"`
+	To   string `json:"to" format:"date"`
+	// Mark is how the window went: done, missed, streak_ended (the miss that
+	// ended a streak), skipped, away (everyone it waits on was away),
+	// not_yet (today's window and later, for every reader) or before_start.
+	Mark string `json:"mark" enum:"done,missed,streak_ended,skipped,away,not_yet,before_start" tstype:"'done' | 'missed' | 'streak_ended' | 'skipped' | 'away' | 'not_yet' | 'before_start'"`
+	// InStreak is a done window of the streak running now.
+	InStreak bool `json:"inStreak"`
+	// IsToday is the window that holds today.
+	IsToday bool `json:"isToday"`
+}
+
+// GoalLostStreak is the newest streak in the year that a miss ended.
+type GoalLostStreak struct {
+	Count int `json:"count" minimum:"2"`
+	// Label is "A 5 week streak ended".
+	Label string `json:"label"`
 }
 
 // GoalCan is what the reader may do with a goal.
@@ -226,16 +267,20 @@ type Goal struct {
 	// SeriesID is the first goal of the run of goals this one repeats or
 	// replaced: what a tile is keyed by, and the goal's thing in Admin,
 	// Visibility.
-	SeriesID    int64 `json:"seriesId"`
-	ContainerID int64 `json:"containerId"`
+	SeriesID int64 `json:"seriesId"`
+	// ContainerID is left out when the reader may not see the goal's
+	// container (its path is then empty).
+	ContainerID int64 `json:"containerId,omitempty"`
 	// ContainerPath is the containers from the top down to the goal's own,
 	// starting below the nearest one the reader may not see.
 	ContainerPath     []GoalContainerRef `json:"containerPath"`
 	ContinuesGoalID   *int64             `json:"continuesGoalId,omitempty"`
 	ContinuesKind     string             `json:"continuesKind,omitempty" enum:"repeat,replacement" tstype:"'repeat' | 'replacement'"`
 	ContinuedByGoalID *int64             `json:"continuedByGoalId,omitempty"`
-	Title             string             `json:"title"`
-	ShortTitle        string             `json:"shortTitle"`
+	// CreatedAt is when the goal was added, in UTC.
+	CreatedAt  string `json:"createdAt" format:"date-time"`
+	Title      string `json:"title"`
+	ShortTitle string `json:"shortTitle"`
 	// TypeKey is the goal's type: a built-in such as "count", or a module's
 	// offer.
 	TypeKey string `json:"typeKey"`
@@ -251,6 +296,9 @@ type Goal struct {
 	Aggregate      string   `json:"aggregate,omitempty" enum:"latest,best" tstype:"'latest' | 'best'"`
 	IsStepsOrdered bool     `json:"isStepsOrdered"`
 	Unit           GoalUnit `json:"unit"`
+	// Source says where the numbers come from, for a goal made from a
+	// module's offer; left out for a built-in type.
+	Source *GoalSourceState `json:"source,omitempty"`
 	// Audience is people (named people own it) or household (it is
 	// everyone's, and an entry credits nobody).
 	Audience string `json:"audience" enum:"people,household" tstype:"'people' | 'household'"`
@@ -299,8 +347,8 @@ type GoalPerson struct {
 	LeftOn *string `json:"leftOn,omitempty" format:"date"`
 }
 
-// GoalNeighbour is the goal just before or just after one in its series.
-type GoalNeighbour struct {
+// GoalNeighbor is the goal just before or just after one in its series.
+type GoalNeighbor struct {
 	ID    int64  `json:"id"`
 	Title string `json:"title"`
 	// Kind is how the later of the two continues the earlier.
@@ -314,12 +362,15 @@ type GoalDetail struct {
 	Why    string       `json:"why"`
 	Steps  []GoalStep   `json:"steps"`
 	People []GoalPerson `json:"people"`
+	// Skips are the goal's windows that are not time for it, by first day:
+	// a parent's skips and paused gaps. Time away is not listed.
+	Skips []GoalSkip `json:"skips"`
 	// Before is the goal this one repeats or replaced; left out for the
 	// first of a series.
-	Before *GoalNeighbour `json:"before,omitempty"`
+	Before *GoalNeighbor `json:"before,omitempty"`
 	// After is the goal that repeats or replaced this one; left out for the
 	// newest.
-	After *GoalNeighbour `json:"after,omitempty"`
+	After *GoalNeighbor `json:"after,omitempty"`
 }
 
 // GoalList is the answer of GET /goals.
@@ -329,6 +380,18 @@ type GoalList struct {
 	Rollup GoalRollup `json:"rollup"`
 	// IsMoreForParents is true when a goal the request asked about was left
 	// out for this reader. It is one bit: no count and no name.
+	IsMoreForParents bool `json:"isMoreForParents"`
+}
+
+// GoalSeriesList is the answer of GET /goal-series: the newest goal of each
+// series asked for that the reader may see, as GET /goal-series/{id} gives
+// it, in the order asked. A series that does not exist and one the reader may
+// not see are both left out.
+type GoalSeriesList struct {
+	Goals []GoalDetail `json:"goals"`
+	// IsMoreForParents is the bit GoalList has: true when any goal in Goals
+	// was left out for this reader, whatever was asked for. One bit: no
+	// count and no name, and it does not change with the ids.
 	IsMoreForParents bool `json:"isMoreForParents"`
 }
 
@@ -355,6 +418,16 @@ type GoalType struct {
 	// CanCatchUp is true when a goal of the type may have its catch-up
 	// switch on.
 	CanCatchUp bool `json:"canCatchUp"`
+	// Module is the id of the module that offered the type; empty for a
+	// built-in type. The rest are an offered type's alone.
+	Module string `json:"module,omitempty"`
+	// Fields are what a parent picks for a goal of an offered type.
+	Fields []GoalTypeField `json:"fields,omitempty"`
+	// Hand says whether entries logged by hand count beside the module's.
+	Hand string `json:"hand,omitempty" enum:"none,beside" tstype:"'none' | 'beside'"`
+	// Audience is what the form's "Who sees it" starts on: parents, or
+	// empty for the form's own default. A prefill, never a rule.
+	Audience string `json:"audience,omitempty" enum:"parents" tstype:"'parents'"`
 }
 
 // GoalTypeList is the answer of GET /goal-types.

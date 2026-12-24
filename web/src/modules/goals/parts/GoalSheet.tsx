@@ -1,10 +1,12 @@
 import { Box, Group, SimpleGrid, Stack } from '@mantine/core';
 import type { ReactNode } from 'react';
-import type { Goal, GoalTrack } from '@/lib/wire';
-import { Button, Notice, PersonAvatar, Sheet, Text, Tile, Title, Trend } from '@/shared/ds';
+import type { Goal, GoalStep, GoalTrack } from '@/lib/wire';
+import { Button, Notice, PersonAvatar, pick, Sheet, Text, Tile, Title, Trend } from '@/shared/ds';
 import type { TrendPoint } from '@/shared/ds';
 import { GoalDrawing } from './GoalDrawing';
 import { GoalStatus } from './GoalStatus';
+import { SheetSteps } from './SheetSteps';
+import classes from './GoalSheet.module.css';
 
 /**
 What each shape of goal is, in a line.
@@ -22,7 +24,15 @@ interface SheetGoal {
   The number to show: one of the goal's tracks.
   */
   track: GoalTrack;
+  /**
+  A checklist's steps.
+  */
+  steps?: readonly GoalStep[];
   owners: readonly { name: string; color: string }[];
+  /**
+  The people who help, beside the owners.
+  */
+  helpers?: readonly { name: string; color: string }[];
   /**
   Why it matters, in the owner's words.
   */
@@ -77,13 +87,33 @@ interface GoalSheetBodyProperties {
   */
   log?: ReactNode;
   /**
+  What kind of goal it is, in the kind's own words. Left out, the words for its shape.
+  */
+  about?: string;
+  /**
   Leave out to hide Edit.
   */
   onEdit?: () => void;
   /**
-  Closes the goal, or opens it again: its words ("Close goal", "Open again"). Leave out to hide it.
+  Closes the goal, or opens it again: its words ("End goal", "Open again"). Leave out to hide it.
   */
   onEnd?: { label: string; run: () => void; isBusy?: boolean };
+  /**
+  Ticks a step of a checklist. Leave out where this reader has no tick.
+  */
+  onTick?: (step: GoalStep) => void;
+  /**
+  Whether a step only a parent ticks is offered a tick too.
+  */
+  isGateTickable?: boolean;
+  /**
+  More tiles for the middle column, after what has happened: a goal's skips and its year.
+  */
+  more?: ReactNode;
+  /**
+  A goal's year, across the sheet under everything else.
+  */
+  year?: ReactNode;
 }
 
 /**
@@ -92,39 +122,61 @@ stands with its drawing, a few numbers at a glance, how it has moved over
 time, what has happened, and how it is set up. The same layout for every
 kind of goal; an overarching goal shows the goals under it instead of a log.
 */
-export function GoalSheetBody({ goal, log, onEdit, onEnd }: GoalSheetBodyProperties) {
+export function GoalSheetBody({
+  goal,
+  about: kindWords,
+  log,
+  onEdit,
+  onEnd,
+  onTick,
+  isGateTickable = false,
+  more,
+  year,
+}: GoalSheetBodyProperties) {
   const color = goal.owners.length === 1 ? goal.owners[0]?.color : undefined;
   const percent =
     goal.track.fraction === undefined ? undefined : Math.round(goal.track.fraction * 100);
   const pace = goal.track.pace?.text;
   const trendPace =
     goal.track.dueFraction === undefined ? undefined : Math.round(goal.track.dueFraction * 100);
-  const about = shapeAbout[goal.goal.shape];
+  const about = kindWords ?? shapeAbout[goal.goal.shape];
   const hasHistory = goal.history !== undefined && goal.history.length > 1;
   return (
     <>
-      <SimpleGrid cols={{ base: 1, lg: 3 }} spacing="md" mih="82vh">
-        <Tile label="Where it stands" isRaised>
-          <Group justify="space-between" align="flex-start" wrap="nowrap">
-            <Title order={2}>{goal.track.standing}</Title>
-            <GoalStatus track={goal.track} />
-          </Group>
-          <Stack flex={1} mih="14em">
-            <GoalDrawing
-              goal={goal.goal}
-              track={goal.track}
-              size="lg"
-              isFilling
-              {...(color ? { color } : {})}
-            />
-          </Stack>
-          {log ? <Group mt="auto">{log}</Group> : null}
-        </Tile>
+      <SimpleGrid cols={{ base: 1, lg: 3 }} spacing="md" style={{ alignItems: 'start' }}>
+        {/* The card is as tall as its content, not stretched to the log column beside it. */}
+        <Box style={{ alignSelf: 'start' }}>
+          <Tile label="Where it stands" isRaised>
+            <Group justify="space-between" align="flex-start" wrap="nowrap">
+              <Title order={2}>{goal.track.standing}</Title>
+              <GoalStatus track={goal.track} />
+            </Group>
+            <Stack>
+              {goal.steps && goal.steps.length > 0 ? (
+                <SheetSteps
+                  steps={goal.steps}
+                  {...(onTick ? { onTick } : {})}
+                  isGateTickable={isGateTickable}
+                />
+              ) : (
+                <GoalDrawing
+                  goal={goal.goal}
+                  track={goal.track}
+                  size="lg"
+                  {...(color ? { color } : {})}
+                />
+              )}
+            </Stack>
+            {log ? <Group>{log}</Group> : null}
+          </Tile>
+        </Box>
 
-        <Stack gap="md">
+        <Stack gap="md" className={pick(classes, 'later')}>
           <SimpleGrid cols={{ base: 1, '24em': 2, xs: 3 }} spacing="md">
             <Tile label="How far" tone="quiet">
-              <Title order={2}>{percent === undefined ? 'Counting down' : `${percent}%`}</Title>
+              <Title order={percent === undefined ? 4 : 2}>
+                {percent === undefined ? 'Counting down' : `${percent}%`}
+              </Title>
             </Tile>
             <Tile label="Pace" tone="quiet">
               <Title order={4}>{pace ?? 'No pace set'}</Title>
@@ -135,7 +187,8 @@ export function GoalSheetBody({ goal, log, onEdit, onEnd }: GoalSheetBodyPropert
           </SimpleGrid>
           {hasHistory && goal.history ? (
             <Tile label="Over time" hint="How far, month by month">
-              <Box flex={1} mih="16em">
+              {/* A definite height: the chart fills 100% of it, which a flex box with only a minimum does not give. */}
+              <Box h="16em">
                 <Trend
                   points={goal.history}
                   label={`${goal.goal.title} over time`}
@@ -162,6 +215,7 @@ export function GoalSheetBody({ goal, log, onEdit, onEnd }: GoalSheetBodyPropert
               </Stack>
             )}
           </Tile>
+          {more}
         </Stack>
 
         <Stack gap="md">
@@ -171,14 +225,17 @@ export function GoalSheetBody({ goal, log, onEdit, onEnd }: GoalSheetBodyPropert
                 {goal.owners.length === 0 ? (
                   <Text kind="strong">The whole family</Text>
                 ) : (
-                  goal.owners.map((owner) => (
-                    <Group key={owner.name} gap="xs" wrap="nowrap">
-                      <PersonAvatar name={owner.name} color={owner.color} size="sm" />
-                      <Text kind="strong">{owner.name}</Text>
-                    </Group>
-                  ))
+                  goal.owners.map((owner) => <Who key={owner.name} person={owner} />)
                 )}
               </Group>
+              {goal.helpers && goal.helpers.length > 0 ? (
+                <Group gap="sm">
+                  <Text tone="quiet">Helping</Text>
+                  {goal.helpers.map((helper) => (
+                    <Who key={helper.name} person={helper} />
+                  ))}
+                </Group>
+              ) : null}
               <Text>{about}</Text>
               {goal.why ? <Text tone="quiet">{goal.why}</Text> : null}
             </Stack>
@@ -199,6 +256,16 @@ export function GoalSheetBody({ goal, log, onEdit, onEnd }: GoalSheetBodyPropert
           </Tile>
         </Stack>
       </SimpleGrid>
+      {year}
     </>
+  );
+}
+
+function Who({ person }: { person: { name: string; color: string } }) {
+  return (
+    <Group gap="xs" wrap="nowrap">
+      <PersonAvatar name={person.name} color={person.color} size="sm" />
+      <Text kind="strong">{person.name}</Text>
+    </Group>
   );
 }

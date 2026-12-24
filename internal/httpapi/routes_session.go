@@ -3,9 +3,7 @@ package httpapi
 import (
 	"context"
 	"errors"
-	"math"
 	"net/http"
-	"strconv"
 
 	"github.com/coltoneshaw/homedashboard/internal/kit"
 
@@ -36,7 +34,7 @@ func (s *Server) registerSession(api huma.API) {
 			"enrolled device: a PIN never works without a device token. Sets the `hd_pin` cookie. With `personId`, "+
 			"only that person's PIN opens it: anyone else's is wrong, and 409 says that person has no PIN. Answers 401 for "+
 			"a PIN that is nobody's, 403 for a right one that is not a parent's when `parentOnly` is set, and "+
-			"429, with Retry-After, while the device is locked out after five wrong in a row."), kit.Quiet("who a screen is changes nothing another screen shows")),
+			"429, with Retry-After, while the device is locked out: 5 wrong in 15 minutes or 20 in a day."), kit.Quiet("who a screen is changes nothing another screen shows")),
 		s.startPinSession)
 
 	huma.Register(api, kit.Op("start-face-session", http.MethodPost, "/session/face", "Sign in the person whose face was tapped",
@@ -138,8 +136,8 @@ func (s *Server) toWireSession(ctx context.Context, id auth.Identity) (wire.Sess
 	return out, nil
 }
 
-// enrolRefused is the one answer to a link that cannot be used.
-const enrolRefused = "That link does not work any more. Ask a parent for a new one."
+// enrollRefused is the one answer to a link that cannot be used.
+const enrollRefused = "That link does not work any more. Ask a parent for a new one."
 
 type enrollDeviceInput struct {
 	Body wire.EnrollDevice
@@ -149,14 +147,14 @@ func (s *Server) enrollDevice(ctx context.Context, in *enrollDeviceInput) (*cook
 	// Anything outside the token alphabet is refused as a wrong token is:
 	// the same answer, so it tells nothing.
 	if !auth.IsTokenText(in.Body.Token) {
-		return nil, huma.Error401Unauthorized(enrolRefused)
+		return nil, kit.Fail(ctx, s.log, kit.Unauthorized(enrollRefused))
 	}
 	// A locked screen keeps its lock when it takes a link for another device.
 	id := auth.IdentityFrom(ctx)
 	carryLock := id.Device != nil && id.Device.LockedAt != nil
-	_, token, err := s.auth.EnrolDevice(ctx, in.Body.Token, carryLock)
+	_, token, err := s.auth.EnrollDevice(ctx, in.Body.Token, carryLock)
 	if errors.Is(err, store.ErrNotFound) {
-		return nil, huma.Error401Unauthorized(enrolRefused)
+		return nil, kit.Fail(ctx, s.log, kit.Unauthorized(enrollRefused))
 	}
 	if err != nil {
 		return nil, kit.Fail(ctx, s.log, err)
@@ -173,7 +171,7 @@ func (s *Server) startPinSession(ctx context.Context, in *startPinSessionInput) 
 	if id.Device == nil {
 		// Signed in through the proxy, or a service token: there is no
 		// device for a PIN session to sit on.
-		return nil, huma.Error403Forbidden("A PIN only works on an enrolled screen.")
+		return nil, kit.Fail(ctx, s.log, kit.Forbidden("A PIN only works on an enrolled screen."))
 	}
 
 	var (
@@ -187,23 +185,13 @@ func (s *Server) startPinSession(ctx context.Context, in *startPinSessionInput) 
 		token, sess, err = s.auth.StartPIN(ctx, id.Device.ID, in.Body.PIN, in.Body.ParentOnly)
 	}
 	if errors.Is(err, auth.ErrNoPIN) {
-		return nil, huma.Error409Conflict("That person has no PIN yet. A parent can set one in Admin.")
+		return nil, kit.Fail(ctx, s.log, kit.Refuse("That person has no PIN yet. A parent can set one in Admin."))
 	}
 	if errors.Is(err, store.ErrNotFound) {
-		return nil, huma.Error404NotFound("That person is not here.")
+		return nil, kit.Fail(ctx, s.log, kit.Missing("That person is not here."))
 	}
-	if errors.Is(err, auth.ErrNotParent) {
-		return nil, huma.Error403Forbidden("That is not a parent's PIN.")
-	}
-	if pinErr, ok := errors.AsType[*auth.PinError](err); ok {
-		if pinErr.Refused {
-			seconds := int(math.Ceil(pinErr.RetryAfter.Seconds()))
-			return nil, huma.ErrorWithHeaders(
-				huma.Error429TooManyRequests(pinErr.Message()),
-				http.Header{"Retry-After": {strconv.Itoa(seconds)}},
-			)
-		}
-		return nil, huma.Error401Unauthorized(pinErr.Message())
+	if refusal := pinRefusalError(err); refusal != nil {
+		return nil, refusal
 	}
 	if err != nil {
 		return nil, kit.Fail(ctx, s.log, err)
@@ -238,7 +226,7 @@ func (s *Server) startFaceSession(ctx context.Context, in *startFaceSessionInput
 	if id.Device == nil {
 		// Signed in through the proxy, or a service token: there is no
 		// screen whose face was tapped.
-		return nil, kit.Fail(ctx, s.log, huma.Error403Forbidden("A face only works on an enrolled screen."))
+		return nil, kit.Fail(ctx, s.log, kit.Forbidden("A face only works on an enrolled screen."))
 	}
 
 	token, sess, err := s.auth.StartFace(ctx, id.Device.ID, in.Body.PersonID)

@@ -33,7 +33,7 @@ const kinds: Record<TextKind, Pick<MantineTextProperties, 'fw' | 'ff' | 'variant
 const tones: Record<TextTone, Pick<MantineTextProperties, 'c'>> = {
   plain: {},
   quiet: { c: 'dimmed' },
-  attention: { c: 'coral' },
+  attention: { c: 'var(--mantine-color-attention)' },
   urgent: { c: 'red' },
 };
 
@@ -48,9 +48,24 @@ interface TextProperties extends Omit<
   always takes the label role.
   */
   phone?: Extract<PhoneRole, 'itemName'>;
+  /**
+  The words are clamped (`lineClamp`) and the whole of them is one press away:
+  the button or link around them opens the thing, where they are whole. Marked
+  `data-whole-on-tap`, so the layout report does not count the clamp as cut.
+  Without `lineClamp` it does nothing. Only inside something pressable; the
+  layout report counts it as cut anywhere else.
+  */
+  isWholeOnTap?: boolean;
 }
 
-function KindOfText({ kind = 'body', tone = 'plain', phone, className, ...rest }: TextProperties) {
+function KindOfText({
+  kind = 'body',
+  tone = 'plain',
+  phone,
+  className,
+  isWholeOnTap = false,
+  ...rest
+}: TextProperties) {
   // A part that sets its own size (`size`) keeps it; one without takes its role.
   const role = phone ?? (kind === 'label' || rest.size !== undefined ? undefined : 'body');
   const own = role ? phoneRoleClass(role) : undefined;
@@ -59,6 +74,7 @@ function KindOfText({ kind = 'body', tone = 'plain', phone, className, ...rest }
       {...kinds[kind]}
       {...tones[tone]}
       {...rest}
+      {...(isWholeOnTap && rest.lineClamp !== undefined ? { 'data-whole-on-tap': true } : {})}
       className={[own, className].filter(Boolean).join(' ') || undefined}
     />
   );

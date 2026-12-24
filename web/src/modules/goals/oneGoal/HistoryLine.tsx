@@ -9,13 +9,13 @@ interface HistoryLineProperties {
   /**
   Draw the months under the line and name the due line.
   */
-  isLabelled?: boolean;
+  isLabeled?: boolean;
 }
 
 /**
 A year as a line: what was done, and what had come due as a stepped dashed line.
 */
-export function HistoryLine({ points, isLabelled = false }: HistoryLineProperties) {
+export function HistoryLine({ points, isLabeled = false }: HistoryLineProperties) {
   const first = points[0];
   const end = points.at(-1);
   if (!first || !end) return null;
@@ -61,7 +61,7 @@ export function HistoryLine({ points, isLabelled = false }: HistoryLinePropertie
             vectorEffect="non-scaling-stroke"
           />
         </svg>
-        {isLabelled && end.dueMilli !== undefined ? (
+        {isLabeled && end.dueMilli !== undefined ? (
           <Text
             size="sm"
             style={{
@@ -74,7 +74,7 @@ export function HistoryLine({ points, isLabelled = false }: HistoryLinePropertie
           </Text>
         ) : null}
       </Box>
-      {isLabelled ? (
+      {isLabeled ? (
         <Box className={pick(classes, 'axis')} aria-hidden>
           {months.map((month) => (
             <Text

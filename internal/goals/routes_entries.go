@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"net/http"
 	"slices"
+	"strconv"
 
 	"github.com/danielgtaylor/huma/v2"
 
@@ -27,12 +28,12 @@ func (s *Service) registerEntryWrites(api huma.API) {
 		"Log an entry on a goal", tag, auth.CapWall,
 		kit.Describe("Writes one dated fact on one of the goal's numbers. Only someone the number is for may log "+
 			"it, or a parent for anyone; a screen with nobody signed in logs nothing."),
-		kit.Tells("goals.entry.logged", moduleID, "todos")), s.logGoalEntry)
+		kit.Tells("goals.entry.logged", moduleID, "todos", "people")), s.logGoalEntry)
 	huma.Register(api, kit.Op("void-goal-entry", http.MethodDelete, "/goal-entries/{id}",
 		"Void an entry", tag, auth.CapWall,
 		kit.Describe("Takes an entry back: it stays listed, marked, and is not counted. Voiding one already "+
 			"voided answers it as it is."),
-		kit.Tells("goals.entry.voided", moduleID, "todos")), s.voidGoalEntry)
+		kit.Tells("goals.entry.voided", moduleID, "todos", "people")), s.voidGoalEntry)
 }
 
 type logEntryInput struct {
@@ -73,6 +74,9 @@ func (s *Service) logEntry(ctx context.Context, goalID int64, in wire.GoalEntryL
 		return wire.GoalEntry{}, kit.Invalid("That number is not on this goal.")
 	}
 	track := g.tracks[i].row
+	if g.typ.Hand == types.HandNone {
+		return wire.GoalEntry{}, kit.Refuse("This goal counts what another screen keeps.")
+	}
 	if !canLogByHand(g.row, g.typ) {
 		return wire.GoalEntry{}, kit.Refuse("This goal takes no entries by hand now.")
 	}
@@ -95,6 +99,16 @@ func (s *Service) logEntry(ctx context.Context, goalID int64, in wire.GoalEntryL
 		return wire.GoalEntry{}, home.ErrForbidden
 	}
 	actor, _ := kit.Actor(ctx)
+	// Nobody logs for a person who is not active: the kit refuses one named,
+	// or whose number it is. Someone not in the family at all is refused
+	// below, as anyone the number is not for.
+	for _, named := range []*int64{in.PersonID, track.PersonID} {
+		if named != nil && slices.ContainsFunc(v.people, func(p store.Person) bool { return p.ID == *named }) {
+			if _, _, err := kit.DoneBy(ctx, s.deps.DB, *named); err != nil {
+				return wire.GoalEntry{}, err
+			}
+		}
+	}
 
 	person, err := entryPerson(g, track, in.PersonID, ids, actor)
 	if err != nil {
@@ -117,12 +131,16 @@ func (s *Service) logEntry(ctx context.Context, goalID int64, in wire.GoalEntryL
 		err = kit.When(err, store.ErrConflict, "That step is already ticked.")
 		return wire.GoalEntry{}, fmt.Errorf("goals: log entry on goal %d: %w", g.row.ID, err)
 	}
-	return presentEntry(made, g.row, rolesOf(v), false), nil
+	if person != nil {
+		kit.Logs(ctx, checkinLine(g.row.ID, g.place.SeriesID, g.row.Title, *person))
+	}
+	return presentEntry(made, g.row, readerOf(v), false), nil
 }
 
 // entryPerson is whose an entry on a track is: the track's person; nobody on
-// a household goal; on a shared number, the person named, or the one
-// signed in, who must be among those who may log it.
+// a household goal, whoever is named; on a shared number, the person named,
+// or the one person who may log it, or the one signed in, who must be among
+// those who may log it.
 func entryPerson(g *scoredGoal, track trackRow, named *int64, ids []int64, actor int64) (*int64, error) {
 	switch {
 	case track.PersonID != nil:
@@ -131,14 +149,14 @@ func entryPerson(g *scoredGoal, track trackRow, named *int64, ids []int64, actor
 		}
 		return track.PersonID, nil
 	case g.row.Audience == audienceHousehold:
-		if named != nil {
-			return nil, kit.Invalid("A goal for the household credits nobody in particular.")
-		}
 		return nil, nil
 	}
 	who := actor
-	if named != nil {
+	switch {
+	case named != nil:
 		who = *named
+	case len(ids) == 1:
+		who = ids[0]
 	}
 	if !slices.Contains(ids, who) {
 		return nil, kit.Invalid("That person is not one this goal is for.")
@@ -159,7 +177,7 @@ func entryValue(g *scoredGoal, in wire.GoalEntryLog, who auth.Principal) error {
 		case in.ValueMilli != tickMilli:
 			return kit.Invalid("A step is done or not: its value is one.")
 		case g.steps[i].IsGate && !canManage(who):
-			return home.ErrForbidden
+			return kit.NeedsParent()
 		}
 		return nil
 	}
@@ -188,6 +206,16 @@ func (s *Service) voidGoalEntry(ctx context.Context, in *voidEntryInput) (*entry
 }
 
 func (s *Service) void(ctx context.Context, id int64) (wire.GoalEntry, error) {
+	return s.voidAs(ctx, id, false, false)
+}
+
+// voidAs voids an entry. With owners set, the to-do list is un-ticking a shared
+// number: any owner may take back another's tick of it, since the tick is the
+// number's, not the person's. The person who did it is recorded as who voided
+// it, from the request; with dropped set (a later tick keepFirstTick takes
+// back) it is the person who made that tick, and a token or the bare wall
+// records nobody.
+func (s *Service) voidAs(ctx context.Context, id int64, owners, dropped bool) (wire.GoalEntry, error) {
 	v, err := s.open(ctx)
 	if err != nil {
 		return wire.GoalEntry{}, err
@@ -200,6 +228,11 @@ func (s *Service) void(ctx context.Context, id int64) (wire.GoalEntry, error) {
 	g, err := s.one(ctx, v, e.GoalID)
 	if err != nil {
 		return wire.GoalEntry{}, fmt.Errorf("goals: void entry %d: %w", id, err)
+	}
+	// The module is the truth of an entry it fed: voided here, the next read
+	// would write it again. It goes when the module no longer has it.
+	if e.Origin == originSource {
+		return wire.GoalEntry{}, kit.Refuse("Another screen keeps this entry.")
 	}
 	// A parent may void any entry, signed in as a person or not (an admin
 	// token has no person). Anyone else voids only what they could log.
@@ -217,15 +250,23 @@ func (s *Service) void(ctx context.Context, id int64) (wire.GoalEntry, error) {
 	}
 	if e.StepID != nil && !canManage(v.who) &&
 		slices.ContainsFunc(g.steps, func(st stepRow) bool { return st.ID == *e.StepID && st.IsGate }) {
-		return wire.GoalEntry{}, home.ErrForbidden
+		return wire.GoalEntry{}, kit.NeedsParent()
 	}
-	if e.PersonID != nil {
+	shared := owners && slices.ContainsFunc(g.tracks, func(t *scoredTrack) bool { return t.row.ID == e.TrackID && t.row.PersonID == nil })
+	if e.PersonID != nil && !shared {
 		if err := kit.ActFor(ctx, *e.PersonID); err != nil {
 			return wire.GoalEntry{}, err
 		}
 	}
 	if e.VoidedAt == nil {
-		e, err = voidEntry(ctx, s.deps.DB, id, s.deps.Clock.Now())
+		by := e.RecordedByID
+		if !dropped {
+			by = nil
+			if actor, ok := kit.Actor(ctx); ok {
+				by = kit.Ptr(actor)
+			}
+		}
+		e, err = voidEntry(ctx, s.deps.DB, id, s.deps.Clock.Now(), by)
 		if err != nil && !errors.Is(err, store.ErrNotFound) {
 			return wire.GoalEntry{}, fmt.Errorf("goals: void entry %d: %w", id, err)
 		}
@@ -236,5 +277,19 @@ func (s *Service) void(ctx context.Context, id int64) (wire.GoalEntry, error) {
 			}
 		}
 	}
-	return presentEntry(e, g.row, rolesOf(v), false), nil
+	return presentEntry(e, g.row, readerOf(v), false), nil
+}
+
+// checkinLine is what a check-in on a goal says in the person's log. It is
+// about the goal's thing, so a reader who may not see the goal, or a
+// container it is in, is not sent the entry, and its title, which names the
+// goal, goes nowhere the goal does not. seriesID 0 is the goal's own.
+func checkinLine(goalID, seriesID int64, title string, personID int64) kit.LogLine {
+	if seriesID == 0 {
+		seriesID = goalID
+	}
+	return kit.LogLine{
+		PersonID: personID, Kind: "checkin", Title: "Checked in: " + title, Thing: goalThing(seriesID),
+		Link: &kit.LogLink{Module: moduleID, Key: strconv.FormatInt(goalID, 10)},
+	}
 }

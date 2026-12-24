@@ -19,10 +19,12 @@ type Integration struct {
 	Name string
 	// Detail says what it brings to the wall, in a sentence.
 	Detail string
-	// Secrets are the names of the secrets it needs. Each is read from the
-	// environment as INTEGRATION_<KEY>_<NAME> and from nowhere else:
-	// "TOKEN" for home_assistant is INTEGRATION_HOME_ASSISTANT_TOKEN.
-	Secrets []string
+	// Secrets are the secrets it needs. Each is read from the environment as
+	// INTEGRATION_<KEY>_<NAME> ("TOKEN" for home_assistant is
+	// INTEGRATION_HOME_ASSISTANT_TOKEN) or, when the environment does not
+	// have it, from what a parent typed in Admin, which the platform keeps
+	// sealed. A module only ever reads it through its Conn.
+	Secrets []Secret
 	// Fields are what a parent sets for it in Admin and what is kept in the
 	// database: an address, the name of a calendar. Never a secret.
 	Fields []Field
@@ -31,6 +33,11 @@ type Integration struct {
 	// kit.Sync records how each run went. Nil for a system that cannot be
 	// asked.
 	Check func(ctx context.Context, conn *outside.Conn) error
+	// Refusals says what a 401 or a 403 from this system means, by status:
+	// WrongKey or MissingPermission. A status it does not list is WrongKey.
+	// Immich says 403 for a key that lacks a permission, so it lists
+	// {403: MissingPermission}; Seerr and Mealie use the default.
+	Refusals map[int]string
 	// OAuth is set for a system each parent gives their own permission to,
 	// from Admin: where they are sent and what is asked for. It needs the
 	// secrets CLIENT_ID and CLIENT_SECRET. The work and the check then run
@@ -48,6 +55,12 @@ type Integration struct {
 	// the wall shows those rows and marks them as sample. Nil for a module
 	// that has none.
 	Sample func(ctx context.Context) (bool, error)
+	// Hint is one fixed sentence for a parent about what is not set yet,
+	// given the settings as kept and the connection's state (the kit's
+	// Integration states, such as "connected"). It makes no outside call, reads no
+	// secret and must not build its words from a setting's value. "" for
+	// nothing to say. Nil for an integration with none.
+	Hint func(ctx context.Context, settings map[string]string, state string) string
 	// StandIn says how the platform reroutes it to a stand-in with made-up
 	// data (cmd/mock), for development. Nil for a system that has none.
 	StandIn *StandIn
@@ -55,6 +68,28 @@ type Integration struct {
 	// it in.
 	Module string
 }
+
+// NeedsChoice is what a Sync or a Check returns when the system answered and
+// a parent has to choose something before it can be read: not a failure. The
+// platform keeps it as a state (nothing is logged as an error or raised, no
+// failure is counted) and Admin shows Message at Field.
+type NeedsChoice struct { //nolint:errname // named for what it says: a state, not a failure; kit.NeedsChoice builds it
+	// Field is the key of the setting to choose.
+	Field string
+	// Message is the sentence for the parent: "Pick which budget to use."
+	Message string
+}
+
+// Error is the sentence.
+func (n NeedsChoice) Error() string { return n.Message }
+
+// What a refusal from a system means.
+const (
+	// WrongKey is a key or token the system does not accept.
+	WrongKey = "wrong_key"
+	// MissingPermission is a key the system knows that may not do this.
+	MissingPermission = "missing_permission"
+)
 
 // StandIn is what the platform needs to send an integration to a stand-in:
 // the variable that turns it on, the made-up secrets that are used in place
@@ -182,6 +217,28 @@ func Removed(what, name, in string) Change {
 	return Change{Did: DidRemoved, What: what, Name: name, In: in}
 }
 
+// Secret is one secret an integration needs.
+type Secret struct {
+	// Name is how the environment and Conn.Secret know it: upper-case
+	// words joined by underscores, "API_KEY".
+	Name string
+	// Label is what Admin calls it: "API key".
+	Label string
+	// Help says where to get it or what it needs, in one plain line, when
+	// there is something to say: "Permissions to tick: album.read,
+	// asset.read, asset.view."
+	Help string
+}
+
+// SecretNames is the names of an integration's secrets, in order.
+func (i *Integration) SecretNames() []string {
+	names := make([]string, 0, len(i.Secrets))
+	for _, s := range i.Secrets {
+		names = append(names, s.Name)
+	}
+	return names
+}
+
 // Field is one thing a parent sets for an integration.
 type Field struct {
 	// Key names it in what is kept and in Conn.Setting.
@@ -194,11 +251,37 @@ type Field struct {
 	Default string
 	// Required means the integration is not set up until it has a value.
 	Required bool
+	// Address marks the field that says where its secrets are sent. When a
+	// parent changes it, the platform forgets the secrets typed in Admin, so
+	// a key never follows a changed address to another server. A field
+	// keyed "address" counts as one even when it is not marked.
+	Address bool
+	// Link marks a field that is a link address: a web address a parent
+	// copies or opens, rather than one the server calls. Admin reads it
+	// from isLink on the wire, never from the field's key.
+	Link bool
 	// Choices makes it a choice from a list the system itself gives: which
 	// budget, which calendar. Admin asks for the list when a parent opens
 	// the settings, so it needs the integration connected first. Nil for a
 	// field that is typed.
 	Choices func(ctx context.Context, conn *outside.Conn) ([]Choice, error)
+	// Named says what a value is when it is an id the system gave: its name
+	// and a count of what is in it, from what is kept (it asks nothing of
+	// the system). ok is false when nothing kept matches. It is given the
+	// value as set, which may be empty.
+	Named func(ctx context.Context, value string) (name string, count int, ok bool)
+	// Valid says whether a value a parent is about to save can be used, asked
+	// before it is stored with the connection as it is kept now. It returns a
+	// Refused with a sentence for what is wrong with the value, which is a
+	// 422 and leaves the stored setting as it was; any other error means the
+	// system could not be asked. It is not asked for an empty value (clearing
+	// is always allowed) or for one that did not change. Nil for a field
+	// that takes whatever is typed.
+	Valid func(ctx context.Context, conn *outside.Conn, value string) error
+	// Resync makes the platform run the integration's Sync once, right after
+	// a save that changed this field, for a setting that decides what the
+	// sync reads. Without a Sync it does nothing.
+	Resync bool
 }
 
 // Choice is one thing a Field can be set to.
@@ -210,6 +293,24 @@ type Choice struct {
 // Integrator is a service that uses outside systems.
 type Integrator interface {
 	Integrations() []Integration
+}
+
+// IntegrationWatcher is a service that must know when a parent changes the
+// outside system its module declares: a setting, a key, a connection made or
+// taken away. The platform calls it after the change is kept, whether or not
+// the module is switched on, so a module can drop what it holds of the old
+// connection. It is told the key and nothing else: no setting, no secret.
+// A watcher that fails or panics is logged and changes nothing.
+type IntegrationWatcher interface {
+	IntegrationChanged(ctx context.Context, key string)
+}
+
+// ModuleWatcher is a watcher with the id of its module, which the registry
+// fills. The platform calls only the watchers of the module that declared the
+// integration that changed.
+type ModuleWatcher struct {
+	Module  string
+	Watcher IntegrationWatcher
 }
 
 // Planned is one outside system the plan names and no module has built yet.
@@ -250,12 +351,8 @@ func PlannedIntegrations() []Planned {
 			Detail: "A photo collage when the wall is idle. Phase 3: calendar and house signals.",
 		},
 		{
-			Key: "strava", Name: "Strava",
-			Detail: "Runs and workouts that tick goal steps by themselves. Phase 8: fitness.",
-		},
-		{
-			Key: "plex_seerr", Name: "Plex and Seerr",
-			Detail: "The review queue, search and requests. Phase 4: movies.",
+			Key: "plex", Name: "Plex",
+			Detail: "Which films are in the library, and which are for the kids. Phase 4: movies.",
 		},
 		{
 			Key: "voice", Name: "Voice",

@@ -28,18 +28,19 @@ var dayParts = []string{home.DayPartMorning: "morning", home.DayPartAnytime: "an
 func (s *Service) Routes(api huma.API) {
 	s.registerTickRoutes(api)
 	s.registerTripRoutes(api)
+	s.registerWeekRoutes(api)
 	huma.Register(api, kit.Op("list-chore-jobs", http.MethodGet, "/chores/jobs", "The chore jobs, in order",
 		"Chores", auth.CapParent), s.listJobs)
 	huma.Register(api, kit.Op("add-chore-job", http.MethodPost, "/chores/jobs", "Add a chore job",
-		"Chores", auth.CapParent, kit.Status(http.StatusCreated), kit.Tells(eventChanged, ID, "todos")), s.addJob)
+		"Chores", auth.CapParent, kit.Status(http.StatusCreated), kit.Tells(eventChanged, ID, "todos", "people")), s.addJob)
 	// Registered before the {id} routes so the path is never read as an id.
 	huma.Register(api, kit.Op("order-chore-jobs", http.MethodPut, "/chores/jobs/order", "Put the chore jobs in order",
 		"Chores", auth.CapParent, kit.Describe("Every active job's id once, else 422."), kit.Tells(eventChanged, ID, "todos")), s.orderJobs)
 	huma.Register(api, kit.Op("change-chore-job", http.MethodPut, "/chores/jobs/{id}", "Change a chore job",
-		"Chores", auth.CapParent, kit.Tells(eventChanged, ID, "todos")), s.changeJob)
+		"Chores", auth.CapParent, kit.Tells(eventChanged, ID, "todos", "people")), s.changeJob)
 	huma.Register(api, kit.Op("remove-chore-job", http.MethodDelete, "/chores/jobs/{id}", "Remove a chore job",
 		"Chores", auth.CapParent, kit.Status(http.StatusNoContent),
-		kit.Describe("Archives the job: its ticks and stars stay."), kit.Tells(eventChanged, ID, "todos")), s.removeJob)
+		kit.Describe("Archives the job: its ticks and stars stay."), kit.Tells(eventChanged, ID, "todos", "people")), s.removeJob)
 }
 
 func toWireJob(j *job) wire.ChoreJob {

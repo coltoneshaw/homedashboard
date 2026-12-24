@@ -2,9 +2,10 @@
 // Home Assistant, a calendar, a budget. It holds the three things every such
 // call needs, so no module invents them:
 //
-//   - Secrets: tokens and passwords, read from the environment at start and
-//     nowhere else. A secret never reaches the database, a log line, an error
-//     or a screen; the type prints as "[secret]".
+//   - Secrets: tokens and passwords, read from the environment at start or,
+//     when the environment has none, typed by a parent in Admin and kept
+//     sealed by the kit. A secret never reaches a log line, an error or a
+//     screen, and the database only sealed; the type prints as "[secret]".
 //   - Conn: one outside system as a module is given it, with what a parent
 //     set for it in Admin (an address, which calendars) and its secrets.
 //   - Client: the one HTTP client, with a timeout, a size limit and the
@@ -22,6 +23,7 @@ package outside
 import (
 	"context"
 	"errors"
+	"fmt"
 	"log/slog"
 	"maps"
 	"regexp"
@@ -50,6 +52,52 @@ var (
 	// now has. Only connecting again mends it.
 	ErrRevoked = errors.New("outside: permission revoked")
 )
+
+// refusal is a 401 or 403 from a system: what status said no, and the name
+// of the permission it says is missing when it names one. It is ErrRefused.
+type refusal struct {
+	method, host string
+	status       int
+	permission   string
+}
+
+func (r refusal) Error() string {
+	return fmt.Sprintf("outside: %s %s answered %d: %s", r.method, r.host, r.status, ErrRefused.Error()[len("outside: "):])
+}
+
+// Is makes a refusal match ErrRefused.
+func (r refusal) Is(target error) bool { return target == ErrRefused }
+
+// permissionTag finds "permission: asset.read" in an answer.
+var permissionTag = regexp.MustCompile(`(?i)permission[:\s]+"?([a-zA-Z]+\.[a-zA-Z]+)\b`)
+
+// permissionToken is exactly what a permission's name looks like.
+var permissionToken = regexp.MustCompile(`^[a-z]{1,32}\.[a-z]{1,32}$`)
+
+// permissionIn takes the name of a missing permission out of an answer's
+// body, and nothing else of it: only a token of two lower-case words of 1 to
+// 32 letters joined by one dot is ever kept.
+func permissionIn(raw []byte) string {
+	if len(raw) > 4096 {
+		raw = raw[:4096]
+	}
+	found := permissionTag.FindSubmatch(raw)
+	if len(found) < 2 || !permissionToken.Match(found[1]) {
+		return ""
+	}
+	return string(found[1])
+}
+
+// RefusalOf says which status a refusal came with (401 or 403) and the name
+// of the permission the system said was missing, "" when it named none.
+// ok is false for an error that is not a refusal from an answer.
+func RefusalOf(err error) (status int, permission string, ok bool) {
+	var r refusal
+	if errors.As(err, &r) {
+		return r.status, r.permission, true
+	}
+	return 0, "", false
+}
 
 // Secret is a token or a password. It can be compared and sent, and it
 // cannot be printed: formatting, logging and JSON all give "[secret]".

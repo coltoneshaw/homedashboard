@@ -6,6 +6,7 @@ import { IdleHost } from './idle/IdleHost';
 import { LockButton } from './LockButton';
 import { UpdateButton } from './UpdateButton';
 import { LockHost } from './LockHost';
+import { useMadeBoardDock } from './useMadeBoardDock';
 import { NumbersEye } from './NumbersEye';
 import { ParentButton } from './ParentButton';
 import { SoundChip, SoundHost } from './SoundHost';
@@ -13,28 +14,14 @@ import type { Module } from './module';
 import { useRegistry } from './registry';
 import { useFamily } from './useFamily';
 import { useHere } from './useHere';
+import { useWarm } from './useWarm';
 import { useNotices } from './useNotices';
 import { useNumbersHidden } from './useNumbersHidden';
-import { useOpenSheet } from './useOpenSheet';
+import { SheetHost } from './SheetHost';
 import { useWallPreset } from './useThemes';
 
 type Counts = Readonly<Record<number, number>>;
 type Asking = Module & { useAttention: NonNullable<Module['useAttention']> };
-
-/**
-Every sheet the modules offer, kept mounted. The one the address names is given its subject.
-*/
-function SheetHost() {
-  const { sheets } = useRegistry();
-  const { openId, subject, close } = useOpenSheet();
-  return sheets.map((sheet) => (
-    <sheet.Component
-      key={sheet.id}
-      subject={sheet.id === openId ? subject : undefined}
-      onClose={close}
-    />
-  ));
-}
 
 interface RollUpProperties {
   modules: readonly Asking[];
@@ -106,39 +93,44 @@ export function Screen({ children, people, ...frame }: Frame) {
   const preset = useWallPreset();
   const numbers = useNumbersHidden();
   const here = useHere();
+  const warm = useWarm();
   const asking = modules.filter((module): module is Asking => module.useAttention !== undefined);
 
-  // What the feed says, by who it is for and by which module's screen it is about.
-  const forPerson: Record<number, number> = {};
+  // What the feed says, by which module's screen it is about. A person's own number is the server's (it already holds their notices).
   const forModule: Record<string, number> = {};
   for (const notice of notices) {
-    if (notice.personId !== undefined) {
-      forPerson[notice.personId] = (forPerson[notice.personId] ?? 0) + notice.count;
-    }
     forModule[notice.module] = (forModule[notice.module] ?? 0) + notice.count;
   }
+  const made = useMadeBoardDock();
   const dock = nav.map((item) => {
     const owner = modules.find((module) => module.nav?.to === item.to);
     const count = owner ? forModule[owner.id] : undefined;
     return count === undefined ? item : { ...item, count };
   });
+  const items = [...dock, ...made.items];
 
   const draw = (faces: ComponentProps<typeof WallScreen>['people']) => (
     <NumbersHiddenContext value={numbers.isHidden}>
       <WallScreen
-        nav={dock}
+        nav={items}
+        onIntent={warm}
         preset={preset}
         tools={
           <>
             <UpdateButton />
             <NumbersEye />
-            <SoundChip />
             <SchemeToggle />
+          </>
+        }
+        // What the screen is right now never folds away: sound, a parent's PIN, the lock.
+        status={
+          <>
+            <SoundChip />
             <ParentButton />
             <LockButton />
           </>
         }
-        people={faces.map((face) => ({ ...face, left: face.left + (forPerson[face.id] ?? 0) }))}
+        people={faces}
         here={{
           ...(here.person && { personId: here.person.id }),
           ...(here.actingFor && { actingForId: here.actingFor.id }),
@@ -156,6 +148,7 @@ export function Screen({ children, people, ...frame }: Frame) {
         <AlertHost />
         <LockHost />
         <HereHost />
+        {made.dialog}
       </WallScreen>
     </NumbersHiddenContext>
   );

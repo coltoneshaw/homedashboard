@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import {
   apiToken,
   apiTokenCreated,
@@ -8,12 +8,16 @@ import {
   deviceCreated,
   deviceInput,
   deviceList,
+  pinLockedDevice,
   enrollDevice,
   goalUnit,
   goalPace,
   goalRunning,
   goalStreak,
   goalMark,
+  goalYear,
+  goalYearMark,
+  goalLostStreak,
   goalCatchUp,
   goalRecord,
   goalAsk,
@@ -27,9 +31,10 @@ import {
   goal,
   goalStep,
   goalPerson,
-  goalNeighbour,
+  goalNeighbor,
   goalDetail,
   goalList,
+  goalSeriesList,
   goalType,
   goalTypeList,
   goalHealthCounts,
@@ -38,7 +43,7 @@ import {
   goalContainer,
   goalContainerInput,
   goalContainerList,
-  goalContainerPatch,
+  goalContainerChange,
   goalContainerDetail,
   goalEntry,
   goalEntryList,
@@ -52,6 +57,9 @@ import {
   integrationAuthorize,
   integrationAuthorizeInput,
   integrationChoice,
+  integrationNeeds,
+  integrationOAuth,
+  integrationTest,
   integrationChoiceList,
   logEntry,
   logActor,
@@ -60,6 +68,8 @@ import {
   logList,
   integrationField,
   integrationHeld,
+  integrationSecret,
+  integrationSecretInput,
   integrationHeldList,
   integrationInput,
   connectionState,
@@ -88,7 +98,9 @@ import {
   setupInput,
   startPinSession,
   todo,
+  personTodoList,
   todoList,
+  todoNotice,
   todoResult,
 } from './wireFixtures';
 
@@ -112,6 +124,9 @@ const builders = {
   GoalRunning: goalRunning,
   GoalStreak: goalStreak,
   GoalMark: goalMark,
+  GoalYear: goalYear,
+  GoalYearMark: goalYearMark,
+  GoalLostStreak: goalLostStreak,
   GoalCatchUp: goalCatchUp,
   GoalRecord: goalRecord,
   GoalAsk: goalAsk,
@@ -125,9 +140,10 @@ const builders = {
   Goal: goal,
   GoalStep: goalStep,
   GoalPerson: goalPerson,
-  GoalNeighbour: goalNeighbour,
+  GoalNeighbor: goalNeighbor,
   GoalDetail: goalDetail,
   GoalList: goalList,
+  GoalSeriesList: goalSeriesList,
   GoalType: goalType,
   GoalTypeList: goalTypeList,
   GoalHealthCounts: goalHealthCounts,
@@ -136,7 +152,7 @@ const builders = {
   GoalContainer: goalContainer,
   GoalContainerInput: goalContainerInput,
   GoalContainerList: goalContainerList,
-  GoalContainerPatch: goalContainerPatch,
+  GoalContainerChange: goalContainerChange,
   GoalContainerDetail: goalContainerDetail,
   GoalEntry: goalEntry,
   GoalEntryList: goalEntryList,
@@ -147,6 +163,9 @@ const builders = {
   IntegrationAuthorize: integrationAuthorize,
   IntegrationAuthorizeInput: integrationAuthorizeInput,
   IntegrationChoice: integrationChoice,
+  IntegrationNeeds: integrationNeeds,
+  IntegrationOAuth: integrationOAuth,
+  IntegrationTest: integrationTest,
   IntegrationChoiceList: integrationChoiceList,
   LogEntry: logEntry,
   LogActor: logActor,
@@ -155,6 +174,8 @@ const builders = {
   LogList: logList,
   IntegrationField: integrationField,
   IntegrationHeld: integrationHeld,
+  IntegrationSecret: integrationSecret,
+  IntegrationSecretInput: integrationSecretInput,
   IntegrationHeldList: integrationHeldList,
   IntegrationInput: integrationInput,
   ConnectionState: connectionState,
@@ -183,7 +204,9 @@ const builders = {
   SetupInput: setupInput,
   StartPinSession: startPinSession,
   Todo: todo,
+  PersonTodoList: personTodoList,
   TodoList: todoList,
+  TodoNotice: todoNotice,
   TodoResult: todoResult,
 } satisfies Record<string, () => object>;
 
@@ -217,6 +240,20 @@ function expectJsonSafe(value: unknown, path: string): void {
 function byName(a: string, b: string): number {
   return a.localeCompare(b);
 }
+
+// These tests build plain data and touch no screen. The shared afterEach in setup.ts resets the
+// board's and the sounds' stores by importing them, which loads the whole screen graph (seconds,
+// more on a busy box) inside the first test's hook and timed it out. Stand-ins make that reset free.
+vi.mock('@/shared/board', () => ({
+  resetBoards: vi.fn(),
+  resetHere: vi.fn(),
+  resetIdle: vi.fn(),
+  resetLeaving: vi.fn(),
+  resetNumbersHidden: vi.fn(),
+}));
+vi.mock('@/shared/sounds', () => ({ resetTimers: vi.fn() }));
+// moduleList names every widget the app's modules bring; the app is not loaded here either.
+vi.mock('@/app/modules', () => ({ modules: [] }));
 
 describe('wire fixtures', () => {
   it.each(Object.entries(builders))('%s builds a fresh, JSON-safe value each call', (_, build) => {
@@ -365,5 +402,12 @@ describe('wire fixtures', () => {
     expect(result.todo.done).toBe(true);
     expect(result.starsAdded).toBe(result.todo.stars);
     expect(result.starBalance).toBe(bank.balance + result.starsAdded);
+  });
+
+  it('builds a screen locked from PINs, a day after the sample now', () => {
+    const locked = pinLockedDevice();
+    expect(locked.pinLockedUntil).toBe('2026-12-15T16:05:00Z');
+    expect(deviceList().devices.map((d) => d.id)).not.toContain(locked.id);
+    expect(device().pinLockedUntil).toBeUndefined();
   });
 });

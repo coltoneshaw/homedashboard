@@ -1,5 +1,5 @@
 import { useChange } from '@/lib/useChange';
-import type { ThemeRun } from '@/lib/wire';
+import type { ThemeCopyInput, ThemeCustomInput, ThemeRun } from '@/lib/wire';
 
 /**
 What a parent can change about the wall's theme. Each change is the
@@ -15,13 +15,23 @@ export function useThemeAdmin() {
       body: run,
     }),
   );
+  const copy = useChange('POST /themes', (body: ThemeCopyInput) => ({ body }));
+  const save = useChange(
+    'PUT /themes/{key}',
+    ({ key, body }: { key: string; body: ThemeCustomInput }) => ({ path: { key }, body }),
+  );
+  const remove = useChange('DELETE /themes/{key}', (key: string) => ({ path: { key } }));
   const stopRun = useChange('DELETE /themes/{key}/run', (key: string) => ({ path: { key } }));
   return {
     show,
     follow,
     run,
     stopRun,
+    copy,
+    save,
+    remove,
     error: show.error ?? follow.error ?? run.error ?? stopRun.error,
-    isBusy: show.isPending || follow.isPending || run.isPending || stopRun.isPending,
+    isBusy:
+      show.isPending || follow.isPending || run.isPending || stopRun.isPending || remove.isPending,
   };
 }

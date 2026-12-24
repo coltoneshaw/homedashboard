@@ -89,12 +89,14 @@ type Settings struct {
 
 // SettingsInput is the request body for PUT /api/v1/settings. The bounds
 // mirror the CHECKs on household_settings. The handler also refuses a
-// timezone that does not load as an IANA zone.
+// timezone that does not load as an IANA zone. Every field is optional: a
+// field left out is kept as it is, and a value sent is checked as ever. An
+// empty body changes nothing.
 type SettingsInput struct {
-	Timezone     string `json:"timezone" minLength:"1" maxLength:"64"`
-	ResetWeekday int    `json:"resetWeekday" minimum:"1" maximum:"7"`
-	DinnerTime   string `json:"dinnerTime" pattern:"^([01][0-9]|2[0-3]):[0-5][0-9]$"`
-	IdleSeconds  int    `json:"idleSeconds" minimum:"15" maximum:"3600"`
+	Timezone     *string `json:"timezone,omitempty" minLength:"1" maxLength:"64"`
+	ResetWeekday *int    `json:"resetWeekday,omitempty" minimum:"1" maximum:"7"`
+	DinnerTime   *string `json:"dinnerTime,omitempty" pattern:"^([01][0-9]|2[0-3]):[0-5][0-9]$"`
+	IdleSeconds  *int    `json:"idleSeconds,omitempty" minimum:"15" maximum:"3600"`
 	// Latitude and Longitude are both given or both left out. Left out, the
 	// stored place is kept.
 	Latitude  *float64 `json:"latitude,omitempty" nullable:"true" minimum:"-90" maximum:"90" tstype:"number | null"`
@@ -131,6 +133,15 @@ type SetupInput struct {
 	// Name is the first parent's name. Sent when firstParent is new; ignored
 	// otherwise.
 	Name string `json:"name,omitempty" minLength:"1" maxLength:"60"`
+	// Color is the new parent's color, a lower-case hex such as "#9ec9ff", the
+	// same as a person's color elsewhere. Left out, the parent gets the next
+	// default. Sent when firstParent is new; ignored otherwise. A color
+	// someone else already has is refused.
+	Color string `json:"color,omitempty" pattern:"^#[0-9a-f]{6}$"`
+	// Timezone is the household's IANA zone, such as "America/Chicago". Sent
+	// when firstParent is new, it is set with the first parent; left out, the
+	// default stays. Ignored when a parent already exists.
+	Timezone string `json:"timezone,omitempty" maxLength:"64"`
 	// PIN is the new parent's PIN when firstParent is new, or an existing
 	// parent's PIN when it is existing.
 	PIN string `json:"pin" pattern:"^[0-9]{4,8}$"`

@@ -1,13 +1,17 @@
 import { Box, Group, Stack } from '@mantine/core';
+import { useState } from 'react';
 import type { ReactNode } from 'react';
 import { addDays, dayOf, daySpan, longDay } from '@/lib/dates';
-import type { CalendarEvent, CalendarGuest } from '@/lib/wire';
-import { useFamily, useNow } from '@/shared/board';
-import { Dialog, PersonAvatar, Text, TextLink } from '@/shared/ds';
+import type { CalendarEvent, CalendarGuest, CalendarSeenBy } from '@/lib/wire';
+import { useAskParent, useFamily, useNow, useShouldShowParentButtons } from '@/shared/board';
+import { Button, Callout, ConfirmDialog, Dialog, PersonAvatar, Text, TextLink } from '@/shared/ds';
 import { QueryState } from '@/shared/ui/QueryState';
 import { isMerged, nearMissesOf } from './calendarViews';
 import classes from './EventDetails.module.css';
-import { useCalendarEvent, useCalendarEvents } from './useCalendar';
+import { EventForm } from './EventForm';
+import type { Opening } from './EventForm';
+import { SeriesChoice } from './SeriesChoice';
+import { useCalendarEvent, useCalendarEvents, useRemoveEvent } from './useCalendar';
 
 const answers: Record<CalendarGuest['response'], string> = {
   yes: 'Going',
@@ -26,20 +30,9 @@ function when(event: CalendarEvent, timeZone: string): string {
   return last > first ? daySpan(first, last) : `${longDay(first)}, ${event.timeLabel}`;
 }
 
-function Row({
-  label,
-  children,
-  isWide = false,
-}: {
-  label: string;
-  children: ReactNode;
-  /**
-  The label is a sentence and takes the room it needs.
-  */
-  isWide?: boolean;
-}) {
+function Row({ label, children }: { label: string; children: ReactNode }) {
   return (
-    <Box className={classes[isWide ? 'miss' : 'row']}>
+    <Box className={classes['row']}>
       <Text kind="strong" tone="quiet">
         {label}
       </Text>
@@ -49,8 +42,80 @@ function Row({
 }
 
 /**
+"Alex's", "Alex's and Jo's", "Alex's, Jo's and Fi's".
+*/
+function whose(names: readonly string[]): string {
+  const owned = names.map((name) => `${name}'s`);
+  const last = owned.pop();
+  if (last === undefined) return '';
+  return owned.length === 0 ? last : `${owned.join(', ')} and ${last}`;
+}
+
+/**
+Whose calendars a merged event is on, from its sources: "Alex's and Jo's
+calendars". A calendar with no person is the family's. One whose person is
+gone from the family is left out; with nobody left to name, there is no line.
+*/
+function calendarsOf(
+  event: CalendarEvent,
+  people: readonly { id: number; name: string }[],
+): string | undefined {
+  const names = [
+    ...new Set(
+      event.sources
+        .map((source) =>
+          source.personId === undefined
+            ? 'the family'
+            : people.find((each) => each.id === source.personId)?.name,
+        )
+        .filter((name) => name !== undefined),
+    ),
+  ];
+  if (names.length === 0) return undefined;
+  return `${whose(names)} ${names.length === 1 ? 'calendar' : 'calendars'}`;
+}
+
+/**
+The one line beside a merged event's faces: "On Alex's and Jo's calendars".
+*/
+function OnCalendars({ event }: { event: CalendarEvent }) {
+  const on = calendarsOf(event, useFamily().people);
+  return on === undefined ? null : <Text>{`On ${on}`}</Text>;
+}
+
+/**
+Who sees the event, in one quiet line, from what the server says it is for:
+"Everyone sees this", "Only parents see this", "Parents, Alex and Fi see this".
+*/
+function SeenBy({ seenBy }: { seenBy: CalendarSeenBy }) {
+  const { people } = useFamily();
+  if (seenBy.audience === 'everyone')
+    return (
+      <Text size="sm" tone="quiet">
+        Everyone sees this
+      </Text>
+    );
+  if (seenBy.audience === 'parents') {
+    return (
+      <Text size="sm" tone="quiet">
+        Only parents see this
+      </Text>
+    );
+  }
+  const names = people.filter((person) => seenBy.personIds.includes(person.id)).map((p) => p.name);
+  const all = ['Parents', ...names];
+  const last = all.pop();
+  return (
+    <Text size="sm" tone="quiet">
+      {`${all.length === 0 ? '' : `${all.join(', ')} and `}${last ?? ''} see this`}
+    </Text>
+  );
+}
+
+/**
 Events with the same title on the same day at another time: not merged,
-because a merge needs the same title and the same start and end.
+because a merge needs the same title and the same start and end. One plain
+line each.
 */
 function NotMerged({ event }: { event: CalendarEvent }) {
   const { timezone } = useNow();
@@ -60,21 +125,104 @@ function NotMerged({ event }: { event: CalendarEvent }) {
   const misses = nearMissesOf(event, dayEvents.data?.events ?? []);
   if (misses.length === 0) return null;
   return (
-    <Stack gap="xs">
-      <Text size="sm" kind="strong" tone="quiet" style={{ textTransform: 'uppercase' }}>
-        Not merged
-      </Text>
-      {misses.map((miss) => (
-        <Row key={miss.id} isWide label={`${miss.title} ${miss.timeLabel}`}>
-          <Text size="sm">
-            {family.people
-              .filter((person) => miss.personIds.includes(person.id))
-              .map((person) => person.name)
-              .join(', ') || 'Everyone'}
-            : different time, so two events
+    <Stack gap={0}>
+      {misses.map((miss) => {
+        const names = family.people
+          .filter((person) => miss.personIds.includes(person.id))
+          .map((person) => person.name);
+        const calendars = names.length === 1 ? 'calendar' : 'calendars';
+        const where = names.length === 0 ? '' : ` on ${whose(names)} ${calendars}`;
+        return (
+          <Text key={miss.id} size="sm" tone="quiet">
+            {`${miss.title} ${miss.timeLabel}${where} is a separate event.`}
           </Text>
-        </Row>
-      ))}
+        );
+      })}
+    </Stack>
+  );
+}
+
+/**
+Edit and Delete, for a parent, on an event its calendar lets the wall change.
+A repeating event asks whether for this one or every one.
+*/
+function Changes({
+  event,
+  entryId,
+  onGone,
+}: {
+  event: CalendarEvent;
+  entryId: number;
+  onGone: () => void;
+}) {
+  const remove = useRemoveEvent();
+  const [editing, setEditing] = useState<Opening>();
+  const parent = useAskParent('change an event');
+  const [isDeleting, setIsDeleting] = useState(false);
+  const drop = (isEvery: boolean) => {
+    setIsDeleting(false);
+    remove.mutate({ id: entryId, series: isEvery }, { onSuccess: onGone });
+  };
+  return (
+    <Stack gap="sm">
+      {remove.error ? (
+        <Callout kind="error" title="That did not delete">
+          {remove.error.message}
+        </Callout>
+      ) : null}
+      <Group justify="space-between" gap="sm">
+        <Button
+          kind="soft-danger"
+          loading={remove.isPending}
+          onClick={() => {
+            setIsDeleting(true);
+          }}
+        >
+          Delete
+        </Button>
+        <Button
+          kind="soft"
+          onClick={() => {
+            parent.ask(() => {
+              setEditing({ kind: 'edit', event, entryId });
+            });
+          }}
+        >
+          Edit
+        </Button>
+      </Group>
+      {event.isRepeating ? (
+        <SeriesChoice
+          doing={isDeleting ? 'Delete' : undefined}
+          title={event.title}
+          onClose={() => {
+            setIsDeleting(false);
+          }}
+          onPick={drop}
+        />
+      ) : (
+        <ConfirmDialog
+          opened={isDeleting}
+          title={`Delete ${event.title}?`}
+          confirmLabel="Delete"
+          kind="danger"
+          onConfirm={() => {
+            drop(false);
+          }}
+          onClose={() => {
+            setIsDeleting(false);
+          }}
+        >
+          <Text>It is removed from the calendar it is on.</Text>
+        </ConfirmDialog>
+      )}
+      {parent.gate}
+      <EventForm
+        opening={editing}
+        onClose={() => {
+          setEditing(undefined);
+        }}
+      />
     </Stack>
   );
 }
@@ -95,6 +243,7 @@ export function EventDetails({ id, onClose }: EventDetailsProperties) {
   const now = useNow();
   const event = useCalendarEvent(id);
   const family = useFamily();
+  const isParent = useShouldShowParentButtons();
   return (
     <Dialog
       opened={id !== undefined}
@@ -112,12 +261,7 @@ export function EventDetails({ id, onClose }: EventDetailsProperties) {
                   .map((person) => (
                     <PersonAvatar key={person.id} name={person.name} color={person.color} />
                   ))}
-                <Text>
-                  {family.people
-                    .filter((person) => detail.event.personIds.includes(person.id))
-                    .map((person) => person.name)
-                    .join(' and ')}
-                </Text>
+                <OnCalendars event={detail.event} />
               </Group>
             ) : null}
             <Row label="When">
@@ -129,23 +273,7 @@ export function EventDetails({ id, onClose }: EventDetailsProperties) {
               </Row>
             )}
             {isMerged(detail.event) && !detail.event.isMasked ? (
-              <>
-                {/* Google is the only calendar integration; the source is named person, then provider. */}
-                <Row label="On calendars">
-                  {detail.event.sources.map((source) => (
-                    <Text key={source.feedId}>
-                      {`${family.people.find((person) => person.id === source.personId)?.name ?? 'Family'}, Google`}
-                    </Text>
-                  ))}
-                </Row>
-                <Box className={classes['note']}>
-                  <Text>
-                    Shown once because both calendars have the same title and the same start and
-                    end. If one calendar changes the time, it shows as two events again.
-                  </Text>
-                </Box>
-                <NotMerged event={detail.event} />
-              </>
+              <NotMerged event={detail.event} />
             ) : null}
             {detail.notes === '' ? null : (
               <Text size="sm" style={{ whiteSpace: 'pre-wrap' }}>
@@ -166,11 +294,15 @@ export function EventDetails({ id, onClose }: EventDetailsProperties) {
                 ))}
               </Stack>
             )}
+            <SeenBy seenBy={detail.seenBy} />
             {detail.link === '' ? null : (
               <TextLink size="sm" href={detail.link} target="_blank" rel="noreferrer">
                 Open in Google Calendar
               </TextLink>
             )}
+            {isParent && detail.event.isEditable && detail.event.entryId !== undefined ? (
+              <Changes event={detail.event} entryId={detail.event.entryId} onGone={onClose} />
+            ) : null}
           </Stack>
         )}
       </QueryState>

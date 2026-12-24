@@ -170,7 +170,14 @@ interface PlantDraft {
   day: string;
   at: string;
   care: readonly string[];
+  jobs: { what: string; days: string }[];
+  lifts: LiftDraft[];
+  remark: string;
+  longRemark: string;
 }
+
+type SetDraft = Record<'reps' | 'weight', string>;
+type LiftDraft = Record<'lift' | 'sets' | 'reps' | 'weight', string> & { each: SetDraft[] };
 
 const plantFields: readonly FormField<PlantDraft>[] = [
   { kind: 'text', key: 'name', label: 'Name', isRequired: true },
@@ -194,6 +201,107 @@ const plantFields: readonly FormField<PlantDraft>[] = [
       { value: 'warm', label: 'Inside below 5°', group: 'Through the year' },
     ],
   },
+  {
+    kind: 'group',
+    key: 'jobs',
+    label: 'Care jobs',
+    description: 'Done on the days before it is watered.',
+    rowName: 'job',
+    addLabel: 'Add a job',
+    blank: { what: '', days: '0' },
+    max: 4,
+    maxNote: 'Four jobs at most',
+    fields: [
+      { kind: 'text', key: 'what', label: 'What to do', isRequired: true },
+      { kind: 'select', key: 'days', label: 'Days before', options: ['0', '1', '2', '3'] },
+    ],
+  },
+  {
+    kind: 'group',
+    key: 'lifts',
+    label: 'Lifts',
+    description: 'Numbers may be left empty. A weight is typed in pounds and held in tenths.',
+    rowName: 'lift',
+    addLabel: 'Add a lift',
+    blank: { lift: '', sets: '', reps: '', weight: '', each: [] },
+    note: (row) => (row.lift === 'Squat' ? 'Last 5 x 5 at 245' : undefined),
+    max: 3,
+    maxNote: 'Three lifts at most',
+    fields: [
+      {
+        kind: 'select',
+        key: 'lift',
+        label: 'Lift',
+        description: 'Pick one, or type a new one.',
+        options: ['Squat', 'Deadlift', 'Bench press'],
+        isOpenEnded: true,
+        maxLength: 30,
+      },
+      { kind: 'amount', key: 'sets', label: 'Sets', min: 1, max: 20 },
+      { kind: 'amount', key: 'reps', label: 'Reps', min: 1, max: 99 },
+      {
+        kind: 'amount',
+        key: 'weight',
+        label: 'Weight',
+        min: 0,
+        max: 1000,
+        unit: 'lb',
+        scale: 10,
+        zeroLabel: 'Body',
+      },
+      {
+        kind: 'figure',
+        key: 'total',
+        label: 'Total reps',
+        value: (row) =>
+          row.sets === '' || row.reps === ''
+            ? undefined
+            : String(Number(row.sets) * Number(row.reps)),
+      },
+      {
+        kind: 'sets',
+        key: 'each',
+        label: 'Each set',
+        rowName: 'set',
+        addLabel: 'Add a set',
+        closeLabel: 'Same every set',
+        max: 20,
+        maxNote: 'Twenty sets at most',
+        blank: { reps: '', weight: '' },
+        starts: (row) =>
+          Array.from({ length: Number(row.sets) || 0 }, () => ({
+            reps: row.reps,
+            weight: row.weight,
+          })),
+        fields: [
+          { kind: 'amount', key: 'reps', label: 'Reps', min: 1, max: 99 },
+          {
+            kind: 'amount',
+            key: 'weight',
+            label: 'Weight',
+            min: 0,
+            max: 1000,
+            unit: 'lb',
+            scale: 10,
+          },
+        ],
+      },
+    ],
+  },
+  {
+    kind: 'text',
+    key: 'remark',
+    label: 'Locked note',
+    description: 'A parent set this. It is shown and cannot be typed in.',
+    isDisabled: true,
+  },
+  {
+    kind: 'textarea',
+    key: 'longRemark',
+    label: 'Locked longer note',
+    isDisabled: true,
+    maxLength: 200,
+  },
 ];
 const [alex, jo, fi, wren] = samplePeople;
 
@@ -201,15 +309,15 @@ const [alex, jo, fi, wren] = samplePeople;
 const listFamily = [
   { name: 'Alex', color: alex.color },
   { name: 'Jo', color: jo.color },
-  { name: 'Finn', color: fi.color },
+  { name: 'Fi', color: fi.color },
   { name: 'Wren', color: wren.color },
 ] as const;
-// The made-up family the dock is drawn for, as nobody here, Finn here by his
-// face, and Alex here acting for Finn.
+// The made-up family the dock is drawn for, as nobody here, Fi here by their
+// face, and Alex here acting for Fi.
 const dockFamily = [
   { id: 1, name: 'Alex', color: alex.color, left: 0 },
   { id: 2, name: 'Jo', color: jo.color, left: 1 },
-  { id: 3, name: 'Finn', color: fi.color, left: 2 },
+  { id: 3, name: 'Fi', color: fi.color, left: 2 },
   { id: 4, name: 'Wren', color: wren.color, left: 0 },
 ] as const;
 const dockHere = [{}, { personId: 3 }, { personId: 1, actingForId: 3 }] as const;
@@ -296,7 +404,6 @@ export function DesignPage() {
   const preset = presets.find((candidate) => candidate.key === search.get('preset')) ?? presets[0];
   const [done, setDone] = useState<Record<string, boolean>>({ bed: true });
   const [view, setView] = useState('week');
-  const [isReading, setIsReading] = useState(false);
   const [openRow, setOpenRow] = useState<string>();
   const [narrowedTo, setNarrowedTo] = useState<Record<string, string | string[]>>({
     q: '',
@@ -312,6 +419,10 @@ export function DesignPage() {
     day: '2026-12-20',
     at: '',
     care: [],
+    jobs: [{ what: 'Fill the can', days: '1' }],
+    lifts: [{ lift: 'Squat', sets: '5', reps: '5', weight: '2500', each: [] }],
+    remark: 'Water on Mondays',
+    longRemark: 'Kept as it was.',
   });
   const [turn, setTurn] = useState(0);
   if (!preset) return null;
@@ -389,10 +500,12 @@ export function DesignPage() {
                       photo: fajitas,
                       sides: ['rice', 'guacamole'],
                       note: '30 minutes',
-                      ahead: { note: 'Thaw the chicken', isDone: false },
+                      serveTime: '17:30',
+                      prep: [{ note: 'Thaw the chicken', isDone: false }],
+                      toBuy: { count: 1, firstName: 'limes' },
                     }}
                     onOpen={() => undefined}
-                    onAheadToggle={() => undefined}
+                    onPrepToggle={() => undefined}
                   />
                   <MealCard day="Thu 17" meal={{ title: 'Leftovers', note: 'Nothing to cook' }} />
                   <MealCard day="Sun 20" onPick={() => undefined} />
@@ -448,7 +561,7 @@ export function DesignPage() {
           </Grid.Col>
         </Grid>
 
-        <Tile label="Who did it?" tone="quiet">
+        <Tile label="Who is it?" tone="quiet">
           <Specimen
             name="FacePicker"
             use="Big faces to tap: who did an up-for-grabs job, and who you are before a PIN."
@@ -486,9 +599,9 @@ export function DesignPage() {
           </Specimen>
           <Specimen
             name="MonthGrid"
-            use="The month view on Calendar: every day the same size, each event in its person's color, yellow for the whole family."
+            use="The month view on Calendar: every day the same size, events as plain lines with a dot for each person (one yellow dot for the whole family), dates that matter in a pale band at the top of the day."
           >
-            <MonthGrid month="2026-12-14" events={sampleMonthEvents} />
+            <MonthGrid month="2026-12-14" today="2026-12-14" lines={sampleMonthEvents} />
           </Specimen>
           <Specimen
             name="SpendCalendar"
@@ -499,7 +612,7 @@ export function DesignPage() {
               passedDays={14}
               today={14}
               levels={[0, 1, 0, 2, 4, 1, 0, 0, 3, 1, 2, 0, 1, 2]}
-              label="Sample activity on each day of December"
+              label="Activity on each day of December"
             />
           </Specimen>
         </Tile>
@@ -510,6 +623,13 @@ export function DesignPage() {
               name="TickRow"
               use="One thing to do, in every list. The whole row is the button."
             >
+              <TickRow
+                label="Feed the dogs"
+                isDone={false}
+                onChange={() => undefined}
+                isLocked
+                lockedNote="Fi's job"
+              />
               <TickRow
                 label="Take out the bins"
                 isDone={done['bins'] ?? false}
@@ -548,7 +668,7 @@ export function DesignPage() {
               use="Named bars showing how much of a limit is used: red at or over 100, orange from the close threshold (85 unless set), the normal color otherwise. An amount shows only for a row that has one."
             >
               <CategoryBars
-                label="Sample limits"
+                label="Limits"
                 categories={[
                   { id: 'a', name: 'Alpha', percent: 40, amount: '40 of 100' },
                   { id: 'b', name: 'Beta', percent: 90, amount: '90 of 100' },
@@ -649,7 +769,7 @@ export function DesignPage() {
               name="StepList"
               use="The steps of a plan in order, the next one stood out. It only shows; a caller adds a tick."
             >
-              <StepList steps={sampleSteps} label="Plan Finn's party" limit={3} />
+              <StepList steps={sampleSteps} label="Plan Fi's party" limit={3} />
             </Specimen>
             <Specimen name="Countdown" use="Look forward to something.">
               <Countdown count={11} unit="sleeps" until="until Christmas" />
@@ -796,14 +916,15 @@ export function DesignPage() {
                     title="Pick the movie"
                     detail="Friday night, you choose"
                     cost={6}
-                    balance={sampleStars.length}
+                    starsToGo={0}
+                    lastGot="Last got Friday, Jo chose"
                     onRedeem={() => undefined}
                   />
                   <RewardTile
                     title="Ice cream trip"
                     detail="Everyone goes"
                     cost={15}
-                    balance={sampleStars.length}
+                    starsToGo={7}
                     onRedeem={() => undefined}
                   />
                 </SimpleGrid>
@@ -1132,9 +1253,7 @@ export function DesignPage() {
                 That PIN is already taken.
               </Callout>
               <Callout kind="success" title="Saved" />
-              <Callout kind="info" title="Nothing is connected yet">
-                The wall runs on sample content until each service is connected.
-              </Callout>
+              <Callout kind="info" title="Nothing is connected yet" />
               <Callout kind="attention" title="3 to buy before you can cook this" />
               <Callout kind="family" title="Ready to cook" />
             </Specimen>
@@ -1165,7 +1284,7 @@ export function DesignPage() {
 
         <Specimen
           name="Dock"
-          use="Along the bottom of every wall screen: where to go, the two voice buttons, and the faces. A face says who is here and goes nowhere; Pages lists everyone's page; My page and Done are there while someone is here. Drawn here for nobody, for Finn, and for Alex acting for Finn."
+          use="Along the bottom of every wall screen: where to go, with More as the last tab, and the faces. A face opens that person's page; whoever is signed in sits apart in a pill beside Done; More holds what does not fit. Drawn here for nobody, for Fi, and for Alex acting for Fi."
         >
           <Stack gap="md">
             {dockHere.map((here) => (
@@ -1174,11 +1293,6 @@ export function DesignPage() {
                 items={nav}
                 active="/today"
                 people={dockFamily}
-                isReading={isReading}
-                onToggleReading={() => {
-                  setIsReading((previous) => !previous);
-                }}
-                onTalk={() => undefined}
                 here={{ ...here, onFace: () => undefined, onDone: () => undefined }}
               />
             ))}

@@ -1,4 +1,4 @@
-import { useQuery } from '@tanstack/react-query';
+import { useQueries, useQuery } from '@tanstack/react-query';
 import { api } from '@/lib/api';
 import { qk } from '@/lib/queryKeys';
 import { useChange } from '@/lib/useChange';
@@ -28,6 +28,53 @@ export function useIntegrationChoices(key: string, field: string | undefined) {
       }),
     enabled: field !== undefined,
     retry: false,
+    // Never fresh: asked of the outside system, which tells nobody when it changes.
+    staleTime: 0,
+  });
+}
+
+/**
+What each choice field of one system can be set to, asked while its settings
+are open: one list per field, each with its own way to fail.
+*/
+export function useAllIntegrationChoices(
+  key: string,
+  fields: readonly { field: string; isAsked: boolean }[],
+  isOpen: boolean,
+) {
+  return useQueries({
+    queries: fields.map(({ field, isAsked }) => ({
+      queryKey: qk.integrations.sub('choices', { key, field }),
+      queryFn: () =>
+        api('GET /integrations/{key}/fields/{field}/choices', { path: { key, field } }),
+      enabled: isOpen && isAsked,
+      retry: false,
+    })),
+  });
+}
+
+/**
+The albums of Immich a parent can pick from, asked of Immich itself while the
+pick is open. The answer says how Immich answered.
+*/
+export function useImmichAlbums(isOpen: boolean) {
+  return useQuery({
+    queryKey: qk.integrations.sub('albums'),
+    queryFn: () => api('GET /integrations/immich/albums'),
+    enabled: isOpen,
+    retry: false,
+  });
+}
+
+/**
+Up to six photos of one album, to see it before choosing it.
+*/
+export function useImmichPreview(id: string | undefined) {
+  return useQuery({
+    queryKey: qk.integrations.sub('album-preview', { id: id ?? '' }),
+    queryFn: () => api('GET /integrations/immich/albums/{id}/preview', { path: { id: id ?? '' } }),
+    enabled: id !== undefined && id !== '',
+    retry: false,
   });
 }
 
@@ -41,20 +88,33 @@ export function useIntegrationHeld(key: string, id: string | undefined) {
     queryFn: () => api('GET /integrations/{key}/holds/{id}', { path: { key, id: id ?? '' } }),
     enabled: id !== undefined,
     retry: false,
+    // Never fresh: asked of the outside system, which tells nobody when it changes.
+    staleTime: 0,
   });
 }
 
 /**
-Sets one up: a value for each of its fields. Its secrets are not set here;
-the server is started with them.
+Sets one up: a value for each of its fields and any keys typed with them, in
+one write that is all or nothing. The answer says which typed keys the change
+forgot, when the address moved. The keys ride in the request only: with a
+gcTime of 0 the finished write leaves the mutation cache at once.
 */
 export function useSetIntegration() {
   return useChange(
     'PUT /integrations/{key}',
-    ({ key, settings }: { key: string; settings: Record<string, string> }) => ({
+    ({
+      key,
+      settings,
+      secrets,
+    }: {
+      key: string;
+      settings: Record<string, string>;
+      secrets?: Record<string, string>;
+    }) => ({
       path: { key },
-      body: { settings },
+      body: secrets === undefined ? { settings } : { settings, secrets },
     }),
+    { gcTime: 0 },
   );
 }
 
@@ -63,6 +123,14 @@ Asks one whether it is answering, now.
 */
 export function useCheckIntegration() {
   return useChange('POST /integrations/{key}/check', (key: string) => ({ path: { key } }));
+}
+
+/**
+Tries one with its key, now, and says what came back: answering, not set up,
+the key refused, a permission missing, or not reachable.
+*/
+export function useTestIntegration() {
+  return useChange('POST /integrations/{key}/test', (key: string) => ({ path: { key } }));
 }
 
 /**
@@ -93,5 +161,15 @@ export function useDisconnectIntegration() {
   return useChange(
     'DELETE /integrations/{key}/accounts/{personId}',
     ({ key, personId }: { key: string; personId: number }) => ({ path: { key, personId } }),
+  );
+}
+
+/**
+Forgets a key that was typed in Admin.
+*/
+export function useClearSecret() {
+  return useChange(
+    'DELETE /integrations/{key}/secrets/{name}',
+    ({ key, name }: { key: string; name: string }) => ({ path: { key, name } }),
   );
 }

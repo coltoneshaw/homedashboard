@@ -40,18 +40,20 @@ func (s *Service) Routes(api huma.API) {
 		"This month's budget, as shares", "Money", auth.CapWall,
 		kit.Describe("Each category as how much of its limit is used, or how far along its target is, with the "+
 			"same for each month of the year that is kept. Amounts, in whole cents, only to a parent. A reader is sent only the categories a "+
-			"parent has said they may see (Admin, Visibility): the parents all of them, a child theirs, and a screen "+
-			"with nobody signed in only what is for everyone.")), s.getBudget)
+			"parent has said they may see (Admin, Visibility): the parents all of them, a child what is for everyone and what names them, and a screen "+
+			"with nobody signed in only what is for everyone. isMoreForParents says a category was left out for this "+
+			"reader. Money in against money out (flow) is its own thing, Money in and out: sent only to a reader a parent has given it, "+
+			"and its amounts only to a parent.")), s.getBudget)
 	huma.Register(api, kit.Op("get-money-coming", http.MethodGet, "/money/coming",
 		"What is scheduled in the next two weeks", "Money", auth.CapWall,
 		kit.Describe("Each scheduled transaction that comes in the next fourteen days, by who is paid and when, "+
 			"soonest first. Never an amount. Sent only to a reader a parent has given Transactions and bills "+
-			"(Admin, Visibility); anyone else is sent nothing.")), s.getComing)
+			"(Admin, Visibility); anyone else is sent no items at all and isMoreForParents.")), s.getComing)
 	huma.Register(api, kit.Op("get-money-review", http.MethodGet, "/money/review",
 		"What waits for a parent in the budget app", "Money", auth.CapWall,
 		kit.Describe("How many transactions wait to be approved and how many have no category, with where to open "+
 			"the budget. Counts only. Sent only to a reader a parent has given Transactions and bills; anyone else "+
-			"is sent zeros.")), s.getReview)
+			"is sent no counts at all and isMoreForParents.")), s.getReview)
 	s.kindRoutes(api)
 	s.kidRoutes(api)
 }
@@ -106,6 +108,11 @@ func (s *Service) budget(ctx context.Context) (wire.MoneyBudget, error) {
 	names := map[string]string{}
 	// shown are all the categories this reader is sent, limits and pots.
 	shown := map[string]bool{}
+	// groups are the groups this reader may see, by the budget's id, of the
+	// categories they are sent. A category given on its own, in a group
+	// that is still the parents', is sent under the whole budget: no group
+	// name and no row for the group.
+	groups := map[string]bool{}
 	// The year of each category, by the budget's id for it: the rows come
 	// oldest month first.
 	year := map[string][]wire.MoneyMonth{}
@@ -115,7 +122,6 @@ func (s *Service) budget(ctx context.Context) (wire.MoneyBudget, error) {
 			year[c.Ref] = append(year[c.Ref], wire.MoneyMonth{Month: kit.Date(c.Month), Percent: percent})
 		}
 	}
-	kid := auth.From(ctx).Kid()
 	for i := range rows {
 		c := &rows[i]
 		if c.Month != this {
@@ -123,16 +129,21 @@ func (s *Service) budget(ctx context.Context) (wire.MoneyBudget, error) {
 		}
 		percent, ok := c.share()
 		// Every category is the parents' alone until one of them says. A
-		// child is sent only what was given to them: the family's goals are
-		// theirs to read from GET /money/kid, and the rest of the budget
-		// is not theirs at all.
+		// reader is sent what Can says: what is for everyone and, for a
+		// child, what names them. The wall is sent no less than that.
 		chain := chainOf(c.Ref, c.GroupRef)
-		if !ok || !sight.Can(false, chain...) || kid && !sight.Names(chain...) {
+		if !ok || !sight.Can(false, chain...) {
 			continue
 		}
 		shown[c.Ref] = true
+		if _, asked := groups[c.GroupRef]; !asked && c.GroupRef != "" {
+			groups[c.GroupRef] = sight.Can(false, groupThing(c.GroupRef), budgetThing)
+		}
 		category := wire.MoneyCategory{
-			ID: categoryThing(c.Ref), Name: c.Name, Group: c.Group, Kind: c.kind(), Percent: percent, Months: year[c.Ref],
+			ID: categoryThing(c.Ref), Name: c.Name, Kind: c.kind(), Percent: percent, Months: year[c.Ref],
+		}
+		if groups[c.GroupRef] {
+			category.Group = c.Group
 		}
 		if amounts {
 			category.Amounts = c.amounts()
@@ -143,20 +154,26 @@ func (s *Service) budget(ctx context.Context) (wire.MoneyBudget, error) {
 			names[c.Ref] = c.Name
 		}
 	}
-	// A child is sent no group, no total of the whole budget and no share
-	// of where the month's money went: those are the family's budget.
-	if !kid {
-		out.Groups, out.Total = together(rows, seen, this, amounts)
-	}
+	out.Groups, out.Total = together(rows, seen, groups, this, amounts)
 	// A pot is shown for every month it was kept, so its history is judged
 	// by this month's sight of it.
 	out.Savings = savingsOverTime(rows, shown, this, amounts)
-	if !kid {
-		out.Went = wentShares(rows, seen, this)
-	}
+	out.Went = wentShares(rows, seen, this)
 	out.Goals = savingGoals(rows, shown, this, amounts)
 	if out.Spending, out.BiggestDays, err = s.dailySpending(ctx, this, local.Today, names, amounts); err != nil {
 		return wire.MoneyBudget{}, fmt.Errorf("money: budget: %w", err)
+	}
+	// Whether a category was kept back, read after the last question about
+	// one. Money in and out is not asked yet: its absence says it is not
+	// this reader's, and asking first would tell every child there is
+	// more, even of a budget with nothing in it.
+	out.IsMoreForParents = sight.Kept()
+	// A reader who may not see money in and out is sent no flow at all,
+	// not an empty one that says there is something to see.
+	if sight.Can(false, flowThing) {
+		if out.Flow, err = s.flow(ctx, this, amounts); err != nil {
+			return wire.MoneyBudget{}, fmt.Errorf("money: budget: %w", err)
+		}
 	}
 	return out, nil
 }
@@ -207,8 +224,10 @@ func used(spent, balance int64) (int, bool) {
 // together takes the limits a reader sees (seen, by the budget's id) group by
 // group and all at once, for this month and each month kept before it.
 // Only those limits are added: a group a reader sees one category of is
-// that category, and nothing of the rest of the group reaches them.
-func together(rows []category, seen map[string]bool, this dates.Date, amounts bool) (groups []wire.MoneyGroup, total *wire.MoneyGroup) {
+// that category, and nothing of the rest of the group reaches them. A group
+// the reader may not see (shownGroups, by the budget's id) has no row: its
+// limits count only in the whole.
+func together(rows []category, seen, shownGroups map[string]bool, this dates.Date, amounts bool) (groups []wire.MoneyGroup, total *wire.MoneyGroup) {
 	type tally struct {
 		name   string
 		months map[dates.Date]*sum
@@ -260,8 +279,9 @@ func together(rows []category, seen map[string]bool, this dates.Date, amounts bo
 	}
 	groups = []wire.MoneyGroup{}
 	for _, ref := range order {
-		// A category the app keeps in no group counts only in the whole.
-		if ref == "" {
+		// A category the app keeps in no group, or in one the reader may
+		// not see, counts only in the whole.
+		if ref == "" || !shownGroups[ref] {
 			continue
 		}
 		if g, ok := shareOf(groupThing(ref), byGroup[ref]); ok {

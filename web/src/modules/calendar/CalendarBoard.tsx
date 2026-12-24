@@ -1,4 +1,6 @@
-import { Box, Grid, Stack } from '@mantine/core';
+import { Box } from '@mantine/core';
+import { pick } from '@/shared/ds';
+import classes from './CalendarBoard.module.css';
 import { DayView, MonthTile, WeekView } from './CalendarTiles';
 
 /**
@@ -8,18 +10,18 @@ shows, full screen, from any board.
 */
 export function CalendarBoard() {
   return (
-    <Grid columns={24} gap="md" align="stretch" flex={1}>
-      <Grid.Col span={{ base: 24, lg: 7 }}>
-        <DayView isOpenable={false} />
-      </Grid.Col>
-      <Grid.Col span={{ base: 24, lg: 17 }}>
-        <Stack gap="md" h="100%">
-          <Box>
-            <WeekView isOpenable={false} maxLines={3} />
-          </Box>
+    <Box className={pick(classes, 'board')}>
+      <Box className={pick(classes, 'day')}>
+        <DayView isOpenable={false} hasSteps />
+      </Box>
+      <Box className={pick(classes, 'right')}>
+        <Box>
+          <WeekView isOpenable={false} hasSteps maxLines={3} />
+        </Box>
+        <Box className={pick(classes, 'month')}>
           <MonthTile />
-        </Stack>
-      </Grid.Col>
-    </Grid>
+        </Box>
+      </Box>
+    </Box>
   );
 }

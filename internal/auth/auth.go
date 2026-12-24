@@ -7,7 +7,11 @@
 // never look at cookies or headers themselves.
 package auth
 
-import "context"
+import (
+	"context"
+
+	"github.com/coltoneshaw/homedashboard/internal/store"
+)
 
 // Kind is the credential a Principal was resolved from.
 type Kind string
@@ -20,6 +24,11 @@ const (
 	KindSSO     Kind = "sso"
 	KindService Kind = "service"
 )
+
+// ParentPINHeader carries a parent's PIN on one write from an enrolled
+// screen, which then runs as that parent, and at a bare unlocked screen
+// signs them in there (ActAsParent).
+const ParentPINHeader = "X-Parent-Pin"
 
 // The roles a person can have, and the scopes a service token can.
 const (
@@ -94,6 +103,11 @@ func (p Principal) Parent() bool {
 	}
 }
 
+// CanStepUp reports whether a parent could take this reader's place at the
+// screen with their PIN: an enrolled screen or a kid signed in on one. A
+// token or a proxy sign-in has no screen to step in at.
+func (p Principal) CanStepUp() bool { return p.Kind == KindDevice || p.Kind == KindPIN }
+
 // Kid reports whether the principal is a child signed in as themselves, by
 // PIN at the wall or through the proxy on their own phone. A wall device with
 // nobody signed in is not a kid, and neither is a parent.
@@ -149,4 +163,17 @@ func IdentityFrom(ctx context.Context) Identity {
 		id.Principal.Kind = KindNone
 	}
 	return id
+}
+
+// NoticeReader is this principal as a reader of notices: a parent, or the
+// person signed in as themselves (a kid by PIN, a face or the proxy), else
+// neither. The wall with nobody signed in and a token that is not an admin's
+// are neither, so they read only what is for everyone. It is the same test
+// kit.SeesAs uses for a child.
+func (p Principal) NoticeReader() store.NoticeReader {
+	r := store.NoticeReader{Parent: p.Parent()}
+	if (p.Kind == KindPIN || p.Kind == KindSSO) && p.Role == RoleKid {
+		r.PersonID = p.PersonID
+	}
+	return r
 }

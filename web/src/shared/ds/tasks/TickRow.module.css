@@ -2,7 +2,37 @@
   padding: var(--mantine-spacing-lg) var(--mantine-spacing-xl);
 }
 
-.row[data-checked] .label {
-  color: var(--mantine-color-dimmed);
+/* A done row is grayed and lighter, as well as struck through. */
+.row[data-checked]:not([data-choice]) {
+  background: var(--wall-done-surface);
+}
+
+.row[data-checked]:not([data-choice]) .label {
+  color: var(--wall-done-text);
   text-decoration: line-through;
+}
+
+/*
+The label wraps whole, never clamped: a row in a tile is in a FitList, which
+leaves out a row that does not fit rather than cut its words. It keeps the
+row name's size steps.
+*/
+.row .label.label {
+  display: block;
+  -webkit-line-clamp: unset;
+  line-clamp: none;
+  overflow: visible;
+}
+
+/* A row that picks something is as tall as a finger needs, and centers its words. */
+.row[data-choice] {
+  min-height: var(--wall-touch);
+  display: flex;
+  align-items: center;
+}
+
+/* A row that is not this reader's to tick: quiet, and the pointer says so. */
+.row[data-locked] {
+  opacity: 0.8;
+  cursor: not-allowed;
 }

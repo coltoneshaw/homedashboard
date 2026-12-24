@@ -63,6 +63,13 @@ type Board struct {
 	// any board, and a person their own page unless a parent has locked it.
 	// A screen offers arranging only when it is true.
 	CanArrange bool `json:"canArrange"`
+	// IsLocked is true on a person's page (me.<id>) a parent has locked, for
+	// every reader of it; false on any other board. A parent sets it with
+	// boardLocked on the person (PUT /people/{id}).
+	IsLocked bool `json:"isLocked"`
+	// SavedAt is when the arrangement was last saved, in UTC. Left out for a
+	// board nobody has arranged.
+	SavedAt string `json:"savedAt,omitempty" format:"date-time"`
 }
 
 // BoardInput is the request body for PUT /api/v1/boards/{key}: the whole
@@ -97,14 +104,16 @@ type MadeBoardList struct {
 
 // MadeBoardInput is the body of POST /api/v1/made-boards.
 type MadeBoardInput struct {
-	// Name is trimmed, and is 1 to 40 characters.
+	// Name is trimmed, and is 1 to 40 characters. No other made board has it,
+	// whatever the case: a second one is a 409.
 	Name string `json:"name" minLength:"1" maxLength:"40"`
 	// Everyone shows the new board to the whole family. Left false, it is
 	// for the parents alone until a parent says otherwise in Admin.
 	Everyone bool `json:"everyone"`
 }
 
-// MadeBoardRename is the body of PUT /api/v1/made-boards/{key}.
+// MadeBoardRename is the body of PUT /api/v1/made-boards/{key}. Its name follows
+// the same rule as MadeBoardInput.
 type MadeBoardRename struct {
 	Name string `json:"name" minLength:"1" maxLength:"40"`
 }

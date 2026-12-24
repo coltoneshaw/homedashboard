@@ -1,4 +1,4 @@
-import { screen, within } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 import type { MoneyCategoryKind } from '@/lib/wire';
@@ -68,7 +68,7 @@ describe('MoneyAdmin', () => {
     renderAdmin(moneyModule, 'money', {
       api: { 'GET /money/categories': () => new Response(new ReadableStream()) },
     });
-    expect(await screen.findByLabelText('Loading')).toBeVisible();
+    expect(await screen.findByRole('status')).toHaveTextContent('Loading');
     expect(screen.getByText(/is money for this month/)).toBeVisible();
     expect(screen.getByText(/is a pot that grows from month to month/)).toBeVisible();
   });
@@ -89,6 +89,63 @@ describe('MoneyAdmin', () => {
       },
     });
     expect(await screen.findByText("Could not load the budget's categories")).toBeVisible();
+  });
+
+  describe('suggestions', () => {
+    const quiet = moneyCategoryKind({
+      id: 'money.category.c-escrow2',
+      name: 'Car repairs',
+      quiet: true,
+      quietMonths: 4,
+    });
+
+    it.each([
+      ['Building up', 'building'],
+      ['Spending', 'spending'],
+    ])('%s is saved as %s and the suggestion goes', async (button, kind) => {
+      const saved: unknown[] = [];
+      let category = quiet;
+      renderAdmin(moneyModule, 'money', {
+        api: {
+          'GET /money/categories': () => ({ categories: [category] }),
+          'PUT /money/categories/{ref}/kind': ({ path, body }) => {
+            saved.push([path['ref'], body]);
+            category = { ...category, quiet: false, chosen: body.kind };
+            return { categories: [category] };
+          },
+        },
+      });
+      expect(await screen.findByText('Nothing spent for 4 months')).toBeVisible();
+      await userEvent.click(screen.getByRole('button', { name: button }));
+      await waitFor(() => {
+        expect(screen.queryByText('Nothing spent for 4 months')).not.toBeInTheDocument();
+      });
+      expect(saved).toEqual([['c-escrow2', { kind }]]);
+    });
+
+    it.each([
+      ['Building up', 'building'],
+      ['Spending', 'spending'],
+    ])('keeps the suggestion and shows the refusal when %s is refused', async (button) => {
+      renderAdmin(moneyModule, 'money', {
+        api: {
+          'GET /money/categories': () => ({ categories: [quiet] }),
+          'PUT /money/categories/{ref}/kind': () => refuse(422, 'Only a parent can say'),
+        },
+      });
+      expect(await screen.findByText('Nothing spent for 4 months')).toBeVisible();
+      await userEvent.click(screen.getByRole('button', { name: button }));
+      expect(await screen.findByText('Only a parent can say')).toBeVisible();
+      expect(screen.getByText('Nothing spent for 4 months')).toBeVisible();
+    });
+
+    it('draws no panel when nothing might be building up', async () => {
+      renderAdmin(moneyModule, 'money', {
+        api: { 'GET /money/categories': () => ({ categories: [moneyCategoryKind()] }) },
+      });
+      await screen.findByRole('rowheader', { name: 'Groceries' });
+      expect(screen.queryByText('Might be building up')).not.toBeInTheDocument();
+    });
   });
 
   it('says a category builds up, and it is saved', async () => {

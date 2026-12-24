@@ -1,53 +1,54 @@
-import { useNavigate } from 'react-router';
-import { OffBoard, useNow } from '@/shared/board';
-import { DinnerPicker, MealWeek } from '@/shared/ds';
-import { dinnerOptions, mealWeekFor } from './mealsFixtures';
-import { useDinnerPlan } from './useDinnerPlan';
+import { useState } from 'react';
+import type { Day } from '@/lib/dates';
+import { OffBoard, useNow, useOpenSheet, useShouldShowParentButtons } from '@/shared/board';
+import { MealWeek } from '@/shared/ds';
+import { QueryState } from '@/shared/ui/QueryState';
+import { WEEK_SHEET } from './mealsBoard';
+import { dayWords } from './planDays';
+import { PlanPicker } from './PlanPicker';
+import { usePlan } from './usePlan';
 
 /**
-"Tue 15" on a meal card is "Tue" in the week list.
-*/
-const weekday = (day: string) => day.split(' ', 1)[0] ?? day;
-
-/**
-The dinners for the rest of the week on a board. A day with none can be
-planned from here; the tile opens the Meals screen.
+The rest of the week's dinners on a board, from tonight to Sunday. The tile and its
+"+N more" open the whole week in a sheet.
 */
 export function WeekTile() {
-  const plan = useDinnerPlan();
-  const navigate = useNavigate();
+  const { open } = useOpenSheet();
   const { today } = useNow();
-  const week = mealWeekFor(today);
-  const days = week
-    .filter((slot) => !slot.isToday)
-    .map((slot) => {
-      const picked = plan.planned[slot.date];
-      return {
-        date: slot.date,
-        weekday: weekday(slot.day),
-        ...('meal' in slot && { dinner: { title: slot.meal.title } }),
-        ...(!('meal' in slot) && picked && { dinner: { title: picked.title }, canChange: true }),
-      };
-    });
-  const planning = week.find((slot) => slot.date === plan.planning);
+  const plan = usePlan(today);
+  const canPlan = useShouldShowParentButtons();
+  const [planning, setPlanning] = useState<Day>();
   return (
     <>
-      <MealWeek
-        days={days}
-        onPlanDay={plan.open}
-        onOpen={() => {
-          void navigate('/meals');
-        }}
-      />
+      <QueryState query={plan} errorTitle="Could not load the week's dinners">
+        {(days) => (
+          <MealWeek
+            days={days
+              .filter((day) => day.date >= today)
+              .map((day) => ({
+                date: day.date,
+                weekday: dayWords(day.date, today),
+                isToday: day.date === today,
+                ...(day.planned && { dinner: { title: day.title ?? '' }, canChange: true }),
+              }))}
+            {...(canPlan && {
+              onPlanDay: (date: Day) => {
+                setPlanning(date);
+              },
+            })}
+            onOpen={() => {
+              open(WEEK_SHEET, today);
+            }}
+          />
+        )}
+      </QueryState>
       <OffBoard>
-        <DinnerPicker
-          {...(planning ? { day: weekday(planning.day) } : {})}
-          options={dinnerOptions}
-          stock={plan.stock}
-          onAddStock={plan.addStock}
-          {...(plan.current === undefined ? {} : { current: plan.current, onClear: plan.clear })}
-          onPick={plan.pick}
-          onClose={plan.close}
+        <PlanPicker
+          date={planning}
+          today={today}
+          onClose={() => {
+            setPlanning(undefined);
+          }}
         />
       </OffBoard>
     </>

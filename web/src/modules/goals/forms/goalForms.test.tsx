@@ -12,6 +12,7 @@ import {
   goalUnit,
   personList,
 } from '@/test/wireFixtures';
+import { eachSeries } from '@/test/goalSeries';
 import { GoalSheetView } from '../GoalSheetView';
 import { goalsModule } from '../module';
 
@@ -41,13 +42,22 @@ describe('Add goal', () => {
     { who: 'parent', at: '/goals', isShown: true },
     { who: 'parent', at: '/goals/3', isShown: true },
     { who: 'kid', at: '/goals', isShown: false },
-    { who: 'wall', at: '/goals', isShown: false },
+    { who: 'kid', at: '/goals/3', isShown: false },
+    { who: 'wall', at: '/goals', isShown: true },
+    { who: 'wall', at: '/goals/3', isShown: true },
   ] as const)('is $isShown for a $who at $at', async ({ who, at, isShown }) => {
     renderModule(goalsModule, { at, who, api: goalsStubs() });
     await screen.findByRole('heading', { name: /Goals|goals/ });
-    await waitFor(() => {
-      expect(screen.queryByRole('button', { name: 'Add goal' }) !== null).toBe(isShown);
+    if (isShown) {
+      expect(await screen.findByRole('button', { name: 'Add goal' })).toBeVisible();
+      return;
+    }
+    // A parent's or a wall's button comes with the session: give it the time
+    // that takes, so a kid's missing one is not just early.
+    await new Promise((resolve) => {
+      setTimeout(resolve, 200);
     });
+    expect(screen.queryByRole('button', { name: 'Add goal' })).toBeNull();
   });
 
   it('makes a goal for the whole family from the home page', async () => {
@@ -318,10 +328,22 @@ describe('Add goal', () => {
   });
 });
 
-function sheetServer(can: { canManage: boolean }, state: 'active' | 'closed' = 'active') {
+function sheetServer(
+  can: { canManage: boolean },
+  {
+    state = 'active',
+    continues,
+  }: {
+    state?: 'active' | 'closed';
+    continues?:
+      | { continuesGoalId: number; continuesKind: 'repeat' | 'replacement' }
+      | { continuedByGoalId: number }
+      | undefined;
+  } = {},
+) {
   const { made, changed, api } = writes();
   const detail = goalDetail({
-    ...goal({ id: 1, seriesId: 1, state }),
+    ...goal({ id: 1, seriesId: 1, state, ...continues }),
     can: { ...goal().can, ...can },
   });
   return {
@@ -330,7 +352,7 @@ function sheetServer(can: { canManage: boolean }, state: 'active' | 'closed' = '
     api: {
       ...goalsStubs(),
       'GET /people': () => personList(),
-      'GET /goal-series/{id}': () => detail,
+      ...eachSeries(() => detail),
       ...api,
     },
   };
@@ -339,13 +361,13 @@ function sheetServer(can: { canManage: boolean }, state: 'active' | 'closed' = '
 describe('the goal sheet', () => {
   it.each([
     { name: 'a parent', canManage: true },
-    { name: 'a kid or the bare wall', canManage: false },
-  ])('shows Edit and Close only to $name when $canManage', async ({ canManage }) => {
+    { name: 'a reader who may not, with no session here', canManage: false },
+  ])('shows Edit and End goal only to $name when $canManage', async ({ canManage }) => {
     stubApi(sheetServer({ canManage }).api);
     renderUi(<GoalSheetView subject="1" onClose={vi.fn()} />);
     await screen.findByText('About this goal');
     expect(screen.queryByRole('button', { name: 'Edit this goal' }) !== null).toBe(canManage);
-    expect(screen.queryByRole('button', { name: 'Close goal' }) !== null).toBe(canManage);
+    expect(screen.queryByRole('button', { name: 'End goal' }) !== null).toBe(canManage);
   });
 
   it('changes only what was edited', async () => {
@@ -363,6 +385,30 @@ describe('the goal sheet', () => {
     });
   });
 
+  it.each([
+    { name: 'a repeat', continues: { continuesGoalId: 9, continuesKind: 'repeat' }, isShown: true },
+    {
+      name: 'the first goal of a series, which later goals repeat',
+      continues: { continuedByGoalId: 12 },
+      isShown: true,
+    },
+    {
+      name: 'a replacement, which is in the series too',
+      continues: { continuesGoalId: 9, continuesKind: 'replacement' },
+      isShown: true,
+    },
+    { name: 'a one-off', continues: undefined, isShown: false },
+  ] as const)(
+    'says the area moves every repeat for $name: $isShown',
+    async ({ continues, isShown }) => {
+      stubApi(sheetServer({ canManage: true }, { continues }).api);
+      renderUi(<GoalSheetView subject="1" onClose={vi.fn()} />);
+      await user.click(await screen.findByRole('button', { name: 'Edit this goal' }));
+      const dialog = await screen.findByRole('dialog', { name: 'Edit goal' });
+      expect(within(dialog).queryByText('Moves every repeat') !== null).toBe(isShown);
+    },
+  );
+
   it('shows no kind to change', async () => {
     stubApi(sheetServer({ canManage: true }).api);
     renderUi(<GoalSheetView subject="1" onClose={vi.fn()} />);
@@ -375,17 +421,17 @@ describe('the goal sheet', () => {
     const { changed, api } = sheetServer({ canManage: true });
     stubApi(api);
     renderUi(<GoalSheetView subject="1" onClose={vi.fn()} />);
-    await user.click(await screen.findByRole('button', { name: 'Close goal' }));
-    const dialog = await screen.findByRole('dialog', { name: /Close/ });
+    await user.click(await screen.findByRole('button', { name: 'End goal' }));
+    const dialog = await screen.findByRole('dialog', { name: /End/ });
     await user.selectOptions(within(dialog).getByLabelText('How did it end?'), 'dropped');
-    await user.click(within(dialog).getByRole('button', { name: 'Close goal' }));
+    await user.click(within(dialog).getByRole('button', { name: 'End goal' }));
     await waitFor(() => {
       expect(changed).toEqual([{ id: '1', change: { state: 'closed', outcome: 'dropped' } }]);
     });
   });
 
   it('opens a closed goal again', async () => {
-    const { changed, api } = sheetServer({ canManage: true }, 'closed');
+    const { changed, api } = sheetServer({ canManage: true }, { state: 'closed' });
     stubApi(api);
     renderUi(<GoalSheetView subject="1" onClose={vi.fn()} />);
     await user.click(await screen.findByRole('button', { name: 'Open again' }));
@@ -395,7 +441,7 @@ describe('the goal sheet', () => {
   });
 
   it('shows no Edit on a closed goal', async () => {
-    stubApi(sheetServer({ canManage: true }, 'closed').api);
+    stubApi(sheetServer({ canManage: true }, { state: 'closed' }).api);
     renderUi(<GoalSheetView subject="1" onClose={vi.fn()} />);
     await screen.findByRole('button', { name: 'Open again' });
     expect(screen.queryByRole('button', { name: 'Edit this goal' })).not.toBeInTheDocument();
@@ -418,7 +464,10 @@ describe('what the server refuses', () => {
     { write: 'close', says: 'This goal is closed.' },
     { write: 'reopen', says: 'A goal that was replaced stays closed.' },
   ] as const)('shows the refusal of $write', async ({ write, says }) => {
-    const server = sheetServer({ canManage: true }, write === 'reopen' ? 'closed' : 'active');
+    const server = sheetServer(
+      { canManage: true },
+      { state: write === 'reopen' ? 'closed' : 'active' },
+    );
     const refused = {
       ...server.api,
       'POST /goals': () => refuse(422, says),
@@ -449,9 +498,9 @@ describe('what the server refuses', () => {
       expect(await within(dialog).findByText(says)).toBeVisible();
       return;
     }
-    await user.click(await screen.findByRole('button', { name: 'Close goal' }));
-    const dialog = await screen.findByRole('dialog', { name: /Close/ });
-    await user.click(within(dialog).getByRole('button', { name: 'Close goal' }));
+    await user.click(await screen.findByRole('button', { name: 'End goal' }));
+    const dialog = await screen.findByRole('dialog', { name: /End/ });
+    await user.click(within(dialog).getByRole('button', { name: 'End goal' }));
     expect(await within(dialog).findByText(says)).toBeVisible();
   });
 });
@@ -462,6 +511,63 @@ async function openEdit(server: { api: Parameters<typeof stubApi>[0] }) {
   await user.click(await screen.findByRole('button', { name: 'Edit this goal' }));
   return screen.findByRole('dialog', { name: 'Edit goal' });
 }
+
+async function ask(extra: Parameters<typeof stubApi>[0], onClose: () => void = vi.fn()) {
+  const server = sheetServer({ canManage: true });
+  stubApi({ ...server.api, ...extra });
+  renderUi(<GoalSheetView subject="1" onClose={onClose} />);
+  await user.click(await screen.findByRole('button', { name: 'Edit this goal' }));
+  const dialog = await screen.findByRole('dialog', { name: 'Edit goal' });
+  await user.click(within(dialog).getByRole('button', { name: 'Delete' }));
+  return {
+    dialog,
+    question: await screen.findByRole('dialog', { name: /^Delete .*\?$/ }),
+  };
+}
+
+describe('deleting a goal from its edit', () => {
+  const sentence = 'This goal has entries. Close it instead.';
+
+  it('asks first, sends one delete for two taps and leaves the sheet', async () => {
+    const deleted: string[] = [];
+    const onClose = vi.fn();
+    const { question } = await ask(
+      {
+        'DELETE /goals/{id}': ({ path }) => {
+          deleted.push(path['id'] ?? '');
+          return undefined;
+        },
+      },
+      onClose,
+    );
+    expect(deleted).toEqual([]);
+    await user.dblClick(within(question).getByRole('button', { name: 'Delete' }));
+    await waitFor(() => {
+      expect(onClose).toHaveBeenCalled();
+    });
+    expect(deleted).toHaveLength(1);
+  });
+
+  it('shows the 409 sentence in the form and keeps the goal', async () => {
+    const onClose = vi.fn();
+    const { dialog, question } = await ask(
+      { 'DELETE /goals/{id}': () => refuse(409, sentence) },
+      onClose,
+    );
+    await user.click(within(question).getByRole('button', { name: 'Delete' }));
+    expect(await within(dialog).findByText(sentence)).toBeVisible();
+    expect(onClose).not.toHaveBeenCalled();
+  });
+
+  it('offers no Delete to a reader who cannot manage the goal', async () => {
+    const server = sheetServer({ canManage: false });
+    stubApi(server.api);
+    renderUi(<GoalSheetView subject="1" onClose={vi.fn()} />);
+    await screen.findByRole('heading', { level: 1 });
+    expect(screen.queryByRole('button', { name: 'Edit this goal' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Delete' })).not.toBeInTheDocument();
+  });
+});
 
 describe('who owns and who supports', () => {
   it.each([
@@ -511,21 +617,23 @@ describe('who owns and who supports', () => {
     expect(server.changed).toHaveLength(0);
   });
 
-  it('shows the server refusal as it is', async () => {
-    const server = sheetServer({ canManage: true });
-    const sentence = 'Fi is not in this household.';
-    const dialog = await openEdit({
-      ...server,
-      api: { ...server.api, 'PATCH /goals/{id}': () => refuse(422, sentence) },
-    });
-    await user.click(
-      within(within(dialog).getByRole('group', { name: 'Whose' })).getByRole('button', {
-        name: 'Fi',
-      }),
-    );
-    await user.click(within(dialog).getByRole('button', { name: 'Save' }));
-    expect(await within(dialog).findByText(sentence)).toBeVisible();
-  });
+  it.each(['Fi is not in this household.', 'The target cannot cross where the goal starts.'])(
+    'shows the server refusal as it is: %s',
+    async (sentence) => {
+      const server = sheetServer({ canManage: true });
+      const dialog = await openEdit({
+        ...server,
+        api: { ...server.api, 'PATCH /goals/{id}': () => refuse(422, sentence) },
+      });
+      await user.click(
+        within(within(dialog).getByRole('group', { name: 'Whose' })).getByRole('button', {
+          name: 'Fi',
+        }),
+      );
+      await user.click(within(dialog).getByRole('button', { name: 'Save' }));
+      expect(await within(dialog).findByText(sentence)).toBeVisible();
+    },
+  );
 
   it('sends one change for two taps on Save', async () => {
     const server = sheetServer({ canManage: true });
@@ -548,10 +656,11 @@ describe('who owns and who supports', () => {
       ...server,
       api: {
         ...server.api,
-        'GET /goal-series/{id}': () =>
+        ...eachSeries(() =>
           goalDetail({
             ...goal({ id: 1, seriesId: 1, audience: 'household', ownerIds: [], supportIds: [] }),
           }),
+        ),
       },
     });
     expect(within(dialog).queryByRole('group', { name: 'Whose' })).not.toBeInTheDocument();

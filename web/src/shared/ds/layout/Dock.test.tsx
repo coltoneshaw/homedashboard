@@ -1,48 +1,61 @@
 import { IconSun, IconTarget } from '@tabler/icons-react';
-import { act, cleanup, screen, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { useLocation } from 'react-router';
 import { describe, expect, it, vi } from 'vitest';
 import { renderUi } from '@/test/renderUi';
-import { holdArranging } from './arranging';
 import { Dock } from './Dock';
+import { holdArranging } from './arranging';
+import { DOCK_LAST_STEP, DOCK_STEPS } from './dockFit';
 import type { DockHere } from './Dock';
 
-// The made-up family: Alex and Jo are parents, Finn and Wren are kids.
+// The made-up family: Alex and Jo are parents, Fi and Wren are kids.
 const family = [
   { id: 11, name: 'Alex', color: '#9ec9ff', left: 0 },
   { id: 12, name: 'Jo', color: '#ffb3d4', left: 0 },
-  { id: 13, name: 'Finn', color: '#9be7b8', left: 2 },
+  { id: 13, name: 'Fi', color: '#9be7b8', left: 2 },
   { id: 14, name: 'Wren', color: '#cbb8ff', left: 0 },
 ];
+
+// Where the screen is now, for a test to read.
+function Where() {
+  return <span data-testid="where">{useLocation().pathname}</span>;
+}
 
 function renderDock({
   isReading = false,
   here = {},
 }: { isReading?: boolean; here?: Partial<DockHere> } = {}) {
+  const onIntent = vi.fn<(to: string) => void>();
   const onToggleReading = vi.fn();
   const onTalk = vi.fn();
-  const onFace = vi.fn();
+  const onFace = vi.fn<DockHere['onFace']>();
   const onDone = vi.fn();
   renderUi(
-    <Dock
-      active="/goals"
-      items={[
-        { to: '/today', label: 'Today', icon: IconSun },
-        { to: '/goals', label: 'Goals', icon: IconTarget },
-      ]}
-      people={family}
-      isReading={isReading}
-      onToggleReading={onToggleReading}
-      onTalk={onTalk}
-      here={{ onFace, onDone, ...here }}
-    />,
+    <>
+      <Dock
+        active="/goals"
+        items={[
+          { to: '/today', label: 'Today', icon: IconSun },
+          { to: '/goals', label: 'Goals', icon: IconTarget },
+        ]}
+        onIntent={onIntent}
+        people={family}
+        isReading={isReading}
+        onToggleReading={onToggleReading}
+        onTalk={onTalk}
+        here={{ onFace, onDone, ...here }}
+      />
+      <Where />
+    </>,
+    { route: '/goals' },
   );
-  return { onToggleReading, onTalk, onFace, onDone };
+  return { onIntent, onToggleReading, onTalk, onFace, onDone };
 }
 
 // What the controls beside the links take at each fold step: the wider the
 // dock's controls, the less room the links have.
-const controlsAt = [900, 800, 700, 600, 500, 400, 300, 200];
+const controlsAt = [900, 700, 600, 500, 300, 250];
 
 // A dock `row` wide. Every page link is 100 wide and the controls take what
 // `controlsAt` says for the step the dock is on, so each row settles on a
@@ -68,44 +81,98 @@ describe('Dock', () => {
     expect(screen.getByRole('link', { name: 'Today' })).not.toHaveAttribute('aria-current');
   });
 
-  it('makes no face a link', async () => {
-    const { onFace } = renderDock();
-    expect(screen.queryByRole('link', { name: /Finn/ })).not.toBeInTheDocument();
-    await userEvent.click(screen.getByRole('button', { name: 'Finn' }));
-    expect(onFace).toHaveBeenCalledExactlyOnceWith(13);
-    expect(screen.getByText('Tap your face')).toBeInTheDocument();
-  });
+  // Who is here, and what is in the row and the pill. The faces of everyone not in the pill stay in the row.
+  const readers = [
+    { who: 'nobody', here: {}, row: ['Alex', 'Jo', 'Fi', 'Wren'], pill: null, ringed: null },
+    {
+      who: 'a parent',
+      here: { personId: 11 },
+      row: ['Jo', 'Fi', 'Wren'],
+      pill: 'Alex',
+      ringed: null,
+    },
+    {
+      who: 'a parent acting for a kid',
+      here: { personId: 11, actingForId: 13 },
+      row: ['Jo', 'Fi', 'Wren'],
+      pill: 'Alex for Fi',
+      ringed: 'Fi',
+    },
+    { who: 'a kid', here: { personId: 13 }, row: ['Alex', 'Jo', 'Wren'], pill: 'Fi', ringed: null },
+  ] as const;
 
-  it("lists everyone's page under Pages and signs nobody in", async () => {
-    const { onFace } = renderDock();
-    await userEvent.click(screen.getByRole('button', { name: 'Pages' }));
-    const pages = await screen.findAllByRole('link', { name: /'s day$/ });
-    expect(pages.map((link) => link.getAttribute('href'))).toEqual([
-      '/me/11',
-      '/me/12',
-      '/me/13',
-      '/me/14',
-    ]);
-    expect(screen.getByRole('link', { name: "Wren's day" })).toBeVisible();
-    expect(onFace).not.toHaveBeenCalled();
-  });
-
-  it('shows My page and Done only while someone is here', async () => {
-    renderDock();
+  it.each(readers)('$who: the row, the pill and Done', ({ here, row, pill, ringed }) => {
+    renderDock({ here });
+    const faces = family
+      .map((person) => person.name)
+      .filter((name) => screen.queryByRole('button', { name }) !== null);
+    expect(faces).toEqual(row);
+    for (const name of row)
+      expect(screen.getByRole('button', { name })).toHaveAttribute(
+        'aria-pressed',
+        String(name === ringed),
+      );
+    if (pill === null) {
+      expect(screen.getByText('Tap your face')).toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: /^Signed in/ })).not.toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: 'Done' })).not.toBeInTheDocument();
+    } else {
+      expect(screen.queryByText('Tap your face')).not.toBeInTheDocument();
+      const signedIn = screen.getByRole('button', { name: `Signed in: ${pill}` });
+      expect(within(signedIn).getByText(pill)).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: 'Done' })).toBeInTheDocument();
+    }
+    // Pages and My page are gone: a face is the way to a page.
+    expect(screen.queryByRole('button', { name: /^(Pages|More)/ })).not.toBeInTheDocument();
     expect(screen.queryByRole('link', { name: 'My page' })).not.toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Done' })).not.toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Finn' })).toHaveAttribute('aria-pressed', 'false');
-    cleanup();
+  });
 
+  // What a tap gives the shell, and where the dock goes once the shell says so.
+  const taps = [
+    { who: 'nobody', here: {}, tap: 'Fi', id: 13, to: '/me/13' },
+    { who: 'a kid, another face', here: { personId: 13 }, tap: 'Wren', id: 14, to: '/me/14' },
+    {
+      who: 'a kid, their own pill',
+      here: { personId: 13 },
+      tap: 'Signed in: Fi',
+      id: 13,
+      to: '/me/13',
+    },
+    { who: 'a parent, a kid', here: { personId: 11 }, tap: 'Fi', id: 13, to: '/me/13' },
+    { who: 'a parent, the other parent', here: { personId: 11 }, tap: 'Jo', id: 12, to: '/me/12' },
+    {
+      who: 'a parent acting for a kid, their pill',
+      here: { personId: 11, actingForId: 13 },
+      tap: 'Signed in: Alex for Fi',
+      id: 11,
+      to: '/me/11',
+    },
+  ] as const;
+
+  it.each(taps)(
+    '$who: one tap asks the shell, and goes only when it says',
+    async ({ here, tap, id, to }) => {
+      const { onFace } = renderDock({ here });
+      expect(screen.queryByRole('link', { name: tap })).not.toBeInTheDocument();
+      await userEvent.click(screen.getByRole('button', { name: tap }));
+      expect(onFace).toHaveBeenCalledExactlyOnceWith(id, expect.any(Function));
+      // Not yet: the pad is open, or the server has not answered.
+      expect(screen.getByTestId('where')).toHaveTextContent('/goals');
+      const go = onFace.mock.calls[0]?.[1];
+      act(() => {
+        go?.();
+      });
+      expect(screen.getByTestId('where')).toHaveTextContent(to);
+    },
+  );
+
+  it('ends being here with Done', async () => {
     const { onDone } = renderDock({ here: { personId: 13 } });
-    expect(screen.getByRole('button', { name: 'Finn' })).toHaveAttribute('aria-pressed', 'true');
-    expect(screen.getByText('Finn')).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'My page' })).toHaveAttribute('href', '/me/13');
     await userEvent.click(screen.getByRole('button', { name: 'Done' }));
     expect(onDone).toHaveBeenCalledOnce();
   });
 
-  it('goes quiet while a board is arranged: no My page and no Done, page links stay', () => {
+  it('goes quiet while a board is arranged: no Done, page links stay', () => {
     renderDock({ here: { personId: 11 } });
     expect(screen.getByRole('button', { name: 'Done' })).toBeVisible();
     let release: (() => void) | undefined;
@@ -113,22 +180,11 @@ describe('Dock', () => {
       release = holdArranging();
     });
     expect(screen.queryByRole('button', { name: 'Done' })).not.toBeInTheDocument();
-    expect(screen.queryByRole('link', { name: 'My page' })).not.toBeInTheDocument();
     expect(screen.getByRole('navigation', { name: 'Screens' })).toBeVisible();
     act(() => {
       release?.();
     });
     expect(screen.getByRole('button', { name: 'Done' })).toBeVisible();
-    expect(screen.getByRole('link', { name: 'My page' })).toBeVisible();
-  });
-
-  it('reads both names while a parent acts for a kid', () => {
-    renderDock({ here: { personId: 11, actingForId: 13 } });
-    expect(screen.getByText('Alex for Finn')).toBeInTheDocument();
-    // The kid is who a write names; the parent keeps a mark.
-    expect(screen.getByRole('button', { name: 'Finn' })).toHaveAttribute('aria-pressed', 'true');
-    expect(screen.getByRole('button', { name: 'Alex' })).toHaveAttribute('aria-pressed', 'false');
-    expect(screen.getByRole('link', { name: 'My page' })).toHaveAttribute('href', '/me/13');
   });
 
   it('toggles reading aloud and starts talking', async () => {
@@ -141,123 +197,59 @@ describe('Dock', () => {
     expect(onTalk).toHaveBeenCalledOnce();
   });
 
-  it('leads Pages where the screen says', async () => {
+  it('leads a face where the screen says, and marks whose page it is', async () => {
+    const onFace = vi.fn((_id: number, go: () => void) => {
+      go();
+    });
     renderUi(
-      <Dock
-        active="/goals"
-        items={[]}
-        people={family}
-        isReading={false}
-        onToggleReading={() => undefined}
-        onTalk={() => undefined}
-        faces={{
-          href: (id) => `/goals/${String(id)}`,
-          label: (name) => `${name}'s goals`,
-          activeId: 14,
-        }}
-      />,
+      <>
+        <Dock
+          active="/goals"
+          items={[]}
+          people={family}
+          isReading={false}
+          onToggleReading={() => undefined}
+          onTalk={() => undefined}
+          faces={{ href: (id) => `/goals/${String(id)}`, activeId: 14 }}
+          here={{ onFace, onDone: () => undefined }}
+        />
+        <Where />
+      </>,
+      { route: '/goals' },
     );
-    await userEvent.click(screen.getByRole('button', { name: 'Pages' }));
-    const wren = await screen.findByRole('link', { name: "Wren's goals" });
-    expect(wren).toHaveAttribute('href', '/goals/14');
-    expect(wren).toHaveAttribute('aria-current', 'page');
-    expect(within(document.body).queryByRole('button', { name: 'Done' })).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Wren' })).toHaveAttribute('aria-current', 'page');
+    expect(screen.getByRole('button', { name: 'Fi' })).not.toHaveAttribute('aria-current');
+    await userEvent.click(screen.getByRole('button', { name: 'Fi' }));
+    expect(screen.getByTestId('where')).toHaveTextContent('/goals/13');
   });
 
-  // The row that settles on each step (see controlsAt), and what a user sees there. Four page links stay in the row at every step: the controls fold on before a link goes under Pages.
+  // The row that settles on each step (see controlsAt), and what a user sees there. Four page links stay in the row at every step: the controls fold on before a link goes under More.
   const steps = [
-    {
-      step: 0,
-      row: 1400,
-      inDock: ['Today', 'Goals', 'Meals', 'Money'],
-      voice: 'words',
-      myPage: 'dock',
-      pages: 'word',
-      linksQuiet: false,
-    },
-    {
-      step: 1,
-      row: 1250,
-      inDock: ['Today', 'Goals', 'Meals', 'Money'],
-      voice: 'icons',
-      myPage: 'dock',
-      pages: 'word',
-      linksQuiet: false,
-    },
-    {
-      step: 2,
-      row: 1150,
-      inDock: ['Today', 'Goals', 'Meals', 'Money'],
-      voice: 'icons',
-      myPage: 'pages',
-      pages: 'word',
-      linksQuiet: false,
-    },
-    {
-      step: 3,
-      row: 1050,
-      inDock: ['Today', 'Goals', 'Meals', 'Money'],
-      voice: 'icons',
-      myPage: 'pages',
-      pages: 'icon',
-      linksQuiet: false,
-    },
-    {
-      step: 4,
-      row: 950,
-      inDock: ['Today', 'Goals', 'Meals', 'Money'],
-      voice: 'icons',
-      myPage: 'pages',
-      pages: 'icon',
-      linksQuiet: false,
-    },
-    {
-      step: 5,
-      row: 850,
-      inDock: ['Today', 'Goals', 'Meals', 'Money'],
-      voice: 'icons',
-      myPage: 'pages',
-      pages: 'icon',
-      linksQuiet: false,
-    },
-    {
-      step: 6,
-      row: 750,
-      inDock: ['Today', 'Goals', 'Meals', 'Money'],
-      voice: 'pages',
-      myPage: 'pages',
-      pages: 'icon',
-      linksQuiet: false,
-    },
-    {
-      step: 7,
-      row: 650,
-      inDock: ['Today', 'Goals', 'Meals', 'Money'],
-      voice: 'pages',
-      myPage: 'pages',
-      pages: 'icon',
-      linksQuiet: true,
-    },
-  ] as const;
+    { step: 0, row: 1400, voice: 'icons', more: 'none', linksQuiet: false },
+    { step: 1, row: 1200, voice: 'icons', more: 'none', linksQuiet: false },
+    { step: 2, row: 1050, voice: 'icons', more: 'none', linksQuiet: false },
+    { step: 3, row: 950, voice: 'icons', more: 'none', linksQuiet: false },
+    { step: 4, row: 850, voice: 'more', more: 'tab', linksQuiet: false },
+    { step: 5, row: 775, voice: 'more', more: 'tab', linksQuiet: true },
+  ].map((each) => ({ ...each, inDock: ['Today', 'Goals', 'Meals', 'Money'] }));
   const whos = [
     { who: 'a parent', here: { personId: 11 }, words: 'Alex', isHere: true },
     {
-      who: 'a parent arranging the wall for a kid',
+      who: 'a parent acting for a kid',
       here: { personId: 11, actingForId: 13 },
-      words: 'Alex for Finn',
+      words: 'Alex for Fi',
       isHere: true,
     },
-    { who: 'a kid', here: { personId: 13 }, words: 'Finn', isHere: true },
+    { who: 'a kid', here: { personId: 13 }, words: 'Fi', isHere: true },
     { who: 'nobody', here: null, words: 'Tap your face', isHere: false },
   ] as const;
   const rows = whos.flatMap((who) => steps.map((step) => ({ ...who, ...step })));
 
   it.each(rows)(
     'folds for $who at step $step ($row wide)',
-    async ({ step, here, words, isHere, row, inDock, voice, myPage, pages, linksQuiet }) => {
+    async ({ step, here, words, isHere, row, inDock, voice, more, linksQuiet }) => {
       const spy = stubWidths(row);
       try {
-        const onFace = vi.fn();
         renderUi(
           <Dock
             active="/goals"
@@ -271,28 +263,37 @@ describe('Dock', () => {
             isReading={false}
             onToggleReading={() => undefined}
             onTalk={() => undefined}
-            {...(here !== null && { here: { ...here, onFace, onDone: () => undefined } })}
+            {...(here !== null && {
+              here: { ...here, onFace: () => undefined, onDone: () => undefined },
+            })}
           />,
         );
         const dock = screen.getByRole('navigation', { name: 'Screens' });
         const links = within(dock)
           .queryAllByRole('link')
-          .filter((link) => link.textContent !== 'My page')
           .map((link) => link.textContent);
         expect(links).toEqual(inDock);
 
-        // The words beside the faces go with the first fold.
-        if (voice === 'words') expect(within(dock).getByText(words)).toBeInTheDocument();
+        // "Tap your face" goes with the first fold; the pill's name is drawn until the faces get smaller, and read out always.
+        const isWordShown = step < (isHere ? DOCK_STEPS.smallerFaces : DOCK_STEPS.quietHint);
+        if (isWordShown) expect(within(dock).getByText(words)).toBeInTheDocument();
         else expect(within(dock).queryByText(words)).not.toBeInTheDocument();
+        const pill = within(dock).queryByRole('button', { name: `Signed in: ${words}` });
+        if (isHere) expect(pill).toBeInTheDocument();
+        else expect(pill).not.toBeInTheDocument();
 
-        // Talk to me: in the dock until it moves under Pages.
+        // Talk to me: in the dock until it moves under More. More is there only while something is in it.
         const talk = within(dock).queryByRole('button', { name: 'Talk to me' });
-        if (voice === 'pages') expect(talk).not.toBeInTheDocument();
+        if (voice === 'more') expect(talk).not.toBeInTheDocument();
         else expect(talk).toBeInTheDocument();
-        expect(within(dock).queryByText('Pages')).toBe(
-          pages === 'word' ? within(dock).getByText('Pages') : null,
-        );
-        expect(within(dock).getByRole('button', { name: 'Pages' })).toBeInTheDocument();
+        // More is a tab: its word is under its dots in the visible row, and goes quiet with the other tabs' words.
+        const visibleRow = dock.querySelector<HTMLElement>('[data-step]');
+        const moreWord = within(visibleRow ?? dock).queryByText('More');
+        if (more === 'none') expect(moreWord).not.toBeInTheDocument();
+        else expect(moreWord?.closest('.mantine-VisuallyHidden-root') !== null).toBe(linksQuiet);
+        const moreButton = within(dock).queryByRole('button', { name: /^More/ });
+        if (more === 'none') expect(moreButton).not.toBeInTheDocument();
+        else expect(moreButton).toBeInTheDocument();
 
         // The link words are still read aloud once they are hidden.
         for (const link of within(dock).queryAllByRole('link')) {
@@ -300,53 +301,42 @@ describe('Dock', () => {
           expect(word?.closest('.mantine-VisuallyHidden-root') !== null).toBe(linksQuiet);
         }
 
-        // Who is here, Done and My page: the same at every width, in the dock or under Pages.
-        // From step 5 only whoever is here keeps a face in the row; the rest are under Who.
-        const isFolded = step >= 5;
-        const hereIn = words.split(' for ').at(-1);
-        const inRow = new Set(
-          family.filter((person) => !isFolded || (isHere && person.name === hereIn)),
-        );
-        for (const person of family) {
+        // The row: everyone but whoever is in the pill, until it goes under Who.
+        const isFolded = step >= DOCK_STEPS.facesInWho;
+        const me = isHere ? words.split(' for ', 1)[0] : undefined;
+        const others = family.filter((person) => person.name !== me);
+        for (const person of others) {
           const face = within(dock).queryByRole('button', { name: person.name });
-          if (inRow.has(person)) expect(face).toBeInTheDocument();
-          else expect(face).not.toBeInTheDocument();
+          if (isFolded) expect(face).not.toBeInTheDocument();
+          else expect(face).toBeInTheDocument();
         }
         const who = within(dock).queryByRole('button', { name: /^Who/ });
         if (isFolded) {
           expect(who).toBeInTheDocument();
           await userEvent.click(within(dock).getByRole('button', { name: /^Who/ }));
-          for (const person of family)
-            expect(await screen.findAllByRole('button', { name: person.name })).not.toHaveLength(0);
+          for (const person of others)
+            expect(await screen.findByRole('button', { name: person.name })).toBeVisible();
           await userEvent.keyboard('{Escape}');
         } else expect(who).not.toBeInTheDocument();
         const done = within(dock).queryByRole('button', { name: 'Done' });
         if (isHere) expect(done).toBeInTheDocument();
         else expect(done).not.toBeInTheDocument();
-        const myPageLink = within(dock).queryByRole('link', { name: 'My page' });
-        if (isHere && myPage === 'dock') expect(myPageLink).toBeInTheDocument();
-        else expect(myPageLink).not.toBeInTheDocument();
 
-        await userEvent.click(within(dock).getByRole('button', { name: 'Pages' }));
-        await screen.findByRole('link', { name: "Alex's day" });
-        const body = within(document.body);
-        for (const name of ['Today', 'Goals', 'Meals', 'Money'])
-          if (!inDock.includes(name as never))
-            expect(body.getByRole('link', { name })).toBeVisible();
-        if (voice === 'pages') {
-          expect(body.getByRole('button', { name: 'Talk to me' })).toBeVisible();
+        if (more !== 'none') {
+          await userEvent.click(within(dock).getByRole('button', { name: /^More/ }));
+          const body = within(document.body);
+          expect(await body.findByRole('button', { name: 'Talk to me' })).toBeVisible();
           expect(body.getByRole('button', { name: 'Read to me' })).toBeVisible();
+          // Nobody's page is listed: a face is the way there.
+          expect(body.queryByRole('link', { name: /'s day$/ })).not.toBeInTheDocument();
         }
-        const pageLink = body.queryByRole('link', { name: 'My page' });
-        if (isHere && myPage === 'pages') expect(pageLink).toBeVisible();
-        else if (myPage === 'pages' || !isHere) expect(pageLink).not.toBeInTheDocument();
       } finally {
         spy.mockRestore();
       }
     },
   );
 
-  it('says how many are under Pages to a reader who cannot see the count', () => {
+  it('says how many are under More to a reader who cannot see the count', () => {
     const spy = stubWidths(500);
     try {
       renderUi(
@@ -366,7 +356,7 @@ describe('Dock', () => {
           onTalk={() => undefined}
         />,
       );
-      expect(screen.getByRole('button', { name: 'Pages, 3 to look at' })).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: 'More pages, 3 to look at' })).toBeInTheDocument();
     } finally {
       spy.mockRestore();
     }
@@ -426,7 +416,7 @@ describe('Dock faces', () => {
   });
 });
 
-// The dock as a browser lays it out: `row` wide, page links 100 wide, the controls as `controlsAt` says, and the faces 48 wide 20 apart (`xl`) until they get smaller at step 4, then 40 wide 16 apart (`lg`), with a count hanging 8 past each: at no step do neighbors touch.
+// The dock as a browser lays it out: `row` wide, page links 100 wide, the controls as `controlsAt` says, and the faces 48 wide 20 apart (`xl`) until they get smaller at step 3, then 40 wide 16 apart (`lg`), with a count hanging 8 past each: at no step do neighbors touch.
 function stubDock(row: number, linkWidth = 100) {
   return vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (
     this: Element,
@@ -436,8 +426,8 @@ function stubDock(row: number, linkWidth = 100) {
     const faces = faceButton?.parentElement;
     if (faceButton && faces) {
       const index = [...faces.children].indexOf(faceButton);
-      const face = step < 4 ? 48 : 40;
-      const pitch = face + (step < 4 ? 20 : 16);
+      const face = step < DOCK_STEPS.smallerFaces ? 48 : 40;
+      const pitch = face + (step < DOCK_STEPS.smallerFaces ? 20 : 16);
       return DOMRect.fromRect({
         x: index * pitch,
         width: this === faceButton ? face : face + 8,
@@ -454,7 +444,7 @@ function stubDock(row: number, linkWidth = 100) {
   });
 }
 
-const sevenScreens = [
+const allScreens = [
   { to: '/today', label: 'Today', icon: IconSun },
   { to: '/goals', label: 'Goals', icon: IconTarget },
   { to: '/meals', label: 'Meals', icon: IconSun },
@@ -462,13 +452,15 @@ const sevenScreens = [
   { to: '/chores', label: 'Chores', icon: IconSun },
   { to: '/house', label: 'House', icon: IconTarget },
   { to: '/movies', label: 'Movies', icon: IconSun },
+  { to: '/calendar', label: 'Calendar', icon: IconTarget },
+  { to: '/admin', label: 'Admin', icon: IconSun },
 ];
 
-function renderSeven(here: Partial<DockHere> | null, count = sevenScreens.length) {
+function renderAll(here: Partial<DockHere> | null, count = allScreens.length) {
   renderUi(
     <Dock
       active="/today"
-      items={sevenScreens.slice(0, count)}
+      items={allScreens.slice(0, count)}
       people={family}
       isReading={false}
       onToggleReading={() => undefined}
@@ -480,9 +472,7 @@ function renderSeven(here: Partial<DockHere> | null, count = sevenScreens.length
   );
   const dock = screen.getByRole('navigation', { name: 'Screens' });
   const row = dock.querySelector<HTMLElement>('[data-step]');
-  const links = within(dock)
-    .queryAllByRole('link')
-    .filter((link) => link.textContent !== 'My page');
+  const links = within(dock).queryAllByRole('link');
   return { dock, step: Number(row?.dataset['step']), links: links.length };
 }
 
@@ -496,8 +486,8 @@ describe('Dock with room', () => {
   const widths = [
     [1440, 0],
     [1280, 0],
-    [1100, 2],
-    [1024, 3],
+    [1100, 1],
+    [1000, 2],
   ] as const;
   it.each(
     widths.flatMap(([width, step]) =>
@@ -505,36 +495,184 @@ describe('Dock with room', () => {
     ),
   )('$0 at $2 wide: the full dock at step $3, nothing under Who', (_who, here, width, step) => {
     const stub = stubDock(width, 75);
-    const dock = renderSeven(here, 5);
+    const dock = renderAll(here, 5);
     expect(dock.step).toBe(step);
     expect(screen.queryByRole('button', { name: /^Who/ })).not.toBeInTheDocument();
-    for (const name of ['Alex', 'Jo', 'Finn', 'Wren']) {
-      expect(screen.getByRole('button', { name })).toBeInTheDocument();
+    // Everyone is in the row, or in the pill if signed in.
+    for (const name of ['Alex', 'Jo', 'Fi', 'Wren']) {
+      expect(
+        screen.getByRole('button', {
+          name: (label) => [name, `Signed in: ${name}`].includes(label),
+        }),
+      ).toBeInTheDocument();
     }
     expect(screen.getByRole('button', { name: 'Talk to me' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Read to me' })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Pages' })).toBeInTheDocument();
     stub.mockRestore();
   });
 
   it.each(people)(
-    '%s: from 320 to 2560 wide the page links never decrease, and no gap wider than a link is left while one is under Pages',
+    '%s: from 320 to 2560 wide the page links never decrease, and no gap wider than a link is left while one is under More',
     (_who, here) => {
       let before = 0;
       for (const width of [
         320, 360, 390, 430, 480, 560, 640, 768, 900, 1024, 1100, 1280, 1440, 1920, 2560,
       ]) {
         const stub = stubDock(width);
-        const { step, links } = renderSeven(here);
+        const { step, links } = renderAll(here);
         expect(links, `links at ${String(width)}`).toBeGreaterThanOrEqual(before);
         before = links;
         // 100 wide each, with the controls beside them: what is left over is the gap.
         const gap = width - links * 100 - (controlsAt[step] ?? 0);
-        if (links < sevenScreens.length && step < 7)
+        if (links < allScreens.length && step < DOCK_LAST_STEP)
           expect(gap, `gap at ${String(width)}`).toBeLessThan(100);
         stub.mockRestore();
         cleanup();
       }
     },
   );
+});
+
+describe('a screen about to be opened', () => {
+  it.each([
+    {
+      how: 'a touch starting',
+      start: (link: HTMLElement) => {
+        fireEvent.pointerDown(link);
+      },
+    },
+    {
+      how: 'a pointer over it',
+      start: (link: HTMLElement) => {
+        fireEvent.pointerEnter(link);
+      },
+    },
+    {
+      how: 'a focus',
+      start: (link: HTMLElement) => {
+        link.focus();
+      },
+    },
+  ])('says which, on $how', ({ start }) => {
+    const { onIntent } = renderDock();
+    start(
+      within(screen.getByRole('navigation', { name: 'Screens' })).getByRole('link', {
+        name: 'Today',
+      }),
+    );
+    expect(onIntent).toHaveBeenCalledWith('/today');
+  });
+});
+
+describe('Dock and boards a parent made', () => {
+  it('draws a button item as a button and keeps an isMore item under More', async () => {
+    const user = userEvent.setup();
+    const onPress = vi.fn();
+    renderUi(
+      <Dock
+        active="/today"
+        items={[
+          { to: '/today', label: 'Today', icon: IconSun },
+          { to: '/new-board', label: 'New board', icon: IconTarget, onPress },
+          { to: '/boards/far', label: 'Far board', icon: IconTarget, isMore: true },
+        ]}
+        people={family}
+        isReading={false}
+        onToggleReading={vi.fn()}
+        onTalk={vi.fn()}
+      />,
+    );
+    const dock = screen.getByRole('navigation', { name: 'Screens' });
+    await user.click(within(dock).getByRole('button', { name: /New board/ }));
+    expect(onPress).toHaveBeenCalledOnce();
+    expect(within(dock).queryByRole('link', { name: /Far board/ })).not.toBeInTheDocument();
+    await user.click(within(dock).getByRole('button', { name: /More/ }));
+    expect(await screen.findByRole('link', { name: /Far board/ })).toBeInTheDocument();
+  });
+});
+
+describe('Dock voice buttons and More', () => {
+  it('draws Talk to me and Read to me only when the screen gives them something to do', () => {
+    renderUi(
+      <Dock
+        active="/today"
+        items={[{ to: '/today', label: 'Today', icon: IconSun }]}
+        people={family}
+      />,
+    );
+    expect(screen.queryByRole('button', { name: 'Talk to me' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Read to me' })).not.toBeInTheDocument();
+    cleanup();
+    renderUi(
+      <Dock
+        active="/today"
+        items={[{ to: '/today', label: 'Today', icon: IconSun }]}
+        people={family}
+        onTalk={vi.fn()}
+        onToggleReading={vi.fn()}
+      />,
+    );
+    // Icons only: no words on the buttons.
+    expect(screen.getByRole('button', { name: 'Talk to me' })).toHaveTextContent('');
+    expect(screen.getByRole('button', { name: 'Read to me' })).toHaveTextContent('');
+  });
+
+  it('puts More after the last tab and before the faces', () => {
+    renderUi(
+      <Dock
+        active="/today"
+        items={[
+          { to: '/today', label: 'Today', icon: IconSun },
+          { to: '/boards/far', label: 'Far board', icon: IconTarget, isMore: true },
+        ]}
+        people={family}
+      />,
+    );
+    const dock = screen.getByRole('navigation', { name: 'Screens' });
+    const today = within(dock).getByRole('link', { name: 'Today' });
+    const more = within(dock).getByRole('button', { name: /^More/ });
+    const face = within(dock).getByRole('button', { name: 'Alex' });
+    expect(today.compareDocumentPosition(more) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(more.compareDocumentPosition(face) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it('lights More when the page on screen is under it', () => {
+    renderUi(
+      <Dock
+        active="/boards/far"
+        items={[
+          { to: '/today', label: 'Today', icon: IconSun },
+          { to: '/boards/far', label: 'Far board', icon: IconTarget, isMore: true },
+        ]}
+        people={family}
+      />,
+    );
+    const dock = screen.getByRole('navigation', { name: 'Screens' });
+    expect(within(dock).getByRole('button', { name: /^More/ })).toHaveAttribute(
+      'aria-current',
+      'page',
+    );
+    expect(within(dock).getByRole('link', { name: 'Today' })).not.toHaveAttribute('aria-current');
+  });
+
+  it('closes the More list once something in it is picked', async () => {
+    const user = userEvent.setup();
+    const onPress = vi.fn();
+    renderUi(
+      <Dock
+        active="/today"
+        items={[
+          { to: '/today', label: 'Today', icon: IconSun },
+          { to: '/new-board', label: 'New board', icon: IconTarget, onPress, isMore: true },
+        ]}
+        people={family}
+      />,
+    );
+    await user.click(screen.getByRole('button', { name: /^More/ }));
+    await user.click(await screen.findByRole('button', { name: /New board/ }));
+    expect(onPress).toHaveBeenCalledOnce();
+    await waitFor(() => {
+      expect(screen.queryByRole('button', { name: /New board/ })).not.toBeInTheDocument();
+    });
+  });
 });

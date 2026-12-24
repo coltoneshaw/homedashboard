@@ -3,14 +3,13 @@ import type { ReactNode } from 'react';
 import { useNavigate } from 'react-router';
 import type { ChoreItem, ChorePerson, ChoresBoard } from '@/lib/wire';
 import type { TileSize } from '@/shared/ds';
-import { Callout, MoreLine, pick, Text, Tile, Title, useFitting } from '@/shared/ds';
+import { Callout, FitList, Text, Tile, Title } from '@/shared/ds';
 import { QueryState } from '@/shared/ui/QueryState';
 import { useTickChore } from '../api/useTickChore';
 import { useUntickChore } from '../api/useUntickChore';
 import { GrabRow } from '../parts/GrabRow';
 import { JobRow } from '../parts/JobRow';
 import { periodWords, splitJobs } from './mineJobs';
-import classes from './rows.module.css';
 import { useMine, useTileSize } from './useMine';
 
 interface Taps {
@@ -20,6 +19,10 @@ interface Taps {
   A grab is "I'll do it": a tick, never an untick.
   */
   take: (job: ChoreItem) => void;
+  /**
+  Set when the server says this reader may not tick these jobs: "Fi's job".
+  */
+  lockedNote?: string | undefined;
 }
 
 interface Entry {
@@ -33,32 +36,23 @@ Rows that take the room the tile has left: as many as fit, then "+N more" to the
 */
 function Fitted({ entries }: { entries: readonly Entry[] }) {
   const navigate = useNavigate();
-  const { ref, shown } = useFitting<HTMLDivElement>(1, entries.map((entry) => entry.key).join('|'));
-  const count = shown ?? entries.length;
   return (
-    <Stack
-      ref={ref}
-      gap="xs"
-      flex={1}
-      mih={0}
-      className={pick(classes, 'rows')}
-      style={{ overflow: 'hidden' }}
+    <FitList
+      label="Jobs"
+      noun="jobs"
+      items={entries}
+      keyOf={(entry) => entry.key}
+      onMore={() => {
+        void navigate('/chores');
+      }}
     >
-      {entries.slice(0, count).map((entry) => (
-        <Stack key={entry.key} gap="xs">
+      {(entry) => (
+        <Stack gap="xs">
           {entry.heading ? <Text kind="label">{entry.heading}</Text> : null}
           {entry.node}
         </Stack>
-      ))}
-      {count < entries.length ? (
-        <MoreLine
-          count={entries.length - count}
-          onOpen={() => {
-            void navigate('/chores');
-          }}
-        />
-      ) : null}
-    </Stack>
+      )}
+    </FitList>
   );
 }
 
@@ -87,6 +81,7 @@ function jobEntry(
         job={job}
         size={size}
         isPlain={!withWhen}
+        lockedNote={taps.lockedNote}
         {...(color && { color })}
         {...(hasWhen && { detail: periodWords(job) })}
         onTick={() => {
@@ -115,9 +110,12 @@ function Smallest({ person, color, taps }: ViewProperties) {
   return (
     <>
       <Group gap="sm" align="baseline" wrap="nowrap">
-        <Title order={1}>{person.leftThisWeek === 0 ? 'All done' : person.leftThisWeek}</Title>
+        <Title order={1} isHeading={false}>
+          {person.leftThisWeek === 0 ? 'All done' : person.leftThisWeek}
+        </Title>
         {person.leftThisWeek === 0 ? null : <Text kind="strong">left this week</Text>}
       </Group>
+      {person.leftToday > 0 ? <Text size="sm">{`${person.leftToday} left today`}</Text> : null}
       <Fitted entries={entries} />
     </>
   );
@@ -203,24 +201,31 @@ function leftWords(left: number) {
   return left === 0 ? 'All done' : `${left} left this week`;
 }
 
+function lockedWords(name: string | undefined): string {
+  return name === undefined ? 'Not your job' : `${name}'s job`;
+}
+
 function Body({
   board,
   personId,
   color,
+  name,
   size,
 }: {
   board: ChoresBoard;
   personId: number;
   color?: string | undefined;
+  name?: string | undefined;
   size: TileSize;
 }) {
-  const ticker = useTickChore();
+  const ticker = useTickChore(undefined, personId);
   const unticker = useUntickChore();
   const person = board.people.find((candidate) => candidate.personId === personId);
   if (!person) return null;
   const isBusy = ticker.isPending || unticker.isPending;
   const taps: Taps = {
     isPending: isBusy,
+    lockedNote: person.canTick ? undefined : lockedWords(name),
     tick: (job) => {
       if (isBusy) return;
       if (job.isDone) unticker.untick({ jobId: job.id });
@@ -263,7 +268,13 @@ export function MyJobsTile() {
           personId === undefined ? (
             <Text tone="quiet">No jobs yet</Text>
           ) : (
-            <Body board={board} personId={personId} color={who?.color} size={size} />
+            <Body
+              board={board}
+              personId={personId}
+              color={who?.color}
+              name={who?.name}
+              size={size}
+            />
           )
         }
       </QueryState>
@@ -277,6 +288,8 @@ const made: ChorePerson = {
   dueSoFar: 4,
   leftThisWeek: 3,
   leftStars: 5,
+  leftToday: 0,
+  canTick: true,
   jobs: [
     {
       id: 1,
@@ -288,6 +301,7 @@ const made: ChorePerson = {
       sortOrder: 1,
       due: 'today',
       isDone: true,
+      canUntick: false,
       weekDone: [true, true, false, false, false, false, false],
     },
     {
@@ -300,6 +314,7 @@ const made: ChorePerson = {
       sortOrder: 2,
       due: 'today',
       isDone: false,
+      canUntick: false,
       weekDone: [true, false, false, false, false, false, false],
     },
     {
@@ -312,6 +327,7 @@ const made: ChorePerson = {
       sortOrder: 3,
       due: 'today',
       isDone: false,
+      canUntick: false,
       weekDone: [true, false, false, false, false, false, false],
     },
     {
@@ -324,6 +340,7 @@ const made: ChorePerson = {
       sortOrder: 4,
       due: 'month',
       isDone: false,
+      canUntick: false,
     },
   ],
 };
@@ -339,6 +356,7 @@ const madeGrabs: ChoreItem[] = [
     sortOrder: 5,
     due: 'today',
     isDone: false,
+    canUntick: false,
   },
 ];
 

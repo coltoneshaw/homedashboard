@@ -20,7 +20,7 @@ describe('Page', () => {
       </Routes>,
       { route: '/goals/year' },
     );
-    expect(screen.getByRole('heading', { level: 2, name: 'Our year' })).toBeVisible();
+    expect(screen.getByRole('heading', { level: 1, name: 'Our year' })).toBeVisible();
     expect(screen.getByText('Draft')).toBeVisible();
     expect(screen.getByText('The plan')).toBeVisible();
     const trail = screen.getByRole('navigation', { name: 'You are in' });
@@ -33,7 +33,7 @@ describe('Page', () => {
   it('takes its own title when the page is about one thing', () => {
     stubApi({});
     renderUi(<Page title="Winnie's day">Hers</Page>, { route: '/goals/reset' });
-    expect(screen.getByRole('heading', { level: 2, name: "Winnie's day" })).toBeVisible();
+    expect(screen.getByRole('heading', { level: 1, name: "Winnie's day" })).toBeVisible();
   });
 
   it('draws controls beside the title and actions at the far end', () => {
@@ -56,7 +56,7 @@ describe('Page', () => {
       </Page>,
       { route: '/goals/reset' },
     );
-    expect(withControls.container.querySelectorAll('[class*="stacked"]')).toHaveLength(2);
+    expect(withControls.container.querySelectorAll('[class*="stacked"]')).toHaveLength(1);
     withControls.unmount();
     const plain = renderUi(<Page title="Goals">Body</Page>, { route: '/goals/reset' });
     expect(plain.container.querySelectorAll('[class*="stacked"]')).toHaveLength(0);

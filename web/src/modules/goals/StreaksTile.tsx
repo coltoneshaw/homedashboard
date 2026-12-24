@@ -1,6 +1,6 @@
 import { Box, Group, Stack } from '@mantine/core';
 import { IconFlame } from '@tabler/icons-react';
-import { useFamily, WidgetTile } from '@/shared/board';
+import { useFamily, useFrame, WidgetTile } from '@/shared/board';
 import type { FamilyPerson } from '@/shared/board';
 import { Badge, BigNumber, Icon, PersonAvatar, Text } from '@/shared/ds';
 import type { TileSize } from '@/shared/ds';
@@ -113,9 +113,10 @@ export function StreaksTile({ size }: { size: TileSize }) {
 The gallery's drawing of the tile.
 */
 export function StreaksPreview() {
+  const size = useFrame()?.placement.size ?? '1x1';
   return (
     <WidgetTile label="Streaks">
-      <StreaksView streaks={streaksOf(previewList.goals, previewPeople)} size="2x1" />
+      <StreaksView streaks={streaksOf(previewList.goals, previewPeople)} size={size} />
     </WidgetTile>
   );
 }

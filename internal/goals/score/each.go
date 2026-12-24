@@ -58,6 +58,15 @@ func (s spread) day(k int64) dates.Date {
 	return s.to
 }
 
+// notBeforeToday is day, or the day asked about when day is already past: an
+// item that is late is asked for now, never "by" a day gone.
+func (in inputs) notBeforeToday(day dates.Date) dates.Date {
+	if day.Before(in.asOf) {
+		return in.asOf
+	}
+	return day
+}
+
 // amountItems is a total or a level paced by each one: the amount is so many
 // steps of the unit, spread evenly over the window.
 func amountItems(in inputs, f *Facts) {
@@ -80,7 +89,7 @@ func amountItems(in inputs, f *Facts) {
 		isPush:     due-doneItems >= 1,
 	})
 	if doneItems < sp.n {
-		f.Ask = &Ask{Amount: step, By: sp.day(doneItems + 1)}
+		f.Ask = &Ask{Amount: step, By: in.notBeforeToday(sp.day(doneItems + 1))}
 	}
 }
 
@@ -103,7 +112,7 @@ func stepItems(in inputs, f *Facts) {
 		sp := in.spreadOver(window{from: in.start, to: in.def.DueOn}, n)
 		due = sp.due(in.asOf)
 		if f.Ask != nil {
-			f.Ask.By = sp.day(int64(list.done) + 1)
+			f.Ask.By = in.notBeforeToday(sp.day(int64(list.done) + 1))
 		}
 	}
 	short := due - int64(list.done)
@@ -129,12 +138,14 @@ func itemFacts(f *Facts, short int64) {
 }
 
 // fixedDays is a habit on fixed weekdays inside its week. The items are the
-// scheduled days of the clipped week that are not skipped, and an item is
+// scheduled days of the whole week that are not skipped, in a week cut short
+// by the goal's start or stop too; only the days of the clipped week can come
+// due or be done. An item is
 // done only by a tick dated on its own day: there is no make-up day. A tick
 // on a day that is not scheduled is in no fact. The target is the number of
 // items, whatever the track holds.
 func fixedDays(in inputs, f *Facts) {
-	_, from, to := in.period()
+	u, from, to := in.period()
 	ticked := map[dates.Date]bool{}
 	isStarted := false
 	f.LastOn = in.trk.BeforeLastOn
@@ -148,11 +159,17 @@ func fixedDays(in inputs, f *Facts) {
 
 	var items, done, due, short int
 	var next dates.Date
-	for day := from; !day.After(to); day = day.AddDays(1) {
+	for day := u.From; !day.After(u.To); day = day.AddDays(1) {
 		if !in.def.Weekdays.Has(day.Weekday()) || isSkipped(day, in.skips) {
 			continue
 		}
+		if to.Before(from) { // stopped before it began: no items at all
+			break
+		}
 		items++
+		if !day.Between(from, to) {
+			continue
+		}
 		isDue := day.Before(in.asOf)
 		if isDue {
 			due++
@@ -173,10 +190,12 @@ func fixedDays(in inputs, f *Facts) {
 	f.Due = ticks(due)
 	f.Share = ticks(1)
 	itemFacts(f, int64(short))
+	isCut := from != u.From || to != u.To
 	switch {
-	case short >= 2:
+	case short >= 2 && !isCut:
 		f.Health = Behind
 	case short >= 1:
+		// A week cut short by the start or a stop is never behind.
 		f.Health = Push
 	case items > 0 && done == items:
 		f.Health, f.Reason = OnTrack, ReasonDone

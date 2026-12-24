@@ -2,7 +2,7 @@ package httpapi
 
 import (
 	"bytes"
-	"context"
+	"cmp"
 	"fmt"
 	"log/slog"
 	"net/http"
@@ -28,12 +28,12 @@ var setupLine = regexp.MustCompile(
 // is, trusting the loopback proxy so a test names the address of a browser.
 type setupWorld struct {
 	*testServer
-	logs *bytes.Buffer
+	logs *apitest.LogBuffer
 }
 
 func newSetupWorld(t *testing.T) *setupWorld {
 	t.Helper()
-	logs := &bytes.Buffer{}
+	logs := &apitest.LogBuffer{}
 	ts := &testServer{}
 	ts.Env = apitest.Start(t, func(p apitest.Parts) http.Handler {
 		ts.Server = New(Deps{
@@ -45,32 +45,8 @@ func newSetupWorld(t *testing.T) *setupWorld {
 	}, apitest.WithAuth(func(c *auth.Config) {
 		c.TrustedProxies = []netip.Prefix{netip.MustParsePrefix("127.0.0.0/8")}
 		c.CookieSecure = true
-	}), apitest.WithLog(slog.New(&lockedHandler{mu: &sync.Mutex{}, inner: slog.NewJSONHandler(logs, &slog.HandlerOptions{Level: slog.LevelDebug})})))
+	}), apitest.WithLog(slog.New(slog.NewJSONHandler(logs, &slog.HandlerOptions{Level: slog.LevelDebug}))))
 	return &setupWorld{testServer: ts, logs: logs}
-}
-
-// lockedHandler makes a buffer safe to write from a server's goroutines.
-type lockedHandler struct {
-	mu    *sync.Mutex
-	inner slog.Handler
-}
-
-func (h *lockedHandler) Enabled(ctx context.Context, l slog.Level) bool {
-	return h.inner.Enabled(ctx, l)
-}
-
-func (h *lockedHandler) Handle(ctx context.Context, r slog.Record) error {
-	h.mu.Lock()
-	defer h.mu.Unlock()
-	return h.inner.Handle(ctx, r)
-}
-
-func (h *lockedHandler) WithAttrs(a []slog.Attr) slog.Handler {
-	return &lockedHandler{mu: h.mu, inner: h.inner.WithAttrs(a)}
-}
-
-func (h *lockedHandler) WithGroup(n string) slog.Handler {
-	return &lockedHandler{mu: h.mu, inner: h.inner.WithGroup(n)}
 }
 
 // print runs the setup check as the job does and returns what it wrote: the
@@ -111,7 +87,7 @@ func finishSetup(t *testing.T, c *apitest.Client, in wire.SetupInput) *http.Resp
 }
 
 func firstParentInput(code string) wire.SetupInput {
-	return wire.SetupInput{SetupCode: code, Name: "Colton", PIN: "4821", DeviceName: "Kitchen wall", Kind: "wall"}
+	return wire.SetupInput{SetupCode: code, Name: "Alex", PIN: "4821", DeviceName: "Kitchen wall", Kind: "wall"}
 }
 
 func TestSetupCodeIsPrintedWhileNoDeviceExists(t *testing.T) {
@@ -229,7 +205,7 @@ func TestSetupFirstParent(t *testing.T) {
 		t.Fatalf("after: %+v", s)
 	}
 	people, err := w.DB.PeopleList(t.Context(), false)
-	if err != nil || len(people) != 1 || people[0].Name != "Colton" || people[0].Role != "parent" || people[0].PinHash == nil {
+	if err != nil || len(people) != 1 || people[0].Name != "Alex" || people[0].Role != "parent" || people[0].PinHash == nil {
 		t.Fatalf("people: %+v %v", people, err)
 	}
 
@@ -651,9 +627,161 @@ func TestSetupCodeIsNeverLogged(t *testing.T) {
 	if w.logs.Len() == 0 {
 		t.Fatal("the handler saw no lines, so this test proves nothing")
 	}
-	for _, pin := range []string{"4821"} {
-		if strings.Contains(w.logs.String(), pin) || strings.Contains(logged(t, w.testServer), pin) {
-			t.Errorf("a PIN is in a log")
-		}
+	pin := firstParentInput(code).PIN
+	if apitest.HoldsValue(w.logs.String(), pin) || apitest.HoldsValue(logged(t, w.testServer), pin) {
+		t.Errorf("a PIN is in a log")
+	}
+}
+
+func TestHoldsPINAsValue(t *testing.T) {
+	t.Parallel()
+	for _, tc := range []struct {
+		text string
+		want bool
+	}{
+		{`{"time":"2026-12-23T03:51:08.844821243Z"}`, false},
+		{`{"request_id":"9f4821ab03cd"}`, false},
+		{`{"duration":48210000}`, false},
+		{`{"pin":"4821"}`, true},
+		{`body: pin=4821&name=Alex`, true},
+		{`{"port":4821}`, true}, // strict on purpose: a bare number equal to the PIN is a hit, and the test server logs none
+		{`{"duration_ms":4821}`, true},
+		{`PIN 4821.`, true},
+		{`4821`, true},
+	} {
+		t.Run(tc.text, func(t *testing.T) {
+			t.Parallel()
+			if got := apitest.HoldsValue(tc.text, "4821"); got != tc.want {
+				t.Errorf("holdsPIN = %v, want %v", got, tc.want)
+			}
+		})
+	}
+}
+
+func TestSetupFirstParentColor(t *testing.T) {
+	t.Parallel()
+	for _, tc := range []struct {
+		name  string
+		color string
+		// before runs on the new world; it may add people.
+		before func(t *testing.T, w *setupWorld)
+		want   int
+		// wantColor is the first parent's color after a good setup.
+		wantColor string
+	}{
+		{"absent takes the default", "", nil, http.StatusCreated, "#9ec9ff"},
+		{"a color the parent picked", "#cbb8ff", nil, http.StatusCreated, "#cbb8ff"},
+		{"not a hex color", "lilac", nil, http.StatusUnprocessableEntity, ""},
+		{"upper case hex", "#CBB8FF", nil, http.StatusUnprocessableEntity, ""},
+		{"a color someone already has", "#ffb3d4", func(t *testing.T, w *setupWorld) {
+			if _, err := w.DB.PersonCreate(t.Context(), store.PersonParams{
+				Name: "Jo", Initial: "J", Color: "#ffb3d4", Role: "kid", Active: true,
+			}); err != nil {
+				t.Fatal(err)
+			}
+		}, http.StatusConflict, ""},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			w := newSetupWorld(t)
+			if tc.before != nil {
+				tc.before(t, w)
+			}
+			in := firstParentInput(w.mustPrint(t))
+			in.Color = tc.color
+			apitest.WantStatus(t, finishSetup(t, browser(w.testServer, "203.0.113.7"), in), tc.want)
+			people, _ := w.DB.PeopleList(t.Context(), false)
+			if tc.want != http.StatusCreated {
+				for _, p := range people {
+					if p.Name == "Alex" {
+						t.Fatalf("a refused setup made a parent: %+v", p)
+					}
+				}
+				return
+			}
+			for _, p := range people {
+				if p.Name == "Alex" && p.Color != tc.wantColor {
+					t.Fatalf("color %q, want %q", p.Color, tc.wantColor)
+				}
+			}
+		})
+	}
+}
+
+// TestSetupColorIgnoredForAnExistingParent: with a parent who has a PIN, the
+// setup signs that parent in and a color changes nothing, as a name does not.
+func TestSetupColorIgnoredForAnExistingParent(t *testing.T) {
+	t.Parallel()
+	w := newSetupWorld(t)
+	jo, err := w.Auth.ParentAdd(t.Context(), "Jo", "1357")
+	if err != nil {
+		t.Fatal(err)
+	}
+	in := wire.SetupInput{SetupCode: w.mustPrint(t), PIN: "1357", Color: "#cbb8ff", DeviceName: "Hall", Kind: "wall"}
+	apitest.WantStatus(t, finishSetup(t, browser(w.testServer, "203.0.113.7"), in), http.StatusCreated)
+	got, err := w.DB.PersonGet(t.Context(), jo.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.Color != jo.Color {
+		t.Fatalf("color changed from %q to %q", jo.Color, got.Color)
+	}
+}
+
+func TestSetupFirstParentTimezone(t *testing.T) {
+	t.Parallel()
+	for _, tc := range []struct {
+		name     string
+		zone     string
+		want     int
+		wantZone string // the household's zone afterward
+	}{
+		{"absent keeps the default", "", http.StatusCreated, ""},
+		{"a zone", "America/Chicago", http.StatusCreated, "America/Chicago"},
+		{"a zone that is not one", "Mars/Olympus", http.StatusUnprocessableEntity, ""},
+		{"Local is refused", "Local", http.StatusUnprocessableEntity, ""},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			w := newSetupWorld(t)
+			before, err := w.DB.SettingsGet(t.Context())
+			if err != nil {
+				t.Fatal(err)
+			}
+			in := firstParentInput(w.mustPrint(t))
+			in.Timezone = tc.zone
+			resp := finishSetup(t, browser(w.testServer, "203.0.113.7"), in)
+			apitest.WantStatus(t, resp, tc.want)
+			after, err := w.DB.SettingsGet(t.Context())
+			if err != nil {
+				t.Fatal(err)
+			}
+			want := cmp.Or(tc.wantZone, before.Timezone)
+			if after.Timezone != want {
+				t.Fatalf("timezone %q, want %q", after.Timezone, want)
+			}
+			if tc.want != http.StatusCreated {
+				if people, _ := w.DB.PeopleList(t.Context(), false); len(people) != 0 {
+					t.Fatalf("a refused setup made a parent")
+				}
+			}
+		})
+	}
+}
+
+// TestSetupTimezoneIgnoredForAnExistingParent: the zone is the first parent's
+// to set; a later setup with a parent already there leaves it alone.
+func TestSetupTimezoneIgnoredForAnExistingParent(t *testing.T) {
+	t.Parallel()
+	w := newSetupWorld(t)
+	if _, err := w.Auth.ParentAdd(t.Context(), "Jo", "1357"); err != nil {
+		t.Fatal(err)
+	}
+	before, _ := w.DB.SettingsGet(t.Context())
+	in := wire.SetupInput{SetupCode: w.mustPrint(t), PIN: "1357", Timezone: "Asia/Tokyo", DeviceName: "Hall", Kind: "wall"}
+	apitest.WantStatus(t, finishSetup(t, browser(w.testServer, "203.0.113.7"), in), http.StatusCreated)
+	after, _ := w.DB.SettingsGet(t.Context())
+	if after.Timezone != before.Timezone {
+		t.Fatalf("timezone changed from %q to %q", before.Timezone, after.Timezone)
 	}
 }

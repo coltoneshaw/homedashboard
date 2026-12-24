@@ -1,0 +1,48 @@
+.root {
+  display: flex;
+  flex-direction: column;
+  gap: var(--mantine-spacing-xs);
+  min-width: 0;
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  row-gap: calc(var(--mantine-spacing-xs) / 2);
+}
+
+.day {
+  position: relative;
+  display: grid;
+  place-items: center;
+  padding-block: calc(var(--mantine-spacing-xs) / 2) var(--mantine-spacing-xs);
+}
+
+/* The week being looked at: one pale band across its days. */
+.day[data-week] {
+  background: var(--wall-date);
+}
+
+.number {
+  display: inline-grid;
+  place-items: center;
+  min-width: 1.8em;
+  height: 1.8em;
+  border-radius: 50%;
+}
+
+.day[data-today] .number {
+  background: var(--wall-text);
+  color: var(--wall-surface);
+}
+
+/* A dot under a day with a date that matters. */
+.day[data-marked]::after {
+  content: '';
+  position: absolute;
+  bottom: calc(var(--mantine-spacing-xs) / 4);
+  width: 0.3em;
+  height: 0.3em;
+  border-radius: 50%;
+  background: var(--wall-text);
+}

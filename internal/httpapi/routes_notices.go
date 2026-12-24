@@ -19,20 +19,33 @@ import (
 // registerNotices wires what the dashboard is telling the family. It is the
 // one feed: a tile's dot, the dock and an alert over the screen all read it,
 // so they cannot disagree.
+// ownModule owns every notice type the platform raises for itself
+// (admin.integration, admin.pinDayFull). A type is "module.name", so POST
+// /notices refuses the whole module: an outside source cannot pose as the
+// dashboard, and a new platform type needs no list kept in step.
+const ownModule = "admin"
+
 func (s *Server) registerNotices(api huma.API) {
 	huma.Register(api, kit.Op("list-notices", http.MethodGet, "/notices", "What the dashboard is telling the family",
-		"Notices", auth.CapWall, kit.Describe("Everything that is up: not cleared and not expired. Urgent first.")),
+		"Notices", auth.CapWall, kit.Describe("Everything that is up for this reader: not cleared and not expired. "+
+			"A notice for parents is in the list for a parent and nobody else; a notice for named people is in it for them and for a parent. Urgent first.")),
 		s.listNotices)
 	huma.Register(api, kit.Op("raise-notice", http.MethodPost, "/notices", "Put a notice up", "Notices", auth.CapWall,
 		kit.Describe("A notice is named by its type, its subject and whose it is. Raising one that is already up "+
 			"changes it in place, so a source can send the same thing again without keeping an id. "+
+			"Only a parent or a service token with the write scope may raise one: a kid or a screen with nobody signed in is told it needs a parent. "+
+			"A type that belongs to Admin is the platform's own and is refused for everyone. "+
+			"It is always for everyone, and never changes or shows one for parents with the same name. "+
 			"A new notice is also sent to webhooks as `notice.raised`, which is how it reaches a phone."), kit.Touches("notices")),
 		s.raiseNotice)
 	huma.Register(api, kit.Op("clear-notice", http.MethodDelete, "/notices/{id}", "Take a notice down", "Notices",
-		auth.CapWall, kit.Status(http.StatusNoContent), kit.Tells("notice.cleared", "notices")), s.clearNotice)
+		auth.CapWall, kit.Status(http.StatusNoContent), kit.Touches("notices"),
+		kit.Describe("A notice a reader may not read is not found, the same as an id that is not there.")),
+		s.clearNotice)
 	huma.Register(api, kit.Op("clear-notices", http.MethodDelete, "/notices", "Take down what is up for a type and subject",
 		"Notices", auth.CapWall, kit.Status(http.StatusNoContent),
-		kit.Describe("For a source that raised a notice and did not keep its id. Nothing up is not an error."), kit.Touches("notices")),
+		kit.Describe("For a source that raised a notice and did not keep its id. Nothing up is not an error. "+
+			"A reader takes down only what they may read, and the answer is the same either way."), kit.Touches("notices")),
 		s.clearNotices)
 }
 
@@ -41,7 +54,7 @@ type noticeListOutput struct {
 }
 
 func (s *Server) listNotices(ctx context.Context, _ *struct{}) (*noticeListOutput, error) {
-	list, err := s.db.NoticeList(ctx)
+	list, err := s.db.NoticeList(ctx, auth.From(ctx).NoticeReader())
 	if err != nil {
 		return nil, kit.Fail(ctx, s.log, err)
 	}
@@ -61,9 +74,17 @@ type noticeOutput struct {
 }
 
 func (s *Server) raiseNotice(ctx context.Context, in *raiseNoticeInput) (*noticeOutput, error) {
+	// Raising is for what sits outside the family's screens: a source with a
+	// write token, or a parent. A kid or a bare wall is asked for a parent.
+	if who := auth.From(ctx); !who.Parent() && who.Kind != auth.KindService {
+		return nil, kit.Fail(ctx, s.log, kit.NeedsParent())
+	}
 	module, _, _ := strings.Cut(in.Body.Type, ".")
+	if module == ownModule {
+		return nil, kit.Fail(ctx, s.log, kit.Invalid("only the dashboard itself raises a notice of type "+in.Body.Type))
+	}
 	if _, ok := s.mods.Find(module); !ok {
-		return nil, huma.Error422UnprocessableEntity("there is no module called " + module)
+		return nil, kit.Fail(ctx, s.log, kit.Invalid("there is no module called "+module))
 	}
 	p := store.NoticeParams{
 		Type:     in.Body.Type,
@@ -76,7 +97,7 @@ func (s *Server) raiseNotice(ctx context.Context, in *raiseNoticeInput) (*notice
 		Count:    max(in.Body.Count, 1),
 	}
 	if p.Title == "" {
-		return nil, huma.Error422UnprocessableEntity("a notice needs a title")
+		return nil, kit.Fail(ctx, s.log, kit.Invalid("a notice needs a title"))
 	}
 	if in.Body.ExpiresInSeconds > 0 {
 		at := s.clock.Now().Add(time.Duration(in.Body.ExpiresInSeconds) * time.Second)
@@ -84,7 +105,7 @@ func (s *Server) raiseNotice(ctx context.Context, in *raiseNoticeInput) (*notice
 	}
 	n, err := kit.Raise(ctx, s.home, p)
 	if errors.Is(err, store.ErrReferenced) {
-		return nil, huma.Error422UnprocessableEntity("there is no such person")
+		return nil, kit.Fail(ctx, s.log, kit.Invalid("there is no such person"))
 	}
 	if err != nil {
 		return nil, kit.Fail(ctx, s.log, err)
@@ -97,7 +118,7 @@ type noticeID struct {
 }
 
 func (s *Server) clearNotice(ctx context.Context, in *noticeID) (*struct{}, error) {
-	if err := s.db.NoticeClear(ctx, in.ID); err != nil {
+	if err := kit.ClearID(ctx, s.home, in.ID, auth.From(ctx).NoticeReader()); err != nil {
 		return nil, kit.Fail(ctx, s.log, err)
 	}
 	return nil, nil
@@ -109,7 +130,7 @@ type clearNoticesInput struct {
 }
 
 func (s *Server) clearNotices(ctx context.Context, in *clearNoticesInput) (*struct{}, error) {
-	if err := kit.Clear(ctx, s.home, in.Type, in.Subject); err != nil {
+	if err := kit.ClearFor(ctx, s.home, in.Type, in.Subject, auth.From(ctx).NoticeReader()); err != nil {
 		return nil, kit.Fail(ctx, s.log, err)
 	}
 	return nil, nil

@@ -56,7 +56,7 @@ func (App) Integration() home.Integration {
 		Key:     Key,
 		Name:    "YNAB",
 		Detail:  "The budget from YNAB: a year of months, the accounts and what is scheduled. Never an amount on a screen.",
-		Secrets: []string{"CLIENT_ID", "CLIENT_SECRET"},
+		Secrets: []home.Secret{{Name: "CLIENT_ID", Label: "Client ID"}, {Name: "CLIENT_SECRET", Label: "Client secret"}},
 		StandIn: &StandIn,
 		OAuth: &outside.OAuth{
 			AuthURL:  web + "/oauth/authorize",
@@ -65,6 +65,8 @@ func (App) Integration() home.Integration {
 			Scopes: []string{"read-only"},
 			// The budget is the household's: one parent's connection reads it.
 			Shared: true,
+			// YNAB takes only an https redirect address, or this machine.
+			NeedsHTTPS: true,
 		},
 	}
 }
@@ -157,18 +159,19 @@ type monthCategory struct {
 	GoalTargetMonth *string `json:"goal_target_month"`
 }
 
-// Month reads one month's categories. YNAB counts spending as activity
-// below zero.
-func (r *reader) Month(ctx context.Context, month dates.Date) ([]source.Category, error) {
+// Month reads one month's income and categories. YNAB counts spending as
+// activity below zero, and income as what came in to be assigned.
+func (r *reader) Month(ctx context.Context, month dates.Date) (source.Month, error) {
 	var answer struct {
 		Data struct {
 			Month struct {
+				Income     int64           `json:"income"`
 				Categories []monthCategory `json:"categories"`
 			} `json:"month"`
 		} `json:"data"`
 	}
 	if err := r.conn.JSON(ctx, outside.Call{URL: r.plan + "/months/" + month.String()}, &answer); err != nil {
-		return nil, fmt.Errorf("ynab: month %s: %w", month, err)
+		return source.Month{}, fmt.Errorf("ynab: month %s: %w", month, err)
 	}
 	out := make([]source.Category, 0, len(answer.Data.Month.Categories))
 	for i := range answer.Data.Month.Categories {
@@ -187,7 +190,7 @@ func (r *reader) Month(ctx context.Context, month dates.Date) ([]source.Category
 			},
 		})
 	}
-	return out, nil
+	return source.Month{IncomeMilli: answer.Data.Month.Income, Categories: out}, nil
 }
 
 // notSpending are the groups YNAB makes itself, by the names it gives them,

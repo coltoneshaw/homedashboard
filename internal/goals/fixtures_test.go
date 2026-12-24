@@ -12,7 +12,7 @@ import (
 // The rows every test of the package makes, through createContainer,
 // createGoal and insertEntry and nothing else. Each builder takes (t, db) and
 // options, fills in made-up defaults, and fails the test on any error. The
-// family is made up too: Alex and Jo are the parents, Finn and Wren the kids.
+// family is made up too: Alex and Jo are the parents, Fi and Wren the kids.
 
 // fixtureDay is the day the fixtures' goals start from when a test does not
 // say: a Monday, so a weekly goal's first week is whole.
@@ -20,7 +20,7 @@ var fixtureDay = dates.New(2027, 1, 4)
 
 // family is the four people the fixtures put on goals.
 type family struct {
-	alex, jo, finn, wren store.Person
+	alex, jo, fi, wren store.Person
 }
 
 // aFamily makes the four people: the parents first, then the kids.
@@ -39,7 +39,7 @@ func aFamily(t *testing.T, db *store.DB) family {
 	return family{
 		alex: person("Alex", "A", "#4c6ef5", "parent", 1),
 		jo:   person("Jo", "J", "#e8590c", "parent", 2),
-		finn: person("Finn", "F", "#2f9e44", "kid", 3),
+		fi:   person("Fi", "F", "#2f9e44", "kid", 3),
 		wren: person("Wren", "W", "#ae3ec9", "kid", 4),
 	}
 }
@@ -123,6 +123,9 @@ func startsAt(q quantity.Quantity) goalOpt { return func(s *goalSpec) { s.start 
 
 // with changes any column of the goal's own row.
 func with(change func(g *goalRow)) goalOpt { return func(s *goalSpec) { change(&s.goal) } }
+
+// withoutStart leaves every track's start value unset.
+func withoutStart() goalOpt { return func(s *goalSpec) { s.start = nil } }
 
 // startingOn moves a goal's start, and its end by as many days.
 func startingOn(day dates.Date) goalOpt {
@@ -301,3 +304,6 @@ func logged(t *testing.T, db *store.DB, track trackRow, day dates.Date, value qu
 	}
 	return made
 }
+
+// withOrigin says how an entry came to be: "hand", "todo" or "reset".
+func withOrigin(origin string) entryOpt { return func(e *entryRow) { e.Origin = origin } }

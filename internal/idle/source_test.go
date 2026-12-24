@@ -89,20 +89,18 @@ func TestThePlaceholderSet(t *testing.T) {
 	if counts[Wide] != 9 || counts[Tall] != 6 || counts[Square] != 9 {
 		t.Fatalf("shapes: %v", counts)
 	}
-	// Two sets are the same, byte for byte.
-	again := NewPlaceholders()
-	for _, size := range []Size{Small, Medium} {
-		first, err := p.Image(t.Context(), "sample-03", size)
-		if err != nil {
-			t.Fatal(err)
-		}
-		second, err := again.Image(t.Context(), "sample-03", size)
-		if err != nil {
-			t.Fatal(err)
-		}
-		if !bytes.Equal(first.Bytes, second.Bytes) {
-			t.Errorf("%s: two sets drew different bytes", size)
-		}
+	// A fresh drawing is the same as the shared one, byte for byte. Drawing
+	// again skips the cache, which would make two asks trivially equal.
+	first, err := p.Image(t.Context(), "sample-03", Small)
+	if err != nil {
+		t.Fatal(err)
+	}
+	second, err := draw(2, Small)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !bytes.Equal(first.Bytes, second) {
+		t.Error("two drawings differ")
 	}
 	a, _ := p.Image(t.Context(), "sample-01", Small)
 	b, _ := p.Image(t.Context(), "sample-02", Small)
@@ -126,9 +124,10 @@ func TestPlaceholderImagesHaveTheirSize(t *testing.T) {
 		{"sample-01", Small, 480, 300},
 		{"sample-01", Medium, 1280, 800},
 		{"sample-03", Small, 300, 480},
-		{"sample-03", Large, 1500, 2400},
 		{"sample-02", Small, 480, 480},
-		{"sample-02", Large, 1800, 1800},
+		// One full-size picture is drawn, so the real path runs. The other
+		// shapes at Large are Fit's arithmetic, which TestSizeFit holds.
+		{"sample-01", Large, 2400, 1500},
 	} {
 		t.Run(c.id+"/"+string(c.size), func(t *testing.T) {
 			t.Parallel()

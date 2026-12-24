@@ -97,11 +97,11 @@ func (s *Service) Seed(ctx context.Context, env *seed.Env) error {
 func (s *Service) Routes(api huma.API) {
 	huma.Register(api, kit.Op("get-weather", http.MethodGet, "/weather",
 		"The weather reading", "Weather", auth.CapWall,
-		kit.Describe("Everything the weather tile shows. With no source, connected is false and the rest is empty.")),
+		kit.Describe("Everything the weather tile shows. With no source, connected is false and the rest is empty."), kit.SameForEveryone()),
 		s.get)
 	huma.Register(api, kit.Op("get-sun", http.MethodGet, "/sun",
 		"Sunrise and sunset today", "Weather", auth.CapWall,
-		kit.Describe("For the Clock's daylight bar, from the place a parent entered in Admin. With none, configured is false and the rest is empty.")),
+		kit.Describe("For the Clock's daylight bar, from the place a parent entered in Admin. With none, configured is false and the rest is empty."), kit.SameForEveryone()),
 		s.sun)
 }
 

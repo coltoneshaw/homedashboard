@@ -15,7 +15,7 @@ func clearEnv(t *testing.T) {
 		"DATABASE_URL", "LISTEN_ADDR", "LOG_FORMAT", "MIGRATE_ON_START", "PUBLIC_URL", "COOKIE_SECURE",
 		"CLOCK_FIXED", "APP_ENV", "AUTH_SSO_ENABLED", "AUTH_TRUSTED_PROXIES", "AUTH_SSO_PROXY_SECRET",
 		"AUTH_SSO_SECRET_HEADER", "AUTH_SSO_USER_HEADER", "AUTH_SSO_GROUPS_HEADER", "AUTH_SSO_PARENT_GROUP",
-		"PIN_IDLE_TIMEOUT", "PIN_MAX_AGE", "SHUTDOWN_TIMEOUT", "DRAIN_DELAY", "MOCK_YNAB_URL", "MOCK_GOOGLE_URL", "MOCK_PUBLIC_URL",
+		"PIN_IDLE_TIMEOUT", "PIN_MAX_AGE", "SHUTDOWN_TIMEOUT", "DRAIN_DELAY", "MOCK_YNAB_URL", "MOCK_GOOGLE_URL", "MOCK_IMMICH_URL", "MOCK_SEERR_URL", "MOCK_HOME_ASSISTANT_URL", "MOCK_PUBLIC_URL",
 	} {
 		t.Setenv(key, "")
 	}
@@ -209,6 +209,8 @@ func TestMockURLs(t *testing.T) {
 	}{
 		{"MOCK_YNAB_URL", func(c Config) string { return c.MockYNABURL }, func(c Config) string { return c.MockGoogleURL }},
 		{"MOCK_GOOGLE_URL", func(c Config) string { return c.MockGoogleURL }, func(c Config) string { return c.MockYNABURL }},
+		{"MOCK_SEERR_URL", func(c Config) string { return c.MockSeerrURL }, func(c Config) string { return c.MockYNABURL }},
+		{"MOCK_HOME_ASSISTANT_URL", func(c Config) string { return c.MockHomeAssistantURL }, func(c Config) string { return c.MockYNABURL }},
 		{"MOCK_PUBLIC_URL", func(c Config) string { return c.MockPublicURL }, func(c Config) string { return c.MockYNABURL }},
 	} {
 		for _, tc := range []struct {

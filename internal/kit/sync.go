@@ -131,24 +131,38 @@ func attempt(
 
 	var (
 		first   error
+		needs   *home.NeedsChoice
 		changed int
 	)
 	for _, conn := range conns {
 		started := d.Clock.Now()
 		traced, calls := Traced(ctx)
 		report, runErr := work(traced, conn)
+		if runErr != nil && ctx.Err() != nil && errors.Is(runErr, context.Canceled) {
+			// Whoever asked has gone, or the server is stopping: the system
+			// was never heard, so it is neither failing nor recovered.
+			// Nothing is recorded and no notice is raised.
+			return fmt.Errorf("kit: sync %s: %w", key, runErr)
+		}
 		changed += report.Changed
+		if choice, ok := errors.AsType[home.NeedsChoice](runErr); ok {
+			// It answered and waits for a parent: a state, not a failure.
+			if needs == nil {
+				needs = &choice
+			}
+			report.Summary, runErr = choice.Message, nil
+		}
 		if runErr != nil && first == nil {
 			first = runErr
 		}
 		if conn.AccountID != 0 {
-			if err := d.DB.IntegrationAccountChecked(ctx, conn.AccountID, failureSentence(runErr), report.Account); err != nil {
+			if err := d.DB.IntegrationAccountChecked(ctx, conn.AccountID, failureSentence(integration, runErr), report.Account); err != nil {
 				return fmt.Errorf("kit: sync %s: %w", key, err)
 			}
 		}
 		entry := Entry{
 			Source: SourceSync, Module: integration.Module, Kind: kindSync, Subject: key, Title: "Read " + integration.Name,
-			Err: runErr, Detail: failureSentence(runErr), Quiet: report.Changed == 0,
+			Err: runErr, Detail: failureSentence(integration, runErr), Quiet: report.Changed == 0,
 			PersonID: conn.PersonID, Started: started, Calls: calls, Changes: report.Changes,
 			Facts: []Fact{{"why", cause}, Count("fetched", report.Fetched), Count("changed", report.Changed)},
 		}
@@ -164,7 +178,13 @@ func attempt(
 			return fmt.Errorf("kit: sync %s: %w", key, err)
 		}
 	}
-	turned, err := d.DB.IntegrationChecked(ctx, key, failureSentence(first))
+	kind, missing := FailureOf(integration, first)
+	var turned bool
+	if first == nil && needs != nil {
+		turned, err = d.DB.IntegrationNeeds(ctx, key, needs.Field, needs.Message)
+	} else {
+		turned, err = d.DB.IntegrationChecked(ctx, key, failureSentence(integration, first), kind, missing)
+	}
 	if err != nil {
 		return fmt.Errorf("kit: sync %s: %w", key, err)
 	}
@@ -179,8 +199,8 @@ func attempt(
 	}
 	if _, err := Raise(ctx, d, store.NoticeParams{
 		Type: integrationNotice, Subject: key,
-		Title: integration.Name + " is not answering", Detail: failureSentence(first),
-	}); err != nil {
+		Title: integration.Name + " is not answering", Detail: failureSentence(integration, first),
+	}, ForParents()); err != nil {
 		return err
 	}
 	return fmt.Errorf("kit: sync %s: %w", key, first)

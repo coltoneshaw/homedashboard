@@ -3,48 +3,62 @@ import { screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { renderUi } from '@/test/renderUi';
 import { PersonCard } from '../people/PersonCard';
-import { TaskListBlock } from './TaskListBlock';
 
 /*
-jsdom has no layout. Every box is `box` tall and the nth child of a box is 40
-tall, sitting under the ones before it, and the "+N more" line is 24 tall.
+jsdom has no layout, so this draws one, the way FitList is laid out: the list
+is `room` tall, its rows box takes all of it less the "+N more" line (24) and
+a gap (8) when the line is drawn after it, and each row is `height` tall, one
+under another. Rows twice as tall are names that wrap to two lines.
 */
-const row = 40;
 const line = 24;
+const gap = 8;
 
-function layout(box: number) {
-  vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockReturnValue(box);
+function isRows(element: Element) {
+  return element.getAttribute('role') === 'list';
+}
+
+function layout(room: number, height: () => number) {
+  const rowsRoom = (rows: Element) =>
+    Math.max(
+      0,
+      room - (rows.nextElementSibling?.hasAttribute('data-more') === true ? line + gap : 0),
+    );
+  vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockImplementation(function (
+    this: HTMLElement,
+  ) {
+    return isRows(this) ? rowsRoom(this) : room;
+  });
   vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (
     this: HTMLElement,
   ) {
-    const place = this.parentElement ? [...this.parentElement.children].indexOf(this) : -1;
-    const height = this.dataset['more'] === undefined ? row : line;
-    return { top: 0, bottom: place < 0 ? box : place * row + height, height } as DOMRect;
+    const parent = this.parentElement;
+    if (parent && this.dataset['more'] !== undefined) {
+      const rows = this.previousElementSibling;
+      const top = rows ? rowsRoom(rows) + gap : 0;
+      return { top, bottom: top + line, height: line } as DOMRect;
+    }
+    if (parent && this.getAttribute('role') === 'listitem') {
+      const place = [...parent.children].indexOf(this);
+      return {
+        top: place * height(),
+        bottom: (place + 1) * height(),
+        height: height(),
+      } as DOMRect;
+    }
+    const box = isRows(this) ? rowsRoom(this) : room;
+    return { top: 0, bottom: box, height: box } as DOMRect;
   });
 }
 
 afterEach(() => {
   vi.restoreAllMocks();
+  vi.unstubAllGlobals();
 });
 
 const names = ['Bins', 'Dishes', 'Laundry', 'Dogs'];
 const todos = names.map((name) => ({ id: name, title: name, isDone: false }));
 
-const sizes = [
-  { box: 0, shown: names, more: null },
-  { box: 400, shown: names, more: null },
-  { box: 320, shown: names, more: null },
-  { box: 247, shown: names, more: null },
-  { box: 200, shown: names, more: null },
-  { box: 160, shown: names, more: null },
-  { box: 144, shown: ['Bins', 'Dishes', 'Laundry'], more: '+1 more' },
-  { box: 130, shown: ['Bins', 'Dishes'], more: '+2 more' },
-  { box: 120, shown: ['Bins', 'Dishes'], more: '+2 more' },
-  { box: 64, shown: ['Bins'], more: '+3 more' },
-  { box: 40, shown: ['Bins'], more: '+3 more' },
-];
-
-function expectRows(shown: string[], more: string | null) {
+function expectRows(shown: readonly string[], more: string | null) {
   for (const name of names) {
     const label = screen.queryByText(name);
     if (shown.includes(name)) expect(label).toBeVisible();
@@ -54,84 +68,47 @@ function expectRows(shown: string[], more: string | null) {
   else expect(screen.queryByText(/more$/)).toBeNull();
 }
 
-describe('lists on Today that fit their tile', () => {
-  it.each(sizes)('Up for grabs in $box shows $shown and $more', ({ box, shown, more }) => {
-    layout(box);
+describe('a person card fits its tile', () => {
+  // Rows are 40 tall, or 80 when every name wraps to two lines.
+  it.each([
+    { room: 400, row: 40, shown: names, more: null },
+    { room: 160, row: 40, shown: names, more: null },
+    { room: 152, row: 40, shown: ['Bins', 'Dishes', 'Laundry'], more: '+1 more' },
+    { room: 112, row: 40, shown: ['Bins', 'Dishes'], more: '+2 more' },
+    { room: 72, row: 40, shown: ['Bins'], more: '+3 more' },
+    { room: 24, row: 40, shown: [], more: '4 to-dos' },
+    { room: 0, row: 40, shown: [], more: '4 to-dos' },
+    { room: 340, row: 80, shown: names, more: null },
+    { room: 260, row: 80, shown: ['Bins', 'Dishes'], more: '+2 more' },
+    { room: 120, row: 80, shown: ['Bins'], more: '+3 more' },
+  ])('in $room with rows $row tall shows $shown and $more', ({ room, row, shown, more }) => {
+    layout(room, () => row);
+    renderUi(<PersonCard name="Fi" color="green" todos={todos} onToggle={vi.fn()} />);
+    expectRows(shown, more);
+  });
+
+  it('keeps its goal under the list, whatever fits', () => {
+    layout(72, () => 40);
     renderUi(
-      <TaskListBlock
-        kind="grabs"
-        tasks={todos.map((todo) => ({ ...todo, stars: 1 }))}
+      <PersonCard
+        name="Fi"
+        color="green"
+        todos={todos}
         onToggle={vi.fn()}
+        goal="Read 20 books"
+        goalDrawing={<p>Goal drawing</p>}
       />,
     );
-    expectRows(shown, more);
-  });
-
-  it.each(sizes)('a person card in $box shows $shown and $more', ({ box, shown, more }) => {
-    layout(box);
-    renderUi(<PersonCard name="Fi" color="green" todos={todos} onToggle={vi.fn()} />);
-    expectRows(shown, more);
-  });
-});
-
-describe('a person card with a goal', () => {
-  const drawing = <p>Goal drawing</p>;
-  // Where every job fits the goal stays whole. Where one does not, the drawing and the
-  // goal's line go before a job is left out (jsdom cannot say how much room they gave back).
-  it.each([
-    { box: 400, drawing: true, goal: true, jobs: ['Bins', 'Dishes', 'Laundry', 'Dogs'] },
-    { box: 120, drawing: false, goal: false, jobs: ['Bins', 'Dishes'] },
-    { box: 64, drawing: false, goal: false, jobs: ['Bins'] },
-  ])(
-    'in $box keeps the drawing: $drawing and the line: $goal',
-    ({ box, drawing: hasDrawing, goal, jobs }) => {
-      layout(box);
-      renderUi(
-        <PersonCard
-          name="Fi"
-          color="green"
-          todos={todos}
-          onToggle={vi.fn()}
-          goal="Read 20 books"
-          goalDrawing={drawing}
-        />,
-      );
-      expect(screen.queryByText('Goal drawing') !== null).toBe(hasDrawing);
-      expect(screen.queryByText('Read 20 books') !== null).toBe(goal);
-      for (const job of names) expect(screen.queryByText(job) !== null).toBe(jobs.includes(job));
-    },
-  );
-});
-
-describe('a person card whose job names wrap to two lines', () => {
-  // Rows are 80 tall here. The list box is `room` tall (a tile 200, 250, 300 or 400
-  // square, or a 2x1 shape, less its head and foot). A row is drawn whole or not at
-  // all, and "+N more" counts what is left, under the last row shown.
-  it.each([
-    { tile: '2x1', room: 110, shown: ['Bins'], more: '+3 more' },
-    { tile: '200 square', room: 100, shown: ['Bins'], more: '+3 more' },
-    { tile: '250 square', room: 170, shown: ['Bins'], more: '+3 more' },
-    { tile: '300 square', room: 260, shown: ['Bins', 'Dishes'], more: '+2 more' },
-    { tile: '400 square', room: 340, shown: names, more: null },
-  ])('in a $tile tile ($room left) shows $shown and $more', ({ room, shown, more }) => {
-    vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockReturnValue(room);
-    vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (
-      this: HTMLElement,
-    ) {
-      const place = this.parentElement ? [...this.parentElement.children].indexOf(this) : -1;
-      const isLine = this.dataset['more'] !== undefined;
-      const height = isLine ? line : 80;
-      return { top: 0, bottom: place < 0 ? room : place * 80 + height, height } as DOMRect;
-    });
-    renderUi(<PersonCard name="Fi" color="green" todos={todos} onToggle={vi.fn()} />);
-    expectRows(shown, more);
+    expectRows(['Bins'], '+3 more');
+    expect(screen.getByText('Read 20 books')).toBeVisible();
+    expect(screen.getByText('Goal drawing')).toBeVisible();
   });
 });
 
 describe('a person card whose rows grow after it settled', () => {
-  it('measures again and leaves out the row that no longer fits', () => {
-    // The box keeps its size; a font arrives and every row is twice as tall.
-    let rowHeight = 40;
+  it('measures again and leaves out the rows that no longer fit', () => {
+    // The list keeps its size; a font arrives and every row is twice as tall.
+    let row = 40;
     const callbacks: (() => void)[] = [];
     vi.stubGlobal(
       'ResizeObserver',
@@ -144,22 +121,13 @@ describe('a person card whose rows grow after it settled', () => {
         }
       },
     );
-    vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockReturnValue(170);
-    vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockImplementation(() => rowHeight);
-    vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (
-      this: HTMLElement,
-    ) {
-      const place = this.parentElement ? [...this.parentElement.children].indexOf(this) : -1;
-      const height = this.dataset['more'] === undefined ? rowHeight : line;
-      return { top: 0, bottom: place < 0 ? 170 : place * rowHeight + height, height } as DOMRect;
-    });
+    let size = 0;
+    vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockImplementation(() => size);
+    layout(170, () => row);
     renderUi(<PersonCard name="Fi" color="green" todos={todos} onToggle={vi.fn()} />);
-    // The box reports its size once on being watched; that is not a change.
-    act(() => {
-      for (const callback of callbacks) callback();
-    });
     expectRows(names, null);
-    rowHeight = 80;
+    row = 80;
+    size = 1;
     act(() => {
       for (const callback of callbacks) callback();
     });

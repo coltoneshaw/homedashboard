@@ -149,7 +149,12 @@ const (
 // Words are the sentences a goal of the type is worded with. Each is a
 // template whose placeholders come from a fixed set ({done}, {of}, {unit},
 // {rhythm}, {left}, {by}, {ago}); the service fills them. Nothing here scolds.
-type Words struct{ Standing, Running, Share, Ask, Last Line }
+// A level's standing states its reading against its target: Standing when
+// the target is at or above the start, Heading when it is below.
+//
+// Still is a level's running line when its reading has not moved toward the
+// target this window, or moved the wrong way; only a level has one.
+type Words struct{ Standing, Heading, Running, Still, Share, Ask, Last Line }
 
 // Line is one sentence in its three forms: with the amount, in words for a
 // reader the amount is hidden from, and short for a small tile.

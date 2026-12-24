@@ -6,7 +6,32 @@ cares about as overrides, so a test names only what it asserts on.
 Every call builds new objects and lists: a test may change what it gets.
 */
 import type {
+  House,
+  HouseDoor,
+  HouseLight,
+  HouseScene,
+  HouseSpeaker,
+  MoneyComing,
+  MoneyReview,
+  Film,
+  FilmDetail,
+  MealPlan,
+  MealGroceryItem,
+  MealIngredient,
+  MealRecipe,
+  MealStep,
+  MealGroceryList,
+  MealStockItem,
+  MealStockList,
+  MealRecipeList,
+  MealRecipeSummary,
+  MealPlanDay,
+  MealPlanPrep,
+  MealToBuy,
+  Task,
+  TaskList,
   Board,
+  ModuleList,
   Sounds,
   ApiToken,
   ApiTokenCreated,
@@ -22,6 +47,9 @@ import type {
   GoalRunning,
   GoalStreak,
   GoalMark,
+  GoalYear,
+  GoalYearMark,
+  GoalLostStreak,
   GoalCatchUp,
   GoalRecord,
   GoalAsk,
@@ -30,14 +58,16 @@ import type {
   GoalAmounts,
   GoalTrackCan,
   GoalTrack,
+  GoalSkip,
   GoalCan,
   GoalContainerRef,
   Goal,
   GoalStep,
   GoalPerson,
-  GoalNeighbour,
+  GoalNeighbor,
   GoalDetail,
   GoalList,
+  GoalSeriesList,
   GoalType,
   GoalTypeList,
   GoalHealthCounts,
@@ -46,13 +76,18 @@ import type {
   GoalContainer,
   GoalContainerInput,
   GoalContainerList,
-  GoalContainerPatch,
+  GoalContainerChange,
   GoalContainerDetail,
   GoalEntry,
   GoalEntryList,
   GoalEntryLog,
+  PersonLog,
+  PersonLogEntry,
   Health,
+  IdleAlbum,
+  IdleAlbums,
   IdlePhoto,
+  IdlePreview,
   IdlePhotos,
   IdleSettings,
   CalendarEvent,
@@ -63,9 +98,14 @@ import type {
   IntegrationAuthorize,
   IntegrationAuthorizeInput,
   IntegrationChoice,
+  IntegrationNeeds,
+  IntegrationOAuth,
+  IntegrationTest,
   IntegrationChoiceList,
   IntegrationField,
   IntegrationHeld,
+  IntegrationSecret,
+  IntegrationSecretInput,
   IntegrationHeldList,
   IntegrationInput,
   ConnectionState,
@@ -102,8 +142,13 @@ import type {
   ChoreTrip,
   ChoreTripJob,
   ChoreTrips,
+  ChoreTripWeek,
+  ChoreTripDay,
+  ChoreWeekJob,
   Reward,
+  SeerrUser,
   RewardShop,
+  ShopReward,
   StarAdjust,
   StarEntry,
   StarLedger,
@@ -131,10 +176,15 @@ import type {
   SetupInput,
   StartFaceSession,
   StartPinSession,
+  PersonDay,
+  PersonTodoList,
+  DayItem,
   Todo,
   TodoList,
+  TodoNotice,
   TodoResult,
 } from '@/lib/wire';
+import { modules } from '@/app/modules';
 
 /**
 10:05 on Monday 14 December 2026 in America/Chicago, the instant the seed data
@@ -177,6 +227,31 @@ export function idlePhoto(overrides: Partial<IdlePhoto> = {}): IdlePhoto {
     ...IDLE_SIZES[shape],
     color: '#9bd0f5',
     url: `/api/v1/idle/photos/${id}/image`,
+    ...overrides,
+  };
+}
+
+/**
+One album of a photo service, as its list gives it.
+*/
+export function idleAlbum(overrides: Partial<IdleAlbum> = {}): IdleAlbum {
+  return { id: 'a-1', name: 'Family', count: 120, ...overrides };
+}
+
+/**
+The albums of a photo service, answering.
+*/
+export function idleAlbums(overrides: Partial<IdleAlbums> = {}): IdleAlbums {
+  return { state: 'connected', albums: [idleAlbum()], more: false, ...overrides };
+}
+
+/**
+Up to six photos of one album, answering.
+*/
+export function idlePreview(overrides: Partial<IdlePreview> = {}): IdlePreview {
+  return {
+    state: 'connected',
+    photos: ['p-1', 'p-2', 'p-3'].map((id) => idlePhoto({ id })),
     ...overrides,
   };
 }
@@ -232,14 +307,28 @@ export function integration(overrides: Partial<Integration> = {}): Integration {
     checkedAt: NOW,
     okAt: NOW,
     failure: '',
+    failureMissing: '',
     failures: 0,
     canSync: false,
     isPerPerson: false,
     isShared: false,
+    canTypeSecrets: true,
     holdsLabel: '',
     holds: [],
     canOpenHolds: false,
     accounts: [],
+    secrets: [],
+    ...overrides,
+  };
+}
+
+export function integrationSecret(overrides: Partial<IntegrationSecret> = {}): IntegrationSecret {
+  return {
+    name: 'API_KEY',
+    label: 'API key',
+    isSet: false,
+    source: 'none',
+    canType: true,
     ...overrides,
   };
 }
@@ -275,6 +364,22 @@ export function integrationAuthorizeInput(
   return { personId: 1, ...overrides };
 }
 
+export function integrationOAuth(overrides: Partial<IntegrationOAuth> = {}): IntegrationOAuth {
+  return {
+    redirectUrl: 'http://wall.test/api/v1/integrations/ynab/authorize/callback',
+    canConnect: true,
+    ...overrides,
+  };
+}
+
+export function integrationNeeds(overrides: Partial<IntegrationNeeds> = {}): IntegrationNeeds {
+  return { field: 'budget', message: 'Pick which budget to use.', ...overrides };
+}
+
+export function integrationTest(overrides: Partial<IntegrationTest> = {}): IntegrationTest {
+  return { state: 'connected', at: NOW, ...overrides };
+}
+
 export function integrationChoice(overrides: Partial<IntegrationChoice> = {}): IntegrationChoice {
   return { value: 'family', label: 'Family', ...overrides };
 }
@@ -283,6 +388,32 @@ export function integrationChoiceList(
   overrides: Partial<IntegrationChoiceList> = {},
 ): IntegrationChoiceList {
   return { choices: [integrationChoice()], ...overrides };
+}
+
+// ── A person's log ──────────────────────────────────
+
+/**
+One entry in Fi's log, a little before the fixtures' now. It names no one who did it: that is Fi herself.
+*/
+export function personLogEntry(overrides: Partial<PersonLogEntry> = {}): PersonLogEntry {
+  return {
+    id: 1,
+    personId: 3,
+    at: '2026-12-14T15:30:00Z',
+    module: 'me',
+    kind: 'given',
+    title: 'Jo gave you Pack the library books',
+    isParents: false,
+    isNew: false,
+    ...overrides,
+  };
+}
+
+/**
+A page of a person's log: newest first, nothing older, nothing new.
+*/
+export function personLog(overrides: Partial<PersonLog> = {}): PersonLog {
+  return { entries: [personLogEntry()], more: false, hasNew: false, ...overrides };
 }
 
 // ── The log ─────────────────────────────────────────
@@ -389,6 +520,7 @@ export function calendarEventDetail(
     notes: 'Bring water',
     link: 'https://calendar.example.test/event',
     guests: [{ name: 'Jo', response: 'yes' }],
+    seenBy: { audience: 'everyone', personIds: [] },
     ...overrides,
   };
 }
@@ -414,9 +546,19 @@ export function integrationField(overrides: Partial<IntegrationField> = {}): Int
     help: 'Where Home Assistant answers.',
     value: 'http://ha.local:8123',
     isRequired: true,
+    isLink: false,
+    // The address is the field the server names; no other setting is.
+    isAddress: (overrides.key ?? 'url') === 'url',
+    isPickedAlone: false,
     kind: 'text',
     ...overrides,
   };
+}
+
+export function integrationSecretInput(
+  overrides: Partial<IntegrationSecretInput> = {},
+): IntegrationSecretInput {
+  return { value: 'typed-key', ...overrides };
 }
 
 export function integrationInput(overrides: Partial<IntegrationInput> = {}): IntegrationInput {
@@ -437,14 +579,17 @@ export function plannedIntegration(overrides: Partial<Integration> = {}): Integr
     fields: [],
     canCheck: false,
     failure: '',
+    failureMissing: '',
     failures: 0,
     canSync: false,
     isPerPerson: false,
     isShared: false,
+    canTypeSecrets: false,
     holdsLabel: '',
     holds: [],
     canOpenHolds: false,
     accounts: [],
+    secrets: [],
     ...overrides,
   };
 }
@@ -472,7 +617,28 @@ export function integrationList(overrides: Partial<IntegrationList> = {}): Integ
 A board nobody has arranged, as the server answers for whoever asked.
 */
 export function board(overrides: Partial<Board> = {}): Board {
-  return { key: 'today', isArranged: false, canArrange: false, items: [], ...overrides };
+  return {
+    key: 'today',
+    isArranged: false,
+    canArrange: false,
+    isLocked: false,
+    items: [],
+    ...overrides,
+  };
+}
+
+/**
+The answer to GET /modules: every module as the server lists it, and every
+widget whoever asked may see a tile of. Left out, `widgets` is every widget
+the app knows, as a parent is sent; a test about a reader who sees less names
+the ones they are sent.
+*/
+export function moduleList(overrides: Partial<ModuleList> = {}): ModuleList {
+  return {
+    modules: [],
+    widgets: modules.flatMap((module) => (module.widgets ?? []).map((widget) => widget.id)),
+    ...overrides,
+  };
 }
 
 // ── Session and settings ────────────────────────────
@@ -713,6 +879,20 @@ export function device(overrides: Partial<Device> = {}): Device {
   };
 }
 
+/**
+A screen that took too many wrong PINs: no PIN sign-in on it until
+pinLockedUntil, a day after the first of them, unless a parent unlocks it.
+*/
+export function pinLockedDevice(overrides: Partial<Device> = {}): Device {
+  return device({
+    id: 3,
+    name: 'Kitchen tablet',
+    kind: 'browser',
+    pinLockedUntil: '2026-12-15T16:05:00Z',
+    ...overrides,
+  });
+}
+
 export function deviceList(overrides: Partial<DeviceList> = {}): DeviceList {
   return {
     devices: [
@@ -796,6 +976,24 @@ export function apiTokenCreated(overrides: Partial<ApiTokenCreated> = {}): ApiTo
 // ── Todos and stars ─────────────────────────────────
 
 /**
+Fi's task with no due day, given by Alex, as GET /tasks sends it.
+*/
+export function task(overrides: Partial<Task> = {}): Task {
+  return {
+    id: 5,
+    title: 'Pack the library books',
+    personId: 3,
+    note: '',
+    createdById: 1,
+    ...overrides,
+  };
+}
+
+export function taskList(overrides: Partial<TaskList> = {}): TaskList {
+  return { items: [task()], ...overrides };
+}
+
+/**
 A weekly chore of Fi's, not done yet, worth one star.
 */
 export function todo(overrides: Partial<Todo> = {}): Todo {
@@ -837,6 +1035,55 @@ export function todoList(overrides: Partial<TodoList> = {}): TodoList {
     ],
     ...overrides,
   };
+}
+
+export function todoNotice(overrides: Partial<TodoNotice> = {}): TodoNotice {
+  return {
+    id: 1,
+    type: 'meals.toBuy',
+    module: 'meals',
+    title: '2 to buy',
+    detail: '',
+    level: 'attention',
+    count: 2,
+    ...overrides,
+  };
+}
+
+/**
+One thing in a person's day: an event at 9:00 to 10:00 on Monday, December 14
+in the household's zone, Alex's.
+*/
+export function dayItem(overrides: Partial<DayItem> = {}): DayItem {
+  return {
+    kind: 'event',
+    id: 'e-1',
+    title: 'Dentist',
+    startsAt: '2026-12-14T09:00:00-06:00',
+    endsAt: '2026-12-14T10:00:00-06:00',
+    isAllDay: false,
+    isFamily: false,
+    personIds: [1],
+    isCook: false,
+    ...overrides,
+  };
+}
+
+/**
+A person's day on Monday, December 14, with what the test puts in it.
+*/
+export function personDay(overrides: Partial<PersonDay> = {}): PersonDay {
+  return {
+    date: '2026-12-14',
+    now: NOW,
+    items: [],
+    isMoreForParents: false,
+    ...overrides,
+  };
+}
+
+export function personTodoList(overrides: Partial<PersonTodoList> = {}): PersonTodoList {
+  return { left: 0, overdue: [], today: [], notices: [], comingUp: [], ...overrides };
 }
 
 export function todoResult(overrides: Partial<TodoResult> = {}): TodoResult {
@@ -883,6 +1130,8 @@ export function choreItem(overrides: Partial<ChoreItem> = {}): ChoreItem {
     sortOrder: 1,
     due: 'today',
     isDone: false,
+    // As the server sends it: only a done job can be taken back, and the reader here may.
+    canUntick: overrides.isDone === true,
     ...overrides,
   };
 }
@@ -921,12 +1170,51 @@ export function choreTrips(overrides: Partial<ChoreTrips> = {}): ChoreTrips {
   return { trips: [choreTrip()], ...overrides };
 }
 
+/**
+A job on a day. Passing `ownerId` or `doerId` as undefined leaves it off the wire, as the server does.
+*/
+export function choreWeekJob(
+  overrides: Partial<Omit<ChoreWeekJob, 'ownerId' | 'doerId'>> & {
+    ownerId?: number | undefined;
+    doerId?: number | undefined;
+  } = {},
+): ChoreWeekJob {
+  const { ownerId, doerId, ...rest } = { ownerId: 3, doerId: 3, ...overrides };
+  return {
+    jobId: 10,
+    title: 'Feed the cat',
+    isExcused: false,
+    isHandedOver: false,
+    ...rest,
+    ...(ownerId !== undefined && { ownerId }),
+    ...(doerId !== undefined && { doerId }),
+  };
+}
+
+export function choreTripDay(overrides: Partial<ChoreTripDay> = {}): ChoreTripDay {
+  return { day: '2026-12-14', away: [], jobs: [choreWeekJob()], ...overrides };
+}
+
+/**
+The week of Monday 14 December, seven plain days; a test changes the days it cares about.
+*/
+export function choreTripWeek(overrides: Partial<ChoreTripWeek> = {}): ChoreTripWeek {
+  const days = Array.from({ length: 7 }, (_, index) =>
+    choreTripDay({ day: `2026-12-${String(14 + index)}` }),
+  );
+  return { weekStart: '2026-12-14', days, extra: [], ...overrides };
+}
+
 export function reward(overrides: Partial<Reward> = {}): Reward {
   return { id: 1, title: 'Pick the film', cost: 10, isOnWheel: false, sortOrder: 1, ...overrides };
 }
 
+export function shopReward(overrides: Partial<ShopReward> = {}): ShopReward {
+  return { ...reward(), starsToGo: 0, ...overrides };
+}
+
 export function rewardShop(overrides: Partial<RewardShop> = {}): RewardShop {
-  return { balance: 12, spinCost: 20, rewards: [reward()], ...overrides };
+  return { balance: 12, spinCost: 20, starsToSpin: 8, rewards: [shopReward()], ...overrides };
 }
 
 export function choreWeek(overrides: Partial<ChoreWeek> = {}): ChoreWeek {
@@ -945,6 +1233,8 @@ export function chorePerson(overrides: Partial<ChorePerson> = {}): ChorePerson {
     dueSoFar: 0,
     leftThisWeek: 0,
     leftStars: 0,
+    leftToday: 0,
+    canTick: true,
     jobs: [],
     ...overrides,
   };
@@ -973,6 +1263,7 @@ export function choresBoard(overrides: Partial<ChoresBoard> = {}): ChoresBoard {
     grabs: [],
     days: [],
     isMoreForParents: false,
+    defaultStars: 1,
     ...overrides,
   };
 }
@@ -1025,6 +1316,8 @@ export function redemption(overrides: Partial<Redemption> = {}): Redemption {
     cost: 10,
     at: '2026-12-13T10:00:00Z',
     isRefunded: false,
+    canUndo: false,
+    undoUntil: null,
     ...overrides,
   };
 }
@@ -1095,7 +1388,7 @@ export function goalRunning(overrides: Partial<GoalRunning> = {}): GoalRunning {
 }
 
 export function goalStreak(overrides: Partial<GoalStreak> = {}): GoalStreak {
-  return { count: 5, best: 8, label: '5 wk', ...overrides };
+  return { count: 5, best: 8, label: '5 week streak', ...overrides };
 }
 
 export function goalMark(overrides: Partial<GoalMark> = {}): GoalMark {
@@ -1104,6 +1397,43 @@ export function goalMark(overrides: Partial<GoalMark> = {}): GoalMark {
     to: '2026-12-13',
     outcome: 'hit',
     label: 'Dec 7 to Dec 13',
+    ...overrides,
+  };
+}
+
+export function goalYearMark(overrides: Partial<GoalYearMark> = {}): GoalYearMark {
+  return {
+    from: '2026-12-07',
+    to: '2026-12-13',
+    mark: 'done',
+    inStreak: true,
+    isToday: false,
+    ...overrides,
+  };
+}
+
+export function goalLostStreak(overrides: Partial<GoalLostStreak> = {}): GoalLostStreak {
+  return { count: 6, label: 'A 6 week streak ended', ...overrides };
+}
+
+export function goalYear(overrides: Partial<GoalYear> = {}): GoalYear {
+  return {
+    marks: [
+      goalYearMark({ from: '2026-11-30', to: '2026-12-06', mark: 'streak_ended', inStreak: false }),
+      goalYearMark(),
+      goalYearMark({
+        from: '2026-12-14',
+        to: '2026-12-20',
+        mark: 'not_yet',
+        inStreak: false,
+        isToday: true,
+      }),
+    ],
+    doneCount: 1,
+    missedCount: 1,
+    skippedCount: 0,
+    awayCount: 0,
+    lostStreak: goalLostStreak(),
     ...overrides,
   };
 }
@@ -1153,12 +1483,30 @@ export function goalAmounts(overrides: Partial<GoalAmounts> = {}): GoalAmounts {
     currentMilli: 4000,
     targetMilli: 12_000,
     remainingMilli: 8000,
+    beside: 'of 12 books',
     ...overrides,
   };
 }
 
 export function goalTrackCan(overrides: Partial<GoalTrackCan> = {}): GoalTrackCan {
   return { canLog: true, logPersonIds: [1, 2], ...overrides };
+}
+
+/**
+A parent's skip of one week of a goal.
+*/
+export function goalSkip(overrides: Partial<GoalSkip> = {}): GoalSkip {
+  return {
+    id: 5,
+    goalId: 7,
+    fromOn: '2026-12-21',
+    toOn: '2026-12-27',
+    kind: 'skip',
+    reason: 'We were away',
+    createdById: 1,
+    createdAt: '2026-12-22T10:00:00Z',
+    ...overrides,
+  };
 }
 
 /**
@@ -1187,6 +1535,43 @@ export function goalTrack(overrides: Partial<GoalTrack> = {}): GoalTrack {
   };
 }
 
+/**
+A number of a goal that is no longer running, as the server reads it: the
+chip it gives and no pace, running line or ask.
+*/
+function goalTrackStopped(
+  chip: Pick<GoalTrack, 'health' | 'healthLabel' | 'tone'>,
+  overrides: Partial<GoalTrack>,
+): GoalTrack {
+  const track = goalTrack({ ...chip, ...overrides });
+  delete track.pace;
+  delete track.running;
+  delete track.ask;
+  return track;
+}
+
+export function goalTrackReached(overrides: Partial<GoalTrack> = {}): GoalTrack {
+  return goalTrackStopped(
+    { health: 'on_track', healthLabel: 'Reached', tone: 'good' },
+    { hasReachedTarget: true, ...overrides },
+  );
+}
+
+export function goalTrackNotReached(overrides: Partial<GoalTrack> = {}): GoalTrack {
+  return goalTrackStopped({ health: 'none', healthLabel: 'Not reached', tone: 'quiet' }, overrides);
+}
+
+export function goalTrackPutAway(overrides: Partial<GoalTrack> = {}): GoalTrack {
+  return goalTrackStopped({ health: 'none', healthLabel: 'Put away', tone: 'quiet' }, overrides);
+}
+
+/**
+A goal dropped or replaced: no chip at all.
+*/
+export function goalTrackDropped(overrides: Partial<GoalTrack> = {}): GoalTrack {
+  return goalTrackStopped({ health: 'none', healthLabel: '', tone: 'quiet' }, overrides);
+}
+
 export function goalCan(overrides: Partial<GoalCan> = {}): GoalCan {
   return { canManage: true, canLogByHand: true, ...overrides };
 }
@@ -1203,6 +1588,7 @@ export function goalContainerReference(
 export function goal(overrides: Partial<Goal> = {}): Goal {
   return {
     id: 21,
+    createdAt: '2026-01-05T14:00:00Z',
     seriesId: 21,
     containerId: 2,
     containerPath: [goalContainerReference(), goalContainerReference({ id: 2, name: 'Read more' })],
@@ -1245,7 +1631,7 @@ export function goalPerson(overrides: Partial<GoalPerson> = {}): GoalPerson {
   return { personId: 1, role: 'owner', note: '', ...overrides };
 }
 
-export function goalNeighbour(overrides: Partial<GoalNeighbour> = {}): GoalNeighbour {
+export function goalNeighbor(overrides: Partial<GoalNeighbor> = {}): GoalNeighbor {
   return { id: 20, title: 'Read ten books', kind: 'repeat', ...overrides };
 }
 
@@ -1255,6 +1641,7 @@ export function goalDetail(overrides: Partial<GoalDetail> = {}): GoalDetail {
     why: 'Evenings with a book beat evenings with a screen.',
     steps: [goalStep()],
     people: [goalPerson(), goalPerson({ personId: 2, role: 'support', note: 'Swaps books' })],
+    skips: [],
     ...overrides,
   };
 }
@@ -1290,6 +1677,10 @@ export function goalList(overrides: Partial<GoalList> = {}): GoalList {
     isMoreForParents: false,
     ...overrides,
   };
+}
+
+export function goalSeriesList(overrides: Partial<GoalSeriesList> = {}): GoalSeriesList {
+  return { goals: [goalDetail()], isMoreForParents: false, ...overrides };
 }
 
 export function goalType(overrides: Partial<GoalType> = {}): GoalType {
@@ -1336,10 +1727,10 @@ export function goalContainerInput(
   return { name: 'Read more', ...overrides };
 }
 
-export function goalContainerPatch(
-  overrides: Partial<GoalContainerPatch> = {},
-): GoalContainerPatch {
-  return { ...overrides };
+export function goalContainerChange(
+  overrides: Partial<GoalContainerChange> = {},
+): GoalContainerChange {
+  return { name: 'Read more', sortOrder: 0, ...overrides };
 }
 
 export function goalContainerList(overrides: Partial<GoalContainerList> = {}): GoalContainerList {
@@ -1406,6 +1797,50 @@ export function moneyCategory(overrides: Partial<MoneyCategory> = {}): MoneyCate
     kind: 'limit',
     percent: 52,
     months: [moneyMonth({ month: '2026-11-01', percent: 88 }), moneyMonth()],
+    ...overrides,
+  };
+}
+
+/**
+What waits for a parent: six to approve, two with no category.
+*/
+export function moneyReview(overrides: Partial<MoneyReview> = {}): MoneyReview {
+  return {
+    unapproved: 6,
+    uncategorized: 2,
+    app: 'Budget app',
+    link: 'https://budget.example/open',
+    linkLabel: 'Open the budget',
+    isMoreForParents: false,
+    ...overrides,
+  };
+}
+
+/**
+Two weeks ahead: a bill, then a pay day.
+*/
+export function moneyComing(overrides: Partial<MoneyComing> = {}): MoneyComing {
+  return {
+    until: '2026-12-27',
+    isMoreForParents: false,
+    items: [
+      {
+        id: 'a',
+        payee: 'Water company',
+        on: '2026-12-15',
+        category: 'Bills',
+        every: 'monthly',
+        isIncome: false,
+      },
+      {
+        id: 'b',
+        payee: 'Pay day',
+        on: '2026-12-18',
+        category: '',
+        every: 'twice_a_month',
+        isIncome: true,
+      },
+    ],
     ...overrides,
   };
 }
@@ -1490,6 +1925,7 @@ export function moneyBudget(overrides: Partial<MoneyBudget> = {}): MoneyBudget {
       },
       { day: 1, percent: 40, categories: [{ id: 'money.category.c-eating', name: 'Eating out' }] },
     ],
+    isMoreForParents: false,
     ...overrides,
   };
 }
@@ -1519,6 +1955,8 @@ export function moneyCategoryKind(overrides: Partial<MoneyCategoryKind> = {}): M
     byTarget: 'spending',
     target: 'Spent every month',
     chosen: 'target',
+    quietMonths: 0,
+    quiet: false,
     ...overrides,
   };
 }
@@ -1574,6 +2012,302 @@ export function sounds(overrides: Partial<Sounds> = {}): Sounds {
       { feedId: 1, name: 'Family', chime: true, minutesBefore: 10 },
       { feedId: 2, name: 'Jo', chime: false, minutesBefore: 5 },
     ],
+    ...overrides,
+  };
+}
+
+/**
+What a planned day still needs from the store: nothing.
+*/
+export function mealToBuy(overrides: Partial<MealToBuy> = {}): MealToBuy {
+  return { count: 0, ...overrides };
+}
+
+/**
+One thing to do ahead of a dinner.
+*/
+export function mealPlanPrep(overrides: Partial<MealPlanPrep> = {}): MealPlanPrep {
+  return {
+    id: 1,
+    text: 'Start',
+    doOn: '2026-12-14',
+    canTick: true,
+    // As the server sends it: only a ticked step can be taken back.
+    canUntick: overrides.doneAt !== undefined,
+    ...overrides,
+  };
+}
+
+/**
+One day of the plan, a dinner from a recipe on Monday 14 December: Jo cooks it
+at 6:30 PM, 45 minutes of work, nothing to buy. Pass `planned: false` for a
+day with none.
+*/
+export function mealPlanDay(overrides: Partial<MealPlanDay> = {}): MealPlanDay {
+  return {
+    date: '2026-12-14',
+    planned: true,
+    title: 'Pasta bake',
+    recipeId: 1,
+    cookPersonId: 2,
+    serveTime: '18:30',
+    servings: 4,
+    totalMin: 45,
+    toBuy: mealToBuy(),
+    prep: [],
+    ...overrides,
+  };
+}
+
+/**
+A day nobody has planned: only the date, what to buy and the prep, as the server sends it.
+*/
+export function mealUnplannedDay(date: string): MealPlanDay {
+  return { date, planned: false, toBuy: mealToBuy(), prep: [] };
+}
+
+/**
+The plan: one day, or the days given.
+*/
+export function mealPlan(overrides: Partial<MealPlan> = {}): MealPlan {
+  return { days: [mealPlanDay()], ...overrides };
+}
+
+/**
+A recipe as the list and the picker read it.
+*/
+export function mealRecipeSummary(overrides: Partial<MealRecipeSummary> = {}): MealRecipeSummary {
+  return {
+    id: 1,
+    title: 'Pasta bake',
+    cookPersonId: 2,
+    prepMin: 15,
+    cookMin: 30,
+    servings: 4,
+    note: '',
+    description: '',
+    prepCount: 0,
+    ...overrides,
+  };
+}
+
+/**
+One ingredient the recipe parsed: a name, an amount and a unit.
+*/
+export function mealIngredient(overrides: Partial<MealIngredient> = {}): MealIngredient {
+  return { id: 1, name: 'penne', text: '', quantity: '2', unit: 'cups', note: '', ...overrides };
+}
+
+/**
+An ingredient Mealie never parsed: the line as written, no amount, an empty unit.
+*/
+export function mealUnparsedIngredient(overrides: Partial<MealIngredient> = {}): MealIngredient {
+  return {
+    id: 1,
+    name: '1 lb pizza dough',
+    text: '1 lb pizza dough',
+    unit: '',
+    note: '',
+    ...overrides,
+  };
+}
+
+/**
+One step of a recipe, using no ingredients.
+*/
+export function mealStep(overrides: Partial<MealStep> = {}): MealStep {
+  return { id: 1, text: 'Boil the pasta.', uses: [], ...overrides };
+}
+
+/**
+A recipe in full, as GET /meals/recipes/{id} sends it.
+*/
+export function mealRecipe(overrides: Partial<MealRecipe> = {}): MealRecipe {
+  return {
+    ...mealRecipeSummary(),
+    baseServings: 4,
+    ingredients: [mealIngredient()],
+    steps: [mealStep()],
+    prep: [],
+    ...overrides,
+  };
+}
+
+/**
+The recipes that are not archived.
+*/
+export function mealRecipeList(overrides: Partial<MealRecipeList> = {}): MealRecipeList {
+  return { recipes: [mealRecipeSummary()], ...overrides };
+}
+
+/**
+One thing on the grocery list, open, that the reader may not take off.
+*/
+export function mealGroceryItem(overrides: Partial<MealGroceryItem> = {}): MealGroceryItem {
+  return {
+    id: 1,
+    name: 'Milk',
+    unit: '',
+    store: '',
+    note: '',
+    isGot: false,
+    canRemove: false,
+    ...overrides,
+  };
+}
+
+/**
+The grocery list: one item, or the ones given.
+*/
+export function mealGroceryList(
+  items: readonly MealGroceryItem[] = [mealGroceryItem()],
+): MealGroceryList {
+  return { items: [...items] };
+}
+
+/**
+One thing in the house: a frozen lasagna, two left.
+*/
+export function mealStockItem(overrides: Partial<MealStockItem> = {}): MealStockItem {
+  return { id: 1, name: 'Lasagna', place: 'Freezer', count: 2, isMeal: true, ...overrides };
+}
+
+/**
+What is in the house: one thing, or the ones given.
+*/
+export function mealStockList(items: readonly MealStockItem[] = [mealStockItem()]): MealStockList {
+  return { items: [...items] };
+}
+
+// ── Movies ──────────────────────────────────────────
+
+/**
+A film for everyone with a poster, at home.
+*/
+function film(overrides: Partial<Film> = {}): Film {
+  return {
+    id: 101,
+    title: 'The Night Kite',
+    releaseDate: '2019-06-14',
+    runtimeMin: 92,
+    age: 'everyone',
+    certification: 'G',
+    posterVersion: 'a1b2c3',
+    state: 'home',
+    canAnswer: false,
+    isFriday: false,
+    ...overrides,
+  };
+}
+
+/**
+A film with its few plain lines.
+*/
+export function filmDetail(overrides: Partial<FilmDetail> = {}): FilmDetail {
+  return {
+    ...film(),
+    overview: 'A girl and her kite chase the weather over the hills.',
+    ...overrides,
+  };
+}
+
+/**
+One of Seerr's users, not yet mapped to a person.
+*/
+export function seerrUser(overrides: Partial<SeerrUser> = {}): SeerrUser {
+  return { id: 11, name: 'Living room', ...overrides };
+}
+
+/**
+One light, on, in the kitchen, that anyone at the wall may switch.
+*/
+export function houseLight(overrides: Partial<HouseLight> = {}): HouseLight {
+  return {
+    id: 'light.kitchen_ceiling',
+    name: 'Ceiling',
+    room: 'Kitchen',
+    roomId: 'kitchen',
+    isOn: true,
+    needsPin: false,
+    ...overrides,
+  };
+}
+
+/**
+A scene anyone may run.
+*/
+export function houseScene(overrides: Partial<HouseScene> = {}): HouseScene {
+  return { id: 'scene.movie', name: 'Movie night', needsPin: false, ...overrides };
+}
+
+/**
+A speaker that is playing a track.
+*/
+export function houseSpeaker(overrides: Partial<HouseSpeaker> = {}): HouseSpeaker {
+  return {
+    id: 'media_player.living_room',
+    name: 'Living room speaker',
+    room: 'Living room',
+    isPlaying: true,
+    track: 'Jingle Bell Rock',
+    artist: 'Bobby Helms',
+    volume: 40,
+    needsPin: false,
+    ...overrides,
+  };
+}
+
+/**
+A door, locked, that asks for a parent's PIN.
+*/
+export function houseDoor(overrides: Partial<HouseDoor> = {}): HouseDoor {
+  return {
+    id: 'lock.front_door',
+    name: 'Front door',
+    isLocked: true,
+    needsPin: true,
+    ...overrides,
+  };
+}
+
+/**
+A connected house: one lit kitchen, one scene, one speaker, one door, the
+garage shut, the heat at 68, nothing waiting. Pass `isConnected: false` for
+a house with no Home Assistant, as the server sends it: empty lists.
+*/
+export function house(overrides: Partial<House> = {}): House {
+  return {
+    isConnected: true,
+    lights: [
+      houseLight(),
+      houseLight({ id: 'light.kitchen_island', name: 'Island', isOn: false }),
+      houseLight({
+        id: 'light.porch',
+        name: 'Porch',
+        room: 'Porch',
+        roomId: 'porch',
+        isOn: false,
+      }),
+    ],
+    scenes: [houseScene(), houseScene({ id: 'scene.bedtime', name: 'Bedtime', needsPin: true })],
+    speakers: [houseSpeaker()],
+    cameras: [{ id: 'camera.driveway', name: 'Driveway' }],
+    signals: {
+      doors: [houseDoor()],
+      garage: { id: 'cover.garage', isOpen: false, needsPin: true },
+      thermostat: {
+        id: 'climate.house',
+        current: 67,
+        target: 68,
+        min: 50,
+        max: 90,
+        needsPin: true,
+      },
+      lightsLeftOn: 0,
+    },
+    laundry: { isWasherWaiting: false, isDryerRunning: false },
+    bins: { areOut: false },
+    isMoreForParents: false,
     ...overrides,
   };
 }

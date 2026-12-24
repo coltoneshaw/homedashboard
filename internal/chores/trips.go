@@ -23,7 +23,9 @@ const (
 	tripTodos    = "todos"
 
 	excusedSentence = "That job is excused that day."
-	overlapSentence = "They already have a trip in those days."
+	// personGoneSentence is the kit's own for a person who is not active.
+	personGoneSentence = "That person is not here any more."
+	overlapSentence    = "They already have a trip in those days."
 )
 
 // duty is who has a job on a day: its owner, a stand-in a trip handed it to,
@@ -88,11 +90,28 @@ func (a away) dutyOf(j *job, day dates.Date) duty {
 	return d
 }
 
-// awayIn loads the trips that touch from to to.
+// awayIn loads the trips that touch from to to. A job handed to a stand-in who
+// has left the family is excused: the one place that is decided, so the real
+// day, the board and the Travel week agree.
 func (s *Service) awayIn(ctx context.Context, q store.Querier, from, to dates.Date) (away, error) {
 	trips, err := listTrips(ctx, q, from, to)
 	if err != nil {
 		return nil, fmt.Errorf("chores: %w", err)
+	}
+	family, err := s.deps.DB.PeopleList(ctx, true)
+	if err != nil {
+		return nil, fmt.Errorf("chores: %w", err)
+	}
+	here := map[int64]bool{}
+	for i := range family {
+		here[family[i].ID] = true
+	}
+	for i := range trips {
+		for k := range trips[i].Jobs {
+			if id := trips[i].Jobs[k].StandInID; id != nil && !here[*id] {
+				trips[i].Jobs[k].StandInID = nil
+			}
+		}
 	}
 	return trips, nil
 }
@@ -115,33 +134,40 @@ func (d duty) handedFrom() *int64 {
 	return &from
 }
 
-// Travel returns who is away in a range of days. A trip for the family is
-// every active person.
+// Travel returns who is away in a range of days. A trip for the family is one
+// entry for the household (PersonID zero); a trip for a person is one for them.
 func (s *Service) Travel(ctx context.Context, from, to dates.Date) ([]home.Travel, error) {
 	trips, err := s.awayIn(ctx, s.deps.DB, from, to)
 	if err != nil {
 		return nil, err
 	}
-	family, err := s.deps.DB.PeopleList(ctx, true)
-	if err != nil {
-		return nil, fmt.Errorf("chores: %w", err)
-	}
-	var out []home.Travel
+	out := make([]home.Travel, 0, len(trips))
 	for i := range trips {
 		t := &trips[i]
+		who := int64(0)
 		if t.PersonID != nil {
-			out = append(out, home.Travel{PersonID: *t.PersonID, From: t.FirstDay, To: t.LastDay})
-			continue
+			who = *t.PersonID
 		}
-		for k := range family {
-			out = append(out, home.Travel{PersonID: family[k].ID, From: t.FirstDay, To: t.LastDay})
-		}
+		out = append(out, home.Travel{PersonID: who, From: t.FirstDay, To: t.LastDay})
 	}
 	return out, nil
 }
 
-// Dates contributes each trip to the calendar as an all-day entry.
-func (s *Service) Dates(ctx context.Context, from, to dates.Date, _ auth.Principal) ([]home.Event, error) {
+// Dates contributes each trip to the calendar as an all-day entry. Trips say
+// when the house will be empty, so a service token is never told of them, and
+// anyone else is told only as the parents' rule for chores.trips allows: open
+// to the family and the wall until a parent says otherwise.
+func (s *Service) Dates(ctx context.Context, from, to dates.Date, viewer auth.Principal) ([]home.Event, error) {
+	if viewer.Kind == auth.KindService {
+		return nil, nil
+	}
+	sight, err := kit.SeesAs(ctx, s.deps.DB, viewer)
+	if err != nil {
+		return nil, fmt.Errorf("chores: %w", err)
+	}
+	if !sight.Can(true, tripsThing, ID+".page") {
+		return nil, nil
+	}
 	trips, err := s.awayIn(ctx, s.deps.DB, from, to)
 	if err != nil {
 		return nil, err
@@ -182,13 +208,13 @@ func (s *Service) registerTripRoutes(api huma.API) {
 	huma.Register(api, kit.Op("add-chore-trip", http.MethodPost, "/chores/trips", "Add a trip",
 		"Chores", auth.CapParent, kit.Status(http.StatusCreated),
 		kit.Describe("Excuses or hands over the traveler's jobs for the days. 409 when they already have a trip in "+
-			"those days, 422 for a job that is not theirs or a stand-in who is the traveler."),
-		kit.Tells(eventChanged, ID, tripTodos, tripCalendar)), s.addTrip)
+			"those days, 422 (That one is someone else's.) for a job that is not the traveler's, or for a stand-in who is the traveler."),
+		kit.Tells(eventChanged, ID, tripTodos, tripCalendar, "people")), s.addTrip)
 	huma.Register(api, kit.Op("change-chore-trip", http.MethodPut, "/chores/trips/{id}", "Change a trip",
-		"Chores", auth.CapParent, kit.Tells(eventChanged, ID, tripTodos, tripCalendar)), s.changeTrip)
+		"Chores", auth.CapParent, kit.Tells(eventChanged, ID, tripTodos, tripCalendar, "people")), s.changeTrip)
 	huma.Register(api, kit.Op("remove-chore-trip", http.MethodDelete, "/chores/trips/{id}", "Remove a trip",
 		"Chores", auth.CapParent, kit.Status(http.StatusNoContent),
-		kit.Tells(eventChanged, ID, tripTodos, tripCalendar)), s.removeTrip)
+		kit.Tells(eventChanged, ID, tripTodos, tripCalendar, "people")), s.removeTrip)
 }
 
 func toWireTrip(t *trip) wire.ChoreTrip {
@@ -240,7 +266,7 @@ func (s *Service) tripFrom(ctx context.Context, in wire.ChoreTripInput) (trip, e
 	for _, tj := range in.Jobs {
 		k := slices.IndexFunc(own, func(j job) bool { return j.ID == tj.JobID })
 		if k < 0 || own[k].PersonID == nil || *own[k].PersonID != *in.PersonID {
-			return trip{}, kit.Invalid("Only the traveler's own jobs can be excused or handed over.")
+			return trip{}, kit.Invalid(kit.NotYours)
 		}
 		if seen[tj.JobID] {
 			return trip{}, kit.Invalid("Each job is named once.")

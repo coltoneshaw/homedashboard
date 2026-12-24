@@ -31,15 +31,15 @@ func TestIntegrations(t *testing.T) {
 	}
 
 	// A check on one with no settings keeps its own row.
-	changed, err := db.IntegrationChecked(ctx, "strava", "It did not answer.")
+	changed, err := db.IntegrationChecked(ctx, "strava", "It did not answer.", "unreachable", "")
 	if err != nil || !changed {
 		t.Fatalf("first check: changed %v, %v", changed, err)
 	}
 	// The same failure again is not news; coming back is.
-	if changed, err = db.IntegrationChecked(ctx, "strava", "It did not answer."); err != nil || changed {
+	if changed, err = db.IntegrationChecked(ctx, "strava", "It did not answer.", "unreachable", ""); err != nil || changed {
 		t.Fatalf("same failure again: changed %v, %v", changed, err)
 	}
-	if changed, err = db.IntegrationChecked(ctx, "strava", ""); err != nil || !changed {
+	if changed, err = db.IntegrationChecked(ctx, "strava", "", "", ""); err != nil || !changed {
 		t.Fatalf("back up: changed %v, %v", changed, err)
 	}
 	strava, err := db.Integration(ctx, "strava")
@@ -47,12 +47,33 @@ func TestIntegrations(t *testing.T) {
 		t.Fatalf("after it came back: %+v, %v", strava, err)
 	}
 	// A later failure keeps when it last answered.
-	if _, err = db.IntegrationChecked(ctx, "strava", strings.Repeat("x", 400)); err != nil {
+	if _, err = db.IntegrationChecked(ctx, "strava", strings.Repeat("x", 400), "unreachable", ""); err != nil {
 		t.Fatal(err)
 	}
 	strava, err = db.Integration(ctx, "strava")
 	if err != nil || strava.OKAt == nil || len(strava.Failure) != 300 {
 		t.Fatalf("failing after working: ok at %v, failure of %d, %v", strava.OKAt, len(strava.Failure), err)
+	}
+
+	// A choice to wait for is a state, not a failure: nothing counts as
+	// failed, a later answer or a change of settings forgets it.
+	changed, err = db.IntegrationNeeds(ctx, "strava", "club", "Pick which club to use.")
+	if err != nil || !changed {
+		t.Fatalf("a choice to make: changed %v, %v", changed, err)
+	}
+	if changed, err = db.IntegrationNeeds(ctx, "strava", "club", "Pick which club to use."); err != nil || changed {
+		t.Fatalf("the same choice again: changed %v, %v", changed, err)
+	}
+	strava, err = db.Integration(ctx, "strava")
+	if err != nil || strava.NeedsField != "club" || strava.NeedsMessage != "Pick which club to use." ||
+		strava.Failure != "" || strava.Failures != 0 || strava.FailureKind != "" || strava.OKAt == nil {
+		t.Fatalf("waiting for a choice: %+v, %v", strava, err)
+	}
+	if changed, err = db.IntegrationChecked(ctx, "strava", "", "", ""); err != nil || !changed {
+		t.Fatalf("answered after the choice: changed %v, %v", changed, err)
+	}
+	if strava, err = db.Integration(ctx, "strava"); err != nil || strava.NeedsField != "" {
+		t.Fatalf("the choice after an answer: %+v, %v", strava, err)
 	}
 
 	// Setting it up forgets what was learned with the old settings.

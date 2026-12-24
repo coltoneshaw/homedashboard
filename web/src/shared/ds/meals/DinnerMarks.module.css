@@ -1,0 +1,14 @@
+/* Words wrap to a second line rather than being cut. */
+.marks {
+  column-gap: var(--mantine-spacing-sm);
+  row-gap: 0;
+}
+
+.step {
+  composes: press from '../internal/press.module.css';
+  cursor: pointer;
+}
+
+.done {
+  text-decoration: line-through;
+}

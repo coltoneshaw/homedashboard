@@ -5,7 +5,7 @@ import (
 	"testing"
 )
 
-// mondayAndWednesday is Finn's class: a habit on Monday and Wednesday from
+// mondayAndWednesday is Fi's class: a habit on Monday and Wednesday from
 // Monday 4 January 2027. Its target is its two days, whatever the track holds.
 func mondayAndWednesday() Definition {
 	return Definition{
@@ -38,7 +38,7 @@ func TestThreeTimesAWeekAndFixedDays(t *testing.T) {
 	runCases(t, fixedDayEdges())
 }
 
-// groupC is group C's cases: the first table, then Finn's class.
+// groupC is group C's cases: the first table, then Fi's class.
 func groupC() []scoreCase {
 	weekOneThree := ticksOn("2027-01-05", "2027-01-06", "2027-01-08")
 	weekTwoTwo := append(slices.Clone(weekOneThree), ticksOn("2027-01-12", "2027-01-14")...)
@@ -118,15 +118,17 @@ func fixedDayEdges() []scoreCase {
 			// A tick on a day that is not scheduled does not start it.
 			{on: "2027-01-11", entries: ticksOn("2027-01-05"), want: []check{due("0"), health(NoHealth, ReasonNotStarted)}},
 		}},
-		// Started on a Wednesday: the first week holds one scheduled day.
+		// Started on a Wednesday: the first week still asks for both its
+		// scheduled days, and only Wednesday can come due.
 		{
 			name: "a week clipped by the start", def: with(mondayAndWednesday(), func(d *Definition) { d.StartOn = day("2027-01-06") }), trk: target("2"),
-			moments: at("2027-01-07", nil, of("1"), due("1"), health(Push, ReasonNone), runningIn("2027-01-06", "2027-01-10"), noAsk),
+			moments: at("2027-01-07", nil, of("2"), due("1"), health(Push, ReasonNone), runningIn("2027-01-06", "2027-01-10"), noAsk),
 		},
-		// Ends on a Monday: past it there is no running week and no ask.
+		// Ends on a Monday: past it there is no running week and no ask. The
+		// last week still asks for both its scheduled days.
 		{name: "past its end date", def: with(mondayAndWednesday(), func(d *Definition) { d.DueOn = day("2027-01-11") }), trk: target("2"), moments: []moment{
-			{on: "2027-01-11", entries: weekOne(), want: []check{of("1"), running("0", "1"), ask("1", "2027-01-11")}},
-			{on: "2027-01-20", entries: weekOne(), want: []check{of("1"), due("1"), health(Push, ReasonNone), noRunning, noAsk}},
+			{on: "2027-01-11", entries: weekOne(), want: []check{of("2"), running("0", "2"), ask("1", "2027-01-11")}},
+			{on: "2027-01-20", entries: weekOne(), want: []check{of("2"), due("1"), health(Push, ReasonNone), noRunning, noAsk}},
 		}},
 		{
 			name: "a week with every scheduled day skipped", def: mondayAndWednesday(), trk: target("2"),
@@ -175,8 +177,8 @@ func eachOneCases() []scoreCase {
 			{on: "2027-04-01", want: []check{family(FamilyAddsUp), due("0"), health(NoHealth, ReasonNotStarted), ask("1", "2027-04-01"), share("1")}},
 			{on: "2027-04-02", want: []check{due("1"), short(1000), health(Push, ReasonNone)}},
 			{on: "2027-07-02", want: []check{due("2"), short(2000), health(Behind, ReasonNone), duePerMille(500)}},
-			{on: "2027-07-02", entries: trip, want: []check{due("2"), done("1"), of("4"), perMilleIs(250), short(1000), health(Push, ReasonNone), ask("1", "2027-07-01"), noRunning}},
-			{on: "2027-10-01", entries: trip, want: []check{due("3"), health(Behind, ReasonNone), ask("1", "2027-07-01")}},
+			{on: "2027-07-02", entries: trip, want: []check{due("2"), done("1"), of("4"), perMilleIs(250), short(1000), health(Push, ReasonNone), ask("1", "2027-07-02"), noRunning}},
+			{on: "2027-10-01", entries: trip, want: []check{due("3"), health(Behind, ReasonNone), ask("1", "2027-10-01")}},
 			{on: "2027-12-31", entries: trip, want: []check{due("3")}},
 			{on: "2028-01-01", entries: trip, want: []check{due("4"), health(Behind, ReasonOverdue)}},
 			{on: "2027-10-01", entries: []Entry{add("2027-02-14", "4")}, want: []check{health(OnTrack, ReasonReached), reached(true), noAsk}},
@@ -215,7 +217,7 @@ func eachOneCases() []scoreCase {
 			name: "an amount is so many steps of the unit", trk: target("2.5"),
 			def: with(yearOfTrips(), func(d *Definition) { d.Step = q("0.5") }),
 			moments: at("2027-12-01", []Entry{add("2027-05-05", "1.2")},
-				due("2"), share("0.5"), done("1.2"), short(2000), health(Behind, ReasonNone), ask("0.5", "2027-08-07")),
+				due("2"), share("0.5"), done("1.2"), short(2000), health(Behind, ReasonNone), ask("0.5", "2027-12-01")),
 		},
 		// More items than days, six over three: three come due at the end of
 		// the first day, two at the end of the second, the last on the third.
@@ -232,7 +234,7 @@ func eachOneCases() []scoreCase {
 			name: "a level by each one", trk: Track{HasTarget: true, Start: q("1000"), Target: q("1004")},
 			def: with(yearOfTrips(), func(d *Definition) { d.Shape, d.Direction, d.Counting, d.Aggregate = ShapeLevel, "", "", Latest }),
 			moments: at("2027-07-02", []Entry{add("2027-02-14", "1001")},
-				current("1001"), done("1"), of("4"), due("2"), health(Push, ReasonNone), ask("1", "2027-07-01")),
+				current("1001"), done("1"), of("4"), due("2"), health(Push, ReasonNone), ask("1", "2027-07-02")),
 		},
 	}
 	return cases

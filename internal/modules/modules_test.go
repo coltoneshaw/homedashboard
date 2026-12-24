@@ -23,11 +23,13 @@ import (
 	"github.com/coltoneshaw/homedashboard/internal/events"
 	"github.com/coltoneshaw/homedashboard/internal/example"
 	"github.com/coltoneshaw/homedashboard/internal/home"
+	"github.com/coltoneshaw/homedashboard/internal/kit"
 	"github.com/coltoneshaw/homedashboard/internal/modules"
 	"github.com/coltoneshaw/homedashboard/internal/quantity"
 	"github.com/coltoneshaw/homedashboard/internal/seed"
 	"github.com/coltoneshaw/homedashboard/internal/store"
 	"github.com/coltoneshaw/homedashboard/internal/storetest"
+	"github.com/coltoneshaw/homedashboard/internal/wire"
 	"github.com/coltoneshaw/homedashboard/internal/worker"
 )
 
@@ -88,6 +90,48 @@ func TestThePagesMatchTheFrontend(t *testing.T) {
 				t.Errorf("%s: %s is listed before %s", m.ID, thing.ID, thing.Parent)
 			}
 		}
+	}
+}
+
+// A board item's widget must match the pattern on wire.BoardItem (the
+// database holds the same one), so a widget whose id does not fit can never be
+// arranged or saved. The pattern is read from the wire type's tag.
+func TestEveryWidgetIDFitsABoardItem(t *testing.T) {
+	t.Parallel()
+	field, ok := reflect.TypeOf(wire.BoardItem{}).FieldByName("Widget")
+	if !ok {
+		t.Fatal("wire.BoardItem has no Widget field")
+	}
+	pattern, err := regexp.Compile(field.Tag.Get("pattern"))
+	if err != nil || field.Tag.Get("pattern") == "" {
+		t.Fatalf("the Widget pattern: %q: %v", field.Tag.Get("pattern"), err)
+	}
+	raw, err := os.ReadFile("../../docs/catalogue.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var catalogue struct {
+		Modules []struct {
+			ID      string `json:"id"`
+			Widgets []struct {
+				ID string `json:"id"`
+			} `json:"widgets"`
+		} `json:"modules"`
+	}
+	if err := json.Unmarshal(raw, &catalogue); err != nil {
+		t.Fatal(err)
+	}
+	seen := 0
+	for _, m := range catalogue.Modules {
+		for _, w := range m.Widgets {
+			seen++
+			if !pattern.MatchString(w.ID) {
+				t.Errorf("%s: the widget id %q does not fit %s", m.ID, w.ID, pattern)
+			}
+		}
+	}
+	if seen == 0 {
+		t.Error("the catalogue lists no widgets")
 	}
 }
 
@@ -228,7 +272,7 @@ func (pets) Key() string { return "pet" }
 
 func (pets) Todos(context.Context, home.TodoQuery) ([]home.Todo, error) { return nil, nil }
 
-func (pets) SetDone(context.Context, string, dates.Date, bool, auth.Principal) (home.TodoChange, error) {
+func (pets) SetDone(context.Context, string, dates.Date, bool, auth.Principal, int64) (home.TodoChange, error) {
 	return home.TodoChange{}, nil
 }
 
@@ -279,7 +323,7 @@ func TestAServiceBringsWhatItImplements(t *testing.T) {
 	if offers[0].Module != "" {
 		t.Errorf("the service's own offer was given the module %q", offers[0].Module)
 	}
-	if jobs := registry.Jobs(); len(jobs) != 3 || jobs[2].Name != "feed the pets" {
+	if jobs := registry.Jobs(); len(jobs) != 4 || jobs[3].Name != "feed the pets" {
 		t.Errorf("jobs: %+v", jobs)
 	}
 	steps := registry.SeedSteps()
@@ -518,5 +562,115 @@ func TestStandInsAreTheOnesIntegrationsCarry(t *testing.T) {
 		if len(in.Secrets) == 0 || len(in.Routes) == 0 {
 			t.Errorf("%s: a stand-in with no secrets or no routes would send the real ones", in.Key)
 		}
+	}
+}
+
+// PagesFor sends a page marked ParentsOrWallOnly to a parent and the bare wall, on a core
+// module as on any other, and every other page as it always did.
+func TestPagesForParentsOrWallOnly(t *testing.T) {
+	t.Parallel()
+	db := storetest.Open(t)
+	m := modules.Module{ID: "x", Name: "X", Core: true, Pages: []modules.Page{{Path: "/x"}, {Path: "/x/admin/*", ParentsOrWallOnly: true}}}
+	open := modules.Module{ID: "y", Name: "Y", Pages: []modules.Page{{Path: "/y", ParentsOrWallOnly: true}, {Path: "/y/more"}}}
+	tests := []struct {
+		name   string
+		module modules.Module
+		viewer auth.Principal
+		want   []string
+	}{
+		{"a parent, core", m, auth.Principal{Kind: auth.KindPIN, Role: auth.RoleParent}, []string{"/x", "/x/admin/*"}},
+		{"an admin token, core", m, auth.Principal{Kind: auth.KindService, Scope: auth.ScopeAdmin}, []string{"/x", "/x/admin/*"}},
+		{"a kid, core", m, auth.Principal{Kind: auth.KindPIN, PersonID: 1, Role: auth.RoleKid}, []string{"/x"}},
+		{"the wall, core", m, auth.Principal{Kind: auth.KindDevice, DeviceID: 1}, []string{"/x", "/x/admin/*"}},
+		{"a read token, core", m, auth.Principal{Kind: auth.KindService, Scope: auth.ScopeRead}, []string{"/x"}},
+		{"a parent, switchable", open, auth.Principal{Kind: auth.KindSSO, Role: auth.RoleParent}, []string{"/y", "/y/more"}},
+		{"the wall, switchable", open, auth.Principal{Kind: auth.KindDevice, DeviceID: 1}, []string{"/y", "/y/more"}},
+		{"a kid, switchable", open, auth.Principal{Kind: auth.KindPIN, PersonID: 1, Role: auth.RoleKid}, []string{"/y/more"}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			sight, err := kit.SeesAs(t.Context(), db, tt.viewer)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if got := tt.module.PagesFor(sight); !slices.Equal(got, tt.want) {
+				t.Errorf("pages %v, want %v", got, tt.want)
+			}
+		})
+	}
+}
+
+// Every secret an integration declares has a name the environment and the
+// typed-key route take, and a label Admin shows a person beside it.
+func TestEverySecretHasANameAndALabel(t *testing.T) {
+	t.Parallel()
+	deps := home.Deps{}
+	integrations := modules.New(deps).Deps().Src.Integrations
+	integrations = append(integrations, example.New(deps).Integrations()...)
+	for _, in := range integrations {
+		seen := map[string]bool{}
+		for _, secret := range in.Secrets {
+			switch {
+			case !secretName.MatchString(secret.Name):
+				t.Errorf("%s: secret %q is not upper-case words joined by underscores", in.Key, secret.Name)
+			case strings.TrimSpace(secret.Label) == "":
+				t.Errorf("%s: secret %s has no label", in.Key, secret.Name)
+			case seen[secret.Name]:
+				t.Errorf("%s: secret %s is declared twice", in.Key, secret.Name)
+			}
+			seen[secret.Name] = true
+		}
+	}
+}
+
+// secretName is the pattern of the typed-key route's {name}.
+var secretName = regexp.MustCompile(`^[A-Z][A-Z0-9_]{0,39}$`)
+
+// The settings a module sends every reader are a short, declared list, and
+// each key on it is one the module keeps: a key that is misspelled or gone
+// would be a promise about nothing. A module's settings are read and written
+// by its <name>Settings.ts on the frontend.
+func TestEveryOpenSettingIsOneTheModuleKeeps(t *testing.T) {
+	t.Parallel()
+	all := modules.New(home.Deps{}).All()
+	for i := range all {
+		m := &all[i]
+		if slices.Contains(m.OpenSettings, "") || len(slices.Compact(slices.Sorted(slices.Values(m.OpenSettings)))) != len(m.OpenSettings) {
+			t.Errorf("%s: a setting is empty or listed twice: %v", m.ID, m.OpenSettings)
+		}
+		for _, key := range m.OpenSettings {
+			t.Run(m.ID+"/"+key, func(t *testing.T) {
+				t.Parallel()
+				everySettings, err := filepath.Glob("../../web/src/modules/*/*Settings.ts")
+				var files []string
+				for _, path := range everySettings {
+					if filepath.Base(filepath.Dir(path)) == m.ID {
+						files = append(files, path)
+					}
+				}
+				found := false
+				for _, path := range files {
+					src, err := os.ReadFile(path)
+					if err != nil {
+						t.Fatal(err)
+					}
+					found = found || strings.Contains(string(src), key)
+				}
+				if err != nil || !found {
+					t.Fatalf("%s: no <name>Settings.ts of the module names %q (%v)", m.ID, key, err)
+				}
+			})
+		}
+	}
+}
+
+// A module that lists nothing sends no setting to anyone but a parent, and
+// Idle's album, a thing a parent can hide, is never listed.
+func TestIdleKeepsItsSettingsClosed(t *testing.T) {
+	t.Parallel()
+	idle, ok := modules.New(home.Deps{}).Find("idle")
+	if !ok || len(idle.OpenSettings) != 0 {
+		t.Fatalf("idle lists %v as everyone's", idle.OpenSettings)
 	}
 }

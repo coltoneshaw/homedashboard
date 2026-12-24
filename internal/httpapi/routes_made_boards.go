@@ -6,7 +6,6 @@ import (
 	"net/http"
 	"strconv"
 	"strings"
-	"unicode"
 	"unicode/utf8"
 
 	"github.com/danielgtaylor/huma/v2"
@@ -109,19 +108,16 @@ func (s *Server) listMadeBoards(ctx context.Context, _ *struct{}) (*madeBoardsOu
 	return &madeBoardsOutput{Body: out}, nil
 }
 
-// cleanBoardName trims a name and says why it will not do.
+// cleanBoardName makes a name one plain line and says why it will not do:
+// control and format characters (line breaks, NUL, bidi overrides, zero
+// width) are dropped before the name is trimmed and its length checked.
 func cleanBoardName(name string) (string, error) {
-	name = strings.TrimSpace(name)
+	name = kit.PlainText(name)
 	if name == "" {
-		return "", huma.Error422UnprocessableEntity("Give the board a name")
+		return "", kit.Invalid("Give the board a name")
 	}
 	if utf8.RuneCountInString(name) > maxBoardName {
-		return "", huma.Error422UnprocessableEntity("A board's name can be at most " + strconv.Itoa(maxBoardName) + " characters")
-	}
-	for _, r := range name {
-		if unicode.IsControl(r) {
-			return "", huma.Error422UnprocessableEntity("A board's name cannot have line breaks or control characters in it")
-		}
+		return "", kit.Invalid("A board's name can be at most " + strconv.Itoa(maxBoardName) + " characters")
 	}
 	return name, nil
 }
@@ -130,7 +126,9 @@ func cleanBoardName(name string) (string, error) {
 // person's page, Admin and every module's id and page.
 func (s *Server) reservedBoardKeys() map[string]bool {
 	out := map[string]bool{"today": true, "me": true, "admin": true, "boards": true, "design": true}
-	for _, m := range s.mods.All() {
+	all := s.mods.All()
+	for i := range all {
+		m := &all[i]
 		out[m.ID] = true
 		for _, p := range m.Pages {
 			seg := strings.SplitN(strings.TrimPrefix(p.Path, "/"), "/", 2)[0]
@@ -165,6 +163,10 @@ func slugBoardKey(name string) string {
 	return key
 }
 
+// nameTaken is the sentence for a name another made board has, with the name
+// as the parent typed it, cleaned.
+func nameTaken(name string) string { return "There is already a board called " + name + "." }
+
 func (s *Server) makeBoard(ctx context.Context, in *struct{ Body wire.MadeBoardInput }) (*madeBoardOutput, error) {
 	name, err := cleanBoardName(in.Body.Name)
 	if err != nil {
@@ -184,6 +186,9 @@ func (s *Server) makeBoard(ctx context.Context, in *struct{ Body wire.MadeBoardI
 			continue
 		}
 		b, err := s.db.MadeBoardCreate(ctx, key, name, by, madeBoardThing(key), in.Body.Everyone)
+		if errors.Is(err, store.ErrNameTaken) {
+			return nil, kit.Fail(ctx, s.log, kit.When(err, store.ErrNameTaken, nameTaken(name)))
+		}
 		if errors.Is(err, store.ErrConflict) {
 			continue
 		}
@@ -192,7 +197,7 @@ func (s *Server) makeBoard(ctx context.Context, in *struct{ Body wire.MadeBoardI
 		}
 		return &madeBoardOutput{Body: toWireMadeBoard(b)}, nil
 	}
-	return nil, kit.Fail(ctx, s.log, home.Refused{Msg: "There is already a board with that name. Try another"})
+	return nil, kit.Fail(ctx, s.log, home.Refused{Msg: "Too many boards have a name like that. Pick a different name."})
 }
 
 // madeBoardKey names the board in the path.
@@ -219,6 +224,7 @@ func (s *Server) renameBoard(ctx context.Context, in *renameBoardInput) (*madeBo
 		return nil, err
 	}
 	b, err := s.db.MadeBoardRename(ctx, in.Key, name)
+	err = kit.When(err, store.ErrNameTaken, nameTaken(name))
 	if err != nil {
 		return nil, kit.Fail(ctx, s.log, err)
 	}

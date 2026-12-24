@@ -14,6 +14,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"math"
 	"net/http"
 	"regexp"
 	"slices"
@@ -130,12 +131,12 @@ func (s *Service) Routes(api huma.API) {
 		"Headlines for the news tile", "News", auth.CapWall,
 		kit.Describe("The newest headlines of the feed the tile names, or the module's default. Answers "+
 			"connected false, and no headlines, when no news source is set up. Reads are cached for ten "+
-			"minutes, and the last answer is sent (stale true) while the source is down. No provider is named.")), s.getHeadlines)
+			"minutes, and the last answer is sent (stale true) while the source is down. No provider is named."), kit.SameForEveryone()), s.getHeadlines)
 	huma.Register(api, kit.Op("get-stock-quotes", http.MethodGet, "/stocks/quotes",
 		"Prices for the stocks tile", "Stocks", auth.CapWall,
 		kit.Describe("Today's price, change and line for each symbol the tile names (comma separated), or "+
 			"the module's default symbols. Answers connected false when no price source is set up. Cached for "+
-			"a minute, and the last answer is sent (stale true) while the source is down.")), s.getQuotes)
+			"a minute, and the last answer is sent (stale true) while the source is down."), kit.SameForEveryone()), s.getQuotes)
 }
 
 type headlinesInput struct {
@@ -289,15 +290,10 @@ func cleanSymbols(in []string) ([]string, error) {
 	return out, nil
 }
 
+// round is v to so many decimal places, halves away from zero.
 func round(v float64, places int) float64 {
-	p := 1.0
-	for range places {
-		p *= 10
-	}
-	if v < 0 {
-		return float64(int(v*p-0.5)) / p
-	}
-	return float64(int(v*p+0.5)) / p
+	p := math.Pow10(places)
+	return math.Round(v*p) / p
 }
 
 // pickNews finds the provider to ask: the sample when it is on, else the

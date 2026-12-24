@@ -4,8 +4,12 @@ error handling has one shape: a non-2xx answer becomes an ApiError carrying
 the status and the server's own explanation.
 */
 
+import { isActive } from './activity';
+import { isOpenWhileLeaving } from './leaving';
 import { throughLock } from './lock';
-import type { Routes } from './routes';
+import { throughParent } from './parentPin';
+import type { JsonRoute, Routes } from './routes';
+import { noteAnswer } from './sameAnswer';
 
 export const API_PREFIX = '/api/v1';
 
@@ -16,6 +20,37 @@ const LOCKED = 423;
 
 const NO_CONTENT = 204;
 
+const UNAUTHORIZED = 401;
+const FORBIDDEN = 403;
+const TOO_MANY = 429;
+
+/**
+The header a parent's PIN rides in, on one write only (docs/api.md, "A
+parent's PIN on the pad").
+*/
+const PARENT_PIN = 'X-Parent-Pin';
+
+/**
+Says a request is the person at the screen using it (`./activity`): the
+server counts it toward a PIN session's idle time.
+*/
+const ACTIVE = 'X-HD-Active';
+
+/**
+The problem type of a 403 that a parent's PIN would undo.
+*/
+const PARENT_NEEDED = 'parent_needed';
+
+const READS = new Set(['GET', 'HEAD', 'OPTIONS']);
+
+/**
+Signing in and out, setup, enrolling and claiming a screen count their own
+credentials, so a parent's PIN never goes with them.
+*/
+const OWN_CREDENTIALS = /^\/(?:session|devices\/claims)(?:[/?]|$)/;
+
+const SCREEN_LOCK = /^\/session\/lock(?:\?|$)/;
+
 export class ApiError extends Error {
   readonly status: number;
 
@@ -24,11 +59,18 @@ export class ApiError extends Error {
   */
   readonly retryAfterSeconds?: number;
 
-  constructor(status: number, message: string, retryAfterSeconds?: number) {
+  /**
+  The problem type the server named, when it named one: `recipe_changed`, `parent_needed`.
+  A screen that acts on a kind of refusal reads this, never the sentence.
+  */
+  readonly problemType?: string;
+
+  constructor(status: number, message: string, retryAfterSeconds?: number, problemType?: string) {
     super(message);
     this.name = 'ApiError';
     this.status = status;
     if (retryAfterSeconds !== undefined) this.retryAfterSeconds = retryAfterSeconds;
+    if (problemType !== undefined) this.problemType = problemType;
   }
 }
 
@@ -36,6 +78,7 @@ export class ApiError extends Error {
 The RFC 9457 problem document huma answers errors with.
 */
 interface Problem {
+  type?: string;
   title?: string;
   detail?: string;
   errors?: { message?: string; location?: string }[];
@@ -65,31 +108,120 @@ async function problemMessage(response: Response): Promise<string> {
 }
 
 /**
+The problem type a refusal names, if it names one.
+*/
+async function problemTypeOf(response: Response): Promise<string | undefined> {
+  try {
+    const body: unknown = await response.json();
+    return isProblem(body) ? body.type : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+/**
 A Retry-After header as whole seconds. Only the seconds form is read.
 */
 function secondsToWait(header: string | null): number | undefined {
   return header === null || !/^\d+$/.test(header.trim()) ? undefined : Number(header);
 }
 
-async function send(method: string, path: string, body?: unknown): Promise<Response> {
-  const headers: Record<string, string> = { Accept: 'application/json' };
-  const init: RequestInit = { method, headers };
-  if (body !== undefined) {
-    headers['Content-Type'] = 'application/json';
-    init.body = JSON.stringify(body);
+/**
+True for a write a parent's PIN may go with: never a read, and never a
+request that carries credentials of its own. `/session/lock` is a parent's
+write like any other.
+*/
+function canCarryParentPin(method: string, path: string): boolean {
+  return !READS.has(method) && (SCREEN_LOCK.test(path) || !OWN_CREDENTIALS.test(path));
+}
+
+/**
+True for a 403 whose problem type says a parent would be let through.
+*/
+async function isParentNeeded(response: Response): Promise<boolean> {
+  if (response.status !== FORBIDDEN) return false;
+  try {
+    const body: unknown = await response.clone().json();
+    return isProblem(body) && body.type === PARENT_NEEDED;
+  } catch {
+    return false;
   }
-  const attempt = () => fetch(`${API_PREFIX}${path}`, init);
+}
+
+/**
+Asks for a parent's PIN and sends the write again with it, once per PIN
+typed. A wrong PIN, or one that is not a parent's, shows the server's
+sentence on the pad for another try; a screen that takes no PIN for a while
+shows its sentence and takes no more. The answer is the write's own once a
+PIN let it through, or the first refusal, unchanged, when nobody got
+through.
+*/
+async function asParent(
+  write: (pin: string) => Promise<Response>,
+  refused: Response,
+): Promise<Response> {
+  let answer: Response | undefined;
+  let failure: { error: unknown } | undefined;
+  await throughParent(async (pin) => {
+    let response: Response;
+    try {
+      response = await write(pin);
+    } catch (error: unknown) {
+      failure = { error };
+      return { outcome: 'done' };
+    }
+    if (response.status === UNAUTHORIZED || response.status === FORBIDDEN) {
+      return { outcome: 'again', sentence: await problemMessage(response) };
+    }
+    if (response.status === TOO_MANY) {
+      return { outcome: 'stop', sentence: await problemMessage(response) };
+    }
+    answer = response;
+    return { outcome: 'done' };
+  });
+  if (failure) throw failure.error;
+  return answer ?? refused;
+}
+
+async function send(
+  method: string,
+  path: string,
+  body: unknown,
+  isPersons: boolean,
+  willAsk: boolean,
+  signal?: AbortSignal,
+): Promise<Response> {
+  // Each request gets headers of its own, so a PIN goes with one request only.
+  const request = (pin?: string) => {
+    const headers: Record<string, string> = { Accept: 'application/json' };
+    const init: RequestInit = { method, headers, ...(signal && { signal }) };
+    if (body !== undefined) {
+      headers['Content-Type'] = 'application/json';
+      init.body = JSON.stringify(body);
+    }
+    if (pin !== undefined) headers[PARENT_PIN] = pin;
+    // Sent just after a tap or key: the person is using the screen.
+    if (isPersons) headers[ACTIVE] = '1';
+    return fetch(`${API_PREFIX}${path}`, init);
+  };
+  const attempt = () => request();
   let response = await attempt();
-  if (response.status === LOCKED) {
+  if (willAsk && response.status === LOCKED) {
     // Kid lock: ask for a parent's PIN and make the change again with it.
     const again = await throughLock(attempt);
     if (again.isOpen) response = again.value;
   }
+  if (willAsk && canCarryParentPin(method, path) && (await isParentNeeded(response))) {
+    // Only a parent may: ask for a parent's PIN and send this one write with it.
+    response = await asParent(request, response);
+  }
   if (!response.ok) {
+    const problemType = await problemTypeOf(response.clone());
     throw new ApiError(
       response.status,
       await problemMessage(response),
       secondsToWait(response.headers.get('Retry-After')),
+      problemType,
     );
   }
   return response;
@@ -98,7 +230,7 @@ async function send(method: string, path: string, body?: unknown): Promise<Respo
 /**
 A route of the API, as "METHOD /path": the keys of the generated table.
 */
-export type Route = keyof Routes;
+export type Route = JsonRoute;
 
 /**
 What a route takes: the parts of its path, its query and its body.
@@ -157,15 +289,33 @@ export function api<R extends Route>(
 
 /**
 `api` for a caller that has already checked what the route takes, and holds
-it as one value: `useChange`. Anything else calls `api`.
+it as one value (`useChange`), or that needs `options` (the session read,
+with a `signal`). Anything else calls `api`.
+
+`willAsk: false` is for a write nobody asked for, such as marking a log seen:
+a 423 or a `parent_needed` 403 is thrown as it is and never brings up a PIN pad.
+`signal` calls the request off (a read that has waited too long).
 */
 export async function call<R extends Route>(
   route: R,
   input: RouteInput<R> | undefined,
+  options: { willAsk?: boolean; signal?: AbortSignal } = {},
 ): Promise<Routes[R]['response']> {
+  // A sign-out on its way: the screen is a bare wall and asks nothing else. A
+  // screen sees this only after a touch found the server away (photos cover
+  // it otherwise), so it says what it says then.
+  if (!isOpenWhileLeaving(route)) throw new ApiError(0, 'The server cannot be reached.');
   const [method = 'GET', template = ''] = route.split(' ', 2);
   const sent: Sent = input ?? {};
-  const response = await send(method, urlOf(template, sent), sent.body);
+  const response = await send(
+    method,
+    urlOf(template, sent),
+    sent.body,
+    isActive(route),
+    options.willAsk ?? true,
+    options.signal,
+  );
   const answer: unknown = response.status === NO_CONTENT ? undefined : await response.json();
+  noteAnswer(route, answer);
   return answer as Routes[R]['response'];
 }

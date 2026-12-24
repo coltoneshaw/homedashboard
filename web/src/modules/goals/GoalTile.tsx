@@ -1,7 +1,7 @@
 import { Stack } from '@mantine/core';
 import { useFamily, useFrame, useOpenSheet, WidgetTile } from '@/shared/board';
 import type { WidgetProperties } from '@/shared/board';
-import type { Goal, GoalDetail, GoalEntry, GoalTrack } from '@/lib/wire';
+import type { Goal, GoalDetail, GoalEntry, GoalStep, GoalTrack } from '@/lib/wire';
 import { QueryState } from '@/shared/ui/QueryState';
 import { shortDay } from '@/lib/dates';
 import { MarkRow, Text } from '@/shared/ds';
@@ -9,10 +9,12 @@ import type { TileSize } from '@/shared/ds';
 import { useGoalEntries } from './api/useGoalEntries';
 import { useGoalSeries } from './api/useGoalSeries';
 import { GOAL_SHEET } from './goalsBoard';
+import { Fit } from './Fit';
 import { GoalCardContent } from './parts/GoalCard';
 import { GoalDrawing } from './parts/GoalDrawing';
 import { GoalStatus } from './parts/GoalStatus';
-import { trackOf } from './parts/trackOf';
+import { StepLines } from './parts/StepLines';
+import { trackOrBare } from './parts/trackOf';
 import { useGoalLog } from './parts/useGoalLog';
 
 /**
@@ -39,6 +41,10 @@ interface GoalTileViewProperties {
   */
   entries?: readonly GoalEntry[];
   /**
+  The steps of a checklist goal, drawn in place of a picture.
+  */
+  steps?: readonly GoalStep[];
+  /**
   Logging on it, left out in the gallery.
   */
   log?: ReturnType<typeof useGoalLog>;
@@ -54,13 +60,36 @@ and the streak; 2x1 adds the days of the window and what is still asked;
 2x2 adds the last windows, the last entries and the best streak. Also what
 the gallery shows, with made-up content.
 */
-function GoalTileView({ goal, track, size, entries = [], log, onOpen }: GoalTileViewProperties) {
+function GoalTileView({
+  goal,
+  track,
+  size,
+  steps,
+  entries = [],
+  log,
+  onOpen,
+}: GoalTileViewProperties) {
   const { people } = useFamily();
   const owners = people.filter((person) => goal.ownerIds.includes(person.id));
   const [only] = owners;
   const display = displayFor(goal, size);
   const streak = track.streak;
   const marks = track.record?.marks ?? [];
+  // How many levels a bigger tile can give way by.
+  const biggest = size === '2x2' ? 3 : 2;
+  // The steps of a checklist, or the goal's drawing, filling what is left of a small tile.
+  const picture = (isFilling: boolean) =>
+    steps ? (
+      <StepLines steps={steps} {...(onOpen ? { onMore: onOpen } : {})} />
+    ) : (
+      <GoalDrawing
+        goal={goal}
+        track={track}
+        isFilling={isFilling}
+        {...(display ? { display } : {})}
+        {...(only && owners.length === 1 ? { color: only.color } : {})}
+      />
+    );
   return (
     <WidgetTile
       label={goal.containerPath.at(-1)?.name ?? ''}
@@ -69,67 +98,94 @@ function GoalTileView({ goal, track, size, entries = [], log, onOpen }: GoalTile
       status={<GoalStatus track={track} />}
       {...(log?.action ? { actions: [log.action] } : {})}
     >
-      <GoalCardContent
-        title={goal.title}
-        owners={owners}
-        {...(size === '1x1' || display ? {} : { standing: track.standing })}
-        {...(onOpen ? { onOpen } : {})}
-      >
-        <GoalDrawing
-          goal={goal}
-          track={track}
-          isFilling={size === '1x1'}
-          {...(display ? { display } : {})}
-          {...(only && owners.length === 1 ? { color: only.color } : {})}
-        />
-      </GoalCardContent>
-      {size === '1x1' && streak ? (
-        <Text size="sm" tone="quiet">
-          {streak.label}
-        </Text>
-      ) : null}
-      {size === '1x1' ? null : (
-        <Stack gap="xs">
-          {display ? <Text size="sm">{track.standing}</Text> : null}
-          {track.ask ? (
-            <Text size="sm" tone="quiet">
-              {track.ask.short}
-            </Text>
-          ) : null}
-          {streak ? (
-            <Text size="sm" tone="quiet">
-              {`${streak.label}, best ${String(streak.best)}`}
-            </Text>
-          ) : null}
-        </Stack>
+      {size === '1x1' ? (
+        // A small tile drops its streak when there is no room for it; the
+        // drawing fills what is left and shrinks with it. When even its least
+        // would be cut, the goal's number says where it stands in one line,
+        // and last the title holds to one line (the tile opens it whole).
+        <Fit max={3}>
+          {(level) => (
+            <Stack gap="sm" flex="1 0 auto" miw={0}>
+              <GoalCardContent
+                title={goal.title}
+                owners={owners}
+                isTitleShort={level === 0}
+                {...(onOpen ? { onOpen } : {})}
+              >
+                {level >= 2 ? picture(true) : <Text kind="strong">{track.standing}</Text>}
+              </GoalCardContent>
+              {streak && level >= 3 && streak.count > 0 ? (
+                <Text size="sm" tone="quiet">
+                  {streak.label}
+                </Text>
+              ) : null}
+            </Stack>
+          )}
+        </Fit>
+      ) : (
+        // A bigger tile gives way from the bottom: the history first, then the
+        // lines under the drawing, then the standing line, so its drawing keeps
+        // its room. A checklist is its standing and its steps: the steps show
+        // as many as fit and count the rest, and the standing goes only when
+        // not one step would fit beside it.
+        <Fit max={steps ? 1 : biggest}>
+          {(level) => (
+            // Steps fit themselves, so a checklist's box is the tile's room;
+            // anything else never shrinks below what it draws, so Fit sees it.
+            <Stack gap="md" flex={steps ? '1 1 0' : '1 0 auto'} miw={0}>
+              <GoalCardContent
+                title={goal.title}
+                owners={owners}
+                {...(display || level < 1 ? {} : { standing: track.standing })}
+                {...(onOpen ? { onOpen } : {})}
+              >
+                {picture(false)}
+              </GoalCardContent>
+              {level >= 2 ? (
+                <Stack gap="xs">
+                  {display ? <Text size="sm">{track.standing}</Text> : null}
+                  {track.ask ? (
+                    <Text size="sm" tone="quiet">
+                      {track.ask.short}
+                    </Text>
+                  ) : null}
+                  {streak && streak.count > 0 ? (
+                    <Text size="sm" tone="quiet">
+                      {`${streak.label}, best ${String(streak.best)}`}
+                    </Text>
+                  ) : null}
+                </Stack>
+              ) : null}
+              {level >= 3 ? (
+                <Stack gap="sm">
+                  {marks.length > 0 ? (
+                    <MarkRow
+                      label="Recent windows"
+                      marks={marks.map((mark) => ({
+                        label: '',
+                        state: outcomeStates[mark.outcome],
+                      }))}
+                      variant="pills"
+                    />
+                  ) : null}
+                  {entries.slice(0, 5).map((entry) => (
+                    <Text key={entry.id} size="sm">
+                      {[entry.note, shortDay(entry.on)].filter((part) => part !== '').join(', ')}
+                    </Text>
+                  ))}
+                </Stack>
+              ) : null}
+            </Stack>
+          )}
+        </Fit>
       )}
       {log?.aside}
-      {size === '2x2' ? (
-        <Stack gap="sm">
-          {marks.length > 0 ? (
-            <MarkRow
-              label="Recent windows"
-              marks={marks.map((mark) => ({
-                label: '',
-                state: outcomeStates[mark.outcome],
-              }))}
-              variant="pills"
-            />
-          ) : null}
-          {entries.slice(0, 5).map((entry) => (
-            <Text key={entry.id} size="sm">
-              {[entry.note, shortDay(entry.on)].filter((part) => part !== '').join(', ')}
-            </Text>
-          ))}
-        </Stack>
-      ) : null}
     </WidgetTile>
   );
 }
 
 function Loaded({ goal, size }: { goal: GoalDetail; size: TileSize }) {
-  const track = trackOf(goal, undefined);
-  return track ? <Drawn goal={goal} track={track} size={size} /> : null;
+  return <Drawn goal={goal} track={trackOrBare(goal, undefined)} size={size} />;
 }
 
 function Drawn({ goal, track, size }: { goal: GoalDetail; track: GoalTrack; size: TileSize }) {
@@ -142,6 +198,7 @@ function Drawn({ goal, track, size }: { goal: GoalDetail; track: GoalTrack; size
       goal={goal}
       track={track}
       size={size}
+      {...(goal.shape === 'steps' && goal.steps.length > 0 ? { steps: goal.steps } : {})}
       entries={(entries.data?.entries ?? []).filter((entry) => !entry.isVoided)}
       {...(frame?.isArranging
         ? {}

@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import type { ComponentProps, ReactNode } from 'react';
-import { Callout } from '@/shared/ds';
+import { Callout, Text } from '@/shared/ds';
 import { ArrangeButton } from './ArrangeButton';
 import type { BoardTemplate } from './ArrangeButton';
 import { Board } from './Board';
@@ -8,6 +8,7 @@ import { useBoardLayout } from './boardStore';
 import type { BoardGrid } from './boardStore';
 import { subjectOf } from './frame';
 import type { BoardSubject } from './frame';
+import { NotFound } from './NotFound';
 import { Page } from './Page';
 import { isOn } from './schedule';
 import { useNow } from './useNow';
@@ -76,10 +77,21 @@ interface BoardPageProperties extends PageFrame {
   */
   isFixed?: boolean;
   /**
+  The page opens already arranging: a board just made, with nothing on it.
+  */
+  startsArranging?: boolean;
+  /**
+  The board fits its window: its rows share the room between the header and
+  the dock, and a board that does not all fit is pages of whole rows with
+  dots at its right edge. On by default; a page turns it off only with a
+  `// fits off: why` line above (app/boardsFit.test.ts holds every page to it).
+  */
+  fits?: boolean;
+  /**
   A header of the page's own in place of the title bar, given the Arrange
   button to put in it: Today's clock.
   */
-  header?: (arrange: ReactNode) => ReactNode;
+  header?: (arrange: ReactNode, isArranging: boolean) => ReactNode;
   /**
   Anything the page keeps beside its board: a dialog one of its buttons opens.
   */
@@ -104,6 +116,8 @@ export function BoardPage({
   isParentsBoard = false,
   suggests,
   isFixed = false,
+  startsArranging = false,
+  fits = true,
   grid,
   keeps,
   startsFrom,
@@ -111,10 +125,11 @@ export function BoardPage({
   template,
   header,
   actions,
+  tools,
   children,
   ...frame
 }: BoardPageProperties) {
-  const [isArranging, setIsArranging] = useState(false);
+  const [isArranging, setIsArranging] = useState(startsArranging);
   const about = subjectOf(subject, personId);
   const layout = useBoardLayout(board, {
     defaults,
@@ -128,27 +143,52 @@ export function BoardPage({
   const now = useNow();
   // A whole board whose times are off is not on the wall, though a parent can still arrange it.
   const isOff = !isArrangingNow && !isOn(layout.schedule, now.today, now.minutes);
-  const arrange = isFixed ? null : (
-    <ArrangeButton
-      isArranging={isArrangingNow}
-      onChange={setIsArranging}
-      layout={layout}
-      isParentsBoard={isParentsBoard}
-      {...(about && { subject: about })}
-      {...(suggests && { suggests })}
-      {...(startsFrom !== undefined && template && { template: { key: startsFrom, ...template } })}
-    />
-  );
+  // A locked page says why it cannot be arranged, where Arrange would be. A parent can still arrange it.
+  const isLockedForMe = layout.isLocked && !layout.canArrange;
+  let arrange: ReactNode = null;
+  if (!isFixed) {
+    arrange = isLockedForMe ? (
+      <Text size="sm" tone="quiet">
+        Locked by a parent
+      </Text>
+    ) : (
+      <ArrangeButton
+        isArranging={isArrangingNow}
+        onChange={setIsArranging}
+        layout={layout}
+        isParentsBoard={isParentsBoard}
+        {...(about && { subject: about })}
+        {...(suggests && { suggests })}
+        {...(startsFrom !== undefined &&
+          template && { template: { key: startsFrom, ...template } })}
+      />
+    );
+  }
+  // A board the server does not send this reader is no page of theirs.
+  if (layout.isNotFound) {
+    return (
+      <Page {...frame}>
+        <NotFound />
+      </Page>
+    );
+  }
   return (
     <Page
       {...frame}
       {...(header
-        ? { header: header(arrange) }
+        ? { header: header(arrange, isArrangingNow) }
         : {
+            // Arrange folds into More with the screen's controls; Done, while arranging, stays.
             actions: (
               <>
                 {actions}
-                {arrange}
+                {isArrangingNow ? arrange : null}
+              </>
+            ),
+            tools: (
+              <>
+                {tools}
+                {isArrangingNow ? null : arrange}
               </>
             ),
           })}
@@ -160,6 +200,7 @@ export function BoardPage({
       ) : (
         <Board
           layout={layout}
+          fits={fits}
           isArranging={isArrangingNow}
           rows="fit"
           most={6}

@@ -89,7 +89,7 @@ func TestConnectSyncWriteAndRefreshAgainstTheStandIn(t *testing.T) {
 	if resp.StatusCode != http.StatusFound || err != nil || back.Query().Get("code") != google.CodeFor("alex") || back.Query().Get("state") == "" {
 		t.Fatalf("the sign-in page answered %d, %q", resp.StatusCode, resp.Header.Get("Location"))
 	}
-	if to := apitest.CallbackFrom(t, env, calendar.Google, back.Query().Get("state"), cookie, back.Query().Get("code")); to != apitest.PublicURL+"/admin/integrations?connected=google_calendar" {
+	if to := apitest.CallbackFrom(t, env, calendar.Google, back.Query().Get("state"), cookie, back.Query().Get("code")); to != apitest.PublicURL+"/admin/integrations?connect=done&integration=google_calendar" {
 		t.Fatalf("sent on to %q", to)
 	}
 
@@ -103,12 +103,15 @@ func TestConnectSyncWriteAndRefreshAgainstTheStandIn(t *testing.T) {
 		return out
 	}
 	found := feeds()
-	if len(found) != 4 || found["Alex"].Shows != "hidden" || !found["Family"].CanWrite {
+	if len(found) != 4 || found["Alex"].Shows != "hidden" || found["Family"].WriteBlock != "notShown" {
 		t.Fatalf("calendars after connecting: %+v", found)
 	}
 	apitest.WantStatus(t, apitest.Do(t, parent, http.MethodPut, fmt.Sprintf("/api/v1/calendar/feeds/%d", found["Family"].ID),
 		wire.CalendarFeedInput{Shows: "everything"}), http.StatusOK)
 
+	if !feeds()["Family"].CanWrite {
+		t.Fatal("a family calendar a writer may change, shown in full, cannot be written to")
+	}
 	// Showing it read it: today has something on it, dated from the clock.
 	wall := func() map[string]wire.CalendarEvent {
 		t.Helper()
@@ -185,5 +188,70 @@ func TestConnectSyncWriteAndRefreshAgainstTheStandIn(t *testing.T) {
 	}
 	if _, ok := wall()["Grocery pickup"]; !ok {
 		t.Fatal("the rest of the calendar was lost")
+	}
+}
+
+// A parent who unticks the events box on the consent screen (events=no on
+// the stand-in's sign-in address) is connected to read only: the wall says
+// so, and Google refuses a write that is tried anyway.
+func TestAGrantWithoutEventsIsReadOnly(t *testing.T) {
+	t.Parallel()
+	server := httptest.NewServer(google.New(func() time.Time { return apitest.Now }))
+	t.Cleanup(server.Close)
+	env := moduletest.New(t,
+		apitest.WithOutside("https://accounts.google.com", server.URL),
+		apitest.WithOutside("https://oauth2.googleapis.com", server.URL),
+		apitest.WithOutside("https://www.googleapis.com/calendar", server.URL+"/calendar"),
+		apitest.WithSecrets(map[string]map[string]string{calendar.Google: {"CLIENT_ID": google.ClientID, "CLIENT_SECRET": google.ClientSecret}}))
+	parent := env.AsParent(t)
+	begun := apitest.Do(t, parent, http.MethodPost, "/api/v1/integrations/google_calendar/authorize", struct{}{})
+	apitest.WantStatus(t, begun, http.StatusOK)
+	sent := apitest.Decode[struct {
+		URL string `json:"url"`
+	}](t, begun).URL
+	var cookie string
+	for _, set := range begun.Cookies() {
+		if set.Name == "hd_oauth" {
+			cookie = set.Value
+		}
+	}
+	req, err := http.NewRequestWithContext(t.Context(), http.MethodGet, sent+"&account=alex&events=no", http.NoBody)
+	if err != nil {
+		t.Fatal(err)
+	}
+	resp, err := (&http.Client{CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}).Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = resp.Body.Close() })
+	back, err := url.Parse(resp.Header.Get("Location"))
+	if err != nil || !strings.HasSuffix(back.Query().Get("code"), google.ReadOnlySuffix) {
+		t.Fatalf("the sign-in page answered %d, %q", resp.StatusCode, resp.Header.Get("Location"))
+	}
+	apitest.CallbackFrom(t, env, calendar.Google, back.Query().Get("state"), cookie, back.Query().Get("code"))
+
+	var family wire.CalendarFeed
+	for _, f := range apitest.Decode[wire.CalendarFeedList](t,
+		apitest.Do(t, parent, http.MethodGet, "/api/v1/calendar/feeds", nil)).Feeds {
+		if f.Name == "Family" {
+			family = f
+		}
+	}
+	apitest.WantStatus(t, apitest.Do(t, parent, http.MethodPut, fmt.Sprintf("/api/v1/calendar/feeds/%d", family.ID),
+		wire.CalendarFeedInput{Shows: "everything"}), http.StatusOK)
+	for _, f := range apitest.Decode[wire.CalendarFeedList](t,
+		apitest.Do(t, parent, http.MethodGet, "/api/v1/calendar/feeds", nil)).Feeds {
+		if f.Name == "Family" && (f.CanWrite || f.WriteBlock != "readOnlyGrant") {
+			t.Fatalf("a read-only grant: %+v", f)
+		}
+	}
+	list := apitest.Decode[wire.CalendarEventList](t, apitest.Do(t, parent, http.MethodGet, "/api/v1/calendar/events", nil))
+	alex := env.Person(t, "Alex").ID
+	found := false
+	for _, n := range list.NotConnected {
+		found = found || (n.PersonID == alex && n.Reason == "readOnly")
+	}
+	if !found {
+		t.Fatalf("the not-connected list: %+v", list.NotConnected)
 	}
 }

@@ -1,7 +1,9 @@
-import { Box, Stack } from '@mantine/core';
+import { Box, Stack, useComputedColorScheme } from '@mantine/core';
 import { useElementSize } from '@mantine/hooks';
-import { useState } from 'react';
+import { useLayoutEffect } from 'react';
 import type { ReactNode } from 'react';
+import { remember } from '@/lib/remembered';
+import { useIsFirstLoad } from '@/lib/useIsFirstLoad';
 import { everyday } from '../theme/presets';
 import type { WallPreset } from '../theme/presets';
 import { ThemedMantine } from '../theme/ThemedMantine';
@@ -28,6 +30,11 @@ interface WallScreenProperties {
   */
   nav: readonly DockItem[];
   /**
+  Called with a screen's address when someone is about to open it from the
+  dock: a pointer over it, a focus, a touch starting.
+  */
+  onIntent?: (to: string) => void;
+  /**
   The faces in the dock, each with how many things they have left.
   */
   people: readonly ScreenPerson[];
@@ -45,8 +52,14 @@ interface WallScreenProperties {
   here?: DockHere;
   /**
   Controls for the far end of the header, whichever header the screen uses.
+  They fold under More when the header is narrow.
   */
   tools?: ReactNode;
+  /**
+  What the screen says about itself in the header row at every width: the
+  sound pill, a parent's PIN, the lock.
+  */
+  status?: ReactNode;
   /**
   The theme to draw with. Left out, Everyday.
   */
@@ -62,38 +75,41 @@ content and nothing else.
 export function WallScreen({
   active,
   nav,
+  onIntent,
   people,
   header,
   faces,
   here,
   tools,
+  status,
   preset = everyday,
   children,
 }: WallScreenProperties) {
-  const [isReading, setIsReading] = useState(false);
   const { ref: bandReference, height: bandHeight } = useElementSize<HTMLDivElement>();
+  const isBusy = useIsFirstLoad();
   return (
     <ThemedMantine surface={preset}>
+      <KeepsGround theme={preset.key} />
       <Stack
+        component="main"
+        aria-busy={isBusy || undefined}
         p={{ base: 'md', sm: 'xl' }}
         pt="lg"
         pb={0}
         gap="md"
         className={pick(classes, 'screen')}
       >
-        <HeaderTools value={tools}>{header}</HeaderTools>
+        <Box data-screen-header>
+          <HeaderTools value={{ status, tools }}>{header}</HeaderTools>
+        </Box>
         {children}
         <Box aria-hidden className={pick(classes, 'room')} h={bandHeight} />
         <Box ref={bandReference} className={pick(classes, 'band')}>
           <Dock
             active={active}
             items={nav}
+            {...(onIntent && { onIntent })}
             people={people}
-            isReading={isReading}
-            onToggleReading={() => {
-              setIsReading((previous) => !previous);
-            }}
-            onTalk={() => undefined}
             {...(faces ? { faces } : {})}
             {...(here ? { here } : {})}
           />
@@ -101,4 +117,28 @@ export function WallScreen({
       </Stack>
     </ThemedMantine>
   );
+}
+
+/**
+Where the page's own background is kept, for `public/ground.js` to paint
+before the app has drawn anything.
+*/
+const GROUND = 'wall.ground';
+
+/**
+Paints the page behind the wall in the wall's own background, and keeps the
+color for the next load: a moment with no wall drawn (a reload, a new
+version, a page that is slow to draw) shows the theme's ground, light or
+dark, never white.
+*/
+function KeepsGround({ theme }: { theme: string }) {
+  const scheme = useComputedColorScheme('light');
+  useLayoutEffect(() => {
+    const color = getComputedStyle(document.body).backgroundColor;
+    // Nothing painted yet, or see-through: nothing to keep.
+    if (color === '' || color.endsWith(', 0)')) return;
+    document.documentElement.style.backgroundColor = color;
+    remember(GROUND, color);
+  }, [theme, scheme]);
+  return null;
 }

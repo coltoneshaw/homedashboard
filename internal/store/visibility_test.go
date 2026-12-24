@@ -13,7 +13,7 @@ import (
 func init() {
 	registerRoundTrip("25_visibility", func(ctx context.Context, t *testing.T, db *store.DB) {
 		t.Helper()
-		kid, err := db.PersonCreate(ctx, store.PersonParams{Name: "Seen", Initial: "S", Color: colourOf("Seen"), Role: "kid"})
+		kid, err := db.PersonCreate(ctx, store.PersonParams{Name: "Seen", Initial: "S", Color: colorOf("Seen"), Role: "kid"})
 		if err != nil {
 			t.Errorf("create person: %v", err)
 			return
@@ -23,6 +23,16 @@ func init() {
 		})
 		if err != nil {
 			t.Errorf("put visibility: %v", err)
+		}
+		// A locked rule, so Down is run with the column and its CHECK
+		// holding data.
+		err = db.InTx(ctx, func(tx store.Tx) error {
+			return store.VisibilityShowTx(ctx, tx, store.VisibilityRule{
+				Thing: "goals.goal.locked", Audience: store.AudienceParents, Locked: true,
+			})
+		})
+		if err != nil {
+			t.Errorf("show locked: %v", err)
 		}
 	})
 }

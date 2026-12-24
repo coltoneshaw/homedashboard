@@ -96,6 +96,17 @@ export interface Board {
    * A screen offers arranging only when it is true.
    */
   canArrange: boolean;
+  /**
+   * IsLocked is true on a person's page (me.<id>) a parent has locked, for
+   * every reader of it; false on any other board. A parent sets it with
+   * boardLocked on the person (PUT /people/{id}).
+   */
+  isLocked: boolean;
+  /**
+   * SavedAt is when the arrangement was last saved, in UTC. Left out for a
+   * board nobody has arranged.
+   */
+  savedAt?: string;
 }
 /**
  * BoardInput is the request body for PUT /api/v1/boards/{key}: the whole
@@ -147,7 +158,8 @@ export interface MadeBoardList {
  */
 export interface MadeBoardInput {
   /**
-   * Name is trimmed, and is 1 to 40 characters.
+   * Name is trimmed, and is 1 to 40 characters. No other made board has it,
+   * whatever the case: a second one is a 409.
    */
   name: string;
   /**
@@ -157,7 +169,8 @@ export interface MadeBoardInput {
   everyone: boolean;
 }
 /**
- * MadeBoardRename is the body of PUT /api/v1/made-boards/{key}.
+ * MadeBoardRename is the body of PUT /api/v1/made-boards/{key}. Its name follows
+ * the same rule as MadeBoardInput.
  */
 export interface MadeBoardRename {
   name: string;
@@ -288,6 +301,24 @@ export interface CalendarEventDetail {
    * and it stops after that many. Left out when it goes on or Repeats is left out.
    */
   repeatCount?: number /* int */;
+  /**
+   * SeenBy is who may see the event, from the rules a parent set on its
+   * calendar, so the screen never reads a rule.
+   */
+  seenBy: CalendarSeenBy;
+}
+/**
+ * CalendarSeenBy is who may see an event: everyone, the parents alone, or
+ * the parents and the people named. A parents' calendar a module locked
+ * reads as parents.
+ */
+export interface CalendarSeenBy {
+  audience: 'everyone' | 'parents' | 'people';
+  /**
+   * PersonIDs are who is named besides the parents, for people: only
+   * people in the family now, in the family's order. Empty otherwise.
+   */
+  personIds: number /* int64 */[];
 }
 /**
  * CalendarGuest is someone invited to an event.
@@ -347,8 +378,9 @@ export interface CalendarEventList {
   events: CalendarEvent[];
   /**
    * NotConnected is each parent whose Google calendar is not giving
-   * events: never connected, or lost. Left out when every parent is
-   * connected. It names no account and carries no error text.
+   * events: never connected, or lost, or (to a parent reader only) readOnly.
+   * Left out when every parent is connected. It names no account and
+   * carries no error text.
    */
   notConnected?: CalendarNotConnected[];
 }
@@ -359,10 +391,13 @@ export interface CalendarEventList {
 export interface CalendarNotConnected {
   personId: number /* int64 */;
   /**
-   * Reason is never (they have not connected) or lost (they did, and the
-   * permission was taken back or reading has been failing).
+   * Reason is never (they have not connected), lost (they did, and the
+   * permission was taken back or reading has been failing) or readOnly
+   * (they are connected, but did not allow the wall to write events;
+   * connecting again fixes it). readOnly is sent to parents only; to anyone
+   * else that parent is not listed.
    */
-  reason: 'never' | 'lost';
+  reason: 'never' | 'lost' | 'readOnly';
 }
 /**
  * CalendarFeed is one calendar the wall can be fed from, as a parent
@@ -372,10 +407,20 @@ export interface CalendarFeed {
   id: number /* int64 */;
   name: string;
   /**
-   * CanWrite is true for a calendar events can be added to: one the
-   * connected parent may change.
+   * CanWrite is true when adding an event here will work, as far as the
+   * server can know: the connected parent may change it at Google, allowed
+   * the wall to write events, and the calendar shows everything and is not
+   * kept private.
    */
   canWrite: boolean;
+  /**
+   * WriteBlock is why CanWrite is false, left out when it is true:
+   * readOnlyCalendar (Google lets the parent only read it), readOnlyGrant
+   * (the parent did not allow the wall to write events; connecting again
+   * fixes it), notShown (it shows only times, or is hidden), private (kept
+   * private as health) or notConnected (nobody reads it).
+   */
+  writeBlock?: 'readOnlyCalendar' | 'readOnlyGrant' | 'notShown' | 'private' | 'notConnected';
   /**
    * PersonID is whose it is on the wall. Left out, everyone's.
    */
@@ -519,6 +564,15 @@ export interface ChoreItem {
    */
   creditId?: number /* int64 */;
   /**
+   * CanUntick is whether this reader may take the tick back: the same rule
+   * the un-tick route enforces. False for a job that is not done. It is who
+   * and when only: a parent any tick, anyone else the tick's own person
+   * and only on the day it was made; a screen with nobody signed in is
+   * told yes, as it asks who first. Kid lock and spent stars are not part
+   * of it: a locked screen answers 423 and spent stars answer 409.
+   */
+  canUntick: boolean;
+  /**
    * HandedFrom is who the job belongs to, when a trip handed it to the person
    * it is shown under.
    */
@@ -571,6 +625,27 @@ export interface ChorePerson {
    */
   placeLastWeek?: number /* int */;
   /**
+   * CanTick is whether this reader may tick this person's jobs, from the
+   * rule the tick route enforces: a parent anyone's, a signed-in kid their
+   * own, a screen with nobody signed in anyone's (it asks who first). False
+   * for a service token and a sign-in linked to no person. It is who may
+   * tick, not whether the screen is locked: a locked screen answers 423 and
+   * asks for a parent's PIN.
+   */
+  canTick: boolean;
+  /**
+   * StarsChange is this week's stars less last week's. It goes where
+   * StarsThisWeek goes and is left out with it.
+   */
+  starsChange?: number /* int */;
+  /**
+   * BehindNext is the person just above in the race and how many stars up
+   * they are. Left out for the person in first place, for a tie, when
+   * nobody has earned a star, when the reader may not see this person's
+   * race, and when the person above is one the reader may not see.
+   */
+  behindNext?: ChoreAhead;
+  /**
    * Weeks is the four weeks before this one, oldest first.
    */
   weeks?: ChoreWeek[];
@@ -586,7 +661,22 @@ export interface ChorePerson {
    */
   leftThisWeek: number /* int */;
   leftStars: number /* int */;
+  /**
+   * LeftToday is the jobs not done that are due today or were due before:
+   * every open daily job, and a weekly or one-off job on or past its day.
+   */
+  leftToday: number /* int */;
   jobs: ChoreItem[];
+}
+/**
+ * ChoreAhead is the person one step up the race: who, and by how many stars.
+ */
+export interface ChoreAhead {
+  personId: number /* int64 */;
+  /**
+   * Stars is how many more stars they have this week; always above zero.
+   */
+  stars: number /* int */;
 }
 /**
  * ChoreWinner is who earned the most stars in a week.
@@ -647,6 +737,12 @@ export interface ChoresBoard {
    * this reader.
    */
   isMoreForParents: boolean;
+  /**
+   * DefaultStars is what a new weekly job is worth by the star rules today:
+   * the value a form starts from. The rules themselves are for parents; this
+   * number is not private.
+   */
+  defaultStars: number /* int */;
 }
 /**
  * ChoreTickInput is the request body for ticking a job.
@@ -748,6 +844,78 @@ export interface ChoreTrip extends ChoreTripInput {
 export interface ChoreTrips {
   trips: ChoreTrip[];
 }
+/**
+ * TodoTickInput is the request body for ticking a to-do.
+ */
+export interface TodoTickInput {
+  /**
+   * PersonID is who the tick is for, when a parent ticks on another
+   * person's page. A signed-in person may name only themselves.
+   */
+  personId?: number /* int64 */;
+}
+/**
+ * ChoreTripWeek is one week of who does what, after trips: the Travel page's
+ * week strip and who picks up extra.
+ */
+export interface ChoreTripWeek {
+  /**
+   * WeekStart is the Monday of the week, the day asked for snapped to it.
+   */
+  weekStart: string;
+  /**
+   * Days is Monday to Sunday.
+   */
+  days: ChoreTripDay[];
+  /**
+   * Extra is what each stand-in picks up over the week.
+   */
+  extra: ChoreExtra[];
+}
+/**
+ * ChoreTripDay is one day of the week.
+ */
+export interface ChoreTripDay {
+  day: string;
+  /**
+   * Away is the active people away that day; a trip for everyone lists them all.
+   */
+  away: number /* int64 */[];
+  /**
+   * Jobs are the jobs that fall on the day, in job order.
+   */
+  jobs: ChoreWeekJob[];
+}
+/**
+ * ChoreWeekJob is one job on one day.
+ */
+export interface ChoreWeekJob {
+  jobId: number /* int64 */;
+  title: string;
+  /**
+   * OwnerID is the job's owner; left out for a job up for grabs.
+   */
+  ownerId?: number /* int64 */;
+  /**
+   * DoerID is who does it that day after trips; left out when it is excused
+   * or a grab nobody has taken.
+   */
+  doerId?: number /* int64 */;
+  isExcused: boolean;
+  /**
+   * IsHandedOver is true when a trip handed it to DoerID.
+   */
+  isHandedOver: boolean;
+}
+/**
+ * ChoreExtra is the jobs a person does for someone who is away over a week,
+ * and the stars they earn.
+ */
+export interface ChoreExtra {
+  personId: number /* int64 */;
+  jobs: number /* int */;
+  stars: number /* int */;
+}
 
 //////////
 // source: claims.go
@@ -833,6 +1001,12 @@ export interface Device {
   colorScheme: 'auto' | 'light' | 'dark';
   lastSeenAt?: string /* RFC3339 */;
   createdAt: string /* RFC3339 */;
+  /**
+   * PinLockedUntil is when the screen takes a PIN again, absent while it
+   * does: too many wrong PINs in 15 minutes or in a day. A parent can open
+   * it early with POST /devices/{id}/pin-unlock.
+   */
+  pinLockedUntil?: string /* RFC3339 */;
 }
 /**
  * DeviceList is the answer from GET /api/v1/devices.
@@ -982,6 +1156,298 @@ export interface StockQuotes {
 }
 
 //////////
+// source: fitness.go
+
+/**
+ * FitnessPlanDay is one session a person plans for a day of every week.
+ * weekday is 1 for Monday to 7 for Sunday.
+ */
+export interface FitnessPlanDay {
+  weekday: number /* int */;
+  kind: 'run' | 'lift';
+  regularId?: number /* int64 */;
+}
+/**
+ * FitnessWorkout is one run or lift as a list and a day's cell show it.
+ * hundredthMiles, seconds and paceSeconds are sent for a run;
+ * liftCount and tenthPoundsLifted for a lift (the weight of every set times
+ * its reps).
+ */
+export interface FitnessWorkout {
+  id: number /* int64 */;
+  personId: number /* int64 */;
+  day: string;
+  kind: 'run' | 'lift';
+  title: string;
+  hundredthMiles?: number /* int */;
+  seconds?: number /* int */;
+  paceSeconds?: number /* int */;
+  liftCount?: number /* int */;
+  tenthPoundsLifted?: number /* int64 */;
+  note: string;
+  regularId?: number /* int64 */;
+  isFromStrava: boolean;
+}
+/**
+ * FitnessSet is one set of a lift: how many reps at what weight, or for a
+ * timed move (a plank) how many seconds. A set has reps or seconds, never
+ * both and never neither. A set not finished is its reps as done.
+ */
+export interface FitnessSet {
+  reps?: number /* int */;
+  seconds?: number /* int */;
+  tenthPounds: number /* int */;
+}
+/**
+ * FitnessLift is one exercise of a lift workout and its sets, in order.
+ */
+export interface FitnessLift {
+  name: string;
+  sets: FitnessSet[];
+}
+/**
+ * FitnessWorkoutDetail is one workout whole: a run's miles one by one and a
+ * lift's sets.
+ */
+export interface FitnessWorkoutDetail {
+  workout: FitnessWorkout;
+  splits: number /* int */[];
+  lifts: FitnessLift[];
+}
+/**
+ * FitnessWorkoutInput logs a run or a lift. A run needs hundredthMiles and
+ * seconds and may have splits; a lift needs lifts and nothing of a run.
+ */
+export interface FitnessWorkoutInput {
+  personId: number /* int64 */;
+  day: string;
+  kind: 'run' | 'lift';
+  title?: string;
+  hundredthMiles?: number /* int */;
+  seconds?: number /* int */;
+  splits?: number /* int */[];
+  lifts?: FitnessLift[];
+  note?: string;
+  regularId?: number /* int64 */;
+}
+/**
+ * FitnessWorkoutEdit replaces a workout whole: the same fields as logging it
+ * without the person and the kind, which never change. Whatever is left out
+ * is taken away. A workout read from Strava keeps its day, title, miles and
+ * time (422 for a change): its note, its miles one by one and its lifts are
+ * the person's to edit.
+ */
+export interface FitnessWorkoutEdit {
+  day: string;
+  title?: string;
+  hundredthMiles?: number /* int */;
+  seconds?: number /* int */;
+  splits?: number /* int */[];
+  lifts?: FitnessLift[];
+  note?: string;
+  regularId?: number /* int64 */;
+}
+/**
+ * FitnessPlanInput replaces a person's plan whole.
+ */
+export interface FitnessPlanInput {
+  days: FitnessPlanDay[];
+}
+/**
+ * FitnessPlan is a person's plan.
+ */
+export interface FitnessPlan {
+  personId: number /* int64 */;
+  days: FitnessPlanDay[];
+}
+/**
+ * FitnessDay is one day of a week: what is planned for it and what was done.
+ * A screen draws a planned kind with a workout of its kind as done, one
+ * without as still to do, and a day with neither as nothing planned.
+ */
+export interface FitnessDay {
+  day: string;
+  isToday: boolean;
+  planned: string[];
+  workouts: FitnessWorkout[];
+}
+/**
+ * FitnessLastWeek is how the week before went: one number.
+ */
+export interface FitnessLastWeek {
+  planned: number /* int */;
+  done: number /* int */;
+}
+/**
+ * FitnessPerson is one person's week. planned is how many sessions the plan
+ * has for the week and done how many of them were met: a session is met by
+ * any workout of its kind that week, and extras do not raise it. In a rest
+ * week (planned is 0) isOnPace is false and the screen says "Rest week".
+ */
+export interface FitnessPerson {
+  personId: number /* int64 */;
+  plan: FitnessPlanDay[];
+  days: FitnessDay[];
+  planned: number /* int */;
+  done: number /* int */;
+  isRestWeek: boolean;
+  isOnPace: boolean;
+  hundredthMiles: number /* int */;
+  lastWeek: FitnessLastWeek;
+}
+/**
+ * FitnessWeek is each person's week, for the parents the reader may see.
+ * isKept says there is more for the parents.
+ */
+export interface FitnessWeek {
+  weekOf: string;
+  people: FitnessPerson[];
+  isKept: boolean;
+}
+/**
+ * FitnessWorkouts is a list of workouts, newest first.
+ */
+export interface FitnessWorkouts {
+  workouts: FitnessWorkout[];
+  isKept: boolean;
+}
+/**
+ * FitnessStrength is the best and the latest weight of one lift for a person.
+ */
+export interface FitnessStrength {
+  personId: number /* int64 */;
+  lift: string;
+  bestTenthPounds: number /* int */;
+  lastTenthPounds: number /* int */;
+  lastDay: string;
+  recent: FitnessRecent[];
+  nextTenthPounds: number /* int */;
+  stepTenthPounds: number /* int */;
+}
+/**
+ * FitnessRecent is one session of a lift: its day and the heaviest weight.
+ */
+export interface FitnessRecent {
+  day: string;
+  topTenthPounds: number /* int */;
+}
+/**
+ * FitnessStrengthList is every lift a reader may see.
+ */
+export interface FitnessStrengthList {
+  lifts: FitnessStrength[];
+  isKept: boolean;
+}
+/**
+ * FitnessRegularLift is one exercise of a regular lift workout: how many
+ * sets of how many reps (or seconds, for a timed move) at what starting
+ * weight, and the step to add when the last session went as planned.
+ */
+export interface FitnessRegularLift {
+  exercise: string;
+  sets: number /* int */;
+  reps?: number /* int */;
+  seconds?: number /* int */;
+  tenthPounds: number /* int */;
+  stepTenthPounds?: number /* int */;
+}
+/**
+ * FitnessRegular is a regular workout of a person: a lift, or a run whose
+ * name is its type (Easy run, Long run) with an optional planned distance.
+ */
+export interface FitnessRegular {
+  id: number /* int64 */;
+  personId: number /* int64 */;
+  name: string;
+  kind: 'run' | 'lift';
+  plannedHundredthMiles?: number /* int */;
+  lifts: FitnessRegularLift[];
+}
+/**
+ * FitnessRegulars is the regular workouts a reader may see, a person's
+ * each in the order they were made.
+ */
+export interface FitnessRegulars {
+  regulars: FitnessRegular[];
+  isKept: boolean;
+}
+/**
+ * FitnessRegularInput makes a regular workout for a person. A run has a name
+ * and may have a planned distance and no lifts; a lift has at least one
+ * exercise and no distance. The name is cleaned and is the person's own: no
+ * two of a person's are named alike, whatever the case.
+ */
+export interface FitnessRegularInput {
+  personId: number /* int64 */;
+  name: string;
+  kind: 'run' | 'lift';
+  plannedHundredthMiles?: number /* int */;
+  lifts?: FitnessRegularLift[];
+}
+/**
+ * FitnessRegularEdit replaces a regular workout whole. Its person and kind
+ * never change.
+ */
+export interface FitnessRegularEdit {
+  name: string;
+  plannedHundredthMiles?: number /* int */;
+  lifts?: FitnessRegularLift[];
+}
+/**
+ * FitnessNextLift is one exercise of the next session, filled for a form:
+ * what is planned and the weight to lift.
+ */
+export interface FitnessNextLift {
+  exercise: string;
+  sets: number /* int */;
+  reps?: number /* int */;
+  seconds?: number /* int */;
+  tenthPounds: number /* int */;
+  stepTenthPounds: number /* int */;
+  lastTenthPounds?: number /* int */;
+  lastDay?: string;
+  isAsPlanned: boolean;
+}
+/**
+ * FitnessNext is the next session of a kind for a person on a day, filled
+ * for the form that logs it.
+ */
+export interface FitnessNext {
+  personId: number /* int64 */;
+  day: string;
+  kind: 'run' | 'lift';
+  isPlanned: boolean;
+  regularId?: number /* int64 */;
+  name?: string;
+  plannedHundredthMiles?: number /* int */;
+  lifts: FitnessNextLift[];
+  last?: FitnessWorkout;
+}
+/**
+ * FitnessNextAfterInput is a session as it is being entered, for the live
+ * answer of what its weights would be next time. Nothing is kept.
+ */
+export interface FitnessNextAfterInput {
+  personId: number /* int64 */;
+  regularId?: number /* int64 */;
+  lifts: FitnessLift[];
+}
+/**
+ * FitnessNextAfterLift is what one entered exercise would mean next time.
+ */
+export interface FitnessNextAfterLift {
+  exercise: string;
+  isAsPlanned: boolean;
+  nextTenthPounds: number /* int */;
+}
+/**
+ * FitnessNextAfter is the answer for each entered exercise, in order.
+ */
+export interface FitnessNextAfter {
+  lifts: FitnessNextAfterLift[];
+}
+
+//////////
 // source: goals.go
 
 /**
@@ -1072,7 +1538,7 @@ export interface GoalStreak {
   count: number /* int */;
   best: number /* int */;
   /**
-   * Label is the count in the goal's window: "5 wk", "12 days".
+   * Label is the count in the goal's window: "5 week streak", "1 day streak".
    */
   label: string;
 }
@@ -1225,6 +1691,13 @@ export interface GoalAmounts {
    * a cap, what may still be taken. Left out with no target.
    */
   remainingMilli?: number /* int64 */;
+  /**
+   * Beside is the words a big number of CurrentMilli is drawn with, the
+   * same reading as the standing line: "of 5 pull-ups", "heading to 10
+   * miles" for a measure heading down, or the unit alone with no target.
+   * Left out only when there are no words.
+   */
+  beside?: string;
 }
 /**
  * GoalTrackCan is what may be done with one track.
@@ -1290,8 +1763,57 @@ export interface GoalTrack {
   ask?: GoalAsk;
   cells: GoalCell[];
   series: GoalPoint[];
+  /**
+   * Year is the year grid, sent with span year or all to a goal judged by
+   * a day, a week, a month or longer; left out otherwise.
+   */
+  year?: GoalYear;
   amounts?: GoalAmounts;
   can: GoalTrackCan;
+}
+/**
+ * GoalYear is a track's year, one mark per window of the goal: from the
+ * window that holds the day 52 weeks before the Monday of this week to the
+ * last window that starts this week. Its counts are of those marks.
+ */
+export interface GoalYear {
+  marks: GoalYearMark[];
+  doneCount: number /* int */;
+  missedCount: number /* int */;
+  skippedCount: number /* int */;
+  awayCount: number /* int */;
+  lostStreak?: GoalLostStreak;
+}
+/**
+ * GoalYearMark is one window of the year grid.
+ */
+export interface GoalYearMark {
+  from: string;
+  to: string;
+  /**
+   * Mark is how the window went: done, missed, streak_ended (the miss that
+   * ended a streak), skipped, away (everyone it waits on was away),
+   * not_yet (today's window and later, for every reader) or before_start.
+   */
+  mark: 'done' | 'missed' | 'streak_ended' | 'skipped' | 'away' | 'not_yet' | 'before_start';
+  /**
+   * InStreak is a done window of the streak running now.
+   */
+  inStreak: boolean;
+  /**
+   * IsToday is the window that holds today.
+   */
+  isToday: boolean;
+}
+/**
+ * GoalLostStreak is the newest streak in the year that a miss ended.
+ */
+export interface GoalLostStreak {
+  count: number /* int */;
+  /**
+   * Label is "A 5 week streak ended".
+   */
+  label: string;
 }
 /**
  * GoalCan is what the reader may do with a goal.
@@ -1322,7 +1844,11 @@ export interface Goal {
    * Visibility.
    */
   seriesId: number /* int64 */;
-  containerId: number /* int64 */;
+  /**
+   * ContainerID is left out when the reader may not see the goal's
+   * container (its path is then empty).
+   */
+  containerId?: number /* int64 */;
   /**
    * ContainerPath is the containers from the top down to the goal's own,
    * starting below the nearest one the reader may not see.
@@ -1331,6 +1857,10 @@ export interface Goal {
   continuesGoalId?: number /* int64 */;
   continuesKind?: 'repeat' | 'replacement';
   continuedByGoalId?: number /* int64 */;
+  /**
+   * CreatedAt is when the goal was added, in UTC.
+   */
+  createdAt: string;
   title: string;
   shortTitle: string;
   /**
@@ -1356,6 +1886,11 @@ export interface Goal {
   aggregate?: 'latest' | 'best';
   isStepsOrdered: boolean;
   unit: GoalUnit;
+  /**
+   * Source says where the numbers come from, for a goal made from a
+   * module's offer; left out for a built-in type.
+   */
+  source?: GoalSourceState;
   /**
    * Audience is people (named people own it) or household (it is
    * everyone's, and an entry credits nobody).
@@ -1422,9 +1957,9 @@ export interface GoalPerson {
   leftOn?: string;
 }
 /**
- * GoalNeighbour is the goal just before or just after one in its series.
+ * GoalNeighbor is the goal just before or just after one in its series.
  */
-export interface GoalNeighbour {
+export interface GoalNeighbor {
   id: number /* int64 */;
   title: string;
   /**
@@ -1441,15 +1976,20 @@ export interface GoalDetail extends Goal {
   steps: GoalStep[];
   people: GoalPerson[];
   /**
+   * Skips are the goal's windows that are not time for it, by first day:
+   * a parent's skips and paused gaps. Time away is not listed.
+   */
+  skips: GoalSkip[];
+  /**
    * Before is the goal this one repeats or replaced; left out for the
    * first of a series.
    */
-  before?: GoalNeighbour;
+  before?: GoalNeighbor;
   /**
    * After is the goal that repeats or replaced this one; left out for the
    * newest.
    */
-  after?: GoalNeighbour;
+  after?: GoalNeighbor;
 }
 /**
  * GoalList is the answer of GET /goals.
@@ -1463,6 +2003,21 @@ export interface GoalList {
   /**
    * IsMoreForParents is true when a goal the request asked about was left
    * out for this reader. It is one bit: no count and no name.
+   */
+  isMoreForParents: boolean;
+}
+/**
+ * GoalSeriesList is the answer of GET /goal-series: the newest goal of each
+ * series asked for that the reader may see, as GET /goal-series/{id} gives
+ * it, in the order asked. A series that does not exist and one the reader may
+ * not see are both left out.
+ */
+export interface GoalSeriesList {
+  goals: GoalDetail[];
+  /**
+   * IsMoreForParents is the bit GoalList has: true when any goal in Goals
+   * was left out for this reader, whatever was asked for. One bit: no
+   * count and no name, and it does not change with the ids.
    */
   isMoreForParents: boolean;
 }
@@ -1505,6 +2060,24 @@ export interface GoalType {
    * switch on.
    */
   canCatchUp: boolean;
+  /**
+   * Module is the id of the module that offered the type; empty for a
+   * built-in type. The rest are an offered type's alone.
+   */
+  module?: string;
+  /**
+   * Fields are what a parent picks for a goal of an offered type.
+   */
+  fields?: GoalTypeField[];
+  /**
+   * Hand says whether entries logged by hand count beside the module's.
+   */
+  hand?: 'none' | 'beside';
+  /**
+   * Audience is what the form's "Who sees it" starts on: parents, or
+   * empty for the form's own default. A prefill, never a rule.
+   */
+  audience?: 'parents';
 }
 /**
  * GoalTypeList is the answer of GET /goal-types.
@@ -1651,16 +2224,23 @@ export interface GoalContainerInput {
   sortOrder?: number /* int */;
 }
 /**
- * GoalContainerPatch is what changing a container takes: what is sent
- * changes, what is left out stays.
+ * GoalContainerChange is what changing a container takes: all of it, so
+ * what is left out is cleared (a date) or empty (a note, a question). A
+ * container does not move, so it has no parent here.
  */
-export interface GoalContainerPatch {
-  name?: string;
+export interface GoalContainerChange {
+  name: string;
   note?: string;
   question?: string;
+  /**
+   * StartOn and EndOn are left out for no date.
+   */
   startOn?: string;
   endOn?: string;
-  sortOrder?: number /* int */;
+  /**
+   * SortOrder is its place among those beside it.
+   */
+  sortOrder: number /* int */;
 }
 
 //////////
@@ -1689,15 +2269,30 @@ export interface GoalEntry {
    */
   detail: unknown;
   /**
-   * Origin is where it was logged: by hand, from the to-do list, or at the
-   * weekly reset.
+   * Origin is where it was logged: by hand, from the to-do list, at the
+   * weekly reset, or copied from the module the goal follows.
    */
-  origin: 'hand' | 'todo' | 'reset';
+  origin: 'hand' | 'todo' | 'reset' | 'source';
+  /**
+   * IsSuperseded is true for an entry logged by hand that an entry from
+   * the module took the place of. It is voided too.
+   */
+  isSuperseded?: boolean;
+  /**
+   * IsPossibleDuplicate is true for a live entry logged by hand on a day
+   * the module already gave an entry for, on the same number.
+   */
+  isPossibleDuplicate?: boolean;
   /**
    * IsVoided is true for an entry that was removed. It is listed, and not
    * counted.
    */
   isVoided: boolean;
+  /**
+   * VoidedByID is who took it back; left out unless the entry is voided
+   * and a person did it (an older entry, a token or the wall has none).
+   */
+  voidedById?: number /* int64 */;
   /**
    * EnteredAt is when it was logged. On is the day it counts for; this is
    * the moment it was typed in.
@@ -1752,6 +2347,183 @@ export interface GoalEntryList {
    * for this reader; always false on one goal's list.
    */
   isMoreForParents: boolean;
+}
+
+//////////
+// source: goals_skips.go
+
+/**
+ * GoalSkip is a window of a goal that is not time for it: a parent's skip,
+ * or a gap Goals left when a module it reads could not answer (paused).
+ */
+export interface GoalSkip {
+  id: number /* int64 */;
+  goalId: number /* int64 */;
+  /**
+   * PersonID is the one person on the goal it skips for; left out for
+   * everyone on the goal.
+   */
+  personId?: number /* int64 */;
+  fromOn: string;
+  toOn: string;
+  kind: 'skip' | 'paused';
+  /**
+   * Reason is why a parent skipped it; empty for anyone but a parent.
+   */
+  reason: string;
+  /**
+   * CreatedByID is who skipped it; left out for a paused gap and for
+   * someone no longer in the family.
+   */
+  createdById?: number /* int64 */;
+  createdAt: string;
+}
+/**
+ * GoalSkipList is a goal's skips, by first day.
+ */
+export interface GoalSkipList {
+  skips: GoalSkip[];
+}
+/**
+ * GoalSkipInput is "Skip this week": the window of the goal that holds a
+ * day, for one person on it or everyone.
+ */
+export interface GoalSkipInput {
+  goalId: number /* int64 */;
+  /**
+   * PersonID is one owner of a goal tracked one each; left out for
+   * everyone on the goal.
+   */
+  personId?: number /* int64 */;
+  /**
+   * On is any day in the window to skip: past, today or to come.
+   */
+  on: string;
+  reason?: string;
+}
+
+//////////
+// source: goals_sources.go
+
+/**
+ * GoalPicked is what a parent picked for a goal made from a module's offer:
+ * for each of the offer's field keys, the values picked. One pick is a list
+ * of one. The values are the module's own and carry no amount.
+ */
+export type GoalPicked = { [key: string]: string[]};
+/**
+ * GoalTypeField is one thing a parent picks for a goal of an offered type.
+ */
+export interface GoalTypeField {
+  key: string;
+  label: string;
+  help: string;
+  /**
+   * Kind is one of a list, several of a list, or a switch.
+   */
+  kind: 'one' | 'many' | 'switch';
+  isRequired: boolean;
+}
+/**
+ * GoalChoice is one value a field of an offered type may be set to, as the
+ * offering module shows it to the reader.
+ */
+export interface GoalChoice {
+  value: string;
+  label: string;
+  /**
+   * Group gathers choices under a heading; empty for none.
+   */
+  group: string;
+  /**
+   * Thing is the id of the thing the choice is, when it is one.
+   */
+  thing?: string;
+}
+/**
+ * GoalChoiceList is the answer of GET /goal-types/{key}/fields/{field}/choices.
+ */
+export interface GoalChoiceList {
+  choices: GoalChoice[];
+}
+/**
+ * GoalSourcePick is what checking an offered type, or making a goal of one,
+ * says was picked.
+ */
+export interface GoalSourcePick {
+  /**
+   * Picked holds at most 4 KiB as JSON.
+   */
+  picked: GoalPicked;
+}
+/**
+ * GoalSourceCheck is what the offering module says about a pick before a
+ * goal is made from it: whether it can be read, from which day, a target to
+ * copy once into the form, and where the number is kept up.
+ */
+export interface GoalSourceCheck {
+  state: 'ok' | 'partial' | 'missing';
+  /**
+   * Detail is the module's sentence about the state; empty when all is well.
+   */
+  detail: string;
+  /**
+   * Since is the earliest day the module can answer for; left out when it
+   * has no limit.
+   */
+  since?: string;
+  /**
+   * SuggestedTargetMilli is a target to copy once into the form; left out
+   * when the module has none.
+   */
+  suggestedTargetMilli?: number /* int64 */;
+  /**
+   * OpenLabel and OpenURL say where the number is kept up; empty when
+   * nowhere.
+   */
+  openLabel: string;
+  openUrl: string;
+}
+/**
+ * GoalSourceState says where the numbers of a goal made from a module's offer
+ * come from and how the last read went. What only a parent is sent is left
+ * out for anyone else: the module's sentence, where the number is kept up,
+ * and what was picked.
+ */
+export interface GoalSourceState {
+  offerKey: string;
+  /**
+   * Module is the id of the module that offered it.
+   */
+  module: string;
+  /**
+   * State is the last read's (ok, partial, missing), or paused while
+   * the offering module is switched off and nothing reads it.
+   */
+  state: 'ok' | 'partial' | 'missing' | 'paused';
+  /**
+   * Hand says whether entries logged by hand count beside the module's.
+   */
+  hand: 'none' | 'beside';
+  /**
+   * LastReadAt is when the module was last read, in UTC; left out before
+   * the first read.
+   */
+  lastReadAt?: string;
+  /**
+   * Detail is the module's sentence about the state, for a parent; empty
+   * when all is well.
+   */
+  detail?: string;
+  /**
+   * OpenLabel and OpenURL say where the number is kept up, for a parent.
+   */
+  openLabel?: string;
+  openUrl?: string;
+  /**
+   * Picked is what was picked, for a parent.
+   */
+  picked?: GoalPicked;
 }
 
 //////////
@@ -1816,6 +2588,11 @@ export interface GoalNew {
    * Steps are a list's steps, in order; given only for a list.
    */
   steps?: GoalStepNew[];
+  /**
+   * Picked is what was picked for each field of an offered type, at most
+   * 4 KiB as JSON; given only for an offered type.
+   */
+  picked?: GoalPicked;
 }
 /**
  * GoalStepNew is one step of a new list.
@@ -1867,6 +2644,222 @@ export interface GoalChange {
  */
 export interface GoalStepSet {
   isDone: boolean;
+}
+
+//////////
+// source: house.go
+
+/**
+ * HouseLight is one light, as Home Assistant last said it.
+ */
+export interface HouseLight {
+  /**
+   * ID is Home Assistant's name for it, such as light.kitchen_ceiling.
+   */
+  id: string;
+  name: string;
+  /**
+   * Room is the room's name; a light Home Assistant has put in no area is
+   * in "Other". RoomID is its address in PUT /house/rooms/{id}/lights.
+   */
+  room: string;
+  roomId: string;
+  isOn: boolean;
+  /**
+   * NeedsPin says changing it takes a parent's PIN. A parent chooses.
+   */
+  needsPin: boolean;
+}
+/**
+ * HouseScene is one tap that sets the house. The server cannot know what a
+ * Home Assistant scene does, so it carries only whether running it takes a
+ * parent's PIN, which a parent chooses and which starts on.
+ */
+export interface HouseScene {
+  id: string;
+  name: string;
+  needsPin: boolean;
+}
+/**
+ * HouseSpeaker is a speaker and what is on it. Track and artist are left
+ * out when nothing is loaded.
+ */
+export interface HouseSpeaker {
+  id: string;
+  name: string;
+  room: string;
+  isPlaying: boolean;
+  track?: string;
+  artist?: string;
+  volume: number /* int */;
+  needsPin: boolean;
+}
+/**
+ * HouseCamera is a camera. The list carries no picture and no address: the
+ * picture is GET /house/cameras/{id}/snapshot, which the server fetches.
+ */
+export interface HouseCamera {
+  id: string;
+  name: string;
+}
+/**
+ * HouseDoor is a door lock.
+ */
+export interface HouseDoor {
+  id: string;
+  name: string;
+  isLocked: boolean;
+  needsPin: boolean;
+}
+/**
+ * HouseGarage is the garage door.
+ */
+export interface HouseGarage {
+  id: string;
+  isOpen: boolean;
+  needsPin: boolean;
+}
+/**
+ * HouseThermostat is the heating: what it is inside and where it is set.
+ */
+export interface HouseThermostat {
+  id: string;
+  current: number /* int */;
+  target: number /* int */;
+  min: number /* int */;
+  max: number /* int */;
+  needsPin: boolean;
+}
+/**
+ * HouseLaundry is the washer and the dryer, read and never changed here.
+ */
+export interface HouseLaundry {
+  /**
+   * IsWasherWaiting says a wash is done and waits to be emptied.
+   */
+  isWasherWaiting: boolean;
+  isDryerRunning: boolean;
+  /**
+   * MinutesLeft is how long the dryer has to go; left out when it is not
+   * running or does not say.
+   */
+  minutesLeft?: number /* int */;
+}
+/**
+ * HouseBins says whether the bins are at the curb.
+ */
+export interface HouseBins {
+  areOut: boolean;
+}
+/**
+ * HouseSignals is what a family checks on the way out or up to bed.
+ */
+export interface HouseSignals {
+  doors: HouseDoor[];
+  /**
+   * Garage is left out when the house has none.
+   */
+  garage?: HouseGarage;
+  /**
+   * Thermostat is left out when the house has none.
+   */
+  thermostat?: HouseThermostat;
+  /**
+   * LightsLeftOn is how many lights are on.
+   */
+  lightsLeftOn: number /* int */;
+}
+/**
+ * House is the house as the screens draw it, from what Home Assistant last
+ * said, less any part a parent has not shown to the reader (lights, scenes,
+ * speakers, cameras or signals, or the whole). A house that has not been read yet has isConnected false and every
+ * list empty; that is an answer, not a refusal.
+ */
+export interface House {
+  isConnected: boolean;
+  lights: HouseLight[];
+  scenes: HouseScene[];
+  speakers: HouseSpeaker[];
+  cameras: HouseCamera[];
+  signals: HouseSignals;
+  /**
+   * Laundry and Bins are read from Home Assistant's sensors and never
+   * changed here.
+   * Each is left out when the house has no such sensor, or when the reader
+   * may not see the signals.
+   */
+  laundry?: HouseLaundry;
+  bins?: HouseBins;
+  /**
+   * IsMoreForParents says a part of the house was left out because a
+   * parent has not shown it to this reader.
+   */
+  isMoreForParents: boolean;
+}
+/**
+ * HouseSwitch turns a light, or every light in a room, on or off.
+ */
+export interface HouseSwitch {
+  isOn: boolean;
+}
+/**
+ * HouseSpeakerInput changes a speaker. Send what changes: play or pause, the
+ * volume, or both.
+ */
+export interface HouseSpeakerInput {
+  isPlaying?: boolean;
+  volume?: number /* int */;
+}
+/**
+ * HouseLockInput locks or unlocks a door.
+ */
+export interface HouseLockInput {
+  isLocked: boolean;
+}
+/**
+ * HouseGarageInput opens or closes the garage.
+ */
+export interface HouseGarageInput {
+  isOpen: boolean;
+}
+/**
+ * HouseThermostatInput sets the heating.
+ */
+export interface HouseThermostatInput {
+  target: number /* int */;
+}
+/**
+ * HouseThingInput says whether changing a thing asks for a parent's PIN.
+ */
+export interface HouseThingInput {
+  needsPin: boolean;
+}
+/**
+ * HouseThing is one thing a parent can choose the PIN for, as Admin lists it.
+ */
+export interface HouseThing {
+  id: string;
+  name: string;
+  /**
+   * Kind is what it is.
+   */
+  kind: 'light' | 'scene' | 'speaker' | 'lock' | 'garage' | 'climate';
+  /**
+   * Room is the room's name, for a light or a speaker that has one.
+   */
+  room?: string;
+  needsPin: boolean;
+  /**
+   * IsGone says Home Assistant no longer has it. Its choice is kept, and
+   * is back when it returns; it is not on any screen and cannot be changed.
+   */
+  isGone: boolean;
+}
+/**
+ * HouseThingList is every thing a parent can choose the PIN for.
+ */
+export interface HouseThingList {
+  things: HouseThing[];
 }
 
 //////////
@@ -1951,6 +2944,50 @@ export interface IdlePhotos {
    * Version changes when the set of photos does.
    */
   version: string;
+}
+/**
+ * IdleAlbum is one album of the photo server, as a parent picks from a list.
+ */
+export interface IdleAlbum {
+  id: string;
+  name: string;
+  count: number /* int */;
+  /**
+   * UpdatedAt is when the album last changed, when the server says.
+   */
+  updatedAt?: string /* RFC3339 */;
+}
+/**
+ * IdleAlbums is the response of GET /api/v1/integrations/immich/albums.
+ */
+export interface IdleAlbums {
+  /**
+   * State is what asking found: the same words as a connection test.
+   */
+  state: 'connected' | 'not_set_up' | 'wrong_key' | 'missing_permission' | 'unreachable';
+  /**
+   * Missing names the permission the key lacks, when the server said.
+   */
+  missing?: string;
+  /**
+   * Albums are sorted by name, at most 200.
+   */
+  albums: IdleAlbum[];
+  /**
+   * More is true when there were more albums than the list holds.
+   */
+  more: boolean;
+}
+/**
+ * IdlePreview is the response of GET /api/v1/integrations/immich/albums/{id}/preview.
+ */
+export interface IdlePreview {
+  state: 'connected' | 'not_set_up' | 'wrong_key' | 'missing_permission' | 'unreachable';
+  missing?: string;
+  /**
+   * Photos are up to 6 of the album's newest, with urls through our own route.
+   */
+  photos: IdlePhoto[];
 }
 
 //////////
@@ -2126,6 +3163,362 @@ export interface LogList {
 }
 
 //////////
+// source: meals.go
+
+/**
+ * MealRecipeSummary is a recipe as the list and the picker read it.
+ */
+export interface MealRecipeSummary {
+  id: number /* int64 */;
+  title: string;
+  /**
+   * CookPersonID is who usually cooks it.
+   */
+  cookPersonId?: number /* int64 */;
+  prepMin: number /* int */;
+  cookMin: number /* int */;
+  /**
+   * Servings is how many it makes. Left out when the recipe does not say.
+   */
+  servings?: number /* int */;
+  note: string;
+  /**
+   * Description is the recipe's own words about it.
+   */
+  description: string;
+  /**
+   * EditURL is where the recipe is edited, in Mealie. Only a parent is sent
+   * it, and only once the address is set in Admin.
+   */
+  editUrl?: string;
+  /**
+   * PhotoURL is where the recipe's picture is: a path under /api/v1 that an
+   * enrolled screen may ask for, with ?size=card and ?v= (the picture's
+   * version, so a new picture is a new address and this one may be cached for
+   * good). Change size=card to size=full for the larger one. Left out when
+   * the recipe has no picture.
+   */
+  photoUrl?: string;
+  /**
+   * PrepCount is how many get-ahead steps the recipe has.
+   */
+  prepCount: number /* int */;
+}
+/**
+ * MealRecipeList is the answer from GET /api/v1/meals/recipes: the recipes
+ * that are not archived, by title.
+ */
+export interface MealRecipeList {
+  recipes: MealRecipeSummary[];
+}
+/**
+ * MealIngredient is one ingredient of a recipe, scaled to the servings asked.
+ */
+export interface MealIngredient {
+  id: number /* int64 */;
+  /**
+   * Name is the ingredient alone ("onion"). A line Mealie never parsed (no
+   * food, only words) is read by the server into quantity, unit, name and
+   * note when it is sure ("2 cups flour, sifted"). When it is not, Name is
+   * the whole line, as long as the line is at most 80 characters, and empty
+   * past that, and Quantity and Unit are left out and empty. Text is the
+   * line as written in either case.
+   */
+  name: string;
+  /**
+   * Text is the line as the recipe wrote it, when it gave one.
+   */
+  text: string;
+  /**
+   * Quantity is a decimal as text ("1.5"); left out when the ingredient has
+   * none ("salt").
+   */
+  quantity?: string;
+  unit: string;
+  note: string;
+}
+/**
+ * MealStep is one step of a recipe and the ingredients it uses.
+ */
+export interface MealStep {
+  id: number /* int64 */;
+  text: string;
+  /**
+   * Uses are ids of this recipe's ingredients.
+   */
+  uses: number /* int64 */[];
+}
+/**
+ * MealPrepStep is something to do ahead of the dinner.
+ */
+export interface MealPrepStep {
+  id: number /* int64 */;
+  text: string;
+  daysBefore: number /* int */;
+  /**
+   * AtTime is HH:MM; left out for no set time.
+   */
+  atTime?: string;
+}
+/**
+ * MealRecipe is one recipe in full, scaled to the servings asked for.
+ */
+export interface MealRecipe extends MealRecipeSummary {
+  /**
+   * BaseServings is how many the recipe itself makes. Servings, from the
+   * summary, is how many the quantities are for: the servings asked, or the
+   * same as BaseServings. Both are left out when the recipe does not say
+   * how many it serves; then the quantities are as the recipe wrote them
+   * and servings asked for is ignored.
+   */
+  baseServings?: number /* int */;
+  /**
+   * PhotoFullURL is the larger picture: PhotoURL's route with size=full and
+   * the same v. A screen uses both addresses as sent. Left out with no
+   * picture. When the recipe's original is not usable it answers the card.
+   */
+  photoFullUrl?: string;
+  sourceUrl?: string;
+  ingredients: MealIngredient[];
+  steps: MealStep[];
+  prep: MealPrepStep[];
+}
+/**
+ * MealToBuy is what a planned day still needs from the store. Count is 0 for
+ * nothing; FirstName is the first item's name, left out when there is none.
+ */
+export interface MealToBuy {
+  count: number /* int */;
+  firstName?: string;
+}
+/**
+ * MealPlanPrep is one thing to do ahead of a planned dinner. ID is the to-do's
+ * id. DoOn is the day to do it.
+ */
+export interface MealPlanPrep {
+  id: number /* int64 */;
+  text: string;
+  doOn: string;
+  atTime?: string;
+  personId?: number /* int64 */;
+  doneAt?: string;
+  /**
+   * CanTick is whether this reader may tick the step: the who rule alone, the
+   * one PUT /todos/mealPrep/{id}/done applies. A locked screen is not part of
+   * it (the platform answers 423 to a change there), and a bare wall is true,
+   * because the tick then asks which of you.
+   */
+  canTick: boolean;
+  /**
+   * CanUntick is whether this reader may take the tick back: false when the
+   * step is not ticked; else the one who ticked it or a parent for a family
+   * step, the person or a parent for a person's own. Always sent.
+   */
+  canUntick: boolean;
+}
+/**
+ * GiveMealPrep is the body of PUT /api/v1/meals/prep/{id}/person. PersonID is
+ * left out to take the step back to the day's cook.
+ */
+export interface GiveMealPrep {
+  personId?: number /* int64 */;
+}
+/**
+ * MealPlanDay is one day's dinner. Planned is false for a day with none, and
+ * then only Date, ToBuy and Prep are set. Title is the day's own: for a day
+ * with a recipe it is the recipe's title as it was when the day was planned
+ * (and as a later rename updated it), so it reads right when the recipe is
+ * archived, and RecipeID is then left out. CookPersonID is the day's cook, else
+ * the recipe's usual cook. ServeTime is HH:MM: the day's, else the household's
+ * dinner time. Servings is the day's, else the recipe's.
+ */
+export interface MealPlanDay {
+  date: string;
+  planned: boolean;
+  title?: string;
+  recipeId?: number /* int64 */;
+  cookPersonId?: number /* int64 */;
+  serveTime?: string;
+  servings?: number /* int */;
+  /**
+   * TotalMin is the recipe's prep and cook minutes together; left out for a
+   * day with no recipe, one whose recipe is gone, or a sum of 0.
+   */
+  totalMin?: number /* int */;
+  note?: string;
+  /**
+   * PhotoURL is the day's recipe's, as on MealRecipeSummary; left out for a
+   * day with no recipe or a recipe with no picture.
+   */
+  photoUrl?: string;
+  toBuy: MealToBuy;
+  prep: MealPlanPrep[];
+}
+/**
+ * MealPlan is the answer from GET /api/v1/meals/plan: one entry for every date
+ * in the range, in order.
+ */
+export interface MealPlan {
+  days: MealPlanDay[];
+}
+/**
+ * CopyMealPlanWeek is the body of POST /api/v1/meals/plan/copy. Both days are
+ * Mondays.
+ */
+export interface CopyMealPlanWeek {
+  fromMonday: string;
+  toMonday: string;
+}
+/**
+ * MealPlanCopy is the answer from POST /api/v1/meals/plan/copy: the seven days
+ * of the target week as GET /meals/plan sends them, and which of them were
+ * filled.
+ */
+export interface MealPlanCopy {
+  days: MealPlanDay[];
+  /**
+   * CopiedDays are the dates filled by this copy, in order; [] when none.
+   */
+  copiedDays: string[];
+}
+/**
+ * SetMealPlanServings is the body of PUT /api/v1/meals/plan/{date}/servings.
+ */
+export interface SetMealPlanServings {
+  servings: number /* int */;
+}
+/**
+ * SetMealPlanDay is the body of PUT /api/v1/meals/plan/{date}. Exactly one of
+ * RecipeID and Title is given.
+ */
+export interface SetMealPlanDay {
+  recipeId?: number /* int64 */;
+  title?: string;
+  cookPersonId?: number /* int64 */;
+  serveTime?: string;
+  servings?: number /* int */;
+  note?: string;
+}
+/**
+ * MealGroceryItem is one thing on the grocery list. Quantity is a decimal as
+ * text ("1.5"), left out when there is none. IsGot is true once it is ticked,
+ * and TickedBy is who ticked it, when a person did. AddedBy is who put it on
+ * the list; neither is set at a bare wall.
+ */
+export interface MealGroceryItem {
+  id: number /* int64 */;
+  name: string;
+  quantity?: string;
+  unit: string;
+  store: string;
+  note: string;
+  forDate?: string;
+  recipeId?: number /* int64 */;
+  isGot: boolean;
+  tickedBy?: number /* int64 */;
+  addedBy?: number /* int64 */;
+  /**
+   * CanRemove is whether the reader may take the item off: a parent, or the
+   * signed-in person who added it while it is open.
+   */
+  canRemove: boolean;
+}
+/**
+ * MealGroceryList is the answer from GET /api/v1/meals/groceries: the open
+ * items in the order they were added, then the ticked ones, newest first.
+ */
+export interface MealGroceryList {
+  items: MealGroceryItem[];
+}
+/**
+ * AddMealGrocery is the body of POST /api/v1/meals/groceries.
+ */
+export interface AddMealGrocery {
+  name: string;
+  quantity?: string;
+  unit?: string;
+  store?: string;
+  note?: string;
+  forDate?: string;
+}
+/**
+ * AddMealRecipeToList is the body of POST /api/v1/meals/groceries/from-recipe.
+ * IngredientIds left out means every ingredient; the ids are the ones the
+ * recipe was last read with, and a recipe the source has replaced since no
+ * longer has them.
+ */
+export interface AddMealRecipeToList {
+  recipeId: number /* int64 */;
+  date?: string;
+  servings?: number /* int */;
+  ingredientIds?: number /* int64 */[];
+}
+/**
+ * MealRecipeAdded is the answer from POST /api/v1/meals/groceries/from-recipe.
+ * Items are the list items the add made or grew, as they are now, in the order
+ * of the recipe's ingredients. Unscaled names the lines added as written because
+ * they have no amount to scale; it is empty unless servings differ from the
+ * recipe's own.
+ */
+export interface MealRecipeAdded {
+  items: MealGroceryItem[];
+  unscaled: string[];
+}
+/**
+ * MealStockItem is one thing in the house. Count is above 0 on a read; the
+ * answer to a count that reached zero is the row as it was, with count 0, and
+ * the row is gone after.
+ */
+export interface MealStockItem {
+  id: number /* int64 */;
+  name: string;
+  place: 'Freezer' | 'Fridge' | 'Pantry';
+  count: number /* int */;
+  isMeal: boolean;
+}
+/**
+ * MealStockList is the answer from GET /api/v1/meals/stock, by name.
+ */
+export interface MealStockList {
+  items: MealStockItem[];
+}
+/**
+ * AddMealStock is the body of POST /api/v1/meals/stock. Place is Freezer when
+ * left out, Count is 1, IsMeal false.
+ */
+export interface AddMealStock {
+  name: string;
+  place?: 'Freezer' | 'Fridge' | 'Pantry';
+  count?: number /* int */;
+  isMeal?: boolean;
+}
+/**
+ * CountMealStock is the body of PUT /api/v1/meals/stock/{id}/count: how many
+ * to add (above 0) or take (below 0). It is never 0.
+ */
+export interface CountMealStock {
+  by: number /* int */;
+}
+/**
+ * MealPrepStepIn is one get-ahead step in the body of PUT
+ * /api/v1/meals/recipes/{id}/ours. AtTime is HH:MM; left out for no set time.
+ */
+export interface MealPrepStepIn {
+  text: string;
+  daysBefore: number /* int */;
+  atTime?: string;
+}
+/**
+ * SetMealRecipeOurs is the body of PUT /api/v1/meals/recipes/{id}/ours: all of
+ * what the household keeps on a recipe, replaced whole. No CookPersonID clears
+ * the cook; an empty Prep clears the steps.
+ */
+export interface SetMealRecipeOurs {
+  cookPersonId?: number /* int64 */;
+  prep: MealPrepStepIn[];
+}
+
+//////////
 // source: modules.go
 
 /**
@@ -2163,6 +3556,15 @@ export interface Module {
  */
 export interface ModuleList {
   modules: Module[];
+  /**
+   * Widgets are the ids of every widget whoever asked may see a tile of,
+   * in module order: the same test GET /boards/{key} leaves tiles out by.
+   * A reader who is not a parent is not sent those of a module that is
+   * off; a parent is. A screen builds a board it has no arrangement for,
+   * and offers tiles, from this list. Always sent: an empty list when the
+   * reader may see none, never null.
+   */
+  widgets: string[];
 }
 /**
  * ModuleInput is the request body for PUT /api/v1/modules/{id}.
@@ -2337,6 +3739,59 @@ export interface MoneyBudget {
    * nothing was spent. Amounts only for a parent.
    */
   biggestDays: MoneyBigDay[];
+  /**
+   * Flow is money in against money out, this month and each month kept
+   * before it. Sent only to a reader a parent has given "Money in and
+   * out" (money.flow); anyone else's answer has no flow at all.
+   */
+  flow?: MoneyFlow;
+  /**
+   * IsMoreForParents is true when a category with something to show was
+   * left out for this reader, so an empty list can say it is not empty
+   * for the parents. Money in and out says it by its absence (Flow).
+   */
+  isMoreForParents: boolean;
+}
+/**
+ * MoneyFlow is what went out of the budget as a share of what came in, for
+ * this month, with the months kept before it. Its amounts go to a parent
+ * only, even when someone else is shown the share.
+ */
+export interface MoneyFlow {
+  /**
+   * InOutPercent is this month's money out as a share of its money in: 100
+   * is all of it spent, more is more out than came in. Left out when
+   * nothing came in and nothing went out.
+   */
+  inOutPercent?: number /* int */;
+  /**
+   * InCents and OutCents are this month's money in and out. Parents only.
+   */
+  inCents?: number /* int64 */;
+  outCents?: number /* int64 */;
+  /**
+   * Months are the months kept, the oldest first and this month last, each
+   * with its share; a month with nothing in and nothing out is left out.
+   */
+  months: MoneyFlowMonth[];
+}
+/**
+ * MoneyFlowMonth is one month of MoneyFlow.
+ */
+export interface MoneyFlowMonth {
+  /**
+   * Month is the first day of the month, YYYY-MM-DD.
+   */
+  month: string;
+  /**
+   * InOutPercent is the month's money out as a share of its money in.
+   */
+  inOutPercent: number /* int */;
+  /**
+   * InCents and OutCents are the month's money in and out. Parents only.
+   */
+  inCents?: number /* int64 */;
+  outCents?: number /* int64 */;
 }
 /**
  * MoneyGoal is one savings goal and its pace, as shares of its target.
@@ -2538,10 +3993,16 @@ export interface MoneyComing {
    */
   until: string;
   /**
-   * Items are the soonest first. Empty when nothing is coming, or the
-   * reader may not see what is scheduled.
+   * Items are the soonest first; empty when nothing is coming. Left out
+   * altogether for a reader who may not see what is scheduled, so a screen
+   * never says nothing is coming when it is only not theirs to see.
    */
-  items: MoneyComingItem[];
+  items?: MoneyComingItem[];
+  /**
+   * IsMoreForParents is true when something was left out for this reader:
+   * what is scheduled, or the category of something scheduled.
+   */
+  isMoreForParents: boolean;
 }
 /**
  * MoneyComingItem is one scheduled transaction.
@@ -2578,22 +4039,29 @@ export interface MoneyComingItem {
  */
 export interface MoneyReview {
   /**
-   * Unapproved is how many transactions wait to be approved.
+   * Unapproved is how many transactions wait to be approved. It and every
+   * field below are left out for a reader who may not see the
+   * transactions, so a screen never says nothing waits when it is only
+   * not theirs to see.
    */
-  unapproved: number /* int */;
+  unapproved?: number /* int */;
   /**
    * Uncategorized is how many transactions, or lines of a split, in an
    * account on the budget have no category yet.
    */
-  uncategorized: number /* int */;
+  uncategorized?: number /* int */;
   /**
    * App names the budget app they are in, and Link is where a parent
-   * opens the budget in it with LinkLabel on the button. All three are ""
-   * until the budget has been read.
+   * opens the budget in it with LinkLabel on the button. All three are
+   * left out until the budget has been read.
    */
-  app: string;
-  link: string;
-  linkLabel: string;
+  app?: string;
+  link?: string;
+  linkLabel?: string;
+  /**
+   * IsMoreForParents is true when the counts were left out for this reader.
+   */
+  isMoreForParents: boolean;
 }
 /**
  * MoneyCategoryKinds is the answer from GET /api/v1/money/categories: each
@@ -2628,6 +4096,18 @@ export interface MoneyCategoryKind {
    * what its target makes it.
    */
   chosen: 'target' | 'spending' | 'building';
+  /**
+   * QuietMonths is how many months in a row, this one included, nothing
+   * was spent from it, of the months kept.
+   */
+  quietMonths: number /* int */;
+  /**
+   * Quiet says it looks like money that builds up: spending money by its
+   * target that a parent has not sorted, with money in it, money set aside
+   * in those months and nothing spent for at least three. A parent
+   * confirms it with PUT kind building, or keeps it with spending.
+   */
+  quiet: boolean;
 }
 /**
  * MoneyCategoryKindInput is the body of PUT /api/v1/money/categories/{ref}/kind.
@@ -2748,6 +4228,166 @@ export interface MoneyKidFamilyGoal {
 }
 
 //////////
+// source: movies.go
+
+/**
+ * Film is one film as a list and a sheet read it. id is TMDB's id.
+ * state is what the film is to the family: home (ready to watch), available
+ * (not at home, a parent can say yes), waiting (asked for, waiting for a
+ * parent), coming (on its way) or declined. The server derives it from
+ * Seerr: a film at home is home, one approved or being fetched is coming, one
+ * asked for that waits for a yes in Seerr is waiting, a request Seerr turned
+ * down is declined and any other film is available. Before Seerr's requests
+ * are first read, it comes from the film's media status alone (5 is home, 2
+ * and 3 are coming). askedByName is the Seerr user's name for a request made
+ * in Seerr, and askedBy the person a parent mapped that Seerr user to;
+ * isFriday is false until the Friday pick exists.
+ */
+export interface Film {
+  id: number /* int64 */;
+  title: string;
+  /**
+   * ReleaseDate is YYYY-MM-DD; left out when Seerr sent none.
+   */
+  releaseDate?: string;
+  /**
+   * RuntimeMin is the running time in minutes; left out when not known.
+   */
+  runtimeMin?: number /* int */;
+  /**
+   * Age is who the film is for. The screen draws the words.
+   */
+  age: 'everyone' | 'sevenUp' | 'grownUps';
+  /**
+   * Certification is the US rating text, such as PG; left out when unrated.
+   */
+  certification?: string;
+  /**
+   * PosterVersion names the poster's file. The screen puts it in the
+   * poster's address as ?v= so a new poster is fetched; the server ignores
+   * it. Left out when the film has no poster.
+   */
+  posterVersion?: string;
+  state: 'home' | 'available' | 'waiting' | 'coming' | 'declined';
+  /**
+   * SeerrStatus is where the film's request stands in Seerr, for a film that
+   * has one: pendingApproval, approved, declined or failed. failed is sent
+   * only to a parent; anyone else, a bare wall included, gets approved, and
+   * the film's state is the same for everyone. Left out for a film with no
+   * request.
+   */
+  seerrStatus?: 'pendingApproval' | 'approved' | 'declined' | 'failed';
+  /**
+   * AskedBy is the person who asked for the film at the wall, from the
+   * session that asked, else the person a parent mapped the Seerr user to
+   * for a request made in Seerr. Left out for an unmapped Seerr user and for
+   * an ask from a bare wall with nobody signed in.
+   */
+  askedBy?: number /* int64 */;
+  /**
+   * AskedByName is the Seerr user's name for a request filed in Seerr, plain
+   * text and never an email address; left out for a film nobody asked for.
+   */
+  askedByName?: string;
+  /**
+   * CanAnswer is true when the film is waiting and this reader may be offered
+   * Yes and Not this one: a parent, or a screen where a parent can enter a
+   * PIN. False for a kid, a token and any film that is not waiting.
+   */
+  canAnswer: boolean;
+  /**
+   * IsFriday says the film is this Friday's pick. False until the Friday
+   * pick exists.
+   */
+  isFriday: boolean;
+}
+/**
+ * FilmDetail is a film with its description, the answer from
+ * GET /api/v1/movies/films/{id}.
+ */
+export interface FilmDetail extends Film {
+  /**
+   * Overview is a few plain lines about the film; left out when there is none.
+   */
+  overview?: string;
+}
+/**
+ * FilmList is a shelf of films, the answer from GET /api/v1/movies/films.
+ */
+export interface FilmList {
+  /**
+   * Films are the films the reader may see, in the order Seerr gave them.
+   */
+  films: Film[];
+  /**
+   * Kept says some films were left out because the reader may not see them.
+   */
+  kept: boolean;
+  /**
+   * SyncedAt is when the shelf was last read from Seerr; left out when it
+   * never was, or when Seerr is not set up.
+   */
+  syncedAt?: string /* RFC3339 */;
+}
+/**
+ * SeerrUser is one of Seerr's users and the person a parent mapped it to.
+ * name is plain text and never an email address. personId is left out when
+ * the user is not mapped.
+ */
+export interface SeerrUser {
+  id: number /* int64 */;
+  name: string;
+  personId?: number /* int64 */;
+}
+/**
+ * SeerrUsers is the answer from GET /api/v1/movies/seerr-users: Seerr's users
+ * by name, at most 500.
+ */
+export interface SeerrUsers {
+  users: SeerrUser[];
+}
+/**
+ * SeerrUserMap is the body of PUT /api/v1/movies/seerr-users/{id}. personId
+ * is the person the Seerr user is, or null to clear the mapping.
+ */
+export interface SeerrUserMap {
+  personId?: number | null;
+}
+/**
+ * Friday is the film picked for the coming Friday, the answer from
+ * GET and PUT /api/v1/movies/friday.
+ */
+export interface Friday {
+  /**
+   * On is the Friday the pick is for, YYYY-MM-DD, in the household's zone:
+   * today when it is Friday, else the next one.
+   */
+  on: string;
+  /**
+   * IsPicked is true when that Friday has a pick, even if this reader may
+   * not see the film (then Film and PickedBy are left out). It names no title.
+   */
+  isPicked: boolean;
+  /**
+   * Film is the picked film. Left out when nothing is picked, when the film
+   * is no longer at home, and when this reader may not see it.
+   */
+  film?: FilmDetail;
+  /**
+   * PickedBy is who picked it; left out with Film, and when that person
+   * was removed or is not active.
+   */
+  pickedBy?: number /* int64 */;
+}
+/**
+ * FridayInput is a pick for the coming Friday.
+ */
+export interface FridayInput {
+  filmId: number /* int64 */;
+  personId: number /* int64 */;
+}
+
+//////////
 // source: notices.go
 
 /**
@@ -2781,6 +4421,13 @@ export interface Notice {
    * PersonID is whose it is. Absent for the whole family's.
    */
   personId?: number /* int64 */;
+  /**
+   * PersonIDs names who a notice is for when it is for named people (every
+   * parent is told as well): the active people it names, all of them to
+   * every reader who may read it. Absent for a notice for everyone or for
+   * parents.
+   */
+  personIds?: number /* int64 */[];
   title: string;
   detail: string;
   /**
@@ -2931,6 +4578,103 @@ export interface PillarList {
 }
 
 //////////
+// source: personlog.go
+
+/**
+ * PersonLogEntry is one thing that happened for a person, in their log.
+ */
+export interface PersonLogEntry {
+  id: number /* int64 */;
+  /**
+   * PersonID is whose log it is in: who it happened for.
+   */
+  personId: number /* int64 */;
+  at: string /* RFC3339 */;
+  /**
+   * Module is the module it came from.
+   */
+  module: string;
+  /**
+   * Kind is what happened, in the module's own word: done, given, spent.
+   */
+  kind: string;
+  /**
+   * Title is the sentence to show, made on the server.
+   */
+  title: string;
+  /**
+   * ByID is who did it, when that was somebody other than the person. Left
+   * out for the person themselves, the wall with nobody signed in and the
+   * server.
+   */
+  byId?: number /* int64 */;
+  /**
+   * Link is what the entry opens. Left out when it opens nothing.
+   */
+  link?: PersonLogLink;
+  /**
+   * IsParents marks an entry only a parent is sent.
+   */
+  isParents: boolean;
+  /**
+   * IsNew is true when this entry is one of those that make hasNew true:
+   * the person reading their own log, an entry somebody else did, newer
+   * than they last looked. Always sent, and false for every other reader.
+   */
+  isNew: boolean;
+}
+/**
+ * PersonLogLink names the thing an entry opens: its module and its id there.
+ */
+export interface PersonLogLink {
+  module: string;
+  id: string;
+}
+/**
+ * PersonLog is the response of GET /api/v1/log: a page of a person's log.
+ */
+export interface PersonLog {
+  /**
+   * Entries are newest first, at most the limit asked for, and only what
+   * the reader may see.
+   */
+  entries: PersonLogEntry[];
+  /**
+   * More says there is an older entry this reader may see: ask again with
+   * before set to the last entry's id.
+   */
+  more: boolean;
+  /**
+   * HasNew says something the person may see happened since they last
+   * looked, whether or not it is on this page: true when any such entry is
+   * isNew. Only ever true for the person themselves.
+   */
+  hasNew: boolean;
+  /**
+   * SeenAt is when the person last looked at their log. Sent to the person
+   * themselves only, and left out until they first do.
+   */
+  seenAt?: string /* RFC3339 */;
+}
+/**
+ * PersonLogSeenInput is the request body for PUT /api/v1/log/seen.
+ */
+export interface PersonLogSeenInput {
+  personId: number /* int64 */;
+  /**
+   * UpTo is the time of the newest entry the screen showed. The mark never
+   * moves back, nor past now.
+   */
+  upTo: string /* RFC3339 */;
+}
+/**
+ * PersonLogSeen is the response of PUT /api/v1/log/seen.
+ */
+export interface PersonLogSeen {
+  seenAt: string /* RFC3339 */;
+}
+
+//////////
 // source: rewards.go
 
 /**
@@ -2962,6 +4706,17 @@ export interface Reward extends RewardInput {
   lastGot?: RewardGot;
 }
 /**
+ * ShopReward is a reward as the shop shows it, with how far the bank is from
+ * it. Only the shop sends it: Admin's list has no bank in reach.
+ */
+export interface ShopReward extends Reward {
+  /**
+   * StarsToGo is how many more stars the bank needs for it, zero when the
+   * bank covers it.
+   */
+  starsToGo: number /* int */;
+}
+/**
  * RewardGot is the last time a reward was chosen.
  */
 export interface RewardGot {
@@ -2978,7 +4733,12 @@ export interface RewardGot {
 export interface RewardShop {
   balance: number /* int */;
   spinCost: number /* int */;
-  rewards: Reward[];
+  /**
+   * StarsToSpin is how many more stars a spin needs, zero when the bank
+   * covers it.
+   */
+  starsToSpin: number /* int */;
+  rewards: ShopReward[];
   /**
    * LastRedemption is the newest choice, given back or not.
    */
@@ -2991,8 +4751,10 @@ export interface RewardShop {
 }
 /**
  * RewardChoice is the request body for buying a reward or spinning the
- * wheel. Signed in, the signed-in person is who chose and this is ignored.
- * At the bare wall it names a face, or nobody.
+ * wheel. A kid signed in chooses as themselves and may name only themselves.
+ * A parent signed in who names someone chooses for them, and the parent is
+ * written down as who did it; with nobody named a parent chooses as
+ * themselves. At the bare wall it names a face, or nobody.
  */
 export interface RewardChoice {
   personId?: number /* int64 */;
@@ -3012,9 +4774,27 @@ export interface Redemption {
    * Cost is what was paid then.
    */
   cost: number /* int */;
+  /**
+   * PersonID is who it is for.
+   */
   personId?: number /* int64 */;
+  /**
+   * DoneByID is the parent who chose it for them at their page. Absent
+   * when the person chose for themselves.
+   */
+  doneById?: number /* int64 */;
   at: string /* RFC3339 */;
   isRefunded: boolean;
+  /**
+   * CanUndo is whether this reader, on this screen, could take it back
+   * now. The server is still the judge when they try.
+   */
+  canUndo: boolean;
+  /**
+   * UndoUntil is when CanUndo ends. Null when it is false or not
+   * time-limited (a parent).
+   */
+  undoUntil?: string | null;
 }
 /**
  * RedemptionResult is the answer to buying or spinning: what was chosen
@@ -3224,13 +5004,15 @@ export interface Settings {
 /**
  * SettingsInput is the request body for PUT /api/v1/settings. The bounds
  * mirror the CHECKs on household_settings. The handler also refuses a
- * timezone that does not load as an IANA zone.
+ * timezone that does not load as an IANA zone. Every field is optional: a
+ * field left out is kept as it is, and a value sent is checked as ever. An
+ * empty body changes nothing.
  */
 export interface SettingsInput {
-  timezone: string;
-  resetWeekday: number /* int */;
-  dinnerTime: string;
-  idleSeconds: number /* int */;
+  timezone?: string;
+  resetWeekday?: number /* int */;
+  dinnerTime?: string;
+  idleSeconds?: number /* int */;
   /**
    * Latitude and Longitude are both given or both left out. Left out, the
    * stored place is kept.
@@ -3284,6 +5066,19 @@ export interface SetupInput {
    */
   name?: string;
   /**
+   * Color is the new parent's color, a lower-case hex such as "#9ec9ff", the
+   * same as a person's color elsewhere. Left out, the parent gets the next
+   * default. Sent when firstParent is new; ignored otherwise. A color
+   * someone else already has is refused.
+   */
+  color?: string;
+  /**
+   * Timezone is the household's IANA zone, such as "America/Chicago". Sent
+   * when firstParent is new, it is set with the first parent; left out, the
+   * default stays. Ignored when a parent already exists.
+   */
+  timezone?: string;
+  /**
    * PIN is the new parent's PIN when firstParent is new, or an existing
    * parent's PIN when it is existing.
    */
@@ -3324,6 +5119,26 @@ export interface Todo {
    */
   stars: number /* int */;
   note: string;
+  /**
+   * DueOn is the day it is due, YYYY-MM-DD. Absent when the source has no
+   * day for it.
+   */
+  dueOn?: string;
+  /**
+   * GivenBy is who gave it to this person. Absent when nobody did or the
+   * source does not record it.
+   */
+  givenBy?: number /* int64 */;
+  /**
+   * DoneAt is when it was ticked. Absent when it is not done or the source
+   * does not record the time.
+   */
+  doneAt?: string /* RFC3339 */;
+  /**
+   * DoneBy is who ticked it, which may be a parent for a kid. Absent when
+   * it is not done or the source does not record it.
+   */
+  doneBy?: number /* int64 */;
 }
 /**
  * TodoList is the answer from GET /api/v1/todos.
@@ -3334,6 +5149,49 @@ export interface TodoList {
    */
   date: string;
   items: Todo[];
+  /**
+   * List is the person's list: what their face counts and what is coming
+   * up. Present only when personId is asked for and the date is the
+   * household's today.
+   */
+  list?: PersonTodoList;
+}
+/**
+ * PersonTodoList is one person's list. Left is the number on their face and
+ * is always len(Overdue) + len(Today) + the Count of each notice; ComingUp is
+ * outside it.
+ */
+export interface PersonTodoList {
+  left: number /* int */;
+  overdue: Todo[];
+  today: Todo[];
+  notices: TodoNotice[];
+  comingUp: Todo[];
+}
+/**
+ * TodoNotice is a notice for the person that counts in their number.
+ */
+export interface TodoNotice {
+  id: number /* int64 */;
+  type: string;
+  title: string;
+  /**
+   * Module is the module that raised it: where it came from.
+   */
+  module: string;
+  /**
+   * Detail is the notice's second line. Empty when it has none.
+   */
+  detail: string;
+  /**
+   * Level is attention for something to get to, urgent for something that
+   * should not wait.
+   */
+  level: 'attention' | 'urgent';
+  /**
+   * Count is how much of the number it is.
+   */
+  count: number /* int */;
 }
 /**
  * TodoResult is the answer from ticking or un-ticking a todo.
@@ -3505,9 +5363,10 @@ export interface Integration {
    * State is planned (no module has built it), needs_setup (a secret or a
    * required field is missing), needs_connecting (set up, and no parent
    * has given it their permission), ready (set up, not tried yet),
-   * connected or failing.
+   * connected, failing, or needs_choice (it answered and waits for a
+   * parent to choose something: see Needs; not a failure).
    */
-  state: 'planned' | 'needs_setup' | 'needs_connecting' | 'ready' | 'connected' | 'failing';
+  state: 'planned' | 'needs_setup' | 'needs_connecting' | 'ready' | 'connected' | 'failing' | 'needs_choice';
   /**
    * MissingEnv names the environment variables the server was not started
    * with. The names say what to set, never what it is.
@@ -3569,6 +5428,169 @@ export interface Integration {
    * Accounts are the people who have connected it, when it is per person.
    */
   accounts: IntegrationAccount[];
+  /**
+   * Secrets are the secrets it needs and where each stands. Never a value.
+   */
+  secrets: IntegrationSecret[];
+  /**
+   * FailureKind is what sort of failure the last try ended in while it
+   * is failing: wrong_key (the key was not accepted, or it has to be
+   * connected again), missing_permission (the key works and may not do
+   * this; FailureMissing names the permission when the system said) or
+   * unreachable. "" while it is not failing.
+   */
+  failureKind?: 'wrong_key' | 'missing_permission' | 'unreachable';
+  failureMissing: string;
+  /**
+   * Needs says what a parent must choose before it can be read, while
+   * State is needs_choice. Left out otherwise.
+   */
+  needs?: IntegrationNeeds;
+  /**
+   * SetupHint is a fixed sentence from the module about what is not set
+   * yet, drawn as sent. Left out when there is nothing to say.
+   */
+  setupHint?: string;
+  /**
+   * OAuth is what a parent needs to connect an account, for a system
+   * each parent connects for themselves. Left out for any other.
+   */
+  oauth?: IntegrationOAuth;
+  /**
+   * CanTypeSecrets is whether a parent may type its keys here at all: it
+   * declares some and the server can seal them. Each key's own canType says
+   * whether that one may be typed now (the environment may hold it).
+   */
+  canTypeSecrets: boolean;
+  /**
+   * CannotTypeSecretsBecause says why not when it declares keys and the
+   * server has no seal key.
+   */
+  cannotTypeSecretsBecause?: 'no_seal_key';
+  /**
+   * SecretsCleared names the keys typed in Admin that a change of its
+   * address just forgot, so a parent can be asked to type them again. Only
+   * the answer to that change carries it.
+   */
+  secretsCleared?: string[];
+}
+/**
+ * IntegrationNeeds is a choice a connected system waits for.
+ */
+export interface IntegrationNeeds {
+  /**
+   * Field is the key of the setting to choose, one of the integration's
+   * fields. Choices come from GET /integrations/{key}/fields/{field}/choices
+   * and the choice is saved with PUT /integrations/{key}.
+   */
+  field: string;
+  /**
+   * Message is the sentence for the parent.
+   */
+  message: string;
+}
+/**
+ * IntegrationOAuth is what Admin shows to help connect an account.
+ */
+export interface IntegrationOAuth {
+  /**
+   * RedirectURL is the address to register at the other system as the
+   * place it sends a person back to: exactly what the connecting link
+   * sends. Left out only when the server has no PUBLIC_URL to build it
+   * from.
+   */
+  redirectUrl?: string;
+  /**
+   * CanConnect is whether connecting can work now.
+   */
+  canConnect: boolean;
+  /**
+   * CannotConnectBecause is the first thing in the way when it cannot:
+   * no_seal_key (the server has no INTEGRATIONS_SEAL_KEY), no_public_url,
+   * public_url_not_https (the system takes only https), or missing_client
+   * (the client id or secret is neither in the environment nor typed).
+   */
+  cannotConnectBecause?: 'no_seal_key' | 'no_public_url' | 'public_url_not_https' | 'missing_client';
+}
+/**
+ * IntegrationTest is the answer to one test of the connection.
+ */
+export interface IntegrationTest {
+  /**
+   * State is connected, not_set_up (a key or setting is still missing:
+   * nothing was sent), wrong_key, missing_permission, unreachable, or
+   * needs_choice (it answered and waits for a parent to choose something:
+   * see Needs; not a failure).
+   */
+  state: 'connected' | 'not_set_up' | 'wrong_key' | 'missing_permission' | 'unreachable' | 'needs_choice';
+  /**
+   * Needs is what to choose, with State needs_choice.
+   */
+  needs?: IntegrationNeeds;
+  /**
+   * Missing names the permission that is lacking, when the system said.
+   */
+  missing?: string;
+  /**
+   * At is when it was tried.
+   */
+  at: string /* RFC3339 */;
+}
+/**
+ * IntegrationSecret is one secret an outside system needs, as Admin shows
+ * it. No route ever returns the value itself.
+ */
+export interface IntegrationSecret {
+  /**
+   * Name is how the environment knows it: "API_KEY", read from
+   * INTEGRATION_<KEY>_API_KEY. A typed one is set at
+   * PUT /integrations/{key}/secrets/{name}.
+   */
+  name: string;
+  /**
+   * Label is what a person calls it: "API key".
+   */
+  label: string;
+  /**
+   * Help says where to get it or what it needs, in one line, when the
+   * integration says.
+   */
+  help?: string;
+  /**
+   * IsSet is whether a call can use it now.
+   */
+  isSet: boolean;
+  /**
+   * Source is where it comes from: the environment (which wins), typed in
+   * Admin and kept sealed, or none.
+   */
+  source: 'environment' | 'typed' | 'none';
+  /**
+   * SetAt and SetBy are when and by whom a typed one was given.
+   */
+  setAt?: string /* RFC3339 */;
+  setBy?: number /* int64 */;
+  /**
+   * CanType is whether a parent may type it here now.
+   */
+  canType: boolean;
+  /**
+   * CannotTypeBecause says why not, only when CanType is false: the
+   * environment holds it, or the server has no seal key.
+   */
+  cannotTypeBecause?: 'environment' | 'no_seal_key';
+  /**
+   * Failure is set when a typed one no longer opens (the seal key
+   * changed): it has to be typed again.
+   */
+  failure?: string;
+}
+/**
+ * IntegrationSecretInput is a secret a parent types for an outside system.
+ * It is sealed and kept, and never sent back.
+ */
+export interface IntegrationSecretInput {
+  value: string;
 }
 /**
  * IntegrationAccount is one person's own connection to an outside system.
@@ -3669,10 +5691,34 @@ export interface IntegrationField {
    */
   isRequired: boolean;
   /**
+   * IsLink is true when Value is a link address a parent copies or opens.
+   * Always sent.
+   */
+  isLink: boolean;
+  /**
+   * IsAddress is true when Value says where the integration's keys are
+   * sent. Changing it clears the keys typed in Admin and asks for the PIN.
+   * Always sent.
+   */
+  isAddress: boolean;
+  /**
+   * IsPickedAlone is true for a choice that is checked against the system
+   * with what is kept now, so it is refused in the same save as a new
+   * address or a key. Save it on its own. Always sent.
+   */
+  isPickedAlone: boolean;
+  /**
    * Kind is text for something typed, or choice for one of a list the
    * outside system gives, asked for when the settings are opened.
    */
   kind: 'text' | 'choice';
+  /**
+   * ValueName and ValueCount say what Value stands for when it is an id the
+   * system gave: an album's name and how many photos it has. Absent for a
+   * field that has no such thing, or that is not set.
+   */
+  valueName?: string;
+  valueCount?: number /* int */;
 }
 /**
  * IntegrationInput is what a parent sets for an integration: a value for
@@ -3680,6 +5726,13 @@ export interface IntegrationField {
  */
 export interface IntegrationInput {
   settings: { [key: string]: string};
+  /**
+   * Secrets are keys typed with the settings, by the secret's name
+   * (API_KEY), kept sealed and never sent back. A name left out is
+   * untouched. Each value is 1 to 4096 characters without control or
+   * hidden ones; the handler checks it and never echoes it.
+   */
+  secrets?: { [key: string]: string};
 }
 /**
  * ConnectionState is one outside system's key, name and state, and nothing else: no
@@ -3689,10 +5742,10 @@ export interface IntegrationInput {
 export interface ConnectionState {
   key: string;
   name: string;
-  state: 'planned' | 'needs_setup' | 'needs_connecting' | 'ready' | 'connected' | 'failing';
+  state: 'planned' | 'needs_setup' | 'needs_connecting' | 'ready' | 'connected' | 'failing' | 'needs_choice';
   /**
    * Sample is set while the connection is off and its module holds seeded
-   * sample rows: the wall shows them and says they are sample.
+   * rows: the module shows them until its service is connected.
    */
   sample: boolean;
 }
@@ -3707,6 +5760,66 @@ export interface ConnectionStateList {
  */
 export interface IntegrationList {
   integrations: Integration[];
+}
+
+//////////
+// source: tasks.go
+
+/**
+ * TaskInput is the request body for adding a task. The bounds mirror the
+ * CHECKs on tasks.
+ */
+export interface TaskInput {
+  title: string;
+  /**
+   * PersonID is who it is for.
+   */
+  personId: number /* int64 */;
+  /**
+   * Due is the day it is due. Left out, it stays on the list until done.
+   */
+  due?: string;
+  note?: string;
+}
+/**
+ * TaskChange is the request body for changing a task: only what is sent
+ * changes.
+ */
+export interface TaskChange {
+  title?: string;
+  /**
+   * PersonID moves it to someone else. Only a parent may.
+   */
+  personId?: number /* int64 */;
+  /**
+   * Due sets the day it is due; ClearDue takes the day away.
+   */
+  due?: string;
+  clearDue?: boolean;
+  note?: string;
+}
+/**
+ * Task is one task as the edit form reads it.
+ */
+export interface Task {
+  id: number /* int64 */;
+  title: string;
+  personId: number /* int64 */;
+  due?: string;
+  note: string;
+  createdById?: number /* int64 */;
+  /**
+   * DoneOn is the day it was ticked, DoneBy who tapped it.
+   */
+  doneOn?: string;
+  doneById?: number /* int64 */;
+}
+/**
+ * TaskList is the answer from GET /api/v1/tasks: the open tasks and the ones
+ * ticked in the last seven days.
+ */
+export interface TaskList {
+  items: Task[];
 }
 
 //////////
@@ -3728,12 +5841,12 @@ export interface ThemeRun {
   to: MonthDay;
 }
 /**
- * Theme is one of the looks the wall can be drawn with. What it looks like
- * is the design system's; the server keeps only when it runs.
+ * Theme is one of the looks the wall can be drawn with. A preset's look is
+ * the design system's, by its key; a custom theme brings its own.
  */
 export interface Theme {
   /**
-   * Key names the theme: "christmas".
+   * Key names the theme: "christmas", or "custom-3" for one a parent made.
    */
   key: string;
   /**
@@ -3741,6 +5854,80 @@ export interface Theme {
    * picked, and for Everyday, which shows when nothing else does.
    */
   run?: ThemeRun;
+  /**
+   * IsCustom is true for a theme a parent made by copying a preset.
+   */
+  isCustom: boolean;
+  /**
+   * Name is a custom theme's name. Left out for a preset, which the design
+   * system names.
+   */
+  name?: string;
+  /**
+   * CopiedFrom is the preset a custom theme was copied from.
+   */
+  copiedFrom?: string;
+  /**
+   * Look is what a custom theme is drawn with. Left out for a preset.
+   */
+  look?: ThemeLook;
+}
+/**
+ * ThemeLook is what a custom theme is drawn with, in the shape of a preset
+ * (web/src/shared/ds/theme/presets.ts). Every color is #rrggbb, lowercase,
+ * and every ten-shade color is ten of them, palest first. The server refuses
+ * a look whose words cannot be read.
+ */
+export interface ThemeLook {
+  /**
+   * Ground is the page in the light scheme.
+   */
+  ground: string;
+  /**
+   * Primary is dark surfaces, filled buttons and the hard shadow.
+   */
+  primary: string[];
+  /**
+   * Accent is the family color.
+   */
+  accent: string[];
+  /**
+   * Active is what is on or picked.
+   */
+  active: string[];
+  /**
+   * Banner is the header banner. Left out for a theme without one.
+   */
+  banner?: ThemeBanner;
+  /**
+   * Decoration is what is drawn along the top.
+   */
+  decoration: 'none' | 'lights';
+}
+/**
+ * ThemeBanner is a theme's header banner: its color and its greeting.
+ */
+export interface ThemeBanner {
+  fill: string[];
+  greeting: string;
+}
+/**
+ * ThemeCopyInput is the request body for POST /api/v1/themes: a preset
+ * copied into a custom theme, with the look the screen copied from it,
+ * changed or not.
+ */
+export interface ThemeCopyInput {
+  copiedFrom: string;
+  name: string;
+  look: ThemeLook;
+}
+/**
+ * ThemeCustomInput is the request body for PUT /api/v1/themes/{key}: a
+ * custom theme's name and look, whole.
+ */
+export interface ThemeCustomInput {
+  name: string;
+  look: ThemeLook;
 }
 /**
  * Themes is the response of GET /api/v1/themes: which theme the wall is
@@ -3758,7 +5945,8 @@ export interface Themes {
    */
   shown: string;
   /**
-   * Themes is every theme, Everyday first.
+   * Themes is every theme: the presets, Everyday first, then the custom
+   * ones, oldest first.
    */
   themes: Theme[];
 }
@@ -3841,6 +6029,101 @@ export interface TomorrowPlan {
    */
   more: number /* int */;
 }
+/**
+ * DayLink says where an item of a person's day opens.
+ */
+export interface DayLink {
+  /**
+   * Module is the module that owns the thing: calendar or meals.
+   */
+  module: 'calendar' | 'meals';
+  /**
+   * ID is the thing in that module: the entry id of an event, the date of a
+   * dinner.
+   */
+  id: string;
+}
+/**
+ * DayItem is one thing in a person's day: an event of theirs or the family's,
+ * or tonight's dinner.
+ */
+export interface DayItem {
+  /**
+   * Kind is event or dinner.
+   */
+  kind: 'event' | 'dinner';
+  /**
+   * ID names the item among the ones in the answer.
+   */
+  id: string;
+  /**
+   * Title is as Calendar shows it to this reader ("Busy", "Appointment"),
+   * or the dinner's name.
+   */
+  title: string;
+  /**
+   * StartsAt is when it starts, in the household's timezone. An event that
+   * began yesterday keeps its real start, so the screen can clip it.
+   */
+  startsAt: string /* RFC3339 */;
+  /**
+   * EndsAt is when it ends; left out for a dinner with no length.
+   */
+  endsAt?: string /* RFC3339 */;
+  /**
+   * IsAllDay is true for an event that has no time.
+   */
+  isAllDay: boolean;
+  /**
+   * IsFamily is true for an event that is everyone's.
+   */
+  isFamily: boolean;
+  /**
+   * PersonIDs are whose calendar an event is on; empty for everyone's and
+   * for a dinner.
+   */
+  personIds: number /* int64 */[];
+  /**
+   * FeedName is the calendar's name as this reader may see it; empty for a
+   * dinner.
+   */
+  feedName?: string;
+  /**
+   * CookPersonID is who cooks a dinner, left out when nobody is named.
+   */
+  cookPersonId?: number /* int64 */;
+  /**
+   * IsCook is true for a dinner this person cooks.
+   */
+  isCook: boolean;
+  /**
+   * Link is where it opens; left out for an item with nowhere to open.
+   */
+  link?: DayLink;
+}
+/**
+ * PersonDay is the answer from GET /api/v1/today/day: one person's day.
+ */
+export interface PersonDay {
+  /**
+   * Date is today, YYYY-MM-DD, where the household lives.
+   */
+  date: string;
+  /**
+   * Now is the server's clock in the household's timezone. The screen
+   * marks what is on now and what is next from it.
+   */
+  now: string /* RFC3339 */;
+  /**
+   * Items are all-day events first, then by start; the dinner is at its
+   * serve time.
+   */
+  items: DayItem[];
+  /**
+   * IsMoreForParents is true when a calendar was left out for this reader.
+   */
+  isMoreForParents: boolean;
+}
 
 //////////
 // source: visibility.go
@@ -3864,6 +6147,12 @@ export interface VisibilityRule {
    * PersonIDs are who is named, for people; empty otherwise.
    */
   personIds: number /* int64 */[];
+  /**
+   * IsLocked says the thing's module made it for the parents for good
+   * (kit.Show): a parent cannot open it, or anything in it, to anyone
+   * else.
+   */
+  isLocked: boolean;
 }
 /**
  * VisibleThing is something a module keeps that a parent can show to some of
@@ -3895,7 +6184,8 @@ export interface VisibleThing {
   rule?: VisibilityRule;
   /**
    * Effective is who the server will show it to: the nearest rule on it
-   * and the things it is in, and with none, IsOpen. It is the answer
+   * and the things it is in, and with none, IsOpen; a locked rule above
+   * it wins over nearer ones. It is the answer
    * every module's reads apply, so a screen draws it and works out nothing.
    */
   effective: VisibilityAudience;

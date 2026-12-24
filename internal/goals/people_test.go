@@ -49,7 +49,7 @@ func TestChangeGoalPeople(t *testing.T) {
 	each := func(p ...store.Person) []goals.GoalOpt { return []goals.GoalOpt{goals.ForEach(p...)} }
 	shared := func(p ...store.Person) []goals.GoalOpt { return []goals.GoalOpt{goals.SharedBy(p...)} }
 	household := []goals.GoalOpt{goals.With(func(g *goals.GoalRow) { g.Audience, g.Tracking = "household", "shared" })}
-	closed := []goals.GoalOpt{goals.ForEach(w.finn), goals.ClosedOn(march10, "missed")}
+	closed := []goals.GoalOpt{goals.ForEach(w.fi), goals.ClosedOn(march10, "missed")}
 
 	for _, tc := range []struct {
 		name   string
@@ -61,85 +61,85 @@ func TestChangeGoalPeople(t *testing.T) {
 		tracks []int64  // whose numbers are live after, when it worked
 	}{
 		{
-			"hand a goal to another owner", func() *apitest.Client { return w.parent(t) }, each(w.finn),
+			"hand a goal to another owner", func() *apitest.Client { return w.parent(t) }, each(w.fi),
 			wire.GoalChange{OwnerIDs: ids(w.wren)},
 			http.StatusOK,
 			[]string{fmt.Sprintf("owner:%d", w.wren.ID)},
 			ids(w.wren),
 		},
 		{
-			"add an owner to an each goal", func() *apitest.Client { return w.parent(t) }, each(w.finn),
-			wire.GoalChange{OwnerIDs: ids(w.finn, w.wren)},
+			"add an owner to an each goal", func() *apitest.Client { return w.parent(t) }, each(w.fi),
+			wire.GoalChange{OwnerIDs: ids(w.fi, w.wren)},
 			http.StatusOK,
-			[]string{fmt.Sprintf("owner:%d", w.finn.ID), fmt.Sprintf("owner:%d", w.wren.ID)},
-			ids(w.finn, w.wren),
+			[]string{fmt.Sprintf("owner:%d", w.fi.ID), fmt.Sprintf("owner:%d", w.wren.ID)},
+			ids(w.fi, w.wren),
 		},
 		{
-			"take one of two owners off", func() *apitest.Client { return w.parent(t) }, each(w.finn, w.wren),
-			wire.GoalChange{OwnerIDs: ids(w.finn)},
+			"take one of two owners off", func() *apitest.Client { return w.parent(t) }, each(w.fi, w.wren),
+			wire.GoalChange{OwnerIDs: ids(w.fi)},
 			http.StatusOK,
-			[]string{fmt.Sprintf("owner:%d", w.finn.ID)},
-			ids(w.finn),
+			[]string{fmt.Sprintf("owner:%d", w.fi.ID)},
+			ids(w.fi),
 		},
 		{
-			"add an owner to a shared goal", func() *apitest.Client { return w.parent(t) }, shared(w.finn),
-			wire.GoalChange{OwnerIDs: ids(w.finn, w.wren)},
+			"add an owner to a shared goal", func() *apitest.Client { return w.parent(t) }, shared(w.fi),
+			wire.GoalChange{OwnerIDs: ids(w.fi, w.wren)},
 			http.StatusOK,
-			[]string{fmt.Sprintf("owner:%d", w.finn.ID), fmt.Sprintf("owner:%d", w.wren.ID)},
+			[]string{fmt.Sprintf("owner:%d", w.fi.ID), fmt.Sprintf("owner:%d", w.wren.ID)},
 			[]int64{},
 		},
 		{
-			"supporters only leave owners alone", func() *apitest.Client { return w.parent(t) }, each(w.finn),
+			"supporters only leave owners alone", func() *apitest.Client { return w.parent(t) }, each(w.fi),
 			wire.GoalChange{SupportIDs: ids(w.alex)},
 			http.StatusOK,
-			[]string{fmt.Sprintf("support:%d", w.alex.ID), fmt.Sprintf("owner:%d", w.finn.ID)},
-			ids(w.finn),
+			[]string{fmt.Sprintf("support:%d", w.alex.ID), fmt.Sprintf("owner:%d", w.fi.ID)},
+			ids(w.fi),
 		},
 		{
-			"an owner becomes a supporter", func() *apitest.Client { return w.parent(t) }, each(w.finn, w.wren),
-			wire.GoalChange{OwnerIDs: ids(w.finn), SupportIDs: ids(w.wren)},
+			"an owner becomes a supporter", func() *apitest.Client { return w.parent(t) }, each(w.fi, w.wren),
+			wire.GoalChange{OwnerIDs: ids(w.fi), SupportIDs: ids(w.wren)},
 			http.StatusOK,
-			[]string{fmt.Sprintf("owner:%d", w.finn.ID), fmt.Sprintf("support:%d", w.wren.ID)},
-			ids(w.finn),
+			[]string{fmt.Sprintf("owner:%d", w.fi.ID), fmt.Sprintf("support:%d", w.wren.ID)},
+			ids(w.fi),
 		},
 		{
-			"a kid hands their goal to a sibling", func() *apitest.Client { return w.env.AsPerson(t, w.finn.ID) }, each(w.finn),
+			"a kid hands their goal to a sibling", func() *apitest.Client { return w.env.AsPerson(t, w.fi.ID) }, each(w.fi),
 			wire.GoalChange{OwnerIDs: ids(w.wren)},
 			http.StatusForbidden, nil, nil,
 		},
 		{
-			"a kid takes a sibling's goal", func() *apitest.Client { return w.env.AsPerson(t, w.finn.ID) }, each(w.wren),
-			wire.GoalChange{OwnerIDs: ids(w.wren, w.finn)},
+			"a kid takes a sibling's goal", func() *apitest.Client { return w.env.AsPerson(t, w.fi.ID) }, each(w.wren),
+			wire.GoalChange{OwnerIDs: ids(w.wren, w.fi)},
 			http.StatusForbidden, nil, nil,
 		},
 		{
-			"the wall", func() *apitest.Client { return w.wall(t) }, each(w.finn),
+			"the wall", func() *apitest.Client { return w.wall(t) }, each(w.fi),
 			wire.GoalChange{OwnerIDs: ids(w.wren)},
 			http.StatusForbidden, nil, nil,
 		},
 		{
-			"no owner left", func() *apitest.Client { return w.parent(t) }, each(w.finn),
+			"no owner left", func() *apitest.Client { return w.parent(t) }, each(w.fi),
 			map[string]any{"ownerIds": []int64{}},
 			http.StatusUnprocessableEntity, nil, nil,
 		},
 		{
-			"the only owner made a supporter", func() *apitest.Client { return w.parent(t) }, each(w.finn),
-			map[string]any{"ownerIds": []int64{}, "supportIds": ids(w.finn)},
+			"the only owner made a supporter", func() *apitest.Client { return w.parent(t) }, each(w.fi),
+			map[string]any{"ownerIds": []int64{}, "supportIds": ids(w.fi)},
 			http.StatusUnprocessableEntity, nil, nil,
 		},
 		{
-			"a person who is not there", func() *apitest.Client { return w.parent(t) }, each(w.finn),
+			"a person who is not there", func() *apitest.Client { return w.parent(t) }, each(w.fi),
 			wire.GoalChange{OwnerIDs: []int64{9999}},
 			http.StatusUnprocessableEntity, nil, nil,
 		},
 		{
-			"a person on twice", func() *apitest.Client { return w.parent(t) }, each(w.finn),
-			wire.GoalChange{OwnerIDs: ids(w.finn), SupportIDs: ids(w.finn)},
+			"a person on twice", func() *apitest.Client { return w.parent(t) }, each(w.fi),
+			wire.GoalChange{OwnerIDs: ids(w.fi), SupportIDs: ids(w.fi)},
 			http.StatusUnprocessableEntity, nil, nil,
 		},
 		{
 			"an owner on a household goal", func() *apitest.Client { return w.parent(t) }, household,
-			wire.GoalChange{OwnerIDs: ids(w.finn)},
+			wire.GoalChange{OwnerIDs: ids(w.fi)},
 			http.StatusUnprocessableEntity, nil, nil,
 		},
 		{
@@ -179,34 +179,34 @@ func TestChangeGoalPeople(t *testing.T) {
 	}
 
 	t.Run("one who leaves keeps their place in the history and gets their number back", func(t *testing.T) {
-		habit := goals.AHabit(t, w.db, goals.ForEach(w.finn))
+		habit := goals.AHabit(t, w.db, goals.ForEach(w.fi))
 		path := fmt.Sprintf("/api/v1/goals/%d", habit.Goal.ID)
 		first := read[wire.GoalDetail](t, w.parent(t), path)
-		finnTrack := first.Tracks[0].TrackID
+		fiTrack := first.Tracks[0].TrackID
 		goals.Logged(t, w.db, habit.Tracks[0], march10, 1000)
 
 		apitest.WantStatus(t, send(t, w.parent(t), http.MethodPatch, path, wire.GoalChange{OwnerIDs: ids(w.wren)}), http.StatusOK)
 		gone := read[wire.GoalDetail](t, w.parent(t), path)
 		var left *string
 		for _, p := range gone.People {
-			if p.PersonID == w.finn.ID {
+			if p.PersonID == w.fi.ID {
 				left = p.LeftOn
 			}
 		}
 		if left == nil || *left != "2027-03-10" {
-			t.Errorf("finn left on %v, want 2027-03-10", left)
+			t.Errorf("fi left on %v, want 2027-03-10", left)
 		}
 
-		apitest.WantStatus(t, send(t, w.parent(t), http.MethodPatch, path, wire.GoalChange{OwnerIDs: ids(w.finn)}), http.StatusOK)
+		apitest.WantStatus(t, send(t, w.parent(t), http.MethodPatch, path, wire.GoalChange{OwnerIDs: ids(w.fi)}), http.StatusOK)
 		back := read[wire.GoalDetail](t, w.parent(t), path)
 		var again int64
 		for _, tr := range back.Tracks {
-			if tr.PersonID != nil && *tr.PersonID == w.finn.ID {
+			if tr.PersonID != nil && *tr.PersonID == w.fi.ID {
 				again = tr.TrackID
 			}
 		}
-		if again != finnTrack {
-			t.Errorf("finn's number is %d after coming back, want %d: the number he had", again, finnTrack)
+		if again != fiTrack {
+			t.Errorf("fi's number is %d after coming back, want %d: the number he had", again, fiTrack)
 		}
 	})
 }

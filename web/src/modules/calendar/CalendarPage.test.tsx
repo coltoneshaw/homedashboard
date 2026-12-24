@@ -1,9 +1,11 @@
-import { screen, within } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 import { renderModule } from '@/test/renderModule';
-import { refuse } from '@/test/stubApi';
-import { calendarEvent, calendarEventDetail } from '@/test/wireFixtures';
+import { renderUi } from '@/test/renderUi';
+import { refuse, stubApi } from '@/test/stubApi';
+import { calendarEvent, calendarEventDetail, session } from '@/test/wireFixtures';
+import { DayTile, WeekTile } from './CalendarTiles';
 import { calendarModule } from './module';
 
 describe('CalendarPage', () => {
@@ -97,6 +99,16 @@ describe('CalendarPage', () => {
     expect(alerts.length).toBeGreaterThan(0);
   });
 
+  it('shows empty tiles, not stand-in events, when the calendar has none', async () => {
+    renderModule(calendarModule, {
+      at: '/calendar',
+      api: { 'GET /calendar/events': () => ({ events: [] }) },
+    });
+    expect(await screen.findByText('This month')).toBeVisible();
+    expect(screen.queryByText('Soccer practice')).not.toBeInTheDocument();
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
+
   it('narrows the day tile to the people a parent picks in its settings', async () => {
     renderModule(calendarModule, {
       at: '/calendar',
@@ -116,5 +128,114 @@ describe('CalendarPage', () => {
     await userEvent.click(first);
     await userEvent.click(within(panel).getByRole('button', { name: 'Save' }));
     expect(await screen.findByText(`${name}: today`)).toBeVisible();
+  });
+});
+
+describe("the month's today", () => {
+  it.each([
+    { at: '11 pm', serverTime: '2026-12-23T05:00:00Z', today: '22' },
+    { at: 'just after midnight', serverTime: '2026-12-23T06:10:00Z', today: '23' },
+    { at: 'noon', serverTime: '2026-12-22T18:00:00Z', today: '22' },
+  ])("is the household's day at $at, not the browser's", async ({ serverTime, today }) => {
+    renderModule(calendarModule, {
+      at: '/calendar',
+      api: {
+        'GET /session': () => session({ serverTime }),
+        'GET /calendar/events': () => ({ events: [] }),
+      },
+    });
+    await screen.findByText('This month');
+    await waitFor(() => {
+      const ringed = screen.getAllByText(today);
+      expect(ringed.filter((each) => each.getAttribute('aria-current') === 'date')).toHaveLength(1);
+    });
+  });
+});
+
+describe('a parent whose Google calendar is not connected', () => {
+  // The server tells only a parent the readOnly reason; a kid is told never and lost at most.
+  it.each([
+    { who: 'kid' as const, notConnected: [{ personId: 1, reason: 'never' as const }] },
+    { who: 'kid' as const, notConnected: [{ personId: 2, reason: 'lost' as const }] },
+    { who: 'kid' as const, notConnected: [] },
+    { who: 'parent' as const, notConnected: [{ personId: 1, reason: 'lost' as const }] },
+    { who: 'parent' as const, notConnected: [{ personId: 1, reason: 'readOnly' as const }] },
+  ])('leaves the calendar whole for a $who: $notConnected', async ({ who, notConnected }) => {
+    renderModule(calendarModule, {
+      at: '/calendar',
+      who,
+      api: {
+        'GET /calendar/events': () => ({
+          events: [calendarEvent({ id: 'feed-1', title: 'Soccer practice' })],
+          notConnected,
+        }),
+      },
+    });
+    const shown = await screen.findAllByText('Soccer practice');
+    expect(shown.length).toBeGreaterThan(0);
+    expect(screen.getByText('This month')).toBeVisible();
+    expect(screen.queryByText(/did not load/)).toBeNull();
+  });
+});
+
+describe('back, next and Today on the Calendar page', () => {
+  // Today is Monday, Dec 14 in the tests.
+  it.each([
+    {
+      tile: 'day',
+      back: 'Previous day',
+      next: 'Next day',
+      asks: ['2026-12-13 to 2026-12-13', '2026-12-15 to 2026-12-15'],
+    },
+    {
+      tile: 'week',
+      back: 'Last week',
+      next: 'Next week',
+      asks: ['2026-12-07 to 2026-12-13', '2026-12-21 to 2026-12-27'],
+    },
+  ])('step the $tile and Today comes home', async ({ back, next, asks }) => {
+    const asked: string[] = [];
+    renderModule(calendarModule, {
+      at: '/calendar',
+      api: {
+        'GET /calendar/events': ({ query }) => {
+          asked.push(`${query.get('from') ?? ''} to ${query.get('to') ?? ''}`);
+          return { events: [] };
+        },
+      },
+    });
+    const todays = () => screen.getAllByRole('button', { name: 'Today' });
+    await screen.findByText('This month');
+    expect(todays().every((button) => button.hasAttribute('disabled'))).toBe(true);
+    await userEvent.click(await screen.findByRole('button', { name: back }));
+    await userEvent.click(await screen.findByRole('button', { name: next }));
+    await userEvent.click(await screen.findByRole('button', { name: next }));
+    await waitFor(() => {
+      expect(asked).toEqual(expect.arrayContaining(asks));
+    });
+    const live = todays().filter((button) => !button.hasAttribute('disabled'));
+    expect(live).toHaveLength(1);
+    await userEvent.click(live[0] ?? document.body);
+    expect(todays().every((button) => button.hasAttribute('disabled'))).toBe(true);
+  });
+});
+
+describe('the day and week tiles off the Calendar page', () => {
+  it.each([
+    { page: 'Today', at: '/' },
+    { page: "a person's page", at: '/me/1' },
+  ])('on $page have no back, next or Today', async ({ at }) => {
+    stubApi({ 'GET /calendar/events': () => ({ events: [] }) });
+    renderUi(
+      <>
+        <DayTile settings={{ people: [] }} size="2x3" />
+        <WeekTile />
+      </>,
+      { route: at, modules: [calendarModule] },
+    );
+    await screen.findByText("Everyone's day");
+    for (const name of ['Previous day', 'Next day', 'Last week', 'Next week', 'Today']) {
+      expect(screen.queryByRole('button', { name })).toBeNull();
+    }
   });
 });

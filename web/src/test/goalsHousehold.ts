@@ -14,7 +14,9 @@ import {
   goalRollup,
   goalTrack,
   goalTypeList,
+  personList,
 } from './wireFixtures';
+import { eachSeries } from './goalSeries';
 
 /**
 One household's goals as the server sends them, built from `wireFixtures`:
@@ -153,13 +155,15 @@ export function goalsHousehold() {
 }
 
 /**
-The routes a household's goals answer, for `stubApi` or `renderModule`. A test spreads it and replaces what it needs to differ.
+The routes a household's goals answer, and its people, for `stubApi` or `renderModule`. A test spreads it and replaces what it needs to differ.
 */
 export function goalsStubs(): Stubs {
   const { goals, containers, entries, entriesOf } = goalsHousehold();
   const byId = (id: string | undefined) =>
     goals.find((g) => String(g.id) === id) ?? goals[0] ?? goal();
   return {
+    // The family the goals belong to: names come from the server, never a made-up family.
+    'GET /people': () => personList(),
     'GET /goals': ({ query }) => {
       const containerId = query.get('containerId');
       const personId = query.get('personId');
@@ -171,7 +175,7 @@ export function goalsStubs(): Stubs {
       return goalList({ goals: inside });
     },
     'GET /goals/{id}': ({ path }) => goalDetail(byId(path['id'])),
-    'GET /goal-series/{id}': ({ path }) => goalDetail(byId(path['id'])),
+    ...eachSeries(({ path }) => goalDetail(byId(path['id']))),
     'GET /goals/{id}/entries': ({ path }) =>
       goalEntryList({ entries: entriesOf(byId(path['id']).id) }),
     'GET /goal-entries': ({ query }) => {

@@ -3,6 +3,7 @@ package goals
 import (
 	"context"
 	"fmt"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -16,10 +17,11 @@ import (
 	"github.com/coltoneshaw/homedashboard/internal/wire"
 )
 
-// A to-do of the source "goal" is one tick of one person's number: a day of a
-// goal that counts days, or one step of a list. Its id is the track's id, and
-// for a step the track's id, a dash and the step's id. A shared or household
-// number has no one person to put it on, so it is on no list.
+// A to-do of the source "goal" is one tick of a number: a day of a goal that
+// counts days, or one step of a list. Its id is the track's id, and for a step
+// the track's id, a dash and the step's id. A person's own number is on their
+// list. A shared number is on the list of each of its owners with the same id,
+// and one tick closes it on all of them. A household number is on no list.
 
 // todoItem is one to-do with what ticking or un-ticking it needs.
 type todoItem struct {
@@ -27,7 +29,8 @@ type todoItem struct {
 	goal     *scoredGoal
 	track    *scoredTrack
 	stepID   int64   // zero for a day
-	entryIDs []int64 // the live entries that ticked it; none when it is not ticked
+	entryIDs []int64 // the live entries the tick made (origin todo); none when it is not ticked
+	byHand   bool    // a live entry logged on the goal by hand counts it done
 }
 
 // Key names the to-do source.
@@ -57,10 +60,10 @@ func parseTodoID(id string) (trackID, stepID int64, ok bool) {
 }
 
 // ticksOnList reports whether a track of this goal can be on the to-do list on
-// a day: a person's own number, on a goal still open that takes entries by
+// a day: a number that is a person's or an owner's, on a goal still open that takes entries by
 // hand, that has begun and has not ended, on a day it asks for.
 func ticksOnList(g *scoredGoal, t *scoredTrack, day dates.Date) bool {
-	if t.row.PersonID == nil || !canLogByHand(g.row, g.typ) || day.Before(g.row.StartOn) ||
+	if (t.row.PersonID == nil && g.row.Audience == audienceHousehold) || !givesTodosOn(g, day) || !canLogByHand(g.row, g.typ) || day.Before(g.row.StartOn) ||
 		(!g.row.DueOn.IsZero() && day.After(g.row.DueOn)) {
 		return false
 	}
@@ -84,6 +87,12 @@ func todoIDOfAsk(v *view, g *scoredGoal, t *scoredTrack, a *wire.GoalAsk) string
 	return todoID(t.row.ID, 0)
 }
 
+// todoOwners is whose list a track is on for a day: its person, or each owner
+// of a shared number who had not left; never anyone who is not active.
+func (v *view) todoOwners(g *scoredGoal, t *scoredTrack, day dates.Date) []int64 {
+	return logPersonIDs(g.row, t.row, g.people, v.people, day)
+}
+
 // todoItems lists the to-dos of every goal the reader may see, for a day.
 func (s *Service) todoItems(ctx context.Context, v *view, day dates.Date) ([]todoItem, error) {
 	goals, err := s.goals(ctx, v, goalFilter{from: day, to: day, hasRange: true})
@@ -97,30 +106,46 @@ func (s *Service) todoItems(ctx context.Context, v *view, day dates.Date) ([]tod
 		}
 		for _, t := range g.tracks {
 			if ticksOnList(g, t, day) {
-				out = append(out, g.todosOf(t, day, day == v.today, len(out))...)
+				r := readTrack(g, t, false)
+				for _, person := range v.todoOwners(g, t, day) {
+					out = append(out, g.todosOf(t, r, person, day, day == v.today, len(out))...)
+				}
 			}
 		}
 	}
 	return out, nil
 }
 
-// todosOf is one track's to-dos for a day: one for a day that counts days; for
+// todosOf is one track's to-dos on one person's list for a day: one for a day that counts days; for
 // a list, each step ticked that day and, today, the step it asks for next.
-func (g *scoredGoal) todosOf(t *scoredTrack, day dates.Date, today bool, order int) []todoItem {
-	item := func(title string, stepID int64, entryIDs []int64, n int) todoItem {
+func (g *scoredGoal) todosOf(t *scoredTrack, r reading, person int64, day dates.Date, today bool, order int) []todoItem {
+	item := func(title string, stepID int64, entries []*entryRow, n int) todoItem {
+		var ticks []int64
+		byHand := false
+		for _, e := range entries {
+			if e.Origin == originTodo {
+				ticks = append(ticks, e.ID)
+			} else {
+				byHand = true
+			}
+		}
+		todo := home.Todo{
+			Source: "goal", ID: todoID(t.row.ID, stepID), Title: title, PersonID: person,
+			Done: len(entries) > 0, Due: home.DueToday, DayPart: home.DayPartAnytime, Order: order + n,
+		}
+		if by := g.row.CreatedByID; by != nil && *by != person {
+			todo.GivenBy = *by
+		}
 		return todoItem{
-			todo: home.Todo{
-				Source: "goal", ID: todoID(t.row.ID, stepID), Title: title, PersonID: *t.row.PersonID,
-				Done: len(entryIDs) > 0, Due: home.DueToday, DayPart: home.DayPartAnytime, Order: order + n,
-			},
-			goal: g, track: t, stepID: stepID, entryIDs: entryIDs,
+			todo: todo,
+			goal: g, track: t, stepID: stepID, entryIDs: ticks, byHand: byHand,
 		}
 	}
 	if g.def.Shape != score.ShapeSteps {
-		var ticks []int64
+		var ticks []*entryRow
 		for i := range t.entries {
 			if t.entries[i].OnDate == day {
-				ticks = append(ticks, t.entries[i].ID)
+				ticks = append(ticks, &t.entries[i])
 			}
 		}
 		return []todoItem{item(g.row.Title, 0, ticks, 0)}
@@ -131,10 +156,10 @@ func (g *scoredGoal) todosOf(t *scoredTrack, day dates.Date, today bool, order i
 		e := &t.entries[i]
 		if e.StepID != nil && e.OnDate == day {
 			ticked[*e.StepID] = true
-			out = append(out, item(g.stepTitle(*e.StepID), *e.StepID, []int64{e.ID}, len(out)))
+			out = append(out, item(g.stepTitle(*e.StepID), *e.StepID, []*entryRow{e}, len(out)))
 		}
 	}
-	if a := t.facts.Ask; today && a != nil && a.StepID != 0 && !ticked[a.StepID] {
+	if a := r.facts.Ask; today && a != nil && a.StepID != 0 && !ticked[a.StepID] {
 		out = append(out, item(g.stepTitle(a.StepID), a.StepID, nil, len(out)))
 	}
 	return out
@@ -169,10 +194,34 @@ func (s *Service) Todos(ctx context.Context, q home.TodoQuery) ([]home.Todo, err
 	return out, nil
 }
 
+// keepFirstTick leaves one live entry for a day of a shared number: two owners
+// ticking at once each wrote one, so the later ticks are taken back. Only
+// entries a tick made are ever taken back. Steps cannot
+// double, the schema holds one live entry for a step.
+func (s *Service) keepFirstTick(ctx context.Context, trackID int64, day dates.Date) error {
+	live, err := listLiveEntries(ctx, s.deps.DB, []int64{trackID})
+	if err != nil {
+		return err
+	}
+	var ids []int64
+	for i := range live {
+		if live[i].OnDate == day && live[i].StepID == nil && live[i].Origin == originTodo {
+			ids = append(ids, live[i].ID)
+		}
+	}
+	slices.Sort(ids)
+	for _, id := range ids[min(1, len(ids)):] {
+		if _, err := s.voidAs(ctx, id, true, true); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
 // SetDone ticks a to-do by logging its entry, or un-ticks it by voiding the
 // entry that ticked it. Who may is can.go's rule, as for any entry. Ticking
 // what is ticked, or un-ticking what is not, changes nothing.
-func (s *Service) SetDone(ctx context.Context, id string, on dates.Date, done bool, _ auth.Principal) (home.TodoChange, error) {
+func (s *Service) SetDone(ctx context.Context, id string, on dates.Date, done bool, _ auth.Principal, forID int64) (home.TodoChange, error) {
 	trackID, stepID, ok := parseTodoID(id)
 	if !ok {
 		return home.TodoChange{}, fmt.Errorf("goals: todo %q: %w", id, store.ErrNotFound)
@@ -185,9 +234,11 @@ func (s *Service) SetDone(ctx context.Context, id string, on dates.Date, done bo
 	if err != nil {
 		return home.TodoChange{}, fmt.Errorf("goals: set todo done: %w", err)
 	}
+	// A shared number is on each owner's list as one to-do: the one asked
+	// about, when it names its person, else the first.
 	found := -1
 	for i := range items {
-		if items[i].track.row.ID == trackID && items[i].stepID == stepID {
+		if items[i].track.row.ID == trackID && items[i].stepID == stepID && (found < 0 || items[i].todo.PersonID == forID) {
 			found = i
 		}
 	}
@@ -202,12 +253,22 @@ func (s *Service) SetDone(ctx context.Context, id string, on dates.Date, done bo
 			if stepID != 0 {
 				in.StepID = &stepID
 			}
-			_, err = s.logEntry(ctx, it.goal.row.ID, in, originTodo)
+			if forID != 0 {
+				// A number is its person's: logEntry refuses anyone else,
+				// the way POST /goals/{id}/entries does.
+				in.PersonID = &forID
+			}
+			if _, err = s.logEntry(ctx, it.goal.row.ID, in, originTodo); err == nil && stepID == 0 && it.track.row.PersonID == nil {
+				err = s.keepFirstTick(ctx, trackID, on)
+			}
 		default:
-			// Every live entry of the day, so two ticks made at once
-			// are both taken back.
+			if len(it.entryIDs) == 0 {
+				return home.TodoChange{}, kit.Refuse("That was logged on the goal. Take it back there.")
+			}
+			// Every entry a tick made that day, so two ticks made at once
+			// are both taken back. One logged by hand stays.
 			for _, entryID := range it.entryIDs {
-				if _, err = s.void(ctx, entryID); err != nil {
+				if _, err = s.voidAs(ctx, entryID, true, false); err != nil {
 					break
 				}
 			}
@@ -219,8 +280,8 @@ func (s *Service) SetDone(ctx context.Context, id string, on dates.Date, done bo
 		if !done {
 			topic = "goals.entry.voided"
 		}
-		s.deps.Bus.Publish(ctx, events.Event{Type: topic, Topics: []string{moduleID, "todos"}})
+		s.deps.Bus.Publish(ctx, events.Event{Type: topic, Topics: []string{moduleID, "todos", "people"}})
 	}
-	it.todo.Done = done
+	it.todo.Done = done || it.byHand
 	return home.TodoChange{Todo: it.todo}, nil
 }

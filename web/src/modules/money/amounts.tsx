@@ -1,18 +1,13 @@
 /* eslint-disable react-refresh/only-export-components -- the formatters and the part that draws them through Figure stay in one file, as the figures test needs */
+import { formatDollars } from '@/lib/money';
 import type { MoneyAmounts } from '@/lib/wire';
 import { Figure } from '@/shared/ds';
-
-const dollars = new Intl.NumberFormat('en-US', {
-  style: 'currency',
-  currency: 'USD',
-  maximumFractionDigits: 0,
-});
 
 /**
 Whole cents as dollars: 124600 is "$1,246".
 */
 export function formatCents(cents: number): string {
-  return dollars.format(Math.round(cents / 100));
+  return formatDollars(Math.round(cents / 100));
 }
 
 /**

@@ -1,0 +1,130 @@
+package store_test
+
+import (
+	"context"
+	"testing"
+
+	"github.com/coltoneshaw/homedashboard/internal/store"
+	"github.com/coltoneshaw/homedashboard/internal/storetest"
+)
+
+func init() {
+	registerRoundTrip("86_fitness", func(ctx context.Context, t *testing.T, db *store.DB) {
+		t.Helper()
+		foundationExec(ctx, t, db, `
+			INSERT INTO fitness_plan_days (person_id, weekday, kind)
+			VALUES ((SELECT id FROM people ORDER BY id LIMIT 1), 2, 'run')`)
+		foundationExec(ctx, t, db, `
+			INSERT INTO fitness_workouts (id, person_id, day, kind, title, hundredth_miles, seconds, created_at)
+			OVERRIDING SYSTEM VALUE
+			VALUES (9001, (SELECT id FROM people ORDER BY id LIMIT 1), '2026-12-15', 'run', 'Round trip run', 300, 2700, $1),
+			       (9002, (SELECT id FROM people ORDER BY id LIMIT 1), '2026-12-16', 'lift', 'Round trip lift', NULL, NULL, $1)`, foundationAt)
+		foundationExec(ctx, t, db, `INSERT INTO fitness_splits (workout_id, mile, seconds) VALUES (9001, 1, 900)`)
+		foundationExec(ctx, t, db, `
+			INSERT INTO fitness_sets (workout_id, lift_order, lift, set_no, reps, tenth_lb)
+			VALUES (9002, 1, 'Squat', 1, 5, 1350)`)
+	})
+}
+
+func init() {
+	registerRoundTrip("90_fitness_strava", func(ctx context.Context, t *testing.T, db *store.DB) {
+		t.Helper()
+		foundationExec(ctx, t, db, `
+			INSERT INTO fitness_workouts (id, person_id, day, kind, title, hundredth_miles, seconds, created_at, source, strava_activity, seeded)
+			OVERRIDING SYSTEM VALUE
+			VALUES (9003, (SELECT id FROM people ORDER BY id LIMIT 1), '2026-12-17', 'run', 'Strava run', 310, 2790, $1, 'strava', 777, FALSE),
+			       (9004, (SELECT id FROM people ORDER BY id LIMIT 1), '2026-12-18', 'lift', 'Seeded lift', NULL, NULL, $1, 'hand', NULL, TRUE)`, foundationAt)
+	})
+}
+
+func init() {
+	registerRoundTrip("92_fitness_edit", func(ctx context.Context, t *testing.T, db *store.DB) {
+		t.Helper()
+		foundationExec(ctx, t, db, `
+			INSERT INTO fitness_workouts (id, person_id, day, kind, title, hundredth_miles, seconds, created_at, note)
+			OVERRIDING SYSTEM VALUE
+			VALUES (9005, (SELECT id FROM people ORDER BY id LIMIT 1), '2026-12-19', 'lift', 'Core', NULL, NULL, $1, 'Felt strong')`, foundationAt)
+		foundationExec(ctx, t, db, `
+			INSERT INTO fitness_sets (workout_id, lift_order, lift, set_no, reps, seconds, tenth_lb)
+			VALUES (9005, 1, 'Pull-up', 1, 8, NULL, 0), (9005, 2, 'Plank', 1, NULL, 60, 0)`)
+	})
+}
+
+func init() {
+	registerRoundTrip("94_fitness_regulars", func(ctx context.Context, t *testing.T, db *store.DB) {
+		t.Helper()
+		person := `(SELECT id FROM people ORDER BY id LIMIT 1)`
+		foundationExec(ctx, t, db, `
+			INSERT INTO fitness_regulars (id, person_id, name, kind, planned_hundredth_miles, created_at)
+			OVERRIDING SYSTEM VALUE
+			VALUES (9101, `+person+`, 'Long run', 'run', 600, $1), (9102, `+person+`, 'Workout A', 'lift', NULL, $1)`, foundationAt)
+		foundationExec(ctx, t, db, `
+			INSERT INTO fitness_regular_lifts (regular_id, position, exercise, sets, reps, seconds, tenth_lb, step_tenth_lb)
+			VALUES (9102, 1, 'Squat', 5, 5, NULL, 2250, 50), (9102, 2, 'Plank', 3, NULL, 60, 0, 0)`)
+		foundationExec(ctx, t, db, `INSERT INTO fitness_plan_days (person_id, weekday, kind, regular_id) VALUES (`+person+`, 5, 'run', 9101)`)
+		foundationExec(ctx, t, db, `
+			INSERT INTO fitness_workouts (id, person_id, day, kind, title, hundredth_miles, seconds, created_at, regular_id)
+			OVERRIDING SYSTEM VALUE
+			VALUES (9006, `+person+`, '2026-12-20', 'run', 'Long run', 600, 5400, $1, 9101)`, foundationAt)
+	})
+}
+
+func TestFitnessSchemaRefusesBadRows(t *testing.T) {
+	t.Parallel()
+	db := storetest.Open(t)
+	ctx := t.Context()
+	foundationSeedCore(ctx, t, db)
+	person := `(SELECT id FROM people ORDER BY id LIMIT 1)`
+	foundationExec(ctx, t, db, `
+		INSERT INTO fitness_workouts (id, person_id, day, kind, title, hundredth_miles, seconds, created_at)
+		OVERRIDING SYSTEM VALUE VALUES (1, `+person+`, '2026-12-15', 'run', '', 100, 600, $1)`, foundationAt)
+	foundationExec(ctx, t, db, `
+		INSERT INTO fitness_workouts (id, person_id, day, kind, title, hundredth_miles, seconds, created_at, strava_activity)
+		OVERRIDING SYSTEM VALUE VALUES (2, `+person+`, '2026-12-15', 'run', '', 100, 600, $1, 4242)`, foundationAt)
+
+	// Two regulars, of the first person: a run (10) and a lift (11).
+	foundationExec(ctx, t, db, `
+		INSERT INTO fitness_regulars (id, person_id, name, kind, created_at) OVERRIDING SYSTEM VALUE
+		VALUES (10, `+person+`, 'Easy run', 'run', $1), (11, `+person+`, 'Workout A', 'lift', $1)`, foundationAt)
+
+	cases := []struct{ name, sql string }{
+		{"a plan day of weekday 8", `INSERT INTO fitness_plan_days (person_id, weekday, kind) VALUES (` + person + `, 8, 'run')`},
+		{"a plan day of weekday 0", `INSERT INTO fitness_plan_days (person_id, weekday, kind) VALUES (` + person + `, 0, 'run')`},
+		{"a plan day of another kind", `INSERT INTO fitness_plan_days (person_id, weekday, kind) VALUES (` + person + `, 1, 'swim')`},
+		{"a run with no distance", `INSERT INTO fitness_workouts (person_id, day, kind, title, hundredth_miles, seconds, created_at) VALUES (` + person + `, '2026-12-15', 'run', '', NULL, 600, now())`},
+		{"a run with no time", `INSERT INTO fitness_workouts (person_id, day, kind, title, hundredth_miles, seconds, created_at) VALUES (` + person + `, '2026-12-15', 'run', '', 100, NULL, now())`},
+		{"a lift with a distance", `INSERT INTO fitness_workouts (person_id, day, kind, title, hundredth_miles, seconds, created_at) VALUES (` + person + `, '2026-12-15', 'lift', '', 100, 600, now())`},
+		{"a run of no distance", `INSERT INTO fitness_workouts (person_id, day, kind, title, hundredth_miles, seconds, created_at) VALUES (` + person + `, '2026-12-15', 'run', '', 0, 600, now())`},
+		{"a title over 60 characters", `INSERT INTO fitness_workouts (person_id, day, kind, title, hundredth_miles, seconds, created_at) VALUES (` + person + `, '2026-12-15', 'lift', repeat('x', 61), NULL, NULL, now())`},
+		{"a strava workout with no strava id", `INSERT INTO fitness_workouts (person_id, day, kind, title, hundredth_miles, seconds, created_at, source) VALUES (` + person + `, '2026-12-15', 'run', '', 100, 600, now(), 'strava')`},
+		{"a workout from somewhere else", `INSERT INTO fitness_workouts (person_id, day, kind, title, hundredth_miles, seconds, created_at, source) VALUES (` + person + `, '2026-12-15', 'run', '', 100, 600, now(), 'garmin')`},
+		{"a seeded workout with a strava id", `INSERT INTO fitness_workouts (person_id, day, kind, title, hundredth_miles, seconds, created_at, strava_activity, seeded) VALUES (` + person + `, '2026-12-15', 'run', '', 100, 600, now(), 5, TRUE)`},
+		{"a seeded strava workout", `INSERT INTO fitness_workouts (person_id, day, kind, title, hundredth_miles, seconds, created_at, source, strava_activity, seeded) VALUES (` + person + `, '2026-12-15', 'run', '', 100, 600, now(), 'strava', 5, TRUE)`},
+		{"a second workout with one strava id", `INSERT INTO fitness_workouts (person_id, day, kind, title, hundredth_miles, seconds, created_at, strava_activity) VALUES (` + person + `, '2026-12-16', 'run', '', 100, 600, now(), 4242)`},
+		{"a note over 500 characters", `INSERT INTO fitness_workouts (person_id, day, kind, title, hundredth_miles, seconds, created_at, note) VALUES (` + person + `, '2026-12-15', 'lift', '', NULL, NULL, now(), repeat('x', 501))`},
+		{"a set with reps and seconds", `INSERT INTO fitness_sets (workout_id, lift_order, lift, set_no, reps, seconds, tenth_lb) VALUES (1, 1, 'Plank', 1, 5, 30, 0)`},
+		{"a set with neither", `INSERT INTO fitness_sets (workout_id, lift_order, lift, set_no, reps, seconds, tenth_lb) VALUES (1, 1, 'Plank', 1, NULL, NULL, 0)`},
+		{"a timed set of 0 seconds", `INSERT INTO fitness_sets (workout_id, lift_order, lift, set_no, reps, seconds, tenth_lb) VALUES (1, 1, 'Plank', 1, NULL, 0, 0)`},
+		{"a regular with no name", `INSERT INTO fitness_regulars (person_id, name, kind, created_at) VALUES (` + person + `, '', 'run', now())`},
+		{"a regular of another kind", `INSERT INTO fitness_regulars (person_id, name, kind, created_at) VALUES (` + person + `, 'Swim', 'swim', now())`},
+		{"a regular lift with a distance", `INSERT INTO fitness_regulars (person_id, name, kind, planned_hundredth_miles, created_at) VALUES (` + person + `, 'Lifts', 'lift', 300, now())`},
+		{"two regulars named alike", `INSERT INTO fitness_regulars (person_id, name, kind, created_at) VALUES (` + person + `, 'EASY RUN', 'run', now())`},
+		{"a regular exercise with reps and seconds", `INSERT INTO fitness_regular_lifts (regular_id, position, exercise, sets, reps, seconds, tenth_lb, step_tenth_lb) VALUES (11, 1, 'Plank', 3, 5, 60, 0, 0)`},
+		{"a regular exercise with neither", `INSERT INTO fitness_regular_lifts (regular_id, position, exercise, sets, reps, seconds, tenth_lb, step_tenth_lb) VALUES (11, 1, 'Plank', 3, NULL, NULL, 0, 0)`},
+		{"a regular exercise of 21 sets", `INSERT INTO fitness_regular_lifts (regular_id, position, exercise, sets, reps, seconds, tenth_lb, step_tenth_lb) VALUES (11, 1, 'Squat', 21, 5, NULL, 100, 50)`},
+		{"a plan day naming another person's regular", `INSERT INTO fitness_plan_days (person_id, weekday, kind, regular_id) VALUES ((SELECT id FROM people ORDER BY id DESC LIMIT 1), 3, 'run', 10)`},
+		{"a workout naming another person's regular", `INSERT INTO fitness_workouts (person_id, day, kind, title, hundredth_miles, seconds, created_at, regular_id) VALUES ((SELECT id FROM people ORDER BY id DESC LIMIT 1), '2026-12-15', 'run', '', 100, 600, now(), 10)`},
+		{"a split of mile 0", `INSERT INTO fitness_splits (workout_id, mile, seconds) VALUES (1, 0, 600)`},
+		{"a set of no reps", `INSERT INTO fitness_sets (workout_id, lift_order, lift, set_no, reps, tenth_lb) VALUES (1, 1, 'Squat', 1, 0, 100)`},
+		{"a set of a negative weight", `INSERT INTO fitness_sets (workout_id, lift_order, lift, set_no, reps, tenth_lb) VALUES (1, 1, 'Squat', 1, 5, -1)`},
+		{"a set with no lift name", `INSERT INTO fitness_sets (workout_id, lift_order, lift, set_no, reps, tenth_lb) VALUES (1, 1, '', 1, 5, 100)`},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			t.Parallel()
+			if err := db.ExecForTest(ctx, c.sql); err == nil {
+				t.Fatal("the schema kept it")
+			}
+		})
+	}
+}

@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from 'react';
+import { ApiError } from '@/lib/api';
 import type { BoardItem, Schedule } from '@/lib/wire';
 import type { TileSize } from '@/shared/ds';
 import { useResetBoard, useSaveBoard, useSaveBoardAs, useSavedBoard } from './useSavedBoard';
@@ -57,7 +58,7 @@ function isShape(size: string): size is TileSize {
 /**
 A saved board as placements. A tile whose shape this build does not know is left off.
 */
-function placementsOf(items: readonly BoardItem[]): readonly Placement[] {
+export function placementsOf(items: readonly BoardItem[]): readonly Placement[] {
   const placements: Placement[] = [];
   for (const { id, widget, size, settings, schedule } of items) {
     if (isShape(size))
@@ -98,6 +99,19 @@ interface LayoutOptions {
   shapes; anything new joins at the end and nothing can be added or removed by hand.
   */
   follows?: readonly Placement[];
+  /**
+  Tiles for things that came into being, each with the moment (RFC3339) it did. On a board
+  that has been arranged, one made after the board was last saved and not on it yet is shown
+  after the saved tiles; one made before was left off on purpose and stays off. Nothing is
+  written until someone arranges: every save then sends the board as drawn, these included.
+  A board nobody has arranged shows `defaults` and ignores this.
+  */
+  added?: readonly { placement: Placement; madeAt: string }[];
+  /**
+  Says a tile's thing is gone (a goal deleted or closed): such a tile is not drawn and the
+  next save leaves it out. Left out, every tile is drawn.
+  */
+  isGone?: (placement: Placement) => boolean;
   /**
   Tiles the board always carries: nobody can take one off it. A kept tile
   missing from the arrangement in force is put first, in this order; one
@@ -158,6 +172,22 @@ export interface BoardLayout {
   for itself and saves nothing.
   */
   canArrange: boolean;
+  /**
+  A parent has locked this person's page, as the server says. Only that
+  page; every other board answers false.
+  */
+  isLocked: boolean;
+  /**
+  The server does not send this board to this reader (404): the page is not
+  theirs to open. An unarranged board is not this; it answers isArranged false.
+  */
+  isNotFound: boolean;
+  /**
+  The server has answered for this board, or failed to. Until then a board
+  mounts none of its tiles: a page that turns out not to be this reader's
+  (404) reads nothing for them.
+  */
+  isAnswered: boolean;
   has: (id: string) => boolean;
   add: (placement: Placement) => void;
   remove: (id: string) => void;
@@ -217,6 +247,23 @@ function following(
 }
 
 /**
+The tiles of things made after the board was last saved, after those it has. Without a save stamp nothing is newer.
+*/
+function withNewer(
+  items: readonly Placement[],
+  added: readonly { placement: Placement; madeAt: string }[],
+  savedAt: string | undefined,
+): readonly Placement[] {
+  if (savedAt === undefined || added.length === 0) return items;
+  const saved = Date.parse(savedAt);
+  const fresh = added.filter(
+    ({ placement, madeAt }) =>
+      Date.parse(madeAt) > saved && items.every((each) => each.id !== placement.id),
+  );
+  return fresh.length === 0 ? items : [...items, ...fresh.map(({ placement }) => placement)];
+}
+
+/**
 The arrangement in force with every kept tile on it: those it lacks go first.
 */
 function keeping(items: readonly Placement[], keeps: readonly Placement[]): readonly Placement[] {
@@ -232,7 +279,16 @@ screen keeps showing what was arranged on it.
 */
 export function useBoardLayout(
   key: string,
-  { defaults, follows, keeps = [], startsFrom, rewrite, grid: startingGrid }: LayoutOptions,
+  {
+    defaults,
+    follows,
+    added = [],
+    isGone,
+    keeps = [],
+    startsFrom,
+    rewrite,
+    grid: startingGrid,
+  }: LayoutOptions,
 ): BoardLayout {
   const here = useSyncExternalStore(subscribe, () => state.stored[key]);
   const saved = useSavedBoard(key);
@@ -258,7 +314,11 @@ export function useBoardLayout(
     there ??
     started ?? { items: defaults, ...(startingGrid && { grid: startingGrid }) };
   // Nothing is saved for a kept tile put back: the next change saves it with the rest.
-  const items = follows ? following(inForce.items, follows) : keeping(inForce.items, keeps);
+  const arranged = follows ? following(inForce.items, follows) : keeping(inForce.items, keeps);
+  // While a change of this screen's is held, it is the whole board as drawn: nothing is added to it.
+  const current = isGone ? arranged.filter((placement) => !isGone(placement)) : arranged;
+  const items =
+    there && here === undefined ? withNewer(current, added, saved.data?.savedAt) : current;
   const isKept = (id: string) => !follows && keeps.some((placement) => placement.id === id);
   const { grid, schedule } = inForce;
   const failed = save.error ?? saveAs.error ?? reset.error;
@@ -290,6 +350,9 @@ export function useBoardLayout(
     isFollowing: follows !== undefined,
     isKept,
     canArrange: saved.data?.canArrange ?? false,
+    isLocked: saved.data?.isLocked ?? false,
+    isNotFound: saved.error instanceof ApiError && saved.error.status === 404,
+    isAnswered: saved.data !== undefined || saved.isError,
     canArrangeTemplate: shared?.canArrange ?? false,
     ...(failed && { saveError: failed.message }),
     has: (id) => items.some((placement) => placement.id === id),

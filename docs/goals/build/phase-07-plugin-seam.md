@@ -387,14 +387,14 @@ Likely trips: the rule "a fed entry is never changed by a person" is P5's refusa
    2. For each module to read: `sourcesReadable(module, today)`; for each row, find its offer with `s.offer(row.OfferKey)` and check it is among `home.LiveGoalOffers(ctx, s.deps)`. Not in code or not live: skip the row (P7.7 turns the skip into a pause). A paused row is skipped (P7.7 resumes it).
    3. Call `readSource`. An error is counted and remembered; the module is marked dirty again so the next tick retries; the other rows are still read. An offer whose module is off answers with an error ("the module is off"), not `missing`: that is "try later", never facts gone, so nothing is voided and `state` is not set to `missing`.
    4. Sum the counts by offer key.
-4. **The log.** One `kit.Record` entry per run that wrote, changed, voided, superseded or restored anything, or in which a read failed: `Module: "goals"`, `Kind: "sources"`, `Started`, and `Facts` that are counts labelled by the offer key taken from the row and a word (`written`, `changed`, `voided`, `superseded`, `restored`, `skipped`, `failed`), each made with `kit.Count`. Never a value, a goal's title or a picked value. A failed read sets `Err`, wrapped as `goals: read source: %w`. A run that did nothing records nothing, or one entry with `Quiet` set if the platform's log expects a heartbeat; `TestTheSourcesJobLog` fixes which.
+4. **The log.** One `kit.Record` entry per run that wrote, changed, voided, superseded or restored anything, or in which a read failed: `Module: "goals"`, `Kind: "sources"`, `Started`, and `Facts` that are counts labeled by the offer key taken from the row and a word (`written`, `changed`, `voided`, `superseded`, `restored`, `skipped`, `failed`), each made with `kit.Count`. Never a value, a goal's title or a picked value. A failed read sets `Err`, wrapped as `goals: read source: %w`. A run that did nothing records nothing, or one entry with `Quiet` set if the platform's log expects a heartbeat; `TestTheSourcesJobLog` fixes which.
 5. **The event.** After a run that changed any entry, the job publishes one `events.Event{Type: "goal.synced", Topics: []string{"goals", "todos"}}` on `s.deps.Bus`, with no data. A job is not a handler and has no `kit.Tells`; it publishes for itself, as `kit.Sync` does. A run that changed nothing publishes nothing.
 
 **Tests** (in the package's external tests, on `moduletest.New(t, apitest.WithModules(...))` with Goals and a module built from an `offertest.Fake`; jobs are run by calling `env.Modules.Jobs()` as `internal/example/example_test.go` does; the clock is `env.Clock`).
 
 | Test | Proves |
 |---|---|
-| `TestTheSinkOnlyMarksDirty` | `Handle` with a cancelled context and a closed database still returns nil and marks the module; an event on a topic no offering module owns marks nothing; `module.updated` marks all |
+| `TestTheSinkOnlyMarksDirty` | `Handle` with a canceled context and a closed database still returns nil and marks the module; an event on a topic no offering module owns marks nothing; `module.updated` marks all |
 | `TestTheJobReadsWhatIsDirty` | An event on the fake's topic, then one run: the fake's `Reads()` went up for its sources and for no other module's |
 | `TestTheJobReadsEverythingHourlyAndAfterStart` | With nothing dirty, a run reads nothing; after `env.Clock.Advance(time.Hour)` a run reads every source; after `Start` a run reads every source |
 | `TestRunningTheJobTwiceWritesOnce` | Two runs over one new reading: one entry, and `env.Published(t)` shows `goal.synced: goals,todos` exactly once |
@@ -665,7 +665,7 @@ Likely trips: a widget names an owner and an emphasis, never a color; a list tha
    | 8 | Switch the example off, run the jobs | The catalogue no longer lists the offer; the goal reads paused with its history; a hand entry is refused; a create from the offer is refused |
    | 9 | Advance two days, switch it back on, run the jobs | The gap is read; `paused_on` is cleared; no streak was broken; with the example's `Since` inside the gap, one `paused` skip covers the rest |
    | 10 | Remove the plant, run the jobs | The source reads `missing` with the offer's sentence; its entries are still there |
-   | 11 | Read as Finn, who may not see the goal | The goal is 404; nothing about its source is in any list he is answered |
+   | 11 | Read as Fi, who may not see the goal | The goal is 404; nothing about its source is in any list he is answered |
 
    The test reads entries, the source and the skip through HTTP only. It names no `goal_*` table.
 3. **`TestTheExampleKnowsNoGoals`** in `internal/example/example_test.go`: no Go file of the package, test files included, imports anything under `internal/goals` or `internal/year`; the non-test source holds no string that names a `goal_` table, and publishes nothing on the `goals` topic.

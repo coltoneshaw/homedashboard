@@ -1,9 +1,13 @@
-import { defineWidget, fieldSettings, noSettings } from '@/shared/board';
-import { BudgetTile } from './LimitsTile';
+import { defineSheet, defineWidget, fieldSettings, noSettings } from '@/shared/board';
+import { FlowTile } from './FlowTile';
+import { ComingTile, WaitingTile } from './LedgerTiles';
+import { BUDGET_SHEET, BudgetSheet, BudgetTile } from './LimitsTile';
 import {
   BudgetPreview,
   BudgetUsedPreview,
+  ComingPreview,
   DaysLeftPreview,
+  FlowPreview,
   KidBuysPreview,
   KidClimbPreview,
   KidDaysPreview,
@@ -15,6 +19,7 @@ import {
   KidStreakPreview,
   SavingsPreview,
   SpendCalendarPreview,
+  WaitingPreview,
   WentPreview,
   YearPreview,
 } from './MoneyPreviews';
@@ -58,6 +63,7 @@ const nothingSpent = {
     went: [],
     goals: [],
     biggestDays: [],
+    isMoreForParents: false,
   }),
 };
 
@@ -96,6 +102,8 @@ export const budgetWidget = defineWidget({
   Preview: BudgetPreview,
   Component: BudgetTile,
 });
+
+export const budgetSheet = defineSheet({ id: BUDGET_SHEET, Component: BudgetSheet });
 
 export const yearSoFarWidget = defineWidget({
   id: 'money.year',
@@ -147,6 +155,53 @@ export const savingsWidget = defineWidget({
   Component: SavingsTile,
 });
 
+export const flowWidget = defineWidget({
+  id: 'money.flow',
+  isParentsOnly: true,
+  needs: BUDGET,
+  name: 'Money in and out',
+  sizes: ['1x1', '2x1'],
+  parse: noSettings,
+  emptyState: nothingSpent,
+  Preview: FlowPreview,
+  Component: FlowTile,
+});
+
+export const waitingWidget = defineWidget({
+  id: 'money.waiting',
+  isParentsOnly: true,
+  needs: BUDGET,
+  name: 'Waiting for a parent',
+  sizes: ['1x1', '2x1'],
+  parse: noSettings,
+  emptyState: {
+    'GET /money/review': () => ({
+      unapproved: 0,
+      uncategorized: 0,
+      app: '',
+      link: '',
+      linkLabel: '',
+      isMoreForParents: false,
+    }),
+  },
+  Preview: WaitingPreview,
+  Component: WaitingTile,
+});
+
+export const comingWidget = defineWidget({
+  id: 'money.coming',
+  isParentsOnly: true,
+  needs: BUDGET,
+  name: 'Coming up',
+  sizes: ['2x1', '2x2'],
+  parse: noSettings,
+  emptyState: {
+    'GET /money/coming': () => ({ until: '2026-12-14', items: [], isMoreForParents: false }),
+  },
+  Preview: ComingPreview,
+  Component: ComingTile,
+});
+
 // A kid's own Money screen. Each tile reads GET /money/kid, which the server
 // sends only to that kid; they sit on a person's board and never on the
 // parents'.
@@ -158,7 +213,7 @@ function kidEmpty() {
 const KID_EMPTY = { 'GET /money/kid': kidEmpty };
 
 export const kidGoalWidget = defineWidget({
-  id: 'money.kid.goal',
+  id: 'money.kidGoal',
   needs: BUDGET,
   name: 'My saving goal',
   sizes: ['2x2', '2x1', '1x1'],
@@ -169,7 +224,7 @@ export const kidGoalWidget = defineWidget({
   Component: KidGoalTile,
 });
 export const kidSpendingWidget = defineWidget({
-  id: 'money.kid.spending',
+  id: 'money.kidSpending',
   needs: BUDGET,
   name: 'My spending money',
   sizes: ['2x1', '2x2'],
@@ -180,7 +235,7 @@ export const kidSpendingWidget = defineWidget({
   Component: KidSpendingTile,
 });
 export const kidStreakWidget = defineWidget({
-  id: 'money.kid.streak',
+  id: 'money.kidStreak',
   needs: BUDGET,
   name: 'Saving streak',
   sizes: ['1x1', '2x1'],
@@ -191,7 +246,7 @@ export const kidStreakWidget = defineWidget({
   Component: KidStreakTile,
 });
 export const kidDaysWidget = defineWidget({
-  id: 'money.kid.days',
+  id: 'money.kidDays',
   needs: BUDGET,
   name: 'Days left',
   sizes: ['1x1', '2x1'],
@@ -202,7 +257,7 @@ export const kidDaysWidget = defineWidget({
   Component: KidDaysLeftTile,
 });
 export const kidClimbWidget = defineWidget({
-  id: 'money.kid.climb',
+  id: 'money.kidClimb',
   needs: BUDGET,
   name: 'My goal, month by month',
   sizes: ['2x1', '2x2'],
@@ -213,7 +268,7 @@ export const kidClimbWidget = defineWidget({
   Component: KidClimbTile,
 });
 export const kidKeptWidget = defineWidget({
-  id: 'money.kid.kept',
+  id: 'money.kidKept',
   needs: BUDGET,
   name: 'Spending money left over',
   sizes: ['2x1', '2x2'],
@@ -224,7 +279,7 @@ export const kidKeptWidget = defineWidget({
   Component: KidKeptTile,
 });
 export const kidFamilyWidget = defineWidget({
-  id: 'money.kid.family',
+  id: 'money.kidFamily',
   needs: BUDGET,
   name: 'Our family goals',
   sizes: ['4x1', '2x2'],
@@ -235,7 +290,7 @@ export const kidFamilyWidget = defineWidget({
   Component: KidFamilyGoalsTile,
 });
 export const kidBuysWidget = defineWidget({
-  id: 'money.kid.buys',
+  id: 'money.kidBuys',
   needs: BUDGET,
   name: 'Buys this week',
   sizes: ['1x1', '2x1'],
@@ -246,7 +301,7 @@ export const kidBuysWidget = defineWidget({
   Component: KidBuysTile,
 });
 export const kidLastWidget = defineWidget({
-  id: 'money.kid.last',
+  id: 'money.kidLast',
   needs: BUDGET,
   name: 'Make it last',
   sizes: ['1x1', '2x1'],

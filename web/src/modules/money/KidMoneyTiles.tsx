@@ -4,6 +4,7 @@ import { useFamily, useFrame, useNow, WidgetTile } from '@/shared/board';
 import type { WidgetProperties } from '@/shared/board';
 import { Badge, BigNumber, MarkRow, PaceBar, Ring, Text } from '@/shared/ds';
 import type { MoneyKid, MoneyKidGoal, MoneyKidSpending, MoneyMonth } from '@/lib/wire';
+import { monthDay } from '@/lib/dates';
 import { monthName } from './budgetWords';
 import { useKidMoney } from './useKidMoney';
 
@@ -324,7 +325,7 @@ export function KidDaysLeftTile() {
               }))}
               {...(color ? { color } : {})}
             />
-            <Text size="md">{`Spending money starts again on 1 ${monthName(nextMonthFirst(today))}`}</Text>
+            <Text size="md">{`Spending money starts again on ${monthDay(nextMonthFirst(today))}`}</Text>
           </Stack>
         );
       }}

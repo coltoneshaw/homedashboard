@@ -7,7 +7,9 @@ import (
 	"encoding/base64"
 	"encoding/hex"
 	"fmt"
+	"net/url"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/coltoneshaw/homedashboard/internal/events"
@@ -26,7 +28,8 @@ const (
 
 // AuthorizeCallback is the address an outside system sends a person back to
 // once they have answered. It is what is registered with the system as the
-// redirect address.
+// redirect address, what Authorize sends and what Admin shows a parent to
+// register: one function for all three.
 func AuthorizeCallback(d home.Deps, key string) string {
 	return d.PublicURL + "/api/v1/integrations/" + key + "/authorize/callback"
 }
@@ -58,7 +61,11 @@ func Authorize(ctx context.Context, d home.Deps, key string, personID int64) (ad
 	if err != nil {
 		return "", "", fmt.Errorf("kit: authorize %s: %w", key, err)
 	}
-	if env, fields := IntegrationMissing(d, &integration, IntegrationSettings(&integration, kept.Settings)); len(env)+len(fields) > 0 {
+	secrets, err := resolvedSecrets(ctx, d, &integration)
+	if err != nil {
+		return "", "", err
+	}
+	if env, fields := IntegrationMissing(d, &integration, secrets, IntegrationSettings(&integration, kept.Settings)); len(env)+len(fields) > 0 {
 		return "", "", fmt.Errorf("kit: authorize %s: it is not set up: %w", key, outside.ErrNotConfigured)
 	}
 	state, err := randomValue()
@@ -72,7 +79,7 @@ func Authorize(ctx context.Context, d home.Deps, key string, personID int64) (ad
 	if err := d.DB.IntegrationAuthorizationBegin(ctx, key, personID, stateHash(state), stateHash(browser), d.Clock.Now().Add(authorizeFor)); err != nil {
 		return "", "", fmt.Errorf("kit: authorize %s: %w", key, err)
 	}
-	clientID, _ := d.Secrets.Get(key, "CLIENT_ID")
+	clientID, _ := secrets.Get(key, "CLIENT_ID")
 	return d.Outside.Routed(integration.OAuth.AuthorizeURL(clientID, AuthorizeCallback(d, key), state)), browser, nil
 }
 
@@ -108,8 +115,12 @@ func Authorized(ctx context.Context, d home.Deps, key, state, browser, code stri
 	if err != nil {
 		return fmt.Errorf("kit: authorized %s: %w", key, err)
 	}
-	clientID, _ := d.Secrets.Get(key, "CLIENT_ID")
-	clientSecret, _ := d.Secrets.Get(key, "CLIENT_SECRET")
+	secrets, err := resolvedSecrets(ctx, d, &integration)
+	if err != nil {
+		return err
+	}
+	clientID, _ := secrets.Get(key, "CLIENT_ID")
+	clientSecret, _ := secrets.Get(key, "CLIENT_SECRET")
 	token, err := d.Outside.Client().Exchange(ctx, integration.OAuth, clientID, clientSecret, AuthorizeCallback(d, key), code)
 	if err != nil {
 		return fmt.Errorf("kit: authorized %s: %w", key, err)
@@ -129,6 +140,9 @@ func Authorized(ctx context.Context, d home.Deps, key, state, browser, code stri
 	if err != nil {
 		return fmt.Errorf("kit: authorized %s: %w", key, err)
 	}
+	// The permission is kept from here: the module hears of it whatever a
+	// step after this one does.
+	defer Changed(ctx, d, key)
 	// A replacement held from the old grant must not override this one.
 	unlock := d.Outside.LockAccount(account.ID)
 	d.Outside.DropRotated(account.ID)
@@ -159,6 +173,7 @@ func Disconnect(ctx context.Context, d home.Deps, key string, personID int64) er
 		// What the module shows from that person's account is stale.
 		topics = append(topics, integration.Module)
 	}
+	Changed(ctx, d, key)
 	d.Bus.Publish(ctx, events.Event{Type: "integration.changed", Topics: topics})
 	return nil
 }
@@ -284,4 +299,65 @@ func saveRotated(ctx context.Context, d home.Deps, accountID int64, replaces, se
 		}
 	}
 	return false, err
+}
+
+// Why a parent cannot connect an account yet, as Admin says it.
+const (
+	// CannotConnectNoSealKey means the server has no INTEGRATIONS_SEAL_KEY,
+	// so the permission could not be kept.
+	CannotConnectNoSealKey = "no_seal_key"
+	// CannotConnectNoPublicURL means PUBLIC_URL is not set, so there is no
+	// address for the system to send the person back to.
+	CannotConnectNoPublicURL = "no_public_url"
+	// CannotConnectNotHTTPS means the system takes only an https redirect
+	// address and PUBLIC_URL is not one.
+	CannotConnectNotHTTPS = "public_url_not_https"
+	// CannotConnectMissingClient means the client id or the client secret is
+	// neither in the environment nor typed.
+	CannotConnectMissingClient = "missing_client"
+)
+
+// OAuthHelp is what a parent needs to connect an account of an OAuth
+// integration: the redirect address to register at the other system (empty
+// when PUBLIC_URL is not set, so none can be built), whether connecting can
+// work now, and if not the first reason, one of the CannotConnect values.
+// secrets is ResolvedSecrets' answer. The redirect address is given even
+// when connecting cannot work, so it can be registered first.
+func OAuthHelp(d home.Deps, i *home.Integration, secrets outside.Secrets) (redirect string, can bool, because string) {
+	if i.OAuth == nil {
+		return "", false, ""
+	}
+	if d.PublicURL != "" {
+		redirect = AuthorizeCallback(d, i.Key)
+	}
+	_, hasID := secrets.Get(i.Key, "CLIENT_ID")
+	_, hasSecret := secrets.Get(i.Key, "CLIENT_SECRET")
+	switch {
+	case !d.Outside.CanSeal():
+		because = CannotConnectNoSealKey
+	case d.PublicURL == "":
+		because = CannotConnectNoPublicURL
+	case i.OAuth.NeedsHTTPS && !httpsOrLocal(d.PublicURL):
+		because = CannotConnectNotHTTPS
+	case !hasID || !hasSecret:
+		because = CannotConnectMissingClient
+	}
+	return redirect, because == "", because
+}
+
+// httpsOrLocal is whether an address is https, or is this machine, which
+// the systems that ask for https let through.
+func httpsOrLocal(address string) bool {
+	if strings.HasPrefix(address, "https://") {
+		return true
+	}
+	u, err := url.Parse(address)
+	if err != nil {
+		return false
+	}
+	switch u.Hostname() {
+	case "localhost", "127.0.0.1", "::1":
+		return true
+	}
+	return false
 }

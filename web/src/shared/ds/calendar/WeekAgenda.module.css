@@ -1,0 +1,79 @@
+/* The small month and the dates side by side; stacked on a phone. */
+.top {
+  display: grid;
+  grid-template-columns: minmax(calc(var(--mantine-spacing-xl) * 14), 1fr) 3fr;
+  gap: var(--mantine-spacing-md);
+  align-items: start;
+}
+
+@media (max-width: 48em) {
+  .top {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* A date, then its icon and name: the dates line up in one column. */
+.dates {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: var(--mantine-spacing-xs) var(--mantine-spacing-lg);
+  align-items: center;
+}
+
+/* Long, the days scroll up and down inside the sheet, never sideways and never the page. */
+.scroll {
+  flex: 1 1 0;
+  min-width: 0;
+  min-height: 0;
+  overflow: auto;
+}
+
+/* The foot fades while there is more below. */
+.scroll[data-more] {
+  mask-image: linear-gradient(to bottom, black calc(100% - 2.5em), transparent);
+}
+
+.days {
+  display: grid;
+  /* As many days across as are wide enough to hold a whole word; the rest wrap below. */
+  grid-template-columns: repeat(auto-fill, minmax(calc(var(--mantine-spacing-xl) * 7), 1fr));
+  gap: var(--mantine-spacing-sm);
+  min-height: 100%;
+  align-content: start;
+}
+
+/* Wide enough for the whole week in one row. */
+@media (min-width: 90em) {
+  .days {
+    grid-template-columns: repeat(7, minmax(0, 1fr));
+    align-content: stretch;
+  }
+}
+
+/* Today's name in the family's pill, as on the tile. */
+.head[data-today] {
+  align-self: flex-start;
+  padding-inline: var(--mantine-spacing-xs);
+  border-radius: var(--mantine-radius-sm);
+  background: var(--mantine-color-sun-filled);
+  color: var(--wall-on-fill);
+}
+
+.press {
+  text-align: left;
+}
+
+.words {
+  overflow-wrap: normal;
+  hyphens: manual;
+}
+
+.label {
+  white-space: nowrap;
+}
+
+/* The space under a day's events, which adds one on that day. */
+.add {
+  flex: 1 1 auto;
+  min-height: calc(var(--mantine-spacing-xl) * 2);
+}

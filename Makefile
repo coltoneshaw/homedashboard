@@ -16,6 +16,27 @@ IMAGE   ?= $(APP):$(VERSION)
 # dependency must not be able to break the Go build.
 PKGS := ./cmd/... ./internal/...
 
+# CI runs the Go tests as two jobs. Group A is listed here; group B is every
+# package in PKGS that is not in A, computed, so a new package is tested
+# without anyone adding it. go-groups-check fails the gate if the two are not
+# exactly PKGS or overlap.
+GO_TEST_A := ./internal/httpapi ./internal/idle ./internal/movies ./internal/auth ./internal/money/... ./internal/calendar ./internal/tasks
+# The static group runs in CI's go-static job on every pull request, with no
+# database, because it reads files from both sides of the repo (buildtest
+# reads every tracked file). ci-changes.sh relies on it running every time.
+GO_TEST_STATIC := ./internal/buildtest
+# Shell text that prints group B's import paths, one per line.
+go-group-b = comm -23 <(go list $(PKGS) | sort) <(go list $(GO_TEST_A) $(GO_TEST_STATIC) | sort)
+
+# CI runs the frontend tests as this many shards (vitest --shard=i/N). The
+# matrix in ci.yml lists the same count and a buildtest holds the two equal.
+WEB_SHARDS := 4
+
+# CI runs the browser test as this many shards (playwright --shard=i/N), each
+# on its own runner with its own binary, server and database. The e2e-test
+# matrix in ci.yml lists the same count and a buildtest holds the two equal.
+E2E_SHARDS := 3
+
 WEB_DIR   := web
 # Where Vite writes and //go:embed reads. Untracked apart from .keep.
 WEBUI_DIR := internal/httpapi/webui
@@ -140,6 +161,8 @@ MOCK_PORT := $(lastword $(subst :, ,$(MOCK_ADDR)))
 #   is-port    1 to 5 digits, no leading zero (08080 would be 8080 to Go and Vite)
 #   is-ident   a lower-case identifier of at most 63 characters
 #   is-addr    host characters, a colon and a port, like 127.0.0.1:8402
+#   is-sha     a full commit sha: 40 lower-case hex digits
+#   is-shard   i/N, two numbers like is-port, as playwright --shard takes
 override DIGITS := 0 1 2 3 4 5 6 7 8 9
 override LOWER  := a b c d e f g h i j k l m n o p q r s t u v w x y z
 override UPPER  := A B C D E F G H I J K L M N O P Q R S T U V W X Y Z
@@ -150,6 +173,9 @@ override is-port    = $(if $(and $(call exact,$(1)),$(if $(call drop-chars,$(1),
 override is-ident   = $(if $(and $(call exact,$(1)),$(if $(call drop-chars,$(1),$(LOWER) $(DIGITS) _),,yes),$(filter-out $(addsuffix %,$(DIGITS)),$(1))),$(if $(word 64,$(call spread,$(1),$(LOWER) $(DIGITS) _)),,yes))
 override is-addr    = $(if $(and $(call exact,$(1)),$(findstring :,$(1)),$(if $(call drop-chars,$(1),$(LOWER) $(UPPER) $(DIGITS) . : - [ ]),,yes)),$(call is-port,$(lastword $(subst :, ,$(1)))))
 override port-of    = $(lastword $(subst :, ,$(1)))
+override HEX := $(DIGITS) a b c d e f
+override is-shard   = $(and $(call exact,$(1)),$(filter $(1),$(firstword $(subst /, ,$(1)))/$(lastword $(subst /, ,$(1)))),$(filter 2,$(words $(subst /, ,$(1)))),$(call is-port,$(firstword $(subst /, ,$(1)))),$(call is-port,$(lastword $(subst /, ,$(1)))))
+override is-sha     = $(if $(and $(call exact,$(1)),$(if $(call drop-chars,$(1),$(HEX)),,yes),$(word 40,$(call spread,$(1),$(HEX)))),$(if $(word 41,$(call spread,$(1),$(HEX))),,yes))
 
 # With WORKER set, DATABASE_URL is always the one built here from DEV_DB, so
 # worker-guard's check of DEV_DB covers it. One supplied from outside that
@@ -203,11 +229,11 @@ E2E_DATABASE_URL := postgres://$(APP):$(APP)@127.0.0.1:$(DB_PORT)/$(E2E_DB)?sslm
 # DEV_PUBLIC_URL, given to `dev`, `dev-backend` and `seed`. `make run` serves
 # the bundle embedded in the binary and keeps the server's own address.
 DEV_PUBLIC_URL ?= http://localhost:$(VITE_PORT)
-# MOCK_YNAB=yes, MOCK_GOOGLE=yes and MOCK_IMMICH=yes (with `make mock` running) reroute YNAB and
+# MOCK_YNAB=yes, MOCK_GOOGLE=yes, MOCK_IMMICH=yes, MOCK_SEERR=yes, MOCK_MEALIE=yes and MOCK_HOME_ASSISTANT=yes (with `make mock` running) reroute YNAB and
 # Google Calendar to the stand-ins on MOCK_ADDR.
 # DRAIN_DELAY=0: no one routes to a dev server, and air's kill_delay is shorter
 # than the default drain, so a restart would end in SIGKILL.
-DEV_SERVER_ENV := LISTEN_ADDR=$(LISTEN_ADDR) DRAIN_DELAY=0$(if $(filter yes,$(MOCK_YNAB)), MOCK_YNAB_URL=http://$(MOCK_ADDR))$(if $(filter yes,$(MOCK_GOOGLE)), MOCK_GOOGLE_URL=http://$(MOCK_ADDR))$(if $(filter yes,$(MOCK_IMMICH)), MOCK_IMMICH_URL=http://$(MOCK_ADDR))
+DEV_SERVER_ENV := LISTEN_ADDR=$(LISTEN_ADDR) DRAIN_DELAY=0$(if $(filter yes,$(MOCK_YNAB)), MOCK_YNAB_URL=http://$(MOCK_ADDR))$(if $(filter yes,$(MOCK_GOOGLE)), MOCK_GOOGLE_URL=http://$(MOCK_ADDR))$(if $(filter yes,$(MOCK_IMMICH)), MOCK_IMMICH_URL=http://$(MOCK_ADDR))$(if $(filter yes,$(MOCK_SEERR)), MOCK_SEERR_URL=http://$(MOCK_ADDR))$(if $(filter yes,$(MOCK_MEALIE)), MOCK_MEALIE_URL=http://$(MOCK_ADDR))$(if $(filter yes,$(MOCK_HOME_ASSISTANT)), MOCK_HOME_ASSISTANT_URL=http://$(MOCK_ADDR))
 DEV_LOOP_ENV   := $(DEV_SERVER_ENV) PUBLIC_URL=$(DEV_PUBLIC_URL) WAIT_FOR_MIGRATIONS=true
 DEV_VITE_ENV   := VITE_PORT=$(VITE_PORT) VITE_PROXY_TARGET=http://$(LISTEN_ADDR)
 
@@ -215,7 +241,7 @@ DEV_VITE_ENV   := VITE_PORT=$(VITE_PORT) VITE_PROXY_TARGET=http://$(LISTEN_ADDR)
 # YNAB's alone, `mock-google` Google Calendar's alone, `mock` both. Run the
 # server beside them with `make run MOCK_YNAB=yes MOCK_GOOGLE=yes`. The address
 # is checked when a stand-in is asked for.
-mock-addr-check = $(if $(or $(filter yes,$(MOCK_YNAB)),$(filter yes,$(MOCK_GOOGLE)),$(filter yes,$(MOCK_IMMICH))),$(if $(call is-addr,$(MOCK_ADDR)),,$(error MOCK_ADDR must be a host and a port, got '$(MOCK_ADDR)'. Unset it, see make ports)))
+mock-addr-check = $(if $(or $(filter yes,$(MOCK_YNAB)),$(filter yes,$(MOCK_GOOGLE)),$(filter yes,$(MOCK_IMMICH)),$(filter yes,$(MOCK_SEERR)),$(filter yes,$(MOCK_MEALIE)),$(filter yes,$(MOCK_HOME_ASSISTANT))),$(if $(call is-addr,$(MOCK_ADDR)),,$(error MOCK_ADDR must be a host and a port, got '$(MOCK_ADDR)'. Unset it, see make ports)))
 
 mock-ynab: ## Serve the stand-in YNAB on MOCK_ADDR (make ports)
 	@$(if $(call is-addr,$(MOCK_ADDR)),,$(error MOCK_ADDR must be a host and a port, got '$(MOCK_ADDR)'. Unset it, see make ports))$(call port-free,$(MOCK_PORT),MOCK_ADDR)
@@ -238,10 +264,10 @@ DB_ADMIN := docker compose exec -T db
 port-free = if (exec 3<>/dev/tcp/127.0.0.1/$(1)) 2>/dev/null; then \
 	echo "!! port $(1) is taken: another checkout or a server left running. Stop it, or export $(2)=... (see make ports)"; exit 1; fi
 
-.PHONY: help check ci-go ci-web tools print-tool-versions \
+.PHONY: help check ci-go ci-go-static ci-web ci-web-static test-a test-b test-static go-groups-check ci-changes ui-shards-check ui-e2e-shards-check ui-e2e-browser tools print-tool-versions \
         k8s-check fmt fmt-check lint lint-fix vet test cover vuln types types-check openapi catalogue migrations-lock test-db-up test-db-down \
         ui-install ui-fmt ui-fmt-check ui-lint ui-typecheck ui-test ui-test-changed ui-deadcode ui-build ui-bundle ui-e2e ui-layout-report webui-check ui-check \
-        build build-linux run dev dev-backend dev-frontend \
+        build build-bundled build-linux run dev dev-backend dev-frontend \
         db-up db-down db-reset db-create db-recreate db-list db-drop dev-db-name-check ports mock-ynab mock-google mock worker-guard e2e-guard \
         migrate migrate-down migrate-status seed psql \
         docker-build docker-run docker-down compose-smoke smoke-guard clean
@@ -254,14 +280,21 @@ help: ## List targets
 check: ci-go ci-web ## The full gate (Go + frontend); what CI runs
 	@echo "==> all checks passed"
 
-ci-go: fmt-check vet lint types-check k8s-check test ## Go half of the gate
+ci-go: ci-go-static test ## Go half of the gate
+
+# What CI's go-static job runs: no database. vuln is its own target and step.
+ci-go-static: fmt-check vet lint types-check k8s-check go-groups-check ## Go checks that need no database
 
 # ui-build is in the gate because typecheck does not read index.html: an entry
 # script pointing at a moved file passes lint, typecheck and every test. It
 # runs vite alone (ui-bundle): ui-check has already type-checked everything
 # `tsc -b` would, so the gate and CI do not do it twice. `make build`, `yarn
 # build` and the image keep the full ui-build.
-ci-web: ui-check ui-bundle ## Frontend half of the gate
+ci-web: ui-check ui-shards-check ui-e2e-shards-check ui-bundle ## Frontend half of the gate
+
+# What CI's web-static job runs: everything but the unit tests, which run as
+# shards (ui-test SHARD=i/N).
+ci-web-static: ui-fmt-check ui-lint ui-typecheck ui-deadcode ui-shards-check ui-e2e-shards-check ui-bundle ## Frontend checks that are not unit tests
 
 # ── Tools ───────────────────────────────────────────
 $(GOLANGCI_LINT):
@@ -336,6 +369,48 @@ vet: ## go vet
 test: $(GOTESTSUM) test-db-up ## Go tests, race + cover, on this checkout's test Postgres (make ports)
 	@$(GOTESTSUM) --format pkgname --format-hide-empty-pkg -- -race -cover -count=1 $(PKGS)
 
+# The same test target on one half of the packages, each on its own runner in CI.
+test-a: ## Go tests for group A (GO_TEST_A)
+	@$(MAKE) --no-print-directory test PKGS='$(GO_TEST_A)'
+
+test-b: ## Go tests for every package not in group A or the static group
+	@$(MAKE) --no-print-directory test PKGS="$$($(go-group-b) | tr '\n' ' ')"
+
+# No test-db-up: these packages open no database, and CI runs them in the
+# job that has none.
+test-static: $(GOTESTSUM) ## Go tests for the static group (GO_TEST_STATIC), no database
+	@$(GOTESTSUM) --format pkgname --format-hide-empty-pkg -- -race -cover -count=1 $(GO_TEST_STATIC)
+
+go-groups-check: ## Fail unless groups A, static and B are exactly every package, each once
+	@all=$$(go list $(PKGS) | sort); a=$$(go list $(GO_TEST_A) | sort); s=$$(go list $(GO_TEST_STATIC) | sort); b=$$($(go-group-b)); \
+	  test -n "$$a" || { echo "!! GO_TEST_A matches no package"; exit 1; }; \
+	  test -n "$$s" || { echo "!! GO_TEST_STATIC matches no package"; exit 1; }; \
+	  for p in $(GO_TEST_A) $(GO_TEST_STATIC); do test -n "$$(go list $$p 2>/dev/null)" || { echo "!! GO_TEST_A or GO_TEST_STATIC names $$p, which matches no package"; exit 1; }; done; \
+	  both=$$(printf '%s\n%s\n%s\n' "$$a" "$$s" "$$b" | grep -v '^$$' | sort | uniq -d); \
+	  test -z "$$both" || { echo "!! in two groups: $$both"; exit 1; }; \
+	  union=$$(printf '%s\n%s\n%s\n' "$$a" "$$s" "$$b" | grep -v '^$$' | sort); \
+	  test "$$union" = "$$all" || { echo "!! groups A, static and B are not exactly the packages:"; diff <(echo "$$all") <(echo "$$union"); exit 1; }; \
+	  echo "==> go test groups: $$(echo "$$a" | wc -l) in A, $$(echo "$$s" | wc -l) static, $$(echo "$$b" | wc -l) in B, $$(echo "$$all" | wc -l) in all"
+
+# CI's change detection. CHANGES_BASE is the pull request's base commit and
+# CHANGES_HEAD its head. The diff is from their merge base to the head (three
+# dots): the pull request's own changes, the files GitHub shows, however far
+# behind main the head is, with renames as a delete and an add so both sides
+# count. No merge base fails. The script that decides is read from the base
+# commit, never from the checkout: a pull request that edits or deletes it is
+# a .github path, which the base's script sends to everything. This recipe and
+# ci.yml come from the merge commit, so a pull request can still change how
+# its own run decides through them: a change to either needs careful review.
+# Empty CHANGES_BASE (a push, a dispatch) turns everything on. Prints
+# key=value lines.
+ci-changes: ## Which heavy CI jobs this change needs (CHANGES_BASE=<sha> CHANGES_HEAD=<sha>; empty means all)
+	@$(if $(CHANGES_BASE),$(if $(call is-sha,$(CHANGES_BASE)),,$(error CHANGES_BASE must be a full commit sha, got '$(CHANGES_BASE)'))$(if $(call is-sha,$(CHANGES_HEAD)),,$(error CHANGES_HEAD must be a full commit sha when CHANGES_BASE is set, got '$(CHANGES_HEAD)')))if [ -z '$(CHANGES_BASE)' ]; then bash .github/ci-changes.sh --all "not a pull request"; exit $$?; fi; \
+	  tmp=$$(mktemp -d); trap 'rm -r "$$tmp"' EXIT; \
+	  git show '$(CHANGES_BASE):.github/ci-changes.sh' > "$$tmp/script" || { echo "!! the base $(CHANGES_BASE) has no .github/ci-changes.sh" >&2; exit 1; }; \
+	  git merge-base '$(CHANGES_BASE)' '$(CHANGES_HEAD)' >/dev/null || { echo "!! $(CHANGES_BASE) and $(CHANGES_HEAD) have no merge base here" >&2; exit 1; }; \
+	  git diff --no-renames --name-only -z '$(CHANGES_BASE)...$(CHANGES_HEAD)' > "$$tmp/files" || { echo "!! git diff $(CHANGES_BASE)...$(CHANGES_HEAD) failed" >&2; exit 1; }; \
+	  bash "$$tmp/script" < "$$tmp/files"
+
 cover: test-db-up ## Go coverage summary
 	@go test -race -coverprofile=coverage.out $(PKGS) >/dev/null && go tool cover -func=coverage.out | tail -1
 
@@ -390,8 +465,33 @@ ui-lint: ## ESLint, zero warnings
 ui-typecheck: ## tsc
 	@cd $(WEB_DIR) && $(YARN) typecheck
 
-ui-test: ## vitest
-	@cd $(WEB_DIR) && $(YARN) test
+ui-test: ## vitest (SHARD=i/N runs one shard of the files, as CI does)
+	@cd $(WEB_DIR) && $(YARN) test $(if $(SHARD),--shard=$(SHARD))
+
+ui-shards-check: ## Fail unless the WEB_SHARDS shards together run every test file once
+	@cd $(WEB_DIR) && all=$$($(YARN) vitest list --filesOnly | sort); \
+	  test -n "$$all" || { echo "!! vitest lists no test files"; exit 1; }; \
+	  on_disk=$$(find src -name '*.test.ts' -o -name '*.test.tsx' | sort); \
+	  test "$$all" = "$$on_disk" || { echo "!! vitest does not run every *.test.ts(x) file:"; diff <(echo "$$on_disk") <(echo "$$all"); exit 1; }; \
+	  got=$$(for i in $$(seq 1 $(WEB_SHARDS)); do $(YARN) vitest list --filesOnly --shard=$$i/$(WEB_SHARDS); done | sort); \
+	  test "$$got" = "$$all" || { echo "!! the $(WEB_SHARDS) shards do not run each test file exactly once:"; diff <(echo "$$all") <(echo "$$got"); exit 1; }; \
+	  echo "==> $(WEB_SHARDS) shards cover $$(echo "$$all" | wc -l) test files"
+
+ui-e2e-browser: ## Download the chromium the browser test drives (the system libraries are the machine's)
+	@cd $(WEB_DIR) && $(YARN) playwright install chromium
+
+# Listing starts no server and no browser, so this runs in web-static.
+ui-e2e-shards-check: ## Fail unless the E2E_SHARDS browser test shards together run every test once, none empty
+	@set -o pipefail; cd $(WEB_DIR) && all=$$($(YARN) playwright test --list | grep ' › ' | sort) \
+	    || { echo "!! playwright --list failed or listed no tests (a test.only is refused by forbidOnly)"; exit 1; }; \
+	  dup=$$(echo "$$all" | uniq -d); test -z "$$dup" || { echo "!! two tests list the same:"; echo "$$dup"; exit 1; }; \
+	  got=$$(for i in $$(seq 1 $(E2E_SHARDS)); do \
+	    one=$$($(YARN) playwright test --list --shard=$$i/$(E2E_SHARDS) | grep ' › ') \
+	      || { echo "!! browser test shard $$i/$(E2E_SHARDS) lists no tests, and playwright would pass it" >&2; exit 1; }; \
+	    echo "$$one"; \
+	  done | sort) || exit 1; \
+	  test "$$got" = "$$all" || { echo "!! the $(E2E_SHARDS) browser test shards do not run each test exactly once:"; diff <(echo "$$all") <(echo "$$got"); exit 1; }; \
+	  echo "==> $(E2E_SHARDS) browser test shards cover $$(echo "$$all" | wc -l) tests"
 
 # Work in progress only: the tests that import what this branch changed. The
 # gate and CI run the whole suite (ui-test), so this never replaces it.
@@ -424,7 +524,8 @@ e2e-check = $(strip \
   $(if $(filter $(HOUSEHOLD_DB),$(E2E_DB)),$(error E2E_DB is the household's database '$(HOUSEHOLD_DB)', which ui-e2e would drop. Unset E2E_DB: the browser test's own is $(DEV_DB)_e2e)) \
   $(if $(filter $(DEV_DB) postgres template0 template1,$(E2E_DB)),$(error E2E_DB cannot be '$(E2E_DB)', which ui-e2e would drop. Unset E2E_DB)) \
   $(if $(call is-addr,$(E2E_ADDR)),,$(error E2E_ADDR must be a host and a port, like 127.0.0.1:9402, got '$(E2E_ADDR)' (empty when LISTEN_ADDR does not end in a port). Unset E2E_ADDR, see make ports)) \
-  $(if $(filter-out undefined,$(origin E2E_BASE_URL)),$(error E2E_BASE_URL is set, which would run the browser test against that server, not its own. Unset it)))
+  $(if $(filter-out undefined,$(origin E2E_BASE_URL)),$(error E2E_BASE_URL is set, which would run the browser test against that server, not its own. Unset it)) \
+  $(if $(SHARD),$(if $(call is-shard,$(SHARD)),,$(error SHARD must be i/N, like 2/$(E2E_SHARDS), got '$(SHARD)'))))
 
 e2e-guard:
 	@$(e2e-check)
@@ -432,10 +533,10 @@ e2e-guard:
 # E2E_BASE_URL would point the browser test at a server already running,
 # which could be the household's: e2e-check refuses it, and it is removed
 # from playwright's environment as well.
-ui-e2e: worker-guard e2e-guard build ## Playwright against the real binary on a scratch database (needs `make db-up`)
+ui-e2e: worker-guard e2e-guard build-bundled ## Playwright against the real binary on a scratch database (needs `make db-up`; SHARD=i/N runs one shard, as CI does)
 	@$(worker-check)$(e2e-check)$(DB_ADMIN) dropdb -U $(APP) --if-exists --force $(E2E_DB)
 	@$(DB_ADMIN) createdb -U $(APP) -O $(APP) $(E2E_DB)
-	@cd $(WEB_DIR) && env -u E2E_BASE_URL E2E_BIN=$(CURDIR)/bin/$(APP) E2E_DATABASE_URL='$(E2E_DATABASE_URL)' E2E_ADDR=$(E2E_ADDR) $(YARN) test:e2e; \
+	@cd $(WEB_DIR) && env -u E2E_BASE_URL E2E_BIN=$(CURDIR)/bin/$(APP) E2E_DATABASE_URL='$(E2E_DATABASE_URL)' E2E_ADDR=$(E2E_ADDR) $(YARN) test:e2e $(if $(SHARD),--shard=$(SHARD)); \
 	  status=$$?; cd $(CURDIR) && $(DB_ADMIN) dropdb -U $(APP) --if-exists --force $(E2E_DB); exit $$status
 
 # A report of overlapping and cut tiles at 12 widths on every page a parent can
@@ -465,8 +566,16 @@ webui-check: ## Refuse a placeholder-only or relatively-referenced bundle
 	@test -f $(WEBUI_DIR)/.keep || { echo "!! $(WEBUI_DIR)/.keep is missing; web/public/.keep must exist"; exit 1; }
 
 # ── Build ───────────────────────────────────────────
+GO_BUILD = CGO_ENABLED=0 go build -trimpath -ldflags "$(LDFLAGS)" -o bin/ ./cmd/...
+
 build: ui-build ## Build bin/homedashboard and bin/homedashboard-migrate (frontend embedded)
-	CGO_ENABLED=0 go build -trimpath -ldflags "$(LDFLAGS)" -o bin/ ./cmd/...
+	$(GO_BUILD)
+
+# What the browser test runs: the same binary without the type check, which
+# the gate (web-static, ui-check) runs on every change, so each e2e shard
+# does not run it again.
+build-bundled: ui-bundle ## build, without the frontend type check
+	$(GO_BUILD)
 
 build-linux: ui-build ## Cross-build linux/amd64 into bin/linux-amd64/
 	GOOS=linux GOARCH=amd64 CGO_ENABLED=0 go build -trimpath -ldflags "$(LDFLAGS)" -o bin/linux-amd64/ ./cmd/...
@@ -534,7 +643,7 @@ ports: ## This checkout's dev database, ports and test server
 	@echo "DEV_DB       $(DEV_DB)"
 	@echo "LISTEN_ADDR  $(LISTEN_ADDR)"
 	@echo "VITE_PORT    $(VITE_PORT)   (open http://localhost:$(VITE_PORT) under make dev)"
-	@echo "E2E          $(E2E_DB) on $(E2E_ADDR)"
+	@echo "E2E          $(E2E_DB) on $(E2E_ADDR)$(if $(E2E_ADDR),  (evening server on +100))"
 	@echo "MOCK_ADDR    $(MOCK_ADDR)   (make mock)"
 	@echo "TEST_DB      project $(TEST_DB_PROJECT) on 127.0.0.1:$(TEST_DB_PORT), cluster_name $(TEST_DB_CLUSTER)$(if $(WORKER),, (shared))"
 

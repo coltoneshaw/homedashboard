@@ -58,16 +58,16 @@ interface CrudAdminProperties<Row extends { id: string }> {
   /**
   Left out, a row cannot be removed here: a goal is closed, not deleted.
   */
-  onRemove?: (id: string) => void;
+  onRemove?: (id: string) => unknown;
+  /**
+  The word for taking a row away, "Remove" when left out.
+  */
+  removeWord?: string;
   /**
   Brings a row's answers back into line after each change in the form, when
   one answer limits another.
   */
   settle?: (row: Row) => Row;
-  /**
-  Narrow screens show each row as a card, so its buttons stay in reach.
-  */
-  isStacking?: boolean;
   children?: ReactNode;
 }
 
@@ -89,8 +89,8 @@ export function CrudAdmin<Row extends { id: string }>({
   onAdd,
   onSave,
   onRemove,
+  removeWord = 'Remove',
   settle,
-  isStacking = false,
   children,
 }: CrudAdminProperties<Row>) {
   const [draft, setDraft] = useState<Row>();
@@ -110,7 +110,6 @@ export function CrudAdmin<Row extends { id: string }>({
   const editing = rows.find((row) => row.id === draft?.id);
 
   const submit = async (row: Row) => {
-    if (isSending) return;
     const sent: unknown = isNew ? onAdd(row) : onSave(row);
     if (!(sent instanceof Promise)) {
       close();
@@ -151,7 +150,6 @@ export function CrudAdmin<Row extends { id: string }>({
         rows={rows}
         rowKey={(row) => row.id}
         minWidth={520}
-        isStacking={isStacking}
         empty="Nothing here yet."
         isHoverable
         actions={(row) => (
@@ -168,7 +166,7 @@ export function CrudAdmin<Row extends { id: string }>({
             {onRemove && (
               <IconButton
                 kind="soft-danger"
-                label={`Remove ${nameOf(row)}`}
+                label={`${removeWord} ${nameOf(row)}`}
                 onClick={() => {
                   setRemoving(row);
                 }}
@@ -197,9 +195,7 @@ export function CrudAdmin<Row extends { id: string }>({
             }}
             isBusy={isSending}
             error={refusal}
-            onSubmit={(row) => {
-              void submit(row);
-            }}
+            onSubmit={submit}
             onCancel={close}
           />
         )}
@@ -210,10 +206,10 @@ export function CrudAdmin<Row extends { id: string }>({
         onClose={() => {
           setRemoving(undefined);
         }}
-        title={removing ? `Remove ${nameOf(removing)}?` : 'Remove'}
-        confirmLabel="Remove"
+        title={removing ? `${removeWord} ${nameOf(removing)}?` : removeWord}
+        confirmLabel={removeWord}
         onConfirm={() => {
-          if (removing) onRemove?.(removing.id);
+          return removing ? onRemove?.(removing.id) : undefined;
         }}
       >
         This cannot be undone.

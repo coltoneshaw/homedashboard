@@ -46,8 +46,9 @@ type Integration struct {
 	// State is planned (no module has built it), needs_setup (a secret or a
 	// required field is missing), needs_connecting (set up, and no parent
 	// has given it their permission), ready (set up, not tried yet),
-	// connected or failing.
-	State string `json:"state" enum:"planned,needs_setup,needs_connecting,ready,connected,failing" tstype:"'planned' | 'needs_setup' | 'needs_connecting' | 'ready' | 'connected' | 'failing'"`
+	// connected, failing, or needs_choice (it answered and waits for a
+	// parent to choose something: see Needs; not a failure).
+	State string `json:"state" enum:"planned,needs_setup,needs_connecting,ready,connected,failing,needs_choice" tstype:"'planned' | 'needs_setup' | 'needs_connecting' | 'ready' | 'connected' | 'failing' | 'needs_choice'"`
 	// MissingEnv names the environment variables the server was not started
 	// with. The names say what to set, never what it is.
 	MissingEnv []string `json:"missingEnv"`
@@ -81,6 +82,112 @@ type Integration struct {
 	CanOpenHolds bool              `json:"canOpenHolds"`
 	// Accounts are the people who have connected it, when it is per person.
 	Accounts []IntegrationAccount `json:"accounts"`
+	// Secrets are the secrets it needs and where each stands. Never a value.
+	Secrets []IntegrationSecret `json:"secrets"`
+	// FailureKind is what sort of failure the last try ended in while it
+	// is failing: wrong_key (the key was not accepted, or it has to be
+	// connected again), missing_permission (the key works and may not do
+	// this; FailureMissing names the permission when the system said) or
+	// unreachable. "" while it is not failing.
+	FailureKind    string `json:"failureKind,omitempty" enum:"wrong_key,missing_permission,unreachable" tstype:"'wrong_key' | 'missing_permission' | 'unreachable'"`
+	FailureMissing string `json:"failureMissing"`
+	// Needs says what a parent must choose before it can be read, while
+	// State is needs_choice. Left out otherwise.
+	Needs *IntegrationNeeds `json:"needs,omitempty"`
+	// SetupHint is a fixed sentence from the module about what is not set
+	// yet, drawn as sent. Left out when there is nothing to say.
+	SetupHint string `json:"setupHint,omitempty"`
+	// OAuth is what a parent needs to connect an account, for a system
+	// each parent connects for themselves. Left out for any other.
+	OAuth *IntegrationOAuth `json:"oauth,omitempty"`
+	// CanTypeSecrets is whether a parent may type its keys here at all: it
+	// declares some and the server can seal them. Each key's own canType says
+	// whether that one may be typed now (the environment may hold it).
+	CanTypeSecrets bool `json:"canTypeSecrets"`
+	// CannotTypeSecretsBecause says why not when it declares keys and the
+	// server has no seal key.
+	CannotTypeSecretsBecause string `json:"cannotTypeSecretsBecause,omitempty" enum:"no_seal_key" tstype:"'no_seal_key'"`
+	// SecretsCleared names the keys typed in Admin that a change of its
+	// address just forgot, so a parent can be asked to type them again. Only
+	// the answer to that change carries it.
+	SecretsCleared []string `json:"secretsCleared,omitempty"`
+}
+
+// IntegrationNeeds is a choice a connected system waits for.
+type IntegrationNeeds struct {
+	// Field is the key of the setting to choose, one of the integration's
+	// fields. Choices come from GET /integrations/{key}/fields/{field}/choices
+	// and the choice is saved with PUT /integrations/{key}.
+	Field string `json:"field"`
+	// Message is the sentence for the parent.
+	Message string `json:"message"`
+}
+
+// IntegrationOAuth is what Admin shows to help connect an account.
+type IntegrationOAuth struct {
+	// RedirectURL is the address to register at the other system as the
+	// place it sends a person back to: exactly what the connecting link
+	// sends. Left out only when the server has no PUBLIC_URL to build it
+	// from.
+	RedirectURL string `json:"redirectUrl,omitempty"`
+	// CanConnect is whether connecting can work now.
+	CanConnect bool `json:"canConnect"`
+	// CannotConnectBecause is the first thing in the way when it cannot:
+	// no_seal_key (the server has no INTEGRATIONS_SEAL_KEY), no_public_url,
+	// public_url_not_https (the system takes only https), or missing_client
+	// (the client id or secret is neither in the environment nor typed).
+	CannotConnectBecause string `json:"cannotConnectBecause,omitempty" enum:"no_seal_key,no_public_url,public_url_not_https,missing_client" tstype:"'no_seal_key' | 'no_public_url' | 'public_url_not_https' | 'missing_client'"`
+}
+
+// IntegrationTest is the answer to one test of the connection.
+type IntegrationTest struct {
+	// State is connected, not_set_up (a key or setting is still missing:
+	// nothing was sent), wrong_key, missing_permission, unreachable, or
+	// needs_choice (it answered and waits for a parent to choose something:
+	// see Needs; not a failure).
+	State string `json:"state" enum:"connected,not_set_up,wrong_key,missing_permission,unreachable,needs_choice" tstype:"'connected' | 'not_set_up' | 'wrong_key' | 'missing_permission' | 'unreachable' | 'needs_choice'"`
+	// Needs is what to choose, with State needs_choice.
+	Needs *IntegrationNeeds `json:"needs,omitempty"`
+	// Missing names the permission that is lacking, when the system said.
+	Missing string `json:"missing,omitempty"`
+	// At is when it was tried.
+	At time.Time `json:"at"`
+}
+
+// IntegrationSecret is one secret an outside system needs, as Admin shows
+// it. No route ever returns the value itself.
+type IntegrationSecret struct {
+	// Name is how the environment knows it: "API_KEY", read from
+	// INTEGRATION_<KEY>_API_KEY. A typed one is set at
+	// PUT /integrations/{key}/secrets/{name}.
+	Name string `json:"name"`
+	// Label is what a person calls it: "API key".
+	Label string `json:"label"`
+	// Help says where to get it or what it needs, in one line, when the
+	// integration says.
+	Help string `json:"help,omitempty"`
+	// IsSet is whether a call can use it now.
+	IsSet bool `json:"isSet"`
+	// Source is where it comes from: the environment (which wins), typed in
+	// Admin and kept sealed, or none.
+	Source string `json:"source" enum:"environment,typed,none" tstype:"'environment' | 'typed' | 'none'"`
+	// SetAt and SetBy are when and by whom a typed one was given.
+	SetAt *time.Time `json:"setAt,omitempty"`
+	SetBy *int64     `json:"setBy,omitempty"`
+	// CanType is whether a parent may type it here now.
+	CanType bool `json:"canType"`
+	// CannotTypeBecause says why not, only when CanType is false: the
+	// environment holds it, or the server has no seal key.
+	CannotTypeBecause string `json:"cannotTypeBecause,omitempty" enum:"environment,no_seal_key" tstype:"'environment' | 'no_seal_key'"`
+	// Failure is set when a typed one no longer opens (the seal key
+	// changed): it has to be typed again.
+	Failure string `json:"failure,omitempty"`
+}
+
+// IntegrationSecretInput is a secret a parent types for an outside system.
+// It is sealed and kept, and never sent back.
+type IntegrationSecretInput struct {
+	Value string `json:"value" minLength:"1" maxLength:"4096" doc:"The key or token. Never logged or returned."`
 }
 
 // IntegrationAccount is one person's own connection to an outside system.
@@ -152,15 +259,36 @@ type IntegrationField struct {
 	Value string `json:"value"`
 	// IsRequired means the integration is not set up without it.
 	IsRequired bool `json:"isRequired"`
+	// IsLink is true when Value is a link address a parent copies or opens.
+	// Always sent.
+	IsLink bool `json:"isLink"`
+	// IsAddress is true when Value says where the integration's keys are
+	// sent. Changing it clears the keys typed in Admin and asks for the PIN.
+	// Always sent.
+	IsAddress bool `json:"isAddress"`
+	// IsPickedAlone is true for a choice that is checked against the system
+	// with what is kept now, so it is refused in the same save as a new
+	// address or a key. Save it on its own. Always sent.
+	IsPickedAlone bool `json:"isPickedAlone"`
 	// Kind is text for something typed, or choice for one of a list the
 	// outside system gives, asked for when the settings are opened.
 	Kind string `json:"kind" enum:"text,choice" tstype:"'text' | 'choice'"`
+	// ValueName and ValueCount say what Value stands for when it is an id the
+	// system gave: an album's name and how many photos it has. Absent for a
+	// field that has no such thing, or that is not set.
+	ValueName  string `json:"valueName,omitempty"`
+	ValueCount *int   `json:"valueCount,omitempty"`
 }
 
 // IntegrationInput is what a parent sets for an integration: a value for
 // each field, by the field's key. A field left out goes back to its default.
 type IntegrationInput struct {
 	Settings map[string]string `json:"settings" maxProperties:"20"`
+	// Secrets are keys typed with the settings, by the secret's name
+	// (API_KEY), kept sealed and never sent back. A name left out is
+	// untouched. Each value is 1 to 4096 characters without control or
+	// hidden ones; the handler checks it and never echoes it.
+	Secrets map[string]string `json:"secrets,omitempty" maxProperties:"20" doc:"Keys typed with the settings, by name. Write-only: never logged or returned."`
 }
 
 // ConnectionState is one outside system's key, name and state, and nothing else: no
@@ -169,9 +297,9 @@ type IntegrationInput struct {
 type ConnectionState struct {
 	Key   string `json:"key"`
 	Name  string `json:"name"`
-	State string `json:"state" enum:"planned,needs_setup,needs_connecting,ready,connected,failing" tstype:"'planned' | 'needs_setup' | 'needs_connecting' | 'ready' | 'connected' | 'failing'"`
+	State string `json:"state" enum:"planned,needs_setup,needs_connecting,ready,connected,failing,needs_choice" tstype:"'planned' | 'needs_setup' | 'needs_connecting' | 'ready' | 'connected' | 'failing' | 'needs_choice'"`
 	// Sample is set while the connection is off and its module holds seeded
-	// sample rows: the wall shows them and says they are sample.
+	// rows: the module shows them until its service is connected.
 	Sample bool `json:"sample"`
 }
 

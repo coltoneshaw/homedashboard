@@ -2,6 +2,7 @@ import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
 import { beforeEach, describe, expect, it } from 'vitest';
+import { moduleList } from '@/test/wireFixtures';
 import type { Module as Said } from '@/lib/wire';
 import { Text } from '@/shared/ds';
 import { renderUi, stubApi } from '@/test/renderUi';
@@ -86,11 +87,16 @@ function server(isMoneyOn: boolean, moneyPages: readonly string[]) {
     pages: [...moneyPages],
   };
   stubApi({
-    'GET /modules': () => ({ modules: [said] }),
+    'GET /modules': () =>
+      moduleList({
+        modules: [said],
+        widgets: (sample.widgets ?? []).map((widget) => widget.id),
+      }),
     'GET /boards/{key}': () => ({
       key: 'sample',
       isArranged: true,
       canArrange: true,
+      isLocked: false,
       items: [
         { id: 'sample.first', widget: 'sample.first', size: '1x1' },
         { id: 'sample.saved', widget: 'sample.saved', size: '1x1' },

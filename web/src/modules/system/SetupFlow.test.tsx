@@ -1,7 +1,7 @@
 import { screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { Route, Routes } from 'react-router';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { refuse, renderUi, stubApi } from '@/test/renderUi';
 import { session } from '@/test/wireFixtures';
 import { SetupFlow } from './SetupFlow';
@@ -14,7 +14,7 @@ async function typeCode() {
 }
 
 function open(onBack = () => undefined) {
-  renderUi(
+  return renderUi(
     <Routes>
       <Route path="/" element={<SetupFlow onBack={onBack} />} />
       <Route path="/admin/devices" element={<p>Devices page</p>} />
@@ -32,6 +32,10 @@ async function fillExisting() {
 
 const tooMany = () =>
   Response.json({ detail: 'Slow down.' }, { status: 429, headers: { 'Retry-After': '720' } });
+
+afterEach(() => {
+  vi.restoreAllMocks();
+});
 
 describe('first time setup', () => {
   it.each([
@@ -59,7 +63,7 @@ describe('first time setup', () => {
     {
       case: 'a wrong code',
       answer: () => refuse(404, 'That code does not work.'),
-      says: 'That code does not work.',
+      says: 'Wrong code.',
     },
     {
       case: 'too many tries',
@@ -84,20 +88,167 @@ describe('first time setup', () => {
     });
     open();
     await typeCode();
-    await userEvent.type(await screen.findByLabelText(/Your name/), 'Colton');
+    await userEvent.type(await screen.findByLabelText(/Your name/), 'Alex');
     await userEvent.type(screen.getByLabelText(/Your PIN/), '4821');
     await userEvent.type(screen.getByLabelText(/Screen name/), 'Kitchen wall');
     await userEvent.click(screen.getByRole('button', { name: 'Set up' }));
     expect(await screen.findByText('Kitchen wall is set up')).toBeVisible();
     expect(screen.getByRole('button', { name: 'Add a device' })).toBeVisible();
     expect(screen.getByRole('button', { name: 'Open the wall' })).toBeVisible();
-    expect(sent).toEqual({
+    expect(sent).toMatchObject({
       setupCode: CODE,
-      name: 'Colton',
+      name: 'Alex',
       pin: '4821',
       deviceName: 'Kitchen wall',
       kind: 'wall',
+      color: '#9ec9ff',
     });
+  });
+
+  it("starts the time zone on the browser's own, and sends what is picked", async () => {
+    vi.spyOn(Intl.DateTimeFormat.prototype, 'resolvedOptions').mockReturnValue({
+      timeZone: 'America/Chicago',
+    } as Intl.ResolvedDateTimeFormatOptions);
+    let sent: unknown;
+    stubApi({
+      'POST /session/setup/check': () => ({ firstParent: 'new' }),
+      'POST /session/setup': ({ body }) => {
+        sent = body;
+        return session({ kind: 'pin', canAdmin: true });
+      },
+    });
+    open();
+    await typeCode();
+    expect(await screen.findByRole('combobox', { name: /Time zone/ })).toHaveValue(
+      'America/Chicago',
+    );
+    await userEvent.type(screen.getByLabelText(/Your name/), 'Alex');
+    await userEvent.type(screen.getByLabelText(/Your PIN/), '4821');
+    await userEvent.type(screen.getByLabelText(/Screen name/), 'Hall');
+    await userEvent.click(screen.getByRole('button', { name: 'Set up' }));
+    expect(await screen.findByText('Hall is set up')).toBeVisible();
+    expect(sent).toMatchObject({ timezone: 'America/Chicago', color: '#9ec9ff' });
+  });
+
+  it('offers the person colors as 44px swatches by name, no code, and sends the one tapped', async () => {
+    let sent: unknown;
+    stubApi({
+      'POST /session/setup/check': () => ({ firstParent: 'new' }),
+      'POST /session/setup': ({ body }) => {
+        sent = body;
+        return session({ kind: 'pin', canAdmin: true });
+      },
+    });
+    open();
+    await typeCode();
+    const sky = await screen.findByRole('radio', { name: 'Sky' });
+    expect(sky).toBeChecked();
+    expect(sky).toHaveStyle({ width: '44px', height: '44px' });
+    expect(screen.getAllByRole('radio')).toHaveLength(8);
+    expect(screen.getByRole('button', { name: 'Set up' }).closest('form')).not.toHaveTextContent(
+      '#',
+    );
+    await userEvent.click(screen.getByRole('radio', { name: 'Pink' }));
+    expect(screen.getByRole('radio', { name: 'Pink' })).toBeChecked();
+    expect(sky).not.toBeChecked();
+    await userEvent.type(screen.getByLabelText(/Your name/), 'Alex');
+    await userEvent.type(screen.getByLabelText(/Your PIN/), '4821');
+    await userEvent.type(screen.getByLabelText(/Screen name/), 'Hall');
+    await userEvent.click(screen.getByRole('button', { name: 'Set up' }));
+    expect(await screen.findByText('Hall is set up')).toBeVisible();
+    expect(sent).toMatchObject({ color: '#ffb3d4' });
+  });
+
+  it.each([
+    {
+      case: 'a taken color',
+      status: 409,
+      sentence: 'Someone else is already that color.',
+      field: 'Your color',
+    },
+    {
+      case: 'a zone the server does not know',
+      status: 422,
+      sentence: 'That is not a time zone we know.',
+      field: 'Time zone',
+    },
+    {
+      case: 'a screen already set up',
+      status: 409,
+      sentence: 'This screen is already set up.',
+      field: undefined,
+    },
+  ])(
+    'shows the sentence for $case, keeps the form and the name',
+    async ({ status, sentence, field }) => {
+      stubApi({
+        'POST /session/setup/check': () => ({ firstParent: 'new' }),
+        'POST /session/setup': () => refuse(status, sentence),
+      });
+      open();
+      await typeCode();
+      await userEvent.type(await screen.findByLabelText(/Your name/), 'Alex');
+      await userEvent.type(screen.getByLabelText(/Your PIN/), '4821');
+      await userEvent.type(screen.getByLabelText(/Screen name/), 'Hall');
+      await userEvent.click(screen.getByRole('button', { name: 'Set up' }));
+      const said = await screen.findByText(sentence);
+      expect(said).toBeVisible();
+      // On its own field when it is about one; on the form when it is not.
+      if (field) {
+        const wrapper = screen.getByText(field, { selector: 'label' }).closest('div');
+        expect(wrapper).toContainElement(said);
+        expect(screen.queryByText('That did not work')).not.toBeInTheDocument();
+      } else {
+        expect(screen.getByText('That did not work')).toBeVisible();
+      }
+      expect(screen.getByRole('button', { name: 'Set up' })).toBeVisible();
+      expect(screen.getByLabelText(/Your name/)).toHaveValue('Alex');
+      expect(screen.getByLabelText(/Screen name/)).toHaveValue('Hall');
+    },
+  );
+
+  it('moves the color with the arrow keys, one tab stop, wrapping at the ends', async () => {
+    stubApi({ 'POST /session/setup/check': () => ({ firstParent: 'new' }) });
+    open();
+    await typeCode();
+    const sky = await screen.findByRole('radio', { name: 'Sky' });
+    const radios = screen.getAllByRole('radio');
+    expect(radios.filter((radio) => radio.getAttribute('tabindex') === '0')).toEqual([sky]);
+    sky.focus();
+    await userEvent.keyboard('{ArrowRight}');
+    expect(screen.getByRole('radio', { name: 'Pink' })).toBeChecked();
+    expect(screen.getByRole('radio', { name: 'Pink' })).toHaveFocus();
+    expect(radios.filter((radio) => radio.getAttribute('tabindex') === '0')).toEqual([
+      screen.getByRole('radio', { name: 'Pink' }),
+    ]);
+    await userEvent.keyboard('{ArrowLeft}{ArrowLeft}');
+    expect(screen.getByRole('radio', { name: 'Slate' })).toBeChecked();
+    await userEvent.keyboard('{ArrowDown}');
+    expect(screen.getByRole('radio', { name: 'Sky' })).toBeChecked();
+  });
+
+  it('sends no time zone when the browser has none we know, and says none is picked', async () => {
+    vi.spyOn(Intl.DateTimeFormat.prototype, 'resolvedOptions').mockReturnValue({
+      timeZone: 'Not/AZone',
+    } as Intl.ResolvedDateTimeFormatOptions);
+    let sent: Record<string, unknown> = {};
+    stubApi({
+      'POST /session/setup/check': () => ({ firstParent: 'new' }),
+      'POST /session/setup': ({ body }) => {
+        sent = { ...body };
+        return session({ kind: 'pin', canAdmin: true });
+      },
+    });
+    open();
+    await typeCode();
+    const zone = await screen.findByRole('combobox', { name: /Time zone/ });
+    expect(zone instanceof HTMLInputElement && zone.value).toBe('');
+    await userEvent.type(screen.getByLabelText(/Your name/), 'Alex');
+    await userEvent.type(screen.getByLabelText(/Your PIN/), '4821');
+    await userEvent.type(screen.getByLabelText(/Screen name/), 'Hall');
+    await userEvent.click(screen.getByRole('button', { name: 'Set up' }));
+    expect(await screen.findByText('Hall is set up')).toBeVisible();
+    expect(sent).not.toHaveProperty('timezone');
   });
 
   it('sends no name for an existing parent, and says Wrong PIN', async () => {
@@ -135,7 +286,7 @@ describe('first time setup', () => {
       expect(await screen.findByText('Wrong PIN.')).toBeVisible();
       await userEvent.clear(screen.getByLabelText(/Screen name/));
     }
-    expect(await screen.findByText(/A new one prints in the server log/)).toBeVisible();
+    expect(await screen.findByText(/A new one prints in the server log on the hour/)).toBeVisible();
     expect(tries).toBe(5);
     expect(screen.getByRole('button', { name: 'Get a new code' })).toBeVisible();
     expect(screen.queryByRole('button', { name: 'Set up' })).not.toBeInTheDocument();
@@ -153,7 +304,7 @@ describe('first time setup', () => {
     open();
     await typeCode();
     await fillExisting();
-    expect(await screen.findByText(/A new one prints in the server log/)).toBeVisible();
+    expect(await screen.findByText(/A new one prints in the server log on the hour/)).toBeVisible();
     expect(screen.queryByRole('button', { name: 'Set up' })).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Get a new code' })).toBeVisible();
   });
@@ -166,7 +317,7 @@ describe('first time setup', () => {
     open();
     await typeCode();
     await fillExisting();
-    expect(await screen.findByText(/A new one prints in the server log/)).toBeVisible();
+    expect(await screen.findByText(/A new one prints in the server log on the hour/)).toBeVisible();
     expect(screen.queryByRole('button', { name: 'Set up' })).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Get a new code' })).toBeVisible();
   });
@@ -198,6 +349,76 @@ describe('first time setup', () => {
     await fillExisting();
     expect(await screen.findByText(sentence)).toBeVisible();
     expect(screen.getByRole('button', { name: 'Set up' })).toBeVisible();
+  });
+
+  it.each([
+    { case: 'a phone', width: 390, height: 844, kind: 'Browser' },
+    { case: 'a phone held sideways', width: 844, height: 390, kind: 'Browser' },
+    { case: 'a tablet', width: 768, height: 1024, kind: 'Wall' },
+    { case: 'a wall', width: 2560, height: 1440, kind: 'Wall' },
+    { case: 'a screen that gives no size', width: 0, height: 0, kind: 'Wall' },
+  ])('starts Kind as $kind on $case', async ({ width, height, kind }) => {
+    vi.spyOn(globalThis.screen, 'width', 'get').mockReturnValue(width);
+    vi.spyOn(globalThis.screen, 'height', 'get').mockReturnValue(height);
+    stubApi({ 'POST /session/setup/check': () => ({ firstParent: 'existing' }) });
+    open();
+    await typeCode();
+    expect(await screen.findByRole('combobox', { name: /Kind/ })).toHaveDisplayValue(kind);
+  });
+
+  it('asks for the code again after a reload on the details step, storing neither code nor PIN', async () => {
+    sessionStorage.clear();
+    stubApi({ 'POST /session/setup/check': () => ({ firstParent: 'existing' }) });
+    const first = renderUi(<SetupFlow onBack={() => undefined} />, { surface: 'admin' });
+    await typeCode();
+    await userEvent.type(await screen.findByLabelText(/Parent PIN/), '1111');
+    expect(JSON.stringify(Object.entries(sessionStorage))).not.toMatch(/K7QM|1111/);
+    first.unmount();
+    sessionStorage.setItem('claim.setupStep', 'details');
+    renderUi(<SetupFlow onBack={() => undefined} />, { surface: 'admin' });
+    expect(await screen.findByText('Type the setup code again.')).toBeVisible();
+  });
+
+  it.each([
+    { case: 'a short PIN', pin: '11' },
+    { case: 'letters', pin: 'abcd' },
+    { case: 'nine digits', pin: '123456789' },
+  ])('says what is wrong with $case', async ({ pin }) => {
+    stubApi({ 'POST /session/setup/check': () => ({ firstParent: 'existing' }) });
+    open();
+    await typeCode();
+    await userEvent.type(await screen.findByLabelText(/Parent PIN/), pin);
+    await userEvent.type(screen.getByLabelText(/Screen name/), 'Hall');
+    await userEvent.click(screen.getByRole('button', { name: 'Set up' }));
+    expect(await screen.findByText('Not 4 to 8 digits.')).toBeVisible();
+  });
+
+  it('forgets the setup screen once setup is done', async () => {
+    sessionStorage.setItem('claim.firstTime', '1');
+    stubApi({
+      'POST /session/setup/check': () => ({ firstParent: 'existing' }),
+      'POST /session/setup': () => session({ kind: 'pin', canAdmin: true }),
+      'GET /session': () => session({ kind: 'pin', canAdmin: true }),
+    });
+    open();
+    await typeCode();
+    await fillExisting();
+    await userEvent.click(await screen.findByRole('button', { name: 'Open the wall' }));
+    expect(await screen.findByText('Today page')).toBeVisible();
+    expect(sessionStorage.getItem('claim.firstTime')).toBeNull();
+  });
+
+  it('still works when storage throws', async () => {
+    vi.spyOn(Storage.prototype, 'getItem').mockImplementation(() => {
+      throw new Error('off');
+    });
+    vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+      throw new Error('off');
+    });
+    stubApi({ 'POST /session/setup/check': () => ({ firstParent: 'existing' }) });
+    open();
+    await typeCode();
+    expect(await screen.findByLabelText(/Parent PIN/)).toBeVisible();
   });
 
   it('sends kind browser when Browser is picked', async () => {
@@ -254,6 +475,35 @@ describe('first time setup', () => {
     await userEvent.click(await screen.findByRole('button', { name: button }));
     expect(await screen.findByText(page)).toBeVisible();
   });
+
+  it.each([
+    {
+      answer: 'right',
+      reply: () => session({ kind: 'pin', canAdmin: true }),
+      says: 'Hall is set up',
+    },
+    { answer: 'wrong', reply: () => refuse(401, 'Wrong PIN.'), says: 'Wrong PIN.' },
+  ])(
+    'leaves neither the code nor the PIN in the mutation cache after a $answer PIN',
+    async ({ reply, says }) => {
+      stubApi({
+        'POST /session/setup/check': () => ({ firstParent: 'existing' }),
+        'POST /session/setup': reply,
+      });
+      const { client } = open();
+      await typeCode();
+      await fillExisting();
+      expect(await screen.findByText(says)).toBeVisible();
+      const held = JSON.stringify(
+        client
+          .getMutationCache()
+          .getAll()
+          .map((mutation) => mutation.state.variables),
+      );
+      expect(held).not.toContain(CODE);
+      expect(held).not.toContain('1111');
+    },
+  );
 
   it('goes back to the code screen', async () => {
     let backs = 0;

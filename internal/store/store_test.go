@@ -77,7 +77,7 @@ func TestNoSQLAsksPostgresForTheTime(t *testing.T) {
 }
 
 // The scan must actually catch what it is there to catch.
-func TestTheTimeScanRecognisesEachForm(t *testing.T) {
+func TestTheTimeScanRecognizesEachForm(t *testing.T) {
 	t.Parallel()
 	for _, sql := range []string{
 		`UPDATE t SET updated_at = now()`,

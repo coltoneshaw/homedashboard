@@ -1,72 +1,155 @@
-import { Group, Stack } from '@mantine/core';
-import { Badge, pick, Text, Tile, Title } from '@/shared/ds';
-import type { DayEvent } from './meFixtures';
+import { Group, Stack, UnstyledButton } from '@mantine/core';
+import { useFamily, useNow, useOpenSheet, MoreForParentsLine, WidgetTile } from '@/shared/board';
+import { Badge, pick, PersonAvatar, Text, Title } from '@/shared/ds';
+import type { DayItem, PersonDay } from '@/lib/wire';
+import { usePersonDay } from './api/usePersonDay';
 import classes from './MyDay.module.css';
-import { clockOf, nextOf, stateOf, timeOf } from './personDay';
+import { clockOf, nextOf, slotsOf, stateOf, timeOf } from './personDay';
+import type { Slot } from './personDay';
 
-interface MyDayProperties {
-  events: readonly DayEvent[];
-  /**
-  Minutes after midnight.
-  */
-  now: number;
-  /**
-  The day in words, shown opposite the label.
-  */
-  date: string;
-  /**
-  Bigger rows for a kid.
-  */
-  isBig: boolean;
+/**
+Where each module's link opens. A module never imports another, so the
+sheets are named by id, as the platform opens them.
+*/
+const SHEETS = { calendar: 'calendar.full', meals: 'meals.dinner' } as const;
+
+const isEmptyDay = (day: PersonDay) => day.items.length === 0 && !day.isMoreForParents;
+
+/**
+Who an item is for, as faces, by the people it names.
+*/
+function Faces({ item }: { item: DayItem }) {
+  const { people } = useFamily();
+  const named = people.filter((person) => item.personIds.includes(person.id));
+  if (named.length === 0) return null;
+  return (
+    <Group gap="xs" wrap="nowrap">
+      {named.map((person) => (
+        <PersonAvatar key={person.id} name={person.name} color={person.color} size="sm" />
+      ))}
+    </Group>
+  );
 }
 
 /**
-One person's events today, soonest first. What is over is quiet, and what
-is happening now and what comes next are marked.
+What a dinner says of who cooks: "You cook" for the person it is for, or the
+cook's name.
 */
-export function MyDay({ events, now, date, isBig }: MyDayProperties) {
-  const next = nextOf(events, now);
-  return (
-    <Tile label="My day" hint={date}>
-      {events.length === 0 ? <Text tone="quiet">Nothing on today.</Text> : null}
-      <Stack gap={isBig ? 'md' : 'sm'} flex={1} justify="space-evenly">
-        {events.map((event) => {
-          const state = stateOf(event, now);
-          return (
-            <Group key={event.id} gap="md" wrap="nowrap" justify="space-between">
-              <Stack gap={0} {...(state === 'past' ? { c: 'dimmed' } : {})}>
-                <Text size={isBig ? 'xl' : 'lg'} kind="strong">
-                  {event.title}
-                </Text>
-                <Text size={isBig ? 'lg' : 'md'}>{timeOf(event)}</Text>
-              </Stack>
-              {state === 'now' ? <Badge size="lg">Now</Badge> : null}
-              {event.id === next?.id ? (
-                <Badge size="lg" tone="family">
-                  Next
-                </Badge>
-              ) : null}
-            </Group>
-          );
-        })}
+function CookLine({ item }: { item: DayItem }) {
+  const { people } = useFamily();
+  if (item.isCook) return <Text>You cook</Text>;
+  const cook = people.find((person) => person.id === item.cookPersonId);
+  return cook ? <Text>{cook.name} cooks</Text> : null;
+}
+
+function Row({
+  slot,
+  now,
+  isNext,
+  isBig,
+}: {
+  slot: Slot;
+  now: number;
+  isNext: boolean;
+  isBig: boolean;
+}) {
+  const { open } = useOpenSheet();
+  const state = stateOf(slot, now);
+  const { item } = slot;
+  const link = item.link;
+  const body = (
+    <Group gap="md" wrap="nowrap" justify="space-between" w="100%">
+      <Stack gap={0} {...(state === 'past' ? { c: 'dimmed' } : {})}>
+        <Text size={isBig ? 'xl' : 'lg'} kind="strong">
+          {item.title}
+        </Text>
+        <Text size={isBig ? 'lg' : 'md'}>{timeOf(slot)}</Text>
+        {item.kind === 'dinner' ? <CookLine item={item} /> : null}
       </Stack>
-    </Tile>
+      <Group gap="xs" wrap="nowrap">
+        <Faces item={item} />
+        {state === 'now' ? <Badge size="lg">Now</Badge> : null}
+        {isNext ? (
+          <Badge size="lg" tone="family">
+            Next
+          </Badge>
+        ) : null}
+      </Group>
+    </Group>
+  );
+  if (link === undefined) return body;
+  return (
+    <UnstyledButton
+      w="100%"
+      onClick={() => {
+        open(SHEETS[link.module], link.id);
+      }}
+    >
+      {body}
+    </UnstyledButton>
+  );
+}
+
+/**
+One person's day, all-day things first and then by the clock. What is over
+is quiet, and what is happening now and what comes next are marked. A kid
+gets bigger rows.
+*/
+export function MyDay({ personId, isBig }: { personId: number; isBig: boolean }) {
+  const now = useNow();
+  const query = usePersonDay(personId);
+  return (
+    <WidgetTile
+      label="My day"
+      hint={now.date}
+      query={query}
+      isEmpty={isEmptyDay}
+      emptyTitle="Nothing today"
+    >
+      {(day) => {
+        const slots = slotsOf(day.items, day.date, now.timezone);
+        const next = nextOf(slots, now.minutes);
+        return (
+          <>
+            <Stack gap={isBig ? 'md' : 'sm'}>
+              {slots.map((slot) => (
+                <Row
+                  key={slot.item.id}
+                  slot={slot}
+                  now={now.minutes}
+                  isNext={slot === next}
+                  isBig={isBig}
+                />
+              ))}
+            </Stack>
+            <MoreForParentsLine isMore={day.isMoreForParents} />
+          </>
+        );
+      }}
+    </WidgetTile>
   );
 }
 
 /**
 The kid tile: the very next thing today, in the biggest type on the screen.
 */
-export function WhatsNext({ events, now }: Pick<MyDayProperties, 'events' | 'now'>) {
-  const next = nextOf(events, now);
+export function WhatsNext({ personId }: { personId: number }) {
+  const now = useNow();
+  const query = usePersonDay(personId);
   return (
-    <Tile label="What's next" tone="dark" isRaised>
-      <Stack gap="xs" flex={1} justify="center">
-        <Title order={1} className={pick(classes, 'huge')}>
-          {next ? next.title : 'All done'}
-        </Title>
-        <Title order={2}>{next ? `at ${clockOf(next.start)}` : 'Nothing else today'}</Title>
-      </Stack>
-    </Tile>
+    <WidgetTile label="What's next" emphasis="lead" query={query}>
+      {(day) => {
+        const next = nextOf(slotsOf(day.items, day.date, now.timezone), now.minutes);
+        return (
+          <Stack gap={0} flex={1} mih={0} justify="center">
+            <Title order={1} lineClamp={2} className={pick(classes, 'huge')}>
+              {next ? next.item.title : 'All done'}
+            </Title>
+            <Title order={2}>{next ? `at ${clockOf(next.start)}` : 'Nothing else today'}</Title>
+            <MoreForParentsLine isMore={day.isMoreForParents} />
+          </Stack>
+        );
+      }}
+    </WidgetTile>
   );
 }

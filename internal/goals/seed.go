@@ -8,6 +8,7 @@ import (
 
 	"github.com/coltoneshaw/homedashboard/internal/auth"
 	"github.com/coltoneshaw/homedashboard/internal/dates"
+	"github.com/coltoneshaw/homedashboard/internal/kit"
 	"github.com/coltoneshaw/homedashboard/internal/quantity"
 	"github.com/coltoneshaw/homedashboard/internal/seed"
 	"github.com/coltoneshaw/homedashboard/internal/store"
@@ -22,12 +23,12 @@ import (
 // Every day is from env.Day or env.Today and every instant from env.At, so
 // the seed is the same whenever it is run at the same clock. People are found
 // by role and order, never by name: the first and second parent and the
-// first and second kid, whom the design documents call Alex, Jo, Finn and
+// first and second kid, whom the design documents call Alex, Jo, Fi and
 // Wren. Every name, target and value is made up.
 
 // seedFamily is the four people the seed puts on goals, by role and order.
 type seedFamily struct {
-	alex, jo, finn, wren int64
+	alex, jo, fi, wren int64
 }
 
 // seedWriter writes the seed's rows inside one transaction. The first error
@@ -38,6 +39,8 @@ type seedWriter struct {
 	fam   seedFamily
 	setUp time.Time // when the containers were made
 	err   error
+	// series is each goal's series: the first goal it continues.
+	series map[int64]int64
 }
 
 // seedGoal is a goal the seed makes: its row, where it goes, and who it is
@@ -63,7 +66,7 @@ func (*Service) Seed(ctx context.Context, env *seed.Env) error {
 	var parentsOnly containerRow
 	var surprises madeGoal
 	err = env.DB.InTx(ctx, func(tx store.Tx) error {
-		w := &seedWriter{tx: tx, env: env, fam: fam, setUp: env.At(env.Day(-7*61), 20, 0)}
+		w := &seedWriter{tx: tx, env: env, fam: fam, setUp: env.At(env.Day(-7*61), 20, 0), series: map[int64]int64{}}
 		parentsOnly, surprises = w.write(ctx)
 		return w.err
 	})
@@ -100,7 +103,7 @@ func seedPeople(ctx context.Context, db *store.DB) (seedFamily, error) {
 	if len(parents) < 2 || len(kids) < 2 {
 		return seedFamily{}, errors.New("goals: seed: the sample goals need two parents and two kids, and the household has fewer")
 	}
-	return seedFamily{alex: parents[0], jo: parents[1], finn: kids[0], wren: kids[1]}, nil
+	return seedFamily{alex: parents[0], jo: parents[1], fi: kids[0], wren: kids[1]}, nil
 }
 
 // write makes every container, goal and entry. It returns the container and
@@ -139,7 +142,7 @@ func (w *seedWriter) write(ctx context.Context) (parentsOnly containerRow, surpr
 	}
 
 	trips4 := w.goal(ctx, seedGoal{
-		in: theYear, owners: []int64{f.alex, f.jo, f.finn, f.wren}, target: w.whole(4), row: goalRow{
+		in: theYear, owners: []int64{f.alex, f.jo, f.fi, f.wren}, target: w.whole(4), row: goalRow{
 			Title: "Four family day trips", ShortTitle: "Day trips", TypeKey: "count", Shape: "total",
 			Direction: "at_least", Counting: "sum", UnitKind: "count", UnitLabel: "trips",
 			Frame: "year", StartOn: dates.New(year, time.January, 1), DueOn: dates.New(year, time.December, 31),
@@ -147,12 +150,12 @@ func (w *seedWriter) write(ctx context.Context) (parentsOnly containerRow, surpr
 		},
 	})
 	for i, month := range []time.Month{time.January, time.April, time.July, time.October} {
-		doer := []int64{f.finn, f.wren}[i%2]
+		doer := []int64{f.fi, f.wren}[i%2]
 		w.log(ctx, trips4, 0, dates.New(year, month, 1).AddDays(40), quantity.Whole(1), &doer, f.jo)
 	}
 
 	// Fixed days: Monday, Wednesday and Friday. Last week's Wednesday was missed.
-	piano := w.goal(ctx, seedGoal{in: theYear, owners: []int64{f.finn}, supporters: []int64{f.jo}, target: w.whole(3), row: goalRow{
+	piano := w.goal(ctx, seedGoal{in: theYear, owners: []int64{f.fi}, supporters: []int64{f.jo}, target: w.whole(3), row: goalRow{
 		Title: "Practice piano", TypeKey: "habit", Shape: "total", Direction: "at_least", Counting: "days",
 		UnitKind: "count", UnitLabel: "times",
 		Frame: "repeating", StartOn: day(-28), Period: "week", Weekdays: 1 | 4 | 16, Rhythm: "each",
@@ -162,7 +165,7 @@ func (w *seedWriter) write(ctx context.Context) (parentsOnly containerRow, surpr
 			if k == 1 && off == 2 {
 				continue
 			}
-			w.log(ctx, piano, 0, day(-7*k+off), quantity.Scale, &f.finn, f.jo)
+			w.log(ctx, piano, 0, day(-7*k+off), quantity.Scale, &f.fi, f.jo)
 		}
 	}
 
@@ -189,7 +192,7 @@ func (w *seedWriter) write(ctx context.Context) (parentsOnly containerRow, surpr
 	}
 
 	// Made today: nothing logged yet.
-	w.goal(ctx, seedGoal{in: theYear, owners: []int64{f.finn}, target: w.whole(10), row: goalRow{
+	w.goal(ctx, seedGoal{in: theYear, owners: []int64{f.fi}, target: w.whole(10), row: goalRow{
 		Title: "Learn ten knots", TypeKey: "count", Shape: "total", Direction: "at_least", Counting: "sum",
 		UnitKind: "count", UnitLabel: "knots",
 		Frame: "by_date", StartOn: today, DueOn: today.AddDays(56), Rhythm: "week",
@@ -227,12 +230,12 @@ func (w *seedWriter) write(ctx context.Context) (parentsOnly containerRow, surpr
 	w.log(ctx, again, 0, day(-20), quantity.Whole(1), &f.jo, f.jo)
 
 	// Dropped.
-	juggle := w.goal(ctx, seedGoal{in: theYear, owners: []int64{f.finn}, row: goalRow{
+	juggle := w.goal(ctx, seedGoal{in: theYear, owners: []int64{f.fi}, row: goalRow{
 		Title: "Learn to juggle", TypeKey: "checklist", Shape: "steps", UnitKind: "none",
 		Frame: "by_date", StartOn: day(-80), DueOn: day(10), Rhythm: "each",
 		ClosedOn: day(-20), Outcome: "dropped",
 	}, steps: []newStep{{Title: "Juggle two balls", SortOrder: 1}, {Title: "Juggle three balls", SortOrder: 2}}})
-	w.tick(ctx, juggle, 0, day(-60), &f.finn, f.alex)
+	w.tick(ctx, juggle, 0, day(-60), &f.fi, f.alex)
 
 	// Replaced, and the goal that replaced it.
 	pullUps := w.goal(ctx, seedGoal{in: theYear, owners: []int64{f.alex}, start: w.whole(2), target: w.whole(10), row: goalRow{
@@ -321,16 +324,16 @@ func (w *seedWriter) gettingOutside(ctx context.Context, in containerRow) {
 
 	// A goal each: one number for each kid, the best reading counting.
 	plank := w.goal(ctx, seedGoal{
-		in: in, owners: []int64{f.finn, f.wren}, each: true, start: w.whole(30), target: w.whole(90),
+		in: in, owners: []int64{f.fi, f.wren}, each: true, start: w.whole(30), target: w.whole(90),
 		row: goalRow{
 			Title: "Plank hold", TypeKey: "measure", Shape: "level", Aggregate: "best",
 			UnitKind: "duration", UnitLabel: "sec",
 			Frame: "by_date", StartOn: day(-28), DueOn: day(92), Rhythm: "month",
 		},
 	})
-	finnBest, wrenBest := []int64{32, 40, 47, 55, 60}, []int64{28, 35, 41, 44, 50}
+	fiBest, wrenBest := []int64{32, 40, 47, 55, 60}, []int64{28, 35, 41, 44, 50}
 	for i, k := 0, 4; k >= 0; i, k = i+1, k-1 {
-		w.log(ctx, plank, 0, day(-7*k+1), quantity.Whole(finnBest[i]), &f.finn, f.finn)
+		w.log(ctx, plank, 0, day(-7*k+1), quantity.Whole(fiBest[i]), &f.fi, f.fi)
 		w.log(ctx, plank, 1, day(-7*k+1), quantity.Whole(wrenBest[i]), &f.wren, f.wren)
 	}
 
@@ -362,13 +365,13 @@ func (w *seedWriter) gettingOutside(ctx context.Context, in containerRow) {
 	}
 
 	// Shared by the kids only, and past its end date: overdue.
-	stones := w.goal(ctx, seedGoal{in: in, owners: []int64{f.finn, f.wren}, target: w.whole(8), row: goalRow{
+	stones := w.goal(ctx, seedGoal{in: in, owners: []int64{f.fi, f.wren}, target: w.whole(8), row: goalRow{
 		Title: "Paint 8 garden stones", TypeKey: "count", Shape: "total", Direction: "at_least", Counting: "sum",
 		UnitKind: "count", UnitLabel: "stones",
 		Frame: "by_date", StartOn: day(-60), DueOn: day(-10), Rhythm: "whole",
 	}})
 	for i, off := range []int{-55, -48, -40, -33, -25} {
-		doer := []int64{f.finn, f.wren}[i%2]
+		doer := []int64{f.fi, f.wren}[i%2]
 		w.log(ctx, stones, 0, day(off), quantity.Whole(1), &doer, doer)
 	}
 
@@ -399,7 +402,7 @@ func (w *seedWriter) gettingOutside(ctx context.Context, in containerRow) {
 // and one with the last two weeks missed.
 func (w *seedWriter) timeWithTheKids(ctx context.Context, in containerRow) {
 	f, day := w.fam, w.env.Day
-	bike := w.goal(ctx, seedGoal{in: in, owners: []int64{f.finn}, supporters: []int64{f.alex}, target: w.whole(2), row: goalRow{
+	bike := w.goal(ctx, seedGoal{in: in, owners: []int64{f.fi}, supporters: []int64{f.alex}, target: w.whole(2), row: goalRow{
 		Title: "Bike to the park", TypeKey: "habit", Shape: "total", Direction: "at_least", Counting: "days",
 		UnitKind: "count", UnitLabel: "times",
 		Frame: "repeating", StartOn: day(-28), Period: "week", Rhythm: "week",
@@ -411,7 +414,7 @@ func (w *seedWriter) timeWithTheKids(ctx context.Context, in containerRow) {
 	}})
 	for k := 4; k >= 0; k-- {
 		for _, off := range []int{1, 5} {
-			w.log(ctx, bike, 0, day(-7*k+off), quantity.Scale, &f.finn, f.alex)
+			w.log(ctx, bike, 0, day(-7*k+off), quantity.Scale, &f.fi, f.alex)
 			if k >= 3 {
 				w.log(ctx, ball, 0, day(-7*k+off), quantity.Scale, &f.wren, f.jo)
 			}
@@ -457,14 +460,14 @@ func (w *seedWriter) trips(ctx context.Context, in containerRow) {
 func (w *seedWriter) summer(ctx context.Context, in containerRow) {
 	f := w.fam
 	from, to := in.StartOn, in.PutAwayOn
-	pool := w.goal(ctx, seedGoal{in: in, owners: []int64{f.finn, f.wren}, target: w.whole(10), row: goalRow{
+	pool := w.goal(ctx, seedGoal{in: in, owners: []int64{f.fi, f.wren}, target: w.whole(10), row: goalRow{
 		Title: "Ten trips to the pool", TypeKey: "count", Shape: "total", Direction: "at_least", Counting: "sum",
 		UnitKind: "count", UnitLabel: "trips",
 		Frame: "by_date", StartOn: from, DueOn: to, Rhythm: "whole",
 		ClosedOn: to.AddDays(-1), Outcome: "reached",
 	}})
 	for i := range 10 {
-		doer := []int64{f.finn, f.wren}[i%2]
+		doer := []int64{f.fi, f.wren}[i%2]
 		w.log(ctx, pool, 0, from.AddDays(3+8*i), quantity.Whole(1), &doer, f.jo)
 	}
 	berries := w.goal(ctx, seedGoal{in: in, target: w.whole(6), row: goalRow{
@@ -529,6 +532,11 @@ func (w *seedWriter) goal(ctx context.Context, sg seedGoal) madeGoal {
 	made, err := createGoal(ctx, w.tx, in, w.madeAt(g.StartOn))
 	if err != nil {
 		w.err = fmt.Errorf("goal %q: %w", g.Title, err)
+		return made
+	}
+	w.series[made.Goal.ID] = made.Goal.ID
+	if c := made.Goal.ContinuesGoalID; c != nil {
+		w.series[made.Goal.ID] = w.series[*c]
 	}
 	return made
 }
@@ -568,8 +576,16 @@ func (w *seedWriter) entry(
 	}, at)
 	if err != nil {
 		w.err = fmt.Errorf("entry on %q: %w", g.Goal.Title, err)
+		return
+	}
+	// The last few days' check-ins are in the person's log.
+	if doer != nil && !on.Before(w.env.Today.AddDays(-seedLogDays)) {
+		w.env.Log(kit.SeedEntry(moduleID, at, recorder, checkinLine(g.Goal.ID, w.series[g.Goal.ID], g.Goal.Title, *doer)))
 	}
 }
+
+// seedLogDays is how many days back the seed's check-ins are in the log.
+const seedLogDays = 4
 
 // madeAt is when something for a day was written: the evening before it, or
 // the first minute of today for today, so nothing is written after the

@@ -74,6 +74,10 @@ var (
 	ErrSetupWrongPIN = errors.New("auth: wrong PIN")
 	// ErrSetupName is a first parent with no name.
 	ErrSetupName = errors.New("auth: a parent needs a name")
+	// ErrSetupColorTaken is a first parent's color someone already has.
+	ErrSetupColorTaken = errors.New("auth: someone already has that color")
+	// ErrSetupZone is a timezone that is not an IANA zone name.
+	ErrSetupZone = errors.New("auth: that is not a timezone")
 	// ErrSetupDeviceName is a screen with no name.
 	ErrSetupDeviceName = errors.New("auth: a screen needs a name")
 	// ErrSetupPersonTaken and ErrSetupDeviceTaken are a name someone or some
@@ -383,6 +387,12 @@ type SetupInput struct {
 	Code string
 	// Name is the first parent's name, used only when no parent has a PIN.
 	Name string
+	// Color is the new parent's color; empty takes the next default. Used only
+	// when no parent has a PIN.
+	Color string
+	// Timezone is the household's zone; empty keeps the default. Used only
+	// when no parent has a PIN.
+	Timezone string
 	// PIN is the new parent's PIN, or an existing parent's.
 	PIN string
 	// DeviceName and DeviceKind describe this browser.
@@ -440,6 +450,9 @@ func (s *Service) SetupFinish(ctx context.Context, addr netip.Addr, in SetupInpu
 		if strings.TrimSpace(in.Name) == "" {
 			return SetupResult{}, ErrSetupName
 		}
+		if in.Timezone != "" && !dates.ValidZone(in.Timezone) {
+			return SetupResult{}, ErrSetupZone
+		}
 		if !ValidPIN(in.PIN) {
 			return SetupResult{}, ErrInvalidPIN
 		}
@@ -490,7 +503,7 @@ func (s *Service) SetupFinish(ctx context.Context, addr netip.Addr, in SetupInpu
 			gone = true
 			return nil
 		}
-		person, ok, err := s.setupParentTx(ctx, tx, existing, in.Name, hash, count)
+		person, ok, err := s.setupParentTx(ctx, tx, existing, in.Name, in.Color, hash, count)
 		if err != nil {
 			return err
 		}
@@ -499,6 +512,11 @@ func (s *Service) SetupFinish(ctx context.Context, addr netip.Addr, in SetupInpu
 			return nil
 		}
 		out.Person = person
+		if existing == nil && in.Timezone != "" {
+			if err := s.db.SettingsSetTimezoneTx(ctx, tx, in.Timezone); err != nil {
+				return err
+			}
+		}
 		out.Device, err = s.db.DeviceCreateTx(ctx, tx, store.DeviceParams{
 			Name: strings.TrimSpace(in.DeviceName), Kind: in.DeviceKind, LayoutMode: "auto", ColorScheme: "auto",
 			TokenHash: HashToken(deviceToken),
@@ -509,7 +527,7 @@ func (s *Service) SetupFinish(ctx context.Context, addr netip.Addr, in SetupInpu
 		if err != nil {
 			return err
 		}
-		out.PinToken, out.Session, err = s.openPinSessionTx(ctx, tx, out.Device.ID, person.ID)
+		out.PinToken, out.Session, err = s.openPinSessionTx(ctx, tx, out.Device.ID, person.ID, person.Role)
 		return err
 	})
 	if gone {
@@ -549,7 +567,7 @@ func (s *Service) SetupModeNow(ctx context.Context) (SetupMode, error) {
 // with the row held (false when they stopped being a parent with a PIN since
 // the PIN was matched), or a new one.
 func (s *Service) setupParentTx(
-	ctx context.Context, tx store.Tx, existing *store.Person, name, pinHash string, count int,
+	ctx context.Context, tx store.Tx, existing *store.Person, name, color, pinHash string, count int,
 ) (store.Person, bool, error) {
 	if existing != nil {
 		p, err := s.db.PersonGetForUpdateTx(ctx, tx, existing.ID)
@@ -558,7 +576,14 @@ func (s *Service) setupParentTx(
 		}
 		return p, p.Active && p.Role == RoleParent && p.PinHash != nil, nil
 	}
-	p, err := s.db.PersonCreateTx(ctx, tx, newParentParams(name, count))
+	params := newParentParams(name, count)
+	if color != "" {
+		params.Color = color
+	}
+	p, err := s.db.PersonCreateTx(ctx, tx, params)
+	if errors.Is(err, store.ErrColorTaken) {
+		return store.Person{}, false, ErrSetupColorTaken
+	}
 	if errors.Is(err, store.ErrConflict) {
 		return store.Person{}, false, ErrSetupPersonTaken
 	}

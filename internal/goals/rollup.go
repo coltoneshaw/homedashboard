@@ -27,9 +27,9 @@ type held struct {
 //
 // A container that is not put away counts the open goals (started, not
 // closed) of the containers under it that are not put away either. A
-// put-away container counts every goal in it that is not archived, each
-// scored as of the day it was put away or the day the goal closed,
-// whichever is earlier (the definition's ScoreUntil). What is "in it" is
+// put-away container holds every goal in it that is not archived, and
+// rollupOf counts each by its reading: a closed goal by its outcome, a goal
+// put away with no outcome not at all (reading.go). What is "in it" is
 // what its goals' container says today; what was in it on the day arrives
 // with revisions in phase 5 and the look-back in phase 6.
 func (s *Service) holdings(ctx context.Context, v *view) (*held, error) {
@@ -70,12 +70,21 @@ func (h *held) rollup(containerID int64) wire.GoalRollup {
 }
 
 // rollupOf is the roll-up of some goals: their tracks' statuses counted and
-// worded, and how many are open and done. A countdown is an open goal with
-// no track: it adds to goalsOpen and to no status.
+// worded, and how many are open and done. Each track is counted by its
+// reading, so a closed goal counts its outcome and never the kernel's
+// judgment. A goal put away with no outcome is in no count at all: not
+// open, not done, no status. A countdown is an open goal with no track: it
+// adds to goalsOpen and to no status.
 func rollupOf(goals []*scoredGoal) wire.GoalRollup {
 	open, done := 0, 0
+	var tracks []reading
 	for _, g := range goals {
-		switch stateOf(g) {
+		reads := readTracks(g, false)
+		tracks = append(tracks, reads...)
+		if lifeOf(g) == lifePutAway {
+			continue
+		}
+		switch stateOf(g, reads) {
 		case stateDone:
 			open++
 			done++
@@ -83,5 +92,5 @@ func rollupOf(goals []*scoredGoal) wire.GoalRollup {
 			open++
 		}
 	}
-	return presentRollup(rolledOf(goals), open, done)
+	return presentRollup(tracks, open, done)
 }

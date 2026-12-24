@@ -2,6 +2,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import type { QueryKey } from '@tanstack/react-query';
 import { call } from './api';
 import type { Route, RouteInput, TakesNothing } from './api';
+import { readerTurn } from './readerTurn';
 import { routeTopics } from './routes';
 import type { Routes } from './routes';
 
@@ -26,6 +27,16 @@ interface ChangeOptions<R extends Route, Given, Held> {
   Does something with the answer: keeps it as the new value of a query.
   */
   after?: (answer: Routes[R]['response'], given: Given) => void;
+  /**
+  How long the finished write stays in the mutation cache with what it was
+  sent. 0 for a write that carries a secret: nothing is left behind.
+  */
+  gcTime?: number;
+  /**
+  False for a write nobody asked for: a refusal that would bring up a PIN pad
+  is thrown instead, and nothing is asked. Left out, it asks.
+  */
+  willAsk?: boolean;
 }
 
 type Ask<R extends Route, Given> = (given: Given) => RouteInput<R>;
@@ -57,22 +68,29 @@ export function useChange<R extends Route, Given = void, Held = unknown>(
   const client = useQueryClient();
   const meanwhile = options?.meanwhile;
   return useMutation({
-    mutationFn: (given: Given) => call(route, ask?.(given)),
+    ...(options?.gcTime !== undefined && { gcTime: options.gcTime }),
+    mutationFn: (given: Given) =>
+      call(route, ask?.(given), options?.willAsk === undefined ? {} : { willAsk: options.willAsk }),
     onMutate: async (given: Given) => {
-      if (!meanwhile) return;
+      // Who it was made for: an answer that comes back after the reader
+      // changed writes nothing (`lib/readerTurn`).
+      const turn = readerTurn(client);
+      if (!meanwhile) return { turn };
       await client.cancelQueries({ queryKey: meanwhile.key });
       const before = client.getQueryData<Held>(meanwhile.key);
       if (before !== undefined) {
         client.setQueryData<Held>(meanwhile.key, meanwhile.apply(before, given));
       }
-      return { before };
+      return { turn, before };
     },
     onError: (_error, _given, kept) => {
-      if (meanwhile && kept?.before !== undefined) {
+      if (kept?.turn !== readerTurn(client)) return;
+      if (meanwhile && kept.before !== undefined) {
         client.setQueryData<Held>(meanwhile.key, kept.before);
       }
     },
-    onSuccess: (answer, given) => {
+    onSuccess: (answer, given, kept) => {
+      if (kept.turn !== readerTurn(client)) return;
       options?.after?.(answer, given);
     },
     onSettled: () =>

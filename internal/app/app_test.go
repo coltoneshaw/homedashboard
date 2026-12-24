@@ -53,7 +53,7 @@ func cli(t *testing.T, a *App, stdin string, args ...string) (string, error) {
 	return out.String(), err
 }
 
-var enrolLink = regexp.MustCompile(`http://wall\.test/enroll#(\S+)`)
+var enrollLink = regexp.MustCompile(`http://wall\.test/enroll#(\S+)`)
 
 // browser is a cookie jar and a server, enough to walk the enroll flow.
 type browser struct {
@@ -121,7 +121,7 @@ func TestAnEmptyDatabaseReachesAdminWithTwoCommands(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	link := enrolLink.FindStringSubmatch(out)
+	link := enrollLink.FindStringSubmatch(out)
 	if link == nil || !strings.Contains(out, `Added the browser device "Hall tablet"`) {
 		t.Fatalf("device add printed %q", out)
 	}
@@ -254,7 +254,7 @@ func TestDeviceAdd(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !strings.Contains(out, `Added the wall device "Living room wall"`) || enrolLink.FindString(out) == "" {
+	if !strings.Contains(out, `Added the wall device "Living room wall"`) || enrollLink.FindString(out) == "" {
 		t.Fatalf("printed %q", out)
 	}
 	// The link is a line of its own with nothing before or after it, so it
@@ -265,7 +265,7 @@ func TestDeviceAdd(t *testing.T) {
 			own = append(own, line)
 		}
 	}
-	if len(own) != 1 || own[0] != strings.TrimSpace(own[0]) || !enrolLink.MatchString(own[0]) || enrolLink.FindString(own[0]) != own[0] {
+	if len(own) != 1 || own[0] != strings.TrimSpace(own[0]) || !enrollLink.MatchString(own[0]) || enrollLink.FindString(own[0]) != own[0] {
 		t.Fatalf("the link is not alone on its line: %q", own)
 	}
 	if !strings.Contains(out, "works once and lapses in an hour") {
@@ -327,7 +327,7 @@ func TestASeededKidOpensTheirMoneyPage(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	link := enrolLink.FindStringSubmatch(out)
+	link := enrollLink.FindStringSubmatch(out)
 	if link == nil {
 		t.Fatalf("seed printed %q", out)
 	}
@@ -479,7 +479,7 @@ func TestRunServesAndShutsDown(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	_, token, err := a.Auth.EnrolDevice(t.Context(), code, false)
+	_, token, err := a.Auth.EnrollDevice(t.Context(), code, false)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -634,8 +634,11 @@ func TestRunDrainsBeforeItClosesTheListener(t *testing.T) {
 func TestRunLetsARequestInFlightFinish(t *testing.T) {
 	t.Parallel()
 	a := newApp(t, storetest.OpenAt(t, clock.Fixed(testNow)), clock.Fixed(testNow))
-	endDrain := make(chan time.Time)
-	a.drainWait = func(time.Duration) <-chan time.Time { return endDrain }
+	endDrain, draining := make(chan time.Time), make(chan struct{})
+	a.drainWait = func(time.Duration) <-chan time.Time {
+		close(draining)
+		return endDrain
+	}
 	started := make(chan struct{})
 	release := make(chan struct{})
 	a.wrap = func(next http.Handler) http.Handler {
@@ -661,7 +664,7 @@ func TestRunLetsARequestInFlightFinish(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	_, token, err := a.Auth.EnrolDevice(t.Context(), code, false)
+	_, token, err := a.Auth.EnrollDevice(t.Context(), code, false)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -709,7 +712,10 @@ func TestRunLetsARequestInFlightFinish(t *testing.T) {
 	}
 
 	stop()
-	// During the drain the stream is still open.
+	// During the drain the stream is still open. Wait until the drain has
+	// begun, so the short wait below is a look at a drain that is held, not
+	// at a stop that has not been noticed yet.
+	<-draining
 	streamEnded := make(chan struct{})
 	go func() {
 		_, _ = io.Copy(io.Discard, events.Body)

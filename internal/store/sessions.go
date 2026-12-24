@@ -35,12 +35,31 @@ type PinSessionParams struct {
 	ExpiresAt time.Time
 }
 
-// PinThrottle counts wrong PINs tapped on one device.
+// PinThrottle is what is kept of the wrong PINs tapped on one device.
 type PinThrottle struct {
 	DeviceID int64
-	Failures int
-	// LockedUntil is set while the device takes no PIN at all.
-	LockedUntil *time.Time
+	// Misses are the wrong PINs since the time the caller asked from, oldest
+	// first.
+	Misses []PinMiss
+	// ClearedThrough is the last miss when a parent's PIN was last right:
+	// misses up to it do not count toward the short window.
+	ClearedThrough *int64
+	// DayToldAt is when the parents were last told the device filled its
+	// long window.
+	DayToldAt *time.Time
+}
+
+// PinMiss is one wrong PIN on a device. IDs grow with each miss.
+type PinMiss struct {
+	ID       int64
+	DeviceID int64
+	At       time.Time
+}
+
+func scanPinMiss(row Row) (PinMiss, error) {
+	var m PinMiss
+	err := row.Scan(&m.ID, &m.DeviceID, &m.At)
+	return m, err
 }
 
 const pinSessionColumns = `s.id, s.device_id, s.person_id, s.created_at, s.last_seen_at, s.expires_at, s.ended_at,
@@ -60,6 +79,17 @@ func (db *DB) PinSessionByTokenHash(ctx context.Context, tokenHash string) (PinS
 		SELECT `+pinSessionColumns+`
 		FROM pin_sessions s JOIN people p ON p.id = s.person_id
 		WHERE s.token_hash = $1`, tokenHash)
+}
+
+// PinSessionLatestForDevice returns the newest PIN session on a device,
+// ended or not. ErrNotFound when nobody has ever signed in on it. It touches
+// nothing: whether the session is still good is the caller's rule.
+func (db *DB) PinSessionLatestForDevice(ctx context.Context, deviceID int64) (PinSession, error) {
+	return QueryOne(ctx, db, "get latest pin session of a device", scanPinSession, `
+		SELECT `+pinSessionColumns+`
+		FROM pin_sessions s JOIN people p ON p.id = s.person_id
+		WHERE s.device_id = $1
+		ORDER BY s.id DESC LIMIT 1`, deviceID)
 }
 
 // PinSessionCreateTx opens a PIN session.
@@ -105,37 +135,105 @@ func (db *DB) PinSessionTouch(ctx context.Context, id int64) error {
 		`UPDATE pin_sessions SET last_seen_at = $2 WHERE id = $1`, id, db.Now())
 }
 
-// PinThrottleLockTx returns the throttle row for a device, creating it when
-// there is none, and holds it locked until the transaction ends: two guesses
-// at once are counted one after the other.
-func (db *DB) PinThrottleLockTx(ctx context.Context, tx Tx, deviceID int64) (PinThrottle, error) {
+// PinThrottleLockTx returns the throttle row for a device with its misses
+// after since, creating the row when there is none, and holds it locked until
+// the transaction ends: two guesses at once are counted one after the other.
+func (db *DB) PinThrottleLockTx(ctx context.Context, tx Tx, deviceID int64, since time.Time) (PinThrottle, error) {
 	err := Exec(ctx, tx, "lock pin throttle", `
-		INSERT INTO pin_throttle (device_id, failures, updated_at) VALUES ($1, 0, $2)
+		INSERT INTO pin_throttle (device_id, updated_at) VALUES ($1, $2)
 		ON CONFLICT (device_id) DO NOTHING`, deviceID, db.Now())
 	if err != nil {
 		return PinThrottle{}, err
 	}
 	scan := func(row Row) (PinThrottle, error) {
 		th := PinThrottle{DeviceID: deviceID}
-		err := row.Scan(&th.Failures, &th.LockedUntil)
+		err := row.Scan(&th.ClearedThrough, &th.DayToldAt)
 		return th, err
 	}
-	return QueryOne(ctx, tx, "lock pin throttle", scan,
-		`SELECT failures, locked_until FROM pin_throttle WHERE device_id = $1 FOR UPDATE`, deviceID)
+	th, err := QueryOne(ctx, tx, "lock pin throttle", scan,
+		`SELECT cleared_through, day_told_at FROM pin_throttle WHERE device_id = $1 FOR UPDATE`, deviceID)
+	if err != nil {
+		return PinThrottle{}, err
+	}
+	th.Misses, err = QueryAll(ctx, tx, "read pin misses", scanPinMiss,
+		`SELECT id, device_id, missed_at FROM pin_misses WHERE device_id = $1 AND missed_at > $2 ORDER BY id`, deviceID, since)
+	if err != nil {
+		return PinThrottle{}, err
+	}
+	return th, nil
 }
 
-// PinThrottleSaveTx stores the count and the lock for a device.
+// PinMissAddTx keeps one wrong PIN on a device and returns it, and forgets
+// the device's misses at or before forget, which no window reaches any more.
+func (db *DB) PinMissAddTx(ctx context.Context, tx Tx, deviceID int64, at, forget time.Time) (PinMiss, error) {
+	if err := Exec(ctx, tx, "forget pin misses",
+		`DELETE FROM pin_misses WHERE device_id = $1 AND missed_at <= $2`, deviceID, forget); err != nil {
+		return PinMiss{}, err
+	}
+	return QueryOne(ctx, tx, "add pin miss", scanPinMiss,
+		`INSERT INTO pin_misses (device_id, missed_at) VALUES ($1, $2) RETURNING id, device_id, missed_at`, deviceID, at)
+}
+
+// PinThrottleSaveTx stores when the device's short window was last cleared
+// and when the parents were last told about it.
 func (db *DB) PinThrottleSaveTx(ctx context.Context, tx Tx, th PinThrottle) error {
 	return Exec(ctx, tx, "save pin throttle", `
-		UPDATE pin_throttle SET failures = $2, locked_until = $3, updated_at = $4 WHERE device_id = $1`,
-		th.DeviceID, th.Failures, th.LockedUntil, db.Now())
+		UPDATE pin_throttle SET cleared_through = $2, day_told_at = $3, updated_at = $4 WHERE device_id = $1`,
+		th.DeviceID, th.ClearedThrough, th.DayToldAt, db.Now())
+}
+
+// PinMissesClearDeviceTx forgets every wrong PIN on one device, and that
+// the parents were told: a parent unlocked it, so the next time it fills
+// they are told again.
+func (db *DB) PinMissesClearDeviceTx(ctx context.Context, tx Tx, deviceID int64) error {
+	if err := Exec(ctx, tx, "clear pin misses", `DELETE FROM pin_misses WHERE device_id = $1`, deviceID); err != nil {
+		return err
+	}
+	return Exec(ctx, tx, "clear pin throttle",
+		`UPDATE pin_throttle SET day_told_at = NULL, updated_at = $2 WHERE device_id = $1`, deviceID, db.Now())
+}
+
+// PinMissesSince returns every device's misses after since, oldest first, and
+// each device's ClearedThrough.
+func (db *DB) PinMissesSince(ctx context.Context, since time.Time) ([]PinMiss, map[int64]int64, error) {
+	misses, err := QueryAll(ctx, db, "list pin misses", scanPinMiss,
+		`SELECT id, device_id, missed_at FROM pin_misses WHERE missed_at > $1 ORDER BY device_id, id`, since)
+	if err != nil {
+		return nil, nil, err
+	}
+	type cleared struct{ deviceID, through int64 }
+	rows, err := QueryAll(ctx, db, "list pin clears", func(row Row) (cleared, error) {
+		var c cleared
+		err := row.Scan(&c.deviceID, &c.through)
+		return c, err
+	}, `SELECT device_id, cleared_through FROM pin_throttle WHERE cleared_through IS NOT NULL`)
+	if err != nil {
+		return nil, nil, err
+	}
+	out := make(map[int64]int64, len(rows))
+	for _, c := range rows {
+		out[c.deviceID] = c.through
+	}
+	return misses, out, nil
+}
+
+// PinMissesSweep forgets the wrong PINs at or before before, on every device.
+func (db *DB) PinMissesSweep(ctx context.Context, before time.Time) (int, error) {
+	return ExecCount(ctx, db, "sweep pin misses", `DELETE FROM pin_misses WHERE missed_at <= $1`, before)
 }
 
 // PinThrottleClearTx forgets every wrong PIN on every device, inside a
 // transaction. Called when a PIN is set, which only a parent or the command
-// line can do: it is the way out of a screen someone locked by guessing.
+// line can do: it is the way out of a screen someone locked by guessing. The
+// throttle rows are reset and kept, never deleted: a guess that found its row
+// and waits for it would else wake to no row. The rows are locked before the
+// misses go, as a guess takes them.
 func (db *DB) PinThrottleClearTx(ctx context.Context, tx Tx) error {
-	return Exec(ctx, tx, "clear pin throttle", `DELETE FROM pin_throttle`)
+	if err := Exec(ctx, tx, "clear pin throttle",
+		`UPDATE pin_throttle SET cleared_through = NULL, day_told_at = NULL, updated_at = $1`, db.Now()); err != nil {
+		return err
+	}
+	return Exec(ctx, tx, "clear pin misses", `DELETE FROM pin_misses`)
 }
 
 // PinProbe is how many "that PIN is taken" answers an asker has had when

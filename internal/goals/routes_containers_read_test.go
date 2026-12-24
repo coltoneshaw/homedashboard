@@ -142,9 +142,9 @@ func TestARollupCountsEveryDepth(t *testing.T) {
 	top := goals.AContainer(t, w.db, goals.Named("Outdoors"))
 	mid := goals.AContainer(t, w.db, goals.Named("Trails"), goals.Inside(top))
 	deep := goals.AContainer(t, w.db, goals.Named("Long ones"), goals.Inside(mid))
-	goals.AHabit(t, w.db, goals.PlacedIn(deep), goals.ForEach(w.finn, w.wren)) // two tracks
-	goals.ACount(t, w.db, goals.PlacedIn(mid))                                 // one track
-	goals.ACountdown(t, w.db, goals.PlacedIn(top))                             // none
+	goals.AHabit(t, w.db, goals.PlacedIn(deep), goals.ForEach(w.fi, w.wren)) // two tracks
+	goals.ACount(t, w.db, goals.PlacedIn(mid))                               // one track
+	goals.ACountdown(t, w.db, goals.PlacedIn(top))                           // none
 	goals.AHabit(t, w.db, goals.PlacedIn(mid), goals.ClosedOn(dates.New(2027, 3, 1), "reached"))
 
 	byName, _, _ := containers(t, w.parent(t), "")
@@ -314,13 +314,60 @@ func TestAHiddenContainerIsNotInTheTree(t *testing.T) {
 		t.Fatalf("the wall reads %q (more %v), want %q and more", names, more, want)
 	}
 	cake := byName["Cake"]
-	if cake.ParentID != nil || !slices.Equal(pathNames(cake), []string{"Cake"}) || cake.Depth != 3 {
-		t.Errorf("Cake reads parent %v, path %q, depth %d; want a top container at its stored depth 3",
+	if cake.ParentID != nil || !slices.Equal(pathNames(cake), []string{"Cake"}) || cake.Depth != 1 {
+		t.Errorf("Cake reads parent %v, path %q, depth %d; want a top container, depth 1, as the wall sees it",
 			cake.ParentID, pathNames(cake), cake.Depth)
+	}
+	if got := read[wire.GoalContainerDetail](t, w.env.AsPerson(t, w.fi.ID), fmt.Sprintf("/api/v1/goal-containers/%d", shown.ID)); got.Depth != 1 {
+		t.Errorf("a kid reads Cake at depth %d, want 1", got.Depth)
+	}
+	byName, _, _ = containers(t, w.parent(t), "")
+	if got := byName["Cake"]; got.Depth != 3 || got.ParentID == nil {
+		t.Errorf("a parent reads Cake at depth %d, parent %v; want 3 under Birthday plans", got.Depth, got.ParentID)
 	}
 }
 
-func TestAPutAwayContainerIsScoredAsOfItsDay(t *testing.T) {
+// Whether there is more for the parents is the same whichever containers a
+// reader asks for: a hidden container put away is not given away by it.
+func TestContainersMoreForParentsDoesNotFollowState(t *testing.T) {
+	t.Parallel()
+	for _, hiddenAway := range []bool{false, true} {
+		t.Run(fmt.Sprintf("hidden put away %v", hiddenAway), func(t *testing.T) {
+			t.Parallel()
+			w := newWorld(t, march10)
+			goals.AContainer(t, w.db, goals.Named("Out loud"))
+			goals.AContainer(t, w.db, goals.Named("Last year"), goals.PutAwayOn(dates.New(2027, 1, 1)))
+			opts := []goals.ContainerOpt{goals.Named("In private")}
+			if hiddenAway {
+				opts = append(opts, goals.PutAwayOn(dates.New(2027, 1, 1)))
+			}
+			hidden := goals.AContainer(t, w.db, opts...)
+			w.forParents(t, goals.ContainerThing(hidden.ID))
+			for _, r := range []struct {
+				name   string
+				client *apitest.Client
+				want   bool
+			}{
+				{"the bare wall", w.wall(t), true},
+				{"Fi, a kid", w.env.AsPerson(t, w.fi.ID), true},
+				{"a read token", w.env.AsService(t, "read"), true},
+				{"a parent", w.parent(t), false},
+			} {
+				for _, q := range []string{"", "?state=live", "?state=put_away", "?state=all"} {
+					if _, _, more := containers(t, r.client, q); more != r.want {
+						t.Errorf("%s, list%s: more for parents %v, want %v", r.name, q, more, r.want)
+					}
+				}
+			}
+		})
+	}
+}
+
+// TestAPutAwayContainerCountsOnlyWhatWasClosed puts a container away with a
+// goal still open in it and two closed: the open one is put away and is in
+// no count, the reached one counts on track and the missed one counts with
+// no status, then and two months later.
+func TestAPutAwayContainerCountsOnlyWhatWasClosed(t *testing.T) {
 	t.Parallel()
 	w := newWorld(t, march10)
 	putAway := dates.New(2027, 2, 28)
@@ -331,14 +378,17 @@ func TestAPutAwayContainerIsScoredAsOfItsDay(t *testing.T) {
 			goals.Logged(t, w.db, habit.Tracks[0], day, quantity.Whole(1))
 		}
 	}
+	goals.ACount(t, w.db, goals.PlacedIn(last), goals.ClosedOn(dates.New(2027, 2, 1), "reached"))
+	goals.ACount(t, w.db, goals.PlacedIn(last), goals.ClosedOn(dates.New(2027, 2, 1), "missed"))
 	parent := w.parent(t)
 
 	for _, later := range []time.Duration{0, 61 * 24 * time.Hour} {
 		w.env.Clock.Advance(later)
 		byName, _, _ := containers(t, parent, "?state=put_away")
-		if r := byName["Winter"].Rollup; r.Counts.OnTrack != 1 || tracksCounted(r) != 1 {
-			t.Errorf("%v later the put-away container reads %+v, want the one track on track as it was on the day",
-				later, r.Counts)
+		r := byName["Winter"].Rollup
+		if want := (wire.GoalHealthCounts{OnTrack: 1, None: 1}); r.Counts != want || r.GoalsOpen != 0 || r.GoalsDone != 0 {
+			t.Errorf("%v later the put-away container reads %+v, open %d, done %d; want %+v and none open",
+				later, r.Counts, r.GoalsOpen, r.GoalsDone, want)
 		}
 	}
 }

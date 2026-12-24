@@ -6,7 +6,8 @@
 // themselves in Admin. They are read into the module's own tables on a
 // timer (google.go) and served from there, so the wall never waits on
 // Google. An event added, changed or removed here is written to Google
-// first (write.go) and kept only once Google has it.
+// first (write.go) and kept only once Google has it. A job says when it is
+// time to leave for an event with a place (leave.go).
 package calendar
 
 import (
@@ -67,53 +68,82 @@ func (s *Service) Things(ctx context.Context) ([]home.Thing, error) {
 // only its times, merged with the dates other features contribute and
 // sorted by start.
 func (s *Service) Events(ctx context.Context, from, to dates.Date, viewer auth.Principal) ([]home.Event, error) {
+	out, _, err := s.eventsKept(ctx, from, to, viewer)
+	return out, err
+}
+
+// DayEvents is Events for one day, and whether a calendar was left out for
+// this viewer.
+func (s *Service) DayEvents(ctx context.Context, on dates.Date, viewer auth.Principal) ([]home.Event, bool, error) {
+	return s.eventsKept(ctx, on, on, viewer)
+}
+
+func (s *Service) eventsKept(ctx context.Context, from, to dates.Date, viewer auth.Principal) ([]home.Event, bool, error) {
 	local, err := home.LocalNow(ctx, s.deps)
 	if err != nil {
-		return nil, fmt.Errorf("calendar: events: %w", err)
+		return nil, false, fmt.Errorf("calendar: events: %w", err)
 	}
-	kept, err := listShownEvents(ctx, s.deps.DB, from.Start(local.Loc), to.AddDays(1).Start(local.Loc))
+	kept, err := s.listShownEvents(ctx, from.Start(local.Loc), to.AddDays(1).Start(local.Loc))
 	if err != nil {
-		return nil, fmt.Errorf("calendar: events: %w", err)
+		return nil, false, fmt.Errorf("calendar: events: %w", err)
 	}
 	sight, err := kit.SeesAs(ctx, s.deps.DB, viewer)
 	if err != nil {
-		return nil, fmt.Errorf("calendar: events: %w", err)
+		return nil, false, fmt.Errorf("calendar: events: %w", err)
+	}
+	active, err := s.active(ctx)
+	if err != nil {
+		return nil, false, fmt.Errorf("calendar: events: %w", err)
 	}
 	out := make([]home.Event, 0, len(kept))
 	for i := range kept {
 		if sight.Can(true, feedThing(kept[i].FeedID), feedsThing) {
-			out = append(out, shown(&kept[i], local))
+			out = append(out, shown(&kept[i], local, active))
 		}
 	}
 	if s.deps.Src != nil {
 		for _, contributor := range s.deps.Src.Contributors {
 			more, err := contributor.Dates(ctx, from, to, viewer)
 			if err != nil {
-				return nil, fmt.Errorf("calendar: events: %w", err)
+				return nil, false, fmt.Errorf("calendar: events: %w", err)
 			}
 			out = append(out, more...)
 		}
 	}
 	out = mergeSame(out)
 	slices.SortStableFunc(out, func(a, b home.Event) int { return a.Start.Compare(b.Start) })
+	return out, sight.Kept(), nil
+}
+
+// active is the ids of the people who are in the family now. A calendar
+// given to anyone else names nobody on a read.
+func (s *Service) active(ctx context.Context) (map[int64]bool, error) {
+	people, err := s.deps.DB.PeopleList(ctx, true)
+	if err != nil {
+		return nil, err
+	}
+	out := make(map[int64]bool, len(people))
+	for i := range people {
+		out[people[i].ID] = true
+	}
 	return out, nil
 }
 
-// shown is a kept event as the wall is given it.
-func shown(e *event, local home.Local) home.Event {
+// shown is a kept event as the wall is given it. Its calendar's person is
+// named only while they are active; a calendar of someone who has left is
+// nobody's, and not the family's either.
+func shown(e *event, local home.Local, active map[int64]bool) home.Event {
 	out := home.Event{
 		ID: "feed-" + strconv.FormatInt(e.ID, 10), EntryID: e.ID, Title: e.Title,
 		Start: e.StartsAt.In(local.Loc), End: e.EndsAt.In(local.Loc), AllDay: e.AllDay,
 		Family: e.PersonID == nil, ShowInWeek: true, Display: "normal", Kind: "event",
-		Editable:  e.CanWrite && e.Shows == showsEverything,
+		Editable:  writeBlock(e.facts()) == "",
 		Repeating: e.SeriesRef != "",
 		PersonIDs: []int64{},
 	}
-	if e.PersonID != nil {
-		out.PersonIDs = []int64{*e.PersonID}
-	}
 	source := home.EventFeed{EntryID: e.ID, FeedID: e.FeedID, Name: e.FeedName}
-	if e.PersonID != nil {
+	if e.PersonID != nil && active[*e.PersonID] {
+		out.PersonIDs = []int64{*e.PersonID}
 		source.PersonID = *e.PersonID
 	}
 	if e.Shows == showsBusy {
@@ -164,7 +194,9 @@ func (s *Service) Routes(api huma.API) {
 	huma.Register(api, kit.Op("get-calendar-event", http.MethodGet, "/calendar/events/{id}",
 		"One event", "Calendar", auth.CapWall,
 		kit.Describe("An event of a calendar that is on the wall with all its calendar says about it: where, the "+
-			"notes as words alone, its page and who is invited. None of that for a calendar that shows only its times.")),
+			"notes as words alone, its page and who is invited. None of that for a calendar that shows only its times. "+
+			"seenBy says who may see it, from the rules on its calendar: everyone, the parents, or the parents and the "+
+			"people named (only people in the family now). 404 for a reader who may not see it.")),
 		s.getEvent)
 	huma.Register(api, kit.Op("set-calendar-event", http.MethodPut, "/calendar/events/{id}",
 		"Change an event", "Calendar", auth.CapParent,
@@ -208,15 +240,17 @@ func (s *Service) listEvents(ctx context.Context, in *listEventsInput) (*eventsO
 		e := &events[i]
 		out.Body.Events = append(out.Body.Events, toWireEvent(e))
 	}
-	if out.Body.NotConnected, err = s.notConnected(ctx); err != nil {
+	if out.Body.NotConnected, err = s.notConnected(ctx, auth.From(ctx).Parent()); err != nil {
 		return nil, kit.Fail(ctx, s.deps.Log, err)
 	}
 	return out, nil
 }
 
 // notConnected is the active parents whose Google calendar is not being
-// read: no connection (never), or one that has failed on its last try (lost).
-func (s *Service) notConnected(ctx context.Context) ([]wire.CalendarNotConnected, error) {
+// read: no connection (never), one that has failed on its last try (lost), or
+// one that was not allowed to write events (readOnly). Only a parent reader
+// is told readOnly: to anyone else that parent is connected, as it always was.
+func (s *Service) notConnected(ctx context.Context, toParent bool) ([]wire.CalendarNotConnected, error) {
 	people, err := s.deps.DB.PeopleList(ctx, true)
 	if err != nil {
 		return nil, fmt.Errorf("calendar: not connected: %w", err)
@@ -225,9 +259,10 @@ func (s *Service) notConnected(ctx context.Context) ([]wire.CalendarNotConnected
 	if err != nil {
 		return nil, fmt.Errorf("calendar: not connected: %w", err)
 	}
-	lost := make(map[int64]bool, len(accounts))
+	type state struct{ lost, readOnly bool }
+	have := make(map[int64]state, len(accounts))
 	for i := range accounts {
-		lost[accounts[i].PersonID] = accounts[i].Failure != ""
+		have[accounts[i].PersonID] = state{lost: accounts[i].Failure != "", readOnly: !grantedEvents(accounts[i].Scopes)}
 	}
 	out := []wire.CalendarNotConnected{}
 	for i := range people {
@@ -235,11 +270,13 @@ func (s *Service) notConnected(ctx context.Context) ([]wire.CalendarNotConnected
 		if p.Role != auth.RoleParent {
 			continue
 		}
-		switch failed, connected := lost[p.ID]; {
+		switch st, connected := have[p.ID]; {
 		case !connected:
 			out = append(out, wire.CalendarNotConnected{PersonID: p.ID, Reason: "never"})
-		case failed:
+		case st.lost:
 			out = append(out, wire.CalendarNotConnected{PersonID: p.ID, Reason: "lost"})
+		case st.readOnly && toParent:
+			out = append(out, wire.CalendarNotConnected{PersonID: p.ID, Reason: "readOnly"})
 		}
 	}
 	return out, nil
@@ -270,26 +307,15 @@ type feedOutput struct {
 	Body wire.CalendarFeed
 }
 
-// readers is which parent each connection belongs to, by account.
-func (s *Service) readers(ctx context.Context) (map[int64]int64, error) {
-	accounts, err := s.deps.DB.IntegrationAccounts(ctx, Google)
-	if err != nil {
-		return nil, fmt.Errorf("calendar: feeds: %w", err)
-	}
-	out := make(map[int64]int64, len(accounts))
-	for i := range accounts {
-		out[accounts[i].ID] = accounts[i].PersonID
-	}
-	return out, nil
-}
-
-func toWireFeed(f *feed, readers map[int64]int64, counts map[int64]int) wire.CalendarFeed {
+func toWireFeed(f *feed, grants map[int64]grant, counts map[int64]int) wire.CalendarFeed {
+	block := writeBlock(f.facts(grants))
 	out := wire.CalendarFeed{
 		ID: f.ID, Name: f.Name, PersonID: f.PersonID, Shows: f.Shows, IsHealth: f.IsHealth, SyncedAt: f.PulledAt,
-		CanWrite: f.CanWrite && f.AccountID != nil, EventCount: counts[f.ID],
+		CanWrite: block == "", WriteBlock: block, EventCount: counts[f.ID],
 	}
 	if f.AccountID != nil {
-		if person, ok := readers[*f.AccountID]; ok {
+		if g, ok := grants[*f.AccountID]; ok {
+			person := g.PersonID
 			out.ReadAsPersonID = &person
 		}
 	}
@@ -301,7 +327,7 @@ func (s *Service) listFeeds(ctx context.Context, _ *struct{}) (*feedsOutput, err
 	if err != nil {
 		return nil, kit.Fail(ctx, s.deps.Log, err)
 	}
-	readers, err := s.readers(ctx)
+	grants, err := s.grants(ctx)
 	if err != nil {
 		return nil, kit.Fail(ctx, s.deps.Log, err)
 	}
@@ -311,7 +337,7 @@ func (s *Service) listFeeds(ctx context.Context, _ *struct{}) (*feedsOutput, err
 	}
 	out := &feedsOutput{Body: wire.CalendarFeedList{Feeds: make([]wire.CalendarFeed, 0, len(feeds))}}
 	for i := range feeds {
-		out.Body.Feeds = append(out.Body.Feeds, toWireFeed(&feeds[i], readers, counts))
+		out.Body.Feeds = append(out.Body.Feeds, toWireFeed(&feeds[i], grants, counts))
 	}
 	return out, nil
 }
@@ -324,6 +350,13 @@ type setFeedInput struct {
 func (s *Service) setFeed(ctx context.Context, in *setFeedInput) (*feedOutput, error) {
 	var saved feed
 	err := s.deps.DB.InTx(ctx, func(tx store.Tx) error {
+		if in.Body.PersonID != nil {
+			// Someone who has left is not given a calendar; one who is not
+			// there is refused by the reference, below.
+			if p, err := s.deps.DB.PersonGet(ctx, *in.Body.PersonID); err == nil && !p.Active {
+				return store.ErrReferenced
+			}
+		}
 		var err error
 		if saved, err = updateFeed(ctx, tx, in.ID, in.Body.PersonID, in.Body.Shows, in.Body.IsHealth, s.deps.Clock.Now()); err != nil {
 			return err
@@ -353,7 +386,7 @@ func (s *Service) setFeed(ctx context.Context, in *setFeedInput) (*feedOutput, e
 			}
 		}
 	}
-	readers, err := s.readers(ctx)
+	grants, err := s.grants(ctx)
 	if err != nil {
 		return nil, kit.Fail(ctx, s.deps.Log, err)
 	}
@@ -361,7 +394,7 @@ func (s *Service) setFeed(ctx context.Context, in *setFeedInput) (*feedOutput, e
 	if err != nil {
 		return nil, kit.Fail(ctx, s.deps.Log, err)
 	}
-	return &feedOutput{Body: toWireFeed(&saved, readers, counts)}, nil
+	return &feedOutput{Body: toWireFeed(&saved, grants, counts)}, nil
 }
 
 // DayTopics are what an open screen reads again when the day changes

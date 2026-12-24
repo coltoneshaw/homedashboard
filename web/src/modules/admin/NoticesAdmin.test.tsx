@@ -1,7 +1,8 @@
 import { act, screen, waitForElementToBeRemoved, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
-import { renderUi, stubApi } from '@/test/renderUi';
+import { moduleList } from '@/test/wireFixtures';
+import { refuse, renderUi, stubApi } from '@/test/renderUi';
 import type { Notice } from '@/lib/wire';
 import { holdWrites } from '@/test/holdWrites';
 import { AdminPage } from './AdminPage';
@@ -23,7 +24,7 @@ describe('NoticesAdmin', () => {
   it('lists what is up, takes one down, and says when nothing is', async () => {
     let up = [garage];
     stubApi({
-      'GET /modules': () => ({ modules: [] }),
+      'GET /modules': () => moduleList(),
       'GET /notices': () => ({ notices: up }),
       'DELETE /notices/{id}': () => {
         up = [];
@@ -42,7 +43,7 @@ describe('NoticesAdmin', () => {
   it('sends a test of each level', async () => {
     const sent: string[] = [];
     stubApi({
-      'GET /modules': () => ({ modules: [] }),
+      'GET /modules': () => moduleList(),
       'GET /notices': () => ({ notices: [] }),
       'POST /notices': () => {
         sent.push('test');
@@ -59,7 +60,7 @@ describe('NoticesAdmin', () => {
     let deletes = 0;
     let up = [garage];
     stubApi({
-      'GET /modules': () => ({ modules: [] }),
+      'GET /modules': () => moduleList(),
       'GET /notices': () => ({ notices: up }),
       'DELETE /notices/{id}': () => {
         deletes += 1;
@@ -80,5 +81,39 @@ describe('NoticesAdmin', () => {
     await screen.findByText('Nothing is up');
     expect(deletes).toBe(1);
     expect(screen.queryByText('That did not work')).toBeNull();
+  });
+
+  it.each([
+    [403, 'This needs a parent.'],
+    [422, 'That notice cannot be raised.'],
+  ])('says why a test is refused with %i, and offers it again', async (status, sentence) => {
+    stubApi({
+      'GET /modules': () => moduleList(),
+      'GET /notices': () => ({ notices: [] }),
+      'POST /notices': () => refuse(status, sentence),
+    });
+    renderUi(<AdminPage />, { route: '/notices', surface: 'admin' });
+    await userEvent.click(await screen.findByRole('button', { name: 'Send a test' }));
+    expect(await screen.findByText(sentence)).toBeVisible();
+    expect(screen.getByText('That did not work')).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Send a test' })).toBeEnabled();
+  });
+
+  it.each([
+    [403, 'This needs a parent.'],
+    [422, 'That notice cannot be taken down.'],
+  ])('says why a take down is refused with %i, and keeps the notice', async (status, sentence) => {
+    stubApi({
+      'GET /modules': () => moduleList(),
+      'GET /notices': () => ({ notices: [garage] }),
+      'DELETE /notices/{id}': () => refuse(status, sentence),
+    });
+    renderUi(<AdminPage />, { route: '/notices', surface: 'admin' });
+    await userEvent.click(
+      await screen.findByRole('button', { name: 'Take down: The garage is open' }),
+    );
+    expect(await screen.findByText(sentence)).toBeVisible();
+    expect(screen.getByText('The garage is open')).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Take down: The garage is open' })).toBeEnabled();
   });
 });

@@ -104,6 +104,41 @@ type MoneyBudget struct {
 	// spent, the biggest first, each with what it went on. Empty when
 	// nothing was spent. Amounts only for a parent.
 	BiggestDays []MoneyBigDay `json:"biggestDays"`
+	// Flow is money in against money out, this month and each month kept
+	// before it. Sent only to a reader a parent has given "Money in and
+	// out" (money.flow); anyone else's answer has no flow at all.
+	Flow *MoneyFlow `json:"flow,omitempty"`
+	// IsMoreForParents is true when a category with something to show was
+	// left out for this reader, so an empty list can say it is not empty
+	// for the parents. Money in and out says it by its absence (Flow).
+	IsMoreForParents bool `json:"isMoreForParents"`
+}
+
+// MoneyFlow is what went out of the budget as a share of what came in, for
+// this month, with the months kept before it. Its amounts go to a parent
+// only, even when someone else is shown the share.
+type MoneyFlow struct {
+	// InOutPercent is this month's money out as a share of its money in: 100
+	// is all of it spent, more is more out than came in. Left out when
+	// nothing came in and nothing went out.
+	InOutPercent *int `json:"inOutPercent,omitempty" minimum:"0" maximum:"999"`
+	// InCents and OutCents are this month's money in and out. Parents only.
+	InCents  *int64 `json:"inCents,omitempty"`
+	OutCents *int64 `json:"outCents,omitempty"`
+	// Months are the months kept, the oldest first and this month last, each
+	// with its share; a month with nothing in and nothing out is left out.
+	Months []MoneyFlowMonth `json:"months"`
+}
+
+// MoneyFlowMonth is one month of MoneyFlow.
+type MoneyFlowMonth struct {
+	// Month is the first day of the month, YYYY-MM-DD.
+	Month string `json:"month" format:"date"`
+	// InOutPercent is the month's money out as a share of its money in.
+	InOutPercent int `json:"inOutPercent" minimum:"0" maximum:"999"`
+	// InCents and OutCents are the month's money in and out. Parents only.
+	InCents  *int64 `json:"inCents,omitempty"`
+	OutCents *int64 `json:"outCents,omitempty"`
 }
 
 // MoneyGoal is one savings goal and its pace, as shares of its target.
@@ -234,9 +269,13 @@ type MoneyGroup struct {
 type MoneyComing struct {
 	// Until is the last day it looks at, YYYY-MM-DD.
 	Until string `json:"until" format:"date"`
-	// Items are the soonest first. Empty when nothing is coming, or the
-	// reader may not see what is scheduled.
-	Items []MoneyComingItem `json:"items"`
+	// Items are the soonest first; empty when nothing is coming. Left out
+	// altogether for a reader who may not see what is scheduled, so a screen
+	// never says nothing is coming when it is only not theirs to see.
+	Items *[]MoneyComingItem `json:"items,omitempty"`
+	// IsMoreForParents is true when something was left out for this reader:
+	// what is scheduled, or the category of something scheduled.
+	IsMoreForParents bool `json:"isMoreForParents"`
 }
 
 // MoneyComingItem is one scheduled transaction.
@@ -258,17 +297,22 @@ type MoneyComingItem struct {
 // MoneyReview is the answer from GET /api/v1/money/review: how much in the
 // budget app waits for a parent, as counts.
 type MoneyReview struct {
-	// Unapproved is how many transactions wait to be approved.
-	Unapproved int `json:"unapproved" minimum:"0"`
+	// Unapproved is how many transactions wait to be approved. It and every
+	// field below are left out for a reader who may not see the
+	// transactions, so a screen never says nothing waits when it is only
+	// not theirs to see.
+	Unapproved *int `json:"unapproved,omitempty" minimum:"0"`
 	// Uncategorized is how many transactions, or lines of a split, in an
 	// account on the budget have no category yet.
-	Uncategorized int `json:"uncategorized" minimum:"0"`
+	Uncategorized *int `json:"uncategorized,omitempty" minimum:"0"`
 	// App names the budget app they are in, and Link is where a parent
-	// opens the budget in it with LinkLabel on the button. All three are ""
-	// until the budget has been read.
-	App       string `json:"app"`
-	Link      string `json:"link"`
-	LinkLabel string `json:"linkLabel"`
+	// opens the budget in it with LinkLabel on the button. All three are
+	// left out until the budget has been read.
+	App       string `json:"app,omitempty"`
+	Link      string `json:"link,omitempty"`
+	LinkLabel string `json:"linkLabel,omitempty"`
+	// IsMoreForParents is true when the counts were left out for this reader.
+	IsMoreForParents bool `json:"isMoreForParents"`
 }
 
 // MoneyCategoryKinds is the answer from GET /api/v1/money/categories: each
@@ -293,6 +337,14 @@ type MoneyCategoryKind struct {
 	// Chosen is what a parent said it is, or target when they left it to
 	// what its target makes it.
 	Chosen string `json:"chosen" enum:"target,spending,building" tstype:"'target' | 'spending' | 'building'"`
+	// QuietMonths is how many months in a row, this one included, nothing
+	// was spent from it, of the months kept.
+	QuietMonths int `json:"quietMonths" minimum:"0" maximum:"13"`
+	// Quiet says it looks like money that builds up: spending money by its
+	// target that a parent has not sorted, with money in it, money set aside
+	// in those months and nothing spent for at least three. A parent
+	// confirms it with PUT kind building, or keeps it with spending.
+	Quiet bool `json:"quiet"`
 }
 
 // MoneyCategoryKindInput is the body of PUT /api/v1/money/categories/{ref}/kind.

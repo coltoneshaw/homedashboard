@@ -18,6 +18,15 @@ export function yearOf(list: GoalContainerList): {
 }
 
 /**
+Every part of the year the family can see, in the order the server sent them: the containers
+under the year at any depth, and the ones set beside it. The year itself is not one.
+*/
+export function partsOf(list: GoalContainerList): GoalContainer[] {
+  const { year } = yearOf(list);
+  return list.containers.filter((container) => container.id !== year?.id);
+}
+
+/**
 The badge tone for a part of a roll-up's chip.
 */
 export const rollupTones: Record<GoalContainer['rollup']['tone'], BadgeTone> = {

@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"log/slog"
 	"strings"
+	"sync/atomic"
 	"time"
 
 	"github.com/jackc/pgx/v5"
@@ -34,6 +35,10 @@ var (
 	// ErrConflict is returned when a unique constraint refuses a write, such
 	// as a second person with the same name.
 	ErrConflict = errors.New("store: conflict")
+	// ErrNameTaken is ErrConflict for a made board whose name another made
+	// board has, compared without case: errors.Is(err, ErrConflict) holds too,
+	// and a caller that retries a taken key stops on this one.
+	ErrNameTaken = fmt.Errorf("%w: name taken", ErrConflict)
 	// ErrReferenced is returned when a foreign key refuses a write: deleting
 	// a row something still points at, or pointing at a row that is not there.
 	ErrReferenced = errors.New("store: still referenced")
@@ -47,6 +52,10 @@ var (
 	// ErrColorTaken is returned when a person is given a color another person
 	// has. It is also an ErrConflict.
 	ErrColorTaken = errors.New("store: color taken")
+	// ErrLocked is returned when a parent would open, or put back to its
+	// default, a thing whose rule its module locked to the parents
+	// (kit.Show). It is also an ErrConflict.
+	ErrLocked = errors.New("store: visibility rule locked")
 )
 
 // starBankCheck is the name Postgres gives the CHECK on star_bank.balance.
@@ -62,13 +71,36 @@ const peopleColorKey = "people_color_key"
 // log and no driver type leaves the package. A data exception (class 22,
 // such as invalid input syntax) has no message: the server quotes the
 // offending value in it. Errors that are not
-// Postgres's (a canceled context) pass through. Callers wrap the result:
+// Postgres's (a canceled context) pass through.
 //
-//	return fmt.Errorf("store: create person: %w", pgErr(err))
-func pgErr(err error) error {
+// When the caller's own ctx is done, the result wraps the context's error
+// whatever the driver called it (Postgres answers a statement it was told
+// to stop with SQLSTATE 57014, which is no context error), so a caller can
+// tell "the reader left" from a fault. A statement canceled by the server
+// while ctx is live gets no such wrap and stays an error. Callers wrap the
+// result:
+//
+//	return fmt.Errorf("store: create person: %w", pgErr(ctx, err))
+func pgErr(ctx context.Context, err error) error {
 	if err == nil {
 		return nil
 	}
+	mapped := mapPgErr(err)
+	cause := ctx.Err()
+	if cause == nil || errors.Is(mapped, cause) || errors.Is(mapped, ErrNotFound) {
+		return mapped
+	}
+	// Postgres's own answers are faults or sentinels in their own right,
+	// except the one it gives a statement it was told to stop. Anything else
+	// (a closed connection, the pool's refusal) is the cancel's doing.
+	if pg, ok := errors.AsType[*pgconn.PgError](err); ok && pg.Code != "57014" {
+		return mapped
+	}
+	return fmt.Errorf("%w: %w", cause, mapped)
+}
+
+// mapPgErr is pgErr without the context.
+func mapPgErr(err error) error {
 	if errors.Is(err, pgx.ErrNoRows) {
 		return ErrNotFound
 	}
@@ -104,6 +136,7 @@ func pgErr(err error) error {
 type DB struct {
 	pool *pgxpool.Pool
 	clk  clock.Clock
+	sent *statementCount
 }
 
 // timeOr is t, or the store clock's now when t is zero. Insert params carry
@@ -119,26 +152,31 @@ func (db *DB) timeOr(t time.Time) time.Time {
 // one, so a caller can put several writes (a completion and its star, a spend
 // and its redemption) in one commit with InTx.
 type Tx struct {
-	tx pgx.Tx
+	tx  pgx.Tx
+	clk clock.Clock
 }
+
+// Now is the instant a write inside the transaction binds: the same clock as
+// DB.Now.
+func (tx Tx) Now() time.Time { return tx.clk.Now() }
 
 // InTx runs fn in a transaction: committed when fn returns nil, rolled back
 // when it returns an error or panics.
 func (db *DB) InTx(ctx context.Context, fn func(tx Tx) error) error {
 	tx, err := db.pool.Begin(ctx)
 	if err != nil {
-		return fmt.Errorf("store: begin: %w", pgErr(err))
+		return fmt.Errorf("store: begin: %w", pgErr(ctx, err))
 	}
 	// A rollback after a commit is a no-op, so this covers the error and
 	// panic paths without tracking which one happened. The caller's context
 	// may be the reason fn failed, and a rollback needs a live one.
 	defer func() { _ = tx.Rollback(context.WithoutCancel(ctx)) }()
 
-	if err := fn(Tx{tx: tx}); err != nil {
+	if err := fn(Tx{tx: tx, clk: db.clk}); err != nil {
 		return err
 	}
 	if err := tx.Commit(ctx); err != nil {
-		return fmt.Errorf("store: commit: %w", pgErr(err))
+		return fmt.Errorf("store: commit: %w", pgErr(ctx, err))
 	}
 	return nil
 }
@@ -160,6 +198,8 @@ func Open(ctx context.Context, dsn string, log *slog.Logger, clk clock.Clock) (*
 	if cfg.ConnConfig.ConnectTimeout == 0 {
 		cfg.ConnConfig.ConnectTimeout = 2 * connectBackoff
 	}
+	sent := &statementCount{}
+	cfg.ConnConfig.Tracer = sent
 	pool, err := pgxpool.NewWithConfig(ctx, cfg)
 	if err != nil {
 		return nil, fmt.Errorf("store: create pool: %w", err)
@@ -182,7 +222,7 @@ func Open(ctx context.Context, dsn string, log *slog.Logger, clk clock.Clock) (*
 		case <-time.After(connectBackoff):
 		}
 	}
-	return &DB{pool: pool, clk: clk}, nil
+	return &DB{pool: pool, clk: clk, sent: sent}, nil
 }
 
 // Close releases every connection.
@@ -195,3 +235,21 @@ func (db *DB) Ping(ctx context.Context) error {
 	}
 	return nil
 }
+
+// statementCount counts the statements sent through a pool, as pgx's query
+// tracer.
+type statementCount struct{ n atomic.Int64 }
+
+// TraceQueryStart counts one statement.
+func (c *statementCount) TraceQueryStart(ctx context.Context, _ *pgx.Conn, _ pgx.TraceQueryStartData) context.Context {
+	c.n.Add(1)
+	return ctx
+}
+
+// TraceQueryEnd does nothing.
+func (c *statementCount) TraceQueryEnd(context.Context, *pgx.Conn, pgx.TraceQueryEndData) {}
+
+// Statements is how many statements this handle has sent so far. A test
+// reads it before and after a request to hold the cost of a read to a number
+// that does not grow with what it is asked about.
+func (db *DB) Statements() int64 { return db.sent.n.Load() }

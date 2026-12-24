@@ -16,24 +16,37 @@ interface RewardTileProperties {
   */
   cost: number;
   /**
-  How many stars there are to spend.
+  How many more stars the bank needs for it, as the server says: zero when
+  it can be bought now.
   */
-  balance: number;
+  starsToGo: number;
+  /**
+  When it was last got and who chose: "Last got Friday, Jo chose".
+  */
+  lastGot?: string;
   onRedeem: () => void;
 }
 
 /**
-One thing stars can buy. The button is only live when there are enough
-stars; otherwise it says how many more are needed.
+One thing stars can buy. It has a button only when the bank holds enough;
+otherwise it says how many more are needed, as the server counts them.
 */
-export function RewardTile({ title, detail, cost, balance, onRedeem }: RewardTileProperties) {
-  const short = cost - balance;
+export function RewardTile({
+  title,
+  detail,
+  cost,
+  starsToGo,
+  lastGot,
+  onRedeem,
+}: RewardTileProperties) {
   return (
     <Panel p="lg" h="100%">
       <Stack gap="sm" h="100%" justify="space-between">
         <Stack gap="xs">
           <Group justify="space-between" wrap="nowrap" align="flex-start">
-            <Title order={4}>{title}</Title>
+            <Title order={4} isHeading={false}>
+              {title}
+            </Title>
             <Badge tone="family">{`${cost} ★`}</Badge>
           </Group>
           {detail ? (
@@ -41,12 +54,13 @@ export function RewardTile({ title, detail, cost, balance, onRedeem }: RewardTil
               {detail}
             </Text>
           ) : null}
+          {lastGot ? <Text size="sm">{lastGot}</Text> : null}
         </Stack>
-        {short > 0 ? (
+        {starsToGo > 0 ? (
           <Text
             size="sm"
             tone="quiet"
-          >{`${short} more ${short === 1 ? 'star' : 'stars'} to go`}</Text>
+          >{`${String(starsToGo)} more ${starsToGo === 1 ? 'star' : 'stars'} to go`}</Text>
         ) : (
           <Button kind="family" onClick={onRedeem}>
             Get it

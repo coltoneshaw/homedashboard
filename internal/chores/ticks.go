@@ -38,10 +38,10 @@ func (s *Service) registerTickRoutes(api huma.API) {
 	huma.Register(api, kit.Op("tick-chore", http.MethodPut, "/chores/jobs/{id}/done", "Tick a job", "Chores", auth.CapWall,
 		kit.Describe("Somebody has to be signed in. A kid ticks their own jobs and grabs for themselves; a parent may tick any "+
 			"job and name who did a grab. Ticking a job that is done answers it as it is."),
-		kit.Tells(eventTicked, ID, "todos", "stars")), s.tickJobRoute)
+		kit.Tells(eventTicked, ID, "todos", "stars", "people")), s.tickJobRoute)
 	huma.Register(api, kit.Op("untick-chore", http.MethodDelete, "/chores/jobs/{id}/done", "Un-tick a job", "Chores", auth.CapWall,
 		kit.Describe("The same day, by the person who got the stars or a parent. Answers 409 when the stars are spent."),
-		kit.Tells(eventUnticked, ID, "todos", "stars")), s.untickJobRoute)
+		kit.Tells(eventUnticked, ID, "todos", "stars", "people")), s.untickJobRoute)
 }
 
 // change is what a tick or an un-tick did.
@@ -63,6 +63,11 @@ func (s *Service) itemOn(ctx context.Context, j *job, date dates.Date) (wire.Cho
 		return wire.ChoreItem{}, err
 	}
 	item.HandedFrom = d.handedFrom()
+	local, err := home.LocalNow(ctx, s.deps)
+	if err != nil {
+		return wire.ChoreItem{}, fmt.Errorf("chores: %w", err)
+	}
+	item.CanUntick = canUntick(ctx, currentTick(j, date, ticks), local.Today)
 	return item, nil
 }
 
@@ -116,6 +121,13 @@ func (s *Service) tickJob(ctx context.Context, id int64, date dates.Date, named 
 		if err := kit.ActFor(ctx, credit); err != nil {
 			return change{}, err
 		}
+		who, err := s.deps.DB.PersonGet(ctx, credit)
+		if err != nil {
+			return change{}, fmt.Errorf("chores: tick job %d: %w", j.ID, err)
+		}
+		if !who.Active {
+			return change{}, kit.Refuse(personGoneSentence)
+		}
 	}
 	period := periodStart(&j, date)
 	if t, err := s.findTick(ctx, s.deps.DB, &j, date); err != nil || t != nil {
@@ -133,7 +145,7 @@ func (s *Service) tickJob(ctx context.Context, id int64, date dates.Date, named 
 			return err
 		}
 		_, err = insertTick(ctx, tx, tick{
-			JobID: j.ID, PeriodStart: period, PersonID: credit, TickedByID: &enteredBy, TickedOn: date, StarEntryID: entry.ID,
+			JobID: j.ID, PeriodStart: period, PersonID: credit, TickedByID: &enteredBy, TickedOn: date, StarEntryID: entry.ID, Stars: j.Stars,
 		}, s.deps.Clock.Now())
 		return err
 	})
@@ -144,6 +156,7 @@ func (s *Service) tickJob(ctx context.Context, id int64, date dates.Date, named 
 	case err != nil:
 		return change{}, fmt.Errorf("chores: tick job %d: %w", j.ID, err)
 	}
+	kit.Logs(ctx, jobLine(&j, credit, "done", j.Stars))
 	item, err := s.itemOn(ctx, &j, date)
 	return change{item: item, added: j.Stars}, err
 }
@@ -165,15 +178,12 @@ func (s *Service) untickJob(ctx context.Context, id int64, date dates.Date) (cha
 	if t == nil {
 		return s.asIs(ctx, &j, date)
 	}
-	if err := kit.ActFor(ctx, t.PersonID); err != nil {
-		return change{}, err
-	}
 	local, err := home.LocalNow(ctx, s.deps)
 	if err != nil {
 		return change{}, fmt.Errorf("chores: %w", err)
 	}
-	if t.TickedOn != local.Today && !auth.From(ctx).Parent() {
-		return change{}, kit.Refuse(laterSentence)
+	if err := mayUntick(ctx, t, local.Today); err != nil {
+		return change{}, err
 	}
 	return s.giveBack(ctx, &j, t, date, "")
 }
@@ -181,26 +191,58 @@ func (s *Service) untickJob(ctx context.Context, id int64, date dates.Date) (cha
 // giveBack deletes a tick and takes the stars it earned back out of the bank,
 // in one transaction. A tick that is gone already is answered as it is; stars
 // that are spent answer 409.
+//
+// The bank is taken first, as a tick takes it: two transactions that took the
+// bank and the tick row in opposite orders could wait on each other, and the
+// database would end one of them with a deadlock. A second un-tick of the same
+// tick meets the entry's reverses_id (ErrConflict) or the missing row
+// (ErrNotFound); either way the first one took it back, and this one leaves
+// nothing behind.
 func (s *Service) giveBack(ctx context.Context, j *job, t *tick, date dates.Date, note string) (change, error) {
 	err := s.deps.DB.InTx(ctx, func(tx store.Tx) error {
-		if err := deleteTick(ctx, tx, t.ID); err != nil {
-			return err
-		}
-		_, err := s.deps.DB.StarsApplyTx(ctx, tx, store.StarEntry{
+		if _, err := s.deps.DB.StarsApplyTx(ctx, tx, store.StarEntry{
 			Kind: "undo", Amount: -t.Stars, PersonID: &t.PersonID, Source: starSource,
 			SourceRef: fmt.Sprintf("%d-%s", j.ID, t.PeriodStart), ReversesID: &t.StarEntryID, Note: note,
-		})
-		return err
+		}); err != nil {
+			return err
+		}
+		return deleteTick(ctx, tx, t.ID)
 	})
-	if errors.Is(err, store.ErrNotFound) {
+	if errors.Is(err, store.ErrNotFound) || errors.Is(err, store.ErrConflict) {
 		// Someone else took the tick back first.
 		return s.asIs(ctx, j, date)
 	}
 	if err = kit.When(err, store.ErrInsufficientStars, spentSentence); err != nil {
 		return change{}, fmt.Errorf("chores: untick job %d: %w", j.ID, err)
 	}
+	kit.Logs(ctx, jobLine(j, t.PersonID, "undone", -t.Stars))
 	item, err := s.itemOn(ctx, j, date)
 	return change{item: item, added: -t.Stars}, err
+}
+
+// jobLine is what a tick or an un-tick says in the person's log. A job and
+// its stars are the family's, but a person's totals are the race's to hide,
+// so the entry is about that person's place in it, cut as the race is.
+func jobLine(j *job, personID int64, kind string, stars int) kit.LogLine {
+	title := "Done: " + j.Title
+	if kind == "undone" {
+		title = "Taken back: " + j.Title
+	}
+	if stars != 0 {
+		title += fmt.Sprintf(" (%+d %s)", stars, starWord(stars))
+	}
+	return kit.LogLine{
+		PersonID: personID, Kind: kind, Title: title, Thing: personRaceThing(personID),
+		Link: &kit.LogLink{Module: ID, Key: strconv.FormatInt(j.ID, 10)},
+	}
+}
+
+// starWord is star or stars for a count.
+func starWord(n int) string {
+	if n == 1 || n == -1 {
+		return "star"
+	}
+	return "stars"
 }
 
 // tickDate reads the date a tick is for, and what today is.
@@ -264,14 +306,17 @@ func (s *Service) untickJobRoute(ctx context.Context, in *untickInput) (*tickOut
 // SetDone ticks or un-ticks a chore for the to-do list: the same tick as the
 // route's, so Today and the person pages share it. A parent doing a grab here
 // is the one who did it.
-func (s *Service) SetDone(ctx context.Context, id string, on dates.Date, done bool, _ auth.Principal) (home.TodoChange, error) {
+func (s *Service) SetDone(ctx context.Context, id string, on dates.Date, done bool, _ auth.Principal, forID int64) (home.TodoChange, error) {
 	jobID, err := strconv.ParseInt(id, 10, 64)
 	if err != nil || jobID < 1 {
 		return home.TodoChange{}, fmt.Errorf("chores: todo %q: %w", id, store.ErrNotFound)
 	}
 	var c change
 	if done {
-		c, err = s.tickJob(ctx, jobID, on, 0)
+		if err := s.refuseOtherThanOwner(ctx, jobID, on, forID); err != nil {
+			return home.TodoChange{}, err
+		}
+		c, err = s.tickJob(ctx, jobID, on, forID)
 	} else {
 		c, err = s.untickJob(ctx, jobID, on)
 	}
@@ -292,8 +337,32 @@ func (s *Service) SetDone(ctx context.Context, id string, on dates.Date, done bo
 	if !done {
 		event = eventUnticked
 	}
-	s.deps.Bus.Publish(ctx, events.Event{Type: event, Topics: []string{ID, "todos", "stars"}})
+	s.deps.Bus.Publish(ctx, events.Event{Type: event, Topics: []string{ID, "todos", "stars", "people"}})
 	return home.TodoChange{Todo: toTodo(&j, &c.item, d.who), StarsAdded: c.added}, nil
+}
+
+// refuseOtherThanOwner refuses a person named for a job that belongs to one
+// person when it is not the one who has it that day. A grab takes anyone:
+// tickJob asks kit.DoneBy who they are.
+func (s *Service) refuseOtherThanOwner(ctx context.Context, jobID int64, on dates.Date, forID int64) error {
+	if forID == 0 {
+		return nil
+	}
+	j, err := getJob(ctx, s.deps.DB, jobID)
+	if err != nil {
+		return fmt.Errorf("chores: %w", err)
+	}
+	if j.PersonID == nil {
+		return nil
+	}
+	d, err := s.dutyOn(ctx, &j, on)
+	if err != nil {
+		return err
+	}
+	if d.who != forID {
+		return kit.Invalid(kit.NotYours)
+	}
+	return nil
 }
 
 // toTodo is a job as the to-do list shows it.
@@ -302,8 +371,68 @@ func toTodo(j *job, item *wire.ChoreItem, owner int64) home.Todo {
 	if who == 0 && item.CreditID != nil {
 		who = *item.CreditID
 	}
-	return home.Todo{
+	t := home.Todo{
 		Source: "chore", ID: strconv.FormatInt(j.ID, 10), Title: j.Title, PersonID: who, Done: item.IsDone,
 		Due: item.Due, Cadence: j.Cadence, Stars: j.Stars, Note: j.Note, DayPart: j.DayPart, Order: j.SortOrder,
 	}
+	// A job with no day (monthly, or weekly with no weekday) leaves DueOn out.
+	// A job records no one who gave it, so GivenBy stays empty.
+	if item.DueOn != nil {
+		if on, err := dates.Parse(*item.DueOn); err == nil {
+			t.DueOn = &on
+		}
+	}
+	return t
+}
+
+// canTick says whether the reader of this request could tick a job whose
+// stars go to credit. It is the tick route's own rule asked as a yes or no,
+// so the board's canTick and the route agree:
+//
+//   - a service token, and a proxy sign-in linked to nobody, are written down
+//     as nobody (kit.DoneBy refuses them);
+//   - a screen with nobody signed in may: the tick then asks which of you;
+//   - otherwise kit.ActFor decides: a parent anyone's, a kid their own.
+//
+// Kid lock is not an input. A locked screen answers 423 to a change before
+// the handler runs and the app then asks for a parent's PIN; a row on a locked
+// screen is still one this reader may tick once a parent has said so.
+func canTick(ctx context.Context, credit int64) bool {
+	if writtenAsNobody(auth.From(ctx)) {
+		return false
+	}
+	return kit.ActFor(ctx, credit) == nil
+}
+
+// writtenAsNobody is a service token or a proxy sign-in linked to no person:
+// nothing they do can be written down as somebody's (kit.DoneBy refuses them).
+func writtenAsNobody(p auth.Principal) bool {
+	return p.Kind == auth.KindService || p.Kind == auth.KindSSO && p.PersonID == 0
+}
+
+// mayUntick is the rule for taking a tick back, for the route and for the
+// board's canUntick: only the person the stars went to, or a parent, and only
+// on the day it was ticked unless a parent does it. nil, or the refusal.
+func mayUntick(ctx context.Context, t *tick, today dates.Date) error {
+	if err := kit.ActFor(ctx, t.PersonID); err != nil {
+		return err
+	}
+	if t.TickedOn != today && !auth.From(ctx).Parent() {
+		return kit.Refuse(laterSentence)
+	}
+	return nil
+}
+
+// canUntick says whether this reader may take back tick t (nil, a job not
+// done, is never). A screen with nobody signed in is told yes: the un-tick asks
+// which of you first, and may still refuse after it.
+func canUntick(ctx context.Context, t *tick, today dates.Date) bool {
+	switch {
+	case t == nil, writtenAsNobody(auth.From(ctx)):
+		return false
+	}
+	if _, signedIn := kit.Actor(ctx); !signedIn {
+		return true
+	}
+	return mayUntick(ctx, t, today) == nil
 }

@@ -2,6 +2,7 @@ import { useEffect, useRef } from 'react';
 import { IconLayoutDashboard } from '@tabler/icons-react';
 import { Button, Icon } from '@/shared/ds';
 import { ArrangePill } from './ArrangePill';
+import { useRegistry } from './registry';
 import type { ArrangeOptions } from './ArrangePill';
 
 export type { BoardTemplate } from './ArrangePill';
@@ -23,6 +24,7 @@ above the dock, with Add a tile, More and Done (`ArrangePill`). Done, or
 Escape with no tile picked, ends arranging and brings the button back.
 */
 export function ArrangeButton({ isArranging, onChange, layout, ...rest }: ArrangeButtonProperties) {
+  const registry = useRegistry();
   const button = useRef<HTMLButtonElement>(null);
   // Set by Done, so the focus comes back to Arrange and is not lost.
   const fromDone = useRef(false);
@@ -31,7 +33,8 @@ export function ArrangeButton({ isArranging, onChange, layout, ...rest }: Arrang
     fromDone.current = false;
     button.current?.focus();
   }, [isArranging]);
-  if (!layout.canArrange) return null;
+  // The gallery is never offered empty: not until the server has said which widgets are this reader's.
+  if (!layout.canArrange || !registry.isWidgetsKnown) return null;
   if (isArranging)
     return (
       <ArrangePill

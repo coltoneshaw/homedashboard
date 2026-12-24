@@ -1,10 +1,12 @@
-import { screen } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 import { renderModule } from '@/test/renderModule';
 import { goalsStubs } from '@/test/goalsHousehold';
 import { refuse } from '@/test/stubApi';
-import { goal, goalDetail, goalList } from '@/test/wireFixtures';
+import { board, goal, goalContainerReference, goalDetail, goalList } from '@/test/wireFixtures';
+import type { Board, BoardInput, BoardItem, Goal } from '@/lib/wire';
+import { eachSeries } from '@/test/goalSeries';
 import { goalsModule } from './module';
 
 // No wait between steps: each click is one tick, not a timer.
@@ -62,15 +64,14 @@ describe('GoalsPage', () => {
     expect(await screen.findByText('Could not load the goals')).toBeVisible();
   });
 
-  it('keeps Our year and Sunday reset reachable from a "More" menu', async () => {
+  it('keeps Our year and Sunday reset as buttons of the page; a narrow header folds them under More', async () => {
     renderModule(goalsModule, { at: '/goals', api: goalsStubs() });
-    await user.click(await screen.findByRole('button', { name: 'More', hidden: true }));
+    for (const name of ['Our year', 'Sunday reset']) {
+      expect(await screen.findByRole('button', { name, hidden: true })).toBeInTheDocument();
+    }
     expect(
-      await screen.findByRole('menuitem', { name: 'Our year', hidden: true }),
-    ).toBeInTheDocument();
-    expect(
-      screen.getByRole('menuitem', { name: 'Sunday reset', hidden: true }),
-    ).toBeInTheDocument();
+      screen.queryByRole('menuitem', { name: 'Our year', hidden: true }),
+    ).not.toBeInTheDocument();
   });
 
   it('starts the main page on the goals of the family, one tile each', async () => {
@@ -94,8 +95,9 @@ describe('GoalsPage', () => {
           goalList({
             goals: [goal({ id: 9, seriesId: 9, title: 'Clear the garage', ownerIds: [] })],
           }),
-        'GET /goal-series/{id}': () =>
+        ...eachSeries(() =>
           goalDetail(goal({ id: 9, seriesId: 9, title: 'Clear the garage', ownerIds: [] })),
+        ),
       },
     });
     expect(await screen.findByRole('heading', { name: 'Clear the garage' })).toBeVisible();
@@ -105,7 +107,7 @@ describe('GoalsPage', () => {
   it("shows one person's goals when they are picked in the dock", async () => {
     renderModule(goalsModule, { at: '/goals/2', api: goalsStubs() });
     expect(await screen.findByRole('heading', { name: 'Pick the holiday' })).toBeVisible();
-    expect(screen.queryByRole('heading', { name: 'Our year' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: 'Our year', level: 1 })).not.toBeInTheDocument();
   });
 
   it('keeps what is behind the PIN to a line, with no count', async () => {
@@ -129,5 +131,292 @@ describe('GoalsPage', () => {
     await user.click(await screen.findByRole('button', { name: before[1] ?? '' }));
     await user.keyboard('{ArrowLeft}');
     expect(titles().slice(0, 2)).toEqual([before[1], before[0]]);
+  });
+});
+
+// A board arranged on 1 June 2026 with Alpha on it. Beta was made after, Gamma before and left off.
+const SAVED = '2026-06-01T00:00:00Z';
+const made = (id: number, title: string, createdAt: string, containerName = 'Read more') =>
+  goal({
+    id,
+    seriesId: id,
+    title,
+    createdAt,
+    containerPath: [
+      goalContainerReference(),
+      goalContainerReference({ id: 2, name: containerName }),
+    ],
+  });
+const alpha = made(1, 'Alpha goal', '2026-01-05T14:00:00Z');
+const gamma = made(3, 'Gamma goal', '2026-02-01T14:00:00Z');
+const beta = made(2, 'Beta goal', '2026-07-01T14:00:00Z');
+const tileOf = (seriesId: number) => ({
+  id: `goals.goal:${String(seriesId)}`,
+  widget: 'goals.goal',
+  size: '1x1',
+  settings: { seriesId },
+});
+
+interface Arranged {
+  board: Partial<Board>;
+  goals?: Goal[];
+  who?: 'parent' | 'kid';
+  onPut?: (body: BoardInput) => void;
+}
+
+function arrangedGoals({
+  board: answer,
+  goals = [gamma, beta, alpha],
+  who = 'parent',
+  onPut,
+}: Arranged) {
+  const savedAt = '2026-09-01T00:00:00Z';
+  // The server keeps what it was last given, so a read after a save answers the save.
+  let kept: Board | undefined;
+  renderModule(goalsModule, {
+    at: '/goals',
+    who,
+    api: {
+      ...goalsStubs(),
+      'GET /boards/{key}': () =>
+        kept ?? board({ key: 'goals', canArrange: who === 'parent', ...answer }),
+      'PUT /boards/{key}': ({ body }) => {
+        onPut?.(body);
+        kept = board({
+          key: 'goals',
+          isArranged: true,
+          canArrange: true,
+          savedAt,
+          items: body.items,
+        });
+        return kept;
+      },
+      'GET /goals': () => goalList({ goals }),
+      ...eachSeries(({ path }) =>
+        goalDetail(goals.find((each) => String(each.seriesId) === path['id']) ?? alpha),
+      ),
+    },
+  });
+}
+
+const titlesOnBoard = () =>
+  screen
+    .getAllByRole('heading', { level: 4 })
+    .map((heading) => heading.textContent)
+    .filter((text) => text !== 'Our year');
+
+const arrangedAt = (items: BoardItem[], savedAt: string) => ({ isArranged: true, savedAt, items });
+
+describe('GoalsPage on an arranged board', () => {
+  it('adds a tile for a goal made since the board was last saved, after the saved ones', async () => {
+    arrangedGoals({ board: arrangedAt([tileOf(1)], SAVED) });
+    await screen.findByRole('heading', { name: 'Beta goal' });
+    expect(titlesOnBoard()).toEqual(['Alpha goal', 'Beta goal']);
+  });
+
+  it.each([
+    { name: 'made long before the save', madeAt: '2026-02-01T14:00:00Z', shown: false },
+    { name: 'made at the very moment of the save (not after it)', madeAt: SAVED, shown: false },
+    { name: 'made a second after the save', madeAt: '2026-06-01T00:00:01Z', shown: true },
+  ])('a goal $name is shown: $shown', async ({ madeAt, shown }) => {
+    arrangedGoals({
+      board: arrangedAt([tileOf(1)], SAVED),
+      goals: [alpha, made(5, 'Edge goal', madeAt)],
+    });
+    await screen.findByRole('heading', { name: 'Alpha goal' });
+    if (shown) expect(await screen.findByRole('heading', { name: 'Edge goal' })).toBeVisible();
+    else expect(screen.queryByRole('heading', { name: 'Edge goal' })).not.toBeInTheDocument();
+  });
+
+  it('keeps the order a parent arranged', async () => {
+    arrangedGoals({ board: arrangedAt([tileOf(2), tileOf(1)], '2026-08-01T00:00:00Z') });
+    await screen.findByRole('heading', { name: 'Beta goal' });
+    expect(titlesOnBoard()).toEqual(['Beta goal', 'Alpha goal']);
+  });
+
+  it('shows every goal on a board nobody has arranged', async () => {
+    arrangedGoals({ board: { isArranged: false, items: [] } });
+    await screen.findByRole('heading', { name: 'Beta goal' });
+    expect(titlesOnBoard().toSorted((a, b) => a.localeCompare(b))).toEqual([
+      'Alpha goal',
+      'Beta goal',
+      'Gamma goal',
+    ]);
+  });
+
+  it('lays twenty new goals out by pillar then name, and keeps that order when read again', async () => {
+    const many = Array.from({ length: 20 }, (_, index) =>
+      made(
+        100 + index,
+        `Goal ${String(index).padStart(2, '0')}`,
+        '2026-07-02T00:00:00Z',
+        index % 2 === 0 ? 'Zebra' : 'Apple',
+      ),
+    );
+    const expected = [
+      ...many.filter((each) => each.containerPath.at(-1)?.name === 'Apple'),
+      ...many.filter((each) => each.containerPath.at(-1)?.name === 'Zebra'),
+    ]
+      .map((each) => each.title)
+      .toSorted((a, b) => a.localeCompare(b));
+    arrangedGoals({ board: arrangedAt([tileOf(1)], SAVED), goals: [alpha, ...many.toReversed()] });
+    await screen.findByRole('heading', { name: 'Goal 19' });
+    const titles = titlesOnBoard();
+    expect(titles[0]).toBe('Alpha goal');
+    const apples = titles.slice(1, 11);
+    const zebras = titles.slice(11);
+    expect(apples).toEqual(apples.toSorted((a, b) => a.localeCompare(b)));
+    expect(zebras).toEqual(zebras.toSorted((a, b) => a.localeCompare(b)));
+    expect(apples.every((title) => Number(title.slice(5)) % 2 === 1)).toBe(true);
+    expect(titles).toHaveLength(21);
+    expect(expected).toHaveLength(20);
+  });
+
+  it('drops the tile of a goal that is closed or gone, and saves without it', async () => {
+    const sent: BoardInput[] = [];
+    arrangedGoals({
+      board: arrangedAt([tileOf(1), tileOf(9)], SAVED),
+      goals: [alpha],
+      onPut: (body) => {
+        sent.push(body);
+      },
+    });
+    await screen.findByRole('heading', { name: 'Alpha goal' });
+    expect(titlesOnBoard()).toEqual(['Alpha goal']);
+    expect(sent).toEqual([]);
+  });
+
+  it('shows a kid only the goals the server sent', async () => {
+    arrangedGoals({ board: arrangedAt([tileOf(1)], SAVED), goals: [alpha, beta], who: 'kid' });
+    await screen.findByRole('heading', { name: 'Alpha goal' });
+    expect(screen.queryByRole('heading', { name: 'Gamma goal' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Arrange' })).not.toBeInTheDocument();
+  });
+
+  it('sends no save for a reader who may not arrange', async () => {
+    const sent: BoardInput[] = [];
+    arrangedGoals({
+      board: { ...arrangedAt([tileOf(1)], SAVED), canArrange: false },
+      onPut: (body) => {
+        sent.push(body);
+      },
+    });
+    await screen.findByRole('heading', { name: 'Beta goal' });
+    expect(screen.queryByRole('button', { name: 'Arrange' })).not.toBeInTheDocument();
+    expect(sent).toEqual([]);
+  });
+
+  it('still lets a parent add another widget to the page', async () => {
+    const sent: BoardInput[] = [];
+    arrangedGoals({
+      board: arrangedAt([tileOf(1)], SAVED),
+      onPut: (body) => {
+        sent.push(body);
+      },
+    });
+    await screen.findByRole('heading', { name: 'Beta goal' });
+    await user.click(await screen.findByRole('button', { name: 'Add a widget' }));
+    const gallery = await screen.findByRole('dialog', { name: 'Add a widget' });
+    const [offer] = within(gallery).getAllByRole('button', { name: /^Put .* on this page$/ });
+    if (!offer) throw new Error('the gallery offers nothing');
+    await user.click(offer);
+    await waitFor(() => {
+      expect(sent).toHaveLength(1);
+    });
+    const ids = sent[0]?.items.map((item) => item.id) ?? [];
+    expect(ids.slice(0, 2)).toEqual(['goals.goal:1', 'goals.goal:2']);
+    expect(ids.length).toBeGreaterThan(2);
+  });
+
+  it('sends the board as drawn, the new tile included, when a tile is taken off', async () => {
+    const sent: BoardInput[] = [];
+    arrangedGoals({
+      board: arrangedAt([tileOf(1)], SAVED),
+      onPut: (body) => {
+        sent.push(body);
+      },
+    });
+    await screen.findByRole('heading', { name: 'Beta goal' });
+    await user.click(await screen.findByRole('button', { name: 'Arrange' }));
+    await user.click(await screen.findByRole('button', { name: 'Alpha goal' }));
+    await user.click(await screen.findByRole('button', { name: 'Take Alpha goal off this page' }));
+    await waitFor(() => {
+      expect(sent).toHaveLength(1);
+    });
+    expect(sent[0]?.items.map((item) => item.id)).toEqual(['goals.goal:2']);
+  });
+
+  it('sends the new tiles with a change of grid alone', async () => {
+    const sent: BoardInput[] = [];
+    arrangedGoals({
+      board: arrangedAt([tileOf(1)], SAVED),
+      onPut: (body) => {
+        sent.push(body);
+      },
+    });
+    await screen.findByRole('heading', { name: 'Beta goal' });
+    await user.click(await screen.findByRole('button', { name: 'Arrange' }));
+    await user.click(await screen.findByRole('button', { name: /^More(:|$)/ }));
+    await user.click(await screen.findByRole('menuitem', { name: /^Grid size/ }));
+    const cell = await screen.findByRole('button', { name: '6 across, 3 down' });
+    cell.focus();
+    await user.keyboard('{Enter}');
+    await waitFor(() => {
+      expect(sent).toHaveLength(1);
+    });
+    expect(sent[0]?.items.map((item) => item.id)).toEqual(['goals.goal:1', 'goals.goal:2']);
+    expect(sent[0]?.grid).toEqual({ across: 6, down: 3 });
+  });
+
+  it('keeps a tile a parent took off gone once the save is back, and a second edit does not send it', async () => {
+    const sent: BoardInput[] = [];
+    arrangedGoals({
+      board: arrangedAt([tileOf(1)], SAVED),
+      goals: [alpha, beta],
+      onPut: (body) => {
+        sent.push(body);
+      },
+    });
+    await screen.findByRole('heading', { name: 'Beta goal' });
+    await user.click(await screen.findByRole('button', { name: 'Arrange' }));
+    await user.click(await screen.findByRole('button', { name: 'Beta goal' }));
+    await user.click(await screen.findByRole('button', { name: 'Take Beta goal off this page' }));
+    await waitFor(() => {
+      expect(sent).toHaveLength(1);
+    });
+    expect(sent[0]?.items.map((item) => item.id)).toEqual(['goals.goal:1']);
+    // The server's answer carries a newer savedAt than Beta's: it is not brought back.
+    await waitFor(() => {
+      expect(titlesOnBoard()).toEqual(['Alpha goal']);
+    });
+    await user.click(await screen.findByRole('button', { name: 'Alpha goal' }));
+    await user.click(await screen.findByRole('button', { name: 'Take Alpha goal off this page' }));
+    await waitFor(() => {
+      expect(sent).toHaveLength(2);
+    });
+    expect(sent[1]?.items).toEqual([]);
+  });
+});
+
+describe('GoalsPage on a board nobody has arranged', () => {
+  it.each([
+    { kind: 'Count', over: { shape: 'total' as const, typeKey: 'count' } },
+    { kind: 'Habit', over: { shape: 'level' as const, typeKey: 'habit' } },
+    { kind: 'Measure', over: { shape: 'level' as const, typeKey: 'measure' } },
+    { kind: 'Checklist', over: { shape: 'steps' as const, typeKey: 'checklist' } },
+    {
+      kind: 'Countdown',
+      over: {
+        shape: 'date' as const,
+        typeKey: 'countdown',
+        tracks: [],
+        daysLeft: 12,
+        drawings: ['countdown'],
+      },
+    },
+  ])('gives a $kind goal a tile', async ({ kind, over }) => {
+    const one = goal({ id: 31, seriesId: 31, title: `A ${kind} goal`, ...over });
+    arrangedGoals({ board: { isArranged: false, items: [] }, goals: [one, alpha] });
+    expect(await screen.findByRole('button', { name: `Open A ${kind} goal` })).toBeVisible();
   });
 });

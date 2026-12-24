@@ -1,7 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import { api } from '@/lib/api';
 import { qk } from '@/lib/queryKeys';
-import { samplePeople } from '@/shared/ds';
 
 /**
 One person of the family, as every module may show them: who they are, the
@@ -23,34 +22,49 @@ export interface FamilyPerson {
 export interface Family {
   people: readonly FamilyPerson[];
   /**
-  True when the people are the sample family, because there is no server or
-  this screen has not been let in. What the modules say about them is then
-  sample too.
+  Where the answer is: `loading` and `failed` have no people at all, so a
+  screen draws nobody rather than people the house does not have.
+  */
+  status: 'loading' | 'failed' | 'ready';
+  /**
+  Always false: the family is only ever the server's. Kept until the dock
+  stops reading it.
   */
   isSample: boolean;
+  /**
+  Asks the server for the family again, after it failed.
+  */
+  retry: () => void;
 }
 
-// The sample parents have PINs and the sample kids have none, as the seed's do.
-const sample: Family = {
-  people: samplePeople.map((person) => ({ ...person, hasPin: !person.isKid })),
-  isSample: true,
-};
+// How often a failed read is tried again by itself: a wall nobody touches still comes back.
+const RETRY_FAILED = 30_000;
 
 /**
 The family. It is the one thing every module shares: the people the server
-keeps, in the order a parent gave them. With no server it is the sample
-family the drafted screens were drawn with.
+keeps, in the order a parent gave them. Until the server answers, or when it
+fails, there is nobody: never people made up to fill the gap.
 */
 export function useFamily(): Family {
   const query = useQuery({
     queryKey: qk.people.list(),
     queryFn: () => api('GET /people'),
     retry: false,
+    // Shorter than the default: each face's number moves at midnight, and no event names people then.
     staleTime: 30_000,
+    refetchInterval: (asked) => (asked.state.status === 'error' ? RETRY_FAILED : false),
   });
-  if (!query.data) return sample;
+  const { refetch } = query;
+  const retry = () => {
+    void refetch();
+  };
+  if (!query.data) {
+    return { people: [], status: query.isError ? 'failed' : 'loading', isSample: false, retry };
+  }
   return {
+    status: 'ready',
     isSample: false,
+    retry,
     people: query.data.people.map((person) => ({
       id: person.id,
       name: person.name,
@@ -64,14 +78,14 @@ export function useFamily(): Family {
 
 /**
 The ids of the people the server keeps, in the order a parent gave them, or
-nothing until they have loaded. Unlike `useFamily` it never falls back to the
-sample family, so a real household never flashes people it does not have.
+nothing until they have loaded.
 */
 export function usePeopleIds(): readonly number[] | undefined {
   const query = useQuery({
     queryKey: qk.people.list(),
     queryFn: () => api('GET /people'),
     retry: false,
+    // Shorter than the default: each face's number moves at midnight, and no event names people then.
     staleTime: 30_000,
   });
   return query.data?.people.map((person) => person.id);

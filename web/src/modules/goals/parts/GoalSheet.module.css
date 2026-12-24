@@ -1,0 +1,6 @@
+/* Below three columns the setup, with Edit and Close, comes before the long log. */
+@media (max-width: 74.99em) {
+  .later {
+    order: 3;
+  }
+}

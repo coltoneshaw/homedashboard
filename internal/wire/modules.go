@@ -24,6 +24,13 @@ type Module struct {
 // ModuleList is the response of GET /api/v1/modules, in dock order.
 type ModuleList struct {
 	Modules []Module `json:"modules"`
+	// Widgets are the ids of every widget whoever asked may see a tile of,
+	// in module order: the same test GET /boards/{key} leaves tiles out by.
+	// A reader who is not a parent is not sent those of a module that is
+	// off; a parent is. A screen builds a board it has no arrangement for,
+	// and offers tiles, from this list. Always sent: an empty list when the
+	// reader may see none, never null.
+	Widgets []string `json:"widgets"`
 }
 
 // ModuleInput is the request body for PUT /api/v1/modules/{id}.

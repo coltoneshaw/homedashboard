@@ -1,19 +1,9 @@
 import { screen, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import { renderUi } from '@/test/renderUi';
-import { countOf } from './countOf';
 import { ListRow } from './ListRow';
 import { RowList } from './RowList';
 import { rowsForSize } from './rowsForSize';
-
-describe('countOf', () => {
-  it('says one and many', () => {
-    expect(countOf(1, 'transaction')).toBe('1 transaction');
-    expect(countOf(3, 'transaction')).toBe('3 transactions');
-    expect(countOf(0, 'goal')).toBe('0 goals');
-    expect(countOf(2, 'person', 'people')).toBe('2 people');
-  });
-});
 
 describe('rowsForSize', () => {
   it('goes by how many cells tall', () => {

@@ -3,11 +3,14 @@ package idle_test
 import (
 	"bytes"
 	"encoding/json"
+	"fmt"
+	"image"
 	"image/jpeg"
 	"io"
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
+	"strconv"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -24,7 +27,7 @@ import (
 func immichEnv(t *testing.T, address, key string) *apitest.Env {
 	t.Helper()
 	env := moduletest.New(t, apitest.WithSecrets(map[string]map[string]string{idle.ImmichKey: {"API_KEY": key}}))
-	set := apitest.Do(t, env.AsParent(t), http.MethodPut, "/api/v1/integrations/"+idle.ImmichKey,
+	set := apitest.Do(t, env.AsParentWithPIN(t), http.MethodPut, "/api/v1/integrations/"+idle.ImmichKey,
 		wire.IntegrationInput{Settings: map[string]string{"url": address}})
 	apitest.WantStatus(t, set, http.StatusOK)
 	return env
@@ -59,17 +62,50 @@ func setAlbum(t *testing.T, env *apitest.Env, name string) {
 	apitest.WantStatus(t, apitest.Do(t, env.AsParent(t), http.MethodPut, "/api/v1/idle/settings", set), http.StatusOK)
 }
 
+// quickStandIn is the stand-in Immich with its pictures swapped for a tiny
+// JPEG, drawn once here. The stand-in paints a real landscape when a picture
+// is asked for, and under -race on a loaded box that can outlast the one
+// outside call's ten seconds. A few pixels prove proxying, type, cap and
+// etag as well as a landscape does. Albums and the key check are the
+// stand-in's own.
+func quickStandIn(t *testing.T) *httptest.Server {
+	t.Helper()
+	server := httptest.NewServer(quickHandler(t))
+	t.Cleanup(server.Close)
+	return server
+}
+
+// quickHandler is quickStandIn without the server, for a test that puts its
+// own behavior in front of it.
+func quickHandler(t *testing.T) http.Handler {
+	t.Helper()
+	var tiny bytes.Buffer
+	if err := jpeg.Encode(&tiny, image.NewRGBA(image.Rect(0, 0, 4, 4)), nil); err != nil {
+		t.Fatal(err)
+	}
+	stub := immich.New(nil)
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method == http.MethodGet && strings.HasPrefix(r.URL.Path, "/api/assets/") && strings.HasSuffix(r.URL.Path, "/thumbnail") &&
+			r.Header.Get("X-Api-Key") == immich.APIKey {
+			w.Header().Set("Content-Type", "image/jpeg")
+			_, _ = w.Write(tiny.Bytes())
+			return
+		}
+		stub.ServeHTTP(w, r)
+	})
+}
+
 // Connect, sync, list, bytes, an album that is empty, one that is not there:
 // the whole of Immich as the wall meets it, against the stand-in.
 func TestTheWallReadsAnImmichAlbumFromTheStandIn(t *testing.T) {
 	t.Parallel()
-	standIn := httptest.NewServer(immich.New(nil))
-	t.Cleanup(standIn.Close)
+	standIn := quickStandIn(t)
 	env := immichEnv(t, standIn.URL, immich.APIKey)
 	wall := env.AsDevice(t)
 
-	// Set up but not read yet: the wall still has the samples.
-	if got := immichState(t, env); got.State != "ready" {
+	// Set up and proved by the save, but not read yet: the wall still has
+	// the samples.
+	if got := immichState(t, env); got.State != "connected" {
 		t.Fatalf("after the address: %+v", got)
 	}
 	if got := photosAs(t, wall); got.State != "placeholder" {
@@ -133,12 +169,15 @@ func TestTheWallReadsAnImmichAlbumFromTheStandIn(t *testing.T) {
 	if got := photosAs(t, wall); got.State != "empty" || len(got.Photos) != 0 || got.Settings.Album != "Nothing yet" {
 		t.Fatalf("an empty album: %s with %d photos", got.State, len(got.Photos))
 	}
-	// An album that is not there, and its old photos no longer served.
+	// An album that is not there: the wall keeps what it has (the empty
+	// album it last read) and Admin says why, until a read of one succeeds.
 	setAlbum(t, env, "No such album")
-	if got := photosAs(t, wall); got.State != "notFound" || len(got.Photos) != 0 {
+	if got := photosAs(t, wall); got.State != "empty" || len(got.Photos) != 0 {
 		t.Fatalf("a missing album: %s with %d photos", got.State, len(got.Photos))
 	}
-	apitest.WantStatus(t, apitest.Do(t, wall, http.MethodGet, got.Photos[0].URL, nil), http.StatusNotFound)
+	if got := immichState(t, env); got.Failure != "The album was not found in Immich. Pick one in Admin." {
+		t.Fatalf("a missing album is said as %+v", got)
+	}
 	// And back: the name is matched without regard to case.
 	setAlbum(t, env, "dashboard")
 	if got := photosAs(t, wall); got.State != "photos" || len(got.Photos) != 9 {
@@ -156,10 +195,10 @@ func TestARefusedImmichKeyNeedsConnectingAgain(t *testing.T) {
 	env := immichEnv(t, standIn.URL, wrongKey)
 
 	got := immichPost(t, env, "check", http.StatusBadGateway)
-	if got.State != "failing" || got.Failure != "It needs connecting again." {
+	if got.State != "failing" || got.Failure != "The key was not accepted. Check it, or type it again." {
 		t.Fatalf("after a refused check: %+v", got)
 	}
-	if synced := immichPost(t, env, "sync", http.StatusBadGateway); synced.Failure != "It needs connecting again." {
+	if synced := immichPost(t, env, "sync", http.StatusBadGateway); synced.Failure != "The key was not accepted. Check it, or type it again." {
 		t.Fatalf("after a refused sync: %+v", synced)
 	}
 	// Everything a parent or the wall is sent about it.
@@ -187,6 +226,118 @@ func TestARefusedImmichKeyNeedsConnectingAgain(t *testing.T) {
 	// Still the samples: nothing was read.
 	if got := photosAs(t, env.AsDevice(t)); got.State != "placeholder" {
 		t.Fatalf("the wall has %q", got.State)
+	}
+}
+
+// Immich 3.3.5 and 4.0.1 send an album without its photos and answer the
+// search only for a key with asset.read. A key with the permissions the first
+// version of the reader asked for (album.read and asset.view) is turned away
+// by the search, and the wall keeps the samples.
+func TestAnImmichKeyWithoutAssetReadCannotSyncTheAlbum(t *testing.T) {
+	t.Parallel()
+	standIn := quickStandIn(t)
+	env := immichEnv(t, standIn.URL, immich.KeyWithoutAssetRead)
+
+	if got := immichPost(t, env, "check", http.StatusOK); got.State != "connected" {
+		t.Fatalf("the albums are readable with album.read: %+v", got)
+	}
+	if got := immichPost(t, env, "sync", http.StatusBadGateway); got.State != "failing" || got.Failure == "" {
+		t.Fatalf("after a sync without asset.read: %+v", got)
+	}
+	if got := photosAs(t, env.AsDevice(t)); got.State != "placeholder" {
+		t.Fatalf("the wall has %q", got.State)
+	}
+}
+
+// A big album is read through the search a page of 250 at a time with the
+// cursor Immich gave, and what is kept stops at 3000: the first 3000 in the
+// order Immich sent, no error.
+func TestAnImmichAlbumIsReadAPageAtATimeAndCapped(t *testing.T) {
+	t.Parallel()
+	for _, tc := range []struct {
+		name         string
+		assets       int
+		wantPhotos   int
+		wantRequests int
+		sameCursor   bool
+	}{
+		{"under a page", 40, 40, 1, false},
+		{"three pages", 600, 600, 3, false},
+		{"a full page near the body bound", 250, 250, 1, false},
+		{"over the cap", 3500, 3000, 12, false},
+		{"a cursor that never moves", 3500, 250, 2, true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			var requests atomic.Int32
+			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				if r.Header.Get("X-Api-Key") != immich.APIKey {
+					w.WriteHeader(http.StatusUnauthorized)
+					return
+				}
+				switch {
+				case r.Method == http.MethodGet && r.URL.Path == "/api/albums":
+					_, _ = io.WriteString(w, `[{"id":"album-1","albumName":"Dashboard","assetCount":`+strconv.Itoa(tc.assets)+`}]`)
+				case r.Method == http.MethodPost && r.URL.Path == "/api/search/metadata":
+					requests.Add(1)
+					var in struct {
+						Filter struct {
+							AlbumIDs struct {
+								Any []string `json:"any"`
+							} `json:"albumIds"`
+						} `json:"filter"`
+						Size   int    `json:"size"`
+						Cursor string `json:"cursor"`
+					}
+					if err := json.NewDecoder(r.Body).Decode(&in); err != nil || in.Size != 250 ||
+						len(in.Filter.AlbumIDs.Any) != 1 || in.Filter.AlbumIDs.Any[0] != "album-1" {
+						t.Errorf("a search: %+v, %v", in, err)
+						w.WriteHeader(http.StatusBadRequest)
+						return
+					}
+					from := 0
+					if in.Cursor != "" && in.Cursor != "stuck" {
+						from, _ = strconv.Atoi(strings.TrimPrefix(in.Cursor, "from-"))
+					}
+					to := min(from+in.Size, tc.assets)
+					items := make([]map[string]any, 0, to-from)
+					for i := from; i < to; i++ {
+						// An item as Immich sends it: exif of a few KB.
+						items = append(items, map[string]any{
+							"id": fmt.Sprintf("asset-%05d", i), "type": "IMAGE", "checksum": "c", "width": 400, "height": 300,
+							"exifInfo": map[string]any{"make": "Camera", "description": strings.Repeat("d", 3000)},
+						})
+					}
+					var next any
+					if to < tc.assets {
+						next = "from-" + strconv.Itoa(to)
+					}
+					if tc.sameCursor {
+						next = "stuck"
+					}
+					w.Header().Set("Content-Type", "application/json")
+					_ = json.NewEncoder(w).Encode(map[string]any{"assets": map[string]any{"items": items, "nextCursor": next}})
+				default:
+					http.NotFound(w, r)
+				}
+			}))
+			t.Cleanup(server.Close)
+			env := immichEnv(t, server.URL, immich.APIKey)
+
+			if got := immichPost(t, env, "sync", http.StatusOK); got.State != "connected" || got.Failure != "" {
+				t.Fatalf("after a sync: %+v", got)
+			}
+			got := photosAs(t, env.AsDevice(t))
+			if got.State != "photos" || len(got.Photos) != tc.wantPhotos {
+				t.Fatalf("the wall has %s with %d photos, want %d", got.State, len(got.Photos), tc.wantPhotos)
+			}
+			if first := got.Photos[0].ID; first != "asset-00000" {
+				t.Errorf("the first photo is %q, not the first Immich sent", first)
+			}
+			if n := int(requests.Load()); n != tc.wantRequests {
+				t.Errorf("%d searches, want %d", n, tc.wantRequests)
+			}
+		})
 	}
 }
 
@@ -241,7 +392,7 @@ func TestImmichRefusesAnAddressThatIsNotHTTP(t *testing.T) {
 // log line, the call log, a notice or any response.
 func TestImmichKeyIsInNoLogNoticeOrResponseWhenACallFails(t *testing.T) {
 	t.Parallel()
-	for _, failing := range []string{"/api/albums", "/api/albums/", "/api/assets/"} {
+	for _, failing := range []string{"/api/albums", "/api/search/", "/api/assets/"} {
 		t.Run(failing, func(t *testing.T) {
 			t.Parallel()
 			var fail atomic.Bool
@@ -259,11 +410,11 @@ func TestImmichKeyIsInNoLogNoticeOrResponseWhenACallFails(t *testing.T) {
 			}))
 			t.Cleanup(standIn.Close)
 
-			var logged bytes.Buffer
+			var logged apitest.LogBuffer
 			log := slog.New(slog.NewTextHandler(&logged, &slog.HandlerOptions{Level: slog.LevelDebug}))
 			env := moduletest.New(t, apitest.WithLog(log),
 				apitest.WithSecrets(map[string]map[string]string{idle.ImmichKey: {"API_KEY": immich.APIKey}}))
-			set := apitest.Do(t, env.AsParent(t), http.MethodPut, "/api/v1/integrations/"+idle.ImmichKey,
+			set := apitest.Do(t, env.AsParentWithPIN(t), http.MethodPut, "/api/v1/integrations/"+idle.ImmichKey,
 				wire.IntegrationInput{Settings: map[string]string{"url": standIn.URL}})
 			apitest.WantStatus(t, set, http.StatusOK)
 			immichPost(t, env, "sync", http.StatusOK)
@@ -297,6 +448,37 @@ func TestImmichKeyIsInNoLogNoticeOrResponseWhenACallFails(t *testing.T) {
 			said = append(said, logged.Bytes()...)
 			if bytes.Contains(said, []byte(immich.APIKey)) {
 				t.Errorf("the key reached a log line, notice or response")
+			}
+		})
+	}
+}
+
+// A connected Immich whose sync found the album and kept no photo says so. A
+// check alone never does, and an album with photos never does.
+func TestTheHintForAnImmichAlbumWithNoPhotos(t *testing.T) {
+	t.Parallel()
+	const hint = "Connected. That album has no photos."
+	cases := []struct {
+		name   string
+		album  string
+		synced bool
+		want   string
+	}{
+		{"checked only", "", false, ""},
+		{"synced, album with photos", "Dashboard", true, ""},
+		{"synced, empty album", "Nothing yet", true, hint},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			standIn := quickStandIn(t)
+			env := immichEnv(t, standIn.URL, immich.APIKey)
+			if tc.synced {
+				setAlbum(t, env, tc.album)
+				immichPost(t, env, "sync", http.StatusOK)
+			}
+			if got := immichState(t, env); got.State != "connected" || got.SetupHint != tc.want {
+				t.Fatalf("state %q hint %q, want %q", got.State, got.SetupHint, tc.want)
 			}
 		})
 	}

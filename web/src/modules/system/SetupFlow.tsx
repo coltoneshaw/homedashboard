@@ -1,20 +1,25 @@
 import { Box } from '@mantine/core';
 import { IconCircleCheck } from '@tabler/icons-react';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import type { ReactNode } from 'react';
 import { useNavigate } from 'react-router';
 import { ApiError } from '@/lib/api';
+import { browserZone, zoneNames } from '@/lib/dates';
 import type { Session, SetupCheck } from '@/lib/wire';
 import { useAdoptSession } from '@/shared/board';
-import { Button, Form, Icon, Panel, Text, TextLink, Title } from '@/shared/ds';
+import { Button, Form, Icon, Panel, personColours, Text, TextLink, Title } from '@/shared/ds';
 import type { FormField } from '@/shared/ds';
 import { Frame } from './ClaimFrame';
+import { keepFirstTime, keepStep, wasOnDetails } from './setupMemory';
 import { useCheckSetup, useFinishSetup } from './useSetup';
 
 const TOO_MANY = 429;
 const PIN_TRIES = 5;
 const UNAUTHORIZED = 401;
 const NOT_FOUND = 404;
+const CONFLICT = 409;
+const UNPROCESSABLE = 422;
+const PHONE_SHORT_SIDE = 600;
 
 interface CodeDraft {
   setupCode: string;
@@ -25,7 +30,20 @@ interface ParentDraft {
   pin: string;
   deviceName: string;
   kind: string;
+  color: string;
+  timezone: string;
 }
+
+/**
+A phone is the one screen that is never a wall: its short side is under 600
+pixels whichever way it is held. A screen that cannot say (no size) stays Wall.
+*/
+function firstKind(): 'wall' | 'browser' {
+  const short = Math.min(screen.width, screen.height);
+  return short > 0 && short < PHONE_SHORT_SIDE ? 'browser' : 'wall';
+}
+
+const colors = personColours.map((color) => color.value);
 
 const kinds = [
   { value: 'wall', label: 'Wall' },
@@ -35,7 +53,7 @@ const kinds = [
 const digits = /^\d{4,8}$/;
 
 const codeFields: readonly FormField<CodeDraft>[] = [
-  { kind: 'text', key: 'setupCode', label: 'Setup code', isRequired: true },
+  { kind: 'text', key: 'setupCode', label: 'Setup code from the server log', isRequired: true },
 ];
 
 const newParentFields: readonly FormField<ParentDraft>[] = [
@@ -47,7 +65,22 @@ const newParentFields: readonly FormField<ParentDraft>[] = [
     description: '4 to 8 digits',
     isRequired: true,
     pattern: digits,
-    patternError: '4 to 8 digits',
+    patternError: 'Not 4 to 8 digits.',
+  },
+  {
+    kind: 'color',
+    key: 'color',
+    label: 'Your color',
+    isRequired: true,
+    swatches: colors,
+    pattern: /^#[\da-f]{6}$/,
+  },
+  {
+    kind: 'select',
+    key: 'timezone',
+    label: 'Time zone',
+    options: zoneNames,
+    isSearchable: true,
   },
   { kind: 'text', key: 'deviceName', label: 'Screen name', isRequired: true },
   { kind: 'select', key: 'kind', label: 'Kind', options: kinds },
@@ -60,14 +93,13 @@ const existingParentFields: readonly FormField<ParentDraft>[] = [
     label: 'Parent PIN',
     isRequired: true,
     pattern: digits,
-    patternError: '4 to 8 digits',
+    patternError: 'Not 4 to 8 digits.',
   },
   { kind: 'text', key: 'deviceName', label: 'Screen name', isRequired: true },
   { kind: 'select', key: 'kind', label: 'Kind', options: kinds },
 ];
 
-const DEAD_CODE =
-  'That code is used up. A new one prints in the server log, on the hour and when the server starts.';
+const DEAD_CODE = 'Code used up. A new one prints in the server log on the hour.';
 
 /**
 A refusal of the setup code in plain words. A 429 says how long to wait.
@@ -113,6 +145,7 @@ function Done({ session, name }: { session: Session; name: string }) {
   const [isGoing, setIsGoing] = useState(false);
   const go = (to: string) => {
     setIsGoing(true);
+    keepFirstTime(false);
     void adopt(session).then(() => navigate(to, { replace: true }));
   };
   return (
@@ -164,15 +197,33 @@ export function SetupFlow({ onBack }: { onBack: () => void }) {
   const finish = useFinishSetup();
   const [code, setCode] = useState<CodeDraft>({ setupCode: '' });
   const [next, setNext] = useState<SetupCheck['firstParent']>();
-  const [parent, setParent] = useState<ParentDraft>({
+  const [parent, setParent] = useState<ParentDraft>(() => ({
     name: '',
     pin: '',
     deviceName: '',
-    kind: 'wall',
-  });
+    kind: firstKind(),
+    color: personColours[0].value,
+    timezone: browserZone(),
+  }));
   const [done, setDone] = useState<Session>();
+  const [isResumed] = useState(wasOnDetails);
+  const isOnDetails = next !== undefined;
+  useEffect(() => {
+    keepStep(isOnDetails ? 'details' : undefined);
+  }, [isOnDetails]);
+  useEffect(
+    () => () => {
+      keepStep(undefined);
+    },
+    [],
+  );
   const [deadCode, setDeadCode] = useState(false);
   const [wrongPins, setWrongPins] = useState(0);
+  // What the server said no with. The code and the PIN ride in one request
+  // each: both writes are reset once they settle, so neither stays in the
+  // mutation cache, and only the refusal is kept here.
+  const [codeRefusal, setCodeRefusal] = useState<Error>();
+  const [refusal, setRefusal] = useState<Error>();
 
   if (done !== undefined) return <Done session={done} name={parent.deviceName} />;
 
@@ -196,9 +247,9 @@ export function SetupFlow({ onBack }: { onBack: () => void }) {
 
   if (next === undefined) {
     let error: string | undefined;
-    if (check.error instanceof ApiError && check.error.status === TOO_MANY)
-      error = waitWords(check.error);
-    else if (check.error) error = 'That code does not work.';
+    if (codeRefusal instanceof ApiError && codeRefusal.status === TOO_MANY)
+      error = waitWords(codeRefusal);
+    else if (codeRefusal) error = 'Wrong code.';
     return (
       <Frame foot={<Back onBack={onBack} />}>
         <Card>
@@ -208,9 +259,15 @@ export function SetupFlow({ onBack }: { onBack: () => void }) {
             onChange={setCode}
             onSubmit={(draft) => {
               if (check.isPending) return;
+              setCodeRefusal(undefined);
               check.mutate(draft.setupCode, {
                 onSuccess: (answer) => {
+                  check.reset();
                   setNext(answer.firstParent);
+                },
+                onError: (failed) => {
+                  check.reset();
+                  setCodeRefusal(failed);
                 },
               });
             }}
@@ -218,7 +275,9 @@ export function SetupFlow({ onBack }: { onBack: () => void }) {
             isBusy={check.isPending}
             error={error}
           >
-            <Text tone="quiet">It is in the server log.</Text>
+            {isResumed && !code.setupCode ? (
+              <Text tone="quiet">Type the setup code again.</Text>
+            ) : null}
           </Form>
         </Card>
       </Frame>
@@ -232,14 +291,20 @@ export function SetupFlow({ onBack }: { onBack: () => void }) {
   };
 
   let error: string | undefined;
-  if (finish.error instanceof ApiError)
-    error = finish.error.status === UNAUTHORIZED ? 'Wrong PIN.' : finish.error.message;
+  // A refusal about the color or the zone sits on that field; anything else is the form's.
+  let fieldErrors: Record<string, string> | undefined;
+  if (refusal instanceof ApiError) {
+    const { status, message } = refusal;
+    if (status === CONFLICT && /color/i.test(message)) fieldErrors = { color: message };
+    else if (status === UNPROCESSABLE && /zone/i.test(message)) fieldErrors = { timezone: message };
+    else error = status === UNAUTHORIZED ? 'Wrong PIN.' : message;
+  }
   return (
     <Frame
       foot={
         <Back
           onBack={() => {
-            finish.reset();
+            setRefusal(undefined);
             emptyCode();
             setNext(undefined);
           }}
@@ -250,24 +315,36 @@ export function SetupFlow({ onBack }: { onBack: () => void }) {
         <Form
           fields={next === 'new' ? newParentFields : existingParentFields}
           value={parent}
-          onChange={setParent}
+          onChange={(next) => {
+            // Changing the field that was refused clears what it said.
+            if (fieldErrors) setRefusal(undefined);
+            setParent(next);
+          }}
           onSubmit={(draft) => {
-            if (finish.isPending || finish.isSuccess) return;
+            if (finish.isPending) return;
+            setRefusal(undefined);
             finish.mutate(
               {
                 setupCode: code.setupCode,
-                ...(next === 'new' && { name: draft.name }),
+                ...(next === 'new' && {
+                  name: draft.name,
+                  color: draft.color,
+                  ...(draft.timezone !== '' && { timezone: draft.timezone }),
+                }),
                 pin: draft.pin,
                 deviceName: draft.deviceName,
                 kind: draft.kind === 'browser' ? 'browser' : 'wall',
               },
               {
                 onSuccess: (answer) => {
+                  finish.reset();
                   setParent((was) => ({ ...was, pin: '' }));
                   setCode({ setupCode: '' });
                   setDone(answer);
                 },
                 onError: (failed) => {
+                  finish.reset();
+                  setRefusal(failed);
                   setParent((was) => ({ ...was, pin: '' }));
                   const status = failed instanceof ApiError ? failed.status : 0;
                   const tries = status === UNAUTHORIZED ? wrongPins + 1 : wrongPins;
@@ -280,14 +357,15 @@ export function SetupFlow({ onBack }: { onBack: () => void }) {
                   emptyCode();
                   setDeadCode(true);
                   setNext(undefined);
-                  finish.reset();
+                  setRefusal(undefined);
                 },
               },
             );
           }}
           submitLabel="Set up"
-          isBusy={finish.isPending || finish.isSuccess}
+          isBusy={finish.isPending}
           error={error}
+          {...(fieldErrors && { fieldErrors })}
         />
       </Card>
     </Frame>

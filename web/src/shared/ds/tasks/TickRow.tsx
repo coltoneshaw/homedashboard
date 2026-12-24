@@ -1,5 +1,7 @@
 import { Checkbox, Group, Stack } from '@mantine/core';
 import type { ReactNode } from 'react';
+import { IconLock } from '@tabler/icons-react';
+import { Icon } from '../base/Icon';
 import { Text } from '../base/Text';
 import { pick } from '../internal/pick';
 import scale from '../layout/tileType.module.css';
@@ -29,6 +31,15 @@ interface TickRowProperties {
   Something at the far end of the row, such as a pill.
   */
   aside?: ReactNode;
+  /**
+  The tick means "include this", not "done": a ticked row is drawn as it is, not struck through, and the row is as tall as a wall touch.
+  */
+  isChoice?: boolean;
+  /**
+  The row is not this reader's to tick: it is drawn quiet with a small lock, cannot be pressed, and is still read. `lockedNote` says why ("Fi's job") and is part of its name.
+  */
+  isLocked?: boolean;
+  lockedNote?: string;
 }
 
 /**
@@ -43,15 +54,22 @@ export function TickRow({
   size = 'md',
   color,
   aside,
+  isChoice = false,
+  isLocked = false,
+  lockedNote,
 }: TickRowProperties) {
   return (
     <Checkbox.Card
       className={pick(classes, 'row')}
       checked={isDone}
-      onChange={onChange}
+      onChange={isLocked ? () => undefined : onChange}
       data-size={size}
+      {...(isLocked && { 'data-locked': true, 'aria-disabled': true, tabIndex: -1 })}
+      {...(isLocked && lockedNote && { 'aria-label': `${label}, ${lockedNote}` })}
+      {...(isChoice ? { 'data-choice': true } : {})}
     >
-      <Group wrap="nowrap" gap={size === 'lg' ? 'lg' : 'sm'}>
+      {/* The tick sits on the label's first line, however many lines it wraps to. */}
+      <Group wrap="nowrap" align="flex-start" gap={size === 'lg' ? 'lg' : 'sm'}>
         <Checkbox.Indicator size={size} {...(color ? { color } : {})} />
         <Stack gap={0} flex={1}>
           <Text
@@ -67,6 +85,7 @@ export function TickRow({
             </Text>
           ) : null}
         </Stack>
+        {isLocked ? <Icon of={IconLock} size="sm" tone="quiet" /> : null}
         {aside}
       </Group>
     </Checkbox.Card>

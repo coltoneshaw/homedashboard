@@ -58,7 +58,7 @@ for (const target of pages) {
   });
 }
 
-test('Money is reached through Pages at 390 px', async ({ page, asParent }, info) => {
+test('Money is reached through More at 390 px', async ({ page, asParent }, info) => {
   test.skip(info.project.name !== 'phone', 'the phone size only');
   expect(asParent).toBeUndefined();
   await page.goto('/today');
@@ -66,7 +66,7 @@ test('Money is reached through Pages at 390 px', async ({ page, asParent }, info
   const dock = page.getByRole('navigation', { name: 'Screens' });
   await expect(dock.getByRole('link', { name: 'Money' })).toHaveCount(0);
   await expect(dock.getByRole('button', { name: 'Done' })).toBeInViewport();
-  await dock.getByRole('button', { name: 'Pages' }).click();
+  await dock.getByRole('button', { name: /^More pages/ }).click();
   const money = page.getByRole('link', { name: 'Money' });
   await expect(money).toBeInViewport();
   await money.click();

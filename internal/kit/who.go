@@ -67,6 +67,10 @@ func ActFor(ctx context.Context, personID int64) error {
 	return home.ErrForbidden
 }
 
+// NotYours is the house's sentence for something that belongs to another
+// person: a to-do, a job or a get-ahead step. It names no one.
+const NotYours = "That one is someone else's."
+
 // The sentences DoneBy refuses with: the kit's own, so every module that
 // asks it answers the same way and none words them again.
 const (
@@ -78,6 +82,26 @@ const (
 // PeopleReader is what DoneBy asks about a named person. *store.DB is one.
 type PeopleReader interface {
 	PersonGet(ctx context.Context, id int64) (store.Person, error)
+}
+
+// ActivePerson reads one person and treats a person who is switched off as
+// gone: store.ErrNotFound (wrapped) when there is no such person or they are
+// not active, the person otherwise. Any other error is the database's. The
+// caller words its own refusal for ErrNotFound:
+//
+//	person, err := kit.ActivePerson(ctx, s.deps.DB, id)
+//	if errors.Is(err, store.ErrNotFound) {
+//		return nil, kit.Fail(ctx, s.deps.Log, kit.Invalid("That is not someone in the family."))
+//	}
+func ActivePerson(ctx context.Context, people PeopleReader, id int64) (store.Person, error) {
+	person, err := people.PersonGet(ctx, id)
+	if err != nil {
+		return store.Person{}, fmt.Errorf("kit: read person %d: %w", id, err)
+	}
+	if !person.Active {
+		return store.Person{}, fmt.Errorf("kit: person %d is not active: %w", id, store.ErrNotFound)
+	}
+	return person, nil
 }
 
 // DoneBy answers who to write down for something personID is said to have

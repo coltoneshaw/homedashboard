@@ -2,7 +2,7 @@
 
 The family's home dashboard: a wall screen in the living room, the same thing on phones and laptops, and an Admin for the parents. A Go API and a React UI shipped as one binary, with Postgres behind it.
 
-Product documents are under `docs/`: what it has to do (`requirements.md`), how the family uses it (`how-we-use-it.md`), the plan (`plan.md`) and the approved designs (`design/`).
+Product documents are under `docs/`: what it has to do (`requirements.md`), how the family uses it (`how-we-use-it.md`), the plan (`plan.md`) and the approved designs (`design/`). To run the wall on a screen (a Raspberry Pi, a tablet), see `docs/kiosk.md`.
 
 ## Stack
 
@@ -96,7 +96,7 @@ This is what CI runs and what has to pass before a push. It runs, in order: Go f
 | Task | Command |
 |---|---|
 | List every target | `make help` |
-| Sample data again, from scratch | `make seed SEED_ARGS="--reset"` (add `--theme everyday` to force the plain theme) |
+| Sample data again, from scratch | `make seed SEED_ARGS="--reset"` (add `--theme everyday` to force the plain theme). Restart the dev server after it: the reset rebuilds the schema under the running server |
 | Add a migration | create `internal/store/migrations/000NN_name.sql` with `-- +goose Up` / `-- +goose Down`, then `make migrate` |
 | Rebuild the dev database | `make db-recreate` (drops and recreates `DEV_DB` only, then migrates) |
 | Change an API shape | edit `internal/wire`, then `make types` and commit `web/src/lib/wire.ts` |
@@ -139,7 +139,7 @@ Environment only, read in `internal/config`:
 | `MIGRATE_ON_START` | `false` (`true` in `deploy/compose.yml`) | Apply pending migrations before serving |
 | `WAIT_FOR_MIGRATIONS` | `false` (`true` under `make dev`) | Wait for pending migrations to be applied instead of refusing to start |
 | `PIN_IDLE_TIMEOUT` | `5m` | A PIN session nobody has touched ends after this |
-| `PIN_MAX_AGE` | `30m` | A PIN session ends after this whatever happens |
+| `PIN_MAX_AGE` | `30m` | A kid's PIN session ends after this whatever happens; a parent's lasts 2 hours (`auth.ParentPinMaxAge`) |
 | `DRAIN_DELAY` | `0` | How long readiness answers 503 after SIGTERM before the listener closes, from `0` to `1m`. Behind an orchestrator or load balancer, set it long enough for the probe to fail and traffic to move (the Kubernetes manifests set `5s`) |
 | `SHUTDOWN_TIMEOUT` | `15s` | How long requests in flight get to finish after SIGTERM, from `1s` to `5m`. Readiness answers 503 for `DRAIN_DELAY` first, so keep the stop grace period (`stop_grace_period`, `terminationGracePeriodSeconds`) above both |
 | `APP_ENV` | `production` | `production`, `dev` or `test`. Only `dev` and `test` accept `CLOCK_FIXED` |
@@ -152,7 +152,7 @@ Environment only, read in `internal/config`:
 | `AUTH_SSO_GROUPS_HEADER` | `X-authentik-groups` | The header that carries the groups, separated by `\|` |
 | `AUTH_SSO_PARENT_GROUP` | `dashboard-parents` | Members of this group are parents |
 | `INTEGRATION_<KEY>_<NAME>` | none | A secret for an outside system: `INTEGRATION_HOME_ASSISTANT_TOKEN`. Admin, under Integrations, names the ones a module needs and has not been given. Secrets are only ever read from here (`docs/integrations.md`) |
-| `INTEGRATIONS_SEAL_KEY` | none | The key the permission a parent gives with OAuth (Google, YNAB) is sealed with before it is kept: 32 random bytes in base64, `openssl rand -base64 32`. Without it those cannot be connected. Changing it means everyone connects again |
+| `INTEGRATIONS_SEAL_KEY` | none | The key the permission a parent gives with OAuth (Google, YNAB), and every key a parent types in Admin, is sealed with before it is kept: 32 random bytes in base64, `openssl rand -base64 32`. Without it those cannot be connected or typed. Changing it means everyone connects again and every typed key is typed again |
 
 With `MIGRATE_ON_START=false` the server refuses to start against a schema with pending migrations, naming the fix, instead of failing later in whatever query first touches a missing column.
 
@@ -206,6 +206,7 @@ A worker (a person or an agent working beside others) picks a slot with one vari
 | Server | 8080 (main) or 8100 + slot | 8400 + N |
 | Vite | 5173 (main) or 5200 + slot | 5400 + N |
 | Browser test | the server's port + 1000 | 9400 + N |
+| Browser test, evening server (the Today journey's 19:30) | the browser test's port + 100 | 9500 + N |
 | Test server | compose project `homedashboard-test` on 5450, shared | `homedashboard-test-w<N>` on 5460 + N, the worker's own |
 
 ```bash
@@ -252,9 +253,17 @@ make mock                                  # the stand-in YNAB and Google Calend
 make run MOCK_YNAB=yes MOCK_GOOGLE=yes     # in another shell: the server, rerouted to them
 ```
 
-`MOCK_YNAB=yes` and `MOCK_GOOGLE=yes` set `MOCK_YNAB_URL` and `MOCK_GOOGLE_URL` for the server (`dev` and `dev-backend` take them too). Each is off unless set, and either can be used alone: `make mock-ynab` and `make mock-google` serve one. Then sign in as a parent and connect under Admin, Integrations: the stand-in's own sign-in page sends the browser straight back, and for Google asks whether you are Alex or Jo. A server with a variable set uses fixed made-up client ids and secrets, never the environment's, and refuses to start over a database that holds a real connection to that system. A connection made against a stand-in is never sent to the real system. `docs/integrations.md` has the rest.
+`MOCK_YNAB=yes` and `MOCK_GOOGLE=yes` set `MOCK_YNAB_URL` and `MOCK_GOOGLE_URL` (`MOCK_STRAVA_URL` is set by hand, to the address `make mock` serves) for the server (`dev` and `dev-backend` take them too). Each is off unless set, and either can be used alone: `make mock-ynab` and `make mock-google` serve one. Then sign in as a parent and connect under Admin, Integrations: the stand-in's own sign-in page sends the browser straight back, and for Google asks whether you are Alex or Jo. A server with a variable set uses fixed made-up client ids and secrets, never the environment's, and refuses to start over a database that holds a real connection to that system. A connection made against a stand-in is never sent to the real system. `docs/integrations.md` has the rest.
+
+The stand-in Immich (`MOCK_IMMICH_URL`) has three albums, so Admin's album picker has a list and a fit can be judged: Dashboard (nine pictures, evenly wide, tall and square), Nothing yet (none) and Weekend away (five, four of them portrait).
 
 The real accounts, with the real ids and secrets, live only on the deployed build. The staging build runs on these stand-ins and never holds a real account. A development database never holds one.
+
+## Browsers
+
+The wall is a web app and runs on old tablets as well as the Pi and the touch panel. It runs on Safari 14.1 (iPadOS 14.5) and Chrome 85 or newer, and looks its best on Safari 16.4 and Chrome 111. Between those, a few layouts that size themselves to their tile and a few colors fall back to plainer ones. An iPad stuck on iPadOS 12 or 13, and any browser older than the floor, shows "This browser is too old to show the wall." from `web/index.html` and `web/public/fallback.js` instead of a blank page.
+
+What sets the floor: the build's syntax (class fields and `??=`, Safari 14.1 and Chrome 85) and `web/src/lib/polyfills.ts`, which adds `toSorted`, `toReversed`, `toSpliced`, `findLast`, `findLastIndex`, `at` and `Object.hasOwn` where the browser lacks them. Before using another built-in newer than that floor, add it there with a test, or leave it out. These versions come from browser version tables, not from a test on an old device.
 
 ## Deploying
 
@@ -305,7 +314,7 @@ printf 'INTEGRATIONS_SEAL_KEY=%s\n' "$(openssl rand -base64 32)" > app.env
 chmod 600 app.env
 ```
 
-`INTEGRATIONS_SEAL_KEY` seals the refresh token a parent gives when they connect YNAB or Google. **It cannot be remade.** Lose it and every connection is made again; there is no rotation. Keep a copy in a password manager, apart from the database backup: a backup together with the key gives every refresh token to whoever holds both.
+`INTEGRATIONS_SEAL_KEY` seals the refresh token a parent gives when they connect YNAB or Google, and every key a parent types in Admin. **It cannot be remade.** Lose it and every connection is made again and every typed key typed again; there is no rotation. Keep a copy in a password manager, apart from the database backup: a backup holds the sealed keys, and together with the seal key gives every one of them to whoever holds both. A key in the environment still wins over a typed one.
 
 For a real connection, add its client id and secret to `app.env` as `INTEGRATION_<KEY>_<NAME>`, and register the redirect address with the system. The redirect is `PUBLIC_URL` plus the path below; Google accepts only `https` or `localhost`.
 
@@ -313,6 +322,8 @@ For a real connection, add its client id and secret to `app.env` as `INTEGRATION
 |---|---|---|
 | YNAB | `INTEGRATION_YNAB_CLIENT_ID`, `INTEGRATION_YNAB_CLIENT_SECRET` | `https://dashboard.example.com/api/v1/integrations/ynab/authorize/callback` |
 | Google Calendar | `INTEGRATION_GOOGLE_CALENDAR_CLIENT_ID`, `INTEGRATION_GOOGLE_CALENDAR_CLIENT_SECRET` | `https://dashboard.example.com/api/v1/integrations/google_calendar/authorize/callback` |
+
+Seerr (Movies) needs no redirect. Add `INTEGRATION_SEERR_API_KEY` to `app.env`: it is Seerr's one administrator key (Seerr, Settings, General), so treat it as the strongest secret in the file. Then type Seerr's address in Admin, Integrations, Seerr. Posters come through Seerr's image proxy, which needs no sign-in; turning on Enable Image Caching in Seerr (Settings, General) only makes Seerr keep them.
 
 `app.env` is optional: without a client id and secret the app starts and the connection shows "Needs setting up". Put it elsewhere with `APP_ENV_FILE` (relative to the compose file). `deploy/app.env.example` lists the names. Both files are git-ignored in a checkout and hold secrets: never commit them.
 
@@ -439,6 +450,22 @@ The stripping on the device route is not optional. Without it anyone who can rea
 A signed-in user is matched to a person by the "Sign-in name" set in Admin, under People. Members of `AUTH_SSO_PARENT_GROUP` are parents; anyone else takes the role of the person they are matched to, or a kid's when matched to nobody. A PIN still only works on an enrolled device, never over SSO alone.
 
 Use one `PUBLIC_URL`. A browser's cookies belong to the host it was enrolled on, so enroll each device on the route it will use.
+
+### Mealie (optional)
+
+Meals can read recipes from a Mealie server. The stack carries one, off by default: it only exists when you name its profile, so a household that does not want it gets no extra container or volume.
+
+```bash
+docker compose -f deploy/compose.yml --profile mealie up -d
+```
+
+Run it from the folder that holds `deploy/` (with the downloaded file, `-f compose.yml`). Use the same `--profile mealie` on every later `up`, `pull` and `down`; without it Compose leaves Mealie alone. The image is pinned by tag and digest and its data is the `mealie-data` volume (include it in your backups). The app reaches Mealie at `http://mealie:9000` over the compose network. Your browser reaches Mealie's own screens at `http://<host address>:9000`, or the port in `MEALIE_PORT` in `.env`. `.env` may also set `MEALIE_BASE_URL` (the address you open Mealie at, `http://localhost:9000` by default) and `MEALIE_TZ`. The port binds every interface of the host (`0.0.0.0`), like the app's own port, so any device on your home network can open it. Until you change the default login in step 1, any of them can sign in to Mealie as its administrator: do step 1 right after `up`. Sign-up is off (`ALLOW_SIGNUP` is `false`), so nobody can make an account of their own. Do not forward the port from your router. To keep it to the host itself, change the mapping in `compose.yml` to `"127.0.0.1:${MEALIE_PORT:-9000}:9000"` and reach Mealie over an SSH tunnel.
+
+1. Open `http://<host address>:9000` (Mealie's own screens) and sign in with the login Mealie ships with: email `changeme@example.com`, password `MyPassword`. Change both at once under the user menu, Profile. Then make a user in the household that holds the recipes.
+2. As that user, open the user menu, then Profile, then API Tokens. Name a token and copy it; Mealie shows it once.
+3. In Admin, open Mealie under Integrations, type `http://mealie:9000` as the address and paste the token. Or put the token in `app.env` as `INTEGRATION_MEALIE_API_TOKEN` (see `app.env.example`) and restart the app; the environment wins over a typed key.
+
+A Mealie you already run elsewhere works the same way: leave the profile off and type its address.
 
 ### Trying it with the stand-ins
 

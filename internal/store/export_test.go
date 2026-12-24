@@ -3,6 +3,8 @@ package store
 import (
 	"context"
 	"fmt"
+
+	"github.com/jackc/pgx/v5/pgconn"
 )
 
 // ExecForTest runs one statement straight against the pool. It exists for the
@@ -17,7 +19,7 @@ func (db *DB) ExecForTest(ctx context.Context, sql string, args ...any) error {
 }
 
 // RowsForTest runs a query whose columns are all text and returns its rows.
-// It exists for the schema test, which reads Postgres's own catalogue.
+// It exists for the schema test, which reads Postgres's own catalog.
 func (db *DB) RowsForTest(ctx context.Context, sql string, args ...any) ([][]string, error) {
 	rows, err := db.pool.Query(ctx, sql, args...)
 	if err != nil {
@@ -64,4 +66,13 @@ func (db *DB) PinSessionEndForPerson(ctx context.Context, personID int64) error 
 // PinThrottleClear is PinThrottleClearTx in its own transaction, for the tests.
 func (db *DB) PinThrottleClear(ctx context.Context) error {
 	return db.InTx(ctx, func(tx Tx) error { return db.PinThrottleClearTx(ctx, tx) })
+}
+
+// MapDriverError runs pgErr on what the driver could answer: a Postgres
+// error with the given SQLSTATE (when code is not empty), or a plain one.
+func MapDriverError(ctx context.Context, code string, plain error) error {
+	if code == "" {
+		return pgErr(ctx, plain)
+	}
+	return pgErr(ctx, &pgconn.PgError{Code: code, Message: "canceling statement due to user request"})
 }

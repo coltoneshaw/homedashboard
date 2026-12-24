@@ -1,0 +1,107 @@
+/* The month takes the room its tile has; every week gets the same share of it. */
+.root {
+  display: flex;
+  flex-direction: column;
+  gap: var(--mantine-spacing-xs);
+  flex: 1 1 0;
+  min-height: 0;
+  height: 100%;
+}
+
+.weekdays {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: var(--mantine-spacing-xs);
+}
+
+.grid {
+  display: grid;
+  flex: 1 1 0;
+  min-height: 0;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  grid-template-rows: repeat(var(--weeks), minmax(calc(var(--mantine-spacing-xl) * 2), 1fr));
+  gap: var(--mantine-spacing-xs);
+}
+
+.day {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: calc(var(--mantine-spacing-xs) / 2);
+  min-width: 0;
+  min-height: 0;
+  padding: var(--mantine-spacing-xs);
+  border-top: var(--wall-border-width) solid var(--wall-lane);
+  container-type: inline-size;
+}
+
+.head {
+  display: flex;
+  align-items: center;
+  gap: var(--mantine-spacing-xs);
+  min-width: 0;
+}
+
+/* "+2 more" sits at the end of the number's line, never in an event's place. */
+.more {
+  margin-inline-start: auto;
+  white-space: nowrap;
+}
+
+/* Today's number in a dark ring, in the household's day. */
+.day[data-today] .number {
+  display: inline-grid;
+  place-items: center;
+  min-width: 1.6em;
+  height: 1.6em;
+  border-radius: 50%;
+  background: var(--wall-text);
+  color: var(--wall-surface);
+}
+
+.lines {
+  display: flex;
+  flex-direction: column;
+  gap: calc(var(--mantine-spacing-xs) / 2);
+  flex: 1 1 0;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.list {
+  max-width: calc(var(--mantine-spacing-xl) * 11);
+  max-height: 50vh;
+  overflow-y: auto;
+}
+
+/* A phone's narrow day: the count gives way, the day's list has it all. */
+@container (max-width: 5em) {
+  .more {
+    display: none;
+  }
+
+  /* Each line is a dot: they sit side by side, as many as the day holds. */
+  .lines {
+    flex-flow: row wrap;
+    align-content: flex-start;
+  }
+}
+
+/* A day that adds: its empty space is a button behind its number and lines, which stay pressable above it. */
+.add {
+  position: absolute;
+  inset: 0;
+}
+
+.day[data-adds] .head,
+.day[data-adds] .lines > * {
+  position: relative;
+}
+
+.day[data-adds] .lines {
+  pointer-events: none;
+}
+
+.day[data-adds] .lines > * {
+  pointer-events: auto;
+}

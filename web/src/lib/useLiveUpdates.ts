@@ -1,6 +1,7 @@
 import { useQueryClient } from '@tanstack/react-query';
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
 import { API_PREFIX } from './api';
+import { markStreamDown, markStreamUp } from './liveState';
 import { askServerVersion, noteServerVersion } from './newVersion';
 import type { LiveChange, LiveHello } from './wire';
 
@@ -42,21 +43,47 @@ silent past three pings is opened again too. Waking also asks
 the server's version, for a screen that slept through the stream's word.
 It is not opened for a browser nobody has enrolled, and is opened when that
 browser is, after a claim finishes.
+
+The server sends each connection only the events its reader may know of
+(a parents-only notice goes to a parent's connection alone), and decides
+the reader when the stream opens. So `reader`, who the screen is (its
+session's kind and person, from the shell), reopens the stream once when it
+changes: a parent who signs in starts hearing what is for parents, and the
+screen stops hearing it when they sign out or their PIN runs out. Unknown
+(the session not yet answered) keeps whatever stream is open. A parent's PIN
+sent with one write changes no session and never reopens the stream, except at a
+bare screen, where the pad signs that parent in and the stream reopens for them.
 */
-export function useLiveUpdates(isEnrolled = true) {
+export function useLiveUpdates(isEnrolled = true, reader?: string) {
   const client = useQueryClient();
+  const reopen = useRef<() => void>(undefined);
+  const lastReader = useRef(reader);
+  useEffect(() => {
+    if (reader === undefined) return;
+    const was = lastReader.current;
+    lastReader.current = reader;
+    if (was !== undefined && was !== reader) reopen.current?.();
+  }, [reader]);
   useEffect(() => {
     if (!isEnrolled || typeof EventSource === 'undefined') return;
     let stream: EventSource | undefined;
     let retry: ReturnType<typeof setTimeout> | undefined;
     let wait = RETRY_FIRST;
     let hasConnected = false;
+    // A stream opened for a new reader: its first hello needs no refetch,
+    // because signing in or out has just fetched everything as that reader.
+    let isNewReader = false;
     let heardAt = Date.now();
     const heard = () => {
       heardAt = Date.now();
     };
-    const onHello = (event: Event) => {
+    // Anything the server sent proves the stream is up.
+    const alive = () => {
       heard();
+      markStreamUp();
+    };
+    const onHello = (event: Event) => {
+      alive();
       wait = RETRY_FIRST;
       if (event instanceof MessageEvent && typeof event.data === 'string') {
         try {
@@ -66,16 +93,20 @@ export function useLiveUpdates(isEnrolled = true) {
           // A hello without a version says nothing about one.
         }
       }
-      if (hasConnected) void client.invalidateQueries();
+      if (hasConnected && !isNewReader) void client.invalidateQueries();
       hasConnected = true;
+      isNewReader = false;
     };
     const onChange = (event: MessageEvent) => {
-      heard();
+      alive();
       for (const topic of topicsOf(event.data)) {
         void client.invalidateQueries({ queryKey: [topic] });
       }
     };
     const onError = () => {
+      markStreamDown(Date.now());
+      // A new reader's stream that fails before its hello has missed things.
+      isNewReader = false;
       if (retry !== undefined || stream?.readyState !== CLOSED) return;
       // Between half the wait and all of it, so screens that lost the same
       // server do not all come back in the same instant.
@@ -87,7 +118,7 @@ export function useLiveUpdates(isEnrolled = true) {
       stream.removeEventListener('hello', onHello);
       stream.removeEventListener('change', onChange);
       stream.removeEventListener('error', onError);
-      stream.removeEventListener('ping', heard);
+      stream.removeEventListener('ping', alive);
       stream.close();
       stream = undefined;
     };
@@ -99,7 +130,7 @@ export function useLiveUpdates(isEnrolled = true) {
       stream.addEventListener('hello', onHello);
       stream.addEventListener('change', onChange);
       stream.addEventListener('error', onError);
-      stream.addEventListener('ping', heard);
+      stream.addEventListener('ping', alive);
       heard();
     }
     const isSilent = () => Date.now() - heardAt > SILENT_FOR;
@@ -107,12 +138,22 @@ export function useLiveUpdates(isEnrolled = true) {
       if (document.visibilityState === 'hidden') return;
       void askServerVersion();
       if (retry === undefined && stream?.readyState !== CLOSED && !isSilent()) return;
+      if (isSilent()) markStreamDown(heardAt + SILENT_FOR);
       wait = RETRY_FIRST;
+      open();
+    };
+    // A new reader gets a stream of its own, at once. One already waiting to
+    // be opened again will be opened as the new reader, so it keeps its wait.
+    reopen.current = () => {
+      if (retry !== undefined) return;
+      isNewReader = true;
       open();
     };
     open();
     const watch = setInterval(() => {
-      if (retry === undefined && isSilent()) open();
+      if (retry !== undefined || !isSilent()) return;
+      markStreamDown(heardAt + SILENT_FOR);
+      open();
     }, 20_000);
     document.addEventListener('visibilitychange', onWake);
     addEventListener('focus', onWake);
@@ -124,6 +165,8 @@ export function useLiveUpdates(isEnrolled = true) {
       clearInterval(watch);
       clearTimeout(retry);
       shut();
+      markStreamUp();
+      reopen.current = undefined;
     };
   }, [client, isEnrolled]);
 }

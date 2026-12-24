@@ -21,8 +21,11 @@ import {
   surfaces,
   todayMarkMaxPx,
   todayMarkThickPx,
+  pressPx,
   touchPx,
+  boardRowLeastPx,
 } from './tokens';
+import { dateBandOf } from './presets';
 
 /**
 Arranging's sizes and soft shadows, the same with a theme and without.
@@ -54,6 +57,8 @@ export const wallVariables: CSSVariablesResolver = (theme) => {
         '--wall-active': 'var(--mantine-primary-color-filled)',
         '--wall-border-width': rem(borderPx),
         '--wall-touch': rem(touchPx),
+        '--wall-press': rem(pressPx),
+        '--wall-row-least': rem(boardRowLeastPx),
         '--wall-focus-ring': rem(focusRingPx),
         ...arranging,
       },
@@ -62,6 +67,7 @@ export const wallVariables: CSSVariablesResolver = (theme) => {
     };
   }
   const { light, dark } = surfaces;
+  const dateBand = dateBandOf(preset);
   return {
     variables: {
       '--wall-root-font-size': rootFontSize,
@@ -76,6 +82,8 @@ export const wallVariables: CSSVariablesResolver = (theme) => {
       '--wall-bar-thick': `${barThickPx}px`,
       '--wall-today-thick': `${todayMarkThickPx}px`,
       '--wall-touch': rem(touchPx),
+      '--wall-press': rem(pressPx),
+      '--wall-row-least': rem(boardRowLeastPx),
       '--wall-focus-ring': rem(focusRingPx),
       '--wall-type-page-title': rem(phoneTypePx.pageTitle),
       '--wall-type-item-name': rem(phoneTypePx.itemName),
@@ -84,6 +92,8 @@ export const wallVariables: CSSVariablesResolver = (theme) => {
       '--wall-type-label': rem(phoneTypePx.label),
       '--wall-on-fill': surfaces.onFill,
       '--wall-on-fill-dimmed': ink[4],
+      '--wall-attention-on-fill': surfaces.attention.onFill,
+      '--wall-attention-on-night': surfaces.attention.onNight,
       '--wall-on-fill-empty': chalk[0],
       '--wall-now': surfaces.now,
       '--wall-font-display': fonts.display,
@@ -96,7 +106,11 @@ export const wallVariables: CSSVariablesResolver = (theme) => {
       '--mantine-color-default-color': light.text,
       '--mantine-color-default-border': light.border,
       '--wall-text': light.text,
+      '--mantine-color-attention': surfaces.attention.light,
+      '--wall-attention': surfaces.attention.light,
       '--wall-dimmed': light.dimmed,
+      '--wall-done-surface': light.done.surface,
+      '--wall-done-text': light.done.text,
       '--wall-surface': light.surface,
       '--wall-lane': preset.ground,
       '--wall-border': light.border,
@@ -112,6 +126,7 @@ export const wallVariables: CSSVariablesResolver = (theme) => {
       '--wall-active': preset.active[ACTIVE_SHADE.light],
       '--wall-daylight-night': daylightNight.light,
       '--wall-daylight-day': preset.primary[FILL_SHADE],
+      '--wall-date': dateBand.light,
     },
     dark: {
       '--mantine-color-body': dark.ground,
@@ -121,7 +136,11 @@ export const wallVariables: CSSVariablesResolver = (theme) => {
       '--mantine-color-default-color': dark.text,
       '--mantine-color-default-border': dark.border,
       '--wall-text': dark.text,
+      '--mantine-color-attention': surfaces.attention.dark,
+      '--wall-attention': surfaces.attention.dark,
       '--wall-dimmed': dark.dimmed,
+      '--wall-done-surface': dark.done.surface,
+      '--wall-done-text': dark.done.text,
       '--wall-surface': dark.surface,
       '--wall-lane': dark.lane,
       '--wall-border': dark.border,
@@ -137,6 +156,7 @@ export const wallVariables: CSSVariablesResolver = (theme) => {
       '--wall-active': preset.active[ACTIVE_SHADE.dark],
       '--wall-daylight-night': daylightNight.dark,
       '--wall-daylight-day': chalk[FILL_SHADE],
+      '--wall-date': dateBand.dark,
     },
   };
 };

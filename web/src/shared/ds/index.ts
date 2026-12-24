@@ -18,7 +18,9 @@ export { Button } from './base/Button';
 export { Callout } from './base/Callout';
 export { DataTable } from './base/DataTable';
 export { ConfirmDialog, Dialog } from './base/Dialog';
+export { presetOfLook, presetOfTheme } from './theme/customPreset';
 export { Expander } from './base/Expander';
+export { lookColors, shadesOf } from './theme/lookColors';
 export { Filters } from './base/Filters';
 export type { FilterField } from './base/Filters';
 export { SidePanel } from './base/SidePanel';
@@ -37,8 +39,9 @@ export { NumbersHiddenContext, useIsNumbersHidden } from './base/numbersHidden';
 // Lists: the rows of a list tile, and how many fit.
 export { ListRow } from './lists/ListRow';
 export { RowList } from './lists/RowList';
+export { FitList } from './lists/FitList';
 export { rowsForSize } from './lists/rowsForSize';
-export { countOf } from './lists/countOf';
+export { countOf } from '@/lib/words';
 export { CategoryBars } from './lists/CategoryBars';
 
 // Navigation: choosing a view and stepping through time in a page header.
@@ -52,12 +55,16 @@ export { Sheet } from './layout/Sheet';
 export { holdArranging } from './layout/arranging';
 export { DayStrip } from './layout/DayStrip';
 export type { DayStripBar, DayStripTone } from './layout/DayStrip';
+export { ThemePreview } from './layout/ThemePreview';
 export { Tile } from './layout/Tile';
 export { TileFrameContext } from './layout/tileFrame';
 export type { TileFrame } from './layout/tileFrame';
 export { everySize, tileSpan } from './layout/tileSize';
 export type { TileSize } from './layout/tileSize';
+export { PageDots } from './layout/PageDots';
 export { TileGrid } from './layout/TileGrid';
+export { claimRows, FIT_QUERY, packPlaces, pagesOf, rowsFor, rowsShown } from './layout/boardFit';
+export type { Room, Shape } from './layout/boardFit';
 export { Dock } from './layout/Dock';
 export type { DockItem } from './layout/Dock';
 export { Notice } from './layout/Notice';
@@ -82,9 +89,12 @@ export { TickRow } from './tasks/TickRow';
 // Calendar.
 export { ComingUp } from './calendar/ComingUp';
 export { DaySchedule } from './calendar/DaySchedule';
+export type { DateKind } from './calendar/EventLine';
 export { MonthGrid } from './calendar/MonthGrid';
 export { RollingGrid } from './calendar/RollingGrid';
 export { SpendCalendar } from './calendar/SpendCalendar';
+export { StepNav } from './calendar/StepNav';
+export { WeekAgenda } from './calendar/WeekAgenda';
 export { WeekAhead } from './calendar/WeekAhead';
 export { WeekStrip } from './calendar/WeekStrip';
 

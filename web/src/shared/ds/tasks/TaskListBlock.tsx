@@ -1,11 +1,9 @@
-import { Stack } from '@mantine/core';
+import type { ReactNode } from 'react';
 import { Badge } from '../base/Badge';
+import { Callout } from '../base/Callout';
 import { Text } from '../base/Text';
-import { pick } from '../internal/pick';
-import { MoreLine } from '../layout/MoreLine';
+import { FitList } from '../lists/FitList';
 import { Tile } from '../layout/Tile';
-import { useFitting } from '../layout/useFitting';
-import fit from '../layout/fit.module.css';
 import { TickRow } from './TickRow';
 
 interface ListTask {
@@ -28,6 +26,10 @@ interface ListTask {
   */
   stars?: number;
   isDone: boolean;
+  /**
+  The row is not this reader's to change: drawn with the small lock and not pressable.
+  */
+  isLocked?: boolean;
 }
 
 interface TaskListBlockProperties {
@@ -41,16 +43,33 @@ interface TaskListBlockProperties {
   Opens the list full screen.
   */
   onOpen?: () => void;
+  /**
+  Small controls at the end of the label row, such as an add button.
+  */
+  actions?: ReactNode;
+  /**
+  What the server said when a tick was refused, shown above the list.
+  */
+  error?: string | undefined;
 }
 
-const copy = {
+// Up for grabs has no hint: "Anyone" beside it read as a filter or a person.
+const copy: Record<
+  'get-ahead' | 'grabs',
+  { label: string; hint?: string; empty: string; noun: string }
+> = {
   'get-ahead': {
     label: 'Get ahead',
     hint: 'For the days ahead',
     empty: 'Nothing to get ahead on.',
+    noun: 'things to get ahead on',
   },
-  grabs: { label: 'Up for grabs', hint: 'Anyone', empty: 'Nothing up for grabs.' },
-} as const;
+  grabs: {
+    label: 'Up for grabs',
+    empty: 'Nothing up for grabs',
+    noun: 'jobs up for grabs',
+  },
+};
 
 /**
 The second line of a row: who did it or what it is for, otherwise when it is due.
@@ -67,38 +86,56 @@ A short list of things for whoever gets to them. "Get ahead" is prep for a
 coming day. "Up for grabs" is jobs with no owner: ticking one asks who did
 it, and they take the credit.
 */
-export function TaskListBlock({ kind, tasks, onToggle, onOpen }: TaskListBlockProperties) {
-  const { label, hint, empty } = copy[kind];
-  const { ref, shown } = useFitting<HTMLDivElement>(
-    1,
-    tasks.map((task) => `${task.id}:${task.detail ?? task.due ?? ''}`).join('|'),
-  );
-  const count = shown ?? tasks.length;
+export function TaskListBlock({
+  kind,
+  tasks,
+  onToggle,
+  onOpen,
+  actions,
+  error,
+}: TaskListBlockProperties) {
+  const { label, hint, empty, noun } = copy[kind];
   return (
     <Tile
       label={label}
-      hint={hint}
+      {...(hint === undefined ? {} : { hint })}
       tone={kind === 'get-ahead' ? 'sun' : 'plain'}
       {...(onOpen ? { onOpen } : {})}
+      {...(actions ? { actions } : {})}
     >
+      {error ? (
+        <Callout kind="error" title="Could not tick it">
+          {error}
+        </Callout>
+      ) : null}
       {tasks.length === 0 ? <Text tone="quiet">{empty}</Text> : null}
-      <Stack gap="xs" ref={ref} className={pick(fit, 'room')}>
-        {tasks.slice(0, count).map((task) => (
+      <FitList
+        label={label}
+        noun={noun}
+        items={tasks}
+        keyOf={(task) => task.id}
+        signature={tasks
+          .map((task) => `${task.detail ?? task.due ?? ''}${task.isLocked ? ':locked' : ''}`)
+          .join('|')}
+        {...(onOpen ? { onMore: onOpen } : {})}
+      >
+        {(task) => (
           <TickRow
-            key={task.id}
             label={task.title}
             isDone={task.isDone}
             onChange={(isDone) => {
               onToggle(task.id, isDone);
             }}
+            {...(task.isLocked && { isLocked: true })}
             {...detailOf(task)}
-            {...(task.stars ? { aside: <Badge tone="family">{`${task.stars} ★`}</Badge> } : {})}
+            {...(task.stars
+              ? {
+                  aside: <Badge tone={task.isDone ? 'plain' : 'family'}>{`${task.stars} ★`}</Badge>,
+                }
+              : {})}
           />
-        ))}
-        {count < tasks.length ? (
-          <MoreLine count={tasks.length - count} {...(onOpen ? { onOpen } : {})} />
-        ) : null}
-      </Stack>
+        )}
+      </FitList>
     </Tile>
   );
 }

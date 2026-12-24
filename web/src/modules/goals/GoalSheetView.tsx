@@ -1,17 +1,36 @@
 import { useState } from 'react';
 import type { SheetProperties } from '@/shared/board';
-import { useFamily } from '@/shared/board';
+import { useFamily, useNow, useShouldShowParentButtons } from '@/shared/board';
 import { Callout, Notice } from '@/shared/ds';
 import { QueryState } from '@/shared/ui/QueryState';
-import type { GoalDetail, GoalEntry } from '@/lib/wire';
-import { shortDay } from '@/lib/dates';
+import type { GoalDetail, GoalEntry, GoalStep, GoalType } from '@/lib/wire';
+import { addDays, shortDay } from '@/lib/dates';
 import { useChangeGoal } from './api/useChangeGoal';
 import { useGoalEntries } from './api/useGoalEntries';
 import { useGoalSeries } from './api/useGoalSeries';
+import { useGoalTypes } from './api/useGoalTypes';
+import { useTickGoalStep } from './api/useTickGoalStep';
 import { EndGoalDialog } from './forms/EndGoalDialog';
 import { GoalFormDialog } from './forms/GoalFormDialog';
 import { GoalSheet, GoalSheetBody } from './parts/GoalSheet';
 import { LogButton } from './parts/LogButton';
+import { shouldShowGoalEdits } from './parts/goalEdits';
+import { trackOrBare } from './parts/trackOf';
+import { counted, inUnits } from './oneGoal/goalFacts';
+import { YearSection } from './oneGoal/YearSection';
+import { SkipsTile } from './skips/SkipsTile';
+
+/**
+The most days of entries the server answers for at once.
+*/
+const MOST_DAYS = 399;
+
+/**
+The later of a day that may be missing and another.
+*/
+function laterOf(first: string | undefined, second: string): string {
+  return first !== undefined && first > second ? first : second;
+}
 
 /**
 What was logged, as a line: the note when there is one, else the amount. Money
@@ -21,8 +40,18 @@ function entryText(entry: GoalEntry, goal: GoalDetail): string {
   if (entry.note) return entry.note;
   if (entry.stepId !== undefined) return 'Ticked a step';
   if (goal.unit.kind === 'money') return 'Logged';
-  const amount = entry.valueMilli / 1000;
-  return goal.unit.label ? `${goal.unit.label}: ${amount}` : `Logged ${amount}`;
+  const amount = inUnits(entry.valueMilli, goal.unit.decimals);
+  return goal.unit.label
+    ? `Logged ${counted(Number(amount), goal.unit.label)}`
+    : `Logged ${amount}`;
+}
+
+/**
+The plain words for a kind of goal, from the same list the add form names the kinds from.
+*/
+function blurbOf(types: readonly GoalType[] | undefined, key: string): string | undefined {
+  const words = types?.find((type) => type.key === key)?.blurb;
+  return words === '' ? undefined : words;
 }
 
 /**
@@ -34,10 +63,17 @@ export function GoalSheetView({ subject, onClose }: SheetProperties) {
   const asked = subject === undefined || subject === '' ? undefined : Number(subject);
   const id = asked !== undefined && Number.isSafeInteger(asked) ? asked : undefined;
   const series = useGoalSeries(id);
-  const entries = useGoalEntries(series.data?.id);
+  const types = useGoalTypes();
+  const { today } = useNow();
+  // Everything since the goal began (the server takes at most 400 days), not just today.
+  const from = laterOf(series.data?.startOn, addDays(today, -MOST_DAYS));
+  // A goal that has not begun has nothing before its start; the server refuses a range that ends before it starts.
+  const entries = useGoalEntries(series.data?.id, { from, to: laterOf(today, from) });
   const { people } = useFamily();
   const shown = series.data;
   const reopen = useChangeGoal();
+  const tickStep = useTickGoalStep();
+  const isShowingParentButtons = useShouldShowParentButtons();
   const [open, setOpen] = useState<'edit' | 'end' | undefined>(undefined);
   const stop = () => {
     setOpen(undefined);
@@ -56,12 +92,20 @@ export function GoalSheetView({ subject, onClose }: SheetProperties) {
           {(goal) => (
             <QueryState query={entries} errorTitle="Could not load what was logged">
               {(list) => {
-                const [track] = goal.tracks;
-                if (!track)
-                  return <Notice kind="empty" title="Nothing to show for this goal yet" />;
+                const track = trackOrBare(goal, undefined);
+                const kind = blurbOf(types.data?.types, goal.typeKey);
                 return (
                   <GoalSheetBody
-                    {...(goal.can.canManage && {
+                    {...(kind && { about: kind })}
+                    {...(goal.state !== 'closed' &&
+                      track.can.canLog && {
+                        onTick: (step: GoalStep) => {
+                          if (tickStep.isPending) return;
+                          tickStep.mutate({ id: goal.id, stepId: step.id, isDone: true });
+                        },
+                        isGateTickable: shouldShowGoalEdits(goal.can, isShowingParentButtons),
+                      })}
+                    {...(shouldShowGoalEdits(goal.can, isShowingParentButtons) && {
                       ...(goal.state !== 'closed' && {
                         onEdit: () => {
                           setOpen('edit');
@@ -78,17 +122,26 @@ export function GoalSheetView({ subject, onClose }: SheetProperties) {
                               },
                             }
                           : {
-                              label: 'Close goal',
+                              label: 'End goal',
                               run: () => {
                                 setOpen('end');
                               },
                             },
                     })}
+                    more={
+                      <SkipsTile
+                        goal={goal}
+                        isManaged={shouldShowGoalEdits(goal.can, isShowingParentButtons)}
+                      />
+                    }
+                    year={<YearSection seriesId={goal.seriesId} />}
                     log={<LogButton goal={goal} track={track} />}
                     goal={{
                       goal,
                       track,
+                      ...(goal.steps.length > 0 && { steps: goal.steps }),
                       owners: people.filter((person) => goal.ownerIds.includes(person.id)),
+                      helpers: people.filter((person) => goal.supportIds.includes(person.id)),
                       ...(goal.why && { why: goal.why }),
                       ...(goal.dueOn && { due: shortDay(goal.dueOn) }),
                       history: track.series
@@ -119,7 +172,12 @@ export function GoalSheetView({ subject, onClose }: SheetProperties) {
       ) : null}
       {shown ? (
         <>
-          <GoalFormDialog goal={shown} isOpen={open === 'edit'} onClose={stop} />
+          <GoalFormDialog
+            goal={shown}
+            isOpen={open === 'edit'}
+            onClose={stop}
+            onDeleted={onClose}
+          />
           <EndGoalDialog goal={shown} isOpen={open === 'end'} onClose={stop} />
         </>
       ) : null}

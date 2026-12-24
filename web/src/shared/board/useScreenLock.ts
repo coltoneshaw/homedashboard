@@ -4,7 +4,8 @@ import { api } from '@/lib/api';
 import { holdLock } from '@/lib/lock';
 import { qk } from '@/lib/queryKeys';
 import type { Finish } from '@/lib/lock';
-import { forgetWhatAParentWasSent, useSession } from './useSession';
+import { startLeaving } from './leaving';
+import { forgetWhatTheyWereSent, useSession } from './useSession';
 
 /**
 Signs whoever tapped their PIN out again, and fetches everything again as
@@ -16,8 +17,18 @@ export function useLeave() {
     await api('DELETE /session/pin');
     // Who the screen is now comes first: what may be done on it hangs on that.
     client.setQueryData(qk.session.all(), await api('GET /session'));
-    await forgetWhatAParentWasSent(client);
+    forgetWhatTheyWereSent(client);
   };
+}
+
+/**
+Signs whoever is on the screen out, for sure (`startLeaving`): the screen
+is a bare wall at once, and the sign-out is asked again until the server
+confirms it or says nobody is signed in.
+*/
+export function useLeaveForSure() {
+  const client = useQueryClient();
+  return () => startLeaving(client);
 }
 
 /**

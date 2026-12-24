@@ -15,6 +15,7 @@ package home
 import (
 	"context"
 	"errors"
+	"fmt"
 	"log/slog"
 	"time"
 
@@ -65,7 +66,7 @@ var ErrForbidden = errors.New("home: forbidden")
 
 // Refused is a domain "no" with a sentence for the person at the screen.
 // Handlers answer 409 with Msg.
-type Refused struct{ Msg string } //nolint:errname // the build contract fixes the name: every feature returns home.Refused
+type Refused struct{ Msg, Type string } //nolint:errname // the build contract fixes the name: every feature returns home.Refused
 
 // Error is the sentence.
 func (r Refused) Error() string { return r.Msg }
@@ -76,6 +77,10 @@ type Sources struct {
 	// Integrations are the outside systems the modules declared, each with
 	// the id of its module.
 	Integrations []Integration
+	// Watchers are the services that want to hear when an integration of
+	// their module changes, each with the id of its module. They are not
+	// behind the module's switch.
+	Watchers []ModuleWatcher
 	// GoalOffers are the things modules offer as goals, each with the id of
 	// its module.
 	GoalOffers []GoalOffer
@@ -85,15 +90,18 @@ type Sources struct {
 	// Todos are the to-do sources: chores, tasks, meals, goals.
 	Todos []TodoSource
 	// TodoModule says which module a to-do source belongs to, by the
-	// source's key, for the modules a parent can switch off. Switched off,
-	// the module's to-dos leave everyone's list. A source that is not here
-	// is always listed.
+	// source's key, for the modules a parent can switch off. It names the
+	// topics a tick touches; the switch itself is read by the gate
+	// internal/modules puts on every source.
 	TodoModule map[string]string
 	// DayTopics are the topics the services that implement DayBound named,
 	// each once, in module order. The midnight refresh tells them all.
 	DayTopics []string
 	// Events is the calendar.
 	Events EventSource
+	// Day is the calendar read for one day, with whether anything was kept
+	// back from the reader. Nil when no module offers it.
+	Day DaySource
 	// Contributors add dates to the calendar from other features, in this
 	// order: chores (travel), goals (plans and look-forward dates), year
 	// (protected dates).
@@ -149,6 +157,16 @@ type Todo struct {
 	// Stars is what ticking it earns.
 	Stars int
 	Note  string
+	// DueOn is the day it is due, where the source has one; nil when it has
+	// none (a monthly chore, a weekly chore with no weekday, a goal's tick).
+	DueOn *dates.Date
+	// GivenBy is the person who gave it to PersonID, where the source records
+	// one and it was not the person themselves; zero otherwise.
+	GivenBy int64
+	// DoneAt and DoneBy are when a done to-do was ticked and by whom, where
+	// the source records them; nil and zero otherwise.
+	DoneAt *time.Time
+	DoneBy int64
 	// DayPart is DayPartMorning, DayPartAnytime or DayPartEvening.
 	DayPart int
 	// Order is the source's own order within a person and day part.
@@ -170,8 +188,12 @@ type TodoSource interface {
 	Todos(ctx context.Context, q TodoQuery) ([]Todo, error)
 	// SetDone ticks or un-ticks one todo and publishes the source's own
 	// event. An unknown id is store.ErrNotFound; a rule that says no is a
-	// Refused.
-	SetDone(ctx context.Context, id string, on dates.Date, done bool, by auth.Principal) (TodoChange, error)
+	// Refused. forID is the person the tick is for when a parent ticks on
+	// another person's page, and zero when nobody is named: the source
+	// credits them (stars, goal entry) and records the signed-in person as
+	// who tapped. The route has already refused a forID the reader may not
+	// name; the source refuses one that is not on the todo.
+	SetDone(ctx context.Context, id string, on dates.Date, done bool, by auth.Principal, forID int64) (TodoChange, error)
 }
 
 // Event is one thing on the calendar, already expanded from any repeat.
@@ -216,6 +238,16 @@ type EventFeed struct {
 // viewer, merged with every contributor and sorted by start.
 type EventSource interface {
 	Events(ctx context.Context, from, to dates.Date, viewer auth.Principal) ([]Event, error)
+}
+
+// DaySource is the calendar for one day, for a screen that must say when
+// something was left out for the reader (kit.Sight's Kept).
+type DaySource interface {
+	// DayEvents is what Events gives for the one day, and kept is true when
+	// a calendar the reader may not see was left out of it. The events are
+	// the ones that overlap the day, so one that began yesterday or ends
+	// tomorrow is in.
+	DayEvents(ctx context.Context, on dates.Date, viewer auth.Principal) (events []Event, kept bool, err error)
 }
 
 // DateContributor is a feature that puts dates on the calendar without
@@ -275,7 +307,9 @@ type Dinner struct {
 	ServeTime               dates.TimeOfDay
 	DurationMin             int
 	// RecipeID is zero when the dinner has no recipe.
-	RecipeID     int64
+	RecipeID int64
+	// CookPersonID is who cooks it, zero when nobody is named.
+	CookPersonID int64
 	TagText      string
 	TagAttention bool
 	Planned      bool
@@ -319,10 +353,19 @@ type Pairing struct {
 	LeadPersonID, KidPersonID int64
 }
 
-// Travel is a person away from one day to another, inclusive.
+// Travel is somebody away from one day to another, inclusive. PersonID is zero
+// for a trip for the whole household: it is one entry, never one for each
+// person, so a household goal can pause for it alone. Includes asks whether it
+// covers a person on a day.
 type Travel struct {
 	PersonID int64
 	From, To dates.Date
+}
+
+// Includes says whether the trip has person away on day: a household trip has
+// everyone away.
+func (t Travel) Includes(person int64, day dates.Date) bool {
+	return (t.PersonID == 0 || t.PersonID == person) && day.Between(t.From, t.To)
 }
 
 // ChoreSource is the chores feature.
@@ -338,3 +381,9 @@ type YearSource interface {
 	// there is no current plan.
 	Current(ctx context.Context) (year int, word string, ok bool, err error)
 }
+
+// ErrNeedsParent is ErrForbidden for something a parent could do: the
+// reader is refused only for not being one. Fail answers 403 with the
+// problem type kit.ParentNeeded, so the app can ask for a parent's PIN and
+// send the change again. It is never returned to a parent.
+var ErrNeedsParent = fmt.Errorf("%w: needs a parent", ErrForbidden)

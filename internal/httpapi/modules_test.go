@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"github.com/coltoneshaw/homedashboard/internal/apitest"
+	"github.com/coltoneshaw/homedashboard/internal/modules"
 
 	"github.com/coltoneshaw/homedashboard/internal/wire"
 )
@@ -63,7 +64,7 @@ func TestModules(t *testing.T) {
 	if after := apitest.Decode[wire.ModuleList](t, resp); find(after, "movies").IsEnabled || !find(after, "meals").IsEnabled {
 		t.Fatalf("after switching movies off: %+v", after.Modules)
 	}
-	if got := events(); !slices.Equal(got, []string{"module.updated: modules,todos"}) {
+	if got := events(); !slices.Equal(got, []string{"module.updated: modules,todos,people"}) {
 		t.Fatalf("events: %v", got)
 	}
 	// Every screen sees it.
@@ -90,7 +91,7 @@ func TestModuleSettings(t *testing.T) {
 
 	read := func(id string) string {
 		t.Helper()
-		resp := apitest.Do(t, wall, http.MethodGet, "/api/v1/modules/"+id+"/settings", nil)
+		resp := apitest.Do(t, parent, http.MethodGet, "/api/v1/modules/"+id+"/settings", nil)
 		apitest.WantStatus(t, resp, http.StatusOK)
 		return compactJSON(t, apitest.Decode[wire.ModuleSettings](t, resp).Settings)
 	}
@@ -153,4 +154,123 @@ func compactJSON(t *testing.T, raw json.RawMessage) string {
 		t.Fatal(err)
 	}
 	return string(out)
+}
+
+// The design gallery is for the people building the app: a dev build lists
+// it, a release build does not name it or any of its pages.
+func TestModulesDevOnly(t *testing.T) {
+	t.Parallel()
+	for _, tc := range []struct {
+		name, version string
+		want          bool
+	}{
+		{"a dev build", modules.DevVersion, true},
+		{"a release build", "1.4.0", false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			env := apitest.Start(t, func(p apitest.Parts) http.Handler {
+				h := p.Home
+				h.Version = tc.version
+				return New(Deps{Home: h, Modules: p.Modules, Auth: p.Auth}).Handler()
+			})
+			list := apitest.Decode[wire.ModuleList](t, apitest.Do(t, env.AsDevice(t), http.MethodGet, "/api/v1/modules", nil))
+			vis := apitest.Decode[wire.Visibility](t, apitest.Do(t, env.AsParent(t), http.MethodGet, "/api/v1/visibility", nil))
+			var listed bool
+			for _, th := range vis.Things {
+				if th.Module == "design" {
+					listed = true
+				}
+			}
+			for _, m := range list.Modules {
+				if m.ID == "design" || slices.ContainsFunc(m.Pages, func(p string) bool { return strings.HasPrefix(p, "/design") }) {
+					listed = true
+				}
+			}
+			if listed != tc.want {
+				t.Fatalf("design listed %v, want %v: %+v", listed, tc.want, list.Modules)
+			}
+		})
+	}
+}
+
+// A module's settings are a parent's, but for the keys its manifest lists as
+// everyone's: a module that lists none sends everyone else an empty object,
+// so a new setting is closed until it is listed.
+func TestModuleSettingsSendEachReaderOnlyWhatIsEveryones(t *testing.T) {
+	t.Parallel()
+	ts := startTestServer(t, []apitest.Option{apitest.WithHousehold()})
+	pip := ts.AsHouseholdKid(t)
+	fi, wren := ts.Person(t, "Fi").ID, ts.Person(t, "Wren").ID
+	put := func(id, settings string) {
+		t.Helper()
+		resp := apitest.Do(t, ts.AsParent(t), http.MethodPut, "/api/v1/modules/"+id+"/settings",
+			map[string]json.RawMessage{"settings": json.RawMessage(settings)})
+		apitest.WantStatus(t, resp, http.StatusOK)
+	}
+	put("calendar", `{"monthView":"rolling","other":"closed"}`)
+	put("idle", `{"album":"Hidden","dimPercent":50}`)
+	put("meals", `{"store":"Costco"}`)
+	everything := map[string]string{
+		"calendar": `{"monthView":"rolling","other":"closed"}`,
+		"idle":     `{"album":"Hidden","dimPercent":50}`,
+		"meals":    `{"store":"Costco"}`,
+	}
+	open := map[string]string{"calendar": `{"monthView":"rolling"}`, "idle": `{}`, "meals": `{}`}
+	for _, c := range []struct {
+		name string
+		as   func() *apitest.Client
+		want map[string]string
+	}{
+		{"a parent", func() *apitest.Client { return ts.AsParent(t) }, everything},
+		{"the other parent", func() *apitest.Client { return ts.AsPerson(t, ts.Person(t, "Jo").ID) }, everything},
+		{"an admin token", func() *apitest.Client { return ts.AsService(t, "admin") }, everything},
+		{"Fi", func() *apitest.Client { return ts.AsPerson(t, fi) }, open},
+		{"Wren, a sibling", func() *apitest.Client { return ts.AsPerson(t, wren) }, open},
+		{"a kid by the household sign-in", func() *apitest.Client { return pip }, open},
+		{"the bare wall", func() *apitest.Client { return ts.AsDevice(t) }, open},
+		{"a kid locked wall", func() *apitest.Client { return ts.AsLockedWall(t) }, open},
+		{"a token that only reads", func() *apitest.Client { return ts.AsService(t, "read") }, open},
+		{"a token that writes", func() *apitest.Client { return ts.AsService(t, "write") }, open},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			t.Parallel()
+			client := c.as()
+			for id, want := range c.want {
+				resp := apitest.Do(t, client, http.MethodGet, "/api/v1/modules/"+id+"/settings", nil)
+				apitest.WantStatus(t, resp, http.StatusOK)
+				if got := compactJSON(t, apitest.Decode[wire.ModuleSettings](t, resp).Settings); got != compactJSON(t, json.RawMessage(want)) {
+					t.Errorf("%s: %s, want %s", id, got, want)
+				}
+			}
+		})
+	}
+}
+
+// A module that is switched off lists no open settings: only a parent reads
+// what it keeps, as with everything else it offers.
+func TestAnOffModuleSendsNoOpenSettings(t *testing.T) {
+	t.Parallel()
+	ts := newTestServer(t)
+	parent := ts.AsParent(t)
+	apitest.WantStatus(t, apitest.Do(t, parent, http.MethodPut, "/api/v1/modules/calendar/settings",
+		map[string]json.RawMessage{"settings": json.RawMessage(`{"monthView":"rolling"}`)}), http.StatusOK)
+	apitest.WantStatus(t, apitest.Do(t, parent, http.MethodPut, "/api/v1/modules/calendar", wire.ModuleInput{IsEnabled: false}), http.StatusOK)
+	for _, c := range []struct {
+		name string
+		as   *apitest.Client
+		want string
+	}{
+		{"a parent", parent, `{"monthView":"rolling"}`},
+		{"the bare wall", ts.AsDevice(t), `{}`},
+		{"a kid", ts.AsPerson(t, ts.Person(t, "Fi").ID), `{}`},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			resp := apitest.Do(t, c.as, http.MethodGet, "/api/v1/modules/calendar/settings", nil)
+			apitest.WantStatus(t, resp, http.StatusOK)
+			if got := compactJSON(t, apitest.Decode[wire.ModuleSettings](t, resp).Settings); got != c.want {
+				t.Errorf("got %s, want %s", got, c.want)
+			}
+		})
+	}
 }

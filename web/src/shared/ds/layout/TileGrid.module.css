@@ -153,11 +153,181 @@ height is left inside that range. A board taller than the screen scrolls.
   grid-auto-rows: minmax(var(--tile-unit), min-content);
 }
 
+/* A page whose board does not fit its window (no data-board): the room takes the height left. */
 @media (min-width: 75em) {
-  .room[data-rows='fit'] {
+  .room[data-rows='fit']:not([data-board]) {
     display: flex;
     flex: 1;
     flex-direction: column;
+  }
+}
+
+.grid[data-fill] {
+  position: relative;
+}
+
+/* One unit tall and one cell wide, never seen: what the grid reads them from. */
+.unit,
+.least {
+  position: absolute;
+  visibility: hidden;
+  pointer-events: none;
+  width: var(--tile-cell);
+  height: var(--tile-unit);
+}
+
+/* The top of one row: where a scrolling board rests. It takes no cell. */
+.line {
+  position: absolute;
+  /* No height: a mark on the row's top edge, with no bottom edge to rest on. */
+  inset: 0 0 auto;
+  height: 0;
+  grid-row: var(--line);
+  grid-column: 1;
+  pointer-events: none;
+}
+
+/* As tall as the shortest row may be, never seen. */
+.least {
+  width: var(--wall-border-width);
+  height: var(--wall-row-least);
+}
+
+/* Only a board that fits a window wider than tall is in a frame of its own, with page dots. */
+.frame {
+  display: contents;
+}
+
+.pager {
+  display: none;
+}
+
+/*
+On a window wider than tall (boardFit.ts FIT_QUERY) the board takes the room
+between the header and the dock and no more. The grid's rows are worked out
+to fill it (--row-fit); a board with more rows than fit scrolls inside it,
+coming to rest on a whole row, so the dock never cuts a tile. The edge round
+it is room for a tile's count, which sits over its corner.
+*/
+@media (orientation: landscape) and (min-width: 56.25em) and (min-height: 35em) {
+  .room[data-board] {
+    /* The frame is the board's container, so the dots' strip never changes the columns. */
+    container-name: none;
+    flex: 1 1 0;
+    width: auto;
+    min-height: 0;
+    margin: calc(var(--room-edge) * -1);
+    padding: var(--room-edge);
+    overflow: hidden auto;
+    overscroll-behavior: contain;
+    scroll-snap-type: y mandatory;
+    /* No bar: the page dots say where the board is, and the room is as wide as its frame. */
+    scroll-padding-block: var(--room-edge);
+    scrollbar-width: none;
+  }
+
+  .grid[data-fill] > .line {
+    scroll-snap-align: start;
+  }
+
+  /*
+  A board and its page dots. The dots take a strip at the right edge, so the
+  rows are worked out beside them. The columns are counted on the frame, which
+  the strip does not narrow: paging never changes them.
+  */
+  .frame {
+    --room-edge: var(--mantine-spacing-sm);
+
+    container: board / inline-size;
+    position: relative;
+    display: flex;
+    flex: 1 1 0;
+    flex-direction: column;
+    min-height: 0;
+  }
+
+  .frame[data-paged] > .room {
+    padding-right: calc(var(--room-edge) + var(--wall-touch));
+  }
+
+  .pager {
+    display: block;
+    position: absolute;
+    top: 50%;
+    right: calc(var(--room-edge) * -1);
+    transform: translateY(-50%);
+  }
+
+  /* At rest a page draws only its whole tiles (BoardPages marks the rest). */
+  .frame[data-paged] .grid[data-fill] > [data-off] {
+    visibility: hidden;
+  }
+
+  /* A page is a stop: a swipe or the wheel never runs past one. */
+  .frame[data-paged] .grid[data-fill] > .line {
+    scroll-snap-stop: always;
+  }
+
+  /* A held tile scrolls the board a little at a time: snapping would pull it back. */
+  .room[data-board][data-arranging] {
+    scroll-snap-type: none;
+  }
+
+  /*
+  From 59em across, a board that would drop a wide tile under a tall one and
+  leave the room beside it empty takes more columns, only narrower: the fewest
+  that do not (data-cols, set by TileGrid from boardFit.ts hasHoles).
+  */
+  @container board (min-width: 59em) {
+    .grid[data-fill][data-cols='3'] {
+      --sg-cols: 3;
+    }
+
+    .grid[data-fill][data-cols='4'] {
+      --sg-cols: 4;
+    }
+
+    .grid[data-fill][data-cols='5'] {
+      --sg-cols: 5;
+    }
+
+    .grid[data-fill][data-cols='6'] {
+      --sg-cols: 6;
+    }
+  }
+
+  /*
+  Tall enough to scroll to the last place it rests (--rows-end rows), which
+  may leave room below the last row rather than cut a tile at the top.
+  */
+  .grid[data-fill][data-fitted],
+  .grid[data-fill][data-fitted]:has(> [data-grows]) {
+    grid-auto-rows: var(--row-fit);
+    min-height: calc(var(--rows-end) * var(--row-fit) + (var(--rows-end) - 1) * var(--tile-gap));
+  }
+
+  /*
+  Every row of a fitted board is one height, so it rests on whole rows. A
+  tile whose content cannot shrink (data-grows) takes more of them instead
+  (--grow-rows, set by TileGrid), and draws to the box it gets.
+  */
+  .grid[data-fill][data-fitted] > [data-grows] {
+    grid-row: span var(--grow-rows, var(--tile-rows));
+    min-height: 0 !important; /* beats the min-content height the tile sets inline */
+  }
+
+  /* No tile is taller than the room shows (--page-rows, set by TileGrid). */
+  .grid[data-fill][data-fitted] > [data-sized] {
+    grid-row: span min(var(--tile-rows), var(--page-rows));
+  }
+
+  /* A tile whose list left rows out takes a free cell under it (--claim-rows, set by TileGrid). */
+  .grid[data-fill][data-fitted] > [data-sized][data-claims] {
+    grid-row: span min(var(--claim-rows), var(--page-rows));
+  }
+
+  .grid[data-fill][data-fitted] > [data-sized][data-grows] {
+    grid-row: span min(var(--grow-rows, var(--tile-rows)), var(--page-rows));
   }
 }
 

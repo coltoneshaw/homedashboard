@@ -34,21 +34,23 @@ func (s *Service) writer(ctx context.Context, feedID int64) (feed, *outside.Conn
 	if err != nil {
 		return f, nil, err
 	}
-	switch {
-	case f.Shows != showsEverything:
-		return f, nil, kit.Refuse("That calendar is not shown on the wall, so nothing is written to it.")
-	case f.IsHealth:
-		return f, nil, kit.Refuse("That calendar is kept private on the wall, so nothing is written to it.")
-	case !f.CanWrite:
-		return f, nil, kit.Refuse("That calendar can only be read.")
-	case f.AccountID == nil:
-		return f, nil, kit.Refuse("Nobody is connected to that calendar. Connect it under Admin, Integrations.")
-	}
-	readers, err := s.readers(ctx)
+	grants, err := s.grants(ctx)
 	if err != nil {
 		return f, nil, err
 	}
-	conn, err := kit.ConnectAs(ctx, s.deps, Google, readers[*f.AccountID])
+	switch writeBlock(f.facts(grants)) {
+	case blockNotShown:
+		return f, nil, kit.Refuse("That calendar is not shown on the wall, so nothing is written to it.")
+	case blockPrivate:
+		return f, nil, kit.Refuse("That calendar is kept private on the wall, so nothing is written to it.")
+	case blockReadOnlyCalendar:
+		return f, nil, kit.Refuse("That calendar can only be read.")
+	case blockReadOnlyGrant:
+		return f, nil, kit.Refuse("Google Calendar was connected to read only. Connect it again under Admin, Integrations, and allow changes to events.")
+	case blockNotConnected:
+		return f, nil, kit.Refuse("Nobody is connected to that calendar. Connect it under Admin, Integrations.")
+	}
+	conn, err := kit.ConnectAs(ctx, s.deps, Google, grants[*f.AccountID].PersonID)
 	if err != nil {
 		return f, nil, kit.When(err, outside.ErrNotConfigured,
 			"Nobody is connected to that calendar. Connect it under Admin, Integrations.")
@@ -147,11 +149,11 @@ func (s *Service) seriesRepeat(ctx context.Context, e *event) (every string, cou
 	if err != nil || f.AccountID == nil {
 		return "", 0
 	}
-	readers, err := s.readers(ctx)
+	grants, err := s.grants(ctx)
 	if err != nil {
 		return "", 0
 	}
-	conn, err := kit.ConnectAs(ctx, s.deps, Google, readers[*f.AccountID])
+	conn, err := kit.ConnectAs(ctx, s.deps, Google, grants[*f.AccountID].PersonID)
 	if err != nil {
 		return "", 0
 	}
@@ -172,11 +174,15 @@ func (s *Service) keep(ctx context.Context, f *feed, got *googleEvent, local hom
 	if _, err := saveEvent(ctx, s.deps.DB, &kept, s.deps.Clock.Now()); err != nil {
 		return nil, err
 	}
-	saved, err := getShownEventByRef(ctx, s.deps.DB, f.ID, got.ID)
+	saved, err := s.getShownEventByRef(ctx, f.ID, got.ID)
 	if err != nil {
 		return nil, err
 	}
-	shownAs := shown(&saved, local)
+	active, err := s.active(ctx)
+	if err != nil {
+		return nil, err
+	}
+	shownAs := shown(&saved, local, active)
 	return &eventOutput{Body: toWireEvent(&shownAs)}, nil
 }
 
@@ -243,14 +249,18 @@ func (s *Service) keepSeries(ctx context.Context, f *feed, got *googleEvent) (*e
 		return nil, kit.Fail(ctx, s.deps.Log, kit.When(err, store.ErrNotFound,
 			"It was added in Google, and none of it falls in the two years the wall keeps."))
 	}
-	shownAs := shown(&first, local)
+	active, err := s.active(ctx)
+	if err != nil {
+		return nil, kit.Fail(ctx, s.deps.Log, err)
+	}
+	shownAs := shown(&first, local, active)
 	return &eventOutput{Body: toWireEvent(&shownAs)}, nil
 }
 
 // editable returns a kept event that may be changed, its feed and the
 // connection to change it through.
 func (s *Service) editable(ctx context.Context, id int64) (event, feed, *outside.Conn, error) {
-	e, err := getShownEvent(ctx, s.deps.DB, id)
+	e, err := s.getShownEvent(ctx, id)
 	if err != nil {
 		return e, feed{}, nil, err
 	}
@@ -267,7 +277,7 @@ func (s *Service) getEvent(ctx context.Context, in *kit.IDPath) (*eventDetailOut
 	if err != nil {
 		return nil, kit.Fail(ctx, s.deps.Log, err)
 	}
-	e, err := getShownEvent(ctx, s.deps.DB, in.ID)
+	e, err := s.getShownEvent(ctx, in.ID)
 	if err != nil {
 		return nil, kit.Fail(ctx, s.deps.Log, err)
 	}
@@ -280,11 +290,15 @@ func (s *Service) getEvent(ctx context.Context, in *kit.IDPath) (*eventDetailOut
 		return nil, kit.Fail(ctx, s.deps.Log, store.ErrNotFound)
 	}
 	// The same event on other calendars the viewer sees is this one too.
-	near, err := listShownEvents(ctx, s.deps.DB, e.StartsAt, e.EndsAt.Add(time.Millisecond))
+	near, err := s.listShownEvents(ctx, e.StartsAt, e.EndsAt.Add(time.Millisecond))
 	if err != nil {
 		return nil, kit.Fail(ctx, s.deps.Log, err)
 	}
-	mine := shown(&e, local)
+	active, err := s.active(ctx)
+	if err != nil {
+		return nil, kit.Fail(ctx, s.deps.Log, err)
+	}
+	mine := shown(&e, local, active)
 	key := keyOf(&mine)
 	var seen []home.Event
 	keptBy := map[string]*event{}
@@ -292,7 +306,7 @@ func (s *Service) getEvent(ctx context.Context, in *kit.IDPath) (*eventDetailOut
 		if !sight.Can(true, feedThing(near[i].FeedID), feedsThing) {
 			continue
 		}
-		as := shown(&near[i], local)
+		as := shown(&near[i], local, active)
 		if near[i].ID == e.ID || keyOf(&as) == key {
 			seen = append(seen, as)
 			keptBy[as.ID] = &near[i]
@@ -303,8 +317,13 @@ func (s *Service) getEvent(ctx context.Context, in *kit.IDPath) (*eventDetailOut
 	if m := mergedHolding(mergeSame(seen), e.ID); m != nil {
 		shownAs, chosen = *m, keptBy[m.ID]
 	}
-	out := wire.CalendarEventDetail{Event: toWireEvent(&shownAs), Guests: []wire.CalendarGuest{}}
-	if !shownAs.Masked && chosen.SeriesRef != "" {
+	who, err := s.seenBy(ctx, shownAs.Sources)
+	if err != nil {
+		return nil, kit.Fail(ctx, s.deps.Log, err)
+	}
+	out := wire.CalendarEventDetail{Event: toWireEvent(&shownAs), Guests: []wire.CalendarGuest{}, SeenBy: who}
+	// How it repeats is held back with the rest of a masked or health event.
+	if !shownAs.Masked && !shownAs.Health && chosen.SeriesRef != "" {
 		out.Repeats, out.RepeatCount = s.seriesRepeat(ctx, chosen)
 	}
 	if !shownAs.Masked && !shownAs.Health {

@@ -30,6 +30,23 @@ export function isZone(name: string): boolean {
 }
 
 /**
+The zone this browser is in, or "" when it says none we know.
+*/
+export function browserZone(): string {
+  const zone = new Intl.DateTimeFormat().resolvedOptions().timeZone;
+  return isZone(zone) ? zone : '';
+}
+
+/**
+Every zone name a person can pick, with this browser's own among them.
+*/
+export function zoneNames(): string[] {
+  const zones = Intl.supportedValuesOf('timeZone');
+  const here = browserZone();
+  return here === '' || zones.includes(here) ? zones : [here, ...zones];
+}
+
+/**
 The zone to write in: the one given, or UTC while there is none yet.
 */
 function zoneOr(name: string): string {
@@ -38,6 +55,25 @@ function zoneOr(name: string): string {
 
 function write(day: Day, options: Intl.DateTimeFormatOptions): string {
   return new Intl.DateTimeFormat(LOCALE, { ...options, timeZone: 'UTC' }).format(utc(day));
+}
+
+/**
+The moment a day and a time on the clock (`HH:MM`, 24 hour) fall at in a
+zone, as RFC 3339 in UTC: what the server is sent for an event that starts
+at 1:00 PM on Dec 29 in the household's zone.
+*/
+export function instantOf(day: Day, time: string, timeZone: string): string {
+  const [hour = 0, minute = 0] = time.split(':', 2).map(Number);
+  const wall = Date.parse(`${day}T00:00:00Z`) + (hour * 60 + minute) * 60_000;
+  let guess = wall;
+  // Twice: once to find the zone's offset, again in case it changes between the two.
+  for (let step = 0; step < 2; step += 1) {
+    const moment = new Date(guess);
+    const seen =
+      Date.parse(`${dayIn(moment, timeZone)}T00:00:00Z`) + minutesIn(moment, timeZone) * 60_000;
+    guess += wall - seen;
+  }
+  return new Date(guess).toISOString().replace('.000Z', 'Z');
 }
 
 /**
@@ -52,6 +88,36 @@ export function dayIn(moment: Date, timeZone: string): Day {
     day: '2-digit',
   }).format(moment);
 }
+
+/**
+Weekday names, Monday first like the API's weekdays, short and long. The one
+list: a screen imports it and never types the names again.
+*/
+export const WEEKDAYS = {
+  short: ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'],
+  long: ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'],
+} as const;
+
+/**
+Month names, January first, short and long.
+*/
+export const MONTHS = {
+  short: ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'],
+  long: [
+    'January',
+    'February',
+    'March',
+    'April',
+    'May',
+    'June',
+    'July',
+    'August',
+    'September',
+    'October',
+    'November',
+    'December',
+  ],
+} as const;
 
 /**
 The time on the clock, and whether it is morning or evening.
@@ -80,6 +146,28 @@ export function clockIn(moment: Date, timeZone: string): Clock {
     time: `${read('hour')}:${read('minute')}`,
     period: read('dayPeriod').toUpperCase() === 'PM' ? 'pm' : 'am',
   };
+}
+
+/**
+The clock face for minutes after midnight: 17:30 is "5:30" and "pm". A day
+that runs past 24 hours wraps.
+*/
+export function clockOfMinutes(minutes: number): Clock {
+  const wrapped = ((minutes % 1440) + 1440) % 1440;
+  const hour = Math.floor(wrapped / 60);
+  return {
+    time: `${hour % 12 === 0 ? 12 : hour % 12}:${String(wrapped % 60).padStart(2, '0')}`,
+    period: hour < 12 ? 'am' : 'pm',
+  };
+}
+
+/**
+The one way a time of day is written for people: minutes after midnight as
+"5:30 PM".
+*/
+export function clockText(minutes: number): string {
+  const { time, period } = clockOfMinutes(minutes);
+  return `${time} ${period.toUpperCase()}`;
 }
 
 /**
@@ -151,6 +239,13 @@ export function weekdayShortDay(day: Day): string {
 }
 
 /**
+"December 14".
+*/
+export function monthDay(day: Day): string {
+  return write(day, { month: 'long', day: 'numeric' });
+}
+
+/**
 "Dec 14".
 */
 export function shortDay(day: Day): string {
@@ -169,6 +264,13 @@ export function weekdayName(day: Day): string {
 */
 export function monthName(day: Day): string {
   return write(day, { month: 'long' });
+}
+
+/**
+"December 2026".
+*/
+export function monthYear(day: Day): string {
+  return write(day, { month: 'long', year: 'numeric' });
 }
 
 /**

@@ -64,7 +64,7 @@ func TestMakingAContainer(t *testing.T) {
 		{"an end before the start", w.parent(t), wire.GoalContainerInput{Name: "Backwards", StartOn: str("2027-02-01"), EndOn: str("2027-01-01")}, http.StatusUnprocessableEntity, nil},
 		{"no name", w.parent(t), wire.GoalContainerInput{}, http.StatusUnprocessableEntity, nil},
 		{"a question too long", w.parent(t), wire.GoalContainerInput{Name: "Long", Question: string(make([]byte, 201))}, http.StatusUnprocessableEntity, nil},
-		{"a kid", w.env.AsPerson(t, w.finn.ID), wire.GoalContainerInput{Name: "Mine"}, http.StatusForbidden, nil},
+		{"a kid", w.env.AsPerson(t, w.fi.ID), wire.GoalContainerInput{Name: "Mine"}, http.StatusForbidden, nil},
 		{"the wall", w.wall(t), wire.GoalContainerInput{Name: "Wall"}, http.StatusForbidden, nil},
 	}
 	for _, tc := range cases {
@@ -87,13 +87,13 @@ func TestChangingAContainer(t *testing.T) {
 		name   string
 		client *apitest.Client
 		id     int64
-		body   wire.GoalContainerPatch
+		body   wire.GoalContainerChange
 		status int
 		check  func(t *testing.T, got wire.GoalContainer)
 	}{
 		{
 			"words and place", w.parent(t), c.ID,
-			wire.GoalContainerPatch{Name: str("Our year"), Question: str("What next?"), SortOrder: new(int)},
+			wire.GoalContainerChange{Name: "Our year", Question: "What next?"},
 			http.StatusOK,
 			func(t *testing.T, got wire.GoalContainer) {
 				if got.Name != "Our year" || got.Question != "What next?" || got.NoteByID != nil {
@@ -103,7 +103,7 @@ func TestChangingAContainer(t *testing.T) {
 		},
 		{
 			"a note names its writer", w.env.AsPerson(t, w.jo.ID), c.ID,
-			wire.GoalContainerPatch{Note: str("More time outside.")},
+			wire.GoalContainerChange{Name: "Year", Note: "More time outside."},
 			http.StatusOK,
 			func(t *testing.T, got wire.GoalContainer) {
 				if got.Note != "More time outside." || got.NoteByID == nil || *got.NoteByID != w.jo.ID || *got.NoteOn != "2027-03-10" {
@@ -113,7 +113,7 @@ func TestChangingAContainer(t *testing.T) {
 		},
 		{
 			"the same note keeps its writer", w.parent(t), c.ID,
-			wire.GoalContainerPatch{Note: str("More time outside.")},
+			wire.GoalContainerChange{Name: "Year", Note: "More time outside."},
 			http.StatusOK,
 			func(t *testing.T, got wire.GoalContainer) {
 				if *got.NoteByID != w.jo.ID {
@@ -123,7 +123,7 @@ func TestChangingAContainer(t *testing.T) {
 		},
 		{
 			"clearing the note", w.parent(t), c.ID,
-			wire.GoalContainerPatch{Note: str("")},
+			wire.GoalContainerChange{Name: "Year"},
 			http.StatusOK,
 			func(t *testing.T, got wire.GoalContainer) {
 				if got.Note != "" || got.NoteByID != nil || got.NoteOn != nil {
@@ -131,19 +131,48 @@ func TestChangingAContainer(t *testing.T) {
 				}
 			},
 		},
-		{"an end before the start", w.parent(t), c.ID, wire.GoalContainerPatch{StartOn: str("2027-02-01"), EndOn: str("2027-01-01")}, http.StatusUnprocessableEntity, nil},
-		{"one put away", w.parent(t), away.ID, wire.GoalContainerPatch{Name: str("New")}, http.StatusConflict, nil},
-		{"one that is not there", w.parent(t), 9999, wire.GoalContainerPatch{Name: str("New")}, http.StatusNotFound, nil},
-		{"a kid", w.env.AsPerson(t, w.finn.ID), c.ID, wire.GoalContainerPatch{Name: str("Mine")}, http.StatusForbidden, nil},
+		{"an end before the start", w.parent(t), c.ID, wire.GoalContainerChange{Name: "Year", StartOn: str("2027-02-01"), EndOn: str("2027-01-01")}, http.StatusUnprocessableEntity, nil},
+		{"one put away", w.parent(t), away.ID, wire.GoalContainerChange{Name: "New"}, http.StatusConflict, nil},
+		{"one that is not there", w.parent(t), 9999, wire.GoalContainerChange{Name: "New"}, http.StatusNotFound, nil},
+		{"a kid", w.env.AsPerson(t, w.fi.ID), c.ID, wire.GoalContainerChange{Name: "Mine"}, http.StatusForbidden, nil},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			resp := apitest.Do(t, tc.client, http.MethodPatch, containersPath+"/"+strconv.FormatInt(tc.id, 10), tc.body)
+			resp := apitest.Do(t, tc.client, http.MethodPut, containersPath+"/"+strconv.FormatInt(tc.id, 10), tc.body)
 			apitest.WantStatus(t, resp, tc.status)
 			if tc.check != nil {
 				tc.check(t, apitest.Decode[wire.GoalContainer](t, resp))
 			}
 		})
+	}
+}
+
+func TestChangingAContainerReplacesItWhole(t *testing.T) {
+	t.Parallel()
+	w := newWorld(t, march10)
+	c := goals.AContainer(t, w.db, goals.Named("Year"))
+	path := containersPath + "/" + strconv.FormatInt(c.ID, 10)
+	parent := w.parent(t)
+
+	resp := apitest.Do(t, parent, http.MethodPut, path,
+		wire.GoalContainerChange{Name: "Year", StartOn: str("2027-01-01"), EndOn: str("2027-12-31"), SortOrder: 3})
+	apitest.WantStatus(t, resp, http.StatusOK)
+	got := apitest.Decode[wire.GoalContainer](t, resp)
+	if got.StartOn == nil || *got.StartOn != "2027-01-01" || got.EndOn == nil || *got.EndOn != "2027-12-31" || got.SortOrder != 3 {
+		t.Fatalf("set reads %+v", got)
+	}
+
+	resp = apitest.Do(t, parent, http.MethodPut, path, wire.GoalContainerChange{Name: "Year", StartOn: str("2027-01-01")})
+	apitest.WantStatus(t, resp, http.StatusOK)
+	got = apitest.Decode[wire.GoalContainer](t, resp)
+	if got.StartOn == nil || got.EndOn != nil || got.SortOrder != 0 {
+		t.Errorf("a date left out stays: %+v", got)
+	}
+
+	resp = apitest.Do(t, parent, http.MethodPut, path, wire.GoalContainerChange{Name: "Year"})
+	apitest.WantStatus(t, resp, http.StatusOK)
+	if got = apitest.Decode[wire.GoalContainer](t, resp); got.StartOn != nil || got.EndOn != nil {
+		t.Errorf("dates not cleared: %+v", got)
 	}
 }
 
@@ -165,7 +194,7 @@ func TestPuttingAContainerAwayAndBack(t *testing.T) {
 	apitest.WantStatus(t, put(inner.ID, http.MethodPut), http.StatusConflict)
 	apitest.WantStatus(t, put(live.ID, http.MethodDelete), http.StatusConflict)
 	apitest.WantStatus(t, put(inner.ID, http.MethodDelete), http.StatusConflict)
-	apitest.WantStatus(t, apitest.Do(t, w.env.AsPerson(t, w.finn.ID), http.MethodPut, containersPath+"/"+strconv.FormatInt(live.ID, 10)+"/put-away", nil), http.StatusForbidden)
+	apitest.WantStatus(t, apitest.Do(t, w.env.AsPerson(t, w.fi.ID), http.MethodPut, containersPath+"/"+strconv.FormatInt(live.ID, 10)+"/put-away", nil), http.StatusForbidden)
 
 	resp := put(live.ID, http.MethodPut)
 	apitest.WantStatus(t, resp, http.StatusOK)

@@ -70,7 +70,7 @@ export function HistoryView({ goal, track, size }: HistoryViewProperties) {
             {figure}
             {how ? <Badge tone={how.tone}>{how.words}</Badge> : null}
           </Stack>
-          <HistoryLine points={year.running} isLabelled />
+          <HistoryLine points={year.running} isLabeled />
           <Facts label="The year" facts={facts} />
         </Box>
       ) : (

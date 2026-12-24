@@ -40,4 +40,50 @@ func init() {
 			SELECT s.goal_id, tr.id, s.id, '2026-12-14', 1000, tr.person_id, tr.person_id, $1, $1
 			FROM goal_steps s JOIN goal_tracks tr ON tr.goal_id = s.goal_id`, at)
 	})
+	// 00088_goal_sources.sql: a count fed by an offer, with a live source,
+	// one fed entry, and a hand entry the fed entry took the place of, so
+	// the Down runs with every new column in use.
+	registerRoundTrip("88_goal_sources", func(ctx context.Context, t *testing.T, db *store.DB) {
+		t.Helper()
+		at := foundationAt
+		foundationExec(ctx, t, db, `
+			INSERT INTO goals (container_id, title, type_key, shape, direction, counting, unit_kind, frame, start_on,
+				rhythm, audience, tracking, created_at, updated_at)
+			SELECT c.id, 'Round trip fed', 'plants.waterings', 'total', 'at_least', 'days', 'count', 'open',
+				'2026-12-01', 'week', 'household', 'shared', $1, $1
+			FROM goal_containers c WHERE c.name = 'Round trip'`, at)
+		foundationExec(ctx, t, db, `
+			INSERT INTO goal_tracks (goal_id, created_at, updated_at)
+			SELECT g.id, $1, $1 FROM goals g WHERE g.title = 'Round trip fed'`, at)
+		foundationExec(ctx, t, db, `
+			INSERT INTO goal_sources (goal_id, offer_key, module, picked, reads_from, created_at, updated_at)
+			SELECT g.id, 'plants.waterings', 'plants', '{"plant":["Fern"]}', '2026-12-01', $1, $1
+			FROM goals g WHERE g.title = 'Round trip fed'`, at)
+		foundationExec(ctx, t, db, `
+			INSERT INTO goal_entries (goal_id, track_id, on_date, value_milli, origin, source_id, source_ref,
+				created_at, updated_at)
+			SELECT s.goal_id, tr.id, '2026-12-14', 1000, 'source', s.id, 'Fern:2026-12-14', $1, $1
+			FROM goal_sources s JOIN goal_tracks tr ON tr.goal_id = s.goal_id`, at)
+		foundationExec(ctx, t, db, `
+			INSERT INTO goal_entries (goal_id, track_id, on_date, value_milli, voided_at, superseded_by_id,
+				created_at, updated_at)
+			SELECT e.goal_id, e.track_id, e.on_date, 1000, $1, e.id, $1, $1
+			FROM goal_entries e WHERE e.origin = 'source'`, at)
+	})
+	// 00091_goal_skips.sql: a parent's skip of one week for one person, one
+	// for everyone, and a paused gap, so the Down runs with every kind.
+	registerRoundTrip("91_goal_skips", func(ctx context.Context, t *testing.T, db *store.DB) {
+		t.Helper()
+		at := foundationAt
+		foundationExec(ctx, t, db, `
+			INSERT INTO goal_skips (goal_id, person_id, from_on, to_on, kind, reason, created_by_id, created_at)
+			SELECT g.id, p.id, '2026-12-14', '2026-12-20', 'skip', 'Sick', p.id, $1
+			FROM goals g, people p WHERE g.title = 'Round trip fed' ORDER BY p.id LIMIT 1`, at)
+		foundationExec(ctx, t, db, `
+			INSERT INTO goal_skips (goal_id, from_on, to_on, created_at)
+			SELECT g.id, '2026-12-21', '2026-12-27', $1 FROM goals g WHERE g.title = 'Round trip fed'`, at)
+		foundationExec(ctx, t, db, `
+			INSERT INTO goal_skips (goal_id, from_on, to_on, kind, created_at)
+			SELECT g.id, '2026-12-28', '2026-12-30', 'paused', $1 FROM goals g WHERE g.title = 'Round trip fed'`, at)
+	})
 }

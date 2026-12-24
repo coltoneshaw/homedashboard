@@ -3,9 +3,7 @@ package httpapi
 import (
 	"context"
 	"errors"
-	"math"
 	"net/http"
-	"strconv"
 	"strings"
 
 	"github.com/coltoneshaw/homedashboard/internal/kit"
@@ -28,16 +26,18 @@ func (s *Server) registerPeople(api huma.API) {
 	huma.Register(api, kit.Op("create-person", http.MethodPost, "/people", "Add a person", "People", auth.CapParent,
 		kit.Status(http.StatusCreated), kit.Tells("person.created", "people")), s.createPerson)
 	huma.Register(api, kit.Op("update-person", http.MethodPut, "/people/{id}", "Change a person", "People", auth.CapParent,
-		kit.Describe("Changing the role or the sign-in name of a parent who has a PIN is theirs alone to do (403)."), kit.Tells("person.updated", "people")),
+		kit.Describe("Changing the role or the sign-in name of a parent who has a PIN is theirs alone to do (403)."),
+		// dashboard: a role or a locked page changes who may arrange a board (canArrange).
+		kit.Tells("person.updated", "people", "dashboard")),
 		s.updatePerson)
 	huma.Register(api, kit.Op("delete-person", http.MethodDelete, "/people/{id}", "Remove a person", "People",
 		auth.CapParent, kit.Describe("Answers 409 when something still belongs to them; set them inactive instead."), kit.Tells("person.deleted", "people")),
 		s.deletePerson)
 	huma.Register(api, kit.Op("set-person-pin", http.MethodPut, "/people/{id}/pin", "Set a person's PIN", "People",
-		auth.CapParent, kit.Describe("A parent who already has a PIN is the only one who may change it (403)."), kit.Tells("person.updated", "people")),
+		auth.CapParent, kit.NeedsPIN(kit.EveryTime), kit.Describe("A parent who already has a PIN is the only one who may change it (403)."), kit.Tells("person.updated", "people")),
 		s.setPersonPin)
 	huma.Register(api, kit.Op("clear-person-pin", http.MethodDelete, "/people/{id}/pin", "Remove a person's PIN", "People",
-		auth.CapParent, kit.Describe("A parent who has a PIN is the only one who may remove it (403)."), kit.Tells("person.updated", "people")),
+		auth.CapParent, kit.NeedsPIN(kit.EveryTime), kit.Describe("A parent who has a PIN is the only one who may remove it (403)."), kit.Tells("person.updated", "people")),
 		s.clearPersonPin)
 
 	huma.Register(api, kit.Op("list-pillars", http.MethodGet, "/pillars", "The pillars goals hang from", "Goals",
@@ -117,10 +117,10 @@ func personParams(in wire.PersonInput) (store.PersonParams, error) {
 		BoardLocked: in.BoardLocked,
 	}
 	if p.Name == "" {
-		return store.PersonParams{}, huma.Error422UnprocessableEntity("name cannot be blank")
+		return store.PersonParams{}, kit.Invalid("name cannot be blank")
 	}
 	if p.Initial == "" {
-		return store.PersonParams{}, huma.Error422UnprocessableEntity("initial cannot be blank")
+		return store.PersonParams{}, kit.Invalid("initial cannot be blank")
 	}
 	if in.Birthday != nil {
 		birthday, err := kit.ParseDate("birthday", *in.Birthday)
@@ -178,7 +178,7 @@ type updatePersonInput struct {
 
 // onlyThem is the 403 for touching the credentials of a parent who has a PIN.
 func onlyThem(target store.Person) error {
-	return huma.Error403Forbidden("Only " + target.Name + " can change this.")
+	return kit.Forbidden("Only " + target.Name + " can change this.")
 }
 
 func sameSubject(a, b *string) bool {
@@ -230,7 +230,7 @@ func (s *Server) updatePerson(ctx context.Context, in *updatePersonInput) (*pers
 func (s *Server) deletePerson(ctx context.Context, in *kit.IDPath) (*struct{}, error) {
 	err := s.db.PersonDelete(ctx, in.ID)
 	if errors.Is(err, store.ErrReferenced) {
-		return nil, huma.Error409Conflict("Something still belongs to them. Set them inactive instead.")
+		return nil, kit.Fail(ctx, s.log, kit.Refuse("Something still belongs to them. Set them inactive instead."))
 	}
 	if err != nil {
 		return nil, kit.Fail(ctx, s.log, err)
@@ -263,17 +263,13 @@ func (s *Server) setPersonPin(ctx context.Context, in *setPersonPinInput) (*stru
 	}
 	if err := s.auth.SetPINBy(ctx, auth.From(ctx), target.ID, in.Body.PIN); err != nil {
 		if errors.Is(err, auth.ErrInvalidPIN) {
-			return nil, huma.Error422UnprocessableEntity("A PIN is 4 to 8 digits.")
+			return nil, kit.Fail(ctx, s.log, kit.Invalid("A PIN is 4 to 8 digits."))
 		}
 		if errors.Is(err, auth.ErrPinTaken) {
-			return nil, huma.Error409Conflict("Someone else already has that PIN. Pick another.")
+			return nil, kit.Fail(ctx, s.log, kit.Refuse("Someone else already has that PIN. Pick another."))
 		}
 		if pinErr, ok := errors.AsType[*auth.PinError](err); ok {
-			seconds := int(math.Ceil(pinErr.RetryAfter.Seconds()))
-			return nil, huma.ErrorWithHeaders(
-				huma.Error429TooManyRequests(pinErr.Message()),
-				http.Header{"Retry-After": {strconv.Itoa(seconds)}},
-			)
+			return nil, kit.Fail(ctx, s.log, kit.TryLaterAfter(pinErr.Message(), pinErr.RetryAfter))
 		}
 		return nil, kit.Fail(ctx, s.log, err)
 	}

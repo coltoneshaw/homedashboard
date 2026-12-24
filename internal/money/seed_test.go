@@ -1,6 +1,8 @@
 package money_test
 
 import (
+	"net/http"
+	"slices"
 	"testing"
 	"time"
 
@@ -9,6 +11,7 @@ import (
 	"github.com/coltoneshaw/homedashboard/internal/moduletest"
 	"github.com/coltoneshaw/homedashboard/internal/money"
 	"github.com/coltoneshaw/homedashboard/internal/seed"
+	"github.com/coltoneshaw/homedashboard/internal/wire"
 )
 
 // After a seed a kid's Money page has something on it: Fi a goal and
@@ -44,5 +47,72 @@ func TestSeedGivesTheSampleKidsSomethingOnTheirMoneyPage(t *testing.T) {
 	wren, raw := readKid(t, env.AsPerson(t, env.Person(t, "Wren").ID))
 	if wren.Goal != nil || wren.Spending == nil || len(wren.Family) != 1 {
 		t.Fatalf("Wren's page: %s", raw)
+	}
+}
+
+// After a seed a parent has money in and out for each month seeded, and one
+// quiet category to answer for in Admin: the gifts put by and not touched.
+// Nobody else is sent money in and out.
+func TestSeedGivesAParentMoneyInAndOutAndAQuietCategory(t *testing.T) {
+	t.Parallel()
+	env := moduletest.New(t)
+	env.People(t)
+	today := dates.Of(apitest.Now.In(time.UTC))
+	senv := &seed.Env{DB: env.DB, Clock: env.Clock, Loc: time.UTC, Today: today, W: today.Monday()}
+	if err := new(money.Service).Seed(t.Context(), senv); err != nil {
+		t.Fatal(err)
+	}
+	parent := env.AsParent(t)
+	_, budget := readBudget(t, parent)
+	if budget.Flow == nil || budget.Flow.InOutPercent == nil || len(budget.Flow.Months) != 7 || budget.Flow.InCents == nil {
+		t.Fatalf("a parent's money in and out after a seed: %+v", budget.Flow)
+	}
+	if _, kid := readBudget(t, env.AsPerson(t, env.Person(t, "Fi").ID)); kid.Flow != nil {
+		t.Fatalf("a kid is sent money in and out after a seed: %+v", kid.Flow)
+	}
+	var quiet []string
+	for _, c := range apitest.Decode[wire.MoneyCategoryKinds](t, apitest.Do(t, parent, http.MethodGet, "/api/v1/money/categories", nil)).Categories {
+		if c.Quiet {
+			quiet = append(quiet, c.Name)
+		}
+	}
+	if !slices.Equal(quiet, []string{"Gifts"}) {
+		t.Fatalf("quiet after a seed: %v", quiet)
+	}
+}
+
+// After a seed, Coming up has the next two weeks of bills and a pay day,
+// none of them today or past; what is set further out waits its turn. A kid
+// who was not given the ledger is sent none of it.
+func TestSeedGivesComingUpBillsAndAPayDay(t *testing.T) {
+	t.Parallel()
+	env := moduletest.New(t)
+	env.People(t)
+	today := dates.Of(apitest.Now.In(time.UTC))
+	senv := &seed.Env{DB: env.DB, Clock: env.Clock, Loc: time.UTC, Today: today, W: today.Monday()}
+	if err := new(money.Service).Seed(t.Context(), senv); err != nil {
+		t.Fatal(err)
+	}
+	raw, coming := decodeRaw[wire.MoneyComing](t, apitest.Do(t, env.AsParent(t), http.MethodGet, "/api/v1/money/coming", nil))
+	if coming.Items == nil || len(*coming.Items) != 6 || coming.IsMoreForParents {
+		t.Fatalf("coming up after a seed: %s", raw)
+	}
+	var paid, bills int
+	for _, item := range *coming.Items {
+		on, err := dates.Parse(item.On)
+		if err != nil || !on.After(today) {
+			t.Fatalf("%s comes on %s, not after %s", item.Payee, item.On, today)
+		}
+		if item.IsIncome {
+			paid++
+		} else {
+			bills++
+		}
+	}
+	if paid != 1 || bills != 5 {
+		t.Fatalf("coming up after a seed: %d pay days, %d bills: %s", paid, bills, raw)
+	}
+	if _, kid := decodeRaw[wire.MoneyComing](t, apitest.Do(t, env.AsPerson(t, env.Person(t, "Fi").ID), http.MethodGet, "/api/v1/money/coming", nil)); kid.Items != nil {
+		t.Fatalf("a kid is sent coming up after a seed: %+v", kid)
 	}
 }

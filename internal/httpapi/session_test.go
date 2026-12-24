@@ -11,6 +11,7 @@ import (
 	"github.com/coltoneshaw/homedashboard/internal/apitest"
 
 	"github.com/coltoneshaw/homedashboard/internal/auth"
+	"github.com/coltoneshaw/homedashboard/internal/kit"
 	"github.com/coltoneshaw/homedashboard/internal/store"
 	"github.com/coltoneshaw/homedashboard/internal/wire"
 )
@@ -54,7 +55,7 @@ func TestSessionForNobody(t *testing.T) {
 	}
 }
 
-func TestEnrolFlowSetsTheCookie(t *testing.T) {
+func TestEnrollFlowSetsTheCookie(t *testing.T) {
 	t.Parallel()
 	ts := newTestServer(t)
 	idle := 45
@@ -178,7 +179,7 @@ func TestPinSessionThroughTheAPI(t *testing.T) {
 	s := apitest.Decode[wire.Session](t, resp)
 	if s.Kind != "pin" || !s.CanAdmin || s.PersonID == nil || *s.PersonID != alex.ID || *s.Role != "parent" ||
 		s.DeviceID == nil || *s.DeviceID != wall.DeviceID ||
-		s.PinExpiresAt == nil || !s.PinExpiresAt.Equal(testNow.Add(30*time.Minute)) {
+		s.PinExpiresAt == nil || !s.PinExpiresAt.Equal(testNow.Add(auth.ParentPinMaxAge)) {
 		t.Fatalf("session after the PIN: %+v", s)
 	}
 	// The cookie carries it from here.
@@ -250,8 +251,9 @@ func TestPinLockoutThroughTheAPI(t *testing.T) {
 
 	for i, want := range []string{
 		"Wrong PIN. 4 tries left.", "Wrong PIN. 3 tries left.", "Wrong PIN. 2 tries left.", "Wrong PIN. 1 try left.",
-		// The fifth wrong PIN is still a 401, with the lockout sentence.
-		"Too many tries. Try again in 5 minutes.",
+		// The fifth wrong PIN is still a 401, with the lockout sentence: the
+		// first of the five ages out of the 15 minutes at 10:20 AM.
+		"Too many wrong PINs. Try again after 10:20 AM.",
 	} {
 		if got := apitest.WantProblem(t, try("0000"), http.StatusUnauthorized); got != want {
 			t.Fatalf("wrong PIN %d: %q, want %q", i+1, got, want)
@@ -261,18 +263,18 @@ func TestPinLockoutThroughTheAPI(t *testing.T) {
 	// Locked: 429 with Retry-After, and the right PIN is not looked at.
 	ts.Clock.Advance(90 * time.Second)
 	resp := try("1234")
-	if got := apitest.WantProblem(t, resp, http.StatusTooManyRequests); got != "Too many tries. Try again in 4 minutes." {
+	if got := apitest.WantProblem(t, resp, http.StatusTooManyRequests); got != "Too many wrong PINs. Try again after 10:20 AM." {
 		t.Fatalf("detail %q", got)
 	}
-	if got, _ := strconv.Atoi(resp.Header.Get("Retry-After")); got != 210 {
-		t.Fatalf("Retry-After = %q, want 210", resp.Header.Get("Retry-After"))
+	if got, _ := strconv.Atoi(resp.Header.Get("Retry-After")); got != 810 {
+		t.Fatalf("Retry-After = %q, want 810", resp.Header.Get("Retry-After"))
 	}
 	if setCookie(resp, auth.PinCookieName) != nil {
 		t.Fatal("a locked-out try set a cookie")
 	}
 
 	// The lock runs out on the clock, and the right PIN works again.
-	ts.Clock.Advance(210 * time.Second)
+	ts.Clock.Advance(810 * time.Second)
 	apitest.WantStatus(t, try("1234"), http.StatusOK)
 }
 
@@ -329,7 +331,7 @@ func TestPinSessionIdlesOutUnlessSomeoneIsThere(t *testing.T) {
 	ts.Clock.Set(testNow)
 	writing := ts.AsParent(t)
 	ts.Clock.Advance(4 * time.Minute)
-	settings := wire.SettingsInput{Timezone: "America/Chicago", ResetWeekday: 7, DinnerTime: "18:00", IdleSeconds: 90}
+	settings := wire.SettingsInput{Timezone: kit.Ptr("America/Chicago"), ResetWeekday: kit.Ptr(7), DinnerTime: kit.Ptr("18:00"), IdleSeconds: kit.Ptr(90)}
 	apitest.WantStatus(t, apitest.Do(t, writing, http.MethodPut, "/api/v1/settings", settings), http.StatusOK)
 	ts.Clock.Advance(4 * time.Minute)
 	if got := details(writing); got != http.StatusOK {
@@ -337,17 +339,39 @@ func TestPinSessionIdlesOutUnlessSomeoneIsThere(t *testing.T) {
 	}
 }
 
+// A parent's PIN session ends at auth.ParentPinMaxAge however busy they
+// are, and a kid's at PIN_MAX_AGE (30 minutes).
 func TestPinSessionAbsoluteExpiryThroughTheAPI(t *testing.T) {
 	t.Parallel()
-	ts := newTestServer(t)
-	parent := ts.AsParent(t)
-	active := parent.With("X-HD-Active", "1")
-	for ts.Clock.Now().Before(testNow.Add(28 * time.Minute)) {
-		ts.Clock.Advance(4 * time.Minute)
-		apitest.WantStatus(t, apitest.Do(t, active, http.MethodGet, "/api/v1/people/details", nil), http.StatusOK)
+	for _, tc := range []struct {
+		name  string
+		who   string
+		limit time.Duration
+	}{
+		{"a parent", "Alex", auth.ParentPinMaxAge},
+		{"a kid", "Fi", 30 * time.Minute},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			ts := newTestServer(t)
+			active := ts.AsPerson(t, ts.Person(t, tc.who).ID).With("X-HD-Active", "1")
+			who := func() string { return getSession(t, active).Kind }
+			for ts.Clock.Now().Before(testNow.Add(tc.limit - 4*time.Minute)) {
+				ts.Clock.Advance(4 * time.Minute)
+				if got := who(); got != string(auth.KindPIN) {
+					t.Fatalf("at %v: %s", ts.Clock.Now().Sub(testNow), got)
+				}
+			}
+			ts.Clock.Set(testNow.Add(tc.limit - time.Second))
+			if got := who(); got != string(auth.KindPIN) {
+				t.Fatalf("a second before the limit: %s", got)
+			}
+			ts.Clock.Set(testNow.Add(tc.limit))
+			if got := who(); got != string(auth.KindDevice) {
+				t.Fatalf("at the limit: %s", got)
+			}
+		})
 	}
-	ts.Clock.Set(testNow.Add(30 * time.Minute))
-	apitest.WantStatus(t, apitest.Do(t, active, http.MethodGet, "/api/v1/people/details", nil), http.StatusForbidden)
 }
 
 func TestPinSessionForANamedKid(t *testing.T) {
@@ -416,7 +440,7 @@ func asBrowser(t *testing.T, ts *testServer, name string) *apitest.Client {
 	if err != nil {
 		t.Fatal(err)
 	}
-	device, token, err := ts.Auth.EnrolDevice(t.Context(), code, false)
+	device, token, err := ts.Auth.EnrollDevice(t.Context(), code, false)
 	if err != nil {
 		t.Fatal(err)
 	}

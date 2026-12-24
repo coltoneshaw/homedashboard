@@ -2,8 +2,28 @@ import { DEFAULT_THEME } from '@mantine/core';
 import { describe, expect, it } from 'vitest';
 import type { MantineTheme } from '@mantine/core';
 import { wallVariables } from './wallVariables';
-import { everyday, presetOf, presets } from './presets';
+import { presetOfLook } from './customPreset';
+import { lookColors, shadesOf } from './lookColors';
+import { dateBandOf, everyday, presetOf, presets } from './presets';
 import { ACTIVE_SHADE, chalk, coral, FILL_SHADE, personColours, sun, surfaces } from './tokens';
+
+/**
+A theme a parent made, from colors of each list they are offered:
+held to every rule a preset is.
+*/
+const made = presetOfLook(
+  {
+    ground: lookColors.ground[0].value,
+    primary: [...shadesOf(lookColors.primary[1].value)],
+    accent: [...shadesOf(lookColors.accent[1].value)],
+    active: [...shadesOf(lookColors.active[0].value)],
+    banner: { fill: [...shadesOf(lookColors.banner[1].value)], greeting: 'Hello' },
+    decoration: 'lights',
+  },
+  { key: 'custom-1', name: 'Made by a parent' },
+);
+if (!made) throw new Error('the made theme is not whole');
+const checked = [...presets, made];
 
 /**
 The relative luminance of a #rrggbb color, as WCAG defines it.
@@ -74,7 +94,7 @@ describe('presets', () => {
     expect(presetOf(undefined)).toBe(everyday);
   });
 
-  it.each(presets.map((preset) => [preset.name, preset] as const))(
+  it.each(checked.map((preset) => [preset.name, preset] as const))(
     '%s is whole: ten shades of every color, as hex',
     (_name, preset) => {
       const tuples = [
@@ -91,7 +111,7 @@ describe('presets', () => {
     },
   );
 
-  it.each(presets.map((preset) => [preset.name, preset] as const))(
+  it.each(checked.map((preset) => [preset.name, preset] as const))(
     '%s says "on" in a color that says nothing else',
     (_name, preset) => {
       // Red is urgent and remove, coral wants attention, yellow is the whole
@@ -105,7 +125,7 @@ describe('presets', () => {
     },
   );
 
-  it.each(presets.map((preset) => [preset.name, preset] as const))(
+  it.each(checked.map((preset) => [preset.name, preset] as const))(
     '%s can be read: every color it changes keeps its text legible',
     (_name, preset) => {
       // What is on is seen on the page and on a card, in both schemes, and is nobody's color.
@@ -122,6 +142,10 @@ describe('presets', () => {
       expect(contrast(chalk[0], fill(preset.primary))).toBeGreaterThanOrEqual(READABLE);
       // What is written on the family color.
       expect(contrast(surfaces.onFill, fill(preset.accent))).toBeGreaterThanOrEqual(READABLE);
+      // A date that matters, written on its pale band, in both schemes.
+      const band = dateBandOf(preset);
+      expect(contrast(surfaces.light.text, band.light)).toBeGreaterThanOrEqual(READABLE);
+      expect(contrast(surfaces.dark.text, band.dark)).toBeGreaterThanOrEqual(READABLE);
       // The banner's greeting, in whichever of white and ink the theme picks.
       const banner = fill(preset.banner?.fill ?? preset.primary);
       expect(
@@ -131,8 +155,62 @@ describe('presets', () => {
   );
 });
 
+/*
+Words in the attention tone, on every surface a Text can sit on: the page and
+a card in each scheme, the yellow tile, a person's tile color, and the dark
+tiles. Each pairs the word color the surface's text takes (see Paper.module.css)
+with what it sits on.
+*/
+describe('attention words', () => {
+  const { light, dark, attention } = surfaces;
+  const rows = checked.flatMap((preset) => {
+    const primary = fill(preset.primary);
+    return [
+      ['page', attention.light, preset.ground],
+      ['card', attention.light, light.surface],
+      ['finished card', attention.light, light.done.surface],
+      ['yellow tile', attention.onFill, fill(sun)],
+      ...personColours.map((color) => [`${color.name} tile`, attention.onFill, color.value]),
+      ['dark tile', attention.onNight, primary],
+      ['night tile', attention.onNight, surfaces.night],
+      ['dark page', attention.dark, dark.ground],
+      ['dark card', attention.dark, dark.surface],
+      ['dark lane', attention.dark, dark.lane],
+      ['dark finished card', attention.dark, dark.done.surface],
+      ['dark contrast tile', attention.onNight, dark.contrast],
+    ].map(([surface = '', word = '', ground = '']) => ({
+      preset: preset.name,
+      surface,
+      word,
+      ground,
+    }));
+  });
+
+  it.each(rows)('$preset: attention words on the $surface read', ({ word, ground }) => {
+    expect(contrast(word, ground)).toBeGreaterThanOrEqual(READABLE);
+  });
+});
+
+describe('finished things', () => {
+  it.each([
+    ['light', surfaces.light],
+    ['dark', surfaces.dark],
+  ] as const)(
+    'a done row keeps its text legible and sits apart from an open one in %s',
+    (_name, scheme) => {
+      expect(contrast(scheme.done.text, scheme.done.surface)).toBeGreaterThanOrEqual(READABLE);
+      expect(scheme.done.surface).not.toBe(scheme.surface);
+      expect(scheme.done.text).not.toBe(scheme.text);
+      // It steps back: its words are quieter than an open row's.
+      expect(contrast(scheme.done.text, scheme.done.surface)).toBeLessThan(
+        contrast(scheme.text, scheme.surface),
+      );
+    },
+  );
+});
+
 describe('daylight bar colors', () => {
-  it.each(presets.map((preset) => [preset.name, preset] as const))(
+  it.each(checked.map((preset) => [preset.name, preset] as const))(
     '%s resolves a night and a day color in both schemes',
     (_name, preset) => {
       const resolved = wallVariables({ other: { preset } } as unknown as MantineTheme);

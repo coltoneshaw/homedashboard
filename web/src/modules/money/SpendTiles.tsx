@@ -210,7 +210,7 @@ export function WentTile({ size }: WidgetProperties<unknown>) {
         const donut = (
           <DonutChart
             size={across}
-            style={{ width: across, height: across }}
+            style={{ width: across, height: across, minHeight: across }}
             thickness={Math.round(across * 0.17)}
             strokeWidth={0}
             paddingAngle={3}
@@ -245,11 +245,11 @@ export function WentTile({ size }: WidgetProperties<unknown>) {
         }
         if (rows === 1) {
           // The ring leaves the names at least half the row, so a narrow tile keeps them whole.
-          const wide = Math.floor(Math.min(height * 0.96, width * 0.36)) || 190;
+          const wide = Math.floor(Math.min(height * 0.8, width * 0.36)) || 190;
           const all = (
             <DonutChart
               size={wide}
-              style={{ width: wide, height: wide }}
+              style={{ width: wide, height: wide, minHeight: wide }}
               thickness={Math.round(wide * 0.17)}
               strokeWidth={0}
               paddingAngle={3}

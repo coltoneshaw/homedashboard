@@ -15,7 +15,7 @@ export const previewTrack: GoalTrack = {
   hasReachedTarget: false,
   cells: [],
   series: [],
-  amounts: { currentMilli: 12_000, targetMilli: 20_000 },
+  amounts: { currentMilli: 12_000, targetMilli: 20_000, beside: 'of 20 books' },
   can: { canLog: false, logPersonIds: [] },
 };
 
@@ -23,6 +23,7 @@ export const previewGoal: Goal = {
   id: 0,
   seriesId: 0,
   containerId: 0,
+  createdAt: '2027-01-01T00:00:00Z',
   containerPath: [{ id: 0, name: 'Learning' }],
   title: 'Read 20 books',
   shortTitle: 'Books',

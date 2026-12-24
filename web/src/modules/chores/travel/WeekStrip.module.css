@@ -1,0 +1,13 @@
+.day {
+  display: flex;
+  flex-direction: column;
+  gap: var(--mantine-spacing-xs);
+  min-width: 0;
+  padding: var(--mantine-spacing-sm);
+  border: var(--wall-border-width) solid var(--wall-border);
+  border-radius: var(--mantine-radius-md);
+}
+
+.day[data-quiet] {
+  border-style: dashed;
+}

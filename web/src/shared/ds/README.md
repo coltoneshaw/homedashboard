@@ -4,18 +4,18 @@ Everything a wall screen is drawn with. Screens import from `@/shared/ds` and
 nowhere deeper (lint-enforced), and every part is shown with its usage at
 `/design`.
 
-| Folder      | What is in it                                                                                                                                                                                                              |
-| ----------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `base/`     | `Button`, `Badge`, `Callout`, `Text`, `Title`, `Panel`: what every screen is built from                                                                                                                                    |
-| `theme/`    | Tokens, the Mantine theme, presets, the one `ThemedMantine` provider                                                                                                                                                       |
-| `layout/`   | `WallScreen`, `Tile`, `TileGrid`, `Sheet`, `WallHeader`, `PageBar`, `Dock`, `SchemeToggle`, `Notice`, `ScrollList`                                                                                                         |
-| `people/`   | `PersonAvatar`, `PersonCard`, `FacePicker`, `PinPad`, `MoreForParents` (says one bit: there is more; a module passes it the flag its list answer carried)                                                                  |
-| `tasks/`    | `TickRow`, `TaskListBlock`                                                                                                                                                                                                 |
-| `lists/`    | `ListRow`, `RowList`, `CategoryBars`, `rowsForSize`, `countOf`                                                                                                                                                             |
-| `calendar/` | `DaySchedule`, `WeekAhead`, `ComingUp`, `WeekStrip`, `MonthGrid`, `SpendCalendar`                                                                                                                                          |
-| `progress/` | `Segments`, `CountStrip`, `PaceBar`, `MarkRow` (done, missed, caught up, skipped, left out), `Ladder` (a `window` of steps), `Trend` (percentages, or real `values` with a `due` line), `StepList`, `Countdown`, `StarRow` |
-| `rewards/`  | `StarBank`, `RewardTile`, `SpinWheel`                                                                                                                                                                                      |
-| `meals/`    | `DinnerBlock`, `MealWeek`, `MealCard`, `MealSheet`, `GroceryList`, `StockList`, `DinnerPicker`                                                                                                                             |
+| Folder      | What is in it                                                                                                                                                                                                                            |
+| ----------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `base/`     | `Button`, `Badge`, `Callout`, `Text`, `Title`, `Panel`: what every screen is built from                                                                                                                                                  |
+| `theme/`    | Tokens, the Mantine theme, presets, the one `ThemedMantine` provider                                                                                                                                                                     |
+| `layout/`   | `WallScreen`, `Tile`, `TileGrid`, `Sheet`, `WallHeader`, `PageBar`, `Dock`, `SchemeToggle`, `Notice`, `ScrollList`                                                                                                                       |
+| `people/`   | `PersonAvatar`, `PersonCard`, `FacePicker`, `PinPad`, `MoreForParents` (says one bit: there is more; a module passes it the flag its list answer carried)                                                                                |
+| `tasks/`    | `TickRow`, `TaskListBlock`                                                                                                                                                                                                               |
+| `lists/`    | `FitList` (every list in a tile), `ListRow`, `RowList`, `CategoryBars`, `rowsForSize`, `countOf`                                                                                                                                         |
+| `calendar/` | `DaySchedule` (a narrow column gets a taller hour and writes a title on two lines with its time), `WeekAgenda` (days wrap into as many columns as hold a whole word), `WeekAhead`, `ComingUp`, `WeekStrip`, `MonthGrid`, `SpendCalendar` |
+| `progress/` | `Segments`, `CountStrip`, `PaceBar`, `MarkRow` (done, missed, caught up, skipped, left out), `Ladder` (a `window` of steps), `Trend` (percentages, or real `values` with a `due` line), `StepList`, `Countdown`, `StarRow`               |
+| `rewards/`  | `StarBank`, `RewardTile`, `SpinWheel`                                                                                                                                                                                                    |
+| `meals/`    | `DinnerBlock`, `MealWeek`, `MealCard`, `DinnerMarks` (the row under a dinner: cook, time, to-dos; wraps whole items), `MealSheet`, `GroceryList`, `StockList`, `DinnerPicker`                                                            |
 
 ## Rules
 
@@ -28,6 +28,34 @@ nowhere deeper (lint-enforced), and every part is shown with its usage at
   kind or tone is the meaning; the color and variant follow from it, so a
   change of look is made once, in `base/`. Each is Mantine underneath and
   takes its other props (`size`, `leftSection`, `component={Link}`).
+- **A list in a tile is a `FitList`.** It takes the room the tile has left,
+  draws only the rows that fit whole and ends with "+N more" (to the tile's
+  sheet or full list, with `onMore`). It keeps a floor of whole rows: three
+  where the tile grows with what is in it (a phone, a scrolling page), one
+  where something fixes the tile's height, all when there are fewer. The
+  floor is the measured foot of those rows, and the line keeps a finger of
+  room under them. Where the room cannot hold one row and the line, the line
+  shows alone, and the layout report counts that as an `empty` fault. A list
+  never clips itself with overflow hidden or scrolls inside a tile on a
+  board. A `ListRow` goes in a `RowList`, where it marks itself as a list
+  item, or in a `FitList`, which marks each row itself, so the row does not.
+  A tile whose content still runs past its foot fades there, except
+  on a board that fits its window (`fits`), where no tile ends under a fade.
+  Cards (`isCards`) are wide by default, for a card of words. A picture
+  with a title is `cardWidth="narrow"`, two across on a phone. A poster, a
+  picture of a fixed shape, is `cardWidth="poster"`: 9 to 12em wide, packed from
+  the left, never stretched across the row. Cards of a short name and a state,
+  such as rooms, are `cardWidth="pair"`: two across while each has 10em, else
+  one. Never set a font size around a list to fit more cards.
+- **Words are whole, or one press from whole.** A name or title wraps; it is
+  not cut. The one exception is a clamp inside something pressable that opens
+  the thing (a poster, a card): clamp it with `lineClamp` and say
+  `isWholeOnTap` on its `Text` or `Title`. Never for a label, a setting or a
+  to-do's text: those wrap and are never clamped. The words stay whole in the
+  DOM, so a screen reader reads them all. Nothing stops a module marking text
+  that is not pressable; the layout report checks where each mark is, counts
+  one outside a button, link or pressable tile as cut, and checks that rule on
+  its own fixture before it runs.
 - **Then compose.** A part is a base or a Mantine component styled by the
   theme, or a composition of them. Layout and inputs are plain Mantine:
   `<Group>`, `<Stack>`, `<SimpleGrid>`, `<TextInput>`.
@@ -66,16 +94,19 @@ Every color on a screen is one of these, and each says one thing. A screen
 never names one: it says `kind`, `tone` or whose something is, and the theme
 answers.
 
-| Color                | It says                                       | Where it comes from                      | Reached with                                           |
-| -------------------- | --------------------------------------------- | ---------------------------------------- | ------------------------------------------------------ |
-| Primary (dark)       | the one most important thing; the main button | the theme's `primary`                    | `Button kind="primary"`, `Badge tone="strong"`         |
-| Family (yellow)      | all of us                                     | the theme's `accent`                     | `Button kind="family"`, `Badge tone="family"`          |
-| Active               | on, picked, the one being used                | the theme's `active`; Admin's own accent | `Icon tone="active"`, `IconButton isActive`, hover     |
-| Attention (coral)    | someone should look at this                   | tokens                                   | `tone="attention"`                                     |
-| Urgent, danger (red) | it failed; it removes something               | Mantine                                  | `tone="urgent"`, `kind="danger"`, `kind="soft-danger"` |
-| Good (green)         | done, on, working                             | Mantine                                  | `Badge tone="good"`                                    |
-| Quiet (gray)         | there, and not in use                         | the theme's dimmed text                  | `tone="quiet"`, a soft `IconButton` at rest            |
-| A person's           | theirs                                        | `personColours`, picked in Admin, People | `personColor`, `PersonAvatar`                          |
+| Color                | It says                                       | Where it comes from                          | Reached with                                                                                |
+| -------------------- | --------------------------------------------- | -------------------------------------------- | ------------------------------------------------------------------------------------------- |
+| Primary (dark)       | the one most important thing; the main button | the theme's `primary`                        | `Button kind="primary"`, `Badge tone="strong"`                                              |
+| Family (yellow)      | all of us                                     | the theme's `accent`                         | `Button kind="family"`, `Badge tone="family"`                                               |
+| Date (pale yellow)   | a date that matters: a birthday, a holiday    | the theme's `accent`, palest (`--wall-date`) | the calendar's `EventLine` with a `kind`                                                    |
+| Now (dark)           | the time now on a day                         | the color of the words (`--wall-text`)       | the day view's now line and its pill                                                        |
+| Active               | on, picked, the one being used                | the theme's `active`; Admin's own accent     | `Icon tone="active"`, `IconButton isActive`, hover                                          |
+| Attention (coral)    | someone should look at this                   | tokens                                       | `tone="attention"`                                                                          |
+| Urgent, danger (red) | it failed; it removes something               | Mantine                                      | `tone="urgent"`, `kind="danger"`, `kind="soft-danger"`                                      |
+| Good (green)         | done, on, working                             | Mantine                                      | `Badge tone="good"`                                                                         |
+| Quiet (gray)         | there, and not in use; not yours to press     | the theme's dimmed text                      | `tone="quiet"`, a soft `IconButton` at rest, a locked `TickRow` (faded to 0.8, with a lock) |
+| Done (gray, lighter) | finished                                      | tokens, `surfaces.*.done`                    | a done `TickRow`                                                                            |
+| A person's           | theirs                                        | `personColours`, picked in Admin, People     | `personColor`, `PersonAvatar`                                                               |
 
 - **A person's color is one of a list, and theirs alone.** `personColours`
   in `theme/tokens.ts` is every color a person can be. They are pale, and
@@ -123,24 +154,24 @@ it is.
 
 ## The bases
 
-| Base                      | A screen says                                                                                                                                             | Instead of Mantine's                    |
-| ------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------- |
-| `Button`                  | `kind`: primary, family, quiet, soft, danger, soft-danger, bare                                                                                           | `Button`                                |
-| `Icon`                    | `of` (a Tabler icon), `size`: xs, sm, md, lg, xl; `tone`: inherit, quiet, active, disabled, attention                                                     | an icon with a size and a color by hand |
-| `IconButton`              | `label` (always), `icon`, `kind`: primary, quiet, soft, soft-danger, ghost, float, float-danger; `isActive`                                               | `ActionIcon`                            |
-| `Badge`                   | `tone`: strong, plain, family, good, attention, urgent; or `personColor`                                                                                  | `Badge`                                 |
-| `Callout`                 | `kind`: error, success, info, attention, family; an optional `icon`                                                                                       | `Alert`                                 |
-| `Text`                    | `kind`: body, strong, label, code; `tone`: plain, quiet, attention, urgent                                                                                | `Text`                                  |
-| `Title`                   | `order`                                                                                                                                                   | `Title`                                 |
-| `TextLink`                | `kind`: link, plain                                                                                                                                       | `Anchor`                                |
-| `Panel`                   | `kind`: plain, outlined, surface, accent, contrast, glass, fill, lane, dashed, group, urgent; `personColor` for a fill that is someone's                  | `Paper`, `Card`                         |
-| `DataTable`               | `columns`, `rows`, `actions`, `empty`, `onOpen`; `isStacking` draws cards below `minWidth`; `name` lets the reader choose the columns, beside a `toolbar` | `Table`                                 |
-| `Dialog`, `ConfirmDialog` | `title`; for a yes or no, `confirmLabel` and `onConfirm`                                                                                                  | `Modal`                                 |
-| `SidePanel`               | `title`, `name` (its width is remembered under it); beside the page, resized by its edge                                                                  | `Drawer`                                |
-| `Filters`                 | `fields` (search, pick, many) , what it is narrowed to (`value`, `onChange`), `onClear`                                                                   | selects and checkboxes in a row         |
-| `Expander`                | `label`, `count`; a heading that folds away the list under it                                                                                             | a caret and a collapse by hand          |
-| `Form`                    | `fields` (one `kind` each; `choices` picks several), the draft (`value`, `onChange`), `onSubmit`                                                          | inputs laid out and checked by hand     |
-| `Figure`                  | `value` or its text; hidden with the screen's numbers (`NumbersHiddenContext`, `useIsNumbersHidden`)                                                      | a number formatted into the words       |
+| Base                      | A screen says                                                                                                                                                                                                                                               | Instead of Mantine's                    |
+| ------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------- |
+| `Button`                  | `kind`: primary, family, quiet, soft, danger, soft-danger, bare                                                                                                                                                                                             | `Button`                                |
+| `Icon`                    | `of` (a Tabler icon), `size`: xs, sm, md, lg, xl; `tone`: inherit, quiet, active, disabled, attention                                                                                                                                                       | an icon with a size and a color by hand |
+| `IconButton`              | `label` (always), `icon`, `kind`: primary, quiet, soft, soft-danger, ghost, float, float-danger; `isActive`                                                                                                                                                 | `ActionIcon`                            |
+| `Badge`                   | `tone`: strong, plain, family, good, attention, urgent; or `personColor`                                                                                                                                                                                    | `Badge`                                 |
+| `Callout`                 | `kind`: error, success, info, attention, family; an optional `icon`                                                                                                                                                                                         | `Alert`                                 |
+| `Text`                    | `kind`: body, strong, label, code; `tone`: plain, quiet, attention, urgent                                                                                                                                                                                  | `Text`                                  |
+| `Title`                   | `order`; `isHeading={false}` for a number drawn big (a span, not in the outline)                                                                                                                                                                            | `Title`                                 |
+| `TextLink`                | `kind`: link, plain                                                                                                                                                                                                                                         | `Anchor`                                |
+| `Panel`                   | `kind`: plain, outlined, surface, accent, contrast, glass, fill, lane, dashed, group, urgent; `personColor` for a fill that is someone's                                                                                                                    | `Paper`, `Card`                         |
+| `DataTable`               | `columns`, `rows`, `actions`, `empty`, `onOpen`; cards when the table itself is narrower than `minWidth`, `isScrolling` for a dense one that scrolls in its panel with its first column kept; `name` lets the reader choose the columns, beside a `toolbar` | `Table`                                 |
+| `Dialog`, `ConfirmDialog` | `title`; for a yes or no, `confirmLabel` and `onConfirm`                                                                                                                                                                                                    | `Modal`                                 |
+| `SidePanel`               | `title`, `name` (its width is remembered under it); beside the page, resized by its edge                                                                                                                                                                    | `Drawer`                                |
+| `Filters`                 | `fields` (search, pick, many) , what it is narrowed to (`value`, `onChange`), `onClear`                                                                                                                                                                     | selects and checkboxes in a row         |
+| `Expander`                | `label`, `count`; a heading that folds away the list under it                                                                                                                                                                                               | a caret and a collapse by hand          |
+| `Form`                    | `fields` (one `kind` each; `choices` picks several), the draft (`value`, `onChange`), `onSubmit`                                                                                                                                                            | inputs laid out and checked by hand     |
+| `Figure`                  | `value` or its text; hidden with the screen's numbers (`NumbersHiddenContext`, `useIsNumbersHidden`)                                                                                                                                                        | a number formatted into the words       |
 
 The rule holds inside the design system too: every part outside `base/` and
 `theme/` is built from the bases, and lint refuses Mantine's own there as it
@@ -188,8 +219,11 @@ screen follows.
 
 `Form` draws one input per field, and a field's `kind` picks the input. The
 kinds are text, textarea, secret, color, date, time, select, number, switch,
-people and choices. A date is `YYYY-MM-DD` and a time `HH:MM`, both plain
-strings. A new one (one person, say) is four edits in
+people, choices, amount, duration, sets and group. A date is `YYYY-MM-DD` and a time `HH:MM`, both plain
+strings. A `select` takes a `description` line under its label and
+`isDisabled` for a choice that is shown and cannot be changed yet (the line
+says why); the form's `fieldErrors` put a sentence on a plain or a searchable
+`select` alike. While `isBusy` is set, Save and Cancel both wait. A new kind (one person, say) is four edits in
 `base/Form.tsx`, and every form on the wall and in Admin then has it:
 
 1. **A field type**: an interface with its `kind`, the `key` typed to the
@@ -211,6 +245,94 @@ Not built yet, and where it goes when a module needs it: a **person** (an id). A
 checked. A form too particular for fields (the PIN pad)
 is a part of its own, not a `Form`.
 
+**A repeated group** (`kind: 'group'`) is a list of rows, each row the same few
+fields: a heading (`label`), a quiet line (`description`), the row's `fields`
+(text, textarea, date, time or select, keyed within the row), a `rowName`
+("step"), `addLabel`, the `blank` row a new one starts as, and `max` with
+`maxNote` (said when the most is reached). The form's value holds the rows as
+an array of plain-word records (declare the row as
+`Record<'text' | 'days', string>`, or with a list inside it as
+`Record<'name' | 'reps', string> & { sets: Set[] }`: a row is a type alias, and an
+`interface` has no index signature to match). The row is the list's element type, so a
+field's `key` and `blank` are checked against it. Each row is a
+group named "Step 2" with its fields side by side from 768 wide and stacked
+below, and a "Remove step 2" button; "Add a step" sits after the last row, a
+new row starts blank with the cursor in its first field, and each row's fields
+are checked by their own rules after the first try to send. There is no
+minimum: a group may be empty. A group is not a board setting.
+
+Three kinds are for a group row, where every value is a string.
+
+**An amount** (`kind: 'amount'`) is a number that may be left empty: `min`,
+`max`, `step` (the arrows' step only: it is not checked on send, and a set has no
+arrows), a `unit` said at the end of the box ("lb", "min"), `isRequired`.
+Empty is held as `""`, never `"0"`, so a screen sends nothing for it, and a typed
+0 is held as `"0"` (a body weight): the screen reads the two apart. A comma typed
+or pasted is a decimal point ("2,5" is 2.5) and decimals past what the scale holds
+are cut; a paste with more than one comma, or a comma followed by exactly three digits
+("1,250", which could be a thousands mark), is refused with "Use a point for a decimal:
+1.25" at the field and nothing is held. `scale` (a
+power of ten) is for a wire that holds tenths or hundredths as integers: the
+draft holds the number times the scale and the person sees it divided, so
+`scale: 10` shows 250 lb for `"2500"` and holds `"2550"` for 255. What is
+typed keeps its point ("12.") until the draft changes from outside.
+
+**A duration** (`kind: 'duration'`) is a length of time typed as "9:01" or
+"1:02:05" and held as whole seconds in a string ("541"), empty when nothing is
+typed; plain digits are seconds, minutes may pass 59, and `min` and `max` are in
+seconds. A valid time is redrawn as the clock when the box is left: 45 becomes
+0:45, 3725 becomes 1:02:05.
+
+**A note** (`note(row)` on the group) is a quiet line under a row's fields, tied to the
+row for a screen reader: "Last 5 x 5 at 245". The caller works it out (the form
+never fetches); `undefined` draws nothing.
+
+**A word for zero** (`zeroLabel: 'Body'` on an amount) is drawn in place of nothing and
+of 0 until a number is typed over it, and comes back when the box is left at nothing
+or 0. What is held does not change: `""` for empty and `"0"` for a typed 0. A caller
+that wants body weight as 0 on the wire reads both `""` and `"0"` as 0, one way.
+
+**A figure** (`kind: 'figure'`, `key` is only a name, `label`, `value(values)`) is a
+number or phrase the form works out and shows, not an input: it holds nothing in
+the draft, is read as plain text, and is left out while `value` gives `undefined`.
+In a group row `value` gets the row.
+
+**A choice that takes a new name** (`isOpenEnded: true` on a `select`, with
+`maxLength`): the options are suggestions and any typed name is held as a string.
+It is trimmed, kept to `maxLength`, and when it matches an option apart from its
+case it becomes that option ("squat" is Squat, not a second lift). This is done again when
+the form is sent, so Enter in the box sends the same. The options are plain names (a
+`{ value, label }` pair is a type error: the held value is what is typed).
+
+`text` and `textarea` honor `isDisabled` as `secret` does (a screen reader says
+disabled, and typing changes nothing), and `textarea` honors `maxLength`.
+
+**Each set** (`kind: 'sets'`) is a nested list inside a row: a quiet button
+(`label`, "Each set") until it is opened, then one row for each set, named
+"Set 3" with "Remove set 3" (`rowName`), `addLabel`, `max` and `maxNote`, its own
+`fields` (amounts, durations, text or choices, keyed within the set; each is
+named "Set 3 reps" and drawn with no label of its own; a field's
+`isShown(set, row)` sees the row the sets sit in too), the `blank` set,
+and `closeLabel` ("Same every set"), which clears the sets and closes it.
+`starts(row)` gives the sets a first opening starts with, from the row it sits
+in (cut to `max`). While the sets still equal what it gave they follow the row (a
+change of Sets, Reps or Weight re-runs it); once one is edited, or the sets were
+saved and differ from what it would give, they are left alone, so typed reps are
+never overwritten. "Same every set" then "Each set" re-derives on purpose. The row holds the list as an array of plain-word records.
+A set is one row at every width, down to 320: its number, a column for each
+field named once above the rows (with the unit), and a bin.
+
+    {
+      kind: 'group', key: 'steps', label: 'Get-ahead steps',
+      description: 'Shown as to-dos on the days before.',
+      rowName: 'step', addLabel: 'Add a step', max: 10, maxNote: 'Ten steps at most',
+      blank: { text: '', days: '0' },
+      fields: [
+        { kind: 'text', key: 'text', label: 'What to do', isRequired: true },
+        { kind: 'select', key: 'days', label: 'Days before', options: ['0', '1', '2'] },
+      ],
+    }
+
 **Many choices** (`kind: 'choices'`) fills a list of strings from `options`
 (`{ value, label, group? }`): one pressable row per option, like the people
 field, under its group's heading (ungrouped options first), scrolling inside
@@ -229,12 +351,18 @@ yet." Searching within a long list is not built.
 
 ## Goals
 
-The goal parts (`GoalCard`, `GoalDrawing`, `GoalStatus`, `GoalSheet`) are the Goals module's, in `modules/goals/parts`. They draw from the wire's `Goal` and `GoalTrack`. This folder keeps the drawings they are built from: `PaceBar`, `Ring`, `Segments`, `MarkRow`, `Ladder`, `Trend`, `BigNumber`, `Countdown`.
+The goal parts (`GoalCard`, `GoalDrawing`, `GoalStatus`, `GoalSheet`) are the Goals module's, in `modules/goals/parts`. They draw from the wire's `Goal` and `GoalTrack`. This folder keeps the drawings they are built from: `PaceBar`, `Ring`, `Segments`, `MarkRow`, `Ladder`, `Trend`, `BigNumber`, `Countdown`. `Ring` draws a percent in its middle; `center={{ text, spoken }}` draws other words there and says `spoken` to a screen reader.
 
 ## Wall screens
 
-A wall screen is `WallScreen` (theme, header, content, dock) with `Tile`s inside. A screen reaches it through `Screen` in `@/shared/board`, which fills the dock from the modules. The dock's faces are buttons, never links: `Dock` is handed who is here (`here`: the person, the kid a parent acts for, what a tap on a face and Done do) and where each person's page is (`faces`, for Pages and My page), and draws them; `Screen` fills both from `useHere`. The dock is one row at every width and fits itself to its own box: page links that do not fit go under Pages, and the controls fold in the order `DOCK_STEPS` in `layout/dockFit.ts` gives.
+A wall screen is `WallScreen` (theme, header, content, dock) with `Tile`s inside. A screen reaches it through `Screen` in `@/shared/board`, which fills the dock from the modules. The dock's faces are buttons, never links: `Dock` is handed who is here (`here`: the person, the kid a parent acts for, what a tap on a face and Done do) and where each person's page is (`faces`: a face opens it, and so does the pill of whoever is signed in), and draws them; `Screen` fills both from `useHere`. The dock is one row at every width and fits itself to its own box: page links that do not fit go under More (named "More pages", so it is never confused with the header's More controls), and the controls fold in the order `DOCK_STEPS` in `layout/dockFit.ts` gives. More is the last tab in the list, after the modules and the boards a parent made, and is there only while something is under it. `Talk to me` and `Read to me` are icons at every width and are drawn only when `Dock` is given `onTalk` or `onToggleReading` (`WallScreen` gives neither until they do something). A `DockItem` with `onPress` is a button (New board), and one with `isMore` is always under More, whatever the width.
 
-A tile's `size` is cells across by cells down: `"1x1"`, `"2x1"`, `"2x2"`, `"6x1"` for a whole row of the wall. In a `TileGrid rows="fixed"` every row is one unit tall, so the size alone decides how big a tile is and what is inside scales to fit; `rows="fit"` shares the height of the screen instead. A tile never takes more columns than the grid has, so the same sizes stack on a phone. A board's grid takes `most` in place of `columns`: it counts its own columns from its own width, one more for every 15em cell that fits, up to that many, so a slightly narrower window loses a column and nothing else. Its `fit` rows are never shorter than one unit, and a tile on a board keeps what is in it inside its box. A board's mark on a tile (`TileFrame.mark`, such as Sample) sits in the tile's label row and takes no height.
+A tile's `size` is cells across by cells down: `"1x1"`, `"2x1"`, `"2x2"`, `"6x1"` for a whole row of the wall. In a `TileGrid rows="fixed"` every row is one unit tall, so the size alone decides how big a tile is and what is inside scales to fit; `rows="fit"` shares the height of the screen instead. A tile never takes more columns than the grid has, so the same sizes stack on a phone. A board's grid takes `most` in place of `columns`: it counts its own columns from its own width, one more for every 15em cell that fits, up to that many, so a slightly narrower window loses a column and nothing else. Its `fit` rows are never shorter than one unit, and a tile on a board keeps what is in it inside its box. With `fits` (from `BoardPage`), on a window wider than tall (`FIT_QUERY`) the board fits between the header and the dock instead: its rows share the room down to `--wall-row-least`, and below that it shows a whole number of rows and scrolls a row at a time, resting only where no tile is cut (`rowsFor` in `layout/boardFit.ts`). A board that does not fit is pages of whole rows (`pagesOf`), and `TileGrid` draws what its `pager` gives it in a strip at the right edge, so the rows are worked out beside it: the board's `PageDots`, one touch-sized button a page. It takes more columns, only narrower, when as many as its width counts would leave a hole beside a tall tile (`hasHoles`). A board's mark on a tile (`TileFrame.mark`, such as Sample) sits in the tile's label row and takes no height.
+
+The top line of every wall screen is one `HeaderRow`, one row at every width. The lead (the clock, or the way back and the title) keeps its `room`, and its whole width while anything can still fold. `status` stays in the row always: the sound pill, a parent's PIN, the lock. A page's `actions` (Add goal) stay until the lead would get less than `room`, then fold. Everything in `tools` (Arrange, a page's note, the screen's switches) folds together under one More button, named "More controls", as soon as the lead would be cut. A lead with less room than it needs is cut at its own box, never drawn under the status. A page title's `detail` (a week's dates, a month) drops before the title itself.
+
+A tile that opens one thing, a sheet say, with no URL change takes `onPress` and `pressLabel`: the whole tile is the target, and buttons and links inside keep their own action. Say what it does in `pressLabel` ("Open the recipe for Tacos"); the fallback, "Open <name>", is vague, so give one. Use a `TextLink` when the URL changes. Do not use `onPress` on a tile whose content scrolls: the target sits above a scroll area that is not positioned and would take its wheel and touch. It is not drawn while a board is being arranged.
+
+Pressable parts take their height from `internal/press.module.css` (`press`, `tall`, `hit`): `--wall-touch` tall on an enrolled wall (the shell marks the page `data-wall`) and under `(pointer: coarse)`, `--wall-press` (32 px) on a laptop. `ListRow` with `onOpen`, `Expander`, the `PageBar` trail link and the Meals pills and steps use it; a new pressable part does too, never its own size.
 
 A board the family can arrange is not built from `Tile` directly: see `@/shared/board` and `docs/modules.md`.

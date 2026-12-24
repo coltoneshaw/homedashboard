@@ -1,6 +1,7 @@
 import { IconMovie } from '@tabler/icons-react';
 import { defineModule } from '@/shared/board';
 import { MoviesPage } from './MoviesPage';
+import { SeerrUsersAdmin } from './SeerrUsersAdmin';
 import {
   comingWidget,
   filmSheet,
@@ -8,6 +9,7 @@ import {
   homeShelfWidget,
   newShelfWidget,
   searchWidget,
+  shelfSheet,
   waitingWidget,
 } from './widgets';
 
@@ -27,5 +29,13 @@ export const moviesModule = defineModule({
     waitingWidget,
     comingWidget,
   ],
-  sheets: [filmSheet],
+  sheets: [filmSheet, shelfSheet],
+  admin: [
+    {
+      path: 'seerr-users',
+      label: 'Seerr users',
+      about: 'Which person each Seerr user is.',
+      Component: SeerrUsersAdmin,
+    },
+  ],
 });

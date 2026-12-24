@@ -15,6 +15,7 @@ import {
   goalUnit,
   session,
 } from '@/test/wireFixtures';
+import { eachSeries } from '@/test/goalSeries';
 import { goalsModule } from './module';
 
 const user = userEvent.setup({ delay: null });
@@ -34,7 +35,7 @@ function api(overrides: Parameters<typeof goal>[0] = {}) {
   return {
     ...goalsStubs(),
     'GET /goals': () => goalList({ goals: [mine] }),
-    'GET /goal-series/{id}': () => goalDetail(mine),
+    ...eachSeries(() => goalDetail(mine)),
     'POST /goals/{id}/entries': ({ body }: { body: unknown }) => {
       logged.push(body);
       return goalEntry({ id: 77 });
@@ -165,12 +166,12 @@ describe('logging on a goal', () => {
   });
 
   describe('at the bare wall', () => {
-    const shared = [
-      goalTrack({
-        trackId: 11,
-        can: goalTrackCan({ canLog: false, logPersonIds: [1, 3] }),
-      }),
-    ];
+    const sharedTrack = goalTrack({
+      trackId: 11,
+      can: goalTrackCan({ canLog: false, logPersonIds: [1, 3] }),
+    });
+    delete sharedTrack.personId;
+    const shared = [sharedTrack];
 
     function wall(unit: Parameters<typeof goalUnit>[0]) {
       let personId: number | undefined;
@@ -206,6 +207,57 @@ describe('logging on a goal', () => {
       }
       await waitFor(() => {
         expect(logged).toEqual([{ trackId: 11, valueMilli, personId: 3 }]);
+      });
+    });
+
+    it.each([
+      {
+        name: "a parent on a kid's one-owner number",
+        track: goalTrack({
+          trackId: 11,
+          personId: 3,
+          can: goalTrackCan({ canLog: false, logPersonIds: [3] }),
+        }),
+        sent: { trackId: 11, valueMilli: 1000 },
+      },
+      {
+        name: 'a parent on a number only one kid may log',
+        track: (() => {
+          const track = goalTrack({
+            trackId: 11,
+            can: goalTrackCan({ canLog: false, logPersonIds: [3] }),
+          });
+          delete track.personId;
+          return track;
+        })(),
+        sent: { trackId: 11, valueMilli: 1000, personId: 3 },
+      },
+    ])('logs for $name once the parent has given their PIN', async ({ track, sent }) => {
+      let here = session({ kind: 'device', canAdmin: false });
+      renderModule(goalsModule, {
+        at: '/goals',
+        who: 'wall',
+        api: {
+          ...api({
+            tracks: [track],
+            unit: goalUnit({ kind: 'count', label: 'books', stepMilli: 1000 }),
+          }),
+          'GET /session': () => here,
+          'POST /session/pin': () => {
+            here = session({ kind: 'pin', canAdmin: true, personId: 1, role: 'parent' });
+            return here;
+          },
+        },
+      });
+      await tap('Log');
+      const question = await screen.findByRole('dialog', { name: 'Who is it?' });
+      await user.click(within(question).getByText('Alex'));
+      const pad = await screen.findByRole('dialog', { name: "Alex's PIN" });
+      for (const digit of '1234') {
+        await user.click(within(pad).getByRole('button', { name: digit }));
+      }
+      await waitFor(() => {
+        expect(logged).toEqual([sent]);
       });
     });
   });

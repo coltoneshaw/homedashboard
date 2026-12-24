@@ -2,15 +2,21 @@ import { createContext, use } from 'react';
 import type { ReactNode } from 'react';
 
 /**
-Controls that belong at the top of every wall screen whatever the screen is:
-the shell gives them to WallScreen once, and whichever header the screen
-uses draws them at its far end.
+What belongs at the top of every wall screen whatever the screen is: the
+shell gives it to WallScreen once, and whichever header the screen uses
+draws it. `status` stays in the row at every width (the sound pill, PIN and lock); `tools`
+are the controls, which fold under More when the row is narrow.
 */
-export const HeaderTools = createContext<ReactNode>(undefined);
+export interface ShellHeader {
+  status?: ReactNode;
+  tools?: ReactNode;
+}
+
+export const HeaderTools = createContext<ShellHeader>({});
 
 /**
-The shell's controls, for a header to draw.
+The shell's part of the header, for a header to draw.
 */
-export function useHeaderTools(): ReactNode {
+export function useHeaderTools(): ShellHeader {
   return use(HeaderTools);
 }

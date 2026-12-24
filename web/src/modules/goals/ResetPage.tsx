@@ -1,9 +1,9 @@
 import { Group, SimpleGrid, Stack } from '@mantine/core';
 import { useNavigate } from 'react-router';
 import { Badge, Button, Notice, PersonAvatar, Text, Tile } from '@/shared/ds';
-import { Page, useFamily, WidgetSlot } from '@/shared/board';
+import { Page, useFamily, useNow, WidgetSlot } from '@/shared/board';
 import { QueryState } from '@/shared/ui/QueryState';
-import { weekdayShortDay } from '@/lib/dates';
+import { addDays, weekdayShortDay } from '@/lib/dates';
 import type { Goal } from '@/lib/wire';
 import { useGoalList } from './api/useGoalList';
 import { GoalStatus } from './parts/GoalStatus';
@@ -42,23 +42,45 @@ function CheckIn({ goal }: { goal: Goal }) {
 What is asked of the family in the week to come, from each goal's own ask.
 */
 function Asked({ goals }: { goals: readonly Goal[] }) {
+  const { today } = useNow();
+  // The week to come is today and the six days after it.
+  const firstDayOut = addDays(today, 7);
   const asks = goals
     .map((goal) => ({ id: goal.id, title: goal.title, by: trackOf(goal, undefined)?.ask?.by }))
-    .filter((ask): ask is { id: number; title: string; by: string } => ask.by !== undefined);
-  if (asks.length === 0) return <Notice kind="empty" title="Nothing is asked yet" />;
+    .filter((ask): ask is { id: number; title: string; by: string } => ask.by !== undefined)
+    .toSorted((a, b) => a.by.localeCompare(b.by));
+  // What is still ahead this week, and what was due before today and is still open.
+  const coming = asks.filter((ask) => ask.by >= today && ask.by < firstDayOut);
+  const overdue = asks.filter((ask) => ask.by < today);
+  if (coming.length === 0 && overdue.length === 0)
+    return <Notice kind="empty" title="Nothing is asked this week" />;
   return (
     <Stack gap="sm">
-      {asks.map((ask) => (
-        <Tile key={ask.id}>
-          <Stack gap={0}>
-            <Text kind="strong" size="lg">
-              {ask.title}
-            </Text>
-            <Text tone="quiet">{`Due ${weekdayShortDay(ask.by)}`}</Text>
-          </Stack>
-        </Tile>
+      {coming.map((ask) => (
+        <Ask key={ask.id} title={ask.title} words={`Due ${weekdayShortDay(ask.by)}`} />
       ))}
+      {overdue.length === 0 ? null : (
+        <>
+          <Text kind="label">Overdue</Text>
+          {overdue.map((ask) => (
+            <Ask key={ask.id} title={ask.title} words={`Was due ${weekdayShortDay(ask.by)}`} />
+          ))}
+        </>
+      )}
     </Stack>
+  );
+}
+
+function Ask({ title, words }: { title: string; words: string }) {
+  return (
+    <Tile>
+      <Stack gap={0}>
+        <Text kind="strong" size="lg">
+          {title}
+        </Text>
+        <Text tone="quiet">{words}</Text>
+      </Stack>
+    </Tile>
   );
 }
 
@@ -80,8 +102,10 @@ export function ResetPage() {
         </Badge>
       }
     >
-      <SimpleGrid cols={{ base: 1, md: 3 }} spacing="lg" flex={1} miw={0}>
-        <Tile label="1 · How did last week go?" isRaised h="100%">
+      {/* Three across share the screen's height; stacked, each takes all it needs and the page scrolls. */}
+      <SimpleGrid cols={{ base: 1, md: 3 }} spacing="lg" flex={{ base: '0 0 auto', md: 1 }} miw={0}>
+        {/* Stacked, the week has most of a screen to fit its list into: a list needs a height to fit. */}
+        <Tile label="1 · How did last week go?" isRaised h={{ base: '75dvh', md: '100%' }}>
           <WidgetSlot widget="chores.week" isEmbedded />
         </Tile>
         <Tile label="2 · Check in on goals" isRaised h="100%">

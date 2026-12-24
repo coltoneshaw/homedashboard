@@ -1,3 +1,4 @@
+import { clampPercent } from '@/lib/math';
 import { api } from '@/lib/api';
 import type { MoneyBudget, MoneyCategory } from '@/lib/wire';
 import type { Metric, MetricReading, MetricSource } from '@/shared/board';
@@ -26,7 +27,7 @@ as how much of it is used against how much of the month has gone. Always a
 share, never an amount. Its id is the one it has under Admin, Visibility.
 */
 function metricOf(category: MoneyCategory, gone: number): Metric {
-  const percent = Math.max(0, Math.min(category.percent, 100));
+  const percent = clampPercent(category.percent);
   if (category.kind === 'pot') {
     return {
       id: category.id,
@@ -61,10 +62,40 @@ function metricOf(category: MoneyCategory, gone: number): Metric {
 }
 
 /**
+Money out as a share of money in this month, for a reader the server sent
+a flow. Never worked out here: the share is the server's.
+*/
+function flowMetric(budget: MoneyBudget): Metric | undefined {
+  const percent = budget.flow?.inOutPercent;
+  if (percent === undefined) return undefined;
+  return {
+    id: 'money.flow',
+    name: 'Money out against money in',
+    group: 'Money',
+    kind: 'limit',
+    reading: {
+      percent: Math.max(0, Math.min(percent, 100)),
+      big: `${percent}%`,
+      small: 'of what came in went out',
+      status:
+        percent > 100
+          ? { tone: 'urgent', label: 'More out than in' }
+          : { tone: 'plain', label: 'On track' },
+      history: (budget.flow?.months ?? []).map((each) => ({
+        label: monthShort(each.month),
+        value: each.inOutPercent,
+      })),
+    },
+  };
+}
+
+/**
 The budget as numbers to follow, for a goal or a tile.
 */
 function metricsOf(budget: MoneyBudget): readonly Metric[] {
-  return budget.categories.map((category) => metricOf(category, budget.gone));
+  const categories = budget.categories.map((category) => metricOf(category, budget.gone));
+  const flow = flowMetric(budget);
+  return flow ? [...categories, flow] : categories;
 }
 
 /**

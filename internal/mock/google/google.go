@@ -43,6 +43,14 @@ const (
 // Scope is what every token is granted.
 const Scope = "https://www.googleapis.com/auth/calendar.calendarlist.readonly https://www.googleapis.com/auth/calendar.events"
 
+// ScopeReadOnly is what a parent grants who unticks the events box on
+// Google's consent screen.
+const ScopeReadOnly = "https://www.googleapis.com/auth/calendar.calendarlist.readonly"
+
+// ReadOnlySuffix is added to a code to say the person did not allow events
+// to be written. The sign-in page adds it when its address says events=no.
+const ReadOnlySuffix = "-readonly"
+
 // CodeFor is the code the sign-in page sends the browser back with for an
 // account, and RefreshFor the refresh token it buys. Both are lasting.
 func CodeFor(account string) string { return "mock-code-" + account }
@@ -61,7 +69,10 @@ type Mock struct {
 	// sentTo is the redirect_uri each account's sign-in was started with,
 	// which its code must be traded with.
 	sentTo map[string]string
-	issued int
+	// readOnly is each account that granted no write of events: its token
+	// carries the narrower scope and Google refuses its writes.
+	readOnly map[string]bool
+	issued   int
 	// calendars is every calendar by id, and seq counts the changes made to
 	// events, so a read can ask for what is newer than it saw.
 	calendars map[string]*calendar
@@ -73,7 +84,7 @@ type Mock struct {
 // New is a stand-in Google Calendar whose events are dated from the day now
 // gives.
 func New(now func() time.Time) http.Handler {
-	m := &Mock{now: now, mux: http.NewServeMux(), access: map[string]string{}, sentTo: map[string]string{}}
+	m := &Mock{now: now, mux: http.NewServeMux(), access: map[string]string{}, sentTo: map[string]string{}, readOnly: map[string]bool{}}
 	m.seed(now())
 	m.mux.HandleFunc("GET /o/oauth2/v2/auth", m.authorize)
 	m.mux.HandleFunc("POST /token", m.token)
@@ -135,7 +146,11 @@ func (m *Mock) authorize(w http.ResponseWriter, r *http.Request) {
 	m.sentTo[who] = q.Get("redirect_uri")
 	m.mu.Unlock()
 	got := back.Query()
-	got.Set("code", CodeFor(who))
+	code := CodeFor(who)
+	if q.Get("events") == "no" {
+		code += ReadOnlySuffix
+	}
+	got.Set("code", code)
 	if state := q.Get("state"); state != "" {
 		got.Set("state", state)
 	}
@@ -162,9 +177,14 @@ func (m *Mock) token(w http.ResponseWriter, r *http.Request) {
 	grant := r.PostForm.Get("grant_type")
 	switch grant {
 	case "authorization_code":
-		who = strings.TrimPrefix(r.PostForm.Get("code"), "mock-code-")
-		if r.PostForm.Get("code") != CodeFor(who) || m.sentTo[who] == "" || r.PostForm.Get("redirect_uri") != m.sentTo[who] {
+		code := r.PostForm.Get("code")
+		readOnly := strings.HasSuffix(code, ReadOnlySuffix)
+		who = strings.TrimSuffix(strings.TrimPrefix(code, "mock-code-"), ReadOnlySuffix)
+		if code != CodeFor(who)+map[bool]string{true: ReadOnlySuffix}[readOnly] || m.sentTo[who] == "" || r.PostForm.Get("redirect_uri") != m.sentTo[who] {
 			who = ""
+		} else {
+			// A new grant says what was allowed this time.
+			m.readOnly[who] = readOnly
 		}
 	case "refresh_token":
 		who = strings.TrimPrefix(r.PostForm.Get("refresh_token"), "mock-refresh-")
@@ -181,7 +201,11 @@ func (m *Mock) token(w http.ResponseWriter, r *http.Request) {
 	}
 	m.issued++
 	m.access[who] = fmt.Sprintf("mock-access-%s-%d", who, m.issued)
-	out := map[string]any{"access_token": m.access[who], "token_type": "Bearer", "expires_in": 3600, "scope": Scope}
+	scope := Scope
+	if m.readOnly[who] {
+		scope = ScopeReadOnly
+	}
+	out := map[string]any{"access_token": m.access[who], "token_type": "Bearer", "expires_in": 3600, "scope": scope}
 	if grant == "authorization_code" {
 		out["refresh_token"] = RefreshFor(who)
 	}
@@ -196,6 +220,10 @@ func (m *Mock) api(next func(w http.ResponseWriter, r *http.Request, account str
 		defer m.mu.Unlock()
 		for who, token := range m.access {
 			if r.Header.Get("Authorization") == "Bearer "+token {
+				if r.Method != http.MethodGet && m.readOnly[who] {
+					fail(w, http.StatusForbidden, "Insufficient Permission")
+					return
+				}
 				next(w, r, who)
 				return
 			}
@@ -258,7 +286,7 @@ func (m *Mock) reach(w http.ResponseWriter, r *http.Request, account string, wri
 
 // list answers a read of one calendar's events as the reader asks for them:
 // every occurrence on its own (singleEvents), within timeMin and timeMax,
-// or only what changed since updatedMin or a sync token, cancelled ones
+// or only what changed since updatedMin or a sync token, canceled ones
 // included then. A page ends with nextPageToken, the last with
 // nextSyncToken.
 func (m *Mock) list(w http.ResponseWriter, r *http.Request, account string) {
@@ -412,7 +440,7 @@ func (m *Mock) remove(w http.ResponseWriter, r *http.Request, account string) {
 }
 
 // move takes an event to another calendar the account may write to, keeping
-// its id, and leaves a cancelled one behind for a reader of the first to see.
+// its id, and leaves a canceled one behind for a reader of the first to see.
 func (m *Mock) move(w http.ResponseWriter, r *http.Request, account string) {
 	from, ok := m.reach(w, r, account, true)
 	if !ok {

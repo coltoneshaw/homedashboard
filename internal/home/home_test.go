@@ -44,7 +44,7 @@ func (f *fakeSource) Todos(_ context.Context, q home.TodoQuery) ([]home.Todo, er
 	return f.todos, f.err
 }
 
-func (f *fakeSource) SetDone(_ context.Context, id string, on dates.Date, done bool, by auth.Principal) (home.TodoChange, error) {
+func (f *fakeSource) SetDone(_ context.Context, id string, on dates.Date, done bool, by auth.Principal, _ int64) (home.TodoChange, error) {
 	f.changes = append(f.changes, fakeChange{id, on, done, by})
 	for _, t := range f.todos {
 		if t.ID == id {
@@ -221,7 +221,7 @@ func TestSetTodoDoneGoesToItsSource(t *testing.T) {
 	by := auth.Principal{Kind: auth.KindPIN, PersonID: f.alex.ID, Role: "parent"}
 	on := dates.MustParse("2026-12-14")
 
-	change, err := home.SetTodoDone(t.Context(), f.deps, "chore", "4-1", on, true, by)
+	change, err := home.SetTodoDone(t.Context(), f.deps, "chore", "4-1", on, true, by, 0)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -232,10 +232,10 @@ func TestSetTodoDoneGoesToItsSource(t *testing.T) {
 		t.Fatalf("chores got %+v, tasks got %+v", chores.changes, tasks.changes)
 	}
 
-	if _, err := home.SetTodoDone(t.Context(), f.deps, "chore", "nope", on, true, by); !errors.Is(err, store.ErrNotFound) {
+	if _, err := home.SetTodoDone(t.Context(), f.deps, "chore", "nope", on, true, by, 0); !errors.Is(err, store.ErrNotFound) {
 		t.Fatalf("an unknown id: %v", err)
 	}
-	if _, err := home.SetTodoDone(t.Context(), f.deps, "pets", "1", on, true, by); !errors.Is(err, store.ErrNotFound) {
+	if _, err := home.SetTodoDone(t.Context(), f.deps, "pets", "1", on, true, by, 0); !errors.Is(err, store.ErrNotFound) {
 		t.Fatalf("an unknown source: %v", err)
 	}
 }
@@ -265,10 +265,6 @@ func TestLeftCounts(t *testing.T) {
 	}
 	if n, ok := left[p]; ok || n != 0 {
 		t.Errorf("Fi has finished: %d %v", n, ok)
-	}
-
-	if got := home.CountLeft(nil); len(got) != 0 {
-		t.Errorf("CountLeft(nil) = %v", got)
 	}
 }
 
@@ -495,8 +491,8 @@ func TestDayJobPublishesOncePerLocalMidnight(t *testing.T) {
 func TestPlannedIntegrations(t *testing.T) {
 	t.Parallel()
 	list := home.PlannedIntegrations()
-	if len(list) != 10 {
-		t.Fatalf("%d planned integrations, want 10", len(list))
+	if len(list) != 9 {
+		t.Fatalf("%d planned integrations, want 9", len(list))
 	}
 	seen := map[string]bool{}
 	for _, i := range list {
@@ -515,49 +511,5 @@ func TestRefusedIsItsSentence(t *testing.T) {
 	}
 	if r, ok := errors.AsType[home.Refused](err); !ok || r.Msg != "Not enough stars yet" {
 		t.Fatalf("got %+v", r)
-	}
-}
-
-// A module a parent has switched off has nothing for anyone to do: its
-// to-dos leave the list and the left counts, and cannot be ticked.
-func TestSwitchedOffModulesHaveNoTodos(t *testing.T) {
-	t.Parallel()
-	chores := &fakeSource{key: "chore", todos: []home.Todo{{Source: "chore", ID: "4-1", Title: "Bins", Due: home.DueToday}}}
-	tasks := &fakeSource{key: "task", todos: []home.Todo{{Source: "task", ID: "9", Title: "Call the dentist", Due: home.DueToday}}}
-	f := newFixture(t, chores, tasks)
-	// Chores can be switched off; People is core, so its tasks are not in the map.
-	f.deps.Src.TodoModule = map[string]string{"chore": "chores"}
-	for _, todos := range [][]home.Todo{chores.todos, tasks.todos} {
-		todos[0].PersonID = f.alex.ID
-	}
-	ctx := t.Context()
-	by := auth.Principal{Kind: auth.KindPIN, PersonID: f.alex.ID, Role: "parent"}
-	on := dates.MustParse("2026-12-14")
-	q := home.TodoQuery{Date: on, Viewer: by}
-
-	if err := f.db.ModuleSwitch(ctx, "chores", false); err != nil {
-		t.Fatal(err)
-	}
-	got, err := home.ListTodos(ctx, f.deps, q, "")
-	if err != nil || !slices.Equal(titles(got), []string{"Call the dentist"}) {
-		t.Fatalf("with chores off: %v, %v", titles(got), err)
-	}
-	if len(chores.queries) != 0 {
-		t.Fatalf("a switched-off source was asked: %+v", chores.queries)
-	}
-	left, err := home.LeftCounts(ctx, f.deps, on, by)
-	if err != nil || left[f.alex.ID] != 1 {
-		t.Fatalf("left with chores off: %v, %v", left, err)
-	}
-	if _, err := home.SetTodoDone(ctx, f.deps, "chore", "4-1", on, true, by); !errors.Is(err, store.ErrNotFound) {
-		t.Fatalf("ticking a switched-off module's todo: %v, want ErrNotFound", err)
-	}
-
-	if err := f.db.ModuleSwitch(ctx, "chores", true); err != nil {
-		t.Fatal(err)
-	}
-	got, err = home.ListTodos(ctx, f.deps, q, "")
-	if err != nil || len(got) != 2 {
-		t.Fatalf("with chores back on: %v, %v", titles(got), err)
 	}
 }

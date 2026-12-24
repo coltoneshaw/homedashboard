@@ -2,7 +2,7 @@
 
 How to add a part to the dashboard, written against code that runs. `docs/modules.md` is why the system is this shape and `docs/api.md` is the API's scheme; this is the order to do things in and what to copy.
 
-The pattern for the backend is `internal/example`: a whole module's service (house plants that want watering) with one of everything. It is not in the list of modules, so it is never served. `TestTheExampleModuleWorksEndToEnd` in `internal/example/example_test.go` lists it on a real server and drives every part below, so the example cannot go stale.
+The pattern for the backend is `internal/example`: a whole module's service (house plants that want watering) with one of everything. It is not in the list of modules, so it is never served and adds no route, page or widget to the product. Its tests list it on a real server with `example.Entry` and drive every part below, so the example cannot go stale: `TestTheExampleModuleWorksEndToEnd` (`example_test.go`) for the service, jobs, settings and integration, and `things_test.go` for who sees and who may change what.
 
 ## 1. What a module is
 
@@ -33,10 +33,15 @@ A service is a struct built from `home.Deps` (the store, the clock, the bus, the
 | Open screens to read again | `deps.Bus.Publish` with a topic | `water` |
 | To appear on Today, the calendar, the to-do list | an interface from `internal/home` | (the table in `docs/api.md`, section 7) |
 | A number that can become a goal | `GoalOffers() []home.GoalOffer` | `GoalOffers`, `readWaterings` (`offer.go`) |
+| Things a parent can show to some of the family | `Things(ctx) ([]home.Thing, error)` (`home.Visibles`), and `kit.Sees` on every read | `Things`, `list`, `seen` (`things.go`) |
+| Something for people to do on the one to-do list | `home.TodoSource`: `Key`, `Todos`, `SetDone` | `Todos`, `SetDone` (`things.go`) |
+| A screen, in the module's line in the list | `Pages` on the `modules.Module` | `Entry` |
+| A kind of tile, in the module's line in the list | `Widgets` on the `modules.Module`: each widget's id, and `Seen`: a page's path for one only that page's readers are sent, or `modules.ParentsAlone` for one whose route answers only a parent | (`internal/modules`, Money) |
+| A line in a person's log | `kit.Logs(ctx, kit.LogLine{...})` in a write | `water` |
 
 What the platform does for you, so do not do it yourself:
 
-- **Off means off.** While a parent has the module switched off its endpoints answer 404, its jobs skip their runs, and `Stop` has been called. A service never reads the switch.
+- **Off means off.** While a parent has the module switched off its endpoints answer 404, its jobs skip their runs, and `Stop` has been called. What it offers other screens (to-dos, events, dates, weather, dinners, chores, year, things) is called through a gate in `internal/modules/gate.go` that reads the switch on every call and answers as if the module offered nothing; the inner service is not called. A new interface in `internal/home` needs a gate, and `TestEverySourceInterfaceIsGated` fails until it has one. A service never reads the switch.
 - **Whose an endpoint is.** The server marks every operation from `Routes` as the module's, in the gate and in the OpenAPI document.
 - **Errors.** Return `kit.Fail(ctx, log, err)`. A wrapped `store.ErrNotFound` is a 404, a `home.Refused{Msg: ...}` is a 409 with your sentence, `home.ErrForbidden` is a 403, and anything else is logged and answered as a bare 500. A handler writes a status itself only to say something more exact.
 - **Kid lock.** On a screen a parent has locked, every change you send is refused until a parent taps their PIN, then made as them. The server and `lib/api.ts` do all of it. Make changes through `lib/api.ts` (or a sample store) and it works; never catch a 423.
@@ -114,7 +119,7 @@ func (s Settings) Valid() Settings { /* put anything out of range back */ }
 set, err := kit.Settings(ctx, s.deps.DB, "example", defaults())
 ```
 
-`kit.Settings` never fails on what is stored: a missing field keeps its default, a value of the wrong type gives the defaults whole, and `Valid` has the last word. The only error is the database's. On the frontend the same object is `useModuleSettings(id, parse)` and `useSaveModuleSettings(id)` in `shared/board/useModuleSettings.ts`, with a `parse` that never throws; a parent edits it in the module's Admin section.
+`kit.Settings` never fails on what is stored: a missing field keeps its default, a value of the wrong type gives the defaults whole, and `Valid` has the last word. The only error is the database's. On the frontend the same object is `useModuleSettings(id, parse)` and `useSaveModuleSettings(id)` in `shared/board/useModuleSettings.ts`, with a `parse` that never throws; a parent edits it in the module's Admin section. A reader who is not a parent is sent only the keys the module lists in `OpenSettings` (none by default, `docs/visibility.md`), so a screen at the wall that reads a setting must list its key.
 
 **A tile's**: an answer that differs between two tiles of the same widget ("this shelf shows 2 rows"). Kept with the tile in the board's layout. Give the widget a `parse` and a `Settings` panel; a parent opens it from the picked tile's settings control while arranging, and the board saves what it gives.
 
@@ -140,7 +145,34 @@ huma.Register(api, kit.Op("water-plant", http.MethodPut, "/plants/{name}/watered
 
 The event (`example.watered`) is what a webhook subscribes to. The topic (`example`) is the module's id and the root of its query keys: every open screen reads what it holds under it again, so the wall and a phone agree without a reload. The frontend reads the same declaration, so a change made with `useChange` refetches it on the screen that made it (section 7).
 
-Every write is `kit.Tells`, `kit.Touches` (its handler publishes for itself, because what it says depends on what happened) or `kit.Quiet` (it changes nothing another screen shows); a test refuses one that has not said. `docs/api.md` section 6 has the table and when "read it again" is the wrong tool. A job has no request, so it publishes on `s.deps.Bus` itself.
+Every write is `kit.Tells`, `kit.Touches` (its handler publishes for itself, because what it says depends on what happened) or `kit.Quiet` (it changes nothing another screen shows); a test refuses one that has not said. The example shows `Tells` on `water-plant` and `Quiet` on `mist-plant`; `Touches` is `kit.Raise`'s, which publishes the notice itself. `docs/api.md` section 6 has the table and when "read it again" is the wrong tool. A job has no request, so it publishes on `s.deps.Bus` itself.
+
+### What a parent can show, and who may change it
+
+A parent can keep a plant from some of the family. The module lists what can be hidden as `home.Thing`s and the platform draws Admin's Visibility page and keeps the rules; the module never reads one. It asks `kit.Sees` before answering a reader (`internal/example/things.go`, `docs/visibility.md`):
+
+```go
+sight, err := kit.Sees(ctx, s.deps.DB)
+shown := slices.DeleteFunc(all, func(p Plant) bool { return !sight.Can(true, plantThing(p.Name), plantsThing) })
+// ... IsKept: sight.Kept()
+```
+
+A list leaves out what the reader may not see and says only that something was left out (`isKept`). One thing asked for by name answers as if it were not there, a 404. A thing's id starts with the module's id and never changes. A page is a thing too: `Pages` on the module's line in the list (`example.Entry`) makes `example.page`, which `GET /modules` leaves out for a reader who may not open it.
+
+Whose a thing is is another question, with its own answer, `kit.ActFor` (section 8). `water` asks both: a kid sees the family's plants, and may water their own and the family's, never a sibling's. `kit.NeedsPIN` on `set-plant-owner` is for what only a parent's PIN may change, and `kit.Logs` in `water` puts "Watered Fern" in the owner's log once the write has answered. A source for the one to-do list (`Todos`, `SetDone`) reads and refuses by the same rules, with the viewer it is handed (`kit.SeesAs`). A key new to the to-do routes is added to their `source` list, which changes the OpenAPI document; the example's tick is driven through `home.SetTodoDone`.
+
+#### Who a new thing is for
+
+A thing that must start narrower than its place gives it, such as a goal kept in real money, is said so as it is made, with `kit.Show`, inside the transaction that writes its row: both commit or neither does, so it is never there for a moment for more people than asked. The example's `add` keeps a new plant for the parents when asked (`internal/example/example.go`):
+
+```go
+err = s.deps.DB.InTx(ctx, func(tx store.Tx) error {
+    // ... insert the row ...
+    return kit.Show(ctx, tx, kit.ParentsOnly(), true, plantThing(name), plantsThing)
+})
+```
+
+`open` and the chain are what the module asks `Sight.Can` about the thing. The audience is `kit.ParentsOnly()`, `kit.LockedToParents()` (no parent can open it, or anything in it, in Admin), `kit.OnlyPeople(ids...)` or `kit.Everyone()` (writes nothing). It only narrows and only at creation; after that the rule is a parent's. When the module removes the thing it calls `kit.Forget` in the same transaction. A module never writes a rule any other way (`docs/visibility.md`, "A thing's audience as it is made").
 
 ### An outside system
 
@@ -152,7 +184,7 @@ func (s *Service) Integrations() []home.Integration { ... }     // what it is an
 Sync: &home.Sync{Every: 6 * time.Hour, Run: s.readAlmanac}      // the platform makes the job, the log entries and the notice
 ```
 
-`docs/integrations.md` is the scheme, and the example's almanac is the worked one. A system a parent connects with OAuth (Google, YNAB) declares `OAuth`, and the kit keeps their permission. A module never reads `os.Getenv`, builds an HTTP client or keeps a token itself.
+`docs/integrations.md` is the scheme, and the example's almanac is the worked one. A system a parent connects with OAuth (Google, YNAB) declares `OAuth`, and the kit keeps their permission. A module never reads `os.Getenv`, builds an HTTP client or keeps a token itself. A module that keeps something of the connection in memory implements `home.IntegrationWatcher` (`IntegrationChanged(ctx, key)`) and lets go of it there (the example does, for its almanac tip): the platform calls it, whether the module is on or off, after a parent changes the integration (`docs/integrations.md` section 3).
 
 ### Offering something as a goal
 
@@ -223,10 +255,10 @@ function PlantsTile() {
 - `actions`: data, not buttons. One or two are buttons, more go in a menu. `isForParents` asks for a parent's PIN on the wall first; the server is still what refuses anyone else, so the endpoint behind it needs `auth.CapParent`.
 - `owner` and `emphasis` (`lead`, `alarm`, `normal`, `quiet`): the theme turns them into color. A module never names a color or reads the theme, so it looks right in every theme and both schemes without knowing which is on (`docs/modules.md`, section 9). A page that is not a `Screen` draws with `useWallPreset()`.
 - A widget lists only the sizes drawn on its module's approved size sheet, and each size is its own designed view, not the same view with detail left out (`docs/tile-checklist.md` section 2, `docs/widgets.md` step 2).
-- A widget only parents should see is `isParentsOnly`. One that needs a person is `isPersonal`.
+- Every widget has a line in its module's `Widgets` in `internal/modules`, or the server sends its tiles to the parents alone. A widget only parents should see is `isParentsOnly` and is tied there to the page whose readers may see it (`docs/visibility.md`, Tiles). One that needs a person is `isPersonal`.
 - **Before a tile is done it passes `docs/tile-checklist.md`**: sizes, settings, every state (loading, error, empty, not connected, not shown, locked behind the PIN), the gallery, wall and phone, and its tests. The known gaps in the shared parts are tracked under the Platform track in `docs/plan.md`. The checkable part of it is a test, `web/src/app/tileChecklist.test.tsx`, that runs every widget listed in `app/modules.ts` at each of its sizes against a server that is slow, down, locked or has nothing to show, and checks its id, settings and gallery preview. For the empty case a tile that fetches declares `emptyState` on its `defineWidget` (the answer each route it asks gives when there is nothing, typed from the server); the test fails if the tile is blank, crashes or asks for a route it did not declare. It is part of `make check`, so a new tile must pass it before merge; a tile cannot opt out, and a failure is fixed in the tile, not in the test.
 - A full-screen view is a sheet (`defineSheet`), opened by id with `useOpenSheet`, including from another module.
-- Until a module's endpoints exist its tiles read `lib/sampleStore.ts`. Moving to real data is replacing that store with hooks; the tiles do not change.
+- A tile reads the server through a named hook. There is no store of made-up content in the browser: a screen with nothing to read draws its not-connected or empty state, and fake data is seeded on the server (`make seed`).
 
 ### A page that is a board
 
@@ -243,6 +275,8 @@ export function PlantsPage() {
 ```
 
 It takes everything `Page` does (`actions`, `people`, `lead`), plus `personId` for one person's board and `isFixed` for one nobody arranges. A page that needs more than a board in its body (a gate in front, a layout that follows something) composes `Page`, `Board` and `useBoardLayout` itself, as Money and Goals do.
+
+A board for one person of a module is keyed `<module>.kid.<id>` and sits on a page with a `KidName`: the server holds it to that child, a parent and the page's own rule, and a brother or sister gets a 404. Any other per-person key falls under "any of the module's pages" in `docs/visibility.md`, and a sibling could read it.
 
 ### A page
 
@@ -280,7 +314,7 @@ A module draws nothing from scratch. From the bottom up:
 | A tile on a board | `defineWidget` and `WidgetTile` | `@/shared/board` |
 | An add or an edit anywhere | `Form` with a list of `FormField`s | `@/shared/ds` |
 | "Which of you?" with faces to tap | `WhoDialog` | `@/shared/ds` |
-| An Admin section | `CrudAdmin`, `rowActions` or `useServerRows` | `@/shared/admin` |
+| An Admin section | `CrudAdmin` | `@/shared/admin` |
 | The family | `useFamily()` | `@/shared/board` |
 | Today, the time, the household's zone | `useNow()`, and `lib/dates` to move and write a day | `@/shared/board`, `@/lib/dates` |
 
@@ -336,14 +370,9 @@ The kinds are `text`, `textarea`, `secret`, `color`, `select`, `number` and `swi
 
 ### A list a parent edits in Admin
 
-A module's Admin section is a `CrudAdmin` from `@/shared/admin`, named in the module's manifest. Where its rows live is one line:
+A module's Admin section is a `CrudAdmin` from `@/shared/admin`, named in the module's manifest. Its rows come from a named hook in the module: a `useQuery` for the list and one `useChange` for each of add, save and remove, handed to `onAdd`, `onSave` and `onRemove`. A refusal is thrown to the form or question that sent it.
 
-| Rows | Use | Gives |
-|---|---|---|
-| in the browser, until the endpoints exist | `rowActions(rows, set)` over a sample store | `onAdd`, `onSave`, `onRemove` |
-| on the server | `useServerRows({ keys, list, rowsOf, create, update, remove })`, each call written with `api()` | the same three, the `rows` query, `error`, and `run` for a button beside a row |
-
-`modules/admin/PeopleAdmin.tsx` is the worked example, with a PIN sent to its own endpoint after the row is saved (`after`). A "Who" field takes its choices from `useAdminPeople()`, which is the real family.
+`modules/admin/usePeopleAdmin.ts` is the worked example, with a PIN sent to its own route after the row is saved. A "Who" field takes its choices from `useAdminPeople()`, which is the real family.
 
 ## 8. Errors, logging and who is asking
 
@@ -373,6 +402,8 @@ The wall is the family's shared screen, so with nobody signed in it may act for 
 
 A rule that is not one of these four is the module's own (a chore only its helper may tick): write it as a function in the module that returns `home.ErrForbidden`, and use `auth.From(ctx)` for the principal (`.Parent()`, `.Is(personID)`, `.PersonID`). When a second module needs the same rule, it moves into `who.go` with a row in its test's table; do not copy it.
 
+A list that asks `Sight.Can` about many rows calls `sight.Prepare(chains...)` once after reading them, with one chain per row, so the rules are read once and not for each row (`docs/visibility.md`); the answers are the same without it.
+
 ## 9. Testing a module
 
 A module's backend test lives in its own package and drives the real server:
@@ -395,7 +426,7 @@ func TestWatering(t *testing.T) {
 | Calling | `apitest.Do`, then `apitest.WantStatus`, `apitest.Decode[T]`, `apitest.WantProblem` for an error's sentence |
 | What was published | `events := env.Published(t)`, then `events()` |
 | The module's rows, directly | `env.DB`; or `storetest.Open(t)` for a test of the queries alone |
-| A module not in the list yet | `moduletest.New(t, apitest.WithModules(...))`, as `internal/example/example_test.go` does |
+| A module not in the list yet | `moduletest.New(t, apitest.WithModules(...))` with its own line (`example.Entry`), as `internal/example` does; a parent who must have a PIN behind a write is `env.AsParentWithPIN(t)` |
 | Reading the server's log | `apitest.WithLog(...)` |
 
 Every test starts with `t.Parallel()`. They share nothing: each world's database is a clone of one template that was migrated once, so a test costs the same however many migrations there are, and the suite uses every core. The two exceptions are a test that sets an environment variable and one that measures real time; each says why in a comment.

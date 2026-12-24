@@ -59,7 +59,10 @@ for (const size of sizes) {
     await expect(page.getByText('Tap your PIN to open your money')).toBeVisible();
     // The page's frame is behind the ask, dimmed, with none of Fi's money on it.
     await expect(page.getByRole('heading', { name: "Fi's money" })).toBeAttached();
-    await expect(page.getByRole('link', { name: 'Back to everyone' })).toBeAttached();
+    // On a phone the header folds its controls under More, so the link is there but hidden.
+    await expect(
+      page.getByRole('link', { name: 'Back to everyone', includeHidden: true }),
+    ).toBeAttached();
     await page.screenshot({
       path: info.outputPath(`kid-ask-${size.name}.png`),
     });
@@ -79,6 +82,31 @@ function watchReads(page: Page) {
   return asked;
 }
 
+/**
+Waits for Fi's own tiles to draw with her money, which needs her board and her
+answer, and then for the page to go quiet. Her heading is no sign: it is drawn
+behind the PIN pad before anything of hers is read, and a page that was already
+quiet once is quiet to Playwright at once.
+*/
+async function fiTilesDrawn(page: Page) {
+  // The seed gives Fi spending money, so her buys tile has its week of marks.
+  await expect(page.getByRole('img', { name: /^Days this week with a buy/ })).toBeVisible();
+  await page.waitForLoadState('networkidle');
+}
+
+/**
+Her board is the one Money board read, and the budget never is. A fresh page
+has nothing cached, so her board was read here; whether once, or twice when a
+prefetch read it first, is not what this asks. The boards behind her dock
+(Today, Calendar, Meals) are read ahead as her, which is hers to see.
+*/
+function onlyHerBoard(asked: readonly string[], id: number) {
+  expect(asked).not.toContain('/api/v1/money/budget');
+  expect([...new Set(asked)].filter((path) => path.startsWith('/api/v1/boards/money'))).toEqual([
+    `/api/v1/boards/money.kid.${String(id)}`,
+  ]);
+}
+
 test("Fi's own Money page at the wall asks only for her board, never the budget", async ({
   page,
 }) => {
@@ -88,8 +116,8 @@ test("Fi's own Money page at the wall asks only for her board, never the budget"
   const pad = page.getByRole('dialog');
   for (const digit of pins.kid) await pad.getByRole('button', { name: digit }).click();
   await expect(page.getByRole('heading', { name: "Fi's money" })).toBeVisible();
-  await page.waitForLoadState('networkidle');
-  expect(asked).toEqual([`/api/v1/boards/money.kid.${String(id)}`]);
+  await fiTilesDrawn(page);
+  onlyHerBoard(asked, id);
 });
 
 test("Fi's own Money page on her phone asks only for her board, never the budget", async ({
@@ -104,7 +132,7 @@ test("Fi's own Money page on her phone asks only for her board, never the budget
   const asked = watchReads(page);
   await page.goto('/money');
   await expect(page.getByRole('heading', { name: "Fi's money" })).toBeVisible();
-  await page.waitForLoadState('networkidle');
-  expect(asked).toEqual([`/api/v1/boards/money.kid.${String(id)}`]);
+  await fiTilesDrawn(page);
+  onlyHerBoard(asked, id);
   await page.request.delete('/api/v1/session/pin');
 });

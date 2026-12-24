@@ -16,19 +16,22 @@ export { defineGoalOffer } from './goalOffer';
 export { defineGoalTemplate, templateProblems } from './goalTemplate';
 export { defineModule } from './module';
 export type { AdminSection, Module } from './module';
+export { BoardMenu } from './BoardMenu';
 export { BoardPage } from './BoardPage';
 export { BoardSheet } from './BoardSheet';
 export { Page } from './Page';
 export { MoreForParentsLine } from './MoreForParentsLine';
 export { OffBoard } from './OffBoard';
+export { NotFound } from './NotFound';
 export { offeredOn } from './offers';
 export { createRegistry, useRegistry } from './registry';
 export { RegistryProvider } from './RegistryProvider';
+export { ServerlessContext } from './serverless';
 export { defineSheet } from './sheet';
 export type { SheetProperties } from './sheet';
 export { useModuleSwitches, useSwitchModule } from './useModuleSwitches';
 export { useFamily, usePeopleIds } from './useFamily';
-export { useModuleSettings, useSaveModuleSettings } from './useModuleSettings';
+export { moduleSettingsQuery, useModuleSettings, useSaveModuleSettings } from './useModuleSettings';
 export { useAskParent } from './useAskParent';
 export { useAskWho } from './useAskWho';
 export { resetHere, useHere } from './useHere';
@@ -36,13 +39,26 @@ export { resetNumbersHidden } from './useNumbersHidden';
 export { useFollowed } from './useFollowed';
 export type { FamilyPerson } from './useFamily';
 export { useClearNotice, useNoticeList, useRaiseNotice } from './useNotices';
+export { SheetHost } from './SheetHost';
 export { useOpenSheet } from './useOpenSheet';
 export { useNow } from './useNow';
+export { useIdle, useIdleSeconds } from './useIdle';
 export { ParentOnly } from './ParentOnly';
-export { useAdoptSession, useEnrollDevice, useFinishClaim, useSession } from './useSession';
+export { ParentPlace, ShellRules } from './ParentPlace';
+export { resetIdle, setIdle } from './idle/idleState';
+export { resetLeaving } from './leaving';
+export {
+  readerOf,
+  useAdoptSession,
+  useEnrollDevice,
+  useFinishClaim,
+  useSession,
+} from './useSession';
+export { useMadeBoards } from './useMadeBoards';
+export { useShouldShowParentButtons } from './useShouldShowParentButtons';
 export { KidGate } from './KidGate';
 export { useThemes } from './useThemes';
-export { defineWidget, noSettings } from './widget';
+export { defineWidget, noSettings, tileRead } from './widget';
 export type { Placement, WidgetProperties } from './widget';
 export { WidgetSlot } from './WidgetSlot';
 export { WidgetTile } from './WidgetTile';

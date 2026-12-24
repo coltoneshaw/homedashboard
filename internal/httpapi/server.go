@@ -82,6 +82,8 @@ type Server struct {
 	auth *auth.Service
 	// api is set by Handler; tests walk its OpenAPI document.
 	api huma.API
+	// tests limits POST /integrations/{key}/test.
+	tests testLimit
 	// ui overrides the embedded bundle.
 	ui fs.FS
 	// draining is set when the process has been told to stop: readiness
@@ -109,7 +111,7 @@ func New(d Deps) *Server {
 	if log == nil {
 		log = slog.New(slog.DiscardHandler)
 	}
-	return &Server{
+	s := &Server{
 		home:       d.Home,
 		db:         d.Home.DB,
 		clock:      d.Home.Clock,
@@ -122,6 +124,10 @@ func New(d Deps) *Server {
 		ui:         d.UI,
 		streamsEnd: make(chan struct{}),
 	}
+	if d.Auth != nil {
+		d.Auth.OnPinDayFull(s.pinDayFull)
+	}
+	return s
 }
 
 // newAPI builds the typed API on a mux: the document's settings, then who
@@ -164,7 +170,9 @@ func (s *Server) Handler() http.Handler {
 
 	mux.HandleFunc("GET /", s.handleUI)
 
-	return s.logRequests(securityHeaders(openStreams(mux)))
+	// The parent PIN header is off the request before the request logger
+	// or anything inside it sees the request.
+	return takeParentPIN(s.logRequests(securityHeaders(openStreams(mux))))
 }
 
 // securityHeaders sets the headers every response should carry.
@@ -271,6 +279,13 @@ func (s *Server) authenticate(api huma.API) func(ctx huma.Context, next func(hum
 			_ = huma.WriteErr(api, ctx, http.StatusForbidden, "This request came from another site.")
 			return
 		}
+		pin, carried := parentPINFrom(ctx.Context())
+		if carried {
+			if refused := parentPINNotTaken(pin, write, need, ctx.Operation()); refused != "" {
+				_ = huma.WriteErr(api, ctx, http.StatusBadRequest, refused)
+				return
+			}
+		}
 
 		id, err := s.auth.Resolve(ctx.Context(), auth.Request{
 			Authorization: ctx.Header("Authorization"),
@@ -278,7 +293,9 @@ func (s *Server) authenticate(api huma.API) func(ctx huma.Context, next func(hum
 			Header:        ctx.Header,
 			DeviceToken:   cookieValue(ctx, auth.DeviceCookieName),
 			PinToken:      cookieValue(ctx, auth.PinCookieName),
-			Active:        write || ctx.Header("X-HD-Active") == "1",
+			// A request with a PIN touches no session: a wrong guess must
+			// not keep a kid's own session alive past its idle time.
+			Active: !carried && (write || ctx.Header("X-HD-Active") == "1"),
 		})
 		if errors.Is(err, auth.ErrBadToken) {
 			_ = huma.WriteErr(api, ctx, http.StatusUnauthorized, "That token is not valid.")
@@ -302,9 +319,21 @@ func (s *Server) authenticate(api huma.API) func(ctx huma.Context, next func(hum
 		if audit := kit.AuditOf(ctx.Context()); audit != nil {
 			audit.Who = id.Principal
 		}
+		// A parent's PIN sent with this write makes it theirs, before the
+		// capability and the lock are asked: a right one passes both.
+		if id, ok = s.asParent(api, ctx, id); !ok {
+			return
+		}
+		if audit := kit.AuditOf(ctx.Context()); audit != nil {
+			audit.Who = id.Principal
+		}
 		if p := id.Principal; !p.Allows(need, method) {
 			if !p.Authenticated() {
 				_ = huma.WriteErr(api, ctx, http.StatusUnauthorized, "This screen is not set up.")
+				return
+			}
+			if need == auth.CapParent && p.CanStepUp() {
+				_ = kit.WriteParentNeeded(api, ctx)
 				return
 			}
 			detail := "This needs a parent."
@@ -313,6 +342,28 @@ func (s *Server) authenticate(api huma.API) func(ctx huma.Context, next func(hum
 			}
 			_ = huma.WriteErr(api, ctx, http.StatusForbidden, detail)
 			return
+		}
+		// A write marked kit.NeedsPIN needs a typed PIN behind it
+		// (kit.PINSuffices): a parent signed in here by PIN, a parent's PIN
+		// on this request, or the household's sign-in naming a parent.
+		// docs/api.md, "A write a typed PIN stands behind".
+		p := id.Principal
+		fresh := write && carried && id.Device != nil && p.Kind == auth.KindPIN && p.Parent()
+		if fresh {
+			// asParent opened this request's PIN as a parent's. A handler
+			// that needs the PIN for only part of a write asks kit.RequirePIN.
+			ctx = huma.WithContext(ctx, kit.WithFreshPIN(ctx.Context()))
+		}
+		if ask, marked := kit.TakesPIN(ctx.Operation()); write && marked {
+			switch {
+			case kit.PINSuffices(ask, fresh, p):
+			case p.CanStepUp():
+				_ = kit.WriteParentNeeded(api, ctx)
+				return
+			default:
+				_ = huma.WriteErr(api, ctx, http.StatusForbidden, "This needs a parent's PIN at a screen, or a parent signed in.")
+				return
+			}
 		}
 		// Kid lock: a locked screen shows everything and changes nothing
 		// until a parent taps their PIN. 423 is what the app listens for to
@@ -374,6 +425,10 @@ func (s *Server) recordRequest(
 			{Label: "operation", Value: op.Summary},
 		},
 	}
+	if note.ParentPIN {
+		entry.Facts = append(entry.Facts, kit.Fact{Label: "signed in", Value: "a parent PIN for this request"})
+	}
+	entry.Facts = append(entry.Facts, note.Facts()...)
 	if entry.Code != "" {
 		entry.Err = note.Err
 		if entry.Err == nil {
@@ -454,16 +509,49 @@ func (s *Server) sameOrigin(origin, host string) bool {
 // has answered without an error and before the answer is written: a screen
 // never hears of a change the server refused, and whoever made the change
 // has been told of it by the time they hear back.
+//
+// It also writes what a write's handler logged for people (kit.Logs), at the
+// same moment and only then, so a refused or failed write logs nothing and a
+// read never logs. A write that logged then tells log.added on the log
+// topic, after its own event, which it leaves as it is.
 func (s *Server) tell(ctx huma.Context, next func(huma.Context)) {
-	what, ok := kit.ToldBy(ctx.Operation())
-	if !ok || what.Event == "" {
+	if m := ctx.Method(); m == http.MethodGet || m == http.MethodHead || m == http.MethodOptions {
 		next(ctx)
 		return
 	}
-	with, saying := kit.WithSaying(ctx.Context())
+	what, tells := kit.ToldBy(ctx.Operation())
+	tells = tells && what.Event != ""
+	module, _ := kit.ModuleOf(ctx.Operation())
+	if module == "" {
+		module = platformModule
+	}
+	with, lines := kit.WithLogLines(ctx.Context(), module)
+	var saying *kit.Saying
+	if tells {
+		with, saying = kit.WithSaying(with)
+	}
 	next(&toldRequest{request: huma.WithContext(ctx, with), publish: func() {
-		s.bus.Publish(with, events.Event{Type: what.Event, Topics: what.Topics, Data: saying.Data})
+		if tells {
+			s.bus.Publish(with, events.Event{Type: what.Event, Topics: what.Topics, Data: saying.Data})
+		}
+		if s.writeLog(with, lines()) {
+			s.bus.Publish(with, events.Event{Type: kit.LogAdded, Topics: []string{kit.LogTopic}})
+		}
 	}})
+}
+
+// writeLog stores what a write logged and says whether it stored anything.
+// The caller may have gone; what they did is still owed to the log, and a
+// log that cannot be written does not undo the write.
+func (s *Server) writeLog(ctx context.Context, entries []store.PersonLogEntry) bool {
+	if len(entries) == 0 {
+		return false
+	}
+	if err := kit.WriteLog(context.WithoutCancel(ctx), s.home, entries); err != nil {
+		kit.Log(ctx, s.log).Error("could not write a person's log", "error", err)
+		return false
+	}
+	return true
 }
 
 // request is huma's, under a name that can be embedded beside its own

@@ -1,7 +1,7 @@
 import { screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import { choresHousehold, choresStubs } from '@/test/choresHousehold';
-import { personList, redemption, rewardShop, reward, starBank } from '@/test/wireFixtures';
+import { personList, redemption, rewardShop, shopReward, starBank } from '@/test/wireFixtures';
 import { refuse } from '@/test/stubApi';
 import { renderUi, stubApi } from '@/test/renderUi';
 import type { Stubs } from '@/test/stubApi';
@@ -29,7 +29,8 @@ describe('StarBankTile', () => {
         'stars in the bank',
         '+29 this week, 12 spent',
         'Last week +14',
-        'Enough for all 4 rewards now',
+        'Enough for 3 of 4 rewards now',
+        '3 more for A new book',
       ],
       unseen: ['Added this week'],
     },
@@ -60,25 +61,31 @@ describe('StarBankTile', () => {
       name: 'the cheapest reward out of reach is the next one',
       balance: 7,
       rewards: [
-        reward({ id: 1, title: 'Pick the film', cost: 10 }),
-        reward({ id: 2, title: 'Stay up late', cost: 8 }),
+        shopReward({ id: 1, title: 'Pick the film', cost: 10, starsToGo: 3 }),
+        shopReward({ id: 2, title: 'Stay up late', cost: 8, starsToGo: 1 }),
       ],
       seen: '1 more for Stay up late',
     },
     {
       name: 'enough for all says so and shows no next reward',
       balance: 50,
-      rewards: [reward({ id: 1, title: 'Pick the film', cost: 10 })],
+      rewards: [shopReward({ id: 1, title: 'Pick the film', cost: 10, starsToGo: 0 })],
       seen: 'Enough for all 1 rewards now',
     },
     {
       name: 'enough for some',
       balance: 9,
       rewards: [
-        reward({ id: 1, title: 'Pick the film', cost: 10 }),
-        reward({ id: 2, title: 'Stay up late', cost: 8 }),
+        shopReward({ id: 1, title: 'Pick the film', cost: 10, starsToGo: 1 }),
+        shopReward({ id: 2, title: 'Stay up late', cost: 8, starsToGo: 0 }),
       ],
       seen: 'Enough for 1 of 2 rewards now',
+    },
+    {
+      name: 'the stars to go are the server count, whatever the balance',
+      balance: 100,
+      rewards: [shopReward({ id: 1, title: 'Pick the film', cost: 10, starsToGo: 4 })],
+      seen: '4 more for Pick the film',
     },
   ])('$name', async ({ balance, rewards, seen }) => {
     draw('1x1', {

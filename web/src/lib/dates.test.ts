@@ -2,10 +2,16 @@ import { describe, expect, it } from 'vitest';
 import {
   addDays,
   clockIn,
+  clockOfMinutes,
+  clockText,
+  MONTHS,
+  WEEKDAYS,
   dayIn,
   fullDay,
   isoWeekOf,
   monthName,
+  monthYear,
+  instantOf,
   daySpan,
   longDay,
   minutesIn,
@@ -78,6 +84,7 @@ describe('dates', () => {
 
   it('names a month and a full day', () => {
     expect(monthName('2026-06-09')).toBe('June');
+    expect(monthYear('2026-12-22')).toBe('December 2026');
     expect(fullDay('2026-01-05')).toBe('Jan 5, 2026');
   });
 });
@@ -94,4 +101,55 @@ describe('a zone the browser does not know', () => {
     expect(() => whenWords('2026-12-14T16:05:00Z', zone)).not.toThrow();
     expect(() => stampWords('2026-12-14T16:05:00Z', zone)).not.toThrow();
   });
+});
+
+describe('instantOf', () => {
+  it.each([
+    { day: '2026-12-29', time: '13:00', zone: 'America/Chicago', instant: '2026-12-29T19:00:00Z' },
+    { day: '2026-07-04', time: '09:30', zone: 'America/Chicago', instant: '2026-07-04T14:30:00Z' },
+    { day: '2026-12-31', time: '23:00', zone: 'America/Chicago', instant: '2027-01-01T05:00:00Z' },
+    { day: '2026-12-29', time: '00:00', zone: 'Europe/London', instant: '2026-12-29T00:00:00Z' },
+    { day: '2026-03-08', time: '12:00', zone: 'America/Chicago', instant: '2026-03-08T17:00:00Z' },
+    // 2:30 does not happen that night (the clocks go 2:00 to 3:00): it falls an hour early, at 1:30.
+    { day: '2026-03-08', time: '02:30', zone: 'America/Chicago', instant: '2026-03-08T07:30:00Z' },
+    // 1:30 happens twice that night: the first, in daylight time.
+    { day: '2026-11-01', time: '01:30', zone: 'America/Chicago', instant: '2026-11-01T06:30:00Z' },
+  ])('$time on $day in $zone is $instant', ({ day, time, zone, instant }) => {
+    expect(instantOf(day, time, zone)).toBe(instant);
+  });
+
+  it.each([
+    [0, '12:00 AM'],
+    [5, '12:05 AM'],
+    [9 * 60, '9:00 AM'],
+    [12 * 60, '12:00 PM'],
+    [17 * 60 + 30, '5:30 PM'],
+    [23 * 60 + 59, '11:59 PM'],
+    [24 * 60, '12:00 AM'],
+    [24 * 60 + 90, '1:30 AM'],
+    [-30, '11:30 PM'],
+    [-24 * 60, '12:00 AM'],
+  ])('writes %d minutes after midnight as %s', (minutes, expected) => {
+    expect(clockText(minutes)).toBe(expected);
+    expect(clockOfMinutes(minutes).time).toBe(expected.slice(0, -3));
+    expect(clockOfMinutes(minutes).period).toBe(expected.endsWith('AM') ? 'am' : 'pm');
+  });
+
+  it.each(WEEKDAYS.long.map((name, index) => [name, index] as const))(
+    'lists %s where weekdayName finds it',
+    (name, index) => {
+      // 2026-12-14 is a Monday.
+      expect(weekdayName(addDays('2026-12-14', index))).toBe(name);
+      expect(WEEKDAYS.short[index]).toBe(name.slice(0, 3));
+    },
+  );
+
+  it.each(MONTHS.long.map((name, index) => [name, index] as const))(
+    'lists %s where monthName finds it',
+    (name, index) => {
+      const day = `2026-${String(index + 1).padStart(2, '0')}-10`;
+      expect(monthName(day)).toBe(name);
+      expect(MONTHS.short[index]).toBe(name.slice(0, 3));
+    },
+  );
 });

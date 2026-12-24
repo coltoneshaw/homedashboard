@@ -2,11 +2,13 @@ package httpapi
 
 import (
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"reflect"
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/coltoneshaw/homedashboard/internal/apitest"
 
@@ -128,7 +130,7 @@ func TestBoardSchedule(t *testing.T) {
 		return h
 	}
 	tile := func(id string, s *wire.Schedule) wire.BoardItem {
-		return wire.BoardItem{ID: id, Widget: "x.y", Size: "1x1", Schedule: s}
+		return wire.BoardItem{ID: id, Widget: "chores.mine", Size: "1x1", Schedule: s}
 	}
 	put := func(board *wire.Schedule, items ...wire.BoardItem) *http.Response {
 		return apitest.Do(t, parent, http.MethodPut, "/api/v1/boards/today", wire.BoardInput{Items: items, Schedule: board})
@@ -183,6 +185,39 @@ func TestBoardSchedule(t *testing.T) {
 	for name, c := range refusals {
 		if detail := apitest.WantProblem(t, put(c.board, c.items...), http.StatusBadRequest); !strings.Contains(detail, c.say) {
 			t.Errorf("%s: %q, want it to say %q", name, detail, c.say)
+		}
+	}
+}
+
+func TestBoardSavedAt(t *testing.T) {
+	t.Parallel()
+	ts := newTestServer(t)
+	parent := ts.AsParent(t)
+	in := wire.BoardInput{Items: []wire.BoardItem{{ID: "calendar.day", Widget: "calendar.day", Size: "2x3"}}}
+	garden := apitest.Decode[wire.MadeBoard](t, apitest.Do(t, parent, http.MethodPost, madeBoards, wire.MadeBoardInput{Name: "Garden"}))
+	for _, key := range []string{"today", fmt.Sprintf("me.%d", ts.Person(t, "Fi").ID), garden.Key} {
+		path := "/api/v1/boards/" + key
+		raw := func() map[string]any {
+			var m map[string]any
+			if err := json.NewDecoder(apitest.Do(t, parent, http.MethodGet, path, nil).Body).Decode(&m); err != nil {
+				t.Fatal(err)
+			}
+			return m
+		}
+		if _, there := raw()["savedAt"]; there {
+			t.Fatalf("%s: a board nobody arranged has a savedAt", key)
+		}
+		apitest.WantStatus(t, apitest.Do(t, parent, http.MethodPut, path, in), http.StatusOK)
+		first := apitest.Decode[wire.Board](t, apitest.Do(t, parent, http.MethodGet, path, nil)).SavedAt
+		at, err := time.Parse(time.RFC3339, first)
+		if err != nil || !strings.HasSuffix(first, "Z") || !at.Equal(ts.Clock.Now().Truncate(time.Second)) {
+			t.Fatalf("%s: savedAt %q after a PUT at %s (%v)", key, first, ts.Clock.Now(), err)
+		}
+		ts.Clock.Advance(time.Minute)
+		apitest.WantStatus(t, apitest.Do(t, parent, http.MethodPut, path, in), http.StatusOK)
+		later := apitest.Decode[wire.Board](t, apitest.Do(t, parent, http.MethodGet, path, nil)).SavedAt
+		if later == first {
+			t.Fatalf("%s: a later PUT left savedAt at %q", key, first)
 		}
 	}
 }

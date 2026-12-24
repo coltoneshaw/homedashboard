@@ -12,6 +12,7 @@ import {
   goalEntry,
   goalEntryList,
   goalMark,
+  goalCan,
   goalPace,
   goalPoint,
   goalRecord,
@@ -25,6 +26,7 @@ import {
   session,
 } from '@/test/wireFixtures';
 import { holdWrites } from '@/test/holdWrites';
+import { eachSeries } from '@/test/goalSeries';
 import { AboutTile } from './AboutTile';
 import { HistoryTile } from './HistoryTile';
 import { PaceTile } from './PaceTile';
@@ -76,7 +78,7 @@ function habit(overrides: Partial<GoalDetail> = {}): GoalDetail {
         healthLabel: 'On track',
         tone: 'good',
         record: goalRecord({ marks }),
-        streak: goalStreak({ count: 3, best: 9, label: '3 wk' }),
+        streak: goalStreak({ count: 3, best: 9, label: '3 week streak' }),
         running,
         pace: goalPace({ text: '3 runs a week, any days', short: '3 a week' }),
         ask: goalAsk({ short: '1 more by Sun', amountMilli: 1000, isTickable: false }),
@@ -104,7 +106,7 @@ function serve(goal: GoalDetail, more: Parameters<typeof stubApi>[0] = {}) {
     ...goalsStubs(),
     'GET /session': () => session(),
     'GET /people': () => personList(),
-    'GET /goal-series/{id}': () => goal,
+    ...eachSeries(() => goal),
     'GET /goals/{id}/entries': () =>
       goalEntryList({ entries: [goalEntry({ id: 1, stepId: 1, on: '2026-10-12' })] }),
     'GET /goal-types': () =>
@@ -192,9 +194,28 @@ describe('the one-goal tiles', () => {
     });
   });
 
-  it('has no log button for someone who may not log', async () => {
+  it('names the person a parent logs for on a number only one may log', async () => {
+    const posted: unknown[] = [];
+    const shared = goalTrack({ trackId: 11, running, can: goalTrackCan({ logPersonIds: [3] }) });
+    delete shared.personId;
+    serve(habit({ tracks: [shared] }), {
+      'GET /session': () => session({ kind: 'pin', canAdmin: true, personId: 1, role: 'parent' }),
+      'POST /goals/{id}/entries': ({ body }) => {
+        posted.push(body);
+        return goalEntry();
+      },
+    });
+    renderUi(<PaceTile settings={settings} size="1x1" />);
+    await userEvent.click(await screen.findByRole('button', { name: 'Log' }));
+    await waitFor(() => {
+      expect(posted).toEqual([{ trackId: 11, valueMilli: 1000, personId: 3 }]);
+    });
+  });
+
+  it('has no log button for a goal that takes no hand entry', async () => {
     serve(
       habit({
+        can: goalCan({ canLogByHand: false }),
         tracks: [goalTrack({ trackId: 11, running, can: quiet })],
       }),
     );
@@ -285,7 +306,7 @@ describe('the one-goal tiles', () => {
     ['steps', <StepsTile key="d" settings={settings} size="1x1" />],
     ['about', <AboutTile key="e" settings={settings} size="1x1" />],
   ])('%s says so when the goal cannot be read', async (_name, tile) => {
-    stubApi({ ...goalsStubs(), 'GET /goal-series/{id}': () => refuse(500, 'Down') });
+    stubApi({ ...goalsStubs(), ...eachSeries(() => refuse(500, 'Down')) });
     renderUi(tile);
     expect(await screen.findByText('Could not load')).toBeVisible();
   });

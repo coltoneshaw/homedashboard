@@ -12,12 +12,84 @@ on:
 permissions:
   contents: read
 
+# Pull requests: one group per branch, a newer push cancels the older run.
+# Main: one group for all of main and nothing is cancelled, so pushes queue
+# one behind another instead of fanning out against the account's job limit.
+# GitHub keeps one waiting run per group, so a third push while one runs and
+# one waits drops the waiting commit untested: a red main can point to a few
+# merges, and the one at fault is found by rerunning per commit.
 concurrency:
-  group: ci-${{ github.ref == 'refs/heads/main' && github.sha || github.ref }}
+  group: ci-${{ github.ref == 'refs/heads/main' && 'main' || github.ref }}
   cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
 jobs:
-  go:
+
+  # The gate is split into jobs that run in parallel. Each runs make targets,
+  # so `make check` on a laptop runs the same things in one go. Branch
+  # protection requires `go`, `web`, `image` and `e2e` by name: all four are
+  # the summaries at the bottom, and fail unless every job they depend on
+  # succeeded or was skipped because `changes` said so.
+
+  # Which heavy jobs a pull request needs, from the files it changed against
+  # its merge base (make ci-changes, .github/ci-changes.sh). Anything not on
+  # the script's allow list turns everything on. A push to main or a dispatch
+  # always turns everything on, so a wrong filter is caught there. The static
+  # jobs do not wait for it: they run every time.
+  changes:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      go_test: ${{ steps.decide.outputs.go_test }}
+      web_test: ${{ steps.decide.outputs.web_test }}
+      e2e: ${{ steps.decide.outputs.e2e }}
+      image: ${{ steps.decide.outputs.image }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          # The merge base needs the history of both sides. On a pull request
+          # this is the merge commit, whose parents are the base and the head.
+          fetch-depth: 0
+          persist-credentials: false
+
+      - id: decide
+        env:
+          HEAD_SHA: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.sha || '' }}
+        # On a pull request the checkout is the merge commit, so the Makefile
+        # is main's with the pull request on top and a head from before the
+        # filter still works. Its first parent is the base it was merged onto,
+        # which is the base used: the event's base.sha can lag behind it.
+        # make ci-changes reads the deciding script from that base and diffs
+        # base...head, the pull request's own files.
+        run: |
+          set -uo pipefail
+          fail() {
+            echo "::error::$1"
+            { echo "**The change filter failed, so the four summaries fail.**"; echo; echo "$1"; } >> "$GITHUB_STEP_SUMMARY"
+            exit 1
+          }
+          BASE=
+          if [ -n "$HEAD_SHA" ]; then
+            [ "$(git rev-parse -q --verify 'HEAD^2' 2>/dev/null)" = "$HEAD_SHA" ] \
+              || fail "The checkout is not this pull request's merge commit (its second parent is not $HEAD_SHA)."
+            BASE=$(git rev-parse 'HEAD^1') || fail "The merge commit has no first parent."
+          fi
+          if ! out=$(make --no-print-directory -s ci-changes CHANGES_BASE="$BASE" CHANGES_HEAD="$HEAD_SHA" 2>&1); then
+            echo "$out"
+            fail "make ci-changes failed: $(printf '%s' "$out" | grep -m1 '!!' | tr -cd 'A-Za-z0-9 .,:/!_-' | cut -c1-200). If the branch is far behind main, merge main and push."
+          fi
+          echo "$out"
+          # Only the five known lines reach the output, each once.
+          if printf '%s\n' "$out" | grep -qvxE '(go_test|web_test|e2e|image)=(true|false)|reason=[A-Za-z0-9 ,:.-]*' \
+            || [ "$(printf '%s\n' "$out" | cut -d= -f1 | sort -u | wc -l)" != 5 ] \
+            || [ "$(printf '%s\n' "$out" | wc -l)" != 5 ]; then
+            fail "ci-changes printed something other than its five lines."
+          fi
+          echo "$out" >> "$GITHUB_OUTPUT"
+          { echo '```'; echo "$out"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+
+  # No database: formatting, vet, lint, generated types, manifests, that the
+  # two test groups are exactly every package, and known vulnerabilities.
+  go-static:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
@@ -32,14 +104,59 @@ jobs:
           path: .tools
           key: tools-${{ runner.os }}-${{ hashFiles('Makefile', 'go.mod') }}
 
-      # fmt-check, vet, lint, types-check, and test (race). make test starts
-      # the same in-memory test Postgres it starts on a laptop (compose.yaml,
-      # test-db), including for the migration round trip with rows in the tables.
-      - run: make ci-go
+      - run: make ci-go-static
+
+      # internal/buildtest reads every tracked file, so it runs on every pull
+      # request, here, where no database is needed.
+      - run: make test-static
 
       - run: make vuln
 
-  web:
+  # The Go tests, in two halves. Each starts its own in-memory test Postgres
+  # (compose.yaml, test-db) on its own runner, including for the migration
+  # round trip with rows in the tables. Group A is GO_TEST_A in the Makefile;
+  # group B is every other package but the static group (go-static).
+  go-test-a:
+    needs: changes
+    if: needs.changes.outputs.go_test == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7
+        with:
+          go-version-file: go.mod
+          cache: true
+
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+        with:
+          path: .tools
+          key: tools-${{ runner.os }}-${{ hashFiles('Makefile', 'go.mod') }}
+
+      - run: make test-a
+
+  go-test-b:
+    needs: changes
+    if: needs.changes.outputs.go_test == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7
+        with:
+          go-version-file: go.mod
+          cache: true
+
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+        with:
+          path: .tools
+          key: tools-${{ runner.os }}-${{ hashFiles('Makefile', 'go.mod') }}
+
+      - run: make test-b
+
+  # Format, lint (zero warnings), typecheck, dead code, that the shards run
+  # every test file, and the build. The unit tests are web-test.
+  web-static:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
@@ -58,14 +175,50 @@ jobs:
 
       - run: make ui-install
 
-      # format, lint (zero warnings), typecheck, unit tests, dead code, build.
-      - run: make ci-web
+      - run: make ci-web-static
+
+  # The unit tests, WEB_SHARDS shards (Makefile). The matrix is the same count.
+  web-test:
+    needs: changes
+    if: needs.changes.outputs.web_test == 'true'
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with:
+          node-version: 26
+
+      # Node 26 no longer bundles corepack; install the pinned version.
+      - run: npm install -g corepack@0.37.0 && corepack enable
+
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+        with:
+          path: web/.yarn/cache
+          key: yarn-${{ runner.os }}-${{ hashFiles('web/yarn.lock') }}
+
+      - run: make ui-install
+
+      - run: make ui-test SHARD=${{ matrix.shard }}/4
 
   # The browser test at wall, laptop and phone size (web/playwright.config.ts).
-  # It needs the real binary and a Postgres, so it is its own job. The
-  # screenshots of each size are uploaded for a reviewer to attach to a PR.
-  e2e:
+  # It needs the real binary and a Postgres, so it is its own job, in
+  # E2E_SHARDS shards (Makefile); the matrix is the same count. Each shard
+  # builds its own binary and starts its own server and database on its own
+  # runner. The screenshots of each size are uploaded for a reviewer to attach
+  # to a PR, one artifact per shard.
+  e2e-test:
+    needs: changes
+    if: needs.changes.outputs.e2e == 'true'
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 
@@ -87,16 +240,25 @@ jobs:
 
       - run: make ui-install
 
-      - run: cd web && yarn playwright install --with-deps chromium
+      # The browser, cached by the lockfile (which pins playwright). The
+      # runner image already has the system libraries chromium needs, so
+      # apt is not run: it was most of the setup time on a slow mirror. A
+      # missing library fails the shard; it never skips a test.
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ hashFiles('web/yarn.lock') }}
+
+      - run: make ui-e2e-browser
 
       - run: make db-up
 
-      - run: make ui-e2e
+      - run: make ui-e2e SHARD=${{ matrix.shard }}/3
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         if: always()
         with:
-          name: e2e-screenshots
+          name: e2e-screenshots-${{ matrix.shard }}
           path: |
             web/e2e-screenshots
             web/test-results
@@ -107,6 +269,8 @@ jobs:
   # compose project and free ports. On a failure the containers' logs are in
   # the job's output, with the secrets removed.
   compose:
+    needs: changes
+    if: needs.changes.outputs.image == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 25
     steps:
@@ -119,7 +283,9 @@ jobs:
 
       - run: make compose-smoke
 
-  image:
+  image-build:
+    needs: changes
+    if: needs.changes.outputs.image == 'true'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
@@ -145,3 +311,99 @@ jobs:
           platforms: linux/amd64,linux/arm64
           push: false
           build-args: VERSION=${{ github.sha }}
+
+  # The required checks. always() so a failed, cancelled or skipped job turns
+  # these red instead of leaving them skipped, which a required check would
+  # count as passing. Each job is checked by name against what `changes`
+  # decided: one it said to run must have succeeded, and one it said to skip
+  # must have been skipped. If `changes` did not succeed, or said neither true
+  # nor false, the summary fails.
+  go:
+    needs: [changes, go-static, go-test-a, go-test-b]
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - env:
+          DECIDED: ${{ needs.changes.result }}
+          RUN_TESTS: ${{ needs.changes.outputs.go_test }}
+          STATIC: ${{ needs.go-static.result }}
+          TEST_A: ${{ needs.go-test-a.result }}
+          TEST_B: ${{ needs.go-test-b.result }}
+        run: |
+          echo "changes: $DECIDED (go_test=$RUN_TESTS); go-static: $STATIC, go-test-a: $TEST_A, go-test-b: $TEST_B"
+          [ "$DECIDED" = success ] || { echo "::error::changes did not succeed ($DECIDED)"; exit 1; }
+          want() { # want <job> <result> <run: true|false>
+            case "$3" in
+              true) [ "$2" = success ] || { echo "::error::$1 was to run and is $2"; exit 1; } ;;
+              false) [ "$2" = skipped ] || { echo "::error::$1 was to be skipped and is $2"; exit 1; } ;;
+              *) echo "::error::changes said neither true nor false for $1 ('$3')"; exit 1 ;;
+            esac
+          }
+          want go-static "$STATIC" true
+          want go-test-a "$TEST_A" "$RUN_TESTS"
+          want go-test-b "$TEST_B" "$RUN_TESTS"
+
+  web:
+    needs: [changes, web-static, web-test]
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - env:
+          DECIDED: ${{ needs.changes.result }}
+          RUN_TESTS: ${{ needs.changes.outputs.web_test }}
+          STATIC: ${{ needs.web-static.result }}
+          TEST: ${{ needs.web-test.result }}
+        run: |
+          echo "changes: $DECIDED (web_test=$RUN_TESTS); web-static: $STATIC, web-test: $TEST"
+          [ "$DECIDED" = success ] || { echo "::error::changes did not succeed ($DECIDED)"; exit 1; }
+          want() { # want <job> <result> <run: true|false>
+            case "$3" in
+              true) [ "$2" = success ] || { echo "::error::$1 was to run and is $2"; exit 1; } ;;
+              false) [ "$2" = skipped ] || { echo "::error::$1 was to be skipped and is $2"; exit 1; } ;;
+              *) echo "::error::changes said neither true nor false for $1 ('$3')"; exit 1 ;;
+            esac
+          }
+          want web-static "$STATIC" true
+          want web-test "$TEST" "$RUN_TESTS"
+
+  e2e:
+    needs: [changes, e2e-test]
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - env:
+          DECIDED: ${{ needs.changes.result }}
+          RUN: ${{ needs.changes.outputs.e2e }}
+          TEST: ${{ needs.e2e-test.result }}
+        run: |
+          echo "changes: $DECIDED (e2e=$RUN); e2e-test: $TEST"
+          [ "$DECIDED" = success ] || { echo "::error::changes did not succeed ($DECIDED)"; exit 1; }
+          want() { # want <job> <result> <run: true|false>
+            case "$3" in
+              true) [ "$2" = success ] || { echo "::error::$1 was to run and is $2"; exit 1; } ;;
+              false) [ "$2" = skipped ] || { echo "::error::$1 was to be skipped and is $2"; exit 1; } ;;
+              *) echo "::error::changes said neither true nor false for $1 ('$3')"; exit 1 ;;
+            esac
+          }
+          want e2e-test "$TEST" "$RUN"
+
+  image:
+    needs: [changes, image-build]
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - env:
+          DECIDED: ${{ needs.changes.result }}
+          RUN: ${{ needs.changes.outputs.image }}
+          BUILD: ${{ needs.image-build.result }}
+        run: |
+          echo "changes: $DECIDED (image=$RUN); image-build: $BUILD"
+          [ "$DECIDED" = success ] || { echo "::error::changes did not succeed ($DECIDED)"; exit 1; }
+          want() { # want <job> <result> <run: true|false>
+            case "$3" in
+              true) [ "$2" = success ] || { echo "::error::$1 was to run and is $2"; exit 1; } ;;
+              false) [ "$2" = skipped ] || { echo "::error::$1 was to be skipped and is $2"; exit 1; } ;;
+              *) echo "::error::changes said neither true nor false for $1 ('$3')"; exit 1 ;;
+            esac
+          }
+          want image-build "$BUILD" "$RUN"

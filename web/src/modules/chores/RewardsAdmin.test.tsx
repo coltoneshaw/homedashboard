@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import type { RewardInput } from '@/lib/wire';
 import { refuse, renderAdmin } from '@/test/renderUi';
-import { reward, rewardShop } from '@/test/wireFixtures';
+import { reward, rewardShop, shopReward } from '@/test/wireFixtures';
 import { choresModule } from './module';
 
 interface Options {
@@ -13,8 +13,8 @@ interface Options {
 function shop() {
   return rewardShop({
     rewards: [
-      reward({ id: 1, title: 'Pick the movie', cost: 15, isOnWheel: true, sortOrder: 1 }),
-      reward({ id: 2, title: 'Ice cream trip', detail: 'Any flavor', cost: 40, sortOrder: 2 }),
+      shopReward({ id: 1, title: 'Pick the movie', cost: 15, isOnWheel: true, sortOrder: 1 }),
+      shopReward({ id: 2, title: 'Ice cream trip', detail: 'Any flavor', cost: 40, sortOrder: 2 }),
     ],
   });
 }
@@ -86,6 +86,8 @@ describe('RewardsAdmin', () => {
     expect(
       screen.getByRole('row', { name: /Ice cream trip.*Any flavor.*40.*Not on the wheel/ }),
     ).toBeVisible();
+    // A reward with no detail says None, never an empty cell.
+    expect(screen.getByRole('row', { name: /Pick the movie.*None.*15/ })).toBeVisible();
   });
 
   it('adds a reward with whole stars', async () => {
@@ -186,7 +188,12 @@ describe('RewardsAdmin', () => {
       const server = serverWith({ onWrite: () => refuse(status, sentence) });
       renderAdmin(choresModule, 'rewards', { api: server.api });
       await userEvent.click(await doings[doing]());
-      if (doing === 'add' || doing === 'edit') {
+      if (doing === 'remove') {
+        // The question stays open and says why, in view.
+        const dialog = await screen.findByRole('dialog', { name: 'Remove Ice cream trip?' });
+        expect(await within(dialog).findByText(sentence)).toBeVisible();
+        await userEvent.click(within(dialog).getByRole('button', { name: 'Keep it' }));
+      } else if (doing === 'add' || doing === 'edit') {
         // The form stays open, with what was typed, and says why.
         const dialog = await screen.findByRole('dialog');
         expect(await within(dialog).findByText(sentence)).toBeVisible();

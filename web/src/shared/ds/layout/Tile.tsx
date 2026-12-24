@@ -1,8 +1,16 @@
-import { Box, Group, Indicator, Popover, Stack, VisuallyHidden } from '@mantine/core';
+import {
+  Box,
+  Group,
+  Indicator,
+  Popover,
+  Stack,
+  UnstyledButton,
+  VisuallyHidden,
+} from '@mantine/core';
 import { IconArrowsMaximize, IconClock, IconClockOff, IconInfoCircle } from '@tabler/icons-react';
 import type { PaperProps } from '@mantine/core';
 import { use, useLayoutEffect, useRef, useState } from 'react';
-import type { ReactNode } from 'react';
+import type { ReactNode, RefObject } from 'react';
 import { Badge } from '../base/Badge';
 import { Icon } from '../base/Icon';
 import { Text } from '../base/Text';
@@ -11,6 +19,7 @@ import { IconButton } from '../base/IconButton';
 import { pick } from '../internal/pick';
 import { afterFonts } from './afterFonts';
 import classes from './Tile.module.css';
+import headingClasses from './TileLabel.module.css';
 import { TileFrameContext } from './tileFrame';
 import { tileSpan } from './tileSize';
 import type { TileSize } from './tileSize';
@@ -89,12 +98,111 @@ interface TileProperties extends Pick<PaperProps, 'h'> {
   a tile whose content folds with its width (the week's day cards).
   */
   isGrowing?: boolean;
+  /**
+  Makes the whole tile one target: pressing anywhere on it does this. Buttons and links inside keep their own action. Say what it does in `pressLabel`.
+  */
+  onPress?: () => void;
+  /**
+  What the whole-tile target is called to a screen reader: "Open the recipe for Tacos".
+  */
+  pressLabel?: string;
   children: ReactNode;
 }
 
 /**
-Whether the label has all its words with the hint beside it. When it does
-not, the hint is the first thing to go: a title is never cut.
+Whether what is in a tile is taller than its box, measured again when the
+box or any part in it changes size: a tile on a board then fades out at its
+foot, so a list never ends on a line cut through the middle.
+*/
+function useOverflow(isPlaced: boolean) {
+  const body = useRef<HTMLDivElement>(null);
+  const [isOver, setIsOver] = useState(false);
+  useLayoutEffect(() => {
+    const box = body.current;
+    if (!box || !isPlaced) return undefined;
+    const read = () => {
+      setIsOver(box.scrollHeight > box.clientHeight + 1);
+    };
+    const sizes = new ResizeObserver(read);
+    const watch = () => {
+      sizes.disconnect();
+      sizes.observe(box);
+      for (const part of box.children) sizes.observe(part);
+    };
+    watch();
+    read();
+    const parts = new MutationObserver(watch);
+    parts.observe(box, { childList: true });
+    // A floor or a grow mark set deep inside can end an overflow without
+    // changing the size of anything watched above: read again.
+    const marks = new MutationObserver(read);
+    marks.observe(box, {
+      subtree: true,
+      attributes: true,
+      attributeFilter: ['style', 'data-grows'],
+    });
+    return () => {
+      sizes.disconnect();
+      parts.disconnect();
+      marks.disconnect();
+    };
+  }, [isPlaced]);
+  return { body, isOver: isPlaced && isOver };
+}
+
+/**
+How many lines `label` takes at `width`, its words whole: drawn hidden,
+unclamped, beside one line of a single letter for the height of a line.
+*/
+function linesAt(label: HTMLElement, width: number): number {
+  const draw = (words: string | null) => {
+    const copy = label.cloneNode(false);
+    if (!(copy instanceof HTMLElement)) return 0;
+    copy.textContent = words;
+    copy.style.cssText = `position:absolute;visibility:hidden;display:block;width:${String(width)}px;-webkit-line-clamp:none;`;
+    label.after(copy);
+    const height = copy.scrollHeight;
+    copy.remove();
+    return height;
+  };
+  const line = draw('M');
+  return line > 0 ? Math.round(draw(label.textContent) / line) : 1;
+}
+
+/**
+Whether the label needs more than its two lines beside the controls. Then it
+has the row to itself and the controls go under it: a title is never cut.
+Measured at the width it would have beside them, so moving them does not
+change the answer.
+*/
+function useIsLabelAlone(header: RefObject<HTMLDivElement | null>) {
+  const [isAlone, setIsAlone] = useState(false);
+  useLayoutEffect(() => {
+    const box = header.current;
+    if (!box) return undefined;
+    const read = () => {
+      const label = box.firstElementChild;
+      const controls = label?.nextElementSibling;
+      if (!(label instanceof HTMLElement) || !(controls instanceof HTMLElement)) return;
+      const gap = Number(getComputedStyle(box).columnGap.replace('px', '')) || 0;
+      const beside = box.clientWidth - controls.offsetWidth - gap;
+      setIsAlone(controls.offsetWidth > 0 && linesAt(label, beside) > 2);
+    };
+    const observer = new ResizeObserver(read);
+    observer.observe(box);
+    read();
+    const stop = afterFonts(read);
+    return () => {
+      observer.disconnect();
+      stop();
+    };
+  }, [header]);
+  return isAlone;
+}
+
+/**
+Whether the label has all its words on one line with the hint beside it.
+When it does not, the hint is the first thing to go: then the label wraps.
 */
 function useHintRoom(hint: string | undefined) {
   const header = useRef<HTMLDivElement>(null);
@@ -123,7 +231,18 @@ function useHintRoom(hint: string | undefined) {
     const box = header.current;
     const label = box?.firstElementChild;
     if (!hint || isDropped || !(label instanceof HTMLElement)) return;
-    if (label.scrollWidth > label.clientWidth) setState({ hint, isDropped: true });
+    // Measured on one line: a label that has to wrap has no room for the hint,
+    // and nor has a head whose controls went under the label, or a hint cut short.
+    label.style.setProperty('white-space', 'nowrap');
+    const isCramped = label.scrollWidth > label.clientWidth;
+    label.style.removeProperty('white-space');
+    const controls = label.nextElementSibling;
+    const words = controls?.firstElementChild;
+    const isWrapped =
+      controls instanceof HTMLElement &&
+      controls.offsetTop > label.offsetTop + label.offsetHeight / 2;
+    const isHintCut = words instanceof HTMLElement && words.scrollWidth > words.clientWidth;
+    if (isCramped || isWrapped || isHintCut) setState({ hint, isDropped: true });
   }, [state, hint, isDropped]);
   return { header, hint: isDropped ? undefined : hint };
 }
@@ -148,10 +267,14 @@ export function Tile({
   actions,
   h = '100%',
   isGrowing = false,
+  onPress,
+  pressLabel,
   children,
 }: TileProperties) {
   const frame = use(TileFrameContext);
+  const { body, isOver } = useOverflow(frame !== undefined);
   const { header, hint: roomyHint } = useHintRoom(hint);
+  const isLabelAlone = useIsLabelAlone(header);
   if (frame?.isEmbedded) {
     return (
       <TileFrameContext value={undefined}>
@@ -177,18 +300,40 @@ export function Tile({
       kind={surface}
       // On a board the surface is the tile's box: what does not fit is cut at its edge
       // and never drawn over the next tile or the note under it.
-      className={
-        frame ? `${pick(classes, 'surface')} ${pick(classes, 'placed')}` : pick(classes, 'surface')
-      }
+      className={[
+        pick(classes, 'surface'),
+        frame ? pick(classes, 'placed') : undefined,
+        onPress ? pick(classes, 'pressable') : undefined,
+      ]
+        .filter(Boolean)
+        .join(' ')}
       {...(color ? { bg: color } : {})}
       {...(isRaised && tone !== 'dark' && tone !== 'night' ? { shadow: 'md' } : {})}
     >
       {/* What is inside a tile is not in the board's place; only the tile is. */}
       <TileFrameContext value={undefined}>
-        <Stack gap="md" h="100%" miw={0}>
+        <Stack
+          ref={body}
+          gap="md"
+          h="100%"
+          miw={0}
+          className={pick(classes, 'body')}
+          mod={{ over: isOver }}
+        >
           {label ? (
-            <Group justify="space-between" wrap="nowrap" miw={0} ref={header}>
-              <Text kind="label" phone="itemName" truncate="end" miw={0} flex="1 1 0">
+            // In a narrow tile the hint goes first, then the label wraps to a second
+            // line. It is never cut inside a word: with less room than its longest
+            // word, or than two lines need, the controls move under it and keep
+            // their size.
+            <Group justify="space-between" wrap="wrap" miw={0} ref={header}>
+              <Text
+                component="h2"
+                kind="label"
+                phone="itemName"
+                flex={isLabelAlone ? '1 1 100%' : '1 1 0'}
+                lineClamp={2}
+                className={[pick(classes, 'label'), pick(headingClasses, 'heading')].join(' ')}
+              >
                 {label}
               </Text>
               <Group
@@ -196,6 +341,7 @@ export function Tile({
                 wrap="nowrap"
                 flex="0 1 auto"
                 miw={0}
+                ml="auto"
                 className={pick(classes, 'tools')}
                 mod={{ aside: isPicked }}
               >
@@ -243,6 +389,13 @@ export function Tile({
               </Group>
             </Group>
           ) : null}
+          {onPress && !arranging ? (
+            <UnstyledButton
+              className={pick(classes, 'press')}
+              aria-label={pressLabel ?? `Open ${name}`}
+              onClick={onPress}
+            />
+          ) : null}
           {count > 0 ? <VisuallyHidden>{`${count} ${countLabel}`}</VisuallyHidden> : null}
           {arranging ? (
             // What is in a tile being arranged is not for pressing: the whole tile is the handle.
@@ -264,7 +417,7 @@ export function Tile({
       disabled={count <= 0}
       className={pick(classes, 'tile')}
       h={h}
-      mod={{ sized: size !== undefined, grows: isGrowing, off: isOff }}
+      mod={{ tile: true, sized: size !== undefined, grows: isGrowing, off: isOff }}
       {...(isGrowing ? { mih: 'min-content' } : {})}
       {...(size
         ? {

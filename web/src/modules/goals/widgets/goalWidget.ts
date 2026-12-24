@@ -1,6 +1,6 @@
 import { defineWidget } from '@/shared/board';
 import { useGoalList } from '../api/useGoalList';
-import { GOAL_TILE, goalSizes } from '../goalsBoard';
+import { GOAL_TILE, goalSizes, sizeOfGoal } from '../goalsBoard';
 import { GoalTile } from '../GoalTile';
 import { GoalPreview } from '../parts/GoalPreview';
 import { noBudget } from './noBudget';
@@ -18,7 +18,7 @@ function useGoalChoices() {
   return (data?.goals ?? []).map((goal) => ({
     id: `${GOAL_TILE}:${String(goal.seriesId)}`,
     label: goal.title,
-    size: goal.shape === 'total' || goal.shape === 'date' ? ('1x1' as const) : ('2x1' as const),
+    size: sizeOfGoal(goal),
     settings: { seriesId: goal.seriesId },
   }));
 }

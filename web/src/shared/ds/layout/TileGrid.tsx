@@ -1,9 +1,27 @@
 import { Box, SimpleGrid } from '@mantine/core';
 import type { SimpleGridProps } from '@mantine/core';
 import { useElementSize } from '@mantine/hooks';
-import type { ReactNode } from 'react';
+import { useLayoutEffect, useRef, useState } from 'react';
+import type { ReactNode, RefObject } from 'react';
 import { pick } from '../internal/pick';
+import {
+  claimRows,
+  FIT_QUERY,
+  hasFreeCell,
+  hasHoles,
+  mostRows,
+  packPlaces,
+  pagesOf,
+  px,
+  rowsFor,
+  rowsShown,
+} from './boardFit';
+import type { Room, Shape } from './boardFit';
 import classes from './TileGrid.module.css';
+import { useGrowing } from './useGrowing';
+import type { Grown } from './useGrowing';
+import { tileSpan } from './tileSize';
+import type { TileSize } from './tileSize';
 
 /**
 How wide a square cell is where the tiles were drawn: the wall, six across.
@@ -12,6 +30,18 @@ A cell of another width shows its tile that much bigger or smaller.
 const DRAWN_CELL = 300;
 
 interface TileGridProperties {
+  /**
+  With `most`: the board fits its window. On a window wider than tall its
+  rows share the room between the header and the dock, down to
+  --wall-row-least, and below that it scrolls a whole row at a time and rests
+  only on whole tiles. Left out, the board is as tall as its rows and the page
+  scrolls.
+  */
+  fits?: boolean;
+  /**
+  The board is being arranged: a held tile scrolls it, so it does not snap to rows.
+  */
+  isArranging?: boolean;
   /**
   How many cells across, by screen width. The wall default is four.
   */
@@ -38,7 +68,326 @@ interface TileGridProperties {
   draws tiles as they are.
   */
   squares?: { across: number; down: number };
+  /**
+  With `most`: the shape of every tile in it, in order, so the grid can count
+  its rows and fit them to the window.
+  */
+  sizes?: readonly TileSize[];
+  /**
+  With `most`: one cell after the tiles (the "Add a widget" square). On a
+  window the board fits, it shows only where a cell is free in the rows the
+  tiles take, so it never adds a row of its own.
+  */
+  spare?: ReactNode;
+  /**
+  With `fits`: what sits at the right edge of a board that does not fit, given
+  its room (the part that moves) and how many pages it has: the board's page
+  dots. The rows are worked out beside it, so it never covers a tile.
+  */
+  pager?: (room: RefObject<HTMLDivElement | null>, pages: number) => ReactNode;
   children: ReactNode;
+}
+
+/**
+What a board's room measures on a window it fits into: the height between
+the header and the dock, how many columns its CSS gave it, the gap, the unit
+and a cell's width. Nothing on a window where the tiles stack.
+*/
+function useRoom() {
+  const room = useRef<HTMLDivElement>(null);
+  const grid = useRef<HTMLDivElement>(null);
+  const probe = useRef<HTMLDivElement>(null);
+  const floor = useRef<HTMLDivElement>(null);
+  const counter = useRef<HTMLDivElement>(null);
+  const [measured, setMeasured] = useState<Room & { natural: number }>();
+  useLayoutEffect(() => {
+    const box = room.current;
+    const inner = grid.current;
+    const unit = probe.current;
+    const least = floor.current;
+    const count = counter.current;
+    if (!box || !inner || !unit || !least || !count) return undefined;
+    const media = matchMedia(FIT_QUERY);
+    const read = () => {
+      if (!media.matches) {
+        setMeasured(undefined);
+        return;
+      }
+      const frame = getComputedStyle(box);
+      const tiles = getComputedStyle(inner);
+      const across = Number(tiles.getPropertyValue('--sg-cols')) || 1;
+      const natural = Number(getComputedStyle(count).getPropertyValue('--sg-cols')) || 1;
+      const next = {
+        natural: Math.max(1, Math.trunc(natural)),
+        space: box.clientHeight - px(frame.paddingTop) - px(frame.paddingBottom),
+        columns: Math.max(1, Math.trunc(across)),
+        gap: px(tiles.rowGap),
+        unit: unit.offsetHeight,
+        cell: unit.offsetWidth,
+        least: least.offsetHeight,
+      };
+      setMeasured((before) =>
+        before?.natural === next.natural &&
+        before.space === next.space &&
+        before.columns === next.columns &&
+        before.gap === next.gap &&
+        before.unit === next.unit &&
+        before.cell === next.cell &&
+        before.least === next.least
+          ? before
+          : next,
+      );
+    };
+    read();
+    const observer = new ResizeObserver(read);
+    observer.observe(box);
+    observer.observe(unit);
+    observer.observe(least);
+    media.addEventListener('change', read);
+    return () => {
+      observer.disconnect();
+      media.removeEventListener('change', read);
+    };
+  }, []);
+  return { room, grid, probe, floor, counter, measured };
+}
+
+/**
+The sized tiles of a grid, in order: the places `sizes` counts.
+*/
+function sizedTiles(inner: HTMLElement): HTMLElement[] {
+  return [...inner.children].filter(
+    (child): child is HTMLElement =>
+      child instanceof HTMLElement && child.dataset['sized'] !== undefined,
+  );
+}
+
+/**
+The rows each tile asks for past its shape, by place: the rows that cover
+what its lists say they lack (data-need, in px, set by useFitting while it
+draws every row), on top of what it was given. Never for a tile that grows to
+its content. A tile given rows that now shows everything keeps them while
+`key` stays the same; asked afresh when the room or the tiles change.
+*/
+function useWants(
+  grid: RefObject<HTMLDivElement | null>,
+  key: string,
+  given: Readonly<Record<number, number>>,
+  row: number,
+): Readonly<Record<number, number>> {
+  const [wants, setWants] = useState<{ key: string; rows: Readonly<Record<number, number>> }>({
+    key,
+    rows: {},
+  });
+  // What the tiles hold now, read when a list says what it lacks: a new grant
+  // alone asks for nothing, as the lists have not measured at their new size yet.
+  const held = useRef(given);
+  useLayoutEffect(() => {
+    held.current = given;
+  }, [given]);
+  useLayoutEffect(() => {
+    const inner = grid.current;
+    if (!inner || row <= 0) return undefined;
+    // The need each list last said, once acted on: read again (another list
+    // wrote, the list has not measured at its new size yet), it asks for nothing.
+    const counted = new WeakMap<HTMLElement, string>();
+    const read = () => {
+      const granted = held.current;
+      const asks: Record<number, number> = {};
+      for (const [at, tile] of sizedTiles(inner).entries()) {
+        if (tile.dataset['grows'] !== undefined) continue;
+        let lack = 0;
+        for (const list of tile.querySelectorAll<HTMLElement>('[data-need]')) {
+          const need = list.dataset['need'] ?? '';
+          if (counted.get(list) === need) continue;
+          counted.set(list, need);
+          lack = Math.max(lack, Number(need) || 0);
+        }
+        if (lack > 0) asks[at] = (granted[at] ?? 0) + Math.ceil(lack / row - 0.01);
+      }
+      setWants((before) => {
+        const kept = before.key === key ? before.rows : {};
+        const next: Record<number, number> = { ...kept };
+        for (const [at, rows] of Object.entries(asks)) {
+          next[Number(at)] = Math.max(next[Number(at)] ?? 0, rows);
+        }
+        const isSame = before.key === key && JSON.stringify(next) === JSON.stringify(kept);
+        return isSame ? before : { key, rows: next };
+      });
+    };
+    let frame = 0;
+    const later = () => {
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(read);
+    };
+    later();
+    const watch = new MutationObserver(later);
+    watch.observe(inner, { subtree: true, attributeFilter: ['data-need'] });
+    return () => {
+      cancelAnimationFrame(frame);
+      watch.disconnect();
+    };
+  }, [grid, key, row]);
+  return wants.key === key ? wants.rows : {};
+}
+
+/**
+Gives each tile the rows it claimed, as --claim-rows (TileGrid.module.css).
+*/
+function useClaims(
+  grid: RefObject<HTMLDivElement | null>,
+  sizes: readonly TileSize[],
+  claims: Readonly<Record<number, number>>,
+) {
+  const said = JSON.stringify(claims);
+  const shape = sizes.join(' ');
+  useLayoutEffect(() => {
+    const inner = grid.current;
+    if (!inner) return;
+    const given = JSON.parse(said) as Record<string, number>;
+    const kinds = shape.split(' ').filter(Boolean) as TileSize[];
+    for (const [at, tile] of sizedTiles(inner).entries()) {
+      const extra = given[String(at)];
+      const size = kinds[at];
+      if (extra === undefined || size === undefined) {
+        tile.style.removeProperty('--claim-rows');
+        delete tile.dataset['claims'];
+      } else {
+        tile.style.setProperty('--claim-rows', String(tileSpan(size).rows + extra));
+        tile.dataset['claims'] = '';
+      }
+    }
+  }, [grid, shape, said]);
+}
+
+/**
+A grid that counts its own columns, fitted to the window it is on: on a
+window wider than tall its rows fill the room between the header and the
+dock, or scroll a whole row at a time; elsewhere the tiles stack and the page scrolls.
+*/
+function FittedGrid({
+  isArranging,
+  rows,
+  most,
+  sizes = [],
+  spare,
+  pager,
+  children,
+}: {
+  pager?: TileGridProperties['pager'];
+  isArranging: boolean;
+  rows: 'content' | 'fixed' | 'fit';
+  most: NonNullable<TileGridProperties['most']>;
+  sizes?: readonly TileSize[] | undefined;
+  spare?: ReactNode;
+  children: ReactNode;
+}) {
+  const { room, grid, probe, floor, counter, measured } = useRoom();
+  // More columns, only narrower, when as many as the width counts would drop
+  // a wide tile under a tall one and leave the room beside it empty: the
+  // fewest that do not. Read from the tiles' own sizes, so what grows never
+  // changes the columns.
+  const columns =
+    measured !== undefined && hasHoles(sizes, measured.natural)
+      ? Array.from({ length: most - measured.natural }, (_, at) => measured.natural + at + 1).find(
+          (count) => !hasHoles(sizes, count),
+        )
+      : undefined;
+  // Rows given to growing tiles past their size, by their place among the tiles.
+  const [grown, setGrownState] = useState<Grown>({});
+  const setGrown = (next: Grown) => {
+    setGrownState((before) => (JSON.stringify(before) === JSON.stringify(next) ? before : next));
+  };
+  // No tile is taller than the room can show: a tall tile, or one grown to
+  // hold its content, takes at most that many rows and steps down inside them.
+  const pageRows = measured ? mostRows(measured) : Infinity;
+  const asked: Shape[] = sizes.map((size, at) => {
+    const span = tileSpan(size);
+    const tall = grown[at] ?? span.rows;
+    return { cols: span.cols, rows: Math.min(tall, pageRows) };
+  });
+  const roomKey = measured ? `${measured.space} ${measured.columns} ${measured.cell}` : '';
+  // A tile whose list left rows out takes a free cell under it, where the
+  // board has one (claimRows); asked again whenever the room or the tiles change.
+  const wantsKey = `${sizes.join(' ')}|${roomKey}|${rows}`;
+  const [given, setGiven] = useState<Readonly<Record<number, number>>>({});
+  // A row and its gap, as the tiles stand before any claim: what a list's lack is counted in.
+  const pitch = measured ? rowsFor(measured, asked, rows).height + measured.gap : 0;
+  const wants = useWants(grid, wantsKey, given, pitch);
+  const claims =
+    measured && Object.keys(wants).length > 0
+      ? claimRows({ room: measured, shapes: asked, wants, rows, most: pageRows })
+      : {};
+  if (JSON.stringify(claims) !== JSON.stringify(given)) setGiven(claims);
+  const shapes: Shape[] = asked.map((shape, at) =>
+    typeof shape === 'string' ? shape : { cols: shape.cols, rows: shape.rows + (claims[at] ?? 0) },
+  );
+  useClaims(grid, sizes, claims);
+  const fitted = measured ? rowsFor(measured, shapes, rows) : undefined;
+  // A board whose rows do not all fit is pages of whole rows, with its pager
+  // (`pager`) in a strip at its right edge.
+  const isScrolling = fitted?.scrolls === true;
+  const isSpareShown = !measured || hasFreeCell(shapes, measured.columns);
+  // Where a scrolling board comes to rest: rows where no tile is cut at the
+  // top or the bottom of the room, not the top of each tile.
+  const pages =
+    fitted && measured
+      ? pagesOf(fitted.rests, fitted.height, measured, packPlaces(shapes, measured.columns))
+      : [0];
+  const rests = isScrolling ? pages : (fitted?.rests ?? []);
+  // Room to scroll the last page to the top: its tiles keep their size there.
+  let end = fitted?.end ?? 0;
+  if (fitted && isScrolling) end = (pages.at(-1) ?? 0) + rowsShown(fitted.height, measured);
+  const height = fitted?.height ?? 0;
+  const gap = measured?.gap ?? 0;
+  useGrowing({ grid, sizes, room: roomKey, height, gap, setGrown });
+  return (
+    <Box className={pick(classes, 'frame')} mod={{ paged: isScrolling && pager !== undefined }}>
+      <Box
+        ref={room}
+        className={pick(classes, 'room')}
+        mod={{ rows, board: true, scrolls: isScrolling, arranging: isArranging }}
+      >
+        {/* Never seen: how many columns the width alone gives. */}
+        <Box ref={counter} className={pick(classes, 'grid')} mod={{ most, fill: true }} hidden />
+        <Box
+          ref={grid}
+          className={pick(classes, 'grid')}
+          mod={{
+            rows,
+            most,
+            fill: true,
+            fitted: fitted !== undefined,
+            cols: columns,
+          }}
+          {...(fitted && {
+            __vars: {
+              '--row-fit': `${fitted.height}px`,
+              '--rows-end': String(end),
+              '--page-rows': String(pageRows),
+            },
+          })}
+        >
+          <Box ref={probe} className={pick(classes, 'unit')} aria-hidden />
+          <Box ref={floor} className={pick(classes, 'least')} aria-hidden />
+          {rests.map((line) => (
+            <Box
+              key={line}
+              className={pick(classes, 'line')}
+              data-rest=""
+              __vars={{ '--line': String(line + 1) }}
+              aria-hidden
+            />
+          ))}
+          {children}
+          {isSpareShown ? spare : null}
+        </Box>
+      </Box>
+      {isScrolling && pager ? (
+        <Box className={pick(classes, 'pager')}>{pager(room, pages.length)}</Box>
+      ) : null}
+    </Box>
+  );
 }
 
 /**
@@ -46,20 +395,40 @@ Lays tiles out on one even grid. Each Tile says its own shape with `size`,
 and the grid packs them, so a screen is a list of tiles and not a layout.
 */
 export function TileGrid({
+  fits = false,
+  isArranging = false,
   columns = { base: 1, md: 4 },
   rows = 'content',
   most,
   squares,
+  sizes,
+  spare,
+  pager,
   children,
 }: TileGridProperties) {
   // The grid's CSS works out the cell; this reads it back off a cell-wide
   // box, because how much to zoom a tile is a number and CSS only has the length.
   const { ref: probe, width: cellWidth } = useElementSize();
+  if (most !== undefined && fits) {
+    return (
+      <FittedGrid
+        isArranging={isArranging}
+        rows={rows}
+        most={most}
+        sizes={sizes}
+        spare={spare}
+        pager={pager}
+      >
+        {children}
+      </FittedGrid>
+    );
+  }
   if (most !== undefined) {
     return (
       <Box className={pick(classes, 'room')} mod={{ rows }}>
         <Box className={pick(classes, 'grid')} mod={{ rows, most, fill: true }}>
           {children}
+          {spare}
         </Box>
       </Box>
     );

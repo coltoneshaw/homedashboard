@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import { renderModule } from '@/test/renderModule';
 import { refuse } from '@/test/stubApi';
-import { moneyBudget, moneyKid, session } from '@/test/wireFixtures';
+import { board, moneyBudget, moneyKid, session } from '@/test/wireFixtures';
 import { moneyModule } from './module';
 
 const drawn: { name: string; value: number; color: string }[][] = [];
@@ -56,7 +56,7 @@ function watching() {
     api: {
       'GET /boards/{key}': ({ path }: { path: Readonly<Record<string, string>> }) => {
         boards.push(path['key'] ?? '');
-        return refuse(404, 'Nobody has arranged this board.');
+        return board();
       },
       'GET /money/budget': budget,
       'GET /money/kid': () => moneyKid(),
@@ -298,8 +298,9 @@ describe('KidMoneyPage', () => {
         'GET /money/kid': () => refuse(403, 'Fi only'),
       },
     });
-    const found = await screen.findAllByText('Not shown here');
-    expect(found.length).toBeGreaterThan(0);
+    // One line for the page, never the server's own words.
+    expect(await screen.findByText("Fi's money is not shown here.")).toBeVisible();
+    expect(screen.queryByText('Not shown here')).toBeNull();
     expect(screen.queryByText('A little behind')).toBeNull();
     expect(wordsOnScreen()).not.toContain('Fi only');
   });

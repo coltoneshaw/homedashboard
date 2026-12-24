@@ -153,6 +153,14 @@ defineWidget({ id: 'design.both', name: 'Both', needs: ['money'], ... })
 
 A module whose page is kept from the reader is still on, so the tile is still offered and asks the server for what that reader is sent. The catalogue lists each widget's `needs`.
 
+## What a tile reads, fetched before the board opens
+
+A widget says what it reads on its first draw with `reads: (settings, now) => [...]`: the query options its own hooks run. Keep them in one place: the hook spreads the same function (`useQuery({ ...eventsQuery(from, to), refetchInterval })`) and `reads` returns it through `tileRead` (`reads: (_settings, now) => [tileRead(eventsQuery(now.today, now.today))]`), so the key and the request can never drift apart. Leave out what the tile reads only later (a picker, a sheet, a second step).
+
+The platform uses it to ready a board before anyone opens it (`shared/board/warm.ts`, `useWarm`). Once the page on the screen has drawn and the main thread is idle, it fetches each dock tab's board (its arrangement, then every placed tile's reads), in dock order, two reads at a time. It does it again after a sign-in and a wake. A tab's intent (a pointer over it, a focus, a touch starting) fetches that one board at once. Nothing is fetched while the idle photos show, when the browser asks to save data, before the server has said which pages this reader has, or for a page it did not give them. A parents-only tile is not fetched for anyone else. Everything is asked as the reader the screen is now and stops when the reader changes; a read in flight is called off by the drop (`forget.ts`). A read already fresh is not asked again, and what is fetched stays fresh the usual way, by events and the routes' tells. No polling.
+
+The board itself is named on the page's route in the manifest: `board: { key, defaults }`, the same two the page gives `BoardPage`. A page with no `board` is not fetched ahead.
+
 ## A goal template's board
 
 A `goalTemplate` (`docs/modules.md`) starts a new goal's board with tiles it names by widget id, such as `goals.goal` beside its own module's widgets. A string is not an import, so the layering rule does not stop it. A tile of another module keeps that module's rules: it is dropped while that module is off or when its `needs` are not met, and its size must be one of that widget's `sizes`. `templateProblems` checks the names and sizes over the real list.
@@ -165,8 +173,14 @@ On a grid, a cell is the biggest square that lets that many across and down show
 
 What that means for a widget: it is scaled, not rearranged. A tile that should show more when it is given more cells still has to draw for its `size`.
 
+### A board that fits its window
+
+Every board page fits its window: `fits` on `BoardPage` is on by default, and a page that turns it off says why on the line above (`// fits off: why`); a page that composes `Board` itself passes `fits`. `app/boardsFit.test.ts` reads every module's pages from the registry and holds them to it. On a window wider than tall the board fits between the header and the dock: the rows share that height down to `--wall-row-least` (12.5rem). No tile is taller than the room shows (`mostRows` in `boardFit.ts`): a tall tile, or one grown to hold its content, takes at most that many rows and steps down inside them. No part of the next row shows: a board that does not fit is pages of whole rows, using the full height, and at rest a page draws only its whole tiles. Dots at its right edge, one a page, mark the page showing in the theme's active color; each is a button named "Page 2 of 3" with a touch-sized hit area. A dot, a swipe, a turn of the wheel, or Page Up and Page Down on the dots move one page, and the board always rests on a page. It goes back to page 1 when the wall goes idle or the page is left. On the last page the tiles keep their size and sit at the top. While arranging, the board scrolls freely: a held tile carried to the top or bottom edge moves the board with it, a tile's Move earlier and Move later carry it across a page, and the dots still go to each page. The dots are the board's (`BoardPages` in `shared/board`, drawn with `PageDots` from `@/shared/ds`), never a module's. A tile draws into the box it gets: a list shows as many whole rows as fit and says "+N more", a picture shrinks, a sentence fits or is left out whole. A tile there never ends under a fade. On a window taller than wide the tiles stack and the page scrolls, as on any other page.
+
+`isGrowing` on a `Tile` or `WidgetTile` is the exception on a fitted board, for a tile whose content cannot shrink to its box (a month grid, a week of rows that must all show). Its row grows to hold it and the other rows stay as they are. Keep it rare: a tile that can draw to its box does. The layout report notes a growing row that pushes a board past its window.
+
 ## Rules that still hold
 
 - A widget's id starts with its module's id, and a module never imports another: a board names a widget by its id string.
-- A widget only the parents should see is `isParentsOnly`; one that shows one person's things is `isPersonal` and reads who from `useFrame().personId`; one for another kind of thing names it with `subject`.
+- A widget only the parents should see is `isParentsOnly`, and its line in `internal/modules` ties it to a page (`Seen`), whose rule then decides who is sent its tiles; every widget has a line there, and a test holds the two lists equal (`docs/visibility.md`, Tiles). A board with no tile its reader is sent reads as one nobody arranged and draws its defaults, so a parent who takes every tile off a board gets its defaults back; one that shows one person's things is `isPersonal` and reads who from `useFrame().personId`; one for another kind of thing names it with `subject`.
 - A widget never names a color or a theme, and its `parse` never throws.

@@ -1,0 +1,91 @@
+/* One row, never two: the lead shrinks, the controls fold. */
+.row {
+  position: relative;
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: var(--mantine-spacing-md);
+  min-width: 0;
+}
+
+.lead {
+  flex: 1 1 auto;
+  min-width: 0;
+  /* With less room than it needs, the lead is cut at its own box, never drawn under the status. */
+  overflow: clip;
+  overflow-clip-margin: var(--mantine-spacing-xs);
+}
+
+.status,
+.actions,
+.more {
+  flex: none;
+}
+
+/* The status stays in the row; the page's actions stay unless the lead would get less than its room. */
+.status,
+.actions {
+  display: flex;
+  align-items: center;
+  gap: var(--mantine-spacing-sm);
+}
+
+.tools {
+  display: flex;
+  flex: none;
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: var(--mantine-spacing-sm);
+}
+
+.tools > * {
+  flex: none;
+}
+
+/*
+Folded, the controls are a small panel under More. It stays laid out while
+closed (only hidden), so the row can still tell how wide the controls are
+and unfold them when the window grows.
+*/
+.row[data-folded] .tools {
+  position: absolute;
+  top: calc(100% + var(--mantine-spacing-xs));
+  right: 0;
+  z-index: var(--mantine-z-index-popover);
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  width: max-content;
+  max-width: 100%;
+  padding: var(--mantine-spacing-sm);
+  visibility: hidden;
+  background: var(--mantine-color-body);
+  border: var(--wall-border-width) solid var(--mantine-color-default-border);
+  border-radius: var(--mantine-radius-lg);
+  box-shadow: var(--mantine-shadow-md);
+}
+
+.row[data-folded] .tools[data-open] {
+  visibility: visible;
+}
+
+/*
+A lead too narrow for its details drops them whole, never cut: first the
+ones that go before the controls fold (a page's range, the greeting), then
+the ones that go last (a face, the date).
+*/
+.row[data-cramped='some'] [data-detail]:not([data-detail='last']),
+.row[data-cramped='all'] [data-detail] {
+  display: none;
+}
+
+/* The narrowest phones: tighter gaps, so the title or the date has room beside the status. */
+@media (max-width: 23em) {
+  .row {
+    gap: var(--mantine-spacing-xs);
+  }
+
+  .status,
+  .status > * {
+    gap: var(--mantine-spacing-xs);
+  }
+}

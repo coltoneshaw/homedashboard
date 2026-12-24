@@ -26,6 +26,8 @@ type Passed<Value> = { isOpen: true; value: Value } | { isOpen: false };
 const lock = {
   isHeld: false,
   ask: undefined as AskForPin | undefined,
+  // How many shells hold the lock's question now: exactly one.
+  holders: 0,
   // One question at a time: a second change waits for the first to be over.
   turn: Promise.resolve() as Promise<unknown>,
 };
@@ -37,13 +39,15 @@ for a PIN. Called by the shell; with no arguments the lock is let go.
 export function holdLock(isHeld = false, ask?: AskForPin): void {
   lock.isHeld = isHeld;
   lock.ask = ask;
+  lock.holders = ask ? lock.holders + 1 : Math.max(0, lock.holders - 1);
 }
 
 /**
-True when a change made now would be refused and there is someone to ask.
+How many shells hold the lock's question now. For tests: it must be
+exactly one.
 */
-export function isLockHeld(): boolean {
-  return lock.isHeld && lock.ask !== undefined;
+export function lockAskHolders(): number {
+  return lock.holders;
 }
 
 /**
@@ -79,7 +83,15 @@ the change was not made.
 */
 export function throughLock<Value>(run: () => Promise<Value>): Promise<Passed<Value>> {
   const ask = lock.ask;
-  if (!ask) return Promise.resolve({ isOpen: false });
+  if (!ask) {
+    // A locked screen refused it, and no shell holds the PIN pad: a bug.
+    if (import.meta.env.DEV) {
+      console.error(
+        "A change on a locked screen needs a parent's PIN and no shell holds the PIN pad.",
+      );
+    }
+    return Promise.resolve({ isOpen: false });
+  }
   const turn = takeTurn(lock.turn, ask, run);
   lock.turn = over(turn);
   return turn;

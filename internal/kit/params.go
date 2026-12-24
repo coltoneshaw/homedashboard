@@ -3,8 +3,6 @@ package kit
 import (
 	"strings"
 
-	"github.com/danielgtaylor/huma/v2"
-
 	"github.com/coltoneshaw/homedashboard/internal/auth"
 	"github.com/coltoneshaw/homedashboard/internal/dates"
 )
@@ -26,7 +24,7 @@ func Ptr[T any](v T) *T { return &v }
 func ParseDate(field, value string) (dates.Date, error) {
 	d, err := dates.Parse(value)
 	if err != nil {
-		return dates.Date{}, huma.Error422UnprocessableEntity(field + " must be a date, as YYYY-MM-DD")
+		return dates.Date{}, Invalid(field + " must be a date, as YYYY-MM-DD")
 	}
 	return d, nil
 }
@@ -81,10 +79,10 @@ func (r DayRange) Dates(today dates.Date) (from, to dates.Date, err error) {
 		}
 	}
 	if to.Before(from) {
-		return dates.Date{}, dates.Date{}, huma.Error422UnprocessableEntity("to is before from")
+		return dates.Date{}, dates.Date{}, Invalid("to is before from")
 	}
 	if to.Sub(from) > maxRangeDays {
-		return dates.Date{}, dates.Date{}, huma.Error422UnprocessableEntity("that is too many days to ask for at once")
+		return dates.Date{}, dates.Date{}, Invalid("that is too many days to ask for at once")
 	}
 	return from, to, nil
 }

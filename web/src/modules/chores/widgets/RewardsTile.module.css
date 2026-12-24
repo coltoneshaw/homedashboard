@@ -1,0 +1,25 @@
+/* The tile gives the shop all its room; the list shows what fits whole (FitList). */
+.root {
+  min-width: 0;
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--mantine-spacing-sm);
+}
+
+.row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(5.5em, auto);
+  align-items: center;
+  gap: var(--mantine-spacing-sm);
+  padding-block: var(--mantine-spacing-xs);
+}
+
+.end {
+  justify-self: end;
+}
+
+.saving {
+  margin-top: auto;
+}

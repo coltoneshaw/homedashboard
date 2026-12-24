@@ -10,6 +10,7 @@ import (
 
 	"github.com/coltoneshaw/homedashboard/internal/auth"
 	"github.com/coltoneshaw/homedashboard/internal/dates"
+	"github.com/coltoneshaw/homedashboard/internal/home"
 	"github.com/coltoneshaw/homedashboard/internal/kit"
 	"github.com/coltoneshaw/homedashboard/internal/store"
 	"github.com/coltoneshaw/homedashboard/internal/wire"
@@ -27,12 +28,15 @@ const tag = "Goals"
 func (s *Service) registerReads(api huma.API) {
 	huma.Register(api, kit.Op("list-goal-types", http.MethodGet, "/goal-types",
 		"The types of goal there are", tag, auth.CapWall,
-		kit.Describe("Every type the new-goal form offers, in the order it offers them.")), s.listGoalTypes)
+		kit.Describe("Every type the new-goal form offers, in the order it offers them: the built-in types, then "+
+			"each type a module offers while that module is on, with what a parent picks for it. A type whose goals "+
+			"only parents may see is not listed yet."),
+		kit.SameForEveryone()), s.listGoalTypes)
 	huma.Register(api, kit.Op("list-goals", http.MethodGet, "/goals",
 		"Goals, scored for today", tag, auth.CapWall,
 		kit.Describe("With no range, every goal live today. With from and to, every goal that is not archived "+
 			"whose life touches the range. Narrowed by container (at any depth), by person (what they own) and "+
-			"by state. Only what the reader may see; isMoreForParents says whether anything was left out.")),
+			"by state, and by the module whose number a goal follows. Only what the reader may see; isMoreForParents says whether anything was left out.")),
 		s.listGoals)
 	huma.Register(api, kit.Op("get-goal", http.MethodGet, "/goals/{id}",
 		"One goal", tag, auth.CapWall,
@@ -51,21 +55,48 @@ func (s *Service) registerReads(api huma.API) {
 		kit.Describe("The newest goal of the series that the reader may see, closed or archived ones included: "+
 			"what a tile keyed by the series reads. span says how far each track's history reaches.")),
 		s.getGoalSeries)
+	huma.Register(api, kit.Op("list-goal-series", http.MethodGet, "/goal-series",
+		"The newest goal of each of several series", tag, auth.CapWall,
+		kit.Describe("What get-goal-series answers for each series asked for, in one read, in the order asked. "+
+			"A series that does not exist and one the reader may not see are both left out, alike. "+
+			"isMoreForParents is the bit list-goals has: something in Goals was left out for this reader, "+
+			"whatever was asked for.")),
+		s.listGoalSeries)
 }
 
 type goalTypesOutput struct {
 	Body wire.GoalTypeList
 }
 
+// listGoalTypes reads nothing about the reader: the types are the same for
+// everyone (kit.SameForEveryone), so it opens no view of what they may see.
+// An offered type is listed only while its module is on.
 func (s *Service) listGoalTypes(ctx context.Context, _ *struct{}) (*goalTypesOutput, error) {
-	if _, err := s.open(ctx); err != nil {
+	registry, err := s.registry()
+	if err != nil {
 		return nil, kit.Fail(ctx, s.deps.Log, err)
 	}
+	live, err := home.LiveGoalOffers(ctx, s.deps)
+	if err != nil {
+		return nil, kit.Fail(ctx, s.deps.Log, fmt.Errorf("goals: list goal types: %w", err))
+	}
 	out := wire.GoalTypeList{Types: []wire.GoalType{}}
-	all := s.types.All()
+	all := registry.All()
 	for i := range all {
 		t := &all[i]
-		out.Types = append(out.Types, describeType(*t))
+		if t.Module == "" {
+			out.Types = append(out.Types, describeType(*t))
+		}
+	}
+	for i := range live {
+		// A goal only parents may see cannot be made yet (newSourceOf), so
+		// the form is not offered one.
+		if live[i].AudienceLocked {
+			continue
+		}
+		if t, ok := registry.Get(live[i].Key); ok {
+			out.Types = append(out.Types, describeOffered(t, live[i]))
+		}
 	}
 	return &goalTypesOutput{Body: out}, nil
 }
@@ -75,7 +106,8 @@ type listGoalsInput struct {
 	To          string `query:"to" doc:"The last day of the range, included; with from, or not at all." example:"2027-12-31"`
 	ContainerID int64  `query:"containerId" minimum:"1" doc:"Only goals under this container, at any depth."`
 	kit.ForPerson
-	State string `query:"state" enum:"active,done,closed,archived" doc:"Only goals in this state."`
+	State  string `query:"state" enum:"active,done,closed,archived" doc:"Only goals in this state."`
+	Module string `query:"module" maxLength:"31" pattern:"^[a-z][a-z0-9]*$" doc:"Only goals that follow a number this module keeps."`
 }
 
 type goalListOutput struct {
@@ -95,22 +127,21 @@ func (s *Service) listGoals(ctx context.Context, in *listGoalsInput) (*goalListO
 	if err != nil {
 		return nil, kit.Fail(ctx, s.deps.Log, err)
 	}
+	if in.Module != "" {
+		fed, err := goalsWithSourceOf(ctx, s.deps.DB, in.Module)
+		if err != nil {
+			return nil, kit.Fail(ctx, s.deps.Log, fmt.Errorf("goals: list goals: %w", err))
+		}
+		found = slices.DeleteFunc(found, func(g *scoredGoal) bool { return !slices.Contains(fed, g.row.ID) })
+	}
 	// What was left out is read before the goals are sent: a goal's path
 	// asks about its containers, which is not what the request was about.
 	kept := v.sight.Kept()
 	out := wire.GoalList{Goals: make([]wire.Goal, 0, len(found)), IsMoreForParents: kept}
-	open, done := 0, 0
 	for _, g := range found {
 		out.Goals = append(out.Goals, presentGoal(v, g, presentOpts{marks: marksOnAList}))
-		switch stateOf(g) {
-		case stateDone:
-			open++
-			done++
-		case stateActive:
-			open++
-		}
 	}
-	out.Rollup = presentRollup(rolledOf(found), open, done)
+	out.Rollup = rollupOf(found)
 	return &goalListOutput{Body: out}, nil
 }
 
@@ -158,24 +189,82 @@ func (s *Service) getGoalSeries(ctx context.Context, in *goalSeriesInput) (*goal
 	if err != nil {
 		return nil, kit.Fail(ctx, s.deps.Log, err)
 	}
-	if _, err := s.series(ctx, v); err != nil {
-		return nil, kit.Fail(ctx, s.deps.Log, err)
-	}
-	id, ok := newestSeen(v, in.ID)
-	if !ok {
-		return nil, kit.Fail(ctx, s.deps.Log, fmt.Errorf("goals: series %d: %w", in.ID, store.ErrNotFound))
-	}
-	g, err := s.one(ctx, v, id)
+	found, err := s.newestOf(ctx, v, []int64{in.ID}, in.Span)
 	if err != nil {
 		return nil, kit.Fail(ctx, s.deps.Log, err)
 	}
-	o := presentOpts{marks: marksOnAGoal, span: in.Span}
-	if o.span == spanAll {
-		if o.earlier, err = s.earlier(ctx, v, []*scoredGoal{g}); err != nil {
-			return nil, kit.Fail(ctx, s.deps.Log, err)
+	if len(found) == 0 {
+		return nil, kit.Fail(ctx, s.deps.Log, fmt.Errorf("goals: series %d: %w", in.ID, store.ErrNotFound))
+	}
+	return &goalDetailOutput{Body: found[0]}, nil
+}
+
+// newestOf is the newest goal of each series asked for that the reader may
+// see, as get-goal-series answers it, in the order asked. A series that does
+// not exist and one the reader may not see are alike: both are left out.
+// The statements it sends do not depend on how many series are asked for.
+func (s *Service) newestOf(ctx context.Context, v *view, seriesIDs []int64, span string) ([]wire.GoalDetail, error) {
+	if _, err := s.series(ctx, v); err != nil {
+		return nil, err
+	}
+	var picked []int64
+	for _, id := range seriesIDs {
+		if newest, ok := newestSeen(v, id); ok {
+			picked = append(picked, newest)
 		}
 	}
-	return &goalDetailOutput{Body: presentDetail(v, g, o)}, nil
+	rows, err := listGoalsByIDs(ctx, s.deps.DB, picked)
+	if err != nil {
+		return nil, fmt.Errorf("goals: series: %w", err)
+	}
+	loaded, err := s.load(ctx, v, rows, v.today)
+	if err != nil {
+		return nil, err
+	}
+	byID := make(map[int64]*scoredGoal, len(loaded))
+	for _, g := range loaded {
+		byID[g.row.ID] = g
+	}
+	o := presentOpts{marks: marksOnAGoal, span: span}
+	if o.span == spanAll {
+		if o.earlier, err = s.earlier(ctx, v, loaded); err != nil {
+			return nil, err
+		}
+	}
+	out := make([]wire.GoalDetail, 0, len(picked))
+	for _, id := range picked {
+		// A goal deleted since the links were read is left out like any other.
+		if g, ok := byID[id]; ok {
+			out = append(out, presentDetail(v, g, o))
+		}
+	}
+	return out, nil
+}
+
+type goalSeriesListInput struct {
+	IDs  []int64 `query:"ids" required:"true" minItems:"1" maxItems:"50" uniqueItems:"true" minimum:"1" doc:"The series' ids (each its first goal's), comma separated: 1 to 50, none twice."`
+	Span string  `query:"span" enum:"period,year,all" doc:"How far each track's history reaches. Left out, the running period."`
+}
+
+type goalSeriesListOutput struct {
+	Body wire.GoalSeriesList
+}
+
+func (s *Service) listGoalSeries(ctx context.Context, in *goalSeriesListInput) (*goalSeriesListOutput, error) {
+	v, err := s.open(ctx)
+	if err != nil {
+		return nil, kit.Fail(ctx, s.deps.Log, err)
+	}
+	// Sight is asked about every goal first, as list-goals does, so the bit
+	// below is the same one and never depends on which series were asked for.
+	if err := s.askSight(ctx, v); err != nil {
+		return nil, kit.Fail(ctx, s.deps.Log, err)
+	}
+	found, err := s.newestOf(ctx, v, in.IDs, in.Span)
+	if err != nil {
+		return nil, kit.Fail(ctx, s.deps.Log, err)
+	}
+	return &goalSeriesListOutput{Body: wire.GoalSeriesList{Goals: found, IsMoreForParents: v.sight.Kept()}}, nil
 }
 
 type goalEntriesInput struct {
@@ -212,12 +301,13 @@ func (s *Service) listGoalEntries(ctx context.Context, in *goalEntriesInput) (*e
 	if err != nil {
 		return nil, kit.Fail(ctx, s.deps.Log, fmt.Errorf("goals: entries of goal %d: %w", in.ID, err))
 	}
-	roles := rolesOf(v)
+	reader := readerOf(v)
+	reader.dupes = possibleDuplicates(entries)
 	out := wire.GoalEntryList{Entries: []wire.GoalEntry{}}
 	for i := range entries {
 		e := &entries[i]
 		if in.TrackID == 0 || e.TrackID == in.TrackID {
-			out.Entries = append(out.Entries, presentEntry(*e, row, roles, false))
+			out.Entries = append(out.Entries, presentEntry(*e, row, reader, false))
 		}
 	}
 	return &entryListOutput{Body: out}, nil
@@ -295,11 +385,12 @@ func (s *Service) entriesAcross(ctx context.Context, v *view, rows []goalRow, fr
 			shown[id] = v.seen(places[id].SeriesID, byID[id].ContainerID)
 		}
 	}
-	roles := rolesOf(v)
+	reader := readerOf(v)
+	reader.dupes = possibleDuplicates(entries)
 	for i := range entries {
 		e := &entries[i]
 		if shown[e.GoalID] {
-			out.Entries = append(out.Entries, presentEntry(*e, byID[e.GoalID], roles, true))
+			out.Entries = append(out.Entries, presentEntry(*e, byID[e.GoalID], reader, true))
 		}
 	}
 	return out, nil
@@ -366,13 +457,15 @@ func (s *Service) listGoalContainers(ctx context.Context, in *containersInput) (
 	}
 	for i := range ordered {
 		c := &ordered[i]
+		// Asked before the state filter, so whether there is more for the
+		// parents does not follow the filter.
+		if !v.sight.Can(true, v.tree.containerChain(c.ID)...) {
+			continue
+		}
 		_, away := v.tree.PutAwayOn(c.ID)
 		switch {
 		case in.State == containersAll:
 		case in.State == containersPutAway && !away, in.State != containersPutAway && away:
-			continue
-		}
-		if !v.sight.Can(true, v.tree.containerChain(c.ID)...) {
 			continue
 		}
 		out.Containers = append(out.Containers, presentContainer(v, *c, h.rollup(c.ID)))
@@ -465,11 +558,12 @@ func (v *view) container(id int64) (containerRow, error) {
 // presentContainer is one container on the wire. Its path starts below the
 // nearest container the reader may not see, and its parent is left out
 // when that is the one above it, so it reads as a top container. Its depth
-// is its stored depth all the same.
+// is as the reader sees it, the length of its path, so a hidden container
+// above it is not given away.
 func presentContainer(v *view, c containerRow, rollup wire.GoalRollup) wire.GoalContainer {
 	path := v.pathTo(c.ID)
 	out := wire.GoalContainer{
-		ID: c.ID, Depth: c.Depth, Name: c.Name, Note: c.Note, Question: c.Question, NoteByID: c.NoteByID, NoteOn: optDate(c.NoteOn),
+		ID: c.ID, Depth: len(path), Name: c.Name, Note: c.Note, Question: c.Question, NoteByID: c.NoteByID, NoteOn: optDate(c.NoteOn),
 		SortOrder: c.SortOrder,
 		StartOn:   optDate(c.StartOn), EndOn: optDate(c.EndOn), PutAwayOn: optDate(c.PutAwayOn),
 		Path: path, Rollup: rollup,

@@ -48,6 +48,10 @@ wall('a deep link serves the app, not a 404', async ({ page, asParent }) => {
 wall('an enrolled wall opens on today, and a parent reaches Admin', async ({ page, asParent }) => {
   expect(asParent).toBeUndefined();
   await page.goto('/today');
+  await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+  // A narrow header folds its controls under More.
+  const more = page.getByRole('button', { name: 'More controls', exact: true });
+  if (await more.isVisible()) await more.click();
   await expect(page.getByRole('button', { name: 'Arrange' })).toBeVisible();
   await page.goto('/admin/people');
   await expect(page.getByRole('heading', { name: 'People' })).toBeVisible();
@@ -81,6 +85,9 @@ wall('a parent sees the integrations, the logs and the calendars', async ({ page
   await page.goto('/admin/calendar');
   // The seeded family has four calendars: one each for its two parents, a health one and Fi's, which is hidden. They
   // are named when seeded, before the house personas rename the people.
-  await expect(page.getByRole('rowheader')).toHaveCount(4);
+  // A row on a wide screen, a card on a phone.
+  await expect(
+    page.getByRole('rowheader').or(page.locator('main [role="list"] > [role="listitem"]')),
+  ).toHaveCount(4);
   await expect(page.getByText('No calendars yet.')).toHaveCount(0);
 });

@@ -1,6 +1,7 @@
 /*
 Mantine's day view in the wall's look: quiet lanes, chips with the wall's
-outline and dark words on a person's colour, and the red "now" line.
+outline and dark words on a person's color, and the "now" line: a dark hairline with
+the time in a small dark pill, in the color of the words (red says "it failed").
 */
 .dayView {
   --day-view-border-color: transparent;
@@ -34,8 +35,24 @@ outline and dark words on a person's colour, and the red "now" line.
   opacity: 1;
 }
 
-.currentTimeIndicatorLine {
-  background: var(--wall-now);
+.currentTimeIndicator {
+  --indicator-color: var(--wall-text);
+}
+
+/* The faint band Mantine draws along the line goes: the hairline is the line. */
+.currentTimeIndicator::before {
+  display: none;
+}
+
+.currentTimeIndicatorTimeBubble {
+  color: var(--wall-surface);
+  box-shadow: none;
+  text-transform: none;
+}
+
+/* Hours that are over are quieter than the ones still to come. */
+.dayViewSlot[data-past] {
+  background: color-mix(in srgb, var(--wall-lane), var(--wall-text) 6%);
 }
 
 .currentTimeIndicatorThumb {

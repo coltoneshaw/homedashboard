@@ -1,15 +1,17 @@
 import { Group, SimpleGrid } from '@mantine/core';
-import { IconPlus, IconSend } from '@tabler/icons-react';
+import { Fragment } from 'react';
+import { IconPlus, IconX } from '@tabler/icons-react';
 import { Badge } from '../base/Badge';
 import { IconButton } from '../base/IconButton';
 import { Button } from '../base/Button';
 import { Tile } from '../layout/Tile';
 import { pick } from '../internal/pick';
-import { MoreLine } from '../layout/MoreLine';
-import { useFitting } from '../layout/useFitting';
+import { FitList } from '../lists/FitList';
 import { Notice } from '../layout/Notice';
 import { TickRow } from '../tasks/TickRow';
 import classes from '../layout/fit.module.css';
+import press from '../internal/press.module.css';
+import own from './GroceryList.module.css';
 
 interface GroceryItem {
   id: string;
@@ -23,6 +25,10 @@ interface GroceryItem {
   */
   store?: string;
   isGot: boolean;
+  /**
+  The reader may take it off the list: the server says so.
+  */
+  canRemove?: boolean;
 }
 
 interface GroceryListProperties {
@@ -33,9 +39,13 @@ interface GroceryListProperties {
   */
   onAdd?: () => void;
   /**
-  Sends the list to a phone.
+  Takes an item off the list, for the rows that can be.
   */
-  onSend?: () => void;
+  onRemove?: (id: string) => void;
+  /**
+  Takes the ticked items off the list. Left out for a reader who may not.
+  */
+  onClear?: () => void;
   /**
   Where the rest of the list is, for a list that does not fit: the "+N more" line leads there.
   */
@@ -54,19 +64,59 @@ export function GroceryList({
   items,
   onToggle,
   onAdd,
-  onSend,
+  onRemove,
+  onClear,
   onOpen,
   isScrolling = false,
 }: GroceryListProperties) {
   const left = items.filter((item) => !item.isGot).length;
-  const { ref, shown } = useFitting<HTMLDivElement>(1, items.map((item) => item.id).join('|'));
-  const count = isScrolling ? items.length : (shown ?? items.length);
+  const row = (item: GroceryItem) => {
+    const tick = (
+      <TickRow
+        label={item.name}
+        {...(item.detail ? { detail: item.detail } : {})}
+        isDone={item.isGot}
+        onChange={(isGot) => {
+          onToggle(item.id, isGot);
+        }}
+        {...(item.store
+          ? {
+              aside: (
+                <Badge size="sm" tone="plain">
+                  {item.store}
+                </Badge>
+              ),
+            }
+          : {})}
+      />
+    );
+    if (!onRemove || !item.canRemove) return tick;
+    return (
+      <Group gap="xs" wrap="nowrap" align="center">
+        <div style={{ flex: 1, minWidth: 0 }}>{tick}</div>
+        <IconButton
+          kind="quiet"
+          label={`Remove ${item.name}`}
+          icon={IconX}
+          onClick={() => {
+            onRemove(item.id);
+          }}
+        />
+      </Group>
+    );
+  };
   // Always in the header, so they are in view whatever the tile's height.
   const actions = (
     <Group gap="xs" wrap="nowrap">
       {onAdd ? (
         <>
-          <Button kind="family" size="xs" visibleFrom="sm" onClick={onAdd}>
+          <Button
+            kind="family"
+            size="xs"
+            visibleFrom="sm"
+            className={pick(press, 'tall')}
+            onClick={onAdd}
+          >
             Add something
           </Button>
           <IconButton
@@ -78,64 +128,50 @@ export function GroceryList({
           />
         </>
       ) : null}
-      {onSend ? (
-        <>
-          <Button kind="quiet" size="xs" visibleFrom="sm" onClick={onSend}>
-            Send to my phone
-          </Button>
-          <IconButton
-            kind="quiet"
-            hiddenFrom="sm"
-            label="Send to my phone"
-            icon={IconSend}
-            onClick={onSend}
-          />
-        </>
+      {onClear && items.some((item) => item.isGot) ? (
+        <Button kind="quiet" size="xs" className={pick(press, 'tall')} onClick={onClear}>
+          Clear ticked
+        </Button>
       ) : null}
     </Group>
   );
+  const list = () => {
+    if (items.length === 0) return <Notice kind="empty" title="Nothing on the list" />;
+    if (isScrolling)
+      return (
+        <SimpleGrid
+          cols={{ base: 1, sm: 2, lg: 3 }}
+          spacing="xs"
+          className={`${pick(classes, 'scroll')} ${pick(own, 'scroll')}`}
+        >
+          {items.map((item) => (
+            <Fragment key={item.id}>{row(item)}</Fragment>
+          ))}
+        </SimpleGrid>
+      );
+    return (
+      <FitList
+        label="Groceries"
+        noun="groceries"
+        items={items}
+        keyOf={(item) => item.id}
+        isCards
+        signature={items.map((item) => (item.isGot ? '1' : '0')).join('')}
+        {...(onOpen ? { onMore: onOpen } : {})}
+      >
+        {row}
+      </FitList>
+    );
+  };
   return (
     <Tile
       label="Groceries"
       hint={left === 0 ? 'All got' : `${left} to get`}
       count={left}
       countLabel="groceries to get"
-      {...(onAdd || onSend ? { actions } : {})}
+      {...(onAdd || onClear ? { actions } : {})}
     >
-      {items.length === 0 ? (
-        <Notice kind="empty" title="Nothing on the list" />
-      ) : (
-        <SimpleGrid
-          cols={{ base: 1, sm: 2, lg: 3 }}
-          spacing="xs"
-          ref={ref}
-          className={pick(classes, isScrolling ? 'scroll' : 'room')}
-        >
-          {items.slice(0, count).map((item) => (
-            <TickRow
-              key={item.id}
-              label={item.name}
-              {...(item.detail ? { detail: item.detail } : {})}
-              isDone={item.isGot}
-              onChange={(isGot) => {
-                onToggle(item.id, isGot);
-              }}
-              {...(item.store
-                ? {
-                    aside: (
-                      <Badge size="sm" tone="plain">
-                        {item.store}
-                      </Badge>
-                    ),
-                  }
-                : {})}
-            />
-          ))}
-          {count < items.length ? (
-            <MoreLine count={items.length - count} {...(onOpen ? { onOpen } : {})} />
-          ) : null}
-        </SimpleGrid>
-      )}
+      {list()}
     </Tile>
   );
 }

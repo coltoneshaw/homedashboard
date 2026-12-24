@@ -58,7 +58,7 @@ const race = () =>
 
 const withDone = () => {
   const { items } = choresHousehold();
-  const done = { ...items.bins, isDone: true, tickId: 5 };
+  const done = { ...items.bins, isDone: true, canUntick: true, tickId: 5 };
   return choresBoard({
     people: [chorePerson({ personId: 2, jobs: [items.feed, done], leftThisWeek: 1, leftStars: 1 })],
   });
@@ -202,5 +202,47 @@ describe('My stars', () => {
     expect(await screen.findByText('job left this week')).toBeVisible();
     expect(container).not.toHaveTextContent(/1st|2nd|3rd|4th|behind|last week/);
     expect(choresHousehold().board.people[2]?.starsThisWeek).toBeUndefined();
+  });
+});
+
+describe('the left today line of My jobs', () => {
+  it.each([
+    [2, '2 left today'],
+    [0, null],
+  ])('with leftToday %i draws %s', async (leftToday, words) => {
+    show(JOBS, '1x1', 2, {
+      api: {
+        ...choresStubs(),
+        'GET /chores': () => choresBoard({ people: [chorePerson({ personId: 2, leftToday })] }),
+      },
+    });
+    expect(await screen.findByText(/left this week|All done/)).toBeVisible();
+    if (words) expect(screen.getByText(words)).toBeVisible();
+    else expect(screen.queryByText(/left today/)).toBeNull();
+  });
+});
+
+describe('My jobs when the server says the reader may not tick', () => {
+  it('locks the rows with whose they are and sends nothing', async () => {
+    const sent: string[] = [];
+    const { board } = choresHousehold();
+    show(JOBS, '2x1', 2, {
+      api: {
+        ...choresStubs(),
+        'GET /chores': () => ({
+          ...board,
+          people: board.people.map((each) => ({ ...each, canTick: false })),
+        }),
+        'PUT /chores/jobs/{id}/done': ({ path }) => {
+          sent.push(path['id'] ?? '');
+          return choreTickResult();
+        },
+      },
+    });
+    const [row] = await screen.findAllByRole('checkbox', { name: /Feed the cat, .*'s job/ });
+    if (!row) throw new Error('no locked row on screen');
+    expect(row).toHaveAttribute('aria-disabled', 'true');
+    await userEvent.click(row);
+    expect(sent).toEqual([]);
   });
 });

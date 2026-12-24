@@ -196,30 +196,41 @@ func TestPinSessionsAndThrottle(t *testing.T) {
 		t.Fatal("revoking the device left its PIN session open")
 	}
 
-	// The throttle row appears on first use, holds what is saved, and goes
-	// when a PIN is set.
+	// The throttle row appears on first use, keeps its misses and what is
+	// saved, reads only misses after since, forgets old ones as a new one is
+	// added, and goes when a PIN is set.
 	phone := foundationDevice(t, db, "Phone", "hash-phone")
-	until := clk.Now().Add(5 * time.Minute)
+	now := clk.Now()
+	day := now.Add(-24 * time.Hour)
 	err = db.InTx(ctx, func(tx store.Tx) error {
-		th, err := db.PinThrottleLockTx(ctx, tx, phone.ID)
+		th, err := db.PinThrottleLockTx(ctx, tx, phone.ID, day)
 		if err != nil {
 			return err
 		}
-		if th.Failures != 0 || th.LockedUntil != nil {
+		if len(th.Misses) != 0 || th.ClearedThrough != nil || th.DayToldAt != nil {
 			t.Errorf("a new throttle row should be clean: %+v", th)
 		}
-		th.Failures, th.LockedUntil = 5, &until
+		var last store.PinMiss
+		for _, at := range []time.Time{now.Add(-25 * time.Hour), now.Add(-2 * time.Hour), now.Add(-time.Minute)} {
+			if last, err = db.PinMissAddTx(ctx, tx, phone.ID, at, now.Add(-48*time.Hour)); err != nil {
+				return err
+			}
+		}
+		if !last.At.Equal(now.Add(-time.Minute)) || last.DeviceID != phone.ID {
+			t.Errorf("the miss added: %+v", last)
+		}
+		th.ClearedThrough, th.DayToldAt = &last.ID, &now
 		return db.PinThrottleSaveTx(ctx, tx, th)
 	})
 	if err != nil {
 		t.Fatal(err)
 	}
-	read := func() store.PinThrottle {
+	read := func(since time.Time) store.PinThrottle {
 		t.Helper()
 		var th store.PinThrottle
 		err := db.InTx(ctx, func(tx store.Tx) error {
 			var err error
-			th, err = db.PinThrottleLockTx(ctx, tx, phone.ID)
+			th, err = db.PinThrottleLockTx(ctx, tx, phone.ID, since)
 			return err
 		})
 		if err != nil {
@@ -227,14 +238,39 @@ func TestPinSessionsAndThrottle(t *testing.T) {
 		}
 		return th
 	}
-	if th := read(); th.Failures != 5 || th.LockedUntil == nil || !th.LockedUntil.Equal(until) {
+	th := read(day)
+	if len(th.Misses) != 2 || !th.Misses[0].At.Equal(now.Add(-2*time.Hour)) || th.ClearedThrough == nil ||
+		*th.ClearedThrough != th.Misses[1].ID || th.DayToldAt == nil {
 		t.Fatalf("saved throttle: %+v", th)
+	}
+	if got := read(now.Add(-72 * time.Hour)); len(got.Misses) != 3 {
+		t.Fatalf("all three misses are kept until forgotten: %+v", got)
+	}
+	if misses, cleared, err := db.PinMissesSince(ctx, day); err != nil || len(misses) != 2 || cleared[phone.ID] != th.Misses[1].ID {
+		t.Fatalf("PinMissesSince: %v %v %v", misses, cleared, err)
+	}
+	if n, err := db.PinMissesSweep(ctx, day); err != nil || n != 1 {
+		t.Fatalf("sweep: %d %v", n, err)
+	}
+	err = db.InTx(ctx, func(tx store.Tx) error { return db.PinMissesClearDeviceTx(ctx, tx, phone.ID) })
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := read(day); len(got.Misses) != 0 || got.DayToldAt != nil {
+		t.Fatalf("after an unlock: %+v", got)
+	}
+	err = db.InTx(ctx, func(tx store.Tx) error {
+		_, err := db.PinMissAddTx(ctx, tx, phone.ID, now, day)
+		return err
+	})
+	if err != nil {
+		t.Fatal(err)
 	}
 	if err := db.PinThrottleClear(ctx); err != nil {
 		t.Fatal(err)
 	}
-	if th := read(); th.Failures != 0 || th.LockedUntil != nil {
-		t.Fatalf("after clearing: %+v", th)
+	if got := read(day); len(got.Misses) != 0 || got.ClearedThrough != nil {
+		t.Fatalf("after clearing: %+v", got)
 	}
 }
 
@@ -326,26 +362,26 @@ func init() {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if err := db.DeviceEnrolCodeAdd(ctx, d.ID, "hash-round-trip-code", foundationAt.Add(time.Hour)); err != nil {
+		if err := db.DeviceEnrollCodeAdd(ctx, d.ID, "hash-round-trip-code", foundationAt.Add(time.Hour)); err != nil {
 			t.Fatal(err)
 		}
 	})
 }
 
-func TestEnrolCodeRedeem(t *testing.T) {
+func TestEnrollCodeRedeem(t *testing.T) {
 	t.Parallel()
 	clk := clock.Fixed(foundationAt)
 	db := storetest.OpenAt(t, clk)
 	ctx := t.Context()
 	d := foundationDevice(t, db, "Hall", "hash-hidden")
-	if err := db.DeviceEnrolCodeAdd(ctx, d.ID, "code-1", clk.Now().Add(time.Hour)); err != nil {
+	if err := db.DeviceEnrollCodeAdd(ctx, d.ID, "code-1", clk.Now().Add(time.Hour)); err != nil {
 		t.Fatal(err)
 	}
 	// Until it is redeemed the device's token still stands.
 	if _, err := db.DeviceByTokenHash(ctx, "hash-hidden"); err != nil {
 		t.Fatalf("the token before a redeem: %v", err)
 	}
-	if _, err := db.DeviceEnrolRedeem(ctx, "code-1", "hash-new", false); err != nil {
+	if _, err := db.DeviceEnrollRedeem(ctx, "code-1", "hash-new", false); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := db.DeviceByTokenHash(ctx, "hash-hidden"); !errors.Is(err, store.ErrNotFound) {
@@ -354,17 +390,17 @@ func TestEnrolCodeRedeem(t *testing.T) {
 	if _, err := db.DeviceByTokenHash(ctx, "hash-new"); err != nil {
 		t.Fatalf("the new token: %v", err)
 	}
-	if _, err := db.DeviceEnrolRedeem(ctx, "code-1", "hash-other", false); !errors.Is(err, store.ErrNotFound) {
+	if _, err := db.DeviceEnrollRedeem(ctx, "code-1", "hash-other", false); !errors.Is(err, store.ErrNotFound) {
 		t.Fatalf("a second redeem: %v", err)
 	}
 	// A newer code retires the one before it.
-	_ = db.DeviceEnrolCodeAdd(ctx, d.ID, "code-2", clk.Now().Add(time.Hour))
-	_ = db.DeviceEnrolCodeAdd(ctx, d.ID, "code-3", clk.Now().Add(time.Hour))
-	if _, err := db.DeviceEnrolRedeem(ctx, "code-2", "hash-x", false); !errors.Is(err, store.ErrNotFound) {
+	_ = db.DeviceEnrollCodeAdd(ctx, d.ID, "code-2", clk.Now().Add(time.Hour))
+	_ = db.DeviceEnrollCodeAdd(ctx, d.ID, "code-3", clk.Now().Add(time.Hour))
+	if _, err := db.DeviceEnrollRedeem(ctx, "code-2", "hash-x", false); !errors.Is(err, store.ErrNotFound) {
 		t.Fatalf("a superseded code: %v", err)
 	}
 	clk.Advance(time.Hour)
-	if _, err := db.DeviceEnrolRedeem(ctx, "code-3", "hash-x", false); !errors.Is(err, store.ErrNotFound) {
+	if _, err := db.DeviceEnrollRedeem(ctx, "code-3", "hash-x", false); !errors.Is(err, store.ErrNotFound) {
 		t.Fatalf("an expired code: %v", err)
 	}
 }

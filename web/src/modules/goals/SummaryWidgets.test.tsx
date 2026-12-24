@@ -39,7 +39,7 @@ const goals = [
       {
         ...behind,
         standing: '6 weeks without one',
-        streak: goalStreak({ count: 2, best: 8, label: '2 weeks' }),
+        streak: goalStreak({ count: 2, best: 8, label: '2 week streak' }),
       },
     ],
   }),
@@ -54,7 +54,7 @@ const goals = [
       {
         ...fine,
         ask: goalAsk({ text: 'pedal on the grass' }),
-        streak: goalStreak({ count: 12, best: 12, label: '12 days' }),
+        streak: goalStreak({ count: 12, best: 12, label: '12 day streak' }),
       },
     ],
   }),
@@ -101,7 +101,7 @@ describe('goals.streaks', () => {
     renderUi(<StreaksTile size="2x1" />);
     const rows = await screen.findAllByRole('listitem');
     expect(rows).toHaveLength(2);
-    expect(rows[0]).toHaveTextContent('12 days');
+    expect(rows[0]).toHaveTextContent('12 day streak');
     expect(rows[1]).toHaveTextContent('best 8');
   });
 
@@ -147,6 +147,6 @@ describe('goals.note', () => {
     });
     renderUi(<NoteTile />);
     expect(await screen.findByText(words)).toBeVisible();
-    if (byline) expect(screen.getByText(byline)).toBeVisible();
+    if (byline) expect(await screen.findByText(byline)).toBeVisible();
   });
 });

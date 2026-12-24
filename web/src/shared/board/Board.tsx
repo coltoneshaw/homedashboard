@@ -3,10 +3,11 @@ import { useEffect, useId, useRef, useState } from 'react';
 import type { ComponentProps, KeyboardEvent } from 'react';
 import { useNavigate } from 'react-router';
 import type { Day } from '@/lib/dates';
-import { Button, Notice, TileFrameContext, TileGrid, pick, tileSpan } from '@/shared/ds';
+import { Button, Notice, Tile, TileFrameContext, TileGrid, pick, tileSpan } from '@/shared/ds';
 import type { TileFrame } from '@/shared/ds';
 import { AddSquare } from './AddSquare';
 import { TileControls } from './ArrangeControls';
+import { BoardPages } from './BoardPages';
 import { sizeWords, stepSize } from './sizeSteps';
 import type { Picking } from './ArrangeControls';
 import classes from './ArrangeControls.module.css';
@@ -33,6 +34,10 @@ interface BoardProperties {
   The board's tiles and what arranging can do to them: a `useBoardLayout`.
   */
   layout: BoardLayout;
+  /**
+  The board fits its window (`TileGrid`'s `fits`). Left out, the page scrolls.
+  */
+  fits?: boolean;
   /**
   A parent is arranging: a tap picks a tile and shows its controls in its
   corners, and tiles can be dragged. Nothing on the board moves to make room.
@@ -217,6 +222,7 @@ screen, or a grid with no free cell.
 */
 export function Board({
   layout,
+  fits = false,
   isArranging = false,
   subject,
   personId,
@@ -262,7 +268,10 @@ export function Board({
     if (registry.widget(placement.widget)) taken += cols * down;
   }
   const hasRoom = !layout.grid || taken < layout.grid.across * layout.grid.down;
-  const canAdd = layout.canArrange && !isFixed && !layout.isFollowing && hasRoom;
+  // Until the server has said which widgets this reader may see, and has
+  // answered for this board, no tile is mounted and nothing is added.
+  const isHeld = !registry.isWidgetsKnown || !layout.isAnswered;
+  const canAdd = !isHeld && layout.canArrange && !isFixed && !layout.isFollowing && hasRoom;
 
   // Escape puts the picked tile down, and a tap on bare background does too.
   // Escape with nothing picked is the arrange pill's: it leaves arranging.
@@ -416,11 +425,39 @@ export function Board({
         </>
       ) : null}
       <TileGrid
+        fits={fits}
+        isArranging={isArranging}
+        pager={(room, count) => <BoardPages room={room} count={count} />}
         {...(layout.grid
           ? { squares: layout.grid, columns: { base: 1, sm: 2 } }
-          : { most, rows: rows === 'fit' ? 'fit' : 'fixed' })}
+          : {
+              most,
+              rows: rows === 'fit' ? 'fit' : 'fixed',
+              ...(canAdd && {
+                spare: (
+                  <AddSquare
+                    onOpen={() => {
+                      setIsPicking(true);
+                    }}
+                  />
+                ),
+              }),
+              sizes: shown
+                .filter((placement) => isHeld || registry.widget(placement.widget))
+                .map((placement) => placement.size),
+            })}
       >
         {shown.map((placement) => {
+          // A quiet tile in its place until the server says which widgets this
+          // reader may see and what this board is: nothing is mounted, so
+          // nothing is asked for.
+          if (isHeld) {
+            return (
+              <Tile key={placement.id} size={placement.size}>
+                <Notice kind="waiting" title="Loading" />
+              </Tile>
+            );
+          }
           const index = items.indexOf(placement);
           const widget = registry.widget(placement.widget);
           if (!widget) return null;
@@ -459,7 +496,7 @@ export function Board({
             }}
           />
         ) : null}
-        {canAdd ? (
+        {canAdd && layout.grid ? (
           <AddSquare
             onOpen={() => {
               setIsPicking(true);

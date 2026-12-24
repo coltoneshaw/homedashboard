@@ -38,8 +38,11 @@ func (s *Server) areas() []area {
 		{"", s.registerNotices},
 		{"", s.registerIntegrations},
 		{"", s.registerLogs},
+		{"", s.registerPersonLog},
 	}
-	for _, m := range s.mods.All() {
+	all := s.mods.All()
+	for i := range all {
+		m := &all[i]
 		for _, svc := range m.Services {
 			if router, ok := svc.(modules.Router); ok {
 				list = append(list, area{m.ID, router.Routes})
@@ -51,7 +54,8 @@ func (s *Server) areas() []area {
 
 // registerAreas registers each area and marks what it added as the
 // platform's or the module's. An operation that already says whose it is
-// (kit.OwnedBy) keeps that.
+// (kit.OwnedBy) keeps that. A SameForEveryone mark that cannot hold stops
+// the server here, once each operation's parameters are known.
 func registerAreas(api huma.API, list []area) {
 	for _, a := range list {
 		a.register(api)
@@ -65,6 +69,7 @@ func registerAreas(api huma.API, list []area) {
 				if _, marked := kit.ModuleOf(o); !marked {
 					kit.SetModule(o, a.module)
 				}
+				kit.CheckSame(o)
 			}
 		}
 	}
@@ -82,7 +87,15 @@ func (s *Server) moduleGate(api huma.API) func(ctx huma.Context, next func(huma.
 		}
 		on, err := s.mods.Enabled(ctx.Context(), id)
 		if err != nil {
-			s.log.Error("could not read the module switches", "error", err)
+			// The log keeps what really happened, whatever the client is told.
+			if audit := kit.AuditOf(ctx.Context()); audit != nil {
+				audit.Err = err
+			}
+			if kit.ClientLeft(ctx.Context(), err) {
+				s.log.Debug("module switch lookup canceled by its client", "error", err)
+			} else {
+				kit.Log(ctx.Context(), s.log).Error("could not read the module switches", "error", err)
+			}
 			_ = huma.WriteErr(api, ctx, http.StatusInternalServerError, "internal error")
 			return
 		}

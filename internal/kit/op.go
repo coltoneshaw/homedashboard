@@ -9,6 +9,7 @@
 package kit
 
 import (
+	"context"
 	"net/http"
 
 	"github.com/danielgtaylor/huma/v2"
@@ -60,6 +61,10 @@ const (
 	schemeDevice  = "device"
 	schemeSSO     = "sso"
 	schemeService = "serviceToken"
+	// schemeParentPIN is named in the document but asked by no operation: it
+	// is not a way in by itself, only beside an enrolled screen's device
+	// token, and only on a write.
+	schemeParentPIN = "parentPin"
 )
 
 // Op builds an operation. It is the only way to build one, so none can be
@@ -153,5 +158,52 @@ func SecuritySchemes() map[string]*huma.SecurityScheme {
 			Type: "http", Scheme: "bearer",
 			Description: "A service token made in Admin, Devices.",
 		},
+		schemeParentPIN: {
+			Type: "apiKey", In: "header", Name: auth.ParentPINHeader,
+			Description: "A parent's PIN, sent with one write from an enrolled screen beside its device token. The " +
+				"request runs as the parent. At a screen nobody is signed in on that is not kid locked it also signs " +
+				"the parent in there, with the hd_pin cookie on that answer; with someone signed in, or on a locked " +
+				"screen, no session opens or ends. A wrong PIN counts toward the screen's lock as at sign-in. Refused " +
+				"with 400 on a read and on operations open to anyone or that work while locked. Never logged.",
+		},
 	}
+}
+
+// pinKey marks an operation that takes a parent's PIN on the write itself.
+const pinKey = "needsPIN"
+
+// NeedsPIN marks a write that a typed PIN must stand behind, not a service
+// token (PINSuffices): a parent signed in on the screen by their PIN, a
+// parent's PIN on the request itself (X-Parent-Pin, checked as on any write:
+// a wrong one counts toward the screen's lock), or a parent the household's
+// own sign-in names (the proxy, which leaves no screen to count guesses on).
+// A bare screen or a kid without it gets the parent_needed 403, which the app
+// answers by asking for a PIN and sending the write again. A service token
+// never may, whatever its scope. With EveryTime the PIN goes on the write
+// itself, even from a parent signed in. Use it with auth.CapParent, for what
+// a script holding a token must not do: setting a key for an outside system.
+func NeedsPIN(ask ...PINAsk) func(*huma.Operation) {
+	a := askOf(ask)
+	return func(o *huma.Operation) { o.Metadata[pinKey] = a }
+}
+
+// TakesPIN reports whether an operation was marked NeedsPIN, and how.
+func TakesPIN(o *huma.Operation) (PINAsk, bool) {
+	ask, marked := o.Metadata[pinKey].(PINAsk)
+	return ask, marked
+}
+
+type freshPINKey struct{}
+
+// WithFreshPIN marks a request whose X-Parent-Pin was checked and opened as
+// a parent's. Only the server's authentication calls it.
+func WithFreshPIN(ctx context.Context) context.Context {
+	return context.WithValue(ctx, freshPINKey{}, true)
+}
+
+// FreshPIN reports whether this request carried a parent's PIN that the
+// server accepted.
+func FreshPIN(ctx context.Context) bool {
+	fresh, _ := ctx.Value(freshPINKey{}).(bool)
+	return fresh
 }

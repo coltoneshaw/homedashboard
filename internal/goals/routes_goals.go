@@ -2,6 +2,7 @@ package goals
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"net/http"
 	"slices"
@@ -25,24 +26,24 @@ func (s *Service) registerGoalWrites(api huma.API) {
 		"Make a goal", tag, auth.CapParent,
 		kit.Describe("Makes a goal of a type from GET /goal-types, with who it is for, its numbers and, for a "+
 			"list, its steps. Only a parent makes a goal."),
-		kit.Tells("goals.goal.created", moduleID, "todos")), s.createGoalRoute)
+		kit.Tells("goals.goal.created", moduleID, "todos", "people")), s.createGoalRoute)
 	huma.Register(api, kit.Op("change-goal", http.MethodPatch, "/goals/{id}",
 		"Change or close a goal", tag, auth.CapWall, // not CapParent: a goal the reader may not see is a 404 before a 403
 		kit.Describe("Changes what is sent and leaves the rest. ownerIds and supportIds, when sent, are the "+
 			"whole list for that role. State closed with an outcome closes the goal "+
 			"today; state active opens a closed one again. Only a parent changes a goal."),
-		kit.Tells("goals.goal.changed", moduleID, "todos")), s.changeGoalRoute)
+		kit.Tells("goals.goal.changed", moduleID, "todos", "people")), s.changeGoalRoute)
 	huma.Register(api, kit.Op("delete-goal", http.MethodDelete, "/goals/{id}",
 		"Delete a goal made by mistake", tag, auth.CapWall, kit.Status(http.StatusNoContent),
 		kit.Describe("Removes a goal with its numbers, steps and people. A goal with any entry, voided or not, "+
 			"cannot be deleted (409): close it instead. Who may is the same as for changing a goal, and a goal "+
 			"the reader may not see is a 404."),
-		kit.Tells("goals.goal.deleted", moduleID, "todos")), s.deleteGoalRoute)
+		kit.Tells("goals.goal.deleted", moduleID, "todos", "people")), s.deleteGoalRoute)
 	huma.Register(api, kit.Op("set-goal-step", http.MethodPut, "/goals/{id}/steps/{stepId}",
 		"Tick a step or put it back", tag, auth.CapWall,
 		kit.Describe("Ticking logs the step for today; putting it back voids the tick. Who may is the same as "+
 			"for logging an entry."),
-		kit.Tells("goals.step.set", moduleID, "todos")), s.setGoalStepRoute)
+		kit.Tells("goals.step.set", moduleID, "todos", "people")), s.setGoalStepRoute)
 }
 
 type createGoalInput struct {
@@ -109,7 +110,24 @@ func (s *Service) createGoal(ctx context.Context, in wire.GoalNew) (wire.GoalDet
 	if err != nil {
 		return wire.GoalDetail{}, err
 	}
-	made, err := s.newGoalOf(v, in)
+	registry, err := s.registry()
+	if err != nil {
+		return wire.GoalDetail{}, err
+	}
+	typ, ok := registry.Get(in.TypeKey)
+	if !ok {
+		return wire.GoalDetail{}, kit.Invalid("There is no goal of that type.")
+	}
+	var src *sourceRow
+	var offer home.GoalOffer
+	if typ.Module != "" {
+		if offer, src, err = s.newSourceOf(ctx, in); err != nil {
+			return wire.GoalDetail{}, err
+		}
+	} else if len(in.Picked) > 0 {
+		return wire.GoalDetail{}, kit.Invalid("Only a goal that follows another screen takes a pick.")
+	}
+	made, err := newGoalOf(v, typ, in)
 	if err != nil {
 		return wire.GoalDetail{}, err
 	}
@@ -118,36 +136,77 @@ func (s *Service) createGoal(ctx context.Context, in wire.GoalNew) (wire.GoalDet
 	}
 	var row madeGoal
 	err = s.deps.DB.InTx(ctx, func(tx store.Tx) error {
-		// Held against a put away of the container or any above it.
-		path := v.tree.Path(made.Goal.ContainerID)
-		ids := make([]int64, len(path))
-		for i := range path {
-			ids[i] = path[i].ID
-		}
-		away, err := lockContainerRead(ctx, tx, ids)
-		if err != nil {
+		if err := s.refuseAway(ctx, tx, v, made.Goal.ContainerID); err != nil {
 			return err
 		}
-		if away {
-			return kit.Refuse("That container is put away. Bring it back first.")
+		if row, err = createGoal(ctx, tx, made, s.deps.Clock.Now()); err != nil {
+			return err
 		}
-		row, err = createGoal(ctx, tx, made, s.deps.Clock.Now())
+		if src == nil {
+			return nil
+		}
+		src.GoalID, src.ReadsFrom = row.Goal.ID, row.Goal.StartOn
+		*src, err = insertSource(ctx, tx, *src, s.deps.Clock.Now())
 		return err
 	})
 	if err != nil {
 		err = kit.When(err, store.ErrReferenced, "That person or container is not there.")
 		return wire.GoalDetail{}, fmt.Errorf("goals: make goal: %w", err)
 	}
+	if src != nil {
+		// The goal is made whatever the module answers; the job reads it again.
+		if _, err := s.readSource(ctx, src.ID, offer, false); err != nil {
+			kit.Log(ctx, s.deps.Log).Warn("goals: first read of a new goal's source", "goal", row.Goal.ID, "err", err)
+			s.dirty.mark(src.Module)
+		}
+	}
 	return s.detailOf(ctx, row.Goal.ID)
+}
+
+// newSourceOf checks a new goal of an offered type against its offer, and
+// answers the offer and the source to bind to the goal: the module is on,
+// the goal is one the offer's numbers can be, the pick fits its fields, and
+// the module says the pick can be read.
+func (s *Service) newSourceOf(ctx context.Context, in wire.GoalNew) (home.GoalOffer, *sourceRow, error) {
+	offer, live, err := s.liveOffer(ctx, in.TypeKey)
+	switch {
+	case err != nil:
+		return offer, nil, err
+	case !live:
+		return offer, nil, kit.Refuse("Switch that module on to make this goal.")
+	case offer.AudienceLocked:
+		// A goal only parents may see needs its rule written as it is made,
+		// which the platform's kit.Show will do; until it does, none is made.
+		return offer, nil, kit.Refuse("That goal is not ready yet.")
+	}
+	whose := map[string]string{audienceHousehold: home.GoalForHousehold, "people": home.GoalForPeople}[in.Audience]
+	if !slices.Contains(offer.For, whose) {
+		return offer, nil, kit.Invalid("That goal type does not keep a number for that.")
+	}
+	if len(offer.Rhythms) > 0 && in.Rhythm != "" && !slices.Contains(offer.Rhythms, in.Rhythm) {
+		return offer, nil, kit.Invalid("That goal type is not paced that way.")
+	}
+	picked, err := checkPick(ctx, offer, in.Picked)
+	if err != nil {
+		return offer, nil, err
+	}
+	said, err := s.askAboutPick(ctx, offer, picked)
+	if err != nil {
+		return offer, nil, err
+	}
+	if said.state == home.GoalSourceMissing {
+		return offer, nil, kit.Invalid(orWord(said.detail, "That cannot be read now."))
+	}
+	raw, err := json.Marshal(picked)
+	if err != nil {
+		return offer, nil, fmt.Errorf("goals: keep a pick: %w", err)
+	}
+	return offer, &sourceRow{OfferKey: offer.Key, Module: offer.Module, Picked: raw}, nil
 }
 
 // newGoalOf turns a request into the goal to write, or says what is wrong
 // with it. The type decides the shape, what is counted and the unit.
-func (s *Service) newGoalOf(v *view, in wire.GoalNew) (newGoal, error) {
-	typ, ok := s.types.Get(in.TypeKey)
-	if !ok {
-		return newGoal{}, kit.Invalid("There is no goal of that type.")
-	}
+func newGoalOf(v *view, typ types.Type, in wire.GoalNew) (newGoal, error) {
 	if _, ok := v.tree.Get(in.ContainerID); !ok {
 		return newGoal{}, kit.Invalid("The container to put this in does not exist.")
 	}
@@ -412,6 +471,24 @@ func fitSteps(out *newGoal, in wire.GoalNew) error {
 	return nil
 }
 
+// refuseAway holds the container and every one above it against a put away,
+// and refuses when any is put away now.
+func (s *Service) refuseAway(ctx context.Context, tx store.Tx, v *view, containerID int64) error {
+	path := v.tree.Path(containerID)
+	ids := make([]int64, len(path))
+	for i := range path {
+		ids[i] = path[i].ID
+	}
+	away, err := lockContainerRead(ctx, tx, ids)
+	if err != nil {
+		return err
+	}
+	if away {
+		return kit.Refuse("That container is put away. Bring it back first.")
+	}
+	return nil
+}
+
 func (s *Service) changeGoal(ctx context.Context, id int64, in wire.GoalChange) (wire.GoalDetail, error) {
 	v, err := s.open(ctx)
 	if err != nil {
@@ -422,7 +499,7 @@ func (s *Service) changeGoal(ctx context.Context, id int64, in wire.GoalChange) 
 		return wire.GoalDetail{}, err
 	}
 	if !canManage(v.who) {
-		return wire.GoalDetail{}, home.ErrForbidden
+		return wire.GoalDetail{}, kit.NeedsParent()
 	}
 	tracks, err := changeTargets(g, in)
 	if err != nil {
@@ -431,6 +508,7 @@ func (s *Service) changeGoal(ctx context.Context, id int64, in wire.GoalChange) 
 	// The row is read again inside the transaction and held, so two parents
 	// saving at once each change what the other left, and every column is
 	// written back from what is there now.
+	var movedWith []int64 // the rest of the series, when the goal moved
 	err = s.deps.DB.InTx(ctx, func(tx store.Tx) error {
 		row, err := lockGoal(ctx, tx, id)
 		if err != nil {
@@ -449,9 +527,21 @@ func (s *Service) changeGoal(ctx context.Context, id int64, in wire.GoalChange) 
 		if err := changeLife(&row, in, v.today); err != nil {
 			return err
 		}
+		// A goal is not moved into a put away container, and an open one is
+		// not brought back inside one.
+		if in.ContainerID != nil || (in.State != nil && row.Outcome == "") {
+			if err := s.refuseAway(ctx, tx, v, row.ContainerID); err != nil {
+				return err
+			}
+		}
 		now := s.deps.Clock.Now()
 		if _, err := updateGoal(ctx, tx, row, now); err != nil {
 			return err
+		}
+		if in.ContainerID != nil {
+			if movedWith, err = moveSeries(ctx, tx, id, row.ContainerID, now); err != nil {
+				return err
+			}
 		}
 		if err := changePeople(ctx, tx, row, in, v, now); err != nil {
 			return err
@@ -465,6 +555,14 @@ func (s *Service) changeGoal(ctx context.Context, id int64, in wire.GoalChange) 
 	})
 	if err != nil {
 		return wire.GoalDetail{}, fmt.Errorf("goals: change goal %d: %w", id, err)
+	}
+	if len(movedWith) > 0 {
+		if err := kit.Record(ctx, s.deps, kit.Entry{
+			Module: moduleID, Kind: "move", Subject: g.row.Title,
+			Title: fmt.Sprintf("Moved the series of %q to another container", g.row.Title),
+		}); err != nil {
+			kit.Log(ctx, s.deps.Log).Warn("goals: record move", "goal", id, "err", err)
+		}
 	}
 	return s.detailOf(ctx, id)
 }
@@ -481,7 +579,7 @@ func (s *Service) deleteGoal(ctx context.Context, id int64) error {
 		return err
 	}
 	if !canManage(v.who) {
-		return home.ErrForbidden
+		return kit.NeedsParent()
 	}
 	if slices.ContainsFunc(v.links, func(l goalLink) bool { return l.ContinuesGoalID != nil && *l.ContinuesGoalID == id }) {
 		return kit.Refuse("Another goal continues this one.")
@@ -579,7 +677,8 @@ func changeLife(row *goalRow, in wire.GoalChange, today dates.Date) error {
 }
 
 // changeTargets answers the goal's live numbers with the new target and
-// floor, or nothing when none was sent.
+// floor, or nothing when none was sent. A measure's way is its start against
+// its target, so a new target may not cross the start.
 func changeTargets(g *scoredGoal, in wire.GoalChange) ([]trackRow, error) {
 	if in.TargetMilli == nil && in.FloorMilli == nil {
 		return nil, nil
@@ -591,6 +690,9 @@ func changeTargets(g *scoredGoal, in wire.GoalChange) ([]trackRow, error) {
 	for _, t := range g.tracks {
 		tr := t.row
 		if in.TargetMilli != nil {
+			if g.row.Shape == "level" && turnsAround(tr, *in.TargetMilli) {
+				return nil, kit.Invalid("That would turn the goal around. Close it and add a new one.")
+			}
 			tr.TargetMilli = milli(in.TargetMilli)
 		}
 		if in.FloorMilli != nil {
@@ -602,6 +704,20 @@ func changeTargets(g *scoredGoal, in wire.GoalChange) ([]trackRow, error) {
 		out = append(out, tr)
 	}
 	return out, nil
+}
+
+// turnsAround reports whether a new target is on the other side of a
+// level's start from its target now. A level with no target yet has no way.
+func turnsAround(tr trackRow, to int64) bool {
+	if tr.TargetMilli == nil {
+		return false
+	}
+	var start quantity.Quantity
+	if tr.StartMilli != nil {
+		start = *tr.StartMilli
+	}
+	isRising := *tr.TargetMilli >= start
+	return quantity.Quantity(to) != start && (quantity.Quantity(to) > start) != isRising
 }
 
 func (s *Service) setStep(ctx context.Context, goalID, stepID int64, done bool) (wire.GoalDetail, error) {

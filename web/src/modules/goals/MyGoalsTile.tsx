@@ -2,7 +2,7 @@ import { Box, Group, Stack, UnstyledButton } from '@mantine/core';
 import { MoreForParentsLine, useFamily, useFrame, useOpenSheet, WidgetTile } from '@/shared/board';
 import type { WidgetProperties } from '@/shared/board';
 import type { Goal, GoalRollup } from '@/lib/wire';
-import { Badge, countOf, Figure, Text, Title, pick } from '@/shared/ds';
+import { Badge, countOf, Figure, MoreLine, Text, Title, pick, useFitting } from '@/shared/ds';
 import type { TileSize } from '@/shared/ds';
 import { useGoalList } from './api/useGoalList';
 import { GOAL_SHEET } from './goalsBoard';
@@ -13,10 +13,10 @@ import { previewGoal } from './parts/previewGoal';
 import { trackOf } from './parts/trackOf';
 
 /**
-How many goals a tile lists at each size before it says how many more.
+Whether a size lists goals at all; a 1x1 counts them instead.
 */
-function shownAt(size: TileSize): number {
-  return size === '1x1' ? 0 : 3;
+function isListed(size: TileSize): boolean {
+  return size !== '1x1';
 }
 
 const rollupTones = {
@@ -143,8 +143,7 @@ export function MyGoalsView({
   onOpen,
   isLoggable = false,
 }: MyGoalsViewProperties) {
-  const limit = shownAt(size);
-  if (limit === 0) {
+  if (!isListed(size)) {
     const tracks = goals.flatMap((goal) => {
       const track = trackOf(goal, personId);
       return track ? [track] : [];
@@ -181,11 +180,43 @@ export function MyGoalsView({
       </Stack>
     );
   }
-  const inside = goals.slice(0, limit);
+  return (
+    <Listed goals={goals} personId={personId} size={size} isLoggable={isLoggable} onOpen={onOpen} />
+  );
+}
+
+/**
+The goals that fit the tile, whole rows, and how many were left out.
+*/
+function Listed({
+  goals,
+  personId,
+  size,
+  isLoggable,
+  onOpen,
+}: {
+  goals: readonly Goal[];
+  personId: number | undefined;
+  size: TileSize;
+  isLoggable: boolean;
+  onOpen: ((goal: Goal) => void) | undefined;
+}) {
+  const { ref, shown } = useFitting<HTMLDivElement>(
+    1,
+    goals.map((goal) => `${goal.id}:${goal.title}`).join('|'),
+  );
+  const inside = goals.slice(0, shown ?? goals.length);
   const more = goals.length - inside.length;
   const Row = size === '2x1' ? GoalRow : BigRow;
   return (
-    <Stack gap="sm" className={pick(classes, 'goals')}>
+    <Stack
+      ref={ref}
+      gap="sm"
+      className={pick(classes, 'goals')}
+      flex={1}
+      mih={0}
+      style={{ overflow: 'hidden' }}
+    >
       {inside.map((goal) => (
         <Row
           key={goal.id}
@@ -195,11 +226,7 @@ export function MyGoalsView({
           {...(onOpen ? { onOpen } : {})}
         />
       ))}
-      {more > 0 ? (
-        <Text size="sm" tone="quiet">
-          <Figure>{`${String(more)} more`}</Figure>
-        </Text>
-      ) : null}
+      {more > 0 ? <MoreLine count={more} /> : null}
     </Stack>
   );
 }

@@ -5,6 +5,27 @@ import { renderUi } from '@/test/renderUi';
 import { TickRow } from './TickRow';
 
 describe('TickRow', () => {
+  it.each([
+    { size: 'md' as const, label: 'Feed the dogs' },
+    { size: 'lg' as const, label: 'Make my bed' },
+  ])(
+    'draws a done row apart from an open one and still undoes it, at $size',
+    async ({ size, label }) => {
+      const onChange = vi.fn();
+      const first = renderUi(
+        <TickRow label={label} isDone={false} onChange={onChange} size={size} />,
+      );
+      const open = screen.getByRole('checkbox', { name: label });
+      expect(open).not.toHaveAttribute('data-checked');
+      first.unmount();
+      renderUi(<TickRow label={label} isDone onChange={onChange} size={size} />);
+      const done = screen.getByRole('checkbox', { name: label });
+      expect(done).toHaveAttribute('data-checked');
+      await userEvent.click(done);
+      expect(onChange).toHaveBeenCalledWith(false);
+    },
+  );
+
   it('ticks when the row is tapped', async () => {
     const onChange = vi.fn();
     renderUi(
@@ -24,5 +45,61 @@ describe('TickRow', () => {
     expect(row).toBeChecked();
     await userEvent.click(row);
     expect(onChange).toHaveBeenCalledWith(false);
+  });
+
+  it.each([
+    { name: 'a done row is struck through', isChoice: false, isStruck: true },
+    { name: 'a chosen row is drawn as it is', isChoice: true, isStruck: false },
+  ])('$name', ({ isChoice, isStruck }) => {
+    renderUi(<TickRow label="Penne" isDone onChange={vi.fn()} isChoice={isChoice} />);
+    const row = screen.getByRole('checkbox', { name: 'Penne' });
+    expect('choice' in row.dataset).toBe(isChoice);
+    expect(row.matches('[data-checked]:not([data-choice])')).toBe(isStruck);
+  });
+
+  it('a choice row is ticked and unticked with the space key', async () => {
+    const onChange = vi.fn();
+    renderUi(<TickRow label="Penne" isDone isChoice onChange={onChange} />);
+    await userEvent.tab();
+    expect(screen.getByRole('checkbox', { name: 'Penne' })).toHaveFocus();
+    await userEvent.keyboard(' ');
+    expect(onChange).toHaveBeenCalledWith(false);
+  });
+});
+
+describe('a locked TickRow', () => {
+  it('is quiet, says why in its name, and does not tick', async () => {
+    const onChange = vi.fn();
+    renderUi(
+      <TickRow
+        label="Feed the cat"
+        isDone={false}
+        onChange={onChange}
+        isLocked
+        lockedNote="Fi's job"
+      />,
+    );
+    const row = screen.getByRole('checkbox', { name: "Feed the cat, Fi's job" });
+    expect(row).toHaveAttribute('aria-disabled', 'true');
+    expect(row).toHaveAttribute('data-locked');
+    await userEvent.click(row);
+    expect(onChange).not.toHaveBeenCalled();
+  });
+
+  it('is skipped by Tab, which goes to the next row', async () => {
+    renderUi(
+      <>
+        <TickRow
+          label="Locked job"
+          isDone={false}
+          onChange={vi.fn()}
+          isLocked
+          lockedNote="Fi's job"
+        />
+        <TickRow label="Open job" isDone={false} onChange={vi.fn()} />
+      </>,
+    );
+    await userEvent.tab();
+    expect(screen.getByRole('checkbox', { name: 'Open job' })).toHaveFocus();
   });
 });

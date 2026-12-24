@@ -1,6 +1,11 @@
-import { BoardPage } from '@/shared/board';
+import { ApiError } from '@/lib/api';
+import { BoardPage, Page } from '@/shared/board';
+import { Notice } from '@/shared/ds';
 import type { Placement } from '@/shared/board';
 import { useKidFrame } from './useKidFrame';
+import { useKidMoney } from './useKidMoney';
+
+const NOT_ALLOWED = 403;
 
 /**
 What a kid's Money screen starts with, as drawn: their goal as a ring, their
@@ -8,29 +13,42 @@ spending money, how long a streak is, the days left, the climb and what was
 kept, the family's goals, and the smaller counts.
 */
 const defaults: readonly Placement[] = [
-  { id: 'money.kid.goal', widget: 'money.kid.goal', size: '2x2' },
-  { id: 'money.kid.spending', widget: 'money.kid.spending', size: '2x1' },
-  { id: 'money.kid.streak', widget: 'money.kid.streak', size: '1x1' },
-  { id: 'money.kid.days', widget: 'money.kid.days', size: '1x1' },
-  { id: 'money.kid.climb', widget: 'money.kid.climb', size: '2x1' },
-  { id: 'money.kid.kept', widget: 'money.kid.kept', size: '2x1' },
-  { id: 'money.kid.family', widget: 'money.kid.family', size: '4x1' },
-  { id: 'money.kid.buys', widget: 'money.kid.buys', size: '1x1' },
-  { id: 'money.kid.last', widget: 'money.kid.last', size: '1x1' },
+  { id: 'money.kidGoal', widget: 'money.kidGoal', size: '2x2' },
+  { id: 'money.kidSpending', widget: 'money.kidSpending', size: '2x1' },
+  { id: 'money.kidStreak', widget: 'money.kidStreak', size: '1x1' },
+  { id: 'money.kidDays', widget: 'money.kidDays', size: '1x1' },
+  { id: 'money.kidClimb', widget: 'money.kidClimb', size: '2x1' },
+  { id: 'money.kidKept', widget: 'money.kidKept', size: '2x1' },
+  { id: 'money.kidFamily', widget: 'money.kidFamily', size: '4x1' },
+  { id: 'money.kidBuys', widget: 'money.kidBuys', size: '1x1' },
+  { id: 'money.kidLast', widget: 'money.kidLast', size: '1x1' },
 ];
 
 /**
 A kid's own Money screen: only their own saving goal and spending money and
 the family's shared goals, in percentages and words. The server decides what
-is sent; this page draws all of it and hides none.
+is sent; this page draws all of it and hides none. When it refuses the
+reader the whole answer (another kid), the page is one line: "Fi's money is
+not shown here." A single refused tile on another board keeps its own notice.
 */
 export function KidMoneyPage({ personId }: { personId: number }) {
+  const frame = useKidFrame(personId);
+  // The tiles' own answer, the same request: when the server refuses this
+  // reader all of it, the page says so once, not every tile.
+  const money = useKidMoney(personId);
+  if (money.error instanceof ApiError && money.error.status === NOT_ALLOWED) {
+    return (
+      <Page {...frame}>
+        <Notice kind="not-shown" title={`${frame.title} is not shown here.`} />
+      </Page>
+    );
+  }
   return (
     <BoardPage
       key={personId}
       board={`money.kid.${String(personId)}`}
       defaults={defaults}
-      {...useKidFrame(personId)}
+      {...frame}
       personId={personId}
     />
   );

@@ -4,6 +4,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { moduleList } from '@/test/wireFixtures';
 import { modules } from '@/app/modules';
 import { everyday, ThemedMantine } from '@/shared/ds';
 import { RegistryProvider } from '@/shared/board';
@@ -134,7 +135,7 @@ const shell: Record<string, () => unknown> = {
     colorScheme: 'auto',
     publicUrl: '',
   }),
-  'GET /modules': () => ({ modules: [] }),
+  'GET /modules': () => moduleList(),
   'GET /people': () => ({ people: [] }),
   // Which connections are on: the board hides tiles whose connection is off.
   'GET /integrations/states': () => ({ states: [] }),

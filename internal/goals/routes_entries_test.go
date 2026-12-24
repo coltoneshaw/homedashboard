@@ -5,6 +5,7 @@ import (
 	"net/http"
 	"slices"
 	"testing"
+	"time"
 
 	"github.com/coltoneshaw/homedashboard/internal/apitest"
 	"github.com/coltoneshaw/homedashboard/internal/goals"
@@ -25,10 +26,10 @@ func send(t *testing.T, c *apitest.Client, method, path string, body any) *http.
 func TestLogEntryRefusals(t *testing.T) {
 	t.Parallel()
 	w := newWorld(t, march10)
-	habit := goals.AHabit(t, w.db, goals.ForEach(w.finn, w.wren))
+	habit := goals.AHabit(t, w.db, goals.ForEach(w.fi, w.wren))
 	other := goals.AHabit(t, w.db, goals.ForEach(w.wren))
 	steps := goals.AChecklist(t, w.db)
-	finnTrack, wrenTrack := habit.Tracks[0].ID, habit.Tracks[1].ID
+	fiTrack, wrenTrack := habit.Tracks[0].ID, habit.Tracks[1].ID
 	path := func(g goals.MadeGoal) string { return fmt.Sprintf("/api/v1/goals/%d/entries", g.Goal.ID) }
 
 	with := func(body wire.GoalEntryLog, change func(*wire.GoalEntryLog)) wire.GoalEntryLog {
@@ -42,34 +43,34 @@ func TestLogEntryRefusals(t *testing.T) {
 		body   wire.GoalEntryLog
 		status int
 	}{
-		{"a parent logs for a kid", func() *apitest.Client { return w.parent(t) }, path(habit), logBody(finnTrack), http.StatusOK},
-		{"a kid logs their own", func() *apitest.Client { return w.env.AsPerson(t, w.finn.ID) }, path(habit), logBody(finnTrack), http.StatusOK},
-		{"a kid logs another's", func() *apitest.Client { return w.env.AsPerson(t, w.finn.ID) }, path(habit), logBody(wrenTrack), http.StatusForbidden},
-		{"the wall with nobody signed in", func() *apitest.Client { return w.wall(t) }, path(habit), logBody(finnTrack), http.StatusForbidden},
-		{"a number of another goal", func() *apitest.Client { return w.parent(t) }, path(other), logBody(finnTrack), http.StatusUnprocessableEntity},
+		{"a parent logs for a kid", func() *apitest.Client { return w.parent(t) }, path(habit), logBody(fiTrack), http.StatusOK},
+		{"a kid logs their own", func() *apitest.Client { return w.env.AsPerson(t, w.fi.ID) }, path(habit), logBody(fiTrack), http.StatusOK},
+		{"a kid logs another's", func() *apitest.Client { return w.env.AsPerson(t, w.fi.ID) }, path(habit), logBody(wrenTrack), http.StatusForbidden},
+		{"the wall with nobody signed in", func() *apitest.Client { return w.wall(t) }, path(habit), logBody(fiTrack), http.StatusForbidden},
+		{"a number of another goal", func() *apitest.Client { return w.parent(t) }, path(other), logBody(fiTrack), http.StatusUnprocessableEntity},
 		{
 			"a day that has not come", func() *apitest.Client { return w.parent(t) }, path(habit),
-			with(logBody(finnTrack), func(b *wire.GoalEntryLog) { b.On = "2027-03-11" }), http.StatusUnprocessableEntity,
+			with(logBody(fiTrack), func(b *wire.GoalEntryLog) { b.On = "2027-03-11" }), http.StatusUnprocessableEntity,
 		},
 		{
 			"a day before the goal began", func() *apitest.Client { return w.parent(t) }, path(habit),
-			with(logBody(finnTrack), func(b *wire.GoalEntryLog) { b.On = "2026-12-31" }), http.StatusUnprocessableEntity,
+			with(logBody(fiTrack), func(b *wire.GoalEntryLog) { b.On = "2026-12-31" }), http.StatusUnprocessableEntity,
 		},
 		{
 			"an empty amount", func() *apitest.Client { return w.parent(t) }, path(habit),
-			with(logBody(finnTrack), func(b *wire.GoalEntryLog) { b.ValueMilli = 0 }), http.StatusUnprocessableEntity,
+			with(logBody(fiTrack), func(b *wire.GoalEntryLog) { b.ValueMilli = 0 }), http.StatusUnprocessableEntity,
 		},
 		{
 			"someone else's number", func() *apitest.Client { return w.parent(t) }, path(habit),
-			with(logBody(finnTrack), func(b *wire.GoalEntryLog) { b.PersonID = &w.wren.ID }), http.StatusUnprocessableEntity,
+			with(logBody(fiTrack), func(b *wire.GoalEntryLog) { b.PersonID = &w.wren.ID }), http.StatusUnprocessableEntity,
 		},
 		{
 			"a note that is too long", func() *apitest.Client { return w.parent(t) }, path(habit),
-			with(logBody(finnTrack), func(b *wire.GoalEntryLog) { b.Note = string(make([]byte, 201)) }), http.StatusUnprocessableEntity,
+			with(logBody(fiTrack), func(b *wire.GoalEntryLog) { b.Note = string(make([]byte, 201)) }), http.StatusUnprocessableEntity,
 		},
 		{
 			"a step on a goal without steps", func() *apitest.Client { return w.parent(t) }, path(habit),
-			with(logBody(finnTrack), func(b *wire.GoalEntryLog) { b.StepID = &steps.Steps[0].ID }), http.StatusUnprocessableEntity,
+			with(logBody(fiTrack), func(b *wire.GoalEntryLog) { b.StepID = &steps.Steps[0].ID }), http.StatusUnprocessableEntity,
 		},
 		{"no step on a list", func() *apitest.Client { return w.parent(t) }, path(steps), logBody(steps.Tracks[0].ID), http.StatusUnprocessableEntity},
 		{
@@ -77,14 +78,14 @@ func TestLogEntryRefusals(t *testing.T) {
 			with(logBody(steps.Tracks[0].ID), func(b *wire.GoalEntryLog) { b.StepID, b.ValueMilli = &steps.Steps[0].ID, 500 }), http.StatusUnprocessableEntity,
 		},
 		{
-			"a gate step ticked by a kid", func() *apitest.Client { return w.env.AsPerson(t, w.finn.ID) }, path(steps),
+			"a gate step ticked by a kid", func() *apitest.Client { return w.env.AsPerson(t, w.fi.ID) }, path(steps),
 			with(logBody(steps.Tracks[0].ID), func(b *wire.GoalEntryLog) { b.StepID = &steps.Steps[1].ID }), http.StatusForbidden,
 		},
 		{
 			"a gate step ticked by a parent", func() *apitest.Client { return w.parent(t) }, path(steps),
 			with(logBody(steps.Tracks[0].ID), func(b *wire.GoalEntryLog) { b.StepID = &steps.Steps[1].ID }), http.StatusOK,
 		},
-		{"a goal that is not there", func() *apitest.Client { return w.parent(t) }, "/api/v1/goals/99999/entries", logBody(finnTrack), http.StatusNotFound},
+		{"a goal that is not there", func() *apitest.Client { return w.parent(t) }, "/api/v1/goals/99999/entries", logBody(fiTrack), http.StatusNotFound},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			resp := send(t, tc.client(), http.MethodPost, tc.path, tc.body)
@@ -98,11 +99,11 @@ func TestLogEntryRefusals(t *testing.T) {
 func TestLogEntryWritesWhatItWasGiven(t *testing.T) {
 	t.Parallel()
 	w := newWorld(t, march10)
-	habit := goals.AHabit(t, w.db, goals.ForEach(w.finn))
+	habit := goals.AHabit(t, w.db, goals.ForEach(w.fi))
 	house := goals.AHabit(t, w.db)
 	published := w.env.Published(t)
 
-	// A parent logs a past day for Finn: it is Finn's, and the parent is
+	// A parent logs a past day for Fi: it is Fi's, and the parent is
 	// who typed it in.
 	body := logBody(habit.Tracks[0].ID)
 	body.On, body.Note = "2027-03-08", "after school"
@@ -112,13 +113,13 @@ func TestLogEntryWritesWhatItWasGiven(t *testing.T) {
 	if got.On != "2027-03-08" || got.Note != "after school" || got.ValueMilli != 1000 || got.IsVoided || got.Origin != "hand" {
 		t.Errorf("answered %+v", got)
 	}
-	if got.PersonID == nil || *got.PersonID != w.finn.ID {
-		t.Errorf("personId is %v, want Finn's %d", got.PersonID, w.finn.ID)
+	if got.PersonID == nil || *got.PersonID != w.fi.ID {
+		t.Errorf("personId is %v, want Fi's %d", got.PersonID, w.fi.ID)
 	}
 	if got.EnteredAt != w.env.Clock.Now().UTC().Format("2006-01-02T15:04:05Z07:00") {
 		t.Errorf("enteredAt is %q, want the clock's now", got.EnteredAt)
 	}
-	if want := []string{"goals.entry.logged: goals,todos"}; !slices.Equal(published(), want) {
+	if want := []string{"goals.entry.logged: goals,todos,people", "log.added: log"}; !slices.Equal(published(), want) {
 		t.Errorf("published %q, want %q", published(), want)
 	}
 
@@ -150,23 +151,29 @@ func TestLogStepTwiceIsRefused(t *testing.T) {
 func TestVoidEntry(t *testing.T) {
 	t.Parallel()
 	w := newWorld(t, march10)
-	habit := goals.AHabit(t, w.db, goals.ForEach(w.finn, w.wren))
-	supported := goals.AHabit(t, w.db, goals.ForEach(w.finn), goals.SupportedBy(w.wren))
+	habit := goals.AHabit(t, w.db, goals.ForEach(w.fi, w.wren))
+	supported := goals.AHabit(t, w.db, goals.ForEach(w.fi), goals.SupportedBy(w.wren))
+	house := goals.AHabit(t, w.db)
 	tracks := append(slices.Clone(habit.Tracks), supported.Tracks...)
 	onSupported := len(habit.Tracks)
+	onHouse := len(tracks)
+	tracks = append(tracks, house.Tracks...)
 	for _, tc := range []struct {
 		name   string
 		client func() *apitest.Client
 		track  int
 		status int
+		by     *int64
+		hidden bool // a household goal names nobody, so no one is told who voided
 	}{
-		{"a parent voids a kid's", func() *apitest.Client { return w.parent(t) }, 0, http.StatusOK},
-		{"a parent with no person, an admin token, voids a kid's", func() *apitest.Client { return w.env.AsService(t, "admin") }, 0, http.StatusOK},
-		{"a kid voids their own", func() *apitest.Client { return w.env.AsPerson(t, w.finn.ID) }, 0, http.StatusOK},
-		{"a kid voids another's", func() *apitest.Client { return w.env.AsPerson(t, w.wren.ID) }, 0, http.StatusForbidden},
-		{"the wall with nobody signed in", func() *apitest.Client { return w.wall(t) }, 0, http.StatusForbidden},
-		{"a supporter voids an owner's", func() *apitest.Client { return w.env.AsPerson(t, w.wren.ID) }, onSupported, http.StatusForbidden},
-		{"a write token voids a kid's", func() *apitest.Client { return w.env.AsService(t, "write") }, 0, http.StatusForbidden},
+		{"a parent voids a kid's", func() *apitest.Client { return w.parent(t) }, 0, http.StatusOK, &w.alex.ID, false},
+		{"a parent voids a household goal's, and the answer names nobody", func() *apitest.Client { return w.parent(t) }, onHouse, http.StatusOK, &w.alex.ID, true},
+		{"a parent with no person, an admin token, voids a kid's", func() *apitest.Client { return w.env.AsService(t, "admin") }, 0, http.StatusOK, nil, false},
+		{"a kid voids their own", func() *apitest.Client { return w.env.AsPerson(t, w.fi.ID) }, 0, http.StatusOK, &w.fi.ID, false},
+		{"a kid voids another's", func() *apitest.Client { return w.env.AsPerson(t, w.wren.ID) }, 0, http.StatusForbidden, nil, false},
+		{"the wall with nobody signed in", func() *apitest.Client { return w.wall(t) }, 0, http.StatusForbidden, nil, false},
+		{"a supporter voids an owner's", func() *apitest.Client { return w.env.AsPerson(t, w.wren.ID) }, onSupported, http.StatusForbidden, nil, false},
+		{"a write token voids a kid's", func() *apitest.Client { return w.env.AsService(t, "write") }, 0, http.StatusForbidden, nil, false},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			e := goals.Logged(t, w.db, tracks[tc.track], march10, *goals.Whole(1))
@@ -178,6 +185,11 @@ func TestVoidEntry(t *testing.T) {
 			}
 			if got := apitest.Decode[wire.GoalEntry](t, resp); got.ID != e.ID || !got.IsVoided {
 				t.Errorf("answered %+v, want the entry voided", got)
+			} else if want := tc.by; tc.hidden && got.VoidedByID != nil || !tc.hidden && !samePerson(got.VoidedByID, want) {
+				t.Errorf("voidedById = %v, want %v (hidden: %v)", got.VoidedByID, want, tc.hidden)
+			}
+			if kept, err := goals.GetEntry(t.Context(), w.db, e.ID); err != nil || !samePerson(kept.VoidedByID, tc.by) {
+				t.Errorf("stored voided by %v (%v), want %v", kept.VoidedByID, err, tc.by)
 			}
 			// Voiding again answers the same entry, still voided.
 			again := send(t, tc.client(), http.MethodDelete, path, nil)
@@ -193,10 +205,40 @@ func TestVoidEntry(t *testing.T) {
 	})
 }
 
+func samePerson(a, b *int64) bool {
+	return a == nil && b == nil || a != nil && b != nil && *a == *b
+}
+
+func TestVoidedByIsNullUntilAPersonVoids(t *testing.T) {
+	t.Parallel()
+	w := newWorld(t, march10)
+	habit := goals.AHabit(t, w.db, goals.ForEach(w.fi))
+	for _, tc := range []struct {
+		name string
+		by   *int64
+		void bool
+	}{
+		{"not voided", nil, false},
+		{"voided with nobody named, as before the column", nil, true},
+		{"voided by a person", &w.wren.ID, true},
+	} {
+		e := goals.Logged(t, w.db, habit.Tracks[0], march10, *goals.Whole(1))
+		if tc.void {
+			if _, err := goals.VoidEntry(t.Context(), w.db, e.ID, march10.Start(time.UTC), tc.by); err != nil {
+				t.Fatal(err)
+			}
+		}
+		got, err := goals.GetEntry(t.Context(), w.db, e.ID)
+		if err != nil || !samePerson(got.VoidedByID, tc.by) {
+			t.Errorf("%s: voided by %v (%v), want %v", tc.name, got.VoidedByID, err, tc.by)
+		}
+	}
+}
+
 func TestVoidTakesAnEntryOutOfTheCount(t *testing.T) {
 	t.Parallel()
 	w := newWorld(t, march10)
-	habit := goals.AHabit(t, w.db, goals.ForEach(w.finn))
+	habit := goals.AHabit(t, w.db, goals.ForEach(w.fi))
 	published := w.env.Published(t)
 	parent := w.parent(t)
 	logPath := fmt.Sprintf("/api/v1/goals/%d/entries", habit.Goal.ID)
@@ -220,7 +262,68 @@ func TestVoidTakesAnEntryOutOfTheCount(t *testing.T) {
 	if len(list.Entries) != 1 || !list.Entries[0].IsVoided {
 		t.Errorf("the list holds %+v, want the one entry, voided", list.Entries)
 	}
-	if want := []string{"goals.entry.logged: goals,todos", "goals.entry.voided: goals,todos"}; !slices.Equal(published(), want) {
+	if want := []string{"goals.entry.logged: goals,todos,people", "log.added: log", "goals.entry.voided: goals,todos,people"}; !slices.Equal(published(), want) {
 		t.Errorf("published %q, want %q", published(), want)
+	}
+}
+
+// TestLogEntryCreditsTheRightPerson holds whose an entry is when the
+// reader sends a person, or none: a household entry credits nobody whoever
+// is named, a shared number only one person may log is that person's, and a
+// person who is not on the goal or on someone else's own number is refused.
+func TestLogEntryCreditsTheRightPerson(t *testing.T) {
+	t.Parallel()
+	w := newWorld(t, march10)
+	household := goals.AHabit(t, w.db)
+	soleShared := goals.AHabit(t, w.db, goals.SharedBy(w.fi))
+	own := goals.AHabit(t, w.db, goals.ForEach(w.fi, w.wren))
+	path := func(g goals.MadeGoal) string { return fmt.Sprintf("/api/v1/goals/%d/entries", g.Goal.ID) }
+	named := func(g goals.MadeGoal, id int64) wire.GoalEntryLog {
+		b := logBody(g.Tracks[0].ID)
+		b.PersonID = &id
+		return b
+	}
+	for _, tc := range []struct {
+		name   string
+		client func() *apitest.Client
+		goal   goals.MadeGoal
+		body   wire.GoalEntryLog
+		status int
+		credit *int64 // who the entry is for, when taken
+		by     int64  // who logged it, when taken
+	}{
+		{"household, a parent names a kid", func() *apitest.Client { return w.parent(t) }, household, named(household, w.fi.ID), http.StatusOK, nil, w.alex.ID},
+		{"household, a kid names themselves", func() *apitest.Client { return w.env.AsPerson(t, w.fi.ID) }, household, named(household, w.fi.ID), http.StatusOK, nil, w.fi.ID},
+		{"household, nobody named", func() *apitest.Client { return w.parent(t) }, household, logBody(household.Tracks[0].ID), http.StatusOK, nil, w.alex.ID},
+		{"a shared number of one, a parent not on it names none", func() *apitest.Client { return w.parent(t) }, soleShared, logBody(soleShared.Tracks[0].ID), http.StatusOK, &w.fi.ID, w.alex.ID},
+		{"a shared number of one, the person themselves", func() *apitest.Client { return w.env.AsPerson(t, w.fi.ID) }, soleShared, logBody(soleShared.Tracks[0].ID), http.StatusOK, &w.fi.ID, w.fi.ID},
+		{"a shared number of one, a kid who is not on it names none", func() *apitest.Client { return w.env.AsPerson(t, w.wren.ID) }, soleShared, logBody(soleShared.Tracks[0].ID), http.StatusForbidden, nil, w.wren.ID},
+		{"a shared number of one, a kid names a sibling", func() *apitest.Client { return w.env.AsPerson(t, w.wren.ID) }, soleShared, named(soleShared, w.fi.ID), http.StatusForbidden, nil, w.wren.ID},
+		{"a shared number of one, a person who is not on it", func() *apitest.Client { return w.parent(t) }, soleShared, named(soleShared, w.wren.ID), http.StatusUnprocessableEntity, nil, w.alex.ID},
+		{"someone's own number, another named", func() *apitest.Client { return w.parent(t) }, own, named(own, w.wren.ID), http.StatusUnprocessableEntity, nil, w.alex.ID},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			resp := send(t, tc.client(), http.MethodPost, path(tc.goal), tc.body)
+			if resp.StatusCode != tc.status {
+				apitest.WantStatus(t, resp, tc.status)
+				return
+			}
+			if tc.status != http.StatusOK {
+				return
+			}
+			got := apitest.Decode[wire.GoalEntry](t, resp).PersonID
+			switch {
+			case tc.credit == nil && got != nil, tc.credit != nil && (got == nil || *got != *tc.credit):
+				t.Errorf("the entry is for %v, want %v", got, tc.credit)
+			}
+			entries, err := goals.LiveEntries(t.Context(), w.db, []int64{tc.goal.Tracks[0].ID})
+			if err != nil {
+				t.Fatal(err)
+			}
+			// Rows share a goal, so the one just taken is the newest.
+			if len(entries) == 0 || entries[len(entries)-1].RecordedByID == nil || *entries[len(entries)-1].RecordedByID != tc.by {
+				t.Errorf("entries = %+v, want the last recorded by %d", entries, tc.by)
+			}
+		})
 	}
 }

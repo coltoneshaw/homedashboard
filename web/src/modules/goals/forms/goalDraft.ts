@@ -1,5 +1,6 @@
 import type { FormField } from '@/shared/ds';
 import type { GoalChange, GoalContainer, GoalDetail, GoalNew, GoalType } from '@/lib/wire';
+import { pillarOptions } from './pillars';
 import { blankNewGoal, newGoalBody, newGoalFields, settle } from './newGoal';
 import type { NewGoalDraft } from './newGoal';
 
@@ -29,14 +30,6 @@ export interface Offered {
   id: number;
   name: string;
   color: string;
-}
-
-/**
-The pillar a goal sits in, by the way down to it: "Keep moving", "Home / Read more".
-*/
-function containerWay(container: GoalContainer): string {
-  const names = container.path.slice(1).map((part) => part.name);
-  return names.length === 0 ? container.name : names.join(' / ');
 }
 
 /**
@@ -120,7 +113,11 @@ export function goalFields({ goal, types, containers, people }: FieldsFor): Form
       kind: 'select',
       key: 'container',
       label: 'Pillar',
-      options: containers.map((each) => ({ value: String(each.id), label: containerWay(each) })),
+      // The server moves the whole series: a goal that continues one, or that one continues, takes the others with it.
+      ...((goal?.continuesGoalId !== undefined || goal?.continuedByGoalId !== undefined) && {
+        description: 'Moves every repeat',
+      }),
+      options: pillarOptions(containers),
     },
     {
       kind: 'date',

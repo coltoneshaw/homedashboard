@@ -224,3 +224,60 @@ func TestTheRaceWithATripInTheWeek(t *testing.T) {
 		})
 	}
 }
+
+// A rule that names people on Fi's race line: the parents and the named kid
+// see Fi's places, a sibling and the wall do not, and the board says there is
+// more for the parents. Tokens are held to the same rule on GET /chores, with
+// no rule too, so a token is never told what a screen is not.
+func TestARaceLineNamedToSomeoneIsKeptFromTheRest(t *testing.T) {
+	t.Parallel()
+	rules := []struct {
+		name string
+		rule *wire.VisibilityInput
+		// Whether each reader is sent Fi's places: parent, Fi, Wren, wall, token.
+		parent, fi, wren, wall, token bool
+	}{
+		{"no rule", nil, true, true, true, true, true},
+		{"named to Fi", &wire.VisibilityInput{Audience: "people"}, true, true, false, false, false},
+	}
+	for _, r := range rules {
+		readers := []struct {
+			name   string
+			client func(w *world, t *testing.T) *apitest.Client
+			sees   bool
+		}{
+			{"a parent", func(w *world, _ *testing.T) *apitest.Client { return w.parent }, r.parent},
+			{"Fi", func(w *world, _ *testing.T) *apitest.Client { return w.fi }, r.fi},
+			{"Wren", func(w *world, _ *testing.T) *apitest.Client { return w.wren }, r.wren},
+			{"the bare wall", func(w *world, t *testing.T) *apitest.Client { return w.env.AsDevice(t) }, r.wall},
+			{"a read token", func(w *world, t *testing.T) *apitest.Client { return w.env.AsService(t, "read") }, r.token},
+			{"a write token", func(w *world, t *testing.T) *apitest.Client { return w.env.AsService(t, "write") }, r.token},
+		}
+		for _, rd := range readers {
+			t.Run(r.name+", read by "+rd.name, func(t *testing.T) {
+				t.Parallel()
+				w := raceWorld(t)
+				if r.rule != nil {
+					in := *r.rule
+					in.PersonIDs = []int64{w.fiID}
+					path := "/api/v1/visibility/" + url.PathEscape("chores.race."+strconv.FormatInt(w.fiID, 10))
+					apitest.WantStatus(t, apitest.Do(t, w.parent, http.MethodPut, path, in), http.StatusOK)
+				}
+				b := w.board(t, rd.client(w, t), "")
+				var fi wire.ChorePerson
+				for _, p := range b.People {
+					if p.PersonID == w.fiID {
+						fi = p
+					}
+				}
+				seen := fi.StarsThisWeek != nil || fi.StarsLastWeek != nil || fi.Place != nil || fi.PlaceLastWeek != nil || len(fi.Weeks) > 0
+				if seen != rd.sees {
+					t.Errorf("Fi's places sent = %v, want %v: %+v", seen, rd.sees, fi)
+				}
+				if b.IsMoreForParents == rd.sees {
+					t.Errorf("isMoreForParents = %v for a reader who sees = %v", b.IsMoreForParents, rd.sees)
+				}
+			})
+		}
+	}
+}

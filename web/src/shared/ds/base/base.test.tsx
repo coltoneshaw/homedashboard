@@ -1,5 +1,5 @@
 import { rem } from '@mantine/core';
-import { screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { IconLock } from '@tabler/icons-react';
 import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
@@ -301,6 +301,105 @@ describe('the bases', () => {
     expect(onClose).toHaveBeenCalledTimes(2);
   });
 
+  it.each([
+    {
+      name: 'a refusal stays open and says why',
+      answer: () => Promise.reject(new Error('Kids bought it.')),
+      closes: false,
+    },
+    { name: 'a promise that resolves closes', answer: () => Promise.resolve(), closes: true },
+  ])('the question: $name', async ({ answer, closes }) => {
+    const onClose = vi.fn();
+    renderUi(
+      <ConfirmDialog
+        opened
+        title="Remove it?"
+        confirmLabel="Remove"
+        onConfirm={answer}
+        onClose={onClose}
+      >
+        This cannot be undone.
+      </ConfirmDialog>,
+    );
+    const dialog = await screen.findByRole('dialog', { name: 'Remove it?' });
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Remove' }));
+    if (closes) {
+      await waitFor(() => {
+        expect(onClose).toHaveBeenCalled();
+      });
+    } else {
+      expect(await within(dialog).findByRole('alert')).toHaveTextContent('Kids bought it.');
+      expect(onClose).not.toHaveBeenCalled();
+    }
+  });
+
+  it('keeps focus in the question after a refusal', async () => {
+    renderUi(
+      <ConfirmDialog
+        opened
+        title="Remove it?"
+        confirmLabel="Remove"
+        onConfirm={() => Promise.reject(new Error('Kids bought it.'))}
+        onClose={vi.fn()}
+      >
+        This cannot be undone.
+      </ConfirmDialog>,
+    );
+    const dialog = await screen.findByRole('dialog', { name: 'Remove it?' });
+    const remove = within(dialog).getByRole('button', { name: 'Remove' });
+    await userEvent.click(remove);
+    await within(dialog).findByRole('alert');
+    expect(remove).toBeEnabled();
+    expect(dialog).toContainElement(document.activeElement as HTMLElement);
+  });
+
+  it('does not show a refusal that arrives after the question was put away', async () => {
+    const answers: ((error: Error) => void)[] = [];
+    function Asking() {
+      const [opened, setOpened] = useState(true);
+      return (
+        <>
+          <button
+            type="button"
+            onClick={() => {
+              setOpened(true);
+            }}
+          >
+            Ask again
+          </button>
+          <ConfirmDialog
+            opened={opened}
+            title="Remove it?"
+            confirmLabel="Remove"
+            onConfirm={() =>
+              new Promise<void>((_resolve, reject) => {
+                answers.push(reject);
+              })
+            }
+            onClose={() => {
+              setOpened(false);
+            }}
+          >
+            This cannot be undone.
+          </ConfirmDialog>
+        </>
+      );
+    }
+    renderUi(<Asking />);
+    const dialog = await screen.findByRole('dialog', { name: 'Remove it?' });
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Remove' }));
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Keep it' }));
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    });
+    act(() => {
+      answers[0]?.(new Error('Old sentence.'));
+    });
+    await userEvent.click(screen.getByRole('button', { name: 'Ask again' }));
+    const again = await screen.findByRole('dialog', { name: 'Remove it?' });
+    expect(within(again).queryByText('Old sentence.')).not.toBeInTheDocument();
+  });
+
   it('checks a form only once it is submitted, and hands back a draft that is right', async () => {
     interface Plant {
       name: string;
@@ -392,8 +491,39 @@ describe('the bases', () => {
     if (!hours || !minutes) throw new Error('The time has no hour and minute boxes');
     await userEvent.type(hours, '09');
     await userEvent.type(minutes, '30');
+    // The clock reads 12 hour: the morning is picked, and the value is still 24 hour.
+    const period = document.querySelector<HTMLInputElement>('[data-am-pm]');
+    if (!period) throw new Error('The time has no morning or evening box');
+    await userEvent.click(period);
+    await userEvent.keyboard('[KeyA]');
     await userEvent.click(screen.getByRole('button', { name: 'Save' }));
     expect(onSubmit).toHaveBeenCalledWith({ day: '2026-12-24', starts: '09:30' });
+  });
+
+  it('draws every field of paired fields in a row, two by two', () => {
+    interface Times {
+      a: string;
+      b: string;
+      c: string;
+      d: string;
+    }
+    const fields: readonly FormField<Times>[] = [
+      { kind: 'time', key: 'a', label: 'First', isPaired: true },
+      { kind: 'time', key: 'b', label: 'Second', isPaired: true },
+      { kind: 'time', key: 'c', label: 'Third', isPaired: true },
+      { kind: 'time', key: 'd', label: 'Fourth' },
+    ];
+    renderUi(
+      <Form
+        fields={fields}
+        value={{ a: '', b: '', c: '', d: '' }}
+        onChange={vi.fn()}
+        onSubmit={vi.fn()}
+      />,
+    );
+    for (const label of ['First', 'Second', 'Third', 'Fourth']) {
+      expect(screen.getByText(label)).toBeVisible();
+    }
   });
 
   it('does not ask a day or time that does not apply', async () => {
@@ -589,6 +719,97 @@ describe('the bases', () => {
   });
 });
 
+describe('Form busy', () => {
+  it.each([
+    { isBusy: true, isEnabled: false },
+    { isBusy: false, isEnabled: true },
+  ])('has Save and Cancel enabled: $isEnabled when busy is $isBusy', ({ isBusy, isEnabled }) => {
+    const cancelled = vi.fn();
+    renderUi(
+      <Form
+        fields={[{ kind: 'text', key: 'name', label: 'Name' }]}
+        value={{ name: 'a' }}
+        onChange={vi.fn()}
+        onSubmit={vi.fn()}
+        onCancel={cancelled}
+        isBusy={isBusy}
+      />,
+    );
+    const cancel = screen.getByRole('button', { name: 'Cancel' });
+    if (isEnabled) expect(cancel).toBeEnabled();
+    else expect(cancel).toBeDisabled();
+    if (isEnabled) expect(screen.getByRole('button', { name: 'Save' })).toBeEnabled();
+    else expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled();
+  });
+});
+
+describe('Form select', () => {
+  it.each([
+    { case: 'a plain choice', isSearchable: false },
+    { case: 'a searchable choice', isSearchable: true },
+  ])('draws $case with its description, off, and the error put on it', ({ isSearchable }) => {
+    const options = [
+      { value: 'a', label: 'Alex' },
+      { value: 'j', label: 'Jo' },
+    ];
+    const fields: FormField<{ who: string }>[] = [
+      {
+        kind: 'select',
+        key: 'who',
+        label: 'Who files asks',
+        description: 'Save the address and key first.',
+        isDisabled: true,
+        isSearchable,
+        options,
+      },
+    ];
+    renderUi(
+      <Form
+        fields={fields}
+        value={{ who: '' }}
+        onChange={vi.fn()}
+        onSubmit={vi.fn()}
+        fieldErrors={{ who: 'That user cannot file asks.' }}
+      />,
+    );
+    expect(screen.getByRole('combobox', { name: 'Who files asks' })).toBeDisabled();
+    expect(screen.getByText('Save the address and key first.')).toBeVisible();
+    expect(screen.getByText('That user cannot file asks.')).toBeVisible();
+  });
+});
+
+describe('Form submit', () => {
+  const fields: FormField<{ name: string }>[] = [{ kind: 'text', key: 'name', label: 'Name' }];
+
+  it.each([
+    { name: 'a request that is still out', answer: () => new Promise<void>(() => undefined) },
+    { name: 'a handler that sends nothing back', answer: () => undefined },
+  ])('sends once for two fast presses of Save with $name', ({ answer }) => {
+    const onSubmit = vi.fn(answer);
+    renderUi(<Form fields={fields} value={{ name: 'x' }} onChange={vi.fn()} onSubmit={onSubmit} />);
+    const save = screen.getByRole('button', { name: 'Save' });
+    fireEvent.click(save);
+    fireEvent.click(save);
+    expect(onSubmit).toHaveBeenCalledTimes(1);
+  });
+
+  it('lets Save send again after a request that was refused', async () => {
+    const onSubmit = vi.fn(() => Promise.reject(new Error('refused')));
+    renderUi(<Form fields={fields} value={{ name: 'x' }} onChange={vi.fn()} onSubmit={onSubmit} />);
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+    expect(onSubmit).toHaveBeenCalledTimes(2);
+  });
+
+  it('lets Save send again once the first request has settled', async () => {
+    const onSubmit = vi.fn(() => Promise.resolve());
+    renderUi(<Form fields={fields} value={{ name: 'x' }} onChange={vi.fn()} onSubmit={onSubmit} />);
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+    expect(onSubmit).toHaveBeenCalledTimes(2);
+  });
+});
+
 describe('Dialog and the Form in it', () => {
   const fields: FormField<{ name: string }>[] = [{ kind: 'text', key: 'name', label: 'Name' }];
   const form = (
@@ -625,6 +846,26 @@ describe('Dialog and the Form in it', () => {
       expect(scroller).not.toContainElement(save);
     },
   );
+
+  it('puts a refusal beside the foot, outside what scrolls, so it is in view', () => {
+    renderUi(
+      <Dialog opened onClose={vi.fn()} title="Edit">
+        <Form
+          fields={fields}
+          value={{ name: '' }}
+          onChange={vi.fn()}
+          onSubmit={vi.fn()}
+          onCancel={vi.fn()}
+          error="Say how it is paced."
+        />
+      </Dialog>,
+    );
+    const alert = screen.getByRole('alert');
+    const save = screen.getByRole('button', { name: 'Save' });
+    const scroller = save.closest('form')?.firstElementChild;
+    expect(alert).toHaveTextContent('Say how it is paced.');
+    expect(scroller).not.toContainElement(alert);
+  });
 
   it('keeps the foot in the page outside a dialog', () => {
     renderUi(form);

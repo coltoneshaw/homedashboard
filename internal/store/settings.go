@@ -73,6 +73,40 @@ func (db *DB) SettingsUpdate(ctx context.Context, p SettingsParams) (Settings, e
 		p.Timezone, p.ResetWeekday, p.DinnerTime, p.IdleSeconds, toMicro(p.Latitude), toMicro(p.Longitude), db.Now())
 }
 
+// SettingsChange reads the settings row under a lock, lets change turn it
+// into what to store, and writes that, all in one transaction. Two changes
+// at once run one after the other, each seeing the other's result, so a save
+// that sends only some fields never puts back another's old value. An error
+// from change is returned as it is and nothing is written.
+func (db *DB) SettingsChange(ctx context.Context, change func(cur Settings) (SettingsParams, error)) (Settings, error) {
+	var out Settings
+	err := db.InTx(ctx, func(tx Tx) error {
+		cur, err := QueryOne(ctx, tx, "lock settings", scanSettings,
+			`SELECT `+settingsColumns+` FROM household_settings WHERE id = 1 FOR UPDATE`)
+		if err != nil {
+			return err
+		}
+		p, err := change(cur)
+		if err != nil {
+			return err
+		}
+		out, err = QueryOne(ctx, tx, "update settings", scanSettings, `
+			UPDATE household_settings
+			SET timezone = $1, reset_weekday = $2, dinner_time = $3, idle_seconds = $4, latitude_microdeg = $5, longitude_microdeg = $6, updated_at = $7
+			WHERE id = 1
+			RETURNING `+settingsColumns,
+			p.Timezone, p.ResetWeekday, p.DinnerTime, p.IdleSeconds, toMicro(p.Latitude), toMicro(p.Longitude), db.Now())
+		return err
+	})
+	return out, err
+}
+
+// SettingsSetTimezoneTx sets the household's zone, in a transaction.
+func (db *DB) SettingsSetTimezoneTx(ctx context.Context, tx Tx, zone string) error {
+	return ExecOne(ctx, tx, "set timezone", `
+		UPDATE household_settings SET timezone = $1, updated_at = $2 WHERE id = 1`, zone, db.Now())
+}
+
 // The place is kept in millionths of a degree, because the schema holds no
 // fractions; everywhere else it is degrees.
 func toMicro(deg *float64) *int32 {

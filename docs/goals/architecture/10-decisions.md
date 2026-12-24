@@ -7,7 +7,7 @@ How to read it:
 - **Id.** The owner's decisions carry a letter for the round they came in (O, N, M, P, T, U, V, W, X). Round 12 uses `R12.<n>` for the owner's answers and `K<n>` for calls made while applying them. Round 11 uses `A1` to `A6` for the governing idea, `Q<n>` for the answer to question n of the old list of assumptions, `D<n>` for its standing constraints and `C<n>` for calls made while writing this doc set. `MAIN<n>` is a change main made and `REV<n>` a decision from a review. Part ids such as B1, D3, P5, S2 and R1 after "08" are the platform parts of that doc, and P1.11 or P8.1 after "build" are build steps.
 - **Who decided.** "Owner" means the owner said it. "Assistant's call" means the owner gave a direction or did not know, the assistant chose, and the owner has not objected. "Explained, not objected to" means the owner did not follow the question, had it explained in plain words and raised nothing.
 - **Held in.** The doc of this set that states the decision today. `01` is [01-overview.md](01-overview.md), `02` [02-model.md](02-model.md), `03` [03-scoring.md](03-scoring.md), `04` [04-plugin-seam.md](04-plugin-seam.md), `05` [05-widgets-and-boards.md](05-widgets-and-boards.md), `06` [06-people-and-visibility.md](06-people-and-visibility.md), `07` [07-backend-and-api.md](07-backend-and-api.md), `08` [08-shared-platform.md](08-shared-platform.md), `09` [09-plugins.md](09-plugins.md), and `build` is [../build/README.md](../build/README.md). Where a decision was later reversed the column says so and section 5 has the detail.
-- **Examples** use a made-up family: Alex and Jo (parents, each with a PIN), Finn and Wren (kids, no PIN). Where the owner's words named a real person the name is replaced in square brackets.
+- **Examples** use a made-up family: Alex and Jo (parents, each with a PIN), Fi and Wren (kids, no PIN). Where the owner's words named a real person the name is replaced in square brackets.
 
 Contents:
 
@@ -104,7 +104,7 @@ Round 11 overrides everything before it, and is itself overridden by round 12 (s
 | Q27 | Every tile shows the baseline (how far, status, streak, last time, this week or month so far). Each goal tile gets widget settings, through main's `fieldSettings`, to switch streak, last time and this-week on or off. | | 05 |
 | Q28 | A household goal shows on the main wall. A person may add its tile to their own page. | | 05 |
 | Q41 | All goals are treated the same. No rule by type decides who sees a goal, money included. The new-goal form's "Who sees it" merely starts on "Parents only" for a budget-linked goal: a prefill the module's offer supplies (`Audience`), not a rule. Confirmed by the owner. | "Treat all goals the same and let the people hide it from spaces if they want. It's up to the person making the goal." **Narrowed by R12.6:** a goal that reads real budget amounts is parents only by rule (`AudienceLocked`), not by prefill. | 06, 04 section 8 |
-| Q45 | Weekly and monthly spending are both worked out from transactions, so they always agree. A week that straddles two months is labelled as such. Known risk: section 6, item 4. | | 09 |
+| Q45 | Weekly and monthly spending are both worked out from transactions, so they always agree. A week that straddles two months is labeled as such. Known risk: section 6, item 4. | | 09 |
 | Q48 | A goal or container that is put away leaves the boards, and a "Put away" list keeps every one findable. | | 02, 05 |
 | Q50 | No fixed three starter containers. First run starts empty with a way to add the first container. | | 02, 05 |
 | Q51 | Looking back stands. Nothing is built around the owner's yearly planning model. | "that's just MY model" | 02, 05 |
@@ -191,7 +191,7 @@ Forty-three questions were answered "OK as written". Six more had been answered 
 |---|---|
 | D1 | The docs are written before anything is built. Writers change nothing outside `docs/goals/` and no git state. Round 12 (R12.5) lets builders commit on `goals/` branches, push and open pull requests; only the owner merges into main. |
 | D2 | The dev database holds a real family budget. No amount, account, payee or category name is copied into any file: counts and signs only. `.env` is never printed or copied. |
-| D3 | No real names. Examples use Alex, Jo, Finn and Wren. The private yearly plan and its workbooks are not quoted; examples are generic (run 10 miles a week, save for a trip, read 12 books). |
+| D3 | No real names. Examples use Alex, Jo, Fi and Wren. The private yearly plan and its workbooks are not quoted; examples are generic (run 10 miles a week, save for a trip, read 12 books). |
 | D4 | Migrations on main end at `00026`; goal migrations start at `00027`. Superseded: main ends at `00028` and Goals starts at `00029` (MAIN4a). |
 | D5 | The repo's `CLAUDE.md` governs every rule about the code these docs describe. |
 
@@ -266,7 +266,7 @@ All six rounds were given on 15 December 2026. The source numbers the rounds fro
 | U2 | The goal is the focus, not the year. No year is kept. Looking back is two dates over the tree. What is finished with is put away, keeping its history. | "let's not focus so much on the year itself. it's more the goal that's the focus" | 01, 02 |
 | U3 | Every goal value is whole thousandths. | (confirmed) | 02, 08 S1 |
 | U4 | On track is judged in the goal's own rhythm: for a goal that adds up, a rhythm's worth short needs a push. The details were replaced by V1, V2 and W1. | "if it's save 100 by march, 20/mo needed. if i'm off by a month we need to push." | 03 |
-| U5 | Tapping a face says who is here; whatever is ticked or logged is recorded as done by them; a parent can log as themselves or for a kid. One rule covers a person's own, a shared and a household number: whoever is here logs what is theirs. | "[Finn] clicks his face to register it as him, then if he ticks it off it shows as him. if i click my face, requires the pin, and i can tick it off as me or i can just switch to [Finn] and tick it off." | 06 |
+| U5 | Tapping a face says who is here; whatever is ticked or logged is recorded as done by them; a parent can log as themselves or for a kid. One rule covers a person's own, a shared and a household number: whoever is here logs what is theirs. | "[Fi] clicks his face to register it as him, then if he ticks it off it shows as him. if i click my face, requires the pin, and i can tick it off as me or i can just switch to [Fi] and tick it off." | 06 |
 
 ### Round 6 (T)
 
@@ -383,7 +383,7 @@ Each row is something an earlier version designed that a later round removed. If
 | Three fixed starter containers offered on first run and written by the seed (P3) | Q50 | First run is empty. |
 | A table of the family's word, statement and question for a year (U2) | V3 | The note on a container, as plain text. |
 | Parent goals and child goals, the Group type, a `rollup` shape (T10) | V3 | A container with a goal for each. Four shapes. |
-| Labelled tracks ("by account") and a second person on a track | T10 | One track per person per goal. |
+| Labeled tracks ("by account") and a second person on a track | T10 | One track per person per goal. |
 | A `not_started` state; a goal refused entries before its year (N1) | M4 | Live from the day it is set up. |
 | "Start fresh" as one action and one endpoint (U2) | V3 | Put a container away; make new ones with the ordinary create. |
 | An entry can be undone the same day only | Q59 | Any hand entry, at any time, with every edit recorded. |

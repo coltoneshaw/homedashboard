@@ -1,6 +1,7 @@
 package store_test
 
 import (
+	"strings"
 	"testing"
 
 	"github.com/coltoneshaw/homedashboard/internal/store"
@@ -59,5 +60,55 @@ func TestJSONBColumnsAreChecked(t *testing.T) {
 				t.Fatal("the schema took it")
 			}
 		})
+	}
+}
+
+// enrollObjectNames lists the name of every constraint, index and sequence
+// that belongs to the sign-in code table, whichever spelling the table has.
+const enrollObjectNames = `
+	SELECT c.conname FROM pg_constraint c
+	WHERE c.conrelid = COALESCE(to_regclass('device_enroll_codes'), to_regclass('device_enrol_codes'))
+	UNION ALL
+	SELECT indexname FROM pg_indexes WHERE tablename IN ('device_enroll_codes', 'device_enrol_codes')
+	UNION ALL
+	SELECT relname FROM pg_class WHERE relkind = 'S' AND relname LIKE 'device_enr%'`
+
+// TestEnrollCodeNamesFollowTheTable checks that migration 00053 renames
+// everything named after the table, NOT NULL constraints included, and that
+// its Down puts the old names back.
+func TestEnrollCodeNamesFollowTheTable(t *testing.T) {
+	t.Parallel()
+	db := storetest.OpenUnmigrated(t)
+	ctx := t.Context()
+	if _, err := db.Migrate(ctx, nil); err != nil {
+		t.Fatal(err)
+	}
+	tests := []struct {
+		name         string
+		down         bool
+		want, unwant string
+	}{
+		{"up", false, "enroll_", "enrol_"},
+		{"down", true, "enrol_", "enroll_"},
+	}
+	for _, tc := range tests {
+		if tc.down {
+			if err := db.MigrateDownTo(ctx, nil, 52); err != nil {
+				t.Fatal(err)
+			}
+		}
+		rows, err := db.RowsForTest(ctx, enrollObjectNames)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(rows) < 10 {
+			t.Fatalf("%s: only %d named objects found, want the key, index, sequence and five NOT NULLs", tc.name, len(rows))
+		}
+		for _, r := range rows {
+			name := r[0]
+			if !strings.Contains(name, tc.want) || strings.Contains(name, tc.unwant) {
+				t.Errorf("%s: %q should contain %q and not %q", tc.name, name, tc.want, tc.unwant)
+			}
+		}
 	}
 }

@@ -16,6 +16,7 @@ import (
 	"errors"
 	"fmt"
 	"slices"
+	"sync"
 
 	"github.com/danielgtaylor/huma/v2"
 
@@ -32,19 +33,22 @@ import (
 // and their containers as things, is the to-do source "goal" and a date
 // contributor.
 type Service struct {
-	deps  home.Deps
-	types *types.Registry
+	deps home.Deps
+
+	// The goal types, built on first use (registry).
+	typesOnce sync.Once
+	types     *types.Registry
+	typesErr  error
+
+	// The modules whose events mean their readings may have changed, for
+	// the job goals.sources (sink.go).
+	dirty dirtySet
 }
 
 // New builds the service. It reads nothing from deps.Src: that is empty
 // until every service is constructed.
 func New(deps home.Deps) *Service {
-	registry, err := types.NewRegistry()
-	if err != nil {
-		// The built-in list is code: a bad one is a build mistake.
-		panic(err)
-	}
-	return &Service{deps: deps, types: registry}
+	return &Service{deps: deps}
 }
 
 // Routes are the module's endpoints, one call per area.
@@ -54,6 +58,8 @@ func (s *Service) Routes(api huma.API) {
 	s.registerEntryWrites(api)
 	s.registerContainerWrites(api)
 	s.registerGoalWrites(api)
+	s.registerSourceRoutes(api)
+	s.registerSkipRoutes(api)
 }
 
 // view is what one request reads the goals through: who is asking, the
@@ -121,6 +127,13 @@ func (v *view) seen(seriesID, containerID int64) bool {
 	return v.sight.Can(true, v.tree.thingChain(seriesID, containerID)...)
 }
 
+// seenGoal reports whether the reader may see a goal among the links, by
+// its id: false for one the links do not hold.
+func (v *view) seenGoal(id int64) bool {
+	i := slices.IndexFunc(v.links, func(l goalLink) bool { return l.ID == id })
+	return i >= 0 && v.seen(v.places[id].SeriesID, v.links[i].ContainerID)
+}
+
 // scoredGoal is one goal with what the kernel needs and what it said: its
 // row, type and definition, its people and live steps, and each live track
 // with its entries and facts.
@@ -134,6 +147,16 @@ type scoredGoal struct {
 	kSteps []score.Step
 	tracks []*scoredTrack // live, in order
 	asOf   dates.Date
+
+	// source is the goal's live source, and offer the offer it reads, for a
+	// goal made from a module's offer; offer is nil when it is gone from code.
+	// paused is true while the offer is not live: its module is off, or the
+	// offer is gone. Nothing reads it then.
+	source *sourceRow
+	offer  *home.GoalOffer
+	paused bool
+	// skips are the goal's goal_skips rows, by first day.
+	skips []skipRow
 }
 
 // scoredTrack is one live track of a goal.
@@ -142,7 +165,11 @@ type scoredTrack struct {
 	trk      score.Track
 	entries  []entryRow // live, oldest first, none on a removed step
 	kEntries []score.Entry
-	facts    score.Facts
+	// kSkips are the goal's skips that apply to the track, and kAway the
+	// time away (skips.go); the kernel is handed both.
+	kSkips []score.Skip
+	kAway  []score.Skip
+	kernel score.Facts // what the kernel said; read only through readTrack (reading.go)
 }
 
 // track answers the goal's track for a person, or its shared one for nil.
@@ -216,7 +243,7 @@ func (s *Service) goals(ctx context.Context, v *view, f goalFilter) ([]*scoredGo
 		loaded = slices.DeleteFunc(loaded, func(g *scoredGoal) bool { return !g.owns(f.personID, asOf) })
 	}
 	if f.state == stateActive || f.state == stateDone || f.state == stateClosed {
-		loaded = slices.DeleteFunc(loaded, func(g *scoredGoal) bool { return stateOf(g) != f.state })
+		loaded = slices.DeleteFunc(loaded, func(g *scoredGoal) bool { return stateOf(g, readTracks(g, false)) != f.state })
 	}
 	return slices.DeleteFunc(loaded, func(g *scoredGoal) bool {
 		return !v.seen(g.place.SeriesID, g.row.ContainerID)
@@ -296,18 +323,19 @@ func (g *scoredGoal) owns(personID int64, day dates.Date) bool {
 	return false
 }
 
-// stateOf is a goal's state: closed once it has an outcome, done while
-// open with every live track at its target, and active otherwise (a goal
+// stateOf is a goal's state on the wire, from its tracks' readings: closed
+// once it has an outcome, done while open with every live track at its
+// target, and active otherwise (a goal
 // with no track, such as a countdown, among them).
-func stateOf(g *scoredGoal) string {
+func stateOf(g *scoredGoal, reads []reading) string {
 	switch {
 	case g.row.Outcome != "":
 		return stateClosed
-	case len(g.tracks) == 0:
+	case len(reads) == 0:
 		return stateActive
 	}
-	for _, t := range g.tracks {
-		if !t.facts.ReachedTarget {
+	for i := range reads {
+		if !reads[i].facts.ReachedTarget {
 			return stateActive
 		}
 	}
@@ -326,10 +354,7 @@ func (s *Service) load(ctx context.Context, v *view, rows []goalRow, asOf dates.
 		return nil, err
 	}
 	for _, g := range out {
-		g.asOf = asOf
-		for _, t := range g.tracks {
-			t.facts = score.Score(g.def, t.trk, g.kSteps, t.kEntries, nil, nil, asOf)
-		}
+		scoreTracks(g, asOf)
 	}
 	return out, nil
 }
@@ -373,19 +398,61 @@ func (s *Service) read(ctx context.Context, v *view, rows []goalRow) ([]*scoredG
 		}
 	}
 
+	sources, err := listLiveSources(ctx, s.deps.DB, ids)
+	if err != nil {
+		return nil, fmt.Errorf("goals: read: %w", err)
+	}
+	skips, err := listSkips(ctx, s.deps.DB, ids)
+	if err != nil {
+		return nil, fmt.Errorf("goals: read: %w", err)
+	}
+	first := rows[0].StartOn
+	for i := range rows {
+		if rows[i].StartOn.Before(first) {
+			first = rows[i].StartOn
+		}
+	}
+	yesterday := v.today.AddDays(-1)
+	travel, err := s.travelIn(ctx, first, yesterday)
+	if err != nil {
+		return nil, err
+	}
+	registry, err := s.registry()
+	if err != nil {
+		return nil, err
+	}
+
 	out := make([]*scoredGoal, 0, len(rows))
 	byID := make(map[int64]*scoredGoal, len(rows))
 	for i := range rows {
 		g := &scoredGoal{
 			row: rows[i], place: places[rows[i].ID],
-			typ: s.types.For(rows[i].TypeKey, score.Shape(rows[i].Shape)),
+			typ: registry.For(rows[i].TypeKey, score.Shape(rows[i].Shape)),
 		}
 		out = append(out, g)
 		byID[g.row.ID] = g
 	}
+	var live []home.GoalOffer
+	if len(sources) > 0 {
+		if live, err = home.LiveGoalOffers(ctx, s.deps); err != nil {
+			return nil, fmt.Errorf("goals: read: %w", err)
+		}
+	}
+	for i := range sources {
+		g := byID[sources[i].GoalID]
+		g.source = &sources[i]
+		if o, ok := s.offer(sources[i].OfferKey); ok {
+			g.offer = &o
+		}
+		g.paused = !slices.ContainsFunc(live, func(o home.GoalOffer) bool { return o.Key == sources[i].OfferKey })
+	}
 	for i := range people {
 		g := byID[people[i].GoalID]
 		g.people = append(g.people, people[i])
+	}
+	for i := range skips {
+		g := byID[skips[i].GoalID]
+		g.skips = append(g.skips, skips[i])
 	}
 	removed := map[int64]bool{}
 	for i := range steps {
@@ -432,6 +499,7 @@ func (s *Service) read(ctx context.Context, v *view, rows []goalRow) ([]*scoredG
 				return nil, fmt.Errorf("goals: goal %d: track %d: %w", g.row.ID, t.row.ID, err)
 			}
 		}
+		skipsOf(g, v, travel, yesterday)
 	}
 	return out, nil
 }

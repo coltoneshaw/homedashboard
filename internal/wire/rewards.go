@@ -23,6 +23,15 @@ type Reward struct {
 	LastGot *RewardGot `json:"lastGot,omitempty"`
 }
 
+// ShopReward is a reward as the shop shows it, with how far the bank is from
+// it. Only the shop sends it: Admin's list has no bank in reach.
+type ShopReward struct {
+	Reward `tstype:",extends"`
+	// StarsToGo is how many more stars the bank needs for it, zero when the
+	// bank covers it.
+	StarsToGo int `json:"starsToGo"`
+}
+
 // RewardGot is the last time a reward was chosen.
 type RewardGot struct {
 	At time.Time `json:"at"`
@@ -33,9 +42,12 @@ type RewardGot struct {
 // RewardShop is the answer to opening the shop: what the family can spend,
 // what is on offer and what a spin costs.
 type RewardShop struct {
-	Balance  int      `json:"balance"`
-	SpinCost int      `json:"spinCost"`
-	Rewards  []Reward `json:"rewards"`
+	Balance  int `json:"balance"`
+	SpinCost int `json:"spinCost"`
+	// StarsToSpin is how many more stars a spin needs, zero when the bank
+	// covers it.
+	StarsToSpin int          `json:"starsToSpin"`
+	Rewards     []ShopReward `json:"rewards"`
 	// LastRedemption is the newest choice, given back or not.
 	LastRedemption *Redemption `json:"lastRedemption,omitempty"`
 	// SpinLastGot is when the wheel was last spun and who chose, absent when
@@ -44,10 +56,12 @@ type RewardShop struct {
 }
 
 // RewardChoice is the request body for buying a reward or spinning the
-// wheel. Signed in, the signed-in person is who chose and this is ignored.
-// At the bare wall it names a face, or nobody.
+// wheel. A kid signed in chooses as themselves and may name only themselves.
+// A parent signed in who names someone chooses for them, and the parent is
+// written down as who did it; with nobody named a parent chooses as
+// themselves. At the bare wall it names a face, or nobody.
 type RewardChoice struct {
-	PersonID *int64 `json:"personId,omitempty" minimum:"1" doc:"Who chose, from the faces. Leave out to skip."`
+	PersonID *int64 `json:"personId,omitempty" minimum:"1" doc:"Who it is for, from the faces. Leave out to skip, or to choose as yourself when signed in."`
 }
 
 // Redemption is one reward chosen with stars, by buying it or by the spin.
@@ -58,10 +72,20 @@ type Redemption struct {
 	// Title is the reward's, as it is now.
 	Title string `json:"title"`
 	// Cost is what was paid then.
-	Cost       int       `json:"cost"`
-	PersonID   *int64    `json:"personId,omitempty"`
+	Cost int `json:"cost"`
+	// PersonID is who it is for.
+	PersonID *int64 `json:"personId,omitempty"`
+	// DoneByID is the parent who chose it for them at their page. Absent
+	// when the person chose for themselves.
+	DoneByID   *int64    `json:"doneById,omitempty"`
 	At         time.Time `json:"at"`
 	IsRefunded bool      `json:"isRefunded"`
+	// CanUndo is whether this reader, on this screen, could take it back
+	// now. The server is still the judge when they try.
+	CanUndo bool `json:"canUndo"`
+	// UndoUntil is when CanUndo ends. Null when it is false or not
+	// time-limited (a parent).
+	UndoUntil *time.Time `json:"undoUntil" nullable:"true" tstype:"string | null"`
 }
 
 // RedemptionResult is the answer to buying or spinning: what was chosen

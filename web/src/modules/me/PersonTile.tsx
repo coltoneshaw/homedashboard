@@ -1,59 +1,122 @@
 import { useState } from 'react';
-import { OffBoard } from '@/shared/board';
+import { useNavigate } from 'react-router';
+import { OffBoard, useFamily } from '@/shared/board';
+import { QueryState } from '@/shared/ui/QueryState';
+import type { Todo } from '@/lib/wire';
 import type { WidgetProperties } from '@/shared/board';
-import { Dialog, PersonCard, Segments } from '@/shared/ds';
-import { sampleCards } from './cardFixtures';
-import { useTodos } from './todosStore';
+import { PersonCard, personColours } from '@/shared/ds';
+import { todoRows } from './api/todoRows';
+import { useTodoList } from './api/useTodoList';
+import { useTodoToggle } from './api/useTodoToggle';
+import { useCanChangeTasks } from './api/useCanChangeTasks';
+import { TaskDialog } from './tasks/TaskDialog';
+import { WholeList } from './tasks/WholeList';
+import type { ListGroup } from './tasks/WholeList';
+
+function noop() {
+  // The gallery's card is not for ticking.
+}
+
+const GROUPS = [
+  { due: 'late', title: 'Overdue', isCounted: true },
+  { due: 'today', title: 'Today', isCounted: true },
+  { due: 'later', title: 'This week', isCounted: false },
+  { due: 'month', title: 'This month', isCounted: false },
+] as const;
 
 /**
-How many tasks a person's card lists; the rest are behind their name.
+The server's rows under when they are due. Nothing is counted here: what is
+left is the server's number.
 */
-const cardLimit = 3;
+function groupsOf(items: readonly Todo[]): ListGroup[] {
+  return GROUPS.map(({ due, title, isCounted }) => ({
+    key: due,
+    title,
+    isCounted,
+    rows: todoRows(items.filter((todo) => todo.due === due)),
+  })).filter((group) => group.rows.length > 0);
+}
 
-/**
-One person's card on a board, in their color: what is left for them today
-and one goal. Their name opens the whole list.
-*/
-export function PersonTile({ settings }: WidgetProperties<{ personId: number }>) {
-  const { todos, toggle } = useTodos();
+interface CardProperties {
+  person: { id: number; name: string; color: string; left: number };
+  items: readonly Todo[];
+}
+
+function Card({ person, items }: CardProperties) {
+  const { toggle, dialogs } = useTodoToggle(items, person.id);
   const [isOpen, setIsOpen] = useState(false);
-  const card = sampleCards.find((candidate) => candidate.id === settings.personId);
-  if (!card) return null;
-  const mine = todos[card.id] ?? [];
+  const canChange = useCanChangeTasks(person.id);
+  const [editing, setEditing] = useState<number>();
+  const mine = todoRows(items);
+  const navigate = useNavigate();
   return (
     <>
+      {dialogs}
       <PersonCard
-        name={card.name}
-        color={card.color}
+        name={person.name}
+        color={person.color}
         todos={mine}
         onToggle={toggle}
-        limit={cardLimit}
+        left={person.left}
+        empty="Nothing to do today"
         onOpen={() => {
           setIsOpen(true);
         }}
-        goal={card.goal.text}
-        goalDrawing={
-          <Segments
-            total={card.goal.total}
-            filled={card.goal.filled}
-            label={card.goal.text}
-            size="sm"
-          />
-        }
+        onOpenPage={() => {
+          void navigate(`/me/${String(person.id)}`);
+        }}
       />
       <OffBoard>
-        <Dialog
+        <WholeList
+          person={person}
+          groups={groupsOf(items)}
           opened={isOpen}
           onClose={() => {
             setIsOpen(false);
           }}
-          title={`Everything for ${card.name} today`}
-          size="lg"
-          centered
-        >
-          <PersonCard name={card.name} color={card.color} todos={mine} onToggle={toggle} />
-        </Dialog>
+          onToggle={toggle}
+          onEdit={canChange ? setEditing : undefined}
+        />
+        <TaskDialog
+          personId={person.id}
+          // Whoever opened it left: it closes with them.
+          taskId={canChange ? editing : undefined}
+          onClose={() => {
+            setEditing(undefined);
+          }}
+        />
       </OffBoard>
     </>
   );
+}
+
+/**
+One person's card on a board, in their color: what is left for them today,
+as the server sends it (chores, goal steps, tasks). Their face and name open their page, and "+N more" opens the whole list. Whoever may add to their list (they, or
+a parent) adds from the whole list, and opens a task there to change it.
+*/
+export function PersonTile({ settings }: WidgetProperties<{ personId: number }>) {
+  const list = useTodoList(settings.personId);
+  const family = useFamily();
+  // Until the server has named the family, there is nobody to draw.
+  const person = family.people.find((candidate) => candidate.id === settings.personId);
+  if (!person) return null;
+  return (
+    <QueryState query={list} errorTitle="Could not load to-dos">
+      {({ items }) => <Card person={person} items={items} />}
+    </QueryState>
+  );
+}
+
+const madeTodos = [
+  { id: 'a', title: 'Make my bed', isDone: true },
+  { id: 'b', title: 'Set the table', isDone: false },
+  { id: 'c', title: 'Read for 20 minutes', isDone: false },
+];
+
+/**
+The card with made-up to-dos, for the gallery.
+*/
+export function PersonPreview() {
+  return <PersonCard name="Fi" color={personColours[2].value} todos={madeTodos} onToggle={noop} />;
 }

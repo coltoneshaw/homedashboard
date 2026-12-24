@@ -1,34 +1,37 @@
 /**
 How far the dock has folded to fit its own width. Each step keeps the ones
 before it, so the order a narrower dock gives things up in is always the same.
-The first three are taken as soon as a page link would go under Pages; the
-rest only when not even the page being shown fits.
+The first is taken as soon as a page link would go under More; the rest
+only when not even the page being shown fits.
 
-1. Talk to me and Read to me lose their words, and "Tap your face" goes.
-2. My page moves under Pages.
-3. Pages loses its word.
-4. The faces get smaller.
-5. Only whoever is here stays in the row; everyone else is under Who.
-6. Talk to me and Read to me move under Pages.
-7. The page links lose their words.
+1. "Tap your face" goes.
+2. The faces get smaller, and the pill of whoever is signed in keeps only
+   their face (its name is still read out).
+3. The other faces go under Who; the pill stays.
+4. Talk to me and Read to me, when the screen has them, move under More.
+5. The page links lose their words, and so does More, which is drawn as a tab: its dots with the word under them.
+
+Talk to me and Read to me are icons at every width, and are drawn only when
+the screen gives the dock something for them to do. More is the last tab in
+the list, after the modules and the boards a parent made. It is there only
+while something is under it, and the room it takes is kept before any link
+is shown.
 
 The voice buttons rank above the faces: they stay in the row as icons until
 the faces are already under Who and there is still no room.
 
-The page links that still do not fit move under Pages at every step.
+The page links that still do not fit move under More at every step.
 */
 export const DOCK_STEPS = {
-  quietVoice: 1,
-  myPageInPages: 2,
-  quietPages: 3,
-  smallerFaces: 4,
-  facesInWho: 5,
-  voiceInPages: 6,
-  quietLinks: 7,
+  quietHint: 1,
+  smallerFaces: 2,
+  facesInWho: 3,
+  voiceInMore: 4,
+  quietLinks: 5,
 } as const;
 
 /**
-The last step: past it, whatever does not fit is under Pages.
+The last step: past it, whatever does not fit is under More.
 */
 export const DOCK_LAST_STEP = DOCK_STEPS.quietLinks;
 

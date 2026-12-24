@@ -1,0 +1,62 @@
+/* The list takes the room its tile has left: the clipped rows, then the line under them. */
+.list {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 0;
+  min-height: 0;
+  min-width: 0;
+  gap: var(--mantine-spacing-xs);
+}
+
+/* A row sizes itself by the room the list has (a container), not by the screen. */
+.rows,
+.cards {
+  container-type: inline-size;
+}
+
+/* One row under another. */
+.rows {
+  display: flex;
+  flex-direction: column;
+  gap: var(--mantine-spacing-xs);
+}
+
+.rows[data-tight] {
+  gap: 0;
+}
+
+/* Cards side by side, as many across as fit. */
+.cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 14em), 1fr));
+  gap: var(--mantine-spacing-sm);
+}
+
+/* Posters, packed from the left at their own width, never stretched across the row. */
+.cards[data-poster] {
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 9em), 12em));
+  justify-content: start;
+}
+
+/* Narrow cards, a picture with a title: two across on a phone. */
+.cards[data-narrow] {
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 9em), 1fr));
+}
+
+/* Cards in pairs: two across while each has 10em, else one. */
+.cards[data-pair] {
+  grid-template-columns: repeat(
+    auto-fill,
+    minmax(min(100%, max(10em, calc((100% - var(--mantine-spacing-sm)) / 2))), 1fr)
+  );
+}
+
+/*
+The rows are as tall as the rows shown, so the line sits under the last row,
+not at the list's foot. They still shrink to the room the list has, so the
+fit measures the same room. Room left over goes under the line.
+*/
+.list > .rows,
+.list > .cards {
+  flex: 0 1 auto;
+}

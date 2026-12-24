@@ -1,7 +1,7 @@
 // Command mock serves a stand-in for an outside system, made-up data only,
 // so the dashboard can be run and looked at without an account anywhere.
 //
-//	mock <ynab|google|immich|all> [-addr 127.0.0.1:8501]
+//	mock <ynab|google|immich|seerr|mealie|homeassistant|strava|all> [-addr 127.0.0.1:8501]
 //
 // Each stand-in is a package under internal/mock and one line in standIns.
 // Their addresses do not overlap, so "all" serves them on one port, which is
@@ -23,23 +23,31 @@ import (
 	"time"
 
 	"github.com/coltoneshaw/homedashboard/internal/mock/google"
+	"github.com/coltoneshaw/homedashboard/internal/mock/homeassistant"
 	"github.com/coltoneshaw/homedashboard/internal/mock/immich"
+	"github.com/coltoneshaw/homedashboard/internal/mock/mealie"
+	"github.com/coltoneshaw/homedashboard/internal/mock/seerr"
+	"github.com/coltoneshaw/homedashboard/internal/mock/strava"
 	"github.com/coltoneshaw/homedashboard/internal/mock/ynab"
 )
 
 // standIns are the systems that can be stood in for, by name. Each is given
 // the clock its data runs up to.
 var standIns = map[string]func(now func() time.Time) http.Handler{
-	"ynab":   ynab.New,
-	"google": google.New,
-	"immich": immich.New,
-	"all":    both,
+	"ynab":          ynab.New,
+	"google":        google.New,
+	"immich":        immich.New,
+	"seerr":         seerr.New,
+	"mealie":        mealie.New,
+	"homeassistant": homeassistant.New,
+	"strava":        strava.New,
+	"all":           both,
 }
 
 // both serves every stand-in on one address, each on the paths its own system
 // uses.
 func both(now func() time.Time) http.Handler {
-	y, g, i := ynab.New(now), google.New(now), immich.New(now)
+	y, g, i, m, me, ha, st := ynab.New(now), google.New(now), immich.New(now), seerr.New(now), mealie.New(now), homeassistant.New(now), strava.New(now)
 	mux := http.NewServeMux()
 	for _, path := range []string{"/oauth/", "/v1/"} {
 		mux.Handle(path, y)
@@ -48,7 +56,35 @@ func both(now func() time.Time) http.Handler {
 		mux.Handle(path, g)
 	}
 	mux.Handle("/api/", i)
+	// Strava shares /oauth/ with YNAB: its sign-in and token calls are told
+	// apart by the client id they carry. Its API is /api/v3/.
+	mux.Handle("/oauth/authorize", byClient(st, y))
+	mux.Handle("/oauth/token", byClient(st, y))
+	mux.Handle("/api/v3/", st)
+	for _, path := range []string{"/api/v1/", "/imageproxy/"} {
+		mux.Handle(path, m)
+	}
+	// Mealie shares /api/ with Immich: its own paths are the longer ones.
+	for _, path := range []string{"/api/recipes", "/api/recipes/", "/api/users/", "/api/media/"} {
+		mux.Handle(path, me)
+	}
+	// So does Home Assistant, on exact paths.
+	for _, path := range []string{"/api/config", "/api/states", "/api/template", "/api/services/"} {
+		mux.Handle(path, ha)
+	}
 	return mux
+}
+
+// byClient sends a sign-in or a token call to the stand-in whose client id it
+// carries, and everything else to the other.
+func byClient(first, other http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.ParseForm() == nil && r.Form.Get("client_id") == strava.ClientID {
+			first.ServeHTTP(w, r)
+			return
+		}
+		other.ServeHTTP(w, r)
+	})
 }
 
 func main() {

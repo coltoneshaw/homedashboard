@@ -19,7 +19,7 @@ async function settled(page: Page, sheet: Locator) {
 // The Calendar on the seeded household, for the board check at wall, laptop
 // and phone size (each test is shot at all three by ./shots). The seed has
 // an event on both calendars today and one more of the same name at another
-// time, so the Day tile's merged block and the sheet's "Not merged" list are
+// time, so the Day tile's merged block and the sheet's separate-event line are
 // real here.
 
 test("the calendar shows today's merged event and its sheet lists the near miss", async ({
@@ -37,11 +37,10 @@ test("the calendar shows today's merged event and its sheet lists the near miss"
   await expect(merged).toBeVisible();
   await merged.click();
   const sheet = page.getByRole('dialog', { name: 'Pick up Fi' });
-  await expect(sheet.getByText('On calendars')).toBeVisible();
-  await expect(sheet.getByText('Alex, Google')).toBeVisible();
-  await expect(sheet.getByText('Jo, Google')).toBeVisible();
-  await expect(sheet.getByText('Not merged')).toBeVisible();
-  await expect(sheet.getByText(/different time, so two events/)).toBeVisible();
+  await expect(sheet.getByText("On Alex's and Jo's calendars")).toBeVisible();
+  await expect(
+    sheet.getByText("Pick up Fi 5:00 to 6:00 on Jo's calendar is a separate event."),
+  ).toBeVisible();
   await settled(page, sheet);
 });
 
@@ -54,7 +53,7 @@ test('the calendar month shows all seven days inside its tile', async ({ page, a
   await page.goto('/calendar');
   // The month's own box is as wide as its tile; a week too wide for it runs out
   // of it, and the tile cuts that off.
-  const tile = page.locator('.mantine-MonthView-monthView');
+  const tile = page.locator('[data-month-days]');
   await expect(tile).toBeVisible();
   const box = await tile.boundingBox();
   if (!box) throw new Error('the month is not on the page');
@@ -88,3 +87,36 @@ test('the rolling month is named, ranged and always has its navigation', async (
   // Five weeks always cross a month: its name is over the 1st.
   await expect(page.getByText(/^(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)$/)).toBeVisible();
 });
+
+// jsdom has no layout, so only a browser can show the full sheet keeping its
+// height: the month and the day columns each get real room (collapsed, they
+// were under 100 px), not a sliver.
+for (const size of [
+  { name: 'laptop', width: 1440, height: 900 },
+  { name: 'phone', width: 390, height: 844 },
+]) {
+  test(`the full calendar sheet gives the day and the month their height at ${size.name} size`, async ({
+    page,
+    asParent,
+  }, info) => {
+    test.skip(info.project.name !== 'wall', 'the sizes are set in the test itself');
+    expect(asParent).toBeUndefined();
+    const saved = await page.request.put('/api/v1/modules/calendar/settings', {
+      data: { settings: { monthView: 'calendar' } },
+    });
+    expect(saved.ok()).toBe(true);
+    await page.setViewportSize({ width: size.width, height: size.height });
+    await page.goto('/calendar');
+    await page.getByRole('button', { name: "Open Everyone's day full screen" }).first().click();
+    const sheet = page.getByRole('dialog', { name: 'Calendar' });
+    await settled(page, sheet);
+    for (const [what, part] of [
+      ['the month', sheet.locator('[data-month-days]')],
+      ['the day', sheet.locator('[data-person]').first()],
+    ] as const) {
+      await expect(part).toBeVisible();
+      const box = await part.boundingBox();
+      expect(box?.height ?? 0, `${what} has room in the sheet`).toBeGreaterThan(200);
+    }
+  });
+}

@@ -157,6 +157,10 @@ export const surfaces = {
     text: '#1d1d27',
     dimmed: '#4a4a5a',
     border: '#1d1d27',
+    /**
+    A finished thing: a gray surface and its text, lighter than an open one and still readable.
+    */
+    done: { surface: '#e6e5ee', text: '#55556a' },
   },
   dark: {
     ground: '#15141b',
@@ -167,7 +171,15 @@ export const surfaces = {
     border: '#0b0b10',
     contrast: '#0b0b10',
     shadow: '#0b0b10',
+    done: { surface: '#3b3a48', text: '#c8c5d8' },
   },
+  /**
+  Words in the attention tone. The coral used for dots and badges is too pale
+  to read as text, so words use a deeper one: `light` on the page and a card,
+  `onFill` on yellow and a person's color, `onNight` on a dark surface (and
+  `dark` is the dark scheme's page and card). Each clears 4.5 to 1 on what it sits on.
+  */
+  attention: { light: coral[8], dark: coral[3], onFill: coral[9], onNight: coral[3] },
   /**
   Text on a person color, yellow or coral is ink in both schemes.
   */
@@ -203,7 +215,7 @@ export const headingPx = { h1: 56, h2: 36, h3: 26, h4: 20, h5: 16, h6: 14 } as c
 /**
 Type sizes in px for a phone 390 wide, by role (itemName: a widget's title or a list row's name). Below the phone breakpoint the shared
 text parts draw these instead of the sizes above. Moving a role is one edit, here.
-The owner, 22 December: phone text was too big.
+The owner, December 22: phone text was too big.
 */
 export const phoneTypePx = {
   pageTitle: 24,
@@ -226,6 +238,22 @@ The smallest a thing a thumb must hit may be, on any screen, and the
 thickness of the ring that shows where the keyboard is.
 */
 export const touchPx = 44;
+/**
+What a thing a mouse presses may be at the least, on a screen that is not a touch screen.
+*/
+export const pressPx = 32;
+/**
+The shortest a board's row may be on a window it fits into (12.5rem at the phone
+scale): every tile's smallest size draws whole at this height, and a tile
+three rows tall still fits whole on a 1280x800 laptop. A board whose rows
+would be shorter scrolls a whole row at a time instead.
+*/
+export const boardRowLeastPx = 200;
+/**
+How wide a form's repeated row is before its fields go two across and then all across, measured
+on the row itself (a container), not the screen: a row in a narrow column stays one field wide.
+*/
+export const formRowWide = { two: '24rem', all: '40rem' } as const;
 export const focusRingPx = 3;
 export const shadowPx = { sm: 3, md: 6 } as const;
 
@@ -289,7 +317,7 @@ The root font size on the wall surface: 16px on a phone, 23px at 2560 wide, capp
 /**
 The thickest a progress bar, its track or a segment is drawn, and the tallest a
 "today" mark is. Real px, not rem: the wall raises the root font size, so a rem cap
-would grow there. Alex, 22 December: the bars were far too heavy.
+would grow there. Alex, December 22: the bars were far too heavy.
 */
 export const barMaxPx = 6;
 export const todayMarkMaxPx = 12;
@@ -304,7 +332,7 @@ How much a dark glass card blurs the photo behind it.
 export const glassBlurPx = 14;
 /**
 The heavy weight of a progress bar, for a screen where the bar is the picture, like
-a kid's spending pace (Colton, 22 December). A part asks for it with `weight="thick"`;
+a kid's spending pace (the owner, December 22). A part asks for it with `weight="thick"`;
 the 6px cap stays the default.
 */
 export const barThickPx = 14;

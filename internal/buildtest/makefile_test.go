@@ -31,7 +31,10 @@ func runMake(t *testing.T, extraEnv []string, args ...string) (string, error) {
 	for _, kv := range os.Environ() {
 		name, _, _ := strings.Cut(kv, "=")
 		switch name {
-		case "WORKER", "SMOKE_PROJECT", "SMOKE_PORT", "SMOKE_MOCK_PORT", "DATABASE_URL", "DEV_DB", "TEST_DB_PROJECT", "HOUSEHOLD_OK", "SEED_ARGS", "APP", "MAKEFLAGS", "GNUMAKEFLAGS", "MFLAGS", "MAKELEVEL":
+		case "WORKER", "SMOKE_PROJECT", "SMOKE_PORT", "SMOKE_MOCK_PORT", "DATABASE_URL", "DEV_DB", "HOUSEHOLD_OK", "SEED_ARGS", "APP", "MAKEFLAGS", "GNUMAKEFLAGS", "MFLAGS", "MAKELEVEL", "LISTEN_ADDR", "VITE_PORT", "DB_PORT":
+			continue
+		}
+		if strings.HasPrefix(name, "MOCK_") || strings.HasPrefix(name, "E2E_") || strings.HasPrefix(name, "TEST_DB_") || strings.HasPrefix(name, "TEST_DATABASE_") {
 			continue
 		}
 		env = append(env, kv)

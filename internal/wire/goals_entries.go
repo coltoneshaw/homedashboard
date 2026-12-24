@@ -16,12 +16,21 @@ type GoalEntry struct {
 	Note     string `json:"note"`
 	// Detail is what the goal's type keeps beside the value: reps, minutes.
 	Detail json.RawMessage `json:"detail"`
-	// Origin is where it was logged: by hand, from the to-do list, or at the
-	// weekly reset.
-	Origin string `json:"origin" enum:"hand,todo,reset" tstype:"'hand' | 'todo' | 'reset'"`
+	// Origin is where it was logged: by hand, from the to-do list, at the
+	// weekly reset, or copied from the module the goal follows.
+	Origin string `json:"origin" enum:"hand,todo,reset,source" tstype:"'hand' | 'todo' | 'reset' | 'source'"`
+	// IsSuperseded is true for an entry logged by hand that an entry from
+	// the module took the place of. It is voided too.
+	IsSuperseded bool `json:"isSuperseded,omitempty"`
+	// IsPossibleDuplicate is true for a live entry logged by hand on a day
+	// the module already gave an entry for, on the same number.
+	IsPossibleDuplicate bool `json:"isPossibleDuplicate,omitempty"`
 	// IsVoided is true for an entry that was removed. It is listed, and not
 	// counted.
 	IsVoided bool `json:"isVoided"`
+	// VoidedByID is who took it back; left out unless the entry is voided
+	// and a person did it (an older entry, a token or the wall has none).
+	VoidedByID *int64 `json:"voidedById,omitempty"`
 	// EnteredAt is when it was logged. On is the day it counts for; this is
 	// the moment it was typed in.
 	EnteredAt string `json:"enteredAt" format:"date-time"`

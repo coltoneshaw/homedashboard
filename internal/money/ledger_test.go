@@ -3,6 +3,8 @@ package money_test
 import (
 	"context"
 	"net/http"
+	"slices"
+	"strings"
 	"testing"
 
 	"github.com/coltoneshaw/homedashboard/internal/apitest"
@@ -75,8 +77,20 @@ func TestGroupsAddUpOnlyWhatTheReaderSees(t *testing.T) {
 			name:   "a child given his own category",
 			rules:  []rule{{"money.category.c-pocket", wire.VisibilityInput{Audience: "people"}}},
 			reader: func(env *apitest.Env) *apitest.Client { return env.AsPerson(t, env.Person(t, "Fi").ID) },
-			// Nothing of the family's budget, not even a group or the whole
-			// as the child's one category adds up to: that is the child's own.
+			// The group is still the parents', so it has no row; the whole
+			// is over what the child may see.
+			total: &group{"money.budget", 25, 1},
+		},
+		{
+			name: "a child given his own category and its group",
+			rules: []rule{
+				{"money.category.c-pocket", wire.VisibilityInput{Audience: "people"}},
+				{"money.group.g-kids", wire.VisibilityInput{Audience: "people"}},
+			},
+			reader: func(env *apitest.Env) *apitest.Client { return env.AsPerson(t, env.Person(t, "Fi").ID) },
+			// The group and the whole are over what the child may see.
+			groups: []group{{"money.group.g-kids", 25, 1}},
+			total:  &group{"money.budget", 25, 1},
 		},
 		{
 			name: "the wall, a group given but one category in it held back",
@@ -169,99 +183,195 @@ func keepLedger(t *testing.T, env *apitest.Env) {
 
 // What is coming and what waits for a parent are the thing "Transactions
 // and bills": the parents' until one of them gives it, and a category given
-// to a child does not open it.
+// to a child does not open it. Every reader is a row under each rule, in a
+// world of its own. A reader who may not see it is sent no items and no
+// counts at all, and told there is more for the parents, so a screen never
+// says nothing is coming when it is only not theirs to see.
 func TestTheLedgerIsSentOnlyToWhoMaySeeIt(t *testing.T) {
 	t.Parallel()
+	readers := []string{"a parent", "Fi", "Wren", "the wall", "a locked wall", "a reading token", "a writing token"}
 	for _, tc := range []struct {
-		name   string
-		rules  []rule
-		reader func(env *apitest.Env) *apitest.Client
-		sees   bool
-		// blank says the reader is not told the category, which is not theirs.
-		blank bool
+		name  string
+		rules []rule
+		// sees are the readers sent the ledger.
+		sees []string
+		// named are the readers also told the category of what is
+		// scheduled; the rest are sent it blank.
+		named []string
 	}{
-		{name: "a parent", reader: func(env *apitest.Env) *apitest.Client { return env.AsParent(t) }, sees: true},
-		{name: "the wall", reader: func(env *apitest.Env) *apitest.Client { return env.AsDevice(t) }},
-		{name: "a child", reader: func(env *apitest.Env) *apitest.Client { return env.AsPerson(t, env.Person(t, "Fi").ID) }},
-		{name: "a token that only reads", reader: func(env *apitest.Env) *apitest.Client { return env.AsService(t, "read") }},
+		{name: "no rule", sees: []string{"a parent"}, named: []string{"a parent"}},
 		{
-			name:   "a child given the whole budget",
-			rules:  []rule{{"money.budget", wire.VisibilityInput{Audience: "everyone"}}},
-			reader: func(env *apitest.Env) *apitest.Client { return env.AsPerson(t, env.Person(t, "Fi").ID) },
+			name:  "the whole budget for everyone",
+			rules: []rule{{"money.budget", wire.VisibilityInput{Audience: "everyone"}}},
+			sees:  []string{"a parent"}, named: []string{"a parent"},
 		},
 		{
-			name:   "a child given the transactions and bills",
-			rules:  []rule{{"money.ledger", wire.VisibilityInput{Audience: "people"}}},
-			reader: func(env *apitest.Env) *apitest.Client { return env.AsPerson(t, env.Person(t, "Fi").ID) },
-			sees:   true,
-			blank:  true,
+			name:  "the ledger for Fi",
+			rules: []rule{{"money.ledger", wire.VisibilityInput{Audience: "people"}}},
+			sees:  []string{"a parent", "Fi"}, named: []string{"a parent"},
 		},
 		{
-			name: "a child given the bills and the category",
+			name: "the ledger and the category for Fi",
 			rules: []rule{
 				{"money.ledger", wire.VisibilityInput{Audience: "people"}},
 				{"money.category.c-home", wire.VisibilityInput{Audience: "people"}},
 			},
-			reader: func(env *apitest.Env) *apitest.Client { return env.AsPerson(t, env.Person(t, "Fi").ID) },
-			sees:   true,
+			sees: []string{"a parent", "Fi"}, named: []string{"a parent", "Fi"},
 		},
 		{
-			name:   "the wall, given the bills but not the category",
-			rules:  []rule{{"money.ledger", wire.VisibilityInput{Audience: "everyone"}}},
-			reader: func(env *apitest.Env) *apitest.Client { return env.AsDevice(t) },
-			sees:   true,
-			blank:  true,
+			name:  "the ledger for everyone",
+			rules: []rule{{"money.ledger", wire.VisibilityInput{Audience: "everyone"}}},
+			sees:  readers, named: []string{"a parent"},
 		},
 		{
-			name: "the wall, given the bills and the category",
+			name: "the ledger and the category for everyone",
 			rules: []rule{
 				{"money.ledger", wire.VisibilityInput{Audience: "everyone"}},
 				{"money.category.c-home", wire.VisibilityInput{Audience: "everyone"}},
 			},
-			reader: func(env *apitest.Env) *apitest.Client { return env.AsDevice(t) },
-			sees:   true,
+			sees: readers, named: readers,
 		},
 		{
-			name:   "another child, when it was given to one",
-			rules:  []rule{{"money.ledger", wire.VisibilityInput{Audience: "people"}}},
-			reader: func(env *apitest.Env) *apitest.Client { return env.AsPerson(t, env.Person(t, "Wren").ID) },
+			name:  "the ledger for the parents",
+			rules: []rule{{"money.ledger", wire.VisibilityInput{Audience: "parents"}}},
+			sees:  []string{"a parent"}, named: []string{"a parent"},
 		},
 	} {
-		t.Run(tc.name, func(t *testing.T) {
-			t.Parallel()
-			env := moduletest.New(t)
-			keepLedger(t, env)
-			for _, r := range tc.rules {
-				if r.in.Audience == "people" {
-					r.in.PersonIDs = []int64{env.Person(t, "Fi").ID}
+		for _, reader := range readers {
+			t.Run(tc.name+", "+reader, func(t *testing.T) {
+				t.Parallel()
+				env := moduletest.New(t)
+				keepLedger(t, env)
+				for _, r := range tc.rules {
+					if r.in.Audience == "people" {
+						r.in.PersonIDs = []int64{env.Person(t, "Fi").ID}
+					}
+					apitest.WantStatus(t, apitest.Do(t, env.AsParent(t), http.MethodPut, "/api/v1/visibility/"+r.thing, r.in), http.StatusOK)
 				}
-				apitest.WantStatus(t, apitest.Do(t, env.AsParent(t), http.MethodPut, "/api/v1/visibility/"+r.thing, r.in), http.StatusOK)
-			}
-			reader := tc.reader(env)
-			coming := apitest.Decode[wire.MoneyComing](t, apitest.Do(t, reader, http.MethodGet, "/api/v1/money/coming", nil))
-			review := apitest.Decode[wire.MoneyReview](t, apitest.Do(t, reader, http.MethodGet, "/api/v1/money/review", nil))
-			if !tc.sees {
-				if len(coming.Items) != 0 || review != (wire.MoneyReview{}) {
-					t.Fatalf("sent what it may not see: %+v, %+v", coming, review)
+				c := readerOf(t, env, reader)
+				comingRaw, coming := decodeRaw[wire.MoneyComing](t, apitest.Do(t, c, http.MethodGet, "/api/v1/money/coming", nil))
+				reviewRaw, review := decodeRaw[wire.MoneyReview](t, apitest.Do(t, c, http.MethodGet, "/api/v1/money/review", nil))
+				if !slices.Contains(tc.sees, reader) {
+					if strings.Contains(comingRaw, `"items"`) || !coming.IsMoreForParents || coming.Until == "" {
+						t.Fatalf("coming, for a reader who may not see it: %s", comingRaw)
+					}
+					if review != (wire.MoneyReview{IsMoreForParents: true}) || strings.Contains(reviewRaw, `"unapproved"`) {
+						t.Fatalf("review, for a reader who may not see it: %s", reviewRaw)
+					}
+					return
 				}
-				return
-			}
-			// The two weeks ahead, soonest first, split once; never the one
-			// three weeks out, never an amount.
-			if coming.Until != dates.Of(apitest.Now).AddDays(13).String() || len(coming.Items) != 2 ||
-				coming.Items[0].Payee != "Work" || !coming.Items[0].IsIncome || coming.Items[0].Every != "every_other_week" ||
-				coming.Items[1].Payee != "Rent" || coming.Items[1].IsIncome || coming.Items[1].Category != map[bool]string{false: "Home", true: ""}[tc.blank] {
-				t.Fatalf("coming: %+v", coming)
-			}
-			if review.Unapproved != 1 || review.Uncategorized != 2 || review.App != "YNAB" ||
-				review.LinkLabel != "Open in YNAB" || review.Link != "https://app.ynab.com/family/budget" {
-				t.Fatalf("review: %+v", review)
-			}
-		})
+				named := slices.Contains(tc.named, reader)
+				// The two weeks ahead, soonest first, split once; never the
+				// one three weeks out, never an amount. A category kept back
+				// is more for the parents.
+				if coming.Items == nil || coming.Until != dates.Of(apitest.Now).AddDays(13).String() || len(*coming.Items) != 2 ||
+					coming.IsMoreForParents == named {
+					t.Fatalf("coming: %s", comingRaw)
+				}
+				items := *coming.Items
+				if items[0].Payee != "Work" || !items[0].IsIncome || items[0].Every != "every_other_week" || items[0].Category != "" ||
+					items[1].Payee != "Rent" || items[1].IsIncome || items[1].Category != map[bool]string{true: "Home", false: ""}[named] {
+					t.Fatalf("coming: %s", comingRaw)
+				}
+				if review.Unapproved == nil || *review.Unapproved != 1 || review.Uncategorized == nil || *review.Uncategorized != 2 ||
+					review.App != "YNAB" || review.LinkLabel != "Open in YNAB" || review.Link != "https://app.ynab.com/family/budget" ||
+					review.IsMoreForParents {
+					t.Fatalf("review: %s", reviewRaw)
+				}
+			})
+		}
 	}
 	// Nobody signed in is refused outright.
 	env := moduletest.New(t)
 	for _, path := range []string{"/api/v1/money/coming", "/api/v1/money/review"} {
 		apitest.WantStatus(t, apitest.Do(t, env.Anonymous(), http.MethodGet, path, nil), http.StatusUnauthorized)
+	}
+}
+
+// Whoever may see the ledger, the wall is sent it only when a kid is, and a
+// kid only when a parent is.
+func TestTheLedgerGoesWallWithinKidWithinParent(t *testing.T) {
+	t.Parallel()
+	for _, audience := range []string{"none", "parents", "people", "everyone"} {
+		t.Run(audience, func(t *testing.T) {
+			t.Parallel()
+			env := moduletest.New(t)
+			keepLedger(t, env)
+			if audience != "none" {
+				in := wire.VisibilityInput{Audience: audience}
+				if audience == "people" {
+					in.PersonIDs = []int64{env.Person(t, "Fi").ID}
+				}
+				apitest.WantStatus(t, apitest.Do(t, env.AsParent(t), http.MethodPut, "/api/v1/visibility/money.ledger", in), http.StatusOK)
+			}
+			has := func(reader string) bool {
+				c := readerOf(t, env, reader)
+				coming := apitest.Decode[wire.MoneyComing](t, apitest.Do(t, c, http.MethodGet, "/api/v1/money/coming", nil))
+				review := apitest.Decode[wire.MoneyReview](t, apitest.Do(t, c, http.MethodGet, "/api/v1/money/review", nil))
+				if (coming.Items != nil) != (review.Unapproved != nil) {
+					t.Fatalf("%s is sent one half of the ledger: %+v, %+v", reader, coming, review)
+				}
+				return coming.Items != nil
+			}
+			wall, kid, parent := has("the wall"), has("Fi"), has("a parent")
+			if (wall && !kid) || (kid && !parent) || !parent {
+				t.Fatalf("wall %v, kid %v, parent %v", wall, kid, parent)
+			}
+		})
+	}
+}
+
+// The budget tells a reader when a category was left out for them, so an
+// empty or short list is not taken for the whole budget; a budget with
+// nothing in it says nothing is kept back. Every reader is a row under
+// each rule, in a world of its own.
+func TestTheBudgetSaysWhenThereIsMoreForTheParents(t *testing.T) {
+	t.Parallel()
+	readers := []string{"a parent", "Fi", "Wren", "the wall", "a locked wall", "a reading token", "a writing token"}
+	for _, tc := range []struct {
+		name  string
+		empty bool
+		rules []rule
+		// more are the readers told there is more; count is how many
+		// categories each reader is sent, by reader (the five that have
+		// something to show this month).
+		more  []string
+		count map[string]int
+	}{
+		{name: "nothing in the budget", empty: true, count: map[string]int{}},
+		{
+			name: "no rule", more: readers[1:],
+			count: map[string]int{"a parent": 5},
+		},
+		{
+			name:  "Fi's pocket money for Fi",
+			rules: []rule{{"money.category.c-pocket", wire.VisibilityInput{Audience: "people"}}},
+			more:  readers[1:], count: map[string]int{"a parent": 5, "Fi": 1},
+		},
+		{
+			name:  "the whole budget for everyone",
+			rules: []rule{{"money.budget", wire.VisibilityInput{Audience: "everyone"}}},
+			count: map[string]int{"a parent": 5, "Fi": 5, "Wren": 5, "the wall": 5, "a locked wall": 5, "a reading token": 5, "a writing token": 5},
+		},
+	} {
+		for _, reader := range readers {
+			t.Run(tc.name+", "+reader, func(t *testing.T) {
+				t.Parallel()
+				env := moduletest.New(t)
+				if !tc.empty {
+					keepBudget(t, env)
+				}
+				for _, r := range tc.rules {
+					if r.in.Audience == "people" {
+						r.in.PersonIDs = []int64{env.Person(t, "Fi").ID}
+					}
+					apitest.WantStatus(t, apitest.Do(t, env.AsParent(t), http.MethodPut, "/api/v1/visibility/"+r.thing, r.in), http.StatusOK)
+				}
+				raw, got := decodeRaw[wire.MoneyBudget](t, apitest.Do(t, readerOf(t, env, reader), http.MethodGet, "/api/v1/money/budget", nil))
+				if got.IsMoreForParents != slices.Contains(tc.more, reader) || len(got.Categories) != tc.count[reader] {
+					t.Fatalf("%s: %s", reader, raw)
+				}
+			})
+		}
 	}
 }

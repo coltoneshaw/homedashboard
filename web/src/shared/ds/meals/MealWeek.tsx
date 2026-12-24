@@ -1,4 +1,4 @@
-import { Box, Group, Stack, UnstyledButton } from '@mantine/core';
+import { Box, Group, Stack, UnstyledButton, VisuallyHidden } from '@mantine/core';
 import { Button } from '../base/Button';
 import { Panel } from '../base/Panel';
 import { Text } from '../base/Text';
@@ -8,6 +8,7 @@ import { MoreLine } from '../layout/MoreLine';
 import { useFitting } from '../layout/useFitting';
 import { Tile } from '../layout/Tile';
 import classes from '../layout/fit.module.css';
+import press from '../internal/press.module.css';
 
 interface MealDay {
   date: string;
@@ -67,7 +68,7 @@ export function MealWeek({ days, onPlanDay, onOpen, onPlan }: MealWeekProperties
                   {day.weekday}
                 </Title>
                 <Text kind="strong" flex={1} miw={0} {...(dinner ? {} : { c: 'dimmed' })}>
-                  {dinner?.title ?? 'Not planned yet'}
+                  {dinner?.title ?? 'Not planned'}
                 </Text>
               </Group>
             </Panel>
@@ -75,14 +76,13 @@ export function MealWeek({ days, onPlanDay, onOpen, onPlan }: MealWeekProperties
           return onPlanDay && (!dinner || day.canChange) ? (
             <UnstyledButton
               key={day.date}
-              aria-label={
-                dinner ? `Change the dinner for ${day.weekday}` : `Plan a dinner for ${day.weekday}`
-              }
               onClick={() => {
                 onPlanDay(day.date);
               }}
             >
               {row}
+              {/* The name is what is on screen, then what a tap does. */}
+              <VisuallyHidden>{dinner ? ' Change the dinner' : ' Plan a dinner'}</VisuallyHidden>
             </UnstyledButton>
           ) : (
             <Box key={day.date}>{row}</Box>
@@ -94,7 +94,7 @@ export function MealWeek({ days, onPlanDay, onOpen, onPlan }: MealWeekProperties
       </Stack>
       {onPlan ? (
         <Group mt="auto">
-          <Button kind="quiet" size="sm" onClick={onPlan}>
+          <Button kind="quiet" size="sm" className={pick(press, 'tall')} onClick={onPlan}>
             Plan meals
           </Button>
         </Group>

@@ -253,19 +253,22 @@ func TestTheExampleModuleReadsAnOutsideSystem(t *testing.T) {
 	if got := find(t, env); got.State != "needs_setup" || len(got.MissingEnv) != 0 {
 		t.Fatalf("with a token and no address: %+v", got)
 	}
-	set := apitest.Do(t, env.AsParent(t), http.MethodPut, "/api/v1/integrations/"+example.Almanac,
+	set := apitest.Do(t, env.AsParentWithPIN(t), http.MethodPut, "/api/v1/integrations/"+example.Almanac,
 		wire.IntegrationInput{Settings: map[string]string{"url": almanac.URL}})
 	apitest.WantStatus(t, set, http.StatusOK)
-	if got := apitest.Decode[wire.Integration](t, set); got.State != "ready" || got.Fields[0].Value != almanac.URL {
+	if got := apitest.Decode[wire.Integration](t, set); got.State != "connected" || got.Fields[0].Value != almanac.URL {
+		// The token is in the environment, so the save's own check proved it.
 		t.Fatalf("after setting the address: %+v", got)
 	}
 	// A setting it never declared is refused, and so is the wall.
-	apitest.WantStatus(t, apitest.Do(t, env.AsParent(t), http.MethodPut, "/api/v1/integrations/"+example.Almanac,
+	apitest.WantStatus(t, apitest.Do(t, env.AsParentWithPIN(t), http.MethodPut, "/api/v1/integrations/"+example.Almanac,
 		wire.IntegrationInput{Settings: map[string]string{"token": "sesame"}}), http.StatusUnprocessableEntity)
 	apitest.WantStatus(t, apitest.Do(t, env.AsDevice(t), http.MethodPut, "/api/v1/integrations/"+example.Almanac,
 		wire.IntegrationInput{Settings: map[string]string{"url": almanac.URL}}), http.StatusForbidden)
 
-	// The sync reads the tip, and Admin says it is connected.
+	// The save's own check was a moment ago, so the job is not due: the sync
+	// reads the tip once its pace has passed, and Admin says it is connected.
+	env.Clock.Advance(7 * time.Hour)
 	if err := sync(t, env); err != nil {
 		t.Fatal(err)
 	}
@@ -305,6 +308,18 @@ func TestTheExampleModuleReadsAnOutsideSystem(t *testing.T) {
 	if up := notices(); len(up) != 1 || up[0].Type != "admin.integration" || up[0].Subject != example.Almanac ||
 		up[0].Title != "Almanac is not answering" {
 		t.Fatalf("notices while it is down: %+v", up)
+	}
+	// Only a parent is told: the bare wall and a kid read no admin.integration.
+	for name, reader := range map[string]*apitest.Client{
+		"bare wall": env.AsDevice(t),
+		"kid":       env.AsPerson(t, env.Person(t, "Fi").ID),
+	} {
+		resp := apitest.Do(t, reader, http.MethodGet, "/api/v1/notices", nil)
+		for _, n := range apitest.Decode[wire.NoticeList](t, resp).Notices {
+			if n.Type == "admin.integration" {
+				t.Fatalf("%s was told %+v while the almanac is down", name, n)
+			}
+		}
 	}
 	for _, text := range []string{failing.Failure, notices()[0].Detail} {
 		if strings.Contains(text, "sesame") || strings.Contains(text, almanac.URL) {
@@ -356,15 +371,18 @@ func TestTheExampleModuleReadsAnOutsideSystem(t *testing.T) {
 			}
 		}
 	}
-	// A parent asked for the two newest, from a screen; the job made the rest.
+	// A parent asked for the two newest, from a screen; the job made the
+	// rest, and the oldest is the check the save of the address ran.
 	if !slices.Equal(said, []string{
 		"sync manual person", "check check person", "sync timer system", "sync timer system", "sync timer system",
+		"check check person",
 	}) {
 		t.Fatalf("the log: %v", said)
 	}
 	oldest, failed := all[4], all[2]
-	if oldest.Level != "info" || oldest.Code != "" || oldest.Error != "" || oldest.Fields["fetched"] != "1" ||
-		oldest.Fields["changed"] != "1" || oldest.Caller != "example.sync" || oldest.Source != "sync" ||
+	// The save's check already kept the tip, so this first sync changed nothing.
+	if oldest.Level != "debug" || oldest.Code != "" || oldest.Error != "" || oldest.Fields["fetched"] != "1" ||
+		oldest.Fields["changed"] != "0" || oldest.Caller != "example.sync" || oldest.Source != "sync" ||
 		oldest.IP != "" || oldest.RequestID != "" ||
 		len(oldest.Calls) != 1 || oldest.Calls[0].Status != "200" || !strings.HasPrefix(oldest.Calls[0].Request, "GET 127.0.0.1") ||
 		oldest.ModuleName != "Plants" || oldest.Message != "Read Almanac" {
@@ -387,7 +405,7 @@ func TestTheExampleModuleReadsAnOutsideSystem(t *testing.T) {
 	if got := logs("code=upstream_unreachable"); len(got.Entries) != 2 || !slices.Contains(got.Codes, "upstream_unreachable") {
 		t.Fatalf("by code: %+v", got)
 	}
-	if got := logs("source=sync&kind=check&q=almanac"); len(got.Entries) != 1 || got.Entries[0].Message != "Checked Almanac" {
+	if got := logs("source=sync&kind=check&q=almanac"); len(got.Entries) != 2 || got.Entries[0].Message != "Checked Almanac" {
 		t.Fatalf("the checks that worked: %+v", got)
 	}
 	if got := logs("source=sync&level=debug,info,warn,error&limit=2"); len(got.Entries) != 2 || !got.HasMore {
@@ -446,24 +464,24 @@ func TestTheExampleModuleReadsAnOutsideSystem(t *testing.T) {
 		t.Fatal(err)
 	}
 	lines := strings.Split(strings.TrimSpace(string(raw)), "\n")
-	if len(lines) != 5 {
-		t.Fatalf("%d lines exported, want 5:\n%s", len(lines), raw)
+	if len(lines) != 6 {
+		t.Fatalf("%d lines exported, want 6 (the first is the check the save ran):\n%s", len(lines), raw)
 	}
 	var oldestLine, failedLine wire.LogEntry
-	if err := json.Unmarshal([]byte(lines[0]), &oldestLine); err != nil {
+	if err := json.Unmarshal([]byte(lines[1]), &oldestLine); err != nil {
 		t.Fatal(err)
 	}
-	if err := json.Unmarshal([]byte(lines[2]), &failedLine); err != nil {
+	if err := json.Unmarshal([]byte(lines[3]), &failedLine); err != nil {
 		t.Fatal(err)
 	}
-	if oldestLine.ID != oldest.ID || oldestLine.Level != "info" || oldestLine.Message != "Read Almanac" ||
+	if oldestLine.ID != oldest.ID || oldestLine.Level != "debug" || oldestLine.Message != "Read Almanac" ||
 		oldestLine.Caller != "example.sync" || oldestLine.Time.IsZero() || oldestLine.Fields["fetched"] != "1" ||
 		len(oldestLine.Calls) != 1 || oldestLine.Actor.Kind != "system" {
-		t.Fatalf("the oldest line: %s", lines[0])
+		t.Fatalf("the oldest line: %s", lines[1])
 	}
 	if failedLine.Level != "error" || failedLine.Code != "upstream_unreachable" || failedLine.Calls[0].Status != "502" ||
 		!strings.Contains(failedLine.Error, "answered 502") {
-		t.Fatalf("a failed line: %s", lines[2])
+		t.Fatalf("a failed line: %s", lines[3])
 	}
 	if strings.Contains(string(raw), "sesame") {
 		t.Fatal("the export carries the secret")
@@ -494,7 +512,7 @@ func TestTheExampleModuleReadsAnOutsideSystem(t *testing.T) {
 		apitest.WantStatus(t, apitest.Do(t, env.AsParent(t), call[0], "/api/v1/integrations/"+example.Almanac+call[1], nil),
 			http.StatusNotFound)
 	}
-	apitest.WantStatus(t, apitest.Do(t, env.AsParent(t), http.MethodPut, "/api/v1/integrations/"+example.Almanac,
+	apitest.WantStatus(t, apitest.Do(t, env.AsParentWithPIN(t), http.MethodPut, "/api/v1/integrations/"+example.Almanac,
 		wire.IntegrationInput{Settings: map[string]string{"url": almanac.URL}}), http.StatusNotFound)
 	before = asked.Load()
 	env.Clock.Advance(7 * time.Hour)

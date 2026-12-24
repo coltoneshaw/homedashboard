@@ -1,15 +1,26 @@
-import { screen, within } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 import type { PersonDetail, PersonInput } from '@/lib/wire';
 import { refuse, renderUi, stubApi } from '@/test/renderUi';
 import { session } from '@/test/wireFixtures';
+import { AdminPage } from './AdminPage';
 import { PeopleAdmin } from './PeopleAdmin';
 
 /**
 A server that keeps the family the way the real one does.
 */
-function familyServer() {
+/**
+How many deletes the family server refuses before it lets one through.
+*/
+const refusals = { delete: 0, pin: 0, save: 0, clear: 0, onlyThem: false };
+
+/**
+The last body a save sent.
+*/
+const last: { saved?: PersonInput } = {};
+
+function familyServer(sam: Partial<PersonDetail> = {}) {
   let people: PersonDetail[] = [
     {
       id: 1,
@@ -45,10 +56,34 @@ function familyServer() {
       active: true,
       boardLocked: false,
     },
+    // A parent who signs in only through the household's sign-in.
+    {
+      id: 4,
+      name: 'Sam',
+      initial: 'S',
+      color: '#ffd8a8',
+      role: 'parent',
+      ssoSubject: 'sam',
+      hasPin: false,
+      sortOrder: 2,
+      active: true,
+      boardLocked: false,
+      ...sam,
+    },
   ];
   const sent: string[] = [];
-  const put = (id: number) => (asked: { body: PersonInput }) => {
+  refusals.delete = 0;
+  refusals.pin = 0;
+  refusals.save = 0;
+  refusals.clear = 0;
+  refusals.onlyThem = false;
+  delete last.saved;
+  const put = (asked: { path: Readonly<Record<string, string>>; body: PersonInput }) => {
+    if (refusals.save > 0) return refuse(409, 'Someone else has that color.');
     const input = asked.body;
+    if (refusals.onlyThem) return refuse(403, `Only ${input.name} can change this.`);
+    last.saved = input;
+    const id = Number(asked.path['id']);
     people = people.map((person) =>
       person.id === id ? { ...person, ...input, boardLocked: input.boardLocked ?? false } : person,
     );
@@ -68,22 +103,31 @@ function familyServer() {
       );
       return made;
     },
-    'PUT /people/{id}': put(3),
+    'PUT /people/{id}': put,
     'PUT /people/{id}/pin': ({ body }) => {
       const { pin } = body;
+      sent.push(`pin ${pin}`);
       if (pin === '1234') {
         return refuse(409, 'Someone else already has that PIN.');
       }
       people = people.map((person) => (person.id === 9 ? { ...person, hasPin: true } : person));
-      sent.push(`pin for 9`);
+
       return new Response(null, { status: 204 });
     },
-    'DELETE /people/{id}/pin': () => {
+    'DELETE /people/{id}/pin': ({ headers }) => {
+      if (refusals.clear === 1) return refuse(409, 'Alex is the last parent with a PIN.');
+      if (refusals.clear === 2 && !headers.has('X-Parent-Pin')) {
+        return refuse(403, 'This needs a parent.', { type: 'parent_needed' });
+      }
       people = people.map((person) => (person.id === 1 ? { ...person, hasPin: false } : person));
       sent.push('no pin for 1');
       return new Response(null, { status: 204 });
     },
     'DELETE /people/{id}': () => {
+      if (refusals.delete > 0) {
+        refusals.delete -= 1;
+        return refuse(409, 'Fi still has chores. Move them first.');
+      }
       people = people.filter((person) => person.id !== 3);
       sent.push('remove 3');
       return new Response(null, { status: 204 });
@@ -99,11 +143,11 @@ describe('PeopleAdmin', () => {
     familyServer();
     renderUi(<PeopleAdmin />, { surface: 'admin' });
     await userEvent.click(await screen.findByRole('button', { name: 'Add a person' }));
-    await userEvent.click(screen.getByRole('textbox', { name: /Color/ }));
     // Alex is sky and Fi is mint; pink and lilac are free.
-    expect(await screen.findByRole('button', { name: '#cbb8ff' })).toBeVisible();
-    expect(screen.queryByRole('button', { name: '#9ec9ff' })).not.toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: '#9be7b8' })).not.toBeInTheDocument();
+    expect(await screen.findByRole('radio', { name: 'Lilac' })).toBeVisible();
+    expect(screen.getByRole('radio', { name: 'Pink' })).toBeVisible();
+    expect(screen.queryByRole('radio', { name: 'Sky' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('radio', { name: 'Mint' })).not.toBeInTheDocument();
   });
 
   it('shows the family the server keeps', async () => {
@@ -125,12 +169,15 @@ describe('PeopleAdmin', () => {
     await userEvent.type(form.getByLabelText(/New PIN/), '1234');
     await userEvent.click(form.getByRole('button', { name: /Add|Save/ }));
 
-    // The person is kept even though their PIN was refused.
-    expect(await screen.findByRole('alert')).toHaveTextContent(
+    // The person is kept even though their PIN was refused, and the form closes.
+    expect(await screen.findByText(/wren was added. Their PIN was not set./)).toHaveTextContent(
       'Someone else already has that PIN.',
     );
     expect(await screen.findByRole('row', { name: /wren/ })).toBeVisible();
-    expect(sent).toEqual(['add wren as kid, W, place 3']);
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(row('wren').getByText('No PIN')).toBeVisible();
+    // Pressing Save again is not possible, so there is one person, not two.
+    expect(sent).toEqual(['add wren as kid, W, place 4', 'pin 1234']);
   });
 
   it("locks a kid's own page, and offers no lock for an adult", async () => {
@@ -149,6 +196,64 @@ describe('PeopleAdmin', () => {
     await userEvent.click(form.getByRole('button', { name: /Save/ }));
     await screen.findByRole('button', { name: 'Edit Fi' });
     expect(sent).toEqual(['lock the page of Fi', 'change Fi']);
+  });
+
+  it("sends back a proxy-only parent's sign-in name and whether they are active", async () => {
+    familyServer();
+    renderUi(<PeopleAdmin />, { surface: 'admin' });
+    await userEvent.click(await screen.findByRole('button', { name: 'Edit Sam' }));
+    const form = within(await screen.findByRole('dialog'));
+    await userEvent.click(form.getByRole('radio', { name: 'Lilac' }));
+    await userEvent.click(form.getByRole('button', { name: /Save/ }));
+    await waitFor(() => {
+      expect(last.saved).toBeDefined();
+    });
+    expect(last.saved).toMatchObject({
+      name: 'Sam',
+      role: 'parent',
+      ssoSubject: 'sam',
+      active: true,
+    });
+    expect(last.saved?.color).not.toBe('#ffd8a8');
+  });
+
+  it('keeps a person inactive and the letter on their face when something else is edited', async () => {
+    familyServer({ active: false, initial: 'SM' });
+    renderUi(<PeopleAdmin />, { surface: 'admin' });
+    await userEvent.click(await screen.findByRole('button', { name: 'Edit Sam' }));
+    const form = within(await screen.findByRole('dialog'));
+    await userEvent.click(form.getByRole('radio', { name: 'Lilac' }));
+    await userEvent.click(form.getByRole('button', { name: /Save/ }));
+    await waitFor(() => {
+      expect(last.saved).toBeDefined();
+    });
+    expect(last.saved).toMatchObject({ active: false, initial: 'SM' });
+  });
+
+  it("makes the letter from the name again when it was the name's own", async () => {
+    familyServer();
+    renderUi(<PeopleAdmin />, { surface: 'admin' });
+    await userEvent.click(await screen.findByRole('button', { name: 'Edit Sam' }));
+    const form = within(await screen.findByRole('dialog'));
+    await userEvent.clear(form.getByLabelText(/Name/));
+    await userEvent.type(form.getByLabelText(/Name/), 'zed');
+    await userEvent.click(form.getByRole('button', { name: /Save/ }));
+    await waitFor(() => {
+      expect(last.saved).toBeDefined();
+    });
+    expect(last.saved).toMatchObject({ name: 'zed', initial: 'Z' });
+  });
+
+  it("shows the server's sentence in the form when a change is another parent's alone", async () => {
+    familyServer();
+    refusals.onlyThem = true;
+    renderUi(<PeopleAdmin />, { surface: 'admin' });
+    await userEvent.click(await screen.findByRole('button', { name: 'Edit Sam' }));
+    const form = within(await screen.findByRole('dialog'));
+    await userEvent.click(form.getByRole('radio', { name: 'Lilac' }));
+    await userEvent.click(form.getByRole('button', { name: /Save/ }));
+    expect(await form.findByText('Only Sam can change this.')).toBeVisible();
+    expect(screen.getByRole('dialog')).toBeVisible();
   });
 
   it('changes a person, removes a PIN and removes a person', async () => {
@@ -170,5 +275,68 @@ describe('PeopleAdmin', () => {
       within(await screen.findByRole('dialog')).getByRole('button', { name: /Remove/ }),
     );
     expect(sent).toEqual(['change Fi', 'no pin for 1', 'remove 3']);
+  });
+
+  it('says why a person was not removed, in the question, and removes on a second try', async () => {
+    const sent = familyServer();
+    refusals.delete = 1;
+    renderUi(<PeopleAdmin />, { surface: 'admin' });
+    await userEvent.click(await screen.findByRole('button', { name: 'Remove Fi' }));
+    const question = await screen.findByRole('dialog', { name: 'Remove Fi?' });
+    await userEvent.click(within(question).getByRole('button', { name: 'Remove' }));
+    expect(
+      await within(question).findByText('Fi still has chores. Move them first.'),
+    ).toBeVisible();
+    expect(sent).not.toContain('remove 3');
+    await userEvent.click(within(question).getByRole('button', { name: 'Remove' }));
+    await waitFor(() => {
+      expect(sent).toContain('remove 3');
+    });
+  });
+
+  it('shows the server sentence beside the button when a PIN cannot be removed', async () => {
+    const sent = familyServer();
+    refusals.clear = 1;
+    renderUi(<PeopleAdmin />, { surface: 'admin' });
+    await userEvent.click(await screen.findByRole('button', { name: 'Remove the PIN of Alex' }));
+    expect(await screen.findByText('Alex is the last parent with a PIN.')).toBeVisible();
+    expect(sent).not.toContain('no pin for 1');
+  });
+
+  it("asks for a parent's PIN when removing a PIN is refused for one, and sends it again", async () => {
+    const sent = familyServer();
+    refusals.clear = 2;
+    renderUi(<AdminPage />, { route: '/people', surface: 'admin' });
+    await userEvent.click(await screen.findByRole('button', { name: 'Remove the PIN of Alex' }));
+    const pad = within(await screen.findByRole('dialog', { name: "Parent's PIN" }));
+    for (const digit of '4321') await userEvent.click(pad.getByRole('button', { name: digit }));
+    await waitFor(() => {
+      expect(sent).toContain('no pin for 1');
+    });
+  });
+
+  it('keeps the form open with the server sentence when a save is refused', async () => {
+    const sent = familyServer();
+    refusals.save = 1;
+    renderUi(<PeopleAdmin />, { surface: 'admin' });
+    await userEvent.click(await screen.findByRole('button', { name: 'Edit Fi' }));
+    const form = within(await screen.findByRole('dialog'));
+    await userEvent.selectOptions(form.getByLabelText('Adult or kid'), 'Adult');
+    await userEvent.click(form.getByRole('button', { name: /Save/ }));
+    expect(await form.findByText('Someone else has that color.')).toBeVisible();
+    expect(screen.getByRole('dialog')).toBeVisible();
+    expect(sent).toEqual([]);
+  });
+
+  it('sends a PIN typed on an edit after the save', async () => {
+    const sent = familyServer();
+    renderUi(<PeopleAdmin />, { surface: 'admin' });
+    await userEvent.click(await screen.findByRole('button', { name: 'Edit Fi' }));
+    const form = within(await screen.findByRole('dialog'));
+    await userEvent.type(form.getByLabelText(/New PIN/), '5678');
+    await userEvent.click(form.getByRole('button', { name: /Save/ }));
+    await waitFor(() => {
+      expect(sent).toEqual(['change Fi', 'pin 5678']);
+    });
   });
 });

@@ -206,10 +206,12 @@ func (s *Service) storePinHash(ctx context.Context, personID int64, hash *string
 		if err := s.db.PersonSetPinHashTx(ctx, tx, personID, hash); err != nil {
 			return err
 		}
-		if err := s.db.PinSessionEndForPersonTx(ctx, tx, personID); err != nil {
+		// The throttle rows go before the sessions end: the lock order at the
+		// top of pinsession.go has throttle rows before pin_sessions rows.
+		if err := s.db.PinThrottleClearTx(ctx, tx); err != nil {
 			return err
 		}
-		return s.db.PinThrottleClearTx(ctx, tx)
+		return s.db.PinSessionEndForPersonTx(ctx, tx, personID)
 	})
 	if err != nil {
 		return fmt.Errorf("auth: store pin: %w", err)
@@ -217,8 +219,8 @@ func (s *Service) storePinHash(ctx context.Context, personID int64, hash *string
 	return nil
 }
 
-// EnrolCodeLife is how long an enroll link works.
-const EnrolCodeLife = time.Hour
+// EnrollCodeLife is how long an enroll link works.
+const EnrollCodeLife = time.Hour
 
 // DeviceAdd adds a device and returns it with an enroll code, shown once. The
 // device starts with a token nobody is shown, so it cannot be reached until
@@ -239,19 +241,19 @@ func (s *Service) DeviceAdd(ctx context.Context, p store.DeviceParams) (store.De
 	if err != nil {
 		return store.Device{}, "", fmt.Errorf("auth: add device: %w", err)
 	}
-	code, err := s.newEnrolCode(ctx, device.ID)
+	code, err := s.newEnrollCode(ctx, device.ID)
 	if err != nil {
 		return store.Device{}, "", err
 	}
 	return device, code, nil
 }
 
-func (s *Service) newEnrolCode(ctx context.Context, deviceID int64) (string, error) {
-	code, err := newToken(enrolPrefix)
+func (s *Service) newEnrollCode(ctx context.Context, deviceID int64) (string, error) {
+	code, err := newToken(enrollPrefix)
 	if err != nil {
 		return "", err
 	}
-	if err := s.db.DeviceEnrolCodeAdd(ctx, deviceID, HashToken(code), s.clk.Now().Add(EnrolCodeLife)); err != nil {
+	if err := s.db.DeviceEnrollCodeAdd(ctx, deviceID, HashToken(code), s.clk.Now().Add(EnrollCodeLife)); err != nil {
 		return "", fmt.Errorf("auth: add enroll code: %w", err)
 	}
 	return code, nil
@@ -269,23 +271,23 @@ func (s *Service) DeviceRotate(ctx context.Context, deviceID int64) (store.Devic
 	if err != nil {
 		return store.Device{}, "", fmt.Errorf("auth: rotate device token: %w", err)
 	}
-	code, err := s.newEnrolCode(ctx, deviceID)
+	code, err := s.newEnrollCode(ctx, deviceID)
 	if err != nil {
 		return store.Device{}, "", err
 	}
 	return device, code, nil
 }
 
-// EnrolDevice redeems an enroll code: the device gets a new token, returned
+// EnrollDevice redeems an enroll code: the device gets a new token, returned
 // here, and the code never works again. store.ErrNotFound for any code that
 // is unknown, used, expired or whose device is gone. carryLock is true when
 // the browser redeeming it is a locked screen: the lock goes with the screen.
-func (s *Service) EnrolDevice(ctx context.Context, code string, carryLock bool) (store.Device, string, error) {
+func (s *Service) EnrollDevice(ctx context.Context, code string, carryLock bool) (store.Device, string, error) {
 	token, err := NewDeviceToken()
 	if err != nil {
 		return store.Device{}, "", err
 	}
-	device, err := s.db.DeviceEnrolRedeem(ctx, HashToken(code), HashToken(token), carryLock)
+	device, err := s.db.DeviceEnrollRedeem(ctx, HashToken(code), HashToken(token), carryLock)
 	if err != nil {
 		return store.Device{}, "", err
 	}

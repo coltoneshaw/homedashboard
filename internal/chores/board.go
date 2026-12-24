@@ -43,6 +43,10 @@ func (s *Service) getBoard(ctx context.Context, in *boardInput) (*boardOutput, e
 func (s *Service) board(ctx context.Context, date dates.Date) (wire.ChoresBoard, error) {
 	monday := date.Monday()
 	sunday := monday.AddDays(6)
+	local, err := home.LocalNow(ctx, s.deps)
+	if err != nil {
+		return wire.ChoresBoard{}, fmt.Errorf("chores: %w", err)
+	}
 	jobs, err := listJobs(ctx, s.deps.DB)
 	if err != nil {
 		return wire.ChoresBoard{}, fmt.Errorf("chores: %w", err)
@@ -61,8 +65,13 @@ func (s *Service) board(ctx context.Context, date dates.Date) (wire.ChoresBoard,
 		return wire.ChoresBoard{}, err
 	}
 
+	defaultStars, err := s.defaultStars(ctx)
+	if err != nil {
+		return wire.ChoresBoard{}, err
+	}
 	out := wire.ChoresBoard{
-		Date: date.String(), WeekStart: monday.String(), WeekEnd: sunday.String(), MonthStart: date.MonthStart().String(),
+		DefaultStars: defaultStars,
+		Date:         date.String(), WeekStart: monday.String(), WeekEnd: sunday.String(), MonthStart: date.MonthStart().String(),
 		People: []wire.ChorePerson{}, Grabs: []wire.ChoreItem{}, Days: make([]wire.ChoreDay, 0, 7),
 	}
 	byPerson := map[int64]*wire.ChorePerson{}
@@ -78,6 +87,7 @@ func (s *Service) board(ctx context.Context, date dates.Date) (wire.ChoresBoard,
 		}
 		item := itemFor(j, date, ticksOf(ticks, j.ID))
 		item.HandedFrom = d.handedFrom()
+		item.CanUntick = canUntick(ctx, t, local.Today)
 		if j.PersonID == nil {
 			out.Grabs = append(out.Grabs, item)
 			continue
@@ -88,6 +98,9 @@ func (s *Service) board(ctx context.Context, date dates.Date) (wire.ChoresBoard,
 			byPerson[d.who] = p
 		}
 		p.Jobs = append(p.Jobs, item)
+		if !item.IsDone && (item.Due == home.DueToday || item.Due == home.DueLate) {
+			p.LeftToday++
+		}
 		if !item.IsDone && (item.Cadence != "monthly" || item.Due != home.DueMonth) {
 			p.LeftThisWeek++
 			p.LeftStars += item.Stars
@@ -119,6 +132,7 @@ func (s *Service) board(ctx context.Context, date dates.Date) (wire.ChoresBoard,
 				out.Family.DoneSoFar += c.done
 				out.Family.DueSoFar += c.due
 			}
+			p.CanTick = canTick(ctx, id)
 			out.People = append(out.People, *p)
 		}
 	}
@@ -134,6 +148,17 @@ func (s *Service) board(ctx context.Context, date dates.Date) (wire.ChoresBoard,
 		out.Days = append(out.Days, d)
 	}
 	return out, nil
+}
+
+// defaultStars is what a new weekly job is worth by the star rules: the value
+// a job form starts from. A job's own stars are always sent with it; the rules
+// are a parent's to read, so the wall learns this one number here.
+func (s *Service) defaultStars(ctx context.Context) (int, error) {
+	rules, err := s.deps.DB.StarsRules(ctx)
+	if err != nil {
+		return 0, fmt.Errorf("chores: %w", err)
+	}
+	return rules.StarsPerWeeklyJob, nil
 }
 
 // Key names the to-do source.

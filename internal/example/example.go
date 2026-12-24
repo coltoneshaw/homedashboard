@@ -16,6 +16,16 @@
 //     reads it.
 //   - GoalOffers: something that can become a goal, and the numbers for it
 //     (offer.go).
+//   - Things: what a parent can show to some of the family, read with
+//     kit.Sees (things.go), and a list's rules read at once with
+//     Sight.Prepare (list).
+//   - a TodoSource: what the plants add to the one to-do list (things.go).
+//   - Entry: the module's line in the list, with its Page.
+//
+// And on the routes: kit.ActFor before changing a plant that is someone's,
+// kit.Logs for the person's log, kit.NeedsPIN on a write only a parent's
+// PIN may make, kit.Quiet on a write that tells nobody, and kit.Show for who
+// a plant is for when it is added.
 //
 // Two things it does differently from a real module, so that the example
 // adds nothing to the app. Its plants are held in memory, where a real
@@ -38,6 +48,7 @@ import (
 	"github.com/coltoneshaw/homedashboard/internal/dates"
 	"github.com/coltoneshaw/homedashboard/internal/home"
 	"github.com/coltoneshaw/homedashboard/internal/kit"
+	"github.com/coltoneshaw/homedashboard/internal/modules"
 	"github.com/coltoneshaw/homedashboard/internal/outside"
 	"github.com/coltoneshaw/homedashboard/internal/seed"
 	"github.com/coltoneshaw/homedashboard/internal/store"
@@ -55,6 +66,8 @@ const (
 	noticeThirsty = ID + ".thirsty"
 	topic         = ID
 	eventWatered  = ID + ".watered"
+	eventAdopted  = ID + ".adopted"
+	eventAdded    = ID + ".added"
 )
 
 // Almanac is the key of the outside system the module reads a tip from. Its
@@ -85,6 +98,7 @@ type Plant struct {
 	Name      string    `json:"name" doc:"What the family calls it."`
 	WateredAt time.Time `json:"wateredAt" doc:"When it last had water."`
 	IsDry     bool      `json:"isDry" doc:"True when it has gone longer than the family's setting."`
+	OwnerID   int64     `json:"ownerId" doc:"Who looks after it; 0 when it is the whole family's."`
 }
 
 // PlantList is the answer to a list. A list is always an object with the
@@ -93,6 +107,22 @@ type PlantList struct {
 	Plants []Plant `json:"plants"`
 	// Tip is the almanac's advice for the season, "" until it has been read.
 	Tip string `json:"tip"`
+	// IsKept is true when a plant was left out because the reader may not
+	// see it (kit.Sees). It says nothing of which or how many.
+	IsKept bool `json:"isKept"`
+}
+
+// Entry is the module's line in the list of modules, which is all it takes
+// to be served. Its Page is the screen the frontend answers at /plants: a
+// parent can show it to some of the family and not the rest, under the id
+// "example.page" (docs/visibility.md). The dashboard's own list does not
+// have it.
+func Entry(deps home.Deps) modules.Module {
+	return modules.Module{
+		ID: ID, Name: "Plants", About: "Which plants want water.",
+		Pages:    []modules.Page{{Path: "/plants", Name: "Plants"}},
+		Services: []any{New(deps)},
+	}
 }
 
 // Service is the example module's backend. It is built from the shared
@@ -103,6 +133,8 @@ type Service struct {
 	// mu guards watered, which is nil while the module is off, days and tip.
 	mu      sync.Mutex
 	watered map[string]time.Time
+	// owners is who looks after each plant; 0, or no entry, is the family.
+	owners map[string]int64
 	// days is the local days each plant was watered on, each day once and in
 	// order: what the module offers as a goal (offer.go). It is kept while
 	// the module is off, as a real module's rows are.
@@ -122,6 +154,7 @@ func (s *Service) Start(context.Context) error {
 	defer s.mu.Unlock()
 	now := s.deps.Clock.Now()
 	s.watered = map[string]time.Time{"Fern": now, "Basil": now, "Fig": now}
+	s.owners = map[string]int64{}
 	// Taking stock is not a watering: no day is added, and none is lost.
 	if s.days == nil {
 		s.days = map[string][]dates.Date{}
@@ -137,7 +170,7 @@ func (s *Service) Start(context.Context) error {
 func (s *Service) Stop(context.Context) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	s.watered = nil
+	s.watered, s.owners = nil, nil
 	return nil
 }
 
@@ -173,9 +206,12 @@ func (s *Service) Integrations() []home.Integration {
 		Key:     Almanac,
 		Name:    "Almanac",
 		Detail:  "A tip for the season, shown over the plants.",
-		Secrets: []string{"TOKEN"},
+		Secrets: []home.Secret{{Name: "TOKEN", Label: "Token"}},
 		Fields: []home.Field{
-			{Key: "url", Label: "Address", Help: "Where the almanac answers, such as https://almanac.example.", Required: true},
+			{
+				Key: "url", Label: "Address", Help: "Where the almanac answers, such as https://almanac.example.", Required: true,
+				Address: true,
+			},
 		},
 		Check: func(ctx context.Context, conn *outside.Conn) error {
 			_, err := s.readAlmanac(ctx, conn)
@@ -183,6 +219,23 @@ func (s *Service) Integrations() []home.Integration {
 		},
 		Sync: &home.Sync{Every: 6 * time.Hour, Run: s.readAlmanac},
 	}}
+}
+
+// IntegrationChanged is called after a parent changes the almanac in Admin:
+// its address, a key typed or cleared. What the module kept from the old
+// connection is dropped here, and nothing else is: it is told the key only,
+// reads the new settings through kit.Connect when it next needs them, must
+// not block, and returns when its context is done. A real module drops a
+// session, a token it traded or a picture; here it is the tip the old
+// address gave. It is not called for what the platform's own sync does, a
+// refreshed token or a check that failed.
+func (s *Service) IntegrationChanged(_ context.Context, key string) {
+	if key != Almanac {
+		return
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.tip = ""
 }
 
 // readAlmanac asks the almanac for its tip and keeps it. It is both the
@@ -249,6 +302,12 @@ func (s *Service) Routes(api huma.API) {
 		"Plants", auth.CapWall), s.list)
 	huma.Register(api, kit.Op("water-plant", http.MethodPut, "/plants/{name}/watered", "Say a plant was watered",
 		"Plants", auth.CapWall, kit.Describe("Anyone at the wall may: watering is a child's job too."), kit.Tells(eventWatered, topic)), s.water)
+	huma.Register(api, kit.Op("mist-plant", http.MethodPut, "/plants/{name}/misted", "Say a plant was misted",
+		"Plants", auth.CapWall, kit.Quiet("misting is not a watering and no screen shows it")), s.mist)
+	huma.Register(api, kit.Op("set-plant-owner", http.MethodPut, "/plants/{name}/owner", "Say who looks after a plant",
+		"Plants", auth.CapParent, kit.NeedsPIN(), kit.Tells(eventAdopted, topic)), s.setOwner)
+	huma.Register(api, kit.Op("add-plant", http.MethodPost, "/plants", "Add a plant",
+		"Plants", auth.CapWall, kit.Status(http.StatusCreated), kit.Tells(eventAdded, topic)), s.add)
 }
 
 type listOutput struct {
@@ -256,14 +315,30 @@ type listOutput struct {
 }
 
 func (s *Service) list(ctx context.Context, _ *struct{}) (*listOutput, error) {
-	plants, err := s.plants(ctx)
+	sight, err := kit.Sees(ctx, s.deps.DB)
 	if err != nil {
 		return nil, kit.Fail(ctx, s.deps.Log, err)
 	}
+	all, err := s.plants(ctx)
+	if err != nil {
+		return nil, kit.Fail(ctx, s.deps.Log, err)
+	}
+	// The rules for the whole list are read at once, after the rows
+	// (Prepare); each Can below then reads nothing.
+	chains := make([][]string, len(all))
+	for i, p := range all {
+		chains[i] = []string{plantThing(p.Name), plantsThing}
+	}
+	if err := sight.Prepare(chains...); err != nil {
+		return nil, kit.Fail(ctx, s.deps.Log, err)
+	}
+	// A list leaves out what the reader may not see, then says only that
+	// something was left out.
+	shown := slices.DeleteFunc(all, func(p Plant) bool { return !sight.Can(true, plantThing(p.Name), plantsThing) })
 	s.mu.Lock()
 	tip := s.tip
 	s.mu.Unlock()
-	return &listOutput{Body: PlantList{Plants: plants, Tip: tip}}, nil
+	return &listOutput{Body: PlantList{Plants: shown, Tip: tip, IsKept: sight.Kept()}}, nil
 }
 
 type waterInput struct {
@@ -275,6 +350,15 @@ type plantOutput struct {
 }
 
 func (s *Service) water(ctx context.Context, in *waterInput) (*plantOutput, error) {
+	// A plant the reader may not see is not there to them: a 404.
+	owner, err := s.seen(ctx, in.Name)
+	if err != nil {
+		return nil, kit.Fail(ctx, s.deps.Log, err)
+	}
+	// A kid waters their own plants and the family's, not a sibling's.
+	if err := kit.ActFor(ctx, owner); err != nil {
+		return nil, kit.Fail(ctx, s.deps.Log, err)
+	}
 	// The day a watering counts for is the household's, not the server's.
 	local, err := home.LocalNow(ctx, s.deps)
 	if err != nil {
@@ -290,10 +374,103 @@ func (s *Service) water(ctx context.Context, in *waterInput) (*plantOutput, erro
 	if err := kit.Clear(ctx, s.deps, noticeThirsty, in.Name); err != nil {
 		return nil, kit.Fail(ctx, s.deps.Log, err)
 	}
+	// What happened for a person goes in their log, once the write has
+	// answered. A plant that is the family's is nobody's and logs nothing.
+	kit.Logs(ctx, kit.LogLine{PersonID: owner, Kind: "watered", Title: "Watered " + in.Name, Thing: plantThing(in.Name)})
 	// Nothing here tells the screens: the operation's kit.Tells does, once
 	// this has answered. Giving the event a body offers it to webhooks too.
 	kit.Says(ctx, Plant{Name: in.Name, WateredAt: now})
-	return &plantOutput{Body: Plant{Name: in.Name, WateredAt: now}}, nil
+	return &plantOutput{Body: Plant{Name: in.Name, WateredAt: now, OwnerID: owner}}, nil
+}
+
+type mistOutput struct{}
+
+// mist changes nothing anyone sees, so its operation is kit.Quiet.
+func (s *Service) mist(ctx context.Context, in *waterInput) (*mistOutput, error) {
+	if _, err := s.seen(ctx, in.Name); err != nil {
+		return nil, kit.Fail(ctx, s.deps.Log, err)
+	}
+	return &mistOutput{}, nil
+}
+
+type ownerInput struct {
+	Name string `path:"name" minLength:"1" maxLength:"40" doc:"The plant's name."`
+	Body struct {
+		OwnerID int64 `json:"ownerId" minimum:"0" doc:"The person who looks after it; 0 for the whole family."`
+	}
+}
+
+// setOwner is for a parent with their PIN behind it (kit.NeedsPIN).
+func (s *Service) setOwner(ctx context.Context, in *ownerInput) (*plantOutput, error) {
+	if _, err := s.seen(ctx, in.Name); err != nil {
+		return nil, kit.Fail(ctx, s.deps.Log, err)
+	}
+	if id := in.Body.OwnerID; id != 0 {
+		if _, err := s.deps.DB.PersonGet(ctx, id); err != nil {
+			return nil, kit.Fail(ctx, s.deps.Log, kit.When(err, store.ErrNotFound, "There is no one with that id."))
+		}
+	}
+	s.mu.Lock()
+	s.owners[in.Name] = in.Body.OwnerID
+	at := s.watered[in.Name]
+	s.mu.Unlock()
+	return &plantOutput{Body: Plant{Name: in.Name, WateredAt: at, OwnerID: in.Body.OwnerID}}, nil
+}
+
+type addInput struct {
+	Body struct {
+		Name string `json:"name" minLength:"1" maxLength:"40" pattern:"^[A-Za-z][A-Za-z0-9-]*$" doc:"What the family calls it."`
+		// IsParentsOnly keeps the plant for the parents from the moment it
+		// is there, until a parent opens it in Admin.
+		IsParentsOnly bool `json:"isParentsOnly" doc:"True to keep it for the parents."`
+	}
+}
+
+// add adds a plant, and says who it is for as it is made (kit.Show): inside
+// the transaction that writes the thing, so it is never there for a moment
+// for more people than asked. Anyone at the wall may add one, a child too:
+// keeping something for the parents as it is made shows nobody anything.
+func (s *Service) add(ctx context.Context, in *addInput) (*plantOutput, error) {
+	name := in.Body.Name
+	s.mu.Lock()
+	_, taken := s.watered[name]
+	s.mu.Unlock()
+	if taken {
+		return nil, kit.Fail(ctx, s.deps.Log, kit.Refuse("There is already a plant with that name."))
+	}
+	who := kit.Everyone()
+	if in.Body.IsParentsOnly {
+		who = kit.ParentsOnly()
+	}
+	// A real module inserts its row and calls kit.Show in the one
+	// transaction, so both commit or neither does. The example's plants are
+	// in memory, so the plant is added once the rule has committed.
+	err := s.deps.DB.InTx(ctx, func(tx store.Tx) error {
+		return kit.Show(ctx, tx, who, true, plantThing(name), plantsThing)
+	})
+	if err != nil {
+		return nil, kit.Fail(ctx, s.deps.Log, fmt.Errorf("example: add plant: %w", err))
+	}
+	now := s.deps.Clock.Now()
+	s.mu.Lock()
+	s.watered[name] = now
+	s.mu.Unlock()
+	return &plantOutput{Body: Plant{Name: name, WateredAt: now}}, nil
+}
+
+// seen is who looks after a plant the reader may see. A plant that is not
+// there and one the reader may not see answer alike: store.ErrNotFound.
+func (s *Service) seen(ctx context.Context, name string) (int64, error) {
+	sight, err := kit.Sees(ctx, s.deps.DB)
+	if err != nil {
+		return 0, fmt.Errorf("example: plant %q: %w", name, err)
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if _, ok := s.watered[name]; !ok || !sight.Can(true, plantThing(name), plantsThing) {
+		return 0, fmt.Errorf("example: plant %q: %w", name, store.ErrNotFound)
+	}
+	return s.owners[name], nil
 }
 
 // setWatered records a watering at a time, on the household's day. A second
@@ -333,7 +510,7 @@ func (s *Service) plants(ctx context.Context) ([]Plant, error) {
 	out := make([]Plant, 0, len(s.watered))
 	for _, name := range s.names() {
 		at := s.watered[name]
-		out = append(out, Plant{Name: name, WateredAt: at, IsDry: !at.After(dryBefore)})
+		out = append(out, Plant{Name: name, WateredAt: at, IsDry: !at.After(dryBefore), OwnerID: s.owners[name]})
 	}
 	return out, nil
 }

@@ -66,7 +66,7 @@ func TestPeopleLifecycle(t *testing.T) {
 		updated.Active || updated.Birthday != nil || updated.SSOSubject != nil {
 		t.Fatalf("updated: %+v", updated)
 	}
-	if got := events(); !slices.Equal(got, []string{"person.updated: people"}) {
+	if got := events(); !slices.Equal(got, []string{"person.updated: people,dashboard"}) {
 		t.Fatalf("events after update: %v", got)
 	}
 
@@ -202,7 +202,13 @@ func TestWhosePINRules(t *testing.T) {
 	ts := newTestServer(t)
 	ctx := t.Context()
 	alex, jo, fi := ts.Person(t, "Alex"), ts.Person(t, "Jo"), ts.Person(t, "Fi")
+	// Setting or clearing a PIN asks for the asker's own PIN on the write
+	// (kit.NeedsPIN(kit.EveryTime)), so Alex has one and sends it there.
+	if err := ts.Auth.SetPIN(ctx, alex.ID, alexPIN); err != nil {
+		t.Fatal(err)
+	}
 	asAlex := ts.AsPerson(t, alex.ID)
+	alexTyping := withPIN(asAlex, alexPIN)
 	admin := ts.AsService(t, auth.ScopeAdmin)
 
 	pinPath := func(id int64) string { return "/api/v1/people/" + itoa(id) + "/pin" }
@@ -215,7 +221,7 @@ func TestWhosePINRules(t *testing.T) {
 	in := joInput()
 	in.SSOSubject = kit.Ptr("jo")
 	apitest.WantStatus(t, apitest.Do(t, asAlex, http.MethodPut, "/api/v1/people/"+itoa(jo.ID), in), http.StatusOK)
-	apitest.WantStatus(t, apitest.Do(t, asAlex, http.MethodPut, pinPath(jo.ID), wire.SetPin{PIN: "4321"}), http.StatusNoContent)
+	apitest.WantStatus(t, apitest.Do(t, alexTyping, http.MethodPut, pinPath(jo.ID), wire.SetPin{PIN: "4321"}), http.StatusNoContent)
 	if stored, _ := ts.DB.PersonGet(ctx, jo.ID); !stored.HasPin() {
 		t.Fatal("the PIN was not stored")
 	}
@@ -228,29 +234,32 @@ func TestWhosePINRules(t *testing.T) {
 		method string
 		path   string
 		body   any
+		// detail is the refusal's sentence when it is not onlyJo: a token
+		// is refused by the PIN rule before the handler is asked.
+		detail string
 	}{
-		{"another parent sets her PIN", asAlex, http.MethodPut, pinPath(jo.ID), wire.SetPin{PIN: "0000"}},
-		{"another parent clears her PIN", asAlex, http.MethodDelete, pinPath(jo.ID), nil},
+		{"another parent sets her PIN", alexTyping, http.MethodPut, pinPath(jo.ID), wire.SetPin{PIN: "0000"}, ""},
+		{"another parent clears her PIN", alexTyping, http.MethodDelete, pinPath(jo.ID), nil, ""},
 		{"another parent makes her a kid", asAlex, http.MethodPut, "/api/v1/people/" + itoa(jo.ID), func() wire.PersonInput {
 			in := joInput()
 			in.SSOSubject = kit.Ptr("jo")
 			in.Role = "kid"
 			return in
-		}()},
+		}(), ""},
 		{"another parent takes her sign-in name", asAlex, http.MethodPut, "/api/v1/people/" + itoa(jo.ID), func() wire.PersonInput {
 			in := joInput()
 			in.SSOSubject = kit.Ptr("alex")
 			return in
-		}()},
-		{"another parent clears her sign-in name", asAlex, http.MethodPut, "/api/v1/people/" + itoa(jo.ID), joInput()},
-		{"an admin token sets her PIN", admin, http.MethodPut, pinPath(jo.ID), wire.SetPin{PIN: "0000"}},
-		{"an admin token clears her PIN", admin, http.MethodDelete, pinPath(jo.ID), nil},
+		}(), ""},
+		{"another parent clears her sign-in name", asAlex, http.MethodPut, "/api/v1/people/" + itoa(jo.ID), joInput(), ""},
+		{"an admin token sets her PIN", admin, http.MethodPut, pinPath(jo.ID), wire.SetPin{PIN: "0000"}, tokenNoPIN},
+		{"an admin token clears her PIN", admin, http.MethodDelete, pinPath(jo.ID), nil, tokenNoPIN},
 		{"an admin token changes her role", admin, http.MethodPut, "/api/v1/people/" + itoa(jo.ID), func() wire.PersonInput {
 			in := joInput()
 			in.SSOSubject = kit.Ptr("jo")
 			in.Role = "kid"
 			return in
-		}()},
+		}(), ""},
 	}
 	for _, r := range refusals {
 		resp := apitest.Do(t, r.client, r.method, r.path, r.body)
@@ -258,8 +267,12 @@ func TestWhosePINRules(t *testing.T) {
 			t.Errorf("%s: status %d, want 403", r.name, resp.StatusCode)
 			continue
 		}
-		if got := apitest.Decode[apitest.Problem](t, resp).Detail; got != onlyJo {
-			t.Errorf("%s: detail %q", r.name, got)
+		want := onlyJo
+		if r.detail != "" {
+			want = r.detail
+		}
+		if got := apitest.Decode[apitest.Problem](t, resp).Detail; got != want {
+			t.Errorf("%s: detail %q, want %q", r.name, got, want)
 		}
 	}
 	stored, _ := ts.DB.PersonGet(ctx, jo.ID)
@@ -283,37 +296,44 @@ func TestWhosePINRules(t *testing.T) {
 		t.Fatalf("after changing her sign-in name she should be signed out: %+v", s)
 	}
 	asJo = ts.AsPerson(t, jo.ID)
-	apitest.WantStatus(t, apitest.Do(t, asJo, http.MethodPut, pinPath(jo.ID), wire.SetPin{PIN: "9876"}), http.StatusNoContent)
+	// Signed in is not enough to change a PIN: it asks for hers on the write.
+	resp := apitest.Do(t, asJo, http.MethodPut, pinPath(jo.ID), wire.SetPin{PIN: "9876"})
+	apitest.WantStatus(t, resp, http.StatusForbidden)
+	if got := problemType(t, resp); got != kit.ParentNeeded {
+		t.Fatalf("a PIN change without one on the write: type %q", got)
+	}
+	apitest.WantStatus(t, apitest.Do(t, withPIN(asJo, "4321"), http.MethodPut, pinPath(jo.ID), wire.SetPin{PIN: "9876"}), http.StatusNoContent)
 	// A new PIN signs her out everywhere, this screen included.
 	if s := getSession(t, asJo); s.Kind != "device" {
 		t.Fatalf("after changing her PIN she should be signed out: %+v", s)
 	}
 	asJo = ts.AsPerson(t, jo.ID)
-	apitest.WantStatus(t, apitest.Do(t, asJo, http.MethodDelete, pinPath(jo.ID), nil), http.StatusNoContent)
+	apitest.WantStatus(t, apitest.Do(t, withPIN(asJo, "9876"), http.MethodDelete, pinPath(jo.ID), nil), http.StatusNoContent)
 	if stored, _ := ts.DB.PersonGet(ctx, jo.ID); stored.HasPin() {
 		t.Fatal("her PIN was not cleared")
 	}
 	// With no PIN she is once more any parent's to set up.
-	apitest.WantStatus(t, apitest.Do(t, asAlex, http.MethodPut, pinPath(jo.ID), wire.SetPin{PIN: "1111"}), http.StatusNoContent)
+	apitest.WantStatus(t, apitest.Do(t, alexTyping, http.MethodPut, pinPath(jo.ID), wire.SetPin{PIN: "1111"}), http.StatusNoContent)
 
 	// A kid is any parent's to set up, PIN or no PIN, and a PIN makes them
 	// themselves and nothing more.
-	apitest.WantStatus(t, apitest.Do(t, asAlex, http.MethodPut, pinPath(fi.ID), wire.SetPin{PIN: "2468"}), http.StatusNoContent)
-	apitest.WantStatus(t, apitest.Do(t, asAlex, http.MethodPut, pinPath(fi.ID), wire.SetPin{PIN: "1357"}), http.StatusNoContent)
-	apitest.WantStatus(t, apitest.Do(t, admin, http.MethodPut, pinPath(fi.ID), wire.SetPin{PIN: "1357"}), http.StatusNoContent)
+	apitest.WantStatus(t, apitest.Do(t, alexTyping, http.MethodPut, pinPath(fi.ID), wire.SetPin{PIN: "2468"}), http.StatusNoContent)
+	apitest.WantStatus(t, apitest.Do(t, alexTyping, http.MethodPut, pinPath(fi.ID), wire.SetPin{PIN: "1357"}), http.StatusNoContent)
+	// A token has no PIN to type, whatever its scope.
+	apitest.WantStatus(t, apitest.Do(t, admin, http.MethodPut, pinPath(fi.ID), wire.SetPin{PIN: "1357"}), http.StatusForbidden)
 	wall := ts.AsDevice(t)
 	apitest.WantStatus(t, apitest.Do(t, wall, http.MethodPost, "/api/v1/session/pin", wire.StartPinSession{PIN: "1357"}), http.StatusOK)
 	if s := getSession(t, wall); s.Kind != "pin" || s.CanAdmin || *s.Role != "kid" {
 		t.Fatalf("a kid with a PIN: %+v", s)
 	}
 	apitest.WantStatus(t, apitest.Do(t, wall, http.MethodPut, pinPath(fi.ID), wire.SetPin{PIN: "0000"}), http.StatusForbidden)
-	apitest.WantStatus(t, apitest.Do(t, asAlex, http.MethodDelete, pinPath(fi.ID), nil), http.StatusNoContent)
+	apitest.WantStatus(t, apitest.Do(t, alexTyping, http.MethodDelete, pinPath(fi.ID), nil), http.StatusNoContent)
 
 	// Validation and unknown people.
-	apitest.WantStatus(t, apitest.Do(t, asAlex, http.MethodPut, pinPath(fi.ID), wire.SetPin{PIN: "12"}), http.StatusUnprocessableEntity)
-	apitest.WantStatus(t, apitest.Do(t, asAlex, http.MethodPut, pinPath(fi.ID), wire.SetPin{PIN: "12345678901"}), http.StatusUnprocessableEntity)
-	apitest.WantStatus(t, apitest.Do(t, asAlex, http.MethodPut, pinPath(999_999), wire.SetPin{PIN: "1234"}), http.StatusNotFound)
-	apitest.WantStatus(t, apitest.Do(t, asAlex, http.MethodDelete, pinPath(999_999), nil), http.StatusNotFound)
+	apitest.WantStatus(t, apitest.Do(t, alexTyping, http.MethodPut, pinPath(fi.ID), wire.SetPin{PIN: "12"}), http.StatusUnprocessableEntity)
+	apitest.WantStatus(t, apitest.Do(t, alexTyping, http.MethodPut, pinPath(fi.ID), wire.SetPin{PIN: "12345678901"}), http.StatusUnprocessableEntity)
+	apitest.WantStatus(t, apitest.Do(t, alexTyping, http.MethodPut, pinPath(999_999), wire.SetPin{PIN: "1234"}), http.StatusNotFound)
+	apitest.WantStatus(t, apitest.Do(t, alexTyping, http.MethodDelete, pinPath(999_999), nil), http.StatusNotFound)
 }
 
 // leftSource is a to-do source with a fixed list, for the left counts.
@@ -323,7 +343,7 @@ func (leftSource) Key() string { return "chore" }
 
 func (s leftSource) Todos(context.Context, home.TodoQuery) ([]home.Todo, error) { return s.todos, nil }
 
-func (leftSource) SetDone(context.Context, string, dates.Date, bool, auth.Principal) (home.TodoChange, error) {
+func (leftSource) SetDone(context.Context, string, dates.Date, bool, auth.Principal, int64) (home.TodoChange, error) {
 	return home.TodoChange{}, nil
 }
 
@@ -427,3 +447,7 @@ func TestUpdatePersonDecidesFromTheLockedRow(t *testing.T) {
 		t.Fatalf("the role was already kid, so his session should stay: %+v", s)
 	}
 }
+
+// tokenNoPIN is how a service token is refused a write that a typed PIN
+// must stand behind.
+const tokenNoPIN = "This needs a parent's PIN at a screen, or a parent signed in."
