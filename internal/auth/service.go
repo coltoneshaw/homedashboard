@@ -83,7 +83,7 @@ type Service struct {
 	gate *pinGate
 
 	// beforeHash is a test seam: when set, startPIN calls it with the device
-	// just before it hashes a guess. Nil in the product; only export_test.go
+	// just before it hashes a guess (SetupFinish calls it with 0). Nil in the product; only export_test.go
 	// sets it.
 	beforeHash func(deviceID int64)
 	// afterHash is the seam on the other side: called with the device once

@@ -188,7 +188,10 @@ of a helper in the same file it calls (`askWithin(ms, signal)`).
 */
 function routesOf(call: string, text: string): string[] {
   const asked = (part: string) =>
-    Array.from(part.matchAll(/\b(?:api|call)\('([A-Z]+ [^']+)'/g), (found) => found[1] ?? '');
+    Array.from(
+      part.matchAll(/\b(?:api|apiBlob|call)\('([A-Z]+ [^']+)'/g),
+      (found) => found[1] ?? '',
+    );
   const spread = Array.from(call.matchAll(/\.\.\.(\w+)\(/g), (found) => found[1] ?? '');
   const helpers = Array.from(call.matchAll(/\b(\w+)\(/g), (found) => found[1] ?? '').filter(
     (name) => !spread.includes(name) && text.includes(`function ${name}(`),

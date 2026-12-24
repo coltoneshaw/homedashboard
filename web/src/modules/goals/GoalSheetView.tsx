@@ -47,6 +47,20 @@ function entryText(entry: GoalEntry, goal: GoalDetail): string {
 }
 
 /**
+Says an entry that is no longer counted was taken back, and by whom when the server says. An entry a
+later one replaced says only that.
+*/
+function takenBackWords(
+  entry: GoalEntry,
+  people: readonly { id: number; name: string }[],
+): string | undefined {
+  if (entry.isSuperseded === true) return 'Replaced';
+  if (!entry.isVoided) return undefined;
+  const by = people.find((person) => person.id === entry.voidedById)?.name;
+  return by === undefined ? 'Taken back' : `Taken back by ${by}`;
+}
+
+/**
 The plain words for a kind of goal, from the same list the add form names the kinds from.
 */
 function blurbOf(types: readonly GoalType[] | undefined, key: string): string | undefined {
@@ -150,13 +164,15 @@ export function GoalSheetView({ subject, onClose }: SheetProperties) {
                           label: shortDay(point.on),
                           value: Math.round((point.fraction ?? 0) * 100),
                         })),
-                      log: list.entries
-                        .filter((entry) => !entry.isVoided)
-                        .map((entry) => ({
+                      log: list.entries.map((entry) => {
+                        const takenBack = takenBackWords(entry, people);
+                        return {
                           id: String(entry.id),
                           when: shortDay(entry.on),
                           text: entryText(entry, goal),
-                        })),
+                          ...(takenBack !== undefined && { takenBack }),
+                        };
+                      }),
                     }}
                   />
                 );

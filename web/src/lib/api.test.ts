@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { refuse, stubApi } from '@/test/renderUi';
 import { health, session, todoList } from '@/test/wireFixtures';
-import { api, ApiError } from './api';
+import { api, apiBlob, ApiError } from './api';
 import { setLeaving } from './leaving';
 
 describe('api', () => {
@@ -123,5 +123,65 @@ describe('api, while a sign-out is on its way', () => {
     } finally {
       setLeaving(false);
     }
+  });
+});
+
+const picture = (type: string) => () =>
+  new Response(new Uint8Array([1, 2, 3]), { headers: { 'Content-Type': type } });
+const ask = () => apiBlob('GET /house/cameras/{id}/snapshot', { path: { id: 'camera.driveway' } });
+
+describe('apiBlob', () => {
+  it.each(['image/jpeg', 'image/png', 'image/jpeg; charset=binary'])(
+    'returns the bytes of a %s answer',
+    async (type) => {
+      stubApi({ 'GET /house/cameras/{id}/snapshot': picture(type) });
+      const blob = await ask();
+      expect(blob).toBeInstanceOf(Blob);
+      expect(blob.size).toBe(3);
+    },
+  );
+
+  it.each([
+    { name: 'a service token', status: 403, sentence: 'This is not for a token.' },
+    { name: 'a camera that is not there', status: 404, sentence: 'No such thing.' },
+    {
+      name: 'a house that did not answer',
+      status: 409,
+      sentence: 'Home Assistant did not answer.',
+    },
+    { name: 'a locked screen nobody opens', status: 423, sentence: 'This screen is locked.' },
+  ])('carries the server sentence for $name', async ({ status, sentence }) => {
+    stubApi({ 'GET /house/cameras/{id}/snapshot': () => refuse(status, sentence) });
+    await expect(ask()).rejects.toMatchObject({ status, message: sentence });
+  });
+
+  it.each([
+    'text/html',
+    'application/json',
+    'image/svg+xml',
+    'image/gif',
+    'text/xml',
+    'application/octet-stream',
+    '',
+  ])('never turns a %s answer into a picture', async (type) => {
+    stubApi({
+      'GET /house/cameras/{id}/snapshot': () =>
+        new Response('<html>', { headers: type ? { 'Content-Type': type } : {} }),
+    });
+    await expect(ask()).rejects.toMatchObject({
+      message: 'The server did not send a picture.',
+    });
+  });
+
+  it('asks for an image, not JSON', async () => {
+    let accept: string | null = null;
+    stubApi({
+      'GET /house/cameras/{id}/snapshot': ({ headers }) => {
+        accept = headers.get('Accept');
+        return picture('image/jpeg')();
+      },
+    });
+    await ask();
+    expect(accept).toBe('image/*');
   });
 });
