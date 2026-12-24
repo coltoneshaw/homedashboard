@@ -1100,6 +1100,7 @@ export function choreItem(overrides: Partial<ChoreItem> = {}): ChoreItem {
     sortOrder: 1,
     due: 'today',
     isDone: false,
+    canUntick: false,
     ...overrides,
   };
 }

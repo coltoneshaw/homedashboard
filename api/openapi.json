@@ -868,6 +868,9 @@
             ],
             "type": "string"
           },
+          "canUntick": {
+            "type": "boolean"
+          },
           "creditId": {
             "format": "int64",
             "type": "integer"
@@ -947,7 +950,8 @@
           "dayPart",
           "sortOrder",
           "due",
-          "isDone"
+          "isDone",
+          "canUntick"
         ],
         "type": "object"
       },
@@ -12692,7 +12696,7 @@
         "x-module": "chores"
       },
       "post": {
-        "description": "Needs a parent: a parent's PIN, a parent signed in through the proxy, or a service token with the admin scope.\n\nExcuses or hands over the traveler's jobs for the days. 409 when they already have a trip in those days, 422 for a job that is not theirs or a stand-in who is the traveler.",
+        "description": "Needs a parent: a parent's PIN, a parent signed in through the proxy, or a service token with the admin scope.\n\nExcuses or hands over the traveler's jobs for the days. 409 when they already have a trip in those days, 422 (That one is someone else's.) for a job that is not the traveler's, or for a stand-in who is the traveler.",
         "operationId": "add-chore-trip",
         "requestBody": {
           "content": {
