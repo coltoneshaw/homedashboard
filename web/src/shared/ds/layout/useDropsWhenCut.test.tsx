@@ -26,13 +26,13 @@ function layout(box: { height: number }) {
     this: HTMLElement,
   ) {
     if (!columnOf(this)) return 0;
-    const hasButton = within(this, 'Recipe');
-    const isNameBig = !/long/.test(this.querySelector('h2')?.className ?? '');
+    const hasButton = hasButtonCalled(this, 'Recipe');
+    const isNameBig = !(this.querySelector('h2')?.className ?? '').includes('long');
     return 100 + (hasButton ? 50 : 0) + (isNameBig ? 30 : 0);
   });
 }
 
-function within(column: HTMLElement, name: string) {
+function hasButtonCalled(column: HTMLElement, name: string) {
   return [...column.querySelectorAll('button')].some((button) => button.textContent === name);
 }
 
@@ -43,12 +43,12 @@ function watchSizes() {
   vi.stubGlobal(
     'ResizeObserver',
     class {
-      constructor(callback: () => void) {
-        observers.push(callback);
-      }
       observe = vi.fn();
       unobserve = vi.fn();
       disconnect = vi.fn();
+      constructor(callback: () => void) {
+        observers.push(callback);
+      }
     },
   );
 }
@@ -70,8 +70,30 @@ function tile(onRecipe = () => undefined) {
   );
 }
 
+function Changing() {
+  const [count, setCount] = useState(1);
+  return (
+    <>
+      <button
+        type="button"
+        onClick={() => {
+          setCount(3);
+        }}
+      >
+        Change
+      </button>
+      <DinnerBlock
+        title="Vegetable fried rice"
+        cook={{ name: 'Jo', color: 'pink' }}
+        toBuy={{ count }}
+        onRecipe={() => undefined}
+      />
+    </>
+  );
+}
+
 const isNameSmall = () =>
-  /long/.test(screen.getByRole('heading', { name: 'Vegetable fried rice' }).className);
+  screen.getByRole('heading', { name: 'Vegetable fried rice' }).className.includes('long');
 
 describe('Dinner tonight in a tile that cannot grow', () => {
   it.each([
@@ -126,27 +148,6 @@ describe('Dinner tonight in a tile that cannot grow', () => {
   it('measures again when what the column holds changes', async () => {
     const box = { height: 150 };
     layout(box);
-    function Changing() {
-      const [count, setCount] = useState(1);
-      return (
-        <>
-          <button
-            type="button"
-            onClick={() => {
-              setCount(3);
-            }}
-          >
-            Change
-          </button>
-          <DinnerBlock
-            title="Vegetable fried rice"
-            cook={{ name: 'Jo', color: 'pink' }}
-            toBuy={{ count }}
-            onRecipe={() => undefined}
-          />
-        </>
-      );
-    }
     renderUi(<Changing />);
     expect(screen.queryByRole('button', { name: 'Recipe' })).toBeNull();
     box.height = 200;
