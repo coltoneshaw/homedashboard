@@ -29,6 +29,7 @@ export function NumberField(properties: NumberInputProps) {
       hideControls
       leftSection={
         <IconButton
+          kind="ghost"
           label="Fewer"
           icon={IconMinus}
           isTouchSized
@@ -39,6 +40,7 @@ export function NumberField(properties: NumberInputProps) {
       }
       rightSection={
         <IconButton
+          kind="ghost"
           label="More"
           icon={IconPlus}
           isTouchSized
