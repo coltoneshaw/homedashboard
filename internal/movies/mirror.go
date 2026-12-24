@@ -45,8 +45,8 @@ const (
 	// again for parkedRetry, and then once a day, so a film Seerr fixes later
 	// still arrives (its next daily read succeeds, the film is kept and its
 	// row here goes). A parked film never takes a slot from one not yet
-	// tried. A failed read counts whenever the run read anything else, a run
-	// where nothing came back is an outage and counts against no film.
+	// tried. A failed read counts when Seerr answered the lists and the reads
+	// that worked outnumber the ones that failed, or when none worked.
 	parkAfter   = 3
 	parkedRetry = 24 * time.Hour
 )
@@ -404,9 +404,9 @@ func (s *Service) pullMirror(ctx context.Context, conn *outside.Conn, root strin
 		return home.SyncReport{}, fmt.Errorf("movies: pick films to read: %w", err)
 	}
 	read, tried := 0, 0
-	var lastErr error
 	failedRead, readOK := map[int64]bool{}, map[int64]bool{}
-	answered, probedUp := 0, false
+	answered := 0
+	var lastErr error
 	for _, id := range stale {
 		queue(id, now.Add(-detailEvery))
 	}
@@ -426,22 +426,20 @@ func (s *Service) pullMirror(ctx context.Context, conn *outside.Conn, root strin
 		readOK[id] = true
 		read++
 	}
-	if tried > 0 && read == 0 && answered == 0 && lastErr != nil {
-		// Nothing came back. Either Seerr is down, or the few films asked for
-		// are the ones it cannot give. One film we already keep tells which:
-		// when it reads, the failures count against their films. When it does
-		// not, or there is none, it is an outage: keep the last sets.
-		if !s.serviceIsUp(ctx, kept, failedRead) {
-			return home.SyncReport{}, lastErr
-		}
-		probedUp = true
+	// Seerr answered the lists above, or the run would have ended there, so a
+	// run whose film reads all failed is never an outage. The failures count
+	// against their films only when the reads that worked (a plain no
+	// included) outnumber the reads that failed with no answer: five or six
+	// bad films among forty still count, thirty reads of which twenty fail do
+	// not. When none worked, the lists cannot say whether these few films are
+	// bad or Seerr's film details fail for every film (its own upstream is
+	// down), and counting the second would park good films. A few kept films
+	// tell: when one reads, details work and the failures count. When none
+	// does, or there is none to try, nobody is counted this run.
+	countsAgainst := read+answered > len(failedRead)-answered
+	if read == 0 && answered == 0 && tried > 0 {
+		countsAgainst = s.detailsWork(ctx, kept, failedRead)
 	}
-	// A partial outage counts against nobody: the failures count against their
-	// films only when the reads that worked (Seerr answering, a plain no
-	// included) outnumber the reads that failed with no answer. Five or six
-	// bad films among forty still count; thirty reads of which twenty fail do
-	// not.
-	countsAgainst := probedUp || read+answered > len(failedRead)-answered
 
 	rows, err := getFilms(ctx, s.deps.DB, order)
 	if err != nil {
@@ -493,7 +491,7 @@ func (s *Service) pullMirror(ctx context.Context, conn *outside.Conn, root strin
 	if len(failedRead) > 0 {
 		log := kit.Log(ctx, s.deps.Log)
 		msg := fmt.Sprintf("movies: Seerr could not give %d films", failing)
-		if fresh > 0 {
+		if fresh > 0 || !countsAgainst {
 			log.Warn(msg, "new", fresh, "parked", parked, "cause", why(lastErr))
 		} else {
 			log.Info(msg, "new", fresh, "parked", parked, "cause", why(lastErr))
@@ -634,15 +632,27 @@ func (s *Service) stated(ctx context.Context, films []Film) ([]Film, error) {
 	return films, nil
 }
 
-// serviceIsUp reads one of the kept films again, to tell a run whose every
-// read failed because Seerr is down from one whose films Seerr cannot give.
-func (s *Service) serviceIsUp(ctx context.Context, kept []Film, failed map[int64]bool) bool {
+// detailsProbes is how many kept films a run whose every film read failed
+// tries again, to tell bad films from film details failing for all.
+const detailsProbes = 3
+
+// detailsWork reads up to detailsProbes of the kept films that did not fail
+// this run, and says whether any of them read: Seerr gives film details, so a
+// film that failed is one it cannot give. False when none read or none was
+// there to try.
+func (s *Service) detailsWork(ctx context.Context, kept []Film, failed map[int64]bool) bool {
+	tried := 0
 	for i := range kept {
 		if failed[kept[i].ID] {
 			continue
 		}
-		_, err := s.fetchFilm(ctx, kept[i].ID)
-		return err == nil
+		tried++
+		if tried > detailsProbes {
+			break
+		}
+		if _, err := s.fetchFilm(ctx, kept[i].ID); err == nil {
+			return true
+		}
 	}
 	return false
 }
