@@ -86,9 +86,9 @@ type Sources struct {
 	// Todos are the to-do sources: chores, tasks, meals, goals.
 	Todos []TodoSource
 	// TodoModule says which module a to-do source belongs to, by the
-	// source's key, for the modules a parent can switch off. Switched off,
-	// the module's to-dos leave everyone's list. A source that is not here
-	// is always listed.
+	// source's key, for the modules a parent can switch off. It names the
+	// topics a tick touches; the switch itself is read by the gate
+	// internal/modules puts on every source.
 	TodoModule map[string]string
 	// DayTopics are the topics the services that implement DayBound named,
 	// each once, in module order. The midnight refresh tells them all.
@@ -159,6 +159,10 @@ type Todo struct {
 	// GivenBy is the person who gave it to PersonID, where the source records
 	// one and it was not the person themselves; zero otherwise.
 	GivenBy int64
+	// DoneAt and DoneBy are when a done to-do was ticked and by whom, where
+	// the source records them; nil and zero otherwise.
+	DoneAt *time.Time
+	DoneBy int64
 	// DayPart is DayPartMorning, DayPartAnytime or DayPartEvening.
 	DayPart int
 	// Order is the source's own order within a person and day part.

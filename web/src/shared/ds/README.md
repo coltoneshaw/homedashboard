@@ -37,7 +37,10 @@ nowhere deeper (lint-enforced), and every part is shown with its usage at
   room under them. Where the room cannot hold one row and the line, the line
   shows alone, and the layout report counts that as an `empty` fault. A list
   never clips itself with overflow hidden or scrolls inside a tile on a
-  board. A tile whose content still runs past its foot fades there.
+  board. A `ListRow` goes in a `RowList`, where it marks itself as a list
+  item, or in a `FitList`, which marks each row itself, so the row does not.
+  A tile whose content still runs past its foot fades there, except
+  on a board that fits its window (`fits`), where no tile ends under a fade.
   Cards (`isCards`) are wide by default, for a card of words. A picture
   with a title is `cardWidth="narrow"`, two across on a phone. A poster, a
   picture of a fixed shape, is `cardWidth="poster"`: 9 to 12em wide, packed from
@@ -151,7 +154,7 @@ it is.
 | `Badge`                   | `tone`: strong, plain, family, good, attention, urgent; or `personColor`                                                                                  | `Badge`                                 |
 | `Callout`                 | `kind`: error, success, info, attention, family; an optional `icon`                                                                                       | `Alert`                                 |
 | `Text`                    | `kind`: body, strong, label, code; `tone`: plain, quiet, attention, urgent                                                                                | `Text`                                  |
-| `Title`                   | `order`                                                                                                                                                   | `Title`                                 |
+| `Title`                   | `order`; `isHeading={false}` for a number drawn big (a span, not in the outline)                                                                          | `Title`                                 |
 | `TextLink`                | `kind`: link, plain                                                                                                                                       | `Anchor`                                |
 | `Panel`                   | `kind`: plain, outlined, surface, accent, contrast, glass, fill, lane, dashed, group, urgent; `personColor` for a fill that is someone's                  | `Paper`, `Card`                         |
 | `DataTable`               | `columns`, `rows`, `actions`, `empty`, `onOpen`; `isStacking` draws cards below `minWidth`; `name` lets the reader choose the columns, beside a `toolbar` | `Table`                                 |
@@ -208,7 +211,7 @@ screen follows.
 
 `Form` draws one input per field, and a field's `kind` picks the input. The
 kinds are text, textarea, secret, color, date, time, select, number, switch,
-people and choices. A date is `YYYY-MM-DD` and a time `HH:MM`, both plain
+people, choices and group. A date is `YYYY-MM-DD` and a time `HH:MM`, both plain
 strings. A `select` takes a `description` line under its label and
 `isDisabled` for a choice that is shown and cannot be changed yet (the line
 says why); the form's `fieldErrors` put a sentence on a plain or a searchable
@@ -234,6 +237,31 @@ Not built yet, and where it goes when a module needs it: a **person** (an id). A
 checked. A form too particular for fields (the PIN pad)
 is a part of its own, not a `Form`.
 
+**A repeated group** (`kind: 'group'`) is a list of rows, each row the same few
+fields: a heading (`label`), a quiet line (`description`), the row's `fields`
+(text, textarea, date, time or select, keyed within the row), a `rowName`
+("step"), `addLabel`, the `blank` row a new one starts as, and `max` with
+`maxNote` (said when the most is reached). The form's value holds the rows as
+an array of plain-word records (declare the row as
+`Record<'text' | 'days', string>`). The row is the list's element type, so a
+field's `key` and `blank` are checked against it. Each row is a
+group named "Step 2" with its fields side by side from 768 wide and stacked
+below, and a "Remove step 2" button; "Add a step" sits after the last row, a
+new row starts blank with the cursor in its first field, and each row's fields
+are checked by their own rules after the first try to send. There is no
+minimum: a group may be empty. A group is not a board setting.
+
+    {
+      kind: 'group', key: 'steps', label: 'Get-ahead steps',
+      description: 'Shown as to-dos on the days before.',
+      rowName: 'step', addLabel: 'Add a step', max: 10, maxNote: 'Ten steps at most',
+      blank: { text: '', days: '0' },
+      fields: [
+        { kind: 'text', key: 'text', label: 'What to do', isRequired: true },
+        { kind: 'select', key: 'days', label: 'Days before', options: ['0', '1', '2'] },
+      ],
+    }
+
 **Many choices** (`kind: 'choices'`) fills a list of strings from `options`
 (`{ value, label, group? }`): one pressable row per option, like the people
 field, under its group's heading (ungrouped options first), scrolling inside
@@ -258,7 +286,7 @@ The goal parts (`GoalCard`, `GoalDrawing`, `GoalStatus`, `GoalSheet`) are the Go
 
 A wall screen is `WallScreen` (theme, header, content, dock) with `Tile`s inside. A screen reaches it through `Screen` in `@/shared/board`, which fills the dock from the modules. The dock's faces are buttons, never links: `Dock` is handed who is here (`here`: the person, the kid a parent acts for, what a tap on a face and Done do) and where each person's page is (`faces`: a face opens it, and so does the pill of whoever is signed in), and draws them; `Screen` fills both from `useHere`. The dock is one row at every width and fits itself to its own box: page links that do not fit go under More (named "More pages", so it is never confused with the header's More controls), and the controls fold in the order `DOCK_STEPS` in `layout/dockFit.ts` gives.
 
-A tile's `size` is cells across by cells down: `"1x1"`, `"2x1"`, `"2x2"`, `"6x1"` for a whole row of the wall. In a `TileGrid rows="fixed"` every row is one unit tall, so the size alone decides how big a tile is and what is inside scales to fit; `rows="fit"` shares the height of the screen instead. A tile never takes more columns than the grid has, so the same sizes stack on a phone. A board's grid takes `most` in place of `columns`: it counts its own columns from its own width, one more for every 15em cell that fits, up to that many, so a slightly narrower window loses a column and nothing else. Its `fit` rows are never shorter than one unit, and a tile on a board keeps what is in it inside its box. A board's mark on a tile (`TileFrame.mark`, such as Sample) sits in the tile's label row and takes no height.
+A tile's `size` is cells across by cells down: `"1x1"`, `"2x1"`, `"2x2"`, `"6x1"` for a whole row of the wall. In a `TileGrid rows="fixed"` every row is one unit tall, so the size alone decides how big a tile is and what is inside scales to fit; `rows="fit"` shares the height of the screen instead. A tile never takes more columns than the grid has, so the same sizes stack on a phone. A board's grid takes `most` in place of `columns`: it counts its own columns from its own width, one more for every 15em cell that fits, up to that many, so a slightly narrower window loses a column and nothing else. Its `fit` rows are never shorter than one unit, and a tile on a board keeps what is in it inside its box. With `fits` (from `BoardPage`), on a window wider than tall (`FIT_QUERY`) the board fits between the header and the dock instead: its rows share the room down to `--wall-row-least`, and below that it shows a whole number of rows and scrolls a row at a time, resting only where no tile is cut (`rowsFor` in `layout/boardFit.ts`). A board that does not fit is pages of whole rows (`pagesOf`), and `TileGrid` draws what its `pager` gives it in a strip at the right edge, so the rows are worked out beside it: the board's `PageDots`, one touch-sized button a page. It takes more columns, only narrower, when as many as its width counts would leave a hole beside a tall tile (`hasHoles`). A board's mark on a tile (`TileFrame.mark`, such as Sample) sits in the tile's label row and takes no height.
 
 The top line of every wall screen is one `HeaderRow`, one row at every width. The lead (the clock, or the way back and the title) keeps its `room`, and its whole width while anything can still fold. `status` stays in the row always: the sound pill, a parent's PIN, the lock. A page's `actions` (Add goal) stay until the lead would get less than `room`, then fold. Everything in `tools` (Arrange, a page's note, the screen's switches) folds together under one More button, named "More controls", as soon as the lead would be cut. A lead with less room than it needs is cut at its own box, never drawn under the status. A page title's `detail` (a week's dates, a month) drops before the title itself.
 

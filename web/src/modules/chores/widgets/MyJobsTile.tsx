@@ -267,6 +267,8 @@ const made: ChorePerson = {
   dueSoFar: 4,
   leftThisWeek: 3,
   leftStars: 5,
+  leftToday: 0,
+  canTick: true,
   jobs: [
     {
       id: 1,

@@ -46,10 +46,18 @@ import type {
   EnrollDevice,
   FilmDetail,
   FilmList,
+  FitnessPlan,
+  FitnessPlanInput,
+  FitnessStrengthList,
+  FitnessWeek,
+  FitnessWorkoutDetail,
+  FitnessWorkoutInput,
+  FitnessWorkouts,
   Friday,
   FridayInput,
   GiveMealPrep,
   GoalChange,
+  GoalChoiceList,
   GoalContainer,
   GoalContainerChange,
   GoalContainerDetail,
@@ -62,6 +70,8 @@ import type {
   GoalList,
   GoalNew,
   GoalSeriesList,
+  GoalSourceCheck,
+  GoalSourcePick,
   GoalStepSet,
   GoalTypeList,
   Health,
@@ -160,6 +170,8 @@ import type {
   TaskChange,
   TaskInput,
   TaskList,
+  ThemeCopyInput,
+  ThemeCustomInput,
   ThemeRun,
   ThemeShownInput,
   Themes,
@@ -207,6 +219,13 @@ export interface Routes {
   'PUT /devices/{id}': { path: { id: number }; body: DeviceInput; response: Device };
   'POST /devices/{id}/pin-unlock': { path: { id: number }; response: Device };
   'POST /devices/{id}/rotate': { path: { id: number }; response: DeviceCreated };
+  'PUT /fitness/plan/{personId}': { path: { personId: number }; body: FitnessPlanInput; response: FitnessPlan };
+  'GET /fitness/strength': { query?: { personId?: number }; response: FitnessStrengthList };
+  'GET /fitness/week': { query?: { day?: string }; response: FitnessWeek };
+  'GET /fitness/workouts': { query?: { from?: string; personId?: number; to?: string }; response: FitnessWorkouts };
+  'POST /fitness/workouts': { body: FitnessWorkoutInput; response: FitnessWorkoutDetail };
+  'DELETE /fitness/workouts/{id}': { path: { id: number }; response: void };
+  'GET /fitness/workouts/{id}': { path: { id: number }; response: FitnessWorkoutDetail };
   'GET /goal-containers': { query?: { state?: 'live' | 'put_away' | 'all' }; response: GoalContainerList };
   'POST /goal-containers': { body: GoalContainerInput; response: GoalContainer };
   'GET /goal-containers/{id}': { path: { id: number }; response: GoalContainerDetail };
@@ -219,7 +238,9 @@ export interface Routes {
   'GET /goal-series': { query: { ids: string; span?: 'period' | 'year' | 'all' }; response: GoalSeriesList };
   'GET /goal-series/{id}': { path: { id: number }; query?: { span?: 'period' | 'year' | 'all' }; response: GoalDetail };
   'GET /goal-types': { response: GoalTypeList };
-  'GET /goals': { query?: { containerId?: number; from?: string; personId?: number; state?: 'active' | 'done' | 'closed' | 'archived'; to?: string }; response: GoalList };
+  'POST /goal-types/{key}/check': { path: { key: string }; body: GoalSourcePick; response: GoalSourceCheck };
+  'GET /goal-types/{key}/fields/{field}/choices': { path: { field: string; key: string }; response: GoalChoiceList };
+  'GET /goals': { query?: { containerId?: number; from?: string; module?: string; personId?: number; state?: 'active' | 'done' | 'closed' | 'archived'; to?: string }; response: GoalList };
   'POST /goals': { body: GoalNew; response: GoalDetail };
   'DELETE /goals/{id}': { path: { id: number }; response: void };
   'GET /goals/{id}': { path: { id: number }; response: GoalDetail };
@@ -346,8 +367,11 @@ export interface Routes {
   'DELETE /tasks/{id}': { path: { id: number }; response: void };
   'PATCH /tasks/{id}': { path: { id: number }; body: TaskChange; response: Task };
   'GET /themes': { response: Themes };
+  'POST /themes': { body: ThemeCopyInput; response: Themes };
   'DELETE /themes/shown': { response: void };
   'PUT /themes/shown': { body: ThemeShownInput; response: Themes };
+  'DELETE /themes/{key}': { path: { key: string }; response: void };
+  'PUT /themes/{key}': { path: { key: string }; body: ThemeCustomInput; response: Themes };
   'DELETE /themes/{key}/run': { path: { key: string }; response: void };
   'PUT /themes/{key}/run': { path: { key: string }; body: ThemeRun; response: Themes };
   'GET /today/day': { query: { personId: number }; response: PersonDay };
@@ -392,6 +416,9 @@ export const routeTopics: { readonly [R in keyof Routes]?: readonly string[] } =
   'PUT /devices/{id}': ['devices', 'session'],
   'POST /devices/{id}/pin-unlock': ['devices'],
   'POST /devices/{id}/rotate': ['devices'],
+  'PUT /fitness/plan/{personId}': ['fitness'],
+  'POST /fitness/workouts': ['fitness'],
+  'DELETE /fitness/workouts/{id}': ['fitness'],
   'POST /goal-containers': ['goals', 'todos', 'people'],
   'PUT /goal-containers/{id}': ['goals', 'todos', 'people'],
   'DELETE /goal-containers/{id}/put-away': ['goals', 'todos', 'people'],
@@ -467,16 +494,19 @@ export const routeTopics: { readonly [R in keyof Routes]?: readonly string[] } =
   'POST /tasks': ['me', 'todos', 'people'],
   'DELETE /tasks/{id}': ['me', 'todos', 'people'],
   'PATCH /tasks/{id}': ['me', 'todos', 'people'],
+  'POST /themes': ['themes'],
   'DELETE /themes/shown': ['themes'],
   'PUT /themes/shown': ['themes'],
+  'DELETE /themes/{key}': ['themes'],
+  'PUT /themes/{key}': ['themes'],
   'DELETE /themes/{key}/run': ['themes'],
   'PUT /themes/{key}/run': ['themes'],
-  'DELETE /todos/{source}/{id}/done': ['todos', 'stars', 'chores', 'goals', 'people'],
-  'PUT /todos/{source}/{id}/done': ['todos', 'stars', 'chores', 'goals', 'people'],
+  'DELETE /todos/{source}/{id}/done': ['todos', 'stars', 'chores', 'goals', 'people', 'meals'],
+  'PUT /todos/{source}/{id}/done': ['todos', 'stars', 'chores', 'goals', 'people', 'meals'],
   'POST /tokens': ['tokens'],
   'DELETE /tokens/{id}': ['tokens'],
-  'DELETE /visibility/{thing}': ['visibility', 'modules', 'todos', 'people', 'dashboard', 'log', 'calendar', 'chores', 'goals', 'movies', 'money', 'me', 'idle'],
-  'PUT /visibility/{thing}': ['visibility', 'modules', 'todos', 'people', 'dashboard', 'log', 'calendar', 'chores', 'goals', 'movies', 'money', 'me', 'idle'],
+  'DELETE /visibility/{thing}': ['visibility', 'modules', 'todos', 'people', 'dashboard', 'log', 'calendar', 'chores', 'goals', 'house', 'movies', 'fitness', 'money', 'me', 'idle'],
+  'PUT /visibility/{thing}': ['visibility', 'modules', 'todos', 'people', 'dashboard', 'log', 'calendar', 'chores', 'goals', 'house', 'movies', 'fitness', 'money', 'me', 'idle'],
 };
 
 // The reads whose answer is the same for every reader of a screen: kit.SameForEveryone.

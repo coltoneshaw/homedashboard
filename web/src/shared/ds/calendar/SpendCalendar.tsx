@@ -1,5 +1,5 @@
 import { Box, Group } from '@mantine/core';
-import { addDays, daysBetween, weekdayOf } from '@/lib/dates';
+import { addDays, daysBetween, weekdayOf, WEEKDAYS } from '@/lib/dates';
 import type { Day } from '@/lib/dates';
 import { Text } from '../base/Text';
 import { pick } from '../internal/pick';
@@ -35,7 +35,7 @@ interface SpendCalendarProperties {
 }
 
 const SCALE_TOP = 4;
-const WEEKDAYS = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
+const LETTERS = WEEKDAYS.long.map((day) => day.slice(0, 1));
 
 /**
 A month as a grid of squares, Monday first: past days shaded light to dark by
@@ -61,7 +61,7 @@ export function SpendCalendar({
     <Box className={pick(classes, 'root')}>
       <Box className={pick(classes, 'calendar')}>
         <Box className={pick(classes, 'week')}>
-          {WEEKDAYS.map((day, index) => (
+          {LETTERS.map((day, index) => (
             <Text key={index} size="sm" tone="quiet" ta="center">
               {day}
             </Text>

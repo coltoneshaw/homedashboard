@@ -190,6 +190,7 @@ func TestCIChangesCoversWhatTestsRead(t *testing.T) {
 	webRootReaders := map[string][]string{
 		"web/src/shared/ds/theme/components/Paper.test.ts": {"web/src/shared/ds/theme/components/Paper.module.css"},
 		"web/src/shared/ds/layout/TileGrid.test.ts":        {"web/src/shared/ds/layout/TileGrid.module.css"},
+		"web/src/shared/ds/layout/boardFit.test.ts":        {"web/src/shared/ds/layout/WallScreen.module.css", "web/src/shared/ds/layout/TileGrid.module.css"},
 		"web/src/shared/ds/layout/WallScreen.test.tsx":     {"web/src/shared/ds/layout/WallScreen.module.css", "web/index.html"},
 		// Every source file under web/src.
 		"web/src/lib/activity.test.ts": {"web/src/app/x.ts", "web/src/modules/x/x.tsx", "web/src/shared/x.ts"},

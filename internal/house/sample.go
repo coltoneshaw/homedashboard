@@ -113,9 +113,10 @@ func SampleStates() []Entity {
 	}
 	garage := named("cover.garage_door", "open", "Garage door")
 	garage.Attrs.DeviceClass = "garage"
-	heat, inside := 70.0, 68.0
+	heat, inside, low, high := 70.0, 68.0, 50.0, 90.0
 	climate := named("climate.house", "heat", "Heating")
 	climate.Attrs.Target, climate.Attrs.Current = &heat, &inside
+	climate.Attrs.MinTemp, climate.Attrs.MaxTemp = &low, &high
 	out = append(out, garage, climate,
 		named("binary_sensor.washer_waiting", "on", "Washer waiting"),
 		named("binary_sensor.dryer_running", "off", "Dryer running"),

@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"net/netip"
 	"slices"
 	"strings"
 	"sync"
@@ -39,6 +40,12 @@ type stand struct {
 	once    sync.Once
 	// hidden is an entity the stand-in no longer says.
 	hidden atomic.Value
+	// empty makes the states answer a house with nothing in it; reads counts
+	// the states answers made.
+	empty atomic.Bool
+	// heatRange, when set, is the min_temp and max_temp the heating says.
+	heatRange atomic.Pointer[[2]float64]
+	reads     atomic.Int32
 }
 
 func newStand(t *testing.T) *stand {
@@ -66,6 +73,31 @@ func newStand(t *testing.T) *stand {
 			w.WriteHeader(rec.Code)
 			_, _ = w.Write(rec.Body.Bytes())
 			return
+		}
+		if r.URL.Path == "/api/states" && s.heatRange.Load() != nil {
+			rec := httptest.NewRecorder()
+			inner.ServeHTTP(rec, r)
+			var states []map[string]any
+			if err := json.Unmarshal(rec.Body.Bytes(), &states); err != nil {
+				t.Errorf("the stand-in's states: %v", err)
+			}
+			for _, e := range states {
+				if e["entity_id"] == "climate.house" {
+					attrs, _ := e["attributes"].(map[string]any)
+					attrs["min_temp"], attrs["max_temp"] = s.heatRange.Load()[0], s.heatRange.Load()[1]
+				}
+			}
+			w.Header().Set("Content-Type", "application/json")
+			_ = json.NewEncoder(w).Encode(states)
+			return
+		}
+		if r.URL.Path == "/api/states" {
+			s.reads.Add(1)
+			if s.empty.Load() {
+				w.Header().Set("Content-Type", "application/json")
+				_, _ = w.Write([]byte("[]"))
+				return
+			}
 		}
 		if gone, _ := s.hidden.Load().(string); gone != "" && r.URL.Path == "/api/states" {
 			rec := httptest.NewRecorder()
@@ -231,7 +263,7 @@ func TestTheSyncFillsTheHouse(t *testing.T) {
 	if th := got.Signals.Thermostat; th == nil || th.Current != 68 || th.Target != 70 || !th.NeedsPin {
 		t.Errorf("the thermostat: %+v", th)
 	}
-	if !got.Laundry.IsWasherWaiting || got.Laundry.IsDryerRunning || got.Laundry.MinutesLeft != nil || got.Bins.AreOut {
+	if got.Laundry == nil || !got.Laundry.IsWasherWaiting || got.Laundry.IsDryerRunning || got.Laundry.MinutesLeft != nil || got.Bins == nil || got.Bins.AreOut {
 		t.Errorf("laundry and bins: %+v %+v", got.Laundry, got.Bins)
 	}
 
@@ -522,11 +554,14 @@ func TestChangesToLightsRoomsSpeakersAndHeat(t *testing.T) {
 		http.StatusUnprocessableEntity)
 
 	apitest.WantStatus(t, send(t, parent, http.MethodPut, "/thermostat", wire.HouseThermostatInput{Target: 66}), http.StatusOK)
-	if th := readHouse(t, wall).Signals.Thermostat; th.Target != 66 {
+	if th := readHouse(t, wall).Signals.Thermostat; th.Target != 66 || th.Min != 50 || th.Max != 90 {
 		t.Errorf("the thermostat: %+v", th)
 	}
 	for _, target := range []int{49, 91} {
-		apitest.WantStatus(t, send(t, parent, http.MethodPut, "/thermostat", wire.HouseThermostatInput{Target: target}), http.StatusUnprocessableEntity)
+		resp := send(t, parent, http.MethodPut, "/thermostat", wire.HouseThermostatInput{Target: target})
+		if got := apitest.WantProblem(t, resp, http.StatusUnprocessableEntity); got != "Choose a temperature from 50 to 90." {
+			t.Errorf("said %q", got)
+		}
 	}
 	apitest.WantStatus(t, send(t, parent, http.MethodPut, "/garage", wire.HouseGarageInput{IsOpen: false}), http.StatusOK)
 	if g := readHouse(t, wall).Signals.Garage; g.IsOpen {
@@ -566,6 +601,7 @@ func TestAParentChoosesWhatAsksForThePIN(t *testing.T) {
 		{"clearing the garage from a session", "cover.garage_door", false, func(e *apitest.Env) *apitest.Client { return e.AsParent(t) }, http.StatusForbidden},
 		{"clearing the heat from a session", "climate.house", false, func(e *apitest.Env) *apitest.Client { return e.AsParent(t) }, http.StatusForbidden},
 		{"clearing a door with the PIN", "lock.front_door", false, func(e *apitest.Env) *apitest.Client { return e.AsParentWithPIN(t) }, http.StatusOK},
+		{"clearing a door with an admin token", "lock.front_door", false, func(e *apitest.Env) *apitest.Client { return e.AsService(t, "admin") }, http.StatusForbidden},
 		{"clearing a door as a kid", "lock.front_door", false, func(e *apitest.Env) *apitest.Client { return kid(t, e) }, http.StatusForbidden},
 		{"clearing a scene as a kid", "scene.movie_night", false, func(e *apitest.Env) *apitest.Client { return kid(t, e) }, http.StatusForbidden},
 		{"clearing a scene from a bare wall", "scene.movie_night", false, func(e *apitest.Env) *apitest.Client { return e.AsDevice(t) }, http.StatusForbidden},
@@ -666,32 +702,65 @@ func TestAChangeTellsTheScreens(t *testing.T) {
 	env, _ := syncedWorld(t)
 	published := env.Published(t)
 	apitest.WantStatus(t, send(t, env.AsDevice(t), http.MethodPut, "/lights/light.kitchen_counter", wire.HouseSwitch{IsOn: true}), http.StatusOK)
-	got := published()
-	if len(got) != 1 || got[0] != "house.changed: house" {
+	if got := published(); !slices.Contains(got, "house.changed: house") {
 		t.Errorf("published %v", got)
 	}
 }
 
-func TestAThingHomeAssistantDropsIsDroppedAndOneAddedIsKept(t *testing.T) {
+func TestAThingHomeAssistantDropsIsHiddenAndComesBackAsAParentLeftIt(t *testing.T) {
 	t.Parallel()
 	env, ha := syncedWorld(t)
 	wall := env.AsDevice(t)
-	apitest.WantStatus(t, send(t, env.AsParent(t), http.MethodPut, "/things/light.kitchen_counter", wire.HouseThingInput{NeedsPin: true}), http.StatusOK)
+	parent := env.AsParent(t)
+	// A parent marks a light and clears a scene.
+	apitest.WantStatus(t, send(t, parent, http.MethodPut, "/things/light.kitchen_counter", wire.HouseThingInput{NeedsPin: true}), http.StatusOK)
+	apitest.WantStatus(t, send(t, parent, http.MethodPut, "/things/scene.movie_night", wire.HouseThingInput{NeedsPin: false}), http.StatusOK)
 
 	ha.hidden.Store("light.kitchen_counter")
 	syncHouse(t, env)
 	for _, l := range readHouse(t, wall).Lights {
 		if l.ID == "light.kitchen_counter" {
-			t.Error("a light Home Assistant dropped is still here")
+			t.Error("a light Home Assistant dropped is still shown")
 		}
 	}
 	apitest.WantStatus(t, send(t, wall, http.MethodPut, "/lights/light.kitchen_counter", wire.HouseSwitch{IsOn: true}), http.StatusNotFound)
+	apitest.WantStatus(t, send(t, parent, http.MethodPut, "/things/light.kitchen_counter", wire.HouseThingInput{NeedsPin: false}), http.StatusNotFound)
 
-	// It comes back as a new light: a parent's old choice went with it.
+	// It comes back as the parent left it, and the scene never left.
 	ha.hidden.Store("")
 	syncHouse(t, env)
-	if l := light(t, readHouse(t, wall), "light.kitchen_counter"); l.NeedsPin {
-		t.Errorf("a light that came back: %+v", l)
+	got := readHouse(t, wall)
+	if l := light(t, got, "light.kitchen_counter"); !l.NeedsPin {
+		t.Errorf("a light that came back lost its mark: %+v", l)
+	}
+	for _, sc := range got.Scenes {
+		if sc.ID == "scene.movie_night" && sc.NeedsPin {
+			t.Error("a scene a parent cleared asks again")
+		}
+	}
+}
+
+func TestAnEmptyAnswerFromHomeAssistantKeepsTheLastHouse(t *testing.T) {
+	t.Parallel()
+	env, ha := syncedWorld(t)
+	wall := env.AsDevice(t)
+	apitest.WantStatus(t, send(t, env.AsParent(t), http.MethodPut, "/things/light.kitchen_counter", wire.HouseThingInput{NeedsPin: true}), http.StatusOK)
+	before := readHouse(t, wall)
+
+	ha.empty.Store(true)
+	resp := apitest.Do(t, env.AsParent(t), http.MethodPost, "/api/v1/integrations/"+house.Key+"/sync", nil)
+	if resp.StatusCode == http.StatusOK {
+		t.Fatal("a read that found nothing in a house that had things went through")
+	}
+	after := readHouse(t, wall)
+	if len(after.Lights) != len(before.Lights) || len(after.Signals.Doors) != 2 || !light(t, after, "light.kitchen_counter").NeedsPin {
+		t.Errorf("the house after an empty answer: %d lights, %d doors", len(after.Lights), len(after.Signals.Doors))
+	}
+	// And the next read that says something is taken as usual.
+	ha.empty.Store(false)
+	syncHouse(t, env)
+	if got := readHouse(t, wall); len(got.Lights) != 16 {
+		t.Errorf("%d lights", len(got.Lights))
 	}
 }
 
@@ -708,5 +777,301 @@ func TestAnUnreachableHomeAssistantLeavesTheHouseAsItWas(t *testing.T) {
 	after := readHouse(t, wall)
 	if len(after.Lights) != len(before.Lights) || !after.IsConnected {
 		t.Errorf("the house after a failed read: %+v", after.Signals)
+	}
+}
+
+const proxySecret = "0123456789abcdef0123456789abcdef"
+
+// withHouseholdSignIn turns on the sign-in a trusted proxy vouches for.
+func withHouseholdSignIn() apitest.Option {
+	return apitest.WithAuth(func(cfg *auth.Config) {
+		cfg.SSOEnabled = true
+		cfg.TrustedProxies = []netip.Prefix{netip.MustParsePrefix("127.0.0.0/8")}
+		cfg.SSOProxySecret = proxySecret
+		cfg.SSOSecretHeader = "X-HD-Proxy-Secret"
+		cfg.SSOUserHeader = "X-authentik-username"
+		cfg.SSOGroupsHeader = "X-authentik-groups"
+		cfg.SSOParentGroup = "dashboard-parents"
+	})
+}
+
+// householdParent is Jo, a parent, as the proxy names them.
+func householdParent(env *apitest.Env) *apitest.Client {
+	return env.Anonymous().With("X-HD-Proxy-Secret", proxySecret).With("X-authentik-username", "jo").
+		With("X-authentik-groups", "family|dashboard-parents")
+}
+
+// keptLocked is a wall a parent has kid locked and then left.
+func keptLocked(t *testing.T, env *apitest.Env) *apitest.Client {
+	t.Helper()
+	wall := env.AsDevice(t)
+	token, _, err := env.Auth.OpenPinSession(t.Context(), wall.DeviceID, env.Person(t, "Alex").ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	parent := wall.With("X-Signed-In", "yes")
+	parent.SetCookie(auth.PinCookieName, token)
+	apitest.WantStatus(t, apitest.Do(t, parent, http.MethodPut, "/api/v1/session/lock", wire.ScreenLock{IsLocked: true}), http.StatusOK)
+	return wall
+}
+
+// A household sign-in names a parent with no screen to type a PIN into, so it
+// stands in for one (kit.PINSuffices): it may loosen a door's rule.
+func TestAParentTheHouseholdSignInNamesMayClearADoorsPIN(t *testing.T) {
+	t.Parallel()
+	ha := newStand(t)
+	env := houseEnv(t, ha.URL, withHouseholdSignIn())
+	syncHouse(t, env)
+	proxy := householdParent(env)
+	apitest.WantStatus(t, send(t, proxy, http.MethodPut, "/things/lock.front_door", wire.HouseThingInput{NeedsPin: false}), http.StatusOK)
+	if door(t, readHouse(t, env.AsDevice(t)), "lock.front_door").NeedsPin {
+		t.Error("the door still asks")
+	}
+}
+
+func houseLog(t *testing.T, env *apitest.Env) []wire.LogEntry {
+	t.Helper()
+	resp := apitest.Do(t, env.AsParent(t), http.MethodGet, "/api/v1/logs?module="+house.ID+"&limit=100", nil)
+	apitest.WantStatus(t, resp, http.StatusOK)
+	return apitest.Decode[wire.LogList](t, resp).Entries
+}
+
+// Everything done to the house is in Admin's Logs, whoever did it, and
+// nothing in it says where Home Assistant is.
+func TestEveryChangeIsInTheLogByName(t *testing.T) {
+	t.Parallel()
+	env, ha := syncedWorld(t)
+	for _, step := range []struct {
+		as           func() *apitest.Client
+		method, path string
+		body         any
+		title        string
+	}{
+		{func() *apitest.Client { return env.AsDevice(t) }, http.MethodPut, "/lights/light.kitchen_counter", wire.HouseSwitch{IsOn: true}, "Turned on Counter in Kitchen"},
+		{func() *apitest.Client { return env.AsDevice(t) }, http.MethodPut, "/rooms/kitchen/lights", wire.HouseSwitch{IsOn: false}, "Turned off the Kitchen lights"},
+		{func() *apitest.Client { return env.AsDevice(t) }, http.MethodPut, "/speakers/media_player.kitchen", wire.HouseSpeakerInput{Volume: new(30)}, "Changed Kitchen speaker"},
+		{func() *apitest.Client { return env.AsParent(t) }, http.MethodPost, "/scenes/scene.movie_night/run", nil, "Ran the scene Movie night"},
+		{func() *apitest.Client { return env.AsParent(t) }, http.MethodPut, "/doors/lock.back_door", wire.HouseLockInput{IsLocked: true}, "Locked Back door"},
+		{func() *apitest.Client { return env.AsParent(t) }, http.MethodPut, "/garage", wire.HouseGarageInput{IsOpen: false}, "Closed the garage"},
+		{func() *apitest.Client { return env.AsParent(t) }, http.MethodPut, "/thermostat", wire.HouseThermostatInput{Target: 68}, "Set the heat to 68"},
+		{func() *apitest.Client { return env.AsParentWithPIN(t) }, http.MethodPut, "/things/lock.front_door", wire.HouseThingInput{NeedsPin: false}, "Cleared the PIN on Front door"},
+		{func() *apitest.Client { return env.AsParent(t) }, http.MethodPut, "/things/light.kitchen_counter", wire.HouseThingInput{NeedsPin: true}, "Set Counter to ask for the PIN"},
+	} {
+		apitest.WantStatus(t, send(t, step.as(), step.method, step.path, step.body), http.StatusOK)
+		found := false
+		for _, e := range houseLog(t, env) {
+			if e.Message == step.title {
+				found = true
+				if e.Actor.Kind == "" || e.Level != "info" {
+					t.Errorf("%s: %+v", step.title, e)
+				}
+			}
+		}
+		if !found {
+			t.Errorf("%q is not in the log", step.title)
+		}
+	}
+	// A change at the bare wall says it was the wall; a parent's says who.
+	byWho := map[string]string{}
+	for _, e := range houseLog(t, env) {
+		byWho[e.Message] = e.Actor.Kind
+	}
+	if byWho["Turned on Counter in Kitchen"] == byWho["Locked Back door"] {
+		t.Errorf("the wall and a parent are logged alike: %v", byWho)
+	}
+	// A change Home Assistant did not take is there too, as refused.
+	ha.down.Store(true)
+	apitest.WantStatus(t, send(t, env.AsDevice(t), http.MethodPut, "/lights/light.kitchen_ceiling", wire.HouseSwitch{IsOn: false}), http.StatusConflict)
+	var refused bool
+	for _, e := range houseLog(t, env) {
+		if e.Message == "Turned off Ceiling in Kitchen" && e.Level == "warn" && e.Detail == "Home Assistant did not answer." {
+			refused = true
+		}
+		for _, text := range []string{e.Message, e.Detail, e.Error, e.Subject} {
+			for _, leak := range []string{ha.URL, "127.0.0.1", "http"} {
+				if strings.Contains(text, leak) {
+					t.Errorf("a log line carries %q: %+v", leak, e)
+				}
+			}
+		}
+	}
+	if !refused {
+		t.Error("the change Home Assistant did not take is not in the log")
+	}
+}
+
+// What a parent has not shown to a reader is not in the answer, and a change
+// to it is refused as a thing that is not there.
+func TestAPartOfTheHouseAParentHidesIsNotSent(t *testing.T) {
+	t.Parallel()
+	type reader struct {
+		name string
+		as   func(*apitest.Env) *apitest.Client
+	}
+	readers := []reader{
+		{"a parent", func(e *apitest.Env) *apitest.Client { return e.AsParent(t) }},
+		{"a parent by the household sign-in", householdParent},
+		{"a kid", func(e *apitest.Env) *apitest.Client { return kid(t, e) }},
+		{"a bare wall", func(e *apitest.Env) *apitest.Client { return e.AsDevice(t) }},
+		{"a kid locked wall", func(e *apitest.Env) *apitest.Client { return keptLocked(t, e) }},
+		{"a read token", func(e *apitest.Env) *apitest.Client { return e.AsService(t, "read") }},
+		{"a write token", func(e *apitest.Env) *apitest.Client { return e.AsService(t, "write") }},
+	}
+	// what each reader is sent when nothing is hidden, when the cameras are,
+	// and when the whole house is.
+	type sent struct{ lights, cameras, doors int }
+	for _, tc := range []struct {
+		name  string
+		rules map[string]string
+		want  map[string]sent
+		more  map[string]bool
+	}{
+		{"nothing hidden", nil, map[string]sent{
+			"a parent": {16, 4, 2}, "a parent by the household sign-in": {16, 4, 2}, "a kid": {16, 4, 2}, "a bare wall": {16, 4, 2}, "a kid locked wall": {16, 4, 2}, "a read token": {16, 4, 2}, "a write token": {16, 4, 2},
+		}, nil},
+		{"the cameras hidden", map[string]string{"house.cameras": "parents"}, map[string]sent{
+			"a parent": {16, 4, 2}, "a parent by the household sign-in": {16, 4, 2}, "a kid": {16, 0, 2}, "a bare wall": {16, 0, 2}, "a kid locked wall": {16, 0, 2}, "a read token": {16, 0, 2}, "a write token": {16, 0, 2},
+		}, map[string]bool{"a kid": true, "a bare wall": true, "a kid locked wall": true, "a read token": true, "a write token": true}},
+		{"the signals hidden", map[string]string{"house.signals": "parents"}, map[string]sent{
+			"a parent": {16, 4, 2}, "a parent by the household sign-in": {16, 4, 2}, "a kid": {16, 4, 0}, "a bare wall": {16, 4, 0}, "a kid locked wall": {16, 4, 0}, "a read token": {16, 4, 0}, "a write token": {16, 4, 0},
+		}, map[string]bool{"a kid": true, "a bare wall": true, "a kid locked wall": true, "a read token": true, "a write token": true}},
+		{"the whole house hidden", map[string]string{"house.all": "parents"}, map[string]sent{
+			"a parent": {16, 4, 2}, "a parent by the household sign-in": {16, 4, 2}, "a kid": {0, 0, 0}, "a bare wall": {0, 0, 0}, "a kid locked wall": {0, 0, 0}, "a read token": {0, 0, 0}, "a write token": {0, 0, 0},
+		}, map[string]bool{"a kid": true, "a bare wall": true, "a kid locked wall": true, "a read token": true, "a write token": true}},
+	} {
+		for _, r := range readers {
+			t.Run(tc.name+": "+r.name, func(t *testing.T) {
+				t.Parallel()
+				ha := newStand(t)
+				env := houseEnv(t, ha.URL, withHouseholdSignIn())
+				syncHouse(t, env)
+				for thing, audience := range tc.rules {
+					apitest.WantStatus(t, apitest.Do(t, env.AsParent(t), http.MethodPut, "/api/v1/visibility/"+thing,
+						wire.VisibilityInput{Audience: audience}), http.StatusOK)
+				}
+				got := readHouse(t, r.as(env))
+				want := tc.want[r.name]
+				if len(got.Lights) != want.lights || len(got.Cameras) != want.cameras || len(got.Signals.Doors) != want.doors {
+					t.Errorf("sent %d lights, %d cameras, %d doors; want %+v", len(got.Lights), len(got.Cameras), len(got.Signals.Doors), want)
+				}
+				if got.IsMoreForParents != tc.more[r.name] {
+					t.Errorf("isMoreForParents is %v", got.IsMoreForParents)
+				}
+				if want.doors == 0 && (got.Signals.Garage != nil || got.Signals.Thermostat != nil || got.Laundry != nil || got.Bins != nil) {
+					t.Errorf("signals were sent: %+v", got.Signals)
+				}
+				if want.lights == 0 && got.Signals.LightsLeftOn != 0 {
+					t.Errorf("%d lights left on, sent to a reader who may not see lights", got.Signals.LightsLeftOn)
+				}
+				// A change to what the reader may not see is a thing that is not there.
+				if strings.HasPrefix(r.name, "a parent") || r.name == "a read token" {
+					return
+				}
+
+				for _, ch := range []struct {
+					path string
+					body any
+					part string
+				}{
+					{"/doors/lock.back_door", wire.HouseLockInput{IsLocked: true}, "signals"},
+					{"/garage", wire.HouseGarageInput{IsOpen: false}, "signals"},
+					{"/lights/light.kitchen_counter", wire.HouseSwitch{IsOn: true}, "lights"},
+					{"/rooms/kitchen/lights", wire.HouseSwitch{IsOn: true}, "lights"},
+				} {
+					status := http.StatusOK
+					switch {
+					case r.name == "a kid locked wall":
+						// The lock answers before the rule on what is seen or the PIN.
+						status = http.StatusLocked
+					case tc.name == "the whole house hidden" || (tc.name == "the signals hidden" && ch.part == "signals"):
+						status = http.StatusNotFound
+					case ch.part == "signals":
+						// Seen, so it asks for the PIN these readers do not have.
+						status = http.StatusForbidden
+					}
+					apitest.WantStatus(t, send(t, r.as(env), http.MethodPut, ch.path, ch.body), status)
+				}
+				if (tc.name == "the whole house hidden" || r.name == "a kid locked wall") && !strings.HasPrefix(r.name, "a parent") && len(ha.sent()) != 0 {
+					t.Errorf("a change to a house the reader may not see reached Home Assistant: %v", ha.sent())
+				}
+			})
+		}
+	}
+}
+
+// A scene forces a read of the house, but a screen that runs scenes in a loop
+// does not make the server read Home Assistant in a loop.
+func TestScenesInALoopReadTheHouseOnce(t *testing.T) {
+	t.Parallel()
+	env, ha := syncedWorld(t)
+	parent := env.AsParent(t)
+	start := ha.reads.Load()
+	for _, scene := range []string{"scene.bedtime", "scene.movie_night", "scene.good_morning", "scene.bedtime"} {
+		apitest.WantStatus(t, send(t, parent, http.MethodPost, "/scenes/"+scene+"/run", nil), http.StatusOK)
+	}
+	if got := ha.reads.Load() - start; got != 1 {
+		t.Errorf("%d reads of Home Assistant for four scenes, want 1", got)
+	}
+	if got := len(ha.sent()); got != 4 {
+		t.Errorf("%d scenes reached Home Assistant, want 4", got)
+	}
+}
+
+// The heat is set within the range Home Assistant gives the climate, not the
+// default one, and what is outside it is refused with the sentence and never
+// passed on.
+func TestTheHeatIsSetWithinHomeAssistantsOwnRange(t *testing.T) {
+	t.Parallel()
+	ha := newStand(t)
+	ha.heatRange.Store(&[2]float64{7, 35})
+	env := houseEnv(t, ha.URL)
+	syncHouse(t, env)
+	parent := env.AsParent(t)
+	if th := readHouse(t, parent).Signals.Thermostat; th == nil || th.Min != 7 || th.Max != 35 {
+		t.Fatalf("the thermostat says %+v, want 7 to 35", th)
+	}
+	for _, tc := range []struct {
+		name   string
+		target int
+		status int
+	}{
+		{"inside", 20, http.StatusOK},
+		{"at the low end", 7, http.StatusOK},
+		{"at the high end", 35, http.StatusOK},
+		{"under the low end", 6, http.StatusUnprocessableEntity},
+		{"over the high end", 36, http.StatusUnprocessableEntity},
+		{"inside the default range but outside its own", 70, http.StatusUnprocessableEntity},
+	} {
+		before := len(ha.sent())
+		resp := send(t, parent, http.MethodPut, "/thermostat", wire.HouseThermostatInput{Target: tc.target})
+		if tc.status == http.StatusOK {
+			apitest.WantStatus(t, resp, tc.status)
+			if got := readHouse(t, parent).Signals.Thermostat.Target; got != tc.target {
+				t.Errorf("%s: the target is %d", tc.name, got)
+			}
+			continue
+		}
+		if got := apitest.WantProblem(t, resp, tc.status); got != "Choose a temperature from 7 to 35." {
+			t.Errorf("%s: said %q", tc.name, got)
+		}
+		if len(ha.sent()) != before {
+			t.Errorf("%s: a target outside the range reached Home Assistant", tc.name)
+		}
+	}
+}
+
+// A parent sending their PIN is not a reader: the platform takes the PIN on a
+// change only. With nothing hidden it is a parent's change, and a hidden part
+// is still the parent's to change.
+func TestAParentsPINGoesWithAChangeOnAHiddenPart(t *testing.T) {
+	t.Parallel()
+	env, ha := syncedWorld(t)
+	parent := env.AsParentWithPIN(t)
+	apitest.WantStatus(t, apitest.Do(t, parent, http.MethodGet, housePath, nil), http.StatusBadRequest)
+	apitest.WantStatus(t, apitest.Do(t, parent, http.MethodPut, "/api/v1/visibility/house.all",
+		wire.VisibilityInput{Audience: "parents"}), http.StatusOK)
+	apitest.WantStatus(t, send(t, parent, http.MethodPut, "/doors/lock.back_door", wire.HouseLockInput{IsLocked: true}), http.StatusOK)
+	if len(ha.sent()) != 1 {
+		t.Errorf("%d calls reached Home Assistant, want 1", len(ha.sent()))
 	}
 }

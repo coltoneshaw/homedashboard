@@ -1,6 +1,6 @@
-import { Box, Group } from '@mantine/core';
+import { Box, Group, VisuallyHidden } from '@mantine/core';
 import { IconChevronLeft, IconChevronRight } from '@tabler/icons-react';
-import { monthYear } from '@/lib/dates';
+import { monthYear, WEEKDAYS } from '@/lib/dates';
 import { IconButton } from '../base/IconButton';
 import { Text } from '../base/Text';
 import { Title } from '../base/Title';
@@ -31,15 +31,7 @@ interface MiniMonthProperties {
   onStep: (by: -1 | 1) => void;
 }
 
-const letters = [
-  { day: 'Monday', letter: 'M' },
-  { day: 'Tuesday', letter: 'T' },
-  { day: 'Wednesday', letter: 'W' },
-  { day: 'Thursday', letter: 'T' },
-  { day: 'Friday', letter: 'F' },
-  { day: 'Saturday', letter: 'S' },
-  { day: 'Sunday', letter: 'S' },
-] as const;
+const letters = WEEKDAYS.long.map((day) => ({ day, letter: day.slice(0, 1) }));
 
 /**
 A small month: its name with back and next arrows, the week being looked at
@@ -71,8 +63,9 @@ export function MiniMonth({ month, today, week, marked, onStep }: MiniMonthPrope
       </Group>
       <div className={pick(classes, 'grid')}>
         {letters.map(({ day, letter }) => (
-          <Text key={day} size="xs" kind="strong" tone="quiet" ta="center" title={day}>
-            {letter}
+          <Text key={day} size="xs" kind="strong" tone="quiet" ta="center">
+            <span aria-hidden>{letter}</span>
+            <VisuallyHidden>{day}</VisuallyHidden>
           </Text>
         ))}
         {weeksOfMonth(month, today)

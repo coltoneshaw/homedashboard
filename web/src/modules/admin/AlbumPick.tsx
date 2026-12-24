@@ -1,5 +1,6 @@
 import { Box, Group, Stack } from '@mantine/core';
 import { useState } from 'react';
+import { countOf } from '@/lib/words';
 import type { Integration } from '@/lib/wire';
 import { Button, Panel, Text } from '@/shared/ds';
 import { ChoiceSave } from './NeedsChoice';
@@ -104,9 +105,7 @@ export function AlbumPick({ integration }: { integration: Integration }) {
           <Group justify="space-between" wrap="nowrap" gap="md">
             <Text style={{ overflowWrap: 'anywhere' }}>
               {field.valueName ?? 'An album'}
-              {field.valueCount === undefined
-                ? ''
-                : ` · ${String(field.valueCount)} ${field.valueCount === 1 ? 'photo' : 'photos'}`}
+              {field.valueCount === undefined ? '' : ` · ${countOf(field.valueCount, 'photo')}`}
             </Text>
             <Button
               kind="quiet"

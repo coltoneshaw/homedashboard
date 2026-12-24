@@ -223,7 +223,7 @@ describe('Dinners this week', () => {
     const sheet = await screen.findByRole('dialog', { name: /Dinners this week/ });
     expect(within(sheet).getByText('Leftovers').closest('button')).toBeNull();
     expect(within(sheet).getAllByText('Not planned yet')).toHaveLength(3);
-    await userEvent.click(within(sheet).getByRole('button', { name: 'Open Tacos' }));
+    await userEvent.click(within(sheet).getByRole('button', { name: /^.*Tacos Open the dinner$/ }));
     await waitFor(() => {
       expect(screen.getAllByRole('heading', { name: 'Tacos' }).length).toBeGreaterThan(0);
     });

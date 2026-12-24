@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Box, Flex, Group, Stack, UnstyledButton } from '@mantine/core';
 import { IconCircleFilled } from '@tabler/icons-react';
-import { minutesOf } from '@/lib/dates';
+import { clockText, minutesOf } from '@/lib/dates';
 import type { PersonLog, PersonLogEntry } from '@/lib/wire';
 import type { SheetProperties } from '@/shared/board';
 import { useFamily, useNow, useOpenSheet, useSession } from '@/shared/board';
@@ -13,10 +13,7 @@ import { useLog } from './useLog';
 import { useLogSeen } from './useLogSeen';
 
 function timeOf(at: string, timezone: string): string {
-  const minutes = minutesOf(at, timezone);
-  const hour = Math.floor(minutes / 60);
-  const clock = hour % 12 === 0 ? 12 : hour % 12;
-  return `${String(clock)}:${String(minutes % 60).padStart(2, '0')} ${hour < 12 ? 'AM' : 'PM'}`;
+  return clockText(minutesOf(at, timezone));
 }
 
 function Row({

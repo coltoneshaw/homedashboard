@@ -1,6 +1,6 @@
 import { Box, Group } from '@mantine/core';
 import type { PersonTodoList, Todo, TodoNotice } from '@/lib/wire';
-import { weekdayShortDay } from '@/lib/dates';
+import { clockText, minutesOf, weekdayShortDay } from '@/lib/dates';
 import type { FamilyPerson } from '@/shared/board';
 import { Icon, PersonAvatar } from '@/shared/ds';
 import { todoKey } from '../api/todoRows';
@@ -39,9 +39,27 @@ function whenOf(todo: Todo, group: Section): string {
   if (group === 'overdue')
     return todo.dueOn ? `Overdue since ${weekdayShortDay(todo.dueOn)}` : 'Overdue';
   if (group === 'today') return 'Today';
-  if (group === 'done') return 'Done';
   if (todo.dueOn) return weekdayShortDay(todo.dueOn);
   return todo.due === 'month' ? 'This month' : 'This week';
+}
+
+/**
+"Done by Jo, 9:30 AM": who ticked it and when, when someone other than the person did, or the source
+recorded a time. Nothing when the server sent neither.
+*/
+function doneWords(
+  todo: Todo,
+  people: readonly FamilyPerson[],
+  timezone: string | undefined,
+): string {
+  const by =
+    todo.doneBy === todo.personId ? undefined : people.find((each) => each.id === todo.doneBy);
+  let at: string | undefined;
+  if (timezone !== undefined && todo.doneAt !== undefined)
+    at = clockText(minutesOf(todo.doneAt, timezone));
+  if (by && at) return `Done by ${by.name}, ${at}`;
+  if (by) return `Done by ${by.name}`;
+  return at ? `Done, ${at}` : 'Done';
 }
 
 function rowOf(
@@ -49,10 +67,13 @@ function rowOf(
   group: Section,
   people: readonly FamilyPerson[],
   isFull: boolean,
+  timezone: string | undefined,
 ): TodoRow {
   const giver = todo.givenBy === undefined ? undefined : people.find((p) => p.id === todo.givenBy);
   const source = sourceOf[todo.source];
-  const words = [source.word, isFull ? whenOf(todo, group) : groupWord(group)];
+  const when =
+    group === 'done' ? doneWords(todo, people, isFull ? timezone : undefined) : whenOf(todo, group);
+  const words = [source.word, isFull ? when : groupWord(group)];
   if (isFull && giver) words.push(`from ${giver.name}`);
   return {
     id: todoKey(todo),
@@ -84,14 +105,14 @@ export function entriesOf(
   list: PersonTodoList,
   items: readonly Todo[],
   people: readonly FamilyPerson[],
-  options: { isFull: boolean; withComingUp: boolean },
+  options: { isFull: boolean; withComingUp: boolean; timezone?: string },
 ): Entry[] {
   const todos = (items: readonly Todo[], group: Section): Entry[] =>
     items.map((todo) => ({
       kind: 'todo',
       key: todoKey(todo),
       group,
-      row: rowOf(todo, group, people, options.isFull),
+      row: rowOf(todo, group, people, options.isFull, options.timezone),
     }));
   return [
     ...todos(list.overdue, 'overdue'),

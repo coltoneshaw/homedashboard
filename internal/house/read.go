@@ -3,6 +3,7 @@ package house
 import (
 	"context"
 	"net/http"
+	"slices"
 
 	"github.com/danielgtaylor/huma/v2"
 
@@ -24,18 +25,31 @@ func (s *Service) registerRead(api huma.API) {
 
 func (s *Service) read(ctx context.Context, _ *struct{}) (*houseOutput, error) {
 	kit.Watching(s.deps, Key)
+	return s.house(ctx)
+}
+
+// house is the house as it reads now for whoever asked: every part their
+// rules let them see, and no part of the rest.
+func (s *Service) house(ctx context.Context) (*houseOutput, error) {
 	things, err := listDevices(ctx, s.deps.DB)
 	if err != nil {
 		return nil, kit.Fail(ctx, s.deps.Log, err)
 	}
-	return &houseOutput{Body: houseOf(things)}, nil
+	sight, err := kit.Sees(ctx, s.deps.DB)
+	if err != nil {
+		return nil, kit.Fail(ctx, s.deps.Log, err)
+	}
+	shown := slices.DeleteFunc(slices.Clone(things), func(d device) bool { return !sight.Can(true, partOf(d.Kind), thingAll) })
+	h := houseOf(shown)
+	h.IsConnected = len(things) > 0
+	h.IsMoreForParents = sight.Kept()
+	return &houseOutput{Body: h}, nil
 }
 
 // houseOf is the house the screens draw, from its devices.
 func houseOf(things []device) wire.House {
 	h := wire.House{
-		IsConnected: len(things) > 0,
-		Lights:      []wire.HouseLight{}, Scenes: []wire.HouseScene{}, Speakers: []wire.HouseSpeaker{}, Cameras: []wire.HouseCamera{},
+		Lights: []wire.HouseLight{}, Scenes: []wire.HouseScene{}, Speakers: []wire.HouseSpeaker{}, Cameras: []wire.HouseCamera{},
 		Signals: wire.HouseSignals{Doors: []wire.HouseDoor{}},
 	}
 	for i := range things {
@@ -64,21 +78,30 @@ func houseOf(things []device) wire.House {
 				h.Signals.Garage = &wire.HouseGarage{ID: d.Key, IsOpen: d.IsOn, NeedsPin: d.NeedsPin}
 			}
 		case kindWasher:
-			h.Laundry.IsWasherWaiting = d.IsOn
+			laundry(&h).IsWasherWaiting = d.IsOn
 		case kindDryer:
-			h.Laundry.IsDryerRunning = d.IsOn
-			h.Laundry.MinutesLeft = d.Level
+			laundry(&h).IsDryerRunning = d.IsOn
+			laundry(&h).MinutesLeft = d.Level
 		case kindBins:
-			h.Bins.AreOut = d.IsOn
+			h.Bins = &wire.HouseBins{AreOut: d.IsOn}
 		case kindClimate:
 			if h.Signals.Thermostat == nil {
 				h.Signals.Thermostat = &wire.HouseThermostat{
-					ID: d.Key, Current: derefInt(d.Inside), Target: derefInt(d.Level), NeedsPin: d.NeedsPin,
+					ID: d.Key, Current: derefInt(d.Inside), Target: derefInt(d.Level), Min: derefInt(d.Low), Max: derefInt(d.High),
+					NeedsPin: d.NeedsPin,
 				}
 			}
 		}
 	}
 	return h
+}
+
+// laundry is the house's laundry, made when its first sensor is read.
+func laundry(h *wire.House) *wire.HouseLaundry {
+	if h.Laundry == nil {
+		h.Laundry = &wire.HouseLaundry{}
+	}
+	return h.Laundry
 }
 
 func deref(s *string) string {

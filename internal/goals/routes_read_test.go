@@ -308,6 +308,17 @@ func TestAGoalInAHiddenContainerHasNoPath(t *testing.T) {
 	if got := paths["Get outside"]; len(got) != 0 {
 		t.Errorf("a goal whose own container is hidden has the path %q, want none", got)
 	}
+	for _, g := range list.Goals {
+		if g.Title == "Get outside" && g.ContainerID != 0 {
+			t.Errorf("a goal whose own container is hidden names it: containerId %d", g.ContainerID)
+		}
+	}
+	if got := read[wire.Goal](t, w.env.AsPerson(t, w.fi.ID), fmt.Sprintf("/api/v1/goals/%d", shown.Goal.ID)); got.ContainerID != 0 {
+		t.Errorf("a kid is told the hidden container's id %d", got.ContainerID)
+	}
+	if got := read[wire.Goal](t, w.parent(t), fmt.Sprintf("/api/v1/goals/%d", shown.Goal.ID)); got.ContainerID != private.ID {
+		t.Errorf("a parent reads containerId %d, want %d", got.ContainerID, private.ID)
+	}
 	if got, want := paths["Walk the long loop"], []string{"Trails"}; !slices.Equal(got, want) {
 		t.Errorf("a goal below a hidden container has the path %q, want only what is below it: %q", got, want)
 	}
@@ -728,6 +739,12 @@ func TestAnEarlierRepeatTheReaderCannotSeeIsLeftOut(t *testing.T) {
 	}
 	if p, k := streak(parent), streak(wall); k >= p {
 		t.Errorf("the wall's streak is %d and a parent's %d: the hidden goal's windows were carried", k, p)
+	}
+	if got := read[wire.GoalDetail](t, parent, one); got.Before == nil || got.Before.ID != earlier.Goal.ID || got.ContinuesGoalID == nil {
+		t.Errorf("a parent is not told what the repeat continues: before %+v, continues %v", got.Before, got.ContinuesGoalID)
+	}
+	if got := read[wire.GoalDetail](t, wall, one); got.Before != nil || got.ContinuesGoalID != nil || got.ContinuesKind != "" {
+		t.Errorf("the wall is told of the goal it cannot see: before %+v, continues %v %q", got.Before, got.ContinuesGoalID, got.ContinuesKind)
 	}
 }
 

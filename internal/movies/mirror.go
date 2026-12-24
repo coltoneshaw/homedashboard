@@ -614,6 +614,14 @@ func (s *Service) stated(ctx context.Context, films []Film) ([]Film, error) {
 	reader := auth.From(ctx)
 	parent := reader.Parent()
 	offered := kit.OffersParent(reader)
+	picked, err := s.fridayPick(ctx)
+	if err != nil {
+		return nil, err
+	}
+	sight, err := kit.Sees(ctx, s.deps.DB)
+	if err != nil {
+		return nil, fmt.Errorf("movies: read what the reader sees: %w", err)
+	}
 	for i := range films {
 		switch row, ok := rows[films[i].ID]; {
 		case ok:
@@ -631,6 +639,7 @@ func (s *Service) stated(ctx context.Context, films []Film) ([]Film, error) {
 			films[i].State = "available"
 		}
 		films[i].CanAnswer = offered && films[i].State == stateWaiting
+		films[i].IsFriday = picked == films[i].ID && films[i].State == stateHome && may(sight, films[i].Age)
 	}
 	return films, nil
 }

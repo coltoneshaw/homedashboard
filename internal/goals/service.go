@@ -16,6 +16,7 @@ import (
 	"errors"
 	"fmt"
 	"slices"
+	"sync"
 
 	"github.com/danielgtaylor/huma/v2"
 
@@ -32,19 +33,22 @@ import (
 // and their containers as things, is the to-do source "goal" and a date
 // contributor.
 type Service struct {
-	deps  home.Deps
-	types *types.Registry
+	deps home.Deps
+
+	// The goal types, built on first use (registry).
+	typesOnce sync.Once
+	types     *types.Registry
+	typesErr  error
+
+	// The modules whose events mean their readings may have changed, for
+	// the job goals.sources (sink.go).
+	dirty dirtySet
 }
 
 // New builds the service. It reads nothing from deps.Src: that is empty
 // until every service is constructed.
 func New(deps home.Deps) *Service {
-	registry, err := types.NewRegistry()
-	if err != nil {
-		// The built-in list is code: a bad one is a build mistake.
-		panic(err)
-	}
-	return &Service{deps: deps, types: registry}
+	return &Service{deps: deps}
 }
 
 // Routes are the module's endpoints, one call per area.
@@ -54,6 +58,7 @@ func (s *Service) Routes(api huma.API) {
 	s.registerEntryWrites(api)
 	s.registerContainerWrites(api)
 	s.registerGoalWrites(api)
+	s.registerSourceRoutes(api)
 }
 
 // view is what one request reads the goals through: who is asking, the
@@ -121,6 +126,13 @@ func (v *view) seen(seriesID, containerID int64) bool {
 	return v.sight.Can(true, v.tree.thingChain(seriesID, containerID)...)
 }
 
+// seenGoal reports whether the reader may see a goal among the links, by
+// its id: false for one the links do not hold.
+func (v *view) seenGoal(id int64) bool {
+	i := slices.IndexFunc(v.links, func(l goalLink) bool { return l.ID == id })
+	return i >= 0 && v.seen(v.places[id].SeriesID, v.links[i].ContainerID)
+}
+
 // scoredGoal is one goal with what the kernel needs and what it said: its
 // row, type and definition, its people and live steps, and each live track
 // with its entries and facts.
@@ -134,6 +146,14 @@ type scoredGoal struct {
 	kSteps []score.Step
 	tracks []*scoredTrack // live, in order
 	asOf   dates.Date
+
+	// source is the goal's live source, and offer the offer it reads, for a
+	// goal made from a module's offer; offer is nil when it is gone from code.
+	// paused is true while the offer is not live: its module is off, or the
+	// offer is gone. Nothing reads it then.
+	source *sourceRow
+	offer  *home.GoalOffer
+	paused bool
 }
 
 // scoredTrack is one live track of a goal.
@@ -371,15 +391,38 @@ func (s *Service) read(ctx context.Context, v *view, rows []goalRow) ([]*scoredG
 		}
 	}
 
+	sources, err := listLiveSources(ctx, s.deps.DB, ids)
+	if err != nil {
+		return nil, fmt.Errorf("goals: read: %w", err)
+	}
+	registry, err := s.registry()
+	if err != nil {
+		return nil, err
+	}
+
 	out := make([]*scoredGoal, 0, len(rows))
 	byID := make(map[int64]*scoredGoal, len(rows))
 	for i := range rows {
 		g := &scoredGoal{
 			row: rows[i], place: places[rows[i].ID],
-			typ: s.types.For(rows[i].TypeKey, score.Shape(rows[i].Shape)),
+			typ: registry.For(rows[i].TypeKey, score.Shape(rows[i].Shape)),
 		}
 		out = append(out, g)
 		byID[g.row.ID] = g
+	}
+	var live []home.GoalOffer
+	if len(sources) > 0 {
+		if live, err = home.LiveGoalOffers(ctx, s.deps); err != nil {
+			return nil, fmt.Errorf("goals: read: %w", err)
+		}
+	}
+	for i := range sources {
+		g := byID[sources[i].GoalID]
+		g.source = &sources[i]
+		if o, ok := s.offer(sources[i].OfferKey); ok {
+			g.offer = &o
+		}
+		g.paused = !slices.ContainsFunc(live, func(o home.GoalOffer) bool { return o.Key == sources[i].OfferKey })
 	}
 	for i := range people {
 		g := byID[people[i].GoalID]
