@@ -175,10 +175,13 @@ func (d *activityDetail) splitsOf() []int {
 func (s *Service) pullStrava(ctx context.Context, conn *outside.Conn) (home.SyncReport, error) {
 	var report home.SyncReport
 	person, err := s.deps.DB.PersonGet(ctx, conn.PersonID)
-	if err != nil && !errors.Is(err, store.ErrNotFound) {
+	switch {
+	case errors.Is(err, store.ErrNotFound):
+		report.Summary = "Only a parent's training is kept, so nothing was read."
+		return report, nil
+	case err != nil:
 		return report, fmt.Errorf("fitness: pull strava: %w", err)
-	}
-	if err != nil || !person.Active || person.Role != auth.RoleParent {
+	case !person.Active || person.Role != auth.RoleParent:
 		report.Summary = "Only a parent's training is kept, so nothing was read."
 		return report, nil
 	}
