@@ -139,6 +139,10 @@ func (s *Service) nameOf(ctx context.Context, id int64, fallback string) string 
 // family's and are always sent.
 const raceThing = ID + ".race"
 
+// tripsThing is the trips a parent can keep off the calendar for everyone but
+// the parents; it sits under the Chores page.
+const tripsThing = ID + ".trips"
+
 func personRaceThing(id int64) string { return fmt.Sprintf("%s.%d", raceThing, id) }
 
 // Things lists what a parent can show or hide (home.Visibles): the star
@@ -149,7 +153,10 @@ func (s *Service) Things(ctx context.Context) ([]home.Thing, error) {
 	if err != nil {
 		return nil, fmt.Errorf("chores: things: %w", err)
 	}
-	out := []home.Thing{{ID: raceThing, Name: "The star race", Open: true}}
+	out := []home.Thing{
+		{ID: raceThing, Name: "The star race", Open: true},
+		{ID: tripsThing, Name: "Trips on the calendar", Parent: ID + ".page", Open: true},
+	}
 	for i := range family {
 		out = append(out, home.Thing{
 			ID: personRaceThing(family[i].ID), Name: family[i].Name + " in the race", Parent: raceThing, Open: true,

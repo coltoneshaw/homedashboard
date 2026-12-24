@@ -56,6 +56,30 @@ The thermostat is set within the range Home Assistant gives it (`min_temp` and `
 
 A scene is read back from Home Assistant straight after it ran, but no more than once in 5 seconds however many scenes ran.
 
+## Camera pictures
+
+`GET /house/cameras/{id}/snapshot` is a camera's picture now, as a JPEG or PNG. The server fetches it from Home Assistant (`/api/camera_proxy/<camera>`) with the token and sends the bytes on; the camera's address, Home Assistant's address and the token are never in the answer, a redirect or a log.
+
+- **Who:** a wall, a kid or a parent, and a kid locked wall (it is a read). Never a service token of any scope: 403 "This is not for a token." A token lives outside the house.
+- **What decides:** `house.cameras` (and `house.all`). A reader it is hidden from gets 404, the same as a camera that is not there, on every request: what is kept for one reader is never served to another without this check first.
+- **Kept:** 10 seconds, in memory, one picture per camera, so several screens make one call to Home Assistant, and walls that ask at once wait for the one call. Never written to disk, never logged (not the picture, not its size). The answer is `Cache-Control: no-store`.
+- **Passed on only if it is a picture:** the server looks at the bytes, not at what Home Assistant says they are, and passes on a JPEG or a PNG of at most 2 MB. Anything else (a page, an SVG, a GIF, nothing, too much) is 409 "Home Assistant sent no picture." and is not kept. 409 also when Home Assistant is not set up, did not answer or turned the token away.
+- The stand-in answers a gray square. No test fixture is a real camera's picture.
+
+## The things that can ask for the PIN
+
+`GET /house/things` (a parent) lists every light, scene, speaker, door lock, the garage and the thermostat with `needsPin`, for Admin: `kind` is `light`, `scene`, `speaker`, `lock`, `garage` or `climate`. A thing Home Assistant has stopped saying is listed with `isGone`, so a parent can see what is remembered. Cameras and sensors have no PIN and are not listed. Choose with `PUT /house/things/{id}`.
+
+## The doorbell
+
+The server does not poll for a doorbell: a minute is too slow. Make a Home Assistant automation that calls `POST /api/v1/notices` with a service token of the **write** scope (not read, which cannot write, and not admin, which is more than it needs):
+
+```json
+{ "type": "house.doorbell", "kind": "event", "level": "attention", "title": "Someone is at the front door", "expiresInSeconds": 120 }
+```
+
+The notice names the door or camera and nothing else: never an address, a token or a picture. A picture is not put in a notice: the House screen fetches it itself, through the snapshot route above, as a wall, a kid or a parent.
+
 ## The log
 
 Every change is a line in Admin's Logs (`kit.Record`), by name and never by address: the light, room, scene, speaker, door, garage or heat that was changed, who did it (the person, or the wall), and a change Home Assistant did not take, as refused. Every `needsPin` change is there too, with the thing's name and what it was set to. Locking or unlocking a door, opening or closing the garage, running a scene and setting the heat also say so in the log of whoever did it (`kit.Logs`). The house is for the whole family, so that line carries no `Thing`: there is no rule that hides it.
