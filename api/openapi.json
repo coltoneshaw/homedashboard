@@ -6884,6 +6884,9 @@
             "pattern": "^([01][0-9]|2[0-3]):[0-5][0-9]$",
             "type": "string"
           },
+          "canTick": {
+            "type": "boolean"
+          },
           "doOn": {
             "format": "date",
             "type": "string"
@@ -6907,7 +6910,8 @@
         "required": [
           "id",
           "text",
-          "doOn"
+          "doOn",
+          "canTick"
         ],
         "type": "object"
       },
@@ -7013,6 +7017,10 @@
               "null"
             ]
           },
+          "prepCount": {
+            "format": "int64",
+            "type": "integer"
+          },
           "prepMin": {
             "format": "int64",
             "type": "integer"
@@ -7046,7 +7054,8 @@
           "prepMin",
           "cookMin",
           "note",
-          "description"
+          "description",
+          "prepCount"
         ],
         "type": "object"
       },
@@ -7123,6 +7132,10 @@
           "photoUrl": {
             "type": "string"
           },
+          "prepCount": {
+            "format": "int64",
+            "type": "integer"
+          },
           "prepMin": {
             "format": "int64",
             "type": "integer"
@@ -7141,7 +7154,8 @@
           "prepMin",
           "cookMin",
           "note",
-          "description"
+          "description",
+          "prepCount"
         ],
         "type": "object"
       },
