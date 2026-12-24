@@ -337,6 +337,13 @@ writes only values among its options, so a stored value no longer offered is
 dropped on the next change; with no options it says "Nothing to choose from
 yet." Searching within a long list is not built.
 
+A `color` with `swatches` takes `taken` (a color and the owner's name each): those
+swatches are dimmed, ringed, marked with the owner's initial and cannot be picked. A
+`select` with `isBig` is a few big presses, an `icon` on each option, one picked and
+marked with a check. A form in a flow sets `formId` and `isSubmittedFromBar`, and the
+`FlowBar` fixed at the foot (Back, Skip, Next) submits it with `form="<id>"`; `Steps`
+shows where the flow is ("Step 2 of 5") and is not a tab list.
+
 ## Adding a part
 
 1. Put it in the family folder, with a doc comment saying when to use it.

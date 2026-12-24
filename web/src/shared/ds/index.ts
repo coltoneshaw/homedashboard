@@ -62,6 +62,7 @@ export { TileFrameContext } from './layout/tileFrame';
 export type { TileFrame } from './layout/tileFrame';
 export { everySize, tileSpan } from './layout/tileSize';
 export type { TileSize } from './layout/tileSize';
+export { FlowBar } from './layout/FlowBar';
 export { PageDots } from './layout/PageDots';
 export { TileGrid } from './layout/TileGrid';
 export {
@@ -126,6 +127,7 @@ export { ValueBars } from './progress/ValueBars';
 export { Ring } from './progress/Ring';
 export { Segments } from './progress/Segments';
 export { StepList } from './progress/StepList';
+export { Steps } from './progress/Steps';
 export { StarRow } from './progress/StarRow';
 
 // Meals.
