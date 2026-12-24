@@ -142,7 +142,7 @@ describe('a board a parent made', () => {
       'GET /session': () => parentSession,
       'GET /made-boards': () => ({ boards: [made('Garage')] }),
       'GET /boards/{key}': () => board({ key: 'garage', canArrange: true }),
-      'GET /modules': () => ({ modules: [] }),
+      'GET /modules': () => ({ modules: [], widgets: [] }),
     });
     renderUi(
       <Routes>
