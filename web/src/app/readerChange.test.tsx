@@ -22,9 +22,10 @@ type Who = 'wall' | 'kid';
 The manifest as the server sends it: Admin's page goes to the bare wall and to a
 parent, never to a signed-in kid.
 */
-function manifestFor(who: Who): { modules: Module[] } {
+function manifestFor(who: Who): { modules: Module[]; widgets: string[] } {
   const module = { about: '', isEnabled: true, isCore: false };
   return {
+    widgets: [],
     modules: [
       { ...module, id: 'today', name: 'Today', isCore: true, pages: ['/today'] },
       {
@@ -61,7 +62,7 @@ function wallServer() {
       wall.manifestReads += 1;
       const answer = manifestFor(wall.who);
       if (!wall.isHeld) return answer;
-      return new Promise<{ modules: Module[] }>((resolve) => {
+      return new Promise<{ modules: Module[]; widgets: string[] }>((resolve) => {
         wall.release = () => {
           resolve(answer);
         };

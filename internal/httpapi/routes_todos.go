@@ -145,7 +145,7 @@ func (s *Server) listTodos(ctx context.Context, in *listTodosInput) (*todosOutpu
 	todos = onlyKnown(todos, known)
 	var lists map[int64]*home.TodoLists
 	if wantList {
-		if lists, err = home.TodoListsFrom(ctx, s.home, todos, date); err != nil {
+		if lists, err = home.TodoListsFrom(ctx, s.home, todos, date, auth.From(ctx)); err != nil {
 			return nil, kit.Fail(ctx, s.log, err)
 		}
 		todos = slices.DeleteFunc(todos, func(t home.Todo) bool {

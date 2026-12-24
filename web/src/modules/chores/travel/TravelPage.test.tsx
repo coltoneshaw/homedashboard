@@ -213,6 +213,7 @@ describe('TravelPage', () => {
 function modulesSaid(pages: string[]): Stubs {
   return {
     'GET /modules': () => ({
+      widgets: [],
       modules: [
         {
           id: 'chores',
