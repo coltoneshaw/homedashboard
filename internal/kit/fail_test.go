@@ -16,12 +16,14 @@ import (
 	"strconv"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/danielgtaylor/huma/v2"
 
 	"github.com/coltoneshaw/homedashboard/internal/auth"
 	"github.com/coltoneshaw/homedashboard/internal/home"
 	"github.com/coltoneshaw/homedashboard/internal/kit"
+	"github.com/coltoneshaw/homedashboard/internal/outside"
 	"github.com/coltoneshaw/homedashboard/internal/store"
 )
 
@@ -172,6 +174,71 @@ func TestRefuseAsCarriesItsTypeAndRefuseDoesNot(t *testing.T) {
 	}
 }
 
+func TestTypedTryLaterAndUnavailableCarryTheirTypeAndStatus(t *testing.T) {
+	t.Parallel()
+	log := slog.New(slog.DiscardHandler)
+	for _, tt := range []struct {
+		name   string
+		err    error
+		status int
+		retry  string
+	}{
+		{"busy", kit.TryLaterAs("thing_busy", "Wait.", 61*time.Second), http.StatusTooManyRequests, "61"},
+		{"busy rounds up", kit.TryLaterAs("thing_busy", "Wait.", 1500*time.Millisecond), http.StatusTooManyRequests, "2"},
+		{"down", kit.Unavailable("thing_down", "Not working.", outside.ErrUnreachable), http.StatusServiceUnavailable, ""},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			got := kit.Fail(t.Context(), log, tt.err)
+			model, ok := errors.AsType[*huma.ErrorModel](got)
+			if !ok || model.Status != tt.status || !strings.HasPrefix(model.Type, "thing_") {
+				t.Fatalf("got %#v, want a %d problem with a thing_ type", got, tt.status)
+			}
+			headers, hasHeaders := errors.AsType[huma.HeadersError](got)
+			if tt.retry != "" && (!hasHeaders || headers.GetHeaders().Get("Retry-After") != tt.retry) {
+				t.Errorf("Retry-After: %v, want %s", headers, tt.retry)
+			}
+			if code := kit.CodeOfStatus(tt.status); code == "" || code == kit.CodeInternal {
+				t.Errorf("a %d is logged as %q", tt.status, code)
+			}
+		})
+	}
+}
+
+// TestUnavailableKeepsItsCauseForTheLogAndNeverTheClient holds the 503's cause
+// in the request's audit, with the code of a service that did not answer, and
+// out of the answer.
+func TestUnavailableKeepsItsCauseForTheLogAndNeverTheClient(t *testing.T) {
+	t.Parallel()
+	ctx, audit := kit.WithAudit(t.Context())
+	cause := fmt.Errorf("speech: synthesize at http://10.1.2.3:5000: %w", outside.ErrUnreachable)
+	got := kit.Fail(ctx, slog.New(slog.DiscardHandler), kit.Unavailable("thing_down", "Not working.", cause))
+	model, ok := errors.AsType[*huma.ErrorModel](got)
+	if !ok || model.Status != http.StatusServiceUnavailable || model.Type != "thing_down" || model.Detail != "Not working." {
+		t.Fatalf("answer %#v", got)
+	}
+	body, err := json.Marshal(model)
+	if err != nil || strings.Contains(string(body), "10.1.2.3") {
+		t.Errorf("the client was sent %s (%v)", body, err)
+	}
+	if !errors.Is(audit.Err, outside.ErrUnreachable) || kit.CodeOf(audit.Err) != kit.CodeUpstreamUnreachable {
+		t.Errorf("the log keeps %v with code %q", audit.Err, kit.CodeOf(audit.Err))
+	}
+}
+
+func TestTypedHelpersRefuseATypeTheyMayNotSend(t *testing.T) {
+	t.Parallel()
+	for name, err := range map[string]error{
+		"busy": kit.TryLaterAs("Busy", "x", time.Second),
+		"down": kit.Unavailable(kit.ParentNeeded, "x", nil),
+	} {
+		got := kit.Fail(t.Context(), slog.New(slog.DiscardHandler), err)
+		if model, ok := errors.AsType[*huma.ErrorModel](got); !ok || model.Status != http.StatusInternalServerError || model.Detail != "internal error" {
+			t.Errorf("%s: got %#v, want a plain 500", name, got)
+		}
+	}
+}
+
 func TestRefuseAsRefusesATypeItMayNotSend(t *testing.T) {
 	t.Parallel()
 	for _, tt := range []struct{ name, typ string }{
@@ -239,7 +306,7 @@ func TestEveryRefuseAsInTheTreeUsesAGoodType(t *testing.T) {
 					}
 				}
 			case *ast.CallExpr:
-				if sel, ok := n.Fun.(*ast.SelectorExpr); ok && sel.Sel.Name == "RefuseAs" {
+				if sel, ok := n.Fun.(*ast.SelectorExpr); ok && (sel.Sel.Name == "RefuseAs" || sel.Sel.Name == "TryLaterAs" || sel.Sel.Name == "Unavailable") {
 					calls = append(calls, n)
 				}
 			}
@@ -249,6 +316,7 @@ func TestEveryRefuseAsInTheTreeUsesAGoodType(t *testing.T) {
 	seen := 0
 	for _, c := range calls {
 		pos := fset.Position(c.Pos())
+		name := c.Fun.(*ast.SelectorExpr).Sel.Name
 		if strings.HasSuffix(pos.Filename, "kit/fail.go") {
 			continue
 		}
@@ -271,11 +339,11 @@ func TestEveryRefuseAsInTheTreeUsesAGoodType(t *testing.T) {
 		var logs bytes.Buffer
 		err := kit.Fail(t.Context(), slog.New(slog.NewTextHandler(&logs, nil)), kit.RefuseAs(typ, "x"))
 		if m, ok := errors.AsType[*huma.ErrorModel](err); !ok || m.Status != http.StatusConflict {
-			t.Errorf("%s: RefuseAs(%q) is refused: %s", pos, typ, logs.String())
+			t.Errorf("%s: %s(%q) is refused: %s", pos, name, typ, logs.String())
 		}
 	}
 	if seen == 0 {
-		t.Error("found no RefuseAs in the tree: the walk is broken")
+		t.Error("found no RefuseAs, TryLaterAs or Unavailable in the tree: the walk is broken")
 	}
 }
 

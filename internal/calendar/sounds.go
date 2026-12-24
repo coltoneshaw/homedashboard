@@ -182,6 +182,21 @@ func (s *Service) readSounds(ctx context.Context) (*soundsOutput, error) {
 	return &soundsOutput{Body: parseSounds(raw).merge(feeds, local.Now)}, nil
 }
 
+// QuietNow says whether the wall is in the quiet hours a parent set for its
+// sounds, by the household's clock: what home.QuietHours offers other
+// modules, so a sound made on request keeps the same rule.
+func (s *Service) QuietNow(ctx context.Context) (bool, error) {
+	local, err := home.LocalNow(ctx, s.deps)
+	if err != nil {
+		return false, err
+	}
+	raw, err := s.deps.DB.ModuleSettings(ctx, soundsKey)
+	if err != nil {
+		return false, fmt.Errorf("calendar: quiet hours: %w", err)
+	}
+	return parseSounds(raw).QuietHours.quietAt(local.Now), nil
+}
+
 func (s *Service) getSounds(ctx context.Context, _ *struct{}) (*soundsOutput, error) {
 	out, err := s.readSounds(ctx)
 	if err != nil {
