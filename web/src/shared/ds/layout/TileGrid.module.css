@@ -258,6 +258,11 @@ it is room for a tile's count, which sits over its corner.
     transform: translateY(-50%);
   }
 
+  /* At rest a page draws only its whole tiles (BoardPages marks the rest). */
+  .frame[data-paged] .grid[data-fill] > [data-off] {
+    visibility: hidden;
+  }
+
   /* A page is a stop: a swipe or the wheel never runs past one. */
   .frame[data-paged] .grid[data-fill] > .line {
     scroll-snap-stop: always;

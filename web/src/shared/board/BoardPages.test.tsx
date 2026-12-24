@@ -11,14 +11,14 @@ import { setIdle } from './idle/idleState';
 // moves them all up.
 const view = { scrolled: 0 };
 
-function rect(top: number): DOMRect {
+function rect(top: number, height = 0): DOMRect {
   return {
     top,
-    bottom: top,
+    bottom: top + height,
     left: 0,
     right: 100,
     width: 100,
-    height: 0,
+    height,
     x: 0,
     y: top,
     toJSON: () => ({}),
@@ -30,8 +30,12 @@ beforeEach(() => {
   vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (
     this: HTMLElement,
   ) {
+    if (this.dataset['room'] !== undefined) return rect(0, 600);
     const at = this.dataset['at'];
-    return rect(at === undefined ? 0 : Number(at) - view.scrolled);
+    return rect(
+      at === undefined ? 0 : Number(at) - view.scrolled,
+      Number(this.dataset['tall'] ?? 0),
+    );
   });
 });
 
@@ -40,9 +44,16 @@ afterEach(() => {
 });
 
 /**
-A room whose pages start at `starts` (in pixels), with its dots.
+A room whose pages start at `starts` (in pixels), with its dots, and tiles
+(`top` and `tall` in pixels on the board).
 */
-function Board({ starts }: { starts: readonly number[] }) {
+function Board({
+  starts,
+  tiles = [],
+}: {
+  starts: readonly number[];
+  tiles?: readonly { name: string; top: number; tall: number }[];
+}) {
   const room = useRef<HTMLDivElement>(null);
   return (
     <>
@@ -65,6 +76,13 @@ function Board({ starts }: { starts: readonly number[] }) {
         {starts.map((start) => (
           <div key={start} data-rest="" data-at={start} />
         ))}
+        <div data-fill="">
+          {tiles.map(({ name, top, tall }) => (
+            <div key={name} data-sized="" data-at={top} data-tall={tall}>
+              {name}
+            </div>
+          ))}
+        </div>
       </div>
       <BoardPages room={room} count={starts.length} />
     </>
@@ -132,5 +150,31 @@ describe('BoardPages', () => {
     act(() => {
       setIdle(false);
     });
+  });
+
+  // Rex is cut by the foot of page 1, so page 1 leaves it out; page 2 starts with it.
+  it.each([
+    { page: 'Page 1 of 2', off: ['Rex'] },
+    { page: 'Page 2 of 2', off: ['Clock'] },
+  ])('draws only the whole tiles of $page', async ({ page, off }) => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    renderUi(
+      <Board
+        starts={[0, 300]}
+        tiles={[
+          { name: 'Clock', top: 0, tall: 290 },
+          { name: 'Rex', top: 300, tall: 590 },
+        ]}
+      />,
+    );
+    await userEvent.click(screen.getByRole('button', { name: page }));
+    act(() => {
+      vi.advanceTimersByTime(200);
+    });
+    const hidden = ['Clock', 'Rex'].filter(
+      (name) => screen.getByText(name).dataset['off'] !== undefined,
+    );
+    expect(hidden).toEqual(off);
+    vi.useRealTimers();
   });
 });

@@ -31,9 +31,32 @@ function topOf(room: HTMLElement): number {
 }
 
 /**
+How long after the board last moved it counts as at rest.
+*/
+const REST_MS = 150;
+
+/**
+Marks the tiles that are not whole in the room (`data-off`), so a page draws
+only whole tiles: a tile cut by the foot of one page is whole on the page that
+starts with it. Nothing is marked while arranging or while the board moves.
+*/
+function markCut(room: HTMLElement, isMoving: boolean) {
+  const top = topOf(room) - 1;
+  const bottom =
+    room.getBoundingClientRect().bottom - lengthOf(getComputedStyle(room).paddingBottom) + 1;
+  const isShown = isMoving || room.dataset['arranging'] !== undefined;
+  for (const tile of room.querySelectorAll<HTMLElement>(
+    ':scope [data-fill]:not([hidden]) > [data-sized]',
+  )) {
+    const box = tile.getBoundingClientRect();
+    tile.toggleAttribute('data-off', !isShown && (box.top < top || box.bottom > bottom));
+  }
+}
+
+/**
 The dots at the right edge of a board that is pages of whole rows. A dot,
 the wheel, a swipe, or Page Up and Page Down on the dots move one page, and
-the board always comes to rest on a page. It goes back to page 1 when the
+the board always comes to rest on a page, showing only its whole tiles. It goes back to page 1 when the
 wall goes idle, and a page left and opened again starts on page 1.
 */
 export function BoardPages({
@@ -61,6 +84,10 @@ export function BoardPages({
   useLayoutEffect(() => {
     const box = room.current;
     if (!box) return undefined;
+    let resting: ReturnType<typeof setTimeout> | undefined;
+    const settle = () => {
+      markCut(box, false);
+    };
     // The page showing: the last line at or above the top of the room.
     const read = () => {
       const top = topOf(box);
@@ -70,6 +97,12 @@ export function BoardPages({
       );
       now.current = page;
       setAt(page);
+    };
+    const moved = () => {
+      read();
+      markCut(box, true);
+      clearTimeout(resting);
+      resting = setTimeout(settle, REST_MS);
     };
     // One turn of the wheel is one page; the board does not slide between them.
     const wheel = (event: WheelEvent) => {
@@ -90,10 +123,20 @@ export function BoardPages({
       });
     };
     read();
-    box.addEventListener('scroll', read, { passive: true });
+    settle();
+    const sized = new ResizeObserver(settle);
+    sized.observe(box);
+    const arranged = new MutationObserver(settle);
+    arranged.observe(box, { attributes: true, attributeFilter: ['data-arranging'] });
+    box.addEventListener('scroll', moved, { passive: true });
     box.addEventListener('wheel', wheel, { passive: false });
     return () => {
-      box.removeEventListener('scroll', read);
+      clearTimeout(resting);
+      sized.disconnect();
+      arranged.disconnect();
+      for (const tile of box.querySelectorAll<HTMLElement>('[data-off]'))
+        delete tile.dataset['off'];
+      box.removeEventListener('scroll', moved);
       box.removeEventListener('wheel', wheel);
     };
   }, [room, count]);
