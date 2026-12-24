@@ -1,0 +1,111 @@
+package homeassistant_test
+
+import (
+	"encoding/json"
+	"net/http"
+	"net/http/httptest"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/coltoneshaw/homedashboard/internal/house"
+	"github.com/coltoneshaw/homedashboard/internal/mock/homeassistant"
+)
+
+func call(t *testing.T, h http.Handler, token, method, path, body string) *httptest.ResponseRecorder {
+	t.Helper()
+	req := httptest.NewRequestWithContext(t.Context(), method, path, strings.NewReader(body))
+	if token != "" {
+		req.Header.Set("Authorization", "Bearer "+token)
+	}
+	rec := httptest.NewRecorder()
+	h.ServeHTTP(rec, req)
+	return rec
+}
+
+func state(t *testing.T, h http.Handler, id string) string {
+	t.Helper()
+	var all []house.Entity
+	if err := json.Unmarshal(call(t, h, homeassistant.Token, http.MethodGet, "/api/states", "").Body.Bytes(), &all); err != nil {
+		t.Fatal(err)
+	}
+	for _, e := range all {
+		if e.ID == id {
+			return e.State
+		}
+	}
+	t.Fatalf("no entity %s", id)
+	return ""
+}
+
+func TestTheTokenIsRequired(t *testing.T) {
+	t.Parallel()
+	h := homeassistant.New(time.Now)
+	for _, tc := range []struct{ name, token string }{{"none", ""}, {"a wrong one", "sesame"}} {
+		for _, path := range []string{"/api/config", "/api/states"} {
+			if got := call(t, h, tc.token, http.MethodGet, path, "").Code; got != http.StatusUnauthorized {
+				t.Errorf("%s on %s: %d", tc.name, path, got)
+			}
+		}
+	}
+	if got := call(t, h, homeassistant.Token, http.MethodGet, "/api/config", "").Code; got != http.StatusOK {
+		t.Errorf("config with the token: %d", got)
+	}
+}
+
+func TestServicesChangeTheHouse(t *testing.T) {
+	t.Parallel()
+	for _, tc := range []struct {
+		name, path, body, id, want string
+	}{
+		{"a light on", "light/turn_on", `{"entity_id":"light.kitchen_counter"}`, "light.kitchen_counter", "on"},
+		{"a light off", "light/turn_off", `{"entity_id":"light.kitchen_ceiling"}`, "light.kitchen_ceiling", "off"},
+		{"a list of lights", "light/turn_off", `{"entity_id":["light.kitchen_ceiling","light.kitchen_island"]}`, "light.kitchen_island", "off"},
+		{"a door unlocked", "lock/unlock", `{"entity_id":"lock.front_door"}`, "lock.front_door", "unlocked"},
+		{"a door locked", "lock/lock", `{"entity_id":"lock.back_door"}`, "lock.back_door", "locked"},
+		{"the garage closed", "cover/close_cover", `{"entity_id":"cover.garage_door"}`, "cover.garage_door", "closed"},
+		{"a speaker paused", "media_player/media_pause", `{"entity_id":"media_player.kitchen"}`, "media_player.kitchen", "paused"},
+		{"bedtime locks up", "scene/turn_on", `{"entity_id":"scene.bedtime"}`, "lock.back_door", "locked"},
+		{"bedtime closes the garage", "scene/turn_on", `{"entity_id":"scene.bedtime"}`, "cover.garage_door", "closed"},
+		{"movie night turns the lights off", "scene/turn_on", `{"entity_id":"scene.movie_night"}`, "light.kitchen_ceiling", "off"},
+		{"movie night leaves the tree", "scene/turn_on", `{"entity_id":"scene.movie_night"}`, "light.living_tree", "on"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			h := homeassistant.New(time.Now)
+			if got := call(t, h, homeassistant.Token, http.MethodPost, "/api/services/"+tc.path, tc.body).Code; got != http.StatusOK {
+				t.Fatalf("answered %d", got)
+			}
+			if got := state(t, h, tc.id); got != tc.want {
+				t.Errorf("%s is %q, want %q", tc.id, got, tc.want)
+			}
+		})
+	}
+	t.Run("a service nobody has", func(t *testing.T) {
+		t.Parallel()
+		h := homeassistant.New(time.Now)
+		if got := call(t, h, homeassistant.Token, http.MethodPost, "/api/services/light/explode", `{"entity_id":"light.kitchen_ceiling"}`).Code; got != http.StatusNotFound {
+			t.Errorf("answered %d", got)
+		}
+	})
+}
+
+func TestTheAreasAreTheOnesTheSeedHolds(t *testing.T) {
+	t.Parallel()
+	h := homeassistant.New(time.Now)
+	rec := call(t, h, homeassistant.Token, http.MethodPost, "/api/template", `{"template":"{{ area_name('x') }}"}`)
+	var got map[string]string
+	if err := json.Unmarshal(rec.Body.Bytes(), &got); err != nil {
+		t.Fatal(err)
+	}
+	want := house.SampleAreas()
+	if len(got) != len(want) || got["light.kitchen_ceiling"] != "Kitchen" || got["media_player.kitchen"] != "Kitchen" {
+		t.Errorf("areas %v", got)
+	}
+	if _, has := got["light.porch"]; has {
+		t.Error("a light in no area has one")
+	}
+	if got := call(t, h, homeassistant.Token, http.MethodPost, "/api/template", `{"template":"{{ 1 }}"}`).Code; got != http.StatusBadRequest {
+		t.Errorf("another template: %d", got)
+	}
+}

@@ -42,6 +42,7 @@ import (
 	"github.com/coltoneshaw/homedashboard/internal/fitness"
 	"github.com/coltoneshaw/homedashboard/internal/goals"
 	"github.com/coltoneshaw/homedashboard/internal/home"
+	"github.com/coltoneshaw/homedashboard/internal/house"
 	"github.com/coltoneshaw/homedashboard/internal/idle"
 	"github.com/coltoneshaw/homedashboard/internal/kit"
 	"github.com/coltoneshaw/homedashboard/internal/meals"
@@ -258,7 +259,7 @@ type Registry struct {
 // module's Integration carries, and a test holds the two lists equal. The
 // platform names no integration: it reads this.
 func StandIns() []home.StandIn {
-	return []home.StandIn{moneyynab.StandIn, calendar.StandIn, idle.StandIn, movies.StandIn, meals.StandIn}
+	return []home.StandIn{moneyynab.StandIn, calendar.StandIn, idle.StandIn, movies.StandIn, meals.StandIn, house.StandIn}
 }
 
 // New builds every module's services from deps and connects them: it fills
@@ -304,7 +305,8 @@ func New(deps home.Deps) *Registry {
 		},
 		{
 			ID: "house", Name: "House", About: "Lights, doors and the rest of the house.",
-			Pages: []Page{{Path: "/house"}},
+			Pages:    []Page{{Path: "/house"}},
+			Services: []any{house.New(deps.For("house"))},
 		},
 		{
 			ID: "movies", Name: "Movies", About: "What to watch on family night.",

@@ -1,0 +1,259 @@
+package house
+
+import (
+	"context"
+	"fmt"
+	"math"
+	"strings"
+	"time"
+	"unicode"
+	"unicode/utf8"
+
+	"github.com/coltoneshaw/homedashboard/internal/home"
+	"github.com/coltoneshaw/homedashboard/internal/outside"
+	"github.com/coltoneshaw/homedashboard/internal/store"
+)
+
+const (
+	// syncEvery is how often Home Assistant is read when nobody is looking;
+	// syncWatchedEvery is how often while a House screen is open.
+	syncEvery        = 5 * time.Minute
+	syncWatchedEvery = time.Minute
+
+	nameMax  = 80
+	trackMax = 200
+
+	// defaultLow and defaultHigh are the range the heating may be set to when
+	// Home Assistant does not say (degrees Fahrenheit).
+	defaultLow  = 50
+	defaultHigh = 90
+)
+
+// signalKinds are the Home Assistant sensors the laundry room and the curb
+// give: binary sensors a household makes with these names. The dryer may
+// carry the minutes it has left in a minutes_left attribute.
+var signalKinds = map[string]string{
+	"binary_sensor.washer_waiting": kindWasher,
+	"binary_sensor.dryer_running":  kindDryer,
+	"binary_sensor.bins_out":       kindBins,
+}
+
+// pull is the Sync: it reads every Entity and the areas of the lights and
+// speakers, and brings house_devices in step. A run that fails anywhere
+// leaves what it had. A change made at the wall while the run was reading is
+// not undone (putSynced).
+func (s *Service) pull(ctx context.Context, conn *outside.Conn) (home.SyncReport, error) {
+	h, err := newHub(conn)
+	if err != nil {
+		return home.SyncReport{}, err
+	}
+	gen, err := changesSoFar(ctx, s.deps.DB)
+	if err != nil {
+		return home.SyncReport{}, fmt.Errorf("house: sync: %w", err)
+	}
+	states, err := h.states(ctx)
+	if err != nil {
+		return home.SyncReport{}, err
+	}
+	areas, err := h.areas(ctx)
+	if err != nil {
+		return home.SyncReport{}, err
+	}
+	now := s.deps.Clock.Now()
+	found := devicesOf(states, areas, now)
+	// An empty answer from a house that had things is Home Assistant starting
+	// up or its states unreadable, not a house with nothing in it: the last
+	// copy stays, and the run says it failed.
+	if len(found) == 0 {
+		held, err := holdsDevices(ctx, s.deps.DB)
+		if err != nil {
+			return home.SyncReport{}, fmt.Errorf("house: sync: %w", err)
+		}
+		if held {
+			return home.SyncReport{}, fmt.Errorf("house: home assistant sent no devices: %w", outside.ErrUnreachable)
+		}
+	}
+
+	changed := 0
+	err = s.deps.DB.InTx(ctx, func(tx store.Tx) error {
+		if sample, err := holdsOnlySample(ctx, tx); err != nil {
+			return err
+		} else if sample {
+			if err := deleteSample(ctx, tx); err != nil {
+				return err
+			}
+			changed++
+		}
+		keys := make([]string, 0, len(found))
+		for i := range found {
+			keys = append(keys, found[i].Key)
+			moved, err := putSynced(ctx, tx, &found[i], gen)
+			if err != nil {
+				return err
+			}
+			if moved {
+				changed++
+			}
+		}
+		gone, err := markGone(ctx, tx, keys, gen, now)
+		if err != nil {
+			return err
+		}
+		changed += gone
+		return markSynced(ctx, tx, now)
+	})
+	if err != nil {
+		return home.SyncReport{}, fmt.Errorf("house: sync: %w", err)
+	}
+	return home.SyncReport{Fetched: len(states), Changed: changed}, nil
+}
+
+// onlySample is the integration's answer to whether the module holds only
+// what a seed wrote.
+func (s *Service) onlySample(ctx context.Context) (bool, error) {
+	return holdsOnlySample(ctx, s.deps.DB)
+}
+
+// devicesOf is the devices among Home Assistant's entities: the kinds the
+// screens draw, each once. An Entity of any other kind, or one that has no
+// number a screen needs, is left out.
+func devicesOf(states []Entity, areas map[string]string, at time.Time) []device {
+	out := make([]device, 0, len(states))
+	seen := map[string]bool{}
+	for i := range states {
+		d, ok := deviceOf(&states[i], areas, at)
+		if !ok || seen[d.Key] {
+			continue
+		}
+		seen[d.Key] = true
+		out = append(out, d)
+	}
+	return out
+}
+
+func deviceOf(e *Entity, areas map[string]string, at time.Time) (device, bool) {
+	domain, _, found := strings.Cut(e.ID, ".")
+	name := plainText(e.Attrs.Name, nameMax)
+	if !found || !textOK(e.ID) || len(e.ID) < 3 || len(e.ID) > 120 {
+		return device{}, false
+	}
+	if name == "" {
+		name = plainText(e.ID, nameMax)
+	}
+	d := device{Key: e.ID, Name: name, UpdatedAt: at}
+	switch domain {
+	case "light":
+		d.Kind, d.IsOn = kindLight, e.State == "on"
+		d.RoomName, d.RoomKey = roomOf(areas[e.ID])
+	case "scene":
+		d.Kind, d.NeedsPin = kindScene, true
+	case "media_player":
+		d.Kind, d.IsOn = kindSpeaker, e.State == "playing"
+		d.RoomName, d.RoomKey = roomOf(areas[e.ID])
+		volume := 0
+		if e.Attrs.Volume != nil {
+			volume = clamp(int(math.Round(*e.Attrs.Volume*100)), 0, 100)
+		}
+		d.Level = &volume
+		d.Track, d.Artist = optional(e.Attrs.Title, trackMax), optional(e.Attrs.Artist, trackMax)
+	case "camera":
+		d.Kind = kindCamera
+	case "lock":
+		d.Kind, d.IsOn, d.NeedsPin = kindLock, e.State == "locked", true
+	case "cover":
+		if e.Attrs.DeviceClass != "garage" {
+			return device{}, false
+		}
+		d.Kind, d.IsOn, d.NeedsPin = kindGarage, e.State == "open" || e.State == "opening", true
+	case "binary_sensor":
+		kind, ok := signalKinds[e.ID]
+		if !ok {
+			return device{}, false
+		}
+		d.Kind, d.IsOn = kind, e.State == "on"
+		if kind == kindDryer && d.IsOn && e.Attrs.MinutesLeft != nil {
+			left := clamp(int(math.Round(*e.Attrs.MinutesLeft)), 0, 1000)
+			d.Level = &left
+		}
+	case "climate":
+		if e.Attrs.Target == nil || e.Attrs.Current == nil {
+			return device{}, false
+		}
+		target, inside := clamp(int(math.Round(*e.Attrs.Target)), 0, 100), clamp(int(math.Round(*e.Attrs.Current)), -50, 150)
+		low, high := defaultLow, defaultHigh
+		if e.Attrs.MinTemp != nil && e.Attrs.MaxTemp != nil {
+			low, high = clamp(int(math.Round(*e.Attrs.MinTemp)), -50, 150), clamp(int(math.Round(*e.Attrs.MaxTemp)), -50, 150)
+		}
+		if low > high {
+			low, high = defaultLow, defaultHigh
+		}
+		d.Kind, d.Level, d.Inside, d.NeedsPin, d.Low, d.High = kindClimate, &target, &inside, true, &low, &high
+	default:
+		return device{}, false
+	}
+	return d, true
+}
+
+// roomOf is a room's name and its address from an area's name; a light in no
+// area is in "Other".
+func roomOf(area string) (name, key *string) {
+	n := plainText(area, nameMax)
+	if n == "" {
+		n = otherRoom
+	}
+	k := roomKey(n)
+	if k == "" {
+		n, k = otherRoom, otherRoomKey
+	}
+	return &n, &k
+}
+
+// roomKey is a room's address: its name in lower case, words joined by
+// hyphens. "" when the name has no letter or digit.
+func roomKey(name string) string {
+	var b strings.Builder
+	dash := false
+	for _, r := range strings.ToLower(name) {
+		if r < utf8.RuneSelf && (unicode.IsLetter(r) || unicode.IsDigit(r)) {
+			if dash && b.Len() > 0 {
+				b.WriteByte('-')
+			}
+			dash = false
+			b.WriteRune(r)
+		} else {
+			dash = true
+		}
+	}
+	return b.String()
+}
+
+// plainText is a name or title as one line a person reads: control and
+// format characters (newline, tab, bidi overrides, zero width) and NUL are
+// dropped, then it is clipped and trimmed.
+func plainText(s string, limit int) string {
+	if !utf8.ValidString(s) {
+		s = strings.ToValidUTF8(s, "")
+	}
+	s = strings.Map(func(r rune) rune {
+		if unicode.IsControl(r) || unicode.Is(unicode.Cf, r) {
+			return -1
+		}
+		return r
+	}, s)
+	return strings.TrimSpace(outside.Clip(s, limit))
+}
+
+// textOK is whether an id may be kept: valid UTF-8 with no control character.
+func textOK(s string) bool {
+	return utf8.ValidString(s) && !strings.ContainsFunc(s, unicode.IsControl)
+}
+
+// optional is a cleaned text, nil when nothing is left.
+func optional(s string, limit int) *string {
+	if t := plainText(s, limit); t != "" {
+		return &t
+	}
+	return nil
+}
+
+func clamp(n, low, high int) int { return min(max(n, low), high) }
