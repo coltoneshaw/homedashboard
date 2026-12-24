@@ -19,7 +19,7 @@ interface PageDotsProperties {
 }
 
 /**
-One dot a page, in a column, the page showing marked in the theme's active
+One dot a page, in a column, the page showing a longer dash in the theme's active
 color. Each dot is a button named "Page 2 of 3" with a touch-sized hit area
 round a small dot. On a dot, Page Up and Page Down or the arrow keys go to
 the page before or after.

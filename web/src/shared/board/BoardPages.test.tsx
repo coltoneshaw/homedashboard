@@ -50,9 +50,11 @@ A room whose pages start at `starts` (in pixels), with its dots, and tiles
 function Board({
   starts,
   tiles = [],
+  isArranging = false,
 }: {
   starts: readonly number[];
   tiles?: readonly { name: string; top: number; tall: number }[];
+  isArranging?: boolean;
 }) {
   const room = useRef<HTMLDivElement>(null);
   return (
@@ -72,6 +74,7 @@ function Board({
         }}
         data-room=""
         data-testid="room"
+        data-arranging={isArranging ? '' : undefined}
       >
         {starts.map((start) => (
           <div key={start} data-rest="" data-at={start} />
@@ -104,7 +107,7 @@ describe('BoardPages', () => {
     expect(current()).toHaveAccessibleName(names[0]);
   });
 
-  it('goes to a page from its dot, and the page comes to rest at the top', async () => {
+  it('jumps straight to a page from its dot: page 3 from page 1, resting at its top', async () => {
     renderUi(<Board starts={[0, 600, 1200]} />);
     await userEvent.click(screen.getByRole('button', { name: 'Page 3 of 3' }));
     expect(view.scrolled).toBe(1200);
@@ -176,5 +179,43 @@ describe('BoardPages', () => {
     );
     expect(hidden).toEqual(off);
     vi.useRealTimers();
+  });
+
+  // While arranging, every tile is drawn so a held one can be carried, the
+  // wheel scrolls the board freely instead of paging, and the dots still work.
+  describe('while arranging', () => {
+    const tiles = [
+      { name: 'Clock', top: 0, tall: 290 },
+      { name: 'Rex', top: 300, tall: 590 },
+    ];
+
+    it.each([{ page: 'Page 1 of 2' }, { page: 'Page 2 of 2' }])(
+      'leaves no tile off on $page',
+      async ({ page }) => {
+        vi.useFakeTimers({ shouldAdvanceTime: true });
+        renderUi(<Board starts={[0, 300]} tiles={tiles} isArranging />);
+        await userEvent.click(screen.getByRole('button', { name: page }));
+        act(() => {
+          vi.advanceTimersByTime(200);
+        });
+        expect(document.querySelectorAll('[data-off]')).toHaveLength(0);
+        vi.useRealTimers();
+      },
+    );
+
+    it('does not page on a turn of the wheel', () => {
+      renderUi(<Board starts={[0, 300]} tiles={tiles} isArranging />);
+      const isScrollLeftFree = fireEvent.wheel(screen.getByTestId('room'), { deltaY: 40 });
+      expect(isScrollLeftFree).toBe(true);
+      expect(view.scrolled).toBe(0);
+      expect(current()).toHaveAccessibleName('Page 1 of 2');
+    });
+
+    it('goes to a page from its dot', async () => {
+      renderUi(<Board starts={[0, 300]} tiles={tiles} isArranging />);
+      await userEvent.click(screen.getByRole('button', { name: 'Page 2 of 2' }));
+      expect(view.scrolled).toBe(300);
+      expect(current()).toHaveAccessibleName('Page 2 of 2');
+    });
   });
 });
