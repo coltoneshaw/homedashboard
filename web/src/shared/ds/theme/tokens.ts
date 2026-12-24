@@ -258,6 +258,26 @@ export const focusRingPx = 3;
 export const shadowPx = { sm: 3, md: 6 } as const;
 
 /**
+Arranging's quiet look. A float icon button (and every control on a picked
+tile or in the arrange pill) is drawn at `drawn` and pressed across `hit`,
+both in rem so they grow with the wall's root size: 30 and 45 up to a laptop,
+43 and 64 on a 2560 wall. The picked tile wears a `ring` that wide, `ringGap`
+off its edge, and lifts by `lift`. A soft surface's edge is a `hairline`.
+*/
+export const arrangePx = { drawn: 30, hit: 45, ring: 2, ringGap: 3, lift: 2, hairline: 1 } as const;
+
+/**
+The soft shadows of arranging, in place of the hard one: `float` under a
+small control, `lift` under the picked tile and the pill, `high` under a tile
+being carried.
+*/
+export const softShadows = {
+  float: '0 0.0625rem 0.1875rem color-mix(in srgb, var(--mantine-color-black) 10%, transparent)',
+  lift: '0 0.125rem 0.375rem color-mix(in srgb, var(--mantine-color-black) 8%, transparent), 0 0.875rem 2.125rem -0.625rem color-mix(in srgb, var(--mantine-color-black) 28%, transparent)',
+  high: '0 0.375rem 0.875rem color-mix(in srgb, var(--mantine-color-black) 12%, transparent), 0 1.75rem 3.75rem -1rem color-mix(in srgb, var(--mantine-color-black) 38%, transparent)',
+} as const;
+
+/**
 Component sizes. Three per component: sm is dense (lists, phone), md is the
 default, lg is the main touch target on the wall (84px there).
 */

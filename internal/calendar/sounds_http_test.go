@@ -94,6 +94,10 @@ func TestSoundsSettings(t *testing.T) {
 		if q := apitest.Decode[wire.Sounds](t, apitest.Do(t, env.AsDevice(t), http.MethodGet, path, nil)).QuietNow; q != tc.want {
 			t.Errorf("quietNow at %v after midnight: %v, want %v", tc.at, q, tc.want)
 		}
+		// What other modules read (home.QuietHours) says the same.
+		if q, err := env.Modules.Deps().Src.Quiet.QuietNow(t.Context()); err != nil || q != tc.want {
+			t.Errorf("QuietNow at %v after midnight: %v, %v, want %v", tc.at, q, err, tc.want)
+		}
 	}
 
 	// Bad input.

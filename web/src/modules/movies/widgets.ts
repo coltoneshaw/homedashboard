@@ -15,6 +15,8 @@ export const fridayWidget = defineWidget({
   id: 'movies.friday',
   name: 'Family movie night',
   sizes: ['2x2', '2x1', '1x2', '3x2'],
+  // Its poster does not fit 2x1 yet: a fitted board never steps it down to it.
+  lastSizes: ['2x1'],
   parse: noSettings,
   Component: FridayTile,
   Preview: FridayPreview,

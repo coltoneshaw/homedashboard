@@ -17,7 +17,7 @@ at the top of the wall does; signing in reads everything again, and the list
 then answers without the flag, so the line goes by itself.
 */
 export function MoreForParentsLine({ isMore, form }: MoreForParentsLineProperties) {
-  const parent = useAskParent('see what is for the parents');
+  const parent = useAskParent();
   if (!isMore) return null;
   return (
     <>

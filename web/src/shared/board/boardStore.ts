@@ -188,6 +188,12 @@ export interface BoardLayout {
   (404) reads nothing for them.
   */
   isAnswered: boolean;
+  /**
+  Someone arranged this board (here, saved, or the template it starts from):
+  its sizes and order are theirs, and a fitted board draws them as set.
+  False while it shows its defaults.
+  */
+  isArranged: boolean;
   has: (id: string) => boolean;
   add: (placement: Placement) => void;
   remove: (id: string) => void;
@@ -353,6 +359,7 @@ export function useBoardLayout(
     isLocked: saved.data?.isLocked ?? false,
     isNotFound: saved.error instanceof ApiError && saved.error.status === 404,
     isAnswered: saved.data !== undefined || saved.isError,
+    isArranged: (here ?? there ?? started) !== undefined,
     canArrangeTemplate: shared?.canArrange ?? false,
     ...(failed && { saveError: failed.message }),
     has: (id) => items.some((placement) => placement.id === id),

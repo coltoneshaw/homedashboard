@@ -173,6 +173,7 @@ import type {
   SetupInput,
   Sounds,
   SoundsInput,
+  SpeechSay,
   StarAdjust,
   StarBank,
   StarEntry,
@@ -391,6 +392,7 @@ export interface Routes {
   'POST /session/setup/check': { body: SetupCheckInput; response: SetupCheck };
   'GET /settings': { response: Settings };
   'PUT /settings': { body: SettingsInput; response: Settings };
+  'POST /speech/say': { body: SpeechSay; response: Blob };
   'GET /stars': { response: StarBank };
   'POST /stars/adjust': { body: StarAdjust; response: StarEntry };
   'GET /stars/ledger': { query?: { limit?: number }; response: StarLedger };
@@ -433,7 +435,8 @@ export type BytesRoute =
   | 'GET /integrations/immich/albums/{id}/preview/photos/{photoId}/image'
   | 'GET /logs/export'
   | 'GET /meals/recipes/{id}/image'
-  | 'GET /movies/films/{id}/poster';
+  | 'GET /movies/films/{id}/poster'
+  | 'POST /speech/say';
 export type JsonRoute = Exclude<keyof Routes, BytesRoute>;
 
 // What each write makes stale: the topics its operation declares with kit.Tells

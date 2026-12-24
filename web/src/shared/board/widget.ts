@@ -99,6 +99,11 @@ interface WidgetSpec<Settings> {
   */
   sizes: readonly [TileSize, ...TileSize[]];
   /**
+  Of `sizes`, those a fitted board never steps it down to on its own: a
+  parent may still choose them.
+  */
+  lastSizes?: readonly TileSize[];
+  /**
   Turns whatever was stored into settings that are safe to draw with. It
   never throws: a stale or broken value comes back as the defaults.
   */
@@ -232,6 +237,7 @@ export interface Widget {
   tone?: DayStripTone;
   name: string;
   sizes: readonly [TileSize, ...TileSize[]];
+  lastSizes?: readonly TileSize[];
   isRepeatable: boolean;
   /**
   The settings it is drawn with in the gallery, when it has some of its own for that.
@@ -299,6 +305,7 @@ export function defineWidget<Settings>(spec: WidgetSpec<Settings>): Widget {
     name: spec.name,
     ...(spec.tone && { tone: spec.tone }),
     sizes: spec.sizes,
+    ...(spec.lastSizes && { lastSizes: spec.lastSizes }),
     isRepeatable: spec.isRepeatable ?? false,
     ...(spec.emptyState && { emptyState: spec.emptyState }),
     ...(spec.preview !== undefined && { preview: spec.preview }),

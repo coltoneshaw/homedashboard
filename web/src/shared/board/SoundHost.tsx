@@ -9,6 +9,7 @@ import {
   canSound as isSoundAllowed,
   play,
   unlockAudio,
+  watchAudio,
   useIsUnlocked,
   useChimeEvents,
   useGotChimes,
@@ -83,6 +84,10 @@ says so. It waits for the click, not the press, so the tap still lands on
 what it was meant for.
 */
 function useUnlockOnTouch(isUnlocked: boolean) {
+  // On load, and only once: a kiosk started with its autoplay flag lets the context run with no tap.
+  useEffect(() => {
+    watchAudio();
+  }, []);
   useEffect(() => {
     if (isUnlocked) return;
     const unlock = () => {

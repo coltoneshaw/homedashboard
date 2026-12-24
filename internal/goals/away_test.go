@@ -58,7 +58,7 @@ func TestTimeAway(t *testing.T) {
 			t.Errorf("%s: the week of %s reads %s, want %s", tc.name, tc.week, got, tc.want)
 		}
 	}
-	y := read[wire.GoalDetail](t, parent, fmt.Sprintf("/api/v1/goal-series/%d?span=year", household.Goal.ID)).Tracks[0].Year
+	y := read[wire.GoalDetail](t, parent, fmt.Sprintf("/api/v1/goal-series/%d?span=year", household.Goal.SeriesID)).Tracks[0].Year
 	if y.AwayCount != 1 || y.SkippedCount != 0 {
 		t.Errorf("the household's year counts away %d, skipped %d; want 1 and 0", y.AwayCount, y.SkippedCount)
 	}
@@ -81,7 +81,7 @@ func TestATripToComeIsNotTold(t *testing.T) {
 			t.Parallel()
 			w := newWorld(t, march10)
 			household := goals.AHabit(t, w.db, goals.With(func(g *goals.GoalRow) { g.Audience, g.Tracking = "household", "shared" }))
-			path := fmt.Sprintf("/api/v1/goal-series/%d?span=year", household.Goal.ID)
+			path := fmt.Sprintf("/api/v1/goal-series/%d?span=year", household.Goal.SeriesID)
 			c := r.client(w, t)
 			before := read[wire.GoalDetail](t, c, path)
 			todos := goalTodos(t, c, march10.String())

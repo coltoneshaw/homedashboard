@@ -164,6 +164,14 @@ describe('goals the server sends', () => {
     expect(screen.queryByText(/goals/i)).toBeNull();
   });
 
+  it('draws each goal row as a finger tall, whatever it says', async () => {
+    stubApi(goalsStubs());
+    renderUi(<MyGoalsFor personId={1} size="2x1" />);
+    const rows = await screen.findAllByRole('button', { name: /^Open / });
+    expect(rows.length).toBeGreaterThan(0);
+    for (const row of rows) expect(row).toHaveClass(/tall/);
+  });
+
   it('opens the sheet on the goal series, which then shows that goal', async () => {
     const [books, walk] = goals;
     if (!books || !walk) throw new Error('fixture has goals');

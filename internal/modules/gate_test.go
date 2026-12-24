@@ -88,6 +88,11 @@ func (o *offerer) Travel(context.Context, dates.Date, dates.Date) ([]home.Travel
 	return []home.Travel{{PersonID: 1}}, nil
 }
 
+func (o *offerer) QuietNow(context.Context) (bool, error) {
+	o.calls.Add(1)
+	return true, nil
+}
+
 func (o *offerer) Things(context.Context) ([]home.Thing, error) {
 	o.calls.Add(1)
 	return []home.Thing{{ID: "pets.cat", Name: "Cat"}}, nil
@@ -198,6 +203,10 @@ func TestASwitchedOffModuleOffersNothing(t *testing.T) {
 			y, _, ok, err := src.Year.Current(ctx)
 			return itoa(y) + map[bool]string{true: " true", false: " false"}[ok], err
 		}},
+		{name: "quiet hours", on: "quiet", off: "not quiet", mod: "pets", of: petCalls, call: func() (string, error) {
+			quiet, err := src.Quiet.QuietNow(ctx)
+			return map[bool]string{true: "quiet", false: "not quiet"}[quiet], err
+		}},
 		{name: "things", on: "1", off: "0", mod: "pets", of: petCalls, call: func() (string, error) {
 			n := 0
 			for _, v := range src.Visibles {
@@ -290,7 +299,7 @@ func TestEverySourceInterfaceIsGated(t *testing.T) {
 	t.Parallel()
 	gated := []string{
 		"TodoSource", "EventSource", "DaySource", "DateContributor", "WeatherSource",
-		"DinnerSource", "ChoreSource", "YearSource", "Visibles",
+		"DinnerSource", "ChoreSource", "YearSource", "QuietHours", "Visibles",
 	}
 	declared := map[string]string{
 		"DayBound":    "names topics once; a topic of an off module refreshes nothing",

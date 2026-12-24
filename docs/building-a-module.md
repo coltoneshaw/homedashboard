@@ -41,7 +41,7 @@ A service is a struct built from `home.Deps` (the store, the clock, the bus, the
 
 What the platform does for you, so do not do it yourself:
 
-- **Off means off.** While a parent has the module switched off its endpoints answer 404, its jobs skip their runs, and `Stop` has been called. What it offers other screens (to-dos, events, dates, weather, dinners, chores, year, things) is called through a gate in `internal/modules/gate.go` that reads the switch on every call and answers as if the module offered nothing; the inner service is not called. A new interface in `internal/home` needs a gate, and `TestEverySourceInterfaceIsGated` fails until it has one. A service never reads the switch.
+- **Off means off.** While a parent has the module switched off its endpoints answer 404, its jobs skip their runs, and `Stop` has been called. What it offers other screens (to-dos, events, dates, weather, dinners, chores, year, things) is called through a gate in `internal/modules/gate.go` that reads the switch on every call and answers as if the module offered nothing; the inner service is not called. A new interface in `internal/home` needs a gate, and `TestEverySourceInterfaceIsGated` fails until it has one. A service never reads the switch. A module that must not begin on by surprise says `StartsOff: true` in its `Module`: until a parent switches it on (the row is then written, as for any module) it is off, in `GET /modules` and in every gate, and a parent's switch wins either way. Read the switches with `home.Switches`, never the table's rows, so the two rules stay one. A module that makes a sound on request reads the wall's quiet hours with `src.Quiet` (`home.QuietHours`, the calendar's sounds setting): it keeps no copy.
 - **Whose an endpoint is.** The server marks every operation from `Routes` as the module's, in the gate and in the OpenAPI document.
 - **Errors.** Return `kit.Fail(ctx, log, err)`. A wrapped `store.ErrNotFound` is a 404, a `home.Refused{Msg: ...}` is a 409 with your sentence, `home.ErrForbidden` is a 403, and anything else is logged and answered as a bare 500. A handler writes a status itself only to say something more exact.
 - **Kid lock.** On a screen a parent has locked, every change you send is refused until a parent taps their PIN, then made as them. The server and `lib/api.ts` do all of it. Make changes through `lib/api.ts` (or a sample store) and it works; never catch a 423.
@@ -145,7 +145,7 @@ huma.Register(api, kit.Op("water-plant", http.MethodPut, "/plants/{name}/watered
 
 The event (`example.watered`) is what a webhook subscribes to. The topic (`example`) is the module's id and the root of its query keys: every open screen reads what it holds under it again, so the wall and a phone agree without a reload. The frontend reads the same declaration, so a change made with `useChange` refetches it on the screen that made it (section 7).
 
-Every write is `kit.Tells`, `kit.Touches` (its handler publishes for itself, because what it says depends on what happened) or `kit.Quiet` (it changes nothing another screen shows); a test refuses one that has not said. The example shows `Tells` on `water-plant` and `Quiet` on `mist-plant`; `Touches` is `kit.Raise`'s, which publishes the notice itself. `docs/api.md` section 6 has the table and when "read it again" is the wrong tool. A job has no request, so it publishes on `s.deps.Bus` itself.
+Every write is `kit.Tells`, `kit.Touches` (its handler publishes for itself, because what it says depends on what happened) or `kit.Quiet` (it changes nothing another screen shows); a test refuses one that has not said. The example shows `Tells` on `water-plant` and `Quiet` on `mist-plant`; `kit.Reads(why)` is `Quiet` for a POST that only asks and keeps nothing, and leaves no row in the request log; `Touches` is `kit.Raise`'s, which publishes the notice itself. `docs/api.md` section 6 has the table and when "read it again" is the wrong tool. A job has no request, so it publishes on `s.deps.Bus` itself.
 
 ### What a parent can show, and who may change it
 
@@ -447,8 +447,8 @@ What each job does if it runs twice for a few seconds:
 
 | Job | Twice is harmless because | Guard still to come |
 |---|---|---|
-| `<key>.sync` (every integration's Sync) | for a system read with a token: a second read writes the same rows and costs a call. **Not harmless for an OAuth integration (Google Calendar, Strava)**: the refresh lock is still in this process, so a new leader's first run can trade a refresh token at the very moment the old leader does, and a rotating token (Strava) is then spent twice: the grant is revoked and a parent has to connect again. With one copy this cannot happen | the refresh under the account row's lock (the replicas-oauth slice) and the sync lock by name (slice 3b). The refresh slice must land before anyone runs two copies |
-| `day.changed` | it may publish the day twice; screens read again | a compare-and-set on the stored date |
+| `<key>.sync` (every integration's Sync) | a second read writes the same rows and costs a call; an OAuth integration (Google Calendar, Strava) refreshes under the account's row lock, so a rotating refresh token cannot be spent twice, and a run of one system at a time is held across copies by the sync lock by name | in place: the refresh under the row lock and the sync lock by name |
+| `day.changed` | it may publish the day twice; screens read again | in place: only the run that moves the stored date publishes |
 | `auth.sweep` | deletes what has lapsed; the second finds nothing | none |
 | `log.purge` | deletes old entries up to a limit; the second finds fewer | none |
 | `goals.sources` | a source's read runs under that source's row lock and writes nothing the second time; the marks of what changed are in memory, so a copy reads only what it was told | the bus bridge, so marks reach the leader |
@@ -456,7 +456,7 @@ What each job does if it runs twice for a few seconds:
 | `movies.purge` | deletes what is too old; the second finds nothing | none |
 | `auth.setup` | each copy keeps its own code in memory, so a second run prints a second code that works only on its own copy | the setup code in Postgres |
 
-Until the refresh slice lands, an OAuth sync is the one job that is neither harmless twice nor guarded: run one copy. A new job adds a row here.
+A sync that cannot get its lock connection three runs in a row (the database refused one) puts up the integration's notice for the parents ("is not being read") and takes it down on the next run that reaches the database; that is never recorded as the outside system failing. Every job is harmless twice or guarded. What still stands in the way of several copies, each in its own slice of issue 266: the event bus (a change on one copy does not reach the screens open on another), the setup code (each copy prints its own, and guesses are counted per copy) and the PIN gate (each copy lets through its own guesses in flight). A new job adds a row here.
 
 ## 10. The order, and the gate
 
