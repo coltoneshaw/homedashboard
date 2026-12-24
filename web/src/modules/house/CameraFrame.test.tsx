@@ -1,7 +1,6 @@
 import { act, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { setIdle } from '@/shared/board';
-import { dropWhatTheyWereSent } from '@/shared/board/forget';
 import { refuse } from '@/test/renderUi';
 import { renderModule } from '@/test/renderModule';
 import { house } from '@/test/wireFixtures';
@@ -70,9 +69,8 @@ describe('a camera picture', () => {
     draw({ 'GET /house/cameras/{id}/snapshot': asked }, () =>
       house({ isConnected: false, cameras: [{ id: 'camera.driveway', name: 'Driveway' }] }),
     );
-    expect((await screen.findAllByText('Home Assistant is not connected')).length).toBeGreaterThan(
-      0,
-    );
+    const notices = await screen.findAllByText('Home Assistant is not connected');
+    expect(notices.length).toBeGreaterThan(0);
     expect(asked).not.toHaveBeenCalled();
   });
 
@@ -154,7 +152,12 @@ describe('a camera picture', () => {
     expect(first).toHaveAttribute('src', made[0]);
     reader = 'Fi';
     await act(async () => {
-      dropWhatTheyWereSent(rendered.client, 'fi', { refetch: true });
+      // What a change of reader does to an answer sent to the one before (`dropWhatTheyWereSent`).
+      for (const query of rendered.client
+        .getQueryCache()
+        .findAll({ queryKey: ['house', 'picture'] })) {
+        query.reset();
+      }
       await Promise.resolve();
     });
     await waitFor(() => {

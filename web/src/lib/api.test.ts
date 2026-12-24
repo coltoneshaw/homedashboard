@@ -107,12 +107,11 @@ describe('api, while a sign-out is on its way', () => {
   });
 });
 
-describe('apiBlob', () => {
-  const picture = (type: string) => () =>
-    new Response(new Uint8Array([1, 2, 3]), { headers: { 'Content-Type': type } });
-  const ask = () =>
-    apiBlob('GET /house/cameras/{id}/snapshot', { path: { id: 'camera.driveway' } });
+const picture = (type: string) => () =>
+  new Response(new Uint8Array([1, 2, 3]), { headers: { 'Content-Type': type } });
+const ask = () => apiBlob('GET /house/cameras/{id}/snapshot', { path: { id: 'camera.driveway' } });
 
+describe('apiBlob', () => {
   it.each(['image/jpeg', 'image/png', 'application/octet-stream', 'image/jpeg; charset=binary'])(
     'returns the bytes of a %s answer',
     async (type) => {
@@ -144,7 +143,9 @@ describe('apiBlob', () => {
         'GET /house/cameras/{id}/snapshot': () =>
           new Response('<html>', { headers: type ? { 'Content-Type': type } : {} }),
       });
-      await expect(ask()).rejects.toMatchObject({ message: 'The server did not send a picture.' });
+      await expect(ask()).rejects.toMatchObject({
+        message: 'The server did not send a picture.',
+      });
     },
   );
 

@@ -2,7 +2,7 @@ import { Box, Stack } from '@mantine/core';
 import { IconVideoOff } from '@tabler/icons-react';
 import { useIsIdle } from '@/shared/board';
 import { Icon, Panel, Text } from '@/shared/ds';
-import { useCameraPicture, usePictureUrl } from './useCameraPicture';
+import { useCameraPicture, usePictureOn } from './useCameraPicture';
 import { useOnScreen } from './useOnScreen';
 
 /**
@@ -31,23 +31,24 @@ while it is on screen and the wall is awake. A picture whose last refresh
 failed is never left up as if it were live: the sentence takes its place.
 */
 export function CameraFrame({ id, name }: { id: string; name: string }) {
-  const { ref, isOnScreen } = useOnScreen<HTMLDivElement>();
+  const { reference, isOnScreen } = useOnScreen<HTMLDivElement>();
   const isIdle = useIsIdle();
   const picture = useCameraPicture(id, isOnScreen && !isIdle);
-  const url = usePictureUrl(picture.isError ? undefined : picture.data);
+  const shown = picture.isError ? undefined : picture.data;
+  const image = usePictureOn(shown);
   if (picture.isError) {
     return (
-      <Box ref={ref} h="100%">
+      <Box ref={reference} h="100%">
         <CameraPlaceholder name={name} sentence={picture.error.message} />
       </Box>
     );
   }
   return (
-    <Box ref={ref} h="100%">
-      {url ? (
+    <Box ref={reference} h="100%">
+      {shown ? (
         <Panel kind="contrast" p={0} mih={0} h="100%" style={{ overflow: 'hidden' }}>
           <img
-            src={url}
+            ref={image}
             alt={name}
             style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }}
           />

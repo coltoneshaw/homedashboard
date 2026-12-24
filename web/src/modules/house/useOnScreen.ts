@@ -8,13 +8,13 @@ Where the browser cannot say (no IntersectionObserver) it is taken as on
 screen.
 */
 export function useOnScreen<Element extends HTMLElement>(): {
-  ref: RefObject<Element | null>;
+  reference: RefObject<Element | null>;
   isOnScreen: boolean;
 } {
-  const ref = useRef<Element | null>(null);
+  const reference = useRef<Element | null>(null);
   const [isOnScreen, setIsOnScreen] = useState(true);
   useEffect(() => {
-    const element = ref.current;
+    const element = reference.current;
     if (!element || !('IntersectionObserver' in globalThis)) return undefined;
     const observer = new IntersectionObserver((entries) => {
       const last = entries.at(-1);
@@ -25,5 +25,5 @@ export function useOnScreen<Element extends HTMLElement>(): {
       observer.disconnect();
     };
   }, []);
-  return { ref, isOnScreen };
+  return { reference, isOnScreen };
 }

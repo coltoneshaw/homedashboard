@@ -1,5 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef } from 'react';
+import type { RefObject } from 'react';
 import { apiBlob } from '@/lib/api';
 import { houseKeys } from './useHouse';
 
@@ -29,19 +30,21 @@ export function useCameraPicture(id: string, isWatched: boolean) {
 }
 
 /**
-An address for a picture's bytes to draw an image from, made while the bytes
-are held and revoked the moment they change or are let go.
+Draws a picture's bytes in an image: the image's address is made while the
+bytes are held and revoked the moment they change or are let go, so no
+address outlives its picture. Give the result to the image's `ref`.
 */
-export function usePictureUrl(picture: Blob | undefined): string | undefined {
-  const [made, setMade] = useState<{ of: Blob; url: string }>();
+export function usePictureOn(picture: Blob | undefined): RefObject<HTMLImageElement | null> {
+  const image = useRef<HTMLImageElement | null>(null);
   useEffect(() => {
-    if (!picture) return undefined;
+    const element = image.current;
+    if (!picture || !element) return undefined;
     const url = URL.createObjectURL(picture);
-    setMade({ of: picture, url });
+    element.src = url;
     return () => {
+      element.removeAttribute('src');
       URL.revokeObjectURL(url);
     };
   }, [picture]);
-  // An address made for other bytes is never drawn, not for one frame.
-  return picture && made?.of === picture ? made.url : undefined;
+  return image;
 }

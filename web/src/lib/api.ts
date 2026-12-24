@@ -324,7 +324,7 @@ export async function apiBlob<R extends BytesRoute>(
     true,
     'image/*',
   );
-  const type = response.headers.get('Content-Type')?.split(';')[0]?.trim() ?? '';
+  const type = response.headers.get('Content-Type')?.split(';', 1)[0]?.trim() ?? '';
   if (!PICTURE.test(type))
     throw new ApiError(response.status, 'The server did not send a picture.');
   return response.blob();
