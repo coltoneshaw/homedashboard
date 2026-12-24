@@ -387,7 +387,7 @@ func (r *Registry) For(key string, shape score.Shape) Type
 - A type cannot change how progress is computed, built-in or offered. An offer has no scoring hook.
 - A goal whose type key is no longer in the registry falls back to its shape's generic type through `For` and still scores and draws from its entries (section 7, "the offer is gone").
 
-On the wire the catalogue of types is one list ([07-backend-and-api.md](07-backend-and-api.md)): each built-in type, then each live offer with its `module`, its `fields` (key, label, help, kind, required), its `hand` mode, its `audience` prefill, whether catch-up may be shown, and its `open` label. A field's choices are a second read, asked when the form opens the field, answered by the offer's `Choices` for that reader. Type keys are plain strings on the wire, so a new offer changes no wire type.
+On the wire the catalog of types is one list ([07-backend-and-api.md](07-backend-and-api.md)): each built-in type, then each live offer with its `module`, its `fields` (key, label, help, kind, required), its `hand` mode, its `audience` prefill, whether catch-up may be shown, and its `open` label. A field's choices are a second read, asked when the form opens the field, answered by the offer's `Choices` for that reader. Type keys are plain strings on the wire, so a new offer changes no wire type.
 
 ## 6. Frontend: what a module's manifest declares
 
@@ -493,7 +493,7 @@ export const workoutModule = defineModule({
 });
 ```
 
-The `goals.*` widget ids are the catalogue's in [05-widgets-and-boards.md](05-widgets-and-boards.md). A goal's own board and its subject are described there too.
+The `goals.*` widget ids are the catalog's in [05-widgets-and-boards.md](05-widgets-and-boards.md). A goal's own board and its subject are described there too.
 
 How Goals uses the two lists:
 
@@ -519,7 +519,7 @@ A source's condition is worked out when a goal is read, from four inputs. Only t
 
 | Input | Read from | Stored by Goals |
 |---|---|---|
-| Is the offer's module switched on | On a request (catalogue, create, pick again): `home.LiveGoalOffers`. In the job `goals.sources`: `kit.ModuleOn(ctx, deps, row.module)` (B7), with the id read from the `goal_sources` row | No |
+| Is the offer's module switched on | On a request (catalog, create, pick again): `home.LiveGoalOffers`. In the job `goals.sources`: `kit.ModuleOn(ctx, deps, row.module)` (B7), with the id read from the `goal_sources` row | No |
 | Is the offer still in code | The registry | No |
 | Is the outside system answering | `kit.IntegrationState` for `offer.Integration` (`internal/kit/connect.go`) | No |
 | Is what was picked still there | The last read's `GoalSourceState` | Yes: `goal_sources.state`, `state_detail` |
@@ -527,7 +527,7 @@ A source's condition is worked out when a goal is read, from four inputs. Only t
 
 | Situation | What a parent sees | What Goals does |
 |---|---|---|
-| The module is off when a goal is being made | Its offers are not in the picker and its templates are not listed. | The catalogue of types is built from `home.LiveGoalOffers`. Creating a goal with an offer that is not live is refused. |
+| The module is off when a goal is being made | Its offers are not in the picker and its templates are not listed. | The catalog of types is built from `home.LiveGoalOffers`. Creating a goal with an offer that is not live is refused. |
 | The module is switched off later | Its goals stay on their boards. The tile reads "Paused · Money is switched off" in place of a status. History and the record stay. | The job sets `paused_on` to today and stops reading. A paused goal is scored as of `paused_on` (the service hands the kernel that day, as it does for a closed goal), takes no entry, sends no to-do and is left out of a container's counts. The module's name comes from the platform's module list, not from Goals. |
 | The module comes back on | The tile returns to normal after the next read. | The sink hears `module.updated`; the job reads from `reads_from` again, which fills the gap for every day the module can still answer. Days between `paused_on` and the first day it can answer are written as one `goal_skips` row of kind `paused`, so they neither count as misses nor break a streak; a window the row covers whole reads "Skipped" in the record, as a parent's skip does, and a window it covers in part is cut down. `paused_on` is cleared. |
 | The outside system is not connected or is failing | The tile keeps its figures and adds a quiet line, "Last read 3 days ago". The opened goal says the system is not answering. | Nothing is stored. The goal is not paused: a sync that fails for an afternoon must not stop a streak. The platform's `admin.integration` notice is the alert. |
@@ -607,14 +607,14 @@ Nothing in Goals is touched in any step. If a step seems to need a change in Goa
 
 | Step | Asserts |
 |---|---|
-| Read the catalogue of types | `example.waterings` is listed with its field; the field's choices are the plants. |
+| Read the catalog of types | `example.waterings` is listed with its field; the field's choices are the plants. |
 | Make a goal from it, 3 a week | The goal exists with a live source; the answer already holds entries for waterings before today. |
 | Water the plant through the example's endpoint, run the jobs | One new entry with origin `source`; `env.Published(t)` shows Goals' event; the tile's facts read 1 of 3. |
 | Run the jobs again | No new entry, no event: a read is idempotent. |
 | Advance a day, log a hand tick for today, then water the plant | The hand entry is voided with `superseded_by_id` set; the count is 2, not 3. |
 | Take that watering back out of the example's list (a test hook) | The fed entry is voided; a hand entry it had superseded is back. |
 | Score the same definition and entries as a built-in habit | The facts are equal: the kernel sees no difference. |
-| Switch the example off | The catalogue no longer lists the offer; the goal reads paused with its history; a hand entry is refused. |
+| Switch the example off | The catalog no longer lists the offer; the goal reads paused with its history; a hand entry is refused. |
 | Advance two days, switch it back on, run the jobs | The gap is read; `paused_on` is cleared; no streak was broken by the pause. |
 | Remove the plant | The goal's source reads `missing` with the offer's sentence; its entries are still there. |
 | Read as a kid who may not see the goal | The goal is not found; nothing about its source is in any list. |
@@ -631,7 +631,7 @@ Built before Goals relies on them; detailed in [08-shared-platform.md](08-shared
 | `Sources.GoalOffers` and the assertion in `connect` | `internal/home/home.go`, `internal/modules/modules.go` |
 | `offertest.Contract` | `internal/home/offertest` |
 | `internal/quantity` | A leaf package |
-| `goalOffers` and `goalTemplates` on `Module`; `defineGoalOffer`, `defineGoalTemplate`; the registry's two lists; the catalogue's two lists | `web/src/shared/board` |
+| `goalOffers` and `goalTemplates` on `Module`; `defineGoalOffer`, `defineGoalTemplate`; the registry's two lists; the catalog's two lists | `web/src/shared/board` |
 | A multi-choice field for `Form` | `web/src/shared/ds/base/Form.tsx` |
 | The fake offer | `internal/example` |
 
@@ -649,6 +649,6 @@ Each has a recommended answer. They are also listed in [10-decisions.md](10-deci
 | 6 | When a module returns after a pause, days it can no longer answer for are skipped automatically. Should a parent confirm instead? | Automatic. The family did nothing wrong by switching a module off. The row is listed with the goal's skips in the opened goal (`GoalDetail.skips`, kind `paused`) and a parent can undo it like any other. |
 | 7 | Should the supersede match be the offer's (`Match`) or one household setting? | The offer's, with Goals' default of one step or ten percent. What counts as "the same run" depends on the unit. |
 | 8 | Should a reading carry a short title (an activity's name) for the entry list? | Not yet. A title is the easiest way for a private name to cross the seam. `Detail` carries measured extras only. Revisit with Workout. |
-| 9 | Should the catalogue of types be checked against the web manifests by a Go test, as `TestTheListMatchesTheFrontend` does for module ids? | Yes, lightly: a test reads `docs/catalogue.json` and fails when a template or a `goalOffers` entry names a type no module offers and no built-in has. The screen half stays optional for an offer. |
+| 9 | Should the catalog of types be checked against the web manifests by a Go test, as `TestTheListMatchesTheFrontend` does for module ids? | Yes, lightly: a test reads `docs/catalogue.json` and fails when a template or a `goalOffers` entry names a type no module offers and no built-in has. The screen half stays optional for an offer. |
 | 10 | Is one live source per goal enough, or does a per-person goal need a source per track? | One per goal. What was picked is the goal's; whose number a reading is comes back on the reading. A goal that needs different picks per person is two goals in a container. |
 | 11 | `Sources.GoalOffers` holds functions, like `Sources.Integrations`. Should offers be an interface with methods instead? | Keep the struct. It matches `home.Integration`, lets one service declare several offers without several types, and lets optional parts be nil. |
