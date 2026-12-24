@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Box, Group, Stack, UnstyledButton } from '@mantine/core';
+import { Box, Flex, Group, Stack, UnstyledButton } from '@mantine/core';
 import { IconCircleFilled } from '@tabler/icons-react';
 import { minutesOf } from '@/lib/dates';
 import type { PersonLog, PersonLogEntry } from '@/lib/wire';
@@ -33,7 +33,7 @@ function Row({
   const by = entry.byId === undefined ? undefined : people.find((each) => each.id === entry.byId);
   const sheet = sheetFor(entry.link, entry.personId);
   const body = (
-    <Group gap="sm" wrap="nowrap" align="center" w="100%" mih="var(--mantine-spacing-xl)">
+    <Group gap="sm" wrap="nowrap" align="center" w="100%">
       <Box w="var(--mantine-spacing-md)" flex="none" display="flex">
         {isNew ? (
           <span role="img" aria-label="New">
@@ -52,9 +52,10 @@ function Row({
     </Group>
   );
   return (
-    <Box role="listitem">
+    <Flex role="listitem" align="center" mih="calc(var(--mantine-spacing-xl) * 1.5)">
       {sheet ? (
         <UnstyledButton
+          display="block"
           w="100%"
           ta="left"
           aria-label={entry.title}
@@ -67,7 +68,7 @@ function Row({
       ) : (
         body
       )}
-    </Box>
+    </Flex>
   );
 }
 
