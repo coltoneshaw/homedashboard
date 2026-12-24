@@ -116,6 +116,13 @@ func (s *Service) tickJob(ctx context.Context, id int64, date dates.Date, named 
 		if err := kit.ActFor(ctx, credit); err != nil {
 			return change{}, err
 		}
+		who, err := s.deps.DB.PersonGet(ctx, credit)
+		if err != nil {
+			return change{}, fmt.Errorf("chores: tick job %d: %w", j.ID, err)
+		}
+		if !who.Active {
+			return change{}, kit.Refuse(personGoneSentence)
+		}
 	}
 	period := periodStart(&j, date)
 	if t, err := s.findTick(ctx, s.deps.DB, &j, date); err != nil || t != nil {

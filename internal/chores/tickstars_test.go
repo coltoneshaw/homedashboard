@@ -312,3 +312,33 @@ func TestTheStarsColumnMigratesWithoutChangingWhatIsRead(t *testing.T) {
 	}
 	w.theyAgree(t)
 }
+
+// A job whose owner has left the family earns nobody stars: a parent's tick is
+// refused with the kit's sentence and writes neither a tick nor an entry.
+func TestAnInactiveOwnersJobCannotBeTicked(t *testing.T) {
+	t.Parallel()
+	tests := []struct {
+		name   string
+		client func(w *world) *apitest.Client
+		status int
+		want   string
+	}{
+		{"a parent", func(w *world) *apitest.Client { return w.parent }, http.StatusConflict, "That person is not here any more."},
+		{"the wall asks for a face first", func(w *world) *apitest.Client { return w.env.AsDevice(t) }, http.StatusConflict, "Tap your face first."},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			w := newWorld(t)
+			job := w.owned(t, w.fiID, "weekly", 3)
+			w.deactivate(t, w.fiID)
+			resp := apitest.Do(t, tc.client(w), http.MethodPut, donePath(job, monday), nil)
+			if msg := apitest.WantProblem(t, resp, tc.status); msg != tc.want {
+				t.Fatalf("sentence = %q, want %q", msg, tc.want)
+			}
+			if n := len(w.allTicks(t)); n != 0 || len(w.ledger(t)) != 0 {
+				t.Fatalf("%d ticks and %d entries were written", n, len(w.ledger(t)))
+			}
+		})
+	}
+}

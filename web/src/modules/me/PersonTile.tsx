@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { useNavigate } from 'react-router';
 import { OffBoard, useFamily } from '@/shared/board';
 import { QueryState } from '@/shared/ui/QueryState';
 import type { Todo } from '@/lib/wire';
@@ -47,6 +48,7 @@ function Card({ person, items }: CardProperties) {
   const canChange = useCanChangeTasks(person.id);
   const [editing, setEditing] = useState<number>();
   const mine = todoRows(items);
+  const navigate = useNavigate();
   return (
     <>
       {dialogs}
@@ -59,6 +61,9 @@ function Card({ person, items }: CardProperties) {
         empty="Nothing to do today"
         onOpen={() => {
           setIsOpen(true);
+        }}
+        onOpenPage={() => {
+          void navigate(`/me/${String(person.id)}`);
         }}
       />
       <OffBoard>
@@ -87,8 +92,7 @@ function Card({ person, items }: CardProperties) {
 
 /**
 One person's card on a board, in their color: what is left for them today,
-as the server sends it (chores, goal steps, tasks). Their name opens the whole
-list. Whoever may add to their list (they, or
+as the server sends it (chores, goal steps, tasks). Their face and name open their page, and "+N more" opens the whole list. Whoever may add to their list (they, or
 a parent) adds from the whole list, and opens a task there to change it.
 */
 export function PersonTile({ settings }: WidgetProperties<{ personId: number }>) {

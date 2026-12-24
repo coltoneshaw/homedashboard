@@ -147,8 +147,14 @@ func (s *Service) read(ctx context.Context, q store.Querier, id int64, servings 
 	if err != nil {
 		return wire.MealRecipe{}, err
 	}
-	if servings == 0 {
-		servings = r.Servings
+	// A recipe that does not say how many it serves has nothing to scale by.
+	scale := r.Servings != nil && servings != 0 && servings != *r.Servings
+	var asked *int
+	if r.Servings != nil {
+		asked = r.Servings
+		if scale {
+			asked = &servings
+		}
 	}
 	out := wire.MealRecipe{
 		MealRecipeSummary: toSummary(&r, base), SourceURL: r.SourceURL,
@@ -160,8 +166,11 @@ func (s *Service) read(ctx context.Context, q store.Querier, id int64, servings 
 		g := &ings[i]
 		w := wire.MealIngredient{ID: g.ID, Name: g.Name, Text: g.Text, Unit: g.Unit, Note: g.Note}
 		if g.Milli != nil {
-			scaled := scaleAmount(quantity.Quantity(*g.Milli), servings, r.Servings)
-			w.Quantity = kit.Ptr(amountText(scaled))
+			m := quantity.Quantity(*g.Milli)
+			if scale {
+				m = scaleAmount(m, servings, *r.Servings)
+			}
+			w.Quantity = kit.Ptr(amountText(m))
 		}
 		out.Ingredients = append(out.Ingredients, w)
 	}
@@ -172,7 +181,7 @@ func (s *Service) read(ctx context.Context, q store.Querier, id int64, servings 
 		out.Prep = append(out.Prep, wire.MealPrepStep{ID: prep[i].ID, Text: prep[i].Text, DaysBefore: prep[i].DaysBefore, AtTime: prep[i].AtTime})
 	}
 	out.PhotoFullURL = photoOf(&r.ID, r.ImageToken, "full")
-	out.Servings = servings
+	out.Servings = asked
 	out.BaseServings = r.Servings
 	return out, nil
 }

@@ -162,6 +162,7 @@ describe('Board', () => {
       key: 'sample',
       isArranged: true,
       canArrange: true,
+      isLocked: false,
       grid: { across: 7, down: 3 },
       items: [
         {
@@ -212,6 +213,7 @@ describe('Board', () => {
         key: 'sample',
         isArranged: true,
         canArrange: true,
+        isLocked: false,
         items: [
           { id: 'sample.clock', widget: 'sample.clock', size: '1x1' },
           {
@@ -228,6 +230,7 @@ describe('Board', () => {
           key: 'sample',
           isArranged: true,
           canArrange: true,
+          isLocked: false,
           items: body.items,
         };
       },
@@ -273,6 +276,7 @@ describe('Board', () => {
         key: 'sample',
         isArranged: true,
         canArrange: true,
+        isLocked: false,
         items: [
           { id: 'sample.clock', widget: 'sample.clock', size: '1x1' },
           {
@@ -313,6 +317,7 @@ describe('Board', () => {
         isArranged: false,
         items: [],
         canArrange: true,
+        isLocked: false,
       }),
       'PUT /boards/{key}': () => refuse(403, 'Needs a parent.'),
     });
@@ -331,6 +336,7 @@ describe('Board', () => {
         isArranged: false,
         items: [],
         canArrange,
+        isLocked: false,
       }),
     });
     const first = renderUi(<SampleBoard />);
@@ -400,6 +406,7 @@ describe('A tile the board keeps', () => {
         key: 'sample',
         isArranged: true,
         canArrange: true,
+        isLocked: false,
         items: [{ id: 'sample.pet:Tom', widget: 'sample.pet', size: '1x1', settings: 'Tom' }],
       }),
       'PUT /boards/{key}': ({ body }) => {
@@ -425,7 +432,13 @@ describe('A tile the board keeps', () => {
   });
 
   it("stores a kept tile's place and shape", async () => {
-    let arranged = { key: 'sample', isArranged: false, canArrange: true, items: [] as BoardItem[] };
+    let arranged = {
+      key: 'sample',
+      isArranged: false,
+      canArrange: true,
+      isLocked: false,
+      items: [] as BoardItem[],
+    };
     stubApi({
       'GET /boards/{key}': () => arranged,
       'PUT /boards/{key}': ({ body }) => {
@@ -557,7 +570,9 @@ function twoBoards({
       const key = path['key'] ?? '';
       served.asked.push(key);
       const answer = key === templateKey ? served.template : served.own;
-      return answer === 'missing' ? refuse(404, 'No such board.') : { key, ...answer };
+      return answer === 'missing'
+        ? refuse(404, 'No such board.')
+        : { key, isLocked: false, ...answer };
     },
     'PUT /boards/{key}': ({ path, body }) => {
       const key = path['key'] ?? '';
@@ -573,7 +588,7 @@ function twoBoards({
         ...(body.grid && { grid: body.grid }),
       };
       served[key === templateKey ? 'template' : 'own'] = stored;
-      return { key, ...stored };
+      return { key, isLocked: false, ...stored };
     },
     'DELETE /boards/{key}': ({ path }) => {
       served.deletes.push(path['key'] ?? '');
@@ -987,6 +1002,7 @@ function serve({ canArrange = true, isLocked = false, items, grid }: Served = {}
     key: 'sample',
     isArranged: items !== undefined,
     canArrange,
+    isLocked: false,
     items: items ?? [],
     ...(grid && { grid }),
   };

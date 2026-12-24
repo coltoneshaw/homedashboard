@@ -210,6 +210,9 @@
           "isArranged": {
             "type": "boolean"
           },
+          "isLocked": {
+            "type": "boolean"
+          },
           "items": {
             "items": {
               "$ref": "#/components/schemas/BoardItem"
@@ -234,7 +237,8 @@
           "key",
           "isArranged",
           "items",
-          "canArrange"
+          "canArrange",
+          "isLocked"
         ],
         "type": "object"
       },
@@ -5870,7 +5874,6 @@
           }
         },
         "required": [
-          "baseServings",
           "ingredients",
           "steps",
           "prep",
@@ -5878,7 +5881,6 @@
           "title",
           "prepMin",
           "cookMin",
-          "servings",
           "note",
           "description"
         ],
@@ -5974,7 +5976,6 @@
           "title",
           "prepMin",
           "cookMin",
-          "servings",
           "note",
           "description"
         ],
@@ -6289,6 +6290,9 @@
               "null"
             ]
           },
+          "isMoreForParents": {
+            "type": "boolean"
+          },
           "month": {
             "format": "date",
             "type": "string"
@@ -6335,7 +6339,8 @@
           "savings",
           "went",
           "goals",
-          "biggestDays"
+          "biggestDays",
+          "isMoreForParents"
         ],
         "type": "object"
       },
@@ -6474,14 +6479,14 @@
       "MoneyComing": {
         "additionalProperties": false,
         "properties": {
+          "isMoreForParents": {
+            "type": "boolean"
+          },
           "items": {
             "items": {
               "$ref": "#/components/schemas/MoneyComingItem"
             },
-            "type": [
-              "array",
-              "null"
-            ]
+            "type": "array"
           },
           "until": {
             "format": "date",
@@ -6490,7 +6495,7 @@
         },
         "required": [
           "until",
-          "items"
+          "isMoreForParents"
         ],
         "type": "object"
       },
@@ -6886,6 +6891,9 @@
           "app": {
             "type": "string"
           },
+          "isMoreForParents": {
+            "type": "boolean"
+          },
           "link": {
             "type": "string"
           },
@@ -6904,11 +6912,7 @@
           }
         },
         "required": [
-          "unapproved",
-          "uncategorized",
-          "app",
-          "link",
-          "linkLabel"
+          "isMoreForParents"
         ],
         "type": "object"
       },
@@ -15472,7 +15476,7 @@
     },
     "/meals/groceries/from-recipe": {
       "post": {
-        "description": "Needs an enrolled device, a signed-in person or a service token. A service token needs the write scope.\n\nAdds the recipe's ingredients, or the ones named in ingredientIds, to the list. Each is added as the list adds anything: an open item with the same name and unit grows by the amount, otherwise a new item is made. Adding the same recipe twice adds its amounts twice. Items made here carry the recipe and date; an item that already was on the list keeps its own. servings scales amounts that were read as numbers; a line kept as written is added as it is and named in unscaled. A line with no name is added under its own text, cut to 80 characters. It is all or nothing: ids the recipe no longer has (the source replaced it) answer 409 and add nothing, the screen reads the recipe again. A recipe that is gone or archived is 404; a list at its 200 open items is 409. Anyone at an enrolled screen may add; addedBy is the person signed in, absent at a bare wall.",
+        "description": "Needs an enrolled device, a signed-in person or a service token. A service token needs the write scope.\n\nAdds the recipe's ingredients, or the ones named in ingredientIds, to the list. Each is added as the list adds anything: an open item with the same name and unit grows by the amount, otherwise a new item is made. Adding the same recipe twice adds its amounts twice. Items made here carry the recipe and date; an item that already was on the list keeps its own. servings scales amounts that were read as numbers; a line kept as written is added as it is and named in unscaled. A line with no name is added under its own text, cut to 80 characters. It is all or nothing: ids the recipe no longer has (the source replaced it) answer 409 and add nothing, the screen reads the recipe again: that 409 has the problem type recipe_changed, the list-full one has none. A recipe that is gone or archived is 404; a list at its 200 open items is 409. A recipe with no ingredients answers 200 with no items. servings on a recipe that does not say how many it serves is 422 and adds nothing; left out, every line is added as written. servings equal to the recipe's own keeps every amount exact. Anyone at an enrolled screen may add; addedBy is the person signed in, absent at a bare wall.",
         "operationId": "add-meal-recipe-to-list",
         "requestBody": {
           "content": {
@@ -16584,7 +16588,7 @@
     },
     "/money/budget": {
       "get": {
-        "description": "Needs an enrolled device, a signed-in person or a service token.\n\nEach category as how much of its limit is used, or how far along its target is, with the same for each month of the year that is kept. Amounts, in whole cents, only to a parent. A reader is sent only the categories a parent has said they may see (Admin, Visibility): the parents all of them, a child what is for everyone and what names them, and a screen with nobody signed in only what is for everyone.",
+        "description": "Needs an enrolled device, a signed-in person or a service token.\n\nEach category as how much of its limit is used, or how far along its target is, with the same for each month of the year that is kept. Amounts, in whole cents, only to a parent. A reader is sent only the categories a parent has said they may see (Admin, Visibility): the parents all of them, a child what is for everyone and what names them, and a screen with nobody signed in only what is for everyone. isMoreForParents says a category was left out for this reader.",
         "operationId": "get-money-budget",
         "responses": {
           "200": {
@@ -16744,7 +16748,7 @@
     },
     "/money/coming": {
       "get": {
-        "description": "Needs an enrolled device, a signed-in person or a service token.\n\nEach scheduled transaction that comes in the next fourteen days, by who is paid and when, soonest first. Never an amount. Sent only to a reader a parent has given Transactions and bills (Admin, Visibility); anyone else is sent nothing.",
+        "description": "Needs an enrolled device, a signed-in person or a service token.\n\nEach scheduled transaction that comes in the next fourteen days, by who is paid and when, soonest first. Never an amount. Sent only to a reader a parent has given Transactions and bills (Admin, Visibility); anyone else is sent no items at all and isMoreForParents.",
         "operationId": "get-money-coming",
         "responses": {
           "200": {
@@ -16846,7 +16850,7 @@
     },
     "/money/review": {
       "get": {
-        "description": "Needs an enrolled device, a signed-in person or a service token.\n\nHow many transactions wait to be approved and how many have no category, with where to open the budget. Counts only. Sent only to a reader a parent has given Transactions and bills; anyone else is sent zeros.",
+        "description": "Needs an enrolled device, a signed-in person or a service token.\n\nHow many transactions wait to be approved and how many have no category, with where to open the budget. Counts only. Sent only to a reader a parent has given Transactions and bills; anyone else is sent no counts at all and isMoreForParents.",
         "operationId": "get-money-review",
         "responses": {
           "200": {
