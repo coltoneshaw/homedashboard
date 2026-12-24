@@ -31,14 +31,14 @@ func TestModules(t *testing.T) {
 		return wire.Module{}
 	}
 
-	// Everything starts on.
+	// Everything starts on, but the modules that say they start off.
 	list := apitest.Decode[wire.ModuleList](t, apitest.Do(t, wall, http.MethodGet, "/api/v1/modules", nil))
 	if len(list.Modules) < 5 || list.Modules[0].ID != "today" {
 		t.Fatalf("the list: %+v", list.Modules)
 	}
 	for _, m := range list.Modules {
-		if !m.IsEnabled {
-			t.Errorf("%s starts off", m.ID)
+		if want := !ts.Server.home.Src.StartsOff[m.ID]; m.IsEnabled != want {
+			t.Errorf("%s starts with its switch %v, want %v", m.ID, m.IsEnabled, want)
 		}
 	}
 	if !find(list, "today").IsCore || find(list, "movies").IsCore {

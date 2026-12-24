@@ -406,9 +406,10 @@ func TestEnabledWhenAModuleStartsOff(t *testing.T) {
 	}
 }
 
-// TestNoListedModuleStartsOffYet holds the list: a module starts off only when
-// it is named here, so a change to what a new household sees is a decision.
-func TestNoListedModuleStartsOffYet(t *testing.T) {
+// TestOnlyTheNamedModulesStartOff holds the list: a module starts off only
+// when it is named here, so a change to what a new household sees is a
+// decision. Speech starts off so the wall never speaks by surprise.
+func TestOnlyTheNamedModulesStartOff(t *testing.T) {
 	t.Parallel()
 	registry := modules.New(home.Deps{})
 	var off []string
@@ -417,7 +418,7 @@ func TestNoListedModuleStartsOffYet(t *testing.T) {
 			off = append(off, m.ID)
 		}
 	}
-	if len(off) != 0 {
+	if !slices.Equal(off, []string{"speech"}) {
 		t.Errorf("modules that start off: %v", off)
 	}
 }

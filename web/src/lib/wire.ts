@@ -5296,6 +5296,20 @@ export interface Sounds {
 }
 
 //////////
+// source: speech.go
+
+/**
+ * SpeechSay is a sentence for the wall to say aloud. The answer is the audio.
+ */
+export interface SpeechSay {
+  /**
+   * Text is one sentence as the screen shows it, plain text. The server
+   * cleans it (no control characters, one line) and keeps it nowhere.
+   */
+  text: string;
+}
+
+//////////
 // source: system.go
 
 /**
