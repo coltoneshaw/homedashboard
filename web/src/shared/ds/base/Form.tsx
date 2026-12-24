@@ -59,7 +59,8 @@ interface WordsField<Values> extends Shown<Values> {
   pattern?: RegExp;
   patternError?: string;
   /**
-  The field is shown and cannot be typed in: the screen says why beside it.
+  The field is shown and cannot be typed in (text, textarea and secret alike; a screen reader
+  says it is disabled): the screen says why beside it.
   */
   isDisabled?: boolean;
   /**
@@ -68,7 +69,7 @@ interface WordsField<Values> extends Shown<Values> {
   */
   isKey?: boolean;
   /**
-  For a key or a one-line text: the most it can hold, so a longer one is never typed or sent.
+  For a key, a one-line text or a textarea: the most it can hold, so a longer one is never typed or sent.
   */
   maxLength?: number;
   /**
@@ -1113,6 +1114,7 @@ function FieldInput<Values>({
             ? { label: field.label, description: field.description }
             : { 'aria-label': ariaLabel })}
           required={field.isRequired === true}
+          disabled={field.isDisabled === true}
           value={words}
           error={error}
           {...(field.maxLength !== undefined && { maxLength: field.maxLength })}
@@ -1130,6 +1132,8 @@ function FieldInput<Values>({
           required={field.isRequired === true}
           autosize
           minRows={2}
+          disabled={field.isDisabled === true}
+          {...(field.maxLength !== undefined && { maxLength: field.maxLength })}
           value={words}
           error={error}
           onChange={(event) => {
