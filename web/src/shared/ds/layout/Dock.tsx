@@ -281,7 +281,7 @@ export function Dock({
         : fitLinks(widths, room - moreWidth - gap, gap, activeIndex);
     // While page links are under More, the controls give up their words first;
     // they shrink past that only when not even this page's link fits.
-    const isCrowded = next.length < items.length && step < DOCK_STEPS.quietMore;
+    const isCrowded = next.length < items.length && step < DOCK_STEPS.quietHint;
     // Faces that touch are as crowded as links that do not fit: the dock folds on until they clear each other, or are under Who.
     const faceBoxes = [...(facesReference.current?.querySelectorAll('button[data-size]') ?? [])]
       .map((face) => boxOf(face))
@@ -349,13 +349,18 @@ export function Dock({
       onClick={onToggleReading}
     />
   ) : null;
-  const moreButton = hasFolded(DOCK_STEPS.quietMore) ? (
-    <IconButton size="input-lg" kind="quiet" label={`More pages${tuckedWords}`} icon={IconDots} />
-  ) : (
-    <Button size="lg" kind="quiet" leftSection={<Icon of={IconDots} />}>
-      More
+  // More is a tab like the rest: its icon with the word under it, folding with the other tabs' words.
+  const moreItem: DockItem = {
+    to: '#more',
+    label: 'More',
+    icon: IconDots,
+    ...(tuckedCount > 0 && { count: tuckedCount }),
+  };
+  const moreFace = (
+    <>
+      <LinkFace item={moreItem} isQuiet={areLinksQuiet} />
       <VisuallyHidden> pages{tuckedWords}</VisuallyHidden>
-    </Button>
+    </>
   );
   const isPillQuiet = hasFolded(DOCK_STEPS.smallerFaces);
   const pill = me ? (
@@ -492,9 +497,13 @@ export function Dock({
           {menu.length === 0 ? null : (
             <Popover position="top-end" shadow="md" withinPortal>
               <Popover.Target>
-                <Indicator color="coral" size="lg" label={tuckedCount} disabled={tuckedCount <= 0}>
-                  {moreButton}
-                </Indicator>
+                <UnstyledButton
+                  className={pick(classes, 'item')}
+                  aria-label={`More pages${tuckedWords}`}
+                  aria-current={tucked.some((item) => item.to === active) ? 'page' : undefined}
+                >
+                  {moreFace}
+                </UnstyledButton>
               </Popover.Target>
               <Popover.Dropdown>
                 <Stack gap="xs">
@@ -513,7 +522,7 @@ export function Dock({
               {read}
             </>
           )}
-          {me || hasFolded(DOCK_STEPS.quietMore) ? null : (
+          {me || hasFolded(DOCK_STEPS.quietHint) ? null : (
             <Text size="sm" kind="strong" className={pick(classes, 'words')}>
               {words}
             </Text>
@@ -563,7 +572,7 @@ export function Dock({
             <LinkFace item={item} isQuiet={areLinksQuiet} />
           </Box>
         ))}
-        <Box className={pick(classes, 'item')}>{moreButton}</Box>
+        <Box className={pick(classes, 'item')}>{moreFace}</Box>
       </Box>
     </Panel>
   );

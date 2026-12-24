@@ -211,8 +211,8 @@ describe('Dock', () => {
     { step: 1, row: 1200, voice: 'icons', more: 'none', linksQuiet: false },
     { step: 2, row: 1050, voice: 'icons', more: 'none', linksQuiet: false },
     { step: 3, row: 950, voice: 'icons', more: 'none', linksQuiet: false },
-    { step: 4, row: 850, voice: 'more', more: 'icon', linksQuiet: false },
-    { step: 5, row: 775, voice: 'more', more: 'icon', linksQuiet: true },
+    { step: 4, row: 850, voice: 'more', more: 'tab', linksQuiet: false },
+    { step: 5, row: 775, voice: 'more', more: 'tab', linksQuiet: true },
   ].map((each) => ({ ...each, inDock: ['Today', 'Goals', 'Meals', 'Money'] }));
   const whos = [
     { who: 'a parent', here: { personId: 11 }, words: 'Alex', isHere: true },
@@ -257,7 +257,7 @@ describe('Dock', () => {
         expect(links).toEqual(inDock);
 
         // "Tap your face" goes with the first fold; the pill's name is drawn until the faces get smaller, and read out always.
-        const isWordShown = step < (isHere ? DOCK_STEPS.smallerFaces : DOCK_STEPS.quietMore);
+        const isWordShown = step < (isHere ? DOCK_STEPS.smallerFaces : DOCK_STEPS.quietHint);
         if (isWordShown) expect(within(dock).getByText(words)).toBeInTheDocument();
         else expect(within(dock).queryByText(words)).not.toBeInTheDocument();
         const pill = within(dock).queryByRole('button', { name: `Signed in: ${words}` });
@@ -268,6 +268,11 @@ describe('Dock', () => {
         const talk = within(dock).queryByRole('button', { name: 'Talk to me' });
         if (voice === 'more') expect(talk).not.toBeInTheDocument();
         else expect(talk).toBeInTheDocument();
+        // More is a tab: its word is under its dots in the visible row, and goes quiet with the other tabs' words.
+        const visibleRow = dock.querySelector<HTMLElement>('[data-step]');
+        const moreWord = within(visibleRow ?? dock).queryByText('More');
+        if (more === 'none') expect(moreWord).not.toBeInTheDocument();
+        else expect(moreWord?.closest('.mantine-VisuallyHidden-root') !== null).toBe(linksQuiet);
         const moreButton = within(dock).queryByRole('button', { name: /^More/ });
         if (more === 'none') expect(moreButton).not.toBeInTheDocument();
         else expect(moreButton).toBeInTheDocument();
@@ -580,5 +585,24 @@ describe('Dock voice buttons and More', () => {
     const face = within(dock).getByRole('button', { name: 'Alex' });
     expect(today.compareDocumentPosition(more) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(more.compareDocumentPosition(face) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it('lights More when the page on screen is under it', () => {
+    renderUi(
+      <Dock
+        active="/boards/far"
+        items={[
+          { to: '/today', label: 'Today', icon: IconSun },
+          { to: '/boards/far', label: 'Far board', icon: IconTarget, isMore: true },
+        ]}
+        people={family}
+      />,
+    );
+    const dock = screen.getByRole('navigation', { name: 'Screens' });
+    expect(within(dock).getByRole('button', { name: /^More/ })).toHaveAttribute(
+      'aria-current',
+      'page',
+    );
+    expect(within(dock).getByRole('link', { name: 'Today' })).not.toHaveAttribute('aria-current');
   });
 });
