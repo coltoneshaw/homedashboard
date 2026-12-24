@@ -44,7 +44,11 @@ function Day({
 }) {
   const away = day.away.map((id) => whoIs(id)).filter((one): one is NonNullable<Face> => !!one);
   return (
-    <Box className={classes['day']} role="group" aria-label={`${weekdayName(day.day)} ${monthDay(day.day)}`}>
+    <Box
+      className={classes['day']}
+      role="group"
+      aria-label={`${weekdayName(day.day)} ${monthDay(day.day)}`}
+    >
       <Text kind="label">{`${weekdayName(day.day).slice(0, 3)} ${monthDay(day.day)}${isToday ? ', today' : ''}`}</Text>
       {away.length > 0 ? (
         <Group gap="xs" wrap="wrap" role="list" aria-label="Away">
@@ -87,7 +91,7 @@ export function WeekStrip() {
     <Tile
       label="Week by week"
       h="auto"
-      action={
+      actions={
         <Group gap="xs" wrap="nowrap">
           <IconButton
             kind="soft"

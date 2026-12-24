@@ -9,6 +9,7 @@ import type { ChoreTrip } from '@/lib/wire';
 import { useChoreTrips } from '../api/useChoreTrips';
 import { useRemoveChoreTrip } from '../api/useChoreTripEdits';
 import { TripDialog } from './TripDialog';
+import { WeekStrip } from './WeekStrip';
 import { awayThisYear, jobsWords, splitTrips, whenWords } from './tripWords';
 
 /**
@@ -85,37 +86,40 @@ export function TravelPage() {
             </RowList>
           );
           return (
-            <SimpleGrid cols={{ base: 1, md: 2 }} spacing="lg" style={{ alignItems: 'start' }}>
-              <Tile label="Trips coming up" h="auto">
-                {coming.length === 0 ? (
-                  <Text tone="quiet">No trips coming up</Text>
-                ) : (
-                  rows(coming, false)
-                )}
-              </Tile>
-              <Stack gap="lg">
-                {past.length === 0 ? null : (
-                  <Tile label="Last trips" h="auto">
-                    {rows(past, true)}
-                  </Tile>
-                )}
-                <Tile label="Away this year" h="auto">
-                  {away.length === 0 ? (
-                    <Text tone="quiet">No one has been away</Text>
+            <Stack gap="lg">
+              <WeekStrip />
+              <SimpleGrid cols={{ base: 1, md: 2 }} spacing="lg" style={{ alignItems: 'start' }}>
+                <Tile label="Trips coming up" h="auto">
+                  {coming.length === 0 ? (
+                    <Text tone="quiet">No trips coming up</Text>
                   ) : (
-                    <RowList label="Days away this year">
-                      {away.map(({ personId, days }) => (
-                        <ListRow
-                          key={personId}
-                          name={nameOf(personId)}
-                          value={<Text>{`${String(days)} ${days === 1 ? 'day' : 'days'}`}</Text>}
-                        />
-                      ))}
-                    </RowList>
+                    rows(coming, false)
                   )}
                 </Tile>
-              </Stack>
-            </SimpleGrid>
+                <Stack gap="lg">
+                  {past.length === 0 ? null : (
+                    <Tile label="Last trips" h="auto">
+                      {rows(past, true)}
+                    </Tile>
+                  )}
+                  <Tile label="Away this year" h="auto">
+                    {away.length === 0 ? (
+                      <Text tone="quiet">No one has been away</Text>
+                    ) : (
+                      <RowList label="Days away this year">
+                        {away.map(({ personId, days }) => (
+                          <ListRow
+                            key={personId}
+                            name={nameOf(personId)}
+                            value={<Text>{`${String(days)} ${days === 1 ? 'day' : 'days'}`}</Text>}
+                          />
+                        ))}
+                      </RowList>
+                    )}
+                  </Tile>
+                </Stack>
+              </SimpleGrid>
+            </Stack>
           );
         }}
       </QueryState>
