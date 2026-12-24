@@ -60,3 +60,12 @@ func init() {
 			SELECT id, 'card', 'abcd', 'image/jpeg', '\xffd8ff00'::bytea, $1 FROM meal_recipes WHERE title = 'Round trip stew'`, foundationAt)
 	})
 }
+
+func init() {
+	registerRoundTrip("77_meal_stock", func(ctx context.Context, t *testing.T, db *store.DB) {
+		t.Helper()
+		foundationExec(ctx, t, db, `
+			INSERT INTO meal_stock (name, place, count, is_meal, created_at, updated_at)
+			VALUES ('Round trip lasagna', 'Freezer', 2, TRUE, $1, $1)`, foundationAt)
+	})
+}

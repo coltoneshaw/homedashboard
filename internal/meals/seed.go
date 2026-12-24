@@ -64,7 +64,13 @@ func (s *Service) Seed(ctx context.Context, env *seed.Env) error {
 	if err := seedPlan(ctx, env, ids); err != nil {
 		return err
 	}
-	return seedGroceries(ctx, env, ids)
+	if err := seedGroceries(ctx, env, ids); err != nil {
+		return err
+	}
+	if err := seedStock(ctx, env); err != nil {
+		return fmt.Errorf("meals: seed stock: %w", err)
+	}
+	return nil
 }
 
 // seedPlan plans the household's week, Monday to Sunday around today, and the

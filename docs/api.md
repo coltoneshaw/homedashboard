@@ -425,6 +425,15 @@ One dinner a day. `GET /meals/plan?from=YYYY-MM-DD&to=YYYY-MM-DD` (both required
 - **Ids do not outlive a sync.** The source replaces a recipe whole, so its ingredient ids change. An id the recipe does not have answers 409 `This recipe changed. Reload it and pick again.` and nothing is added; the screen reads the recipe again. Nothing stores an ingredient id: the list keeps a name and the recipe's id.
 - **Refusals.** 404 for a recipe that is unknown or archived; 409 when the add would pass the list's 200 open items (nothing is added); 422 for a bad `date`, `servings` outside 1 to 200, or ids that are empty or past 60. The add is one transaction under the list's lock, so adds at once never make a second open item of one name.
 
+### Stock
+
+What is in the house, ours and never Mealie's: the recipe sync does not read or write it. Any enrolled screen reads and counts it, a signed-in kid included.
+
+- `GET /meals/stock` answers `{items: [{id, name, place, count, isMeal}]}` by name. `place` is `Freezer`, `Fridge` or `Pantry`. A row is never at zero: it is deleted when it gets there.
+- `POST /meals/stock` takes `{name, place?, count?, isMeal?}` (Freezer, 1, false when left out) and answers 201 with the row. A name that is there already (case and the space around it ignored) gains the count, up to 999, and answers 200 with that row; its place and `isMeal` stay as they were.
+- `PUT /meals/stock/{id}/count` takes `{by}`, from -999 to 999 and never 0 (422), and answers 200 with the row. When the count reaches zero or below the row is deleted and the answer is the row with `count` 0; the next read does not have it. The row is locked for the change, so two "use one" taps at once on the last one give 200 with count 0 and then 404, never a negative count.
+- Writes tell `meals`. There is no route to change a name, place or flag after adding; a screen that needs one adds a PATCH.
+
 ## 12. Movies
 
 Films come from Seerr and are kept as a cache, never the family's own data (the purge clears anything older than 150 days). Any enrolled screen reads.
