@@ -444,3 +444,53 @@ func TestAWrongPINOnAPlanWriteCountsTowardTheScreensCap(t *testing.T) {
 		t.Errorf("%d plan rows, want 0", n)
 	}
 }
+
+func TestSettingServingsTouchesNothingElseOnTheDay(t *testing.T) {
+	t.Parallel()
+	env := moduletest.New(t)
+	today := todayOf(t, env)
+	parent := env.AsParent(t)
+	cook := env.Person(t, "Fi").ID
+	day, empty := today.AddDays(2), today.AddDays(3)
+	note, at, servings := "Use the big pot", "18:30", 4
+	before := apitest.Decode[wire.MealPlanDay](t, putDay(t, parent, day,
+		wire.SetMealPlanDay{Title: new("Stew night"), CookPersonID: &cook, ServeTime: &at, Servings: &servings, Note: &note}))
+
+	servingsPath := func(d dates.Date) string { return dayPath(d) + "/servings" }
+	cases := []struct {
+		name   string
+		client *apitest.Client
+		date   dates.Date
+		body   any
+		status int
+	}{
+		{"a parent sets it", parent, day, wire.SetMealPlanServings{Servings: 9}, http.StatusOK},
+		{"the lowest", parent, day, wire.SetMealPlanServings{Servings: 1}, http.StatusOK},
+		{"the highest", parent, day, wire.SetMealPlanServings{Servings: 200}, http.StatusOK},
+		{"zero", parent, day, wire.SetMealPlanServings{Servings: 0}, http.StatusUnprocessableEntity},
+		{"too many", parent, day, wire.SetMealPlanServings{Servings: 201}, http.StatusUnprocessableEntity},
+		{"no dinner that day", parent, empty, wire.SetMealPlanServings{Servings: 4}, http.StatusNotFound},
+		{"a kid", env.AsPerson(t, cook), day, wire.SetMealPlanServings{Servings: 4}, http.StatusForbidden},
+		{"the bare wall", env.AsDevice(t), day, wire.SetMealPlanServings{Servings: 4}, http.StatusForbidden},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			resp := apitest.Do(t, c.client, http.MethodPut, servingsPath(c.date), c.body)
+			apitest.WantStatus(t, resp, c.status)
+			if c.status != http.StatusOK {
+				return
+			}
+			got := apitest.Decode[wire.MealPlanDay](t, resp)
+			want := before
+			n := c.body.(wire.SetMealPlanServings).Servings
+			want.Servings = &n
+			if fmt.Sprint(got.Note, *got.CookPersonID, got.ServeTime, got.Title, *got.Servings) !=
+				fmt.Sprint(want.Note, *want.CookPersonID, want.ServeTime, want.Title, *want.Servings) {
+				t.Errorf("got %+v, want %+v", got, want)
+			}
+			if read := readDays(t, parent, c.date, c.date)[0]; *read.Servings != n || read.Note != note {
+				t.Errorf("read back %+v", read)
+			}
+		})
+	}
+}

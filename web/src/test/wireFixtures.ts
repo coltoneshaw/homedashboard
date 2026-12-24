@@ -1907,7 +1907,14 @@ export function mealToBuy(overrides: Partial<MealToBuy> = {}): MealToBuy {
 One thing to do ahead of a dinner.
 */
 export function mealPlanPrep(overrides: Partial<MealPlanPrep> = {}): MealPlanPrep {
-  return { id: 1, text: 'Start', doOn: '2026-12-14', canTick: true, ...overrides };
+  return {
+    id: 1,
+    text: 'Start',
+    doOn: '2026-12-14',
+    canTick: true,
+    canUntick: false,
+    ...overrides,
+  };
 }
 
 /**
