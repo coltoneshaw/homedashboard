@@ -89,11 +89,28 @@ function isProblem(value: unknown): value is Problem {
 }
 
 /**
+What a failed tile says when the server sent no sentence of its own.
+*/
+const SERVER_SILENT = 'The server did not answer.';
+
+/**
+What a refused request says when the server sent no sentence ("404 Not Found" is not for the
+family). The status stays on the ApiError, for code.
+*/
+const REFUSED_SILENT = 'That did not work.';
+
+function isServerFault(status: number): boolean {
+  return status >= 500;
+}
+
+/**
 The most specific human sentence the error carries: a validation error's
 field message, then the detail, then the title, then the status line.
 */
 async function problemMessage(response: Response): Promise<string> {
-  const fallback = `${String(response.status)} ${response.statusText}`.trim();
+  // A gateway or a crashed server answers in its own words ("502 Bad Gateway", an HTML page):
+  // the family reads one plain sentence, never the status line.
+  const fallback = isServerFault(response.status) ? SERVER_SILENT : REFUSED_SILENT;
   try {
     const body: unknown = await response.json();
     if (!isProblem(body)) return fallback;
@@ -218,9 +235,17 @@ async function send(
   }
   if (!response.ok) {
     const problemType = await problemTypeOf(response.clone());
+    const sentence = await problemMessage(response);
+    if (sentence === SERVER_SILENT || sentence === REFUSED_SILENT) {
+      // The wall's console is read when something goes wrong: the family read the plain
+      // words, this keeps what happened. Method, path and status only, never a query or a body.
+      console.warn(
+        `${method} ${path.split('?', 1)[0] ?? path} answered ${String(response.status)}`,
+      );
+    }
     throw new ApiError(
       response.status,
-      await problemMessage(response),
+      sentence,
       secondsToWait(response.headers.get('Retry-After')),
       problemType,
     );

@@ -1,6 +1,7 @@
 import type {
   FitnessDay,
   FitnessPerson,
+  FitnessStrength,
   FitnessWeek,
   FitnessWorkout,
   FitnessWorkoutDetail,
@@ -107,6 +108,20 @@ export function fitnessWorkoutDetail(
     workout: fitnessWorkout({ id: 12, day: '2026-12-15', note: 'Felt easy' }),
     splits: [540, 520, 560],
     lifts: [],
+    ...overrides,
+  };
+}
+
+export function fitnessStrength(overrides: Partial<FitnessStrength> = {}): FitnessStrength {
+  return {
+    personId: 1,
+    lift: 'Squat',
+    bestTenthPounds: 2450,
+    lastTenthPounds: 2450,
+    lastDay: '2026-12-16',
+    recent: [{ day: '2026-12-16', topTenthPounds: 2450 }],
+    nextTenthPounds: 2500,
+    stepTenthPounds: 50,
     ...overrides,
   };
 }

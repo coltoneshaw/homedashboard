@@ -31,6 +31,10 @@ async function pagesOnTheSeed(page: Page): Promise<string[]> {
     for (const raw of m.pages)
       out.add(raw.replace(/\/\*$/, '').replaceAll(/\/:\w+\??/g, '') || '/');
   }
+  // The boards a parent made are pages too, and /modules does not list them.
+  const made = await page.request.get('/api/v1/made-boards');
+  const boards = (await made.json()) as { boards: { key: string }[] };
+  for (const b of boards.boards) out.add(`/boards/${b.key}`);
   return [...out];
 }
 

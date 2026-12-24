@@ -19,6 +19,17 @@ describe('modules', () => {
     ]);
   });
 
+  it('declares no page two deep', () => {
+    // A page's Back goes to its parent, or to Today when the reader may not open
+    // the parent: the client never learns a closed page's own parent. A page under
+    // a page under another needs that walk first (Page.tsx, docs/modules.md).
+    const routes = modules.flatMap((module) => module.routes ?? []);
+    const deep = routes.filter((route) =>
+      routes.some((above) => above.path === route.parent && above.parent !== undefined),
+    );
+    expect(deep.map((route) => route.path)).toEqual([]);
+  });
+
   it('names every widget and sheet after the module that owns it', () => {
     for (const module of modules) {
       for (const each of [...(module.widgets ?? []), ...(module.sheets ?? [])]) {

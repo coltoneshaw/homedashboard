@@ -1,9 +1,11 @@
-import { screen, within } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { Route, Routes } from 'react-router';
 import { describe, expect, it } from 'vitest';
+import { qk } from '@/lib/queryKeys';
 import { Badge } from '@/shared/ds';
 import { renderUi, stubApi } from '@/test/renderUi';
+import { moduleList } from '@/test/wireFixtures';
 import { Page } from './Page';
 
 describe('Page', () => {
@@ -23,11 +25,100 @@ describe('Page', () => {
     expect(screen.getByRole('heading', { level: 1, name: 'Our year' })).toBeVisible();
     expect(screen.getByText('Draft')).toBeVisible();
     expect(screen.getByText('The plan')).toBeVisible();
-    const trail = screen.getByRole('navigation', { name: 'You are in' });
+    // Back and the trail wait until the server has said which pages are this reader's.
+    const trail = await screen.findByRole('navigation', { name: 'You are in' });
     expect(within(trail).getByRole('button', { name: 'Goals' })).toBeVisible();
 
     await userEvent.click(screen.getByRole('button', { name: 'Back' }));
     expect(await screen.findByText('All the goals')).toBeVisible();
+  });
+
+  it.each<{ at: string; closed: string[]; trail: string[] }>([
+    { at: '/stock', closed: ['/meals'], trail: [] },
+    { at: '/goals/reset', closed: ['/goals/:personId?'], trail: [] },
+    { at: '/goals/reset', closed: [], trail: ['Goals'] },
+  ])(
+    'at $at with $closed closed: Back and the trail only to a page this reader may open',
+    async ({ at, closed, trail }) => {
+      const pages = ['/meals', '/stock', '/goals/year', '/goals/reset', '/goals/:personId?'];
+      stubApi({
+        'GET /modules': () =>
+          moduleList({
+            modules: [
+              {
+                id: 'meals',
+                name: 'Meals',
+                about: '',
+                isEnabled: true,
+                isCore: false,
+                pages: pages.filter((page) => !page.startsWith('/goals') && !closed.includes(page)),
+              },
+              {
+                id: 'goals',
+                name: 'Goals',
+                about: '',
+                isEnabled: true,
+                isCore: false,
+                pages: pages.filter((page) => page.startsWith('/goals') && !closed.includes(page)),
+              },
+            ],
+          }),
+      });
+      const { client } = renderUi(<Page>Body</Page>, { route: at });
+      expect(await screen.findByText('Body')).toBeVisible();
+      if (trail.length === 0) {
+        // Once the server has answered, no trail; Back is still there, to Today.
+        await waitFor(() => {
+          expect(client.getQueryState(qk.modules.all())?.status).toBe('success');
+        });
+        expect(screen.queryByRole('navigation', { name: 'You are in' })).toBeNull();
+      } else {
+        const crumbs = await screen.findByRole('navigation', { name: 'You are in' });
+        expect(
+          within(crumbs)
+            .getAllByRole('button')
+            .map((each) => each.textContent),
+        ).toEqual(trail);
+      }
+      expect(screen.getByRole('button', { name: 'Back' })).toBeVisible();
+    },
+  );
+
+  it.each<{ closed: string[]; lands: string }>([
+    { closed: [], lands: 'All the goals' },
+    { closed: ['/goals/:personId?'], lands: 'Today' },
+  ])('with $closed closed, Back goes to the parent or else to Today', async ({ closed, lands }) => {
+    stubApi({
+      'GET /modules': () =>
+        moduleList({
+          modules: [
+            {
+              id: 'goals',
+              name: 'Goals',
+              about: '',
+              isEnabled: true,
+              isCore: false,
+              pages: ['/goals/year', '/goals/reset', '/goals/:personId?'].filter(
+                (page) => !closed.includes(page),
+              ),
+            },
+          ],
+        }),
+    });
+    // The Sunday reset, under Goals.
+    const { client } = renderUi(
+      <Routes>
+        <Route path="/goals/reset" element={<Page>Body</Page>} />
+        <Route path="/goals" element={<p>All the goals</p>} />
+        <Route path="/today" element={<p>Today</p>} />
+      </Routes>,
+      { route: '/goals/reset' },
+    );
+    await waitFor(() => {
+      expect(client.getQueryState(qk.modules.all())?.status).toBe('success');
+    });
+    await userEvent.click(screen.getByRole('button', { name: 'Back' }));
+    expect(await screen.findByText(lands)).toBeVisible();
   });
 
   it('takes its own title when the page is about one thing', () => {
