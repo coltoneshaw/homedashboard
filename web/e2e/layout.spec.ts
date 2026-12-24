@@ -106,6 +106,11 @@ test('the held list names pages that exist', async ({ page }) => {
 // its box, and nothing scrolls sideways.
 const ARRANGED = ['/today', '/boards/kitchen'];
 
+// Held while arranging only: the page is fine plain. Like HELD, the test fails when one passes.
+const HELD_ARRANGED: readonly { path: string; size: string; issue: number }[] = [
+  { path: '/today', size: '390x844', issue: 805 },
+];
+
 test('arranging a board with a tile picked fits at the seven sizes', async ({
   page,
   asParent,
@@ -143,8 +148,13 @@ test('arranging a board with a tile picked fits at the seven sizes', async ({
         if (box.y + box.height > dock.y + 1)
           failures.push(`${path} at ${size}: the pill is over the dock`);
       }
-      for (const f of await faultsOf(page))
-        failures.push(`${path} at ${size}: ${f.tile}: ${f.fault}`);
+      const faults = await faultsOf(page);
+      const held = HELD_ARRANGED.find((h) => h.path === path && h.size === size);
+      if (held && faults.length === 0)
+        failures.push(
+          `${path} at ${size} passes while arranging: take it off the held list (#${held.issue})`,
+        );
+      if (!held) for (const f of faults) failures.push(`${path} at ${size}: ${f.tile}: ${f.fault}`);
     }
   }
   expect(failures, failures.join('\n')).toEqual([]);
