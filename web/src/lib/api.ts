@@ -296,7 +296,7 @@ export async function call<R extends Route>(
   return answer as Routes[R]['response'];
 }
 
-const PICTURE = /^(?:image\/[\w.+-]+|application\/octet-stream)$/i;
+const PICTURE = /^image\/(?:jpeg|png)$/i;
 
 /**
 Calls a route that answers with a picture, through the same request as `api`

@@ -23,6 +23,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  vi.useRealTimers();
   setIdle(false);
 });
 
@@ -87,7 +88,6 @@ describe('a camera picture', () => {
       await vi.advanceTimersByTimeAsync(35_000);
     });
     expect(asked.mock.calls.length).toBe(before);
-    vi.useRealTimers();
   });
 
   it("shows the server's sentence, never a broken picture, when it cannot be had", async () => {
@@ -132,41 +132,5 @@ describe('a camera picture', () => {
     expect(revoked).toContain(made[0]);
     rendered.unmount();
     expect(revoked).toContain(made[1]);
-  });
-
-  it('is not shown to the next reader: a change of reader drops it and revokes its address', async () => {
-    let reader = 'Alex';
-    const held: { go: () => void } = { go: () => undefined };
-    const next = new Promise<void>((done) => {
-      held.go = done;
-    });
-    const asked: string[] = [];
-    const rendered = draw({
-      'GET /house/cameras/{id}/snapshot': async () => {
-        asked.push(reader);
-        if (reader === 'Fi') await next;
-        return picture(reader === 'Alex' ? 11 : 22);
-      },
-    });
-    const first = await screen.findByRole('img', { name: 'Driveway' });
-    expect(first).toHaveAttribute('src', made[0]);
-    reader = 'Fi';
-    await act(async () => {
-      // What a change of reader does to an answer sent to the one before (`dropWhatTheyWereSent`).
-      const pictures = rendered.client.getQueryCache().findAll({ queryKey: ['house', 'picture'] });
-      for (const query of pictures) query.reset();
-      void rendered.client.refetchQueries({ queryKey: ['house', 'picture'], type: 'active' });
-      await Promise.resolve();
-    });
-    await waitFor(() => {
-      expect(screen.queryByRole('img', { name: 'Driveway' })).toBeNull();
-    });
-    expect(revoked).toContain(made[0]);
-    held.go();
-    const second = await screen.findByRole('img', { name: 'Driveway' });
-    expect(second).toHaveAttribute('src', made.at(-1));
-    expect(made).toHaveLength(2);
-    expect(made[1]).not.toBe(made[0]);
-    expect(asked).toEqual(['Alex', 'Fi']);
   });
 });

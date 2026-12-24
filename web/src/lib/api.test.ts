@@ -112,7 +112,7 @@ const picture = (type: string) => () =>
 const ask = () => apiBlob('GET /house/cameras/{id}/snapshot', { path: { id: 'camera.driveway' } });
 
 describe('apiBlob', () => {
-  it.each(['image/jpeg', 'image/png', 'application/octet-stream', 'image/jpeg; charset=binary'])(
+  it.each(['image/jpeg', 'image/png', 'image/jpeg; charset=binary'])(
     'returns the bytes of a %s answer',
     async (type) => {
       stubApi({ 'GET /house/cameras/{id}/snapshot': picture(type) });
@@ -136,18 +136,23 @@ describe('apiBlob', () => {
     await expect(ask()).rejects.toMatchObject({ status, message: sentence });
   });
 
-  it.each(['text/html', 'application/json', ''])(
-    'never turns a %s answer into a picture',
-    async (type) => {
-      stubApi({
-        'GET /house/cameras/{id}/snapshot': () =>
-          new Response('<html>', { headers: type ? { 'Content-Type': type } : {} }),
-      });
-      await expect(ask()).rejects.toMatchObject({
-        message: 'The server did not send a picture.',
-      });
-    },
-  );
+  it.each([
+    'text/html',
+    'application/json',
+    'image/svg+xml',
+    'image/gif',
+    'text/xml',
+    'application/octet-stream',
+    '',
+  ])('never turns a %s answer into a picture', async (type) => {
+    stubApi({
+      'GET /house/cameras/{id}/snapshot': () =>
+        new Response('<html>', { headers: type ? { 'Content-Type': type } : {} }),
+    });
+    await expect(ask()).rejects.toMatchObject({
+      message: 'The server did not send a picture.',
+    });
+  });
 
   it('asks for an image, not JSON', async () => {
     let accept: string | null = null;
