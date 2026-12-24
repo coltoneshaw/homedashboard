@@ -1,0 +1,8 @@
+/* A session in a list: the whole row opens it, at least a finger tall. */
+.press {
+  display: block;
+  width: 100%;
+  min-height: var(--wall-touch);
+  text-align: start;
+  border-radius: var(--mantine-radius-sm);
+}
