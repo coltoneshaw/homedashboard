@@ -1,4 +1,4 @@
-import { addDays, dayOf, weekdayShortDay } from '@/lib/dates';
+import { addDays, dayOf, minutesOf, weekdayShortDay } from '@/lib/dates';
 import type { PersonLogEntry } from '@/lib/wire';
 
 export interface LogDay {
@@ -30,4 +30,14 @@ export function daysOf(
     days.push({ day, heading, entries: [entry] });
   }
   return days;
+}
+
+/**
+The time on the clock at an instant the server sent, in the household's zone: "9:30 AM".
+*/
+export function timeOf(at: string, timezone: string): string {
+  const minutes = minutesOf(at, timezone);
+  const hour = Math.floor(minutes / 60);
+  const clock = hour % 12 === 0 ? 12 : hour % 12;
+  return `${String(clock)}:${String(minutes % 60).padStart(2, '0')} ${hour < 12 ? 'AM' : 'PM'}`;
 }

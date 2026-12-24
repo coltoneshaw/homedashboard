@@ -214,3 +214,61 @@ describe('the list sheet', () => {
     });
   });
 });
+
+describe('what the server says about a notice and a done to-do', () => {
+  it.each([
+    {
+      name: 'a notice with a detail says it after where it came from',
+      notice: todoNotice({
+        id: 6,
+        title: 'Paper is low',
+        detail: 'Ask at the store',
+        level: 'urgent',
+      }),
+      says: 'Notice · Ask at the store',
+    },
+    {
+      name: 'a notice with no detail says only where it came from',
+      notice: todoNotice({ id: 7, title: 'Soap is low', detail: '' }),
+      says: 'Notice',
+    },
+  ])('$name', async ({ notice, says }) => {
+    show({
+      list: personTodoList({ left: 2, notices: [notice] }),
+      at: OPEN,
+    });
+    const sheet = await screen.findByRole('dialog');
+    const row = (await within(sheet).findByText(notice.title)).closest('div');
+    if (!row?.parentElement) throw new TypeError('no row');
+    expect(within(row.parentElement).getByText(says)).toBeVisible();
+  });
+
+  it.each([
+    {
+      name: 'someone else ticked it',
+      done: { doneBy: 2, doneAt: '2026-12-14T15:30:00Z' },
+      says: 'To-do · Done by Jo, 9:30 AM',
+    },
+    {
+      name: 'the person ticked it, at a time',
+      done: { doneBy: PAGE, doneAt: '2026-12-14T15:30:00Z' },
+      says: 'To-do · Done, 9:30 AM',
+    },
+    { name: 'the source records neither', done: {}, says: 'To-do · Done' },
+  ])('says who and when when $name', async ({ done, says }) => {
+    const ticked = todo({
+      id: '9',
+      title: 'Make my bed',
+      personId: PAGE,
+      done: true,
+      source: 'task',
+      ...done,
+    });
+    show({
+      at: OPEN,
+      more: { 'GET /todos': () => todoList({ items: [ticked], list: personTodoList() }) },
+    });
+    const sheet = await screen.findByRole('dialog');
+    expect(await within(sheet).findByText(says)).toBeVisible();
+  });
+});
