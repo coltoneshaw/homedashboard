@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { useFamily } from '@/shared/board';
 import { Dialog, Form } from '@/shared/ds';
 import { useAddChoreJob } from '../api/useChoreJobEdits';
-import { useStarRules } from '../api/useStarRules';
+import { useChoresBoard } from '../api/useChoresBoard';
 import type { JobRow } from './jobForm';
 import { blankJob, inputOf, jobFields } from './jobForm';
 
@@ -17,11 +17,11 @@ interface AddJobDialogProperties {
 
 function AddJobForm({ onClose, personId }: Omit<AddJobDialogProperties, 'opened'>) {
   const { people } = useFamily();
-  const rules = useStarRules();
+  const board = useChoresBoard();
   const add = useAddChoreJob();
-  const [draft, setDraft] = useState<JobRow>(() =>
-    blankJob(rules.data?.starsPerWeeklyJob ?? 1, personId),
-  );
+  const [edited, setEdited] = useState<JobRow>();
+  // Until the board answers the stars start at 1; a field the person has touched is theirs.
+  const draft = edited ?? blankJob(board.data?.defaultStars ?? 1, personId);
   const [refusal, setRefusal] = useState<string>();
   const [isSending, setSending] = useState(false);
   const submit = async (row: JobRow) => {
@@ -44,7 +44,7 @@ function AddJobForm({ onClose, personId }: Omit<AddJobDialogProperties, 'opened'
         'Anyone',
       )}
       value={draft}
-      onChange={setDraft}
+      onChange={setEdited}
       isBusy={isSending}
       error={refusal}
       onSubmit={submit}
