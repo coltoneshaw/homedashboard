@@ -179,8 +179,8 @@ func (s *server) faces(w http.ResponseWriter, r *http.Request) {
 				"sourceType": "machine-learning",
 			}
 		}
-		out = append(out, box(0.2, 0.3, 0.05))
-		out = append(out, box(0.25+0.05*float64(n%5), 0.35+0.05*float64(n%4), 0.12))
+		small := box(0.2, 0.3, 0.05)
+		out = append(out, small, box(0.25+0.05*float64(n%5), 0.35+0.05*float64(n%4), 0.12))
 	}
 	reply(w, out)
 }
