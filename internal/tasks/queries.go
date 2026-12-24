@@ -21,14 +21,13 @@ type task struct {
 	DoneBy    *int64
 	CreatedAt time.Time
 	DoneAt    *time.Time
-	UpdatedAt time.Time
 }
 
-const taskColumns = `id, title, note, person_id, due_on, created_by_id, done_on, done_by_id, done_at, created_at, updated_at`
+const taskColumns = `id, title, note, person_id, due_on, created_by_id, done_on, done_by_id, done_at, created_at`
 
 func scanTask(row store.Row) (task, error) {
 	var t task
-	err := row.Scan(&t.ID, &t.Title, &t.Note, &t.PersonID, &t.DueOn, &t.CreatedBy, &t.DoneOn, &t.DoneBy, &t.DoneAt, &t.CreatedAt, &t.UpdatedAt)
+	err := row.Scan(&t.ID, &t.Title, &t.Note, &t.PersonID, &t.DueOn, &t.CreatedBy, &t.DoneOn, &t.DoneBy, &t.DoneAt, &t.CreatedAt)
 	return t, err
 }
 
