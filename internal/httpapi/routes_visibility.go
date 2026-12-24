@@ -55,7 +55,9 @@ type putVisibilityInput struct {
 func (s *Server) things(ctx context.Context) ([]wire.VisibleThing, error) {
 	out := []wire.VisibleThing{}
 	// A module's pages come before what it keeps.
-	for _, m := range s.mods.All() {
+	all := s.mods.All()
+	for i := range all {
+		m := &all[i]
 		if !s.listed(m) {
 			continue
 		}

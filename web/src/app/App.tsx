@@ -11,6 +11,7 @@ import { StatusPage } from '@/modules/system/StatusPage';
 import { readerOf, RegistryProvider, ShellRules, useRegistry, useSession } from '@/shared/board';
 import { ThemedMantine, Title } from '@/shared/ds';
 import { modules } from './modules';
+import { MadeBoardPage } from './MadeBoardPage';
 import { NotFound } from './NotFound';
 
 function AdminShell() {
@@ -76,6 +77,7 @@ function ModuleRoutes() {
           <Route key={route.path} path={route.path} element={<route.Component />} />
         )),
       )}
+      <Route path="/boards/:key" element={<MadeBoardPage />} />
       <Route path="/" element={<Navigate to="/today" replace />} />
       <Route path="*" element={<AdminShell />} />
     </Routes>

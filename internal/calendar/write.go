@@ -317,7 +317,11 @@ func (s *Service) getEvent(ctx context.Context, in *kit.IDPath) (*eventDetailOut
 	if m := mergedHolding(mergeSame(seen), e.ID); m != nil {
 		shownAs, chosen = *m, keptBy[m.ID]
 	}
-	out := wire.CalendarEventDetail{Event: toWireEvent(&shownAs), Guests: []wire.CalendarGuest{}}
+	who, err := s.seenBy(ctx, shownAs.Sources)
+	if err != nil {
+		return nil, kit.Fail(ctx, s.deps.Log, err)
+	}
+	out := wire.CalendarEventDetail{Event: toWireEvent(&shownAs), Guests: []wire.CalendarGuest{}, SeenBy: who}
 	// How it repeats is held back with the rest of a masked or health event.
 	if !shownAs.Masked && !shownAs.Health && chosen.SeriesRef != "" {
 		out.Repeats, out.RepeatCount = s.seriesRepeat(ctx, chosen)

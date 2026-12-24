@@ -138,7 +138,7 @@ function Day({
           <Popover.Dropdown className={pick(classes, 'list')}>
             <Stack gap="xs">
               {lines.map((line) => (
-                <EventLine key={line.id} line={line} size="sm" {...(onPick && { onPick })} />
+                <EventLine key={line.id} line={line} size="sm" isTall {...(onPick && { onPick })} />
               ))}
             </Stack>
           </Popover.Dropdown>

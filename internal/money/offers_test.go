@@ -242,7 +242,8 @@ func TestBothOffersLockTheirAudienceToParents(t *testing.T) {
 }
 
 // Every kind of account the budget app lists is owed or held, and an unknown
-// kind is held.
+// kind is held: an owed balance reads as its size, so a debt falls toward a
+// target of zero, by kind and never by today's sign.
 func TestWhichAccountsAreOwed(t *testing.T) {
 	t.Parallel()
 	for kind, want := range map[source.AccountKind]bool{
@@ -251,7 +252,7 @@ func TestWhichAccountsAreOwed(t *testing.T) {
 		source.AccountCreditCard: true, source.AccountLineOfCredit: true, source.AccountMortgage: true,
 		source.AccountLoan: true, source.AccountOtherLiability: true,
 	} {
-		if got := money.IsOwed(kind); got != want {
+		if got := kind.IsOwed(); got != want {
 			t.Errorf("%s owed is %v, want %v", kind, got, want)
 		}
 	}

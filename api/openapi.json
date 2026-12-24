@@ -446,6 +446,9 @@
               "yearly"
             ],
             "type": "string"
+          },
+          "seenBy": {
+            "$ref": "#/components/schemas/CalendarSeenBy"
           }
         },
         "required": [
@@ -453,7 +456,8 @@
           "location",
           "notes",
           "link",
-          "guests"
+          "guests",
+          "seenBy"
         ],
         "type": "object"
       },
@@ -707,6 +711,34 @@
         "required": [
           "personId",
           "reason"
+        ],
+        "type": "object"
+      },
+      "CalendarSeenBy": {
+        "additionalProperties": false,
+        "properties": {
+          "audience": {
+            "enum": [
+              "everyone",
+              "parents",
+              "people"
+            ],
+            "type": "string"
+          },
+          "personIds": {
+            "items": {
+              "format": "int64",
+              "type": "integer"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "audience",
+          "personIds"
         ],
         "type": "object"
       },
@@ -5071,6 +5103,419 @@
           "status",
           "version",
           "database"
+        ],
+        "type": "object"
+      },
+      "House": {
+        "additionalProperties": false,
+        "properties": {
+          "bins": {
+            "$ref": "#/components/schemas/HouseBins"
+          },
+          "cameras": {
+            "items": {
+              "$ref": "#/components/schemas/HouseCamera"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "isConnected": {
+            "type": "boolean"
+          },
+          "isMoreForParents": {
+            "type": "boolean"
+          },
+          "laundry": {
+            "$ref": "#/components/schemas/HouseLaundry"
+          },
+          "lights": {
+            "items": {
+              "$ref": "#/components/schemas/HouseLight"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "scenes": {
+            "items": {
+              "$ref": "#/components/schemas/HouseScene"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "signals": {
+            "$ref": "#/components/schemas/HouseSignals"
+          },
+          "speakers": {
+            "items": {
+              "$ref": "#/components/schemas/HouseSpeaker"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "isConnected",
+          "lights",
+          "scenes",
+          "speakers",
+          "cameras",
+          "signals",
+          "isMoreForParents"
+        ],
+        "type": "object"
+      },
+      "HouseBins": {
+        "additionalProperties": false,
+        "properties": {
+          "areOut": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "areOut"
+        ],
+        "type": "object"
+      },
+      "HouseCamera": {
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "maxLength": 120,
+            "minLength": 3,
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name"
+        ],
+        "type": "object"
+      },
+      "HouseDoor": {
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "maxLength": 120,
+            "minLength": 3,
+            "type": "string"
+          },
+          "isLocked": {
+            "type": "boolean"
+          },
+          "name": {
+            "type": "string"
+          },
+          "needsPin": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "isLocked",
+          "needsPin"
+        ],
+        "type": "object"
+      },
+      "HouseGarage": {
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "maxLength": 120,
+            "minLength": 3,
+            "type": "string"
+          },
+          "isOpen": {
+            "type": "boolean"
+          },
+          "needsPin": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "isOpen",
+          "needsPin"
+        ],
+        "type": "object"
+      },
+      "HouseGarageInput": {
+        "additionalProperties": false,
+        "properties": {
+          "isOpen": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "isOpen"
+        ],
+        "type": "object"
+      },
+      "HouseLaundry": {
+        "additionalProperties": false,
+        "properties": {
+          "isDryerRunning": {
+            "type": "boolean"
+          },
+          "isWasherWaiting": {
+            "type": "boolean"
+          },
+          "minutesLeft": {
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "isWasherWaiting",
+          "isDryerRunning"
+        ],
+        "type": "object"
+      },
+      "HouseLight": {
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "maxLength": 120,
+            "minLength": 3,
+            "type": "string"
+          },
+          "isOn": {
+            "type": "boolean"
+          },
+          "name": {
+            "type": "string"
+          },
+          "needsPin": {
+            "type": "boolean"
+          },
+          "room": {
+            "type": "string"
+          },
+          "roomId": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "room",
+          "roomId",
+          "isOn",
+          "needsPin"
+        ],
+        "type": "object"
+      },
+      "HouseLockInput": {
+        "additionalProperties": false,
+        "properties": {
+          "isLocked": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "isLocked"
+        ],
+        "type": "object"
+      },
+      "HouseScene": {
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "maxLength": 120,
+            "minLength": 3,
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "needsPin": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "needsPin"
+        ],
+        "type": "object"
+      },
+      "HouseSignals": {
+        "additionalProperties": false,
+        "properties": {
+          "doors": {
+            "items": {
+              "$ref": "#/components/schemas/HouseDoor"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "garage": {
+            "$ref": "#/components/schemas/HouseGarage"
+          },
+          "lightsLeftOn": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "thermostat": {
+            "$ref": "#/components/schemas/HouseThermostat"
+          }
+        },
+        "required": [
+          "doors",
+          "lightsLeftOn"
+        ],
+        "type": "object"
+      },
+      "HouseSpeaker": {
+        "additionalProperties": false,
+        "properties": {
+          "artist": {
+            "type": "string"
+          },
+          "id": {
+            "maxLength": 120,
+            "minLength": 3,
+            "type": "string"
+          },
+          "isPlaying": {
+            "type": "boolean"
+          },
+          "name": {
+            "type": "string"
+          },
+          "needsPin": {
+            "type": "boolean"
+          },
+          "room": {
+            "type": "string"
+          },
+          "track": {
+            "type": "string"
+          },
+          "volume": {
+            "format": "int64",
+            "maximum": 100,
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "room",
+          "isPlaying",
+          "volume",
+          "needsPin"
+        ],
+        "type": "object"
+      },
+      "HouseSpeakerInput": {
+        "additionalProperties": false,
+        "properties": {
+          "isPlaying": {
+            "type": "boolean"
+          },
+          "volume": {
+            "format": "int64",
+            "maximum": 100,
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "type": "object"
+      },
+      "HouseSwitch": {
+        "additionalProperties": false,
+        "properties": {
+          "isOn": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "isOn"
+        ],
+        "type": "object"
+      },
+      "HouseThermostat": {
+        "additionalProperties": false,
+        "properties": {
+          "current": {
+            "description": "Degrees inside right now.",
+            "format": "int64",
+            "type": "integer"
+          },
+          "id": {
+            "maxLength": 120,
+            "minLength": 3,
+            "type": "string"
+          },
+          "max": {
+            "description": "The highest it may be set to.",
+            "format": "int64",
+            "type": "integer"
+          },
+          "min": {
+            "description": "The lowest it may be set to.",
+            "format": "int64",
+            "type": "integer"
+          },
+          "needsPin": {
+            "type": "boolean"
+          },
+          "target": {
+            "description": "Degrees the heating is set to.",
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "current",
+          "target",
+          "min",
+          "max",
+          "needsPin"
+        ],
+        "type": "object"
+      },
+      "HouseThermostatInput": {
+        "additionalProperties": false,
+        "properties": {
+          "target": {
+            "description": "Degrees, within the range the thermostat says (min and max).",
+            "format": "int64",
+            "maximum": 150,
+            "minimum": -50,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "target"
+        ],
+        "type": "object"
+      },
+      "HouseThingInput": {
+        "additionalProperties": false,
+        "properties": {
+          "needsPin": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "needsPin"
         ],
         "type": "object"
       },
@@ -11044,7 +11489,7 @@
         ]
       },
       "get": {
-        "description": "Needs an enrolled device, a signed-in person or a service token.\n\nAn event of a calendar that is on the wall with all its calendar says about it: where, the notes as words alone, its page and who is invited. None of that for a calendar that shows only its times.",
+        "description": "Needs an enrolled device, a signed-in person or a service token.\n\nAn event of a calendar that is on the wall with all its calendar says about it: where, the notes as words alone, its page and who is invited. None of that for a calendar that shows only its times. seenBy says who may see it, from the rules on its calendar: everyone, the parents, or the parents and the people named (only people in the family now). 404 for a reader who may not see it.",
         "operationId": "get-calendar-event",
         "parameters": [
           {
@@ -14921,6 +15366,588 @@
         "x-same-for-everyone": true
       }
     },
+    "/house": {
+      "get": {
+        "description": "Needs an enrolled device, a signed-in person or a service token.\n\nThe lights with their rooms, the scenes, speakers and cameras, the doors, the garage, the heating, the laundry and the bins, as Home Assistant last said them (read every 5 minutes, every minute while a House screen is open). Before it has been read `isConnected` is false and every list is empty: that is an answer, not a refusal. `needsPin` on a thing says changing it asks for a parent's PIN; a parent chooses. Nothing here is an address: no camera's, and not Home Assistant's.",
+        "operationId": "get-house",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/House"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "device": []
+          },
+          {
+            "sso": []
+          },
+          {
+            "serviceToken": []
+          }
+        ],
+        "summary": "The house",
+        "tags": [
+          "House"
+        ],
+        "x-module": "house"
+      }
+    },
+    "/house/doors/{id}": {
+      "put": {
+        "description": "Needs an enrolled device, a signed-in person or a service token. A service token needs the write scope.\n\nAnswers the house as the GET does. Goes to Home Assistant first and changes what the screens read only when it took: 409 when Home Assistant is not set up, did not answer or turned the token away, with nothing changed. 403 `parent_needed` when the thing is marked `needsPin` and no parent's PIN stands behind the write (a parent signed in at an enrolled screen, or a parent's PIN in X-Parent-Pin). 404 for a thing that is not in the house.",
+        "operationId": "set-house-door",
+        "parameters": [
+          {
+            "description": "Home Assistant's name for it, such as light.kitchen_ceiling.",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "description": "Home Assistant's name for it, such as light.kitchen_ceiling.",
+              "maxLength": 120,
+              "minLength": 3,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/HouseLockInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/House"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "device": []
+          },
+          {
+            "sso": []
+          },
+          {
+            "serviceToken": []
+          }
+        ],
+        "summary": "Lock or unlock a door",
+        "tags": [
+          "House"
+        ],
+        "x-event": "house.changed",
+        "x-module": "house",
+        "x-topics": [
+          "house"
+        ]
+      }
+    },
+    "/house/garage": {
+      "put": {
+        "description": "Needs an enrolled device, a signed-in person or a service token. A service token needs the write scope.\n\nAnswers the house as the GET does. Goes to Home Assistant first and changes what the screens read only when it took: 409 when Home Assistant is not set up, did not answer or turned the token away, with nothing changed. 403 `parent_needed` when the thing is marked `needsPin` and no parent's PIN stands behind the write (a parent signed in at an enrolled screen, or a parent's PIN in X-Parent-Pin). 404 for a thing that is not in the house. 404 when the house has no garage.",
+        "operationId": "set-house-garage",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/HouseGarageInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/House"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "device": []
+          },
+          {
+            "sso": []
+          },
+          {
+            "serviceToken": []
+          }
+        ],
+        "summary": "Open or close the garage",
+        "tags": [
+          "House"
+        ],
+        "x-event": "house.changed",
+        "x-module": "house",
+        "x-topics": [
+          "house"
+        ]
+      }
+    },
+    "/house/lights/{id}": {
+      "put": {
+        "description": "Needs an enrolled device, a signed-in person or a service token. A service token needs the write scope.\n\nAnswers the house as the GET does. Goes to Home Assistant first and changes what the screens read only when it took: 409 when Home Assistant is not set up, did not answer or turned the token away, with nothing changed. 403 `parent_needed` when the thing is marked `needsPin` and no parent's PIN stands behind the write (a parent signed in at an enrolled screen, or a parent's PIN in X-Parent-Pin). 404 for a thing that is not in the house.",
+        "operationId": "set-house-light",
+        "parameters": [
+          {
+            "description": "Home Assistant's name for it, such as light.kitchen_ceiling.",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "description": "Home Assistant's name for it, such as light.kitchen_ceiling.",
+              "maxLength": 120,
+              "minLength": 3,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/HouseSwitch"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/House"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "device": []
+          },
+          {
+            "sso": []
+          },
+          {
+            "serviceToken": []
+          }
+        ],
+        "summary": "Turn a light on or off",
+        "tags": [
+          "House"
+        ],
+        "x-event": "house.changed",
+        "x-module": "house",
+        "x-topics": [
+          "house"
+        ]
+      }
+    },
+    "/house/rooms/{id}/lights": {
+      "put": {
+        "description": "Needs an enrolled device, a signed-in person or a service token. A service token needs the write scope.\n\nAnswers the house as the GET does. Goes to Home Assistant first and changes what the screens read only when it took: 409 when Home Assistant is not set up, did not answer or turned the token away, with nothing changed. 403 `parent_needed` when the thing is marked `needsPin` and no parent's PIN stands behind the write (a parent signed in at an enrolled screen, or a parent's PIN in X-Parent-Pin). 404 for a thing that is not in the house. It asks for the PIN when any light in the room does.",
+        "operationId": "set-house-room-lights",
+        "parameters": [
+          {
+            "description": "The room's address, from a light's roomId.",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "description": "The room's address, from a light's roomId.",
+              "maxLength": 80,
+              "minLength": 1,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/HouseSwitch"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/House"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "device": []
+          },
+          {
+            "sso": []
+          },
+          {
+            "serviceToken": []
+          }
+        ],
+        "summary": "Turn a room's lights on or off",
+        "tags": [
+          "House"
+        ],
+        "x-event": "house.changed",
+        "x-module": "house",
+        "x-topics": [
+          "house"
+        ]
+      }
+    },
+    "/house/scenes/{id}/run": {
+      "post": {
+        "description": "Needs an enrolled device, a signed-in person or a service token. A service token needs the write scope.\n\nAnswers the house as the GET does. Goes to Home Assistant first and changes what the screens read only when it took: 409 when Home Assistant is not set up, did not answer or turned the token away, with nothing changed. 403 `parent_needed` when the thing is marked `needsPin` and no parent's PIN stands behind the write (a parent signed in at an enrolled screen, or a parent's PIN in X-Parent-Pin). 404 for a thing that is not in the house. What a scene sets is read from Home Assistant right after, not guessed.",
+        "operationId": "run-house-scene",
+        "parameters": [
+          {
+            "description": "Home Assistant's name for it, such as light.kitchen_ceiling.",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "description": "Home Assistant's name for it, such as light.kitchen_ceiling.",
+              "maxLength": 120,
+              "minLength": 3,
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/House"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "device": []
+          },
+          {
+            "sso": []
+          },
+          {
+            "serviceToken": []
+          }
+        ],
+        "summary": "Run a scene",
+        "tags": [
+          "House"
+        ],
+        "x-event": "house.changed",
+        "x-module": "house",
+        "x-topics": [
+          "house"
+        ]
+      }
+    },
+    "/house/speakers/{id}": {
+      "put": {
+        "description": "Needs an enrolled device, a signed-in person or a service token. A service token needs the write scope.\n\nAnswers the house as the GET does. Goes to Home Assistant first and changes what the screens read only when it took: 409 when Home Assistant is not set up, did not answer or turned the token away, with nothing changed. 403 `parent_needed` when the thing is marked `needsPin` and no parent's PIN stands behind the write (a parent signed in at an enrolled screen, or a parent's PIN in X-Parent-Pin). 404 for a thing that is not in the house. 422 when neither `isPlaying` nor `volume` is sent.",
+        "operationId": "set-house-speaker",
+        "parameters": [
+          {
+            "description": "Home Assistant's name for it, such as light.kitchen_ceiling.",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "description": "Home Assistant's name for it, such as light.kitchen_ceiling.",
+              "maxLength": 120,
+              "minLength": 3,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/HouseSpeakerInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/House"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "device": []
+          },
+          {
+            "sso": []
+          },
+          {
+            "serviceToken": []
+          }
+        ],
+        "summary": "Play, pause or set a speaker's volume",
+        "tags": [
+          "House"
+        ],
+        "x-event": "house.changed",
+        "x-module": "house",
+        "x-topics": [
+          "house"
+        ]
+      }
+    },
+    "/house/thermostat": {
+      "put": {
+        "description": "Needs an enrolled device, a signed-in person or a service token. A service token needs the write scope.\n\nAnswers the house as the GET does. Goes to Home Assistant first and changes what the screens read only when it took: 409 when Home Assistant is not set up, did not answer or turned the token away, with nothing changed. 403 `parent_needed` when the thing is marked `needsPin` and no parent's PIN stands behind the write (a parent signed in at an enrolled screen, or a parent's PIN in X-Parent-Pin). 404 for a thing that is not in the house. 404 when the house has no thermostat.",
+        "operationId": "set-house-thermostat",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/HouseThermostatInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/House"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "device": []
+          },
+          {
+            "sso": []
+          },
+          {
+            "serviceToken": []
+          }
+        ],
+        "summary": "Set the heating",
+        "tags": [
+          "House"
+        ],
+        "x-event": "house.changed",
+        "x-module": "house",
+        "x-topics": [
+          "house"
+        ]
+      }
+    },
+    "/house/things/{id}": {
+      "put": {
+        "description": "Needs a parent: a parent's PIN, a parent signed in through the proxy, or a service token with the admin scope.\n\nSets `needsPin` on a light, scene, speaker, door, the garage or the thermostat. A parent only. 404 for a thing that is not in the house, and for a camera or a sensor. Clearing it on a door, the garage or the thermostat takes a parent's PIN on the write itself every time, a parent signed in or not (403 `parent_needed`). A thing a sync finds new starts as its kind usually is (scenes, doors, the garage and the heating ask; lights and speakers do not), and a sync never changes it.",
+        "operationId": "set-house-thing-pin",
+        "parameters": [
+          {
+            "description": "Home Assistant's name for it, such as light.kitchen_ceiling.",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "description": "Home Assistant's name for it, such as light.kitchen_ceiling.",
+              "maxLength": 120,
+              "minLength": 3,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/HouseThingInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/House"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "device": []
+          },
+          {
+            "sso": []
+          },
+          {
+            "serviceToken": []
+          }
+        ],
+        "summary": "Choose whether a thing asks for the PIN",
+        "tags": [
+          "House"
+        ],
+        "x-event": "house.changed",
+        "x-module": "house",
+        "x-topics": [
+          "house"
+        ]
+      }
+    },
     "/idle/photos": {
       "get": {
         "description": "Needs an enrolled device, a signed-in person or a service token.\n\nEvery photo of the album the reader may see, with its shape, so the wall can fill its slots. `placeholder` while no photo service is connected, `photos`, `empty` for an album with nothing in it, `notFound` for no album, or one the reader may not see.",
@@ -18136,7 +19163,7 @@
     },
     "/modules/{id}/settings": {
       "get": {
-        "description": "Needs an enrolled device, a signed-in person or a service token.\n\nOne JSON object whose shape is the module's own. A module nothing has been set for answers `{}`.",
+        "description": "Needs an enrolled device, a signed-in person or a service token.\n\nOne JSON object whose shape is the module's own. A module nothing has been set for answers `{}`. A parent is sent all of it; anyone else only the keys the module lists as everyone's, which for most modules is none.",
         "operationId": "get-module-settings",
         "parameters": [
           {
@@ -22927,6 +23954,7 @@
           "calendar",
           "chores",
           "goals",
+          "house",
           "movies",
           "fitness",
           "money",
@@ -23008,6 +24036,7 @@
           "calendar",
           "chores",
           "goals",
+          "house",
           "movies",
           "fitness",
           "money",

@@ -42,6 +42,7 @@ import (
 	"github.com/coltoneshaw/homedashboard/internal/fitness"
 	"github.com/coltoneshaw/homedashboard/internal/goals"
 	"github.com/coltoneshaw/homedashboard/internal/home"
+	"github.com/coltoneshaw/homedashboard/internal/house"
 	"github.com/coltoneshaw/homedashboard/internal/idle"
 	"github.com/coltoneshaw/homedashboard/internal/kit"
 	"github.com/coltoneshaw/homedashboard/internal/meals"
@@ -79,6 +80,11 @@ type Module struct {
 	// it at: a test holds the two lists equal. The first is the one its dock
 	// entry opens.
 	Pages []Page
+	// OpenSettings are the keys of the module's settings (GET
+	// /modules/{id}/settings) that are for every reader, the wall included:
+	// a parent is sent the whole object, anyone else only these. None by
+	// default, so a setting is closed until it is listed here.
+	OpenSettings []string
 	// Services are the module's backend, in the order they seed and
 	// contribute. Empty for a module that is only screens so far.
 	Services []any
@@ -258,7 +264,7 @@ type Registry struct {
 // module's Integration carries, and a test holds the two lists equal. The
 // platform names no integration: it reads this.
 func StandIns() []home.StandIn {
-	return []home.StandIn{moneyynab.StandIn, calendar.StandIn, idle.StandIn, movies.StandIn, meals.StandIn}
+	return []home.StandIn{moneyynab.StandIn, calendar.StandIn, idle.StandIn, movies.StandIn, meals.StandIn, house.StandIn}
 }
 
 // New builds every module's services from deps and connects them: it fills
@@ -277,8 +283,9 @@ func New(deps home.Deps) *Registry {
 		},
 		{
 			ID: "calendar", Name: "Calendar", About: "Everyone's day and the week ahead.",
-			Pages:    []Page{{Path: "/calendar"}},
-			Services: []any{calendar.New(deps.For("calendar")), weather.New(deps.For("calendar"))},
+			Pages:        []Page{{Path: "/calendar"}},
+			OpenSettings: []string{"monthView"},
+			Services:     []any{calendar.New(deps.For("calendar")), weather.New(deps.For("calendar"))},
 		},
 		{
 			ID: "chores", Name: "Chores", About: "Jobs, stars and what is up for grabs.",
@@ -304,7 +311,8 @@ func New(deps home.Deps) *Registry {
 		},
 		{
 			ID: "house", Name: "House", About: "Lights, doors and the rest of the house.",
-			Pages: []Page{{Path: "/house"}},
+			Pages:    []Page{{Path: "/house"}},
+			Services: []any{house.New(deps.For("house"))},
 		},
 		{
 			ID: "movies", Name: "Movies", About: "What to watch on family night.",
@@ -373,7 +381,8 @@ func Of(deps home.Deps, list []Module) *Registry {
 // screens and the bus look for it.
 func (r *Registry) connect() {
 	src := home.Sources{TodoModule: map[string]string{}}
-	for _, m := range r.list {
+	for i := range r.list {
+		m := &r.list[i]
 		g := r.gateOf(m)
 		for _, svc := range m.Services {
 			if v, ok := svc.(home.TodoSource); ok {
@@ -445,9 +454,10 @@ func (r *Registry) All() []Module { return r.list }
 
 // Find returns the module with this id.
 func (r *Registry) Find(id string) (Module, bool) {
-	for _, m := range r.list {
+	for i := range r.list {
+		m := &r.list[i]
 		if m.ID == id {
-			return m, true
+			return *m, true
 		}
 	}
 	return Module{}, false
@@ -475,7 +485,8 @@ func (r *Registry) Enabled(ctx context.Context, id string) (bool, error) {
 // so in the log. A module that is off is named and left alone. It stops at
 // the first module that will not start.
 func (r *Registry) Start(ctx context.Context) error {
-	for _, m := range r.list {
+	for i := range r.list {
+		m := &r.list[i]
 		on, err := r.Enabled(ctx, m.ID)
 		if err != nil {
 			return err
@@ -484,7 +495,7 @@ func (r *Registry) Start(ctx context.Context) error {
 			r.log.Info("module is switched off, not starting it", "module", m.ID)
 			continue
 		}
-		if err := r.start(ctx, m); err != nil {
+		if err := r.start(ctx, *m); err != nil {
 			return err
 		}
 	}
@@ -583,7 +594,9 @@ func (r *Registry) stop(ctx context.Context, m Module) error {
 // while the module is off, so switching one off or back on needs no restart.
 func (r *Registry) Jobs() []worker.Job {
 	jobs := []worker.Job{home.DayJob(r.deps), auth.SweepJob(r.deps.DB), kit.LogPurgeJob(r.deps)}
-	for _, m := range r.list {
+	all := r.list
+	for i := range all {
+		m := &all[i]
 		for _, svc := range m.Services {
 			v, ok := svc.(Jobber)
 			if !ok {
@@ -630,7 +643,9 @@ func (r *Registry) whileOn(id string, run func(context.Context) error) func(cont
 // list order. The order matters where one module's rows point at another's.
 func (r *Registry) SeedSteps() []seed.Step {
 	var steps []seed.Step
-	for _, m := range r.list {
+	all := r.list
+	for i := range all {
+		m := &all[i]
 		for _, svc := range m.Services {
 			if v, ok := svc.(Seeder); ok {
 				steps = append(steps, seed.Step{Name: fmt.Sprintf("%s (%T)", m.ID, svc), Seed: v.Seed})
