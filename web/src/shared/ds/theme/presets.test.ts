@@ -2,8 +2,28 @@ import { DEFAULT_THEME } from '@mantine/core';
 import { describe, expect, it } from 'vitest';
 import type { MantineTheme } from '@mantine/core';
 import { wallVariables } from './wallVariables';
+import { presetOfLook } from './customPreset';
+import { lookColors, shadesOf } from './lookColors';
 import { dateBandOf, everyday, presetOf, presets } from './presets';
 import { ACTIVE_SHADE, chalk, coral, FILL_SHADE, personColours, sun, surfaces } from './tokens';
+
+/**
+A theme a parent made, from colors of each list they are offered:
+held to every rule a preset is.
+*/
+const made = presetOfLook(
+  {
+    ground: lookColors.ground[0].value,
+    primary: [...shadesOf(lookColors.primary[1].value)],
+    accent: [...shadesOf(lookColors.accent[1].value)],
+    active: [...shadesOf(lookColors.active[0].value)],
+    banner: { fill: [...shadesOf(lookColors.banner[1].value)], greeting: 'Hello' },
+    decoration: 'lights',
+  },
+  { key: 'custom-1', name: 'Made by a parent' },
+);
+if (!made) throw new Error('the made theme is not whole');
+const checked = [...presets, made];
 
 /**
 The relative luminance of a #rrggbb color, as WCAG defines it.
@@ -74,7 +94,7 @@ describe('presets', () => {
     expect(presetOf(undefined)).toBe(everyday);
   });
 
-  it.each(presets.map((preset) => [preset.name, preset] as const))(
+  it.each(checked.map((preset) => [preset.name, preset] as const))(
     '%s is whole: ten shades of every color, as hex',
     (_name, preset) => {
       const tuples = [
@@ -91,7 +111,7 @@ describe('presets', () => {
     },
   );
 
-  it.each(presets.map((preset) => [preset.name, preset] as const))(
+  it.each(checked.map((preset) => [preset.name, preset] as const))(
     '%s says "on" in a color that says nothing else',
     (_name, preset) => {
       // Red is urgent and remove, coral wants attention, yellow is the whole
@@ -105,7 +125,7 @@ describe('presets', () => {
     },
   );
 
-  it.each(presets.map((preset) => [preset.name, preset] as const))(
+  it.each(checked.map((preset) => [preset.name, preset] as const))(
     '%s can be read: every color it changes keeps its text legible',
     (_name, preset) => {
       // What is on is seen on the page and on a card, in both schemes, and is nobody's color.
@@ -143,7 +163,7 @@ with what it sits on.
 */
 describe('attention words', () => {
   const { light, dark, attention } = surfaces;
-  const rows = presets.flatMap((preset) => {
+  const rows = checked.flatMap((preset) => {
     const primary = fill(preset.primary);
     return [
       ['page', attention.light, preset.ground],
@@ -190,7 +210,7 @@ describe('finished things', () => {
 });
 
 describe('daylight bar colors', () => {
-  it.each(presets.map((preset) => [preset.name, preset] as const))(
+  it.each(checked.map((preset) => [preset.name, preset] as const))(
     '%s resolves a night and a day color in both schemes',
     (_name, preset) => {
       const resolved = wallVariables({ other: { preset } } as unknown as MantineTheme);

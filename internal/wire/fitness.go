@@ -25,11 +25,15 @@ type FitnessWorkout struct {
 	PaceSeconds       *int   `json:"paceSeconds,omitempty" doc:"Seconds per mile, for a run."`
 	LiftCount         *int   `json:"liftCount,omitempty"`
 	TenthPoundsLifted *int64 `json:"tenthPoundsLifted,omitempty"`
+	Note              string `json:"note" doc:"What the person wrote about it. Empty when they wrote nothing."`
 }
 
-// FitnessSet is one set of a lift: how many reps at what weight.
+// FitnessSet is one set of a lift: how many reps at what weight, or for a
+// timed move (a plank) how many seconds. A set has reps or seconds, never
+// both and never neither. A set not finished is its reps as done.
 type FitnessSet struct {
-	Reps       int `json:"reps" minimum:"1" maximum:"100"`
+	Reps       int `json:"reps,omitempty" minimum:"0" maximum:"100" doc:"Reps done. Left out for a timed set."`
+	Seconds    int `json:"seconds,omitempty" minimum:"0" maximum:"3600" doc:"Seconds held, in place of reps. Left out for a set of reps."`
 	TenthPound int `json:"tenthPounds" minimum:"0" maximum:"30000" doc:"The weight in tenths of a pound; 0 for body weight."`
 }
 
@@ -58,6 +62,22 @@ type FitnessWorkoutInput struct {
 	Seconds        int           `json:"seconds,omitempty" minimum:"0" maximum:"172800"`
 	Splits         []int         `json:"splits,omitempty" maxItems:"100" doc:"Seconds for each whole mile, in order, each from 1 to 7200, and no more than one for each started mile."`
 	Lifts          []FitnessLift `json:"lifts,omitempty" maxItems:"20"`
+	Note           string        `json:"note,omitempty" maxLength:"500"`
+}
+
+// FitnessWorkoutEdit replaces a workout whole: the same fields as logging it
+// without the person and the kind, which never change. Whatever is left out
+// is taken away. A workout read from Strava keeps its day, title, miles and
+// time (422 for a change): its note, its miles one by one and its lifts are
+// the person's to edit.
+type FitnessWorkoutEdit struct {
+	Day            string        `json:"day" doc:"YYYY-MM-DD, today or an earlier day."`
+	Title          string        `json:"title,omitempty" maxLength:"60"`
+	HundredthMiles int           `json:"hundredthMiles,omitempty" minimum:"0" maximum:"10000"`
+	Seconds        int           `json:"seconds,omitempty" minimum:"0" maximum:"172800"`
+	Splits         []int         `json:"splits,omitempty" maxItems:"100" doc:"Seconds for each whole mile, in order, each from 1 to 7200, and no more than one for each started mile."`
+	Lifts          []FitnessLift `json:"lifts,omitempty" maxItems:"20"`
+	Note           string        `json:"note,omitempty" maxLength:"500"`
 }
 
 // FitnessPlanInput replaces a person's plan whole.

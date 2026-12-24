@@ -65,6 +65,7 @@ interface SheetMeal {
     note: string;
     isDone: boolean;
     onToggle?: (isDone: boolean) => void;
+    isLocked?: boolean;
     who?: { words: string; onChange?: () => void };
   }[];
   /**
@@ -184,6 +185,7 @@ export function MealSheet({ meal, onClose }: MealSheetProperties) {
                           note={entry.note}
                           isDone={entry.isDone}
                           {...(entry.onToggle && { onToggle: entry.onToggle })}
+                          {...(entry.isLocked && { isLocked: true })}
                         />
                         {entry.who ? (
                           entry.who.onChange ? (
