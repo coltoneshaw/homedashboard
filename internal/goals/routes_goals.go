@@ -519,8 +519,9 @@ func (s *Service) changeGoal(ctx context.Context, id int64, in wire.GoalChange) 
 			if _, ok := v.tree.Get(*in.ContainerID); !ok {
 				return kit.Invalid("The container to put this in does not exist.")
 			}
+			// Against the locked row, so two moves at once each record.
+			moved = row.ContainerID != *in.ContainerID
 			row.ContainerID = *in.ContainerID
-			moved = row.ContainerID != g.row.ContainerID
 		}
 		if err := changePace(&row, in); err != nil {
 			return err

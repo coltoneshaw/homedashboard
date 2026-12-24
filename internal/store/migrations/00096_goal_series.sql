@@ -21,7 +21,18 @@ ALTER TABLE goals ADD COLUMN series_id BIGINT NULL;
 -- Each goal's series is the first goal it walks back to. A series that is
 -- split today stands in the container of its newest goal, which is its
 -- highest goal id, archived and closed included: the same newest Goals reads
--- a series' place by (goals.Things), so no one's view changes with this.
+-- a series' place by (goals.Things).
+--
+-- This DOES change what a reader sees for a series that is split today.
+-- Until now each goal was read by its own container, and only the person log
+-- and Admin used the newest goal's. After this, every goal of the series is
+-- read by the newest goal's container: an earlier goal that stood in a
+-- container hidden from a reader becomes visible to whoever sees the newest
+-- goal's container (its page, its entries, its history in the series and its
+-- place before the newest goal), and an earlier goal in a container a reader
+-- saw is hidden from them if the newest goal's container is hidden. A rule on
+-- the series itself decides over both containers, so such a series is
+-- unchanged. The owner chose to join into the newest goal's container.
 WITH RECURSIVE walk (id, root) AS (
   SELECT id, id FROM goals WHERE continues_goal_id IS NULL
   UNION ALL
@@ -34,10 +45,13 @@ SELECT g.series_id, newest.container_id
 FROM (SELECT DISTINCT series_id FROM goals) g
 JOIN goals newest ON newest.id = (SELECT max(id) FROM goals WHERE series_id = g.series_id);
 
--- The series table's own ids carry on past the ones taken from the goals.
-SELECT setval(pg_get_serial_sequence('goal_series', 'id'),
-              COALESCE((SELECT max(id) FROM goal_series), 1),
-              EXISTS (SELECT 1 FROM goal_series));
+-- The series table's own ids carry on past every goal id ever issued, not only
+-- the highest surviving first goal: a rule, a tile or a log line saved against
+-- a goal that was deleted still names its id, and a new series must never take
+-- it. pg_sequence_last_value is NULL for a sequence never used.
+SELECT setval(pg_get_serial_sequence('goal_series', 'id'), GREATEST(t.top, 1), t.top > 0)
+FROM (SELECT GREATEST(COALESCE((SELECT max(id) FROM goal_series), 0),
+                      COALESCE(pg_sequence_last_value(pg_get_serial_sequence('goals', 'id')::regclass), 0)) AS top) t;
 
 -- Join the series that were split into the container of the newest goal.
 UPDATE goals SET container_id = s.container_id

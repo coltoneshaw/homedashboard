@@ -93,6 +93,11 @@ func TestGoalSeriesMigrationJoinsSplitSeries(t *testing.T) {
 	goal("Whole second", a, "Whole first", false)
 	// One goal on its own in C.
 	goal("Alone", c, "", false)
+	// A goal made last and deleted: its id was issued, so a rule, tile or log
+	// line saved against it still names it, and no new series may take it.
+	goal("Doomed", c, "", false)
+	doomed := rows(`SELECT id::text FROM goals WHERE title = 'Doomed'`)[0][0]
+	exec(`DELETE FROM goals WHERE title = 'Doomed'`)
 
 	if _, err := db.Migrate(ctx, nil); err != nil {
 		t.Fatal(err)
@@ -127,8 +132,8 @@ func TestGoalSeriesMigrationJoinsSplitSeries(t *testing.T) {
 		t.Errorf("%s series, want 3", n)
 	}
 	exec(`INSERT INTO goal_series (container_id) VALUES (` + a + `)`)
-	if fresh := rows(`SELECT (max(id) > (SELECT max(id) FROM goals WHERE continues_goal_id IS NULL))::text FROM goal_series`)[0][0]; fresh != "true" {
-		t.Error("a new series' id does not carry on past the ones taken from the first goals")
+	if fresh := rows(`SELECT (max(id) > ` + doomed + `)::text FROM goal_series`)[0][0]; fresh != "true" {
+		t.Errorf("a new series' id does not carry on past the highest goal id ever issued (%s)", doomed)
 	}
 	// The key refuses a split.
 	if err := db.ExecForTest(ctx, `UPDATE goals SET container_id = `+a+` WHERE title = 'Split newest'`); err == nil {

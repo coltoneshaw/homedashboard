@@ -50,11 +50,13 @@ func init() {
 		t.Helper()
 		at := foundationAt
 		foundationExec(ctx, t, db, `
+			WITH s AS (INSERT INTO goal_series (container_id)
+				SELECT c.id FROM goal_containers c WHERE c.name = 'Round trip' RETURNING id, container_id)
 			INSERT INTO goals (container_id, series_id, title, type_key, shape, direction, counting, unit_kind, frame,
 				start_on, rhythm, audience, tracking, created_at, updated_at)
 			SELECT s.container_id, s.id, 'Round trip fed', 'plants.waterings', 'total', 'at_least', 'days', 'count',
 				'open', '2026-12-01', 'week', 'household', 'shared', $1, $1
-			FROM goal_series s JOIN goal_containers c ON c.id = s.container_id WHERE c.name = 'Round trip'`, at)
+			FROM s`, at)
 		foundationExec(ctx, t, db, `
 			INSERT INTO goal_tracks (goal_id, created_at, updated_at)
 			SELECT g.id, $1, $1 FROM goals g WHERE g.title = 'Round trip fed'`, at)
