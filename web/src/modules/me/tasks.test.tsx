@@ -152,8 +152,12 @@ const who = [
 describe("adding a to-do on a person's page", () => {
   it.each(who)('$name', async ({ who, me, page, sends }) => {
     const sent = serve({ who, ...(me !== undefined && { me }), at: sheetOf(page) });
-    const sheet = await screen.findByRole('dialog');
-    await within(sheet).findByRole('checkbox', { name: /Feed the dogs/ });
+    // The sheet is drawn again once the family is named: take it once its rows are in.
+    const sheet = await waitFor(() => {
+      const open = screen.getByRole('dialog');
+      within(open).getByRole('checkbox', { name: /Feed the dogs/ });
+      return open;
+    });
     if (sends === undefined) {
       expect(within(sheet).queryByRole('textbox', { name: 'New to-do' })).not.toBeInTheDocument();
       expect(

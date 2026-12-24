@@ -99,9 +99,7 @@ export function PersonTile({ settings }: WidgetProperties<{ personId: number }>)
   const list = useTodoList(settings.personId);
   const family = useFamily();
   // Until the server has named the family, there is nobody to draw.
-  const person = family.isSample
-    ? undefined
-    : family.people.find((candidate) => candidate.id === settings.personId);
+  const person = family.people.find((candidate) => candidate.id === settings.personId);
   if (!person) return null;
   return (
     <QueryState query={list} errorTitle="Could not load to-dos">

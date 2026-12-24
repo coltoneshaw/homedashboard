@@ -8,6 +8,7 @@ import {
   integrationField,
   integrationSecret,
   integrationTest,
+  personList,
 } from '@/test/wireFixtures';
 import { AdminPage } from './AdminPage';
 
@@ -30,6 +31,7 @@ function show(overrides: Parameters<typeof integration>[0], writes: unknown[] = 
   let kept = integration(overrides);
   stubApi({
     'GET /modules': () => ({ modules: [] }),
+    'GET /people': () => personList(),
     'GET /integrations': () => ({ integrations: [kept] }),
     'GET /integrations/{key}/fields/{field}/choices': ({ path }) => ({
       choices: [
@@ -763,7 +765,7 @@ describe('a key that is set', () => {
     show({ state: 'connected', secrets: [keptKey] });
     await userEvent.click(await screen.findByRole('button', { name: 'Edit' }));
     const dialog = within(await screen.findByRole('dialog', { name: 'Edit Home Assistant' }));
-    expect(dialog.getByText('API key: Set Dec 23 by Alex')).toBeVisible();
+    expect(await dialog.findByText('API key: Set Dec 23 by Alex')).toBeVisible();
     expect(dialog.queryByLabelText(/^(New )?API key/)).toBeNull();
     expect(dialog.getByRole('button', { name: 'Clear API key' })).toBeVisible();
     await userEvent.click(dialog.getByRole('button', { name: 'Replace API key' }));
