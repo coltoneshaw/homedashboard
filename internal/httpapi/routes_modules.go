@@ -11,6 +11,7 @@ import (
 
 	"github.com/coltoneshaw/homedashboard/internal/auth"
 	"github.com/coltoneshaw/homedashboard/internal/home"
+	"github.com/coltoneshaw/homedashboard/internal/modules"
 	"github.com/coltoneshaw/homedashboard/internal/wire"
 )
 
@@ -40,6 +41,12 @@ type moduleListOutput struct {
 	Body wire.ModuleList
 }
 
+// listed is whether this build names the module to anyone: a dev-only
+// module is named only by a dev build.
+func (s *Server) listed(m modules.Module) bool {
+	return !m.DevOnly || s.version == modules.DevVersion
+}
+
 func (s *Server) moduleList(ctx context.Context) (wire.ModuleList, error) {
 	switches, err := s.db.ModuleSwitches(ctx)
 	if err != nil {
@@ -53,6 +60,9 @@ func (s *Server) moduleList(ctx context.Context) (wire.ModuleList, error) {
 	all := s.mods.All()
 	out := wire.ModuleList{Modules: make([]wire.Module, 0, len(all))}
 	for _, m := range all {
+		if !s.listed(m) {
+			continue
+		}
 		enabled, switched := switches[m.ID]
 		each := wire.Module{
 			ID:        m.ID,
