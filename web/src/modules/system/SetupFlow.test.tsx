@@ -14,7 +14,7 @@ async function typeCode() {
 }
 
 function open(onBack = () => undefined) {
-  renderUi(
+  return renderUi(
     <Routes>
       <Route path="/" element={<SetupFlow onBack={onBack} />} />
       <Route path="/admin/devices" element={<p>Devices page</p>} />
@@ -475,6 +475,35 @@ describe('first time setup', () => {
     await userEvent.click(await screen.findByRole('button', { name: button }));
     expect(await screen.findByText(page)).toBeVisible();
   });
+
+  it.each([
+    {
+      answer: 'right',
+      reply: () => session({ kind: 'pin', canAdmin: true }),
+      says: 'Hall is set up',
+    },
+    { answer: 'wrong', reply: () => refuse(401, 'Wrong PIN.'), says: 'Wrong PIN.' },
+  ])(
+    'leaves neither the code nor the PIN in the mutation cache after a $answer PIN',
+    async ({ reply, says }) => {
+      stubApi({
+        'POST /session/setup/check': () => ({ firstParent: 'existing' }),
+        'POST /session/setup': reply,
+      });
+      const { client } = open();
+      await typeCode();
+      await fillExisting();
+      expect(await screen.findByText(says)).toBeVisible();
+      const held = JSON.stringify(
+        client
+          .getMutationCache()
+          .getAll()
+          .map((mutation) => mutation.state.variables),
+      );
+      expect(held).not.toContain(CODE);
+      expect(held).not.toContain('1111');
+    },
+  );
 
   it('goes back to the code screen', async () => {
     let backs = 0;
