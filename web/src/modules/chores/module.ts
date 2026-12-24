@@ -1,6 +1,7 @@
 import { IconCircleCheck } from '@tabler/icons-react';
 import { defineModule } from '@/shared/board';
 import { ChoresPage } from './ChoresPage';
+import { TravelPage } from './travel/TravelPage';
 import { grabsSheet, grabsWidget } from './widgets/grabs';
 import { myJobsWidget } from './widgets/mine';
 import { raceWidget } from './widgets/race';
@@ -8,6 +9,7 @@ import { personJobsWidget } from './widgets/person';
 import { rewardsWidget } from './widgets/rewards';
 import { starBankWidget } from './widgets/bank';
 import { myStarsWidget } from './widgets/stars';
+import { travelWidget } from './widgets/travel';
 import { weekWidget } from './widgets/week';
 import { wheelSheet } from './widgets/wheel';
 import { ChoresAdmin } from './ChoresAdmin';
@@ -20,7 +22,10 @@ export const choresModule = defineModule({
   id: 'chores',
   name: 'Chores',
   nav: { to: '/chores', label: 'Chores', icon: IconCircleCheck },
-  routes: [{ path: '/chores', Component: ChoresPage }],
+  routes: [
+    { path: '/chores', Component: ChoresPage },
+    { path: '/chores/travel', Component: TravelPage, title: 'Travel', parent: '/chores' },
+  ],
   widgets: [
     raceWidget,
     personJobsWidget,
@@ -30,6 +35,7 @@ export const choresModule = defineModule({
     myJobsWidget,
     myStarsWidget,
     weekWidget,
+    travelWidget,
   ],
   sheets: [grabsSheet, wheelSheet],
   admin: [
