@@ -67,7 +67,6 @@ export function ChoresAdmin() {
           title="Chores"
           about="Each job is done by one person, or is up for grabs, and earns stars each time."
           addLabel="Add job"
-          isStacking
           rows={list.jobs.map((job) => rowOf(job))}
           blank={blankJob(rules.data?.starsPerWeeklyJob ?? 1)}
           nameOf={(row) => row.title}
@@ -171,7 +170,6 @@ function DoneList({
             rows={done.ticks}
             rowKey={(tick) => tick.id}
             minWidth={520}
-            isStacking
             isDense
             empty="Nothing done yet."
             actions={(tick) => (

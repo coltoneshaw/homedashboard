@@ -229,7 +229,6 @@ export function Ledger() {
             rows={entries}
             rowKey={(entry) => entry.id}
             minWidth={560}
-            isStacking
             isDense
             empty="No stars have moved yet."
           />
@@ -304,7 +303,6 @@ export function Choices() {
             rows={chosen}
             rowKey={(each) => each.id}
             minWidth={640}
-            isStacking
             isDense
             empty="Nothing chosen yet."
             actions={(each) =>
