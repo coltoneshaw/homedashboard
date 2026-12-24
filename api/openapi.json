@@ -7352,6 +7352,15 @@
               "array",
               "null"
             ]
+          },
+          "widgets": {
+            "items": {
+              "type": "string"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
           }
         },
         "required": [
@@ -11135,7 +11144,7 @@
   "paths": {
     "/boards/{key}": {
       "delete": {
-        "description": "Needs an enrolled device, a signed-in person or a service token. A service token needs the write scope.",
+        "description": "Needs an enrolled device, a signed-in person or a service token. A service token needs the write scope.\n\nThe tiles whoever asked was not sent stay, and the board then reads to them as one nobody has arranged.",
         "operationId": "delete-board",
         "parameters": [
           {
@@ -11186,7 +11195,7 @@
         ]
       },
       "get": {
-        "description": "Needs an enrolled device, a signed-in person or a service token.\n\nA board nobody has arranged answers with isArranged false and no items. canArrange says whether whoever asked may arrange it.",
+        "description": "Needs an enrolled device, a signed-in person or a service token.\n\nA board nobody has arranged answers with isArranged false and no items. canArrange says whether whoever asked may arrange it. Only the tiles whoever asked may see are sent (GET /modules lists those widgets); a board with none of them answers as one nobody has arranged.",
         "operationId": "get-board",
         "parameters": [
           {
@@ -11240,7 +11249,7 @@
         ]
       },
       "put": {
-        "description": "Needs an enrolled device, a signed-in person or a service token. A service token needs the write scope.\n\nReplaces the whole arrangement, in the order given. A parent arranges any board; a person arranges their own page, me.<their id>, unless a parent has locked it; nobody else arranges anything.",
+        "description": "Needs an enrolled device, a signed-in person or a service token. A service token needs the write scope.\n\nReplaces the whole arrangement, in the order given. A parent arranges any board; a person arranges their own page, me.<their id>, unless a parent has locked it; nobody else arranges anything. The tiles the writer was not sent stay where they were; a tile they may not see is refused.",
         "operationId": "put-board",
         "parameters": [
           {
