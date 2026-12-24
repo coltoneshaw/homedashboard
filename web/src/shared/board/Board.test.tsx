@@ -70,7 +70,13 @@ const defaults: readonly Placement[] = [
   { id: 'other.thing', widget: 'other.thing', size: '1x1' },
 ];
 
-function SampleBoard({ follows }: { follows?: readonly Placement[] }) {
+function SampleBoard({
+  follows,
+  fits = false,
+}: {
+  follows?: readonly Placement[];
+  fits?: boolean;
+}) {
   const [isArranging, setIsArranging] = useState(false);
   const layout = useBoardLayout('sample', {
     defaults,
@@ -79,7 +85,7 @@ function SampleBoard({ follows }: { follows?: readonly Placement[] }) {
   return (
     <RegistryProvider modules={[sample]}>
       <ArrangeButton isArranging={isArranging} onChange={setIsArranging} layout={layout} />
-      <Board layout={layout} isArranging={isArranging} />
+      <Board layout={layout} isArranging={isArranging} fits={fits} />
     </RegistryProvider>
   );
 }
@@ -103,32 +109,71 @@ describe('Board', () => {
     expect(screen.queryByText('Feed nobody')).not.toBeInTheDocument();
   });
 
+  // A held tile scrolls the board a few pixels at a time; snapping to rows
+  // (TileGrid.module.css, on a fitted board) would pull each step back.
+  it.each([
+    { arranging: false, snaps: true },
+    { arranging: true, snaps: false },
+  ])('arranging $arranging: the room snaps to rows: $snaps', async ({ arranging, snaps }) => {
+    const { container } = renderUi(<SampleBoard fits />);
+    if (arranging) await userEvent.click(await screen.findByRole('button', { name: 'Arrange' }));
+    const room = container.querySelector('[data-board]');
+    expect(room?.hasAttribute('data-arranging')).toBe(!snaps);
+  });
+
+  // Every page but a fitted one keeps the Add square after its tiles while arranging.
+  it.each([{ fits: false }, { fits: true }])(
+    'fits $fits: arranging shows the Add square after the tiles',
+    async ({ fits }) => {
+      const { container } = renderUi(<SampleBoard fits={fits} />);
+      await userEvent.click(await screen.findByRole('button', { name: 'Arrange' }));
+      expect(container.querySelector('[data-board]') !== null).toBe(fits);
+      const add = screen.getByRole('button', { name: 'Add a widget' });
+      const grid = add.closest('[data-fill]');
+      expect(grid?.lastElementChild?.contains(add)).toBe(true);
+    },
+  );
+
+  // Only a page that fits its window marks its board; every other page is as it was.
+  it.each([
+    { fits: true, marked: true },
+    { fits: false, marked: false },
+  ])('fits $fits: the board is marked to fit its window: $marked', ({ fits, marked }) => {
+    const { container } = renderUi(<SampleBoard fits={fits} />);
+    expect(container.querySelector('[data-board]') !== null).toBe(marked);
+  });
+
   it('shows no arranging controls until a parent arranges', () => {
     renderUi(<SampleBoard />);
     expect(screen.queryByRole('button', { name: 'Move Rex earlier' })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Add a tile' })).not.toBeInTheDocument();
   });
 
-  it('moves, removes and puts back tiles while arranging', async () => {
-    renderUi(<SampleBoard />);
-    await userEvent.click(await screen.findByRole('button', { name: 'Arrange' }));
-    await userEvent.click(screen.getByRole('button', { name: 'Move Rex earlier' }));
-    expect(labels()).toEqual(['Feed Rex', 'Clock at 1x1']);
-    await userEvent.click(screen.getByRole('button', { name: 'Take Clock off this page' }));
-    expect(labels()).toEqual(['Feed Rex']);
-    await userEvent.click(screen.getByRole('button', { name: 'Add a tile' }));
-    await userEvent.click(
-      await screen.findByRole('button', { name: 'Put The clock on this page' }),
-    );
-    // The gallery closes on each pick, so the board is seen before the next.
-    await userEvent.click(screen.getByRole('button', { name: 'Add a tile' }));
-    await userEvent.click(await screen.findByRole('button', { name: 'Put Tom on this page' }));
-    expect(labels()).toEqual(['Feed Rex', 'Clock at 1x1', 'Feed Tom']);
-    await userEvent.click(screen.getByRole('button', { name: 'Add a tile' }));
-    await screen.findByRole('dialog', { name: 'Add a widget' });
-    expect(screen.queryByRole('button', { name: /^Put / })).not.toBeInTheDocument();
-    expect(screen.getByText('Everything is already on this page.')).toBeInTheDocument();
-  });
+  // A board that fits its window moves tiles the same way: a tile moved past
+  // the last on its page goes to the next page, and the dots stay.
+  it.each([{ fits: false }, { fits: true }])(
+    'fits $fits: moves, removes and puts back tiles while arranging',
+    async ({ fits }) => {
+      renderUi(<SampleBoard fits={fits} />);
+      await userEvent.click(await screen.findByRole('button', { name: 'Arrange' }));
+      await userEvent.click(screen.getByRole('button', { name: 'Move Rex earlier' }));
+      expect(labels()).toEqual(['Feed Rex', 'Clock at 1x1']);
+      await userEvent.click(screen.getByRole('button', { name: 'Take Clock off this page' }));
+      expect(labels()).toEqual(['Feed Rex']);
+      await userEvent.click(screen.getByRole('button', { name: 'Add a tile' }));
+      await userEvent.click(
+        await screen.findByRole('button', { name: 'Put The clock on this page' }),
+      );
+      // The gallery closes on each pick, so the board is seen before the next.
+      await userEvent.click(screen.getByRole('button', { name: 'Add a tile' }));
+      await userEvent.click(await screen.findByRole('button', { name: 'Put Tom on this page' }));
+      expect(labels()).toEqual(['Feed Rex', 'Clock at 1x1', 'Feed Tom']);
+      await userEvent.click(screen.getByRole('button', { name: 'Add a tile' }));
+      await screen.findByRole('dialog', { name: 'Add a widget' });
+      expect(screen.queryByRole('button', { name: /^Put / })).not.toBeInTheDocument();
+      expect(screen.getByText('Everything is already on this page.')).toBeInTheDocument();
+    },
+  );
 
   it('keeps exactly the tiles a following board is told to show', async () => {
     const follows: readonly Placement[] = [

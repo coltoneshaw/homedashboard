@@ -6,6 +6,7 @@ import type { BoardItem } from '@/lib/wire';
 import { Button, Text } from '@/shared/ds';
 import { refuse, renderUi, stubApi } from '@/test/renderUi';
 import { board, session } from '@/test/wireFixtures';
+import { useTestDinner } from '@/test/useTestDinner';
 import { ArrangeButton } from './ArrangeButton';
 import { Board } from './Board';
 import { useBoardLayout } from './boardStore';
@@ -13,7 +14,6 @@ import { defineModule } from './module';
 import { RegistryProvider } from './RegistryProvider';
 import { defineWidget } from './widget';
 import type { Placement, SettingsProperties } from './widget';
-import { useTestDinner } from './useTestDinner';
 import { WidgetTile } from './WidgetTile';
 import type { TileAction } from './WidgetTile';
 

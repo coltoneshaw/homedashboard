@@ -51,6 +51,8 @@ type Audit struct {
 	// ParentPIN is set when Who was proven by a parent's PIN sent with this
 	// request alone, not by a session.
 	ParentPIN bool
+
+	facts facts
 }
 
 // ClientLeft says a failure is a reader going away: the request is a read,

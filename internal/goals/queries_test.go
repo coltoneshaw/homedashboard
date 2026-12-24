@@ -292,7 +292,7 @@ func TestGoalSchemaRefusesBadRows(t *testing.T) {
 			[]any{list.Goal.ID, list.Tracks[0].ID, list.Steps[0].ID},
 		},
 		{
-			"an entry with origin source", "goal_entries_origin_check", `
+			"an entry with origin source and no source", "goal_entries_source_check", `
 			INSERT INTO goal_entries (goal_id, track_id, on_date, value_milli, origin, created_at, updated_at)
 			VALUES ($2, $3, '2027-01-05', 1000, 'source', $1, $1)`,
 			[]any{count.Goal.ID, count.Tracks[0].ID},

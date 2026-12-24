@@ -159,18 +159,19 @@ type monthCategory struct {
 	GoalTargetMonth *string `json:"goal_target_month"`
 }
 
-// Month reads one month's categories. YNAB counts spending as activity
-// below zero.
-func (r *reader) Month(ctx context.Context, month dates.Date) ([]source.Category, error) {
+// Month reads one month's income and categories. YNAB counts spending as
+// activity below zero, and income as what came in to be assigned.
+func (r *reader) Month(ctx context.Context, month dates.Date) (source.Month, error) {
 	var answer struct {
 		Data struct {
 			Month struct {
+				Income     int64           `json:"income"`
 				Categories []monthCategory `json:"categories"`
 			} `json:"month"`
 		} `json:"data"`
 	}
 	if err := r.conn.JSON(ctx, outside.Call{URL: r.plan + "/months/" + month.String()}, &answer); err != nil {
-		return nil, fmt.Errorf("ynab: month %s: %w", month, err)
+		return source.Month{}, fmt.Errorf("ynab: month %s: %w", month, err)
 	}
 	out := make([]source.Category, 0, len(answer.Data.Month.Categories))
 	for i := range answer.Data.Month.Categories {
@@ -189,7 +190,7 @@ func (r *reader) Month(ctx context.Context, month dates.Date) ([]source.Category
 			},
 		})
 	}
-	return out, nil
+	return source.Month{IncomeMilli: answer.Data.Month.Income, Categories: out}, nil
 }
 
 // notSpending are the groups YNAB makes itself, by the names it gives them,

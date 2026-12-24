@@ -5,6 +5,7 @@ import { pick } from '../internal/pick';
 import { MoreLine } from '../layout/MoreLine';
 import fit from '../layout/fit.module.css';
 import { useFitting } from '../layout/useFitting';
+import { InListItem } from './inListItem';
 import classes from './FitList.module.css';
 
 /**
@@ -184,7 +185,7 @@ export function FitList<Item>({
       >
         {items.slice(0, count).map((item) => (
           <Box key={keyOf(item)} role="listitem" miw={0}>
-            {children(item)}
+            <InListItem value>{children(item)}</InListItem>
           </Box>
         ))}
       </Box>

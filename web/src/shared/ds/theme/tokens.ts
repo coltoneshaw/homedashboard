@@ -238,6 +238,13 @@ The smallest a thing a thumb must hit may be, on any screen, and the
 thickness of the ring that shows where the keyboard is.
 */
 export const touchPx = 44;
+/**
+The shortest a board's row may be on a window it fits into (12.5rem at the phone
+scale): every tile's smallest size draws whole at this height, and a tile
+three rows tall still fits whole on a 1280x800 laptop. A board whose rows
+would be shorter scrolls a whole row at a time instead.
+*/
+export const boardRowLeastPx = 200;
 export const focusRingPx = 3;
 export const shadowPx = { sm: 3, md: 6 } as const;
 

@@ -5,6 +5,7 @@ import { MoneyAdmin } from './MoneyAdmin';
 import { MoneyPage } from './MoneyPage';
 import {
   budgetUsedWidget,
+  budgetSheet,
   budgetWidget,
   daysLeftWidget,
   savingsWidget,
@@ -50,6 +51,7 @@ export const moneyModule = defineModule({
     kidBuysWidget,
     kidLastWidget,
   ],
+  sheets: [budgetSheet],
   metrics: moneyMetrics,
   admin: [
     {

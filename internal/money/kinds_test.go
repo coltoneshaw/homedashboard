@@ -3,6 +3,7 @@ package money_test
 import (
 	"context"
 	"net/http"
+	"strconv"
 	"testing"
 
 	"github.com/coltoneshaw/homedashboard/internal/apitest"
@@ -116,24 +117,172 @@ func TestWhatBuildsUpIsNotSpendingMoney(t *testing.T) {
 	}
 }
 
-// Only a parent sorts the categories, or sees them sorted.
+// Only a parent sorts the categories, or sees them sorted with what looks
+// quiet. Every reader is a row in a world of its own, and every refusal
+// says the same.
 func TestOnlyAParentSortsTheCategories(t *testing.T) {
 	t.Parallel()
-	env := moduletest.New(t)
 	for _, tc := range []struct {
 		name   string
-		reader *apitest.Client
+		reader func(t *testing.T, env *apitest.Env) *apitest.Client
 		want   int
 	}{
-		{"a parent", env.AsParent(t), http.StatusOK},
-		{"a child", env.AsPerson(t, env.Person(t, "Fi").ID), http.StatusForbidden},
-		{"the wall with nobody signed in", env.AsDevice(t), http.StatusForbidden},
+		{"a parent", func(t *testing.T, env *apitest.Env) *apitest.Client { return env.AsParent(t) }, http.StatusOK},
+		{"Fi", func(t *testing.T, env *apitest.Env) *apitest.Client { return env.AsPerson(t, env.Person(t, "Fi").ID) }, http.StatusForbidden},
+		{"Wren", func(t *testing.T, env *apitest.Env) *apitest.Client { return env.AsPerson(t, env.Person(t, "Wren").ID) }, http.StatusForbidden},
+		{"the wall with nobody signed in", func(t *testing.T, env *apitest.Env) *apitest.Client { return env.AsDevice(t) }, http.StatusForbidden},
+		{"a locked wall", lockedWall, http.StatusForbidden},
+		{"a reading token", func(t *testing.T, env *apitest.Env) *apitest.Client { return env.AsService(t, "read") }, http.StatusForbidden},
+		{"a writing token", func(t *testing.T, env *apitest.Env) *apitest.Client { return env.AsService(t, "write") }, http.StatusForbidden},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
-			apitest.WantStatus(t, apitest.Do(t, tc.reader, http.MethodGet, "/api/v1/money/categories", nil), tc.want)
-			apitest.WantStatus(t, apitest.Do(t, tc.reader, http.MethodPut, "/api/v1/money/categories/c-food/kind",
-				wire.MoneyCategoryKindInput{Kind: "building"}), tc.want)
+			env := moduletest.New(t)
+			this := dates.Of(apitest.Now).MonthStart()
+			for back := range 3 {
+				c := money.Category{
+					Ref: "c-gifts", Month: this.AddMonths(-back), GroupRef: "g", Group: "Family", Name: "Gifts",
+					BudgetedMilli: 100_000, BalanceMilli: int64(3-back) * 100_000,
+				}
+				if err := money.SaveCategory(context.WithoutCancel(t.Context()), env.DB, &c); err != nil {
+					t.Fatal(err)
+				}
+			}
+			reader := tc.reader(t, env)
+			list := apitest.Do(t, reader, http.MethodGet, "/api/v1/money/categories", nil)
+			set := apitest.Do(t, reader, http.MethodPut, "/api/v1/money/categories/c-gifts/kind",
+				wire.MoneyCategoryKindInput{Kind: "building"})
+			if tc.want == http.StatusOK {
+				apitest.WantStatus(t, list, http.StatusOK)
+				if got := apitest.Decode[wire.MoneyCategoryKinds](t, list).Categories; len(got) != 1 || !got[0].Quiet {
+					t.Fatalf("a parent's list: %+v", got)
+				}
+				apitest.WantStatus(t, set, http.StatusOK)
+				return
+			}
+			for _, resp := range []*http.Response{list, set} {
+				if said := apitest.WantProblem(t, resp, tc.want); said != onlyAParent {
+					t.Fatalf("refused with %q", said)
+				}
+			}
+		})
+	}
+}
+
+// onlyAParent is what the server says to anyone but a parent.
+const onlyAParent = "This needs a parent."
+
+// A category that has had money put in it and nothing spent for months
+// looks like money that builds up, and a parent is asked: until they say,
+// either way. Each row is one category and its months, the latest first.
+func TestAQuietCategoryLooksLikeMoneyThatBuildsUp(t *testing.T) {
+	t.Parallel()
+	this := dates.Of(apitest.Now).MonthStart()
+	type month struct{ budgeted, spent, balance int64 }
+	put := month{budgeted: 100_000, balance: 100_000}
+	cases := []struct {
+		name   string
+		months []month
+		target source.TargetKind
+		// chosen is what a parent said, "" for nothing.
+		chosen string
+		// gap leaves out the month two back.
+		gap   bool
+		quiet int
+		looks bool
+	}{
+		{name: "put by and not touched", months: []month{put, put, put, put}, quiet: 4, looks: true},
+		{name: "put by for exactly three months", months: []month{put, put, put, {spent: 10_000}}, quiet: 3, looks: true},
+		{name: "set aside once, three months back", months: []month{{balance: 100_000}, {balance: 100_000}, put}, quiet: 3, looks: true},
+		{name: "money back this month", months: []month{{budgeted: 100_000, spent: -5_000, balance: 105_000}, put, put}, quiet: 3, looks: true},
+		{name: "spent from two months back", months: []month{put, put, {budgeted: 100_000, spent: 50_000, balance: 50_000}, put}, quiet: 2},
+		{name: "spent this month", months: []month{{budgeted: 100_000, spent: 1_000, balance: 99_000}, put, put, put}, quiet: 0},
+		{name: "nothing set aside in the quiet months", months: []month{{balance: 300_000}, {balance: 300_000}, {balance: 300_000}}, quiet: 3},
+		{name: "nothing left in it", months: []month{{budgeted: 100_000}, put, put}, quiet: 3},
+		{name: "a month that was not kept", months: []month{put, put, put, put}, gap: true, quiet: 2},
+		{name: "already builds by its target", months: []month{put, put, put}, target: source.TargetBalance, quiet: 3},
+		{name: "a parent said it is spending money", months: []month{put, put, put}, chosen: "spending", quiet: 3},
+		{name: "a parent said it builds", months: []month{put, put, put}, chosen: "building", quiet: 3},
+	}
+	env := moduletest.New(t)
+	ctx := context.WithoutCancel(t.Context())
+	parent := env.AsParent(t)
+	for i, tc := range cases {
+		ref := "c-" + strconv.Itoa(i)
+		for back, m := range tc.months {
+			if tc.gap && back == 2 {
+				continue
+			}
+			c := money.Category{
+				Ref: ref, Month: this.AddMonths(-back), GroupRef: "g", Group: "Home", Name: tc.name,
+				BudgetedMilli: m.budgeted, SpentMilli: m.spent, BalanceMilli: m.balance, TargetKind: tc.target,
+			}
+			if tc.target != "" {
+				c.TargetMilli = 1_000_000
+			}
+			if err := money.SaveCategory(ctx, env.DB, &c); err != nil {
+				t.Fatal(err)
+			}
+		}
+		if tc.chosen != "" {
+			apitest.WantStatus(t, apitest.Do(t, parent, http.MethodPut, "/api/v1/money/categories/"+ref+"/kind",
+				wire.MoneyCategoryKindInput{Kind: tc.chosen}), http.StatusOK)
+		}
+	}
+	list := apitest.Decode[wire.MoneyCategoryKinds](t, apitest.Do(t, parent, http.MethodGet, "/api/v1/money/categories", nil))
+	got := map[string]wire.MoneyCategoryKind{}
+	for _, c := range list.Categories {
+		got[c.Name] = c
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			c, ok := got[tc.name]
+			if !ok || c.QuietMonths != tc.quiet || c.Quiet != tc.looks {
+				t.Fatalf("%+v, want %d quiet months and quiet %v", c, tc.quiet, tc.looks)
+			}
+		})
+	}
+}
+
+// A parent answers the question in one step, either way, with the kind
+// they already set: a category that builds is no longer asked about, and
+// one a parent keeps as spending money is not asked about again.
+func TestAParentAnswersForAQuietCategoryInOneStep(t *testing.T) {
+	t.Parallel()
+	this := dates.Of(apitest.Now).MonthStart()
+	for _, kind := range []string{"building", "spending"} {
+		t.Run(kind, func(t *testing.T) {
+			t.Parallel()
+			env := moduletest.New(t)
+			ctx := context.WithoutCancel(t.Context())
+			for back := range 4 {
+				c := money.Category{
+					Ref: "c-gifts", Month: this.AddMonths(-back), GroupRef: "g", Group: "Family", Name: "Gifts",
+					BudgetedMilli: 100_000, BalanceMilli: int64(4-back) * 100_000,
+				}
+				if err := money.SaveCategory(ctx, env.DB, &c); err != nil {
+					t.Fatal(err)
+				}
+			}
+			parent := env.AsParent(t)
+			gifts := func(list wire.MoneyCategoryKinds) wire.MoneyCategoryKind {
+				t.Helper()
+				if len(list.Categories) != 1 {
+					t.Fatalf("categories: %+v", list.Categories)
+				}
+				return list.Categories[0]
+			}
+			before := gifts(apitest.Decode[wire.MoneyCategoryKinds](t, apitest.Do(t, parent, http.MethodGet, "/api/v1/money/categories", nil)))
+			if !before.Quiet || before.Is != "spending" {
+				t.Fatalf("before a parent answers: %+v", before)
+			}
+			resp := apitest.Do(t, parent, http.MethodPut, "/api/v1/money/categories/c-gifts/kind", wire.MoneyCategoryKindInput{Kind: kind})
+			apitest.WantStatus(t, resp, http.StatusOK)
+			after := gifts(apitest.Decode[wire.MoneyCategoryKinds](t, resp))
+			if after.Quiet || after.Is != kind || after.Chosen != kind || after.QuietMonths != 4 {
+				t.Fatalf("after a parent says %s: %+v", kind, after)
+			}
 		})
 	}
 }

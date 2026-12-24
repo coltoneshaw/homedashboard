@@ -8,7 +8,7 @@ Some of what the dashboard keeps is not for the whole family: a parent's own cal
 - **A child who has signed in** sees what is for everyone and what names them: by their PIN, or at the wall by tapping their face when they have no PIN (`POST /session/face`, `docs/api.md` section 3). A tapped face proves nothing about who is standing there, so until that child has a PIN, what is shown to them alone is tidiness, not secrecy. Kid lock stops a tapped face from changing things, but face sign-in still works on a locked wall, so only giving each kid a PIN closes it for reading.
 - **The wall with nobody signed in**, and any other token, sees only what is for everyone. It is the screen a visitor reads.
 
-Who a thing is for is the nearest rule above it. A module lists its things as a tree (`home.Thing`, each with the `Parent` it is in), and a rule is one of three answers kept under a thing's id: `everyone`, `people` (the children named) or `parents`. To decide about a thing, look for a rule on it, then on the thing it is in, and so on up. With no rule anywhere above it, the thing's own `Open` says: true for the whole family, false for the parents alone.
+Who a thing is for is the nearest rule above it, unless a rule above that is locked (below). A module lists its things as a tree (`home.Thing`, each with the `Parent` it is in), and a rule is one of three answers kept under a thing's id: `everyone`, `people` (the children named) or `parents`. To decide about a thing, look for a rule on it, then on the thing it is in, and so on up. With no rule anywhere above it, the thing's own `Open` says: true for the whole family, false for the parents alone.
 
 `GET /visibility` says what is in force and does not leave it to the screen: each thing carries its own `rule` (if any), its `effective` audience and, when a rule above decides, `inheritedFrom`. `kit.Resolve` is the one function behind that and `Sight.Can`. A `PUT` always writes the rule it is given, even one equal to what is inherited, which is how a parent pins a child; `DELETE` goes back to inheriting.
 
@@ -41,7 +41,34 @@ So a rule on "Calendars" covers every calendar with none of its own, and a rule 
 
 3. **Test it.** Give the thing to one child and read it as the wall, as that child, as another child and as a parent (`internal/calendar/calendar_test.go`, `internal/money/read_test.go`).
 
-A module never reads `visibility_rules` and never writes this rule again.
+A module never reads `visibility_rules` and never writes this rule again. The one rule it may ask for is a new thing's audience, through `kit.Show` (below).
+
+## A thing's audience as it is made
+
+A module that makes a thing which must start narrower than where it is (a goal made from Money's offer is for the parents and nobody else) says so with `kit.Show`, inside the transaction that writes the thing's row. It is the one way a module writes a rule, and it writes it through the platform:
+
+```go
+err = s.deps.DB.InTx(ctx, func(tx store.Tx) error {
+    row, err = createGoal(ctx, tx, made, now)
+    if err != nil {
+        return err
+    }
+    return kit.Show(ctx, tx, kit.LockedToParents(), true, goalThing(row.ID), containerThing(row.ContainerID))
+})
+```
+
+- **Same transaction.** The rule commits or rolls back with the row: a failed create leaves no rule, and the thing is never there for a moment for more people than asked. A reader whose `Sight` was read just before the create cannot be shown it by the rule above it either: `Can` reads the rules on a thing's chain again the first time it is asked about a thing it has no rule for, and the row it is asking about was read after that rule committed.
+- **Its own thing.** The thing's id must start with the id of the module whose write this is. The platform knows that, not the module; another module's thing, or a call outside a write, is `kit.ErrNotYours`, a 500 that names nothing. A test reads every call in the modules' source and checks the id where the source says it.
+- **Narrower, and only at creation.** `kit.ParentsOnly()`, `kit.LockedToParents()` and `kit.OnlyPeople(ids...)` write a rule; `kit.Everyone()` writes none, so the thing inherits. The people named must be in the family now ("One of those people is not in the family.") and able to see what the thing is in ("Those people cannot see where this goes."), both 422. Who can see what it is in is worked out from the `open` and chain the module hands Show, so they must be exactly what its own reads ask `Sight.Can`: a module that passed `open` true for a thing closed by default could name a child its reads would never show it to. Under a locked thing only the parents get through. A thing that already has a rule is refused: Show never replaces a parent's rule.
+- **Then a parent's.** After it is made, the thing's rule is a parent's to change in Admin like any other, with one exception: a **locked** rule (`kit.LockedToParents()`) is for the parents for good, and so is everything in the thing.
+  - `PUT /visibility/{thing}` with anything but `parents`, on the locked thing or on anything in it, answers 409 "This is for the parents only and cannot be opened", whoever the parent or admin token. The route knows what a thing is in from the modules' `home.Visibles` lists, the same chain `GET /visibility` resolves.
+  - `DELETE` of the locked rule answers the same 409. `DELETE` of a rule on something in it is allowed: that thing falls back to the lock.
+  - The lock is held where every answer is decided, not only at the route: `kit.Resolve`, behind `Sight.Can` and `GET /visibility`, gives the parents alone to everything under a locked rule, whatever a nearer rule says. A rule written before the lock, or one the route could not see (its module was off), never opens anything under it.
+  - No route unlocks a rule. `GET /visibility` marks it `isLocked`, and a thing under it says `inheritedFrom` the locked thing even when it has a rule of its own.
+  - A rule on something the locked thing is in never reaches it, because its own rule is nearer.
+- **Whoever may make it.** Any caller the operation lets make the thing may ask, a child included: keeping something for the parents as it is made shows nobody anything. Whether a child may make it at all is the module's own rule.
+- **Gone with the thing.** The module calls `kit.Forget` in the transaction that deletes the thing's row, which drops its rule, locked or not. A rule left on an id nothing uses shows nothing to anyone. If such an id were used again, `kit.Show` would refuse to make the new thing (the id already has a rule), so the create fails and nothing is shown to anyone.
+- **In the log.** What Show wrote is a fact on the write's own line in the log ("shown: goals.goal.12 to parents (locked)"), next to the answer the write got.
 
 ## Pages
 
@@ -65,6 +92,8 @@ A parent's own face in the dock is a second way in: it opens a PIN pad titled wi
 
 A notice has an audience: everyone, or parents only (`kit.ForParents()` when a service raises it). It does not point at a `home.Thing` and `kit.Sees` is not asked; the reader test is the same one, `auth.Principal.Parent()`. The rule is the page's rule: the server never sends a reader a notice they may not see, and a screen never hides what the server sent. The list, the counts the web works out from it, the clear by id (a 404 for a parents-only notice, like an unknown id), the clear by type and subject (everyone's only, still a 204) and the live stream all follow it, and the stream decides at each parents-only event by whoever is signed in on that screen then, not when it opened. A widget never filters by audience. `docs/api.md`, Notices, has the details.
 
+A notice about a thing goes to exactly who may see the thing, or fewer, never wider. Calendar's time-to-leave alert is the case there is: it is for everyone when the wall with nobody signed in may see the event's calendar, and for the parents when the calendar is for anything narrower, named people included, who are then not told (`docs/api.md`, Calendar).
+
 ## What is under it today
 
 | Thing | Listed in Admin | Held by the server |
@@ -72,14 +101,18 @@ A notice has an audience: everyone, or parents only (`kit.ForParents()` when a s
 | Calendars, and each calendar on the wall | Yes | Yes: the calendar's events are left out of every read |
 | The budget: its groups and categories | Yes | Yes: `GET /money/budget` sends a reader only the categories they may see (a child: what is for everyone and what names them, never less than the wall), with `isMoreForParents` when one was left out, and that one answer is what the Money tiles draw and what a tile or a goal can be linked to |
 | Transactions and bills (`money.ledger`) | Yes | Yes: `GET /money/coming` and `GET /money/review` send a reader who may not see it no items and no counts at all, never an empty list or zeros, with `isMoreForParents` |
+| Money in and out (`money.flow`) | Yes | Yes: `GET /money/budget` carries `flow` only for a reader a parent has given it, and no `flow` member at all for anyone else |
 | Accounts | Yes | Nothing to hold yet: no endpoint reads an account out, because no screen shows one |
 | The pages of every module that can be switched off | Yes | Yes: `GET /modules` sends a reader only their pages, and the dock and the router are built from it |
 | The star race in Chores (`chores.race`), and each person in it (`chores.race.<id>`) | Yes | Only the race: `GET /chores` leaves a person's weekly totals, change on last week, places, who is just ahead (`behindNext`, which also never names a person the reader may not see) and four weeks out for a reader who may not see them, and out of the family's total, the places and last week's winner. Not their jobs: the jobs, each job's stars, what is done, `leftStars`, `leftToday`, `canTick`, `GET /stars` and `GET /todos` are the family's and are always sent |
 | Goals: all of them, each container, and each goal (one thing for a goal and every goal that does it again) | Yes | Yes: every Goals read leaves out what its reader may not see, one asked for by id is a 404, a list says only that there is more for the parents, and a goal's path stops below the nearest container its reader may not see |
+| A parent's training in Fitness (`fitness.people`, and each active parent `fitness.person.<id>`) | Yes | Yes: closed until a parent opens it. A reader who may not see a person is sent nothing of them: the week, the history, the strength list and one workout by id leave them out (404 by id), their goal offers are parents only, and the line a workout puts in their log follows the same thing |
 
 Money's page starts closed. A child signed in as themselves has their own screen at it, a thing of its own, `money.page.kid` ("A child's own Money screen"), under `money.page` and open: with no rule they are sent `/money` in `GET /modules` and answered `GET /money/kid`, and the nearest rule decides, so a parent who sets the page or that screen to the parents, or to other people, takes it from them in both places. The parents' board and the budget stay closed to them. Every other page starts open. Everything in Goals starts open: no type, module or unit makes a goal the parents' alone, only a rule a parent sets.
 
 The budget is closed until a parent opens it: with no rule, the wall and the children are sent none of it. A category is sent as a share (percent of its limit used, percent of the way to its target), and an amount only to a parent: a parent signed in by PIN at the wall (until the PIN runs out), through the proxy, or a token with the admin scope. The family view, a locked wall with nobody on it, a child and any other token are sent shares and nothing else, and the amounts are not in their JSON at all: the server never puts them there, and no visibility rule can open them. The same answer carries five more shapes, each over the categories the reader may see and no others: `spending` (each day of the month as a share of the busiest day), `savings` (the pots, month by month, as a share of the highest month and of their targets, with `neededOfTarget`, the share each month had to hold to be on time for the dates they are due), `went` (each limit's share of the month's spending, with `lastMonthPercent` beside it, left out when nothing was spent last month), `goals` (each pot with a target: `due`, `forecast` and `lateMonths`, and what a month adds against what a month needs, as `addsPercent` and `needsPercent` of the target) and `biggestDays` (the five days that cost the most this month and the categories each went on). A goal's due date is the month its "balance by a date" target names in the budget app; a goal with none has no `due`, `lateMonths` or `needsPercent`. For a parent each of them also carries its money in whole cents: `amounts` on a category, a group and the whole budget (`spentCents` and `limitCents` for a limit, `savedCents` and `targetCents` for a pot), `spentCents` on a day of `spending` and on a day of `biggestDays`, `savedCents`, `targetCents` and `neededCents` on a month of `savings`, and `addsCents` and `needsCents` on a goal. When a parent's PIN runs out the next read is shares only; the shell fetches again when it ends (`useSessionEnds`).
+
+Money in against money out (`flow` on the same answer) is a thing of its own, `money.flow`, at the top level beside Transactions and bills and not under the budget, because a share of the family's income says more than any category does: a parent who gives someone the whole budget has not given them this. With no rule only the parents are sent it; a reader it is not given gets no `flow` member at all. Its share (`inOutPercent`) goes to whoever it is given; its amounts (`inCents`, `outCents`) only to a parent, whatever the rule. No reader but a parent is sent any amount in cents anywhere in Money, so nobody else holds a number to work income out from the share.
 
 A number a tile is linked to follows the same answer. The frontend has no "parents only" switch for one: a tile can be linked to any number its reader is sent, and shows what was typed in to a reader who is not sent it (`docs/widgets.md`).
 
@@ -106,4 +139,3 @@ Who sees something is this document. Who arranges a board is a second, smaller r
 - **Widgets.** A page and a dock entry are things; a kind of widget is not. A widget that is for the parents is still `isParentsOnly`, which only decides where the gallery offers it. What it shows is safe either way, because its data is the server's answer to its reader.
 - **A page asked for directly.** The server sends the same app to every address, and the app then draws "Page not found" for a page its reader was not sent. The address is not refused before the app loads, so the browser's address bar still shows it.
 - **A screen that was never enrolled.** It is nobody, and every read refuses it. It is drawn with every page and none of their contents, as it was before.
-- **Tiles that are still samples.** What the family asked to buy, what was decided, the monthly check-in and the money goals are kept in the browser, not on the server, so nothing holds them back from a reader: a child a parent opens the Money page to sees those tiles, with their sample rows and their buttons, beside the one category they were given. Each needs its own endpoint that asks `kit.Sees` before the Money page is opened to anyone but the parents. Issue #18 holds that work, with the accounts endpoint.

@@ -1,0 +1,133 @@
+package wire
+
+// Fitness keeps distances in hundredths of a mile and weights in tenths of a
+// pound, as whole numbers, and times in seconds. A pace is seconds per mile.
+
+// FitnessPlanDay is one session a person plans for a day of every week.
+// weekday is 1 for Monday to 7 for Sunday.
+type FitnessPlanDay struct {
+	Weekday int    `json:"weekday" minimum:"1" maximum:"7"`
+	Kind    string `json:"kind" enum:"run,lift" tstype:"'run' | 'lift'"`
+}
+
+// FitnessWorkout is one run or lift as a list and a day's cell show it.
+// hundredthMiles, seconds and paceSeconds are sent for a run;
+// liftCount and tenthPoundsLifted for a lift (the weight of every set times
+// its reps).
+type FitnessWorkout struct {
+	ID                int64  `json:"id" minimum:"1"`
+	PersonID          int64  `json:"personId" minimum:"1"`
+	Day               string `json:"day" doc:"YYYY-MM-DD."`
+	Kind              string `json:"kind" enum:"run,lift" tstype:"'run' | 'lift'"`
+	Title             string `json:"title" doc:"What the person called it. Empty when they did not."`
+	HundredthMiles    *int   `json:"hundredthMiles,omitempty"`
+	Seconds           *int   `json:"seconds,omitempty"`
+	PaceSeconds       *int   `json:"paceSeconds,omitempty" doc:"Seconds per mile, for a run."`
+	LiftCount         *int   `json:"liftCount,omitempty"`
+	TenthPoundsLifted *int64 `json:"tenthPoundsLifted,omitempty"`
+}
+
+// FitnessSet is one set of a lift: how many reps at what weight.
+type FitnessSet struct {
+	Reps       int `json:"reps" minimum:"1" maximum:"100"`
+	TenthPound int `json:"tenthPounds" minimum:"0" maximum:"30000" doc:"The weight in tenths of a pound; 0 for body weight."`
+}
+
+// FitnessLift is one exercise of a lift workout and its sets, in order.
+type FitnessLift struct {
+	Name string       `json:"name" minLength:"1" maxLength:"40"`
+	Sets []FitnessSet `json:"sets" minItems:"1" maxItems:"20"`
+}
+
+// FitnessWorkoutDetail is one workout whole: a run's miles one by one and a
+// lift's sets.
+type FitnessWorkoutDetail struct {
+	Workout FitnessWorkout `json:"workout"`
+	Splits  []int          `json:"splits" doc:"Seconds for each whole mile of a run, in order. Empty for a lift or a run with none kept."`
+	Lifts   []FitnessLift  `json:"lifts" doc:"The exercises of a lift, in order. Empty for a run."`
+}
+
+// FitnessWorkoutInput logs a run or a lift. A run needs hundredthMiles and
+// seconds and may have splits; a lift needs lifts and nothing of a run.
+type FitnessWorkoutInput struct {
+	PersonID       int64         `json:"personId" minimum:"1"`
+	Day            string        `json:"day" doc:"YYYY-MM-DD, today or an earlier day."`
+	Kind           string        `json:"kind" enum:"run,lift" tstype:"'run' | 'lift'"`
+	Title          string        `json:"title,omitempty" maxLength:"60"`
+	HundredthMiles int           `json:"hundredthMiles,omitempty" minimum:"0" maximum:"10000"`
+	Seconds        int           `json:"seconds,omitempty" minimum:"0" maximum:"172800"`
+	Splits         []int         `json:"splits,omitempty" maxItems:"100" doc:"Seconds for each whole mile, in order, each from 1 to 7200, and no more than one for each started mile."`
+	Lifts          []FitnessLift `json:"lifts,omitempty" maxItems:"20"`
+}
+
+// FitnessPlanInput replaces a person's plan whole.
+type FitnessPlanInput struct {
+	Days []FitnessPlanDay `json:"days" maxItems:"14"`
+}
+
+// FitnessPlan is a person's plan.
+type FitnessPlan struct {
+	PersonID int64            `json:"personId" minimum:"1"`
+	Days     []FitnessPlanDay `json:"days"`
+}
+
+// FitnessDay is one day of a week: what is planned for it and what was done.
+// A screen draws a planned kind with a workout of its kind as done, one
+// without as still to do, and a day with neither as nothing planned.
+type FitnessDay struct {
+	Day      string           `json:"day" doc:"YYYY-MM-DD."`
+	IsToday  bool             `json:"isToday"`
+	Planned  []string         `json:"planned" doc:"The kinds planned for this day: run, lift."`
+	Workouts []FitnessWorkout `json:"workouts"`
+}
+
+// FitnessLastWeek is how the week before went: one number.
+type FitnessLastWeek struct {
+	Planned int `json:"planned"`
+	Done    int `json:"done"`
+}
+
+// FitnessPerson is one person's week. planned is how many sessions the plan
+// has for the week and done how many of them were met: a session is met by
+// any workout of its kind that week, and extras do not raise it. In a rest
+// week (planned is 0) isOnPace is false and the screen says "Rest week".
+type FitnessPerson struct {
+	PersonID       int64            `json:"personId" minimum:"1"`
+	Plan           []FitnessPlanDay `json:"plan"`
+	Days           []FitnessDay     `json:"days" minItems:"7" maxItems:"7" doc:"Monday to Sunday."`
+	Planned        int              `json:"planned"`
+	Done           int              `json:"done"`
+	IsRestWeek     bool             `json:"isRestWeek"`
+	IsOnPace       bool             `json:"isOnPace" doc:"Done is at least the plan's share of the week to date: done times 7 is at least planned times today's weekday number."`
+	HundredthMiles int              `json:"hundredthMiles" doc:"Miles run this week."`
+	LastWeek       FitnessLastWeek  `json:"lastWeek"`
+}
+
+// FitnessWeek is each person's week, for the parents the reader may see.
+// isKept says there is more for the parents.
+type FitnessWeek struct {
+	WeekOf string          `json:"weekOf" doc:"The Monday, YYYY-MM-DD."`
+	People []FitnessPerson `json:"people"`
+	IsKept bool            `json:"isKept"`
+}
+
+// FitnessWorkouts is a list of workouts, newest first.
+type FitnessWorkouts struct {
+	Workouts []FitnessWorkout `json:"workouts"`
+	IsKept   bool             `json:"isKept"`
+}
+
+// FitnessStrength is the best and the latest weight of one lift for a person.
+type FitnessStrength struct {
+	PersonID       int64  `json:"personId" minimum:"1"`
+	Lift           string `json:"lift"`
+	BestTenthPound int    `json:"bestTenthPounds"`
+	LastTenthPound int    `json:"lastTenthPounds" doc:"The heaviest set of the latest day the lift was done."`
+	LastDay        string `json:"lastDay" doc:"YYYY-MM-DD."`
+}
+
+// FitnessStrengthList is every lift a reader may see.
+type FitnessStrengthList struct {
+	Lifts  []FitnessStrength `json:"lifts"`
+	IsKept bool              `json:"isKept"`
+}
