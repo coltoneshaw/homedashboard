@@ -117,22 +117,22 @@ func TestLocalTimes(t *testing.T) {
 func TestTimeOfDay(t *testing.T) {
 	t.Parallel()
 	cases := []struct {
-		in, label string
-		minutes   int
+		in, label, spoken string
+		minutes           int
 	}{
-		{"18:00", "6:00", 1080},
-		{"09:00", "9:00", 540},
-		{"00:15", "12:15", 15},
-		{"12:30", "12:30", 750},
-		{"17:30", "5:30", 1050},
+		{"18:00", "6:00", "6 pm", 1080},
+		{"09:00", "9:00", "9 am", 540},
+		{"00:15", "12:15", "12:15 am", 15},
+		{"12:30", "12:30", "12:30 pm", 750},
+		{"17:30", "5:30", "5:30 pm", 1050},
 	}
 	for _, tc := range cases {
 		tod, err := ParseTimeOfDay(tc.in)
 		if err != nil {
 			t.Fatal(err)
 		}
-		if tod.String() != tc.in || tod.Label() != tc.label || tod.Minutes() != tc.minutes {
-			t.Errorf("%s: got %s / %s / %d", tc.in, tod, tod.Label(), tod.Minutes())
+		if tod.String() != tc.in || tod.Label() != tc.label || tod.Spoken() != tc.spoken || tod.Minutes() != tc.minutes {
+			t.Errorf("%s: got %s / %s / %s / %d", tc.in, tod, tod.Label(), tod.Spoken(), tod.Minutes())
 		}
 	}
 	for _, bad := range []string{"", "6:00", "24:00", "12:60", "12-30", "ab:cd"} {
