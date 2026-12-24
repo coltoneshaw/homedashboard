@@ -86,7 +86,12 @@ function withoutAmounts(value: unknown): unknown {
   if (value && typeof value === 'object') {
     return Object.fromEntries(
       Object.entries(value)
-        .filter(([key]) => !['amounts', 'spentCents', 'savedCents', 'targetCents'].includes(key))
+        .filter(
+          ([key]) =>
+            !['amounts', 'spentCents', 'savedCents', 'targetCents', 'inCents', 'outCents'].includes(
+              key,
+            ),
+        )
         .map(([key, inner]) => [key, withoutAmounts(inner)]),
     );
   }
