@@ -117,7 +117,6 @@ describe('Screen and the notices', () => {
   ])('shows the server number once on $name', async ({ left, notice: hasNotice, shows }) => {
     const person = { initial: 'A', role: 'kid', sortOrder: 1, hasPin: false } as const;
     stubApi({
-      'GET /people': () => personList(),
       'GET /modules': () => ({ modules: [] }),
       'GET /notices': () => ({
         notices: hasNotice
