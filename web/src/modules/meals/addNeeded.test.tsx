@@ -27,6 +27,7 @@ Opens the sheet of today's dinner and then "Add what we need". Returns the bodie
 */
 async function openChoice(answer: Stubs['POST /meals/groceries/from-recipe'], servings?: number) {
   const sent: AddMealRecipeToList[] = [];
+  const reads: number[] = [];
   renderModule(mealsModule, {
     at: '/meals',
     api: {
@@ -35,6 +36,7 @@ async function openChoice(answer: Stubs['POST /meals/groceries/from-recipe'], se
       }),
       // The server scales when it is asked for servings, and gives the recipe as written when not.
       'GET /meals/recipes/{id}': ({ query }) => {
+        reads.push(1);
         const asked = Number(query.get('servings') ?? 0);
         return asked === 0 || asked === recipe.baseServings
           ? recipe
@@ -63,7 +65,7 @@ async function openChoice(answer: Stubs['POST /meals/groceries/from-recipe'], se
   await userEvent.click(await screen.findByRole('button', { name: 'Open Pasta bake' }));
   await userEvent.click(await screen.findByRole('button', { name: 'Add what we need' }));
   const choice = await screen.findByRole('dialog', { name: 'Add what we need' });
-  return { sent, choice };
+  return { sent, choice, reads };
 }
 
 const added = () => ({
@@ -84,7 +86,7 @@ describe('Add what we need', () => {
       await userEvent.click(within(choice).getByRole('checkbox', { name: label }));
     }
     await userEvent.click(within(choice).getByRole('button', { name: 'Add to groceries' }));
-    expect(await within(choice).findByText('2 items added')).toBeVisible();
+    expect(await within(choice).findByText('On the list now')).toBeVisible();
     expect(within(choice).getByText('Pizza dough')).toBeVisible();
     // The amount is the list's, so a combined total shows.
     expect(within(choice).getByText('4 cups')).toBeVisible();
@@ -111,6 +113,23 @@ describe('Add what we need', () => {
     await userEvent.click(within(choice).getByRole('button', { name: 'Add to groceries' }));
     expect(await within(choice).findByText(sentence)).toBeVisible();
     expect(within(choice).getByRole('button', { name: 'Add to groceries' })).toBeEnabled();
+    expect(within(choice).queryByRole('button', { name: 'Reload' }) !== null).toBe(status === 409);
+  });
+
+  it('reads the recipe again and clears the ticks on Reload', async () => {
+    const { choice, reads } = await openChoice(() =>
+      refuse(409, 'This recipe changed. Reload it and pick again.'),
+    );
+    await userEvent.click(within(choice).getByRole('checkbox', { name: 'salt, to taste' }));
+    await userEvent.click(within(choice).getByRole('button', { name: 'Add to groceries' }));
+    const reload = await within(choice).findByRole('button', { name: 'Reload' });
+    const before = reads.length;
+    await userEvent.click(reload);
+    await waitFor(() => {
+      expect(reads.length).toBeGreaterThan(before);
+    });
+    expect(within(choice).queryByText('This recipe changed. Reload it and pick again.')).toBeNull();
+    expect(within(choice).getByRole('checkbox', { name: 'salt, to taste' })).toBeChecked();
   });
 
   it('sends once when tapped twice', async () => {
@@ -121,7 +140,7 @@ describe('Add what we need', () => {
       return added();
     });
     await userEvent.dblClick(within(choice).getByRole('button', { name: 'Add to groceries' }));
-    expect(await within(choice).findByText('2 items added')).toBeVisible();
+    expect(await within(choice).findByText('On the list now')).toBeVisible();
     await waitFor(() => {
       expect(sent).toHaveLength(1);
     });

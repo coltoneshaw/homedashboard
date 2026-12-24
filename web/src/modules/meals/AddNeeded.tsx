@@ -1,6 +1,7 @@
 import { Group, Stack } from '@mantine/core';
-import { useRef, useState } from 'react';
+import { useState } from 'react';
 import { Button, Callout, Dialog, Notice, Text, TickRow } from '@/shared/ds';
+import { ApiError } from '@/lib/api';
 import type { MealRecipeAdded } from '@/lib/wire';
 import { ingredientRow } from './ingredientWords';
 import { useAddFromRecipe } from './useGroceries';
@@ -21,15 +22,14 @@ interface AddNeededProperties {
 }
 
 /**
-What the server did, in its words: each list item the add made or grew, with the
-amount as the list now has it, so a combined total shows. Any line it added as
+What the add left on the list: each item it made or grew, with the amount as the
+list now has it, so a combined total shows. Any line it added as
 written follows.
 */
 function Done({ added }: { added: MealRecipeAdded }) {
-  const count = added.items.length;
   return (
     <Stack gap="xs">
-      <Text kind="strong">{`${count} ${count === 1 ? 'item' : 'items'} added`}</Text>
+      <Text kind="strong">On the list now</Text>
       {added.items.map((item) => (
         <Group key={item.id} justify="space-between" wrap="nowrap">
           <Text>{item.name}</Text>
@@ -57,8 +57,6 @@ export function AddNeeded({ opened, onClose, recipeId, date, shownServings }: Ad
   const recipe = own.isPlaceholderData ? undefined : own.data;
   const [unticked, setUnticked] = useState<ReadonlySet<number>>(new Set());
   const [added, setAdded] = useState<MealRecipeAdded>();
-  // A second tap before the first answer is not sent: pending state reaches the screen a beat late.
-  const sending = useRef(false);
   const lines = (recipe?.ingredients ?? []).map((item) => ({
     ...ingredientRow(item),
     id: item.id,
@@ -71,21 +69,21 @@ export function AddNeeded({ opened, onClose, recipeId, date, shownServings }: Ad
     setAdded(undefined);
     onClose();
   };
+  // The recipe changed under the dialog: read it again and pick again from the new lines.
+  const reload = () => {
+    add.reset();
+    setUnticked(new Set());
+    void own.refetch();
+  };
   const send = () => {
-    if (sending.current || ticked.length === 0) return;
-    sending.current = true;
+    if (ticked.length === 0) return;
     add.mutate(
       {
         recipeId,
         date,
         ...(ticked.length < lines.length && { ingredientIds: ticked.map((line) => line.id) }),
       },
-      {
-        onSuccess: setAdded,
-        onSettled: () => {
-          sending.current = false;
-        },
-      },
+      { onSuccess: setAdded },
     );
   };
   return (
@@ -124,6 +122,11 @@ export function AddNeeded({ opened, onClose, recipeId, date, shownServings }: Ad
             ))}
           </Stack>
           {add.error ? <Callout kind="error" title={add.error.message} /> : null}
+          {add.error instanceof ApiError && add.error.status === 409 ? (
+            <Button kind="quiet" onClick={reload}>
+              Reload
+            </Button>
+          ) : null}
           <Group>
             <Button onClick={send} disabled={ticked.length === 0 || add.isPending}>
               Add to groceries

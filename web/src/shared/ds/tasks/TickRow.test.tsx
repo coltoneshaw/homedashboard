@@ -56,4 +56,13 @@ describe('TickRow', () => {
     expect('choice' in row.dataset).toBe(isChoice);
     expect(row.matches('[data-checked]:not([data-choice])')).toBe(isStruck);
   });
+
+  it('a choice row is ticked and unticked with the space key', async () => {
+    const onChange = vi.fn();
+    renderUi(<TickRow label="Penne" isDone isChoice onChange={onChange} />);
+    await userEvent.tab();
+    expect(screen.getByRole('checkbox', { name: 'Penne' })).toHaveFocus();
+    await userEvent.keyboard(' ');
+    expect(onChange).toHaveBeenCalledWith(false);
+  });
 });
