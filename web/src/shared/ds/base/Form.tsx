@@ -1,4 +1,5 @@
 import {
+  Autocomplete,
   Box,
   ColorInput,
   ColorSwatch,
@@ -118,6 +119,14 @@ interface ChoiceField<Values> extends Shown<Values> {
   options:
     | readonly (string | { value: string; label: string })[]
     | ((draft: Values) => readonly (string | { value: string; label: string })[]);
+  /**
+  The options are suggestions and any typed name can be held (pick Squat, or type "Landmine
+  press"). A typed name is trimmed, kept to `maxLength`, and when it matches an option apart from
+  its case it becomes that option, so "squat" is Squat and not a second lift. Typed, the held
+  value is the name as a string.
+  */
+  isOpenEnded?: boolean;
+  maxLength?: number;
 }
 
 interface NumberField<Values> extends Shown<Values> {
@@ -153,6 +162,12 @@ interface AmountField<Values> extends Shown<Values> {
   */
   unit?: string;
   /**
+  A word drawn in place of nothing and of 0 while the box is not being typed in: "Body" for a lift
+  with no weight added. Typing a number replaces it. What is held does not change: `""` for empty,
+  `"0"` for a typed 0, and the screen reads the two as it needs.
+  */
+  zeroLabel?: string;
+  /**
   Shown number times `scale` is what the draft holds: 10 for a weight kept in tenths of a pound
   (250 lb is held as "2500"), 100 for miles in hundredths. A power of ten; default 1. The person
   never sees the scaled number, and decimals are typed up to what the scale holds.
@@ -184,6 +199,23 @@ seconds can follow the row's own choice.
 type InSet<Field, Row> = Field extends unknown
   ? Omit<Field, 'isShown'> & { isShown?: (set: SetRow, row: Row) => boolean }
   : never;
+
+interface FigureField<Values> extends Shown<Values> {
+  /**
+  A figure the form works out and shows, not an input: "Pace 9:01 per mile" beside a time. It
+  holds nothing in the draft and is read as plain text. Left out while `value` gives nothing.
+  */
+  kind: 'figure';
+  /**
+  Names the figure for the form (not a draft key).
+  */
+  key: string;
+  label: string;
+  /**
+  The words to show, from the values of the form (or of the row, in a group row).
+  */
+  value: (values: Values) => string | undefined;
+}
 
 interface SetsField<Values> extends Shown<Values> {
   /**
@@ -300,6 +332,7 @@ type RowField<Row> =
   | ChoiceField<Row>
   | AmountField<Row>
   | DurationField<Row>
+  | FigureField<Row>
   | SetsField<Row>;
 
 interface GroupBase<Values> extends Shown<Values> {
@@ -351,6 +384,11 @@ type GroupFieldFor<Values> = {
         What a new row starts with: every key of the row, empty.
         */
         blank: RowOf<Values[Key]>;
+        /**
+        A quiet line under a row's fields, from the row: "Last 5 x 5 at 245". The caller works it
+        out (from what it has fetched); the form never fetches. Nothing is drawn for undefined.
+        */
+        note?: (row: RowOf<Values[Key]>) => string | undefined;
       }
     : never;
 }[keyof Values & string];
@@ -363,6 +401,7 @@ A group as the form draws it, once its row is no longer a type parameter.
 interface GroupSpec extends GroupBase<GroupRow> {
   fields: readonly FormField<GroupRow>[];
   blank: GroupRow;
+  note?: (row: GroupRow) => string | undefined;
 }
 
 // What each arrow key does in a radio group: back or forward one.
@@ -387,6 +426,7 @@ export type FormField<Values> =
   | NumberField<Values>
   | AmountField<Values>
   | DurationField<Values>
+  | FigureField<Values>
   | SetsField<Values>
   | SwitchField<Values>
   | PeopleField<Values>
@@ -501,7 +541,8 @@ function problemWith<Values>(
       return isWrong ? `Check each ${spec.rowName}` : undefined;
     }
     case 'select':
-    case 'switch': {
+    case 'switch':
+    case 'figure': {
       return undefined;
     }
   }
@@ -624,6 +665,13 @@ function DurationInput({ field, words, error, write, ariaLabel }: DurationInputP
   );
 }
 
+/**
+Nothing, or a zero: what a word for zero stands in for.
+*/
+function isZeroLike(held: string): boolean {
+  return held === '' || Number(held) === 0;
+}
+
 // Said at an amount when a pasted number has a comma that could be a thousands mark or a point.
 const COMMA_REFUSAL = 'Use a point for a decimal: 1.25';
 
@@ -657,7 +705,9 @@ An optional number, shown as the person thinks of it (250 lb) and held as the wi
 function AmountInput({ field, words, error, write, ariaLabel }: AmountInputProperties) {
   const { scale = 1 } = field;
   const decimals = Math.round(Math.log10(scale));
-  const [typed, setTyped] = useState<string | number>(() => amountShownOf(words, scale));
+  const [typed, setTyped] = useState<string | number>(() =>
+    field.zeroLabel !== undefined && isZeroLike(words) ? '' : amountShownOf(words, scale),
+  );
   const [refusal, setRefusal] = useState('');
   const box = useRef<HTMLDivElement>(null);
   // A native listener: the paste has to be stopped before the number box reads it.
@@ -676,7 +726,10 @@ function AmountInput({ field, words, error, write, ariaLabel }: AmountInputPrope
       around.removeEventListener('paste', refuse, { capture: true });
     };
   }, []);
-  const shown = heldOf(typed, scale) === words ? typed : amountShownOf(words, scale);
+  const shownTyped = heldOf(typed, scale) === words ? typed : amountShownOf(words, scale);
+  // A word for zero stands in for nothing and for 0 until a number is typed over it.
+  const isWord = field.zeroLabel !== undefined && isZeroLike(words) && typed === '';
+  const shown = isWord ? '' : shownTyped;
   return (
     <div ref={box}>
       <NumberInput
@@ -694,6 +747,11 @@ function AmountInput({ field, words, error, write, ariaLabel }: AmountInputPrope
         clampBehavior="none"
         value={shown}
         error={refusal === '' ? error : refusal}
+        {...(isWord && { placeholder: field.zeroLabel })}
+        onBlur={() => {
+          // Left at nothing or 0, the word comes back.
+          if (field.zeroLabel !== undefined && isZeroLike(words)) setTyped('');
+        }}
         {...(field.unit !== undefined &&
           ariaLabel === undefined && {
             rightSection: (
@@ -741,6 +799,23 @@ function SetsInput({ field, row, value, hasProblem, write }: SetsInputProperties
         : `[data-set-at="${String(goTo.target)}"] :is(input, select, textarea)`;
     box.current?.querySelector<HTMLElement>(where)?.focus();
   }, [goTo]);
+  // What starts() last gave: sets still equal to it are untouched, and follow the row when it
+  // changes (Sets, Reps or Weight); a set the person has edited is left alone.
+  const given = useRef<string | undefined>(undefined);
+  const wanted = JSON.stringify(field.starts?.(row).slice(0, field.max) ?? []);
+  const held = JSON.stringify(sets);
+  useEffect(() => {
+    if (!isOpen || field.starts === undefined) return;
+    // Sets that were not what starts() gives when first seen (saved and edited) count as edited.
+    given.current ??= held === wanted ? held : 'edited';
+    const isUntouched = given.current === held;
+    if (isUntouched && held !== wanted) {
+      given.current = wanted;
+      write(JSON.parse(wanted) as SetRow[]);
+    } else if (!isUntouched && held === wanted) {
+      given.current = held;
+    }
+  }, [isOpen, field, wanted, held, write]);
   const name = field.rowName.charAt(0).toUpperCase() + field.rowName.slice(1);
   if (!isOpen) {
     return (
@@ -905,6 +980,9 @@ function GroupInput({ field, value, hasProblem, write }: GroupInputProperties) {
             data-row-id={ids[index]}
             role="group"
             aria-label={`${name} ${String(index + 1)}`}
+            {...(field.note?.(row) !== undefined && {
+              'aria-describedby': `${noteId}-note-${String(ids[index])}`,
+            })}
             wrap="nowrap"
             align="flex-end"
             gap="sm"
@@ -956,6 +1034,11 @@ function GroupInput({ field, value, hasProblem, write }: GroupInputProperties) {
                     }}
                   />
                 ))}
+              {field.note?.(row) === undefined ? null : (
+                <Text id={`${noteId}-note-${String(ids[index])}`} size="sm" tone="quiet">
+                  {field.note(row)}
+                </Text>
+              )}
             </Stack>
             <IconButton
               kind="soft-danger"
@@ -1092,7 +1175,7 @@ function FieldInput<Values>({
   error,
   onChange,
 }: FieldInputProperties<Values>) {
-  const value: unknown = draft[field.key];
+  const value: unknown = (draft as Record<string, unknown>)[field.key];
   const words = typeof value === 'string' ? value : '';
   const write = (
     next:
@@ -1301,6 +1384,27 @@ function FieldInput<Values>({
     }
     case 'select': {
       const offered = typeof field.options === 'function' ? field.options(draft) : field.options;
+      if (field.isOpenEnded) {
+        const names = offered.map((option) => (typeof option === 'string' ? option : option.value));
+        return (
+          <Autocomplete
+            {...(ariaLabel === undefined
+              ? { label: field.label, ...(field.description && { description: field.description }) }
+              : { 'aria-label': ariaLabel })}
+            disabled={field.isDisabled === true}
+            data={names}
+            value={words}
+            error={error}
+            {...(field.maxLength !== undefined && { maxLength: field.maxLength })}
+            onChange={write}
+            // Left, a typed name is trimmed and, matching an option but for its case, becomes it.
+            onBlur={() => {
+              const typed = words.trim();
+              write(names.find((name) => name.toLowerCase() === typed.toLowerCase()) ?? typed);
+            }}
+          />
+        );
+      }
       if (field.isSearchable) {
         return (
           <Select
@@ -1362,6 +1466,18 @@ function FieldInput<Values>({
           write={write}
           {...(ariaLabel !== undefined && { ariaLabel })}
         />
+      );
+    }
+    case 'figure': {
+      const text = field.value(draft);
+      if (text === undefined) return null;
+      return (
+        <Stack gap={0}>
+          <Text size="sm" tone="quiet">
+            {field.label}
+          </Text>
+          <Text kind="strong">{text}</Text>
+        </Stack>
       );
     }
     case 'duration': {
@@ -1581,7 +1697,9 @@ export function Form<Values>({
   };
   const isInDialog = useIsInDialog();
   const asked = fields.filter((field) => field.isShown?.(value) ?? true);
-  const problems = asked.map((field) => problemWith(field, value[field.key], value));
+  const problems = asked.map((field) =>
+    problemWith(field, (value as Record<string, unknown>)[field.key], value),
+  );
   // Which fields are drawn beside the one before: a paired field opens a pair
   // unless it is itself the second of one.
   const seconds = new Set<number>();
