@@ -224,4 +224,58 @@ describe('BoardPages', () => {
       expect(current()).toHaveAccessibleName('Page 2 of 2');
     });
   });
+
+  // The rows settle after the first read (a tile grows, a row's height is
+  // worked out again): Savings moves up into a hole and Spending down past the
+  // page's foot. The marks follow, so the cut tile is not drawn.
+  it.each([
+    {
+      name: 'a tall tile pushed past the foot after the first read',
+      before: { Savings: 700, Spending: 300 },
+      after: { Savings: 300, Spending: 400 },
+      off: ['Spending'],
+    },
+    {
+      name: 'a tile moved below the page after the first read',
+      before: { Savings: 0, Spending: 300 },
+      after: { Savings: 0, Spending: 1300 },
+      off: ['Spending'],
+    },
+  ])('reads the whole tiles again when the rows settle: $name', ({ before, after, off }) => {
+    // Only what watches a tile or the grid hears it: the room itself keeps its size.
+    const watchers: { target: Element; fire: () => void }[] = [];
+    vi.stubGlobal(
+      'ResizeObserver',
+      class {
+        unobserve = vi.fn();
+        disconnect = vi.fn();
+        constructor(private readonly callback: () => void) {}
+        observe(target: Element) {
+          watchers.push({ target, fire: this.callback });
+        }
+      },
+    );
+    renderUi(
+      <Board
+        starts={[0, 300]}
+        tiles={[
+          { name: 'Savings', top: before.Savings, tall: 290 },
+          { name: 'Spending', top: before.Spending, tall: 290 },
+        ]}
+      />,
+    );
+    for (const [name, top] of Object.entries(after)) {
+      screen.getByText(name).dataset['at'] = String(top);
+    }
+    act(() => {
+      for (const { target, fire } of watchers) {
+        if (target instanceof HTMLElement && target.dataset['room'] === undefined) fire();
+      }
+    });
+    const hidden = ['Savings', 'Spending'].filter(
+      (name) => screen.getByText(name).dataset['off'] !== undefined,
+    );
+    expect(hidden).toEqual(off);
+    vi.unstubAllGlobals();
+  });
 });

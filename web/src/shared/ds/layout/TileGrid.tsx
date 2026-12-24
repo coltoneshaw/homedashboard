@@ -9,7 +9,7 @@ import {
   hasFreeCell,
   hasHoles,
   mostRows,
-  packRows,
+  packPlaces,
   pagesOf,
   px,
   rowsFor,
@@ -206,7 +206,7 @@ function FittedGrid({
   // top or the bottom of the room, not the top of each tile.
   const pages =
     fitted && measured
-      ? pagesOf(fitted.rests, fitted.height, measured, packRows(shapes, measured.columns))
+      ? pagesOf(fitted.rests, fitted.height, measured, packPlaces(shapes, measured.columns))
       : [0];
   const rests = isScrolling ? pages : (fitted?.rests ?? []);
   // Room to scroll the last page to the top: its tiles keep their size there.

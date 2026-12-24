@@ -4,6 +4,8 @@ import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import {
   mostRows,
+  packPlaces,
+  rowsShown,
   pagesOf,
   FIT_QUERY,
   hasHoles,
@@ -264,34 +266,54 @@ describe('the window a board fits into', () => {
   );
 });
 
+/**
+One-row tiles, one a row.
+*/
+function rowsOf(count: number) {
+  return Array.from({ length: count }, (_, row) => ({ row, rows: 1 }));
+}
+
 describe('the pages of a board that does not fit', () => {
   const room = { space: 640, columns: 4, gap: 12, unit: 188, cell: 300, least: 200 };
   it.each([
     {
       name: 'one row more than shows: two pages',
       rests: [0, 1, 2, 3],
-      height: 205,
-      total: 4,
+      places: rowsOf(4),
       pages: [0, 3],
     },
     {
       name: 'nine rows, three show: three pages',
       rests: [0, 1, 2, 3, 4, 5, 6, 7, 8],
-      height: 205,
-      total: 9,
+      places: rowsOf(9),
       pages: [0, 3, 6],
     },
-    // A tile on rows 3 and 4 would be cut by a page that starts at row 4: page 2 starts at row 3.
+    // A tile on rows 2 and 3 would be cut by a page that starts at row 3: page 2 starts at row 2.
     {
       name: 'a tall tile across the fold: page 2 starts with it',
       rests: [0, 1, 2, 4],
-      height: 205,
-      total: 5,
+      places: [
+        { row: 0, rows: 1 },
+        { row: 1, rows: 1 },
+        { row: 2, rows: 2 },
+        { row: 4, rows: 1 },
+      ],
       pages: [0, 2],
     },
-    { name: 'everything shows: one page', rests: [0], height: 205, total: 3, pages: [0] },
-  ])('$name', ({ rests, height, total, pages }) => {
-    expect(pagesOf(rests, height, room, total)).toEqual(pages);
+    // Rests on every row but a tile cut at row 1: page 2 may not jump to row 3.
+    {
+      name: 'never past the top of a tile not yet whole',
+      rests: [0, 1, 2, 3],
+      places: [
+        { row: 0, rows: 1 },
+        { row: 1, rows: 3 },
+        { row: 3, rows: 1 },
+      ],
+      pages: [0, 1],
+    },
+    { name: 'everything shows: one page', rests: [0], places: rowsOf(3), pages: [0] },
+  ])('$name', ({ rests, places, pages }) => {
+    expect(pagesOf(rests, 205, room, places)).toEqual(pages);
   });
 });
 
@@ -305,5 +327,50 @@ describe('the most rows a room shows', () => {
     { name: 'a room for less than one row still shows one', space: 100, rows: 1 },
   ])('$name', ({ space, rows }) => {
     expect(mostRows({ ...at, space })).toBe(rows);
+  });
+});
+
+// A parent may arrange a board in any order. Whatever the order, every tile
+// is whole on some page: no page start ever leaves a tile cut on all of them.
+describe('every tile is whole on some page, in any arrangement', () => {
+  const rooms = {
+    '1280x800': { space: 640, columns: 4, gap: 12, unit: 188, cell: 300, least: 200 },
+    '1024x768': { space: 592, columns: 4, gap: 12, unit: 188, cell: 230, least: 200 },
+    '1440x900': { space: 740, columns: 4, gap: 12, unit: 188, cell: 330, least: 200 },
+  };
+  const arrangements: { name: string; sizes: TileSize[] }[] = [
+    {
+      name: 'a tall tile placed after a gap (Money, savings before spending)',
+      sizes: ['1x1', '1x1', '2x1', '2x2', '2x1', '2x2', '2x1', '1x1'],
+    },
+    { name: 'tall tiles out of step', sizes: ['2x2', '2x1', '2x2', '2x1', '2x2'] },
+    {
+      name: 'a three-row tile after a row of small ones',
+      sizes: ['1x1', '1x1', '1x1', '1x1', '2x3', '2x2'],
+    },
+    {
+      name: 'a tile whose row is far below the first page',
+      sizes: [...Array.from({ length: 10 }, (): TileSize => '2x1'), '2x3'],
+    },
+    { name: 'a whole-row tile under tall ones', sizes: ['2x2', '2x2', '4x1', '2x2', '1x1'] },
+  ];
+  const cases = arrangements.flatMap((arrangement) =>
+    Object.entries(rooms).map(([size, room]) => ({ ...arrangement, size, room })),
+  );
+  it.each(cases)('$name at $size', ({ sizes, room }) => {
+    const most = mostRows(room);
+    const shapes = sizes.map((size) => {
+      const [cols = 1, rows = 1] = size.split('x').map(Number);
+      return { cols, rows: Math.min(rows, most) };
+    });
+    const fit = rowsFor(room, shapes, 'fit');
+    const shown = fit.scrolls ? rowsShown(fit.height, room) : packRows(shapes, room.columns);
+    const pages = fit.scrolls
+      ? pagesOf(fit.rests, fit.height, room, packPlaces(shapes, room.columns))
+      : [0];
+    const cut = packPlaces(shapes, room.columns).filter((place) =>
+      pages.every((start) => !(start <= place.row && place.row + place.rows <= start + shown)),
+    );
+    expect(cut).toEqual([]);
   });
 });
