@@ -27,8 +27,8 @@ describe('Steps', () => {
     renderUi(<Steps labels={['Code', 'A very long name of a step']} at={1} />);
     const label = screen.getAllByText('A very long name of a step')[0];
     expect(label?.closest('li')).not.toBeNull();
-    expect(
-      readFileSync(path.join(process.cwd(), 'src/shared/ds/progress/Steps.module.css'), 'utf8'),
-    ).not.toMatch(/nowrap|ellipsis/);
+    const file = path.join(process.cwd(), 'src/shared/ds/progress/Steps.module.css');
+    const rules = readFileSync(file, 'utf8');
+    expect(rules).not.toMatch(/nowrap|ellipsis/);
   });
 });
