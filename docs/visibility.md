@@ -35,7 +35,9 @@ So a rule on "Calendars" covers every calendar with none of its own, and a rule 
    if sight.Can(true, feedThing(e.FeedID), feedsThing) { /* include it */ }
    ```
 
-   A list leaves the row out. One thing asked for by id answers `store.ErrNotFound`, the same as a thing that does not exist. A source that is handed its viewer and not the request uses `kit.SeesAs`.
+   A list leaves the row out. One thing asked for by id answers `store.ErrNotFound`, the same as a thing that does not exist.
+
+   A list reads its rows, then hands every row's chain to `sight.Prepare` before the first `Can` about them: the rules for the whole list are then read in one query, and each `Can` reads nothing more. Without it every answer is the same, but `Can` reads once for each row that has no rule of its own (`internal/example/example.go`, `list`). The chain is the module's own tree: `TestChainsFollowTheThings` holds every chain the source spells out to the `home.Thing`s its `Things` lists (each next id is the thing's `Parent`, it ends at the top, and a literal `open` is the thing's own `Open`), so a chain cannot skip a thing it is in, or that thing's rule, a locked one included. A source that is handed its viewer and not the request uses `kit.SeesAs`.
 
    A reader may be told one thing about what they were not shown: that there is more for the parents. `sight.Kept()` is the only way a module learns it: true once any `Can` of this `Sight` has answered no, and always false for a parent. A list answer may copy it to one boolean, read after the last `Can`, and the screen shows at most one quiet line, "More for parents · PIN". Nothing else is sent: no count, no names, no placeholder. Whoever is sent a thing is sent its values whole, and since a screen never hides what the server sent, nothing is blurred. One thing asked for by id carries no such hint; it is not there.
 
@@ -118,6 +120,10 @@ Money in against money out (`flow` on the same answer) is a thing of its own, `m
 A number a tile is linked to follows the same answer. The frontend has no "parents only" switch for one: a tile can be linked to any number its reader is sent, and shows what was typed in to a reader who is not sent it (`docs/widgets.md`).
 
 A budget group read before groups were kept by YNAB's id has none until the budget is next read (within the hour): until then its categories are listed straight under Budget.
+
+## A module's settings
+
+`GET /modules/{id}/settings` is open to the wall but sends a parent the whole object and anyone else only the keys the module lists in `Module.OpenSettings` (`internal/modules`), which is none by default: a new setting is closed until it is listed. A screen that must read a setting at the wall lists its key, and a test holds each listed key to a `<name>Settings.ts` of the module. A module that is switched off lists none. A setting a parent can hide, such as Idle's album, is never listed: the module sends it itself, only to a reader who may see it.
 
 ## Whose board it is
 

@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { Link } from 'react-router';
 import type { Day } from '@/lib/dates';
 import type { CalendarEvent, CalendarFeed } from '@/lib/wire';
-import { useFamily, useNow } from '@/shared/board';
+import { useFamily, useNow, useShouldShowParentButtons } from '@/shared/board';
 import { Dialog, Form, Text, TextLink } from '@/shared/ds';
 import type { FormField } from '@/shared/ds';
 import { QueryState } from '@/shared/ui/QueryState';
@@ -22,7 +22,6 @@ import {
 import type { EventDraft, WriteBlock } from './eventDraft';
 import { SeriesChoice } from './SeriesChoice';
 import { useAddEvent, useCalendarFeeds, useChangeEvent } from './useCalendar';
-import { useIsParent } from './useIsParent';
 
 /**
 What the form opens on: a new event at a day and a time, or one to change.
@@ -177,7 +176,7 @@ const why: Record<
 };
 
 function NoCalendar({ feeds }: { feeds: readonly CalendarFeed[] }) {
-  const isParent = useIsParent();
+  const isParent = useShouldShowParentButtons();
   const blocks = blocksOf(feeds);
   // Two reasons mended in one place show its link once, under the first.
   const linked = new Set<string>();

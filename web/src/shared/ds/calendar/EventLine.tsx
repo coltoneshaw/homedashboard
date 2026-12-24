@@ -49,6 +49,11 @@ interface EventLineProperties {
   out, they wrap.
   */
   isOneLine?: boolean;
+  /**
+  Room to be a touch tall when pressed: in a list that has the room (the
+  opened week, a day's popover), not in a tile that is counting its lines.
+  */
+  isTall?: boolean;
   onPick?: (id: string) => void;
 }
 
@@ -61,6 +66,7 @@ export function EventLine({
   size,
   isOneLine = false,
   isBare = false,
+  isTall = false,
   onPick,
 }: EventLineProperties) {
   const words = (
@@ -97,9 +103,10 @@ export function EventLine({
     'data-date': isBare || line.kind === undefined ? undefined : true,
     'data-size': size,
   };
+  const press = { ...look, 'data-press': true, 'data-tall': isTall || undefined };
   return onPick ? (
     <UnstyledButton
-      {...look}
+      {...press}
       onClick={() => {
         onPick(line.id);
       }}

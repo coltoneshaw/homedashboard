@@ -311,6 +311,7 @@ function MoreDialog({
           return onPick ? (
             <UnstyledButton
               key={event.id}
+              className={pick(classes, 'moreEvent')}
               onClick={() => {
                 onClose();
                 onPick(event.id);
