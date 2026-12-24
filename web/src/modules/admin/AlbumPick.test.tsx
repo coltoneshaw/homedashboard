@@ -33,6 +33,8 @@ function immich({
   });
 }
 
+const noop = () => undefined;
+
 describe('the Immich album pick', () => {
   it.each([
     ['not_set_up', 'Not set up yet. Set the address and keys first.'],
@@ -147,6 +149,11 @@ describe('the Immich album pick', () => {
   it('previews the chosen album, then saves it while saying so, and says it by name', async () => {
     let kept = immich();
     const saved: unknown[] = [];
+    let land: () => void = noop;
+    // eslint-disable-next-line unicorn/prefer-promise-with-resolvers -- the TypeScript lib here has no withResolvers
+    const landed = new Promise<void>((resolve) => {
+      land = resolve;
+    });
     stubApi({
       'GET /modules': () => ({ modules: [], widgets: [] }),
       'GET /integrations': () => ({ integrations: [kept] }),
@@ -155,7 +162,8 @@ describe('the Immich album pick', () => {
       'GET /integrations/immich/albums/{id}/preview': () => idlePreview(),
       'PUT /integrations/{key}': async ({ body }) => {
         saved.push(body.settings);
-        await new Promise((resolve) => setTimeout(resolve, 50));
+        // Held open until the test lets the save land: nothing depends on time.
+        await landed;
         kept = immich({ album: 'a-2' });
         return kept;
       },
@@ -184,6 +192,7 @@ describe('the Immich album pick', () => {
     await userEvent.click(row.getByRole('button', { name: 'Save' }));
     expect(await row.findByText('Saving. Immich is being read.')).toBeVisible();
     expect(row.getByRole('button', { name: 'Save' })).toBeDisabled();
+    land();
     await waitFor(() => {
       expect(saved).toEqual([{ url: 'https://photos.test', album: 'a-2' }]);
     });
