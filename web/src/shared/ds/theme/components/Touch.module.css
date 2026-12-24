@@ -81,3 +81,16 @@ press. Only its hit area grows, up and down; the chip keeps its look.
 :global(:root[data-wall]) .input {
   min-height: var(--wall-touch);
 }
+
+/* A dialog's close X: small to look at, a finger's size to press. */
+@media (pointer: coarse) {
+  .modalClose {
+    min-width: var(--wall-touch);
+    min-height: var(--wall-touch);
+  }
+}
+
+:global(:root[data-wall]) .modalClose {
+  min-width: var(--wall-touch);
+  min-height: var(--wall-touch);
+}

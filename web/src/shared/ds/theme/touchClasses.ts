@@ -9,6 +9,12 @@ export const touchClasses = {
   button: { root: pick(classes, 'button') },
   actionIcon: { root: pick(classes, 'icon') },
   input: { input: pick(classes, 'input') },
+  modal: { close: pick(classes, 'modalClose') },
   pill: { remove: pick(classes, 'pillRemove') },
   switch: { body: pick(classes, 'switchBody') },
 } as const;
+
+/**
+What a dialog's close X says to a screen reader, in both themes.
+*/
+export const CLOSE_LABEL = 'Close';

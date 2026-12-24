@@ -5,11 +5,12 @@ import {
   createTheme,
   DEFAULT_THEME,
   Input,
+  Modal,
   Pill,
   Switch,
 } from '@mantine/core';
 import { surfaces } from './tokens';
-import { touchClasses } from './touchClasses';
+import { CLOSE_LABEL, touchClasses } from './touchClasses';
 
 /**
 Admin is plain, stock Mantine on purpose [ADM-5].
@@ -29,6 +30,10 @@ export const adminTheme = createTheme({
     }),
     Button: Button.extend({ classNames: touchClasses.button }),
     ActionIcon: ActionIcon.extend({ classNames: touchClasses.actionIcon }),
+    Modal: Modal.extend({
+      defaultProps: { closeButtonProps: { 'aria-label': CLOSE_LABEL } },
+      classNames: touchClasses.modal,
+    }),
     Input: Input.extend({ classNames: touchClasses.input }),
     Pill: Pill.extend({ classNames: touchClasses.pill }),
     Switch: Switch.extend({ classNames: touchClasses.switch }),

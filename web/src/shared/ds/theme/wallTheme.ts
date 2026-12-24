@@ -32,7 +32,7 @@ import progressClasses from './components/Progress.module.css';
 import textClasses from './components/Text.module.css';
 import tickCardClasses from './components/TickCard.module.css';
 import tickIndicatorClasses from './components/TickIndicator.module.css';
-import { touchClasses } from './touchClasses';
+import { CLOSE_LABEL, touchClasses } from './touchClasses';
 import type { WallPreset } from './presets';
 import {
   borderPx,
@@ -260,7 +260,15 @@ export function createWallTheme(preset: WallPreset): MantineThemeOverride {
         defaultProps: { size: 'var(--mantine-spacing-md)', withShadow: false },
         classNames: colorSwatchClasses,
       }),
-      Modal: Modal.extend({ defaultProps: { radius: 'lg', centered: true, shadow: 'md' } }),
+      Modal: Modal.extend({
+        defaultProps: {
+          radius: 'lg',
+          centered: true,
+          shadow: 'md',
+          closeButtonProps: { 'aria-label': CLOSE_LABEL },
+        },
+        classNames: touchClasses.modal,
+      }),
     },
   });
 }
