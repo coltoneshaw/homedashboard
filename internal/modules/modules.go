@@ -330,7 +330,7 @@ func New(deps home.Deps) *Registry {
 			ID: "chores", Name: "Chores", About: "Jobs, stars and what is up for grabs.",
 			Pages:    []Page{{Path: "/chores"}},
 			Services: []any{chores.New(deps.For("chores")), rewards.New(deps.For("chores"))},
-			Widgets:  open("chores.race", "chores.person", "chores.bank", "chores.grabs", "chores.rewards", "chores.mine", "chores.stars", "chores.week"),
+			Widgets:  open("chores.race", "chores.person", "chores.bank", "chores.grabs", "chores.rewards", "chores.mine", "chores.stars", "chores.week", "chores.travel"),
 		},
 		{
 			ID: "meals", Name: "Meals", About: "Dinner tonight, the week's plan and what is in stock.",
