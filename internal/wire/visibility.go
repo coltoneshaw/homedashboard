@@ -11,6 +11,10 @@ type VisibilityRule struct {
 	Audience string `json:"audience" enum:"everyone,people,parents" tstype:"'everyone' | 'people' | 'parents'"`
 	// PersonIDs are who is named, for people; empty otherwise.
 	PersonIDs []int64 `json:"personIds"`
+	// IsLocked says the thing's module made it for the parents for good
+	// (kit.Show): a parent cannot open it, or anything in it, to anyone
+	// else.
+	IsLocked bool `json:"isLocked"`
 }
 
 // VisibleThing is something a module keeps that a parent can show to some of
@@ -30,7 +34,8 @@ type VisibleThing struct {
 	// Rule is the rule this thing has of its own; left out when it has none.
 	Rule *VisibilityRule `json:"rule,omitempty"`
 	// Effective is who the server will show it to: the nearest rule on it
-	// and the things it is in, and with none, IsOpen. It is the answer
+	// and the things it is in, and with none, IsOpen; a locked rule above
+	// it wins over nearer ones. It is the answer
 	// every module's reads apply, so a screen draws it and works out nothing.
 	Effective VisibilityAudience `json:"effective"`
 	// InheritedFrom is the id of the thing whose rule decides Effective;
