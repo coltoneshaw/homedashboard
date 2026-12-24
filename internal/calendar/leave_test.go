@@ -1005,9 +1005,10 @@ func TestTheLeaveAlertForOverlappingCalendars(t *testing.T) {
 	w.settings(t, `{"leaveAlert":true,"leaveMinutes":30}`)
 	w.run(t)
 	read := func(c *apitest.Client) []string {
-		var out []string
-		for _, n := range leaves(t, c) {
-			out = append(out, n.Detail)
+		up := leaves(t, c)
+		out := make([]string, 0, len(up))
+		for i := range up {
+			out = append(out, up[i].Detail)
 		}
 		return out
 	}
