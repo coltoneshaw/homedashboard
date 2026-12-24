@@ -242,18 +242,6 @@ func (t TimeOfDay) Label() string {
 	return fmt.Sprintf("%d:%02d", hour12(t.Hour), t.Minute)
 }
 
-// Spoken is the time as an instruction says it: "9 am", "5:30 pm".
-func (t TimeOfDay) Spoken() string {
-	half := "am"
-	if t.Hour >= 12 {
-		half = "pm"
-	}
-	if t.Minute == 0 {
-		return fmt.Sprintf("%d %s", hour12(t.Hour), half)
-	}
-	return fmt.Sprintf("%d:%02d %s", hour12(t.Hour), t.Minute, half)
-}
-
 func hour12(h int) int {
 	h %= 12
 	if h == 0 {

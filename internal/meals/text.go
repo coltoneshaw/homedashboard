@@ -1,19 +1,7 @@
 package meals
 
-import (
-	"strings"
-	"unicode"
-)
+import "github.com/coltoneshaw/homedashboard/internal/kit"
 
-// plainText is a name, title or note as one line a person reads: control and
-// format characters (NUL, newline, tab, bidi overrides, zero width) are
-// dropped, then it is trimmed. A body's own length limit still applies.
-func plainText(s string) string {
-	s = strings.Map(func(r rune) rune {
-		if unicode.IsControl(r) || unicode.Is(unicode.Cf, r) || r == unicode.ReplacementChar {
-			return -1
-		}
-		return r
-	}, s)
-	return strings.TrimSpace(s)
-}
+// plainText is kit.PlainText, kept only for plan.go, which an open pull
+// request is changing; the rest of meals calls the kit directly.
+func plainText(s string) string { return kit.PlainText(s) }

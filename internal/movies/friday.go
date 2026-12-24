@@ -147,7 +147,7 @@ func (s *Service) fridayAnswer(ctx context.Context, on dates.Date, sight kit.Sig
 	d := toDetail(f)
 	out.Film = &d
 	if p.By != nil {
-		if person, err := s.deps.DB.PersonGet(ctx, *p.By); err == nil && person.Active {
+		if person, err := kit.ActivePerson(ctx, s.deps.DB, *p.By); err == nil {
 			by := person.ID
 			out.PickedBy = &by
 		}
@@ -179,12 +179,12 @@ func (s *Service) pickFriday(ctx context.Context, in *fridayPut) (*fridayOutput,
 	if err := kit.ActFor(ctx, in.Body.PersonID); err != nil {
 		return fail(err)
 	}
-	person, err := s.deps.DB.PersonGet(ctx, in.Body.PersonID)
-	if err != nil && !errors.Is(err, store.ErrNotFound) {
-		return fail(fmt.Errorf("movies: friday: %w", err))
-	}
-	if err != nil || !person.Active {
+	person, err := kit.ActivePerson(ctx, s.deps.DB, in.Body.PersonID)
+	if errors.Is(err, store.ErrNotFound) {
 		return fail(kit.Refuse(sentenceGone))
+	}
+	if err != nil {
+		return fail(fmt.Errorf("movies: friday: %w", err))
 	}
 	f, err := s.visibleFilm(ctx, in.Body.FilmID)
 	if err != nil {
