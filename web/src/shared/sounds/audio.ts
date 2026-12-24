@@ -13,20 +13,54 @@ function tell() {
 }
 
 /**
+Makes the one shared context and keeps `isUnlocked` true exactly while it is running: the browser
+lets it run after a tap, or from the start on a kiosk started with its autoplay flag. A context
+that goes back to suspended locks again, so the pill returns. Without the flag it stays suspended
+until a tap, as before. A browser without AudioContext throws here, and the cards keep showing.
+*/
+function shared(): Context | undefined {
+  if (state.context) return state.context;
+  try {
+    const context = new AudioContext();
+    state.context = context;
+    context.addEventListener('statechange', () => {
+      setUnlocked(context.state === 'running');
+    });
+    return context;
+  } catch {
+    return undefined;
+  }
+}
+
+function setUnlocked(isUnlocked: boolean) {
+  if (state.isUnlocked === isUnlocked) return;
+  state.isUnlocked = isUnlocked;
+  tell();
+}
+
+/**
+Looks at the context on load: asks it to run, and counts it as unlocked when it is. On a kiosk with
+the autoplay flag it runs at once and the pill never shows; elsewhere it stays suspended until a tap.
+*/
+export function watchAudio(): void {
+  const context = shared();
+  if (context === undefined) return;
+  void context.resume().catch(() => undefined);
+  // Only ever raises: a tap already counted stays, and the statechange listener lowers it.
+  if (context.state === 'running') setUnlocked(true);
+}
+
+/**
 Turns sound on. A browser only lets a page play sound after a touch, so the
-first touch anywhere calls this. 
+first touch anywhere calls this.
 */
 export function unlockAudio(): void {
   if (state.isUnlocked) return;
-  try {
-    // A browser without AudioContext throws here, and the cards keep showing.
-    state.context = new AudioContext();
-    void state.context.resume();
-    state.isUnlocked = true;
-    tell();
-  } catch {
-    // This browser has no sound to turn on.
-  }
+  const context = shared();
+  if (context === undefined) return;
+  void context.resume().catch(() => undefined);
+  // A tap is what lets it run: counted at once, and the context's own state corrects it.
+  setUnlocked(true);
 }
 
 /**
