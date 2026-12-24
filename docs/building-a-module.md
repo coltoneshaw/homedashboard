@@ -448,10 +448,10 @@ What each job does if it runs twice for a few seconds:
 | Job | Twice is harmless because | Guard still to come |
 |---|---|---|
 | `<key>.sync` (every integration's Sync) | a second read of the same system writes the same rows; costs a call and a log row | the sync lock by name; the refresh under the row lock |
-| `home.day` (the day changed) | it may publish the day twice; screens read again | a compare-and-set on the stored date |
+| `day.changed` | it may publish the day twice; screens read again | a compare-and-set on the stored date |
 | `auth.sweep` | deletes what has lapsed; the second finds nothing | none |
 | `log.purge` | deletes old entries up to a limit; the second finds fewer | none |
-| `goals.sources` | each source is read into entries by key, so a second pass changes nothing; the marks of what changed are in memory, so a copy reads only what it was told | the bus bridge, so marks reach the leader |
+| `goals.sources` | a source's read runs under that source's row lock and writes nothing the second time; the marks of what changed are in memory, so a copy reads only what it was told | the bus bridge, so marks reach the leader |
 | `calendar.leave` | an alert is a notice, and a notice is an upsert | none |
 | `movies.purge` | deletes what is too old; the second finds nothing | none |
 | `auth.setup` | each copy keeps its own code in memory, so a second run prints a second code that works only on its own copy | the setup code in Postgres |
