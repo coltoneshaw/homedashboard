@@ -66,7 +66,7 @@ export function usePeopleAdmin<Row>(rowsOf: (list: PersonDetailList) => readonly
       pinChange.isPending ||
       clearPin.isPending,
     /**
-    Said when a person was added but their PIN was refused or cancelled.
+    Said when a person was added but their PIN was refused or canceled.
     The person exists, so the form closes and their row offers the PIN again;
     another Save would add a second person.
     */
