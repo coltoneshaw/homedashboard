@@ -9,6 +9,22 @@ import { moviesModule } from './module';
 
 const user = userEvent.setup({ delay: null });
 
+/**
+A promise held shut until `open` is called.
+*/
+function gate() {
+  const door: { open: () => void } = { open: () => undefined };
+  const promise = new Promise<void>((resolve) => {
+    door.open = resolve;
+  });
+  return {
+    promise,
+    open: () => {
+      door.open();
+    },
+  };
+}
+
 const films = (count: number): Film[] =>
   Array.from({ length: count }, (_, place) => {
     const { overview: _overview, ...film } = filmDetail({
@@ -127,14 +143,11 @@ describe('picking the film', () => {
 
   it('sends nothing more while a pick is in flight', async () => {
     const picks: FridayInput[] = [];
-    let release: () => void = () => undefined;
-    const held = new Promise<void>((resolve) => {
-      release = resolve;
-    });
+    const held = gate();
     mount(() => ({ on: '2026-12-25', isPicked: false }), {
       'PUT /movies/friday': async ({ body }: { body: FridayInput }) => {
         picks.push(body);
-        await held;
+        await held.promise;
         return { on: '2026-12-25', isPicked: true, film: filmDetail({ id: body.filmId }) };
       },
     });
@@ -147,7 +160,7 @@ describe('picking the film', () => {
     await user.click(within(picker).getByRole('button', { name: 'Home film 200' }));
     await user.click(within(picker).getByRole('button', { name: 'Home film 201' }));
     expect(picks).toHaveLength(1);
-    release();
+    held.open();
   });
 
   it('says so when nothing is ready', async () => {
