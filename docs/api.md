@@ -333,15 +333,20 @@ Which theme the wall is drawn with is the server's answer, so every screen agree
 ```
 GET /api/v1/themes
 { "active": "christmas", "shown": "",
-  "themes": [ { "key": "everyday" },
-              { "key": "christmas", "run": { "from": { "month": 12, "day": 1 }, "to": { "month": 1, "day": 1 } } } ] }
+  "themes": [ { "key": "everyday", "isCustom": false },
+              { "key": "christmas", "isCustom": false, "run": { "from": { "month": 12, "day": 1 }, "to": { "month": 1, "day": 1 } } },
+              { "key": "custom-3", "isCustom": true, "name": "Our winter", "copiedFrom": "christmas",
+                "look": { "ground": "#eef6ee", "primary": [ten shades], "accent": [ten], "active": [ten],
+                          "banner": { "fill": [ten], "greeting": "Happy holidays" }, "decoration": "lights" } } ] }
 ```
 
 - `active` is the one a parent is showing (`shown`), else the first whose run today is in, else `everyday`.
 - A run is the same days every year, both included, and may cross the new year. `PUT` and `DELETE /themes/{key}/run` set and stop it; Everyday has none.
-- `PUT /themes/shown` picks a theme over the dates and `DELETE /themes/shown` hands the choice back. All four changes need a parent.
-- A change publishes `theme.changed` on the `themes` topic. The day job publishes the same topic at local midnight, which is how a run begins and ends by itself.
-- The keys are `themes.Keys`, held equal to the design system's presets by a test. What a theme looks like is never on the wire.
+- `PUT /themes/shown` picks a theme over the dates and `DELETE /themes/shown` hands the choice back.
+- The presets are `themes.Keys`, held equal to the design system's presets by a test, and their look is the design system's: it is never on the wire.
+- A custom theme is a preset a parent copied and changed. Its key is `custom-<n>`, never a preset's, and its `look` is on the wire in the shape of a `WallPreset` (`web/src/shared/ds/theme/presets.ts`): every color `#rrggbb` in lowercase, each ten-shade color palest first. `POST /themes` copies (`copiedFrom`, `name`, `look`: the preset's look as the screen copied it), `PUT /themes/{key}` replaces the name and look whole, `DELETE /themes/{key}` removes it. A household has at most 12. A name or greeting holding a control or invisible format character (NUL, a newline, a bidi override) is refused, a name may not be a preset's name or key, and two never share a name, whatever the case.
+- The server holds a custom theme legible when it is written, by the rules the design system's test holds the presets to (`internal/themes/legible.go`, contrast at least 4.5 to 1, what is on at least 60 degrees from red, coral, yellow and the accent). A look that fails is a 422 naming the pair: "The active color is too faint on the page." Deleting one that runs by date or is shown now is a 409 saying which. A delete locks the row before it looks, and a pick or a run locks it before it writes, so the two never both land.
+- Every change needs a parent and publishes `theme.changed` on the `themes` topic. The day job publishes the same topic at local midnight, which is how a run begins and ends by itself.
 
 ## 7. What a module's service can bring
 

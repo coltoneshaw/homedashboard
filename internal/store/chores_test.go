@@ -19,8 +19,8 @@ func init() {
 			INSERT INTO chore_jobs (title, cadence, person_id, stars, created_at, updated_at)
 			SELECT 'Round trip job', 'daily', p.id, 1, $1, $1 FROM people p WHERE p.name = 'Round Trip Kid'`, at)
 		foundationExec(ctx, t, db, `
-			INSERT INTO chore_ticks (job_id, period_start, person_id, ticked_by_id, ticked_on, star_entry_id, created_at)
-			SELECT j.id, '2026-12-14', j.person_id, j.person_id, '2026-12-14', e.id, $1
+			INSERT INTO chore_ticks (job_id, period_start, person_id, ticked_by_id, ticked_on, star_entry_id, stars, created_at)
+			SELECT j.id, '2026-12-14', j.person_id, j.person_id, '2026-12-14', e.id, e.amount, $1
 			FROM chore_jobs j, star_ledger e WHERE e.kind = 'earn'`, at)
 	})
 	// 00045_chore_trips.sql: a trip of the kid's with the job handed over.
