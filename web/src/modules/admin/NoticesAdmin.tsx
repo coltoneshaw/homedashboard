@@ -1,6 +1,6 @@
 import { Group, Stack } from '@mantine/core';
 import { useRef } from 'react';
-import { useClearNotice, useNoticeList, useRaiseNotice } from '@/shared/board';
+import { NoticeFaces, useClearNotice, useNoticeList, useRaiseNotice } from '@/shared/board';
 import { Badge, Button, Callout, Notice, Panel, Text, Title } from '@/shared/ds';
 import { QueryState } from '@/shared/ui/QueryState';
 
@@ -76,6 +76,7 @@ export function NoticesAdmin() {
                         <Text kind="strong">{notice.title}</Text>
                         {notice.level === 'urgent' ? <Badge tone="urgent">Urgent</Badge> : null}
                         {notice.count > 1 ? <Badge tone="plain">{notice.count}</Badge> : null}
+                        <NoticeFaces personIds={notice.personIds} />
                       </Group>
                       <Text size="sm" tone="quiet">
                         {`${notice.type} · ${kindWords[notice.kind]}`}

@@ -23,6 +23,7 @@ export { Page } from './Page';
 export { MoreForParentsLine } from './MoreForParentsLine';
 export { OffBoard } from './OffBoard';
 export { NotFound } from './NotFound';
+export { NoticeFaces } from './NoticeFaces';
 export { offeredOn } from './offers';
 export { createRegistry, useRegistry } from './registry';
 export { RegistryProvider } from './RegistryProvider';
