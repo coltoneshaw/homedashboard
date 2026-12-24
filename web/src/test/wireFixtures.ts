@@ -129,6 +129,7 @@ import type {
   ChoreTripJob,
   ChoreTrips,
   Reward,
+  SeerrUser,
   RewardShop,
   ShopReward,
   StarAdjust,
@@ -1994,4 +1995,11 @@ export function filmDetail(overrides: Partial<FilmDetail> = {}): FilmDetail {
     overview: 'A girl and her kite chase the weather over the hills.',
     ...overrides,
   };
+}
+
+/**
+One of Seerr's users, not yet mapped to a person.
+*/
+export function seerrUser(overrides: Partial<SeerrUser> = {}): SeerrUser {
+  return { id: 11, name: 'Living room', ...overrides };
 }

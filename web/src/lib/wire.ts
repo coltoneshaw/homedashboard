@@ -3251,7 +3251,7 @@ export interface SeerrUsers {
  * is the person the Seerr user is, or null to clear the mapping.
  */
 export interface SeerrUserMap {
-  personId?: number /* int64 */;
+  personId?: number | null;
 }
 
 //////////

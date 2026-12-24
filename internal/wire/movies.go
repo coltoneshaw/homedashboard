@@ -90,5 +90,5 @@ type SeerrUsers struct {
 // SeerrUserMap is the body of PUT /api/v1/movies/seerr-users/{id}. personId
 // is the person the Seerr user is, or null to clear the mapping.
 type SeerrUserMap struct {
-	PersonID *int64 `json:"personId" minimum:"1" required:"true" nullable:"true" doc:"The person, or null to clear."`
+	PersonID *int64 `json:"personId" minimum:"1" required:"true" nullable:"true" tstype:"number | null" doc:"The person, or null to clear."`
 }
