@@ -3,6 +3,7 @@ import { Button } from '../base/Button';
 import { Text } from '../base/Text';
 import { Title } from '../base/Title';
 import { pick } from '../internal/pick';
+import { useDropsWhenCut } from '../layout/useDropsWhenCut';
 import { useFitting } from '../layout/useFitting';
 import { Tile } from '../layout/Tile';
 import fit from '../layout/fit.module.css';
@@ -74,10 +75,29 @@ export function DinnerBlock({
   onRecipe,
   onPlan,
 }: DinnerBlockProperties) {
+  // When the tile is too short, it gives up whole things, not lines: first the
+  // button (the tile opens the recipe too), then the name steps down a size.
+  const { ref: columnReference, level } = useDropsWhenCut<HTMLDivElement>(
+    [
+      title,
+      cook?.name,
+      serveTime,
+      toBuy?.count,
+      toBuy?.firstName,
+      onRecipe !== undefined,
+      ...(prep ?? []).map(
+        (step) =>
+          `${step.note}|${step.atTime ?? ''}|${String(step.isDone)}|${String(step.isLocked)}`,
+      ),
+    ].join('/'),
+    2,
+  );
+  const isButtonShown = level < 1;
+  const isNameSmall = level >= 2;
   // What there is room for beside the name: the sides, then the facts.
   const { ref, shown } = useFitting<HTMLDivElement>(
     1,
-    `${title ?? ''}${sides.join(',')}${facts.join(',')}`,
+    `${title ?? ''}${sides.join(',')}${facts.join(',')}${String(level)}`,
     false,
   );
   const extras = [
@@ -112,12 +132,12 @@ export function DinnerBlock({
             />
           </Box>
         ) : null}
-        <Stack gap="sm" flex={1} mih={0} miw={0}>
+        <Stack gap="sm" flex={1} mih={0} miw={0} ref={columnReference}>
           <Group gap="sm" wrap="nowrap" justify="space-between" align="flex-start">
             <Title
               order={2}
               lineClamp={2}
-              className={`${pick(classes, 'title')} ${title && title.length > LONG_TITLE ? pick(classes, 'long') : ''}`}
+              className={`${pick(classes, 'title')} ${title && (isNameSmall || title.length > LONG_TITLE) ? pick(classes, 'long') : ''}`}
             >
               {title ?? 'Not planned yet'}
             </Title>
@@ -134,18 +154,20 @@ export function DinnerBlock({
               {...(onPrepToggle ? { onPrepToggle } : {})}
             />
           ) : null}
-          <Group gap="sm" align="center">
-            {title && onRecipe ? (
-              <Button kind="family" onClick={onRecipe}>
-                Recipe
-              </Button>
-            ) : null}
-            {!title && onPlan ? (
-              <Button kind="family" onClick={onPlan}>
-                Pick a dinner
-              </Button>
-            ) : null}
-          </Group>
+          {isButtonShown ? (
+            <Group gap="sm" align="center">
+              {title && onRecipe ? (
+                <Button kind="family" onClick={onRecipe}>
+                  Recipe
+                </Button>
+              ) : null}
+              {!title && onPlan ? (
+                <Button kind="family" onClick={onPlan}>
+                  Pick a dinner
+                </Button>
+              ) : null}
+            </Group>
+          ) : null}
         </Stack>
       </Group>
     </Tile>
