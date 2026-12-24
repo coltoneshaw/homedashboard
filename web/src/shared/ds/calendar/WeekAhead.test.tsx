@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -175,6 +176,31 @@ describe('the week on a tile that cannot grow', () => {
       <WeekAhead days={days} onOpen={vi.fn()} nav={<button type="button">Next week</button>} />,
     );
     expect(screen.getByRole('button', { name: 'Next week' })).toBeVisible();
+  });
+});
+
+describe("a day's heading in seven columns", () => {
+  // jsdom has no layout, so this holds what the heading is told: it may wrap, with a real gap
+  // between the name and the number, and its side padding narrows only in a narrow column.
+  it('lets the name and the number wrap, with a gap that is valid CSS', () => {
+    layout(400);
+    renderUi(<WeekAhead days={days} />);
+    const group = screen.getAllByText('Mon')[0]?.parentElement;
+    expect(group?.style.getPropertyValue('--group-wrap')).toBe('wrap');
+    const gap = group?.style.getPropertyValue('--group-gap') ?? '';
+    expect(gap).toMatch(/var\(--mantine-spacing-xs\)/);
+    expect(gap).not.toMatch(/(^|\s)(xs|sm|md|lg|xl)(\s|$)/);
+  });
+
+  it('narrows its side padding by the column, not by the page', () => {
+    const css = readFileSync(`${import.meta.dirname}/WeekAhead.module.css`, 'utf8');
+    expect(css).toMatch(/\.dayCell \{\s*display: flex;/);
+    expect(css).toMatch(
+      /\.dayCell \.dayHead \{[^}]*flex: 1 1 auto;[^}]*padding-inline: var\(--mantine-spacing-sm\)/,
+    );
+    expect(css).toMatch(
+      /@container \(max-width: 6em\) \{\s*\.dayCell \.dayHead \{\s*padding-inline: calc/,
+    );
   });
 });
 
