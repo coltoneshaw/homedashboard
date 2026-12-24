@@ -1,9 +1,11 @@
 import { Stack } from '@mantine/core';
-import { IconMinus, IconPlus } from '@tabler/icons-react';
+import { IconMinus, IconPencil, IconPlus } from '@tabler/icons-react';
+import { useState } from 'react';
 import { Callout, DataTable, IconButton, Text, TextLink, Title } from '@/shared/ds';
 import { PersonCell, useAdminPeople } from '@/shared/admin';
 import { QueryState } from '@/shared/ui/QueryState';
 import { minutesWords } from './planDays';
+import { DinnerEditor } from './DinnerEditor';
 import { useStock, useStockActions } from './useStock';
 import { useRecipes } from './usePlan';
 
@@ -18,6 +20,7 @@ Admin, Meals: the dinners the family makes, read from Mealie, and what is in the
 */
 export function MealsAdmin() {
   const recipes = useRecipes(true);
+  const [editing, setEditing] = useState<{ id: number; title: string }>();
   const people = useAdminPeople();
   const stock = useStock();
   const { use, more, failure } = useStockActions();
@@ -25,7 +28,10 @@ export function MealsAdmin() {
     <Stack gap="md">
       <Stack gap={0}>
         <Title order={2}>Meals</Title>
-        <Text tone="quiet">Dinners that can go on the week plan. They are kept in Mealie.</Text>
+        <Text tone="quiet">
+          Dinners that can go on the week plan. The recipes are kept in Mealie; the cook and the
+          get-ahead steps are kept here.
+        </Text>
       </Stack>
       <QueryState query={recipes} errorTitle="Could not load the dinners">
         {(rows) => (
@@ -51,16 +57,34 @@ export function MealsAdmin() {
             rowKey={(recipe) => recipe.id}
             minWidth={520}
             empty="No dinners yet."
-            actions={(recipe) =>
-              recipe.editUrl ? (
-                <TextLink href={recipe.editUrl} target="_blank" rel="noreferrer">
-                  Edit in Mealie
-                </TextLink>
-              ) : null
-            }
+            actions={(recipe) => (
+              <>
+                <IconButton
+                  kind="soft"
+                  label={`Edit ${recipe.title}`}
+                  onClick={() => {
+                    setEditing({ id: recipe.id, title: recipe.title });
+                  }}
+                  icon={IconPencil}
+                />
+                {recipe.editUrl ? (
+                  <TextLink href={recipe.editUrl} target="_blank" rel="noreferrer">
+                    Edit in Mealie
+                  </TextLink>
+                ) : null}
+              </>
+            )}
           />
         )}
       </QueryState>
+
+      <DinnerEditor
+        recipeId={editing?.id}
+        title={editing?.title ?? ''}
+        onClose={() => {
+          setEditing(undefined);
+        }}
+      />
 
       <Stack gap="xs" mt="lg">
         <Stack gap={0}>

@@ -1,3 +1,4 @@
+import { countOf } from '@/lib/words';
 import { dayOf, daysBetween, monthDay, weekdayName } from '@/lib/dates';
 import type { Day } from '@/lib/dates';
 import type { Redemption } from '@/lib/wire';
@@ -6,7 +7,7 @@ import type { Redemption } from '@/lib/wire';
 "1 star", "6 stars".
 */
 export function starsWords(count: number): string {
-  return `${String(count)} ${count === 1 ? 'star' : 'stars'}`;
+  return countOf(count, 'star');
 }
 
 /**

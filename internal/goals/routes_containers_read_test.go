@@ -314,9 +314,52 @@ func TestAHiddenContainerIsNotInTheTree(t *testing.T) {
 		t.Fatalf("the wall reads %q (more %v), want %q and more", names, more, want)
 	}
 	cake := byName["Cake"]
-	if cake.ParentID != nil || !slices.Equal(pathNames(cake), []string{"Cake"}) || cake.Depth != 3 {
-		t.Errorf("Cake reads parent %v, path %q, depth %d; want a top container at its stored depth 3",
+	if cake.ParentID != nil || !slices.Equal(pathNames(cake), []string{"Cake"}) || cake.Depth != 1 {
+		t.Errorf("Cake reads parent %v, path %q, depth %d; want a top container, depth 1, as the wall sees it",
 			cake.ParentID, pathNames(cake), cake.Depth)
+	}
+	if got := read[wire.GoalContainerDetail](t, w.env.AsPerson(t, w.fi.ID), fmt.Sprintf("/api/v1/goal-containers/%d", shown.ID)); got.Depth != 1 {
+		t.Errorf("a kid reads Cake at depth %d, want 1", got.Depth)
+	}
+	byName, _, _ = containers(t, w.parent(t), "")
+	if got := byName["Cake"]; got.Depth != 3 || got.ParentID == nil {
+		t.Errorf("a parent reads Cake at depth %d, parent %v; want 3 under Birthday plans", got.Depth, got.ParentID)
+	}
+}
+
+// Whether there is more for the parents is the same whichever containers a
+// reader asks for: a hidden container put away is not given away by it.
+func TestContainersMoreForParentsDoesNotFollowState(t *testing.T) {
+	t.Parallel()
+	for _, hiddenAway := range []bool{false, true} {
+		t.Run(fmt.Sprintf("hidden put away %v", hiddenAway), func(t *testing.T) {
+			t.Parallel()
+			w := newWorld(t, march10)
+			goals.AContainer(t, w.db, goals.Named("Out loud"))
+			goals.AContainer(t, w.db, goals.Named("Last year"), goals.PutAwayOn(dates.New(2027, 1, 1)))
+			opts := []goals.ContainerOpt{goals.Named("In private")}
+			if hiddenAway {
+				opts = append(opts, goals.PutAwayOn(dates.New(2027, 1, 1)))
+			}
+			hidden := goals.AContainer(t, w.db, opts...)
+			w.forParents(t, goals.ContainerThing(hidden.ID))
+			for _, r := range []struct {
+				name   string
+				client *apitest.Client
+				want   bool
+			}{
+				{"the bare wall", w.wall(t), true},
+				{"Fi, a kid", w.env.AsPerson(t, w.fi.ID), true},
+				{"a read token", w.env.AsService(t, "read"), true},
+				{"a parent", w.parent(t), false},
+			} {
+				for _, q := range []string{"", "?state=live", "?state=put_away", "?state=all"} {
+					if _, _, more := containers(t, r.client, q); more != r.want {
+						t.Errorf("%s, list%s: more for parents %v, want %v", r.name, q, more, r.want)
+					}
+				}
+			}
+		})
 	}
 }
 

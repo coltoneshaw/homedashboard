@@ -13,6 +13,8 @@ import { Tile } from '../layout/Tile';
 import { TileFrameContext } from '../layout/tileFrame';
 import { TaskListBlock } from '../tasks/TaskListBlock';
 import { FitList } from './FitList';
+import { ListRow } from './ListRow';
+import { RowList } from './RowList';
 
 afterEach(() => {
   vi.restoreAllMocks();
@@ -271,5 +273,34 @@ describe('a list keeps a floor of whole rows', () => {
     const box = screen.getByRole('list', { name: 'The list' });
     expect(box.style.minHeight).toBe(floor > 0 ? `${String(floor)}px` : '');
     expect(box.parentElement?.style.minHeight).toBe(list > 0 ? `${String(list)}px` : '');
+  });
+});
+
+// A row that marks itself (ListRow) inside a list that marks its rows
+// (FitList) is one list item, not one inside another.
+describe('a ListRow is one list item wherever it is drawn', () => {
+  it.each([
+    {
+      name: 'in a FitList',
+      list: (
+        <FitList label="Limits" items={['Fuel', 'Fun']} keyOf={(item) => item} noun="limits">
+          {(item) => <ListRow name={item} />}
+        </FitList>
+      ),
+    },
+    {
+      name: 'in a RowList',
+      list: (
+        <RowList label="Limits">
+          <ListRow name="Fuel" />
+          <ListRow name="Fun" />
+        </RowList>
+      ),
+    },
+  ])('$name', ({ list }) => {
+    renderUi(list);
+    const items = within(screen.getByRole('list', { name: 'Limits' })).getAllByRole('listitem');
+    expect(items.map((item) => item.textContent)).toEqual(['Fuel', 'Fun']);
+    for (const item of items) expect(within(item).queryByRole('listitem')).toBeNull();
   });
 });

@@ -1,5 +1,6 @@
 import type { FormField } from '@/shared/ds';
 import { personChoices } from '@/shared/admin';
+import { WEEKDAYS } from '@/lib/dates';
 import type { ChoreJob, ChoreJobInput } from '@/lib/wire';
 
 type Cadence = ChoreJobInput['cadence'];
@@ -39,13 +40,7 @@ export const dayParts: readonly { value: DayPart; label: string }[] = [
 ];
 const weekdays = [
   { value: '', label: 'Any day' },
-  { value: '1', label: 'Monday' },
-  { value: '2', label: 'Tuesday' },
-  { value: '3', label: 'Wednesday' },
-  { value: '4', label: 'Thursday' },
-  { value: '5', label: 'Friday' },
-  { value: '6', label: 'Saturday' },
-  { value: '7', label: 'Sunday' },
+  ...WEEKDAYS.long.map((label, index) => ({ value: String(index + 1), label })),
 ];
 
 export function labelOf(options: readonly { value: string; label: string }[], value: string) {

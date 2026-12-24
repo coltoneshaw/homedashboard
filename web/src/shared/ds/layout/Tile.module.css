@@ -94,6 +94,15 @@ more") ends whole before this and shows no fade.
   mask-image: linear-gradient(to bottom, black calc(100% - 2.5em), transparent);
 }
 
+/*
+A board that fits its window promises whole rows: a tile there ends on a
+whole row or "+N more", never under a fade. What still runs over is a fault
+the layout report counts, not something to hide.
+*/
+:global([data-board]) .body[data-over] {
+  mask-image: none;
+}
+
 /* A tile's label keeps its longest word whole: it wraps between words, never inside one. */
 .label {
   min-width: min-content;

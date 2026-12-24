@@ -1,0 +1,61 @@
+package store_test
+
+import (
+	"context"
+	"testing"
+
+	"github.com/coltoneshaw/homedashboard/internal/store"
+	"github.com/coltoneshaw/homedashboard/internal/storetest"
+)
+
+func init() {
+	registerRoundTrip("86_fitness", func(ctx context.Context, t *testing.T, db *store.DB) {
+		t.Helper()
+		foundationExec(ctx, t, db, `
+			INSERT INTO fitness_plan_days (person_id, weekday, kind)
+			VALUES ((SELECT id FROM people ORDER BY id LIMIT 1), 2, 'run')`)
+		foundationExec(ctx, t, db, `
+			INSERT INTO fitness_workouts (id, person_id, day, kind, title, hundredth_miles, seconds, created_at)
+			OVERRIDING SYSTEM VALUE
+			VALUES (9001, (SELECT id FROM people ORDER BY id LIMIT 1), '2026-12-15', 'run', 'Round trip run', 300, 2700, $1),
+			       (9002, (SELECT id FROM people ORDER BY id LIMIT 1), '2026-12-16', 'lift', 'Round trip lift', NULL, NULL, $1)`, foundationAt)
+		foundationExec(ctx, t, db, `INSERT INTO fitness_splits (workout_id, mile, seconds) VALUES (9001, 1, 900)`)
+		foundationExec(ctx, t, db, `
+			INSERT INTO fitness_sets (workout_id, lift_order, lift, set_no, reps, tenth_lb)
+			VALUES (9002, 1, 'Squat', 1, 5, 1350)`)
+	})
+}
+
+func TestFitnessSchemaRefusesBadRows(t *testing.T) {
+	t.Parallel()
+	db := storetest.Open(t)
+	ctx := t.Context()
+	foundationSeedCore(ctx, t, db)
+	person := `(SELECT id FROM people ORDER BY id LIMIT 1)`
+	foundationExec(ctx, t, db, `
+		INSERT INTO fitness_workouts (id, person_id, day, kind, title, hundredth_miles, seconds, created_at)
+		OVERRIDING SYSTEM VALUE VALUES (1, `+person+`, '2026-12-15', 'run', '', 100, 600, $1)`, foundationAt)
+
+	cases := []struct{ name, sql string }{
+		{"a plan day of weekday 8", `INSERT INTO fitness_plan_days (person_id, weekday, kind) VALUES (` + person + `, 8, 'run')`},
+		{"a plan day of weekday 0", `INSERT INTO fitness_plan_days (person_id, weekday, kind) VALUES (` + person + `, 0, 'run')`},
+		{"a plan day of another kind", `INSERT INTO fitness_plan_days (person_id, weekday, kind) VALUES (` + person + `, 1, 'swim')`},
+		{"a run with no distance", `INSERT INTO fitness_workouts (person_id, day, kind, title, hundredth_miles, seconds, created_at) VALUES (` + person + `, '2026-12-15', 'run', '', NULL, 600, now())`},
+		{"a run with no time", `INSERT INTO fitness_workouts (person_id, day, kind, title, hundredth_miles, seconds, created_at) VALUES (` + person + `, '2026-12-15', 'run', '', 100, NULL, now())`},
+		{"a lift with a distance", `INSERT INTO fitness_workouts (person_id, day, kind, title, hundredth_miles, seconds, created_at) VALUES (` + person + `, '2026-12-15', 'lift', '', 100, 600, now())`},
+		{"a run of no distance", `INSERT INTO fitness_workouts (person_id, day, kind, title, hundredth_miles, seconds, created_at) VALUES (` + person + `, '2026-12-15', 'run', '', 0, 600, now())`},
+		{"a title over 60 characters", `INSERT INTO fitness_workouts (person_id, day, kind, title, hundredth_miles, seconds, created_at) VALUES (` + person + `, '2026-12-15', 'lift', repeat('x', 61), NULL, NULL, now())`},
+		{"a split of mile 0", `INSERT INTO fitness_splits (workout_id, mile, seconds) VALUES (1, 0, 600)`},
+		{"a set of no reps", `INSERT INTO fitness_sets (workout_id, lift_order, lift, set_no, reps, tenth_lb) VALUES (1, 1, 'Squat', 1, 0, 100)`},
+		{"a set of a negative weight", `INSERT INTO fitness_sets (workout_id, lift_order, lift, set_no, reps, tenth_lb) VALUES (1, 1, 'Squat', 1, 5, -1)`},
+		{"a set with no lift name", `INSERT INTO fitness_sets (workout_id, lift_order, lift, set_no, reps, tenth_lb) VALUES (1, 1, '', 1, 5, 100)`},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			t.Parallel()
+			if err := db.ExecForTest(ctx, c.sql); err == nil {
+				t.Fatal("the schema kept it")
+			}
+		})
+	}
+}

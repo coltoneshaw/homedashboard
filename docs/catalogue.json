@@ -694,6 +694,18 @@
       "hasAttention": false
     },
     {
+      "id": "fitness",
+      "name": "Fitness",
+      "pages": [],
+      "widgets": [],
+      "sheets": [],
+      "goalOffers": [],
+      "goalTemplates": [],
+      "hasMetrics": false,
+      "admin": [],
+      "hasAttention": false
+    },
+    {
       "id": "house",
       "name": "House",
       "dock": "/house",
@@ -1138,7 +1150,9 @@
           "notices": []
         }
       ],
-      "sheets": [],
+      "sheets": [
+        "money.budget"
+      ],
       "goalOffers": [],
       "goalTemplates": [],
       "hasMetrics": true,

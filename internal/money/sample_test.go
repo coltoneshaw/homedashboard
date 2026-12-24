@@ -1,13 +1,16 @@
 package money_test
 
 import (
+	"context"
 	"net/http"
 	"net/http/httptest"
 	"testing"
 	"time"
 
 	"github.com/coltoneshaw/homedashboard/internal/apitest"
+	"github.com/coltoneshaw/homedashboard/internal/dates"
 	"github.com/coltoneshaw/homedashboard/internal/moduletest"
+	"github.com/coltoneshaw/homedashboard/internal/money"
 	"github.com/coltoneshaw/homedashboard/internal/money/ynab"
 	"github.com/coltoneshaw/homedashboard/internal/wire"
 )
@@ -61,6 +64,12 @@ func TestASeededBudgetIsMarkedSampleUntilARealOneIsConnected(t *testing.T) {
 		if c.Name == "Fuel" || c.Name == "Fun" || c.Name == "Pocket money" || c.Name == "Emergency fund" {
 			t.Fatalf("a sample category is still there next to the real ones: %s", c.Name)
 		}
+	}
+	// What the seed said came in goes with it: the real budget has no
+	// month five months back.
+	back := dates.Of(apitest.Now).MonthStart().AddMonths(-5)
+	if in, ok, err := money.IncomeOf(context.WithoutCancel(t.Context()), env.DB, back); err != nil || ok {
+		t.Fatalf("seeded income is still there: %d, %v, %v", in, ok, err)
 	}
 }
 

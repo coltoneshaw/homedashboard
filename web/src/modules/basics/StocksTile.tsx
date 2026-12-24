@@ -5,6 +5,7 @@ import { WidgetTile } from '@/shared/board';
 import type { WidgetProperties } from '@/shared/board';
 import { Figure, Icon, Text, tileSpan } from '@/shared/ds';
 import type { TileSize } from '@/shared/ds';
+import { formatDollars } from '@/lib/money';
 import type { StockQuote } from '@/lib/wire';
 import classes from './StocksTile.module.css';
 import { symbolsOf } from './symbolsOf';
@@ -18,8 +19,7 @@ export interface StocksSettings {
   showPrice: boolean;
 }
 
-const dollars = (value: number) =>
-  value.toLocaleString('en-US', { style: 'currency', currency: 'USD' });
+const dollars = (value: number) => formatDollars(value, { cents: true });
 const signed = (value: number, text: string) => `${value < 0 ? '-' : '+'}${text}`;
 const percent = (value: number) => signed(value, `${Math.abs(value).toFixed(1)}%`);
 const amount = (value: number) => signed(value, dollars(Math.abs(value)));
