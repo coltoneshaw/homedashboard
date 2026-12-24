@@ -39,7 +39,6 @@ vi.mock('@/shared/sounds/timers', async (original) => {
   return original();
 });
 
-
 // findBy and waitFor give up after 1s by default, which a box under load can
 // exceed for a correct test. Headroom only: a passing wait still returns at once.
 configure({ asyncUtilTimeout: 10_000 });
