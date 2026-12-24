@@ -897,7 +897,6 @@ func (s *Server) setIntegrationSecret(ctx context.Context, in *setIntegrationSec
 	if err := kit.SetSecret(ctx, s.home, &declared, in.Name, value); err != nil {
 		return nil, kit.Fail(ctx, s.log, secretRefusal(err))
 	}
-	kit.Changed(ctx, s.home, in.Key)
 	s.recheck(ctx, &declared)
 	return s.integration(ctx, in.Key)
 }
@@ -910,7 +909,6 @@ func (s *Server) clearIntegrationSecret(ctx context.Context, in *integrationSecr
 	if err := kit.ClearSecret(ctx, s.home, &declared, in.Name); err != nil {
 		return nil, kit.Fail(ctx, s.log, secretRefusal(err))
 	}
-	kit.Changed(ctx, s.home, in.Key)
 	s.recheck(ctx, &declared)
 	return s.integration(ctx, in.Key)
 }

@@ -216,6 +216,17 @@ const changedWithin = 2 * time.Second
 // or not the module is switched on, each with the request's context and its
 // own short deadline, and with the key and nothing else. A watcher that
 // panics, or that is too slow, is logged and ignored.
+//
+// A watcher must not block, and must return when its context is done: it is
+// called in line, so one that ignores the context holds the request as long
+// as it likes. It is told only of what a parent changed. The sync's own work
+// (a refreshed token, a status that flipped after a check) is not a change
+// and never calls it.
+//
+// It is in this process only. With several copies of the server a change
+// saved on one tells that copy's modules and no other: what another copy
+// keeps is not dropped until it expires. That is work for the several-copies
+// goal (issue 266), whose event bus can carry it.
 func Changed(ctx context.Context, d home.Deps, key string) {
 	integration, ok := IntegrationOf(d, key)
 	if !ok || integration.Module == "" {

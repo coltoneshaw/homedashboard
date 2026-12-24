@@ -84,6 +84,15 @@ func (s *Service) picture(ctx context.Context, in *pictureInput) (*pictureOutput
 		return nil, kit.Fail(ctx, s.deps.Log, s.refusal(ctx, err))
 	}
 	p, err := s.pictureOf(ctx, h, d.Key)
+	if errors.Is(err, errPictureStale) {
+		// The house changed while the picture was fetched: ask again, of
+		// the house as it is now.
+		if h, err = s.connect(ctx); err != nil {
+			s.forgetPictures(nil)
+			return nil, kit.Fail(ctx, s.deps.Log, s.refusal(ctx, err))
+		}
+		p, err = s.pictureOf(ctx, h, d.Key)
+	}
 	if err != nil {
 		return nil, kit.Fail(ctx, s.deps.Log, err)
 	}
@@ -104,6 +113,10 @@ var (
 	// errFetchPanicked is what the reader whose fetch panicked gets: no
 	// detail, because a panic's text is not for a reader.
 	errFetchPanicked = errors.New("house: camera picture: the fetch failed")
+	// errPictureStale is what every reader of a fetch gets when the house was
+	// changed while it ran: what it fetched is of the old house, so it is
+	// given to nobody and kept by nobody. The handler asks once more.
+	errPictureStale = errors.New("house: camera picture: the house changed while it was fetched")
 )
 
 // pictureOf is the camera's picture, from memory when it is under 10 seconds
@@ -136,20 +149,32 @@ func (s *Service) pictureOf(ctx context.Context, h hub, key string) (p kept, err
 
 	// However the fetch ends, a panic included, it is no longer in flight and
 	// those waiting for it are let go. A panic is logged as one fixed line
-	// and fails as a 500 for the reader who made the fetch; the picture is
-	// kept only if nothing was dropped since the fetch began.
+	// and fails as a 500 for the reader who made the fetch. A fetch that
+	// began before the house was changed is of the old house: nobody is given
+	// its picture, and it is not kept.
 	defer func() {
-		if recover() != nil {
+		panicked := recover() != nil
+		if panicked {
 			kit.Log(ctx, s.deps.Log).ErrorContext(ctx, "house: a camera picture fetch failed unexpectedly")
-			p, err = kept{}, errFetchPanicked
+			f.p, f.err = kept{}, errFetchLost
 		}
 		s.mu.Lock()
-		delete(s.fetching, key)
-		if f.err == nil && s.generation == began {
+		if s.fetching[key] == f {
+			delete(s.fetching, key)
+		}
+		switch {
+		case f.err != nil:
+		case s.generation != began:
+			f.p, f.err = kept{}, errPictureStale
+		default:
 			s.pictures[key] = f.p
 		}
 		s.mu.Unlock()
 		close(f.done)
+		p, err = f.p, f.err
+		if panicked {
+			err = errFetchPanicked
+		}
 	}()
 	f.p, f.err = s.fetch(ctx, h, key)
 	return f.p, f.err
@@ -176,6 +201,9 @@ func (s *Service) forgetPictures(held map[string]bool) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.generation++
+	// What is being fetched is of the house as it was: a reader who comes now
+	// makes a fetch of its own and does not join it.
+	clear(s.fetching)
 	for key := range s.pictures {
 		if !held[key] {
 			delete(s.pictures, key)
@@ -194,6 +222,9 @@ func (s *Service) Stop(context.Context) error {
 // Assistant in any way: its address, its token, or taking the connection
 // away. A fetch that was running does not keep its picture either. It is
 // told the key and nothing more, and clears whatever the module's switch.
+// It does so in this process only: another copy of the server keeps what it
+// has until it expires (10 seconds). That is work for the several-copies
+// goal (issue 266).
 func (s *Service) IntegrationChanged(_ context.Context, key string) {
 	if key == Key {
 		s.forgetPictures(nil)

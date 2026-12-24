@@ -221,6 +221,23 @@ func (s *Service) Integrations() []home.Integration {
 	}}
 }
 
+// IntegrationChanged is called after a parent changes the almanac in Admin:
+// its address, a key typed or cleared. What the module kept from the old
+// connection is dropped here, and nothing else is: it is told the key only,
+// reads the new settings through kit.Connect when it next needs them, must
+// not block, and returns when its context is done. A real module drops a
+// session, a token it traded or a picture; here it is the tip the old
+// address gave. It is not called for what the platform's own sync does, a
+// refreshed token or a check that failed.
+func (s *Service) IntegrationChanged(_ context.Context, key string) {
+	if key != Almanac {
+		return
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.tip = ""
+}
+
 // readAlmanac asks the almanac for its tip and keeps it. It is both the
 // sync and the check: the cheapest thing that proves the system answers.
 func (s *Service) readAlmanac(ctx context.Context, conn *outside.Conn) (home.SyncReport, error) {

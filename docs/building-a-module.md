@@ -184,7 +184,7 @@ func (s *Service) Integrations() []home.Integration { ... }     // what it is an
 Sync: &home.Sync{Every: 6 * time.Hour, Run: s.readAlmanac}      // the platform makes the job, the log entries and the notice
 ```
 
-`docs/integrations.md` is the scheme, and the example's almanac is the worked one. A system a parent connects with OAuth (Google, YNAB) declares `OAuth`, and the kit keeps their permission. A module never reads `os.Getenv`, builds an HTTP client or keeps a token itself. A module that keeps something of the connection in memory implements `home.IntegrationWatcher` (`IntegrationChanged(ctx, key)`) and lets go of it there: the platform calls it, whether the module is on or off, after a parent changes the integration (`docs/integrations.md` section 3).
+`docs/integrations.md` is the scheme, and the example's almanac is the worked one. A system a parent connects with OAuth (Google, YNAB) declares `OAuth`, and the kit keeps their permission. A module never reads `os.Getenv`, builds an HTTP client or keeps a token itself. A module that keeps something of the connection in memory implements `home.IntegrationWatcher` (`IntegrationChanged(ctx, key)`) and lets go of it there (the example does, for its almanac tip): the platform calls it, whether the module is on or off, after a parent changes the integration (`docs/integrations.md` section 3).
 
 ### Offering something as a goal
 

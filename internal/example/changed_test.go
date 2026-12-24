@@ -2,7 +2,7 @@ package example_test
 
 import (
 	"net/http"
-	"slices"
+	"net/http/httptest"
 	"testing"
 
 	"github.com/coltoneshaw/homedashboard/internal/apitest"
@@ -14,53 +14,77 @@ import (
 	"github.com/coltoneshaw/homedashboard/internal/wire"
 )
 
-// A module that declares an integration is told when a parent changes it: a
-// setting, a typed key, a key cleared. Once each, with the key and nothing
-// else. A module that does not
-// declare it hears nothing.
+// A module that declares an integration is told when a parent changes it: an
+// address saved, a key typed or cleared. Its own watcher drops what it kept of
+// the old connection (the tip). It is not told of what the platform's own sync
+// does (reading the tip, a check that flips a status), nor of a request that is
+// refused. A module that does not declare it hears nothing.
 func TestTheModuleThatDeclaresAnIntegrationIsToldWhenItChanges(t *testing.T) {
 	t.Parallel()
+	almanac := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		_, _ = w.Write([]byte(`{"tip":"Water in the morning."}`))
+	}))
+	t.Cleanup(almanac.Close)
 	listed := func(deps home.Deps) []modules.Module {
 		return []modules.Module{{ID: example.ID, Name: "Plants", About: "Which plants want water.", Services: []any{example.New(deps)}}}
 	}
 	env := moduletest.New(t, apitest.WithModules(listed))
-	mine, other := &listen.Listener{}, &listen.Listener{}
-	env.Watch(example.ID, mine)
-	env.Watch("chores", other)
-	parent := env.AsParentWithPIN(t)
+	if err := env.Modules.Start(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	// A decoy on another module stands for one that does not declare it.
+	decoy := &listen.Listener{}
+	env.Watch("chores", decoy)
 	path := "/api/v1/integrations/" + example.Almanac
+	do := func(as *apitest.Client, method, sub string, body any, status int) {
+		t.Helper()
+		apitest.WantStatus(t, apitest.Do(t, as, method, path+sub, body), status)
+	}
+	tip := func() string {
+		resp := apitest.Do(t, env.AsDevice(t), http.MethodGet, "/api/v1/plants", nil)
+		apitest.WantStatus(t, resp, http.StatusOK)
+		return apitest.Decode[example.PlantList](t, resp).Tip
+	}
+	// learn gives the module a tip from the almanac, as a working house has.
+	learn := func() {
+		t.Helper()
+		parent := env.AsParentWithPIN(t)
+		do(parent, http.MethodPut, "", wire.IntegrationInput{Settings: map[string]string{"url": almanac.URL}}, http.StatusOK)
+		do(parent, http.MethodPut, "/secrets/TOKEN", wire.IntegrationSecretInput{Value: "sesame"}, http.StatusOK)
+		do(env.AsParent(t), http.MethodPost, "/sync", nil, http.StatusOK)
+		if got := tip(); got != "Water in the morning." {
+			t.Fatalf("the module learned %q", got)
+		}
+	}
 
-	steps := []struct {
+	for _, tc := range []struct {
 		name   string
-		do     func() *http.Response
-		status int
+		change func()
+		told   bool
 	}{
-		{"a setting saved", func() *http.Response {
-			return apitest.Do(t, parent, http.MethodPut, path, wire.IntegrationInput{Settings: map[string]string{"url": "http://127.0.0.1:1"}})
-		}, http.StatusOK},
-		{"a key typed", func() *http.Response {
-			return apitest.Do(t, parent, http.MethodPut, path+"/secrets/TOKEN", wire.IntegrationSecretInput{Value: "sesame"})
-		}, http.StatusOK},
-		{"a key cleared", func() *http.Response { return apitest.Do(t, parent, http.MethodDelete, path+"/secrets/TOKEN", nil) }, http.StatusOK},
-		// A request that is refused changes nothing, so nobody is told.
-		{"a setting nobody declared", func() *http.Response {
-			return apitest.Do(t, parent, http.MethodPut, path, wire.IntegrationInput{Settings: map[string]string{"nope": "x"}})
-		}, http.StatusUnprocessableEntity},
-		{"the wall tries", func() *http.Response {
-			return apitest.Do(t, env.AsDevice(t), http.MethodPut, path, wire.IntegrationInput{Settings: map[string]string{"url": "http://127.0.0.1:3"}})
-		}, http.StatusForbidden},
-	}
-	want := []string{}
-	for _, step := range steps {
-		apitest.WantStatus(t, step.do(), step.status)
-		if step.status == http.StatusOK {
-			want = append(want, example.Almanac)
-		}
-		if got := mine.Heard(); !slices.Equal(got, want) {
-			t.Fatalf("%s: the module was told %v, want %v", step.name, got, want)
+		{"an address saved", func() {
+			do(env.AsParentWithPIN(t), http.MethodPut, "", wire.IntegrationInput{Settings: map[string]string{"url": almanac.URL}}, http.StatusOK)
+		}, true},
+		{"a key typed", func() {
+			do(env.AsParentWithPIN(t), http.MethodPut, "/secrets/TOKEN", wire.IntegrationSecretInput{Value: "other"}, http.StatusOK)
+		}, true},
+		{"a key cleared", func() { do(env.AsParentWithPIN(t), http.MethodDelete, "/secrets/TOKEN", nil, http.StatusOK) }, true},
+		{"the sync reads the tip again", func() { do(env.AsParent(t), http.MethodPost, "/sync", nil, http.StatusOK) }, false},
+		{"a check flips a status", func() { do(env.AsParent(t), http.MethodPost, "/check", nil, http.StatusOK) }, false},
+		{"a setting nobody declared", func() {
+			do(env.AsParentWithPIN(t), http.MethodPut, "", wire.IntegrationInput{Settings: map[string]string{"nope": "x"}}, http.StatusUnprocessableEntity)
+		}, false},
+		{"the wall tries", func() {
+			do(env.AsDevice(t), http.MethodPut, "", wire.IntegrationInput{Settings: map[string]string{"url": almanac.URL}}, http.StatusForbidden)
+		}, false},
+	} {
+		learn()
+		tc.change()
+		if got := tip(); (got == "") != tc.told {
+			t.Errorf("%s: the module holds %q; told should be %v", tc.name, got, tc.told)
 		}
 	}
-	if got := other.Heard(); len(got) != 0 {
+	if got := decoy.Heard(); len(got) != 0 {
 		t.Errorf("a module that does not declare it was told %v", got)
 	}
 }
