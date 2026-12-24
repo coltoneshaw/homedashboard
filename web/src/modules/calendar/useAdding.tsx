@@ -15,7 +15,7 @@ adds is drawn.
 export function useAdding() {
   const now = useNow();
   const isParent = useShouldShowParentButtons();
-  const parent = useAskParent('add an event');
+  const parent = useAskParent();
   const [opening, setOpening] = useState<Opening>();
   const add = (day: Day, minutes = day === now.today ? nextHour(now.minutes) : 9 * 60) => {
     // The bare wall asks for a parent's PIN first: the calendars the form lists are a parent's to read.
