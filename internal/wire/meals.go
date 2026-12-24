@@ -22,6 +22,8 @@ type MealRecipeSummary struct {
 	// good). Change size=card to size=full for the larger one. Left out when
 	// the recipe has no picture.
 	PhotoURL string `json:"photoUrl,omitempty"`
+	// PrepCount is how many get-ahead steps the recipe has.
+	PrepCount int `json:"prepCount"`
 }
 
 // MealRecipeList is the answer from GET /api/v1/meals/recipes: the recipes
@@ -101,6 +103,11 @@ type MealPlanPrep struct {
 	AtTime   string `json:"atTime,omitempty" pattern:"^([01][0-9]|2[0-3]):[0-5][0-9]$"`
 	PersonID *int64 `json:"personId,omitempty"`
 	DoneAt   string `json:"doneAt,omitempty" format:"date-time"`
+	// CanTick is whether this reader may tick the step: the who rule alone, the
+	// one PUT /todos/mealPrep/{id}/done applies. A locked screen is not part of
+	// it (the platform answers 423 to a change there), and a bare wall is true,
+	// because the tick then asks which of you.
+	CanTick bool `json:"canTick"`
 }
 
 // GiveMealPrep is the body of PUT /api/v1/meals/prep/{id}/person. PersonID is

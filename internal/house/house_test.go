@@ -1,8 +1,13 @@
 package house_test
 
 import (
+	"bytes"
 	"encoding/json"
 	"fmt"
+	"image"
+	"image/png"
+	"io"
+	"maps"
 	"net/http"
 	"net/http/httptest"
 	"net/netip"
@@ -46,6 +51,16 @@ type stand struct {
 	// heatRange, when set, is the min_temp and max_temp the heating says.
 	heatRange atomic.Pointer[[2]float64]
 	reads     atomic.Int32
+	// pictures counts the camera pictures asked for; picture, when set,
+	// replaces what the stand-in sends; gate, when set, holds each one.
+	pictures atomic.Int32
+	picture  atomic.Pointer[pictureAnswer]
+	gate     atomic.Pointer[chan struct{}]
+}
+
+type pictureAnswer struct {
+	kind string
+	body []byte
 }
 
 func newStand(t *testing.T) *stand {
@@ -73,6 +88,17 @@ func newStand(t *testing.T) *stand {
 			w.WriteHeader(rec.Code)
 			_, _ = w.Write(rec.Body.Bytes())
 			return
+		}
+		if strings.HasPrefix(r.URL.Path, "/api/camera_proxy/") {
+			s.pictures.Add(1)
+			if g := s.gate.Load(); g != nil {
+				<-*g
+			}
+			if a := s.picture.Load(); a != nil {
+				w.Header().Set("Content-Type", a.kind)
+				_, _ = w.Write(a.body)
+				return
+			}
 		}
 		if r.URL.Path == "/api/states" && s.heatRange.Load() != nil {
 			rec := httptest.NewRecorder()
@@ -1074,4 +1100,226 @@ func TestAParentsPINGoesWithAChangeOnAHiddenPart(t *testing.T) {
 	if len(ha.sent()) != 1 {
 		t.Errorf("%d calls reached Home Assistant, want 1", len(ha.sent()))
 	}
+}
+
+func (s *stand) say(kind string, body []byte) {
+	s.picture.Store(&pictureAnswer{kind: kind, body: body})
+}
+
+func snapshot(t *testing.T, c *apitest.Client, id string) *http.Response {
+	t.Helper()
+	return apitest.Do(t, c, http.MethodGet, housePath+"/cameras/"+id+"/snapshot", nil)
+}
+
+func TestACameraPictureIsFetchedKeptTenSecondsAndNeverStored(t *testing.T) {
+	t.Parallel()
+	env, ha := syncedWorld(t)
+	wall := env.AsDevice(t)
+	resp := snapshot(t, wall, "camera.front_door")
+	apitest.WantStatus(t, resp, http.StatusOK)
+	body, _ := io.ReadAll(resp.Body)
+	_ = resp.Body.Close()
+	if got := resp.Header.Get("Content-Type"); got != "image/jpeg" || resp.Header.Get("Cache-Control") != "no-store" ||
+		resp.Header.Get("X-Content-Type-Options") != "nosniff" || len(body) == 0 {
+		t.Errorf("answered %q, %q, %d bytes", got, resp.Header.Get("Cache-Control"), len(body))
+	}
+	// Within 10 seconds another reader is served the same bytes.
+	apitest.WantStatus(t, snapshot(t, kid(t, env), "camera.front_door"), http.StatusOK)
+	env.Clock.Advance(9 * time.Second)
+	apitest.WantStatus(t, snapshot(t, env.AsParent(t), "camera.front_door"), http.StatusOK)
+	if got := ha.pictures.Load(); got != 1 {
+		t.Errorf("%d pictures fetched in 9 seconds, want 1", got)
+	}
+	env.Clock.Advance(2 * time.Second)
+	apitest.WantStatus(t, snapshot(t, wall, "camera.front_door"), http.StatusOK)
+	if got := ha.pictures.Load(); got != 2 {
+		t.Errorf("%d pictures fetched after 11 seconds, want 2", got)
+	}
+	// Another camera is its own picture.
+	apitest.WantStatus(t, snapshot(t, wall, "camera.driveway"), http.StatusOK)
+	if got := ha.pictures.Load(); got != 3 {
+		t.Errorf("%d pictures fetched", got)
+	}
+}
+
+// A picture is never answered to a token, whatever its scope.
+func TestACameraPictureIsNeverForAToken(t *testing.T) {
+	t.Parallel()
+	env, ha := syncedWorld(t)
+	// Kept for someone else first: a token must not be served from it.
+	apitest.WantStatus(t, snapshot(t, env.AsDevice(t), "camera.front_door"), http.StatusOK)
+	for _, scope := range []string{"read", "write", "admin"} {
+		resp := snapshot(t, env.AsService(t, scope), "camera.front_door")
+		if got := apitest.WantProblem(t, resp, http.StatusForbidden); got != "This is not for a token." {
+			t.Errorf("%s token: %q", scope, got)
+		}
+	}
+	apitest.WantStatus(t, snapshot(t, env.Anonymous(), "camera.front_door"), http.StatusUnauthorized)
+	if got := ha.pictures.Load(); got != 1 {
+		t.Errorf("%d pictures fetched", got)
+	}
+}
+
+// What the camera is hidden from is checked on every request, before the
+// picture another reader's request kept is looked at.
+func TestAHiddenCameraIsNotServedFromWhatSomeoneElseKept(t *testing.T) {
+	t.Parallel()
+	env, ha := syncedWorld(t)
+	parent := env.AsParent(t)
+	apitest.WantStatus(t, snapshot(t, parent, "camera.front_door"), http.StatusOK)
+	for _, thing := range []string{"house.cameras", "house.all"} {
+		apitest.WantStatus(t, apitest.Do(t, parent, http.MethodPut, "/api/v1/visibility/"+thing,
+			wire.VisibilityInput{Audience: "parents"}), http.StatusOK)
+		for _, c := range []*apitest.Client{kid(t, env), env.AsDevice(t), keptLocked(t, env)} {
+			apitest.WantStatus(t, snapshot(t, c, "camera.front_door"), http.StatusNotFound)
+		}
+		apitest.WantStatus(t, snapshot(t, parent, "camera.front_door"), http.StatusOK)
+		apitest.WantStatus(t, apitest.Do(t, parent, http.MethodDelete, "/api/v1/visibility/"+thing, nil), http.StatusNoContent)
+	}
+	if got := ha.pictures.Load(); got != 1 {
+		t.Errorf("%d pictures fetched; the one kept served the parent", got)
+	}
+	// And what is not a camera, or not there, is a camera that is not there.
+	for _, id := range []string{"light.kitchen_counter", "camera.nowhere", "lock.front_door"} {
+		apitest.WantStatus(t, snapshot(t, parent, id), http.StatusNotFound)
+	}
+}
+
+func TestACameraPictureThatIsNotAPictureIsRefused(t *testing.T) {
+	t.Parallel()
+	for _, tc := range []struct {
+		name string
+		kind string
+		body []byte
+	}{
+		{"html", "image/jpeg", []byte("<html><script>alert(1)</script></html>")},
+		{"nothing", "image/jpeg", nil},
+		{"an svg", "image/svg+xml", []byte(`<svg xmlns="http://www.w3.org/2000/svg"><script>alert(1)</script></svg>`)},
+		{"a gif", "image/gif", []byte("GIF89a\x01\x00\x01\x00")},
+		{"too big", "image/jpeg", append([]byte{0xff, 0xd8, 0xff, 0xe0}, make([]byte, 2<<20)...)},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			env, ha := syncedWorld(t)
+			ha.say(tc.kind, tc.body)
+			resp := snapshot(t, env.AsDevice(t), "camera.front_door")
+			if got := apitest.WantProblem(t, resp, http.StatusConflict); got != "Home Assistant sent no picture." {
+				t.Errorf("said %q", got)
+			}
+			// Not kept: the next ask goes to Home Assistant again.
+			_ = snapshot(t, env.AsDevice(t), "camera.front_door").Body.Close()
+			if got := ha.pictures.Load(); got != 2 {
+				t.Errorf("%d fetches", got)
+			}
+		})
+	}
+	t.Run("a png is passed on as a png", func(t *testing.T) {
+		t.Parallel()
+		env, ha := syncedWorld(t)
+		var buf bytes.Buffer
+		if err := png.Encode(&buf, image.NewGray(image.Rect(0, 0, 4, 4))); err != nil {
+			t.Fatal(err)
+		}
+		ha.say("application/octet-stream", buf.Bytes())
+		resp := snapshot(t, env.AsDevice(t), "camera.front_door")
+		apitest.WantStatus(t, resp, http.StatusOK)
+		if got := resp.Header.Get("Content-Type"); got != "image/png" {
+			t.Errorf("type %q", got)
+		}
+	})
+}
+
+func TestACameraPictureWhenHomeAssistantCannotBeAsked(t *testing.T) {
+	t.Parallel()
+	t.Run("it is down", func(t *testing.T) {
+		t.Parallel()
+		env, ha := syncedWorld(t)
+		ha.down.Store(true)
+		resp := snapshot(t, env.AsDevice(t), "camera.front_door")
+		if got := apitest.WantProblem(t, resp, http.StatusConflict); got != "Home Assistant did not answer." {
+			t.Errorf("said %q", got)
+		}
+	})
+	t.Run("it was never read", func(t *testing.T) {
+		t.Parallel()
+		env := houseEnv(t, "")
+		apitest.WantStatus(t, snapshot(t, env.AsDevice(t), "camera.front_door"), http.StatusNotFound)
+	})
+}
+
+// Walls asking at once make one call to Home Assistant, and all are served.
+func TestWallsAskingTogetherMakeOneCallToHomeAssistant(t *testing.T) {
+	t.Parallel()
+	env, ha := syncedWorld(t)
+	gate := make(chan struct{})
+	ha.gate.Store(&gate)
+	readers := []*apitest.Client{env.AsDevice(t), kid(t, env), env.AsParent(t), env.AsDevice(t), kid(t, env)}
+	statuses := make(chan int, len(readers))
+	for _, c := range readers {
+		go func() {
+			resp := snapshot(t, c, "camera.front_door")
+			_ = resp.Body.Close()
+			statuses <- resp.StatusCode
+		}()
+	}
+	// Let every request reach the server and wait on the one fetch.
+	deadline := time.Now().Add(5 * time.Second)
+	for ha.pictures.Load() == 0 && time.Now().Before(deadline) {
+		time.Sleep(10 * time.Millisecond)
+	}
+	time.Sleep(300 * time.Millisecond)
+	close(gate)
+	for range readers {
+		if got := <-statuses; got != http.StatusOK {
+			t.Errorf("a reader was answered %d", got)
+		}
+	}
+	if got := ha.pictures.Load(); got != 1 {
+		t.Errorf("%d calls to Home Assistant for five walls, want 1", got)
+	}
+}
+
+func TestParentsSeeEveryThingThatCanAskForThePIN(t *testing.T) {
+	t.Parallel()
+	env, ha := syncedWorld(t)
+	list := func(c *apitest.Client) wire.HouseThingList {
+		t.Helper()
+		resp := apitest.Do(t, c, http.MethodGet, housePath+"/things", nil)
+		apitest.WantStatus(t, resp, http.StatusOK)
+		return apitest.Decode[wire.HouseThingList](t, resp)
+	}
+	got := list(env.AsParent(t))
+	kinds := map[string]int{}
+	for _, th := range got.Things {
+		kinds[th.Kind]++
+		if th.IsGone {
+			t.Errorf("%s is gone", th.ID)
+		}
+	}
+	if want := map[string]int{"light": 16, "scene": 4, "speaker": 3, "lock": 2, "garage": 1, "climate": 1}; !maps.Equal(kinds, want) {
+		t.Errorf("kinds %v, want %v", kinds, want)
+	}
+	if bedtime := slices.IndexFunc(got.Things, func(th wire.HouseThing) bool { return th.ID == "scene.bedtime" }); bedtime < 0 || !got.Things[bedtime].NeedsPin {
+		t.Errorf("scene.bedtime is %+v", got.Things)
+	}
+	// A thing Home Assistant drops stays in the list, as gone, with its choice.
+	apitest.WantStatus(t, send(t, env.AsParent(t), http.MethodPut, "/things/light.kitchen_counter", wire.HouseThingInput{NeedsPin: true}), http.StatusOK)
+	ha.hidden.Store("light.kitchen_counter")
+	syncHouse(t, env)
+	got = list(env.AsParent(t))
+	i := slices.IndexFunc(got.Things, func(th wire.HouseThing) bool { return th.ID == "light.kitchen_counter" })
+	if i < 0 || !got.Things[i].IsGone || !got.Things[i].NeedsPin {
+		t.Errorf("a dropped light is %+v", got.Things)
+	}
+	// Nobody but a parent reads it.
+	for name, c := range map[string]*apitest.Client{
+		"a kid": kid(t, env), "the wall": env.AsDevice(t), "a read token": env.AsService(t, "read"), "a write token": env.AsService(t, "write"),
+	} {
+		resp := apitest.Do(t, c, http.MethodGet, housePath+"/things", nil)
+		if resp.StatusCode != http.StatusForbidden {
+			t.Errorf("%s read the list: %d", name, resp.StatusCode)
+		}
+		_ = resp.Body.Close()
+	}
+	apitest.WantStatus(t, apitest.Do(t, env.AsService(t, "admin"), http.MethodGet, housePath+"/things", nil), http.StatusOK)
 }

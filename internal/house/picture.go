@@ -1,0 +1,153 @@
+package house
+
+import (
+	"context"
+	"fmt"
+	"net/http"
+	"net/url"
+	"time"
+
+	"github.com/danielgtaylor/huma/v2"
+
+	"github.com/coltoneshaw/homedashboard/internal/auth"
+	"github.com/coltoneshaw/homedashboard/internal/kit"
+	"github.com/coltoneshaw/homedashboard/internal/store"
+)
+
+const (
+	// pictureFor is how long a camera's picture is kept in memory.
+	pictureFor = 10 * time.Second
+	// pictureMost is the most bytes of a picture that is passed on.
+	pictureMost = 2 << 20
+	noPicture   = "Home Assistant sent no picture."
+	notForToken = "This is not for a token."
+)
+
+// kept is a camera's last picture and when it was taken. It is in memory
+// only, one per camera the house holds.
+type kept struct {
+	at   time.Time
+	data []byte
+	kind string
+}
+
+type pictureInput struct {
+	ThingPath
+}
+
+type pictureOutput struct {
+	ContentType  string `header:"Content-Type"`
+	CacheControl string `header:"Cache-Control"`
+	NoSniff      string `header:"X-Content-Type-Options"`
+	Body         []byte
+}
+
+func (s *Service) registerPicture(api huma.API) {
+	op := kit.Op("get-house-camera-picture", http.MethodGet, "/house/cameras/{id}/snapshot", "A camera's picture", "House", auth.CapWall,
+		kit.Describe("The camera's picture now, as a JPEG or PNG, fetched from Home Assistant by the server and kept for 10 seconds, "+
+			"never stored. `Cache-Control: no-store`. Never answered to a service token of any scope: 403. A wall, a kid and a parent may read it, "+
+			"a kid locked wall too. 404 for a camera that is not in the house or in a part the reader may not see (`house.cameras`). "+
+			"409 when Home Assistant is not set up, did not answer, turned the token away, or sent something that is not a picture."))
+	// Bytes, not a JSON answer: an <img> follows it as a link.
+	op.Responses = map[string]*huma.Response{
+		"200": {Description: "The picture", Content: map[string]*huma.MediaType{
+			"image/jpeg": {Schema: &huma.Schema{Type: "string", Format: "binary"}},
+			"image/png":  {Schema: &huma.Schema{Type: "string", Format: "binary"}},
+		}},
+	}
+	op.Errors = []int{http.StatusForbidden, http.StatusNotFound, http.StatusConflict}
+	huma.Register(api, op, s.picture)
+}
+
+func (s *Service) picture(ctx context.Context, in *pictureInput) (*pictureOutput, error) {
+	if auth.From(ctx).Kind == auth.KindService {
+		return nil, kit.Fail(ctx, s.deps.Log, kit.Forbidden(notForToken))
+	}
+	d, err := getDevice(ctx, s.deps.DB, in.ID)
+	if err == nil && d.Kind != kindCamera {
+		err = store.ErrNotFound
+	}
+	if err == nil {
+		err = s.sees(ctx, &d)
+	}
+	if err != nil {
+		return nil, kit.Fail(ctx, s.deps.Log, err)
+	}
+	p, err := s.pictureOf(ctx, d.Key)
+	if err != nil {
+		return nil, kit.Fail(ctx, s.deps.Log, err)
+	}
+	return &pictureOutput{ContentType: p.kind, CacheControl: "no-store", NoSniff: "nosniff", Body: p.data}, nil
+}
+
+// flight is a fetch of one camera's picture that others may wait for.
+type flight struct {
+	done chan struct{}
+	p    kept
+	err  error
+}
+
+// pictureOf is the camera's picture, from memory when it is under 10 seconds
+// old, else from Home Assistant. Callers have already been checked: what is
+// kept is not tied to whoever fetched it. One fetch runs per camera at a
+// time, and a caller that comes while it runs waits for its answer.
+func (s *Service) pictureOf(ctx context.Context, key string) (kept, error) {
+	s.mu.Lock()
+	if p, ok := s.pictures[key]; ok && s.deps.Clock.Now().Sub(p.at) < pictureFor {
+		s.mu.Unlock()
+		return p, nil
+	}
+	if f, ok := s.fetching[key]; ok {
+		s.mu.Unlock()
+		select {
+		case <-f.done:
+			return f.p, f.err
+		case <-ctx.Done():
+			return kept{}, fmt.Errorf("house: camera picture: %w", ctx.Err())
+		}
+	}
+	f := &flight{done: make(chan struct{})}
+	s.fetching[key] = f
+	s.mu.Unlock()
+
+	f.p, f.err = s.fetchPicture(ctx, key)
+	s.mu.Lock()
+	delete(s.fetching, key)
+	if f.err == nil {
+		s.pictures[key] = f.p
+	}
+	s.mu.Unlock()
+	close(f.done)
+	return f.p, f.err
+}
+
+// fetchPicture asks Home Assistant for a camera's picture.
+func (s *Service) fetchPicture(ctx context.Context, key string) (kept, error) {
+	h, err := s.connect(ctx)
+	if err != nil {
+		return kept{}, s.refusal(ctx, err)
+	}
+	call := h.call(http.MethodGet, "/camera_proxy/"+url.PathEscape(key), nil)
+	call.Header = http.Header{"Accept": {"image/jpeg, image/png"}}
+	data, err := h.conn.Bytes(ctx, call)
+	if err != nil {
+		return kept{}, s.refusal(ctx, fmt.Errorf("house: camera picture: %w", refused(err)))
+	}
+	kind := http.DetectContentType(data)
+	if len(data) == 0 || len(data) > pictureMost || (kind != "image/jpeg" && kind != "image/png") {
+		return kept{}, kit.Refuse(noPicture)
+	}
+	return kept{at: s.deps.Clock.Now(), data: data, kind: kind}, nil
+}
+
+// forgetPictures drops the pictures of what is no longer a camera the house
+// holds: held says, by key, whether a thing is one.
+func (s *Service) forgetPictures(held map[string]bool) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	for key := range s.pictures {
+		if !held[key] {
+			delete(s.pictures, key)
+		}
+	}
+}

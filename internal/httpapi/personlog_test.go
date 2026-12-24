@@ -433,14 +433,13 @@ func TestStarsLogForThePerson(t *testing.T) {
 		if got := titles(readAll(t, parent, fi, 100)); !slices.Equal(got, want) {
 			t.Fatalf("after %s %s: %q, want %q", s.method, s.path, got, want)
 		}
-		for name, c := range map[string]*apitest.Client{"Fi": fiC, "a parent": parent} {
+		// The family sees who got what, as GET /rewards tells it.
+		for name, c := range map[string]*apitest.Client{
+			"Fi": fiC, "a parent": parent,
+			"Wren": ts.AsPerson(t, wren), "the wall": ts.AsDevice(t), "a read token": ts.AsService(t, "read"),
+		} {
 			if got := titles(readAll(t, c, fi, 100)); !slices.Equal(got, want) {
 				t.Fatalf("%s after %s %s: %q, want %q", name, s.method, s.path, got, want)
-			}
-		}
-		for name, c := range map[string]*apitest.Client{"Wren": ts.AsPerson(t, wren), "the wall": ts.AsDevice(t), "a read token": ts.AsService(t, "read")} {
-			if slices.Contains(titles(readAll(t, c, fi, 100)), "Got: Ice cream (-2 stars)") {
-				t.Fatalf("%s is sent Fi's purchase", name)
 			}
 		}
 	}

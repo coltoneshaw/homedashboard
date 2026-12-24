@@ -1,0 +1,108 @@
+import { screen } from '@testing-library/react';
+import { describe, expect, it } from 'vitest';
+import { renderUi, stubApi } from '@/test/renderUi';
+import { moneyComing, moneyReview, session } from '@/test/wireFixtures';
+import { ComingTile, WaitingTile } from './LedgerTiles';
+
+const parent = () => session({ kind: 'pin', canAdmin: true, personId: 1, role: 'parent' });
+
+describe('Waiting for a parent', () => {
+  it('draws the counts and the line when a category was left out', async () => {
+    stubApi({
+      'GET /session': parent,
+      'GET /money/review': () => moneyReview({ isMoreForParents: true }),
+    });
+    renderUi(<WaitingTile />);
+    expect(await screen.findByText('6 to approve')).toBeInTheDocument();
+    expect(screen.getByText(/More for parents/)).toBeInTheDocument();
+  });
+
+  it('draws no link when the counts come without one', async () => {
+    const { link: _link, linkLabel: _label, ...counts } = moneyReview();
+    stubApi({ 'GET /session': parent, 'GET /money/review': () => counts });
+    renderUi(<WaitingTile />);
+    expect(await screen.findByText('6 to approve')).toBeInTheDocument();
+    expect(screen.queryByRole('link')).not.toBeInTheDocument();
+  });
+
+  it.each([
+    ['counts and a way in', moneyReview(), ['8', '6 to approve', '2 with no category']],
+    [
+      'nothing waiting',
+      moneyReview({ unapproved: 0, uncategorized: 0, link: '' }),
+      ['Nothing waiting'],
+    ],
+  ])('shows %s', async (_name, review, words) => {
+    stubApi({ 'GET /session': parent, 'GET /money/review': () => review });
+    renderUi(<WaitingTile />);
+    for (const word of words) expect(await screen.findByText(word)).toBeInTheDocument();
+  });
+
+  it('links to the budget app', async () => {
+    stubApi({ 'GET /session': parent, 'GET /money/review': () => moneyReview() });
+    renderUi(<WaitingTile />);
+    expect(await screen.findByRole('link', { name: 'Open the budget' })).toHaveAttribute(
+      'href',
+      'https://budget.example/open',
+    );
+  });
+});
+
+describe('Coming up', () => {
+  it('draws the rows and the line when a category was left out', async () => {
+    stubApi({
+      'GET /session': parent,
+      'GET /money/coming': () => moneyComing({ isMoreForParents: true }),
+    });
+    renderUi(<ComingTile />);
+    expect(await screen.findByText('Water company')).toBeInTheDocument();
+    expect(screen.getByText(/More for parents/)).toBeInTheDocument();
+  });
+
+  it('lists what is scheduled and marks money coming in', async () => {
+    stubApi({ 'GET /session': parent, 'GET /money/coming': () => moneyComing() });
+    renderUi(<ComingTile />);
+    expect(await screen.findByText('Water company')).toBeInTheDocument();
+    expect(screen.getByText('Pay day')).toBeInTheDocument();
+    expect(screen.getAllByText('Money in')).toHaveLength(1);
+  });
+
+  it('says so when nothing is coming', async () => {
+    stubApi({ 'GET /session': parent, 'GET /money/coming': () => moneyComing({ items: [] }) });
+    renderUi(<ComingTile />);
+    expect(await screen.findByText('Nothing coming')).toBeInTheDocument();
+  });
+});
+
+/**
+Who is at the screen, and what the server sends each of them: a parent
+the answers, a kid with the page opened to them and the bare wall the same
+answer without the ledger, where an absent member is not theirs to see.
+*/
+const readers = [
+  ['a parent', parent],
+  ['a kid with the page opened to them', () => session({ kind: 'pin', role: 'kid', personId: 3 })],
+  ['the bare wall', () => session({ kind: 'none' })],
+] as const;
+
+describe.each(readers)('for %s without the ledger', (_name, who) => {
+  it('Waiting for a parent says there is more, never that nothing waits', async () => {
+    stubApi({
+      'GET /session': who,
+      'GET /money/review': () => ({ isMoreForParents: true }),
+    });
+    renderUi(<WaitingTile />);
+    expect(await screen.findByText(/More for parents/)).toBeInTheDocument();
+    expect(screen.queryByText('Nothing waiting')).not.toBeInTheDocument();
+  });
+
+  it('Coming up says there is more, never that nothing is coming', async () => {
+    stubApi({
+      'GET /session': who,
+      'GET /money/coming': () => ({ until: '2026-12-27', isMoreForParents: true }),
+    });
+    renderUi(<ComingTile />);
+    expect(await screen.findByText(/More for parents/)).toBeInTheDocument();
+    expect(screen.queryByText('Nothing coming')).not.toBeInTheDocument();
+  });
+});

@@ -33,7 +33,9 @@ export function dinnerOf(day: MealPlanDay, people: readonly FamilyPerson[]) {
     ...(cook && { cook: { name: cook.name, color: cook.color } }),
     ...(day.serveTime && { serveTime: day.serveTime }),
     prep: day.prep.map((step) => ({
+      id: step.id,
       note: step.text,
+      ...(step.personId !== undefined && { personId: step.personId }),
       ...(step.atTime && { atTime: step.atTime }),
       isDone: step.doneAt !== undefined,
     })),

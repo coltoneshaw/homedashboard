@@ -39,7 +39,8 @@ func toSummary(r *recipe, edit editBase) wire.MealRecipeSummary {
 	return wire.MealRecipeSummary{
 		ID: r.ID, Title: r.Title, CookPersonID: r.CookPersonID, PrepMin: r.PrepMin, CookMin: r.CookMin,
 		Servings: r.Servings, Note: r.Note, Description: r.Description, EditURL: editURL(edit.base, edit.group, r.SourceSlug),
-		PhotoURL: photoURL(&r.ID, r.ImageToken),
+		PhotoURL:  photoURL(&r.ID, r.ImageToken),
+		PrepCount: r.PrepCount,
 	}
 }
 
