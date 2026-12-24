@@ -37,7 +37,8 @@ nowhere deeper (lint-enforced), and every part is shown with its usage at
   room under them. Where the room cannot hold one row and the line, the line
   shows alone, and the layout report counts that as an `empty` fault. A list
   never clips itself with overflow hidden or scrolls inside a tile on a
-  board. A tile whose content still runs past its foot fades there.
+  board. A tile whose content still runs past its foot fades there, except
+  on a board that fits its window (`fits`), where no tile ends under a fade.
   Cards (`isCards`) are wide by default, for a card of words. A picture
   with a title is `cardWidth="narrow"`, two across on a phone. A poster, a
   picture of a fixed shape, is `cardWidth="poster"`: 9 to 12em wide, packed from
