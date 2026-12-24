@@ -77,11 +77,13 @@ export function StockPage() {
               max={999}
               allowDecimal={false}
               w="7em"
+              classNames={{ input: pick(classes, 'touch') }}
               value={count}
               onChange={setCount}
             />
             <Checkbox
               label="A ready dinner"
+              classNames={{ root: pick(classes, 'touchRow') }}
               checked={isMeal}
               onChange={(event) => {
                 setIsMeal(event.currentTarget.checked);

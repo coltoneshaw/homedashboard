@@ -9,9 +9,10 @@ import { App } from './App';
 /**
 What the server says of two modules to a reader who may open Money's page, or may not.
 */
-function said(canSeeMoney: boolean): { modules: Module[] } {
+function said(canSeeMoney: boolean): { modules: Module[]; widgets: string[] } {
   const module = { about: '', isEnabled: true, isCore: false };
   return {
+    widgets: [],
     modules: [
       { ...module, id: 'today', name: 'Today', isCore: true, pages: ['/today'] },
       { ...module, id: 'money', name: 'Money', pages: canSeeMoney ? ['/money'] : [] },
@@ -75,6 +76,7 @@ describe('the shell and who sees a page', () => {
       server(who, () => false);
       stubApi({
         'GET /modules': () => ({
+          widgets: [],
           modules: [
             {
               id: 'today',

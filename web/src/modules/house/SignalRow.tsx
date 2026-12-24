@@ -9,6 +9,10 @@ interface SignalRowProperties {
   */
   title: string;
   /**
+  Something after the title, such as the lock on a thing that asks for a PIN.
+  */
+  mark?: ReactNode;
+  /**
   How it stands, in plain words: "Open".
   */
   status: string;
@@ -26,15 +30,25 @@ interface SignalRowProperties {
 One thing about the house and how it stands: a door, the garage, the
 heating, the laundry. Coral when it needs attention, quiet when it is fine.
 */
-export function SignalRow({ icon, title, status, isUrgent = false, action }: SignalRowProperties) {
+export function SignalRow({
+  icon,
+  title,
+  mark,
+  status,
+  isUrgent = false,
+  action,
+}: SignalRowProperties) {
   return (
     <Panel kind={isUrgent ? 'urgent' : 'lane'} p="md" flex={1}>
       <Group wrap="nowrap" gap="md" h="100%" align="center">
         {icon}
         <Stack gap={0} flex={1} miw={0}>
-          <Text size="lg" kind="strong">
-            {title}
-          </Text>
+          <Group gap="xs" wrap="nowrap">
+            <Text size="lg" kind="strong">
+              {title}
+            </Text>
+            {mark}
+          </Group>
           <Text size="sm" kind={isUrgent ? 'strong' : 'body'} tone={isUrgent ? 'plain' : 'quiet'}>
             {status}
           </Text>

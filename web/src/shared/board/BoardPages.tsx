@@ -129,8 +129,13 @@ export function BoardPages({
     };
     read();
     // The rows settle after the room does (a tile grows, a row's height is
-    // worked out again): what is whole is read again whenever any of it moves.
-    const sized = new ResizeObserver(settle);
+    // worked out again): the page showing and what is whole are read again
+    // whenever any of it moves. The first read can come before the rows are
+    // laid out, when every line is at the top.
+    const sized = new ResizeObserver(() => {
+      read();
+      settle();
+    });
     const watch = () => {
       sized.disconnect();
       sized.observe(box);

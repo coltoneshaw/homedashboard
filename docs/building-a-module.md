@@ -258,7 +258,7 @@ function PlantsTile() {
 - Every widget has a line in its module's `Widgets` in `internal/modules`, or the server sends its tiles to the parents alone. A widget only parents should see is `isParentsOnly` and is tied there to the page whose readers may see it (`docs/visibility.md`, Tiles). One that needs a person is `isPersonal`.
 - **Before a tile is done it passes `docs/tile-checklist.md`**: sizes, settings, every state (loading, error, empty, not connected, not shown, locked behind the PIN), the gallery, wall and phone, and its tests. The known gaps in the shared parts are tracked under the Platform track in `docs/plan.md`. The checkable part of it is a test, `web/src/app/tileChecklist.test.tsx`, that runs every widget listed in `app/modules.ts` at each of its sizes against a server that is slow, down, locked or has nothing to show, and checks its id, settings and gallery preview. For the empty case a tile that fetches declares `emptyState` on its `defineWidget` (the answer each route it asks gives when there is nothing, typed from the server); the test fails if the tile is blank, crashes or asks for a route it did not declare. It is part of `make check`, so a new tile must pass it before merge; a tile cannot opt out, and a failure is fixed in the tile, not in the test.
 - A full-screen view is a sheet (`defineSheet`), opened by id with `useOpenSheet`, including from another module.
-- Until a module's endpoints exist its tiles read `lib/sampleStore.ts`. Moving to real data is replacing that store with hooks; the tiles do not change.
+- A tile reads the server through a named hook. There is no store of made-up content in the browser: a screen with nothing to read draws its not-connected or empty state, and fake data is seeded on the server (`make seed`).
 
 ### A page that is a board
 
@@ -275,6 +275,8 @@ export function PlantsPage() {
 ```
 
 It takes everything `Page` does (`actions`, `people`, `lead`), plus `personId` for one person's board and `isFixed` for one nobody arranges. A page that needs more than a board in its body (a gate in front, a layout that follows something) composes `Page`, `Board` and `useBoardLayout` itself, as Money and Goals do.
+
+A board for one person of a module is keyed `<module>.kid.<id>` and sits on a page with a `KidName`: the server holds it to that child, a parent and the page's own rule, and a brother or sister gets a 404. Any other per-person key falls under "any of the module's pages" in `docs/visibility.md`, and a sibling could read it.
 
 ### A page
 
