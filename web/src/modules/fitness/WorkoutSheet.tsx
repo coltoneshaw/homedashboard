@@ -5,17 +5,7 @@ import { ApiError } from '@/lib/api';
 import { weekdayShortDay } from '@/lib/dates';
 import { useShouldShowParentButtons } from '@/shared/board';
 import type { SheetProperties } from '@/shared/board';
-import {
-  Badge,
-  Button,
-  Callout,
-  ConfirmDialog,
-  Notice,
-  Panel,
-  Sheet,
-  Text,
-  Title,
-} from '@/shared/ds';
+import { Badge, Button, ConfirmDialog, Notice, Panel, Sheet, Text, Title } from '@/shared/ds';
 import { QueryState } from '@/shared/ui/QueryState';
 import { EditWorkoutDialog } from './EditWorkoutDialog';
 import { clockOfSeconds, milesText, poundsText, workoutName } from './fitnessWords';
@@ -116,7 +106,6 @@ function Actions({ detail, onRemoved }: { detail: FitnessWorkoutDetail; onRemove
       </Button>
       <Button
         kind="soft-danger"
-        disabled={remove.isPending}
         onClick={() => {
           setAsking(true);
         }}
@@ -137,14 +126,13 @@ function Actions({ detail, onRemoved }: { detail: FitnessWorkoutDetail; onRemove
         }}
         title={`Remove ${name}?`}
         confirmLabel="Remove"
-        onConfirm={() => {
-          if (remove.isPending) return;
-          remove.mutate(detail.workout.id, { onSuccess: onRemoved });
+        onConfirm={async () => {
+          await remove.mutateAsync(detail.workout.id);
+          onRemoved();
         }}
       >
         This cannot be undone.
       </ConfirmDialog>
-      {remove.error ? <Callout kind="error" title={remove.error.message} /> : null}
     </>
   );
 }

@@ -137,11 +137,18 @@ describe('WorkoutSheet', () => {
     });
   });
 
-  it('asks before it removes, then removes and closes', async () => {
+  it.each([
+    { name: 'removes and closes', refusal: undefined },
+    {
+      name: 'shows a refusal in the question and keeps the sheet',
+      refusal: 'Only a parent can remove a workout.',
+    },
+  ])('asks before it removes, then $name', async ({ refusal }) => {
     let removed = 0;
     draw(lift, {
       'DELETE /fitness/workouts/{id}': ({ path }) => {
         removed = Number(path['id']);
+        return refusal === undefined ? undefined : refuse(403, refusal);
       },
     });
     await userEvent.click(await screen.findByRole('button', { name: 'Remove' }));
@@ -150,9 +157,14 @@ describe('WorkoutSheet', () => {
     await waitFor(() => {
       expect(removed).toBe(11);
     });
-    await waitFor(() => {
-      expect(screen.queryByText('5 x 5 at 245 lb')).toBeNull();
-    });
+    if (refusal === undefined) {
+      await waitFor(() => {
+        expect(screen.queryByText('5 x 5 at 245 lb')).toBeNull();
+      });
+    } else {
+      expect(await within(ask).findByText(refusal)).toBeVisible();
+      expect(screen.getByText('5 x 5 at 245 lb')).toBeInTheDocument();
+    }
   });
 
   it('shows nothing of a session the reader is not sent', async () => {
