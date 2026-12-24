@@ -22,15 +22,18 @@ function sources(directory: string): string[] {
 describe('the stores setup.ts resets', () => {
   it('names every store file under shared/ that has a reset, and mocks it to flag its load', () => {
     // Tests run from web/.
-    const src = path.join(process.cwd(), 'src');
-    const withReset = sources(path.join(src, 'shared'))
+    const root = path.join(process.cwd(), 'src');
+    const withReset = sources(path.join(root, 'shared'))
       .filter((file) => /\.tsx?$/.test(file) && !/\.test\.tsx?$/.test(file))
       .filter((file) => /export function reset[A-Z]/.test(readFileSync(file, 'utf8')))
-      .map((file) => `@/${path.relative(src, file).replace(/\.tsx?$/, '')}`)
+      .map((file) => `@/${path.relative(root, file).replace(/\.tsx?$/, '')}`)
       .toSorted((a, b) => a.localeCompare(b));
-    const setup = readFileSync(path.join(src, 'test', 'setup.ts'), 'utf8');
-    const named = [...setup.matchAll(/^ {2}'(@\/[^']+)': 'reset\w+',$/gm)].map((match) => match[1]);
-    const mocked = [...setup.matchAll(/^vi\.mock\('(@\/[^']+)'/gm)].map((match) => match[1]);
+    const setup = readFileSync(path.join(root, 'test', 'setup.ts'), 'utf8');
+    const named = Array.from(
+      setup.matchAll(/^ {2}'(@\/[^']+)': 'reset\w+',$/gm),
+      (match) => match[1],
+    );
+    const mocked = Array.from(setup.matchAll(/^vi\.mock\('(@\/[^']+)'/gm), (match) => match[1]);
     expect(named.toSorted((a, b) => a.localeCompare(b))).toEqual(withReset);
     expect(mocked.toSorted((a, b) => a.localeCompare(b))).toEqual(withReset);
   });
