@@ -88,11 +88,8 @@ func todoIDOfAsk(v *view, g *scoredGoal, t *scoredTrack, a *wire.GoalAsk) string
 }
 
 // todoOwners is whose list a track is on for a day: its person, or each owner
-// of a shared number who had not left.
+// of a shared number who had not left; never anyone who is not active.
 func (v *view) todoOwners(g *scoredGoal, t *scoredTrack, day dates.Date) []int64 {
-	if t.row.PersonID != nil {
-		return []int64{*t.row.PersonID}
-	}
 	return logPersonIDs(g.row, t.row, g.people, v.people, day)
 }
 

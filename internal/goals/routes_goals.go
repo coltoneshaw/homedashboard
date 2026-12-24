@@ -2,6 +2,7 @@ package goals
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"net/http"
 	"slices"
@@ -109,7 +110,24 @@ func (s *Service) createGoal(ctx context.Context, in wire.GoalNew) (wire.GoalDet
 	if err != nil {
 		return wire.GoalDetail{}, err
 	}
-	made, err := s.newGoalOf(v, in)
+	registry, err := s.registry()
+	if err != nil {
+		return wire.GoalDetail{}, err
+	}
+	typ, ok := registry.Get(in.TypeKey)
+	if !ok {
+		return wire.GoalDetail{}, kit.Invalid("There is no goal of that type.")
+	}
+	var src *sourceRow
+	var offer home.GoalOffer
+	if typ.Module != "" {
+		if offer, src, err = s.newSourceOf(ctx, in); err != nil {
+			return wire.GoalDetail{}, err
+		}
+	} else if len(in.Picked) > 0 {
+		return wire.GoalDetail{}, kit.Invalid("Only a goal that follows another screen takes a pick.")
+	}
+	made, err := newGoalOf(v, typ, in)
 	if err != nil {
 		return wire.GoalDetail{}, err
 	}
@@ -121,23 +139,74 @@ func (s *Service) createGoal(ctx context.Context, in wire.GoalNew) (wire.GoalDet
 		if err := s.refuseAway(ctx, tx, v, made.Goal.ContainerID); err != nil {
 			return err
 		}
-		row, err = createGoal(ctx, tx, made, s.deps.Clock.Now())
+		if row, err = createGoal(ctx, tx, made, s.deps.Clock.Now()); err != nil {
+			return err
+		}
+		if src == nil {
+			return nil
+		}
+		src.GoalID, src.ReadsFrom = row.Goal.ID, row.Goal.StartOn
+		*src, err = insertSource(ctx, tx, *src, s.deps.Clock.Now())
 		return err
 	})
 	if err != nil {
 		err = kit.When(err, store.ErrReferenced, "That person or container is not there.")
 		return wire.GoalDetail{}, fmt.Errorf("goals: make goal: %w", err)
 	}
+	if src != nil {
+		// The goal is made whatever the module answers; the job reads it again.
+		if _, err := s.readSource(ctx, src.ID, offer, false); err != nil {
+			kit.Log(ctx, s.deps.Log).Warn("goals: first read of a new goal's source", "goal", row.Goal.ID, "err", err)
+			s.dirty.mark(src.Module)
+		}
+	}
 	return s.detailOf(ctx, row.Goal.ID)
+}
+
+// newSourceOf checks a new goal of an offered type against its offer, and
+// answers the offer and the source to bind to the goal: the module is on,
+// the goal is one the offer's numbers can be, the pick fits its fields, and
+// the module says the pick can be read.
+func (s *Service) newSourceOf(ctx context.Context, in wire.GoalNew) (home.GoalOffer, *sourceRow, error) {
+	offer, live, err := s.liveOffer(ctx, in.TypeKey)
+	switch {
+	case err != nil:
+		return offer, nil, err
+	case !live:
+		return offer, nil, kit.Refuse("Switch that module on to make this goal.")
+	case offer.AudienceLocked:
+		// A goal only parents may see needs its rule written as it is made,
+		// which the platform's kit.Show will do; until it does, none is made.
+		return offer, nil, kit.Refuse("That goal is not ready yet.")
+	}
+	whose := map[string]string{audienceHousehold: home.GoalForHousehold, "people": home.GoalForPeople}[in.Audience]
+	if !slices.Contains(offer.For, whose) {
+		return offer, nil, kit.Invalid("That goal type does not keep a number for that.")
+	}
+	if len(offer.Rhythms) > 0 && in.Rhythm != "" && !slices.Contains(offer.Rhythms, in.Rhythm) {
+		return offer, nil, kit.Invalid("That goal type is not paced that way.")
+	}
+	picked, err := checkPick(ctx, offer, in.Picked)
+	if err != nil {
+		return offer, nil, err
+	}
+	said, err := s.askAboutPick(ctx, offer, picked)
+	if err != nil {
+		return offer, nil, err
+	}
+	if said.state == home.GoalSourceMissing {
+		return offer, nil, kit.Invalid(orWord(said.detail, "That cannot be read now."))
+	}
+	raw, err := json.Marshal(picked)
+	if err != nil {
+		return offer, nil, fmt.Errorf("goals: keep a pick: %w", err)
+	}
+	return offer, &sourceRow{OfferKey: offer.Key, Module: offer.Module, Picked: raw}, nil
 }
 
 // newGoalOf turns a request into the goal to write, or says what is wrong
 // with it. The type decides the shape, what is counted and the unit.
-func (s *Service) newGoalOf(v *view, in wire.GoalNew) (newGoal, error) {
-	typ, ok := s.types.Get(in.TypeKey)
-	if !ok {
-		return newGoal{}, kit.Invalid("There is no goal of that type.")
-	}
+func newGoalOf(v *view, typ types.Type, in wire.GoalNew) (newGoal, error) {
 	if _, ok := v.tree.Get(in.ContainerID); !ok {
 		return newGoal{}, kit.Invalid("The container to put this in does not exist.")
 	}

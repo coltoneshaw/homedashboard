@@ -48,6 +48,10 @@ var (
 	// ErrColorTaken is returned when a person is given a color another person
 	// has. It is also an ErrConflict.
 	ErrColorTaken = errors.New("store: color taken")
+	// ErrLocked is returned when a parent would open, or put back to its
+	// default, a thing whose rule its module locked to the parents
+	// (kit.Show). It is also an ErrConflict.
+	ErrLocked = errors.New("store: visibility rule locked")
 )
 
 // starBankCheck is the name Postgres gives the CHECK on star_bank.balance.
@@ -144,8 +148,13 @@ func (db *DB) timeOr(t time.Time) time.Time {
 // one, so a caller can put several writes (a completion and its star, a spend
 // and its redemption) in one commit with InTx.
 type Tx struct {
-	tx pgx.Tx
+	tx  pgx.Tx
+	clk clock.Clock
 }
+
+// Now is the instant a write inside the transaction binds: the same clock as
+// DB.Now.
+func (tx Tx) Now() time.Time { return tx.clk.Now() }
 
 // InTx runs fn in a transaction: committed when fn returns nil, rolled back
 // when it returns an error or panics.
@@ -159,7 +168,7 @@ func (db *DB) InTx(ctx context.Context, fn func(tx Tx) error) error {
 	// may be the reason fn failed, and a rollback needs a live one.
 	defer func() { _ = tx.Rollback(context.WithoutCancel(ctx)) }()
 
-	if err := fn(Tx{tx: tx}); err != nil {
+	if err := fn(Tx{tx: tx, clk: db.clk}); err != nil {
 		return err
 	}
 	if err := tx.Commit(ctx); err != nil {

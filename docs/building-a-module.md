@@ -41,7 +41,7 @@ A service is a struct built from `home.Deps` (the store, the clock, the bus, the
 
 What the platform does for you, so do not do it yourself:
 
-- **Off means off.** While a parent has the module switched off its endpoints answer 404, its jobs skip their runs, and `Stop` has been called. A service never reads the switch.
+- **Off means off.** While a parent has the module switched off its endpoints answer 404, its jobs skip their runs, and `Stop` has been called. What it offers other screens (to-dos, events, dates, weather, dinners, chores, year, things) is called through a gate in `internal/modules/gate.go` that reads the switch on every call and answers as if the module offered nothing; the inner service is not called. A new interface in `internal/home` needs a gate, and `TestEverySourceInterfaceIsGated` fails until it has one. A service never reads the switch.
 - **Whose an endpoint is.** The server marks every operation from `Routes` as the module's, in the gate and in the OpenAPI document.
 - **Errors.** Return `kit.Fail(ctx, log, err)`. A wrapped `store.ErrNotFound` is a 404, a `home.Refused{Msg: ...}` is a 409 with your sentence, `home.ErrForbidden` is a 403, and anything else is logged and answered as a bare 500. A handler writes a status itself only to say something more exact.
 - **Kid lock.** On a screen a parent has locked, every change you send is refused until a parent taps their PIN, then made as them. The server and `lib/api.ts` do all of it. Make changes through `lib/api.ts` (or a sample store) and it works; never catch a 423.
@@ -160,6 +160,19 @@ shown := slices.DeleteFunc(all, func(p Plant) bool { return !sight.Can(true, pla
 A list leaves out what the reader may not see and says only that something was left out (`isKept`). One thing asked for by name answers as if it were not there, a 404. A thing's id starts with the module's id and never changes. A page is a thing too: `Pages` on the module's line in the list (`example.Entry`) makes `example.page`, which `GET /modules` leaves out for a reader who may not open it.
 
 Whose a thing is is another question, with its own answer, `kit.ActFor` (section 8). `water` asks both: a kid sees the family's plants, and may water their own and the family's, never a sibling's. `kit.NeedsPIN` on `set-plant-owner` is for what only a parent's PIN may change, and `kit.Logs` in `water` puts "Watered Fern" in the owner's log once the write has answered. A source for the one to-do list (`Todos`, `SetDone`) reads and refuses by the same rules, with the viewer it is handed (`kit.SeesAs`). A key new to the to-do routes is added to their `source` list, which changes the OpenAPI document; the example's tick is driven through `home.SetTodoDone`.
+
+#### Who a new thing is for
+
+A thing that must start narrower than its place gives it, such as a goal kept in real money, is said so as it is made, with `kit.Show`, inside the transaction that writes its row: both commit or neither does, so it is never there for a moment for more people than asked. The example's `add` keeps a new plant for the parents when asked (`internal/example/example.go`):
+
+```go
+err = s.deps.DB.InTx(ctx, func(tx store.Tx) error {
+    // ... insert the row ...
+    return kit.Show(ctx, tx, kit.ParentsOnly(), true, plantThing(name), plantsThing)
+})
+```
+
+`open` and the chain are what the module asks `Sight.Can` about the thing. The audience is `kit.ParentsOnly()`, `kit.LockedToParents()` (no parent can open it, or anything in it, in Admin), `kit.OnlyPeople(ids...)` or `kit.Everyone()` (writes nothing). It only narrows and only at creation; after that the rule is a parent's. When the module removes the thing it calls `kit.Forget` in the same transaction. A module never writes a rule any other way (`docs/visibility.md`, "A thing's audience as it is made").
 
 ### An outside system
 

@@ -232,3 +232,68 @@ func TestWidgetsForIsSeesWidget(t *testing.T) {
 		})
 	}
 }
+
+// A locked rule is the parents' and caps every rule under it, so a widget
+// tied to a page reads as the parents' when that page, or a page it is
+// under, has a locked rule, whatever rule the page itself has.
+func TestALockedRuleKeepsATiedWidgetForTheParents(t *testing.T) {
+	t.Parallel()
+	reg := modules.Of(home.Deps{}, []modules.Module{{
+		ID: "x", Name: "X",
+		Pages:   []modules.Page{{Path: "/x"}, {Path: "/x/sub", Key: "sub", Name: "Sub", Under: "/x"}},
+		Widgets: []modules.Widget{{ID: "x.top", Seen: "/x"}, {ID: "x.sub", Seen: "/x/sub"}},
+	}})
+	for _, tc := range []struct {
+		name string
+		// open is a rule for everyone set first, on a thing; "" for none.
+		open string
+		// locked is the thing a module then locks for the parents.
+		locked string
+		// want is, for x.top and x.sub, whether a reader who is not a parent
+		// sees it.
+		want [2]bool
+	}{
+		{"no rule", "", "", [2]bool{true, true}},
+		{"the page locked", "", "x.page", [2]bool{false, false}},
+		{"the sub page open, the page above locked", "x.page.sub", "x.page", [2]bool{false, false}},
+		{"the sub page locked", "", "x.page.sub", [2]bool{true, false}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			db := storetest.Open(t)
+			if tc.open != "" {
+				if err := db.VisibilityPut(t.Context(), store.VisibilityRule{Thing: tc.open, Audience: store.AudienceEveryone}); err != nil {
+					t.Fatal(err)
+				}
+			}
+			if tc.locked != "" {
+				if err := db.InTx(t.Context(), func(tx store.Tx) error {
+					return store.VisibilityShowTx(t.Context(), tx, store.VisibilityRule{Thing: tc.locked, Audience: store.AudienceParents, Locked: true})
+				}); err != nil {
+					t.Fatal(err)
+				}
+			}
+			kid, err := db.PersonCreate(t.Context(), store.PersonParams{Name: "Fi", Initial: "F", Color: "#0c8599", Role: "kid", Active: true})
+			if err != nil {
+				t.Fatal(err)
+			}
+			for name, viewer := range map[string]auth.Principal{
+				"the wall":     {Kind: auth.KindDevice, DeviceID: 1},
+				"a kid":        {Kind: auth.KindPIN, PersonID: kid.ID, Role: auth.RoleKid},
+				"a read token": {Kind: auth.KindService, Scope: auth.ScopeRead},
+				"a parent":     {Kind: auth.KindPIN, Role: auth.RoleParent},
+			} {
+				sight, err := kit.SeesAs(t.Context(), db, viewer)
+				if err != nil {
+					t.Fatal(err)
+				}
+				for i, id := range []string{"x.top", "x.sub"} {
+					want := tc.want[i] || name == "a parent"
+					if got := reg.SeesWidget(sight, id); got != want {
+						t.Errorf("%s sees %s: %v, want %v", name, id, got, want)
+					}
+				}
+			}
+		})
+	}
+}

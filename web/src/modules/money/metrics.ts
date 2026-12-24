@@ -1,3 +1,4 @@
+import { clampPercent } from '@/lib/math';
 import { api } from '@/lib/api';
 import type { MoneyBudget, MoneyCategory } from '@/lib/wire';
 import type { Metric, MetricReading, MetricSource } from '@/shared/board';
@@ -26,7 +27,7 @@ as how much of it is used against how much of the month has gone. Always a
 share, never an amount. Its id is the one it has under Admin, Visibility.
 */
 function metricOf(category: MoneyCategory, gone: number): Metric {
-  const percent = Math.max(0, Math.min(category.percent, 100));
+  const percent = clampPercent(category.percent);
   if (category.kind === 'pot') {
     return {
       id: category.id,

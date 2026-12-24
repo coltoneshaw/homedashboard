@@ -1,11 +1,10 @@
 import { Group, NativeSelect, NumberInput, Stack, TextInput } from '@mantine/core';
 import { useState } from 'react';
+import { WEEKDAYS } from '@/lib/dates';
 import type { Settings } from '@/lib/wire';
 import { Button, Callout, Text, Title } from '@/shared/ds';
 import { QueryState } from '@/shared/ui/QueryState';
 import { useHousehold, useSaveHousehold } from './useHousehold';
-
-const weekdays = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
 
 /**
 A coordinate as the field shows it: empty when there is none.
@@ -81,7 +80,7 @@ function HouseholdForm({ settings }: HouseholdFormProperties) {
         />
         <NativeSelect
           label="Weekly reset"
-          data={weekdays.map((name, index) => ({ value: String(index + 1), label: name }))}
+          data={WEEKDAYS.long.map((name, index) => ({ value: String(index + 1), label: name }))}
           value={String(resetWeekday)}
           onChange={(event) => {
             setResetWeekday(Number(event.currentTarget.value));
