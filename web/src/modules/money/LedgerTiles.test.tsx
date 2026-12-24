@@ -64,7 +64,7 @@ describe('Coming up', () => {
     renderUi(<ComingTile />);
     expect(await screen.findByText('Water company')).toBeInTheDocument();
     expect(screen.getByText('Pay day')).toBeInTheDocument();
-    expect(screen.getAllByText('In')).toHaveLength(1);
+    expect(screen.getAllByText('Money in')).toHaveLength(1);
   });
 
   it('says so when nothing is coming', async () => {

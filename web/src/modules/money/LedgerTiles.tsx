@@ -55,19 +55,19 @@ export function WaitingTile() {
 function ComingRow({ item }: { item: MoneyComingItem }) {
   return (
     <Group justify="space-between" wrap="nowrap" gap="sm">
-      <Text size="sm" kind="strong">
-        {item.payee}
-      </Text>
       <Group gap="xs" wrap="nowrap">
+        <Text size="sm" kind="strong">
+          {item.payee}
+        </Text>
         {item.isIncome ? (
-          <Text size="sm" kind="strong">
-            In
+          <Text size="sm" tone="quiet">
+            Money in
           </Text>
         ) : null}
-        <Text size="sm" tone="quiet" style={{ whiteSpace: 'nowrap' }}>
-          {weekdayShortDay(item.on)}
-        </Text>
       </Group>
+      <Text size="sm" tone="quiet" style={{ whiteSpace: 'nowrap' }}>
+        {weekdayShortDay(item.on)}
+      </Text>
     </Group>
   );
 }
