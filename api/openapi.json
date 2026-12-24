@@ -1700,6 +1700,26 @@
         ],
         "type": "object"
       },
+      "CopyMealPlanWeek": {
+        "additionalProperties": false,
+        "properties": {
+          "fromMonday": {
+            "description": "The Monday of the week to copy from.",
+            "format": "date",
+            "type": "string"
+          },
+          "toMonday": {
+            "description": "The Monday of the week to fill.",
+            "format": "date",
+            "type": "string"
+          }
+        },
+        "required": [
+          "fromMonday",
+          "toMonday"
+        ],
+        "type": "object"
+      },
       "CountMealStock": {
         "additionalProperties": false,
         "properties": {
@@ -7545,6 +7565,35 @@
         },
         "required": [
           "days"
+        ],
+        "type": "object"
+      },
+      "MealPlanCopy": {
+        "additionalProperties": false,
+        "properties": {
+          "copiedDays": {
+            "items": {
+              "format": "date",
+              "type": "string"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "days": {
+            "items": {
+              "$ref": "#/components/schemas/MealPlanDay"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "days",
+          "copiedDays"
         ],
         "type": "object"
       },
@@ -19844,6 +19893,67 @@
           "Meals"
         ],
         "x-module": "meals"
+      }
+    },
+    "/meals/plan/copy": {
+      "post": {
+        "description": "Needs a parent: a parent's PIN, a parent signed in through the proxy, or a service token with the admin scope.\n\nCopies each dinner of the week starting fromMonday onto the same weekday of the week starting toMonday: the recipe (its title alone when the recipe is gone or put away), cook, time, servings and note. A target day that already has a dinner is left as it is. The recipe's get-ahead steps come fresh and unticked, as when a day is planned; no tick and no person given a step is copied, and nothing is added to the grocery list. Answers the seven days of the target week, and copiedDays, the dates filled, [] when every day was already planned. 422 for a day that is not a Monday, the same week twice, a source week with no dinners, or a target week outside the days a dinner may be planned.",
+        "operationId": "copy-meal-plan-week",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CopyMealPlanWeek"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MealPlanCopy"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "device": []
+          },
+          {
+            "sso": []
+          },
+          {
+            "serviceToken": []
+          }
+        ],
+        "summary": "Copy a week's dinners to another week",
+        "tags": [
+          "Meals"
+        ],
+        "x-event": "meals.plan.copied",
+        "x-module": "meals",
+        "x-topics": [
+          "meals",
+          "today",
+          "todos",
+          "people"
+        ]
       }
     },
     "/meals/plan/{date}": {

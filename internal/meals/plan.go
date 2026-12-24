@@ -31,6 +31,7 @@ const (
 const (
 	eventPlanSet     = "meals.plan.set"
 	eventPlanCleared = "meals.plan.cleared"
+	eventPlanCopied  = "meals.plan.copied"
 )
 
 // registerPlanRoutes wires the plan's endpoints. Any enrolled screen reads;
@@ -51,6 +52,14 @@ func (s *Service) registerPlanRoutes(api huma.API) {
 		kit.Describe("Sets only the day's servings and leaves its cook, time, note and recipe as they are. 404 when no dinner is planned "+
 			"on that date; 422 for a day more than a year ahead or more than 60 days back, as the day's own write. Answers the day as GET /meals/plan sends it."),
 		kit.Tells(eventPlanSet, ID, "today", "todos", "people")), s.setPlanServings)
+	huma.Register(api, kit.Op("copy-meal-plan-week", http.MethodPost, "/meals/plan/copy", "Copy a week's dinners to another week", "Meals", auth.CapParent,
+		kit.Describe("Copies each dinner of the week starting fromMonday onto the same weekday of the week starting toMonday: the recipe "+
+			"(its title alone when the recipe is gone or put away), cook, time, servings and note. A target day that already has a dinner is "+
+			"left as it is. The recipe's get-ahead steps come fresh and unticked, as when a day is planned; no tick and no person "+
+			"given a step is copied, and nothing is added to the grocery list. Answers the seven days of the target week, and copiedDays, "+
+			"the dates filled, [] when every day was already planned. 422 for a day that is not a Monday, the same week twice, a source "+
+			"week with no dinners, or a target week outside the days a dinner may be planned."),
+		kit.Tells(eventPlanCopied, ID, "today", "todos", "people")), s.copyPlanWeek)
 	huma.Register(api, kit.Op("clear-meal-plan-day", http.MethodDelete, "/meals/plan/{date}", "Clear a day's dinner", "Meals", auth.CapParent,
 		kit.Status(http.StatusNoContent),
 		kit.Describe("Takes the day's dinner off, and its get-ahead steps with it. 204 whether or not the day was planned."),
@@ -486,4 +495,134 @@ func (s *Service) setPlanServings(ctx context.Context, in *servingsInput) (*dayO
 		return nil, kit.Fail(ctx, s.deps.Log, err)
 	}
 	return &dayOutput{Body: day}, nil
+}
+
+type copyWeekInput struct{ Body wire.CopyMealPlanWeek }
+
+type copyWeekOutput struct{ Body wire.MealPlanCopy }
+
+// copyDay is a dinner of the source week as the copy takes it: the day's own
+// values (not the effective ones, which would pin what falls back to the
+// recipe or the household).
+type copyDay struct {
+	Offset       int
+	RecipeID     *int64
+	Title        string
+	CookPersonID *int64
+	ServeTime    *string
+	Servings     *int
+	Note         string
+}
+
+// copyDaysOf reads the dinners of the week from a Monday. A recipe that is
+// archived or gone leaves the title alone; a cook who is inactive is left out.
+func copyDaysOf(ctx context.Context, q store.Querier, monday dates.Date) ([]copyDay, error) {
+	return store.QueryAll(ctx, q, "days to copy", func(row store.Row) (copyDay, error) {
+		var d copyDay
+		var on dates.Date
+		err := row.Scan(&on, &d.RecipeID, &d.Title, &d.CookPersonID, &d.ServeTime, &d.Servings, &d.Note)
+		d.Offset = on.Sub(monday)
+		return d, err
+	}, `
+		SELECT p.on_date, r.id, COALESCE(p.title, r.title, ''), `+activePerson("p.cook_person_id")+`,
+		       to_char(p.serve_time, 'HH24:MI'), p.servings, p.note
+		FROM meal_plan p LEFT JOIN meal_recipes r ON r.id = p.recipe_id AND r.archived_at IS NULL
+		WHERE p.on_date BETWEEN $1 AND $2
+		ORDER BY p.on_date`, monday, monday.AddDays(6))
+}
+
+// insertPlanned adds a day only when the date has none, and says whether it
+// did, with the new day's id. It is the one place that says what a copy does
+// with a target day that already has a dinner: leave it (ON CONFLICT DO
+// NOTHING). Refusing the whole copy instead is a change here and in copyWeek.
+func insertPlanned(ctx context.Context, q store.Querier, w *planWrite, at time.Time) (id int64, added bool, err error) {
+	id, err = store.QueryOne(ctx, q, "copy planned day", store.Value[int64], `
+		INSERT INTO meal_plan (on_date, recipe_id, title, cook_person_id, serve_time, servings, note, set_by_id, created_at, updated_at)
+		VALUES ($1, $2, $3, $4, $5::time, $6, $7, $8, $9, $9)
+		ON CONFLICT (on_date) DO NOTHING
+		RETURNING id`,
+		w.On, w.RecipeID, w.Title, w.CookPersonID, w.ServeTime, w.Servings, w.Note, w.SetBy, at)
+	if errors.Is(err, store.ErrNotFound) {
+		return 0, false, nil
+	}
+	return id, err == nil, err
+}
+
+func (s *Service) copyPlanWeek(ctx context.Context, in *copyWeekInput) (*copyWeekOutput, error) {
+	out, err := s.copyWeek(ctx, &in.Body)
+	if err != nil {
+		return nil, kit.Fail(ctx, s.deps.Log, err)
+	}
+	return &copyWeekOutput{Body: out}, nil
+}
+
+func (s *Service) copyWeek(ctx context.Context, b *wire.CopyMealPlanWeek) (wire.MealPlanCopy, error) {
+	from, err := kit.ParseDate("fromMonday", b.FromMonday)
+	if err != nil {
+		return wire.MealPlanCopy{}, err
+	}
+	to, err := kit.ParseDate("toMonday", b.ToMonday)
+	if err != nil {
+		return wire.MealPlanCopy{}, err
+	}
+	switch {
+	case from.Weekday() != 1 || to.Weekday() != 1:
+		return wire.MealPlanCopy{}, kit.Invalid("A week starts on a Monday.")
+	case from == to:
+		return wire.MealPlanCopy{}, kit.Invalid("Pick two different weeks.")
+	}
+	// Both ends of the target week are days a dinner may be planned.
+	for _, d := range []dates.Date{to, to.AddDays(6)} {
+		if _, err := s.checkedDay(ctx, d.String()); err != nil {
+			return wire.MealPlanCopy{}, err
+		}
+	}
+	source, err := copyDaysOf(ctx, s.deps.DB, from)
+	if err != nil {
+		return wire.MealPlanCopy{}, fmt.Errorf("meals: %w", err)
+	}
+	if len(source) == 0 {
+		return wire.MealPlanCopy{}, kit.Invalid("That week has no dinners to copy.")
+	}
+	local, err := home.LocalNow(ctx, s.deps)
+	if err != nil {
+		return wire.MealPlanCopy{}, fmt.Errorf("meals: %w", err)
+	}
+	var actor *int64
+	if a, ok := kit.Actor(ctx); ok {
+		actor = &a
+	}
+	at := s.deps.Clock.Now()
+	copied := []string{}
+	err = s.deps.DB.InTx(ctx, func(tx store.Tx) error {
+		copied = copied[:0]
+		for _, d := range source {
+			w := planWrite{
+				On: to.AddDays(d.Offset), RecipeID: d.RecipeID, Title: d.Title, CookPersonID: d.CookPersonID,
+				ServeTime: d.ServeTime, Servings: d.Servings, Note: d.Note, SetBy: actor,
+			}
+			id, added, err := insertPlanned(ctx, tx, &w, at)
+			if err != nil {
+				return err
+			}
+			if !added {
+				continue
+			}
+			if w.RecipeID != nil {
+				if err := copyPrep(ctx, tx, id, *w.RecipeID, w.On, local.Today, at); err != nil {
+					return err
+				}
+			}
+			copied = append(copied, w.On.String())
+		}
+		return nil
+	})
+	if err != nil {
+		return wire.MealPlanCopy{}, fmt.Errorf("meals: copy week %s to %s: %w", from, to, err)
+	}
+	days, err := s.planRange(ctx, to, to.AddDays(6))
+	if err != nil {
+		return wire.MealPlanCopy{}, err
+	}
+	return wire.MealPlanCopy{Days: days, CopiedDays: copied}, nil
 }

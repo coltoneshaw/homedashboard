@@ -3299,6 +3299,26 @@ export interface MealPlan {
   days: MealPlanDay[];
 }
 /**
+ * CopyMealPlanWeek is the body of POST /api/v1/meals/plan/copy. Both days are
+ * Mondays.
+ */
+export interface CopyMealPlanWeek {
+  fromMonday: string;
+  toMonday: string;
+}
+/**
+ * MealPlanCopy is the answer from POST /api/v1/meals/plan/copy: the seven days
+ * of the target week as GET /meals/plan sends them, and which of them were
+ * filled.
+ */
+export interface MealPlanCopy {
+  days: MealPlanDay[];
+  /**
+   * CopiedDays are the dates filled by this copy, in order; [] when none.
+   */
+  copiedDays: string[];
+}
+/**
  * SetMealPlanServings is the body of PUT /api/v1/meals/plan/{date}/servings.
  */
 export interface SetMealPlanServings {

@@ -152,6 +152,22 @@ type MealPlan struct {
 	Days []MealPlanDay `json:"days"`
 }
 
+// CopyMealPlanWeek is the body of POST /api/v1/meals/plan/copy. Both days are
+// Mondays.
+type CopyMealPlanWeek struct {
+	FromMonday string `json:"fromMonday" format:"date" doc:"The Monday of the week to copy from."`
+	ToMonday   string `json:"toMonday" format:"date" doc:"The Monday of the week to fill."`
+}
+
+// MealPlanCopy is the answer from POST /api/v1/meals/plan/copy: the seven days
+// of the target week as GET /meals/plan sends them, and which of them were
+// filled.
+type MealPlanCopy struct {
+	Days []MealPlanDay `json:"days"`
+	// CopiedDays are the dates filled by this copy, in order; [] when none.
+	CopiedDays []string `json:"copiedDays" format:"date"`
+}
+
 // SetMealPlanServings is the body of PUT /api/v1/meals/plan/{date}/servings.
 type SetMealPlanServings struct {
 	Servings int `json:"servings" minimum:"1" maximum:"200" doc:"How many the day serves."`

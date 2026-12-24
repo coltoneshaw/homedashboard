@@ -1,6 +1,7 @@
 package meals_test
 
 import (
+	"io"
 	"net/http"
 	"slices"
 	"strconv"
@@ -544,5 +545,40 @@ func TestARefusedUntickSaysWhoCanTakeItBack(t *testing.T) {
 	resp := apitest.Do(t, w.kidW, http.MethodDelete, tickPath(steps[0].ID), nil)
 	if got := apitest.WantProblem(t, resp, http.StatusForbidden); !strings.Contains(got, "Only who ticked it can take that back.") {
 		t.Errorf("problem = %q", got)
+	}
+}
+
+// The refusals to a reader who sees a step but may not change it are the
+// house's own 403: the same status, title and sentence as before they went
+// through the kit, with no type.
+func TestTheStepRefusalsAreUnchangedByteForByte(t *testing.T) {
+	t.Parallel()
+	w := newPrepWorld(t)
+	steps := w.plan(t, 6, wire.SetMealPlanDay{RecipeID: &w.recipe})
+	apitest.WantStatus(t, apitest.Do(t, w.kidFi, http.MethodPut, tickPath(steps[0].ID), nil), http.StatusOK)
+	cases := []struct {
+		name   string
+		client *apitest.Client
+		method string
+		id     int64
+		want   string
+	}{
+		{"taking back a sibling's tick", w.kidW, http.MethodDelete, steps[0].ID, "Only who ticked it can take that back."},
+		{"ticking a step that is someone else's", w.kidW, http.MethodPut, steps[1].ID, "That one is someone else's."},
+	}
+	apitest.WantStatus(t, apitest.Do(t, w.parent, http.MethodPut, givePath(steps[1].ID), wire.GiveMealPrep{PersonID: &w.fi}), http.StatusOK)
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			resp := apitest.Do(t, c.client, c.method, tickPath(c.id), nil)
+			apitest.WantStatus(t, resp, http.StatusForbidden)
+			body, err := io.ReadAll(resp.Body)
+			if err != nil {
+				t.Fatal(err)
+			}
+			want := `{"title":"Forbidden","status":403,"detail":"` + c.want + `"}`
+			if strings.TrimSpace(string(body)) != want {
+				t.Errorf("body = %s, want %s", body, want)
+			}
+		})
 	}
 }
