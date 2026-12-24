@@ -304,7 +304,7 @@ export function LogsAdmin() {
             weeks are kept.
           </Text>
         </Stack>
-        <TextLink href={exportAddress(filter)} download>
+        <TextLink href={exportAddress(filter)} download isStandalone>
           Export as JSON Lines
         </TextLink>
       </Group>

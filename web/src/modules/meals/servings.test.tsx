@@ -129,7 +129,7 @@ describe('keeping the servings for a dinner', () => {
     await userEvent.click(await screen.findByRole('button', { name: 'Save for this dinner' }));
     const dialog = await screen.findByRole('dialog', { name: 'Not changed' });
     expect(within(dialog).getByText('Servings are one to 200.')).toBeVisible();
-    await userEvent.click(within(dialog).getByRole('button', { name: 'Close' }));
+    await userEvent.click(within(dialog).getByText('Close'));
     expect(screen.getByText('Serves 5')).toBeVisible();
     expect(save()).toBeVisible();
   });

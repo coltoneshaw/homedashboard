@@ -15,18 +15,22 @@ means the page is never seen as settled before what it just drew has begun to
 load. If nothing new began, the mark clears at that tick and no later.
 */
 export function useIsFirstLoad(): boolean {
-  const [isHolding, setIsHolding] = useState(true);
+  // Each hold is numbered, and each release names the hold it ends. A boolean
+  // could go false and back to true in one render that React never commits,
+  // so the effect would see no change and nothing would end the new hold: the
+  // page stayed busy for good.
+  const [hold, setHold] = useState(1);
+  const [released, setReleased] = useState(0);
   const [wasLoading, setWasLoading] = useState(false);
   const isLoading = useIsFetching({ predicate: (query) => query.state.status === 'pending' }) > 0;
   if (isLoading !== wasLoading) {
     setWasLoading(isLoading);
-    if (!isLoading) setIsHolding(true);
+    if (!isLoading) setHold(hold + 1);
   }
   useEffect(() => {
-    if (!isHolding) return;
     notifyManager.schedule(() => {
-      setIsHolding(false);
+      setReleased(hold);
     });
-  }, [isHolding]);
-  return isHolding || isLoading;
+  }, [hold]);
+  return hold !== released || isLoading;
 }

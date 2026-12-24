@@ -1,8 +1,17 @@
-import { Group, NumberInput, SimpleGrid, Stack } from '@mantine/core';
+import { Group, SimpleGrid, Stack } from '@mantine/core';
 import { IconAlarm, IconPlus } from '@tabler/icons-react';
 import { useState } from 'react';
 import { WidgetTile } from '@/shared/board';
-import { Button, Dialog, fitToScreen, Icon, soundBasis, soundSize, Text } from '@/shared/ds';
+import {
+  Button,
+  Dialog,
+  fitToScreen,
+  Icon,
+  NumberField,
+  soundBasis,
+  soundSize,
+  Text,
+} from '@/shared/ds';
 import {
   clockOf,
   CountdownRing,
@@ -142,7 +151,7 @@ function Presets({ onStart }: { onStart: (minutes: number, name: string) => void
         title="Set your own time"
       >
         <Stack gap="md">
-          <NumberInput
+          <NumberField
             label="Minutes"
             min={1}
             max={600}

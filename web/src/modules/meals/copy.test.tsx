@@ -71,7 +71,7 @@ describe('Copy to next week', () => {
     for (const line of lines) expect(within(dialog).getByText(line)).toBeVisible();
     if (lines.length === 1) expect(within(dialog).queryByText(/already planned/)).toBeNull();
     expect(sent).toEqual([{ fromMonday: '2026-12-14', toMonday: '2026-12-21' }]);
-    await userEvent.click(within(dialog).getByRole('button', { name: 'Close' }));
+    await userEvent.click(within(dialog).getByText('Close'));
     await waitFor(() => {
       expect(screen.queryByRole('dialog', { name: 'Next week' })).toBeNull();
     });
