@@ -1,3 +1,4 @@
+import { Group } from '@mantine/core';
 import { IconCheck, IconLock } from '@tabler/icons-react';
 import { Icon } from '../base/Icon';
 import { Badge } from '../base/Badge';
@@ -30,8 +31,16 @@ export function AheadPill({ note, isDone, onToggle, isLocked = false }: AheadPil
       <Badge
         size="sm"
         tone="plain"
-        leftSection={<Icon of={IconLock} size="sm" tone="quiet" label="Locked" />}
-        classNames={{ root: pick(classes, 'grow'), label: pick(classes, 'words') }}
+        leftSection={
+          <Group gap="xs" wrap="nowrap">
+            {isDone ? <Icon of={IconCheck} size="sm" tone="quiet" label="Done" /> : null}
+            <Icon of={IconLock} size="sm" tone="quiet" label="Locked" />
+          </Group>
+        }
+        classNames={{
+          root: pick(classes, 'grow'),
+          label: `${pick(classes, 'words')} ${isDone ? pick(classes, 'struck') : ''}`,
+        }}
       >
         {note}
       </Badge>
