@@ -225,6 +225,7 @@ export function Dock({
   const measureReference = useRef<HTMLDivElement>(null);
   const facesReference = useRef<HTMLDivElement>(null);
   const [step, setStep] = useState(0);
+  const [isMoreOpen, setIsMoreOpen] = useState(false);
   const [shown, setShown] = useState<readonly number[]>(() => items.map((_, index) => index));
   const [width, setWidth] = useState(0);
   const lastWidth = useRef(0);
@@ -495,9 +496,20 @@ export function Dock({
             );
           })}
           {menu.length === 0 ? null : (
-            <Popover position="top-end" shadow="md" withinPortal>
+            <Popover
+              position="top-end"
+              shadow="md"
+              withinPortal
+              opened={isMoreOpen}
+              onClose={() => {
+                setIsMoreOpen(false);
+              }}
+            >
               <Popover.Target>
                 <UnstyledButton
+                  onClick={() => {
+                    setIsMoreOpen((was) => !was);
+                  }}
                   className={pick(classes, 'item')}
                   aria-label={`More pages${tuckedWords}`}
                   aria-current={tucked.some((item) => item.to === active) ? 'page' : undefined}
@@ -506,7 +518,14 @@ export function Dock({
                 </UnstyledButton>
               </Popover.Target>
               <Popover.Dropdown>
-                <Stack gap="xs">
+                <Stack
+                  gap="xs"
+                  onClick={(event) => {
+                    // What is picked from More has done its job: the list goes, so it never covers what that opens.
+                    if (event.target instanceof Element && event.target.closest('button, a'))
+                      setIsMoreOpen(false);
+                  }}
+                >
                   {menu.flatMap((part, index) =>
                     index === 0 ? [part] : [<Divider key={`divider-${String(index)}`} />, part],
                   )}

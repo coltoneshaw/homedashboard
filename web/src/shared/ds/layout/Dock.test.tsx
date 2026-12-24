@@ -1,5 +1,5 @@
 import { IconSun, IconTarget } from '@tabler/icons-react';
-import { act, cleanup, screen, within } from '@testing-library/react';
+import { act, cleanup, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useLocation } from 'react-router';
 import { describe, expect, it, vi } from 'vitest';
@@ -604,5 +604,26 @@ describe('Dock voice buttons and More', () => {
       'page',
     );
     expect(within(dock).getByRole('link', { name: 'Today' })).not.toHaveAttribute('aria-current');
+  });
+
+  it('closes the More list once something in it is picked', async () => {
+    const user = userEvent.setup();
+    const onPress = vi.fn();
+    renderUi(
+      <Dock
+        active="/today"
+        items={[
+          { to: '/today', label: 'Today', icon: IconSun },
+          { to: '/new-board', label: 'New board', icon: IconTarget, onPress, isMore: true },
+        ]}
+        people={family}
+      />,
+    );
+    await user.click(screen.getByRole('button', { name: /^More/ }));
+    await user.click(await screen.findByRole('button', { name: /New board/ }));
+    expect(onPress).toHaveBeenCalledOnce();
+    await waitFor(() => {
+      expect(screen.queryByRole('button', { name: /New board/ })).not.toBeInTheDocument();
+    });
   });
 });
