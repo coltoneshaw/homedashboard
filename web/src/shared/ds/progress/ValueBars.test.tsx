@@ -1,0 +1,85 @@
+import { screen } from '@testing-library/react';
+import { describe, expect, it } from 'vitest';
+import { renderUi } from '@/test/renderUi';
+import { NumbersHiddenContext } from '../base/numbersHidden';
+import { barHeights, drawnValues } from './valueBarHeights';
+import { ValueBars } from './ValueBars';
+
+describe('ValueBars', () => {
+  it.each([
+    { name: 'a climb', values: [225, 230, 235, 240, 245], heights: [50, 62.5, 75, 87.5, 100] },
+    { name: 'one value', values: [245], heights: [100] },
+    { name: 'equal values', values: [100, 100, 100], heights: [100, 100, 100] },
+    { name: 'a zero among others', values: [0, 50, 100], heights: [0, 50, 100] },
+    { name: 'all zero', values: [0, 0], heights: [0, 0] },
+    { name: 'a drop', values: [100, 80], heights: [100, 50] },
+    { name: 'a smallest under half the tallest', values: [10, 100], heights: [10, 100] },
+    { name: 'a negative as zero', values: [-5, 50, 100], heights: [0, 50, 100] },
+    { name: 'no values', values: [], heights: [] },
+  ])('stands $name', ({ values, heights }) => {
+    expect(barHeights(values)).toEqual(heights);
+  });
+
+  it.each([
+    {
+      name: 'the values in one sentence',
+      values: [225, 230, 235, 240, 245],
+      said: 'Squat, last five: 225, 230, 235, 240, 245 pounds',
+    },
+    { name: 'a single value', values: [245], said: 'Squat, last five: 245 pounds' },
+    { name: 'formatted values', values: [242.5], said: 'Squat, last five: 242.5 pounds' },
+  ])('tells a screen reader $name', ({ values, said }) => {
+    renderUi(
+      <ValueBars
+        values={values}
+        label="Squat, last five"
+        unit="pounds"
+        format={(value) => (Number.isSafeInteger(value) ? String(value) : value.toFixed(1))}
+      />,
+    );
+    expect(screen.getByRole('img', { name: said })).toBeVisible();
+  });
+
+  it('says only what the bars are when numbers are hidden', () => {
+    renderUi(
+      <NumbersHiddenContext value={true}>
+        <ValueBars values={[225, 245]} label="Squat, last five" unit="pounds" />
+      </NumbersHiddenContext>,
+    );
+    expect(screen.getByRole('img', { name: 'Squat, last five' })).toBeVisible();
+  });
+
+  it.each([
+    { name: 'NaN', values: [NaN, 240, 245], drawn: [240, 245] },
+    { name: 'an infinity', values: [240, Infinity], drawn: [240] },
+    { name: 'only NaN', values: [NaN], drawn: [] },
+  ])('leaves out $name', ({ values, drawn }) => {
+    expect(drawnValues(values)).toEqual(drawn);
+    const heights = barHeights(drawnValues(values));
+    expect(heights.every((height) => Number.isFinite(height))).toBe(true);
+  });
+
+  it('never says or draws a value that is not a number', () => {
+    const { container } = renderUi(
+      <ValueBars values={[NaN, 240, 245]} label="Squat, last five" unit="pounds" />,
+    );
+    expect(screen.getByRole('img', { name: 'Squat, last five: 240, 245 pounds' })).toBeVisible();
+    const styles = [...container.querySelectorAll('[style]')].map((node) =>
+      node.getAttribute('style'),
+    );
+    expect(styles.join(' ')).not.toContain('NaN');
+  });
+
+  it.each([{ values: [] as number[] }, { values: [NaN] }])(
+    'draws nothing for $values',
+    ({ values }) => {
+      renderUi(<ValueBars values={values} label="Squat, last five" unit="pounds" />);
+      expect(screen.queryByRole('img')).toBeNull();
+    },
+  );
+
+  it('draws nothing for no values', () => {
+    renderUi(<ValueBars values={[]} label="Squat, last five" unit="pounds" />);
+    expect(screen.queryByRole('img')).toBeNull();
+  });
+});

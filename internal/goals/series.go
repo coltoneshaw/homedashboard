@@ -1,21 +1,19 @@
 package goals
 
 import (
-	"context"
-	"fmt"
 	"slices"
-	"time"
 
 	"github.com/coltoneshaw/homedashboard/internal/dates"
 	"github.com/coltoneshaw/homedashboard/internal/goals/score"
-	"github.com/coltoneshaw/homedashboard/internal/store"
 )
 
 // A goal's series is the run of goals it belongs to: the first, and each
-// that repeats it ("do again") or replaced it. The series id is the first
-// goal's id. It is not a column (02 section 15); it is worked out here from
-// continues_goal_id on every read. A tile and a goal's thing are keyed by
-// it, so a goal done again keeps both.
+// that repeats it ("do again") or replaced it. It is a row (goal_series) and
+// each goal holds its id; for a series that began before the table, the id is
+// the first goal's id, and a series made since has an id of its own, never
+// read as a goal's. The series row holds the container the whole series
+// stands in. A tile and a goal's thing are keyed by the id, so a goal done
+// again keeps both.
 
 // The ways one goal continues another, as continues_kind stores them.
 const (
@@ -24,35 +22,18 @@ const (
 
 // seriesPlace is where one goal stands in its series.
 type seriesPlace struct {
-	SeriesID int64 // the first goal's id
+	SeriesID int64 // the goal's series_id
 	Before   int64 // the goal it continues; 0 for the first
 	After    int64 // the newest goal that continues it; 0 for none
 }
 
-// seriesOf walks continues_goal_id back to the first goal for every goal,
-// and answers each one's series id, the goal before it and the goal after.
-// A link to a goal that is not among the links ends the walk there.
+// seriesOf answers each goal's place in its series: its series id, the goal
+// before it and the goal after. The series id is read from the goal, never
+// worked out from a link, and is never taken for a goal's id.
 func seriesOf(links []goalLink) map[int64]seriesPlace {
-	byID := make(map[int64]goalLink, len(links))
-	for _, l := range links {
-		byID[l.ID] = l
-	}
 	out := make(map[int64]seriesPlace, len(links))
 	for _, l := range links {
-		first := l
-		// The bound only stops a walk over links a broken write left in a
-		// circle; the schema refuses a goal continuing itself.
-		for range len(links) {
-			if first.ContinuesGoalID == nil {
-				break
-			}
-			prev, ok := byID[*first.ContinuesGoalID]
-			if !ok {
-				break
-			}
-			first = prev
-		}
-		p := seriesPlace{SeriesID: first.ID}
+		p := seriesPlace{SeriesID: l.SeriesID}
 		if l.ContinuesGoalID != nil {
 			p.Before = *l.ContinuesGoalID
 		}
@@ -133,29 +114,4 @@ func lastDayOf(d score.Definition, today dates.Date) dates.Date {
 		last = end
 	}
 	return last
-}
-
-// moveSeries follows a goal that was moved to a container with the rest of
-// its series, and answers the ids of those it moved. A series stands in one
-// container, so its one thing has one place in the tree (Things) and the
-// person log and Admin judge its lines by the same container the reads do.
-func moveSeries(ctx context.Context, q store.Querier, goalID, containerID int64, at time.Time) ([]int64, error) {
-	links, err := listGoalLinks(ctx, q)
-	if err != nil {
-		return nil, fmt.Errorf("goals: move series: %w", err)
-	}
-	places := seriesOf(links)
-	var rest []int64
-	for _, l := range links {
-		if l.ID != goalID && places[l.ID].SeriesID == places[goalID].SeriesID && l.ContainerID != containerID {
-			rest = append(rest, l.ID)
-		}
-	}
-	if len(rest) == 0 {
-		return nil, nil
-	}
-	if err := moveGoals(ctx, q, rest, containerID, at); err != nil {
-		return nil, fmt.Errorf("goals: move series: %w", err)
-	}
-	return rest, nil
 }

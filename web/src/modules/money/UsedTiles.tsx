@@ -31,7 +31,7 @@ How the whole budget is going against the month, in words.
 */
 function totalWords(used: number, gone: number): string {
   if (used >= 100) return 'Nothing left this month';
-  return used > gone ? 'Ahead of the month' : 'Behind the month';
+  return used > gone ? 'Spending fast' : 'Spending slowly';
 }
 
 function Headline({ data, isBadged = true }: { data: MoneyBudget; isBadged?: boolean }) {

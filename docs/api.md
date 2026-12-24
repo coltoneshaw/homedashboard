@@ -86,7 +86,7 @@ A parent can lock a screen (`PUT /api/v1/session/lock`, `{ "isLocked": true }`).
 
 - Locking a screen ends any PIN session on it: whoever locks it leaves it to the kids, and a parent signs in again or sends the pad's PIN for a write.
 - A locked screen answers every read as before, and **423** to any write that does not come from a parent, whatever the operation's capability. This is checked once, in front of every operation; an endpoint does nothing for it.
-- The writes it still takes from anyone are signing in, with a PIN or a face, signing out, and enrolling a device with a link (`POST /session/device`), marked `kit.EvenLocked()`. Nothing else should be. A locked screen that takes a link for another device stays locked: the lock goes with the screen. A kid signed in by their face on a locked screen is still answered 423.
+- The writes it still takes from anyone are signing in, with a PIN or a face, signing out, and enrolling a device with a link (`POST /session/device`), marked `kit.EvenLocked()`, and one that is not a change at all: `POST /speech/say`, which answers audio and writes nothing (the owner's word, 24 Dec; `kit.Reads`, held by a test that it writes, tells and records nothing). Nothing else should be. A locked screen that takes a link for another device stays locked: the lock goes with the screen. A kid signed in by their face on a locked screen is still answered 423.
 - The app turns a 423 into a question: `lib/api.ts` asks for a parent's PIN, sends the same request again as them, and signs them out, so each change asks again. No hook, tile or module handles a 423 itself.
 
 ### A parent's PIN on the pad
@@ -703,6 +703,12 @@ The next session of a `kind` for a person on a `day` (today when left out; a day
 **Next weight** is decided by one function (`nextWeight`, with `doneAsPlanned`, in `internal/fitness/next.go`) for this answer and for the strength answer. The last session of a lift (before the day asked for) *went as planned* when every planned set was done at its planned reps, or seconds for a timed move, or more. The weight used is the heaviest set of that session. Went as planned, next is the weight used plus the lift's step; otherwise it is the weight used again. A lighter day done in full moves up from the lighter weight; the plan's old weight plays no part; there is no deload rule. A lift never done starts at the regular's starting weight. The only cap is a set's own limit, 30000 tenths of a pound (3000 lb).
 
 `POST /fitness/next/after` answers what a session being entered would mean next time, for the form's live "Not as planned: next time 250 again". The body is `{personId, regularId?, lifts: [{name, sets}]}` (the same bounds as a workout's lifts: 20 exercises of 20 sets) and the answer `{lifts: [{exercise, isAsPlanned, nextTenthPounds}]}` in order, from the same function as the next session: judged against the regular asked for (a lift of that person's, else 422), or else the person's first regular that has the exercise; an exercise none plans is not as planned and repeats the weight used. It keeps nothing, tells nobody (`kit.Quiet`) and adds nothing to the log. It is read by exactly who may read `GET /fitness/next` of that person, and a person the reader may not see is a 404.
+
+### Other sessions: `kind: "other"`
+
+A workout may be an other session (yoga, a swim): a name (`title`, required) and `minutes` (1 to 2880, required), with a `note` and `countsTowardPlan` (default false). It has no miles, splits, lifts or regular (422 "An other session is a name and minutes."), and minutes and `countsTowardPlan` belong to nothing else (422). It is edited and removed like any workout; kind never changes, and an edit replaces whole, so `countsTowardPlan` left out turns it off. It reads back with `minutes` and `countsTowardPlan` (always sent) and no distance, pace or lifts.
+
+An other session always counts as a day worked out (`fitness.workouts` counts it; `fitness.miles` is runs only). With `countsTowardPlan` on it also stands in for one planned session of its own day, a run before a lift: it adds nothing where a real workout of that kind was done that day, a second one the same day takes the next planned session, and a day with no planned session has nothing to stand in for. Plans and regular workouts stay runs and lifts.
 
 ### Strength: `GET /fitness/strength?personId=`
 

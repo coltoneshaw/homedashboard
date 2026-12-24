@@ -69,6 +69,7 @@ import type {
   GoalList,
   GoalSeriesList,
   GoalType,
+  GoalTypeField,
   GoalTypeList,
   GoalHealthCounts,
   GoalRollupPart,
@@ -1698,6 +1699,17 @@ export function goalType(overrides: Partial<GoalType> = {}): GoalType {
     quickAddsMilli: [1000],
     drawings: ['bar', 'number'],
     canCatchUp: false,
+    ...overrides,
+  };
+}
+
+export function goalTypeField(overrides: Partial<GoalTypeField> = {}): GoalTypeField {
+  return {
+    key: 'account',
+    label: 'Account',
+    help: '',
+    kind: 'one',
+    isRequired: true,
     ...overrides,
   };
 }

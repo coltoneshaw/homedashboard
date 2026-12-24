@@ -1,4 +1,5 @@
 import { shortDay } from '@/lib/dates';
+import { formatQuantity } from '@/lib/quantity';
 import type { Day } from '@/lib/dates';
 import type { GoalDetail, GoalTrack } from '@/lib/wire';
 
@@ -43,8 +44,9 @@ export function nounFor(count: number, noun: string): string {
 A number of the goal's own unit: 12 for 12000 milli, to the places the unit shows.
 */
 export function inUnits(milli: number, decimals: number): string {
-  const scale = 10 ** decimals;
-  return String(Math.round((milli / 1000) * scale) / scale);
+  const text = formatQuantity(milli, decimals);
+  // Whole thousandths say no trailing zeros: 3.2, not 3.20.
+  return text.includes('.') ? text.replace(/\.?0+$/, '') : text;
 }
 
 /**

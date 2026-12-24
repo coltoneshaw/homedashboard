@@ -85,6 +85,10 @@ type Config struct {
 	// the app reroutes there and the token is a made-up one, never the
 	// environment's.
 	MockHomeAssistantURL string
+	// MockSpeechURL is MOCK_SPEECH_URL: where the stand-in speech service
+	// (cmd/mock) is. Set, the speech address defaults to one the app reroutes
+	// there. It has no secret.
+	MockSpeechURL string
 	// MockSeerrURL is MOCK_SEERR_URL: where the stand-in Seerr (cmd/mock) is.
 	// Set, the Seerr address defaults to one the app reroutes there and the API key is a
 	// made-up one, never the environment's.
@@ -219,6 +223,9 @@ func FromEnv() (Config, error) {
 		return Config{}, err
 	}
 	if cfg.MockHomeAssistantURL, err = parseMockURL("MOCK_HOME_ASSISTANT_URL"); err != nil {
+		return Config{}, err
+	}
+	if cfg.MockSpeechURL, err = parseMockURL("MOCK_SPEECH_URL"); err != nil {
 		return Config{}, err
 	}
 	if cfg.MockSeerrURL, err = parseMockURL("MOCK_SEERR_URL"); err != nil {
@@ -416,6 +423,8 @@ func (c Config) MockURL(variable string) string {
 		return c.MockImmichURL
 	case "MOCK_MEALIE_URL":
 		return c.MockMealieURL
+	case "MOCK_SPEECH_URL":
+		return c.MockSpeechURL
 	case "MOCK_SEERR_URL":
 		return c.MockSeerrURL
 	case "MOCK_HOME_ASSISTANT_URL":

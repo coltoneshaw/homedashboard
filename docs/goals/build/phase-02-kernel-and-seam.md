@@ -782,7 +782,7 @@ type Description struct {
 func Describe(t Type) Description
 ```
 
-`Words` never leaves the server and is not in `Description`. The wire type the catalogue endpoint serves is phase 3's ([07-backend-and-api.md](../architecture/07-backend-and-api.md), `list-goal-types`); `internal/wire` never imports `types`.
+`Words` never leaves the server and is not in `Description`. The wire type the catalog endpoint serves is phase 3's ([07-backend-and-api.md](../architecture/07-backend-and-api.md), `list-goal-types`); `internal/wire` never imports `types`.
 
 **Tests.** The cases marked 2.4 in section 4.A (group J). In `types` tests an offered type is a test-local `Type` literal with a dotted key (`example.waterings`: total, at least, counting days, tick, `HandBeside`, `Module: "example"`), because `types` cannot import `internal/home` or `internal/example`.
 

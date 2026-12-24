@@ -18,11 +18,14 @@ import {
   GroceryList,
   MealCard,
   StockList,
+  Text,
   Tile,
 } from '@/shared/ds';
 import { GroceryAdder } from './GroceryAdder';
 import { groceryDetail } from './groceryWords';
 import { DINNER_SHEET, WEEK_SHEET } from './mealsBoard';
+import { useShownWeek } from './useShownWeek';
+import { weekName } from './weekName';
 import { dinnerOf } from './planDays';
 import { PlanPicker } from './PlanPicker';
 import {
@@ -44,7 +47,9 @@ export function DinnerCardsTile() {
   const { open } = useOpenSheet();
   const { today } = useNow();
   const { people } = useFamily();
-  const plan = usePlan(today);
+  // The week the page shows: this one, or one it was stepped to.
+  const shown = useShownWeek();
+  const plan = usePlan(shown.monday);
   const canPlan = useShouldShowParentButtons();
   const prep = usePrep();
   const [planning, setPlanning] = useState<Day>();
@@ -58,13 +63,20 @@ export function DinnerCardsTile() {
   return (
     <>
       <Tile tone="group" name="The week's dinners" isGrowing>
+        {/* The week the cards show, beside the dates on each card. */}
+        <Text component="h2" kind="label" px="sm">
+          {weekName(shown.monday, shown.thisMonday)}
+        </Text>
         <QueryState query={plan} errorTitle="Could not load the week's dinners">
           {(days) => (
             <DayCards
               label="The week's dinners"
-              keep={days.findIndex((day) => day.date === today)}
+              keep={Math.max(
+                0,
+                days.findIndex((day) => day.date === today),
+              )}
               onMore={() => {
-                open(WEEK_SHEET, today);
+                open(WEEK_SHEET, shown.monday);
               }}
             >
               {days.map((day) => {

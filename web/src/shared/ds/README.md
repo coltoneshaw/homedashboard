@@ -4,18 +4,18 @@ Everything a wall screen is drawn with. Screens import from `@/shared/ds` and
 nowhere deeper (lint-enforced), and every part is shown with its usage at
 `/design`.
 
-| Folder      | What is in it                                                                                                                                                                                                                            |
-| ----------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `base/`     | `Button`, `Badge`, `Callout`, `Text`, `Title`, `Panel`: what every screen is built from                                                                                                                                                  |
-| `theme/`    | Tokens, the Mantine theme, presets, the one `ThemedMantine` provider                                                                                                                                                                     |
-| `layout/`   | `WallScreen`, `Tile`, `TileGrid`, `Sheet`, `WallHeader`, `PageBar`, `Dock`, `SchemeToggle`, `Notice`, `ScrollList`                                                                                                                       |
-| `people/`   | `PersonAvatar`, `PersonCard`, `FacePicker`, `PinPad`, `MoreForParents` (says one bit: there is more; a module passes it the flag its list answer carried)                                                                                |
-| `tasks/`    | `TickRow`, `TaskListBlock`                                                                                                                                                                                                               |
-| `lists/`    | `FitList` (every list in a tile), `ListRow`, `RowList`, `CategoryBars`, `rowsForSize`, `countOf`                                                                                                                                         |
-| `calendar/` | `DaySchedule` (a narrow column gets a taller hour and writes a title on two lines with its time), `WeekAgenda` (days wrap into as many columns as hold a whole word), `WeekAhead`, `ComingUp`, `WeekStrip`, `MonthGrid`, `SpendCalendar` |
-| `progress/` | `Segments`, `CountStrip`, `PaceBar`, `MarkRow` (done, missed, caught up, skipped, left out), `Ladder` (a `window` of steps), `Trend` (percentages, or real `values` with a `due` line), `StepList`, `Countdown`, `StarRow`               |
-| `rewards/`  | `StarBank`, `RewardTile`, `SpinWheel`                                                                                                                                                                                                    |
-| `meals/`    | `DinnerBlock`, `MealWeek`, `MealCard`, `DinnerMarks` (the row under a dinner: cook, time, to-dos; wraps whole items), `MealSheet`, `GroceryList`, `StockList`, `DinnerPicker`                                                            |
+| Folder      | What is in it                                                                                                                                                                                                                                                                |
+| ----------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `base/`     | `Button`, `Badge`, `Callout`, `Text`, `Title`, `Panel`: what every screen is built from                                                                                                                                                                                      |
+| `theme/`    | Tokens, the Mantine theme, presets, the one `ThemedMantine` provider                                                                                                                                                                                                         |
+| `layout/`   | `WallScreen`, `Tile`, `TileGrid`, `Sheet`, `WallHeader`, `PageBar`, `Dock`, `SchemeToggle`, `Notice`, `ScrollList`                                                                                                                                                           |
+| `people/`   | `PersonAvatar`, `PersonCard`, `FacePicker`, `PinPad`, `MoreForParents` (says one bit: there is more; a module passes it the flag its list answer carried)                                                                                                                    |
+| `tasks/`    | `TickRow`, `TaskListBlock`                                                                                                                                                                                                                                                   |
+| `lists/`    | `FitList` (every list in a tile), `ListRow`, `RowList`, `CategoryBars`, `rowsForSize`, `countOf`                                                                                                                                                                             |
+| `calendar/` | `DaySchedule` (a narrow column gets a taller hour and writes a title on two lines with its time), `WeekAgenda` (days wrap into as many columns as hold a whole word), `WeekAhead`, `ComingUp`, `WeekStrip`, `MonthGrid`, `SpendCalendar`                                     |
+| `progress/` | `Segments`, `CountStrip`, `PaceBar`, `MarkRow` (done, missed, caught up, skipped, left out), `Ladder` (a `window` of steps), `Trend` (percentages, or real `values` with a `due` line), `ValueBars` (a short history, the latest active), `StepList`, `Countdown`, `StarRow` |
+| `rewards/`  | `StarBank`, `RewardTile`, `SpinWheel`                                                                                                                                                                                                                                        |
+| `meals/`    | `DinnerBlock`, `MealWeek`, `MealCard`, `DinnerMarks` (the row under a dinner: cook, time, to-dos; wraps whole items), `MealSheet`, `GroceryList`, `StockList`, `DinnerPicker`                                                                                                |
 
 ## Rules
 
@@ -139,6 +139,12 @@ answers.
 | disabled     | `tone="disabled"`  | `disabled`: fainter, and it does not answer                                    |
 | wants a look | `tone="attention"` | (a `Badge` or a notice says this, not a button)                                |
 
+A `float` icon button is the one exception to picking a size: it is drawn
+small (30 pixels up to a laptop, 43 on the wall) over what it works on, and
+takes a press across a larger invisible area (45 and 64), so a finger on a
+phone and a hand at the wall both hit it. Whatever holds floats in a row sets
+their gap to `var(--wall-float-apart)`, so their hit areas meet and never overlap.
+
 An icon with no tone is the color of what it sits in. An `IconButton` draws
 its `icon` at six tenths of its own size, so `size="sm"`, `"md"` or `"lg"` on
 the button is the only size there is to pick. Lint refuses a Tabler icon
@@ -152,7 +158,7 @@ it is.
 | ------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------- |
 | `Button`                  | `kind`: primary, family, quiet, soft, danger, soft-danger, bare                                                                                                                                                                                             | `Button`                                |
 | `Icon`                    | `of` (a Tabler icon), `size`: xs, sm, md, lg, xl; `tone`: inherit, quiet, active, disabled, attention                                                                                                                                                       | an icon with a size and a color by hand |
-| `IconButton`              | `label` (always), `icon`, `kind`: primary, quiet, soft, soft-danger, ghost; `isActive`                                                                                                                                                                      | `ActionIcon`                            |
+| `IconButton`              | `label` (always), `icon`, `kind`: primary, quiet, soft, soft-danger, ghost, float, float-danger; `isActive`                                                                                                                                                 | `ActionIcon`                            |
 | `Badge`                   | `tone`: strong, plain, family, good, attention, urgent; or `personColor`                                                                                                                                                                                    | `Badge`                                 |
 | `Callout`                 | `kind`: error, success, info, attention, family; an optional `icon`                                                                                                                                                                                         | `Alert`                                 |
 | `Text`                    | `kind`: body, strong, label, code; `tone`: plain, quiet, attention, urgent                                                                                                                                                                                  | `Text`                                  |
@@ -337,6 +343,13 @@ writes only values among its options, so a stored value no longer offered is
 dropped on the next change; with no options it says "Nothing to choose from
 yet." Searching within a long list is not built.
 
+A `color` with `swatches` takes `taken` (a color and the owner's name each): those
+swatches are dimmed, ringed, marked with the owner's initial and cannot be picked. A
+`select` with `isBig` is a few big presses, an `icon` on each option, one picked and
+marked with a check. A form in a flow sets `formId` and `isSubmittedFromBar`, and the
+`FlowBar` fixed at the foot (Back, Skip, Next) submits it with `form="<id>"`; `Steps`
+shows where the flow is ("Step 2 of 5") and is not a tab list.
+
 ## Adding a part
 
 1. Put it in the family folder, with a doc comment saying when to use it.
@@ -344,6 +357,10 @@ yet." Searching within a long list is not built.
 3. Add it to `/design` (`modules/design`) with a usage snippet in `usage.txt`.
    The page's test fails if a part has no snippet.
 4. Test what a person sees, through `test/renderUi`.
+
+## ValueBars
+
+`ValueBars` draws a short history of one number, oldest first. Past bars are outlines and the latest is filled, so the latest reads without its color. Heights are scaled from a floor below the smallest value, not from zero: the floor is the smallest value less the spread from it to the tallest, and never lower than zero, so [240, 245] stands 50 and 100 and a five-pound step shows; [10, 100] stands 10 and 100, and any zero puts the floor at zero. That makes a change look bigger than it is, so the caller writes the numbers beside the bars itself (last, next, best). A zero is a line on the floor, equal values stand full height, and a single value is one bar. The values are zero or more (a negative is drawn as zero); a value that is not a finite number is left out, and a missed session is not served at all: the caller leaves it out. The bars are 5em tall unless the caller sets `--value-bars-height`. Screen readers hear one sentence: the label, the values and the unit; with numbers hidden, the label alone.
 
 ## Goals
 

@@ -1,6 +1,7 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { useRef } from 'react';
 import type { QueryKey } from '@tanstack/react-query';
-import { call } from './api';
+import { call, PadClosed } from './api';
 import type { Route, RouteInput, TakesNothing } from './api';
 import { readerTurn } from './readerTurn';
 import { routeTopics } from './routes';
@@ -67,7 +68,7 @@ export function useChange<R extends Route, Given = void, Held = unknown>(
 ) {
   const client = useQueryClient();
   const meanwhile = options?.meanwhile;
-  return useMutation({
+  const mutation = useMutation({
     ...(options?.gcTime !== undefined && { gcTime: options.gcTime }),
     mutationFn: (given: Given) =>
       call(route, ask?.(given), options?.willAsk === undefined ? {} : { willAsk: options.willAsk }),
@@ -98,4 +99,52 @@ export function useChange<R extends Route, Given = void, Held = unknown>(
         (routeTopics[route] ?? []).map((topic) => client.invalidateQueries({ queryKey: [topic] })),
       ),
   });
+  // A PIN pad closed without a PIN is the person's own choice, not a failure: the mutation goes back
+  // to idle, so `error` and `isError` never show it and a per-call `onError` or `onSettled` never
+  // hears it. `mutateAsync` still rejects with it, so a dialog knows nothing was saved and stays open.
+  const { mutate, mutateAsync, reset } = mutation;
+  // Which write of this hook was made last. The hook's state (`error`, `isPending`) is that write's,
+  // so a closed pad clears it only while its write is still the latest: a newer write that is
+  // running, failed or done keeps its own state.
+  const latest = useRef(0);
+  const resetIfLatest = (write: number) => {
+    if (latest.current === write) reset();
+  };
+  // TanStack takes the variables as an optional first argument when there are none, so the two
+  // functions are wrapped by their own argument lists, and handed back the same shape.
+  const quietly = (write: number, callbacks: Parameters<typeof mutate>[1] | undefined) => ({
+    ...callbacks,
+    onError: (error: Error, ...heard: unknown[]) => {
+      if (error instanceof PadClosed) {
+        resetIfLatest(write);
+        return;
+      }
+      (callbacks?.onError as ((...all: unknown[]) => void) | undefined)?.(error, ...heard);
+    },
+    onSettled: (data: unknown, error: Error | null, ...heard: unknown[]) => {
+      if (error instanceof PadClosed) return;
+      (callbacks?.onSettled as ((...all: unknown[]) => void) | undefined)?.(data, error, ...heard);
+    },
+  });
+  return {
+    ...mutation,
+    mutate: (...[given, callbacks]: Parameters<typeof mutate>) => {
+      latest.current += 1;
+      mutate(
+        ...([given, quietly(latest.current, callbacks)] as unknown as Parameters<typeof mutate>),
+      );
+    },
+    mutateAsync: async (...[given, callbacks]: Parameters<typeof mutateAsync>) => {
+      latest.current += 1;
+      const write = latest.current;
+      try {
+        return await mutateAsync(
+          ...([given, callbacks] as unknown as Parameters<typeof mutateAsync>),
+        );
+      } catch (error: unknown) {
+        if (error instanceof PadClosed) resetIfLatest(write);
+        throw error;
+      }
+    },
+  };
 }

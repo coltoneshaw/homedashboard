@@ -40,7 +40,7 @@ func (s *Service) GoalOffers() []home.GoalOffer {
 	}, {
 		Key:       offerWorkouts,
 		Label:     "Days worked out",
-		Blurb:     "Counts the days a person logs a run or a lift.",
+		Blurb:     "Counts the days a person logs a run, a lift or another session.",
 		Shape:     home.GoalShapeTotal,
 		Direction: home.GoalAtLeast,
 		Counting:  home.GoalCountDays,

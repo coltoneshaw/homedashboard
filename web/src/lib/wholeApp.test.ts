@@ -3,11 +3,13 @@ import { health } from '@/test/wireFixtures';
 import {
   appFilesOf,
   ASK_WITHIN,
+  entryScriptsOf,
   FILE_WITHIN,
   isWholeAppReady,
   SETTLE_FOR,
   versionOf,
 } from './wholeApp';
+import { WHOLE_MARK } from './wholeMark';
 
 // The page Vite builds, as the server sends it.
 const page = `<!doctype html><html><head>
@@ -33,6 +35,24 @@ describe('appFilesOf', () => {
     { what: 'nothing', html: '', files: [] },
   ])('reads the files of $what', ({ html, files }) => {
     expect(appFilesOf(html)).toEqual(files);
+  });
+});
+
+describe('entryScriptsOf', () => {
+  it.each([
+    { what: 'a built page', html: page, files: ['/assets/index-NEW.js'] },
+    {
+      what: 'a module preload, which is a chunk and not an entry',
+      html: '<link rel="modulepreload" href="/assets/vendor-A.js"><script type="module" src="/assets/index-B.js"></script>',
+      files: ['/assets/index-B.js'],
+    },
+    {
+      what: 'the dev server, whose script has no mark',
+      html: '<script type="module" src="/src/app/main.tsx"></script>',
+      files: [],
+    },
+  ])('reads the entry scripts of $what', ({ html, files }) => {
+    expect(entryScriptsOf(html)).toEqual(files);
   });
 });
 
@@ -70,7 +90,7 @@ describe('isWholeAppReady', () => {
   beforeEach(() => {
     vi.useFakeTimers();
     asked.length = 0;
-    server = { healths: ['2', '2'], page, script: { body: 'export {};' } };
+    server = { healths: ['2', '2'], page, script: { body: `export {};${WHOLE_MARK}` } };
     vi.stubGlobal('fetch', (input: string, init?: RequestInit) => {
       asked.push(input);
       if (server.stalls?.includes(input)) {
@@ -167,13 +187,25 @@ describe('isWholeAppReady', () => {
       what: 'the script ends short of its length',
       change: (s: Server) => (s.script = { body: 'export', length: 2_000_000 }),
     },
+    {
+      what: 'the script is whole by its length but has no end mark',
+      change: (s: Server) => (s.script = { body: 'export {};' }),
+    },
+    {
+      what: 'the script ends on the mark text but not its exact last bytes',
+      change: (s: Server) => (s.script = { body: `export {};${WHOLE_MARK.trimEnd()}` }),
+    },
+    {
+      what: 'a compressed script is cut where it still parses',
+      change: (s: Server) => (s.script = { body: 'export {};', length: 4, encoding: 'gzip' }),
+    },
   ])('says no when $what', async ({ change }) => {
     change(server);
     expect(await isReadyAfterSettling()).toBe(false);
   });
 
   it('takes a compressed script at its word, since its length is not the body read', async () => {
-    server.script = { body: 'export {};', length: 4, encoding: 'gzip' };
+    server.script = { body: `export {};${WHOLE_MARK}`, length: 4, encoding: 'gzip' };
     expect(await isReadyAfterSettling()).toBe(true);
   });
 

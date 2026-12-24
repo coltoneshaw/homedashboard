@@ -3,6 +3,7 @@ import { useReducedMotion } from '@mantine/hooks';
 import { useEffect, useEffectEvent, useState, useSyncExternalStore } from 'react';
 import type { CSSProperties } from 'react';
 import { Button, Icon, Panel, pick, Text, Title } from '@/shared/ds';
+import { StaleChip } from '../StaleChip';
 import { useNow } from '../useNow';
 import classes from './IdleScreen.module.css';
 import { IdleSlot } from './IdleSlot';
@@ -187,6 +188,9 @@ function Collage({
           {now.date}
         </Text>
       </Panel>
+      <div className={pick(classes, 'stale')}>
+        <StaleChip />
+      </div>
       <Panel kind="glass" className={pick(classes, 'hint')}>
         {hint}
       </Panel>
@@ -240,6 +244,9 @@ function NoPhotos({
           ) : null}
         </Panel>
       )}
+      <div className={pick(classes, 'stale')}>
+        <StaleChip />
+      </div>
       <Panel kind="glass" className={pick(classes, 'hint')}>
         {hint}
       </Panel>

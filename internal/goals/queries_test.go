@@ -63,8 +63,10 @@ func goalSQL(container int64, changes ...map[string]string) string {
 	for i, col := range goalColumnsInOrder {
 		row[i] = values[col]
 	}
-	return `INSERT INTO goals (` + strings.Join(goalColumnsInOrder, ", ") + `, created_at, updated_at)
-		VALUES (` + strings.Join(row, ", ") + `, $1, $1)`
+	// The goal's series is made first, in the same container, as insertGoal does.
+	return `WITH s AS (INSERT INTO goal_series (container_id) VALUES (` + values["container_id"] + `) RETURNING id)
+		INSERT INTO goals (` + strings.Join(goalColumnsInOrder, ", ") + `, series_id, created_at, updated_at)
+		SELECT ` + strings.Join(row, ", ") + `, s.id, $1, $1 FROM s`
 }
 
 // refusedFor fails unless err is the schema refusing a row for the named
@@ -158,7 +160,7 @@ func TestGoalSchemaRefusesBadRows(t *testing.T) {
 
 		// goals
 		{"a goal with no container", `column "container_id"`, goalSQL(top.ID, map[string]string{"container_id": "NULL"}), nil},
-		{"a goal in a container that does not exist", "goals_container_id_fkey", goalSQL(999999), nil},
+		{"a goal in a container that does not exist", "goal_series_container_id_fkey", goalSQL(999999), nil},
 		{"a goal with no title", "goals_title_check", goalSQL(top.ID, map[string]string{"title": "''"}), nil},
 		{"a short title of 25 characters", "goals_short_title_check", goalSQL(top.ID, map[string]string{"short_title": "repeat('a', 25)"}), nil},
 		{"a why of 301 characters", "goals_why_check", goalSQL(top.ID, map[string]string{"why": "repeat('a', 301)"}), nil},
