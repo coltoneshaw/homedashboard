@@ -126,7 +126,7 @@ func TestOursIsAParentsWrite(t *testing.T) {
 			if resp.StatusCode != tc.status {
 				t.Fatalf("status = %d, want %d", resp.StatusCode, tc.status)
 			}
-			if tc.problem == "" || resp.StatusCode == 200 {
+			if tc.problem == "" || resp.StatusCode == http.StatusOK {
 				return
 			}
 			if got := apitest.Decode[map[string]any](t, resp)["type"]; got != tc.problem {
