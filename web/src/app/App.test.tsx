@@ -174,3 +174,30 @@ describe("a kid's own Money page in the whole app", () => {
     expect(asked.budget).not.toHaveBeenCalled();
   });
 });
+
+describe('one main landmark', () => {
+  beforeEach(() => {
+    localStorage.clear();
+  });
+
+  it.each([
+    ['a board page', '/today', { role: 'navigation', name: 'Screens' }],
+    ['Page not found', '/nowhere', { role: 'heading', name: 'Page not found' }],
+  ] as const)('is drawn once on %s', async (_name, route, drawn) => {
+    server(wall, () => false);
+    renderUi(<App />, { route });
+    expect(await screen.findByRole(drawn.role, { name: drawn.name })).toBeVisible();
+    await waitFor(() => expect(screen.getAllByRole('main')).toHaveLength(1));
+    // The dock is a navigation of its own, never the main region itself.
+    expect(screen.queryByRole('main', { name: 'Screens' })).toBeNull();
+  });
+
+  it('is drawn once on the claim screen', async () => {
+    stubApi({
+      'GET /session': () => session({ kind: 'none', authenticated: false }),
+      'POST /session/claim': () => refuse(429, 'Wait a moment.'),
+    });
+    renderUi(<App />, { route: '/today' });
+    await waitFor(() => expect(screen.getAllByRole('main')).toHaveLength(1));
+  });
+});
