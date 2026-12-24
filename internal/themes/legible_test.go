@@ -186,14 +186,14 @@ func TestTheFixedColorsMatchTheTokens(t *testing.T) {
 // (indigo, copied above: node_modules is not read from a Go test).
 func TestThePresetsMatchTheDesignSystem(t *testing.T) {
 	t.Parallel()
-	read := func(name string) string {
-		raw, err := os.ReadFile("../../web/src/shared/ds/theme/" + name)
+	read := func(path string) string {
+		raw, err := os.ReadFile(path)
 		if err != nil {
 			t.Fatal(err)
 		}
 		return string(raw)
 	}
-	tokens, presets := read("tokens.ts"), read("presets.ts")
+	tokens, presets := read("../../web/src/shared/ds/theme/tokens.ts"), read("../../web/src/shared/ds/theme/presets.ts")
 	tuple := func(name string) []string {
 		if name == "DEFAULT_THEME.colors.indigo" {
 			return indigo
