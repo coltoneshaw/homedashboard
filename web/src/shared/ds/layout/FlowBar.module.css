@@ -33,19 +33,18 @@
   margin-inline-end: auto;
 }
 
-/* Narrow: Next takes two thirds, Back the rest. */
+/* Narrow: one row, Next twice as wide as Back or Skip. */
 @media (max-width: 48em) {
-  .row {
-    display: grid;
-    grid-template-columns: 1fr 2fr;
+  .row > * {
+    flex: 1 1 0;
+    min-width: 0;
   }
 
-  .next {
-    grid-column: 2;
+  .row > .next {
+    flex: 2 1 0;
   }
 
   .start {
     margin: 0;
-    grid-column: 1;
   }
 }
