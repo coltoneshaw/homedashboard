@@ -1,8 +1,11 @@
 package chores_test
 
 import (
+	"io"
 	"net/http"
 	"net/url"
+	"strconv"
+	"strings"
 	"testing"
 
 	"github.com/coltoneshaw/homedashboard/internal/apitest"
@@ -111,4 +114,111 @@ func tripsSeen(t *testing.T, c *apitest.Client) bool {
 		}
 	}
 	return false
+}
+
+// tripSeenIn says where a reader finds the trip: the calendar and each of
+// Today's reads.
+func tripSeenIn(t *testing.T, w *world, c *apitest.Client) map[string]bool {
+	t.Helper()
+	read := func(path string) *http.Response {
+		resp := apitest.Do(t, c, http.MethodGet, path, nil)
+		apitest.WantStatus(t, resp, http.StatusOK)
+		return resp
+	}
+	out := map[string]bool{"calendar": false, "day": false, "tomorrow": false}
+	for _, e := range apitest.Decode[wire.CalendarEventList](t, read("/api/v1/calendar/events?from=2026-12-14&to=2026-12-20")).Events {
+		if e.Kind == "travel" {
+			out["calendar"] = true
+		}
+	}
+	for _, it := range apitest.Decode[wire.PersonDay](t, read("/api/v1/today/day?personId="+strconv.FormatInt(w.fiID, 10))).Items {
+		if it.Title == "Lake house" {
+			out["day"] = true
+		}
+	}
+	for _, it := range apitest.Decode[wire.TomorrowPlan](t, read("/api/v1/today/tomorrow")).Items {
+		if it.Title == "Lake house" {
+			out["tomorrow"] = true
+		}
+	}
+	// A trip is all day, so it never makes anyone leave early.
+	if n := len(apitest.Decode[wire.LeaveTimes](t, read("/api/v1/today/leave-times")).LeaveTimes); n != 0 {
+		t.Fatalf("a trip made %d leave times", n)
+	}
+	return out
+}
+
+// The calendar follows the rule for chores.trips. Today draws only a calendar's
+// events, never a contributed entry like a trip, so its day, tomorrow's plan
+// and leave times name a trip to no reader at all, whatever the rule says.
+func TestTripsInTodayFollowTheSameRule(t *testing.T) {
+	t.Parallel()
+	rules := []struct {
+		name string
+		rule *wire.VisibilityInput
+		// who sees trips under it: parent, Fi, Wren, the wall, a token.
+		parent, fi, wren, wall, token bool
+	}{
+		{"no rule", nil, true, true, true, true, false},
+		{"hidden from all but the parents", &wire.VisibilityInput{Audience: "parents"}, true, false, false, false, false},
+		{"named to Fi only", &wire.VisibilityInput{Audience: "people"}, true, true, false, false, false},
+	}
+	for _, r := range rules {
+		readers := []struct {
+			name   string
+			client func(w *world, t *testing.T) *apitest.Client
+			sees   bool
+		}{
+			{"a parent", func(w *world, _ *testing.T) *apitest.Client { return w.parent }, r.parent},
+			{"Fi", func(w *world, _ *testing.T) *apitest.Client { return w.fi }, r.fi},
+			{"Wren", func(w *world, _ *testing.T) *apitest.Client { return w.wren }, r.wren},
+			{"the bare wall", func(w *world, t *testing.T) *apitest.Client { return w.env.AsDevice(t) }, r.wall},
+			{"a read token", func(w *world, t *testing.T) *apitest.Client { return w.env.AsService(t, "read") }, r.token},
+			{"a write token", func(w *world, t *testing.T) *apitest.Client { return w.env.AsService(t, "write") }, r.token},
+			{"an admin token", func(w *world, t *testing.T) *apitest.Client { return w.env.AsService(t, "admin") }, r.token},
+		}
+		for _, rd := range readers {
+			t.Run(r.name+", read by "+rd.name, func(t *testing.T) {
+				t.Parallel()
+				w := newWorld(t)
+				w.trip(t, wire.ChoreTripInput{FirstDay: "2026-12-14", LastDay: "2026-12-15", Title: "Lake house"}, http.StatusCreated)
+				if r.rule != nil {
+					in := *r.rule
+					if in.Audience == "people" {
+						in.PersonIDs = []int64{w.fiID}
+					}
+					apitest.WantStatus(t, apitest.Do(t, w.parent, http.MethodPut, "/api/v1/visibility/chores.trips", in), http.StatusOK)
+				}
+				for where, seen := range tripSeenIn(t, w, rd.client(w, t)) {
+					want := rd.sees && where == "calendar"
+					if seen != want {
+						t.Errorf("%s: sees the trip = %v, want %v", where, seen, want)
+					}
+				}
+			})
+		}
+	}
+}
+
+// A trip is not an event that can be fetched by id: its id is not a number,
+// so no reader is served one, whatever they may see.
+func TestATripCannotBeFetchedByItsId(t *testing.T) {
+	t.Parallel()
+	w := newWorld(t)
+	trip := w.trip(t, wire.ChoreTripInput{FirstDay: "2026-12-14", LastDay: "2026-12-15", Title: "Lake house"}, http.StatusCreated)
+	path := "/api/v1/calendar/events/trip-" + strconv.FormatInt(trip.ID, 10)
+	readers := map[string]*apitest.Client{
+		"a parent": w.parent, "Fi": w.fi, "the bare wall": w.env.AsDevice(t),
+		"a read token": w.env.AsService(t, "read"), "a write token": w.env.AsService(t, "write"), "an admin token": w.env.AsService(t, "admin"),
+	}
+	for name, c := range readers {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			resp := apitest.Do(t, c, http.MethodGet, path, nil)
+			apitest.WantStatus(t, resp, http.StatusUnprocessableEntity)
+			if body, _ := io.ReadAll(resp.Body); strings.Contains(string(body), "Lake house") {
+				t.Fatalf("the answer names the trip: %s", body)
+			}
+		})
+	}
 }
