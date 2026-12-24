@@ -138,12 +138,15 @@ describe('a get-ahead step this reader may not tick', () => {
       expect(screen.queryByRole('checkbox', { name: 'Start' })).toBeNull();
       expect(screen.getByRole('img', { name: 'Done' })).toBeVisible();
       expect(screen.getByRole('img', { name: 'Locked' })).toBeVisible();
+      // Done is said the same way on the card and in the pill: the words are struck.
+      expect(screen.getByText('Start').className).toContain('done');
       await userEvent.click(screen.getByText('Start'));
       await userEvent.click(screen.getByRole('button', { name: 'Open Crock pot pulled pork' }));
       const sheet = await screen.findByRole('dialog');
       expect(within(sheet).queryByRole('checkbox', { name: /Start/ })).toBeNull();
       expect(within(sheet).getByRole('img', { name: 'Done' })).toBeVisible();
       expect(within(sheet).getByRole('img', { name: 'Locked' })).toBeVisible();
+      expect(within(sheet).getByText('Start').className).toContain('struck');
       await userEvent.click(within(sheet).getByText('Start'));
       expect(done.sent).toEqual([]);
     },

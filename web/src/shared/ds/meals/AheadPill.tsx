@@ -37,7 +37,10 @@ export function AheadPill({ note, isDone, onToggle, isLocked = false }: AheadPil
             <Icon of={IconLock} size="sm" tone="quiet" label="Locked" />
           </Group>
         }
-        classNames={{ root: pick(classes, 'grow'), label: pick(classes, 'words') }}
+        classNames={{
+          root: pick(classes, 'grow'),
+          label: `${pick(classes, 'words')} ${isDone ? pick(classes, 'struck') : ''}`,
+        }}
       >
         {note}
       </Badge>
