@@ -41,17 +41,17 @@ func (s *Service) Routes(api huma.API) {
 		kit.Describe("Each category as how much of its limit is used, or how far along its target is, with the "+
 			"same for each month of the year that is kept. Amounts, in whole cents, only to a parent. A reader is sent only the categories a "+
 			"parent has said they may see (Admin, Visibility): the parents all of them, a child what is for everyone and what names them, and a screen "+
-			"with nobody signed in only what is for everyone.")), s.getBudget)
+			"with nobody signed in only what is for everyone. isMoreForParents says a category was left out for this reader.")), s.getBudget)
 	huma.Register(api, kit.Op("get-money-coming", http.MethodGet, "/money/coming",
 		"What is scheduled in the next two weeks", "Money", auth.CapWall,
 		kit.Describe("Each scheduled transaction that comes in the next fourteen days, by who is paid and when, "+
 			"soonest first. Never an amount. Sent only to a reader a parent has given Transactions and bills "+
-			"(Admin, Visibility); anyone else is sent nothing.")), s.getComing)
+			"(Admin, Visibility); anyone else is sent no items at all and isMoreForParents.")), s.getComing)
 	huma.Register(api, kit.Op("get-money-review", http.MethodGet, "/money/review",
 		"What waits for a parent in the budget app", "Money", auth.CapWall,
 		kit.Describe("How many transactions wait to be approved and how many have no category, with where to open "+
 			"the budget. Counts only. Sent only to a reader a parent has given Transactions and bills; anyone else "+
-			"is sent zeros.")), s.getReview)
+			"is sent no counts at all and isMoreForParents.")), s.getReview)
 	s.kindRoutes(api)
 	s.kidRoutes(api)
 }
@@ -150,6 +150,8 @@ func (s *Service) budget(ctx context.Context) (wire.MoneyBudget, error) {
 	if out.Spending, out.BiggestDays, err = s.dailySpending(ctx, this, local.Today, names, amounts); err != nil {
 		return wire.MoneyBudget{}, fmt.Errorf("money: budget: %w", err)
 	}
+	// Read after the last question asked of sight.
+	out.IsMoreForParents = sight.Kept()
 	return out, nil
 }
 

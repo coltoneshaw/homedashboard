@@ -46,6 +46,23 @@ func canPick(sight kit.Sight, f Film) bool {
 	return f.State == stateHome && f.Age != AgeGrownUps && may(sight, f.Age)
 }
 
+// fridayPick is the film picked for the coming Friday, 0 when there is none.
+// stated marks that film, for a reader who may see it, on every Film it sends.
+func (s *Service) fridayPick(ctx context.Context) (int64, error) {
+	on, err := fridayOn(ctx, s.deps)
+	if err != nil {
+		return 0, err
+	}
+	p, err := getPick(ctx, s.deps.DB, on)
+	if errors.Is(err, store.ErrNotFound) {
+		return 0, nil
+	}
+	if err != nil {
+		return 0, fmt.Errorf("movies: read friday pick: %w", err)
+	}
+	return p.Film, nil
+}
+
 // fridayShelf is the films a pick for this reader may be: films at home, in
 // the order the home shelf has them, that pass canPick.
 func (s *Service) fridayShelf(ctx context.Context) (films []Film, at *time.Time, err error) {

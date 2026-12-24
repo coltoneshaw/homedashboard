@@ -2386,6 +2386,13 @@ export interface MealPlanPrep {
   doneAt?: string;
 }
 /**
+ * GiveMealPrep is the body of PUT /api/v1/meals/prep/{id}/person. PersonID is
+ * left out to take the step back to the day's cook.
+ */
+export interface GiveMealPrep {
+  personId?: number /* int64 */;
+}
+/**
  * MealPlanDay is one day's dinner. Planned is false for a day with none, and
  * then only Date, ToBuy and Prep are set. Title is the day's own: for a day
  * with a recipe it is the recipe's title as it was when the day was planned
@@ -2766,6 +2773,12 @@ export interface MoneyBudget {
    * nothing was spent. Amounts only for a parent.
    */
   biggestDays: MoneyBigDay[];
+  /**
+   * IsMoreForParents is true when a category with something to show was
+   * left out for this reader, so an empty list can say it is not empty
+   * for the parents.
+   */
+  isMoreForParents: boolean;
 }
 /**
  * MoneyGoal is one savings goal and its pace, as shares of its target.
@@ -2967,10 +2980,16 @@ export interface MoneyComing {
    */
   until: string;
   /**
-   * Items are the soonest first. Empty when nothing is coming, or the
-   * reader may not see what is scheduled.
+   * Items are the soonest first; empty when nothing is coming. Left out
+   * altogether for a reader who may not see what is scheduled, so a screen
+   * never says nothing is coming when it is only not theirs to see.
    */
-  items: MoneyComingItem[];
+  items?: MoneyComingItem[];
+  /**
+   * IsMoreForParents is true when something was left out for this reader:
+   * what is scheduled, or the category of something scheduled.
+   */
+  isMoreForParents: boolean;
 }
 /**
  * MoneyComingItem is one scheduled transaction.
@@ -3007,22 +3026,29 @@ export interface MoneyComingItem {
  */
 export interface MoneyReview {
   /**
-   * Unapproved is how many transactions wait to be approved.
+   * Unapproved is how many transactions wait to be approved. It and every
+   * field below are left out for a reader who may not see the
+   * transactions, so a screen never says nothing waits when it is only
+   * not theirs to see.
    */
-  unapproved: number /* int */;
+  unapproved?: number /* int */;
   /**
    * Uncategorized is how many transactions, or lines of a split, in an
    * account on the budget have no category yet.
    */
-  uncategorized: number /* int */;
+  uncategorized?: number /* int */;
   /**
    * App names the budget app they are in, and Link is where a parent
-   * opens the budget in it with LinkLabel on the button. All three are ""
-   * until the budget has been read.
+   * opens the budget in it with LinkLabel on the button. All three are
+   * left out until the budget has been read.
    */
-  app: string;
-  link: string;
-  linkLabel: string;
+  app?: string;
+  link?: string;
+  linkLabel?: string;
+  /**
+   * IsMoreForParents is true when the counts were left out for this reader.
+   */
+  isMoreForParents: boolean;
 }
 /**
  * MoneyCategoryKinds is the answer from GET /api/v1/money/categories: each
