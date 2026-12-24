@@ -20,6 +20,7 @@ import {
   todayMarkMaxPx,
   todayMarkThickPx,
   touchPx,
+  boardRowLeastPx,
 } from './tokens';
 import { dateBandOf } from './presets';
 
@@ -37,6 +38,7 @@ export const wallVariables: CSSVariablesResolver = (theme) => {
         '--wall-active': 'var(--mantine-primary-color-filled)',
         '--wall-border-width': rem(borderPx),
         '--wall-touch': rem(touchPx),
+        '--wall-row-least': rem(boardRowLeastPx),
         '--wall-focus-ring': rem(focusRingPx),
       },
       light: {},
@@ -58,6 +60,7 @@ export const wallVariables: CSSVariablesResolver = (theme) => {
       '--wall-bar-thick': `${barThickPx}px`,
       '--wall-today-thick': `${todayMarkThickPx}px`,
       '--wall-touch': rem(touchPx),
+      '--wall-row-least': rem(boardRowLeastPx),
       '--wall-focus-ring': rem(focusRingPx),
       '--wall-type-page-title': rem(phoneTypePx.pageTitle),
       '--wall-type-item-name': rem(phoneTypePx.itemName),

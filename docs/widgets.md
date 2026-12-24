@@ -165,6 +165,14 @@ On a grid, a cell is the biggest square that lets that many across and down show
 
 What that means for a widget: it is scaled, not rearranged. A tile that should show more when it is given more cells still has to draw for its `size`.
 
+### A board that fits its window
+
+A page turns this on with `fits` on `BoardPage`. On a window wider than tall its board fits between the header and the dock: the rows share that height down to `--wall-row-least` (12.5rem). Below that, the board shows a whole number of rows and scrolls a row at a time, resting only where no tile is cut at the top or bottom. No part of the next row shows: a board that does not fit is pages of whole rows, using the full height. Dots at its right edge, one a page, mark the page showing in the theme's active color; each is a button named "Page 2 of 3" with a touch-sized hit area. A dot, a swipe, a turn of the wheel, or Page Up and Page Down on the dots move one page, and the board always rests on a page. It goes back to page 1 when the wall goes idle or the page is left. On the last page the tiles keep their size and sit at the top. While arranging, the board scrolls freely: a held tile carried to the top or bottom edge moves the board with it, a tile's Move earlier and Move later carry it across a page, and the dots still go to each page. The dots are the board's (`BoardPages` in `shared/board`, drawn with `PageDots` from `@/shared/ds`), never a module's. A tile draws into the box it gets: a list shows as many whole rows as fit and says "+N more", a picture shrinks, a sentence fits or is left out whole. A tile there never ends under a fade. On a window taller than wide the tiles stack and the page scrolls, as on any other page.
+
+A page turns `fits` on only when the layout report (`web/scripts/layoutReport.mjs`) gives it no more faults than without, at every size, on one seeded snapshot. Money is the first. When every board page fits, `fits` stops being a choice and the old way goes.
+
+`isGrowing` on a `Tile` or `WidgetTile` is the exception on a fitted board, for a tile whose content cannot shrink to its box (a month grid, a week of rows that must all show). Its row grows to hold it and the other rows stay as they are. Keep it rare: a tile that can draw to its box does. The layout report notes a growing row that pushes a board past its window.
+
 ## Rules that still hold
 
 - A widget's id starts with its module's id, and a module never imports another: a board names a widget by its id string.
