@@ -144,10 +144,10 @@ type personPayload struct {
 	Role     string `json:"role"`
 }
 
-// colourTaken gives the clash over a color its own sentence: a color says
+// colorTaken gives the clash over a color its own sentence: a color says
 // whose something is, so two people never share one. Any other error passes
 // through.
-func colourTaken(err error) error {
+func colorTaken(err error) error {
 	if errors.Is(err, store.ErrColorTaken) {
 		return kit.Refuse("Someone else is already that color.")
 	}
@@ -165,7 +165,7 @@ func (s *Server) createPerson(ctx context.Context, in *createPersonInput) (*pers
 	}
 	person, err := s.db.PersonCreate(ctx, params)
 	if err != nil {
-		return nil, kit.Fail(ctx, s.log, colourTaken(err))
+		return nil, kit.Fail(ctx, s.log, colorTaken(err))
 	}
 	kit.Says(ctx, personPayload{PersonID: person.ID, Name: person.Name, Role: person.Role})
 	return &personDetailOutput{Body: toWirePersonDetail(&person)}, nil
@@ -213,7 +213,7 @@ func (s *Server) updatePerson(ctx context.Context, in *updatePersonInput) (*pers
 		}
 		person, err = s.db.PersonUpdateTx(ctx, tx, in.ID, params)
 		if err != nil {
-			return colourTaken(err)
+			return colorTaken(err)
 		}
 		if changesIdentity {
 			return s.db.PinSessionEndForPersonTx(ctx, tx, person.ID)
