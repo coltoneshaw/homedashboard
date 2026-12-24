@@ -1,6 +1,7 @@
 import { fireEvent, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
+import type { ChorePerson } from '@/lib/wire';
 import { choresHousehold, choresStubs } from '@/test/choresHousehold';
 import { renderModule, refuse } from '@/test/renderUi';
 import { choreFamily, chorePerson, choreTickResult, choresBoard } from '@/test/wireFixtures';
@@ -174,6 +175,22 @@ describe('My jobs', () => {
   });
 });
 
+/**
+A person as a kid's reader gets them: stars and jobs, no place, change or weeks.
+*/
+const unplaced = (personId: number): ChorePerson => ({
+  personId,
+  starsThisWeek: 0,
+  starsLastWeek: 0,
+  doneSoFar: 0,
+  dueSoFar: 0,
+  leftThisWeek: 0,
+  leftStars: 0,
+  leftToday: 0,
+  canTick: true,
+  jobs: [],
+});
+
 describe('My stars', () => {
   const rows: [string, TileSize, number, string[]][] = [
     ['1x1, first, tied', '1x1', 2, ['1st this week', '5 ★ last week']],
@@ -194,6 +211,27 @@ describe('My stars', () => {
     expect(await screen.findByText('2nd this week')).toBeVisible();
     expect(container).not.toHaveTextContent(/behind|could pass|Up \d+ on last week/);
   });
+
+  // A kid's reader, the bare wall and a token are sent stars and no place, change or last place.
+  it.each<TileSize>(['1x1', '2x1'])(
+    'draws the stars and no place when none is sent, at %s',
+    async (size) => {
+      const { container } = show(STARS, size, 2, {
+        api: {
+          ...choresStubs(),
+          'GET /chores': () =>
+            choresBoard({
+              people: [
+                { ...unplaced(2), starsThisWeek: 4, starsLastWeek: 6 },
+                { ...unplaced(3), starsThisWeek: 6 },
+              ],
+            }),
+        },
+      });
+      expect(await screen.findAllByText('4')).not.toHaveLength(0);
+      expect(container).not.toHaveTextContent(/1st|2nd|3rd|4th|0th|Place last week/);
+    },
+  );
 
   it('never guesses a place for someone hidden from the race', async () => {
     const { container } = show(STARS, '2x1', 4, {

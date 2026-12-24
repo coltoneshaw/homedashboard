@@ -37,6 +37,20 @@ function width(row: RaceRow, rows: readonly RaceRow[]): number {
   return top === 0 ? 0 : (row.stars / top) * 100;
 }
 
+/**
+Whether the server sent any place at all: a kid's reader gets stars and no place, and the race is then a list of stars, never a ranking.
+*/
+function hasPlaces(rows: readonly RaceRow[]): boolean {
+  return rows.some((row) => row.place !== undefined);
+}
+
+/**
+Whether the lead is worth a line: someone has a place, or nobody has a star yet (which the line says).
+*/
+function isLeadShown(rows: readonly RaceRow[]): boolean {
+  return hasPlaces(rows) || rows.every((row) => row.stars === 0);
+}
+
 function Place({ row }: { row: RaceRow }) {
   return (
     <Title
@@ -69,20 +83,23 @@ function leadWords(rows: readonly RaceRow[]): string {
 }
 
 function Smallest({ rows }: { rows: readonly RaceRow[] }) {
-  const lead = rows.find((row) => row.place === 1);
+  const isRanked = isLeadShown(rows);
+  const lead = hasPlaces(rows) ? rows.find((row) => row.place === 1) : undefined;
   const rest = rows.filter((row) => row !== lead);
   const change = lead ? changeOnLast(lead) : undefined;
   return (
     <Stack gap="sm" flex={1}>
-      <Group wrap="nowrap" gap="sm">
-        {lead ? <PersonAvatar name={lead.name} color={lead.color} size="md" /> : null}
-        <Stack gap={0} miw={0}>
-          <Title order={3} isHeading={false}>
-            {leadWords(rows)}
-          </Title>
-          {change ? <Text size="sm">{change}</Text> : null}
-        </Stack>
-      </Group>
+      {isRanked ? (
+        <Group wrap="nowrap" gap="sm">
+          {lead ? <PersonAvatar name={lead.name} color={lead.color} size="md" /> : null}
+          <Stack gap={0} miw={0}>
+            <Title order={3} isHeading={false}>
+              {leadWords(rows)}
+            </Title>
+            {change ? <Text size="sm">{change}</Text> : null}
+          </Stack>
+        </Group>
+      ) : null}
       {lead ? (
         <Group gap="sm" align="baseline" wrap="nowrap">
           <Title order={1} isHeading={false}>
@@ -103,7 +120,7 @@ function Smallest({ rows }: { rows: readonly RaceRow[] }) {
       >
         {(row) => (
           <Group wrap="nowrap" gap="sm">
-            <Text w="1.2em">{row.place ?? ''}</Text>
+            {hasPlaces(rows) ? <Text w="1.2em">{row.place ?? ''}</Text> : null}
             <PersonAvatar name={row.name} color={row.color} size="sm" />
             <Text flex={1} miw={0} truncate>
               {row.name}
@@ -117,6 +134,7 @@ function Smallest({ rows }: { rows: readonly RaceRow[] }) {
 }
 
 function Wide({ rows, isWider }: { rows: readonly RaceRow[]; isWider: boolean }) {
+  const isRanked = hasPlaces(rows);
   return (
     <FitList
       label="Places"
@@ -129,7 +147,7 @@ function Wide({ rows, isWider }: { rows: readonly RaceRow[]; isWider: boolean })
         const change = changeOnLast(row);
         return (
           <Group wrap="nowrap" gap="md">
-            <Place row={row} />
+            {isRanked ? <Place row={row} /> : null}
             <PersonAvatar name={row.name} color={row.color} size="md" />
             <Text kind="strong" w="4.5em" miw={0} truncate>
               {row.name}
@@ -154,14 +172,14 @@ function Wide({ rows, isWider }: { rows: readonly RaceRow[]; isWider: boolean })
   );
 }
 
-function Closing({ board }: { board: ChoresBoard }) {
+function Closing({ board, isRanked }: { board: ChoresBoard; isRanked: boolean }) {
   const { people } = useFamily();
   const winner = board.family.lastWeekWinner;
   const who = people.find((one) => one.id === winner?.personId);
   return (
     <Text size="sm">
       {winner && who ? `Last week ${who.name} won with ${winner.stars} ★. ` : ''}
-      Spending stars does not lower a place.
+      {isRanked ? 'Spending stars does not lower a place.' : ''}
     </Text>
   );
 }
@@ -177,7 +195,9 @@ function View({ board, size }: { board: ChoresBoard; size: TileSize }) {
       {rows.length === 0 ? <Text tone="quiet">No stars yet</Text> : null}
       {size === '1x1' && rows.length > 0 ? <Smallest rows={rows} /> : null}
       {size !== '1x1' && rows.length > 0 ? <Wide rows={rows} isWider={size === '4x1'} /> : null}
-      {size === '4x1' && rows.length > 0 ? <Closing board={board} /> : null}
+      {size === '4x1' && rows.length > 0 ? (
+        <Closing board={board} isRanked={hasPlaces(rows)} />
+      ) : null}
       <Box>
         <MoreForParentsLine isMore={board.isMoreForParents} />
       </Box>

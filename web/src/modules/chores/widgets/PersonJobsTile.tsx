@@ -113,6 +113,10 @@ function Glance({ person, onMore }: { person: ChorePerson; onMore?: () => void }
 /**
 The last four weeks and this one, for the 2x2 view.
 */
+function isPlace(place: number | undefined): place is number {
+  return place !== undefined && place > 0;
+}
+
 function Summary({ person }: { person: ChorePerson }) {
   const weeks = person.weeks ?? [];
   const stars = person.starsThisWeek;

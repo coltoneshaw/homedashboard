@@ -52,5 +52,10 @@ export function raceRows(
       leftStars: each.leftStars,
     });
   }
-  return rows.toSorted((a, b) => (a.place ?? Infinity) - (b.place ?? Infinity));
+  // A person with no place goes after those with one, in the order sent, and never by stars: that would give the places away.
+  return rows.toSorted((a, b) => {
+    if (a.place === undefined) return b.place === undefined ? 0 : 1;
+    if (b.place === undefined) return -1;
+    return a.place - b.place;
+  });
 }
