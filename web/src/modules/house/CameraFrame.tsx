@@ -27,7 +27,7 @@ export function CameraPlaceholder({ name, sentence }: { name: string; sentence?:
           </Text>
         </Group>
         {sentence ? (
-          <Text size="xs" role="alert">
+          <Text size="xs" role="alert" lineClamp={2} title={sentence}>
             {sentence}
           </Text>
         ) : null}
