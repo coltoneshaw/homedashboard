@@ -1,4 +1,5 @@
 import { createContext, use } from 'react';
+import { matchRoutes } from 'react-router';
 import type { DockItem } from '@/shared/ds';
 import type { GoalOfferUi } from './goalOffer';
 import type { GoalTemplate } from './goalTemplate';
@@ -25,6 +26,29 @@ export interface Registry {
   */
   waiting: ReadonlyMap<string, readonly string[]>;
   goalOffer: (type: string) => GoalOfferUi | undefined;
+  /**
+  False until the server has said which widgets this reader may see: the
+  registry holds none meanwhile, and a board draws a placeholder for each
+  tile rather than an empty board.
+  */
+  isWidgetsKnown: boolean;
+  /**
+  The manifest paths the server keeps from this reader (a page left out, or a
+  switched-off module's). They are known but not open: an address whose best
+  match is one of them is not found, even when an open route with a parameter
+  would also match it (`/goals/year` closed is not `/goals/:personId?`).
+  */
+  closed: readonly string[];
+  /**
+  Whether an address is a page this reader was not given: its best match
+  among every manifest route, ranked as the router ranks them, is closed.
+  */
+  isClosed: (pathname: string) => boolean;
+  /**
+  The server's list of modules failed: the registry holds nothing, and the
+  shell says so with Try again.
+  */
+  isFailed: boolean;
 }
 
 /**
@@ -51,7 +75,17 @@ everywhere, and a board keeps its place (`needsModules`).
 */
 export function createRegistry(
   all: readonly Module[],
-  waiting: ReadonlyMap<string, readonly string[]> = new Map(),
+  {
+    waiting = new Map(),
+    isWidgetsKnown = true,
+    closed = [],
+    isFailed = false,
+  }: {
+    waiting?: ReadonlyMap<string, readonly string[]> | undefined;
+    isWidgetsKnown?: boolean;
+    closed?: readonly string[];
+    isFailed?: boolean;
+  } = {},
 ): Registry {
   const ids = new Set<string>();
   const everyWidget = all.flatMap((module) => module.widgets ?? []);
@@ -94,7 +128,28 @@ export function createRegistry(
     widget: (id) => byId.get(id),
     waiting,
     goalOffer: (type) => offerByType.get(type),
+    isWidgetsKnown,
+    closed,
+    isFailed,
+    isClosed: (pathname) => isClosedAt(modules, closed, pathname),
   };
+}
+
+/**
+Whether the best match for an address, among the open routes and the closed
+paths together, is a closed one: react-router ranks a literal segment above a
+parameter, so a closed `/goals/year` wins over an open `/goals/:personId?`.
+*/
+function isClosedAt(
+  modules: readonly Module[],
+  closed: readonly string[],
+  pathname: string,
+): boolean {
+  if (closed.length === 0) return false;
+  const open = modules.flatMap((module) => (module.routes ?? []).map((route) => route.path));
+  const routes = [...open, ...closed].map((path) => ({ path }));
+  const best = matchRoutes(routes, pathname)?.at(-1)?.route.path;
+  return best !== undefined && closed.includes(best);
 }
 
 export const RegistryContext = createContext<Registry>(createRegistry([]));

@@ -223,21 +223,8 @@ export function ThemesAdmin() {
                 rows={drawn}
                 rowKey={(preset) => preset.key}
                 minWidth={720}
-                isStacking
                 actions={(preset, index) => (
                   <>
-                    {index === 0 || customOf(preset.key)?.isCustom === true ? null : (
-                      <Button
-                        size="compact-sm"
-                        kind="quiet"
-                        aria-label={`Change when ${preset.name} runs`}
-                        onClick={() => {
-                          setEditing(preset.key);
-                        }}
-                      >
-                        Dates
-                      </Button>
-                    )}
                     {customOf(preset.key)?.isCustom === true ? (
                       <>
                         <Button
@@ -273,6 +260,18 @@ export function ThemesAdmin() {
                         }}
                       >
                         Copy
+                      </Button>
+                    )}
+                    {index === 0 || customOf(preset.key)?.isCustom === true ? null : (
+                      <Button
+                        size="compact-sm"
+                        kind="quiet"
+                        aria-label={`Change when ${preset.name} runs`}
+                        onClick={() => {
+                          setEditing(preset.key);
+                        }}
+                      >
+                        Dates
                       </Button>
                     )}
                     {preset.key === state.active ? (

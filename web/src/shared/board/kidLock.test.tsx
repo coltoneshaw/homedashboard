@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 import { Button, PageBar, Text } from '@/shared/ds';
 import { refuse, renderUi, stubApi } from '@/test/renderUi';
-import { person, session } from '@/test/wireFixtures';
+import { moduleList, person, session } from '@/test/wireFixtures';
 import { Screen } from './Screen';
 import { useRaiseNotice } from './useNotices';
 
@@ -46,7 +46,7 @@ function wallServer({ isLocked = false } = {}) {
   stubApi({
     'GET /session': () => who(),
     'GET /themes': () => ({ active: 'everyday', shown: '', themes: [] }),
-    'GET /modules': () => ({ modules: [], widgets: [] }),
+    'GET /modules': () => moduleList(),
     'GET /notices': () => ({ notices: [] }),
     'GET /people': () => ({
       people: [

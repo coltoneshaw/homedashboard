@@ -1700,6 +1700,26 @@
         ],
         "type": "object"
       },
+      "CopyMealPlanWeek": {
+        "additionalProperties": false,
+        "properties": {
+          "fromMonday": {
+            "description": "The Monday of the week to copy from.",
+            "format": "date",
+            "type": "string"
+          },
+          "toMonday": {
+            "description": "The Monday of the week to fill.",
+            "format": "date",
+            "type": "string"
+          }
+        },
+        "required": [
+          "fromMonday",
+          "toMonday"
+        ],
+        "type": "object"
+      },
       "CountMealStock": {
         "additionalProperties": false,
         "properties": {
@@ -2401,6 +2421,192 @@
         ],
         "type": "object"
       },
+      "FitnessNext": {
+        "additionalProperties": false,
+        "properties": {
+          "day": {
+            "description": "YYYY-MM-DD.",
+            "type": "string"
+          },
+          "isPlanned": {
+            "description": "Whether the person's plan has this kind on that weekday.",
+            "type": "boolean"
+          },
+          "kind": {
+            "enum": [
+              "run",
+              "lift"
+            ],
+            "type": "string"
+          },
+          "last": {
+            "$ref": "#/components/schemas/FitnessWorkout",
+            "description": "The person's latest workout before that day: of the same regular when there is one and it has been done, else of the same kind."
+          },
+          "lifts": {
+            "description": "The exercises of a lift, in order. Empty for a run and when there is no regular.",
+            "items": {
+              "$ref": "#/components/schemas/FitnessNextLift"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "name": {
+            "description": "The regular workout's name: for a run, its type. Empty when there is none.",
+            "type": "string"
+          },
+          "personId": {
+            "format": "int64",
+            "minimum": 1,
+            "type": "integer"
+          },
+          "plannedHundredthMiles": {
+            "description": "The distance planned, for a run.",
+            "format": "int64",
+            "type": "integer"
+          },
+          "regularId": {
+            "description": "The regular workout it fills from: the one asked for, else the one the plan names for that weekday. Left out when there is none.",
+            "format": "int64",
+            "minimum": 1,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "personId",
+          "day",
+          "kind",
+          "isPlanned",
+          "lifts"
+        ],
+        "type": "object"
+      },
+      "FitnessNextAfter": {
+        "additionalProperties": false,
+        "properties": {
+          "lifts": {
+            "items": {
+              "$ref": "#/components/schemas/FitnessNextAfterLift"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "lifts"
+        ],
+        "type": "object"
+      },
+      "FitnessNextAfterInput": {
+        "additionalProperties": false,
+        "properties": {
+          "lifts": {
+            "items": {
+              "$ref": "#/components/schemas/FitnessLift"
+            },
+            "maxItems": 20,
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "personId": {
+            "format": "int64",
+            "minimum": 1,
+            "type": "integer"
+          },
+          "regularId": {
+            "description": "Judge against this regular workout of the person, a lift. Left out, against the first of the person's regular workouts that has each exercise.",
+            "format": "int64",
+            "minimum": 1,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "personId",
+          "lifts"
+        ],
+        "type": "object"
+      },
+      "FitnessNextAfterLift": {
+        "additionalProperties": false,
+        "properties": {
+          "exercise": {
+            "type": "string"
+          },
+          "isAsPlanned": {
+            "description": "Whether every planned set was done at its planned reps or seconds. False for an exercise no regular workout plans.",
+            "type": "boolean"
+          },
+          "nextTenthPounds": {
+            "description": "The weight used plus the step when as planned, else the weight used again.",
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "exercise",
+          "isAsPlanned",
+          "nextTenthPounds"
+        ],
+        "type": "object"
+      },
+      "FitnessNextLift": {
+        "additionalProperties": false,
+        "properties": {
+          "exercise": {
+            "type": "string"
+          },
+          "isAsPlanned": {
+            "description": "Whether the last session went as planned: every planned set at its planned reps or seconds. False when never done.",
+            "type": "boolean"
+          },
+          "lastDay": {
+            "description": "YYYY-MM-DD of that session.",
+            "type": "string"
+          },
+          "lastTenthPounds": {
+            "description": "The heaviest weight of the last session of this lift, before the day asked for. Left out when never done.",
+            "format": "int64",
+            "type": "integer"
+          },
+          "reps": {
+            "description": "Reps in each set. Left out for a timed move.",
+            "format": "int64",
+            "type": "integer"
+          },
+          "seconds": {
+            "description": "Seconds in each set, in place of reps.",
+            "format": "int64",
+            "type": "integer"
+          },
+          "sets": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "stepTenthPounds": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "tenthPounds": {
+            "description": "The weight to lift: the weight last used plus the step when the last session went as planned, else the weight last used again; the regular's starting weight when the lift was never done.",
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "exercise",
+          "sets",
+          "tenthPounds",
+          "stepTenthPounds",
+          "isAsPlanned"
+        ],
+        "type": "object"
+      },
       "FitnessPerson": {
         "additionalProperties": false,
         "properties": {
@@ -2501,6 +2707,12 @@
             ],
             "type": "string"
           },
+          "regularId": {
+            "description": "The person's regular workout planned for this day, of the same kind. Left out for a kind alone.",
+            "format": "int64",
+            "minimum": 1,
+            "type": "integer"
+          },
           "weekday": {
             "format": "int64",
             "maximum": 7,
@@ -2530,6 +2742,218 @@
         },
         "required": [
           "days"
+        ],
+        "type": "object"
+      },
+      "FitnessRecent": {
+        "additionalProperties": false,
+        "properties": {
+          "day": {
+            "description": "YYYY-MM-DD.",
+            "type": "string"
+          },
+          "topTenthPounds": {
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "day",
+          "topTenthPounds"
+        ],
+        "type": "object"
+      },
+      "FitnessRegular": {
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "format": "int64",
+            "minimum": 1,
+            "type": "integer"
+          },
+          "kind": {
+            "enum": [
+              "run",
+              "lift"
+            ],
+            "type": "string"
+          },
+          "lifts": {
+            "description": "The exercises of a lift, in order. Empty for a run.",
+            "items": {
+              "$ref": "#/components/schemas/FitnessRegularLift"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "name": {
+            "type": "string"
+          },
+          "personId": {
+            "format": "int64",
+            "minimum": 1,
+            "type": "integer"
+          },
+          "plannedHundredthMiles": {
+            "description": "The distance planned, for a run.",
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "personId",
+          "name",
+          "kind",
+          "lifts"
+        ],
+        "type": "object"
+      },
+      "FitnessRegularEdit": {
+        "additionalProperties": false,
+        "properties": {
+          "lifts": {
+            "items": {
+              "$ref": "#/components/schemas/FitnessRegularLift"
+            },
+            "maxItems": 20,
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "name": {
+            "maxLength": 40,
+            "minLength": 1,
+            "type": "string"
+          },
+          "plannedHundredthMiles": {
+            "format": "int64",
+            "maximum": 10000,
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "type": "object"
+      },
+      "FitnessRegularInput": {
+        "additionalProperties": false,
+        "properties": {
+          "kind": {
+            "enum": [
+              "run",
+              "lift"
+            ],
+            "type": "string"
+          },
+          "lifts": {
+            "items": {
+              "$ref": "#/components/schemas/FitnessRegularLift"
+            },
+            "maxItems": 20,
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "name": {
+            "maxLength": 40,
+            "minLength": 1,
+            "type": "string"
+          },
+          "personId": {
+            "format": "int64",
+            "minimum": 1,
+            "type": "integer"
+          },
+          "plannedHundredthMiles": {
+            "format": "int64",
+            "maximum": 10000,
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "personId",
+          "name",
+          "kind"
+        ],
+        "type": "object"
+      },
+      "FitnessRegularLift": {
+        "additionalProperties": false,
+        "properties": {
+          "exercise": {
+            "maxLength": 40,
+            "minLength": 1,
+            "type": "string"
+          },
+          "reps": {
+            "description": "Reps in each set. Left out for a timed move.",
+            "format": "int64",
+            "maximum": 100,
+            "minimum": 0,
+            "type": "integer"
+          },
+          "seconds": {
+            "description": "Seconds in each set, in place of reps.",
+            "format": "int64",
+            "maximum": 3600,
+            "minimum": 0,
+            "type": "integer"
+          },
+          "sets": {
+            "format": "int64",
+            "maximum": 20,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "stepTenthPounds": {
+            "description": "What is added when the last session went as planned. Always sent. On a write, left out is 5 lb, and 10 lb for a deadlift; 0 is no step.",
+            "format": "int64",
+            "maximum": 1000,
+            "minimum": 0,
+            "type": "integer"
+          },
+          "tenthPounds": {
+            "description": "The starting weight in tenths of a pound; 0 for body weight.",
+            "format": "int64",
+            "maximum": 30000,
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "exercise",
+          "sets",
+          "tenthPounds"
+        ],
+        "type": "object"
+      },
+      "FitnessRegulars": {
+        "additionalProperties": false,
+        "properties": {
+          "isKept": {
+            "type": "boolean"
+          },
+          "regulars": {
+            "items": {
+              "$ref": "#/components/schemas/FitnessRegular"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "regulars",
+          "isKept"
         ],
         "type": "object"
       },
@@ -2582,9 +3006,29 @@
           "lift": {
             "type": "string"
           },
+          "nextTenthPounds": {
+            "description": "What to lift next: the weight last used plus the step when the last session went as planned (every planned set at its planned reps or seconds), else the weight last used again. A lift no regular workout plans is the weight last used.",
+            "format": "int64",
+            "type": "integer"
+          },
           "personId": {
             "format": "int64",
             "minimum": 1,
+            "type": "integer"
+          },
+          "recent": {
+            "description": "The last five sessions of the lift, oldest first, each its day and its heaviest weight.",
+            "items": {
+              "$ref": "#/components/schemas/FitnessRecent"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "stepTenthPounds": {
+            "description": "The step added after a session as planned, from the person's regular workout that has the lift (5 lb, 10 lb for a deadlift when none has).",
+            "format": "int64",
             "type": "integer"
           }
         },
@@ -2593,7 +3037,10 @@
           "lift",
           "bestTenthPounds",
           "lastTenthPounds",
-          "lastDay"
+          "lastDay",
+          "recent",
+          "nextTenthPounds",
+          "stepTenthPounds"
         ],
         "type": "object"
       },
@@ -2662,6 +3109,10 @@
             "minimum": 1,
             "type": "integer"
           },
+          "isFromStrava": {
+            "description": "True only for a workout read from Strava: an edit must send its day, title, distance and time unchanged (422 otherwise). False for one typed, a typed run that took a Strava id included: it is fully editable.",
+            "type": "boolean"
+          },
           "kind": {
             "enum": [
               "run",
@@ -2687,6 +3138,11 @@
             "minimum": 1,
             "type": "integer"
           },
+          "regularId": {
+            "description": "The regular workout it came from, when it came from one that is still there.",
+            "format": "int64",
+            "type": "integer"
+          },
           "seconds": {
             "format": "int64",
             "type": "integer"
@@ -2706,7 +3162,8 @@
           "day",
           "kind",
           "title",
-          "note"
+          "note",
+          "isFromStrava"
         ],
         "type": "object"
       },
@@ -2772,6 +3229,12 @@
             "maxLength": 500,
             "type": "string"
           },
+          "regularId": {
+            "description": "The person's regular workout this is, of the same kind. Left out, it is none.",
+            "format": "int64",
+            "minimum": 1,
+            "type": "integer"
+          },
           "seconds": {
             "format": "int64",
             "maximum": 172800,
@@ -2835,6 +3298,12 @@
             "type": "string"
           },
           "personId": {
+            "format": "int64",
+            "minimum": 1,
+            "type": "integer"
+          },
+          "regularId": {
+            "description": "The person's regular workout this is, of the same kind. With no title, the title is its name.",
             "format": "int64",
             "minimum": 1,
             "type": "integer"
@@ -7326,6 +7795,35 @@
         ],
         "type": "object"
       },
+      "MealPlanCopy": {
+        "additionalProperties": false,
+        "properties": {
+          "copiedDays": {
+            "items": {
+              "format": "date",
+              "type": "string"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "days": {
+            "items": {
+              "$ref": "#/components/schemas/MealPlanDay"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "days",
+          "copiedDays"
+        ],
+        "type": "object"
+      },
       "MealPlanDay": {
         "additionalProperties": false,
         "properties": {
@@ -7397,6 +7895,9 @@
           "canTick": {
             "type": "boolean"
           },
+          "canUntick": {
+            "type": "boolean"
+          },
           "doOn": {
             "format": "date",
             "type": "string"
@@ -7421,7 +7922,8 @@
           "id",
           "text",
           "doOn",
-          "canTick"
+          "canTick",
+          "canUntick"
         ],
         "type": "object"
       },
@@ -8897,6 +9399,16 @@
             "format": "int64",
             "type": "integer"
           },
+          "personIds": {
+            "items": {
+              "format": "int64",
+              "type": "integer"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
           "subject": {
             "type": "string"
           },
@@ -10013,6 +10525,22 @@
             "type": "string"
           }
         },
+        "type": "object"
+      },
+      "SetMealPlanServings": {
+        "additionalProperties": false,
+        "properties": {
+          "servings": {
+            "description": "How many the day serves.",
+            "format": "int64",
+            "maximum": 200,
+            "minimum": 1,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "servings"
+        ],
         "type": "object"
       },
       "SetMealRecipeOurs": {
@@ -13891,6 +14419,152 @@
         ]
       }
     },
+    "/fitness/next": {
+      "get": {
+        "description": "Needs an enrolled device, a signed-in person or a service token.\n\nThe next session of `kind` for `personId` on `day` (today when left out), filled for the form that logs it: the regular workout the plan names for that weekday (or the one asked for with `regularId`), its name, a run's planned distance, and each exercise with its sets, reps or seconds, the weight to lift and the step, and the last session of the lift. The weight to lift is the weight last used plus the step when the last session went as planned (every planned set at its planned reps or seconds), else the weight last used again. 404 for a person the reader may not see; 422 for a day that has not come, or a regular that is not that person's or not that kind.",
+        "operationId": "get-fitness-next",
+        "parameters": [
+          {
+            "explode": false,
+            "in": "query",
+            "name": "personId",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          {
+            "explode": false,
+            "in": "query",
+            "name": "kind",
+            "required": true,
+            "schema": {
+              "enum": [
+                "run",
+                "lift"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "description": "YYYY-MM-DD, today or an earlier day. Left out, today.",
+            "explode": false,
+            "in": "query",
+            "name": "day",
+            "schema": {
+              "description": "YYYY-MM-DD, today or an earlier day. Left out, today.",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Fill from this regular workout of the person instead of the one the plan names.",
+            "explode": false,
+            "in": "query",
+            "name": "regularId",
+            "schema": {
+              "description": "Fill from this regular workout of the person instead of the one the plan names.",
+              "format": "int64",
+              "minimum": 1,
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FitnessNext"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "device": []
+          },
+          {
+            "sso": []
+          },
+          {
+            "serviceToken": []
+          }
+        ],
+        "summary": "The next session, filled for its form",
+        "tags": [
+          "Fitness"
+        ],
+        "x-module": "fitness"
+      }
+    },
+    "/fitness/next/after": {
+      "post": {
+        "description": "Needs an enrolled device, a signed-in person or a service token. A service token needs the write scope.\n\nFor the exercises of a session as they are being entered, the same answer the next session gives after it is logged: for each, whether every planned set was done at its planned reps or seconds, and the weight to lift next time (the weight used plus the step when as planned, else the weight used again). Judged against the regular workout asked for with `regularId`, else the person's first regular workout that has the exercise; an exercise none plans is not as planned and repeats. Read by exactly who may read the next session of that person: 404 for a person the reader may not see. Keeps nothing and adds nothing to the log. 422 for a regular that is not that person's lift, an exercise with no name, or a set with reps and seconds or neither.",
+        "operationId": "check-fitness-next-after",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FitnessNextAfterInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FitnessNextAfter"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "device": []
+          },
+          {
+            "sso": []
+          },
+          {
+            "serviceToken": []
+          }
+        ],
+        "summary": "What a session being entered would mean next time",
+        "tags": [
+          "Fitness"
+        ],
+        "x-module": "fitness"
+      }
+    },
     "/fitness/plan/{personId}": {
       "put": {
         "description": "Needs a parent: a parent's PIN, a parent signed in through the proxy, or a service token with the admin scope.\n\nReplaces the person's plan whole: the runs and lifts they mean to do on each weekday, which repeats every week. An empty list is no plan, and a week of it is a rest week. 409 for someone who is not an active parent; 422 for a kind twice on a day.",
@@ -13957,6 +14631,245 @@
           "Fitness"
         ],
         "x-event": "fitness.planned",
+        "x-module": "fitness",
+        "x-topics": [
+          "fitness"
+        ]
+      }
+    },
+    "/fitness/regulars": {
+      "get": {
+        "description": "Needs an enrolled device, a signed-in person or a service token.\n\nThe regular workouts of everyone the reader may see or one person's with `personId`, each person's in the order they were made. 404 for a person the reader may not see; `isKept` says there is more for the parents.",
+        "operationId": "list-fitness-regulars",
+        "parameters": [
+          {
+            "description": "Only this person's. Left out, everyone's.",
+            "explode": false,
+            "in": "query",
+            "name": "personId",
+            "schema": {
+              "description": "Only this person's. Left out, everyone's.",
+              "format": "int64",
+              "minimum": 1,
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FitnessRegulars"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "device": []
+          },
+          {
+            "sso": []
+          },
+          {
+            "serviceToken": []
+          }
+        ],
+        "summary": "Regular workouts",
+        "tags": [
+          "Fitness"
+        ],
+        "x-module": "fitness"
+      },
+      "post": {
+        "description": "Needs a parent: a parent's PIN, a parent signed in through the proxy, or a service token with the admin scope.\n\nKeeps a regular workout for `personId`, a parent: a run (a name and maybe a planned distance) or a lift (exercises in order, each with sets, reps or seconds, a starting weight and a step). Any parent may make one for either parent (kit.ActFor). 409 for someone who is not an active parent, 409 \"You already have a regular workout with that name.\" for a name that person has, whatever the case; 422 for a run with exercises, a lift with none or with a distance, an exercise twice, or a set with reps and seconds or neither.",
+        "operationId": "make-fitness-regular",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FitnessRegularInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FitnessRegular"
+                }
+              }
+            },
+            "description": "Created"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "device": []
+          },
+          {
+            "sso": []
+          },
+          {
+            "serviceToken": []
+          }
+        ],
+        "summary": "Make a regular workout",
+        "tags": [
+          "Fitness"
+        ],
+        "x-event": "fitness.regulars",
+        "x-module": "fitness",
+        "x-topics": [
+          "fitness"
+        ]
+      }
+    },
+    "/fitness/regulars/{id}": {
+      "delete": {
+        "description": "Needs a parent: a parent's PIN, a parent signed in through the proxy, or a service token with the admin scope.\n\nTakes a regular workout away. The plan days and workouts that named it stay, and name nothing. 404 when there is none.",
+        "operationId": "remove-fitness-regular",
+        "parameters": [
+          {
+            "description": "The id of the thing.",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "description": "The id of the thing.",
+              "format": "int64",
+              "minimum": 1,
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "device": []
+          },
+          {
+            "sso": []
+          },
+          {
+            "serviceToken": []
+          }
+        ],
+        "summary": "Remove a regular workout",
+        "tags": [
+          "Fitness"
+        ],
+        "x-event": "fitness.regulars",
+        "x-module": "fitness",
+        "x-topics": [
+          "fitness"
+        ]
+      },
+      "put": {
+        "description": "Needs a parent: a parent's PIN, a parent signed in through the proxy, or a service token with the admin scope.\n\nReplaces a regular workout's name, planned distance and exercises whole. Its person and kind never change. The plan days and workouts that name it keep naming it. Any parent may change either parent's; 404 when there is none; the same 409 and 422 as making one.",
+        "operationId": "change-fitness-regular",
+        "parameters": [
+          {
+            "description": "The id of the thing.",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "description": "The id of the thing.",
+              "format": "int64",
+              "minimum": 1,
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FitnessRegularEdit"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FitnessRegular"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "device": []
+          },
+          {
+            "sso": []
+          },
+          {
+            "serviceToken": []
+          }
+        ],
+        "summary": "Change a regular workout",
+        "tags": [
+          "Fitness"
+        ],
+        "x-event": "fitness.regulars",
         "x-module": "fitness",
         "x-topics": [
           "fitness"
@@ -19355,6 +20268,67 @@
         "x-module": "meals"
       }
     },
+    "/meals/plan/copy": {
+      "post": {
+        "description": "Needs a parent: a parent's PIN, a parent signed in through the proxy, or a service token with the admin scope.\n\nCopies each dinner of the week starting fromMonday onto the same weekday of the week starting toMonday: the recipe (its title alone when the recipe is gone or put away), cook, time, servings and note. A target day that already has a dinner is left as it is. The recipe's get-ahead steps come fresh and unticked, as when a day is planned; no tick and no person given a step is copied, and nothing is added to the grocery list. Answers the seven days of the target week, and copiedDays, the dates filled, [] when every day was already planned. 422 for a day that is not a Monday, the same week twice, a source week with no dinners, or a target week outside the days a dinner may be planned.",
+        "operationId": "copy-meal-plan-week",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CopyMealPlanWeek"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MealPlanCopy"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "device": []
+          },
+          {
+            "sso": []
+          },
+          {
+            "serviceToken": []
+          }
+        ],
+        "summary": "Copy a week's dinners to another week",
+        "tags": [
+          "Meals"
+        ],
+        "x-event": "meals.plan.copied",
+        "x-module": "meals",
+        "x-topics": [
+          "meals",
+          "today",
+          "todos",
+          "people"
+        ]
+      }
+    },
     "/meals/plan/{date}": {
       "delete": {
         "description": "Needs a parent: a parent's PIN, a parent signed in through the proxy, or a service token with the admin scope.\n\nTakes the day's dinner off, and its get-ahead steps with it. 204 whether or not the day was planned.",
@@ -19471,6 +20445,80 @@
           }
         ],
         "summary": "Plan a day's dinner",
+        "tags": [
+          "Meals"
+        ],
+        "x-event": "meals.plan.set",
+        "x-module": "meals",
+        "x-topics": [
+          "meals",
+          "today",
+          "todos",
+          "people"
+        ]
+      }
+    },
+    "/meals/plan/{date}/servings": {
+      "put": {
+        "description": "Needs a parent: a parent's PIN, a parent signed in through the proxy, or a service token with the admin scope.\n\nSets only the day's servings and leaves its cook, time, note and recipe as they are. 404 when no dinner is planned on that date; 422 for a day more than a year ahead or more than 60 days back, as the day's own write. Answers the day as GET /meals/plan sends it.",
+        "operationId": "set-meal-plan-servings",
+        "parameters": [
+          {
+            "description": "The day, YYYY-MM-DD.",
+            "in": "path",
+            "name": "date",
+            "required": true,
+            "schema": {
+              "description": "The day, YYYY-MM-DD.",
+              "format": "date",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetMealPlanServings"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MealPlanDay"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "device": []
+          },
+          {
+            "sso": []
+          },
+          {
+            "serviceToken": []
+          }
+        ],
+        "summary": "Set how many a day serves",
         "tags": [
           "Meals"
         ],
@@ -21305,7 +22353,7 @@
     },
     "/notices": {
       "delete": {
-        "description": "Needs an enrolled device, a signed-in person or a service token. A service token needs the write scope.\n\nFor a source that raised a notice and did not keep its id. Nothing up is not an error. A reader who is not a parent takes down only what is for everyone, and the answer is the same either way.",
+        "description": "Needs an enrolled device, a signed-in person or a service token. A service token needs the write scope.\n\nFor a source that raised a notice and did not keep its id. Nothing up is not an error. A reader takes down only what they may read, and the answer is the same either way.",
         "operationId": "clear-notices",
         "parameters": [
           {
@@ -21363,7 +22411,7 @@
         ]
       },
       "get": {
-        "description": "Needs an enrolled device, a signed-in person or a service token.\n\nEverything that is up for this reader: not cleared and not expired. Notices only parents are told are in the list for a parent and nobody else. Urgent first.",
+        "description": "Needs an enrolled device, a signed-in person or a service token.\n\nEverything that is up for this reader: not cleared and not expired. A notice for parents is in the list for a parent and nobody else; a notice for named people is in it for them and for a parent. Urgent first.",
         "operationId": "list-notices",
         "responses": {
           "200": {
@@ -21460,7 +22508,7 @@
     },
     "/notices/{id}": {
       "delete": {
-        "description": "Needs an enrolled device, a signed-in person or a service token. A service token needs the write scope.\n\nA notice only parents are told is not found for anyone else, the same as an id that is not there.",
+        "description": "Needs an enrolled device, a signed-in person or a service token. A service token needs the write scope.\n\nA notice a reader may not read is not found, the same as an id that is not there.",
         "operationId": "clear-notice",
         "parameters": [
           {

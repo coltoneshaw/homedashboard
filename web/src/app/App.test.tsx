@@ -1,23 +1,22 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import type { Module, Session } from '@/lib/wire';
+import type { ModuleList, Session } from '@/lib/wire';
 import { refuse, renderUi, stubApi } from '@/test/renderUi';
-import { moneyBudget, moneyKid, personList, session } from '@/test/wireFixtures';
+import { board, moduleList, moneyBudget, moneyKid, personList, session } from '@/test/wireFixtures';
 import { App } from './App';
 
 /**
 What the server says of two modules to a reader who may open Money's page, or may not.
 */
-function said(canSeeMoney: boolean): { modules: Module[]; widgets: string[] } {
+function said(canSeeMoney: boolean): ModuleList {
   const module = { about: '', isEnabled: true, isCore: false };
-  return {
-    widgets: [],
+  return moduleList({
     modules: [
       { ...module, id: 'today', name: 'Today', isCore: true, pages: ['/today'] },
       { ...module, id: 'money', name: 'Money', pages: canSeeMoney ? ['/money'] : [] },
     ],
-  };
+  });
 }
 
 const wall = () => session({ kind: 'device', canAdmin: false });
@@ -34,7 +33,8 @@ function server(who: () => Session, canSeeMoney: () => boolean) {
     'GET /people': () => personList(),
     'GET /themes': () => ({ active: 'everyday', shown: '', themes: [] }),
     'GET /notices': () => ({ notices: [] }),
-    'GET /boards/{key}': () => refuse(404, 'Nobody has arranged this board.'),
+    'GET /boards/{key}': () => board(),
+    'GET /made-boards': () => ({ boards: [] }),
     'GET /money/budget': () => moneyBudget(),
     'POST /session/pin': () => parent(),
     'DELETE /session/pin': () => new Response(null, { status: 204 }),
@@ -42,6 +42,9 @@ function server(who: () => Session, canSeeMoney: () => boolean) {
 }
 
 const dock = () => within(screen.getByRole('navigation', { name: 'Screens' }));
+// The dock is drawn once the server has said who is here.
+const findInDock = async (...asked: Parameters<typeof screen.findByRole>) =>
+  within(await screen.findByRole('navigation', { name: 'Screens' })).findByRole(...asked);
 
 describe('the shell and who sees a page', () => {
   beforeEach(() => {
@@ -58,7 +61,7 @@ describe('the shell and who sees a page', () => {
   it('draws the dock from the pages the server sends, for the wall and for a child', async () => {
     server(child, () => false);
     renderUi(<App />, { route: '/today' });
-    expect(await dock().findByRole('link', { name: 'Today' })).toBeVisible();
+    expect(await findInDock('link', { name: 'Today' })).toBeVisible();
     await waitFor(() => {
       expect(dock().queryByRole('link', { name: 'Money' })).toBeNull();
     });
@@ -74,29 +77,32 @@ describe('the shell and who sees a page', () => {
     '%s: Admin is in the dock only when the server sends the page',
     async (_who, who, pages, isShown) => {
       server(who, () => false);
+      // A new stub replaces every route, so the session is said again.
       stubApi({
-        'GET /modules': () => ({
-          widgets: [],
-          modules: [
-            {
-              id: 'today',
-              name: 'Today',
-              about: '',
-              isEnabled: true,
-              isCore: true,
-              pages: ['/today'],
-            },
-            { id: 'admin', name: 'Admin', about: '', isEnabled: true, isCore: true, pages },
-          ],
-        }),
+        'GET /session': () => who(),
+        'GET /people': () => personList(),
+        'GET /themes': () => ({ active: 'everyday', shown: '', themes: [] }),
+        'GET /notices': () => ({ notices: [] }),
+        'GET /boards/{key}': () => board(),
+        'GET /modules': () =>
+          moduleList({
+            modules: [
+              {
+                id: 'today',
+                name: 'Today',
+                about: '',
+                isEnabled: true,
+                isCore: true,
+                pages: ['/today'],
+              },
+              { id: 'admin', name: 'Admin', about: '', isEnabled: true, isCore: true, pages },
+            ],
+          }),
       });
       renderUi(<App />, { route: '/today' });
-      expect(await dock().findByRole('link', { name: 'Today' })).toBeVisible();
+      expect(await findInDock('link', { name: 'Today' })).toBeVisible();
       if (isShown) {
-        expect(await dock().findByRole('link', { name: 'Admin' })).toHaveAttribute(
-          'href',
-          '/admin',
-        );
+        expect(await findInDock('link', { name: 'Admin' })).toHaveAttribute('href', '/admin');
       } else {
         await waitFor(() => {
           expect(dock().queryByRole('link', { name: 'Admin' })).toBeNull();
@@ -129,7 +135,7 @@ describe('the shell and who sees a page', () => {
     for (const digit of ['1', '2', '3', '4']) {
       await userEvent.click(within(gate).getByRole('button', { name: digit }));
     }
-    expect(await dock().findByRole('link', { name: 'Money' })).toBeVisible();
+    expect(await findInDock('link', { name: 'Money' })).toBeVisible();
 
     who = wall;
     await userEvent.click(screen.getByRole('button', { name: 'A parent is signed in. Sign out' }));
@@ -154,7 +160,7 @@ function asFiOnHerPhone() {
     'GET /notices': () => ({ notices: [] }),
     'GET /boards/{key}': ({ path }) => {
       boards.push(path['key'] ?? '');
-      return refuse(404, 'Nobody has arranged this board.');
+      return board();
     },
     'GET /money/budget': budget,
     'GET /money/kid': () => moneyKid(),
@@ -174,5 +180,37 @@ describe("a kid's own Money page in the whole app", () => {
     expect(await screen.findByText('A little behind')).toBeVisible();
     expect(asked.boards).toEqual(['money.kid.3']);
     expect(asked.budget).not.toHaveBeenCalled();
+  });
+});
+
+describe('one main landmark', () => {
+  beforeEach(() => {
+    localStorage.clear();
+  });
+
+  it.each([
+    ['a board page', '/today', { role: 'navigation', name: 'Screens' }],
+    ['Page not found', '/nowhere', { role: 'heading', name: 'Page not found' }],
+    ['a made board that is gone', '/boards/gone', { role: 'heading', name: 'Page not found' }],
+  ] as const)('is drawn once on %s', async (_name, route, drawn) => {
+    server(wall, () => false);
+    renderUi(<App />, { route });
+    expect(await screen.findByRole(drawn.role, { name: drawn.name })).toBeVisible();
+    await waitFor(() => {
+      expect(screen.getAllByRole('main')).toHaveLength(1);
+    });
+    // The dock is a navigation of its own, never the main region itself.
+    expect(screen.queryByRole('main', { name: 'Screens' })).toBeNull();
+  });
+
+  it('is drawn once on the claim screen', async () => {
+    stubApi({
+      'GET /session': () => session({ kind: 'none', authenticated: false }),
+      'POST /session/claim': () => refuse(429, 'Wait a moment.'),
+    });
+    renderUi(<App />, { route: '/today' });
+    await waitFor(() => {
+      expect(screen.getAllByRole('main')).toHaveLength(1);
+    });
   });
 });

@@ -8,6 +8,7 @@ import {
   integrationField,
   integrationSecret,
   integrationTest,
+  moduleList,
   personList,
 } from '@/test/wireFixtures';
 import { AdminPage } from './AdminPage';
@@ -30,7 +31,7 @@ function show(overrides: Parameters<typeof integration>[0], writes: unknown[] = 
   tried.length = 0;
   let kept = integration(overrides);
   stubApi({
-    'GET /modules': () => ({ modules: [], widgets: [] }),
+    'GET /modules': () => moduleList(),
     'GET /people': () => personList(),
     'GET /integrations': () => ({ integrations: [kept] }),
     'GET /integrations/{key}/fields/{field}/choices': ({ path }) => ({
@@ -168,7 +169,7 @@ describe('the one dialog', () => {
 
   it('says on that field only that its list could not be had', async () => {
     stubApi({
-      'GET /modules': () => ({ modules: [], widgets: [] }),
+      'GET /modules': () => moduleList(),
       'GET /integrations': () => ({
         integrations: [
           integration({
@@ -370,7 +371,7 @@ describe('the one dialog', () => {
 
   it('says the server sentence when the one write is refused, and nothing is half saved', async () => {
     stubApi({
-      'GET /modules': () => ({ modules: [], widgets: [] }),
+      'GET /modules': () => moduleList(),
       'GET /integrations': () => ({
         integrations: [
           integration({
@@ -433,7 +434,7 @@ describe('the one dialog', () => {
 
   it('says which keys an address change cleared', async () => {
     stubApi({
-      'GET /modules': () => ({ modules: [], widgets: [] }),
+      'GET /modules': () => moduleList(),
       'GET /integrations': () => ({
         integrations: [
           integration({
@@ -539,7 +540,7 @@ describe('what the dialog keeps and sends', () => {
   it('asks for the PIN once and, when the pad is closed, leaves the dialog and the typed key where they are', async () => {
     const writes: unknown[] = [];
     stubApi({
-      'GET /modules': () => ({ modules: [], widgets: [] }),
+      'GET /modules': () => moduleList(),
       'GET /integrations': () => ({
         integrations: [
           integration({
@@ -605,7 +606,7 @@ describe('a pick the server wants saved alone', () => {
     const pins: boolean[] = [];
     const choiceRequests: string[] = [];
     stubApi({
-      'GET /modules': () => ({ modules: [], widgets: [] }),
+      'GET /modules': () => moduleList(),
       'GET /integrations': () => ({
         integrations: [
           integration({
@@ -740,7 +741,7 @@ describe('a pick the server wants saved alone', () => {
 describe('Test', () => {
   it('draws the server sentence when a test is refused for coming too soon', async () => {
     stubApi({
-      'GET /modules': () => ({ modules: [], widgets: [] }),
+      'GET /modules': () => moduleList(),
       'GET /integrations': () => ({ integrations: [integration()] }),
       'POST /integrations/{key}/test': () => refuse(429, 'Tested a moment ago. Try again soon.'),
     });
@@ -825,6 +826,21 @@ function failedOr(state: 'ready' | 'failing') {
     : { state, secrets: [integrationSecret({ label: 'API key' })] };
 }
 
+/**
+A save the test holds open: the stub answers only when `release` is called, so
+nothing depends on how long anything takes.
+*/
+const noop = () => undefined;
+
+function deferred() {
+  let release: () => void = noop;
+  // eslint-disable-next-line unicorn/prefer-promise-with-resolvers -- the TypeScript lib here has no withResolvers
+  const held = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  return { held, release };
+}
+
 describe('after a save', () => {
   const keptKey = integrationSecret({ label: 'API key', isSet: true, source: 'typed' });
 
@@ -865,17 +881,18 @@ describe('after a save', () => {
   });
 
   it('says Checking... while the save runs, takes one press, then draws the answer it sends', async () => {
+    const save = deferred();
     let state: 'ready' | 'failing' = 'ready';
     const sent: string[] = [];
     stubApi({
-      'GET /modules': () => ({ modules: [], widgets: [] }),
+      'GET /modules': () => moduleList(),
       'GET /integrations': () => ({
         integrations: [integration(failedOr(state))],
       }),
       'PUT /integrations/{key}': async () => {
         sent.push('put');
-        // The server checks before it answers, so the save takes a moment.
-        await new Promise((resolve) => setTimeout(resolve, 300));
+        // The server checks before it answers: the save stays open until the test lets it land.
+        await save.held;
         state = 'failing';
         return integration(failedOr(state));
       },
@@ -884,10 +901,11 @@ describe('after a save', () => {
     await userEvent.click(await screen.findByRole('button', { name: 'Edit' }));
     const dialog = within(await screen.findByRole('dialog', { name: 'Edit Home Assistant' }));
     await userEvent.type(dialog.getByLabelText(/^(New )?API key/), TYPED);
-    const save = dialog.getByRole('button', { name: 'Save' });
-    await userEvent.click(save);
-    await userEvent.click(save);
+    const saveButton = dialog.getByRole('button', { name: 'Save' });
+    await userEvent.click(saveButton);
+    await userEvent.click(saveButton);
     expect(await dialog.findByText('Checking...')).toBeVisible();
+    save.release();
     const card = within(await screen.findByRole('listitem', { name: 'Home Assistant' }));
     expect(await card.findByText('Not answering')).toBeVisible();
     expect(card.queryByText('Not tried yet')).toBeNull();
@@ -905,14 +923,15 @@ describe('after a save', () => {
     { press: 'Clear' },
     { press: 'Replace' },
   ])('does nothing when $press is pressed while the save runs', async ({ press }) => {
+    const save = deferred();
     let state: 'ready' | 'failing' = 'ready';
     const sent: string[] = [];
     stubApi({
-      'GET /modules': () => ({ modules: [], widgets: [] }),
+      'GET /modules': () => moduleList(),
       'GET /integrations': () => ({ integrations: [integration(twoKeys(state))] }),
       'PUT /integrations/{key}': async () => {
         sent.push('put');
-        await new Promise((resolve) => setTimeout(resolve, 300));
+        await save.held;
         state = 'failing';
         return integration(twoKeys(state));
       },
@@ -959,10 +978,12 @@ describe('after a save', () => {
       }
       // No default
     }
-    // Still the one dialog, still saving, and no other write went out.
+    // Still the one dialog, still saving (the save is held open), and no other write went out.
     expect(screen.getByRole('dialog', { name: 'Edit Home Assistant' })).toBeVisible();
+    expect(dialog.getByText('Checking...')).toBeVisible();
     expect(screen.queryByRole('dialog', { name: 'Clear the Other key?' })).toBeNull();
     expect(dialog.queryByLabelText(/New Other key/)).toBeNull();
+    save.release();
     const card = within(await screen.findByRole('listitem', { name: 'Home Assistant' }));
     expect(await card.findByText('Not answering')).toBeVisible();
     expect(sent).toEqual(['put']);

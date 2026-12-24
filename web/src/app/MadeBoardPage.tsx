@@ -1,3 +1,4 @@
+import { Box } from '@mantine/core';
 import { useEffect, useState } from 'react';
 import type { ReactNode } from 'react';
 import { Navigate, useLocation, useNavigate, useParams } from 'react-router';
@@ -31,7 +32,11 @@ export function MadeBoardPage() {
 What a page that is not yet a board is drawn in: no screen is around it, so it brings the plain theme.
 */
 function Plain({ children }: { children: ReactNode }) {
-  return <ThemedMantine surface="admin">{children}</ThemedMantine>;
+  return (
+    <ThemedMantine surface="admin">
+      <Box component="main">{children}</Box>
+    </ThemedMantine>
+  );
 }
 
 function Shown({ list }: { list: readonly MadeBoard[] }) {

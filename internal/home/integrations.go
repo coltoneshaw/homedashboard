@@ -295,6 +295,24 @@ type Integrator interface {
 	Integrations() []Integration
 }
 
+// IntegrationWatcher is a service that must know when a parent changes the
+// outside system its module declares: a setting, a key, a connection made or
+// taken away. The platform calls it after the change is kept, whether or not
+// the module is switched on, so a module can drop what it holds of the old
+// connection. It is told the key and nothing else: no setting, no secret.
+// A watcher that fails or panics is logged and changes nothing.
+type IntegrationWatcher interface {
+	IntegrationChanged(ctx context.Context, key string)
+}
+
+// ModuleWatcher is a watcher with the id of its module, which the registry
+// fills. The platform calls only the watchers of the module that declared the
+// integration that changed.
+type ModuleWatcher struct {
+	Module  string
+	Watcher IntegrationWatcher
+}
+
 // Planned is one outside system the plan names and no module has built yet.
 type Planned struct {
 	Key, Name string

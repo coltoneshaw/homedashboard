@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { Route, Routes } from 'react-router';
 import { renderUi } from '@/test/renderUi';
 import { refuse, stubApi } from '@/test/stubApi';
-import { deviceList, personList, session, settings } from '@/test/wireFixtures';
+import { deviceList, moduleList, personList, session, settings } from '@/test/wireFixtures';
 import { AdminPage } from './AdminPage';
 
 function renderAdmin(route: string) {
@@ -111,7 +111,7 @@ describe('AdminPage', () => {
     stubApi({
       'GET /session': () => (isParent ? parent() : session({ kind: 'device', canAdmin: false })),
       'GET /people': () => personList(),
-      'GET /modules': () => ({ modules: [], widgets: [] }),
+      'GET /modules': () => moduleList(),
       'GET /integrations': () => {
         // The server is the first to know.
         isParent = false;

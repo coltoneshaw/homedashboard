@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { MoneyBudget } from '@/lib/wire';
 import { fitGap, fitLayout, fitLine, fitRow } from '@/test/fitLayout';
 import { refuse, renderModule, renderUi, stubApi } from '@/test/renderUi';
-import { moneyBudget, moneyCategory, moneyGroup, session } from '@/test/wireFixtures';
+import { board, moneyBudget, moneyCategory, moneyGroup, session } from '@/test/wireFixtures';
 import { moneyModule } from './module';
 import { MoneyPage } from './MoneyPage';
 import { moneyDefaults as defaults } from './moneyDefaults';
@@ -37,14 +37,17 @@ afterEach(() => {
 });
 
 describe('MoneyPage', () => {
-  it('starts with all six tiles at their declared sizes', () => {
+  it('starts with all nine tiles at their declared sizes', () => {
     expect(defaults.map((d) => `${d.widget}:${d.size}`)).toEqual([
       'money.used:1x1',
       'money.days:1x1',
       'money.went:2x1',
       'money.budget:2x2',
-      'money.spending:2x2',
+      'money.spending:2x1',
       'money.savings:2x1',
+      'money.flow:2x1',
+      'money.coming:2x1',
+      'money.waiting:2x1',
     ]);
   });
 
@@ -73,7 +76,7 @@ describe('MoneyPage', () => {
       at: '/money',
       api: {
         'GET /session': () => session({ kind: 'pin', canAdmin: true, personId: 1, role: 'parent' }),
-        'GET /boards/{key}': () => refuse(404, 'none'),
+        'GET /boards/{key}': () => board(),
         'GET /money/budget': () => moneyBudget(),
       },
     });

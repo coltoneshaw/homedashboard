@@ -20,8 +20,13 @@
     return root.firstChild !== null;
   }
 
-  function show() {
-    if (!drawn()) block.hidden = false;
+  // Why the block shows, for loadAgain.js: 'lacks' (the browser lacks
+  // something, for good) or 'syntax' (the app's script did not parse, which a
+  // script cut short looks like too).
+  function show(why) {
+    if (drawn()) return;
+    block.setAttribute('data-why', why);
+    block.hidden = false;
   }
 
   // The nomodule copy of this script runs only in a browser with no module support.
@@ -29,7 +34,7 @@
   var noModules = Boolean(script && script.hasAttribute('nomodule'));
 
   if (block.hasAttribute('data-watching')) {
-    if (noModules) show();
+    if (noModules) show('lacks');
     return;
   }
   block.setAttribute('data-watching', '');
@@ -49,12 +54,12 @@
     !window.fetch ||
     !window.ResizeObserver ||
     !('noModule' in document.createElement('script'));
-  if (lacks) show();
+  if (lacks) show('lacks');
 
   // The app's script does not parse in this browser: it never runs, and the page stays empty.
   window.addEventListener('error', function (event) {
     var error = event.error;
     var said = (error && error.name ? error.name : '') + ' ' + (event.message || '');
-    if (/SyntaxError/.test(said)) show();
+    if (/SyntaxError/.test(said) && block.getAttribute('data-why') !== 'lacks') show('syntax');
   });
 })();

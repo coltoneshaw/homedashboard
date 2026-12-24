@@ -3,7 +3,7 @@
   font-variant-numeric: tabular-nums;
 }
 
-/* Where the digits were: a bar as wide as they were, in the colour of the words around it. */
+/* Where the digits were: a bar as wide as they were, in the color of the words around it. */
 .mark {
   display: inline-block;
   width: var(--figure-width);

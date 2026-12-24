@@ -60,11 +60,15 @@ export function useFitting<Element extends HTMLElement>(
       const now = `${watched.clientWidth}x${watched.clientHeight} ${String(tile?.clientHeight ?? 0)}`;
       if (now === size.current) return;
       size.current = now;
+      // A lack measured at the old size is not this size's: TileGrid must not
+      // add it to rows the tile was just given. The pass writes it again.
+      delete box.dataset['need'];
       setFit({ signature, level: 0, shown: null });
     });
     observer.observe(watched);
     if (tile && tile !== watched) observer.observe(tile);
     const stop = afterFonts(() => {
+      delete box.dataset['need'];
       setFit({ signature, level: 0, shown: null });
     });
     return () => {
@@ -86,6 +90,13 @@ export function useFitting<Element extends HTMLElement>(
         ? things.length
         : things.filter((element) => element.getBoundingClientRect().bottom - top <= room + 1)
             .length;
+    // How much taller a boxed list must be to show everything (data-need, in
+    // px), read off this pass that draws it all: a tile on a fitted board takes
+    // that many more rows where the board has room for them (TileGrid).
+    const last = things.at(-1);
+    if (isBoxed && last && fitting < things.length && fit.level === levels - 1) {
+      box.dataset['need'] = String(Math.ceil(last.getBoundingClientRect().bottom - top - room));
+    } else if (fitting === things.length) delete box.dataset['need'];
     if (fitting === things.length) setFit({ signature, level: fit.level, shown: things.length });
     else if (fit.level < levels - 1) setFit({ signature, level: fit.level + 1, shown: null });
     // The most that fit are shown, then the "+N more" line is drawn and checked below.

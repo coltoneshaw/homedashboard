@@ -153,7 +153,7 @@ export function SoundHost() {
       {isRinging_ ? (
         <Box
           className={pick(classes, 'frame')}
-          style={{ border: `${soundBorder.frame} solid var(--mantine-color-red-6)` }}
+          style={{ border: `${soundBorder.frame} solid var(--wall-attention)` }}
           data-testid="alarm-frame"
         />
       ) : null}
@@ -169,8 +169,8 @@ export function SoundHost() {
               aria-label={`Coming up: ${chime.title}`}
               className={pick(classes, 'banner')}
               style={{
-                border: `${soundBorder.banner} solid var(--mantine-color-yellow-6)`,
-                background: 'var(--mantine-color-yellow-1)',
+                border: `${soundBorder.banner} solid var(--wall-attention)`,
+                background: 'var(--wall-surface)',
               }}
             >
               <Icon of={IconBell} tone="attention" />

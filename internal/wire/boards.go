@@ -104,14 +104,16 @@ type MadeBoardList struct {
 
 // MadeBoardInput is the body of POST /api/v1/made-boards.
 type MadeBoardInput struct {
-	// Name is trimmed, and is 1 to 40 characters.
+	// Name is trimmed, and is 1 to 40 characters. No other made board has it,
+	// whatever the case: a second one is a 409.
 	Name string `json:"name" minLength:"1" maxLength:"40"`
 	// Everyone shows the new board to the whole family. Left false, it is
 	// for the parents alone until a parent says otherwise in Admin.
 	Everyone bool `json:"everyone"`
 }
 
-// MadeBoardRename is the body of PUT /api/v1/made-boards/{key}.
+// MadeBoardRename is the body of PUT /api/v1/made-boards/{key}. Its name follows
+// the same rule as MadeBoardInput.
 type MadeBoardRename struct {
 	Name string `json:"name" minLength:"1" maxLength:"40"`
 }
