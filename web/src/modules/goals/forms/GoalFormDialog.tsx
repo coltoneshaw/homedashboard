@@ -146,6 +146,23 @@ function GoalFormBody({ goal, owners = [], onClose, onDeleted }: GoalFormDialogP
           </>
         ) : undefined
       }
+      pinned={
+        suggested !== undefined && shown.target === '' ? (
+          <Group gap="sm" align="center">
+            <Text size="sm" tone="quiet">
+              Suggested target
+            </Text>
+            <Button
+              kind="quiet"
+              onClick={() => {
+                setDraft({ ...shown, target: String(suggested / 1000) });
+              }}
+            >
+              {`Use ${String(suggested / 1000)}`}
+            </Button>
+          </Group>
+        ) : undefined
+      }
       onSubmit={(value) => {
         if (sending.current) return;
         sending.current = true;
@@ -174,22 +191,6 @@ function GoalFormBody({ goal, owners = [], onClose, onDeleted }: GoalFormDialogP
           make.mutate(newGoalOf(value, typeList, now.today), done);
         }
       }}
-    >
-      {suggested !== undefined && shown.target === '' ? (
-        <Group gap="sm" align="center">
-          <Text size="sm" tone="quiet">
-            Suggested target
-          </Text>
-          <Button
-            kind="quiet"
-            onClick={() => {
-              setDraft({ ...shown, target: String(suggested / 1000) });
-            }}
-          >
-            {`Use ${String(suggested / 1000)}`}
-          </Button>
-        </Group>
-      ) : null}
-    </Form>
+    />
   );
 }
