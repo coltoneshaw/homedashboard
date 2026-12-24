@@ -108,7 +108,8 @@ func (a *leaveAlert) audience() string {
 // starts. Dismissed, it stays down for that start; only a new start alerts
 // again. While it is up it follows the event: it is taken down when the
 // event is removed, hidden, or no longer read, or the alert is turned off,
-// and says what the event now says when that changes.
+// and raised again if the event is due again before it starts; and it says
+// what the event now says when that changes.
 //
 // The notice goes to exactly who may see the event, or fewer: everyone when
 // the wall with nobody signed in may see it, else the parents. A calendar
@@ -285,12 +286,13 @@ func (s *Service) putUp(ctx context.Context, a *leaveAlert) error {
 
 // settleLeaves brings every alert already raised for an event that has not
 // started into line with what is due now, and says how many it took down
-// and how many it changed. One that is no longer due (the event removed,
-// moved, hidden or no longer read, or the alert turned off) is taken down.
-// One that is still up but should say something else, or say it to other
-// people, says it now; one that was dismissed stays down. Its row stays
-// either way, so it is not raised again for that start. Rows are forgotten
-// a day after their start.
+// and how many it changed. One that is up and no longer due (the event
+// removed, moved, hidden or no longer read, or the alert turned off) is
+// taken down and its row forgotten, so it is raised again if the event is
+// due again before it starts. One that is still up but should say
+// something else, or say it to other people, says it now. One a person
+// dismissed stays down for that start, and its row stays. Rows are
+// forgotten a day after their start.
 //
 // The rows hold the event's id in their subject and not as a foreign key:
 // a row must outlive its event, because the run after an event is removed
@@ -317,8 +319,15 @@ func (s *Service) settleLeaves(ctx context.Context, now time.Time, due []leaveAl
 		n, isUp := up[row.Subject]
 		i := slices.IndexFunc(due, func(a leaveAlert) bool { return a.subject == row.Subject })
 		if i < 0 {
+			// Up means nobody dismissed it: this is the system taking it
+			// down, so the row goes too, and it is raised again if the event
+			// is due again before it starts. One a person dismissed is not
+			// up, and its row stays.
 			if isUp {
 				if err := kit.Clear(ctx, s.deps, LeaveNotice, row.Subject); err != nil {
+					return gone, changed, err
+				}
+				if err := deleteLeave(ctx, s.deps.DB, row.Subject); err != nil {
 					return gone, changed, err
 				}
 				gone++

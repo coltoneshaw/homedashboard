@@ -387,11 +387,36 @@ func TestTheLeaveAlertIsRaisedOnce(t *testing.T) {
 			first: []string{soccer}, second: []string{soccer}, detail: "Rec center, starts 8:25 am",
 		},
 		{
-			name: "hidden and shown again, it is not raised again", at: leaveNow, place: "Rec center",
+			name: "hidden and shown again before it starts, it is raised again", at: leaveNow, place: "Rec center",
 			then: func(t *testing.T, w *leaveWorld, _, feedID int64) {
 				w.exec(t, `UPDATE calendar_feeds SET shows = 'hidden' WHERE id = $1`, feedID)
 				w.run(t)
+				if got, _ := titles(t, w); len(got) != 0 {
+					t.Fatalf("hidden, still up: %q", got)
+				}
 				w.exec(t, `UPDATE calendar_feeds SET shows = 'everything' WHERE id = $1`, feedID)
+			},
+			first: []string{soccer}, second: []string{soccer}, detail: "Rec center, starts 8:20 am",
+		},
+		{
+			name: "stale, then read again before it starts, it is raised again", at: leaveNow, place: "Rec center",
+			then: func(t *testing.T, w *leaveWorld, _, feedID int64) {
+				w.exec(t, `UPDATE calendar_feeds SET pulled_at = $2 WHERE id = $1`, feedID, leaveNow.Add(-46*time.Minute))
+				w.run(t)
+				if got, _ := titles(t, w); len(got) != 0 {
+					t.Fatalf("stale, still up: %q", got)
+				}
+				w.exec(t, `UPDATE calendar_feeds SET pulled_at = $2 WHERE id = $1`, feedID, leaveNow)
+			},
+			first: []string{soccer}, second: []string{soccer}, detail: "Rec center, starts 8:20 am",
+		},
+		{
+			name: "dismissed, then stale and read again, it stays down", at: leaveNow, place: "Rec center",
+			then: func(t *testing.T, w *leaveWorld, _, feedID int64) {
+				w.dismiss(t)
+				w.exec(t, `UPDATE calendar_feeds SET pulled_at = $2 WHERE id = $1`, feedID, leaveNow.Add(-46*time.Minute))
+				w.run(t)
+				w.exec(t, `UPDATE calendar_feeds SET pulled_at = $2 WHERE id = $1`, feedID, leaveNow)
 			},
 			first: []string{soccer},
 		},
