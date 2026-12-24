@@ -93,6 +93,13 @@ func (g gate) year(v home.YearSource) home.YearSource {
 	return gatedYear{g, v}
 }
 
+func (g gate) quiet(v home.QuietHours) home.QuietHours {
+	if g.core {
+		return v
+	}
+	return gatedQuiet{g, v}
+}
+
 func (g gate) things(v home.Visibles) home.Visibles {
 	if g.core {
 		return v
@@ -264,6 +271,19 @@ func (g gatedYear) Current(ctx context.Context) (year int, word string, ok bool,
 		return 0, "", false, err
 	}
 	return g.inner.Current(ctx)
+}
+
+type gatedQuiet struct {
+	gate
+	inner home.QuietHours
+}
+
+// QuietNow is not quiet for a module that is off: it has no hours to keep.
+func (g gatedQuiet) QuietNow(ctx context.Context) (bool, error) {
+	if off, err := g.off(ctx); off || err != nil {
+		return false, err
+	}
+	return g.inner.QuietNow(ctx)
 }
 
 type gatedThings struct {

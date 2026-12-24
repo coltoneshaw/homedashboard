@@ -74,6 +74,11 @@ type Module struct {
 	// Core modules are always on: without them there is no wall to come
 	// back to, or no way to switch anything back on.
 	Core bool
+	// StartsOff says the module is off until a parent switches it on: a
+	// module nobody has switched is otherwise on. It is for a module that
+	// speaks or reaches out and must not begin by surprise. A switch a parent
+	// has set, either way, is the answer. A core module cannot start off.
+	StartsOff bool
 	// DevOnly is a module for the people building the app: GET /modules
 	// lists it only when the server runs as a dev build (version "dev"), and
 	// the frontend leaves it out of a release build.
@@ -581,9 +586,12 @@ func (r *Registry) WidgetsFor(sight kit.Sight, listed func(*Module) bool) []stri
 // connect reads what each service offers and puts it where the shared
 // screens and the bus look for it.
 func (r *Registry) connect() {
-	src := home.Sources{TodoModule: map[string]string{}}
+	src := home.Sources{TodoModule: map[string]string{}, StartsOff: map[string]bool{}}
 	for i := range r.list {
 		m := &r.list[i]
+		if m.StartsOff && !m.Core {
+			src.StartsOff[m.ID] = true
+		}
 		g := r.gateOf(m)
 		for _, svc := range m.Services {
 			if v, ok := svc.(home.TodoSource); ok {
@@ -619,6 +627,9 @@ func (r *Registry) connect() {
 			}
 			if v, ok := svc.(home.YearSource); ok {
 				src.Year = g.year(v)
+			}
+			if v, ok := svc.(home.QuietHours); ok {
+				src.Quiet = g.quiet(v)
 			}
 			if v, ok := svc.(home.Visibles); ok {
 				src.Visibles = append(src.Visibles, home.ModuleThings{Module: m.ID, Source: g.things(v)})
@@ -670,7 +681,7 @@ func (r *Registry) Find(id string) (Module, bool) {
 }
 
 // Enabled says whether a module is on. A core module always is, and so is
-// one nobody has switched. A module that is not in the list is not on.
+// one nobody has switched unless it StartsOff. A module that is not in the list is not on.
 func (r *Registry) Enabled(ctx context.Context, id string) (bool, error) {
 	m, ok := r.Find(id)
 	if !ok {
@@ -679,7 +690,7 @@ func (r *Registry) Enabled(ctx context.Context, id string) (bool, error) {
 	if m.Core {
 		return true, nil
 	}
-	switches, err := r.deps.DB.ModuleSwitches(ctx)
+	switches, err := home.Switches(ctx, r.deps)
 	if err != nil {
 		return false, fmt.Errorf("modules: read switches: %w", err)
 	}
