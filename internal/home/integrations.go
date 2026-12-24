@@ -333,10 +333,6 @@ func PlannedIntegrations() []Planned {
 			Detail: "A photo collage when the wall is idle. Phase 3: calendar and house signals.",
 		},
 		{
-			Key: "strava", Name: "Strava",
-			Detail: "Runs and workouts that tick goal steps by themselves. Phase 8: fitness.",
-		},
-		{
 			Key: "plex", Name: "Plex",
 			Detail: "Which films are in the library, and which are for the kids. Phase 4: movies.",
 		},
