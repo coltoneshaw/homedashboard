@@ -18,6 +18,18 @@ function layout(room: number, needs: (column: HTMLElement) => number) {
   });
 }
 
+const quote = (symbol: string) => ({
+  symbol,
+  name: symbol,
+  price: 10,
+  previous: 9,
+  change: 1,
+  changePercent: 11,
+  low: 8,
+  high: 11,
+  line: [1, 2, 3],
+});
+
 afterEach(() => {
   vi.restoreAllMocks();
 });
@@ -36,7 +48,7 @@ describe('a tile with less height than its face', () => {
       }),
     });
     layout(expected.room, (column) => {
-      const words = column.textContent ?? '';
+      const words = column.textContent;
       return 40 + (words.includes('Monday') ? 40 : 0) + (words.includes('Daylight') ? 40 : 0);
     });
     renderUi(
@@ -52,21 +64,10 @@ describe('a tile with less height than its face', () => {
     { room: 130, rows: 3 },
     { room: 10, rows: 1 },
   ])('stocks at room $room draw $rows whole rows', async ({ room, rows }) => {
-    const quote = (symbol: string) => ({
-      symbol,
-      name: symbol,
-      price: 10,
-      previous: 9,
-      change: 1,
-      changePercent: 11,
-      low: 8,
-      high: 11,
-      line: [1, 2, 3],
-    });
     stubApi({
       'GET /stocks/quotes': () => ({
         connected: true,
-        quotes: ['AAPL', 'MSFT', 'VTI', 'NVDA'].map(quote),
+        quotes: ['AAPL', 'MSFT', 'VTI', 'NVDA'].map((symbol) => quote(symbol)),
         stale: false,
       }),
     });
