@@ -295,6 +295,56 @@ export function BudgetUsedTile({ size }: WidgetProperties<unknown>) {
 }
 
 /**
+What the Days left tile draws. A short tile keeps the count and the strip and
+drops the sentences under them whole.
+*/
+function DaysLeft({ data, over, next }: { data: MoneyBudget; over: number; next: string }) {
+  const parts = [
+    <Big key="big" value={String(daysToGo(data))} small="days to go" />,
+    <Box
+      key="days"
+      className={pick(classes, 'days')}
+      role="img"
+      aria-label={`${data.day} of ${data.days} days gone`}
+      style={{ gridTemplateColumns: `repeat(${data.days}, 1fr)` }}
+    >
+      {Array.from({ length: data.days }, (_, index) => (
+        <Box
+          key={index}
+          className={pick(classes, 'day')}
+          style={{ background: index < data.day ? INK : FAINT }}
+        />
+      ))}
+    </Box>,
+    <Stack key="words" gap="xs">
+      <Text size="sm">{`Starts again on ${next}`}</Text>
+      <Text size="sm" kind="strong">
+        {over === 0
+          ? 'No category over its limit'
+          : `${over} ${over === 1 ? 'category' : 'categories'} over ${over === 1 ? 'its' : 'their'} limit`}
+      </Text>
+    </Stack>,
+  ];
+  const { ref, shown } = useFitting<HTMLDivElement>(
+    1,
+    `${String(data.day)} ${String(data.days)} ${String(over)}`,
+    false,
+  );
+  return (
+    <Stack
+      ref={ref}
+      gap="sm"
+      flex={1}
+      mih={0}
+      justify="space-between"
+      style={{ overflow: 'hidden' }}
+    >
+      {parts.slice(0, shown ?? parts.length)}
+    </Stack>
+  );
+}
+
+/**
 The days left in the month: the number, the month as thin marks, when it
 starts again and what is already over its limit. Shows no amounts.
 */
@@ -307,33 +357,7 @@ export function DaysLeftTile() {
           (category) => category.kind === 'limit' && isOverLimit(category),
         ).length;
         const next = monthDay(addDays(data.month, data.days));
-        return (
-          <Stack gap="sm" flex={1} justify="space-between">
-            <Big value={String(daysToGo(data))} small="days to go" />
-            <Box
-              className={pick(classes, 'days')}
-              role="img"
-              aria-label={`${data.day} of ${data.days} days gone`}
-              style={{ gridTemplateColumns: `repeat(${data.days}, 1fr)` }}
-            >
-              {Array.from({ length: data.days }, (_, index) => (
-                <Box
-                  key={index}
-                  className={pick(classes, 'day')}
-                  style={{ background: index < data.day ? INK : FAINT }}
-                />
-              ))}
-            </Box>
-            <Stack gap="xs">
-              <Text size="sm">{`Starts again on ${next}`}</Text>
-              <Text size="sm" kind="strong">
-                {over === 0
-                  ? 'No category over its limit'
-                  : `${over} ${over === 1 ? 'category' : 'categories'} over ${over === 1 ? 'its' : 'their'} limit`}
-              </Text>
-            </Stack>
-          </Stack>
-        );
+        return <DaysLeft data={data} over={over} next={next} />;
       }}
     </WidgetTile>
   );

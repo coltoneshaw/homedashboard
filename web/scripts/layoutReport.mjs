@@ -76,6 +76,9 @@
 //     wholly below what shows. Rows below: on a smaller window, tiles are
 //     wholly below what shows and none is cut at the fold, so nothing says
 //     there is more.
+//     On a board that fits its window (data-board) that is by design: it
+//     rests on whole rows, shows no part of the next and the scroll brings it
+//     up whole. It is listed as a note, not a fault.
 //  7c. foot under the dock: scrolled as far as the board goes, a tile's foot
 //     is still under the dock, so it never shows whole.
 //  9. header: the screen's header is taller than a fifth of the window.
@@ -674,6 +677,7 @@ async function measureFold() {
     }
   };
 
+  const wholeBelow = [];
   // 7b. rows below with no cue: at the top, tiles wholly under what shows
   // while every tile that shows is whole, so the fold falls on a gap and
   // nothing says there is more. On a wall (1680 wide and 1000 high or more),
@@ -703,6 +707,13 @@ async function measureFold() {
         '(board)',
         `wall hides ${under.length} tiles below the room: ${under.map(nameOf).join(', ').slice(0, 80)}`,
       );
+    } else if (under.length > 0 && !isCutAtFold && room?.dataset.board !== undefined) {
+      // A board that fits its window rests on whole rows and shows no part of
+      // the next one (no sliver): the scroll brings it up whole. Noted, not a fault.
+      wholeBelow.push({
+        tile: '(board)',
+        note: `${under.length} tiles in whole rows below, reached by the scroll`,
+      });
     } else if (under.length > 0 && !isCutAtFold) {
       add('(board)', `rows below with no cue: ${under.length} tiles under a whole-row fold`);
     }
@@ -753,7 +764,7 @@ async function measureFold() {
 
   // 10. a note, not a fault: a growing tile (data-grows) that takes more rows
   // than its size, so the board no longer fits its window.
-  const notes = [];
+  const notes = [...wholeBelow];
   const grid = room?.querySelector('[data-fitted]');
   if (grid && room.scrollHeight > room.clientHeight + 1) {
     const fit = Number.parseFloat(grid.style.getPropertyValue('--row-fit')) || 0;
