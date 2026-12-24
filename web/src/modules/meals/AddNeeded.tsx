@@ -63,6 +63,7 @@ export function AddNeeded({ opened, onClose, recipeId, date, shownServings }: Ad
     ...ingredientRow(item),
     id: item.id,
   }));
+  const isLoading = !added && !own.isError && !recipe;
   const ticked = lines.filter((line) => !unticked.has(line.id));
   const close = () => {
     add.reset();
@@ -98,12 +99,10 @@ export function AddNeeded({ opened, onClose, recipeId, date, shownServings }: Ad
         </Stack>
       ) : null}
       {!added && own.isError ? <Notice kind="error" title="Could not load the recipe" /> : null}
-      {!added && !own.isError && !recipe ? (
-        <Notice kind="loading" title="Loading the recipe" />
-      ) : null}
+      {isLoading ? <Notice kind="loading" title="Loading the recipe" /> : null}
       {!added && recipe ? (
         <Stack gap="md">
-          {recipe.baseServings === shownServings ? null : (
+          {shownServings === recipe.baseServings ? null : (
             <Text tone="quiet">{`Amounts for ${recipe.baseServings}`}</Text>
           )}
           <Stack gap="sm">
