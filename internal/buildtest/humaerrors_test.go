@@ -22,8 +22,7 @@ var humaErrorName = regexp.MustCompile(`^(NewError|NewErrorWithContext|Error[0-9
 // is a fault to fix with kit.Refuse, kit.Invalid, kit.When or kit.RefuseAs,
 // then delete here. Keyed by the enclosing function, so an unrelated edit
 // does not move it, and counted, so a second one in it fails.
-var knownHumaErrors = map[string]int{
-}
+var knownHumaErrors = map[string]int{}
 
 // Test files are walked too: nothing outside internal/kit and
 // internal/httpapi builds one, in a test or not.
