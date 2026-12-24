@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -178,13 +179,25 @@ describe('the week on a tile that cannot grow', () => {
   });
 });
 
-describe("a day's heading in seven narrow columns", () => {
-  // A column at 390 is about 48 wide: the name and the number may stack, never run past the tile.
-  it.each([{ day: 'Mon' }, { day: 'Tue' }])('lets $day and its number wrap', ({ day }) => {
+describe("a day's heading in seven columns", () => {
+  // jsdom has no layout, so this holds what the heading is told: it may wrap, with a real gap
+  // between the name and the number, and its side padding narrows only in a narrow column.
+  it('lets the name and the number wrap, with a gap that is valid CSS', () => {
     layout(400);
     renderUi(<WeekAhead days={days} />);
-    const heading = screen.getAllByText(day)[0];
-    expect(heading?.parentElement?.style.getPropertyValue('--group-wrap')).toBe('wrap');
+    const group = screen.getAllByText('Mon')[0]?.parentElement;
+    expect(group?.style.getPropertyValue('--group-wrap')).toBe('wrap');
+    const gap = group?.style.getPropertyValue('--group-gap') ?? '';
+    expect(gap).toMatch(/var\(--mantine-spacing-xs\)/);
+    expect(gap).not.toMatch(/(^|\s)(xs|sm|md|lg|xl)(\s|$)/);
+  });
+
+  it('narrows its side padding by the column, not by the page', () => {
+    const css = readFileSync(`${import.meta.dirname}/WeekAhead.module.css`, 'utf8');
+    expect(css).toMatch(/\.dayCell \.dayHead \{\s*padding-inline: var\(--mantine-spacing-sm\)/);
+    expect(css).toMatch(
+      /@container \(max-width: 6em\) \{\s*\.dayCell \.dayHead \{\s*padding-inline: calc/,
+    );
   });
 });
 

@@ -330,31 +330,32 @@ export function WeekAhead({
         {days.map((day) => {
           const SkyIcon = day.weather ? skies[day.weather.sky] : undefined;
           return (
-            <Panel
-              key={day.date}
-              kind={day.isToday ? 'accent' : 'lane'}
-              radius="sm"
-              px="calc(var(--mantine-spacing-xs) / 2)"
-              py="calc(var(--mantine-spacing-xs) / 2)"
-            >
-              <Stack gap={0}>
-                <Group gap="0 xs" align="baseline">
-                  <Title order={5}>{day.weekday}</Title>
-                  <Text size="sm">{day.day}</Text>
-                </Group>
-                {SkyIcon && day.weather ? (
-                  <Group gap="xs" wrap="nowrap">
-                    <Icon of={SkyIcon} className={pick(classes, 'sky')} label={day.weather.sky} />
-                    <Text size="sm" kind="strong">
-                      {day.weather.high}°
-                    </Text>
-                    <Text size="sm" tone="quiet">
-                      {day.weather.low}°
-                    </Text>
+            <Box key={day.date} className={pick(classes, 'dayCell')}>
+              <Panel
+                kind={day.isToday ? 'accent' : 'lane'}
+                radius="sm"
+                className={pick(classes, 'dayHead')}
+                py="calc(var(--mantine-spacing-xs) / 2)"
+              >
+                <Stack gap={0}>
+                  <Group gap="0 var(--mantine-spacing-xs)" align="baseline">
+                    <Title order={5}>{day.weekday}</Title>
+                    <Text size="sm">{day.day}</Text>
                   </Group>
-                ) : null}
-              </Stack>
-            </Panel>
+                  {SkyIcon && day.weather ? (
+                    <Group gap="xs" wrap="nowrap">
+                      <Icon of={SkyIcon} className={pick(classes, 'sky')} label={day.weather.sky} />
+                      <Text size="sm" kind="strong">
+                        {day.weather.high}°
+                      </Text>
+                      <Text size="sm" tone="quiet">
+                        {day.weather.low}°
+                      </Text>
+                    </Group>
+                  ) : null}
+                </Stack>
+              </Panel>
+            </Box>
           );
         })}
       </Box>

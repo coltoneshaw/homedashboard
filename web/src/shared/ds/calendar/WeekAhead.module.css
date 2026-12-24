@@ -34,6 +34,23 @@
   min-height: 0;
 }
 
+/* A day's heading: its name and number side by side, with room at the sides. */
+.dayCell {
+  min-width: 0;
+  container-type: inline-size;
+}
+
+.dayCell .dayHead {
+  padding-inline: var(--mantine-spacing-sm);
+}
+
+/* In a column too narrow for that (seven on a phone) the name and the number stack and the sides give way. */
+@container (max-width: 6em) {
+  .dayCell .dayHead {
+    padding-inline: calc(var(--mantine-spacing-xs) / 2);
+  }
+}
+
 /* One day's lines: a FitList in its column. */
 .day {
   display: flex;
