@@ -131,6 +131,10 @@ func (s *Server) boardGate(ctx context.Context, key string) (kit.Sight, error) {
 	if err != nil {
 		return kit.Sight{}, err
 	}
+	// The board and each of its tiles are asked about by their pages' chains.
+	if err := sight.Prepare(s.mods.SightChains()...); err != nil {
+		return kit.Sight{}, err
+	}
 	var child int64
 	if sight.Child() {
 		child = auth.From(ctx).PersonID

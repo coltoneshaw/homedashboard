@@ -525,6 +525,24 @@ func (r *Registry) SeesBoard(sight kit.Sight, child int64, key string) bool {
 	return len(m.PagesFor(sight)) > 0
 }
 
+// SightChains are the chains SeesWidget and SeesBoard may ask a sight
+// about: each page a widget is tied to, and each module's pages and a
+// child's own screen at them. A route that asks about many tiles hands them
+// to kit.Sight.Prepare once first.
+func (r *Registry) SightChains() [][]string {
+	var chains [][]string
+	for i := range r.list {
+		m := &r.list[i]
+		for _, p := range m.Pages {
+			chains = append(chains, m.pageChain(p))
+			if p.KidName != "" {
+				chains = append(chains, append([]string{m.kidThing(p)}, m.pageChain(p)...))
+			}
+		}
+	}
+	return chains
+}
+
 // WidgetsFor lists, in module order, every widget a viewer may see a tile
 // of: GET /modules sends it, so a screen builds a board it has no
 // arrangement for, and the gallery, from the server's answer. It is
