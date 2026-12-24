@@ -88,7 +88,7 @@ func TestIntegrationSecrets(t *testing.T) {
 
 // TestATypedKeyWaitsForAChangeOfSettings holds a change of settings open and
 // shows that a key typed meanwhile does not get in until it is done. It
-// measures real time (a short wait to see the write stay blocked), so it is
+// waits for the database to show the write blocked on the row, so it is
 // the exception to "no timing in tests".
 func TestATypedKeyWaitsForAChangeOfSettings(t *testing.T) {
 	t.Parallel()
@@ -110,10 +110,11 @@ func TestATypedKeyWaitsForAChangeOfSettings(t *testing.T) {
 	}()
 	<-entered
 	go func() { typed <- db.IntegrationSecretSet(ctx, "seerr", "API_KEY", "sealed", nil) }()
+	waitForABlockedWrite(t, db)
 	select {
 	case err := <-typed:
 		t.Fatalf("a key was typed while the address was moving: %v", err)
-	case <-time.After(300 * time.Millisecond):
+	default:
 	}
 	close(release)
 	if err := <-moved; err != nil {
@@ -131,8 +132,8 @@ func TestATypedKeyWaitsForAChangeOfSettings(t *testing.T) {
 // TestAClearWaitsForAChangeOfSettings holds a change of settings open and
 // shows that a clear of a typed key does not get in until it is done, so the
 // two take the row's lock before anything else and cannot deadlock. It
-// measures real time (a short wait to see the clear stay blocked), so it is
-// the exception to "no timing in tests".
+// waits until the database says the clear is waiting on the row, so it does
+// not depend on how fast the box is.
 func TestAClearWaitsForAChangeOfSettings(t *testing.T) {
 	t.Parallel()
 	db := storetest.Open(t)
@@ -159,10 +160,11 @@ func TestAClearWaitsForAChangeOfSettings(t *testing.T) {
 		_, err := db.IntegrationSecretClear(ctx, "seerr", "API_KEY")
 		cleared <- err
 	}()
+	waitForABlockedWrite(t, db)
 	select {
 	case err := <-cleared:
 		t.Fatalf("a key was cleared while the address was moving: %v", err)
-	case <-time.After(300 * time.Millisecond):
+	default:
 	}
 	close(release)
 	if err := <-moved; err != nil {
@@ -196,5 +198,27 @@ func TestAMissingPermissionNameIsCappedInTheSchema(t *testing.T) {
 		if (err == nil) != tc.ok {
 			t.Errorf("%s: %v", tc.name, err)
 		}
+	}
+}
+
+// waitForABlockedWrite polls, every 5 ms for up to 10 s, until a backend of
+// this database is waiting on a lock: the other side of the test is then
+// provably stuck behind the one holding the row, not just slow to start.
+func waitForABlockedWrite(t *testing.T, db *store.DB) {
+	t.Helper()
+	deadline := time.Now().Add(10 * time.Second)
+	for {
+		n, err := store.QueryOne(t.Context(), db, "count blocked", store.Value[int],
+			`SELECT count(*) FROM pg_stat_activity WHERE datname = current_database() AND wait_event_type = 'Lock'`)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if n > 0 {
+			return
+		}
+		if time.Now().After(deadline) {
+			t.Fatal("no write ever waited on the row")
+		}
+		time.Sleep(5 * time.Millisecond)
 	}
 }
