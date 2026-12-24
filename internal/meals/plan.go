@@ -41,16 +41,16 @@ func (s *Service) registerPlanRoutes(api huma.API) {
 		kit.Describe("One entry for every date from one day to another, both required, at most 42 days. A day with no dinner "+
 			"is planned false. cookPersonId is the day's cook, else the recipe's usual cook. serveTime is the day's, else the "+
 			"household's dinner time. servings is the day's, else the recipe's. A day whose recipe is archived or gone keeps its "+
-			"title and has no recipeId. toBuy is the day's open grocery items: count, and the first one's name. prep is empty until the ahead steps are built.")), s.readPlan)
+			"title and has no recipeId. toBuy is the day's open grocery items: count, and the first one's name. prep is the day's get-ahead steps, copied from the recipe when the day was planned, each with the day to do it, its time, whose it is (the one a parent gave it to, else the day's cook) and when it was done.")), s.readPlan)
 	huma.Register(api, kit.Op("set-meal-plan-day", http.MethodPut, "/meals/plan/{date}", "Plan a day's dinner", "Meals", auth.CapParent,
 		kit.Describe("Sets or replaces the day: a recipe or a title of its own, exactly one. What the body leaves out is cleared. "+
-			"Planning with a recipe copies its title onto the day. 422 for a recipe that is archived or unknown, a cook who is not "+
+			"Planning with a recipe copies its title onto the day, and its get-ahead steps as to-dos due their days before (a step already past is not copied). Planning the same recipe again leaves the steps alone; another recipe, or a title, replaces the ones not ticked. A ticked step stays. 422 for a recipe that is archived or unknown, a cook who is not "+
 			"a person, a day more than a year ahead or more than 60 days back."),
-		kit.Tells(eventPlanSet, ID, "today")), s.setPlanDay)
+		kit.Tells(eventPlanSet, ID, "today", "todos", "people")), s.setPlanDay)
 	huma.Register(api, kit.Op("clear-meal-plan-day", http.MethodDelete, "/meals/plan/{date}", "Clear a day's dinner", "Meals", auth.CapParent,
 		kit.Status(http.StatusNoContent),
-		kit.Describe("Takes the day's dinner off. 204 whether or not the day was planned."),
-		kit.Tells(eventPlanCleared, ID, "today")), s.clearPlanDay)
+		kit.Describe("Takes the day's dinner off, and its get-ahead steps with it. 204 whether or not the day was planned."),
+		kit.Tells(eventPlanCleared, ID, "today", "todos", "people")), s.clearPlanDay)
 }
 
 // planned is one row of meal_plan with what a read falls back to. RecipeID is
@@ -75,9 +75,9 @@ func scanPlanned(row store.Row) (planned, error) {
 }
 
 // planColumns read a day with the fallbacks from its live recipe.
-const planColumns = `
+var planColumns = `
 	p.id, p.on_date, COALESCE(p.title, r.title, ''), r.id,
-	COALESCE(p.cook_person_id, (SELECT pe.id FROM people pe WHERE pe.id = r.cook_person_id AND pe.active)),
+	COALESCE(` + activePerson("p.cook_person_id") + `, ` + activePerson("r.cook_person_id") + `),
 	to_char(p.serve_time, 'HH24:MI'),
 	COALESCE(p.servings, r.servings), p.note,
 	COALESCE(r.prep_min + r.cook_min, 0), COALESCE(r.image_token, '')`
@@ -118,14 +118,15 @@ type planWrite struct {
 }
 
 // savePlanned sets or replaces a day.
-func savePlanned(ctx context.Context, q store.Querier, w *planWrite, at time.Time) error {
-	return store.Exec(ctx, q, "save planned day", `
+func savePlanned(ctx context.Context, q store.Querier, w *planWrite, at time.Time) (int64, error) {
+	return store.QueryOne(ctx, q, "save planned day", store.Value[int64], `
 		INSERT INTO meal_plan (on_date, recipe_id, title, cook_person_id, serve_time, servings, note, set_by_id, created_at, updated_at)
 		VALUES ($1, $2, $3, $4, $5::time, $6, $7, $8, $9, $9)
 		ON CONFLICT (on_date) DO UPDATE
 		SET recipe_id = EXCLUDED.recipe_id, title = EXCLUDED.title, cook_person_id = EXCLUDED.cook_person_id,
 		    serve_time = EXCLUDED.serve_time, servings = EXCLUDED.servings, note = EXCLUDED.note,
-		    set_by_id = EXCLUDED.set_by_id, updated_at = EXCLUDED.updated_at`,
+		    set_by_id = EXCLUDED.set_by_id, updated_at = EXCLUDED.updated_at
+		RETURNING id`,
 		w.On, w.RecipeID, w.Title, w.CookPersonID, w.ServeTime, w.Servings, w.Note, w.SetBy, at)
 }
 
@@ -212,10 +213,19 @@ func (s *Service) planRange(ctx context.Context, from, to dates.Date) ([]wire.Me
 	if err != nil {
 		return nil, fmt.Errorf("meals: %w", err)
 	}
+	prepRows, err := prepBetween(ctx, s.deps.DB, from, to)
+	if err != nil {
+		return nil, fmt.Errorf("meals: %w", err)
+	}
+	prep := prepByDay(prepRows)
 	days := make([]wire.MealPlanDay, 0, to.Sub(from)+1)
 	for d := from; !d.After(to); d = d.AddDays(1) {
 		if p, ok := byDay[d]; ok {
-			days = append(days, toDay(p, local.Settings.DinnerTime, toBuy[d]))
+			day := toDay(p, local.Settings.DinnerTime, toBuy[d])
+			if steps := prep[d]; steps != nil {
+				day.Prep = steps
+			}
+			days = append(days, day)
 		} else {
 			days = append(days, unplannedDay(d, toBuy[d]))
 		}
@@ -305,10 +315,47 @@ func (s *Service) savePlan(ctx context.Context, on dates.Date, b *wire.SetMealPl
 		w.RecipeID, title = &r.ID, r.Title
 	}
 	w.Title = title
-	if err := savePlanned(ctx, s.deps.DB, &w, s.deps.Clock.Now()); err != nil {
+	if err := s.planWithPrep(ctx, &w); err != nil {
 		return wire.MealPlanDay{}, fmt.Errorf("meals: plan %s: %w", on, err)
 	}
 	return s.dayOn(ctx, on)
+}
+
+// planWithPrep saves a day and settles its get-ahead steps in one step. The
+// same recipe again leaves the steps as they are. Another recipe, or a title,
+// takes the steps nobody has ticked off the day, and a recipe brings its
+// own, copied as text: nothing points back at the recipe's steps, so editing
+// them or a sync replacing the recipe never changes a day already planned.
+func (s *Service) planWithPrep(ctx context.Context, w *planWrite) error {
+	local, err := home.LocalNow(ctx, s.deps)
+	if err != nil {
+		return err
+	}
+	at := s.deps.Clock.Now()
+	return s.deps.DB.InTx(ctx, func(tx store.Tx) error {
+		before, err := store.QueryOne(ctx, tx, "planned recipe", func(r store.Row) (*int64, error) {
+			var id *int64
+			err := r.Scan(&id)
+			return id, err
+		}, `SELECT recipe_id FROM meal_plan WHERE on_date = $1 FOR UPDATE`, w.On)
+		if err != nil && !errors.Is(err, store.ErrNotFound) {
+			return err
+		}
+		planID, err := savePlanned(ctx, tx, w, at)
+		if err != nil {
+			return err
+		}
+		if before != nil && w.RecipeID != nil && *before == *w.RecipeID {
+			return nil
+		}
+		if err := dropOpenPrep(ctx, tx, planID); err != nil {
+			return err
+		}
+		if w.RecipeID == nil {
+			return nil
+		}
+		return copyPrep(ctx, tx, planID, *w.RecipeID, w.On, local.Today, at)
+	})
 }
 
 // dayOn is one planned day as the wire has it.
@@ -325,7 +372,15 @@ func (s *Service) dayOn(ctx context.Context, on dates.Date) (wire.MealPlanDay, e
 	if err != nil {
 		return wire.MealPlanDay{}, fmt.Errorf("meals: plan %s: %w", on, err)
 	}
-	return toDay(&p, local.Settings.DinnerTime, toBuy[on]), nil
+	rows, err := prepBetween(ctx, s.deps.DB, on, on)
+	if err != nil {
+		return wire.MealPlanDay{}, fmt.Errorf("meals: plan %s: %w", on, err)
+	}
+	day := toDay(&p, local.Settings.DinnerTime, toBuy[on])
+	if steps := prepByDay(rows)[on]; steps != nil {
+		day.Prep = steps
+	}
+	return day, nil
 }
 
 type clearDayInput struct {
