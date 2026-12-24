@@ -36,7 +36,7 @@ A service is a struct built from `home.Deps` (the store, the clock, the bus, the
 | Things a parent can show to some of the family | `Things(ctx) ([]home.Thing, error)` (`home.Visibles`), and `kit.Sees` on every read | `Things`, `list`, `seen` (`things.go`) |
 | Something for people to do on the one to-do list | `home.TodoSource`: `Key`, `Todos`, `SetDone` | `Todos`, `SetDone` (`things.go`) |
 | A screen, in the module's line in the list | `Pages` on the `modules.Module` | `Entry` |
-| A kind of tile, in the module's line in the list | `Widgets` on the `modules.Module`: each widget's id, and `Seen` (a page's path) for one only that page's readers are sent | (`internal/modules`, Money) |
+| A kind of tile, in the module's line in the list | `Widgets` on the `modules.Module`: each widget's id, and `Seen`: a page's path for one only that page's readers are sent, or `modules.ParentsAlone` for one whose route answers only a parent | (`internal/modules`, Money) |
 | A line in a person's log | `kit.Logs(ctx, kit.LogLine{...})` in a write | `water` |
 
 What the platform does for you, so do not do it yourself:

@@ -66,7 +66,7 @@ func TestTheWidgetsMatchTheFrontend(t *testing.T) {
 			}
 			seen[w.ID] = m.ID
 			server[w.ID] = w
-			if w.Seen != "" && !paths[w.Seen] {
+			if w.Seen != "" && w.Seen != modules.ParentsAlone && !paths[w.Seen] {
 				t.Errorf("%s: %s is tied to %s, which no module has", m.ID, w.ID, w.Seen)
 			}
 		}
@@ -92,13 +92,18 @@ func TestTheWidgetsMatchTheFrontend(t *testing.T) {
 func TestATiedWidgetIsNoLooserThanItsPage(t *testing.T) {
 	t.Parallel()
 	reg := modules.New(home.Deps{})
-	var tied, open []string
+	var tied, alone, open []string
 	for _, m := range reg.All() {
 		for _, w := range m.Widgets {
-			if w.Seen == "" {
+			switch w.Seen {
+			case "":
 				open = append(open, w.ID)
-			} else {
+			case modules.ParentsAlone:
+				alone = append(alone, w.ID)
+			case "/money":
 				tied = append(tied, w.ID)
+			default:
+				t.Errorf("%s is tied to %s, which this test has no rows for", w.ID, w.Seen)
 			}
 		}
 	}
@@ -107,7 +112,8 @@ func TestATiedWidgetIsNoLooserThanItsPage(t *testing.T) {
 	for _, tc := range []struct {
 		name string
 		rule func(kid int64) *store.VisibilityRule
-		// may are the readers besides the parents who see a tied widget.
+		// may are the readers besides the parents who see a widget tied to
+		// the Money page.
 		may []string
 	}{
 		{"no rule", nil, nil},
@@ -124,6 +130,10 @@ func TestATiedWidgetIsNoLooserThanItsPage(t *testing.T) {
 		// none of the parents' tiles.
 		{"the kid screen for everyone", func(int64) *store.VisibilityRule {
 			return &store.VisibilityRule{Thing: "money.page.kid", Audience: store.AudienceEveryone}
+		}, nil},
+		// A widget for the parents alone stays theirs when its page is opened.
+		{"the travel page for everyone", func(int64) *store.VisibilityRule {
+			return &store.VisibilityRule{Thing: "chores.page.travel", Audience: store.AudienceEveryone}
 		}, nil},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -164,6 +174,11 @@ func TestATiedWidgetIsNoLooserThanItsPage(t *testing.T) {
 					}
 					if slices.Contains(listed, id) != want {
 						t.Errorf("%s: GET /modules lists %s: %v, want %v", name, id, !want, want)
+					}
+				}
+				for _, id := range alone {
+					if reg.SeesWidget(sight, id) != slices.Contains(parents, name) || slices.Contains(listed, id) != slices.Contains(parents, name) {
+						t.Errorf("%s: %s is for the parents alone", name, id)
 					}
 				}
 				for _, id := range open {

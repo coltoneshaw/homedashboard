@@ -98,10 +98,17 @@ type Widget struct {
 	ID string
 	// Seen is the Path of a page, of any module: a tile of this widget is
 	// shown to whoever may open that page, so the page's rule decides.
-	// Empty for a widget shown to everyone who sees the board. A widget the
-	// frontend marks isParentsOnly has one; a test holds the two equal.
+	// Empty for a widget shown to everyone who sees the board, and
+	// ParentsAlone for one whose reads answer only a parent, which no rule
+	// opens. A widget the frontend marks isParentsOnly has one; a test holds
+	// the two equal.
 	Seen string
 }
+
+// ParentsAlone is Widget.Seen for a widget only a parent is sent: one whose
+// route refuses every reader who is not a parent, so tying it to a page a
+// parent may open to others would send them a tile that can only fail.
+const ParentsAlone = "parents"
 
 // open lists widgets that are shown to everyone who sees their board.
 func open(ids ...string) []Widget {
@@ -333,7 +340,7 @@ func New(deps home.Deps) *Registry {
 				{Path: "/chores/travel", Key: "travel", Name: "Travel", Under: "/chores", Closed: true},
 			},
 			Services: []any{chores.New(deps.For("chores")), rewards.New(deps.For("chores"))},
-			Widgets:  open("chores.race", "chores.person", "chores.bank", "chores.grabs", "chores.rewards", "chores.mine", "chores.stars", "chores.week", "chores.travel"),
+			Widgets:  append(open("chores.race", "chores.person", "chores.bank", "chores.grabs", "chores.rewards", "chores.mine", "chores.stars", "chores.week"), Widget{ID: "chores.travel", Seen: ParentsAlone}),
 		},
 		{
 			ID: "meals", Name: "Meals", About: "Dinner tonight, the week's plan and what is in stock.",
@@ -446,8 +453,8 @@ type seenBy struct {
 // SeesWidget says whether a viewer may see a tile of this widget on a board
 // (docs/visibility.md, "Tiles"). A parent sees every tile. Anyone else sees
 // a widget shown to everyone, and one tied to a page they may open; a widget
-// no module lists, or one tied to a page that is not there, is for the
-// parents alone. It asks sight.Can, so a no counts toward Kept.
+// no module lists, one that is ParentsAlone, or one tied to a page that is
+// not there, is for the parents alone. It asks sight.Can, so a no counts toward Kept.
 func (r *Registry) SeesWidget(sight kit.Sight, widget string) bool {
 	if sight.Parent() {
 		return true
