@@ -49,7 +49,7 @@ function show({ who, skips = [], refusal, withYear = false }: Options) {
       ...goalsStubs(),
       'GET /goal-series': ({ query }) => ({
         goals: [
-          query.get('span') === 'year' && withYear
+          withYear && query.get('span') === 'year'
             ? {
                 ...base,
                 tracks: [
@@ -119,7 +119,11 @@ describe('Skips on the goal sheet', () => {
     await user.type(within(form).getByRole('textbox', { name: 'Reason' }), 'A trip');
     await user.click(within(form).getByRole('button', { name: 'Save' }));
     await waitFor(() => {
-      expect(at.posted).toEqual([{ goalId: 1, on: expect.any(String), reason: 'A trip' }]);
+      expect(at.posted).toHaveLength(1);
+    });
+    expect(at.posted[0]).toMatchObject({ goalId: 1, reason: 'A trip' });
+    await waitFor(() => {
+      expect(at.posted[0]?.on).toMatch(/^\d{4}-\d{2}-\d{2}$/);
     });
   });
 

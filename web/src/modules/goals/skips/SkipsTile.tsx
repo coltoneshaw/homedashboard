@@ -16,7 +16,7 @@ export function SkipsTile({ goal, isManaged }: { goal: GoalDetail; isManaged: bo
   const remove = useRemoveGoalSkip();
   const [isAsking, setIsAsking] = useState(false);
   const canSkip = isManaged && goal.state !== 'closed';
-  if (goal.skips.length === 0 && !canSkip) return null;
+  if (!canSkip && goal.skips.length === 0) return null;
   return (
     <Tile label="Skips">
       <Stack gap="sm">

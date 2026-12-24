@@ -7,7 +7,7 @@ A run of days as a skip says it: "Dec 21 to 27", or "Dec 28 to Jan 3" across a m
 export function skipSpan(from: string, to: string): string {
   if (from === to) return shortDay(from);
   const isOneMonth = from.slice(0, 7) === to.slice(0, 7);
-  return `${shortDay(from)} to ${isOneMonth ? shortDay(to).split(' ')[1] : shortDay(to)}`;
+  return `${shortDay(from)} to ${isOneMonth ? shortDay(to).split(' ', 2).at(-1) : shortDay(to)}`;
 }
 
 /**
