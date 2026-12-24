@@ -13685,6 +13685,20 @@
       "put": {
         "description": "Needs an enrolled device, a signed-in person or a service token. A service token needs the write scope.\n\nAnswers the house as the GET does. Goes to Home Assistant first and changes what the screens read only when it took: 409 when Home Assistant is not set up, did not answer or turned the token away, with nothing changed. 403 `parent_needed` when the thing is marked `needsPin` and no parent's PIN stands behind the write (a parent signed in at an enrolled screen, or a parent's PIN in X-Parent-Pin). 404 for a thing that is not in the house.",
         "operationId": "set-house-door",
+        "parameters": [
+          {
+            "description": "Home Assistant's name for it, such as light.kitchen_ceiling.",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "description": "Home Assistant's name for it, such as light.kitchen_ceiling.",
+              "maxLength": 120,
+              "minLength": 3,
+              "type": "string"
+            }
+          }
+        ],
         "requestBody": {
           "content": {
             "application/json": {
@@ -13801,6 +13815,20 @@
       "put": {
         "description": "Needs an enrolled device, a signed-in person or a service token. A service token needs the write scope.\n\nAnswers the house as the GET does. Goes to Home Assistant first and changes what the screens read only when it took: 409 when Home Assistant is not set up, did not answer or turned the token away, with nothing changed. 403 `parent_needed` when the thing is marked `needsPin` and no parent's PIN stands behind the write (a parent signed in at an enrolled screen, or a parent's PIN in X-Parent-Pin). 404 for a thing that is not in the house.",
         "operationId": "set-house-light",
+        "parameters": [
+          {
+            "description": "Home Assistant's name for it, such as light.kitchen_ceiling.",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "description": "Home Assistant's name for it, such as light.kitchen_ceiling.",
+              "maxLength": 120,
+              "minLength": 3,
+              "type": "string"
+            }
+          }
+        ],
         "requestBody": {
           "content": {
             "application/json": {
@@ -13859,6 +13887,20 @@
       "put": {
         "description": "Needs an enrolled device, a signed-in person or a service token. A service token needs the write scope.\n\nAnswers the house as the GET does. Goes to Home Assistant first and changes what the screens read only when it took: 409 when Home Assistant is not set up, did not answer or turned the token away, with nothing changed. 403 `parent_needed` when the thing is marked `needsPin` and no parent's PIN stands behind the write (a parent signed in at an enrolled screen, or a parent's PIN in X-Parent-Pin). 404 for a thing that is not in the house. It asks for the PIN when any light in the room does.",
         "operationId": "set-house-room-lights",
+        "parameters": [
+          {
+            "description": "The room's address, from a light's roomId.",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "description": "The room's address, from a light's roomId.",
+              "maxLength": 80,
+              "minLength": 1,
+              "type": "string"
+            }
+          }
+        ],
         "requestBody": {
           "content": {
             "application/json": {
@@ -13917,6 +13959,20 @@
       "post": {
         "description": "Needs an enrolled device, a signed-in person or a service token. A service token needs the write scope.\n\nAnswers the house as the GET does. Goes to Home Assistant first and changes what the screens read only when it took: 409 when Home Assistant is not set up, did not answer or turned the token away, with nothing changed. 403 `parent_needed` when the thing is marked `needsPin` and no parent's PIN stands behind the write (a parent signed in at an enrolled screen, or a parent's PIN in X-Parent-Pin). 404 for a thing that is not in the house. What a scene sets is read from Home Assistant right after, not guessed.",
         "operationId": "run-house-scene",
+        "parameters": [
+          {
+            "description": "Home Assistant's name for it, such as light.kitchen_ceiling.",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "description": "Home Assistant's name for it, such as light.kitchen_ceiling.",
+              "maxLength": 120,
+              "minLength": 3,
+              "type": "string"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "content": {
@@ -13965,6 +14021,20 @@
       "put": {
         "description": "Needs an enrolled device, a signed-in person or a service token. A service token needs the write scope.\n\nAnswers the house as the GET does. Goes to Home Assistant first and changes what the screens read only when it took: 409 when Home Assistant is not set up, did not answer or turned the token away, with nothing changed. 403 `parent_needed` when the thing is marked `needsPin` and no parent's PIN stands behind the write (a parent signed in at an enrolled screen, or a parent's PIN in X-Parent-Pin). 404 for a thing that is not in the house. 422 when neither `isPlaying` nor `volume` is sent.",
         "operationId": "set-house-speaker",
+        "parameters": [
+          {
+            "description": "Home Assistant's name for it, such as light.kitchen_ceiling.",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "description": "Home Assistant's name for it, such as light.kitchen_ceiling.",
+              "maxLength": 120,
+              "minLength": 3,
+              "type": "string"
+            }
+          }
+        ],
         "requestBody": {
           "content": {
             "application/json": {
@@ -14081,6 +14151,20 @@
       "put": {
         "description": "Needs a parent: a parent's PIN, a parent signed in through the proxy, or a service token with the admin scope.\n\nSets `needsPin` on a light, scene, speaker, door, the garage or the thermostat. A parent only. 404 for a thing that is not in the house, and for a camera or a sensor. Clearing it on a door, the garage or the thermostat takes a parent's PIN on the write itself every time, a parent signed in or not (403 `parent_needed`). A thing a sync finds new starts as its kind usually is (scenes, doors, the garage and the heating ask; lights and speakers do not), and a sync never changes it.",
         "operationId": "set-house-thing-pin",
+        "parameters": [
+          {
+            "description": "Home Assistant's name for it, such as light.kitchen_ceiling.",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "description": "Home Assistant's name for it, such as light.kitchen_ceiling.",
+              "maxLength": 120,
+              "minLength": 3,
+              "type": "string"
+            }
+          }
+        ],
         "requestBody": {
           "content": {
             "application/json": {
