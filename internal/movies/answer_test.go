@@ -418,3 +418,22 @@ func TestASyncThatReadBeforeAnAnswerDoesNotPutTheFilmBackToWaiting(t *testing.T)
 		})
 	}
 }
+
+func TestAnInactivePersonIsNeverNamedAsWhoAsked(t *testing.T) {
+	t.Parallel()
+	env := fridayWorld(t)
+	fi := env.Person(t, "Fi").ID
+	ctx := t.Context()
+	if err := store.Exec(ctx, env.DB, "add an ask", `INSERT INTO movie_asks (tmdb_key, person_id, asked_at) VALUES ($1, $2, $3)`, int64(fToyStory), fi, apitest.Now); err != nil {
+		t.Fatal(err)
+	}
+	if got := readFilm(t, env.AsParent(t), fToyStory); got.AskedBy == nil || *got.AskedBy != fi {
+		t.Fatalf("before: asked by %v, want %d", got.AskedBy, fi)
+	}
+	if err := store.Exec(ctx, env.DB, "make inactive", `UPDATE people SET active = false WHERE id = $1`, fi); err != nil {
+		t.Fatal(err)
+	}
+	if got := readFilm(t, env.AsParent(t), fToyStory); got.AskedBy != nil {
+		t.Errorf("an inactive person is named: %d", *got.AskedBy)
+	}
+}
