@@ -224,7 +224,12 @@ func TestPeopleNoticeNeedsSomebody(t *testing.T) {
 	t.Parallel()
 	ts := audienceServer(t)
 	fi := ts.Person(t, "Fi").ID
+	wren := ts.Person(t, "Wren").ID
 	p := store.NoticeParams{Type: noticeType, Subject: noticeSubject, Title: "x"}
+	about := store.NoticeParams{Type: noticeType, Subject: noticeSubject, Title: "x", PersonID: &wren}
+	if _, err := kit.Raise(t.Context(), ts.Server.home, about, kit.For(fi)); err == nil {
+		t.Error("a notice about Wren for Fi alone was raised")
+	}
 	for name, opts := range map[string][]kit.RaiseOption{
 		"nobody":        {kit.For()},
 		"both":          {kit.For(fi), kit.ForParents()},

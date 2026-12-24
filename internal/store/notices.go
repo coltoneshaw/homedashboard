@@ -115,6 +115,9 @@ func peopleKey(p *NoticeParams) (key string, ids []int64, err error) {
 	if len(ids) == 0 || ids[0] < 1 {
 		return "", nil, errors.New("store: raise notice: a people notice names at least one person")
 	}
+	if p.PersonID != nil && !slices.Contains(ids, *p.PersonID) {
+		return "", nil, errors.New("store: raise notice: a people notice about a person names that person")
+	}
 	parts := make([]string, len(ids))
 	for i, id := range ids {
 		parts[i] = strconv.FormatInt(id, 10)
