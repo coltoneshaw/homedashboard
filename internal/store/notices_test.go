@@ -209,7 +209,7 @@ func TestRaisePeopleNeedsPeople(t *testing.T) {
 	db := storetest.Open(t)
 	other := int64(2)
 	for name, p := range map[string]store.NoticeParams{
-		"about someone not named": {Audience: store.AudiencePeople, People: []int64{1}, PersonID: &other},
+		"about someone not named":  {Audience: store.AudiencePeople, People: []int64{1}, PersonID: &other},
 		"people with nobody":       {Audience: store.AudiencePeople},
 		"people on everyone":       {Audience: store.AudienceEveryone, People: []int64{1}},
 		"people on parents":        {Audience: store.AudienceParents, People: []int64{1}},
