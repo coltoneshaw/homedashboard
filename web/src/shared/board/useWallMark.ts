@@ -9,9 +9,11 @@ about its pointer. A laptop signed in is not marked.
 export function useWallMark() {
   const isWall = useSession().data?.deviceKind === 'wall';
   useEffect(() => {
-    document.documentElement.toggleAttribute('data-wall', isWall);
+    const { dataset } = document.documentElement;
+    if (isWall) dataset['wall'] = '';
+    else delete dataset['wall'];
     return () => {
-      document.documentElement.removeAttribute('data-wall');
+      delete dataset['wall'];
     };
   }, [isWall]);
 }

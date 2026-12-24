@@ -1,4 +1,5 @@
 import { readFileSync } from 'node:fs';
+import path from 'node:path';
 import { screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import { renderUi } from '@/test/renderUi';
@@ -10,6 +11,10 @@ import { MealWeek } from './meals/MealWeek';
 import { PageBar } from './layout/PageBar';
 
 const noop = () => undefined;
+
+// The tests run from `web/`; jsdom draws no CSS, so a rule is read from the file its class comes from.
+const source = (file: string) =>
+  readFileSync(path.join(process.cwd(), 'src/shared/ds', file), 'utf8');
 
 // What a finger can press at the wall is `--wall-touch` tall: the part carries the class that says so.
 const pressables = [
@@ -63,7 +68,7 @@ describe('touch size', () => {
 
   // jsdom draws no CSS, so the rules themselves are read from the files the classes come from.
   it('presses at touch size under a coarse pointer and on a wall, a mouse size otherwise', () => {
-    const css = readFileSync(new URL('internal/press.module.css', import.meta.url), 'utf8');
+    const css = source('internal/press.module.css');
     expect(css).toContain('--press: var(--wall-press);');
     expect(css).toMatch(/@media \(pointer: coarse\) \{[^}]*\{[^}]*--press: var\(--wall-touch\);/);
     expect(css).toContain(':global(:root[data-wall]) :is(.press, .tall, .hit)');
@@ -73,7 +78,7 @@ describe('touch size', () => {
   it.each(['meals/AheadPill.module.css', 'meals/DinnerMarks.module.css'])(
     '%s takes its size from the press classes',
     (file) => {
-      const css = readFileSync(new URL(file, import.meta.url), 'utf8');
+      const css = source(file);
       expect(css).toContain('composes: ');
       expect(css).toContain('internal/press.module.css');
     },

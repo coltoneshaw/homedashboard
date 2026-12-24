@@ -17,7 +17,7 @@ describe('useWallMark', () => {
     stubApi({ 'GET /session': () => session({ deviceKind }) });
     renderUi(<Marked />);
     await waitFor(() => {
-      expect(document.documentElement.hasAttribute('data-wall')).toBe(isMarked);
+      expect('wall' in document.documentElement.dataset).toBe(isMarked);
     });
   });
 });
