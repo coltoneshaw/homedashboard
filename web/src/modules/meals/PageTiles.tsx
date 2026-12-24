@@ -24,6 +24,7 @@ import { GroceryAdder } from './GroceryAdder';
 import { groceryDetail } from './groceryWords';
 import { DINNER_SHEET, WEEK_SHEET } from './mealsBoard';
 import { useShownWeek } from './useShownWeek';
+import { weekName } from './weekName';
 import { dinnerOf } from './planDays';
 import { PlanPicker } from './PlanPicker';
 import {
@@ -60,7 +61,12 @@ export function DinnerCardsTile() {
       : undefined;
   return (
     <>
-      <Tile tone="group" name="The week's dinners" isGrowing>
+      <Tile
+        tone="group"
+        name="The week's dinners"
+        label={weekName(shown.monday, shown.thisMonday)}
+        isGrowing
+      >
         <QueryState query={plan} errorTitle="Could not load the week's dinners">
           {(days) => (
             <DayCards
