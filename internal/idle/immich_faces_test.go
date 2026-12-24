@@ -4,6 +4,7 @@ import (
 	"math"
 	"net/http"
 	"net/http/httptest"
+	"strconv"
 	"sync/atomic"
 	"testing"
 
@@ -38,25 +39,27 @@ func TestImmichPhotosFocusOnTheLargestFaceAndAreAskedOnce(t *testing.T) {
 		t.Fatalf("faces asked for %d photos, want 9", got)
 	}
 	got := photosAs(t, wall)
-	withFocus := 0
 	for i, p := range got.Photos {
+		// The stand-in's asset ids end in the sample's number plus one.
+		n, err := strconv.Atoi(p.ID[len(p.ID)-12:])
+		if err != nil {
+			t.Fatalf("photo id %q: %v", p.ID, err)
+		}
+		n--
 		if (p.FocusX == nil) != (p.FocusY == nil) {
 			t.Fatalf("photo %d has one focus number only: %+v", i, p)
 		}
-		if p.FocusX == nil {
+		if n%3 == 2 {
+			if p.FocusX != nil {
+				t.Errorf("photo %d has no face but a focus: %+v", i, p)
+			}
 			continue
 		}
-		withFocus++
-		if *p.FocusX < 0 || *p.FocusX > 1 || *p.FocusY < 0 || *p.FocusY > 1 {
-			t.Errorf("photo %d focus out of range: %v %v", i, *p.FocusX, *p.FocusY)
+		// The stand-in puts the larger of its two faces at this center.
+		wantX, wantY := 0.25+0.05*float64(n%5), 0.35+0.05*float64(n%4)
+		if p.FocusX == nil || math.Abs(*p.FocusX-wantX) > 0.01 || math.Abs(*p.FocusY-wantY) > 0.01 {
+			t.Errorf("photo %d focus: %+v, want %v %v", i, p, wantX, wantY)
 		}
-	}
-	if withFocus != 6 {
-		t.Fatalf("%d photos have a focus, want 6 (every third has no face)", withFocus)
-	}
-	// The mock puts the larger face of the first photo at 0.25, 0.35.
-	if first := got.Photos[0]; first.FocusX == nil || math.Abs(*first.FocusX-0.25) > 0.01 || math.Abs(*first.FocusY-0.35) > 0.01 {
-		t.Fatalf("first photo's focus: %+v", first)
 	}
 
 	immichPost(t, env, "sync", http.StatusOK)
