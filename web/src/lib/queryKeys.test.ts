@@ -41,6 +41,8 @@ describe('query keys', () => {
       'rewards',
       'meals',
       'movies',
+      'house',
+      'fitness',
       'themes',
       'today',
       'basics',

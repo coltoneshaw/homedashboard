@@ -506,6 +506,7 @@ export function calendarEventDetail(
     notes: 'Bring water',
     link: 'https://calendar.example.test/event',
     guests: [{ name: 'Jo', response: 'yes' }],
+    seenBy: { audience: 'everyone', personIds: [] },
     ...overrides,
   };
 }
@@ -1833,6 +1834,8 @@ export function moneyCategoryKind(overrides: Partial<MoneyCategoryKind> = {}): M
     byTarget: 'spending',
     target: 'Spent every month',
     chosen: 'target',
+    quietMonths: 0,
+    quiet: false,
     ...overrides,
   };
 }

@@ -178,7 +178,11 @@ func (s *Service) keep(ctx context.Context, f *feed, got *googleEvent, local hom
 	if err != nil {
 		return nil, err
 	}
-	shownAs := shown(&saved, local)
+	active, err := s.active(ctx)
+	if err != nil {
+		return nil, err
+	}
+	shownAs := shown(&saved, local, active)
 	return &eventOutput{Body: toWireEvent(&shownAs)}, nil
 }
 
@@ -245,7 +249,11 @@ func (s *Service) keepSeries(ctx context.Context, f *feed, got *googleEvent) (*e
 		return nil, kit.Fail(ctx, s.deps.Log, kit.When(err, store.ErrNotFound,
 			"It was added in Google, and none of it falls in the two years the wall keeps."))
 	}
-	shownAs := shown(&first, local)
+	active, err := s.active(ctx)
+	if err != nil {
+		return nil, kit.Fail(ctx, s.deps.Log, err)
+	}
+	shownAs := shown(&first, local, active)
 	return &eventOutput{Body: toWireEvent(&shownAs)}, nil
 }
 
@@ -286,7 +294,11 @@ func (s *Service) getEvent(ctx context.Context, in *kit.IDPath) (*eventDetailOut
 	if err != nil {
 		return nil, kit.Fail(ctx, s.deps.Log, err)
 	}
-	mine := shown(&e, local)
+	active, err := s.active(ctx)
+	if err != nil {
+		return nil, kit.Fail(ctx, s.deps.Log, err)
+	}
+	mine := shown(&e, local, active)
 	key := keyOf(&mine)
 	var seen []home.Event
 	keptBy := map[string]*event{}
@@ -294,7 +306,7 @@ func (s *Service) getEvent(ctx context.Context, in *kit.IDPath) (*eventDetailOut
 		if !sight.Can(true, feedThing(near[i].FeedID), feedsThing) {
 			continue
 		}
-		as := shown(&near[i], local)
+		as := shown(&near[i], local, active)
 		if near[i].ID == e.ID || keyOf(&as) == key {
 			seen = append(seen, as)
 			keptBy[as.ID] = &near[i]
@@ -305,8 +317,13 @@ func (s *Service) getEvent(ctx context.Context, in *kit.IDPath) (*eventDetailOut
 	if m := mergedHolding(mergeSame(seen), e.ID); m != nil {
 		shownAs, chosen = *m, keptBy[m.ID]
 	}
-	out := wire.CalendarEventDetail{Event: toWireEvent(&shownAs), Guests: []wire.CalendarGuest{}}
-	if !shownAs.Masked && chosen.SeriesRef != "" {
+	who, err := s.seenBy(ctx, shownAs.Sources)
+	if err != nil {
+		return nil, kit.Fail(ctx, s.deps.Log, err)
+	}
+	out := wire.CalendarEventDetail{Event: toWireEvent(&shownAs), Guests: []wire.CalendarGuest{}, SeenBy: who}
+	// How it repeats is held back with the rest of a masked or health event.
+	if !shownAs.Masked && !shownAs.Health && chosen.SeriesRef != "" {
 		out.Repeats, out.RepeatCount = s.seriesRepeat(ctx, chosen)
 	}
 	if !shownAs.Masked && !shownAs.Health {

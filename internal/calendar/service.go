@@ -6,7 +6,8 @@
 // themselves in Admin. They are read into the module's own tables on a
 // timer (google.go) and served from there, so the wall never waits on
 // Google. An event added, changed or removed here is written to Google
-// first (write.go) and kept only once Google has it.
+// first (write.go) and kept only once Google has it. A job says when it is
+// time to leave for an event with a place (leave.go).
 package calendar
 
 import (
@@ -90,10 +91,14 @@ func (s *Service) eventsKept(ctx context.Context, from, to dates.Date, viewer au
 	if err != nil {
 		return nil, false, fmt.Errorf("calendar: events: %w", err)
 	}
+	active, err := s.active(ctx)
+	if err != nil {
+		return nil, false, fmt.Errorf("calendar: events: %w", err)
+	}
 	out := make([]home.Event, 0, len(kept))
 	for i := range kept {
 		if sight.Can(true, feedThing(kept[i].FeedID), feedsThing) {
-			out = append(out, shown(&kept[i], local))
+			out = append(out, shown(&kept[i], local, active))
 		}
 	}
 	if s.deps.Src != nil {
@@ -110,8 +115,24 @@ func (s *Service) eventsKept(ctx context.Context, from, to dates.Date, viewer au
 	return out, sight.Kept(), nil
 }
 
-// shown is a kept event as the wall is given it.
-func shown(e *event, local home.Local) home.Event {
+// active is the ids of the people who are in the family now. A calendar
+// given to anyone else names nobody on a read.
+func (s *Service) active(ctx context.Context) (map[int64]bool, error) {
+	people, err := s.deps.DB.PeopleList(ctx, true)
+	if err != nil {
+		return nil, err
+	}
+	out := make(map[int64]bool, len(people))
+	for i := range people {
+		out[people[i].ID] = true
+	}
+	return out, nil
+}
+
+// shown is a kept event as the wall is given it. Its calendar's person is
+// named only while they are active; a calendar of someone who has left is
+// nobody's, and not the family's either.
+func shown(e *event, local home.Local, active map[int64]bool) home.Event {
 	out := home.Event{
 		ID: "feed-" + strconv.FormatInt(e.ID, 10), EntryID: e.ID, Title: e.Title,
 		Start: e.StartsAt.In(local.Loc), End: e.EndsAt.In(local.Loc), AllDay: e.AllDay,
@@ -120,11 +141,9 @@ func shown(e *event, local home.Local) home.Event {
 		Repeating: e.SeriesRef != "",
 		PersonIDs: []int64{},
 	}
-	if e.PersonID != nil {
-		out.PersonIDs = []int64{*e.PersonID}
-	}
 	source := home.EventFeed{EntryID: e.ID, FeedID: e.FeedID, Name: e.FeedName}
-	if e.PersonID != nil {
+	if e.PersonID != nil && active[*e.PersonID] {
+		out.PersonIDs = []int64{*e.PersonID}
 		source.PersonID = *e.PersonID
 	}
 	if e.Shows == showsBusy {
@@ -175,7 +194,9 @@ func (s *Service) Routes(api huma.API) {
 	huma.Register(api, kit.Op("get-calendar-event", http.MethodGet, "/calendar/events/{id}",
 		"One event", "Calendar", auth.CapWall,
 		kit.Describe("An event of a calendar that is on the wall with all its calendar says about it: where, the "+
-			"notes as words alone, its page and who is invited. None of that for a calendar that shows only its times.")),
+			"notes as words alone, its page and who is invited. None of that for a calendar that shows only its times. "+
+			"seenBy says who may see it, from the rules on its calendar: everyone, the parents, or the parents and the "+
+			"people named (only people in the family now). 404 for a reader who may not see it.")),
 		s.getEvent)
 	huma.Register(api, kit.Op("set-calendar-event", http.MethodPut, "/calendar/events/{id}",
 		"Change an event", "Calendar", auth.CapParent,
@@ -329,6 +350,13 @@ type setFeedInput struct {
 func (s *Service) setFeed(ctx context.Context, in *setFeedInput) (*feedOutput, error) {
 	var saved feed
 	err := s.deps.DB.InTx(ctx, func(tx store.Tx) error {
+		if in.Body.PersonID != nil {
+			// Someone who has left is not given a calendar; one who is not
+			// there is refused by the reference, below.
+			if p, err := s.deps.DB.PersonGet(ctx, *in.Body.PersonID); err == nil && !p.Active {
+				return store.ErrReferenced
+			}
+		}
 		var err error
 		if saved, err = updateFeed(ctx, tx, in.ID, in.Body.PersonID, in.Body.Shows, in.Body.IsHealth, s.deps.Clock.Now()); err != nil {
 			return err

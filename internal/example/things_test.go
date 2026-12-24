@@ -330,3 +330,38 @@ func TestTheExamplePageFollowsVisibility(t *testing.T) {
 		t.Fatalf("a parent is sent %v, want /plants", got)
 	}
 }
+
+// Show: a plant added for the parents is theirs from the moment it is there,
+// whoever added it, a child included; one added for everyone inherits.
+func TestTheExampleShowsANewPlantToWhoItIsFor(t *testing.T) {
+	t.Parallel()
+	y := newYard(t)
+	fi := y.env.Person(t, "Fi").ID
+	add := func(c *apitest.Client, name string, parentsOnly bool) {
+		t.Helper()
+		body := map[string]any{"name": name, "isParentsOnly": parentsOnly}
+		apitest.WantStatus(t, apitest.Do(t, c, http.MethodPost, "/api/v1/plants", body), http.StatusCreated)
+	}
+	add(y.env.AsPerson(t, fi), "Ivy", true)
+	add(y.env.AsDevice(t), "Moss", false)
+	// A name already there is refused with the module's sentence.
+	apitest.WantStatus(t, apitest.Do(t, y.env.AsParent(t), http.MethodPost, "/api/v1/plants",
+		map[string]any{"name": "Fern", "isParentsOnly": false}), http.StatusConflict)
+	tests := []struct {
+		name string
+		as   func() *apitest.Client
+		want []string
+	}{
+		{"a parent", func() *apitest.Client { return y.env.AsParent(t) }, []string{"Basil", "Fern", "Fig", "Ivy", "Moss"}},
+		{"the wall", func() *apitest.Client { return y.env.AsDevice(t) }, []string{"Basil", "Fern", "Fig", "Moss"}},
+		{"the kid who added it", func() *apitest.Client { return y.env.AsPerson(t, fi) }, []string{"Basil", "Fern", "Fig", "Moss"}},
+		{"another kid", func() *apitest.Client { return y.env.AsPerson(t, y.env.Person(t, "Wren").ID) }, []string{"Basil", "Fern", "Fig", "Moss"}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			if got := names(y.plants(t, tt.as())); !slices.Equal(got, tt.want) {
+				t.Fatalf("plants %v, want %v", got, tt.want)
+			}
+		})
+	}
+}
