@@ -66,7 +66,7 @@ func presentGoal(v *view, g *scoredGoal, o presentOpts) wire.Goal {
 	reads := readTracks(g, g.asOf != v.today)
 	out := wire.Goal{
 		ID: r.ID, SeriesID: g.place.SeriesID, ContainerID: r.ContainerID,
-		ContainerPath: v.pathTo(r.ContainerID), ContinuesGoalID: r.ContinuesGoalID, ContinuesKind: r.ContinuesKind,
+		ContainerPath: v.pathTo(r.ContainerID),
 		CreatedAt: r.CreatedAt.UTC().Format(time.RFC3339),
 		Title:     r.Title, ShortTitle: r.ShortTitle, TypeKey: r.TypeKey,
 		Shape: r.Shape, Frame: r.Frame, Rhythm: r.Rhythm, Period: r.Period, Weekdays: r.Weekdays, Aggregate: r.Aggregate,
@@ -79,7 +79,11 @@ func presentGoal(v *view, g *scoredGoal, o presentOpts) wire.Goal {
 		Drawings: drawingsOf(g),
 		Can:      wire.GoalCan{CanManage: canManage(v.who), CanLogByHand: canLogByHand(r, g.typ)},
 	}
-	if g.place.After != 0 {
+	// A neighbor in the series is named only to a reader who may see it.
+	if r.ContinuesGoalID != nil && v.seenGoal(*r.ContinuesGoalID) {
+		out.ContinuesGoalID, out.ContinuesKind = r.ContinuesGoalID, r.ContinuesKind
+	}
+	if g.place.After != 0 && v.seenGoal(g.place.After) {
 		out.ContinuedByGoalID = kit.Ptr(g.place.After)
 	}
 	if g.source != nil {
@@ -178,6 +182,9 @@ func presentDetail(v *view, g *scoredGoal, o presentOpts) wire.GoalDetail {
 		out.People = append(out.People, wire.GoalPerson{PersonID: p.PersonID, Role: p.Role, Note: p.Note, LeftOn: optDate(p.LeftOn)})
 	}
 	for _, l := range v.links {
+		if !v.seenGoal(l.ID) {
+			continue
+		}
 		switch {
 		case g.place.Before != 0 && l.ID == g.place.Before:
 			out.Before = &wire.GoalNeighbor{ID: l.ID, Title: l.Title, Kind: g.row.ContinuesKind}

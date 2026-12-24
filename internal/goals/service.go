@@ -126,6 +126,13 @@ func (v *view) seen(seriesID, containerID int64) bool {
 	return v.sight.Can(true, v.tree.thingChain(seriesID, containerID)...)
 }
 
+// seenGoal reports whether the reader may see a goal among the links, by
+// its id: false for one the links do not hold.
+func (v *view) seenGoal(id int64) bool {
+	i := slices.IndexFunc(v.links, func(l goalLink) bool { return l.ID == id })
+	return i >= 0 && v.seen(v.places[id].SeriesID, v.links[i].ContainerID)
+}
+
 // scoredGoal is one goal with what the kernel needs and what it said: its
 // row, type and definition, its people and live steps, and each live track
 // with its entries and facts.

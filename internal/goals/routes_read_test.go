@@ -729,6 +729,12 @@ func TestAnEarlierRepeatTheReaderCannotSeeIsLeftOut(t *testing.T) {
 	if p, k := streak(parent), streak(wall); k >= p {
 		t.Errorf("the wall's streak is %d and a parent's %d: the hidden goal's windows were carried", k, p)
 	}
+	if got := read[wire.GoalDetail](t, parent, one); got.Before == nil || got.Before.ID != earlier.Goal.ID || got.ContinuesGoalID == nil {
+		t.Errorf("a parent is not told what the repeat continues: before %+v, continues %v", got.Before, got.ContinuesGoalID)
+	}
+	if got := read[wire.GoalDetail](t, wall, one); got.Before != nil || got.ContinuesGoalID != nil || got.ContinuesKind != "" {
+		t.Errorf("the wall is told of the goal it cannot see: before %+v, continues %v %q", got.Before, got.ContinuesGoalID, got.ContinuesKind)
+	}
 }
 
 func TestMoreForParentsDoesNotFollowTheReadersFilters(t *testing.T) {
