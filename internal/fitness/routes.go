@@ -131,11 +131,11 @@ func (s *Service) week(ctx context.Context, in *weekInput) (*weekOutput, error) 
 		return fail(fmt.Errorf("fitness: week: %w", err))
 	}
 	out := wire.FitnessWeek{WeekOf: monday.String(), People: make([]wire.FitnessPerson, 0, len(people))}
-	for _, p := range people {
-		mine := func(w workout) bool { return w.PersonID == p.ID }
-		plan := slices.DeleteFunc(slices.Clone(plans), func(d planDay) bool { return d.PersonID != p.ID })
-		all := slices.DeleteFunc(slices.Clone(done), func(w workout) bool { return !mine(w) })
-		out.People = append(out.People, personWeek(p.ID, plan, all, monday, local.Today))
+	for i := range people {
+		id := people[i].ID
+		plan := slices.DeleteFunc(slices.Clone(plans), func(d planDay) bool { return d.PersonID != id })
+		all := slices.DeleteFunc(slices.Clone(done), func(w workout) bool { return w.PersonID != id })
+		out.People = append(out.People, personWeek(id, plan, all, monday, local.Today))
 	}
 	out.IsKept = sight.Kept()
 	return &weekOutput{Body: out}, nil

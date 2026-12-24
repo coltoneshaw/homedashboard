@@ -17,6 +17,7 @@ package fitness
 import (
 	"context"
 	"fmt"
+	"slices"
 	"strings"
 	"unicode"
 
@@ -101,12 +102,7 @@ func (s *Service) visible(ctx context.Context) ([]store.Person, kit.Sight, error
 // who is not a parent here, or may not be seen, is "not there": callers
 // answer store.ErrNotFound for one asked for by id.
 func canSee(people []store.Person, personID int64) bool {
-	for _, p := range people {
-		if p.ID == personID {
-			return true
-		}
-	}
-	return false
+	return slices.ContainsFunc(people, func(p store.Person) bool { return p.ID == personID })
 }
 
 // plainText is a name or title as one line a person reads: control and
