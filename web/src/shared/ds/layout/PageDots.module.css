@@ -1,0 +1,26 @@
+/*
+A dot is small; the button round it is the size a thumb needs. The page
+showing is a longer dash in the theme's active color.
+*/
+.hit {
+  display: grid;
+  place-items: center;
+  width: var(--wall-touch);
+  height: var(--wall-touch);
+  border-radius: 50%;
+}
+
+.dot {
+  --dot: calc(var(--mantine-spacing-sm) * 1.125);
+
+  width: var(--dot);
+  height: var(--dot);
+  border-radius: calc(var(--dot) / 2);
+  background: color-mix(in srgb, currentColor 30%, transparent);
+  transition: height 150ms ease;
+}
+
+.dot[data-on] {
+  height: calc(var(--dot) * 2);
+  background: var(--wall-active);
+}

@@ -57,6 +57,7 @@ export { TileFrameContext } from './layout/tileFrame';
 export type { TileFrame } from './layout/tileFrame';
 export { everySize, tileSpan } from './layout/tileSize';
 export type { TileSize } from './layout/tileSize';
+export { PageDots } from './layout/PageDots';
 export { TileGrid } from './layout/TileGrid';
 export { Dock } from './layout/Dock';
 export type { DockItem } from './layout/Dock';

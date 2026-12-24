@@ -80,6 +80,12 @@ interface BoardPageProperties extends PageFrame {
   */
   startsArranging?: boolean;
   /**
+  The board fits its window: its rows share the room between the header and
+  the dock, and below the row floor it scrolls a whole row at a time. A page
+  turns this on once the layout report says it is no worse than without.
+  */
+  fits?: boolean;
+  /**
   A header of the page's own in place of the title bar, given the Arrange
   button to put in it: Today's clock.
   */
@@ -109,6 +115,7 @@ export function BoardPage({
   suggests,
   isFixed = false,
   startsArranging = false,
+  fits = false,
   grid,
   keeps,
   startsFrom,
@@ -183,6 +190,7 @@ export function BoardPage({
       ) : (
         <Board
           layout={layout}
+          fits={fits}
           isArranging={isArrangingNow}
           rows="fit"
           most={6}
