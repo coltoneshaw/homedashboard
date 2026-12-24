@@ -28,9 +28,13 @@ export function StarBank({ earned, target, reward }: StarBankProperties) {
   return (
     <Tile tone="sun" label="Family stars" h="100%">
       <Group gap="md" align="center" wrap="nowrap">
-        <Title order={1}>{earned.length}</Title>
+        <Title order={1} isHeading={false}>
+          {earned.length}
+        </Title>
         <Stack gap={0}>
-          <Title order={3}>stars</Title>
+          <Title order={3} isHeading={false}>
+            stars
+          </Title>
           <Text>{toGo === 0 ? `Enough for ${reward}` : `${toGo} more for ${reward}`}</Text>
         </Stack>
       </Group>

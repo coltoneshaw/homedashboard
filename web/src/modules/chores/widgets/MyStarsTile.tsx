@@ -20,8 +20,12 @@ function Headline({ person, stars }: ViewProperties) {
   return (
     <Stack gap={0}>
       <Group gap="sm" align="baseline" wrap="nowrap">
-        <Title order={1}>{stars}</Title>
-        <Title order={3}>★</Title>
+        <Title order={1} isHeading={false}>
+          {stars}
+        </Title>
+        <Title order={3} isHeading={false}>
+          ★
+        </Title>
         {person.place === undefined ? null : (
           <Text kind="strong">{`${ordinal(person.place)} this week`}</Text>
         )}
@@ -96,7 +100,9 @@ function JobsLeft({ person }: { person: ChorePerson }) {
   return (
     <Stack gap="xs">
       <Group gap="sm" align="baseline" wrap="nowrap">
-        <Title order={1}>{left}</Title>
+        <Title order={1} isHeading={false}>
+          {left}
+        </Title>
         <Text kind="strong">{left === 1 ? 'job left this week' : 'jobs left this week'}</Text>
       </Group>
       {left > 0 ? <Text>{`Up to ${person.leftStars} ★ to earn`}</Text> : null}
