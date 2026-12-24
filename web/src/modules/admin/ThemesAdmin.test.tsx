@@ -126,6 +126,11 @@ function customServer(
 
 const row = (name: string) => within(screen.getByRole('row', { name: new RegExp(`^${name}`) }));
 
+const buttonsOf = (theme: string) =>
+  row(theme)
+    .getAllByRole('button')
+    .map((button) => button.textContent);
+
 describe('ThemesAdmin', () => {
   it('says which theme is on and why, and shows another when asked', async () => {
     const server = themesServer();
@@ -147,6 +152,14 @@ describe('ThemesAdmin', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Follow the dates' }));
     expect(await screen.findByText('The wall is showing Everyday')).toBeVisible();
     expect(server.sent).toEqual(['show christmas', 'follow']);
+  });
+
+  it('keeps the buttons of a row in one order: Copy, then Dates, then Show now', async () => {
+    themesServer();
+    renderUi(<ThemesAdmin />, { surface: 'admin' });
+    await screen.findByText('The wall is showing Everyday');
+    expect(buttonsOf('Christmas')).toEqual(['Copy', 'Dates', 'Show now']);
+    expect(buttonsOf('Everyday')).toEqual(['Copy']);
   });
 
   it('sets when a theme runs by itself, and stops it', async () => {
