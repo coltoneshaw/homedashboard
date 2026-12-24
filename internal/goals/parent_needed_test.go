@@ -82,7 +82,7 @@ func TestGoalWritesSayParentNeededOnlyWhereAParentCouldStepIn(t *testing.T) {
 	}
 	hide := func(t *testing.T, g goals.MadeGoal) {
 		t.Helper()
-		w.forParents(t, goals.GoalThing(g.Goal.ID))
+		w.forParents(t, goals.GoalThing(g.Goal.SeriesID))
 	}
 	anyone := func(caller) bool { return true }
 	signedIn := func(c caller) bool { return c.name != "the bare wall" }

@@ -1845,8 +1845,9 @@ export interface GoalContainerRef {
 export interface Goal {
   id: number /* int64 */;
   /**
-   * SeriesID is the first goal of the run of goals this one repeats or
-   * replaced: what a tile is keyed by, and the goal's thing in Admin,
+   * SeriesID is the run of goals this one repeats or replaced, which has
+   * an id of its own (for a series that began before it did, the first
+   * goal's id): what a tile is keyed by, and the goal's thing in Admin,
    * Visibility.
    */
   seriesId: number /* int64 */;
