@@ -24,6 +24,8 @@ when its route is missing here.
 export const neverActive: ReadonlySet<string> = new Set([
   'GET /session',
   'GET /session/claim',
+  // A camera's picture, asked again every 10 seconds while it is on screen: a screen left looking at it is not someone using it.
+  'GET /house/cameras/{id}/snapshot',
   'GET /health',
   'GET /idle/photos',
   'GET /calendar/sounds',
