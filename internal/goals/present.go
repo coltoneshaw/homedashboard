@@ -65,10 +65,10 @@ func presentGoal(v *view, g *scoredGoal, o presentOpts) wire.Goal {
 	r := g.row
 	reads := readTracks(g, g.asOf != v.today)
 	out := wire.Goal{
-		ID: r.ID, SeriesID: g.place.SeriesID, ContainerID: r.ContainerID,
+		ID: r.ID, SeriesID: g.place.SeriesID,
 		ContainerPath: v.pathTo(r.ContainerID),
-		CreatedAt: r.CreatedAt.UTC().Format(time.RFC3339),
-		Title:     r.Title, ShortTitle: r.ShortTitle, TypeKey: r.TypeKey,
+		CreatedAt:     r.CreatedAt.UTC().Format(time.RFC3339),
+		Title:         r.Title, ShortTitle: r.ShortTitle, TypeKey: r.TypeKey,
 		Shape: r.Shape, Frame: r.Frame, Rhythm: r.Rhythm, Period: r.Period, Weekdays: r.Weekdays, Aggregate: r.Aggregate,
 		IsStepsOrdered: r.StepsOrdered,
 		Unit:           wire.GoalUnit{Kind: r.UnitKind, Label: r.UnitLabel, Decimals: r.Decimals, StepMilli: r.StepMilli.Reveal()},
@@ -78,6 +78,11 @@ func presentGoal(v *view, g *scoredGoal, o presentOpts) wire.Goal {
 		Tracks:   make([]wire.GoalTrack, 0, len(g.tracks)),
 		Drawings: drawingsOf(g),
 		Can:      wire.GoalCan{CanManage: canManage(v.who), CanLogByHand: canLogByHand(r, g.typ)},
+	}
+	// Its container is named only with a path: a reader who may not see the
+	// container is not told its id.
+	if len(out.ContainerPath) > 0 {
+		out.ContainerID = r.ContainerID
 	}
 	// A neighbor in the series is named only to a reader who may see it.
 	if r.ContinuesGoalID != nil && v.seenGoal(*r.ContinuesGoalID) {
@@ -107,13 +112,13 @@ func presentGoal(v *view, g *scoredGoal, o presentOpts) wire.Goal {
 // roleSupport is a person who backs a goal and has no number on it.
 const roleSupport = "support"
 
-// orderedPeople is the people on a goal in a role who are still on it, in
-// family order.
+// orderedPeople is the active people on a goal in a role who are still on
+// it, in family order.
 func orderedPeople(v *view, g *scoredGoal, role string) []int64 {
 	var out []int64
 	for i := range v.people {
 		p := &v.people[i]
-		if slices.ContainsFunc(g.people, func(gp goalPersonRow) bool {
+		if p.Active && slices.ContainsFunc(g.people, func(gp goalPersonRow) bool {
 			return gp.PersonID == p.ID && gp.Role == role && (gp.LeftOn.IsZero() || gp.LeftOn.After(g.asOf))
 		}) {
 			out = append(out, p.ID)
@@ -179,6 +184,9 @@ func presentDetail(v *view, g *scoredGoal, o presentOpts) wire.GoalDetail {
 		})
 	}
 	for _, p := range g.people {
+		if !isActive(v.people, p.PersonID) {
+			continue // a person who is not active is named on no read
+		}
 		out.People = append(out.People, wire.GoalPerson{PersonID: p.PersonID, Role: p.Role, Note: p.Note, LeftOn: optDate(p.LeftOn)})
 	}
 	for _, l := range v.links {

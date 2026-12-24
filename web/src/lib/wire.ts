@@ -1370,7 +1370,11 @@ export interface Goal {
    * Visibility.
    */
   seriesId: number /* int64 */;
-  containerId: number /* int64 */;
+  /**
+   * ContainerID is left out when the reader may not see the goal's
+   * container (its path is then empty).
+   */
+  containerId?: number /* int64 */;
   /**
    * ContainerPath is the containers from the top down to the goal's own,
    * starting below the nearest one the reader may not see.

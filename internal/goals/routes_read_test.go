@@ -308,6 +308,17 @@ func TestAGoalInAHiddenContainerHasNoPath(t *testing.T) {
 	if got := paths["Get outside"]; len(got) != 0 {
 		t.Errorf("a goal whose own container is hidden has the path %q, want none", got)
 	}
+	for _, g := range list.Goals {
+		if g.Title == "Get outside" && g.ContainerID != 0 {
+			t.Errorf("a goal whose own container is hidden names it: containerId %d", g.ContainerID)
+		}
+	}
+	if got := read[wire.Goal](t, w.env.AsPerson(t, w.fi.ID), fmt.Sprintf("/api/v1/goals/%d", shown.Goal.ID)); got.ContainerID != 0 {
+		t.Errorf("a kid is told the hidden container's id %d", got.ContainerID)
+	}
+	if got := read[wire.Goal](t, w.parent(t), fmt.Sprintf("/api/v1/goals/%d", shown.Goal.ID)); got.ContainerID != private.ID {
+		t.Errorf("a parent reads containerId %d, want %d", got.ContainerID, private.ID)
+	}
 	if got, want := paths["Walk the long loop"], []string{"Trails"}; !slices.Equal(got, want) {
 		t.Errorf("a goal below a hidden container has the path %q, want only what is below it: %q", got, want)
 	}

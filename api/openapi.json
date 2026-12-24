@@ -2372,7 +2372,6 @@
         "required": [
           "id",
           "seriesId",
-          "containerId",
           "containerPath",
           "createdAt",
           "title",
@@ -3197,7 +3196,6 @@
           "people",
           "id",
           "seriesId",
-          "containerId",
           "containerPath",
           "createdAt",
           "title",

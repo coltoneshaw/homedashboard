@@ -457,13 +457,15 @@ func (s *Service) listGoalContainers(ctx context.Context, in *containersInput) (
 	}
 	for i := range ordered {
 		c := &ordered[i]
+		// Asked before the state filter, so whether there is more for the
+		// parents does not follow the filter.
+		if !v.sight.Can(true, v.tree.containerChain(c.ID)...) {
+			continue
+		}
 		_, away := v.tree.PutAwayOn(c.ID)
 		switch {
 		case in.State == containersAll:
 		case in.State == containersPutAway && !away, in.State != containersPutAway && away:
-			continue
-		}
-		if !v.sight.Can(true, v.tree.containerChain(c.ID)...) {
 			continue
 		}
 		out.Containers = append(out.Containers, presentContainer(v, *c, h.rollup(c.ID)))
@@ -556,11 +558,12 @@ func (v *view) container(id int64) (containerRow, error) {
 // presentContainer is one container on the wire. Its path starts below the
 // nearest container the reader may not see, and its parent is left out
 // when that is the one above it, so it reads as a top container. Its depth
-// is its stored depth all the same.
+// is as the reader sees it, the length of its path, so a hidden container
+// above it is not given away.
 func presentContainer(v *view, c containerRow, rollup wire.GoalRollup) wire.GoalContainer {
 	path := v.pathTo(c.ID)
 	out := wire.GoalContainer{
-		ID: c.ID, Depth: c.Depth, Name: c.Name, Note: c.Note, Question: c.Question, NoteByID: c.NoteByID, NoteOn: optDate(c.NoteOn),
+		ID: c.ID, Depth: len(path), Name: c.Name, Note: c.Note, Question: c.Question, NoteByID: c.NoteByID, NoteOn: optDate(c.NoteOn),
 		SortOrder: c.SortOrder,
 		StartOn:   optDate(c.StartOn), EndOn: optDate(c.EndOn), PutAwayOn: optDate(c.PutAwayOn),
 		Path: path, Rollup: rollup,

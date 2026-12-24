@@ -99,6 +99,16 @@ func (s *Service) logEntry(ctx context.Context, goalID int64, in wire.GoalEntryL
 		return wire.GoalEntry{}, home.ErrForbidden
 	}
 	actor, _ := kit.Actor(ctx)
+	// Nobody logs for a person who is not active: the kit refuses one named,
+	// or whose number it is. Someone not in the family at all is refused
+	// below, as anyone the number is not for.
+	for _, named := range []*int64{in.PersonID, track.PersonID} {
+		if named != nil && slices.ContainsFunc(v.people, func(p store.Person) bool { return p.ID == *named }) {
+			if _, _, err := kit.DoneBy(ctx, s.deps.DB, *named); err != nil {
+				return wire.GoalEntry{}, err
+			}
+		}
+	}
 
 	person, err := entryPerson(g, track, in.PersonID, ids, actor)
 	if err != nil {

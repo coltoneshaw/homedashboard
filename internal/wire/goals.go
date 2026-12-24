@@ -231,8 +231,10 @@ type Goal struct {
 	// SeriesID is the first goal of the run of goals this one repeats or
 	// replaced: what a tile is keyed by, and the goal's thing in Admin,
 	// Visibility.
-	SeriesID    int64 `json:"seriesId"`
-	ContainerID int64 `json:"containerId"`
+	SeriesID int64 `json:"seriesId"`
+	// ContainerID is left out when the reader may not see the goal's
+	// container (its path is then empty).
+	ContainerID int64 `json:"containerId,omitempty"`
 	// ContainerPath is the containers from the top down to the goal's own,
 	// starting below the nearest one the reader may not see.
 	ContainerPath     []GoalContainerRef `json:"containerPath"`
