@@ -2,7 +2,7 @@ import { Box, Center, Group, Stack, UnstyledButton } from '@mantine/core';
 import { Link, useNavigate, useParams } from 'react-router';
 import { BoardPage, Page, useFamily } from '@/shared/board';
 import type { FamilyPerson, Placement } from '@/shared/board';
-import { Button, FacePicker, PersonAvatar, Text, Tile } from '@/shared/ds';
+import { Button, Callout, FacePicker, PersonAvatar, Text, Tile } from '@/shared/ds';
 
 /**
 What a grown-up's dashboard shows until it is arranged: their day and quick
@@ -97,9 +97,18 @@ modules as widgets that show whoever the board is for.
 export function PersonPage() {
   const navigate = useNavigate();
   const { personId } = useParams();
-  const { people } = useFamily();
-  const person = people.find((candidate) => String(candidate.id) === personId);
+  const { people, status } = useFamily();
 
+  // Until the family is named, nobody can be told they are not in it.
+  if (status === 'loading') return <Page>{null}</Page>;
+  if (status === 'failed') {
+    return (
+      <Page>
+        <Callout kind="error" title="Could not load the family" />
+      </Page>
+    );
+  }
+  const person = people.find((candidate) => String(candidate.id) === personId);
   if (!person) {
     return (
       <Page title="Nobody here by that name">

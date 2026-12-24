@@ -1,8 +1,10 @@
 import { defineSheet, defineWidget, fieldSettings, noSettings } from '@/shared/board';
+import { ComingTile, WaitingTile } from './LedgerTiles';
 import { BUDGET_SHEET, BudgetSheet, BudgetTile } from './LimitsTile';
 import {
   BudgetPreview,
   BudgetUsedPreview,
+  ComingPreview,
   DaysLeftPreview,
   KidBuysPreview,
   KidClimbPreview,
@@ -15,6 +17,7 @@ import {
   KidStreakPreview,
   SavingsPreview,
   SpendCalendarPreview,
+  WaitingPreview,
   WentPreview,
   YearPreview,
 } from './MoneyPreviews';
@@ -148,6 +151,41 @@ export const savingsWidget = defineWidget({
   emptyState: nothingSpent,
   Preview: SavingsPreview,
   Component: SavingsTile,
+});
+
+export const waitingWidget = defineWidget({
+  id: 'money.waiting',
+  isParentsOnly: true,
+  needs: BUDGET,
+  name: 'Waiting for a parent',
+  sizes: ['1x1', '2x1'],
+  parse: noSettings,
+  emptyState: {
+    'GET /money/review': () => ({
+      unapproved: 0,
+      uncategorized: 0,
+      app: '',
+      link: '',
+      linkLabel: '',
+      isMoreForParents: false,
+    }),
+  },
+  Preview: WaitingPreview,
+  Component: WaitingTile,
+});
+
+export const comingWidget = defineWidget({
+  id: 'money.coming',
+  isParentsOnly: true,
+  needs: BUDGET,
+  name: 'Coming up',
+  sizes: ['2x1', '2x2'],
+  parse: noSettings,
+  emptyState: {
+    'GET /money/coming': () => ({ until: '2026-12-14', items: [], isMoreForParents: false }),
+  },
+  Preview: ComingPreview,
+  Component: ComingTile,
 });
 
 // A kid's own Money screen. Each tile reads GET /money/kid, which the server
