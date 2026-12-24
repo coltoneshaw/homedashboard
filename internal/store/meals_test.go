@@ -71,7 +71,15 @@ func init() {
 }
 
 func init() {
-	registerRoundTrip("79_meal_prep_steps", func(ctx context.Context, t *testing.T, db *store.DB) {
+	registerRoundTrip("79_meal_recipe_servings_unknown", func(ctx context.Context, t *testing.T, db *store.DB) {
+		t.Helper()
+		foundationExec(ctx, t, db, `
+			INSERT INTO meal_recipes (title, servings, created_at, updated_at) VALUES ('Round trip no servings', NULL, $1, $1)`, foundationAt)
+	})
+}
+
+func init() {
+	registerRoundTrip("80_meal_prep_steps", func(ctx context.Context, t *testing.T, db *store.DB) {
 		t.Helper()
 		foundationExec(ctx, t, db, `
 			INSERT INTO meal_prep_steps (plan_id, text, do_on, at_time, person_id, done_at, done_by_id, created_at)

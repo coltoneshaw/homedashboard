@@ -63,6 +63,10 @@ type Board struct {
 	// any board, and a person their own page unless a parent has locked it.
 	// A screen offers arranging only when it is true.
 	CanArrange bool `json:"canArrange"`
+	// IsLocked is true on a person's page (me.<id>) a parent has locked, for
+	// every reader of it; false on any other board. A parent sets it with
+	// boardLocked on the person (PUT /people/{id}).
+	IsLocked bool `json:"isLocked"`
 	// SavedAt is when the arrangement was last saved, in UTC. Left out for a
 	// board nobody has arranged.
 	SavedAt string `json:"savedAt,omitempty" format:"date-time"`
