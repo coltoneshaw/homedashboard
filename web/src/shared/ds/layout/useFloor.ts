@@ -84,7 +84,10 @@ export function useFloor(
       // so the line never has to take a row back.
       const line =
         within.length < drawn.length ? pixels(getComputedStyle(list).rowGap) + lineHeight(list) : 0;
-      const isRoomy = canGrow || rows + line <= room + 1;
+      // A growing tile on a fitted board (data-grows) takes more rows for
+      // what it holds: the floor is what it asks for, so it is kept.
+      const isAsked = list.closest('[data-grows]') !== null;
+      const isRoomy = canGrow || isAsked || rows + line <= room + 1;
       floor.current = isRoomy ? { signature, rows, line } : { signature, rows: 0, line: 0 };
     }
     const { rows, line } =

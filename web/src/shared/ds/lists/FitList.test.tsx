@@ -276,6 +276,22 @@ describe('a list keeps a floor of whole rows', () => {
   });
 });
 
+// A growing tile on a fitted board takes more rows for what it holds: it reads
+// the floor to know how many, so a short room keeps the floor that asks.
+it('a growing tile on a fitted board keeps its floor in a short room', () => {
+  layout(50);
+  renderUi(
+    <div data-grows>
+      <FitList label="The list" noun="jobs" items={lists.jobs} keyOf={(item) => item}>
+        {(item) => <Text>{item}</Text>}
+      </FitList>
+    </div>,
+  );
+  const box = screen.getByRole('list', { name: 'The list' });
+  expect(box.style.minHeight).toBe(`${String(row)}px`);
+  expect(box.parentElement?.style.minHeight).toBe(`${String(row + line)}px`);
+});
+
 // A row that marks itself (ListRow) inside a list that marks its rows
 // (FitList) is one list item, not one inside another.
 describe('a ListRow is one list item wherever it is drawn', () => {
