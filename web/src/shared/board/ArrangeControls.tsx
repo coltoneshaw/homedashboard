@@ -52,7 +52,7 @@ export function MoveControls({ frame, name }: { frame: Frame; name: string }) {
           <IconButton
             kind="ghost"
             isTouchSized
-          isTouchSized
+            isTouchSized
             label={`Settings for ${name}`}
             onClick={(event) => {
               // The handle is inside the tile it belongs to: its place on the grid.
@@ -68,7 +68,7 @@ export function MoveControls({ frame, name }: { frame: Frame; name: string }) {
           <IconButton
             kind="ghost"
             isTouchSized
-          isTouchSized
+            isTouchSized
             label={`When ${name} shows`}
             onClick={(event) => {
               const box = event.currentTarget.closest('[data-sized]')?.getBoundingClientRect();
@@ -83,7 +83,7 @@ export function MoveControls({ frame, name }: { frame: Frame; name: string }) {
           <IconButton
             kind="ghost"
             isTouchSized
-          isTouchSized
+            isTouchSized
             label={`Take ${name} off this page`}
             onClick={frame.onRemove}
             icon={IconX}
