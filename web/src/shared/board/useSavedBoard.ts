@@ -56,7 +56,15 @@ export function useResetBoard(key: string) {
   return useChange('DELETE /boards/{key}', () => ({ path: { key } }), {
     after: () => {
       client.setQueryData(qk.dashboard.detail(key), (held: Board | undefined) =>
-        held ? { key: held.key, canArrange: held.canArrange, isLocked: held.isLocked, isArranged: false, items: [] } : held,
+        held
+          ? {
+              key: held.key,
+              canArrange: held.canArrange,
+              isLocked: held.isLocked,
+              isArranged: false,
+              items: [],
+            }
+          : held,
       );
     },
   });

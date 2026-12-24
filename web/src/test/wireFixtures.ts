@@ -600,7 +600,14 @@ export function integrationList(overrides: Partial<IntegrationList> = {}): Integ
 A board nobody has arranged, as the server answers for whoever asked.
 */
 export function board(overrides: Partial<Board> = {}): Board {
-  return { key: 'today', isArranged: false, canArrange: false, isLocked: false, items: [], ...overrides };
+  return {
+    key: 'today',
+    isArranged: false,
+    canArrange: false,
+    isLocked: false,
+    items: [],
+    ...overrides,
+  };
 }
 
 // ── Session and settings ────────────────────────────
