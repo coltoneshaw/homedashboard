@@ -57,7 +57,7 @@ function isShape(size: string): size is TileSize {
 /**
 A saved board as placements. A tile whose shape this build does not know is left off.
 */
-function placementsOf(items: readonly BoardItem[]): readonly Placement[] {
+export function placementsOf(items: readonly BoardItem[]): readonly Placement[] {
   const placements: Placement[] = [];
   for (const { id, widget, size, settings, schedule } of items) {
     if (isShape(size))

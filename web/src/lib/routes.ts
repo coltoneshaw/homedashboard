@@ -30,6 +30,7 @@ import type {
   ChoreTicks,
   ChoreTrip,
   ChoreTripInput,
+  ChoreTripWeek,
   ChoreTrips,
   ChoresBoard,
   ConnectionStateList,
@@ -209,6 +210,7 @@ export interface Routes {
   'DELETE /chores/ticks/{id}': { path: { id: number }; response: ChoreTickResult };
   'GET /chores/trips': { query?: { from?: string }; response: ChoreTrips };
   'POST /chores/trips': { body: ChoreTripInput; response: ChoreTrip };
+  'GET /chores/trips/week': { query?: { from?: string }; response: ChoreTripWeek };
   'DELETE /chores/trips/{id}': { path: { id: number }; response: void };
   'PUT /chores/trips/{id}': { path: { id: number }; body: ChoreTripInput; response: ChoreTrip };
   'GET /devices': { response: DeviceList };

@@ -2,6 +2,7 @@ package store
 
 import (
 	"context"
+	"errors"
 	"time"
 )
 
@@ -69,12 +70,16 @@ func scanBoardItem(row Row) (BoardItem, error) {
 // BoardGet returns a board's arrangement, or ErrNotFound for a board nobody
 // has arranged.
 func (db *DB) BoardGet(ctx context.Context, key string) (Board, error) {
-	b, err := QueryOne(ctx, db, "get board", scanBoardHead,
+	return boardGet(ctx, db, key)
+}
+
+func boardGet(ctx context.Context, q Querier, key string) (Board, error) {
+	b, err := QueryOne(ctx, q, "get board", scanBoardHead,
 		`SELECT updated_at, grid_across, grid_down, schedule FROM boards WHERE key = $1`, key)
 	if err != nil {
 		return Board{}, err
 	}
-	items, err := QueryAll(ctx, db, "list board items", scanBoardItem, `
+	items, err := QueryAll(ctx, q, "list board items", scanBoardItem, `
 		SELECT item_id, widget, cols, rows, settings, schedule
 		FROM board_items WHERE board_key = $1 ORDER BY position`, key)
 	if err != nil {
@@ -89,6 +94,56 @@ func (db *DB) BoardGet(ctx context.Context, key string) (Board, error) {
 // always shown). Two items with one id are a conflict; a schedule that
 // ValidateSchedules refuses is ErrBadSchedule.
 func (db *DB) BoardPut(ctx context.Context, key string, items []BoardItem, grid *BoardGrid, schedule *Schedule) (Board, error) {
+	b, _, err := db.BoardChange(ctx, key, func(*Board) (*Board, error) {
+		return &Board{Items: items, Grid: grid, Schedule: schedule}, nil
+	})
+	return b, err
+}
+
+// BoardChange reads a board and writes what change makes of it, in one
+// transaction that holds the board's lock, so two writers of one board take
+// turns and neither writes over what the other saved without having read
+// it. change is handed the stored board, or nil when nobody has arranged
+// it, and returns the arrangement to keep (its Items, Grid and Schedule),
+// or nil to forget the board. It answers the board as written and whether
+// it was kept; a schedule that ValidateSchedules refuses is ErrBadSchedule,
+// and an error from change is returned as it is.
+func (db *DB) BoardChange(ctx context.Context, key string, change func(stored *Board) (*Board, error)) (Board, bool, error) {
+	var out Board
+	kept := false
+	err := db.InTx(ctx, func(tx Tx) error {
+		if err := Exec(ctx, tx, "lock board", `SELECT pg_advisory_xact_lock(hashtext($1))`, "board:"+key); err != nil {
+			return err
+		}
+		var stored *Board
+		b, err := boardGet(ctx, tx, key)
+		switch {
+		case err == nil:
+			stored = &b
+		case !errors.Is(err, ErrNotFound):
+			return err
+		}
+		next, err := change(stored)
+		if err != nil {
+			return err
+		}
+		if next == nil {
+			if stored == nil {
+				return nil
+			}
+			return Exec(ctx, tx, "delete board", `DELETE FROM boards WHERE key = $1`, key)
+		}
+		out, err = db.boardPutTx(ctx, tx, key, next.Items, next.Grid, next.Schedule)
+		kept = err == nil
+		return err
+	})
+	if err != nil {
+		return Board{}, false, err
+	}
+	return out, kept, nil
+}
+
+func (db *DB) boardPutTx(ctx context.Context, tx Tx, key string, items []BoardItem, grid *BoardGrid, schedule *Schedule) (Board, error) {
 	if err := ValidateSchedules(schedule, items); err != nil {
 		return Board{}, err
 	}
@@ -104,38 +159,30 @@ func (db *DB) BoardPut(ctx context.Context, key string, items []BoardItem, grid 
 	if b.Items == nil {
 		b.Items = []BoardItem{}
 	}
-	err = db.InTx(ctx, func(tx Tx) error {
-		var err error
-		b.UpdatedAt, err = QueryOne(ctx, tx, "put board", Value[time.Time], `
-			INSERT INTO boards (key, updated_at, grid_across, grid_down, schedule) VALUES ($1, $2, $3, $4, $5)
-			ON CONFLICT (key) DO UPDATE SET updated_at = EXCLUDED.updated_at,
-				grid_across = EXCLUDED.grid_across, grid_down = EXCLUDED.grid_down,
-				schedule = EXCLUDED.schedule
-			RETURNING updated_at`, key, db.Now(), across, down, boardSched)
-		if err != nil {
-			return err
-		}
-		err = Exec(ctx, tx, "clear board items", `DELETE FROM board_items WHERE board_key = $1`, key)
-		if err != nil {
-			return err
-		}
-		for i, it := range items {
-			sched, err := encodeSchedule(it.Schedule)
-			if err != nil {
-				return err
-			}
-			err = Exec(ctx, tx, "put board item", `
-				INSERT INTO board_items (board_key, position, item_id, widget, cols, rows, settings, schedule)
-				VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`,
-				key, i, it.ID, it.Widget, it.Cols, it.Rows, it.Settings, sched)
-			if err != nil {
-				return err
-			}
-		}
-		return nil
-	})
+	b.UpdatedAt, err = QueryOne(ctx, tx, "put board", Value[time.Time], `
+		INSERT INTO boards (key, updated_at, grid_across, grid_down, schedule) VALUES ($1, $2, $3, $4, $5)
+		ON CONFLICT (key) DO UPDATE SET updated_at = EXCLUDED.updated_at,
+			grid_across = EXCLUDED.grid_across, grid_down = EXCLUDED.grid_down,
+			schedule = EXCLUDED.schedule
+		RETURNING updated_at`, key, db.Now(), across, down, boardSched)
 	if err != nil {
 		return Board{}, err
+	}
+	if err := Exec(ctx, tx, "clear board items", `DELETE FROM board_items WHERE board_key = $1`, key); err != nil {
+		return Board{}, err
+	}
+	for i, it := range items {
+		sched, err := encodeSchedule(it.Schedule)
+		if err != nil {
+			return Board{}, err
+		}
+		err = Exec(ctx, tx, "put board item", `
+			INSERT INTO board_items (board_key, position, item_id, widget, cols, rows, settings, schedule)
+			VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`,
+			key, i, it.ID, it.Widget, it.Cols, it.Rows, it.Settings, sched)
+		if err != nil {
+			return Board{}, err
+		}
 	}
 	return b, nil
 }

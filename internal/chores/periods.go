@@ -185,3 +185,24 @@ func weekCounts(jobs []job, ticks []tick, trips away, monday, through dates.Date
 	}
 	return out
 }
+
+// fallsOn says whether job j is due on day, for the Travel week: a daily job
+// every day, a weekly one on its due weekday (Sunday when it has none), a
+// monthly one on the last day of the month and a one-off on the day it is
+// due. A one-off with no day is on no day.
+func fallsOn(j *job, day dates.Date) bool {
+	switch j.Cadence {
+	case "weekly":
+		want := 7
+		if j.DueWeekday != nil {
+			want = *j.DueWeekday
+		}
+		return day.Weekday() == want
+	case "monthly":
+		return day == day.MonthEnd()
+	case "once":
+		return j.DueOn != nil && *j.DueOn == day
+	default:
+		return true
+	}
+}

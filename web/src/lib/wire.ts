@@ -726,6 +726,12 @@ export interface ChoresBoard {
    * this reader.
    */
   isMoreForParents: boolean;
+  /**
+   * DefaultStars is what a new weekly job is worth by the star rules today:
+   * the value a form starts from. The rules themselves are for parents; this
+   * number is not private.
+   */
+  defaultStars: number /* int */;
 }
 /**
  * ChoreTickInput is the request body for ticking a job.
@@ -836,6 +842,68 @@ export interface TodoTickInput {
    * person's page. A signed-in person may name only themselves.
    */
   personId?: number /* int64 */;
+}
+/**
+ * ChoreTripWeek is one week of who does what, after trips: the Travel page's
+ * week strip and who picks up extra.
+ */
+export interface ChoreTripWeek {
+  /**
+   * WeekStart is the Monday of the week, the day asked for snapped to it.
+   */
+  weekStart: string;
+  /**
+   * Days is Monday to Sunday.
+   */
+  days: ChoreTripDay[];
+  /**
+   * Extra is what each stand-in picks up over the week.
+   */
+  extra: ChoreExtra[];
+}
+/**
+ * ChoreTripDay is one day of the week.
+ */
+export interface ChoreTripDay {
+  day: string;
+  /**
+   * Away is the active people away that day; a trip for everyone lists them all.
+   */
+  away: number /* int64 */[];
+  /**
+   * Jobs are the jobs that fall on the day, in job order.
+   */
+  jobs: ChoreWeekJob[];
+}
+/**
+ * ChoreWeekJob is one job on one day.
+ */
+export interface ChoreWeekJob {
+  jobId: number /* int64 */;
+  title: string;
+  /**
+   * OwnerID is the job's owner; left out for a job up for grabs.
+   */
+  ownerId?: number /* int64 */;
+  /**
+   * DoerID is who does it that day after trips; left out when it is excused
+   * or a grab nobody has taken.
+   */
+  doerId?: number /* int64 */;
+  isExcused: boolean;
+  /**
+   * IsHandedOver is true when a trip handed it to DoerID.
+   */
+  isHandedOver: boolean;
+}
+/**
+ * ChoreExtra is the jobs a person does for someone who is away over a week,
+ * and the stars they earn.
+ */
+export interface ChoreExtra {
+  personId: number /* int64 */;
+  jobs: number /* int */;
+  stars: number /* int */;
 }
 
 //////////
@@ -2842,6 +2910,10 @@ export interface MealRecipeSummary {
    * the recipe has no picture.
    */
   photoUrl?: string;
+  /**
+   * PrepCount is how many get-ahead steps the recipe has.
+   */
+  prepCount: number /* int */;
 }
 /**
  * MealRecipeList is the answer from GET /api/v1/meals/recipes: the recipes
@@ -2941,6 +3013,13 @@ export interface MealPlanPrep {
   atTime?: string;
   personId?: number /* int64 */;
   doneAt?: string;
+  /**
+   * CanTick is whether this reader may tick the step: the who rule alone, the
+   * one PUT /todos/mealPrep/{id}/done applies. A locked screen is not part of
+   * it (the platform answers 423 to a change there), and a bare wall is true,
+   * because the tick then asks which of you.
+   */
+  canTick: boolean;
 }
 /**
  * GiveMealPrep is the body of PUT /api/v1/meals/prep/{id}/person. PersonID is
@@ -3156,6 +3235,15 @@ export interface Module {
  */
 export interface ModuleList {
   modules: Module[];
+  /**
+   * Widgets are the ids of every widget whoever asked may see a tile of,
+   * in module order: the same test GET /boards/{key} leaves tiles out by.
+   * A screen builds a board it has no arrangement for, and offers tiles,
+   * from this list. Every reader sees some widgets, so the server always
+   * sends it; omitempty only keeps it optional in wire.ts until the web
+   * reads it, and the web then makes it required (t511).
+   */
+  widgets?: string[];
 }
 /**
  * ModuleInput is the request body for PUT /api/v1/modules/{id}.

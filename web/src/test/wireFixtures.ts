@@ -1196,6 +1196,7 @@ export function choresBoard(overrides: Partial<ChoresBoard> = {}): ChoresBoard {
     grabs: [],
     days: [],
     isMoreForParents: false,
+    defaultStars: 1,
     ...overrides,
   };
 }
@@ -1860,7 +1861,7 @@ export function mealToBuy(overrides: Partial<MealToBuy> = {}): MealToBuy {
 One thing to do ahead of a dinner.
 */
 export function mealPlanPrep(overrides: Partial<MealPlanPrep> = {}): MealPlanPrep {
-  return { id: 1, text: 'Start', doOn: '2026-12-14', ...overrides };
+  return { id: 1, text: 'Start', doOn: '2026-12-14', canTick: true, ...overrides };
 }
 
 /**
@@ -1911,6 +1912,7 @@ export function mealRecipeSummary(overrides: Partial<MealRecipeSummary> = {}): M
     servings: 4,
     note: '',
     description: '',
+    prepCount: 0,
     ...overrides,
   };
 }
