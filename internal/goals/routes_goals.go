@@ -508,7 +508,7 @@ func (s *Service) changeGoal(ctx context.Context, id int64, in wire.GoalChange) 
 	// The row is read again inside the transaction and held, so two parents
 	// saving at once each change what the other left, and every column is
 	// written back from what is there now.
-	var movedWith []int64 // the rest of the series, when the goal moved
+	var moved bool // the goal's series moves to another container
 	err = s.deps.DB.InTx(ctx, func(tx store.Tx) error {
 		row, err := lockGoal(ctx, tx, id)
 		if err != nil {
@@ -519,6 +519,8 @@ func (s *Service) changeGoal(ctx context.Context, id int64, in wire.GoalChange) 
 			if _, ok := v.tree.Get(*in.ContainerID); !ok {
 				return kit.Invalid("The container to put this in does not exist.")
 			}
+			// Against the locked row, so two moves at once each record.
+			moved = row.ContainerID != *in.ContainerID
 			row.ContainerID = *in.ContainerID
 		}
 		if err := changePace(&row, in); err != nil {
@@ -535,13 +537,14 @@ func (s *Service) changeGoal(ctx context.Context, id int64, in wire.GoalChange) 
 			}
 		}
 		now := s.deps.Clock.Now()
-		if _, err := updateGoal(ctx, tx, row, now); err != nil {
-			return err
-		}
-		if in.ContainerID != nil {
-			if movedWith, err = moveSeries(ctx, tx, id, row.ContainerID, now); err != nil {
+		if moved {
+			// The series moves whole: its goals follow its row.
+			if err := moveSeries(ctx, tx, row.SeriesID, row.ContainerID); err != nil {
 				return err
 			}
+		}
+		if _, err := updateGoal(ctx, tx, row, now); err != nil {
+			return err
 		}
 		if err := changePeople(ctx, tx, row, in, v, now); err != nil {
 			return err
@@ -556,7 +559,7 @@ func (s *Service) changeGoal(ctx context.Context, id int64, in wire.GoalChange) 
 	if err != nil {
 		return wire.GoalDetail{}, fmt.Errorf("goals: change goal %d: %w", id, err)
 	}
-	if len(movedWith) > 0 {
+	if moved {
 		if err := kit.Record(ctx, s.deps, kit.Entry{
 			Module: moduleID, Kind: "move", Subject: g.row.Title,
 			Title: fmt.Sprintf("Moved the series of %q to another container", g.row.Title),

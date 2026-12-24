@@ -60,8 +60,11 @@ for (const size of sizes) {
     // The page's frame is behind the ask, dimmed, with none of Fi's money on it.
     await expect(page.getByRole('heading', { name: "Fi's money" })).toBeAttached();
     // On a phone the header folds its controls under More, so the link is there but hidden.
+    // The dock has a Today too: the page's own is the one in the header.
     await expect(
-      page.getByRole('link', { name: 'Back to everyone', includeHidden: true }),
+      page
+        .locator('[data-screen-header]')
+        .getByRole('link', { name: 'Today', includeHidden: true }),
     ).toBeAttached();
     await page.screenshot({
       path: info.outputPath(`kid-ask-${size.name}.png`),

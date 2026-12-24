@@ -28,8 +28,10 @@ func (s *Service) Things(ctx context.Context) ([]home.Thing, error) {
 	tree := newContainerTree(rows)
 	places := seriesOf(links)
 
-	// Each series once, named and placed by its newest goal. links come in
-	// id order, so a later goal of a series replaces an earlier one.
+	// Each series once, named by its newest goal and placed in its container.
+	// links come in id order, so a later goal of a series replaces an earlier
+	// one. Every goal of a series stands in the series' container (the schema
+	// holds it), so the newest goal's is the series' own.
 	newest := map[int64]goalLink{}
 	var order []int64
 	for _, l := range links {
