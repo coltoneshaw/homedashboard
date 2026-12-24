@@ -8,8 +8,8 @@ import { filmDetail } from '@/test/wireFixtures';
 import { moviesModule } from './module';
 
 const sheet = '/movies?sheet=movies.film&subject=101';
-const yesName = 'Yes, The Night Kite';
-const noName = 'Not this one, The Night Kite';
+const yesName = 'Yes to The Night Kite';
+const noName = 'Not this one for The Night Kite';
 
 const waiting = (canAnswer: boolean): FilmDetail =>
   filmDetail({ state: 'waiting', seerrStatus: 'pendingApproval', askedByName: 'Fi', canAnswer });
@@ -162,8 +162,8 @@ describe('answering from the waiting shelf', () => {
         },
       },
     });
-    const first = await screen.findByRole('button', { name: 'Yes, Spirited Away' });
-    expect(screen.queryByRole('button', { name: 'Yes, Ponyo' })).toBeNull();
+    const first = await screen.findByRole('button', { name: 'Yes to Spirited Away' });
+    expect(screen.queryByRole('button', { name: 'Yes to Ponyo' })).toBeNull();
     await userEvent.click(first);
     expect(await screen.findByText('Ponyo')).toBeVisible();
     expect(screen.queryByText('Spirited Away')).toBeNull();
@@ -192,8 +192,8 @@ describe('two answers in a row at a bare screen', () => {
         },
       },
     });
-    await userEvent.click(await screen.findByRole('button', { name: 'Yes, Spirited Away' }));
-    await userEvent.click(await screen.findByRole('button', { name: 'Yes, Ponyo' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Yes to Spirited Away' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Yes to Ponyo' }));
     expect(await screen.findByText('Nobody is waiting.')).toBeVisible();
     expect(posted).toEqual([301, 302]);
     expect(screen.queryByText('Could not answer')).toBeNull();

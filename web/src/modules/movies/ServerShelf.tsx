@@ -142,7 +142,7 @@ export function QueueRow({ film }: { film: Film }) {
           </Stack>
         </Group>
       </UnstyledButton>
-      <AnswerButtons film={film} size="sm" />
+      <AnswerButtons film={film} />
     </Stack>
   );
 }

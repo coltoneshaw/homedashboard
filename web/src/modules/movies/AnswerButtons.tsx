@@ -11,13 +11,7 @@ the server says no, its own sentence shows under the buttons as sent. Once the
 film has moved the buttons are gone and focus moves to a hidden note, so a
 keyboard or a screen reader is not dropped back on the page.
 */
-export function AnswerButtons({
-  film,
-  size = 'md',
-}: {
-  film: Pick<Film, 'id' | 'title' | 'canAnswer'>;
-  size?: 'sm' | 'md' | 'lg';
-}) {
+export function AnswerButtons({ film }: { film: Pick<Film, 'id' | 'title' | 'canAnswer'> }) {
   const { yes, no } = useAnswerFilm();
   const [didAnswer, setDidAnswer] = useState(false);
   if (!film.canAnswer) {
@@ -42,14 +36,15 @@ export function AnswerButtons({
   };
   return (
     <Stack gap="sm" align="flex-start">
-      <Group gap="sm">
+      <Group gap="md">
         <Button
           kind="family"
-          size={size}
-          aria-label={`Yes, ${film.title}`}
+          size="lg"
+          aria-label={`Yes to ${film.title}`}
           loading={yes.isPending}
           disabled={isBusy}
           onClick={() => {
+            no.reset();
             yes.mutate(film.id, answered);
           }}
         >
@@ -57,17 +52,19 @@ export function AnswerButtons({
         </Button>
         <Button
           kind="quiet"
-          size={size}
-          aria-label={`Not this one, ${film.title}`}
+          size="lg"
+          aria-label={`Not this one for ${film.title}`}
           loading={no.isPending}
           disabled={isBusy}
           onClick={() => {
+            yes.reset();
             no.mutate(film.id, answered);
           }}
         >
           Not this one
         </Button>
       </Group>
+      {isBusy ? <VisuallyHidden role="status">Sending.</VisuallyHidden> : null}
       {failure ? (
         <Callout kind="error" title="Could not answer">
           {failure.message}

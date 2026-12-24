@@ -77,7 +77,7 @@ function FilmBody({ film }: { film: FilmDetail }) {
             </Group>
           ) : null}
           <AskButton film={film} size="lg" />
-          <AnswerButtons film={film} size="lg" />
+          <AnswerButtons film={film} />
         </Stack>
       </Stack>
     </Flex>
