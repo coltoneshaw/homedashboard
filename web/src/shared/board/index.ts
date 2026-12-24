@@ -39,6 +39,7 @@ export { useClearNotice, useNoticeList, useRaiseNotice } from './useNotices';
 export { SheetHost } from './SheetHost';
 export { useOpenSheet } from './useOpenSheet';
 export { useNow } from './useNow';
+export { useIdle, useIdleSeconds } from './useIdle';
 export { ParentOnly } from './ParentOnly';
 export { ParentPlace, ShellRules } from './ParentPlace';
 export { resetIdle } from './idle/idleState';
