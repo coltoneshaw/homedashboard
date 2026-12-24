@@ -317,7 +317,7 @@ type Registry struct {
 // module's Integration carries, and a test holds the two lists equal. The
 // platform names no integration: it reads this.
 func StandIns() []home.StandIn {
-	return []home.StandIn{moneyynab.StandIn, calendar.StandIn, idle.StandIn, movies.StandIn, meals.StandIn, house.StandIn}
+	return []home.StandIn{moneyynab.StandIn, calendar.StandIn, fitness.StandIn, idle.StandIn, movies.StandIn, meals.StandIn, house.StandIn}
 }
 
 // New builds every module's services from deps and connects them: it fills
@@ -390,7 +390,7 @@ func New(deps home.Deps) *Registry {
 			// on the page or on that screen decides.
 			Pages:    []Page{{Path: "/money", Closed: true, KidName: "A child's own Money screen"}},
 			Services: []any{money.New(deps.For("money"))},
-			Widgets:  append(seenOn("/money", "money.used", "money.days", "money.budget", "money.spending", "money.went", "money.savings", "money.year"), open("money.kidGoal", "money.kidSpending", "money.kidStreak", "money.kidDays", "money.kidClimb", "money.kidKept", "money.kidFamily", "money.kidBuys", "money.kidLast")...),
+			Widgets:  append(seenOn("/money", "money.used", "money.days", "money.budget", "money.spending", "money.went", "money.savings", "money.year", "money.waiting", "money.coming"), open("money.kidGoal", "money.kidSpending", "money.kidStreak", "money.kidDays", "money.kidClimb", "money.kidKept", "money.kidFamily", "money.kidBuys", "money.kidLast")...),
 		},
 		{
 			ID: "me", Name: "People", About: "Each person's own page and to-dos.", Core: true,
