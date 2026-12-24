@@ -533,6 +533,23 @@
   font-size: 1.3vw;
 }
 
+/* A wall nobody is touching still says when it fell out of date: stacked above the hint, bottom right, where the clock never goes. */
+.stale {
+  position: absolute;
+  z-index: 2;
+  right: calc(var(--idle-gap) * 3);
+  bottom: calc(
+    var(--idle-gap) * 3 + 1.3vw * 1.6 + var(--mantine-spacing-xs) * 2 + var(--mantine-spacing-sm)
+  );
+  transform-origin: bottom right;
+}
+
+@media (min-width: 120em) {
+  .stale {
+    transform: scale(1.5);
+  }
+}
+
 /* No photos to show: the clock big, and a card beside it. */
 .plain {
   background: var(--mantine-color-body);

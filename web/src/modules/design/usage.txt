@@ -57,6 +57,9 @@
 ### Segments
 <Segments total={20} filled={12} label="Read 20 books" />
 
+### ValueBars
+<ValueBars values={[225, 230, 235, 240, 245]} label="Squat, last five" unit="pounds" />
+
 ### CountStrip
 <CountStrip
   label="Jobs this week"
@@ -78,6 +81,14 @@
 
 ### StepList
 <StepList steps={[{ id: 1, label: 'Pick a date', state: 'done' }, { id: 2, label: 'Book the hall', state: 'next' }]} label="Plan the party" limit={3} />
+
+### Form, colors and big choices
+{ kind: 'color', key: 'color', label: 'Color', swatches: personColours.map((one) => one.value), taken: [{ color: alex.color, name: 'Alex' }] }
+{ kind: 'select', key: 'kind', label: 'What it is', isBig: true, options: [{ value: 'wall', label: 'Wall or tablet', icon: IconDeviceDesktop }, { value: 'browser', label: 'Phone', icon: IconDeviceMobile }] }
+
+### Steps and FlowBar
+<Steps labels={['Code', 'Household', 'You']} at={1} />
+<FlowBar next="Next" onBack={back} onSkip={skip} onNext={next} />
 
 ### Ladder
 <Ladder steps={[{ label: '3 mi', height: 3, state: 'done' }]} label="Half marathon training" color={jo.color} />
@@ -226,6 +237,8 @@
 <IconButton kind="soft" icon={IconPencil} label="Edit Winnie" onClick={edit} />
 <IconButton kind="soft" icon={IconFilter} label="Only mine" isActive={isMine} onClick={flip} />
 <IconButton kind="soft-danger" icon={IconTrash} label="Remove Winnie" />
+<IconButton kind="float" icon={IconPencil} label="Settings for Dinner" />
+<IconButton kind="float-danger" icon={IconTrash} label="Remove Dinner" />
 
 ### TextLink
 <TextLink component={Link} to="/today">Back to the wall</TextLink>

@@ -232,7 +232,7 @@ describe('a touch while a sign-out is on its way', () => {
     await wait(0);
     expect(server.log.length).toBe(asked + 1);
     expect(idle()).not.toBeNull();
-    expect(screen.getByRole('status')).toHaveTextContent('Signing out. One moment.');
+    expect(screen.getByText('Signing out. One moment.')).toHaveAttribute('role', 'status');
     expect(server.peopleReads).toBe(reads);
   });
 
