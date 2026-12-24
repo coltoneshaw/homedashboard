@@ -111,7 +111,7 @@ func (db *DB) SettingsChange(ctx context.Context, change func(cur Settings) (Set
 		}
 		out, err = QueryOne(ctx, tx, "update settings", scanSettings, `
 			UPDATE household_settings
-			SET timezone = $1, reset_weekday = $2, dinner_time = $3, idle_seconds = $4, latitude_microdeg = $5, longitude_microdeg = $6, household_name = $7, onboarding_step = $8, updated_at = $9
+			SET timezone = $1, reset_weekday = $2, dinner_time = $3, idle_seconds = $4, latitude_microdeg = $5, longitude_microdeg = $6, household_name = $7, onboarding_step = CASE WHEN onboarding_step = 'done' THEN 'done' ELSE $8 END, updated_at = $9
 			WHERE id = 1
 			RETURNING `+settingsColumns,
 			p.Timezone, p.ResetWeekday, p.DinnerTime, p.IdleSeconds, toMicro(p.Latitude), toMicro(p.Longitude), p.HouseholdName, p.OnboardingStep, db.Now())
