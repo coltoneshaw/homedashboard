@@ -21,7 +21,7 @@ const syncNoticeSubject = "google_calendar"
 
 func adminNoticesUp(t *testing.T, ts *testServer) map[string]store.Notice {
 	t.Helper()
-	list, err := ts.DB.NoticeList(t.Context(), true)
+	list, err := ts.DB.NoticeList(t.Context(), store.ParentReader)
 	if err != nil {
 		t.Fatal(err)
 	}

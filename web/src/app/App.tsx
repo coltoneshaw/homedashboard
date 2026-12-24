@@ -64,7 +64,8 @@ function ModuleRoutes() {
   // the household's tabs before its claim code.
   if (!isOpenToAll && session.isPending) {
     return (
-      <Box mih="100vh" bg="var(--mantine-color-body)">
+      // Busy until the session answers: the layout guard waits on main:not([aria-busy]).
+      <Box component="main" aria-busy mih="100vh" bg="var(--mantine-color-body)">
         <Notice kind="waiting" title="Loading" />
       </Box>
     );

@@ -2,7 +2,7 @@ import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ModuleList, Session } from '@/lib/wire';
-import { renderUi, stubApi } from '@/test/renderUi';
+import { refuse, renderUi, stubApi } from '@/test/renderUi';
 import { board, moduleList, moneyBudget, moneyKid, personList, session } from '@/test/wireFixtures';
 import { App } from './App';
 
@@ -34,6 +34,7 @@ function server(who: () => Session, canSeeMoney: () => boolean) {
     'GET /themes': () => ({ active: 'everyday', shown: '', themes: [] }),
     'GET /notices': () => ({ notices: [] }),
     'GET /boards/{key}': () => board(),
+    'GET /made-boards': () => ({ boards: [] }),
     'GET /money/budget': () => moneyBudget(),
     'POST /session/pin': () => parent(),
     'DELETE /session/pin': () => new Response(null, { status: 204 }),
@@ -179,5 +180,37 @@ describe("a kid's own Money page in the whole app", () => {
     expect(await screen.findByText('A little behind')).toBeVisible();
     expect(asked.boards).toEqual(['money.kid.3']);
     expect(asked.budget).not.toHaveBeenCalled();
+  });
+});
+
+describe('one main landmark', () => {
+  beforeEach(() => {
+    localStorage.clear();
+  });
+
+  it.each([
+    ['a board page', '/today', { role: 'navigation', name: 'Screens' }],
+    ['Page not found', '/nowhere', { role: 'heading', name: 'Page not found' }],
+    ['a made board that is gone', '/boards/gone', { role: 'heading', name: 'Page not found' }],
+  ] as const)('is drawn once on %s', async (_name, route, drawn) => {
+    server(wall, () => false);
+    renderUi(<App />, { route });
+    expect(await screen.findByRole(drawn.role, { name: drawn.name })).toBeVisible();
+    await waitFor(() => {
+      expect(screen.getAllByRole('main')).toHaveLength(1);
+    });
+    // The dock is a navigation of its own, never the main region itself.
+    expect(screen.queryByRole('main', { name: 'Screens' })).toBeNull();
+  });
+
+  it('is drawn once on the claim screen', async () => {
+    stubApi({
+      'GET /session': () => session({ kind: 'none', authenticated: false }),
+      'POST /session/claim': () => refuse(429, 'Wait a moment.'),
+    });
+    renderUi(<App />, { route: '/today' });
+    await waitFor(() => {
+      expect(screen.getAllByRole('main')).toHaveLength(1);
+    });
   });
 });
