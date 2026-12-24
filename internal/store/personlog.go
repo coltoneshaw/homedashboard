@@ -82,13 +82,15 @@ func (db *DB) PersonLogList(ctx context.Context, personID, before int64, since t
 }
 
 // PersonLogSince reads a person's entries after an instant that someone other
-// than the person did: what is new to them. Newest first, at most limit.
-func (db *DB) PersonLogSince(ctx context.Context, personID int64, after time.Time, limit int) ([]PersonLogEntry, error) {
+// than the person did: what is new to them. Newest first, at most limit; a
+// before above 0 reads only entries older than that id, to read on.
+func (db *DB) PersonLogSince(ctx context.Context, personID, before int64, after time.Time, limit int) ([]PersonLogEntry, error) {
 	return QueryAll(ctx, db, "list new log", scanPersonLogEntry, `
 		SELECT `+personLogColumns+` FROM person_log_entries
 		WHERE person_id = $1 AND happened_at > $2 AND (actor_id IS NULL OR actor_id <> $1)
+		  AND ($4 = 0 OR id < $4)
 		ORDER BY id DESC
-		LIMIT $3`, personID, after, limit)
+		LIMIT $3`, personID, after, limit, before)
 }
 
 // PersonLogSeen says when a person last looked at their own log, and false when

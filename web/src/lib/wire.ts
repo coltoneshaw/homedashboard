@@ -3441,6 +3441,12 @@ export interface PersonLogEntry {
    * IsParents marks an entry only a parent is sent.
    */
   isParents: boolean;
+  /**
+   * IsNew is true when this entry is one of those that make hasNew true:
+   * the person reading their own log, an entry somebody else did, newer
+   * than they last looked. Always sent, and false for every other reader.
+   */
+  isNew: boolean;
 }
 /**
  * PersonLogLink names the thing an entry opens: its module and its id there.
@@ -3464,8 +3470,9 @@ export interface PersonLog {
    */
   more: boolean;
   /**
-   * HasNew says something happened since the person last looked. Only ever
-   * true for the person themselves.
+   * HasNew says something the person may see happened since they last
+   * looked, whether or not it is on this page: true when any such entry is
+   * isNew. Only ever true for the person themselves.
    */
   hasNew: boolean;
   /**
