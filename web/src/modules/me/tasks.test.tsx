@@ -30,6 +30,7 @@ interface Server {
   add?: (body: TaskInput) => Answer;
   change?: (pin: string | null) => Response | Task;
   remove?: (pin: string | null) => Response | undefined;
+  listed?: Todo[];
 }
 
 // Fi's list: a chore, and a task Alex gave her.
@@ -54,7 +55,7 @@ function sheetOf(personId: number): string {
   return `/me/${String(personId)}?sheet=me.todo&subject=${String(personId)}`;
 }
 
-function serve({ who, me, at = sheetOf(FI), add, change, remove }: Server): Sent {
+function serve({ who, me, at = sheetOf(FI), add, change, remove, listed }: Server): Sent {
   const sent: Sent = { added: [], changed: [], removed: [], taskReads: [] };
   const kept: TaskInput[] = [];
   renderModule(meModule, {
@@ -65,7 +66,7 @@ function serve({ who, me, at = sheetOf(FI), add, change, remove }: Server): Sent
     api: {
       'GET /todos': ({ query }) => {
         const personId = Number(new URLSearchParams(String(query)).get('personId'));
-        const items = listFor(personId, kept);
+        const items = listed ?? listFor(personId, kept);
         return todoList({ items, list: personTodoList({ left: items.length, today: items }) });
       },
       'PUT /todos/{source}/{id}/done': () => todoResult(),
@@ -345,4 +346,48 @@ describe("a person's whole list", () => {
       expect(sent.taskReads).toEqual(['personId=3']);
     },
   );
+});
+
+describe("a person's whole list, grouped by when it is due", () => {
+  it('says what the number counts, and sets the rows that are not counted apart', async () => {
+    serve({
+      who: 'parent',
+      me: 1,
+      at: '/cards',
+      listed: [
+        todo({ id: '1', title: 'Feed the dogs', personId: FI, due: 'today' }),
+        todo({ id: '2', title: 'Vacuum the stairs', personId: FI, due: 'later' }),
+        todo({ id: '3', title: 'Tidy the toy bins', personId: FI, due: 'month' }),
+        todo({ id: '4', title: 'Return the book', personId: FI, due: 'late', source: 'task' }),
+      ],
+    });
+    await userEvent.click(await screen.findByRole('button', { name: "Open Fi's list" }));
+    const dialog = await screen.findByRole('dialog', { name: 'Everything for Fi today' });
+    // The number is the server's (7 for Fi), not a count of the four rows listed.
+    expect(within(dialog).getByText('7 left today')).toBeVisible();
+    const sections = within(dialog).getAllByRole('region');
+    expect(sections.map((each) => each.getAttribute('aria-label'))).toEqual([
+      'Overdue',
+      'Today',
+      'This week',
+      'This month',
+    ]);
+    expect(
+      sections.map((each) => within(each).queryByText('Not counted in what is left') !== null),
+    ).toEqual([false, false, true, true]);
+    expect(within(sections[2] ?? dialog).getByRole('checkbox', { name: /Vacuum/ })).toBeVisible();
+  });
+
+  it('leaves out a group with no rows', async () => {
+    serve({
+      who: 'parent',
+      me: 1,
+      at: '/cards',
+      listed: [todo({ id: '1', title: 'Feed the dogs', personId: FI, due: 'today' })],
+    });
+    await userEvent.click(await screen.findByRole('button', { name: "Open Fi's list" }));
+    const dialog = await screen.findByRole('dialog', { name: 'Everything for Fi today' });
+    await within(dialog).findByRole('checkbox', { name: /Feed the dogs/ });
+    expect(within(dialog).getAllByRole('region')).toHaveLength(1);
+  });
 });
