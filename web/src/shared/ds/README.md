@@ -4,18 +4,18 @@ Everything a wall screen is drawn with. Screens import from `@/shared/ds` and
 nowhere deeper (lint-enforced), and every part is shown with its usage at
 `/design`.
 
-| Folder      | What is in it                                                                                                                                                                                                                                                                             |
-| ----------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `base/`     | `Button`, `Badge`, `Callout`, `Text`, `Title`, `Panel`: what every screen is built from                                                                                                                                                                                                   |
-| `theme/`    | Tokens, the Mantine theme, presets, the one `ThemedMantine` provider                                                                                                                                                                                                                      |
-| `layout/`   | `WallScreen`, `Tile`, `TileGrid`, `Sheet`, `WallHeader`, `PageBar`, `FlowBar` (Back, Skip and Next fixed at the foot of a flow), `Dock`, `SchemeToggle`, `Notice`, `ScrollList`                                                                                                           |
-| `people/`   | `PersonAvatar`, `PersonCard`, `FacePicker`, `PinPad`, `MoreForParents` (says one bit: there is more; a module passes it the flag its list answer carried)                                                                                                                                 |
-| `tasks/`    | `TickRow`, `TaskListBlock`                                                                                                                                                                                                                                                                |
-| `lists/`    | `FitList` (every list in a tile), `ListRow`, `RowList`, `CategoryBars`, `rowsForSize`, `countOf`                                                                                                                                                                                          |
-| `calendar/` | `DaySchedule` (a narrow column gets a taller hour and writes a title on two lines with its time), `WeekAgenda` (days wrap into as many columns as hold a whole word), `WeekAhead`, `ComingUp`, `WeekStrip`, `MonthGrid`, `SpendCalendar`                                                  |
-| `progress/` | `Steps` (a bar a step of a short flow, read as "Step 2 of 5"), `Segments`, `CountStrip`, `PaceBar`, `MarkRow` (done, missed, caught up, skipped, left out), `Ladder` (a `window` of steps), `Trend` (percentages, or real `values` with a `due` line), `StepList`, `Countdown`, `StarRow` |
-| `rewards/`  | `StarBank`, `RewardTile`, `SpinWheel`                                                                                                                                                                                                                                                     |
-| `meals/`    | `DinnerBlock`, `MealWeek`, `MealCard`, `DinnerMarks` (the row under a dinner: cook, time, to-dos; wraps whole items), `MealSheet`, `GroceryList`, `StockList`, `DinnerPicker`                                                                                                             |
+| Folder      | What is in it                                                                                                                                                                                                                            |
+| ----------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `base/`     | `Button`, `Badge`, `Callout`, `Text`, `Title`, `Panel`: what every screen is built from                                                                                                                                                  |
+| `theme/`    | Tokens, the Mantine theme, presets, the one `ThemedMantine` provider                                                                                                                                                                     |
+| `layout/`   | `WallScreen`, `Tile`, `TileGrid`, `Sheet`, `WallHeader`, `PageBar`, `Dock`, `SchemeToggle`, `Notice`, `ScrollList`                                                                                                                       |
+| `people/`   | `PersonAvatar`, `PersonCard`, `FacePicker`, `PinPad`, `MoreForParents` (says one bit: there is more; a module passes it the flag its list answer carried)                                                                                |
+| `tasks/`    | `TickRow`, `TaskListBlock`                                                                                                                                                                                                               |
+| `lists/`    | `FitList` (every list in a tile), `ListRow`, `RowList`, `CategoryBars`, `rowsForSize`, `countOf`                                                                                                                                         |
+| `calendar/` | `DaySchedule` (a narrow column gets a taller hour and writes a title on two lines with its time), `WeekAgenda` (days wrap into as many columns as hold a whole word), `WeekAhead`, `ComingUp`, `WeekStrip`, `MonthGrid`, `SpendCalendar` |
+| `progress/` | `Segments`, `CountStrip`, `PaceBar`, `MarkRow` (done, missed, caught up, skipped, left out), `Ladder` (a `window` of steps), `Trend` (percentages, or real `values` with a `due` line), `StepList`, `Countdown`, `StarRow`               |
+| `rewards/`  | `StarBank`, `RewardTile`, `SpinWheel`                                                                                                                                                                                                    |
+| `meals/`    | `DinnerBlock`, `MealWeek`, `MealCard`, `DinnerMarks` (the row under a dinner: cook, time, to-dos; wraps whole items), `MealSheet`, `GroceryList`, `StockList`, `DinnerPicker`                                                            |
 
 ## Rules
 
@@ -219,12 +219,7 @@ people, choices, amount, duration, sets and group. A date is `YYYY-MM-DD` and a 
 strings. A `select` takes a `description` line under its label and
 `isDisabled` for a choice that is shown and cannot be changed yet (the line
 says why); the form's `fieldErrors` put a sentence on a plain or a searchable
-`select` alike. A `color` with `swatches` takes `taken` (a color and the owner's
-name each): those swatches are dimmed, ringed, marked with the owner's initial
-and cannot be picked. A `select` with `isBig` is a few big presses, an `icon` on
-each option, one picked and marked with a check. A form in a flow sets `formId`
-and `isSubmittedFromBar`, and the `FlowBar` at the foot submits it with
-`form="<id>"`. While `isBusy` is set, Save and Cancel both wait. A new kind (one person, say) is four edits in
+`select` alike. While `isBusy` is set, Save and Cancel both wait. A new kind (one person, say) is four edits in
 `base/Form.tsx`, and every form on the wall and in Admin then has it:
 
 1. **A field type**: an interface with its `kind`, the `key` typed to the
@@ -341,6 +336,13 @@ a bounded height when the list is long. Required means at least one. It
 writes only values among its options, so a stored value no longer offered is
 dropped on the next change; with no options it says "Nothing to choose from
 yet." Searching within a long list is not built.
+
+A `color` with `swatches` takes `taken` (a color and the owner's name each): those
+swatches are dimmed, ringed, marked with the owner's initial and cannot be picked. A
+`select` with `isBig` is a few big presses, an `icon` on each option, one picked and
+marked with a check. A form in a flow sets `formId` and `isSubmittedFromBar`, and the
+`FlowBar` fixed at the foot (Back, Skip, Next) submits it with `form="<id>"`; `Steps`
+shows where the flow is ("Step 2 of 5") and is not a tab list.
 
 ## Adding a part
 
