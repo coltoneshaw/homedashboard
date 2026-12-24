@@ -13,7 +13,7 @@ export function useKidFrame(personId: number) {
     title: `${kid?.name ?? 'My'}'s money`,
     actions: (
       <Button component={Link} to="/today" kind="quiet" leftSection={<Icon of={IconArrowLeft} />}>
-        Back to everyone
+        Today
       </Button>
     ),
   };
