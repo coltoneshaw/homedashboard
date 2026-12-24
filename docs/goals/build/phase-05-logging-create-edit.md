@@ -52,7 +52,7 @@ Documents every step reads first: `CLAUDE.md`, [README.md](README.md), this file
 |---|---|
 | Tables, entries, revisions, the editing rules, the entry-edit record, skips, the write-transaction rules | [../architecture/02-model.md](../architecture/02-model.md) |
 | Skips, catch-up, edits and scoring an earlier day, thresholds | [../architecture/03-scoring.md](../architecture/03-scoring.md), sections 9, 11, 12, 13 |
-| The form, the log controls, the widget catalogue | [../architecture/05-widgets-and-boards.md](../architecture/05-widgets-and-boards.md), sections 4, 11, 12 |
+| The form, the log controls, the widget catalog | [../architecture/05-widgets-and-boards.md](../architecture/05-widgets-and-boards.md), sections 4, 11, 12 |
 | Who is here, whose name goes on an entry, who sees what | [../architecture/06-people-and-visibility.md](../architecture/06-people-and-visibility.md), sections 2, 3, 4, 7 |
 | Endpoints, wire types, events, settings, Admin, tests | [../architecture/07-backend-and-api.md](../architecture/07-backend-and-api.md), sections 4 to 7, 10 to 12, 15, 16 |
 | Platform parts P2, P3, S3 | [../architecture/08-shared-platform.md](../architecture/08-shared-platform.md) |
@@ -128,7 +128,7 @@ Sentences the phase's refusals use. The words are fixed here so server tests and
 | A container moved into itself | 409 | "A container cannot go inside itself." |
 | A delete of a container or goal that was used | 409 | "This has been used. Put it away instead." |
 | A move that shows more to the bare wall, without the acceptance flag | 409 | "Moving this shows it to everyone. Move it anyway?" |
-| A type that is not in the catalogue | 409 | "That kind of goal is not available right now." |
+| A type that is not in the catalog | 409 | "That kind of goal is not available right now." |
 | The catch-up switch on a goal that cannot use it | 422 | "Only an amount that adds up in a week or a month can be caught up." |
 | A tracking change that leaves entries with no owner to go to, with no choice sent | 422 | "Some entries belong to nobody on this goal. Say where they go." (followed by their count and nothing else) |
 | A change that needs a replacement | 422 | "That changes what kind of goal this is. Use \"Change what kind of goal this is\"." |
@@ -760,7 +760,7 @@ The whole Admin page is inside `ParentOnly`; a section adds no gate.
 
 **Done.**
 
-- `docs/catalogue.json` lists the sections `goals` and `containers` and no `year`; the catalogue test passes.
+- `docs/catalogue.json` lists the sections `goals` and `containers` and no `year`; the catalog test passes.
 - `make check` is green.
 
 ### P5.10 Exit: the phase proved

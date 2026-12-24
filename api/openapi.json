@@ -3096,6 +3096,10 @@
       "FitnessWorkout": {
         "additionalProperties": false,
         "properties": {
+          "countsTowardPlan": {
+            "description": "For an other session: whether it stands in for its day's planned session. Always false for a run or a lift.",
+            "type": "boolean"
+          },
           "day": {
             "description": "YYYY-MM-DD.",
             "type": "string"
@@ -3116,11 +3120,17 @@
           "kind": {
             "enum": [
               "run",
-              "lift"
+              "lift",
+              "other"
             ],
             "type": "string"
           },
           "liftCount": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "minutes": {
+            "description": "How long, for an other session.",
             "format": "int64",
             "type": "integer"
           },
@@ -3152,7 +3162,7 @@
             "type": "integer"
           },
           "title": {
-            "description": "What the person called it. Empty when they did not.",
+            "description": "What the person called it. Empty when they did not. For an other session, its name.",
             "type": "string"
           }
         },
@@ -3163,6 +3173,7 @@
           "kind",
           "title",
           "note",
+          "countsTowardPlan",
           "isFromStrava"
         ],
         "type": "object"
@@ -3205,6 +3216,10 @@
       "FitnessWorkoutEdit": {
         "additionalProperties": false,
         "properties": {
+          "countsTowardPlan": {
+            "description": "For an other session. Left out, off.",
+            "type": "boolean"
+          },
           "day": {
             "description": "YYYY-MM-DD, today or an earlier day.",
             "type": "string"
@@ -3224,6 +3239,13 @@
               "array",
               "null"
             ]
+          },
+          "minutes": {
+            "description": "For an other session.",
+            "format": "int64",
+            "maximum": 2880,
+            "minimum": 0,
+            "type": "integer"
           },
           "note": {
             "maxLength": 500,
@@ -3266,6 +3288,10 @@
       "FitnessWorkoutInput": {
         "additionalProperties": false,
         "properties": {
+          "countsTowardPlan": {
+            "description": "Only for an other session: it stands in for that day's planned session. Default false.",
+            "type": "boolean"
+          },
           "day": {
             "description": "YYYY-MM-DD, today or an earlier day.",
             "type": "string"
@@ -3279,7 +3305,8 @@
           "kind": {
             "enum": [
               "run",
-              "lift"
+              "lift",
+              "other"
             ],
             "type": "string"
           },
@@ -3292,6 +3319,13 @@
               "array",
               "null"
             ]
+          },
+          "minutes": {
+            "description": "How long, for an other session, which needs it. Nothing else has minutes.",
+            "format": "int64",
+            "maximum": 2880,
+            "minimum": 0,
+            "type": "integer"
           },
           "note": {
             "maxLength": 500,
@@ -3327,6 +3361,7 @@
             ]
           },
           "title": {
+            "description": "For an other session, its name, which it needs.",
             "maxLength": 60,
             "type": "string"
           }
@@ -10920,6 +10955,20 @@
           "enabled",
           "start",
           "end"
+        ],
+        "type": "object"
+      },
+      "SpeechSay": {
+        "additionalProperties": false,
+        "properties": {
+          "text": {
+            "maxLength": 160,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "text"
         ],
         "type": "object"
       },
@@ -24237,6 +24286,139 @@
           "me",
           "themes"
         ]
+      }
+    },
+    "/speech/say": {
+      "post": {
+        "description": "Needs an enrolled device, a signed-in person or a service token. A service token needs the write scope.\n\nAnswers the sentence as `audio/wav` (16-bit mono PCM), `Cache-Control: no-store`. It is a POST so the sentence is not in a URL or an access log. For an enrolled screen only: a wall, a kid or a parent signed in on one, a locked screen too (nothing is changed). A service token, and anyone signed in through the proxy on no enrolled screen, get 403. 404 when reading aloud is off or the service is not set up. 409 `speech_quiet` inside the wall's quiet hours for sounds. 429 `speech_busy` (six a minute for a screen, two at once) with `Retry-After`. 503 `speech_down` when the service does not answer. 422 for text that is empty once cleaned or over 160 characters. The sentence, a hash of it and the audio are never logged or stored; the server keeps the last 64 answers in memory for a day.",
+        "operationId": "say",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SpeechSay"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "audio/wav": {
+                "schema": {
+                  "contentMediaType": "application/octet-stream",
+                  "format": "binary",
+                  "type": "string"
+                }
+              }
+            },
+            "description": "The sentence, spoken",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Content-Type": {
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "X-Content-Type-Options": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "429": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          },
+          "503": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "security": [
+          {
+            "device": []
+          },
+          {
+            "sso": []
+          },
+          {
+            "serviceToken": []
+          }
+        ],
+        "summary": "Say a sentence aloud",
+        "tags": [
+          "Speech"
+        ],
+        "x-module": "speech"
       }
     },
     "/stars": {

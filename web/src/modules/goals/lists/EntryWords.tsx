@@ -1,3 +1,4 @@
+import { formatQuantity } from '@/lib/quantity';
 import type { Goal, GoalEntry } from '@/lib/wire';
 import { Figure } from '@/shared/ds';
 
@@ -12,7 +13,7 @@ export function EntryWords({ entry, goal }: { entry: GoalEntry; goal: Goal | und
   return (
     <>
       {sign}
-      <Figure value={(entry.valueMilli / 1000).toFixed(decimals)} />
+      <Figure value={formatQuantity(entry.valueMilli, decimals)} />
       {label === '' ? '' : ` ${label}`}
     </>
   );

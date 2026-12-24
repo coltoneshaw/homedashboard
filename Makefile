@@ -596,10 +596,18 @@ ui-bundle: ## Bundle the frontend without the type check (the gate has just run 
 # assets relatively: served from /admin/people that resolves to
 # /admin/assets/..., gets the shell back as text/html, and the page is blank
 # while answering 200.
-webui-check: ## Refuse a placeholder-only or relatively-referenced bundle
+#
+# The entry script must end with the whole mark (web/src/lib/wholeMark.ts),
+# which a build plugin adds (web/vite.config.ts). Without it every wall loads
+# itself again on each load and no wall ever updates itself, and every test
+# still passes: so the built file itself is read here.
+webui-check: ## Refuse a placeholder-only or relatively-referenced bundle, or an entry without its whole mark
 	@test -f $(WEBUI_DIR)/index.html || { echo "!! $(WEBUI_DIR) holds only the placeholder; run 'make ui-build'"; exit 1; }
 	@grep -q '"/assets/' $(WEBUI_DIR)/index.html || { echo "!! index.html has no absolute /assets/ reference; vite base must stay '/'"; exit 1; }
 	@test -f $(WEBUI_DIR)/.keep || { echo "!! $(WEBUI_DIR)/.keep is missing; web/public/.keep must exist"; exit 1; }
+	@entry=$$(grep -o '<script type="module"[^>]*src="/assets/[^"]*\.js"' $(WEBUI_DIR)/index.html | grep -o 'assets/[^"]*\.js' | head -n 1); \
+	  test -n "$$entry" || { echo "!! index.html names no module script under /assets/"; exit 1; }; \
+	  tail -c 200 "$(WEBUI_DIR)/$$entry" | tr -d '\n' | grep -q 'setAttribute("data-whole","");$$' || { echo "!! $$entry does not end with the whole mark (web/src/lib/wholeMark.ts)"; exit 1; }
 
 # ── Build ───────────────────────────────────────────
 GO_BUILD = CGO_ENABLED=0 go build -trimpath -ldflags "$(LDFLAGS)" -o bin/ ./cmd/...

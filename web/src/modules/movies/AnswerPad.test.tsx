@@ -107,7 +107,7 @@ describe("Yes, when the server wants a parent's PIN", () => {
   );
 
   it.each(asking)(
-    'at $at: Cancel sends nothing more, keeps the buttons and shows the first refusal',
+    'at $at: Cancel sends nothing more, keeps the buttons and says nothing',
     async ({ who }) => {
       const sent = lapsed(who);
       const pad = await press();
@@ -117,7 +117,7 @@ describe("Yes, when the server wants a parent's PIN", () => {
       });
       expect(sent).toEqual([null]);
       expect(screen.getByText('Waiting for a parent.')).toBeVisible();
-      expect(await screen.findByText('This needs a parent.')).toBeVisible();
+      expect(screen.queryByText('This needs a parent.')).toBeNull();
       expect(screen.getByRole('button', { name: yesName })).toBeEnabled();
     },
   );
@@ -177,7 +177,7 @@ describe('Yes, refused on its own words', () => {
     expect(screen.queryByRole('dialog', { name: "Parent's PIN" })).toBeNull();
   });
 
-  it("leaves a 423 to the platform's pad, and shows the sentence only after Cancel", async () => {
+  it("leaves a 423 to the platform's pad, and says nothing after Cancel", async () => {
     const locked = "This screen is locked. It needs a parent's PIN.";
     lapsed('parent', () => refuse(423, locked));
     await userEvent.click(await screen.findByRole('button', { name: yesName }));
@@ -187,7 +187,10 @@ describe('Yes, refused on its own words', () => {
     await within(pad).findByRole('button', { name: '4' });
     expect(screen.queryByText(locked)).toBeNull();
     await userEvent.click(cross(pad));
-    expect(await screen.findByText(locked)).toBeVisible();
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog', { name: "Parent's PIN" })).toBeNull();
+    });
+    expect(screen.queryByText(locked)).toBeNull();
     expect(screen.getByText('Waiting for a parent.')).toBeVisible();
   });
 });

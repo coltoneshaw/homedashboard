@@ -67,19 +67,22 @@ type workout struct {
 	TenthLifted    int64
 	Note           string
 	RegularID      *int64
+	// CountsTowardPlan is true only for an other session that stands in for
+	// its day's planned session.
+	CountsTowardPlan bool
 	// FromStrava is true only for a row read from Strava, whose day, title,
 	// distance and time Strava keeps: the one rule the wire flag and an
 	// edit's refusal share.
 	FromStrava bool
 }
 
-const workoutColumns = `w.id, w.person_id, w.day, w.kind, w.title, w.hundredth_miles, w.seconds, w.note, w.regular_id, w.source = 'strava',
+const workoutColumns = `w.id, w.person_id, w.day, w.kind, w.title, w.hundredth_miles, w.seconds, w.note, w.regular_id, w.source = 'strava', w.counts_toward_plan,
 	(SELECT COUNT(DISTINCT s.lift_order) FROM fitness_sets s WHERE s.workout_id = w.id),
 	(SELECT COALESCE(SUM(s.reps::bigint * s.tenth_lb), 0) FROM fitness_sets s WHERE s.workout_id = w.id)`
 
 func scanWorkout(row store.Row) (workout, error) {
 	var w workout
-	err := row.Scan(&w.ID, &w.PersonID, &w.Day, &w.Kind, &w.Title, &w.HundredthMiles, &w.Seconds, &w.Note, &w.RegularID, &w.FromStrava, &w.Lifts, &w.TenthLifted)
+	err := row.Scan(&w.ID, &w.PersonID, &w.Day, &w.Kind, &w.Title, &w.HundredthMiles, &w.Seconds, &w.Note, &w.RegularID, &w.FromStrava, &w.CountsTowardPlan, &w.Lifts, &w.TenthLifted)
 	return w, err
 }
 
@@ -110,6 +113,8 @@ type newWorkout struct {
 	Lifts          []lift
 	Note           string
 	RegularID      *int64
+	// CountsTowardPlan is for an other session only.
+	CountsTowardPlan bool
 	// Source is where it came from: sourceHand or sourceStrava. A Strava
 	// workout has its StravaID. Seeded marks sample content.
 	Source   string
@@ -152,11 +157,11 @@ var errTaken = errors.New("fitness: strava activity already kept")
 // answers, so the transaction goes on.
 func insertWorkout(ctx context.Context, q store.Querier, n newWorkout, at time.Time) (int64, error) {
 	id, err := store.QueryOne(ctx, q, "create fitness workout", store.Value[int64], `
-		INSERT INTO fitness_workouts (person_id, day, kind, title, hundredth_miles, seconds, created_at, source, strava_activity, seeded, note, regular_id)
-		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)
+		INSERT INTO fitness_workouts (person_id, day, kind, title, hundredth_miles, seconds, created_at, source, strava_activity, seeded, note, regular_id, counts_toward_plan)
+		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)
 		ON CONFLICT (strava_activity) WHERE strava_activity IS NOT NULL DO NOTHING
 		RETURNING id`,
-		n.PersonID, n.Day, n.Kind, n.Title, n.HundredthMiles, n.Seconds, at, n.Source, n.StravaID, n.Seeded, n.Note, n.RegularID)
+		n.PersonID, n.Day, n.Kind, n.Title, n.HundredthMiles, n.Seconds, at, n.Source, n.StravaID, n.Seeded, n.Note, n.RegularID, n.CountsTowardPlan)
 	if errors.Is(err, store.ErrNotFound) && n.StravaID != nil {
 		return 0, errTaken
 	}
@@ -209,8 +214,8 @@ func replaceWorkout(ctx context.Context, db *store.DB, id int64, n newWorkout, c
 			return err
 		}
 		if err := store.ExecOne(ctx, tx, fmt.Sprintf("edit fitness workout %d", id), `
-			UPDATE fitness_workouts SET day = $2, title = $3, note = $4, hundredth_miles = $5, seconds = $6, regular_id = $7 WHERE id = $1`,
-			id, n.Day, n.Title, n.Note, n.HundredthMiles, n.Seconds, n.RegularID); err != nil {
+			UPDATE fitness_workouts SET day = $2, title = $3, note = $4, hundredth_miles = $5, seconds = $6, regular_id = $7, counts_toward_plan = $8 WHERE id = $1`,
+			id, n.Day, n.Title, n.Note, n.HundredthMiles, n.Seconds, n.RegularID, n.CountsTowardPlan); err != nil {
 			return err
 		}
 		if err := store.Exec(ctx, tx, "clear fitness splits", `DELETE FROM fitness_splits WHERE workout_id = $1`, id); err != nil {

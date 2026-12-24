@@ -1177,7 +1177,7 @@ export interface FitnessWorkout {
   id: number /* int64 */;
   personId: number /* int64 */;
   day: string;
-  kind: 'run' | 'lift';
+  kind: 'run' | 'lift' | 'other';
   title: string;
   hundredthMiles?: number /* int */;
   seconds?: number /* int */;
@@ -1186,6 +1186,8 @@ export interface FitnessWorkout {
   tenthPoundsLifted?: number /* int64 */;
   note: string;
   regularId?: number /* int64 */;
+  minutes?: number /* int */;
+  countsTowardPlan: boolean;
   isFromStrava: boolean;
 }
 /**
@@ -1221,8 +1223,10 @@ export interface FitnessWorkoutDetail {
 export interface FitnessWorkoutInput {
   personId: number /* int64 */;
   day: string;
-  kind: 'run' | 'lift';
+  kind: 'run' | 'lift' | 'other';
   title?: string;
+  minutes?: number /* int */;
+  countsTowardPlan?: boolean;
   hundredthMiles?: number /* int */;
   seconds?: number /* int */;
   splits?: number /* int */[];
@@ -1240,6 +1244,8 @@ export interface FitnessWorkoutInput {
 export interface FitnessWorkoutEdit {
   day: string;
   title?: string;
+  minutes?: number /* int */;
+  countsTowardPlan?: boolean;
   hundredthMiles?: number /* int */;
   seconds?: number /* int */;
   splits?: number /* int */[];
@@ -5294,6 +5300,20 @@ export interface Sounds {
    */
   quietNow: boolean;
   calendars: SoundsFeed[];
+}
+
+//////////
+// source: speech.go
+
+/**
+ * SpeechSay is a sentence for the wall to say aloud. The answer is the audio.
+ */
+export interface SpeechSay {
+  /**
+   * Text is one sentence as the screen shows it, plain text. The server
+   * cleans it (no control characters, one line) and keeps it nowhere.
+   */
+  text: string;
 }
 
 //////////
