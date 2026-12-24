@@ -1,7 +1,7 @@
 import { IconBarbell } from '@tabler/icons-react';
 import { defineModule } from '@/shared/board';
 import { FitnessPage } from './FitnessPage';
-import { doneWidget, logWidget, peopleWidget, weekWidget } from './widgets';
+import { doneWidget, logWidget, peopleWidget, weekWidget, workoutSheet } from './widgets';
 
 /**
 Each parent's training week. The server half is in `internal/fitness`.
@@ -12,4 +12,5 @@ export const fitnessModule = defineModule({
   nav: { to: '/fitness', label: 'Fitness', icon: IconBarbell },
   routes: [{ path: '/fitness', Component: FitnessPage }],
   widgets: [doneWidget, weekWidget, logWidget, peopleWidget],
+  sheets: [workoutSheet],
 });

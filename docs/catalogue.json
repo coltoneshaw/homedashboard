@@ -757,7 +757,9 @@
           "notices": []
         }
       ],
-      "sheets": [],
+      "sheets": [
+        "fitness.workout"
+      ],
       "goalOffers": [],
       "goalTemplates": [],
       "hasMetrics": false,

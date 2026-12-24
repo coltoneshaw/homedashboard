@@ -1,5 +1,5 @@
 import type { FitnessWeek } from '@/lib/wire';
-import { defineWidget, noSettings, tileRead, useFamily } from '@/shared/board';
+import { defineSheet, defineWidget, noSettings, tileRead, useFamily } from '@/shared/board';
 import {
   DonePreview,
   DoneTile,
@@ -11,7 +11,9 @@ import {
   WeekTile,
 } from './FitnessTiles';
 import type { PersonSettings } from './FitnessTiles';
+import { WORKOUT_SHEET } from './sheetIds';
 import { useFitnessWeek, weekQuery } from './useFitnessWeek';
+import { WorkoutSheet } from './WorkoutSheet';
 
 export const DONE_TILE = 'fitness.done';
 export const WEEK_TILE = 'fitness.week';
@@ -104,3 +106,5 @@ export const peopleWidget = defineWidget({
   Preview: PeoplePreview,
   emptyState,
 });
+
+export const workoutSheet = defineSheet({ id: WORKOUT_SHEET, Component: WorkoutSheet });
