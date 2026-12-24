@@ -20,6 +20,7 @@ import { pick } from '../internal/pick';
 import { afterFonts } from './afterFonts';
 import classes from './Tile.module.css';
 import headingClasses from './TileLabel.module.css';
+import { TilePlaceContext } from './fittedSize';
 import { TileFrameContext } from './tileFrame';
 import { tileSpan } from './tileSize';
 import type { TileSize } from './tileSize';
@@ -272,6 +273,8 @@ export function Tile({
   children,
 }: TileProperties) {
   const frame = use(TileFrameContext);
+  // Its place on a fitted board, written on its box for the grid (TileGrid).
+  const place = use(TilePlaceContext);
   const { body, isOver } = useOverflow(frame !== undefined);
   const { header, hint: roomyHint } = useHintRoom(hint);
   const isLabelAlone = useIsLabelAlone(header);
@@ -417,7 +420,13 @@ export function Tile({
       disabled={count <= 0}
       className={pick(classes, 'tile')}
       h={h}
-      mod={{ tile: true, sized: size !== undefined, grows: isGrowing, unscheduled: isOff }}
+      mod={{
+        tile: true,
+        sized: size !== undefined,
+        grows: isGrowing,
+        unscheduled: isOff,
+        place: place === undefined ? undefined : String(place),
+      }}
       {...(isGrowing ? { mih: 'min-content' } : {})}
       {...(size
         ? {

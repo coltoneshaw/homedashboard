@@ -1839,8 +1839,9 @@ export interface GoalContainerRef {
 export interface Goal {
   id: number /* int64 */;
   /**
-   * SeriesID is the first goal of the run of goals this one repeats or
-   * replaced: what a tile is keyed by, and the goal's thing in Admin,
+   * SeriesID is the run of goals this one repeats or replaced, which has
+   * an id of its own (for a series that began before it did, the first
+   * goal's id): what a tile is keyed by, and the goal's thing in Admin,
    * Visibility.
    */
   seriesId: number /* int64 */;
@@ -5293,6 +5294,20 @@ export interface Sounds {
    */
   quietNow: boolean;
   calendars: SoundsFeed[];
+}
+
+//////////
+// source: speech.go
+
+/**
+ * SpeechSay is a sentence for the wall to say aloud. The answer is the audio.
+ */
+export interface SpeechSay {
+  /**
+   * Text is one sentence as the screen shows it, plain text. The server
+   * cleans it (no control characters, one line) and keeps it nowhere.
+   */
+  text: string;
 }
 
 //////////

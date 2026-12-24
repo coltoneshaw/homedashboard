@@ -1,17 +1,9 @@
-import {
-  Checkbox,
-  Group,
-  NumberInput,
-  SegmentedControl,
-  SimpleGrid,
-  Stack,
-  TextInput,
-} from '@mantine/core';
+import { Checkbox, Group, SegmentedControl, SimpleGrid, Stack, TextInput } from '@mantine/core';
 import { useMediaQuery } from '@mantine/hooks';
 import { useState } from 'react';
 import { Page } from '@/shared/board';
 import { QueryState } from '@/shared/ui/QueryState';
-import { Button, Callout, pick, StockList, Tile } from '@/shared/ds';
+import { Button, Callout, NumberField, pick, StockList, Tile } from '@/shared/ds';
 import classes from './StockPage.module.css';
 import { places, useStock, useStockActions } from './useStock';
 
@@ -71,13 +63,12 @@ export function StockPage() {
                 if (chosen) setPlace(chosen);
               }}
             />
-            <NumberInput
+            <NumberField
               label="How many"
               min={1}
               max={999}
               allowDecimal={false}
               w="7em"
-              classNames={{ input: pick(classes, 'touch') }}
               value={count}
               onChange={setCount}
             />

@@ -110,4 +110,33 @@ describe('useStaleFor', () => {
     await pass(30);
     expect(view.result.current).toBeUndefined();
   });
+
+  it('stops counting a failing read once nothing asks for it', async () => {
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const observer = new QueryObserver(client, {
+      queryKey: ['tiles'],
+      queryFn: () => {
+        throw new ApiError(503, 'Unavailable');
+      },
+      refetchInterval: 10 * SECOND,
+    });
+    watching.push(observer.subscribe(() => undefined));
+    const wrapper = ({ children }: { children: ReactNode }) => (
+      <QueryClientProvider client={client}>{children}</QueryClientProvider>
+    );
+    const view = renderHook(() => useStaleFor(), { wrapper });
+    await pass(90);
+    expect(view.result.current).toBeGreaterThanOrEqual(60 * SECOND);
+    act(() => {
+      observer.setOptions({
+        queryKey: ['tiles'],
+        queryFn: () => {
+          throw new ApiError(503, 'Unavailable');
+        },
+        enabled: false,
+      });
+    });
+    await pass(10);
+    expect(view.result.current).toBeUndefined();
+  });
 });

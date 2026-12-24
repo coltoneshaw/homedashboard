@@ -47,7 +47,7 @@ describe('KidMoneyGate', () => {
     expect(kidMoney).not.toHaveBeenCalled();
     // The page's frame is behind the ask, with none of the kid's tiles in it.
     expect(screen.getByRole('heading', { name: "Fi's money" })).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'Back to everyone' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Today' })).toBeInTheDocument();
     expect(screen.queryByText('A little behind')).toBeNull();
     await tap('1234');
     // The right PIN makes the session the kid's; the page shows their tiles
@@ -149,7 +149,7 @@ describe('KidMoneyGate', () => {
       expect(screen.queryByText('Not shown here')).toBeNull();
       expect(screen.queryByText('A little behind')).toBeNull();
       expect(screen.queryByText('This did not load')).toBeNull();
-      expect(screen.getByRole('link', { name: 'Back to everyone' })).toBeVisible();
+      expect(screen.getByRole('link', { name: 'Today' })).toBeVisible();
     }
   });
 

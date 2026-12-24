@@ -39,6 +39,7 @@ type Runtime struct {
 	access  map[int64]held
 	watched map[string]time.Time
 	busy    map[string]bool
+	missed  map[string]int
 	locks   map[int64]*sync.Mutex
 	rotated map[int64]rotation
 }
@@ -68,7 +69,7 @@ func ShortTimeout(t testing.TB, d time.Duration) Option {
 func NewRuntime(version, sealKey string, opts ...Option) (*Runtime, error) {
 	r := &Runtime{
 		client: NewClient(version),
-		access: map[int64]held{}, watched: map[string]time.Time{}, busy: map[string]bool{},
+		access: map[int64]held{}, watched: map[string]time.Time{}, busy: map[string]bool{}, missed: map[string]int{},
 		locks: map[int64]*sync.Mutex{}, rotated: map[int64]rotation{},
 	}
 	for _, opt := range opts {
@@ -255,6 +256,32 @@ func (r *Runtime) End(key string) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	delete(r.busy, key)
+}
+
+// LockMissed counts one more run of an integration that could not start
+// because the database refused it a connection for its lock, and returns how
+// many have missed in a row. Another copy holding the lock is not a miss.
+func (r *Runtime) LockMissed(key string) int {
+	if r == nil {
+		return 0
+	}
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	r.missed[key]++
+	return r.missed[key]
+}
+
+// LockAnswered ends the count: the database answered, whoever holds the
+// lock. It returns how many runs had missed in a row.
+func (r *Runtime) LockAnswered(key string) int {
+	if r == nil {
+		return 0
+	}
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	n := r.missed[key]
+	delete(r.missed, key)
+	return n
 }
 
 // LockAccount takes one account's refresh lock and returns the way to give

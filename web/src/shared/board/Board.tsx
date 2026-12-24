@@ -1,10 +1,19 @@
 import { UnstyledButton, VisuallyHidden } from '@mantine/core';
-import { useEffect, useId, useRef, useState } from 'react';
+import { use, useEffect, useId, useRef, useState } from 'react';
 import type { ComponentProps, KeyboardEvent } from 'react';
 import { useNavigate } from 'react-router';
 import type { Day } from '@/lib/dates';
-import { Button, Notice, Tile, TileFrameContext, TileGrid, pick, tileSpan } from '@/shared/ds';
-import type { TileFrame } from '@/shared/ds';
+import {
+  Button,
+  FittedSizeContext,
+  Notice,
+  Tile,
+  TileFrameContext,
+  TileGrid,
+  pick,
+  tileSpan,
+} from '@/shared/ds';
+import type { Offer, TileFrame } from '@/shared/ds';
 import { AddSquare } from './AddSquare';
 import { TileControls } from './ArrangeControls';
 import { BoardPages } from './BoardPages';
@@ -17,6 +26,7 @@ import { FrameContext, framedSubject, subjectOf } from './frame';
 import { offeredOn } from './offers';
 import { useNotices } from './useNotices';
 import type { BoardSubject, Frame, TileBox } from './frame';
+import { fitOffers } from './fitOffers';
 import { useRegistry } from './registry';
 import { isOn, scheduleWords, shownAt } from './schedule';
 import { ScheduleDialog } from './ScheduleDialog';
@@ -131,6 +141,9 @@ function Slot({
 }) {
   const choices = widget.useChoices();
   const notices = useNotices();
+  // A fitted board may draw the tile at a smaller size it offers (TileGrid).
+  const size = use(FittedSizeContext) ?? frame.placement.size;
+  const placement = size === frame.placement.size ? frame.placement : { ...frame.placement, size };
   // A tile that can be repeated is named by the board, not by what it shows.
   if (!widget.isRepeatable && choices.every((choice) => choice.id !== frame.placement.id))
     return null;
@@ -146,7 +159,7 @@ function Slot({
   }
   const { schedule } = frame.placement;
   const place: TileFrame = {
-    size: frame.placement.size,
+    size,
     // While arranging, a tile with times says them, and one that is off stays on the page.
     ...(frame.isArranging &&
       schedule && {
@@ -165,9 +178,16 @@ function Slot({
   };
   return (
     <FrameContext value={frame}>
-      <TileFrameContext value={place}>{widget.render(frame.placement)}</TileFrameContext>
+      <TileFrameContext value={place}>{widget.render(placement)}</TileFrameContext>
     </FrameContext>
   );
+}
+
+/**
+The grid's offers, when there are any.
+*/
+function withOffers(offers: Offer[] | undefined): { offers?: Offer[] } {
+  return offers ? { offers } : {};
 }
 
 /**
@@ -445,6 +465,15 @@ export function Board({
               sizes: shown
                 .filter((placement) => isHeld || registry.widget(placement.widget))
                 .map((placement) => placement.size),
+              // Only the board's own defaults are fitted to the page (fitOffers).
+              ...withOffers(
+                fitOffers({
+                  shown,
+                  widget: registry.widget,
+                  isArranged: layout.isArranged,
+                  isHeld,
+                }),
+              ),
             })}
       >
         {shown.map((placement) => {

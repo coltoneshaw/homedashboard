@@ -2,6 +2,7 @@ import { useLocation, useNavigate } from 'react-router';
 import { useState } from 'react';
 import {
   OffBoard,
+  useCanOpen,
   useFamily,
   useNow,
   useOpenSheet,
@@ -22,6 +23,7 @@ import {
 import { GroceryAdder } from './GroceryAdder';
 import { groceryDetail } from './groceryWords';
 import { DINNER_SHEET, WEEK_SHEET } from './mealsBoard';
+import { useShownWeek } from './useShownWeek';
 import { dinnerOf } from './planDays';
 import { PlanPicker } from './PlanPicker';
 import {
@@ -43,7 +45,9 @@ export function DinnerCardsTile() {
   const { open } = useOpenSheet();
   const { today } = useNow();
   const { people } = useFamily();
-  const plan = usePlan(today);
+  // The week the page shows: this one, or one it was stepped to.
+  const shown = useShownWeek();
+  const plan = usePlan(shown.monday);
   const canPlan = useShouldShowParentButtons();
   const prep = usePrep();
   const [planning, setPlanning] = useState<Day>();
@@ -61,9 +65,12 @@ export function DinnerCardsTile() {
           {(days) => (
             <DayCards
               label="The week's dinners"
-              keep={days.findIndex((day) => day.date === today)}
+              keep={Math.max(
+                0,
+                days.findIndex((day) => day.date === today),
+              )}
               onMore={() => {
-                open(WEEK_SHEET, today);
+                open(WEEK_SHEET, shown.monday);
               }}
             >
               {days.map((day) => {
@@ -123,6 +130,7 @@ export function GroceriesTile() {
   const groceries = useGroceries();
   const { today } = useNow();
   const navigate = useNavigate();
+  const canOpen = useCanOpen('/meals');
   const isParent = useShouldShowParentButtons();
   const tick = useTickGrocery();
   const untick = useUntickGrocery();
@@ -156,9 +164,11 @@ export function GroceriesTile() {
               canRemove: item.canRemove,
             }))}
             isScrolling={isHere}
-            onOpen={() => {
-              void navigate('/meals#groceries');
-            }}
+            {...(canOpen && {
+              onOpen: () => {
+                void navigate('/meals#groceries');
+              },
+            })}
             onToggle={(id, isGot) => {
               change(isGot ? tick : untick, id);
             }}
@@ -208,6 +218,7 @@ export function StockTile() {
   const stock = useStock();
   const { add, use, failure } = useStockActions();
   const navigate = useNavigate();
+  const canOpen = useCanOpen('/stock');
   const isHere = useLocation().pathname === '/meals';
   return (
     <>
@@ -223,9 +234,11 @@ export function StockTile() {
             onAdd={(name) => {
               add({ name, isMeal: true });
             }}
-            onOpen={() => {
-              void navigate('/stock');
-            }}
+            {...(canOpen && {
+              onOpen: () => {
+                void navigate('/stock');
+              },
+            })}
           />
         )}
       </QueryState>

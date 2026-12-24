@@ -1,10 +1,13 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
+import type { TileSize } from '@/shared/ds';
+import { Page, defineModule } from '@/shared/board';
 import type { Film, Friday, FridayInput } from '@/lib/wire';
 import { renderModule } from '@/test/renderModule';
 import { refuse } from '@/test/stubApi';
 import { filmDetail, session } from '@/test/wireFixtures';
+import { FridayTile } from './FridayTile';
 import { moviesModule } from './module';
 
 const user = userEvent.setup({ delay: null });
@@ -90,6 +93,56 @@ describe('the Friday tile', () => {
   it('says so in the server sentence when it cannot be read', async () => {
     mount(() => refuse(500, 'Movies is not answering.'));
     expect(await screen.findByText('Movies is not answering.')).toBeVisible();
+  });
+});
+
+/**
+The tile alone at one size, on a page of its own.
+*/
+function atSize(size: TileSize) {
+  const host = defineModule({
+    id: 'tilehost',
+    name: 'Host',
+    routes: [
+      {
+        path: '/host',
+        Component: () => (
+          <Page title="Host">
+            <FridayTile size={size} />
+          </Page>
+        ),
+      },
+    ],
+  });
+  renderModule(host, {
+    at: '/host',
+    beside: [moviesModule],
+    who: 'parent',
+    api: {
+      'GET /movies/friday': () => ({
+        on: '2026-12-25',
+        isPicked: true,
+        film: filmDetail({ title: 'A Very Long Film Title That Goes On Past Two Lines' }),
+        pickedBy: 1,
+      }),
+    },
+  });
+}
+
+describe('the Friday tile at each size', () => {
+  it.each<{ size: TileSize; level: number; isPickerNamed: boolean }>([
+    // One row high: the poster takes the height, the title clamps beside it,
+    // and who picked it drops.
+    { size: '2x1', level: 3, isPickerNamed: false },
+    { size: '2x2', level: 2, isPickerNamed: true },
+    { size: '1x2', level: 2, isPickerNamed: true },
+  ])('at $size', async ({ size, level, isPickerNamed }) => {
+    atSize(size);
+    const title = 'A Very Long Film Title That Goes On Past Two Lines';
+    expect(await screen.findByRole('heading', { level, name: title })).toBeVisible();
+    expect(screen.getByRole('button', { name: `Open ${title}` })).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Change the film' })).toBeVisible();
+    expect(screen.queryByText(/picked it$/u) !== null).toBe(isPickerNamed);
   });
 });
 

@@ -4,11 +4,13 @@ import (
 	"fmt"
 	"net/http"
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/coltoneshaw/homedashboard/internal/apitest"
 	"github.com/coltoneshaw/homedashboard/internal/dates"
 	"github.com/coltoneshaw/homedashboard/internal/goals"
+	"github.com/coltoneshaw/homedashboard/internal/store"
 	"github.com/coltoneshaw/homedashboard/internal/wire"
 )
 
@@ -85,38 +87,63 @@ func TestAMoveCarriesTheWholeSeries(t *testing.T) {
 	}
 }
 
-// A series split before a move carried it whole (a goal moved by hand) is
-// still placed by its newest goal: Admin lists it there and the log judges
-// its lines by that container. Goals cannot choose the safer of two
-// containers for it, because Things has no reader, so this is the old rule
-// kept, and a move of either goal brings the series together again.
-func TestASeriesSplitBeforeIsPlacedByItsNewestGoalUntilMoved(t *testing.T) {
+// The schema holds a series in one container: a goal cannot be set in a
+// container its series does not stand in, and moving the series row carries
+// its goals along.
+func TestTheSchemaRefusesASplitSeries(t *testing.T) {
 	t.Parallel()
 	jan := dates.New(2027, 1, 1)
 	w := newWorld(t, march10)
 	open := goals.AContainer(t, w.db, goals.Named("Open"), goals.SortedAt(1))
 	parents := goals.AContainer(t, w.db, goals.Named("Parents"), goals.SortedAt(2))
-	w.forParents(t, goals.ContainerThing(parents.ID))
-	first := goals.AHabit(t, w.db, goals.PlacedIn(parents), goals.ForEach(w.fi, w.wren), titled("Walk, autumn"))
+	first := goals.AHabit(t, w.db, goals.PlacedIn(open), goals.ForEach(w.fi, w.wren), titled("Walk, autumn"))
+	// A repeat asked into another container is made in the series' own.
 	repeat := goals.AHabit(t, w.db, append(again(first, "repeat", jan),
-		goals.PlacedIn(open), goals.ForEach(w.fi, w.wren), titled("Walk, winter"))...)
-
-	var parent string
-	for _, th := range read[wire.Visibility](t, w.parent(t), "/api/v1/visibility").Things {
-		if th.ID == goals.GoalThing(first.Goal.ID) {
-			parent = th.Parent
+		goals.PlacedIn(parents), goals.ForEach(w.fi, w.wren), titled("Walk, winter"))...)
+	if repeat.Goal.ContainerID != open.ID || repeat.Goal.SeriesID != first.Goal.SeriesID {
+		t.Errorf("the repeat is in container %d of series %d, want %d of %d",
+			repeat.Goal.ContainerID, repeat.Goal.SeriesID, open.ID, first.Goal.SeriesID)
+	}
+	err := store.Exec(t.Context(), w.db, "test", fmt.Sprintf(`UPDATE goals SET container_id = %d WHERE id = %d`, parents.ID, repeat.Goal.ID))
+	if err == nil || !strings.Contains(err.Error(), "goals_series_fkey") {
+		t.Errorf("the schema took a goal into another container than its series': %v", err)
+	}
+	if err := store.Exec(t.Context(), w.db, "test", fmt.Sprintf(`UPDATE goal_series SET container_id = %d WHERE id = %d`, parents.ID, first.Goal.SeriesID)); err != nil {
+		t.Fatal(err)
+	}
+	for _, g := range []goals.MadeGoal{first, repeat} {
+		got := read[wire.GoalDetail](t, w.parent(t), fmt.Sprintf("/api/v1/goals/%d", g.Goal.ID))
+		if got.ContainerID != parents.ID {
+			t.Errorf("goal %d is in container %d after its series moved, want %d", g.Goal.ID, got.ContainerID, parents.ID)
 		}
 	}
-	if want := goals.ContainerThing(open.ID); parent != want {
-		t.Errorf("Admin places the series under %q, want its newest goal's %q", parent, want)
-	}
+}
 
-	// Moving the repeat brings the first goal with it.
-	path := fmt.Sprintf("/api/v1/goals/%d", repeat.Goal.ID)
-	apitest.WantStatus(t, send(t, w.parent(t), http.MethodPatch, path, wire.GoalChange{ContainerID: &parents.ID}), http.StatusOK)
-	got := read[wire.GoalDetail](t, w.parent(t), fmt.Sprintf("/api/v1/goals/%d", first.Goal.ID))
-	if got.ContainerID != parents.ID {
-		t.Errorf("the first goal is in container %d, want %d", got.ContainerID, parents.ID)
+// A series made after the table has an id of its own, which is never read as
+// a goal's: a series whose id is another goal's id is its own series.
+func TestASeriesIdIsNotAGoalsId(t *testing.T) {
+	t.Parallel()
+	w := newWorld(t, march10)
+	jan := dates.New(2027, 1, 1)
+	c := goals.AContainer(t, w.db)
+	a := goals.AHabit(t, w.db, goals.PlacedIn(c), titled("A"), goals.ClosedOn(jan, "reached"))
+	// Goals 2 and 3 are a repeat and a new series: ids no longer line up.
+	repeat := goals.AHabit(t, w.db, append(again(a, "repeat", jan), goals.PlacedIn(c), titled("A again"))...)
+	b := goals.AHabit(t, w.db, goals.PlacedIn(c), titled("B"))
+	if repeat.Goal.SeriesID != a.Goal.SeriesID {
+		t.Fatalf("a repeat is in series %d, want %d", repeat.Goal.SeriesID, a.Goal.SeriesID)
+	}
+	if b.Goal.SeriesID == b.Goal.ID {
+		t.Fatalf("the new series' id %d is the goal's own id: the test cannot tell them apart", b.Goal.SeriesID)
+	}
+	got := read[wire.GoalDetail](t, w.parent(t), fmt.Sprintf("/api/v1/goal-series/%d", b.Goal.SeriesID))
+	if got.ID != b.Goal.ID || got.SeriesID != b.Goal.SeriesID {
+		t.Errorf("the series %d answers goal %d of series %d, want goal %d", b.Goal.SeriesID, got.ID, got.SeriesID, b.Goal.ID)
+	}
+	// The id of b's goal is a goal id, and no series answers to it unless one
+	// has that number.
+	if b.Goal.ID != a.Goal.SeriesID && b.Goal.ID != b.Goal.SeriesID {
+		apitest.WantStatus(t, apitest.Do(t, w.parent(t), http.MethodGet, fmt.Sprintf("/api/v1/goal-series/%d", b.Goal.ID), nil), http.StatusNotFound)
 	}
 }
 

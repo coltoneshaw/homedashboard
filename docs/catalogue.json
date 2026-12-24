@@ -755,6 +755,19 @@
           "isPersonal": false,
           "isParentsOnly": false,
           "notices": []
+        },
+        {
+          "id": "fitness.lifts",
+          "name": "Lifts",
+          "sizes": [
+            "2x1",
+            "2x2"
+          ],
+          "isRepeatable": false,
+          "settings": [],
+          "isPersonal": false,
+          "isParentsOnly": false,
+          "notices": []
         }
       ],
       "sheets": [
@@ -841,7 +854,8 @@
             "2x3",
             "2x2",
             "1x3",
-            "1x2"
+            "1x2",
+            "2x1"
           ],
           "isRepeatable": false,
           "settings": [],
@@ -1637,6 +1651,18 @@
     {
       "id": "idle",
       "name": "Idle photos",
+      "pages": [],
+      "widgets": [],
+      "sheets": [],
+      "goalOffers": [],
+      "goalTemplates": [],
+      "hasMetrics": false,
+      "admin": [],
+      "hasAttention": false
+    },
+    {
+      "id": "speech",
+      "name": "Read to me",
       "pages": [],
       "widgets": [],
       "sheets": [],

@@ -11,7 +11,7 @@ the tile.
 .grip {
   --drawn: var(--wall-float-drawn);
   --hit: var(--wall-float-hit);
-  --apart: calc(var(--hit) - var(--drawn));
+  --apart: var(--wall-float-apart);
   /* The hit area reaches past the drawn button by half the difference: keep it inside the tile. */
   --inset: max(var(--mantine-spacing-xs), calc((var(--hit) - var(--drawn)) / 2));
 }

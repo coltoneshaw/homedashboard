@@ -43,4 +43,5 @@ services:
       MOCK_SEERR_URL: http://mock:8501
       MOCK_MEALIE_URL: http://mock:8501
       MOCK_HOME_ASSISTANT_URL: http://mock:8501
+      MOCK_SPEECH_URL: http://mock:8501
       MOCK_PUBLIC_URL: ${MOCK_PUBLIC_URL:-http://localhost:${MOCK_PORT:-8501}}

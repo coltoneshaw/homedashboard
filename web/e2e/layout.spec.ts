@@ -1,5 +1,5 @@
 import { expect, type Page } from '@playwright/test';
-import { measure, measureDock } from '../scripts/layoutMeasure.mjs';
+import { measure, measureDock, measureEmptyPages } from '../scripts/layoutMeasure.mjs';
 import type { LayoutFault } from '../scripts/layoutMeasure.mjs';
 import { test } from './wall';
 
@@ -31,6 +31,10 @@ async function pagesOnTheSeed(page: Page): Promise<string[]> {
     for (const raw of m.pages)
       out.add(raw.replace(/\/\*$/, '').replaceAll(/\/:\w+\??/g, '') || '/');
   }
+  // The boards a parent made are pages too, and /modules does not list them.
+  const made = await page.request.get('/api/v1/made-boards');
+  const boards = (await made.json()) as { boards: { key: string }[] };
+  for (const b of boards.boards) out.add(`/boards/${b.key}`);
   return [...out];
 }
 
@@ -59,12 +63,14 @@ const GUARDED = [
   'hidden:',
   'foot under the dock',
   'covered by the dock',
+  'empty before the last page',
 ];
 
 async function faultsOf(page: Page): Promise<LayoutFault[]> {
   const found = await page.evaluate(measure);
   const dock = await page.evaluate(measureDock);
-  return [...found.faults, ...dock].filter((f) =>
+  const empty = await page.evaluate(measureEmptyPages);
+  return [...found.faults, ...dock, ...empty].filter((f) =>
     GUARDED.some((start) => f.fault.startsWith(start)),
   );
 }

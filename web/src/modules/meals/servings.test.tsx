@@ -5,7 +5,7 @@ import { planStub, recipeDay } from '@/test/mealsPlan';
 import { renderModule } from '@/test/renderUi';
 import { refuse } from '@/test/stubApi';
 import type { Stubs } from '@/test/stubApi';
-import { mealPlanDay, mealRecipe } from '@/test/wireFixtures';
+import { mealPlanDay, mealRecipe, session } from '@/test/wireFixtures';
 import { mealsModule } from './module';
 
 interface Put {
@@ -20,9 +20,11 @@ Opens today's dinner (cooked for 4 on the plan). The plan answers with whatever
 async function openSheet({
   who = 'parent',
   answer,
+  locked = false,
 }: {
   who?: 'parent' | 'kid' | 'wall';
   answer?: Stubs['PUT /meals/plan/{date}/servings'];
+  locked?: boolean;
 } = {}) {
   const kept = { servings: 4 };
   const sent: Put[] = [];
@@ -30,6 +32,10 @@ async function openSheet({
     at: '/meals',
     who,
     api: {
+      ...(locked && {
+        'GET /session': () =>
+          session({ isLocked: true, kind: 'pin', canAdmin: true, personId: 1, role: 'parent' }),
+      }),
       'GET /meals/plan': (request) =>
         planStub({ 0: recipeDay({ title: 'Pasta bake', recipeId: 1, servings: kept.servings }) })(
           request,
@@ -129,29 +135,40 @@ describe('keeping the servings for a dinner', () => {
     await userEvent.click(await screen.findByRole('button', { name: 'Save for this dinner' }));
     const dialog = await screen.findByRole('dialog', { name: 'Not changed' });
     expect(within(dialog).getByText('Servings are one to 200.')).toBeVisible();
-    await userEvent.click(within(dialog).getByRole('button', { name: 'Close' }));
+    await userEvent.click(within(dialog).getByText('Close'));
     expect(screen.getByText('Serves 5')).toBeVisible();
     expect(save()).toBeVisible();
   });
 
-  it('a kid who closes the PIN pad changes nothing: the number stays local, the button stays, no error', async () => {
-    const { sent } = await openSheet({ who: 'kid', answer: parentsOnly });
-    await userEvent.click(more());
-    await userEvent.click(await screen.findByRole('button', { name: 'Save for this dinner' }));
-    const pad = await screen.findByRole('dialog', { name: "Parent's PIN" });
-    // The pad's cross: Mantine draws it with no name of its own.
-    const cross = pad.querySelector<HTMLButtonElement>('.mantine-Modal-close');
-    if (!cross) throw new Error('the pad has no cross');
-    await userEvent.click(cross);
-    await waitFor(() => {
-      expect(screen.queryByRole('dialog', { name: "Parent's PIN" })).toBeNull();
-    });
-    expect(screen.queryByRole('dialog', { name: 'Not changed' })).toBeNull();
-    expect(screen.getByText('Serves 5')).toBeVisible();
-    expect(save()).toBeVisible();
-    // The one write was the one the pad stopped; no PIN, nothing kept.
-    expect(sent.map((put) => put.servings)).toEqual([5]);
-  });
+  it.each([
+    { name: 'a kid', who: 'kid' as const, locked: false, answer: parentsOnly },
+    {
+      name: 'a parent on a locked screen (423)',
+      who: 'parent' as const,
+      locked: true,
+      answer: () => refuse(423, 'This screen is locked. It needs a parent’s PIN.'),
+    },
+  ])(
+    '$name who closes the PIN pad changes nothing: the number stays local, the button stays, no error',
+    async ({ who, locked, answer }) => {
+      const { sent } = await openSheet({ who, locked, answer });
+      await userEvent.click(more());
+      await userEvent.click(await screen.findByRole('button', { name: 'Save for this dinner' }));
+      const pad = await screen.findByRole('dialog', { name: /parent's PIN/i });
+      // The pad's cross: Mantine draws it with no name of its own.
+      const cross = pad.querySelector<HTMLButtonElement>('.mantine-Modal-close');
+      if (!cross) throw new Error('the pad has no cross');
+      await userEvent.click(cross);
+      await waitFor(() => {
+        expect(screen.queryByRole('dialog', { name: /parent's PIN/i })).toBeNull();
+      });
+      expect(screen.queryByRole('dialog', { name: 'Not changed' })).toBeNull();
+      expect(screen.getByText('Serves 5')).toBeVisible();
+      expect(save()).toBeVisible();
+      // The one write was the one the pad stopped; no PIN, nothing kept.
+      expect(sent.map((put) => put.servings)).toEqual([5]);
+    },
+  );
 
   it('a kid whose parent types the PIN saves it, and the button goes', async () => {
     await openSheet({ who: 'kid', answer: parentsOnly });

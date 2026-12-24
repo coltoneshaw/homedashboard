@@ -57,6 +57,17 @@ function renderDock({
 // dock's controls, the less room the links have.
 const controlsAt = [900, 700, 600, 500, 300, 250];
 
+// A link as the dock measures it: 100 wide, and 40 wider with its words once the links are icons (the last step), so a dock with nothing to spare gives none back.
+function measuredLink(element: Element, linkWidth: number): number {
+  const copies = element.parentElement?.children;
+  const step = Number(
+    element.closest('nav')?.querySelector<HTMLElement>('[data-step]')?.dataset['step'] ?? 0,
+  );
+  const half = ((copies?.length ?? 1) - 1) / 2;
+  const isWordsCopy = [...(copies ?? [])].indexOf(element) < half;
+  return isWordsCopy && step >= DOCK_STEPS.quietLinks ? linkWidth + 40 : linkWidth;
+}
+
 // A dock `row` wide. Every page link is 100 wide and the controls take what
 // `controlsAt` says for the step the dock is on, so each row settles on a
 // known step.
@@ -69,7 +80,7 @@ function stubWidths(row: number) {
     if ('step' in (this as HTMLElement).dataset) width = row;
     else if (parent !== null && 'step' in parent.dataset && this === parent.lastElementChild)
       width = controlsAt[Number(parent.dataset['step'])] ?? 0;
-    else if (parent?.getAttribute('aria-hidden') === 'true') width = 100;
+    else if (parent?.getAttribute('aria-hidden') === 'true') width = measuredLink(this, 100);
     return DOMRect.fromRect({ width, height: 40 });
   });
 }
@@ -244,6 +255,37 @@ describe('Dock', () => {
     { who: 'nobody', here: null, words: 'Tap your face', isHere: false },
   ] as const;
   const rows = whos.flatMap((who) => steps.map((step) => ({ ...who, ...step })));
+
+  it('at the last step gives the page being shown its word back when there is room, and the rest stay icons', () => {
+    const spy = stubWidths(790);
+    try {
+      renderUi(
+        <Dock
+          active="/goals"
+          items={[
+            { to: '/today', label: 'Today', icon: IconSun },
+            { to: '/goals', label: 'Goals', icon: IconTarget },
+            { to: '/meals', label: 'Meals', icon: IconSun },
+            { to: '/money', label: 'Money', icon: IconTarget },
+          ]}
+          people={family}
+          isReading={false}
+          onToggleReading={() => undefined}
+          onTalk={() => undefined}
+        />,
+      );
+      const dock = screen.getByRole('navigation', { name: 'Screens' });
+      const words = within(dock)
+        .getAllByRole('link')
+        .map((link) => {
+          const word = within(link).getByText(link.textContent);
+          return `${link.textContent}:${word.closest('.mantine-VisuallyHidden-root') === null ? 'word' : 'icon'}`;
+        });
+      expect(words).toEqual(['Today:icon', 'Goals:word', 'Meals:icon', 'Money:icon']);
+    } finally {
+      spy.mockRestore();
+    }
+  });
 
   it.each(rows)(
     'folds for $who at step $step ($row wide)',
@@ -439,7 +481,7 @@ function stubDock(row: number, linkWidth = 100) {
     if ('step' in (this as HTMLElement).dataset) width = row;
     else if (parent !== null && 'step' in parent.dataset && this === parent.lastElementChild)
       width = controlsAt[Number(parent.dataset['step'])] ?? 0;
-    else if (parent?.getAttribute('aria-hidden') === 'true') width = linkWidth;
+    else if (parent?.getAttribute('aria-hidden') === 'true') width = measuredLink(this, linkWidth);
     return DOMRect.fromRect({ width, height: 40 });
   });
 }

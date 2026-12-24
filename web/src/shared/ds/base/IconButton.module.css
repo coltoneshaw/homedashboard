@@ -29,15 +29,15 @@ its accent. Disabled is Mantine's own: fainter, and it does not answer.
 
 /*
 A float: drawn at --float-drawn, pressed anywhere in --float-hit around it
-(the theme's arrangePx, which grow with the wall's root size). Two floats side
-by side sit --float-apart apart, so their hit areas meet and never overlap.
+(the theme's arrangePx, which grow with the wall's root size). Floats in a row
+are given `gap: var(--wall-float-apart)` by whatever holds them, so their hit
+areas meet and never overlap.
 One soft translucent surface and a hairline edge, in the colors of what it
 sits on.
 */
 .float {
   --float-drawn: var(--wall-float-drawn);
   --float-hit: var(--wall-float-hit);
-  --float-apart: calc(var(--float-hit) - var(--float-drawn));
 
   position: relative;
   width: var(--float-drawn);

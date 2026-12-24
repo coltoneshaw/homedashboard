@@ -33,6 +33,8 @@ Arranging's sizes and soft shadows, the same with a theme and without.
 const arranging = {
   '--wall-float-drawn': rem(arrangePx.drawn),
   '--wall-float-hit': rem(arrangePx.hit),
+  // The gap between floats in a row: their hit areas meet and never overlap.
+  '--wall-float-apart': rem(arrangePx.hit - arrangePx.drawn),
   '--wall-pick-ring': `${arrangePx.ring}px`,
   '--wall-pick-gap': `${arrangePx.ringGap}px`,
   '--wall-lift': rem(arrangePx.lift),

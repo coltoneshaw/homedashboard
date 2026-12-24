@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { renderUi } from '@/test/renderUi';
 import type { TileSize } from './tileSize';
+import { Tile } from './Tile';
 import { TileGrid } from './TileGrid';
 
 // jsdom lays nothing out. The room a 1280x800 window gives a board is set here:
@@ -27,8 +28,11 @@ beforeEach(() => {
     return new Proxy(style, {
       get(target, key) {
         if (key === 'getPropertyValue') {
+          // The grid's own column count (data-cols) wins over the width's, as in the CSS.
           return (name: string) =>
-            name === '--sg-cols' ? String(room.columns) : target.getPropertyValue(name);
+            name === '--sg-cols'
+              ? (element.dataset['cols'] ?? String(room.columns))
+              : target.getPropertyValue(name);
         }
         if (key === 'rowGap') return `${String(room.gap)}px`;
         const value: unknown = Reflect.get(target, key);
@@ -267,5 +271,156 @@ describe('a tile whose list lacks room takes the free cell under it', () => {
       await new Promise((done) => requestAnimationFrame(done));
     });
     expect(claimOf(tile)).toBe('2');
+  });
+});
+
+/**
+A board of the same four tiles, the last holding a list that lacks room; the
+second is drawn only once `isDrawn` (a person's card waits for the family).
+*/
+const late: { set?: (shown: { isDrawn: boolean; need?: string }) => void } = {};
+function LateBoard({ start }: { start: { isDrawn: boolean; need?: string } }) {
+  const [shown, setShown] = useState(start);
+  useEffect(() => {
+    late.set = setShown;
+  }, []);
+  const sizes: TileSize[] = ['1x3', '1x1', '1x1', '1x1'];
+  return (
+    <TileGrid
+      fits
+      rows="fit"
+      most={6}
+      sizes={sizes}
+      pager={(_room, count) => <div>{`${String(count)} pages`}</div>}
+    >
+      {sizes.map((_size, at) =>
+        at === 1 && !shown.isDrawn ? null : (
+          // Each writes its place, as Tile does.
+          <div key={at} data-sized="" data-place={at} data-testid={`tile ${String(at + 1)}`}>
+            {at === 3 ? (
+              <div data-testid="list" {...(shown.need && { 'data-need': shown.need })} />
+            ) : null}
+          </div>
+        ),
+      )}
+    </TileGrid>
+  );
+}
+
+const settled = async () => {
+  await act(async () => {
+    await new Promise((done) => requestAnimationFrame(done));
+  });
+};
+
+// Where a board ends: each tile's claim, and whether it is pages.
+const endOf = (
+  getByTestId: (id: string) => HTMLElement,
+  queryByText: (text: RegExp) => unknown,
+) => ({
+  claims: [1, 2, 3, 4].map((at) => claimOf(getByTestId(`tile ${String(at)}`))),
+  paged: queryByText(/pages$/) !== null,
+});
+
+describe('the same tiles and needs pack the same way, whatever comes first', () => {
+  it('a tile drawn late puts no claim on the tile after it', async () => {
+    const first = renderUi(<LateBoard start={{ isDrawn: true, need: '150' }} />);
+    await waitFor(() => {
+      expect(claimOf(first.getByTestId('tile 4'))).toBe('2');
+    });
+    const atFirst = endOf(first.getByTestId, first.queryByText);
+    first.unmount();
+
+    const then = renderUi(<LateBoard start={{ isDrawn: false, need: '150' }} />);
+    await settled();
+    // Three tiles drawn of the four counted: no claim lands on the wrong one.
+    expect(claimOf(then.getByTestId('tile 3'))).toBeUndefined();
+    act(() => {
+      late.set?.({ isDrawn: true, need: '150' });
+    });
+    await waitFor(() => {
+      expect(claimOf(then.getByTestId('tile 4'))).toBe('2');
+    });
+    expect(endOf(then.getByTestId, then.queryByText)).toEqual(atFirst);
+  });
+
+  it('a need that arrives late ends as one that arrived first', async () => {
+    const first = renderUi(<LateBoard start={{ isDrawn: true, need: '150' }} />);
+    await waitFor(() => {
+      expect(claimOf(first.getByTestId('tile 4'))).toBe('2');
+    });
+    const atFirst = endOf(first.getByTestId, first.queryByText);
+    first.unmount();
+
+    const then = renderUi(<LateBoard start={{ isDrawn: true }} />);
+    await settled();
+    act(() => {
+      late.set?.({ isDrawn: true, need: '150' });
+    });
+    await waitFor(() => {
+      expect(claimOf(then.getByTestId('tile 4'))).toBe('2');
+    });
+    expect(endOf(then.getByTestId, then.queryByText)).toEqual(atFirst);
+  });
+});
+
+describe('a tile on a fitted board writes its place', () => {
+  it('in the order the board draws them, so the grid finds each by its own', () => {
+    const { getByText } = renderUi(
+      <TileGrid fits rows="fit" most={6} sizes={['1x1', '1x1']}>
+        <Tile size="1x1" name="First">
+          <div>one</div>
+        </Tile>
+        <Tile size="1x1" name="Second">
+          <div>two</div>
+        </Tile>
+      </TileGrid>,
+    );
+    const placeOf = (text: string) =>
+      getByText(text).closest<HTMLElement>('[data-sized]')?.dataset['place'];
+    expect([placeOf('one'), placeOf('two')]).toEqual(['0', '1']);
+  });
+});
+
+describe('the same room settles on one layout', () => {
+  it('columns and the plan never flip each other on every read', () => {
+    // 1440x900: five columns by width. Four tiles that have a hole at five,
+    // the second and third offering smaller sizes.
+    Object.assign(room, { space: 692, columns: 5, gap: 12, unit: 188, cell: 270, least: 200 });
+    const reads: (() => void)[] = [];
+    vi.stubGlobal(
+      'ResizeObserver',
+      class {
+        observe = vi.fn();
+        unobserve = vi.fn();
+        disconnect = vi.fn();
+        constructor(read: () => void) {
+          reads.push(read);
+        }
+      },
+    );
+    const sizes: TileSize[] = ['2x2', '2x2', '1x1', '2x2'];
+    const offers = [
+      { sizes: ['2x2'] as TileSize[] },
+      { sizes: ['2x3', '2x2', '1x3', '1x2', '2x1'] as TileSize[] },
+      { sizes: ['1x1', '2x1', '2x2'] as TileSize[] },
+      { sizes: ['2x2'] as TileSize[] },
+    ];
+    const { container } = renderUi(
+      <TileGrid fits rows="fit" most={6} sizes={sizes} offers={offers}>
+        {sizes.map((_size, at) => (
+          <div key={at} data-sized="" />
+        ))}
+      </TileGrid>,
+    );
+    const grid = () => container.querySelector<HTMLElement>('[data-fitted][data-fill]');
+    const seen = new Set<string>();
+    for (let read = 0; read < 6; read++) {
+      act(() => {
+        for (const each of reads) each();
+      });
+      seen.add(grid()?.dataset['cols'] ?? 'none');
+    }
+    expect(seen.size).toBe(1);
   });
 });
