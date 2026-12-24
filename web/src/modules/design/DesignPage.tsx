@@ -21,6 +21,8 @@ import {
   Form,
   Icon,
   IconButton,
+  NumberField,
+  PressRow,
   Ladder,
   MarkRow,
   StepList,
@@ -172,10 +174,12 @@ interface PlantDraft {
   care: readonly string[];
   jobs: { what: string; days: string }[];
   lifts: LiftDraft[];
+  remark: string;
+  longRemark: string;
 }
 
 type SetDraft = Record<'reps' | 'weight', string>;
-type LiftDraft = Record<'lift' | 'sets' | 'weight', string> & { each: SetDraft[] };
+type LiftDraft = Record<'lift' | 'sets' | 'reps' | 'weight', string> & { each: SetDraft[] };
 
 const plantFields: readonly FormField<PlantDraft>[] = [
   { kind: 'text', key: 'name', label: 'Name', isRequired: true },
@@ -221,13 +225,41 @@ const plantFields: readonly FormField<PlantDraft>[] = [
     description: 'Numbers may be left empty. A weight is typed in pounds and held in tenths.',
     rowName: 'lift',
     addLabel: 'Add a lift',
-    blank: { lift: '', sets: '', weight: '', each: [] },
+    blank: { lift: '', sets: '', reps: '', weight: '', each: [] },
+    note: (row) => (row.lift === 'Squat' ? 'Last 5 x 5 at 245' : undefined),
     max: 3,
     maxNote: 'Three lifts at most',
     fields: [
-      { kind: 'text', key: 'lift', label: 'Lift' },
+      {
+        kind: 'select',
+        key: 'lift',
+        label: 'Lift',
+        description: 'Pick one, or type a new one.',
+        options: ['Squat', 'Deadlift', 'Bench press'],
+        isOpenEnded: true,
+        maxLength: 30,
+      },
       { kind: 'amount', key: 'sets', label: 'Sets', min: 1, max: 20 },
-      { kind: 'amount', key: 'weight', label: 'Weight', min: 0, max: 1000, unit: 'lb', scale: 10 },
+      { kind: 'amount', key: 'reps', label: 'Reps', min: 1, max: 99 },
+      {
+        kind: 'amount',
+        key: 'weight',
+        label: 'Weight',
+        min: 0,
+        max: 1000,
+        unit: 'lb',
+        scale: 10,
+        zeroLabel: 'Body',
+      },
+      {
+        kind: 'figure',
+        key: 'total',
+        label: 'Total reps',
+        value: (row) =>
+          row.sets === '' || row.reps === ''
+            ? undefined
+            : String(Number(row.sets) * Number(row.reps)),
+      },
       {
         kind: 'sets',
         key: 'each',
@@ -239,7 +271,10 @@ const plantFields: readonly FormField<PlantDraft>[] = [
         maxNote: 'Twenty sets at most',
         blank: { reps: '', weight: '' },
         starts: (row) =>
-          Array.from({ length: Number(row.sets) || 0 }, () => ({ reps: '5', weight: row.weight })),
+          Array.from({ length: Number(row.sets) || 0 }, () => ({
+            reps: row.reps,
+            weight: row.weight,
+          })),
         fields: [
           { kind: 'amount', key: 'reps', label: 'Reps', min: 1, max: 99 },
           {
@@ -254,6 +289,20 @@ const plantFields: readonly FormField<PlantDraft>[] = [
         ],
       },
     ],
+  },
+  {
+    kind: 'text',
+    key: 'remark',
+    label: 'Locked note',
+    description: 'A parent set this. It is shown and cannot be typed in.',
+    isDisabled: true,
+  },
+  {
+    kind: 'textarea',
+    key: 'longRemark',
+    label: 'Locked longer note',
+    isDisabled: true,
+    maxLength: 200,
   },
 ];
 const [alex, jo, fi, wren] = samplePeople;
@@ -373,7 +422,9 @@ export function DesignPage() {
     at: '',
     care: [],
     jobs: [{ what: 'Fill the can', days: '1' }],
-    lifts: [{ lift: 'Squat', sets: '5', weight: '2500', each: [] }],
+    lifts: [{ lift: 'Squat', sets: '5', reps: '5', weight: '2500', each: [] }],
+    remark: 'Water on Mondays',
+    longRemark: 'Kept as it was.',
   });
   const [turn, setTurn] = useState(0);
   if (!preset) return null;
@@ -1098,7 +1149,26 @@ export function DesignPage() {
               name="TextLink"
               use="Words that go somewhere. A whole box that goes somewhere is a Panel with the same props."
             >
-              <TextLink href="#top">Back to the top</TextLink>
+              <Stack gap="xs" align="flex-start">
+                <TextLink href="#top">Back to the top</TextLink>
+                <TextLink href="#top" isStandalone>
+                  Export as JSON Lines
+                </TextLink>
+              </Stack>
+            </Specimen>
+            <Specimen
+              name="NumberField"
+              use="A number box. With a mouse it keeps small stacked steppers; on a touch screen and at the wall it draws Fewer and More as two touch-size buttons beside the field. min, max and step bound both. Never hide the buttons: a wall may have no keyboard."
+            >
+              <NumberField label="Servings" min={1} max={12} defaultValue={4} w="7em" />
+            </Specimen>
+            <Specimen
+              name="PressRow"
+              use="A row or a title that is pressed, with nothing else drawn. As tall as a finger on touch and at the wall, so a module never writes that rule itself. isTall for a button in a row of them."
+            >
+              <PressRow>
+                <Text kind="strong">Read 12 books</Text>
+              </PressRow>
             </Specimen>
             <Specimen
               name="DataTable"

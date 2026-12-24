@@ -52,7 +52,7 @@ func (s *Server) listed(m *modules.Module) bool {
 }
 
 func (s *Server) moduleList(ctx context.Context) (wire.ModuleList, error) {
-	switches, err := s.db.ModuleSwitches(ctx)
+	switches, err := home.Switches(ctx, s.mods.Deps())
 	if err != nil {
 		return wire.ModuleList{}, err
 	}

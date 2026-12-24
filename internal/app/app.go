@@ -26,10 +26,11 @@ import (
 	"github.com/coltoneshaw/homedashboard/internal/home"
 	"github.com/coltoneshaw/homedashboard/internal/httpapi"
 	"github.com/coltoneshaw/homedashboard/internal/httpserver"
+	"github.com/coltoneshaw/homedashboard/internal/kit"
+	"github.com/coltoneshaw/homedashboard/internal/leader"
 	"github.com/coltoneshaw/homedashboard/internal/modules"
 	"github.com/coltoneshaw/homedashboard/internal/outside"
 	"github.com/coltoneshaw/homedashboard/internal/store"
-	"github.com/coltoneshaw/homedashboard/internal/worker"
 )
 
 // App is the assembled process, before anything is listening.
@@ -192,6 +193,46 @@ func assemble(cfg config.Config, db *store.DB, clk clock.Clock, version string, 
 	return &App{Config: cfg, Log: log, Clock: clk, DB: db, Bus: bus, Auth: authSvc, Modules: registry, DrainDelay: cfg.DrainDelay, SetupOut: os.Stderr}
 }
 
+// jobsNotice is the parents' notice that this copy's jobs are not running.
+const jobsNotice = "admin.jobs"
+
+// leaderChanged writes into Admin's log which way this copy went, and keeps a
+// notice up for the parents while it cannot run the jobs at all.
+func (a *App) leaderChanged(ctx context.Context, state leader.State, why error) {
+	d := a.Modules.Deps()
+	entry := kit.Entry{Module: "platform", Kind: "leader"}
+	switch state {
+	case leader.Leading:
+		entry.Title, entry.Detail = "Running the jobs", "This copy of the server runs the timer jobs."
+	case leader.Standby:
+		entry.Title, entry.Detail = "Standing by", "Another copy of the server holds the lock and runs the timer jobs."
+	case leader.Lost:
+		entry.Title, entry.Detail = "Stopped the jobs", "Lost the database connection the jobs depend on. Trying again."
+	case leader.Trouble:
+		entry.Title = "Jobs are not running"
+		entry.Detail = "The database refused the connection the timer jobs need, several times in a row. Syncs, the day change and the clean-ups wait until it is let through."
+		entry.Err = why
+	}
+	if err := kit.Record(ctx, d, entry); err != nil && ctx.Err() == nil {
+		a.Log.Warn("leader: could not write the log", "error", err)
+	}
+	var err error
+	switch state {
+	case leader.Trouble:
+		_, err = kit.Raise(ctx, d, store.NoticeParams{
+			Type: jobsNotice, Subject: "leader", Title: "Jobs are not running",
+			Detail: "The database refused a connection the timer jobs need. Syncs wait until it is let through.",
+		}, kit.ForParents())
+	case leader.Leading, leader.Standby:
+		err = kit.Clear(ctx, d, jobsNotice, "leader")
+	case leader.Lost:
+		// Still trying: what is up stays up.
+	}
+	if err != nil && ctx.Err() == nil {
+		a.Log.Warn("leader: could not update the notice", "error", err)
+	}
+}
+
 // Close releases the database connections.
 func (a *App) Close() { a.DB.Close() }
 
@@ -271,7 +312,8 @@ func (a *App) Run(ctx context.Context, ln net.Listener, version string) error {
 	jobsDone := make(chan struct{})
 	go func() {
 		defer close(jobsDone)
-		worker.Run(ctx, append(a.Modules.Jobs(), auth.SetupJob(a.Auth, a.SetupOut)), a.Log)
+		leader.Run(ctx, a.DB, append(a.Modules.Jobs(), auth.SetupJob(a.Auth, a.SetupOut)),
+			leader.Options{Log: a.Log, OnChange: a.leaderChanged})
 	}()
 
 	errc := make(chan error, 1)

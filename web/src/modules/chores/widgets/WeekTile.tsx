@@ -4,7 +4,7 @@ import type { TileSize } from '@/shared/ds';
 import { Badge, FitList, Panel, PersonAvatar, pick, Text, Tile, Title } from '@/shared/ds';
 import { daySpan, weekdayName } from '@/lib/dates';
 import type { ChoreItem, ChoresBoard, ChorePerson } from '@/lib/wire';
-import { useFamily } from '@/shared/board';
+import { useCanOpen, useFamily } from '@/shared/board';
 import type { WidgetProperties } from '@/shared/board';
 import { QueryState } from '@/shared/ui/QueryState';
 import { useChoresBoard } from '../api/useChoresBoard';
@@ -109,6 +109,7 @@ function Grid({ board, rows }: { board: ChoresBoard; rows: readonly Row[] }) {
 
 function Rows({ rows }: { rows: readonly Row[] }) {
   const navigate = useNavigate();
+  const canOpen = useCanOpen('/chores');
   return (
     <FitList
       label="Each person's jobs"
@@ -118,9 +119,11 @@ function Rows({ rows }: { rows: readonly Row[] }) {
       signature={rows
         .map((row) => `${countOf(row.chores)}:${row.chores.starsThisWeek ?? ''}`)
         .join(',')}
-      onMore={() => {
-        void navigate('/chores');
-      }}
+      {...(canOpen && {
+        onMore: () => {
+          void navigate('/chores');
+        },
+      })}
       isTight
     >
       {(row) => (
@@ -160,6 +163,7 @@ function Faces({ rows }: { rows: readonly Row[] }) {
 function WeekView({ board, size }: { board: ChoresBoard; size: TileSize }) {
   const { people } = useFamily();
   const navigate = useNavigate();
+  const canOpen = useCanOpen('/chores');
   const rows: Row[] = board.people
     .map((chores) => ({
       chores,
@@ -228,9 +232,11 @@ function WeekView({ board, size }: { board: ChoresBoard; size: TileSize }) {
             label="Still open this week"
             noun="open jobs"
             items={open}
-            onMore={() => {
-              void navigate('/chores');
-            }}
+            {...(canOpen && {
+              onMore: () => {
+                void navigate('/chores');
+              },
+            })}
             keyOf={({ row, job }) => `${row.id}-${job.id}`}
           >
             {({ row, job }) => (
