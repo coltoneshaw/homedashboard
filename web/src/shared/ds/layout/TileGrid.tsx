@@ -1,7 +1,7 @@
 import { Box, SimpleGrid } from '@mantine/core';
 import type { SimpleGridProps } from '@mantine/core';
 import { useElementSize } from '@mantine/hooks';
-import { useLayoutEffect, useRef, useState } from 'react';
+import { Children, isValidElement, useLayoutEffect, useRef, useState } from 'react';
 import type { ReactNode, RefObject } from 'react';
 import { pick } from '../internal/pick';
 import {
@@ -12,11 +12,13 @@ import {
   mostRows,
   packPlaces,
   pagesOf,
+  planBoard,
   px,
   rowsFor,
   rowsShown,
 } from './boardFit';
-import type { Room, Shape } from './boardFit';
+import type { Offer, Room, Shape } from './boardFit';
+import { FittedSizeContext } from './fittedSize';
 import classes from './TileGrid.module.css';
 import { useGrowing } from './useGrowing';
 import type { Grown } from './useGrowing';
@@ -73,6 +75,13 @@ interface TileGridProperties {
   its rows and fit them to the window.
   */
   sizes?: readonly TileSize[];
+  /**
+  With `sizes`: every size each tile offers, by the same places. A board
+  that does not fit on one page then steps a tile down, or draws a later
+  tile first, so that no page but the last keeps an empty cell a later tile
+  could fill, and the last page does not hold one tile alone (planBoard).
+  */
+  offers?: readonly Offer[];
   /**
   With `most`: one cell after the tiles (the "Add a widget" square). On a
   window the board fits, it shows only where a cell is free in the rows the
@@ -269,11 +278,13 @@ function FittedGrid({
   isArranging,
   rows,
   most,
-  sizes = [],
+  sizes: own = [],
+  offers,
   spare,
   pager,
   children,
 }: {
+  offers?: readonly Offer[] | undefined;
   pager?: TileGridProperties['pager'];
   isArranging: boolean;
   rows: 'content' | 'fixed' | 'fit';
@@ -283,6 +294,28 @@ function FittedGrid({
   children: ReactNode;
 }) {
   const { room, grid, probe, floor, counter, measured } = useRoom();
+  // The tiles in the order and at the sizes they are drawn (planBoard): as
+  // they are while the board is arranged, or with no sizes offered.
+  const plan =
+    !isArranging && measured && offers?.length === own.length
+      ? planBoard({ room: measured, sizes: own, offers, rows })
+      : { order: own.map((_, at) => at), sizes: [...own] };
+  const sizes = plan.order.map((at) => plan.sizes[at] ?? own[at] ?? '1x1');
+  const tiles = Children.toArray(children);
+  const drawn =
+    tiles.length === own.length
+      ? plan.order.map((at) => {
+          const tile = tiles[at];
+          const size = plan.sizes[at];
+          return isValidElement(tile) ? (
+            <FittedSizeContext key={tile.key} value={size}>
+              {tile}
+            </FittedSizeContext>
+          ) : (
+            tile
+          );
+        })
+      : tiles;
   // More columns, only narrower, when as many as the width counts would drop
   // a wide tile under a tall one and leave the room beside it empty: the
   // fewest that do not. Read from the tiles' own sizes, so what grows never
@@ -379,7 +412,7 @@ function FittedGrid({
               aria-hidden
             />
           ))}
-          {children}
+          {drawn}
           {isSpareShown ? spare : null}
         </Box>
       </Box>
@@ -402,6 +435,7 @@ export function TileGrid({
   most,
   squares,
   sizes,
+  offers,
   spare,
   pager,
   children,
@@ -416,6 +450,7 @@ export function TileGrid({
         rows={rows}
         most={most}
         sizes={sizes}
+        offers={offers}
         spare={spare}
         pager={pager}
       >

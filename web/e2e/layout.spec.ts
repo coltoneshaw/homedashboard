@@ -1,5 +1,5 @@
 import { expect, type Page } from '@playwright/test';
-import { measure, measureDock } from '../scripts/layoutMeasure.mjs';
+import { measure, measureDock, measureEmptyPages } from '../scripts/layoutMeasure.mjs';
 import type { LayoutFault } from '../scripts/layoutMeasure.mjs';
 import { test } from './wall';
 
@@ -63,12 +63,14 @@ const GUARDED = [
   'hidden:',
   'foot under the dock',
   'covered by the dock',
+  'empty before the last page',
 ];
 
 async function faultsOf(page: Page): Promise<LayoutFault[]> {
   const found = await page.evaluate(measure);
   const dock = await page.evaluate(measureDock);
-  return [...found.faults, ...dock].filter((f) =>
+  const empty = await page.evaluate(measureEmptyPages);
+  return [...found.faults, ...dock, ...empty].filter((f) =>
     GUARDED.some((start) => f.fault.startsWith(start)),
   );
 }

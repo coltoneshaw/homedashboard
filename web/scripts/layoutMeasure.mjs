@@ -418,3 +418,61 @@ export function measureDock() {
 }
 
 // Runs in the page on a wide window. Returns the fold faults as { tile, fault } rows.
+
+// Runs in the page. On a fitted board of pages: a run of empty cells on a page
+// before the last that a tile on a later page fits whole into, at the size it
+// is drawn at. Read off the drawn grid: its columns, its row pitch, its rest
+// lines (one a page) and each tile's box. Returns { tile, fault } rows.
+export function measureEmptyPages() {
+  const grid = document.querySelector('[data-fitted][data-fill]');
+  const room = grid?.parentElement;
+  const lines = grid ? [...grid.querySelectorAll(':scope > [data-rest]')] : [];
+  const starts = lines.map((line) => Number(line.style.getPropertyValue('--line')) - 1);
+  if (!grid || !room || starts.length < 2) return [];
+  const style = getComputedStyle(grid);
+  const gap = Number.parseFloat(style.rowGap) || 0;
+  const pitch = (Number.parseFloat(style.getPropertyValue('--row-fit')) || 1) + gap;
+  const columns = style.gridTemplateColumns.split(' ').length;
+  const cell = (grid.clientWidth + gap) / columns;
+  const shown = Math.max(1, Math.floor((room.clientHeight + gap) / pitch));
+  // The first row and column are where the highest and leftmost tiles start,
+  // wherever the board has scrolled to.
+  const boxes = [...grid.querySelectorAll(':scope > [data-sized]')].map((tile) => ({
+    name: tile.querySelector('h2')?.textContent ?? 'a tile',
+    box: tile.getBoundingClientRect(),
+  }));
+  const top = Math.min(...boxes.map(({ box }) => box.top));
+  const left = Math.min(...boxes.map(({ box }) => box.left));
+  const tiles = boxes.map(({ name, box }) => ({
+    name,
+    row: Math.round((box.top - top) / pitch),
+    rows: Math.max(1, Math.round((box.height + gap) / pitch)),
+    col: Math.round((box.left - left) / cell),
+    cols: Math.max(1, Math.round((box.width + gap) / cell)),
+  }));
+  const cellsOf = (row, col, rows, cols) =>
+    Array.from(
+      { length: rows * cols },
+      (_, at) => `${row + Math.floor(at / cols)} ${col + (at % cols)}`,
+    );
+  const taken = new Set(tiles.flatMap((t) => cellsOf(t.row, t.col, t.rows, t.cols)));
+  const pageOf = (t) =>
+    starts.findIndex((start) => start <= t.row && t.row + t.rows <= start + shown);
+  const faults = [];
+  for (const [page, start] of starts.slice(0, -1).entries()) {
+    for (const t of tiles) {
+      if (pageOf(t) <= page || faults.some((f) => f.tile === t.name)) continue;
+      for (let row = start; row + t.rows <= start + shown; row++) {
+        for (let col = 0; col + t.cols <= columns; col++) {
+          if (cellsOf(row, col, t.rows, t.cols).every((c) => !taken.has(c))) {
+            faults.push({
+              tile: t.name,
+              fault: `empty before the last page: fits page ${page + 1}`,
+            });
+          }
+        }
+      }
+    }
+  }
+  return faults.filter((f, at) => faults.findIndex((each) => each.tile === f.tile) === at);
+}

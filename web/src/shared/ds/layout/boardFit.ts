@@ -432,3 +432,196 @@ export function claimRows({
   }
   return claims;
 }
+
+/**
+The sizes a tile offers, as its widget lists them, and those it takes only
+when nothing else fits: never to make room for another tile.
+*/
+export interface Offer {
+  sizes: readonly TileSize[];
+  lastSizes?: readonly TileSize[];
+}
+
+/**
+How a fitted board is drawn: its tiles in this order (`order`, places among
+the board's tiles) at these sizes (`sizes`, by the same places as the board's).
+*/
+export interface Plan {
+  order: number[];
+  sizes: TileSize[];
+}
+
+const areaOf = (size: TileSize) => tileSpan(size).cols * tileSpan(size).rows;
+
+/**
+Packs tiles in pages of `shown` rows, the way the grid packs them: each in the
+first place it fits. A tile that would cross a page's end first takes the
+largest size it offers that is whole on that page; else the first later tile
+that fits whole there goes before it; else it goes where it is, and the page
+under it keeps its cells empty. `forced` holds a tile's size, by its place.
+*/
+function packOnPages(
+  sizes: readonly TileSize[],
+  offers: readonly Offer[],
+  columns: number,
+  shown: number,
+  forced: Readonly<Record<number, TileSize>>,
+): Plan {
+  const across = Math.max(1, Math.floor(columns));
+  const taken: boolean[][] = [];
+  const isFree = (row: number, col: number, wide: number, tall: number) => {
+    for (let r = row; r < row + tall; r++) {
+      for (let c = col; c < col + wide; c++) if (taken[r]?.[c] === true) return false;
+    }
+    return true;
+  };
+  const firstFit = (size: TileSize) => {
+    const span = tileSpan(size);
+    const wide = Math.min(span.cols, across);
+    for (let row = 0; ; row++) {
+      for (let col = 0; col + wide <= across; col++) {
+        if (isFree(row, col, wide, span.rows)) return { row, col, wide, tall: span.rows };
+      }
+    }
+  };
+  const take = ({ row, col, wide, tall }: ReturnType<typeof firstFit>) => {
+    for (let r = row; r < row + tall; r++) {
+      const line = (taken[r] ??= []);
+      for (let c = col; c < col + wide; c++) line[c] = true;
+    }
+  };
+  const pageOf = (row: number) => Math.floor(row / shown);
+  const isWholeOn = (place: ReturnType<typeof firstFit>, page: number) =>
+    pageOf(place.row) === page && pageOf(place.row + place.tall - 1) === page;
+  const plan: Plan = { order: [], sizes: [...sizes] };
+  const waiting = sizes.map((_, at) => at);
+  while (waiting.length > 0) {
+    const at = waiting[0] ?? 0;
+    const size = forced[at] ?? sizes[at] ?? '1x1';
+    const place = firstFit(size);
+    const page = pageOf(place.row);
+    const tall = tileSpan(size).rows;
+    if (isWholeOn(place, page) || tall > shown) {
+      take(place);
+      plan.order.push(waiting.shift() ?? at);
+      plan.sizes[at] = size;
+      continue;
+    }
+    // A smaller size of its own, whole on this page: the largest, then its
+    // own order. A size it keeps for when nothing else fits comes last.
+    const offer = offers[at];
+    const fits = (list: readonly TileSize[]) =>
+      list
+        .filter((each) => isWholeOn(firstFit(each), page))
+        .toSorted((a, b) => areaOf(b) - areaOf(a))[0];
+    const smaller =
+      offer && forced[at] === undefined
+        ? (fits(offer.sizes.filter((each) => !offer.lastSizes?.includes(each))) ??
+          fits(offer.lastSizes ?? []))
+        : undefined;
+    if (smaller) {
+      take(firstFit(smaller));
+      plan.order.push(waiting.shift() ?? at);
+      plan.sizes[at] = smaller;
+      continue;
+    }
+    // A later tile that fits whole on this page goes first.
+    const later = waiting
+      .slice(1)
+      .find((each) => isWholeOn(firstFit(forced[each] ?? sizes[each] ?? '1x1'), page));
+    if (later !== undefined) {
+      const laterSize = forced[later] ?? sizes[later] ?? '1x1';
+      take(firstFit(laterSize));
+      plan.order.push(later);
+      plan.sizes[later] = laterSize;
+      waiting.splice(waiting.indexOf(later), 1);
+      continue;
+    }
+    take(place);
+    plan.order.push(waiting.shift() ?? at);
+    plan.sizes[at] = size;
+  }
+  return plan;
+}
+
+/**
+The page each tile of a plan is first whole on, by its place among the
+board's tiles, and how many pages there are.
+*/
+function pagesOfPlan(room: Room, plan: Plan, rows: 'content' | 'fixed' | 'fit') {
+  const shapes = plan.order.map((at) => plan.sizes[at] ?? '1x1');
+  const places = packPlaces(shapes, room.columns);
+  const fitted = rowsFor(room, shapes, rows);
+  const starts = fitted.scrolls ? pagesOf(fitted.rests, fitted.height, room, places) : [0];
+  const shown = rowsShown(fitted.height, room);
+  const page: number[] = [];
+  for (const [step, at] of plan.order.entries()) {
+    const place = places[step];
+    page[at] = place
+      ? starts.findIndex((start) => start <= place.row && place.row + place.rows <= start + shown)
+      : -1;
+  }
+  return { page, count: starts.length };
+}
+
+/**
+How a fitted board that does not fit on one page is drawn, so that no page
+but the last keeps an empty cell a later tile could fill (packOnPages), and
+the last page never holds a single tile while a tile on the page before can
+make room for it: nearest that page's end first, a tile there takes its next
+smaller size (never one it keeps for when nothing else fits), so long as no
+other tile changes page. A tile still alone on the last page takes the largest
+size it offers that keeps every tile on its page. Never more pages than the board drawn as it is; a
+board that fits on one page is drawn as it is.
+*/
+export function planBoard({
+  room,
+  sizes,
+  offers,
+  rows,
+}: {
+  room: Room;
+  sizes: readonly TileSize[];
+  offers: readonly Offer[];
+  rows: 'content' | 'fixed' | 'fit';
+}): Plan {
+  const asIs: Plan = { order: sizes.map((_, at) => at), sizes: [...sizes] };
+  const before = rowsFor(room, sizes, rows);
+  if (rows !== 'fit' || !before.scrolls) return asIs;
+  const shown = rowsShown(before.height, room);
+  const fewest = (plan: Plan) => pagesOfPlan(room, plan, rows);
+  let plan = packOnPages(sizes, offers, room.columns, shown, {});
+  let pages = fewest(plan);
+  if (pages.count > fewest(asIs).count) {
+    plan = asIs;
+    pages = fewest(asIs);
+  }
+  const last = pages.count - 1;
+  const alone = pages.page.flatMap((page, at) => (page === last ? at : []));
+  if (last < 1 || alone.length !== 1) return plan;
+  const lone = alone[0] ?? 0;
+  const nearest = plan.order.filter((at) => pages.page[at] === last - 1).toReversed();
+  for (const at of nearest) {
+    const size = plan.sizes[at] ?? '1x1';
+    const offer = offers[at];
+    const step = offer?.sizes
+      .filter((each) => !offer.lastSizes?.includes(each) && areaOf(each) < areaOf(size))
+      .toSorted((a, b) => areaOf(b) - areaOf(a))[0];
+    if (!step) continue;
+    const tried = packOnPages(sizes, offers, room.columns, shown, { [at]: step });
+    const after = fewest(tried);
+    const isKept = after.page.every((page, each) => each === lone || page === pages.page[each]);
+    if (isKept && after.count < pages.count) return tried;
+  }
+  // Left alone on the last page, it takes the largest size it offers that
+  // keeps every tile on its page: a page of one small tile wastes the page.
+  const grown = (offers[lone]?.sizes ?? [])
+    .filter((size) => areaOf(size) > areaOf(plan.sizes[lone] ?? '1x1'))
+    .toSorted((a, b) => areaOf(b) - areaOf(a))
+    .map((size) => packOnPages(sizes, offers, room.columns, shown, { [lone]: size }))
+    .find((tried) => {
+      const after = fewest(tried);
+      return after.count === pages.count && after.page.every((page, at) => page === pages.page[at]);
+    });
+  return grown ?? plan;
+}

@@ -8,6 +8,7 @@ import {
   packPlaces,
   rowsShown,
   pagesOf,
+  planBoard,
   FIT_QUERY,
   hasHoles,
   fitRows,
@@ -17,6 +18,7 @@ import {
   restRows,
   rowsFor,
 } from './boardFit';
+import type { Offer } from './boardFit';
 import { tileSpan } from './tileSize';
 import type { TileSize } from './tileSize';
 
@@ -542,5 +544,73 @@ describe('claimRows', () => {
     ).toEqual({
       1: 1,
     });
+  });
+});
+
+describe('planBoard', () => {
+  const rooms = {
+    wall: { space: 1076, columns: 6, gap: 17, unit: 271, cell: 400, least: 288 },
+    desktop: { space: 800, columns: 6, gap: 13, unit: 203, cell: 300, least: 216 },
+    laptop: { space: 692, columns: 5, gap: 12, unit: 188, cell: 270, least: 200 },
+    small: { space: 640, columns: 4, gap: 12, unit: 188, cell: 300, least: 200 },
+    tablet: { space: 608, columns: 4, gap: 12, unit: 188, cell: 226, least: 200 },
+  };
+  // House as it starts: Lights, Speakers, Around, Scenes, Cameras.
+  const house: TileSize[] = ['2x2', '2x2', '2x3', '2x1', '1x1'];
+  const houseOffers = [
+    { sizes: ['2x2', '2x1', '1x2', '3x2'] as TileSize[] },
+    { sizes: ['2x2', '2x1', '1x2'] as TileSize[] },
+    { sizes: ['2x3', '2x2', '1x3', '1x2', '2x1'] as TileSize[] },
+    { sizes: ['2x1', '1x1', '1x2', '2x2'] as TileSize[], lastSizes: ['1x1'] as TileSize[] },
+    { sizes: ['1x1', '2x1', '2x2'] as TileSize[] },
+  ];
+  const drawn = (plan: { order: number[]; sizes: TileSize[] }) =>
+    plan.order.map((at) => plan.sizes[at]).join(' ');
+
+  it.each([
+    // Around would cross the page's end: it steps down to the one row left
+    // under Lights, beside Scenes. Scenes keeps its 1x1 for when nothing else
+    // fits, so Cameras is alone on page 2, at its largest size.
+    ['small', '2x2 2x2 2x1 2x1 2x2'],
+    // Two rows a page: Lights and Speakers, then Around, Scenes and Cameras.
+    ['tablet', '2x2 2x2 2x1 2x1 1x1'],
+    // Around fits down the last column at 1x3, and the board is one page.
+    ['laptop', '2x2 2x2 1x3 2x1 1x1'],
+    // One page as it is: drawn as it is.
+    ['desktop', '2x2 2x2 2x3 2x1 1x1'],
+    ['wall', '2x2 2x2 2x3 2x1 1x1'],
+  ] as const)('House at %s', (room, sizes) => {
+    expect(
+      drawn(planBoard({ room: rooms[room], sizes: house, offers: houseOffers, rows: 'fit' })),
+    ).toBe(sizes);
+  });
+
+  it('a tile on the page before steps down to make room for the only tile on the last', () => {
+    const offers = houseOffers.map(({ sizes }) => ({ sizes }));
+    expect(drawn(planBoard({ room: rooms.small, sizes: house, offers, rows: 'fit' }))).toBe(
+      '2x2 2x2 2x1 1x1 1x1',
+    );
+  });
+
+  it('a later tile that fits whole goes before one that would cross the page end', () => {
+    // Four columns, three rows a page: the 2x3 cannot step down, the 1x1 after it fills the row.
+    const sizes: TileSize[] = ['2x2', '2x2', '2x3', '1x1', '1x1'];
+    const offers = sizes.map((size) => ({ sizes: [size] }));
+    expect(drawn(planBoard({ room: rooms.small, sizes, offers, rows: 'fit' }))).toBe(
+      '2x2 2x2 1x1 1x1 2x3',
+    );
+  });
+
+  it('a lone tile on the last page that offers one size stays as it is', () => {
+    const offers = houseOffers.map((offer, at): Offer => (at === 4 ? { sizes: ['1x1'] } : offer));
+    expect(drawn(planBoard({ room: rooms.small, sizes: house, offers, rows: 'fit' }))).toBe(
+      '2x2 2x2 2x1 2x1 1x1',
+    );
+  });
+
+  it('a board drawn while rows follow their content is drawn as it is', () => {
+    expect(
+      drawn(planBoard({ room: rooms.small, sizes: house, offers: houseOffers, rows: 'fixed' })),
+    ).toBe(house.join(' '));
   });
 });
