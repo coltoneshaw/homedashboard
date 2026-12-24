@@ -23,7 +23,7 @@ interface JobRowProperties {
   */
   isPlain?: boolean;
   /**
-  Says the row is not this reader's to tick, and why: "Fi's job". The server's `canTick` decides; the row is drawn locked.
+  Says an open row is not this reader's to tick, and why: "Fi's job". The server's `canTick` decides; the row is drawn locked. A done row is locked by the job's own `canUntick`, with this note or "Only a parent can undo".
   */
   lockedNote?: string | undefined;
 }
@@ -67,13 +67,19 @@ export function JobRow({
   lockedNote,
 }: JobRowProperties) {
   const isLate = job.due === 'late' && !job.isDone;
+  // A done row answers to its own canUntick alone; an open one to the person's canTick.
+  const note = job.isDone
+    ? job.canUntick
+      ? undefined
+      : (lockedNote ?? 'Only a parent can undo')
+    : lockedNote;
   return (
     <TickRow
       label={job.title}
       isDone={job.isDone}
       onChange={onTick}
       size={size}
-      {...(lockedNote === undefined ? {} : { isLocked: true, lockedNote })}
+      {...(note !== undefined && { isLocked: true, lockedNote: note })}
       {...(color ? { color } : {})}
       {...(isLate && { detail: 'Late', isDetailUrgent: true })}
       {...(!isLate && detail !== undefined && { detail })}

@@ -116,7 +116,9 @@ describe('the person tile on the Chores page', () => {
             ...board,
             people: board.people.map((each) => ({
               ...each,
-              jobs: each.jobs.map((job) => (job.id === 12 ? { ...job, isDone: true } : job)),
+              jobs: each.jobs.map((job) =>
+                job.id === 12 ? { ...job, isDone: true, canUntick: true } : job,
+              ),
             })),
           };
         },

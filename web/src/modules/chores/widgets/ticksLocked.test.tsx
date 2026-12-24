@@ -130,7 +130,11 @@ describe("a sibling's jobs on a person tile", () => {
                 ? {
                     ...each,
                     canTick: true,
-                    jobs: [isDone ? { ...items.feed, isDone: true, tickId: 7 } : items.feed],
+                    jobs: [
+                      isDone
+                        ? { ...items.feed, isDone: true, canUntick: true, tickId: 7 }
+                        : items.feed,
+                    ],
                   }
                 : each,
             ),
