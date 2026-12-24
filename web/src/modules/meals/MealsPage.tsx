@@ -3,10 +3,12 @@ import { addDays, daySpan, weekOf } from '@/lib/dates';
 import { countOf } from '@/lib/words';
 import type { MealPlanCopy } from '@/lib/wire';
 import { ApiError } from '@/lib/api';
-import { BoardPage, useNow, useShouldShowParentButtons } from '@/shared/board';
-import { Button, Dialog, Text } from '@/shared/ds';
+import { BoardPage, useShouldShowParentButtons } from '@/shared/board';
+import { Button, Dialog, IconButton, Text } from '@/shared/ds';
+import { IconChevronLeft, IconChevronRight } from '@tabler/icons-react';
 import { mealsBoard } from './mealsBoard';
 import { useCopyWeek } from './usePlan';
+import { useShownWeek } from './useShownWeek';
 
 /**
 What happened to next week, in words: how many dinners were copied and how many
@@ -25,14 +27,15 @@ function copyWords(result: MealPlanCopy): string[] {
 
 /**
 The Meals screen: the week's dinners, Monday to Sunday, as cards, then the grocery
-list and the freezer. "Copy to next week" copies this week's dinners onto next
+list and the freezer. "Copy to next week" copies the shown week's dinners onto the week after
 week, keeping any day already planned, and says what it did.
 */
 export function MealsPage() {
-  const week = weekOf(useNow().today);
+  const shown = useShownWeek();
+  const week = weekOf(shown.monday);
   const canCopy = useShouldShowParentButtons();
   const copy = useCopyWeek();
-  const [said, setSaid] = useState<{ title: string; lines: string[] }>();
+  const [said, setSaid] = useState<{ title: string; lines: string[]; canSee?: true }>();
   return (
     <BoardPage
       board={mealsBoard.key}
@@ -41,6 +44,32 @@ export function MealsPage() {
       detail={daySpan(week[0] ?? '', week[6] ?? '')}
       actions={
         <>
+          <IconButton
+            kind="quiet"
+            label="Last week"
+            icon={IconChevronLeft}
+            onClick={() => {
+              shown.show(addDays(shown.monday, -7));
+            }}
+          />
+          {shown.isThisWeek ? null : (
+            <Button
+              kind="quiet"
+              onClick={() => {
+                shown.show(shown.thisMonday);
+              }}
+            >
+              This week
+            </Button>
+          )}
+          <IconButton
+            kind="quiet"
+            label="Next week"
+            icon={IconChevronRight}
+            onClick={() => {
+              shown.show(addDays(shown.monday, 7));
+            }}
+          />
           {canCopy ? (
             <Button
               kind="family"
@@ -51,7 +80,7 @@ export function MealsPage() {
                   { fromMonday: monday, toMonday: addDays(monday, 7) },
                   {
                     onSuccess: (result) => {
-                      setSaid({ title: 'Next week', lines: copyWords(result) });
+                      setSaid({ title: 'Next week', lines: copyWords(result), canSee: true });
                     },
                     onError: (failed: Error) => {
                       // A parent's PIN asked for and not given, on a bare wall or a locked screen, is
@@ -81,6 +110,17 @@ export function MealsPage() {
             {said?.lines.map((line) => (
               <Text key={line}>{line}</Text>
             ))}
+            {said?.canSee ? (
+              <Button
+                kind="family"
+                onClick={() => {
+                  shown.show(addDays(shown.monday, 7));
+                  setSaid(undefined);
+                }}
+              >
+                See next week
+              </Button>
+            ) : null}
             <Button
               kind="quiet"
               onClick={() => {

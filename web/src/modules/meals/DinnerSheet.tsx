@@ -21,7 +21,8 @@ servings asked are lost on close: right for a sheet used while cooking.
 export function DinnerSheet({ subject, onClose }: SheetProperties) {
   const { today } = useNow();
   const { people } = useFamily();
-  const plan = usePlan(today);
+  // The dinner's own week, so a dinner on a week stepped to opens too.
+  const plan = usePlan(subject ?? today);
   const prep = usePrep();
   const canGive = useShouldShowParentButtons();
   const [giving, setGiving] = useState<number>();
