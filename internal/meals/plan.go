@@ -276,11 +276,11 @@ func (s *Service) checkedDay(ctx context.Context, raw string) (dates.Date, error
 func (s *Service) savePlan(ctx context.Context, on dates.Date, b *wire.SetMealPlanDay) (wire.MealPlanDay, error) {
 	w := planWrite{On: on, CookPersonID: b.CookPersonID, Servings: b.Servings, ServeTime: b.ServeTime}
 	if b.Note != nil {
-		w.Note = plainText(*b.Note)
+		w.Note = kit.PlainText(*b.Note)
 	}
 	title := ""
 	if b.Title != nil {
-		title = plainText(*b.Title)
+		title = kit.PlainText(*b.Title)
 	}
 	switch {
 	case b.RecipeID != nil && b.Title != nil:
