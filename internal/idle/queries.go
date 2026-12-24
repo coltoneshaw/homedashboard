@@ -16,13 +16,16 @@ type keptAlbum struct {
 	AlbumID  string
 	Name     string
 	SyncedAt time.Time
+	// FacesRefused is whether Immich last refused the faces question, so the
+	// log says so when that changes and not at every sync.
+	FacesRefused bool
 }
 
-const keptAlbumColumns = `found, album_id, name, synced_at`
+const keptAlbumColumns = `found, album_id, name, synced_at, faces_refused`
 
 func scanKeptAlbum(row store.Row) (keptAlbum, error) {
 	var a keptAlbum
-	err := row.Scan(&a.Found, &a.AlbumID, &a.Name, &a.SyncedAt)
+	err := row.Scan(&a.Found, &a.AlbumID, &a.Name, &a.SyncedAt, &a.FacesRefused)
 	return a, err
 }
 
@@ -87,4 +90,23 @@ func addKeptPhoto(ctx context.Context, q store.Querier, p keptPhoto) error {
 	return store.Exec(ctx, q, "keep immich photo", `
 		INSERT INTO idle_immich_photos (`+keptPhotoColumns+`) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)`,
 		p.AssetID, p.SortOrder, p.Width, p.Height, p.Color, p.Version, x, y, p.FocusRead)
+}
+
+// setFacesRefused keeps whether Immich refused the faces question at the last
+// look. The album row only exists once a sync has read an album.
+func setFacesRefused(ctx context.Context, q store.Querier, refused bool) error {
+	return store.Exec(ctx, q, "keep immich faces refusal", `UPDATE idle_immich_albums SET faces_refused = $1 WHERE id = 1`, refused)
+}
+
+// setKeptFocus keeps what the faces question found for one photo, only while
+// the photo is still at the checksum it was asked about. Nothing else of the
+// photo changes.
+func setKeptFocus(ctx context.Context, q store.Querier, assetID, version string, x, y float64, focused bool) error {
+	var fx, fy *float64
+	if focused {
+		fx, fy = &x, &y
+	}
+	return store.Exec(ctx, q, "keep immich photo focus", `
+		UPDATE idle_immich_photos SET focus_x = $3, focus_y = $4, focus_read = true
+		WHERE asset_id = $1 AND version = $2`, assetID, version, fx, fy)
 }

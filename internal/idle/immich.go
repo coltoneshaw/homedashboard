@@ -316,7 +316,7 @@ func (s *Service) pull(ctx context.Context, conn *outside.Conn) (home.SyncReport
 	if err != nil {
 		return home.SyncReport{}, fmt.Errorf("idle: read kept immich photos: %w", err)
 	}
-	s.findFocus(ctx, conn, root, photos, known)
+	carryFocus(photos, known)
 	report := home.SyncReport{Fetched: len(photos)}
 	err = s.deps.DB.InTx(ctx, func(tx store.Tx) error {
 		before, err := listKeptPhotos(ctx, tx)
@@ -346,12 +346,25 @@ func (s *Service) pull(ctx context.Context, conn *outside.Conn) (home.SyncReport
 		return home.SyncReport{}, fmt.Errorf("idle: keep immich album: %w", err)
 	}
 	report.Summary = fmt.Sprintf("%d photos in the album.", len(photos))
+	// The photos are kept and playing. Only now are faces asked about.
+	wasRefused := false
+	if now, err := getKeptAlbum(ctx, s.deps.DB); err == nil {
+		wasRefused = now.FacesRefused
+	}
+	s.readFaces(ctx, conn, root, photos, wasRefused)
 	return report, nil
 }
 
-// maxFaceLooks is the most pictures asked about in one sync, so a first sync
-// of a big album is spread over several; the rest wait for the next.
-const maxFaceLooks = 1000
+const (
+	// maxFaceLooks is the most pictures asked about in one run, and
+	// faceBudget the longest the questions go on: whichever comes first ends
+	// the run, and the pictures not yet asked wait for the next sync. The
+	// pictures are written before any question is asked, so the questions
+	// never delay the album, only fill in focus points afterwards, a hundred
+	// an hour at most.
+	maxFaceLooks = 100
+	faceBudget   = time.Minute
+)
 
 // immichFace is the part of a face Immich sends that is read: its box and the
 // size of the picture it was found in.
@@ -381,43 +394,70 @@ func focusOfFaces(faces []immichFace) (x, y float64, ok bool) {
 	return x, y, ok
 }
 
-// findFocus gives each photo its focus: what was kept for the same checksum,
-// or else one question to Immich about its faces. It never fails the sync:
-// when Immich says no (the key lacks face.read) or cannot be reached, it
-// stops asking, says so once in the log, and the rest stay without a focus
-// until the next sync.
-func (s *Service) findFocus(ctx context.Context, conn *outside.Conn, root string, photos, known []keptPhoto) {
+// carryFocus gives each photo the focus kept for the same checksum, so a
+// sync that asks nothing loses nothing.
+func carryFocus(photos, known []keptPhoto) {
 	old := make(map[string]keptPhoto, len(known))
 	for _, p := range known {
 		old[p.AssetID] = p
 	}
-	asked, stopped := 0, false
 	for i := range photos {
 		p := &photos[i]
 		if was, ok := old[p.AssetID]; ok && was.Version == p.Version && was.FocusRead {
 			p.Focused, p.FocusX, p.FocusY, p.FocusRead = was.Focused, was.FocusX, was.FocusY, true
+		}
+	}
+}
+
+// readFaces is the second step of a sync, after the photos are kept: it asks
+// Immich for the faces of the pictures not yet asked about, at most
+// maxFaceLooks of them and for at most faceBudget, and updates only their
+// focus. It never fails the sync. When Immich says no (the key lacks the
+// optional face.read) or cannot be reached it stops asking; a refusal is
+// written to the log when it begins and again when it ends, not at every sync.
+func (s *Service) readFaces(ctx context.Context, conn *outside.Conn, root string, photos []keptPhoto, wasRefused bool) {
+	ctx, cancel := context.WithTimeout(ctx, faceBudget)
+	defer cancel()
+	asked, worked, refused := 0, false, false
+	for _, p := range photos {
+		if p.FocusRead {
 			continue
 		}
-		if stopped || asked >= maxFaceLooks {
-			continue
+		if asked >= maxFaceLooks || ctx.Err() != nil {
+			break
 		}
 		asked++
 		var faces []immichFace
-		c := call(conn, root, "/faces?id="+url.QueryEscape(p.AssetID))
-		if err := conn.JSON(ctx, c, &faces); err != nil {
-			stopped = true
-			title, detail := "Could not read faces from Immich", "Photos keep no focus until the next sync."
-			if errors.Is(err, outside.ErrRefused) {
-				title, detail = "Immich did not give faces", "The key lacks face.read, which is optional. Photos play without a focus."
+		if err := conn.JSON(ctx, call(conn, root, "/faces?id="+url.QueryEscape(p.AssetID)), &faces); err != nil {
+			refused = errors.Is(err, outside.ErrRefused)
+			if !refused && ctx.Err() == nil {
+				kit.Log(ctx, s.deps.Log).Warn("idle: reading immich faces failed", "err", err)
 			}
-			refusal := errors.Is(err, outside.ErrRefused)
-			if rerr := kit.Record(ctx, s.deps, kit.Entry{Module: ID, Kind: "sync", Title: title, Detail: detail, Refused: refusal}); rerr != nil {
-				kit.Log(ctx, s.deps.Log).Warn("idle: record faces note failed", "err", rerr)
-			}
-			continue
+			break
 		}
-		p.FocusRead = true
-		p.FocusX, p.FocusY, p.Focused = focusOfFaces(faces)
+		worked = true
+		x, y, ok := focusOfFaces(faces)
+		if err := setKeptFocus(ctx, s.deps.DB, p.AssetID, p.Version, x, y, ok); err != nil {
+			kit.Log(ctx, s.deps.Log).Warn("idle: keep immich photo focus failed", "err", err)
+			break
+		}
+	}
+	var entry kit.Entry
+	switch {
+	case refused && !wasRefused:
+		entry = kit.Entry{Title: "Immich did not give faces", Detail: "The key lacks face.read, which is optional. Photos play without a focus.", Refused: true}
+	case worked && wasRefused:
+		entry = kit.Entry{Title: "Immich gives faces again", Detail: "Photos are given a focus as they are asked about.", Quiet: true}
+	default:
+		return
+	}
+	entry.Module, entry.Kind = ID, "sync"
+	if err := kit.Record(context.WithoutCancel(ctx), s.deps, entry); err != nil {
+		kit.Log(ctx, s.deps.Log).Warn("idle: record faces note failed", "err", err)
+		return
+	}
+	if err := setFacesRefused(context.WithoutCancel(ctx), s.deps.DB, refused); err != nil {
+		kit.Log(ctx, s.deps.Log).Warn("idle: keep faces refusal failed", "err", err)
 	}
 }
 
