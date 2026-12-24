@@ -1,0 +1,158 @@
+import { screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { useState } from 'react';
+import { describe, expect, it, vi } from 'vitest';
+import { renderUi } from '@/test/renderUi';
+import { Form } from './Form';
+import type { FormField } from './Form';
+
+type Step = Record<'text' | 'days' | 'time', string>;
+interface Plan {
+  cook: string;
+  steps: Step[];
+}
+
+const blank: Step = { text: '', days: '0', time: '' };
+
+function fieldsFor(max: number): readonly FormField<Plan>[] {
+  return [
+    { kind: 'text', key: 'cook', label: 'Cook' },
+    {
+      kind: 'group',
+      key: 'steps',
+      label: 'Get-ahead steps',
+      description: 'Shown on the days before.',
+      rowName: 'step',
+      addLabel: 'Add a step',
+      blank,
+      max,
+      maxNote: 'Three steps at most',
+      fields: [
+        { kind: 'text', key: 'text', label: 'What to do', isRequired: true },
+        { kind: 'select', key: 'days', label: 'Days before', options: ['0', '1', '2'] },
+        { kind: 'time', key: 'time', label: 'Time of day' },
+      ],
+    },
+  ];
+}
+
+function setup(steps: Step[], max = 3) {
+  const onSubmit = vi.fn();
+  const seen: Plan[] = [];
+  function Sample() {
+    const [draft, setDraft] = useState<Plan>({ cook: 'Jo', steps });
+    seen.push(draft);
+    return <Form fields={fieldsFor(max)} value={draft} onChange={setDraft} onSubmit={onSubmit} />;
+  }
+  renderUi(<Sample />);
+  return { onSubmit, last: () => seen.at(-1) };
+}
+
+const two: Step[] = [
+  { text: 'Thaw the chicken', days: '1', time: '' },
+  { text: 'Make the sauce', days: '0', time: '' },
+];
+
+describe('a repeated group in a Form', () => {
+  it('draws a heading, its quiet line and one named group of fields for each row', () => {
+    setup(two);
+    const group = screen.getByRole('group', { name: 'Get-ahead steps' });
+    expect(within(group).getByText('Shown on the days before.')).toBeVisible();
+    for (const [index, text] of ['Thaw the chicken', 'Make the sauce'].entries()) {
+      const row = within(group).getByRole('group', { name: `Step ${String(index + 1)}` });
+      expect(within(row).getByRole('textbox', { name: /What to do/ })).toHaveValue(text);
+      expect(
+        within(group).getByRole('button', { name: `Remove step ${String(index + 1)}` }),
+      ).toBeVisible();
+    }
+  });
+
+  it('adds a blank row after the last, with the cursor in its first field', async () => {
+    const { last } = setup(two);
+    await userEvent.click(screen.getByRole('button', { name: 'Add a step' }));
+    const row = screen.getByRole('group', { name: 'Step 3' });
+    const first = within(row).getByRole('textbox', { name: /What to do/ });
+    expect(first).toHaveValue('');
+    expect(first).toHaveFocus();
+    expect(last()?.steps).toHaveLength(3);
+    expect(last()?.steps[2]).toEqual(blank);
+  });
+
+  it.each([
+    { remove: 1, left: ['Make the sauce'] },
+    { remove: 2, left: ['Thaw the chicken'] },
+  ])('removes step $remove and leaves the others in order', async ({ remove, left }) => {
+    const { last } = setup(two);
+    await userEvent.click(screen.getByRole('button', { name: `Remove step ${String(remove)}` }));
+    expect(last()?.steps.map((step) => step.text)).toEqual(left);
+    expect(screen.queryByRole('group', { name: 'Step 2' })).toBeNull();
+  });
+
+  it('turns the add off at the most and says so', async () => {
+    setup(two, 2);
+    expect(screen.getByRole('button', { name: 'Add a step' })).toBeDisabled();
+    expect(screen.getByText('Three steps at most')).toBeVisible();
+    await userEvent.click(screen.getByRole('button', { name: 'Remove step 1' }));
+    expect(screen.getByRole('button', { name: 'Add a step' })).toBeEnabled();
+    expect(screen.queryByText('Three steps at most')).toBeNull();
+  });
+
+  it('checks each row by its own rules and says which row is wrong only after a try', async () => {
+    const { onSubmit } = setup([...two.slice(0, 1), { ...blank }]);
+    expect(screen.queryByText('What to do is needed')).toBeNull();
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+    const bad = screen.getByRole('group', { name: 'Step 2' });
+    expect(within(bad).getByText('What to do is needed')).toBeVisible();
+    expect(
+      within(screen.getByRole('group', { name: 'Step 1' })).queryByText(/is needed/),
+    ).toBeNull();
+    expect(onSubmit).not.toHaveBeenCalled();
+    await userEvent.type(within(bad).getByRole('textbox', { name: /What to do/ }), 'Set the table');
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+    expect(onSubmit).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps the other fields when a row changes, and sends the rows as a list', async () => {
+    const { onSubmit } = setup(two);
+    await userEvent.type(
+      within(screen.getByRole('group', { name: 'Step 2' })).getByRole('textbox', {
+        name: /What to do/,
+      }),
+      '!',
+    );
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+    expect(onSubmit).toHaveBeenCalledWith({
+      cook: 'Jo',
+      steps: [two[0], { ...two[1], text: 'Make the sauce!' }],
+    });
+  });
+
+  it('tabs through a row, its remove button, the next row, then the add', async () => {
+    setup(two);
+    await userEvent.click(screen.getByRole('textbox', { name: 'Cook' }));
+    const order: string[] = [];
+    for (let at = 0; at < 9; at += 1) {
+      await userEvent.tab();
+      const active = document.activeElement;
+      order.push(active?.getAttribute('aria-label') ?? active?.textContent ?? '');
+    }
+    expect(order).toContain('Remove step 1');
+    expect(order.indexOf('Remove step 1')).toBeLessThan(order.indexOf('Remove step 2'));
+    expect(order.indexOf('Remove step 2')).toBeLessThan(order.indexOf('Add a step'));
+  });
+
+  it('lays a row out beside its fields from 768 wide and stacked below', () => {
+    setup(two);
+    const grid = screen
+      .getByRole('group', { name: 'Step 1' })
+      .querySelector('.mantine-SimpleGrid-root');
+    const own = [...(grid?.classList ?? [])].find((name) => name.startsWith('__m__'));
+    // Mantine writes the columns for this grid as variables: one by default,
+    // three (the row's fields) from the small breakpoint, 48em, which is 768px.
+    const rule = [...document.querySelectorAll('style')]
+      .map((sheet) => sheet.textContent)
+      .find((text) => text.includes(`.${own ?? ''}{`));
+    expect(rule).toContain('--sg-cols:1;');
+    expect(rule).toMatch(/@media\(min-width: 48em\)\{[^}]*--sg-cols:3;/);
+  });
+});

@@ -17,7 +17,7 @@ import {
 } from '@mantine/core';
 import type { DataAttributes } from '@mantine/core';
 import { DateInput, TimePicker } from '@mantine/dates';
-import { IconCheck } from '@tabler/icons-react';
+import { IconCheck, IconTrash } from '@tabler/icons-react';
 import { useEffect, useId, useRef, useState } from 'react';
 import type { ComponentProps, ReactNode, SyntheticEvent } from 'react';
 import { holdUnsaved } from '@/lib/unsaved';
@@ -26,6 +26,7 @@ import { PersonAvatar } from '../people/PersonAvatar';
 import classes from './Swatch.module.css';
 import { Icon } from './Icon';
 import { Button } from './Button';
+import { IconButton } from './IconButton';
 import { Callout } from './Callout';
 import { Panel } from './Panel';
 import { useIsInDialog } from './inDialog';
@@ -169,6 +170,56 @@ interface ChoiceOption {
   group?: string;
 }
 
+/**
+One row of a repeated group: plain words, each under its field's own key.
+Declare the draft's row as `Record<'text' | 'days', string>` (its keys), not an `interface`.
+*/
+type GroupRow = Record<string, string>;
+
+type RowField = WordsField<GroupRow> | MomentField<GroupRow> | ChoiceField<GroupRow>;
+
+interface GroupField<Values> extends Shown<Values> {
+  kind: 'group';
+  /**
+  The draft's list of rows.
+  */
+  key: KeysOf<Values, readonly GroupRow[]>;
+  /**
+  The heading over the rows: "Get-ahead steps".
+  */
+  label: string;
+  /**
+  A quiet line under the heading: what the rows are for.
+  */
+  description?: string;
+  /**
+  What one row asks. They sit side by side from 768 wide and stack below; each
+  is checked by its own rules, and `isShown` sees the row.
+  */
+  fields: readonly RowField[];
+  /**
+  What one row is called, lower case: "step". A row is named "Step 2", and its
+  remove button "Remove step 2".
+  */
+  rowName: string;
+  /**
+  The words on the button after the last row: "Add a step".
+  */
+  addLabel: string;
+  /**
+  What a new row starts with: every key of its fields, empty.
+  */
+  blank: GroupRow;
+  /**
+  The most rows. At the most the add button is off and `maxNote` is said.
+  */
+  max: number;
+  /**
+  Said at the most: "Ten steps at most".
+  */
+  maxNote: string;
+}
+
 // What each arrow key does in a radio group: back or forward one.
 const ARROWS: Record<string, number | undefined> = {
   ArrowLeft: -1,
@@ -191,7 +242,8 @@ export type FormField<Values> =
   | NumberField<Values>
   | SwitchField<Values>
   | PeopleField<Values>
-  | ChoicesField<Values>;
+  | ChoicesField<Values>
+  | GroupField<Values>;
 
 /**
 What a many-choice field holds that is still offered: a value no longer among
@@ -265,11 +317,133 @@ function problemWith<Values>(
       const isEmpty = !Array.isArray(value) || value.length === 0;
       return isEmpty && isNeeded(field, draft) ? `${field.label} is needed` : undefined;
     }
+    case 'group': {
+      const isWrong = rowsOf(value).some((row) =>
+        askedOf(field, row).some((each) => problemWith(each, row[each.key], row) !== undefined),
+      );
+      return isWrong ? `Check each ${field.rowName}` : undefined;
+    }
     case 'select':
     case 'switch': {
       return undefined;
     }
   }
+}
+
+/**
+The rows a group holds: a draft that is not a list of rows has none.
+*/
+function rowsOf(value: unknown): GroupRow[] {
+  const held: unknown[] = Array.isArray(value) ? value : [];
+  return held.filter((row): row is GroupRow => typeof row === 'object' && row !== null);
+}
+
+/**
+The fields of a group that apply to one row.
+*/
+function askedOf(field: Pick<GroupField<unknown>, 'fields'>, row: GroupRow): readonly RowField[] {
+  return field.fields.filter((each) => each.isShown?.(row) ?? true);
+}
+
+interface GroupInputProperties {
+  field: Omit<GroupField<unknown>, 'key' | 'isShown'>;
+  value: unknown;
+  /**
+  The person has tried to send and a row is wrong: say what is wrong under its fields.
+  */
+  hasProblem: boolean;
+  write: (next: readonly GroupRow[]) => void;
+}
+
+/**
+A repeated group: a heading, one row of fields for each entry, a remove on every
+row and an add after the last. A new row starts blank with the cursor in its
+first field.
+*/
+function GroupInput({ field, value, hasProblem, write }: GroupInputProperties) {
+  const rows = rowsOf(value);
+  // The row just added, until its first field has the cursor.
+  const added = useRef<number>(undefined);
+  const name = field.rowName.charAt(0).toUpperCase() + field.rowName.slice(1);
+  const focusAdded = (element: HTMLElement | null) => {
+    if (String(added.current) !== element?.dataset['row']) return;
+    added.current = undefined;
+    element.querySelector<HTMLElement>('input, select, textarea')?.focus();
+  };
+  return (
+    <Stack gap="sm" role="group" aria-label={field.label}>
+      <Stack gap={0}>
+        <Text kind="strong">{field.label}</Text>
+        {field.description ? (
+          <Text size="sm" tone="quiet">
+            {field.description}
+          </Text>
+        ) : null}
+      </Stack>
+      {rows.map((row, index) => (
+        // The rows have no identity of their own, so the place is the key.
+        <Panel key={index} kind="outlined" radius="sm" px="sm" py="sm">
+          <Group
+            ref={focusAdded}
+            data-row={index}
+            role="group"
+            aria-label={`${name} ${String(index + 1)}`}
+            wrap="nowrap"
+            align="flex-end"
+            gap="sm"
+          >
+            <SimpleGrid
+              cols={{ base: 1, sm: Math.max(1, askedOf(field, row).length) }}
+              spacing="md"
+              flex={1}
+              miw={0}
+            >
+              {askedOf(field, row).map((each) => (
+                <FieldInput
+                  key={each.key}
+                  field={each}
+                  draft={row}
+                  error={
+                    hasProblem && problemWith(each, row[each.key], row) !== undefined
+                      ? problemWith(each, row[each.key], row)
+                      : undefined
+                  }
+                  onChange={(next) => {
+                    write(rows.map((existing, at) => (at === index ? next : existing)));
+                  }}
+                />
+              ))}
+            </SimpleGrid>
+            <IconButton
+              kind="soft-danger"
+              label={`Remove ${field.rowName} ${String(index + 1)}`}
+              icon={IconTrash}
+              onClick={() => {
+                write(rows.filter((_row, at) => at !== index));
+              }}
+            />
+          </Group>
+        </Panel>
+      ))}
+      <Group gap="sm">
+        <Button
+          kind="quiet"
+          disabled={rows.length >= field.max}
+          onClick={() => {
+            added.current = rows.length;
+            write([...rows, { ...field.blank }]);
+          }}
+        >
+          {field.addLabel}
+        </Button>
+        {rows.length >= field.max ? (
+          <Text size="sm" tone="quiet">
+            {field.maxNote}
+          </Text>
+        ) : null}
+      </Group>
+    </Stack>
+  );
 }
 
 interface ChoicesInputProperties {
@@ -358,7 +532,9 @@ interface FieldInputProperties<Values> {
 function FieldInput<Values>({ field, draft, error, onChange }: FieldInputProperties<Values>) {
   const value: unknown = draft[field.key];
   const words = typeof value === 'string' ? value : '';
-  const write = (next: string | number | boolean | readonly number[] | readonly string[]) => {
+  const write = (
+    next: string | number | boolean | readonly number[] | readonly string[] | readonly GroupRow[],
+  ) => {
     onChange({ ...draft, [field.key]: next });
   };
   switch (field.kind) {
@@ -646,6 +822,11 @@ function FieldInput<Values>({ field, draft, error, onChange }: FieldInputPropert
     }
     case 'choices': {
       return <ChoicesInput field={field} value={value} error={error} write={write} />;
+    }
+    case 'group': {
+      return (
+        <GroupInput field={field} value={value} hasProblem={error !== undefined} write={write} />
+      );
     }
     case 'switch': {
       return (
