@@ -86,6 +86,8 @@ describe('RewardsAdmin', () => {
     expect(
       screen.getByRole('row', { name: /Ice cream trip.*Any flavor.*40.*Not on the wheel/ }),
     ).toBeVisible();
+    // A reward with no detail says None, never an empty cell.
+    expect(screen.getByRole('row', { name: /Pick the movie.*None.*15/ })).toBeVisible();
   });
 
   it('adds a reward with whole stars', async () => {

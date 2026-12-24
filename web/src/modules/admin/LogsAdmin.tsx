@@ -325,6 +325,8 @@ export function LogsAdmin() {
                 rows={list.entries}
                 rowKey={(entry) => entry.id}
                 minWidth={960}
+                isScrolling
+                label="Log entries"
                 isDense
                 isPlain
                 onOpen={(entry) => {

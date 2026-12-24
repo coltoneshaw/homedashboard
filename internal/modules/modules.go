@@ -390,7 +390,7 @@ func New(deps home.Deps) *Registry {
 			// on the page or on that screen decides.
 			Pages:    []Page{{Path: "/money", Closed: true, KidName: "A child's own Money screen"}},
 			Services: []any{money.New(deps.For("money"))},
-			Widgets:  append(seenOn("/money", "money.used", "money.days", "money.budget", "money.spending", "money.went", "money.savings", "money.year", "money.waiting", "money.coming"), open("money.kidGoal", "money.kidSpending", "money.kidStreak", "money.kidDays", "money.kidClimb", "money.kidKept", "money.kidFamily", "money.kidBuys", "money.kidLast")...),
+			Widgets:  append(seenOn("/money", "money.used", "money.days", "money.budget", "money.spending", "money.went", "money.savings", "money.flow", "money.year", "money.waiting", "money.coming"), open("money.kidGoal", "money.kidSpending", "money.kidStreak", "money.kidDays", "money.kidClimb", "money.kidKept", "money.kidFamily", "money.kidBuys", "money.kidLast")...),
 		},
 		{
 			ID: "me", Name: "People", About: "Each person's own page and to-dos.", Core: true,
@@ -440,7 +440,7 @@ func Of(deps home.Deps, list []Module) *Registry {
 	r.connect()
 	for m := range list {
 		for _, w := range list[m].Widgets {
-			by := seenBy{everyone: w.Seen == ""}
+			by := seenBy{everyone: w.Seen == "", of: list[m]}
 			for o := range list {
 				owner := &list[o]
 				if i := slices.IndexFunc(owner.Pages, func(p Page) bool { return p.Path == w.Seen }); i >= 0 {
@@ -459,9 +459,19 @@ func Of(deps home.Deps, list []Module) *Registry {
 // or whoever may open one page. A zero page with everyone false is the
 // parents alone.
 type seenBy struct {
+	// of is the module that lists the widget; module is the one whose page
+	// the widget is tied to.
+	of       Module
 	everyone bool
 	module   Module
 	page     Page
+}
+
+// ModuleOf is the module that lists a widget, and false for a widget no
+// module lists.
+func (r *Registry) ModuleOf(widget string) (Module, bool) {
+	by, ok := r.widgets[widget]
+	return by.of, ok
 }
 
 // SeesWidget says whether a viewer may see a tile of this widget on a board
@@ -615,6 +625,11 @@ func (r *Registry) connect() {
 					declared[i].Module = m.ID
 					src.Integrations = append(src.Integrations, declared[i])
 				}
+			}
+			if v, ok := svc.(home.IntegrationWatcher); ok {
+				// Not behind the module's switch: a disconnect must be heard
+				// whether the module is on or not.
+				src.Watchers = append(src.Watchers, home.ModuleWatcher{Module: m.ID, Watcher: v})
 			}
 			if v, ok := svc.(home.GoalOfferer); ok {
 				offered := v.GoalOffers()

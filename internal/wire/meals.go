@@ -108,6 +108,10 @@ type MealPlanPrep struct {
 	// it (the platform answers 423 to a change there), and a bare wall is true,
 	// because the tick then asks which of you.
 	CanTick bool `json:"canTick"`
+	// CanUntick is whether this reader may take the tick back: false when the
+	// step is not ticked; else the one who ticked it or a parent for a family
+	// step, the person or a parent for a person's own. Always sent.
+	CanUntick bool `json:"canUntick"`
 }
 
 // GiveMealPrep is the body of PUT /api/v1/meals/prep/{id}/person. PersonID is
@@ -146,6 +150,27 @@ type MealPlanDay struct {
 // in the range, in order.
 type MealPlan struct {
 	Days []MealPlanDay `json:"days"`
+}
+
+// CopyMealPlanWeek is the body of POST /api/v1/meals/plan/copy. Both days are
+// Mondays.
+type CopyMealPlanWeek struct {
+	FromMonday string `json:"fromMonday" format:"date" doc:"The Monday of the week to copy from."`
+	ToMonday   string `json:"toMonday" format:"date" doc:"The Monday of the week to fill."`
+}
+
+// MealPlanCopy is the answer from POST /api/v1/meals/plan/copy: the seven days
+// of the target week as GET /meals/plan sends them, and which of them were
+// filled.
+type MealPlanCopy struct {
+	Days []MealPlanDay `json:"days"`
+	// CopiedDays are the dates filled by this copy, in order; [] when none.
+	CopiedDays []string `json:"copiedDays" format:"date"`
+}
+
+// SetMealPlanServings is the body of PUT /api/v1/meals/plan/{date}/servings.
+type SetMealPlanServings struct {
+	Servings int `json:"servings" minimum:"1" maximum:"200" doc:"How many the day serves."`
 }
 
 // SetMealPlanDay is the body of PUT /api/v1/meals/plan/{date}. Exactly one of

@@ -142,6 +142,7 @@ describe('goal offers and templates', () => {
 });
 
 const said = (isEnabled: boolean, pages: string[]) => ({
+  widgets: [],
   modules: [{ id: 'a', name: 'A', about: '', isEnabled, isCore: false, pages }],
 });
 

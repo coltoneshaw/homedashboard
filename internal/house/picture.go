@@ -2,6 +2,7 @@ package house
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"net/http"
 	"net/url"
@@ -29,6 +30,9 @@ type kept struct {
 	at   time.Time
 	data []byte
 	kind string
+	// root is the address it came from: a picture is served only to a
+	// house still set up at that address.
+	root string
 }
 
 type pictureInput struct {
@@ -73,7 +77,22 @@ func (s *Service) picture(ctx context.Context, in *pictureInput) (*pictureOutput
 	if err != nil {
 		return nil, kit.Fail(ctx, s.deps.Log, err)
 	}
-	p, err := s.pictureOf(ctx, d.Key)
+	h, err := s.connect(ctx)
+	if err != nil {
+		// Not set up, or taken away: nothing kept of the house stays.
+		s.forgetPictures(nil)
+		return nil, kit.Fail(ctx, s.deps.Log, s.refusal(ctx, err))
+	}
+	p, err := s.pictureOf(ctx, h, d.Key)
+	if errors.Is(err, errPictureStale) {
+		// The house changed while the picture was fetched: ask again, of
+		// the house as it is now.
+		if h, err = s.connect(ctx); err != nil {
+			s.forgetPictures(nil)
+			return nil, kit.Fail(ctx, s.deps.Log, s.refusal(ctx, err))
+		}
+		p, err = s.pictureOf(ctx, h, d.Key)
+	}
 	if err != nil {
 		return nil, kit.Fail(ctx, s.deps.Log, err)
 	}
@@ -87,15 +106,32 @@ type flight struct {
 	err  error
 }
 
+var (
+	// errFetchLost is what a reader waiting for a fetch gets when it did not
+	// finish.
+	errFetchLost = errors.New("house: camera picture: the fetch did not finish")
+	// errFetchPanicked is what the reader whose fetch panicked gets: no
+	// detail, because a panic's text is not for a reader.
+	errFetchPanicked = errors.New("house: camera picture: the fetch failed")
+	// errPictureStale is what every reader of a fetch gets when the house was
+	// changed while it ran: what it fetched is of the old house, so it is
+	// given to nobody and kept by nobody. The handler asks once more.
+	errPictureStale = errors.New("house: camera picture: the house changed while it was fetched")
+)
+
 // pictureOf is the camera's picture, from memory when it is under 10 seconds
-// old, else from Home Assistant. Callers have already been checked: what is
-// kept is not tied to whoever fetched it. One fetch runs per camera at a
-// time, and a caller that comes while it runs waits for its answer.
-func (s *Service) pictureOf(ctx context.Context, key string) (kept, error) {
+// old and from the house still at the address it came from, else from Home
+// Assistant. Callers have already been checked: what is kept is not tied to
+// whoever fetched it. One fetch runs per camera at a time, and a caller that
+// comes while it runs waits for its answer.
+func (s *Service) pictureOf(ctx context.Context, h hub, key string) (p kept, err error) {
 	s.mu.Lock()
-	if p, ok := s.pictures[key]; ok && s.deps.Clock.Now().Sub(p.at) < pictureFor {
-		s.mu.Unlock()
-		return p, nil
+	if have, ok := s.pictures[key]; ok {
+		if s.deps.Clock.Now().Sub(have.at) < pictureFor && have.root == h.root {
+			s.mu.Unlock()
+			return have, nil
+		}
+		delete(s.pictures, key)
 	}
 	if f, ok := s.fetching[key]; ok {
 		s.mu.Unlock()
@@ -106,27 +142,46 @@ func (s *Service) pictureOf(ctx context.Context, key string) (kept, error) {
 			return kept{}, fmt.Errorf("house: camera picture: %w", ctx.Err())
 		}
 	}
-	f := &flight{done: make(chan struct{})}
+	f := &flight{done: make(chan struct{}), err: errFetchLost}
 	s.fetching[key] = f
+	began := s.generation
 	s.mu.Unlock()
 
-	f.p, f.err = s.fetchPicture(ctx, key)
-	s.mu.Lock()
-	delete(s.fetching, key)
-	if f.err == nil {
-		s.pictures[key] = f.p
-	}
-	s.mu.Unlock()
-	close(f.done)
+	// However the fetch ends, a panic included, it is no longer in flight and
+	// those waiting for it are let go. A panic is logged as one fixed line
+	// and fails as a 500 for the reader who made the fetch. A fetch that
+	// began before the house was changed is of the old house: nobody is given
+	// its picture, and it is not kept.
+	defer func() {
+		panicked := recover() != nil
+		if panicked {
+			kit.Log(ctx, s.deps.Log).ErrorContext(ctx, "house: a camera picture fetch failed unexpectedly")
+			f.p, f.err = kept{}, errFetchLost
+		}
+		s.mu.Lock()
+		if s.fetching[key] == f {
+			delete(s.fetching, key)
+		}
+		switch {
+		case f.err != nil:
+		case s.generation != began:
+			f.p, f.err = kept{}, errPictureStale
+		default:
+			s.pictures[key] = f.p
+		}
+		s.mu.Unlock()
+		close(f.done)
+		p, err = f.p, f.err
+		if panicked {
+			err = errFetchPanicked
+		}
+	}()
+	f.p, f.err = s.fetch(ctx, h, key)
 	return f.p, f.err
 }
 
 // fetchPicture asks Home Assistant for a camera's picture.
-func (s *Service) fetchPicture(ctx context.Context, key string) (kept, error) {
-	h, err := s.connect(ctx)
-	if err != nil {
-		return kept{}, s.refusal(ctx, err)
-	}
+func (s *Service) fetchPicture(ctx context.Context, h hub, key string) (kept, error) {
 	call := h.call(http.MethodGet, "/camera_proxy/"+url.PathEscape(key), nil)
 	call.Header = http.Header{"Accept": {"image/jpeg, image/png"}}
 	data, err := h.conn.Bytes(ctx, call)
@@ -137,7 +192,7 @@ func (s *Service) fetchPicture(ctx context.Context, key string) (kept, error) {
 	if len(data) == 0 || len(data) > pictureMost || (kind != "image/jpeg" && kind != "image/png") {
 		return kept{}, kit.Refuse(noPicture)
 	}
-	return kept{at: s.deps.Clock.Now(), data: data, kind: kind}, nil
+	return kept{at: s.deps.Clock.Now(), data: data, kind: kind, root: h.root}, nil
 }
 
 // forgetPictures drops the pictures of what is no longer a camera the house
@@ -145,9 +200,33 @@ func (s *Service) fetchPicture(ctx context.Context, key string) (kept, error) {
 func (s *Service) forgetPictures(held map[string]bool) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	s.generation++
+	// What is being fetched is of the house as it was: a reader who comes now
+	// makes a fetch of its own and does not join it.
+	clear(s.fetching)
 	for key := range s.pictures {
 		if !held[key] {
 			delete(s.pictures, key)
 		}
+	}
+}
+
+// Stop drops every kept picture when House is switched off: nothing of the
+// house stays in memory while the module is not running.
+func (s *Service) Stop(context.Context) error {
+	s.forgetPictures(nil)
+	return nil
+}
+
+// IntegrationChanged drops every kept picture when a parent changes Home
+// Assistant in any way: its address, its token, or taking the connection
+// away. A fetch that was running does not keep its picture either. It is
+// told the key and nothing more, and clears whatever the module's switch.
+// It does so in this process only: another copy of the server keeps what it
+// has until it expires (10 seconds). That is work for the several-copies
+// goal (issue 266).
+func (s *Service) IntegrationChanged(_ context.Context, key string) {
+	if key == Key {
+		s.forgetPictures(nil)
 	}
 }

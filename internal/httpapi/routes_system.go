@@ -11,6 +11,8 @@ import (
 	"github.com/danielgtaylor/huma/v2/sse"
 
 	"github.com/coltoneshaw/homedashboard/internal/auth"
+	"github.com/coltoneshaw/homedashboard/internal/events"
+	"github.com/coltoneshaw/homedashboard/internal/store"
 	"github.com/coltoneshaw/homedashboard/internal/wire"
 )
 
@@ -66,20 +68,33 @@ func (s *Server) getHealth(ctx context.Context, _ *struct{}) (*healthOutput, err
 	return out, nil
 }
 
-// parentNow says whether the reader of an open stream is a parent at this
-// moment, for an event only a parent is told. It is decided per event, by
-// whoever is signed in on the screen now and not by who opened the stream, so
-// a parent who signs out or idles out, or a kid who signs in over them, gets
-// no more of them on a connection the web has not reopened yet. A token keeps
-// its scope. It costs one lookup per such event per connection, and nothing
-// is touched. When the lookup fails the answer is no.
-func (s *Server) parentNow(ctx context.Context, opened auth.Identity) bool {
+// readerNow is who reads an open stream at this moment, for an event only
+// some readers are told. It is decided per event, by whoever is signed in on
+// the screen now and not by who opened the stream, so a parent who signs out
+// or idles out, or a kid who signs in over them, gets no more of them on a
+// connection the web has not reopened yet. A token keeps its scope. It costs
+// one lookup per such event per connection, and nothing is touched. When the
+// lookup fails the reader is nobody.
+func (s *Server) readerNow(ctx context.Context, opened auth.Identity) store.NoticeReader {
 	p, err := s.auth.Standing(ctx, opened)
 	if err != nil {
 		s.log.Warn("stream: could not tell who is reading", "error", err)
-		return false
+		return store.NoticeReader{}
 	}
-	return p.Parent()
+	return p.NoticeReader()
+}
+
+// eventSeen is whether the stream sends an event to its reader now. It asks
+// store.NoticeReader, the one rule of who reads a notice: an event for
+// parents or for named people is not sent, in whole, to anyone it is not for.
+func (s *Server) eventSeen(ctx context.Context, opened auth.Identity, e *events.Event) bool {
+	switch {
+	case e.People != nil:
+		return s.readerNow(ctx, opened).SeesAudience(store.AudiencePeople, e.People)
+	case e.Parents:
+		return s.readerNow(ctx, opened).SeesAudience(store.AudienceParents, nil)
+	}
+	return true
 }
 
 // streamEvents holds one browser's event stream open. It says nothing about
@@ -107,7 +122,7 @@ func (s *Server) streamEvents(ctx context.Context, _ *struct{}, send sse.Sender)
 				// response makes the browser reconnect and refetch everything.
 				return
 			}
-			if e.Parents && !s.parentNow(ctx, opened) {
+			if !s.eventSeen(ctx, opened, &e) {
 				continue
 			}
 			topics := e.Topics

@@ -634,8 +634,11 @@ func TestRunDrainsBeforeItClosesTheListener(t *testing.T) {
 func TestRunLetsARequestInFlightFinish(t *testing.T) {
 	t.Parallel()
 	a := newApp(t, storetest.OpenAt(t, clock.Fixed(testNow)), clock.Fixed(testNow))
-	endDrain := make(chan time.Time)
-	a.drainWait = func(time.Duration) <-chan time.Time { return endDrain }
+	endDrain, draining := make(chan time.Time), make(chan struct{})
+	a.drainWait = func(time.Duration) <-chan time.Time {
+		close(draining)
+		return endDrain
+	}
 	started := make(chan struct{})
 	release := make(chan struct{})
 	a.wrap = func(next http.Handler) http.Handler {
@@ -709,7 +712,10 @@ func TestRunLetsARequestInFlightFinish(t *testing.T) {
 	}
 
 	stop()
-	// During the drain the stream is still open.
+	// During the drain the stream is still open. Wait until the drain has
+	// begun, so the short wait below is a look at a drain that is held, not
+	// at a stop that has not been noticed yet.
+	<-draining
 	streamEnded := make(chan struct{})
 	go func() {
 		_, _ = io.Copy(io.Discard, events.Body)

@@ -34,6 +34,7 @@ import type {
   ChoreTrips,
   ChoresBoard,
   ConnectionStateList,
+  CopyMealPlanWeek,
   CountMealStock,
   Device,
   DeviceClaim,
@@ -47,11 +48,19 @@ import type {
   EnrollDevice,
   FilmDetail,
   FilmList,
+  FitnessNext,
+  FitnessNextAfter,
+  FitnessNextAfterInput,
   FitnessPlan,
   FitnessPlanInput,
+  FitnessRegular,
+  FitnessRegularEdit,
+  FitnessRegularInput,
+  FitnessRegulars,
   FitnessStrengthList,
   FitnessWeek,
   FitnessWorkoutDetail,
+  FitnessWorkoutEdit,
   FitnessWorkoutInput,
   FitnessWorkouts,
   Friday,
@@ -109,6 +118,7 @@ import type {
   MealGroceryItem,
   MealGroceryList,
   MealPlan,
+  MealPlanCopy,
   MealPlanDay,
   MealPlanPrep,
   MealRecipe,
@@ -153,6 +163,7 @@ import type {
   SeerrUsers,
   Session,
   SetMealPlanDay,
+  SetMealPlanServings,
   SetMealRecipeOurs,
   SetPin,
   Settings,
@@ -225,13 +236,20 @@ export interface Routes {
   'PUT /devices/{id}': { path: { id: number }; body: DeviceInput; response: Device };
   'POST /devices/{id}/pin-unlock': { path: { id: number }; response: Device };
   'POST /devices/{id}/rotate': { path: { id: number }; response: DeviceCreated };
+  'GET /fitness/next': { query: { day?: string; kind: 'run' | 'lift'; personId: number; regularId?: number }; response: FitnessNext };
+  'POST /fitness/next/after': { body: FitnessNextAfterInput; response: FitnessNextAfter };
   'PUT /fitness/plan/{personId}': { path: { personId: number }; body: FitnessPlanInput; response: FitnessPlan };
+  'GET /fitness/regulars': { query?: { personId?: number }; response: FitnessRegulars };
+  'POST /fitness/regulars': { body: FitnessRegularInput; response: FitnessRegular };
+  'DELETE /fitness/regulars/{id}': { path: { id: number }; response: void };
+  'PUT /fitness/regulars/{id}': { path: { id: number }; body: FitnessRegularEdit; response: FitnessRegular };
   'GET /fitness/strength': { query?: { personId?: number }; response: FitnessStrengthList };
   'GET /fitness/week': { query?: { day?: string }; response: FitnessWeek };
   'GET /fitness/workouts': { query?: { from?: string; personId?: number; to?: string }; response: FitnessWorkouts };
   'POST /fitness/workouts': { body: FitnessWorkoutInput; response: FitnessWorkoutDetail };
   'DELETE /fitness/workouts/{id}': { path: { id: number }; response: void };
   'GET /fitness/workouts/{id}': { path: { id: number }; response: FitnessWorkoutDetail };
+  'PUT /fitness/workouts/{id}': { path: { id: number }; body: FitnessWorkoutEdit; response: FitnessWorkoutDetail };
   'GET /goal-containers': { query?: { state?: 'live' | 'put_away' | 'all' }; response: GoalContainerList };
   'POST /goal-containers': { body: GoalContainerInput; response: GoalContainer };
   'GET /goal-containers/{id}': { path: { id: number }; response: GoalContainerDetail };
@@ -305,8 +323,10 @@ export interface Routes {
   'DELETE /meals/groceries/{id}/done': { path: { id: number }; response: void };
   'PUT /meals/groceries/{id}/done': { path: { id: number }; response: void };
   'GET /meals/plan': { query: { from: string; to: string }; response: MealPlan };
+  'POST /meals/plan/copy': { body: CopyMealPlanWeek; response: MealPlanCopy };
   'DELETE /meals/plan/{date}': { path: { date: string }; response: void };
   'PUT /meals/plan/{date}': { path: { date: string }; body: SetMealPlanDay; response: MealPlanDay };
+  'PUT /meals/plan/{date}/servings': { path: { date: string }; body: SetMealPlanServings; response: MealPlanDay };
   'PUT /meals/prep/{id}/person': { path: { id: number }; body: GiveMealPrep; response: MealPlanPrep };
   'GET /meals/recipes': { response: MealRecipeList };
   'GET /meals/recipes/{id}': { path: { id: number }; query?: { servings?: number }; response: MealRecipe };
@@ -444,8 +464,12 @@ export const routeTopics: { readonly [R in keyof Routes]?: readonly string[] } =
   'POST /devices/{id}/pin-unlock': ['devices'],
   'POST /devices/{id}/rotate': ['devices'],
   'PUT /fitness/plan/{personId}': ['fitness'],
+  'POST /fitness/regulars': ['fitness'],
+  'DELETE /fitness/regulars/{id}': ['fitness'],
+  'PUT /fitness/regulars/{id}': ['fitness'],
   'POST /fitness/workouts': ['fitness'],
   'DELETE /fitness/workouts/{id}': ['fitness'],
+  'PUT /fitness/workouts/{id}': ['fitness'],
   'POST /goal-containers': ['goals', 'todos', 'people'],
   'PUT /goal-containers/{id}': ['goals', 'todos', 'people'],
   'DELETE /goal-containers/{id}/put-away': ['goals', 'todos', 'people'],
@@ -484,8 +508,10 @@ export const routeTopics: { readonly [R in keyof Routes]?: readonly string[] } =
   'DELETE /meals/groceries/{id}': ['meals', 'today'],
   'DELETE /meals/groceries/{id}/done': ['meals', 'today'],
   'PUT /meals/groceries/{id}/done': ['meals', 'today'],
+  'POST /meals/plan/copy': ['meals', 'today', 'todos', 'people'],
   'DELETE /meals/plan/{date}': ['meals', 'today', 'todos', 'people'],
   'PUT /meals/plan/{date}': ['meals', 'today', 'todos', 'people'],
+  'PUT /meals/plan/{date}/servings': ['meals', 'today', 'todos', 'people'],
   'PUT /meals/prep/{id}/person': ['meals', 'todos', 'people'],
   'PUT /meals/recipes/{id}/ours': ['meals'],
   'POST /meals/stock': ['meals'],

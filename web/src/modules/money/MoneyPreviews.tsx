@@ -23,6 +23,7 @@ import {
   KidSpendingTile,
   KidStreakTile,
 } from './KidMoneyTiles';
+import { FlowTile } from './FlowTile';
 import { ComingTile, WaitingTile } from './LedgerTiles';
 import { BudgetTile } from './LimitsTile';
 import { YearMarks } from './MoneyTiles';
@@ -77,6 +78,17 @@ const sampleBudget: MoneyBudget = {
     percent: 48,
     months: months([70, 85, 60, 90, 75, 48]),
     amounts: { spentCents: 79_800, limitCents: 170_000 },
+  },
+  flow: {
+    inOutPercent: 82,
+    months: [
+      { month: monthOf(0), inOutPercent: 96 },
+      { month: monthOf(1), inOutPercent: 88 },
+      { month: monthOf(2), inOutPercent: 104 },
+      { month: monthOf(3), inOutPercent: 91 },
+      { month: monthOf(4), inOutPercent: 85 },
+      { month: monthOf(5), inOutPercent: 82 },
+    ],
   },
   spending: Array.from({ length: 14 }, (_, index) => {
     const level = (index * 3) % 5;
@@ -228,10 +240,18 @@ export function BudgetUsedPreview() {
     </Sampled>
   );
 }
-export function WaitingPreview() {
+export function FlowPreview() {
   return (
     <Sampled>
-      <WaitingTile />
+      <FlowTile />
+    </Sampled>
+  );
+}
+export function WaitingPreview() {
+  const size = useSize();
+  return (
+    <Sampled>
+      <WaitingTile size={size} />
     </Sampled>
   );
 }

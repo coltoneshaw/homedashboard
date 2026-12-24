@@ -17,7 +17,7 @@ says at the time, and keeping every request it is asked in `asked`.
 */
 function wall(who: { now: Session }) {
   stubApi({
-    'GET /modules': () => ({ modules: [] }),
+    'GET /modules': () => ({ modules: [], widgets: [] }),
     'GET /notices': () => ({ notices: [] }),
     'GET /session': () => who.now,
     'GET /themes': () => ({ active: 'everyday', shown: '', themes: [] }),

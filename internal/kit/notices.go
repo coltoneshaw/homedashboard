@@ -3,6 +3,7 @@ package kit
 import (
 	"context"
 	"fmt"
+	"slices"
 	"strings"
 
 	"github.com/coltoneshaw/homedashboard/internal/events"
@@ -29,6 +30,22 @@ type RaiseOption func(*store.NoticeParams)
 // everyone is a different notice.
 func ForParents() RaiseOption {
 	return func(p *store.NoticeParams) { p.Audience = store.AudienceParents }
+}
+
+// For makes a notice for named people: they and every parent are told, and
+// nobody else (not a brother or sister, not the wall with nobody signed in).
+// The same set again changes the notice that is up; another set is another
+// notice. Naming nobody is an error, and so is naming people and also
+// ForParents.
+func For(personIDs ...int64) RaiseOption {
+	return func(p *store.NoticeParams) {
+		// With ForParents also asked for, the audience stays parents and the
+		// store refuses the people: the two never mix.
+		if p.Audience != store.AudienceParents {
+			p.Audience = store.AudiencePeople
+		}
+		p.People = append(p.People, personIDs...)
+	}
 }
 
 // Raise puts a notice up: on the tile that names its type, in the dock's
@@ -59,7 +76,7 @@ func Raise(ctx context.Context, d home.Deps, p store.NoticeParams, opts ...Raise
 	if err != nil {
 		return store.Notice{}, fmt.Errorf("kit: raise %s: %w", p.Type, err)
 	}
-	e := events.Event{Type: "notice.updated", Topics: []string{noticesTopic}, Parents: n.Audience == store.AudienceParents}
+	e := noticeEvent("notice.updated", &n)
 	if isNew {
 		e.Type, e.Data = "notice.raised", WireNotice(&n)
 	}
@@ -74,31 +91,65 @@ func Raise(ctx context.Context, d home.Deps, p store.NoticeParams, opts ...Raise
 // for parents: the thing was done, or is no longer true. Nothing up is not an
 // error, so a source can clear without knowing whether it ever raised.
 func Clear(ctx context.Context, d home.Deps, noticeType, subject string) error {
-	return ClearFor(ctx, d, noticeType, subject, true)
+	return ClearFor(ctx, d, noticeType, subject, store.ParentReader)
 }
 
-// ClearFor is Clear for a reader: one who is not a parent takes down only
-// what is for everyone, and is told nothing of the rest.
-func ClearFor(ctx context.Context, d home.Deps, noticeType, subject string, parent bool) error {
-	n, err := d.DB.NoticeClearSubject(ctx, noticeType, strings.TrimSpace(subject), parent)
+// noticeEvent is a notice's event, marked so the stream sends it only to a
+// reader who may read the notice: its existence is as private as its text.
+func noticeEvent(kind string, n *store.Notice) events.Event {
+	e := events.Event{Type: kind, Topics: []string{noticesTopic}}
+	switch n.Audience {
+	case store.AudienceParents:
+		e.Parents = true
+	case store.AudiencePeople:
+		e.People = append([]int64{}, n.People...)
+	}
+	return e
+}
+
+// ClearFor is Clear for a reader: they take down only what they may read,
+// and are told nothing of the rest.
+func ClearFor(ctx context.Context, d home.Deps, noticeType, subject string, r store.NoticeReader) error {
+	cleared, err := d.DB.NoticeClearSubject(ctx, noticeType, strings.TrimSpace(subject), r)
 	if err != nil {
 		return fmt.Errorf("kit: clear %s: %w", noticeType, err)
 	}
-	if n.Everyone+n.Parents > 0 {
-		d.Bus.Publish(ctx, events.Event{Type: "notice.cleared", Topics: []string{noticesTopic}, Parents: n.Everyone == 0})
-	}
+	publishCleared(ctx, d, cleared)
 	return nil
 }
 
+// publishCleared tells of notices taken down. One for everyone is one open
+// event that covers the rest (the event holds topics and no notice); without
+// one, each narrower audience is told on its own.
+func publishCleared(ctx context.Context, d home.Deps, cleared []store.Notice) {
+	if len(cleared) == 0 {
+		return
+	}
+	if slices.ContainsFunc(cleared, func(n store.Notice) bool { return n.Audience == store.AudienceEveryone }) {
+		d.Bus.Publish(ctx, events.Event{Type: "notice.cleared", Topics: []string{noticesTopic}})
+		return
+	}
+	parents := false
+	for i := range cleared {
+		if cleared[i].Audience == store.AudienceParents {
+			parents = true
+			continue
+		}
+		d.Bus.Publish(ctx, noticeEvent("notice.cleared", &cleared[i]))
+	}
+	if parents {
+		d.Bus.Publish(ctx, events.Event{Type: "notice.cleared", Topics: []string{noticesTopic}, Parents: true})
+	}
+}
+
 // ClearID takes down one notice by its id. ErrNotFound when it is not up, and
-// for a reader who is not a parent when it is for parents, which is the answer
-// an unknown id gets.
-func ClearID(ctx context.Context, d home.Deps, id int64, parent bool) error {
-	audience, err := d.DB.NoticeClear(ctx, id, parent)
+// for a reader who may not read it, which is the answer an unknown id gets.
+func ClearID(ctx context.Context, d home.Deps, id int64, r store.NoticeReader) error {
+	n, err := d.DB.NoticeClear(ctx, id, r)
 	if err != nil {
 		return fmt.Errorf("kit: clear notice: %w", err)
 	}
-	d.Bus.Publish(ctx, events.Event{Type: "notice.cleared", Topics: []string{noticesTopic}, Parents: audience == store.AudienceParents})
+	publishCleared(ctx, d, []store.Notice{n})
 	return nil
 }
 
@@ -113,10 +164,19 @@ func WireNotice(n *store.Notice) wire.Notice {
 		Kind:      n.Kind,
 		Level:     n.Level,
 		PersonID:  n.PersonID,
+		PersonIDs: peopleOf(n),
 		Title:     n.Title,
 		Detail:    n.Detail,
 		Count:     n.Count,
 		CreatedAt: n.CreatedAt,
 		ExpiresAt: n.ExpiresAt,
 	}
+}
+
+// peopleOf is the people a notice names, nil for any other audience.
+func peopleOf(n *store.Notice) []int64 {
+	if n.Audience != store.AudiencePeople || len(n.People) == 0 {
+		return nil
+	}
+	return slices.Clone(n.People)
 }
