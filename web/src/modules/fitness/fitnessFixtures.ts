@@ -1,8 +1,8 @@
 import type { FitnessDay, FitnessPerson, FitnessWeek, FitnessWorkout } from '@/lib/wire';
 
 /**
-Builders for the Fitness wire types, the seed family's week of Monday 14
-December 2026 with Wednesday today. They move to `test/wireFixtures.ts` once
+Builders for the Fitness wire types, the seed family's week of Monday,
+December 14, 2026, with Wednesday today. They move to `test/wireFixtures.ts` once
 the pull requests open on that file have merged.
 */
 export function fitnessWorkout(overrides: Partial<FitnessWorkout> = {}): FitnessWorkout {

@@ -13,7 +13,8 @@ function twoDigits(value: number): string {
 Miles from hundredths of a mile: 320 is "3.20".
 */
 export function milesText(hundredthMiles: number): string {
-  return (hundredthMiles / HUNDREDTHS).toFixed(2);
+  const whole = Math.floor(hundredthMiles / HUNDREDTHS);
+  return `${String(whole)}.${twoDigits(hundredthMiles % HUNDREDTHS)}`;
 }
 
 /**
@@ -32,8 +33,9 @@ export function clockOfSeconds(seconds: number): string {
 Pounds from tenths of a pound, whole when they are whole: 2450 is "245".
 */
 export function poundsText(tenthPounds: number): string {
-  const pounds = tenthPounds / TENTHS;
-  return Number.isSafeInteger(pounds) ? pounds.toLocaleString('en-US') : pounds.toFixed(1);
+  const whole = String(Math.floor(tenthPounds / TENTHS)).replaceAll(/\B(?=(\d{3})+$)/g, ',');
+  const tenth = tenthPounds % TENTHS;
+  return tenth === 0 ? whole : `${whole}.${String(tenth)}`;
 }
 
 /**
