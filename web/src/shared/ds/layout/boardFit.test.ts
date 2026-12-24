@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import {
+  pagesOf,
   FIT_QUERY,
   hasHoles,
   fitRows,
@@ -260,4 +261,35 @@ describe('the window a board fits into', () => {
       expect(css).toContain(`@media ${FIT_QUERY} {`);
     },
   );
+});
+
+describe('the pages of a board that does not fit', () => {
+  const room = { space: 640, columns: 4, gap: 12, unit: 188, cell: 300, least: 200 };
+  it.each([
+    {
+      name: 'one row more than shows: two pages',
+      rests: [0, 1, 2, 3],
+      height: 205,
+      total: 4,
+      pages: [0, 3],
+    },
+    {
+      name: 'nine rows, three show: three pages',
+      rests: [0, 1, 2, 3, 4, 5, 6, 7, 8],
+      height: 205,
+      total: 9,
+      pages: [0, 3, 6],
+    },
+    // A tile on rows 3 and 4 would be cut by a page that starts at row 4: page 2 starts at row 3.
+    {
+      name: 'a tall tile across the fold: page 2 starts with it',
+      rests: [0, 1, 2, 4],
+      height: 205,
+      total: 5,
+      pages: [0, 2],
+    },
+    { name: 'everything shows: one page', rests: [0], height: 205, total: 3, pages: [0] },
+  ])('$name', ({ rests, height, total, pages }) => {
+    expect(pagesOf(rests, height, room, total)).toEqual(pages);
+  });
 });

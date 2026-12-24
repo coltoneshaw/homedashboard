@@ -193,8 +193,12 @@ height is left inside that range. A board taller than the screen scrolls.
   height: var(--wall-row-least);
 }
 
-/* Only a board that fits a window wider than tall has the control under it. */
-.foot {
+/* Only a board that fits a window wider than tall is in a frame of its own, with page dots. */
+.frame {
+  display: contents;
+}
+
+.pager {
   display: none;
 }
 
@@ -228,14 +232,32 @@ it is room for a tile's count, which sits over its corner.
   }
 
   /*
-  Under a board that scrolls: the control that brings up the next rows. It
-  sits outside the room, so the room's rows are worked out without it.
+  A board and its page dots. The dots take a strip at the right edge, so the
+  rows are worked out beside them.
   */
-  .foot {
-    flex: none;
+  .frame {
+    position: relative;
     display: flex;
-    justify-content: center;
-    padding-top: var(--mantine-spacing-xs);
+    flex: 1 1 0;
+    flex-direction: column;
+    min-height: 0;
+  }
+
+  .frame[data-paged] > .room {
+    padding-right: calc(var(--room-edge) + var(--wall-touch));
+  }
+
+  .pager {
+    display: block;
+    position: absolute;
+    top: 50%;
+    right: calc(var(--room-edge) * -1);
+    transform: translateY(-50%);
+  }
+
+  /* A page is a stop: a swipe or the wheel never runs past one. */
+  .frame[data-paged] .grid[data-fill] > .line {
+    scroll-snap-stop: always;
   }
 
   /* A held tile scrolls the board a little at a time: snapping would pull it back. */

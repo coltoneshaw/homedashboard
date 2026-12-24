@@ -55,15 +55,22 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-function Board({ sizes }: { sizes: readonly TileSize[] }) {
+function Board({
+  sizes,
+  isArranging = false,
+}: {
+  sizes: readonly TileSize[];
+  isArranging?: boolean;
+}) {
   return (
     <TileGrid
       fits
+      isArranging={isArranging}
       rows="fit"
       most={6}
       sizes={sizes}
       spare={<div>Add a widget</div>}
-      more={() => <button type="button">More rows</button>}
+      pager={(_room, count) => <div>{`${String(count)} pages`}</div>}
     >
       {sizes.map((size, at) => (
         <div key={at} data-size={size}>
@@ -82,6 +89,8 @@ describe('a board that fits its window', () => {
       height: '282px',
       scrolls: false,
       spare: true,
+      pages: null,
+      end: '1',
     },
     {
       name: 'a full row: no free cell, so no Add square',
@@ -89,6 +98,8 @@ describe('a board that fits its window', () => {
       height: '282px',
       scrolls: false,
       spare: false,
+      pages: null,
+      end: '1',
     },
     {
       name: 'twelve wide tiles: six rows, so three whole rows show and it scrolls',
@@ -96,6 +107,26 @@ describe('a board that fits its window', () => {
       height: '205px',
       scrolls: true,
       spare: false,
+      pages: '2 pages',
+      end: '6',
+    },
+    {
+      name: 'eighteen wide tiles: nine rows, three pages of three',
+      sizes: Array.from({ length: 18 }, (): TileSize => '2x1'),
+      height: '205px',
+      scrolls: true,
+      spare: false,
+      pages: '3 pages',
+      end: '9',
+    },
+    {
+      name: 'seven wide tiles: the last page is one row at the top, as tall as the others',
+      sizes: Array.from({ length: 7 }, (): TileSize => '2x1'),
+      height: '205px',
+      scrolls: true,
+      spare: true,
+      pages: '2 pages',
+      end: '6',
     },
     {
       name: 'tiles taller than the room: one whole tile row shows and it scrolls',
@@ -103,6 +134,8 @@ describe('a board that fits its window', () => {
       height: '314px',
       scrolls: true,
       spare: false,
+      pages: '2 pages',
+      end: '4',
     },
   ] satisfies {
     name: string;
@@ -110,19 +143,32 @@ describe('a board that fits its window', () => {
     height: string;
     scrolls: boolean;
     spare: boolean;
-  }[])('$name', ({ sizes, height, scrolls, spare }) => {
+    pages: string | null;
+    end: string;
+  }[])('$name', ({ sizes, height, scrolls, spare, pages, end }) => {
     const { container, queryByText } = renderUi(<Board sizes={sizes} />);
     const board = container.querySelector<HTMLElement>('[data-board]');
     const grid = container.querySelector<HTMLElement>('[data-fitted]');
     expect(grid?.style.getPropertyValue('--row-fit')).toBe(height);
     expect(board?.hasAttribute('data-scrolls')).toBe(scrolls);
     expect(queryByText('Add a widget') !== null).toBe(spare);
-    // The control for the rows below is drawn only under a board that scrolls.
-    expect(queryByText('More rows') !== null).toBe(scrolls);
+    // A board that does not fit is pages, with its pager; one that fits has none.
+    expect(queryByText(/pages$/)?.textContent ?? null).toBe(pages);
+    if (scrolls) expect(grid?.style.getPropertyValue('--rows-end')).toBe(end);
   });
 
   it('takes more, narrower columns when a wide tile would leave a hole beside a tall one', () => {
     const { container } = renderUi(<Board sizes={['1x2', '4x1', '1x1']} />);
     expect(container.querySelector<HTMLElement>('[data-fitted]')?.dataset['cols']).toBe('5');
+  });
+
+  // While arranging the board scrolls freely (no snap), so a held tile can be
+  // carried to the edge and the board follows it; the dots stay and go to a page.
+  it('keeps its pages and dots while arranging', () => {
+    const { container, getByText } = renderUi(
+      <Board sizes={Array.from({ length: 12 }, (): TileSize => '2x1')} isArranging />,
+    );
+    expect(container.querySelector('[data-board]')?.hasAttribute('data-arranging')).toBe(true);
+    expect(getByText('2 pages')).toBeInTheDocument();
   });
 });

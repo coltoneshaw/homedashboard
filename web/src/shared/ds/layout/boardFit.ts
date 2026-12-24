@@ -291,3 +291,34 @@ function showRows({
   const rests = [...new Set([0, ...tops])].toSorted((a, b) => a - b);
   return { count, rests, end: Math.max(rows, (rests.at(-1) ?? 0) + count) };
 }
+
+/**
+How many whole rows the room shows at once.
+*/
+export function rowsShown(height: number, room: Room | undefined): number {
+  return room ? Math.max(1, Math.floor((room.space + room.gap) / (height + room.gap))) : 1;
+}
+
+/**
+Where each page of a board starts, by row: as many whole rows as the room
+shows, ending where no tile is cut, so every page shows only whole tiles.
+Pages stop once the last of the board's `total` rows shows.
+*/
+export function pagesOf(
+  rests: readonly number[],
+  height: number,
+  room: Room,
+  total: number,
+): number[] {
+  const shown = rowsShown(height, room);
+  const pages = [0];
+  let start = 0;
+  while (start + shown < total) {
+    const inside = rests.filter((rest) => rest > start && rest <= start + shown);
+    const next = inside.at(-1) ?? rests.find((rest) => rest > start);
+    if (next === undefined) break;
+    pages.push(next);
+    start = next;
+  }
+  return pages;
+}

@@ -4,7 +4,16 @@ import { useElementSize } from '@mantine/hooks';
 import { useLayoutEffect, useRef, useState } from 'react';
 import type { ReactNode, RefObject } from 'react';
 import { pick } from '../internal/pick';
-import { FIT_QUERY, hasFreeCell, hasHoles, px, rowsFor } from './boardFit';
+import {
+  FIT_QUERY,
+  hasFreeCell,
+  hasHoles,
+  packRows,
+  pagesOf,
+  px,
+  rowsFor,
+  rowsShown,
+} from './boardFit';
 import type { Room, Shape } from './boardFit';
 import classes from './TileGrid.module.css';
 import { useGrowing } from './useGrowing';
@@ -69,10 +78,11 @@ interface TileGridProperties {
   */
   spare?: ReactNode;
   /**
-  With `fits`: what sits under a board that scrolls, given its room (the
-  part that scrolls): the board's control for the rows above and below.
+  With `fits`: what sits at the right edge of a board that does not fit, given
+  its room (the part that moves) and how many pages it has: the board's page
+  dots. The rows are worked out beside it, so it never covers a tile.
   */
-  more?: (room: RefObject<HTMLDivElement | null>) => ReactNode;
+  pager?: (room: RefObject<HTMLDivElement | null>, pages: number) => ReactNode;
   children: ReactNode;
 }
 
@@ -151,10 +161,10 @@ function FittedGrid({
   most,
   sizes = [],
   spare,
-  more,
+  pager,
   children,
 }: {
-  more?: TileGridProperties['more'];
+  pager?: TileGridProperties['pager'];
   isArranging: boolean;
   rows: 'content' | 'fixed' | 'fit';
   most: NonNullable<TileGridProperties['most']>;
@@ -183,20 +193,26 @@ function FittedGrid({
     return tall === undefined ? size : { cols: tileSpan(size).cols, rows: tall };
   });
   const fitted = measured ? rowsFor(measured, shapes, rows) : undefined;
-  // A board that scrolls has a control under its room that brings up the next
-  // rows. It takes its height from the room, so the rows are worked out again
-  // without it and it never covers a tile; a board that scrolls still does.
+  // A board whose rows do not all fit is pages of whole rows, with its pager
+  // (`pager`) in a strip at its right edge.
   const isScrolling = fitted?.scrolls === true;
   const isSpareShown = !measured || hasFreeCell(shapes, measured.columns);
   // Where a scrolling board comes to rest: rows where no tile is cut at the
   // top or the bottom of the room, not the top of each tile.
-  const rests = fitted?.rests ?? [];
+  const pages =
+    fitted && measured
+      ? pagesOf(fitted.rests, fitted.height, measured, packRows(shapes, measured.columns))
+      : [0];
+  const rests = isScrolling ? pages : (fitted?.rests ?? []);
+  // Room to scroll the last page to the top: its tiles keep their size there.
+  let end = fitted?.end ?? 0;
+  if (fitted && isScrolling) end = (pages.at(-1) ?? 0) + rowsShown(fitted.height, measured);
   const height = fitted?.height ?? 0;
   const gap = measured?.gap ?? 0;
   const roomKey = measured ? `${measured.space} ${measured.columns} ${measured.cell}` : '';
   useGrowing({ grid, sizes, room: roomKey, height, gap, setGrown });
   return (
-    <>
+    <Box className={pick(classes, 'frame')} mod={{ paged: isScrolling && pager !== undefined }}>
       <Box
         ref={room}
         className={pick(classes, 'room')}
@@ -215,7 +231,7 @@ function FittedGrid({
             cols: columns,
           }}
           {...(fitted && {
-            __vars: { '--row-fit': `${fitted.height}px`, '--rows-end': String(fitted.end) },
+            __vars: { '--row-fit': `${fitted.height}px`, '--rows-end': String(end) },
           })}
         >
           <Box ref={probe} className={pick(classes, 'unit')} aria-hidden />
@@ -233,8 +249,10 @@ function FittedGrid({
           {isSpareShown ? spare : null}
         </Box>
       </Box>
-      {isScrolling && more ? <Box className={pick(classes, 'foot')}>{more(room)}</Box> : null}
-    </>
+      {isScrolling && pager ? (
+        <Box className={pick(classes, 'pager')}>{pager(room, pages.length)}</Box>
+      ) : null}
+    </Box>
   );
 }
 
@@ -251,7 +269,7 @@ export function TileGrid({
   squares,
   sizes,
   spare,
-  more,
+  pager,
   children,
 }: TileGridProperties) {
   // The grid's CSS works out the cell; this reads it back off a cell-wide
@@ -265,7 +283,7 @@ export function TileGrid({
         most={most}
         sizes={sizes}
         spare={spare}
-        more={more}
+        pager={pager}
       >
         {children}
       </FittedGrid>

@@ -1,0 +1,21 @@
+/*
+A dot is small; the button round it is the size a thumb needs.
+*/
+.hit {
+  display: grid;
+  place-items: center;
+  width: var(--wall-touch);
+  height: var(--wall-touch);
+  border-radius: 50%;
+}
+
+.dot {
+  width: var(--mantine-spacing-sm);
+  height: var(--mantine-spacing-sm);
+  border-radius: 50%;
+  background: color-mix(in srgb, currentColor 30%, transparent);
+}
+
+.dot[data-on] {
+  background: var(--wall-active);
+}

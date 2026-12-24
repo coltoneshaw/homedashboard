@@ -6,7 +6,7 @@ import { Button, DayStrip, Notice, TileFrameContext, TileGrid, tileSpan } from '
 import type { DayStripBar, TileFrame } from '@/shared/ds';
 import { AddSquare } from './AddSquare';
 import { MoveControls, ResizeCorner } from './ArrangeControls';
-import { MoreRows } from './MoreRows';
+import { BoardPages } from './BoardPages';
 import type { BoardLayout } from './boardStore';
 import { FrameContext, framedSubject, subjectOf } from './frame';
 import { offeredOn } from './offers';
@@ -296,7 +296,7 @@ export function Board({
       <TileGrid
         fits={fits}
         isArranging={isArranging}
-        more={(room) => <MoreRows room={room} />}
+        pager={(room, count) => <BoardPages room={room} count={count} />}
         {...(layout.grid
           ? { squares: layout.grid, columns: { base: 1, sm: 2 } }
           : {

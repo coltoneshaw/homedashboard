@@ -149,26 +149,31 @@ describe('Board', () => {
     expect(screen.queryByRole('button', { name: 'Add a tile' })).not.toBeInTheDocument();
   });
 
-  it('moves, removes and puts back tiles while arranging', async () => {
-    renderUi(<SampleBoard />);
-    await userEvent.click(await screen.findByRole('button', { name: 'Arrange' }));
-    await userEvent.click(screen.getByRole('button', { name: 'Move Rex earlier' }));
-    expect(labels()).toEqual(['Feed Rex', 'Clock at 1x1']);
-    await userEvent.click(screen.getByRole('button', { name: 'Take Clock off this page' }));
-    expect(labels()).toEqual(['Feed Rex']);
-    await userEvent.click(screen.getByRole('button', { name: 'Add a tile' }));
-    await userEvent.click(
-      await screen.findByRole('button', { name: 'Put The clock on this page' }),
-    );
-    // The gallery closes on each pick, so the board is seen before the next.
-    await userEvent.click(screen.getByRole('button', { name: 'Add a tile' }));
-    await userEvent.click(await screen.findByRole('button', { name: 'Put Tom on this page' }));
-    expect(labels()).toEqual(['Feed Rex', 'Clock at 1x1', 'Feed Tom']);
-    await userEvent.click(screen.getByRole('button', { name: 'Add a tile' }));
-    await screen.findByRole('dialog', { name: 'Add a widget' });
-    expect(screen.queryByRole('button', { name: /^Put / })).not.toBeInTheDocument();
-    expect(screen.getByText('Everything is already on this page.')).toBeInTheDocument();
-  });
+  // A board that fits its window moves tiles the same way: a tile moved past
+  // the last on its page goes to the next page, and the dots stay.
+  it.each([{ fits: false }, { fits: true }])(
+    'fits $fits: moves, removes and puts back tiles while arranging',
+    async ({ fits }) => {
+      renderUi(<SampleBoard fits={fits} />);
+      await userEvent.click(await screen.findByRole('button', { name: 'Arrange' }));
+      await userEvent.click(screen.getByRole('button', { name: 'Move Rex earlier' }));
+      expect(labels()).toEqual(['Feed Rex', 'Clock at 1x1']);
+      await userEvent.click(screen.getByRole('button', { name: 'Take Clock off this page' }));
+      expect(labels()).toEqual(['Feed Rex']);
+      await userEvent.click(screen.getByRole('button', { name: 'Add a tile' }));
+      await userEvent.click(
+        await screen.findByRole('button', { name: 'Put The clock on this page' }),
+      );
+      // The gallery closes on each pick, so the board is seen before the next.
+      await userEvent.click(screen.getByRole('button', { name: 'Add a tile' }));
+      await userEvent.click(await screen.findByRole('button', { name: 'Put Tom on this page' }));
+      expect(labels()).toEqual(['Feed Rex', 'Clock at 1x1', 'Feed Tom']);
+      await userEvent.click(screen.getByRole('button', { name: 'Add a tile' }));
+      await screen.findByRole('dialog', { name: 'Add a widget' });
+      expect(screen.queryByRole('button', { name: /^Put / })).not.toBeInTheDocument();
+      expect(screen.getByText('Everything is already on this page.')).toBeInTheDocument();
+    },
+  );
 
   it('keeps exactly the tiles a following board is told to show', async () => {
     const follows: readonly Placement[] = [

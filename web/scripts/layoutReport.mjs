@@ -76,9 +76,9 @@
 //     wholly below what shows. Rows below: on a smaller window, tiles are
 //     wholly below what shows and none is cut at the fold, so nothing says
 //     there is more.
-//     On a board that fits its window (data-board) with its "+N more" control
-//     drawn under it (data-more-rows), it is listed as a note, not a fault:
-//     the board rests on whole rows and the control brings up the rest.
+//     On a board that fits its window (data-board) with its page dots drawn
+//     (a group named Pages), it is listed as a note, not a fault: the board is
+//     pages of whole rows and the dots go to each. With no dots it is a fault.
 //  7c. foot under the dock: scrolled as far as the board goes, a tile's foot
 //     is still under the dock, so it never shows whole.
 //  9. header: the screen's header is taller than a fifth of the window.
@@ -678,13 +678,12 @@ async function measureFold() {
   };
 
   const wholeBelow = [];
-  // The control under a board that scrolls (MoreRows): its "+N more", when it shows.
-  const shownMore = () => {
-    const more = [...document.querySelectorAll('[data-more-rows] button')].find(
-      (button) => box(button).width > 0 && /^\+\d+ more$/.test(button.textContent.trim()),
-    );
-    return more ? more.textContent.trim() : '';
-  };
+  // The page dots beside a board that is pages (BoardPages): how many, when they show.
+  const shownDots = () =>
+    [...document.querySelectorAll('[role="group"][aria-label="Pages"] button')].filter(
+      (dot) => box(dot).width > 0,
+    ).length;
+
   // 7b. rows below with no cue: at the top, tiles wholly under what shows
   // while every tile that shows is whole, so the fold falls on a gap and
   // nothing says there is more. On a wall (1680 wide and 1000 high or more),
@@ -714,12 +713,12 @@ async function measureFold() {
         '(board)',
         `wall hides ${under.length} tiles below the room: ${under.map(nameOf).join(', ').slice(0, 80)}`,
       );
-    } else if (under.length > 0 && !isCutAtFold && shownMore()) {
-      // A board that fits its window rests on whole rows and shows no part of
-      // the next one; its "+N more" under the room says so and brings them up.
+    } else if (under.length > 0 && !isCutAtFold && shownDots() > 1) {
+      // A board that fits its window is pages of whole rows; its dots say how
+      // many and go to each.
       wholeBelow.push({
         tile: '(board)',
-        note: `${under.length} tiles in whole rows below, under "${shownMore()}"`,
+        note: `${under.length} tiles on later pages, ${shownDots()} page dots`,
       });
     } else if (under.length > 0 && !isCutAtFold) {
       add('(board)', `rows below with no cue: ${under.length} tiles under a whole-row fold`);
