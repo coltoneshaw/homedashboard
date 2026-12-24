@@ -2534,6 +2534,13 @@ export interface MealPlanPrep {
   doneAt?: string;
 }
 /**
+ * GiveMealPrep is the body of PUT /api/v1/meals/prep/{id}/person. PersonID is
+ * left out to take the step back to the day's cook.
+ */
+export interface GiveMealPrep {
+  personId?: number /* int64 */;
+}
+/**
  * MealPlanDay is one day's dinner. Planned is false for a day with none, and
  * then only Date, ToBuy and Prep are set. Title is the day's own: for a day
  * with a recipe it is the recipe's title as it was when the day was planned
@@ -4238,6 +4245,16 @@ export interface Todo {
    * source does not record it.
    */
   givenBy?: number /* int64 */;
+  /**
+   * DoneAt is when it was ticked. Absent when it is not done or the source
+   * does not record the time.
+   */
+  doneAt?: string /* RFC3339 */;
+  /**
+   * DoneBy is who ticked it, which may be a parent for a kid. Absent when
+   * it is not done or the source does not record it.
+   */
+  doneBy?: number /* int64 */;
 }
 /**
  * TodoList is the answer from GET /api/v1/todos.
@@ -4274,6 +4291,19 @@ export interface TodoNotice {
   id: number /* int64 */;
   type: string;
   title: string;
+  /**
+   * Module is the module that raised it: where it came from.
+   */
+  module: string;
+  /**
+   * Detail is the notice's second line. Empty when it has none.
+   */
+  detail: string;
+  /**
+   * Level is attention for something to get to, urgent for something that
+   * should not wait.
+   */
+  level: 'attention' | 'urgent';
   /**
    * Count is how much of the number it is.
    */

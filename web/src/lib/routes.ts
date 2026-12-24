@@ -55,6 +55,7 @@ import type {
   FitnessWorkouts,
   Friday,
   FridayInput,
+  GiveMealPrep,
   GoalChange,
   GoalContainer,
   GoalContainerChange,
@@ -94,6 +95,7 @@ import type {
   MealGroceryList,
   MealPlan,
   MealPlanDay,
+  MealPlanPrep,
   MealRecipe,
   MealRecipeAdded,
   MealRecipeList,
@@ -268,6 +270,7 @@ export interface Routes {
   'GET /meals/plan': { query: { from: string; to: string }; response: MealPlan };
   'DELETE /meals/plan/{date}': { path: { date: string }; response: void };
   'PUT /meals/plan/{date}': { path: { date: string }; body: SetMealPlanDay; response: MealPlanDay };
+  'PUT /meals/prep/{id}/person': { path: { id: number }; body: GiveMealPrep; response: MealPlanPrep };
   'GET /meals/recipes': { response: MealRecipeList };
   'GET /meals/recipes/{id}': { path: { id: number }; query?: { servings?: number }; response: MealRecipe };
   'PUT /meals/recipes/{id}/ours': { path: { id: number }; body: SetMealRecipeOurs; response: MealRecipe };
@@ -418,8 +421,9 @@ export const routeTopics: { readonly [R in keyof Routes]?: readonly string[] } =
   'DELETE /meals/groceries/{id}': ['meals', 'today'],
   'DELETE /meals/groceries/{id}/done': ['meals', 'today'],
   'PUT /meals/groceries/{id}/done': ['meals', 'today'],
-  'DELETE /meals/plan/{date}': ['meals', 'today'],
-  'PUT /meals/plan/{date}': ['meals', 'today'],
+  'DELETE /meals/plan/{date}': ['meals', 'today', 'todos', 'people'],
+  'PUT /meals/plan/{date}': ['meals', 'today', 'todos', 'people'],
+  'PUT /meals/prep/{id}/person': ['meals', 'todos', 'people'],
   'PUT /meals/recipes/{id}/ours': ['meals'],
   'POST /meals/stock': ['meals'],
   'PUT /meals/stock/{id}/count': ['meals'],
@@ -460,8 +464,8 @@ export const routeTopics: { readonly [R in keyof Routes]?: readonly string[] } =
   'PUT /themes/shown': ['themes'],
   'DELETE /themes/{key}/run': ['themes'],
   'PUT /themes/{key}/run': ['themes'],
-  'DELETE /todos/{source}/{id}/done': ['todos', 'stars', 'chores', 'goals', 'people'],
-  'PUT /todos/{source}/{id}/done': ['todos', 'stars', 'chores', 'goals', 'people'],
+  'DELETE /todos/{source}/{id}/done': ['todos', 'stars', 'chores', 'goals', 'people', 'meals'],
+  'PUT /todos/{source}/{id}/done': ['todos', 'stars', 'chores', 'goals', 'people', 'meals'],
   'POST /tokens': ['tokens'],
   'DELETE /tokens/{id}': ['tokens'],
   'DELETE /visibility/{thing}': ['visibility', 'modules', 'todos', 'people', 'dashboard', 'log', 'calendar', 'chores', 'goals', 'movies', 'fitness', 'money', 'me', 'idle'],

@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import type { ComponentProps, ReactNode } from 'react';
-import { Callout } from '@/shared/ds';
+import { Callout, Text } from '@/shared/ds';
 import { ArrangeButton } from './ArrangeButton';
 import type { BoardTemplate } from './ArrangeButton';
 import { Board } from './Board';
@@ -129,17 +129,27 @@ export function BoardPage({
   const now = useNow();
   // A whole board whose times are off is not on the wall, though a parent can still arrange it.
   const isOff = !isArrangingNow && !isOn(layout.schedule, now.today, now.minutes);
-  const arrange = isFixed ? null : (
-    <ArrangeButton
-      isArranging={isArrangingNow}
-      onChange={setIsArranging}
-      layout={layout}
-      isParentsBoard={isParentsBoard}
-      {...(about && { subject: about })}
-      {...(suggests && { suggests })}
-      {...(startsFrom !== undefined && template && { template: { key: startsFrom, ...template } })}
-    />
-  );
+  // A locked page says why it cannot be arranged, where Arrange would be. A parent can still arrange it.
+  const isLockedForMe = layout.isLocked && !layout.canArrange;
+  let arrange: ReactNode = null;
+  if (!isFixed) {
+    arrange = isLockedForMe ? (
+      <Text size="sm" tone="quiet">
+        Locked by a parent
+      </Text>
+    ) : (
+      <ArrangeButton
+        isArranging={isArrangingNow}
+        onChange={setIsArranging}
+        layout={layout}
+        isParentsBoard={isParentsBoard}
+        {...(about && { subject: about })}
+        {...(suggests && { suggests })}
+        {...(startsFrom !== undefined &&
+          template && { template: { key: startsFrom, ...template } })}
+      />
+    );
+  }
   return (
     <Page
       {...frame}

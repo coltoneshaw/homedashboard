@@ -70,11 +70,28 @@ func (s *Service) list(ctx context.Context, in *listInput) (*listOutput, error) 
 	if err != nil {
 		return nil, kit.Fail(ctx, s.deps.Log, err)
 	}
+	family, err := s.deps.DB.PeopleList(ctx, true)
+	if err != nil {
+		return nil, kit.Fail(ctx, s.deps.Log, err)
+	}
+	known := make(map[int64]bool, len(family))
+	for i := range family {
+		known[family[i].ID] = true
+	}
 	out := &listOutput{Body: wire.TaskList{Items: make([]wire.Task, 0, len(rows))}}
 	for i := range rows {
-		if canSee(sight, rows[i].PersonID) {
-			out.Body.Items = append(out.Body.Items, toWire(&rows[i]))
+		if !known[rows[i].PersonID] || !canSee(sight, rows[i].PersonID) {
+			continue
 		}
+		t := toWire(&rows[i])
+		// Who made it or ticked it stays only while GET /people names them.
+		if t.CreatedBy != nil && !known[*t.CreatedBy] {
+			t.CreatedBy = nil
+		}
+		if t.DoneBy != nil && !known[*t.DoneBy] {
+			t.DoneBy = nil
+		}
+		out.Body.Items = append(out.Body.Items, t)
 	}
 	return out, nil
 }
