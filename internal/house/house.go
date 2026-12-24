@@ -60,11 +60,15 @@ type Service struct {
 	// fetched now; both are in memory only.
 	pictures map[string]kept
 	fetching map[string]*flight
+	// fetch gets a camera's picture from Home Assistant; a test replaces it.
+	fetch func(ctx context.Context, h hub, key string) (kept, error)
 }
 
 // New builds the service.
 func New(deps home.Deps) *Service {
-	return &Service{deps: deps, pictures: map[string]kept{}, fetching: map[string]*flight{}}
+	s := &Service{deps: deps, pictures: map[string]kept{}, fetching: map[string]*flight{}}
+	s.fetch = s.fetchPicture
+	return s
 }
 
 // Integrations is the outside system the module reads and changes.

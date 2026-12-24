@@ -62,7 +62,7 @@ A scene is read back from Home Assistant straight after it ran, but no more than
 
 - **Who:** a wall, a kid or a parent, and a kid locked wall (it is a read). Never a service token of any scope: 403 "This is not for a token." A token lives outside the house.
 - **What decides:** `house.cameras` (and `house.all`). A reader it is hidden from gets 404, the same as a camera that is not there, on every request: what is kept for one reader is never served to another without this check first.
-- **Kept:** 10 seconds, in memory, one picture per camera, so several screens make one call to Home Assistant, and walls that ask at once wait for the one call. Never written to disk, never logged (not the picture, not its size). The answer is `Cache-Control: no-store`.
+- **Kept:** 10 seconds, in memory, and only while the house is still set up at the address it came from (taking the address away drops every picture), one picture per camera, so several screens make one call to Home Assistant, and walls that ask at once wait for the one call. Never written to disk, never logged (not the picture, not its size). The answer is `Cache-Control: no-store`.
 - **Passed on only if it is a picture:** the server looks at the bytes, not at what Home Assistant says they are, and passes on a JPEG or a PNG of at most 2 MB. Anything else (a page, an SVG, a GIF, nothing, too much) is 409 "Home Assistant sent no picture." and is not kept. 409 also when Home Assistant is not set up, did not answer or turned the token away.
 - The stand-in answers a gray square. No test fixture is a real camera's picture.
 

@@ -2,6 +2,7 @@ package house
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"net/http"
 	"net/url"
@@ -29,6 +30,9 @@ type kept struct {
 	at   time.Time
 	data []byte
 	kind string
+	// root is the address it came from: a picture is served only to a
+	// house still set up at that address.
+	root string
 }
 
 type pictureInput struct {
@@ -73,7 +77,13 @@ func (s *Service) picture(ctx context.Context, in *pictureInput) (*pictureOutput
 	if err != nil {
 		return nil, kit.Fail(ctx, s.deps.Log, err)
 	}
-	p, err := s.pictureOf(ctx, d.Key)
+	h, err := s.connect(ctx)
+	if err != nil {
+		// Not set up, or taken away: nothing kept of the house stays.
+		s.forgetPictures(nil)
+		return nil, kit.Fail(ctx, s.deps.Log, s.refusal(ctx, err))
+	}
+	p, err := s.pictureOf(ctx, h, d.Key)
 	if err != nil {
 		return nil, kit.Fail(ctx, s.deps.Log, err)
 	}
@@ -87,15 +97,21 @@ type flight struct {
 	err  error
 }
 
+var errFetchLost = errors.New("house: camera picture: the fetch did not finish")
+
 // pictureOf is the camera's picture, from memory when it is under 10 seconds
-// old, else from Home Assistant. Callers have already been checked: what is
-// kept is not tied to whoever fetched it. One fetch runs per camera at a
-// time, and a caller that comes while it runs waits for its answer.
-func (s *Service) pictureOf(ctx context.Context, key string) (kept, error) {
+// old and from the house still at the address it came from, else from Home
+// Assistant. Callers have already been checked: what is kept is not tied to
+// whoever fetched it. One fetch runs per camera at a time, and a caller that
+// comes while it runs waits for its answer.
+func (s *Service) pictureOf(ctx context.Context, h hub, key string) (kept, error) {
 	s.mu.Lock()
-	if p, ok := s.pictures[key]; ok && s.deps.Clock.Now().Sub(p.at) < pictureFor {
-		s.mu.Unlock()
-		return p, nil
+	if p, ok := s.pictures[key]; ok {
+		if s.deps.Clock.Now().Sub(p.at) < pictureFor && p.root == h.root {
+			s.mu.Unlock()
+			return p, nil
+		}
+		delete(s.pictures, key)
 	}
 	if f, ok := s.fetching[key]; ok {
 		s.mu.Unlock()
@@ -106,27 +122,27 @@ func (s *Service) pictureOf(ctx context.Context, key string) (kept, error) {
 			return kept{}, fmt.Errorf("house: camera picture: %w", ctx.Err())
 		}
 	}
-	f := &flight{done: make(chan struct{})}
+	f := &flight{done: make(chan struct{}), err: errFetchLost}
 	s.fetching[key] = f
 	s.mu.Unlock()
 
-	f.p, f.err = s.fetchPicture(ctx, key)
-	s.mu.Lock()
-	delete(s.fetching, key)
-	if f.err == nil {
-		s.pictures[key] = f.p
-	}
-	s.mu.Unlock()
-	close(f.done)
+	// However the fetch ends, a panic included, it is no longer in flight and
+	// those waiting for it are let go.
+	defer func() {
+		s.mu.Lock()
+		delete(s.fetching, key)
+		if f.err == nil {
+			s.pictures[key] = f.p
+		}
+		s.mu.Unlock()
+		close(f.done)
+	}()
+	f.p, f.err = s.fetch(ctx, h, key)
 	return f.p, f.err
 }
 
 // fetchPicture asks Home Assistant for a camera's picture.
-func (s *Service) fetchPicture(ctx context.Context, key string) (kept, error) {
-	h, err := s.connect(ctx)
-	if err != nil {
-		return kept{}, s.refusal(ctx, err)
-	}
+func (s *Service) fetchPicture(ctx context.Context, h hub, key string) (kept, error) {
 	call := h.call(http.MethodGet, "/camera_proxy/"+url.PathEscape(key), nil)
 	call.Header = http.Header{"Accept": {"image/jpeg, image/png"}}
 	data, err := h.conn.Bytes(ctx, call)
@@ -137,7 +153,7 @@ func (s *Service) fetchPicture(ctx context.Context, key string) (kept, error) {
 	if len(data) == 0 || len(data) > pictureMost || (kind != "image/jpeg" && kind != "image/png") {
 		return kept{}, kit.Refuse(noPicture)
 	}
-	return kept{at: s.deps.Clock.Now(), data: data, kind: kind}, nil
+	return kept{at: s.deps.Clock.Now(), data: data, kind: kind, root: h.root}, nil
 }
 
 // forgetPictures drops the pictures of what is no longer a camera the house
