@@ -9,6 +9,7 @@ import { DataTable, Dialog, Form, IconButton, Text, Title } from '@/shared/ds';
 import type { FormField } from '@/shared/ds';
 import { QueryState } from '@/shared/ui/QueryState';
 import { useCalendarSettings, useSaveCalendarSettings } from './calendarSettings';
+import { leaveMinutesLeast, leaveMinutesMost } from './calendarSettings';
 import type { CalendarSettings } from './calendarSettings';
 import { useCalendarFeeds, useSetCalendarFeed } from './useCalendar';
 
@@ -37,16 +38,30 @@ const monthFields: readonly FormField<CalendarSettings>[] = [
     label: 'Month view',
     options: monthViews,
   },
+  {
+    kind: 'switch',
+    key: 'leaveAlert',
+    label: 'Time to leave',
+    description: 'A notice when it is time to leave for an event with a place.',
+  },
+  {
+    kind: 'number',
+    key: 'leaveMinutes',
+    label: 'Minutes before it starts',
+    min: leaveMinutesLeast,
+    max: leaveMinutesMost,
+    isShown: (values) => values.leaveAlert,
+  },
 ];
 
 /**
-How the wall draws the month: the calendar month, or rolling, which starts at
-the start of this week and runs five weeks.
+How the wall draws the month (the calendar month, or rolling, which starts at
+the start of this week and runs five weeks) and whether it says when to leave.
 */
 function MonthViewSetting() {
   const saved = useCalendarSettings();
   // Starts again from what is saved when that changes, such as when it first arrives.
-  return <MonthViewForm key={saved.monthView} saved={saved} />;
+  return <MonthViewForm key={JSON.stringify(saved)} saved={saved} />;
 }
 
 function MonthViewForm({ saved }: { saved: CalendarSettings }) {

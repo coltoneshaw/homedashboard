@@ -25,6 +25,7 @@ export const dayWidget = defineWidget({
       },
     ],
   }),
+  notices: ['calendar.leave'],
   Preview: DayPreview,
   emptyState: noEvents,
   Component: DayTile,

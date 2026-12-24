@@ -97,4 +97,36 @@ describe('CalendarAdmin', () => {
       expect(sent.toSorted((a, b) => a.localeCompare(b))).toEqual(['feed', 'month']);
     });
   });
+
+  it('turns on the time to leave notice with its minutes and sends all the settings back', async () => {
+    const saved: unknown[] = [];
+    renderAdmin(calendarModule, 'calendar', {
+      api: {
+        'GET /calendar/feeds': () => ({ feeds: [] }),
+        'GET /modules/{id}/settings': () => ({ settings: { monthView: 'rolling' } }),
+        'PUT /modules/{id}/settings': ({ body }) => {
+          saved.push(body);
+          return body;
+        },
+      },
+    });
+    // The saved settings arrive after the first draw: wait for them before touching the form.
+    await waitFor(() => {
+      expect(screen.getByRole('combobox', { name: 'Month view' })).toHaveValue('rolling');
+    });
+    const alert = screen.getByRole('switch', { name: /Time to leave/ });
+    // The minutes are asked only once the notice is on.
+    expect(screen.queryByRole('textbox', { name: /Minutes before it starts/ })).toBeNull();
+    await userEvent.click(alert);
+    const minutes = await screen.findByRole('textbox', { name: /Minutes before it starts/ });
+    expect(minutes).toHaveValue('30');
+    await userEvent.clear(minutes);
+    await userEvent.type(minutes, '45');
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+    await waitFor(() => {
+      expect(saved).toEqual([
+        { settings: { monthView: 'rolling', leaveAlert: true, leaveMinutes: 45 } },
+      ]);
+    });
+  });
 });

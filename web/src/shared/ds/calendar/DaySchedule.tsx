@@ -1,5 +1,6 @@
 import { Group, Stack, UnstyledButton } from '@mantine/core';
 import { useLayoutEffect, useRef, useState } from 'react';
+import { clockOfMinutes, clockText } from '@/lib/dates';
 import { DayView } from '@mantine/schedule';
 import type { ScheduleEventData } from '@mantine/schedule';
 import { Button } from '../base/Button';
@@ -70,23 +71,13 @@ const clock = (minutes: number) => `${two(Math.floor(minutes / 60))}:${two(minut
 /**
 "5:00" from minutes after midnight, on the 12-hour clock.
 */
-function reads(minutes: number): string {
-  const hour = Math.floor(minutes / 60) % 12;
-  return `${hour === 0 ? 12 : hour}:${two(minutes % 60)}`;
-}
-
-/**
-"5:00 PM" from minutes after midnight: where the time is read on its own.
-*/
-function readsWhole(minutes: number): string {
-  return `${reads(minutes)} ${minutes % (24 * 60) < 12 * 60 ? 'AM' : 'PM'}`;
-}
+const reads = (minutes: number): string => clockOfMinutes(minutes).time;
 
 /**
 "9:30 AM to 10:30 AM".
 */
 function span(event: PersonEvent): string {
-  return `${readsWhole(event.start)} to ${readsWhole(event.end)}`;
+  return `${clockText(event.start)} to ${clockText(event.end)}`;
 }
 
 /**
