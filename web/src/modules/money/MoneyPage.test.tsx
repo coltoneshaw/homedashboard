@@ -43,8 +43,8 @@ describe('MoneyPage', () => {
       'money.days:1x1',
       'money.went:2x1',
       'money.budget:2x2',
-      'money.savings:2x1',
       'money.spending:2x2',
+      'money.savings:2x1',
     ]);
   });
 
