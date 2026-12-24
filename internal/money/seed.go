@@ -119,7 +119,8 @@ func (s *Service) Seed(ctx context.Context, env *seed.Env) error {
 		return nil
 	}
 	order := 0
-	for _, l := range sampleLimits {
+	for n := range sampleLimits {
+		l := &sampleLimits[n]
 		order++
 		for back := 0; back < 7; back++ {
 			c := category{
