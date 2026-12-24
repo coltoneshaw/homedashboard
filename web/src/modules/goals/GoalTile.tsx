@@ -1,4 +1,4 @@
-import { Stack } from '@mantine/core';
+import { Stack, VisuallyHidden } from '@mantine/core';
 import { useFamily, useFrame, useOpenSheet, WidgetTile } from '@/shared/board';
 import type { WidgetProperties } from '@/shared/board';
 import type { Goal, GoalDetail, GoalEntry, GoalStep, GoalTrack } from '@/lib/wire';
@@ -103,7 +103,7 @@ function GoalTileView({
         // drawing fills what is left and shrinks with it. When even its least
         // would be cut, the goal's number says where it stands in one line,
         // then the title holds to one line (the tile opens it whole), and
-        // last the title stands alone.
+        // last the title stands alone, its number still said to a screen reader.
         <Fit max={4}>
           {(level) => (
             <Stack gap="sm" flex="1 0 auto" miw={0}>
@@ -115,6 +115,7 @@ function GoalTileView({
               >
                 {level >= 3 ? picture(true) : null}
                 {level >= 1 && level < 3 ? <Text kind="strong">{track.standing}</Text> : null}
+                {level === 0 ? <VisuallyHidden>{track.standing}</VisuallyHidden> : null}
               </GoalCardContent>
               {streak && level >= 4 && streak.count > 0 ? (
                 <Text size="sm" tone="quiet">
@@ -143,7 +144,7 @@ function GoalTileView({
                   {...(display || level < 1 ? {} : { standing: track.standing })}
                   {...(onOpen ? { onOpen } : {})}
                 >
-                  {level < 0 ? null : picture(false)}
+                  {level < 0 ? <VisuallyHidden>{track.standing}</VisuallyHidden> : picture(false)}
                 </GoalCardContent>
                 {level >= 2 ? (
                   <Stack gap="xs">

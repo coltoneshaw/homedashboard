@@ -94,36 +94,43 @@ describe('GoalTile', () => {
       hasDrawing: false,
       isShort: true,
       hasStanding: false,
+      isHeard: true,
     },
-  ])('a 1x1 where $name', async ({ over, hasStreak, hasDrawing, isShort, hasStanding }) => {
-    const order = ['nothing', 'streak', 'drawing', 'all', 'standing'];
-    vi.spyOn(HTMLElement.prototype, 'scrollHeight', 'get').mockImplementation(function (
-      this: HTMLElement,
-    ) {
-      const reach = order.indexOf(over);
-      const hasLong = this.querySelector('[data-whole-on-tap]') === null;
-      const isOver =
-        (reach >= 1 && this.textContent.includes('week streak')) ||
-        (reach >= 2 && this.querySelector('[role="progressbar"]') !== null) ||
-        (reach >= 3 && hasLong && this.textContent.includes('4 of 12 books')) ||
-        (reach >= 4 && this.textContent.includes('4 of 12 books'));
-      return isOver ? 1 : 0;
-    });
-    const streak = goalStreak({ count: 5, best: 5, label: '5 week streak' });
-    const detail = goalDetail({ tracks: [goalTrack({ streak, standing: '4 of 12 books' })] });
-    stubApi({ ...goalsStubs(), ...eachSeries(() => detail) });
-    renderUi(<GoalTile settings={{ seriesId: 1 }} size="1x1" />);
-    expect(await screen.findByRole('heading', { name: detail.title })).toBeVisible();
-    expect(screen.queryByText('5 week streak') !== null).toBe(hasStreak);
-    expect(screen.queryByRole('progressbar') !== null).toBe(hasDrawing);
-    // Drawn or not, the tile says how far the goal is.
-    await waitFor(() => {
-      expect(screen.queryByText('4 of 12 books') !== null).toBe(hasStanding);
-    });
-    // Last, the title holds to one line, whole a press away.
-    const heading = screen.getByRole('heading', { name: detail.title });
-    expect(heading.dataset['wholeOnTap'] !== undefined).toBe(isShort);
-  });
+  ])(
+    'a 1x1 where $name',
+    async ({ over, hasStreak, hasDrawing, isShort, hasStanding, isHeard }) => {
+      const order = ['nothing', 'streak', 'drawing', 'all', 'standing'];
+      vi.spyOn(HTMLElement.prototype, 'scrollHeight', 'get').mockImplementation(function (
+        this: HTMLElement,
+      ) {
+        const reach = order.indexOf(over);
+        const hasLong = this.querySelector('[data-whole-on-tap]') === null;
+        const isOver =
+          (reach >= 1 && this.textContent.includes('week streak')) ||
+          (reach >= 2 && this.querySelector('[role="progressbar"]') !== null) ||
+          (reach >= 3 && hasLong && this.textContent.includes('4 of 12 books')) ||
+          (reach >= 4 && this.textContent.includes('4 of 12 books'));
+        return isOver ? 1 : 0;
+      });
+      const streak = goalStreak({ count: 5, best: 5, label: '5 week streak' });
+      const detail = goalDetail({ tracks: [goalTrack({ streak, standing: '4 of 12 books' })] });
+      stubApi({ ...goalsStubs(), ...eachSeries(() => detail) });
+      renderUi(<GoalTile settings={{ seriesId: 1 }} size="1x1" />);
+      expect(await screen.findByRole('heading', { name: detail.title })).toBeVisible();
+      expect(screen.queryByText('5 week streak') !== null).toBe(hasStreak);
+      expect(screen.queryByRole('progressbar') !== null).toBe(hasDrawing);
+      // Drawn or not, the tile says how far the goal is.
+      await waitFor(() => {
+        const said = screen.queryByText('4 of 12 books');
+        // At the floor the number is left for a screen reader, drawn nowhere.
+        if (isHeard) expect(said?.className).toMatch(/VisuallyHidden/);
+        else expect(said !== null).toBe(hasStanding);
+      });
+      // Last, the title holds to one line, whole a press away.
+      const heading = screen.getByRole('heading', { name: detail.title });
+      expect(heading.dataset['wholeOnTap'] !== undefined).toBe(isShort);
+    },
+  );
 
   it('a 2x1 with no room even for its drawing draws the title alone, never a cut line', async () => {
     vi.spyOn(HTMLElement.prototype, 'scrollHeight', 'get').mockImplementation(function (
@@ -138,6 +145,8 @@ describe('GoalTile', () => {
     await waitFor(() => {
       expect(screen.queryByRole('progressbar')).toBeNull();
     });
+    // The drawing is gone, its number is still said to a screen reader.
+    expect(screen.getByText('4 of 12 books').className).toMatch(/VisuallyHidden/);
   });
 
   it('opens the goal from its title, which is a finger tall at the wall', async () => {
