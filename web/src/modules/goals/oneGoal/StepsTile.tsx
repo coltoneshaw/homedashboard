@@ -1,6 +1,7 @@
 import { Box, Group, Stack } from '@mantine/core';
 import type { ReactNode } from 'react';
 import { IconCheck, IconPlus } from '@tabler/icons-react';
+import { countOf } from '@/lib/words';
 import type { GoalDetail, GoalEntry, GoalStep, GoalTrack } from '@/lib/wire';
 import { daysBetween, shortDay } from '@/lib/dates';
 import { useNow, WidgetTile } from '@/shared/board';
@@ -68,7 +69,7 @@ export function StepsView({
   };
   const days = daysBetween(goal.startOn, today);
   const pace = done > 0 && days > 0 ? Math.max(1, Math.round(days / done / 7)) : undefined;
-  const started = `Started ${shortDay(goal.startOn)}${pace === undefined ? '' : ` · about ${String(pace)} ${pace === 1 ? 'week' : 'weeks'} a step`}`;
+  const started = `Started ${shortDay(goal.startOn)}${pace === undefined ? '' : ` · about ${countOf(pace, 'week')} a step`}`;
   const tick =
     current && onTick ? (
       <Button
