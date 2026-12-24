@@ -7,8 +7,9 @@ import { useOnScreen } from './useOnScreen';
 
 /**
 How tall a camera is drawn, picture or not. It never changes with what is in
-it (a sentence arriving, a picture replacing it), because the list that holds
-the cameras works out how many fit once, from what it first draws.
+it (a sentence arriving, a picture replacing it): the list that holds the
+cameras counts how many fit from what it drew first. Room for a name of two
+lines and a sentence of two (the whole of it is the tooltip).
 */
 const CAMERA_HEIGHT = '7rem';
 
@@ -49,15 +50,15 @@ export function CameraFrame({ id, name }: { id: string; name: string }) {
   const image = usePictureOn(shown);
   if (picture.isError) {
     return (
-      <Box ref={reference} h={CAMERA_HEIGHT}>
+      <Box ref={reference}>
         <CameraPlaceholder name={name} sentence={picture.error.message} />
       </Box>
     );
   }
   return (
-    <Box ref={reference} h={CAMERA_HEIGHT}>
+    <Box ref={reference}>
       {shown ? (
-        <Panel kind="contrast" p={0} mih={0} h="100%" style={{ overflow: 'hidden' }}>
+        <Panel kind="contrast" p={0} mih={0} h={CAMERA_HEIGHT} style={{ overflow: 'hidden' }}>
           <img
             ref={image}
             alt={name}
