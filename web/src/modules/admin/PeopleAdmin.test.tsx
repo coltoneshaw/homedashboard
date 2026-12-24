@@ -20,7 +20,7 @@ The last body a save sent.
 */
 const last: { saved?: PersonInput } = {};
 
-function familyServer() {
+function familyServer(sam: Partial<PersonDetail> = {}) {
   let people: PersonDetail[] = [
     {
       id: 1,
@@ -68,6 +68,7 @@ function familyServer() {
       sortOrder: 2,
       active: true,
       boardLocked: false,
+      ...sam,
     },
   ];
   const sent: string[] = [];
@@ -214,6 +215,33 @@ describe('PeopleAdmin', () => {
       active: true,
     });
     expect(last.saved?.color).not.toBe('#ffd8a8');
+  });
+
+  it('keeps a person inactive and the letter on their face when something else is edited', async () => {
+    familyServer({ active: false, initial: 'SM' });
+    renderUi(<PeopleAdmin />, { surface: 'admin' });
+    await userEvent.click(await screen.findByRole('button', { name: 'Edit Sam' }));
+    const form = within(await screen.findByRole('dialog'));
+    await userEvent.click(form.getByRole('radio', { name: 'Lilac' }));
+    await userEvent.click(form.getByRole('button', { name: /Save/ }));
+    await waitFor(() => {
+      expect(last.saved).toBeDefined();
+    });
+    expect(last.saved).toMatchObject({ active: false, initial: 'SM' });
+  });
+
+  it("makes the letter from the name again when it was the name's own", async () => {
+    familyServer();
+    renderUi(<PeopleAdmin />, { surface: 'admin' });
+    await userEvent.click(await screen.findByRole('button', { name: 'Edit Sam' }));
+    const form = within(await screen.findByRole('dialog'));
+    await userEvent.clear(form.getByLabelText(/Name/));
+    await userEvent.type(form.getByLabelText(/Name/), 'zed');
+    await userEvent.click(form.getByRole('button', { name: /Save/ }));
+    await waitFor(() => {
+      expect(last.saved).toBeDefined();
+    });
+    expect(last.saved).toMatchObject({ name: 'zed', initial: 'Z' });
   });
 
   it("shows the server's sentence in the form when a change is another parent's alone", async () => {
