@@ -89,6 +89,8 @@ type mirrored struct {
 	Seerr string
 	Name  *string
 	Title string
+	// SeerrUser is Seerr's id for who filed the request; 0 when none.
+	SeerrUser int64
 	// RequestID is Seerr's id for the request the state comes from; 0 for a
 	// film at home that no request says.
 	RequestID int64
@@ -116,6 +118,7 @@ type seerrRequest struct {
 		Status int   `json:"status"`
 	} `json:"media"`
 	RequestedBy struct {
+		ID          int64  `json:"id"`
 		Username    string `json:"username"`
 		DisplayName string `json:"displayName"`
 	} `json:"requestedBy"`
@@ -205,7 +208,7 @@ func (s *Service) readRequests(ctx context.Context, conn *outside.Conn, root str
 			if !ok || id <= 0 || id > 2147483647 {
 				continue
 			}
-			m := mirrored{ID: id, State: state, Seerr: status, Name: askedBy(r), RequestID: max(r.ID, 0)}
+			m := mirrored{ID: id, State: state, Seerr: status, Name: askedBy(r), RequestID: max(r.ID, 0), SeerrUser: max(r.RequestedBy.ID, 0)}
 			if i, seen := at[id]; seen {
 				if rank(state) < rank(out[i].State) {
 					out[i] = m
@@ -372,7 +375,8 @@ func (s *Service) pullMirror(ctx context.Context, conn *outside.Conn, root strin
 				if t.TriedAt != nil && now.Sub(*t.TriedAt) < parkedRetry {
 					continue
 				}
-			case t.Attempts > 0:
+			case t.Attempts > 0 || t.TriedAt != nil:
+				// Failed before, counted or not: it waits behind the untried.
 				c = 1
 			}
 			if c == class {
@@ -402,7 +406,7 @@ func (s *Service) pullMirror(ctx context.Context, conn *outside.Conn, root strin
 	read, tried := 0, 0
 	var lastErr error
 	failedRead, readOK := map[int64]bool{}, map[int64]bool{}
-	answered := 0
+	answered, probedUp := 0, false
 	for _, id := range stale {
 		queue(id, now.Add(-detailEvery))
 	}
@@ -430,7 +434,14 @@ func (s *Service) pullMirror(ctx context.Context, conn *outside.Conn, root strin
 		if !s.serviceIsUp(ctx, kept, failedRead) {
 			return home.SyncReport{}, lastErr
 		}
+		probedUp = true
 	}
+	// A partial outage counts against nobody: the failures count against their
+	// films only when the reads that worked (Seerr answering, a plain no
+	// included) outnumber the reads that failed with no answer. Five or six
+	// bad films among forty still count; thirty reads of which twenty fail do
+	// not.
+	countsAgainst := probedUp || read+answered > len(failedRead)-answered
 
 	rows, err := getFilms(ctx, s.deps.DB, order)
 	if err != nil {
@@ -455,9 +466,14 @@ func (s *Service) pullMirror(ctx context.Context, conn *outside.Conn, root strin
 			continue
 		}
 		if failedRead[id] {
-			u.Attempts++
+			// Always when it was tried, so a film that failed in a partial outage
+			// goes behind the untried ones next run; counted only in a run that
+			// is not one.
+			if countsAgainst {
+				u.Attempts++
+			}
 			u.TriedAt = &now
-			if u.Attempts == 1 {
+			if countsAgainst && u.Attempts == 1 {
 				fresh++
 			}
 		}

@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import type { GoalContainer } from '@/lib/wire';
-import { useChangeGoalContainer } from './useChangeGoalContainer';
+import { useChangeGoalContainer, wholeContainer } from './useChangeGoalContainer';
 import { useMakeGoalContainer } from './useMakeGoalContainer';
 
 /**
@@ -37,7 +37,7 @@ export function useSaveYear(year: GoalContainer | undefined, pillars: readonly G
       };
       let id = year?.id ?? 0;
       if (year) {
-        await change.mutateAsync({ id: year.id, change: top });
+        await change.mutateAsync({ id: year.id, change: wholeContainer(year, top) });
       } else {
         const made = await make.mutateAsync(top);
         id = made.id;
@@ -46,7 +46,10 @@ export function useSaveYear(year: GoalContainer | undefined, pillars: readonly G
         const existing = pillars[place];
         if (existing) {
           if (existing.name !== name.trim()) {
-            await change.mutateAsync({ id: existing.id, change: { name: name.trim() } });
+            await change.mutateAsync({
+              id: existing.id,
+              change: wholeContainer(existing, { name: name.trim() }),
+            });
           }
         } else {
           await make.mutateAsync({ parentId: id, name: name.trim(), sortOrder: place });

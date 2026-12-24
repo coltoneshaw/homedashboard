@@ -85,7 +85,15 @@ func (s *Server) moduleGate(api huma.API) func(ctx huma.Context, next func(huma.
 		}
 		on, err := s.mods.Enabled(ctx.Context(), id)
 		if err != nil {
-			s.log.Error("could not read the module switches", "error", err)
+			// The log keeps what really happened, whatever the client is told.
+			if audit := kit.AuditOf(ctx.Context()); audit != nil {
+				audit.Err = err
+			}
+			if kit.ClientLeft(ctx.Context(), err) {
+				s.log.Debug("module switch lookup canceled by its client", "error", err)
+			} else {
+				kit.Log(ctx.Context(), s.log).Error("could not read the module switches", "error", err)
+			}
 			_ = huma.WriteErr(api, ctx, http.StatusInternalServerError, "internal error")
 			return
 		}

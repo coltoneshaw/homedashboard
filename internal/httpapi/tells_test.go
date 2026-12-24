@@ -104,7 +104,7 @@ func TestWritesThatChangeALeftCountTellPeople(t *testing.T) {
 		{http.MethodPatch, "/goals/{id}"},
 		{http.MethodDelete, "/goals/{id}"},
 		{http.MethodPost, "/goal-containers"},
-		{http.MethodPatch, "/goal-containers/{id}"},
+		{http.MethodPut, "/goal-containers/{id}"},
 		{http.MethodPut, "/goal-containers/{id}/put-away"},
 		{http.MethodDelete, "/goal-containers/{id}/put-away"},
 		{http.MethodPut, "/modules/{id}"},

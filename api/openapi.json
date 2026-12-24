@@ -2568,6 +2568,41 @@
         ],
         "type": "object"
       },
+      "GoalContainerChange": {
+        "additionalProperties": false,
+        "properties": {
+          "endOn": {
+            "format": "date",
+            "type": "string"
+          },
+          "name": {
+            "maxLength": 60,
+            "minLength": 1,
+            "type": "string"
+          },
+          "note": {
+            "maxLength": 2000,
+            "type": "string"
+          },
+          "question": {
+            "maxLength": 200,
+            "type": "string"
+          },
+          "sortOrder": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "startOn": {
+            "format": "date",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "sortOrder"
+        ],
+        "type": "object"
+      },
       "GoalContainerDetail": {
         "additionalProperties": false,
         "properties": {
@@ -2726,37 +2761,6 @@
           "containers",
           "isMoreForParents"
         ],
-        "type": "object"
-      },
-      "GoalContainerPatch": {
-        "additionalProperties": false,
-        "properties": {
-          "endOn": {
-            "format": "date",
-            "type": "string"
-          },
-          "name": {
-            "maxLength": 60,
-            "minLength": 1,
-            "type": "string"
-          },
-          "note": {
-            "maxLength": 2000,
-            "type": "string"
-          },
-          "question": {
-            "maxLength": 200,
-            "type": "string"
-          },
-          "sortOrder": {
-            "format": "int64",
-            "type": "integer"
-          },
-          "startOn": {
-            "format": "date",
-            "type": "string"
-          }
-        },
         "type": "object"
       },
       "GoalContainerRef": {
@@ -7217,6 +7221,9 @@
             "format": "int64",
             "type": "integer"
           },
+          "isNew": {
+            "type": "boolean"
+          },
           "isParents": {
             "type": "boolean"
           },
@@ -7244,7 +7251,8 @@
           "module",
           "kind",
           "title",
-          "isParents"
+          "isParents",
+          "isNew"
         ],
         "type": "object"
       },
@@ -7751,6 +7759,65 @@
         },
         "required": [
           "isLocked"
+        ],
+        "type": "object"
+      },
+      "SeerrUser": {
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "description": "Seerr's id for the user.",
+            "format": "int64",
+            "minimum": 1,
+            "type": "integer"
+          },
+          "name": {
+            "type": "string"
+          },
+          "personId": {
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "name"
+        ],
+        "type": "object"
+      },
+      "SeerrUserMap": {
+        "additionalProperties": false,
+        "properties": {
+          "personId": {
+            "description": "The person, or null to clear.",
+            "format": "int64",
+            "minimum": 1,
+            "type": [
+              "integer",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "personId"
+        ],
+        "type": "object"
+      },
+      "SeerrUsers": {
+        "additionalProperties": false,
+        "properties": {
+          "users": {
+            "items": {
+              "$ref": "#/components/schemas/SeerrUser"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "users"
         ],
         "type": "object"
       },
@@ -11684,8 +11751,8 @@
         ],
         "x-module": "goals"
       },
-      "patch": {
-        "description": "Needs a parent: a parent's PIN, a parent signed in through the proxy, or a service token with the admin scope.\n\nChanges what is sent: name, note, question, dates and place among its siblings. Writing a new note records who wrote it and the day. A container does not move.",
+      "put": {
+        "description": "Needs a parent: a parent's PIN, a parent signed in through the proxy, or a service token with the admin scope.\n\nReplaces name, note, question, dates and place among its siblings, whole: a date left out is cleared. Writing a new note records who wrote it and the day. A container does not move.",
         "operationId": "update-goal-container",
         "parameters": [
           {
@@ -11705,7 +11772,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/GoalContainerPatch"
+                "$ref": "#/components/schemas/GoalContainerChange"
               }
             }
           },
@@ -16435,7 +16502,7 @@
     },
     "/movies/films/{id}/no": {
       "post": {
-        "description": "Needs a parent: a parent's PIN, a parent signed in through the proxy, or a service token with the admin scope.\n\nFor a film that waits for a parent (`state` `waiting`): declines the film's request in Seerr: the film is `declined` with `seerrStatus` `declined`, and may be asked for again. The answer is the film as Seerr now says it, with no wait for the Sync. No body. It is made with the wall's own Seerr key, not as the user the ask was filed as. Only a parent: a kid, a bare wall and a service token are refused (403), and it takes a parent's PIN in X-Parent-Pin even from a parent signed in at an enrolled screen, as a key for an outside system does (403 `parent_needed` without it). A film that is not waiting answers its state with no call to Seerr, and so does one Seerr already answered (approved, declined or gone): the film is read again and answered as it really is, not as an error. Two answers at once make one call to Seerr. 409 with a sentence when Seerr is not connected, has no request for the film or would not take the answer; 502 when it did not answer, with nothing changed. The log (Admin, Logs) says who answered.",
+        "description": "Needs a parent: a parent's PIN, a parent signed in through the proxy, or a service token with the admin scope.\n\nFor a film that waits for a parent (`state` `waiting`): declines the film's request in Seerr: the film is `declined` with `seerrStatus` `declined`, and may be asked for again. The answer is the film as Seerr now says it, with no wait for the Sync. No body. It is made with the wall's own Seerr key, not as the user the ask was filed as. Only a parent: a kid, a bare wall and a service token are refused (403), and it takes a parent signed in at an enrolled screen, or a parent's PIN in X-Parent-Pin (403 `parent_needed` without either). A film that is not waiting answers its state with no call to Seerr, and so does one Seerr already answered (approved, declined or gone): the film is read again and answered as it really is, not as an error. Two answers at once make one call to Seerr. 409 with a sentence when Seerr is not connected, has no request for the film or would not take the answer; 502 when it did not answer, with nothing changed. The log (Admin, Logs) says who answered.",
         "operationId": "say-no-to-movie-film",
         "parameters": [
           {
@@ -16614,7 +16681,7 @@
     },
     "/movies/films/{id}/yes": {
       "post": {
-        "description": "Needs a parent: a parent's PIN, a parent signed in through the proxy, or a service token with the admin scope.\n\nFor a film that waits for a parent (`state` `waiting`): approves the film's request in Seerr, which starts the download: the film is `coming` with `seerrStatus` `approved`. The answer is the film as Seerr now says it, with no wait for the Sync. No body. It is made with the wall's own Seerr key, not as the user the ask was filed as. Only a parent: a kid, a bare wall and a service token are refused (403), and it takes a parent's PIN in X-Parent-Pin even from a parent signed in at an enrolled screen, as a key for an outside system does (403 `parent_needed` without it). A film that is not waiting answers its state with no call to Seerr, and so does one Seerr already answered (approved, declined or gone): the film is read again and answered as it really is, not as an error. Two answers at once make one call to Seerr. 409 with a sentence when Seerr is not connected, has no request for the film or would not take the answer; 502 when it did not answer, with nothing changed. The log (Admin, Logs) says who answered.",
+        "description": "Needs a parent: a parent's PIN, a parent signed in through the proxy, or a service token with the admin scope.\n\nFor a film that waits for a parent (`state` `waiting`): approves the film's request in Seerr, which starts the download: the film is `coming` with `seerrStatus` `approved`. The answer is the film as Seerr now says it, with no wait for the Sync. No body. It is made with the wall's own Seerr key, not as the user the ask was filed as. Only a parent: a kid, a bare wall and a service token are refused (403), and it takes a parent signed in at an enrolled screen, or a parent's PIN in X-Parent-Pin (403 `parent_needed` without either). A film that is not waiting answers its state with no call to Seerr, and so does one Seerr already answered (approved, declined or gone): the film is read again and answered as it really is, not as an error. Two answers at once make one call to Seerr. 409 with a sentence when Seerr is not connected, has no request for the film or would not take the answer; 502 when it did not answer, with nothing changed. The log (Admin, Logs) says who answered.",
         "operationId": "say-yes-to-movie-film",
         "parameters": [
           {
@@ -16673,6 +16740,123 @@
         "x-topics": [
           "movies",
           "notices"
+        ]
+      }
+    },
+    "/movies/seerr-users": {
+      "get": {
+        "description": "Needs a parent: a parent's PIN, a parent signed in through the proxy, or a service token with the admin scope.\n\nSeerr's users by name, at most 500, each with the person a parent mapped it to. A request made in Seerr by a mapped user shows that person's face (`askedBy` on the film). Names are plain text, never an email address. 409 with a sentence when Seerr is not connected; 502 when it did not answer.",
+        "operationId": "list-movie-seerr-users",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SeerrUsers"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "device": []
+          },
+          {
+            "sso": []
+          },
+          {
+            "serviceToken": []
+          }
+        ],
+        "summary": "Seerr's users and who they are",
+        "tags": [
+          "Movies"
+        ],
+        "x-module": "movies"
+      }
+    },
+    "/movies/seerr-users/{id}": {
+      "put": {
+        "description": "Needs a parent: a parent's PIN, a parent signed in through the proxy, or a service token with the admin scope.\n\nMaps one of Seerr's users to a person, or clears it with `personId` null. Any Seerr user may be mapped, an administrator included: this is about showing a face, not filing. A person may have several Seerr users; a Seerr user has one person. 422 when Seerr does not list the user or the person is not in the family. A plain parent write: no PIN. A film shows the change on the next read.",
+        "operationId": "map-movie-seerr-user",
+        "parameters": [
+          {
+            "description": "Seerr's id for the user.",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "description": "Seerr's id for the user.",
+              "format": "int64",
+              "maximum": 2147483647,
+              "minimum": 1,
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SeerrUserMap"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SeerrUser"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "device": []
+          },
+          {
+            "sso": []
+          },
+          {
+            "serviceToken": []
+          }
+        ],
+        "summary": "Say who a Seerr user is",
+        "tags": [
+          "Movies"
+        ],
+        "x-event": "movies.mapped",
+        "x-module": "movies",
+        "x-topics": [
+          "movies"
         ]
       }
     },

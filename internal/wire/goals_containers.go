@@ -96,13 +96,16 @@ type GoalContainerInput struct {
 	SortOrder *int `json:"sortOrder,omitempty"`
 }
 
-// GoalContainerPatch is what changing a container takes: what is sent
-// changes, what is left out stays.
-type GoalContainerPatch struct {
-	Name      *string `json:"name,omitempty" minLength:"1" maxLength:"60"`
-	Note      *string `json:"note,omitempty" maxLength:"2000"`
-	Question  *string `json:"question,omitempty" maxLength:"200"`
-	StartOn   *string `json:"startOn,omitempty" format:"date"`
-	EndOn     *string `json:"endOn,omitempty" format:"date"`
-	SortOrder *int    `json:"sortOrder,omitempty"`
+// GoalContainerChange is what changing a container takes: all of it, so
+// what is left out is cleared (a date) or empty (a note, a question). A
+// container does not move, so it has no parent here.
+type GoalContainerChange struct {
+	Name     string `json:"name" minLength:"1" maxLength:"60"`
+	Note     string `json:"note,omitempty" maxLength:"2000"`
+	Question string `json:"question,omitempty" maxLength:"200"`
+	// StartOn and EndOn are left out for no date.
+	StartOn *string `json:"startOn,omitempty" format:"date"`
+	EndOn   *string `json:"endOn,omitempty" format:"date"`
+	// SortOrder is its place among those beside it.
+	SortOrder int `json:"sortOrder"`
 }

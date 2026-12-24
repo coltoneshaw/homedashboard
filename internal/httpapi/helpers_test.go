@@ -2,6 +2,7 @@ package httpapi
 
 import (
 	"encoding/json"
+	"log/slog"
 	"net/http"
 	"strconv"
 	"testing"
@@ -34,11 +35,22 @@ type testServer struct {
 // configuration before the server is built.
 func newTestServer(t *testing.T, opts ...func(*auth.Config)) *testServer {
 	t.Helper()
-	ts := &testServer{}
 	options := make([]apitest.Option, 0, len(opts))
 	for _, opt := range opts {
 		options = append(options, apitest.WithAuth(opt))
 	}
+	return startTestServer(t, options)
+}
+
+// newTestServerLogging is newTestServer with the server's log sent to log.
+func newTestServerLogging(t *testing.T, log *slog.Logger) *testServer {
+	t.Helper()
+	return startTestServer(t, []apitest.Option{apitest.WithLog(log)})
+}
+
+func startTestServer(t *testing.T, options []apitest.Option) *testServer {
+	t.Helper()
+	ts := &testServer{}
 	ts.Env = apitest.Start(t, func(p apitest.Parts) http.Handler {
 		ts.Server = New(Deps{
 			Home: p.Home, Modules: p.Modules, Auth: p.Auth,

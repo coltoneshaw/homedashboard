@@ -1,6 +1,8 @@
 import { act, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { describe, expect, it } from 'vitest';
+import type { QueryClient } from '@tanstack/react-query';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { qk } from '@/lib/queryKeys';
 import { Button, Text } from '@/shared/ds';
 import { renderUi, stubApi } from '@/test/renderUi';
 import { session } from '@/test/wireFixtures';
@@ -95,18 +97,44 @@ function show(route: string, who: Parameters<typeof session>[0] = {}) {
 }
 
 /**
-Waits for the wheel to fade out and be let go.
+Longer than a closed sheet stays mounted for its fade. The clock is the
+test's, so this costs no real time.
 */
-async function wheelGone() {
-  await waitFor(
-    () => {
-      expect(screen.queryByText(/^wheel /)).not.toBeInTheDocument();
-    },
-    { timeout: 2000 },
-  );
+const PAST_THE_FADE = 5000;
+
+/**
+Takes the clock past the wheel's fade, then waits for it to be let go: off
+the screen, and no longer reading the notices. React takes a sheet off the
+screen before it lets go of what the sheet read, so the text going is not
+enough.
+*/
+async function wheelGone(client: QueryClient) {
+  await vi.advanceTimersByTimeAsync(PAST_THE_FADE);
+  await waitFor(() => {
+    expect(screen.queryByText(/^wheel /)).not.toBeInTheDocument();
+  });
+  await waitFor(() => {
+    expect(client.getQueryCache().find({ queryKey: qk.notices.all() })?.getObserversCount()).toBe(
+      0,
+    );
+  });
+}
+
+/**
+Clicks on a clock that moves only when a test moves it, or as real time passes.
+*/
+function clicker() {
+  return userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
 }
 
 describe('SheetHost', () => {
+  beforeEach(() => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
   it.each([
     { route: '/', open: [], closed: ['dinner', 'wheel'], dinner: 0, wheel: 0 },
     {
@@ -140,26 +168,28 @@ describe('SheetHost', () => {
   );
 
   it('asks for a sheet only once it opens, and not after it has gone', async () => {
-    const { asked } = show('/');
-    await userEvent.click(screen.getByRole('button', { name: 'Open wheel' }));
+    const { asked, client } = show('/');
+    const user = clicker();
+    await user.click(screen.getByRole('button', { name: 'Open wheel' }));
     expect(await screen.findByText('wheel open on 3')).toBeInTheDocument();
     // Mounted closed first, so it fades in.
     expect(wheelGiven[0]).toBeUndefined();
-    await userEvent.click(screen.getByRole('button', { name: 'Close' }));
-    await wheelGone();
+    await user.click(screen.getByRole('button', { name: 'Close' }));
+    await wheelGone(client);
     expect(asked).toEqual({ dinner: 0, wheel: 1 });
   });
 
   it('mounts a sheet fresh when it opens again after it has gone, and asks for what went stale', async () => {
     const { asked, client } = show('/?sheet=design.wheel&subject=3');
+    const user = clicker();
     expect(await screen.findByText('wheel open on 3')).toBeInTheDocument();
-    await userEvent.click(screen.getByRole('button', { name: 'Close' }));
-    await wheelGone();
+    await user.click(screen.getByRole('button', { name: 'Close' }));
+    await wheelGone(client);
     // Nothing shows the notices now, so marking them stale asks for nothing.
     await client.invalidateQueries();
     expect(asked.wheel).toBe(1);
     wheelGiven.length = 0;
-    await userEvent.click(screen.getByRole('button', { name: 'Open wheel' }));
+    await user.click(screen.getByRole('button', { name: 'Open wheel' }));
     expect(await screen.findByText('wheel open on 3')).toBeInTheDocument();
     expect(wheelGiven[0]).toBeUndefined();
     await waitFor(() => {
@@ -169,13 +199,14 @@ describe('SheetHost', () => {
   });
 
   it('lets a sheet fade out while another opens', async () => {
-    show('/?sheet=design.wheel&subject=3');
+    const { client } = show('/?sheet=design.wheel&subject=3');
+    const user = clicker();
     expect(await screen.findByText('wheel open on 3')).toBeInTheDocument();
-    await userEvent.click(screen.getByRole('button', { name: 'Open dinner' }));
+    await user.click(screen.getByRole('button', { name: 'Open dinner' }));
     expect(await screen.findByText('dinner open on 2026-12-23')).toBeInTheDocument();
     // The wheel is still there, closed, for its fade, then goes; dinner stays.
     expect(screen.getByText('wheel closed')).toBeInTheDocument();
-    await wheelGone();
+    await wheelGone(client);
     expect(screen.getByText('dinner open on 2026-12-23')).toBeInTheDocument();
   });
 
