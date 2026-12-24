@@ -22,16 +22,17 @@ function setup(field: FormField<Draft>) {
 }
 
 describe('a disabled word field', () => {
-  it.each([{ kind: 'text' as const }, { kind: 'textarea' as const }, { kind: 'secret' as const }])(
-    'is read as disabled and is not changed by typing: $kind',
-    async ({ kind }) => {
-      const last = setup({ kind, key: 'words', label: 'Note', isDisabled: true });
-      const box = screen.getByLabelText('Note');
-      expect(box).toBeDisabled();
-      await userEvent.type(box, 'more');
-      expect(last()).toBe('Kept');
-    },
-  );
+  it.each([
+    { name: 'text', field: { kind: 'text' as const } },
+    { name: 'textarea', field: { kind: 'textarea' as const } },
+    { name: 'a key', field: { kind: 'secret' as const, isKey: true } },
+  ])('is read as disabled and is not changed by typing: $name', async ({ field }) => {
+    const last = setup({ ...field, key: 'words', label: 'Note', isDisabled: true });
+    const box = screen.getByLabelText('Note');
+    expect(box).toBeDisabled();
+    await userEvent.type(box, 'more');
+    expect(last()).toBe('Kept');
+  });
 });
 
 describe('the most a word field holds', () => {
