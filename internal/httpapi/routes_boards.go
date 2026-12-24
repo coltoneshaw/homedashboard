@@ -111,7 +111,11 @@ func (s *Server) getBoard(ctx context.Context, in *boardKey) (*boardOutput, erro
 	if err != nil {
 		return nil, kit.Fail(ctx, s.log, err)
 	}
-	return &boardOutput{Body: s.boardFor(sight, b, can, locked)}, nil
+	sees, err := s.seesWidgets(ctx, sight)
+	if err != nil {
+		return nil, kit.Fail(ctx, s.log, err)
+	}
+	return &boardOutput{Body: s.boardFor(sees, b, can, locked)}, nil
 }
 
 // badSchedule is a refused schedule as its plain sentence.
@@ -168,8 +172,8 @@ func unarranged(key string, canArrange, locked bool) wire.Board {
 
 // boardFor is a stored board as its reader is sent it: only the tiles they
 // may see, and no arrangement at all when they may see none of its tiles.
-func (s *Server) boardFor(sight kit.Sight, b store.Board, canArrange, locked bool) wire.Board {
-	view, arranged := boardView(b, s.seesWidgets(sight))
+func (s *Server) boardFor(sees func(widget string) bool, b store.Board, canArrange, locked bool) wire.Board {
+	view, arranged := boardView(b, sees)
 	if !arranged {
 		return unarranged(b.Key, canArrange, locked)
 	}
@@ -221,7 +225,10 @@ func (s *Server) putBoard(ctx context.Context, in *putBoardInput) (*boardOutput,
 	if g := in.Body.Grid; g != nil {
 		grid = &store.BoardGrid{Across: g.Across, Down: g.Down}
 	}
-	sees := s.seesWidgets(sight)
+	sees, err := s.seesWidgets(ctx, sight)
+	if err != nil {
+		return nil, kit.Fail(ctx, s.log, err)
+	}
 	if !sight.Parent() {
 		// A parent may keep a tile of any widget, even one no module has any
 		// more; anyone else only one they may see.
@@ -251,7 +258,7 @@ func (s *Server) putBoard(ctx context.Context, in *putBoardInput) (*boardOutput,
 	if err != nil {
 		return nil, kit.Fail(ctx, s.log, err)
 	}
-	return &boardOutput{Body: s.boardFor(sight, b, true, locked)}, nil
+	return &boardOutput{Body: s.boardFor(sees, b, true, locked)}, nil
 }
 
 func (s *Server) deleteBoard(ctx context.Context, in *boardKey) (*struct{}, error) {
@@ -262,13 +269,17 @@ func (s *Server) deleteBoard(ctx context.Context, in *boardKey) (*struct{}, erro
 	if err := s.mayArrange(ctx, in.Key); err != nil {
 		return nil, kit.Fail(ctx, s.log, err)
 	}
+	sees, err := s.seesWidgets(ctx, sight)
+	if err != nil {
+		return nil, kit.Fail(ctx, s.log, err)
+	}
 	_, _, err = s.db.BoardChange(ctx, in.Key, func(stored *store.Board) (*store.Board, error) {
 		if stored == nil {
 			return nil, store.ErrNotFound
 		}
 		// The tiles a person was not sent stay; the rest of the board is put
 		// back, and reads to them as its starting layout.
-		return keptForDelete(*stored, s.seesWidgets(sight), sight.Parent())
+		return keptForDelete(*stored, sees, sight.Parent())
 	})
 	if err != nil {
 		return nil, kit.Fail(ctx, s.log, err)

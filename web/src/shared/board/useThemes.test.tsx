@@ -38,7 +38,7 @@ describe('the wall theme', () => {
   it('is the one the server says is on', async () => {
     stubApi({
       'GET /themes': () => themes('christmas'),
-      'GET /modules': () => ({ modules: [] }),
+      'GET /modules': () => ({ modules: [], widgets: [] }),
       'GET /notices': () => ({ notices: [] }),
     });
     renderWall();
@@ -51,7 +51,7 @@ describe('the wall theme', () => {
 
     stubApi({
       'GET /themes': () => themes('retired-theme'),
-      'GET /modules': () => ({ modules: [] }),
+      'GET /modules': () => ({ modules: [], widgets: [] }),
       'GET /notices': () => ({ notices: [] }),
     });
     renderWall();
@@ -61,7 +61,7 @@ describe('the wall theme', () => {
   it('opens in the theme this screen last drew, while the server answers', async () => {
     stubApi({
       'GET /themes': () => themes('christmas'),
-      'GET /modules': () => ({ modules: [] }),
+      'GET /modules': () => ({ modules: [], widgets: [] }),
       'GET /notices': () => ({ notices: [] }),
     });
     renderWall();
