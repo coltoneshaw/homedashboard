@@ -106,16 +106,16 @@ func TestImmichFacesAreAskedAfterThePhotosAHundredAtATime(t *testing.T) {
 	var asked atomic.Int32
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
-		switch {
-		case r.URL.Path == "/api/albums":
+		switch r.URL.Path {
+		case "/api/albums":
 			_, _ = io.WriteString(w, `[{"id":"album-1","albumName":"Dashboard","assetCount":250}]`)
-		case r.URL.Path == "/api/search/metadata":
+		case "/api/search/metadata":
 			items := make([]map[string]any, 0, assets)
 			for i := range assets {
 				items = append(items, map[string]any{"id": fmt.Sprintf("asset-%05d", i), "type": "IMAGE", "checksum": "c", "width": 400, "height": 300})
 			}
 			_ = json.NewEncoder(w).Encode(map[string]any{"assets": map[string]any{"items": items, "nextCursor": nil}})
-		case r.URL.Path == "/api/faces":
+		case "/api/faces":
 			asked.Add(1)
 			_, _ = io.WriteString(w, `[]`)
 		default:
