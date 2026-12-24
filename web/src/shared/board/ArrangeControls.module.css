@@ -12,7 +12,8 @@ the tile.
   --drawn: var(--wall-float-drawn);
   --hit: var(--wall-float-hit);
   --apart: calc(var(--hit) - var(--drawn));
-  --inset: var(--mantine-spacing-xs);
+  /* The hit area reaches past the drawn button by half the difference: keep it inside the tile. */
+  --inset: max(var(--mantine-spacing-xs), calc((var(--hit) - var(--drawn)) / 2));
 }
 
 /* Controls sit above a title button that is stretched over the whole tile, so they can be tapped. */
