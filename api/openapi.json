@@ -16429,7 +16429,7 @@
     },
     "/modules/{id}/settings": {
       "get": {
-        "description": "Needs an enrolled device, a signed-in person or a service token.\n\nOne JSON object whose shape is the module's own. A module nothing has been set for answers `{}`.",
+        "description": "Needs an enrolled device, a signed-in person or a service token.\n\nOne JSON object whose shape is the module's own. A module nothing has been set for answers `{}`. A parent is sent all of it; anyone else only the keys the module lists as everyone's, which for most modules is none.",
         "operationId": "get-module-settings",
         "parameters": [
           {

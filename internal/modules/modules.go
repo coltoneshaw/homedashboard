@@ -78,6 +78,11 @@ type Module struct {
 	// it at: a test holds the two lists equal. The first is the one its dock
 	// entry opens.
 	Pages []Page
+	// OpenSettings are the keys of the module's settings (GET
+	// /modules/{id}/settings) that are for every reader, the wall included:
+	// a parent is sent the whole object, anyone else only these. None by
+	// default, so a setting is closed until it is listed here.
+	OpenSettings []string
 	// Services are the module's backend, in the order they seed and
 	// contribute. Empty for a module that is only screens so far.
 	Services []any
@@ -276,8 +281,9 @@ func New(deps home.Deps) *Registry {
 		},
 		{
 			ID: "calendar", Name: "Calendar", About: "Everyone's day and the week ahead.",
-			Pages:    []Page{{Path: "/calendar"}},
-			Services: []any{calendar.New(deps.For("calendar")), weather.New(deps.For("calendar"))},
+			Pages:        []Page{{Path: "/calendar"}},
+			OpenSettings: []string{"monthView"},
+			Services:     []any{calendar.New(deps.For("calendar")), weather.New(deps.For("calendar"))},
 		},
 		{
 			ID: "chores", Name: "Chores", About: "Jobs, stars and what is up for grabs.",

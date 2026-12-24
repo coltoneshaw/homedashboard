@@ -3,6 +3,7 @@ package httpapi
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"net/http"
 
 	"github.com/coltoneshaw/homedashboard/internal/kit"
@@ -30,7 +31,9 @@ func (s *Server) registerModules(api huma.API) {
 			"Its data is kept. Today, People and Admin cannot be switched off."), kit.Tells("module.updated", "modules", "todos", "people")), s.updateModule)
 	huma.Register(api, kit.Op("get-module-settings", http.MethodGet, "/modules/{id}/settings",
 		"What a parent has set for a module", "Modules", auth.CapWall,
-		kit.Describe("One JSON object whose shape is the module's own. A module nothing has been set for answers `{}`.")),
+		kit.Describe("One JSON object whose shape is the module's own. A module nothing has been set for answers `{}`. "+
+			"A parent is sent all of it; anyone else only the keys the module lists as everyone's, which for most "+
+			"modules is none.")),
 		s.getModuleSettings)
 	huma.Register(api, kit.Op("update-module-settings", http.MethodPut, "/modules/{id}/settings",
 		"Set a module's settings", "Modules", auth.CapParent,
@@ -144,7 +147,36 @@ func (s *Server) getModuleSettings(ctx context.Context, in *moduleSettingsInput)
 	if err != nil {
 		return nil, kit.Fail(ctx, s.log, err)
 	}
+	sight, err := kit.Sees(ctx, s.db)
+	if err != nil {
+		return nil, kit.Fail(ctx, s.log, err)
+	}
+	if !sight.Parent() {
+		if settings, err = onlyKeys(settings, m.OpenSettings); err != nil {
+			return nil, kit.Fail(ctx, s.log, fmt.Errorf("httpapi: module settings: %w", err))
+		}
+	}
 	return &moduleSettingsOutput{Body: wire.ModuleSettings{Settings: settings}}, nil
+}
+
+// onlyKeys is the object with just the named keys: `{}` for none, and for
+// anything that is not an object.
+func onlyKeys(raw json.RawMessage, keys []string) (json.RawMessage, error) {
+	var object map[string]json.RawMessage
+	if json.Unmarshal(raw, &object) != nil {
+		return json.RawMessage(`{}`), nil
+	}
+	kept := make(map[string]json.RawMessage, len(keys))
+	for _, k := range keys {
+		if v, ok := object[k]; ok {
+			kept[k] = v
+		}
+	}
+	out, err := json.Marshal(kept)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
 }
 
 type updateModuleSettingsInput struct {
