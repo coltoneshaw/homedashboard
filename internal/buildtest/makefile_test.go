@@ -495,3 +495,38 @@ func TestComposeSmokeRefusesOtherStacks(t *testing.T) {
 		}
 	})
 }
+
+// k8s-check reads the schemas in the repository and never the network: its
+// recipe names only local locations, and each file it can ask for exists.
+func TestK8sCheckIsOffline(t *testing.T) {
+	t.Parallel()
+	root := repoRoot(t)
+	src, err := os.ReadFile(filepath.Join(root, "Makefile"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, rest, ok := strings.Cut(string(src), "\nk8s-check:")
+	if !ok {
+		t.Fatal("no k8s-check target")
+	}
+	recipe, _, _ := strings.Cut(rest, "\n\n")
+	for _, remote := range []string{"http://", "https://", "-schema-location default", "-schema-location 'default'", "-cache"} {
+		if strings.Contains(recipe, remote) {
+			t.Errorf("k8s-check reaches for %q: it must read only deploy/k8s/schemas", remote)
+		}
+	}
+	if n := strings.Count(recipe, "-schema-location"); n == 0 || n != strings.Count(recipe, "-schema-location '$(K8S_SCHEMAS)/") {
+		t.Errorf("every -schema-location of k8s-check must be under $(K8S_SCHEMAS) (%d found):\n%s", n, recipe)
+	}
+	if !strings.Contains(string(src), "K8S_SCHEMAS := deploy/k8s/schemas\n") {
+		t.Error("K8S_SCHEMAS is not deploy/k8s/schemas")
+	}
+	for _, kind := range []string{
+		"kubernetes/v1.35.0-standalone-strict/deployment-apps-v1.json", "crds/postgresql.cnpg.io/cluster_v1.json",
+		"crds/traefik.io/ingressroute_v1alpha1.json",
+	} {
+		if _, err := os.Stat(filepath.Join(root, "deploy/k8s/schemas", kind)); err != nil {
+			t.Errorf("a vendored schema is missing: %v", err)
+		}
+	}
+}
