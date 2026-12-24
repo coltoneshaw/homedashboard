@@ -4,10 +4,25 @@ import (
 	"context"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/coltoneshaw/homedashboard/internal/store"
 	"github.com/coltoneshaw/homedashboard/internal/storetest"
 )
+
+// eventually asks again until the answer is yes or ten seconds pass: Postgres
+// frees a closed session's locks a moment after the close returns, so "free
+// at once" is never asserted.
+func eventually(try func() (bool, error)) (bool, error) {
+	deadline := time.Now().Add(10 * time.Second)
+	for {
+		got, err := try()
+		if err != nil || got || time.Now().After(deadline) {
+			return got, err
+		}
+		time.Sleep(5 * time.Millisecond)
+	}
+}
 
 func TestSessionLocks(t *testing.T) {
 	t.Parallel()
@@ -36,7 +51,8 @@ func TestSessionLocks(t *testing.T) {
 		{"another name is another lock", func() (bool, error) { return b.TryLock(ctx, "other") }, true},
 		{"once the first ends, the second gets it", func() (bool, error) {
 			a.Close(ctx)
-			return b.TryLock(ctx, store.LockJobsLeader)
+			// Postgres frees a session's locks a moment after the close returns.
+			return eventually(func() (bool, error) { return b.TryLock(ctx, store.LockJobsLeader) })
 		}, true},
 	} {
 		got, err := step.do()
