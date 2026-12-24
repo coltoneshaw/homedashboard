@@ -6,7 +6,6 @@ import type { GoalDetail } from '@/lib/wire';
 import { useChangeGoal } from '../api/useChangeGoal';
 import { useDeleteGoal } from '../api/useDeleteGoal';
 import { useGoalContainers } from '../api/useGoalContainers';
-import { useCheckOffer } from '../api/useCheckOffer';
 import { useGoalTypes } from '../api/useGoalTypes';
 import { useOfferCheck } from '../api/useOfferCheck';
 import { useOfferedChoices } from '../api/useOfferedChoices';
@@ -14,7 +13,7 @@ import { useMakeGoal } from '../api/useMakeGoal';
 import { blankDraft, changeOf, draftOf, goalFields, newGoalOf } from './goalDraft';
 import type { GoalDraft } from './goalDraft';
 import { settle } from './newGoal';
-import { isOffered, offeredFields, pickedOf, settlePicks, wholePick } from './offered';
+import { isOffered, offeredFields, settlePicks, wholePick } from './offered';
 
 interface GoalFormDialogProperties {
   isOpen: boolean;
@@ -59,8 +58,6 @@ function GoalFormBody({ goal, owners = [], onClose, onDeleted }: GoalFormDialogP
   const make = useMakeGoal();
   const change = useChangeGoal();
   const remove = useDeleteGoal();
-  const check = useCheckOffer();
-  const [unreadable, setUnreadable] = useState<string | undefined>(undefined);
   const [isAsking, setAsking] = useState(false);
   const typeList = types.data?.types ?? [];
   const containerList = containers.data?.containers ?? [];
@@ -96,7 +93,6 @@ function GoalFormBody({ goal, owners = [], onClose, onDeleted }: GoalFormDialogP
       fields={fields}
       value={shown}
       onChange={(next) => {
-        setUnreadable(undefined);
         setDraft(
           settlePicks(
             settle(next, typeList),
@@ -104,8 +100,8 @@ function GoalFormBody({ goal, owners = [], onClose, onDeleted }: GoalFormDialogP
           ),
         );
       }}
-      isBusy={attempt.isPending || check.isPending}
-      error={(remove.error ?? attempt.error ?? check.error)?.message ?? unreadable}
+      isBusy={attempt.isPending}
+      error={(remove.error ?? attempt.error)?.message}
       onCancel={onClose}
       submitLabel={goal ? 'Save' : 'Add goal'}
       // Delete is drawn only where the server says this reader manages the goal.
@@ -168,25 +164,6 @@ function GoalFormBody({ goal, owners = [], onClose, onDeleted }: GoalFormDialogP
         sending.current = true;
         if (goal) {
           change.mutate({ id: goal.id, change: changeOf(value, goal) }, done);
-        } else if (isOffered(type)) {
-          // The module that offered the type says first whether what was picked can be read.
-          const picked = pickedOf(value, type) ?? {};
-          check.mutate(
-            { key: type.key, body: { picked } },
-            {
-              onSuccess: (answer) => {
-                if (answer.state === 'missing') {
-                  setUnreadable(answer.detail);
-                  sending.current = false;
-                  return;
-                }
-                make.mutate(newGoalOf(value, typeList, now.today), done);
-              },
-              onError: () => {
-                sending.current = false;
-              },
-            },
-          );
         } else {
           make.mutate(newGoalOf(value, typeList, now.today), done);
         }

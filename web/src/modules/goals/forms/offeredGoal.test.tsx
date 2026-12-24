@@ -31,7 +31,7 @@ interface Server {
   // An answer a stub gives more than once is made each time: a refusal's body can be read once.
   checks?: GoalSourceCheck | (() => Response);
   make?: () => Response;
-  accounts?: GoalChoice[];
+  accounts?: GoalChoice[] | 'pending' | 'failing';
   types?: ReturnType<typeof goalType>[];
 }
 
@@ -47,10 +47,14 @@ function show({ checks, make, accounts: list = accounts, types = [offer, handTyp
         path,
       }: {
         path: Record<string, string>;
-      }) => ({
-        choices:
-          path['field'] === 'account' ? list : [{ value: 't1', label: 'Fun', group: 'Kinds' }],
-      }),
+      }) => {
+        if (path['field'] !== 'account') {
+          return { choices: [{ value: 't1', label: 'Fun', group: 'Kinds' }] };
+        }
+        // A list that never answers is still on its way; one that fails is refused.
+        if (list === 'pending') return new Promise<never>(() => undefined);
+        return list === 'failing' ? refuse(500, 'The list could not be read.') : { choices: list };
+      },
       'POST /goal-types/{key}/check': ({
         path,
         body,
@@ -120,7 +124,19 @@ describe('Add goal for a type a module offers', () => {
     expect(within(dialog).getByLabelText(/Account/)).toBeDisabled();
   });
 
-  it('checks what was picked, then makes the goal with it', async () => {
+  it.each([
+    { name: 'on its way', accounts: 'pending' as const, said: 'Loading' },
+    { name: 'refused', accounts: 'failing' as const, said: 'Could not load' },
+  ])('says a list is $name, and never that it is empty', async ({ accounts: given, said }) => {
+    show({ accounts: given });
+    const dialog = await openDialog();
+    await user.selectOptions(await within(dialog).findByLabelText('Kind'), 'Saved this month');
+    expect(await within(dialog).findByText(said)).toBeVisible();
+    expect(within(dialog).queryByText(/Nothing to pick yet/)).toBeNull();
+    expect(within(dialog).queryByLabelText(/Account/)).toBeNull();
+  });
+
+  it('makes the goal with what was picked, and asks the module only for a suggestion', async () => {
     const at = show();
     const dialog = await openDialog();
     await fillOffer(dialog);
@@ -128,32 +144,20 @@ describe('Add goal for a type a module offers', () => {
     await waitFor(() => {
       expect(at.made).toHaveLength(1);
     });
-    // Asked while the form was filled in and again on Save (and once more when the new goal refreshes
-    // what Goals holds), always the same pick.
+    // The module is asked about the pick while the form is filled in, never as a step of Save, and
+    // always the same pick.
     const same = { key: 'tracker.saving', body: { picked: { account: ['a2'], only: ['false'] } } };
-    expect(at.asked.length).toBeGreaterThanOrEqual(2);
+    expect(at.asked.length).toBeGreaterThanOrEqual(1);
     expect(at.asked.every((each) => JSON.stringify(each) === JSON.stringify(same))).toBe(true);
     expect(at.made[0]?.picked).toEqual({ account: ['a2'], only: ['false'] });
     expect(at.made[0]?.typeKey).toBe('tracker.saving');
   });
 
-  it('makes nothing, and says why, when the module cannot read the pick', async () => {
-    const at = show({
-      checks: { state: 'missing', detail: 'That account is gone.', openLabel: '', openUrl: '' },
-    });
-    const dialog = await openDialog();
-    await fillOffer(dialog);
-    await user.click(within(dialog).getByRole('button', { name: 'Add goal' }));
-    expect(await within(dialog).findByText('That account is gone.')).toBeVisible();
-    expect(at.made).toHaveLength(0);
-    expect(within(dialog).getByRole('textbox', { name: /Goal/ })).toHaveValue('Save for a trip');
-  });
-
   it.each([
     {
-      name: 'a check the server refuses',
-      checks: () => refuse(400, 'Pick Account.'),
-      said: 'Pick Account.',
+      name: 'a pick the module cannot read',
+      make: () => refuse(400, 'That account is gone.'),
+      said: 'That account is gone.',
     },
     {
       name: 'a goal the server will not make yet',

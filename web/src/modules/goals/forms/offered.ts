@@ -68,11 +68,21 @@ module gave the field.
 */
 export function offeredFields<Draft extends OfferedPicks>(
   type: GoalType | undefined,
-  choices: Record<string, readonly GoalChoice[]>,
+  choices: Record<string, readonly GoalChoice[] | 'failed'>,
 ): FormField<Draft>[] {
   const fields = isOffered(type) ? (type.fields ?? []) : [];
   return fields.map((field): FormField<OfferedPicks> => {
-    const list = choices[field.key] ?? [];
+    const answer = choices[field.key];
+    // A list not back yet, or that could not be read, is said so: never the words for an empty one.
+    if (field.kind !== 'switch' && (answer === undefined || answer === 'failed')) {
+      return {
+        kind: 'figure',
+        key: `list:${field.key}`,
+        label: field.label,
+        value: () => (answer === 'failed' ? 'Could not load' : 'Loading'),
+      };
+    }
+    const list = answer ?? [];
     // The module's own words stay; a list of one with nothing in it says so (the several-of part says it itself).
     const description =
       field.kind === 'one' && list.length === 0

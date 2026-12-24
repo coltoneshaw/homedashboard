@@ -6,12 +6,13 @@ import { goalKeys } from './goalKeys';
 /**
 What a parent may pick for each list field of an offered goal type, as the offering module shows
 it to this reader. A switch has no list. Nothing is asked for a built-in type or before one is
-chosen; a field whose list is not back yet has none here.
+chosen. A field whose list is not back yet is left out, so it is not mistaken for an empty one;
+one whose read failed says `failed`.
 */
 export function useOfferedChoices(
   typeKey: string,
   fields: readonly GoalTypeField[],
-): Record<string, readonly GoalChoice[]> {
+): Record<string, readonly GoalChoice[] | 'failed'> {
   const lists = fields.filter((field) => field.kind !== 'switch');
   return useQueries({
     queries: lists.map((field) => ({
@@ -23,7 +24,11 @@ export function useOfferedChoices(
     })),
     combine: (results) =>
       Object.fromEntries(
-        lists.map((field, index) => [field.key, results[index]?.data?.choices ?? []]),
+        lists.flatMap((field, index) => {
+          const result = results[index];
+          if (result?.data) return [[field.key, result.data.choices]];
+          return result?.isError ? [[field.key, 'failed']] : [];
+        }),
       ),
   });
 }
