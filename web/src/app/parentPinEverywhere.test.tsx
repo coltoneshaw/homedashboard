@@ -138,8 +138,8 @@ describe("a parent in Admin saves what needs a parent's PIN", () => {
     });
     // The dialog stays, the key is still in its box, and the write was sent once.
     const dialog = within(screen.getByRole('dialog', { name: 'Edit Home Assistant' }));
-    // The write failed cleanly: the refusal shows, and the key is still in its box.
-    expect(await dialog.findByText('This needs a parent.')).toBeVisible();
+    // A closed pad is a choice: no sentence, and the key is still in its box.
+    expect(dialog.queryByText('This needs a parent.')).toBeNull();
     expect(dialog.getByLabelText(/API key/)).toHaveValue(KEY);
     expect(sent).toEqual([{ pin: null, name: 'API_KEY' }]);
   });
