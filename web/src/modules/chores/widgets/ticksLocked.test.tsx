@@ -26,7 +26,7 @@ const host = defineModule({
   routes: [{ path: '/host', Component: Harness }],
 });
 
-function serve(options: { canTick: boolean; refusal?: string }) {
+function serve(options: { canTick: boolean; refusal?: string; status?: number }) {
   const sent: string[] = [];
   const { board } = choresHousehold();
   renderModule(host, {
@@ -44,7 +44,9 @@ function serve(options: { canTick: boolean; refusal?: string }) {
       }),
       'PUT /chores/jobs/{id}/done': ({ path }) => {
         sent.push(path['id'] ?? '');
-        return options.refusal === undefined ? choreTickResult() : refuse(403, options.refusal);
+        return options.refusal === undefined
+          ? choreTickResult()
+          : refuse(options.status ?? 403, options.refusal);
       },
     },
   });
@@ -55,7 +57,7 @@ describe("a sibling's jobs on a person tile", () => {
   it.each([
     {
       canTick: false,
-      name: "Feed the cat, Wren's job" as string | RegExp,
+      name: "Feed the cat, Wren's job",
       isLocked: true,
       sent: [] as string[],
     },
@@ -81,5 +83,18 @@ describe("a sibling's jobs on a person tile", () => {
     await userEvent.click(row);
     expect(await screen.findByText('You can only tick your own jobs.')).toBeVisible();
     expect(row).not.toBeChecked();
+  });
+
+  it("stays pressable on a locked wall, where the server's 423 brings up the parent PIN pad", async () => {
+    const sent = serve({
+      canTick: true,
+      status: 423,
+      refusal: "This screen is locked. It needs a parent's PIN.",
+    });
+    const row = await screen.findByRole('checkbox', { name: /^Feed the cat/ });
+    expect(row).not.toHaveAttribute('aria-disabled');
+    await userEvent.click(row);
+    expect(await screen.findByRole('dialog', { name: /parent's PIN/i })).toBeVisible();
+    expect(sent).toEqual(['10']);
   });
 });
