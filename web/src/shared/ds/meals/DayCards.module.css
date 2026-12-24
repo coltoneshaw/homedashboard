@@ -9,6 +9,32 @@ short last row's cards share its width, so there is no gap at the end.
   padding: var(--mantine-spacing-md) var(--mantine-spacing-md) 0 0;
 }
 
+/*
+In a tile of fixed height (DayCards with onMore) the box takes the room the
+tile has left: the cards, clipped, then the "+N more" button under them. The
+room for the count dot moves inside the clipped box so the dot is not cut.
+*/
+.week[data-fits] {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 0;
+  min-height: 0;
+  min-width: 0;
+  gap: var(--mantine-spacing-xs);
+  padding: 0;
+}
+
+/* A card fills its place in the row, as tall as the row's tallest. */
+.day {
+  display: grid;
+  min-width: 0;
+}
+
+.week[data-fits] > .days {
+  flex: 0 1 auto;
+  padding: var(--mantine-spacing-md) var(--mantine-spacing-md) 0 0;
+}
+
 .days {
   display: grid;
   gap: var(--mantine-spacing-md);
