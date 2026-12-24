@@ -59,7 +59,7 @@ function show({ checks, make, accounts: list = accounts, types = [offer, handTyp
         body: GoalSourcePick;
       }) => {
         asked.push({ key: path['key'], body });
-        const ok = { state: 'ok', detail: '', openLabel: '', openUrl: '' };
+        const ok: GoalSourceCheck = { state: 'ok', detail: '', openLabel: '', openUrl: '' };
         return typeof checks === 'function' ? checks() : (checks ?? ok);
       },
       'POST /goals': ({ body }: { body: GoalNew }) => {

@@ -10,7 +10,7 @@ for this, so a locked screen or a refusal gets no answer and no PIN pad; Save as
 */
 export function useOfferCheck(typeKey: string, picked: GoalPicked | undefined) {
   return useQuery({
-    queryKey: goalKeys.sub('offer-check', { key: typeKey, picked: picked ?? {} }),
+    queryKey: goalKeys.sub('offer-check', { key: typeKey, picked: JSON.stringify(picked ?? {}) }),
     queryFn: () =>
       call(
         'POST /goal-types/{key}/check',
