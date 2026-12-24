@@ -31,6 +31,11 @@ interface ChangeOptions<R extends Route, Given, Held> {
   sent. 0 for a write that carries a secret: nothing is left behind.
   */
   gcTime?: number;
+  /**
+  False for a write nobody asked for: a refusal that would bring up a PIN pad
+  is thrown instead, and nothing is asked. Left out, it asks.
+  */
+  willAsk?: boolean;
 }
 
 type Ask<R extends Route, Given> = (given: Given) => RouteInput<R>;
@@ -63,7 +68,8 @@ export function useChange<R extends Route, Given = void, Held = unknown>(
   const meanwhile = options?.meanwhile;
   return useMutation({
     ...(options?.gcTime !== undefined && { gcTime: options.gcTime }),
-    mutationFn: (given: Given) => call(route, ask?.(given)),
+    mutationFn: (given: Given) =>
+      call(route, ask?.(given), options?.willAsk === undefined ? {} : { willAsk: options.willAsk }),
     onMutate: async (given: Given) => {
       if (!meanwhile) return;
       await client.cancelQueries({ queryKey: meanwhile.key });
