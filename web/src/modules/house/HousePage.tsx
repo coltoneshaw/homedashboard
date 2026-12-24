@@ -3,7 +3,7 @@ import type { Placement } from '@/shared/board';
 
 /**
 How the House screen starts: lights and speakers over scenes, cameras and
-the sample notice, with the things to check down the right.
+the things to check down the right.
 */
 const defaults: readonly Placement[] = [
   { id: 'house.lights', widget: 'house.lights', size: '2x2' },
@@ -14,7 +14,7 @@ const defaults: readonly Placement[] = [
 ];
 
 /**
-The House screen, a board drafted on sample data: a switch per room, scenes
+The House screen, a board on what Home Assistant says: a switch per room, scenes
 that set the whole house in one tap, what each speaker is playing, the
 cameras, and the things a family checks on the way out or up to bed.
 */
