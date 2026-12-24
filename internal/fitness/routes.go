@@ -388,7 +388,7 @@ func (s *Service) log(ctx context.Context, in *logInput) (*logOutput, error) {
 	case kindRun:
 		title = "Logged a run"
 	case kindOther:
-		title = "Logged " + w.Title
+		title = "Logged an other session, " + w.Title
 	}
 	kit.Logs(ctx, kit.LogLine{PersonID: w.PersonID, Kind: "logged", Title: title, Thing: personThing(w.PersonID)})
 	out, err := s.detail(ctx, w)
@@ -534,7 +534,7 @@ func (s *Service) edit(ctx context.Context, in *editInput) (*logOutput, error) {
 	case kindRun:
 		title = "Changed a run"
 	case kindOther:
-		title = "Changed " + w.Title
+		title = "Changed an other session, " + w.Title
 	}
 	kit.Logs(ctx, kit.LogLine{PersonID: w.PersonID, Kind: "changed", Title: title, Thing: personThing(w.PersonID)})
 	out, err := s.detail(ctx, w)
@@ -591,7 +591,7 @@ func (s *Service) remove(ctx context.Context, in *removeInput) (*struct{}, error
 	case kindRun:
 		title = "Removed a run"
 	case kindOther:
-		title = "Removed " + w.Title
+		title = "Removed an other session, " + w.Title
 	}
 	kit.Logs(ctx, kit.LogLine{PersonID: w.PersonID, Kind: "removed", Title: title, Thing: personThing(w.PersonID)})
 	return nil, nil
