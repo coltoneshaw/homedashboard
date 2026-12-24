@@ -5,11 +5,7 @@
   }
 }
 
-/* The add form's count box and check box are as tall as a finger needs. */
-.touch {
-  min-height: var(--wall-touch);
-}
-
+/* The add form's check box is as tall as a finger needs. */
 .touchRow {
   min-height: var(--wall-touch);
   display: flex;

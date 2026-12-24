@@ -180,7 +180,12 @@ override is-sha     = $(if $(and $(call exact,$(1)),$(if $(call drop-chars,$(1),
 # With WORKER set, DATABASE_URL is always the one built here from DEV_DB, so
 # worker-guard's check of DEV_DB covers it. One supplied from outside that
 # differs is refused, never read: a URL can name a database in too many ways.
-DEV_DATABASE_URL := postgres://$(APP):$(APP)@127.0.0.1:$(DB_PORT)/$(DEV_DB)?sslmode=disable
+# DB_POOL_MAX caps each dev server's connection pool. Nothing else does:
+# pgxpool's default is one connection per CPU, and the dev Postgres on a
+# shared box has 100 for every checkout, worker and browser test run. It is a
+# constant (override): nothing from outside make reaches the URLs built here.
+override DB_POOL_MAX := 10
+DEV_DATABASE_URL := postgres://$(APP):$(APP)@127.0.0.1:$(DB_PORT)/$(DEV_DB)?sslmode=disable&pool_max_conns=$(DB_POOL_MAX)
 ifneq ($(WORKER),)
 ifneq ($(origin DATABASE_URL),undefined)
 ifneq ($(DATABASE_URL),$(DEV_DATABASE_URL))
@@ -219,7 +224,7 @@ E2E_DB   ?= $(DEV_DB)_e2e
 E2E_ADDR ?= $(if $(call is-port,$(LISTEN_PORT)),127.0.0.1:$(shell echo $$(( $(LISTEN_PORT) + 1000 ))))
 override E2E_DB   := $(E2E_DB)
 override E2E_ADDR := $(E2E_ADDR)
-E2E_DATABASE_URL := postgres://$(APP):$(APP)@127.0.0.1:$(DB_PORT)/$(E2E_DB)?sslmode=disable
+E2E_DATABASE_URL := postgres://$(APP):$(APP)@127.0.0.1:$(DB_PORT)/$(E2E_DB)?sslmode=disable&pool_max_conns=$(DB_POOL_MAX)
 
 # What the dev targets hand the Go server and Vite. Not exported to every
 # target: a test must not inherit a developer's listen address.

@@ -184,6 +184,9 @@ func (s *Server) startPinSession(ctx context.Context, in *startPinSessionInput) 
 	} else {
 		token, sess, err = s.auth.StartPIN(ctx, id.Device.ID, in.Body.PIN, in.Body.ParentOnly)
 	}
+	if errors.Is(err, auth.ErrScreenGone) {
+		return nil, kit.Fail(ctx, s.log, kit.Unauthorized(screenGone))
+	}
 	if errors.Is(err, auth.ErrNoPIN) {
 		return nil, kit.Fail(ctx, s.log, kit.Refuse("That person has no PIN yet. A parent can set one in Admin."))
 	}
