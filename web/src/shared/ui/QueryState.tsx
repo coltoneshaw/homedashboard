@@ -1,7 +1,12 @@
-import { Center, Loader } from '@mantine/core';
+import { Box, VisuallyHidden } from '@mantine/core';
 import type { UseQueryResult } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 import { Callout } from '@/shared/ds';
+
+/**
+The height Mantine's spinner took, so the space waiting holds is the same.
+*/
+const SPINNER = 36;
 
 interface QueryStateProperties<T> {
   query: UseQueryResult<T>;
@@ -22,11 +27,15 @@ export function QueryState<T>({
   errorTitle = 'Could not load',
   children,
 }: QueryStateProperties<T>) {
+  // On its way: a quiet space the size a spinner took, said only to a screen
+  // reader. A board with many tiles fetching at once (a new reader, a slow
+  // wall) stays still instead of filling with spinners.
   if (query.isPending) {
     return (
-      <Center py="xl">
-        <Loader aria-label="Loading" />
-      </Center>
+      <Box py="xl" role="status">
+        <Box h={SPINNER} />
+        <VisuallyHidden>Loading</VisuallyHidden>
+      </Box>
     );
   }
   if (query.isError) {

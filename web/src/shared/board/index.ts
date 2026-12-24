@@ -43,7 +43,13 @@ export { ParentOnly } from './ParentOnly';
 export { ParentPlace, ShellRules } from './ParentPlace';
 export { resetIdle } from './idle/idleState';
 export { resetLeaving } from './leaving';
-export { useAdoptSession, useEnrollDevice, useFinishClaim, useSession } from './useSession';
+export {
+  readerOf,
+  useAdoptSession,
+  useEnrollDevice,
+  useFinishClaim,
+  useSession,
+} from './useSession';
 export { useShouldShowParentButtons } from './useShouldShowParentButtons';
 export { KidGate } from './KidGate';
 export { useThemes } from './useThemes';

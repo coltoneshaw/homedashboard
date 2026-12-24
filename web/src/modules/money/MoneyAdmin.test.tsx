@@ -68,7 +68,7 @@ describe('MoneyAdmin', () => {
     renderAdmin(moneyModule, 'money', {
       api: { 'GET /money/categories': () => new Response(new ReadableStream()) },
     });
-    expect(await screen.findByLabelText('Loading')).toBeVisible();
+    expect(await screen.findByRole('status')).toHaveTextContent('Loading');
     expect(screen.getByText(/is money for this month/)).toBeVisible();
     expect(screen.getByText(/is a pot that grows from month to month/)).toBeVisible();
   });

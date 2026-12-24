@@ -1,11 +1,13 @@
 import { Stack } from '@mantine/core';
 import { useQueryClient } from '@tanstack/react-query';
 import { useEffect, useRef, useState } from 'react';
+import { api } from '@/lib/api';
 import { holdParentAsk } from '@/lib/parentPin';
 import { qk } from '@/lib/queryKeys';
 import type { Session } from '@/lib/wire';
 import { Button, Dialog, PinPad, Text } from '@/shared/ds';
 import type { TryPin } from '@/lib/parentPin';
+import { seenAs } from './useSession';
 
 /**
 A write only a parent may make, at work. When the server says a parent's
@@ -43,13 +45,12 @@ export function ParentPinHost() {
       closing.current = undefined;
     };
   }, [client]);
+  // Who is here now: a parent's PIN at a bare screen signs them in, and the
+  // screen is theirs (`seenAs`); a PIN for one change leaves it as it was.
   const afterDone = async () => {
-    await client.invalidateQueries({ queryKey: qk.session.all() });
-    const now = client.getQueryData<Session>(qk.session.all())?.personId;
-    if (now === readerBefore.current) return;
-    await client.invalidateQueries({
-      predicate: (query) => query.queryKey[0] !== qk.session.all()[0],
-    });
+    const now = await api('GET /session');
+    if (now.personId === readerBefore.current) client.setQueryData(qk.session.all(), now);
+    else seenAs(client, now);
   };
   const close = () => {
     closing.current?.();

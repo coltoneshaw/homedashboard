@@ -9,6 +9,7 @@ import { isOpenWhileLeaving } from './leaving';
 import { throughLock } from './lock';
 import { throughParent } from './parentPin';
 import type { Routes } from './routes';
+import { noteAnswer } from './sameAnswer';
 
 export const API_PREFIX = '/api/v1';
 
@@ -290,5 +291,6 @@ export async function call<R extends Route>(
     options.willAsk ?? true,
   );
   const answer: unknown = response.status === NO_CONTENT ? undefined : await response.json();
+  noteAnswer(route, answer);
   return answer as Routes[R]['response'];
 }

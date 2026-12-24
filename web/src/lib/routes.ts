@@ -7,6 +7,7 @@
 
 import type {
   AddMealGrocery,
+  AddMealRecipeToList,
   AddMealStock,
   ApiTokenCreated,
   ApiTokenInput,
@@ -85,6 +86,7 @@ import type {
   MealPlan,
   MealPlanDay,
   MealRecipe,
+  MealRecipeAdded,
   MealRecipeList,
   MealStockItem,
   MealStockList,
@@ -243,6 +245,7 @@ export interface Routes {
   'GET /meals/groceries': { response: MealGroceryList };
   'POST /meals/groceries': { body: AddMealGrocery; response: MealGroceryItem };
   'DELETE /meals/groceries/done': { response: void };
+  'POST /meals/groceries/from-recipe': { body: AddMealRecipeToList; response: MealRecipeAdded };
   'DELETE /meals/groceries/{id}': { path: { id: number }; response: void };
   'DELETE /meals/groceries/{id}/done': { path: { id: number }; response: void };
   'PUT /meals/groceries/{id}/done': { path: { id: number }; response: void };
@@ -390,6 +393,7 @@ export const routeTopics: { readonly [R in keyof Routes]?: readonly string[] } =
   'PUT /made-boards/{key}': ['dashboard', 'visibility'],
   'POST /meals/groceries': ['meals', 'today'],
   'DELETE /meals/groceries/done': ['meals', 'today'],
+  'POST /meals/groceries/from-recipe': ['meals', 'today'],
   'DELETE /meals/groceries/{id}': ['meals', 'today'],
   'DELETE /meals/groceries/{id}/done': ['meals', 'today'],
   'PUT /meals/groceries/{id}/done': ['meals', 'today'],
@@ -441,3 +445,16 @@ export const routeTopics: { readonly [R in keyof Routes]?: readonly string[] } =
   'DELETE /visibility/{thing}': ['visibility', 'modules', 'todos', 'people', 'dashboard', 'log', 'calendar', 'chores', 'goals', 'movies', 'money', 'me', 'idle'],
   'PUT /visibility/{thing}': ['visibility', 'modules', 'todos', 'people', 'dashboard', 'log', 'calendar', 'chores', 'goals', 'movies', 'money', 'me', 'idle'],
 };
+
+// The reads whose answer is the same for every reader of a screen: kit.SameForEveryone.
+// What they answered stays on screen when the person signed in changes; every
+// other answer is dropped at once.
+export const routesSameForEveryone: ReadonlySet<keyof Routes> = new Set<keyof Routes>([
+  'GET /goal-types',
+  'GET /health',
+  'GET /news/headlines',
+  'GET /stocks/quotes',
+  'GET /sun',
+  'GET /themes',
+  'GET /weather',
+]);

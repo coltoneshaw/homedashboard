@@ -1,10 +1,11 @@
-import { screen, waitFor } from '@testing-library/react';
+import { act, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type { QueryClient } from '@tanstack/react-query';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { qk } from '@/lib/queryKeys';
 import { Button, Text } from '@/shared/ds';
 import { renderUi, stubApi } from '@/test/renderUi';
+import { session } from '@/test/wireFixtures';
 import { defineModule } from './module';
 import { defineSheet } from './sheet';
 import type { SheetProperties } from './sheet';
@@ -74,12 +75,13 @@ function Controls() {
 /**
 The requests each sheet made, by the route it reads.
 */
-function show(route: string) {
+function show(route: string, who: Parameters<typeof session>[0] = {}) {
   wheelGiven.length = 0;
   const asked = { dinner: 0, wheel: 0 };
   stubApi({
     'GET /modules': () => ({ modules: [] }),
     'GET /integrations/states': () => ({ states: [] }),
+    'GET /session': () => session(who),
     'GET /people': () => {
       asked.dinner += 1;
       return { people: [] };
@@ -205,5 +207,61 @@ describe('SheetHost', () => {
     expect(screen.getByText('wheel closed')).toBeInTheDocument();
     await wheelGone(client);
     expect(screen.getByText('dinner open on 2026-12-23')).toBeInTheDocument();
+  });
+
+  it.each([
+    {
+      name: 'someone signs in',
+      from: {},
+      to: { kind: 'pin' as const, personId: 3, role: 'kid' as const },
+    },
+    {
+      name: 'someone signs out',
+      from: { kind: 'pin' as const, personId: 1, role: 'parent' as const },
+      to: {},
+    },
+    {
+      name: 'someone else signs in',
+      from: { kind: 'pin' as const, personId: 1, role: 'parent' as const },
+      to: { kind: 'pin' as const, personId: 3, role: 'kid' as const },
+    },
+  ])(
+    'closes the open sheet when $name: it was drawn for whoever was here',
+    async ({ from, to }) => {
+      const { client } = show('/?sheet=design.dinner&subject=2026-12-23', from);
+      await waitFor(() => {
+        expect(client.getQueryData(qk.session.all())).toBeDefined();
+      });
+      expect(await screen.findByText('dinner open on 2026-12-23')).toBeVisible();
+      act(() => {
+        client.setQueryData(qk.session.all(), session(to));
+      });
+      await waitFor(
+        () => {
+          expect(screen.queryByText(/^dinner /)).not.toBeInTheDocument();
+        },
+        { timeout: 2000 },
+      );
+    },
+  );
+
+  it('keeps the open sheet while the same person is here', async () => {
+    const { client } = show('/?sheet=design.dinner&subject=2026-12-23', {
+      kind: 'pin',
+      personId: 1,
+      role: 'parent',
+    });
+    await waitFor(() => {
+      expect(client.getQueryData(qk.session.all())).toBeDefined();
+    });
+    expect(await screen.findByText('dinner open on 2026-12-23')).toBeVisible();
+    act(() => {
+      client.setQueryData(
+        qk.session.all(),
+        session({ kind: 'pin', personId: 1, role: 'parent', canAdmin: true }),
+      );
+    });
+    await new Promise((done) => setTimeout(done, 1200));
+    expect(screen.getByText('dinner open on 2026-12-23')).toBeVisible();
   });
 });

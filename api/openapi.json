@@ -36,6 +36,45 @@
         ],
         "type": "object"
       },
+      "AddMealRecipeToList": {
+        "additionalProperties": false,
+        "properties": {
+          "date": {
+            "description": "The day the dinner is for. Set on each item this adds.",
+            "format": "date",
+            "type": "string"
+          },
+          "ingredientIds": {
+            "description": "Which ingredients to add. Left out, all of them.",
+            "items": {
+              "format": "int64",
+              "type": "integer"
+            },
+            "maxItems": 60,
+            "minItems": 1,
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "recipeId": {
+            "format": "int64",
+            "minimum": 1,
+            "type": "integer"
+          },
+          "servings": {
+            "description": "Scale the amounts to this many servings. Left out, the recipe's own.",
+            "format": "int64",
+            "maximum": 200,
+            "minimum": 1,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "recipeId"
+        ],
+        "type": "object"
+      },
       "AddMealStock": {
         "additionalProperties": false,
         "properties": {
@@ -5761,6 +5800,34 @@
           "servings",
           "note",
           "description"
+        ],
+        "type": "object"
+      },
+      "MealRecipeAdded": {
+        "additionalProperties": false,
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/MealGroceryItem"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "unscaled": {
+            "items": {
+              "type": "string"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "items",
+          "unscaled"
         ],
         "type": "object"
       },
@@ -12529,7 +12596,8 @@
         "tags": [
           "Goals"
         ],
-        "x-module": "goals"
+        "x-module": "goals",
+        "x-same-for-everyone": true
       }
     },
     "/goals": {
@@ -13170,7 +13238,8 @@
         "summary": "Service health",
         "tags": [
           "System"
-        ]
+        ],
+        "x-same-for-everyone": true
       }
     },
     "/idle/photos": {
@@ -15320,6 +15389,65 @@
         ]
       }
     },
+    "/meals/groceries/from-recipe": {
+      "post": {
+        "description": "Needs an enrolled device, a signed-in person or a service token. A service token needs the write scope.\n\nAdds the recipe's ingredients, or the ones named in ingredientIds, to the list. Each is added as the list adds anything: an open item with the same name and unit grows by the amount, otherwise a new item is made. Adding the same recipe twice adds its amounts twice. Items made here carry the recipe and date; an item that already was on the list keeps its own. servings scales amounts that were read as numbers; a line kept as written is added as it is and named in unscaled. A line with no name is added under its own text, cut to 80 characters. It is all or nothing: ids the recipe no longer has (the source replaced it) answer 409 and add nothing, the screen reads the recipe again. A recipe that is gone or archived is 404; a list at its 200 open items is 409. Anyone at an enrolled screen may add; addedBy is the person signed in, absent at a bare wall.",
+        "operationId": "add-meal-recipe-to-list",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AddMealRecipeToList"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MealRecipeAdded"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "device": []
+          },
+          {
+            "sso": []
+          },
+          {
+            "serviceToken": []
+          }
+        ],
+        "summary": "Add a recipe's ingredients to the list",
+        "tags": [
+          "Meals"
+        ],
+        "x-event": "meals.grocery.added",
+        "x-module": "meals",
+        "x-topics": [
+          "meals",
+          "today"
+        ]
+      }
+    },
     "/meals/groceries/{id}": {
       "delete": {
         "description": "Needs an enrolled device, a signed-in person or a service token. A service token needs the write scope.\n\nA parent may, and so may the signed-in person who added the item while it is still open. Anyone else, a bare wall included, is refused: parent_needed where a parent could step in with a PIN. Each item says canRemove for the reader.",
@@ -17315,7 +17443,8 @@
         "tags": [
           "News"
         ],
-        "x-module": "basics"
+        "x-module": "basics",
+        "x-same-for-everyone": true
       }
     },
     "/notices": {
@@ -19523,7 +19652,8 @@
         "tags": [
           "Stocks"
         ],
-        "x-module": "basics"
+        "x-module": "basics",
+        "x-same-for-everyone": true
       }
     },
     "/sun": {
@@ -19567,7 +19697,8 @@
         "tags": [
           "Weather"
         ],
-        "x-module": "calendar"
+        "x-module": "calendar",
+        "x-same-for-everyone": true
       }
     },
     "/tasks": {
@@ -19856,7 +19987,8 @@
         "tags": [
           "Themes"
         ],
-        "x-module": "admin"
+        "x-module": "admin",
+        "x-same-for-everyone": true
       }
     },
     "/themes/shown": {
@@ -20878,7 +21010,8 @@
         "tags": [
           "Weather"
         ],
-        "x-module": "calendar"
+        "x-module": "calendar",
+        "x-same-for-everyone": true
       }
     }
   },

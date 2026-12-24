@@ -17,7 +17,7 @@ export function useLeave() {
     await api('DELETE /session/pin');
     // Who the screen is now comes first: what may be done on it hangs on that.
     client.setQueryData(qk.session.all(), await api('GET /session'));
-    await forgetWhatTheyWereSent(client);
+    forgetWhatTheyWereSent(client);
   };
 }
 

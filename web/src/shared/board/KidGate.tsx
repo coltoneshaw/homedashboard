@@ -71,7 +71,7 @@ export function KidGate({
   const openBefore = useRef(false);
   const isSignedInHere = who?.kind === 'pin' && isTheKid;
   useEffect(() => {
-    if (!isOpen && openBefore.current) void forgetWhatTheyWereSent(client);
+    if (!isOpen && openBefore.current) forgetWhatTheyWereSent(client);
     openBefore.current = isOpen;
   }, [client, isOpen]);
   useEffect(

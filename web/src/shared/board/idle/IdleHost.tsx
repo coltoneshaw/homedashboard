@@ -1,6 +1,6 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { useEffect, useEffectEvent, useState } from 'react';
-import { useNavigate } from 'react-router';
+import { useLocation, useNavigate } from 'react-router';
 import { useIdle, useIdleSeconds } from '../useIdle';
 import { useSession } from '../useSession';
 import { useIsPhone } from '../useIsPhone';
@@ -38,6 +38,7 @@ export function IdleHost() {
     setIdle(true);
   });
   const navigate = useNavigate();
+  const { pathname } = useLocation();
   const client = useQueryClient();
   // A sign-out the server has not confirmed: on a wall the photos come up at
   // once, and a touch asks for the sign-out again before the wall wakes.
@@ -48,7 +49,10 @@ export function IdleHost() {
   const wakeNow = () => {
     setIsSigningOut(false);
     setIdle(false);
-    if (session?.deviceKind === 'wall') void navigate('/');
+    // Straight to Today, and not at all when it is there: by way of "/" the
+    // whole wall came down and was drawn again, and the page showed white
+    // in between.
+    if (pathname !== '/today' && session?.deviceKind === 'wall') void navigate('/today');
   };
   // A wall wakes on Today, whatever it was on; a browser goes back to where it
   // was. The touch or key that wakes it does nothing else. While a sign-out

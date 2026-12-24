@@ -164,7 +164,8 @@ function gapOf(element: Element): number {
 The bar along the bottom of every wall screen: where to go, the two voice
 buttons and the faces. It sits low so the kids can reach it [DEV-11].
 
-A face opens that person's page, once the shell says they may see it.
+A face is the shell's to decide (`useHere`): a tap that signs someone in
+leaves the page as it is, and a tap by whoever is here opens a page.
 Whoever is signed in sits apart from the row, in a pill with their name
 beside Done; tapping it opens their own page.
 

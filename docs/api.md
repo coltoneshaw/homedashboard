@@ -239,6 +239,15 @@ Every write is one of three, and `TestEveryWriteSaysWhatItTells` refuses one tha
 
 **When "it changed, read it again" is not enough.** It costs one small request per change per screen, which is nothing for a family's handful of screens and keeps permissions in one place. It is the wrong tool for something that changes many times a minute (a light being dimmed, a speaker's position). That is a second message type on the same stream carrying the data itself, for the owning module's screens to write straight into their cache; it is not built, and `docs/integrations.md` section 9 marks where it goes.
 
+### A read the same for every reader
+
+When the person signed in at a screen changes, the screen drops every answer it holds at once, so nothing one reader was sent is drawn for the next, and fetches again as the new reader. A read whose answer is the same for every reader of a screen (the weather, the sun, the news, the stocks, the goal types, the themes, the server's health) says so with `kit.SameForEveryone()` on its `kit.Op`; its answer stays on the screen through the change and is not asked again. It says the answer is the same, not that it never changes: the read is still refetched on its topics. It changes no header (no `Vary`, no shared cache).
+
+- `make openapi` writes the marked routes into `web/src/lib/routes.ts` (`routesSameForEveryone`). `api()` notes an answer from one of them (`lib/sameAnswer.ts`); a value a hook builds from it is not noted, and is dropped like any other.
+- The server refuses the mark at start on anything but a GET a wall may read, and on a route with a path or query parameter that names a person.
+- `TestSameForEveryoneIsTheSameForEveryone` (`internal/httpapi/same_test.go`) reads every marked route as the bare wall, two children, a parent by PIN and a parent through the household sign-in, with visibility rules set and kid lock off and on, and refuses one whose status or body differs. A route it refuses stays unmarked: the route is not changed to fit.
+- The bare wall is not a smaller view of a signed-in reader (Admin's page is listed to it and not to a kid, and many answers carry fields that differ by reader), so a sign-in over a bare wall drops answers too.
+
 ### Whose an endpoint is
 
 Every operation is the platform's or one module's. The endpoints a module's service registers are that module's; the ones in `internal/httpapi` are the platform's; `kit.OwnedBy("goals")` on one operation says it for an operation that is registered somewhere else. The OpenAPI document carries it as `x-module`.
@@ -416,6 +425,16 @@ One dinner a day. `GET /meals/plan?from=YYYY-MM-DD&to=YYYY-MM-DD` (both required
 - **Which value is the day's own and which is a fallback.** `cookPersonId` is the day's cook if one was set, else the recipe's usual cook. `serveTime` (HH:MM, household zone) is the day's if set, else the household's dinner time setting. `servings` is the day's, else the recipe's (left out for a free-title day). `totalMin` is the recipe's prep plus cook minutes, left out for a day with no recipe, a recipe that is gone or a sum of 0.
 - **`toBuy` and `prep` are placeholders for now.** `toBuy` is `{count, firstName?}` and `prep` is a list of `{id, text, doOn, atTime?, personId?, doneAt?}`. The grocery list and the ahead steps are later jobs, so today every day answers `toBuy.count` 0 and `prep` `[]`. The shape is fixed so the wire does not change then. A later job adds stock to the day.
 - **Writes are a parent's.** `PUT /meals/plan/{date}` takes `{recipeId | title (exactly one), cookPersonId?, serveTime?, servings?, note?}`, sets or replaces the whole day (what the body leaves out is cleared) and answers the day. 422 for both or neither of `recipeId` and `title`, a recipe that is archived or unknown, a cook who is not a person, a date more than a year ahead or more than 60 days back. `DELETE /meals/plan/{date}` answers 204 whether or not the day was planned. Both tell `meals` and `today`, record who did it, and at a bare wall answer 403 `parent_needed`; `X-Parent-Pin` on the one write is accepted and the day is credited to that parent.
+
+### A recipe to the list
+
+`POST /meals/groceries/from-recipe` takes `{recipeId, date?, servings?, ingredientIds?}` and answers 200 `{items, unscaled}`. Any enrolled screen may add (the person signed in is `addedBy`); it tells `meals` and `today`.
+
+- **What is added.** Every ingredient, or only the ones in `ingredientIds` (1 to 60, each once; left out means all). Each goes on the list as any add does: an open item with the same name and unit (case and space ignored) grows by the amount, otherwise a new item is made with the recipe and `date` as its `recipeId` and `forDate`. An item already on the list keeps its own day and recipe. A line with no name is added under its own text, cut to 80 characters. Adding the same recipe twice adds its amounts twice; `items` are the items as they are now, so the screen shows the totals.
+- **Amounts never guess.** A different unit, or none, is a separate item. A line kept as written has no amount and no unit, so it joins an open item of that name with no unit and changes nothing about its amount.
+- **Servings.** `servings` (1 to 200) scales the amounts that were read as numbers, by `servings` over the recipe's own, rounded to the nearest thousandth and to a whole number when that is a thousandth away (1/3 kept as 0.333 for 4 is 0.5 for 6). Lines kept as written are added as they are, and `unscaled` names them when `servings` differs from the recipe's; it is empty otherwise. A recipe Mealie gives no servings for is stored as serving 1, and scales from 1, as the screen shows it.
+- **Ids do not outlive a sync.** The source replaces a recipe whole, so its ingredient ids change. An id the recipe does not have answers 409 `This recipe changed. Reload it and pick again.` and nothing is added; the screen reads the recipe again. Nothing stores an ingredient id: the list keeps a name and the recipe's id.
+- **Refusals.** 404 for a recipe that is unknown or archived; 409 when the add would pass the list's 200 open items (nothing is added); 422 for a bad `date`, `servings` outside 1 to 200, or ids that are empty or past 60. The add is one transaction under the list's lock, so adds at once never make a second open item of one name.
 
 ### Stock
 
