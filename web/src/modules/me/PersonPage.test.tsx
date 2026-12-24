@@ -17,7 +17,9 @@ import {
 import { PersonPage } from './PersonPage';
 
 // The server leaves Admin out of the dock, so these tests are about the button on the page.
+// It names the family too: a page draws nobody until it has.
 const noAdminTab = {
+  'GET /people': () => personList(),
   'GET /modules': () => ({
     modules: [{ id: 'admin', name: 'Admin', about: '', isEnabled: true, isCore: true, pages: [] }],
   }),
@@ -54,7 +56,7 @@ describe('PersonPage', () => {
         }),
     });
     renderUi(page, { route: '/me/3' });
-    expect(screen.getByRole('heading', { name: "Fi's day" })).toBeVisible();
+    expect(await screen.findByRole('heading', { name: "Fi's day" })).toBeVisible();
     expect(await screen.findByText("What's next")).toBeVisible();
     expect(await screen.findByRole('heading', { name: 'BJJ' })).toBeVisible();
     expect(screen.getByRole('heading', { name: 'at 5:00' })).toBeVisible();
@@ -67,7 +69,7 @@ describe('PersonPage', () => {
   });
 
   it("shows the person's jobs and stars from the chores board", async () => {
-    stubApi(choresStubs());
+    stubApi({ ...choresStubs(), 'GET /people': () => personList() });
     renderUi(page, { route: '/me/3' });
     expect(await screen.findByRole('checkbox', { name: /Tidy the shed/ })).toBeVisible();
     expect(screen.getByRole('checkbox', { name: /Clean the car/ })).toBeVisible();
@@ -136,8 +138,9 @@ describe('PersonPage', () => {
   });
 
   it('offers the faces when nobody has that id', async () => {
+    stubApi({ 'GET /people': () => personList() });
     renderUi(page, { route: '/me/99' });
-    expect(screen.getByRole('heading', { name: 'Nobody here by that name' })).toBeVisible();
+    expect(await screen.findByRole('heading', { name: 'Nobody here by that name' })).toBeVisible();
     // The picker's face, by the name under it: the dock's face only says who is here.
     await userEvent.click(screen.getByRole('heading', { name: 'Wren' }));
     expect(screen.getByRole('heading', { name: "Wren's day" })).toBeVisible();
