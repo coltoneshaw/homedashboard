@@ -24,7 +24,6 @@ import { AddJobButton } from '../parts/AddJobButton';
 import { JobRow } from '../parts/JobRow';
 import { PlaceBadge } from '../parts/PlaceBadge';
 import { ordinal } from '../parts/ordinal';
-import { useReader } from '../parts/useReader';
 
 interface PersonJobsProperties {
   name: string;
@@ -165,11 +164,15 @@ function Summary({ person }: { person: ChorePerson }) {
 }
 
 function JobList({
+  name,
   person,
   rows,
   onTick,
   onMore,
-}: Pick<PersonJobsProperties, 'person' | 'onTick'> & { rows: number; onMore?: () => void }) {
+}: Pick<PersonJobsProperties, 'name' | 'person' | 'onTick'> & {
+  rows: number;
+  onMore?: () => void;
+}) {
   if (person.jobs.length === 0) return <Text tone="quiet">No jobs this week</Text>;
   // As many jobs as the tile has room for, then how many were left out.
   return (
@@ -178,13 +181,14 @@ function JobList({
       noun="jobs"
       items={person.jobs}
       keyOf={(job) => String(job.id)}
-      signature={person.jobs.map((job) => (job.isDone ? 'd' : '')).join(',')}
+      signature={`${person.canTick}:${person.jobs.map((job) => (job.isDone ? 'd' : '')).join(',')}`}
       {...(onMore ? { onMore } : {})}
     >
       {(job) => (
         <JobRow
           job={job}
           size={rows > 1 ? 'lg' : 'md'}
+          lockedNote={person.canTick ? undefined : `${name}'s job`}
           onTick={(isDone) => {
             onTick(job.id, isDone);
           }}
@@ -226,7 +230,7 @@ function PersonJobs({
       {isGlance ? (
         <Glance person={person} {...more} />
       ) : (
-        <JobList person={person} rows={rows} onTick={onTick} {...more} />
+        <JobList name={name} person={person} rows={rows} onTick={onTick} {...more} />
       )}
       {rows > 1 && cols > 1 ? <Summary person={person} /> : null}
     </Tile>
@@ -240,10 +244,8 @@ function Ticking(properties: Omit<PersonJobsProperties, 'onTick' | 'error'>) {
   const ticking = useTickChore();
   const unticking = useUntickChore();
   const error = ticking.error ?? unticking.error;
-  const here = useReader();
-  const id = properties.person.personId;
-  // A parent opens anyone's page; anyone else only their own.
-  const href = here.isParent || here.personId === id ? `/me/${String(id)}` : undefined;
+  // The name always links to the person's page: whether this reader may open it is the server's to say.
+  const href = `/me/${String(properties.person.personId)}`;
   return (
     <>
       <PersonJobs

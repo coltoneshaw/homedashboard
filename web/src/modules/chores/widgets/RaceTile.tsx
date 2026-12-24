@@ -12,17 +12,25 @@ import { raceRows } from './raceRows';
 import { useTileSize } from './useMine';
 
 function changeOnLast(row: RaceRow): string | undefined {
-  if (row.last === undefined) return undefined;
-  const change = row.stars - row.last;
-  if (change === 0) return 'Same as last week';
-  return `${change > 0 ? '+' : '-'}${Math.abs(change)} on last week`;
+  if (row.change === undefined) return undefined;
+  if (row.change === 0) return 'Same as last week';
+  return `${row.change > 0 ? '+' : '-'}${Math.abs(row.change)} on last week`;
+}
+
+function behindWords(row: RaceRow): string | undefined {
+  return row.behind ? `${row.behind.stars} behind ${row.behind.name}` : undefined;
 }
 
 /**
 What a row draws that its key does not say, so the fit is worked out again when it changes.
 */
 function signatureOf(rows: readonly RaceRow[]): string {
-  return rows.map((row) => `${row.id}:${row.stars}:${row.place ?? ''}:${row.last ?? ''}`).join(',');
+  return rows
+    .map(
+      (row) =>
+        `${row.id}:${row.stars}:${row.place ?? ''}:${row.change ?? ''}:${row.behind?.stars ?? ''}`,
+    )
+    .join(',');
 }
 
 function width(row: RaceRow, rows: readonly RaceRow[]): number {
@@ -124,6 +132,7 @@ function Wide({ rows, isWider }: { rows: readonly RaceRow[]; isWider: boolean })
               aria-label={`${row.name}: ${row.stars} stars`}
             />
             {isWider && change ? <Text size="sm">{change}</Text> : null}
+            {isWider && behindWords(row) ? <Text size="sm">{behindWords(row)}</Text> : null}
             {isWider && row.left > 0 ? (
               <Text size="sm">{`${row.left} left, up to ${row.leftStars} ★`}</Text>
             ) : null}
@@ -186,9 +195,9 @@ export function RacePreview() {
   const size = useTileSize();
   const [a, b, c] = personColours;
   const rows: RaceRow[] = [
-    { id: 2, name: 'Jo', color: b.value, stars: 9, place: 1, last: 7, left: 1, leftStars: 2 },
-    { id: 1, name: 'Alex', color: a.value, stars: 7, place: 2, last: 8, left: 2, leftStars: 3 },
-    { id: 3, name: 'Fi', color: c.value, stars: 5, place: 3, last: 5, left: 3, leftStars: 4 },
+    { id: 2, name: 'Jo', color: b.value, stars: 9, place: 1, change: 2, left: 1, leftStars: 2 },
+    { id: 1, name: 'Alex', color: a.value, stars: 7, place: 2, change: -1, left: 2, leftStars: 3 },
+    { id: 3, name: 'Fi', color: c.value, stars: 5, place: 3, change: 0, left: 3, leftStars: 4 },
   ];
   return (
     <Tile label="Star race" hint={size === '1x1' ? 'This week' : 'Resets Monday'}>

@@ -66,3 +66,23 @@ describe('TickRow', () => {
     expect(onChange).toHaveBeenCalledWith(false);
   });
 });
+
+describe('a locked TickRow', () => {
+  it('is quiet, says why in its name, and does not tick', async () => {
+    const onChange = vi.fn();
+    renderUi(
+      <TickRow
+        label="Feed the cat"
+        isDone={false}
+        onChange={onChange}
+        isLocked
+        lockedNote="Fi's job"
+      />,
+    );
+    const row = screen.getByRole('checkbox', { name: "Feed the cat, Fi's job" });
+    expect(row).toHaveAttribute('aria-disabled', 'true');
+    expect(row).toHaveAttribute('data-locked');
+    await userEvent.click(row);
+    expect(onChange).not.toHaveBeenCalled();
+  });
+});

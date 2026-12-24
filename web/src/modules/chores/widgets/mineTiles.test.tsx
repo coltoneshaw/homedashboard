@@ -204,3 +204,20 @@ describe('My stars', () => {
     expect(choresHousehold().board.people[2]?.starsThisWeek).toBeUndefined();
   });
 });
+
+describe('the left today line of My jobs', () => {
+  it.each([
+    [2, '2 left today'],
+    [0, null],
+  ])('with leftToday %i draws %s', async (leftToday, words) => {
+    show(JOBS, '1x1', 2, {
+      api: {
+        ...choresStubs(),
+        'GET /chores': () => choresBoard({ people: [chorePerson({ personId: 2, leftToday })] }),
+      },
+    });
+    expect(await screen.findByText(/left this week|All done/)).toBeVisible();
+    if (words) expect(screen.getByText(words)).toBeVisible();
+    else expect(screen.queryByText(/left today/)).toBeNull();
+  });
+});
