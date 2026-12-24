@@ -5,7 +5,7 @@ import { IconHome } from '@tabler/icons-react';
 import { lockAudio } from '@/shared/sounds';
 import { PageBar } from '@/shared/ds';
 import { renderUi, stubApi } from '@/test/renderUi';
-import { sounds } from '@/test/wireFixtures';
+import { personList, sounds } from '@/test/wireFixtures';
 import type { Notice } from '@/lib/wire';
 import { defineModule } from './module';
 import { Screen } from './Screen';
@@ -43,6 +43,7 @@ describe('Screen and the notices', () => {
       },
     ];
     stubApi({
+      'GET /people': () => personList(),
       'GET /modules': () => ({ modules: [] }),
       'GET /notices': () => ({ notices: up }),
       'DELETE /notices/{id}': () => {
@@ -75,6 +76,7 @@ describe('Screen and the notices', () => {
 
   it('draws an urgent notice as an alert, whatever kind it is', async () => {
     stubApi({
+      'GET /people': () => personList(),
       'GET /modules': () => ({ modules: [] }),
       'GET /notices': () => ({
         notices: [
@@ -115,6 +117,7 @@ describe('Screen and the notices', () => {
   ])('shows the server number once on $name', async ({ left, notice: hasNotice, shows }) => {
     const person = { initial: 'A', role: 'kid', sortOrder: 1, hasPin: false } as const;
     stubApi({
+      'GET /people': () => personList(),
       'GET /modules': () => ({ modules: [] }),
       'GET /notices': () => ({
         notices: hasNotice
@@ -171,6 +174,7 @@ describe('Screen and its header', () => {
       vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(320);
       vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockReturnValue(120);
       stubApi({
+        'GET /people': () => personList(),
         'GET /modules': () => ({ modules: [] }),
         'GET /notices': () => ({ notices: [] }),
         'GET /calendar/sounds': () => sounds({ muted }),
@@ -216,6 +220,7 @@ describe('Screen and its header', () => {
       });
     });
     stubApi({
+      'GET /people': () => personList(),
       'GET /modules': () => ({
         modules: manifests.map((each) => ({
           id: each.id,

@@ -227,6 +227,18 @@ describe('the list sheet', () => {
   });
 });
 
+/**
+The sheet opened by the address, once it shows `text`: it is drawn again when
+the family is named, so the first one found may be gone.
+*/
+function sheetWith(text: string) {
+  return waitFor(() => {
+    const open = screen.getByRole('dialog');
+    within(open).getByText(text);
+    return open;
+  });
+}
+
 describe('what the server says about a notice and a done to-do', () => {
   it.each([
     {
@@ -271,8 +283,8 @@ describe('what the server says about a notice and a done to-do', () => {
       list: personTodoList({ left: 2, notices: [notice] }),
       at: OPEN,
     });
-    const sheet = await screen.findByRole('dialog');
-    const title = await within(sheet).findByText(notice.title);
+    const sheet = await sheetWith(notice.title);
+    const title = within(sheet).getByText(notice.title);
     const row = title.closest('div');
     if (!row?.parentElement) throw new TypeError('no row');
     expect(within(row.parentElement).getByText(says)).toBeVisible();
@@ -303,7 +315,7 @@ describe('what the server says about a notice and a done to-do', () => {
       at: OPEN,
       more: { 'GET /todos': () => todoList({ items: [ticked], list: personTodoList() }) },
     });
-    const sheet = await screen.findByRole('dialog');
-    expect(await within(sheet).findByText(says)).toBeVisible();
+    const sheet = await sheetWith(says);
+    expect(within(sheet).getByText(says)).toBeVisible();
   });
 });
