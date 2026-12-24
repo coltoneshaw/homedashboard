@@ -9,7 +9,14 @@ interface Draft {
 }
 
 const fields: readonly FormField<Draft>[] = [
-  { kind: 'text', key: 'name', label: 'Name', isRequired: true, maxLength: 40 },
+  {
+    kind: 'text',
+    key: 'name',
+    label: 'Name',
+    description: '40 characters at most',
+    isRequired: true,
+    maxLength: 40,
+  },
 ];
 
 /**
@@ -38,7 +45,7 @@ export function BoardMenu({ boardKey, name }: { boardKey: string; name: string }
       >
         Board
       </Button>
-      <Dialog opened={isOpen} onClose={close} title="Board">
+      <Dialog opened={isOpen} onClose={close} title={name}>
         <Form
           fields={fields}
           value={draft}

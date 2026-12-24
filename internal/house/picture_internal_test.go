@@ -6,6 +6,8 @@ import (
 	"testing"
 	"testing/synctest"
 	"time"
+
+	"github.com/coltoneshaw/homedashboard/internal/home"
 )
 
 const front = "camera.front_door"
@@ -216,4 +218,72 @@ func TestAFetchBegunBeforeAChangeIsGivenToNobody(t *testing.T) {
 			t.Errorf("kept %q with %d in flight; only the new house's picture may be kept", p.data, len(s.fetching))
 		}
 	})
+}
+
+// A reader joins a fetch only when it asks the same address: one that comes
+// with a new address makes a fetch of its own and is not given the old
+// address's picture.
+func TestAReaderJoinsOnlyAFetchOfTheSameAddress(t *testing.T) {
+	t.Parallel()
+	synctest.Test(t, func(t *testing.T) {
+		s := New(zeroDeps())
+		release := make(chan struct{})
+		s.fetch = func(_ context.Context, h hub, _ string) (kept, error) {
+			if h.root == "http://old" {
+				<-release
+			}
+			return kept{at: s.deps.Clock.Now(), data: []byte(h.root), kind: "image/jpeg", root: h.root}, nil
+		}
+		type answer struct {
+			p   kept
+			err error
+		}
+		ask := func(root string) chan answer {
+			c := make(chan answer, 1)
+			go func() { p, err := s.pictureOf(t.Context(), hub{root: root}, front); c <- answer{p, err} }()
+			return c
+		}
+		old := ask("http://old")
+		synctest.Wait()
+		sameAsOld, other := ask("http://old"), ask("http://new")
+		synctest.Wait()
+		// The new address is answered while the old fetch still runs.
+		if got := <-other; got.err != nil || string(got.p.data) != "http://new" {
+			t.Errorf("a reader of the new address got %+v, want its own fetch", got)
+		}
+		close(release)
+		synctest.Wait()
+		for name, c := range map[string]chan answer{"the first reader": old, "one who joined it": sameAsOld} {
+			if got := <-c; got.err != nil || string(got.p.data) != "http://old" {
+				t.Errorf("%s got %+v, want the old address's picture", name, got)
+			}
+		}
+	})
+}
+
+// A house that changes twice while a picture is fetched is a plain refusal
+// the screen can try again, not a failure.
+func TestASecondChangeInARowIsARefusalNotAFailure(t *testing.T) {
+	t.Parallel()
+	s := New(zeroDeps())
+	s.fetch = func(context.Context, hub, string) (kept, error) {
+		s.forgetPictures(nil) // the house is changed again while it is fetched
+		return kept{at: s.deps.Clock.Now(), data: []byte("old")}, nil
+	}
+	_, err := s.servePicture(t.Context(), front, func(context.Context) (hub, error) { return hub{}, nil })
+	var refused home.Refused
+	if !errors.As(err, &refused) || refused.Msg != changedNow {
+		t.Errorf("got %v, want the refusal %q", err, changedNow)
+	}
+	// One change is asked again and answered.
+	changed := 0
+	s.fetch = func(context.Context, hub, string) (kept, error) {
+		if changed++; changed == 1 {
+			s.forgetPictures(nil)
+		}
+		return kept{at: s.deps.Clock.Now(), data: []byte("ok"), kind: "image/jpeg"}, nil
+	}
+	if p, err := s.servePicture(t.Context(), front, func(context.Context) (hub, error) { return hub{}, nil }); err != nil || string(p.data) != "ok" {
+		t.Errorf("after one change got %+v, %v", p, err)
+	}
 }
