@@ -73,7 +73,7 @@ var sampleLocks = []sampleThing{
 // SampleStates is the house as Home Assistant's /api/states says it. The seed
 // writes the same entities as rows and the stand-in serves them.
 func SampleStates() []Entity {
-	var out []Entity
+	out := make([]Entity, 0, len(sampleLights)+len(sampleScenes)+len(sampleSpeakers)+len(sampleCameras)+len(sampleLocks)+5)
 	named := func(id, state, name string) Entity {
 		e := Entity{ID: id, State: state}
 		e.Attrs.Name = name

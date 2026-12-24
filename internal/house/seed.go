@@ -18,8 +18,9 @@ func (s *Service) Seed(ctx context.Context, env *seed.Env) error {
 		if err != nil || held > 0 {
 			return err
 		}
-		for _, d := range sampleDevices(env.Clock.Now()) {
-			if err := insertSample(ctx, tx, d); err != nil {
+		rows := sampleDevices(env.Clock.Now())
+		for i := range rows {
+			if err := insertSample(ctx, tx, &rows[i]); err != nil {
 				return err
 			}
 		}

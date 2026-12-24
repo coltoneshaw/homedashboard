@@ -122,9 +122,9 @@ func (s *Service) room(ctx context.Context, in *roomInput) (*houseOutput, error)
 	}
 	keys := make([]string, 0, len(lights))
 	set := make(map[string]change, len(lights))
-	for _, l := range lights {
-		keys = append(keys, l.Key)
-		set[l.Key] = change{IsOn: &in.Body.IsOn}
+	for i := range lights {
+		keys = append(keys, lights[i].Key)
+		set[lights[i].Key] = change{IsOn: &in.Body.IsOn}
 	}
 	return s.apply(ctx, lights, step{calls: []call{{"light", service, map[string]any{"entity_id": keys}}}, set: set})
 }
@@ -256,7 +256,8 @@ func (s *Service) only(ctx context.Context, kind, missing string, plan func(devi
 	if err != nil {
 		return nil, kit.Fail(ctx, s.deps.Log, err)
 	}
-	for _, d := range all {
+	for i := range all {
+		d := all[i]
 		if d.Kind != kind {
 			continue
 		}

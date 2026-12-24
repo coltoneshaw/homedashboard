@@ -13,8 +13,8 @@ import (
 // parent_needed 403 the app answers by asking for a PIN. Every route that
 // changes the house goes through here, and a test holds each of them to it.
 func askParent(ctx context.Context, things ...device) error {
-	for _, d := range things {
-		if d.NeedsPin {
+	for i := range things {
+		if things[i].NeedsPin {
 			return kit.RequirePIN(ctx)
 		}
 	}

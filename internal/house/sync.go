@@ -68,9 +68,9 @@ func (s *Service) pull(ctx context.Context, conn *outside.Conn) (home.SyncReport
 			changed++
 		}
 		keys := make([]string, 0, len(found))
-		for _, d := range found {
-			keys = append(keys, d.Key)
-			moved, err := putSynced(ctx, tx, d, gen)
+		for i := range found {
+			keys = append(keys, found[i].Key)
+			moved, err := putSynced(ctx, tx, &found[i], gen)
 			if err != nil {
 				return err
 			}
@@ -103,8 +103,8 @@ func (s *Service) onlySample(ctx context.Context) (bool, error) {
 func devicesOf(states []Entity, areas map[string]string, at time.Time) []device {
 	out := make([]device, 0, len(states))
 	seen := map[string]bool{}
-	for _, e := range states {
-		d, ok := deviceOf(e, areas, at)
+	for i := range states {
+		d, ok := deviceOf(&states[i], areas, at)
 		if !ok || seen[d.Key] {
 			continue
 		}
@@ -114,7 +114,7 @@ func devicesOf(states []Entity, areas map[string]string, at time.Time) []device 
 	return out
 }
 
-func deviceOf(e Entity, areas map[string]string, at time.Time) (device, bool) {
+func deviceOf(e *Entity, areas map[string]string, at time.Time) (device, bool) {
 	domain, _, found := strings.Cut(e.ID, ".")
 	name := plainText(e.Attrs.Name, nameMax)
 	if !found || !textOK(e.ID) || len(e.ID) < 3 || len(e.ID) > 120 {

@@ -32,7 +32,7 @@ const (
 	StandInAddress = "http://home-assistant.stand-in"
 	// StandInToken is the made-up token the stand-in (internal/mock/homeassistant)
 	// accepts, used in place of the real one.
-	StandInToken = "mock-home-assistant-token" //nolint:gosec // G101: made up, and the only one the stand-in takes
+	StandInToken = "mock-home-assistant-token"
 
 	// eventChanged is what a webhook hears when a change reached the house.
 	eventChanged = "house.changed"

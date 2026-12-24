@@ -38,7 +38,8 @@ func houseOf(things []device) wire.House {
 		Lights:      []wire.HouseLight{}, Scenes: []wire.HouseScene{}, Speakers: []wire.HouseSpeaker{}, Cameras: []wire.HouseCamera{},
 		Signals: wire.HouseSignals{Doors: []wire.HouseDoor{}},
 	}
-	for _, d := range things {
+	for i := range things {
+		d := &things[i]
 		switch d.Kind {
 		case kindLight:
 			h.Lights = append(h.Lights, wire.HouseLight{

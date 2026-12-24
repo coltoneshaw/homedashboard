@@ -113,12 +113,6 @@ func changesSoFar(ctx context.Context, q store.Querier) (int64, error) {
 		`SELECT changes FROM house_hub WHERE id = 1`)
 }
 
-// syncedAt is when Home Assistant was last read, nil before the first time.
-func syncedAt(ctx context.Context, q store.Querier) (*time.Time, error) {
-	return store.QueryOne(ctx, q, "read when the house was last read", store.Value[*time.Time],
-		`SELECT synced_at FROM house_hub WHERE id = 1`)
-}
-
 // markSynced notes that Home Assistant was read.
 func markSynced(ctx context.Context, q store.Querier, at time.Time) error {
 	return store.ExecOne(ctx, q, "mark the house read", `UPDATE house_hub SET synced_at = $1 WHERE id = 1`, at)
@@ -138,7 +132,7 @@ func deleteSample(ctx context.Context, q store.Querier) error {
 // putSynced writes what Home Assistant said of a device. A parent's choice
 // (needs_pin) is kept; a row a change made after the read began (gen) is left
 // as it is. It says whether the row changed.
-func putSynced(ctx context.Context, q store.Querier, d device, gen int64) (bool, error) {
+func putSynced(ctx context.Context, q store.Querier, d *device, gen int64) (bool, error) {
 	n, err := store.ExecCount(ctx, q, "keep a device from Home Assistant", `
 INSERT INTO house_devices (entity_key, kind, name, room_key, room_name, is_on, level, inside, track, artist, needs_pin, is_sample, updated_at)
 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, FALSE, $12)
@@ -162,7 +156,7 @@ func deleteGone(ctx context.Context, q store.Querier, keep []string, gen int64) 
 }
 
 // insertSample writes one seeded device.
-func insertSample(ctx context.Context, q store.Querier, d device) error {
+func insertSample(ctx context.Context, q store.Querier, d *device) error {
 	return store.Exec(ctx, q, "keep a seeded house device", `
 INSERT INTO house_devices (`+deviceColumns+`)
 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, TRUE, $13)`,
