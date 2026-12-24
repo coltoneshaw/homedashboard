@@ -113,11 +113,8 @@ function GoalTileView({
                 isTitleShort={level <= 1}
                 {...(onOpen ? { onOpen } : {})}
               >
-                {level === 0 ? null : level >= 3 ? (
-                  picture(true)
-                ) : (
-                  <Text kind="strong">{track.standing}</Text>
-                )}
+                {level >= 3 ? picture(true) : null}
+                {level >= 1 && level < 3 ? <Text kind="strong">{track.standing}</Text> : null}
               </GoalCardContent>
               {streak && level >= 4 && streak.count > 0 ? (
                 <Text size="sm" tone="quiet">
