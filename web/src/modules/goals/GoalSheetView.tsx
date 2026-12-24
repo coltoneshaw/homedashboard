@@ -17,6 +17,8 @@ import { LogButton } from './parts/LogButton';
 import { shouldShowGoalEdits } from './parts/goalEdits';
 import { trackOrBare } from './parts/trackOf';
 import { counted, inUnits } from './oneGoal/goalFacts';
+import { YearSection } from './oneGoal/YearSection';
+import { SkipsTile } from './skips/SkipsTile';
 
 /**
 The most days of entries the server answers for at once.
@@ -42,6 +44,20 @@ function entryText(entry: GoalEntry, goal: GoalDetail): string {
   return goal.unit.label
     ? `Logged ${counted(Number(amount), goal.unit.label)}`
     : `Logged ${amount}`;
+}
+
+/**
+Says an entry that is no longer counted was taken back, and by whom when the server says. An entry a
+later one replaced says only that.
+*/
+function takenBackWords(
+  entry: GoalEntry,
+  people: readonly { id: number; name: string }[],
+): string | undefined {
+  if (entry.isSuperseded === true) return 'Replaced';
+  if (!entry.isVoided) return undefined;
+  const by = people.find((person) => person.id === entry.voidedById)?.name;
+  return by === undefined ? 'Taken back' : `Taken back by ${by}`;
 }
 
 /**
@@ -126,11 +142,19 @@ export function GoalSheetView({ subject, onClose }: SheetProperties) {
                               },
                             },
                     })}
+                    more={
+                      <SkipsTile
+                        goal={goal}
+                        isManaged={shouldShowGoalEdits(goal.can, isShowingParentButtons)}
+                      />
+                    }
+                    year={<YearSection seriesId={goal.seriesId} />}
                     log={<LogButton goal={goal} track={track} />}
                     goal={{
                       goal,
                       track,
                       ...(goal.steps.length > 0 && { steps: goal.steps }),
+                      ...(goal.source && { source: goal.source }),
                       owners: people.filter((person) => goal.ownerIds.includes(person.id)),
                       helpers: people.filter((person) => goal.supportIds.includes(person.id)),
                       ...(goal.why && { why: goal.why }),
@@ -141,13 +165,15 @@ export function GoalSheetView({ subject, onClose }: SheetProperties) {
                           label: shortDay(point.on),
                           value: Math.round((point.fraction ?? 0) * 100),
                         })),
-                      log: list.entries
-                        .filter((entry) => !entry.isVoided)
-                        .map((entry) => ({
+                      log: list.entries.map((entry) => {
+                        const takenBack = takenBackWords(entry, people);
+                        return {
                           id: String(entry.id),
                           when: shortDay(entry.on),
                           text: entryText(entry, goal),
-                        })),
+                          ...(takenBack !== undefined && { takenBack }),
+                        };
+                      }),
                     }}
                   />
                 );

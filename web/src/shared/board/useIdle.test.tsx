@@ -4,7 +4,7 @@ import type { ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Button, PageBar, Text } from '@/shared/ds';
 import { refuse, renderUi, stubApi } from '@/test/renderUi';
-import { person, session } from '@/test/wireFixtures';
+import { moduleList, person, session } from '@/test/wireFixtures';
 import { Page } from './Page';
 import { Screen } from './Screen';
 import { useIdle } from './useIdle';
@@ -59,7 +59,7 @@ function wallServer(start: { personId?: number; deviceKind?: 'wall' | 'browser' 
     'GET /session': () => who(),
     'GET /people': () => ({ people: family }),
     'GET /themes': () => ({ active: 'everyday', shown: '', themes: [] }),
-    'GET /modules': () => ({ modules: [] }),
+    'GET /modules': () => moduleList(),
     'GET /notices': () => ({ notices: [] }),
     'POST /session/pin': ({ body }) => {
       log.push(`pin ${body.pin}`);

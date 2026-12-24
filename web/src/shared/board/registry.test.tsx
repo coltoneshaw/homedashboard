@@ -1,6 +1,7 @@
 import { IconRun } from '@tabler/icons-react';
 import { screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
+import { moduleList } from '@/test/wireFixtures';
 import { renderUi, stubApi } from '@/test/renderUi';
 import { defineGoalOffer } from './goalOffer';
 import { defineGoalTemplate, templateProblems } from './goalTemplate';
@@ -141,9 +142,10 @@ describe('goal offers and templates', () => {
   });
 });
 
-const said = (isEnabled: boolean, pages: string[]) => ({
-  modules: [{ id: 'a', name: 'A', about: '', isEnabled, isCore: false, pages }],
-});
+const said = (isEnabled: boolean, pages: string[]) =>
+  moduleList({
+    modules: [{ id: 'a', name: 'A', about: '', isEnabled, isCore: false, pages }],
+  });
 
 function Counts() {
   const registry = useRegistry();
@@ -184,5 +186,53 @@ describe("the registry under the server's say", () => {
       </RegistryProvider>,
     );
     expect(await screen.findByText('1 offers, 1 templates')).toBeInTheDocument();
+  });
+});
+
+function Widgets() {
+  const registry = useRegistry();
+  const names = registry.widgets.map((widget) => widget.id).join(', ');
+  return <p>{registry.isWidgetsKnown ? `Widgets: ${names || 'none'}` : 'Widgets not known'}</p>;
+}
+
+const money = () =>
+  defineWidget({
+    id: 'a.money',
+    name: 'Money',
+    sizes: ['1x1'],
+    parse: noSettings,
+    Component: () => null,
+  });
+
+describe('the widgets the server sends a reader', () => {
+  const manifest = defineModule({ id: 'a', name: 'A', widgets: [clock(), money()] });
+  const listed = [{ id: 'a', name: 'A', about: '', isEnabled: true, isCore: false, pages: [] }];
+
+  it.each([
+    { name: 'only those it sends', widgets: ['a.clock'], says: 'Widgets: a.clock' },
+    {
+      name: 'every one it sends',
+      widgets: ['a.clock', 'a.money'],
+      says: 'Widgets: a.clock, a.money',
+    },
+    { name: 'none when it sends none', widgets: [], says: 'Widgets: none' },
+  ])('holds $name', async ({ widgets, says }) => {
+    stubApi({ 'GET /modules': () => moduleList({ modules: listed, widgets }) });
+    renderUi(
+      <RegistryProvider modules={[manifest]}>
+        <Widgets />
+      </RegistryProvider>,
+    );
+    expect(await screen.findByText(says)).toBeInTheDocument();
+  });
+
+  it('holds none, and says so, until the server answers', () => {
+    stubApi({ 'GET /modules': () => new Promise<never>(() => undefined) });
+    renderUi(
+      <RegistryProvider modules={[manifest]}>
+        <Widgets />
+      </RegistryProvider>,
+    );
+    expect(screen.getByText('Widgets not known')).toBeInTheDocument();
   });
 });

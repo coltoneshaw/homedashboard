@@ -1,10 +1,29 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { refuse, stubApi } from '@/test/renderUi';
 import { health, session, todoList } from '@/test/wireFixtures';
-import { api, ApiError } from './api';
+import { api, apiBlob, ApiError } from './api';
 import { setLeaving } from './leaving';
 
 describe('api', () => {
+  it.each([
+    {
+      name: 'names the problem type the server sent',
+      more: { type: 'recipe_changed' },
+      type: 'recipe_changed',
+    },
+    { name: 'has no type when the server named none', more: {}, type: undefined },
+  ])('a refusal $name', async ({ more, type }) => {
+    stubApi({ 'POST /notices': () => refuse(409, 'This recipe changed.', more) });
+    const request = api('POST /notices', {
+      body: { type: 'meals.toBuy', kind: 'standing', level: 'attention', title: 'x' },
+    });
+    await expect(request).rejects.toMatchObject({
+      status: 409,
+      message: 'This recipe changed.',
+      problemType: type,
+    });
+  });
+
   it('returns the decoded body', async () => {
     stubApi({ 'GET /health': () => health({ status: 'ok' }) });
     await expect(api('GET /health')).resolves.toMatchObject({ status: 'ok' });
@@ -27,11 +46,92 @@ describe('api', () => {
     });
   });
 
-  it('falls back to the status line when the body is not JSON', async () => {
+  it.each([
+    {
+      what: 'a 502 with an HTML body',
+      response: () =>
+        new Response('<html><body><h1>502 Bad Gateway</h1></body></html>', {
+          status: 502,
+          statusText: 'Bad Gateway',
+          headers: { 'Content-Type': 'text/html' },
+        }),
+      says: 'The server did not answer.',
+    },
+    {
+      what: 'a 503 with no body',
+      response: () => new Response(null, { status: 503, statusText: 'Service Unavailable' }),
+      says: 'The server did not answer.',
+    },
+    {
+      what: 'a 502 whose problem has no sentence',
+      response: () =>
+        new Response('{}', { status: 502, headers: { 'Content-Type': 'application/json' } }),
+      says: 'The server did not answer.',
+    },
+    {
+      what: 'a 500 that sent its own sentence',
+      response: () =>
+        new Response('{"title":"Internal Server Error","detail":"The list could not be read."}', {
+          status: 500,
+          headers: { 'Content-Type': 'application/problem+json' },
+        }),
+      says: 'The list could not be read.',
+    },
+    {
+      what: 'a 404 that is not JSON',
+      response: () => new Response('nope', { status: 404, statusText: 'Not Found' }),
+      says: 'That did not work.',
+    },
+    {
+      what: 'a 413 with an HTML body',
+      response: () =>
+        new Response('<h1>413 Payload Too Large</h1>', {
+          status: 413,
+          statusText: 'Payload Too Large',
+          headers: { 'Content-Type': 'text/html' },
+        }),
+      says: 'That did not work.',
+    },
+  ])('says, for $what: $says', async ({ response, says }) => {
+    stubApi({ 'GET /health': response });
+    await expect(api('GET /health')).rejects.toThrow(says);
+  });
+
+  it('logs method, path and status once when plain words replace a status, and no query', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
     stubApi({
-      'GET /health': () => new Response('nope', { status: 502, statusText: 'Bad Gateway' }),
+      'GET /health': () => new Response('<h1>502</h1>', { status: 502, statusText: 'Bad Gateway' }),
     });
-    await expect(api('GET /health')).rejects.toThrow('502 Bad Gateway');
+    await expect(api('GET /health', { query: { secret: 'abc' } })).rejects.toThrow(
+      'The server did not answer.',
+    );
+    expect(warn).toHaveBeenCalledTimes(1);
+    expect(warn).toHaveBeenCalledWith('GET /health answered 502');
+    warn.mockRestore();
+  });
+
+  it('logs nothing when the server sent its own sentence', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    stubApi({
+      'GET /health': () =>
+        new Response('{"detail":"Not today."}', {
+          status: 500,
+          headers: { 'Content-Type': 'application/problem+json' },
+        }),
+    });
+    await expect(api('GET /health')).rejects.toThrow('Not today.');
+    expect(warn).not.toHaveBeenCalled();
+    warn.mockRestore();
+  });
+
+  it('keeps the status on the error for code, never in the sentence', async () => {
+    stubApi({
+      'GET /health': () => new Response('nope', { status: 413, statusText: 'Payload Too Large' }),
+    });
+    await expect(api('GET /health')).rejects.toMatchObject({
+      status: 413,
+      message: 'That did not work.',
+    });
   });
 });
 
@@ -104,5 +204,65 @@ describe('api, while a sign-out is on its way', () => {
     } finally {
       setLeaving(false);
     }
+  });
+});
+
+const picture = (type: string) => () =>
+  new Response(new Uint8Array([1, 2, 3]), { headers: { 'Content-Type': type } });
+const ask = () => apiBlob('GET /house/cameras/{id}/snapshot', { path: { id: 'camera.driveway' } });
+
+describe('apiBlob', () => {
+  it.each(['image/jpeg', 'image/png', 'image/jpeg; charset=binary'])(
+    'returns the bytes of a %s answer',
+    async (type) => {
+      stubApi({ 'GET /house/cameras/{id}/snapshot': picture(type) });
+      const blob = await ask();
+      expect(blob).toBeInstanceOf(Blob);
+      expect(blob.size).toBe(3);
+    },
+  );
+
+  it.each([
+    { name: 'a service token', status: 403, sentence: 'This is not for a token.' },
+    { name: 'a camera that is not there', status: 404, sentence: 'No such thing.' },
+    {
+      name: 'a house that did not answer',
+      status: 409,
+      sentence: 'Home Assistant did not answer.',
+    },
+    { name: 'a locked screen nobody opens', status: 423, sentence: 'This screen is locked.' },
+  ])('carries the server sentence for $name', async ({ status, sentence }) => {
+    stubApi({ 'GET /house/cameras/{id}/snapshot': () => refuse(status, sentence) });
+    await expect(ask()).rejects.toMatchObject({ status, message: sentence });
+  });
+
+  it.each([
+    'text/html',
+    'application/json',
+    'image/svg+xml',
+    'image/gif',
+    'text/xml',
+    'application/octet-stream',
+    '',
+  ])('never turns a %s answer into a picture', async (type) => {
+    stubApi({
+      'GET /house/cameras/{id}/snapshot': () =>
+        new Response('<html>', { headers: type ? { 'Content-Type': type } : {} }),
+    });
+    await expect(ask()).rejects.toMatchObject({
+      message: 'The server did not send a picture.',
+    });
+  });
+
+  it('asks for an image, not JSON', async () => {
+    let accept: string | null = null;
+    stubApi({
+      'GET /house/cameras/{id}/snapshot': ({ headers }) => {
+        accept = headers.get('Accept');
+        return picture('image/jpeg')();
+      },
+    });
+    await ask();
+    expect(accept).toBe('image/*');
   });
 });

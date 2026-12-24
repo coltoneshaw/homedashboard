@@ -18,13 +18,33 @@ export type Shape = TileSize | { cols: number; rows: number };
 const spanOf = (shape: Shape) => (typeof shape === 'string' ? tileSpan(shape) : shape);
 
 /**
-Where each tile lands, as the first row it is on and how many rows it takes,
+The most cells a tile may take across or down, and the most columns a grid
+may have: far past any board, so only a broken number meets it.
+*/
+const MOST_CELLS = 1000;
+
+/**
+A count of cells as a whole number from 1 to `MOST_CELLS`: a number that is
+not finite (NaN from a size that is not "AxB", or Infinity) counts as 1, so
+packing always ends.
+*/
+function cellCount(value: number): number {
+  return Number.isFinite(value) ? Math.min(MOST_CELLS, Math.max(1, Math.floor(value))) : 1;
+}
+
+/**
+Where each tile lands, as the first row it is on, how many rows it takes and
+its first column,
 packed the way the grid packs them (row by row, each tile in the first place
 it fits, a gap filled by a later small tile). A tile wider than the grid
-takes the whole row.
+takes the whole row. It ends on any input: every count is made whole and
+finite first, and the row below every taken row is always free.
 */
-function packPlaces(sizes: readonly Shape[], columns: number): { row: number; rows: number }[] {
-  const across = Math.max(1, Math.floor(columns));
+export function packPlaces(
+  sizes: readonly Shape[],
+  columns: number,
+): { row: number; rows: number; col: number }[] {
+  const across = cellCount(columns);
   const taken: boolean[][] = [];
   const isFree = (row: number, col: number, wide: number, tall: number) => {
     for (let r = row; r < row + tall; r++) {
@@ -32,23 +52,23 @@ function packPlaces(sizes: readonly Shape[], columns: number): { row: number; ro
     }
     return true;
   };
-  const places: { row: number; rows: number }[] = [];
+  const places: { row: number; rows: number; col: number }[] = [];
   for (const size of sizes) {
     const span = spanOf(size);
-    const wide = Math.min(span.cols, across);
-    const tall = span.rows;
-    let isPlaced = false;
-    for (let row = 0; !isPlaced; row++) {
-      for (let col = 0; !isPlaced && col + wide <= across; col++) {
+    const wide = Math.min(cellCount(span.cols), across);
+    const tall = cellCount(span.rows);
+    let place: { row: number; rows: number; col: number } | undefined;
+    for (let row = 0; !place && row <= taken.length; row++) {
+      for (let col = 0; !place && col + wide <= across; col++) {
         if (!isFree(row, col, wide, tall)) continue;
         for (let r = row; r < row + tall; r++) {
           const line = (taken[r] ??= []);
           for (let c = col; c < col + wide; c++) line[c] = true;
         }
-        places.push({ row, rows: tall });
-        isPlaced = true;
+        place = { row, rows: tall, col };
       }
     }
+    places.push(place ?? { row: taken.length, rows: tall, col: 0 });
   }
   return places;
 }
@@ -301,24 +321,114 @@ export function rowsShown(height: number, room: Room | undefined): number {
 
 /**
 Where each page of a board starts, by row: as many whole rows as the room
-shows, ending where no tile is cut, so every page shows only whole tiles.
-Pages stop once the last of the board's `total` rows shows.
+shows, ending where no tile is cut, so every page shows only whole tiles. A
+page never starts below the top of a tile no page has shown whole yet, so
+every tile is whole on some page, in any arrangement.
 */
 export function pagesOf(
   rests: readonly number[],
   height: number,
   room: Room,
-  total: number,
+  places: readonly { row: number; rows: number }[],
 ): number[] {
   const shown = rowsShown(height, room);
   const pages = [0];
+  const isWholeOn = (start: number, place: { row: number; rows: number }) =>
+    start <= place.row && place.row + place.rows <= start + shown;
   let start = 0;
-  while (start + shown < total) {
-    const inside = rests.filter((rest) => rest > start && rest <= start + shown);
-    const next = inside.at(-1) ?? rests.find((rest) => rest > start);
-    if (next === undefined) break;
+  for (;;) {
+    // Tiles no page has shown whole, that start below this page's top (one
+    // that starts higher is taller than a page and is never whole anywhere).
+    const waiting = places.filter(
+      (place) => place.row > start && pages.every((each) => !isWholeOn(each, place)),
+    );
+    if (waiting.length === 0) break;
+    const first = Math.min(...waiting.map((place) => place.row));
+    const limit = Math.min(start + shown, first);
+    const next = rests.findLast((rest) => rest > start && rest <= limit) ?? first;
     pages.push(next);
     start = next;
   }
   return pages;
+}
+
+/**
+The most rows a room shows at once: as many as fit with rows down to the
+give a scrolling board allows under the shortest. A tile is never taller.
+*/
+export function mostRows(room: Room): number {
+  return Math.max(1, Math.floor((room.space + room.gap) / (room.least * GIVE + room.gap)));
+}
+
+/**
+How a board of these shapes lays out in a room: how many rows it packs to,
+whether it scrolls, and how many pages it is.
+*/
+function layoutOf(room: Room, shapes: readonly Shape[], rows: 'content' | 'fixed' | 'fit') {
+  const places = packPlaces(shapes, room.columns);
+  const bottom = Math.max(0, ...places.map((place) => place.row + place.rows));
+  const fitted = rowsFor(room, shapes, rows);
+  const starts = fitted.scrolls ? pagesOf(fitted.rests, fitted.height, room, places) : [0];
+  const shown = rowsShown(fitted.height, room);
+  // The page each tile is first whole on (-1 for one no page shows whole).
+  const pageOf = places.map((place) =>
+    starts.findIndex((start) => start <= place.row && place.row + place.rows <= start + shown),
+  );
+  return { bottom, scrolls: fitted.scrolls, starts, places, pageOf, height: fitted.height };
+}
+
+/**
+Rows a tile that left rows out takes past its shape, up to what it asks
+for (`wants`: rows by place), one at a time, only into free cells under it:
+no other tile moves, the board packs to no more rows, every page starts where
+it did, every tile (the claimant too) stays whole on the page it was on, and
+every row is as tall as before. Never past the rows a page shows (`most`). Tiles ask in
+place order, so where two want the same room the earlier one takes it. A
+board with no free cell keeps every tile as it was.
+*/
+export function claimRows({
+  room,
+  shapes,
+  wants,
+  rows,
+  most,
+}: {
+  room: Room;
+  shapes: readonly Shape[];
+  wants: Readonly<Record<number, number>>;
+  rows: 'content' | 'fixed' | 'fit';
+  most: number;
+}): Record<number, number> {
+  const before = layoutOf(room, shapes, rows);
+  const hasRoom = (next: readonly Shape[]) => {
+    const after = layoutOf(room, next, rows);
+    return (
+      after.height === before.height &&
+      after.scrolls === before.scrolls &&
+      after.starts.join(' ') === before.starts.join(' ') &&
+      after.pageOf.join(' ') === before.pageOf.join(' ') &&
+      after.bottom <= before.bottom &&
+      after.places.every((place, at) => {
+        const was = before.places[at];
+        return at === claimant || (place.row === was?.row && place.col === was.col);
+      })
+    );
+  };
+  let current = shapes.map((shape) => spanOf(shape));
+  const claims: Record<number, number> = {};
+  let claimant = -1;
+  const order = Object.entries(wants).toSorted(([a], [b]) => Number(a) - Number(b));
+  for (const [place, asked] of order) {
+    const at = Number(place);
+    claimant = at;
+    const taller = (from: typeof current) =>
+      from.map((each, place) => (place === at ? { cols: each.cols, rows: each.rows + 1 } : each));
+    let next = taller(current);
+    while ((claims[at] ?? 0) < asked && (current[at]?.rows ?? most) < most && hasRoom(next)) {
+      current = next;
+      claims[at] = (claims[at] ?? 0) + 1;
+      next = taller(current);
+    }
+  }
+  return claims;
 }

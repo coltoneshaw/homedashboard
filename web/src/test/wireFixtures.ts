@@ -6,6 +6,11 @@ cares about as overrides, so a test names only what it asserts on.
 Every call builds new objects and lists: a test may change what it gets.
 */
 import type {
+  House,
+  HouseDoor,
+  HouseLight,
+  HouseScene,
+  HouseSpeaker,
   MoneyComing,
   MoneyReview,
   Film,
@@ -26,6 +31,7 @@ import type {
   Task,
   TaskList,
   Board,
+  ModuleList,
   Sounds,
   ApiToken,
   ApiTokenCreated,
@@ -52,6 +58,7 @@ import type {
   GoalAmounts,
   GoalTrackCan,
   GoalTrack,
+  GoalSkip,
   GoalCan,
   GoalContainerRef,
   Goal,
@@ -62,6 +69,7 @@ import type {
   GoalList,
   GoalSeriesList,
   GoalType,
+  GoalTypeField,
   GoalTypeList,
   GoalHealthCounts,
   GoalRollupPart,
@@ -135,6 +143,9 @@ import type {
   ChoreTrip,
   ChoreTripJob,
   ChoreTrips,
+  ChoreTripWeek,
+  ChoreTripDay,
+  ChoreWeekJob,
   Reward,
   SeerrUser,
   RewardShop,
@@ -174,6 +185,7 @@ import type {
   TodoNotice,
   TodoResult,
 } from '@/lib/wire';
+import { modules } from '@/app/modules';
 
 /**
 10:05 on Monday 14 December 2026 in America/Chicago, the instant the seed data
@@ -612,6 +624,20 @@ export function board(overrides: Partial<Board> = {}): Board {
     canArrange: false,
     isLocked: false,
     items: [],
+    ...overrides,
+  };
+}
+
+/**
+The answer to GET /modules: every module as the server lists it, and every
+widget whoever asked may see a tile of. Left out, `widgets` is every widget
+the app knows, as a parent is sent; a test about a reader who sees less names
+the ones they are sent.
+*/
+export function moduleList(overrides: Partial<ModuleList> = {}): ModuleList {
+  return {
+    modules: [],
+    widgets: modules.flatMap((module) => (module.widgets ?? []).map((widget) => widget.id)),
     ...overrides,
   };
 }
@@ -1105,6 +1131,8 @@ export function choreItem(overrides: Partial<ChoreItem> = {}): ChoreItem {
     sortOrder: 1,
     due: 'today',
     isDone: false,
+    // As the server sends it: only a done job can be taken back, and the reader here may.
+    canUntick: overrides.isDone === true,
     ...overrides,
   };
 }
@@ -1141,6 +1169,41 @@ export function choreTrip(overrides: Partial<ChoreTrip> = {}): ChoreTrip {
 
 export function choreTrips(overrides: Partial<ChoreTrips> = {}): ChoreTrips {
   return { trips: [choreTrip()], ...overrides };
+}
+
+/**
+A job on a day. Passing `ownerId` or `doerId` as undefined leaves it off the wire, as the server does.
+*/
+export function choreWeekJob(
+  overrides: Partial<Omit<ChoreWeekJob, 'ownerId' | 'doerId'>> & {
+    ownerId?: number | undefined;
+    doerId?: number | undefined;
+  } = {},
+): ChoreWeekJob {
+  const { ownerId, doerId, ...rest } = { ownerId: 3, doerId: 3, ...overrides };
+  return {
+    jobId: 10,
+    title: 'Feed the cat',
+    isExcused: false,
+    isHandedOver: false,
+    ...rest,
+    ...(ownerId !== undefined && { ownerId }),
+    ...(doerId !== undefined && { doerId }),
+  };
+}
+
+export function choreTripDay(overrides: Partial<ChoreTripDay> = {}): ChoreTripDay {
+  return { day: '2026-12-14', away: [], jobs: [choreWeekJob()], ...overrides };
+}
+
+/**
+The week of Monday 14 December, seven plain days; a test changes the days it cares about.
+*/
+export function choreTripWeek(overrides: Partial<ChoreTripWeek> = {}): ChoreTripWeek {
+  const days = Array.from({ length: 7 }, (_, index) =>
+    choreTripDay({ day: `2026-12-${String(14 + index)}` }),
+  );
+  return { weekStart: '2026-12-14', days, extra: [], ...overrides };
 }
 
 export function reward(overrides: Partial<Reward> = {}): Reward {
@@ -1431,6 +1494,23 @@ export function goalTrackCan(overrides: Partial<GoalTrackCan> = {}): GoalTrackCa
 }
 
 /**
+A parent's skip of one week of a goal.
+*/
+export function goalSkip(overrides: Partial<GoalSkip> = {}): GoalSkip {
+  return {
+    id: 5,
+    goalId: 7,
+    fromOn: '2026-12-21',
+    toOn: '2026-12-27',
+    kind: 'skip',
+    reason: 'We were away',
+    createdById: 1,
+    createdAt: '2026-12-22T10:00:00Z',
+    ...overrides,
+  };
+}
+
+/**
 Alex's number on "Read twelve books": four of twelve, a little behind the pace.
 */
 export function goalTrack(overrides: Partial<GoalTrack> = {}): GoalTrack {
@@ -1618,6 +1698,17 @@ export function goalType(overrides: Partial<GoalType> = {}): GoalType {
     quickAddsMilli: [1000],
     drawings: ['bar', 'number'],
     canCatchUp: false,
+    ...overrides,
+  };
+}
+
+export function goalTypeField(overrides: Partial<GoalTypeField> = {}): GoalTypeField {
+  return {
+    key: 'account',
+    label: 'Account',
+    help: '',
+    kind: 'one',
+    isRequired: true,
     ...overrides,
   };
 }
@@ -1948,7 +2039,15 @@ export function mealToBuy(overrides: Partial<MealToBuy> = {}): MealToBuy {
 One thing to do ahead of a dinner.
 */
 export function mealPlanPrep(overrides: Partial<MealPlanPrep> = {}): MealPlanPrep {
-  return { id: 1, text: 'Start', doOn: '2026-12-14', canTick: true, ...overrides };
+  return {
+    id: 1,
+    text: 'Start',
+    doOn: '2026-12-14',
+    canTick: true,
+    // As the server sends it: only a ticked step can be taken back.
+    canUntick: overrides.doneAt !== undefined,
+    ...overrides,
+  };
 }
 
 /**
@@ -2129,4 +2228,98 @@ One of Seerr's users, not yet mapped to a person.
 */
 export function seerrUser(overrides: Partial<SeerrUser> = {}): SeerrUser {
   return { id: 11, name: 'Living room', ...overrides };
+}
+
+/**
+One light, on, in the kitchen, that anyone at the wall may switch.
+*/
+export function houseLight(overrides: Partial<HouseLight> = {}): HouseLight {
+  return {
+    id: 'light.kitchen_ceiling',
+    name: 'Ceiling',
+    room: 'Kitchen',
+    roomId: 'kitchen',
+    isOn: true,
+    needsPin: false,
+    ...overrides,
+  };
+}
+
+/**
+A scene anyone may run.
+*/
+export function houseScene(overrides: Partial<HouseScene> = {}): HouseScene {
+  return { id: 'scene.movie', name: 'Movie night', needsPin: false, ...overrides };
+}
+
+/**
+A speaker that is playing a track.
+*/
+export function houseSpeaker(overrides: Partial<HouseSpeaker> = {}): HouseSpeaker {
+  return {
+    id: 'media_player.living_room',
+    name: 'Living room speaker',
+    room: 'Living room',
+    isPlaying: true,
+    track: 'Jingle Bell Rock',
+    artist: 'Bobby Helms',
+    volume: 40,
+    needsPin: false,
+    ...overrides,
+  };
+}
+
+/**
+A door, locked, that asks for a parent's PIN.
+*/
+export function houseDoor(overrides: Partial<HouseDoor> = {}): HouseDoor {
+  return {
+    id: 'lock.front_door',
+    name: 'Front door',
+    isLocked: true,
+    needsPin: true,
+    ...overrides,
+  };
+}
+
+/**
+A connected house: one lit kitchen, one scene, one speaker, one door, the
+garage shut, the heat at 68, nothing waiting. Pass `isConnected: false` for
+a house with no Home Assistant, as the server sends it: empty lists.
+*/
+export function house(overrides: Partial<House> = {}): House {
+  return {
+    isConnected: true,
+    lights: [
+      houseLight(),
+      houseLight({ id: 'light.kitchen_island', name: 'Island', isOn: false }),
+      houseLight({
+        id: 'light.porch',
+        name: 'Porch',
+        room: 'Porch',
+        roomId: 'porch',
+        isOn: false,
+      }),
+    ],
+    scenes: [houseScene(), houseScene({ id: 'scene.bedtime', name: 'Bedtime', needsPin: true })],
+    speakers: [houseSpeaker()],
+    cameras: [{ id: 'camera.driveway', name: 'Driveway' }],
+    signals: {
+      doors: [houseDoor()],
+      garage: { id: 'cover.garage', isOpen: false, needsPin: true },
+      thermostat: {
+        id: 'climate.house',
+        current: 67,
+        target: 68,
+        min: 50,
+        max: 90,
+        needsPin: true,
+      },
+      lightsLeftOn: 0,
+    },
+    laundry: { isWasherWaiting: false, isDryerRunning: false },
+    bins: { areOut: false },
+    isMoreForParents: false,
+    ...overrides,
+  };
 }

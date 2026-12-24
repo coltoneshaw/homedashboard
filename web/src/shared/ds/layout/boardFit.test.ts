@@ -3,6 +3,10 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import {
+  claimRows,
+  mostRows,
+  packPlaces,
+  rowsShown,
   pagesOf,
   FIT_QUERY,
   hasHoles,
@@ -13,6 +17,7 @@ import {
   restRows,
   rowsFor,
 } from './boardFit';
+import { tileSpan } from './tileSize';
 import type { TileSize } from './tileSize';
 
 // Today as it starts in the afternoon: the day, dinner, the week's dinners,
@@ -32,6 +37,39 @@ describe('packRows', () => {
     ['nothing', [] as TileSize[], 6, 0],
   ])('%s takes the rows the grid packs it into', (_name, sizes, columns, rows) => {
     expect(packRows(sizes, columns)).toBe(rows);
+  });
+});
+
+describe('packPlaces on numbers no board should have', () => {
+  // Each once hung the tab: the loop looked for a place it could never find.
+  it.each([
+    ['a size that is not AxB', ['wide'] as unknown as TileSize[], 6, [{ row: 0, rows: 1, col: 0 }]],
+    ['no columns', ['2x1'], 0, [{ row: 0, rows: 1, col: 0 }]],
+    [
+      'NaN columns',
+      ['2x1', '1x1'],
+      NaN,
+      [
+        { row: 0, rows: 1, col: 0 },
+        { row: 1, rows: 1, col: 0 },
+      ],
+    ],
+    ['Infinity columns', ['2x1'], Infinity, [{ row: 0, rows: 1, col: 0 }]],
+    [
+      'a tile wider than the grid',
+      ['6x2', '1x1'],
+      4,
+      [
+        { row: 0, rows: 2, col: 0 },
+        { row: 2, rows: 1, col: 0 },
+      ],
+    ],
+    ['NaN across', [{ cols: NaN, rows: 2 }], 6, [{ row: 0, rows: 2, col: 0 }]],
+    ['NaN down', [{ cols: 2, rows: NaN }], 6, [{ row: 0, rows: 1, col: 0 }]],
+    ['no width', [{ cols: 0, rows: 1 }], 6, [{ row: 0, rows: 1, col: 0 }]],
+    ['Infinity down', [{ cols: 1, rows: Infinity }], 6, [{ row: 0, rows: 1, col: 0 }]],
+  ] as const)('%s still packs', (_name, sizes, columns, places) => {
+    expect(packPlaces(sizes, columns)).toEqual(places);
   });
 });
 
@@ -263,33 +301,246 @@ describe('the window a board fits into', () => {
   );
 });
 
+/**
+One-row tiles, one a row.
+*/
+function rowsOf(count: number) {
+  return Array.from({ length: count }, (_, row) => ({ row, rows: 1 }));
+}
+
 describe('the pages of a board that does not fit', () => {
   const room = { space: 640, columns: 4, gap: 12, unit: 188, cell: 300, least: 200 };
   it.each([
     {
       name: 'one row more than shows: two pages',
       rests: [0, 1, 2, 3],
-      height: 205,
-      total: 4,
+      places: rowsOf(4),
       pages: [0, 3],
     },
     {
       name: 'nine rows, three show: three pages',
       rests: [0, 1, 2, 3, 4, 5, 6, 7, 8],
-      height: 205,
-      total: 9,
+      places: rowsOf(9),
       pages: [0, 3, 6],
     },
-    // A tile on rows 3 and 4 would be cut by a page that starts at row 4: page 2 starts at row 3.
+    // A tile on rows 2 and 3 would be cut by a page that starts at row 3: page 2 starts at row 2.
     {
       name: 'a tall tile across the fold: page 2 starts with it',
       rests: [0, 1, 2, 4],
-      height: 205,
-      total: 5,
+      places: [
+        { row: 0, rows: 1 },
+        { row: 1, rows: 1 },
+        { row: 2, rows: 2 },
+        { row: 4, rows: 1 },
+      ],
       pages: [0, 2],
     },
-    { name: 'everything shows: one page', rests: [0], height: 205, total: 3, pages: [0] },
-  ])('$name', ({ rests, height, total, pages }) => {
-    expect(pagesOf(rests, height, room, total)).toEqual(pages);
+    // Rests on every row but a tile cut at row 1: page 2 may not jump to row 3.
+    {
+      name: 'never past the top of a tile not yet whole',
+      rests: [0, 1, 2, 3],
+      places: [
+        { row: 0, rows: 1 },
+        { row: 1, rows: 3 },
+        { row: 3, rows: 1 },
+      ],
+      pages: [0, 1],
+    },
+    { name: 'everything shows: one page', rests: [0], places: rowsOf(3), pages: [0] },
+  ])('$name', ({ rests, places, pages }) => {
+    expect(pagesOf(rests, 205, room, places)).toEqual(pages);
+  });
+});
+
+describe('the most rows a room shows', () => {
+  const at = { columns: 4, gap: 12, unit: 188, cell: 300, least: 200 };
+  // Rows may go a fifth under the floor (160px here) before one fewer shows.
+  it.each([
+    { name: '1280x800: three rows of 160 and their gaps fit 640', space: 640, rows: 3 },
+    { name: 'four just fit at a fifth under', space: 4 * 160 + 3 * 12, rows: 4 },
+    { name: 'a pixel short of four is three', space: 4 * 160 + 3 * 12 - 1, rows: 3 },
+    { name: 'a room for less than one row still shows one', space: 100, rows: 1 },
+  ])('$name', ({ space, rows }) => {
+    expect(mostRows({ ...at, space })).toBe(rows);
+  });
+});
+
+// A parent may arrange a board in any order. Whatever the order, every tile
+// is whole on some page: no page start ever leaves a tile cut on all of them.
+describe('every tile is whole on some page, in any arrangement', () => {
+  const rooms = {
+    '1280x800': { space: 640, columns: 4, gap: 12, unit: 188, cell: 300, least: 200 },
+    '1024x768': { space: 592, columns: 4, gap: 12, unit: 188, cell: 230, least: 200 },
+    '1440x900': { space: 740, columns: 4, gap: 12, unit: 188, cell: 330, least: 200 },
+  };
+  const arrangements: { name: string; sizes: TileSize[] }[] = [
+    {
+      name: 'a tall tile placed after a gap (Money, savings before spending)',
+      sizes: ['1x1', '1x1', '2x1', '2x2', '2x1', '2x2', '2x1', '1x1'],
+    },
+    { name: 'tall tiles out of step', sizes: ['2x2', '2x1', '2x2', '2x1', '2x2'] },
+    {
+      name: 'a three-row tile after a row of small ones',
+      sizes: ['1x1', '1x1', '1x1', '1x1', '2x3', '2x2'],
+    },
+    {
+      name: 'a tile whose row is far below the first page',
+      sizes: [...Array.from({ length: 10 }, (): TileSize => '2x1'), '2x3'],
+    },
+    { name: 'a whole-row tile under tall ones', sizes: ['2x2', '2x2', '4x1', '2x2', '1x1'] },
+  ];
+  const cases = arrangements.flatMap((arrangement) =>
+    Object.entries(rooms).map(([size, room]) => ({ ...arrangement, size, room })),
+  );
+  it.each(cases)('$name at $size', ({ sizes, room }) => {
+    const most = mostRows(room);
+    const shapes = sizes.map((size) => {
+      const [cols = 1, rows = 1] = size.split('x').map(Number);
+      return { cols, rows: Math.min(rows, most) };
+    });
+    const fit = rowsFor(room, shapes, 'fit');
+    const shown = fit.scrolls ? rowsShown(fit.height, room) : packRows(shapes, room.columns);
+    const pages = fit.scrolls
+      ? pagesOf(fit.rests, fit.height, room, packPlaces(shapes, room.columns))
+      : [0];
+    const cut = packPlaces(shapes, room.columns).filter((place) =>
+      pages.every((start) => !(start <= place.row && place.row + place.rows <= start + shown)),
+    );
+    expect(cut).toEqual([]);
+  });
+});
+
+describe('claimRows', () => {
+  // One column, two rows to a page.
+  const column = { space: 400, columns: 1, gap: 12, unit: 188, cell: 300, least: 190 };
+  // House as it ships: Lights, Speakers, Around, Scenes, Cameras.
+  const house = ['2x2', '2x2', '2x3', '2x1', '1x1'] as const;
+  const wall = { space: 1076, columns: 6, gap: 17, unit: 271, cell: 400, least: 288 };
+  const tablet = { space: 608, columns: 4, gap: 12, unit: 188, cell: 226, least: 200 };
+  it.each([
+    {
+      why: 'a board on one page with no free cell keeps every tile as it was',
+      room: wall,
+      wants: { 0: 3, 1: 3, 2: 3, 3: 3, 4: 3 },
+      most: 3,
+      claims: {},
+    },
+    {
+      why: "a board of pages keeps its tiles: the row under Lights is Around's, on the next page",
+      room: tablet,
+      wants: { 0: 3 },
+      most: 3,
+      claims: {},
+    },
+    {
+      why: 'a tile that wants nothing takes nothing',
+      room: tablet,
+      wants: {},
+      most: 3,
+      claims: {},
+    },
+  ])('$why', ({ room, wants, most, claims }) => {
+    expect(claimRows({ room, shapes: house, wants, rows: 'fit', most })).toEqual(claims);
+  });
+
+  it.each([
+    {
+      why: 'two tiles over free cells each take only the cells under them',
+      // Three columns: a 1x3, then two 1x1s beside it. Each 1x1 has two free
+      // cells under it. No tile moves for another, so no cell is under two
+      // tiles and no two claims ever want the same one.
+      shapes: ['1x3', '1x1', '1x1'] as const,
+      room: { space: 900, columns: 3, gap: 12, unit: 188, cell: 300, least: 200 },
+      wants: { 2: 2, 1: 2 },
+      claims: { 1: 2, 2: 2 },
+    },
+    {
+      why: 'a claim that would add a page is refused',
+      // One column, two rows to a page: four tiles fill two pages, and a row
+      // more for any is a third.
+      shapes: ['1x1', '1x1', '1x1', '1x1'] as const,
+      room: column,
+      wants: { 0: 1 },
+      claims: {},
+    },
+    {
+      why: 'never past the rows a page shows, free cell or not',
+      shapes: ['1x3', '1x1', '1x1'] as const,
+      room: { space: 900, columns: 2, gap: 12, unit: 188, cell: 300, least: 200 },
+      wants: { 2: 1 },
+      most: 1,
+      claims: {},
+    },
+    {
+      why: 'a tile takes the free cell under it',
+      shapes: ['1x3', '1x1', '1x1'] as const,
+      room: { space: 900, columns: 2, gap: 12, unit: 188, cell: 300, least: 200 },
+      wants: { 2: 1 },
+      claims: { 2: 1 },
+    },
+    {
+      why: "on one page no tile moves for another: the cell under the second is not the first one's",
+      shapes: ['1x3', '1x1', '1x1'] as const,
+      room: { space: 900, columns: 2, gap: 12, unit: 188, cell: 300, least: 200 },
+      wants: { 1: 1 },
+      claims: {},
+    },
+  ])('$why', ({ shapes, room, wants, most = 3, claims }) => {
+    expect(claimRows({ room, shapes, wants, rows: 'fit', most })).toEqual(claims);
+  });
+
+  // Today with a family of four at 1440x900, the laptop's window: five
+  // columns, two pages starting at rows 1 and 4. The person card in the last
+  // column (place 6) has a free cell under it, and taking it moves no tile,
+  // but page 2 would start a row later and every row would be shorter: refused.
+  it('Today at 1440x900 keeps its page starts: a claim that moves one is refused', () => {
+    const room = { space: 692, columns: 5, gap: 12, unit: 188, cell: 270, least: 200 };
+    const family: TileSize[] = [
+      '2x3',
+      '2x1',
+      '2x1',
+      '2x1',
+      ...Array.from({ length: 6 }, (): TileSize => '1x1'),
+      '4x1',
+    ];
+    expect(claimRows({ room, shapes: family, wants: { 6: 1 }, rows: 'fit', most: 3 })).toEqual({});
+  });
+
+  // Today as it ships, every tile asking for rows: the board packs as before,
+  // each tile where it was and every row as tall (the layout guard's /today).
+  it.each([
+    ['2560x1440', { space: 1076, columns: 6, gap: 17, unit: 271, cell: 400, least: 288 }],
+    ['1920x1080', { space: 800, columns: 6, gap: 13, unit: 203, cell: 300, least: 216 }],
+    ['1440x900', { space: 692, columns: 5, gap: 12, unit: 188, cell: 270, least: 200 }],
+  ])('Today at %s packs as before', (_, room) => {
+    const wants = Object.fromEntries(today.map((__, at) => [at, 3]));
+    const claims = claimRows({ room, shapes: today, wants, rows: 'fit', most: 3 });
+    const claimed = today.map((size, at) => {
+      const span = tileSpan(size);
+      return { cols: span.cols, rows: span.rows + (claims[at] ?? 0) };
+    });
+    const before = packPlaces(today, room.columns);
+    const after = packPlaces(claimed, room.columns);
+    for (const [at, place] of after.entries()) {
+      if (claims[at] === undefined) expect(place).toEqual(before[at]);
+    }
+    expect(rowsFor(room, claimed, 'fit').height).toBe(rowsFor(room, today, 'fit').height);
+  });
+
+  it('takes no more rows than it asks for', () => {
+    const room = { space: 900, columns: 2, gap: 12, unit: 188, cell: 300, least: 200 };
+    expect(
+      claimRows({ room, shapes: ['1x3', '1x1'], wants: { 1: 1 }, rows: 'fit', most: 3 }),
+    ).toEqual({ 1: 1 });
+  });
+
+  it('takes a free cell on a one-page board without adding a row', () => {
+    // Two columns: a 1x2 beside a 1x1 leaves the cell under the 1x1 free.
+    const room = { space: 900, columns: 2, gap: 12, unit: 188, cell: 300, least: 200 };
+    expect(
+      claimRows({ room, shapes: ['1x2', '1x1'], wants: { 1: 1 }, rows: 'fit', most: 3 }),
+    ).toEqual({
+      1: 1,
+    });
   });
 });

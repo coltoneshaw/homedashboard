@@ -110,7 +110,9 @@ function Smallest({ person, color, taps }: ViewProperties) {
   return (
     <>
       <Group gap="sm" align="baseline" wrap="nowrap">
-        <Title order={1}>{person.leftThisWeek === 0 ? 'All done' : person.leftThisWeek}</Title>
+        <Title order={1} isHeading={false}>
+          {person.leftThisWeek === 0 ? 'All done' : person.leftThisWeek}
+        </Title>
         {person.leftThisWeek === 0 ? null : <Text kind="strong">left this week</Text>}
       </Group>
       {person.leftToday > 0 ? <Text size="sm">{`${person.leftToday} left today`}</Text> : null}
@@ -299,6 +301,7 @@ const made: ChorePerson = {
       sortOrder: 1,
       due: 'today',
       isDone: true,
+      canUntick: false,
       weekDone: [true, true, false, false, false, false, false],
     },
     {
@@ -311,6 +314,7 @@ const made: ChorePerson = {
       sortOrder: 2,
       due: 'today',
       isDone: false,
+      canUntick: false,
       weekDone: [true, false, false, false, false, false, false],
     },
     {
@@ -323,6 +327,7 @@ const made: ChorePerson = {
       sortOrder: 3,
       due: 'today',
       isDone: false,
+      canUntick: false,
       weekDone: [true, false, false, false, false, false, false],
     },
     {
@@ -335,6 +340,7 @@ const made: ChorePerson = {
       sortOrder: 4,
       due: 'month',
       isDone: false,
+      canUntick: false,
     },
   ],
 };
@@ -350,6 +356,7 @@ const madeGrabs: ChoreItem[] = [
     sortOrder: 5,
     due: 'today',
     isDone: false,
+    canUntick: false,
   },
 ];
 

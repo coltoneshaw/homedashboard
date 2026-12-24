@@ -74,6 +74,11 @@ type Module struct {
 	// Core modules are always on: without them there is no wall to come
 	// back to, or no way to switch anything back on.
 	Core bool
+	// StartsOff says the module is off until a parent switches it on: a
+	// module nobody has switched is otherwise on. It is for a module that
+	// speaks or reaches out and must not begin by surprise. A switch a parent
+	// has set, either way, is the answer. A core module cannot start off.
+	StartsOff bool
 	// DevOnly is a module for the people building the app: GET /modules
 	// lists it only when the server runs as a dev build (version "dev"), and
 	// the frontend leaves it out of a release build.
@@ -381,7 +386,11 @@ func New(deps home.Deps) *Registry {
 		},
 		{
 			ID: "fitness", Name: "Fitness", About: "Each parent's training week and whether they are on pace.",
+			// Open: each parent's training is a thing of its own, closed by default,
+			// so a reader not shown it gets the page and the quiet tile only.
+			Pages:    []Page{{Path: "/fitness"}},
 			Services: []any{fitness.New(deps.For("fitness"))},
+			Widgets:  open("fitness.done", "fitness.week", "fitness.log", "fitness.people", "fitness.lifts"),
 		},
 		{
 			ID: "money", Name: "Money", About: "The budget as shares, and what is waiting for a yes.",
@@ -390,7 +399,7 @@ func New(deps home.Deps) *Registry {
 			// on the page or on that screen decides.
 			Pages:    []Page{{Path: "/money", Closed: true, KidName: "A child's own Money screen"}},
 			Services: []any{money.New(deps.For("money"))},
-			Widgets:  append(seenOn("/money", "money.used", "money.days", "money.budget", "money.spending", "money.went", "money.savings", "money.year", "money.waiting", "money.coming"), open("money.kidGoal", "money.kidSpending", "money.kidStreak", "money.kidDays", "money.kidClimb", "money.kidKept", "money.kidFamily", "money.kidBuys", "money.kidLast")...),
+			Widgets:  append(seenOn("/money", "money.used", "money.days", "money.budget", "money.spending", "money.went", "money.savings", "money.flow", "money.year", "money.waiting", "money.coming"), open("money.kidGoal", "money.kidSpending", "money.kidStreak", "money.kidDays", "money.kidClimb", "money.kidKept", "money.kidFamily", "money.kidBuys", "money.kidLast")...),
 		},
 		{
 			ID: "me", Name: "People", About: "Each person's own page and to-dos.", Core: true,
@@ -440,7 +449,7 @@ func Of(deps home.Deps, list []Module) *Registry {
 	r.connect()
 	for m := range list {
 		for _, w := range list[m].Widgets {
-			by := seenBy{everyone: w.Seen == ""}
+			by := seenBy{everyone: w.Seen == "", of: list[m]}
 			for o := range list {
 				owner := &list[o]
 				if i := slices.IndexFunc(owner.Pages, func(p Page) bool { return p.Path == w.Seen }); i >= 0 {
@@ -459,9 +468,19 @@ func Of(deps home.Deps, list []Module) *Registry {
 // or whoever may open one page. A zero page with everyone false is the
 // parents alone.
 type seenBy struct {
+	// of is the module that lists the widget; module is the one whose page
+	// the widget is tied to.
+	of       Module
 	everyone bool
 	module   Module
 	page     Page
+}
+
+// ModuleOf is the module that lists a widget, and false for a widget no
+// module lists.
+func (r *Registry) ModuleOf(widget string) (Module, bool) {
+	by, ok := r.widgets[widget]
+	return by.of, ok
 }
 
 // SeesWidget says whether a viewer may see a tile of this widget on a board
@@ -567,9 +586,12 @@ func (r *Registry) WidgetsFor(sight kit.Sight, listed func(*Module) bool) []stri
 // connect reads what each service offers and puts it where the shared
 // screens and the bus look for it.
 func (r *Registry) connect() {
-	src := home.Sources{TodoModule: map[string]string{}}
+	src := home.Sources{TodoModule: map[string]string{}, StartsOff: map[string]bool{}}
 	for i := range r.list {
 		m := &r.list[i]
+		if m.StartsOff && !m.Core {
+			src.StartsOff[m.ID] = true
+		}
 		g := r.gateOf(m)
 		for _, svc := range m.Services {
 			if v, ok := svc.(home.TodoSource); ok {
@@ -606,6 +628,9 @@ func (r *Registry) connect() {
 			if v, ok := svc.(home.YearSource); ok {
 				src.Year = g.year(v)
 			}
+			if v, ok := svc.(home.QuietHours); ok {
+				src.Quiet = g.quiet(v)
+			}
 			if v, ok := svc.(home.Visibles); ok {
 				src.Visibles = append(src.Visibles, home.ModuleThings{Module: m.ID, Source: g.things(v)})
 			}
@@ -615,6 +640,11 @@ func (r *Registry) connect() {
 					declared[i].Module = m.ID
 					src.Integrations = append(src.Integrations, declared[i])
 				}
+			}
+			if v, ok := svc.(home.IntegrationWatcher); ok {
+				// Not behind the module's switch: a disconnect must be heard
+				// whether the module is on or not.
+				src.Watchers = append(src.Watchers, home.ModuleWatcher{Module: m.ID, Watcher: v})
 			}
 			if v, ok := svc.(home.GoalOfferer); ok {
 				offered := v.GoalOffers()
@@ -651,7 +681,7 @@ func (r *Registry) Find(id string) (Module, bool) {
 }
 
 // Enabled says whether a module is on. A core module always is, and so is
-// one nobody has switched. A module that is not in the list is not on.
+// one nobody has switched unless it StartsOff. A module that is not in the list is not on.
 func (r *Registry) Enabled(ctx context.Context, id string) (bool, error) {
 	m, ok := r.Find(id)
 	if !ok {
@@ -660,7 +690,7 @@ func (r *Registry) Enabled(ctx context.Context, id string) (bool, error) {
 	if m.Core {
 		return true, nil
 	}
-	switches, err := r.deps.DB.ModuleSwitches(ctx)
+	switches, err := home.Switches(ctx, r.deps)
 	if err != nil {
 		return false, fmt.Errorf("modules: read switches: %w", err)
 	}

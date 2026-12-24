@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import {
   apiToken,
   apiTokenCreated,
@@ -240,6 +240,9 @@ function expectJsonSafe(value: unknown, path: string): void {
 function byName(a: string, b: string): number {
   return a.localeCompare(b);
 }
+
+// moduleList names every widget the app's modules bring; the app is not loaded here.
+vi.mock('@/app/modules', () => ({ modules: [] }));
 
 describe('wire fixtures', () => {
   it.each(Object.entries(builders))('%s builds a fresh, JSON-safe value each call', (_, build) => {

@@ -7,6 +7,7 @@ import {
   IconUsers,
 } from '@tabler/icons-react';
 import { useState } from 'react';
+import type { ReactNode } from 'react';
 import type { VisibleThing } from '@/lib/wire';
 import { useFamily, useRegistry } from '@/shared/board';
 import type { FamilyPerson } from '@/shared/board';
@@ -41,6 +42,28 @@ function answerOf({ audience, personIds }: Audience): Answer {
 function audienceOf({ isEveryone, personIds }: Answer): Audience {
   if (isEveryone) return { audience: 'everyone', personIds: [] };
   return { audience: personIds.length > 0 ? 'people' : 'parents', personIds: [...personIds] };
+}
+
+/**
+The thing whose lock holds this one, as the server says: its own rule is
+locked, or the thing it names in `inheritedFrom` has a locked rule. The server
+names the lock there even when the line has a rule of its own under it.
+*/
+function lockOf(thing: VisibleThing, from: VisibleThing | undefined): VisibleThing | undefined {
+  if (thing.rule?.isLocked === true) return thing;
+  return from?.rule?.isLocked === true ? from : undefined;
+}
+
+/**
+The few words beside a line about where its answer comes from.
+*/
+function noteOf(
+  thing: VisibleThing,
+  from: VisibleThing | undefined,
+  lock: VisibleThing | undefined,
+): string | undefined {
+  if (lock) return lock === thing ? 'Locked to parents' : `Locked by ${lock.name}`;
+  return thing.inheritedFrom ? `From ${from?.name ?? thing.inheritedFrom}` : undefined;
 }
 
 interface MarkProperties {
@@ -126,9 +149,21 @@ export function VisibilityAdmin() {
   ];
 
   const edited = things.filter((thing) => editing?.ids.includes(thing.id));
+  // A refused change can leave the line locked after the refetch: then nothing here may change it.
+  const isLocked = edited.some(
+    (thing) =>
+      lockOf(
+        thing,
+        things.find((each) => each.id === thing.inheritedFrom),
+      ) !== undefined,
+  );
   const close = () => {
     set.reset();
     setEditing(undefined);
+  };
+  const edit = (ids: readonly string[], answer: Answer) => {
+    set.reset();
+    setEditing({ ids, answer });
   };
 
   const branch = (thing: VisibleThing, depth: number) => {
@@ -136,6 +171,36 @@ export function VisibilityAdmin() {
     const isOpen = open.includes(thing.id);
     const seen = thing.effective;
     const from = things.find((each) => each.id === thing.inheritedFrom);
+    // Kept for the parents for good, by its own rule or by what it is in: the server refuses anything else, so no control is drawn.
+    const lock = lockOf(thing, from);
+    const note = noteOf(thing, from, lock);
+    let control: ReactNode = null;
+    if (!lock && isPicking) {
+      control = (
+        <Checkbox
+          aria-label={`Pick ${thing.name}`}
+          checked={picked.includes(thing.id)}
+          onChange={(event) => {
+            setPicked(
+              event.currentTarget.checked
+                ? [...picked, thing.id]
+                : picked.filter((id) => id !== thing.id),
+            );
+          }}
+        />
+      );
+    } else if (!lock) {
+      control = (
+        <IconButton
+          kind="soft"
+          icon={IconPencil}
+          label={`Change who sees ${thing.name}`}
+          onClick={() => {
+            edit([thing.id], answerOf(seen));
+          }}
+        />
+      );
+    }
     return (
       <Stack key={thing.id} gap={0} role="treeitem" aria-label={thing.name} aria-expanded={isOpen}>
         <Group justify="space-between" gap="sm" wrap="nowrap" pl={depth === 0 ? 0 : 'lg'}>
@@ -160,34 +225,13 @@ export function VisibilityAdmin() {
             ) : null}
           </Group>
           <Group gap="sm" wrap="nowrap">
-            {thing.inheritedFrom ? (
+            {note ? (
               <Text size="sm" tone="quiet">
-                {`From ${from?.name ?? thing.inheritedFrom}`}
+                {note}
               </Text>
             ) : null}
             <Mark seen={seen} kids={kids} />
-            {isPicking ? (
-              <Checkbox
-                aria-label={`Pick ${thing.name}`}
-                checked={picked.includes(thing.id)}
-                onChange={(event) => {
-                  setPicked(
-                    event.currentTarget.checked
-                      ? [...picked, thing.id]
-                      : picked.filter((id) => id !== thing.id),
-                  );
-                }}
-              />
-            ) : (
-              <IconButton
-                kind="soft"
-                icon={IconPencil}
-                label={`Change who sees ${thing.name}`}
-                onClick={() => {
-                  setEditing({ ids: [thing.id], answer: answerOf(seen) });
-                }}
-              />
-            )}
+            {control}
           </Group>
         </Group>
         {isOpen ? (
@@ -219,7 +263,7 @@ export function VisibilityAdmin() {
               kind="primary"
               disabled={picked.length === 0}
               onClick={() => {
-                setEditing({ ids: picked, answer: { isEveryone: false, personIds: [] } });
+                edit(picked, { isEveryone: false, personIds: [] });
               }}
             >
               {`Edit the ${picked.length} picked`}
@@ -270,7 +314,7 @@ export function VisibilityAdmin() {
         )}
       </QueryState>
       <Dialog
-        opened={editing !== undefined}
+        opened={editing !== undefined && !isLocked}
         onClose={close}
         title={
           edited.length === 1

@@ -44,7 +44,9 @@ export function RewardTile({
       <Stack gap="sm" h="100%" justify="space-between">
         <Stack gap="xs">
           <Group justify="space-between" wrap="nowrap" align="flex-start">
-            <Title order={4}>{title}</Title>
+            <Title order={4} isHeading={false}>
+              {title}
+            </Title>
             <Badge tone="family">{`${cost} ★`}</Badge>
           </Group>
           {detail ? (

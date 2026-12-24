@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 import type { MadeBoard } from '@/lib/wire';
 import { refuse, renderUi, stubApi } from '@/test/renderUi';
-import { session } from '@/test/wireFixtures';
+import { moduleList, session } from '@/test/wireFixtures';
 import { Screen } from './Screen';
 
 const made = (count: number): MadeBoard[] =>
@@ -16,7 +16,7 @@ const made = (count: number): MadeBoard[] =>
 function draw(who: ReturnType<typeof session>, boards: MadeBoard[], sent: unknown[] = []) {
   stubApi({
     'GET /session': () => who,
-    'GET /modules': () => ({ modules: [] }),
+    'GET /modules': () => moduleList(),
     'GET /made-boards': () => ({ boards }),
     'POST /made-boards': ({ body }) => {
       sent.push(body);
@@ -85,7 +85,7 @@ describe('the dock and the boards a parent made', () => {
     draw(session({ kind: 'device', canAdmin: false }), made(1));
     await openMore();
     await user.click(await screen.findByRole('button', { name: /New board/ }));
-    expect(await screen.findByRole('dialog', { name: /PIN, to make a board/ })).toBeInTheDocument();
+    expect(await screen.findByRole('dialog', { name: "Parent's PIN" })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Make the board' })).not.toBeInTheDocument();
   });
 
@@ -93,10 +93,10 @@ describe('the dock and the boards a parent made', () => {
     const user = userEvent.setup();
     stubApi({
       'GET /session': () => parentSession,
-      'GET /modules': () => ({ modules: [] }),
+      'GET /modules': () => moduleList(),
       'GET /made-boards': () => ({ boards: made(1) }),
       'POST /made-boards': () =>
-        refuse(409, 'There is already a board with that name. Try another'),
+        refuse(409, 'Too many boards have a name like that. Pick a different name.'),
     });
     renderUi(
       <Screen active="/today" header={<h1>Today</h1>}>
@@ -109,7 +109,7 @@ describe('the dock and the boards a parent made', () => {
     await user.type(await screen.findByRole('textbox', { name: /Name/ }), 'Board 0');
     await user.click(screen.getByRole('button', { name: 'Make the board' }));
     expect(
-      await screen.findByText('There is already a board with that name. Try another'),
+      await screen.findByText('Too many boards have a name like that. Pick a different name.'),
     ).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Cancel' }));
     await openMore();

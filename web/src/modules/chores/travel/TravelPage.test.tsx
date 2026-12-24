@@ -7,7 +7,14 @@ import { holdWrites } from '@/test/holdWrites';
 import { renderModule } from '@/test/renderModule';
 import { refuse } from '@/test/stubApi';
 import type { Stubs } from '@/test/stubApi';
-import { choreJob, choreJobs, choreTrip, choreTripJob, choreTrips } from '@/test/wireFixtures';
+import {
+  choreJob,
+  choreJobs,
+  choreTrip,
+  choreTripJob,
+  choreTrips,
+  moduleList,
+} from '@/test/wireFixtures';
 import { choresModule } from '../module';
 
 interface Sent {
@@ -212,18 +219,19 @@ describe('TravelPage', () => {
 
 function modulesSaid(pages: string[]): Stubs {
   return {
-    'GET /modules': () => ({
-      modules: [
-        {
-          id: 'chores',
-          name: 'Chores',
-          about: 'Jobs, stars and what is up for grabs.',
-          isEnabled: true,
-          isCore: false,
-          pages,
-        },
-      ],
-    }),
+    'GET /modules': () =>
+      moduleList({
+        modules: [
+          {
+            id: 'chores',
+            name: 'Chores',
+            about: 'Jobs, stars and what is up for grabs.',
+            isEnabled: true,
+            isCore: false,
+            pages,
+          },
+        ],
+      }),
   };
 }
 
@@ -270,4 +278,33 @@ describe('the way to Travel from Chores', () => {
     expect(screen.queryByText('Could not load the trips')).toBeNull();
     expect(asked).toEqual([]);
   });
+
+  it.each([
+    ['a kid', { who: 'kid', personId: 3 }],
+    ['the bare wall', { who: 'wall' }],
+  ] as const)(
+    '%s who is not given the page draws no strip and asks for no week',
+    async (_name, reader) => {
+      const asked: string[] = [];
+      renderModule(choresModule, {
+        at: '/chores/travel',
+        ...reader,
+        api: {
+          ...choresStubs(),
+          ...modulesSaid(['/chores']),
+          'GET /chores/trips/week': () => {
+            asked.push('week');
+            return refuse(403, 'Only a parent may read trips.');
+          },
+        },
+      });
+      // The registry has no route for them, so nothing of the page is drawn and nothing is asked.
+      await waitFor(() => {
+        expect(screen.queryByRole('heading', { name: 'Travel' })).toBeNull();
+      });
+      expect(screen.queryByText('Week by week')).toBeNull();
+      expect(screen.queryByText('Could not load the week')).toBeNull();
+      expect(asked).toEqual([]);
+    },
+  );
 });

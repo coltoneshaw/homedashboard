@@ -8,6 +8,7 @@ import { Button } from '../base/Button';
 import { Panel } from '../base/Panel';
 import { Text } from '../base/Text';
 import { pick } from '../internal/pick';
+import press from '../internal/press.module.css';
 import { Notice } from '../layout/Notice';
 import { Sheet } from '../layout/Sheet';
 import { Tile } from '../layout/Tile';
@@ -56,7 +57,15 @@ interface SheetMeal {
   /**
   How many it is cooked for, and a way to change it.
   */
-  servings?: { value: number; onChange: (value: number) => void };
+  servings?: {
+    value: number;
+    onChange: (value: number) => void;
+    /**
+    Given when the number differs from the day's: keeps it for this dinner.
+    */
+    onSave?: () => void;
+    isSaving?: boolean;
+  };
   /**
   Things to do ahead of the dinner. `onToggle` ticks one; `who` says who does
   it, with a button to change that for someone who may.
@@ -65,6 +74,7 @@ interface SheetMeal {
     note: string;
     isDone: boolean;
     onToggle?: (isDone: boolean) => void;
+    isLocked?: boolean;
     who?: { words: string; onChange?: () => void };
   }[];
   /**
@@ -177,13 +187,20 @@ export function MealSheet({ meal, onClose }: MealSheetProperties) {
                   ))}
                 </Group>
                 {(meal.ahead ?? []).length > 0 ? (
-                  <Stack gap="xs" align="flex-start">
+                  <Stack gap={0} align="flex-start">
+                    {/* Each row is as tall as a finger, so a pill's hit area stays inside its own row. */}
                     {(meal.ahead ?? []).map((entry) => (
-                      <Group key={entry.note} gap="xs" align="center">
+                      <Group
+                        key={entry.note}
+                        gap="xs"
+                        align="center"
+                        className={pick(press, 'press')}
+                      >
                         <AheadPill
                           note={entry.note}
                           isDone={entry.isDone}
                           {...(entry.onToggle && { onToggle: entry.onToggle })}
+                          {...(entry.isLocked && { isLocked: true })}
                         />
                         {entry.who ? (
                           entry.who.onChange ? (
@@ -226,6 +243,16 @@ export function MealSheet({ meal, onClose }: MealSheetProperties) {
                         meal.servings?.onChange(meal.servings.value + 1);
                       }}
                     />
+                    {meal.servings.onSave ? (
+                      <Button
+                        kind="quiet"
+                        size="compact-sm"
+                        disabled={meal.servings.isSaving === true}
+                        onClick={meal.servings.onSave}
+                      >
+                        Save for this dinner
+                      </Button>
+                    ) : null}
                   </Group>
                 ) : null}
                 {meal.editUrl ? (

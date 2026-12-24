@@ -141,8 +141,12 @@ function StarBankView({ bank, shop, board, people, timezone, size }: BankViewPro
       <Box className={pick(classes, 'column')}>
         <Stack gap="xs">
           <Group gap="sm" align="baseline" wrap="wrap">
-            <Title order={1}>{bank.balance}</Title>
-            <Title order={3}>{bank.balance === 1 ? 'star in the bank' : 'stars in the bank'}</Title>
+            <Title order={1} isHeading={false}>
+              {bank.balance}
+            </Title>
+            <Title order={3} isHeading={false}>
+              {bank.balance === 1 ? 'star in the bank' : 'stars in the bank'}
+            </Title>
           </Group>
           <Text kind="strong">{weekWords(bank)}</Text>
         </Stack>

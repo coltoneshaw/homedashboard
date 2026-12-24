@@ -8,7 +8,7 @@ import (
 	"github.com/coltoneshaw/homedashboard/internal/seed"
 )
 
-// seedJobs are the sample family's jobs: each person's own, then three that
+// seedJobs are the family's jobs: each person's own, then three that
 // are up for grabs.
 func seedJobs(env *seed.Env) []job {
 	own := func(who, title, cadence string, stars, part int) job {
@@ -42,13 +42,46 @@ func seedJobs(env *seed.Env) []job {
 	}
 }
 
-// Seed writes the sample jobs for make seed.
+// seedTrips are Jo's two trips: one that ends this week, Friday to Sunday,
+// with her counters handed to Alex and her sheets left, and one three weeks
+// ago, so the year already has a line. Days are from the seed's Monday, so a
+// trip always falls in the week the seed was run.
+func seedTrips(env *seed.Env, made map[string]int64) []trip {
+	jo, alex := env.P("Jo"), env.P("Alex")
+	counters, sheets := made["Jo/Wipe the kitchen counters"], made["Jo/Change the sheets"]
+	return []trip{
+		{
+			PersonID: &jo, Title: "Lake house", FirstDay: env.Day(4), LastDay: env.Day(6), CreatedByID: &jo,
+			Jobs: []tripJob{{JobID: counters, StandInID: &alex}, {JobID: sheets}},
+		},
+		{
+			PersonID: &jo, Title: "Visiting family", FirstDay: env.Day(-21), LastDay: env.Day(-19), CreatedByID: &jo,
+			Jobs: []tripJob{{JobID: counters, StandInID: &alex}},
+		},
+	}
+}
+
+// Seed writes the sample jobs and trips for make seed.
 func (s *Service) Seed(ctx context.Context, env *seed.Env) error {
 	at := env.Clock.Now()
 	jobs := seedJobs(env)
+	names := map[int64]string{}
+	for _, p := range []string{"Alex", "Jo", "Fi", "Wren"} {
+		names[env.P(p)] = p
+	}
+	made := map[string]int64{}
 	for i := range jobs {
-		if _, err := createJob(ctx, env.DB, jobs[i], at); err != nil {
+		j, err := createJob(ctx, env.DB, jobs[i], at)
+		if err != nil {
 			return fmt.Errorf("chores: seed: %w", err)
+		}
+		if j.PersonID != nil {
+			made[names[*j.PersonID]+"/"+j.Title] = j.ID
+		}
+	}
+	for _, t := range seedTrips(env, made) {
+		if _, err := insertTrip(ctx, env.DB, t, at); err != nil {
+			return fmt.Errorf("chores: seed: trip: %w", err)
 		}
 	}
 	return nil

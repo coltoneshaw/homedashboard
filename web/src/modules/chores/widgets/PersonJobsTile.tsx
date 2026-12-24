@@ -60,7 +60,7 @@ function Head({
     <Group justify="space-between" wrap="nowrap" gap="sm" miw={0}>
       <Group gap="sm" wrap="nowrap" miw={0}>
         <PersonAvatar name={name} color={color} />
-        <Title order={3}>
+        <Title order={2} size="h3">
           {href === undefined ? (
             name
           ) : (
@@ -88,7 +88,7 @@ function Glance({ person, onMore }: { person: ChorePerson; onMore?: () => void }
     <>
       <Stack gap="xs" justify="center">
         <Group gap="xs" align="baseline" wrap="wrap">
-          <Title order={1}>{`${person.doneSoFar} of ${person.dueSoFar}`}</Title>
+          <Title order={1} isHeading={false}>{`${person.doneSoFar} of ${person.dueSoFar}`}</Title>
           <Text kind="strong">done</Text>
         </Group>
         <Progress value={percent} aria-label="Jobs done so far" />
@@ -303,6 +303,7 @@ const made: ChorePerson = {
       sortOrder: 1,
       due: 'today',
       isDone: true,
+      canUntick: false,
     },
     {
       id: 2,
@@ -314,6 +315,7 @@ const made: ChorePerson = {
       sortOrder: 2,
       due: 'today',
       isDone: false,
+      canUntick: false,
     },
   ],
 };

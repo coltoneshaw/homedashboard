@@ -29,6 +29,9 @@ const (
 	eventPrepUnticked = "meals.prep.unticked"
 	prepDoneMessage   = "That step is done. Take the tick back first."
 	prepPersonMessage = "That person is not someone in the family."
+	// untickMessage is the refusal for a reader who sees a ticked step but may
+	// not take the tick back.
+	untickMessage = "Only who ticked it can take that back."
 )
 
 // prepRow is one row of meal_prep_steps with its day. Person is who it is for:
@@ -113,7 +116,10 @@ func dropOpenPrep(ctx context.Context, q store.Querier, planID int64) error {
 
 // toWirePrep draws a step for a plan day.
 func toWirePrep(ctx context.Context, r *prepRow) wire.MealPlanPrep {
-	out := wire.MealPlanPrep{ID: r.ID, Text: r.Text, DoOn: r.DoOn.String(), CanTick: canTick(ctx, r.Person)}
+	out := wire.MealPlanPrep{
+		ID: r.ID, Text: r.Text, DoOn: r.DoOn.String(), CanTick: canTick(ctx, r.Person),
+		CanUntick: mayUntick(ctx, auth.From(ctx), r),
+	}
 	if r.AtTime != nil {
 		out.AtTime = *r.AtTime
 	}
@@ -210,6 +216,21 @@ func canTick(ctx context.Context, person int64) bool {
 	return kit.ActFor(ctx, person) == nil
 }
 
+// mayUntick says whether the reader may take back the tick of this step: it
+// must be ticked, the reader must be one who may act for its person (canTick),
+// and a step nobody has is taken back only by the one who ticked it or a
+// parent. The route and the plan's canUntick both ask it, so they agree. A
+// locked screen is not part of it (the platform answers 423).
+func mayUntick(ctx context.Context, by auth.Principal, r *prepRow) bool {
+	if r.DoneAt == nil || !canTick(ctx, r.Person) {
+		return false
+	}
+	if r.Person == 0 && by.Role == auth.RoleKid && (r.DoneBy == nil || *r.DoneBy != by.PersonID) {
+		return false
+	}
+	return true
+}
+
 // SetDone ticks a step or takes the tick back. The same rule as the other
 // sources: somebody has to be signed in (a bare wall is asked "which of
 // you?"), a kid ticks only their own steps, a parent anyone's, and a step
@@ -227,18 +248,18 @@ func (s *Service) SetDone(ctx context.Context, id string, on dates.Date, done bo
 	if err != nil {
 		return home.TodoChange{}, err
 	}
-	if !canTick(ctx, r.Person) {
+	if !done && r.DoneAt != nil {
+		// The reader can see the step; taking the tick back is not theirs.
+		if !mayUntick(ctx, by, &r) {
+			return home.TodoChange{}, kit.Forbidden(untickMessage)
+		}
+	} else if !canTick(ctx, r.Person) {
 		// The reader can see the step; it is not theirs. The house's words
 		// for that, naming no one.
-		return home.TodoChange{}, huma.Error403Forbidden(kit.NotYours)
+		return home.TodoChange{}, kit.Forbidden(kit.NotYours)
 	}
 	if forID != 0 && r.Person != 0 && forID != r.Person {
 		return home.TodoChange{}, kit.Invalid(kit.NotYours)
-	}
-	// A step nobody has is the family's: anyone may tick it, but only the one
-	// who ticked it, or a parent, takes the tick back.
-	if !done && r.Person == 0 && r.DoneAt != nil && by.Role == auth.RoleKid && (r.DoneBy == nil || *r.DoneBy != by.PersonID) {
-		return home.TodoChange{}, home.ErrForbidden
 	}
 	at := s.deps.Clock.Now()
 	changed := false

@@ -281,7 +281,7 @@ A **revision** is one dated edit to the definition, written once and never chang
 - **"Change what kind of goal this is"** is the one action for a replacement. The parent fills the form again, starting from the old goal. One transaction closes the old goal with the outcome `replaced` and makes the new one in the same container with the same people, `continues_goal_id` pointing back and `continues_kind` `replacement`. No entry is copied. The old goal stays readable.
 - **What can never be edited:** which series a goal belongs to.
 
-**Series.** A goal and the earlier goals it repeats or replaced form a series, read by following `continues_goal_id`. The id of the first goal in it is the **series id**. A tile and the goal's visibility thing are keyed by the series id, so both follow a repeat or a replacement with nothing rewritten. No column stores the series id; with at most one live continuation per goal the chain is a short walk.
+**Series.** A goal and the earlier goals it repeats or replaced form a series, a row of `goal_series` that every goal names in `series_id`. Its id is the **series id**; for a series that began before the table, it is the first goal's id, and a series made since has an id of its own, never read as a goal's. A tile and the goal's visibility thing are keyed by the series id, so both follow a repeat or a replacement with nothing rewritten. The row holds the series' container, and `goals (series_id, container_id)` is a foreign key to it, so the schema refuses a series in two containers and a move is one update of the row.
 
 ## 10. Skips
 
@@ -358,7 +358,10 @@ For a goal that is one stretch of time by design: "read 12 books in 2027", then 
 | The streak | Counts on from the old goal's, unless "Start the streak again" is ticked, which sets `streak_from_on` |
 | A source | A new `goal_sources` row with the same offer and the same picks, reading from the new goal's first day |
 | The tile and who sees it | The same: both are keyed by the series |
+| The container | The series' container: a series lives in one container |
 | The old goal | Stays as it is and is closed by a parent with its real outcome |
+
+A series lives in one container. Its one thing in the visibility tree has one place, and the person log and Admin judge a series' lines by that place, so a move of any goal in a series moves the whole series, in the same transaction, and says so once in the log. A repeat is made in the series' container.
 
 It is refused when the goal already has a live repeat, and for a goal with no end date, which simply runs on. A repeat made by mistake is deleted while it has no entries.
 
@@ -901,7 +904,7 @@ Every test starts with `t.Parallel()`.
 |---|---|
 | Status, percent, streak, best streak, the record of windows, the ask, "last time" | The kernel, from entries, steps, revisions and skips, on every read |
 | A container's roll-up | The kernel's `score.Count`, which answers a `score.Rollup`, over the facts of the tracks the reader may see |
-| The series id | A walk of `continues_goal_id` |
+| The series id | `goals.series_id`, a row of `goal_series` |
 | Whether a container is put away because one above it is | A walk up, at most three steps |
 | "Possible duplicate" | Worked out when the opened goal is read |
 | "Not connected" | The platform's state for the integration |
@@ -929,7 +932,7 @@ These were not settled by the sources. Each is recorded in [10-decisions.md](10-
 | 12 | `goal_people.person_id` refuses the delete of a person on a goal | The store answers `ErrReferenced`. |
 | 13 | Time away in the same table as a skip (`goal_skips.goal_id` empty) | One table, kind `away`; "Time away" writes it (P5.5). |
 | 14 | The `paused` skip | `goal_skips.kind` tells it from a parent's. A window it covers whole reads "Skipped" like any other; the goal's list of skips says why. |
-| 15 | The series id is not a column | Derived by a walk. If reads show the walk costs too much, a later migration adds it. |
+| 15 | The series is a row | `goal_series` holds the id and the container; `goals.series_id` names it. It began as a walk of `continues_goal_id`. |
 | 16 | `goals.until_on`, `goals.due_precision`, `goal_steps.amount_milli` and `goal_steps.chooser_id` | Struck from `00029` (section 14), because nothing writes or reads them. No other document of the set names them. |
 
 Not verified on the working tree:

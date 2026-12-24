@@ -1,6 +1,6 @@
 import { Stack } from '@mantine/core';
 import { Link } from 'react-router';
-import { useFamily, useNow, WidgetTile } from '@/shared/board';
+import { useCanOpen, useFamily, useNow, WidgetTile } from '@/shared/board';
 import { Text, TextLink, Title } from '@/shared/ds';
 import { QueryState } from '@/shared/ui/QueryState';
 import { daySpan } from '@/lib/dates';
@@ -14,6 +14,7 @@ export function TravelTile() {
   const { today } = useNow();
   const trips = useChoreTrips(today);
   const { people } = useFamily();
+  const canOpen = useCanOpen('/chores/travel');
   return (
     <WidgetTile label="Travel" owner="family">
       <QueryState query={trips} errorTitle="Could not load the trips">
@@ -29,14 +30,18 @@ export function TravelTile() {
                 <Text tone="quiet">No trips coming up</Text>
               ) : (
                 <>
-                  <Title order={3}>{next.title ? `${who}, ${next.title}` : who}</Title>
+                  <Title order={3} isHeading={false}>
+                    {next.title ? `${who}, ${next.title}` : who}
+                  </Title>
                   <Text>{daySpan(next.firstDay, next.lastDay)}</Text>
                   <Text tone="quiet">{whenWords(next, today)}</Text>
                 </>
               )}
-              <TextLink component={Link} to="/chores/travel">
-                All trips
-              </TextLink>
+              {canOpen ? (
+                <TextLink component={Link} to="/chores/travel">
+                  All trips
+                </TextLink>
+              ) : null}
             </Stack>
           );
         }}
@@ -52,7 +57,9 @@ export function TravelPreview() {
   return (
     <WidgetTile label="Travel" owner="family">
       <Stack gap="xs">
-        <Title order={3}>Alex, Denver</Title>
+        <Title order={3} isHeading={false}>
+          Alex, Denver
+        </Title>
         <Text>December 28 to 31</Text>
         <Text tone="quiet">In 6 days</Text>
         <Text>All trips</Text>

@@ -6,8 +6,9 @@ import { qk } from '@/lib/queryKeys';
 import type { Module, Session } from '@/lib/wire';
 import { setIdle } from '@/shared/board';
 import { renderUi, stubApi } from '@/test/renderUi';
-import { board, personList, session } from '@/test/wireFixtures';
+import { board, moduleList, personList, session } from '@/test/wireFixtures';
 import { App } from './App';
+import { modules } from './modules';
 
 /**
 The main thread's idle moments, as the test hands them out: the pass waits
@@ -53,13 +54,20 @@ function wallServer({
     { ...module, id: 'calendar', name: 'Calendar', pages: ['/calendar'] },
     { ...module, id: 'meals', name: 'Meals', pages: mealsFor.includes(who) ? ['/meals'] : [] },
   ];
+  // As the server sends them to the bare wall and to a kid: none a parent keeps.
+  const seenByAnyone = modules.flatMap((each) =>
+    (each.widgets ?? []).filter((widget) => !widget.isParentsOnly).map((widget) => widget.id),
+  );
   const note = (path: string) => {
     wall.asked.push(path);
   };
   stubApi({
     'GET /session': () =>
       session(wall.who === 'kid' ? kid : { kind: 'device', deviceKind: 'wall', canAdmin: false }),
-    'GET /modules': () => (isModulesHeld ? never() : { modules: modulesFor(wall.who) }),
+    'GET /modules': () =>
+      isModulesHeld
+        ? never()
+        : moduleList({ modules: modulesFor(wall.who), widgets: seenByAnyone }),
     'GET /people': () => personList(),
     'GET /themes': () => ({ active: 'everyday', shown: '', themes: [] }),
     'GET /notices': () => ({ notices: [] }),
@@ -91,6 +99,15 @@ function wallServer({
 }
 
 const dock = () => within(screen.getByRole('navigation', { name: 'Screens' }));
+/**
+Finds in the page's dock: the frame drawn while the pages are on their way
+has no page in its dock, and gives way to the page's own.
+*/
+const findInDock = (...query: Parameters<ReturnType<typeof dock>['getByRole']>) =>
+  waitFor(() => {
+    expect(dock().getAllByRole('link').length).toBeGreaterThan(0);
+    return dock().getByRole(...query);
+  });
 
 /**
 Today's own reads are in and every effect has run: a pass that is coming has
@@ -114,7 +131,7 @@ Today drawn and quiet: its own reads are in, and the pass is waiting for an
 idle moment.
 */
 async function todayDrawn() {
-  expect(await dock().findByRole('link', { name: 'Meals' })).toBeVisible();
+  expect(await findInDock('link', { name: 'Meals' })).toBeVisible();
   await waitFor(() => {
     expect(idle.asked.size).toBeGreaterThan(0);
   });
@@ -184,7 +201,7 @@ describe('the boards behind the dock', () => {
   it('never include a page the server did not give this reader', async () => {
     const wall = wallServer({ mealsFor: [] });
     renderUi(<App />, { route: '/today' });
-    expect(await dock().findByRole('link', { name: 'Calendar' })).toBeVisible();
+    expect(await findInDock('link', { name: 'Calendar' })).toBeVisible();
     await waitFor(() => {
       expect(idle.asked.size).toBeGreaterThan(0);
     });
@@ -257,7 +274,7 @@ describe('the boards behind the dock', () => {
     );
     localStorage.setItem('wall.modules.reader', 'nobody');
     renderUi(<App />, { route: '/today' });
-    expect(await dock().findByRole('link', { name: 'Meals' })).toBeVisible();
+    expect(await findInDock('link', { name: 'Meals' })).toBeVisible();
     await settled(wall);
     // No pass is waiting to start.
     expect(idle.asked.size).toBe(0);
@@ -284,7 +301,7 @@ describe('the boards behind the dock', () => {
     set();
     const wall = wallServer();
     renderUi(<App />, { route: '/today' });
-    expect(await dock().findByRole('link', { name: 'Meals' })).toBeVisible();
+    expect(await findInDock('link', { name: 'Meals' })).toBeVisible();
     await settled(wall);
     // No pass is waiting to start.
     expect(idle.asked.size).toBe(0);

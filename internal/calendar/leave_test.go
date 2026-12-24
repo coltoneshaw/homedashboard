@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -222,6 +223,8 @@ func TestTheLeaveAlertGoesOnlyToWhoSeesTheEvent(t *testing.T) {
 		rule  func(t *testing.T, w *leaveWorld) *wire.VisibilityInput
 		// told is who reads the alert; everyone else reads nothing of it.
 		told map[string]bool
+		// people is who the alert names, when it is for named people.
+		people []string
 	}{
 		{
 			name: "a calendar for everyone", shows: "everything",
@@ -241,7 +244,16 @@ func TestTheLeaveAlertGoesOnlyToWhoSeesTheEvent(t *testing.T) {
 			rule: func(t *testing.T, w *leaveWorld) *wire.VisibilityInput {
 				return &wire.VisibilityInput{Audience: "people", PersonIDs: []int64{w.env.Person(t, "Fi").ID}}
 			},
-			told: map[string]bool{"parent": true, "admin token": true},
+			told:   map[string]bool{"parent": true, "admin token": true, "Fi": true},
+			people: []string{"Fi"},
+		},
+		{
+			name: "a calendar for Fi and Wren", shows: "everything",
+			rule: func(t *testing.T, w *leaveWorld) *wire.VisibilityInput {
+				return &wire.VisibilityInput{Audience: "people", PersonIDs: w.ids(t, "Fi", "Wren")}
+			},
+			told:   map[string]bool{"parent": true, "admin token": true, "Fi": true, "Wren": true},
+			people: []string{"Fi", "Wren"},
 		},
 		{
 			name: "a calendar that shows only its times", shows: "busy",
@@ -265,6 +277,11 @@ func TestTheLeaveAlertGoesOnlyToWhoSeesTheEvent(t *testing.T) {
 					c := w.as(t, r)
 					got := leaves(t, c)
 					logged := leaveLog(t, c, fi)
+					// A notice for named people is in the person's log for
+					// parents alone.
+					if len(tc.people) > 0 && tc.told[r] && r != "parent" && r != "admin token" {
+						logged = []string{title}
+					}
 					if !tc.told[r] {
 						if len(got) != 0 || len(logged) != 0 {
 							t.Fatalf("told what they may not see: %+v, log %v", got, logged)
@@ -278,6 +295,9 @@ func TestTheLeaveAlertGoesOnlyToWhoSeesTheEvent(t *testing.T) {
 					}
 					if len(logged) != 1 || logged[0] != title {
 						t.Fatalf("the log: %v", logged)
+					}
+					if len(tc.people) > 0 && !slices.Equal(got[0].PersonIDs, w.ids(t, tc.people...)) && r != "bare wall" {
+						t.Fatalf("names %v, want %v", got[0].PersonIDs, tc.people)
 					}
 				})
 			}
@@ -657,5 +677,356 @@ func TestLeaveMinutesStayInRange(t *testing.T) {
 		if got := (calendar.Settings{LeaveMinutes: tc.in}).Valid().LeaveMinutes; got != tc.want {
 			t.Errorf("%d minutes: %d, want %d", tc.in, got, tc.want)
 		}
+	}
+}
+
+// A change of who the calendar is given to takes the alert from the people who
+// no longer read it and raises it for the new ones, as one alert; people set
+// inactive are not named, and when nobody active is left it is the parents'.
+func TestTheLeaveAlertFollowsWhoTheCalendarIsGivenTo(t *testing.T) {
+	t.Parallel()
+	w := newLeaveWorld(t, leaveNow)
+	fi := w.env.Person(t, "Fi").ID
+	f := w.feed(t, "Fi's", "everything", fi, false)
+	w.event(t, f, "soccer", "Soccer practice", "Rec center", leaveNow.Add(20*time.Minute), false)
+	w.settings(t, `{"leaveAlert":true,"leaveMinutes":30}`)
+	given := func(names ...string) {
+		t.Helper()
+		w.only(t, f, wire.VisibilityInput{Audience: "people", PersonIDs: w.ids(t, names...)})
+		w.run(t)
+	}
+	reads := func(who string) int { t.Helper(); return len(leaves(t, w.as(t, who))) }
+	check := func(label string, fiReads, wrenReads, wallReads, parentReads int) {
+		t.Helper()
+		got := [4]int{reads("Fi"), reads("Wren"), reads("bare wall"), reads("parent")}
+		if want := [4]int{fiReads, wrenReads, wallReads, parentReads}; got != want {
+			t.Fatalf("%s: Fi, Wren, wall, parent read %v, want %v", label, got, want)
+		}
+	}
+	given("Fi")
+	check("given to Fi", 1, 0, 0, 1)
+	given("Fi", "Wren")
+	check("given to Fi and Wren", 1, 1, 0, 1)
+	given("Wren")
+	check("given to Wren", 0, 1, 0, 1)
+	// The one alert follows the event: it is not up twice.
+	if got := leaves(t, w.env.AsParent(t)); len(got) != 1 || len(got[0].PersonIDs) != 1 {
+		t.Fatalf("after the change a parent reads %+v", got)
+	}
+	// Wren is set inactive: nobody active is named, so only parents read it.
+	w.exec(t, `UPDATE people SET active = false WHERE name = 'Wren'`)
+	w.run(t)
+	check("Wren inactive", 0, 0, 0, 1)
+	if got := leaves(t, w.env.AsParent(t)); len(got) != 1 || len(got[0].PersonIDs) != 0 {
+		t.Fatalf("a parent reads %+v", got)
+	}
+	// The calendar is opened to everyone: the wall reads it, and it names nobody.
+	w.exec(t, `DELETE FROM visibility_rules`)
+	w.run(t)
+	check("opened to everyone", 1, 1, 1, 1)
+}
+
+// details is what a reader reads of every alert: titles and details together,
+// so a place that leaks to a reader fails whatever notice it came in.
+func details(t *testing.T, w *leaveWorld, reader string) []string {
+	t.Helper()
+	got := leaves(t, w.as(t, reader))
+	out := make([]string, 0, len(got))
+	for _, n := range got {
+		out = append(out, n.Title+" | "+n.Detail)
+	}
+	if len(out) == 0 {
+		return nil
+	}
+	return out
+}
+
+// An alert a person gets is built from the copies of the event that person may
+// read and no others: a place that is only on a copy they cannot read is never
+// told to them, and two people on two calendars are never told each other's.
+func TestTheLeaveAlertIsBuiltFromTheCopiesTheReaderMayRead(t *testing.T) {
+	t.Parallel()
+	start := leaveNow.Add(20 * time.Minute)
+	for _, tc := range []struct {
+		name string
+		// build adds the copies and says who each is given to.
+		build func(t *testing.T, w *leaveWorld)
+		// reads is what each reader reads, whole; a place on a copy the
+		// reader may not read is nowhere in it.
+		reads map[string][]string
+		// parent is how many alerts a parent reads.
+		parent int
+	}{
+		{
+			name: "the place is only on a parents-only copy",
+			build: func(t *testing.T, w *leaveWorld) {
+				fi := w.env.Person(t, "Fi").ID
+				hidden := w.feed(t, "Parents'", "everything", 0, false)
+				w.only(t, hidden, wire.VisibilityInput{Audience: "parents"})
+				w.event(t, hidden, "d1", "Dentist", "12 Oak St", start, false)
+				mine := w.feed(t, "Fi's", "everything", fi, false)
+				w.only(t, mine, wire.VisibilityInput{Audience: "people", PersonIDs: []int64{fi}})
+				w.event(t, mine, "d2", "Dentist", "", start, false)
+			},
+			// Fi's own read of her copy has no place, so she is told nothing.
+			reads:  map[string][]string{"Fi": nil, "Wren": nil, "bare wall": nil},
+			parent: 1,
+		},
+		{
+			name: "a place on each of two copies, the parents' first",
+			build: func(t *testing.T, w *leaveWorld) {
+				fi := w.env.Person(t, "Fi").ID
+				hidden := w.feed(t, "Parents'", "everything", 0, false)
+				w.only(t, hidden, wire.VisibilityInput{Audience: "parents"})
+				w.event(t, hidden, "d1", "Dentist", "12 Oak St", start, false)
+				mine := w.feed(t, "Fi's", "everything", fi, false)
+				w.only(t, mine, wire.VisibilityInput{Audience: "people", PersonIDs: []int64{fi}})
+				w.event(t, mine, "d2", "Dentist", "Rec center", start, false)
+			},
+			reads:  map[string][]string{"Fi": {"Time to leave for Dentist | Rec center, starts 8:20 am"}, "Wren": nil, "bare wall": nil},
+			parent: 2,
+		},
+		{
+			name: "two kids with a calendar each",
+			build: func(t *testing.T, w *leaveWorld) {
+				for _, c := range []struct{ name, place string }{{"Fi", "Rec A"}, {"Wren", "Pool B"}} {
+					id := w.env.Person(t, c.name).ID
+					f := w.feed(t, c.name+"'s", "everything", id, false)
+					w.only(t, f, wire.VisibilityInput{Audience: "people", PersonIDs: []int64{id}})
+					w.event(t, f, "s-"+c.name, "Swim", c.place, start, false)
+				}
+			},
+			reads: map[string][]string{
+				"Fi":        {"Time to leave for Swim | Rec A, starts 8:20 am"},
+				"Wren":      {"Time to leave for Swim | Pool B, starts 8:20 am"},
+				"bare wall": nil,
+			},
+			// The parents' words are one of the two, so no third is raised.
+			parent: 2,
+		},
+		{
+			name: "one calendar given to two kids is one alert for both",
+			build: func(t *testing.T, w *leaveWorld) {
+				ids := w.ids(t, "Fi", "Wren")
+				f := w.feed(t, "Kids'", "everything", 0, false)
+				w.only(t, f, wire.VisibilityInput{Audience: "people", PersonIDs: ids})
+				w.event(t, f, "s", "Swim", "Rec A", start, false)
+			},
+			reads: map[string][]string{
+				"Fi":        {"Time to leave for Swim | Rec A, starts 8:20 am"},
+				"Wren":      {"Time to leave for Swim | Rec A, starts 8:20 am"},
+				"bare wall": nil,
+			},
+			parent: 1,
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			w := newLeaveWorld(t, leaveNow)
+			tc.build(t, w)
+			w.settings(t, `{"leaveAlert":true,"leaveMinutes":30}`)
+			w.run(t)
+			for reader, want := range tc.reads {
+				if got := details(t, w, reader); !slices.Equal(got, want) {
+					t.Errorf("%s reads %q, want %q", reader, got, want)
+				}
+			}
+			if got := details(t, w, "parent"); len(got) != tc.parent {
+				t.Errorf("a parent reads %d alerts %q, want %d", len(got), got, tc.parent)
+			}
+			// Another run changes nothing: the same alerts, not more.
+			w.run(t)
+			if got := details(t, w, "parent"); len(got) != tc.parent {
+				t.Errorf("after another run a parent reads %d, want %d", len(got), tc.parent)
+			}
+		})
+	}
+}
+
+// A person removed between the raise and the next read is not told and not
+// named; the other person's alert still says only what their calendar says.
+func TestTheLeaveAlertDropsAPersonRemovedSinceItWasRaised(t *testing.T) {
+	t.Parallel()
+	w := newLeaveWorld(t, leaveNow)
+	start := leaveNow.Add(20 * time.Minute)
+	for _, c := range []struct{ name, place string }{{"Fi", "Rec A"}, {"Wren", "Pool B"}} {
+		id := w.env.Person(t, c.name).ID
+		f := w.feed(t, c.name+"'s", "everything", id, false)
+		w.only(t, f, wire.VisibilityInput{Audience: "people", PersonIDs: []int64{id}})
+		w.event(t, f, "s-"+c.name, "Swim", c.place, start, false)
+	}
+	w.settings(t, `{"leaveAlert":true,"leaveMinutes":30}`)
+	w.run(t)
+	w.exec(t, `UPDATE people SET active = false WHERE name = 'Wren'`)
+	w.run(t)
+	if got := details(t, w, "Fi"); !slices.Equal(got, []string{"Time to leave for Swim | Rec A, starts 8:20 am"}) {
+		t.Errorf("Fi reads %q", got)
+	}
+	// What Wren read before is gone for them: nothing is up that names Wren.
+	up, err := w.env.DB.NoticeList(t.Context(), store.NoticeReader{PersonID: w.env.Person(t, "Wren").ID})
+	if err != nil || len(up) != 0 {
+		t.Errorf("Wren's reader still reads %+v (err %v)", up, err)
+	}
+	for _, line := range details(t, w, "parent") {
+		for _, n := range leaves(t, w.env.AsParent(t)) {
+			if slices.Contains(n.PersonIDs, w.env.Person(t, "Wren").ID) {
+				t.Fatalf("an alert names a person who has left: %+v (%s)", n, line)
+			}
+		}
+	}
+}
+
+// What is recorded of an alert says what is up: when changing it fails, the
+// next run changes it again, for the parents' alert and for named people's.
+func TestAFailedChangeOfAnAlertIsTriedAgain(t *testing.T) {
+	t.Parallel()
+	for _, tc := range []struct {
+		name string
+		rule wire.VisibilityInput
+		// reader reads the alert.
+		reader string
+	}{
+		{"the parents' alert", wire.VisibilityInput{Audience: "parents"}, "parent"},
+		{"an alert for named people", wire.VisibilityInput{Audience: "people"}, "Fi"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			w := newLeaveWorld(t, leaveNow)
+			fi := w.env.Person(t, "Fi").ID
+			f := w.feed(t, "Fi's", "everything", fi, false)
+			rule := tc.rule
+			if rule.Audience == "people" {
+				rule.PersonIDs = []int64{fi}
+			}
+			w.only(t, f, rule)
+			id := w.event(t, f, "soccer", "Soccer practice", "Rec center", leaveNow.Add(20*time.Minute), false)
+			w.settings(t, `{"leaveAlert":true,"leaveMinutes":30}`)
+			w.run(t)
+			// A change that cannot be said: the notice refuses its new title.
+			w.exec(t, `ALTER TABLE notices ADD CONSTRAINT refuse_swim CHECK (title <> 'Time to leave for Swim class') NOT VALID`)
+			w.exec(t, `UPDATE calendar_events SET title = 'Swim class' WHERE id = $1`, id)
+			var failed error
+			for _, job := range w.env.Modules.Jobs() {
+				if job.Name == calendar.LeaveNotice {
+					failed = job.Run(t.Context())
+				}
+			}
+			if failed == nil {
+				t.Fatal("the change was said when the notice refuses it")
+			}
+			w.exec(t, `ALTER TABLE notices DROP CONSTRAINT refuse_swim`)
+			w.run(t)
+			got := details(t, w, tc.reader)
+			if len(got) != 1 || got[0] != "Time to leave for Swim class | Rec center, starts 8:20 am" {
+				t.Fatalf("after the retry %s reads %q", tc.reader, got)
+			}
+		})
+	}
+}
+
+// A raise that fails after the old notice was taken down leaves nothing up and
+// nothing dismissed: the next run raises it, and it is never read as a
+// dismissal by the person.
+func TestAFailedRaiseAfterAClearIsRaisedAgain(t *testing.T) {
+	t.Parallel()
+	for _, tc := range []struct {
+		name string
+		// then is who the calendar is given to after the first run.
+		then wire.VisibilityInput
+		// refuse is the audience the notices table refuses.
+		refuse string
+		// fi is whether Fi reads the alert in the end.
+		fi bool
+	}{
+		{"from everyone to the parents", wire.VisibilityInput{Audience: "parents"}, "parents", false},
+		{"from everyone to named people", wire.VisibilityInput{Audience: "people"}, "people", true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			w := newLeaveWorld(t, leaveNow)
+			fi := w.env.Person(t, "Fi").ID
+			f := w.feed(t, "Fi's", "everything", fi, false)
+			w.event(t, f, "soccer", "Soccer practice", "Rec center", leaveNow.Add(20*time.Minute), false)
+			w.settings(t, `{"leaveAlert":true,"leaveMinutes":30}`)
+			w.run(t)
+			if got := details(t, w, "bare wall"); len(got) != 1 {
+				t.Fatalf("the wall reads %q before the change", got)
+			}
+			rule := tc.then
+			if rule.Audience == "people" {
+				rule.PersonIDs = []int64{fi}
+			}
+			w.only(t, f, rule)
+			w.exec(t, `ALTER TABLE notices ADD CONSTRAINT refuse_audience CHECK (audience <> '`+tc.refuse+`') NOT VALID`)
+			var failed error
+			for _, job := range w.env.Modules.Jobs() {
+				if job.Name == calendar.LeaveNotice {
+					failed = job.Run(t.Context())
+				}
+			}
+			if failed == nil {
+				t.Fatal("the raise went through when the notice refuses it")
+			}
+			w.exec(t, `ALTER TABLE notices DROP CONSTRAINT refuse_audience`)
+			w.run(t)
+			const want = "Time to leave for Soccer practice | Rec center, starts 8:20 am"
+			if got := details(t, w, "parent"); !slices.Equal(got, []string{want}) {
+				t.Fatalf("a parent reads %q after the retry", got)
+			}
+			if got := details(t, w, "Fi"); tc.fi != (len(got) == 1) {
+				t.Fatalf("Fi reads %q", got)
+			}
+			if got := details(t, w, "bare wall"); len(got) != 0 {
+				t.Fatalf("the wall reads %q", got)
+			}
+		})
+	}
+}
+
+// Three calendars that overlap: each group of people is told only what its own
+// copies say, and a person who reads two copies is told the first copy's place,
+// as their own read shows it.
+func TestTheLeaveAlertForOverlappingCalendars(t *testing.T) {
+	t.Parallel()
+	w := newLeaveWorld(t, leaveNow)
+	start := leaveNow.Add(20 * time.Minute)
+	kit, err := w.env.DB.PersonCreate(t.Context(), store.PersonParams{
+		Name: "Kit", Initial: "K", Color: "#e8590c", Role: "kid", SortOrder: 8, Active: true,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	fiWren := w.feed(t, "Fi and Wren's", "everything", 0, false)
+	w.only(t, fiWren, wire.VisibilityInput{Audience: "people", PersonIDs: w.ids(t, "Fi", "Wren")})
+	w.event(t, fiWren, "x", "Swim", "Place X", start, false)
+	wrenKit := w.feed(t, "Wren and Kit's", "everything", 0, false)
+	w.only(t, wrenKit, wire.VisibilityInput{Audience: "people", PersonIDs: []int64{w.env.Person(t, "Wren").ID, kit.ID}})
+	w.event(t, wrenKit, "y", "Swim", "Place Y", start, false)
+	w.settings(t, `{"leaveAlert":true,"leaveMinutes":30}`)
+	w.run(t)
+	read := func(c *apitest.Client) []string {
+		up := leaves(t, c)
+		out := make([]string, 0, len(up))
+		for i := range up {
+			out = append(out, up[i].Detail)
+		}
+		return out
+	}
+	for name, tc := range map[string]struct {
+		c    *apitest.Client
+		want []string
+	}{
+		"Fi reads only X":                       {w.as(t, "Fi"), []string{"Place X, starts 8:20 am"}},
+		"Kit reads only Y":                      {w.env.AsPerson(t, kit.ID), []string{"Place Y, starts 8:20 am"}},
+		"Wren reads both, the first copy's one": {w.as(t, "Wren"), []string{"Place X, starts 8:20 am"}},
+		"the wall reads none":                   {w.as(t, "bare wall"), nil},
+	} {
+		if got := read(tc.c); !slices.Equal(got, tc.want) {
+			t.Errorf("%s: %q, want %q", name, got, tc.want)
+		}
+	}
+	// Three groups, three alerts; the parents' words are the one Wren reads.
+	if got := read(w.as(t, "parent")); len(got) != 3 {
+		t.Errorf("a parent reads %q, want three", got)
 	}
 }

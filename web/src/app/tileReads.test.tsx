@@ -59,6 +59,14 @@ function countingServer() {
       note('GET /meals/stock', query);
       return { items: [] };
     },
+    'GET /fitness/week': ({ query }) => {
+      note('GET /fitness/week', query);
+      return { weekOf: '2026-12-14', people: [], isKept: false };
+    },
+    'GET /fitness/strength': ({ query }) => {
+      note('GET /fitness/strength', query);
+      return { lifts: [], isKept: false };
+    },
   });
   return asked;
 }
@@ -100,6 +108,11 @@ const rows = [
   { id: 'meals.days', size: '6x1', also: 0 },
   { id: 'meals.groceries', size: '4x2', also: 0 },
   { id: 'meals.stock', size: '2x2', also: 0 },
+  { id: 'fitness.done', size: '1x1', also: 0 },
+  { id: 'fitness.week', size: '3x1', also: 0 },
+  { id: 'fitness.log', size: '2x1', also: 0 },
+  { id: 'fitness.people', size: '2x1', also: 0 },
+  { id: 'fitness.lifts', size: '2x1', also: 0 },
 ] as const;
 
 /**

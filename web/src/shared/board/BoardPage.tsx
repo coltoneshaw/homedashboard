@@ -8,6 +8,7 @@ import { useBoardLayout } from './boardStore';
 import type { BoardGrid } from './boardStore';
 import { subjectOf } from './frame';
 import type { BoardSubject } from './frame';
+import { NotFound } from './NotFound';
 import { Page } from './Page';
 import { isOn } from './schedule';
 import { useNow } from './useNow';
@@ -81,8 +82,9 @@ interface BoardPageProperties extends PageFrame {
   startsArranging?: boolean;
   /**
   The board fits its window: its rows share the room between the header and
-  the dock, and below the row floor it scrolls a whole row at a time. A page
-  turns this on once the layout report says it is no worse than without.
+  the dock, and a board that does not all fit is pages of whole rows with
+  dots at its right edge. On by default; a page turns it off only with a
+  `// fits off: why` line above (app/boardsFit.test.ts holds every page to it).
   */
   fits?: boolean;
   /**
@@ -115,7 +117,7 @@ export function BoardPage({
   suggests,
   isFixed = false,
   startsArranging = false,
-  fits = false,
+  fits = true,
   grid,
   keeps,
   startsFrom,
@@ -162,6 +164,8 @@ export function BoardPage({
       />
     );
   }
+  // A board the server does not send this reader is no page of theirs.
+  if (layout.isNotFound) return <NotFound />;
   return (
     <Page
       {...frame}

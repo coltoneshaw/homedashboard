@@ -4,3 +4,10 @@
     grid-auto-rows: minmax(calc(var(--mantine-spacing-xl) * 12), 1fr);
   }
 }
+
+/* The add form's check box is as tall as a finger needs. */
+.touchRow {
+  min-height: var(--wall-touch);
+  display: flex;
+  align-items: center;
+}

@@ -158,7 +158,8 @@ export interface MadeBoardList {
  */
 export interface MadeBoardInput {
   /**
-   * Name is trimmed, and is 1 to 40 characters.
+   * Name is trimmed, and is 1 to 40 characters. No other made board has it,
+   * whatever the case: a second one is a 409.
    */
   name: string;
   /**
@@ -168,7 +169,8 @@ export interface MadeBoardInput {
   everyone: boolean;
 }
 /**
- * MadeBoardRename is the body of PUT /api/v1/made-boards/{key}.
+ * MadeBoardRename is the body of PUT /api/v1/made-boards/{key}. Its name follows
+ * the same rule as MadeBoardInput.
  */
 export interface MadeBoardRename {
   name: string;
@@ -561,6 +563,15 @@ export interface ChoreItem {
    * CreditID is who got the stars: the owner, or whoever did a grab.
    */
   creditId?: number /* int64 */;
+  /**
+   * CanUntick is whether this reader may take the tick back: the same rule
+   * the un-tick route enforces. False for a job that is not done. It is who
+   * and when only: a parent any tick, anyone else the tick's own person
+   * and only on the day it was made; a screen with nobody signed in is
+   * told yes, as it asks who first. Kid lock and spent stars are not part
+   * of it: a locked screen answers 423 and spent stars answer 409.
+   */
+  canUntick: boolean;
   /**
    * HandedFrom is who the job belongs to, when a trip handed it to the person
    * it is shown under.
@@ -1154,6 +1165,7 @@ export interface StockQuotes {
 export interface FitnessPlanDay {
   weekday: number /* int */;
   kind: 'run' | 'lift';
+  regularId?: number /* int64 */;
 }
 /**
  * FitnessWorkout is one run or lift as a list and a day's cell show it.
@@ -1172,12 +1184,18 @@ export interface FitnessWorkout {
   paceSeconds?: number /* int */;
   liftCount?: number /* int */;
   tenthPoundsLifted?: number /* int64 */;
+  note: string;
+  regularId?: number /* int64 */;
+  isFromStrava: boolean;
 }
 /**
- * FitnessSet is one set of a lift: how many reps at what weight.
+ * FitnessSet is one set of a lift: how many reps at what weight, or for a
+ * timed move (a plank) how many seconds. A set has reps or seconds, never
+ * both and never neither. A set not finished is its reps as done.
  */
 export interface FitnessSet {
-  reps: number /* int */;
+  reps?: number /* int */;
+  seconds?: number /* int */;
   tenthPounds: number /* int */;
 }
 /**
@@ -1209,6 +1227,25 @@ export interface FitnessWorkoutInput {
   seconds?: number /* int */;
   splits?: number /* int */[];
   lifts?: FitnessLift[];
+  note?: string;
+  regularId?: number /* int64 */;
+}
+/**
+ * FitnessWorkoutEdit replaces a workout whole: the same fields as logging it
+ * without the person and the kind, which never change. Whatever is left out
+ * is taken away. A workout read from Strava keeps its day, title, miles and
+ * time (422 for a change): its note, its miles one by one and its lifts are
+ * the person's to edit.
+ */
+export interface FitnessWorkoutEdit {
+  day: string;
+  title?: string;
+  hundredthMiles?: number /* int */;
+  seconds?: number /* int */;
+  splits?: number /* int */[];
+  lifts?: FitnessLift[];
+  note?: string;
+  regularId?: number /* int64 */;
 }
 /**
  * FitnessPlanInput replaces a person's plan whole.
@@ -1283,6 +1320,16 @@ export interface FitnessStrength {
   bestTenthPounds: number /* int */;
   lastTenthPounds: number /* int */;
   lastDay: string;
+  recent: FitnessRecent[];
+  nextTenthPounds: number /* int */;
+  stepTenthPounds: number /* int */;
+}
+/**
+ * FitnessRecent is one session of a lift: its day and the heaviest weight.
+ */
+export interface FitnessRecent {
+  day: string;
+  topTenthPounds: number /* int */;
 }
 /**
  * FitnessStrengthList is every lift a reader may see.
@@ -1290,6 +1337,114 @@ export interface FitnessStrength {
 export interface FitnessStrengthList {
   lifts: FitnessStrength[];
   isKept: boolean;
+}
+/**
+ * FitnessRegularLift is one exercise of a regular lift workout: how many
+ * sets of how many reps (or seconds, for a timed move) at what starting
+ * weight, and the step to add when the last session went as planned.
+ */
+export interface FitnessRegularLift {
+  exercise: string;
+  sets: number /* int */;
+  reps?: number /* int */;
+  seconds?: number /* int */;
+  tenthPounds: number /* int */;
+  stepTenthPounds?: number /* int */;
+}
+/**
+ * FitnessRegular is a regular workout of a person: a lift, or a run whose
+ * name is its type (Easy run, Long run) with an optional planned distance.
+ */
+export interface FitnessRegular {
+  id: number /* int64 */;
+  personId: number /* int64 */;
+  name: string;
+  kind: 'run' | 'lift';
+  plannedHundredthMiles?: number /* int */;
+  lifts: FitnessRegularLift[];
+}
+/**
+ * FitnessRegulars is the regular workouts a reader may see, a person's
+ * each in the order they were made.
+ */
+export interface FitnessRegulars {
+  regulars: FitnessRegular[];
+  isKept: boolean;
+}
+/**
+ * FitnessRegularInput makes a regular workout for a person. A run has a name
+ * and may have a planned distance and no lifts; a lift has at least one
+ * exercise and no distance. The name is cleaned and is the person's own: no
+ * two of a person's are named alike, whatever the case.
+ */
+export interface FitnessRegularInput {
+  personId: number /* int64 */;
+  name: string;
+  kind: 'run' | 'lift';
+  plannedHundredthMiles?: number /* int */;
+  lifts?: FitnessRegularLift[];
+}
+/**
+ * FitnessRegularEdit replaces a regular workout whole. Its person and kind
+ * never change.
+ */
+export interface FitnessRegularEdit {
+  name: string;
+  plannedHundredthMiles?: number /* int */;
+  lifts?: FitnessRegularLift[];
+}
+/**
+ * FitnessNextLift is one exercise of the next session, filled for a form:
+ * what is planned and the weight to lift.
+ */
+export interface FitnessNextLift {
+  exercise: string;
+  sets: number /* int */;
+  reps?: number /* int */;
+  seconds?: number /* int */;
+  tenthPounds: number /* int */;
+  stepTenthPounds: number /* int */;
+  lastTenthPounds?: number /* int */;
+  lastDay?: string;
+  isAsPlanned: boolean;
+}
+/**
+ * FitnessNext is the next session of a kind for a person on a day, filled
+ * for the form that logs it.
+ */
+export interface FitnessNext {
+  personId: number /* int64 */;
+  day: string;
+  kind: 'run' | 'lift';
+  isPlanned: boolean;
+  regularId?: number /* int64 */;
+  name?: string;
+  plannedHundredthMiles?: number /* int */;
+  lifts: FitnessNextLift[];
+  last?: FitnessWorkout;
+}
+/**
+ * FitnessNextAfterInput is a session as it is being entered, for the live
+ * answer of what its weights would be next time. Nothing is kept.
+ */
+export interface FitnessNextAfterInput {
+  personId: number /* int64 */;
+  regularId?: number /* int64 */;
+  lifts: FitnessLift[];
+}
+/**
+ * FitnessNextAfterLift is what one entered exercise would mean next time.
+ */
+export interface FitnessNextAfterLift {
+  exercise: string;
+  isAsPlanned: boolean;
+  nextTenthPounds: number /* int */;
+}
+/**
+ * FitnessNextAfter is the answer for each entered exercise, in order.
+ */
+export interface FitnessNextAfter {
+  lifts: FitnessNextAfterLift[];
 }
 
 //////////
@@ -1684,8 +1839,9 @@ export interface GoalContainerRef {
 export interface Goal {
   id: number /* int64 */;
   /**
-   * SeriesID is the first goal of the run of goals this one repeats or
-   * replaced: what a tile is keyed by, and the goal's thing in Admin,
+   * SeriesID is the run of goals this one repeats or replaced, which has
+   * an id of its own (for a series that began before it did, the first
+   * goal's id): what a tile is keyed by, and the goal's thing in Admin,
    * Visibility.
    */
   seriesId: number /* int64 */;
@@ -3154,6 +3310,12 @@ export interface MealPlanPrep {
    * because the tick then asks which of you.
    */
   canTick: boolean;
+  /**
+   * CanUntick is whether this reader may take the tick back: false when the
+   * step is not ticked; else the one who ticked it or a parent for a family
+   * step, the person or a parent for a person's own. Always sent.
+   */
+  canUntick: boolean;
 }
 /**
  * GiveMealPrep is the body of PUT /api/v1/meals/prep/{id}/person. PersonID is
@@ -3199,6 +3361,32 @@ export interface MealPlanDay {
  */
 export interface MealPlan {
   days: MealPlanDay[];
+}
+/**
+ * CopyMealPlanWeek is the body of POST /api/v1/meals/plan/copy. Both days are
+ * Mondays.
+ */
+export interface CopyMealPlanWeek {
+  fromMonday: string;
+  toMonday: string;
+}
+/**
+ * MealPlanCopy is the answer from POST /api/v1/meals/plan/copy: the seven days
+ * of the target week as GET /meals/plan sends them, and which of them were
+ * filled.
+ */
+export interface MealPlanCopy {
+  days: MealPlanDay[];
+  /**
+   * CopiedDays are the dates filled by this copy, in order; [] when none.
+   */
+  copiedDays: string[];
+}
+/**
+ * SetMealPlanServings is the body of PUT /api/v1/meals/plan/{date}/servings.
+ */
+export interface SetMealPlanServings {
+  servings: number /* int */;
 }
 /**
  * SetMealPlanDay is the body of PUT /api/v1/meals/plan/{date}. Exactly one of
@@ -3372,12 +3560,12 @@ export interface ModuleList {
   /**
    * Widgets are the ids of every widget whoever asked may see a tile of,
    * in module order: the same test GET /boards/{key} leaves tiles out by.
-   * A screen builds a board it has no arrangement for, and offers tiles,
-   * from this list. Every reader sees some widgets, so the server always
-   * sends it; omitempty only keeps it optional in wire.ts until the web
-   * reads it, and the web then makes it required (t511).
+   * A reader who is not a parent is not sent those of a module that is
+   * off; a parent is. A screen builds a board it has no arrangement for,
+   * and offers tiles, from this list. Always sent: an empty list when the
+   * reader may see none, never null.
    */
-  widgets?: string[];
+  widgets: string[];
 }
 /**
  * ModuleInput is the request body for PUT /api/v1/modules/{id}.
@@ -4234,6 +4422,13 @@ export interface Notice {
    * PersonID is whose it is. Absent for the whole family's.
    */
   personId?: number /* int64 */;
+  /**
+   * PersonIDs names who a notice is for when it is for named people (every
+   * parent is told as well): the active people it names, all of them to
+   * every reader who may read it. Absent for a notice for everyone or for
+   * parents.
+   */
+  personIds?: number /* int64 */[];
   title: string;
   detail: string;
   /**

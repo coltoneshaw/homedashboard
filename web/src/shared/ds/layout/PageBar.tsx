@@ -1,10 +1,12 @@
 import { Box, Breadcrumbs, Group, Stack, UnstyledButton } from '@mantine/core';
 import { IconArrowLeft } from '@tabler/icons-react';
+import { useEffect, useRef } from 'react';
 import type { ReactNode } from 'react';
 import { IconButton } from '../base/IconButton';
 import { Title } from '../base/Title';
 import { Text } from '../base/Text';
 import { pick } from '../internal/pick';
+import press from '../internal/press.module.css';
 import { HeaderRow } from './HeaderRow';
 import { useHeaderTools } from './headerTools';
 import classes from './PageBar.module.css';
@@ -45,6 +47,11 @@ interface PageBarProperties {
   narrow (Arrange).
   */
   tools?: ReactNode;
+  /**
+  The title takes focus when it is drawn, so a screen reader says where a
+  link led: a page the reader did not choose (Page not found).
+  */
+  isTitleFocused?: boolean;
 }
 
 /**
@@ -59,8 +66,14 @@ export function PageBar({
   controls,
   actions,
   tools,
+  isTitleFocused = false,
 }: PageBarProperties) {
   const shell = useHeaderTools();
+  const heading = useRef<HTMLHeadingElement>(null);
+  useEffect(() => {
+    if (isTitleFocused) heading.current?.focus();
+  }, [isTitleFocused]);
+  const focus = isTitleFocused ? { ref: heading, tabIndex: -1 } : {};
   return (
     <HeaderRow
       room={onBack ? 12 : 9}
@@ -96,7 +109,11 @@ export function PageBar({
             {crumbs.length > 0 ? (
               <Breadcrumbs component="nav" aria-label="You are in" separator="›">
                 {crumbs.map((crumb) => (
-                  <UnstyledButton key={crumb.label} onClick={crumb.onOpen}>
+                  <UnstyledButton
+                    key={crumb.label}
+                    className={pick(press, 'hit')}
+                    onClick={crumb.onOpen}
+                  >
                     <Text size="sm" tone="quiet" truncate="end">
                       {crumb.label}
                     </Text>
@@ -105,7 +122,7 @@ export function PageBar({
               </Breadcrumbs>
             ) : null}
             {detail ? (
-              <Title order={1} size="h2" phone="pageTitle">
+              <Title order={1} size="h2" phone="pageTitle" {...focus}>
                 <span className={pick(classes, 'named')}>
                   <span className={pick(classes, 'name')}>{title}</span>
                   <span className={pick(classes, 'detail')} data-detail>
@@ -114,7 +131,7 @@ export function PageBar({
                 </span>
               </Title>
             ) : (
-              <Title order={1} size="h2" phone="pageTitle" lineClamp={1}>
+              <Title order={1} size="h2" phone="pageTitle" lineClamp={1} {...focus}>
                 {title}
               </Title>
             )}

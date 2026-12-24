@@ -8,6 +8,7 @@ import {
   idlePreview,
   integration,
   integrationField,
+  moduleList,
 } from '@/test/wireFixtures';
 import { AdminPage } from './AdminPage';
 
@@ -33,6 +34,8 @@ function immich({
   });
 }
 
+const noop = () => undefined;
+
 describe('the Immich album pick', () => {
   it.each([
     ['not_set_up', 'Not set up yet. Set the address and keys first.'],
@@ -41,7 +44,7 @@ describe('the Immich album pick', () => {
     ['unreachable', 'It did not answer. Check the address and that the service is running.'],
   ] as const)('says what Immich answered when it is %s, with no list', async (state, words) => {
     stubApi({
-      'GET /modules': () => ({ modules: [] }),
+      'GET /modules': () => moduleList(),
       'GET /integrations': () => ({ integrations: [immich()] }),
       'GET /integrations/immich/albums': () =>
         idleAlbums({
@@ -61,7 +64,7 @@ describe('the Immich album pick', () => {
     async (state) => {
       let asked = 0;
       stubApi({
-        'GET /modules': () => ({ modules: [] }),
+        'GET /modules': () => moduleList(),
         'GET /integrations': () => ({ integrations: [immich({ state })] }),
         'GET /integrations/immich/albums': () => {
           asked += 1;
@@ -77,7 +80,7 @@ describe('the Immich album pick', () => {
 
   it('is offered on a card that is failing, to pick another album', async () => {
     stubApi({
-      'GET /modules': () => ({ modules: [] }),
+      'GET /modules': () => moduleList(),
       'GET /integrations': () => ({
         integrations: [
           immich({
@@ -95,7 +98,7 @@ describe('the Immich album pick', () => {
 
   it('shows why the list could not be had', async () => {
     stubApi({
-      'GET /modules': () => ({ modules: [] }),
+      'GET /modules': () => moduleList(),
       'GET /integrations': () => ({ integrations: [immich()] }),
       'GET /integrations/immich/albums': () => refuse(500, 'Could not ask Immich.'),
     });
@@ -108,7 +111,7 @@ describe('the Immich album pick', () => {
   it('goes back to the name and Change after another album is saved', async () => {
     let kept = immich({ album: 'a-1' });
     stubApi({
-      'GET /modules': () => ({ modules: [] }),
+      'GET /modules': () => moduleList(),
       'GET /integrations': () => ({ integrations: [kept] }),
       'GET /integrations/immich/albums': () =>
         idleAlbums({ albums: [idleAlbum(), idleAlbum({ id: 'a-2', name: 'Trips', count: 40 })] }),
@@ -135,7 +138,7 @@ describe('the Immich album pick', () => {
 
   it('says there are more albums than are listed', async () => {
     stubApi({
-      'GET /modules': () => ({ modules: [] }),
+      'GET /modules': () => moduleList(),
       'GET /integrations': () => ({ integrations: [immich()] }),
       'GET /integrations/immich/albums': () => idleAlbums({ more: true }),
     });
@@ -147,15 +150,21 @@ describe('the Immich album pick', () => {
   it('previews the chosen album, then saves it while saying so, and says it by name', async () => {
     let kept = immich();
     const saved: unknown[] = [];
+    let land: () => void = noop;
+    // eslint-disable-next-line unicorn/prefer-promise-with-resolvers -- the TypeScript lib here has no withResolvers
+    const landed = new Promise<void>((resolve) => {
+      land = resolve;
+    });
     stubApi({
-      'GET /modules': () => ({ modules: [] }),
+      'GET /modules': () => moduleList(),
       'GET /integrations': () => ({ integrations: [kept] }),
       'GET /integrations/immich/albums': () =>
         idleAlbums({ albums: [idleAlbum(), idleAlbum({ id: 'a-2', name: 'Trips', count: 40 })] }),
       'GET /integrations/immich/albums/{id}/preview': () => idlePreview(),
       'PUT /integrations/{key}': async ({ body }) => {
         saved.push(body.settings);
-        await new Promise((resolve) => setTimeout(resolve, 50));
+        // Held open until the test lets the save land: nothing depends on time.
+        await landed;
         kept = immich({ album: 'a-2' });
         return kept;
       },
@@ -184,6 +193,7 @@ describe('the Immich album pick', () => {
     await userEvent.click(row.getByRole('button', { name: 'Save' }));
     expect(await row.findByText('Saving. Immich is being read.')).toBeVisible();
     expect(row.getByRole('button', { name: 'Save' })).toBeDisabled();
+    land();
     await waitFor(() => {
       expect(saved).toEqual([{ url: 'https://photos.test', album: 'a-2' }]);
     });
@@ -194,7 +204,7 @@ describe('the Immich album pick', () => {
 
   it('opens the list again on Change, and Cancel closes it', async () => {
     stubApi({
-      'GET /modules': () => ({ modules: [] }),
+      'GET /modules': () => moduleList(),
       'GET /integrations': () => ({ integrations: [immich({ album: 'a-1' })] }),
       'GET /integrations/immich/albums': () => idleAlbums(),
       'GET /integrations/immich/albums/{id}/preview': () => idlePreview(),
@@ -216,7 +226,7 @@ describe('the Immich album pick', () => {
     [403, 'This needs a parent.'],
   ])('shows the server sentence when saving is refused with %i: %s', async (status, sentence) => {
     stubApi({
-      'GET /modules': () => ({ modules: [] }),
+      'GET /modules': () => moduleList(),
       'GET /integrations': () => ({ integrations: [immich()] }),
       'GET /integrations/immich/albums': () => idleAlbums(),
       'GET /integrations/immich/albums/{id}/preview': () => idlePreview(),
@@ -241,7 +251,7 @@ describe('the Immich album pick', () => {
     ],
   ])('says so when the preview has %s', async (_name, preview, words) => {
     stubApi({
-      'GET /modules': () => ({ modules: [] }),
+      'GET /modules': () => moduleList(),
       'GET /integrations': () => ({ integrations: [immich()] }),
       'GET /integrations/immich/albums': () => idleAlbums(),
       'GET /integrations/immich/albums/{id}/preview': () => preview,

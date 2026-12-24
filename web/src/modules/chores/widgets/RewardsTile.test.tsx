@@ -413,7 +413,7 @@ describe('RewardsTile', () => {
       'parent',
     );
     expect(await screen.findByRole('button', { name: 'Undo' })).toBeVisible();
-    await userEvent.click(screen.getByRole('button', { name: 'A parent is signed in. Sign out' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Done' }));
     await waitFor(() => {
       expect(screen.queryByRole('button', { name: 'Undo' })).toBeNull();
     });

@@ -130,12 +130,7 @@ describe('the dinner editor', () => {
   ])('$name', async ({ prep, clear, sent: expected }) => {
     const { sent, dialog } = await openEditor(recipeWith(prep));
     if (clear) {
-      // The time's clear button has no name of its own.
-      const clearButton = within(dialog)
-        .getByRole('group', { name: 'Step 1' })
-        .querySelector('button.mantine-CloseButton-root');
-      if (!clearButton) throw new Error('The time has no clear button');
-      await userEvent.click(clearButton);
+      await userEvent.click(within(dialog).getByRole('button', { name: 'Clear the time' }));
     }
     await userEvent.click(within(dialog).getByRole('button', { name: 'Save' }));
     await waitFor(() => {

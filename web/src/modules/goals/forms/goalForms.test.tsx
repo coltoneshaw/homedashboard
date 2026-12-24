@@ -328,10 +328,22 @@ describe('Add goal', () => {
   });
 });
 
-function sheetServer(can: { canManage: boolean }, state: 'active' | 'closed' = 'active') {
+function sheetServer(
+  can: { canManage: boolean },
+  {
+    state = 'active',
+    continues,
+  }: {
+    state?: 'active' | 'closed';
+    continues?:
+      | { continuesGoalId: number; continuesKind: 'repeat' | 'replacement' }
+      | { continuedByGoalId: number }
+      | undefined;
+  } = {},
+) {
   const { made, changed, api } = writes();
   const detail = goalDetail({
-    ...goal({ id: 1, seriesId: 1, state }),
+    ...goal({ id: 1, seriesId: 1, state, ...continues }),
     can: { ...goal().can, ...can },
   });
   return {
@@ -373,6 +385,30 @@ describe('the goal sheet', () => {
     });
   });
 
+  it.each([
+    { name: 'a repeat', continues: { continuesGoalId: 9, continuesKind: 'repeat' }, isShown: true },
+    {
+      name: 'the first goal of a series, which later goals repeat',
+      continues: { continuedByGoalId: 12 },
+      isShown: true,
+    },
+    {
+      name: 'a replacement, which is in the series too',
+      continues: { continuesGoalId: 9, continuesKind: 'replacement' },
+      isShown: true,
+    },
+    { name: 'a one-off', continues: undefined, isShown: false },
+  ] as const)(
+    'says the area moves every repeat for $name: $isShown',
+    async ({ continues, isShown }) => {
+      stubApi(sheetServer({ canManage: true }, { continues }).api);
+      renderUi(<GoalSheetView subject="1" onClose={vi.fn()} />);
+      await user.click(await screen.findByRole('button', { name: 'Edit this goal' }));
+      const dialog = await screen.findByRole('dialog', { name: 'Edit goal' });
+      expect(within(dialog).queryByText('Moves every repeat') !== null).toBe(isShown);
+    },
+  );
+
   it('shows no kind to change', async () => {
     stubApi(sheetServer({ canManage: true }).api);
     renderUi(<GoalSheetView subject="1" onClose={vi.fn()} />);
@@ -395,7 +431,7 @@ describe('the goal sheet', () => {
   });
 
   it('opens a closed goal again', async () => {
-    const { changed, api } = sheetServer({ canManage: true }, 'closed');
+    const { changed, api } = sheetServer({ canManage: true }, { state: 'closed' });
     stubApi(api);
     renderUi(<GoalSheetView subject="1" onClose={vi.fn()} />);
     await user.click(await screen.findByRole('button', { name: 'Open again' }));
@@ -405,7 +441,7 @@ describe('the goal sheet', () => {
   });
 
   it('shows no Edit on a closed goal', async () => {
-    stubApi(sheetServer({ canManage: true }, 'closed').api);
+    stubApi(sheetServer({ canManage: true }, { state: 'closed' }).api);
     renderUi(<GoalSheetView subject="1" onClose={vi.fn()} />);
     await screen.findByRole('button', { name: 'Open again' });
     expect(screen.queryByRole('button', { name: 'Edit this goal' })).not.toBeInTheDocument();
@@ -428,7 +464,10 @@ describe('what the server refuses', () => {
     { write: 'close', says: 'This goal is closed.' },
     { write: 'reopen', says: 'A goal that was replaced stays closed.' },
   ] as const)('shows the refusal of $write', async ({ write, says }) => {
-    const server = sheetServer({ canManage: true }, write === 'reopen' ? 'closed' : 'active');
+    const server = sheetServer(
+      { canManage: true },
+      { state: write === 'reopen' ? 'closed' : 'active' },
+    );
     const refused = {
       ...server.api,
       'POST /goals': () => refuse(422, says),

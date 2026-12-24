@@ -3,8 +3,41 @@ package composesmoke
 
 import (
 	"net"
+	"strings"
 	"testing"
 )
+
+// isBindError says compose's output is a port another process holds.
+func isBindError(out string) bool {
+	out = strings.ToLower(out)
+	for _, sign := range []string{"address already in use", "port is already allocated", "ports are not available"} {
+		if strings.Contains(out, sign) {
+			return true
+		}
+	}
+	return false
+}
+
+func TestIsBindError(t *testing.T) {
+	t.Parallel()
+	for name, tc := range map[string]struct {
+		out  string
+		want bool
+	}{
+		"in use":      {"Error response from daemon: failed to bind host port 0.0.0.0:34117: address already in use", true},
+		"allocated":   {"Bind for 0.0.0.0:34117 failed: port is already allocated", true},
+		"unavailable": {"Ports are not available: exposing port TCP 127.0.0.1:1 -> 0.0.0.0:0", true},
+		"build error": {"failed to solve: process did not complete successfully", false},
+		"empty":       {"", false},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			if got := isBindError(tc.out); got != tc.want {
+				t.Fatalf("isBindError(%q) = %v, want %v", tc.out, got, tc.want)
+			}
+		})
+	}
+}
 
 // freePorts asks for n free ports at once. Every listener stays open until
 // all n are held, so the system cannot hand the same port out twice; they are

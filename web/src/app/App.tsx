@@ -1,5 +1,5 @@
-import { AppShell, Group } from '@mantine/core';
-import { useState } from 'react';
+import { AppShell, Center, Group, Stack } from '@mantine/core';
+import { useEffect, useState, type ReactNode } from 'react';
 import { matchPath, Navigate, Route, Routes, useLocation } from 'react-router';
 import { ApiError } from '@/lib/api';
 import { useReloadOnNewVersion } from '@/lib/newVersion';
@@ -8,13 +8,21 @@ import { ClaimScreen } from '@/modules/system/ClaimScreen';
 import { EnrollPage } from '@/modules/system/EnrollPage';
 import { HealthBadge } from '@/modules/system/HealthBadge';
 import { StatusPage } from '@/modules/system/StatusPage';
-import { readerOf, RegistryProvider, ShellRules, useRegistry, useSession } from '@/shared/board';
-import { ThemedMantine, Title } from '@/shared/ds';
+import {
+  PagesKnown,
+  readerOf,
+  RegistryProvider,
+  ShellRules,
+  useModuleSwitches,
+  useRegistry,
+  useSession,
+} from '@/shared/board';
+import { Button, Callout, ThemedMantine, Title } from '@/shared/ds';
 import { modules } from './modules';
 import { MadeBoardPage } from './MadeBoardPage';
 import { NotFound } from './NotFound';
 
-function AdminShell() {
+function AdminShell({ children }: { children: ReactNode }) {
   return (
     <ThemedMantine surface="admin">
       <AppShell header={{ height: 56 }} padding="md">
@@ -25,11 +33,7 @@ function AdminShell() {
           </Group>
         </AppShell.Header>
         <AppShell.Main>
-          <Routes>
-            <Route path="/status" element={<StatusPage />} />
-            <Route path="/enroll" element={<EnrollPage />} />
-            <Route path="*" element={<NotFound />} />
-          </Routes>
+          {children}
           <ShellRules />
         </AppShell.Main>
       </AppShell>
@@ -40,8 +44,8 @@ function AdminShell() {
 /**
 The shell. Every page comes from a module in `modules.ts`; nothing here
 names one, except that the start opens the wall. An address no module
-answers, or one whose module is switched off, gets the plain shell: the
-enroll link's page, the status page, or Page not found. A browser nobody has
+answers, or one whose module is switched off, is Page not found, a page of
+the wall. The enroll link's page and the status page are the plain shell. A browser nobody has
 enrolled sees only its claim code, whatever the address.
 */
 function ModuleRoutes() {
@@ -55,6 +59,33 @@ function ModuleRoutes() {
   const isNobody =
     (session.error instanceof ApiError && session.error.status === 401) ||
     session.data?.kind === 'none';
+  // The server did not say who is here: a 5xx, no network, or no answer in
+  // time (the read gives up after fifteen seconds, in useSession).
+  // Only before the first answer: a later read that fails keeps what was said
+  // (React Query keeps the data beside the error), so one blip never swaps a
+  // working wall for this.
+  if (!isNobody && !isOpenToAll && session.isError && session.data === undefined) {
+    return (
+      <Failed
+        title="Could not reach the server"
+        detail={session.error.message}
+        onRetry={() => {
+          void session.refetch();
+        }}
+      />
+    );
+  }
+  // Until the server says who is here, the screen is its background only: no
+  // dock, no title and no controls, so a browser nobody enrolled never shows
+  // the household's tabs before its claim code.
+  if (!isOpenToAll && session.isPending) {
+    return (
+      // Busy until the session answers: the layout guard waits on main:not([aria-busy]).
+      // Plain HTML: nothing above App provides Mantine's theme (main.tsx), and
+      // the theme is not known until the session is.
+      <main aria-busy="true" aria-label="Loading" style={{ minHeight: '100vh' }} />
+    );
+  }
   if (isNobody && !isOpenToAll)
     return (
       <ClaimScreen
@@ -65,12 +96,18 @@ function ModuleRoutes() {
         }
       />
     );
+  // The server's list of modules failed: nothing is drawn from a list it did not send.
+  if (!isOpenToAll && registry.isFailed) return <ModulesFailed />;
   // The page on the screen went away under it (a kid signed in on Admin, a
   // module switched off): the screen goes to Today, not to Page not found.
   if (isTakenAway) return <Navigate to="/today" replace />;
+  // A page the server keeps from this reader is no page, even where an open
+  // route with a parameter would take its address (/goals/:personId? and a
+  // closed /goals/year): no module route is mounted for it.
+  if (registry.isClosed(pathname)) return <NotFound />;
   // A new reader gets the page drawn afresh: nothing the page held for whoever
   // was here (a half-typed key, an open dialog) is drawn for them.
-  return (
+  const routes = (
     <Routes key={drawing}>
       {registry.modules.flatMap((module) =>
         (module.routes ?? []).map((route) => (
@@ -79,8 +116,86 @@ function ModuleRoutes() {
       )}
       <Route path="/boards/:key" element={<MadeBoardPage />} />
       <Route path="/" element={<Navigate to="/today" replace />} />
-      <Route path="*" element={<AdminShell />} />
+      <Route
+        path="/status"
+        element={
+          <AdminShell>
+            <StatusPage />
+          </AdminShell>
+        }
+      />
+      <Route
+        path="/enroll"
+        element={
+          <AdminShell>
+            <EnrollPage />
+          </AdminShell>
+        }
+      />
+      <Route path="*" element={<NotFound />} />
     </Routes>
+  );
+  // The enroll link's page and the status page are for a screen nobody has
+  // enrolled too, which has no list of pages to wait for.
+  return isOpenToAll ? routes : <PagesKnown>{routes}</PagesKnown>;
+}
+
+/**
+The server's list of modules failed (a 500, no network): no page, no dock and
+no tile, only what went wrong and the way to ask again.
+*/
+function ModulesFailed() {
+  const switches = useModuleSwitches();
+  return (
+    <Failed
+      title="Could not load the screens"
+      detail={switches.error?.message}
+      onRetry={() => {
+        void switches.refetch();
+      }}
+    />
+  );
+}
+
+/**
+How often a failed screen asks again by itself: a wall nobody is at comes
+back on its own once the server does.
+*/
+const ASK_AGAIN_MS = 30_000;
+
+/**
+A read the shell cannot go on without that failed: what went wrong and the
+way to ask again, in the plain theme (nothing above App provides one). It
+also asks again by itself every ASK_AGAIN_MS.
+*/
+function Failed({
+  title,
+  detail,
+  onRetry,
+}: {
+  title: string;
+  detail?: string | undefined;
+  onRetry: () => void;
+}) {
+  useEffect(() => {
+    const timer = setInterval(onRetry, ASK_AGAIN_MS);
+    return () => {
+      clearInterval(timer);
+    };
+  }, [onRetry]);
+  return (
+    <ThemedMantine surface="admin">
+      <Center component="main" mih="100vh" p="lg">
+        <Callout kind="error" title={title}>
+          <Stack gap="sm" align="flex-start">
+            {detail}
+            <Button kind="quiet" onClick={onRetry}>
+              Try again
+            </Button>
+          </Stack>
+        </Callout>
+      </Center>
+    </ThemedMantine>
   );
 }
 

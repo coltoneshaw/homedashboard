@@ -8,7 +8,7 @@ import { isActive } from './activity';
 import { isOpenWhileLeaving } from './leaving';
 import { throughLock } from './lock';
 import { throughParent } from './parentPin';
-import type { Routes } from './routes';
+import type { BytesRoute, JsonRoute, Routes } from './routes';
 import { noteAnswer } from './sameAnswer';
 
 export const API_PREFIX = '/api/v1';
@@ -59,11 +59,18 @@ export class ApiError extends Error {
   */
   readonly retryAfterSeconds?: number;
 
-  constructor(status: number, message: string, retryAfterSeconds?: number) {
+  /**
+  The problem type the server named, when it named one: `recipe_changed`, `parent_needed`.
+  A screen that acts on a kind of refusal reads this, never the sentence.
+  */
+  readonly problemType?: string;
+
+  constructor(status: number, message: string, retryAfterSeconds?: number, problemType?: string) {
     super(message);
     this.name = 'ApiError';
     this.status = status;
     if (retryAfterSeconds !== undefined) this.retryAfterSeconds = retryAfterSeconds;
+    if (problemType !== undefined) this.problemType = problemType;
   }
 }
 
@@ -82,11 +89,28 @@ function isProblem(value: unknown): value is Problem {
 }
 
 /**
+What a failed tile says when the server sent no sentence of its own.
+*/
+const SERVER_SILENT = 'The server did not answer.';
+
+/**
+What a refused request says when the server sent no sentence ("404 Not Found" is not for the
+family). The status stays on the ApiError, for code.
+*/
+const REFUSED_SILENT = 'That did not work.';
+
+function isServerFault(status: number): boolean {
+  return status >= 500;
+}
+
+/**
 The most specific human sentence the error carries: a validation error's
 field message, then the detail, then the title, then the status line.
 */
 async function problemMessage(response: Response): Promise<string> {
-  const fallback = `${String(response.status)} ${response.statusText}`.trim();
+  // A gateway or a crashed server answers in its own words ("502 Bad Gateway", an HTML page):
+  // the family reads one plain sentence, never the status line.
+  const fallback = isServerFault(response.status) ? SERVER_SILENT : REFUSED_SILENT;
   try {
     const body: unknown = await response.json();
     if (!isProblem(body)) return fallback;
@@ -97,6 +121,18 @@ async function problemMessage(response: Response): Promise<string> {
     return body.detail ?? body.title ?? fallback;
   } catch {
     return fallback;
+  }
+}
+
+/**
+The problem type a refusal names, if it names one.
+*/
+async function problemTypeOf(response: Response): Promise<string | undefined> {
+  try {
+    const body: unknown = await response.json();
+    return isProblem(body) ? body.type : undefined;
+  } catch {
+    return undefined;
   }
 }
 
@@ -170,11 +206,13 @@ async function send(
   body: unknown,
   isPersons: boolean,
   willAsk: boolean,
+  signal?: AbortSignal,
+  accept = 'application/json',
 ): Promise<Response> {
   // Each request gets headers of its own, so a PIN goes with one request only.
   const request = (pin?: string) => {
-    const headers: Record<string, string> = { Accept: 'application/json' };
-    const init: RequestInit = { method, headers };
+    const headers: Record<string, string> = { Accept: accept };
+    const init: RequestInit = { method, headers, ...(signal && { signal }) };
     if (body !== undefined) {
       headers['Content-Type'] = 'application/json';
       init.body = JSON.stringify(body);
@@ -196,10 +234,20 @@ async function send(
     response = await asParent(request, response);
   }
   if (!response.ok) {
+    const problemType = await problemTypeOf(response.clone());
+    const sentence = await problemMessage(response);
+    if (sentence === SERVER_SILENT || sentence === REFUSED_SILENT) {
+      // The wall's console is read when something goes wrong: the family read the plain
+      // words, this keeps what happened. Method, path and status only, never a query or a body.
+      console.warn(
+        `${method} ${path.split('?', 1)[0] ?? path} answered ${String(response.status)}`,
+      );
+    }
     throw new ApiError(
       response.status,
-      await problemMessage(response),
+      sentence,
       secondsToWait(response.headers.get('Retry-After')),
+      problemType,
     );
   }
   return response;
@@ -208,7 +256,7 @@ async function send(
 /**
 A route of the API, as "METHOD /path": the keys of the generated table.
 */
-export type Route = keyof Routes;
+export type Route = JsonRoute;
 
 /**
 What a route takes: the parts of its path, its query and its body.
@@ -267,15 +315,17 @@ export function api<R extends Route>(
 
 /**
 `api` for a caller that has already checked what the route takes, and holds
-it as one value: `useChange`. Anything else calls `api`.
+it as one value (`useChange`), or that needs `options` (the session read,
+with a `signal`). Anything else calls `api`.
 
 `willAsk: false` is for a write nobody asked for, such as marking a log seen:
 a 423 or a `parent_needed` 403 is thrown as it is and never brings up a PIN pad.
+`signal` calls the request off (a read that has waited too long).
 */
 export async function call<R extends Route>(
   route: R,
   input: RouteInput<R> | undefined,
-  options: { willAsk?: boolean } = {},
+  options: { willAsk?: boolean; signal?: AbortSignal } = {},
 ): Promise<Routes[R]['response']> {
   // A sign-out on its way: the screen is a bare wall and asks nothing else. A
   // screen sees this only after a touch found the server away (photos cover
@@ -289,8 +339,44 @@ export async function call<R extends Route>(
     sent.body,
     isActive(route),
     options.willAsk ?? true,
+    options.signal,
   );
   const answer: unknown = response.status === NO_CONTENT ? undefined : await response.json();
   noteAnswer(route, answer);
   return answer as Routes[R]['response'];
+}
+
+const PICTURE = /^image\/(?:jpeg|png)$/i;
+
+/**
+Calls a route that answers with a picture, through the same request as `api`
+(credentials, the activity header, the kid lock and the parent's PIN pad,
+the server's own sentence on a refusal), and returns the bytes as a Blob.
+Anything that is not an image comes back as an error, so a page of HTML or
+JSON is never turned into a picture:
+
+    const picture = await apiBlob('GET /house/cameras/{id}/snapshot', { path: { id } });
+*/
+export async function apiBlob<R extends BytesRoute>(
+  route: R,
+  ...[input]: Omit<Routes[R], 'response'> extends { path: object }
+    ? [input: Omit<Routes[R], 'response'>]
+    : [input?: Omit<Routes[R], 'response'>]
+): Promise<Blob> {
+  if (!isOpenWhileLeaving(route)) throw new ApiError(0, 'The server cannot be reached.');
+  const [method = 'GET', template = ''] = route.split(' ', 2);
+  const sent: Sent = input ?? {};
+  const response = await send(
+    method,
+    urlOf(template, sent),
+    undefined,
+    isActive(route),
+    true,
+    undefined,
+    'image/*',
+  );
+  const type = response.headers.get('Content-Type')?.split(';', 1)[0]?.trim() ?? '';
+  if (!PICTURE.test(type))
+    throw new ApiError(response.status, 'The server did not send a picture.');
+  return response.blob();
 }

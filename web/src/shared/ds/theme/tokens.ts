@@ -239,12 +239,21 @@ thickness of the ring that shows where the keyboard is.
 */
 export const touchPx = 44;
 /**
+What a thing a mouse presses may be at the least, on a screen that is not a touch screen.
+*/
+export const pressPx = 32;
+/**
 The shortest a board's row may be on a window it fits into (12.5rem at the phone
 scale): every tile's smallest size draws whole at this height, and a tile
 three rows tall still fits whole on a 1280x800 laptop. A board whose rows
 would be shorter scrolls a whole row at a time instead.
 */
 export const boardRowLeastPx = 200;
+/**
+How wide a form's repeated row is before its fields go two across and then all across, measured
+on the row itself (a container), not the screen: a row in a narrow column stays one field wide.
+*/
+export const formRowWide = { two: '24rem', all: '40rem' } as const;
 export const focusRingPx = 3;
 export const shadowPx = { sm: 3, md: 6 } as const;
 

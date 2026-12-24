@@ -1,6 +1,7 @@
-import { Box, Group, UnstyledButton } from '@mantine/core';
+import { Box, Group } from '@mantine/core';
 import { use } from 'react';
 import type { ReactNode } from 'react';
+import { PressRow } from '../base/PressRow';
 import { Text } from '../base/Text';
 import { InListItem } from './inListItem';
 
@@ -37,17 +38,11 @@ export function ListRow({ name, detail, value, children, onOpen }: ListRowProper
     <Box {...(isMarked ? {} : { role: 'listitem' })} miw={0}>
       <Group justify="space-between" wrap="nowrap" gap="sm">
         {onOpen ? (
-          <UnstyledButton
-            onClick={onOpen}
-            aria-label={`Open ${name}`}
-            miw={0}
-            flex="1 1 0"
-            ta="left"
-          >
+          <PressRow onClick={onOpen} aria-label={`Open ${name}`} miw={0} flex="1 1 0" ta="left">
             <Text kind="strong" phone="itemName" truncate="end">
               {name}
             </Text>
-          </UnstyledButton>
+          </PressRow>
         ) : (
           <Text kind="strong" phone="itemName" truncate="end" miw={0} flex="1 1 0">
             {name}

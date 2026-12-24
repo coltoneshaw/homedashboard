@@ -182,13 +182,20 @@ const listedAnyway: ReadonlySet<string> = new Set([
 const everySource = sources(path.join(process.cwd(), 'src'));
 
 /**
-The routes a call asks: its own, and those of any options it spreads from a
-helper in the same file (`...eventsQuery(from, to)`).
+The routes a call asks: its own (by `api` or `call`), those of any options it
+spreads from a helper in the same file (`...eventsQuery(from, to)`), and those
+of a helper in the same file it calls (`askWithin(ms, signal)`).
 */
 function routesOf(call: string, text: string): string[] {
   const asked = (part: string) =>
-    Array.from(part.matchAll(/api\('([A-Z]+ [^']+)'/g), (found) => found[1] ?? '');
+    Array.from(
+      part.matchAll(/\b(?:api|apiBlob|call)\('([A-Z]+ [^']+)'/g),
+      (found) => found[1] ?? '',
+    );
   const spread = Array.from(call.matchAll(/\.\.\.(\w+)\(/g), (found) => found[1] ?? '');
+  const helpers = Array.from(call.matchAll(/\b(\w+)\(/g), (found) => found[1] ?? '').filter(
+    (name) => !spread.includes(name) && text.includes(`function ${name}(`),
+  );
   return [
     ...asked(call),
     ...spread.flatMap((name) => {
@@ -196,6 +203,12 @@ function routesOf(call: string, text: string): string[] {
       if (start === -1) return [];
       const body = text.slice(start).split(QUERY_CALL)[1];
       return body === undefined ? [] : asked(upToClose(body));
+    }),
+    ...helpers.flatMap((name) => {
+      // A helper's body runs to the first closing brace at the start of a line.
+      const body = text.slice(text.indexOf(`function ${name}(`));
+      const end = body.indexOf('\n}\n');
+      return asked(end === -1 ? body : body.slice(0, end));
     }),
   ];
 }

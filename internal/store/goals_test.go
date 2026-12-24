@@ -19,11 +19,14 @@ func init() {
 			INSERT INTO goal_containers (depth, name, created_at, updated_at)
 			VALUES (1, 'Round trip', $1, $1)`, at)
 		foundationExec(ctx, t, db, `
-			INSERT INTO goals (container_id, title, type_key, shape, unit_kind, frame, start_on, due_on, rhythm,
+			INSERT INTO goal_series (container_id)
+			SELECT c.id FROM goal_containers c WHERE c.name = 'Round trip'`)
+		foundationExec(ctx, t, db, `
+			INSERT INTO goals (container_id, series_id, title, type_key, shape, unit_kind, frame, start_on, due_on, rhythm,
 				audience, tracking, created_at, updated_at)
-			SELECT c.id, 'Round trip list', 'checklist', 'steps', 'none', 'by_date', '2026-12-01', '2026-12-31', 'each',
-				'people', 'each', $1, $1
-			FROM goal_containers c WHERE c.name = 'Round trip'`, at)
+			SELECT s.container_id, s.id, 'Round trip list', 'checklist', 'steps', 'none', 'by_date', '2026-12-01',
+				'2026-12-31', 'each', 'people', 'each', $1, $1
+			FROM goal_series s JOIN goal_containers c ON c.id = s.container_id WHERE c.name = 'Round trip'`, at)
 		foundationExec(ctx, t, db, `
 			INSERT INTO goal_people (goal_id, person_id, role, created_at, updated_at)
 			SELECT g.id, p.id, 'owner', $1, $1
@@ -47,11 +50,13 @@ func init() {
 		t.Helper()
 		at := foundationAt
 		foundationExec(ctx, t, db, `
-			INSERT INTO goals (container_id, title, type_key, shape, direction, counting, unit_kind, frame, start_on,
-				rhythm, audience, tracking, created_at, updated_at)
-			SELECT c.id, 'Round trip fed', 'plants.waterings', 'total', 'at_least', 'days', 'count', 'open',
-				'2026-12-01', 'week', 'household', 'shared', $1, $1
-			FROM goal_containers c WHERE c.name = 'Round trip'`, at)
+			WITH s AS (INSERT INTO goal_series (container_id)
+				SELECT c.id FROM goal_containers c WHERE c.name = 'Round trip' RETURNING id, container_id)
+			INSERT INTO goals (container_id, series_id, title, type_key, shape, direction, counting, unit_kind, frame,
+				start_on, rhythm, audience, tracking, created_at, updated_at)
+			SELECT s.container_id, s.id, 'Round trip fed', 'plants.waterings', 'total', 'at_least', 'days', 'count',
+				'open', '2026-12-01', 'week', 'household', 'shared', $1, $1
+			FROM s`, at)
 		foundationExec(ctx, t, db, `
 			INSERT INTO goal_tracks (goal_id, created_at, updated_at)
 			SELECT g.id, $1, $1 FROM goals g WHERE g.title = 'Round trip fed'`, at)

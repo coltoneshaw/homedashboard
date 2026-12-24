@@ -34,6 +34,7 @@ import type {
   ChoreTrips,
   ChoresBoard,
   ConnectionStateList,
+  CopyMealPlanWeek,
   CountMealStock,
   Device,
   DeviceClaim,
@@ -47,11 +48,19 @@ import type {
   EnrollDevice,
   FilmDetail,
   FilmList,
+  FitnessNext,
+  FitnessNextAfter,
+  FitnessNextAfterInput,
   FitnessPlan,
   FitnessPlanInput,
+  FitnessRegular,
+  FitnessRegularEdit,
+  FitnessRegularInput,
+  FitnessRegulars,
   FitnessStrengthList,
   FitnessWeek,
   FitnessWorkoutDetail,
+  FitnessWorkoutEdit,
   FitnessWorkoutInput,
   FitnessWorkouts,
   Friday,
@@ -109,6 +118,7 @@ import type {
   MealGroceryItem,
   MealGroceryList,
   MealPlan,
+  MealPlanCopy,
   MealPlanDay,
   MealPlanPrep,
   MealRecipe,
@@ -153,6 +163,7 @@ import type {
   SeerrUsers,
   Session,
   SetMealPlanDay,
+  SetMealPlanServings,
   SetMealRecipeOurs,
   SetPin,
   Settings,
@@ -225,13 +236,20 @@ export interface Routes {
   'PUT /devices/{id}': { path: { id: number }; body: DeviceInput; response: Device };
   'POST /devices/{id}/pin-unlock': { path: { id: number }; response: Device };
   'POST /devices/{id}/rotate': { path: { id: number }; response: DeviceCreated };
+  'GET /fitness/next': { query: { day?: string; kind: 'run' | 'lift'; personId: number; regularId?: number }; response: FitnessNext };
+  'POST /fitness/next/after': { body: FitnessNextAfterInput; response: FitnessNextAfter };
   'PUT /fitness/plan/{personId}': { path: { personId: number }; body: FitnessPlanInput; response: FitnessPlan };
+  'GET /fitness/regulars': { query?: { personId?: number }; response: FitnessRegulars };
+  'POST /fitness/regulars': { body: FitnessRegularInput; response: FitnessRegular };
+  'DELETE /fitness/regulars/{id}': { path: { id: number }; response: void };
+  'PUT /fitness/regulars/{id}': { path: { id: number }; body: FitnessRegularEdit; response: FitnessRegular };
   'GET /fitness/strength': { query?: { personId?: number }; response: FitnessStrengthList };
   'GET /fitness/week': { query?: { day?: string }; response: FitnessWeek };
   'GET /fitness/workouts': { query?: { from?: string; personId?: number; to?: string }; response: FitnessWorkouts };
   'POST /fitness/workouts': { body: FitnessWorkoutInput; response: FitnessWorkoutDetail };
   'DELETE /fitness/workouts/{id}': { path: { id: number }; response: void };
   'GET /fitness/workouts/{id}': { path: { id: number }; response: FitnessWorkoutDetail };
+  'PUT /fitness/workouts/{id}': { path: { id: number }; body: FitnessWorkoutEdit; response: FitnessWorkoutDetail };
   'GET /goal-containers': { query?: { state?: 'live' | 'put_away' | 'all' }; response: GoalContainerList };
   'POST /goal-containers': { body: GoalContainerInput; response: GoalContainer };
   'GET /goal-containers/{id}': { path: { id: number }; response: GoalContainerDetail };
@@ -259,6 +277,7 @@ export interface Routes {
   'PUT /goals/{id}/steps/{stepId}': { path: { id: number; stepId: number }; body: GoalStepSet; response: GoalDetail };
   'GET /health': { response: Health };
   'GET /house': { response: House };
+  'GET /house/cameras/{id}/snapshot': { path: { id: string }; response: Blob };
   'PUT /house/doors/{id}': { path: { id: string }; body: HouseLockInput; response: House };
   'PUT /house/garage': { body: HouseGarageInput; response: House };
   'PUT /house/lights/{id}': { path: { id: string }; body: HouseSwitch; response: House };
@@ -269,11 +288,13 @@ export interface Routes {
   'GET /house/things': { response: HouseThingList };
   'PUT /house/things/{id}': { path: { id: string }; body: HouseThingInput; response: House };
   'GET /idle/photos': { response: IdlePhotos };
+  'GET /idle/photos/{id}/image': { path: { id: string }; query?: { size?: 'small' | 'medium' | 'large' }; response: Blob };
   'GET /idle/settings': { response: IdleSettings };
   'PUT /idle/settings': { body: IdleSettings; response: IdleSettings };
   'GET /integrations': { response: IntegrationList };
   'GET /integrations/immich/albums': { response: IdleAlbums };
   'GET /integrations/immich/albums/{id}/preview': { path: { id: string }; response: IdlePreview };
+  'GET /integrations/immich/albums/{id}/preview/photos/{photoId}/image': { path: { id: string; photoId: string }; response: Blob };
   'GET /integrations/states': { response: ConnectionStateList };
   'PUT /integrations/{key}': { path: { key: string }; body: IntegrationInput; response: Integration };
   'DELETE /integrations/{key}/accounts/{personId}': { path: { key: string; personId: number }; response: Integration };
@@ -289,6 +310,7 @@ export interface Routes {
   'GET /log': { query: { before?: number; limit?: number; personId: number }; response: PersonLog };
   'PUT /log/seen': { body: PersonLogSeenInput; response: PersonLogSeen };
   'GET /logs': { query?: { code?: string; kind?: string; level?: string; limit?: number; module?: string; q?: string; source?: 'api' | 'sync' | 'service'; subject?: string }; response: LogList };
+  'GET /logs/export': { query?: { code?: string; kind?: string; level?: string; module?: string; q?: string; source?: 'api' | 'sync' | 'service'; subject?: string }; response: Blob };
   'GET /made-boards': { response: MadeBoardList };
   'POST /made-boards': { body: MadeBoardInput; response: MadeBoard };
   'DELETE /made-boards/{key}': { path: { key: string }; response: void };
@@ -301,11 +323,14 @@ export interface Routes {
   'DELETE /meals/groceries/{id}/done': { path: { id: number }; response: void };
   'PUT /meals/groceries/{id}/done': { path: { id: number }; response: void };
   'GET /meals/plan': { query: { from: string; to: string }; response: MealPlan };
+  'POST /meals/plan/copy': { body: CopyMealPlanWeek; response: MealPlanCopy };
   'DELETE /meals/plan/{date}': { path: { date: string }; response: void };
   'PUT /meals/plan/{date}': { path: { date: string }; body: SetMealPlanDay; response: MealPlanDay };
+  'PUT /meals/plan/{date}/servings': { path: { date: string }; body: SetMealPlanServings; response: MealPlanDay };
   'PUT /meals/prep/{id}/person': { path: { id: number }; body: GiveMealPrep; response: MealPlanPrep };
   'GET /meals/recipes': { response: MealRecipeList };
   'GET /meals/recipes/{id}': { path: { id: number }; query?: { servings?: number }; response: MealRecipe };
+  'GET /meals/recipes/{id}/image': { path: { id: number }; query?: { size?: 'card' | 'full' }; response: Blob };
   'PUT /meals/recipes/{id}/ours': { path: { id: number }; body: SetMealRecipeOurs; response: MealRecipe };
   'GET /meals/stock': { response: MealStockList };
   'POST /meals/stock': { body: AddMealStock; response: MealStockItem };
@@ -324,6 +349,7 @@ export interface Routes {
   'GET /movies/films/{id}': { path: { id: number }; response: FilmDetail };
   'POST /movies/films/{id}/ask': { path: { id: number }; response: FilmDetail };
   'POST /movies/films/{id}/no': { path: { id: number }; response: FilmDetail };
+  'GET /movies/films/{id}/poster': { path: { id: number }; response: Blob };
   'POST /movies/films/{id}/yes': { path: { id: number }; response: FilmDetail };
   'GET /movies/friday': { response: Friday };
   'PUT /movies/friday': { body: FridayInput; response: Friday };
@@ -399,6 +425,17 @@ export interface Routes {
   'GET /weather': { response: Weather };
 }
 
+// The routes that answer bytes, not JSON: `apiBlob()` takes these and `api()` takes
+// the rest.
+export type BytesRoute =
+  | 'GET /house/cameras/{id}/snapshot'
+  | 'GET /idle/photos/{id}/image'
+  | 'GET /integrations/immich/albums/{id}/preview/photos/{photoId}/image'
+  | 'GET /logs/export'
+  | 'GET /meals/recipes/{id}/image'
+  | 'GET /movies/films/{id}/poster';
+export type JsonRoute = Exclude<keyof Routes, BytesRoute>;
+
 // What each write makes stale: the topics its operation declares with kit.Tells
 // or kit.Touches. `useChange` reads the queries under them again once the
 // change has been made, and every other screen is told the same by the server.
@@ -427,8 +464,12 @@ export const routeTopics: { readonly [R in keyof Routes]?: readonly string[] } =
   'POST /devices/{id}/pin-unlock': ['devices'],
   'POST /devices/{id}/rotate': ['devices'],
   'PUT /fitness/plan/{personId}': ['fitness'],
+  'POST /fitness/regulars': ['fitness'],
+  'DELETE /fitness/regulars/{id}': ['fitness'],
+  'PUT /fitness/regulars/{id}': ['fitness'],
   'POST /fitness/workouts': ['fitness'],
   'DELETE /fitness/workouts/{id}': ['fitness'],
+  'PUT /fitness/workouts/{id}': ['fitness'],
   'POST /goal-containers': ['goals', 'todos', 'people'],
   'PUT /goal-containers/{id}': ['goals', 'todos', 'people'],
   'DELETE /goal-containers/{id}/put-away': ['goals', 'todos', 'people'],
@@ -467,8 +508,10 @@ export const routeTopics: { readonly [R in keyof Routes]?: readonly string[] } =
   'DELETE /meals/groceries/{id}': ['meals', 'today'],
   'DELETE /meals/groceries/{id}/done': ['meals', 'today'],
   'PUT /meals/groceries/{id}/done': ['meals', 'today'],
+  'POST /meals/plan/copy': ['meals', 'today', 'todos', 'people'],
   'DELETE /meals/plan/{date}': ['meals', 'today', 'todos', 'people'],
   'PUT /meals/plan/{date}': ['meals', 'today', 'todos', 'people'],
+  'PUT /meals/plan/{date}/servings': ['meals', 'today', 'todos', 'people'],
   'PUT /meals/prep/{id}/person': ['meals', 'todos', 'people'],
   'PUT /meals/recipes/{id}/ours': ['meals'],
   'POST /meals/stock': ['meals'],

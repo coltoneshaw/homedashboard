@@ -19,6 +19,7 @@ import (
 	"github.com/coltoneshaw/homedashboard/internal/auth"
 	"github.com/coltoneshaw/homedashboard/internal/clock"
 	"github.com/coltoneshaw/homedashboard/internal/config"
+	"github.com/coltoneshaw/homedashboard/internal/leader"
 	"github.com/coltoneshaw/homedashboard/internal/outside"
 	"github.com/coltoneshaw/homedashboard/internal/store"
 	"github.com/coltoneshaw/homedashboard/internal/storetest"
@@ -634,8 +635,11 @@ func TestRunDrainsBeforeItClosesTheListener(t *testing.T) {
 func TestRunLetsARequestInFlightFinish(t *testing.T) {
 	t.Parallel()
 	a := newApp(t, storetest.OpenAt(t, clock.Fixed(testNow)), clock.Fixed(testNow))
-	endDrain := make(chan time.Time)
-	a.drainWait = func(time.Duration) <-chan time.Time { return endDrain }
+	endDrain, draining := make(chan time.Time), make(chan struct{})
+	a.drainWait = func(time.Duration) <-chan time.Time {
+		close(draining)
+		return endDrain
+	}
 	started := make(chan struct{})
 	release := make(chan struct{})
 	a.wrap = func(next http.Handler) http.Handler {
@@ -709,7 +713,10 @@ func TestRunLetsARequestInFlightFinish(t *testing.T) {
 	}
 
 	stop()
-	// During the drain the stream is still open.
+	// During the drain the stream is still open. Wait until the drain has
+	// begun, so the short wait below is a look at a drain that is held, not
+	// at a stop that has not been noticed yet.
+	<-draining
 	streamEnded := make(chan struct{})
 	go func() {
 		_, _ = io.Copy(io.Discard, events.Body)
@@ -1013,5 +1020,45 @@ func TestMockGoogleReroutesAndUsesMadeUpSecrets(t *testing.T) {
 				}
 			}
 		})
+	}
+}
+
+func TestTheJobsNoticeIsRaisedForParentsAndClearedWhenTheCopyLeads(t *testing.T) {
+	t.Parallel()
+	db := storetest.Open(t)
+	a := newApp(t, db, clock.Fixed(testNow))
+	ctx := t.Context()
+	up := func() int {
+		list, err := db.NoticeList(ctx, store.ParentReader)
+		if err != nil {
+			t.Fatal(err)
+		}
+		n := 0
+		for i := range list {
+			if list[i].Type == jobsNotice {
+				n++
+			}
+		}
+		return n
+	}
+	elsewhere, err := db.NoticeList(ctx, store.NoticeReader{})
+	if err != nil || len(elsewhere) != 0 {
+		t.Fatalf("a non-parent reads %d notices before, %v", len(elsewhere), err)
+	}
+
+	a.leaderChanged(ctx, leader.Trouble, errors.New("too many connections"))
+	if up() != 1 {
+		t.Fatal("trouble raised no notice for the parents")
+	}
+	if list, _ := db.NoticeList(ctx, store.NoticeReader{}); len(list) != 0 {
+		t.Fatalf("a reader who is not a parent sees %d of them", len(list))
+	}
+	a.leaderChanged(ctx, leader.Lost, nil)
+	if up() != 1 {
+		t.Fatal("losing a connection took the notice down")
+	}
+	a.leaderChanged(ctx, leader.Leading, nil)
+	if up() != 0 {
+		t.Fatal("leading did not clear the notice")
 	}
 }

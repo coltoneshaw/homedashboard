@@ -103,6 +103,22 @@ err = conn.JSON(ctx, outside.Call{
 
 No module imports `net/http` to make a call, reads `os.Getenv`, or builds its own client.
 
+### Hearing that it changed: `IntegrationWatcher`
+
+A module that keeps something of the connection in memory (a picture, a session, a token it traded) lets go of it when a parent changes the integration. It implements `home.IntegrationWatcher` on the service that declares it:
+
+```go
+func (s *Service) IntegrationChanged(ctx context.Context, key string) { s.forget() }
+```
+
+- The platform calls it after a parent's change is kept, never inside the transaction: a setting saved (`PUT /integrations/{key}`), a key typed or cleared (`PUT` and `DELETE /integrations/{key}/secrets/{name}`), an OAuth connection made (`kit.Authorized`) or taken away (`kit.Disconnect`). All through `kit.Changed`. The sync's own status change (an integration that stopped answering) is not one: it is not something a parent did.
+- Only the services of the module that declares the integration are called, never every module. It is called whether the module is switched on or off (a disconnect must be heard either way), which is why the interface is not behind the module gate.
+- It is told the key and nothing else: no setting and no secret. Read what you need through `kit.Connect`.
+- It runs in line, with the request's context and its own deadline of 2 seconds, so a slow module does not hold the parent's save: but only if the watcher **does not block and returns when its context is done**. One that ignores the context holds the request as long as it likes. An error cannot be returned; a panic is logged and ignored. The change stands either way.
+- It is told once the change is kept, whatever a step after the write does: a key typed or cleared (inside `kit.SetSecret` and `kit.ClearSecret`), an OAuth permission saved (`kit.Authorized`, from the first write on), a disconnect, a setting saved. Saving again with nothing changed tells too, which is harmless. A request that is refused before any write tells nobody.
+- It is **not** told of what the platform's own sync does: a refreshed access or refresh token, an integration's status flipping after a check or a failed sync. Nothing a parent changed. The example's test holds this (a sync and a check leave what the module holds alone).
+- **Known gap: one process.** The call is made in the server that took the change. With several copies of the server (issue #266) the others are not told, and keep what they hold until it expires. That is work for the several-copies goal, whose event bus can carry it; a watcher that holds something for long should not rely on being told.
+
 ## 4. Reading one on a timer: `Sync`
 
 Most integrations pull on a timer. The module declares the work and the pace; the platform does everything around it.
@@ -198,7 +214,7 @@ OAuth: &outside.OAuth{
 - **Where the browser lands.** `GET /integrations/{key}/authorize/callback` always answers 303 to `PUBLIC_URL/admin/integrations?connect=<outcome>&integration=<key>`, never a page of its own and never anything the other system said: `done`; `denied` (the system sent `error=access_denied`); `expired` (the state is unknown, used, lapsed, or came from another browser); `failed` (any other `error`, a missing state or code, an unknown integration, a refused trade). Why it failed is in the server's log only.
 - **When the redirect address is not registered at the other system.** The other system shows its own error page and never sends the browser back, so this server is never called and nothing lands on Admin. Nothing here can detect it. The fix is to register the `redirectUrl` that Admin shows, exactly (scheme, host, port and path), at the system, and connect again.
 - **The refresh token** is sealed with AES-256-GCM under `INTEGRATIONS_SEAL_KEY` (32 random bytes in base64: `openssl rand -base64 32`) and bound to its integration and person, so a sealed value copied to another row does not open. An OAuth integration lists the variable as missing until the server has it. Change the key and every connection reads "It needs connecting again."
-- **The access token** is never kept. It is held in memory until a minute before it runs out; `conn.JSON` buys a new one with the refresh token when it has, and once more if the system refuses one early. A system that hands back a new refresh token each time (YNAB) has it sealed and kept in place of the old one.
+- **The access token** is never kept. It is held in memory until a minute before it runs out; `conn.JSON` buys a new one with the refresh token when it has, and once more if the system refuses one early. A system that hands back a new refresh token each time (YNAB) has it sealed and kept in place of the old one. The refresh runs in one transaction under the account row's lock (`SELECT ... FOR UPDATE`, with the in-process lock in front), so copies of the server never spend a rotating token twice: the second waits, then trades the token the first stored. The token call is bounded at 15 seconds from the moment the row is held, the wait for the row on its own at 20.
 - **Scopes** that were granted are kept with the connection. When a build asks for more (the day the calendar is written to), Admin shows that parent as needing to connect again.
 - **A permission taken back**, at the system or by a changed seal key, is `outside.ErrRevoked`: that person's connection fails with "It needs connecting again." and the others go on working.
 

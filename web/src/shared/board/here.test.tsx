@@ -5,7 +5,7 @@ import { useLocation } from 'react-router';
 import { describe, expect, it } from 'vitest';
 import { Button, PageBar, Text } from '@/shared/ds';
 import { refuse, renderUi, stubApi } from '@/test/renderUi';
-import { person, session } from '@/test/wireFixtures';
+import { moduleList, person, session } from '@/test/wireFixtures';
 import { BoardPage } from './BoardPage';
 import { Screen } from './Screen';
 import { useFamily } from './useFamily';
@@ -79,7 +79,7 @@ function wallServer(start: Partial<Wall> = {}) {
     'GET /session': () => who(),
     'GET /people': () => ({ people: family }),
     'GET /themes': () => ({ active: 'everyday', shown: '', themes: [] }),
-    'GET /modules': () => ({ modules: [] }),
+    'GET /modules': () => moduleList(),
     'GET /notices': () => ({ notices: [] }),
     'GET /boards/{key}': ({ path }) => ({
       key: path['key'] ?? '',
@@ -463,7 +463,7 @@ describe('who is here', () => {
     await tap('Fi');
     expect(await pill('Fi')).toBeVisible();
     await userEvent.click(screen.getByRole('button', { name: 'Say it was watered' }));
-    await typePin('1111', "A parent's PIN, to change this on a locked screen");
+    await typePin('1111', "Parent's PIN");
     await waitFor(() => {
       expect(server.log).toEqual([
         `face ${String(FI)}`,
@@ -484,9 +484,7 @@ describe('who is here', () => {
     expect(await pill('Fi')).toBeVisible();
     await userEvent.click(screen.getByRole('button', { name: "A parent's PIN" }));
     await typePin('1111');
-    await userEvent.click(
-      await screen.findByRole('button', { name: 'A parent is signed in. Sign out' }),
-    );
+    await userEvent.click(await screen.findByRole('button', { name: 'Done' }));
     await screen.findByRole('button', { name: "A parent's PIN" });
     await waitFor(() => {
       expect(screen.getByText('For nobody')).toBeVisible();

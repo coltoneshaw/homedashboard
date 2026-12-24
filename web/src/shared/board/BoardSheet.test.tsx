@@ -134,7 +134,7 @@ describe('BoardSheet', () => {
     renderUi(<Host />);
     const opened = await screen.findByRole('dialog', { name: 'The thing' });
     expect(within(opened).getByRole('heading', { level: 1, name: 'The thing' })).toBeVisible();
-    expect(within(opened).getByText('Feed Rex')).toBeVisible();
+    expect(await within(opened).findByText('Feed Rex')).toBeVisible();
   });
 
   it('asks for nothing while it is closed', async () => {

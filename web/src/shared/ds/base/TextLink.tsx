@@ -1,6 +1,8 @@
 import { Anchor, createPolymorphicComponent } from '@mantine/core';
 import type { AnchorProps as AnchorProperties } from '@mantine/core';
 import type { ReactNode } from 'react';
+import { pick } from '../internal/pick';
+import press from '../internal/press.module.css';
 
 interface TextLinkProperties extends Pick<AnchorProperties, 'size'> {
   children: ReactNode;
@@ -13,12 +15,29 @@ interface TextLinkProperties extends Pick<AnchorProperties, 'size'> {
   Keeps it on one line.
   */
   isOneLine?: boolean;
+  /**
+  It stands on its own, not inside a sentence: its hit area is touch size on
+  a touch screen and at the wall, and it looks the same.
+  */
+  isStandalone?: boolean;
 }
 
-function KindOfTextLink({ kind = 'link', isOneLine = false, ...rest }: TextLinkProperties) {
+function KindOfTextLink({
+  kind = 'link',
+  isOneLine = false,
+  isStandalone = false,
+  ...rest
+}: TextLinkProperties) {
   const look =
     kind === 'plain' ? ({ inherit: true, c: 'inherit', underline: 'never' } as const) : {};
-  return <Anchor {...look} {...(isOneLine ? { style: { whiteSpace: 'nowrap' } } : {})} {...rest} />;
+  return (
+    <Anchor
+      {...look}
+      {...(isStandalone && { className: pick(press, 'hit') })}
+      {...(isOneLine ? { style: { whiteSpace: 'nowrap' } } : {})}
+      {...rest}
+    />
+  );
 }
 
 /**

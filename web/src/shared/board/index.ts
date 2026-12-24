@@ -20,14 +20,19 @@ export { BoardMenu } from './BoardMenu';
 export { BoardPage } from './BoardPage';
 export { BoardSheet } from './BoardSheet';
 export { Page } from './Page';
+export { PagesKnown } from './PagesKnown';
 export { MoreForParentsLine } from './MoreForParentsLine';
 export { OffBoard } from './OffBoard';
+export { NotFound } from './NotFound';
+export { NoticeFaces } from './NoticeFaces';
 export { offeredOn } from './offers';
 export { createRegistry, useRegistry } from './registry';
 export { RegistryProvider } from './RegistryProvider';
+export { ServerlessContext } from './serverless';
 export { defineSheet } from './sheet';
 export type { SheetProperties } from './sheet';
 export { useModuleSwitches, useSwitchModule } from './useModuleSwitches';
+export { useCanOpen, useIsModulesKnown } from './useCanOpen';
 export { useFamily, usePeopleIds } from './useFamily';
 export { moduleSettingsQuery, useModuleSettings, useSaveModuleSettings } from './useModuleSettings';
 export { useAskParent } from './useAskParent';
@@ -43,7 +48,7 @@ export { useNow } from './useNow';
 export { useIdle, useIdleSeconds } from './useIdle';
 export { ParentOnly } from './ParentOnly';
 export { ParentPlace, ShellRules } from './ParentPlace';
-export { resetIdle, setIdle } from './idle/idleState';
+export { resetIdle, setIdle, useIsIdle } from './idle/idleState';
 export { resetLeaving } from './leaving';
 export {
   readerOf,

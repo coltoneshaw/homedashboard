@@ -698,9 +698,81 @@
     {
       "id": "fitness",
       "name": "Fitness",
-      "pages": [],
-      "widgets": [],
-      "sheets": [],
+      "dock": "/fitness",
+      "pages": [
+        "/fitness"
+      ],
+      "widgets": [
+        {
+          "id": "fitness.done",
+          "name": "Done this week",
+          "sizes": [
+            "1x1",
+            "2x1"
+          ],
+          "isRepeatable": false,
+          "settings": [],
+          "isPersonal": false,
+          "isParentsOnly": false,
+          "notices": []
+        },
+        {
+          "id": "fitness.week",
+          "name": "Training week",
+          "sizes": [
+            "3x1",
+            "4x1",
+            "2x1",
+            "4x2"
+          ],
+          "isRepeatable": false,
+          "settings": [],
+          "isPersonal": false,
+          "isParentsOnly": false,
+          "notices": []
+        },
+        {
+          "id": "fitness.log",
+          "name": "Workouts this week",
+          "sizes": [
+            "2x1",
+            "2x2"
+          ],
+          "isRepeatable": false,
+          "settings": [],
+          "isPersonal": false,
+          "isParentsOnly": false,
+          "notices": []
+        },
+        {
+          "id": "fitness.people",
+          "name": "Workouts",
+          "sizes": [
+            "2x1"
+          ],
+          "isRepeatable": false,
+          "settings": [],
+          "isPersonal": false,
+          "isParentsOnly": false,
+          "notices": []
+        },
+        {
+          "id": "fitness.lifts",
+          "name": "Lifts",
+          "sizes": [
+            "2x1",
+            "2x2"
+          ],
+          "isRepeatable": false,
+          "settings": [],
+          "isPersonal": false,
+          "isParentsOnly": false,
+          "notices": []
+        }
+      ],
+      "sheets": [
+        "fitness.workout"
+      ],
       "goalOffers": [],
       "goalTemplates": [],
       "hasMetrics": false,
@@ -794,7 +866,8 @@
         }
       ],
       "sheets": [
-        "house.lights"
+        "house.lights",
+        "house.parts"
       ],
       "goalOffers": [],
       "goalTemplates": [],
@@ -997,6 +1070,19 @@
           "sizes": [
             "2x1",
             "1x1"
+          ],
+          "isRepeatable": false,
+          "settings": [],
+          "isPersonal": false,
+          "isParentsOnly": true,
+          "notices": []
+        },
+        {
+          "id": "money.flow",
+          "name": "Money in and out",
+          "sizes": [
+            "1x1",
+            "2x1"
           ],
           "isRepeatable": false,
           "settings": [],

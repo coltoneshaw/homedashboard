@@ -1,8 +1,9 @@
 import { Box, Group, SimpleGrid, Stack } from '@mantine/core';
 import type { ReactNode } from 'react';
-import type { Goal, GoalStep, GoalTrack } from '@/lib/wire';
+import type { Goal, GoalDetail, GoalStep, GoalTrack } from '@/lib/wire';
 import { Button, Notice, PersonAvatar, pick, Sheet, Text, Tile, Title, Trend } from '@/shared/ds';
 import type { TrendPoint } from '@/shared/ds';
+import { SourceLines } from '../oneGoal/SourceLines';
 import { GoalDrawing } from './GoalDrawing';
 import { GoalStatus } from './GoalStatus';
 import { SheetSteps } from './SheetSteps';
@@ -28,6 +29,10 @@ interface SheetGoal {
   A checklist's steps.
   */
   steps?: readonly GoalStep[];
+  /**
+  Where the numbers come from, for a goal that counts another screen's number.
+  */
+  source?: GoalDetail['source'];
   owners: readonly { name: string; color: string }[];
   /**
   The people who help, beside the owners.
@@ -44,7 +49,7 @@ interface SheetGoal {
   /**
   What has happened, newest first.
   */
-  log: readonly { id: string; when: string; text: string }[];
+  log: readonly { id: string; when: string; text: string; takenBack?: string }[];
   /**
   How far along it was over time, 0 to 100, oldest first.
   */
@@ -106,6 +111,14 @@ interface GoalSheetBodyProperties {
   Whether a step only a parent ticks is offered a tick too.
   */
   isGateTickable?: boolean;
+  /**
+  More tiles for the middle column, after what has happened: a goal's skips and its year.
+  */
+  more?: ReactNode;
+  /**
+  A goal's year, across the sheet under everything else.
+  */
+  year?: ReactNode;
 }
 
 /**
@@ -122,6 +135,8 @@ export function GoalSheetBody({
   onEnd,
   onTick,
   isGateTickable = false,
+  more,
+  year,
 }: GoalSheetBodyProperties) {
   const color = goal.owners.length === 1 ? goal.owners[0]?.color : undefined;
   const percent =
@@ -196,7 +211,16 @@ export function GoalSheetBody({
               <Stack gap="sm">
                 {goal.log.map((entry) => (
                   <Group key={entry.id} justify="space-between" wrap="nowrap" gap="md">
-                    <Text kind="strong">{entry.text}</Text>
+                    {entry.takenBack === undefined ? (
+                      <Text kind="strong">{entry.text}</Text>
+                    ) : (
+                      <Stack gap={0}>
+                        <Text tone="quiet">{entry.text}</Text>
+                        <Text size="sm" tone="quiet">
+                          {entry.takenBack}
+                        </Text>
+                      </Stack>
+                    )}
                     <Text size="sm" tone="quiet">
                       {entry.when}
                     </Text>
@@ -205,6 +229,7 @@ export function GoalSheetBody({
               </Stack>
             )}
           </Tile>
+          {more}
         </Stack>
 
         <Stack gap="md">
@@ -226,6 +251,7 @@ export function GoalSheetBody({
                 </Group>
               ) : null}
               <Text>{about}</Text>
+              <SourceLines source={goal.source} />
               {goal.why ? <Text tone="quiet">{goal.why}</Text> : null}
             </Stack>
             {onEdit || onEnd ? (
@@ -245,6 +271,7 @@ export function GoalSheetBody({
           </Tile>
         </Stack>
       </SimpleGrid>
+      {year}
     </>
   );
 }

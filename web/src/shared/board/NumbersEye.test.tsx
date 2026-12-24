@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Session } from '@/lib/wire';
 import { Figure, PageBar } from '@/shared/ds';
 import { renderUi, stubApi } from '@/test/renderUi';
-import { session } from '@/test/wireFixtures';
+import { moduleList, session } from '@/test/wireFixtures';
 import { resetNumbersHidden } from './useNumbersHidden';
 import { Screen } from './Screen';
 
@@ -17,7 +17,7 @@ says at the time, and keeping every request it is asked in `asked`.
 */
 function wall(who: { now: Session }) {
   stubApi({
-    'GET /modules': () => ({ modules: [] }),
+    'GET /modules': () => moduleList(),
     'GET /notices': () => ({ notices: [] }),
     'GET /session': () => who.now,
     'GET /themes': () => ({ active: 'everyday', shown: '', themes: [] }),
@@ -185,7 +185,7 @@ describe('the hide-numbers eye', () => {
     expectHidden();
     await press(user, screen.getByRole('button', { name: HELD }), 600);
     const gate = await screen.findByRole('dialog', {
-      name: "A parent's PIN, to show the numbers again",
+      name: "Parent's PIN",
     });
     expectHidden();
     for (const digit of '1234') {

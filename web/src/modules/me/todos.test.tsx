@@ -253,9 +253,11 @@ describe("a person's to-dos from the server", () => {
         },
       },
     });
-    const rows = await screen.findAllByRole('checkbox', { name: /Plan the surprise/ });
-    expect(rows).toHaveLength(2);
-    const [, jos] = rows;
+    // Each owner's tile draws once the board has answered: wait for both.
+    await waitFor(() => {
+      expect(screen.getAllByRole('checkbox', { name: /Plan the surprise/ })).toHaveLength(2);
+    });
+    const [, jos] = screen.getAllByRole('checkbox', { name: /Plan the surprise/ });
     if (!jos) throw new Error("no row on Jo's list");
     await userEvent.click(jos);
     await waitFor(() => {

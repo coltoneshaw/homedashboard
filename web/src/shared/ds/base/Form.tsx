@@ -1,10 +1,12 @@
 import {
+  Autocomplete,
+  Box,
   ColorInput,
   ColorSwatch,
+  Flex,
   Group,
   Input,
   NativeSelect,
-  NumberInput,
   PasswordInput,
   ScrollArea,
   Select,
@@ -21,12 +23,13 @@ import { IconCheck, IconTrash } from '@tabler/icons-react';
 import { useEffect, useId, useRef, useState } from 'react';
 import type { ComponentProps, ReactNode, SyntheticEvent } from 'react';
 import { holdUnsaved } from '@/lib/unsaved';
-import { personColours, touchPx } from '../theme/tokens';
+import { formRowWide, personColours, touchPx } from '../theme/tokens';
 import { PersonAvatar } from '../people/PersonAvatar';
 import classes from './Swatch.module.css';
 import { Icon } from './Icon';
 import { Button } from './Button';
 import { IconButton } from './IconButton';
+import { NumberField } from './NumberField';
 import { Callout } from './Callout';
 import { Panel } from './Panel';
 import { useIsInDialog } from './inDialog';
@@ -57,7 +60,8 @@ interface WordsField<Values> extends Shown<Values> {
   pattern?: RegExp;
   patternError?: string;
   /**
-  The field is shown and cannot be typed in: the screen says why beside it.
+  The field is shown and cannot be typed in (text, textarea and secret alike; a screen reader
+  says it is disabled): the screen says why beside it.
   */
   isDisabled?: boolean;
   /**
@@ -66,14 +70,16 @@ interface WordsField<Values> extends Shown<Values> {
   */
   isKey?: boolean;
   /**
-  For a key or a one-line text: the most it can hold, so a longer one is never typed or sent.
+  For a key, a one-line text or a textarea: the most it can hold, so a longer one is never typed or sent.
   */
   maxLength?: number;
   /**
   For a color: the only ones that can be picked, which may depend on what
   is being filled in (the ones nobody else has). Left out, any color can be.
   */
-  swatches?: readonly string[] | ((draft: Values) => readonly string[]);
+  swatches?:
+    | readonly (string | { name: string; value: string })[]
+    | ((draft: Values) => readonly (string | { name: string; value: string })[]);
 }
 
 interface MomentField<Values> extends Shown<Values> {
@@ -92,7 +98,7 @@ interface MomentField<Values> extends Shown<Values> {
   isPaired?: boolean;
 }
 
-interface ChoiceField<Values> extends Shown<Values> {
+interface ChoiceBase<Values> extends Shown<Values> {
   kind: 'select';
   key: KeysOf<Values, string>;
   label: string;
@@ -106,6 +112,9 @@ interface ChoiceField<Values> extends Shown<Values> {
   */
   description?: string;
   isDisabled?: boolean;
+}
+
+interface PickedChoice<Values> extends ChoiceBase<Values> {
   /**
   What can be picked. A function gives the options for the draft as it
   stands: a choice that depends on an earlier answer.
@@ -113,7 +122,23 @@ interface ChoiceField<Values> extends Shown<Values> {
   options:
     | readonly (string | { value: string; label: string })[]
     | ((draft: Values) => readonly (string | { value: string; label: string })[]);
+  isOpenEnded?: false;
 }
+
+interface OpenChoice<Values> extends ChoiceBase<Values> {
+  /**
+  The options are suggestions and any typed name can be held (pick Squat, or type "Landmine
+  press"). A typed name is trimmed, kept to `maxLength`, and when it matches an option apart from
+  its case it becomes that option, so "squat" is Squat and not a second lift. This is also done
+  when the form is sent, so Enter in the box sends the same. Typed, the held value is the name as
+  a string, so the options are plain names: a name with another label has no place here.
+  */
+  isOpenEnded: true;
+  options: readonly string[] | ((draft: Values) => readonly string[]);
+  maxLength?: number;
+}
+
+type ChoiceField<Values> = PickedChoice<Values> | OpenChoice<Values>;
 
 interface NumberField<Values> extends Shown<Values> {
   kind: 'number';
@@ -121,6 +146,133 @@ interface NumberField<Values> extends Shown<Values> {
   label: string;
   min: number;
   max: number;
+}
+
+interface AmountField<Values> extends Shown<Values> {
+  /**
+  A number that may be left empty: a weight, a count of reps, a time. The draft holds it as a
+  plain string, empty when nothing is typed (never "0"), so a screen sends nothing for it. Made
+  for a group row, where every value is a string.
+  */
+  kind: 'amount';
+  key: KeysOf<Values, string>;
+  label: string;
+  description?: string;
+  isRequired?: boolean;
+  /**
+  The least and the most, in what the person sees and types.
+  */
+  min: number;
+  max: number;
+  /**
+  What the arrows step by. Default 1.
+  */
+  step?: number;
+  /**
+  Said at the end of the box: "lb", "min".
+  */
+  unit?: string;
+  /**
+  A word drawn in place of nothing and of 0 while the box is not being typed in: "Body" for a lift
+  with no weight added. Typing a number replaces it. What is held does not change: `""` for empty,
+  `"0"` for a typed 0, and the screen reads the two as it needs.
+  */
+  zeroLabel?: string;
+  /**
+  Shown number times `scale` is what the draft holds: 10 for a weight kept in tenths of a pound
+  (250 lb is held as "2500"), 100 for miles in hundredths. A power of ten; default 1. The person
+  never sees the scaled number, and decimals are typed up to what the scale holds.
+  */
+  scale?: number;
+}
+
+interface DurationField<Values> extends Shown<Values> {
+  /**
+  A length of time typed as minutes and seconds ("9:01"), or hours too ("1:02:05"), and held as whole seconds in a plain
+  string ("541"), empty when nothing is typed. Plain digits are seconds. Made for a group row.
+  */
+  kind: 'duration';
+  key: KeysOf<Values, string>;
+  label: string;
+  description?: string;
+  isRequired?: boolean;
+  /**
+  The shortest and longest, in seconds.
+  */
+  min: number;
+  max: number;
+}
+
+/**
+A field of a set. Its `isShown` sees the set and the row the sets sit in, so a set's reps or
+seconds can follow the row's own choice.
+*/
+type InSet<Field, Row> = Field extends unknown
+  ? Omit<Field, 'isShown'> & { isShown?: (set: SetRow, row: Row) => boolean }
+  : never;
+
+interface FigureField<Values> extends Shown<Values> {
+  /**
+  A figure the form works out and shows, not an input: "Pace 9:01 per mile" beside a time. It
+  holds nothing in the draft and is read as plain text. Left out while `value` gives nothing.
+  */
+  kind: 'figure';
+  /**
+  Names the figure for the form (not a draft key).
+  */
+  key: string;
+  label: string;
+  /**
+  The words to show, from the values of the form (or of the row, in a group row).
+  */
+  value: (values: Values) => string | undefined;
+}
+
+interface SetsField<Values> extends Shown<Values> {
+  /**
+  A nested list of rows inside a group row: "Each set", one row per set. Closed, it is a quiet
+  button on the row; opened, it shows the sets with an add and a remove on each. The draft holds
+  it as an array of plain-word records. Only for a group row.
+  */
+  kind: 'sets';
+  key: KeysOf<Values, readonly SetRow[]>;
+  /**
+  The words on the button that opens it: "Each set".
+  */
+  label: string;
+  /**
+  What one set is called, lower case: a set is named "Set 3" and its remove "Remove set 3".
+  */
+  rowName: string;
+  addLabel: string;
+  /**
+  The words on the button that closes it and clears the sets: "Same every set".
+  */
+  closeLabel: string;
+  /**
+  The most sets, and what is said at the most.
+  */
+  max: number;
+  maxNote: string;
+  /**
+  What a new set starts as: every key of the set, empty.
+  */
+  blank: SetRow;
+  /**
+  What one set asks: a column each in one row at every width, named once above the rows.
+  */
+  fields: readonly InSet<
+    | AmountField<SetRow>
+    | DurationField<SetRow>
+    | (WordsField<SetRow> & { kind: 'text' })
+    | ChoiceField<SetRow>,
+    Values
+  >[];
+  /**
+  The sets to start with when it is opened empty, from the row it sits in: five sets of five
+  from a row that says "5 sets, 5 reps". Left out, it opens with none.
+  */
+  starts?: (row: Values) => readonly SetRow[];
 }
 
 interface SwitchField<Values> extends Shown<Values> {
@@ -174,13 +326,25 @@ interface ChoiceOption {
 One row of a repeated group: plain words, each under its field's own key.
 Declare the draft's row as `Record<'text' | 'days', string>` (its keys), not an `interface`.
 */
-type GroupRow = Record<string, string>;
+type GroupRow = Record<string, string | readonly SetRow[]>;
 
 /**
-What one row of a group can ask: words, a day or a time, or a choice. Its keys
+One set of a row's nested list: plain words under its field's keys, like a group row without a list.
+*/
+type SetRow = Record<string, string>;
+
+/**
+What one row of a group can ask: words, a day or a time, a choice, an optional number or a nested list of sets. Its keys
 are the row's own, so a key the row does not have does not compile.
 */
-type RowField<Row> = WordsField<Row> | MomentField<Row> | ChoiceField<Row>;
+type RowField<Row> =
+  | WordsField<Row>
+  | MomentField<Row>
+  | ChoiceField<Row>
+  | AmountField<Row>
+  | DurationField<Row>
+  | FigureField<Row>
+  | SetsField<Row>;
 
 interface GroupBase<Values> extends Shown<Values> {
   kind: 'group';
@@ -231,6 +395,11 @@ type GroupFieldFor<Values> = {
         What a new row starts with: every key of the row, empty.
         */
         blank: RowOf<Values[Key]>;
+        /**
+        A quiet line under a row's fields, from the row: "Last 5 x 5 at 245". The caller works it
+        out (from what it has fetched); the form never fetches. Nothing is drawn for undefined.
+        */
+        note?: (row: RowOf<Values[Key]>) => string | undefined;
       }
     : never;
 }[keyof Values & string];
@@ -243,6 +412,7 @@ A group as the form draws it, once its row is no longer a type parameter.
 interface GroupSpec extends GroupBase<GroupRow> {
   fields: readonly FormField<GroupRow>[];
   blank: GroupRow;
+  note?: (row: GroupRow) => string | undefined;
 }
 
 // What each arrow key does in a radio group: back or forward one.
@@ -265,6 +435,10 @@ export type FormField<Values> =
   | MomentField<Values>
   | ChoiceField<Values>
   | NumberField<Values>
+  | AmountField<Values>
+  | DurationField<Values>
+  | FigureField<Values>
+  | SetsField<Values>
   | SwitchField<Values>
   | PeopleField<Values>
   | ChoicesField<Values>
@@ -334,6 +508,34 @@ function problemWith<Values>(
       const isInRange = typeof value === 'number' && value >= field.min && value <= field.max;
       return isInRange ? undefined : `A whole number from ${field.min} to ${field.max}`;
     }
+    case 'amount': {
+      const text = typeof value === 'string' ? value.trim() : '';
+      if (text === '') return field.isRequired ? `${field.label} is needed` : undefined;
+      const shown = Number(text) / (field.scale ?? 1);
+      const isInRange =
+        Number.isSafeInteger(Number(text)) && shown >= field.min && shown <= field.max;
+      return isInRange ? undefined : `${field.label}: ${String(field.min)} to ${String(field.max)}`;
+    }
+    case 'duration': {
+      const text = typeof value === 'string' ? value.trim() : '';
+      if (text === '') return field.isRequired ? `${field.label} is needed` : undefined;
+      if (!/^\d+$/.test(text)) return 'Type minutes and seconds, like 9:01';
+      const seconds = Number(text);
+      return seconds >= field.min && seconds <= field.max
+        ? undefined
+        : `${field.label}: ${clockOfSeconds(field.min)} to ${clockOfSeconds(field.max)}`;
+    }
+    case 'sets': {
+      const spec = setsOf(field);
+      const isWrong = setRowsOf(value).some((set) =>
+        spec.fields.some(
+          (each) =>
+            (each.isShown?.(set, draft as unknown as GroupRow) ?? true) &&
+            problemWith(inSetOf(each), set[each.key], set) !== undefined,
+        ),
+      );
+      return isWrong ? `Check each ${spec.rowName}` : undefined;
+    }
     case 'choices': {
       const isEmpty = offeredOf(field.options, value).length === 0;
       return isEmpty && field.isRequired ? `${field.label} is needed` : undefined;
@@ -350,7 +552,8 @@ function problemWith<Values>(
       return isWrong ? `Check each ${spec.rowName}` : undefined;
     }
     case 'select':
-    case 'switch': {
+    case 'switch':
+    case 'figure': {
       return undefined;
     }
   }
@@ -362,6 +565,28 @@ The rows a group holds: a draft that is not a list of rows has none.
 function rowsOf(value: unknown): GroupRow[] {
   const held: unknown[] = Array.isArray(value) ? value : [];
   return held.filter((row): row is GroupRow => typeof row === 'object' && row !== null);
+}
+
+/**
+The sets a nested list holds: a draft that is not a list of rows has none.
+*/
+function setRowsOf(value: unknown): SetRow[] {
+  const held: unknown[] = Array.isArray(value) ? value : [];
+  return held.filter((row): row is SetRow => typeof row === 'object' && row !== null);
+}
+
+/**
+A field of a set as an ordinary field: its `isShown` is read first, by the caller, with the row.
+*/
+function inSetOf(each: SetsField<GroupRow>['fields'][number]): FormField<SetRow> {
+  return each as unknown as FormField<SetRow>;
+}
+
+/**
+A sets field without the row it sits in, once its row is no longer a type parameter.
+*/
+function setsOf(field: { kind: 'sets' }): SetsField<GroupRow> {
+  return field as unknown as SetsField<GroupRow>;
 }
 
 /**
@@ -378,6 +603,370 @@ The fields of a group that apply to one row.
 */
 function askedOf(spec: GroupSpec, row: GroupRow): readonly FormField<GroupRow>[] {
   return spec.fields.filter((each) => each.isShown?.(row) ?? true);
+}
+
+/**
+Whole seconds as minutes and seconds: 541 is "9:01".
+*/
+function clockOfSeconds(seconds: number): string {
+  const minutes = Math.floor(seconds / 60) % 60;
+  const hours = Math.floor(seconds / 3600);
+  const rest = String(seconds % 60).padStart(2, '0');
+  return hours > 0
+    ? `${String(hours)}:${String(minutes).padStart(2, '0')}:${rest}`
+    : `${String(minutes)}:${rest}`;
+}
+
+/**
+What the draft holds for what is typed in a duration: whole seconds for "9:01" or plain digits,
+nothing for nothing, and what was typed for anything else so it can be called wrong.
+*/
+function secondsHeldOf(text: string): string {
+  const typed = text.trim();
+  const [, first, second, third] = /^(\d+):([0-5]\d)(?::([0-5]\d))?$/.exec(typed) ?? [];
+  if (first === undefined || second === undefined) return typed;
+  // "1:02:05" is hours, minutes and seconds; "9:01" is minutes and seconds.
+  const [hours, minutes, seconds] =
+    third === undefined
+      ? [0, Number(first), Number(second)]
+      : [Number(first), Number(second), Number(third)];
+  return String(hours * 3600 + minutes * 60 + seconds);
+}
+
+/**
+What a duration shows for what the draft holds: minutes and seconds, or what is held when it is not seconds.
+*/
+function durationShownOf(held: string): string {
+  return /^\d+$/.test(held) ? clockOfSeconds(Number(held)) : held;
+}
+
+interface DurationInputProperties {
+  field: Omit<DurationField<unknown>, 'key' | 'isShown'>;
+  words: string;
+  error: string | undefined;
+  write: (next: string) => void;
+  ariaLabel?: string;
+}
+
+/**
+A length of time typed as "9:01"; what is typed stays as typed until the draft changes from outside.
+*/
+function DurationInput({ field, words, error, write, ariaLabel }: DurationInputProperties) {
+  const [typed, setTyped] = useState(() => durationShownOf(words));
+  const shown = secondsHeldOf(typed) === words ? typed : durationShownOf(words);
+  return (
+    <TextInput
+      {...(ariaLabel === undefined
+        ? { label: field.label, description: field.description }
+        : { 'aria-label': ariaLabel })}
+      required={field.isRequired === true}
+      inputMode="numeric"
+      placeholder="m:ss"
+      value={shown}
+      error={error}
+      onChange={(event) => {
+        setTyped(event.currentTarget.value);
+        write(secondsHeldOf(event.currentTarget.value));
+      }}
+      // A valid time is drawn as the clock when the box is left, so 45 reads 0:45 and 90 reads 1:30.
+      onBlur={() => {
+        setTyped(durationShownOf(secondsHeldOf(shown)));
+      }}
+    />
+  );
+}
+
+/**
+A name typed into an open-ended choice, trimmed and, when it matches an option apart from its
+case, that option.
+*/
+function settledName(typed: string, names: readonly string[]): string {
+  const name = typed.trim();
+  return names.find((each) => each.toLowerCase() === name.toLowerCase()) ?? name;
+}
+
+/**
+The values as they are sent: an open-ended choice settled, in the form, in a group's rows and in
+a row's sets.
+*/
+function settledOf<Values>(fields: readonly FormField<Values>[], values: Values): Values {
+  let next = values;
+  for (const field of fields) {
+    const held: unknown = (values as Record<string, unknown>)[field.key];
+    if (typeof held === 'string' && field.kind === 'select' && field.isOpenEnded) {
+      const names = typeof field.options === 'function' ? field.options(values) : field.options;
+      next = { ...next, [field.key]: settledName(held, names) };
+    } else if ((field.kind === 'group' || field.kind === 'sets') && Array.isArray(held)) {
+      const inner = field.fields as readonly FormField<GroupRow>[];
+      next = {
+        ...next,
+        [field.key]: held.map((row: GroupRow) => settledOf(inner, row)),
+      };
+    }
+  }
+  return next;
+}
+
+/**
+Nothing, or a zero: what a word for zero stands in for.
+*/
+function isZeroLike(held: string): boolean {
+  return held === '' || Number(held) === 0;
+}
+
+// Said at an amount when a pasted number has a comma that could be a thousands mark or a point.
+const COMMA_REFUSAL = 'Use a point for a decimal: 1.25';
+
+interface AmountInputProperties {
+  field: Omit<AmountField<unknown>, 'key' | 'isShown'>;
+  words: string;
+  error: string | undefined;
+  write: (next: string) => void;
+  ariaLabel?: string;
+}
+
+/**
+What the draft holds for what is typed: empty for nothing, else the typed number times the scale.
+*/
+function heldOf(typed: string | number, scale: number): string {
+  const isNothing = typed === '' || Number.isNaN(Number(typed));
+  return isNothing ? '' : String(Math.round(Number(typed) * scale));
+}
+
+/**
+What an amount shows for what the draft holds: the held number divided by the scale, or nothing.
+*/
+function amountShownOf(held: string, scale: number): string | number {
+  return held === '' || Number.isNaN(Number(held)) ? '' : Number(held) / scale;
+}
+
+/**
+An optional number, shown as the person thinks of it (250 lb) and held as the wire has it
+("2500"). What is typed stays as typed ("2." keeps its point) until the draft changes from outside.
+*/
+function AmountInput({ field, words, error, write, ariaLabel }: AmountInputProperties) {
+  const { scale = 1 } = field;
+  const decimals = Math.round(Math.log10(scale));
+  const [typed, setTyped] = useState<string | number>(() =>
+    field.zeroLabel !== undefined && isZeroLike(words) ? '' : amountShownOf(words, scale),
+  );
+  const [refusal, setRefusal] = useState('');
+  const box = useRef<HTMLDivElement>(null);
+  // A native listener: the paste has to be stopped before the number box reads it.
+  useEffect(() => {
+    const around = box.current;
+    if (!around) return;
+    const refuse = (event: ClipboardEvent) => {
+      // "1,250" could be one thousand two hundred fifty or 1.25: it is not guessed at.
+      if (!/,.*,|,\d{3}(?!\d)/.test(event.clipboardData?.getData('text/plain') ?? '')) return;
+      event.preventDefault();
+      event.stopPropagation();
+      setRefusal(COMMA_REFUSAL);
+    };
+    around.addEventListener('paste', refuse, { capture: true });
+    return () => {
+      around.removeEventListener('paste', refuse, { capture: true });
+    };
+  }, []);
+  const shownTyped = heldOf(typed, scale) === words ? typed : amountShownOf(words, scale);
+  // A word for zero stands in for nothing and for 0 until a number is typed over it.
+  const isWord = field.zeroLabel !== undefined && isZeroLike(words) && typed === '';
+  const shown = isWord ? '' : shownTyped;
+  return (
+    <div ref={box}>
+      <NumberField
+        {...(ariaLabel === undefined
+          ? { label: field.label, description: field.description }
+          : { 'aria-label': ariaLabel, hideControls: true })}
+        required={field.isRequired === true}
+        allowDecimal={decimals > 0}
+        decimalScale={decimals}
+        allowNegative={field.min < 0}
+        min={field.min}
+        max={field.max}
+        step={field.step ?? 1}
+        // Out of range is said under the field when the form is sent, not quietly changed.
+        clampBehavior="none"
+        value={shown}
+        error={refusal === '' ? error : refusal}
+        {...(isWord && { placeholder: field.zeroLabel })}
+        onBlur={() => {
+          // Left at nothing or 0, the word comes back.
+          if (field.zeroLabel !== undefined && isZeroLike(words)) setTyped('');
+        }}
+        {...(field.unit !== undefined &&
+          ariaLabel === undefined && {
+            rightSection: (
+              <Text size="sm" tone="quiet">
+                {field.unit}
+              </Text>
+            ),
+            rightSectionWidth: 'var(--mantine-spacing-xl)',
+            rightSectionPointerEvents: 'none' as const,
+          })}
+        onChange={(next) => {
+          setRefusal('');
+          setTyped(next);
+          write(heldOf(next, scale));
+        }}
+      />
+    </div>
+  );
+}
+
+interface SetsInputProperties {
+  field: ReturnType<typeof setsOf>;
+  row: GroupRow;
+  value: unknown;
+  hasProblem: boolean;
+  write: (next: readonly SetRow[]) => void;
+}
+
+/**
+A row's nested list: a quiet button while it is closed, then a row for each set: its number, a column
+for each field (named once above the rows) and a remove, at every width, an add after the last and a button that closes
+it and clears the sets. A new set starts blank with the cursor in its first field.
+*/
+function SetsInput({ field, row, value, hasProblem, write }: SetsInputProperties) {
+  const sets = setRowsOf(value);
+  const [isOpen, setOpen] = useState(sets.length > 0);
+  const noteId = useId();
+  const box = useRef<HTMLDivElement>(null);
+  const [goTo, setGoTo] = useState<{ target: number | 'add' }>();
+  useEffect(() => {
+    if (!goTo) return;
+    const where =
+      goTo.target === 'add'
+        ? '[data-sets-add]'
+        : `[data-set-at="${String(goTo.target)}"] :is(input, select, textarea)`;
+    box.current?.querySelector<HTMLElement>(where)?.focus();
+  }, [goTo]);
+  // What starts() last gave: sets still equal to it are untouched, and follow the row when it
+  // changes (Sets, Reps or Weight); a set the person has edited is left alone.
+  const given = useRef<string | undefined>(undefined);
+  const wanted = JSON.stringify(field.starts?.(row).slice(0, field.max) ?? []);
+  const held = JSON.stringify(sets);
+  useEffect(() => {
+    if (!isOpen || field.starts === undefined) return;
+    // Sets that were not what starts() gives when first seen (saved and edited) count as edited.
+    given.current ??= held === wanted ? held : 'edited';
+    const isUntouched = given.current === held;
+    if (isUntouched && held !== wanted) {
+      given.current = wanted;
+      write(JSON.parse(wanted) as SetRow[]);
+    } else if (!isUntouched && held === wanted) {
+      given.current = held;
+    }
+  }, [isOpen, field, wanted, held, write]);
+  const name = field.rowName.charAt(0).toUpperCase() + field.rowName.slice(1);
+  if (!isOpen) {
+    return (
+      <Button
+        kind="quiet"
+        h={touchPx}
+        onClick={() => {
+          write(field.starts?.(row).slice(0, field.max) ?? []);
+          setOpen(true);
+        }}
+      >
+        {field.label}
+      </Button>
+    );
+  }
+  const isAtMost = sets.length >= field.max;
+  // One row at every width: the number, one column for each field (its name said once, above), the bin.
+  const columns = field.fields.filter((each) =>
+    sets.some((set) => each.isShown?.(set, row) ?? true),
+  );
+  const rowStyle = {
+    display: 'grid',
+    alignItems: 'center',
+    gap: 'var(--mantine-spacing-xs)',
+    gridTemplateColumns: `var(--mantine-spacing-lg) repeat(${String(columns.length)}, minmax(0, 1fr)) ${String(touchPx)}px`,
+  };
+  return (
+    <Stack ref={box} gap="xs" role="group" aria-label={field.label}>
+      <Box aria-hidden style={{ ...rowStyle, alignItems: 'end' }}>
+        <span />
+        {columns.map((each) => (
+          <Text key={each.key} size="xs" kind="strong" tone="quiet">
+            {each.kind === 'amount' && each.unit !== undefined
+              ? `${each.label} (${each.unit})`
+              : each.label}
+          </Text>
+        ))}
+        <span />
+      </Box>
+      {sets.map((set, index) => (
+        // A set has no id of its own: its place in the list is its key.
+        <Box
+          key={index}
+          data-set-at={index}
+          role="group"
+          aria-label={`${name} ${String(index + 1)}`}
+          style={rowStyle}
+        >
+          <Text kind="strong">{index + 1}</Text>
+          {columns.map((each) =>
+            (each.isShown?.(set, row) ?? true) ? (
+              <FieldInput
+                key={each.key}
+                field={inSetOf(each)}
+                draft={set}
+                ariaLabel={`${name} ${String(index + 1)} ${each.label.toLowerCase()}`}
+                error={hasProblem ? problemWith(inSetOf(each), set[each.key], set) : undefined}
+                onChange={(next) => {
+                  write(sets.map((existing, at) => (at === index ? next : existing)));
+                }}
+              />
+            ) : (
+              <span key={each.key} />
+            ),
+          )}
+          <IconButton
+            kind="soft-danger"
+            isTouchSized
+            label={`Remove ${field.rowName} ${String(index + 1)}`}
+            icon={IconTrash}
+            onClick={() => {
+              setGoTo({ target: sets.length > index + 1 ? index : 'add' });
+              write(sets.filter((_set, at) => at !== index));
+            }}
+          />
+        </Box>
+      ))}
+      <Group gap="sm">
+        <Button
+          kind="quiet"
+          h={touchPx}
+          data-sets-add
+          disabled={isAtMost}
+          {...(isAtMost && { 'aria-describedby': noteId })}
+          onClick={() => {
+            setGoTo({ target: sets.length });
+            write([...sets, { ...field.blank }]);
+          }}
+        >
+          {field.addLabel}
+        </Button>
+        <Button
+          kind="quiet"
+          h={touchPx}
+          onClick={() => {
+            write([]);
+            setOpen(false);
+          }}
+        >
+          {field.closeLabel}
+        </Button>
+        {isAtMost ? (
+          <Text id={noteId} size="sm" tone="quiet">
+            {field.maxNote}
+          </Text>
+        ) : null}
+      </Group>
+    </Stack>
+  );
 }
 
 interface GroupInputProperties {
@@ -433,32 +1022,69 @@ function GroupInput({ field, value, hasProblem, write }: GroupInputProperties) {
             data-row-id={ids[index]}
             role="group"
             aria-label={`${name} ${String(index + 1)}`}
+            {...(field.note?.(row) !== undefined && {
+              'aria-describedby': `${noteId}-note-${String(ids[index])}`,
+            })}
             wrap="nowrap"
             align="flex-end"
             gap="sm"
           >
-            <SimpleGrid
-              cols={{ base: 1, sm: Math.max(1, askedOf(field, row).length) }}
-              spacing="md"
-              flex={1}
-              miw={0}
-            >
-              {askedOf(field, row).map((each) => (
-                <FieldInput
-                  key={each.key}
-                  field={each}
-                  draft={row}
-                  error={
-                    hasProblem && problemWith(each, row[each.key], row) !== undefined
-                      ? problemWith(each, row[each.key], row)
-                      : undefined
-                  }
-                  onChange={(next) => {
-                    write(rows.map((existing, at) => (at === index ? next : existing)));
-                  }}
-                />
-              ))}
-            </SimpleGrid>
+            <Stack gap="sm" flex={1} miw={0}>
+              <SimpleGrid
+                // By the row's own width, not the screen's: a row in a narrow column stays readable.
+                type="container"
+                cols={{
+                  base: 1,
+                  [formRowWide.two]: 2,
+                  [formRowWide.all]: Math.min(
+                    4,
+                    Math.max(1, askedOf(field, row).filter((each) => each.kind !== 'sets').length),
+                  ),
+                }}
+                spacing="md"
+                miw={0}
+              >
+                {askedOf(field, row)
+                  .filter((each) => each.kind !== 'sets')
+                  .map((each) => (
+                    <FieldInput
+                      key={each.key}
+                      field={each}
+                      draft={row}
+                      error={
+                        hasProblem && problemWith(each, row[each.key], row) !== undefined
+                          ? problemWith(each, row[each.key], row)
+                          : undefined
+                      }
+                      onChange={(next) => {
+                        write(rows.map((existing, at) => (at === index ? next : existing)));
+                      }}
+                    />
+                  ))}
+              </SimpleGrid>
+              {askedOf(field, row)
+                .filter((each) => each.kind === 'sets')
+                .map((each) => (
+                  <FieldInput
+                    key={each.key}
+                    field={each}
+                    draft={row}
+                    error={
+                      hasProblem && problemWith(each, row[each.key], row) !== undefined
+                        ? problemWith(each, row[each.key], row)
+                        : undefined
+                    }
+                    onChange={(next) => {
+                      write(rows.map((existing, at) => (at === index ? next : existing)));
+                    }}
+                  />
+                ))}
+              {field.note?.(row) === undefined ? null : (
+                <Text id={`${noteId}-note-${String(ids[index])}`} size="sm" tone="quiet">
+                  {field.note(row)}
+                </Text>
+              )}
+            </Stack>
             <IconButton
               kind="soft-danger"
               isTouchSized
@@ -578,15 +1204,33 @@ function ChoicesInput({ field, value, error, write }: ChoicesInputProperties) {
 interface FieldInputProperties<Values> {
   field: FormField<Values>;
   draft: Values;
+  /**
+  Names a field by itself, with no label drawn, no stepper arrows on a number and its unit left
+  to the column head: for a row whose columns are headed once, above it.
+  */
+  ariaLabel?: string;
   error: string | undefined;
   onChange: (next: Values) => void;
 }
 
-function FieldInput<Values>({ field, draft, error, onChange }: FieldInputProperties<Values>) {
-  const value: unknown = draft[field.key];
+function FieldInput<Values>({
+  field,
+  draft,
+  ariaLabel,
+  error,
+  onChange,
+}: FieldInputProperties<Values>) {
+  const value: unknown = (draft as Record<string, unknown>)[field.key];
   const words = typeof value === 'string' ? value : '';
   const write = (
-    next: string | number | boolean | readonly number[] | readonly string[] | readonly GroupRow[],
+    next:
+      | string
+      | number
+      | boolean
+      | readonly number[]
+      | readonly string[]
+      | readonly GroupRow[]
+      | readonly SetRow[],
   ) => {
     onChange({ ...draft, [field.key]: next });
   };
@@ -594,9 +1238,11 @@ function FieldInput<Values>({ field, draft, error, onChange }: FieldInputPropert
     case 'text': {
       return (
         <TextInput
-          label={field.label}
-          description={field.description}
+          {...(ariaLabel === undefined
+            ? { label: field.label, description: field.description }
+            : { 'aria-label': ariaLabel })}
           required={field.isRequired === true}
+          disabled={field.isDisabled === true}
           value={words}
           error={error}
           {...(field.maxLength !== undefined && { maxLength: field.maxLength })}
@@ -614,6 +1260,8 @@ function FieldInput<Values>({ field, draft, error, onChange }: FieldInputPropert
           required={field.isRequired === true}
           autosize
           minRows={2}
+          disabled={field.isDisabled === true}
+          {...(field.maxLength !== undefined && { maxLength: field.maxLength })}
           value={words}
           error={error}
           onChange={(event) => {
@@ -663,7 +1311,15 @@ function FieldInput<Values>({ field, draft, error, onChange }: FieldInputPropert
       );
     }
     case 'color': {
-      const offered = typeof field.swatches === 'function' ? field.swatches(draft) : field.swatches;
+      const listed = typeof field.swatches === 'function' ? field.swatches(draft) : field.swatches;
+      const offered = listed?.map((swatch) =>
+        typeof swatch === 'string'
+          ? {
+              value: swatch,
+              name: personColours.find((colour) => colour.value === swatch)?.name ?? 'Color',
+            }
+          : swatch,
+      );
       // A fixed set of colors is a row of round swatches to tap, never a code.
       if (offered) {
         return (
@@ -682,18 +1338,21 @@ function FieldInput<Values>({ field, draft, error, onChange }: FieldInputPropert
                 const step = ARROWS[event.key];
                 if (step === undefined || offered.length === 0) return;
                 event.preventDefault();
-                const at = Math.max(0, offered.indexOf(words));
-                const next = (at + step + offered.length) % offered.length;
-                const hex = offered[next];
+                // With nothing picked, the first arrow goes to the first or the last swatch.
+                const at = offered.findIndex((swatch) => swatch.value === words);
+                const first = step > 0 ? 0 : offered.length - 1;
+                const next = at === -1 ? first : (at + step + offered.length) % offered.length;
+                const hex = offered[next]?.value;
                 if (hex === undefined) return;
                 write(hex);
                 event.currentTarget.querySelectorAll<HTMLElement>('[role="radio"]')[next]?.focus();
               }}
             >
-              {offered.map((hex, index) => {
+              {offered.map(({ value: hex, name }, index) => {
                 const isPicked = hex === words;
                 // One tab stop: the picked swatch, or the first when none is.
-                const isStop = isPicked || (!offered.includes(words) && index === 0);
+                const isStop =
+                  isPicked || (index === 0 && offered.every((swatch) => swatch.value !== words));
                 return (
                   <UnstyledButton
                     key={hex}
@@ -701,9 +1360,7 @@ function FieldInput<Values>({ field, draft, error, onChange }: FieldInputPropert
                     role="radio"
                     aria-checked={isPicked}
                     tabIndex={isStop ? 0 : -1}
-                    aria-label={
-                      personColours.find((colour) => colour.value === hex)?.name ?? 'Color'
-                    }
+                    aria-label={name}
                     className={classes['pick']}
                     style={{ width: touchPx, height: touchPx }}
                     onClick={() => {
@@ -772,11 +1429,32 @@ function FieldInput<Values>({ field, draft, error, onChange }: FieldInputPropert
     }
     case 'select': {
       const offered = typeof field.options === 'function' ? field.options(draft) : field.options;
+      if (field.isOpenEnded) {
+        const names = typeof field.options === 'function' ? field.options(draft) : field.options;
+        return (
+          <Autocomplete
+            {...(ariaLabel === undefined
+              ? { label: field.label, ...(field.description && { description: field.description }) }
+              : { 'aria-label': ariaLabel })}
+            disabled={field.isDisabled === true}
+            data={names}
+            value={words}
+            error={error}
+            {...(field.maxLength !== undefined && { maxLength: field.maxLength })}
+            onChange={write}
+            // Left, a typed name is trimmed and, matching an option but for its case, becomes it.
+            onBlur={() => {
+              write(settledName(words, names));
+            }}
+          />
+        );
+      }
       if (field.isSearchable) {
         return (
           <Select
-            label={field.label}
-            {...(field.description && { description: field.description })}
+            {...(ariaLabel === undefined
+              ? { label: field.label, ...(field.description && { description: field.description }) }
+              : { 'aria-label': ariaLabel })}
             disabled={field.isDisabled === true}
             data={[...offered]}
             value={words === '' ? null : words}
@@ -791,8 +1469,9 @@ function FieldInput<Values>({ field, draft, error, onChange }: FieldInputPropert
       }
       return (
         <NativeSelect
-          label={field.label}
-          {...(field.description && { description: field.description })}
+          {...(ariaLabel === undefined
+            ? { label: field.label, ...(field.description && { description: field.description }) }
+            : { 'aria-label': ariaLabel })}
           disabled={field.isDisabled === true}
           data={[...(typeof field.options === 'function' ? field.options(draft) : field.options)]}
           value={words}
@@ -805,7 +1484,7 @@ function FieldInput<Values>({ field, draft, error, onChange }: FieldInputPropert
     }
     case 'number': {
       return (
-        <NumberInput
+        <NumberField
           label={field.label}
           required
           allowDecimal={false}
@@ -819,6 +1498,51 @@ function FieldInput<Values>({ field, draft, error, onChange }: FieldInputPropert
           onChange={(next) => {
             write(typeof next === 'number' ? next : NaN);
           }}
+        />
+      );
+    }
+    case 'amount': {
+      return (
+        <AmountInput
+          field={field}
+          words={words}
+          error={error}
+          write={write}
+          {...(ariaLabel !== undefined && { ariaLabel })}
+        />
+      );
+    }
+    case 'figure': {
+      const text = field.value(draft);
+      if (text === undefined) return null;
+      return (
+        <Stack gap={0}>
+          <Text size="sm" tone="quiet">
+            {field.label}
+          </Text>
+          <Text kind="strong">{text}</Text>
+        </Stack>
+      );
+    }
+    case 'duration': {
+      return (
+        <DurationInput
+          field={field}
+          words={words}
+          error={error}
+          write={write}
+          {...(ariaLabel !== undefined && { ariaLabel })}
+        />
+      );
+    }
+    case 'sets': {
+      return (
+        <SetsInput
+          field={setsOf(field)}
+          row={draft as unknown as GroupRow}
+          value={value}
+          hasProblem={error !== undefined}
+          write={write}
         />
       );
     }
@@ -974,6 +1698,11 @@ interface FormProperties<Values> {
   Anything between the fields and the buttons that is not a field.
   */
   children?: ReactNode;
+  /**
+  Something kept above the fields in a dialog while they scroll: a preview
+  of what the fields change.
+  */
+  pinned?: ReactNode;
 }
 
 /**
@@ -1000,6 +1729,7 @@ export function Form<Values>({
   fieldErrors,
   footStart,
   children,
+  pinned,
 }: FormProperties<Values>) {
   const [hasTried, setHasTried] = useState(false);
   // Typed into and not yet sent: the wall waits before it forgets who is here.
@@ -1011,7 +1741,9 @@ export function Form<Values>({
   };
   const isInDialog = useIsInDialog();
   const asked = fields.filter((field) => field.isShown?.(value) ?? true);
-  const problems = asked.map((field) => problemWith(field, value[field.key], value));
+  const problems = asked.map((field) =>
+    problemWith(field, (value as Record<string, unknown>)[field.key], value),
+  );
   // Which fields are drawn beside the one before: a paired field opens a pair
   // unless it is itself the second of one.
   const seconds = new Set<number>();
@@ -1029,7 +1761,7 @@ export function Form<Values>({
     }
     inFlight.current = true;
     try {
-      await onSubmit(value);
+      await onSubmit(settledOf(fields, value));
       setIsEdited(false);
     } catch {
       // The caller shows its own refusal; the form only lets go.
@@ -1040,18 +1772,41 @@ export function Form<Values>({
   const submit = (event: SyntheticEvent) => {
     void send(event);
   };
+  // From 576 wide, one row: the destructive button at the start, Cancel, then the main action. On
+  // a phone the main action takes a full row at the bottom, and the rest sit together above it.
   const foot = (
-    <Group justify="flex-end" pt="md" {...(isInDialog && { style: { flex: 'none' } })}>
-      {footStart ? <div style={{ marginRight: 'auto' }}>{footStart}</div> : null}
-      {onCancel ? (
-        <Button kind="quiet" disabled={isBusy} onClick={onCancel} {...(isInDialog && { h: 44 })}>
-          Cancel
-        </Button>
+    <Flex
+      direction={{ base: 'column', xs: 'row' }}
+      justify="flex-end"
+      align={{ base: 'stretch', xs: 'center' }}
+      gap="sm"
+      pt="md"
+      {...(isInDialog && { style: { flex: 'none' } })}
+    >
+      {footStart || onCancel ? (
+        <Group justify={footStart ? 'space-between' : 'flex-end'} gap="sm" wrap="nowrap" flex={1}>
+          {footStart ? <div>{footStart}</div> : null}
+          {onCancel ? (
+            <Button
+              kind="quiet"
+              disabled={isBusy}
+              onClick={onCancel}
+              {...(isInDialog && { h: 44 })}
+            >
+              Cancel
+            </Button>
+          ) : null}
+        </Group>
       ) : null}
-      <Button type="submit" disabled={isBusy || isDisabled} {...(isInDialog && { h: 44 })}>
+      <Button
+        type="submit"
+        disabled={isBusy || isDisabled}
+        w={{ base: '100%', xs: 'auto' }}
+        {...(isInDialog && { h: 44 })}
+      >
         {submitLabel}
       </Button>
-    </Group>
+    </Flex>
   );
   const refusal = error ? (
     <Callout kind="error" title="That did not work">
@@ -1099,6 +1854,7 @@ export function Form<Values>({
       onSubmit={submit}
       style={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column' }}
     >
+      {pinned ? <div style={{ flex: 'none', paddingBottom: 12 }}>{pinned}</div> : null}
       <div style={{ flex: 1, minHeight: 0, overflowY: 'auto', padding: 4, margin: -4 }}>{body}</div>
       {/* Beside the pinned buttons, so a refusal is in view however far the form is scrolled. */}
       {refusal ? <div style={{ flex: 'none', paddingTop: 12 }}>{refusal}</div> : null}

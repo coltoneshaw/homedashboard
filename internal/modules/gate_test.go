@@ -6,6 +6,7 @@ import (
 	"go/ast"
 	"go/parser"
 	"go/token"
+	"log/slog"
 	"maps"
 	"path/filepath"
 	"slices"
@@ -17,6 +18,7 @@ import (
 	"github.com/coltoneshaw/homedashboard/internal/auth"
 	"github.com/coltoneshaw/homedashboard/internal/dates"
 	"github.com/coltoneshaw/homedashboard/internal/home"
+	"github.com/coltoneshaw/homedashboard/internal/kit"
 	"github.com/coltoneshaw/homedashboard/internal/modules"
 	"github.com/coltoneshaw/homedashboard/internal/store"
 	"github.com/coltoneshaw/homedashboard/internal/storetest"
@@ -84,6 +86,11 @@ func (o *offerer) Pairings(context.Context, dates.Date) ([]home.Pairing, bool, e
 func (o *offerer) Travel(context.Context, dates.Date, dates.Date) ([]home.Travel, error) {
 	o.calls.Add(1)
 	return []home.Travel{{PersonID: 1}}, nil
+}
+
+func (o *offerer) QuietNow(context.Context) (bool, error) {
+	o.calls.Add(1)
+	return true, nil
 }
 
 func (o *offerer) Things(context.Context) ([]home.Thing, error) {
@@ -196,6 +203,10 @@ func TestASwitchedOffModuleOffersNothing(t *testing.T) {
 			y, _, ok, err := src.Year.Current(ctx)
 			return itoa(y) + map[bool]string{true: " true", false: " false"}[ok], err
 		}},
+		{name: "quiet hours", on: "quiet", off: "not quiet", mod: "pets", of: petCalls, call: func() (string, error) {
+			quiet, err := src.Quiet.QuietNow(ctx)
+			return map[bool]string{true: "quiet", false: "not quiet"}[quiet], err
+		}},
 		{name: "things", on: "1", off: "0", mod: "pets", of: petCalls, call: func() (string, error) {
 			n := 0
 			for _, v := range src.Visibles {
@@ -235,6 +246,37 @@ func TestASwitchedOffModuleOffersNothing(t *testing.T) {
 	}
 }
 
+// keeper is a service that declares an integration and wants to hear it change.
+type keeper struct{ heard atomic.Int64 }
+
+func (k *keeper) Integrations() []home.Integration {
+	return []home.Integration{{Key: "pet_tracker", Name: "Pet tracker"}}
+}
+
+func (k *keeper) IntegrationChanged(_ context.Context, key string) {
+	if key == "pet_tracker" {
+		k.heard.Add(1)
+	}
+}
+
+// A module that is switched off is still told its integration changed.
+func TestASwitchedOffModuleStillHearsItsIntegrationChange(t *testing.T) {
+	t.Parallel()
+	svc := &keeper{}
+	registry := modules.Of(home.Deps{DB: storetest.Open(t), Log: slog.New(slog.DiscardHandler)}, []modules.Module{
+		{ID: "pets", Name: "Pets", About: "Who is fed.", Services: []any{svc}},
+	})
+	for i, on := range []bool{true, false, true} {
+		if err := registry.Switch(t.Context(), "pets", on); err != nil {
+			t.Fatal(err)
+		}
+		kit.Changed(t.Context(), registry.Deps(), "pet_tracker")
+		if got := svc.heard.Load(); got != int64(i+1) {
+			t.Errorf("with the module on=%v it had been told %d times, want %d", on, got, i+1)
+		}
+	}
+}
+
 func itoa(n int) string { return strconv.Itoa(n) }
 
 // A core module is always on, so its sources are gathered as they are.
@@ -257,12 +299,14 @@ func TestEverySourceInterfaceIsGated(t *testing.T) {
 	t.Parallel()
 	gated := []string{
 		"TodoSource", "EventSource", "DaySource", "DateContributor", "WeatherSource",
-		"DinnerSource", "ChoreSource", "YearSource", "Visibles",
+		"DinnerSource", "ChoreSource", "YearSource", "QuietHours", "Visibles",
 	}
 	declared := map[string]string{
 		"DayBound":    "names topics once; a topic of an off module refreshes nothing",
 		"GoalOfferer": "a list of declared offers, which home.LiveGoalOffers cuts to modules that are on",
 		"Integrator":  "a list of declared integrations, which Admin lists for every module",
+		"IntegrationWatcher": "not gated on purpose: a change to an integration, a disconnect above all, must be heard " +
+			"whether the module is on or off, so what it holds can be let go",
 	}
 	files, err := filepath.Glob("../home/*.go")
 	if err != nil {

@@ -124,22 +124,22 @@ func TodoListsFor(ctx context.Context, d Deps, today dates.Date, viewer auth.Pri
 	if err != nil {
 		return nil, err
 	}
-	return TodoListsFrom(ctx, d, todos, today)
+	return TodoListsFrom(ctx, d, todos, today, viewer)
 }
 
 // TodoListsFrom is TodoListsFor for todos already read for today with no
 // person or source filter, so a caller that also needs the todos reads the
 // sources once. Notices of a module a parent has switched off do not count,
 // as the screen shows none of them.
-func TodoListsFrom(ctx context.Context, d Deps, todos []Todo, today dates.Date) (map[int64]*TodoLists, error) {
-	notices, err := d.DB.NoticeList(ctx, false)
+func TodoListsFrom(ctx context.Context, d Deps, todos []Todo, today dates.Date, viewer auth.Principal) (map[int64]*TodoLists, error) {
+	notices, err := d.DB.NoticeList(ctx, viewer.NoticeReader())
 	if err != nil {
 		return nil, fmt.Errorf("home: list notices for todos: %w", err)
 	}
 	if len(notices) > 0 {
-		switches, err := d.DB.ModuleSwitches(ctx)
+		switches, err := Switches(ctx, d)
 		if err != nil {
-			return nil, fmt.Errorf("home: read module switches: %w", err)
+			return nil, err
 		}
 		notices = slices.DeleteFunc(notices, func(n store.Notice) bool {
 			module, _, _ := strings.Cut(n.Type, ".")
@@ -185,7 +185,9 @@ func GroupTodos(todos []Todo, notices []store.Notice, today dates.Date) map[int6
 	}
 	for i := range notices {
 		n := notices[i]
-		if n.PersonID == nil || n.Audience != store.AudienceEveryone {
+		// The list was read for the viewer, so a people notice here is one
+		// they may read; one for parents alone is never on a face.
+		if n.PersonID == nil || n.Audience == store.AudienceParents {
 			continue
 		}
 		l := of(*n.PersonID)

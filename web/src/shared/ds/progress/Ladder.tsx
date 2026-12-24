@@ -32,7 +32,7 @@ interface LadderProperties {
 }
 
 /**
-The first step to draw: the window is centred on the current step, and kept
+The first step to draw: the window is centered on the current step, and kept
 inside the ladder at both ends.
 */
 function windowStart(steps: readonly LadderStep[], size: number): number {

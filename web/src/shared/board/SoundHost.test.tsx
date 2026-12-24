@@ -13,6 +13,7 @@ class FakeAudio {
   currentTime = 0;
   destination = {};
   resume = () => Promise.resolve();
+  addEventListener = vi.fn();
   createOscillator = () => {
     played.count += 1;
     const node = {
@@ -169,5 +170,23 @@ describe('SoundHost', () => {
     await vi.waitFor(() => {
       expect(played.count).toBeGreaterThan(0);
     });
+  });
+
+  it("the ringing frame and the Coming up card take the theme's attention color, not a fixed red or yellow", async () => {
+    serve();
+    unlockAudio();
+    timerActions.start('Pasta', 1, 0);
+    ui();
+    const frame = await screen.findByTestId('alarm-frame');
+    const card = await screen.findByRole(
+      'status',
+      { name: 'Coming up: Piano with Wren' },
+      { timeout: 5000 },
+    );
+    for (const drawn of [frame, card]) {
+      const style = drawn.getAttribute('style') ?? '';
+      expect(style).toContain('var(--wall-attention)');
+      expect(style).not.toMatch(/mantine-color-(red|yellow)/);
+    }
   });
 });

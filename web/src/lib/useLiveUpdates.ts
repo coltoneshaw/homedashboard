@@ -1,6 +1,7 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { useEffect, useRef } from 'react';
 import { API_PREFIX } from './api';
+import { markStreamDown, markStreamUp } from './liveState';
 import { askServerVersion, noteServerVersion } from './newVersion';
 import type { LiveChange, LiveHello } from './wire';
 
@@ -76,8 +77,13 @@ export function useLiveUpdates(isEnrolled = true, reader?: string) {
     const heard = () => {
       heardAt = Date.now();
     };
-    const onHello = (event: Event) => {
+    // Anything the server sent proves the stream is up.
+    const alive = () => {
       heard();
+      markStreamUp();
+    };
+    const onHello = (event: Event) => {
+      alive();
       wait = RETRY_FIRST;
       if (event instanceof MessageEvent && typeof event.data === 'string') {
         try {
@@ -92,12 +98,13 @@ export function useLiveUpdates(isEnrolled = true, reader?: string) {
       isNewReader = false;
     };
     const onChange = (event: MessageEvent) => {
-      heard();
+      alive();
       for (const topic of topicsOf(event.data)) {
         void client.invalidateQueries({ queryKey: [topic] });
       }
     };
     const onError = () => {
+      markStreamDown(Date.now());
       // A new reader's stream that fails before its hello has missed things.
       isNewReader = false;
       if (retry !== undefined || stream?.readyState !== CLOSED) return;
@@ -111,7 +118,7 @@ export function useLiveUpdates(isEnrolled = true, reader?: string) {
       stream.removeEventListener('hello', onHello);
       stream.removeEventListener('change', onChange);
       stream.removeEventListener('error', onError);
-      stream.removeEventListener('ping', heard);
+      stream.removeEventListener('ping', alive);
       stream.close();
       stream = undefined;
     };
@@ -123,7 +130,7 @@ export function useLiveUpdates(isEnrolled = true, reader?: string) {
       stream.addEventListener('hello', onHello);
       stream.addEventListener('change', onChange);
       stream.addEventListener('error', onError);
-      stream.addEventListener('ping', heard);
+      stream.addEventListener('ping', alive);
       heard();
     }
     const isSilent = () => Date.now() - heardAt > SILENT_FOR;
@@ -131,6 +138,7 @@ export function useLiveUpdates(isEnrolled = true, reader?: string) {
       if (document.visibilityState === 'hidden') return;
       void askServerVersion();
       if (retry === undefined && stream?.readyState !== CLOSED && !isSilent()) return;
+      if (isSilent()) markStreamDown(heardAt + SILENT_FOR);
       wait = RETRY_FIRST;
       open();
     };
@@ -143,7 +151,9 @@ export function useLiveUpdates(isEnrolled = true, reader?: string) {
     };
     open();
     const watch = setInterval(() => {
-      if (retry === undefined && isSilent()) open();
+      if (retry !== undefined || !isSilent()) return;
+      markStreamDown(heardAt + SILENT_FOR);
+      open();
     }, 20_000);
     document.addEventListener('visibilitychange', onWake);
     addEventListener('focus', onWake);
@@ -155,6 +165,7 @@ export function useLiveUpdates(isEnrolled = true, reader?: string) {
       clearInterval(watch);
       clearTimeout(retry);
       shut();
+      markStreamUp();
       reopen.current = undefined;
     };
   }, [client, isEnrolled]);

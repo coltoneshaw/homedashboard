@@ -1,6 +1,7 @@
 import { AppShell, Burger, Group, NavLink, ScrollArea, SimpleGrid, Stack } from '@mantine/core';
 import { useDisclosure } from '@mantine/hooks';
 import { Link, Route, Routes, useLocation } from 'react-router';
+import { useIsFirstLoad } from '@/lib/useIsFirstLoad';
 import { ParentPlace, SheetHost, useRegistry } from '@/shared/board';
 import type { AdminSection } from '@/shared/board';
 import { Panel, Text, TextLink, ThemedMantine, Title } from '@/shared/ds';
@@ -131,6 +132,7 @@ are the family, whatever each module brings, and the dashboard's own.
 */
 export function AdminPage() {
   const [isMenuOpen, menu] = useDisclosure(false);
+  const isBusy = useIsFirstLoad();
   const { pathname } = useLocation();
   const adminSections = useAdminSections();
   return (
@@ -151,12 +153,12 @@ export function AdminPage() {
                 aria-label="Menu"
               />
               <Title order={1} fz={{ base: 'md', sm: 'lg' }} textWrap="nowrap">
-                <TextLink component={Link} to="/admin" kind="plain">
+                <TextLink component={Link} to="/admin" kind="plain" isStandalone>
                   Home dashboard admin
                 </TextLink>
               </Title>
             </Group>
-            <TextLink component={Link} to="/today" size="sm" isOneLine>
+            <TextLink component={Link} to="/today" size="sm" isOneLine isStandalone>
               Back to the wall
             </TextLink>
           </Group>
@@ -178,7 +180,7 @@ export function AdminPage() {
             <VersionLine />
           </AppShell.Section>
         </AppShell.Navbar>
-        <AppShell.Main>
+        <AppShell.Main aria-busy={isBusy || undefined}>
           <ParentPlace name="Admin">
             <Routes>
               <Route index element={<Overview />} />

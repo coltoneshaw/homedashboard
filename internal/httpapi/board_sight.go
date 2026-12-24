@@ -2,9 +2,13 @@ package httpapi
 
 import (
 	"cmp"
+	"context"
 	"strconv"
+	"unicode/utf8"
 
+	"github.com/coltoneshaw/homedashboard/internal/home"
 	"github.com/coltoneshaw/homedashboard/internal/kit"
+	"github.com/coltoneshaw/homedashboard/internal/modules"
 	"github.com/coltoneshaw/homedashboard/internal/store"
 )
 
@@ -175,6 +179,10 @@ func freshID(id string, taken map[string]bool) string {
 		base := id
 		if len(base)+len(suffix) > most {
 			base = base[:most-len(suffix)]
+			// Never cut a character in two: the id must stay valid UTF-8.
+			for !utf8.ValidString(base) {
+				base = base[:len(base)-1]
+			}
 		}
 		if !taken[base+suffix] {
 			return base + suffix
@@ -217,7 +225,29 @@ func keptForDelete(stored store.Board, sees func(widget string) bool, parent boo
 	return kept, nil
 }
 
-// seesWidgets is the widget test for one reader's sight.
-func (s *Server) seesWidgets(sight kit.Sight) func(widget string) bool {
-	return func(widget string) bool { return s.mods.SeesWidget(sight, widget) }
+// seesWidgets is the widget test for one reader's sight. A parent is sent
+// every tile the sight allows, those of a module that is off too, so they
+// can arrange it before it is switched on; anyone else is not sent a tile
+// of a module that is off, as they are not sent its pages.
+func (s *Server) seesWidgets(ctx context.Context, sight kit.Sight) (func(widget string) bool, error) {
+	if sight.Parent() {
+		return func(widget string) bool { return s.mods.SeesWidget(sight, widget) }, nil
+	}
+	switches, err := home.Switches(ctx, s.mods.Deps())
+	if err != nil {
+		return nil, err
+	}
+	return func(widget string) bool {
+		if m, ok := s.mods.ModuleOf(widget); ok && !moduleOn(m, switches) {
+			return false
+		}
+		return s.mods.SeesWidget(sight, widget)
+	}, nil
+}
+
+// moduleOn is whether a module is switched on, given the switches a parent
+// has set: a core module always is, and one never switched is on.
+func moduleOn(m modules.Module, switches map[string]bool) bool {
+	on, switched := switches[m.ID]
+	return m.Core || !switched || on
 }

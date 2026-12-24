@@ -66,6 +66,9 @@ export function useModuleSwitches() {
     },
     // A screen with no server behind it has everything on, at once.
     retry: false,
+    // A failed list stays failed until Try again: a part mounting later does
+    // not ask again, which would read as "on its way" and draw the screen.
+    retryOnMount: false,
   });
 }
 
@@ -85,13 +88,20 @@ export function useModulesSaid(): Said | undefined {
 interface Said {
   modules: readonly Module[];
   isTheirs: boolean;
+  /**
+  Every widget this reader may see a tile of, from the server's own answer:
+  undefined until it answers (what was remembered holds only the modules).
+  */
+  widgets?: readonly string[];
 }
 
 function saidTo(
   switches: ReturnType<typeof useModuleSwitches>,
   session: Session | undefined,
 ): Said | undefined {
-  if (switches.data) return { modules: switches.data.modules, isTheirs: true };
+  if (switches.data) {
+    return { modules: switches.data.modules, isTheirs: true, widgets: switches.data.widgets };
+  }
   if (!switches.isPending) return undefined;
   const reader = session === undefined ? remembered(LAST_READER) : readerKey(session);
   const last = reader === undefined ? undefined : saidBefore().get(reader);

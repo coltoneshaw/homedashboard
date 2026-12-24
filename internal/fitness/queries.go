@@ -12,21 +12,22 @@ import (
 
 // planDay is one session of a person's weekly plan.
 type planDay struct {
-	PersonID int64
-	Weekday  int
-	Kind     string
+	PersonID  int64
+	Weekday   int
+	Kind      string
+	RegularID *int64
 }
 
 func scanPlanDay(row store.Row) (planDay, error) {
 	var p planDay
-	err := row.Scan(&p.PersonID, &p.Weekday, &p.Kind)
+	err := row.Scan(&p.PersonID, &p.Weekday, &p.Kind, &p.RegularID)
 	return p, err
 }
 
 // listPlans returns every person's plan, or one person's, in week order.
 func listPlans(ctx context.Context, q store.Querier, personID *int64) ([]planDay, error) {
 	return store.QueryAll(ctx, q, "list fitness plans", scanPlanDay, `
-		SELECT person_id, weekday, kind FROM fitness_plan_days
+		SELECT person_id, weekday, kind, regular_id FROM fitness_plan_days
 		WHERE ($1::bigint IS NULL OR person_id = $1)
 		ORDER BY person_id, weekday, kind`, personID)
 }
@@ -44,7 +45,7 @@ func replacePlan(ctx context.Context, db *store.DB, personID int64, days []planD
 		}
 		for _, d := range days {
 			if err := store.Exec(ctx, tx, "keep fitness plan day",
-				`INSERT INTO fitness_plan_days (person_id, weekday, kind) VALUES ($1, $2, $3)`, personID, d.Weekday, d.Kind); err != nil {
+				`INSERT INTO fitness_plan_days (person_id, weekday, kind, regular_id) VALUES ($1, $2, $3, $4)`, personID, d.Weekday, d.Kind, d.RegularID); err != nil {
 				return err
 			}
 		}
@@ -64,15 +65,21 @@ type workout struct {
 	Seconds        *int
 	Lifts          int
 	TenthLifted    int64
+	Note           string
+	RegularID      *int64
+	// FromStrava is true only for a row read from Strava, whose day, title,
+	// distance and time Strava keeps: the one rule the wire flag and an
+	// edit's refusal share.
+	FromStrava bool
 }
 
-const workoutColumns = `w.id, w.person_id, w.day, w.kind, w.title, w.hundredth_miles, w.seconds,
+const workoutColumns = `w.id, w.person_id, w.day, w.kind, w.title, w.hundredth_miles, w.seconds, w.note, w.regular_id, w.source = 'strava',
 	(SELECT COUNT(DISTINCT s.lift_order) FROM fitness_sets s WHERE s.workout_id = w.id),
 	(SELECT COALESCE(SUM(s.reps::bigint * s.tenth_lb), 0) FROM fitness_sets s WHERE s.workout_id = w.id)`
 
 func scanWorkout(row store.Row) (workout, error) {
 	var w workout
-	err := row.Scan(&w.ID, &w.PersonID, &w.Day, &w.Kind, &w.Title, &w.HundredthMiles, &w.Seconds, &w.Lifts, &w.TenthLifted)
+	err := row.Scan(&w.ID, &w.PersonID, &w.Day, &w.Kind, &w.Title, &w.HundredthMiles, &w.Seconds, &w.Note, &w.RegularID, &w.FromStrava, &w.Lifts, &w.TenthLifted)
 	return w, err
 }
 
@@ -101,6 +108,8 @@ type newWorkout struct {
 	Seconds        *int
 	Splits         []int
 	Lifts          []lift
+	Note           string
+	RegularID      *int64
 	// Source is where it came from: sourceHand or sourceStrava. A Strava
 	// workout has its StravaID. Seeded marks sample content.
 	Source   string
@@ -114,8 +123,9 @@ type lift struct {
 	Sets []set
 }
 
-// set is one set: reps at a weight in tenths of a pound.
-type set struct{ Reps, TenthLb int }
+// set is one set: reps at a weight in tenths of a pound, or for a timed set
+// the seconds held (Reps is then 0).
+type set struct{ Reps, Seconds, TenthLb int }
 
 // createWorkout keeps a workout, its splits and its sets together, and
 // returns it as a list reads it. ErrReferenced when the person is gone.
@@ -142,33 +152,80 @@ var errTaken = errors.New("fitness: strava activity already kept")
 // answers, so the transaction goes on.
 func insertWorkout(ctx context.Context, q store.Querier, n newWorkout, at time.Time) (int64, error) {
 	id, err := store.QueryOne(ctx, q, "create fitness workout", store.Value[int64], `
-		INSERT INTO fitness_workouts (person_id, day, kind, title, hundredth_miles, seconds, created_at, source, strava_activity, seeded)
-		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
+		INSERT INTO fitness_workouts (person_id, day, kind, title, hundredth_miles, seconds, created_at, source, strava_activity, seeded, note, regular_id)
+		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)
 		ON CONFLICT (strava_activity) WHERE strava_activity IS NOT NULL DO NOTHING
 		RETURNING id`,
-		n.PersonID, n.Day, n.Kind, n.Title, n.HundredthMiles, n.Seconds, at, n.Source, n.StravaID, n.Seeded)
+		n.PersonID, n.Day, n.Kind, n.Title, n.HundredthMiles, n.Seconds, at, n.Source, n.StravaID, n.Seeded, n.Note, n.RegularID)
 	if errors.Is(err, store.ErrNotFound) && n.StravaID != nil {
 		return 0, errTaken
 	}
 	if err != nil {
 		return 0, err
 	}
+	if err := keepContents(ctx, q, id, n); err != nil {
+		return 0, err
+	}
+	return id, nil
+}
+
+// keepContents writes a workout's miles one by one and its sets.
+func keepContents(ctx context.Context, q store.Querier, id int64, n newWorkout) error {
 	for i, secs := range n.Splits {
 		if err := store.Exec(ctx, q, "keep fitness split",
 			`INSERT INTO fitness_splits (workout_id, mile, seconds) VALUES ($1, $2, $3)`, id, i+1, secs); err != nil {
-			return 0, err
+			return err
 		}
 	}
 	for i, l := range n.Lifts {
 		for j, s := range l.Sets {
 			if err := store.Exec(ctx, q, "keep fitness set", `
-				INSERT INTO fitness_sets (workout_id, lift_order, lift, set_no, reps, tenth_lb)
-				VALUES ($1, $2, $3, $4, $5, $6)`, id, i+1, l.Name, j+1, s.Reps, s.TenthLb); err != nil {
-				return 0, err
+				INSERT INTO fitness_sets (workout_id, lift_order, lift, set_no, reps, seconds, tenth_lb)
+				VALUES ($1, $2, $3, $4, NULLIF($5, 0), NULLIF($6, 0), $7)`, id, i+1, l.Name, j+1, s.Reps, s.Seconds, s.TenthLb); err != nil {
+				return err
 			}
 		}
 	}
-	return id, nil
+	return nil
+}
+
+// replaceWorkout makes a workout what n says: its day, title, note, miles,
+// miles one by one and sets. Its person, kind, creation time and where it came
+// from (source, Strava id, seeded) are not touched, so an edit never loses the
+// Strava link. The row is locked first and check sees it as it is. ErrNotFound
+// when there is none.
+func replaceWorkout(ctx context.Context, db *store.DB, id int64, n newWorkout, check func(cur workout) error) (workout, error) {
+	var out workout
+	err := db.InTx(ctx, func(tx store.Tx) error {
+		if _, err := store.QueryOne(ctx, tx, fmt.Sprintf("lock fitness workout %d", id), store.Value[int64],
+			`SELECT id FROM fitness_workouts WHERE id = $1 FOR UPDATE`, id); err != nil {
+			return err
+		}
+		cur, err := getWorkout(ctx, tx, id)
+		if err != nil {
+			return err
+		}
+		if err := check(cur); err != nil {
+			return err
+		}
+		if err := store.ExecOne(ctx, tx, fmt.Sprintf("edit fitness workout %d", id), `
+			UPDATE fitness_workouts SET day = $2, title = $3, note = $4, hundredth_miles = $5, seconds = $6, regular_id = $7 WHERE id = $1`,
+			id, n.Day, n.Title, n.Note, n.HundredthMiles, n.Seconds, n.RegularID); err != nil {
+			return err
+		}
+		if err := store.Exec(ctx, tx, "clear fitness splits", `DELETE FROM fitness_splits WHERE workout_id = $1`, id); err != nil {
+			return err
+		}
+		if err := store.Exec(ctx, tx, "clear fitness sets", `DELETE FROM fitness_sets WHERE workout_id = $1`, id); err != nil {
+			return err
+		}
+		if err := keepContents(ctx, tx, id, n); err != nil {
+			return err
+		}
+		out, err = getWorkout(ctx, tx, id)
+		return err
+	})
+	return out, err
 }
 
 // deleteWorkout removes a workout with its splits and sets. ErrNotFound when
@@ -187,20 +244,21 @@ func listSplits(ctx context.Context, q store.Querier, id int64) ([]int, error) {
 type setRow struct {
 	Order   int
 	Name    string
-	Reps    int
+	Reps    *int
+	Seconds *int
 	TenthLb int
 }
 
 func scanSetRow(row store.Row) (setRow, error) {
 	var s setRow
-	err := row.Scan(&s.Order, &s.Name, &s.Reps, &s.TenthLb)
+	err := row.Scan(&s.Order, &s.Name, &s.Reps, &s.Seconds, &s.TenthLb)
 	return s, err
 }
 
 // listLifts returns a lift workout's exercises with their sets, in order.
 func listLifts(ctx context.Context, q store.Querier, id int64) ([]lift, error) {
 	rows, err := store.QueryAll(ctx, q, "list fitness sets", scanSetRow, `
-		SELECT lift_order, lift, reps, tenth_lb FROM fitness_sets
+		SELECT lift_order, lift, reps, seconds, tenth_lb FROM fitness_sets
 		WHERE workout_id = $1 ORDER BY lift_order, set_no`, id)
 	if err != nil {
 		return nil, err
@@ -212,7 +270,7 @@ func listLifts(ctx context.Context, q store.Querier, id int64) ([]lift, error) {
 			out = append(out, lift{Name: r.Name})
 			last = r.Order
 		}
-		out[len(out)-1].Sets = append(out[len(out)-1].Sets, set{Reps: r.Reps, TenthLb: r.TenthLb})
+		out[len(out)-1].Sets = append(out[len(out)-1].Sets, set{Reps: deref(r.Reps), Seconds: deref(r.Seconds), TenthLb: r.TenthLb})
 	}
 	return out, nil
 }
@@ -360,4 +418,12 @@ func holdsSample(ctx context.Context, q store.Querier) (bool, error) {
 	return store.QueryOne(ctx, q, "check fitness sample", store.Value[bool], `
 		SELECT EXISTS (SELECT 1 FROM fitness_workouts WHERE seeded)
 		   AND NOT EXISTS (SELECT 1 FROM fitness_workouts WHERE source = 'strava')`)
+}
+
+// deref is a number that may be absent, as 0.
+func deref(n *int) int {
+	if n == nil {
+		return 0
+	}
+	return *n
 }

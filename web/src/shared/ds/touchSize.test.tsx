@@ -1,0 +1,117 @@
+import { readFileSync } from 'node:fs';
+import path from 'node:path';
+import { screen } from '@testing-library/react';
+import { describe, expect, it } from 'vitest';
+import { renderUi } from '@/test/renderUi';
+import { Expander } from './base/Expander';
+import { ListRow } from './lists/ListRow';
+import { AheadPill } from './meals/AheadPill';
+import { DinnerMarks } from './meals/DinnerMarks';
+import { MealWeek } from './meals/MealWeek';
+import { PageBar } from './layout/PageBar';
+
+const noop = () => undefined;
+
+// The tests run from `web/`; jsdom draws no CSS, so a rule is read from the file its class comes from.
+const source = (file: string) =>
+  readFileSync(path.join(process.cwd(), 'src/shared/ds', file), 'utf8');
+
+// What a finger can press at the wall is `--wall-touch` tall: the part carries the class that says so.
+const pressables = [
+  {
+    name: 'a list row that opens something',
+    ui: <ListRow name="Holiday" onOpen={noop} />,
+    find: () => screen.getByRole('button', { name: 'Open Holiday' }),
+    mark: /press/,
+  },
+  {
+    name: 'the link on a page trail',
+    ui: <PageBar title="Our year" crumbs={[{ label: 'Goals', onOpen: noop }]} />,
+    find: () => screen.getByRole('button', { name: 'Goals' }),
+    mark: /hit/,
+  },
+  {
+    name: 'a folding heading',
+    ui: (
+      <Expander label="Calendars">
+        <p>Family</p>
+      </Expander>
+    ),
+    find: () => screen.getByRole('button', { name: 'Calendars' }),
+    mark: /press/,
+  },
+  {
+    name: 'the plan button on a week of dinners',
+    ui: <MealWeek days={[{ date: '2026-12-14', weekday: 'Mon' }]} onPlan={noop} />,
+    find: () => screen.getByRole('button', { name: 'Plan meals' }),
+    mark: /tall/,
+  },
+  {
+    name: 'a step to do ahead',
+    ui: <DinnerMarks prep={[{ note: 'Thaw', isDone: false }]} onPrepToggle={noop} />,
+    find: () => screen.getByRole('checkbox', { name: 'Thaw' }),
+    mark: /step/,
+  },
+  {
+    name: 'a pill to do ahead',
+    ui: <AheadPill note="Buy buns" isDone={false} onToggle={noop} />,
+    find: () => screen.getByRole('checkbox', { name: 'Buy buns' }),
+    mark: /pill/,
+  },
+];
+
+describe('touch size', () => {
+  it.each(pressables)('$name carries its touch-size class', ({ ui, find, mark }) => {
+    renderUi(ui);
+    expect(find()).toHaveClass(mark);
+  });
+
+  // A locked part is not pressable, so it is given no press area.
+  it.each([
+    {
+      name: 'a locked step',
+      ui: (
+        <DinnerMarks prep={[{ note: 'Thaw', isDone: false, isLocked: true }]} onPrepToggle={noop} />
+      ),
+    },
+    {
+      name: 'a locked pill',
+      ui: <AheadPill note="Buy buns" isDone={false} isLocked onToggle={noop} />,
+    },
+  ])('$name has no press class and is no checkbox', ({ ui }) => {
+    const { container } = renderUi(ui);
+    expect(screen.queryByRole('checkbox')).toBeNull();
+    expect(
+      container.querySelector('[class*="press"], [class*="hit"], [class*="step"], [class*="pill"]'),
+    ).toBeNull();
+    expect(screen.getByLabelText('Locked')).toBeInTheDocument();
+  });
+
+  // jsdom draws no CSS, so the rules themselves are read from the files the classes come from.
+  it('presses at touch size under a coarse pointer and on a wall, a mouse size otherwise', () => {
+    const css = source('internal/press.module.css');
+    expect(css).toContain('--press: var(--wall-press);');
+    expect(css).toMatch(/@media \(pointer: coarse\) \{[^}]*\{[^}]*--press: var\(--wall-touch\);/);
+    expect(css).toContain(':global(:root[data-wall]) :is(.press, .tall, .hit)');
+    expect(css).toContain('min-height: var(--press);');
+  });
+
+  it('a dock tab is at least a touch target both ways, so Today and More are 44 on a phone', () => {
+    const css = source('layout/Dock.module.css');
+    expect(css).toMatch(/\.item \{[^}]*min-height: var\(--wall-touch\);/);
+    expect(css).toMatch(/\.item \{[^}]*min-width: max\([^;]*var\(--wall-touch\)\);/);
+  });
+
+  it('a pill opens its overflow, or its Badge clips the hit area it grows', () => {
+    expect(source('meals/AheadPill.module.css')).toMatch(/\.pill \{[^}]*overflow: visible;/);
+  });
+
+  it.each(['meals/AheadPill.module.css', 'meals/DinnerMarks.module.css'])(
+    '%s takes its size from the press classes',
+    (file) => {
+      const css = source(file);
+      expect(css).toContain('composes: ');
+      expect(css).toContain('internal/press.module.css');
+    },
+  );
+});

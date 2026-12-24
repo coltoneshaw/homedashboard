@@ -1,7 +1,6 @@
 import '@testing-library/jest-dom/vitest';
 import { cleanup, configure } from '@testing-library/react';
 import { afterEach, beforeEach, vi } from 'vitest';
-import { resetSampleStores } from '@/lib/sampleStore';
 
 // The store files a test can change, and what clears each. A file counts as loaded when something
 // first imports it: its mock factory below runs then, and not before.
@@ -81,7 +80,6 @@ beforeEach(() => {
 // element an earlier case left behind and the failure names the wrong test.
 afterEach(async () => {
   cleanup();
-  resetSampleStores();
   // Only what this test file loaded is reset, and each by its own file: importing the shared/board
   // or shared/sounds index here pulled in the whole screen graph (seconds, more on a busy box)
   // inside the first test's hook, even for a test of plain data. The imports are made here, not

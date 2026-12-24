@@ -7,6 +7,7 @@ import { goalsStubs } from '@/test/goalsHousehold';
 import { refuse, renderUi, stubApi } from '@/test/renderUi';
 import {
   dayItem,
+  moduleList,
   personDay,
   personList,
   personTodoList,
@@ -20,9 +21,12 @@ import { PersonPage } from './PersonPage';
 // It names the family too: a page draws nobody until it has.
 const noAdminTab = {
   'GET /people': () => personList(),
-  'GET /modules': () => ({
-    modules: [{ id: 'admin', name: 'Admin', about: '', isEnabled: true, isCore: true, pages: [] }],
-  }),
+  'GET /modules': () =>
+    moduleList({
+      modules: [
+        { id: 'admin', name: 'Admin', about: '', isEnabled: true, isCore: true, pages: [] },
+      ],
+    }),
 };
 
 const parentHere = () => session({ kind: 'pin', canAdmin: true, personId: 1, role: 'parent' });
@@ -63,6 +67,8 @@ describe('PersonPage', () => {
     expect(await screen.findByText("Fi's stars this week")).toBeVisible();
     expect(await screen.findByText('To do')).toBeVisible();
     expect(screen.queryByRole('link', { name: 'Admin' })).not.toBeInTheDocument();
+    // The way back is the shell's dock, not a button on the page.
+    expect(screen.queryByRole('link', { name: 'Back to Today' })).not.toBeInTheDocument();
 
     await userEvent.click(screen.getByRole('link', { name: 'Switch to Jo' }));
     expect(screen.getByRole('heading', { name: "Jo's day" })).toBeVisible();

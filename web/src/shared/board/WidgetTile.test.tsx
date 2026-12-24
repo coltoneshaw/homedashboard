@@ -294,7 +294,7 @@ describe('a widget with settings of its own', () => {
       },
     });
     renderUi(<ShelfBoard />);
-    expect(screen.getByText('1 rows of films')).toBeVisible();
+    expect(await screen.findByText('1 rows of films')).toBeVisible();
     // Not offered until a parent is arranging.
     expect(screen.queryByRole('button', { name: 'Settings for Shelf' })).not.toBeInTheDocument();
 

@@ -35,6 +35,10 @@ var (
 	// ErrConflict is returned when a unique constraint refuses a write, such
 	// as a second person with the same name.
 	ErrConflict = errors.New("store: conflict")
+	// ErrNameTaken is ErrConflict for a made board whose name another made
+	// board has, compared without case: errors.Is(err, ErrConflict) holds too,
+	// and a caller that retries a taken key stops on this one.
+	ErrNameTaken = fmt.Errorf("%w: name taken", ErrConflict)
 	// ErrReferenced is returned when a foreign key refuses a write: deleting
 	// a row something still points at, or pointing at a row that is not there.
 	ErrReferenced = errors.New("store: still referenced")
@@ -133,6 +137,9 @@ type DB struct {
 	pool *pgxpool.Pool
 	clk  clock.Clock
 	sent *statementCount
+	// connCfg is how to reach the same server again, for a Session. It holds the
+	// password: it is never logged, printed or put in an error.
+	connCfg *pgx.ConnConfig
 }
 
 // timeOr is t, or the store clock's now when t is zero. Insert params carry
@@ -159,6 +166,9 @@ func (tx Tx) Now() time.Time { return tx.clk.Now() }
 // InTx runs fn in a transaction: committed when fn returns nil, rolled back
 // when it returns an error or panics.
 func (db *DB) InTx(ctx context.Context, fn func(tx Tx) error) error {
+	if mayOnlyRead(ctx) {
+		return fmt.Errorf("store: begin: %w", ErrReadOnly)
+	}
 	tx, err := db.pool.Begin(ctx)
 	if err != nil {
 		return fmt.Errorf("store: begin: %w", pgErr(ctx, err))
@@ -218,7 +228,7 @@ func Open(ctx context.Context, dsn string, log *slog.Logger, clk clock.Clock) (*
 		case <-time.After(connectBackoff):
 		}
 	}
-	return &DB{pool: pool, clk: clk, sent: sent}, nil
+	return &DB{pool: pool, clk: clk, sent: sent, connCfg: cfg.ConnConfig.Copy()}, nil
 }
 
 // Close releases every connection.

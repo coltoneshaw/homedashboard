@@ -5,7 +5,7 @@ import { refuse } from '@/test/stubApi';
 import { renderModule } from '@/test/renderModule';
 import type { Session } from '@/lib/wire';
 import { qk } from '@/lib/queryKeys';
-import { moneyKid, session } from '@/test/wireFixtures';
+import { board, moneyKid, session } from '@/test/wireFixtures';
 import { moneyModule } from './module';
 
 async function tap(pin: string) {
@@ -14,7 +14,7 @@ async function tap(pin: string) {
 
 describe('KidMoneyGate', () => {
   it("asks the wall for the kid's own PIN and sends no Money request before it is right", async () => {
-    const board = vi.fn(() => refuse(404, 'none'));
+    const boardRead = vi.fn(() => board());
     const kidMoney = vi.fn(() => moneyKid());
     let here = session({ kind: 'device', canAdmin: false });
     const body = vi.fn();
@@ -28,7 +28,7 @@ describe('KidMoneyGate', () => {
           ended();
           here = session({ kind: 'device', canAdmin: false });
         },
-        'GET /boards/{key}': board,
+        'GET /boards/{key}': boardRead,
         'GET /money/kid': kidMoney,
         'POST /session/pin': (request) => {
           body(request.body);
@@ -43,11 +43,11 @@ describe('KidMoneyGate', () => {
       },
     });
     expect(await screen.findByText(/Tap your PIN to open your money/)).toBeVisible();
-    expect(board).not.toHaveBeenCalled();
+    expect(boardRead).not.toHaveBeenCalled();
     expect(kidMoney).not.toHaveBeenCalled();
     // The page's frame is behind the ask, with none of the kid's tiles in it.
     expect(screen.getByRole('heading', { name: "Fi's money" })).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'Back to everyone' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Today' })).toBeInTheDocument();
     expect(screen.queryByText('A little behind')).toBeNull();
     await tap('1234');
     // The right PIN makes the session the kid's; the page shows their tiles
@@ -64,19 +64,19 @@ describe('KidMoneyGate', () => {
   });
 
   it('shows the wrong-PIN state and keeps the page shut', async () => {
-    const board = vi.fn(() => refuse(404, 'none'));
+    const boardRead = vi.fn(() => board());
     renderModule(moneyModule, {
       at: '/money?kid=3',
       who: 'wall',
       api: {
-        'GET /boards/{key}': board,
+        'GET /boards/{key}': boardRead,
         'POST /session/pin': () => refuse(401, 'Wrong PIN. 4 tries left.'),
       },
     });
     await screen.findByText(/Tap your PIN/);
     await tap('0000');
     expect(await screen.findByText('Wrong PIN. 4 tries left.')).toBeVisible();
-    expect(board).not.toHaveBeenCalled();
+    expect(boardRead).not.toHaveBeenCalled();
   });
 
   it('says a parent can set the PIN when the kid has none', async () => {
@@ -124,7 +124,7 @@ describe('KidMoneyGate', () => {
       who: 'wall',
       api: {
         'GET /session': () => session(who),
-        'GET /boards/{key}': () => refuse(404, 'none'),
+        'GET /boards/{key}': () => board(),
         'GET /money/kid': ({ query }) => {
           const named = query.get('personId');
           asked.push(named);
@@ -149,7 +149,7 @@ describe('KidMoneyGate', () => {
       expect(screen.queryByText('Not shown here')).toBeNull();
       expect(screen.queryByText('A little behind')).toBeNull();
       expect(screen.queryByText('This did not load')).toBeNull();
-      expect(screen.getByRole('link', { name: 'Back to everyone' })).toBeVisible();
+      expect(screen.getByRole('link', { name: 'Today' })).toBeVisible();
     }
   });
 
@@ -174,7 +174,7 @@ describe('KidMoneyGate', () => {
         'DELETE /session/pin': () => {
           here = sessions.wall;
         },
-        'GET /boards/{key}': () => refuse(404, 'none'),
+        'GET /boards/{key}': () => board(),
         'GET /money/kid': ({ query }) => {
           if (here.personId === undefined) return refuse(403, 'You cannot see or change this.');
           const named = query.get('personId');

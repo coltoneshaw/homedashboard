@@ -1,12 +1,34 @@
+import type { House } from '@/lib/wire';
 import { defineSheet, defineWidget, noSettings } from '@/shared/board';
 import {
+  AroundPreview,
   AroundTile,
+  CamerasPreview,
   CamerasTile,
+  LightsPreview,
   LightsSheet,
+  PartsSheet,
   LightsTile,
+  ScenesPreview,
   ScenesTile,
+  SpeakersPreview,
   SpeakersTile,
 } from './HouseTiles';
+
+/**
+What GET /house answers when the house has nothing for a tile to draw.
+*/
+const emptyState = {
+  'GET /house': (): House => ({
+    isConnected: true,
+    lights: [],
+    scenes: [],
+    speakers: [],
+    cameras: [],
+    signals: { doors: [], lightsLeftOn: 0 },
+    isMoreForParents: false,
+  }),
+};
 
 export const lightsWidget = defineWidget({
   id: 'house.lights',
@@ -14,6 +36,8 @@ export const lightsWidget = defineWidget({
   sizes: ['2x2', '2x1', '1x2', '3x2'],
   parse: noSettings,
   Component: LightsTile,
+  Preview: LightsPreview,
+  emptyState,
 });
 
 export const scenesWidget = defineWidget({
@@ -22,6 +46,8 @@ export const scenesWidget = defineWidget({
   sizes: ['2x1', '1x1', '1x2', '2x2'],
   parse: noSettings,
   Component: ScenesTile,
+  Preview: ScenesPreview,
+  emptyState,
 });
 
 export const speakersWidget = defineWidget({
@@ -30,6 +56,8 @@ export const speakersWidget = defineWidget({
   sizes: ['2x2', '2x1', '1x2'],
   parse: noSettings,
   Component: SpeakersTile,
+  Preview: SpeakersPreview,
+  emptyState,
 });
 
 export const camerasWidget = defineWidget({
@@ -39,6 +67,8 @@ export const camerasWidget = defineWidget({
   notices: ['house.doorbell'],
   parse: noSettings,
   Component: CamerasTile,
+  Preview: CamerasPreview,
+  emptyState,
 });
 
 export const aroundWidget = defineWidget({
@@ -48,6 +78,10 @@ export const aroundWidget = defineWidget({
   notices: ['house.garage'],
   parse: noSettings,
   Component: AroundTile,
+  Preview: AroundPreview,
+  emptyState,
 });
 
 export const lightsSheet = defineSheet({ id: 'house.lights', Component: LightsSheet });
+
+export const partsSheet = defineSheet({ id: 'house.parts', Component: PartsSheet });
