@@ -46,10 +46,10 @@ describe('PlaygroundPage', () => {
     stubApi({ 'GET /boards/{key}': () => board({ canArrange: true }) });
   });
 
-  it('starts with one of each tile a parent fills in', () => {
+  it('starts with one of each tile a parent fills in', async () => {
     renderUi(<PlaygroundPage />, { route: '/design/widgets' });
     expect(screen.getByRole('heading', { name: 'Widget playground' })).toBeVisible();
-    expect(screen.getByText('Press Arrange.')).toBeVisible();
+    expect(await screen.findByText('Press Arrange.')).toBeVisible();
     expect(screen.getByText('until the camping trip')).toBeVisible();
     expect(screen.getByText('read this year')).toBeVisible();
     expect(screen.getByRole('img', { name: 'Swimming lessons: 60 percent' })).toBeVisible();
@@ -131,7 +131,7 @@ describe('PlaygroundPage', () => {
   it('links a tile to any number the server sends this reader, on any board', async () => {
     stubApi({ 'GET /money/budget': () => moneyBudget() });
     renderUi(<AnyBoard />);
-    await user.click(screen.getByRole('button', { name: 'Settings for Swimming lessons' }));
+    await user.click(await screen.findByRole('button', { name: 'Settings for Swimming lessons' }));
     const panel = await screen.findByRole('dialog');
     await user.selectOptions(
       await within(panel).findByRole('combobox', { name: 'Linked to' }),

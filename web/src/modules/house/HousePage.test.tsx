@@ -5,9 +5,13 @@ import { moduleList } from '@/test/wireFixtures';
 import { renderUi, stubApi } from '@/test/renderUi';
 import { HousePage } from './HousePage';
 
+// The tiles are drawn once the screen knows which widgets it may show.
+const tilesDrawn = () => screen.findByRole('switch', { name: 'Kitchen lights' });
+
 describe('HousePage', () => {
-  it('shows the rooms, speakers, cameras, and house signals', () => {
+  it('shows the rooms, speakers, cameras, and house signals', async () => {
     renderUi(<HousePage />, { route: '/house' });
+    await tilesDrawn();
     expect(screen.getByRole('heading', { name: 'House' })).toBeVisible();
     expect(screen.getByText('7 of 16 on')).toBeVisible();
     expect(screen.getByRole('switch', { name: 'Kitchen lights' })).toBeChecked();
@@ -19,6 +23,7 @@ describe('HousePage', () => {
 
   it('turns a whole room off and on', async () => {
     renderUi(<HousePage />, { route: '/house' });
+    await tilesDrawn();
     const kitchen = screen.getByRole('switch', { name: 'Kitchen lights' });
     await userEvent.click(kitchen);
     expect(kitchen).not.toBeChecked();
@@ -30,6 +35,7 @@ describe('HousePage', () => {
 
   it('sets the lights, the speakers and the locks with a scene', async () => {
     renderUi(<HousePage />, { route: '/house' });
+    await tilesDrawn();
     await userEvent.click(screen.getByRole('button', { name: 'Bedtime' }));
     expect(screen.getByRole('button', { name: 'Bedtime' })).toHaveAttribute('aria-pressed', 'true');
     expect(screen.getByText('3 of 16 on')).toBeVisible();
@@ -44,6 +50,7 @@ describe('HousePage', () => {
 
   it('plays and pauses a speaker', async () => {
     renderUi(<HousePage />, { route: '/house' });
+    await tilesDrawn();
     expect(screen.getByText('1 playing')).toBeVisible();
     await userEvent.click(screen.getByRole('button', { name: 'Play Living room' }));
     expect(screen.getByText('2 playing')).toBeVisible();
@@ -54,6 +61,7 @@ describe('HousePage', () => {
 
   it('clears what needs a look as each thing is dealt with', async () => {
     renderUi(<HousePage />, { route: '/house' });
+    await tilesDrawn();
     await userEvent.click(screen.getByRole('button', { name: 'Close the garage' }));
     expect(screen.getByText('2 need a look')).toBeVisible();
     await userEvent.click(screen.getByRole('button', { name: 'Lock the back door' }));
@@ -66,6 +74,7 @@ describe('HousePage', () => {
 
   it('opens the lights full screen to switch one light', async () => {
     renderUi(<HousePage />, { route: '/house' });
+    await tilesDrawn();
     await userEvent.click(screen.getByRole('button', { name: 'Open Lights full screen' }));
     const sheet = await screen.findByRole('dialog', { name: /Lights/ });
     const porch = within(sheet).getByRole('switch', { name: 'Porch: Porch light' });
@@ -94,6 +103,7 @@ describe('HousePage', () => {
       }),
     });
     renderUi(<HousePage />, { route: '/house' });
+    await tilesDrawn();
     expect(await screen.findByText('2 to do')).toBeInTheDocument();
     expect(screen.getByText('1 to do')).toBeInTheDocument();
     // The dock adds up the house's own, and a module nobody has says nothing.
