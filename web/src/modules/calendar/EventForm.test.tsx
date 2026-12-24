@@ -357,6 +357,10 @@ describe('who sees an event', () => {
       says: 'Parents, Fi and Wren see this',
     },
     {
+      seenBy: { audience: 'people' as const, personIds: [3, 99] },
+      says: 'Parents and Fi see this',
+    },
+    {
       seenBy: { audience: 'people' as const, personIds: [] },
       says: 'Parents see this',
     },

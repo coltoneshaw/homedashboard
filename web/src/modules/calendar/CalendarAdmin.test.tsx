@@ -3,9 +3,30 @@ import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 import { renderAdmin } from '@/test/renderModule';
 import { refuse } from '@/test/stubApi';
+import type { Stubs } from '@/test/stubApi';
 import { calendarFeed } from '@/test/wireFixtures';
 import { holdWrites } from '@/test/holdWrites';
 import { calendarModule } from './module';
+
+function settingsServer(sent: unknown[], answer?: () => Response): Stubs {
+  return {
+    'GET /calendar/feeds': () => ({ feeds: [] }),
+    'GET /modules/{id}/settings': () => ({
+      settings: { monthView: 'rolling', leaveAlert: true, leaveMinutes: 30 },
+    }),
+    'PUT /modules/{id}/settings': ({ body }) => {
+      sent.push(body);
+      return answer ? answer() : body;
+    },
+  };
+}
+
+async function minutesField() {
+  await waitFor(() => {
+    expect(screen.getByRole('combobox', { name: 'Month view' })).toHaveValue('rolling');
+  });
+  return screen.findByRole('textbox', { name: /Minutes before it starts/ });
+}
 
 describe('CalendarAdmin', () => {
   it('lists the calendars that were found, with whose each is and what it shows', async () => {
@@ -149,6 +170,47 @@ describe('CalendarAdmin', () => {
       const dialog = within(await screen.findByRole('dialog', { name: 'Edit Work' }));
       await userEvent.click(dialog.getByRole('button', { name: 'Save' }));
       expect(await screen.findByText(sentence)).toBeVisible();
+    },
+  );
+
+  it("shows the server's sentence when the settings are refused", async () => {
+    const sent: unknown[] = [];
+    renderAdmin(calendarModule, 'calendar', {
+      api: settingsServer(sent, () => refuse(403, 'This needs a parent.')),
+    });
+    await minutesField();
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+    expect(await screen.findByText('This needs a parent.')).toBeVisible();
+    expect(sent).toHaveLength(1);
+  });
+
+  it('two quick taps on Save send the settings once', async () => {
+    const sent: unknown[] = [];
+    renderAdmin(calendarModule, 'calendar', { api: settingsServer(sent) });
+    await minutesField();
+    const { release } = holdWrites();
+    const save = screen.getByRole('button', { name: 'Save' });
+    await userEvent.click(save);
+    await userEvent.click(save);
+    release();
+    await waitFor(() => {
+      expect(sent).toHaveLength(1);
+    });
+  });
+
+  it.each([{ minutes: '4' }, { minutes: '181' }])(
+    'refuses $minutes minutes in the form and sends nothing',
+    async ({ minutes }) => {
+      const sent: unknown[] = [];
+      renderAdmin(calendarModule, 'calendar', { api: settingsServer(sent) });
+      const field = await minutesField();
+      await userEvent.clear(field);
+      await userEvent.type(field, minutes);
+      await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+      await waitFor(() => {
+        expect(field).toBeInvalid();
+      });
+      expect(sent).toHaveLength(0);
     },
   );
 });
