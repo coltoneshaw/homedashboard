@@ -146,7 +146,8 @@ func (s Sight) Child() bool { return s.personID != 0 }
 
 // Can says whether the viewer may see a thing. chain is its id and then the
 // id of each thing it is in, nearest first; open is the thing's own
-// home.Thing.Open. The nearest rule decides, and with none, open does.
+// home.Thing.Open. The nearest rule decides, and with none, open does; a
+// locked rule anywhere on the chain wins over nearer ones (Resolve).
 func (s Sight) Can(open bool, chain ...string) bool {
 	if s.all {
 		return true
@@ -154,8 +155,9 @@ func (s Sight) Can(open bool, chain ...string) bool {
 	return s.answer(s.rules.resolve(open, chain).Allows(s.personID))
 }
 
-// Names says whether the nearest rule on the chain gives the thing to people
-// and names this viewer: it was given to them, as against being for everyone.
+// Names says whether the rule that decides the chain (the nearest, or a
+// locked one above it, as in Resolve) gives the thing to people and names
+// this viewer: it was given to them, as against being for everyone.
 // It is false for a parent, who is not named by being allowed, and it does
 // not count as a refusal (Kept).
 func (s Sight) Names(chain ...string) bool {
@@ -166,8 +168,8 @@ func (s Sight) Names(chain ...string) bool {
 	return ok && rule.Audience == store.AudiencePeople && slices.Contains(rule.PersonIDs, s.personID)
 }
 
-// ForEveryone says whether the nearest rule on the chain gives the thing to
-// everyone. It is false with no rule, whatever the thing's own Open says, and
+// ForEveryone says whether the rule that decides the chain (the nearest, or
+// a locked one above it, as in Resolve) gives the thing to everyone. It is false with no rule, whatever the thing's own Open says, and
 // does not count as a refusal (Kept).
 func (s Sight) ForEveryone(chain ...string) bool {
 	if s.all {

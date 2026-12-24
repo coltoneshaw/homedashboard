@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"maps"
 	"net/http"
 	"strings"
 	"testing"
@@ -428,5 +429,46 @@ func TestALockCoversWhatIsInIt(t *testing.T) {
 	var se huma.StatusError
 	if !errors.As(err, &se) || se.GetStatus() != http.StatusUnprocessableEntity {
 		t.Fatalf("a kid under a lock: %v, want a 422", err)
+	}
+}
+
+// Where the lock sits on the chain does not matter: on the thing, on what it
+// is in or on the root, it wins over every rule nearer the thing.
+func TestALockWinsWhereverItSits(t *testing.T) {
+	t.Parallel()
+	chain := []string{"goals.step.1", "goals.goal.1", "goals.container.1"}
+	open := map[string]store.VisibilityRule{
+		"goals.step.1":      {Thing: "goals.step.1", Audience: store.AudienceEveryone},
+		"goals.goal.1":      {Thing: "goals.goal.1", Audience: store.AudiencePeople, PersonIDs: []int64{7}},
+		"goals.container.1": {Thing: "goals.container.1", Audience: store.AudienceEveryone},
+	}
+	for _, at := range chain {
+		t.Run(at, func(t *testing.T) {
+			t.Parallel()
+			rules := maps.Clone(open)
+			rules[at] = store.VisibilityRule{Thing: at, Audience: store.AudienceParents, Locked: true}
+			if e := kit.Resolve(rules, true, chain...); e.Audience != store.AudienceParents || e.From != at {
+				t.Fatalf("resolve with the lock on %s: %+v", at, e)
+			}
+		})
+	}
+
+	// The root, through a reader's Sight.
+	db := storetest.Open(t)
+	ctx := aWriteOf(t, "goals")
+	if err := showIn(ctx, db, kit.LockedToParents(), "goals.container.1"); err != nil {
+		t.Fatal(err)
+	}
+	for _, r := range []store.VisibilityRule{open["goals.step.1"], {Thing: "goals.goal.1", Audience: store.AudienceEveryone}} {
+		if err := db.VisibilityPut(t.Context(), r); err != nil {
+			t.Fatal(err)
+		}
+	}
+	wall, err := kit.SeesAs(t.Context(), db, theWall)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if wall.Can(true, chain...) || wall.ForEveryone(chain...) {
+		t.Fatal("the wall was shown a thing under a locked root")
 	}
 }
