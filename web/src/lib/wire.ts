@@ -1320,6 +1320,16 @@ export interface FitnessStrength {
   bestTenthPounds: number /* int */;
   lastTenthPounds: number /* int */;
   lastDay: string;
+  recent: FitnessRecent[];
+  nextTenthPounds: number /* int */;
+  stepTenthPounds: number /* int */;
+}
+/**
+ * FitnessRecent is one session of a lift: its day and the heaviest weight.
+ */
+export interface FitnessRecent {
+  day: string;
+  topTenthPounds: number /* int */;
 }
 /**
  * FitnessStrengthList is every lift a reader may see.
@@ -1382,6 +1392,59 @@ export interface FitnessRegularEdit {
   name: string;
   plannedHundredthMiles?: number /* int */;
   lifts?: FitnessRegularLift[];
+}
+/**
+ * FitnessNextLift is one exercise of the next session, filled for a form:
+ * what is planned and the weight to lift.
+ */
+export interface FitnessNextLift {
+  exercise: string;
+  sets: number /* int */;
+  reps?: number /* int */;
+  seconds?: number /* int */;
+  tenthPounds: number /* int */;
+  stepTenthPounds: number /* int */;
+  lastTenthPounds?: number /* int */;
+  lastDay?: string;
+  isAsPlanned: boolean;
+}
+/**
+ * FitnessNext is the next session of a kind for a person on a day, filled
+ * for the form that logs it.
+ */
+export interface FitnessNext {
+  personId: number /* int64 */;
+  day: string;
+  kind: 'run' | 'lift';
+  isPlanned: boolean;
+  regularId?: number /* int64 */;
+  name?: string;
+  plannedHundredthMiles?: number /* int */;
+  lifts: FitnessNextLift[];
+  last?: FitnessWorkout;
+}
+/**
+ * FitnessNextAfterInput is a session as it is being entered, for the live
+ * answer of what its weights would be next time. Nothing is kept.
+ */
+export interface FitnessNextAfterInput {
+  personId: number /* int64 */;
+  regularId?: number /* int64 */;
+  lifts: FitnessLift[];
+}
+/**
+ * FitnessNextAfterLift is what one entered exercise would mean next time.
+ */
+export interface FitnessNextAfterLift {
+  exercise: string;
+  isAsPlanned: boolean;
+  nextTenthPounds: number /* int */;
+}
+/**
+ * FitnessNextAfter is the answer for each entered exercise, in order.
+ */
+export interface FitnessNextAfter {
+  lifts: FitnessNextAfterLift[];
 }
 
 //////////
