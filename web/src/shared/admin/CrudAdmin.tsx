@@ -68,10 +68,6 @@ interface CrudAdminProperties<Row extends { id: string }> {
   one answer limits another.
   */
   settle?: (row: Row) => Row;
-  /**
-  Narrow screens show each row as a card, so its buttons stay in reach.
-  */
-  isStacking?: boolean;
   children?: ReactNode;
 }
 
@@ -95,7 +91,6 @@ export function CrudAdmin<Row extends { id: string }>({
   onRemove,
   removeWord = 'Remove',
   settle,
-  isStacking = false,
   children,
 }: CrudAdminProperties<Row>) {
   const [draft, setDraft] = useState<Row>();
@@ -155,7 +150,6 @@ export function CrudAdmin<Row extends { id: string }>({
         rows={rows}
         rowKey={(row) => row.id}
         minWidth={520}
-        isStacking={isStacking}
         empty="Nothing here yet."
         isHoverable
         actions={(row) => (

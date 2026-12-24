@@ -50,6 +50,7 @@ const historyDays = 28
 
 // Routes registers the module's endpoints.
 func (s *Service) Routes(api huma.API) {
+	s.regularRoutes(api)
 	huma.Register(api, kit.Op("get-fitness-week", http.MethodGet, "/fitness/week", "Each parent's training week", "Fitness", auth.CapWall,
 		kit.Describe("The week that holds `day` (today when left out), Monday to Sunday, for each active parent the reader may see: "+
 			"their plan, each day with what is planned and what was done, how many planned sessions were met, whether they are on pace, "+
@@ -85,7 +86,7 @@ func (s *Service) Routes(api huma.API) {
 
 // toWire is a workout as a list shows it.
 func toWire(w workout) wire.FitnessWorkout {
-	out := wire.FitnessWorkout{ID: w.ID, PersonID: w.PersonID, Day: w.Day.String(), Kind: w.Kind, Title: w.Title, Note: w.Note}
+	out := wire.FitnessWorkout{ID: w.ID, PersonID: w.PersonID, Day: w.Day.String(), Kind: w.Kind, Title: w.Title, Note: w.Note, RegularID: w.RegularID, IsFromStrava: w.FromStrava}
 	if w.Kind == kindRun && w.HundredthMiles != nil && w.Seconds != nil {
 		pace := paceSeconds(*w.HundredthMiles, *w.Seconds)
 		out.HundredthMiles, out.Seconds, out.PaceSeconds = w.HundredthMiles, w.Seconds, &pace
@@ -98,8 +99,8 @@ func toWire(w workout) wire.FitnessWorkout {
 
 func toWires(ws []workout) []wire.FitnessWorkout {
 	out := make([]wire.FitnessWorkout, 0, len(ws))
-	for _, w := range ws {
-		out = append(out, toWire(w))
+	for i := range ws {
+		out = append(out, toWire(ws[i]))
 	}
 	return out
 }
@@ -107,7 +108,7 @@ func toWires(ws []workout) []wire.FitnessWorkout {
 func planWire(plan []planDay) []wire.FitnessPlanDay {
 	out := make([]wire.FitnessPlanDay, 0, len(plan))
 	for _, p := range plan {
-		out = append(out, wire.FitnessPlanDay{Weekday: p.Weekday, Kind: p.Kind})
+		out = append(out, wire.FitnessPlanDay{Weekday: p.Weekday, Kind: p.Kind, RegularID: p.RegularID})
 	}
 	return out
 }
@@ -173,9 +174,9 @@ func personWeek(personID int64, plan []planDay, workouts []workout, monday, toda
 		d := monday.AddDays(i)
 		cell := wire.FitnessDay{Day: d.String(), IsToday: d == today, Planned: plannedKinds(plan, i+1), Workouts: []wire.FitnessWorkout{}}
 		// A day's sessions read oldest first, as the day went.
-		for _, w := range slices.Backward(thisWeek) {
-			if w.Day == d {
-				cell.Workouts = append(cell.Workouts, toWire(w))
+		for i := len(thisWeek) - 1; i >= 0; i-- {
+			if thisWeek[i].Day == d {
+				cell.Workouts = append(cell.Workouts, toWire(thisWeek[i]))
 			}
 		}
 		person.Days = append(person.Days, cell)
@@ -341,9 +342,12 @@ func (s *Service) log(ctx context.Context, in *logInput) (*logOutput, error) {
 	if err != nil {
 		return fail(err)
 	}
+	if err := s.nameRegular(ctx, &n, in.Body.RegularID); err != nil {
+		return fail(err)
+	}
 	w, err := createWorkout(ctx, s.deps.DB, n, s.deps.Clock.Now())
 	if err != nil {
-		return fail(fmt.Errorf("fitness: log: %w", err))
+		return fail(regularGone(n, fmt.Errorf("fitness: log: %w", err)))
 	}
 	title := "Logged a lift"
 	if w.Kind == kindRun {
@@ -447,29 +451,28 @@ func (s *Service) edit(ctx context.Context, in *editInput) (*logOutput, error) {
 	if err != nil {
 		return fail(err)
 	}
-	source, err := workoutSource(ctx, s.deps.DB, w.ID)
-	if err != nil {
-		return fail(fmt.Errorf("fitness: edit: %w", err))
-	}
 	b := in.Body
 	n, err := checkedWorkout(wire.FitnessWorkoutInput{
 		PersonID: w.PersonID, Day: b.Day, Kind: w.Kind, Title: b.Title, HundredthMiles: b.HundredthMiles,
 		Seconds: b.Seconds, Splits: b.Splits, Lifts: b.Lifts, Note: b.Note,
-	}, local.Today, source == sourceStrava)
+	}, local.Today, w.FromStrava)
 	if err != nil {
+		return fail(err)
+	}
+	if err := s.nameRegular(ctx, &n, b.RegularID); err != nil {
 		return fail(err)
 	}
 	// What Strava keeps is compared inside the transaction, with the row
 	// locked, so a read of Strava between here and the write cannot be
 	// overwritten with old values.
-	w, err = replaceWorkout(ctx, s.deps.DB, w.ID, n, func(cur workout, source string) error {
-		if source == sourceStrava && (n.Day != cur.Day || n.Title != cur.Title || !equalInt(n.HundredthMiles, cur.HundredthMiles) || !equalInt(n.Seconds, cur.Seconds)) {
+	w, err = replaceWorkout(ctx, s.deps.DB, w.ID, n, func(cur workout) error {
+		if cur.FromStrava && (n.Day != cur.Day || n.Title != cur.Title || !equalInt(n.HundredthMiles, cur.HundredthMiles) || !equalInt(n.Seconds, cur.Seconds)) {
 			return kit.Invalid(sentenceStravaFix)
 		}
 		return nil
 	})
 	if err != nil {
-		return fail(fmt.Errorf("fitness: edit: %w", err))
+		return fail(regularGone(n, fmt.Errorf("fitness: edit: %w", err)))
 	}
 	title := "Changed a lift"
 	if w.Kind == kindRun {
@@ -481,6 +484,34 @@ func (s *Service) edit(ctx context.Context, in *editInput) (*logOutput, error) {
 		return fail(err)
 	}
 	return &logOutput{Body: out}, nil
+}
+
+// regularGone answers a write that named a regular workout taken away between
+// the check and the write (the foreign key refuses it) with the sentence for a
+// regular that is not there. Any other error passes through.
+func regularGone(n newWorkout, err error) error {
+	if n.RegularID != nil && errors.Is(err, store.ErrReferenced) {
+		return kit.Invalid(sentenceRegularNotYou)
+	}
+	return err
+}
+
+// nameRegular says which regular workout a workout is, when it says: it must
+// be the person's own and of the workout's kind (422 otherwise), and a
+// workout with no title of its own takes the regular's name.
+func (s *Service) nameRegular(ctx context.Context, n *newWorkout, id *int64) error {
+	if id == nil {
+		return nil
+	}
+	r, err := s.regularFor(ctx, s.deps.DB, *id, n.PersonID, n.Kind)
+	if err != nil {
+		return err
+	}
+	n.RegularID = id
+	if n.Title == "" {
+		n.Title = r.Name
+	}
+	return nil
 }
 
 type removeInput struct{ kit.IDPath }
@@ -519,9 +550,14 @@ func (s *Service) plan(ctx context.Context, in *planInput) (*planOutput, error) 
 	}
 	days := make([]planDay, 0, len(in.Body.Days))
 	for _, d := range in.Body.Days {
-		item := planDay{PersonID: in.PersonID, Weekday: d.Weekday, Kind: d.Kind}
-		if slices.Contains(days, item) {
+		item := planDay{PersonID: in.PersonID, Weekday: d.Weekday, Kind: d.Kind, RegularID: d.RegularID}
+		if slices.ContainsFunc(days, func(o planDay) bool { return o.Weekday == item.Weekday && o.Kind == item.Kind }) {
 			return fail(kit.Invalid(sentencePlanTwice))
+		}
+		if item.RegularID != nil {
+			if _, err := s.regularFor(ctx, s.deps.DB, *item.RegularID, item.PersonID, item.Kind); err != nil {
+				return fail(err)
+			}
 		}
 		days = append(days, item)
 	}
@@ -534,6 +570,10 @@ func (s *Service) plan(ctx context.Context, in *planInput) (*planOutput, error) 
 	if err := replacePlan(ctx, s.deps.DB, in.PersonID, days); err != nil {
 		if errors.Is(err, store.ErrNotFound) {
 			return fail(kit.Refuse(sentenceNotParent))
+		}
+		// A regular workout taken away between the check and the write.
+		if errors.Is(err, store.ErrReferenced) {
+			return fail(kit.Invalid(sentenceRegularNotYou))
 		}
 		return fail(fmt.Errorf("fitness: plan: %w", err))
 	}

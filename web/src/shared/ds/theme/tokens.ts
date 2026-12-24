@@ -239,6 +239,10 @@ thickness of the ring that shows where the keyboard is.
 */
 export const touchPx = 44;
 /**
+What a thing a mouse presses may be at the least, on a screen that is not a touch screen.
+*/
+export const pressPx = 32;
+/**
 The shortest a board's row may be on a window it fits into (12.5rem at the phone
 scale): every tile's smallest size draws whole at this height, and a tile
 three rows tall still fits whole on a 1280x800 laptop. A board whose rows
