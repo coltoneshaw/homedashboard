@@ -1,7 +1,7 @@
 import { IconVolume } from '@tabler/icons-react';
 import type { MouseEvent } from 'react';
 import { IconButton } from './IconButton';
-import { MOST_SAID, useReading } from './readingContext';
+import { isTooLong, useReading } from './readingContext';
 
 interface ReadHereProperties {
   /**
@@ -26,8 +26,7 @@ otherwise. A press reads that one thing and is not a press on the row it sits in
 */
 export function ReadHere({ says, name, pull }: ReadHereProperties) {
   const reading = useReading();
-  if (says === undefined || says === '' || [...says].length > MOST_SAID || !reading.isOn)
-    return null;
+  if (says === undefined || says === '' || isTooLong(says) || !reading.isOn) return null;
   const isNow = reading.current === says;
   return (
     <IconButton

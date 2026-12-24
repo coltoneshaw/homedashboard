@@ -43,3 +43,16 @@ Reading mode, for a part that draws things.
 export function useReading(): Reading {
   return use(ReadingContext);
 }
+
+/**
+Whether a sentence is more than the server takes. It counts characters (code points), as the server
+does, so an emoji is one.
+*/
+export function isTooLong(says: string): boolean {
+  let count = 0;
+  for (const _ of says) {
+    count += 1;
+    if (count > MOST_SAID) return true;
+  }
+  return false;
+}
