@@ -49,6 +49,7 @@ describe('modules', () => {
       'money.spending',
       'money.went',
       'money.savings',
+      'money.flow',
       'money.waiting',
       'money.coming',
       'money.year',
