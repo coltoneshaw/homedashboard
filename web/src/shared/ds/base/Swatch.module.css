@@ -1,4 +1,5 @@
 .pick {
+  position: relative;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -8,4 +9,32 @@
 .pick[aria-checked='true'] .dot {
   outline: var(--wall-border-width) solid var(--wall-active);
   outline-offset: var(--wall-border-width);
+}
+
+/* Someone else's color: dimmed, a dashed ring, their initial; it cannot be pressed. */
+.pick[data-taken] {
+  cursor: not-allowed;
+}
+
+.pick[data-taken] .dot {
+  opacity: 0.45;
+  outline: var(--wall-border-width) dashed currentColor;
+  outline-offset: calc(var(--wall-border-width) / 2);
+}
+
+/* The initial is drawn over the dimmed fill, in the wall's ink, so it never fades with it. */
+.owner {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  font-weight: 700;
+  pointer-events: none;
+}
+
+/* A big choice: at least the dock's height, side by side while there is room. */
+.big {
+  flex: 1 1 12em;
+  min-height: var(--wall-touch);
+  cursor: pointer;
 }

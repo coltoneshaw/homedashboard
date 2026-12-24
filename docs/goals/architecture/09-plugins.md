@@ -220,7 +220,7 @@ In `web/src/modules/money/module.ts`, **new** lists on the existing manifest. No
 
 Notes:
 
-- The `goals.*` ids and sizes are the catalogue's in [05-widgets-and-boards.md](05-widgets-and-boards.md); the table defers to it. The form's words for a time frame and a period are [02-model.md](02-model.md)'s.
+- The `goals.*` ids and sizes are the catalog's in [05-widgets-and-boards.md](05-widgets-and-boards.md); the table defers to it. The form's words for a time frame and a period are [02-model.md](02-model.md)'s.
 - `basics.note` (`web/src/modules/basics/widgets.ts`) is named by id string, which proves a template board can hold another module's tile with no import.
 - No template prefills `picked`. A template knows no account and no category.
 - No template sets a title that could be a real pot's name.
@@ -252,7 +252,7 @@ All new, in `internal/money` unless stated. Every Go test starts with `t.Paralle
 | `TestTheBudgetsTargetIsOnlyASuggestion` | `storetest.Open(t)` | `Suggest` answers the sum when every picked category has a qualifying target and nothing otherwise; changing `goal_percent` changes no reading and no suggestion. |
 | `TestOfferChoicesAreOnlyWhatTheReaderSees` | `moduletest.New(t)` | A parent is offered every open account and unhidden category. A kid is offered only what a parent showed them through the visibility rules. No choice carries an amount. |
 | `TestAReadingCarriesNoNames` | `storetest.Open(t)` | With a payee, a memo and a category name on every row, no reading's `Ref` or `Detail` and no state sentence contains any of them. |
-| `TestAGoalFollowsTheBudget` | `moduletest.New(t)` with Goals and Money on, the `fakeYNAB` of `money_test.go` behind `apitest.WithOutside`; driven over HTTP only | The type catalogue lists both offers with "Parents only" as a locked audience; a goal asked for with any other `seenBy` is refused. A balance goal made with its start set back three months has an entry for each of those days after one request. A sync that brings a new transaction changes today's entry within one run of the jobs. A hand entry is refused. The opened goal carries the "Open in YNAB" label. A weekly and a monthly spending goal over the same categories report the same total for the same days. With Money switched off, both goals read paused and the catalogue lists neither offer. |
+| `TestAGoalFollowsTheBudget` | `moduletest.New(t)` with Goals and Money on, the `fakeYNAB` of `money_test.go` behind `apitest.WithOutside`; driven over HTTP only | The type catalog lists both offers with "Parents only" as a locked audience; a goal asked for with any other `seenBy` is refused. A balance goal made with its start set back three months has an entry for each of those days after one request. A sync that brings a new transaction changes today's entry within one run of the jobs. A hand entry is refused. The opened goal carries the "Open in YNAB" label. A weekly and a monthly spending goal over the same categories report the same total for the same days. With Money switched off, both goals read paused and the catalog lists neither offer. |
 | The manifest cases | `web/src/app/modules.test.ts` | Every Money template names its own module's offer; every tile names a widget some module brings, at a size it allows. |
 | Zero diff in Goals | The phase's review (P8.5) | The phase changes no file under `internal/goals`, `internal/year`, `internal/wire/goals*.go` or `web/src/modules/goals`. |
 

@@ -305,6 +305,10 @@ func (a *App) Run(ctx context.Context, ln net.Listener, version string) error {
 	srv := httpserver.New(ln.Addr().String(), handler, httpserver.Defaults)
 	defer a.api.EndStreams()
 
+	// Other copies of the app hear what this one changes, and this one what
+	// they change. The listener is a connection of its own, outside the pool.
+	a.Bus.Bridge(ctx, a.DB, a.busChanged)
+
 	if err := a.Modules.Start(ctx); err != nil {
 		return err
 	}
@@ -373,4 +377,38 @@ func Serve(ctx context.Context, cfg config.Config, version string, log *slog.Log
 		return fmt.Errorf("listen: %w", err)
 	}
 	return a.Run(ctx, ln, version)
+}
+
+// busNotice is the parents' notice that this copy does not hear the others.
+const busNotice = "admin.bus"
+
+// busChanged writes into Admin's log, and raises or clears a notice for the
+// parents, when the bridge cannot listen and when it can again.
+func (a *App) busChanged(ctx context.Context, state events.State, why error) {
+	d := a.Modules.Deps()
+	entry := kit.Entry{Module: "platform", Kind: "bus"}
+	switch state {
+	case events.Trouble:
+		entry.Title = "Not hearing other copies"
+		entry.Detail = "The database would not give this copy the connection it listens on, several times in a row. Changes made on another copy reach this one's screens late, until it is let through."
+		entry.Err = why
+	case events.Listening:
+		entry.Title, entry.Detail = "Hearing other copies", "This copy hears changes made on the other copies again."
+	}
+	if err := kit.Record(ctx, d, entry); err != nil && ctx.Err() == nil {
+		a.Log.Warn("bus: could not write the log", "error", err)
+	}
+	var err error
+	switch state {
+	case events.Trouble:
+		_, err = kit.Raise(ctx, d, store.NoticeParams{
+			Type: busNotice, Subject: "bridge", Title: "Not hearing other copies",
+			Detail: "This copy could not open the connection it listens on. Screens on it may be late until it is let through.",
+		}, kit.ForParents())
+	case events.Listening:
+		err = kit.Clear(ctx, d, busNotice, "bridge")
+	}
+	if err != nil && ctx.Err() == nil {
+		a.Log.Warn("bus: could not update the notice", "error", err)
+	}
 }

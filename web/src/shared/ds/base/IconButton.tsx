@@ -10,13 +10,25 @@ What an icon button is for; the same words as `Button`, plus one.
 
 - primary: the one that is on, or the main thing to do.
 - quiet: a control among others: one more, one less, warmer, cooler.
-- soft: a small action beside a row. Grey at rest so a list of them does
+- soft: a small action beside a row. Gray at rest so a list of them does
   not shout, the accent under the pointer or when it is on (`isActive`),
   fainter when it cannot be used.
 - soft-danger: it removes the row.
 - ghost: a tool on a tile that should all but disappear until wanted.
+- float: a small tool that floats over what it works on (the picked tile
+  while arranging): drawn small and translucent, it takes a press across a
+  much larger invisible area that grows with the screen, at least 44
+  pixels and 64 on the wall. Its `size` is its own.
+- float-danger: a float that removes what it sits on.
 */
-type IconButtonKind = 'primary' | 'quiet' | 'soft' | 'soft-danger' | 'ghost';
+type IconButtonKind =
+  | 'primary'
+  | 'quiet'
+  | 'soft'
+  | 'soft-danger'
+  | 'ghost'
+  | 'float'
+  | 'float-danger';
 
 const looks: Record<IconButtonKind, Pick<ActionIconProperties, 'c' | 'color' | 'variant'>> = {
   primary: { variant: 'filled' },
@@ -24,6 +36,15 @@ const looks: Record<IconButtonKind, Pick<ActionIconProperties, 'c' | 'color' | '
   soft: { variant: 'subtle' },
   'soft-danger': { variant: 'subtle', color: 'red' },
   ghost: { variant: 'subtle', color: 'gray', c: 'var(--mantine-color-text)' },
+  float: { variant: 'subtle', color: 'gray', c: 'var(--mantine-color-text)' },
+  'float-danger': { variant: 'subtle', color: 'red' },
+};
+
+// The kinds with a class of their own, for the states and shapes Mantine does not draw.
+const kindClass: Partial<Record<IconButtonKind, string>> = {
+  soft: 'soft',
+  float: 'float',
+  'float-danger': 'float',
 };
 
 interface IconButtonProperties extends Omit<ActionIconProperties, 'c' | 'color' | 'variant'> {
@@ -55,7 +76,7 @@ const ICON_FILLS_TOUCH = '45%';
 
 // A soft button's color at rest. Mantine gives a button its colors as variables
 // on the element itself, so that is where this goes; its other states are in the CSS.
-const softColours = () => ({ root: { '--ai-color': 'var(--mantine-color-dimmed)' } });
+const softColors = () => ({ root: { '--ai-color': 'var(--mantine-color-dimmed)' } });
 
 function KindOfIconButton({
   kind = 'quiet',
@@ -67,16 +88,16 @@ function KindOfIconButton({
   children,
   ...rest
 }: IconButtonProperties) {
+  const own = kindClass[kind];
   return (
     <ActionIcon
       {...looks[kind]}
       aria-label={label}
+      {...(own === 'float' && { title: label })}
       {...(isTouchSized && { size: 'var(--wall-touch)' })}
-      {...(kind === 'soft' && { vars: softColours })}
+      {...(kind === 'soft' && { vars: softColors })}
       {...(isActive && { 'data-active': true, 'aria-pressed': true })}
-      className={[kind === 'soft' ? pick(classes, 'soft') : undefined, className]
-        .filter(Boolean)
-        .join(' ')}
+      className={[own ? pick(classes, own) : undefined, className].filter(Boolean).join(' ')}
       {...rest}
     >
       {Picture ? (

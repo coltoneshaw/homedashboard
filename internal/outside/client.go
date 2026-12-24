@@ -105,6 +105,10 @@ type Call struct {
 	// Redact are secrets sent in the body, which a note that repeats
 	// them must not be kept with.
 	Redact []Secret
+	// NoNote keeps no reason for a refusal: the status stays, the system's
+	// own words do not. For a call whose body is something that must be
+	// kept nowhere, which a system may quote back in part.
+	NoNote bool
 	// Large says the answer may be many megabytes: a year of something,
 	// read whole. More of it is read before it is given up on.
 	Large bool
@@ -266,7 +270,7 @@ func (c *Client) send(ctx context.Context, call Call) (answer, error) {
 		most = maxLargeBody
 	}
 	got.raw, err = io.ReadAll(io.LimitReader(res.Body, int64(most)+1))
-	if got.status > 299 && err == nil {
+	if got.status > 299 && err == nil && !call.NoNote {
 		made.Note = reasonIn(got.raw, append([]Secret{call.Bearer}, call.Redact...)...)
 	}
 	if err != nil || len(got.raw) > most {

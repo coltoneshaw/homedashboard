@@ -3,6 +3,7 @@ import path from 'node:path';
 import { screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import { renderUi } from '@/test/renderUi';
+import { arrangePx, touchPx } from './theme/tokens';
 import { Expander } from './base/Expander';
 import { ListRow } from './lists/ListRow';
 import { AheadPill } from './meals/AheadPill';
@@ -94,6 +95,19 @@ describe('touch size', () => {
     expect(css).toMatch(/@media \(pointer: coarse\) \{[^}]*\{[^}]*--press: var\(--wall-touch\);/);
     expect(css).toContain(':global(:root[data-wall]) :is(.press, .tall, .hit)');
     expect(css).toContain('min-height: var(--press);');
+  });
+
+  it('a float is pressed across at least a touch target, and floats in a row are given the gap that keeps their hit areas apart', () => {
+    // Both are rem, so the wall's larger root size grows them together.
+    expect(arrangePx.hit).toBeGreaterThanOrEqual(touchPx);
+    expect(arrangePx.hit).toBeGreaterThan(arrangePx.drawn);
+    const css = source('base/IconButton.module.css');
+    expect(css).toMatch(
+      /\.float::before \{[^}]*inset: calc\(\(var\(--float-hit\) - var\(--float-drawn\)\) \/ -2\);/,
+    );
+    expect(source('theme/wallVariables.ts')).toContain(
+      "'--wall-float-apart': rem(arrangePx.hit - arrangePx.drawn)",
+    );
   });
 
   it('a dock tab is at least a touch target both ways, so Today and More are 44 on a phone', () => {
