@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"github.com/coltoneshaw/homedashboard/internal/apitest"
+	"github.com/coltoneshaw/homedashboard/internal/apitest/listen"
 	"github.com/coltoneshaw/homedashboard/internal/example"
 	"github.com/coltoneshaw/homedashboard/internal/home"
 	"github.com/coltoneshaw/homedashboard/internal/modules"
@@ -23,7 +24,9 @@ func TestTheModuleThatDeclaresAnIntegrationIsToldWhenItChanges(t *testing.T) {
 		return []modules.Module{{ID: example.ID, Name: "Plants", About: "Which plants want water.", Services: []any{example.New(deps)}}}
 	}
 	env := moduletest.New(t, apitest.WithModules(listed))
-	mine, other := env.Hear(example.ID), env.Hear("chores")
+	mine, other := &listen.Listener{}, &listen.Listener{}
+	env.Watch(example.ID, mine)
+	env.Watch("chores", other)
 	parent := env.AsParentWithPIN(t)
 	path := "/api/v1/integrations/" + example.Almanac
 
@@ -53,11 +56,11 @@ func TestTheModuleThatDeclaresAnIntegrationIsToldWhenItChanges(t *testing.T) {
 		if step.status == http.StatusOK {
 			want = append(want, example.Almanac)
 		}
-		if got := mine(); !slices.Equal(got, want) {
+		if got := mine.Heard(); !slices.Equal(got, want) {
 			t.Fatalf("%s: the module was told %v, want %v", step.name, got, want)
 		}
 	}
-	if got := other(); len(got) != 0 {
+	if got := other.Heard(); len(got) != 0 {
 		t.Errorf("a module that does not declare it was told %v", got)
 	}
 }
