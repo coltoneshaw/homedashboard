@@ -201,6 +201,8 @@ describe('planning a dinner on the Meals page', () => {
     });
     const picker = await chooseFajitas();
     expect(await within(picker).findByText(sentence)).toBeVisible();
+    // The choice was not kept: the day behind still has no dinner.
+    expect(screen.queryByRole('heading', { name: 'Chicken fajitas' })).toBeNull();
   });
 });
 

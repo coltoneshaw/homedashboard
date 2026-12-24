@@ -2,6 +2,7 @@ import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 import { planStub, recipeDay } from '@/test/mealsPlan';
+import { renderAdmin } from '@/test/renderModule';
 import { renderModule } from '@/test/renderUi';
 import { refuse } from '@/test/stubApi';
 import type { Stubs } from '@/test/stubApi';
@@ -13,9 +14,11 @@ import {
   mealRecipeList,
   mealRecipeSummary,
   mealStockList,
+  session,
   todoResult,
   todo,
 } from '@/test/wireFixtures';
+import { BoardPage, defineModule } from '@/shared/board';
 import { mealsModule } from './module';
 
 // The default clock is Monday, December 14, 2026.
@@ -31,11 +34,12 @@ function dayFor(prep: ReturnType<typeof mealPlanPrep>, cook: 'nobody' | { cookPe
 function server(
   prep: ReturnType<typeof mealPlanPrep>,
   cook: 'nobody' | { cookPersonId?: number } = {},
+  dayOffset: 0 | 1 = 1,
 ) {
   const sent: string[] = [];
   const api: Stubs = {
     'GET /meals/plan': planStub({
-      1: dayFor(prep, cook),
+      [dayOffset]: dayFor(prep, cook),
     }),
     'GET /meals/recipes/{id}': () => mealRecipe(),
     'PUT /todos/{source}/{id}/done': ({ path }) => {
@@ -51,6 +55,23 @@ function server(
 }
 
 const step = (canTick: boolean) => mealPlanPrep({ id: 7, text: 'Start', canTick });
+
+const tonightHost = defineModule({
+  id: 'tonighthost',
+  name: 'Host',
+  routes: [
+    {
+      path: '/tonight',
+      Component: () => (
+        <BoardPage
+          board="host"
+          title="Host"
+          defaults={[{ id: 'meals.tonight', widget: 'meals.tonight', size: '2x1' }]}
+        />
+      ),
+    },
+  ],
+});
 
 describe('a get-ahead step this reader may not tick', () => {
   it('is words on the week card, with nothing to tap, and the one they may tick is a checkbox', async () => {
@@ -110,21 +131,43 @@ describe('a get-ahead step this reader may not tick', () => {
     });
   });
 
-  it("a locked wall still asks for a parent's PIN for a step it may tick", async () => {
+  it("a bare wall asks who it is, sends the tick for the one picked, and a locked screen then asks for a parent's PIN", async () => {
     const open = server(step(true));
+    const sent: string[] = [];
+    const face = { in: false };
+    const asFi = session({ isLocked: true, kind: 'pin', personId: 3, role: 'kid' });
     renderModule(mealsModule, {
       at: '/meals',
       who: 'wall',
       api: {
         ...open.api,
-        'PUT /todos/{source}/{id}/done': () =>
-          refuse(423, "This screen is locked. It needs a parent's PIN."),
+        'GET /session': () => (face.in ? asFi : session({ isLocked: true })),
+        'POST /session/face': () => {
+          face.in = true;
+          return asFi;
+        },
+        'PUT /todos/{source}/{id}/done': ({ path }) => {
+          sent.push(`PUT ${path['id'] ?? ''}`);
+          return refuse(423, "This screen is locked. It needs a parent's PIN.");
+        },
       },
     });
     await userEvent.click(await screen.findByRole('checkbox', { name: 'Start' }));
-    // Which of you comes first, then the lock's PIN pad: either way a dialog asks, nothing is ticked.
-    expect(await screen.findByRole('dialog')).toBeVisible();
-    expect(open.sent).toEqual([]);
+    const who = await screen.findByRole('dialog', { name: 'Who is it?' });
+    expect(sent).toEqual([]);
+    await userEvent.click(within(who).getByRole('button', { name: /Fi/ }));
+    expect(await screen.findByRole('dialog', { name: /parent's PIN/i })).toBeVisible();
+    expect(sent).toEqual(['PUT 7']);
+  });
+
+  it('is words on the Tonight tile too, and a click sends nothing', async () => {
+    const locked = server(step(false), {}, 0);
+    renderModule(tonightHost, { at: '/tonight', beside: [mealsModule], api: locked.api });
+    expect(await screen.findByText('Start')).toBeVisible();
+    expect(screen.queryByRole('checkbox', { name: 'Start' })).toBeNull();
+    expect(screen.getByRole('img', { name: 'Locked' })).toBeVisible();
+    await userEvent.click(screen.getByText('Start'));
+    expect(locked.sent).toEqual([]);
   });
 });
 
@@ -137,6 +180,7 @@ describe('a cook, or a person on the list, who is not in the family', () => {
     renderModule(mealsModule, { at: '/meals', api });
     expect(await screen.findByRole('heading', { name: 'Crock pot pulled pork' })).toBeVisible();
     expect(screen.queryByText(/cooks/)).toBeNull();
+    expect(screen.queryByText(/undefined/)).toBeNull();
   });
 
   it.each([
@@ -152,6 +196,8 @@ describe('a cook, or a person on the list, who is not in the family', () => {
       api: { ...api, 'GET /meals/groceries': () => mealGroceryList([item]) },
     });
     expect(await screen.findByRole('checkbox', { name: /Milk/ })).toBeVisible();
+    expect(screen.queryByText(/undefined/)).toBeNull();
+    expect(screen.queryByText(/998|999/)).toBeNull();
   });
 });
 
@@ -161,7 +207,6 @@ describe('Admin, Meals: the get-ahead count', () => {
     { count: 1, words: '1 step' },
     { count: 2, words: '2 steps' },
   ])('says "$words" for $count', async ({ count, words }) => {
-    const { renderAdmin } = await import('@/test/renderModule');
     renderAdmin(mealsModule, 'meals', {
       api: {
         'GET /meals/recipes': () =>

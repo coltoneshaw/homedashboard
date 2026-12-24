@@ -77,7 +77,6 @@ export function DinnerMarks({
       ) : null}
       {prep.map((step, index) => {
         const words = prepWords(step);
-        const tone = step.isDone ? 'quiet' : 'attention';
         if (step.isLocked) {
           return (
             <Group key={index} gap="xs" wrap="nowrap" align="center">
@@ -88,6 +87,7 @@ export function DinnerMarks({
             </Group>
           );
         }
+        const tone = step.isDone ? 'quiet' : 'attention';
         if (!onPrepToggle) {
           return (
             <Text key={index} size="sm" tone={tone}>

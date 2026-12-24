@@ -1,6 +1,7 @@
 import { Stack } from '@mantine/core';
 import { IconMinus, IconPencil, IconPlus } from '@tabler/icons-react';
 import { useState } from 'react';
+import { countOf } from '@/lib/words';
 import { Callout, DataTable, IconButton, Text, TextLink, Title } from '@/shared/ds';
 import { PersonCell, useAdminPeople } from '@/shared/admin';
 import { QueryState } from '@/shared/ui/QueryState';
@@ -54,9 +55,7 @@ export function MealsAdmin() {
               {
                 header: 'Get ahead',
                 cell: (recipe) =>
-                  recipe.prepCount === 0
-                    ? 'None'
-                    : `${recipe.prepCount} step${recipe.prepCount === 1 ? '' : 's'}`,
+                  recipe.prepCount === 0 ? 'None' : countOf(recipe.prepCount, 'step'),
               },
               { header: 'Serves', cell: (recipe) => recipe.servings },
             ]}
