@@ -8,15 +8,19 @@ import {
   createTheme,
   defaultVariantColorsResolver,
   Indicator,
+  Input,
   Modal,
   Paper,
+  Pill,
   Progress,
   rem,
+  Switch,
   Text,
   virtualColor,
 } from '@mantine/core';
 import type { MantineThemeOverride, VariantColorsResolver } from '@mantine/core';
 import { DayView, MonthView } from '@mantine/schedule';
+import { pick } from '../internal/pick';
 import avatarClasses from './components/Avatar.module.css';
 import badgeClasses from './components/Badge.module.css';
 import buttonClasses from './components/Button.module.css';
@@ -28,6 +32,7 @@ import progressClasses from './components/Progress.module.css';
 import textClasses from './components/Text.module.css';
 import tickCardClasses from './components/TickCard.module.css';
 import tickIndicatorClasses from './components/TickIndicator.module.css';
+import { touchClasses } from './touchClasses';
 import type { WallPreset } from './presets';
 import {
   borderPx,
@@ -142,7 +147,9 @@ export function createWallTheme(preset: WallPreset): MantineThemeOverride {
       Text: Text.extend({ classNames: textClasses }),
       Button: Button.extend({
         defaultProps: { radius: 'xl', size: 'md' },
-        classNames: buttonClasses,
+        classNames: {
+          root: `${pick(buttonClasses, 'root')} ${touchClasses.button.root}`,
+        },
         vars: (theme, properties) => {
           const size = controlPx.button[threeSizes(properties.size)];
           return {
@@ -157,10 +164,14 @@ export function createWallTheme(preset: WallPreset): MantineThemeOverride {
       }),
       ActionIcon: ActionIcon.extend({
         defaultProps: { radius: 'xl', size: 'md' },
+        classNames: touchClasses.actionIcon,
         vars: (_theme, properties) => ({
           root: { '--ai-size': rem(controlPx.button[threeSizes(properties.size)].height) },
         }),
       }),
+      Input: Input.extend({ classNames: touchClasses.input }),
+      Pill: Pill.extend({ classNames: touchClasses.pill }),
+      Switch: Switch.extend({ classNames: touchClasses.switch }),
       Badge: Badge.extend({
         defaultProps: { radius: 'xl', size: 'md' },
         classNames: badgeClasses,

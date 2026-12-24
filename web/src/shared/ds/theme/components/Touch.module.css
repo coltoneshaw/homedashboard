@@ -1,0 +1,72 @@
+/*
+A pressable part is a finger's size on a touch screen and at the wall, and
+keeps its compact size under a mouse. One place says so for every Button and
+every IconButton, in both themes: they only grow, never shrink, and a row
+that no longer fits wraps rather than shrinking them.
+*/
+@media (pointer: coarse) {
+  .button {
+    min-height: var(--wall-touch);
+  }
+
+  .icon {
+    min-width: var(--wall-touch);
+    min-height: var(--wall-touch);
+  }
+
+  /* Only the hit area of a switch and its words grows; its look and its room stay. */
+  .switchBody {
+    position: relative;
+  }
+
+  .switchBody::after {
+    position: absolute;
+    inset-block: calc((100% - var(--wall-touch)) / 2);
+    inset-inline: 0;
+    content: '';
+  }
+}
+
+:global(:root[data-wall]) .button {
+  min-height: var(--wall-touch);
+}
+
+:global(:root[data-wall]) .icon {
+  min-width: var(--wall-touch);
+  min-height: var(--wall-touch);
+}
+
+:global(:root[data-wall]) .switchBody {
+  position: relative;
+}
+
+:global(:root[data-wall]) .switchBody::after {
+  position: absolute;
+  inset-block: calc((100% - var(--wall-touch)) / 2);
+  inset-inline: 0;
+  content: '';
+}
+
+/* A chip's remove button (Logs filters): small to look at, a finger's size to press. */
+@media (pointer: coarse) {
+  .pillRemove {
+    min-width: var(--wall-touch);
+    min-height: var(--wall-touch);
+  }
+}
+
+:global(:root[data-wall]) .pillRemove {
+  min-width: var(--wall-touch);
+  min-height: var(--wall-touch);
+}
+
+/* A field's box (text, select, date, number) is a finger's height; it only grows. */
+@media (pointer: coarse) {
+  .input {
+    min-height: var(--wall-touch);
+  }
+}
+
+:global(:root[data-wall]) .input {
+  min-height: var(--wall-touch);
+}

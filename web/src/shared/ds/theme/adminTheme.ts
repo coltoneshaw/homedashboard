@@ -1,5 +1,15 @@
-import { Avatar, createTheme, DEFAULT_THEME } from '@mantine/core';
+import {
+  ActionIcon,
+  Avatar,
+  Button,
+  createTheme,
+  DEFAULT_THEME,
+  Input,
+  Pill,
+  Switch,
+} from '@mantine/core';
 import { surfaces } from './tokens';
+import { touchClasses } from './touchClasses';
 
 /**
 Admin is plain, stock Mantine on purpose [ADM-5].
@@ -17,6 +27,11 @@ export const adminTheme = createTheme({
       defaultProps: { variant: 'filled' },
       vars: () => ({ root: { '--avatar-color': surfaces.light.text } }),
     }),
+    Button: Button.extend({ classNames: touchClasses.button }),
+    ActionIcon: ActionIcon.extend({ classNames: touchClasses.actionIcon }),
+    Input: Input.extend({ classNames: touchClasses.input }),
+    Pill: Pill.extend({ classNames: touchClasses.pill }),
+    Switch: Switch.extend({ classNames: touchClasses.switch }),
     // Badges carry status words that Mantine otherwise clips with an ellipsis
     // inside table cells. Let every badge size to its text.
     Badge: {
