@@ -1,6 +1,7 @@
 import {
   ColorInput,
   ColorSwatch,
+  Flex,
   Group,
   Input,
   NativeSelect,
@@ -1057,18 +1058,41 @@ export function Form<Values>({
   const submit = (event: SyntheticEvent) => {
     void send(event);
   };
+  // From 576 wide, one row: the destructive button at the start, Cancel, then the main action. On
+  // a phone the main action takes a full row at the bottom, and the rest sit together above it.
   const foot = (
-    <Group justify="flex-end" pt="md" {...(isInDialog && { style: { flex: 'none' } })}>
-      {footStart ? <div style={{ marginRight: 'auto' }}>{footStart}</div> : null}
-      {onCancel ? (
-        <Button kind="quiet" disabled={isBusy} onClick={onCancel} {...(isInDialog && { h: 44 })}>
-          Cancel
-        </Button>
+    <Flex
+      direction={{ base: 'column', xs: 'row' }}
+      justify="flex-end"
+      align={{ base: 'stretch', xs: 'center' }}
+      gap="sm"
+      pt="md"
+      {...(isInDialog && { style: { flex: 'none' } })}
+    >
+      {footStart || onCancel ? (
+        <Group justify={footStart ? 'space-between' : 'flex-end'} gap="sm" wrap="nowrap" flex={1}>
+          {footStart ? <div>{footStart}</div> : null}
+          {onCancel ? (
+            <Button
+              kind="quiet"
+              disabled={isBusy}
+              onClick={onCancel}
+              {...(isInDialog && { h: 44 })}
+            >
+              Cancel
+            </Button>
+          ) : null}
+        </Group>
       ) : null}
-      <Button type="submit" disabled={isBusy || isDisabled} {...(isInDialog && { h: 44 })}>
+      <Button
+        type="submit"
+        disabled={isBusy || isDisabled}
+        w={{ base: '100%', xs: 'auto' }}
+        {...(isInDialog && { h: 44 })}
+      >
         {submitLabel}
       </Button>
-    </Group>
+    </Flex>
   );
   const refusal = error ? (
     <Callout kind="error" title="That did not work">

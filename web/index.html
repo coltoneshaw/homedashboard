@@ -6,9 +6,57 @@
     <meta name="theme-color" content="#f2f0fa" />
     <title>Home dashboard</title>
     <script src="/ground.js"></script>
+    <style>
+      /* The too-old block: plain colors, no app styles, readable from across the room. */
+      #too-old {
+        position: fixed;
+        top: 0;
+        right: 0;
+        bottom: 0;
+        left: 0;
+        display: flex;
+        flex-direction: column;
+        justify-content: center;
+        padding: 8%;
+        box-sizing: border-box;
+        background: #f2f0fa;
+        color: #2a2540;
+        font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+      }
+      #too-old[hidden] {
+        display: none;
+      }
+      #too-old h1 {
+        margin: 0 0 1rem;
+        font-size: 1.75rem;
+        line-height: 1.2;
+      }
+      #too-old p {
+        margin: 0;
+        font-size: 1.15rem;
+        line-height: 1.4;
+      }
+      @media (min-width: 1600px) {
+        #too-old h1 {
+          font-size: 3.5rem;
+        }
+        #too-old p {
+          font-size: 2rem;
+        }
+      }
+    </style>
   </head>
   <body>
     <div id="root"></div>
+    <div id="too-old" hidden>
+      <h1>This browser is too old to show the wall.</h1>
+      <p>
+        Use Safari 14.1 (iPadOS 14.5) or Chrome 85 or newer. It looks best on Safari 16.4 and Chrome
+        111.
+      </p>
+    </div>
+    <script src="/fallback.js"></script>
+    <script nomodule src="/fallback.js"></script>
     <script type="module" src="/src/app/main.tsx"></script>
   </body>
 </html>
