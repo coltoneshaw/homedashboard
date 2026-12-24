@@ -112,7 +112,7 @@ describe('a page the server keeps from a reader', () => {
       });
       // Anything of the module's own the page would read is answered, and counted.
       const asked: string[] = [];
-      const answer = globalThis.fetch;
+      const answer = fetch;
       vi.stubGlobal('fetch', (input: RequestInfo | URL, init?: RequestInit) => {
         const url = new URL(
           input instanceof Request ? input.url : String(input),

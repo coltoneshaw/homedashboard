@@ -83,7 +83,7 @@ function ModuleRoutes() {
       />
     );
   // The server's list of modules failed: nothing is drawn from a list it did not send.
-  if (registry.isFailed && !isOpenToAll) return <ModulesFailed />;
+  if (!isOpenToAll && registry.isFailed) return <ModulesFailed />;
   // The page on the screen went away under it (a kid signed in on Admin, a
   // module switched off): the screen goes to Today, not to Page not found.
   if (isTakenAway) return <Navigate to="/today" replace />;
