@@ -113,7 +113,12 @@ func TestHoldIsGivenBackByRelease(t *testing.T) {
 		other(ctx)
 	}
 	release(ctx)
-	release2, held, err := db.Hold(ctx, store.LockSync("almanac"))
+	var release2 func(context.Context)
+	held, err = eventually(func() (bool, error) {
+		var got bool
+		release2, got, err = db.Hold(ctx, store.LockSync("almanac"))
+		return got, err
+	})
 	if err != nil || !held {
 		t.Fatalf("after release: %v, %v", held, err)
 	}

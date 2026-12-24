@@ -447,8 +447,8 @@ What each job does if it runs twice for a few seconds:
 
 | Job | Twice is harmless because | Guard still to come |
 |---|---|---|
-| `<key>.sync` (every integration's Sync) | for a system read with a token: a second read writes the same rows and costs a call. **Not harmless for an OAuth integration (Google Calendar, Strava)**: the refresh lock is still in this process, so a new leader's first run can trade a refresh token at the very moment the old leader does, and a rotating token (Strava) is then spent twice: the grant is revoked and a parent has to connect again. With one copy this cannot happen | the refresh under the account row's lock (the replicas-oauth slice) and the sync lock by name (slice 3b). The refresh slice must land before anyone runs two copies |
-| `day.changed` | it may publish the day twice; screens read again | a compare-and-set on the stored date |
+| `<key>.sync` (every integration's Sync) | for a system read with a token: a second read writes the same rows and costs a call. **Not harmless for an OAuth integration (Google Calendar, Strava)**: the refresh lock is still in this process, so a new leader's first run can trade a refresh token at the very moment the old leader does, and a rotating token (Strava) is then spent twice: the grant is revoked and a parent has to connect again. With one copy this cannot happen | the refresh under the account row's lock (the replicas-oauth slice) and the sync lock by name (in place: one run of a system at a time across copies). The refresh slice must land before anyone runs two copies |
+| `day.changed` | it may publish the day twice; screens read again | in place: only the run that moves the stored date publishes |
 | `auth.sweep` | deletes what has lapsed; the second finds nothing | none |
 | `log.purge` | deletes old entries up to a limit; the second finds fewer | none |
 | `goals.sources` | a source's read runs under that source's row lock and writes nothing the second time; the marks of what changed are in memory, so a copy reads only what it was told | the bus bridge, so marks reach the leader |
