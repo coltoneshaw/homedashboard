@@ -1,22 +1,22 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import type { Module, Session } from '@/lib/wire';
+import type { Module, ModuleList, Session } from '@/lib/wire';
 import { refuse, renderUi, stubApi } from '@/test/renderUi';
-import { moneyBudget, moneyKid, personList, session } from '@/test/wireFixtures';
+import { moduleList, moneyBudget, moneyKid, personList, session } from '@/test/wireFixtures';
 import { App } from './App';
 
 /**
 What the server says of two modules to a reader who may open Money's page, or may not.
 */
-function said(canSeeMoney: boolean): { modules: Module[] } {
+function said(canSeeMoney: boolean): ModuleList {
   const module = { about: '', isEnabled: true, isCore: false };
-  return {
+  return moduleList({
     modules: [
       { ...module, id: 'today', name: 'Today', isCore: true, pages: ['/today'] },
       { ...module, id: 'money', name: 'Money', pages: canSeeMoney ? ['/money'] : [] },
     ],
-  };
+  });
 }
 
 const wall = () => session({ kind: 'device', canAdmin: false });
@@ -74,19 +74,20 @@ describe('the shell and who sees a page', () => {
     async (_who, who, pages, isShown) => {
       server(who, () => false);
       stubApi({
-        'GET /modules': () => ({
-          modules: [
-            {
-              id: 'today',
-              name: 'Today',
-              about: '',
-              isEnabled: true,
-              isCore: true,
-              pages: ['/today'],
-            },
-            { id: 'admin', name: 'Admin', about: '', isEnabled: true, isCore: true, pages },
-          ],
-        }),
+        'GET /modules': () =>
+          moduleList({
+            modules: [
+              {
+                id: 'today',
+                name: 'Today',
+                about: '',
+                isEnabled: true,
+                isCore: true,
+                pages: ['/today'],
+              },
+              { id: 'admin', name: 'Admin', about: '', isEnabled: true, isCore: true, pages },
+            ],
+          }),
       });
       renderUi(<App />, { route: '/today' });
       expect(await dock().findByRole('link', { name: 'Today' })).toBeVisible();

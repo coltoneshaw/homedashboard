@@ -2,7 +2,7 @@ import { screen, waitFor, within } from '@testing-library/react';
 import { useLocation } from 'react-router';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { refuse, renderUi, stubApi } from '@/test/renderUi';
-import { health, personList, session } from '@/test/wireFixtures';
+import { health, moduleList, personList, session } from '@/test/wireFixtures';
 import { App } from './App';
 
 const TOKEN = 'inert-enroll-token';
@@ -38,7 +38,7 @@ function server() {
       return undefined;
     },
     'GET /health': () => health({ version: 'v0.0.0' }),
-    'GET /modules': () => ({ modules: [] }),
+    'GET /modules': () => moduleList(),
     'GET /people': () => personList(),
     'GET /themes': () => ({ active: 'everyday', shown: '', themes: [] }),
     'GET /notices': () => ({ notices: [] }),

@@ -5,7 +5,7 @@ import type { BoardItem } from '@/lib/wire';
 import { Board, useBoardLayout, useFamily } from '@/shared/board';
 import { Text } from '@/shared/ds';
 import { renderUi, stubApi } from '@/test/renderUi';
-import { board, moneyBudget, person, session } from '@/test/wireFixtures';
+import { board, moduleList, moneyBudget, person, session } from '@/test/wireFixtures';
 import { PlaygroundPage } from './PlaygroundPage';
 
 // No wait between steps: each click is one tick, not a timer.
@@ -228,18 +228,19 @@ function playground({
     'GET /people': () => ({ people: family }),
     'GET /themes': () => ({ active: 'everyday', shown: '', themes: [] }),
     'GET /notices': () => ({ notices: [] }),
-    'GET /modules': () => ({
-      modules: [
-        {
-          id: 'money',
-          name: 'Money',
-          about: '',
-          isEnabled: isMoneyOn,
-          isCore: false,
-          pages: ['/money'],
-        },
-      ],
-    }),
+    'GET /modules': () =>
+      moduleList({
+        modules: [
+          {
+            id: 'money',
+            name: 'Money',
+            about: '',
+            isEnabled: isMoneyOn,
+            isCore: false,
+            pages: ['/money'],
+          },
+        ],
+      }),
     'GET /money/budget': () => moneyBudget({ categories: [] }),
     'GET /boards/{key}': ({ path }) => {
       const key = path['key'] ?? '';

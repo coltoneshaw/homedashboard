@@ -2,7 +2,7 @@ import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 import { refuse, renderUi, stubApi } from '@/test/renderUi';
-import { logActor, logCall, logEntry, logList, personList } from '@/test/wireFixtures';
+import { logActor, logCall, logEntry, logList, moduleList, personList } from '@/test/wireFixtures';
 import { AdminPage } from './AdminPage';
 
 const everything = [
@@ -69,7 +69,7 @@ const everything = [
 
 function stubLogs(asked: string[] = []) {
   stubApi({
-    'GET /modules': () => ({ modules: [] }),
+    'GET /modules': () => moduleList(),
     'GET /people': () => personList(),
     'GET /logs': ({ query }) => {
       asked.push(query.toString());

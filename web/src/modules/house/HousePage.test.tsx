@@ -1,3 +1,4 @@
+import { moduleList } from '@/test/wireFixtures';
 import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
@@ -83,7 +84,7 @@ describe('HousePage', () => {
       createdAt: '2026-12-14T08:00:00Z',
     } as const;
     stubApi({
-      'GET /modules': () => ({ modules: [] }),
+      'GET /modules': () => moduleList(),
       'GET /notices': () => ({
         notices: [
           { ...notice, id: 1, type: 'house.doorbell', module: 'house', title: 'Bell', count: 2 },

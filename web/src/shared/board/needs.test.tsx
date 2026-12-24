@@ -1,3 +1,4 @@
+import { moduleList } from '@/test/wireFixtures';
 import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
@@ -86,7 +87,7 @@ function server(isMoneyOn: boolean, moneyPages: readonly string[]) {
     pages: [...moneyPages],
   };
   stubApi({
-    'GET /modules': () => ({ modules: [said] }),
+    'GET /modules': () => moduleList({ modules: [said] }),
     'GET /boards/{key}': () => ({
       key: 'sample',
       isArranged: true,

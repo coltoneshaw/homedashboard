@@ -8,6 +8,7 @@ import {
   idlePhotos,
   integration,
   integrationSecret,
+  moduleList,
   personList,
   session,
 } from '@/test/wireFixtures';
@@ -37,16 +38,17 @@ function serve(refusal: () => Response = needed, route = '/admin/integrations') 
   stubApi({
     'GET /session': () => parent(),
     // Every page of every module, so each route draws its own shell.
-    'GET /modules': () => ({
-      modules: modules.map((module) => ({
-        id: module.id,
-        name: module.name,
-        about: '',
-        isEnabled: true,
-        isCore: true,
-        pages: (module.routes ?? []).map((each) => each.path),
-      })),
-    }),
+    'GET /modules': () =>
+      moduleList({
+        modules: modules.map((module) => ({
+          id: module.id,
+          name: module.name,
+          about: '',
+          isEnabled: true,
+          isCore: true,
+          pages: (module.routes ?? []).map((each) => each.path),
+        })),
+      }),
     'GET /people': () => personList(),
     'GET /themes': () => ({ active: 'everyday', shown: '', themes: [] }),
     'GET /notices': () => ({ notices: [] }),

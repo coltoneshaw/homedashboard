@@ -4,8 +4,8 @@ import { useLocation, useNavigate } from 'react-router';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { useQueryClient } from '@tanstack/react-query';
 import { renderUi, stubApi } from '@/test/renderUi';
-import { person, session } from '@/test/wireFixtures';
-import type { Module } from '@/lib/wire';
+import { moduleList, person, session } from '@/test/wireFixtures';
+import type { Module, ModuleList } from '@/lib/wire';
 import { api } from '@/lib/api';
 import { qk } from '@/lib/queryKeys';
 import { App } from './App';
@@ -22,9 +22,9 @@ type Who = 'wall' | 'kid';
 The manifest as the server sends it: Admin's page goes to the bare wall and to a
 parent, never to a signed-in kid.
 */
-function manifestFor(who: Who): { modules: Module[] } {
+function manifestFor(who: Who): ModuleList {
   const module = { about: '', isEnabled: true, isCore: false };
-  return {
+  return moduleList({
     modules: [
       { ...module, id: 'today', name: 'Today', isCore: true, pages: ['/today'] },
       {
@@ -35,7 +35,7 @@ function manifestFor(who: Who): { modules: Module[] } {
         pages: who === 'wall' ? ['/admin/*'] : [],
       },
     ],
-  };
+  });
 }
 
 /**

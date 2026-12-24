@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { qk } from '@/lib/queryKeys';
 import { Button, Text } from '@/shared/ds';
 import { renderUi, stubApi } from '@/test/renderUi';
-import { session } from '@/test/wireFixtures';
+import { moduleList, session } from '@/test/wireFixtures';
 import { defineModule } from './module';
 import { defineSheet } from './sheet';
 import type { SheetProperties } from './sheet';
@@ -79,7 +79,7 @@ function show(route: string, who: Parameters<typeof session>[0] = {}) {
   wheelGiven.length = 0;
   const asked = { dinner: 0, wheel: 0 };
   stubApi({
-    'GET /modules': () => ({ modules: [] }),
+    'GET /modules': () => moduleList(),
     'GET /integrations/states': () => ({ states: [] }),
     'GET /session': () => session(who),
     'GET /people': () => {

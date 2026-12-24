@@ -1,3 +1,4 @@
+import { moduleList } from '@/test/wireFixtures';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
@@ -134,7 +135,7 @@ const shell: Record<string, () => unknown> = {
     colorScheme: 'auto',
     publicUrl: '',
   }),
-  'GET /modules': () => ({ modules: [] }),
+  'GET /modules': () => moduleList(),
   'GET /people': () => ({ people: [] }),
   // Which connections are on: the board hides tiles whose connection is off.
   'GET /integrations/states': () => ({ states: [] }),

@@ -1,3 +1,4 @@
+import { moduleList } from '@/test/wireFixtures';
 import { IconRun } from '@tabler/icons-react';
 import { screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
@@ -141,9 +142,10 @@ describe('goal offers and templates', () => {
   });
 });
 
-const said = (isEnabled: boolean, pages: string[]) => ({
-  modules: [{ id: 'a', name: 'A', about: '', isEnabled, isCore: false, pages }],
-});
+const said = (isEnabled: boolean, pages: string[]) =>
+  moduleList({
+    modules: [{ id: 'a', name: 'A', about: '', isEnabled, isCore: false, pages }],
+  });
 
 function Counts() {
   const registry = useRegistry();
