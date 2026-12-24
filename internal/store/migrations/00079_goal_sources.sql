@@ -13,7 +13,6 @@ CREATE TABLE goal_sources (
   state        TEXT NOT NULL DEFAULT 'ok' CHECK (state IN ('ok','partial','missing')),
   state_detail TEXT NOT NULL DEFAULT '' CHECK (char_length(state_detail) <= 200),
                -- a sentence with counts and no names
-  paused_on    DATE NULL,                       -- the day reads stopped because the module was off or the offer gone
   last_read_at TIMESTAMPTZ NULL,
   created_at   TIMESTAMPTZ NOT NULL,
   updated_at   TIMESTAMPTZ NOT NULL,

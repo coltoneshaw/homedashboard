@@ -4031,7 +4031,8 @@
             "enum": [
               "ok",
               "partial",
-              "missing"
+              "missing",
+              "paused"
             ],
             "type": "string"
           }

@@ -155,7 +155,7 @@ func (s *Service) createGoal(ctx context.Context, in wire.GoalNew) (wire.GoalDet
 	}
 	if src != nil {
 		// The goal is made whatever the module answers; the job reads it again.
-		if _, err := s.readSource(ctx, src.ID, offer); err != nil {
+		if _, err := s.readSource(ctx, src.ID, offer, false); err != nil {
 			kit.Log(ctx, s.deps.Log).Warn("goals: first read of a new goal's source", "goal", row.Goal.ID, "err", err)
 			s.dirty.mark(src.Module)
 		}

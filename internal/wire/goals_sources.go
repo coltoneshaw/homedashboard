@@ -65,7 +65,9 @@ type GoalSourceState struct {
 	OfferKey string `json:"offerKey"`
 	// Module is the id of the module that offered it.
 	Module string `json:"module"`
-	State  string `json:"state" enum:"ok,partial,missing" tstype:"'ok' | 'partial' | 'missing'"`
+	// State is the last read's (ok, partial, missing), or paused while
+	// the offering module is switched off and nothing reads it.
+	State string `json:"state" enum:"ok,partial,missing,paused" tstype:"'ok' | 'partial' | 'missing' | 'paused'"`
 	// Hand says whether entries logged by hand count beside the module's.
 	Hand string `json:"hand" enum:"none,beside" tstype:"'none' | 'beside'"`
 	// LastReadAt is when the module was last read, in UTC; left out before

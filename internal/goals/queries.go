@@ -604,19 +604,18 @@ type sourceRow struct {
 	EndedOn     dates.Date // zero while it is live
 	State       string     // ok, partial or missing: what the last read said
 	StateDetail string
-	PausedOn    dates.Date // zero unless reads stopped
 	LastReadAt  *time.Time
 	CreatedAt   time.Time
 	UpdatedAt   time.Time
 }
 
-const sourceColumns = `id, goal_id, offer_key, module, picked, reads_from, ended_on, state, state_detail, paused_on,
+const sourceColumns = `id, goal_id, offer_key, module, picked, reads_from, ended_on, state, state_detail,
 	last_read_at, created_at, updated_at`
 
 func scanSource(row store.Row) (sourceRow, error) {
 	var r sourceRow
 	err := row.Scan(&r.ID, &r.GoalID, &r.OfferKey, &r.Module, &r.Picked, &r.ReadsFrom, &r.EndedOn, &r.State,
-		&r.StateDetail, &r.PausedOn, &r.LastReadAt, &r.CreatedAt, &r.UpdatedAt)
+		&r.StateDetail, &r.LastReadAt, &r.CreatedAt, &r.UpdatedAt)
 	return r, err
 }
 
@@ -651,12 +650,12 @@ func setSourceRead(ctx context.Context, q store.Querier, id int64, state, detail
 		id, state, detail, at)
 }
 
-// listReadableSources reads the sources the job reads: live, not paused, of
+// listReadableSources reads the sources the job reads: live, of
 // a goal that is open and not archived. An empty module is every module.
 func listReadableSources(ctx context.Context, q store.Querier, module string) ([]sourceRow, error) {
 	return store.QueryAll(ctx, q, "list readable goal sources", scanSource, `
 		SELECT `+sourceColumns+` FROM goal_sources
-		WHERE ended_on IS NULL AND paused_on IS NULL AND ($1 = '' OR module = $1)
+		WHERE ended_on IS NULL AND ($1 = '' OR module = $1)
 			AND goal_id IN (SELECT id FROM goals WHERE closed_on IS NULL AND archived_at IS NULL)
 		ORDER BY id`, module)
 }

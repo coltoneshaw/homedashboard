@@ -531,6 +531,19 @@ func TestAFedEntrySupersedesTheClosestHandEntry(t *testing.T) {
 				apitest.WantStatus(t, resp, http.StatusOK)
 				hand = append(hand, apitest.Decode[wire.GoalEntry](t, resp).ID)
 			}
+			total := func() int64 {
+				return read[wire.GoalDetail](t, g.parent(t), fmt.Sprintf("/api/v1/goals/%d", made.ID)).Tracks[0].Amounts.CurrentMilli
+			}
+			before := total()
+			// What the goal holds once the reading lands: the reading in place
+			// of the hand entry it supersedes. A goal of days counts the day once.
+			want := before + tc.fed*1000
+			if tc.want >= 0 {
+				want -= tc.hand[tc.want]
+			}
+			if tc.key == waterings {
+				want = before
+			}
 			g.plants.set(tc.key, reading("fed", march2, tc.fed))
 			counts, err := goals.ReadSource(t.Context(), g.goals, goals.LiveSourceOf(t, g.db, made.ID), g.offer(t, tc.key))
 			if err != nil {
@@ -546,6 +559,9 @@ func TestAFedEntrySupersedesTheClosestHandEntry(t *testing.T) {
 			if want := min(tc.want+1, 1); counts.Superseded != want {
 				t.Errorf("superseded %d, want %d", counts.Superseded, want)
 			}
+			if got := total(); got != want {
+				t.Errorf("the goal holds %d once the reading landed, want %d (it held %d)", got, want, before)
+			}
 
 			// The reading vanishes: its entry is voided and the hand entry comes back.
 			g.plants.set(tc.key)
@@ -555,6 +571,9 @@ func TestAFedEntrySupersedesTheClosestHandEntry(t *testing.T) {
 			}
 			if counts.Voided != 1 || counts.Restored != min(tc.want+1, 1) {
 				t.Errorf("after the reading went: %+v", counts)
+			}
+			if got := total(); got != before {
+				t.Errorf("the goal holds %d after the reading went, want %d as before it", got, before)
 			}
 			for _, e := range entriesOf(t, g.parent(t), made.ID) {
 				if e.Origin != "source" && (e.IsVoided || e.IsSuperseded) {

@@ -59,7 +59,8 @@ func (s *Service) readSources(ctx context.Context) error {
 			if at < 0 {
 				continue // its module is off, or the offer is gone from code
 			}
-			counts, err := s.readSource(ctx, row.ID, live[at])
+			// A full pass reads every day; one an event marked, the recent ones.
+			counts, err := s.readSource(ctx, row.ID, live[at], !all)
 			if err != nil {
 				failed = append(failed, err)
 				failedBy[row.OfferKey]++

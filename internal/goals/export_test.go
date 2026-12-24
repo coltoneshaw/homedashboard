@@ -91,7 +91,7 @@ type ReadCounts = readCounts
 // ReadSource reads one source through a service, as a request or the job
 // does, for the tests.
 func ReadSource(ctx context.Context, s *Service, sourceID int64, offer home.GoalOffer) (ReadCounts, error) {
-	return s.readSource(ctx, sourceID, offer)
+	return s.readSource(ctx, sourceID, offer, false)
 }
 
 // LiveSourceOf is the id of a goal's live source, for the tests.

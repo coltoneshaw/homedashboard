@@ -1954,7 +1954,11 @@ export interface GoalSourceState {
    * Module is the id of the module that offered it.
    */
   module: string;
-  state: 'ok' | 'partial' | 'missing';
+  /**
+   * State is the last read's (ok, partial, missing), or paused while
+   * the offering module is switched off and nothing reads it.
+   */
+  state: 'ok' | 'partial' | 'missing' | 'paused';
   /**
    * Hand says whether entries logged by hand count beside the module's.
    */

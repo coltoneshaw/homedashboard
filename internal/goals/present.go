@@ -903,15 +903,23 @@ func presentSource(v *view, g *scoredGoal) *wire.GoalSourceState {
 	if src.LastReadAt != nil {
 		out.LastReadAt = kit.Ptr(src.LastReadAt.UTC().Format(time.RFC3339))
 	}
+	// While its module is off nothing reads the source: the last read's
+	// state would no longer be true.
+	if g.paused {
+		out.State = sourcePaused
+	}
 	if !v.who.Parent() {
 		return out
 	}
 	out.Detail = src.StateDetail
+	if g.paused {
+		out.Detail = "Its module is switched off. Nothing is read until it is on."
+	}
 	picked := pickedOf(src.Picked)
 	if len(picked) > 0 {
 		out.Picked = wire.GoalPicked(picked)
 	}
-	if g.offer != nil && g.offer.Open != nil {
+	if !g.paused && g.offer != nil && g.offer.Open != nil {
 		out.OpenLabel, out.OpenURL = g.offer.Open(picked)
 	}
 	return out

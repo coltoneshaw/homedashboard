@@ -142,8 +142,11 @@ type scoredGoal struct {
 
 	// source is the goal's live source, and offer the offer it reads, for a
 	// goal made from a module's offer; offer is nil when it is gone from code.
+	// paused is true while the offer is not live: its module is off, or the
+	// offer is gone. Nothing reads it then.
 	source *sourceRow
 	offer  *home.GoalOffer
+	paused bool
 }
 
 // scoredTrack is one live track of a goal.
@@ -400,12 +403,19 @@ func (s *Service) read(ctx context.Context, v *view, rows []goalRow) ([]*scoredG
 		out = append(out, g)
 		byID[g.row.ID] = g
 	}
+	var live []home.GoalOffer
+	if len(sources) > 0 {
+		if live, err = home.LiveGoalOffers(ctx, s.deps); err != nil {
+			return nil, fmt.Errorf("goals: read: %w", err)
+		}
+	}
 	for i := range sources {
 		g := byID[sources[i].GoalID]
 		g.source = &sources[i]
 		if o, ok := s.offer(sources[i].OfferKey); ok {
 			g.offer = &o
 		}
+		g.paused = !slices.ContainsFunc(live, func(o home.GoalOffer) bool { return o.Key == sources[i].OfferKey })
 	}
 	for i := range people {
 		g := byID[people[i].GoalID]

@@ -21,6 +21,10 @@ import (
 // follows.
 const originSource = "source"
 
+// sourcePaused is the state a reader is sent of a source whose offer is not
+// live. It is never stored: the module may come back at any moment.
+const sourcePaused = "paused"
+
 // The bounds of what Goals keeps from a reading.
 const (
 	// detailMax is the most bytes a reading's detail may have as JSON: half
@@ -53,11 +57,17 @@ func (c readCounts) changed() bool {
 // errBadAnswer is an answer from a module that is refused whole.
 var errBadAnswer = errors.New("the answer is refused")
 
+// recentDays is how far back a read marked by a module's event looks. What
+// a module changes is nearly always recent; the hourly pass reads the whole
+// range, so an older change is copied within the hour.
+const recentDays = 35
+
 // readSource asks one offer for one source's readings and copies the answer
-// into the goal's entries, in one transaction. Run twice, it writes nothing
-// the second time. A request and the job may read one source at once: the
-// row lock makes them take turns.
-func (s *Service) readSource(ctx context.Context, sourceID int64, offer home.GoalOffer) (readCounts, error) {
+// into the goal's entries, in one transaction. With recent set it reads
+// only the last recentDays; otherwise every day from the first it supplies.
+// Run twice, it writes nothing the second time. A request and the job may
+// read one source at once: the row lock makes them take turns.
+func (s *Service) readSource(ctx context.Context, sourceID int64, offer home.GoalOffer, recent bool) (readCounts, error) {
 	var counts readCounts
 	local, err := home.LocalNow(ctx, s.deps)
 	if err != nil {
@@ -82,6 +92,9 @@ func (s *Service) readSource(ctx context.Context, sourceID int64, offer home.Goa
 		from, to := src.ReadsFrom, local.Today
 		if !src.EndedOn.IsZero() && src.EndedOn.Before(to) {
 			to = src.EndedOn
+		}
+		if recent {
+			from = later(from, to.AddDays(1-recentDays))
 		}
 		if offer.Since != nil {
 			since, err := offer.Since(ctx, picked)
@@ -305,6 +318,10 @@ func (c *copier) entryOf(r *home.GoalReading, track trackRow) (entryRow, error) 
 	if c.goal.Counting == string(score.CountDays) {
 		e.ValueMilli = tickMilli
 	}
+	// On a shared number the entry names whose reading it is. ask has
+	// refused any person not asked for, and only the goal's own people
+	// (peopleOf its live tracks) are asked: never anyone else, so never a
+	// person who is not active.
 	if track.PersonID == nil && r.PersonID != 0 && c.goal.Audience != audienceHousehold {
 		e.PersonID = &r.PersonID
 	}

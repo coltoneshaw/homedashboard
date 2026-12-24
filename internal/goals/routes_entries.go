@@ -219,6 +219,11 @@ func (s *Service) voidAs(ctx context.Context, id int64, owners, dropped bool) (w
 	if err != nil {
 		return wire.GoalEntry{}, fmt.Errorf("goals: void entry %d: %w", id, err)
 	}
+	// The module is the truth of an entry it fed: voided here, the next read
+	// would write it again. It goes when the module no longer has it.
+	if e.Origin == originSource {
+		return wire.GoalEntry{}, kit.Refuse("Another screen keeps this entry.")
+	}
 	// A parent may void any entry, signed in as a person or not (an admin
 	// token has no person). Anyone else voids only what they could log.
 	allowed := canManage(v.who)
