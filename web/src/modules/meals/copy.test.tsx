@@ -6,7 +6,7 @@ import { planStub, recipeDay } from '@/test/mealsPlan';
 import { renderModule } from '@/test/renderUi';
 import { refuse } from '@/test/stubApi';
 import type { Stubs } from '@/test/stubApi';
-import { mealPlanDay } from '@/test/wireFixtures';
+import { mealPlanDay, session } from '@/test/wireFixtures';
 import { mealsModule } from './module';
 
 // The screen's today is Monday 14 December, so next week starts on the 21st.
@@ -23,13 +23,18 @@ function copied(planned: number, copiedCount: number): MealPlanCopy {
   };
 }
 
-function show(who: 'parent' | 'kid' | 'wall', answer: NonNullable<Stubs['POST /meals/plan/copy']>) {
+function show(
+  who: 'parent' | 'kid' | 'wall',
+  answer: NonNullable<Stubs['POST /meals/plan/copy']>,
+  extra: Stubs = {},
+) {
   const sent: CopyMealPlanWeek[] = [];
   renderModule(mealsModule, {
     at: '/meals',
     who,
     api: {
       'GET /meals/plan': planStub({ 0: recipeDay() }),
+      ...extra,
       'POST /meals/plan/copy': (request) => {
         sent.push(request.body);
         return answer(request);
@@ -85,20 +90,41 @@ describe('Copy to next week', () => {
     expect(button()).toBeNull();
   });
 
-  it('asks a bare wall for a parent’s PIN, and closing the pad changes nothing and says nothing', async () => {
-    const sent = show('wall', () => refuse(403, 'This needs a parent.', { type: 'parent_needed' }));
-    await userEvent.click(await screen.findByRole('button', { name: 'Copy to next week' }));
-    const pad = await screen.findByRole('dialog', { name: "Parent's PIN" });
-    // The pad's cross: Mantine draws it with no name of its own.
-    const cross = pad.querySelector<HTMLButtonElement>('.mantine-Modal-close');
-    if (!cross) throw new Error('the pad has no cross');
-    await userEvent.click(cross);
-    await waitFor(() => {
-      expect(screen.queryByRole('dialog', { name: "Parent's PIN" })).toBeNull();
-    });
-    expect(screen.queryByRole('dialog', { name: 'Not changed' })).toBeNull();
-    expect(screen.queryByRole('dialog', { name: 'Next week' })).toBeNull();
-    expect(sent).toHaveLength(1);
-    expect(button()).toBeVisible();
-  });
+  it.each([
+    {
+      name: 'a bare wall asks for a parent’s PIN (parent_needed)',
+      who: 'wall' as const,
+      answer: () => refuse(403, 'This needs a parent.', { type: 'parent_needed' }),
+      extra: {},
+      pad: "Parent's PIN",
+    },
+    {
+      name: 'a locked screen asks for a parent’s PIN (423)',
+      who: 'parent' as const,
+      answer: () => refuse(423, 'This screen is locked. It needs a parent’s PIN.'),
+      extra: {
+        'GET /session': () =>
+          session({ isLocked: true, kind: 'pin', canAdmin: true, personId: 1, role: 'parent' }),
+      },
+      pad: /parent's PIN/i,
+    },
+  ])(
+    '$name, and closing the pad changes nothing and says nothing',
+    async ({ who, answer, extra, pad }) => {
+      const sent = show(who, answer, extra);
+      await userEvent.click(await screen.findByRole('button', { name: 'Copy to next week' }));
+      const dialog = await screen.findByRole('dialog', { name: pad });
+      // The pad's cross: Mantine draws it with no name of its own.
+      const cross = dialog.querySelector<HTMLButtonElement>('.mantine-Modal-close');
+      if (!cross) throw new Error('the pad has no cross');
+      await userEvent.click(cross);
+      await waitFor(() => {
+        expect(screen.queryByRole('dialog', { name: pad })).toBeNull();
+      });
+      expect(screen.queryByRole('dialog', { name: 'Not changed' })).toBeNull();
+      expect(screen.queryByRole('dialog', { name: 'Next week' })).toBeNull();
+      expect(sent).toHaveLength(1);
+      expect(button()).toBeVisible();
+    },
+  );
 });

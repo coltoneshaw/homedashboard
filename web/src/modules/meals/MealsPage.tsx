@@ -54,8 +54,12 @@ export function MealsPage() {
                       setSaid({ title: 'Next week', lines: copyWords(result) });
                     },
                     onError: (failed: Error) => {
-                      // A parent's PIN asked for and not given is not a failure to show.
-                      if (failed instanceof ApiError && failed.problemType === 'parent_needed')
+                      // A parent's PIN asked for and not given, on a bare wall or a locked screen, is
+                      // not a failure to show.
+                      if (
+                        failed instanceof ApiError &&
+                        (failed.problemType === 'parent_needed' || failed.status === 423)
+                      )
                         return;
                       setSaid({ title: 'Not changed', lines: [failed.message] });
                     },
