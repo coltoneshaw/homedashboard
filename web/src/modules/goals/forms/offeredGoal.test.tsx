@@ -1,0 +1,188 @@
+import { screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { describe, expect, it } from 'vitest';
+import type { GoalChoice, GoalNew, GoalSourceCheck, GoalSourcePick } from '@/lib/wire';
+import { goalsStubs } from '@/test/goalsHousehold';
+import { refuse, renderModule } from '@/test/renderUi';
+import { goalDetail, goalType, goalTypeField, goalTypeList, goalUnit } from '@/test/wireFixtures';
+import { goalsModule } from '../module';
+
+const user = userEvent.setup({ delay: null });
+
+const handType = goalType({ unit: goalUnit({ label: 'books' }) });
+const offer = goalType({
+  key: 'tracker.saving',
+  label: 'Saved this month',
+  module: 'tracker',
+  hand: 'none',
+  fields: [
+    goalTypeField({ key: 'account', label: 'Account', help: 'Add one in Tracker.' }),
+    goalTypeField({ key: 'tags', label: 'Tags', kind: 'many', isRequired: false }),
+    goalTypeField({ key: 'only', label: 'Only mine', kind: 'switch', isRequired: false }),
+  ],
+});
+
+const accounts: GoalChoice[] = [
+  { value: 'a1', label: 'Everyday', group: '' },
+  { value: 'a2', label: 'Holiday', group: '' },
+];
+
+interface Server {
+  checks?: GoalSourceCheck | Response;
+  make?: Response;
+  accounts?: GoalChoice[];
+  types?: ReturnType<typeof goalType>[];
+}
+
+function show({ checks, make, accounts: list = accounts, types = [offer, handType] }: Server = {}) {
+  const asked: { key: string | undefined; body: GoalSourcePick }[] = [];
+  const made: GoalNew[] = [];
+  renderModule(goalsModule, {
+    at: '/goals',
+    api: {
+      ...goalsStubs(),
+      'GET /goal-types': () => goalTypeList({ types }),
+      'GET /goal-types/{key}/fields/{field}/choices': ({
+        path,
+      }: {
+        path: Record<string, string>;
+      }) => ({
+        choices:
+          path['field'] === 'account' ? list : [{ value: 't1', label: 'Fun', group: 'Kinds' }],
+      }),
+      'POST /goal-types/{key}/check': ({
+        path,
+        body,
+      }: {
+        path: Record<string, string>;
+        body: GoalSourcePick;
+      }) => {
+        asked.push({ key: path['key'], body });
+        return checks ?? { state: 'ok', detail: '', openLabel: '', openUrl: '' };
+      },
+      'POST /goals': ({ body }: { body: GoalNew }) => {
+        if (make) return make;
+        made.push(body);
+        return goalDetail();
+      },
+    },
+  });
+  return { asked, made };
+}
+
+async function openDialog() {
+  await user.click(await screen.findByRole('button', { name: 'Add goal' }));
+  return screen.findByRole('dialog', { name: 'Add goal' });
+}
+
+async function fillOffer(dialog: HTMLElement) {
+  await user.type(within(dialog).getByRole('textbox', { name: /Goal/ }), 'Save for a trip');
+  await user.selectOptions(within(dialog).getByLabelText('Kind'), 'Saved this month');
+  await user.selectOptions(await within(dialog).findByLabelText(/Account/), 'Holiday');
+  await user.type(within(dialog).getByRole('textbox', { name: /Target/ }), '500');
+}
+
+describe('Add goal for a type a module offers', () => {
+  it('lists the hand-logged types first and starts on one', async () => {
+    show();
+    const dialog = await openDialog();
+    const kind = within(dialog).getByLabelText('Kind');
+    await waitFor(() => {
+      expect(
+        within(kind)
+          .getAllByRole('option')
+          .map((option) => option.textContent),
+      ).toEqual(['Count', 'Saved this month']);
+    });
+    expect(kind).toHaveValue('count');
+    expect(within(dialog).queryByLabelText(/Account/)).toBeNull();
+  });
+
+  it("shows the offer's own fields once it is chosen, and takes them away again", async () => {
+    show();
+    const dialog = await openDialog();
+    await user.selectOptions(await within(dialog).findByLabelText('Kind'), 'Saved this month');
+    expect(await within(dialog).findByLabelText(/Account/)).toBeVisible();
+    expect(within(dialog).getByText('Add one in Tracker.')).toBeVisible();
+    expect(within(dialog).getByText('Kinds')).toBeVisible();
+    expect(within(dialog).getByRole('switch', { name: 'Only mine' })).toBeVisible();
+    await user.selectOptions(within(dialog).getByLabelText('Kind'), 'Count');
+    expect(within(dialog).queryByLabelText(/Account/)).toBeNull();
+  });
+
+  it('says so, and how to fix it, when a list has nothing to pick', async () => {
+    show({ accounts: [] });
+    const dialog = await openDialog();
+    await user.selectOptions(await within(dialog).findByLabelText('Kind'), 'Saved this month');
+    expect(
+      await within(dialog).findByText('Nothing to pick yet. Add one in Tracker.'),
+    ).toBeVisible();
+    expect(within(dialog).getByLabelText(/Account/)).toBeDisabled();
+  });
+
+  it('checks what was picked, then makes the goal with it', async () => {
+    const at = show();
+    const dialog = await openDialog();
+    await fillOffer(dialog);
+    await user.click(within(dialog).getByRole('button', { name: 'Add goal' }));
+    await waitFor(() => {
+      expect(at.made).toHaveLength(1);
+    });
+    expect(at.asked).toEqual([
+      { key: 'tracker.saving', body: { picked: { account: ['a2'], only: ['false'] } } },
+    ]);
+    expect(at.made[0]?.picked).toEqual({ account: ['a2'], only: ['false'] });
+    expect(at.made[0]?.typeKey).toBe('tracker.saving');
+  });
+
+  it('makes nothing, and says why, when the module cannot read the pick', async () => {
+    const at = show({
+      checks: { state: 'missing', detail: 'That account is gone.', openLabel: '', openUrl: '' },
+    });
+    const dialog = await openDialog();
+    await fillOffer(dialog);
+    await user.click(within(dialog).getByRole('button', { name: 'Add goal' }));
+    expect(await within(dialog).findByText('That account is gone.')).toBeVisible();
+    expect(at.made).toHaveLength(0);
+    expect(within(dialog).getByRole('textbox', { name: /Goal/ })).toHaveValue('Save for a trip');
+  });
+
+  it.each([
+    {
+      name: 'a check the server refuses',
+      checks: refuse(400, 'Pick Account.'),
+      said: 'Pick Account.',
+    },
+    {
+      name: 'a goal the server will not make yet',
+      make: refuse(409, 'That goal is not ready yet.'),
+      said: 'That goal is not ready yet.',
+    },
+    {
+      name: 'a goal only the module keeps',
+      make: refuse(409, 'This goal counts what another screen keeps.'),
+      said: 'This goal counts what another screen keeps.',
+    },
+  ])("shows the server's sentence for $name and keeps the form", async ({ said, ...server }) => {
+    const at = show(server);
+    const dialog = await openDialog();
+    await fillOffer(dialog);
+    await user.click(within(dialog).getByRole('button', { name: 'Add goal' }));
+    expect(await within(dialog).findByText(said)).toBeVisible();
+    expect(at.made).toHaveLength(0);
+    expect(within(dialog).getByRole('textbox', { name: /Goal/ })).toHaveValue('Save for a trip');
+  });
+
+  it('asks nothing of the module for a goal logged by hand', async () => {
+    const at = show();
+    const dialog = await openDialog();
+    await user.type(within(dialog).getByRole('textbox', { name: /Goal/ }), 'Read');
+    await user.type(within(dialog).getByRole('textbox', { name: /Target/ }), '12');
+    await user.click(within(dialog).getByRole('button', { name: 'Add goal' }));
+    await waitFor(() => {
+      expect(at.made).toHaveLength(1);
+    });
+    expect(at.asked).toEqual([]);
+    expect(at.made[0]).not.toHaveProperty('picked');
+  });
+});
