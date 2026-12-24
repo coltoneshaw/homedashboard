@@ -1048,7 +1048,7 @@ describe('a key box that goes away', () => {
     expect(tried).toEqual([]);
   });
 
-  it('leaves nothing behind when Replace is pressed and the dialog is cancelled', async () => {
+  it('leaves nothing behind when Replace is pressed and the dialog is canceled', async () => {
     const writes: unknown[] = [];
     show({ state: 'connected', secrets: [kept] }, writes);
     await userEvent.click(await screen.findByRole('button', { name: 'Edit' }));

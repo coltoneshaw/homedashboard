@@ -25,6 +25,14 @@ const host = defineModule({
   name: 'Host',
   routes: [{ path: '/host', Component: Sheet }],
 });
+/**
+Chores' Travel page, the one the year links to. A test never imports another module.
+*/
+const travelPage = defineModule({
+  id: 'chores',
+  name: 'Chores',
+  routes: [{ path: '/chores/travel', Component: () => null }],
+});
 
 interface Options {
   who: Who;
@@ -58,24 +66,22 @@ function show({
   });
   renderModule(host, {
     at: '/host',
-    beside: [goalsModule],
+    beside: [goalsModule, travelPage],
     who,
     api: {
       ...goalsStubs(),
       'GET /modules': () => ({
         widgets: [],
-        modules: travel
-          ? [
-              {
-                id: 'chores',
-                name: 'Chores',
-                about: 'Chores.',
-                isEnabled: true,
-                isCore: false,
-                pages: ['/chores/travel'],
-              },
-            ]
-          : [],
+        modules: [
+          {
+            id: 'chores',
+            name: 'Chores',
+            about: 'Chores.',
+            isEnabled: true,
+            isCore: false,
+            pages: travel ? ['/chores/travel'] : [],
+          },
+        ],
       }),
       'GET /goal-series': ({ query }) => ({
         goals: [

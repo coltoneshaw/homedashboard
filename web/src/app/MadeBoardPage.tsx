@@ -52,14 +52,7 @@ function Shown({ list }: { list: readonly MadeBoard[] }) {
   const board = list.find((each) => each.key === key);
   const [hadBoard, setHadBoard] = useState(board !== undefined);
   if (board && !hadBoard) setHadBoard(true);
-  if (!board)
-    return hadBoard ? (
-      <Navigate to="/today" replace />
-    ) : (
-      <Plain>
-        <NotFound />
-      </Plain>
-    );
+  if (!board) return hadBoard ? <Navigate to="/today" replace /> : <NotFound />;
   return (
     <BoardPage
       board={board.key}

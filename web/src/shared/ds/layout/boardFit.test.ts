@@ -40,6 +40,39 @@ describe('packRows', () => {
   });
 });
 
+describe('packPlaces on numbers no board should have', () => {
+  // Each once hung the tab: the loop looked for a place it could never find.
+  it.each([
+    ['a size that is not AxB', ['wide'] as unknown as TileSize[], 6, [{ row: 0, rows: 1, col: 0 }]],
+    ['no columns', ['2x1'], 0, [{ row: 0, rows: 1, col: 0 }]],
+    [
+      'NaN columns',
+      ['2x1', '1x1'],
+      NaN,
+      [
+        { row: 0, rows: 1, col: 0 },
+        { row: 1, rows: 1, col: 0 },
+      ],
+    ],
+    ['Infinity columns', ['2x1'], Infinity, [{ row: 0, rows: 1, col: 0 }]],
+    [
+      'a tile wider than the grid',
+      ['6x2', '1x1'],
+      4,
+      [
+        { row: 0, rows: 2, col: 0 },
+        { row: 2, rows: 1, col: 0 },
+      ],
+    ],
+    ['NaN across', [{ cols: NaN, rows: 2 }], 6, [{ row: 0, rows: 2, col: 0 }]],
+    ['NaN down', [{ cols: 2, rows: NaN }], 6, [{ row: 0, rows: 1, col: 0 }]],
+    ['no width', [{ cols: 0, rows: 1 }], 6, [{ row: 0, rows: 1, col: 0 }]],
+    ['Infinity down', [{ cols: 1, rows: Infinity }], 6, [{ row: 0, rows: 1, col: 0 }]],
+  ] as const)('%s still packs', (_name, sizes, columns, places) => {
+    expect(packPlaces(sizes, columns)).toEqual(places);
+  });
+});
+
 describe('hasFreeCell', () => {
   it.each([
     ['Today on the wall is full', today, 6, false],

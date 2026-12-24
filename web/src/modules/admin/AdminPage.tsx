@@ -153,12 +153,12 @@ export function AdminPage() {
                 aria-label="Menu"
               />
               <Title order={1} fz={{ base: 'md', sm: 'lg' }} textWrap="nowrap">
-                <TextLink component={Link} to="/admin" kind="plain">
+                <TextLink component={Link} to="/admin" kind="plain" isStandalone>
                   Home dashboard admin
                 </TextLink>
               </Title>
             </Group>
-            <TextLink component={Link} to="/today" size="sm" isOneLine>
+            <TextLink component={Link} to="/today" size="sm" isOneLine isStandalone>
               Back to the wall
             </TextLink>
           </Group>

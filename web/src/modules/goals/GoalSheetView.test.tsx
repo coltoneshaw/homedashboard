@@ -177,6 +177,42 @@ describe('GoalSheetView', () => {
 
   it.each([
     {
+      name: 'a person took it back',
+      entry: { isVoided: true, voidedById: 2 },
+      said: 'Taken back by Jo',
+    },
+    { name: 'nobody is named', entry: { isVoided: true }, said: 'Taken back' },
+    {
+      name: 'a person who is not in the family',
+      entry: { isVoided: true, voidedById: 99 },
+      said: 'Taken back',
+    },
+    {
+      name: 'a later entry replaced it',
+      entry: { isVoided: true, isSuperseded: true },
+      said: 'Replaced',
+    },
+  ])('says an entry was taken back when $name: $said', async ({ entry, said }) => {
+    stubApi({
+      ...goalsStubs(),
+      'GET /goals/{id}/entries': () =>
+        goalEntryList({
+          entries: [
+            goalEntry({ id: 1, note: 'Read a chapter', on: '2026-12-13' }),
+            goalEntry({ id: 2, note: 'Read two chapters', on: '2026-12-12', ...entry }),
+          ],
+        }),
+    });
+    renderUi(sheet('1'));
+    expect(await screen.findByText('Read two chapters')).toBeVisible();
+    expect(screen.getByText(said)).toBeVisible();
+    // A live entry beside it says nothing of the kind.
+    expect(screen.getByText('Read a chapter')).toBeVisible();
+    expect(screen.queryAllByText(/^(Taken back|Replaced)/)).toHaveLength(1);
+  });
+
+  it.each([
+    {
       typeKey: 'count',
       shape: 'total' as const,
       words: 'Add up things as you do them, like books read.',

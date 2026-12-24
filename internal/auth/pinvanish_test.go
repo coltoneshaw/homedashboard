@@ -22,7 +22,8 @@ const (
 	// personGone is store.ErrNotFound: the named person is not there or not
 	// active, and the PIN was never looked at, so nothing is oneMiss.
 	personGone
-	// deviceGone is store.ErrNotFound from the pad's read of its own screen.
+	// deviceGone is auth.ErrScreenGone: the screen was removed, and a right
+	// PIN opened nothing.
 	deviceGone
 )
 
@@ -33,15 +34,13 @@ type what struct {
 }
 
 var (
-	// opens is a right PIN that works: no miss.
-	opens = what{signedIn, 0}
 	// oneMiss is a wrong PIN, oneMiss once.
 	oneMiss = what{wrongPIN, 1}
 	// nobodyNamed is a named person who is gone, asked before any PIN is read.
 	nobodyNamed = what{personGone, 0}
-	// padGone is a pad write on a screen that was removed after the request
-	// began, with the right PIN.
-	padGone = what{deviceGone, 0}
+	// screenGone is a right PIN on a screen that was removed after the
+	// request began: no session row, no miss.
+	screenGone = what{deviceGone, 0}
 )
 
 // What a PIN answers when the screen or the person changes around it: when
@@ -83,13 +82,12 @@ func TestAPINTappedWhileTheWorldChangesGetsItsOwnAnswer(t *testing.T) {
 		// and ActAsParent.
 		signIn, named, pad what
 	}{
-		// The screen is removed. Its sign-in has no person to refuse: a right
-		// PIN still opens a session in the service, and the route never gets
-		// there, because the removed screen is a 401 before it (see the
-		// HTTP test). The pad reads its screen again and says not found.
-		{"the screen is removed", removed, "already", "1234", opens, opens, padGone},
-		{"the screen is removed", removed, "before the hash", "1234", opens, opens, padGone},
-		{"the screen is removed", removed, "after the hash", "1234", opens, opens, padGone},
+		// The screen is removed. Every way in re-checks the screen with its
+		// row held, so a right PIN opens no session row and says
+		// ErrScreenGone (the routes answer it 401).
+		{"the screen is removed", removed, "already", "1234", screenGone, screenGone, screenGone},
+		{"the screen is removed", removed, "before the hash", "1234", screenGone, screenGone, screenGone},
+		{"the screen is removed", removed, "after the hash", "1234", screenGone, screenGone, screenGone},
 		{"the screen is removed", removed, "already", "0000", oneMiss, oneMiss, oneMiss},
 		{"the screen is removed", removed, "after the hash", "0000", oneMiss, oneMiss, oneMiss},
 		// The person is deleted or made inactive: a wrong PIN, oneMiss, as if
@@ -160,7 +158,11 @@ func TestAPINTappedWhileTheWorldChangesGetsItsOwnAnswer(t *testing.T) {
 					if !isPin || pe.Locked || pe.TriesLeft != 4 || pe.Message() != "Wrong PIN. 4 tries left." {
 						t.Fatalf("want a oneMiss wrong PIN with 4 tries left, got %v", err)
 					}
-				case personGone, deviceGone:
+				case deviceGone:
+					if !errors.Is(err, auth.ErrScreenGone) {
+						t.Fatalf("want auth.ErrScreenGone, got %v", err)
+					}
+				case personGone:
 					if !errors.Is(err, store.ErrNotFound) {
 						t.Fatalf("want store.ErrNotFound, got %v", err)
 					}
