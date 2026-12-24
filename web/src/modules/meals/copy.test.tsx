@@ -39,9 +39,9 @@ function show(who: 'parent' | 'kid' | 'wall', answer: NonNullable<Stubs['POST /m
   return sent;
 }
 
-const button = () => screen.queryByRole('button', { name: 'Same as this week' });
+const button = () => screen.queryByRole('button', { name: 'Copy to next week' });
 
-describe('Same as this week', () => {
+describe('Copy to next week', () => {
   it.each([
     {
       name: 'some were kept',
@@ -61,7 +61,7 @@ describe('Same as this week', () => {
     },
   ])('for a parent says what happened when $name', async ({ result, lines }) => {
     const sent = show('parent', () => result);
-    await userEvent.click(await screen.findByRole('button', { name: 'Same as this week' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Copy to next week' }));
     const dialog = await screen.findByRole('dialog', { name: 'Next week' });
     for (const line of lines) expect(within(dialog).getByText(line)).toBeVisible();
     if (lines.length === 1) expect(within(dialog).queryByText(/already planned/)).toBeNull();
@@ -74,7 +74,7 @@ describe('Same as this week', () => {
 
   it('shows the server’s sentence when this week has no dinners', async () => {
     show('parent', () => refuse(422, 'That week has no dinners to copy.'));
-    await userEvent.click(await screen.findByRole('button', { name: 'Same as this week' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Copy to next week' }));
     const dialog = await screen.findByRole('dialog', { name: 'Not changed' });
     expect(within(dialog).getByText('That week has no dinners to copy.')).toBeVisible();
   });
@@ -87,7 +87,7 @@ describe('Same as this week', () => {
 
   it('asks a bare wall for a parent’s PIN, and closing the pad changes nothing and says nothing', async () => {
     const sent = show('wall', () => refuse(403, 'This needs a parent.', { type: 'parent_needed' }));
-    await userEvent.click(await screen.findByRole('button', { name: 'Same as this week' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Copy to next week' }));
     const pad = await screen.findByRole('dialog', { name: "Parent's PIN" });
     // The pad's cross: Mantine draws it with no name of its own.
     const cross = pad.querySelector<HTMLButtonElement>('.mantine-Modal-close');
