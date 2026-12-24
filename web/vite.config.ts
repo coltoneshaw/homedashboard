@@ -2,7 +2,8 @@
 import { fileURLToPath } from 'node:url';
 import babel from '@rolldown/plugin-babel';
 import react, { reactCompilerPreset } from '@vitejs/plugin-react';
-import { defineConfig } from 'vite';
+import { defineConfig, type Plugin } from 'vite';
+import { WHOLE_MARK } from './src/lib/wholeMark';
 
 // The dev server proxies the API to the Go server. One entry, because the API
 // is namespaced: without a prefix the dev server cannot tell an API GET from a
@@ -22,6 +23,24 @@ const apiTarget =
 // on another builder's server.
 const port = Number(process.env['VITE_PORT'] ?? 5173);
 
+// Ends each entry script with a statement that marks the page whole, as its
+// last bytes: after minifying and after any module order, so nothing runs
+// after it. A script that loads without the mark did not run to its end, and
+// public/loadAgain.js loads the page again at once instead of waiting for the
+// drawn mark. Builds only: the dev server's script has no mark and is never
+// judged by it. Chunks loaded later are not entries and carry no mark.
+function markWhole(): Plugin {
+  return {
+    name: 'mark-whole',
+    apply: 'build',
+    generateBundle(_options, bundle) {
+      for (const file of Object.values(bundle)) {
+        if (file.type === 'chunk' && file.isEntry) file.code += WHOLE_MARK;
+      }
+    },
+  };
+}
+
 export default defineConfig({
   plugins: [
     react(),
@@ -30,6 +49,7 @@ export default defineConfig({
     // plugin-react v6 dropped its `babel` option; passing it there is silently
     // ignored, which is how a project ends up with the compiler quietly off.
     babel({ presets: [reactCompilerPreset()] }),
+    markWhole(),
   ],
   resolve: {
     // Mirrors "paths" in tsconfig.app.json; vitest reads this config too.

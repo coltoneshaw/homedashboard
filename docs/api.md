@@ -86,7 +86,7 @@ A parent can lock a screen (`PUT /api/v1/session/lock`, `{ "isLocked": true }`).
 
 - Locking a screen ends any PIN session on it: whoever locks it leaves it to the kids, and a parent signs in again or sends the pad's PIN for a write.
 - A locked screen answers every read as before, and **423** to any write that does not come from a parent, whatever the operation's capability. This is checked once, in front of every operation; an endpoint does nothing for it.
-- The writes it still takes from anyone are signing in, with a PIN or a face, signing out, and enrolling a device with a link (`POST /session/device`), marked `kit.EvenLocked()`. Nothing else should be. A locked screen that takes a link for another device stays locked: the lock goes with the screen. A kid signed in by their face on a locked screen is still answered 423.
+- The writes it still takes from anyone are signing in, with a PIN or a face, signing out, and enrolling a device with a link (`POST /session/device`), marked `kit.EvenLocked()`, and one that is not a change at all: `POST /speech/say`, which answers audio and writes nothing (the owner's word, 24 Dec; `kit.Reads`, held by a test that it writes, tells and records nothing). Nothing else should be. A locked screen that takes a link for another device stays locked: the lock goes with the screen. A kid signed in by their face on a locked screen is still answered 423.
 - The app turns a 423 into a question: `lib/api.ts` asks for a parent's PIN, sends the same request again as them, and signs them out, so each change asks again. No hook, tile or module handles a 423 itself.
 
 ### A parent's PIN on the pad

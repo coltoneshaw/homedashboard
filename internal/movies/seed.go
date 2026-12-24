@@ -40,15 +40,31 @@ var sampleFilms = []sampleFilm{
 type sampleRequest struct {
 	sampleFilm
 	state, status, by string
+	// user is the stand-in Seerr's id for who filed it (internal/mock/seerr),
+	// 0 for none; by is that user's name there.
+	user int64
 }
 
+// The stand-in Seerr's two requesting users, and the sample kid each is:
+// the mapping a parent sets in Admin, as a household's would be, so a seeded
+// request shows a person and never the outside system's user name.
+const (
+	seerrTern  = 2
+	seerrHeron = 3
+)
+
+var sampleSeerrPeople = []struct {
+	user   int64
+	person string
+}{{seerrTern, "Fi"}, {seerrHeron, "Wren"}}
+
 var sampleRequests = []sampleRequest{
-	{sampleFilm{1003, "Finding Nemo", -8400, 100, "G", "A worried clownfish crosses the ocean to find his lost son."}, stateHome, seerrAvailable, ""},
-	{sampleFilm{1002, "The Lion King", -11800, 88, "G", "A lion cub must grow up and take his place as king."}, stateHome, seerrAvailable, ""},
-	{sampleFilm{1001, "Toy Story", -10950, 81, "G", "Toys that live when nobody is looking learn to share a bedroom."}, stateHome, seerrAvailable, ""},
-	{sampleFilm{1010, "Paddington 2", -3300, 103, "PG", "A polite bear takes odd jobs to buy a gift and is blamed for a theft."}, stateComing, seerrApproved, "heron"},
-	{sampleFilm{1008, "Matilda", -10300, 98, "PG", "A small girl who loves books finds she can move things with her mind."}, stateWaiting, seerrPending, "tern"},
-	{sampleFilm{1006, "E.T. the Extra-Terrestrial", -16000, 115, "PG", "A boy hides a visitor from space in his closet and helps him get home."}, stateDeclined, seerrDeclined, "tern"},
+	{sampleFilm{1003, "Finding Nemo", -8400, 100, "G", "A worried clownfish crosses the ocean to find his lost son."}, stateHome, seerrAvailable, "", 0},
+	{sampleFilm{1002, "The Lion King", -11800, 88, "G", "A lion cub must grow up and take his place as king."}, stateHome, seerrAvailable, "", 0},
+	{sampleFilm{1001, "Toy Story", -10950, 81, "G", "Toys that live when nobody is looking learn to share a bedroom."}, stateHome, seerrAvailable, "", 0},
+	{sampleFilm{1010, "Paddington 2", -3300, 103, "PG", "A polite bear takes odd jobs to buy a gift and is blamed for a theft."}, stateComing, seerrApproved, "heron", seerrHeron},
+	{sampleFilm{1008, "Matilda", -10300, 98, "PG", "A small girl who loves books finds she can move things with her mind."}, stateWaiting, seerrPending, "tern", seerrTern},
+	{sampleFilm{1006, "E.T. the Extra-Terrestrial", -16000, 115, "PG", "A boy hides a visitor from space in his closet and helps him get home."}, stateDeclined, seerrDeclined, "tern", seerrTern},
 }
 
 // keepSample writes one seeded film and its drawn poster, kept as the poster
@@ -122,19 +138,48 @@ func (s *Service) seedMirror(ctx context.Context, env *seed.Env) error {
 		return nil
 	}
 	sets := make([]mirrored, 0, len(sampleRequests))
-	for _, r := range sampleRequests {
+	for i := range sampleRequests {
+		r := &sampleRequests[i]
 		if err := keepSample(ctx, env, r.sampleFilm); err != nil {
 			return err
 		}
-		m := mirrored{ID: r.id, State: r.state, Seerr: r.status}
+		m := mirrored{ID: r.id, State: r.state, Seerr: r.status, SeerrUser: r.user}
 		if r.by != "" {
 			name := r.by
 			m.Name = &name
 		}
 		sets = append(sets, m)
 	}
-	_, err = replaceMirror(ctx, env.DB, sets, nil, true, env.Clock.Now())
-	return err
+	if _, err = replaceMirror(ctx, env.DB, sets, nil, true, env.Clock.Now()); err != nil {
+		return err
+	}
+	return seedSeerrPeople(ctx, env)
+}
+
+// seedSeerrPeople maps the stand-in's two users to two of the family's kids,
+// unless the household has mapped that user already. A family without the
+// sample kids is left unmapped: there is no one to say it is.
+func seedSeerrPeople(ctx context.Context, env *seed.Env) error {
+	mapped, err := seerrMapping(ctx, env.DB)
+	if err != nil {
+		return err
+	}
+	for _, m := range sampleSeerrPeople {
+		if _, ok := mapped[m.user]; ok {
+			continue
+		}
+		p, err := env.DB.PersonByName(ctx, m.person)
+		if errors.Is(err, store.ErrNotFound) {
+			continue
+		}
+		if err != nil {
+			return err
+		}
+		if err := mapSeerrPerson(ctx, env.DB, m.user, p.ID); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 // seedShelf writes the New releases shelf unless a real sync has.

@@ -1,4 +1,5 @@
 import { api } from './api';
+import { WHOLE_MARK } from './wholeMark';
 
 /**
 How long apart the two health answers are, so a server in its first seconds
@@ -48,25 +49,34 @@ export function versionOf(page: string): string | undefined {
 }
 
 /**
+The app's entry scripts the page at `/` loads, by address: its module scripts
+under /assets/. The build ends each with `WHOLE_MARK`.
+*/
+export function entryScriptsOf(page: string): string[] {
+  const files: string[] = [];
+  const scripts = page.match(/<script\b[^>]*>/g) ?? [];
+  for (const tag of scripts) {
+    if (!/\btype="module"/.test(tag)) continue;
+    const source = /\bsrc="([^"]+)"/.exec(tag)?.[1];
+    if (source?.startsWith('/assets/')) files.push(source);
+  }
+  return files;
+}
+
+/**
 The app's own files the page at `/` loads: its module script and its
 stylesheets, by address. Read from the page the server sends, so they are the
 new version's files and not this page's.
 */
 export function appFilesOf(page: string): string[] {
-  const files: string[] = [];
-  const scripts = page.match(/<script\b[^>]*>/g) ?? [];
+  const files = entryScriptsOf(page);
   const links = page.match(/<link\b[^>]*>/g) ?? [];
-  for (const tag of scripts) {
-    if (!/\btype="module"/.test(tag)) continue;
-    const source = /\bsrc="([^"]+)"/.exec(tag)?.[1];
-    if (source !== undefined) files.push(source);
-  }
   for (const tag of links) {
     if (!/\brel="(stylesheet|modulepreload)"/.test(tag)) continue;
     const address = /\bhref="([^"]+)"/.exec(tag)?.[1];
-    if (address !== undefined) files.push(address);
+    if (address?.startsWith('/assets/')) files.push(address);
   }
-  return files.filter((file) => file.startsWith('/assets/'));
+  return files;
 }
 
 async function isUpAt(version: string): Promise<boolean> {
@@ -79,7 +89,7 @@ async function isUpAt(version: string): Promise<boolean> {
 }
 
 // The app's own static files, not the API: `api()` is for /api/v1 only.
-async function isWhole(address: string): Promise<boolean> {
+async function isWhole(address: string, isEntry: boolean): Promise<boolean> {
   const { response, body } = await within(FILE_WITHIN, async (signal) => {
     // The browser's cache answers when an earlier try already brought it
     // whole (the files are immutable), so a try again costs little.
@@ -87,6 +97,8 @@ async function isWhole(address: string): Promise<boolean> {
     return { response: answer, body: answer.ok ? await answer.arrayBuffer() : undefined };
   });
   if (body === undefined || !response.ok) return false;
+  // An entry script ends with the build's mark, whatever compressed it.
+  if (isEntry && !isMarkedAtEnd(body)) return false;
   // A body cut short rejects. One that ends early is caught by its length,
   // which only counts the body as read when nothing compressed it on the way.
   const length = response.headers.get('content-length');
@@ -94,10 +106,17 @@ async function isWhole(address: string): Promise<boolean> {
   return length === null || !isPlain || Number(length) === body.byteLength;
 }
 
+function isMarkedAtEnd(body: ArrayBuffer): boolean {
+  // The exact last bytes, newlines too: the mark's text is also in the bundle
+  // as a string, so a body cut just after that one must not pass.
+  const end = new TextDecoder().decode(body.slice(-2 * WHOLE_MARK.length));
+  return end.endsWith(WHOLE_MARK);
+}
+
 /**
 Whether a screen may reload onto `version` now: the server has said it runs
 that version and is healthy twice, `SETTLE_FOR` apart, the page it sends is
-stamped with that version, and the new page's script and styles have each
+stamped with that version, and the new page's script (to its end mark) and styles have each
 come down whole once, every ask within its limit. They are kept for a year
 by the browser (immutable assets), so the reload reads them from its cache,
 instead of over a network that has just been through a server restart. Any
@@ -114,9 +133,10 @@ export async function isWholeAppReady(version: string): Promise<boolean> {
     // server can still answer for /, and its files are already in the cache.
     if (page === undefined || versionOf(page) !== version) return false;
     const files = appFilesOf(page);
-    if (files.length === 0) return false;
+    const entries = new Set(entryScriptsOf(page));
+    if (entries.size === 0) return false;
     for (const file of files) {
-      if (!(await isWhole(file))) return false;
+      if (!(await isWhole(file, entries.has(file)))) return false;
     }
     await new Promise((resolve) => setTimeout(resolve, SETTLE_FOR));
     return await isUpAt(version);

@@ -501,7 +501,15 @@ For a long-lived try-out of a commit on a host, `deploy/tryout.sh PROJECT ENV_FI
 
 ### More than one copy
 
-Several copies of the server may share one database (docs/building-a-module.md, "Jobs, and more than one copy"): one runs the timer jobs, holding a Postgres advisory lock. That lock needs a direct session: `DATABASE_URL` must reach Postgres itself or a pooler in session mode, never PgBouncer in transaction mode (with CloudNativePG, the `-rw` service, not the pooler's). Through a transaction-mode pooler two copies could both run the jobs. Until the OAuth refresh runs under a row lock, run one copy if an integration uses OAuth (Google Calendar, Strava).
+Several copies of the server may share one database (docs/building-a-module.md, "Jobs, and more than one copy"). Size Postgres `max_connections` for the worst case of every copy:
+
+| Connection | How many, at most |
+|---|---|
+| The pool | the larger of 4 and the machine's CPU count, or `pool_max_conns` in `DATABASE_URL` when it is set (10 is plenty for a household) |
+| The job leader's session | 1 (`application_name` `homedashboard-leader`), on the copy running the jobs; a standby opens one briefly every 10 s |
+| A sync's lock | 1 for each integration syncing at that moment on the copy (`homedashboard-lock`); there are 16 integrations, normally 0 to 2 at once |
+
+So one copy needs at most pool + 1 + 16 (about 25 on an 8-core machine); for N copies, N times that, plus what Postgres keeps for itself and for backups. The default of 100 serves four copies. The leader's session and the lock connections need a direct session to Postgres: not PgBouncer in transaction mode, where session-level advisory locks do not work. Through a transaction-mode pooler two copies could both run the jobs. The OAuth refresh runs under the account's row lock, so two copies cannot spend a rotating refresh token twice. What still stands in the way of several copies, each in its own slice of issue 266: the event bus (a change on one copy does not reach the screens open on another), the setup code (each copy prints its own, and guesses are counted per copy) and the PIN gate (each copy lets through its own guesses in flight). The manifests stay at one replica until they land.
 
 ## Layout
 
