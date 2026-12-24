@@ -154,6 +154,7 @@ export function GoalSheetView({ subject, onClose }: SheetProperties) {
                       goal,
                       track,
                       ...(goal.steps.length > 0 && { steps: goal.steps }),
+                      ...(goal.source && { source: goal.source }),
                       owners: people.filter((person) => goal.ownerIds.includes(person.id)),
                       helpers: people.filter((person) => goal.supportIds.includes(person.id)),
                       ...(goal.why && { why: goal.why }),

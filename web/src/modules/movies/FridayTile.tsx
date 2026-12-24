@@ -3,6 +3,7 @@ import { useState } from 'react';
 import type { Film, Friday } from '@/lib/wire';
 import { OffBoard, useAskWho, useFamily, useOpenSheet } from '@/shared/board';
 import { Button, Callout, Dialog, PersonAvatar, Text, Tile, Title } from '@/shared/ds';
+import type { TileSize } from '@/shared/ds';
 import { QueryState } from '@/shared/ui/QueryState';
 import { FilmPoster } from './FilmPoster';
 import { ageWords, runtimeWords } from './filmWords';
@@ -13,8 +14,10 @@ const FILM = 'movies.film';
 /**
 The film for Friday's family movie night, and changing it. When a film is
 picked that this reader may not see, the tile says one is picked and no more.
+One row high (2x1), the poster takes the tile's height and the words sit
+beside it.
 */
-export function FridayTile() {
+export function FridayTile({ size }: { size: TileSize }) {
   const query = useFriday();
   const [isPicking, setIsPicking] = useState(false);
   return (
@@ -24,6 +27,7 @@ export function FridayTile() {
           {(friday) => (
             <FridayBody
               friday={friday}
+              isOneRow={size.endsWith('x1')}
               onPick={() => {
                 setIsPicking(true);
               }}
@@ -44,7 +48,15 @@ export function FridayTile() {
   );
 }
 
-function FridayBody({ friday, onPick }: { friday: Friday; onPick: () => void }) {
+function FridayBody({
+  friday,
+  isOneRow,
+  onPick,
+}: {
+  friday: Friday;
+  isOneRow: boolean;
+  onPick: () => void;
+}) {
   const { open } = useOpenSheet();
   const { people } = useFamily();
   const { film } = friday;
@@ -70,18 +82,54 @@ function FridayBody({ friday, onPick }: { friday: Friday; onPick: () => void }) 
   }
   const by =
     friday.pickedBy === undefined ? undefined : people.find((p) => p.id === friday.pickedBy);
+  const poster = (
+    <UnstyledButton
+      w="100%"
+      aria-label={`Open ${film.title}`}
+      onClick={() => {
+        open(FILM, String(film.id));
+      }}
+    >
+      <FilmPoster id={film.id} title={film.title} version={film.posterVersion} />
+    </UnstyledButton>
+  );
+  if (isOneRow) {
+    return (
+      <Group gap="md" wrap="nowrap" align="stretch" flex={1} mih={0}>
+        {/* As tall as the row, as wide as a 2 to 3 poster of that height, and never
+        so wide that the words beside it lose room for Change the film. */}
+        <Box
+          h="100%"
+          maw="min(40%, calc(100% - var(--mantine-spacing-xl) * 9))"
+          miw={0}
+          style={{ aspectRatio: '2 / 3', flex: 'none' }}
+        >
+          {poster}
+        </Box>
+        <Stack gap="xs" justify="center" flex={1} miw={0}>
+          {/* A long title clamps to two lines; the film's sheet has it whole. */}
+          <UnstyledButton
+            ta="start"
+            onClick={() => {
+              open(FILM, String(film.id));
+            }}
+          >
+            <Title order={3} lineClamp={2} isWholeOnTap>
+              {film.title}
+            </Title>
+          </UnstyledButton>
+          <Text size="sm">{filmLine(film)}</Text>
+          <Box>
+            <Button onClick={onPick}>Change the film</Button>
+          </Box>
+        </Stack>
+      </Group>
+    );
+  }
   return (
     <Group gap="md" wrap="nowrap" align="stretch" flex={1}>
       <Box flex={{ base: '0 1 30%', xs: '0 1 42%' }} miw={0}>
-        <UnstyledButton
-          w="100%"
-          aria-label={`Open ${film.title}`}
-          onClick={() => {
-            open(FILM, String(film.id));
-          }}
-        >
-          <FilmPoster id={film.id} title={film.title} version={film.posterVersion} />
-        </UnstyledButton>
+        {poster}
       </Box>
       <Stack gap="sm" justify="center" flex={1} miw={0}>
         <Title order={2}>{film.title}</Title>

@@ -552,7 +552,7 @@ describe('at the bare wall', () => {
   it('asks for a parent first, then opens the form with its calendars and saves', async () => {
     const { asked, sent } = wall();
     await addEvent();
-    const gate = within(await screen.findByRole('dialog', { name: /A parent's PIN/ }));
+    const gate = within(await screen.findByRole('dialog', { name: "Parent's PIN" }));
     expect(screen.queryByRole('dialog', { name: 'Add event' })).toBeNull();
     expect(asked.feeds).toBe(0);
     for (const digit of '1234') await userEvent.click(gate.getByRole('button', { name: digit }));
@@ -567,10 +567,10 @@ describe('at the bare wall', () => {
   it('leaves no form and asks for no calendars when the pad is closed', async () => {
     const { asked } = wall();
     await addEvent();
-    await screen.findByRole('dialog', { name: /A parent's PIN/ });
+    await screen.findByRole('dialog', { name: "Parent's PIN" });
     await userEvent.keyboard('{Escape}');
     await waitFor(() => {
-      expect(screen.queryByRole('dialog', { name: /A parent's PIN/ })).toBeNull();
+      expect(screen.queryByRole('dialog', { name: "Parent's PIN" })).toBeNull();
     });
     expect(screen.queryByRole('dialog', { name: 'Add event' })).toBeNull();
     expect(asked.feeds).toBe(0);
