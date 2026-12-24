@@ -99,6 +99,16 @@ describe('CalendarPage', () => {
     expect(alerts.length).toBeGreaterThan(0);
   });
 
+  it('shows empty tiles, not stand-in events, when the calendar has none', async () => {
+    renderModule(calendarModule, {
+      at: '/calendar',
+      api: { 'GET /calendar/events': () => ({ events: [] }) },
+    });
+    expect(await screen.findByText('This month')).toBeVisible();
+    expect(screen.queryByText('Soccer practice')).not.toBeInTheDocument();
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
+
   it('narrows the day tile to the people a parent picks in its settings', async () => {
     renderModule(calendarModule, {
       at: '/calendar',

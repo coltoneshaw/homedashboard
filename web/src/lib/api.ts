@@ -168,6 +168,7 @@ async function send(
   path: string,
   body: unknown,
   isPersons: boolean,
+  willAsk: boolean,
 ): Promise<Response> {
   // Each request gets headers of its own, so a PIN goes with one request only.
   const request = (pin?: string) => {
@@ -184,12 +185,12 @@ async function send(
   };
   const attempt = () => request();
   let response = await attempt();
-  if (response.status === LOCKED) {
+  if (willAsk && response.status === LOCKED) {
     // Kid lock: ask for a parent's PIN and make the change again with it.
     const again = await throughLock(attempt);
     if (again.isOpen) response = again.value;
   }
-  if (canCarryParentPin(method, path) && (await isParentNeeded(response))) {
+  if (willAsk && canCarryParentPin(method, path) && (await isParentNeeded(response))) {
     // Only a parent may: ask for a parent's PIN and send this one write with it.
     response = await asParent(request, response);
   }
@@ -266,10 +267,14 @@ export function api<R extends Route>(
 /**
 `api` for a caller that has already checked what the route takes, and holds
 it as one value: `useChange`. Anything else calls `api`.
+
+`willAsk: false` is for a write nobody asked for, such as marking a log seen:
+a 423 or a `parent_needed` 403 is thrown as it is and never brings up a PIN pad.
 */
 export async function call<R extends Route>(
   route: R,
   input: RouteInput<R> | undefined,
+  options: { willAsk?: boolean } = {},
 ): Promise<Routes[R]['response']> {
   // A sign-out on its way: the screen is a bare wall and asks nothing else. A
   // screen sees this only after a touch found the server away (photos cover
@@ -277,7 +282,13 @@ export async function call<R extends Route>(
   if (!isOpenWhileLeaving(route)) throw new ApiError(0, 'The server cannot be reached.');
   const [method = 'GET', template = ''] = route.split(' ', 2);
   const sent: Sent = input ?? {};
-  const response = await send(method, urlOf(template, sent), sent.body, isActive(route));
+  const response = await send(
+    method,
+    urlOf(template, sent),
+    sent.body,
+    isActive(route),
+    options.willAsk ?? true,
+  );
   const answer: unknown = response.status === NO_CONTENT ? undefined : await response.json();
   return answer as Routes[R]['response'];
 }

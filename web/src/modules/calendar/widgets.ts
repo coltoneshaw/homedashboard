@@ -1,14 +1,7 @@
 import { defineSheet, defineWidget, fieldSettings, noSettings } from '@/shared/board';
 import { DAY, FULL, MONTH, TIMER, WEEK, WEEK_FULL } from './calendarBoardIds';
-import {
-  CalendarSheet,
-  DayPreview,
-  DayTile,
-  MonthPreview,
-  MonthTile,
-  WeekPreview,
-  WeekTile,
-} from './CalendarTiles';
+import { DayPreview, MonthPreview, WeekPreview } from './CalendarPreviews';
+import { CalendarSheet, DayTile, MonthTile, WeekTile } from './CalendarTiles';
 import { TimerPreview, TimerTile } from './TimerTile';
 import { WeekSheet } from './WeekSheet';
 import type { DaySettings } from './CalendarTiles';
