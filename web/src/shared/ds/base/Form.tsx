@@ -98,7 +98,7 @@ interface MomentField<Values> extends Shown<Values> {
   isPaired?: boolean;
 }
 
-interface ChoiceField<Values> extends Shown<Values> {
+interface ChoiceBase<Values> extends Shown<Values> {
   kind: 'select';
   key: KeysOf<Values, string>;
   label: string;
@@ -112,6 +112,9 @@ interface ChoiceField<Values> extends Shown<Values> {
   */
   description?: string;
   isDisabled?: boolean;
+}
+
+interface PickedChoice<Values> extends ChoiceBase<Values> {
   /**
   What can be picked. A function gives the options for the draft as it
   stands: a choice that depends on an earlier answer.
@@ -119,15 +122,23 @@ interface ChoiceField<Values> extends Shown<Values> {
   options:
     | readonly (string | { value: string; label: string })[]
     | ((draft: Values) => readonly (string | { value: string; label: string })[]);
+  isOpenEnded?: false;
+}
+
+interface OpenChoice<Values> extends ChoiceBase<Values> {
   /**
   The options are suggestions and any typed name can be held (pick Squat, or type "Landmine
   press"). A typed name is trimmed, kept to `maxLength`, and when it matches an option apart from
-  its case it becomes that option, so "squat" is Squat and not a second lift. Typed, the held
-  value is the name as a string.
+  its case it becomes that option, so "squat" is Squat and not a second lift. This is also done
+  when the form is sent, so Enter in the box sends the same. Typed, the held value is the name as
+  a string, so the options are plain names: a name with another label has no place here.
   */
-  isOpenEnded?: boolean;
+  isOpenEnded: true;
+  options: readonly string[] | ((draft: Values) => readonly string[]);
   maxLength?: number;
 }
+
+type ChoiceField<Values> = PickedChoice<Values> | OpenChoice<Values>;
 
 interface NumberField<Values> extends Shown<Values> {
   kind: 'number';
@@ -663,6 +674,37 @@ function DurationInput({ field, words, error, write, ariaLabel }: DurationInputP
       }}
     />
   );
+}
+
+/**
+A name typed into an open-ended choice, trimmed and, when it matches an option apart from its
+case, that option.
+*/
+function settledName(typed: string, names: readonly string[]): string {
+  const name = typed.trim();
+  return names.find((each) => each.toLowerCase() === name.toLowerCase()) ?? name;
+}
+
+/**
+The values as they are sent: an open-ended choice settled, in the form, in a group's rows and in
+a row's sets.
+*/
+function settledOf<Values>(fields: readonly FormField<Values>[], values: Values): Values {
+  let next = values;
+  for (const field of fields) {
+    const held: unknown = (values as Record<string, unknown>)[field.key];
+    if (typeof held === 'string' && field.kind === 'select' && field.isOpenEnded) {
+      const names = typeof field.options === 'function' ? field.options(values) : field.options;
+      next = { ...next, [field.key]: settledName(held, names) };
+    } else if ((field.kind === 'group' || field.kind === 'sets') && Array.isArray(held)) {
+      const inner = field.fields as readonly FormField<GroupRow>[];
+      next = {
+        ...next,
+        [field.key]: held.map((row: GroupRow) => settledOf(inner, row)),
+      };
+    }
+  }
+  return next;
 }
 
 /**
@@ -1388,7 +1430,7 @@ function FieldInput<Values>({
     case 'select': {
       const offered = typeof field.options === 'function' ? field.options(draft) : field.options;
       if (field.isOpenEnded) {
-        const names = offered.map((option) => (typeof option === 'string' ? option : option.value));
+        const names = typeof field.options === 'function' ? field.options(draft) : field.options;
         return (
           <Autocomplete
             {...(ariaLabel === undefined
@@ -1402,8 +1444,7 @@ function FieldInput<Values>({
             onChange={write}
             // Left, a typed name is trimmed and, matching an option but for its case, becomes it.
             onBlur={() => {
-              const typed = words.trim();
-              write(names.find((name) => name.toLowerCase() === typed.toLowerCase()) ?? typed);
+              write(settledName(words, names));
             }}
           />
         );
@@ -1720,7 +1761,7 @@ export function Form<Values>({
     }
     inFlight.current = true;
     try {
-      await onSubmit(value);
+      await onSubmit(settledOf(fields, value));
       setIsEdited(false);
     } catch {
       // The caller shows its own refusal; the form only lets go.

@@ -1,7 +1,7 @@
 import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, expectTypeOf, it, vi } from 'vitest';
 import { renderUi } from '@/test/renderUi';
 import { Form } from './Form';
 import type { FormField } from './Form';
@@ -80,12 +80,12 @@ const fields: readonly FormField<Workout>[] = [
   },
 ];
 
-function setup(lift: Partial<Lift>) {
+function setup(lift: Partial<Lift>, onSubmit: (sent: Workout) => void = vi.fn()) {
   const seen: Workout[] = [];
   function Sample() {
     const [draft, setDraft] = useState<Workout>({ lifts: [{ ...blank, ...lift }] });
     seen.push(draft);
-    return <Form fields={fields} value={draft} onChange={setDraft} onSubmit={vi.fn()} />;
+    return <Form fields={fields} value={draft} onChange={setDraft} onSubmit={onSubmit} />;
   }
   renderUi(<Sample />);
   return () => seen.at(-1)?.lifts[0];
@@ -196,5 +196,32 @@ describe('a choice that takes a new name', () => {
       'abcdefghijklmnopqrstuvwxyz',
     );
     expect(last()?.name).toBe('abcdefghijklmnopqrst');
+  });
+});
+
+describe('a choice that takes a new name, sent with Enter', () => {
+  it.each([
+    { name: 'a name with a space and another case', typed: 'squat ', sent: 'Squat' },
+    { name: 'a new name with spaces round it', typed: ' Landmine press ', sent: 'Landmine press' },
+  ])('sends $name settled, without leaving the box', async ({ typed, sent }) => {
+    const onSubmit = vi.fn();
+    setup({ sets: '3', reps: '5' }, onSubmit);
+    await userEvent.type(within(lift()).getByRole('combobox', { name: 'Lift' }), typed + '{Enter}');
+    expect(onSubmit).toHaveBeenCalledTimes(1);
+    const [[body]] = onSubmit.mock.calls as [[Workout]];
+    expect(body.lifts[0]?.name).toBe(sent);
+  });
+});
+
+describe('the options of an open-ended choice', () => {
+  it('are plain names: a name with another label is refused by the types', () => {
+    type Asked = FormField<Workout>;
+    expectTypeOf<{
+      kind: 'select';
+      key: 'lifts';
+      label: string;
+      isOpenEnded: true;
+      options: { value: string; label: string }[];
+    }>().not.toExtend<Asked>();
   });
 });

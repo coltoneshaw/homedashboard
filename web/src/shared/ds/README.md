@@ -294,7 +294,9 @@ In a group row `value` gets the row.
 **A choice that takes a new name** (`isOpenEnded: true` on a `select`, with
 `maxLength`): the options are suggestions and any typed name is held as a string.
 It is trimmed, kept to `maxLength`, and when it matches an option apart from its
-case it becomes that option ("squat" is Squat, not a second lift).
+case it becomes that option ("squat" is Squat, not a second lift). This is done again when
+the form is sent, so Enter in the box sends the same. The options are plain names (a
+`{ value, label }` pair is a type error: the held value is what is typed).
 
 `text` and `textarea` honor `isDisabled` as `secret` does (a screen reader says
 disabled, and typing changes nothing), and `textarea` honors `maxLength`.
