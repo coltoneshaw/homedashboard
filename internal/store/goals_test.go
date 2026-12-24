@@ -70,4 +70,20 @@ func init() {
 			SELECT e.goal_id, e.track_id, e.on_date, 1000, $1, e.id, $1, $1
 			FROM goal_entries e WHERE e.origin = 'source'`, at)
 	})
+	// 00091_goal_skips.sql: a parent's skip of one week for one person, one
+	// for everyone, and a paused gap, so the Down runs with every kind.
+	registerRoundTrip("91_goal_skips", func(ctx context.Context, t *testing.T, db *store.DB) {
+		t.Helper()
+		at := foundationAt
+		foundationExec(ctx, t, db, `
+			INSERT INTO goal_skips (goal_id, person_id, from_on, to_on, kind, reason, created_by_id, created_at)
+			SELECT g.id, p.id, '2026-12-14', '2026-12-20', 'skip', 'Sick', p.id, $1
+			FROM goals g, people p WHERE g.title = 'Round trip fed' ORDER BY p.id LIMIT 1`, at)
+		foundationExec(ctx, t, db, `
+			INSERT INTO goal_skips (goal_id, from_on, to_on, created_at)
+			SELECT g.id, '2026-12-21', '2026-12-27', $1 FROM goals g WHERE g.title = 'Round trip fed'`, at)
+		foundationExec(ctx, t, db, `
+			INSERT INTO goal_skips (goal_id, from_on, to_on, kind, created_at)
+			SELECT g.id, '2026-12-28', '2026-12-30', 'paused', $1 FROM goals g WHERE g.title = 'Round trip fed'`, at)
+	})
 }
