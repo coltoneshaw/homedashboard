@@ -108,7 +108,7 @@ Touch wake is also panel-specific. Some panels wake on a touch by themselves, so
 - **Keep it awake while charging.** (Menu names differ by Android version: check yours.) In Developer options, turn on "Stay awake" (the screen never sleeps while charging). Developer options is hidden until you enable it in the tablet's settings. Turn this on only for a wall that stays on a charger.
 - **Lock it to one app.** Android's own screen pinning (Settings, Security, "App pinning" or "Pin app", the name varies) holds the screen on the browser until a gesture and the screen lock. A kiosk browser app does the same with more control. For example, Chrome with screen pinning is enough to start. Kiosk apps differ in price and features: read what they offer first.
 - **Bars.** The wall ships no web app manifest, so a home screen icon is not known to open it without the browser's bars. Do not count on it. Screen pinning is what holds the screen on the page.
-- **Sound.** Android Chrome plays sound only after a touch on the page, and a flag cannot be set on a tablet without a computer attached. Touch the screen once after each reload. A kiosk app may offer a setting that allows autoplay: check its options.
+- **Sound.** Touch the screen once after each reload: the wall unlocks its sound only on a tap, whatever the browser or a kiosk app allows. A flag cannot be set on a tablet without a computer attached, and a kiosk app's own autoplay setting does not change this yet.
 - **Cookies.** Do not use a private tab. Do not turn on "clear data on exit".
 
 ### An old iPad
@@ -119,7 +119,7 @@ Menu names differ by iPadOS and iOS version: check yours.
 - **Lock it to Safari.** Settings, Accessibility, Guided Access. Turn it on, open the wall in Safari, triple-click the side or home button, and Start. Set a passcode so a visitor cannot leave.
 - **Bars.** The wall ships no web app manifest and no iOS web app tags, so expect Safari's bars to stay (not tested; it depends on the version). Guided Access is what holds the screen on the page.
 - **What Safari will not do:**
-  - Play sound before a touch. There is no flag, and Guided Access does not change that. After every reload the wall is silent until someone touches it.
+  - Play sound before a touch. There is no flag, and Guided Access does not change that. After every reload the wall is silent until someone touches it (the same tap the wall asks for in every browser, section 4).
   - Run a kiosk flag, or restart itself when it dies.
   - Keep a long-running page forever: Safari may drop it in the background and reload it.
 - An iPad too old for the current iOS may not draw the wall at all (section 1).
@@ -133,7 +133,7 @@ The wall plays its chimes through the browser (the Web Audio API), so the screen
 - **A Linux kiosk (a Pi or any board).** A sound server must be running for the user the browser runs as, with the output you want as its default: the screen's HDMI audio or a speaker. Current Raspberry Pi OS runs PipeWire (`wpctl status` lists the outputs and marks the default). A system with PulseAudio shows the same with `pactl info`. Test it as that user, in the desktop session: `speaker-test -c 2 -t wav -l 1` (from the `alsa-utils` package) says "Front Left" and "Front Right" through the speakers. If you hear nothing, fix that first: no setting in the wall helps a screen that has no sound.
 - **An iPad or an Android tablet.** Nothing to set up. Turn the volume up, and on an iPad check that it is not muted in Control Center.
 
-**One tap after each load.** The wall unlocks its sound only when someone taps or presses a key on the page, whatever the browser would allow, so every browser needs one tap after each load, and no chime plays before it. The Chromium flag `--autoplay-policy=no-user-gesture-required` lets the browser play without a touch, and it is in the launch line in section 2 with the other flags, but the wall does not use that yet: it still shows the chip and waits for the tap. Safari has no such setting. Android Chrome and a kiosk app need the tap too, unless the app has a setting that allows autoplay: check its options.
+**One tap after each load.** The wall unlocks its sound only when someone taps or presses a key on the page, whatever the browser would allow, so every browser needs one tap after each load, and no chime plays before it. The Chromium flag `--autoplay-policy=no-user-gesture-required` lets the browser play without a touch, and it is in the launch line in section 2 with the other flags, but the wall does not use that yet: it still shows the chip and waits for the tap. Safari has no such setting. Android Chrome and a kiosk app need the tap too, whatever autoplay setting they offer.
 
 **The chip.** Until that tap, the wall shows a chip, "Tap anywhere to turn on sound". Only a wide desktop window shows the words; on anything narrower it is the speaker icon alone. It means no sound will play yet. One tap anywhere on the page clears it, and sound works until the next reload.
 
