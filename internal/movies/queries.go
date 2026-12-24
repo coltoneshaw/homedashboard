@@ -348,9 +348,13 @@ WHERE m.tmdb_key = ANY($1::bigint[])`, ids)
 // inside it. answered are the films a parent answered after the read the
 // films come from began: their rows are kept as they are now, not replaced
 // by that older read.
-func swapMirror(ctx context.Context, db *store.DB, films []mirrored, unread []unreadFilm, homeRead bool, at time.Time, answered []int64) (changed bool, err error) {
+func swapMirror(ctx context.Context, db *store.DB, films []mirrored, unread []unreadFilm, homeRead bool, at, began time.Time) (changed bool, err error) {
 	err = db.InTx(ctx, func(tx store.Tx) error {
 		var err error
+		answered, err := answeredSince(ctx, tx, began)
+		if err != nil {
+			return err
+		}
 		if films, err = keepAnswered(ctx, tx, films, answered); err != nil {
 			return err
 		}
@@ -363,6 +367,23 @@ func swapMirror(ctx context.Context, db *store.DB, films []mirrored, unread []un
 		return nil
 	})
 	return changed, err
+}
+
+// answeredSince lists the films answered at or after the time a Sync began
+// reading Seerr, and forgets the notes older than it: every Sync that is
+// still reading began later than those. The answer's time comes from the copy
+// that took it, so copies should keep the same time; a skew of a second can
+// only keep a row the Sync would have written the same.
+func answeredSince(ctx context.Context, q store.Querier, began time.Time) ([]int64, error) {
+	ids, err := store.QueryAll(ctx, q, "list movies answered since a Sync began", store.Value[int64],
+		`SELECT tmdb_key FROM movie_answered WHERE answered_at >= $1`, began)
+	if err != nil {
+		return nil, fmt.Errorf("movies: read the answers made during a Sync: %w", err)
+	}
+	if err := store.Exec(ctx, q, "forget old movie answers", `DELETE FROM movie_answered WHERE answered_at < $1`, began.Add(-time.Hour)); err != nil {
+		return nil, fmt.Errorf("movies: forget old answers: %w", err)
+	}
+	return ids, nil
 }
 
 // keepAnswered puts the rows of films answered since the read in place of

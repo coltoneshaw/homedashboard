@@ -437,3 +437,55 @@ func TestAnInactivePersonIsNeverNamedAsWhoAsked(t *testing.T) {
 		t.Errorf("an inactive person is named: %d", *got.AskedBy)
 	}
 }
+
+// Two parents on two copies of the server answer one film at the same moment:
+// one call reaches Seerr, and both are told the film is answered.
+func TestTwoCopiesAnswerOneFilmWithOneCall(t *testing.T) {
+	t.Parallel()
+	env, seer := waitingAsk(t)
+	twin := env.Twin(t)
+	clients := []*apitest.Client{env.AsParentWithPIN(t), twin.AsParentWithPIN(t)}
+	got := make([]wire.FilmDetail, len(clients))
+	var wg sync.WaitGroup
+	for i, c := range clients {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			resp := answer(t, c, askable, "yes")
+			apitest.WantStatus(t, resp, http.StatusOK)
+			got[i] = apitest.Decode[wire.FilmDetail](t, resp)
+		}()
+	}
+	wg.Wait()
+	if n := seer.count("answer"); n != 1 {
+		t.Errorf("%d answers made to Seerr", n)
+	}
+	for i, g := range got {
+		if g.State != "coming" {
+			t.Errorf("copy %d says %q", i, g.State)
+		}
+	}
+}
+
+// An answer leaves a note of its time on the film, for a Sync that began
+// before it; and a Sync that began after the answer's hour has passed
+// forgets it.
+func TestAnAnswerLeavesANoteThatASyncLaterForgets(t *testing.T) {
+	t.Parallel()
+	env, _ := waitingAsk(t)
+	answered(t, env.AsParentWithPIN(t), askable, "yes")
+	notes := func() int {
+		n, err := store.QueryOne(t.Context(), env.DB, "count answer notes", store.Value[int], `SELECT count(*) FROM movie_answered`)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return n
+	}
+	if n := notes(); n != 1 {
+		t.Fatalf("%d notes after an answer", n)
+	}
+	syncSeerr(t, env)
+	if n := notes(); n != 1 {
+		t.Errorf("%d notes after a Sync that began at once (the answer may be newer than its read)", n)
+	}
+}

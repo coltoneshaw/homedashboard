@@ -6,7 +6,7 @@ import (
 	"fmt"
 	"net/http"
 	"strconv"
-	"sync"
+	"time"
 
 	"github.com/danielgtaylor/huma/v2"
 
@@ -23,89 +23,40 @@ const (
 	sentenceAnswerRefused = "Seerr would not take the answer. A parent checks the connection in Admin."
 )
 
-// answers is the one call to Seerr a film's yes or no may be at a time. Two
-// parents answering together, or a second tap, wait for the first and then
-// find the film already answered. An entry lives only while someone holds or
-// waits for it, so the map never grows past the answers in flight.
-type answers struct {
-	mu    sync.Mutex
-	films map[int64]*answering
-}
+// answerLockKey is the advisory lock namespace of a film's answer: with the
+// film's id it is one lock across every copy of the server on the database.
+// answerFor bounds a film's turn and its call to Seerr together.
+const answerFor = 20 * time.Second
 
-type answering struct {
-	hold sync.Mutex
-	refs int
-}
+const sentenceAnswerBusy = "Another answer for this film is still going. Try again in a moment."
 
-// lock waits for the film's turn and returns what gives it back.
-func (a *answers) lock(film int64) (unlock func()) {
-	a.mu.Lock()
-	if a.films == nil {
-		a.films = map[int64]*answering{}
-	}
-	f := a.films[film]
-	if f == nil {
-		f = &answering{}
-		a.films[film] = f
-	}
-	f.refs++
-	a.mu.Unlock()
-	f.hold.Lock()
-	return func() {
-		f.hold.Unlock()
-		a.mu.Lock()
-		defer a.mu.Unlock()
-		f.refs--
-		if f.refs == 0 {
-			delete(a.films, film)
+const answerLockKey = "movies.answer"
+
+// answering holds the film's turn for the length of fn: one call to Seerr per
+// film at a time, on any copy. Two parents answering together, or a second
+// tap, wait for the first and then find the film already answered. The lock
+// is transaction-scoped on a connection of its own, so fn's queries run on
+// the pool as usual and a crash of this copy lets go of it.
+//
+// The turn and the call to Seerr share one bound, answerFor. If the first
+// answer is slow and a second tap waits out the bound, the second tap is told
+// to try again (a refusal, nothing changed); the first, when its own bound
+// ends, rolls back and lets go of the lock, so a film is never stuck: the
+// lock lives only as long as the transaction that holds it.
+func (s *Service) answering(ctx context.Context, film int64, fn func(context.Context) error) error {
+	ctx, cancel := context.WithTimeout(ctx, answerFor)
+	defer cancel()
+	err := s.deps.DB.InTx(ctx, func(tx store.Tx) error {
+		if err := store.Exec(ctx, tx, "lock a film's answer",
+			`SELECT pg_advisory_xact_lock(hashtext($1), $2::int)`, answerLockKey, film); err != nil {
+			return fmt.Errorf("movies: lock the answer of film %d: %w", film, err)
 		}
+		return fn(ctx)
+	})
+	if errors.Is(err, context.DeadlineExceeded) && ctx.Err() != nil {
+		return kit.Refuse(sentenceAnswerBusy)
 	}
-}
-
-// mirrorGuard orders a film's answer against the Sync's swap of the mirror.
-// Both write under mu. gen counts answers, and byFilm is the gen of each
-// film's last one, so a Sync that began reading Seerr at an earlier gen knows
-// which rows it must not put back.
-type mirrorGuard struct {
-	mu     sync.Mutex
-	gen    int64
-	byFilm map[int64]int64
-}
-
-// answered notes a film as answered now. Call it holding mu.
-func (g *mirrorGuard) answered(film int64) {
-	g.gen++
-	if g.byFilm == nil {
-		g.byFilm = map[int64]int64{}
-	}
-	g.byFilm[film] = g.gen
-}
-
-// began is the gen to remember before a Sync reads Seerr.
-func (g *mirrorGuard) began() int64 {
-	g.mu.Lock()
-	defer g.mu.Unlock()
-	return g.gen
-}
-
-// since lists the films answered after gen. Call it holding mu.
-func (g *mirrorGuard) since(gen int64) []int64 {
-	var ids []int64
-	for film, at := range g.byFilm {
-		if at > gen {
-			ids = append(ids, film)
-		}
-	}
-	return ids
-}
-
-// forget drops what a swap that began at gen has covered. Call it holding mu.
-func (g *mirrorGuard) forget(gen int64) {
-	for film, at := range g.byFilm {
-		if at <= gen {
-			delete(g.byFilm, film)
-		}
-	}
+	return err
 }
 
 func registerAnswer(s *Service, api huma.API) {
@@ -142,11 +93,22 @@ func (s *Service) answer(ctx context.Context, id int64, verb string) (*askOutput
 	if err != nil {
 		return nil, kit.Fail(ctx, s.deps.Log, err)
 	}
-	// One at a time per film. What follows reads the film again, so the
-	// second of two answers finds the first's.
-	defer s.answered.lock(id)()
+	// One at a time per film, on every copy. What follows reads the film
+	// again, so the second of two answers finds the first's.
+	var out *askOutput
+	err = s.answering(ctx, id, func(ctx context.Context) (err error) {
+		out, err = s.answerLocked(ctx, f, verb)
+		return err
+	})
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
 
-	f, err = s.statedOne(ctx, f)
+// answerLocked is answer while it holds the film's turn.
+func (s *Service) answerLocked(ctx context.Context, f Film, verb string) (*askOutput, error) {
+	f, err := s.statedOne(ctx, f)
 	if err != nil {
 		return nil, kit.Fail(ctx, s.deps.Log, err)
 	}
@@ -191,30 +153,30 @@ func (s *Service) answer(ctx context.Context, id int64, verb string) (*askOutput
 }
 
 // keepAnswer writes what Seerr said of a film's request, or drops the row
-// when the request is gone. It holds the mirror lock and notes the film as
-// answered, so that a Sync that read Seerr before this cannot write its older
-// read over it (see swapMirror). The lock is held for one statement and
-// nothing else is taken or called inside it, so it cannot deadlock, and a
-// Sync's swap, the only other holder, is one transaction: neither waits long.
+// when the request is gone, and notes the time on the film in movie_answered,
+// in one transaction. A Sync that began reading Seerr before that time cannot
+// write its older read over the answer (see swapMirror).
 func (s *Service) keepAnswer(ctx context.Context, film, request int64, state, status string, gone bool) error {
 	if !gone && state == "" {
 		return nil
 	}
-	s.mirror.mu.Lock()
-	defer s.mirror.mu.Unlock()
-	var err error
-	if gone {
-		err = store.Exec(ctx, s.deps.DB, "drop answered movie request",
-			`DELETE FROM movie_seerr_films WHERE tmdb_key = $1 AND seerr_request = $2`, film, request)
-	} else {
-		err = store.Exec(ctx, s.deps.DB, "keep answered movie request",
-			`UPDATE movie_seerr_films SET state = $3, seerr_status = $4 WHERE tmdb_key = $1 AND seerr_request = $2`,
-			film, request, state, status)
-	}
-	if err == nil {
-		s.mirror.answered(film)
-	}
-	return err
+	return s.deps.DB.InTx(ctx, func(tx store.Tx) error {
+		var err error
+		if gone {
+			err = store.Exec(ctx, tx, "drop answered movie request",
+				`DELETE FROM movie_seerr_films WHERE tmdb_key = $1 AND seerr_request = $2`, film, request)
+		} else {
+			err = store.Exec(ctx, tx, "keep answered movie request",
+				`UPDATE movie_seerr_films SET state = $3, seerr_status = $4 WHERE tmdb_key = $1 AND seerr_request = $2`,
+				film, request, state, status)
+		}
+		if err != nil {
+			return err
+		}
+		return store.Exec(ctx, tx, "note when a movie was answered",
+			`INSERT INTO movie_answered (tmdb_key, answered_at) VALUES ($1, $2)
+			 ON CONFLICT (tmdb_key) DO UPDATE SET answered_at = EXCLUDED.answered_at`, film, tx.Now())
+	})
 }
 
 // statedOne is stated for one film.

@@ -272,7 +272,7 @@ func (s *Service) readAvailable(ctx context.Context, conn *outside.Conn, root st
 func (s *Service) pullMirror(ctx context.Context, conn *outside.Conn, root string, now time.Time) (home.SyncReport, error) {
 	// Before the first read: an answer made after this is newer than what the
 	// swap below holds.
-	began := s.mirror.began()
+	began := s.deps.Clock.Now()
 	reqs, asked, err := s.readRequests(ctx, conn, root)
 	if err != nil {
 		return home.SyncReport{}, err
@@ -548,12 +548,7 @@ func (s *Service) pullMirror(ctx context.Context, conn *outside.Conn, root strin
 			}
 		}
 	}
-	s.mirror.mu.Lock()
-	changed, err := swapMirror(ctx, s.deps.DB, sets, unread, homeDue, now, s.mirror.since(began))
-	if err == nil {
-		s.mirror.forget(began)
-	}
-	s.mirror.mu.Unlock()
+	changed, err := swapMirror(ctx, s.deps.DB, sets, unread, homeDue, now, began)
 	if err != nil {
 		return home.SyncReport{}, fmt.Errorf("movies: keep the mirror: %w", err)
 	}
