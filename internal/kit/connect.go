@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"strings"
+	"time"
 
 	"github.com/coltoneshaw/homedashboard/internal/home"
 	"github.com/coltoneshaw/homedashboard/internal/outside"
@@ -201,4 +202,40 @@ func connections(ctx context.Context, d home.Deps, key string) ([]*outside.Conn,
 		conns = append(conns, base.As(accounts[i].ID, accounts[i].PersonID, accessFor(d, &integration, base, accounts[i].ID)))
 	}
 	return conns, nil
+}
+
+// changedWithin is how long a module's watcher has to hear of a change: a
+// slow module does not hold the parent's save.
+const changedWithin = 2 * time.Second
+
+// Changed tells the module that declares an integration that a parent changed
+// it: a setting, a key, a connection made or taken away. Call it after the
+// change is kept, never inside its transaction, so a rollback cannot leave a
+// module told of a change that did not happen. Only the services of the
+// declaring module that implement home.IntegrationWatcher are called, whether
+// or not the module is switched on, each with the request's context and its
+// own short deadline, and with the key and nothing else. A watcher that
+// panics, or that is too slow, is logged and ignored.
+func Changed(ctx context.Context, d home.Deps, key string) {
+	integration, ok := IntegrationOf(d, key)
+	if !ok || integration.Module == "" {
+		return
+	}
+	for i := range d.Src.Watchers {
+		w := d.Src.Watchers[i]
+		if w.Module == integration.Module {
+			tell(ctx, d, w, key)
+		}
+	}
+}
+
+func tell(ctx context.Context, d home.Deps, w home.ModuleWatcher, key string) {
+	defer func() {
+		if recover() != nil {
+			Log(ctx, d.Log).ErrorContext(ctx, "an integration watcher failed unexpectedly", "module", w.Module, "integration", key)
+		}
+	}()
+	ctx, cancel := context.WithTimeout(ctx, changedWithin)
+	defer cancel()
+	w.Watcher.IntegrationChanged(ctx, key)
 }

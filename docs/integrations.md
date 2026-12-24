@@ -103,6 +103,19 @@ err = conn.JSON(ctx, outside.Call{
 
 No module imports `net/http` to make a call, reads `os.Getenv`, or builds its own client.
 
+### Hearing that it changed: `IntegrationWatcher`
+
+A module that keeps something of the connection in memory (a picture, a session, a token it traded) lets go of it when a parent changes the integration. It implements `home.IntegrationWatcher` on the service that declares it:
+
+```go
+func (s *Service) IntegrationChanged(ctx context.Context, key string) { s.forget() }
+```
+
+- The platform calls it after a parent's change is kept, never inside the transaction: a setting saved (`PUT /integrations/{key}`), a key typed or cleared (`PUT` and `DELETE /integrations/{key}/secrets/{name}`), an OAuth connection made (`kit.Authorized`) or taken away (`kit.Disconnect`). All through `kit.Changed`. The sync's own status change (an integration that stopped answering) is not one: it is not something a parent did.
+- Only the services of the module that declares the integration are called, never every module. It is called whether the module is switched on or off (a disconnect must be heard either way), which is why the interface is not behind the module gate.
+- It is told the key and nothing else: no setting and no secret. Read what you need through `kit.Connect`.
+- It runs with the request's context and its own deadline of 2 seconds, so a slow module does not hold the parent's save. An error cannot be returned; a panic is logged and ignored. The change stands either way.
+
 ## 4. Reading one on a timer: `Sync`
 
 Most integrations pull on a timer. The module declares the work and the pace; the platform does everything around it.

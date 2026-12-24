@@ -77,6 +77,10 @@ type Sources struct {
 	// Integrations are the outside systems the modules declared, each with
 	// the id of its module.
 	Integrations []Integration
+	// Watchers are the services that want to hear when an integration of
+	// their module changes, each with the id of its module. They are not
+	// behind the module's switch.
+	Watchers []ModuleWatcher
 	// GoalOffers are the things modules offer as goals, each with the id of
 	// its module.
 	GoalOffers []GoalOffer

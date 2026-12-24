@@ -150,6 +150,7 @@ func Authorized(ctx context.Context, d home.Deps, key, state, browser, code stri
 		}
 	}
 	d.Outside.HoldAccess(account.ID, token.Access, d.Clock.Now().Add(token.Lasts-accessMargin))
+	Changed(ctx, d, key)
 	d.Bus.Publish(ctx, events.Event{Type: "integration.changed", Topics: []string{integrationsTopic}})
 	return nil
 }
@@ -170,6 +171,7 @@ func Disconnect(ctx context.Context, d home.Deps, key string, personID int64) er
 		// What the module shows from that person's account is stale.
 		topics = append(topics, integration.Module)
 	}
+	Changed(ctx, d, key)
 	d.Bus.Publish(ctx, events.Event{Type: "integration.changed", Topics: topics})
 	return nil
 }
