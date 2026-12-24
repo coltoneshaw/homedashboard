@@ -1,6 +1,5 @@
 /* A goal's row: the whole row is the tap target. */
 .row {
-  composes: tall from '../../shared/ds/internal/press.module.css';
   display: block;
   width: 100%;
   text-align: start;

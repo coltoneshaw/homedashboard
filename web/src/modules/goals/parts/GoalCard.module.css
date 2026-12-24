@@ -1,8 +1,4 @@
 /* The title is the button; its hit area is stretched over the whole tile. */
-.open {
-  composes: press from '../../../shared/ds/internal/press.module.css';
-}
-
 .open::after {
   position: absolute;
   inset: 0;
