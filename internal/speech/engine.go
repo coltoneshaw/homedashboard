@@ -42,10 +42,11 @@ func (piper) speak(ctx context.Context, conn *outside.Conn, text string) ([]byte
 	if err != nil {
 		return nil, fmt.Errorf("speech: synthesize: %w", err)
 	}
-	if !isSpeechWAV(data) {
+	clean, ok := cleanWAV(data)
+	if !ok {
 		return nil, errBadAudio
 	}
-	return data, nil
+	return clean, nil
 }
 
 func (piper) health(ctx context.Context, conn *outside.Conn) error {

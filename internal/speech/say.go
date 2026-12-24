@@ -48,7 +48,8 @@ func (s *Service) Routes(api huma.API) {
 			"429 `speech_busy` (six a minute for a screen, two at once) with `Retry-After`. 503 `speech_down` when the service does "+
 			"not answer. 422 for text that is empty once cleaned or over 160 characters. The sentence, a hash of it and the audio are "+
 			"never logged or stored; the server keeps the last 64 answers in memory for a day."))
-	// Bytes, not JSON: an <audio> element plays what comes.
+	// Bytes, not JSON: the page decodes them with Web Audio, so there is no
+	// address for an element to link to.
 	op.Responses = map[string]*huma.Response{
 		"200": {Description: "The sentence, spoken", Content: map[string]*huma.MediaType{
 			contentType: {Schema: &huma.Schema{Type: "string", Format: "binary"}},

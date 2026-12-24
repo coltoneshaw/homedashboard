@@ -22,7 +22,8 @@ const (
 	pitch   = 440.0
 )
 
-// WAV is the audio the stand-in answers: a short quiet note, a valid file.
+// WAV is the audio the stand-in answers: a short quiet note, a plain complete
+// RIFF file of 16-bit mono PCM with a 44-byte header and right lengths.
 func WAV() []byte {
 	const n = samples
 	var b bytes.Buffer
@@ -49,6 +50,9 @@ type Mock struct {
 	mu      sync.Mutex
 	failing bool
 	spoken  int
+	// streamed makes the answer's header say the lengths a streaming engine
+	// does: unknown.
+	streamed bool
 }
 
 // New builds the stand-in as a handler, for cmd/mock. now is unused.
@@ -77,7 +81,12 @@ func NewMock() *Mock {
 		m.spoken++
 		m.mu.Unlock()
 		w.Header().Set("Content-Type", "audio/wav")
-		_, _ = w.Write(WAV())
+		out := WAV()
+		if m.isStreamed() {
+			binary.LittleEndian.PutUint32(out[4:], 0xFFFFFFFF)
+			binary.LittleEndian.PutUint32(out[40:], 0xFFFFFFFF)
+		}
+		_, _ = w.Write(out)
 	})
 	return m
 }
@@ -90,6 +99,20 @@ func (m *Mock) SetDown(down bool) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	m.failing = down
+}
+
+// SetStreamed makes the audio's header carry the unknown lengths a streaming
+// engine writes, to hold that the server answers a file with the right ones.
+func (m *Mock) SetStreamed(streamed bool) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	m.streamed = streamed
+}
+
+func (m *Mock) isStreamed() bool {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	return m.streamed
 }
 
 // Spoken is how many sentences it has made audio for.

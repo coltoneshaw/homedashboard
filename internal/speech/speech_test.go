@@ -2,6 +2,7 @@ package speech_test
 
 import (
 	"bytes"
+	"encoding/binary"
 	"encoding/json"
 	"io"
 	"log/slog"
@@ -132,6 +133,27 @@ func TestReadingAloudStartsOffAndAnswersAudioOnceSwitchedOn(t *testing.T) {
 
 	h.switchOn(t, false)
 	apitest.WantStatus(t, sayText(t, wall, said), http.StatusNotFound)
+}
+
+// TestAStreamingEnginesFileIsAnsweredWithRightLengths holds what the page's
+// decoder needs: whatever length the engine's header claims, the answer is a
+// complete file whose lengths are its own.
+func TestAStreamingEnginesFileIsAnsweredWithRightLengths(t *testing.T) {
+	t.Parallel()
+	h := newHouse(t)
+	h.mock.SetStreamed(true)
+	resp := sayText(t, h.env.AsDevice(t), said)
+	apitest.WantStatus(t, resp, http.StatusOK)
+	body, err := io.ReadAll(resp.Body)
+	if err != nil || !bytes.Equal(body, mockspeech.WAV()) {
+		t.Fatalf("the answer is not the plain file: %d bytes, %v", len(body), err)
+	}
+	if got := binary.LittleEndian.Uint32(body[4:]); int(got) != len(body)-8 {
+		t.Errorf("RIFF length %d in a file of %d", got, len(body))
+	}
+	if got := binary.LittleEndian.Uint32(body[40:]); int(got) != len(body)-44 {
+		t.Errorf("data length %d in a file of %d", got, len(body))
+	}
 }
 
 func TestWhoMayAskAndWhatIsAsked(t *testing.T) {

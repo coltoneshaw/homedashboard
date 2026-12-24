@@ -9,35 +9,94 @@ import (
 	mockspeech "github.com/coltoneshaw/homedashboard/internal/mock/speech"
 )
 
+// header is a WAV file's fields as a strict reader (a browser's decoder) takes
+// them: it fails when a length is not the file's.
+type header struct {
+	rate, bytes int
+}
+
+func parseHeader(t *testing.T, b []byte) header {
+	t.Helper()
+	if len(b) < 44 || string(b[0:4]) != "RIFF" || string(b[8:16]) != "WAVEfmt " || string(b[36:40]) != "data" {
+		t.Fatalf("not a plain 44-byte-header WAV: % x", b[:min(len(b), 44)])
+	}
+	le32, le16 := binary.LittleEndian.Uint32, binary.LittleEndian.Uint16
+	rate, size := int(le32(b[24:])), int(le32(b[40:]))
+	if int(le32(b[4:])) != len(b)-8 || size != len(b)-44 || size == 0 || size%2 != 0 {
+		t.Errorf("lengths: RIFF %d and data %d in a file of %d", le32(b[4:]), size, len(b))
+	}
+	if le32(b[16:]) != 16 || le16(b[20:]) != 1 || le16(b[22:]) != 1 || le16(b[34:]) != 16 ||
+		int(le32(b[28:])) != rate*2 || le16(b[32:]) != 2 {
+		t.Errorf("format: % x", b[16:36])
+	}
+	return header{rate: rate, bytes: size}
+}
+
 func TestWhatIsAWAVTheRouteMayAnswer(t *testing.T) {
 	t.Parallel()
 	good := mockspeech.WAV()
-	with := func(edit func([]byte)) []byte {
-		b := append([]byte(nil), good...)
-		edit(b)
-		return b
+	with := func(edit func([]byte) []byte) []byte { return edit(append([]byte(nil), good...)) }
+	put32 := func(at int, v uint32) func([]byte) []byte {
+		return func(b []byte) []byte { binary.LittleEndian.PutUint32(b[at:], v); return b }
 	}
+	put16 := func(at int, v uint16) func([]byte) []byte {
+		return func(b []byte) []byte { binary.LittleEndian.PutUint16(b[at:], v); return b }
+	}
+	samples := len(good) - 44
 	for _, tc := range []struct {
-		name string
-		data []byte
-		want bool
+		name  string
+		data  []byte
+		bytes int // the samples answered; 0 refuses
 	}{
-		{"the stand-in's", good, true},
-		{"empty", nil, false},
-		{"not a WAV", []byte(strings.Repeat("x", 100)), false},
-		{"stereo", with(func(b []byte) { binary.LittleEndian.PutUint16(b[22:], 2) }), false},
-		{"8 bit", with(func(b []byte) { binary.LittleEndian.PutUint16(b[34:], 8) }), false},
-		{"float, not PCM", with(func(b []byte) { binary.LittleEndian.PutUint16(b[20:], 3) }), false},
-		{"no samples", good[:44], false},
-		{"cut before the data", good[:40], false},
-		{"a streamed size", with(func(b []byte) { binary.LittleEndian.PutUint32(b[40:], 0xFFFFFFFF) }), true},
+		{"the stand-in's", good, samples},
+		{"a streamed length of 0xFFFFFFFF", with(put32(40, 0xFFFFFFFF)), samples},
+		{"a streamed length of zero", with(put32(40, 0)), samples},
+		{"a streamed RIFF length too", with(func(b []byte) []byte { put32(4, 0xFFFFFFFF)(b); return put32(40, 0xFFFFFFFF)(b) }), samples},
+		{"a data length past the end", with(put32(40, uint32(samples+1000))), samples},
+		{"a data length short of the end", with(put32(40, uint32(samples-100))), samples - 100},
+		{"a chunk of notes after the data", with(func(b []byte) []byte {
+			put32(40, uint32(samples))(b)
+			return append(b, []byte("LIST\x04\x00\x00\x00abcd")...)
+		}), samples},
+		{"a chunk of notes before the data", with(func(b []byte) []byte {
+			out := append([]byte(nil), b[:36]...)
+			out = append(out, []byte("LIST\x04\x00\x00\x00abcd")...)
+			return append(out, b[36:]...)
+		}), samples},
+		{"an odd last byte", with(func(b []byte) []byte { return append(put32(40, 0)(b), 7) }), samples},
+		{"a longer fmt chunk", with(func(b []byte) []byte {
+			out := append([]byte(nil), b[:36]...)
+			binary.LittleEndian.PutUint32(out[16:], 18)
+			out = append(out[:36], 0, 0)
+			return append(out, b[36:]...)
+		}), samples},
+		{"another standard rate", with(put32(24, 16000)), samples},
+		{"empty", nil, 0},
+		{"not a WAV", []byte(strings.Repeat("x", 100)), 0},
+		{"stereo", with(put16(22, 2)), 0},
+		{"8 bit", with(put16(34, 8)), 0},
+		{"float, not PCM", with(put16(20, 3)), 0},
+		{"a rate no decoder is sure of", with(put32(24, 12345)), 0},
+		{"no samples", good[:44], 0},
+		{"cut before the data", good[:40], 0},
+		{"cut inside the fmt chunk", good[:30], 0},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
-			if got := isSpeechWAV(tc.data); got != tc.want {
-				t.Errorf("isSpeechWAV = %v, want %v", got, tc.want)
+			got, ok := cleanWAV(tc.data)
+			if ok != (tc.bytes > 0) {
+				t.Fatalf("cleanWAV ok = %v, want %v", ok, tc.bytes > 0)
+			}
+			if !ok {
+				return
+			}
+			if h := parseHeader(t, got); h.bytes != tc.bytes {
+				t.Errorf("answered %d bytes of samples, want %d", h.bytes, tc.bytes)
 			}
 		})
+	}
+	if h := parseHeader(t, good); h.rate != 22050 || h.bytes != samples {
+		t.Errorf("the stand-in's own file: %+v", h)
 	}
 }
 

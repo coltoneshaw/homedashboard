@@ -1,6 +1,7 @@
 // Package speech is Read to me: the server turns a sentence a screen shows
-// into audio, because the wall's browser has no voices. The page plays what
-// POST /speech/say answers through the wall's own speakers.
+// into audio, because the wall's browser has no voices. The page decodes what
+// POST /speech/say answers (Web Audio, so the policy needs no media source)
+// and plays it through the wall's own speakers.
 //
 // The voice is self-hosted and free: Piper (https://github.com/OHF-Voice/piper1-gpl)
 // in a container of its own, reached over HTTP like any outside system, so no
