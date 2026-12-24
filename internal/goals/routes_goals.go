@@ -508,6 +508,7 @@ func (s *Service) changeGoal(ctx context.Context, id int64, in wire.GoalChange) 
 	// The row is read again inside the transaction and held, so two parents
 	// saving at once each change what the other left, and every column is
 	// written back from what is there now.
+	var movedWith []int64 // the rest of the series, when the goal moved
 	err = s.deps.DB.InTx(ctx, func(tx store.Tx) error {
 		row, err := lockGoal(ctx, tx, id)
 		if err != nil {
@@ -537,6 +538,11 @@ func (s *Service) changeGoal(ctx context.Context, id int64, in wire.GoalChange) 
 		if _, err := updateGoal(ctx, tx, row, now); err != nil {
 			return err
 		}
+		if in.ContainerID != nil {
+			if movedWith, err = moveSeries(ctx, tx, id, row.ContainerID, now); err != nil {
+				return err
+			}
+		}
 		if err := changePeople(ctx, tx, row, in, v, now); err != nil {
 			return err
 		}
@@ -549,6 +555,14 @@ func (s *Service) changeGoal(ctx context.Context, id int64, in wire.GoalChange) 
 	})
 	if err != nil {
 		return wire.GoalDetail{}, fmt.Errorf("goals: change goal %d: %w", id, err)
+	}
+	if len(movedWith) > 0 {
+		if err := kit.Record(ctx, s.deps, kit.Entry{
+			Module: moduleID, Kind: "move", Subject: g.row.Title,
+			Title: fmt.Sprintf("Moved the series of %q to another container", g.row.Title),
+		}); err != nil {
+			kit.Log(ctx, s.deps.Log).Warn("goals: record move", "goal", id, "err", err)
+		}
 	}
 	return s.detailOf(ctx, id)
 }
