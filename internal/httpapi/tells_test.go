@@ -1,6 +1,7 @@
 package httpapi
 
 import (
+	"maps"
 	"net/http"
 	"slices"
 	"testing"
@@ -144,10 +145,7 @@ func TestTickingATodoTouchesTheModuleThatOwnsTheSource(t *testing.T) {
 	if len(src.TodoModule) == 0 {
 		t.Fatal("no to-do source has a module to hold the tick to")
 	}
-	want := []string{"todos", "stars", "chores", "goals", "people", "meals"}
-	for _, module := range src.TodoModule {
-		want = append(want, module)
-	}
+	want := slices.Concat([]string{"todos", "stars", "chores", "goals", "people", "meals"}, slices.Collect(maps.Values(src.TodoModule)))
 	item := ts.Server.api.OpenAPI().Paths["/todos/{source}/{id}/done"]
 	for name, op := range map[string]*huma.Operation{"a tick": item.Put, "an un-tick": item.Delete} {
 		t.Run(name, func(t *testing.T) {
