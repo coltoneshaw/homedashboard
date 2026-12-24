@@ -4,6 +4,7 @@ import (
 	"net/http"
 	"testing"
 	"testing/fstest"
+	"time"
 
 	"github.com/coltoneshaw/homedashboard/internal/apitest"
 	"github.com/coltoneshaw/homedashboard/internal/events"
@@ -23,7 +24,7 @@ func twinEnv(t *testing.T) (a, b *apitest.Env) {
 	return a, a.Twin(t)
 }
 
-func TestTwinSharesRowsAndSessionsButNotTheBus(t *testing.T) {
+func TestTwinSharesRowsSessionsAndTheBus(t *testing.T) {
 	t.Parallel()
 	a, b := twinEnv(t)
 	if a.URL == b.URL || a.Bus == b.Bus || a.Auth == b.Auth || a.DB == b.DB {
@@ -43,13 +44,19 @@ func TestTwinSharesRowsAndSessionsButNotTheBus(t *testing.T) {
 	parent := a.AsParent(t)
 	apitest.WantStatus(t, apitest.Do(t, parent.At(b.URL), http.MethodGet, "/api/v1/devices", nil), http.StatusOK)
 
-	// Today's gap, on purpose: nothing carries an event from one copy to the
-	// other. Slice 4 (the bus bridge on LISTEN/NOTIFY) flips this: then B
-	// hears "test.ping" and this assertion changes with it.
+	// An event published on A reaches B through the bridge.
 	onB := b.Published(t)
 	a.Bus.Publish(t.Context(), events.Event{Type: "test.ping", Topics: []string{"example"}})
-	if got := onB(); len(got) != 0 {
-		t.Fatalf("B heard %v from A; the bridge is slice 4", got)
+	deadline := time.Now().Add(5 * time.Second)
+	for {
+		got := onB()
+		if len(got) == 1 && got[0] == "test.ping: example" {
+			break
+		}
+		if time.Now().After(deadline) {
+			t.Fatalf("B heard %v from A, want test.ping", got)
+		}
+		time.Sleep(10 * time.Millisecond)
 	}
 }
 

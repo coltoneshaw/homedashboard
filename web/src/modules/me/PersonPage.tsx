@@ -2,7 +2,7 @@ import { Box, Center, Group, Stack, UnstyledButton } from '@mantine/core';
 import { Link, useNavigate, useParams } from 'react-router';
 import { BoardPage, Page, useFamily } from '@/shared/board';
 import type { FamilyPerson, Placement } from '@/shared/board';
-import { Button, Callout, FacePicker, PersonAvatar, Text, Tile } from '@/shared/ds';
+import { Callout, FacePicker, PersonAvatar, Text, Tile } from '@/shared/ds';
 
 /**
 What a grown-up's dashboard shows until it is arranged: their day and quick
@@ -77,9 +77,6 @@ function PersonBoard({
                 </UnstyledButton>
               ))}
           </Group>
-          <Button component={Link} to="/today">
-            Back to Today
-          </Button>
         </>
       }
       personId={person.id}

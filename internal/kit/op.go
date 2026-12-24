@@ -103,13 +103,16 @@ func Op(id, method, path, summary, tag string, need auth.Cap, opts ...func(*huma
 	for _, opt := range opts {
 		opt(&o)
 	}
+	checkReads(&o)
 	return o
 }
 
 // EvenLocked marks a write that a locked screen still takes from anyone:
-// signing in with a PIN and signing out again. Every other write on a locked
+// signing in with a PIN and signing out again, and reading a sentence aloud
+// (POST /speech/say), which changes nothing. Every other write on a locked
 // screen needs a parent, which is the whole of kid lock, so this is for the
-// way in and nothing else.
+// way in and that one route, and nothing else: a route marked with it that
+// writes a row is the hole in the lock. CLAUDE.md names the cases.
 func EvenLocked() func(*huma.Operation) {
 	return func(o *huma.Operation) { o.Metadata[lockedKey] = true }
 }

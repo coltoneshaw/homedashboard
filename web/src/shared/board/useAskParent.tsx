@@ -11,7 +11,7 @@ was never enrolled run it at once: the server is what refuses anyone else.
 
 `gate` is the dialog; draw it once beside whatever calls `ask`.
 */
-export function useAskParent(purpose: string): {
+export function useAskParent(): {
   ask: (run: () => void) => void;
   isLocked: boolean;
   gate: ReactNode;
@@ -27,7 +27,6 @@ export function useAskParent(purpose: string): {
     },
     gate: (
       <ParentGate
-        purpose={purpose}
         isOpen={waiting !== undefined}
         onClose={() => {
           setWaiting(undefined);

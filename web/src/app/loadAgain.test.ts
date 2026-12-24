@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { runInThisContext } from 'node:vm';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { WHOLE_ATTRIBUTE } from '@/lib/wholeMark';
 
 // The net under the app: index.html's load-again words and public/loadAgain.js,
 // run in jsdom the way the browser runs them, before the app's own script.
@@ -25,7 +26,7 @@ const fetched = vi.fn();
 
 // What each run added to the window, taken off again after the test, so a run
 // from an earlier test never hears this test's faults.
-const added: [string, EventListenerOrEventListenerObject, boolean][] = [];
+const added: [EventTarget, string, EventListenerOrEventListenerObject, boolean][] = [];
 
 function openPage() {
   document.body.innerHTML = `<div id="root"></div>${markup('too-old')}${markup('load-again')}`;
@@ -33,8 +34,15 @@ function openPage() {
   const add = vi
     .spyOn(globalThis, 'addEventListener')
     .mockImplementation((type, listener, options) => {
-      added.push([type, listener, options === true]);
+      added.push([globalThis, type, listener, options === true]);
       original(type, listener, options);
+    });
+  const onDocument = document.addEventListener.bind(document);
+  const addOnDocument = vi
+    .spyOn(document, 'addEventListener')
+    .mockImplementation((type, listener, options) => {
+      added.push([document, type, listener, options === true]);
+      onDocument(type, listener, options);
     });
   // fallback.js runs first, as index.html loads it, in a browser with modules.
   Object.defineProperty(HTMLScriptElement.prototype, 'noModule', {
@@ -45,6 +53,7 @@ function openPage() {
   runInThisContext(source);
   Reflect.deleteProperty(HTMLScriptElement.prototype, 'noModule');
   add.mockRestore();
+  addOnDocument.mockRestore();
 }
 
 // The app's script did not parse: cut short with a clean close, or a browser
@@ -80,6 +89,17 @@ function failScript() {
   script.type = 'module';
   document.body.append(script);
   script.dispatchEvent(new Event('error'));
+}
+
+// The app's script came down and ran; a whole one set the end mark as its
+// last statement.
+function loadScript(address: string, { isWhole = false, type = 'module' } = {}) {
+  if (isWhole) document.documentElement.setAttribute(WHOLE_ATTRIBUTE, '');
+  const script = document.createElement('script');
+  script.type = type;
+  script.setAttribute('src', address);
+  document.body.append(script);
+  script.dispatchEvent(new Event('load'));
 }
 
 function draw() {
@@ -119,13 +139,14 @@ describe('loading the wall again when the app never draws', () => {
   });
 
   afterEach(() => {
-    for (const [type, listener, capture] of added.splice(0)) {
-      removeEventListener(type, listener, capture);
+    for (const [target, type, listener, capture] of added.splice(0)) {
+      target.removeEventListener(type, listener, capture);
     }
     vi.useRealTimers();
     vi.unstubAllGlobals();
     document.body.replaceChildren();
     delete document.documentElement.dataset['drawn'];
+    document.documentElement.removeAttribute(WHOLE_ATTRIBUTE);
     sessionStorage.clear();
   });
 
@@ -375,5 +396,95 @@ describe('loading the wall again when the app never draws', () => {
     failScript();
     expect(words()).toBe('Loading again in 300');
     vi.restoreAllMocks();
+  });
+
+  it('names the end mark the build sets', () => {
+    expect(source).toContain(`'${WHOLE_ATTRIBUTE}'`);
+  });
+
+  it.each([
+    { what: 'the built script with no end mark', address: '/assets/index-NEW.js', at: 'once' },
+    {
+      what: 'a whole built script',
+      address: '/assets/index-NEW.js',
+      isWhole: true,
+      at: 'the drawn wait',
+    },
+    {
+      what: "the dev server's script, which has no mark",
+      address: '/src/app/main.tsx',
+      at: 'the drawn wait',
+    },
+    {
+      what: 'a script from another site',
+      address: 'https://elsewhere.test/assets/index-NEW.js',
+      at: 'the drawn wait',
+    },
+    {
+      what: 'a classic script under /assets/',
+      address: '/assets/other.js',
+      type: 'text/javascript',
+      at: 'the drawn wait',
+    },
+  ])(
+    'after $what loads, starts at $at',
+    async ({ address, isWhole = false, type = 'module', at }) => {
+      openPage();
+      loadScript(address, { isWhole, type });
+      await settle();
+      if (at === 'once') {
+        expect(words()).toBe('Loading again in 10');
+        return;
+      }
+      expect(words()).toBeNull();
+      await settle(30 * SECOND);
+      expect(words()).toBe('Loading again in 10');
+    },
+  );
+
+  it('starts nothing for a script with no mark when the app has drawn', async () => {
+    openPage();
+    draw();
+    loadScript('/assets/index-NEW.js');
+    await settle(10 * MINUTE);
+    expect(words()).toBeNull();
+    expect(reload).not.toHaveBeenCalled();
+  });
+
+  it('keeps the same waits and the health ask before each reload for a script with no mark', async () => {
+    sessionStorage.setItem(TRIES, '2');
+    server.health = 'down';
+    openPage();
+    loadScript('/assets/index-NEW.js');
+    await settle();
+    expect(words()).toBe('Loading again in 120');
+    await settle(120 * SECOND);
+    expect(fetched).toHaveBeenCalledWith('/api/v1/health');
+    expect(words()).toBe('Waiting for the server');
+    expect(reload).not.toHaveBeenCalled();
+    server.health = 'ok';
+    await settle(10 * SECOND);
+    expect(reload).toHaveBeenCalledTimes(1);
+    expect(sessionStorage.getItem(TRIES)).toBe('3');
+  });
+
+  it('after the longest wait, keeps waiting five minutes each time for a script with no mark', async () => {
+    sessionStorage.setItem(TRIES, '9');
+    openPage();
+    loadScript('/assets/index-NEW.js');
+    await settle();
+    expect(words()).toBe('Loading again in 300');
+  });
+
+  // A script that does not parse still loads: the error comes first, then the load.
+  it('leaves the too-old block up when a browser that never drew cannot parse the script again', async () => {
+    sessionStorage.setItem(TRIES, '1');
+    openPage();
+    syntaxError();
+    loadScript('/assets/index-NEW.js');
+    await settle(10 * MINUTE);
+    expect(isTooOldShown()).toBe(true);
+    expect(words()).toBeNull();
+    expect(reload).not.toHaveBeenCalled();
   });
 });

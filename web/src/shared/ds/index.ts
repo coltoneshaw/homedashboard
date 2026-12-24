@@ -29,6 +29,8 @@ export type { FormField } from './base/Form';
 export { Icon } from './base/Icon';
 export type { IconPicture } from './base/Icon';
 export { IconButton } from './base/IconButton';
+export { NumberField } from './base/NumberField';
+export { PressRow } from './base/PressRow';
 export { TextLink } from './base/TextLink';
 export { Panel } from './base/Panel';
 export { Text } from './base/Text';
@@ -60,10 +62,20 @@ export { TileFrameContext } from './layout/tileFrame';
 export type { TileFrame } from './layout/tileFrame';
 export { everySize, tileSpan } from './layout/tileSize';
 export type { TileSize } from './layout/tileSize';
+export { FlowBar } from './layout/FlowBar';
 export { PageDots } from './layout/PageDots';
 export { TileGrid } from './layout/TileGrid';
-export { claimRows, FIT_QUERY, packPlaces, pagesOf, rowsFor, rowsShown } from './layout/boardFit';
-export type { Room, Shape } from './layout/boardFit';
+export {
+  claimRows,
+  FIT_QUERY,
+  packPlaces,
+  pagesOf,
+  planBoard,
+  rowsFor,
+  rowsShown,
+} from './layout/boardFit';
+export type { Offer, Plan, Room, Shape } from './layout/boardFit';
+export { FittedSizeContext } from './layout/fittedSize';
 export { Dock } from './layout/Dock';
 export type { DockItem } from './layout/Dock';
 export { Notice } from './layout/Notice';
@@ -111,9 +123,11 @@ export { CountStrip } from './progress/CountStrip';
 export { Ladder } from './progress/Ladder';
 export { MarkRow } from './progress/MarkRow';
 export { PaceBar } from './progress/PaceBar';
+export { ValueBars } from './progress/ValueBars';
 export { Ring } from './progress/Ring';
 export { Segments } from './progress/Segments';
 export { StepList } from './progress/StepList';
+export { Steps } from './progress/Steps';
 export { StarRow } from './progress/StarRow';
 
 // Meals.

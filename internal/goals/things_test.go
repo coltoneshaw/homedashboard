@@ -33,9 +33,9 @@ func TestThingsListTheTree(t *testing.T) {
 		{ID: goals.EverythingThing, Name: "Goals", Module: "goals", IsOpen: true},
 		{ID: goals.ContainerThing(top.ID), Name: "Outdoors", Module: "goals", Parent: goals.EverythingThing, IsOpen: true},
 		{ID: goals.ContainerThing(inner.ID), Name: "Trails", Module: "goals", Parent: goals.ContainerThing(top.ID), IsOpen: true},
-		{ID: goals.GoalThing(first.Goal.ID), Name: "Walk, winter", Module: "goals", Parent: goals.ContainerThing(inner.ID), IsOpen: true},
+		{ID: goals.GoalThing(first.Goal.SeriesID), Name: "Walk, winter", Module: "goals", Parent: goals.ContainerThing(inner.ID), IsOpen: true},
 		{ID: goals.ContainerThing(away.ID), Name: "Last year's", Module: "goals", Parent: goals.EverythingThing, IsOpen: true},
-		{ID: goals.GoalThing(old.Goal.ID), Name: "Put by", Module: "goals", Parent: goals.ContainerThing(away.ID), IsOpen: true},
+		{ID: goals.GoalThing(old.Goal.SeriesID), Name: "Put by", Module: "goals", Parent: goals.ContainerThing(away.ID), IsOpen: true},
 	}
 	if len(mine) != len(want) {
 		t.Fatalf("Goals lists %d things, want %d: %+v", len(mine), len(want), mine)

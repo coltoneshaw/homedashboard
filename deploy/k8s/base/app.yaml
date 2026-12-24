@@ -3,9 +3,11 @@ kind: Deployment
 metadata:
   name: homedashboard
 spec:
-  # One pod. Live updates, timer jobs and the OAuth refresh lock live in the
-  # process, so a second pod would break them. Recreate means two never
-  # overlap on a deploy.
+  # One pod. The timer jobs (one leader, by a Postgres lock) and the OAuth
+  # refresh (under a row lock) are safe across copies. Live updates (the event
+  # bus), the setup code and the PIN gate's count of guesses in flight still
+  # live in the process, so a second pod would break them until they move to
+  # Postgres (issue 266). Recreate means two never overlap on a deploy.
   replicas: 1
   strategy:
     type: Recreate

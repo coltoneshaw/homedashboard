@@ -18,6 +18,7 @@ import { Form } from './Form';
 import type { FormField } from './Form';
 import { Icon } from './Icon';
 import { IconButton } from './IconButton';
+import { NumberField } from './NumberField';
 import { NumbersHiddenContext } from './numbersHidden';
 import { Panel } from './Panel';
 import { SidePanel } from './SidePanel';
@@ -92,10 +93,37 @@ describe('the bases', () => {
     expect(icon.style.getPropertyValue('--icon-size')).toBe(rem(150));
   });
 
+  it('draws a number box with its label and keeps the value', () => {
+    renderUi(<NumberField label="Servings" defaultValue={4} />);
+    expect(screen.getByRole('textbox', { name: 'Servings' })).toHaveValue('4');
+  });
+
   it('names an icon button by its label', () => {
     renderUi(<IconButton label="One more milk">+</IconButton>);
     expect(screen.getByRole('button', { name: 'One more milk' })).toBeEnabled();
   });
+
+  it.each([
+    { kind: 'float', label: 'Settings for Dinner' },
+    { kind: 'float-danger', label: 'Remove Dinner' },
+  ] as const)(
+    'draws a $kind icon button as a button named by its label',
+    async ({ kind, label }) => {
+      const pressed: string[] = [];
+      renderUi(
+        <IconButton
+          kind={kind}
+          icon={IconLock}
+          label={label}
+          onClick={() => {
+            pressed.push(label);
+          }}
+        />,
+      );
+      await userEvent.click(screen.getByRole('button', { name: label }));
+      expect(pressed).toEqual([label]);
+    },
+  );
 
   it('passes over an icon that is decoration and names one that stands alone', () => {
     renderUi(
@@ -702,14 +730,14 @@ describe('Form busy', () => {
     { isBusy: true, isEnabled: false },
     { isBusy: false, isEnabled: true },
   ])('has Save and Cancel enabled: $isEnabled when busy is $isBusy', ({ isBusy, isEnabled }) => {
-    const cancelled = vi.fn();
+    const canceled = vi.fn();
     renderUi(
       <Form
         fields={[{ kind: 'text', key: 'name', label: 'Name' }]}
         value={{ name: 'a' }}
         onChange={vi.fn()}
         onSubmit={vi.fn()}
-        onCancel={cancelled}
+        onCancel={canceled}
         isBusy={isBusy}
       />,
     );

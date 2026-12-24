@@ -39,8 +39,6 @@ type seedWriter struct {
 	fam   seedFamily
 	setUp time.Time // when the containers were made
 	err   error
-	// series is each goal's series: the first goal it continues.
-	series map[int64]int64
 }
 
 // seedGoal is a goal the seed makes: its row, where it goes, and who it is
@@ -66,7 +64,7 @@ func (*Service) Seed(ctx context.Context, env *seed.Env) error {
 	var parentsOnly containerRow
 	var surprises madeGoal
 	err = env.DB.InTx(ctx, func(tx store.Tx) error {
-		w := &seedWriter{tx: tx, env: env, fam: fam, setUp: env.At(env.Day(-7*61), 20, 0), series: map[int64]int64{}}
+		w := &seedWriter{tx: tx, env: env, fam: fam, setUp: env.At(env.Day(-7*61), 20, 0)}
 		parentsOnly, surprises = w.write(ctx)
 		return w.err
 	})
@@ -74,9 +72,8 @@ func (*Service) Seed(ctx context.Context, env *seed.Env) error {
 		return fmt.Errorf("goals: seed: %w", err)
 	}
 	// Shown to the parents only: a whole container, and one goal inside a
-	// container everyone sees. A goal's thing is its series', and this goal
-	// continues nothing, so its series is itself.
-	for _, thing := range []string{containerThing(parentsOnly.ID), goalThing(surprises.Goal.ID)} {
+	// container everyone sees. A goal's thing is its series'.
+	for _, thing := range []string{containerThing(parentsOnly.ID), goalThing(surprises.Goal.SeriesID)} {
 		if err := env.DB.VisibilityPut(ctx, store.VisibilityRule{Thing: thing, Audience: store.AudienceParents}); err != nil {
 			return fmt.Errorf("goals: seed: %w", err)
 		}
@@ -534,10 +531,6 @@ func (w *seedWriter) goal(ctx context.Context, sg seedGoal) madeGoal {
 		w.err = fmt.Errorf("goal %q: %w", g.Title, err)
 		return made
 	}
-	w.series[made.Goal.ID] = made.Goal.ID
-	if c := made.Goal.ContinuesGoalID; c != nil {
-		w.series[made.Goal.ID] = w.series[*c]
-	}
 	return made
 }
 
@@ -580,7 +573,7 @@ func (w *seedWriter) entry(
 	}
 	// The last few days' check-ins are in the person's log.
 	if doer != nil && !on.Before(w.env.Today.AddDays(-seedLogDays)) {
-		w.env.Log(kit.SeedEntry(moduleID, at, recorder, checkinLine(g.Goal.ID, w.series[g.Goal.ID], g.Goal.Title, *doer)))
+		w.env.Log(kit.SeedEntry(moduleID, at, recorder, checkinLine(g.Goal.ID, g.Goal.SeriesID, g.Goal.Title, *doer)))
 	}
 }
 

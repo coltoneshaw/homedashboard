@@ -42,9 +42,15 @@ function server(who: () => Session, canSeeMoney: () => boolean) {
 }
 
 const dock = () => within(screen.getByRole('navigation', { name: 'Screens' }));
-// The dock is drawn once the server has said who is here.
-const findInDock = async (...asked: Parameters<typeof screen.findByRole>) =>
-  within(await screen.findByRole('navigation', { name: 'Screens' })).findByRole(...asked);
+/**
+Finds in the page's dock: the frame drawn while the pages are on their way
+has no page in its dock, and gives way to the page's own.
+*/
+const findInDock = (...query: Parameters<ReturnType<typeof dock>['getByRole']>) =>
+  waitFor(() => {
+    expect(dock().getAllByRole('link').length).toBeGreaterThan(0);
+    return dock().getByRole(...query);
+  });
 
 describe('the shell and who sees a page', () => {
   beforeEach(() => {
@@ -129,7 +135,7 @@ describe('the shell and who sees a page', () => {
     await userEvent.click(await screen.findByRole('button', { name: "A parent's PIN" }));
     expect(dock().queryByRole('link', { name: 'Money' })).toBeNull();
     const gate = await screen.findByRole('dialog', {
-      name: "A parent's PIN, to see what is for the parents",
+      name: "Parent's PIN",
     });
     who = parent;
     for (const digit of ['1', '2', '3', '4']) {
@@ -138,7 +144,7 @@ describe('the shell and who sees a page', () => {
     expect(await findInDock('link', { name: 'Money' })).toBeVisible();
 
     who = wall;
-    await userEvent.click(screen.getByRole('button', { name: 'A parent is signed in. Sign out' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Done' }));
     expect(await screen.findByRole('button', { name: "A parent's PIN" })).toBeVisible();
     expect(dock().queryByRole('link', { name: 'Money' })).toBeNull();
   });
