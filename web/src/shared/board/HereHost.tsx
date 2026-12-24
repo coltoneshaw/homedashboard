@@ -9,6 +9,7 @@ import { useIdle, useIdleSeconds } from './useIdle';
 import { endLeaving } from './leaving';
 import { useLeaveForSure } from './useScreenLock';
 import { useSession, useSessionEnds, useStartFace } from './useSession';
+import { useWallMark } from './useWallMark';
 
 const sessionKey = hashKey(qk.session.all());
 
@@ -51,6 +52,7 @@ export function HereHost() {
   const client = useQueryClient();
   // Whoever signed in here leaves: what was sent to them goes.
   useSessionEnds();
+  useWallMark();
   const family = useFamily();
   const here = useHereState();
   const { mutate: startFace } = useStartFace();

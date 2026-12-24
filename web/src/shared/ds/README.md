@@ -292,4 +292,6 @@ The top line of every wall screen is one `HeaderRow`, one row at every width. Th
 
 A tile that opens one thing, a sheet say, with no URL change takes `onPress` and `pressLabel`: the whole tile is the target, and buttons and links inside keep their own action. Say what it does in `pressLabel` ("Open the recipe for Tacos"); the fallback, "Open <name>", is vague, so give one. Use a `TextLink` when the URL changes. Do not use `onPress` on a tile whose content scrolls: the target sits above a scroll area that is not positioned and would take its wheel and touch. It is not drawn while a board is being arranged.
 
+Pressable parts take their height from `internal/press.module.css` (`press`, `tall`, `hit`): `--wall-touch` tall on an enrolled wall (the shell marks the page `data-wall`) and under `(pointer: coarse)`, `--wall-press` (32 px) on a laptop. `ListRow` with `onOpen`, `Expander`, the `PageBar` trail link and the Meals pills and steps use it; a new pressable part does too, never its own size.
+
 A board the family can arrange is not built from `Tile` directly: see `@/shared/board` and `docs/modules.md`.

@@ -1163,6 +1163,7 @@ export interface StockQuotes {
 export interface FitnessPlanDay {
   weekday: number /* int */;
   kind: 'run' | 'lift';
+  regularId?: number /* int64 */;
 }
 /**
  * FitnessWorkout is one run or lift as a list and a day's cell show it.
@@ -1182,6 +1183,8 @@ export interface FitnessWorkout {
   liftCount?: number /* int */;
   tenthPoundsLifted?: number /* int64 */;
   note: string;
+  regularId?: number /* int64 */;
+  isFromStrava: boolean;
 }
 /**
  * FitnessSet is one set of a lift: how many reps at what weight, or for a
@@ -1223,6 +1226,7 @@ export interface FitnessWorkoutInput {
   splits?: number /* int */[];
   lifts?: FitnessLift[];
   note?: string;
+  regularId?: number /* int64 */;
 }
 /**
  * FitnessWorkoutEdit replaces a workout whole: the same fields as logging it
@@ -1239,6 +1243,7 @@ export interface FitnessWorkoutEdit {
   splits?: number /* int */[];
   lifts?: FitnessLift[];
   note?: string;
+  regularId?: number /* int64 */;
 }
 /**
  * FitnessPlanInput replaces a person's plan whole.
@@ -1320,6 +1325,61 @@ export interface FitnessStrength {
 export interface FitnessStrengthList {
   lifts: FitnessStrength[];
   isKept: boolean;
+}
+/**
+ * FitnessRegularLift is one exercise of a regular lift workout: how many
+ * sets of how many reps (or seconds, for a timed move) at what starting
+ * weight, and the step to add when the last session went as planned.
+ */
+export interface FitnessRegularLift {
+  exercise: string;
+  sets: number /* int */;
+  reps?: number /* int */;
+  seconds?: number /* int */;
+  tenthPounds: number /* int */;
+  stepTenthPounds?: number /* int */;
+}
+/**
+ * FitnessRegular is a regular workout of a person: a lift, or a run whose
+ * name is its type (Easy run, Long run) with an optional planned distance.
+ */
+export interface FitnessRegular {
+  id: number /* int64 */;
+  personId: number /* int64 */;
+  name: string;
+  kind: 'run' | 'lift';
+  plannedHundredthMiles?: number /* int */;
+  lifts: FitnessRegularLift[];
+}
+/**
+ * FitnessRegulars is the regular workouts a reader may see, a person's
+ * each in the order they were made.
+ */
+export interface FitnessRegulars {
+  regulars: FitnessRegular[];
+  isKept: boolean;
+}
+/**
+ * FitnessRegularInput makes a regular workout for a person. A run has a name
+ * and may have a planned distance and no lifts; a lift has at least one
+ * exercise and no distance. The name is cleaned and is the person's own: no
+ * two of a person's are named alike, whatever the case.
+ */
+export interface FitnessRegularInput {
+  personId: number /* int64 */;
+  name: string;
+  kind: 'run' | 'lift';
+  plannedHundredthMiles?: number /* int */;
+  lifts?: FitnessRegularLift[];
+}
+/**
+ * FitnessRegularEdit replaces a regular workout whole. Its person and kind
+ * never change.
+ */
+export interface FitnessRegularEdit {
+  name: string;
+  plannedHundredthMiles?: number /* int */;
+  lifts?: FitnessRegularLift[];
 }
 
 //////////
@@ -3184,6 +3244,12 @@ export interface MealPlanPrep {
    * because the tick then asks which of you.
    */
   canTick: boolean;
+  /**
+   * CanUntick is whether this reader may take the tick back: false when the
+   * step is not ticked; else the one who ticked it or a parent for a family
+   * step, the person or a parent for a person's own. Always sent.
+   */
+  canUntick: boolean;
 }
 /**
  * GiveMealPrep is the body of PUT /api/v1/meals/prep/{id}/person. PersonID is
@@ -3229,6 +3295,12 @@ export interface MealPlanDay {
  */
 export interface MealPlan {
   days: MealPlanDay[];
+}
+/**
+ * SetMealPlanServings is the body of PUT /api/v1/meals/plan/{date}/servings.
+ */
+export interface SetMealPlanServings {
+  servings: number /* int */;
 }
 /**
  * SetMealPlanDay is the body of PUT /api/v1/meals/plan/{date}. Exactly one of
