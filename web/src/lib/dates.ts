@@ -90,6 +90,36 @@ export function dayIn(moment: Date, timeZone: string): Day {
 }
 
 /**
+Weekday names, Monday first like the API's weekdays, short and long. The one
+list: a screen imports it and never types the names again.
+*/
+export const WEEKDAYS = {
+  short: ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'],
+  long: ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'],
+} as const;
+
+/**
+Month names, January first, short and long.
+*/
+export const MONTHS = {
+  short: ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'],
+  long: [
+    'January',
+    'February',
+    'March',
+    'April',
+    'May',
+    'June',
+    'July',
+    'August',
+    'September',
+    'October',
+    'November',
+    'December',
+  ],
+} as const;
+
+/**
 The time on the clock, and whether it is morning or evening.
 */
 export interface Clock {
@@ -116,6 +146,27 @@ export function clockIn(moment: Date, timeZone: string): Clock {
     time: `${read('hour')}:${read('minute')}`,
     period: read('dayPeriod').toUpperCase() === 'PM' ? 'pm' : 'am',
   };
+}
+
+/**
+The clock face for minutes after midnight: 17:30 is "5:30" and "pm". A day
+that runs past 24 hours wraps.
+*/
+export function clockOfMinutes(minutes: number): Clock {
+  const hour = Math.floor(minutes / 60) % 24;
+  return {
+    time: `${hour % 12 === 0 ? 12 : hour % 12}:${String(minutes % 60).padStart(2, '0')}`,
+    period: hour < 12 ? 'am' : 'pm',
+  };
+}
+
+/**
+The one way a time of day is written for people: minutes after midnight as
+"5:30 PM".
+*/
+export function clockText(minutes: number): string {
+  const { time, period } = clockOfMinutes(minutes);
+  return `${time} ${period.toUpperCase()}`;
 }
 
 /**

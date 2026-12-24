@@ -2,6 +2,10 @@ import { describe, expect, it } from 'vitest';
 import {
   addDays,
   clockIn,
+  clockOfMinutes,
+  clockText,
+  MONTHS,
+  WEEKDAYS,
   dayIn,
   fullDay,
   isoWeekOf,
@@ -113,4 +117,36 @@ describe('instantOf', () => {
   ])('$time on $day in $zone is $instant', ({ day, time, zone, instant }) => {
     expect(instantOf(day, time, zone)).toBe(instant);
   });
+
+  it.each([
+    [0, '12:00 AM'],
+    [5, '12:05 AM'],
+    [9 * 60, '9:00 AM'],
+    [12 * 60, '12:00 PM'],
+    [17 * 60 + 30, '5:30 PM'],
+    [23 * 60 + 59, '11:59 PM'],
+    [24 * 60 + 90, '1:30 AM'],
+  ])('writes %d minutes after midnight as %s', (minutes, expected) => {
+    expect(clockText(minutes)).toBe(expected);
+    expect(clockOfMinutes(minutes).time).toBe(expected.slice(0, -3));
+    expect(clockOfMinutes(minutes).period).toBe(expected.endsWith('AM') ? 'am' : 'pm');
+  });
+
+  it.each(WEEKDAYS.long.map((name, index) => [name, index] as const))(
+    'lists %s where weekdayName finds it',
+    (name, index) => {
+      // 2026-12-14 is a Monday.
+      expect(weekdayName(addDays('2026-12-14', index))).toBe(name);
+      expect(WEEKDAYS.short[index]).toBe(name.slice(0, 3));
+    },
+  );
+
+  it.each(MONTHS.long.map((name, index) => [name, index] as const))(
+    'lists %s where monthName finds it',
+    (name, index) => {
+      const day = `2026-${String(index + 1).padStart(2, '0')}-10`;
+      expect(monthName(day)).toBe(name);
+      expect(MONTHS.short[index]).toBe(name.slice(0, 3));
+    },
+  );
 });
