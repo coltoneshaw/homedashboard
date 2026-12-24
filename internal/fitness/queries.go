@@ -1,9 +1,12 @@
 package fitness
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
+	"slices"
+	"strings"
 	"time"
 
 	"github.com/coltoneshaw/homedashboard/internal/dates"
@@ -280,31 +283,52 @@ func listLifts(ctx context.Context, q store.Querier, id int64) ([]lift, error) {
 	return out, nil
 }
 
-// strength is the best weight a person has lifted in an exercise, and the
-// heaviest set of the latest day they did it.
-// strength is the heaviest set a person ever did of an exercise, with the
-// exercise as its last session typed it (the name is filled from the sessions).
+// strength is the heaviest set a person ever did of an exercise. The key is
+// the exercise folded by liftKey, the one folding every lookup uses; the
+// exercise is named from its last session.
 type strength struct {
 	PersonID int64
 	Key      string
 	Best     int
 }
 
-func scanStrength(row store.Row) (strength, error) {
-	var s strength
-	err := row.Scan(&s.PersonID, &s.Key, &s.Best)
-	return s, err
-}
-
 // listStrength returns the heaviest set of every exercise of the people asked
-// for, by exercise whatever the case, in one query bounded to them.
+// for, in one query bounded to them. The query groups by the exercise as it
+// was typed and the folding is Go's alone (liftKey), so a key is never one
+// the database made and one Go made.
 func listStrength(ctx context.Context, q store.Querier, people []int64) ([]strength, error) {
-	return store.QueryAll(ctx, q, "list fitness strength", scanStrength, `
-		SELECT w.person_id, lower(s.lift), MAX(s.tenth_lb)
+	type typed struct {
+		PersonID int64
+		Lift     string
+		Best     int
+	}
+	rows, err := store.QueryAll(ctx, q, "list fitness strength", func(row store.Row) (typed, error) {
+		var t typed
+		err := row.Scan(&t.PersonID, &t.Lift, &t.Best)
+		return t, err
+	}, `
+		SELECT w.person_id, s.lift, MAX(s.tenth_lb)
 		FROM fitness_sets s JOIN fitness_workouts w ON w.id = s.workout_id
 		WHERE w.person_id = ANY($1)
-		GROUP BY w.person_id, lower(s.lift)
-		ORDER BY w.person_id, lower(s.lift)`, people)
+		GROUP BY w.person_id, s.lift`, people)
+	if err != nil {
+		return nil, err
+	}
+	at := map[string]int{}
+	out := make([]strength, 0, len(rows))
+	for _, r := range rows {
+		key := fmt.Sprintf("%d/%s", r.PersonID, liftKey(r.Lift))
+		if i, ok := at[key]; ok {
+			out[i].Best = max(out[i].Best, r.Best)
+			continue
+		}
+		at[key] = len(out)
+		out = append(out, strength{PersonID: r.PersonID, Key: liftKey(r.Lift), Best: r.Best})
+	}
+	slices.SortFunc(out, func(a, b strength) int {
+		return cmp.Or(cmp.Compare(a.PersonID, b.PersonID), strings.Compare(a.Key, b.Key))
+	})
+	return out, nil
 }
 
 // readings are the rows a goal offer reads: a day, a workout and a person.

@@ -431,3 +431,39 @@ func TestOneDefinitionOfTheLastSession(t *testing.T) {
 		t.Errorf("next after a lighter session done in full is %d, want 2050", strength.NextTenthPound)
 	}
 }
+
+// A lift whose name has a non-ASCII capital is listed in strength with its
+// sessions: the folding is Go's alone, never the database's for one side and
+// Go's for the other. A second session in another case is the same lift.
+func TestStrengthKeepsLiftsWithNonASCIICapitals(t *testing.T) {
+	t.Parallel()
+	for _, tc := range []struct{ name, again string }{
+		{"Élévation", "élévation"},
+		{"ÖVERHEAD", "överhead"},
+		{"İnce row", "ince row"},
+		{"Ünder grip", "ÜNDER GRIP"},
+		{"Squat", "SQUAT"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			env := world(t, 7)
+			parent := env.AsParent(t)
+			alex := env.Person(t, "Alex").ID
+			makeRegular(t, parent, wire.FitnessRegularInput{PersonID: alex, Name: "Day", Kind: "lift", Lifts: []wire.FitnessRegularLift{
+				{Exercise: tc.again, Sets: 5, Reps: 5, TenthPound: 1000},
+			}})
+			logAs(t, parent, wire.FitnessWorkoutInput{PersonID: alex, Day: day(1), Kind: "lift", Lifts: []wire.FitnessLift{{Name: tc.name, Sets: sets(5, 5, 1000)}}})
+			logAs(t, parent, wire.FitnessWorkoutInput{PersonID: alex, Day: day(2), Kind: "lift", Lifts: []wire.FitnessLift{{Name: tc.again, Sets: sets(5, 5, 1100)}}})
+			resp := apitest.Do(t, parent, http.MethodGet, base+"/strength?personId="+itoa(alex), nil)
+			apitest.WantStatus(t, resp, http.StatusOK)
+			lifts := apitest.Decode[wire.FitnessStrengthList](t, resp).Lifts
+			if len(lifts) != 1 {
+				t.Fatalf("one lift typed in two cases is %d: %+v", len(lifts), lifts)
+			}
+			l := lifts[0]
+			if l.Lift != tc.again || l.BestTenthPound != 1100 || l.LastTenthPound != 1100 || len(l.Recent) != 2 || l.NextTenthPound != 1150 {
+				t.Errorf("strength %+v", l)
+			}
+		})
+	}
+}

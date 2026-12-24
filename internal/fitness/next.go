@@ -152,12 +152,12 @@ func listLiftSessions(ctx context.Context, q store.Querier, people []int64, befo
 	}, `
 		SELECT person_id, workout_id, day, lift, reps, seconds, tenth_lb FROM (
 			SELECT w.person_id, w.id AS workout_id, w.day, s.lift, s.reps, s.seconds, s.tenth_lb, s.lift_order, s.set_no,
-				DENSE_RANK() OVER (PARTITION BY w.person_id, lower(s.lift) ORDER BY w.day DESC, w.id DESC) AS recency
+				DENSE_RANK() OVER (PARTITION BY w.person_id, s.lift ORDER BY w.day DESC, w.id DESC) AS recency
 			FROM fitness_sets s JOIN fitness_workouts w ON w.id = s.workout_id
 			WHERE w.person_id = ANY($1) AND ($2::date IS NULL OR w.day < $2)
 		) ranked
 		WHERE recency <= $3
-		ORDER BY person_id, day, workout_id, lower(lift), lift_order, set_no`, people, before, keep)
+		ORDER BY person_id, day, workout_id, lift, lift_order, set_no`, people, before, keep)
 	if err != nil {
 		return nil, err
 	}
