@@ -6,7 +6,7 @@ Generic steps only. Panels, browsers and operating systems differ, and some flag
 
 ## 1. What the wall needs from a browser
 
-The repo does not state a minimum browser. There is no `browserslist` file, and `web/vite.config.ts` sets no build target, so the build uses Vite's default. Not stated, so this page names no version. No old tablet browser has been tested against it. Try the screen: if the wall draws and a touch works, it is fine.
+The minimum is Safari 14.1 (iPadOS 14.5) and Chrome 85. The wall looks its best on Safari 16.4 and Chrome 111. Between those, a few layouts that size themselves to their tile and a few colors fall back to plainer ones. The floor comes from the syntax the app is built in, and `web/src/lib/polyfills.ts` adds the newer built-in methods that browser lacks. No old tablet browser has been tested against it. Try the screen: if the wall draws and a touch works, it is fine.
 
 What the app uses, so you can judge an old browser:
 
@@ -15,7 +15,7 @@ What the app uses, so you can judge an old browser:
 - **Screen wake lock.** Optional (`web/src/shared/board/idle/useWakeLock.ts`). The page asks to keep the screen on while idle photos show. A browser without it, or one that refuses, simply skips it.
 - **Cookies and storage.** The screen is known by the `hd_device` cookie, which lasts 400 days. A browser that clears cookies on exit, or a private window, will lose the enrollment. Keep a normal, persistent profile.
 
-A browser a screen cannot update (an old tablet) is the usual problem. If the wall shows a blank page or "This did not load" at once, the browser is too old.
+A browser a screen cannot update (an old tablet) is the usual problem. A browser too old for the wall shows "This browser is too old to show the wall." with the versions to use. iPadOS 12 and 13 cannot run the app's script, so after one automatic reload they show that message.
 
 ## 2. Raspberry Pi
 
@@ -53,7 +53,7 @@ If the browser asks to unlock a keyring on start, add `--password-store=basic` (
 
 ### Restarting the browser when it dies
 
-The page reloads itself after a fault only if someone taps (section 5). A dead browser process needs something outside it. A systemd user unit does that. Save as `~/.config/systemd/user/wall.service`:
+The page reloads itself after a fault, up to a limit (section 5). A dead browser process needs something outside it. A systemd user unit does that. Save as `~/.config/systemd/user/wall.service`:
 
 ```ini
 [Unit]
@@ -143,12 +143,13 @@ The page looks after itself in these cases:
 - **A new release.** The server stamps its version into the page. When the server says it runs a different one, the page reloads itself after 30 seconds without a touch (`web/src/lib/newVersion.ts`). It waits for a write to finish or a dialog to close, and reloads at once if the tab is hidden. A reload that has waited more than a minute is shown as overdue.
 - **A server restart.** The live stream reconnects, and asks again when the network returns or the page is shown again (`web/src/lib/useLiveUpdates.ts`). The page reads everything again after it reconnects.
 - **A lost network.** The same: when the network comes back, the stream returns and the page catches up. While it is down, the wall keeps showing what it last read, and does not say that it is stale.
-- **A fault in the page.** It shows "This did not load" with a "Try again" button (`web/src/app/ErrorBoundary.tsx`). Someone has to tap it.
+- **A fault in the page.** It shows "This did not load" and counts down 10 seconds, then asks `GET /health`. When the server answers, the page reloads. While the server does not answer, it says "Waiting for the server" and asks again every 10 seconds. A "Try again" button asks at once (`web/src/app/ErrorBoundary.tsx`). The page reloads itself at most 3 times in 5 minutes. After that it waits for a tap, so a fault that returns at once does not loop. The count is kept per tab, in the tab's session storage: a new tab starts again, and a closed tab forgets it.
+- **Browser too old.** A browser that cannot run the app shows "This browser is too old to show the wall." from `web/index.html`, with the versions to use. The message is chosen by `web/public/fallback.js`, which checks for what the app needs: module scripts, `Promise`, `fetch`, `ResizeObserver`. It also shows the message when the app's own script does not parse. It stays hidden while the app draws, so a slow network or a stopped server does not show it.
 
 ## 6. Known gaps
 
 - **A dead or frozen browser is not restarted on a tablet.** On a Pi the systemd unit restarts a browser that exits. Nothing restarts one that hangs.
-- **A page fault waits for a tap.** The "This did not load" screen does not reload by itself.
+- **A page fault stops after 3 reloads in 5 minutes.** Then the "This did not load" screen waits for a tap. A fault that keeps coming back needs a person to look at the screen.
 - **Sound after a reload.** Safari, and Chrome on a tablet without a kiosk app that allows it, are silent after each reload (a new release included) until someone touches the screen. On a Pi the autoplay flag fixes this.
 - **Panel on and off.** The app has no sleep and wake of its own. It holds the screen on only while idle photos show. Use the outside commands in section 2, or the tablet's own screen timeout.
 - **A stale wall does not say so.** Without a network the wall shows old data and nothing marks it.
