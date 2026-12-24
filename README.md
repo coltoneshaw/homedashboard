@@ -131,7 +131,7 @@ Environment only, read in `internal/config`:
 
 | Variable | Default | Meaning |
 |---|---|---|
-| `DATABASE_URL` | (required) | Postgres DSN |
+| `DATABASE_URL` | (required) | Postgres DSN. The server's pool holds as many connections as the machine has CPUs, at least 4, unless the DSN says otherwise: add `&pool_max_conns=10` (a household's box needs about that many; a server needs a few at once, so not below 4). The Makefile's dev servers and the browser tests already use 10. Several copies multiply it |
 | `LISTEN_ADDR` | `127.0.0.1:8080` (`0.0.0.0:8080` in the image) | HTTP bind address |
 | `PUBLIC_URL` | `http://` + the listen address | The address people type to reach the app. Enroll links and QR codes are built from it, and a browser's writes are accepted from it, so behind a proxy it must be the proxy's address |
 | `COOKIE_SECURE` | `false` | `true` once the app is served over HTTPS, so the cookies are `Secure` |

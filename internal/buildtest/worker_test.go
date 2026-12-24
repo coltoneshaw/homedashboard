@@ -127,3 +127,39 @@ func TestRunMakeInheritsNothingTheMakefileReads(t *testing.T) {
 		t.Fatalf("an exported variable reached make (err=%v):\n%s", err, out)
 	}
 }
+
+// A dev server's pool is capped in the DATABASE_URL make builds, so a few
+// servers and browser test runs cannot fill the dev Postgres (pgxpool's
+// default is one connection per CPU). The database of the Makefile is read
+// with -p, which prints every variable without running anything.
+func TestDevServersPoolsAreCapped(t *testing.T) {
+	t.Parallel()
+	const poolCap = "pool_max_conns=10"
+	for _, tc := range []struct {
+		name string
+		args []string
+		want []string
+	}{
+		{"without WORKER", []string{"-p", "ports"}, []string{"\nDEV_DATABASE_URL := "}},
+		{"with WORKER", []string{"-p", "ports", "WORKER=2"}, []string{"\nDEV_DATABASE_URL := ", "\nDATABASE_URL := "}},
+		{"the browser tests' database", []string{"ui-e2e", "WORKER=2"}, []string{"E2E_DATABASE_URL='"}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			out, err := runMake(t, nil, tc.args...)
+			if err != nil {
+				t.Fatalf("make failed: %v\n%s", err, out)
+			}
+			for _, prefix := range tc.want {
+				_, rest, ok := strings.Cut(out, prefix)
+				if !ok {
+					t.Fatalf("no %q in the output", prefix)
+				}
+				line, _, _ := strings.Cut(rest, "\n")
+				if !strings.Contains(line, "?sslmode=disable&"+poolCap) {
+					t.Fatalf("%q is not capped (want %s):\n%s", prefix, poolCap, line)
+				}
+			}
+		})
+	}
+}
