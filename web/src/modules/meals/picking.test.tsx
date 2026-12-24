@@ -186,15 +186,23 @@ describe('planning a dinner on the Meals page', () => {
     expect(server.writes).toEqual(['PUT 2026-12-15 {"title":"Takeout"}']);
   });
 
-  it('shows what the server said when it refuses, and keeps the picker open', async () => {
+  it.each([
+    { name: 'a dinner that is gone', sentence: 'That dinner is gone.' },
+    {
+      name: 'a cook who is not in the family',
+      sentence: 'That cook is not someone in the family.',
+    },
+  ])('shows what the server said for $name, and keeps the picker open', async ({ sentence }) => {
     const { api } = planServer();
     renderModule(mealsModule, {
       at: '/meals',
       who: 'parent',
-      api: { ...api, 'PUT /meals/plan/{date}': () => refuse(422, 'That dinner is gone.') },
+      api: { ...api, 'PUT /meals/plan/{date}': () => refuse(422, sentence) },
     });
     const picker = await chooseFajitas();
-    expect(await within(picker).findByText('That dinner is gone.')).toBeVisible();
+    expect(await within(picker).findByText(sentence)).toBeVisible();
+    // The choice was not kept: the day behind still has no dinner.
+    expect(screen.queryByRole('heading', { name: 'Chicken fajitas' })).toBeNull();
   });
 });
 

@@ -72,4 +72,47 @@ describe('the wall theme', () => {
     renderWall();
     expect(screen.getAllByText('Drawn as Christmas')).toHaveLength(2);
   });
+
+  it('is a custom theme drawn with its own look, and a broken one as the preset it copied', async () => {
+    const look = {
+      ground: '#fff9e8',
+      primary: Array.from({ length: 10 }, () => '#2b3a67'),
+      accent: Array.from({ length: 10 }, () => '#9be7b8'),
+      active: Array.from({ length: 10 }, () => '#14585c'),
+      decoration: 'none' as const,
+    };
+    stubApi({
+      'GET /themes': () => ({
+        active: 'custom-1',
+        shown: 'custom-1',
+        themes: [
+          { key: 'everyday', isCustom: false },
+          { key: 'custom-1', isCustom: true, name: 'Ours', copiedFrom: 'christmas', look },
+        ],
+      }),
+    });
+    renderWall();
+    expect(await screen.findByText('Drawn as Ours')).toBeVisible();
+  });
+
+  it('is the preset a custom theme was copied from when its look is broken', async () => {
+    stubApi({
+      'GET /themes': () => ({
+        active: 'custom-1',
+        shown: 'custom-1',
+        themes: [
+          { key: 'everyday', isCustom: false },
+          {
+            key: 'custom-1',
+            isCustom: true,
+            name: 'Ours',
+            copiedFrom: 'christmas',
+            look: { ground: 'x', primary: [], accent: [], active: [], decoration: 'none' as const },
+          },
+        ],
+      }),
+    });
+    renderWall();
+    expect(await screen.findByText('Drawn as Christmas')).toBeVisible();
+  });
 });
