@@ -160,8 +160,7 @@ func pickIngredients(all []ingredient, ids []int64) ([]ingredient, error) {
 	return out, nil
 }
 
-// fillFromIngredient sets an item's name, amount, unit and note from a line.
-// It reports true when the line has no amount to scale.
+// scaleBase is the recipe's servings to scale from, or 0 when it has none.
 func scaleBase(p *int) int {
 	if p == nil {
 		return 0
@@ -169,6 +168,8 @@ func scaleBase(p *int) int {
 	return *p
 }
 
+// fillFromIngredient sets an item's name, amount, unit and note from a line.
+// It reports true when the line has no amount to scale.
 func fillFromIngredient(g *grocery, i *ingredient, servings *int, base int) bool {
 	g.Name = plainText(i.Name)
 	if g.Name == "" {

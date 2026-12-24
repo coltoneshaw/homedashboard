@@ -3,10 +3,18 @@ package kit_test
 import (
 	"bytes"
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
+	"go/ast"
+	"go/parser"
+	"go/token"
+	"io/fs"
 	"log/slog"
 	"net/http"
+	"os"
+	"path/filepath"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -134,7 +142,7 @@ func TestRefuseAsCarriesItsTypeAndRefuseDoesNot(t *testing.T) {
 		err  error
 		want string
 	}{
-		{"typed", kit.RefuseAs("recipe_changed", "This recipe changed."), "recipe_changed"},
+		{"typed", kit.RefuseAs("recipe_changed", "This recipe changed."), `"type":"recipe_changed"`},
 		{"plain", kit.Refuse("The list is full."), ""},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
@@ -144,9 +152,156 @@ func TestRefuseAsCarriesItsTypeAndRefuseDoesNot(t *testing.T) {
 			if !ok || model.Status != http.StatusConflict {
 				t.Fatalf("got %T %v, want a 409 problem", got, got)
 			}
-			if model.Type != tt.want && (tt.want != "" || model.Type != "about:blank") {
-				t.Errorf("type = %q, want %q", model.Type, tt.want)
+			body, err := json.Marshal(model)
+			if err != nil {
+				t.Fatal(err)
+			}
+			var members map[string]any
+			if err := json.Unmarshal(body, &members); err != nil {
+				t.Fatal(err)
+			}
+			if tt.want == "" {
+				if _, has := members["type"]; has {
+					t.Errorf("a plain refusal has no type key, got %s", body)
+				}
+				return
+			}
+			if members["type"] != "recipe_changed" || !strings.Contains(string(body), tt.want) {
+				t.Errorf("body = %s, want %s", body, tt.want)
 			}
 		})
 	}
+}
+
+func TestRefuseAsRefusesATypeItMayNotSend(t *testing.T) {
+	t.Parallel()
+	for _, tt := range []struct{ name, typ string }{
+		{"the platform's parent_needed", kit.ParentNeeded},
+		{"empty", ""},
+		{"capitals", "Recipe_changed"},
+		{"camel case", "recipeChanged"},
+		{"a dash", "recipe-changed"},
+		{"a space", "recipe changed"},
+		{"a leading underscore", "_changed"},
+		{"a double underscore", "recipe__changed"},
+		{"a leading digit", "1_changed"},
+		{"about:blank", "about:blank"},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			var logs bytes.Buffer
+			log := slog.New(slog.NewTextHandler(&logs, nil))
+			got := kit.Fail(t.Context(), log, kit.RefuseAs(tt.typ, "A sentence."))
+			model, ok := errors.AsType[*huma.ErrorModel](got)
+			if !ok || model.Status != http.StatusInternalServerError || model.Type == tt.typ && tt.typ != "" && tt.typ != "about:blank" {
+				t.Fatalf("got %#v, want a plain 500", got)
+			}
+			if strings.Contains(model.Detail, "A sentence") || model.Detail != "internal error" {
+				t.Errorf("detail = %q, want internal error", model.Detail)
+			}
+			out := logs.String()
+			if !strings.Contains(out, "level=ERROR") || !strings.Contains(out, "fail_test.go:") {
+				t.Errorf("log must be ERROR and name the caller: %s", out)
+			}
+		})
+	}
+}
+
+func TestPlatformTypesAreInTheDocsAndOnlyThere(t *testing.T) {
+	t.Parallel()
+	doc, err := os.ReadFile("../../docs/api.md")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, typ := range kit.PlatformTypes {
+		if !strings.Contains(string(doc), "`"+typ+"`") {
+			t.Errorf("docs/api.md does not list the platform type %q", typ)
+		}
+	}
+}
+
+// TestEveryRefuseAsInTheTreeUsesAGoodType reads the source of every package:
+// a type given to RefuseAs is a fixed string, so it is checked here, by name
+// when it is a constant.
+func TestEveryRefuseAsInTheTreeUsesAGoodType(t *testing.T) {
+	t.Parallel()
+	fset := token.NewFileSet()
+	consts := map[string]string{}
+	var calls []*ast.CallExpr
+	var files []*ast.File
+	err := filepath.WalkDir("..", func(path string, d fs.DirEntry, err error) error {
+		if err != nil || d.IsDir() || !strings.HasSuffix(path, ".go") || strings.HasSuffix(path, "_test.go") {
+			return err
+		}
+		f, perr := parser.ParseFile(fset, path, nil, 0)
+		if perr != nil {
+			return perr
+		}
+		files = append(files, f)
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, f := range files {
+		ast.Inspect(f, func(n ast.Node) bool {
+			switch n := n.(type) {
+			case *ast.ValueSpec:
+				for i, name := range n.Names {
+					if lit, ok := stringLit(n.Values, i); ok {
+						consts[name.Name] = lit
+					}
+				}
+			case *ast.CallExpr:
+				if sel, ok := n.Fun.(*ast.SelectorExpr); ok && sel.Sel.Name == "RefuseAs" {
+					calls = append(calls, n)
+				}
+			}
+			return true
+		})
+	}
+	seen := 0
+	for _, c := range calls {
+		pos := fset.Position(c.Pos())
+		if strings.HasSuffix(pos.Filename, "kit/fail.go") {
+			continue
+		}
+		seen++
+		var typ string
+		switch a := c.Args[0].(type) {
+		case *ast.BasicLit:
+			typ, _ = strconv.Unquote(a.Value)
+		case *ast.Ident:
+			v, ok := consts[a.Name]
+			if !ok {
+				t.Errorf("%s: RefuseAs type %s is not a constant of the tree: give it a fixed string", pos, a.Name)
+				continue
+			}
+			typ = v
+		default:
+			t.Errorf("%s: RefuseAs type must be a string or a constant", pos)
+			continue
+		}
+		var logs bytes.Buffer
+		err := kit.Fail(t.Context(), slog.New(slog.NewTextHandler(&logs, nil)), kit.RefuseAs(typ, "x"))
+		if m, ok := errors.AsType[*huma.ErrorModel](err); !ok || m.Status != http.StatusConflict {
+			t.Errorf("%s: RefuseAs(%q) is refused: %s", pos, typ, logs.String())
+		}
+	}
+	if seen == 0 {
+		t.Error("found no RefuseAs in the tree: the walk is broken")
+	}
+}
+
+// stringLit is the i-th value of a declaration when it is a string literal.
+func stringLit(values []ast.Expr, i int) (string, bool) {
+	if i >= len(values) {
+		return "", false
+	}
+	lit, ok := values[i].(*ast.BasicLit)
+	if !ok || lit.Kind != token.STRING {
+		return "", false
+	}
+	s, err := strconv.Unquote(lit.Value)
+	return s, err == nil
 }

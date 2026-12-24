@@ -4,6 +4,9 @@ import (
 	"context"
 	"errors"
 	"log/slog"
+	"path/filepath"
+	"runtime"
+	"strconv"
 
 	"github.com/danielgtaylor/huma/v2"
 
@@ -20,10 +23,36 @@ func Refuse(sentence string) error { return home.Refused{Msg: sentence} }
 
 // RefuseAs is Refuse with a problem type, for a refusal a screen must tell
 // from another 409 of the same route without reading the sentence. The type is
-// a short snake_case code the module owns and docs/api.md lists. Fail answers
-// 409 with it as the body's `type`.
+// a short lowercase snake_case code the module owns and docs/api.md lists. Fail
+// answers 409 with it as the body's `type`.
+//
+// A type is a fixed string in code, so a bad one is a bug and fails loudly: an
+// empty type, one that is not lowercase snake_case, or one the platform sends
+// itself (PlatformTypes) never reaches a client. Fail answers a plain 500 and
+// logs at ERROR with the caller named. A test walks every RefuseAs in the tree.
 func RefuseAs(problemType, sentence string) error {
+	if why := badTypeReason(problemType); why != "" {
+		return badTypeError{Type: problemType, Why: why, Caller: callerOf(2)}
+	}
 	return home.Refused{Msg: sentence, Type: problemType}
+}
+
+// badTypeError is what RefuseAs returns for a type it refuses. Fail turns it
+// into a 500; the type never goes to a client.
+type badTypeError struct{ Type, Why, Caller string }
+
+// Error says what was wrong and where.
+func (b badTypeError) Error() string {
+	return "kit: RefuseAs(" + strconv.Quote(b.Type) + ") at " + b.Caller + ": " + b.Why
+}
+
+// callerOf is "file:line" of the code skip frames above its caller.
+func callerOf(skip int) string {
+	_, file, line, ok := runtime.Caller(skip)
+	if !ok {
+		return "unknown"
+	}
+	return filepath.Base(file) + ":" + strconv.Itoa(line)
 }
 
 // Invalid is a "no" to the request itself, for a rule the validation tags
@@ -62,8 +91,13 @@ func Fail(ctx context.Context, log *slog.Logger, err error) error {
 		audit.Err = err
 	}
 	var refused home.Refused
+	var bad badTypeError
 	var status huma.StatusError
 	switch {
+	case errors.As(err, &bad):
+		Log(ctx, log).Error("a module refused with a type it may not use",
+			"type", bad.Type, "reason", bad.Why, "caller", bad.Caller)
+		return huma.Error500InternalServerError("internal error")
 	case errors.As(err, &refused):
 		return refusedError(refused)
 	case errors.As(err, &status):
