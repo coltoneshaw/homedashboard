@@ -53,6 +53,8 @@ type Mock struct {
 	// streamed makes the answer's header say the lengths a streaming engine
 	// does: unknown.
 	streamed bool
+	// echo makes a refusal quote the sentence back, as some engines do.
+	echo bool
 	// garbage makes the answer something that is not a WAV.
 	garbage bool
 }
@@ -75,7 +77,14 @@ func NewMock() *Mock {
 		var in struct {
 			Text string `json:"text"`
 		}
-		if m.down() || json.NewDecoder(http.MaxBytesReader(w, r.Body, 4096)).Decode(&in) != nil || in.Text == "" {
+		decoded := json.NewDecoder(http.MaxBytesReader(w, r.Body, 4096)).Decode(&in) == nil
+		if m.isEcho() && decoded {
+			w.Header().Set("Content-Type", "application/json")
+			w.WriteHeader(http.StatusInternalServerError)
+			_ = json.NewEncoder(w).Encode(map[string]string{"error": "could not synthesize: " + in.Text})
+			return
+		}
+		if m.down() || !decoded || in.Text == "" {
 			http.Error(w, "no", http.StatusServiceUnavailable)
 			return
 		}
@@ -112,6 +121,19 @@ func (m *Mock) SetStreamed(streamed bool) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	m.streamed = streamed
+}
+
+// SetEcho makes the engine refuse with a JSON error that quotes the sentence.
+func (m *Mock) SetEcho(echo bool) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	m.echo = echo
+}
+
+func (m *Mock) isEcho() bool {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	return m.echo
 }
 
 // SetGarbage makes the answer to a sentence something that is not a WAV.

@@ -177,13 +177,14 @@ func TestWhoMayAskAndWhatIsAsked(t *testing.T) {
 		{"too long", wall, strings.Repeat("a", 161), http.StatusUnprocessableEntity},
 		{"the longest", wall, strings.Repeat("é", 160), http.StatusOK},
 		{"a sentence with a line break", wall, "One line.\nAnother.", http.StatusOK},
+		{"markup and a phoneme mark pass through", wall, "<b>Hi</b> & [[ h aɪ ]] there", http.StatusOK},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			apitest.WantStatus(t, sayText(t, tc.client, tc.text), tc.status)
 		})
 	}
-	if got := h.mock.Spoken(); got != 2 {
-		t.Errorf("the service made %d sentences, want only the two that were asked properly", got)
+	if got := h.mock.Spoken(); got != 3 {
+		t.Errorf("the service made %d sentences, want only the three that were asked properly", got)
 	}
 }
 

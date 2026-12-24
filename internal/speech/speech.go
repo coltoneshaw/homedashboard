@@ -19,6 +19,14 @@
 // anything of a module that is off: a sound on request may play inside hours a
 // parent set there. Admin says so beside the switch.
 //
+// What a sentence is cleaned of: control and format characters, and line
+// breaks and tabs become one space. Markup (< and &) and Piper's raw-phoneme
+// escape ([[ ... ]]) are not removed. Piper's HTTP server has no SSML and
+// reads neither as a command (the escape only changes how words sound), and
+// the sentence stays at most 160 characters under the same limits, so both
+// are harmless there. An engine added later must be checked against this list,
+// and one that reads SSML must escape or strip markup first.
+//
 // The module starts off (modules.Module.StartsOff): a household that sets the
 // service up does not find the wall speaking by surprise.
 package speech
@@ -42,7 +50,7 @@ const (
 	// DefaultAddress is where the optional compose service answers.
 	DefaultAddress = "http://speech:5000"
 	// DefaultVoice is the voice the compose service is started with.
-	DefaultVoice = "en_US-lessac-medium"
+	DefaultVoice = "en_US-kristin-medium"
 	// StandInAddress is the address the field defaults to when the server was
 	// started with MOCK_SPEECH_URL: the app reroutes it there.
 	StandInAddress = "http://speech.stand-in"
