@@ -7,7 +7,11 @@
 // never look at cookies or headers themselves.
 package auth
 
-import "context"
+import (
+	"context"
+
+	"github.com/coltoneshaw/homedashboard/internal/store"
+)
 
 // Kind is the credential a Principal was resolved from.
 type Kind string
@@ -159,4 +163,17 @@ func IdentityFrom(ctx context.Context) Identity {
 		id.Principal.Kind = KindNone
 	}
 	return id
+}
+
+// NoticeReader is this principal as a reader of notices: a parent, or the
+// person signed in as themselves (a kid by PIN, a face or the proxy), else
+// neither. The wall with nobody signed in and a token that is not an admin's
+// are neither, so they read only what is for everyone. It is the same test
+// kit.SeesAs uses for a child.
+func (p Principal) NoticeReader() store.NoticeReader {
+	r := store.NoticeReader{Parent: p.Parent()}
+	if (p.Kind == KindPIN || p.Kind == KindSSO) && p.Role == RoleKid {
+		r.PersonID = p.PersonID
+	}
+	return r
 }

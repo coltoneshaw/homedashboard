@@ -4243,6 +4243,13 @@ export interface Notice {
    * PersonID is whose it is. Absent for the whole family's.
    */
   personId?: number /* int64 */;
+  /**
+   * PersonIDs names who a notice is for when it is for named people (every
+   * parent is told as well): the active people it names, all of them to
+   * every reader who may read it. Absent for a notice for everyone or for
+   * parents.
+   */
+  personIds?: number /* int64 */[];
   title: string;
   detail: string;
   /**
