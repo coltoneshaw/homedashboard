@@ -9,12 +9,11 @@ import { useChoresBoard } from '../api/useChoresBoard';
 import { ordinal } from '../parts/ordinal';
 import type { RaceRow } from './raceRows';
 import { raceRows } from './raceRows';
+import { changeWords } from './change';
 import { useTileSize } from './useMine';
 
 function changeOnLast(row: RaceRow): string | undefined {
-  if (row.change === undefined) return undefined;
-  if (row.change === 0) return 'Same as last week';
-  return `${row.change > 0 ? '+' : '-'}${Math.abs(row.change)} on last week`;
+  return row.change === undefined ? undefined : changeWords(row.change);
 }
 
 function behindWords(row: RaceRow): string | undefined {
@@ -57,11 +56,9 @@ function leadWords(rows: readonly RaceRow[]): string {
   }
   const [leader] = leaders;
   if (!leader) return 'No stars yet';
-  // The next place is the server's: the lowest place after first among those sent.
-  const next = rows
-    .filter((row) => row.place !== undefined && row.place > 1)
-    .toSorted((a, b) => (a.place ?? 0) - (b.place ?? 0))[0];
-  return next ? `${leader.name} leads by ${leader.stars - next.stars}` : `${leader.name} leads`;
+  // How far the leader is ahead is the server's: second place's behindNext says how many stars up the leader is.
+  const gap = rows.find((row) => row.behind?.name === leader.name)?.behind?.stars;
+  return gap === undefined ? `${leader.name} leads` : `${leader.name} leads by ${gap}`;
 }
 
 function Smallest({ rows }: { rows: readonly RaceRow[] }) {

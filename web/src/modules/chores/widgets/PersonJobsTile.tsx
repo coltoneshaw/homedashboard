@@ -24,6 +24,7 @@ import { AddJobButton } from '../parts/AddJobButton';
 import { JobRow } from '../parts/JobRow';
 import { PlaceBadge } from '../parts/PlaceBadge';
 import { ordinal } from '../parts/ordinal';
+import { changeWords } from './change';
 
 interface PersonJobsProperties {
   name: string;
@@ -109,18 +110,11 @@ function Glance({ person, onMore }: { person: ChorePerson; onMore?: () => void }
   );
 }
 
-function againstLast(stars: number, lastWeek: number): string {
-  return stars >= lastWeek
-    ? `+${stars - lastWeek} on last week`
-    : `${stars - lastWeek} on last week`;
-}
-
 /**
 The last four weeks and this one, for the 2x2 view.
 */
 function Summary({ person }: { person: ChorePerson }) {
   const weeks = person.weeks ?? [];
-  const lastWeek = person.starsLastWeek;
   const stars = person.starsThisWeek;
   return (
     <Stack gap="xs">
@@ -147,7 +141,9 @@ function Summary({ person }: { person: ChorePerson }) {
         <Group justify="space-between" wrap="nowrap" gap="sm">
           <Text>Stars this week</Text>
           <Text kind="strong">
-            {lastWeek === undefined ? `${stars} ★` : `${stars} ★, ${againstLast(stars, lastWeek)}`}
+            {person.starsChange === undefined
+              ? `${stars} ★`
+              : `${stars} ★, ${changeWords(person.starsChange)}`}
           </Text>
         </Group>
       )}

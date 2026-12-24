@@ -85,4 +85,21 @@ describe('a locked TickRow', () => {
     await userEvent.click(row);
     expect(onChange).not.toHaveBeenCalled();
   });
+
+  it('is skipped by Tab, which goes to the next row', async () => {
+    renderUi(
+      <>
+        <TickRow
+          label="Locked job"
+          isDone={false}
+          onChange={vi.fn()}
+          isLocked
+          lockedNote="Fi's job"
+        />
+        <TickRow label="Open job" isDone={false} onChange={vi.fn()} />
+      </>,
+    );
+    await userEvent.tab();
+    expect(screen.getByRole('checkbox', { name: 'Open job' })).toHaveFocus();
+  });
 });

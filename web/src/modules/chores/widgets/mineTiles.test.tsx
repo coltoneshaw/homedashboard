@@ -221,3 +221,28 @@ describe('the left today line of My jobs', () => {
     else expect(screen.queryByText(/left today/)).toBeNull();
   });
 });
+
+describe('My jobs when the server says the reader may not tick', () => {
+  it('locks the rows with whose they are and sends nothing', async () => {
+    const sent: string[] = [];
+    const { board } = choresHousehold();
+    show(JOBS, '2x1', 2, {
+      api: {
+        ...choresStubs(),
+        'GET /chores': () => ({
+          ...board,
+          people: board.people.map((each) => ({ ...each, canTick: false })),
+        }),
+        'PUT /chores/jobs/{id}/done': ({ path }) => {
+          sent.push(path['id'] ?? '');
+          return choreTickResult();
+        },
+      },
+    });
+    const [row] = await screen.findAllByRole('checkbox', { name: /Feed the cat, .*'s job/ });
+    if (!row) throw new Error('no locked row on screen');
+    expect(row).toHaveAttribute('aria-disabled', 'true');
+    await userEvent.click(row);
+    expect(sent).toEqual([]);
+  });
+});

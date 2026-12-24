@@ -52,26 +52,34 @@ function serve(options: { canTick: boolean; refusal?: string }) {
 }
 
 describe("a sibling's jobs on a person tile", () => {
-  it('are locked, named for whose they are, and cannot be ticked when the server says canTick is false', async () => {
-    const sent = serve({ canTick: false });
-    const row = await screen.findByRole('checkbox', { name: "Feed the cat, Wren's job" });
-    expect(row).toHaveAttribute('aria-disabled', 'true');
-    await userEvent.click(row);
-    expect(row).not.toBeChecked();
-    expect(sent).toEqual([]);
-  });
+  it.each([
+    {
+      canTick: false,
+      name: "Feed the cat, Wren's job" as string | RegExp,
+      isLocked: true,
+      sent: [] as string[],
+    },
+    { canTick: true, name: /^Feed the cat/, isLocked: false, sent: ['10'] },
+  ])(
+    'with canTick $canTick the row is locked: $isLocked, and sends $sent',
+    async ({ canTick, name, isLocked, sent }) => {
+      const asked = serve({ canTick });
+      const row = await screen.findByRole('checkbox', { name });
+      if (isLocked) expect(row).toHaveAttribute('aria-disabled', 'true');
+      else expect(row).not.toHaveAttribute('aria-disabled');
+      await userEvent.click(row);
+      await waitFor(() => {
+        expect(asked).toEqual(sent);
+      });
+      if (isLocked) expect(row).not.toBeChecked();
+    },
+  );
 
-  it('are ticked as before when the server says canTick is true', async () => {
-    const sent = serve({ canTick: true });
-    await userEvent.click(await screen.findByRole('checkbox', { name: /Feed the cat/ }));
-    await waitFor(() => {
-      expect(sent).toEqual(['10']);
-    });
-  });
-
-  it("show the server's sentence when a tick is refused anyway", async () => {
+  it("show the server's sentence when a tick is refused anyway, and the row stays unticked", async () => {
     serve({ canTick: true, refusal: 'You can only tick your own jobs.' });
-    await userEvent.click(await screen.findByRole('checkbox', { name: /Feed the cat/ }));
+    const row = await screen.findByRole('checkbox', { name: /Feed the cat/ });
+    await userEvent.click(row);
     expect(await screen.findByText('You can only tick your own jobs.')).toBeVisible();
+    expect(row).not.toBeChecked();
   });
 });

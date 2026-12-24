@@ -97,7 +97,13 @@ describe('RaceTile', () => {
               starsChange: 2,
               place: 1,
             }),
-            chorePerson({ personId: 3, starsThisWeek: 8, starsLastWeek: 9, place: 2 }),
+            chorePerson({
+              personId: 3,
+              starsThisWeek: 8,
+              starsLastWeek: 9,
+              place: 2,
+              behindNext: { personId: 2, stars: 1 },
+            }),
           ],
         }),
     });
@@ -118,6 +124,20 @@ describe('RaceTile', () => {
         }),
     });
     expect(await screen.findByText(words)).toBeVisible();
+  });
+
+  it('says only who leads when the server sends no gap', async () => {
+    show('1x1', {
+      ...choresStubs(),
+      'GET /chores': () =>
+        choresBoard({
+          people: [
+            chorePerson({ personId: 2, starsThisWeek: 9, place: 1 }),
+            chorePerson({ personId: 3, starsThisWeek: 8, place: 2 }),
+          ],
+        }),
+    });
+    expect(await screen.findByText('Jo leads')).toBeVisible();
   });
 
   it('draws no change line and no gap line when the server sends neither', async () => {
@@ -219,7 +239,7 @@ describe('RaceTile', () => {
     expect(screen.getAllByLabelText('1st')).toHaveLength(2);
   });
 
-  it('takes the gap from the server next place, not the row order', async () => {
+  it("takes the gap from the second place's behindNext, not from the stars", async () => {
     show('1x1', {
       ...choresStubs(),
       'GET /chores': () =>
@@ -227,11 +247,17 @@ describe('RaceTile', () => {
           people: [
             chorePerson({ personId: 1, starsThisWeek: 7, place: 3 }),
             chorePerson({ personId: 2, starsThisWeek: 9, place: 1 }),
-            chorePerson({ personId: 3, starsThisWeek: 8, place: 2 }),
+            chorePerson({
+              personId: 3,
+              starsThisWeek: 8,
+              place: 2,
+              behindNext: { personId: 2, stars: 4 },
+            }),
           ],
         }),
     });
-    expect(await screen.findByText('Jo leads by 1')).toBeVisible();
+    expect(await screen.findByText('Jo leads by 4')).toBeVisible();
+    expect(screen.queryByText('Jo leads by 1')).toBeNull();
   });
 
   it('says when the week resets from the week start', async () => {

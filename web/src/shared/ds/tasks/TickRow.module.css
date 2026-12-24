@@ -33,6 +33,6 @@ row name's size steps.
 
 /* A row that is not this reader's to tick: quiet, and the pointer says so. */
 .row[data-locked] {
-  opacity: 0.6;
+  opacity: 0.8;
   cursor: not-allowed;
 }
