@@ -26,7 +26,7 @@ export function NoticeFaces({ personIds = [] }: { personIds?: readonly number[] 
   const more = named.length - shown.length;
   return (
     <Group
-      gap={4}
+      gap="xs"
       wrap="nowrap"
       flex="none"
       role="group"
