@@ -123,7 +123,23 @@ describe('MoneyAdmin', () => {
       expect(saved).toEqual([['c-escrow2', { kind }]]);
     });
 
-    it('draws no panel when nothing looks like a sinking fund', async () => {
+    it.each([
+      ['Building up', 'building'],
+      ['Spending', 'spending'],
+    ])('keeps the suggestion and shows the refusal when %s is refused', async (button) => {
+      renderAdmin(moneyModule, 'money', {
+        api: {
+          'GET /money/categories': () => ({ categories: [quiet] }),
+          'PUT /money/categories/{ref}/kind': () => refuse(422, 'Only a parent can say'),
+        },
+      });
+      expect(await screen.findByText('Nothing spent for 4 months')).toBeVisible();
+      await userEvent.click(screen.getByRole('button', { name: button }));
+      expect(await screen.findByText('Only a parent can say')).toBeVisible();
+      expect(screen.getByText('Nothing spent for 4 months')).toBeVisible();
+    });
+
+    it('draws no panel when nothing might be building up', async () => {
       renderAdmin(moneyModule, 'money', {
         api: { 'GET /money/categories': () => ({ categories: [moneyCategoryKind()] }) },
       });

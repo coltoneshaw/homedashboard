@@ -28,7 +28,7 @@ interface Draft {
 }
 
 /**
-Categories that look like a sinking fund: nothing spent for months, yet
+Categories that might be building up: nothing spent for months, yet
 money set aside. One tap says it builds up, or keeps it as spending money.
 */
 function Suggestions({ categories }: { categories: readonly MoneyCategoryKind[] }) {

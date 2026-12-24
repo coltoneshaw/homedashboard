@@ -15,7 +15,7 @@ const share: MoneyFlow = { inOutPercent: 82, months };
 const parent = () => session({ kind: 'pin', canAdmin: true, personId: 1, role: 'parent' });
 
 describe('Money in and out', () => {
-  it.each<{ name: string; flow: MoneyFlow; shows: readonly string[]; hides: RegExp }>([
+  it.each<{ name: string; flow: MoneyFlow; shows: readonly string[]; hides?: RegExp }>([
     {
       name: 'a share and the months, no amount, for a reader sent shares',
       flow: share,
@@ -26,7 +26,6 @@ describe('Money in and out', () => {
       name: 'the amounts too for a parent',
       flow: { ...share, inCents: 500_000, outCents: 410_000 },
       shows: ['82%', '$4,100 out of $5,000 in'],
-      hides: /^$/,
     },
     {
       name: 'more out than came in as it is sent',
@@ -38,7 +37,7 @@ describe('Money in and out', () => {
     stubApi({ 'GET /session': parent, 'GET /money/budget': () => moneyBudget({ flow }) });
     renderUi(<FlowTile />);
     for (const words of shows) expect(await screen.findByText(words)).toBeInTheDocument();
-    expect(document.body.textContent).not.toMatch(hides);
+    if (hides) expect(document.body.textContent).not.toMatch(hides);
   });
 
   it('draws nothing at all when the server sent no flow', async () => {
