@@ -608,6 +608,22 @@ describe('planBoard', () => {
     );
   });
 
+  // The numbers packPlaces is held to (no board should have them): the plan
+  // never hangs and draws every tile once.
+  it.each([
+    ['a size that is not AxB', ['wide', '2x3', '2x3'] as unknown as TileSize[], rooms.small],
+    ['no columns', house, { ...rooms.small, columns: 0 }],
+    ['NaN columns', house, { ...rooms.small, columns: NaN }],
+    ['Infinity columns', house, { ...rooms.small, columns: Infinity }],
+    ['no room', house, { ...rooms.small, space: 0 }],
+    ['NaN room', house, { ...rooms.small, space: NaN, least: NaN }],
+  ] as const)('on %s it still plans', (_name, sizes, room) => {
+    const offers = sizes.map((size) => ({ sizes: [size, '1x1'] as TileSize[] }));
+    const plan = planBoard({ room, sizes, offers, rows: 'fit' });
+    expect(plan.order.toSorted((a, b) => a - b)).toEqual(sizes.map((_, at) => at));
+    expect(plan.sizes).toHaveLength(sizes.length);
+  });
+
   it('a board drawn while rows follow their content is drawn as it is', () => {
     expect(
       drawn(planBoard({ room: rooms.small, sizes: house, offers: houseOffers, rows: 'fixed' })),

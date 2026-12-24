@@ -467,7 +467,7 @@ function packOnPages(
   shown: number,
   forced: Readonly<Record<number, TileSize>>,
 ): Plan {
-  const across = Math.max(1, Math.floor(columns));
+  const across = cellCount(columns);
   const taken: boolean[][] = [];
   const isFree = (row: number, col: number, wide: number, tall: number) => {
     for (let r = row; r < row + tall; r++) {
@@ -475,14 +475,18 @@ function packOnPages(
     }
     return true;
   };
+  // As packPlaces finds a place, so the two agree: the first free one, or
+  // the first column of the row under every tile.
   const firstFit = (size: TileSize) => {
     const span = tileSpan(size);
-    const wide = Math.min(span.cols, across);
-    for (let row = 0; ; row++) {
+    const wide = Math.min(cellCount(span.cols), across);
+    const tall = cellCount(span.rows);
+    for (let row = 0; row <= taken.length; row++) {
       for (let col = 0; col + wide <= across; col++) {
-        if (isFree(row, col, wide, span.rows)) return { row, col, wide, tall: span.rows };
+        if (isFree(row, col, wide, tall)) return { row, col, wide, tall };
       }
     }
+    return { row: taken.length, col: 0, wide, tall };
   };
   const take = ({ row, col, wide, tall }: ReturnType<typeof firstFit>) => {
     for (let r = row; r < row + tall; r++) {
@@ -490,7 +494,7 @@ function packOnPages(
       for (let c = col; c < col + wide; c++) line[c] = true;
     }
   };
-  const pageOf = (row: number) => Math.floor(row / shown);
+  const pageOf = (row: number) => Math.floor(row / cellCount(shown));
   const isWholeOn = (place: ReturnType<typeof firstFit>, page: number) =>
     pageOf(place.row) === page && pageOf(place.row + place.tall - 1) === page;
   const plan: Plan = { order: [], sizes: [...sizes] };
@@ -501,7 +505,7 @@ function packOnPages(
     const place = firstFit(size);
     const page = pageOf(place.row);
     const tall = tileSpan(size).rows;
-    if (isWholeOn(place, page) || tall > shown) {
+    if (isWholeOn(place, page) || tall > cellCount(shown)) {
       take(place);
       plan.order.push(waiting.shift() ?? at);
       plan.sizes[at] = size;
