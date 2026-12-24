@@ -252,7 +252,7 @@ function Actions({
   canConnect: boolean;
   error: string | undefined;
   onCleared: (labels: string[]) => void;
-  onSaved: (isCheckNeeded: boolean) => void;
+  onSaved: () => void;
   onOpened: () => void;
   test: ReturnType<typeof useTestIntegration>;
 }) {
@@ -429,14 +429,12 @@ function IntegrationRow({
     cameBack === undefined || (cameBack === 'done' && !doesServerAgree)
       ? undefined
       : connectWords[cameBack];
-  // A new key or address is tried at once, so the card never waits on a press
-  // of Test to say whether it works. The one place the screen asks for that:
-  // it goes when the server's answer to the save carries the fresh state.
+  // The server checks a new key or address before it answers the save, so the
+  // card draws what it says and asks for no test of its own.
   // Saved. goes as soon as the state moves, or when the dialog opens again.
   if (savedAt !== undefined && savedAt !== integration.state) setSavedAt(undefined);
-  const afterSave = (isCheckNeeded: boolean) => {
+  const afterSave = () => {
     setSavedAt(integration.state);
-    if (isCheckNeeded) test.mutate(integration.key);
   };
   const connect = (personId: number) => {
     if (authorize.isPending) return;

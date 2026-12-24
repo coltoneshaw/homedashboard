@@ -697,6 +697,30 @@ describe('the bases', () => {
   });
 });
 
+describe('Form busy', () => {
+  it.each([
+    { isBusy: true, isEnabled: false },
+    { isBusy: false, isEnabled: true },
+  ])('has Save and Cancel enabled: $isEnabled when busy is $isBusy', ({ isBusy, isEnabled }) => {
+    const cancelled = vi.fn();
+    renderUi(
+      <Form
+        fields={[{ kind: 'text', key: 'name', label: 'Name' }]}
+        value={{ name: 'a' }}
+        onChange={vi.fn()}
+        onSubmit={vi.fn()}
+        onCancel={cancelled}
+        isBusy={isBusy}
+      />,
+    );
+    const cancel = screen.getByRole('button', { name: 'Cancel' });
+    if (isEnabled) expect(cancel).toBeEnabled();
+    else expect(cancel).toBeDisabled();
+    if (isEnabled) expect(screen.getByRole('button', { name: 'Save' })).toBeEnabled();
+    else expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled();
+  });
+});
+
 describe('Form select', () => {
   it.each([
     { case: 'a plain choice', isSearchable: false },

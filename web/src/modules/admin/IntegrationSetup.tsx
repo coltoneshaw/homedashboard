@@ -71,7 +71,7 @@ export function IntegrationSetup({
 }: {
   integration: Integration;
   onCleared: (labels: string[]) => void;
-  onSaved: (isCheckNeeded: boolean) => void;
+  onSaved: () => void;
   onOpened: () => void;
 }) {
   const { timezone } = useNow();
@@ -170,6 +170,8 @@ export function IntegrationSetup({
     });
   }
 
+  // The whole save, both writes: nothing beside Save acts until it ends.
+  const [isSaving, setIsSaving] = useState(false);
   const close = () => {
     setIsOpen(false);
     setDraft(undefined);
@@ -180,6 +182,7 @@ export function IntegrationSetup({
   };
 
   const save = async (value: Draft) => {
+    setIsSaving(true);
     setSaidSoFar(undefined);
     setPickError({});
     const valueOf = (f: IntegrationField) => value[f.key] ?? f.value;
@@ -204,7 +207,7 @@ export function IntegrationSetup({
       });
       set.reset();
       isFirstKept = true;
-      onSaved(typed.length > 0 || isAddressChanged);
+      onSaved();
       const gone = answer.secretsCleared ?? [];
       onCleared(
         answer.secrets.filter((secret) => gone.includes(secret.name)).map((secret) => secret.label),
@@ -225,6 +228,7 @@ export function IntegrationSetup({
       } else setSaidSoFar(why);
     } finally {
       set.reset();
+      setIsSaving(false);
     }
   };
 
@@ -241,7 +245,10 @@ export function IntegrationSetup({
       </Button>
       <Dialog
         opened={isOpen}
-        onClose={close}
+        onClose={() => {
+          // Escape and the cross wait for the save, as Cancel does.
+          if (!isSaving) close();
+        }}
         title={`${integration.state === 'needs_setup' ? 'Set up' : 'Edit'} ${integration.name}`}
       >
         <Form<Draft>
@@ -251,11 +258,11 @@ export function IntegrationSetup({
           onCancel={close}
           error={saidSoFar}
           fieldErrors={{ ...listErrors, ...pickError }}
-          isBusy={set.isPending}
+          isBusy={isSaving}
           onSubmit={save}
         >
           <Stack gap="xs">
-            {set.isPending && (isAddressChanged || hasTypedKey) ? (
+            {isSaving && (isAddressChanged || hasTypedKey) ? (
               <Text size="sm" tone="quiet" role="status">
                 Checking...
               </Text>
@@ -296,6 +303,7 @@ export function IntegrationSetup({
                       <Button
                         kind="quiet"
                         size="compact-sm"
+                        disabled={isSaving}
                         aria-label={`Replace ${secret.label}`}
                         onClick={() => {
                           setReplacing([...replacing, secret.name]);
@@ -307,6 +315,7 @@ export function IntegrationSetup({
                     <Button
                       kind="soft-danger"
                       size="compact-sm"
+                      disabled={isSaving}
                       aria-label={`Clear ${secret.label}`}
                       onClick={() => {
                         setClearing(secret);
