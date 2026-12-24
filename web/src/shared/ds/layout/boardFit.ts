@@ -23,7 +23,10 @@ packed the way the grid packs them (row by row, each tile in the first place
 it fits, a gap filled by a later small tile). A tile wider than the grid
 takes the whole row.
 */
-function packPlaces(sizes: readonly Shape[], columns: number): { row: number; rows: number }[] {
+export function packPlaces(
+  sizes: readonly Shape[],
+  columns: number,
+): { row: number; rows: number }[] {
   const across = Math.max(1, Math.floor(columns));
   const taken: boolean[][] = [];
   const isFree = (row: number, col: number, wide: number, tall: number) => {
@@ -301,24 +304,41 @@ export function rowsShown(height: number, room: Room | undefined): number {
 
 /**
 Where each page of a board starts, by row: as many whole rows as the room
-shows, ending where no tile is cut, so every page shows only whole tiles.
-Pages stop once the last of the board's `total` rows shows.
+shows, ending where no tile is cut, so every page shows only whole tiles. A
+page never starts below the top of a tile no page has shown whole yet, so
+every tile is whole on some page, in any arrangement.
 */
 export function pagesOf(
   rests: readonly number[],
   height: number,
   room: Room,
-  total: number,
+  places: readonly { row: number; rows: number }[],
 ): number[] {
   const shown = rowsShown(height, room);
   const pages = [0];
+  const isWholeOn = (start: number, place: { row: number; rows: number }) =>
+    start <= place.row && place.row + place.rows <= start + shown;
   let start = 0;
-  while (start + shown < total) {
-    const inside = rests.filter((rest) => rest > start && rest <= start + shown);
-    const next = inside.at(-1) ?? rests.find((rest) => rest > start);
-    if (next === undefined) break;
+  for (;;) {
+    // Tiles no page has shown whole, that start below this page's top (one
+    // that starts higher is taller than a page and is never whole anywhere).
+    const waiting = places.filter(
+      (place) => place.row > start && pages.every((each) => !isWholeOn(each, place)),
+    );
+    if (waiting.length === 0) break;
+    const first = Math.min(...waiting.map((place) => place.row));
+    const limit = Math.min(start + shown, first);
+    const next = rests.findLast((rest) => rest > start && rest <= limit) ?? first;
     pages.push(next);
     start = next;
   }
   return pages;
+}
+
+/**
+The most rows a room shows at once: as many as fit with rows down to the
+give a scrolling board allows under the shortest. A tile is never taller.
+*/
+export function mostRows(room: Room): number {
+  return Math.max(1, Math.floor((room.space + room.gap) / (room.least * GIVE + room.gap)));
 }
