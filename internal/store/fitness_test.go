@@ -27,10 +27,10 @@ func init() {
 }
 
 func init() {
-	registerRoundTrip("89_fitness_strava", func(ctx context.Context, t *testing.T, db *store.DB) {
+	registerRoundTrip("90_fitness_strava", func(ctx context.Context, t *testing.T, db *store.DB) {
 		t.Helper()
 		foundationExec(ctx, t, db, `
-			INSERT INTO fitness_workouts (id, person_id, day, kind, title, hundredth_miles, seconds, created_at, source, strava_id, seeded)
+			INSERT INTO fitness_workouts (id, person_id, day, kind, title, hundredth_miles, seconds, created_at, source, strava_activity, seeded)
 			OVERRIDING SYSTEM VALUE
 			VALUES (9003, (SELECT id FROM people ORDER BY id LIMIT 1), '2026-12-17', 'run', 'Strava run', 310, 2790, $1, 'strava', 777, FALSE),
 			       (9004, (SELECT id FROM people ORDER BY id LIMIT 1), '2026-12-18', 'lift', 'Seeded lift', NULL, NULL, $1, 'hand', NULL, TRUE)`, foundationAt)
@@ -47,7 +47,7 @@ func TestFitnessSchemaRefusesBadRows(t *testing.T) {
 		INSERT INTO fitness_workouts (id, person_id, day, kind, title, hundredth_miles, seconds, created_at)
 		OVERRIDING SYSTEM VALUE VALUES (1, `+person+`, '2026-12-15', 'run', '', 100, 600, $1)`, foundationAt)
 	foundationExec(ctx, t, db, `
-		INSERT INTO fitness_workouts (id, person_id, day, kind, title, hundredth_miles, seconds, created_at, strava_id)
+		INSERT INTO fitness_workouts (id, person_id, day, kind, title, hundredth_miles, seconds, created_at, strava_activity)
 		OVERRIDING SYSTEM VALUE VALUES (2, `+person+`, '2026-12-15', 'run', '', 100, 600, $1, 4242)`, foundationAt)
 
 	cases := []struct{ name, sql string }{
@@ -61,9 +61,9 @@ func TestFitnessSchemaRefusesBadRows(t *testing.T) {
 		{"a title over 60 characters", `INSERT INTO fitness_workouts (person_id, day, kind, title, hundredth_miles, seconds, created_at) VALUES (` + person + `, '2026-12-15', 'lift', repeat('x', 61), NULL, NULL, now())`},
 		{"a strava workout with no strava id", `INSERT INTO fitness_workouts (person_id, day, kind, title, hundredth_miles, seconds, created_at, source) VALUES (` + person + `, '2026-12-15', 'run', '', 100, 600, now(), 'strava')`},
 		{"a workout from somewhere else", `INSERT INTO fitness_workouts (person_id, day, kind, title, hundredth_miles, seconds, created_at, source) VALUES (` + person + `, '2026-12-15', 'run', '', 100, 600, now(), 'garmin')`},
-		{"a seeded workout with a strava id", `INSERT INTO fitness_workouts (person_id, day, kind, title, hundredth_miles, seconds, created_at, strava_id, seeded) VALUES (` + person + `, '2026-12-15', 'run', '', 100, 600, now(), 5, TRUE)`},
-		{"a seeded strava workout", `INSERT INTO fitness_workouts (person_id, day, kind, title, hundredth_miles, seconds, created_at, source, strava_id, seeded) VALUES (` + person + `, '2026-12-15', 'run', '', 100, 600, now(), 'strava', 5, TRUE)`},
-		{"a second workout with one strava id", `INSERT INTO fitness_workouts (person_id, day, kind, title, hundredth_miles, seconds, created_at, strava_id) VALUES (` + person + `, '2026-12-16', 'run', '', 100, 600, now(), 4242)`},
+		{"a seeded workout with a strava id", `INSERT INTO fitness_workouts (person_id, day, kind, title, hundredth_miles, seconds, created_at, strava_activity, seeded) VALUES (` + person + `, '2026-12-15', 'run', '', 100, 600, now(), 5, TRUE)`},
+		{"a seeded strava workout", `INSERT INTO fitness_workouts (person_id, day, kind, title, hundredth_miles, seconds, created_at, source, strava_activity, seeded) VALUES (` + person + `, '2026-12-15', 'run', '', 100, 600, now(), 'strava', 5, TRUE)`},
+		{"a second workout with one strava id", `INSERT INTO fitness_workouts (person_id, day, kind, title, hundredth_miles, seconds, created_at, strava_activity) VALUES (` + person + `, '2026-12-16', 'run', '', 100, 600, now(), 4242)`},
 		{"a split of mile 0", `INSERT INTO fitness_splits (workout_id, mile, seconds) VALUES (1, 0, 600)`},
 		{"a set of no reps", `INSERT INTO fitness_sets (workout_id, lift_order, lift, set_no, reps, tenth_lb) VALUES (1, 1, 'Squat', 1, 0, 100)`},
 		{"a set of a negative weight", `INSERT INTO fitness_sets (workout_id, lift_order, lift, set_no, reps, tenth_lb) VALUES (1, 1, 'Squat', 1, 5, -1)`},

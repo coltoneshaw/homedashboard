@@ -122,7 +122,7 @@ func createWorkout(ctx context.Context, db *store.DB, n newWorkout, at time.Time
 	var out workout
 	err := db.InTx(ctx, func(tx store.Tx) error {
 		id, err := store.QueryOne(ctx, tx, "create fitness workout", store.Value[int64], `
-			INSERT INTO fitness_workouts (person_id, day, kind, title, hundredth_miles, seconds, created_at, source, strava_id, seeded)
+			INSERT INTO fitness_workouts (person_id, day, kind, title, hundredth_miles, seconds, created_at, source, strava_activity, seeded)
 			VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10) RETURNING id`,
 			n.PersonID, n.Day, n.Kind, n.Title, n.HundredthMiles, n.Seconds, at, n.Source, n.StravaID, n.Seeded)
 		if err != nil {
@@ -283,7 +283,7 @@ const knownColumns = `w.id, w.source, w.hundredth_miles, (SELECT COUNT(*) FROM f
 // row, or a hand row that took the id. ErrNotFound when there is none.
 func getByStrava(ctx context.Context, q store.Querier, stravaID int64) (known, error) {
 	return store.QueryOne(ctx, q, "get fitness workout by strava id", scanKnown,
-		`SELECT `+knownColumns+` FROM fitness_workouts w WHERE w.strava_id = $1`, stravaID)
+		`SELECT `+knownColumns+` FROM fitness_workouts w WHERE w.strava_activity = $1`, stravaID)
 }
 
 // handMatches returns the person's hand workouts of a kind on a day that
@@ -291,7 +291,7 @@ func getByStrava(ctx context.Context, q store.Querier, stravaID int64) (known, e
 func handMatches(ctx context.Context, q store.Querier, personID int64, day dates.Date, kind string) ([]known, error) {
 	return store.QueryAll(ctx, q, "list fitness hand workouts", scanKnown, `
 		SELECT `+knownColumns+` FROM fitness_workouts w
-		WHERE w.person_id = $1 AND w.day = $2 AND w.kind = $3 AND w.source = 'hand' AND w.strava_id IS NULL AND NOT w.seeded
+		WHERE w.person_id = $1 AND w.day = $2 AND w.kind = $3 AND w.source = 'hand' AND w.strava_activity IS NULL AND NOT w.seeded
 		ORDER BY w.id`, personID, day, kind)
 }
 
@@ -299,8 +299,8 @@ func handMatches(ctx context.Context, q store.Querier, personID int64, day dates
 // it is not a hand workout without one, as when another sync took it first.
 func claimWorkout(ctx context.Context, q store.Querier, id, stravaID int64) error {
 	return store.ExecOne(ctx, q, fmt.Sprintf("claim fitness workout %d", id), `
-		UPDATE fitness_workouts SET strava_id = $2
-		WHERE id = $1 AND source = 'hand' AND strava_id IS NULL`, id, stravaID)
+		UPDATE fitness_workouts SET strava_activity = $2
+		WHERE id = $1 AND source = 'hand' AND strava_activity IS NULL`, id, stravaID)
 }
 
 // keepSplits keeps a run's miles one by one. A mile that is there is left as

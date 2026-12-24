@@ -20,6 +20,7 @@ The variables a deployment can set, by integration. Admin no longer lists them; 
 | Mealie | `INTEGRATION_MEALIE_API_TOKEN` |
 | Seerr | `INTEGRATION_SEERR_API_KEY` |
 | Immich | `INTEGRATION_IMMICH_API_KEY` |
+| Home Assistant | `INTEGRATION_HOME_ASSISTANT_TOKEN` |
 | YNAB | `INTEGRATION_YNAB_CLIENT_ID`, `INTEGRATION_YNAB_CLIENT_SECRET` |
 | Google Calendar | `INTEGRATION_GOOGLE_CALENDAR_CLIENT_ID`, `INTEGRATION_GOOGLE_CALENDAR_CLIENT_SECRET` |
 | Strava | `INTEGRATION_STRAVA_CLIENT_ID`, `INTEGRATION_STRAVA_CLIENT_SECRET` |
@@ -234,7 +235,9 @@ A system whose address a parent sets (the example's almanac) is pointed at the f
 
 - `internal/mock/mealie`: `/api/users/self`, the recipe list in Mealie's page envelope and a recipe by slug, with the token as a bearer (anything else is a 401). It holds the six dinners the dev seed saves (`meals.Dinners`, same ids and times, so a sync after the seed writes nothing) and some awkward ones: notes with no parsed ingredients as Mealie 3.33 sends them (quantity 0.0, no unit, food or originalText, the words in note and display, times ending in Z), a quantity of 0, steps with and without linked ingredients, times as words, a recipe over the ingredient cap, and one a test takes away (`Mock.Drop`, `Mock.Edit`, `Mock.FailList`). The photo route answers 404 until photos are synced. Mealie shares `/api/` with Immich in `make mock`; its paths are the longer ones.
 
-Each is off unless its variable is set: `MOCK_YNAB_URL`, `MOCK_GOOGLE_URL`, `MOCK_IMMICH_URL`, `MOCK_SEERR_URL`, `MOCK_MEALIE_URL`, `MOCK_STRAVA_URL` (an `http` address with no path, such as `http://127.0.0.1:8590`; `make run MOCK_YNAB=yes MOCK_GOOGLE=yes` sets them to `MOCK_ADDR`). `MOCK_PUBLIC_URL` (same form) is the address the browser is sent to when it is not the one the app calls, as in a container deployment (README, "A staging build on the stand-ins"); without it the browser is sent to the variable's own address. With one set:
+- `internal/mock/homeassistant`: `GET /api/config`, `GET /api/states`, `POST /api/template` (only the one area template `internal/house` sends) and `POST /api/services/{domain}/{service}` for lights, locks, the garage cover, speakers, the heating and scenes, with the token as a bearer (anything else is a 401). It holds the sample house the dev seed saves (`house.SampleStates`, `house.SampleAreas`, same entity ids, so a sync after seeding finds the same things and replaces the seeded rows), and keeps changes in memory until it restarts. A scene sets the lights, the speakers and the locks the way its name says. Home Assistant shares `/api/` with Immich and Mealie: `cmd/mock all` gives it the exact paths.
+
+Each is off unless its variable is set: `MOCK_YNAB_URL`, `MOCK_GOOGLE_URL`, `MOCK_IMMICH_URL`, `MOCK_SEERR_URL`, `MOCK_MEALIE_URL`, `MOCK_HOME_ASSISTANT_URL`, `MOCK_STRAVA_URL` (an `http` address with no path, such as `http://127.0.0.1:8590`; `make run MOCK_YNAB=yes MOCK_GOOGLE=yes` sets them to `MOCK_ADDR`). `MOCK_PUBLIC_URL` (same form) is the address the browser is sent to when it is not the one the app calls, as in a container deployment (README, "A staging build on the stand-ins"); without it the browser is sent to the variable's own address. With one set:
 
 - the app reroutes the system's real addresses at start and logs once that it did (YNAB: `https://api.ynab.com`, `https://app.ynab.com`; Google: `https://accounts.google.com`, `https://oauth2.googleapis.com` and `https://www.googleapis.com/calendar`, the rest of `googleapis.com` stays where it is). The address a parent is sent to for sign-in is rerouted too, so it has to be one the browser can reach;
 - it ignores `INTEGRATION_<KEY>_*` and uses a fixed made-up id and secret, so a real secret never goes to a stand-in;

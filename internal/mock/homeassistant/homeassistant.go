@@ -1,0 +1,190 @@
+// Package homeassistant is a stand-in for a Home Assistant server
+// (https://www.home-assistant.io) that anyone can run: the calls
+// internal/house makes, over the sample house. It holds no real token and
+// reaches nothing. Run it with `make mock` and point the server at it with
+// MOCK_HOME_ASSISTANT_URL.
+//
+// Shapes follow Home Assistant's REST API (developers.home-assistant.io/docs/api/rest):
+// GET /api/config, GET /api/states, POST /api/template and
+// POST /api/services/{domain}/{service}. A call without the made-up token
+// is a 401, as Home Assistant answers a missing or wrong one. The house is
+// kept in memory, so a service call shows in the next read until the
+// stand-in restarts. A scene sets the lights, the speakers and the locks the
+// way its name says.
+package homeassistant
+
+import (
+	"encoding/json"
+	"net/http"
+	"slices"
+	"strings"
+	"sync"
+	"time"
+
+	"github.com/coltoneshaw/homedashboard/internal/house"
+)
+
+// Token is the only token the stand-in accepts. The app uses it in place of
+// the environment's whenever it is rerouted here, so a real token is never
+// sent to a stand-in.
+const Token = house.StandInToken
+
+type server struct {
+	mux *http.ServeMux
+	now func() time.Time
+
+	mu       sync.Mutex
+	entities []house.Entity
+	areas    map[string]string
+}
+
+// New is the stand-in. Every call is answered from one house kept in memory.
+func New(now func() time.Time) http.Handler {
+	if now == nil {
+		now = time.Now
+	}
+	s := &server{mux: http.NewServeMux(), now: now, entities: house.SampleStates(), areas: house.SampleAreas()}
+	s.mux.HandleFunc("GET /api/config", s.config)
+	s.mux.HandleFunc("GET /api/states", s.states)
+	s.mux.HandleFunc("POST /api/template", s.template)
+	s.mux.HandleFunc("POST /api/services/{domain}/{service}", s.service)
+	return s
+}
+
+func (s *server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+	if r.Header.Get("Authorization") != "Bearer "+Token {
+		http.Error(w, "401: Unauthorized", http.StatusUnauthorized)
+		return
+	}
+	s.mux.ServeHTTP(w, r)
+}
+
+func reply(w http.ResponseWriter, v any) {
+	w.Header().Set("Content-Type", "application/json")
+	_ = json.NewEncoder(w).Encode(v)
+}
+
+func (s *server) config(w http.ResponseWriter, _ *http.Request) {
+	reply(w, map[string]string{"location_name": "Home", "version": "2026.12.0"})
+}
+
+func (s *server) states(w http.ResponseWriter, _ *http.Request) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	reply(w, s.entities)
+}
+
+// template answers the one template internal/house sends: the area of each
+// light and speaker, as the JSON text Home Assistant renders.
+func (s *server) template(w http.ResponseWriter, r *http.Request) {
+	var in struct {
+		Template string `json:"template"`
+	}
+	if json.NewDecoder(r.Body).Decode(&in) != nil || !strings.Contains(in.Template, "area_name") {
+		http.Error(w, "unsupported template", http.StatusBadRequest)
+		return
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	w.Header().Set("Content-Type", "text/plain")
+	_ = json.NewEncoder(w).Encode(s.areas)
+}
+
+// service runs one service on the entity or entities named, and answers the
+// entities it changed. A scene sets the whole house.
+func (s *server) service(w http.ResponseWriter, r *http.Request) {
+	var data struct {
+		EntityID    json.RawMessage `json:"entity_id"`
+		Temperature *float64        `json:"temperature"`
+		Volume      *float64        `json:"volume_level"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&data); err != nil {
+		http.Error(w, "bad body", http.StatusBadRequest)
+		return
+	}
+	ids := entityIDs(data.EntityID)
+	domain, service := r.PathValue("domain"), r.PathValue("service")
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	changed := []house.Entity{}
+	for i := range s.entities {
+		e := &s.entities[i]
+		if !slices.Contains(ids, e.ID) || !strings.HasPrefix(e.ID, domain+".") {
+			continue
+		}
+		switch domain + "." + service {
+		case "light.turn_on":
+			e.State = "on"
+		case "light.turn_off":
+			e.State = "off"
+		case "lock.lock":
+			e.State = "locked"
+		case "lock.unlock":
+			e.State = "unlocked"
+		case "cover.open_cover":
+			e.State = "open"
+		case "cover.close_cover":
+			e.State = "closed"
+		case "media_player.media_play":
+			e.State = "playing"
+		case "media_player.media_pause":
+			e.State = "paused"
+		case "media_player.volume_set":
+			e.Attrs.Volume = data.Volume
+		case "climate.set_temperature":
+			e.Attrs.Target = data.Temperature
+		case "scene.turn_on":
+			s.run(e.ID)
+			e.State = s.now().UTC().Format(time.RFC3339)
+		default:
+			http.Error(w, "no such service", http.StatusNotFound)
+			return
+		}
+		changed = append(changed, *e)
+	}
+	reply(w, changed)
+}
+
+// entityIDs is the entity_id of a service call: a name or a list of them.
+func entityIDs(raw json.RawMessage) []string {
+	var one string
+	if json.Unmarshal(raw, &one) == nil {
+		return []string{one}
+	}
+	var many []string
+	_ = json.Unmarshal(raw, &many)
+	return many
+}
+
+// scenes: the lights each leaves on, and whether it quiets the speakers and
+// locks up. Held call with s.mu.
+var scenes = map[string]struct {
+	lights []string
+	quiet  bool
+	lockUp bool
+}{
+	"scene.movie_night":    {[]string{"light.living_tree", "light.hall_stairs"}, true, false},
+	"scene.bedtime":        {[]string{"light.boys_night", "light.hall_stairs", "light.main_lamps"}, true, true},
+	"scene.good_morning":   {[]string{"light.kitchen_ceiling", "light.kitchen_island", "light.kitchen_counter", "light.dining_table", "light.hall_ceiling", "light.hall_stairs", "light.boys_ceiling", "light.living_tree"}, false, false},
+	"scene.everything_off": {nil, true, false},
+}
+
+func (s *server) run(scene string) {
+	set := scenes[scene]
+	for i := range s.entities {
+		e := &s.entities[i]
+		switch {
+		case strings.HasPrefix(e.ID, "light."):
+			e.State = "off"
+			if slices.Contains(set.lights, e.ID) {
+				e.State = "on"
+			}
+		case strings.HasPrefix(e.ID, "media_player.") && set.quiet:
+			e.State = "paused"
+		case set.lockUp && strings.HasPrefix(e.ID, "lock."):
+			e.State = "locked"
+		case set.lockUp && e.ID == "cover.garage_door":
+			e.State = "closed"
+		}
+	}
+}
