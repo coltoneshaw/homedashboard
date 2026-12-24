@@ -189,16 +189,18 @@ func (s *Service) ClearPIN(ctx context.Context, personID int64) error {
 // so a PIN is never saved while the old sessions stay open. The throttle
 // clear is inside it so a saved PIN never leaves a screen locked by guesses.
 //
-// A new PIN (hash set, pin its plain text) takes the lock that orders PIN
-// changes and is checked free again under it: two PINs set at once to the
-// same value both passed the check before either was saved, and a PIN then
-// said who was there for two people.
+// Every change takes the lock that orders PIN changes, so two clears, or a
+// clear beside a set, cannot take the throttle rows and sessions in different
+// orders and deadlock. A new PIN (hash set, pin its plain text) is also
+// checked free again under it: two PINs set at once to the same value both
+// passed the check before either was saved, and a PIN then said who was
+// there for two people.
 func (s *Service) storePinHash(ctx context.Context, personID int64, hash *string, pin string) error {
 	err := s.db.InTx(ctx, func(tx store.Tx) error {
+		if err := s.db.PinSetLockTx(ctx, tx); err != nil {
+			return err
+		}
 		if hash != nil {
-			if err := s.db.PinSetLockTx(ctx, tx); err != nil {
-				return err
-			}
 			if err := s.pinFreeTx(ctx, tx, personID, pin); err != nil {
 				return err
 			}

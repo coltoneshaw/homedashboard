@@ -1,5 +1,5 @@
 import { AppShell, Center, Group, Stack } from '@mantine/core';
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { matchPath, Navigate, Route, Routes, useLocation } from 'react-router';
 import { ApiError } from '@/lib/api';
 import { useReloadOnNewVersion } from '@/lib/newVersion';
@@ -9,6 +9,7 @@ import { EnrollPage } from '@/modules/system/EnrollPage';
 import { HealthBadge } from '@/modules/system/HealthBadge';
 import { StatusPage } from '@/modules/system/StatusPage';
 import {
+  PagesKnown,
   readerOf,
   RegistryProvider,
   ShellRules,
@@ -21,7 +22,7 @@ import { modules } from './modules';
 import { MadeBoardPage } from './MadeBoardPage';
 import { NotFound } from './NotFound';
 
-function AdminShell() {
+function AdminShell({ children }: { children: ReactNode }) {
   return (
     <ThemedMantine surface="admin">
       <AppShell header={{ height: 56 }} padding="md">
@@ -32,11 +33,7 @@ function AdminShell() {
           </Group>
         </AppShell.Header>
         <AppShell.Main>
-          <Routes>
-            <Route path="/status" element={<StatusPage />} />
-            <Route path="/enroll" element={<EnrollPage />} />
-            <Route path="*" element={<NotFound />} />
-          </Routes>
+          {children}
           <ShellRules />
         </AppShell.Main>
       </AppShell>
@@ -47,8 +44,8 @@ function AdminShell() {
 /**
 The shell. Every page comes from a module in `modules.ts`; nothing here
 names one, except that the start opens the wall. An address no module
-answers, or one whose module is switched off, gets the plain shell: the
-enroll link's page, the status page, or Page not found. A browser nobody has
+answers, or one whose module is switched off, is Page not found, a page of
+the wall. The enroll link's page and the status page are the plain shell. A browser nobody has
 enrolled sees only its claim code, whatever the address.
 */
 function ModuleRoutes() {
@@ -107,10 +104,10 @@ function ModuleRoutes() {
   // A page the server keeps from this reader is no page, even where an open
   // route with a parameter would take its address (/goals/:personId? and a
   // closed /goals/year): no module route is mounted for it.
-  if (registry.isClosed(pathname)) return <AdminShell />;
+  if (registry.isClosed(pathname)) return <NotFound />;
   // A new reader gets the page drawn afresh: nothing the page held for whoever
   // was here (a half-typed key, an open dialog) is drawn for them.
-  return (
+  const routes = (
     <Routes key={drawing}>
       {registry.modules.flatMap((module) =>
         (module.routes ?? []).map((route) => (
@@ -119,9 +116,28 @@ function ModuleRoutes() {
       )}
       <Route path="/boards/:key" element={<MadeBoardPage />} />
       <Route path="/" element={<Navigate to="/today" replace />} />
-      <Route path="*" element={<AdminShell />} />
+      <Route
+        path="/status"
+        element={
+          <AdminShell>
+            <StatusPage />
+          </AdminShell>
+        }
+      />
+      <Route
+        path="/enroll"
+        element={
+          <AdminShell>
+            <EnrollPage />
+          </AdminShell>
+        }
+      />
+      <Route path="*" element={<NotFound />} />
     </Routes>
   );
+  // The enroll link's page and the status page are for a screen nobody has
+  // enrolled too, which has no list of pages to wait for.
+  return isOpenToAll ? routes : <PagesKnown>{routes}</PagesKnown>;
 }
 
 /**

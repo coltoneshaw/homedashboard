@@ -32,6 +32,8 @@ export { IconButton } from './base/IconButton';
 export { ReadHere } from './base/Reading';
 export { ReadingContext } from './base/readingContext';
 export type { Reading } from './base/readingContext';
+export { NumberField } from './base/NumberField';
+export { PressRow } from './base/PressRow';
 export { TextLink } from './base/TextLink';
 export { Panel } from './base/Panel';
 export { Text } from './base/Text';

@@ -229,6 +229,14 @@
 
 ### TextLink
 <TextLink component={Link} to="/today">Back to the wall</TextLink>
+<TextLink href={exportAddress} download isStandalone>Export as JSON Lines</TextLink>
+
+### NumberField
+<NumberField label="Servings" min={1} max={12} step={1} value={servings} onChange={setServings} />
+
+### PressRow
+<PressRow onClick={open}><Text kind="strong">{goal.title}</Text></PressRow>
+<PressRow isTall component={Link} to="/goals">Goals</PressRow>
 
 ### DataTable
 <DataTable
