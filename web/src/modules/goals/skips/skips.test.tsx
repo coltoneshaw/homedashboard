@@ -110,6 +110,7 @@ function show({
       'DELETE /goal-skips/{id}': ({ path }: { path: Record<string, string> }) => {
         if (removal) return refuse(removal.status, removal.sentence);
         removed.push(path['id'] ?? '');
+        return undefined;
       },
     },
   });
