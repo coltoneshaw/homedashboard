@@ -7,7 +7,7 @@ import { fitnessKeys } from './useFitnessWeek';
 What a person's session on a day is filled from: the regular workout, each
 lift's weight and the last time.
 */
-export function nextQuery(personId: number, session: Session) {
+function nextQuery(personId: number, session: Session) {
   return queryOptions({
     queryKey: fitnessKeys.sub('next', { personId, day: session.day, kind: session.kind }),
     queryFn: () =>
