@@ -1017,6 +1017,154 @@ export interface StockQuotes {
 }
 
 //////////
+// source: fitness.go
+
+/**
+ * FitnessPlanDay is one session a person plans for a day of every week.
+ * weekday is 1 for Monday to 7 for Sunday.
+ */
+export interface FitnessPlanDay {
+  weekday: number /* int */;
+  kind: 'run' | 'lift';
+}
+/**
+ * FitnessWorkout is one run or lift as a list and a day's cell show it.
+ * hundredthMiles, seconds and paceSeconds are sent for a run;
+ * liftCount and tenthPoundsLifted for a lift (the weight of every set times
+ * its reps).
+ */
+export interface FitnessWorkout {
+  id: number /* int64 */;
+  personId: number /* int64 */;
+  day: string;
+  kind: 'run' | 'lift';
+  title: string;
+  hundredthMiles?: number /* int */;
+  seconds?: number /* int */;
+  paceSeconds?: number /* int */;
+  liftCount?: number /* int */;
+  tenthPoundsLifted?: number /* int64 */;
+}
+/**
+ * FitnessSet is one set of a lift: how many reps at what weight.
+ */
+export interface FitnessSet {
+  reps: number /* int */;
+  tenthPounds: number /* int */;
+}
+/**
+ * FitnessLift is one exercise of a lift workout and its sets, in order.
+ */
+export interface FitnessLift {
+  name: string;
+  sets: FitnessSet[];
+}
+/**
+ * FitnessWorkoutDetail is one workout whole: a run's miles one by one and a
+ * lift's sets.
+ */
+export interface FitnessWorkoutDetail {
+  workout: FitnessWorkout;
+  splits: number /* int */[];
+  lifts: FitnessLift[];
+}
+/**
+ * FitnessWorkoutInput logs a run or a lift. A run needs hundredthMiles and
+ * seconds and may have splits; a lift needs lifts and nothing of a run.
+ */
+export interface FitnessWorkoutInput {
+  personId: number /* int64 */;
+  day: string;
+  kind: 'run' | 'lift';
+  title?: string;
+  hundredthMiles?: number /* int */;
+  seconds?: number /* int */;
+  splits?: number /* int */[];
+  lifts?: FitnessLift[];
+}
+/**
+ * FitnessPlanInput replaces a person's plan whole.
+ */
+export interface FitnessPlanInput {
+  days: FitnessPlanDay[];
+}
+/**
+ * FitnessPlan is a person's plan.
+ */
+export interface FitnessPlan {
+  personId: number /* int64 */;
+  days: FitnessPlanDay[];
+}
+/**
+ * FitnessDay is one day of a week: what is planned for it and what was done.
+ * A screen draws a planned kind with a workout of its kind as done, one
+ * without as still to do, and a day with neither as nothing planned.
+ */
+export interface FitnessDay {
+  day: string;
+  isToday: boolean;
+  planned: string[];
+  workouts: FitnessWorkout[];
+}
+/**
+ * FitnessLastWeek is how the week before went: one number.
+ */
+export interface FitnessLastWeek {
+  planned: number /* int */;
+  done: number /* int */;
+}
+/**
+ * FitnessPerson is one person's week. planned is how many sessions the plan
+ * has for the week and done how many of them were met: a session is met by
+ * any workout of its kind that week, and extras do not raise it. In a rest
+ * week (planned is 0) isOnPace is false and the screen says "Rest week".
+ */
+export interface FitnessPerson {
+  personId: number /* int64 */;
+  plan: FitnessPlanDay[];
+  days: FitnessDay[];
+  planned: number /* int */;
+  done: number /* int */;
+  isRestWeek: boolean;
+  isOnPace: boolean;
+  hundredthMiles: number /* int */;
+  lastWeek: FitnessLastWeek;
+}
+/**
+ * FitnessWeek is each person's week, for the parents the reader may see.
+ * isKept says there is more for the parents.
+ */
+export interface FitnessWeek {
+  weekOf: string;
+  people: FitnessPerson[];
+  isKept: boolean;
+}
+/**
+ * FitnessWorkouts is a list of workouts, newest first.
+ */
+export interface FitnessWorkouts {
+  workouts: FitnessWorkout[];
+  isKept: boolean;
+}
+/**
+ * FitnessStrength is the best and the latest weight of one lift for a person.
+ */
+export interface FitnessStrength {
+  personId: number /* int64 */;
+  lift: string;
+  bestTenthPounds: number /* int */;
+  lastTenthPounds: number /* int */;
+  lastDay: string;
+}
+/**
+ * FitnessStrengthList is every lift a reader may see.
+ */
+export interface FitnessStrengthList {
+  lifts: FitnessStrength[];
+  isKept: boolean;
+}
+
+//////////
 // source: goals.go
 
 /**

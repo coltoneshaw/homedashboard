@@ -556,3 +556,46 @@ Films come from Seerr and are kept as a cache, never the family's own data (the 
 - **A series that does not exist and one the reader may not see are both left out**, alike: the answer holds no count of what was asked and no error for a hidden id, so a reader cannot tell the two apart.
 - **isMoreForParents is the bit `GET /goals` has**, from the same code: true when any goal in Goals was left out for this reader. It reveals only that something in Goals is hidden from them, never which series or how many, and it does not change with the ids asked, so it cannot tell a hidden id from a missing one.
 - **The cost is a fixed number of statements** however many ids are asked: the links and goals are read once, the goals asked for with `id = ANY($1)`, and everything else through the same batch reads a list of goals uses. `store.DB.Statements()` counts them in a test.
+
+## 14. Fitness
+
+Each parent's training: a plan that repeats every week, the runs and lifts they did, and whether they are on pace. Distances are hundredths of a mile (`hundredthMiles`), weights tenths of a pound (`tenthPounds`), times seconds, a pace seconds per mile. Whole numbers everywhere; the screen divides.
+
+### Who sees it, and who keeps it
+
+- **Only parents are kept.** Fitness has a person for each active parent and nobody else: a kid has no account here, a person who is no longer active is never named on a read, and a write for either is a 409 "Only a parent keeps workouts here."
+- **A person's training is theirs and the parents'.** Each parent is a thing in Admin, Visibility (`fitness.person.<id>`, "Alex's workouts") under a group (`fitness.people`, "Workouts"), both closed until a parent opens them. A reader who may not see a person is sent nothing of them: not in the week, the history or the strength list, not a goal made from it (the offers are parents only), and not the line in their log. One workout or one person asked for by id is a 404, the same as an id nobody has. A list says only `isKept: true` when something was left out for the parents.
+- **Writing is parent only.** `POST /fitness/workouts`, `DELETE /fitness/workouts/{id}` and `PUT /fitness/plan/{personId}` need `auth.CapParent`, and `kit.ActFor` says the signed-in parent may act for that person. A person logs their own training by being signed in as that parent; a parent at the wall taps their PIN first, as for any parent write. A bare wall, a kid and a read or write token get a 403 `parent_needed`; an admin token may write for anyone.
+
+### The week: `GET /fitness/week?day=`
+
+`day` is any day of the week to read (today when left out). The answer is `{weekOf, people, isKept}`, `weekOf` the Monday. Each of `people` (the parents the reader may see, in the order a parent gave them) is `{personId, plan, days, planned, done, isRestWeek, isOnPace, hundredthMiles, lastWeek}`:
+
+- `plan` is `[{weekday, kind}]`, weekday 1 for Monday to 7, kind `run` or `lift`.
+- `days` is seven `{day, isToday, planned, workouts}`, Monday to Sunday: the kinds planned for it (run first) and the workouts logged on it, oldest first. A screen draws a planned kind that has a workout of its kind as done, one without as still to do, and a day with neither as nothing planned.
+- `planned` is how many sessions the plan has for the week and `done` how many were met. A session is met by any workout of its kind that week: a run on Wednesday covers Tuesday's planned run, and a workout past what the plan asks for raises nothing.
+- `isOnPace` is `done * 7 >= planned * weekday`, with the weekday number of today (Monday 1) in the household's zone: two of three by Thursday. A week that is over asks for all of its sessions and one that has not begun asks for none. A week with nothing planned is a rest week: `isRestWeek` is true, `isOnPace` is false, and the screen says "Rest week".
+- `hundredthMiles` is the miles run in the week. `lastWeek` is `{planned, done}` for the week before, scored the same way: the plan repeats, so a week with nothing done still had its sessions.
+
+### Workouts
+
+- `GET /fitness/workouts?personId=&from=&to=` lists workouts newest first, `{workouts, isKept}`. With neither `from` nor `to` it is today and the 27 days before. A workout is `{id, personId, day, kind, title, hundredthMiles?, seconds?, paceSeconds?, liftCount?, tenthPoundsLifted?}`: the first three for a run, the last two for a lift (the weight of every set times its reps). 404 for a `personId` the reader may not see.
+- `GET /fitness/workouts/{id}` answers `{workout, splits, lifts}`: `splits` is the seconds for each whole mile of a run, `lifts` the exercises of a lift, each `{name, sets: [{reps, tenthPounds}]}`, in order. 404 when the reader may not see whose it is.
+- `POST /fitness/workouts` answers 201 with the same. The body is `{personId, day, kind, title?, hundredthMiles?, seconds?, splits?, lifts?}`. A run needs `hundredthMiles` and `seconds` and may have `splits`, no more than one for each started mile, each 1 second to 2 hours. A lift needs `lifts` and nothing of a run. Each 422 has its own sentence: "That day has not come.", "A run needs a distance and a time.", "A run has no lifts.", "There are more miles than the run went.", "A mile is between 1 second and 2 hours.", "A lift has no distance, time or miles.", "A lift needs at least one exercise.", "An exercise needs a name.", "An exercise is listed twice." (compared without case). A title and an exercise name are cleaned (control, bidi and zero-width characters and NUL are dropped, then trimmed) before they are checked or kept. It tells `fitness.logged` on `fitness`, and puts "Logged a run" or "Logged a lift" in the person's log with the person's thing set, so a reader who may not see the person is not sent it. No weight, pace or distance is ever logged.
+- `DELETE /fitness/workouts/{id}` is a 204 with its miles and sets, and tells `fitness.removed`. 404 when there is none.
+
+### The plan: `PUT /fitness/plan/{personId}`
+
+Replaces the person's plan whole with `{days: [{weekday, kind}]}` and answers `{personId, days}`. An empty list is no plan. 422 "A day lists the same kind twice." Two replacements at once take turns (the person's row is locked) and what is kept is one of them whole. It tells `fitness.planned`.
+
+### Strength: `GET /fitness/strength?personId=`
+
+`{lifts, isKept}`: for each exercise a person has done, `{personId, lift, bestTenthPounds, lastTenthPounds, lastDay}`: the heaviest set ever, and the heaviest set of the latest day it was done. Exercises are grouped by the name as it was typed, cleaned.
+
+### Goals
+
+`fitness.miles` (the miles of every run, in miles to two decimals) and `fitness.workouts` (the days with a run or a lift) are offered per person. Both are for the parents alone and locked there: Goals will not make a goal from them that anyone else sees.
+
+### Not here yet
+
+Strava (each parent connects their own, read by a sync) and the StrongLifts import come in a later change in this package.
