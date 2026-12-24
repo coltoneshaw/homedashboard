@@ -1,9 +1,11 @@
+import type { QueryClient, QueryExecuteOptions, QueryKey } from '@tanstack/react-query';
 import { createElement } from 'react';
 import type { ComponentType, ReactNode } from 'react';
 import type { Route } from '@/lib/api';
 import type { Routes } from '@/lib/routes';
 import type { Schedule } from '@/lib/wire';
 import type { DayStripTone, TileSize } from '@/shared/ds';
+import type { Now } from './useNow';
 
 /**
 What the server answers when the family has nothing yet, route by route,
@@ -11,6 +13,24 @@ keyed like `api()`: `{ 'GET /money/budget': () => ({ ..., categories: [] }) }`.
 Typed from the server, so a wrong shape does not compile.
 */
 export type EmptyState = { [R in Route]?: () => Routes[R]['response'] };
+
+/**
+One read a tile makes, made from the query options its own hook runs
+(`tileRead`): its key, and the way to fetch it into the cache.
+*/
+export interface TileRead {
+  queryKey: QueryKey;
+  fetch: (client: QueryClient) => Promise<unknown>;
+}
+
+/**
+A tile's read from the query options its hook runs: `tileRead(eventsQuery(from, to))`.
+*/
+export function tileRead<Data, Key extends QueryKey>(
+  options: QueryExecuteOptions<Data, Error, Data, Data, Key>,
+): TileRead {
+  return { queryKey: options.queryKey, fetch: (client) => client.query(options) };
+}
 
 /**
 One tile on a board: which widget, what shape, and the widget's own settings.
@@ -167,6 +187,14 @@ interface WidgetSpec<Settings> {
   */
   Settings?: ComponentType<SettingsProperties<Settings>>;
   /**
+  What the tile reads from the server, given its settings and the household's
+  now: the same query options its own hooks run (one source, which the hooks
+  call too). A board a reader may open next is fetched from these before it
+  is opened (`docs/widgets.md`), so leave out what the tile does not read on
+  its first draw. Leave out for a tile that reads nothing.
+  */
+  reads?: (settings: Settings, now: Now) => readonly TileRead[];
+  /**
   Draws the tile. It returns one WidgetTile, or nothing when it has nothing to say.
   */
   Component: ComponentType<WidgetProperties<Settings>>;
@@ -236,6 +264,11 @@ export interface Widget {
   needs: readonly string[];
   notices: readonly string[];
   useChoices: () => readonly WidgetChoice[];
+  /**
+  What one tile reads on its first draw, for fetching a board before it is
+  opened. Empty for a widget that reads nothing or says nothing.
+  */
+  readsFor: (placement: Placement, now: Now) => readonly TileRead[];
   render: (placement: Placement) => ReactNode;
   /**
   Draws the settings panel for one tile. Absent for a widget with nothing to set.
@@ -273,6 +306,7 @@ export function defineWidget<Settings>(spec: WidgetSpec<Settings>): Widget {
     needs: spec.needs ?? [],
     notices: spec.notices ?? [],
     useChoices: spec.useChoices ?? (() => once),
+    readsFor: (placement, now) => spec.reads?.(parse(placement.settings), now) ?? [],
     render: (placement) =>
       createElement(Component, { settings: parse(placement.settings), size: placement.size }),
     ...(Preview && { renderPreview: () => createElement(Preview) }),

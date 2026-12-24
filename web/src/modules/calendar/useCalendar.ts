@@ -1,4 +1,4 @@
-import { useQuery } from '@tanstack/react-query';
+import { queryOptions, useQuery } from '@tanstack/react-query';
 import { api } from '@/lib/api';
 import type { Day } from '@/lib/dates';
 import { keysFor } from '@/lib/queryKeys';
@@ -14,14 +14,21 @@ someone is looking, so it reads the calendars every minute meanwhile.
 const ASK_EVERY = 60_000;
 
 /**
+The read of the calendar for a run of days, both ends included: what
+`useCalendarEvents` runs and what a board fetches before it is opened.
+*/
+export function eventsQuery(from: Day, to: Day) {
+  return queryOptions({
+    queryKey: keys.list({ from, to }),
+    queryFn: () => api('GET /calendar/events', { query: { from, to } }),
+  });
+}
+
+/**
 The calendar for a run of days, both ends included.
 */
 export function useCalendarEvents(from: Day, to: Day) {
-  return useQuery({
-    queryKey: keys.list({ from, to }),
-    queryFn: () => api('GET /calendar/events', { query: { from, to } }),
-    refetchInterval: ASK_EVERY,
-  });
+  return useQuery({ ...eventsQuery(from, to), refetchInterval: ASK_EVERY });
 }
 
 /**

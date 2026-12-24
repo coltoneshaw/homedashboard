@@ -13,6 +13,7 @@ import type { Module } from './module';
 import { useRegistry } from './registry';
 import { useFamily } from './useFamily';
 import { useHere } from './useHere';
+import { useWarm } from './useWarm';
 import { useNotices } from './useNotices';
 import { useNumbersHidden } from './useNumbersHidden';
 import { SheetHost } from './SheetHost';
@@ -91,6 +92,7 @@ export function Screen({ children, people, ...frame }: Frame) {
   const preset = useWallPreset();
   const numbers = useNumbersHidden();
   const here = useHere();
+  const warm = useWarm();
   const asking = modules.filter((module): module is Asking => module.useAttention !== undefined);
 
   // What the feed says, by which module's screen it is about. A person's own number is the server's (it already holds their notices).
@@ -108,6 +110,7 @@ export function Screen({ children, people, ...frame }: Frame) {
     <NumbersHiddenContext value={numbers.isHidden}>
       <WallScreen
         nav={dock}
+        onIntent={warm}
         preset={preset}
         tools={
           <>

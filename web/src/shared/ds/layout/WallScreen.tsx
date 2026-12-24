@@ -29,6 +29,11 @@ interface WallScreenProperties {
   */
   nav: readonly DockItem[];
   /**
+  Called with a screen's address when someone is about to open it from the
+  dock: a pointer over it, a focus, a touch starting.
+  */
+  onIntent?: (to: string) => void;
+  /**
   The faces in the dock, each with how many things they have left.
   */
   people: readonly ScreenPerson[];
@@ -69,6 +74,7 @@ content and nothing else.
 export function WallScreen({
   active,
   nav,
+  onIntent,
   people,
   header,
   faces,
@@ -99,6 +105,7 @@ export function WallScreen({
           <Dock
             active={active}
             items={nav}
+            {...(onIntent && { onIntent })}
             people={people}
             isReading={isReading}
             onToggleReading={() => {
