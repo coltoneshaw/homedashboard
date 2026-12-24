@@ -189,35 +189,28 @@ func (s *Service) pullStrava(ctx context.Context, conn *outside.Conn) (home.Sync
 	if err != nil {
 		return report, fmt.Errorf("fitness: pull strava: %w", err)
 	}
-	// What a seed wrote for this person goes before their first real
-	// workout comes in, so sample and real never mix. Nobody else's goes.
-	removed, err := deleteSeeded(ctx, s.deps.DB, person.ID)
-	if err != nil {
-		return report, fmt.Errorf("fitness: pull strava: %w", err)
-	}
-	report.Changed += removed
-
 	acts, err := s.activities(ctx, conn, local.Today.AddDays(-daysBack).Start(local.Loc))
 	if err != nil {
 		return report, err
 	}
 	report.Fetched = len(acts)
+
+	// Read everything first, outside any transaction: which activities are
+	// kept already (this person's own rows only) and the miles one by one of
+	// each new run.
+	var todo []stravaItem
 	details := 0
 	for i := range acts {
 		n, ok := acts[i].workout(person.ID)
 		if !ok {
 			continue
 		}
-		if k, err := getByStrava(ctx, s.deps.DB, acts[i].ID); err == nil {
-			changed, err := s.refresh(ctx, &k, n)
-			if err != nil {
-				return report, err
-			}
-			if changed {
-				report.Changed++
-			}
+		k, err := getByStrava(ctx, s.deps.DB, person.ID, acts[i].ID)
+		switch {
+		case err == nil:
+			todo = append(todo, stravaItem{n: n, kept: &k})
 			continue
-		} else if !errors.Is(err, store.ErrNotFound) {
+		case !errors.Is(err, store.ErrNotFound):
 			return report, fmt.Errorf("fitness: pull strava: %w", err)
 		}
 		if n.Kind == kindRun {
@@ -227,18 +220,69 @@ func (s *Service) pullStrava(ctx context.Context, conn *outside.Conn) (home.Sync
 				break
 			}
 			details++
-			splits, err := s.splits(ctx, conn, acts[i].ID)
-			if err != nil {
+			if n.Splits, err = s.splits(ctx, conn, acts[i].ID); err != nil {
 				return report, err
 			}
-			n.Splits = splits
 		}
-		if err := s.take(ctx, n); err != nil {
+		todo = append(todo, stravaItem{n: n})
+	}
+
+	// Then write it all at once. What a seed wrote for this person goes in
+	// the same transaction as their first real rows, and only now that Strava
+	// answered, so a failed read leaves the sample as it was and sample and
+	// real never mix. Nobody else's sample goes. A conflict with another
+	// run of the sync at the same moment is tried again from the top.
+	for attempt := 0; ; attempt++ {
+		changed, err := s.write(ctx, person.ID, todo)
+		if errors.Is(err, store.ErrConflict) && attempt < 2 {
+			continue
+		}
+		if err != nil {
 			return report, err
 		}
-		report.Changed++
+		report.Changed += changed
+		return report, nil
 	}
-	return report, nil
+}
+
+// stravaItem is one activity to keep: what it says, and the workout that
+// has its id already, if one does.
+type stravaItem struct {
+	n    newWorkout
+	kept *known
+}
+
+// write keeps what a read found, for one person, in one transaction, and
+// says how many rows it changed, a removed sample row among them.
+func (s *Service) write(ctx context.Context, personID int64, todo []stravaItem) (int, error) {
+	changed := 0
+	err := s.deps.DB.InTx(ctx, func(tx store.Tx) error {
+		changed = 0
+		removed, err := deleteSeeded(ctx, tx, personID)
+		if err != nil {
+			return err
+		}
+		changed += removed
+		for i := range todo {
+			var did bool
+			if todo[i].kept != nil {
+				did, err = s.refresh(ctx, tx, todo[i].kept, todo[i].n)
+			} else {
+				did, err = s.take(ctx, tx, todo[i].n)
+			}
+			if err != nil {
+				return err
+			}
+			if did {
+				changed++
+			}
+		}
+		return nil
+	})
+	if err != nil {
+		return 0, fmt.Errorf("fitness: pull strava: %w", err)
+	}
+	return changed, nil
 }
 
 // activities lists a person's activities since a time, newest first, a few
@@ -269,21 +313,20 @@ func (s *Service) splits(ctx context.Context, conn *outside.Conn, id int64) ([]i
 }
 
 // refresh brings a workout that has this activity's id up to date. Its own
-// Strava row says what Strava now says; a hand row that took the id is only
-// given its miles one by one when it has none. It says whether anything
-// changed.
-func (s *Service) refresh(ctx context.Context, k *known, n newWorkout) (bool, error) {
+// Strava row says what Strava now says; a hand row that took the id is left
+// as it is. It says whether anything changed.
+func (s *Service) refresh(ctx context.Context, q store.Querier, k *known, n newWorkout) (bool, error) {
 	if k.Source == sourceHand {
 		return false, nil
 	}
-	cur, err := getWorkout(ctx, s.deps.DB, k.ID)
+	cur, err := getWorkout(ctx, q, k.ID)
 	if err != nil {
 		return false, fmt.Errorf("fitness: refresh strava %d: %w", *n.StravaID, err)
 	}
 	if cur.Day == n.Day && cur.Title == n.Title && equalInt(cur.HundredthMiles, n.HundredthMiles) && equalInt(cur.Seconds, n.Seconds) {
 		return false, nil
 	}
-	if err := updateStrava(ctx, s.deps.DB, k.ID, n); err != nil {
+	if err := updateStrava(ctx, q, n.PersonID, k.ID, n); err != nil {
 		return false, fmt.Errorf("fitness: refresh strava %d: %w", *n.StravaID, err)
 	}
 	return true, nil
@@ -295,35 +338,37 @@ func equalInt(a, b *int) bool { return (a == nil && b == nil) || (a != nil && b 
 // that is the same one (for a run, within a tenth of a mile; the nearest of
 // those) keeps its place and takes the activity's id, so it counts once and
 // the next read does not add it again. Otherwise the activity is a workout
-// of its own.
-func (s *Service) take(ctx context.Context, n newWorkout) error {
-	mine, err := handMatches(ctx, s.deps.DB, n.PersonID, n.Day, n.Kind)
+// of its own. An id that is kept already, by another person on the same
+// Strava account, is left alone: it says whether anything was kept.
+func (s *Service) take(ctx context.Context, q store.Querier, n newWorkout) (bool, error) {
+	mine, err := handMatches(ctx, q, n.PersonID, n.Day, n.Kind)
 	if err != nil {
-		return fmt.Errorf("fitness: take strava %d: %w", *n.StravaID, err)
+		return false, fmt.Errorf("fitness: take strava %d: %w", *n.StravaID, err)
 	}
 	if best := nearest(mine, n); best != nil {
-		err := s.deps.DB.InTx(ctx, func(tx store.Tx) error {
-			if err := claimWorkout(ctx, tx, best.ID, *n.StravaID); err != nil {
-				return err
+		err := claimWorkout(ctx, q, best.ID, *n.StravaID)
+		switch {
+		case err == nil:
+			if best.Splits == 0 {
+				if err := keepSplits(ctx, q, best.ID, n.Splits); err != nil {
+					return false, fmt.Errorf("fitness: take strava %d: %w", *n.StravaID, err)
+				}
 			}
-			if best.Splits > 0 {
-				return nil
-			}
-			return keepSplits(ctx, tx, best.ID, n.Splits)
-		})
-		return takenOrErr(err, n)
+			return true, nil
+		case !errors.Is(err, store.ErrNotFound):
+			return false, fmt.Errorf("fitness: take strava %d: %w", *n.StravaID, err)
+		}
+		// Not claimed: the id is kept already.
+		return false, nil
 	}
-	_, err = createWorkout(ctx, s.deps.DB, n, s.deps.Clock.Now())
-	return takenOrErr(err, n)
-}
-
-// takenOrErr lets an activity another run of the sync took first stand: its
-// id is kept once, which is what was wanted.
-func takenOrErr(err error, n newWorkout) error {
-	if err == nil || errors.Is(err, store.ErrConflict) {
-		return nil
+	_, err = insertWorkout(ctx, q, n, s.deps.Clock.Now())
+	switch {
+	case err == nil:
+		return true, nil
+	case errors.Is(err, errTaken):
+		return false, nil
 	}
-	return fmt.Errorf("fitness: take strava %d: %w", *n.StravaID, err)
+	return false, fmt.Errorf("fitness: take strava %d: %w", *n.StravaID, err)
 }
 
 // nearest is the hand workout that is the same as an activity, or nil. A

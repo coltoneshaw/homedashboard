@@ -1,10 +1,15 @@
 package fitness
 
 import (
+	"errors"
 	"slices"
 	"testing"
+	"time"
 
+	"github.com/coltoneshaw/homedashboard/internal/auth"
 	"github.com/coltoneshaw/homedashboard/internal/dates"
+	"github.com/coltoneshaw/homedashboard/internal/store"
+	"github.com/coltoneshaw/homedashboard/internal/storetest"
 )
 
 func TestActivitiesBecomeWorkouts(t *testing.T) {
@@ -93,5 +98,51 @@ func TestNearestHandWorkout(t *testing.T) {
 	}
 	if nearest(nil, newWorkout{Kind: kindRun, HundredthMiles: miles(310)}) != nil {
 		t.Error("matched among nothing")
+	}
+}
+
+// A Strava activity is found and changed only through its person: another
+// person's row with the same id is never found, and an update that names
+// another person changes nothing.
+func TestAStravaIdIsOnlyFoundThroughItsPerson(t *testing.T) {
+	t.Parallel()
+	ctx := t.Context()
+	db := storetest.Open(t)
+	mk := func(name, color string, order int) int64 {
+		p, err := db.PersonCreate(ctx, store.PersonParams{Name: name, Initial: name[:1], Color: color, Role: auth.RoleParent, SortOrder: order, Active: true})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return p.ID
+	}
+	alex, jo := mk("Alex", "#9ec9ff", 1), mk("Jo", "#ffb3d4", 2)
+	id := int64(4242)
+	miles, secs := 300, 2700
+	mine, err := createWorkout(ctx, db, newWorkout{
+		PersonID: alex, Day: dates.MustParse("2026-12-13"), Kind: kindRun, Title: "Run", HundredthMiles: &miles, Seconds: &secs,
+		Source: sourceStrava, StravaID: &id,
+	}, time.Now())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := getByStrava(ctx, db, jo, id); !errors.Is(err, store.ErrNotFound) {
+		t.Errorf("Jo found Alex's activity: %v", err)
+	}
+	if k, err := getByStrava(ctx, db, alex, id); err != nil || k.ID != mine.ID {
+		t.Errorf("Alex's own activity: %+v %v", k, err)
+	}
+	other := 999
+	if err := updateStrava(ctx, db, jo, mine.ID, newWorkout{Day: dates.MustParse("2026-12-01"), Title: "Taken", HundredthMiles: &other, Seconds: &secs}); !errors.Is(err, store.ErrNotFound) {
+		t.Errorf("Jo changed Alex's run: %v", err)
+	}
+	after, err := getWorkout(ctx, db, mine.ID)
+	if err != nil || after.Title != "Run" || *after.HundredthMiles != 300 || after.Day != dates.MustParse("2026-12-13") {
+		t.Errorf("Alex's run after: %+v %v", after, err)
+	}
+	// The same id for a second person is refused as taken, writing nothing.
+	if _, err := insertWorkout(ctx, db, newWorkout{
+		PersonID: jo, Day: dates.MustParse("2026-12-13"), Kind: kindRun, HundredthMiles: &miles, Seconds: &secs, Source: sourceStrava, StravaID: &id,
+	}, time.Now()); !errors.Is(err, errTaken) {
+		t.Errorf("a second person took the id: %v", err)
 	}
 }

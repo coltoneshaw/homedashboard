@@ -6,7 +6,9 @@ import (
 	"net/http/httptest"
 	"net/url"
 	"slices"
+	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -22,7 +24,21 @@ import (
 // address is the stand-in's, for sending a person's browser there.
 func stravaWorld(t *testing.T) (env *apitest.Env, mock string) {
 	t.Helper()
-	server := httptest.NewServer(strava.New(func() time.Time { return apitest.Now }))
+	return stravaWorldThatCanFail(t, new(atomic.Bool))
+}
+
+// stravaWorldThatCanFail is the same, with a Strava that answers 503 to the
+// list of activities while down is set.
+func stravaWorldThatCanFail(t *testing.T, down *atomic.Bool) (env *apitest.Env, mock string) {
+	t.Helper()
+	inner := strava.New(func() time.Time { return apitest.Now })
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if down.Load() && strings.HasSuffix(r.URL.Path, "/athlete/activities") {
+			http.Error(w, "down", http.StatusServiceUnavailable)
+			return
+		}
+		inner.ServeHTTP(w, r)
+	}))
 	t.Cleanup(server.Close)
 	return moduletest.New(t,
 		apitest.WithOutside("https://www.strava.com", server.URL),
@@ -36,8 +52,11 @@ func stravaWorld(t *testing.T) (env *apitest.Env, mock string) {
 // Strava, which sends the browser back with a code that the server trades.
 func connect(t *testing.T, env *apitest.Env, mock, who, account string) {
 	t.Helper()
-	c := env.AsPerson(t, env.Person(t, who).ID)
-	begun := apitest.Do(t, c, http.MethodPost, "/api/v1/integrations/strava/authorize", struct{}{})
+	// A parent starts it for the person, as Admin does.
+	begun := apitest.Do(t, env.AsParent(t), http.MethodPost, "/api/v1/integrations/strava/authorize",
+		struct {
+			PersonID int64 `json:"personId"`
+		}{env.Person(t, who).ID})
 	apitest.WantStatus(t, begun, http.StatusOK)
 	sent, err := url.Parse(apitest.Decode[struct {
 		URL string `json:"url"`
@@ -331,5 +350,95 @@ func TestStravaReadTwiceAtOnce(t *testing.T) {
 	}
 	if got := len(history(t, env.AsParent(t), 0)); got != 7 {
 		t.Errorf("%d workouts after six reads at once, want 7", got)
+	}
+}
+
+// A first read that fails leaves the person's sample as it was and keeps
+// nothing; the next read that works takes the sample away and brings the
+// real rows in, in one go.
+func TestAFailedFirstReadKeepsTheSample(t *testing.T) {
+	t.Parallel()
+	down := new(atomic.Bool)
+	env, mock := stravaWorldThatCanFail(t, down)
+	env.Seeded(t)
+	alex := env.Person(t, "Alex").ID
+	parent := env.AsParent(t)
+	sample := history(t, parent, alex)
+	if len(sample) == 0 {
+		t.Fatal("the seed gave Alex nothing")
+	}
+	// Connecting reads once at once, so Strava is down before it.
+	down.Store(true)
+	connect(t, env, mock, "Alex", "alex")
+	for _, job := range env.Modules.Jobs() {
+		if job.Name == "strava.sync" {
+			_ = job.Run(t.Context())
+		}
+	}
+	if got := history(t, parent, alex); len(got) != len(sample) || got[0].ID != sample[0].ID {
+		t.Fatalf("after a failed read Alex has %d workouts, want the %d sample ones", len(got), len(sample))
+	}
+	down.Store(false)
+	env.Clock.Advance(3 * time.Hour)
+	syncStrava(t, env)
+	parent = env.AsParent(t)
+	for _, w := range history(t, parent, alex) {
+		for _, old := range sample {
+			if w.ID == old.ID {
+				t.Errorf("a sample workout is left after a read that worked: %+v", w)
+			}
+		}
+	}
+	if got := history(t, parent, alex); len(got) != 4 {
+		t.Errorf("Alex has %d workouts after the read, want 4", len(got))
+	}
+}
+
+// Two people on one Strava account: the first to read keeps the activities,
+// the second is given none of them and changes nothing of the first's.
+func TestTwoPeopleOnOneStravaAccount(t *testing.T) {
+	t.Parallel()
+	env, mock := stravaWorld(t)
+	alex, jo := env.Person(t, "Alex").ID, env.Person(t, "Jo").ID
+	parent := env.AsParent(t)
+	connect(t, env, mock, "Alex", "alex")
+	syncStrava(t, env)
+	mine := history(t, parent, alex)
+	if len(mine) != 4 {
+		t.Fatalf("Alex has %d workouts, want 4", len(mine))
+	}
+	connect(t, env, mock, "Jo", "alex")
+	syncStrava(t, env)
+	syncStrava(t, env)
+	if got := history(t, parent, jo); len(got) != 0 {
+		t.Errorf("Jo was given %d of Alex's activities", len(got))
+	}
+	after := history(t, parent, alex)
+	if len(after) != len(mine) {
+		t.Fatalf("Alex has %d workouts after Jo read, want %d", len(after), len(mine))
+	}
+	for i := range after {
+		if after[i].ID != mine[i].ID || after[i].PersonID != alex || after[i].Day != mine[i].Day || after[i].Title != mine[i].Title {
+			t.Errorf("Alex's workout changed: %+v, was %+v", after[i], mine[i])
+		}
+	}
+}
+
+// A kid's connection reads nothing: only a parent's training is kept.
+func TestAKidsStravaReadsNothing(t *testing.T) {
+	t.Parallel()
+	env, mock := stravaWorld(t)
+	fi := env.Person(t, "Fi").ID
+	connect(t, env, mock, "Fi", "alex")
+	syncStrava(t, env)
+	if got := apitest.Do(t, env.AsParent(t), http.MethodGet, base+"/workouts?personId="+itoa(fi), nil); got.StatusCode == http.StatusOK {
+		if list := apitest.Decode[wire.FitnessWorkouts](t, got); len(list.Workouts) != 0 {
+			t.Errorf("a kid has %d workouts", len(list.Workouts))
+		}
+	}
+	for _, w := range history(t, env.AsParent(t), 0) {
+		if w.PersonID == fi {
+			t.Errorf("a kid has a workout: %+v", w)
+		}
 	}
 }
