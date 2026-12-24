@@ -1,7 +1,7 @@
 // Command mock serves a stand-in for an outside system, made-up data only,
 // so the dashboard can be run and looked at without an account anywhere.
 //
-//	mock <ynab|google|immich|seerr|mealie|homeassistant|strava|all> [-addr 127.0.0.1:8501]
+//	mock <ynab|google|immich|seerr|mealie|homeassistant|strava|speech|all> [-addr 127.0.0.1:8501]
 //
 // Each stand-in is a package under internal/mock and one line in standIns.
 // Their addresses do not overlap, so "all" serves them on one port, which is
@@ -27,6 +27,7 @@ import (
 	"github.com/coltoneshaw/homedashboard/internal/mock/immich"
 	"github.com/coltoneshaw/homedashboard/internal/mock/mealie"
 	"github.com/coltoneshaw/homedashboard/internal/mock/seerr"
+	"github.com/coltoneshaw/homedashboard/internal/mock/speech"
 	"github.com/coltoneshaw/homedashboard/internal/mock/strava"
 	"github.com/coltoneshaw/homedashboard/internal/mock/ynab"
 )
@@ -39,6 +40,7 @@ var standIns = map[string]func(now func() time.Time) http.Handler{
 	"immich":        immich.New,
 	"seerr":         seerr.New,
 	"mealie":        mealie.New,
+	"speech":        speech.New,
 	"homeassistant": homeassistant.New,
 	"strava":        strava.New,
 	"all":           both,
@@ -47,7 +49,7 @@ var standIns = map[string]func(now func() time.Time) http.Handler{
 // both serves every stand-in on one address, each on the paths its own system
 // uses.
 func both(now func() time.Time) http.Handler {
-	y, g, i, m, me, ha, st := ynab.New(now), google.New(now), immich.New(now), seerr.New(now), mealie.New(now), homeassistant.New(now), strava.New(now)
+	y, g, i, m, me, ha, st, sp := ynab.New(now), google.New(now), immich.New(now), seerr.New(now), mealie.New(now), homeassistant.New(now), strava.New(now), speech.New(now)
 	mux := http.NewServeMux()
 	for _, path := range []string{"/oauth/", "/v1/"} {
 		mux.Handle(path, y)
@@ -72,6 +74,9 @@ func both(now func() time.Time) http.Handler {
 	for _, path := range []string{"/api/config", "/api/states", "/api/template", "/api/services/"} {
 		mux.Handle(path, ha)
 	}
+	// Piper's own two paths.
+	mux.Handle("/synthesize", sp)
+	mux.Handle("GET /health", sp)
 	return mux
 }
 
