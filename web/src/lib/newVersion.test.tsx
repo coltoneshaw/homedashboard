@@ -10,8 +10,15 @@ import {
   resetNewVersion,
   useIsUpdateOverdue,
   useReloadOnNewVersion,
+  updateNow,
   useVersions,
 } from './newVersion';
+import { isWholeAppReady } from './wholeApp';
+
+// Whether the new version's files have come down whole is its own module's
+// test (wholeApp.test.ts); here it answers as each test says.
+vi.mock('./wholeApp', () => ({ isWholeAppReady: vi.fn() }));
+const ready = vi.mocked(isWholeAppReady);
 
 const reload = vi.fn();
 const queries = { client: new QueryClient() };
@@ -26,6 +33,8 @@ beforeEach(() => {
   sessionStorage.clear();
   resetNewVersion();
   reload.mockClear();
+  ready.mockReset();
+  ready.mockResolvedValue(true);
 });
 
 afterEach(() => {
@@ -43,7 +52,7 @@ function setHidden(isHidden: boolean) {
   });
 }
 
-function open(versions: string[], before?: () => void) {
+async function open(versions: string[], before?: () => void) {
   renderHook(
     () => {
       useReloadOnNewVersion();
@@ -52,14 +61,15 @@ function open(versions: string[], before?: () => void) {
   );
   noteServerVersion('1');
   before?.();
-  act(() => {
+  await act(async () => {
     for (const v of versions) noteServerVersion(v);
+    await Promise.resolve();
   });
 }
 
-const wait = (ms: number) => {
-  act(() => {
-    vi.advanceTimersByTime(ms);
+const wait = async (ms: number) => {
+  await act(async () => {
+    await vi.advanceTimersByTimeAsync(ms);
   });
 };
 
@@ -68,65 +78,65 @@ describe('reload on a new version', () => {
     { name: 'same version does not reload', versions: ['1'], calls: 1 - 1 },
     { name: 'a new version on an idle screen reloads once', versions: ['2'], calls: 1 },
     { name: 'the new version said again still reloads once', versions: ['2', '2'], calls: 1 },
-  ])('$name', ({ versions, calls }) => {
+  ])('$name', async ({ versions, calls }) => {
     open(versions);
-    wait(60_000);
-    wait(60_000);
+    await wait(60_000);
+    await wait(60_000);
     expect(reload).toHaveBeenCalledTimes(calls);
   });
 
-  it('waits while a dialog is open, then reloads', () => {
+  it('waits while a dialog is open, then reloads', async () => {
     const dialog = document.createElement('div');
     dialog.setAttribute('role', 'dialog');
-    open(['2'], () => {
+    await open(['2'], () => {
       document.body.append(dialog);
     });
-    wait(90_000);
+    await wait(90_000);
     expect(reload).not.toHaveBeenCalled();
     dialog.remove();
-    wait(6000);
+    await wait(6000);
     expect(reload).toHaveBeenCalledTimes(1);
   });
 
-  it('waits while a text field has focus', () => {
+  it('waits while a text field has focus', async () => {
     const input = document.createElement('input');
-    open(['2'], () => {
+    await open(['2'], () => {
       document.body.append(input);
       input.focus();
     });
-    wait(90_000);
+    await wait(90_000);
     expect(reload).not.toHaveBeenCalled();
     input.blur();
-    wait(6000);
+    await wait(6000);
     expect(reload).toHaveBeenCalledTimes(1);
   });
 
-  it('waits while typing and while arranging', () => {
+  it('waits while typing and while arranging', async () => {
     const handle = document.createElement('div');
     handle.dataset['ownDrag'] = '';
-    open(['2'], () => {
+    await open(['2'], () => {
       document.body.append(handle);
     });
-    wait(60_000);
+    await wait(60_000);
     expect(reload).not.toHaveBeenCalled();
     handle.remove();
     document.dispatchEvent(new Event('keydown'));
-    wait(20_000);
+    await wait(20_000);
     expect(reload).not.toHaveBeenCalled();
-    wait(20_000);
+    await wait(20_000);
     expect(reload).toHaveBeenCalledTimes(1);
   });
 
-  it('does not loop when the versions still differ after a reload', () => {
+  it('does not loop when the versions still differ after a reload', async () => {
     sessionStorage.setItem('homedashboard.reloadedFor', '2');
-    open(['2']);
-    wait(120_000);
+    await open(['2']);
+    await wait(120_000);
     expect(reload).not.toHaveBeenCalled();
   });
 });
 
 describe('reload on a new version, wherever the reader is', () => {
-  it('reloads at once when the reader moves to another page', () => {
+  it('reloads at once when the reader moves to another page', async () => {
     const view = renderHook(
       ({ path }) => {
         useReloadOnNewVersion(path);
@@ -134,9 +144,10 @@ describe('reload on a new version, wherever the reader is', () => {
       { initialProps: { path: '/today' }, wrapper },
     );
     noteServerVersion('1');
-    act(() => {
+    await act(async () => {
       noteServerVersion('2');
       document.dispatchEvent(new Event('pointerdown'));
+      await Promise.resolve();
     });
     view.rerender({ path: '/admin' });
     expect(reload).toHaveBeenCalledTimes(1);
@@ -161,7 +172,7 @@ describe('reload on a new version, wherever the reader is', () => {
         };
       },
     },
-  ])('waits on moving while $name, then reloads when it is over', ({ busy }) => {
+  ])('waits on moving while $name, then reloads when it is over', async ({ busy }) => {
     const view = renderHook(
       ({ path }) => {
         useReloadOnNewVersion(path);
@@ -169,16 +180,17 @@ describe('reload on a new version, wherever the reader is', () => {
       { initialProps: { path: '/today' }, wrapper },
     );
     noteServerVersion('1');
-    act(() => {
+    await act(async () => {
       noteServerVersion('2');
+      await Promise.resolve();
     });
     const done = busy();
     view.rerender({ path: '/admin' });
     expect(reload).not.toHaveBeenCalled();
-    wait(60_000);
+    await wait(60_000);
     expect(reload).not.toHaveBeenCalled();
     done();
-    wait(6000);
+    await wait(6000);
     expect(reload).toHaveBeenCalledTimes(1);
   });
 
@@ -194,8 +206,8 @@ describe('reload on a new version, wherever the reader is', () => {
     expect(reload).not.toHaveBeenCalled();
   });
 
-  it('reloads a page nobody can see without waiting out the quiet rule', () => {
-    open(['2'], () => {
+  it('reloads a page nobody can see without waiting out the quiet rule', async () => {
+    await open(['2'], () => {
       document.dispatchEvent(new Event('keydown'));
     });
     act(() => {
@@ -205,21 +217,21 @@ describe('reload on a new version, wherever the reader is', () => {
     expect(reload).toHaveBeenCalledTimes(1);
   });
 
-  it('offers Update after a minute of waiting', () => {
+  it('offers Update after a minute of waiting', async () => {
     const input = document.createElement('input');
     const overdue = renderHook(() => useIsUpdateOverdue());
-    open(['2'], () => {
+    await open(['2'], () => {
       document.body.append(input);
       input.focus();
     });
-    wait(55_000);
+    await wait(55_000);
     expect(overdue.result.current).toBe(false);
-    wait(15_000);
+    await wait(15_000);
     expect(overdue.result.current).toBe(true);
     expect(reload).not.toHaveBeenCalled();
   });
 
-  it('knows its own version from the page, so the first word from a new server counts', () => {
+  it('knows its own version from the page, so the first word from a new server counts', async () => {
     const meta = document.createElement('meta');
     meta.name = 'app-version';
     meta.content = 'old';
@@ -236,7 +248,7 @@ describe('reload on a new version, wherever the reader is', () => {
       noteServerVersion('new');
     });
     expect(versions.result.current).toEqual({ page: 'old', server: 'new' });
-    wait(60_000);
+    await wait(60_000);
     expect(reload).toHaveBeenCalledTimes(1);
   });
 

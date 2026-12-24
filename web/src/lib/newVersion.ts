@@ -1,12 +1,14 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { useEffect, useRef, useSyncExternalStore } from 'react';
 import { api } from './api';
+import { isWholeAppReady } from './wholeApp';
 
 const TRIED_KEY = 'homedashboard.reloadedFor';
 const CHECK_EVERY = 5000;
 const QUIET_FOR = 30_000;
 const OVERDUE_AFTER = 60_000;
 const ASK_AT_MOST_EVERY = 10_000;
+const PREPARE_AT_MOST_EVERY = 15_000;
 
 interface State {
   /**
@@ -39,11 +41,22 @@ const store: {
   waitingSince: number | undefined;
   lastInput: number;
   askedAt: number | undefined;
+  /** The version whose files have come down whole: a reload onto it is safe. */
+  readyFor: string | undefined;
+  /** The version being made ready now, and when that last began. */
+  preparing: string | undefined;
+  preparedAt: number | undefined;
+  /** Update was tapped before the version was ready: reload once it is. */
+  wantsNow: boolean;
 } = {
   state: { loaded: stamped(), seen: undefined, isOverdue: false },
   waitingSince: undefined,
   lastInput: Date.now(),
   askedAt: undefined,
+  readyFor: undefined,
+  preparing: undefined,
+  preparedAt: undefined,
+  wantsNow: false,
 };
 const listeners = new Set<() => void>();
 
@@ -75,6 +88,10 @@ export function resetNewVersion() {
   store.waitingSince = undefined;
   store.lastInput = Date.now();
   store.askedAt = undefined;
+  store.readyFor = undefined;
+  store.preparing = undefined;
+  store.preparedAt = undefined;
+  store.wantsNow = false;
   set({ loaded: stamped(), seen: undefined, isOverdue: false });
 }
 
@@ -149,10 +166,43 @@ function isSafe(now: number, writesInFlight: number): boolean {
 }
 
 /**
-Reloads this page now, once for the version waiting.
+Makes the waiting version ready to reload onto (`isWholeAppReady`): the server
+healthy on it twice, a few seconds apart, and its files fetched whole into the
+browser's cache. A reload in the first seconds of a new server, on a shaky
+network, could get the app's script cut short and leave a blank page. One try
+at a time, at most every 15 seconds; a no is tried again later.
+*/
+function prepare(version: string) {
+  if (store.readyFor === version || store.preparing === version) return;
+  const now = Date.now();
+  if (store.preparedAt !== undefined && now - store.preparedAt < PREPARE_AT_MOST_EVERY) return;
+  store.preparing = version;
+  store.preparedAt = now;
+  void isWholeAppReady(version).then((isReady) => {
+    if (store.preparing === version) store.preparing = undefined;
+    if (!isReady || store.state.seen !== version) return;
+    store.readyFor = version;
+    if (store.wantsNow) updateNow();
+  });
+}
+
+function isReady(s: State): boolean {
+  return s.seen !== undefined && store.readyFor === s.seen;
+}
+
+/**
+Reloads this page, once for the version waiting, as soon as that version is
+ready to load (`prepare`): at once if it is, or the moment it becomes so.
 */
 export function updateNow() {
-  if (store.state.seen !== undefined) remember(store.state.seen);
+  const { seen } = store.state;
+  if (seen !== undefined && store.readyFor !== seen) {
+    store.wantsNow = true;
+    prepare(seen);
+    return;
+  }
+  store.wantsNow = false;
+  if (seen !== undefined) remember(seen);
   location.reload();
 }
 
@@ -162,7 +212,8 @@ function touch() {
 
 /**
 The shell's: reloads the page by itself when the server runs a new version
-and nobody is in the middle of something, and on the reader's next move to
+and nobody is in the middle of something, once its files have come down
+whole (`prepare`), and on the reader's next move to
 another page (`path`, the address it is on) unless a write is in flight or a
 dialog is open. Reloads at most once per version.
 */
@@ -175,7 +226,8 @@ export function useReloadOnNewVersion(path?: string) {
     lastPath.current = path;
     // The router has already moved to the new address, so a reload opens it.
     // Busy (a write in flight, the PIN pad open), it is left to the timer.
-    if (isPending(store.state) && !isBusy(client.isMutating())) updateNow();
+    if (isPending(store.state) && isReady(store.state) && !isBusy(client.isMutating()))
+      updateNow();
   }, [client, path]);
   useEffect(() => {
     const events = ['pointerdown', 'keydown', 'wheel', 'input'] as const;
@@ -186,11 +238,13 @@ export function useReloadOnNewVersion(path?: string) {
   }, []);
   useEffect(() => {
     if (seen === undefined) return;
+    if (isPending(store.state)) prepare(seen);
     const check = () => {
       if (!isPending(store.state)) return;
       const now = Date.now();
       store.waitingSince ??= now;
-      if (isSafe(now, client.isMutating())) {
+      if (!isReady(store.state)) prepare(store.state.seen);
+      else if (isSafe(now, client.isMutating())) {
         updateNow();
         return;
       }
