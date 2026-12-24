@@ -27,3 +27,11 @@
     background: var(--wall-mark);
   }
 }
+
+/* Every step has the row, marked or not, so the labels line up under the bars. */
+.mark {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  min-height: var(--mantine-spacing-sm);
+}
