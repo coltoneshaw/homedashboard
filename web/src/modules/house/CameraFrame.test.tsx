@@ -153,11 +153,8 @@ describe('a camera picture', () => {
     reader = 'Fi';
     await act(async () => {
       // What a change of reader does to an answer sent to the one before (`dropWhatTheyWereSent`).
-      for (const query of rendered.client
-        .getQueryCache()
-        .findAll({ queryKey: ['house', 'picture'] })) {
-        query.reset();
-      }
+      const pictures = rendered.client.getQueryCache().findAll({ queryKey: ['house', 'picture'] });
+      for (const query of pictures) query.reset();
       await Promise.resolve();
     });
     await waitFor(() => {
