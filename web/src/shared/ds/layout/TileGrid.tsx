@@ -2,7 +2,7 @@ import { Box, SimpleGrid } from '@mantine/core';
 import type { SimpleGridProps } from '@mantine/core';
 import { useElementSize } from '@mantine/hooks';
 import { useLayoutEffect, useRef, useState } from 'react';
-import type { ReactNode } from 'react';
+import type { ReactNode, RefObject } from 'react';
 import { pick } from '../internal/pick';
 import { FIT_QUERY, hasFreeCell, hasHoles, px, rowsFor } from './boardFit';
 import type { Room, Shape } from './boardFit';
@@ -68,6 +68,11 @@ interface TileGridProperties {
   tiles take, so it never adds a row of its own.
   */
   spare?: ReactNode;
+  /**
+  With `fits`: what sits under a board that scrolls, given its room (the
+  part that scrolls): the board's control for the rows above and below.
+  */
+  more?: (room: RefObject<HTMLDivElement | null>) => ReactNode;
   children: ReactNode;
 }
 
@@ -146,8 +151,10 @@ function FittedGrid({
   most,
   sizes = [],
   spare,
+  more,
   children,
 }: {
+  more?: TileGridProperties['more'];
   isArranging: boolean;
   rows: 'content' | 'fixed' | 'fit';
   most: NonNullable<TileGridProperties['most']>;
@@ -176,6 +183,10 @@ function FittedGrid({
     return tall === undefined ? size : { cols: tileSpan(size).cols, rows: tall };
   });
   const fitted = measured ? rowsFor(measured, shapes, rows) : undefined;
+  // A board that scrolls has a control under its room that brings up the next
+  // rows. It takes its height from the room, so the rows are worked out again
+  // without it and it never covers a tile; a board that scrolls still does.
+  const isScrolling = fitted?.scrolls === true;
   const isSpareShown = !measured || hasFreeCell(shapes, measured.columns);
   // Where a scrolling board comes to rest: rows where no tile is cut at the
   // top or the bottom of the room, not the top of each tile.
@@ -185,41 +196,45 @@ function FittedGrid({
   const roomKey = measured ? `${measured.space} ${measured.columns} ${measured.cell}` : '';
   useGrowing({ grid, sizes, room: roomKey, height, gap, setGrown });
   return (
-    <Box
-      ref={room}
-      className={pick(classes, 'room')}
-      mod={{ rows, board: true, scrolls: fitted?.scrolls === true, arranging: isArranging }}
-    >
-      {/* Never seen: how many columns the width alone gives. */}
-      <Box ref={counter} className={pick(classes, 'grid')} mod={{ most, fill: true }} hidden />
+    <>
       <Box
-        ref={grid}
-        className={pick(classes, 'grid')}
-        mod={{
-          rows,
-          most,
-          fill: true,
-          fitted: fitted !== undefined,
-          cols: columns,
-        }}
-        {...(fitted && {
-          __vars: { '--row-fit': `${fitted.height}px`, '--rows-end': String(fitted.end) },
-        })}
+        ref={room}
+        className={pick(classes, 'room')}
+        mod={{ rows, board: true, scrolls: isScrolling, arranging: isArranging }}
       >
-        <Box ref={probe} className={pick(classes, 'unit')} aria-hidden />
-        <Box ref={floor} className={pick(classes, 'least')} aria-hidden />
-        {rests.map((line) => (
-          <Box
-            key={line}
-            className={pick(classes, 'line')}
-            __vars={{ '--line': String(line + 1) }}
-            aria-hidden
-          />
-        ))}
-        {children}
-        {isSpareShown ? spare : null}
+        {/* Never seen: how many columns the width alone gives. */}
+        <Box ref={counter} className={pick(classes, 'grid')} mod={{ most, fill: true }} hidden />
+        <Box
+          ref={grid}
+          className={pick(classes, 'grid')}
+          mod={{
+            rows,
+            most,
+            fill: true,
+            fitted: fitted !== undefined,
+            cols: columns,
+          }}
+          {...(fitted && {
+            __vars: { '--row-fit': `${fitted.height}px`, '--rows-end': String(fitted.end) },
+          })}
+        >
+          <Box ref={probe} className={pick(classes, 'unit')} aria-hidden />
+          <Box ref={floor} className={pick(classes, 'least')} aria-hidden />
+          {rests.map((line) => (
+            <Box
+              key={line}
+              className={pick(classes, 'line')}
+              data-rest=""
+              __vars={{ '--line': String(line + 1) }}
+              aria-hidden
+            />
+          ))}
+          {children}
+          {isSpareShown ? spare : null}
+        </Box>
       </Box>
-    </Box>
+      {isScrolling && more ? <Box className={pick(classes, 'foot')}>{more(room)}</Box> : null}
+    </>
   );
 }
 
@@ -236,6 +251,7 @@ export function TileGrid({
   squares,
   sizes,
   spare,
+  more,
   children,
 }: TileGridProperties) {
   // The grid's CSS works out the cell; this reads it back off a cell-wide
@@ -243,7 +259,14 @@ export function TileGrid({
   const { ref: probe, width: cellWidth } = useElementSize();
   if (most !== undefined && fits) {
     return (
-      <FittedGrid isArranging={isArranging} rows={rows} most={most} sizes={sizes} spare={spare}>
+      <FittedGrid
+        isArranging={isArranging}
+        rows={rows}
+        most={most}
+        sizes={sizes}
+        spare={spare}
+        more={more}
+      >
         {children}
       </FittedGrid>
     );

@@ -57,7 +57,14 @@ afterEach(() => {
 
 function Board({ sizes }: { sizes: readonly TileSize[] }) {
   return (
-    <TileGrid fits rows="fit" most={6} sizes={sizes} spare={<div>Add a widget</div>}>
+    <TileGrid
+      fits
+      rows="fit"
+      most={6}
+      sizes={sizes}
+      spare={<div>Add a widget</div>}
+      more={() => <button type="button">More rows</button>}
+    >
       {sizes.map((size, at) => (
         <div key={at} data-size={size}>
           {`Tile ${String(at + 1)}`}
@@ -110,6 +117,8 @@ describe('a board that fits its window', () => {
     expect(grid?.style.getPropertyValue('--row-fit')).toBe(height);
     expect(board?.hasAttribute('data-scrolls')).toBe(scrolls);
     expect(queryByText('Add a widget') !== null).toBe(spare);
+    // The control for the rows below is drawn only under a board that scrolls.
+    expect(queryByText('More rows') !== null).toBe(scrolls);
   });
 
   it('takes more, narrower columns when a wide tile would leave a hole beside a tall one', () => {

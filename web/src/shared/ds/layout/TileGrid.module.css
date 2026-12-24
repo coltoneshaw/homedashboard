@@ -193,6 +193,11 @@ height is left inside that range. A board taller than the screen scrolls.
   height: var(--wall-row-least);
 }
 
+/* Only a board that fits a window wider than tall has the control under it. */
+.foot {
+  display: none;
+}
+
 /*
 On a window wider than tall (boardFit.ts FIT_QUERY) the board takes the room
 between the header and the dock and no more. The grid's rows are worked out
@@ -220,6 +225,17 @@ it is room for a tile's count, which sits over its corner.
 
   .grid[data-fill] > .line {
     scroll-snap-align: start;
+  }
+
+  /*
+  Under a board that scrolls: the control that brings up the next rows. It
+  sits outside the room, so the room's rows are worked out without it.
+  */
+  .foot {
+    flex: none;
+    display: flex;
+    justify-content: center;
+    padding-top: var(--mantine-spacing-xs);
   }
 
   /* A held tile scrolls the board a little at a time: snapping would pull it back. */
