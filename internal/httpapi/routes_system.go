@@ -58,7 +58,7 @@ func (s *Server) getHealth(ctx context.Context, _ *struct{}) (*healthOutput, err
 	ctx, cancel := context.WithTimeout(ctx, 2*time.Second)
 	defer cancel()
 	if err := s.db.Ping(ctx); err != nil {
-		s.log.Warn("health: database ping failed", "error", err)
+		kit.Log(ctx, s.log).Warn("health: database ping failed", "error", err)
 		out.Status = http.StatusServiceUnavailable
 		out.Body.Status = "degraded"
 		out.Body.Database = "unreachable"

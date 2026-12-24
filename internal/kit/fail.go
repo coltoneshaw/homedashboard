@@ -4,9 +4,12 @@ import (
 	"context"
 	"errors"
 	"log/slog"
+	"math"
+	"net/http"
 	"path/filepath"
 	"runtime"
 	"strconv"
+	"time"
 
 	"github.com/danielgtaylor/huma/v2"
 
@@ -158,4 +161,25 @@ func refusedError(r home.Refused) error {
 		return huma.Error409Conflict(r.Msg)
 	}
 	return e
+}
+
+// Unauthorized is a "no" because the caller has not shown who they are, or
+// what they showed is wrong: a code that ran out, a wrong PIN. Fail answers
+// 401 with the sentence.
+func Unauthorized(sentence string) error { return huma.Error401Unauthorized(sentence) }
+
+// Forbidden is a "no" to who is asking, with a sentence for the person at the
+// screen: "Only Sam can change this." Fail answers 403 with it.
+func Forbidden(sentence string) error { return huma.Error403Forbidden(sentence) }
+
+// Missing is a "no" because the thing asked about is not there, with a
+// sentence of the module's own. Fail answers 404 with it.
+func Missing(sentence string) error { return huma.Error404NotFound(sentence) }
+
+// TryLaterAfter is TryLater that also says how long to wait, in whole
+// seconds rounded up, in the Retry-After header.
+func TryLaterAfter(sentence string, wait time.Duration) error {
+	seconds := int(math.Ceil(wait.Seconds()))
+	return huma.ErrorWithHeaders(huma.Error429TooManyRequests(sentence),
+		http.Header{"Retry-After": {strconv.Itoa(seconds)}})
 }

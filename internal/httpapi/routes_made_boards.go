@@ -113,14 +113,14 @@ func (s *Server) listMadeBoards(ctx context.Context, _ *struct{}) (*madeBoardsOu
 func cleanBoardName(name string) (string, error) {
 	name = strings.TrimSpace(name)
 	if name == "" {
-		return "", huma.Error422UnprocessableEntity("Give the board a name")
+		return "", kit.Invalid("Give the board a name")
 	}
 	if utf8.RuneCountInString(name) > maxBoardName {
-		return "", huma.Error422UnprocessableEntity("A board's name can be at most " + strconv.Itoa(maxBoardName) + " characters")
+		return "", kit.Invalid("A board's name can be at most " + strconv.Itoa(maxBoardName) + " characters")
 	}
 	for _, r := range name {
 		if unicode.IsControl(r) {
-			return "", huma.Error422UnprocessableEntity("A board's name cannot have line breaks or control characters in it")
+			return "", kit.Invalid("A board's name cannot have line breaks or control characters in it")
 		}
 	}
 	return name, nil

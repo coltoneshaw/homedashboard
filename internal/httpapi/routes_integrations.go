@@ -435,7 +435,7 @@ func (s *Server) setIntegration(ctx context.Context, in *setIntegrationInput) (*
 	for _, field := range declared.Fields {
 		value := strings.TrimSpace(in.Body.Settings[field.Key])
 		if len(value) > 500 {
-			return nil, kit.Invalid(field.Label + " is too long.")
+			return nil, kit.Fail(ctx, s.log, kit.Invalid(field.Label+" is too long."))
 		}
 		if value != "" {
 			settings[field.Key] = value
@@ -444,7 +444,7 @@ func (s *Server) setIntegration(ctx context.Context, in *setIntegrationInput) (*
 	for key := range in.Body.Settings {
 		if _, known := settings[key]; !known && strings.TrimSpace(in.Body.Settings[key]) != "" {
 			if !hasField(&declared, key) {
-				return nil, kit.Invalid("That integration has no such setting.")
+				return nil, kit.Fail(ctx, s.log, kit.Invalid("That integration has no such setting."))
 			}
 		}
 	}

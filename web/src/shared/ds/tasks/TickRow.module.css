@@ -3,11 +3,11 @@
 }
 
 /* A done row is grayed and lighter, as well as struck through. */
-.row[data-checked] {
+.row[data-checked]:not([data-choice]) {
   background: var(--wall-done-surface);
 }
 
-.row[data-checked] .label {
+.row[data-checked]:not([data-choice]) .label {
   color: var(--wall-done-text);
   text-decoration: line-through;
 }
@@ -22,4 +22,11 @@ row name's size steps.
   -webkit-line-clamp: unset;
   line-clamp: none;
   overflow: visible;
+}
+
+/* A row that picks something is as tall as a finger needs, and centers its words. */
+.row[data-choice] {
+  min-height: var(--wall-touch);
+  display: flex;
+  align-items: center;
 }

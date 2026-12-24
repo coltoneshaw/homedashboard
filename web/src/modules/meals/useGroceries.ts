@@ -2,7 +2,7 @@ import { useQuery } from '@tanstack/react-query';
 import { api } from '@/lib/api';
 import { keysFor } from '@/lib/queryKeys';
 import { useChange } from '@/lib/useChange';
-import type { AddMealGrocery } from '@/lib/wire';
+import type { AddMealGrocery, AddMealRecipeToList } from '@/lib/wire';
 
 const keys = keysFor('meals');
 
@@ -51,4 +51,12 @@ Takes every ticked item off the list. Parents only.
 */
 export function useClearGroceries() {
   return useChange('DELETE /meals/groceries/done');
+}
+
+/**
+Puts a recipe's ingredients on the list. The server scales, joins and counts; it
+answers with each item it made or grew.
+*/
+export function useAddFromRecipe() {
+  return useChange('POST /meals/groceries/from-recipe', (body: AddMealRecipeToList) => ({ body }));
 }
