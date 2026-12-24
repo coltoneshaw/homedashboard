@@ -112,6 +112,42 @@ func SyncJob(d home.Deps, i *home.Integration) worker.Job {
 	}}
 }
 
+// lockMissesBeforeNotice is how many runs in a row may be skipped for want
+// of a connection before the parents are told.
+const lockMissesBeforeNotice = 3
+
+// lockMissed logs a run skipped because its lock could not be taken, and
+// after lockMissesBeforeNotice in a row puts a notice up for the parents, so
+// a copy that cannot start syncs is never silent. It returns nil: the next
+// run asks again.
+func lockMissed(ctx context.Context, d home.Deps, integration *home.Integration, why error) error {
+	key := integration.Key
+	n := d.Outside.LockMissed(key)
+	Log(ctx, d.Log).Warn("kit: a run was skipped, its lock could not be taken", "integration", key, "error", why, "in a row", n)
+	if n != lockMissesBeforeNotice {
+		return nil
+	}
+	if _, err := Raise(ctx, d, store.NoticeParams{
+		Type: integrationNotice, Subject: key,
+		Title:  integration.Name + " is not being read",
+		Detail: "The server could not start a sync: the database refused a connection. Syncs wait until it is let through.",
+	}, ForParents()); err != nil {
+		Log(ctx, d.Log).Warn("kit: could not raise the notice for a skipped sync", "integration", key, "error", err)
+	}
+	return nil
+}
+
+// lockAnswered ends a run of misses: the database answered, whoever holds
+// the lock. It takes down the notice the misses put up.
+func lockAnswered(ctx context.Context, d home.Deps, key string) {
+	if d.Outside.LockAnswered(key) < lockMissesBeforeNotice {
+		return
+	}
+	if err := Clear(ctx, d, integrationNotice, key); err != nil {
+		Log(ctx, d.Log).Warn("kit: could not take down the notice for a skipped sync", "integration", key, "error", err)
+	}
+}
+
 // attempt runs one piece of work against an outside system, as everyone who
 // can reach it, and records how it went.
 func attempt(
@@ -133,10 +169,11 @@ func attempt(
 	release, held, err := d.DB.Hold(ctx, store.LockSync(key))
 	if err != nil {
 		// A slow or unreachable database skips this run, and says why: the
-		// next one asks again. It never waits.
-		Log(ctx, d.Log).Warn("kit: a run was skipped, its lock could not be taken", "integration", key, "error", err)
-		return nil
+		// next one asks again. It never waits, and it is not the outside
+		// system failing: nothing is recorded against it.
+		return lockMissed(ctx, d, integration, err)
 	}
+	lockAnswered(ctx, d, key)
 	if !held {
 		return nil
 	}

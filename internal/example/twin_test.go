@@ -53,17 +53,26 @@ func TestTwoCopiesDoNotReadTheSameSystemAtOnce(t *testing.T) {
 	<-arrived // A is inside the almanac's answer, holding the system.
 
 	// B is asked to read the same system now. It does not reach it.
-	apitest.Do(t, b.AsParent(t), http.MethodPost, "/api/v1/integrations/"+example.Almanac+"/sync", nil)
+	// Its answer is 200 with the integration as stored: the running copy's
+	// result shows when the list is read again. (The same skip happens to the
+	// resync after a parent changes an address and to the first sync after
+	// authorizing, when another copy's timer run holds the lock.)
+	apitest.WantStatus(t, apitest.Do(t, b.AsParent(t), http.MethodPost, "/api/v1/integrations/"+example.Almanac+"/sync", nil), http.StatusOK)
 	if got := asked.Load() - before; got != 1 {
 		t.Fatalf("the almanac was asked %d times while A held it, want 1", got)
 	}
 	close(release)
 	wg.Wait()
 
-	// Once A is done, B may read it.
-	apitest.Do(t, b.AsParent(t), http.MethodPost, "/api/v1/integrations/"+example.Almanac+"/sync", nil)
-	if got := asked.Load() - before; got != 2 {
-		t.Fatalf("after A finished the almanac was asked %d times, want 2", got)
+	// Once A is done, B may read it. Postgres frees the lock a moment after
+	// A's connection closes, so B asks again until it gets through.
+	deadline := time.Now().Add(10 * time.Second)
+	for asked.Load()-before < 2 {
+		if time.Now().After(deadline) {
+			t.Fatalf("after A finished the almanac was asked %d times, want 2", asked.Load()-before)
+		}
+		apitest.Do(t, b.AsParent(t), http.MethodPost, "/api/v1/integrations/"+example.Almanac+"/sync", nil)
+		time.Sleep(10 * time.Millisecond)
 	}
 }
 
