@@ -472,6 +472,19 @@ func (s *Service) SetupFinish(ctx context.Context, addr netip.Addr, in SetupInpu
 		if !ValidPIN(in.PIN) {
 			return SetupResult{}, ErrInvalidPIN
 		}
+		if s.beforeHash != nil {
+			s.beforeHash(0)
+		}
+		// Whether a screen is there comes before whether the PIN is taken, so
+		// the order of the answers says nothing about the PIN: a redeem beaten
+		// to the screen is a 404 whatever it typed.
+		if n, err := s.db.DevicesLive(ctx); err != nil {
+			return SetupResult{}, fmt.Errorf("auth: setup check: %w", err)
+		} else if n > 0 {
+			s.setup.forget()
+			s.setup.fail(s.clk.Now(), addr)
+			return SetupResult{}, ErrSetupNotFound
+		}
 		if err := s.pinFree(ctx, 0, in.PIN); err != nil {
 			return SetupResult{}, err
 		}
@@ -505,19 +518,21 @@ func (s *Service) SetupFinish(ctx context.Context, addr netip.Addr, in SetupInpu
 		if err != nil {
 			return err
 		}
+		if n > 0 || has != (mode == SetupExistingParent) {
+			gone = true
+			return nil
+		}
 		if mode == SetupNewParent {
 			// The PIN was checked free before the hash ran; check again with
-			// the lock that orders PIN changes held.
+			// the lock that orders PIN changes held, and only once the screen
+			// and the mode are known to be as they were (gone is answered
+			// first).
 			if err := s.db.PinSetLockTx(ctx, tx); err != nil {
 				return err
 			}
 			if err := s.pinFreeTx(ctx, tx, 0, in.PIN); err != nil {
 				return err
 			}
-		}
-		if n > 0 || has != (mode == SetupExistingParent) {
-			gone = true
-			return nil
 		}
 		person, ok, err := s.setupParentTx(ctx, tx, existing, in.Name, in.Color, hash, count)
 		if err != nil {

@@ -16,20 +16,26 @@ import (
 // Lock order. A transaction that takes more than one of these takes them in
 // this order and never the other way round:
 //
-//  0. the PIN advisory lock (PinSetLockTx), taken first and only by setting or
-//     clearing a PIN or the setup that adds a parent. Nothing else takes it,
-//     so nothing waits for it while holding 1 to 4.
-//  1. the person row (PersonGetForUpdateTx, or an UPDATE of people),
-//  2. the device's throttle row (PinThrottleLockTx),
-//  3. the device row (DeviceSignInStateTx, DeviceLiveHoldTx, or an UPDATE of
-//     devices),
-//  4. pin_sessions rows (an end or an insert).
+//	-1. the devices advisory lock (DeviceLockTx), taken first and only by
+//	    setup and by creating a device. Nothing that holds a lower step waits
+//	    for it.
+//	0.  the PIN advisory lock (PinSetLockTx), taken only by setting or
+//	    clearing a PIN or the setup that adds a parent. Nothing else takes
+//	    it, so nothing waits for it while holding 1 to 4.
+//	1.  the person row (PersonGetForUpdateTx, or an UPDATE of people),
+//	2.  the device's throttle row (PinThrottleLockTx),
+//	3.  the device row (DeviceSignInStateTx, DeviceLiveHoldTx, or an UPDATE of
+//	    devices),
+//	4.  pin_sessions rows (an end or an insert).
 //
-// The pad (ActAsParent) and a PIN attempt (matchPIN) take 1 then 2, the pad
-// then 3, then 4. UnlockPIN takes 2 then 3. Setting a PIN takes 0, 1, then 2
-// through the throttle clear, then 4 as it ends the person's sessions;
-// clearing one takes the same, 0 included, so two clears, or a clear beside
-// a set, meet at 0 and never on the throttle rows in different orders. Face sign-in takes 1, then the
+// A PIN attempt (matchPIN) takes 1 then 2, and on a right PIN StartPIN and
+// StartPINFor then take 3 (screenLive), then 4 as they open the session. The
+// pad (ActAsParent) takes 1 then 2, then 3, then 4. UnlockPIN takes 2 then 3.
+// Setting a PIN takes 0, 1, then 2 through the throttle clear, then 4 as it
+// ends the person's sessions; clearing one takes the same, 0 included, so
+// two clears, or a clear beside a set, meet at 0 and never on the throttle
+// rows in different orders. Setup takes -1, then 0 (for a new parent), then
+// 1, then 3 as it adds the device, then 4. Face sign-in takes 1, then the
 // device only through the key share of a pin_sessions insert. Sign-out, lock
 // on and off, revoke, rotate and enroll take 3 then 4 and no person or
 // throttle row. A role change takes 1 then 4. Nothing takes 3 or 4 and then

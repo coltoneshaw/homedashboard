@@ -421,36 +421,63 @@ func TestPinChangeRacingAKidSignInMakesNoError(t *testing.T) {
 }
 
 // A setup that finishes between a second redeem's gate and its read of the
-// mode leaves that redeem with a parent it has no PIN for: it answers like
-// every late redeem (ErrSetupNotFound), never "wrong PIN".
-func TestSetupRedeemBeatenToTheDeviceIsNotAWrongPIN(t *testing.T) {
+// mode, or its check of the PIN, answers like every late redeem
+// (ErrSetupNotFound) whatever PIN it typed: never "wrong PIN" and never "that
+// PIN is taken", so the order of the answers tells nothing about a PIN.
+func TestSetupRedeemBeatenToTheDeviceIsNotFound(t *testing.T) {
 	t.Parallel()
-	f := newFixture(t, start)
-	ctx := t.Context()
-	// The household has a parent with a PIN and no live screen.
-	if err := f.db.DeviceRevoke(ctx, f.device.ID); err != nil {
-		t.Fatal(err)
-	}
-	var out strings.Builder
-	if err := f.svc.SetupTick(ctx, &out); err != nil {
-		t.Fatal(err)
-	}
-	_, after, ok := strings.Cut(out.String(), "Setup code: ")
-	code, _, found := strings.Cut(after, ".")
-	if !ok || !found {
-		t.Fatalf("no code printed: %q", out.String())
-	}
-	// Another browser finishes just after this one's gate.
-	auth.SetBeforeHash(f.svc, func(int64) {
-		if _, _, err := f.svc.DeviceAdd(ctx, store.DeviceParams{Name: "Other wall", Kind: "wall"}); err != nil {
-			t.Error(err)
-		}
-	})
-	_, err := f.svc.SetupFinish(ctx, netip.MustParseAddr("203.0.113.5"), auth.SetupInput{
-		Code: code, PIN: "9999", DeviceName: "Kitchen", DeviceKind: "wall",
-	})
-	if !errors.Is(err, auth.ErrSetupNotFound) {
-		t.Fatalf("got %v, want ErrSetupNotFound", err)
+	for _, tc := range []struct {
+		name string
+		// existing leaves Alex with a PIN and no live screen, so the redeem
+		// is in the existing-parent mode; otherwise nobody has a PIN.
+		existing bool
+		pin      string
+	}{
+		{"existing parent, a wrong PIN", true, "9999"},
+		{"existing parent, the parent's right PIN", true, "1234"},
+		{"new parent, a PIN nobody has", false, "9999"},
+		{"new parent, the PIN the other setup just made", false, "7777"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			f := newFixture(t, start)
+			ctx := t.Context()
+			if err := f.db.DeviceRevoke(ctx, f.device.ID); err != nil {
+				t.Fatal(err)
+			}
+			if !tc.existing {
+				if err := f.svc.ClearPIN(ctx, f.alex.ID); err != nil {
+					t.Fatal(err)
+				}
+			}
+			var out strings.Builder
+			if err := f.svc.SetupTick(ctx, &out); err != nil {
+				t.Fatal(err)
+			}
+			_, after, ok := strings.Cut(out.String(), "Setup code: ")
+			code, _, found := strings.Cut(after, ".")
+			if !ok || !found {
+				t.Fatalf("no code printed: %q", out.String())
+			}
+			// Another browser finishes just after this one's gate: a screen
+			// appears, and in the new-parent mode a parent with the PIN 7777.
+			auth.SetBeforeHash(f.svc, func(int64) {
+				if !tc.existing {
+					if err := f.svc.SetPIN(ctx, f.alex.ID, "7777"); err != nil {
+						t.Error(err)
+					}
+				}
+				if _, _, err := f.svc.DeviceAdd(ctx, store.DeviceParams{Name: "Other wall", Kind: "wall"}); err != nil {
+					t.Error(err)
+				}
+			})
+			_, err := f.svc.SetupFinish(ctx, netip.MustParseAddr("203.0.113.5"), auth.SetupInput{
+				Code: code, Name: "Jo", PIN: tc.pin, DeviceName: "Kitchen", DeviceKind: "wall",
+			})
+			if !errors.Is(err, auth.ErrSetupNotFound) {
+				t.Fatalf("got %v, want ErrSetupNotFound", err)
+			}
+		})
 	}
 }
 
