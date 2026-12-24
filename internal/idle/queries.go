@@ -111,10 +111,10 @@ func setKeptFocus(ctx context.Context, q store.Querier, assetID, version string,
 const focusScale = 10000
 
 // focusColumns is a focus as the two columns hold it, nil for none.
-func focusColumns(set bool, x, y float64) (*int, *int) {
+func focusColumns(set bool, x, y float64) (fx, fy *int) {
 	if !set {
 		return nil, nil
 	}
-	fx, fy := int(math.Round(x*focusScale)), int(math.Round(y*focusScale))
-	return &fx, &fy
+	ix, iy := int(math.Round(x*focusScale)), int(math.Round(y*focusScale))
+	return &ix, &iy
 }
