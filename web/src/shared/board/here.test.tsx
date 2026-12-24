@@ -79,7 +79,7 @@ function wallServer(start: Partial<Wall> = {}) {
     'GET /session': () => who(),
     'GET /people': () => ({ people: family }),
     'GET /themes': () => ({ active: 'everyday', shown: '', themes: [] }),
-    'GET /modules': () => ({ modules: [] }),
+    'GET /modules': () => ({ modules: [], widgets: [] }),
     'GET /notices': () => ({ notices: [] }),
     'GET /boards/{key}': ({ path }) => ({
       key: path['key'] ?? '',

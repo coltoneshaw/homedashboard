@@ -23,7 +23,7 @@ describe('NoticesAdmin', () => {
   it('lists what is up, takes one down, and says when nothing is', async () => {
     let up = [garage];
     stubApi({
-      'GET /modules': () => ({ modules: [] }),
+      'GET /modules': () => ({ modules: [], widgets: [] }),
       'GET /notices': () => ({ notices: up }),
       'DELETE /notices/{id}': () => {
         up = [];
@@ -42,7 +42,7 @@ describe('NoticesAdmin', () => {
   it('sends a test of each level', async () => {
     const sent: string[] = [];
     stubApi({
-      'GET /modules': () => ({ modules: [] }),
+      'GET /modules': () => ({ modules: [], widgets: [] }),
       'GET /notices': () => ({ notices: [] }),
       'POST /notices': () => {
         sent.push('test');
@@ -59,7 +59,7 @@ describe('NoticesAdmin', () => {
     let deletes = 0;
     let up = [garage];
     stubApi({
-      'GET /modules': () => ({ modules: [] }),
+      'GET /modules': () => ({ modules: [], widgets: [] }),
       'GET /notices': () => ({ notices: up }),
       'DELETE /notices/{id}': () => {
         deletes += 1;
@@ -87,7 +87,7 @@ describe('NoticesAdmin', () => {
     [422, 'That notice cannot be raised.'],
   ])('says why a test is refused with %i, and offers it again', async (status, sentence) => {
     stubApi({
-      'GET /modules': () => ({ modules: [] }),
+      'GET /modules': () => ({ modules: [], widgets: [] }),
       'GET /notices': () => ({ notices: [] }),
       'POST /notices': () => refuse(status, sentence),
     });
@@ -103,7 +103,7 @@ describe('NoticesAdmin', () => {
     [422, 'That notice cannot be taken down.'],
   ])('says why a take down is refused with %i, and keeps the notice', async (status, sentence) => {
     stubApi({
-      'GET /modules': () => ({ modules: [] }),
+      'GET /modules': () => ({ modules: [], widgets: [] }),
       'GET /notices': () => ({ notices: [garage] }),
       'DELETE /notices/{id}': () => refuse(status, sentence),
     });

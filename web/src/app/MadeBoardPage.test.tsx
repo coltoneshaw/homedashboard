@@ -35,7 +35,7 @@ describe('a board a parent made', () => {
     stubApi({
       'GET /session': () => parentSession,
       'GET /made-boards': () => ({ boards: [made('Garage')] }),
-      'GET /modules': () => ({ modules: [] }),
+      'GET /modules': () => ({ modules: [], widgets: [] }),
     });
     open(at);
     expect(await screen.findByRole('heading', { name: 'Page not found' })).toBeInTheDocument();
@@ -46,7 +46,7 @@ describe('a board a parent made', () => {
       'GET /session': () => who,
       'GET /made-boards': () => ({ boards: [made('Garage')] }),
       'GET /boards/{key}': () => board({ key: 'garage' }),
-      'GET /modules': () => ({ modules: [] }),
+      'GET /modules': () => ({ modules: [], widgets: [] }),
     });
     stubApi(answers(kidSession));
     const kid = open('/boards/garage');
@@ -66,7 +66,7 @@ describe('a board a parent made', () => {
       'GET /session': () => parentSession,
       'GET /made-boards': () => ({ boards: [made('Garage')] }),
       'GET /boards/{key}': () => board({ key: 'garage' }),
-      'GET /modules': () => ({ modules: [] }),
+      'GET /modules': () => ({ modules: [], widgets: [] }),
       'PUT /made-boards/{key}': ({ body }) => {
         seen.push(`rename ${body.name}`);
         return made(body.name);
@@ -102,7 +102,7 @@ describe('a board a parent made', () => {
       'GET /session': () => parentSession,
       'GET /made-boards': () => ({ boards: [made('Garage')] }),
       'GET /boards/{key}': () => board({ key: 'garage' }),
-      'GET /modules': () => ({ modules: [] }),
+      'GET /modules': () => ({ modules: [], widgets: [] }),
       'PUT /made-boards/{key}': () => refuse(403, 'Only a parent renames a board'),
       'DELETE /made-boards/{key}': () => refuse(403, 'Only a parent removes a board'),
     });
@@ -124,7 +124,7 @@ describe('a board a parent made', () => {
         'GET /session': () => parentSession,
         'GET /made-boards': () => ({ boards }),
         'GET /boards/{key}': () => board({ key: 'garage' }),
-        'GET /modules': () => ({ modules: [] }),
+        'GET /modules': () => ({ modules: [], widgets: [] }),
       });
       return { client: open('/boards/garage').client };
     })();
