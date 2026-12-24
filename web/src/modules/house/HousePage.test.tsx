@@ -6,7 +6,28 @@ import { house, houseDoor, houseLight, houseScene, houseSpeaker } from '@/test/w
 import type { House } from '@/lib/wire';
 import type { Stubs } from '@/test/stubApi';
 import { HousePage } from './HousePage';
+import {
+  AroundTile,
+  CamerasTile,
+  LightsSheet,
+  LightsTile,
+  ScenesTile,
+  SpeakersTile,
+} from './HouseTiles';
 import { houseModule } from './module';
+
+type Who = 'parent' | 'kid' | 'wall';
+
+/**
+An answer the test holds back until it says so.
+*/
+function deferred<Value>() {
+  const held: { resolve?: (value: Value) => void } = {};
+  const promise = new Promise<Value>((done) => {
+    held.resolve = done;
+  });
+  return { promise, held };
+}
 
 function drawWith(api: Stubs = {}) {
   return renderModule(houseModule, {
@@ -108,7 +129,7 @@ describe('HousePage', () => {
     });
   });
 
-  it('takes the answer as the house: a light is on only when the server says so', async () => {
+  it('draws a light as on only once the server says so', async () => {
     let isOn = false;
     drawWith({
       'GET /house': () => house({ lights: [houseLight({ isOn })] }),
@@ -127,15 +148,11 @@ describe('HousePage', () => {
 
   it('holds a tile controls while a change is on its way, so a second tap sends nothing', async () => {
     let calls = 0;
+    const slow = deferred<House>();
     drawWith({
       'POST /house/scenes/{id}/run': () => {
         calls += 1;
-        // Held back a moment, as a house that is slow to answer.
-        return new Promise<House>((resolve) => {
-          setTimeout(() => {
-            resolve(house());
-          }, 150);
-        });
+        return slow.promise;
       },
     });
     const scene = await screen.findByRole('button', { name: 'Movie night' });
@@ -145,6 +162,7 @@ describe('HousePage', () => {
     });
     await userEvent.click(screen.getByRole('button', { name: 'Movie night' }));
     expect(calls).toBe(1);
+    slow.held.resolve?.(house());
     await waitFor(() => {
       expect(screen.getByRole('button', { name: 'Movie night' })).toBeEnabled();
     });
@@ -281,5 +299,225 @@ describe('HousePage', () => {
     // The dock adds up the house's own, and a module nobody has says nothing.
     expect(screen.getByRole('link', { name: /House/ })).toHaveTextContent('3 to look at');
     expect(screen.queryByText(/9 to/)).not.toBeInTheDocument();
+  });
+});
+
+const isShown = (text: string) =>
+  screen.queryByText(text) !== null || screen.queryByRole('switch', { name: text }) !== null;
+
+/**
+A house with no part shown: every list empty, nothing around it.
+*/
+function emptied(isMoreForParents: boolean): House {
+  const { laundry: _laundry, bins: _bins, ...rest } = house();
+  return {
+    ...rest,
+    lights: [],
+    scenes: [],
+    speakers: [],
+    cameras: [],
+    signals: { doors: [], lightsLeftOn: 0 },
+    isMoreForParents,
+  };
+}
+
+function openLights(answer: () => House | Response | Promise<House>) {
+  stubApi({ 'GET /house': answer });
+  renderUi(<LightsSheet subject="all" onClose={() => undefined} />, { route: '/house' });
+}
+
+/**
+The server's side of the door: a parent signed in by PIN needs none; anyone
+else is told `parent_needed` until the write carries a parent's PIN.
+*/
+function serveDoor(who: Who) {
+  const sent: (string | null)[] = [];
+  let isUnlocked = false;
+  renderModule(houseModule, {
+    at: '/house',
+    who,
+    api: {
+      'GET /house': () => (isUnlocked ? unlocked() : locked()),
+      'PUT /house/doors/{id}': ({ headers }) => {
+        const pin = headers.get('X-Parent-Pin');
+        sent.push(pin);
+        if (pin === null && who !== 'parent') {
+          return refuse(403, 'This needs a parent.', { type: 'parent_needed' });
+        }
+        if (pin !== null && pin !== PIN) return refuse(403, 'That PIN is not right.');
+        isUnlocked = true;
+        return unlocked();
+      },
+    },
+  });
+  return sent;
+}
+
+describe('what a reader is not shown', () => {
+  const parts = {
+    lights: (shown: House): House => ({ ...shown, lights: [] }),
+    scenes: (shown: House): House => ({ ...shown, scenes: [] }),
+    speakers: (shown: House): House => ({ ...shown, speakers: [] }),
+    cameras: (shown: House): House => ({ ...shown, cameras: [] }),
+    doors: (shown: House): House => ({ ...shown, signals: { ...shown.signals, doors: [] } }),
+    garage: (shown: House): House => {
+      const { garage: _garage, ...rest } = shown.signals;
+      return { ...shown, signals: rest };
+    },
+    thermostat: (shown: House): House => {
+      const { thermostat: _thermostat, ...rest } = shown.signals;
+      return { ...shown, signals: rest };
+    },
+    laundry: (shown: House): House => {
+      const { laundry: _laundry, ...rest } = shown;
+      return rest;
+    },
+    bins: (shown: House): House => {
+      const { bins: _bins, ...rest } = shown;
+      return rest;
+    },
+  };
+  const absent = [
+    { part: 'lights', gone: 'Kitchen lights' },
+    { part: 'scenes', gone: 'Movie night' },
+    { part: 'speakers', gone: 'Jingle Bell Rock' },
+    { part: 'cameras', gone: 'Driveway' },
+    { part: 'doors', gone: 'Front door' },
+    { part: 'garage', gone: 'Garage' },
+    { part: 'thermostat', gone: '67° inside' },
+    { part: 'laundry', gone: 'Washer' },
+    { part: 'bins', gone: 'Bins day' },
+  ] as const;
+
+  it.each(absent)('draws nothing of the $part, and the rest as it was', async ({ part, gone }) => {
+    draw(() => parts[part](house()));
+    await waitFor(() => {
+      expect(screen.queryAllByText('Loading')).toHaveLength(0);
+    });
+    expect(isShown(gone)).toBe(false);
+    const others = absent.filter((each) => each.part !== part);
+    for (const other of others) {
+      expect(isShown(other.gone), `${other.part} is still drawn`).toBe(true);
+    }
+  });
+
+  it('says a tile has nothing, in words, when the house has nothing for it', async () => {
+    draw(() => emptied(false));
+    for (const title of [
+      'No lights',
+      'No scenes',
+      'No speakers',
+      'No cameras',
+      'Nothing to show',
+    ]) {
+      expect(await screen.findByText(title)).toBeVisible();
+    }
+  });
+
+  it.each([
+    { name: 'Lights', Tile: LightsTile, empty: 'No lights' },
+    { name: 'Scenes', Tile: ScenesTile, empty: 'No scenes' },
+    { name: 'Speakers', Tile: SpeakersTile, empty: 'No speakers' },
+    { name: 'Cameras', Tile: CamerasTile, empty: 'No cameras' },
+    { name: 'Around the house', Tile: AroundTile, empty: 'Nothing to show' },
+  ])(
+    '$name: a tile left empty for this reader says there is more for the parents',
+    async ({ Tile, empty }) => {
+      stubApi({ 'GET /house': () => emptied(true) });
+      renderUi(<Tile />, { route: '/house' });
+      expect(await screen.findByText(/More for parents/)).toBeVisible();
+      expect(screen.queryByText(empty)).toBeNull();
+    },
+  );
+});
+
+describe('a read that fails', () => {
+  it('says nothing about the house from an older read above the error', async () => {
+    let reads = 0;
+    drawWith({
+      'GET /house': () => {
+        reads += 1;
+        return reads === 1 ? house() : refuse(500, 'The server failed.');
+      },
+      'PUT /house/rooms/{id}/lights': () => refuse(409, 'Home Assistant did not answer.'),
+    });
+    expect(await screen.findByText('All good')).toBeVisible();
+    await userEvent.click(await screen.findByRole('switch', { name: 'Kitchen lights' }));
+    await waitFor(() => {
+      expect(reads).toBeGreaterThan(1);
+    });
+    await waitFor(() => {
+      expect(screen.queryByText('All good')).toBeNull();
+    });
+    expect(screen.queryByText('1 of 3 on')).toBeNull();
+  });
+});
+
+describe('the lights sheet', () => {
+  it('says it is not connected, and never "0 of 0 on"', async () => {
+    openLights(() => house({ isConnected: false, lights: [] }));
+    expect(await screen.findByText('Home Assistant is not connected')).toBeVisible();
+    expect(screen.queryByText(/of \d+ on/)).toBeNull();
+  });
+
+  it('waits and says nothing of the count while the house loads', () => {
+    openLights(() => new Promise<House>(() => undefined));
+    expect(screen.getByRole('dialog', { name: /Lights/ })).toBeVisible();
+    expect(screen.queryByText(/of \d+ on/)).toBeNull();
+  });
+
+  it('shows the error when the house cannot be read', async () => {
+    openLights(() => refuse(500, 'The server failed.'));
+    expect(await screen.findByRole('alert')).toBeVisible();
+  });
+});
+
+const PIN = '1234';
+const locked = () => house();
+const unlocked = () =>
+  house({ signals: { ...house().signals, doors: [houseDoor({ isLocked: false })] } });
+async function tap(pin: string) {
+  const pad = within(await screen.findByRole('dialog', { name: "Parent's PIN" }));
+  for (const digit of pin) await userEvent.click(pad.getByRole('button', { name: digit }));
+}
+
+describe("a change that needs a parent's PIN", () => {
+  it('asks a parent signed in by PIN for nothing', async () => {
+    const sent = serveDoor('parent');
+    await userEvent.click(await screen.findByRole('button', { name: 'Unlock Front door' }));
+    expect(await screen.findByText('Unlocked')).toBeVisible();
+    expect(sent).toEqual([null]);
+  });
+
+  it.each(['kid', 'wall'] as const)(
+    'on %s: asks for the PIN, sends the write again with it, and draws the server answer',
+    async (who) => {
+      const sent = serveDoor(who);
+      await userEvent.click(await screen.findByRole('button', { name: 'Unlock Front door' }));
+      await tap(PIN);
+      expect(await screen.findByText('Unlocked')).toBeVisible();
+      expect(sent).toEqual([null, PIN]);
+    },
+  );
+
+  it('leaves the door as the server said when nobody taps a PIN', async () => {
+    const sent = serveDoor('wall');
+    await userEvent.click(await screen.findByRole('button', { name: 'Unlock Front door' }));
+    await screen.findByRole('dialog', { name: "Parent's PIN" });
+    await userEvent.keyboard('{Escape}');
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog', { name: "Parent's PIN" })).toBeNull();
+    });
+    expect(screen.getByText('Locked')).toBeVisible();
+    expect(sent).toEqual([null]);
+  });
+
+  it("shows the server's sentence for a wrong PIN, and the door stays locked", async () => {
+    serveDoor('wall');
+    await userEvent.click(await screen.findByRole('button', { name: 'Unlock Front door' }));
+    await tap('9999');
+    const said = await screen.findAllByText('That PIN is not right.');
+    expect(said.length).toBeGreaterThan(0);
+    expect(screen.getByText('Locked')).toBeVisible();
   });
 });

@@ -1,7 +1,7 @@
 import { Group, SimpleGrid, Stack, Switch } from '@mantine/core';
 import {
-  IconCarGarage,
   IconBulb,
+  IconCarGarage,
   IconLock,
   IconLockOpen,
   IconMinus,
@@ -14,17 +14,30 @@ import {
   IconWind,
 } from '@tabler/icons-react';
 import type { ReactNode } from 'react';
-import type { UseQueryResult } from '@tanstack/react-query';
 import { MoreForParentsLine, useOpenSheet, WidgetTile } from '@/shared/board';
 import type { SheetProperties } from '@/shared/board';
-import { Button, Callout, Icon, IconButton, Panel, Sheet, Text, Title } from '@/shared/ds';
+import {
+  Button,
+  Callout,
+  Icon,
+  IconButton,
+  Notice,
+  Panel,
+  Sheet,
+  Text,
+  Tile,
+  Title,
+} from '@/shared/ds';
+import { QueryState } from '@/shared/ui/QueryState';
 import type { House } from '@/lib/wire';
 import { NeedsPin } from './NeedsPin';
+import { previewActions, previewHouse } from './previewHouse';
 import { RoomSwitch } from './RoomSwitch';
 import { SignalRow } from './SignalRow';
 import { SpeakerRow } from './SpeakerRow';
 import { useHouse } from './useHouse';
 import { useHouseActions } from './useHouseActions';
+import type { HouseActions } from './useHouseActions';
 import { roomsOf } from './rooms';
 
 /**
@@ -34,39 +47,79 @@ const LIGHTS = 'house.lights';
 
 const evenRows = { gridAutoRows: '1fr' } as const;
 
+const NOT_CONNECTED = {
+  title: 'Home Assistant is not connected',
+  detail: 'A parent connects it in Admin.',
+} as const;
+
 interface HouseTileProperties {
   label: string;
-  hint?: (house: House) => string;
+  /**
+  What the tile says about itself, worked out from the house. Left out, or
+  undefined, nothing is said.
+  */
+  hint: (house: House) => string | undefined;
   onOpen?: () => void;
+  /**
+  True when the house has nothing for this tile to draw. A reader who is
+  not shown a part gets an empty list for it, and a line that says there is
+  more, so the tile is only empty when that line is not needed either.
+  */
+  isEmpty: (house: House) => boolean;
+  emptyTitle: string;
   children: (house: House) => ReactNode;
 }
 
 /**
 A House tile: the one read of the house, drawn when Home Assistant is
-connected, and the notice that says it is not when it is not.
+connected, and the notice that says it is not when it is not. What the tile
+says about itself comes only from a read that worked.
 */
-function HouseTile({ label, hint, onOpen, children }: HouseTileProperties) {
-  const query: UseQueryResult<House> = useHouse();
+function HouseTile({ label, hint, onOpen, isEmpty, emptyTitle, children }: HouseTileProperties) {
+  const query = useHouse();
   const frame = { label, ...(onOpen && { onOpen }) };
   if (query.data && !query.data.isConnected) {
-    return (
-      <WidgetTile
-        {...frame}
-        notConnected={{
-          title: 'Home Assistant is not connected',
-          detail: 'A parent connects it in Admin.',
-        }}
-      />
-    );
+    return <WidgetTile {...frame} notConnected={NOT_CONNECTED} />;
   }
+  const said = query.isError || !query.data ? undefined : hint(query.data);
   return (
     <WidgetTile
       {...frame}
-      {...(hint && query.data ? { hint: hint(query.data) } : {})}
+      {...(said && { hint: said })}
       query={query}
+      isEmpty={(house) => isEmpty(house) && !house.isMoreForParents}
+      emptyTitle={emptyTitle}
     >
-      {children}
+      {(house) => (
+        <Stack gap="sm" flex={1}>
+          {children(house)}
+          <MoreForParentsLine isMore={house.isMoreForParents} />
+        </Stack>
+      )}
     </WidgetTile>
+  );
+}
+
+/**
+What the gallery draws for a tile: its body on a made-up house, asking the
+server for nothing and changing nothing.
+*/
+function PreviewTile({
+  label,
+  hint,
+  children,
+}: {
+  label: string;
+  hint: (house: House) => string | undefined;
+  children: (house: House, actions: HouseActions) => ReactNode;
+}) {
+  const said = hint(previewHouse);
+  return (
+    <Tile label={label} {...(said && { hint: said })}>
+      <Stack gap="sm" flex={1}>
+        {children(previewHouse, previewActions)}
+      </Stack>
+    </Tile>
   );
 }
 
@@ -75,6 +128,36 @@ The server's sentence when a change did not take.
 */
 function Refusal({ sentence }: { sentence: string | undefined }) {
   return sentence ? <Callout kind="error" title={sentence} /> : null;
+}
+
+function lightsHint(house: House) {
+  const on = house.lights.filter((light) => light.isOn).length;
+  return house.lights.length === 0
+    ? undefined
+    : `${String(on)} of ${String(house.lights.length)} on`;
+}
+
+function LightsBody({ house, actions }: { house: House; actions: HouseActions }) {
+  return (
+    <>
+      <Refusal sentence={actions.refusal} />
+      <SimpleGrid cols={{ base: 1, xs: 2 }} spacing="sm" flex={1} style={evenRows}>
+        {roomsOf(house.lights).map((room) => (
+          <RoomSwitch
+            key={room.id}
+            name={room.name}
+            on={room.lights.filter((light) => light.isOn).length}
+            total={room.lights.length}
+            needsPin={room.lights.some((light) => light.needsPin)}
+            isBusy={actions.isBusy}
+            onChange={(isOn) => {
+              actions.setRoom(room.id, isOn);
+            }}
+          />
+        ))}
+      </SimpleGrid>
+    </>
+  );
 }
 
 /**
@@ -86,34 +169,52 @@ export function LightsTile() {
   return (
     <HouseTile
       label="Lights"
-      hint={(house) =>
-        `${String(house.lights.filter((light) => light.isOn).length)} of ${String(house.lights.length)} on`
-      }
+      hint={lightsHint}
+      isEmpty={(house) => house.lights.length === 0}
+      emptyTitle="No lights"
       onOpen={() => {
         open(LIGHTS);
       }}
     >
-      {(house) => (
-        <Stack gap="sm" flex={1}>
-          <Refusal sentence={actions.refusal} />
-          <SimpleGrid cols={{ base: 1, xs: 2 }} spacing="sm" flex={1} style={evenRows}>
-            {roomsOf(house.lights).map((room) => (
-              <RoomSwitch
-                key={room.id}
-                name={room.name}
-                on={room.lights.filter((light) => light.isOn).length}
-                total={room.lights.length}
-                needsPin={room.lights.some((light) => light.needsPin)}
-                isBusy={actions.isBusy}
-                onChange={(isOn) => {
-                  actions.setRoom(room.id, isOn);
-                }}
-              />
-            ))}
-          </SimpleGrid>
-        </Stack>
-      )}
+      {(house) => <LightsBody house={house} actions={actions} />}
     </HouseTile>
+  );
+}
+
+export function LightsPreview() {
+  return (
+    <PreviewTile label="Lights" hint={lightsHint}>
+      {(house, actions) => <LightsBody house={house} actions={actions} />}
+    </PreviewTile>
+  );
+}
+
+const scenesHint = () => undefined;
+
+function ScenesBody({ house, actions }: { house: House; actions: HouseActions }) {
+  return (
+    <>
+      <Refusal sentence={actions.refusal} />
+      <SimpleGrid cols={{ base: 1, xs: 2 }} spacing="sm" flex={1} style={evenRows}>
+        {house.scenes.map((scene) => (
+          <Button
+            key={scene.id}
+            size="lg"
+            h="100%"
+            mih="4em"
+            kind="quiet"
+            disabled={actions.isBusy}
+            leftSection={<Icon of={IconPlayerPlay} size="xl" />}
+            {...(scene.needsPin && { rightSection: <NeedsPin /> })}
+            onClick={() => {
+              actions.runScene(scene.id);
+            }}
+          >
+            {scene.name}
+          </Button>
+        ))}
+      </SimpleGrid>
+    </>
   );
 }
 
@@ -123,32 +224,49 @@ Scenes: one tap sets the house the way Home Assistant says the scene does.
 export function ScenesTile() {
   const actions = useHouseActions();
   return (
-    <HouseTile label="Scenes" hint={() => 'One tap sets the house'}>
-      {(house) => (
-        <Stack gap="sm" flex={1}>
-          <Refusal sentence={actions.refusal} />
-          <SimpleGrid cols={{ base: 1, xs: 2 }} spacing="sm" flex={1} style={evenRows}>
-            {house.scenes.map((scene) => (
-              <Button
-                key={scene.id}
-                size="lg"
-                h="100%"
-                mih="4em"
-                kind="quiet"
-                disabled={actions.isBusy}
-                leftSection={<Icon of={IconPlayerPlay} size="xl" />}
-                {...(scene.needsPin ? { rightSection: <NeedsPin /> } : {})}
-                onClick={() => {
-                  actions.runScene(scene.id);
-                }}
-              >
-                {scene.name}
-              </Button>
-            ))}
-          </SimpleGrid>
-        </Stack>
-      )}
+    <HouseTile
+      label="Scenes"
+      hint={scenesHint}
+      isEmpty={(house) => house.scenes.length === 0}
+      emptyTitle="No scenes"
+    >
+      {(house) => <ScenesBody house={house} actions={actions} />}
     </HouseTile>
+  );
+}
+
+export function ScenesPreview() {
+  return (
+    <PreviewTile label="Scenes" hint={scenesHint}>
+      {(house, actions) => <ScenesBody house={house} actions={actions} />}
+    </PreviewTile>
+  );
+}
+
+function speakersHint(house: House) {
+  if (house.speakers.length === 0) return undefined;
+  const playing = house.speakers.filter((speaker) => speaker.isPlaying).length;
+  return playing === 0 ? 'All quiet' : `${String(playing)} playing`;
+}
+
+function SpeakersBody({ house, actions }: { house: House; actions: HouseActions }) {
+  return (
+    <>
+      <Refusal sentence={actions.refusal} />
+      {house.speakers.map((speaker) => (
+        <SpeakerRow
+          key={speaker.id}
+          speaker={speaker}
+          isBusy={actions.isBusy}
+          onToggle={() => {
+            actions.changeSpeaker(speaker.id, { isPlaying: !speaker.isPlaying });
+          }}
+          onVolume={(volume) => {
+            actions.changeSpeaker(speaker.id, { volume });
+          }}
+        />
+      ))}
+    </>
   );
 }
 
@@ -160,30 +278,39 @@ export function SpeakersTile() {
   return (
     <HouseTile
       label="Speakers"
-      hint={(house) => {
-        const playing = house.speakers.filter((speaker) => speaker.isPlaying).length;
-        return playing === 0 ? 'All quiet' : `${String(playing)} playing`;
-      }}
+      hint={speakersHint}
+      isEmpty={(house) => house.speakers.length === 0}
+      emptyTitle="No speakers"
     >
-      {(house) => (
-        <Stack gap="sm" flex={1}>
-          <Refusal sentence={actions.refusal} />
-          {house.speakers.map((speaker) => (
-            <SpeakerRow
-              key={speaker.id}
-              speaker={speaker}
-              isBusy={actions.isBusy}
-              onToggle={() => {
-                actions.changeSpeaker(speaker.id, { isPlaying: !speaker.isPlaying });
-              }}
-              onVolume={(volume) => {
-                actions.changeSpeaker(speaker.id, { volume });
-              }}
-            />
-          ))}
-        </Stack>
-      )}
+      {(house) => <SpeakersBody house={house} actions={actions} />}
     </HouseTile>
+  );
+}
+
+export function SpeakersPreview() {
+  return (
+    <PreviewTile label="Speakers" hint={speakersHint}>
+      {(house, actions) => <SpeakersBody house={house} actions={actions} />}
+    </PreviewTile>
+  );
+}
+
+const camerasHint = (house: House) => (house.cameras.length > 0 ? 'No pictures yet' : undefined);
+
+function CamerasBody({ house }: { house: House }) {
+  return (
+    <>
+      <SimpleGrid cols={2} spacing="sm" flex={1} style={evenRows}>
+        {house.cameras.map((camera) => (
+          <Panel key={camera.id} kind="contrast" p="sm" mih={0}>
+            <Stack gap="xs" h="100%" align="center" justify="center">
+              <Icon of={IconVideoOff} size="xl" />
+              <Text kind="strong">{camera.name}</Text>
+            </Stack>
+          </Panel>
+        ))}
+      </SimpleGrid>
+    </>
   );
 }
 
@@ -192,20 +319,22 @@ The cameras by name: no picture ever leaves the server.
 */
 export function CamerasTile() {
   return (
-    <HouseTile label="Cameras" hint={() => 'No pictures yet'}>
-      {(house) => (
-        <SimpleGrid cols={2} spacing="sm" flex={1} style={evenRows}>
-          {house.cameras.map((camera) => (
-            <Panel key={camera.id} kind="contrast" p="sm" mih={0}>
-              <Stack gap="xs" h="100%" align="center" justify="center">
-                <Icon of={IconVideoOff} size="xl" />
-                <Text kind="strong">{camera.name}</Text>
-              </Stack>
-            </Panel>
-          ))}
-        </SimpleGrid>
-      )}
+    <HouseTile
+      label="Cameras"
+      hint={camerasHint}
+      isEmpty={(house) => house.cameras.length === 0}
+      emptyTitle="No cameras"
+    >
+      {(house) => <CamerasBody house={house} />}
     </HouseTile>
+  );
+}
+
+export function CamerasPreview() {
+  return (
+    <PreviewTile label="Cameras" hint={camerasHint}>
+      {(house) => <CamerasBody house={house} />}
+    </PreviewTile>
   );
 }
 
@@ -223,12 +352,141 @@ function needLook(house: House): number {
   ].filter(Boolean).length;
 }
 
+function isNothingAround(house: House): boolean {
+  const { doors, garage, thermostat, lightsLeftOn } = house.signals;
+  return (
+    doors.length === 0 &&
+    !garage &&
+    !thermostat &&
+    lightsLeftOn === 0 &&
+    !house.laundry &&
+    !house.bins
+  );
+}
+
+function aroundHint(house: House): string | undefined {
+  if (isNothingAround(house)) return undefined;
+  const count = needLook(house);
+  return count === 0 ? 'All good' : `${String(count)} need a look`;
+}
+
 /**
 What the dryer says: empty, or running with the minutes the server knows.
 */
 function dryerStatus({ isDryerRunning, minutesLeft }: NonNullable<House['laundry']>): string {
   if (!isDryerRunning) return 'Empty';
   return minutesLeft === undefined ? 'Running' : `Running. ${String(minutesLeft)} minutes left`;
+}
+
+function AroundBody({ house, actions }: { house: House; actions: HouseActions }) {
+  const { doors, garage, thermostat, lightsLeftOn } = house.signals;
+  const { laundry, bins } = house;
+  return (
+    <>
+      <Refusal sentence={actions.refusal} />
+      {doors.map((door) => (
+        <SignalRow
+          key={door.id}
+          icon={<Icon of={door.isLocked ? IconLock : IconLockOpen} size="xl" />}
+          title={door.name}
+          mark={door.needsPin ? <NeedsPin /> : undefined}
+          status={door.isLocked ? 'Locked' : 'Unlocked'}
+          isUrgent={!door.isLocked}
+          action={
+            <Button
+              kind="quiet"
+              disabled={actions.isBusy}
+              aria-label={`${door.isLocked ? 'Unlock' : 'Lock'} ${door.name}`}
+              onClick={() => {
+                actions.setDoor(door.id, !door.isLocked);
+              }}
+            >
+              {door.isLocked ? 'Unlock' : 'Lock'}
+            </Button>
+          }
+        />
+      ))}
+      {garage ? (
+        <SignalRow
+          icon={<Icon of={IconCarGarage} size="xl" />}
+          title="Garage"
+          mark={garage.needsPin ? <NeedsPin /> : undefined}
+          status={garage.isOpen ? 'Open' : 'Closed'}
+          isUrgent={garage.isOpen}
+          action={
+            <Button
+              kind="quiet"
+              disabled={actions.isBusy}
+              aria-label={garage.isOpen ? 'Close the garage' : 'Open the garage'}
+              onClick={() => {
+                actions.setGarage(!garage.isOpen);
+              }}
+            >
+              {garage.isOpen ? 'Close' : 'Open'}
+            </Button>
+          }
+        />
+      ) : null}
+      {lightsLeftOn > 0 ? (
+        <SignalRow
+          icon={<Icon of={IconBulb} size="xl" />}
+          title="Lights left on"
+          status={`${String(lightsLeftOn)} on`}
+          isUrgent
+        />
+      ) : null}
+      {thermostat ? (
+        <SignalRow
+          icon={<Icon of={IconTemperature} size="xl" />}
+          title={`${String(thermostat.current)}° inside`}
+          mark={thermostat.needsPin ? <NeedsPin /> : undefined}
+          status={`Heating to ${String(thermostat.target)}°`}
+          action={
+            <Group gap="xs" wrap="nowrap">
+              <IconButton
+                label="Cooler"
+                icon={IconMinus}
+                disabled={actions.isBusy || thermostat.target <= thermostat.min}
+                onClick={() => {
+                  actions.setHeat(thermostat.target - 1);
+                }}
+              />
+              <IconButton
+                label="Warmer"
+                icon={IconPlus}
+                disabled={actions.isBusy || thermostat.target >= thermostat.max}
+                onClick={() => {
+                  actions.setHeat(thermostat.target + 1);
+                }}
+              />
+            </Group>
+          }
+        />
+      ) : null}
+      {laundry ? (
+        <>
+          <SignalRow
+            icon={<Icon of={IconWashMachine} size="xl" />}
+            title="Washer"
+            status={laundry.isWasherWaiting ? 'Finished. Waiting to be emptied' : 'Empty'}
+            isUrgent={laundry.isWasherWaiting}
+          />
+          <SignalRow
+            icon={<Icon of={IconWind} size="xl" />}
+            title="Dryer"
+            status={dryerStatus(laundry)}
+          />
+        </>
+      ) : null}
+      {bins ? (
+        <SignalRow
+          icon={<Icon of={IconTrash} size="xl" />}
+          title="Bins day"
+          status={bins.areOut ? 'Out at the curb' : 'Not out'}
+        />
+      ) : null}
+    </>
+  );
 }
 
 /**
@@ -240,123 +498,20 @@ export function AroundTile() {
   return (
     <HouseTile
       label="Around the house"
-      hint={(house) => {
-        const count = needLook(house);
-        return count === 0 ? 'All good' : `${String(count)} need a look`;
-      }}
+      hint={aroundHint}
+      isEmpty={isNothingAround}
+      emptyTitle="Nothing to show"
     >
-      {(house) => {
-        const { doors, garage, thermostat, lightsLeftOn } = house.signals;
-        const { laundry, bins } = house;
-        return (
-          <Stack gap="sm" flex={1}>
-            <Refusal sentence={actions.refusal} />
-            {doors.map((door) => (
-              <SignalRow
-                key={door.id}
-                icon={<Icon of={door.isLocked ? IconLock : IconLockOpen} size="xl" />}
-                title={door.name}
-                mark={door.needsPin ? <NeedsPin /> : undefined}
-                status={door.isLocked ? 'Locked' : 'Unlocked'}
-                isUrgent={!door.isLocked}
-                action={
-                  <Button
-                    kind="quiet"
-                    disabled={actions.isBusy}
-                    aria-label={`${door.isLocked ? 'Unlock' : 'Lock'} ${door.name}`}
-                    onClick={() => {
-                      actions.setDoor(door.id, !door.isLocked);
-                    }}
-                  >
-                    {door.isLocked ? 'Unlock' : 'Lock'}
-                  </Button>
-                }
-              />
-            ))}
-            {garage ? (
-              <SignalRow
-                icon={<Icon of={IconCarGarage} size="xl" />}
-                title="Garage"
-                mark={garage.needsPin ? <NeedsPin /> : undefined}
-                status={garage.isOpen ? 'Open' : 'Closed'}
-                isUrgent={garage.isOpen}
-                action={
-                  <Button
-                    kind="quiet"
-                    disabled={actions.isBusy}
-                    aria-label={garage.isOpen ? 'Close the garage' : 'Open the garage'}
-                    onClick={() => {
-                      actions.setGarage(!garage.isOpen);
-                    }}
-                  >
-                    {garage.isOpen ? 'Close' : 'Open'}
-                  </Button>
-                }
-              />
-            ) : null}
-            {lightsLeftOn > 0 ? (
-              <SignalRow
-                icon={<Icon of={IconBulb} size="xl" />}
-                title="Lights left on"
-                status={`${String(lightsLeftOn)} on`}
-                isUrgent
-              />
-            ) : null}
-            {thermostat ? (
-              <SignalRow
-                icon={<Icon of={IconTemperature} size="xl" />}
-                title={`${String(thermostat.current)}° inside`}
-                mark={thermostat.needsPin ? <NeedsPin /> : undefined}
-                status={`Heating to ${String(thermostat.target)}°`}
-                action={
-                  <Group gap="xs" wrap="nowrap">
-                    <IconButton
-                      label="Cooler"
-                      icon={IconMinus}
-                      disabled={actions.isBusy || thermostat.target <= thermostat.min}
-                      onClick={() => {
-                        actions.setHeat(thermostat.target - 1);
-                      }}
-                    />
-                    <IconButton
-                      label="Warmer"
-                      icon={IconPlus}
-                      disabled={actions.isBusy || thermostat.target >= thermostat.max}
-                      onClick={() => {
-                        actions.setHeat(thermostat.target + 1);
-                      }}
-                    />
-                  </Group>
-                }
-              />
-            ) : null}
-            {laundry ? (
-              <>
-                <SignalRow
-                  icon={<Icon of={IconWashMachine} size="xl" />}
-                  title="Washer"
-                  status={laundry.isWasherWaiting ? 'Finished. Waiting to be emptied' : 'Empty'}
-                  isUrgent={laundry.isWasherWaiting}
-                />
-                <SignalRow
-                  icon={<Icon of={IconWind} size="xl" />}
-                  title="Dryer"
-                  status={dryerStatus(laundry)}
-                />
-              </>
-            ) : null}
-            {bins ? (
-              <SignalRow
-                icon={<Icon of={IconTrash} size="xl" />}
-                title="Bins day"
-                status={bins.areOut ? 'Out at the curb' : 'Not out'}
-              />
-            ) : null}
-            <MoreForParentsLine isMore={house.isMoreForParents} />
-          </Stack>
-        );
-      }}
+      {(house) => <AroundBody house={house} actions={actions} />}
     </HouseTile>
+  );
+}
+
+export function AroundPreview() {
+  return (
+    <PreviewTile label="Around the house" hint={aroundHint}>
+      {(house, actions) => <AroundBody house={house} actions={actions} />}
+    </PreviewTile>
   );
 }
 
@@ -366,42 +521,54 @@ Every light in the house, room by room, full screen.
 export function LightsSheet({ subject, onClose }: SheetProperties) {
   const house = useHouse();
   const actions = useHouseActions();
-  const lights = house.data?.lights ?? [];
+  const lights = house.data?.isConnected === true ? house.data.lights : [];
   return (
     <Sheet
       isOpen={subject !== undefined}
       onClose={onClose}
       title="Lights"
-      aside={`${String(lights.filter((light) => light.isOn).length)} of ${String(lights.length)} on`}
+      {...(house.isSuccess &&
+        lights.length > 0 && {
+          aside: `${String(lights.filter((light) => light.isOn).length)} of ${String(lights.length)} on`,
+        })}
     >
-      <Stack gap="md">
-        <Refusal sentence={actions.refusal} />
-        <SimpleGrid cols={{ base: 1, xs: 2, lg: 4 }} spacing="md">
-          {roomsOf(lights).map((room) => (
-            <Panel key={room.id} p="lg">
-              <Stack gap="lg">
-                <Title order={3}>{room.name}</Title>
-                {room.lights.map((light) => (
-                  <Group key={light.id} gap="sm" wrap="nowrap">
-                    <Switch
-                      size="xl"
-                      color="sun"
-                      label={light.name}
-                      aria-label={`${room.name}: ${light.name}`}
-                      checked={light.isOn}
-                      disabled={actions.isBusy}
-                      onChange={(event) => {
-                        actions.setLight(light.id, event.currentTarget.checked);
-                      }}
-                    />
-                    {light.needsPin ? <NeedsPin /> : null}
-                  </Group>
+      <QueryState query={house} errorTitle="Could not load the lights">
+        {(data) =>
+          data.isConnected ? (
+            <Stack gap="md">
+              <Refusal sentence={actions.refusal} />
+              <SimpleGrid cols={{ base: 1, xs: 2, lg: 4 }} spacing="md">
+                {roomsOf(data.lights).map((room) => (
+                  <Panel key={room.id} p="lg">
+                    <Stack gap="lg">
+                      <Title order={3}>{room.name}</Title>
+                      {room.lights.map((light) => (
+                        <Group key={light.id} gap="sm" wrap="nowrap">
+                          <Switch
+                            size="xl"
+                            color="sun"
+                            label={light.name}
+                            aria-label={`${room.name}: ${light.name}`}
+                            checked={light.isOn}
+                            disabled={actions.isBusy}
+                            onChange={(event) => {
+                              actions.setLight(light.id, event.currentTarget.checked);
+                            }}
+                          />
+                          {light.needsPin ? <NeedsPin /> : null}
+                        </Group>
+                      ))}
+                    </Stack>
+                  </Panel>
                 ))}
-              </Stack>
-            </Panel>
-          ))}
-        </SimpleGrid>
-      </Stack>
+              </SimpleGrid>
+              <MoreForParentsLine isMore={data.isMoreForParents} />
+            </Stack>
+          ) : (
+            <Notice kind="not-connected" {...NOT_CONNECTED} />
+          )
+        }
+      </QueryState>
     </Sheet>
   );
 }

@@ -98,3 +98,9 @@ export function useHouseActions() {
     },
   };
 }
+
+/**
+What the House screens take to change the house: the parts of `useHouseActions`
+a tile calls, and what it says.
+*/
+export type HouseActions = ReturnType<typeof useHouseActions>;
