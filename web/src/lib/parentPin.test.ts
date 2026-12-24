@@ -402,9 +402,12 @@ describe('a write that never asks (willAsk: false)', () => {
       return Promise.resolve(() => Promise.resolve());
     });
     const pad = padTyping('4821');
-    const error: unknown = await call('POST /chores/jobs', { body: job }, { willAsk: false }).catch(
-      (caught: unknown) => caught,
-    );
+    let error: unknown;
+    try {
+      await call('POST /chores/jobs', { body: job }, { willAsk: false });
+    } catch (error_) {
+      error = error_;
+    }
     expect(error).toBeInstanceOf(ApiError);
     expect(error).toMatchObject({ status });
     expect(sent).toBe(1);

@@ -81,11 +81,10 @@ function useMarkSeen(personId: number, page: PersonLog | undefined) {
   const seen = useLogSeen();
   const sent = useRef(false);
   // Entries are ordered by id, not time: the newest drawn is the latest `at`.
-  const newest = page?.entries.reduce<string | undefined>(
-    (latest, entry) =>
-      latest === undefined || Date.parse(entry.at) > Date.parse(latest) ? entry.at : latest,
-    undefined,
-  );
+  const newest = page?.entries
+    .map((entry) => entry.at)
+    .toSorted((a, b) => Date.parse(a) - Date.parse(b))
+    .at(-1);
   const isOwner = session?.personId === personId;
   // A locked screen would ask for a parent's PIN to take a write: do not send one.
   const isHeld = session?.isLocked === true && !session.canAdmin;

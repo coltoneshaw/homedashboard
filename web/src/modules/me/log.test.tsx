@@ -122,8 +122,7 @@ function show({
       },
       'PUT /log/seen': ({ body }) => {
         seen.push(body);
-        if (seenAnswer) return seenAnswer();
-        return { seenAt: body.upTo };
+        return seenAnswer ? seenAnswer() : { seenAt: body.upTo };
       },
     },
   });
