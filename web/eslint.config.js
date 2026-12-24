@@ -283,7 +283,7 @@ export default tseslint.config(
   // screen's own clock is in the wrong zone on a phone and plain wrong on a
   // wall. The import rule is repeated whole because a later block replaces it.
   {
-    files: ['src/modules/**/*.ts'],
+    files: ['src/modules/**/*.ts', 'src/shared/admin/**/*.ts'],
     rules: { 'no-restricted-imports': ['error', { paths: [noMutation] }] },
   },
   {
