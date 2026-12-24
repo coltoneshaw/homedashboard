@@ -1,8 +1,8 @@
-import { Group, SimpleGrid, Stack, UnstyledButton } from '@mantine/core';
-import { useMediaQuery } from '@mantine/hooks';
+import { Box, Group, SimpleGrid, Stack, UnstyledButton } from '@mantine/core';
+import { useElementSize, useMediaQuery } from '@mantine/hooks';
 import type { Film } from '@/lib/wire';
 import { useFamily, useOpenSheet } from '@/shared/board';
-import { FitList, PersonAvatar, Text, Tile } from '@/shared/ds';
+import { FIT_QUERY, FitList, PersonAvatar, Text, Tile } from '@/shared/ds';
 import { QueryState } from '@/shared/ui/QueryState';
 import { AnswerButtons } from './AnswerButtons';
 import { FilmPoster } from './FilmPoster';
@@ -29,7 +29,10 @@ export function ShelfFilm({ film }: { film: Film }) {
       }}
     >
       <Stack gap="xs">
-        <FilmPoster id={film.id} title={film.title} version={film.posterVersion} />
+        {/* On a board that fits its window the poster steps down to the shelf's height. */}
+        <Box maw="calc((var(--shelf-h, 100em) - 8em) * 2 / 3)">
+          <FilmPoster id={film.id} title={film.title} version={film.posterVersion} />
+        </Box>
         <Text kind="strong" lineClamp={2}>
           {film.title}
         </Text>
@@ -57,26 +60,40 @@ function PosterShelf({
   const query = useShelf(shelf);
   const { open } = useOpenSheet();
   const isPhone = useMediaQuery('(max-width: 36em)');
+  // On a window a board fits, the tile is as tall as its rows, not its films:
+  // the posters take their height from it, so a row of whole posters shows.
+  const isFitted = useMediaQuery(FIT_QUERY);
+  const { ref, height } = useElementSize();
   return (
     <QueryState query={query} errorTitle={`Could not load ${label.toLowerCase()}`}>
       {(films) =>
         films.length === 0 ? (
           <Text tone="quiet">{empty}</Text>
         ) : (
-          <FitList
-            label={label}
-            noun="films"
-            items={films}
-            keyOf={(film) => String(film.id)}
-            isCards
-            cardWidth={isPhone ? 'narrow' : 'poster'}
-            signature={films.map((film) => `${film.id}:${film.state}`).join(',')}
-            onMore={() => {
-              open(SHELF, shelf);
+          <Box
+            ref={ref}
+            h="100%"
+            display="flex"
+            style={{
+              flexDirection: 'column',
+              ...(isFitted && height > 0 && { '--shelf-h': `${String(height)}px` }),
             }}
           >
-            {(film) => <ShelfFilm film={film} />}
-          </FitList>
+            <FitList
+              label={label}
+              noun="films"
+              items={films}
+              keyOf={(film) => String(film.id)}
+              isCards
+              cardWidth={isPhone ? 'narrow' : 'poster'}
+              signature={`${films.map((film) => `${String(film.id)}:${film.state}`).join(',')} ${String(isFitted ? height : 0)}`}
+              onMore={() => {
+                open(SHELF, shelf);
+              }}
+            >
+              {(film) => <ShelfFilm film={film} />}
+            </FitList>
+          </Box>
         )
       }
     </QueryState>
