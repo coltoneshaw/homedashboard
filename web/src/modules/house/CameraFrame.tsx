@@ -11,7 +11,7 @@ it (a sentence arriving, a picture replacing it): the list that holds the
 cameras counts how many fit from what it drew first. Room for a name of two
 lines and a sentence of two (the whole of it is the tooltip).
 */
-const CAMERA_HEIGHT = '7rem';
+const CAMERA_HEIGHT = 'calc(var(--mantine-spacing-xl) * 5.6)';
 
 /**
 A camera with no picture: its name, and what the server said when it has one
