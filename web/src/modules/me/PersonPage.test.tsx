@@ -67,6 +67,8 @@ describe('PersonPage', () => {
     expect(await screen.findByText("Fi's stars this week")).toBeVisible();
     expect(await screen.findByText('To do')).toBeVisible();
     expect(screen.queryByRole('link', { name: 'Admin' })).not.toBeInTheDocument();
+    // The way back is the shell's dock, not a button on the page.
+    expect(screen.queryByRole('link', { name: 'Back to Today' })).not.toBeInTheDocument();
 
     await userEvent.click(screen.getByRole('link', { name: 'Switch to Jo' }));
     expect(screen.getByRole('heading', { name: "Jo's day" })).toBeVisible();

@@ -157,7 +157,7 @@ function Changes({
 }) {
   const remove = useRemoveEvent();
   const [editing, setEditing] = useState<Opening>();
-  const parent = useAskParent('change an event');
+  const parent = useAskParent();
   const [isDeleting, setIsDeleting] = useState(false);
   const drop = (isEvery: boolean) => {
     setIsDeleting(false);

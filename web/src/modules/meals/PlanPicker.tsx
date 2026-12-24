@@ -19,7 +19,7 @@ export function PlanPicker({
   onClose: () => void;
 }) {
   const recipes = useRecipes(date !== undefined);
-  const plan = usePlan(today);
+  const plan = usePlan(date ?? today);
   const set = useSetDinner();
   const clear = useClearDinner();
   const day = plan.data?.find((candidate) => candidate.date === date);

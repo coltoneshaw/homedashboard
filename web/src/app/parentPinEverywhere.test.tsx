@@ -150,7 +150,7 @@ describe("a parent in Admin saves what needs a parent's PIN", () => {
     // The kid lock's pad: a parent is signed in for the change, then out again.
     const gate = within(
       await screen.findByRole('dialog', {
-        name: "A parent's PIN, to change this on a locked screen",
+        name: "Parent's PIN",
       }),
     );
     for (const digit of PIN)
