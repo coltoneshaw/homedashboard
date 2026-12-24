@@ -77,14 +77,6 @@ describe("a sibling's jobs on a person tile", () => {
     },
   );
 
-  it("show the server's sentence when a tick is refused anyway, and the row stays unticked", async () => {
-    serve({ canTick: true, refusal: 'You can only tick your own jobs.' });
-    const row = await screen.findByRole('checkbox', { name: /Feed the cat/ });
-    await userEvent.click(row);
-    expect(await screen.findByText('You can only tick your own jobs.')).toBeVisible();
-    expect(row).not.toBeChecked();
-  });
-
   it("stays pressable on a locked wall, where the server's 423 brings up the parent PIN pad", async () => {
     const sent = serve({
       canTick: true,
@@ -99,32 +91,59 @@ describe("a sibling's jobs on a person tile", () => {
   });
 
   it.each([
-    [403, 'Only a parent can take back a tick from an earlier day.'],
-    [409, "That job was ticked by someone else."],
-  ])('keeps a done row done and shows the sentence when taking it back is refused with %i', async (status, sentence) => {
-    const { board, items } = choresHousehold();
-    renderModule(host, {
-      at: '/host',
-      beside: [choresModule],
-      who: 'kid',
-      personId: 4,
-      api: {
-        ...choresStubs(),
-        'GET /chores': () => ({
-          ...board,
-          people: board.people.map((each) =>
-            each.personId === 4
-              ? { ...each, canTick: true, jobs: [{ ...items.feed, isDone: true, tickId: 7 }] }
-              : each,
-          ),
-        }),
-        'DELETE /chores/jobs/{id}/done': () => refuse(status, sentence),
-      },
-    });
-    const row = await screen.findByRole('checkbox', { name: /^Feed the cat/ });
-    expect(row).toBeChecked();
-    await userEvent.click(row);
-    expect(await screen.findByText(sentence)).toBeVisible();
-    expect(row).toBeChecked();
-  });
+    {
+      what: 'a tick',
+      status: 403,
+      sentence: 'You can only tick your own jobs.',
+      route: 'PUT /chores/jobs/{id}/done',
+      isDone: false,
+    },
+    {
+      what: 'an un-tick',
+      status: 403,
+      sentence: 'Only a parent can undo this now.',
+      route: 'DELETE /chores/jobs/{id}/done',
+      isDone: true,
+    },
+    {
+      what: 'an un-tick of stars already spent',
+      status: 409,
+      sentence: 'Those stars are already spent.',
+      route: 'DELETE /chores/jobs/{id}/done',
+      isDone: true,
+    },
+  ] as const)(
+    'when $what is refused the row stays as it was and the server sentence shows',
+    async ({ status, sentence, route, isDone }) => {
+      const { board, items } = choresHousehold();
+      renderModule(host, {
+        at: '/host',
+        beside: [choresModule],
+        who: 'kid',
+        personId: 4,
+        api: {
+          ...choresStubs(),
+          'GET /chores': () => ({
+            ...board,
+            people: board.people.map((each) =>
+              each.personId === 4
+                ? {
+                    ...each,
+                    canTick: true,
+                    jobs: [isDone ? { ...items.feed, isDone: true, tickId: 7 } : items.feed],
+                  }
+                : each,
+            ),
+          }),
+          [route]: () => refuse(status, sentence),
+        },
+      });
+      const row = await screen.findByRole('checkbox', { name: /^Feed the cat/ });
+      if (isDone) expect(row).toBeChecked();
+      await userEvent.click(row);
+      expect(await screen.findByText(sentence)).toBeVisible();
+      if (isDone) expect(row).toBeChecked();
+      else expect(row).not.toBeChecked();
+    },
+  );
 });
