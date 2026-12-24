@@ -13,7 +13,7 @@
   color: var(--mantine-color-dimmed);
 }
 
-/* The theme's colour for what is on; Admin has no theme and uses its accent. */
+/* The theme's color for what is on; Admin has no theme and uses its accent. */
 .icon[data-tone='active'] {
   color: var(--wall-active);
 }

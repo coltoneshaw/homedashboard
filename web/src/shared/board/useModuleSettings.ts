@@ -6,7 +6,7 @@ import { readerTurn } from '@/lib/readerTurn';
 /**
 What a parent has set for one module, read through the module's own parser.
 The parser never throws and gives its defaults for anything it does not
-recognise, so a module always has settings: before the server answers, with
+recognize, so a module always has settings: before the server answers, with
 no server at all, and after the shape has changed under an old row.
 */
 export function useModuleSettings<Settings>(

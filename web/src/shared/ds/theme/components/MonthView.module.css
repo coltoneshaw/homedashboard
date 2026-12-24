@@ -1,4 +1,4 @@
-/* Mantine's month view in the wall's look: chips in a person's colour with dark words. */
+/* Mantine's month view in the wall's look: chips in a person's color with dark words. */
 .event {
   --event-color: var(--wall-on-fill);
 }
