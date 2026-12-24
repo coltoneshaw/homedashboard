@@ -194,7 +194,9 @@ func (s *Service) Routes(api huma.API) {
 	huma.Register(api, kit.Op("get-calendar-event", http.MethodGet, "/calendar/events/{id}",
 		"One event", "Calendar", auth.CapWall,
 		kit.Describe("An event of a calendar that is on the wall with all its calendar says about it: where, the "+
-			"notes as words alone, its page and who is invited. None of that for a calendar that shows only its times.")),
+			"notes as words alone, its page and who is invited. None of that for a calendar that shows only its times. "+
+			"seenBy says who may see it, from the rules on its calendar: everyone, the parents, or the parents and the "+
+			"people named (only people in the family now). 404 for a reader who may not see it.")),
 		s.getEvent)
 	huma.Register(api, kit.Op("set-calendar-event", http.MethodPut, "/calendar/events/{id}",
 		"Change an event", "Calendar", auth.CapParent,

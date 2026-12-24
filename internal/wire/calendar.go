@@ -80,6 +80,19 @@ type CalendarEventDetail struct {
 	// RepeatCount is how many times it happens in all, when Repeats is set
 	// and it stops after that many. Left out when it goes on or Repeats is left out.
 	RepeatCount int `json:"repeatCount,omitempty"`
+	// SeenBy is who may see the event, from the rules a parent set on its
+	// calendar, so the screen never reads a rule.
+	SeenBy CalendarSeenBy `json:"seenBy"`
+}
+
+// CalendarSeenBy is who may see an event: everyone, the parents alone, or
+// the parents and the people named. A parents' calendar a module locked
+// reads as parents.
+type CalendarSeenBy struct {
+	Audience string `json:"audience" enum:"everyone,parents,people" tstype:"'everyone' | 'parents' | 'people'"`
+	// PersonIDs are who is named besides the parents, for people: only
+	// people in the family now, in the family's order. Empty otherwise.
+	PersonIDs []int64 `json:"personIds"`
 }
 
 // CalendarGuest is someone invited to an event.
