@@ -12547,7 +12547,8 @@
         "tags": [
           "Goals"
         ],
-        "x-module": "goals"
+        "x-module": "goals",
+        "x-same-for-everyone": true
       }
     },
     "/goals": {
@@ -13188,7 +13189,8 @@
         "summary": "Service health",
         "tags": [
           "System"
-        ]
+        ],
+        "x-same-for-everyone": true
       }
     },
     "/idle/photos": {
@@ -17322,7 +17324,8 @@
         "tags": [
           "News"
         ],
-        "x-module": "basics"
+        "x-module": "basics",
+        "x-same-for-everyone": true
       }
     },
     "/notices": {
@@ -19530,7 +19533,8 @@
         "tags": [
           "Stocks"
         ],
-        "x-module": "basics"
+        "x-module": "basics",
+        "x-same-for-everyone": true
       }
     },
     "/sun": {
@@ -19574,7 +19578,8 @@
         "tags": [
           "Weather"
         ],
-        "x-module": "calendar"
+        "x-module": "calendar",
+        "x-same-for-everyone": true
       }
     },
     "/tasks": {
@@ -19863,7 +19868,8 @@
         "tags": [
           "Themes"
         ],
-        "x-module": "admin"
+        "x-module": "admin",
+        "x-same-for-everyone": true
       }
     },
     "/themes/shown": {
@@ -20885,7 +20891,8 @@
         "tags": [
           "Weather"
         ],
-        "x-module": "calendar"
+        "x-module": "calendar",
+        "x-same-for-everyone": true
       }
     }
   },

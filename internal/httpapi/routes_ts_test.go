@@ -75,7 +75,7 @@ func routesTS(t *testing.T, doc map[string]any) string {
 	}
 
 	paths, _ := doc["paths"].(map[string]any)
-	var lines, touched []string
+	var lines, touched, same []string
 	for path, item := range paths {
 		ops, _ := item.(map[string]any)
 		for method, raw := range ops {
@@ -147,6 +147,9 @@ func routesTS(t *testing.T, doc map[string]any) string {
 				}
 				touched = append(touched, "  '"+route+"': ["+strings.Join(quoted, ", ")+"],")
 			}
+			if marked, _ := op["x-same-for-everyone"].(bool); marked {
+				same = append(same, "  '"+route+"',")
+			}
 			lines = append(lines, "  '"+route+"': { "+strings.Join(fields, "; ")+" };")
 		}
 	}
@@ -162,6 +165,7 @@ func routesTS(t *testing.T, doc map[string]any) string {
 	}
 	byRoute(lines)
 	byRoute(touched)
+	byRoute(same)
 	names := make([]string, 0, len(used))
 	for name := range used {
 		names = append(names, name)
@@ -186,6 +190,12 @@ func routesTS(t *testing.T, doc map[string]any) string {
 	out.WriteString("// change has been made, and every other screen is told the same by the server.\n")
 	out.WriteString("export const routeTopics: { readonly [R in keyof Routes]?: readonly string[] } = {\n")
 	out.WriteString(strings.Join(touched, "\n"))
-	out.WriteString("\n};\n")
+	out.WriteString("\n};\n\n")
+	out.WriteString("// The reads whose answer is the same for every reader of a screen: kit.SameForEveryone.\n")
+	out.WriteString("// What they answered stays on screen when the person signed in changes; every\n")
+	out.WriteString("// other answer is dropped at once.\n")
+	out.WriteString("export const routesSameForEveryone: ReadonlySet<keyof Routes> = new Set<keyof Routes>([\n")
+	out.WriteString(strings.Join(same, "\n"))
+	out.WriteString("\n]);\n")
 	return out.String()
 }

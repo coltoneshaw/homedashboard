@@ -5,10 +5,12 @@ import { PageBar, Text } from '@/shared/ds';
 import { refuse, renderUi, stubApi } from '@/test/renderUi';
 import { person, session } from '@/test/wireFixtures';
 import { newQueryClient } from '@/lib/queryClient';
+import { api } from '@/lib/api';
 import type { Notice, NoticeList, Session } from '@/lib/wire';
+import { startLeaving } from './leaving';
 import { PinAsk } from './PinAsk';
 import { Screen } from './Screen';
-import { useStartPin } from './useSession';
+import { seenAs, useStartPin } from './useSession';
 
 /**
 Fi's and Alex's PIN pads beside the page, as any screen that asks them draws them.
@@ -64,7 +66,15 @@ the parents-only notice and Fi hers; anyone else is answered as
 type Who = 'parent' | 'fi' | 'wren' | 'wall';
 
 function wallServer(afterwards: Afterwards, from: Who = 'parent') {
-  const wall = { who: from, noticeReads: 0 };
+  const wall = {
+    who: from,
+    noticeReads: 0,
+    sunReads: 0,
+    // While set, a sign-out waits for `letGo`.
+    isLeaveHeld: false,
+    isLeaveAsked: false,
+    letGo: (): void => undefined,
+  };
   const sessions: Record<Who, Partial<Session>> = {
     parent: { kind: 'pin', canAdmin: true, personId: 1, role: 'parent' },
     fi: { kind: 'pin', canAdmin: false, personId: 3, role: 'kid' },
@@ -75,6 +85,14 @@ function wallServer(afterwards: Afterwards, from: Who = 'parent') {
   stubApi({
     'GET /session': () => sessionNow(),
     'GET /themes': () => ({ active: 'everyday', shown: '', themes: [] }),
+    'GET /sun': () => {
+      wall.sunReads += 1;
+      return {
+        configured: true,
+        sunrise: '2026-12-14T07:14:00-06:00',
+        sunset: '2026-12-14T16:35:00-06:00',
+      };
+    },
     'GET /modules': () => ({ modules: [] }),
     'GET /notices': () => {
       wall.noticeReads += 1;
@@ -93,8 +111,17 @@ function wallServer(afterwards: Afterwards, from: Who = 'parent') {
       ],
     }),
     'DELETE /session/pin': () => {
-      wall.who = 'wall';
-      return new Response(null, { status: 204 });
+      const done = () => {
+        wall.who = 'wall';
+        return new Response(null, { status: 204 });
+      };
+      if (!wall.isLeaveHeld) return done();
+      wall.isLeaveAsked = true;
+      return new Promise<Response>((resolve) => {
+        wall.letGo = () => {
+          resolve(done());
+        };
+      });
     },
     'PUT /session/lock': ({ body }) => session({ isLocked: body.isLocked }),
     'POST /session/pin': ({ body }) => {
@@ -197,6 +224,13 @@ saw a while ago would draw again from the cache.
 */
 const unseen = ['money', 'budget', {}] as const;
 
+/**
+An answer the server marked as the same for every reader (`GET /sun`), and
+one a hook built from it, which is not the answer the server sent.
+*/
+const sunKey = ['basics', 'sun'] as const;
+const builtKey = ['basics', 'sun', 'built'] as const;
+
 afterEach(() => {
   vi.useRealTimers();
 });
@@ -224,6 +258,12 @@ describe('what someone was sent, once they are gone', () => {
       );
       expect(await screen.findByText(sent)).toBeVisible();
       rendered.client.setQueryData(unseen, { for: from });
+      const sun = await rendered.client.query({
+        queryKey: sunKey,
+        queryFn: () => api('GET /sun'),
+      });
+      rendered.client.setQueryData(builtKey, { ...sun });
+      const sunReads = wall.sunReads;
       const readsBefore = wall.noticeReads;
       await leave(wall);
       await waitFor(() => {
@@ -239,6 +279,11 @@ describe('what someone was sent, once they are gone', () => {
       }
       // And gone from the cache, where nothing was drawing it.
       expect(rendered.client.getQueryData(unseen)).toBeUndefined();
+      // What is the same for every reader stays, and is not asked again;
+      // what a hook built from it is not the server's answer, and goes.
+      expect(rendered.client.getQueryData(sunKey)).toBe(sun);
+      expect(rendered.client.getQueryData(builtKey)).toBeUndefined();
+      expect(wall.sunReads).toBe(sunReads);
     },
   );
 });
@@ -265,4 +310,113 @@ describe('a parent signing in', () => {
       expect(await screen.findByText('Kitchen: 20 wrong PINs today')).toBeVisible();
     },
   );
+
+  it.each(times)(
+    'keeps what is the same for everyone and drops what the wall was sent, with $times',
+    async ({ client }) => {
+      const wall = wallServer('none');
+      wall.who = 'wall';
+      const rendered = renderUi(
+        <Screen active="/today" header={<PageBar title="Today" />}>
+          <Pad name="Alex" personId={1} />
+        </Screen>,
+        { route: '/today', ...client() },
+      );
+      await waitFor(() => {
+        expect(wall.noticeReads).toBeGreaterThan(0);
+      });
+      const sun = await rendered.client.query({
+        queryKey: sunKey,
+        queryFn: () => api('GET /sun'),
+      });
+      rendered.client.setQueryData(unseen, { for: 'wall' });
+      await tapPin('Alex', '1234');
+      await waitFor(() => {
+        expect(rendered.client.getQueryData(unseen)).toBeUndefined();
+      });
+      expect(rendered.client.getQueryData(sunKey)).toBe(sun);
+      expect(wall.sunReads).toBe(1);
+    },
+  );
+});
+
+describe('a sign-out', () => {
+  it.each(times)(
+    'asks for what is on the screen once, after the server agrees, with $times',
+    async ({ client }) => {
+      const wall = wallServer('none');
+      renderUi(
+        <Screen active="/today" header={<PageBar title="Today" />}>
+          <Text>Alex&apos;s page</Text>
+        </Screen>,
+        { route: '/today', ...client() },
+      );
+      expect(await screen.findByText(parentsOnly.title)).toBeVisible();
+      const before = wall.noticeReads;
+      await userEvent.click(
+        screen.getByRole('button', { name: 'A parent is signed in. Sign out' }),
+      );
+      await waitFor(() => {
+        expect(wall.noticeReads).toBe(before + 1);
+      });
+      await act(async () => {
+        await new Promise((done) => setTimeout(done, 300));
+      });
+      expect(wall.noticeReads).toBe(before + 1);
+      expect(screen.queryByText(parentsOnly.title)).toBeNull();
+    },
+  );
+});
+
+describe('what answers while a sign-out is on its way', () => {
+  it.each(times)(
+    'is gone once the sign-out is over: it answered as the parent, with $times',
+    async ({ client }) => {
+      const wall = wallServer('none');
+      wall.isLeaveHeld = true;
+      const rendered = renderUi(
+        <Screen active="/today" header={<PageBar title="Today" />}>
+          <Text>Alex&apos;s page</Text>
+        </Screen>,
+        { route: '/today', ...client() },
+      );
+      expect(await screen.findByText(parentsOnly.title)).toBeVisible();
+      // A sure sign-out (Done): the screen is nobody until the server agrees.
+      let left: Promise<unknown> = Promise.resolve();
+      act(() => {
+        left = startLeaving(rendered.client);
+      });
+      await waitFor(() => {
+        expect(wall.isLeaveAsked).toBe(true);
+      });
+      // The idle photos are still asked for while the sign-out waits, and the
+      // server still honors the parent's cookie.
+      const photos = ['idle', 'photos'] as const;
+      // Kept as if a tile showed it, so only a drop can take it away.
+      rendered.client.setQueryDefaults(photos, { gcTime: Infinity });
+      act(() => {
+        rendered.client.setQueryData(photos, { album: 'For the parents' });
+      });
+      await act(async () => {
+        wall.letGo();
+        await left;
+      });
+      expect(rendered.client.getQueryData(photos)).toBeUndefined();
+    },
+  );
+});
+
+describe('the same person with another role', () => {
+  it.each([
+    { name: 'a parent made a kid', role: 'kid' as const, isDropped: true },
+    { name: 'the same parent', role: 'parent' as const, isDropped: false },
+  ])('$name: what they were sent is dropped $isDropped', ({ role, isDropped }) => {
+    const client = newQueryClient();
+    seenAs(client, session({ kind: 'pin', canAdmin: true, personId: 1, role: 'parent' }));
+    client.setQueryData(['notices', 'list'], ['for a parent']);
+    seenAs(client, session({ kind: 'pin', canAdmin: false, personId: 1, role }));
+    expect(client.getQueryData(['notices', 'list'])).toEqual(
+      isDropped ? undefined : ['for a parent'],
+    );
+  });
 });

@@ -1,7 +1,8 @@
-import { Box, Stack } from '@mantine/core';
+import { Box, Stack, useComputedColorScheme } from '@mantine/core';
 import { useElementSize } from '@mantine/hooks';
-import { useState } from 'react';
+import { useLayoutEffect, useState } from 'react';
 import type { ReactNode } from 'react';
+import { remember } from '@/lib/remembered';
 import { everyday } from '../theme/presets';
 import type { WallPreset } from '../theme/presets';
 import { ThemedMantine } from '../theme/ThemedMantine';
@@ -81,6 +82,7 @@ export function WallScreen({
   const { ref: bandReference, height: bandHeight } = useElementSize<HTMLDivElement>();
   return (
     <ThemedMantine surface={preset}>
+      <KeepsGround theme={preset.key} />
       <Stack
         p={{ base: 'md', sm: 'xl' }}
         pt="lg"
@@ -110,4 +112,28 @@ export function WallScreen({
       </Stack>
     </ThemedMantine>
   );
+}
+
+/**
+Where the page's own background is kept, for `public/ground.js` to paint
+before the app has drawn anything.
+*/
+const GROUND = 'wall.ground';
+
+/**
+Paints the page behind the wall in the wall's own background, and keeps the
+color for the next load: a moment with no wall drawn (a reload, a new
+version, a page that is slow to draw) shows the theme's ground, light or
+dark, never white.
+*/
+function KeepsGround({ theme }: { theme: string }) {
+  const scheme = useComputedColorScheme('light');
+  useLayoutEffect(() => {
+    const color = getComputedStyle(document.body).backgroundColor;
+    // Nothing painted yet, or see-through: nothing to keep.
+    if (color === '' || color.endsWith(', 0)')) return;
+    document.documentElement.style.backgroundColor = color;
+    remember(GROUND, color);
+  }, [theme, scheme]);
+  return null;
 }

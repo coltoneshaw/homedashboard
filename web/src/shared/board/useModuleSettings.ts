@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api } from '@/lib/api';
 import { qk } from '@/lib/queryKeys';
+import { readerTurn } from '@/lib/readerTurn';
 
 /**
 What a parent has set for one module, read through the module's own parser.
@@ -27,9 +28,12 @@ mutation's error says so when there is none.
 export function useSaveModuleSettings<Settings extends object>(moduleId: string) {
   const client = useQueryClient();
   return useMutation({
+    onMutate: () => ({ turn: readerTurn(client) }),
     mutationFn: (settings: Settings) =>
       api('PUT /modules/{id}/settings', { path: { id: moduleId }, body: { settings } }),
-    onSuccess: (saved) => {
+    onSuccess: (saved, _settings, kept) => {
+      // Saved as whoever was here: someone else is here now, and is not shown it.
+      if (kept.turn !== readerTurn(client)) return;
       client.setQueryData(qk.modules.sub('settings', { moduleId }), saved);
     },
   });

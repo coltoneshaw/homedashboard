@@ -1,7 +1,7 @@
 import { act, fireEvent, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
-import { Route, Routes } from 'react-router';
+import { Navigate, Route, Routes } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Notice } from '@/lib/wire';
 import { Button } from '@/shared/ds';
@@ -322,7 +322,8 @@ function Pages() {
   return (
     <>
       <Routes>
-        <Route path="/" element={<Today />} />
+        <Route path="/" element={<Navigate to="/today" replace />} />
+        <Route path="/today" element={<Today />} />
         <Route path="/elsewhere" element={<p>Elsewhere</p>} />
       </Routes>
       <Wall />
@@ -350,6 +351,19 @@ describe('waking', () => {
     await wait(motion.wakeMs + 50);
     expect(idle()).toBeNull();
     expect(screen.getByText(page)).toBeInTheDocument();
+  });
+
+  it('a wall woken on Today keeps the page it was showing: nothing is drawn again', async () => {
+    serve({ deviceKind: 'wall' });
+    renderUi(<Pages />, { route: '/today' });
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+    await user.click(await screen.findByRole('button', { name: 'On Today' }));
+    await goIdle();
+    await user.click(screen.getByRole('button', { name: 'Open the wall' }));
+    await wait(motion.wakeMs + 50);
+    expect(idle()).toBeNull();
+    // The same Today, not a new one: it still holds the press from before.
+    expect(screen.getByText('Today pressed 1')).toBeInTheDocument();
   });
 
   it('swallows the key coming up too, so Enter does not press what is under the wall', async () => {
