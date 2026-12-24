@@ -194,7 +194,7 @@ px it lacks (data-need), as useFitting writes it.
 function ListBoard({ sizes, need }: { sizes: readonly TileSize[]; need?: string | undefined }) {
   return (
     <TileGrid fits rows="fit" most={6} sizes={sizes}>
-      {sizes.map((size, at) => (
+      {sizes.map((_size, at) => (
         <div key={at} data-sized="" data-testid={`tile ${String(at + 1)}`}>
           {at === 1 ? <div data-testid="list" {...(need && { 'data-need': need })} /> : null}
         </div>
