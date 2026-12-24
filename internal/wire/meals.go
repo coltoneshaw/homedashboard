@@ -8,8 +8,8 @@ type MealRecipeSummary struct {
 	CookPersonID *int64 `json:"cookPersonId,omitempty"`
 	PrepMin      int    `json:"prepMin"`
 	CookMin      int    `json:"cookMin"`
-	// Servings is how many it makes.
-	Servings int    `json:"servings"`
+	// Servings is how many it makes. Left out when the recipe does not say.
+	Servings *int   `json:"servings,omitempty"`
 	Note     string `json:"note"`
 	// Description is the recipe's own words about it.
 	Description string `json:"description"`
@@ -71,8 +71,10 @@ type MealRecipe struct {
 	MealRecipeSummary `tstype:",extends"`
 	// BaseServings is how many the recipe itself makes. Servings, from the
 	// summary, is how many the quantities are for: the servings asked, or the
-	// same as BaseServings.
-	BaseServings int `json:"baseServings"`
+	// same as BaseServings. Both are left out when the recipe does not say
+	// how many it serves; then the quantities are as the recipe wrote them
+	// and servings asked for is ignored.
+	BaseServings *int `json:"baseServings,omitempty"`
 	// PhotoFullURL is the larger picture: PhotoURL's route with size=full and
 	// the same v. A screen uses both addresses as sent. Left out with no
 	// picture. When the recipe's original is not usable it answers the card.

@@ -5,7 +5,6 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
-	"strings"
 	"time"
 
 	"github.com/danielgtaylor/huma/v2"
@@ -267,11 +266,11 @@ func (s *Service) checkedDay(ctx context.Context, raw string) (dates.Date, error
 func (s *Service) savePlan(ctx context.Context, on dates.Date, b *wire.SetMealPlanDay) (wire.MealPlanDay, error) {
 	w := planWrite{On: on, CookPersonID: b.CookPersonID, Servings: b.Servings, ServeTime: b.ServeTime}
 	if b.Note != nil {
-		w.Note = strings.TrimSpace(*b.Note)
+		w.Note = plainText(*b.Note)
 	}
 	title := ""
 	if b.Title != nil {
-		title = strings.TrimSpace(*b.Title)
+		title = plainText(*b.Title)
 	}
 	switch {
 	case b.RecipeID != nil && b.Title != nil:
