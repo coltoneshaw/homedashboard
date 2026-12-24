@@ -16,9 +16,9 @@ import (
 // Lock order. A transaction that takes more than one of these takes them in
 // this order and never the other way round:
 //
-//  0. the PIN advisory lock (PinSetLockTx), taken first and only by setting a
-//     PIN or the setup that adds a parent. Nothing else takes it, so nothing
-//     waits for it while holding 1 to 4.
+//  0. the PIN advisory lock (PinSetLockTx), taken first and only by setting or
+//     clearing a PIN or the setup that adds a parent. Nothing else takes it,
+//     so nothing waits for it while holding 1 to 4.
 //  1. the person row (PersonGetForUpdateTx, or an UPDATE of people),
 //  2. the device's throttle row (PinThrottleLockTx),
 //  3. the device row (DeviceSignInStateTx, DeviceLiveHoldTx, or an UPDATE of
@@ -28,7 +28,8 @@ import (
 // The pad (ActAsParent) and a PIN attempt (matchPIN) take 1 then 2, the pad
 // then 3, then 4. UnlockPIN takes 2 then 3. Setting a PIN takes 0, 1, then 2
 // through the throttle clear, then 4 as it ends the person's sessions;
-// clearing one takes the same without 0. Face sign-in takes 1, then the
+// clearing one takes the same, 0 included, so two clears, or a clear beside
+// a set, meet at 0 and never on the throttle rows in different orders. Face sign-in takes 1, then the
 // device only through the key share of a pin_sessions insert. Sign-out, lock
 // on and off, revoke, rotate and enroll take 3 then 4 and no person or
 // throttle row. A role change takes 1 then 4. Nothing takes 3 or 4 and then
@@ -240,6 +241,22 @@ func (s *Service) StartPIN(ctx context.Context, deviceID int64, pin string, pare
 // device under it: a PIN only counts against a device.
 var ErrNoDevice = errors.New("auth: a PIN needs an enrolled device")
 
+// ErrScreenGone is returned by StartPIN, StartPINFor and ActAsParent when the
+// screen was removed after the request's own read. The route answers it as it
+// answers a screen it does not know: 401, this screen is not set up.
+var ErrScreenGone = errors.New("auth: this screen is not set up")
+
+// screenLive holds the device's row for the rest of the transaction and says
+// ErrScreenGone when the screen is removed, so no session row is written for
+// a screen revoked since the route read it.
+func (s *Service) screenLive(ctx context.Context, tx store.Tx, deviceID int64) error {
+	err := s.db.DeviceLiveHoldTx(ctx, tx, deviceID)
+	if errors.Is(err, store.ErrNotFound) {
+		return ErrScreenGone
+	}
+	return err
+}
+
 // ActAsParent checks a parent's PIN tapped on a device's pad with a write,
 // and returns the identity that write runs as. It takes exactly the steps
 // StartPIN takes with parentOnly (the place, the count, the lock, the match
@@ -269,10 +286,13 @@ func (s *Service) ActAsParent(ctx context.Context, id Identity, pin string) (par
 	person, err := s.matchPIN(ctx, id.Device.ID, pin, true, 0, func(tx store.Tx, person store.Person) error {
 		signIn = false
 		if !try {
-			return nil
+			return s.screenLive(ctx, tx, id.Device.ID)
 		}
 		now := s.clk.Now()
 		locked, live, err := s.db.DeviceSignInStateTx(ctx, tx, id.Device.ID, now, now.Add(-s.cfg.PinIdleTimeout))
+		if errors.Is(err, store.ErrNotFound) {
+			return ErrScreenGone
+		}
 		if err != nil || locked || live {
 			return err
 		}
@@ -387,6 +407,11 @@ func (s *Service) startPIN(ctx context.Context, deviceID int64, pin string, pare
 		sess  store.PinSession
 	)
 	_, err := s.matchPIN(ctx, deviceID, pin, parentOnly, forPerson, func(tx store.Tx, person store.Person) error {
+		// The screen is checked again here, with its row held: one revoked
+		// since the route read it gets no session row.
+		if err := s.screenLive(ctx, tx, deviceID); err != nil {
+			return err
+		}
 		var err error
 		token, sess, err = s.openPinSessionTx(ctx, tx, deviceID, person.ID, person.Role)
 		return err

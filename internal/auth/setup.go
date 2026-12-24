@@ -436,11 +436,27 @@ func (s *Service) SetupFinish(ctx context.Context, addr netip.Addr, in SetupInpu
 		if !s.setup.reservePIN(now, addr) {
 			return SetupResult{}, ErrSetupNotFound
 		}
+		if s.beforeHash != nil {
+			s.beforeHash(0)
+		}
 		whose, err := s.whose(ctx, in.PIN)
 		if err != nil {
 			return SetupResult{}, fmt.Errorf("auth: setup: %w", err)
 		}
 		if whose == nil || whose.Role != RoleParent {
+			// The mode was read after the gate looked for a screen. A setup
+			// that finished in between made the parent whose existence put
+			// this redeem in this mode: its PIN is then no one's here, and
+			// the answer is the one every late redeem gets, not a wrong PIN.
+			n, err := s.db.DevicesLive(ctx)
+			if err != nil {
+				return SetupResult{}, fmt.Errorf("auth: setup check: %w", err)
+			}
+			if n > 0 {
+				s.setup.forget()
+				s.setup.fail(s.clk.Now(), addr)
+				return SetupResult{}, ErrSetupNotFound
+			}
 			s.setup.failPIN()
 			return SetupResult{}, ErrSetupWrongPIN
 		}

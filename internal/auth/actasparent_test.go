@@ -2,6 +2,8 @@ package auth_test
 
 import (
 	"errors"
+	"net/netip"
+	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -415,5 +417,75 @@ func TestPinChangeRacingAKidSignInMakesNoError(t *testing.T) {
 	wg.Wait()
 	if err := errors.Join(errs...); err != nil {
 		t.Fatalf("a sign-in or the PIN change failed: %v", err)
+	}
+}
+
+// A setup that finishes between a second redeem's gate and its read of the
+// mode leaves that redeem with a parent it has no PIN for: it answers like
+// every late redeem (ErrSetupNotFound), never "wrong PIN".
+func TestSetupRedeemBeatenToTheDeviceIsNotAWrongPIN(t *testing.T) {
+	t.Parallel()
+	f := newFixture(t, start)
+	ctx := t.Context()
+	// The household has a parent with a PIN and no live screen.
+	if err := f.db.DeviceRevoke(ctx, f.device.ID); err != nil {
+		t.Fatal(err)
+	}
+	var out strings.Builder
+	if err := f.svc.SetupTick(ctx, &out); err != nil {
+		t.Fatal(err)
+	}
+	_, after, ok := strings.Cut(out.String(), "Setup code: ")
+	code, _, found := strings.Cut(after, ".")
+	if !ok || !found {
+		t.Fatalf("no code printed: %q", out.String())
+	}
+	// Another browser finishes just after this one's gate.
+	auth.SetBeforeHash(f.svc, func(int64) {
+		if _, _, err := f.svc.DeviceAdd(ctx, store.DeviceParams{Name: "Other wall", Kind: "wall"}); err != nil {
+			t.Error(err)
+		}
+	})
+	_, err := f.svc.SetupFinish(ctx, netip.MustParseAddr("203.0.113.5"), auth.SetupInput{
+		Code: code, PIN: "9999", DeviceName: "Kitchen", DeviceKind: "wall",
+	})
+	if !errors.Is(err, auth.ErrSetupNotFound) {
+		t.Fatalf("got %v, want ErrSetupNotFound", err)
+	}
+}
+
+// Two clears at once, or a clear beside a set, meet at the PIN lock and never
+// on the throttle rows and sessions in opposite orders: none fails.
+func TestClearsAndSetsRacingMakeNoError(t *testing.T) {
+	t.Parallel()
+	f := newFixture(t, start)
+	ctx := t.Context()
+	if err := f.svc.SetPIN(ctx, f.fi.ID, "2468"); err != nil {
+		t.Fatal(err)
+	}
+	const rounds = 30
+	for round := range rounds {
+		var (
+			wg   sync.WaitGroup
+			errs = make([]error, 5)
+		)
+		run := func(i int, fn func() error) {
+			wg.Go(func() { errs[i] = fn() })
+		}
+		run(0, func() error { return f.svc.ClearPIN(ctx, f.fi.ID) })
+		run(1, func() error { return f.svc.ClearPIN(ctx, f.fi.ID) })
+		run(2, func() error { return f.svc.ClearPIN(ctx, f.alex.ID) })
+		run(3, func() error { return f.svc.SetPIN(ctx, f.fi.ID, "2468") })
+		run(4, func() error { return f.svc.SetPIN(ctx, f.alex.ID, "1234") })
+		wg.Wait()
+		if err := errors.Join(errs...); err != nil {
+			t.Fatalf("round %d: %v", round, err)
+		}
+		if err := f.svc.SetPIN(ctx, f.fi.ID, "2468"); err != nil {
+			t.Fatal(err)
+		}
+		if err := f.svc.SetPIN(ctx, f.alex.ID, "1234"); err != nil {
+			t.Fatal(err)
+		}
 	}
 }
