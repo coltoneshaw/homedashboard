@@ -34,6 +34,5 @@ Shown in the header only when a new version has waited more than a
 minute for a quiet moment to reload in.
 */
 export function UpdateButton() {
-  if (!useIsUpdateOverdue()) return null;
-  return <UpdateAction size="sm" />;
+  return useIsUpdateOverdue() ? <UpdateAction size="sm" /> : null;
 }

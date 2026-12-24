@@ -19,7 +19,7 @@ Runs `ask` with a signal that aborts after `ms`, and gives up on it then
 even if it ignores the signal. A plain timer, not AbortSignal.timeout, so
 every browser the wall supports gets the same limit.
 */
-function within<T>(ms: number, ask: (signal: AbortSignal) => Promise<T>): Promise<T> {
+async function within<T>(ms: number, ask: (signal: AbortSignal) => Promise<T>): Promise<T> {
   const control = new AbortController();
   let timer: ReturnType<typeof setTimeout> | undefined;
   const late = new Promise<never>((_, reject) => {
@@ -28,16 +28,19 @@ function within<T>(ms: number, ask: (signal: AbortSignal) => Promise<T>): Promis
       reject(new Error('wholeApp: no answer in time'));
     }, ms);
   });
-  return Promise.race([ask(control.signal), late]).finally(() => {
+  try {
+    return await Promise.race([ask(control.signal), late]);
+  } finally {
     clearTimeout(timer);
-  });
+  }
 }
 
 /**
 The version the server wrote into a page it sent, or nothing.
 */
 export function versionOf(page: string): string | undefined {
-  for (const tag of page.match(/<meta\b[^>]*>/g) ?? []) {
+  const metas = page.match(/<meta\b[^>]*>/g) ?? [];
+  for (const tag of metas) {
     if (!/\bname="app-version"/.test(tag)) continue;
     return /\bcontent="([^"]*)"/.exec(tag)?.[1];
   }
@@ -78,12 +81,12 @@ async function isUpAt(version: string): Promise<boolean> {
 // The app's own static files, not the API: `api()` is for /api/v1 only.
 async function isWhole(address: string): Promise<boolean> {
   const { response, body } = await within(FILE_WITHIN, async (signal) => {
-    // From the browser's cache when an earlier try already brought it whole
-    // (the files are immutable), so a try again costs little.
-    const answer = await fetch(address, { cache: 'default', signal });
+    // The browser's cache answers when an earlier try already brought it
+    // whole (the files are immutable), so a try again costs little.
+    const answer = await fetch(address, { signal });
     return { response: answer, body: answer.ok ? await answer.arrayBuffer() : undefined };
   });
-  if (!response.ok || body === undefined) return false;
+  if (body === undefined || !response.ok) return false;
   // A body cut short rejects. One that ends early is caught by its length,
   // which only counts the body as read when nothing compressed it on the way.
   const length = response.headers.get('content-length');

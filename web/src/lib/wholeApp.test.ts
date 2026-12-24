@@ -1,9 +1,17 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { health } from '@/test/wireFixtures';
-import { appFilesOf, isWholeAppReady, SETTLE_FOR } from './wholeApp';
+import {
+  appFilesOf,
+  ASK_WITHIN,
+  FILE_WITHIN,
+  isWholeAppReady,
+  SETTLE_FOR,
+  versionOf,
+} from './wholeApp';
 
 // The page Vite builds, as the server sends it.
 const page = `<!doctype html><html><head>
+<meta name="app-version" content="2">
 <script src="/ground.js"></script>
 <script type="module" crossorigin src="/assets/index-NEW.js"></script>
 <link rel="stylesheet" crossorigin href="/assets/index-NEW.css">
@@ -28,11 +36,25 @@ describe('appFilesOf', () => {
   });
 });
 
+describe('versionOf', () => {
+  it.each([
+    { what: 'a stamped page', html: page, version: '2' },
+    { what: 'the dev server page', html: '<head><title>x</title></head>', version: undefined },
+  ])('reads the version of $what', ({ html, version }) => {
+    expect(versionOf(html)).toBe(version);
+  });
+});
+
 interface Server {
   // Each health answer in turn: a version, or 'down'.
   healths: string[];
   page: string | number;
   script: { body: string; length?: number; status?: number; encoding?: string };
+  styles?: number;
+  // Each address in here never answers.
+  stalls?: string[];
+  // The script's body breaks while it is read.
+  breaks?: boolean;
 }
 
 async function isReadyAfterSettling(): Promise<boolean> {
@@ -49,8 +71,16 @@ describe('isWholeAppReady', () => {
     vi.useFakeTimers();
     asked.length = 0;
     server = { healths: ['2', '2'], page, script: { body: 'export {};' } };
-    vi.stubGlobal('fetch', (input: string) => {
+    vi.stubGlobal('fetch', (input: string, init?: RequestInit) => {
       asked.push(input);
+      if (server.stalls?.includes(input)) {
+        // Ends only when the caller gives up and aborts.
+        return new Promise((_, reject) => {
+          init?.signal?.addEventListener('abort', () => {
+            reject(new DOMException('aborted', 'AbortError'));
+          });
+        });
+      }
       if (input === '/api/v1/health') {
         const said = server.healths.shift() ?? 'down';
         return Promise.resolve(
@@ -65,6 +95,17 @@ describe('isWholeAppReady', () => {
             ? new Response('', { status: server.page })
             : new Response(server.page, { status: 200 }),
         );
+      }
+      if (input.endsWith('.css')) {
+        return Promise.resolve(new Response('a{}', { status: server.styles ?? 200 }));
+      }
+      if (server.breaks) {
+        const broken = new Response('export', {
+          status: 200,
+          headers: { 'content-encoding': 'gzip' },
+        });
+        vi.spyOn(broken, 'arrayBuffer').mockRejectedValue(new TypeError('network error'));
+        return Promise.resolve(broken);
       }
       const { body, length, status = 200, encoding } = server.script;
       const headers: Record<string, string> = {
@@ -112,6 +153,16 @@ describe('isWholeAppReady', () => {
       what: 'the script answers an error',
       change: (s: Server) => (s.script = { body: '', status: 502 }),
     },
+    { what: 'the stylesheet is missing', change: (s: Server) => (s.styles = 404) },
+    {
+      what: 'the page is an old copy of the server, stamped 1',
+      change: (s: Server) => (s.page = page.replace('content="2"', 'content="1"')),
+    },
+    {
+      what: 'the page is not stamped',
+      change: (s: Server) => (s.page = page.replace(/<meta[^>]*>/, '')),
+    },
+    { what: 'a compressed script breaks on the way', change: (s: Server) => (s.breaks = true) },
     {
       what: 'the script ends short of its length',
       change: (s: Server) => (s.script = { body: 'export', length: 2_000_000 }),
@@ -124,6 +175,22 @@ describe('isWholeAppReady', () => {
   it('takes a compressed script at its word, since its length is not the body read', async () => {
     server.script = { body: 'export {};', length: 4, encoding: 'gzip' };
     expect(await isReadyAfterSettling()).toBe(true);
+  });
+
+  it.each([
+    { what: 'the health answer', address: '/api/v1/health', within: ASK_WITHIN },
+    { what: 'the page', address: '/', within: ASK_WITHIN },
+    { what: 'the script', address: '/assets/index-NEW.js', within: FILE_WITHIN },
+  ])('gives up on $what when it stalls, and says no', async ({ address, within }) => {
+    server.stalls = [address];
+    let answer: boolean | undefined;
+    void isWholeAppReady('2').then((isReady) => {
+      answer = isReady;
+    });
+    await vi.advanceTimersByTimeAsync(within - 1);
+    expect(answer).toBeUndefined();
+    await vi.advanceTimersByTimeAsync(1);
+    expect(answer).toBe(false);
   });
 
   it('says no when the download fails on the way', async () => {
