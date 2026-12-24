@@ -4,6 +4,7 @@ import { Button, Panel, pick, Text, Title, Icon } from '@/shared/ds';
 import classes from './AlertHost.module.css';
 import { useFamily } from './useFamily';
 import { useClearNotice, useNotices } from './useNotices';
+import { NoticeFaces } from './NoticeFaces';
 
 /**
 Draws the moments over whatever screen is showing: the doorbell, a timer,
@@ -62,6 +63,7 @@ export function AlertHost() {
                     <Title order={4}>{notice.title}</Title>
                     {notice.detail ? <Text>{notice.detail}</Text> : null}
                   </Stack>
+                  <NoticeFaces personIds={notice.personIds} />
                 </Group>
                 <Button
                   flex="none"
