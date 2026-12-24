@@ -1,8 +1,10 @@
 package goals
 
 import (
+	"context"
 	"testing"
 
+	"github.com/coltoneshaw/homedashboard/internal/home"
 	"github.com/coltoneshaw/homedashboard/internal/store"
 )
 
@@ -82,3 +84,34 @@ var FixtureDay = fixtureDay
 // LiveEntries reads the live entries of tracks, for the tests that check who
 // an entry was recorded by.
 var LiveEntries = listLiveEntries
+
+// ReadCounts is what one read of a source did, for the tests.
+type ReadCounts = readCounts
+
+// ReadSource reads one source through a service, as a request or the job
+// does, for the tests.
+func ReadSource(ctx context.Context, s *Service, sourceID int64, offer home.GoalOffer) (ReadCounts, error) {
+	return s.readSource(ctx, sourceID, offer, false)
+}
+
+// LiveSourceOf is the id of a goal's live source, for the tests.
+func LiveSourceOf(t *testing.T, db *store.DB, goalID int64) int64 {
+	t.Helper()
+	rows, err := listLiveSources(t.Context(), db, []int64{goalID})
+	if err != nil || len(rows) != 1 {
+		t.Fatalf("goal %d's live source: %v, %d rows", goalID, err, len(rows))
+	}
+	return rows[0].ID
+}
+
+// AllEntries reads every entry of a goal, voided ones too, oldest first,
+// for the tests.
+func AllEntries(t *testing.T, db *store.DB, goalID int64) []EntryRow {
+	t.Helper()
+	rows, err := store.QueryAll(t.Context(), db, "list every goal entry", scanEntry,
+		`SELECT `+entryColumns+` FROM goal_entries WHERE goal_id = $1 ORDER BY id`, goalID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return rows
+}

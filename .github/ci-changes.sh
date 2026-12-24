@@ -42,7 +42,7 @@ while IFS= read -r -d '' p || [ -n "$p" ]; do
 		# by the other. A `*` in case matches a slash too, so these catch more
 		# than they name, never less.
 		web/src/lib/* | web/src/test/* | web/src/modules/*/module.ts | web/src/modules/*/*Settings.ts | \
-			web/src/shared/ds/theme/presets.ts | docs/catalogue.json | api/* | \
+			web/src/shared/ds/theme/presets.ts | web/src/shared/ds/theme/tokens.ts | docs/catalogue.json | api/* | \
 			*/testdata/* | internal/httpapi/webui/*)
 			everything "a path is read on both sides" ;;
 		web/src/* | web/e2e/* | web/index.html | web/public/*) web=true ;;

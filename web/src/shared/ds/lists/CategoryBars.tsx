@@ -1,4 +1,5 @@
 import { Box } from '@mantine/core';
+import { clampPercent } from '@/lib/math';
 import { Figure } from '../base/Figure';
 import { Text } from '../base/Text';
 import { pick } from '../internal/pick';
@@ -67,7 +68,7 @@ export function CategoryBars({ label, categories, closeAt = 85 }: CategoryBarsPr
             <Box
               className={pick(classes, 'fill')}
               data-state={barState(category.percent, closeAt)}
-              style={{ width: `${Math.max(0, Math.min(category.percent, 100))}%` }}
+              style={{ width: `${clampPercent(category.percent)}%` }}
             />
           </Box>
         </ListRow>

@@ -79,6 +79,23 @@ func (r *race) places(week int, ids []int64) map[int64]int {
 	return out
 }
 
+// behindNext is the nearest person above id this week: the least stars that
+// are still more than id's own, and the first of them in family order when
+// several have that many. Nil for first place, for a tie at the top and when
+// nobody has earned a star. ids holds only people the reader may see, so a
+// hidden person is never named.
+func (r *race) behindNext(id int64, ids []int64) *wire.ChoreAhead {
+	mine := r.stars[0][id]
+	var above *wire.ChoreAhead
+	for _, other := range ids {
+		n := r.stars[0][other]
+		if n > mine && (above == nil || n < mine+above.Stars) {
+			above = &wire.ChoreAhead{PersonID: other, Stars: n - mine}
+		}
+	}
+	return above
+}
+
 func (r *race) total(week int) int {
 	n := 0
 	for _, v := range r.stars[week] {
@@ -108,6 +125,9 @@ func (r *race) apply(b *wire.ChoresBoard) {
 		}
 		this, last := r.stars[0][p.PersonID], r.stars[1][p.PersonID]
 		p.StarsThisWeek, p.StarsLastWeek = &this, &last
+		change := this - last
+		p.StarsChange = &change
+		p.BehindNext = r.behindNext(p.PersonID, ids)
 		if place, ok := placesOf[0][p.PersonID]; ok {
 			p.Place = &place
 		}

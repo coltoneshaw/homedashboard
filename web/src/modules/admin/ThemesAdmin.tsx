@@ -1,5 +1,6 @@
 import { ColorSwatch, Group, NativeSelect, NumberInput, Stack } from '@mantine/core';
 import { useState } from 'react';
+import { MONTHS } from '@/lib/dates';
 import type { MonthDay, ThemeRun, Themes } from '@/lib/wire';
 import { useThemes } from '@/shared/board';
 import {
@@ -19,22 +20,7 @@ import { useThemeAdmin } from './useThemeAdmin';
 
 const decorations = { none: 'None', lights: 'String of lights' } as const;
 
-const months = [
-  'January',
-  'February',
-  'March',
-  'April',
-  'May',
-  'June',
-  'July',
-  'August',
-  'September',
-  'October',
-  'November',
-  'December',
-] as const;
-
-const dayWords = (day: MonthDay) => `${months[day.month - 1] ?? ''} ${String(day.day)}`;
+const dayWords = (day: MonthDay) => `${MONTHS.long[day.month - 1] ?? ''} ${String(day.day)}`;
 
 /**
 When a theme shows, in words.
@@ -70,7 +56,7 @@ function DayField({ label, value, onChange }: DayFieldProperties) {
       <NativeSelect
         label={`${label}, month`}
         flex={1}
-        data={months.map((month, index) => ({ value: String(index + 1), label: month }))}
+        data={MONTHS.long.map((month, index) => ({ value: String(index + 1), label: month }))}
         value={String(value.month)}
         onChange={(event) => {
           onChange({ ...value, month: Number(event.currentTarget.value) });

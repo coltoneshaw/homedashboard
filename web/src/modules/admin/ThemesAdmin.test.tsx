@@ -16,7 +16,10 @@ function themesServer() {
   const state = (): Themes => ({
     active: shown === '' ? (run ? 'christmas' : 'everyday') : shown,
     shown,
-    themes: [{ key: 'everyday' }, { key: 'christmas', ...(run && { run }) }],
+    themes: [
+      { key: 'everyday', isCustom: false },
+      { key: 'christmas', isCustom: false, ...(run && { run }) },
+    ],
   });
   stubApi({
     'GET /themes': () => state(),
@@ -99,7 +102,10 @@ describe('ThemesAdmin', () => {
       'GET /themes': () => ({
         active: 'everyday',
         shown: '',
-        themes: [{ key: 'everyday' }, { key: 'christmas' }],
+        themes: [
+          { key: 'everyday', isCustom: false },
+          { key: 'christmas', isCustom: false },
+        ],
       }),
       'PUT /themes/shown': () => refuse(403, 'This needs a parent.'),
     });

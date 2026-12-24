@@ -6,6 +6,7 @@ import { Button, DayStrip, Notice, TileFrameContext, TileGrid, tileSpan } from '
 import type { DayStripBar, TileFrame } from '@/shared/ds';
 import { AddSquare } from './AddSquare';
 import { MoveControls, ResizeCorner } from './ArrangeControls';
+import { BoardPages } from './BoardPages';
 import type { BoardLayout } from './boardStore';
 import { FrameContext, framedSubject, subjectOf } from './frame';
 import { offeredOn } from './offers';
@@ -28,6 +29,10 @@ interface BoardProperties {
   The board's tiles and what arranging can do to them: a `useBoardLayout`.
   */
   layout: BoardLayout;
+  /**
+  The board fits its window (`TileGrid`'s `fits`). Left out, the page scrolls.
+  */
+  fits?: boolean;
   /**
   A parent is arranging: tiles show their handle and resize corner over
   themselves and can be dragged. Nothing on the board moves to make room.
@@ -187,6 +192,7 @@ screen, or a grid with no free cell.
 */
 export function Board({
   layout,
+  fits = false,
   isArranging = false,
   subject,
   personId,
@@ -288,9 +294,27 @@ export function Board({
       {isAllWaiting ? <NothingConnected names={hidden} /> : null}
       {isArranging && bars.length > 0 ? <DayStrip bars={bars} now={now.minutes} /> : null}
       <TileGrid
+        fits={fits}
+        isArranging={isArranging}
+        pager={(room, count) => <BoardPages room={room} count={count} />}
         {...(layout.grid
           ? { squares: layout.grid, columns: { base: 1, sm: 2 } }
-          : { most, rows: rows === 'fit' ? 'fit' : 'fixed' })}
+          : {
+              most,
+              rows: rows === 'fit' ? 'fit' : 'fixed',
+              ...(canAdd && {
+                spare: (
+                  <AddSquare
+                    onOpen={() => {
+                      setIsPicking(true);
+                    }}
+                  />
+                ),
+              }),
+              sizes: shown
+                .filter((placement) => registry.widget(placement.widget))
+                .map((placement) => placement.size),
+            })}
       >
         {shown.map((placement) => {
           const index = items.indexOf(placement);
@@ -307,7 +331,7 @@ export function Board({
             />
           ) : null;
         })}
-        {canAdd ? (
+        {canAdd && layout.grid ? (
           <AddSquare
             onOpen={() => {
               setIsPicking(true);

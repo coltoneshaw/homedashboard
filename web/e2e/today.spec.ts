@@ -50,8 +50,8 @@ test.describe('Today on the seeded family', () => {
     await expect(leave).toBeVisible();
     // Jo's school run is at 8:00 and Alex's stand-up at 9:00.
     await expect(leave.getByText('Alex', { exact: true })).toBeVisible();
-    await expect(leaveTime(page, '8:00')).toBeVisible();
-    await expect(leaveTime(page, '9:00')).toBeVisible();
+    await expect(leaveTime(page, '8:00 AM')).toBeVisible();
+    await expect(leaveTime(page, '9:00 AM')).toBeVisible();
     await expect(page.getByText("Tomorrow's plan")).toHaveCount(0);
   });
 
@@ -74,9 +74,9 @@ test.describe('Today on the seeded family', () => {
   // at 8:00 tomorrow. Were it shown, Fi would have a leave time and tomorrow a first item.
   test('an event Calendar hides from the wall does not appear', async ({ page }) => {
     await page.goto('/today');
-    await expect(leaveTime(page, '8:00')).toBeVisible();
+    await expect(leaveTime(page, '8:00 AM')).toBeVisible();
     // Jo's school run is also at 8:00, so one row there is Jo's and none is Fi's.
-    await expect(leaveTime(page, '8:00')).toHaveCount(1);
+    await expect(leaveTime(page, '8:00 AM')).toHaveCount(1);
     await expect(page.getByText('Hidden school trip')).toHaveCount(0);
     await page.goto(`${evening}/today`);
     await expect(tile(page, "Tomorrow's plan", 'Swim class')).toBeVisible();
