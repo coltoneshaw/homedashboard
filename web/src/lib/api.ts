@@ -235,9 +235,17 @@ async function send(
   }
   if (!response.ok) {
     const problemType = await problemTypeOf(response.clone());
+    const sentence = await problemMessage(response);
+    if (sentence === SERVER_SILENT || sentence === REFUSED_SILENT) {
+      // The wall's console is read when something goes wrong: the family read the plain
+      // words, this keeps what happened. Method, path and status only, never a query or a body.
+      console.warn(
+        `${method} ${path.split('?', 1)[0] ?? path} answered ${String(response.status)}`,
+      );
+    }
     throw new ApiError(
       response.status,
-      await problemMessage(response),
+      sentence,
       secondsToWait(response.headers.get('Retry-After')),
       problemType,
     );

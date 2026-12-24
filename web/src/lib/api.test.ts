@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { refuse, stubApi } from '@/test/renderUi';
 import { health, session, todoList } from '@/test/wireFixtures';
 import { api, apiBlob, ApiError } from './api';
@@ -95,6 +95,33 @@ describe('api', () => {
   ])('says, for $what: $says', async ({ response, says }) => {
     stubApi({ 'GET /health': response });
     await expect(api('GET /health')).rejects.toThrow(says);
+  });
+
+  it('logs method, path and status once when plain words replace a status, and no query', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    stubApi({
+      'GET /health': () => new Response('<h1>502</h1>', { status: 502, statusText: 'Bad Gateway' }),
+    });
+    await expect(api('GET /health', { query: { secret: 'abc' } })).rejects.toThrow(
+      'The server did not answer.',
+    );
+    expect(warn).toHaveBeenCalledTimes(1);
+    expect(warn).toHaveBeenCalledWith('GET /health answered 502');
+    warn.mockRestore();
+  });
+
+  it('logs nothing when the server sent its own sentence', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    stubApi({
+      'GET /health': () =>
+        new Response('{"detail":"Not today."}', {
+          status: 500,
+          headers: { 'Content-Type': 'application/problem+json' },
+        }),
+    });
+    await expect(api('GET /health')).rejects.toThrow('Not today.');
+    expect(warn).not.toHaveBeenCalled();
+    warn.mockRestore();
   });
 
   it('keeps the status on the error for code, never in the sentence', async () => {
