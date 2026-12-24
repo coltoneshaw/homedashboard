@@ -232,6 +232,14 @@ func TestEditingWhatStravaBrought(t *testing.T) {
 	if own.ID == 0 || weights.ID == 0 {
 		t.Fatalf("Strava's own run and weights were not found among %+v", history(t, parent, alex))
 	}
+	// The flag says which rows Strava keeps the facts of: the two it read, and
+	// not the typed run that took its id.
+	if !own.IsFromStrava || !weights.IsFromStrava {
+		t.Errorf("rows read from Strava are not flagged: %+v %+v", own, weights)
+	}
+	if kept := detailOf(t, parent, typed.Workout.ID).Workout; kept.IsFromStrava {
+		t.Errorf("a typed run that took Strava's id is flagged: %+v", kept)
+	}
 	// Facts that are Strava's are refused.
 	for name, body := range map[string]wire.FitnessWorkoutEdit{
 		"another day":      {Day: "2026-12-10", Title: own.Title, HundredthMiles: *own.HundredthMiles, Seconds: *own.Seconds},
