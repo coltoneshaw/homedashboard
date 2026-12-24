@@ -56,8 +56,16 @@ func TestChoreTickStarsBackfillMatchesTheLedger(t *testing.T) {
 		amount int
 		who    string
 	}{
-		{"earn", 1, "Fi"}, {"earn", 3, "Wren"}, {"earn", 10, "Wren"}, {"earn", 2, "Fi"},
-		{"undo", -2, "Fi"}, {"spend", -5, "Wren"}, {"spin", -20, "Wren"}, {"refund", 5, "Wren"}, {"adjust", 7, "Fi"}, {"adjust", -4, "Fi"},
+		{"earn", 1, "Fi"},
+		{"earn", 3, "Wren"},
+		{"earn", 10, "Wren"},
+		{"earn", 2, "Fi"},
+		{"undo", -2, "Fi"},
+		{"spend", -5, "Wren"},
+		{"spin", -20, "Wren"},
+		{"refund", 5, "Wren"},
+		{"adjust", 7, "Fi"},
+		{"adjust", -4, "Fi"},
 	}
 	for i, e := range entries {
 		exec(`INSERT INTO star_ledger (kind, amount, person_id, source, created_at) VALUES ($1, $2, $3, 'test', now())`, e.kind, e.amount, kids[e.who])
