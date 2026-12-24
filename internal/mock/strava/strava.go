@@ -213,7 +213,7 @@ func (m *Mock) athlete(w http.ResponseWriter, _ *http.Request, account string) {
 func (m *Mock) started(a Activity) (local string, at time.Time) {
 	day := m.now().AddDate(0, 0, -a.DaysAgo)
 	at = time.Date(day.Year(), day.Month(), day.Day(), a.Hour, 0, 0, 0, day.Location())
-	return at.Format("2006-01-02T15:04:05") + "Z", at
+	return at.Format(time.DateOnly) + fmt.Sprintf("T%02d:00:00Z", a.Hour), at
 }
 
 // summary is an activity as the list has it.
