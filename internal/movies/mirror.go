@@ -438,7 +438,10 @@ func (s *Service) pullMirror(ctx context.Context, conn *outside.Conn, root strin
 	// does, or there is none to try, nobody is counted this run.
 	countsAgainst := read+answered > len(failedRead)-answered
 	if read == 0 && answered == 0 && tried > 0 {
-		countsAgainst = s.detailsWork(ctx, kept, failedRead)
+		countsAgainst = detailsWork(ctx, kept, failedRead, func(ctx context.Context, id int64) error {
+			_, err := s.fetchFilm(ctx, id)
+			return err
+		})
 	}
 
 	rows, err := getFilms(ctx, s.deps.DB, order)
@@ -632,25 +635,35 @@ func (s *Service) stated(ctx context.Context, films []Film) ([]Film, error) {
 	return films, nil
 }
 
-// detailsProbes is how many kept films a run whose every film read failed
+// detailsProbes is how many kept films a run whose every film read fails
 // tries again, to tell bad films from film details failing for all.
 const detailsProbes = 3
 
+// detailsDeadline bounds the whole probe step, all three reads together. The
+// Sync runs every 5 minutes (mirrorEvery) and the kit's client cuts one call
+// off at 10 seconds, so three slow probes could take 30 seconds on top of the
+// list reads. 15 seconds is one and a half calls: a slow Seerr cannot hold a
+// run near its period, and a probe it cuts off counts as did not read.
+const detailsDeadline = 15 * time.Second
+
 // detailsWork reads up to detailsProbes of the kept films that did not fail
 // this run, and says whether any of them read: Seerr gives film details, so a
-// film that failed is one it cannot give. False when none read or none was
-// there to try.
-func (s *Service) detailsWork(ctx context.Context, kept []Film, failed map[int64]bool) bool {
+// film that failed is one it cannot give. False when none read, none was
+// there to try, or the deadline ran out first. The reads share one context
+// derived from the caller's.
+func detailsWork(ctx context.Context, kept []Film, failed map[int64]bool, read func(context.Context, int64) error) bool {
+	ctx, cancel := context.WithTimeout(ctx, detailsDeadline)
+	defer cancel()
 	tried := 0
 	for i := range kept {
 		if failed[kept[i].ID] {
 			continue
 		}
 		tried++
-		if tried > detailsProbes {
+		if tried > detailsProbes || ctx.Err() != nil {
 			break
 		}
-		if _, err := s.fetchFilm(ctx, kept[i].ID); err == nil {
+		if read(ctx, kept[i].ID) == nil {
 			return true
 		}
 	}
