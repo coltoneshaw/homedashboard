@@ -203,3 +203,50 @@ func TestOursSurvivesASyncAndAnArchive(t *testing.T) {
 	upsert(t, env, stew(nil))
 	check("after archive and back")
 }
+
+func TestThePlansCookFallbackSkipsAnInactiveRecipeCook(t *testing.T) {
+	t.Parallel()
+	env := moduletest.New(t)
+	parent := env.AsParent(t)
+	id := upsert(t, env, stew(nil))
+	fi := env.Person(t, "Fi")
+	body := wire.SetMealRecipeOurs{CookPersonID: &fi.ID, Prep: []wire.MealPrepStepIn{}}
+	apitest.WantStatus(t, apitest.Do(t, parent, http.MethodPut, oursPath(id), body), http.StatusOK)
+	day := todayOf(t, env).Monday()
+	apitest.WantStatus(t, putDay(t, parent, day, wire.SetMealPlanDay{RecipeID: &id}), http.StatusOK)
+	setActive := func(active bool) {
+		t.Helper()
+		if err := store.Exec(t.Context(), env.DB, "set active", `UPDATE people SET active = $2 WHERE id = $1`, fi.ID, active); err != nil {
+			t.Fatal(err)
+		}
+	}
+	cases := []struct {
+		name   string
+		active bool
+		want   int64
+	}{
+		{"an active recipe cook is the day's cook", true, fi.ID},
+		{"an inactive recipe cook is named by no one", false, 0},
+		{"made active again, the cook shows", true, fi.ID},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			setActive(tc.active)
+			days := readDays(t, parent, day, day)
+			var plan int64
+			if days[0].CookPersonID != nil {
+				plan = *days[0].CookPersonID
+			}
+			if plan != tc.want {
+				t.Errorf("GET /meals/plan cook = %d, want %d", plan, tc.want)
+			}
+			dinners, err := env.Src.Dinners.Dinners(t.Context(), day, day)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if dinners[0].CookPersonID != tc.want {
+				t.Errorf("Dinners cook = %d, want %d", dinners[0].CookPersonID, tc.want)
+			}
+		})
+	}
+}
