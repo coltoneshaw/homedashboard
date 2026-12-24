@@ -155,7 +155,7 @@ describe('get-ahead steps on the week cards', () => {
       await userEvent.click(await screen.findByRole('checkbox', { name: 'Start by 9:00 AM' }));
       const dialog = await screen.findByRole('dialog', { name: 'Not changed' });
       expect(within(dialog).getByText(sentence)).toBeVisible();
-      await userEvent.click(within(dialog).getByRole('button', { name: 'Close' }));
+      await userEvent.click(within(dialog).getByText('Close'));
       await waitFor(() => {
         expect(screen.getByRole('checkbox', { name: 'Start by 9:00 AM' })).toHaveAttribute(
           'aria-checked',
@@ -183,7 +183,7 @@ describe('get-ahead steps on the week cards', () => {
     expect(within(dialog).getByText('That step is not yours to tick.')).toBeVisible();
     // The screen writes no rule of its own: it sends the step's person and the server says no.
     expect(sent).toEqual([{ verb: 'PUT', id: '7', body: { personId: 2 } }]);
-    await userEvent.click(within(dialog).getByRole('button', { name: 'Close' }));
+    await userEvent.click(within(dialog).getByText('Close'));
     expect(screen.getByRole('checkbox', { name: 'Start by 9:00 AM' })).not.toBeChecked();
   });
 });

@@ -25,7 +25,7 @@ export interface PersonSettings {
 /**
 The quiet tile for a reader who is sent nothing: one control, no names, no count.
 */
-function Kept({ isKept }: { isKept: boolean }) {
+export function Kept({ isKept }: { isKept: boolean }) {
   return isKept ? (
     <Stack flex={1} justify="center">
       <MoreForParentsLine isMore form="tile" />

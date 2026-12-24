@@ -165,13 +165,7 @@ export function BoardPage({
     );
   }
   // A board the server does not send this reader is no page of theirs.
-  if (layout.isNotFound) {
-    return (
-      <Page {...frame}>
-        <NotFound />
-      </Page>
-    );
-  }
+  if (layout.isNotFound) return <NotFound />;
   return (
     <Page
       {...frame}
