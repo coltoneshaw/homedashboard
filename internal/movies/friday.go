@@ -226,6 +226,13 @@ func (s *Service) pickFriday(ctx context.Context, in *fridayPut) (*fridayOutput,
 	}
 	by := person.ID
 	if err := keepPick(ctx, s.deps.DB, pick{On: on, Film: f.ID, By: &by, PickedAt: s.deps.Clock.Now()}, local.Today); err != nil {
+		if errors.Is(err, store.ErrReferenced) {
+			// The film or the person went between the checks and the write.
+			if _, gone := s.deps.DB.PersonGet(ctx, person.ID); errors.Is(gone, store.ErrNotFound) {
+				return fail(kit.Refuse(sentenceGone))
+			}
+			return fail(fmt.Errorf("movies: film %d: %w", f.ID, store.ErrNotFound))
+		}
 		return fail(fmt.Errorf("movies: keep friday: %w", err))
 	}
 	thing := filmsThing

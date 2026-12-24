@@ -1,12 +1,16 @@
 package movies_test
 
 import (
+	"fmt"
 	"net/http"
 	"slices"
+	"strings"
+	"sync"
 	"testing"
 	"time"
 
 	"github.com/coltoneshaw/homedashboard/internal/apitest"
+	"github.com/coltoneshaw/homedashboard/internal/auth"
 	"github.com/coltoneshaw/homedashboard/internal/moduletest"
 	"github.com/coltoneshaw/homedashboard/internal/store"
 	"github.com/coltoneshaw/homedashboard/internal/wire"
@@ -344,5 +348,186 @@ func TestTheSeedPicksAFridayFilm(t *testing.T) {
 	}
 	if ids := fridayFilms(t, env.AsDevice(t)); !slices.Contains(ids, 1001) {
 		t.Errorf("the seeded list %v lacks the pick", ids)
+	}
+}
+
+// fridayLogTitle is the picker's Log line for a film.
+func fridayLogTitle(t *testing.T, c *apitest.Client, personID int64) (string, bool) {
+	t.Helper()
+	resp := apitest.Do(t, c, http.MethodGet, fmt.Sprintf("/api/v1/log?personId=%d", personID), nil)
+	apitest.WantStatus(t, resp, http.StatusOK)
+	for _, e := range apitest.Decode[wire.PersonLog](t, resp).Entries {
+		if strings.Contains(e.Title, "Moana") {
+			return e.Title, true
+		}
+	}
+	return "", false
+}
+
+func TestThePickersLogHidesTheTitleFromWhoMayNotSeeTheFilm(t *testing.T) {
+	t.Parallel()
+	env := fridayWorld(t)
+	wren, alex, fi := env.Person(t, "Wren").ID, env.Person(t, "Alex").ID, env.Person(t, "Fi").ID
+	// Moana is 7 and up. Wren and Alex may see it; Fi and the bare wall may not.
+	setRule(t, env, "movies.films.sevenup", wire.VisibilityInput{Audience: "people", PersonIDs: []int64{wren, alex}})
+	apitest.WantStatus(t, putFriday(t, env.AsPerson(t, wren), fMoana, wren), http.StatusOK)
+	for _, tc := range []struct {
+		name string
+		as   *apitest.Client
+		want bool
+	}{
+		{"the picker", env.AsPerson(t, wren), true},
+		{"a parent who may see it", env.AsParent(t), true},
+		{"a sibling who may not", env.AsPerson(t, fi), false},
+		{"the bare wall", env.AsDevice(t), false},
+	} {
+		if _, saw := fridayLogTitle(t, tc.as, wren); saw != tc.want {
+			t.Errorf("%s: the title is shown %v, want %v", tc.name, saw, tc.want)
+		}
+	}
+	// A sibling who may see it reads it.
+	setRule(t, env, "movies.films.sevenup", wire.VisibilityInput{Audience: "people", PersonIDs: []int64{wren, alex, fi}})
+	if _, saw := fridayLogTitle(t, env.AsPerson(t, fi), wren); !saw {
+		t.Error("a sibling who may see the film does not read the title")
+	}
+}
+
+func TestTwoPicksAtOnceLeaveOneRow(t *testing.T) {
+	t.Parallel()
+	env := fridayWorld(t)
+	wall := env.AsDevice(t)
+	fi, wren := env.Person(t, "Fi").ID, env.Person(t, "Wren").ID
+	for round := range 12 {
+		var wg sync.WaitGroup
+		codes := make([]int, 4)
+		for i := range codes {
+			wg.Add(1)
+			go func() {
+				defer wg.Done()
+				film, who := int64(fToyStory), fi
+				if i%2 == 1 {
+					film, who = fMoana, wren
+				}
+				resp := putFriday(t, wall, film, who)
+				codes[i] = resp.StatusCode
+				_ = resp.Body.Close()
+			}()
+		}
+		wg.Wait()
+		for i, c := range codes {
+			if c != http.StatusOK {
+				t.Fatalf("round %d: put %d answered %d", round, i, c)
+			}
+		}
+		n, err := store.QueryOne(t.Context(), env.DB, "count fridays", store.Value[int], `SELECT count(*) FROM movie_friday`)
+		if err != nil || n != 1 {
+			t.Fatalf("round %d: rows %d err %v, want one", round, n, err)
+		}
+		// The last pick wins.
+		last := int64(fToyStory)
+		if round%2 == 1 {
+			last = fMoana
+		}
+		apitest.WantStatus(t, putFriday(t, wall, last, fi), http.StatusOK)
+		if g := getFriday(t, wall); g.Film == nil || g.Film.ID != last {
+			t.Fatalf("round %d: after a last pick of %d the Friday reads %+v", round, last, g)
+		}
+	}
+}
+
+func TestPickingFridayOnALockedScreen(t *testing.T) {
+	t.Parallel()
+	env := fridayWorld(t)
+	wall := env.AsDevice(t)
+	var alex int64
+	for _, p := range env.People(t) {
+		if p.Role == auth.RoleParent {
+			alex = p.ID
+			break
+		}
+	}
+	token, _, err := env.Auth.OpenPinSession(t.Context(), wall.DeviceID, alex)
+	if err != nil {
+		t.Fatal(err)
+	}
+	by := wall.With("X-Signed-In", "yes")
+	by.SetCookie(auth.PinCookieName, token)
+	apitest.WantStatus(t, apitest.Do(t, by, http.MethodPut, "/api/v1/session/lock", wire.ScreenLock{IsLocked: true}), http.StatusOK)
+	apitest.WantStatus(t, putFriday(t, wall, fToyStory, env.Person(t, "Fi").ID), http.StatusLocked)
+	if g := getFriday(t, env.AsParent(t)); g.IsPicked {
+		t.Errorf("a locked screen made a pick: %+v", g)
+	}
+}
+
+func TestWhichFridayInAnotherZone(t *testing.T) {
+	t.Parallel()
+	// The clock starts Monday 14 Dec 2026, 16:05 UTC. Friday 18 Dec 23:30 UTC
+	// is still Friday in Chicago and already Saturday in Auckland, and
+	// Friday 18 Dec 02:00 UTC is still Thursday in Chicago.
+	for _, tc := range []struct {
+		name string
+		zone string
+		at   time.Duration
+		want string
+	}{
+		{"Chicago, Thursday evening there", "America/Chicago", 3*24*time.Hour + 10*time.Hour, "2026-12-18"},
+		{"Chicago, Friday evening there", "America/Chicago", 4*24*time.Hour + 7*time.Hour + 25*time.Minute, "2026-12-18"},
+		{"Auckland, already Saturday", "Pacific/Auckland", 4*24*time.Hour + 7*time.Hour + 25*time.Minute, "2026-12-25"},
+		{"Auckland, Friday there", "Pacific/Auckland", 3*24*time.Hour + 10*time.Hour, "2026-12-18"},
+		{"Honolulu, Friday there while UTC is Saturday", "Pacific/Honolulu", 4*24*time.Hour + 10*time.Hour, "2026-12-18"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			env := fridayWorld(t)
+			if err := store.Exec(t.Context(), env.DB, "set zone", `UPDATE household_settings SET timezone = $1`, tc.zone); err != nil {
+				t.Fatal(err)
+			}
+			env.Clock.Advance(tc.at)
+			if g := getFriday(t, env.AsDevice(t)); g.On != tc.want {
+				t.Errorf("on %s, want %s", g.On, tc.want)
+			}
+		})
+	}
+}
+
+func TestAPersonOrFilmGoingBetweenTheCheckAndTheWrite(t *testing.T) {
+	t.Parallel()
+	for _, tc := range []struct {
+		name string
+		sql  string
+		want int
+	}{
+		{"the person goes", `DELETE FROM people WHERE id = $1::bigint AND $2::bigint > 0`, http.StatusConflict},
+		{"the film goes", `DELETE FROM movie_films WHERE tmdb_key = $2::bigint AND $1::bigint > 0`, http.StatusNotFound},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			env := fridayWorld(t)
+			ctx := t.Context()
+			fi := env.Person(t, "Fi").ID
+			// The write waits a second after the checks, and the test removes
+			// what the pick points at meanwhile.
+			for _, q := range []string{
+				`CREATE FUNCTION test_wait() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN PERFORM pg_sleep(1); RETURN NEW; END $$`,
+				`CREATE TRIGGER test_wait BEFORE INSERT ON movie_friday FOR EACH ROW EXECUTE FUNCTION test_wait()`,
+			} {
+				if err := store.Exec(ctx, env.DB, "trigger", q); err != nil {
+					t.Fatal(err)
+				}
+			}
+			done := make(chan int)
+			go func() {
+				resp := putFriday(t, env.AsDevice(t), fToyStory, fi)
+				_ = resp.Body.Close()
+				done <- resp.StatusCode
+			}()
+			time.Sleep(400 * time.Millisecond)
+			if err := store.Exec(ctx, env.DB, "take away", tc.sql, fi, int64(fToyStory)); err != nil {
+				t.Fatal(err)
+			}
+			if got := <-done; got != tc.want {
+				t.Errorf("the PUT answered %d, want %d", got, tc.want)
+			}
+		})
 	}
 }
