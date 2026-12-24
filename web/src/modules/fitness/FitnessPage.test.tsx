@@ -1,8 +1,10 @@
 import { screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
-import { renderModule } from '@/test/renderUi';
+import { renderModule, renderUi, stubApi } from '@/test/renderUi';
+import { personList } from '@/test/wireFixtures';
 import type { FitnessWeek } from '@/lib/wire';
 import { fitnessPerson, fitnessWeek } from './fitnessFixtures';
+import { DoneTile } from './FitnessTiles';
 import { fitnessModule } from './module';
 
 type Who = 'parent' | 'kid' | 'wall';
@@ -70,6 +72,32 @@ describe('FitnessPage', () => {
     }
     for (const words of hides) expect(screen.queryByText(words)).toBeNull();
   });
+
+  it('says nobody keeps workouts when the server sends nobody and keeps nothing', async () => {
+    draw(fitnessWeek({ people: [], isKept: false }));
+    expect(await screen.findByText('Nobody keeps workouts')).toBeVisible();
+    expect(screen.queryByRole('button', { name: 'More for parents · PIN' })).toBeNull();
+  });
+
+  it.each([
+    { name: 'kept', isKept: true, shows: 'More for parents · PIN' },
+    { name: 'not kept', isKept: false, shows: 'Not shown here' },
+  ])(
+    'draws a tile placed for a parent not sent ($name) without them',
+    async ({ isKept, shows }) => {
+      stubApi({
+        'GET /people': () => personList(),
+        'GET /fitness/week': () =>
+          fitnessWeek({ people: [fitnessPerson({ personId: 1 })], isKept }),
+      });
+      renderUi(<DoneTile settings={{ personId: 2 }} size="1x1" />);
+      expect(await screen.findByText(shows)).toBeVisible();
+      expect(screen.queryByText('Jo')).toBeNull();
+      expect(screen.queryByText('Alex')).toBeNull();
+      expect(screen.queryByText('On pace')).toBeNull();
+      expect(screen.queryByText(/of 5/)).toBeNull();
+    },
+  );
 
   it('offers no way to log yet', async () => {
     draw(fitnessWeek({ people: [fitnessPerson({ plan: [], days: [] })] }));

@@ -53,9 +53,28 @@ describe('fitness words', () => {
       '1 lift · 245 lb',
     ],
     [
+      'a run of 3.04 miles',
+      fitnessWorkout({ hundredthMiles: 304, seconds: 1651, paceSeconds: 543 }),
+      '3.04 mi · 27:31 · 9:03 /mi',
+    ],
+    [
+      'a run with no pace sent',
+      {
+        id: 3,
+        personId: 1,
+        day: '2026-12-15',
+        kind: 'run' as const,
+        title: 'Run',
+        hundredthMiles: 100,
+        seconds: 600,
+        note: '',
+      },
+      '1.00 mi · 10:00',
+    ],
+    [
       'a run with nothing sent',
-      { ...fitnessWorkout(), hundredthMiles: 100, seconds: 600 },
-      '1.00 mi · 10:00 · 8:56 /mi',
+      { id: 4, personId: 1, day: '2026-12-15', kind: 'run' as const, title: 'Run', note: '' },
+      '',
     ],
   ])('writes %s', (_name, workout, words) => {
     expect(workoutDetail(workout)).toBe(words);

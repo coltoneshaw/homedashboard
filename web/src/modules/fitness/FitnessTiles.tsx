@@ -251,20 +251,23 @@ export function LogTile({ settings, size }: WidgetProperties<PersonSettings>) {
 
 function PersonRow({
   person,
-  name,
-  color,
+  who,
 }: {
   person: FitnessPerson;
-  name: string;
-  color: string;
+  who: { name: string; color: string } | undefined;
 }) {
   return (
     <Group justify="space-between" wrap="nowrap" gap="sm" miw={0} py="xs">
+      {/* A person the family list does not name still has the score the server sent. */}
       <Group gap="sm" wrap="nowrap" miw={0}>
-        <PersonAvatar name={name} color={color} />
-        <Text kind="strong" truncate>
-          {name}
-        </Text>
+        {who ? (
+          <>
+            <PersonAvatar name={who.name} color={who.color} />
+            <Text kind="strong" truncate>
+              {who.name}
+            </Text>
+          </>
+        ) : null}
       </Group>
       <ScoreLine person={person} />
     </Group>
@@ -280,10 +283,9 @@ function PeopleBody({
 }) {
   return (
     <Stack gap={0} miw={0}>
-      {people.flatMap((person) => {
-        const who = nameOf(person.personId);
-        return who ? [<PersonRow key={person.personId} person={person} {...who} />] : [];
-      })}
+      {people.map((person) => (
+        <PersonRow key={person.personId} person={person} who={nameOf(person.personId)} />
+      ))}
     </Stack>
   );
 }
