@@ -21,7 +21,9 @@ export function useReadingMode(): {
   const isAvailable = useIsSpeechAvailable();
   const [isOn, setIsOn] = useState(false);
   const [current, setCurrent] = useState<string | undefined>(undefined);
-  const [isPaused, setIsPaused] = useState(false);
+  // How long the server said to wait, in milliseconds, while the speakers are paused.
+  const [pausedMs, setPausedMs] = useState<number | undefined>(undefined);
+  const isPaused = pausedMs !== undefined;
   const { pathname } = useLocation();
   const { openId } = useOpenSheet();
   const isIdle = useIsIdle();
@@ -45,12 +47,12 @@ export function useReadingMode(): {
   useEffect(() => {
     if (!isPaused) return;
     const timer = setTimeout(() => {
-      setIsPaused(false);
-    }, BUSY_WAIT_MS);
+      setPausedMs(undefined);
+    }, pausedMs);
     return () => {
       clearTimeout(timer);
     };
-  }, [isPaused]);
+  }, [isPaused, pausedMs]);
   useEffect(() => {
     if (!isOn) speaker.stop();
   }, [isOn, speaker]);
@@ -70,10 +72,11 @@ export function useReadingMode(): {
       read: (sentence) => {
         speaker.stop();
         setCurrent(sentence);
-        speaker.speak(sentence, (outcome) => {
+        speaker.speak(sentence, (outcome, waitSeconds) => {
           // However it ended, the icon stops; a refusal shows nothing, and busy waits a minute.
           setCurrent((now) => (now === sentence ? undefined : now));
-          if (outcome === 'busy') setIsPaused(true);
+          if (outcome === 'busy')
+            setPausedMs(waitSeconds === undefined ? BUSY_WAIT_MS : waitSeconds * 1000);
         });
       },
     },

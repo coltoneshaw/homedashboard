@@ -16,13 +16,13 @@ import { useReadingMode } from './useReadingMode';
 /**
 A speaker that writes down what it was asked to say, and ends it as the test says.
 */
-function fakeSpeaker(outcome?: SpeechOutcome) {
+function fakeSpeaker(outcome?: SpeechOutcome, waitSeconds?: number) {
   const said: string[] = [];
   let stops = 0;
   const speaker: Speaker = {
     speak: (sentence, onEnd) => {
       said.push(sentence);
-      if (outcome) onEnd(outcome);
+      if (outcome) onEnd(outcome, waitSeconds);
     },
     stop: () => {
       stops += 1;
@@ -192,17 +192,20 @@ describe('reading mode', () => {
     expect(screen.getByRole('button', { name: 'Read Chores' })).toBeEnabled();
   });
 
-  it('does not ask again for a minute after the server says busy', async () => {
+  it.each([
+    { what: 'a minute when the server did not say how long', wait: undefined, ms: BUSY_WAIT_MS },
+    { what: 'as long as the server said', wait: 20, ms: 20_000 },
+  ])('does not ask again for $what', async ({ wait, ms }) => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
-    const { speaker, said } = fakeSpeaker('busy');
+    const { speaker, said } = fakeSpeaker('busy', wait);
     serve();
     draw(speaker);
-    const user = userEvent.setup({ advanceTimers: (ms) => vi.advanceTimersByTime(ms) });
+    const user = userEvent.setup({ advanceTimers: (step) => vi.advanceTimersByTime(step) });
     await user.click(await readButton());
     await user.click(screen.getByRole('button', { name: 'Read Chores' }));
     expect(screen.getByRole('button', { name: 'Read Chores' })).toBeDisabled();
     act(() => {
-      vi.advanceTimersByTime(BUSY_WAIT_MS - 1000);
+      vi.advanceTimersByTime(ms - 1000);
     });
     expect(screen.getByRole('button', { name: 'Read Chores' })).toBeDisabled();
     act(() => {

@@ -1,4 +1,5 @@
 import { createContext, use } from 'react';
+import { ApiError } from '@/lib/api';
 
 /**
 What says a sentence out loud. The only thing the reading mode knows about speech: the real one
@@ -10,16 +11,31 @@ export interface Speaker {
   said no (quiet hours, off, down, too long), `busy` when it said wait (too many in a minute).
   Never throws, and nothing is shown to the family on a refusal: the icon just stops.
   */
-  speak: (sentence: string, onEnd: (outcome: SpeechOutcome) => void) => void;
+  speak: (sentence: string, onEnd: (outcome: SpeechOutcome, waitSeconds?: number) => void) => void;
   stop: () => void;
 }
 
 export type SpeechOutcome = 'done' | 'refused' | 'busy';
 
 /**
-How long the speakers do not ask again after the server said busy.
+How long the speakers do not ask again after the server said busy, when it did not say how long
+(no Retry-After, or one that is not a number of seconds).
 */
 export const BUSY_WAIT_MS = 60_000;
+
+/**
+How a refusal from the speech route ends a press: `speech_busy` (429) is busy, and its Retry-After
+says how long to wait; `speech_quiet` (409), `speech_down` (503) and anything else, such as a 404
+(off or not set up) or a 422 (too long or empty), are refused. Nothing is shown for any of them.
+*/
+export function outcomeOfRefusal(error: unknown): { outcome: SpeechOutcome; waitSeconds?: number } {
+  if (error instanceof ApiError && error.problemType === 'speech_busy') {
+    return error.retryAfterSeconds === undefined
+      ? { outcome: 'busy' }
+      : { outcome: 'busy', waitSeconds: error.retryAfterSeconds };
+  }
+  return { outcome: 'refused' };
+}
 
 /**
 Says nothing: the speaker a screen has until the server's speech is wired in.
