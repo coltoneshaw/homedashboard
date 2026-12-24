@@ -825,6 +825,21 @@ function failedOr(state: 'ready' | 'failing') {
     : { state, secrets: [integrationSecret({ label: 'API key' })] };
 }
 
+/**
+A save the test holds open: the stub answers only when `release` is called, so
+nothing depends on how long anything takes.
+*/
+const noop = () => undefined;
+
+function deferred() {
+  let release: () => void = noop;
+  // eslint-disable-next-line unicorn/prefer-promise-with-resolvers -- the TypeScript lib here has no withResolvers
+  const held = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  return { held, release };
+}
+
 describe('after a save', () => {
   const keptKey = integrationSecret({ label: 'API key', isSet: true, source: 'typed' });
 
@@ -865,6 +880,7 @@ describe('after a save', () => {
   });
 
   it('says Checking... while the save runs, takes one press, then draws the answer it sends', async () => {
+    const save = deferred();
     let state: 'ready' | 'failing' = 'ready';
     const sent: string[] = [];
     stubApi({
@@ -874,8 +890,8 @@ describe('after a save', () => {
       }),
       'PUT /integrations/{key}': async () => {
         sent.push('put');
-        // The server checks before it answers, so the save takes a moment.
-        await new Promise((resolve) => setTimeout(resolve, 300));
+        // The server checks before it answers: the save stays open until the test lets it land.
+        await save.held;
         state = 'failing';
         return integration(failedOr(state));
       },
@@ -884,10 +900,11 @@ describe('after a save', () => {
     await userEvent.click(await screen.findByRole('button', { name: 'Edit' }));
     const dialog = within(await screen.findByRole('dialog', { name: 'Edit Home Assistant' }));
     await userEvent.type(dialog.getByLabelText(/^(New )?API key/), TYPED);
-    const save = dialog.getByRole('button', { name: 'Save' });
-    await userEvent.click(save);
-    await userEvent.click(save);
+    const saveButton = dialog.getByRole('button', { name: 'Save' });
+    await userEvent.click(saveButton);
+    await userEvent.click(saveButton);
     expect(await dialog.findByText('Checking...')).toBeVisible();
+    save.release();
     const card = within(await screen.findByRole('listitem', { name: 'Home Assistant' }));
     expect(await card.findByText('Not answering')).toBeVisible();
     expect(card.queryByText('Not tried yet')).toBeNull();
@@ -905,6 +922,7 @@ describe('after a save', () => {
     { press: 'Clear' },
     { press: 'Replace' },
   ])('does nothing when $press is pressed while the save runs', async ({ press }) => {
+    const save = deferred();
     let state: 'ready' | 'failing' = 'ready';
     const sent: string[] = [];
     stubApi({
@@ -912,7 +930,7 @@ describe('after a save', () => {
       'GET /integrations': () => ({ integrations: [integration(twoKeys(state))] }),
       'PUT /integrations/{key}': async () => {
         sent.push('put');
-        await new Promise((resolve) => setTimeout(resolve, 300));
+        await save.held;
         state = 'failing';
         return integration(twoKeys(state));
       },
@@ -959,10 +977,12 @@ describe('after a save', () => {
       }
       // No default
     }
-    // Still the one dialog, still saving, and no other write went out.
+    // Still the one dialog, still saving (the save is held open), and no other write went out.
     expect(screen.getByRole('dialog', { name: 'Edit Home Assistant' })).toBeVisible();
+    expect(dialog.getByText('Checking...')).toBeVisible();
     expect(screen.queryByRole('dialog', { name: 'Clear the Other key?' })).toBeNull();
     expect(dialog.queryByLabelText(/New Other key/)).toBeNull();
+    save.release();
     const card = within(await screen.findByRole('listitem', { name: 'Home Assistant' }));
     expect(await card.findByText('Not answering')).toBeVisible();
     expect(sent).toEqual(['put']);
