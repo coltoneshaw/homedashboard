@@ -7,6 +7,14 @@ import { refuse } from '@/test/renderUi';
 import { mealRecipe, mealRecipeList, mealRecipeSummary, mealStockList } from '@/test/wireFixtures';
 import { mealsModule } from './module';
 
+/**
+The text box of one step, found in its own group.
+*/
+const textOf = (dialog: HTMLElement, number: number) =>
+  within(within(dialog).getByRole('group', { name: `Step ${number}` })).getByRole('textbox', {
+    name: /What to do/,
+  });
+
 const step = (id: number, text: string, daysBefore = 1) => ({ id, text, daysBefore });
 
 function recipeWith(prep: MealRecipe['prep'], cook: number | 'anyone' = 1): MealRecipe {
@@ -44,13 +52,13 @@ async function openEditor(
 describe('the dinner editor', () => {
   it('opens with the cook and the steps the recipe has', async () => {
     const { dialog } = await openEditor(recipeWith([step(1, 'Thaw the chicken')]));
-    expect(within(dialog).getByRole('textbox', { name: /Step 1/ })).toHaveValue('Thaw the chicken');
+    expect(textOf(dialog, 1)).toHaveValue('Thaw the chicken');
     expect(within(dialog).getByRole('combobox', { name: 'Cook' })).toHaveValue('1');
   });
 
   it('keeps the cook when only a step is edited', async () => {
     const { sent, dialog } = await openEditor(recipeWith([step(1, 'Thaw the chicken')], 1));
-    const text = within(dialog).getByRole('textbox', { name: /Step 1/ });
+    const text = textOf(dialog, 1);
     await userEvent.clear(text);
     await userEvent.type(text, 'Thaw the beef');
     await userEvent.click(within(dialog).getByRole('button', { name: 'Save' }));
@@ -84,9 +92,9 @@ describe('the dinner editor', () => {
       recipeWith([step(1, 'Thaw the chicken'), step(2, 'Make the sauce', 0)]),
     );
     await userEvent.click(within(dialog).getByRole('button', { name: 'Add a step' }));
-    await userEvent.type(within(dialog).getByRole('textbox', { name: /Step 3/ }), 'Set the table');
+    await userEvent.type(textOf(dialog, 3), 'Set the table');
     await userEvent.click(within(dialog).getByRole('button', { name: 'Remove step 1' }));
-    expect(within(dialog).queryByRole('textbox', { name: /Step 3/ })).toBeNull();
+    expect(within(dialog).queryByRole('group', { name: 'Step 3' })).toBeNull();
     await userEvent.click(within(dialog).getByRole('button', { name: 'Save' }));
     await waitFor(() => {
       expect(sent).toHaveLength(1);
@@ -95,13 +103,27 @@ describe('the dinner editor', () => {
     expect(sent[0]?.cookPersonId).toBe(1);
   });
 
+  it('names the group and says what the steps are', async () => {
+    const { dialog } = await openEditor(recipeWith([step(1, 'Thaw the chicken')]));
+    expect(within(dialog).getByRole('group', { name: 'Get-ahead steps' })).toBeVisible();
+    expect(within(dialog).getByText('Shown as to-dos on the days before the dinner')).toBeVisible();
+  });
+
+  it('starts a new step empty with the cursor in it', async () => {
+    const { dialog } = await openEditor(recipeWith([step(1, 'Thaw the chicken')]));
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Add a step' }));
+    const added = textOf(dialog, 2);
+    expect(added).toHaveValue('');
+    expect(added).toHaveFocus();
+  });
+
   it('stops at ten steps', async () => {
     const ten = Array.from({ length: 10 }, (_unused, index) =>
       step(index + 1, `Step ${index + 1} text`),
     );
     const { dialog } = await openEditor(recipeWith(ten));
     expect(within(dialog).getByRole('button', { name: 'Add a step' })).toBeDisabled();
-    expect(within(dialog).getByText('10 steps at most.')).toBeVisible();
+    expect(within(dialog).getByText('Ten steps at most')).toBeVisible();
   });
 
   it.each([
