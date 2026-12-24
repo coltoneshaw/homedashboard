@@ -147,6 +147,6 @@ describe('goals.note', () => {
     });
     renderUi(<NoteTile />);
     expect(await screen.findByText(words)).toBeVisible();
-    if (byline) expect(screen.getByText(byline)).toBeVisible();
+    if (byline) expect(await screen.findByText(byline)).toBeVisible();
   });
 });
