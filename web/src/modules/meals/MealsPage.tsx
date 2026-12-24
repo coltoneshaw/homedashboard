@@ -27,8 +27,9 @@ function copyWords(result: MealPlanCopy): string[] {
 
 /**
 The Meals screen: the week's dinners, Monday to Sunday, as cards, then the grocery
-list and the freezer. "Copy to next week" copies the shown week's dinners onto the week after
-week, keeping any day already planned, and says what it did.
+list and the freezer, all from the server. It steps to the week before or after.
+"Copy to next week" copies the shown week's dinners onto the week after it, keeping
+any day already planned, and says what it did.
 */
 export function MealsPage() {
   const shown = useShownWeek();
