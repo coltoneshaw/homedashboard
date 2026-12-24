@@ -1323,3 +1323,47 @@ func TestParentsSeeEveryThingThatCanAskForThePIN(t *testing.T) {
 	}
 	apitest.WantStatus(t, apitest.Do(t, env.AsService(t, "admin"), http.MethodGet, housePath+"/things", nil), http.StatusOK)
 }
+
+// A kept picture does not outlive the connection: once the address is taken
+// away the next ask is "not set up" even inside the 10 seconds, and the
+// picture is gone when the house is set up again.
+func TestAKeptPictureDoesNotOutliveTheConnection(t *testing.T) {
+	t.Parallel()
+	env, ha := syncedWorld(t)
+	wall := env.AsDevice(t)
+	apitest.WantStatus(t, snapshot(t, wall, "camera.front_door"), http.StatusOK)
+
+	resp := apitest.Do(t, env.AsParentWithPIN(t), http.MethodPut, "/api/v1/integrations/"+house.Key,
+		wire.IntegrationInput{Settings: map[string]string{"address": ""}})
+	apitest.WantStatus(t, resp, http.StatusOK)
+	got := apitest.WantProblem(t, snapshot(t, wall, "camera.front_door"), http.StatusConflict)
+	if got != "Home Assistant is not set up yet." {
+		t.Fatalf("a kept picture was served after the address was taken away, or said %q", got)
+	}
+
+	setAddress(t, env, ha.URL)
+	apitest.WantStatus(t, snapshot(t, wall, "camera.front_door"), http.StatusOK)
+	if got := ha.pictures.Load(); got != 2 {
+		t.Errorf("%d pictures fetched; the one kept before the disconnect was served again", got)
+	}
+}
+
+// Switching House off drops what is kept of the house: when it is switched
+// on again, inside the 10 seconds, the picture is fetched anew.
+func TestSwitchingHouseOffDropsTheKeptPictures(t *testing.T) {
+	t.Parallel()
+	env, ha := syncedWorld(t)
+	wall, parent := env.AsDevice(t), env.AsParentWithPIN(t)
+	// The server starts the modules that are on at boot.
+	if err := env.Modules.Start(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	apitest.WantStatus(t, snapshot(t, wall, "camera.front_door"), http.StatusOK)
+	for _, on := range []bool{false, true} {
+		apitest.WantStatus(t, apitest.Do(t, parent, http.MethodPut, "/api/v1/modules/"+house.ID, map[string]bool{"isEnabled": on}), http.StatusOK)
+	}
+	apitest.WantStatus(t, snapshot(t, wall, "camera.front_door"), http.StatusOK)
+	if got := ha.pictures.Load(); got != 2 {
+		t.Errorf("%d pictures fetched; the one kept before House was switched off was served again", got)
+	}
+}

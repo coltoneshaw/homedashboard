@@ -30,7 +30,7 @@ function wall(afterwards: 'held' | 'fails') {
     'GET /session': () =>
       session(state.isParent ? { kind: 'pin', canAdmin: true, personId: 11, role: 'parent' } : {}),
     'GET /themes': () => ({ active: 'everyday', shown: '', themes: [] }),
-    'GET /modules': () => ({ modules: [] }),
+    'GET /modules': () => ({ modules: [], widgets: [] }),
     'GET /notices': () => ({ notices: [] }),
     'GET /people': () => {
       if (state.isParent) return household;
@@ -120,7 +120,7 @@ describe('the family that cannot be read', () => {
     stubApi({
       'GET /session': () => session({ kind: 'device', canAdmin: false }),
       'GET /themes': () => ({ active: 'everyday', shown: '', themes: [] }),
-      'GET /modules': () => ({ modules: [] }),
+      'GET /modules': () => ({ modules: [], widgets: [] }),
       'GET /notices': () => ({ notices: [] }),
       'GET /people': () => {
         reads += 1;

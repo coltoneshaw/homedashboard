@@ -51,7 +51,7 @@ func init() {
 }
 
 func init() {
-	registerRoundTrip("93_fitness_regulars", func(ctx context.Context, t *testing.T, db *store.DB) {
+	registerRoundTrip("94_fitness_regulars", func(ctx context.Context, t *testing.T, db *store.DB) {
 		t.Helper()
 		person := `(SELECT id FROM people ORDER BY id LIMIT 1)`
 		foundationExec(ctx, t, db, `
