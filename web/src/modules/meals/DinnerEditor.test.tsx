@@ -15,7 +15,12 @@ const textOf = (dialog: HTMLElement, number: number) =>
     name: /What to do/,
   });
 
-const step = (id: number, text: string, daysBefore = 1) => ({ id, text, daysBefore });
+const step = (id: number, text: string, daysBefore = 1, atTime?: string) => ({
+  id,
+  text,
+  daysBefore,
+  ...(atTime !== undefined && { atTime }),
+});
 
 function recipeWith(prep: MealRecipe['prep'], cook: number | 'anyone' = 1): MealRecipe {
   const { cookPersonId: _usual, ...rest } = mealRecipe({ id: 7, title: 'Pasta bake', prep });
@@ -103,6 +108,57 @@ describe('the dinner editor', () => {
     expect(sent[0]?.cookPersonId).toBe(1);
   });
 
+  it.each([
+    {
+      name: 'a stored time is sent unchanged',
+      prep: [step(1, 'Thaw the chicken', 1, '07:30')],
+      clear: false,
+      sent: [{ text: 'Thaw the chicken', daysBefore: 1, atTime: '07:30' }],
+    },
+    {
+      name: 'a step with no time sends none',
+      prep: [step(1, 'Thaw the chicken')],
+      clear: false,
+      sent: [{ text: 'Thaw the chicken', daysBefore: 1 }],
+    },
+    {
+      name: 'a time cleared in the form is left out',
+      prep: [step(1, 'Thaw the chicken', 1, '07:30')],
+      clear: true,
+      sent: [{ text: 'Thaw the chicken', daysBefore: 1 }],
+    },
+  ])('$name', async ({ prep, clear, sent: expected }) => {
+    const { sent, dialog } = await openEditor(recipeWith(prep));
+    if (clear) {
+      // The time's clear button has no name of its own.
+      const clearButton = within(dialog)
+        .getByRole('group', { name: 'Step 1' })
+        .querySelector('button.mantine-CloseButton-root');
+      if (!clearButton) throw new Error('The time has no clear button');
+      await userEvent.click(clearButton);
+    }
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Save' }));
+    await waitFor(() => {
+      expect(sent).toHaveLength(1);
+    });
+    expect(sent[0]?.prep).toStrictEqual(expected);
+  });
+
+  it('sends the days before a step was changed to', async () => {
+    const { sent, dialog } = await openEditor(recipeWith([step(1, 'Thaw the chicken', 1)]));
+    await userEvent.selectOptions(
+      within(within(dialog).getByRole('group', { name: 'Step 1' })).getByRole('combobox', {
+        name: 'Days before',
+      }),
+      '3 days before',
+    );
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Save' }));
+    await waitFor(() => {
+      expect(sent).toHaveLength(1);
+    });
+    expect(sent[0]?.prep).toEqual([{ text: 'Thaw the chicken', daysBefore: 3 }]);
+  });
+
   it('names the group and says what the steps are', async () => {
     const { dialog } = await openEditor(recipeWith([step(1, 'Thaw the chicken')]));
     expect(within(dialog).getByRole('group', { name: 'Get-ahead steps' })).toBeVisible();
@@ -127,6 +183,7 @@ describe('the dinner editor', () => {
   });
 
   it.each([
+    { status: 403, sentence: 'Only a parent can change a dinner.' },
     { status: 404, sentence: 'That dinner is not there any more.' },
     { status: 422, sentence: 'A step needs words.' },
   ])('shows the refusal "$sentence"', async ({ status, sentence }) => {
