@@ -2,6 +2,7 @@ package movies_test
 
 import (
 	"context"
+	"io"
 	"net/http"
 	"slices"
 	"strings"
@@ -504,6 +505,129 @@ func TestAnAnswerThatCannotGetTheTurnIsToldItIsBusy(t *testing.T) {
 	}
 	if read := readFilm(t, env.AsParent(t), askable); read.State != "waiting" {
 		t.Errorf("the film is %q", read.State)
+	}
+}
+
+// The other order: the swap holds the rows and replaces them, and an answer
+// that starts then waits for it, finds its row gone, and writes again on the
+// one the swap put. The swap is played by the test, so the order is exact.
+func TestAnAnswerThatStartsDuringASwapIsWrittenOnTheNewRow(t *testing.T) {
+	t.Parallel()
+	env, seer := waitingAsk(t)
+	ctx := t.Context()
+	locked, finish, swapped := make(chan struct{}), make(chan struct{}), make(chan error, 1)
+	go func() {
+		swapped <- env.DB.InTx(ctx, func(tx store.Tx) error {
+			if err := store.Exec(ctx, tx, "lock the rows", `SELECT 1 FROM movie_seerr_films FOR UPDATE`); err != nil {
+				return err
+			}
+			close(locked)
+			<-finish
+			// What a swap does: the rows go and come back as Seerr last said.
+			if err := store.Exec(ctx, tx, "clear the rows", `DELETE FROM movie_seerr_films WHERE tmdb_key = $1`, askable); err != nil {
+				return err
+			}
+			return store.Exec(ctx, tx, "put the rows back", `
+INSERT INTO movie_seerr_films (tmdb_key, state, seerr_status, position, seerr_request)
+VALUES ($1, 'waiting', 'pendingApproval', 0, 7)`, askable)
+		})
+	}()
+	<-locked
+	answered := make(chan wire.FilmDetail, 1)
+	go func() {
+		resp := answer(t, env.AsParentWithPIN(t), askable, "yes")
+		apitest.WantStatus(t, resp, http.StatusOK)
+		answered <- apitest.Decode[wire.FilmDetail](t, resp)
+	}()
+	waitForLockWait(t, env)
+	close(finish)
+	if err := <-swapped; err != nil {
+		t.Fatal(err)
+	}
+	if got := <-answered; got.State != "coming" {
+		t.Errorf("the parent was told %q", got.State)
+	}
+	if read := readFilm(t, env.AsParent(t), askable); read.State != "coming" {
+		t.Errorf("the next read says %q: the answer was lost to the swap", read.State)
+	}
+	if n := seer.count("answer"); n != 1 {
+		t.Errorf("%d answers made to Seerr", n)
+	}
+}
+
+// waitForLockWait returns once Postgres shows a query waiting on a lock, in
+// real time.
+func waitForLockWait(t *testing.T, env *apitest.Env) {
+	t.Helper()
+	deadline := time.Now().Add(15 * time.Second)
+	for {
+		n, err := store.QueryOne(t.Context(), env.DB, "count blocked queries", store.Value[int],
+			`SELECT count(*) FROM pg_stat_activity WHERE wait_event_type = 'Lock' AND datname = current_database()`)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if n > 0 {
+			return
+		}
+		if time.Now().After(deadline) {
+			t.Fatal("nothing ever waited on a lock")
+		}
+		time.Sleep(20 * time.Millisecond)
+	}
+}
+
+// With every slot of a copy taken, the next answer is refused as busy at once
+// and calls nothing; the answers in flight finish; and a slot is free after.
+func TestTheNinthAnswerAtOnceIsRefusedAsBusy(t *testing.T) {
+	t.Parallel()
+	env, seer := waitingAsk(t)
+	seer.set(func(s *stand) { s.answerDelay = 300 * time.Millisecond })
+	const slots = 8
+	clients := make([]*apitest.Client, slots+1)
+	for i := range clients {
+		clients[i] = env.AsParentWithPIN(t)
+	}
+	var wg sync.WaitGroup
+	for _, c := range clients[:slots] {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			resp := answer(t, c, askable, "yes")
+			if resp.StatusCode != http.StatusOK {
+				b, _ := io.ReadAll(resp.Body)
+				t.Errorf("an answer in flight got %d: %s", resp.StatusCode, b)
+			}
+			_ = resp.Body.Close()
+		}()
+	}
+	// Every slot holds a connection of its own once it is taken.
+	deadline := time.Now().Add(15 * time.Second)
+	for {
+		n, err := store.QueryOne(t.Context(), env.DB, "count answer connections", store.Value[int],
+			`SELECT count(*) FROM pg_stat_activity WHERE application_name = 'homedashboard-movies-answer' AND datname = current_database()`)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if n >= slots {
+			break
+		}
+		if time.Now().After(deadline) {
+			t.Fatalf("only %d answers in flight", n)
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+	resp := answer(t, clients[slots], askable, "yes")
+	apitest.WantStatus(t, resp, http.StatusConflict)
+	if p := apitest.Decode[map[string]any](t, resp); p["detail"] != "Another answer for this film is still going. Try again in a moment." {
+		t.Errorf("the ninth was told %v", p)
+	}
+	wg.Wait()
+	if n := seer.count("answer"); n != 1 {
+		t.Errorf("%d answers made to Seerr", n)
+	}
+	// The slots are free again.
+	if got := answered(t, env.AsParentWithPIN(t), askable, "yes"); got.State != "coming" {
+		t.Errorf("after the rush: %q", got.State)
 	}
 }
 

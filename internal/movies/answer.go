@@ -228,9 +228,20 @@ func (s *Service) keepAnswer(ctx context.Context, film, request int64, state, st
 			err = store.Exec(ctx, tx, "drop answered movie request",
 				`DELETE FROM movie_seerr_films WHERE tmdb_key = $1 AND seerr_request = $2`, film, request)
 		} else {
-			err = store.Exec(ctx, tx, "keep answered movie request",
-				`UPDATE movie_seerr_films SET state = $3, seerr_status = $4 WHERE tmdb_key = $1 AND seerr_request = $2`,
-				film, request, state, status)
+			// A swap that held the rows first deletes and re-inserts them: this
+			// update waited for it, found its row gone and changed nothing. Each
+			// statement sees what has committed, so the second one finds the
+			// swap's new row and writes the answer on it. Still none: the
+			// request is not in the mirror, and there is no row to put right.
+			for range 2 {
+				var n int
+				n, err = store.ExecCount(ctx, tx, "keep answered movie request",
+					`UPDATE movie_seerr_films SET state = $3, seerr_status = $4 WHERE tmdb_key = $1 AND seerr_request = $2`,
+					film, request, state, status)
+				if err != nil || n > 0 {
+					break
+				}
+			}
 		}
 		if err != nil {
 			return err

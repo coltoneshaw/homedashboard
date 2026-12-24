@@ -353,8 +353,9 @@ func swapMirror(ctx context.Context, db *store.DB, films []mirrored, unread []un
 		// Take every mirrored row first. An answer in flight holds its film's
 		// row until it commits (keepAnswer writes the row and its note in one
 		// transaction), so this waits for it, and the notes read next include
-		// it; an answer that starts after waits for the swap and writes over
-		// what the swap put. One lock, so an answer is never lost to a swap.
+		// it; an answer that starts after waits for the swap, finds its row
+		// replaced, and writes again on the new one (keepAnswer). So an answer is
+		// never lost to a swap, whichever of them is first.
 		if err := store.Exec(ctx, tx, "lock mirrored movie films", `SELECT 1 FROM movie_seerr_films FOR UPDATE`); err != nil {
 			return fmt.Errorf("movies: wait for answers in flight: %w", err)
 		}
