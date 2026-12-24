@@ -38,6 +38,11 @@ interface DataTableProperties<Row> {
   */
   isScrolling?: boolean;
   /**
+  What a scrolling table is called to a screen reader, so the box that
+  scrolls can be reached and named from the keyboard.
+  */
+  label?: string;
+  /**
   The buttons at the end of a row.
   */
   actions?: (row: Row, index: number) => ReactNode;
@@ -100,6 +105,7 @@ export function DataTable<Row>({
   rowKey,
   minWidth,
   isScrolling = false,
+  label,
   actions,
   empty,
   isPlain = false,
@@ -121,61 +127,72 @@ export function DataTable<Row>({
   const { ref, width } = useElementSize();
   // Width is 0 until it is measured: draw the table then, never a flash of cards.
   const isNarrow = !isScrolling && width > 0 && width < minWidth;
-  const [first, ...rest] = columns;
+  const [first] = columns;
   const uid = useId();
+  const nameAt = columns.find((column) => column.isRowHeader) ?? first;
+  const rest = columns.filter((column) => column !== nameAt);
   const cards = (
-    <Stack gap="sm" role="list">
+    <Stack gap="sm">
       {empty !== undefined && rows.length === 0 ? <Text tone="quiet">{empty}</Text> : null}
-      {rows.map((row, index) => {
-        const titleId = `${uid}-${String(rowKey(row))}`;
-        return (
-          <Panel
-            key={rowKey(row)}
-            kind="outlined"
-            p="sm"
-            role="listitem"
-            aria-labelledby={titleId}
-            {...(onOpen && {
-              tabIndex: 0,
-              style: { cursor: 'pointer' },
-              'aria-current': rowKey(row) === openKey,
-              onClick: () => {
-                onOpen(row);
-              },
-              onKeyDown: pressed(() => {
-                onOpen(row);
-              }),
-            })}
-          >
-            <Stack gap="xs">
-              {first ? <div id={titleId}>{first.cell(row, index)}</div> : null}
-              <Stack gap="xs" component="dl" m={0}>
-                {rest.map((column) => (
-                  <Group key={column.header} gap="xs" wrap="wrap">
-                    <Text size="sm" tone="quiet" component="dt">
-                      {column.header}
-                    </Text>
-                    <Text size="sm" component="dd" m={0}>
-                      {column.cell(row, index)}
-                    </Text>
+      <Stack gap="sm" role={rows.length > 0 ? 'list' : undefined}>
+        {rows.map((row, index) => {
+          const titleId = `${uid}-${String(rowKey(row))}`;
+          return (
+            <Panel
+              key={rowKey(row)}
+              kind="outlined"
+              p="sm"
+              role="listitem"
+              aria-labelledby={titleId}
+              {...(onOpen && {
+                tabIndex: 0,
+                style: { cursor: 'pointer' },
+                'aria-current': rowKey(row) === openKey,
+                onClick: () => {
+                  onOpen(row);
+                },
+                onKeyDown: pressed(() => {
+                  onOpen(row);
+                }),
+              })}
+            >
+              <Stack gap="xs">
+                {nameAt ? <div id={titleId}>{nameAt.cell(row, index)}</div> : null}
+                <Stack gap="xs" component="dl" m={0}>
+                  {rest.map((column) => (
+                    <Group key={column.header} gap="xs" wrap="wrap">
+                      <Text size="sm" tone="quiet" component="dt">
+                        {column.header}
+                      </Text>
+                      <Text size="sm" component="dd" m={0} className={classes['value']}>
+                        {column.cell(row, index)}
+                      </Text>
+                    </Group>
+                  ))}
+                </Stack>
+                {actions ? (
+                  <Group gap="md" wrap="wrap" className={classes['cardActions']}>
+                    {actions(row, index)}
                   </Group>
-                ))}
+                ) : null}
               </Stack>
-              {actions ? (
-                <Group gap="md" wrap="wrap" className={classes['cardActions']}>
-                  {actions(row, index)}
-                </Group>
-              ) : null}
-            </Stack>
-          </Panel>
-        );
-      })}
+            </Panel>
+          );
+        })}
+      </Stack>
     </Stack>
   );
   const table = isNarrow ? (
     cards
   ) : (
-    <Table.ScrollContainer minWidth={minWidth}>
+    <Table.ScrollContainer
+      minWidth={minWidth}
+      {...(isScrolling && {
+        scrollAreaProps: {
+          viewportProps: { tabIndex: 0, role: 'region', 'aria-label': label ?? name ?? 'Table' },
+        },
+      })}
+    >
       <Table
         className={isScrolling ? classes['keepFirst'] : undefined}
         verticalSpacing={isDense ? 6 : 'sm'}
@@ -235,7 +252,13 @@ export function DataTable<Row>({
       </Table>
     </Table.ScrollContainer>
   );
-  if (name === undefined) return <Box ref={ref}>{table}</Box>;
+  // Unmeasured, the table is drawn but not shown: no flash of a table before the cards.
+  const measured = (
+    <Box ref={ref} className={width === 0 ? classes['unmeasured'] : undefined}>
+      {table}
+    </Box>
+  );
+  if (name === undefined) return measured;
   return (
     <Stack gap="xs">
       <Group justify="space-between" align="flex-end" wrap="wrap">
@@ -270,7 +293,7 @@ export function DataTable<Row>({
           </Menu.Dropdown>
         </Menu>
       </Group>
-      <Box ref={ref}>{table}</Box>
+      {measured}
     </Stack>
   );
 }

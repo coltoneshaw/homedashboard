@@ -1,14 +1,21 @@
 import { fireEvent, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type * as MantineHooks from '@mantine/hooks';
-import { describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { renderUi } from '@/test/renderUi';
 import { DataTable } from './DataTable';
 
+// The measured width of the table's own box: set per test.
+const measured = { width: 300 };
+
 vi.mock('@mantine/hooks', async (original) => ({
   ...(await original<typeof MantineHooks>()),
-  useElementSize: () => ({ ref: () => undefined, width: 300, height: 0 }),
+  useElementSize: () => ({ ref: () => undefined, width: measured.width, height: 0 }),
 }));
+
+beforeEach(() => {
+  measured.width = 300;
+});
 
 interface Row {
   id: number;
@@ -52,10 +59,58 @@ describe('DataTable, stacking', () => {
         rowKey={(row) => row.id}
         minWidth={520}
         isScrolling
+        label="Devices"
       />,
     );
     expect(screen.queryByRole('list')).not.toBeInTheDocument();
-    expect(screen.getByRole('table').className).toContain('keepFirst');
+    expect(screen.getByRole('table')).toBeVisible();
+    const box = screen.getByRole('region', { name: 'Devices' });
+    expect(box).toHaveAttribute('tabindex', '0');
+    expect(within(box).getByRole('table')).toBeVisible();
+  });
+
+  it('names a card by its row header column, not always the first', () => {
+    renderUi(
+      <DataTable
+        columns={[
+          { header: 'Change', cell: () => 'Added' },
+          { header: 'Device', cell: (row: Row) => row.name, isRowHeader: true },
+        ]}
+        rows={rows}
+        rowKey={(row) => row.id}
+        minWidth={520}
+      />,
+    );
+    expect(screen.getByRole('listitem', { name: 'Phone' })).toBeVisible();
+    expect(screen.queryByRole('listitem', { name: 'Added' })).not.toBeInTheDocument();
+  });
+
+  it('says so when empty, outside the list, and a list holds only cards', () => {
+    renderUi(
+      <DataTable
+        columns={[{ header: 'Device', cell: (row: Row) => row.name }]}
+        rows={[]}
+        rowKey={(row) => row.id}
+        minWidth={520}
+        empty="Nothing here."
+      />,
+    );
+    expect(screen.getByText('Nothing here.')).toBeVisible();
+    expect(screen.queryByRole('list')).not.toBeInTheDocument();
+  });
+
+  it('draws the table, not cards, until it is measured', () => {
+    measured.width = 0;
+    renderUi(
+      <DataTable
+        columns={[{ header: 'Device', cell: (row: Row) => row.name }]}
+        rows={rows}
+        rowKey={(row) => row.id}
+        minWidth={520}
+      />,
+    );
+    expect(screen.getByRole('table')).toBeInTheDocument();
+    expect(screen.queryByRole('list')).not.toBeInTheDocument();
   });
 
   it('draws a named card per row with its headings and actions, and opens on a press', async () => {
