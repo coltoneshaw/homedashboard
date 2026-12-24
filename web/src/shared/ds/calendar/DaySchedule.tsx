@@ -112,11 +112,11 @@ const floorRem = 1.25;
 const ceilingRem = 4.5;
 
 /**
-A column narrower than this, in rem, cannot write a title and its time on one
-line, so an hour gets the taller floor: room for the title on two lines and
+A column narrower than this, in rem, is a phone's: it cannot write a title and
+its time on one line, so an hour gets the taller floor: room for the title on two lines and
 the time under it. The day then scrolls, as it does at any floor.
 */
-const narrowRem = 9;
+const narrowRem = 6;
 const narrowFloorRem = 3.4;
 
 /**

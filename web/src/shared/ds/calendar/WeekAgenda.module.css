@@ -28,6 +28,11 @@
   overflow: auto;
 }
 
+/* The foot fades while there is more below. */
+.scroll[data-more] {
+  mask-image: linear-gradient(to bottom, black calc(100% - 2.5em), transparent);
+}
+
 .days {
   display: grid;
   /* As many days across as are wide enough to hold a whole word; the rest wrap below. */

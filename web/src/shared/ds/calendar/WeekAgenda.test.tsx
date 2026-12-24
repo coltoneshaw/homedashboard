@@ -1,5 +1,6 @@
-import { screen } from '@testing-library/react';
-import { describe, expect, it } from 'vitest';
+import { readFileSync } from 'node:fs';
+import { fireEvent, screen } from '@testing-library/react';
+import { describe, expect, it, vi } from 'vitest';
 import { renderUi } from '@/test/renderUi';
 import { WeekAgenda } from './WeekAgenda';
 
@@ -43,5 +44,35 @@ describe('the opened week', () => {
   ])('has its Dates panel say $says', ({ dates, says }) => {
     week(dates);
     expect(screen.getByText(says)).toBeVisible();
+  });
+});
+
+describe('a week taller than the sheet', () => {
+  it.each([
+    { scrolled: 0, isMore: true },
+    { scrolled: 500, isMore: false },
+  ])('scrolled to $scrolled, the foot fades: $isMore', ({ scrolled, isMore }) => {
+    vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockReturnValue(300);
+    vi.spyOn(HTMLElement.prototype, 'scrollHeight', 'get').mockReturnValue(800);
+    week([]);
+    const box = screen.getByRole('heading', { name: 'Mon' }).closest<HTMLElement>('[data-more]');
+    if (!box) throw new Error('no scroll box');
+    box.scrollTop = scrolled;
+    fireEvent.scroll(box);
+    expect(box.dataset['more'] === 'true').toBe(isMore);
+    vi.restoreAllMocks();
+  });
+});
+
+// jsdom does no layout, so the wrapping is checked in the style sheet that carries it.
+const css = readFileSync('src/shared/ds/calendar/WeekAgenda.module.css', 'utf8');
+describe("the opened week's style", () => {
+  it.each([
+    { rule: 'days wrap into columns that hold a whole word', pattern: /auto-fill, minmax\(/ },
+    { rule: 'the whole week is one row only when wide', pattern: /min-width: 90em[^}]*repeat\(7/s },
+    { rule: 'words are never broken inside', pattern: /\.words \{[^}]*overflow-wrap: normal/ },
+    { rule: 'the foot fades while there is more below', pattern: /\.scroll\[data-more\]/ },
+  ])('has it: $rule', ({ pattern }) => {
+    expect(css).toMatch(pattern);
   });
 });

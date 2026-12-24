@@ -211,9 +211,15 @@ describe('the hours', () => {
     { root: 16, room: 140, hour: '20px', why: 'the floor, 1.25 rem' },
     { root: 16, room: 700, hour: '50px', why: 'the room shared out' },
     { root: 16, room: 2000, hour: '72px', why: 'the ceiling, 4.5 rem' },
-    { root: 23, room: 140, hour: '28.75px', why: 'the wall at 2560: the floor' },
-    { root: 23, room: 700, hour: '50px', why: 'the wall at 2560: in px, not scaled again' },
-    { root: 23, room: 2000, hour: '103.5px', why: 'the wall at 2560: the ceiling' },
+    { root: 23, room: 140, column: 178, hour: '28.75px', why: 'the wall at 2560: the floor' },
+    {
+      root: 23,
+      room: 700,
+      column: 178,
+      hour: '50px',
+      why: 'the wall at 2560: in px, not scaled again',
+    },
+    { root: 23, room: 2000, column: 178, hour: '103.5px', why: 'the wall at 2560: the ceiling' },
     {
       root: 16,
       room: 140,
