@@ -49,7 +49,7 @@ func (s *Service) registerPlanRoutes(api huma.API) {
 		kit.Tells(eventPlanSet, ID, "today", "todos", "people")), s.setPlanDay)
 	huma.Register(api, kit.Op("set-meal-plan-servings", http.MethodPut, "/meals/plan/{date}/servings", "Set how many a day serves", "Meals", servingsCap,
 		kit.Describe("Sets only the day's servings and leaves its cook, time, note and recipe as they are. 404 when no dinner is planned "+
-			"on that date. Answers the day as GET /meals/plan sends it."),
+			"on that date; 422 for a day more than a year ahead or more than 60 days back, as the day's own write. Answers the day as GET /meals/plan sends it."),
 		kit.Tells(eventPlanSet, ID, "today", "todos", "people")), s.setPlanServings)
 	huma.Register(api, kit.Op("clear-meal-plan-day", http.MethodDelete, "/meals/plan/{date}", "Clear a day's dinner", "Meals", auth.CapParent,
 		kit.Status(http.StatusNoContent),
@@ -463,7 +463,7 @@ type servingsInput struct {
 }
 
 func (s *Service) setPlanServings(ctx context.Context, in *servingsInput) (*dayOutput, error) {
-	on, err := kit.ParseDate("date", in.Date)
+	on, err := s.checkedDay(ctx, in.Date)
 	if err != nil {
 		return nil, kit.Fail(ctx, s.deps.Log, err)
 	}

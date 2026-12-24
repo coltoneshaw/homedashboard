@@ -447,31 +447,46 @@ func TestAWrongPINOnAPlanWriteCountsTowardTheScreensCap(t *testing.T) {
 
 func TestSettingServingsTouchesNothingElseOnTheDay(t *testing.T) {
 	t.Parallel()
-	env := moduletest.New(t)
-	today := todayOf(t, env)
-	parent := env.AsParent(t)
-	cook := env.Person(t, "Fi").ID
-	day, empty := today.AddDays(2), today.AddDays(3)
+	w := newPrepWorld(t)
+	cook := w.fi
+	day, empty := w.today.AddDays(2), w.today.AddDays(3)
+	tooOld, tooFar := w.today.AddDays(-61), w.today.AddDays(366)
+	// Days outside the window that do have a dinner, so a refusal is the date's
+	// and not a missing day.
+	for _, d := range []dates.Date{tooOld, tooFar} {
+		exec(t, w.env, `INSERT INTO meal_plan (on_date, title, created_at, updated_at) VALUES ($1, 'Old', now(), now())`, d)
+	}
 	note, at, servings := "Use the big pot", "18:30", 4
-	before := apitest.Decode[wire.MealPlanDay](t, putDay(t, parent, day,
-		wire.SetMealPlanDay{Title: new("Stew night"), CookPersonID: &cook, ServeTime: &at, Servings: &servings, Note: &note}))
+	planned := apitest.Decode[wire.MealPlanDay](t, putDay(t, w.parent, day,
+		wire.SetMealPlanDay{RecipeID: &w.recipe, CookPersonID: &cook, ServeTime: &at, Servings: &servings, Note: &note}))
+	if len(planned.Prep) == 0 {
+		t.Fatal("the day has no prep steps to keep")
+	}
+	apitest.WantStatus(t, apitest.Do(t, w.parent, http.MethodPut, tickPath(planned.Prep[0].ID), nil), http.StatusOK)
+	before := readDays(t, w.parent, day, day)[0]
 
-	servingsPath := func(d dates.Date) string { return dayPath(d) + "/servings" }
+	servingsPath := func(d string) string { return planPath + "/" + d + "/servings" }
+	ok := func(n int) any { return wire.SetMealPlanServings{Servings: n} }
 	cases := []struct {
 		name   string
 		client *apitest.Client
-		date   dates.Date
+		date   string
 		body   any
 		status int
 	}{
-		{"a parent sets it", parent, day, wire.SetMealPlanServings{Servings: 9}, http.StatusOK},
-		{"the lowest", parent, day, wire.SetMealPlanServings{Servings: 1}, http.StatusOK},
-		{"the highest", parent, day, wire.SetMealPlanServings{Servings: 200}, http.StatusOK},
-		{"zero", parent, day, wire.SetMealPlanServings{Servings: 0}, http.StatusUnprocessableEntity},
-		{"too many", parent, day, wire.SetMealPlanServings{Servings: 201}, http.StatusUnprocessableEntity},
-		{"no dinner that day", parent, empty, wire.SetMealPlanServings{Servings: 4}, http.StatusNotFound},
-		{"a kid", env.AsPerson(t, cook), day, wire.SetMealPlanServings{Servings: 4}, http.StatusForbidden},
-		{"the bare wall", env.AsDevice(t), day, wire.SetMealPlanServings{Servings: 4}, http.StatusForbidden},
+		{"a parent sets it", w.parent, day.String(), ok(9), http.StatusOK},
+		{"the lowest", w.parent, day.String(), ok(1), http.StatusOK},
+		{"the highest", w.parent, day.String(), ok(200), http.StatusOK},
+		{"zero", w.parent, day.String(), ok(0), http.StatusUnprocessableEntity},
+		{"too many", w.parent, day.String(), ok(201), http.StatusUnprocessableEntity},
+		{"no dinner that day", w.parent, empty.String(), ok(4), http.StatusNotFound},
+		{"more than 60 days back", w.parent, tooOld.String(), ok(4), http.StatusUnprocessableEntity},
+		{"more than a year ahead", w.parent, tooFar.String(), ok(4), http.StatusUnprocessableEntity},
+		{"a date that is not a date", w.parent, "soon", ok(4), http.StatusUnprocessableEntity},
+		{"a kid", w.kidFi, day.String(), ok(4), http.StatusForbidden},
+		{"the bare wall", w.wall, day.String(), ok(4), http.StatusForbidden},
+		{"a read token", w.env.AsService(t, "read"), day.String(), ok(4), http.StatusForbidden},
+		{"a write token", w.env.AsService(t, "write"), day.String(), ok(4), http.StatusForbidden},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
@@ -481,16 +496,43 @@ func TestSettingServingsTouchesNothingElseOnTheDay(t *testing.T) {
 				return
 			}
 			got := apitest.Decode[wire.MealPlanDay](t, resp)
-			want := before
 			n := c.body.(wire.SetMealPlanServings).Servings
-			want.Servings = &n
-			if fmt.Sprint(got.Note, *got.CookPersonID, got.ServeTime, got.Title, *got.Servings) !=
-				fmt.Sprint(want.Note, *want.CookPersonID, want.ServeTime, want.Title, *want.Servings) {
-				t.Errorf("got %+v, want %+v", got, want)
+			if got.Servings == nil || *got.Servings != n {
+				t.Fatalf("servings = %v, want %d", got.Servings, n)
 			}
-			if read := readDays(t, parent, c.date, c.date)[0]; *read.Servings != n || read.Note != note {
-				t.Errorf("read back %+v", read)
+			if got.Note != note || got.ServeTime != at || got.Title != before.Title ||
+				!slices.Equal(ids(got.RecipeID, got.CookPersonID), ids(before.RecipeID, before.CookPersonID)) {
+				t.Errorf("the day changed: got %+v, before %+v", got, before)
+			}
+			if len(got.Prep) != len(before.Prep) {
+				t.Fatalf("prep = %+v, before %+v", got.Prep, before.Prep)
+			}
+			for i := range got.Prep {
+				if got.Prep[i].ID != before.Prep[i].ID || got.Prep[i].DoneAt != before.Prep[i].DoneAt {
+					t.Errorf("prep step %d changed: %+v, before %+v", i, got.Prep[i], before.Prep[i])
+				}
 			}
 		})
 	}
+	// A refused date left its own day alone.
+	for _, d := range []dates.Date{tooOld, tooFar} {
+		n, err := store.QueryOne(t.Context(), w.env.DB, "changed days", store.Value[int],
+			`SELECT count(*) FROM meal_plan WHERE on_date = $1 AND (servings IS NOT NULL OR set_by_id IS NOT NULL)`, d)
+		if err != nil || n != 0 {
+			t.Errorf("%s: changed rows %d, err %v", d, n, err)
+		}
+	}
+}
+
+// ids reads two optional ids as plain numbers, 0 for none.
+func ids(a, b *int64) []int64 {
+	out := make([]int64, 0, 2)
+	for _, p := range []*int64{a, b} {
+		if p == nil {
+			out = append(out, 0)
+		} else {
+			out = append(out, *p)
+		}
+	}
+	return out
 }
