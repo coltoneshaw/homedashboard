@@ -17,13 +17,15 @@
 //   - GoalOffers: something that can become a goal, and the numbers for it
 //     (offer.go).
 //   - Things: what a parent can show to some of the family, read with
-//     kit.Sees (things.go).
+//     kit.Sees (things.go), and a list's rules read at once with
+//     Sight.Prepare (list).
 //   - a TodoSource: what the plants add to the one to-do list (things.go).
 //   - Entry: the module's line in the list, with its Page.
 //
 // And on the routes: kit.ActFor before changing a plant that is someone's,
 // kit.Logs for the person's log, kit.NeedsPIN on a write only a parent's
-// PIN may make, and kit.Quiet on a write that tells nobody.
+// PIN may make, kit.Quiet on a write that tells nobody, and kit.Show for who
+// a plant is for when it is added.
 //
 // Two things it does differently from a real module, so that the example
 // adds nothing to the app. Its plants are held in memory, where a real
@@ -65,6 +67,7 @@ const (
 	topic         = ID
 	eventWatered  = ID + ".watered"
 	eventAdopted  = ID + ".adopted"
+	eventAdded    = ID + ".added"
 )
 
 // Almanac is the key of the outside system the module reads a tip from. Its
@@ -286,6 +289,8 @@ func (s *Service) Routes(api huma.API) {
 		"Plants", auth.CapWall, kit.Quiet("misting is not a watering and no screen shows it")), s.mist)
 	huma.Register(api, kit.Op("set-plant-owner", http.MethodPut, "/plants/{name}/owner", "Say who looks after a plant",
 		"Plants", auth.CapParent, kit.NeedsPIN(), kit.Tells(eventAdopted, topic)), s.setOwner)
+	huma.Register(api, kit.Op("add-plant", http.MethodPost, "/plants", "Add a plant",
+		"Plants", auth.CapWall, kit.Status(http.StatusCreated), kit.Tells(eventAdded, topic)), s.add)
 }
 
 type listOutput struct {
@@ -299,6 +304,15 @@ func (s *Service) list(ctx context.Context, _ *struct{}) (*listOutput, error) {
 	}
 	all, err := s.plants(ctx)
 	if err != nil {
+		return nil, kit.Fail(ctx, s.deps.Log, err)
+	}
+	// The rules for the whole list are read at once, after the rows
+	// (Prepare); each Can below then reads nothing.
+	chains := make([][]string, len(all))
+	for i, p := range all {
+		chains[i] = []string{plantThing(p.Name), plantsThing}
+	}
+	if err := sight.Prepare(chains...); err != nil {
 		return nil, kit.Fail(ctx, s.deps.Log, err)
 	}
 	// A list leaves out what the reader may not see, then says only that
@@ -384,6 +398,47 @@ func (s *Service) setOwner(ctx context.Context, in *ownerInput) (*plantOutput, e
 	at := s.watered[in.Name]
 	s.mu.Unlock()
 	return &plantOutput{Body: Plant{Name: in.Name, WateredAt: at, OwnerID: in.Body.OwnerID}}, nil
+}
+
+type addInput struct {
+	Body struct {
+		Name string `json:"name" minLength:"1" maxLength:"40" pattern:"^[A-Za-z][A-Za-z0-9-]*$" doc:"What the family calls it."`
+		// IsParentsOnly keeps the plant for the parents from the moment it
+		// is there, until a parent opens it in Admin.
+		IsParentsOnly bool `json:"isParentsOnly" doc:"True to keep it for the parents."`
+	}
+}
+
+// add adds a plant, and says who it is for as it is made (kit.Show): inside
+// the transaction that writes the thing, so it is never there for a moment
+// for more people than asked. Anyone at the wall may add one, a child too:
+// keeping something for the parents as it is made shows nobody anything.
+func (s *Service) add(ctx context.Context, in *addInput) (*plantOutput, error) {
+	name := in.Body.Name
+	s.mu.Lock()
+	_, taken := s.watered[name]
+	s.mu.Unlock()
+	if taken {
+		return nil, kit.Fail(ctx, s.deps.Log, kit.Refuse("There is already a plant with that name."))
+	}
+	who := kit.Everyone()
+	if in.Body.IsParentsOnly {
+		who = kit.ParentsOnly()
+	}
+	// A real module inserts its row and calls kit.Show in the one
+	// transaction, so both commit or neither does. The example's plants are
+	// in memory, so the plant is added once the rule has committed.
+	err := s.deps.DB.InTx(ctx, func(tx store.Tx) error {
+		return kit.Show(ctx, tx, who, true, plantThing(name), plantsThing)
+	})
+	if err != nil {
+		return nil, kit.Fail(ctx, s.deps.Log, fmt.Errorf("example: add plant: %w", err))
+	}
+	now := s.deps.Clock.Now()
+	s.mu.Lock()
+	s.watered[name] = now
+	s.mu.Unlock()
+	return &plantOutput{Body: Plant{Name: name, WateredAt: now}}, nil
 }
 
 // seen is who looks after a plant the reader may see. A plant that is not

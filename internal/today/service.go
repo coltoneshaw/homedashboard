@@ -113,9 +113,10 @@ func (s *Service) read(ctx context.Context, offset int) (day, error) {
 }
 
 // involved is who an event is for, in the family's order: everyone's events
-// are everyone's. People who are not active are left out.
+// are everyone's. People who are not active are left out, so an event of a
+// calendar of someone who has left is nobody's.
 func (d day) involved(e *home.Event) []int64 {
-	if e.Family || len(e.PersonIDs) == 0 {
+	if e.Family {
 		return slices.Clone(d.family)
 	}
 	out := make([]int64, 0, len(e.PersonIDs))

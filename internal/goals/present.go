@@ -10,6 +10,7 @@ import (
 	"github.com/coltoneshaw/homedashboard/internal/dates"
 	"github.com/coltoneshaw/homedashboard/internal/goals/score"
 	"github.com/coltoneshaw/homedashboard/internal/goals/types"
+	"github.com/coltoneshaw/homedashboard/internal/home"
 	"github.com/coltoneshaw/homedashboard/internal/kit"
 	"github.com/coltoneshaw/homedashboard/internal/quantity"
 	"github.com/coltoneshaw/homedashboard/internal/wire"
@@ -64,10 +65,10 @@ func presentGoal(v *view, g *scoredGoal, o presentOpts) wire.Goal {
 	r := g.row
 	reads := readTracks(g, g.asOf != v.today)
 	out := wire.Goal{
-		ID: r.ID, SeriesID: g.place.SeriesID, ContainerID: r.ContainerID,
-		ContainerPath: v.pathTo(r.ContainerID), ContinuesGoalID: r.ContinuesGoalID, ContinuesKind: r.ContinuesKind,
-		CreatedAt: r.CreatedAt.UTC().Format(time.RFC3339),
-		Title:     r.Title, ShortTitle: r.ShortTitle, TypeKey: r.TypeKey,
+		ID: r.ID, SeriesID: g.place.SeriesID,
+		ContainerPath: v.pathTo(r.ContainerID),
+		CreatedAt:     r.CreatedAt.UTC().Format(time.RFC3339),
+		Title:         r.Title, ShortTitle: r.ShortTitle, TypeKey: r.TypeKey,
 		Shape: r.Shape, Frame: r.Frame, Rhythm: r.Rhythm, Period: r.Period, Weekdays: r.Weekdays, Aggregate: r.Aggregate,
 		IsStepsOrdered: r.StepsOrdered,
 		Unit:           wire.GoalUnit{Kind: r.UnitKind, Label: r.UnitLabel, Decimals: r.Decimals, StepMilli: r.StepMilli.Reveal()},
@@ -78,8 +79,20 @@ func presentGoal(v *view, g *scoredGoal, o presentOpts) wire.Goal {
 		Drawings: drawingsOf(g),
 		Can:      wire.GoalCan{CanManage: canManage(v.who), CanLogByHand: canLogByHand(r, g.typ)},
 	}
-	if g.place.After != 0 {
+	// Its container is named only with a path: a reader who may not see the
+	// container is not told its id.
+	if len(out.ContainerPath) > 0 {
+		out.ContainerID = r.ContainerID
+	}
+	// A neighbor in the series is named only to a reader who may see it.
+	if r.ContinuesGoalID != nil && v.seenGoal(*r.ContinuesGoalID) {
+		out.ContinuesGoalID, out.ContinuesKind = r.ContinuesGoalID, r.ContinuesKind
+	}
+	if g.place.After != 0 && v.seenGoal(g.place.After) {
 		out.ContinuedByGoalID = kit.Ptr(g.place.After)
+	}
+	if g.source != nil {
+		out.Source = presentSource(v, g)
 	}
 	out.OwnerIDs = append(out.OwnerIDs, orderedPeople(v, g, roleOwner)...)
 	out.SupportIDs = append(out.SupportIDs, orderedPeople(v, g, roleSupport)...)
@@ -91,6 +104,11 @@ func presentGoal(v *view, g *scoredGoal, o presentOpts) wire.Goal {
 		out.DaysLeft = kit.Ptr(score.DaysLeft(r.DueOn, g.asOf))
 	}
 	for i, t := range g.tracks {
+		// A person who is not active is named on no read: their number is
+		// left out, as they are from every list of people.
+		if t.row.PersonID != nil && !isActive(v.people, *t.row.PersonID) {
+			continue
+		}
 		out.Tracks = append(out.Tracks, presentTrack(v, g, t, reads[i], o))
 	}
 	return out
@@ -99,13 +117,13 @@ func presentGoal(v *view, g *scoredGoal, o presentOpts) wire.Goal {
 // roleSupport is a person who backs a goal and has no number on it.
 const roleSupport = "support"
 
-// orderedPeople is the people on a goal in a role who are still on it, in
-// family order.
+// orderedPeople is the active people on a goal in a role who are still on
+// it, in family order.
 func orderedPeople(v *view, g *scoredGoal, role string) []int64 {
 	var out []int64
 	for i := range v.people {
 		p := &v.people[i]
-		if slices.ContainsFunc(g.people, func(gp goalPersonRow) bool {
+		if p.Active && slices.ContainsFunc(g.people, func(gp goalPersonRow) bool {
 			return gp.PersonID == p.ID && gp.Role == role && (gp.LeftOn.IsZero() || gp.LeftOn.After(g.asOf))
 		}) {
 			out = append(out, p.ID)
@@ -171,9 +189,15 @@ func presentDetail(v *view, g *scoredGoal, o presentOpts) wire.GoalDetail {
 		})
 	}
 	for _, p := range g.people {
+		if !isActive(v.people, p.PersonID) {
+			continue // a person who is not active is named on no read
+		}
 		out.People = append(out.People, wire.GoalPerson{PersonID: p.PersonID, Role: p.Role, Note: p.Note, LeftOn: optDate(p.LeftOn)})
 	}
 	for _, l := range v.links {
+		if !v.seenGoal(l.ID) {
+			continue
+		}
 		switch {
 		case g.place.Before != 0 && l.ID == g.place.Before:
 			out.Before = &wire.GoalNeighbor{ID: l.ID, Title: l.Title, Kind: g.row.ContinuesKind}
@@ -886,17 +910,82 @@ func thin(points []wire.GoalPoint) []wire.GoalPoint {
 	return out
 }
 
+// presentSource says where a goal's numbers come from. The module's
+// sentence, where the number is kept up and what was picked go to a parent
+// only: each may name a thing of the module's a reader may not see there.
+// Anyone else is sent the state, the hand mode and when it was last read.
+func presentSource(v *view, g *scoredGoal) *wire.GoalSourceState {
+	src := g.source
+	out := &wire.GoalSourceState{OfferKey: src.OfferKey, Module: src.Module, State: src.State, Hand: string(types.HandNone)}
+	if g.offer != nil {
+		out.Hand = g.offer.Hand
+	}
+	if src.LastReadAt != nil {
+		out.LastReadAt = kit.Ptr(src.LastReadAt.UTC().Format(time.RFC3339))
+	}
+	// While its module is off nothing reads the source: the last read's
+	// state would no longer be true.
+	if g.paused {
+		out.State = sourcePaused
+	}
+	if !v.who.Parent() {
+		return out
+	}
+	out.Detail = src.StateDetail
+	if g.paused {
+		out.Detail = "Its module is switched off. Nothing is read until it is on."
+	}
+	picked := pickedOf(src.Picked)
+	if len(picked) > 0 {
+		out.Picked = wire.GoalPicked(picked)
+	}
+	if !g.paused && g.offer != nil && g.offer.Open != nil {
+		out.OpenLabel, out.OpenURL = g.offer.Open(picked)
+	}
+	return out
+}
+
+// presentPickSaid is what a module said of a pick, for the parent who asked.
+func presentPickSaid(said pickSaid) wire.GoalSourceCheck {
+	out := wire.GoalSourceCheck{State: said.state, Detail: said.detail, OpenLabel: said.openLabel, OpenURL: said.openURL}
+	if !said.since.IsZero() {
+		out.Since = kit.Ptr(kit.Date(said.since))
+	}
+	if said.hasSuggest {
+		out.SuggestedTargetMilli = kit.Ptr(said.suggest.Reveal())
+	}
+	return out
+}
+
+// entryReader is what presenting entries needs to know about the reader and
+// the list: everyone's role, whether the reader is a parent, and which hand
+// entries share a day with an entry from the module.
+type entryReader struct {
+	roles  map[int64]string
+	parent bool
+	dupes  map[int64]bool
+}
+
+// readerOf is the reader of a request, for presenting entries.
+func readerOf(v *view) entryReader {
+	return entryReader{roles: rolesOf(v), parent: v.who.Parent()}
+}
+
 // presentEntry is one entry on the wire. A household entry names nobody;
 // who entered an entry is sent only when it is for one parent and the other
 // entered it. withGoal adds the goal's id and title, for a list across
 // goals.
-func presentEntry(e entryRow, g goalRow, roles map[int64]string, withGoal bool) wire.GoalEntry {
+func presentEntry(e entryRow, g goalRow, r entryReader, withGoal bool) wire.GoalEntry {
+	roles := r.roles
 	out := wire.GoalEntry{
 		ID: e.ID, TrackID: e.TrackID, StepID: e.StepID, On: kit.Date(e.OnDate), ValueMilli: e.ValueMilli.Reveal(),
 		PersonID: e.PersonID, Note: e.Note, Detail: e.Detail, Origin: e.Origin, IsVoided: e.VoidedAt != nil,
-		EnteredAt: e.CreatedAt.UTC().Format(time.RFC3339),
+		EnteredAt:    e.CreatedAt.UTC().Format(time.RFC3339),
+		IsSuperseded: e.SupersededByID != nil, IsPossibleDuplicate: r.dupes[e.ID],
 	}
-	if len(out.Detail) == 0 {
+	// What a module keeps beside a value it gave is for a parent: it may
+	// name more of the module's own things than the reader may see there.
+	if len(out.Detail) == 0 || (e.Origin == originSource && !r.parent) {
 		out.Detail = []byte(`{}`)
 	}
 	household := g.Audience == audienceHousehold
@@ -984,6 +1073,23 @@ func describeType(t types.Type) wire.GoalType {
 	}
 	if out.QuickAddsMilli == nil {
 		out.QuickAddsMilli = []int64{}
+	}
+	return out
+}
+
+// describeOffered is an offered type for the new-goal form: the type, the
+// rhythms its offer narrows it to, and what a parent picks for it.
+func describeOffered(t types.Type, o home.GoalOffer) wire.GoalType {
+	out := describeType(t)
+	if len(o.Rhythms) > 0 {
+		out.Rhythms = slices.DeleteFunc(out.Rhythms, func(r string) bool { return !slices.Contains(o.Rhythms, r) })
+	}
+	out.Module, out.Hand, out.Audience = o.Module, o.Hand, o.Audience
+	out.Fields = make([]wire.GoalTypeField, 0, len(o.Fields))
+	for _, f := range o.Fields {
+		out.Fields = append(out.Fields, wire.GoalTypeField{
+			Key: f.Key, Label: f.Label, Help: f.Help, Kind: f.Kind, IsRequired: f.Required,
+		})
 	}
 	return out
 }
