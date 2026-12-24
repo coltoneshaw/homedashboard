@@ -244,13 +244,13 @@ function playground({
     'GET /boards/{key}': ({ path }) => {
       const key = path['key'] ?? '';
       const items = stored.get(key);
-      return { key, isArranged: items !== undefined, items: items ?? [], canArrange };
+      return { key, isArranged: items !== undefined, items: items ?? [], canArrange, isLocked: false };
     },
     'PUT /boards/{key}': ({ path, body }) => {
       const key = path['key'] ?? '';
       sent.puts.push({ key, items: body.items });
       stored.set(key, body.items);
-      return { key, isArranged: true, items: body.items, canArrange };
+      return { key, isArranged: true, items: body.items, canArrange, isLocked: false };
     },
     'POST /session/face': ({ body }) => {
       sent.faces.push(body.personId);
